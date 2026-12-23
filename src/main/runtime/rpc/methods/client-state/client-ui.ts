@@ -13,6 +13,7 @@ import {
 import type { PersistedUIState } from '../../../../../shared/mio-profiles/persisted-ui-state-types'
 import { isWorkspaceHostScope } from '../../../../../shared/miod-migration/miod-migration-client-state-value-validation'
 import { defineMethod, type RpcContext } from '../../core'
+import { checkedAgentCliPreference } from '../host-management/agent-cli-update-preference'
 import { keepSessionPicksOnBot } from '../../../../bots/bot-session-option-picks'
 import { assertTeamAllowsBots, botsBlockedByTeam } from '../../../../bots/bot-team-policy'
 import { withoutSendCheckedEffortPicks } from '../../../../native-chat/agent-session-wire/options/send-checked-effort-picks'
@@ -111,12 +112,16 @@ export const CLIENT_UI_METHODS = [
     name: 'settings.update',
     permission: 'settings-write',
     params: SettingsUpdate,
-    handler: async (params, { runtime }) => {
+    handler: async (params, context) => {
+      const { runtime } = context
       if (params.botsEnabled !== undefined) {
         assertTeamAllowsBots()
       }
       return {
-        settings: await runtime.updateClientSettings(params),
+        settings: await runtime.updateClientSettings({
+          ...params,
+          ...checkedAgentCliPreference(context, params)
+        }),
         ...(botsBlockedByTeam() ? { botsBlockedByTeam: true } : {})
       }
     }

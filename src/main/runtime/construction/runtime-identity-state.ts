@@ -125,6 +125,11 @@ export abstract class MioRuntimeWithRuntimeId extends RuntimeBotConstructionHook
   protected abstract readonly tabs: TerminalIdentitySource['tabs']
 
   protected localDesktop = false
+
+  isLocalDesktopHost(): boolean {
+    return this.localDesktop
+  }
+
   protected legacyStructuredSessionTabIds: readonly string[] = []
 
   mobileSessionTabsByWorktree = new MobileSessionSnapshotsByWorktree()

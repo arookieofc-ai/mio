@@ -261,6 +261,9 @@ export type RuntimeStore = {
     aiVaultSearch?: GlobalSettings['aiVaultSearch']
     sourceControlAi?: GlobalSettings['sourceControlAi']
     commitMessageAi?: GlobalSettings['commitMessageAi']
+    checkAgentCliUpdates?: GlobalSettings['checkAgentCliUpdates']
+    agentCliUpdateMode?: GlobalSettings['agentCliUpdateMode']
+    agentCliAutoUpdateDefault?: GlobalSettings['agentCliAutoUpdateDefault']
   }
   // Unknown return lets mocks return void; runtime reads persisted settings on next access, never this return.
   updateSettings?: (
@@ -269,4 +272,7 @@ export type RuntimeStore = {
   ) => unknown
   updateSettingsAndFlush?: Store['updateSettingsAndFlush']
   onSettingsChanged?: Store['onSettingsChanged']
+  getOnboarding?: Store['getOnboarding']
+  onOnboardingChanged?: Store['onOnboardingChanged']
+  verifyPersistedRevision?: Store['verifyPersistedRevision']
 }

@@ -26,6 +26,22 @@ export class PrimaryStateWriteOperations {
     this[primaryStateWriteOperationsContext] = { runtime, serialization }
   }
 
+  verifyPersistedRevision(): Promise<void> {
+    const { runtime } = this[primaryStateWriteOperationsContext]
+    return enqueuePrimaryStateOperation(this, async () => {
+      const authority = runtime.profileStateAuthority
+      if (
+        runtime.writesFrozen ||
+        runtime.quitFlushStarted ||
+        runtime.profileMaintenancePending ||
+        !authority?.assertCurrentRevision
+      ) {
+        throw new Error('Profile revision unavailable')
+      }
+      await authority.assertCurrentRevision()
+    })
+  }
+
   flushOrThrow(): void {
     const context = this[primaryStateWriteOperationsContext]
     const { runtime } = context

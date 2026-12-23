@@ -17,7 +17,16 @@ import { getProfileUserDataPath } from '../mio-profiles/profile-storage-paths'
 import { acpLaunchSpecFor } from '../acp/launch/acp-launch-registry'
 
 export type AgentCliUpdateSettings = LaunchEnvironmentSettings &
-  Partial<Pick<GlobalSettings, 'agentCmdOverrides' | 'disabledTuiAgents'>>
+  Partial<
+    Pick<
+      GlobalSettings,
+      | 'agentCmdOverrides'
+      | 'disabledTuiAgents'
+      | 'agentCliUpdateMode'
+      | 'checkAgentCliUpdates'
+      | 'agentCliAutoUpdateDefault'
+    >
+  >
 
 export type OwnAgentCli = {
   program: string

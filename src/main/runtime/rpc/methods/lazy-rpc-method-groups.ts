@@ -100,9 +100,9 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
     { streamingNames: ['managedRuntime.subscribe'] }
   ),
   prefixRpcMethodGroup(
-    ['agentCliUpdate.'],
+    ['agentCliUpdate.', 'agentCliAutoUpdate.'],
     async () => (await import('./host-management/agent-cli-update')).AGENT_CLI_UPDATE_METHODS,
-    { streamingNames: ['agentCliUpdate.subscribe'] }
+    { streamingNames: ['agentCliUpdate.subscribe', 'agentCliAutoUpdate.subscribe'] }
   ),
   prefixRpcMethodGroup(['cli.'], async () => (await import('./cli')).CLI_METHODS),
   prefixRpcMethodGroup(

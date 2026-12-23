@@ -30,6 +30,10 @@ import {
 import { copyLegacyStateToProfile } from './storage/profile-legacy-state-import'
 import { supersedeCloudConnectAttempts } from './cloud-auth/profile-cloud-connect-attempts'
 import { observeActiveTeamProfile } from './cloud-auth/active-team-capabilities'
+import {
+  restoreAgentCliLocks,
+  clearPendingAgentCliLocks
+} from './cloud-auth/profile-agent-cli-lock'
 import { profileStateJsonExportPaths } from '../persistence/profile-state/legacy-json/profile-state-export-path'
 import { hasProfileStateAuthorityMarker } from '../persistence/profile-state/database/profile-state-authority-marker'
 import { profileStateDatabaseBackups } from '../persistence/profile-state/backup/profile-state-backup-path'
@@ -101,7 +105,9 @@ function readProfileIndexFile(indexPath: string): MioProfileIndex | null {
 
 export function readProfileIndex(indexPath: string): MioProfileIndex | null {
   // Recover from backup rather than orphan other profiles by resetting a corrupt index.
-  return readProfileIndexFile(indexPath) ?? readProfileIndexFile(`${indexPath}.bak`)
+  const index = readProfileIndexFile(indexPath) ?? readProfileIndexFile(`${indexPath}.bak`)
+  restoreAgentCliLocks(indexPath, index)
+  return index
 }
 
 function readExistingProfileIndex(indexPath: string): MioProfileIndex | null {
@@ -126,6 +132,7 @@ export function writeProfileIndex(indexPath: string, index: MioProfileIndex): vo
   writeFileSync(tmpPath, JSON.stringify(index, null, 2), 'utf-8')
   fsyncFileSync(tmpPath)
   renameSync(tmpPath, indexPath)
+  clearPendingAgentCliLocks(indexPath)
   const active = index.profiles.find((profile) => profile.id === index.activeProfileId)
   if (active) {
     observeActiveTeamProfile(dirname(indexPath), active)

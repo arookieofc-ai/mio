@@ -52,6 +52,7 @@ type ProfilePreferencesRuntime = Pick<
   | 'settingsChangeListeners'
   | 'state'
   | 'uiChangeListeners'
+  | 'onboardingChangeListeners'
 >
 
 const profilePreferencesContext = Symbol('ProfilePreferences')
@@ -164,6 +165,13 @@ export class ProfilePreferences {
     }
   }
 
+  onOnboardingChanged(listener: (onboarding: PersistedState['onboarding']) => void): () => void {
+    this[profilePreferencesContext].runtime.onboardingChangeListeners.add(listener)
+    return () => {
+      this[profilePreferencesContext].runtime.onboardingChangeListeners.delete(listener)
+    }
+  }
+
   updateOnboarding(
     updates: Partial<Omit<PersistedState['onboarding'], 'checklist'>> & {
       checklist?: Partial<OnboardingChecklistState>
@@ -182,6 +190,13 @@ export class ProfilePreferences {
     const state = this.getOnboarding()
     // Store merges this domain's prototype, so `this` carries the birth-proof surface at runtime.
     void advanceAgentHookAdmission(this as unknown as BirthProofStore)
+    for (const listener of this[profilePreferencesContext].runtime.onboardingChangeListeners) {
+      try {
+        listener(state)
+      } catch (error) {
+        console.warn('[onboarding] a change listener threw', error)
+      }
+    }
     return state
   }
 

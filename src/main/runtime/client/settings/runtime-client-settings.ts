@@ -39,8 +39,9 @@ import * as hookReconcile from './runtime-client-settings-hook-reconcile'
 import { normalizeNewTabMenuLayout } from '../../../../shared/new-tab-menu/new-tab-menu-layout'
 import { hostNativeChatDefaults } from '../../../../shared/native-chat/settings/native-chat-providers'
 import { getDefaultNotificationSettings } from '../../../../shared/notifications/notification-settings-defaults'
-import type { NotificationSettings } from '../../../../shared/notifications/notification-settings-types'
+import { projectHostNotificationSettings } from './runtime-client-settings-shape'
 import { projectSourceControlLaunchRecipes } from './runtime-client-source-control-ai-projection'
+import { agentCliUpdatePreferences } from '../../../../shared/updater/agent-cli-update-mode'
 import { projectHostOwnedSettings } from '../../../../shared/settings/host-owned-settings'
 
 /** Which Mio cloud services this host registered; headless hosts register none. */
@@ -69,6 +70,7 @@ export class RuntimeClientSettingsController {
     const launchProfile = composeAgentLaunchProfile(settings, process.platform)
     return {
       ...projectHostOwnedSettings(settings),
+      ...agentCliUpdatePreferences(settings),
       defaultTuiAgent: settings.defaultTuiAgent ?? null,
       newWorkspaceSetupOnly: false,
       disabledTuiAgents: settings.disabledTuiAgents ?? [],
@@ -139,9 +141,10 @@ export class RuntimeClientSettingsController {
       sourceControlAi: projectSourceControlLaunchRecipes(settings),
       nativeChatDefaults: hostNativeChatDefaults(settings, this.isHeadless()),
       hostSettingOverrides: Object.fromEntries(
-        [
-          ...getHostDisplayLabelOverrides({ hostSettingOverrides: settings.hostSettingOverrides })
-        ].map(([hostId, displayLabel]) => [hostId, { displayLabel }])
+        [...getHostDisplayLabelOverrides(settings)].map(([hostId, displayLabel]) => [
+          hostId,
+          { displayLabel }
+        ])
       ) as RuntimeHostDisplayLabelOverrides
     }
   }
@@ -184,6 +187,8 @@ export class RuntimeClientSettingsController {
       if (!hookReconcile.isModeOnlyHookEdit(updates)) {
         await saved.hookResult
       }
+    } else if (updates.agentCliUpdateMode && this.store.updateSettingsAndFlush) {
+      await this.store.updateSettingsAndFlush(patch, { notifyListeners: true })
     } else {
       this.store.updateSettings(patch, { notifyListeners: true })
     }
@@ -317,11 +322,4 @@ export class RuntimeClientSettingsController {
     this.reconciliationTail = reconciliation.catch(() => {})
     return reconciliation
   }
-}
-
-function projectHostNotificationSettings(
-  settings: NotificationSettings = getDefaultNotificationSettings()
-): RuntimeClientSettings['hostNotifications'] {
-  const { enabled, agentTaskComplete, agentNeedsInput, terminalBell } = settings
-  return { enabled, agentTaskComplete, agentNeedsInput, terminalBell }
 }

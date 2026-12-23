@@ -1,6 +1,8 @@
 import { createVoidListenerSubscription } from '../../../shared/events/listener-set'
+import { agentCliPolicy, type AgentCliPolicy } from '../../../shared/updater/agent-cli-update-mode'
 import type { MioCloudCapabilities } from '../../../shared/mio-profiles/mio-cloud-capabilities'
 import {
+  managesUpdates,
   getGoverningTeamCapabilities,
   type MioCloudTeamFeatureFlag
 } from '../../../shared/mio-profiles/mio-cloud-team-policy'
@@ -40,12 +42,75 @@ export function getActivePolicyRefreshState(): 'governed' | 'member' | 'personal
   return session.organizations?.length || active?.profile.cloud?.activeOrgId ? 'member' : 'personal'
 }
 
+export function getActiveAgentCliPolicy(): AgentCliPolicy {
+  const cloud = active?.profile.cloud
+  const session = getActiveCloudSession()
+  if (
+    cloud &&
+    session &&
+    getActivePolicyRefreshState() === 'governed' &&
+    session.identity?.cloudProfileId !== cloud.cloudProfileId
+  ) {
+    return 'pending'
+  }
+  const policy = agentCliPolicy({
+    cloud,
+    state: session ? 'connected' : 'reconnect-required',
+    capabilities: session?.capabilities
+  })
+  return policy === 'auto' && managesUpdates(getActiveTeamCapabilities()?.teamPolicy)
+    ? 'pending'
+    : policy
+}
+
+let fence = { cloudIdentity: '', policyGeneration: 0 }
+export function captureAgentCliPolicy() {
+  return fence
+}
+
+function authorization() {
+  return [
+    getActivePolicyRefreshState(),
+    getActiveAgentCliPolicy(),
+    managesUpdates(getActiveTeamCapabilities()?.teamPolicy)
+  ].join(':')
+}
+
+let publishedAuthorization = ''
+export function checkTeamPolicyExpiry(): void {
+  if (publishedAuthorization !== authorization()) {
+    publishChange(publishedAuthorization)
+  }
+}
+
+function publishChange(previous: string, reset = false) {
+  const next = authorization()
+  const cloud = active?.profile.cloud
+  const cloudIdentity = JSON.stringify([
+    active?.root,
+    active?.profile.id,
+    cloud?.userId,
+    cloud?.cloudProfileId
+  ])
+  if (
+    reset ||
+    cloudIdentity !== fence.cloudIdentity ||
+    previous !== next ||
+    publishedAuthorization !== next
+  ) {
+    fence = { cloudIdentity, policyGeneration: fence.policyGeneration + 1 }
+  }
+  publishedAuthorization = next
+  notify()
+}
+
 export function initializeActiveTeamProfile(
   root: string,
   profile: MioProfileSummary
 ): (session: MioCloudSession | undefined) => void {
   const candidate: ActiveTeamProfile = { root, profile, session: undefined, sessionRevision: 0 }
   active = candidate
+  publishChange('', true)
   return (session) => {
     if (active === candidate && candidate.sessionRevision === 0) {
       observeActiveTeamSession(root, profile.id, session)
@@ -57,12 +122,13 @@ export function observeActiveTeamProfile(root: string, profile: MioProfileSummar
   if (active?.root !== root) {
     return
   }
+  const previous = authorization()
   if (active.profile.id !== profile.id) {
     active = { root, profile, session: undefined, sessionRevision: 0 }
   } else {
     active.profile = profile
   }
-  notify()
+  publishChange(previous)
 }
 
 export function observeActiveTeamSession(
@@ -73,6 +139,7 @@ export function observeActiveTeamSession(
   if (active?.root !== root || active.profile.id !== profileId) {
     return
   }
+  const previous = authorization()
   active.session = session
     ? {
         identity: session.identity,
@@ -81,7 +148,7 @@ export function observeActiveTeamSession(
       }
     : undefined
   active.sessionRevision++
-  notify()
+  publishChange(previous, !session)
 }
 
 function notify(): void {

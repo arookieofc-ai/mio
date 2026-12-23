@@ -118,6 +118,8 @@ export const SettingsUpdate = lazyZodSchema(() =>
   z
     .object({
       ...hostOwnedSettingUpdateShape(),
+      agentCliUpdateMode: z.enum(['off', 'remind', 'auto']).optional(),
+      checkAgentCliUpdates: z.boolean().optional(),
       machineName: z.string().trim().max(MACHINE_NAME_MAX_LENGTH).optional(),
       worktreeVisibilityDefaults: WorktreeVisibilityDefaultsUpdate.optional(),
       defaultTuiAgent: z
