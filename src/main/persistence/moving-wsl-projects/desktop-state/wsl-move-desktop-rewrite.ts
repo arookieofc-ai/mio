@@ -221,7 +221,8 @@ export function listPendingWslMoveRendererRewrites(
           scopeRepoIds: [...source.scopeRepoIds],
           scopeFolderWorkspaceIds: [...source.scopeFolderWorkspaceIds],
           scopeRootPaths: wslMoveScopeRootPaths(cutover.manifest),
-          ...(cutover.mappedDrives?.length ? { mappedDrives: cutover.mappedDrives } : {})
+          ...(cutover.mappedDrives?.length ? { mappedDrives: cutover.mappedDrives } : {}),
+          ...(cutover.focusBeforePause ? { focusBeforePause: cutover.focusBeforePause } : {})
         }
       ]
     })

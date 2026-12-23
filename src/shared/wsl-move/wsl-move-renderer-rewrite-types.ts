@@ -1,8 +1,10 @@
 /** The renderer's half of a committed WSL move's desktop rewrite, as carried over IPC. */
+import type { WslMoveFocusBeforePause } from './wsl-move-cutover'
 import type { WslMappedDrive } from './wsl-mapped-drive-paths'
 
 /** The renderer-side stores, in run order; main registers each so the ledger waits on it. */
 export const WSL_MOVE_RENDERER_REWRITE_STORE_IDS = [
+  'workspace-session',
   'quick-open-history',
   'file-view-preferences',
   'notebook-environments'
@@ -27,6 +29,8 @@ export type WslMovePendingRendererRewrite = {
   scopeRootPaths: string[]
   /** The move's mapped drives, from its journal: `W:\x` paths and `w:/x` keys moved too. */
   mappedDrives?: WslMappedDrive[]
+  /** Focus the move's pause cleared; lets this client move the same focus once, never overwrite a later one. */
+  focusBeforePause?: WslMoveFocusBeforePause
 }
 
 export type WslMoveRecordStoreRewrittenRequest = {

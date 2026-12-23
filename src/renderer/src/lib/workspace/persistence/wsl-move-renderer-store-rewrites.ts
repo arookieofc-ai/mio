@@ -35,8 +35,12 @@ const MAX_APPLIED_MARKERS = 2_048
 // Loaded only when a move exists, so a profile without one never pays for these modules.
 const STORE_REWRITES: Record<
   WslMoveRendererRewriteStoreId,
-  (scope: WslMoveRendererRewriteScope) => Promise<void>
+  (scope: WslMoveRendererRewriteScope, move: WslMovePendingRendererRewrite) => Promise<void>
 > = {
+  'workspace-session': async (scope, move) => {
+    const { persistWslMoveWebSessionFocus } = await import('./wsl-move-web-session-focus')
+    await persistWslMoveWebSessionFocus(scope, move)
+  },
   'quick-open-history': async (scope) => {
     const { copyQuickOpenHistoryScopes } =
       await import('../../files/search/quick-open-file-history')
@@ -77,7 +81,7 @@ async function rewriteMove(move: WslMovePendingRendererRewrite): Promise<boolean
     const marker = `${move.migrationId}:${storeId}`
     try {
       if (!readAppliedMarkers(APPLIED_STORAGE_KEY).includes(marker)) {
-        await STORE_REWRITES[storeId](scope)
+        await STORE_REWRITES[storeId](scope, move)
         writeAppliedMarker(APPLIED_STORAGE_KEY, MAX_APPLIED_MARKERS, marker)
       }
       if (move.storeIds.includes(storeId)) {

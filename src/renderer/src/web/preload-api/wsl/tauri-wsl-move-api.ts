@@ -101,7 +101,16 @@ export function createTauriWslPauseApi(): Pick<
  * A released move brings the project's pre-move session back on disk; the
  * only safe reload backs up unsaved editors first, as the move dialog's does.
  */
-async function reloadAfterRelease(): Promise<void> {
+async function reloadAfterRelease(
+  released: Extract<WslMoveUseLocallyResult, { released: true }>
+): Promise<void> {
+  try {
+    const { releaseWslMoveWebSessionFocus } =
+      await import('@/lib/workspace/persistence/wsl-move-web-session-focus-actions')
+    await releaseWslMoveWebSessionFocus(released)
+  } catch (error) {
+    console.warn('[wsl-move] Could not return the web session focus before reload:', error)
+  }
   await requestLazyChunkRecoveryReload(window)
 }
 
@@ -153,7 +162,7 @@ export function createTauriWslMoveApi(): WslMoveApi | undefined {
         RECOVERY_REPLY_BUDGET_MS
       )
       if (result.released) {
-        await reloadAfterRelease()
+        await reloadAfterRelease(result)
       }
       return result
     },
@@ -173,7 +182,7 @@ export function createTauriWslMoveApi(): WslMoveApi | undefined {
       } | null>('wslMove.orchestratorUserAction', request, 30_000, MOVE_REPLY_BUDGET_MS)
       // A restore releases the moved projects here: same reload as a release.
       if (result?.release?.released) {
-        await reloadAfterRelease()
+        await reloadAfterRelease(result.release)
       }
       return result
     },

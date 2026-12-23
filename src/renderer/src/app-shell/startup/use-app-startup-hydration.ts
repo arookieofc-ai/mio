@@ -12,6 +12,7 @@ import { waitForNativeChatDraftsAtStartup } from '../../components/native-chat/d
 import { createStartupWorktreeBatch } from '../../store/slices/worktrees/listing/worktree-refresh-pool'
 import { WORKTREE_REFRESH_CONCURRENCY } from '../../store/slices/worktrees/listing/worktree-slice-constants'
 import { sweepRestoredCodexPanesForStaleAccounts } from '../../lib/agent-session/accounts/codex/codex-stale-pane-sweep'
+import { runWslMoveRendererStoreRewrites } from '../../lib/workspace/persistence/wsl-move-renderer-store-rewrites'
 import { fetchWorkspaceSessionWithRuntimeHostOwners } from '../../lib/workspace/persistence/workspace-session-host-hydration'
 import {
   collectFolderWorkspaceKeysFromSession,
@@ -106,6 +107,7 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
         runtimeHostsPromise.catch(() => {})
         // Before the session read: a moved project's local rows must leave before the host's merge in.
         // Started before the repo list too; this startup load does not prune, so it need not wait.
+        const wslRewrites = runWslMoveRendererStoreRewrites()
         const wslMovedProjectsPromise = useAppStore.getState().fetchWslMovedProjects()
         // Desktop-only read; must land before the first live host catalog so that answer can drop deleted projects.
         const hostCatalogSeedPromise = timeRendererStartupStep('seed-host-repo-catalogs', () =>
@@ -129,7 +131,9 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
         })()
         const sessionReadPromise = Promise.all([
           runtimeHostsPromise,
-          wslMovedProjectsPromise,
+          wslMovedProjectsPromise.then(() =>
+            useAppStore.getState().wslMovedProjects.length ? wslRewrites : undefined
+          ),
           hostCatalogSeedPromise
         ]).then(([startupRuntimeHosts]) =>
           // Restore cached runtime-host partitions without network waits; skip unreadable ones.
