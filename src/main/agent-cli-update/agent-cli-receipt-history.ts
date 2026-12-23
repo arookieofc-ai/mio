@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { writeDurableSecureJsonFileAsync } from '../../shared/secure-storage/secure-file-async-write'
+import { writeDurableSecureJsonFileAsync } from '../credentials/credential-file-io'
 import { getProfileUserDataPath } from '../mio-profiles/profile-storage-paths'
 import type { Receipt } from './agent-cli-auto-update-attempts'
 

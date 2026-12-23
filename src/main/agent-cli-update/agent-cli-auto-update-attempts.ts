@@ -11,7 +11,7 @@ import { compareAppVersions } from '../../shared/app-lifecycle/identity/app-vers
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
-import { writeDurableSecureJsonFileAsync } from '../../shared/secure-storage/secure-file-async-write'
+import { writeDurableSecureJsonFileAsync } from '../credentials/credential-file-io'
 import { getProfileUserDataPath } from '../mio-profiles/profile-storage-paths'
 
 const MAX_INSTALLS = 64

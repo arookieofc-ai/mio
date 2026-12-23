@@ -2,10 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { renameSync } from 'node:fs'
 import { chmod, mkdir, open, rm, type FileHandle } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import {
-  renameFileWithWindowsRetryAsync,
-  retryWindowsRenameWithBackoff
-} from '../file-write/windows-retry-file-operations'
+import { retryWindowsRenameWithBackoff } from '../file-write/windows-retry-file-operations'
 import {
   hardenWindowsDirectoryOnce,
   isUnsupportedFsyncError,
@@ -14,10 +11,6 @@ import {
   type SecureFileDurability
 } from './secure-file'
 import { writeRestrictedWindowsFile } from './secure-path-windows-acl'
-import {
-  createWindowsCredentialStage,
-  hardenWindowsCredentialPath
-} from './windows-credential-file-io'
 
 type SecureWriteAsyncOptions = {
   durable?: SecureFileDurability
@@ -69,67 +62,6 @@ export async function writeSecureFileAsync(
     await fsyncDirectoryAsync(dir, options.durable === 'compatible')
   }
   return true
-}
-
-type SecureJsonWriteAsyncOptions = {
-  shouldPublish?: () => boolean | Promise<boolean>
-  onPublished?: () => void
-  signal?: AbortSignal
-}
-
-/** Durable JSON counterpart of `writeSecureFileAsync` for state files: stages, restricts, fsyncs and
- *  renames off-thread even on Windows, and re-checks admission before each publish attempt. */
-export async function writeDurableSecureJsonFileAsync(
-  targetPath: string,
-  value: unknown,
-  options: SecureJsonWriteAsyncOptions = {}
-): Promise<boolean> {
-  const contents = JSON.stringify(value, null, 2)
-  const dir = dirname(targetPath)
-  await mkdir(dir, { recursive: true, mode: 0o700 })
-  await (process.platform === 'win32' ? hardenWindowsCredentialPath(dir, true) : chmod(dir, 0o700))
-  const tmpFile = `${targetPath}.${process.pid}.${Date.now()}.${randomBytes(4).toString('hex')}.tmp`
-  // Admission gates the rename, so an attempt cancelled or invalidated while staging never publishes.
-  const admitted = async (): Promise<boolean> => {
-    if (options.signal?.aborted || (options.shouldPublish && !(await options.shouldPublish()))) {
-      return false
-    }
-    return !options.signal?.aborted
-  }
-  let restricted = true
-  try {
-    if (!(await admitted())) {
-      return false
-    }
-    if (process.platform === 'win32') {
-      restricted = await createWindowsCredentialStage(tmpFile, contents, false)
-      const handle = await open(tmpFile, 'r+')
-      try {
-        await syncHandle(handle, tmpFile, false)
-      } finally {
-        await handle.close()
-      }
-    } else {
-      const handle = await open(tmpFile, 'wx', 0o600)
-      try {
-        await handle.writeFile(contents, 'utf8')
-        await handle.chmod(0o600)
-        await syncHandle(handle, tmpFile, false)
-      } finally {
-        await handle.close()
-      }
-    }
-    if (!(await renameFileWithWindowsRetryAsync(tmpFile, targetPath, admitted))) {
-      await rm(tmpFile, { force: true })
-      return false
-    }
-  } catch (error) {
-    await rm(tmpFile, { force: true })
-    throw error
-  }
-  options.onPublished?.()
-  await bestEffortFsyncDirectory(dir)
-  return restricted
 }
 
 async function writeWindowsStagedFileAsync(
