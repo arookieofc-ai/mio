@@ -1833,6 +1833,7 @@ export function createRemoteRuntimePtyTransport(
           if (replacedPtyId !== remotePtyId) {
             replaceFitOverridePtyId(replacedPtyId, remotePtyId)
             replaceDriverPtyId(replacedPtyId, remotePtyId)
+            opts.onTerminalReplaced?.()
           }
           if (authoritativePtyIncarnationId) {
             onPtyRebind?.(remotePtyId, replacedPtyId, authoritativePtyIncarnationId)
@@ -2611,6 +2612,7 @@ export function createRemoteRuntimePtyTransport(
     // A newly learned stamp is not evidence that held typing belongs to another process.
     if (changed) {
       discardPendingInput()
+      opts.onTerminalReplaced?.()
     }
     unregisterShutdownHandlers(replacedPtyId)
     handle = nextHandle

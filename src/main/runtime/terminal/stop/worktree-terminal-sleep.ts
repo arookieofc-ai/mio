@@ -74,6 +74,8 @@ export abstract class MioRuntimeWithSleepResolvedWorktreeTerminals extends MioRu
     const priorPartialState = existingSleepState?.phase === 'partial' ? existingSleepState : null
     const committedPtyIds = new Set(priorPartialState?.ptyIds ?? [])
     const terminalHandlesByPtyId = { ...priorPartialState?.terminalHandlesByPtyId }
+    const committedHandles = () =>
+      this.getRecordedTerminalSleepHandles(committedPtyIds, terminalHandlesByPtyId)
     const pendingPtyIds = new Set<string>()
     let generation = 0
     let fullyCommitted = false
@@ -83,6 +85,10 @@ export abstract class MioRuntimeWithSleepResolvedWorktreeTerminals extends MioRu
       // Why under the lock: any other live terminal here is a user's, and no spawn can slip in now.
       if (soleLivePtyId && [...livePtyIds].some((ptyId) => ptyId !== soleLivePtyId)) {
         return sleptNothing(livePtyIds)
+      }
+      // The release found no terminal here, so a live one was opened since. A throw keeps the workspace awake.
+      if (workerRelease && livePtyIds.size > 0) {
+        throw new Error('terminal_worktree_sleep_terminal_opened')
       }
       generation = ++this.terminalSleepGeneration
       for (const ptyId of livePtyIds) {
@@ -98,10 +104,7 @@ export abstract class MioRuntimeWithSleepResolvedWorktreeTerminals extends MioRu
         generation,
         phase: 'stopping',
         ptyIds: [...committedPtyIds].sort(),
-        terminalHandles: this.getRecordedTerminalSleepHandles(
-          committedPtyIds,
-          terminalHandlesByPtyId
-        ),
+        terminalHandles: committedHandles(),
         terminalHandlesByPtyId
       })
       this.emitClientEvent({
@@ -119,17 +122,11 @@ export abstract class MioRuntimeWithSleepResolvedWorktreeTerminals extends MioRu
           generation,
           phase: 'committed',
           ptyIds: [...committedPtyIds].sort(),
-          terminalHandles: this.getRecordedTerminalSleepHandles(
-            committedPtyIds,
-            terminalHandlesByPtyId
-          )
+          terminalHandles: committedHandles()
         })
       }
       if (livePtyIds.size === 0) {
-        const terminalHandles = this.getRecordedTerminalSleepHandles(
-          committedPtyIds,
-          terminalHandlesByPtyId
-        )
+        const terminalHandles = committedHandles()
         this.terminalSleepStateByHostWorktree.set(key, {
           worktreeId: worktree.id,
           generation,
@@ -248,10 +245,7 @@ export abstract class MioRuntimeWithSleepResolvedWorktreeTerminals extends MioRu
           remainingLivePtyIds: [...remainingLivePtyIds].sort()
         }
       }
-      const terminalHandles = this.getRecordedTerminalSleepHandles(
-        committedPtyIds,
-        terminalHandlesByPtyId
-      )
+      const terminalHandles = committedHandles()
       this.terminalSleepStateByHostWorktree.set(key, {
         worktreeId: worktree.id,
         generation,
@@ -287,10 +281,7 @@ export abstract class MioRuntimeWithSleepResolvedWorktreeTerminals extends MioRu
           })
         }
         if (committedPtyIds.size > 0) {
-          const terminalHandles = this.getRecordedTerminalSleepHandles(
-            committedPtyIds,
-            terminalHandlesByPtyId
-          )
+          const terminalHandles = committedHandles()
           this.terminalSleepStateByHostWorktree.set(key, {
             worktreeId: worktree.id,
             generation,

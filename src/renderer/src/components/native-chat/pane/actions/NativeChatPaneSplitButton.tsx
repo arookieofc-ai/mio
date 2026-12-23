@@ -22,7 +22,7 @@ export function NativeChatPaneSplitButton({
   const [side, setSide] = useState<ReturnType<typeof smartPaneSplitSide>>('right')
   useLayoutEffect(() => {
     const pane = buttonRef.current?.closest('[data-native-chat-root="true"]')
-    if (!pane) {
+    if (!(pane instanceof HTMLElement)) {
       return undefined
     }
     const updateSide = (): void => setSide(smartPaneSplitSide(pane.getBoundingClientRect()))
