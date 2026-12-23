@@ -19,7 +19,7 @@ import type {
 } from '../../../shared/miod-migration/miod-migration-manifest'
 import type { WslMoveHost } from '../../persistence/moving-wsl-projects/execution/wsl-move-driver-ports'
 
-type HostRequest = (method: string, params: unknown) => Promise<unknown>
+export type HostRequest = (method: string, params: unknown) => Promise<unknown>
 
 const reference = lazyZodSchema(() =>
   z.object({

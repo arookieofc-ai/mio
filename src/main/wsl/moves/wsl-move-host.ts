@@ -9,13 +9,13 @@ import {
 } from '../discovery/wsl-distro-registry-id'
 import { getWslHostService } from '../host-lifecycle/wsl-host-service-instance'
 import { defaultWslMiodEnvironmentId } from '../miod/wsl-miod-environment-id'
-import { wslMoveDestination } from './wsl-move-destination'
+import { wslMoveDestination, type HostRequest } from './wsl-move-destination'
 
 export async function connectWslMoveHost(
   userDataPath: string,
   distro: string,
   mode: 'user' | 'automatic'
-): Promise<WslMoveHost | null> {
+): Promise<(WslMoveHost & { request: HostRequest }) | null> {
   const service = getWslHostService()
   if (!service) {
     return null
@@ -50,10 +50,10 @@ export async function connectWslMoveHost(
     throw new Error('wsl_move_host_identity_unverified')
   }
   const pairingRevision = environment.pairingRevision ?? environment.createdAt
-  const destination = wslMoveDestination(async (method, params) => {
+  const request: HostRequest = async (method, params) => {
     const current = await service.recordForEnvironment(environmentId)
     const registryId =
-      method === 'miod.migration.commitCatalog'
+      method === 'miod.migration.commitCatalog' || method === 'automation.update'
         ? await readWslDistroRegistryId(distro)
         : await readWslDistroRegistryIdShared(distro)
     if (
@@ -87,12 +87,14 @@ export async function connectWslMoveHost(
       throw new Error('wsl_move_host_changed')
     }
     return reply.result
-  })
+  }
+  const destination = wslMoveDestination(request)
   const capabilities = await destination.catalog.readCapabilities()
   const status = service.getStatuses().find((row) => row.environmentId === environmentId)
   const code = status?.deferredUpdate?.code
   return {
     ...destination,
+    request,
     environmentId,
     name: environment.name,
     distroGuid,

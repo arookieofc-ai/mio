@@ -82,7 +82,7 @@ export function createWslMoveRecovery(args: {
   let stopRetention: (() => void) | undefined
   const ready = () => !!stopRetention && isWslMoveFenceReadable() && wslHostsServing()
   const finishOnDesktop = () => runGatedWslMoveDesktopRewritePass({ userDataPath })
-  const release = createWslMoveRelease(args)
+  const release = createWslMoveRelease({ store, userDataPath, ready })
   return {
     ...release,
     ready,
