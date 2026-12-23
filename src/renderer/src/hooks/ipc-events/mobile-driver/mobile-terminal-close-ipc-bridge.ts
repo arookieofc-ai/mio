@@ -220,7 +220,7 @@ export function registerMobileAndTerminalCloseIpcBridge(
         void movePause.request(request).catch((error: unknown) => {
           console.warn('[project-move-pause] renderer reply failed', error)
         })
-      })
+      }, movePause.disconnect)
     )
     unsubs.push(window.api.ui.onWorkspaceSleep(movePause.follow))
   } else {

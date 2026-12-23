@@ -1,44 +1,47 @@
 import { subscribeTauriWslRuntimeStream } from './tauri-wsl-runtime-stream'
 
-/**
- * One resubscribing RPC stream fans out to per-type listeners. The stream
- * starts with the first listener and stops (server side too) when the last
- * one leaves; a later subscriber reconnects it.
- */
 export function createWslStreamFanout<E extends { type: string }>(
   method: string,
   parse: (value: unknown) => E | null
-): {
-  subscribe: <K extends E['type']>(
-    type: K,
-    callback: (event: Extract<E, { type: K }>) => void
-  ) => () => void
-} {
-  const listeners = new Set<{ type: string; callback: (event: E) => void }>()
-  let stop: (() => void) | null = null
+) {
+  const listeners = new Set<{ onEvent: (event: E) => void; onDisconnect?: () => void }>()
+  let stop: (() => void) | undefined
+
   return {
-    subscribe(type, callback) {
-      const listener = { type, callback: callback as (event: E) => void }
-      listeners.add(listener)
-      if (!stop) {
-        stop = subscribeTauriWslRuntimeStream({
-          method,
-          parse,
-          onEvent: (event) => {
-            // Set iteration tolerates a listener unsubscribing mid-dispatch.
-            for (const l of listeners) {
-              if (l.type === event.type) {
-                l.callback(event as E)
-              }
-            }
+    subscribe<K extends E['type']>(
+      type: K,
+      callback: (event: Extract<E, { type: K }>) => void,
+      onDisconnect?: () => void
+    ): () => void {
+      const matches = (event: E): event is Extract<E, { type: K }> => event.type === type
+      const listener = {
+        onDisconnect,
+        onEvent: (event: E) => {
+          if (matches(event)) {
+            callback(event)
           }
-        })
+        }
       }
+      listeners.add(listener)
+      stop ??= subscribeTauriWslRuntimeStream({
+        method,
+        parse,
+        onEvent: (event) => {
+          for (const subscriber of listeners) {
+            subscriber.onEvent(event)
+          }
+        },
+        onDisconnect: () => {
+          for (const subscriber of listeners) {
+            subscriber.onDisconnect?.()
+          }
+        }
+      })
       return () => {
         listeners.delete(listener)
-        if (!listeners.size && stop) {
-          stop()
-          stop = null
+        if (!listeners.size) {
+          stop?.()
+          stop = undefined
         }
       }
     }

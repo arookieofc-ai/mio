@@ -1,57 +1,60 @@
 import type { RuntimeEnvironmentSubscriptionHandle } from '../../../../../shared/desktop-api/api/runtime/runtime-api'
-import { isRecord } from '../../../../../shared/validation/is-record'
 import { isTauriLocalRuntimeEnvironmentId } from '../../tauri-runtime-startup'
 import {
   getClientForEnvironment,
   isActivePairing,
   requireActiveEnvironmentOrNull
 } from '../../runtime/client/web-runtime-session'
+import { WSL_MOVE_SUBSCRIBE_METHOD } from './tauri-wsl-wire-types'
 
 const RESUBSCRIBE_DELAY_MS = 2_000
+const MAX_RETRY_DELAY_MS = 30_000
 
-type WslStreamEvent = { type: string }
+type Attempt = { controller: AbortController; handle?: RuntimeEnvironmentSubscriptionHandle }
 
-export type TauriWslRuntimeStreamOptions = {
+// Only the latest subscription on the window's shared socket may send the teardown.
+let moveOwner: Attempt | undefined
+
+export function subscribeTauriWslRuntimeStream<Event>(options: {
   method: string
-  parse: (value: unknown) => WslStreamEvent | null
-  onEvent: (event: WslStreamEvent) => void
-}
-
-export function hasWslHostsStreamEvent(value: unknown): value is WslStreamEvent {
-  return isRecord(value) && typeof value.type === 'string'
-}
-
-export function subscribeTauriWslRuntimeStream(options: TauriWslRuntimeStreamOptions): () => void {
+  parse: (value: unknown) => Event | null
+  onEvent: (event: Event) => void
+  onDisconnect: () => void
+}): () => void {
   let active = true
-  let current: { handle?: RuntimeEnvironmentSubscriptionHandle } | null = null
-  let retryTimer: ReturnType<typeof setTimeout> | null = null
-  let starting = false
+  let current: Attempt | undefined
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
+  let retryDelay = RESUBSCRIBE_DELAY_MS
 
-  const clearRetry = (): void => {
-    if (retryTimer !== null) {
-      clearTimeout(retryTimer)
-      retryTimer = null
-    }
-  }
-
-  const schedule = (): void => {
-    if (!active || retryTimer !== null) {
+  function schedule(): void {
+    if (!active || retryTimer !== undefined) {
       return
     }
     retryTimer = setTimeout(() => {
-      retryTimer = null
+      retryTimer = undefined
       void connect()
-    }, RESUBSCRIBE_DELAY_MS)
+    }, retryDelay)
+    retryDelay = Math.min(retryDelay * 2, MAX_RETRY_DELAY_MS)
   }
 
-  const drop = (): void => {
-    const previous = current
-    current = null
-    previous?.handle?.unsubscribe()
+  function drop(attempt: Attempt): void {
+    if (current !== attempt) {
+      return
+    }
+    current = undefined
+    if (attempt.handle) {
+      attempt.handle.unsubscribe()
+    } else {
+      attempt.controller.abort()
+    }
+    if (active) {
+      options.onDisconnect()
+      schedule()
+    }
   }
 
-  const connect = async (): Promise<void> => {
-    if (!active || current !== null || starting) {
+  async function connect(): Promise<void> {
+    if (!active || current) {
       return
     }
     const environment = requireActiveEnvironmentOrNull()
@@ -59,69 +62,63 @@ export function subscribeTauriWslRuntimeStream(options: TauriWslRuntimeStreamOpt
       schedule()
       return
     }
-    const attempt: { handle?: RuntimeEnvironmentSubscriptionHandle } = {}
+    const attempt: Attempt = { controller: new AbortController() }
     current = attempt
-    starting = true
-    let handle: RuntimeEnvironmentSubscriptionHandle
+    const disconnect = () => drop(attempt)
     try {
-      handle = await getClientForEnvironment(environment).subscribe(
+      const handle = await getClientForEnvironment(environment).subscribe(
         options.method,
         null,
         {
           onResponse: (response) => {
-            if (!active || current !== attempt) {
+            if (current !== attempt) {
               return
             }
-            if (!isActivePairing(environment)) {
-              drop()
-              schedule()
-              return
-            }
-            if (!response.ok) {
+            if (!isActivePairing(environment) || !response.ok) {
+              disconnect()
               return
             }
             const event = options.parse(response.result)
-            if (event) {
+            if (event !== null) {
+              retryDelay = RESUBSCRIBE_DELAY_MS
               options.onEvent(event)
             }
           },
-          onError: () => {
-            if (current === attempt) {
-              drop()
-            }
-            schedule()
-          },
-          onClose: () => {
-            if (current === attempt) {
-              drop()
-            }
-            schedule()
-          }
+          onError: disconnect,
+          onClose: disconnect
         },
-        options.method === 'wslMove.subscribe'
-          ? { buildUnsubscribe: () => ({ method: 'wslMove.unsubscribe', params: null }) }
-          : undefined
+        {
+          signal: attempt.controller.signal,
+          beforeSend: () => {
+            if (options.method === WSL_MOVE_SUBSCRIBE_METHOD) {
+              moveOwner = attempt
+            }
+          },
+          buildUnsubscribe: () => {
+            if (moveOwner !== attempt) {
+              return null
+            }
+            moveOwner = undefined
+            return { method: 'wslMove.unsubscribe', params: null }
+          }
+        }
       )
-    } catch {
-      if (current === attempt) {
-        current = null
+      if (current !== attempt) {
+        handle.unsubscribe()
+        return
       }
-      schedule()
-      return
-    } finally {
-      starting = false
+      attempt.handle = handle
+    } catch {
+      disconnect()
     }
-    if (!active || current !== attempt) {
-      handle.unsubscribe()
-      return
-    }
-    attempt.handle = handle
   }
 
   void connect()
   return () => {
     active = false
-    clearRetry()
-    drop()
+    clearTimeout(retryTimer)
+    if (current) {
+      drop(current)
+    }
   }
 }

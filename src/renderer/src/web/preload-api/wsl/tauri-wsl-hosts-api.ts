@@ -1,9 +1,5 @@
 import type { WslHostsPreloadApi } from '../../../../../shared/desktop-api/api/wsl/wsl-hosts-api'
-import type {
-  WslHostAddProgress,
-  WslHostCapability,
-  WslHostStatus
-} from '../../../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
+import type { WslHostCapability } from '../../../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
 import { isRecord } from '../../../../../shared/validation/is-record'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
 import { isTauriNativeHost } from '../../tauri-native-host'
@@ -15,29 +11,35 @@ import { WSL_HOSTS_SUBSCRIBE_METHOD, type WslHostsWireEvent } from './tauri-wsl-
 const ADD_REPLY_BUDGET_MS = 300_000
 const CONNECT_REPLY_BUDGET_MS = 120_000
 
-function parseWslHostsWireEvent(value: unknown): WslHostsWireEvent | null {
-  if (!isRecord(value) || typeof value.type !== 'string') {
-    return null
+function isHostEvent(value: unknown): value is WslHostsWireEvent {
+  if (!isRecord(value)) {
+    return false
   }
-  if (value.type === 'status' && isRecord(value.status)) {
-    return { type: 'status', status: value.status as unknown as WslHostStatus }
+  switch (value.type) {
+    case 'status':
+      return (
+        isRecord(value.status) &&
+        typeof value.status.environmentId === 'string' &&
+        typeof value.status.distro === 'string' &&
+        typeof value.status.state === 'string' &&
+        (value.status.detail === null || typeof value.status.detail === 'string')
+      )
+    case 'capability':
+      return isRecord(value.capability) && typeof value.capability.serverFiles === 'boolean'
+    case 'progress':
+      return (
+        isRecord(value.progress) &&
+        typeof value.progress.distro === 'string' &&
+        (value.progress.detail === null || typeof value.progress.detail === 'string')
+      )
+    default:
+      return false
   }
-  if (value.type === 'capability' && isRecord(value.capability)) {
-    return {
-      type: 'capability',
-      capability: value.capability as unknown as WslHostCapability
-    }
-  }
-  if (value.type === 'progress' && isRecord(value.progress)) {
-    return {
-      type: 'progress',
-      progress: value.progress as unknown as WslHostAddProgress
-    }
-  }
-  return null
 }
 
-const wslHostsEvents = createWslStreamFanout(WSL_HOSTS_SUBSCRIBE_METHOD, parseWslHostsWireEvent)
+const wslHostsEvents = createWslStreamFanout(WSL_HOSTS_SUBSCRIBE_METHOD, (value) =>
+  isHostEvent(value) ? value : null
+)
 
 /**
  * WSL hosts exist only behind the local Windows desktop's miod; other

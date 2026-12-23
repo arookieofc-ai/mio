@@ -73,14 +73,19 @@ export function createTauriWslPauseApi(): Pick<
     return {}
   }
   return {
-    onProjectMovePause: (listener) => {
+    onProjectMovePause: (listener, onDisconnect) => {
       const stopSleep = wslMoveEvents.subscribe('sleep', (event) =>
         emitWebWorkspaceSleep(event.notice)
       )
-      const stopPause = wslMoveEvents.subscribe('pause', (event) => listener(event.request))
+      const stopPause = wslMoveEvents.subscribe(
+        'pause',
+        (event) => listener(event.request),
+        onDisconnect
+      )
       return () => {
         stopPause()
         stopSleep()
+        onDisconnect?.()
       }
     },
     respondProjectMovePause: (response) => {
