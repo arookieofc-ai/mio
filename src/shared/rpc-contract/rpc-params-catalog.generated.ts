@@ -1605,6 +1605,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'wslMove.answerPause': Schema222.projectMovePauseResponseSchema,
   'wslMove.cancel': Schema221.WslDistroParams,
   'wslMove.isRunning': null,
+  'wslMove.listMovedProjects': null,
   'wslMove.listOrchestrator': null,
   'wslMove.listPendingRendererRewrites': null,
   'wslMove.listUnfinished': null,

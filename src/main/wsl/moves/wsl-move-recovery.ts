@@ -1,3 +1,4 @@
+import { listWslMovedProjects } from '../../persistence/moving-wsl-projects/desktop-state/wsl-moved-projects'
 import {
   isWslMoveCutoverFinished,
   WSL_MOVE_CUTOVER_PHASES,
@@ -124,6 +125,7 @@ export function createWslMoveRecovery(args: {
             }))
         : []
     },
+    listMovedProjects: () => (ready() ? listWslMovedProjects(store) : []),
     listPendingRendererRewrites: () =>
       ready() ? listPendingWslMoveRendererRewrites(userDataPath) : [],
     recordStoreRewritten: (request: WslMoveRecordStoreRewrittenRequest) =>

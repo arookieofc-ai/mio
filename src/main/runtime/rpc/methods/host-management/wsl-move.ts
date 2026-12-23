@@ -65,6 +65,12 @@ export const WSL_MOVE_METHODS = [
     handler: (_, context) => owner(context)?.recovery.listUnfinished() ?? []
   }),
   defineMethod({
+    name: 'wslMove.listMovedProjects',
+    permission: 'host-admin',
+    params: null,
+    handler: (_, context) => owner(context)?.recovery.listMovedProjects() ?? []
+  }),
+  defineMethod({
     name: 'wslMove.listPendingRendererRewrites',
     permission: 'host-admin',
     params: null,
