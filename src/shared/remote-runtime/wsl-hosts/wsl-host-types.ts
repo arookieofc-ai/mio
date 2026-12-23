@@ -82,6 +82,9 @@ export type WslHostDeferredUpdate = {
 }
 
 export type WslHostCapability = {
+  /** Report the desktop's resolved policy, including whether it owns a working move driver. */
+  autoMovesBridgeProjects?: boolean
+  bridgeOffline?: boolean
   /** False when the packaged miod template is missing, so no WSL host can deploy or connect. */
   serverFiles: boolean
   /** False in serve-only or after a live policy block: saved hosts work, but nothing is added or moved. Absent from older mains. */

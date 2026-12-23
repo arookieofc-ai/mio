@@ -62,7 +62,8 @@ export type WslMoveOrchestratorPorts = {
     distro: string,
     stillWanted: () => boolean,
     /** The preview's mapped drives (refused if they map elsewhere by now) and what it showed moving. */
-    fromPreview: Pick<WslMoveRequest, 'mappedDrives' | 'previewMoving'>
+    fromPreview: Pick<WslMoveRequest, 'mappedDrives' | 'previewMoving'>,
+    userAsked: boolean
   ) => Promise<WslMoveResult>
   finishedMove: (distro: string) => WslMoveFinishedMove | null
   /** R38: reads the registry and, when ready, the host's catalog; never boots the distro. */

@@ -9,6 +9,7 @@ import { resolveEnvironment } from '../../../shared/remote-runtime/host-store/ru
 import { sendSupportedMigrationRequest } from '../../managed-server/migration/catalog/miod-migration-request'
 import { getWslHostService } from './wsl-host-service-instance'
 import { untilWslMoveTurnAborted } from '../../persistence/moving-wsl-projects/cutover-recovery/wsl-move-host-automations-lock'
+import type { WslMoveMovedAutomation } from '../../persistence/moving-wsl-projects/desktop-state/wsl-move-host-automations-rewrite'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
 // The host's automation service message for an id it does not hold.
@@ -50,4 +51,39 @@ export async function openWslHostAutomationApi(
   }
   return (method, params) =>
     bounded(sendSupportedMigrationRequest(pairing, method, params, options))
+}
+
+export async function enableWslHostAutomations(
+  userDataPath: string,
+  environmentId: string,
+  automations: readonly WslMoveMovedAutomation[],
+  signal?: AbortSignal,
+  onSettled?: (automationId: string) => void
+): Promise<void> {
+  if (automations.length === 0) {
+    return
+  }
+  const request = await openWslHostAutomationApi(userDataPath, environmentId, signal)
+  for (const moved of automations) {
+    const shown = await request('automation.show', { id: moved.id })
+    if (!shown.ok) {
+      // Deleted on the host since the move: nothing left to turn on.
+      if (shown.error.message.includes(AUTOMATION_NOT_FOUND)) {
+        onSettled?.(moved.id)
+        continue
+      }
+      throw new Error(`wsl_move_automation_read_failed:${shown.error.message}`)
+    }
+    const row = ShownAutomationSchema.parse(shown.result).automation
+    // On already, or edited on the host since the move: the host's state is the user's choice.
+    if (row.enabled || moved.updatedAt === null || row.updatedAt !== moved.updatedAt) {
+      onSettled?.(moved.id)
+      continue
+    }
+    const updated = await request('automation.update', { id: moved.id, updates: { enabled: true } })
+    if (!updated.ok) {
+      throw new Error(`wsl_move_automation_enable_failed:${updated.error.message}`)
+    }
+    onSettled?.(moved.id)
+  }
 }

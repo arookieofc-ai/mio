@@ -62,9 +62,11 @@ export async function createMiodProfileStateStartup(
     migrated: result.migrated
   }
   try {
-    const { configureWslBridgeOfflinePolicy } =
-      await import('../../wsl/host-lifecycle/wsl-host-gate')
-    configureWslBridgeOfflinePolicy({ store: result.store, desktopLauncher })
+    if (process.platform === 'win32') {
+      const { loadWslHostLaunchState } =
+        await import('../../wsl/host-lifecycle/wsl-host-launch-state')
+      await loadWslHostLaunchState(userDataPath)
+    }
     // Before any scan, sweep or restore reads a project's drive: only a known WSL letter is gated.
     await classifyProjectDrives(result.store)
     if (process.platform === 'win32' && desktopLauncher) {

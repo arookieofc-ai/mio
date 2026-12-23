@@ -27,6 +27,8 @@ import { MANAGED_SERVER_METHODS } from './host-management/managed-server'
 import { AI_VAULT_METHODS } from './history/ai-vault'
 import { MANAGED_RUNTIME_INSTALL_METHODS } from './host-management/managed-runtime-install'
 import { AGENT_CLI_UPDATE_METHODS } from './host-management/agent-cli-update'
+import { WSL_HOST_METHODS } from './host-management/wsl-hosts'
+import { WSL_MOVE_METHODS } from './host-management/wsl-move'
 import { SSH_METHODS } from './ssh/ssh'
 import { RUNTIME_ENVIRONMENTS_METHODS } from './runtime-environments/runtime-environments'
 import { PLUGIN_METHODS } from './plugins/plugins'
@@ -116,6 +118,8 @@ const CORE_RPC_METHODS = [
   ...STRUCTURED_AGENT_SESSION_AGENTS_METHODS,
   ...MANAGED_RUNTIME_INSTALL_METHODS,
   ...AGENT_CLI_UPDATE_METHODS,
+  ...WSL_HOST_METHODS,
+  ...WSL_MOVE_METHODS,
   ...AGENT_LAUNCH_METHODS,
   ...AGENT_CONVERSATION_METHODS,
   ...WORKTREE_AUTO_NAME_METHODS,

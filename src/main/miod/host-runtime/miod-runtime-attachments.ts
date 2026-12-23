@@ -37,6 +37,12 @@ export async function attachMiodRuntimeServices(args: {
   args.attachAccounts()
   const { startMiodSshHost } = await import('./miod-ssh-host')
   startMiodSshHost({ runtime, store, registerCleanup, desktop: desktopLauncherChannel })
+  if (process.platform === 'win32' && desktopLauncherChannel) {
+    const { startDesktopWslHosts } = await import('../../wsl/host-lifecycle/wsl-host-startup')
+    const { startDesktopWslMoves } = await import('../../wsl/moves/desktop-wsl-moves')
+    registerCleanup(await startDesktopWslHosts(runtime, store))
+    registerCleanup(await startDesktopWslMoves(runtime, store))
+  }
   const [
     { onRuntimeEnvironmentStatusSnapshot },
     { resetRuntimeEnvironmentStatusOwners },

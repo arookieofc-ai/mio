@@ -125,6 +125,32 @@ export async function readWslDistroRegistrations(
 }
 
 /** The distro's registration GUID (lowercase, unbraced), or null when it is not registered or unreadable. */
+export async function resolveWslDistroName(
+  distro: string,
+  distroGuid?: string,
+  query: RegQuery = defaultRegQuery
+): Promise<string | false | null> {
+  const registrations = await readWslDistroRegistrations(query)
+  if (!registrations) {
+    return null
+  }
+  const guid = distroGuid?.trim().replace(/[{}]/g, '').toLowerCase()
+  const wanted = distro.trim().toLowerCase()
+  const match =
+    (guid && registrations.find((entry) => entry.id === guid)) ||
+    registrations.find((entry) => entry.distro.toLowerCase() === wanted)
+  return match ? match.distro : false
+}
+
+export async function isWslDistroRegistered(
+  distro: string,
+  distroGuid?: string,
+  query: RegQuery = defaultRegQuery
+): Promise<boolean | null> {
+  const name = await resolveWslDistroName(distro, distroGuid, query)
+  return name === null ? null : name !== false
+}
+
 export async function readWslDistroRegistryId(
   distro: string,
   query: RegQuery = defaultRegQuery
