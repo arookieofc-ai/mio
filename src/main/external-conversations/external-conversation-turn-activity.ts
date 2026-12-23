@@ -12,6 +12,7 @@ import {
   nativeChatTaskListTool,
   type NativeChatTaskList
 } from '../../shared/native-chat/input/task-lists/native-chat-task-list'
+import { isCommandToolName } from '../../shared/native-chat/tools/native-chat-tool-activity'
 import type { ExternalConversationLink } from '../../shared/connectors/external-conversation-link'
 import type { ConversationPane } from './external-conversation-types'
 
@@ -78,11 +79,12 @@ export class ConversationTurnActivity {
       return
     }
     this.readPlan(paneKey, turnId, linked.link.sessionId, row)
+    const isCommand = isCommandToolName(row.toolName ?? '')
     const text = connectorTurnActivityLine(row.toolName, row.toolInput)
     const last = this.told.get(paneKey)
     const sameTurn = last?.turnId === turnId
     const steps = sameTurn ? last.steps : undefined
-    const said = JSON.stringify([text, steps])
+    const said = JSON.stringify([text, isCommand, steps])
     if (sameTurn ? last.said === said : text === undefined) {
       return
     }
@@ -108,6 +110,7 @@ export class ConversationTurnActivity {
       paneKey: linked.link.paneKey,
       turnId,
       ...(text === undefined ? {} : { text }),
+      ...(isCommand ? { command: true } : {}),
       ...(steps ? { steps } : {})
     })
   }

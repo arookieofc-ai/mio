@@ -10,6 +10,7 @@ import { OrchestrationError } from '../../orchestration-error'
 import { generateId } from '../generated-id'
 import type { OrchestrationDb, OrchestrationDbConnection } from '../orchestration-db'
 import { WORKER_TERMINAL_RESOURCE_COLUMN_LIST } from '../row-column-lists'
+import { CURRENT_WORKER_TERMINAL_RESOURCE_ORDER_SQL } from './worker-terminal-resource-selection'
 import { formerlyOwnedResourceIdSql } from './worker-terminal-prior-owner-index'
 
 // Pre-v23 input and reuse cannot be proven; historical terminals remain external.
@@ -126,8 +127,8 @@ export function getWorkerTerminalResourceByHandle(
 ): WorkerTerminalResourceRow | undefined {
   return this.db
     .prepare(
-      `SELECT * FROM worker_terminal_resources
-        WHERE terminal_handle = ? ORDER BY updated_at DESC LIMIT 1`
+      `SELECT ${WORKER_TERMINAL_RESOURCE_COLUMN_LIST} FROM worker_terminal_resources
+        WHERE terminal_handle = ? ${CURRENT_WORKER_TERMINAL_RESOURCE_ORDER_SQL}`
     )
     .get(terminalHandle) as WorkerTerminalResourceRow | undefined
 }
@@ -140,7 +141,7 @@ export function getWorkerTerminalResourceByProcessIncarnation(
   const row = this.db
     .prepare(
       `SELECT ${WORKER_TERMINAL_RESOURCE_COLUMN_LIST} FROM worker_terminal_resources
-        WHERE process_incarnation = ? ORDER BY updated_at DESC LIMIT 1`
+        WHERE process_incarnation = ? ${CURRENT_WORKER_TERMINAL_RESOURCE_ORDER_SQL}`
     )
     .get(processIncarnation)
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the column list is checked against WorkerTerminalResourceRow, and projected-row-getters.test.ts verifies the returned row.
