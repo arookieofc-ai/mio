@@ -25,17 +25,14 @@ export function NativeChatSessionLoopEditor(props: {
     }
     setSaving(true)
     setFailed(false)
-    try {
-      const result = await props.onAction({ action: 'edit', loopId: props.loop.id, prompt })
-      if (result.ok) {
-        setDraft(null)
-      } else {
-        setFailed(true)
-      }
-    } catch {
+    const result = await props
+      .onAction({ action: 'edit', loopId: props.loop.id, prompt })
+      .catch(() => null)
+    setSaving(false)
+    if (result?.ok) {
+      setDraft(null)
+    } else {
       setFailed(true)
-    } finally {
-      setSaving(false)
     }
   }
 
