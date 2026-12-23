@@ -3,8 +3,14 @@
 // through Composio, then the apps the bot has as tools.
 import { useState, type ReactNode } from 'react'
 import { Plus } from 'lucide-react-native'
-import { botLinearWorkspaces, botSlackApps } from '../../../../src/shared/bot-types'
+import {
+  botLarkApps,
+  botLinearWorkspaces,
+  botSlackApps,
+  botTelegramBots
+} from '../../../../src/shared/bot-types'
 import type { BotUpdateParams } from '../../../../src/shared/rpc-contract/bots-params'
+import { BOTS_LARK_TELEGRAM_RUNTIME_CAPABILITY } from '../../../../src/shared/bot-runtime-capabilities'
 import { ListRow, LIST_LEADING_INSET } from '../../components/list/ListGroup'
 import { SheetHeader } from '../../components/nav-bar/SheetHeader'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -25,8 +31,14 @@ import { MobileBotConnectorsAddPage } from './MobileBotConnectorsAddPage'
 import type { ConnectorPage } from './connector-pages'
 import type { SettingsFeature } from '../MobileBotSettingsRoot'
 import { MobileBotConnectorAccountPage } from './MobileBotConnectorAccountPages'
+import { useRouteCapability } from '../../worktree/execution-hosts/use-route-capability'
 import { usePhoneGoogleStatus } from './phone-google-accounts'
-import { usePhoneGitHubAccount, usePhoneLinearAccount } from './use-phone-connector-account'
+import {
+  usePhoneGitHubAccount,
+  usePhoneLarkAccount,
+  usePhoneLinearAccount,
+  usePhoneTelegramAccount
+} from './use-phone-connector-account'
 import { connectorNames, connectorRows } from './connector-entry-rows'
 import { MobileBotSlackPage } from './MobileBotSlackPage'
 import { MobileBotSlackSetup } from './MobileBotSlackSetup'
@@ -142,6 +154,20 @@ function ConnectorsPage(
     bot.google === true || page.kind.startsWith('google'),
     reads
   )
+  // Read-only on the phone; hosts without the capability keep the saved links flat.
+  const larkTelegram = useRouteCapability(BOTS_LARK_TELEGRAM_RUNTIME_CAPABILITY)
+  const lark = usePhoneLarkAccount(
+    props.client,
+    hostKey,
+    larkTelegram && botLarkApps(bot).length > 0,
+    reads
+  )
+  const telegram = usePhoneTelegramAccount(
+    props.client,
+    hostKey,
+    larkTelegram && botTelegramBots(bot).length > 0,
+    reads
+  )
   const composio = useMobileComposio(props.client, hostKey, bot.id)
   // Only the apps' URL servers are checked, as the desktop's Connectors does.
   const tools = useBotToolsPage(props.client, bot.id, 'apps', reads, hostKey)
@@ -251,6 +277,8 @@ function ConnectorsPage(
     bot,
     slack: slack.view,
     linear: linear.view,
+    lark: lark.view,
+    telegram: telegram.view,
     githubState,
     googleEmails: (google.status?.accounts ?? []).map((account) => account.email),
     composio,

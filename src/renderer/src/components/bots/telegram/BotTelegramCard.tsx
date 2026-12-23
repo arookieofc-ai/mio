@@ -42,7 +42,7 @@ export function BotTelegramCard({
   const [removing, setRemoving] = useState(false)
   const hostName = useBotHostLabel(bot.hostId)
   const face = telegramCardFace(view, telegramBot, hostName)
-  const people = useTelegramWhoCanAsk(bot.hostId, telegramBot)
+  const people = useTelegramWhoCanAsk(bot, telegramBot)
   const handle = botTelegramHandle(telegramBot)
 
   const remove = async (): Promise<void> => {

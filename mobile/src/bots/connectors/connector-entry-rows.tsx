@@ -30,9 +30,14 @@ import { MobileBotTextButton } from '../MobileBotTextButton'
 import { MobileConnectorLogo } from '../MobileConnectorSourceIcon'
 import { ToolRow } from '../tools/MobileBotToolsPage'
 import type { ConnectorPage } from './connector-pages'
+import { larkRowFace, telegramRowFace } from './mobile-lark-telegram-copy'
 import { slackRowFace } from './mobile-slack-copy'
 import type { PhoneSlackView } from './use-phone-bot-slack'
-import type { PhoneLinearView } from './use-phone-connector-account'
+import type {
+  PhoneLarkView,
+  PhoneLinearView,
+  PhoneTelegramView
+} from './use-phone-connector-account'
 import { botMcpAppLine } from '../../../../src/shared/bots/bot-app-lines'
 import { AppLogoMark } from './MobileBotAddConnector'
 
@@ -70,6 +75,8 @@ export type ConnectorRowsInput = {
   bot: PhoneBot
   slack: PhoneSlackView
   linear: PhoneLinearView
+  lark: PhoneLarkView
+  telegram: PhoneTelegramView
   githubState: ConnectorGitHubState | null
   /** The emails of the host's Google accounts read so far. */
   googleEmails: readonly string[]
@@ -93,6 +100,8 @@ export type PhoneConnectorSources = Pick<
   | 'bot'
   | 'slack'
   | 'linear'
+  | 'lark'
+  | 'telegram'
   | 'githubState'
   | 'googleEmails'
   | 'composio'
@@ -115,9 +124,16 @@ export function phoneConnectorEntries(input: PhoneConnectorSources): PhoneConnec
       }
     },
     linearNeedsOwner: (workspace) => linearStatus(linear, workspace.workspaceId, t) !== undefined,
-    // The phone reads no live Lark/Telegram yet: saved links list flat until its own reads exist.
-    larkNeedsOwner: null,
-    telegramNeedsOwner: null,
+    // As Slack's: a failed read ('retry') is not the owner's to fix; an unfinished or troubled
+    // link is, on the desktop where its setup lives.
+    larkNeedsOwner: (app) => {
+      const next = larkRowFace(input.lark, app, input.hostName, t).next
+      return next !== null && next !== 'retry'
+    },
+    telegramNeedsOwner: (telegramBot) => {
+      const next = telegramRowFace(input.telegram, telegramBot, input.hostName, t).next
+      return next !== null && next !== 'retry'
+    },
     github: {
       installations: input.githubState?.account ? input.githubState.installations : [],
       needsOwner: githubStatus(input.githubState, [], t) !== undefined
@@ -214,12 +230,24 @@ export function connectorRows(input: ConnectorRowsInput): ReactNode[] {
         break
       }
       case 'lark':
-      case 'telegram':
-        // No phone pages for either yet: the saved link lists by name, without a live status.
+      case 'telegram': {
+        // Read-only on the phone: its status shows, but setup and fixes stay on the desktop.
+        const face =
+          entry.kind === 'lark'
+            ? larkRowFace(input.lark, entry.app, input.hostName, t)
+            : telegramRowFace(input.telegram, entry.telegramBot, input.hostName, t)
         rows.push(
-          <ListRow key={entry.key} leading={mark(entry.kind)} title={title} subtitleLines={1} />
+          <ListRow
+            key={entry.key}
+            leading={mark(entry.kind)}
+            title={title}
+            subtitle={face.description}
+            subtitleLines={1}
+            value={face.status?.label}
+          />
         )
         break
+      }
       case 'linear': {
         const { workspaceId, urlKey } = entry.linear
         rows.push(

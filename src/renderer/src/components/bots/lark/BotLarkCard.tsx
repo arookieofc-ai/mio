@@ -42,7 +42,7 @@ export function BotLarkCard({
   const [removing, setRemoving] = useState(false)
   const hostName = useBotHostLabel(bot.hostId)
   const face = larkCardFace(view, app, hostName)
-  const people = useLarkWhoCanAsk(bot.hostId, app)
+  const people = useLarkWhoCanAsk(bot, app)
   const service = botLarkServiceName(app)
 
   const remove = async (): Promise<void> => {

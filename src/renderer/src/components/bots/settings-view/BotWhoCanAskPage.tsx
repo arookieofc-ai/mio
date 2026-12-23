@@ -1,5 +1,6 @@
 // Who can ask the bot, every connector at once: each Slack workspace, Linear workspace and GitHub org's own whole list.
 import type { Bot, BotLinear } from '../../../../../shared/bot-types'
+import { botLarkApps, botMembersFrom, botTelegramBots } from '../../../../../shared/bot-types'
 import type { ConnectorGitHubInstallation } from '../../../../../shared/connector-bot-github-contract'
 import { BotNoConnectors } from '../../settings/bots/BotConnectorsSection'
 import { type BotConnectorEntry, useBotConnectorEntries } from '../bot-connector-entries'
@@ -22,19 +23,21 @@ type PeopleEntry = Extract<
 
 function ConnectorPeople({
   bot,
-  entry,
+  kind,
+  title,
   people
 }: {
   bot: Bot
-  entry: PeopleEntry
+  kind: PeopleEntry['kind']
+  title: string
   people: BotWhoCanAskService
 }): React.JSX.Element {
-  const connector = ACCOUNT_CONNECTORS.find((candidate) => candidate.id === entry.kind)
+  const connector = ACCOUNT_CONNECTORS.find((candidate) => candidate.id === kind)
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <h3 className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
         {connector ? <connector.Icon className="size-3.5 shrink-0" /> : null}
-        <span className="min-w-0 truncate">{botConnectorTitleText(entry.title)}</span>
+        <span className="min-w-0 truncate">{title}</span>
       </h3>
       <div className="rounded-[10px] bg-foreground/[0.035] p-3">
         <BotWhoCanAskList bot={bot} service={people} />
@@ -50,7 +53,14 @@ function SlackPeople({
   bot: Bot
   entry: PeopleEntry & { kind: 'slack' }
 }): React.JSX.Element {
-  return <ConnectorPeople bot={bot} entry={entry} people={useSlackWhoCanAsk(bot, entry.teamId)} />
+  return (
+    <ConnectorPeople
+      bot={bot}
+      kind="slack"
+      title={botConnectorTitleText(entry.title)}
+      people={useSlackWhoCanAsk(bot, entry.teamId)}
+    />
+  )
 }
 
 function LinearPeople({
@@ -62,7 +72,14 @@ function LinearPeople({
   entry: PeopleEntry
   linear: BotLinear
 }): React.JSX.Element {
-  return <ConnectorPeople bot={bot} entry={entry} people={useLinearCard(bot, linear).people} />
+  return (
+    <ConnectorPeople
+      bot={bot}
+      kind="linear"
+      title={botConnectorTitleText(entry.title)}
+      people={useLinearCard(bot, linear).people}
+    />
+  )
 }
 
 function GitHubPeople({
@@ -75,7 +92,12 @@ function GitHubPeople({
   installation: ConnectorGitHubInstallation | undefined
 }): React.JSX.Element {
   return (
-    <ConnectorPeople bot={bot} entry={entry} people={useGitHubCard(bot, installation).people} />
+    <ConnectorPeople
+      bot={bot}
+      kind="github"
+      title={botConnectorTitleText(entry.title)}
+      people={useGitHubCard(bot, installation).people}
+    />
   )
 }
 
@@ -87,7 +109,12 @@ function LarkPeople({
   entry: PeopleEntry & { kind: 'lark' }
 }): React.JSX.Element {
   return (
-    <ConnectorPeople bot={bot} entry={entry} people={useLarkWhoCanAsk(bot.hostId, entry.app)} />
+    <ConnectorPeople
+      bot={bot}
+      kind="lark"
+      title={botConnectorTitleText(entry.title)}
+      people={useLarkWhoCanAsk(bot, entry.app)}
+    />
   )
 }
 
@@ -101,8 +128,37 @@ function TelegramPeople({
   return (
     <ConnectorPeople
       bot={bot}
-      entry={entry}
-      people={useTelegramWhoCanAsk(bot.hostId, entry.telegramBot)}
+      kind="telegram"
+      title={botConnectorTitleText(entry.title)}
+      people={useTelegramWhoCanAsk(bot, entry.telegramBot)}
+    />
+  )
+}
+
+/** Feishu/Lark people kept after their app was removed, so they can be removed too. */
+function LarkOrphanedPeople({ bot }: { bot: Bot }): React.JSX.Element {
+  return (
+    <ConnectorPeople
+      bot={bot}
+      kind="lark"
+      title={
+        ACCOUNT_CONNECTORS.find((candidate) => candidate.id === 'lark')?.label ?? 'Feishu/Lark'
+      }
+      people={useLarkWhoCanAsk(bot)}
+    />
+  )
+}
+
+/** Telegram people kept after their bot was removed, so they can be removed too. */
+function TelegramOrphanedPeople({ bot }: { bot: Bot }): React.JSX.Element {
+  return (
+    <ConnectorPeople
+      bot={bot}
+      kind="telegram"
+      title={
+        ACCOUNT_CONNECTORS.find((candidate) => candidate.id === 'telegram')?.label ?? 'Telegram'
+      }
+      people={useTelegramWhoCanAsk(bot)}
     />
   )
 }
@@ -116,12 +172,21 @@ export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
       entry.kind === 'lark' ||
       entry.kind === 'telegram'
   )
+  // People an entry's link no longer covers: its app or bot is gone, but they stay listed until removed.
+  const larkAppIds = new Set(botLarkApps(bot).map((app) => app.appId))
+  const larkOrphans = botMembersFrom(bot.members, 'lark').some(
+    (member) => !larkAppIds.has(member.workspaceId ?? '')
+  )
+  const telegramBotIds = new Set(botTelegramBots(bot).map((linked) => linked.telegramBotId))
+  const telegramOrphans = botMembersFrom(bot.members, 'telegram').some(
+    (member) => !telegramBotIds.has(member.workspaceId ?? '')
+  )
   // Paired servers ask agents on this computer once it takes their asks: listed even with no connector.
   const pairedServers =
     bot.hostId === LOCAL_EXECUTION_HOST_ID && pairedServerAsksOn() ? (
       <BotPairedServersWhoCanAsk bot={bot} />
     ) : null
-  if (entries.length === 0) {
+  if (entries.length === 0 && !larkOrphans && !telegramOrphans) {
     return (
       <>
         <BotNoConnectors bot={bot} />
@@ -152,6 +217,8 @@ export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
             )
         }
       })}
+      {larkOrphans ? <LarkOrphanedPeople key="lark-orphans" bot={bot} /> : null}
+      {telegramOrphans ? <TelegramOrphanedPeople key="telegram-orphans" bot={bot} /> : null}
       {pairedServers}
     </>
   )

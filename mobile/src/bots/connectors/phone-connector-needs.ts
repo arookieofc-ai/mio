@@ -2,7 +2,13 @@
 // (bot-connector-entries) that need the owner, from the reads the Connectors page shares. Each opens
 // the connector's own page in Settings › Connectors.
 import { useMemo } from 'react'
-import { botLinearWorkspaces, botSlackApps } from '../../../../src/shared/bot-types'
+import {
+  botLarkApps,
+  botLinearWorkspaces,
+  botSlackApps,
+  botTelegramBots
+} from '../../../../src/shared/bot-types'
+import { BOTS_LARK_TELEGRAM_RUNTIME_CAPABILITY } from '../../../../src/shared/bot-runtime-capabilities'
 import { botConnectorTitleLine } from '../../../../src/shared/bots/bot-connector-titles'
 import type { Translate } from '../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -19,7 +25,13 @@ import { usePhoneGoogleStatus } from './phone-google-accounts'
 import { useReadsAtMostEveryMinute } from './phone-connector-reads'
 import { useSharedBotTools } from '../tools/use-bot-tools-page'
 import { usePhoneBotSlack } from './use-phone-bot-slack'
-import { usePhoneGitHubAccount, usePhoneLinearAccount } from './use-phone-connector-account'
+import {
+  usePhoneGitHubAccount,
+  usePhoneLarkAccount,
+  usePhoneLinearAccount,
+  usePhoneTelegramAccount
+} from './use-phone-connector-account'
+import { useOptionalRouteCapability } from '../../worktree/execution-hosts/use-route-capability'
 
 export type PhoneConnectorNeed = {
   key: string
@@ -49,9 +61,12 @@ function needPage(entry: PhoneConnectorEntry): ConnectorPage | null {
       return entry.problem === 'key' ? { kind: 'composio-key' } : { kind: 'list' }
     case 'app':
       return { kind: 'tool', name: entry.tool.name, signIn: false }
-    case 'webhooks':
+    // No phone page for either: their needs open Connectors, where the status says what to fix on
+    // the desktop that owns the setup.
     case 'lark':
     case 'telegram':
+      return { kind: 'list' }
+    case 'webhooks':
       return null
   }
 }
@@ -71,7 +86,9 @@ export function phoneConnectorNeeds(
     const need =
       entry.kind === 'slack' && entry.updateNeeded
         ? t('settings.bots.slackStatus.updateNeeded', 'Update needed')
-        : t('bots.needs.connectorFix', 'Sign in or fix it')
+        : entry.kind === 'lark' || entry.kind === 'telegram'
+          ? t('bots.needs.connectorFixOnHost', 'Check it on {{host}}', { host: sources.hostName })
+          : t('bots.needs.connectorFix', 'Sign in or fix it')
     return [
       {
         key: entry.key,
@@ -117,6 +134,20 @@ export function usePhoneConnectorNeeds({
   )
   const github = usePhoneGitHubAccount(client, hostKey, shown && bot.github !== null, again)
   const google = usePhoneGoogleStatus(client, hostKey, shown && bot.google === true, again)
+  // The same capability gate Connectors uses; without it the saved links list flat.
+  const larkTelegram = useOptionalRouteCapability(BOTS_LARK_TELEGRAM_RUNTIME_CAPABILITY)
+  const lark = usePhoneLarkAccount(
+    client,
+    hostKey,
+    shown && larkTelegram && botLarkApps(bot).length > 0,
+    again
+  )
+  const telegram = usePhoneTelegramAccount(
+    client,
+    hostKey,
+    shown && larkTelegram && botTelegramBots(bot).length > 0,
+    again
+  )
   const composio = useMobileComposio(client, hostKey, bot.id)
   const tools = useSharedBotTools(client, hostKey, bot.id, shown, again)
   return useMemo(
@@ -126,6 +157,8 @@ export function usePhoneConnectorNeeds({
           bot,
           slack: slack.view,
           linear: linear.view,
+          lark: lark.view,
+          telegram: telegram.view,
           githubState: github.view.status === 'ready' ? github.view.value : null,
           googleEmails: (google.status?.accounts ?? []).map((account) => account.email),
           composio,
@@ -136,6 +169,18 @@ export function usePhoneConnectorNeeds({
         google.status !== null,
         t
       ),
-    [bot, slack.view, linear.view, github.view, google.status, composio, tools, hostName, t]
+    [
+      bot,
+      slack.view,
+      linear.view,
+      lark.view,
+      telegram.view,
+      github.view,
+      google.status,
+      composio,
+      tools,
+      hostName,
+      t
+    ]
   )
 }
