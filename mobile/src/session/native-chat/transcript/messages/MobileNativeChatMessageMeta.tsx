@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { View } from 'react-native'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import { nativeChatMessageCopyText } from '../../../../../../src/shared/native-chat/transcript/messages/native-chat-message-copy-text'
@@ -8,6 +9,7 @@ import { MobileSourceCopyButton } from '../../../../components/code-presentation
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { stylesSheet } from './mobile-native-chat-message-styles'
 import { useThemedStyles } from '../../../../theme/themed-styles'
+import { Presence } from '../../../../components/motion/AutoHeight'
 
 /** A reply's copy and ⋯ (its time, fork and the rest); your own message shows Rewind while the chat can, then Copy. */
 export function MobileNativeChatMessageMeta({
@@ -19,6 +21,9 @@ export function MobileNativeChatMessageMeta({
 }): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
+  // A reply mounted while still streaming eases its actions in when the turn settles, instead of
+  // pushing the reply up in one frame. History and replies mounted settled get no wrapper.
+  const [drawnLive] = useState(message.role === 'assistant' && message.state === 'running')
   if (message.role === 'user') {
     // Desktop's copy beside Rewind, with the same words; an image-only message has none to copy.
     const copyText = nativeChatMessageCopyText(message)
@@ -44,7 +49,7 @@ export function MobileNativeChatMessageMeta({
   if (!content.hasText && !content.hasImages) {
     return null
   }
-  return (
+  const actions = (
     <View style={[styles.meta, styles.metaReply]}>
       <View style={styles.metaActions}>
         <MobileNativeChatResponseActions
@@ -54,4 +59,8 @@ export function MobileNativeChatMessageMeta({
       </View>
     </View>
   )
+  if (!drawnLive) {
+    return actions
+  }
+  return <Presence>{message.state === 'running' ? null : actions}</Presence>
 }
