@@ -21,6 +21,7 @@ import { resolveWorktreeHostRouting } from './catalog/worktree-launch-host-repo'
 import { isFloatingWorkspaceSelector } from '../../../shared/workspace/identity/floating-workspace-worktree'
 import { RuntimeMarkdownTabOperations } from '../files/paths/runtime-markdown-tab-operations'
 import type { ResolvedRuntimeFileTarget } from '../files/file-target'
+import { assertWslBridgePathOnline } from '../../wsl/host-lifecycle/wsl-bridge-offline'
 
 function localRuntimeTargetOptions(
   repo: Repo | undefined,
@@ -78,6 +79,9 @@ export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOper
       throw new Error('worktree_execution_host_unresolved')
     }
     const executionHostId = routing.kind === 'resolved' ? routing.hostId : LOCAL_EXECUTION_HOST_ID
+    if (executionHostId === LOCAL_EXECUTION_HOST_ID) {
+      assertWslBridgePathOnline(worktree.path)
+    }
     // Metadata only (shared-link paths, source-control AI defaults); routing is `executionHostId`.
     const repo =
       (routing.kind === 'resolved' ? routing.repo : null) ?? store.getRepo(worktree.repoId)
@@ -103,6 +107,9 @@ export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOper
     if (folderScope?.folderWorkspace) {
       // Folder inference already rejects ambiguity; no repo row or runtime-environment owner can override it.
       const executionHostId = getConnectionExecutionHostId(folderScope.connectionId)
+      if (executionHostId === LOCAL_EXECUTION_HOST_ID) {
+        assertWslBridgePathOnline(folderScope.folderWorkspace.folderPath)
+      }
       const folderRuntime =
         executionHostId === LOCAL_EXECUTION_HOST_ID
           ? resolveLocalLaunchScopeRuntime(this.requireStore(), folderScope)
@@ -127,6 +134,9 @@ export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOper
       throw new Error('worktree_execution_host_unresolved')
     }
     const executionHostId = routing.kind === 'resolved' ? routing.hostId : LOCAL_EXECUTION_HOST_ID
+    if (executionHostId === LOCAL_EXECUTION_HOST_ID) {
+      assertWslBridgePathOnline(worktree.path)
+    }
     const repo =
       (routing.kind === 'resolved' ? routing.repo : null) ?? store.getRepo(worktree.repoId)
     const projectRuntime = repo ? resolveLocalProjectRuntimeForRepo(store, repo) : undefined

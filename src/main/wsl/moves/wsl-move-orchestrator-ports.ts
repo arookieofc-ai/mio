@@ -14,6 +14,7 @@ import { readWslDistroRegistrations } from '../discovery/wsl-distro-registry-id'
 import { wslDistroHolderKey } from '../discovery/wsl-distro-holder-record'
 import { wslMappedDriveDistroForPath } from '../filesystem/wsl-mapped-drive-last-known-read'
 import { runAsWslUserAct } from '../filesystem/wsl-unc-access-gate'
+import { runAsWslBridgeMove } from '../host-lifecycle/wsl-bridge-offline'
 import type { WslHostService } from '../host-lifecycle/wsl-host-service'
 import { defaultWslMiodEnvironmentId } from '../miod/wsl-miod-environment-id'
 import type { WslMoveDesktopEvents } from './wsl-move-desktop-events'
@@ -114,10 +115,12 @@ export function wslMoveOrchestratorPorts(args: {
       if (userAsked ? !args.acceptsMoves() : !automatic()) {
         return { outcome: 'refused', code: 'wsl_move_unavailable' }
       }
-      return previewWslMove(
-        userAsked ? args.userDriver : driver,
-        { distro, sleptPanes },
-        { settleInterrupted: userAsked ? 'finish-now' : 'finish-at-restart' }
+      return runAsWslBridgeMove(distro, () =>
+        previewWslMove(
+          userAsked ? args.userDriver : driver,
+          { distro, sleptPanes },
+          { settleInterrupted: userAsked ? 'finish-now' : 'finish-at-restart' }
+        )
       )
     },
     start: async (distro, stillWanted, fromPreview, userAsked) => {
@@ -125,11 +128,13 @@ export function wslMoveOrchestratorPorts(args: {
       if (!stillWanted() || !(userAsked ? args.acceptsMoves() : automatic())) {
         return { outcome: 'refused', code: 'wsl_move_cancelled' }
       }
-      return runWslMove(userAsked ? args.userDriver : driver, {
-        distro,
-        sleptPanes,
-        ...fromPreview
-      })
+      return runAsWslBridgeMove(distro, () =>
+        runWslMove(userAsked ? args.userDriver : driver, {
+          distro,
+          sleptPanes,
+          ...fromPreview
+        })
+      )
     },
     finishedMove: (distro) => {
       const move = latest(distro)

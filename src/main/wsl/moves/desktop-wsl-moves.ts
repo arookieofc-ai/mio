@@ -9,6 +9,11 @@ import type { MioRuntimeService } from '../../runtime/mio-runtime'
 import type { WslHostService } from '../host-lifecycle/wsl-host-service'
 import { getWslHostService } from '../host-lifecycle/wsl-host-service-instance'
 import {
+  runAsWslBridgeMove,
+  setWslBridgeOfflineProjectRoots,
+  wslBridgeOfflineProjectRoots
+} from '../host-lifecycle/wsl-bridge-offline'
+import {
   configureWslBridgeOfflinePolicy,
   wslHostsOptedIn,
   wslMoveAutoStartsEnabled,
@@ -51,7 +56,7 @@ function createDesktopMoves(runtime: MioRuntimeService, store: Store, hosts: Wsl
   const orchestrator = new WslMoveOrchestrator(ports)
   const manualRuns = new Set<Promise<WslMoveResult>>()
   async function start(request: WslMoveRequest): Promise<WslMoveResult> {
-    const run = runWslMove(driver('user'), request)
+    const run = runAsWslBridgeMove(request.distro, () => runWslMove(driver('user'), request))
     manualRuns.add(run)
     try {
       return await run
@@ -112,7 +117,8 @@ function createDesktopMoves(runtime: MioRuntimeService, store: Store, hosts: Wsl
     recovery,
     acceptsMoves,
     autoMovesEnabled: automatic,
-    preview: (request: WslMoveRequest) => previewWslMove(driver('user'), request),
+    preview: (request: WslMoveRequest) =>
+      runAsWslBridgeMove(request.distro, () => previewWslMove(driver('user'), request)),
     start,
     projectOpened: (distro: string) => trigger(distro, 'project-opened'),
     windowReady: () => {
@@ -128,6 +134,7 @@ function createDesktopMoves(runtime: MioRuntimeService, store: Store, hosts: Wsl
       events.dispose()
       orchestrator.dispose()
       await Promise.allSettled([orchestrator.whenIdle(), ...manualRuns])
+      setWslBridgeOfflineProjectRoots(null)
       recovery.dispose()
     }
   }
@@ -152,6 +159,7 @@ export async function startDesktopWslMoves(
   owners.set(runtime, owner)
   try {
     await owner.recovery.start()
+    setWslBridgeOfflineProjectRoots(() => wslBridgeOfflineProjectRoots(store))
     configureWslBridgeOfflinePolicy({
       store,
       desktopLauncher: true,
