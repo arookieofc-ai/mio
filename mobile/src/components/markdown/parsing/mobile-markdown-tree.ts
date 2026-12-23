@@ -19,7 +19,7 @@ import {
 import { withImagesSplitOut } from './mobile-markdown-html-images'
 import { normalizeMobileMarkdownPreviewHtml } from './mobile-markdown-preview-html'
 import { endLinkifyUrlsAtProsePunctuation } from './markdown-linkify-prose-boundary'
-import { withLastBlockClosed } from './mobile-markdown-growing-tail'
+import { withLastBlockClosed } from './mobile-markdown-forming-tail'
 
 // Match desktop CommonMark/GFM tables, strikethrough, autolinks, footnotes and CJK emphasis using phone-efficient parser.
 const markdown = new MarkdownIt({ html: true, linkify: true })
