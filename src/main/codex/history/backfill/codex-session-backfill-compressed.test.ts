@@ -24,7 +24,7 @@ vi.mock('../../configuration/homes/codex-home-paths', async (importOriginal) => 
   const actual = await importOriginal<typeof CodexHomePathsModule>()
   return {
     ...actual,
-    getMioManagedCodexHomePath: () => join(homePathsState.root, 'managed'),
+    resolveMioManagedCodexHomePath: () => join(homePathsState.root, 'managed'),
     getSystemCodexHomePath: () => join(homePathsState.root, 'system'),
     getCodexSessionBackfillStateDirPath: () => join(homePathsState.root, 'state')
   }
@@ -84,7 +84,7 @@ describe('compressed rollout backfill', () => {
     )
 
     expect(
-      readCodexSessionBackfillBaseline(paths.markerPath, paths.systemSessionsRoot)
+      await readCodexSessionBackfillBaseline(paths.markerPath, paths.systemSessionsRoot)
     ).toMatchObject({ compressedRolloutWalkOwed: true, needsScan: true })
     const summary = await startCodexSessionBackfillInBackground()
     expect(summary?.linkedFiles).toBe(1)

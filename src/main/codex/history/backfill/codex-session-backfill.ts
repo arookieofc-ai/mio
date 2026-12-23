@@ -2,7 +2,7 @@ import { link, lstat, mkdir } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import {
   getCodexSessionBackfillStateDirPath,
-  getMioManagedCodexHomePath,
+  resolveMioManagedCodexHomePath,
   getSystemCodexHomePath
 } from '../../configuration/homes/codex-home-paths'
 import {
@@ -38,7 +38,7 @@ export function resolveCodexSessionBackfillPaths(
 ): CodexSessionBackfillPaths {
   const stateDir = getCodexSessionBackfillStateDirPath()
   return {
-    managedSessionsRoot: join(getMioManagedCodexHomePath(), 'sessions'),
+    managedSessionsRoot: join(resolveMioManagedCodexHomePath(), 'sessions'),
     systemSessionsRoot: join(systemCodexHomePathOverride || getSystemCodexHomePath(), 'sessions'),
     auditLogPath: join(stateDir, 'audit.jsonl'),
     markerPath: join(stateDir, 'backfill-complete.json')
@@ -72,11 +72,12 @@ async function runCodexSessionBackfillOncePerHost(
   systemCodexHomePathOverride?: string
 ): Promise<CodexSessionBackfillSummary | null> {
   const paths = resolveCodexSessionBackfillPaths(systemCodexHomePathOverride)
+  const { markerPath, systemSessionsRoot } = paths
   if (options.fullScanRequired) {
-    markCodexSessionBackfillMarkerNeedsFullScan(paths.markerPath)
+    await markCodexSessionBackfillMarkerNeedsFullScan(markerPath)
   }
   const markerGeneration = captureCodexSessionBackfillMarkerGeneration()
-  const baseline = readCodexSessionBackfillBaseline(paths.markerPath, paths.systemSessionsRoot)
+  const baseline = await readCodexSessionBackfillBaseline(markerPath, systemSessionsRoot)
   const scanPlan = resolveCodexSessionBackfillScanPlan(baseline, options)
   if (!scanPlan) {
     return null
@@ -99,7 +100,7 @@ async function runCodexSessionBackfillOncePerHost(
     summary.failedDirectories === 0 &&
     summary.failedHealAuditRecords === 0
   ) {
-    writeBackfillMarker(paths.markerPath, paths.systemSessionsRoot, summary, markerGeneration, {
+    await writeBackfillMarker(markerPath, systemSessionsRoot, summary, markerGeneration, {
       coverage:
         !scanPlan.scanFrom &&
         (!scanPlan.boundedScan || (!baseline?.hasBaseline && !progress.truncated))

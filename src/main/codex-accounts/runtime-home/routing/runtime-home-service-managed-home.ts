@@ -264,9 +264,9 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
     this.lastHostAccountUsedSelfContainedHome = false
   }
 
-  protected invalidateBackfillAfterManagedSystemDefaultLaunch(
+  protected async invalidateBackfillAfterManagedSystemDefaultLaunch(
     launchEnv?: NodeJS.ProcessEnv
-  ): boolean | null {
+  ): Promise<boolean | null> {
     const settings = this.store.getSettings()
     if (
       normalizeCodexRuntimeSelection(settings).host !== null ||
@@ -276,7 +276,7 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
     }
     if (this.isHostHistorySourceInWsl()) {
       // This launch's dates go unrecorded, so a later plain source must walk all history.
-      markCodexSessionBackfillMarkerNeedsFullScan(
+      await markCodexSessionBackfillMarkerNeedsFullScan(
         resolveCodexSessionBackfillPaths().markerPath,
         true
       )
@@ -287,7 +287,7 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
         resolveHostCodexSessionSourceHome(this.store.getSettings())
       )
       this.pendingHostSystemDefaultSessionMigrationNeedsFullScan =
-        !hasCompletedCodexSessionBackfillMarker(paths.markerPath, paths.systemSessionsRoot)
+        !(await hasCompletedCodexSessionBackfillMarker(paths.markerPath, paths.systemSessionsRoot))
       this.pendingHostSystemDefaultSessionMigrationTarget = normalizeRuntimePathForComparison(
         paths.systemSessionsRoot
       )
