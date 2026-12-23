@@ -232,7 +232,7 @@ async function installHooks(
       continue
     }
     const cliVersion =
-      agent === 'claude' && presence?.executablePath
+      agent === 'claude' && presence?.state === 'found' && presence.executablePath
         ? await probeClaudeCliVersion(presence.executablePath)
         : null
     if (admitted && agent === 'claude' && shouldContinue && !shouldContinue(agent)) {
