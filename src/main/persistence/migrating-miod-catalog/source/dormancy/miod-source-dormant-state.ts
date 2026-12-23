@@ -51,6 +51,8 @@ export type MiodMigrationSourceDormantInspection = {
   leftBehindItems: string[]
   /** Automations a local WSL move carries disabled, to re-enable on the host once it commits. */
   automationsEnabledAtSource: string[]
+  /** Their share of `blockedCounts` and their unfinished runs: a wait, not a refusal, for a WSL move. */
+  inFlightAutomations: { automations: number; runs: number; runIds: string[] }
 }
 
 /** Confirmed "Move anyway" permits retaining unsupported state; unsaved-draft blockers still apply. */
@@ -257,7 +259,22 @@ export function collectMiodMigrationSourceDormantState(
           (name) => `${name} is running; wait for it to finish, then connect again`
         ),
     leftBehindItems,
-    automationsEnabledAtSource: automationState.enabledAtSourceIds
+    automationsEnabledAtSource: automationState.enabledAtSourceIds,
+    inFlightAutomations: leaveBehind
+      ? { automations: 0, runs: 0, runIds: [] }
+      : automationState.inFlight
+  }
+}
+
+export function emptyDormantPayload(): MiodMigrationDormantStatePayload {
+  return {
+    version: 1,
+    worktreeMeta: [],
+    worktreeLineage: [],
+    workspaceLineage: [],
+    sparsePresets: [],
+    retiredWorktreeNames: [],
+    retiredWorktreeNamespaces: []
   }
 }
 
