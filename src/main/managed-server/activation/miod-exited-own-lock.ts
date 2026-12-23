@@ -27,7 +27,8 @@ export function exitedOwnLockProof(
 ): InstallLockExitedOwnerProof {
   return {
     find: (lockDir) => findExitedOwnLockToken(target, lockDir, scope),
-    reclaimed: forgetHeldMiodFence,
+    // Ordered with the token file's writes; the next proof reads only after they land.
+    reclaimed: (token) => void forgetHeldMiodFence(token),
     quietSeconds: MIOD_EXITED_OWN_LOCK_QUIET_SECONDS,
     mutationLock: mutationLockOf(target, scope) ?? undefined
   }
@@ -39,7 +40,7 @@ export async function findExitedOwnLockToken(
   lockDir: string,
   scope: ExitedOwnLockScope
 ): Promise<string | null> {
-  const exited = miodFenceTokensHeldByExitedProcesses()
+  const exited = await miodFenceTokensHeldByExitedProcesses()
   if (exited.length === 0) {
     return null
   }
