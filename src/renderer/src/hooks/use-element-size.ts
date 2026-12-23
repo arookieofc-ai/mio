@@ -23,27 +23,33 @@ export function useElementSize<T extends HTMLElement>(): {
         current?.width === width && current.height === height ? current : { width, height }
       )
     }
-    let frameId: number | null = null
-    // Deferred so a resize caused by this update can't trip the ResizeObserver loop limit.
-    const observer = new ResizeObserver(() => {
-      if (frameId !== null) {
-        cancelAnimationFrame(frameId)
-      }
-      frameId = requestAnimationFrame(() => {
-        frameId = null
-        updateSize()
-      })
-    })
     updateSize()
-    observer.observe(node)
+    const stopObserving = observeElementResize(node, updateSize)
     return () => {
-      if (frameId !== null) {
-        cancelAnimationFrame(frameId)
-      }
-      observer.disconnect()
+      stopObserving()
       setSize(null)
     }
   }, [])
 
   return { ref, size }
+}
+
+function observeElementResize(node: HTMLElement, updateSize: () => void): () => void {
+  let frameId: number | null = null
+  // Defer layout changes to the next frame to avoid a ResizeObserver feedback loop.
+  const observer = new ResizeObserver(() => {
+    if (frameId === null) {
+      frameId = requestAnimationFrame(() => {
+        frameId = null
+        updateSize()
+      })
+    }
+  })
+  observer.observe(node)
+  return () => {
+    observer.disconnect()
+    if (frameId !== null) {
+      cancelAnimationFrame(frameId)
+    }
+  }
 }
