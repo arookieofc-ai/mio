@@ -3,7 +3,13 @@
 import { BOT_CONNECTOR_NAMES } from '../../../../src/shared/bots/bot-templates'
 import { Fragment, type ReactNode } from 'react'
 import { Blocks } from 'lucide-react-native'
-import { botLinearWorkspaces, botMembersFrom, botSlackApps } from '../../../../src/shared/bot-types'
+import {
+  botLarkApps,
+  botLinearWorkspaces,
+  botMembersFrom,
+  botSlackApps,
+  botTelegramBots
+} from '../../../../src/shared/bot-types'
 import {
   botConnectorEntries,
   botToolAppSignsIn,
@@ -13,6 +19,7 @@ import { botConnectorTitleLine } from '../../../../src/shared/bots/bot-connector
 import type { BotToolProblem } from '../../../../src/shared/bot-tools'
 import type { PhoneOwnTool } from '../tools/bot-tool-operations'
 import type { ConnectorGitHubState } from '../../../../src/shared/connector-bot-github-contract'
+import { CONNECTOR_SOURCE_NAMES } from '../../../../src/shared/connectors/external-conversation-link'
 import type { BotUpdateParams } from '../../../../src/shared/rpc-contract/bots-params'
 import { ListRow } from '../../components/list/ListGroup'
 import type { Translate } from '../../i18n/mobile-i18n'
@@ -40,6 +47,8 @@ export function connectorNames(bot: PhoneBot, hasHooks: boolean, t: Translate): 
   return [
     (botSlackApps(bot).length > 0 || botMembersFrom(bot.members, 'slack').length > 0) &&
       BOT_CONNECTOR_NAMES.slack,
+    botLarkApps(bot).length > 0 && CONNECTOR_SOURCE_NAMES.lark,
+    botTelegramBots(bot).length > 0 && CONNECTOR_SOURCE_NAMES.telegram,
     botLinearWorkspaces(bot).length > 0 && BOT_CONNECTOR_NAMES.linear,
     bot.github !== null && BOT_CONNECTOR_NAMES.github,
     bot.google === true && BOT_CONNECTOR_NAMES.google,
@@ -106,6 +115,9 @@ export function phoneConnectorEntries(input: PhoneConnectorSources): PhoneConnec
       }
     },
     linearNeedsOwner: (workspace) => linearStatus(linear, workspace.workspaceId, t) !== undefined,
+    // The phone reads no live Lark/Telegram yet: saved links list flat until its own reads exist.
+    larkNeedsOwner: null,
+    telegramNeedsOwner: null,
     github: {
       installations: input.githubState?.account ? input.githubState.installations : [],
       needsOwner: githubStatus(input.githubState, [], t) !== undefined
@@ -161,7 +173,7 @@ export function connectorRows(input: ConnectorRowsInput): ReactNode[] {
   const linear = input.linear.status === 'ready' ? input.linear.value : null
   const githubOrgs = githubOrgsOf(bot, input.githubState)
   const separator = t('bots.connector.titleSeparator', ' · ')
-  const mark = (source: 'slack' | 'linear' | 'github') => (
+  const mark = (source: 'slack' | 'linear' | 'github' | 'lark' | 'telegram') => (
     <MobileConnectorLogo source={source} size={ICON} />
   )
   const composioFix = (problem: 'key' | 'unread') => {
@@ -201,6 +213,13 @@ export function connectorRows(input: ConnectorRowsInput): ReactNode[] {
         )
         break
       }
+      case 'lark':
+      case 'telegram':
+        // No phone pages for either yet: the saved link lists by name, without a live status.
+        rows.push(
+          <ListRow key={entry.key} leading={mark(entry.kind)} title={title} subtitleLines={1} />
+        )
+        break
       case 'linear': {
         const { workspaceId, urlKey } = entry.linear
         rows.push(

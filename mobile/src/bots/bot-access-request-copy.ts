@@ -169,7 +169,11 @@ export function accessDecisionCopy(
                 ? mobileBotAccessCopy(t, 'reachSlack', { name: bot.name })
                 : row.connector === 'github'
                   ? mobileBotAccessCopy(t, 'confirmGitHub')
-                  : mobileBotAccessCopy(t, 'confirmLinear')
+                  : row.connector === 'linear'
+                    ? mobileBotAccessCopy(t, 'confirmLinear')
+                    : row.connector === 'lark'
+                      ? mobileBotAccessCopy(t, 'confirmLark', { name: bot.name })
+                      : mobileBotAccessCopy(t, 'confirmTelegram', { name: bot.name })
           }
       }
     })

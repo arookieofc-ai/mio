@@ -9,11 +9,16 @@ import { BotWhoCanAskList, type BotWhoCanAskService } from '../BotWhoCanAskList'
 import { useGitHubCard } from '../github/BotGitHubCard'
 import { useLinearCard } from '../linear/BotLinearCard'
 import { useSlackWhoCanAsk } from '../slack/use-slack-who-can-ask'
+import { useLarkWhoCanAsk } from '../lark/use-lark-who-can-ask'
+import { useTelegramWhoCanAsk } from '../telegram/use-telegram-who-can-ask'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { BotPairedServersWhoCanAsk } from './BotPairedServersWhoCanAsk'
 import { pairedServerAsksOn } from '../paired-server-asks-on'
 
-type PeopleEntry = Extract<BotConnectorEntry, { kind: 'slack' | 'linear' | 'github' }>
+type PeopleEntry = Extract<
+  BotConnectorEntry,
+  { kind: 'slack' | 'linear' | 'github' | 'lark' | 'telegram' }
+>
 
 function ConnectorPeople({
   bot,
@@ -74,10 +79,42 @@ function GitHubPeople({
   )
 }
 
+function LarkPeople({
+  bot,
+  entry
+}: {
+  bot: Bot
+  entry: PeopleEntry & { kind: 'lark' }
+}): React.JSX.Element {
+  return (
+    <ConnectorPeople bot={bot} entry={entry} people={useLarkWhoCanAsk(bot.hostId, entry.app)} />
+  )
+}
+
+function TelegramPeople({
+  bot,
+  entry
+}: {
+  bot: Bot
+  entry: PeopleEntry & { kind: 'telegram' }
+}): React.JSX.Element {
+  return (
+    <ConnectorPeople
+      bot={bot}
+      entry={entry}
+      people={useTelegramWhoCanAsk(bot.hostId, entry.telegramBot)}
+    />
+  )
+}
+
 export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
   const entries = useBotConnectorEntries(bot).filter(
     (entry): entry is PeopleEntry =>
-      entry.kind === 'slack' || entry.kind === 'linear' || entry.kind === 'github'
+      entry.kind === 'slack' ||
+      entry.kind === 'linear' ||
+      entry.kind === 'github' ||
+      entry.kind === 'lark' ||
+      entry.kind === 'telegram'
   )
   // Paired servers ask agents on this computer once it takes their asks: listed even with no connector.
   const pairedServers =
@@ -100,6 +137,10 @@ export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
             return <SlackPeople key={entry.key} bot={bot} entry={entry} />
           case 'linear':
             return <LinearPeople key={entry.key} bot={bot} entry={entry} linear={entry.linear} />
+          case 'lark':
+            return <LarkPeople key={entry.key} bot={bot} entry={entry} />
+          case 'telegram':
+            return <TelegramPeople key={entry.key} bot={bot} entry={entry} />
           case 'github':
             return (
               <GitHubPeople

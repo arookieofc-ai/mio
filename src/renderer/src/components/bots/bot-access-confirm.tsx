@@ -120,6 +120,16 @@ function connectorRow(
         text: t('bots.access.confirmLinear', BOT_ACCESS_COPY.confirmLinear),
         Icon: SquarePen
       }
+    case 'lark':
+      return {
+        text: t('bots.access.confirmLark', BOT_ACCESS_COPY.confirmLark, { name }),
+        Icon: MessageSquare
+      }
+    case 'telegram':
+      return {
+        text: t('bots.access.confirmTelegram', BOT_ACCESS_COPY.confirmTelegram, { name }),
+        Icon: MessageSquare
+      }
   }
 }
 

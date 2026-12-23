@@ -16,6 +16,8 @@ export const BOT_ACCESS_COPY = {
   confirmGoogle: 'Use your Google account',
   confirmGitHub: 'Comment and push on GitHub as you',
   confirmLinear: 'Update Linear issues as you',
+  confirmLark: 'Anyone you add in {{name}}’s Feishu/Lark app can ask it there.',
+  confirmTelegram: 'Anyone you add on Telegram can ask {{name}} there.',
   // The phone's confirm, which words the grant in full; the desktop shows the lines above.
   descriptionOne:
     '{{person}} will be able to ask {{name}} from {{place}} and, through it, work on {{computer}} as you: run commands, open and change files, use your connected accounts, and approve its requests.',
@@ -70,6 +72,8 @@ export const BOT_ACCESS_COPY = {
   reachLinear: 'Comment on, update and create Linear issues as you',
   reachSlack: 'Post in Slack as {{name}}',
   reachGitHub: 'Comment, review and push on GitHub as you',
+  reachLark: '{{name}} can be asked in its Feishu/Lark app.',
+  reachTelegram: '{{name}} can be asked on Telegram.',
   reachGoogleEmail: 'Read and send your email',
   reachGoogleCalendar: 'Use your calendar',
   reachGoogleDrive: 'Use your Drive files',

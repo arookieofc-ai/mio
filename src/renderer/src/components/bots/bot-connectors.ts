@@ -1,15 +1,24 @@
 import { useBotHostHas } from '@/lib/bot-host-status'
-import { BOTS_CONNECTORS_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
+import {
+  BOTS_CONNECTORS_RUNTIME_CAPABILITY,
+  BOTS_LARK_TELEGRAM_RUNTIME_CAPABILITY
+} from '../../../../shared/bot-runtime-capabilities'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import type { ComponentType } from 'react'
-import { Webhook } from 'lucide-react'
+import { Feather, Send, Webhook } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { useBotGitHub } from '@/lib/bot-github-state'
 import { useBotLinear } from '@/lib/bot-linear-state'
-import { botLinearWorkspaces, botSlackApps, type Bot } from '../../../../shared/bot-types'
+import {
+  botLarkApps,
+  botLinearWorkspaces,
+  botSlackApps,
+  botTelegramBots,
+  type Bot
+} from '../../../../shared/bot-types'
 import { DiscordIcon } from '../icons/DiscordIcon'
 import { GitHubIcon } from '../icons/GitHubIcon'
 import { GoogleIcon } from '../icons/GoogleIcon'
@@ -18,7 +27,7 @@ import { SlackIcon } from '../icons/SlackIcon'
 import { useWebhooksConnector } from './webhooks/use-webhooks-connector'
 
 export type BotConnector = {
-  id: 'slack' | 'discord' | 'google' | 'linear' | 'github' | 'webhooks'
+  id: 'slack' | 'discord' | 'google' | 'linear' | 'github' | 'webhooks' | 'lark' | 'telegram'
   label: string
   Icon: ComponentType<{ className?: string }>
   /** False shows the connector as "Coming soon"; see useBotConnectorAvailable for Linear and GitHub. */
@@ -34,6 +43,8 @@ export const BOT_CONNECTORS: readonly BotConnector[] = [
   { id: 'google', label: 'Google', Icon: GoogleIcon, available: true, add: 'link' },
   { id: 'linear', label: 'Linear', Icon: LinearIcon, available: true, add: 'link' },
   { id: 'github', label: 'GitHub', Icon: GitHubIcon, available: true, add: 'link' },
+  { id: 'lark', label: 'Feishu/Lark', Icon: Feather, available: true, add: 'link' },
+  { id: 'telegram', label: 'Telegram', Icon: Send, available: true, add: 'link' },
   {
     id: 'webhooks',
     get label() {
@@ -67,7 +78,9 @@ export function connectorAdded(bot: Bot, id: BotConnector['id']): boolean {
     (id === 'slack' && botSlackApps(bot).length > 0) ||
     (id === 'linear' && botLinearWorkspaces(bot).length > 0) ||
     (id === 'github' && bot.github !== null) ||
-    (id === 'google' && bot.google === true)
+    (id === 'google' && bot.google === true) ||
+    (id === 'lark' && botLarkApps(bot).length > 0) ||
+    (id === 'telegram' && botTelegramBots(bot).length > 0)
   )
 }
 
@@ -85,12 +98,16 @@ export function useBotConnectorState(bot: Bot): {
   const webhooks = useWebhooksConnector(bot)
   // Slack, Linear and GitHub set up on the bot's host; an older one can't from here.
   const setUpHere = useBotHostHas(bot.hostId, BOTS_CONNECTORS_RUNTIME_CAPABILITY)
+  // Feishu/Lark and Telegram set up on the bot's host too; one without their methods can't from here.
+  const chatAppsHere = useBotHostHas(bot.hostId, BOTS_LARK_TELEGRAM_RUNTIME_CAPABILITY)
   return {
     catalog: BOT_CONNECTORS.filter((connector) => connector.id !== 'webhooks' || webhooks !== null),
     available: (connector) =>
       connector.id === 'webhooks'
         ? webhooks !== null
-        : accountAvailable(connector) && (setUpHere || connector.id === 'google'),
+        : connector.id === 'lark' || connector.id === 'telegram'
+          ? accountAvailable(connector) && chatAppsHere
+          : accountAvailable(connector) && (setUpHere || connector.id === 'google'),
     added: (connector) =>
       connector.id === 'webhooks' ? webhooks === 'added' : connectorAdded(bot, connector.id)
   }
@@ -101,9 +118,16 @@ function cloudHasIt(status: 'loading' | 'off' | 'ready' | 'failed'): boolean {
 }
 
 /** The action that adds access to a connected account connector, on its chat card and its row: GitHub's
- *  install page adds repositories or organizations, Slack and Linear another workspace. */
-export function connectorAddAccessLabel(id: 'slack' | 'linear' | 'github'): string {
+ *  install page adds repositories or organizations, Slack and Linear another workspace, Feishu/Lark
+ *  another app and Telegram another bot. */
+export function connectorAddAccessLabel(
+  id: 'slack' | 'linear' | 'github' | 'lark' | 'telegram'
+): string {
   return id === 'github'
     ? translate('bots.connectors.addGitHubAccess', 'Add repositories or organizations')
-    : translate('bots.connectors.addAnotherWorkspace', 'Add another workspace')
+    : id === 'lark'
+      ? translate('bots.connectors.addAnotherApp', 'Add another app')
+      : id === 'telegram'
+        ? translate('bots.connectors.addAnotherBot', 'Add another bot')
+        : translate('bots.connectors.addAnotherWorkspace', 'Add another workspace')
 }
