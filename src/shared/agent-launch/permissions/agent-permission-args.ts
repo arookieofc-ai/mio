@@ -5,6 +5,12 @@ import { agentRequiredValueOptions } from '../../agent-session/options/launch/ag
 import { agentPermissionArgs, agentPermissionChoices } from './tui-agent-permission-choice'
 import { tokenizeStartupCommand, type AgentStartupShell } from '../startup/tui-agent-startup-shell'
 import type { TuiAgent } from '../catalog/tui-agent'
+import {
+  COPILOT_PERMISSION_CARRIERS,
+  COPILOT_LAUNCH_SWITCHES,
+  COPILOT_LAUNCH_VALUE_OPTIONS,
+  COPILOT_VARIADIC
+} from './copilot-launch-option-names'
 import { GROK_LAUNCH_SWITCHES, GROK_LAUNCH_VALUE_OPTIONS } from './grok-launch-option-names'
 
 export const CODEX_PERMISSION_CONFIG_ROOTS = [
@@ -60,6 +66,7 @@ const CLAUDE_SWITCHES = [
   '--version'
 ]
 const EXTRA_CARRIERS: Partial<Record<TuiAgent, readonly string[]>> = {
+  copilot: COPILOT_PERMISSION_CARRIERS,
   claude: CLAUDE_PERMISSION_OPTIONS,
   'claude-agent-teams': CLAUDE_PERMISSION_OPTIONS,
   codex: ['-a', '--ask-for-approval', '-s', '--sandbox', '--yolo', '--not-so-yolo', '--full-auto'],
@@ -85,11 +92,13 @@ const CODEX_VALUES = [
   '--disable'
 ]
 const EXTRA_VALUES: Partial<Record<TuiAgent, readonly string[]>> = {
+  copilot: COPILOT_LAUNCH_VALUE_OPTIONS,
   codex: CODEX_VALUES,
   antigravity: ['-mode'],
   grok: GROK_LAUNCH_VALUE_OPTIONS
 }
 const EXTRA_SWITCHES: Partial<Record<TuiAgent, readonly string[]>> = {
+  copilot: COPILOT_LAUNCH_SWITCHES,
   claude: CLAUDE_SWITCHES,
   'claude-agent-teams': CLAUDE_SWITCHES,
   grok: GROK_LAUNCH_SWITCHES
@@ -233,7 +242,10 @@ export function analyzeAgentChoiceWords(
       continue
     }
     roles[++index] = uncertain ? 'uncertain' : `value:${name}`
-    if (claude && CLAUDE_VARIADIC.includes(name)) {
+    if (
+      (claude && CLAUDE_VARIADIC.includes(name)) ||
+      (agent === 'copilot' && COPILOT_VARIADIC.some((flag) => flag === name))
+    ) {
       while (tokens[index + 1] !== undefined && !tokens[index + 1].startsWith('-')) {
         roles[++index] = uncertain ? 'uncertain' : `value:${name}`
       }

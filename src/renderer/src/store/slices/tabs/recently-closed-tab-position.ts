@@ -5,6 +5,7 @@ import type { Tab, TabGroup } from '../../../../../shared/workspace-layout/tab-g
 import type { AppState } from '../../types'
 
 export type RecentlyClosedTabPosition = {
+  isPinned?: boolean
   tabBarIndex?: number
   groupId?: string
   groupIndex?: number
@@ -248,7 +249,11 @@ function restoreHere(
 ): void {
   const state = getState()
   const order = state.tabBarOrderByWorktree?.[worktreeId]
-  if (order && typeof state.setTabBarOrder === 'function') {
+  // Chats are placed by their group alone; this order never lists them.
+  const isChat =
+    state.unifiedTabsByWorktree?.[worktreeId]?.find((tab) => tab.entityId === entityId)
+      ?.contentType === 'agent-session'
+  if (order && !isChat && typeof state.setTabBarOrder === 'function') {
     state.setTabBarOrder(worktreeId, insertTabAtRecentlyClosedPosition(order, entityId, position))
   }
 

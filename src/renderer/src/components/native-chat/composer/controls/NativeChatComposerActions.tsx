@@ -5,9 +5,11 @@ import { ArrowUp, CircleStop, CornerDownRight, ListEnd, Save, Square } from 'luc
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { getScreenSubmitShortcutLabel } from '@/lib/keyboard/screen-submit-shortcut'
+import { getNativeChatSendShortcutLabel } from '@/lib/keyboard/native-chat-send-shortcut-label'
+import { useAppStore } from '@/store'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import type { NativeChatComposerControlProps } from '../../native-chat-composer-field-props'
+import { nativeChatSendShortcut } from '../../../../../../shared/native-chat/input/composer/native-chat-send-shortcut'
 import { NativeChatComposerPlanChip, useNativeChatPlanMode } from './NativeChatComposerPlanChip'
 import {
   NativeChatComposerToolbar,
@@ -75,6 +77,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   const t = useTranslate()
   useUiLanguageRevision()
   const accountPicker = useNativeChatAccountPickerState()
+  const sendShortcut = useAppStore((s) => nativeChatSendShortcut(s.settings))
   const room = useContext(NativeChatRoomContext)
   const roomReplies = room?.replies
   const mode = useNativeChatPlanMode({
@@ -96,25 +99,31 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
     }
   }
   const sendReason = stops ? null : (sendBlockedReason ?? null)
-  const sendHint =
-    sendReason ??
-    (!stops && alternateSend
+  const alternateShortcut = getNativeChatSendShortcutLabel(sendShortcut, 'alternate')
+  const alternateHint =
+    !stops && alternateSend
       ? alternateSend === 'steer'
         ? steerInterrupts
           ? t(
               'components.native-chat.composer.alternateInterruptHint',
               '{{shortcut}} to interrupt & send',
-              {
-                shortcut: getScreenSubmitShortcutLabel()
-              }
+              { shortcut: alternateShortcut }
             )
           : t('components.native-chat.composer.alternateSteerHint', '{{shortcut}} to steer', {
-              shortcut: getScreenSubmitShortcutLabel()
+              shortcut: alternateShortcut
             })
         : t('components.native-chat.composer.alternateQueueHint', '{{shortcut}} to queue', {
-            shortcut: getScreenSubmitShortcutLabel()
+            shortcut: alternateShortcut
           })
-      : null)
+      : null
+  // Enter sending is what people expect; only the other choice needs saying.
+  const plainHint =
+    sendShortcut === 'mod-enter' && !stops && !editSession
+      ? t('components.native-chat.composer.sendShortcutHint', '{{shortcut}} to send', {
+          shortcut: getNativeChatSendShortcutLabel(sendShortcut)
+        })
+      : null
+  const sendHint = sendReason ?? ([plainHint, alternateHint].filter(Boolean).join(' · ') || null)
   const interruptsPreview =
     steerInterrupts && isWorking && (steerPreview === 'steer' || steerPreview === 'steer-queued')
   const steerPreviewLabel =

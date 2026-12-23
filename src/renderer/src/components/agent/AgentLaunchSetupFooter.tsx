@@ -12,6 +12,7 @@ import {
   type AgentPickerEntry,
   type AgentPickerSurface
 } from '../../../../shared/agent-launch/picker/agent-launch-picker'
+import { useAgentLaunchShortcuts } from './use-agent-launch-shortcuts'
 import { formatKeybinding } from '../../../../shared/keybindings/formatting'
 
 const AgentLaunchPromptComposer = lazy(() =>
@@ -20,7 +21,7 @@ const AgentLaunchPromptComposer = lazy(() =>
 
 export type AgentLaunchSetupFooterHandle = { launch: (surface: AgentPickerSurface) => void }
 
-/** Chat and Terminal split the row. The filled button is the one Enter commits. */
+/** Chat and Terminal split the row. The filled button uses the primary shortcut. */
 export function AgentLaunchSurfaceButtons({
   entry,
   surfaces = agentPickerButtonOrder(entry),
@@ -41,6 +42,7 @@ export function AgentLaunchSurfaceButtons({
 }): React.JSX.Element {
   const t = useTranslate()
   const platform = getShortcutPlatform()
+  const { bindings } = useAgentLaunchShortcuts(verb === 'launch')
   const surfaceIcon = (surface: AgentPickerSurface) =>
     surface === 'chat' ? <MessageSquare /> : <SquareTerminal />
   const surfaceLabel = (surface: AgentPickerSurface) =>
@@ -55,6 +57,7 @@ export function AgentLaunchSurfaceButtons({
     <div className="grid w-full max-w-full auto-cols-fr grid-flow-col gap-2">
       {surfaces.map((next) => {
         const isPrimary = next === primary
+        const binding = isPrimary ? bindings.send : bindings.alternate
         const label = surfaceLabel(next)
         const reason = unavailable?.[next]
         return (
@@ -64,9 +67,7 @@ export function AgentLaunchSurfaceButtons({
             size="sm"
             className="min-w-0 w-full"
             aria-label={label}
-            aria-keyshortcuts={
-              isPrimary ? 'Enter' : platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter'
-            }
+            aria-keyshortcuts={binding.replace('Mod', platform === 'darwin' ? 'Meta' : 'Control')}
             disabled={disabled || reason !== undefined}
             aria-description={reason}
             variant={isPrimary ? 'default' : 'outline'}
@@ -76,7 +77,7 @@ export function AgentLaunchSurfaceButtons({
             <span className="mr-auto truncate">{label}</span>
             <span aria-hidden="true">
               <ShortcutKeyCombo
-                keys={formatKeybinding(isPrimary ? 'Enter' : 'Mod+Enter', platform)}
+                keys={formatKeybinding(binding, platform)}
                 renderKey={(key) => (key === 'Enter' ? <CornerDownLeft className="size-3" /> : key)}
                 className="gap-0.5 opacity-60"
                 keyCapClassName="min-w-0 border-0 bg-transparent p-0 text-2xs text-current shadow-none"
