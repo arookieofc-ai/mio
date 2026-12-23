@@ -13,7 +13,10 @@ import {
 import { MiodManagedPairingRepairFailedError } from '../../managed-server/lifecycle/miod-managed-pairing-repair-failure'
 import { notifyManagedMiodPairingRepaired } from '../../managed-server/lifecycle/miod-managed-pairing-repaired-listener'
 import type { WslMiodHostTarget } from './wsl-miod-host-target'
-import { type WslMiodHostTransport, createWslMiodHostTransport } from './wsl-miod-host-transport'
+import {
+  type WslMiodHostTransport,
+  createWslMiodHostTransportAsync
+} from './wsl-miod-host-transport'
 import type { WslMiodPairingRecovery } from './wsl-miod-pairing-identity'
 
 type WslMiodHostAccess = { target: WslMiodHostTarget; connection: WslMiodHostTransport }
@@ -37,7 +40,7 @@ export function liveWslMiodPairingRepairDeps(
         distro: (await record(environment.id)).distro,
         label: environment.name
       }
-      return { target, connection: createWslMiodHostTransport({ target }) }
+      return { target, connection: await createWslMiodHostTransportAsync({ target }) }
     },
     readReadiness: async (access) => {
       try {

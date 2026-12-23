@@ -23,7 +23,7 @@ import type {
   WslMiodConnectionDependencies
 } from '../miod/wsl-miod-connection-types'
 import { defaultWslMiodEnvironmentId, deployAndLaunchWslMiod } from '../miod/wsl-miod-deploy'
-import { createWslMiodHostTransport } from '../miod/wsl-miod-host-transport'
+import { createWslMiodHostTransportAsync } from '../miod/wsl-miod-host-transport'
 import type { WslMiodHostTarget } from '../miod/wsl-miod-host-target'
 import {
   decommissionWslHostMiod,
@@ -43,7 +43,7 @@ function targetFor(distro: string): WslMiodHostTarget {
 }
 
 function transportFor(distro: string) {
-  return createWslMiodHostTransport({ target: targetFor(distro) })
+  return createWslMiodHostTransportAsync({ target: targetFor(distro) })
 }
 
 type Reachability = WslHostReachability
@@ -178,7 +178,7 @@ export function createWslHostConnector(options: {
     startForAdd: async (distro) => {
       await holder.ensureHeld(distro)
     },
-    readMiodPublicKey: (distro) => readWslDistroMiodPublicKey(transportFor(distro)),
+    readMiodPublicKey: async (distro) => readWslDistroMiodPublicKey(await transportFor(distro)),
     connect: (distro, { noBoot, ...connectOptions } = {}) => {
       const options = noBoot ? { ...connectOptions, requireRunning } : connectOptions
       const key = wslDistroHolderKey(distro)
@@ -235,10 +235,11 @@ export function createWslHostConnector(options: {
         await liveness.connect(distro)
       }
       const target = targetFor(distro)
+      const transport = await createWslMiodHostTransportAsync({ target })
       return stopWslHostServer({
         ...wslHostRuntimeStopSteps(options.runtime, environmentId),
         closeBridge: () => liveness.stop(distro),
-        decommission: decommissionWslHostMiod(target, createWslMiodHostTransport({ target }))
+        decommission: decommissionWslHostMiod(target, transport)
       })
     },
     resolveDistroName: (distro, distroId) => resolveWslDistroName(distro, distroId),

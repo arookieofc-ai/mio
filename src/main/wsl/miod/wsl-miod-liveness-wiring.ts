@@ -23,12 +23,12 @@ import { defaultWslMiodEnvironmentId } from './wsl-miod-deploy'
 import { EXIT_SETTLE_MS } from './wsl-miod-liveness-evidence'
 import { requireConfirmedRunning } from './wsl-miod-connection-errors'
 import { WslMiodLivenessSupervisor } from './wsl-miod-liveness-supervisor'
-import { createWslMiodHostTransport } from './wsl-miod-host-transport'
+import { createWslMiodHostTransportAsync } from './wsl-miod-host-transport'
 import { openWslMiodWatch } from './wsl-miod-watch'
 import { isWslHostIdleStopped } from '../host-lifecycle/wsl-host-idle-stop'
 
 function transportFor(distro: string, environmentId = defaultWslMiodEnvironmentId(distro)) {
-  return createWslMiodHostTransport({
+  return createWslMiodHostTransportAsync({
     target: { kind: 'wsl', id: environmentId, distro, label: distro }
   })
 }
@@ -57,12 +57,13 @@ export function createWslMiodLivenessSupervisor(options: {
         probedAfter === undefined ? settled : Math.max(settled ?? -Infinity, probedAfter)
       )
     },
-    readIdentity: (distro, miodPid) => readWslGuestIdentity(transportFor(distro), miodPid),
+    readIdentity: async (distro, miodPid) =>
+      readWslGuestIdentity(await transportFor(distro), miodPid),
     openWatch: (connection) =>
       probeThenWatchWslMiodBridges(
-        () =>
+        async () =>
           openWslMiodWatch(
-            transportFor(connection.distro, connection.environmentId),
+            await transportFor(connection.distro, connection.environmentId),
             connection.remotePort
           ),
         options.bridgeActivity,
