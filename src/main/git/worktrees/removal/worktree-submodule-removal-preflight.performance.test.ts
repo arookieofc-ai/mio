@@ -96,6 +96,7 @@ async function countGitChildren(traceFile: string, run: () => Promise<void>): Pr
   return starts
 }
 
+// The scale check creates ten real submodules and traces Git subprocesses for each removal pass.
 describe('forced submodule removal preflight scale contract', { timeout: 60_000 }, () => {
   const scratchDirs: string[] = []
 

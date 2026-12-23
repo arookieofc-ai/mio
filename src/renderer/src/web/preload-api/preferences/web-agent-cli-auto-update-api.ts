@@ -47,7 +47,7 @@ export function createWebAgentCliAutoUpdateApi(): { agentCliAutoUpdate: AgentCli
           const previous = stream
           stream = undefined
           previous?.unsubscribe()
-          timer = setTimeout(subscribe, RESUBSCRIBE_DELAY_MS)
+          timer = setTimeout(() => void subscribe(), RESUBSCRIBE_DELAY_MS)
         }
         if (!environment) {
           retry()

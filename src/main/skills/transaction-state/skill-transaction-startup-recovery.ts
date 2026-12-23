@@ -89,7 +89,7 @@ async function scanJournalDirectory(
       )
       const canonicalPath =
         parsed && typeof parsed === 'object' && 'canonicalPath' in parsed
-          ? (parsed as { canonicalPath?: unknown }).canonicalPath
+          ? parsed.canonicalPath
           : null
       if (
         typeof canonicalPath !== 'string' ||

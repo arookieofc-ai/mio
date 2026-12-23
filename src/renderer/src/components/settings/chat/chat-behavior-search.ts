@@ -14,11 +14,11 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
     targetSectionId: NATIVE_CHAT_RESUME_SETTING_SECTION_ID,
     title: translate(
       'auto.components.settings.ExperimentalPane.nativeChat.resumeTitle',
-      'Resume working chats and agents automatically after a restart'
+      'Resume running agents on restart'
     ),
     description: translate(
       'auto.components.settings.ExperimentalPane.nativeChat.resumeCopy',
-      'When Mio quits or installs an update, chats that were working are automatically resumed when Mio is reopened. After this computer reboots, supported terminal agents also reopen and ones that were working are asked to continue.'
+      'Continue interrupted chats when Mio restarts. After this computer reboots, also reopen supported terminal agents and ask those that were working to continue.'
     ),
     keywords: [
       ...translateSearchKeyword('components.settings.nativeChat.resumeSearchUpdate', 'update'),

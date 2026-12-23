@@ -47,16 +47,7 @@ export const RELAYED_CHILD_HANDED_OFF = 'handedOff'
 
 export class RelayedProviderChild extends EventEmitter implements ProviderChild {
   readonly pid: number
-  readonly stdout: Readable & { relayRecords: ProviderRelayRecordTaking } = Object.assign(
-    new Readable({ read() {} }),
-    {
-      relayRecords: {
-        claim: () => this.output.recordTaking.claim(),
-        taken: () => this.output.recordTaking.taken(),
-        uncounted: () => this.output.recordTaking.uncounted()
-      }
-    }
-  )
+  readonly stdout: Readable & { relayRecords: ProviderRelayRecordTaking }
   readonly stderr = new Readable({ read() {} })
   readonly stdin: RelayedProviderInput
   private readonly readiness = Promise.withResolvers<void>()
@@ -84,8 +75,9 @@ export class RelayedProviderChild extends EventEmitter implements ProviderChild 
   constructor(private readonly options: RelayedProviderChildOptions) {
     super()
     this.pid = options.pid
+    const stdout = new Readable({ read() {} })
     this.output = new RelayedProviderOutput({
-      stdout: this.stdout,
+      stdout,
       ack: (seq, keepFrom, flags, signal) =>
         options.channel.ack(options.relayId, seq, keepFrom, flags, signal),
       scheduleAck: (run) => options.channel.scheduleAck(run),
@@ -99,6 +91,7 @@ export class RelayedProviderChild extends EventEmitter implements ProviderChild 
           new RelayedProviderContinuation(options.continuation, options.relayId, through, through)
         )
     })
+    this.stdout = Object.assign(stdout, { relayRecords: this.output.recordTaking })
     // A failed attach is reported through `exit`; `ready` only says the launch settled.
     this.ready.catch(() => {})
     this.stdin = new RelayedProviderInput(

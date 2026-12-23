@@ -61,7 +61,11 @@ export function RegionField({
       <Label htmlFor={id}>{t('bots.lark.setup.region', 'Region')}</Label>
       <Select
         value={value}
-        onValueChange={(next) => onChange(next as LarkRegion)}
+        onValueChange={(next) => {
+          if (next === 'feishu' || next === 'lark') {
+            onChange(next)
+          }
+        }}
         disabled={disabled}
       >
         <SelectTrigger id={id} className="w-full">

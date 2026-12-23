@@ -3,7 +3,9 @@ import { claudeProviderHandle } from '../../../../shared/agent-session/lifecycle
 import { AgentSessionAcquisitionExitUnprovenError } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-acquisition-errors'
 import {
   launchAccountFencedError,
-  launchPreparationFailure
+  launchPreparationFailure,
+  AgentSessionAcquisitionRefusal,
+  AgentSessionPreSpawnError
 } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { StructuredAgentSessionAcquireInput } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { stopAgentSessionProviderRoot } from '../../../native-chat/agent-session-wire/termination/structured-agent-session-provider-exit-proof'
@@ -48,10 +50,6 @@ import {
   claudeAccountAuthOverridden,
   claudeStartupAccountOverridden
 } from '../startup/claude-external-auth'
-import {
-  AgentSessionAcquisitionRefusal,
-  AgentSessionPreSpawnError
-} from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { ClaudeAccountRecipe } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-acquired-account'
 import {
   agentSessionAccountHome,

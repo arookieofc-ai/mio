@@ -70,6 +70,8 @@ it('places every row once in phone order despite stale or conflicting folder cla
     ]
   })
   expect(decorated).toEqual({
-    folders: [{ id: 'c', name: 'Team', folded: false, keys: [], icon: { type: 'emoji', emoji: '🎉' } }]
+    folders: [
+      { id: 'c', name: 'Team', folded: false, keys: [], icon: { type: 'emoji', emoji: '🎉' } }
+    ]
   })
 })

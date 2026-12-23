@@ -10,9 +10,9 @@ import { toClaudeManagedAccountSummary } from '../../../../shared/agent-accounts
 import {
   createAccountSwitchPromptStore,
   type AccountSwitchContinuation,
-  type UsageLimitPromptMeta
+  type UsageLimitPromptMeta,
+  type AccountSwitchPrompt
 } from './account-switch-prompt'
-import type { AccountSwitchPrompt } from './account-switch-prompt'
 import { antigravityAccountLabel } from './antigravity-account-switch-sessions'
 import { getClaudeAccountLabel } from './claude-account-label'
 

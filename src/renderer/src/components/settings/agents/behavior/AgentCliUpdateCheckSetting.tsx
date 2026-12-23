@@ -77,9 +77,8 @@ export function AgentCliUpdateCheckSetting({
       await useAppStore.getState().updateSettingsOrThrow(agentCliUpdateSettingsForMode(next))
     } catch {
       toast.error(t('settings.automaticUpdates.saveFailed', 'Could not save automatic updates.'))
-    } finally {
-      setSaving(false)
     }
+    setSaving(false)
   }
 
   return (

@@ -72,18 +72,20 @@ export function BotTelegramCard({
     await refreshBotHost(bot.hostId)
   }
 
+  async function retryConnection(): Promise<void> {
+    const result = await botTelegramCalls(bot.hostId).retry({
+      telegramBotId: telegramBot.telegramBotId
+    })
+    if (!result.ok) {
+      toast.error(botTelegramErrorMessage(result.error, hostName))
+    }
+    await refreshBotTelegram(bot.hostId)
+  }
+
   const fixes: Record<NonNullable<TelegramCardFace['next']>, BotConnectorFix> = {
     retry: {
       label: t('bots.telegram.setup.retry', 'Try again'),
-      onClick: async () => {
-        const result = await botTelegramCalls(bot.hostId).retry({
-          telegramBotId: telegramBot.telegramBotId
-        })
-        if (!result.ok) {
-          toast.error(botTelegramErrorMessage(result.error, hostName))
-        }
-        await refreshBotTelegram(bot.hostId)
-      }
+      onClick: () => void retryConnection()
     },
     finish: {
       label: t('bots.telegram.connection.finish', 'Finish setup'),

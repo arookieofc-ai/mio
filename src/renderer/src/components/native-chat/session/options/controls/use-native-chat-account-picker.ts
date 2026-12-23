@@ -7,7 +7,8 @@ import {
 } from '../../../../../../../shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
 import {
   buildNativeChatAccountChoices,
-  type NativeChatAccountChoice
+  type NativeChatAccountChoice,
+  type NativeChatAccountProvider
 } from '../../../../../../../shared/native-chat/input/session-options/native-chat-account-choice'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { useProviderAccountList } from '@/components/status-bar/accounts/use-provider-account-list'
@@ -27,7 +28,6 @@ import {
   getStructuredAgentSessionLaunchAccount,
   setStructuredAgentSessionLaunchAccount
 } from '@/lib/agent-session/launch/structured-agent-session-launch-options'
-import type { NativeChatAccountProvider } from '../../../../../../../shared/native-chat/input/session-options/native-chat-account-choice'
 
 const EMPTY_CLAUDE_ACCOUNTS = emptyClaudeAccountsState()
 const EMPTY_CODEX_ACCOUNTS = emptyCodexAccountsState()

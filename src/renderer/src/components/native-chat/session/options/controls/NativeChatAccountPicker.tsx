@@ -97,7 +97,7 @@ function NativeChatAccountPickerInner({
         collisionPadding={8}
         className="w-80 max-w-(--radix-dropdown-menu-content-available-width)"
       >
-        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+        <DropdownMenuLabel>
           {t('components.native-chat.composer.accountForNextMessage', 'Used for the next message')}
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup

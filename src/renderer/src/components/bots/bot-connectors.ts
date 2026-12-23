@@ -43,8 +43,24 @@ export const BOT_CONNECTORS: readonly BotConnector[] = [
   { id: 'google', label: 'Google', Icon: GoogleIcon, available: true, add: 'link' },
   { id: 'linear', label: 'Linear', Icon: LinearIcon, available: true, add: 'link' },
   { id: 'github', label: 'GitHub', Icon: GitHubIcon, available: true, add: 'link' },
-  { id: 'lark', label: 'Feishu/Lark', Icon: Feather, available: true, add: 'link' },
-  { id: 'telegram', label: 'Telegram', Icon: Send, available: true, add: 'link' },
+  {
+    id: 'lark',
+    get label() {
+      return translate('bots.lark.name', 'Feishu/Lark')
+    },
+    Icon: Feather,
+    available: true,
+    add: 'link'
+  },
+  {
+    id: 'telegram',
+    get label() {
+      return translate('bots.telegram.name', 'Telegram')
+    },
+    Icon: Send,
+    available: true,
+    add: 'link'
+  },
   {
     id: 'webhooks',
     get label() {

@@ -199,7 +199,7 @@ export function resumeInterruptedWorktreeRemovals(
       continue
     }
     if (!stoppedDistroOf) {
-      resume(record)
+      void resume(record)
       continue
     }
     void stoppedDistroOf(record)

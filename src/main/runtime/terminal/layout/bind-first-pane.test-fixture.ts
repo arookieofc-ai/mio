@@ -3,7 +3,6 @@ import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/la
 import type { RuntimePtyController } from '../lifecycle/runtime-pty-controller-contract'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
 import { asProfileSessionStore, storeOf } from './profile-session-store.test-fixture'
-import type { PersistPtyBindingArgs } from '../../../persistence/loading-store/terminal-bindings/pty-binding-persistence'
 import { reusedTerminalIdUnbinding } from '../../../persistence/loading-store/terminal-bindings/reused-terminal-id-unbind'
 import { layoutContainsLeafId } from '../../../../shared/workspace-layout/terminal-topology/terminal-pane-tree'
 import type { MioRuntimeService } from '../../mio-runtime'
@@ -167,9 +166,7 @@ export function committingSpawn<
         )
       } else {
         // Window-owner builds: the spawn commit persists the host binding through the store.
-        const store = storeOf(runtime) as {
-          persistPtyBinding?: (input: PersistPtyBindingArgs, hostId?: string) => Promise<boolean>
-        } | null
+        const store = storeOf(runtime)
         await store?.persistPtyBinding?.(
           {
             worktreeId: args.worktreeId,

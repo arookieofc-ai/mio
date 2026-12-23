@@ -1,3 +1,4 @@
+import { isRecord } from '../../../shared/validation/is-record'
 import { randomUUID } from 'node:crypto'
 import { readdir, rm } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -48,11 +49,10 @@ function normalized(path: string): string {
   return process.platform === 'win32' ? value.toLocaleLowerCase('en-US') : value
 }
 
-function isJournal(value: unknown, ownerToken: string): value is SkillExtractionJournalV1 {
-  if (!value || typeof value !== 'object') {
+function isJournal(journal: unknown, ownerToken: string): journal is SkillExtractionJournalV1 {
+  if (!isRecord(journal)) {
     return false
   }
-  const journal = value as Partial<SkillExtractionJournalV1>
   return (
     journal.schemaVersion === 1 &&
     journal.operation === 'extract' &&

@@ -11,7 +11,7 @@ export const CancelUsageLimitContinueParams = lazyZodSchema(() =>
     .strict()
 )
 
-const AccountSwitchProvider = z.enum(['claude', 'codex', 'antigravity'])
+const AccountSwitchProvider = lazyZodSchema(() => z.enum(['claude', 'codex', 'antigravity']))
 
 export const ListUsageLimitContinuesParams = lazyZodSchema(() =>
   z.object({ provider: AccountSwitchProvider }).strict()

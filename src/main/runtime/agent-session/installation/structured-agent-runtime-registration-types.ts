@@ -1,3 +1,4 @@
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { AgentSessionExecutionLocation } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { applyStructuredCodexWorkspaceTrust } from '../../../agent-launch/trust/agent-workspace-trust-spawn'
@@ -76,7 +77,7 @@ export type StructuredAgentAccountHomeServices = {
   /** The environment a chat start of `agent` on this host would launch from. */
   hostLaunchEnvironment: (agent: string) => Promise<Record<string, string>>
   /** This host's saved settings, read per launch. */
-  hostSettings: () => AcpHostBackendSettings
+  hostSettings: () => AcpHostBackendSettings & Partial<Pick<GlobalSettings, 'codexManagedAccounts'>>
 }
 
 /** What a catalog probe is built from: the same runtime resolvers its sessions launch through. */

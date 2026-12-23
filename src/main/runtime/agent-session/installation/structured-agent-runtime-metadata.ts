@@ -165,7 +165,7 @@ async function resolveCodexAccountHomePath(
           resolveLaunchHome:
             purpose === 'launch' ? services.prepareCodexLaunchHome : services.readCodexLaunchHome
         })
-      : namedCodexAccountHome(account, launchEnv, services.hostSettings() as GlobalSettings)
+      : namedCodexAccountHome(account, launchEnv, services.hostSettings())
   if (!codexHome) {
     throw agentSessionRefusalError('structured_agent_session_unsupported', {
       reason: 'hostUnsupported'
@@ -186,7 +186,7 @@ async function resolveCodexAccountHomePath(
 function namedCodexAccountHome(
   account: NamedAccountAttempt,
   launchEnv: NodeJS.ProcessEnv,
-  settings: GlobalSettings
+  settings: Partial<Pick<GlobalSettings, 'codexManagedAccounts'>>
 ): string | null {
   if (account.accountId === null) {
     return launchEnv.CODEX_HOME?.trim() || getSystemCodexHomePath()

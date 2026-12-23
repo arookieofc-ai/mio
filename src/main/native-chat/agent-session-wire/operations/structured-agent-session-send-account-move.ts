@@ -1,6 +1,9 @@
 import { agentSessionNeverStarted } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import type { AgentSessionMutationResult } from '../../../../shared/agent-session/agent-session-wire'
+import type {
+  AgentSessionMutationResult,
+  AgentSessionSendResult
+} from '../../../../shared/agent-session/agent-session-wire'
 import {
   isAgentSessionRefusalError,
   refuse
@@ -13,11 +16,12 @@ import {
   validAccountId
 } from '../../../runtime/agent-session/records/agent-session-account-move'
 import type { NamedAccountAttempt } from '../../../runtime/agent-session/launch/structured-agent-account-route'
-import type { AgentSessionSendResult } from '../../../../shared/agent-session/agent-session-wire'
 import type { AgentSessionTurnContext, TurnOutcome } from './structured-agent-session-turns'
 import type { StructuredAgentSessionMutationContext } from './structured-agent-session-mutation-context'
-import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
-import type { StructuredAgentSessionHostDeps } from '../host/structured-agent-session-host-types'
+import type {
+  StructuredAgentSessionCaller,
+  StructuredAgentSessionHostDeps
+} from '../host/structured-agent-session-host-types'
 import {
   admitStructuredAgentSessionSend,
   type StructuredSendAdmissionParams

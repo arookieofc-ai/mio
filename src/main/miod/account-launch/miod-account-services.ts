@@ -108,7 +108,7 @@ export function createMiodAccountServices(args: {
     runtimeDeps: {
       prepareCodexStructuredLaunch: async ({ launchEnv, targetAccount, ...context }) => {
         if (targetAccount) {
-          if (await clientCodexHomes.readLaunchHome(launchEnv)) {
+          if (clientCodexHomes.readLaunchHome(launchEnv)) {
             throw launchAccountFencedError()
           }
           return prepareCodexHome(undefined, launchEnv, context, targetAccount)

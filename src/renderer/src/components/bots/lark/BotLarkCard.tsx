@@ -69,6 +69,18 @@ export function BotLarkCard({
     await refreshBotHost(bot.hostId)
   }
 
+  async function checkApproval(): Promise<void> {
+    const result = await botLarkCalls(bot.hostId).checkApproval({ appId: app.appId })
+    if (!result.ok) {
+      toast.error(botLarkErrorMessage(result.error, hostName))
+      return
+    }
+    await refreshBotHost(bot.hostId)
+    if (result.value.status === 'connected') {
+      toast.success(t('bots.lark.connection.approved', 'Approved'))
+    }
+  }
+
   const fixes: Record<NonNullable<LarkCardFace['next']>, BotConnectorFix> = {
     retry: {
       label: t('bots.lark.setup.retry', 'Try again'),
@@ -80,17 +92,7 @@ export function BotLarkCard({
     },
     check: {
       label: t('bots.lark.connection.checkApproval', 'Check approval'),
-      onClick: async () => {
-        const result = await botLarkCalls(bot.hostId).checkApproval({ appId: app.appId })
-        if (!result.ok) {
-          toast.error(botLarkErrorMessage(result.error, hostName))
-          return
-        }
-        await refreshBotHost(bot.hostId)
-        if (result.value.status === 'connected') {
-          toast.success(t('bots.lark.connection.approved', 'Approved'))
-        }
-      }
+      onClick: () => void checkApproval()
     }
   }
 

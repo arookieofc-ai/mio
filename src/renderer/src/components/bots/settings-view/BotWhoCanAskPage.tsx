@@ -29,7 +29,7 @@ function ConnectorPeople({
 }: {
   bot: Bot
   kind: PeopleEntry['kind']
-  title: string
+  title?: string
   people: BotWhoCanAskService
 }): React.JSX.Element {
   const connector = ACCOUNT_CONNECTORS.find((candidate) => candidate.id === kind)
@@ -37,7 +37,7 @@ function ConnectorPeople({
     <section className="flex min-w-0 flex-col gap-2">
       <h3 className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
         {connector ? <connector.Icon className="size-3.5 shrink-0" /> : null}
-        <span className="min-w-0 truncate">{title}</span>
+        <span className="min-w-0 truncate">{title ?? connector?.label}</span>
       </h3>
       <div className="rounded-[10px] bg-foreground/[0.035] p-3">
         <BotWhoCanAskList bot={bot} service={people} />
@@ -137,30 +137,12 @@ function TelegramPeople({
 
 /** Feishu/Lark people kept after their app was removed, so they can be removed too. */
 function LarkOrphanedPeople({ bot }: { bot: Bot }): React.JSX.Element {
-  return (
-    <ConnectorPeople
-      bot={bot}
-      kind="lark"
-      title={
-        ACCOUNT_CONNECTORS.find((candidate) => candidate.id === 'lark')?.label ?? 'Feishu/Lark'
-      }
-      people={useLarkWhoCanAsk(bot)}
-    />
-  )
+  return <ConnectorPeople bot={bot} kind="lark" people={useLarkWhoCanAsk(bot)} />
 }
 
 /** Telegram people kept after their bot was removed, so they can be removed too. */
 function TelegramOrphanedPeople({ bot }: { bot: Bot }): React.JSX.Element {
-  return (
-    <ConnectorPeople
-      bot={bot}
-      kind="telegram"
-      title={
-        ACCOUNT_CONNECTORS.find((candidate) => candidate.id === 'telegram')?.label ?? 'Telegram'
-      }
-      people={useTelegramWhoCanAsk(bot)}
-    />
-  )
+  return <ConnectorPeople bot={bot} kind="telegram" people={useTelegramWhoCanAsk(bot)} />
 }
 
 export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
