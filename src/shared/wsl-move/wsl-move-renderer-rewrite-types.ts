@@ -2,12 +2,15 @@
 import type { WslMoveFocusBeforePause } from './wsl-move-cutover'
 import type { WslMappedDrive } from './wsl-mapped-drive-paths'
 
-/** The renderer-side stores, in run order; main registers each so the ledger waits on it. */
-export const WSL_MOVE_RENDERER_REWRITE_STORE_IDS = [
-  'workspace-session',
+export const WSL_PATH_REWRITE_STORE_IDS = [
   'quick-open-history',
   'file-view-preferences',
   'notebook-environments'
+] as const
+
+export const WSL_MOVE_RENDERER_REWRITE_STORE_IDS = [
+  'workspace-session',
+  ...WSL_PATH_REWRITE_STORE_IDS
 ] as const
 
 export type WslMoveRendererRewriteStoreId = (typeof WSL_MOVE_RENDERER_REWRITE_STORE_IDS)[number]

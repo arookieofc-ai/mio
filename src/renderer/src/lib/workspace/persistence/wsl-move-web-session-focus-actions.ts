@@ -103,8 +103,7 @@ export async function releaseWslMoveWebSessionFocus(
     activeWorktreeId: folderId ? folderWorkspaceKey(folderId) : localWorktreeId,
     activeWorkspaceKey,
     activeTabId: null
-  }
+  } as const
   useAppStore.setState(patch)
   await window.api.session.patch(patch)
-  await clearReleasedHostSessionFocus(released)
 }

@@ -16,13 +16,13 @@ import type {
   WslDriveUncPendingRendererRewrite,
   WslDriveUncRendererKeys
 } from '../../../../../shared/wsl-move/wsl-drive-unc-renderer-store-keys'
-import { WSL_MOVE_RENDERER_REWRITE_STORE_IDS } from '../../../../../shared/wsl-move/wsl-move-renderer-rewrite-types'
+import { WSL_PATH_REWRITE_STORE_IDS } from '../../../../../shared/wsl-move/wsl-move-renderer-rewrite-types'
 import { readAppliedMarkers, writeAppliedMarker } from './renderer-store-applied-markers'
 
 const APPLIED_STORAGE_KEY = 'mio.wsl-drive-unc.renderer-rewrites.v1'
 const MAX_APPLIED_MARKERS = 256
 
-type StoreId = (typeof WSL_MOVE_RENDERER_REWRITE_STORE_IDS)[number]
+type StoreId = (typeof WSL_PATH_REWRITE_STORE_IDS)[number]
 
 // Loaded only when a conversion is pending, so a profile without one never pays for these modules.
 const STORE_REWRITES: Record<StoreId, (keys: WslDriveUncRendererKeys) => Promise<void>> = {
@@ -56,7 +56,7 @@ const STORE_REWRITES: Record<StoreId, (keys: WslDriveUncRendererKeys) => Promise
 
 async function rewriteConversion(conversion: WslDriveUncPendingRendererRewrite): Promise<void> {
   const keys = wslDriveUncRendererKeys(conversion)
-  for (const storeId of WSL_MOVE_RENDERER_REWRITE_STORE_IDS) {
+  for (const storeId of WSL_PATH_REWRITE_STORE_IDS) {
     const marker = `${conversion.migrationId}:${storeId}`
     try {
       if (!readAppliedMarkers(APPLIED_STORAGE_KEY).includes(marker)) {
