@@ -1235,6 +1235,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'pairedServerAsks.disallow': Schema157.PairedServerDisallowParams,
   'pairedServerAsks.introduce': Schema157.PairedServerAskIntroduceParams,
   'pairedServerAsks.list': Schema157.PairedServerAskListParams,
+  'pairedServerAsks.servers': Schema157.PairedServerServersParams,
   'pairing.createOffer': Schema158.PairingCreateOfferParamsSchema,
   'pairing.delegatedMobileDevice.createOffer': Schema159.DelegatedPhoneServerOfferParamsSchema,
   'pairing.delegatedMobileDevice.sync': Schema160.DelegatedMobileDeviceSyncParamsSchema,

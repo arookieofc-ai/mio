@@ -9,11 +9,11 @@ import {
 import type { Bot } from '../../../../shared/bot-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
+import { botMentionTokens } from '../../../../shared/bots/bot-mention-context'
 import {
-  botClientMentionToken,
-  botMentionToken,
-  botMentionTokens
-} from '../../../../shared/bots/bot-mention-context'
+  botMentionServer,
+  crossHostBotMentionToken
+} from '../../../../shared/bots/bot-mention-targets'
 import { MIO_SESSION_ADDRESS_PREFIX } from '../../../../shared/agent-session/identity/mio-session-address-prefix'
 import { toast } from 'sonner'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
@@ -39,7 +39,6 @@ import { refreshBotPurposes, useKnownBotPurposes } from './use-bot-purposes'
 import { useBotMentionTargets } from './use-bot-mention-targets'
 import { BotMentionHostBadge } from './BotMentionHostBadge'
 import { useBotHostLabels } from './use-bot-host-label'
-import { botMentionServer } from './bot-mention-server'
 
 /** `@` lists the owner's bots above files, each with what it is for, sent as `[Bot: <name>](bot:<id>)`
  *  so the host tells the agent how to ask them; in a bot's own chat that bot comes first, for its other
@@ -123,13 +122,15 @@ export function useBotChatComposerRoom(
           return undefined
         }
         if (bot.hostId === hostId) {
-          return botMentionToken(bot)
+          return crossHostBotMentionToken(bot)
         }
         const server = hostId ? botMentionServer(hostId) : null
         if (clientInstallation && server && sessionId && isOnThisComputer(bot)) {
-          return botClientMentionToken(bot, clientInstallation)
+          return crossHostBotMentionToken(bot, { client: clientInstallation })
         }
-        return botMentionToken(bot, undefined, botMentionServer(bot.hostId) ?? undefined)
+        return crossHostBotMentionToken(bot, {
+          server: botMentionServer(bot.hostId) ?? undefined
+        })
       },
       // Sent, not picked: a draft deleted unsent introduces no one.
       sent: (text: string) => {
