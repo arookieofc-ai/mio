@@ -23,7 +23,10 @@ import type {
 import { codexConnectionRelay, keptInitializeResult } from './codex-app-server-relay'
 
 // Structured chat needs a persistent transport for approvals and streamed turns.
-export type CodexAppServerLaunch = ProviderProcessLaunch
+export type CodexAppServerLaunch = ProviderProcessLaunch & {
+  beforeSpawn?: () => Promise<void>
+  accountGeneration?: string
+}
 
 export const DEFAULT_CODEX_REQUEST_TIMEOUT_MS = 30_000
 
@@ -42,7 +45,7 @@ async function connectCodexAppServer(
     () => spawnManagedProviderProcess(launch, { spawnImpl, site: 'codex-app-server-teardown' }),
     relayChatKey,
     external,
-    relayOptions
+    launch.beforeSpawn ? { ...relayOptions, beforeSpawn: launch.beforeSpawn } : relayOptions
   )
   const { child } = managed
   const reattached = relayed?.reattached === true

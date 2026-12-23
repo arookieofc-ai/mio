@@ -14,8 +14,16 @@ import { CODEX_STRUCTURED_AGENT } from './codex-structured-agent-definition'
 // Only the original in-process object can authorize reuse of a prepared launch.
 const identities = new WeakMap<
   AgentSessionAccountHome,
-  { cwd: string; current: () => Promise<boolean> }
+  { cwd: string; generation: string; current: () => Promise<boolean> }
 >()
+
+export function codexReplayGeneration(account: AgentSessionAccountHome): string {
+  const identity = identities.get(account)
+  if (!identity) {
+    throw launchAccountFencedError()
+  }
+  return identity.generation
+}
 
 async function version(path: string) {
   try {
@@ -49,6 +57,7 @@ export async function codexReplayAccount(path: string | null, cwd: string | unde
   const account = agentSessionAccountHome(CODEX_STRUCTURED_AGENT, path)
   identities.set(account, {
     cwd,
+    generation: JSON.stringify([epoch, ...versions]),
     async current() {
       const latest = await Promise.all(files.map(version))
       return (
