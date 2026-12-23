@@ -2,7 +2,11 @@ import { join } from 'node:path'
 import { GROK_ACP_DIALECT } from '../acp-dialects/grok-dialect'
 import { OMP_ACP_DIALECT } from '../acp-dialects/omp-dialect'
 import { OPENCODE_ACP_DIALECT } from '../acp-dialects/opencode-dialect'
-import { directoryAccountBinding } from './acp-account-binding'
+import {
+  directoryAccountBinding,
+  nativeCliAccountBinding,
+  scrubNativeCliEnvironment
+} from './acp-account-binding'
 import { openCodeAcpAccountBinding } from '../../opencode/accounts/opencode-structured-account-home'
 import { scrubOpenCodeAcpEnvironment } from '../../opencode/acp/opencode-acp-environment'
 import { compareAppVersions } from '../../../shared/app-lifecycle/identity/app-version'
@@ -68,10 +72,11 @@ const GROK_LAUNCH_SPEC: AcpLaunchSpec = {
       : advertised.includes('cached_token')
         ? 'cached_token'
         : undefined,
-  account: directoryAccountBinding('GROK_HOME', (homePath) => join(homePath, '.grok')),
-  installDirectories: ({ env }) => {
+  account: nativeCliAccountBinding('grok'),
+  scrubEnvironment: (env) => scrubNativeCliEnvironment('grok', env),
+  installDirectories: ({ env, homePath }) => {
     const grokHome = readEnvironmentVariable(env, 'GROK_HOME', process.platform)
-    return grokHome ? [join(grokHome, 'bin')] : []
+    return [...(grokHome ? [join(grokHome, 'bin')] : []), join(homePath, '.grok', 'bin')]
   },
   // initialize's currentModelId can differ from a session's; leave the default to the chat.
   modelDiscovery: {

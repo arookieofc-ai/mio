@@ -149,6 +149,12 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
     return true
   }
 
+  grokAccountChanged(): void {
+    this.grokFetchGeneration++
+    this.updateState({ ...this.state, grok: null })
+    void this.refreshGrok().catch(() => {})
+  }
+
   async refreshGrok(): Promise<RateLimitState> {
     await this.fetchGrokOnly({ force: true })
     return this.getState()

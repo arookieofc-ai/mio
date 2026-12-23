@@ -18,7 +18,7 @@ import { Button } from '../../../ui/button'
 import { showHostCancelFailure } from './account-add-cancel-target'
 import { Input } from '../../../ui/input'
 
-function CopyButton(props: { text: string; label: string }): React.JSX.Element {
+export function CopyButton(props: { text: string; label: string }): React.JSX.Element {
   const t = useTranslate()
   const { copyText, status } = useClipboardTextCopyFeedback(props.text)
   return (

@@ -1,6 +1,9 @@
 import { lstat } from 'node:fs/promises'
 import { dirname, join, posix } from 'node:path'
-import type { ManagedDataAccountProvider } from '../../shared/agent-accounts/managed-account-types'
+import {
+  isNativeCliAccountProvider,
+  type ManagedDataAccountProvider
+} from '../../shared/agent-accounts/managed-account-types'
 import { SYSTEM_DATA_ACCOUNT_RESUME_ID } from '../../shared/agent-launch/environment/managed-data-account-resume'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { windowsDrivePathToLinux, wslUncPathToLinux } from '../../shared/file-access/wsl-paths'
@@ -9,6 +12,7 @@ import {
   readLocalFileBounded
 } from '../filesystem/local-file-io/local-regular-file-read'
 import { getWslHomeAsync, listWslDistrosAsync } from '../wsl/discovery/distro-catalog'
+import { nativeCredentialFiles } from './native-cli-credentials'
 import { accountDataEnvironment } from './managed-data-account-inline-auth-baselines'
 import { managedDataAccountsStateSchema } from './managed-data-account-state-file'
 
@@ -70,6 +74,15 @@ export async function wslAccountLaunchEnvironment(
   const id = active.id.toLowerCase()
   if (!(await lstat(join(root, id))).isDirectory()) {
     throw new Error('Invalid WSL account directory.')
+  }
+  if (isNativeCliAccountProvider(provider)) {
+    const profile = join(root, id, 'home')
+    if (
+      !(await lstat(profile)).isDirectory() ||
+      !(await lstat(join(profile, nativeCredentialFiles[provider]))).isFile()
+    ) {
+      throw new Error('Invalid WSL CLI account directory.')
+    }
   }
   return accountDataEnvironment(provider, posix.join(linuxHome, relative, id), posix.join)
 }

@@ -37,15 +37,8 @@ export function createCursorAccountsApi(): NonNullable<Partial<PreloadApi>['curs
 }
 
 export function createGrokAccountsApi(): NonNullable<Partial<PreloadApi>['grokAccounts']> {
-  const unsigned = {
-    signedIn: false,
-    email: null,
-    teamId: null,
-    tokenFresh: false,
-    error: null
-  }
   return {
-    getStatus: () => Promise.resolve(unsigned)
+    getStatus: () => callRuntimeResult('accounts.grokStatus')
   }
 }
 

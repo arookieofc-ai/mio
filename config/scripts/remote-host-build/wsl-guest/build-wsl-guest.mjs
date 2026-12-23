@@ -69,7 +69,8 @@ await bundle(
 )
 await bundle(
   'src/main/providers/accounts/magpie-codex-account-wsl-entry.ts',
-  WSL_MAGPIE_CODEX_ACCOUNT_HELPER_FILENAME
+  WSL_MAGPIE_CODEX_ACCOUNT_HELPER_FILENAME,
+  { alias: JSONC_PARSER_ESM_ALIAS }
 )
 await bundle(
   'src/main/claude-accounts/profiles/wsl/claude-profile-wsl-entry.ts',

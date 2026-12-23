@@ -8,6 +8,19 @@ import {
 } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { resolveStructuredEnvAccountHomePath } from '../../runtime/agent-session/environment/structured-agent-account-home'
 
+import { hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import {
+  bindNativeCliHome,
+  nativeCliOverrides
+} from '../../../shared/agent-launch/environment/native-cli-account-environment'
+import {
+  nativeCliHome,
+  type NativeCliAccountProvider
+} from '../../../shared/agent-accounts/managed-account-types'
+import {
+  activeNativeCliHome,
+  getManagedDataAccountService
+} from '../../managed-data-accounts/service'
 import type { AcpPreparedAccount } from './acp-launch-contract'
 
 type AccountPin = { accountHomeVariable: string } | { accountLocatorKind: 'opencode' }
@@ -61,6 +74,36 @@ export function directoryAccountBinding(
       return overlayEnvironmentVariables(env, { [variable]: home.path }, process.platform)
     }
   }
+}
+
+export function nativeCliAccountBinding(
+  provider: NativeCliAccountProvider
+): DirectoryAccountBinding {
+  const variable = nativeCliHome[provider]
+  const system = directoryAccountBinding(variable, (home) => join(home, `.${provider}`))
+  return {
+    ...system,
+    resolve: async (input) => {
+      const path = activeNativeCliHome(provider)
+      return path ? { variable, path } : system.resolve(input)
+    }
+  }
+}
+
+export function scrubNativeCliEnvironment(
+  provider: NativeCliAccountProvider,
+  env: Record<string, string>
+): string[] {
+  const home = env[nativeCliHome[provider]]
+  if (
+    !home ||
+    !hasAppEnvironment() ||
+    !getManagedDataAccountService().isManagedCliHome(provider, home)
+  ) {
+    return []
+  }
+  bindNativeCliHome(env, provider, home)
+  return [...nativeCliOverrides[provider]]
 }
 
 /** Restricts plaintext sign-in folders to their owner before every spawn. */

@@ -1,7 +1,12 @@
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import { addWslEnvKeys } from '../../shared/shell/wsl/wsl-env'
 import { wslAccountLaunchEnvironment } from './wsl-launch-environment'
-import type { ManagedDataAccountProvider } from '../../shared/agent-accounts/managed-account-types'
+import { bindNativeCliHome } from '../../shared/agent-launch/environment/native-cli-account-environment'
+import {
+  isNativeCliAccountProvider,
+  nativeCliHome,
+  type ManagedDataAccountProvider
+} from '../../shared/agent-accounts/managed-account-types'
 import {
   getManagedDataAccountService,
   ManagedAccountNotFoundError,
@@ -37,13 +42,32 @@ export async function applyManagedDataAccountEnvironment(
   }
   const agent = options.launchAgent ?? getAgentLaunchExecutableName(options.launchCommand)
   const provider =
-    agent === 'opencode' || agent === 'opencode2' ? 'opencode' : agent === 'devin' ? 'devin' : null
+    agent === 'opencode' || agent === 'opencode2'
+      ? 'opencode'
+      : agent && (agent === 'devin' || isNativeCliAccountProvider(agent))
+        ? agent
+        : null
   if (!provider) {
     return
   }
   const selected = options.isWsl
     ? await wslAccountLaunchEnvironment(provider, requestedAccountId, options.wslDistro)
     : await managedAccountLaunchEnvironment(service, provider, requestedAccountId)
+  if (isNativeCliAccountProvider(provider)) {
+    const variable = nativeCliHome[provider]
+    const home = selected[variable]
+    if (home) {
+      bindNativeCliHome(environment, provider, home, true)
+      if (options.isWsl) {
+        addWslEnvKeys(environment, [
+          `${variable}/u`,
+          'MIO_DATA_ACCOUNT_PROVIDER/u',
+          'MIO_DATA_ACCOUNT_DATA_HOME/u'
+        ])
+      }
+    }
+    return
+  }
   if (!selected.XDG_DATA_HOME) {
     if (
       !options.isWsl &&

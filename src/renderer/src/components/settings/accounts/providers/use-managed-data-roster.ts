@@ -5,9 +5,10 @@ import {
   type LocalAccountRuntime
 } from '@/lib/provider-accounts/account-runtime-label'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import type {
-  ManagedDataAccountProvider,
-  ManagedDataAccountsState
+import {
+  managedDataAccountProviders,
+  type ManagedDataAccountProvider,
+  type ManagedDataAccountsState
 } from '../../../../../../shared/agent-accounts/managed-account-types'
 import type { DataRoster } from '../account-services'
 
@@ -62,15 +63,15 @@ export function useManagedDataRoster(
               },
               { signal, timeoutMs: 60000 }
             )
-          const [opencode, devin] = await Promise.allSettled([list('opencode'), list('devin')])
+          const results = await Promise.allSettled(managedDataAccountProviders.map(list))
           if (!signal.aborted) {
-            setLoaded({
-              data: {
-                opencode: opencode.status === 'fulfilled' ? opencode.value : undefined,
-                devin: devin.status === 'fulfilled' ? devin.value : undefined
-              },
-              failed: opencode.status === 'rejected' || devin.status === 'rejected'
-            })
+            const data: DataRoster = {}
+            for (const [index, result] of results.entries()) {
+              if (result.status === 'fulfilled') {
+                data[managedDataAccountProviders[index]] = result.value
+              }
+            }
+            setLoaded({ data, failed: !data.opencode || !data.devin })
           }
         }
       } catch {

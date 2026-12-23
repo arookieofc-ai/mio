@@ -110,8 +110,16 @@ export function useAccountsPaneRoster(environmentId: string | null) {
             return
           }
           const failedProviders = snapshot.failedProviders ?? []
-          if (remoteRoster && (snapshot.opencode || snapshot.devin)) {
-            setOwnerProfiles({ opencode: snapshot.opencode, devin: snapshot.devin })
+          if (
+            remoteRoster &&
+            (snapshot.opencode || snapshot.devin || snapshot.copilot || snapshot.grok)
+          ) {
+            setOwnerProfiles({
+              opencode: snapshot.opencode,
+              devin: snapshot.devin,
+              copilot: snapshot.copilot,
+              grok: snapshot.grok
+            })
           }
           const codexLoaded = !failedProviders.includes('codex')
           const claudeLoaded = !failedProviders.includes('claude')

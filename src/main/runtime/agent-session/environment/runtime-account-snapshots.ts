@@ -1,10 +1,11 @@
+import { managedDataAccountProviders } from '../../../../shared/agent-accounts/managed-account-types'
 import type { ClaudeAccountService } from '../../../claude-accounts/service'
 import { hasAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { getManagedDataAccountService } from '../../../managed-data-accounts/service'
 import type {
   ClaudeRateLimitAccountsState,
   CodexRateLimitAccountsState,
-  ManagedDataAccountsState
+  ManagedDataRoster
 } from '../../../../shared/agent-accounts/managed-account-types'
 import type { CodexAccountService } from '../../../codex-accounts/service'
 import type { CodexResetCreditRejectedBeforeProviderReason } from '../../../codex-accounts/account-management/codex-account-service-types'
@@ -21,9 +22,7 @@ export type RuntimeAccountServices = {
   rateLimits: RateLimitService
 }
 
-export type AccountsSnapshot = {
-  opencode?: ManagedDataAccountsState
-  devin?: ManagedDataAccountsState
+export type AccountsSnapshot = ManagedDataRoster & {
   claude: ClaudeRateLimitAccountsState
   codex: CodexRateLimitAccountsState
   rateLimits: RateLimitState
@@ -41,11 +40,11 @@ export type CodexRateLimitResetRpcResult = {
     }
 )
 
-export function readStreamDataAccountsSnapshot(): Pick<AccountsSnapshot, 'opencode' | 'devin'> {
-  const snapshot: Pick<AccountsSnapshot, 'opencode' | 'devin'> = {}
+export function readStreamDataAccountsSnapshot(): ManagedDataRoster {
+  const snapshot: ManagedDataRoster = {}
   if (hasAppEnvironment()) {
     const service = getManagedDataAccountService()
-    for (const provider of ['opencode', 'devin'] as const) {
+    for (const provider of managedDataAccountProviders) {
       try {
         snapshot[provider] = service.list(provider)
       } catch {
@@ -56,10 +55,12 @@ export function readStreamDataAccountsSnapshot(): Pick<AccountsSnapshot, 'openco
   return snapshot
 }
 
-export function readDataAccountsSnapshot(): Pick<AccountsSnapshot, 'opencode' | 'devin'> {
+export function readDataAccountsSnapshot(): ManagedDataRoster {
   if (!hasAppEnvironment()) {
     return {}
   }
   const service = getManagedDataAccountService()
-  return { opencode: service.list('opencode'), devin: service.list('devin') }
+  return Object.fromEntries(
+    managedDataAccountProviders.map((provider) => [provider, service.list(provider)])
+  )
 }

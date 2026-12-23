@@ -1,3 +1,7 @@
+import {
+  isNativeCliAccountProvider,
+  type ManagedDataAccountProvider
+} from '../../../../../shared/agent-accounts/managed-account-types'
 import { manageWslDataAccount } from '../../../../providers/accounts/magpie-wsl-accounts'
 import {
   WslDataAccountParams,
@@ -6,9 +10,24 @@ import {
 } from '../../../../../shared/rpc-contract/accounts/accounts-params'
 import { getManagedDataAccountService } from '../../../../managed-data-accounts/service'
 import { agentModelCatalogStore } from '../../../../native-chat/agent-model-catalog/agent-model-catalog-store'
+import type { MioRuntimeService } from '../../../mio-runtime'
 import { defineMethod } from '../../core'
 
-export function expireOpenCodeModels(): void {
+export function expireAccountModels(
+  provider: ManagedDataAccountProvider,
+  runtime?: MioRuntimeService
+): void {
+  if (provider === 'grok') {
+    runtime?.getUsageRateLimits()?.grokAccountChanged()
+  }
+  if (isNativeCliAccountProvider(provider)) {
+    agentModelCatalogStore.expireAgent(provider)
+  } else if (provider === 'opencode') {
+    expireOpenCodeModels()
+  }
+}
+
+function expireOpenCodeModels(): void {
   agentModelCatalogStore.expireAgent('opencode')
   agentModelCatalogStore.expireAgent('opencode2')
 }
@@ -39,12 +58,10 @@ export const WSL_DATA_ACCOUNT_METHOD = defineMethod({
   handler: async (params) => {
     const result = await manageWslDataAccount(params)
     const request = params.request
-    if (
-      request.action === 'saveOpenCodeProvider' ||
-      ((request.action === 'select' || request.action === 'remove') &&
-        request.provider === 'opencode')
-    ) {
+    if (request.action === 'saveOpenCodeProvider') {
       expireOpenCodeModels()
+    } else if (request.action === 'select' || request.action === 'remove') {
+      expireAccountModels(request.provider)
     }
     return result
   }

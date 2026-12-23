@@ -143,9 +143,12 @@ export class CallerOwnedSignInFlows<
       stopped: () => flow.stop,
       onPrompt: (prompt) => {
         if (
-          flow.status.phase === 'starting' &&
           !flow.stop &&
-          this.policy.acceptsPrompt(flow.status.provider, prompt)
+          this.policy.acceptsPrompt(flow.status.provider, prompt) &&
+          (flow.status.phase === 'starting' ||
+            (flow.status.phase === 'waiting' &&
+              flow.status.prompt !== undefined &&
+              this.policy.canUpdatePrompt?.(flow.status.prompt, prompt)))
         ) {
           this.update(flow, { phase: 'waiting', prompt })
         }

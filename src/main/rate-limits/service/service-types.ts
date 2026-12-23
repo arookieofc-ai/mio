@@ -11,6 +11,46 @@ import type { KimiHomeResolution } from '../../kimi/kimi-runtime-home'
 import type { CodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
 import type { CodexRateLimitHomeResolution } from '../../codex-accounts/runtime-home/runtime-home-service-types'
 
+import type { SettledProviderResult } from './service-sibling-provider-result'
+import type { NormalizedClaudeAccountSelectionTarget } from '../../claude-accounts/selection/runtime-selection'
+import type { NormalizedCodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
+
+export type FetchAllCyclePrepared = {
+  claudeTarget: NormalizedClaudeAccountSelectionTarget
+  claudeGeneration: number
+  claudeAuthPreparation: ClaudeRuntimeAuthPreparation | undefined
+  claudeProvenance: string
+  codexTarget: NormalizedCodexAccountSelectionTarget
+  previousState: InternalRateLimitState
+  kimiSignal: AbortSignal
+  codexFetchGated: boolean
+  codexStateBeforeFetch: ProviderRateLimits | null
+  codexProvenance: string | null
+  codexHomePath: string | null
+  codexGeneration: number
+  opencodeConfigChanged: boolean
+  opencodeGeneration: number
+  miniMaxConfigChanged: boolean
+  miniMaxGeneration: number
+  zcodeConfigChanged: boolean
+  grokGeneration: number
+  zcodeGeneration: number
+  antigravityGeneration: number
+  claudeFetchGated: boolean
+  results: [
+    PromiseSettledResult<ProviderRateLimits>,
+    PromiseSettledResult<ProviderRateLimits>,
+    PromiseSettledResult<ProviderRateLimits>,
+    PromiseSettledResult<ProviderRateLimits>,
+    PromiseSettledResult<ProviderRateLimits>,
+    PromiseSettledResult<ProviderRateLimits>
+  ]
+  grokResultPromise: Promise<SettledProviderResult>
+  cursorResultPromise: Promise<SettledProviderResult>
+  zcodeResultPromise: Promise<SettledProviderResult>
+  antigravityResultPromise: Promise<SettledProviderResult>
+}
+
 export type InactiveCodexHome = { kind: 'ready'; managedHomePath: string } | { kind: 'skip' }
 
 export type InactiveCodexAccountInfo = {

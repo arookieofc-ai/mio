@@ -9,13 +9,21 @@ import { DATA_ACCOUNT_RUNTIME_CAPABILITY } from '../../shared/remote-runtime/pro
 import type { RuntimeStatus } from '../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type {
   ManagedDataAccountProvider,
-  ManagedDataAccountsState
+  ManagedDataAccountsState,
+  ManagedDataRoster
 } from '../../shared/agent-accounts/managed-account-types'
 import {
   withInteractiveLoginCleanup,
   type InteractiveLoginSession
 } from './interactive-login-interruption'
+import { nativeCliSignInRun } from '../../shared/agent-accounts/native-cli-sign-in-run'
+import type { NativeCliSignInStatus } from '../../shared/agent-accounts/native-cli-sign-in'
+import {
+  isNativeCliAccountProvider,
+  type NativeCliAccountProvider
+} from '../../shared/agent-accounts/managed-account-types'
 import { getWslAccountTarget } from './account-wsl-location'
+import { TUI_AGENT_DISPLAY_NAMES } from '../../shared/agent-launch/catalog/tui-agent-display-names'
 import { formatDataAccounts } from './account-list-format'
 
 export async function assertDataAccountsSupported(ctx: HandlerContext): Promise<void> {
@@ -23,14 +31,14 @@ export async function assertDataAccountsSupported(ctx: HandlerContext): Promise<
   if (!status.result.capabilities?.includes(DATA_ACCOUNT_RUNTIME_CAPABILITY)) {
     throw new RuntimeClientError(
       'incompatible_runtime',
-      'Update or restart this Mio host to manage OpenCode and Devin accounts.'
+      'Update this Mio host to manage agent accounts.'
     )
   }
 }
 
 export async function addDataAccount(
   ctx: HandlerContext,
-  provider: ManagedDataAccountProvider,
+  provider: 'opencode' | 'devin',
   login: (
     command: string,
     args: string[],
@@ -112,7 +120,9 @@ export async function addDataAccount(
       })
     }
   )
-  printResult(result, ctx.json, (state) => formatDataAccounts(provider, state))
+  printResult(result, ctx.json, (state) =>
+    formatDataAccounts(TUI_AGENT_DISPLAY_NAMES[provider], state)
+  )
 }
 
 // Form answers can hold secrets, so failure messages show only their keys.
@@ -162,23 +172,111 @@ function readOpenCodeLoginOptions(
   ]
 }
 
-export async function listDataAccounts(ctx: HandlerContext, provider: unknown): Promise<void> {
-  if (provider !== 'opencode' && provider !== 'devin') {
-    throw new RuntimeClientError('invalid_argument', 'Use --agent opencode or --agent devin.')
+export async function addNativeCliAccount(
+  ctx: HandlerContext,
+  provider: NativeCliAccountProvider
+): Promise<void> {
+  if (ctx.flags.has('label') || ctx.flags.has('integration')) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      'Native CLI accounts use the signed-in identity as their label.'
+    )
   }
   await assertDataAccountsSupported(ctx)
-  const result =
-    await ctx.client.call<Partial<Record<ManagedDataAccountProvider, ManagedDataAccountsState>>>(
-      'accounts.listData'
-    )
-  printResult(result, ctx.json, (snapshot) => {
-    const state = snapshot[provider]
+  const run = nativeCliSignInRun({
+    provider,
+    wslDistro: getWslAccountTarget(ctx.cwd)?.wslDistro,
+    call: async (method, params, timeoutMs) =>
+      (await ctx.client.call<NativeCliSignInStatus>(method, params, { timeoutMs })).result,
+    isLostAnswer: (error) => error instanceof RuntimeClientError && error.code === 'timeout',
+    onChange: ({ prompt }) => {
+      if (prompt) {
+        process.stderr.write(
+          `Open ${prompt.url}${prompt.userCode ? ` and enter ${prompt.userCode}` : ''}\n`
+        )
+      }
+    }
+  })
+  await withInteractiveLoginCleanup(
+    { child: null, registering: false, terminationPromise: null },
+    async () => {
+      if (!run.status || run.status.phase === 'waiting' || run.status.phase === 'starting') {
+        await run.cancel()
+      }
+    },
+    async () => {
+      try {
+        await run.run()
+      } catch (error) {
+        if (error instanceof Error && error.message === 'unavailable') {
+          throw new RuntimeClientError(
+            'unavailable',
+            `Install or update the ${provider} CLI on this host.`
+          )
+        }
+        if (error instanceof Error && error.message === 'keychain') {
+          throw new RuntimeClientError(
+            'unavailable',
+            'Unlock or enable the system credential store on the Copilot host.'
+          )
+        }
+        throw error
+      }
+    }
+  )
+  await dataAccounts(ctx, provider).list()
+}
+
+export function dataAccounts(ctx: HandlerContext, provider: ManagedDataAccountProvider) {
+  const { client, json } = ctx
+  const label = TUI_AGENT_DISPLAY_NAMES[provider]
+  const target = isNativeCliAccountProvider(provider) ? getWslAccountTarget(ctx.cwd) : null
+  const format = (state: ManagedDataAccountsState) => formatDataAccounts(label, state)
+  const read = async () => {
+    await assertDataAccountsSupported(ctx)
+    if (target) {
+      return client.call<ManagedDataAccountsState>('accounts.wslData', {
+        target,
+        request: { action: 'list', provider }
+      })
+    }
+    const response = await client.call<ManagedDataRoster>('accounts.listData')
+    const state = response.result[provider]
     if (!state) {
       throw new RuntimeClientError(
         'incompatible_runtime',
         'Managed accounts are unavailable on this host.'
       )
     }
-    return formatDataAccounts(provider, state)
-  })
+    return { ...response, result: state }
+  }
+  const mutate = async (action: 'select' | 'remove', accountId: string | null) => {
+    const response = target
+      ? await client.call<ManagedDataAccountsState>('accounts.wslData', {
+          target,
+          request: { action, provider, accountId }
+        })
+      : await client.call<ManagedDataAccountsState>(`accounts.${action}Data`, {
+          provider,
+          accountId
+        })
+    printResult(response, json, format)
+  }
+  return {
+    label,
+    hasSystemDefault: true,
+    choices: async () =>
+      (await read()).result.accounts.map((account) => ({ id: account.id, names: [account.label] })),
+    list: async () => {
+      if (json && !isNativeCliAccountProvider(provider)) {
+        await assertDataAccountsSupported(ctx)
+        const result = await client.call<ManagedDataRoster>('accounts.listData')
+        printResult(result, true, () => '')
+        return
+      }
+      printResult(await read(), json, format)
+    },
+    select: (accountId: string | null) => mutate('select', accountId),
+    remove: (accountId: string) => mutate('remove', accountId)
+  }
 }

@@ -28,23 +28,24 @@ import type { RuntimeStatus } from '../../shared/remote-runtime/session-graph/ru
 import type {
   ClaudeAccountSignIn,
   ClaudeRateLimitAccountsState,
-  CodexRateLimitAccountsState,
-  ManagedDataAccountsState
+  CodexRateLimitAccountsState
 } from '../../shared/agent-accounts/managed-account-types'
 import {
   type InteractiveLoginSession,
   withInteractiveLoginCleanup
 } from './interactive-login-interruption'
+import { isNativeCliAccountProvider } from '../../shared/agent-accounts/managed-account-types'
 import { getWslAccountTarget } from './account-wsl-location'
 import {
   addDataAccount,
+  addNativeCliAccount,
   redactLoginAnswers,
   rejectOpenCodeLoginFlagsForAgent
 } from './data-account-commands'
 import {
   formatAccountsBlock,
-  formatAntigravityAccounts,
-  formatDataAccounts
+  formatAccountList,
+  type AccountsListSnapshot
 } from './account-list-format'
 import { resolveOpenCodeLoginCommand } from './opencode-account-login-command'
 import {
@@ -53,15 +54,6 @@ import {
   removeAgentAccount,
   selectAgentAccount
 } from './account-selection'
-import type { AntigravityAccountState } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
-
-type AccountsListSnapshot = {
-  opencode?: ManagedDataAccountsState
-  devin?: ManagedDataAccountsState
-  claude: ClaudeRateLimitAccountsState
-  codex: CodexRateLimitAccountsState
-  antigravity?: AntigravityAccountState
-}
 
 function addAgentNodePaths(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const pathKey =
@@ -251,17 +243,21 @@ export const ACCOUNT_HANDLERS: Record<string, CommandHandler> = {
     if (agentFlag !== undefined && typeof agentFlag !== 'string') {
       throw new RuntimeClientError(
         'invalid_argument',
-        'Missing a value for --agent. Use `--agent claude`, `--agent codex`, `--agent opencode`, or `--agent devin`.'
+        'Missing a value for --agent. Use --agent claude|codex|opencode|devin|copilot|grok.'
       )
     }
     const agent = agentFlag ?? 'claude'
+    rejectOpenCodeLoginFlagsForAgent(ctx, agent)
+    if (isNativeCliAccountProvider(agent)) {
+      await addNativeCliAccount(ctx, agent)
+      return
+    }
     if (agent !== 'claude' && agent !== 'codex' && agent !== 'opencode' && agent !== 'devin') {
       throw new RuntimeClientError(
         'invalid_argument',
-        `Unsupported --agent "${agent}". Use "claude", "codex", "opencode", or "devin".`
+        `Unsupported --agent "${agent}". Use "claude", "codex", "opencode", "devin", "copilot", or "grok".`
       )
     }
-    rejectOpenCodeLoginFlagsForAgent(ctx, agent)
     if (agent === 'opencode' || agent === 'devin') {
       await addDataAccount(ctx, agent, runAgentLoginInTerminal)
       return
@@ -288,15 +284,7 @@ export const ACCOUNT_HANDLERS: Record<string, CommandHandler> = {
     // accounts.list snapshot, and an older host simply has none to show.
     const antigravity = await readAntigravityAccountsForList(ctx)
     const result = antigravity ? { ...response.result, antigravity } : response.result
-    printResult({ ...response, result }, json, (snapshot) =>
-      [
-        formatAccountsBlock('Claude', snapshot.claude),
-        formatAccountsBlock('Codex', snapshot.codex),
-        ...(snapshot.opencode ? [formatDataAccounts('OpenCode', snapshot.opencode)] : []),
-        ...(snapshot.devin ? [formatDataAccounts('Devin', snapshot.devin)] : []),
-        ...(snapshot.antigravity ? [formatAntigravityAccounts(snapshot.antigravity)] : [])
-      ].join('\n\n')
-    )
+    printResult({ ...response, result }, json, formatAccountList)
   },
   'account select': async (ctx) => {
     rejectAccountRemoteSelectionFlags(ctx, 'mio account select')
