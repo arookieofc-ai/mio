@@ -18,6 +18,7 @@ import {
   telegramReplyAccount
 } from '../../shared/connectors/telegram-conversation-ref'
 import { larkReplyAccount, parseLarkConversationExternalId } from '../lark/lark-message-text'
+import type { ConnectorSource } from '../../shared/connectors/external-conversation-link'
 
 type Filled = JournalConnectorReplyRow & { fill: NonNullable<JournalConnectorReplyRow['fill']> }
 
@@ -249,5 +250,41 @@ export async function drainLocalReplies(
       }
       onFailure(error)
     }
+  }
+}
+
+type LeaveLineLink = { source: ConnectorSource; externalId: string; sessionId: string }
+type LeaveLineJournal = ConnectorReplyJournal & {
+  unsentAnswer?: (sessionId: string, link: ConversationKey, turnId: number) => Promise<boolean>
+}
+
+/** Builds the journal-backed `localReply` and `answerPending` callbacks for `leaveLines`. */
+export function localLeaveLineJournalDeps(
+  ensureHost: (() => Promise<unknown>) | undefined,
+  getJournal: () => LeaveLineJournal | null,
+  wake: () => void,
+  replyIdOf: (link: Pick<LeaveLineLink, 'source' | 'externalId'>, turnId: number) => string
+) {
+  const ready = async () => (await Promise.resolve(ensureHost?.()), getJournal())
+  return {
+    localReply: async (link: LeaveLineLink, turnId: number, text: string) => {
+      const account = localReplyAccount(link)
+      if (!account) {
+        return false
+      }
+      const saved = await enqueueLocalPostRow(await ready(), {
+        account,
+        postId: replyIdOf(link, turnId),
+        conversation: { source: link.source, externalId: link.externalId },
+        sessionId: link.sessionId,
+        text
+      })
+      if (saved) {
+        wake()
+      }
+      return saved
+    },
+    answerPending: async (link: LeaveLineLink, turnId: number) =>
+      (await (await ready())?.unsentAnswer?.(link.sessionId, link, turnId)) === true
   }
 }

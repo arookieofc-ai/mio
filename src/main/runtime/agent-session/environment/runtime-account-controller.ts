@@ -1,4 +1,7 @@
-import type { ClaudeSelectionOptions } from './runtime-claude-account-selection'
+import {
+  selectRuntimeClaudeAccount,
+  type ClaudeSelectionOptions
+} from './runtime-claude-account-selection'
 import type {
   ClaudeAccountSelectedHandler,
   ClaudeAccountSelectResult,
@@ -145,9 +148,7 @@ export class RuntimeAccountController {
   }
 
   async getStreamSnapshot(): Promise<AccountsSnapshot> {
-    return readRuntimeAccountsSnapshot(this.requireServices(), () =>
-      readStreamDataAccountsSnapshot()
-    )
+    return readRuntimeAccountsSnapshot(this.requireServices(), readStreamDataAccountsSnapshot)
   }
 
   dataAccountsSnapshot(): Pick<AccountsSnapshot, 'opencode' | 'devin'> {

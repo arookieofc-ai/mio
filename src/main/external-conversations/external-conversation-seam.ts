@@ -26,6 +26,7 @@ import { GoneChats } from './external-conversation-gone-chats'
 import { ConversationEvents, type ConversationWatchListener } from './external-conversation-events'
 import { conversationWorkerActivities } from './external-conversation-workers'
 import { chatPromptReads } from './external-conversation-prompt-standing'
+import { WatchAudiences } from './external-conversation-watch-audiences'
 import type { DeliveryReceipts } from './external-conversation-delivery-receipts'
 import {
   HOST_CLOCK,
@@ -64,6 +65,7 @@ export class ExternalConversationSeam {
   private readonly chatDeliveries = new ChatDeliveries((...link) => this.linkChat(...link))
   /** Built by the first watcher, so an unwatched seam subscribes to nothing. */
   private events: ConversationEvents | null = null
+  private readonly audiences = new WatchAudiences(() => this.deps.promptsAudience?.() === true)
   private readonly releaseRemovals: () => void
   /** Links whose chat was deleted: dropped, and the cloud told the thread is free. */
   readonly goneChats: GoneChats
@@ -90,7 +92,7 @@ export class ExternalConversationSeam {
 
   /** Signed out or switched account: drop what the last account's cloud was shown; keep working. */
   resetAccount(): void {
-    this.events?.reset()
+    this.audiences.reset(this.events)
     this.chatDeliveries.clear()
   }
 
@@ -181,9 +183,8 @@ export class ExternalConversationSeam {
       ...HOST_CLOCK
     })
     this.chatDeliveries.stopFollowing()
-    const release = this.events.watch(listener)
-    this.deps.watched?.()
-    return release
+    const events = this.events
+    return this.audiences.watch(host, listener, (heard) => events.watch(heard), this.deps.watched)
   }
 
   /** A turn end held for the owner's Slack posts, told now; false while nothing watches. */
@@ -285,7 +286,7 @@ export class ExternalConversationSeam {
       }
     }
     if (asker && chat.bot) {
-      void nameLinkedPlace(this.deps, key, chat.bot.botId, asker.place, this.abort.signal)
+      void nameLinkedPlace(this.deps, key, chat.bot.botId, asker.place, this.abort.signal, asker)
     }
   }
 

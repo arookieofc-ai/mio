@@ -22,11 +22,12 @@ export class ThreadMuteUnconfirmedError extends Error {
 }
 
 const saving = new Map<string, Promise<unknown>>()
-const idOf = (key: ConversationKey) => JSON.stringify([key.source, key.externalId])
+type MuteKey = { source: string; externalId: string }
+const idOf = (key: MuteKey) => JSON.stringify([key.source, key.externalId])
 
 /** The thread's mute still on its way to disk, if one is: a reply waits for it, so none is silenced
  *  by a mute that then fails to save. */
-export function threadMuteSaving(key: ConversationKey): Promise<unknown> | undefined {
+export function threadMuteSaving(key: MuteKey): Promise<unknown> | undefined {
   return saving.get(idOf(key)) ?? reserved.get(idOf(key))
 }
 
@@ -34,7 +35,7 @@ const reserved = new Map<string, Promise<unknown>>()
 
 /** A save that will run once its turn in the thread's queue comes (a leave waiting there): replies
  *  from now on wait for it too. Call the returned release once it settled or was refused. */
-export function reserveThreadMuteSave(key: ConversationKey): () => void {
+export function reserveThreadMuteSave(key: MuteKey): () => void {
   const id = idOf(key)
   let release = (): void => {}
   const settled = new Promise<void>((resolve) => (release = resolve))
@@ -85,5 +86,22 @@ export function threadMuteSaves(
         saving.delete(id)
       }
     }
+  }
+}
+
+/** The thread mute of a local connector link, for admission outside the cloud. */
+export function localLinkThreadMute(store: MuteSaveStore, source: 'telegram' | 'lark') {
+  const save = threadMuteSaves(store)
+  return {
+    isMuted: (externalId: string) => {
+      const entry = readThreadMute(store, { source, externalId })
+      return typeof entry === 'object' && entry !== null && entry.muted
+    },
+    unmute: (externalId: string) =>
+      save({ source, externalId }, false).catch((error) => {
+        if (!(error instanceof ThreadMuteUnconfirmedError)) {
+          throw error
+        }
+      })
   }
 }

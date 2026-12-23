@@ -93,7 +93,12 @@ export async function deliverToChat(
       }
       return dispatched === 'unknown'
         ? { outcome: 'unknown', reason: 'writer_failed' }
-        : { outcome: 'accepted' }
+        : {
+            outcome: 'accepted',
+            ...(outcome.kind === 'sent' && outcome.submission?.answeredInTurn
+              ? { inTurn: true as const }
+              : {})
+          }
     }
   } catch {
     if (admitted) {

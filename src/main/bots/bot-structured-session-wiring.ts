@@ -168,13 +168,7 @@ export function botStructuredSessionWiring(deps: {
   return {
     resolveSessionInstructions: (record, launchDirectory, linkedSkills, eachStart) => {
       const bot = botOfRecord(record)
-      return baseInstructions(
-        bot ? bot : null,
-        { ...record, instructionsEachStart: eachStart },
-        launchDirectory,
-        linkedSkills,
-        eachStart
-      )
+      return baseInstructions(bot ?? null, record, launchDirectory, linkedSkills, eachStart)
     },
     // The agent turned its roots down after launch: its next turn gets the list.
     reportSessionLinkedSkills: (sessionId, linkedSkills) => {

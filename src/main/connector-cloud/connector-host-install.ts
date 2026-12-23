@@ -1,3 +1,5 @@
+import { installLocalThreadMute } from '../local-connectors/admission'
+import { localLinkThreadMute } from './connector-thread-mute-saves'
 // The connector and what moves with it, on any host: the desktop app, Electron `mio serve` and miod.
 import { BotAvatarSync } from './bot-avatar-sync'
 import { withBotsCloudClient } from './bots-cloud-client'
@@ -180,6 +182,10 @@ export function installConnectorHost({
   runtime.botAccessWatch = accessWatch
   runtime.connectorGitHubInstallations = gitHubInstallations
   stops.push(accessWatch.start())
+  for (const source of ['telegram', 'lark'] as const) {
+    installLocalThreadMute(source, localLinkThreadMute(store, source))
+    stops.push(() => installLocalThreadMute(source, null))
+  }
   const telegramInstall = installTelegramHost({
     deps: {
       userDataPath,

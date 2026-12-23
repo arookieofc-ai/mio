@@ -4,6 +4,8 @@ import type { ConnectorActionResponse } from '../../shared/connector-action-cont
 import { detectImageFileSignature } from '../../shared/file-content/image-file-signature'
 import type { ConnectorResult } from '../connector-cloud/connector-cloud-request'
 import { PI_UNSHRUNK_IMAGE_LIMITS } from '../pi/rpc/prompts/rpc-prompt'
+import { cancelUnreadResponseBody } from '../lib/unread-response-body'
+import { mainSessionFetch } from '../network/main-session-fetch'
 
 /** The images on a request, saved where a chat's attachments live; each path is one the agent can
  *  read as an image. Never throws: an image that can't be had is left to the agent's own download. */
@@ -64,11 +66,18 @@ async function imageBytes(
   if (typeof download.size === 'number' && download.size > maxBytes) {
     return null
   }
+  // The desktop session can also open local files and custom schemes.
+  const protocol = URL.parse(download.url)?.protocol
+  if (protocol !== 'https:' && protocol !== 'http:') {
+    return null
+  }
   const response = await request(download.url, {
     headers: { authorization: `Bearer ${download.ticket}` },
+    redirect: 'error',
     signal
   })
   if (!response.ok || !response.body) {
+    await cancelUnreadResponseBody(response)
     return null
   }
   const chunks: Uint8Array[] = []
@@ -159,21 +168,13 @@ export function connectorAskerImages(deps: {
     if (requests.length === 0) {
       return []
     }
-    // Supported Pi before 1.5.1 enforces tighter unshrunk image limits; exceeding them rejects the whole turn.
-    const { maxImageBytes, maxTotalBytes } = askerImageLimits(agent)
-    let remainingTotalBytes = maxTotalBytes
-    const bounded = AbortSignal.any([
+    return await collectAskerImages({
+      requests,
+      agent,
       signal,
-      AbortSignal.timeout(deps.budgetMs ?? ASKER_IMAGES_BUDGET_MS)
-    ])
-    const paths: string[] = []
-    for (const { ref, fileId } of requests) {
-      const limit = Math.min(maxImageBytes, remainingTotalBytes)
-      // Not started once out of time: `within` would leave a started fetch's rejection unhandled.
-      if (limit <= 0 || bounded.aborted) {
-        break
-      }
-      try {
+      budgetMs: deps.budgetMs,
+      store: deps.store,
+      fetchOne: async ({ ref, fileId }, limit, bounded) => {
         const answer = await within(
           deps.read({ botId, ref, fileId, conversation }, bounded),
           bounded
@@ -182,27 +183,22 @@ export function connectorAskerImages(deps: {
         const download = isDownload(told) ? told : undefined
         const bytes =
           download &&
-          (await within(imageBytes(download, deps.fetch ?? fetch, limit, bounded), bounded))
-        const extension = bytes && imageExtension(bytes)
-        if (!bytes || !extension) {
-          continue
+          (await within(
+            imageBytes(download, deps.fetch ?? mainSessionFetch, limit, bounded),
+            bounded
+          ))
+        if (!bytes) {
+          return null
         }
-        const named = typeof download?.name === 'string' ? download.name : fileId
-        const base = named.slice(0, named.length - extname(named).length) || fileId
-        // The disk is bounded too: a write that hangs must not hold the turn.
-        paths.push(await within(deps.store(`${base}${extension}`, bytes), bounded))
-        remainingTotalBytes -= bytes.byteLength
-      } catch {
-        // Out of time, or the cloud or the disk refused: the turn goes on with what it has.
-        if (bounded.aborted) {
-          break
-        }
+        const named = typeof download?.name === 'string' ? download.name : ''
+        // A name that is only an extension goes by the file id, as before.
+        return { name: named.length > extname(named).length ? named : fileId, bytes }
       }
-    }
-    return paths
+    })
   }
 }
 
+/** Per-image and total byte limits for inline turn images, tightened for Pi. */
 export function askerImageLimits(agent?: string): {
   maxImageBytes: number
   maxTotalBytes: number
@@ -217,4 +213,53 @@ export function askerImageLimits(agent?: string): {
     maxTotalBytes:
       agent === 'pi' ? PI_UNSHRUNK_IMAGE_LIMITS.total : MAX_ASKER_IMAGES * MAX_ASKER_IMAGE_BYTES
   }
+}
+
+/** Fetches each listed image within the turn caps and budget into the attachment store; the paths
+ *  of those that are images. Shared by every connector, which only says how to fetch one. */
+export async function collectAskerImages<R>(p: {
+  requests: readonly R[]
+  /** One image name and bytes, at most `maxBytes`; null when it cannot be had. */
+  fetchOne: (
+    request: R,
+    maxBytes: number,
+    signal: AbortSignal
+  ) => Promise<{ name: string; bytes: Uint8Array } | null>
+  store: (name: string, bytes: Buffer) => Promise<string>
+  agent?: string
+  signal: AbortSignal
+  budgetMs?: number
+}): Promise<string[]> {
+  const { maxImageBytes, maxTotalBytes } = askerImageLimits(p.agent)
+  let remainingTotalBytes = maxTotalBytes
+  const bounded = AbortSignal.any([
+    p.signal,
+    AbortSignal.timeout(p.budgetMs ?? ASKER_IMAGES_BUDGET_MS)
+  ])
+  const paths: string[] = []
+  for (const request of p.requests.slice(0, MAX_ASKER_IMAGES)) {
+    const limit = Math.min(maxImageBytes, remainingTotalBytes)
+    // Not started once out of time: `within` would leave a started fetch rejection unhandled.
+    if (limit <= 0 || bounded.aborted) {
+      break
+    }
+    try {
+      const got = await within(p.fetchOne(request, limit, bounded), bounded)
+      const bytes = got && got.bytes.byteLength <= limit ? Buffer.from(got.bytes) : null
+      const extension = bytes && imageExtension(bytes)
+      if (!got || !bytes || !extension) {
+        continue
+      }
+      const base = got.name.slice(0, got.name.length - extname(got.name).length) || 'image'
+      // The disk is bounded too: a write that hangs must not hold the turn.
+      paths.push(await within(p.store(`${base}${extension}`, bytes), bounded))
+      remainingTotalBytes -= bytes.byteLength
+    } catch {
+      // Out of time, or the service or the disk refused: the turn goes on with what it has.
+      if (bounded.aborted) {
+        break
+      }
+    }
+  }
+  return paths
 }
