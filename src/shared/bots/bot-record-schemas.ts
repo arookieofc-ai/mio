@@ -14,6 +14,9 @@ import { BotAvatarColorSchema } from './bot-avatar-color'
 import { BotStoredOutfitSchema } from './bot-avatar-outfit'
 import { BOT_AGENT_SUCCESSORS, BOT_RETIRED_AGENTS, isBotRetiredAgent } from './bot-retired-agents'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { DISCORD_SNOWFLAKE_PATTERN } from '../connector-bot-discord-contract'
+import { TELEGRAM_NUMERIC_ID_PATTERN } from '../connector-bot-telegram-contract'
+import { LarkRegionSchema } from '../connector-bot-lark-contract'
 
 /** Native-chat agents a bot cannot run on yet; each waits on a live check of its preamble delivery. */
 export const BOT_HELD_BACK_AGENTS = [] as const
@@ -89,8 +92,8 @@ export const BotMemberSchema = lazyZodSchema(() =>
     workspaceId: z.string().min(1).optional(),
     /** The service's picture of them, as it gave it when they were added; Slack's only. */
     avatarUrl: optionalConnectorAvatarUrl,
-    /** `app`: another Slack app's bot user, not a person. Absent for a person; an unknown kind reads as absent, so a newer one never voids the bot. */
-    kind: z.literal('app').optional().catch(undefined)
+    /** `app`: another Slack app's bot user; `role`: a Discord role; `group`: a Feishu/Lark group. Absent for a person; an unknown kind reads as absent, so a newer one never voids the bot. */
+    kind: z.enum(['app', 'role', 'group']).optional().catch(undefined)
   })
 )
 
@@ -105,6 +108,38 @@ export const BotNotificationsSchema = lazyZodSchema(() =>
 /** The bot's own Slack app, once created; its install state is read from the cloud. */
 export const BotSlackAppSchema = lazyZodSchema(() =>
   z.object({ appId: z.string().min(1), teamId: z.string().min(1) })
+)
+
+/** A Discord server connected through the shared Discord connector. */
+export const BotDiscordServerSchema = lazyZodSchema(() =>
+  z.object({
+    guildId: z.string().regex(DISCORD_SNOWFLAKE_PATTERN),
+    guildName: z.string()
+  })
+)
+
+/** A local Telegram bot bound 1:1 to this Mio bot (contains zero secrets). */
+export const BotTelegramBotSchema = lazyZodSchema(() =>
+  z.object({
+    telegramBotId: z.string().regex(TELEGRAM_NUMERIC_ID_PATTERN),
+    botUsername: z.string().min(1),
+    botName: z.string().optional(),
+    ownerTelegramUserId: z.string().min(1).optional(),
+    ownerName: z.string().optional(),
+    ownerUsername: z.string().optional()
+  })
+)
+
+/** A local Feishu/Lark Custom App bound 1:1 to this bot (contains zero secrets). */
+export const BotLarkAppSchema = lazyZodSchema(() =>
+  z.object({
+    appId: z.string().min(1),
+    region: LarkRegionSchema,
+    botName: z.string().optional(),
+    tenantName: z.string().optional(),
+    ownerOpenId: z.string().optional(),
+    ownerName: z.string().optional()
+  })
 )
 
 /** The Linear workspace the bot takes requests in, through Mio's one shared Linear app. */
@@ -129,9 +164,16 @@ const createBotLinkOwner = () => ({ ownerUserId: z.string().min(1).optional() })
 
 /** Workspaces one connector can hold for a bot. */
 export const BOT_MAX_CONNECTOR_WORKSPACES = 8
+/** At most 7 Discord servers fit in the 8-row cap because the discord.com DM row takes 1 slot. */
+export const BOT_MAX_DISCORD_SERVERS = BOT_MAX_CONNECTOR_WORKSPACES - 1
 export const BOT_MAX_SKILL_PROJECTS = 20
 const BotSlackLinkSchema = lazyZodSchema(() => BotSlackAppSchema.extend(createBotLinkOwner()))
 const BotLinearLinkSchema = lazyZodSchema(() => BotLinearSchema.extend(createBotLinkOwner()))
+const BotDiscordLinkSchema = lazyZodSchema(() =>
+  BotDiscordServerSchema.extend(createBotLinkOwner())
+)
+const BotTelegramLinkSchema = lazyZodSchema(() => BotTelegramBotSchema.extend(createBotLinkOwner()))
+const BotLarkLinkSchema = lazyZodSchema(() => BotLarkAppSchema.extend(createBotLinkOwner()))
 
 /** Its choices in order, as Settings offers them. */
 export const BOT_ITEMS_STALE_CHOICES = [3, 5, 7, 14, 'never'] as const
@@ -176,6 +218,24 @@ export const BotSchema = lazyZodSchema(() =>
     slack: BotSlackLinkSchema.nullable(),
     /** Every Slack workspace the bot is in, first one first; absent on bots saved before several. */
     slackApps: z.array(BotSlackLinkSchema).max(BOT_MAX_CONNECTOR_WORKSPACES).optional(),
+    /** Connected Discord servers; absent on older records, dropped cleanly if malformed. */
+    discordServers: z
+      .array(BotDiscordLinkSchema)
+      .max(BOT_MAX_DISCORD_SERVERS)
+      .optional()
+      .catch(undefined),
+    /** Connected local Telegram bots; absent on older records, dropped cleanly if malformed. */
+    telegramBots: z
+      .array(BotTelegramLinkSchema)
+      .max(BOT_MAX_CONNECTOR_WORKSPACES)
+      .optional()
+      .catch(undefined),
+    /** Connected local Feishu/Lark apps; absent on older records, dropped cleanly if malformed. */
+    larkApps: z
+      .array(BotLarkLinkSchema)
+      .max(BOT_MAX_CONNECTOR_WORKSPACES)
+      .optional()
+      .catch(undefined),
     /** The first of linearWorkspaces, as `slack` is of slackApps. */
     linear: BotLinearLinkSchema.nullable().default(null),
     linearWorkspaces: z.array(BotLinearLinkSchema).max(BOT_MAX_CONNECTOR_WORKSPACES).optional(),
@@ -251,6 +311,12 @@ export type BotNotifications = z.infer<typeof BotNotificationsSchema>
 export type BotSlackApp = z.infer<typeof BotSlackAppSchema>
 export type BotLinear = z.infer<typeof BotLinearSchema>
 export type BotGitHub = z.infer<typeof BotGitHubSchema>
+export type BotDiscordServer = z.infer<typeof BotDiscordServerSchema>
+export type BotTelegramBot = z.infer<typeof BotTelegramBotSchema>
+export type BotLarkApp = z.infer<typeof BotLarkAppSchema>
 export type Bot = z.infer<typeof BotSchema>
 export type BotSlackLink = z.infer<typeof BotSlackLinkSchema>
 export type BotLinearLink = z.infer<typeof BotLinearLinkSchema>
+export type BotDiscordLink = z.infer<typeof BotDiscordLinkSchema>
+export type BotTelegramLink = z.infer<typeof BotTelegramLinkSchema>
+export type BotLarkLink = z.infer<typeof BotLarkLinkSchema>

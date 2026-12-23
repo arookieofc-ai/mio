@@ -93,6 +93,15 @@ export function installedLeaveLines(): LeaveLines | null {
 }
 
 /** One post per thread and turn, however often it is retried or resumed, whichever chat it is in. */
+export function notifyLocalLeaveLineTaken(
+  source: Thread['source'],
+  externalId: string,
+  turnId: number | undefined
+): void {
+  installed?.turnEndsTaken([{ kind: 'reply', conversation: { source, externalId }, turnId }])
+}
+
+/** One post per thread and turn, however often it is retried or resumed, whichever chat it is in. */
 export function leaveLineReplyId(link: Thread, turnId: number): string {
   const id = `${link.source}:${link.externalId}:${turnId}`
   return `leave-${createHash('sha256').update(id).digest('base64url')}`

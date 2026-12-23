@@ -99,6 +99,13 @@ function notify(): void {
 
 export const onTeamCapabilitiesInvalidated = createVoidListenerSubscription(listeners)
 
+export function isActiveCloudFlagOff(flag: string): boolean {
+  const flags = getActiveCloudSession()?.capabilities?.flags
+  return (
+    flags !== undefined && flags !== null && Object.hasOwn(flags, flag) && flags[flag] === false
+  )
+}
+
 export function isTeamFeatureBlocked(flag: MioCloudTeamFeatureFlag): boolean {
   return getActiveTeamCapabilities()?.flags[flag] === false
 }

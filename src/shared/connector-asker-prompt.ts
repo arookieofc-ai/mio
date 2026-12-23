@@ -15,6 +15,7 @@ import {
 import type { NativeChatBlock } from './native-chat/native-chat-types'
 import { fenceQuotedText } from './quoted-text-fence'
 import { slackMarkupShownText } from './connectors/slack-message-markup'
+import { formatConnectorFileLine, shownConnectorName } from './connectors/connector-file-line'
 
 const PLACE_KINDS: Record<ConnectorAsker['place']['kind'], string> = {
   direct_message: 'direct message',
@@ -34,22 +35,13 @@ const MAX_NAME_LENGTH = 64
 const APP_ROLE = ', another app your owner lets ask you (not a person, not your owner)'
 // Source-assigned ids only: a value with anything else is left out rather than escaped.
 const SOURCE_ID = /^[A-Za-z0-9._/#-]+$/
+const DISCORD_USER_ID = /^\d{17,19}$/
 const LABEL = /^\[Mio: [^\n]*\]$/
 const OPENER = /^<{3,}$/
 
 const sourceId = (id: string): string | null => (SOURCE_ID.test(id) ? id : null)
 
-// A name keeps letters, digits and a few separators, so it can't end the line or bracket a role.
-function shownName(name: string | undefined): string | null {
-  const shown = name
-    ?.normalize('NFKC')
-    .replace(/[^\p{L}\p{M}\p{N} .'_-]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, MAX_NAME_LENGTH)
-    .trim()
-  return shown ? shown : null
-}
+const shownName = shownConnectorName
 
 function placeText(source: ConnectorSource, { kind, id }: ConnectorAsker['place']): string {
   const shown = kind === 'direct_message' ? null : sourceId(id)
@@ -83,12 +75,16 @@ function personText(
   person: { userId: string; name?: string | undefined }
 ): string {
   const name = shownPersonName(person.name)
-  if (source === 'slack') {
+  if (source === 'slack' || (source === 'lark' && person.userId.startsWith('ou_'))) {
     const id = sourceId(person.userId)
     if (id === null) {
       return name ?? 'someone'
     }
-    return name === null ? `<@${id}>` : `<@${id}|${name}>`
+    return name === null || (source === 'lark' && name === id) ? `<@${id}>` : `<@${id}|${name}>`
+  }
+  // Discord's tag takes no label.
+  if (source === 'discord' && DISCORD_USER_ID.test(person.userId)) {
+    return name === null ? `<@${person.userId}>` : `${name} (<@${person.userId}>)`
   }
   // A GitHub name is the login.
   return name === null ? 'someone' : source === 'github' ? `@${name}` : name
@@ -138,13 +134,16 @@ function contextPart(
     case 'no_access':
       return `[Mio: from ${personText(source, item)}, who does not have access ${CONTEXT}]\n${fenceQuotedText(item.text)}`
     case 'issue':
-      return `[Mio: the issue as written ${CONTEXT}]\n${fenceQuotedText(item.text)}`
+    case 'forwarded':
+      return `[Mio: ${item.kind === 'issue' ? 'the issue as written' : 'forwarded messages'} ${CONTEXT}]\n${fenceQuotedText(item.text)}`
     case 'unreadable':
       return '[Mio: the earlier messages in this thread couldn’t be read]'
-    case 'bot': {
-      const name = shownName(item.name)
-      return `[Mio: posted in the thread by ${name === null ? 'a bot' : `the bot ${name}`} ${CONTEXT}]\n${fenceQuotedText(item.text)}`
+    case 'quoted': {
+      const author = shownName(item.name) ?? (item.noAccess ? 'someone' : null)
+      return `[Mio: the message being replied to${author ? `, from ${author}` : ''}${item.noAccess ? ', who does not have access' : ''} ${CONTEXT}]\n${fenceQuotedText(item.text)}`
     }
+    case 'bot':
+      return `[Mio: posted in the thread by ${shownName(item.name) ? `the bot ${shownName(item.name)}` : 'a bot'} ${CONTEXT}]\n${fenceQuotedText(item.text)}`
     case 'more': {
       const read = threadReadCommand(source, asker)
       return `[Mio: more was posted in this thread than fits here; read the rest${read ? ` with \`${read}\`` : ''}]`
@@ -154,23 +153,10 @@ function contextPart(
 
 // What may go on an Mio line from a bare mention's request: anything else is left out, never escaped.
 const SLACK_MESSAGE_REF = /^slack:[A-Z0-9]+:[A-Z0-9]+:\d+\.\d+:\d+\.\d+$/
-const FILE_ID = /^[A-Za-z0-9_-]{1,64}$/
-const FILE_TYPE = /^[a-z0-9.+-]{1,64}\/[a-z0-9.+-]{1,64}$/i
 
 // A part of the request Mio doesn't carry: the bot asks for it rather than guessing.
 const notShown = (what: string) =>
   `[Mio: part of their request isn't shown here (${what}); ask them for it before acting on that part]`
-
-type EarlierOwnFile = NonNullable<ConnectorEarlierOwn['messages'][number]['files']>[number]
-
-function earlierOwnFile(file: EarlierOwnFile, ref: string | null): string {
-  if (ref === null || !FILE_ID.test(file.id)) {
-    return notShown('a file in it')
-  }
-  const name = shownName(file.name) ?? 'a file'
-  const type = file.type && FILE_TYPE.test(file.type) ? `, ${file.type}` : ''
-  return `[Mio: file ${file.id}: ${name}${type}; \`mio slack read ${ref} --download ${file.id}\` saves it]`
-}
 
 // A bare mention's request: the asker's own messages before it, each fenced under its own Mio line.
 function earlierOwnParts(earlier: ConnectorEarlierOwn): string[] {
@@ -184,7 +170,12 @@ function earlierOwnParts(earlier: ConnectorEarlierOwn): string[] {
       return [
         `[Mio: their own earlier message in this thread, ${new Date(message.at).toISOString()}, part of their request]`,
         fenceQuotedText(message.text),
-        ...(message.files ?? []).map((file) => earlierOwnFile(file, ref)),
+        ...(message.files ?? []).map((file) =>
+          formatConnectorFileLine(file, ref, 'slack', {
+            prefix: 'Mio: ',
+            fallback: notShown('a file in it')
+          })
+        ),
         ...(message.filesMore ? [notShown('more files in it')] : []),
         ...(message.shared ? [notShown('a message they shared in it')] : []),
         ...(message.cut ? [notShown('the rest of this message')] : [])
@@ -197,6 +188,10 @@ function earlierOwnParts(earlier: ConnectorEarlierOwn): string[] {
 // pages at most rather than paging back to the first post.
 const THREAD_READ_LIMIT = 100
 const THREAD_READS = 3
+
+export function isThreadPost(item: ConnectorContextItem): boolean {
+  return item.kind === 'earlier' || item.kind === 'no_access' || item.kind === 'bot'
+}
 
 /** Mio's note on a chat's first message when it was a reply partway through a Slack thread: where
  *  the thread is, and a bounded way to read it. What the cloud read of the thread can be partial or
@@ -212,10 +207,7 @@ export function connectorThreadNote(source: ConnectorSource, asker: ConnectorAsk
   if (asker.context.some((item) => item.kind === 'more')) {
     return `For the rest of the thread, add --limit ${THREAD_READ_LIMIT} to the read named above. ${bound}`
   }
-  const given = asker.context.some(
-    (item) => item.kind === 'earlier' || item.kind === 'no_access' || item.kind === 'bot'
-  )
-  return given
+  return asker.context.some(isThreadPost)
     ? `They wrote this in a thread. What's above is what Mio read of it, and it can leave posts out. If you need more of it, use ${read}. ${bound}`
     : `They wrote this in a thread, and nothing of the thread before it reached you. Read it before you act, with ${read}. ${bound}`
 }
@@ -269,6 +261,8 @@ export function connectorPlainMessages(
   return note ? `${text}\n\n${note}` : text
 }
 
+/** The prompt, and the spans of it that quote what wasn't the owner's own request: the thread
+ *  around it, and the words of anyone else (another app's, or another bot's for them). */
 export function connectorAskerPrompt(
   source: ConnectorSource,
   asker: ConnectorAsker,
@@ -349,13 +343,16 @@ export function connectorMessageShown(message: ShownMessage): {
   drawnMarkdown?: string
 } {
   const { role, blocks } = message
-  if (message.origin !== 'connector' || role !== 'user') {
-    return { blocks }
-  }
-  const [only, second] = blocks.filter((block) => block.type === 'text')
+  const textBlocks = blocks.filter((block) => block.type === 'text')
+  const [only] = textBlocks
   const onlyTextAndImages =
-    only && !second && blocks.every((block) => block.type === 'text' || block.type === 'image-ref')
-  const shown = onlyTextAndImages ? connectorMessageShownText(only.text) : null
+    textBlocks.length === 1 &&
+    only !== undefined &&
+    blocks.every((block) => block.type === 'text' || block.type === 'image-ref')
+  const shown =
+    message.origin === 'connector' && role === 'user' && onlyTextAndImages
+      ? connectorMessageShownText(only.text)
+      : null
   if (shown === null || !only) {
     return { blocks }
   }

@@ -58,3 +58,79 @@ export async function nameLinkedPlace(
     deps.onLinked?.()
   }
 }
+
+const PLACE_CACHE_HIT_TTL_MS = 10 * 60_000
+const PLACE_CACHE_MISS_TTL_MS = 5 * 60_000
+const PLACE_CACHE_MAX = 500
+
+export class PlaceNameCache {
+  private readonly entries = new Map<string, { value: string | null; at: number }>()
+  private readonly inFlight = new Map<string, Promise<string | null>>()
+
+  resolve(
+    key: string,
+    load: () => Promise<string | null> | null,
+    now = Date.now()
+  ): Promise<string | null> {
+    const cached = this.entries.get(key)
+    if (cached) {
+      const ttl = cached.value === null ? PLACE_CACHE_MISS_TTL_MS : PLACE_CACHE_HIT_TTL_MS
+      if (now - cached.at < ttl) {
+        return Promise.resolve(cached.value)
+      }
+    }
+    const existing = this.inFlight.get(key)
+    if (existing) {
+      return existing
+    }
+    const started = load()
+    if (!started) {
+      return Promise.resolve(null)
+    }
+    const pending = started
+      .then(
+        (value) => value ?? null,
+        () => null
+      )
+      .then((value) => {
+        if (this.inFlight.get(key) !== pending) {
+          return value
+        }
+        this.entries.delete(key)
+        this.entries.set(key, { value, at: now })
+        while (this.entries.size > PLACE_CACHE_MAX) {
+          const oldest = this.entries.keys().next().value
+          if (oldest === undefined) {
+            break
+          }
+          this.entries.delete(oldest)
+        }
+        return value
+      })
+      .finally(() => {
+        if (this.inFlight.get(key) === pending) {
+          this.inFlight.delete(key)
+        }
+      })
+    this.inFlight.set(key, pending)
+    return pending
+  }
+
+  clearPrefix(prefix: string): void {
+    for (const key of this.entries.keys()) {
+      if (key.startsWith(prefix)) {
+        this.entries.delete(key)
+      }
+    }
+    for (const key of this.inFlight.keys()) {
+      if (key.startsWith(prefix)) {
+        this.inFlight.delete(key)
+      }
+    }
+  }
+
+  clear(): void {
+    this.entries.clear()
+    this.inFlight.clear()
+  }
+}

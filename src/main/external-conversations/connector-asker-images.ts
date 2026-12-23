@@ -160,12 +160,8 @@ export function connectorAskerImages(deps: {
       return []
     }
     // Supported Pi before 1.5.1 enforces tighter unshrunk image limits; exceeding them rejects the whole turn.
-    const maxImageBytes =
-      agent === 'pi'
-        ? Math.min(MAX_ASKER_IMAGE_BYTES, PI_UNSHRUNK_IMAGE_LIMITS.image)
-        : MAX_ASKER_IMAGE_BYTES
-    let remainingTotalBytes =
-      agent === 'pi' ? PI_UNSHRUNK_IMAGE_LIMITS.total : MAX_ASKER_IMAGES * MAX_ASKER_IMAGE_BYTES
+    const { maxImageBytes, maxTotalBytes } = askerImageLimits(agent)
+    let remainingTotalBytes = maxTotalBytes
     const bounded = AbortSignal.any([
       signal,
       AbortSignal.timeout(deps.budgetMs ?? ASKER_IMAGES_BUDGET_MS)
@@ -204,5 +200,21 @@ export function connectorAskerImages(deps: {
       }
     }
     return paths
+  }
+}
+
+export function askerImageLimits(agent?: string): {
+  maxImageBytes: number
+  maxTotalBytes: number
+} {
+  // Supported Pi before 1.5.1 enforces tighter unshrunk image limits; exceeding them rejects the whole turn.
+  const maxImageBytes =
+    agent === 'pi'
+      ? Math.min(MAX_ASKER_IMAGE_BYTES, PI_UNSHRUNK_IMAGE_LIMITS.image)
+      : MAX_ASKER_IMAGE_BYTES
+  return {
+    maxImageBytes,
+    maxTotalBytes:
+      agent === 'pi' ? PI_UNSHRUNK_IMAGE_LIMITS.total : MAX_ASKER_IMAGES * MAX_ASKER_IMAGE_BYTES
   }
 }

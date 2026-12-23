@@ -6,7 +6,7 @@ import {
   writeLinkFact
 } from '../external-conversations/external-conversation-link-writes'
 import type { ExternalConversationLinkStore } from '../external-conversations/external-conversation-links'
-import type { ConnectorConversation } from '../../shared/connectors/connector-cloud-contract'
+import type { ConversationKey } from '../external-conversations/external-conversation-types'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import { profileStateWriterFailureOutcome } from '../persistence/profile-state/writer/profile-state-writer-errors'
 
@@ -22,11 +22,11 @@ export class ThreadMuteUnconfirmedError extends Error {
 }
 
 const saving = new Map<string, Promise<unknown>>()
-const idOf = (key: ConnectorConversation) => JSON.stringify([key.source, key.externalId])
+const idOf = (key: ConversationKey) => JSON.stringify([key.source, key.externalId])
 
 /** The thread's mute still on its way to disk, if one is: a reply waits for it, so none is silenced
  *  by a mute that then fails to save. */
-export function threadMuteSaving(key: ConnectorConversation): Promise<unknown> | undefined {
+export function threadMuteSaving(key: ConversationKey): Promise<unknown> | undefined {
   return saving.get(idOf(key)) ?? reserved.get(idOf(key))
 }
 
@@ -34,7 +34,7 @@ const reserved = new Map<string, Promise<unknown>>()
 
 /** A save that will run once its turn in the thread's queue comes (a leave waiting there): replies
  *  from now on wait for it too. Call the returned release once it settled or was refused. */
-export function reserveThreadMuteSave(key: ConnectorConversation): () => void {
+export function reserveThreadMuteSave(key: ConversationKey): () => void {
   const id = idOf(key)
   let release = (): void => {}
   const settled = new Promise<void>((resolve) => (release = resolve))
@@ -51,7 +51,7 @@ export function reserveThreadMuteSave(key: ConnectorConversation): () => void {
  *  `leaveLine`: a leave's turn, whose confirmation Mio then owes; an unmute drops any owed. */
 export function threadMuteSaves(
   store: MuteSaveStore
-): (key: ConnectorConversation, muted: boolean, leaveLine?: number) => Promise<void> {
+): (key: ConversationKey, muted: boolean, leaveLine?: number) => Promise<void> {
   return async (key, muted, leaveLine) => {
     const before = readThreadMute(store, key)
     const previous = typeof before === 'object' && before !== null ? before : null

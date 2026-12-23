@@ -88,3 +88,6 @@ export const CONNECTOR_REPLIES_STOP_COVERED_FEATURE = 'replies.stopCovered'
 /** This Mio takes a send's `resume` (Resume on a failed turn's status). Its own constant, as the
  *  cloud's contract keeps it. */
 export const CONNECTOR_RESUME_FEATURE = 'resume'
+
+/** The cloud reads `source` on `/v1/connector/actions` to scope resolution strictly to that app. */
+export const CONNECTOR_CLOUD_SCOPED_ACTIONS_FEATURE = 'actions.source'

@@ -9,3 +9,9 @@ export type MioCloudCapabilities = {
   /** The web console's https origin, as auth advertises it (its ticket URLs land there). */
   consoleOrigin?: string
 }
+
+/** Feishu/Lark connector off switch: on when absent, off for an account Mio Cloud sends false to. */
+export const MIO_CLOUD_LARK_CONNECTOR_FLAG = 'bots.larkConnector'
+
+/** Telegram connector off switch: on when absent, off for an account Mio Cloud sends false to. */
+export const MIO_CLOUD_TELEGRAM_CONNECTOR_FLAG = 'bots.telegramConnector'
