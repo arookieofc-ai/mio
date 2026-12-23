@@ -13,7 +13,8 @@ import {
 import { runAsWslUserAct } from '../../../../wsl/filesystem/wsl-unc-access-gate'
 import { desktopWslMoves } from '../../../../wsl/moves/desktop-wsl-moves'
 import { defineMethod, defineStreamingMethod, type RpcContext } from '../../core'
-import { requireWslDesktop, subscribeWslDesktop } from './wsl-desktop'
+import { projectMovePauseResponseSchema } from '../../../../../shared/project/move/project-move-pause'
+import { requireWslDesktop, subscribeWslDesktop, wslMoveSubscriptionId } from './wsl-desktop'
 
 function owner(context: RpcContext) {
   requireWslDesktop(context)
@@ -122,7 +123,23 @@ export const WSL_MOVE_METHODS = [
     permission: 'host-admin',
     params: WslMoveSleptPanesParams,
     handler: ({ requestId, sleptPanes }, context) =>
-      owner(context)?.events.answer(requestId, sleptPanes)
+      owner(context)?.events.answer(context.connectionId, requestId, sleptPanes)
+  }),
+  defineMethod({
+    name: 'wslMove.answerPause',
+    permission: 'host-admin',
+    params: projectMovePauseResponseSchema,
+    handler: (response, context) =>
+      owner(context)?.events.answerPause(context.connectionId, response)
+  }),
+  defineMethod({
+    name: 'wslMove.unsubscribe',
+    permission: 'host-admin',
+    params: null,
+    handler: (_, context) => {
+      requireWslDesktop(context)
+      context.runtime.cleanupSubscription(wslMoveSubscriptionId(context))
+    }
   }),
   defineStreamingMethod({
     name: 'wslMove.subscribe',

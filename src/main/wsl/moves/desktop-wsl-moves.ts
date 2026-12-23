@@ -42,6 +42,12 @@ function createDesktopMoves(runtime: MioRuntimeService, store: Store, hosts: Wsl
       store,
       userDataPath,
       mode,
+      events,
+      mayPause: () =>
+        events.hasSingleWindow() &&
+        (mode === 'automatic'
+          ? automatic() && wslMoveAutoStartsEnabled(store.getSettings())
+          : acceptsMoves()),
       progress: (progress) => events.publish({ type: 'progress', progress }),
       finishOnDesktop: recovery.finishOnDesktop
     })

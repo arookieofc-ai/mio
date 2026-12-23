@@ -1,4 +1,9 @@
 import { randomUUID } from 'node:crypto'
+import type {
+  ProjectMovePauseRequest,
+  ProjectMovePauseResponse
+} from '../../../shared/project/move/project-move-pause'
+import type { WorkspaceSleepNotice } from '../../../shared/workspace/lifecycle/workspace-sleep'
 import type { PersistedUIState } from '../../../shared/mio-profiles/persisted-ui-state-types'
 import type {
   WslMoveProgressEvent,
@@ -11,6 +16,8 @@ type MoveEvent =
   | { type: 'orchestrator'; records: WslMoveOrchestratorRecord[] }
   | { type: 'progress'; progress: WslMoveProgressEvent }
   | { type: 'sleptPanes'; requestId: string }
+  | { type: 'pause'; request: ProjectMovePauseRequest }
+  | { type: 'sleep'; notice: WorkspaceSleepNotice }
 
 type Listener = (event: MoveEvent) => void
 
@@ -24,12 +31,17 @@ export class WslMoveDesktopEvents {
   >()
   private readonly pending = new Map<string, (panes: SleptPanes | null) => void>()
 
+  private readonly pauses = new Map<string, (reply: ProjectMovePauseResponse | null) => void>()
+
   hasSingleWindow(): boolean {
     return this.subscribers.size === 1
   }
 
   subscribe(connectionId: string | undefined, listener: Listener): () => void {
     this.subscribers.set(listener, { connectionId, rewritten: new Set() })
+    if (!this.hasSingleWindow()) {
+      this.cancelRequests()
+    }
     return () => {
       this.subscribers.delete(listener)
       this.cancelRequests()
@@ -70,8 +82,73 @@ export class WslMoveDesktopEvents {
     }
   }
 
-  answer(requestId: string, panes: SleptPanes): void {
-    this.pending.get(requestId)?.(panes)
+  private isOnlyWindow(connectionId: string | undefined): boolean {
+    return (
+      !!connectionId &&
+      this.hasSingleWindow() &&
+      this.subscribers.values().next().value?.connectionId === connectionId
+    )
+  }
+
+  answer(connectionId: string | undefined, requestId: string, panes: SleptPanes): void {
+    if (this.isOnlyWindow(connectionId)) {
+      this.pending.get(requestId)?.(panes)
+    }
+  }
+
+  answerPause(connectionId: string | undefined, response: ProjectMovePauseResponse): void {
+    if (this.isOnlyWindow(connectionId)) {
+      this.pauses.get(response.requestId)?.(response)
+    }
+  }
+
+  // Keep the original subscription across the sleep, even if another page reconnects.
+  pauseWindow() {
+    const listener = this.subscribers.keys().next().value
+    if (!listener || !this.hasSingleWindow()) {
+      throw new Error('wsl_move_window_unavailable')
+    }
+    const subscription = this.subscribers.get(listener)
+    const attached = () => this.subscribers.get(listener) === subscription
+    const send = (event: MoveEvent) => {
+      if (attached()) {
+        try {
+          listener(event)
+        } catch {
+          this.subscribers.delete(listener)
+          this.cancelRequests()
+        }
+      }
+    }
+    const request = (message: ProjectMovePauseRequest): Promise<ProjectMovePauseResponse> => {
+      if (!attached() || !this.hasSingleWindow() || this.pauses.has(message.requestId)) {
+        return Promise.reject(new Error('wsl_move_window_unavailable'))
+      }
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => finish(null), 30_000)
+        const finish = (reply: ProjectMovePauseResponse | null) => {
+          clearTimeout(timer)
+          this.pauses.delete(message.requestId)
+          if (!reply || !attached() || !this.hasSingleWindow()) {
+            reject(new Error('wsl_move_window_unavailable'))
+          } else if (reply.phase === 'error') {
+            reject(new Error(reply.error))
+          } else if (reply.phase !== message.phase) {
+            reject(new Error('project_move_pause_bad_response'))
+          } else {
+            resolve(reply)
+          }
+        }
+        this.pauses.set(message.requestId, finish)
+        send({ type: 'pause', request: message })
+      })
+    }
+    return {
+      request,
+      notify: (notice: WorkspaceSleepNotice) => send({ type: 'sleep', notice }),
+      release: (message: Extract<ProjectMovePauseRequest, { phase: 'release' }>) =>
+        send({ type: 'pause', request: message })
+    }
   }
 
   requestSleptPanes(): Promise<SleptPanes> {
@@ -96,6 +173,9 @@ export class WslMoveDesktopEvents {
   }
 
   private cancelRequests(): void {
+    for (const finish of this.pauses.values()) {
+      finish(null)
+    }
     for (const finish of this.pending.values()) {
       finish(null)
     }

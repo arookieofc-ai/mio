@@ -3,7 +3,8 @@ import type {
   WslMoveOrchestratorRecord,
   WslMoveOrchestratorUserAction
 } from '../../../../../shared/wsl-move/wsl-move-orchestrator-types'
-import type { WslMoveProgressEvent } from '../../../../../shared/wsl-move/wsl-move-driver-types'
+import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
+import { emitWebWorkspaceSleep } from '../workspaces/web-workspace-sleep-notices'
 import type { WslMoveUseLocallyResult } from '../../../../../shared/wsl-move/wsl-moved-project'
 import { isRecord } from '../../../../../shared/validation/is-record'
 import { requestLazyChunkRecoveryReload } from '@/app-shell/startup/lazy-chunk-recovery-reload'
@@ -17,29 +18,79 @@ import { WSL_MOVE_SUBSCRIBE_METHOD, type WslMoveWireEvent } from './tauri-wsl-wi
 const MOVE_REPLY_BUDGET_MS = 600_000
 const RECOVERY_REPLY_BUDGET_MS = 120_000
 
-function parseWslMoveWireEvent(value: unknown): WslMoveWireEvent | null {
-  if (!isRecord(value) || typeof value.type !== 'string') {
-    return null
+function isMoveEvent(value: unknown): value is WslMoveWireEvent {
+  if (!isRecord(value)) {
+    return false
   }
-  if (value.type === 'progress' && isRecord(value.progress)) {
-    return {
-      type: 'progress',
-      progress: value.progress as unknown as WslMoveProgressEvent
+  switch (value.type) {
+    case 'progress':
+      return (
+        isRecord(value.progress) &&
+        typeof value.progress.distro === 'string' &&
+        typeof value.progress.step === 'string'
+      )
+    case 'orchestrator':
+      return (
+        Array.isArray(value.records) &&
+        value.records.every(
+          (record) =>
+            isRecord(record) && typeof record.distro === 'string' && isRecord(record.state)
+        )
+      )
+    case 'sleptPanes':
+      return typeof value.requestId === 'string'
+    case 'sleep':
+      return (
+        isRecord(value.notice) &&
+        typeof value.notice.worktreeId === 'string' &&
+        typeof value.notice.projectMovePauseId === 'string' &&
+        (value.notice.phase === 'started' || value.notice.phase === 'ended')
+      )
+    case 'pause': {
+      const request = value.request
+      return (
+        isRecord(request) &&
+        typeof request.requestId === 'string' &&
+        (request.phase === 'release' ||
+          (request.phase === 'prepare' && Array.isArray(request.worktreeIds)) ||
+          (request.phase === 'persist' && Array.isArray(request.successfulWorktreeIds)))
+      )
     }
+    default:
+      return false
   }
-  if (value.type === 'orchestrator' && Array.isArray(value.records)) {
-    return {
-      type: 'orchestrator',
-      records: value.records as unknown as WslMoveOrchestratorRecord[]
-    }
-  }
-  if (value.type === 'sleptPanes' && typeof value.requestId === 'string') {
-    return { type: 'sleptPanes', requestId: value.requestId }
-  }
-  return null
 }
 
-const wslMoveEvents = createWslStreamFanout(WSL_MOVE_SUBSCRIBE_METHOD, parseWslMoveWireEvent)
+const wslMoveEvents = createWslStreamFanout(WSL_MOVE_SUBSCRIBE_METHOD, (value) =>
+  isMoveEvent(value) ? value : null
+)
+
+export function createTauriWslPauseApi(): Pick<
+  PreloadApi['ui'],
+  'onProjectMovePause' | 'respondProjectMovePause'
+> {
+  if (!isTauriNativeHost() || getBrowserPlatform() !== 'win32') {
+    return {}
+  }
+  return {
+    onProjectMovePause: (listener) => {
+      const stopSleep = wslMoveEvents.subscribe('sleep', (event) =>
+        emitWebWorkspaceSleep(event.notice)
+      )
+      const stopPause = wslMoveEvents.subscribe('pause', (event) => listener(event.request))
+      return () => {
+        stopPause()
+        stopSleep()
+      }
+    },
+    respondProjectMovePause: (response) => {
+      requireTauriLocalEnvironment()
+      void callRuntimeResult('wslMove.answerPause', response).catch((error: unknown) => {
+        console.warn('[wsl-move] Could not deliver the pause response', error)
+      })
+    }
+  }
+}
 
 /**
  * A released move brings the project's pre-move session back on disk; the

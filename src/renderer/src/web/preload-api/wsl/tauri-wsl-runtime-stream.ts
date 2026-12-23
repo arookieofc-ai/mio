@@ -64,37 +64,44 @@ export function subscribeTauriWslRuntimeStream(options: TauriWslRuntimeStreamOpt
     starting = true
     let handle: RuntimeEnvironmentSubscriptionHandle
     try {
-      handle = await getClientForEnvironment(environment).subscribe(options.method, null, {
-        onResponse: (response) => {
-          if (!active || current !== attempt) {
-            return
-          }
-          if (!isActivePairing(environment)) {
-            drop()
+      handle = await getClientForEnvironment(environment).subscribe(
+        options.method,
+        null,
+        {
+          onResponse: (response) => {
+            if (!active || current !== attempt) {
+              return
+            }
+            if (!isActivePairing(environment)) {
+              drop()
+              schedule()
+              return
+            }
+            if (!response.ok) {
+              return
+            }
+            const event = options.parse(response.result)
+            if (event) {
+              options.onEvent(event)
+            }
+          },
+          onError: () => {
+            if (current === attempt) {
+              drop()
+            }
             schedule()
-            return
-          }
-          if (!response.ok) {
-            return
-          }
-          const event = options.parse(response.result)
-          if (event) {
-            options.onEvent(event)
+          },
+          onClose: () => {
+            if (current === attempt) {
+              drop()
+            }
+            schedule()
           }
         },
-        onError: () => {
-          if (current === attempt) {
-            drop()
-          }
-          schedule()
-        },
-        onClose: () => {
-          if (current === attempt) {
-            drop()
-          }
-          schedule()
-        }
-      })
+        options.method === 'wslMove.subscribe'
+          ? { buildUnsubscribe: () => ({ method: 'wslMove.unsubscribe', params: null }) }
+          : undefined
+      )
     } catch {
       if (current === attempt) {
         current = null

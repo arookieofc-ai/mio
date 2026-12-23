@@ -1,3 +1,5 @@
+import type { ProjectMovePauseRequest } from '../../../../../shared/project/move/project-move-pause'
+import type { WorkspaceSleepNotice } from '../../../../../shared/workspace/lifecycle/workspace-sleep'
 import type { WslMoveOrchestratorRecord } from '../../../../../shared/wsl-move/wsl-move-orchestrator-types'
 import type {
   WslHostAddProgress,
@@ -18,3 +20,5 @@ export type WslMoveWireEvent =
   | { type: 'progress'; progress: WslMoveProgressEvent }
   | { type: 'orchestrator'; records: WslMoveOrchestratorRecord[] }
   | { type: 'sleptPanes'; requestId: string }
+  | { type: 'pause'; request: ProjectMovePauseRequest }
+  | { type: 'sleep'; notice: WorkspaceSleepNotice }

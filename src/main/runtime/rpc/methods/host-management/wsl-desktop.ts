@@ -7,6 +7,10 @@ export function requireWslDesktop(context: RpcContext): void {
   }
 }
 
+export function wslMoveSubscriptionId(context: RpcContext): string {
+  return `wslMove:${context.connectionId}`
+}
+
 export function subscribeWslDesktop(
   context: RpcContext,
   name: string,
@@ -16,7 +20,9 @@ export function subscribeWslDesktop(
   let dispose = (): void => {}
   const subscription = bindStructuredAgentSessionStream(
     context,
-    `${name}:${context.connectionId}:${context.requestId}`,
+    name === 'wslMove'
+      ? wslMoveSubscriptionId(context)
+      : `${name}:${context.connectionId}:${context.requestId}`,
     () => dispose()
   )
   if (subscription.isClosed()) {
