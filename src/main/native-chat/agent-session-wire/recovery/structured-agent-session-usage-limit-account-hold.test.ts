@@ -80,12 +80,13 @@ it('waits for a post-reset reading before continuing on a newly selected account
   const limits = reading({ usedPercent: 100, resetsAt })
   const holds = await attributed(NEXT, limits)
   const cut = { ...CUT, chain: 0 }
+  const switched = { ...holds.withSwitchReset('chat', cut), resetsAt: SWITCHED }
   const now = resetsAt + 150_000
   expect(holds.manualMoveDue('chat', cut, SWITCHED, 'codex', resetsAt)).toBe(false)
-  expect(holds.ready('chat', { ...cut, resetsAt: SWITCHED }, now)).toBe(false)
+  expect(holds.ready('chat', switched, now)).toBe(false)
   Object.assign(limits, reading({ usedPercent: 5, resetsAt: now + 300_000 }), { updatedAt: now })
   expect(holds.manualMoveDue('chat', cut, SWITCHED, 'codex', now)).toBe(true)
-  expect(holds.ready('chat', { ...cut, resetsAt: SWITCHED }, now)).toBe(true)
+  expect(holds.ready('chat', switched, now)).toBe(true)
 })
 
 it('does not attribute quota resets to an unnamed agy login', async () => {
