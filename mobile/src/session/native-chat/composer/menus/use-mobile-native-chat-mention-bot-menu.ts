@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { ComposerAutocomplete } from '../../../../../../src/shared/native-chat/input/composer/native-chat-composer-autocomplete'
 import {
+  isExplicitMentionFilePathQuery,
   nativeChatRoomNameMatches,
   rankNativeChatRoomMembers
 } from '../../../../../../src/shared/native-chat/input/native-chat-room-mentions'
@@ -40,7 +41,8 @@ export function useMobileNativeChatMentionBotMenu(bots: MentionBots | undefined)
     () =>
       bots
         ? (query: string) =>
-            drill ? query.startsWith(drill.query) : nativeChatRoomNameMatches(members, query)
+            !isExplicitMentionFilePathQuery(query) &&
+            (drill ? query.startsWith(drill.query) : nativeChatRoomNameMatches(members, query))
         : undefined,
     [bots, drill, members]
   )
@@ -51,7 +53,7 @@ export function useMobileNativeChatMentionBotMenu(bots: MentionBots | undefined)
       const files = (
         searchedFiles(bots, drill, mention) === null ? [] : filePaths.slice(0, MENU_ROWS_PER_GROUP)
       ).map((path) => ({ kind: 'file' as const, id: `file:${path}`, path }))
-      if (!bots) {
+      if (!bots || isExplicitMentionFilePathQuery(mention.query)) {
         return files
       }
       const open = openBot(bots, drill, mention)
@@ -160,7 +162,9 @@ function searchedFiles(
 }
 
 function openBot(bots: MentionBots, drill: Drill | null, mention: Mention): MentionBot | undefined {
-  return drill?.triggerKey === mention.triggerKey && mention.query.startsWith(drill.query)
+  return drill?.triggerKey === mention.triggerKey &&
+    !isExplicitMentionFilePathQuery(mention.query) &&
+    mention.query.startsWith(drill.query)
     ? bots.bots.find((bot) => bot.key === drill.botKey)
     : undefined
 }

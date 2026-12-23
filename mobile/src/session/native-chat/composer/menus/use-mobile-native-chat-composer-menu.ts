@@ -30,7 +30,10 @@ import {
   type ComposerRoomMention
 } from './MobileNativeChatComposerMenu'
 import type { SlashCommandSuggestion } from '../../../../../../src/shared/native-chat/input/commands/native-chat-slash-commands'
-import { rankNativeChatRoomMembers } from '../../../../../../src/shared/native-chat/input/native-chat-room-mentions'
+import {
+  isExplicitMentionFilePathQuery,
+  rankNativeChatRoomMembers
+} from '../../../../../../src/shared/native-chat/input/native-chat-room-mentions'
 import { useBotMentionField } from './mobile-native-chat-bot-mention-display'
 import { useMobileNativeChatMentionBotMenu } from './use-mobile-native-chat-mention-bot-menu'
 import type { MentionBots } from './use-mobile-native-chat-mention-bots'
@@ -175,7 +178,8 @@ export function useMobileNativeChatComposerMenu(input: {
     }
   }, [onNeedSkills, skillsTriggered, leadingSkillTriggered])
   const openedBots = input.mentionBots?.opened
-  const botsOpen = mention !== null && !roomMentions
+  const botsOpen =
+    mention !== null && !roomMentions && !isExplicitMentionFilePathQuery(mention.query)
   useEffect(() => openedBots?.(botsOpen), [openedBots, botsOpen])
   const mentionQuery = mention && !roomMentions ? botMenu.fileQuery(mention) : null
   useEffect(() => {
