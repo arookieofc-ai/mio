@@ -135,7 +135,7 @@ export const WSL_MOVE_METHODS = [
       }
       subscribeWslDesktop(context, 'wslMove', () => {
         emit({ type: 'orchestrator', records: moves.orchestrator.list() })
-        return moves.events.subscribe(emit)
+        return moves.events.subscribe(context.connectionId, emit)
       })
       moves.windowReady()
     }

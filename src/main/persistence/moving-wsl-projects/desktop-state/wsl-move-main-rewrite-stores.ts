@@ -25,7 +25,10 @@ export type WslMoveMainRewriteProfile = Pick<
   | 'flushPendingOrThrowAsync'
 >
 
-export function registerWslMoveMainRewriteStores(profile: WslMoveMainRewriteProfile): void {
+export function registerWslMoveMainRewriteStores(
+  profile: WslMoveMainRewriteProfile,
+  onUiRewrite: (keys: string[]) => void
+): void {
   // Resolves once this pass's writes are on disk, not merely scheduled.
   const flush = (): Promise<void> => profile.flushPendingOrThrowAsync()
   registerWslMoveDesktopRewriteStore({
@@ -41,8 +44,10 @@ export function registerWslMoveMainRewriteStores(profile: WslMoveMainRewriteProf
         ...rewriteWslMoveUiRouting(ui, wslMoveRewriteScope(context)),
         ...(automationHostFilter ? { automationHostFilter } : {})
       }
-      if (Object.keys(updates).length > 0) {
+      const keys = Object.keys(updates)
+      if (keys.length > 0) {
         profile.updateUI(updates)
+        onUiRewrite(keys)
       }
     },
     flush

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { PersistedUIState } from '../../../shared/mio-profiles/persisted-ui-state-types'
 import type {
   WslMoveProgressEvent,
   WslMoveRequest
@@ -14,29 +15,57 @@ type MoveEvent =
 type Listener = (event: MoveEvent) => void
 
 export class WslMoveDesktopEvents {
-  private readonly subscribers = new Set<Listener>()
+  private readonly subscribers = new Map<
+    Listener,
+    {
+      connectionId: string | undefined
+      rewritten: Set<string>
+    }
+  >()
   private readonly pending = new Map<string, (panes: SleptPanes | null) => void>()
 
   hasSingleWindow(): boolean {
     return this.subscribers.size === 1
   }
 
-  subscribe(listener: Listener): () => void {
-    this.subscribers.add(listener)
+  subscribe(connectionId: string | undefined, listener: Listener): () => void {
+    this.subscribers.set(listener, { connectionId, rewritten: new Set() })
     return () => {
       this.subscribers.delete(listener)
-      if (this.subscribers.size === 0) {
-        this.cancelRequests()
+      this.cancelRequests()
+    }
+  }
+
+  // A page awaiting a checkpointed reload still saves the pre-move routing fields.
+  holdRewrittenFields(keys: string[]): void {
+    for (const { rewritten } of this.subscribers.values()) {
+      for (const key of keys) {
+        rewritten.add(key)
       }
     }
   }
 
+  filterUiUpdates(
+    connectionId: string | undefined,
+    updates: Partial<PersistedUIState>
+  ): Partial<PersistedUIState> {
+    for (const subscriber of this.subscribers.values()) {
+      if (subscriber.connectionId === connectionId && subscriber.rewritten.size > 0) {
+        return Object.fromEntries(
+          Object.entries(updates).filter(([key]) => !subscriber.rewritten.has(key))
+        )
+      }
+    }
+    return updates
+  }
+
   publish(event: MoveEvent): void {
-    for (const listener of this.subscribers) {
+    for (const listener of this.subscribers.keys()) {
       try {
         listener(event)
       } catch {
         this.subscribers.delete(listener)
+        this.cancelRequests()
       }
     }
   }

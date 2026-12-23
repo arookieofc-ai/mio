@@ -27,7 +27,11 @@ import { createWslMoveRecovery } from './wsl-move-recovery'
 function createDesktopMoves(runtime: MioRuntimeService, store: Store, hosts: WslHostService) {
   const userDataPath = getProfileUserDataPath()
   const events = new WslMoveDesktopEvents()
-  const recovery = createWslMoveRecovery({ runtime, store, userDataPath })
+  const recovery = createWslMoveRecovery({
+    store,
+    userDataPath,
+    onUiRewrite: (keys) => events.holdRewrittenFields(keys)
+  })
   let disposed = false
   const acceptsMoves = () =>
     !disposed && recovery.ready() && hosts.hasServerFiles() && wslHostsOptedIn(store.getSettings())

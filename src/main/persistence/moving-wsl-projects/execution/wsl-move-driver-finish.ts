@@ -2,7 +2,6 @@ import type { WslMoveResult } from '../../../../shared/wsl-move/wsl-move-driver-
 import { listWslMoveCutovers } from '../cutover-recovery/wsl-move-cutover-journal'
 import type { WslMoveDriverDeps } from './wsl-move-driver-ports'
 import { wslMoveAutomationsPending } from '../desktop-state/wsl-move-host-automations-rewrite'
-import { settleWslMoveWindowWriteHoldForCommit } from '../quiescence/wsl-move-window-write-hold'
 
 /** A committed move's last step on this desktop, from the driver or a reset that found the commit. */
 export async function finishWslMove(
@@ -15,8 +14,6 @@ export async function finishWslMove(
   await deps.finishOnDesktop().catch((error: unknown) => {
     console.warn('[wsl-move] Finishing the move on this desktop paused:', error)
   })
-  // Even after a paused rewrite: the window the commit request held must not keep its stale page.
-  settleWslMoveWindowWriteHoldForCommit(true)
   const cutover = listWslMoveCutovers(deps.userDataPath).find(
     (entry) => entry.migrationId === migrationId
   )

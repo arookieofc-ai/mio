@@ -34,7 +34,6 @@ import {
 } from '../../persistence/moving-wsl-projects/desktop-state/wsl-move-local-automations-rewrite'
 import { registerWslMoveMainRewriteStores } from '../../persistence/moving-wsl-projects/desktop-state/wsl-move-main-rewrite-stores'
 import { isWslMoveFenceReadable } from '../../persistence/moving-wsl-projects/quiescence/wsl-move-scope-guard'
-import type { MioRuntimeService } from '../../runtime/mio-runtime'
 import { isWslDistroRegistered } from '../discovery/wsl-distro-registry-id'
 import { enableWslHostAutomations } from '../host-lifecycle/wsl-host-automation-enable'
 import { wslHostsServing } from '../host-lifecycle/wsl-host-gate'
@@ -74,7 +73,7 @@ async function recoverTransfer(
 }
 
 export function createWslMoveRecovery(args: {
-  runtime: MioRuntimeService
+  onUiRewrite: (keys: string[]) => void
   store: Store
   userDataPath: string
 }) {
@@ -91,7 +90,7 @@ export function createWslMoveRecovery(args: {
       if (!isWslMoveFenceReadable() || !wslHostsServing()) {
         return
       }
-      registerWslMoveMainRewriteStores(store)
+      registerWslMoveMainRewriteStores(store, args.onUiRewrite)
       registerWslMoveLocalAutomationsStore(store, userDataPath)
       registerWslMoveHostAutomationsStore(
         {

@@ -13,6 +13,7 @@ import {
 import type { PersistedUIState } from '../../../../../shared/mio-profiles/persisted-ui-state-types'
 import { isWorkspaceHostScope } from '../../../../../shared/miod-migration/miod-migration-client-state-value-validation'
 import { defineMethod, type RpcContext } from '../../core'
+import { desktopWslMoves } from '../../../../wsl/moves/desktop-wsl-moves'
 import { checkedAgentCliPreference } from '../host-management/agent-cli-update-preference'
 import { keepSessionPicksOnBot } from '../../../../bots/bot-session-option-picks'
 import { assertTeamAllowsBots, botsBlockedByTeam } from '../../../../bots/bot-team-policy'
@@ -224,7 +225,9 @@ export const CLIENT_UI_METHODS = [
         ...(isWorkspaceHostScope(workspaceHostScope) ? { workspaceHostScope } : {}),
         ...ownPhoneFilter
       } as Partial<PersistedUIState>
-      return { ui: uiFmioller(context.runtime.updateUIState(updates), context) }
+      const moves = context.localDesktop ? desktopWslMoves(context.runtime) : null
+      const current = moves?.events.filterUiUpdates(context.connectionId, updates) ?? updates
+      return { ui: uiFmioller(context.runtime.updateUIState(current), context) }
     }
   }),
   defineMethod({
