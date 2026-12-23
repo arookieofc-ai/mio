@@ -1,10 +1,5 @@
-/** Which recorded `wsl.exe` holders an Mio launch keeps, and releasing the rest (E11). */
-import { existsSync } from 'node:fs'
 import { readWslHostDeployments } from '../../../shared/remote-runtime/host-store/runtime-environment-registry'
-import {
-  listWslDistroHolderRecordDistros,
-  wslDistroHolderDirectory
-} from '../discovery/wsl-distro-holder-record'
+import { listWslDistroHolderRecordDistros } from '../discovery/wsl-distro-holder-record'
 import { createWslDistroHolder } from '../discovery/wsl-distro-holder'
 import type { WslDistroHolder, WslDistroHolderAdoption } from '../discovery/wsl-distro-holder-types'
 import { sameWslDistro } from './wsl-host-add-admission'
@@ -51,9 +46,6 @@ export async function releaseUnwantedWslHolders(args: {
   isWanted: (distro: string) => boolean | Promise<boolean>
   holder?: () => WslDistroHolder
 }): Promise<WslDistroHolderAdoption[]> {
-  if (!existsSync(wslDistroHolderDirectory(args.userDataPath))) {
-    return []
-  }
   const distros = await listWslDistroHolderRecordDistros(args.userDataPath)
   let holder: WslDistroHolder | undefined
   const outcomes = await Promise.all(

@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import type { WslMoveFocusBeforePause } from '../../../shared/wsl-move/wsl-move-cutover'
-import { getDaemonHistoryDir } from '../../daemon/launch/daemon-launch-paths'
+import { daemonHistoryPath } from '../../daemon/launch/daemon-launch-paths'
 import { HistoryReader } from '../../daemon/history/restoration/history-reader'
 import {
   countInProcessFallbackTerminals,
@@ -177,7 +177,7 @@ export function wslMoveDriverDeps(args: {
         runtime.listWslMoveLiveTerminals(workspaceIds).map((terminal) => terminal.ptyId),
       captureRestoreHints: (panes, distro, mappedDrives) =>
         captureWslMoveRestoreHints(
-          new HistoryReader(getDaemonHistoryDir()),
+          new HistoryReader(daemonHistoryPath()),
           panes,
           distro,
           mappedDrives
@@ -200,7 +200,7 @@ export function wslMoveDriverDeps(args: {
     snapshots: store,
     sleptScrollback: (panes, distro, migrationId, workspaceIds, reported, mappedDrives) =>
       readWslMoveSleptScrollbackFromHistory(
-        new HistoryReader(getDaemonHistoryDir()),
+        new HistoryReader(daemonHistoryPath()),
         withSleptSessionPanes(
           panes,
           listWslMoveSleptSessionPanes(store.getWorkspaceSession(), workspaceIds, reported)
