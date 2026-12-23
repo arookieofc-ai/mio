@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isRepoOnCatalogHost } from '../../../shared/execution-host/execution-host'
 import { isMiodMigrationLocalWslSource } from '../../../shared/miod-migration/miod-migration-source-kind'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import {
@@ -86,7 +87,16 @@ const blobReply = lazyZodSchema(() =>
 const statusReply = lazyZodSchema(() => z.object({ capabilities: z.array(z.string()).optional() }))
 const projects = lazyZodSchema(() => z.array(z.object({ id: z.string().min(1) })))
 const repoList = lazyZodSchema(() =>
-  z.object({ repos: z.array(z.object({ id: z.string().min(1), path: z.string().min(1) })) })
+  z.object({
+    repos: z.array(
+      z.object({
+        id: z.string().min(1),
+        path: z.string().min(1),
+        connectionId: z.string().nullish(),
+        executionHostId: z.string().nullish()
+      })
+    )
+  })
 )
 
 function verifyIdentity<T extends MiodMigrationCatalogReference>(
@@ -188,7 +198,7 @@ export function wslMoveDestination(
       ])
       const { repos } = repoList.parse(repositories)
       return {
-        repos,
+        repos: repos.filter(isRepoOnCatalogHost),
         repoIds: repos.map((row) => row.id),
         folderWorkspaceIds: z
           .object({ folderWorkspaces: projects })
