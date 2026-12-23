@@ -1,33 +1,40 @@
-import { existsSync, statSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { join, posix, win32 } from 'node:path'
 import { isDefinitiveAbsence } from '../../errors/definitive-filesystem-absence'
-import { openDirectorySync } from '../../open-directory'
+import { openDirectory } from '../../open-directory'
 
 export type MioRootTrace = 'absent' | 'present' | 'unknown'
 
 // Check saved markers first (1 stat); Windows treats any existing Mio folder as a trace.
-export function readMioRootTrace(
+export async function readMioRootTrace(
   roots: readonly string[],
   savedProfileMarkers: readonly string[] = [],
   listFolders = process.platform !== 'win32'
-): MioRootTrace {
-  if (savedProfileMarkers.some((marker) => existsSync(marker))) {
-    return 'present'
-  }
+): Promise<MioRootTrace> {
   let result: MioRootTrace = 'absent'
+  for (const marker of savedProfileMarkers) {
+    try {
+      await stat(marker)
+      return 'present'
+    } catch (error) {
+      if (!isDefinitiveAbsence(error)) {
+        result = 'unknown'
+      }
+    }
+  }
   for (const root of new Set(roots)) {
     try {
       if (!listFolders) {
-        statSync(root)
+        await stat(root)
         return 'present'
       }
-      const directory = openDirectorySync(root)
+      const directory = await openDirectory(root)
       try {
-        if (directory.readSync() !== null) {
+        if ((await directory.read()) !== null) {
           return 'present'
         }
       } finally {
-        directory.closeSync()
+        await directory.close()
       }
     } catch (error) {
       if (!isDefinitiveAbsence(error)) {

@@ -17,7 +17,7 @@ import {
   hermesLaunchNeedsPlugin,
   releaseHeldHermesRepair
 } from '../../../hermes/hermes-arguments-profile'
-import { isWslHostMiodProcess } from '../../../wsl/filesystem/wsl-guest-windows-drive-path'
+import { isWslHostMiodProcessAsync } from '../../../wsl/filesystem/wsl-guest-windows-drive-path'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { RuntimeClientSettingsUpdate } from './runtime-client-settings-shape'
 
@@ -72,11 +72,12 @@ export async function runManagedHookReconcile(args: {
   }
   const { applyAgentStatusHooksEnabled } =
     await import('../../../agent-hooks/installation/managed-agent-hook-controls')
+  const keepSharedEntries = await isWslHostMiodProcessAsync()
   const statuses = await applyAgentStatusHooksEnabled(enabled, settings, {
     cleanupOnly,
     agents: hermesOnly ? ['hermes'] : undefined,
     // R42, COMPAT(wsl-bridge): the bridge's panes in this distro share these entries; drop at D4.
-    keepSharedEntries: isWslHostMiodProcess(),
+    keepSharedEntries,
     shouldHydrateShellPath: getAppEnvironment().isPackaged(),
     onInstallError: recordManagedHookInstallFailure,
     shouldContinue: (agent) => {

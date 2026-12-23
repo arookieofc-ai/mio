@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { realpathSync, readdirSync } from 'node:fs'
+import { realpath, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   knownMioAccountRoots,
@@ -12,30 +12,33 @@ let traceAtEntry: MioRootTrace = 'unknown'
 
 export { knownMioAccountRoots, readMioRootTrace, savedMioProfileMarkers, type MioRootTrace }
 
-export function captureMioRootTraceAtEntry(
+export async function captureMioRootTraceAtEntry(
   roots: readonly string[],
   savedProfileMarkers: readonly string[],
   createdProfile?: string
-): void {
+): Promise<void> {
   if (!createdProfile) {
-    traceAtEntry = readMioRootTrace(roots, savedProfileMarkers)
+    traceAtEntry = await readMioRootTrace(roots, savedProfileMarkers)
     return
   }
   try {
-    const profile = realpathSync.native(createdProfile)
+    const profile = await realpath(createdProfile)
     const launcherFiles = new Set(['miod-supervisor-stderr.log', 'miod-launch-diag.log'])
-    if (readdirSync(profile).some((file) => !launcherFiles.has(file))) {
+    if ((await readdir(profile)).some((file) => !launcherFiles.has(file))) {
       traceAtEntry = 'present'
       return
     }
-    const otherRoots = roots.filter((root) => {
-      try {
-        return realpathSync.native(root) !== profile
-      } catch {
-        return true
-      }
-    })
-    traceAtEntry = readMioRootTrace(otherRoots, savedProfileMarkers)
+    const otherRoots = (
+      await Promise.all(
+        roots.map((root) =>
+          realpath(root).then(
+            (real) => (real === profile ? null : root),
+            () => root
+          )
+        )
+      )
+    ).filter((root): root is string => root !== null)
+    traceAtEntry = await readMioRootTrace(otherRoots, savedProfileMarkers)
   } catch {
     traceAtEntry = 'unknown'
   }

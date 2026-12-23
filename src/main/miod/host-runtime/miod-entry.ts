@@ -2,7 +2,7 @@ import process from 'node:process'
 import { startBackendCore } from '../../backend/core-runtime'
 import { desktopCreatedProfile, desktopLauncherChannel } from '../host-lifecycle/miod-lifecycle'
 import { initializeDesktopHelpers } from '../../runtime/bun-aot/desktop-helpers'
-import { resolveMiodInstallRoot, resolveMiodPath, resolveUserDataPath } from './miod-app-paths'
+import { resolveMiodInstallRootAsync, resolveMiodPath, resolveUserDataPath } from './miod-app-paths'
 import {
   captureMioRootTraceAtEntry,
   desktopMioEntryTraceInput
@@ -29,8 +29,12 @@ export async function startMiod(options: MiodOptions = {}): Promise<MiodHandle> 
       { getPath: resolveMiodPath, getName: () => 'Mio' },
       userDataPath
     )
-    captureMioRootTraceAtEntry(roots, markers, desktopCreatedProfile ? userDataPath : undefined)
-    await initializeDesktopHelpers(resolveMiodInstallRoot(), userDataPath)
+    await captureMioRootTraceAtEntry(
+      roots,
+      markers,
+      desktopCreatedProfile ? userDataPath : undefined
+    )
+    await initializeDesktopHelpers(await resolveMiodInstallRootAsync(), userDataPath)
   }
   return startBackendCore({
     userDataPath,

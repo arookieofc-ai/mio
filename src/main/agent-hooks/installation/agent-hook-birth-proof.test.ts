@@ -242,7 +242,7 @@ it.skipIf(process.platform === 'win32')(
       XDG_CONFIG_HOME: join(scope, 'xdg-config'),
       XDG_DATA_HOME: join(scope, 'xdg-data')
     }
-    const rootTrace = readMioRootTrace(
+    const rootTrace = await readMioRootTrace(
       [userData, ...knownMioAccountRoots(home, env)],
       savedMioProfileMarkers(userData),
       true
@@ -520,7 +520,7 @@ it('repairs a queued durable Hermes home change after the held repair dispatched
   expect(hookDispatches.map((entry) => entry.hermesHome)).toEqual([join(dir, 'B'), value])
 })
 
-it('treats every Mio data root, inherited custom root, SQLite-only entry, and saved-profile marker as a trace', () => {
+it('treats every Mio data root, inherited custom root, SQLite-only entry, and saved-profile marker as a trace', async () => {
   const base = makeTempDir('mio-root-traces-')
   const traceFiles = [
     'user-data/mio-profile-index.json',
@@ -549,11 +549,11 @@ it('treats every Mio data root, inherited custom root, SQLite-only entry, and sa
   for (const file of traceFiles) {
     mkdirSync(join(base, dirname(file)), { recursive: true })
   }
-  expect(readMioRootTrace(roots, markers, true)).toBe('absent')
+  expect(await readMioRootTrace(roots, markers, true)).toBe('absent')
   for (const relPath of traceFiles) {
     const file = join(base, relPath)
     writeFileSync(file, '')
-    expect(readMioRootTrace(roots, markers, true), relPath).toBe('present')
+    expect(await readMioRootTrace(roots, markers, true), relPath).toBe('present')
     rmSync(file)
   }
 
@@ -564,10 +564,10 @@ it('treats every Mio data root, inherited custom root, SQLite-only entry, and sa
     join(base, 'override', 'home'),
     {}
   )
-  expect(readMioRootTrace(overrideRoots, overrideMarkers, true)).toBe('absent')
+  expect(await readMioRootTrace(overrideRoots, overrideMarkers, true)).toBe('absent')
   mkdirSync(join(appData, 'MioCustom'), { recursive: true })
   writeFileSync(join(appData, 'MioCustom', 'marker'), '')
-  expect(readMioRootTrace(overrideRoots, overrideMarkers, true)).toBe('present')
+  expect(await readMioRootTrace(overrideRoots, overrideMarkers, true)).toBe('present')
 
   const [winHome, winAppData] = [join(base, 'win', 'user'), join(base, 'win', 'appdata')]
   const winRoots = knownMioAccountRoots(
@@ -576,9 +576,9 @@ it('treats every Mio data root, inherited custom root, SQLite-only entry, and sa
     [winAppData],
     'win32'
   )
-  expect(readMioRootTrace(winRoots, [], false)).toBe('absent')
+  expect(await readMioRootTrace(winRoots, [], false)).toBe('absent')
   mkdirSync(join(winHome, 'AppData', 'Roaming', 'mio'), { recursive: true })
-  expect(readMioRootTrace(winRoots, [], false)).toBe('present')
+  expect(await readMioRootTrace(winRoots, [], false)).toBe('present')
 })
 
 it('uses the saved choice when setup closes first, and cannot replay a settled Chat decision', async () => {
