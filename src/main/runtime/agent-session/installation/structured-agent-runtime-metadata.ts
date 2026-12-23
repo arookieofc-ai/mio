@@ -1,4 +1,8 @@
 import { agentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { getSystemCodexHomePath } from '../../../codex/configuration/homes/codex-home-paths'
+import type { NamedAccountAttempt } from '../launch/structured-agent-account-route'
 import { applyStructuredCodexWorkspaceTrust } from '../../../agent-launch/trust/agent-workspace-trust-spawn'
 import { ACP_LAUNCH_SPECS } from '../../../acp/launch/acp-launch-registry'
 import type { AcpLaunchSpec } from '../../../acp/launch/acp-launch-contract'
@@ -151,12 +155,22 @@ async function resolveCodexAccountHomePath(
   request: StructuredAgentAccountHomeRequest,
   services: StructuredAgentAccountHomeServices
 ): Promise<string> {
-  const { launchEnv, purpose, workspacePath, location } = request
-  const codexHome = await resolveStructuredCodexAccountHomePath({
-    launchEnv,
-    resolveLaunchHome:
-      purpose === 'launch' ? services.prepareCodexLaunchHome : services.readCodexLaunchHome
-  })
+  const { launchEnv, purpose, workspacePath, location, account } = request
+  // A named account resolves its managed or system home rather than the current selection's;
+  // an account this host has no home for refuses rather than falling back to the selection.
+  const codexHome =
+    account === undefined
+      ? await resolveStructuredCodexAccountHomePath({
+          launchEnv,
+          resolveLaunchHome:
+            purpose === 'launch' ? services.prepareCodexLaunchHome : services.readCodexLaunchHome
+        })
+      : namedCodexAccountHome(account, launchEnv, services.hostSettings() as GlobalSettings)
+  if (!codexHome) {
+    throw agentSessionRefusalError('structured_agent_session_unsupported', {
+      reason: 'hostUnsupported'
+    })
+  }
   if (purpose === 'launch' && workspacePath) {
     await applyStructuredCodexWorkspaceTrust({
       workspacePath: await workspacePath(),
@@ -167,6 +181,21 @@ async function resolveCodexAccountHomePath(
     })
   }
   return codexHome
+}
+
+function namedCodexAccountHome(
+  account: NamedAccountAttempt,
+  launchEnv: NodeJS.ProcessEnv,
+  settings: GlobalSettings
+): string | null {
+  if (account.accountId === null) {
+    return launchEnv.CODEX_HOME?.trim() || getSystemCodexHomePath()
+  }
+  return (
+    (settings.codexManagedAccounts ?? []).find(
+      (managed) => managed.id === account.accountId && managed.managedHomeRuntime !== 'wsl'
+    )?.managedHomePath ?? null
+  )
 }
 
 // One roster supplies both metadata readers and the host's synchronous adapter factories.
@@ -198,13 +227,14 @@ export const STRUCTURED_AGENT_RUNTIME_CATALOG: readonly StructuredAgentRuntimeCa
       supportsLocation: supportsClaudeStructuredLocation,
       // Without a router a launch keeps the record's home (resolveClaudeStructuredLaunchHome).
       launchFollowsSelection: () => getClaudeProfileRouter() !== undefined,
-      resolveAccountHome: async ({ launchEnv, location, purpose }, services) =>
+      resolveAccountHome: async ({ launchEnv, location, purpose, account }, services) =>
         agentSessionAccountHome(
           CLAUDE_STRUCTURED_AGENT,
           await resolveStructuredClaudeAccountHomePath({
             launchEnv,
             wslDistro: location?.wslDistro ?? null,
             ...(purpose === 'launch' || purpose === 'identity' ? { purpose: 'identity' } : {}),
+            ...(account !== undefined ? { account } : {}),
             getClaudeConfigDirectory: services.getClaudeConfigDirectory
           })
         )

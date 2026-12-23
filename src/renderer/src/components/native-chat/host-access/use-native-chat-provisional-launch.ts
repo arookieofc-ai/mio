@@ -1,6 +1,10 @@
 import { restorePersistedStructuredLaunchState } from '@/lib/agent-session/launch/structured-agent-session-launch-reload'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { getStructuredAgentSessionLaunchSelection } from '../../../lib/agent-session/launch/structured-agent-session-launch-options'
+import {
+  getStructuredAgentSessionLaunchAccount,
+  getStructuredAgentSessionLaunchSelection
+} from '../../../lib/agent-session/launch/structured-agent-session-launch-options'
+import type { AgentSessionAccountSelection } from '../../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import {
   useStructuredAgentSessionLaunchFailure,
   useStructuredAgentSessionLaunchLifecycle
@@ -32,6 +36,8 @@ export type StructuredAgentSessionLaunchView = {
   worktree?: string
   /** Its paired server has not said what create seeds yet; picks wait for it. */
   seedPending?: true
+  /** Per-chat Claude account chosen before create; carried when the host advertises create support. */
+  account?: AgentSessionAccountSelection
 }
 
 function useLaunchView(
@@ -62,6 +68,11 @@ function useLaunchView(
     }
   }, [sessionId])
   const selection = useSyncExternalStore(owner.subscribe, owner.read, () => null)
+  const account = useSyncExternalStore(
+    useCallback((notify: () => void) => subscribeStructuredAgentLaunchStatus(() => notify()), []),
+    () => getStructuredAgentSessionLaunchAccount(sessionId),
+    () => undefined
+  )
   const [intent, setIntent] = useState<{
     sessionId: string
     kind: StructuredAgentSessionLaunchView['kind'] | null
@@ -88,10 +99,11 @@ function useLaunchView(
             ...(selection?.seed ? { seedOptions: selection.seed } : {}),
             ...(seedPending ? { seedPending: true as const } : {}),
             ...(selection?.explicit ? { explicitOptions: selection.explicit } : {}),
+            ...(account !== undefined ? { account } : {}),
             ...(worktreeId ? { worktree: toRuntimeWorktreeSelector(worktreeId) } : {})
           }
         : undefined,
-    [intent.kind, selection?.seed, selection?.explicit, seedPending, worktreeId]
+    [intent.kind, selection?.seed, selection?.explicit, seedPending, worktreeId, account]
   )
 }
 

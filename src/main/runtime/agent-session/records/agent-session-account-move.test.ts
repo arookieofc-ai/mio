@@ -138,5 +138,6 @@ it('commits moves only against the released proof and carries them across reatta
     now: NOW
   })
   expect(proved.pendingAccountMove).toBeUndefined()
+  expect(proved.selectedAccountId).toBeNull()
   expect(proved.launchedAccount?.accountId).toBeUndefined()
 })

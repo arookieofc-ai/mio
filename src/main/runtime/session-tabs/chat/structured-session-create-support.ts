@@ -30,6 +30,7 @@ import { ensureStructuredAgentSessionHostUnlessRefused } from '../../agent-sessi
 import { getProfileUserDataPath } from '../../../mio-profiles/profile-storage-paths'
 import { isFloatingWorkspaceSelector } from '../../../../shared/workspace/identity/floating-workspace-worktree'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { refuseUnsupportedNamedAccountCreate } from '../../agent-session/launch/structured-agent-named-account-create'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { StructuredAgentCreateSupportReply } from '../../../../shared/agent-session/lifecycle/operations/structured-agent-create-support-reply'
 import type { AgentCliInstallationProblem } from '../../../../shared/agent-launch/catalog/agent-cli-installation-problem'
@@ -111,42 +112,35 @@ export abstract class MioRuntimeWithGetStructuredAgentSessionCreateSupport exten
       ? await chatWorkingDirectory(await this.resolveRuntimeFileTarget(input.worktree))
       : undefined
     // A fork runs where its source runs, and an adopted conversation where it was saved.
-    const resolved = input.forkFrom
-      ? await resolveStructuredAgentSessionForkIntent({
-          ...input,
-          forkFrom: input.forkFrom,
-          host: getStructuredAgentSessionHost(),
-          location: await this.resolveStructuredAgentSessionLocation(input.worktree)
-        })
-      : await this.resolveStructuredAgentSessionIntent(
-          { ...input, structuredAgentCliSourceEvidence },
-          this.structuredAgentAccountHomeResolver(
-            input.agent,
-            input.worktree,
-            'launch',
-            hostLaunchDirectory
-          )
-        )
+    if (input.forkFrom) {
+      const location = await this.resolveStructuredAgentSessionLocation(input.worktree)
+      // A fork keeps its source's home; a named account there is refused like every other shape
+      // that cannot honor it.
+      refuseUnsupportedNamedAccountCreate(input, location.wslDistro)
+      const resolved = await resolveStructuredAgentSessionForkIntent({
+        ...input,
+        forkFrom: input.forkFrom,
+        host: getStructuredAgentSessionHost(),
+        location
+      })
+      return !resolved.hostLaunchDirectory && hostLaunchDirectory
+        ? { ...resolved, hostLaunchDirectory }
+        : resolved
+    }
+    const resolved = await this.resolveStructuredAgentSessionIntent(
+      { ...input, structuredAgentCliSourceEvidence },
+      this.structuredAgentAccountHomeResolver(
+        input.agent,
+        input.worktree,
+        'launch',
+        hostLaunchDirectory,
+        undefined,
+        input.account
+      )
+    )
     return !resolved.hostLaunchDirectory && hostLaunchDirectory
       ? { ...resolved, hostLaunchDirectory }
       : resolved
-  }
-
-  /** Resolve catalog account home through the same host create-intent resolver when no session record exists. */
-  async resolveStructuredAgentAccountHome(
-    agent: StructuredAgentId,
-    purpose: 'read' | 'catalog' = 'read'
-  ): Promise<AgentSessionAccountHome> {
-    const resolveAccountHome = this.structuredAgentAccountHomeResolver(agent, '', purpose)
-    if (!resolveAccountHome) {
-      throw agentSessionRefusalError('structured_agent_session_unsupported', {
-        reason: 'hostUnsupported'
-      })
-    }
-    // A read, not a launch: only the account push is awaited, never a folder refresh.
-    await this.accounts.prepareHostAgentLaunch(null)
-    const launchEnv = this.structuredAgentLaunchEnv(agent, this.requireStore().getSettings())
-    return resolveAccountHome({ launchEnv, location: null })
   }
 
   protected async resolveStructuredAgentSessionIntent(
@@ -185,6 +179,9 @@ export abstract class MioRuntimeWithGetStructuredAgentSessionCreateSupport exten
       input.seedSource ?? 'configured'
     )
     const location = await this.resolveStructuredAgentSessionLocation(input.worktree)
+    // A named account honors Claude/Codex native-local creates only; everything else refuses
+    // rather than silently launching another login, and adoption already carries its own home.
+    refuseUnsupportedNamedAccountCreate(input, location.wslDistro)
     const definition = this.requireRegisteredStructuredAgent(input.agent)
     const host = getStructuredAgentSessionHost()
     const committedReplay = resolveCommittedStructuredAgentSessionAdoptionIntent({
@@ -240,6 +237,7 @@ export abstract class MioRuntimeWithGetStructuredAgentSessionCreateSupport exten
       provider: input.agent,
       agent: input.agent,
       accountHome: adoption ? adoption.accountHome : selectedAccountHome,
+      ...(input.account !== undefined ? { account: input.account } : {}),
       ...(options ? { options } : {}),
       ...(input.resumeFrom && adoption
         ? {

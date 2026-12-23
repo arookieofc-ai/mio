@@ -18,6 +18,7 @@ import type {
 import type { StructuredAgentContextUsage } from '../../../../../../shared/agent-session/conversation-context/structured-agent-session-context-usage'
 import type { NativeChatComposerErrorDetail } from '../controls/native-chat-composer-error-detail'
 import type { NativeChatSideChat } from '../../messages/actions/use-native-chat-side-chat'
+import type { NativeChatAccountPickerState } from '../../session/options/controls/use-native-chat-account-picker'
 
 export type NativeChatStructuredComposerTransport = {
   capturePresentation: CaptureStructuredAgentSessionPresentation
@@ -65,6 +66,8 @@ export type NativeChatStructuredComposerTransport = {
   sideChat?: NativeChatSideChat
   /** Present only where the host can read this chat's Codex account usage. */
   accountUsage?: { open: () => void }
+  /** Per-chat account choice for hosts and agents that support explicit account selection. */
+  accountPicker?: NativeChatAccountPickerState
   /** Present only where the host manages this agent's MCP servers; `/mcp` opens Mio's MCP tray. */
   mcpPanel?: NativeChatMcpTrayState & { agent: string; agentLabel: string }
   /** Present only where the host manages Mio `/loop` recurring prompts for this chat. */

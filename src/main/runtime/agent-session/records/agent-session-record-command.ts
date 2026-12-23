@@ -44,6 +44,8 @@ import {
 } from './agent-session-record-conversation-name'
 import {
   applyAccountMove,
+  applyAccountSelection,
+  type AccountSelectionCommand,
   reconcileAccountMove,
   type AccountMoveCommand
 } from './agent-session-account-move'
@@ -58,6 +60,7 @@ import {
 export type AgentSessionRecordCommand =
   | AgentSessionProviderSwitchCommand
   | AccountMoveCommand
+  | AccountSelectionCommand
   | { kind: 'name'; name: string | null; now: number }
   | { kind: 'user-name'; name: string; write: AgentSessionUserNameWrite; now: number }
   | {
@@ -153,6 +156,9 @@ export function applyAgentSessionRecordCommand(
       break
     case 'process':
       next = commitAgentSessionProcessIdentity({ ...command.args, record })
+      break
+    case 'account-selection':
+      next = applyAccountSelection(record, command)
       break
     case 'account-move':
       next = applyAccountMove(record, command)

@@ -20,6 +20,7 @@ import type {
   StructuredClaudeAccountHomeDeps,
   StructuredCodexAccountHomeDeps
 } from '../environment/structured-agent-account-home'
+import type { NamedAccountAttempt } from '../launch/structured-agent-account-route'
 
 /** What an agent's adapter is built from: the open store and the runtime around it. */
 export type StructuredAgentAdapterContext = {
@@ -53,6 +54,10 @@ export type StructuredAgentAccountHomeRequest = {
   workspacePath: (() => Promise<string>) | null
   /** The permission mode a new chat starts in, when it names one. */
   permissionMode?: string
+  /** A named account resolves its own home rather than the current selection's. */
+  account?: NamedAccountAttempt
+  /** A replayed start's pinned home; the resolved home must equal it or the launch refuses. */
+  accountFence?: AgentSessionAccountHome
 }
 
 /** What resolving an account may ask of the runtime around it. */

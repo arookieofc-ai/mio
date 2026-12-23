@@ -235,6 +235,7 @@ async function resolveForkSource(input: StructuredAgentSessionForkInput) {
         : structuredAgentSessionForkBoundary(currentSnapshot, current, throughItemId, capability)
       if (
         !agentSessionExecutionLocationsEqual(current.location, record.location) ||
+        current.selectedAccountId !== record.selectedAccountId ||
         currentBoundary?.retained !== selected.retained ||
         (capability === 'tip' &&
           (host.deps.store.admittedSendCount(record.sessionId) !== admissions ||

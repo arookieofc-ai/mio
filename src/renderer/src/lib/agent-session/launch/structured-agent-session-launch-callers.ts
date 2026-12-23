@@ -14,6 +14,7 @@ import type { ExecutionHostId } from '../../../../../shared/execution-host/execu
 import type { StructuredLaunchAttempt } from './structured-agent-session-launch-request'
 
 import type { StructuredAgentSessionCreateGate } from './structured-agent-session-launch-errors'
+import type { AgentSessionAccountSelection } from '../../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 
 export type StructuredAgentLaunchOptions = StructuredLaunchPromptOptions & {
   /** The user action this start serves; only a re-delivery of it joins its chat. */
@@ -35,6 +36,8 @@ export type StructuredAgentLaunchOptions = StructuredLaunchPromptOptions & {
   hostSeedOptions?: Readonly<Record<string, string>>
   /** Explicit encoded action input, captured durably before any asynchronous preparation. */
   launchOptions?: Readonly<Record<string, string>>
+  /** Explicit per-chat account choice for the new chat, never a host default. */
+  account?: AgentSessionAccountSelection
   /** Final admission of a source-bound action, immediately before its first create is sent. */
   beforeCreate?: () => boolean
   /** The create waits for this (a source that must stop before the chat writes). */

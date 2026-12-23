@@ -9,9 +9,12 @@ import {
   HOST_TEST_LOCATION,
   HOST_TEST_THREAD,
   hostTestAttachParams,
+  hostTestMessage,
   hostTestOperationId
 } from '../host/testing/structured-agent-session-host-test-data.test-fixture'
+import { attachParamsForRecord } from '../host/structured-agent-session-conversation-open'
 import { eventually } from '../host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
+import { agentSessionMessagePayload } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 
 const CLAUDE_ATTACH = {
   provider: 'claude',
@@ -129,6 +132,110 @@ it('refuses a named Claude start whose adapter cannot prove the account', async 
   }
 })
 
+it('refuses a params-declared account without a bound target proving it', async () => {
+  const rig = await createQueuedMessageTestRig({ restartable: true })
+  try {
+    const params = await stopAndReattach(rig, { account: { accountId: 'b' } })
+    const result = await rig.host.attach(QUEUED_RIG_CALLER, params)
+    expect(result).toMatchObject({
+      ok: false,
+      refusal: { details: { reason: 'accountSwitchInProgress' } }
+    })
+    expect(rig.starts).toHaveBeenCalledTimes(1)
+    expect(rig.store.requireWritableRecord(SESSION).lease.ownerProcess).toBeNull()
+  } finally {
+    await rig.dispose()
+  }
+})
+
+it('refuses a params-declared account the bound target does not name', async () => {
+  const rig = await createQueuedMessageTestRig({ restartable: true })
+  try {
+    const params = await stopAndReattach(rig, { account: { accountId: 'b' } })
+    const result = await rig.host.attach(QUEUED_RIG_CALLER, params, {
+      targetAccount: { accountId: 'c', current: () => true }
+    })
+    expect(result).toMatchObject({
+      ok: false,
+      refusal: { details: { reason: 'accountSwitchInProgress' } }
+    })
+    expect(rig.starts).toHaveBeenCalledTimes(1)
+  } finally {
+    await rig.dispose()
+  }
+})
+
+it('refuses a malformed declared account before reserving', async () => {
+  const rig = await createQueuedMessageTestRig({ restartable: true })
+  try {
+    const params = await stopAndReattach(rig, {
+      account: { accountId: 'x'.repeat(300) }
+    })
+    const result = await rig.host.attach(QUEUED_RIG_CALLER, params)
+    expect(result).toMatchObject({
+      ok: false,
+      refusal: { code: 'agent_session_operation_invalid' }
+    })
+    expect(rig.starts).toHaveBeenCalledTimes(1)
+  } finally {
+    await rig.dispose()
+  }
+})
+
+function sendWithAccount(
+  rig: Awaited<ReturnType<typeof createQueuedMessageTestRig>>,
+  account: { accountId: string | null },
+  fence: number
+) {
+  const body = hostTestMessage('move me')
+  const fields = { body: agentSessionMessagePayload(body), account }
+  const sent = rig.envelope(fields, 'agentSession.send', hostTestOperationId())
+  return rig.host.send(QUEUED_RIG_CALLER, {
+    envelope: { ...sent, expectedRuntimeFence: fence },
+    ...fields,
+    body,
+    userSend: true as const,
+    account
+  })
+}
+
+it('refuses a send that names an account while a child owns the chat', async () => {
+  const rig = await createQueuedMessageTestRig({ restartable: true })
+  try {
+    const { host } = rig
+    const { sessions } = host.collaboratorsForTests()
+    await eventually(() => expect(sessions.get(SESSION)?.child?.phase).toBe('ready'))
+    const result = await sendWithAccount(rig, { accountId: 'b' }, 1)
+    expect(result).toMatchObject({
+      ok: false,
+      refusal: { code: 'agent_session_ownership_unknown' }
+    })
+    expect(rig.store.requireWritableRecord(SESSION).pendingAccountMove).toBeUndefined()
+  } finally {
+    await rig.dispose()
+  }
+})
+
+it('refuses a send naming an account on a released chat with no proven one', async () => {
+  const rig = await createQueuedMessageTestRig({ restartable: true })
+  try {
+    const { host, store } = rig
+    const { sessions, lifetime } = host.collaboratorsForTests()
+    await eventually(() => expect(sessions.get(SESSION)?.child?.phase).toBe('ready'))
+    await host.serialize(SESSION, () =>
+      lifetime.stopAgent(SESSION, { cause: 'evict', resting: true })
+    )
+    const result = await sendWithAccount(rig, { accountId: 'b' }, 2)
+    expect(result).toMatchObject({
+      ok: false,
+      refusal: { code: 'agent_session_ownership_unknown' }
+    })
+    expect(store.requireWritableRecord(SESSION).pendingAccountMove).toBeUndefined()
+  } finally {
+    await rig.dispose()
+  }
+})
+
 it('refuses a replay that carries a named-account target', async () => {
   const rig = await createQueuedMessageTestRig({ restartable: true })
   try {
@@ -144,6 +251,66 @@ it('refuses a replay that carries a named-account target', async () => {
       refusal: { details: { reason: 'accountSwitchInProgress' } }
     })
     expect(rig.store.requireWritableRecord(SESSION).lease).toEqual(owner)
+  } finally {
+    await rig.dispose()
+  }
+})
+
+it.each(['work', null])(
+  'retains the explicit choice %s until the first launch without fabricating proof',
+  async (accountId) => {
+    const rig = await createQueuedMessageTestRig()
+    try {
+      const sessionId = 'fresh-account-session'
+      const params = hostTestAttachParams(null, {
+        envelope: {
+          sessionId,
+          clientOperationId: hostTestOperationId(),
+          expectedRuntimeFence: null,
+          payloadFingerprint: ''
+        },
+        location: { ...HOST_TEST_LOCATION, workspaceId: 'workspace-account' },
+        providerHandle: undefined,
+        account: { accountId }
+      })
+      const result = await rig.host.create(QUEUED_RIG_CALLER, params)
+      expect(result).toMatchObject({ ok: true })
+      const record = rig.store.requireWritableRecord(sessionId)
+      expect(record.launchedAccount).toBeUndefined()
+      expect(
+        attachParamsForRecord(record, {
+          clientOperationId: hostTestOperationId(),
+          expectedRuntimeFence: record.lease.runtimeFence
+        }).account
+      ).toEqual({ accountId })
+    } finally {
+      await rig.dispose()
+    }
+  }
+)
+
+it('refuses a create naming an account on a WSL host', async () => {
+  const rig = await createQueuedMessageTestRig({ restartable: true })
+  try {
+    const params = hostTestAttachParams(null, {
+      envelope: {
+        sessionId: 'session-beta',
+        clientOperationId: hostTestOperationId(),
+        expectedRuntimeFence: null,
+        payloadFingerprint: ''
+      },
+      location: { ...HOST_TEST_LOCATION, wslDistro: 'Ubuntu' },
+      providerHandle: undefined,
+      account: { accountId: 'b' }
+    })
+    const result = await rig.host.create(QUEUED_RIG_CALLER, params)
+    expect(result).toMatchObject({
+      ok: false,
+      refusal: {
+        code: 'structured_agent_session_unsupported',
+        details: { reason: 'hostUnsupported' }
+      }
+    })
   } finally {
     await rig.dispose()
   }

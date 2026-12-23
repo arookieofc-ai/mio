@@ -38,6 +38,7 @@ import type {
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { NativeChatLaunchPromptDelivery } from '../prompt/native-chat-launch-prompt-delivery'
 import type { StructuredAgentLaunchOptions } from '../structured-agent-session-launch-callers'
+import type { AgentSessionAccountSelection } from '../../../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 
 export type AgentLaunchSurface = 'chat' | 'terminal'
 
@@ -53,6 +54,7 @@ export type AgentSessionLaunchRequest = AgentLaunchRouteArgs & {
   /** Options this launch asks for over the saved chat defaults, e.g. an action's model. */
   launchOptions?: Readonly<Record<string, string>>
   chatLaunchOptions?: Readonly<Record<string, string>>
+  account?: AgentSessionAccountSelection
 }
 
 /** Carry the decided route and delivery fields in memory so post-create launches and same-session retries reuse them without re-resolving. */
@@ -75,6 +77,7 @@ export type AgentSessionLaunchVerdict = Pick<
   draftFromScope?: string
   launchOptions?: Readonly<Record<string, string>>
   chatLaunchOptions?: Readonly<Record<string, string>>
+  account?: AgentSessionAccountSelection
 }
 
 export type AgentSessionStructuredFeasibilityRequest = AgentLaunchRouteArgs & {
@@ -119,7 +122,8 @@ function structuredLaunchOptions(verdict: AgentSessionLaunchVerdict): Structured
     ...(verdict.executionHostId ? { executionHostId: verdict.executionHostId } : {}),
     ...(verdict.chatLaunchOptions !== undefined || verdict.launchOptions !== undefined
       ? { launchOptions: verdict.chatLaunchOptions ?? verdict.launchOptions }
-      : {})
+      : {}),
+    ...(verdict.account !== undefined ? { account: verdict.account } : {})
   }
 }
 
@@ -166,7 +170,8 @@ export function adoptAgentSessionLaunchVerdict(
     ...(verdict.launchOptions !== undefined ? { launchOptions: { ...verdict.launchOptions } } : {}),
     ...(verdict.chatLaunchOptions !== undefined
       ? { chatLaunchOptions: { ...verdict.chatLaunchOptions } }
-      : {})
+      : {}),
+    ...(verdict.account !== undefined ? { account: { ...verdict.account } } : {})
   }
   return {
     ...verdict,
@@ -313,6 +318,7 @@ export function planAgentSessionLaunch(
     ...(request.launchOptions ? { launchOptions: request.launchOptions } : {}),
     ...(request.chatLaunchOptions !== undefined
       ? { chatLaunchOptions: request.chatLaunchOptions }
-      : {})
+      : {}),
+    ...(request.account !== undefined && !request.forkFrom ? { account: request.account } : {})
   })
 }

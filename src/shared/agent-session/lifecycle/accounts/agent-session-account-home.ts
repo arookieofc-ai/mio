@@ -97,6 +97,26 @@ export type AgentSessionLaunchedAccount = {
 
 const MAX_LAUNCHED_ACCOUNT_ID_CHARS = 200
 
+/** Canonical saved account ID: trimmed, non-empty, no NUL, at most 200 chars; `null` is System default. */
+export function canonicalAgentSessionAccountId(accountId: unknown): string | null | undefined {
+  if (accountId === null) {
+    return null
+  }
+  if (typeof accountId !== 'string') {
+    return undefined
+  }
+  const trimmed = accountId.trim()
+  if (
+    trimmed === '' ||
+    trimmed.length > MAX_LAUNCHED_ACCOUNT_ID_CHARS ||
+    trimmed !== accountId ||
+    trimmed.includes('\0')
+  ) {
+    return undefined
+  }
+  return trimmed
+}
+
 export function isOptionalAgentSessionLaunchedAccount(
   value: unknown
 ): value is AgentSessionLaunchedAccount | undefined {

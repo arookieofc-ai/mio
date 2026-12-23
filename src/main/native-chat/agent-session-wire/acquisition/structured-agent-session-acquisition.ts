@@ -77,13 +77,19 @@ export async function acquireOwner(
       throw launchAccountFencedError()
     }
     const target = input.targetAccount
+    // A named-account start launches only for a current target on this host whose adapter can prove
+    // the acquire landed on it; an attempt declared in the params without a bound target naming the
+    // same account has no proof at all.
+    const attemptAccount = input.params.account
     if (
-      target &&
-      ((record.provider !== 'claude' && record.provider !== 'codex') ||
-        !isNativeLocalLocation(record.location) ||
-        !validAccountId(target.accountId) ||
-        !input.adapter.supportsTargetAccount?.(record.provider) ||
-        !target.current())
+      (attemptAccount !== undefined &&
+        (target === undefined || target.accountId !== attemptAccount.accountId)) ||
+      (target !== undefined &&
+        ((record.provider !== 'claude' && record.provider !== 'codex') ||
+          !isNativeLocalLocation(record.location) ||
+          !validAccountId(target.accountId) ||
+          !input.adapter.supportsTargetAccount?.(record.provider) ||
+          !target.current()))
     ) {
       throw launchAccountFencedError()
     }
@@ -102,6 +108,7 @@ export async function acquireOwner(
     const progress = input.onStartupAttempt?.(attempt)
     const acquired = await input.adapter.acquire({
       ...attempt,
+      ...(attemptAccount ? { account: attemptAccount } : {}),
       ...(target ? { targetAccount: target } : {}),
       ...(input.recordPhase ? { recordPhase: input.recordPhase } : {}),
       onSpawned: async (process) => {

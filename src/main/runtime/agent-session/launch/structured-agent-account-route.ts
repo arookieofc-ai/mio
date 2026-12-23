@@ -10,6 +10,8 @@ import {
 
 export type StructuredLaunchRequest = {
   identity: AgentSessionJournalIdentity
+  /** The operation's named account, when its params declared one. */
+  account?: NamedAccountAttempt
   targetAccount?: TargetAccount
   accountFence?: AgentSessionRecord['accountHome']
   /** The reservation's token, which the seal hands the child. */
@@ -21,6 +23,9 @@ export type TargetAccount = {
   readonly accountId: string | null
   readonly current: () => boolean
 }
+
+/** The account a create/send/attach explicitly asks for; the launch honors it or refuses. */
+export type NamedAccountAttempt = { accountId: string | null }
 
 export type NamedCodexLaunch = {
   targetAccount: TargetAccount
@@ -38,7 +43,7 @@ export type AccountFacts = {
   hostPick?: { id: string | null; by: 'person' | 'automatic' }
   autoSwitch: boolean
   availability: ReadonlyMap<string | null, 'available' | 'removed' | 'unavailable'>
-  attempt?: { accountId: string | null }
+  attempt?: NamedAccountAttempt
 }
 
 export type StructuredAccountRoute =

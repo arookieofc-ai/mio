@@ -31,6 +31,8 @@ import {
 } from '../../../../../src/shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { AGENT_SESSION_STATUS_FEED_RUNTIME_CAPABILITY } from '../../../../../src/shared/agent-session/view/agent-session-attention-capabilities'
 import {
+  AGENT_SESSION_CREATE_ACCOUNT_SELECTION_RUNTIME_CAPABILITY,
+  AGENT_SESSION_SEND_ACCOUNT_SELECTION_RUNTIME_CAPABILITY,
   AGENT_SESSION_SEND_SELECTION_RUNTIME_CAPABILITY,
   AGENT_SESSION_SEND_OPTIONS_RUNTIME_CAPABILITY,
   AGENT_SESSION_SEND_SKILLS_RUNTIME_CAPABILITY,
@@ -68,6 +70,10 @@ export type StructuredAgentSessionHostSupport = {
   quietRepeatedStop: boolean
   /** A send may carry the model and effort its turn runs on. */
   sendSelection?: boolean
+  /** A send may carry an explicit per-chat saved account. */
+  sendAccount?: boolean
+  /** A create may carry an explicit per-chat saved account. */
+  createAccount?: boolean
   sendOptions: boolean
   /** Older hosts refuse a send body carrying picked skill paths. */
   sendSkills?: boolean
@@ -132,6 +138,8 @@ export function structuredAgentSessionHostSupport(
     statusFeed: capabilities.includes(AGENT_SESSION_STATUS_FEED_RUNTIME_CAPABILITY),
     quietRepeatedStop: capabilities.includes(AGENT_SESSION_REPEATED_STOP_RUNTIME_CAPABILITY),
     sendSelection: capabilities.includes(AGENT_SESSION_SEND_SELECTION_RUNTIME_CAPABILITY),
+    sendAccount: capabilities.includes(AGENT_SESSION_SEND_ACCOUNT_SELECTION_RUNTIME_CAPABILITY),
+    createAccount: capabilities.includes(AGENT_SESSION_CREATE_ACCOUNT_SELECTION_RUNTIME_CAPABILITY),
     sendOptions: capabilities.includes(AGENT_SESSION_SEND_OPTIONS_RUNTIME_CAPABILITY),
     sendSkills: capabilities.includes(AGENT_SESSION_SEND_SKILLS_RUNTIME_CAPABILITY),
     discoverWorkspaceSkills: capabilities.includes(SKILL_DISCOVER_WORKSPACE_CAPABILITY),

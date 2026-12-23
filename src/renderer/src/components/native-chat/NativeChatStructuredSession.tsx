@@ -194,6 +194,7 @@ export function NativeChatStructuredSession(input: Omit<NativeChatStructuredView
     transportEnabled: provisionalLaunch.transportEnabled,
     worktreeId: ownerWorktreeId ?? undefined,
     optionPickerRequest,
+    ...(provisionalLaunch.launch ? { launch: provisionalLaunch.launch } : {}),
     setOptionPickerRequest,
     onError: errorState.reportComposerError,
     reveal: submits,

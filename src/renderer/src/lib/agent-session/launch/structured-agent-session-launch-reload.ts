@@ -48,6 +48,13 @@ export function restorePersistedStructuredLaunchState(
       ...(record.firstMessage ? { firstMessage: record.firstMessage } : {}),
       ...(record.optionsMode ? { optionsMode: record.optionsMode } : {}),
       ...(record.options ? { options: record.options } : {}),
+      ...(record.account !== undefined && !record.forkFrom ? { account: record.account } : {}),
+      ...(record.sendAccountSupport === undefined
+        ? {}
+        : { sendAccountSupport: record.sendAccountSupport }),
+      ...(record.createAccountSupport === undefined
+        ? {}
+        : { createAccountSupport: record.createAccountSupport }),
       ...(record.explicitLaunchOptions
         ? { explicitLaunchOptions: record.explicitLaunchOptions }
         : {}),
@@ -100,7 +107,8 @@ export function restorePersistedStructuredLaunchState(
           queuedAt: Date.now(),
           phase: 'unconfirmed',
           issued: true,
-          ...(record.options ? { options: record.options } : {})
+          ...(record.options ? { options: record.options } : {}),
+          ...(record.account !== undefined ? { account: record.account } : {})
         },
         ...getStructuredAgentSessionPendingSends(sessionId)
       ]

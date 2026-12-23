@@ -1,7 +1,11 @@
+import { agentSessionNeverStarted } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { isNativeLocalLocation } from '../../../../shared/execution-host/execution-host'
 import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
-import { isOptionalAgentSessionLaunchedAccount } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import {
+  canonicalAgentSessionAccountId,
+  isOptionalAgentSessionLaunchedAccount
+} from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentSessionRecordStore } from './agent-session-record-store'
 
 type Move = NonNullable<AgentSessionRecord['pendingAccountMove']>
@@ -11,10 +15,7 @@ type Segment = Pick<
 >
 
 export function validAccountId(id: unknown): id is string | null {
-  return (
-    id === null ||
-    (typeof id === 'string' && id.trim() !== '' && id.length <= 200 && !id.includes('\u0000'))
-  )
+  return canonicalAgentSessionAccountId(id) !== undefined
 }
 
 export function provenAccountId(record: Segment): string | null | undefined {
@@ -49,6 +50,43 @@ export function pendingAccountMove(record: Segment): Move | undefined {
     provenAccountId(record) !== undefined
     ? move
     : undefined
+}
+
+export type AccountSelectionCommand = {
+  kind: 'account-selection'
+  provider: AgentSessionRecord['provider']
+  runtimeFence: number
+  expected: string | null | undefined
+  destination: string | null | undefined
+  liveAccount: string | null | undefined
+}
+
+export function applyAccountSelection(
+  record: AgentSessionRecord,
+  command: AccountSelectionCommand
+): AgentSessionRecord {
+  const allowed =
+    command.liveAccount === undefined
+      ? agentSessionNeverStarted(record)
+      : record.lease.claimStatus === 'live' &&
+        record.launchedAccount?.fence === command.runtimeFence &&
+        provenAccountId(record) === command.liveAccount
+  if (
+    !allowed ||
+    record.provider !== command.provider ||
+    (record.provider !== 'claude' && record.provider !== 'codex') ||
+    !isNativeLocalLocation(record.location) ||
+    record.lease.runtimeFence !== command.runtimeFence ||
+    record.selectedAccountId !== command.expected ||
+    record.pendingAccountMove !== undefined ||
+    (command.destination !== undefined && !validAccountId(command.destination))
+  ) {
+    throw agentSessionRefusalError('agent_session_ownership_unknown', { reason: 'leaseMoved' })
+  }
+  const { selectedAccountId: _previous, ...rest } = record
+  return command.destination === undefined
+    ? rest
+    : { ...rest, selectedAccountId: command.destination }
 }
 
 export type AccountMoveCommand = {
@@ -133,5 +171,5 @@ export function reconcileAccountMove(
     return { ...proved, pendingAccountMove: { ...move, launchFence: proved.launchedAccount.fence } }
   }
   const { pendingAccountMove: _consumed, ...rest } = proved
-  return rest
+  return { ...rest, selectedAccountId: move.accountId }
 }

@@ -1,8 +1,9 @@
 import { readForkMarker, withForkMarker } from '../publication/history/agent-session-fork-marker'
-import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { launchAccountFencedError } from '../providers/structured-agent-session-adapter-errors'
 import type { TargetAccount } from '../../../runtime/agent-session/launch/structured-agent-account-route'
+import { provenAccountId } from '../../../runtime/agent-session/records/agent-session-account-move'
 import {
+  attachFlowUnsupported,
   settlePostAcquisitionAttachFailure,
   settleUnsupportedReservation
 } from './structured-agent-session-attach-failure'
@@ -30,10 +31,7 @@ import {
   type AttachedJournal
 } from './structured-agent-session-attach'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
-import {
-  adapterSupportsCreateIfDeclared,
-  hostCanStartRecord
-} from '../providers/structured-agent-session-provider-support'
+import { attachFlowHostSupports } from '../providers/structured-agent-session-provider-support'
 import type { StructuredAgentRegistry } from '../providers/structured-agent-registry'
 import type { StructuredAgentSessionEventSink } from '../journal-ingress/structured-agent-session-event-sink'
 import { resolveAgentSessionReplayOutcome } from '../operations/structured-agent-session-replay-outcome'
@@ -119,28 +117,14 @@ export async function performAttach(
   input: AttachFlowInput
 ): Promise<AgentSessionMutationResult<AgentSessionAttachResult>> {
   const { params, store } = input
-  const unsupported = (): AgentSessionMutationResult<AgentSessionAttachResult> => ({
-    ok: false,
-    refusal: refuse(
-      'structured_agent_session_unsupported',
-      { reason: 'hostUnsupported' },
-      'This execution host cannot create the requested structured agent session.'
-    )
-  })
   const sessionId = params.envelope.sessionId
   const admitted = admitAttachOrRefuse(params)
   if (!admitted.ok) {
     return admitted
   }
-  // All starts validate agent storage identity; unsupported records remain readable.
-  const supported = (record: AgentSessionRecord | null) =>
-    record === null
-      ? input.agents.definition(params.agent) !== null &&
-        adapterSupportsCreateIfDeclared(input.adapter, params.location, params.agent)
-      : hostCanStartRecord(input, record)
   // Ensure/recovery bypass create intent, so recheck before effects.
-  if (!supported(store.getRecord(sessionId))) {
-    return unsupported()
+  if (!attachFlowHostSupports(input, params, store.getRecord(sessionId))) {
+    return attachFlowUnsupported()
   }
 
   const lock = input.lock ?? heldStructuredAgentSessionAttachLock(input.acquireSignal)
@@ -181,13 +165,14 @@ export async function performAttach(
       )
       record = reserved.record
       replayed = reserved.disposition === 'replayed'
-      const fenced = input.targetAccount || input.accountFence
+      const namedAttempt = input.targetAccount !== undefined || params.account !== undefined
+      const fenced = namedAttempt || input.accountFence
       if (fenced && (replayed || reserved.disposition === 'retry-reservation')) {
         throw launchAccountFencedError()
       }
       // Recheck support after reservation; settle pending reservations invalidated by drift.
       reservedRecord = record
-      if (!supported(record)) {
+      if (!attachFlowHostSupports(input, params, record)) {
         if (
           record.lease.claimStatus === 'reserved' &&
           record.lease.handoffStage === 'new-owner-proving' &&
@@ -196,7 +181,7 @@ export async function performAttach(
           unsupportedReservationSettlementAttempted = true
           await settleUnsupportedReservation(input, record)
         }
-        return unsupported()
+        return attachFlowUnsupported()
       }
       if (
         replayed &&
@@ -213,7 +198,11 @@ export async function performAttach(
         }
       }
       if (agentSessionLeaseAdmitsWriter(record.lease)) {
-        // Keep the existing live owner.
+        // A kept child already runs on its account: an attempt naming another is not honored.
+        const attemptId = (params.account ?? input.targetAccount)?.accountId
+        if (attemptId !== undefined && provenAccountId(record) !== attemptId) {
+          throw launchAccountFencedError()
+        }
       } else if (replayed && reserved.operationRow.outcome.status === 'succeeded') {
         // Successful creates replay at rest after their child ends; next send starts another.
         owner = 'none'

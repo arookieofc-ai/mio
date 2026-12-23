@@ -93,6 +93,7 @@ export async function prepareStructuredAgentSessionFork(
   return {
     envelope: input.envelope,
     fork: {
+      selectedAccountId: record.selectedAccountId,
       sessionId: record.sessionId,
       itemId: throughItemId,
       revalidate: async () => {

@@ -21,6 +21,8 @@ import { NativeChatAttachButton } from './NativeChatAttachButton'
 import { NativeChatDictationButton } from './NativeChatDictationButton'
 import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRing'
 import { NativeChatPromptLibraryPopover } from '../prompt-library/NativeChatPromptLibraryPopover'
+import { NativeChatAccountPicker } from '../../session/options/controls/NativeChatAccountPicker'
+import { useNativeChatAccountPickerState } from '../../session/options/controls/native-chat-account-picker-context'
 
 export type NativeChatComposerActionsProps = NativeChatComposerControlProps & {
   promptLibraryDisabled?: boolean
@@ -72,6 +74,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
 }: NativeChatComposerActionsProps): React.JSX.Element {
   const t = useTranslate()
   useUiLanguageRevision()
+  const accountPicker = useNativeChatAccountPickerState()
   const room = useContext(NativeChatRoomContext)
   const roomReplies = room?.replies
   const mode = useNativeChatPlanMode({
@@ -232,6 +235,9 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       : [])
   ]
   const right: NativeChatComposerControl[] = [
+    ...(accountPicker && !editSession
+      ? [{ id: 'account', content: <NativeChatAccountPicker state={accountPicker} /> }]
+      : []),
     {
       id: 'model',
       content: (

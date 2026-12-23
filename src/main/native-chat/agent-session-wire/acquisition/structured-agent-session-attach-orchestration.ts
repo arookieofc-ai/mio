@@ -38,6 +38,7 @@ import {
   heldStructuredAgentSessionAttachLock,
   type StructuredAgentSessionAttachLock
 } from './structured-agent-session-attach-lock'
+import { boundAttachTargetAccount } from './structured-agent-session-declared-target-account'
 
 import {
   type AgentSessionCreatePhaseRecorder,
@@ -148,7 +149,6 @@ async function runAttachUnderAbort(
   lock: StructuredAgentSessionAttachLock
 ): Promise<AgentSessionMutationResult<AgentSessionAttachResult>> {
   const sessionId = params.envelope.sessionId
-  const recordPhase = options.recordPhase
   const telemetryCaller = await readAttachTelemetryCaller(context, sessionId, options, lock)
   const prepared = await prepareStructuredAgentSessionAttach(context, params, options, lock)
   if (!prepared.ok) {
@@ -212,7 +212,7 @@ async function runAttachUnderAbort(
       telemetryCaller: () => telemetryCaller,
       params,
       now: () => context.now(),
-      recordPhase,
+      recordPhase: options.recordPhase,
       acquireSignal: lock.signal,
       lock,
       ...(options.startupAttemptId ? { startupAttemptId: options.startupAttemptId } : {}),
@@ -225,8 +225,8 @@ async function runAttachUnderAbort(
         return context.runtimeState.startupAttempts.track(sessionId, startup)
       },
       ...(options.startupOptions ? { startupOptions: options.startupOptions } : {}),
-      ...(options.targetAccount ? { targetAccount: options.targetAccount } : {}),
       ...(options.accountFence ? { accountFence: options.accountFence } : {}),
+      targetAccount: boundAttachTargetAccount(context, sessionId, params, options),
       launchPermissionMode: structuredAgentSessionAttachPermission(context, options, lock),
       assertNoTerminalWriter: async (record) => {
         await lock.wait(Promise.resolve(context.deps.assertNoTerminalWriter?.(record)))

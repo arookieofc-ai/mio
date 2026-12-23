@@ -28,6 +28,7 @@ import { noteStructuredAgentSessionFence } from './structured-agent-session-send
 import { recoverLegacyStructuredAgentSessionOutbox } from './structured-agent-session-legacy-outbox'
 import { pendingSendsOutsideQueuedCards } from '../../../queue/structured-agent-session-sending-queued-cards'
 import { useNativeChatPaneLifetimeEffect } from '../../../pane/ownership/native-chat-pane-lifetime'
+import { getNativeChatAccountSelection } from '../../options/controls/native-chat-account-selection-store'
 
 /** The open chat's view of its sends: they live in the sender, which works without this view. */
 export function useStructuredAgentSessionSends(args: {
@@ -118,6 +119,7 @@ export function useStructuredAgentSessionSends(args: {
       }
       const delivery = structuredAgentSessionQueueRequest(queue, request?.alternate)
       const captured = sendSelection?.() ?? { options: sendOptions?.() }
+      const account = getNativeChatAccountSelection(sessionId)
       const sent = sendStructuredAgentSessionMessage({
         sessionId,
         target,
@@ -131,6 +133,7 @@ export function useStructuredAgentSessionSends(args: {
           : {}),
         ...(delivery ? { delivery } : {}),
         ...captured,
+        ...(account !== undefined ? { account } : {}),
         ...(takesSkills && request?.skills?.length ? { skills: request.skills } : {}),
         ...(stopping ? { sentWhileStopping: true as const } : {})
       })
