@@ -3,7 +3,7 @@ import type {
   BridgeRpcClientOptions
 } from './client-state/bridge-rpc-client-contract'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
-import { emitPageAppInactive } from './page-lifecycle/bridge-app-inactive'
+import { emitPageAppInactive, hasPendingInactiveWork } from './page-lifecycle/bridge-app-inactive'
 import { createPageSwapSafety } from './page-lifecycle/page-swap-safety'
 import type { SendRequestOptions } from '../../transport/rpc/unvalidated-rpc-request-port'
 import type { ConnectionState } from '../../transport/connection/connection-state'
@@ -168,7 +168,7 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
         sent !== null &&
         swapSafety !== null &&
         swapSafety.answer(
-          sent.some((id) => requests.has(id)),
+          sent.some((id) => requests.has(id)) || hasPendingInactiveWork(),
           reloading ? () => notifications.notifySwapSafe(false, round) : null
         )
       notifications.notifySwapSafe(safe, round)
@@ -308,12 +308,12 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     notifyNavigate: notifications.notifyNavigate,
     notifyNavigateBack: notifications.notifyNavigateBack,
     notifyExternalLink: notifications.notifyExternalLink,
-    callNativeVerb: (verb, params) => {
+    callNativeVerb: (verb, params, signal) => {
       // Validate the typed verb at runtime too; widened callers must not turn this into an untracked raw desktop RPC port.
       if (!isBridgeNativeMethod(verb)) {
         return Promise.reject(new BridgeClientNotNativeVerbError(verb))
       }
-      return sendRequest(verb, params).then((reply) => {
+      return sendRequest(verb, params, signal ? { signal } : undefined).then((reply) => {
         // Native refusals reject as error frames and never forward to desktop, so the return has no RpcFailure arm.
         if (!reply.ok) {
           throw new Error(reply.error.message)
