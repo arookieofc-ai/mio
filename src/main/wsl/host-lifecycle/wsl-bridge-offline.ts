@@ -18,7 +18,9 @@ import {
   LOCAL_EXECUTION_HOST_ID
 } from '../../../shared/execution-host/execution-host'
 
-import type { Store } from '../../persistence/loading-store/store'
+import type { Repo } from '../../../shared/repository/repo-types'
+import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
+import type { ProjectGroup } from '../../../shared/project/groups/project-group-types'
 import { resolveFolderWorkspaceRowHost } from '../../../shared/folder-workspaces/folder-workspace-execution-host'
 import { wslBridgeOffline } from './wsl-bridge-offline-policy'
 
@@ -39,10 +41,12 @@ export function setWslBridgeOfflineProjectRoots(
 }
 
 /** The saved rows the offline state reads its roots from; an SSH or host row is never local. */
-type WslBridgeOfflineCatalog = Pick<
-  Store,
-  'getRepos' | 'getFolderWorkspaces' | 'getProjectGroups' | 'getAllWorktreeMeta'
->
+type WslBridgeOfflineCatalog = {
+  getRepos: () => Repo[]
+  getFolderWorkspaces: () => FolderWorkspace[]
+  getProjectGroups: () => ProjectGroup[]
+  getAllWorktreeMeta: () => Readonly<Record<string, unknown>>
+}
 
 /** A covered folder; `driveProject` marks a Windows-drive project's worktree inside a distro. */
 export type WslBridgeOfflineRoot = string | { path: string; driveProject: true }
