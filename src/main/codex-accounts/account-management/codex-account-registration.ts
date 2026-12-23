@@ -89,7 +89,7 @@ export class CodexAccountRegistration {
         updatedAt: now,
         lastAuthenticatedAt: now
       }
-      if (!importSource) {
+      if (!importSource && !input.preserveSelection) {
         return await this.publishAccount(account)
       }
       selection.saveSettings({

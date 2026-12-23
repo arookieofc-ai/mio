@@ -1,13 +1,26 @@
 import {
   ApiProviderGetParams,
+  ApiProviderModelsParams,
   ApiProviderSaveParams,
   MagpieApiProviderImportParams,
   MagpieCodexAccountImportParams
 } from '../../../../../shared/rpc-contract/accounts/accounts-params'
 import { agentModelCatalogStore } from '../../../../native-chat/agent-model-catalog/agent-model-catalog-store'
 import { defineMethod } from '../../core'
+import { getMainHttpClient } from '../../../../network/http-client'
+import { requestWslProviderModels } from '../../../../providers/accounts/managed-api-provider'
+import { requestProviderModels } from '../../../../providers/accounts/provider-model-request'
 
 export const API_PROVIDER_METHODS = [
+  defineMethod({
+    name: 'accounts.apiProviderModels',
+    permission: 'accounts-admin',
+    params: ApiProviderModelsParams,
+    handler: async ({ target, request }) =>
+      target.runtime === 'wsl'
+        ? requestWslProviderModels(target.wslDistro, request)
+        : requestProviderModels(request, (url, init) => getMainHttpClient().fetch(url, init))
+  }),
   defineMethod({
     name: 'accounts.apiProviderGet',
     permission: 'accounts-admin',
@@ -31,7 +44,9 @@ export const API_PROVIDER_METHODS = [
     params: MagpieApiProviderImportParams,
     handler: async (params, { runtime }) => {
       const result = await runtime.importMagpieApiProviders(params)
-      agentModelCatalogStore.expireAgent(params.provider)
+      if (result.imported) {
+        agentModelCatalogStore.expireAgent(params.provider)
+      }
       return result
     }
   }),

@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { writeSecureFile } from '../../shared/secure-storage/secure-file'
 import type {
+  ManagedDataAccountProvider,
   ManagedDataAccountsState,
   ManagedDataAccountSummary
 } from '../../shared/agent-accounts/managed-account-types'
@@ -41,15 +42,68 @@ export function isMissingManagedDataAccountPathError(error: unknown): boolean {
   )
 }
 
-export function writeManagedDataAccountsState(
-  path: string,
-  state: ManagedDataAccountsState
-): ManagedDataAccountsState {
-  const checked = managedDataAccountsStateSchema.parse(state)
-  if (!writeSecureFile(path, JSON.stringify(checked), { durable: true })) {
-    throw new Error('Could not restrict account metadata permissions.')
+export class ManagedAccountNotFoundError extends Error {}
+
+export class ManagedDataAccountStateFile {
+  constructor(
+    private readonly root: string,
+    private readonly assertOwned: (path: string) => void,
+    private readonly readContents: (path: string) => string
+  ) {}
+
+  requireAccount(
+    provider: ManagedDataAccountProvider,
+    id: string,
+    state = this.read(provider)
+  ): { account: ManagedDataAccountSummary; directory: string } {
+    const account = state.accounts.find((entry) => entry.id.toLowerCase() === id.toLowerCase())
+    if (!account) {
+      throw new ManagedAccountNotFoundError('Managed account not found.')
+    }
+    const directory = join(this.root, provider, account.id.toLowerCase())
+    this.assertOwned(directory)
+    return { account, directory }
   }
-  return checked
+
+  requireOpenCodeProvider(accountId: string, state = this.read('opencode')) {
+    const entry = this.requireAccount('opencode', accountId, state)
+    if (!entry.account.openCodeProvider) {
+      throw new Error('This OpenCode account uses its original login.')
+    }
+    return entry
+  }
+
+  read(provider: ManagedDataAccountProvider): ManagedDataAccountsState {
+    const path = join(this.root, provider, 'accounts.json')
+    try {
+      this.assertOwned(path)
+      return managedDataAccountsStateSchema.parse(JSON.parse(this.readContents(path)))
+    } catch (error) {
+      if (isMissingManagedDataAccountPathError(error)) {
+        return { accounts: [], activeAccountId: null }
+      }
+      throw error
+    }
+  }
+
+  write(
+    provider: ManagedDataAccountProvider,
+    state: ManagedDataAccountsState
+  ): ManagedDataAccountsState {
+    const path = join(this.root, provider, 'accounts.json')
+    try {
+      this.assertOwned(path)
+    } catch (error) {
+      if (!isMissingManagedDataAccountPathError(error)) {
+        throw error
+      }
+    }
+    const checked = managedDataAccountsStateSchema.parse(state)
+    if (!writeSecureFile(path, JSON.stringify(checked), { durable: true })) {
+      throw new Error('Could not restrict account metadata permissions.')
+    }
+    return checked
+  }
 }
 
 type AccountCredentials = Omit<ManagedDataAccountSummary, 'id' | 'label' | 'createdAt'>

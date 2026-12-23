@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
-import { ApiProvider, OpenCodeProviderSaveParams } from './opencode-provider-params'
+import {
+  ApiProvider,
+  OpenCodeProviderSaveParams,
+  ProviderModelRequest
+} from './opencode-provider-params'
+import { MagpieSelection } from './magpie-account-import'
 
 export {
   ApiProvider,
@@ -57,6 +62,10 @@ const ConcreteAccountTarget = lazyZodSchema(() =>
 
 export const CodexResetTarget = ConcreteAccountTarget
 
+export const ApiProviderModelsParams = lazyZodSchema(() =>
+  z.strictObject({ target: ConcreteAccountTarget, request: ProviderModelRequest })
+)
+
 export const ApiProviderSaveParams = lazyZodSchema(() =>
   z
     .strictObject({
@@ -74,6 +83,7 @@ export type ApiProviderSaveParams = z.infer<typeof ApiProviderSaveParams>
 export const MagpieApiProviderImportParams = lazyZodSchema(() =>
   z.strictObject({
     provider: ApiProvider,
+    selection: MagpieSelection.optional(),
     target: ConcreteAccountTarget.optional()
   })
 )
@@ -87,7 +97,15 @@ export const MagpieCodexAccountImportParams = lazyZodSchema(() =>
 export type MagpieCodexAccountImportParams = z.infer<typeof MagpieCodexAccountImportParams>
 
 export const MagpieAccountImportParams = lazyZodSchema(() =>
-  z.strictObject({ target: ConcreteAccountTarget })
+  z.strictObject({
+    target: ConcreteAccountTarget,
+    review: z
+      .strictObject({
+        category: z.enum(['login', 'api']),
+        selection: MagpieSelection
+      })
+      .optional()
+  })
 )
 export type MagpieAccountImportParams = z.infer<typeof MagpieAccountImportParams>
 
@@ -100,7 +118,12 @@ export const WslDataAccountParams = lazyZodSchema(() =>
         background: z.boolean().optional()
       }),
       SelectDataAccountParams.extend({ action: z.literal('select') }),
-      RemoveDataAccountParams.extend({ action: z.literal('remove') })
+      RemoveDataAccountParams.extend({ action: z.literal('remove') }),
+      z.strictObject({ action: z.literal('getOpenCodeProvider'), accountId: z.uuid() }),
+      z.strictObject({
+        action: z.literal('saveOpenCodeProvider'),
+        settings: OpenCodeProviderSaveParams
+      })
     ])
   })
 )

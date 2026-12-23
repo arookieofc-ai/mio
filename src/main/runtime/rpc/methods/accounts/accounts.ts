@@ -2,8 +2,11 @@ import { defineMethod, type RpcContext } from '../../core'
 import { ACCOUNT_SUBSCRIPTION_METHOD } from './account-subscription-method'
 import { ACCOUNT_RENAME_METHODS } from './account-rename-methods'
 import { API_PROVIDER_METHODS } from './api-provider-methods'
-import { manageWslDataAccount } from '../../../../providers/accounts/magpie-wsl-accounts'
-import { OPENCODE_PROVIDER_METHODS } from './opencode-provider-methods'
+import {
+  expireOpenCodeModels,
+  OPENCODE_PROVIDER_METHODS,
+  WSL_DATA_ACCOUNT_METHOD
+} from './opencode-provider-methods'
 import { ACCOUNT_LOGIN_METHODS } from './account-login-methods'
 import type { MiodFeature } from '../../startup/miod-readiness'
 import { rpcCallerOperationKey } from '../../callers/rpc-caller-identity'
@@ -12,7 +15,6 @@ import type { MioRuntimeService } from '../../../mio-runtime'
 import {
   AddDataAccountParams,
   MagpieAccountImportParams,
-  WslDataAccountParams,
   SelectDataAccountParams,
   RemoveDataAccountParams,
   AccountsUnsubscribeParams,
@@ -121,12 +123,7 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     params: MagpieAccountImportParams,
     handler: async (params, { runtime }) => runtime.importMagpieAccounts(params)
   }),
-  defineMethod({
-    name: 'accounts.wslData',
-    permission: 'accounts-admin',
-    params: WslDataAccountParams,
-    handler: async (params) => manageWslDataAccount(params)
-  }),
+  WSL_DATA_ACCOUNT_METHOD,
   defineMethod({
     name: 'accounts.addDataFromHome',
     permission: 'accounts-admin',
@@ -142,15 +139,25 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     name: 'accounts.selectData',
     permission: 'accounts-admin',
     params: SelectDataAccountParams,
-    handler: async (params, { runtime }) =>
-      runtime.selectDataAccount(params.provider, params.accountId)
+    handler: async (params, { runtime }) => {
+      const state = await runtime.selectDataAccount(params.provider, params.accountId)
+      if (params.provider === 'opencode') {
+        expireOpenCodeModels()
+      }
+      return state
+    }
   }),
   defineMethod({
     name: 'accounts.removeData',
     permission: 'accounts-admin',
     params: RemoveDataAccountParams,
-    handler: async (params, { runtime }) =>
-      runtime.removeDataAccount(params.provider, params.accountId)
+    handler: async (params, { runtime }) => {
+      const state = await runtime.removeDataAccount(params.provider, params.accountId)
+      if (params.provider === 'opencode') {
+        expireOpenCodeModels()
+      }
+      return state
+    }
   }),
   defineMethod({
     name: 'accounts.list',

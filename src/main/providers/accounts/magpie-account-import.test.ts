@@ -98,6 +98,116 @@ it('keeps plugin slots private, preserves the active profile and deduplicates si
   expect(JSON.stringify({ batches, saved, devin })).not.toContain('private-')
 })
 
+it('previews only the chosen credential type and rechecks selection against the current slot before saving', async () => {
+  const service = new ManagedDataAccountService(join(root, 'managed'))
+  const login = {
+    type: 'oauth',
+    access: 'private-access',
+    refresh: 'private-refresh',
+    expires: 100
+  }
+  const key = { type: 'api', key: 'private-key' }
+  await writeFile(
+    join(root, 'logins.json'),
+    JSON.stringify([
+      { agent: 'plugin:grok', user: 'First', home: 'grok' },
+      { agent: 'plugin:grok', user: 'Second', home: 'grok#2' },
+      { agent: 'plugin:grok', user: 'Key', home: 'grok#3' },
+      { agent: 'plugin:devin', user: 'Session', home: 'devin' }
+    ])
+  )
+  const slots = {
+    grok: login,
+    'grok#2': login,
+    'grok#3': key,
+    devin: { type: 'api', key: 'devin-session-token$private-token' }
+  }
+  const path = join(root, 'plugin-auth.json')
+  await writeFile(path, JSON.stringify(slots))
+  const preview = () =>
+    importMagpieDataAccounts(service, root, { category: 'login', selection: { mode: 'preview' } })
+  const { items } = await preview()
+  expect(items.map((item) => item.label)).toEqual(['First', 'Second', 'Session'])
+  expect(JSON.stringify(items)).not.toContain('private-')
+  expect(service.list('opencode').accounts).toEqual([])
+  expect(service.list('devin').accounts).toEqual([])
+  const api = await importMagpieDataAccounts(service, root, {
+    category: 'api',
+    selection: { mode: 'preview' }
+  })
+  expect(api.items.map((item) => item.label)).toEqual(['Key'])
+  await writeFile(path, JSON.stringify({ ...slots, grok: key }))
+  await importMagpieDataAccounts(service, root, {
+    category: 'login',
+    selection: { mode: 'import', ids: items.slice(0, 2).map((item) => item.id) }
+  })
+  expect(service.list('opencode').accounts.map((entry) => entry.label)).toEqual(['Second'])
+  expect(service.list('opencode').activeAccountId).toBeNull()
+  expect(service.list('devin').accounts).toEqual([])
+  expect((await preview()).items.map((item) => item.status)).toEqual(['skipped', 'available'])
+})
+
+it('renews a lapsed Magpie login without changing its profile, other credentials or the active account', async () => {
+  const storage = join(root, 'managed')
+  const service = new ManagedDataAccountService(storage)
+  const login = { agent: 'plugin:grok', user: 'Demo', home: 'grok' }
+  const file = join(root, 'logins.json')
+  const auth = join(root, 'plugin-auth.json')
+  const before = { type: 'oauth', access: 'test-old', refresh: 'test-refresh', expires: 100 }
+  await writeFile(file, JSON.stringify([{ ...login, lapsed: true }]))
+  await writeFile(auth, JSON.stringify({ grok: before }))
+  await importMagpieDataAccounts(service, root)
+  const [saved] = service.list('opencode').accounts
+  await expect(service.select('opencode', saved.id)).rejects.toThrow('Sign in again')
+  const profile = join(storage, 'opencode', saved.id, 'data', 'opencode', 'auth.json')
+  const other = { type: 'api', key: 'test-sibling' }
+  await writeFile(profile, JSON.stringify({ grok: before, other }))
+  await writeFile(file, JSON.stringify([login]))
+  await writeFile(auth, JSON.stringify({ grok: { ...before, access: 'test-current' } }))
+  const { items } = await importMagpieDataAccounts(service, root, {
+    category: 'login',
+    selection: { mode: 'preview' }
+  })
+  expect(items[0].status).toBe('available')
+  expect(JSON.parse(await readFile(profile, 'utf8')).grok.access).toBe('test-old')
+  const renew = () =>
+    importMagpieDataAccounts(service, root, {
+      category: 'login',
+      selection: { mode: 'import', ids: [items[0].id] }
+    })
+  expect((await renew()).items[0].status).toBe('imported')
+  expect((await renew()).items[0].status).toBe('skipped')
+  expect(service.list('opencode')).toEqual({
+    activeAccountId: null,
+    accounts: [{ ...saved, needsSignIn: undefined }]
+  })
+  expect(JSON.parse(await readFile(profile, 'utf8'))).toEqual({
+    grok: { ...before, access: 'test-current' },
+    other
+  })
+})
+
+it('recognizes older Magpie session references without reclassifying real keys or writing during preview', async () => {
+  const storage = join(root, 'managed')
+  const service = new ManagedDataAccountService(storage)
+  for (const [index, key] of ['agy-host-default', 'test-api-key'].entries()) {
+    await service.importMagpieAccount({
+      provider: 'opencode',
+      integration: 'agy-acp',
+      sourceId: String(index).repeat(64),
+      label: `Profile ${index}`,
+      needsSignIn: false,
+      credential: { type: 'api', key }
+    })
+  }
+  const file = join(storage, 'opencode', 'accounts.json')
+  const before = await readFile(file, 'utf8')
+  const reopened = new ManagedDataAccountService(storage)
+  const state = await reopened.listAfterMutations('opencode')
+  expect(state.accounts.map((entry) => entry.credentialKind)).toEqual(['session', 'api'])
+  expect(await readFile(file, 'utf8')).toBe(before)
+})
+
 it('saves Copilot and Gemini separately and leaves unrelated API providers out of the login import', async () => {
   const service = new ManagedDataAccountService(join(root, 'managed'))
   await writeFile(

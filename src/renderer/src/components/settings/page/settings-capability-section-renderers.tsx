@@ -113,6 +113,7 @@ export function renderAccountsSettingsSection(
         // A WSL host's miod has no account services; this desktop owns its distro's accounts.
         <AccountsPane
           key={wslHostDistro ?? getProviderAccountsOwnerKey(model.settingsHostScope.target)}
+          accountNavigation={model.accountNavigation}
           nativeAccounts={model.nativeAccounts}
           onAccountLocationChange={model.releaseNativeAccounts}
           settings={model.settings}
@@ -128,6 +129,7 @@ export function renderAccountsSettingsSection(
       ) : (
         <AccountsPane
           key={wslHostDistro ?? getProviderAccountsOwnerKey(model.settingsHostScope.target)}
+          accountNavigation={model.accountNavigation}
           nativeAccounts={model.nativeAccounts}
           onAccountLocationChange={model.releaseNativeAccounts}
           settings={model.settings}

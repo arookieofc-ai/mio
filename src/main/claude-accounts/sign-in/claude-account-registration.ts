@@ -100,7 +100,9 @@ export class ClaudeAccountRegistration {
           }
         ]
       })
-      return importSource ? selection.list() : await selection.select(id, target)
+      return importSource || input.preserveSelection
+        ? selection.list()
+        : await selection.select(id, target)
     } catch (error) {
       if (selection.findAccount(id)) {
         selection.saveSettings({ claudeManagedAccounts: previous })

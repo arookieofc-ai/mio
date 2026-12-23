@@ -5,7 +5,13 @@ import type {
 import { formatPlanLabel } from '@/components/status-bar/usage/usage-roster-formatting'
 import { isCodexPlanWorkspaceLabel } from '../../../../shared/agent-accounts/codex/codex-plan-workspace-label'
 
-type PlanReading = { label: string; runtime: 'host' | 'wsl'; wslDistro: string | null }
+type PlanReading = {
+  label: string | null
+  session: number | null
+  weekly: number | null
+  runtime: 'host' | 'wsl'
+  wslDistro: string | null
+}
 
 export type ObservedAccountPlans = ReadonlyMap<string, PlanReading>
 
@@ -22,7 +28,7 @@ export function indexObservedAccountPlans(
     if (
       !reading ||
       !account ||
-      !label ||
+      (!label && !reading.session && !reading.weekly) ||
       (cacheId !== undefined && cacheId !== account.accountId)
     ) {
       return
@@ -30,7 +36,9 @@ export function indexObservedAccountPlans(
     const current = plans.get(account.accountId)
     if (!current || current.updatedAt < reading.updatedAt) {
       plans.set(account.accountId, {
-        label,
+        label: label || null,
+        session: reading.session?.windowMinutes === 300 ? reading.session.usedPercent : null,
+        weekly: reading.weekly?.windowMinutes === 10080 ? reading.weekly.usedPercent : null,
         runtime: account.runtime,
         wslDistro: account.wslDistro,
         updatedAt: reading.updatedAt
@@ -44,11 +52,11 @@ export function indexObservedAccountPlans(
   return plans
 }
 
-export function getObservedAccountPlan(
+export function getAccountReading(
   plans: ObservedAccountPlans,
   accountId: string,
   slot: { runtime: 'host' | 'wsl'; wslDistro: string | null }
-): string | null {
+): PlanReading | null {
   const reading = plans.get(accountId)
   if (!reading || reading.runtime !== slot.runtime) {
     return null
@@ -57,8 +65,16 @@ export function getObservedAccountPlan(
   return slot.runtime === 'host' ||
     (reading.wslDistro !== null &&
       reading.wslDistro.toLowerCase() === slot.wslDistro?.toLowerCase())
-    ? reading.label
+    ? reading
     : null
+}
+
+export function getObservedAccountPlan(
+  plans: ObservedAccountPlans,
+  accountId: string,
+  slot: { runtime: 'host' | 'wsl'; wslDistro: string | null }
+): string | null {
+  return getAccountReading(plans, accountId, slot)?.label ?? null
 }
 
 /** A saved label like "Personal (Plus)" may already name a plan; never add a second, different one. */

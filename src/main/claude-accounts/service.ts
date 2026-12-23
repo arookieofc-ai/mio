@@ -106,7 +106,7 @@ export class ClaudeAccountService {
     target?: ClaudeAccountSelectionTarget,
     importSource?: { magpieSourceId: string }
   ): Promise<ClaudeRateLimitAccountsState> {
-    if (importSource) {
+    if (importSource || ('label' in input && input.preserveSelection)) {
       return this.serializeMutation(() =>
         this.registration.saveApiProvider(input, target, importSource)
       )

@@ -2,11 +2,28 @@ import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { WSL_API_PROVIDER_HELPER_FILENAME } from '../../../shared/remote-runtime/miod-distribution/remote-bundle-artifacts'
 import {
   OpenCodeProviderSettings,
+  ProviderModelId,
+  type ProviderModelRequest,
   type ApiProvider,
   type OpenCodeProviderSave
 } from '../../../shared/rpc-contract/accounts/opencode-provider-params'
 import { runWslGuestNodeHelper } from '../../wsl/execution/wsl-guest-node-helper'
 import { assertApiProviderReady, getApiProvider, writeApiProvider } from './native-api-provider'
+
+export async function requestWslProviderModels(
+  distro: string,
+  request: ProviderModelRequest
+): Promise<string[]> {
+  const response = await runWslGuestNodeHelper({
+    distro,
+    helperFilename: WSL_API_PROVIDER_HELPER_FILENAME,
+    helperLabel: 'API model list',
+    helperArgs: ['models', request.provider, distro],
+    input: JSON.stringify(request),
+    timeoutMs: 30_000
+  })
+  return ProviderModelId.array().max(1024).parse(JSON.parse(response))
+}
 
 /** Generate credentials, commands and absolute model paths on the OS that runs the agent. */
 export function managedApiProvider(provider: ApiProvider, home: string, accountId: string) {

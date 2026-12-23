@@ -2,14 +2,21 @@ import { mkdir, lstat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { json } from 'node:stream/consumers'
-import { WslDataAccountParams } from '../../../shared/rpc-contract/accounts/accounts-params'
+import {
+  MagpieAccountImportParams,
+  WslDataAccountParams
+} from '../../../shared/rpc-contract/accounts/accounts-params'
 import { ManagedDataAccountService } from '../../managed-data-accounts/service'
 import { readMagpieCodexLogins } from './magpie-codex-account-import'
 import { importMagpieDataAccounts } from './magpie-login-source'
 
 async function runDataOperation(operation: string, distro: string) {
   const request =
-    operation === 'manage' ? WslDataAccountParams.parse(await json(process.stdin)) : null
+    operation === 'manage'
+      ? WslDataAccountParams.parse(await json(process.stdin))
+      : operation === 'review'
+        ? MagpieAccountImportParams.parse(await json(process.stdin))
+        : null
   if (request && request.target.wslDistro !== distro) {
     throw new Error('Wrong WSL account target.')
   }
@@ -23,6 +30,12 @@ async function runDataOperation(operation: string, distro: string) {
   if (!request) {
     return importMagpieDataAccounts(service)
   }
+  if (!('request' in request)) {
+    if (!request.review) {
+      throw new Error('Missing Magpie selection.')
+    }
+    return importMagpieDataAccounts(service, undefined, request.review)
+  }
   const action = request.request
   switch (action.action) {
     case 'list':
@@ -31,13 +44,17 @@ async function runDataOperation(operation: string, distro: string) {
       return service.select(action.provider, action.accountId)
     case 'remove':
       return service.remove(action.provider, action.accountId)
+    case 'getOpenCodeProvider':
+      return service.getOpenCodeProvider(action.accountId)
+    case 'saveOpenCodeProvider':
+      return service.saveOpenCodeProvider(action.settings)
   }
 }
 
 async function main(): Promise<void> {
   const [operation, distro] = process.argv.slice(2)
   if (
-    !['read', 'import', 'manage'].includes(operation) ||
+    !['read', 'import', 'review', 'manage'].includes(operation) ||
     !distro ||
     process.env.WSL_DISTRO_NAME?.toLowerCase() !== distro.toLowerCase()
   ) {

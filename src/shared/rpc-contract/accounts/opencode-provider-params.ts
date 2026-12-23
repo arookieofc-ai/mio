@@ -23,20 +23,19 @@ export const OpenCodeProviderLabel = lazyZodSchema(() =>
     .regex(/^[^{}\p{Cc}]+$/u)
 )
 
+export const ProviderModelId = lazyZodSchema(() =>
+  z
+    .string()
+    .trim()
+    .max(256)
+    .regex(/^[A-Za-z0-9][A-Za-z0-9_.:@+/-]*$/)
+    .refine((id) => id !== 'constructor' && id !== 'prototype')
+)
+
 export const OpenCodeProviderSettings = lazyZodSchema(() =>
   z.strictObject({
     baseUrl: z.string().trim().max(2048).refine(validBaseUrl),
-    models: z
-      .array(
-        z
-          .string()
-          .trim()
-          .max(256)
-          .regex(/^[A-Za-z0-9][A-Za-z0-9_.:@+/-]*$/)
-          .refine((id) => id !== 'constructor' && id !== 'prototype')
-      )
-      .min(1)
-      .max(64)
+    models: z.array(ProviderModelId).min(1).max(64)
   })
 )
 
@@ -60,13 +59,21 @@ export const ProviderApiKey = lazyZodSchema(() =>
     .refine((key) => !/[{}]/.test(key))
 )
 
+export const ProviderModelRequest = lazyZodSchema(() =>
+  OpenCodeProviderSettings.pick({ baseUrl: true }).extend({
+    provider: z.enum(['codex', 'claude', 'opencode']),
+    apiKey: ProviderApiKey
+  })
+)
+export type ProviderModelRequest = z.infer<typeof ProviderModelRequest>
+
 export const NewOpenCodeProvider = lazyZodSchema(() =>
   OpenCodeProviderSettings.extend({ label: OpenCodeProviderLabel, apiKey: ProviderApiKey })
 )
 
 export const OpenCodeProviderSaveParams = lazyZodSchema(() =>
   z.union([
-    NewOpenCodeProvider,
+    NewOpenCodeProvider.extend({ preserveSelection: z.literal(true).optional() }),
     OpenCodeProviderSettings.extend({
       accountId: z.uuid(),
       apiKey: ProviderApiKey.optional()

@@ -1,3 +1,5 @@
+import { AccountQuota } from '../AccountQuota'
+import { Button } from '../../../ui/button'
 import type { CodexRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -81,6 +83,29 @@ export function renderCodexAccountRow(
   const rename = accountRowRename(model, { provider: 'codex', id: account.id })
   const AccountIdentity = rename.editing ? 'div' : 'button'
 
+  const select = () => {
+    void runCodexAccountAction(
+      `select:${account.id}`,
+      () =>
+        selectCodexProviderAccount(accountOwner, {
+          accountId: account.id,
+          ...accountRuntimeView
+        }),
+      accountRuntimeView
+    )
+  }
+  const reauthenticate = () => {
+    void runCodexAccountAction(
+      `reauth:${account.id}`,
+      () =>
+        accountOwner.kind === 'environment'
+          ? signInCodexAccountOnHost(accountOwner, account.id)
+          : window.api.codexAccounts.reauthenticate({
+              accountId: account.id
+            }),
+      accountRuntimeView
+    )
+  }
   return (
     <div
       key={account.id}
@@ -96,17 +121,7 @@ export function renderCodexAccountRow(
       <AccountIdentity
         {...(!rename.editing && {
           type: 'button' as const,
-          onClick: () => {
-            void runCodexAccountAction(
-              `select:${account.id}`,
-              () =>
-                selectCodexProviderAccount(accountOwner, {
-                  accountId: account.id,
-                  ...accountRuntimeView
-                }),
-              accountRuntimeView
-            )
-          },
+          onClick: select,
           disabled: isBusy
         })}
         className="flex min-w-0 flex-1 basis-36 flex-col gap-0.5 text-left disabled:cursor-default"
@@ -186,8 +201,44 @@ export function renderCodexAccountRow(
           </span>
         </div>
       </AccountIdentity>
+      {!isApiAccount && !rename.editing && (
+        <AccountQuota plans={codexAccountPlans} id={account.id} slot={accountRuntimeView} />
+      )}
 
       <div className="ml-auto flex max-w-full shrink-0 items-center justify-end gap-1">
+        {needsReauthentication
+          ? canReauthenticate && (
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={isBusy || rename.editing}
+                onClick={() => void reauthenticate()}
+              >
+                {t('accounts.claude.signInAgain', 'Sign in again')}
+              </Button>
+            )
+          : !isActive && (
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={isBusy || rename.editing}
+                onClick={select}
+              >
+                {t('accounts.directory.switch', 'Switch')}
+              </Button>
+            )}
+        {canEditApiAccount && (
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={isBusy || rename.editing}
+            aria-busy={isEditing}
+            title={t('accounts.apiProvider.editAction', 'Edit API account')}
+            onClick={() => void editApiAccount('codex', account.id)}
+          >
+            {t('accounts.openCodeApi.edit', 'Edit')}
+          </Button>
+        )}
         <AccountRowMoreMenu
           accountLabel={accountLabel}
           onRename={rename.start}
@@ -198,29 +249,10 @@ export function renderCodexAccountRow(
               ? undefined
               : t('auto.components.settings.AccountsPane.8a0f870153', 'Re-authenticate')
           }
-          onEdit={canEditApiAccount ? () => void editApiAccount('codex', account.id) : undefined}
-          editLabel={
-            canEditApiAccount ? t('accounts.apiProvider.editAction', 'Edit API account') : undefined
-          }
           editing={isEditing}
           signingIn={isReauthing}
           actionsDisabled={isBusy}
-          onSignInAgain={
-            !canReauthenticate
-              ? undefined
-              : () => {
-                  void runCodexAccountAction(
-                    `reauth:${account.id}`,
-                    () =>
-                      accountOwner.kind === 'environment'
-                        ? signInCodexAccountOnHost(accountOwner, account.id)
-                        : window.api.codexAccounts.reauthenticate({
-                            accountId: account.id
-                          }),
-                    accountRuntimeView
-                  )
-                }
-          }
+          onSignInAgain={!canReauthenticate ? undefined : reauthenticate}
           onRemove={() => {
             setRemoveCodexTarget({
               id: account.id,
