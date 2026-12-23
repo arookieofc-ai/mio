@@ -121,7 +121,12 @@ function withDistroGuid(cutover: WslMoveCutover): WslMoveCutover {
   const manifestSha256 = computeMiodMigrationManifestSha256(unsignedWithGuid)
   return {
     ...cutover,
-    manifest: { ...unsignedWithGuid, manifestSha256 },
+    manifest: {
+      ...cutover.manifest,
+      source: { ...cutover.manifest.source, distroGuid },
+      payload: unsignedWithGuid.payload,
+      manifestSha256
+    },
     manifestSha256
   }
 }
