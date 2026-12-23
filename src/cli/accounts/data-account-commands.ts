@@ -7,10 +7,12 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { DATA_ACCOUNT_RUNTIME_CAPABILITY } from '../../shared/remote-runtime/protocol/account-runtime-capabilities'
 import type { RuntimeStatus } from '../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import type {
-  ManagedDataAccountProvider,
-  ManagedDataAccountsState,
-  ManagedDataRoster
+import {
+  isNativeCliAccountProvider,
+  type ManagedDataAccountProvider,
+  type ManagedDataAccountsState,
+  type ManagedDataRoster,
+  type NativeCliAccountProvider
 } from '../../shared/agent-accounts/managed-account-types'
 import {
   withInteractiveLoginCleanup,
@@ -18,10 +20,6 @@ import {
 } from './interactive-login-interruption'
 import { nativeCliSignInRun } from '../../shared/agent-accounts/native-cli-sign-in-run'
 import type { NativeCliSignInStatus } from '../../shared/agent-accounts/native-cli-sign-in'
-import {
-  isNativeCliAccountProvider,
-  type NativeCliAccountProvider
-} from '../../shared/agent-accounts/managed-account-types'
 import { getWslAccountTarget } from './account-wsl-location'
 import { TUI_AGENT_DISPLAY_NAMES } from '../../shared/agent-launch/catalog/tui-agent-display-names'
 import { formatDataAccounts } from './account-list-format'
