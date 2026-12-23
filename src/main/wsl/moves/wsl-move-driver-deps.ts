@@ -18,16 +18,16 @@ import { tryGetProviderForPty } from '../../ipc/pty/provider/registry'
 import { inspectPtyProviderProcessForRenderer } from '../../providers/pty/process-inspection'
 import type { Store } from '../../persistence/loading-store/store'
 import { exportWslMoveManifest } from '../../persistence/moving-wsl-projects/manifest-scope/wsl-move-manifest-export'
-import type {
-  WslMoveDriverDeps,
-  WslMoveRestoreHintPane
-} from '../../persistence/moving-wsl-projects/execution/wsl-move-driver-ports'
+import type { WslMoveDriverDeps } from '../../persistence/moving-wsl-projects/execution/wsl-move-driver-ports'
 import { proveWslMoveTerminalsExited } from '../../persistence/moving-wsl-projects/quiescence/wsl-move-exit-proof'
 import {
   isWslMoveProjectFenced,
   wslMoveProjectRefForWorkspace
 } from '../../persistence/moving-wsl-projects/quiescence/wsl-move-scope-guard'
-import { captureWslMoveRestoreHints } from '../../persistence/moving-wsl-projects/terminal-state/wsl-move-restore-hints'
+import {
+  captureWslMoveRestoreHints,
+  type WslMoveRestoreHintPane
+} from '../../persistence/moving-wsl-projects/terminal-state/wsl-move-restore-hints'
 import {
   listWslMoveSleptSessionPanes,
   readWslMoveSleptScrollbackFromHistory,

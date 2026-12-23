@@ -20,6 +20,7 @@ import * as Schema135 from '../mobile-web-bundle/locale-catalog-contract'
 import * as Schema154 from '../orchestration/dock/worker-dock'
 import * as Schema142 from '../orchestration/orchestration-crew'
 import * as Schema148 from '../orchestration/remote-owned-wire'
+import * as Schema222 from '../project/move/project-move-pause'
 import * as Schema112 from '../remote-runtime/miod-lifecycle/miod-peer-desktops-contract'
 import * as Schema132 from '../remote-runtime/miod-lifecycle/miod-terminal-census'
 import * as Schema160 from '../remote-runtime/pairing/delegated-mobile-device-contract'
@@ -122,6 +123,7 @@ import * as Schema129 from './host-management/miod-migration-params'
 import * as Schema174 from './host-management/recipe-vm-wake-params'
 import * as Schema172 from './host-management/runtime-client-capabilities-params'
 import * as Schema193 from './host-management/status-params'
+import * as Schema221 from './host-management/wsl-desktop-params'
 import * as Schema116 from './jira/jira-favourite-filter-params'
 import * as Schema115 from './jira/jira-params'
 import * as Schema210 from './jira/jira-quick-filter-params'
@@ -1588,7 +1590,32 @@ export const RPC_PARAMS_BY_METHOD = {
   'worktree.set': Schema218.WorktreeSet,
   'worktree.show': Schema218.WorktreeShow,
   'worktree.sleep': Schema218.WorktreeSleepParams,
-  'worktree.teardownMissingTerminals': Schema218.WorktreeTeardownMissingTerminalsParams
+  'worktree.teardownMissingTerminals': Schema218.WorktreeTeardownMissingTerminalsParams,
+  'wslHosts.add': Schema221.WslHostAddParams,
+  'wslHosts.checkPath': Schema221.WslDesktopPathParams,
+  'wslHosts.connect': Schema221.WslHostConnectParams,
+  'wslHosts.focusHost': Schema221.WslHostFocusParams,
+  'wslHosts.getCapability': null,
+  'wslHosts.getStatuses': null,
+  'wslHosts.listDistros': null,
+  'wslHosts.remove': Schema221.WslHostIdParams,
+  'wslHosts.setVisibleWork': Schema221.WslHostVisibleWorkParams,
+  'wslHosts.subscribe': null,
+  'wslMove.answerOrchestratorSleptPanes': Schema221.WslMoveSleptPanesParams,
+  'wslMove.answerPause': Schema222.projectMovePauseResponseSchema,
+  'wslMove.cancel': Schema221.WslDistroParams,
+  'wslMove.isRunning': null,
+  'wslMove.listOrchestrator': null,
+  'wslMove.listPendingRendererRewrites': null,
+  'wslMove.listUnfinished': null,
+  'wslMove.orchestratorProjectOpened': Schema221.WslDistroParams,
+  'wslMove.orchestratorUserAction': Schema221.WslMoveActionParams,
+  'wslMove.preview': Schema221.WslMoveParams,
+  'wslMove.recordStoreRewritten': Schema221.WslMoveLedgerParams,
+  'wslMove.start': Schema221.WslMoveParams,
+  'wslMove.subscribe': null,
+  'wslMove.unsubscribe': null,
+  'wslMove.useProjectHereAgain': Schema221.WslMoveUseLocallyParams
 } as const
 
 // Why: these methods bind a schema the shared contract cannot hold because its value
