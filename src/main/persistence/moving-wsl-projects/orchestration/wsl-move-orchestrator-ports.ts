@@ -62,7 +62,8 @@ export type WslMoveOrchestratorPorts = {
     distro: string,
     stillWanted: () => boolean,
     /** The preview's mapped drives (refused if they map elsewhere by now) and what it showed moving. */
-    fromPreview: Pick<WslMoveRequest, 'mappedDrives' | 'previewMoving'>
+    fromPreview: Pick<WslMoveRequest, 'mappedDrives' | 'previewMoving'>,
+    userAsked: boolean
   ) => Promise<WslMoveResult>
   finishedMove: (distro: string) => WslMoveFinishedMove | null
   /** R38: reads the registry and, when ready, the host's catalog; never boots the distro. */
@@ -75,12 +76,12 @@ export type WslMoveOrchestratorPorts = {
     distro: string,
     unsavedWorkspaceIds: readonly string[]
   ) => Promise<WslMoveUseLocallyResult>
-  load: () => WslMoveOrchestratorLoad
+  load: () => Promise<WslMoveOrchestratorLoad>
   /** Throws on failure; never called before a load succeeded. */
   save: (
     records: ReadonlyMap<string, WslMoveOrchestratorRecord>,
     holdDistrosOnceListed?: boolean
-  ) => void
+  ) => Promise<void>
   /** The distros installed now (the WSL registry); null when it cannot be read. */
   listKnownDistros: () => Promise<readonly string[] | null>
   /** Returns the cancel. */

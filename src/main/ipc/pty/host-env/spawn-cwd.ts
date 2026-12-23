@@ -25,9 +25,11 @@ import {
   WslMoveProjectFencedError
 } from '../../../persistence/moving-wsl-projects/quiescence/wsl-move-scope-guard'
 import { listLiveDaemonPtyIds } from '../../../daemon/providers/lifecycle/daemon-provider-state'
+import { assertWslBridgePathOnline } from '../../../wsl/host-lifecycle/wsl-bridge-offline'
 import { wslDistroHoldMessage } from '../../../../shared/remote-runtime/wsl-hosts/wsl-distro-stopped-hold'
 import {
   blockedWslDistroForPath,
+  wslBlockedDistroError,
   runAsWslUserAct,
   wslDistroForPath
 } from '../../../wsl/filesystem/wsl-unc-access-gate'
@@ -51,6 +53,9 @@ export function assertWorkspaceAcceptsNewPty(
     return assertReattachesLiveSession(sessionId, worktreeId).then(() =>
       assertFolderWorkspacePtyPathUsable(store, worktreeId, passiveWslRestore, connectionId)
     )
+  }
+  if (!connectionId) {
+    assertWslBridgePathOnline(cwd)
   }
   return assertFolderWorkspacePtyPathUsable(store, worktreeId, passiveWslRestore, connectionId)
 }
@@ -117,12 +122,16 @@ async function checkFolderWorkspacePtyPath(
   }
   if (passiveWslRestore) {
     const blocked = await blockedWslDistroForPath(workspace.folderPath)
+    if (blocked?.state === 'offline') {
+      throw wslBlockedDistroError(blocked)
+    }
     if (blocked) {
       throw new Error(wslDistroHoldMessage(blocked.distro, blocked.state))
     }
     assertFolderWorkspacePathUsable(await checkPath())
     return
   }
+  assertWslBridgePathOnline(workspace.folderPath)
   assertFolderWorkspacePathUsable(
     await runAsWslUserAct(wslDistroForPath(workspace.folderPath), checkPath)
   )

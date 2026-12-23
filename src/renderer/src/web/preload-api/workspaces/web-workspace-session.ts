@@ -9,6 +9,8 @@ export function sanitizeWebRuntimeWorkspaceSession(
     ...defaults,
     // Host supplies live tabs; browser-persisted handles replay stale selectors after re-pair or host restart.
     activeRepoId: session.activeRepoId ?? null,
+    activeWorkspaceExecutionHostId: session.activeWorkspaceExecutionHostId ?? null,
+    activeWorkspaceKey: session.activeWorkspaceKey ?? null,
     activeWorktreeId: session.activeWorktreeId ?? null,
     browserUrlHistory: session.browserUrlHistory ?? defaults.browserUrlHistory,
     lastVisitedAtByWorktreeId: session.lastVisitedAtByWorktreeId

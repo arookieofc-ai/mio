@@ -53,7 +53,11 @@ export function useHostBotSections(args: {
         listing.hostId === LOCAL_EXECUTION_HOST_ID &&
         listing.bots.length > 0
     )
-  const purposes = useBotPurposes(searchesOwnBots && args.connected ? args.client : null)
+  const purposes = useBotPurposes(
+    searchesOwnBots && args.connected ? args.client : null,
+    args.hostId,
+    LOCAL_EXECUTION_HOST_ID
+  )
   const sections = useMemo(
     () =>
       buildHostBotSections({

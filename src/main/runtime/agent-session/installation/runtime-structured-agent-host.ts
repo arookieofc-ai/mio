@@ -1,5 +1,6 @@
 import { chatWorkingDirectory } from '../../../ssh/direct/direct-ssh-chat'
 import { AGY_USAGE_LIMIT_ACCOUNTS } from '../../../antigravity/agy-usage-limit-accounts'
+import { AGY_HOST_SELECTION } from '../../../antigravity/agy-account-selection'
 import { ensureStructuredAgentModelCatalogOwner } from '../model-catalog/structured-agent-model-catalog-wiring'
 import type { StructuredAgentModelCatalogDeps } from './structured-agent-runtime-registration-types'
 import { resolveStructuredCodexAccountKind } from '../environment/structured-agent-account-home'
@@ -96,6 +97,7 @@ export abstract class RuntimeStructuredAgentHost extends MioRuntimeWithStartTuiI
       ...withSavedAccounts(
         usageLimitAccountSources({
           rateLimits: () => this.accounts.usageRateLimits(),
+          selectedAntigravityAccount: AGY_HOST_SELECTION.target,
           settings: () => this.requireStore().getSettings(),
           // The last capture: this runs every sweep pass and must not start a login shell.
           shellEnvironment: () => hostShellEnvironment(true),

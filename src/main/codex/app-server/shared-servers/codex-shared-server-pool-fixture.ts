@@ -1,4 +1,5 @@
 import { expect } from 'vitest'
+import type { CodexAppServerLaunch } from '../codex-app-server-connection'
 import {
   CodexAppServerTimeoutError,
   CodexAppServerUnsupportedError
@@ -46,9 +47,12 @@ export function fakeCodex(
   const servers: FakeServer[] = []
   let nextThread = 1
   const connect = async (
-    _launch: unknown,
+    spec: CodexAppServerLaunch,
     handlers: CodexAppServerConnectionHandlers = {}
   ): Promise<CodexAppServerConnection> => {
+    if (spec.beforeSpawn) {
+      await spec.beforeSpawn()
+    }
     let closed = false
     let closeResult: CodexAppServerConnection['closeResult'] = null
     const held: (() => void)[] = []

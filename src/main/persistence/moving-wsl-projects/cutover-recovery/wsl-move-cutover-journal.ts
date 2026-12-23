@@ -40,6 +40,11 @@ const journals = createMigrationJournalDirectory({
   }
 })
 
+export function onWslMoveJournalChange(listener: (userDataPath: string) => void): () => void {
+  changeListeners.add(listener)
+  return () => changeListeners.delete(listener)
+}
+
 export function wslMoveJournalDirectory(userDataPath: string): string {
   return journals.directory(userDataPath)
 }

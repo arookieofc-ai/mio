@@ -5,6 +5,8 @@
  * means for certain is settled by the supervisor's verify.
  */
 import type { RemoteCommandChannel } from '../../managed-server/install/remote-install-transport'
+import type { WslMiodWatch } from './wsl-miod-watch'
+import { noteWslDistroMayHaveStopped } from '../discovery/wsl-background-distro-gate'
 
 export type WslMiodBridgeChannelEvents = {
   opened(): void
@@ -32,4 +34,113 @@ export function observeWslMiodBridgeChannel(
   events.opened()
   channel.once('exit', () => events.ended(byGuest ?? guestFirst()))
   return channel
+}
+
+/** Exit signals this close together are one miod exit, or one-shot sockets coming and going. */
+export const WSL_MIOD_BRIDGE_EXIT_COOLDOWN_MS = 2_000
+
+type ActivityListener = (kind: 'exit' | 'idle') => void
+
+export class WslMiodBridgeActivity {
+  private readonly live = new Map<string, number>()
+  private readonly listeners = new Map<string, Set<ActivityListener>>()
+  private readonly lastExitAt = new Map<string, number>()
+
+  constructor(private readonly now: () => number = () => performance.now()) {}
+
+  /** `onExit`: the filtered signal that miod (or its distro) went away, never a normal close. */
+  events(environmentId: string, onExit?: () => void): WslMiodBridgeChannelEvents {
+    const key = environmentId
+    return {
+      opened: () => this.live.set(key, (this.live.get(key) ?? 0) + 1),
+      ended: (byGuest) => {
+        const live = Math.max(0, (this.live.get(key) ?? 0) - 1)
+        this.live.set(key, live)
+        if (live > 0) {
+          return
+        }
+        // miod exiting ends every socket at once; ending one while another stays open is a
+        // normal close, which a WebSocket lets the server finish first, so it reads as guest-ended.
+        // Leading-edge cooldown: a burst of one-shot sockets with none held is one verify, not many.
+        const last = this.lastExitAt.get(key)
+        const exit =
+          byGuest && (last === undefined || this.now() - last >= WSL_MIOD_BRIDGE_EXIT_COOLDOWN_MS)
+        if (exit) {
+          this.lastExitAt.set(key, this.now())
+          onExit?.()
+        }
+        for (const listener of Array.from(this.listeners.get(key) ?? [])) {
+          listener(exit ? 'exit' : 'idle')
+        }
+      }
+    }
+  }
+
+  /** How many of the desktop's sockets to this host are bridged right now. */
+  openSockets(environmentId: string): number {
+    return this.live.get(environmentId) ?? 0
+  }
+
+  /**
+   * A watch that fires once when the guest ends the last open bridged socket, proves only while
+   * one is open, and reports each time the last one closes any other way (no socket left to prove).
+   */
+  watch(environmentId: string): WslMiodWatch {
+    const key = environmentId
+    const listeners = this.listeners.get(key) ?? new Set<ActivityListener>()
+    this.listeners.set(key, listeners)
+    let onExit: ((code: number | null) => void) | null = null
+    let onIdle: (() => void) | null = null
+    const listener: ActivityListener = (kind) => {
+      if (kind === 'idle') {
+        onIdle?.()
+        return
+      }
+      const exit = onExit
+      close()
+      exit?.(null)
+    }
+    const close = (): void => {
+      listeners.delete(listener)
+      onExit = onIdle = null
+    }
+    listeners.add(listener)
+    return {
+      signal: 'ready',
+      onExit: (exit) => {
+        onExit = exit
+      },
+      onIdle: (idle) => {
+        onIdle = idle
+      },
+      close,
+      proving: () => (this.live.get(key) ?? 0) > 0
+    }
+  }
+}
+
+/** Probes the port with a short-lived bridge, then watches the desktop's own bridged sockets. */
+export async function probeThenWatchWslMiodBridges(
+  probe: () => Promise<WslMiodWatch>,
+  activity: WslMiodBridgeActivity,
+  environmentId: string
+): Promise<WslMiodWatch> {
+  const probed = await probe()
+  if (probed.signal !== 'ready') {
+    return probed
+  }
+  probed.close()
+  return activity.watch(environmentId)
+}
+
+/**
+ * The connector's bridge events: the guest ending the last bridge (the filtered exit, never a
+ * normal one-shot or WebSocket close) is the first sign the distro may have stopped (E9), so later
+ * dials and reachability re-read rather than trust a cached "running".
+ */
+export function wslHostBridgeEvents(
+  activity: WslMiodBridgeActivity,
+  bridge: { environmentId: string; distro: string }
+): WslMiodBridgeChannelEvents {
+  return activity.events(bridge.environmentId, () => noteWslDistroMayHaveStopped(bridge.distro))
 }

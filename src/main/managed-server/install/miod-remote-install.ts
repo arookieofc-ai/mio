@@ -86,7 +86,7 @@ export async function installMiodBundle(
   // Persist the token so a relaunch can prove ownership of an interrupted upload lock.
   const token = randomUUID()
   const owner = { fileName: MIOD_FENCE_OWNER_FILENAME, token }
-  rememberHeldMiodFence(token)
+  await rememberHeldMiodFence(token)
   let waited = false
   // No forget on failure: a lost reply may follow a committed create or steal, and the token is
   // the only proof a relaunch has. Unused entries age out of the store in 24h.
@@ -180,14 +180,14 @@ export async function installMiodBundle(
     try {
       if (takenOver) {
         // The lock is the successor's now; nothing of ours is left to remove.
-        forgetHeldMiodFence(token)
+        await forgetHeldMiodFence(token)
       } else if (!preserveInstallLock) {
         // The gate waits on the holder's lock too, so release the holder first.
         holder?.release()
         // Retain ownership proof if interrupted cleanup cannot confirm lock removal.
         // Token-checked: a cleanup that runs after a takeover leaves the successor's lock alone.
         if (await abandonInstall(options.conn, remoteDir, options.host, owner, releaseGate)) {
-          forgetHeldMiodFence(token)
+          await forgetHeldMiodFence(token)
         }
       }
     } finally {

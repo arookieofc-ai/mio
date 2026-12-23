@@ -22,6 +22,7 @@ import {
   isTauriLocalRuntimeEnvironmentId
 } from '../../tauri-runtime-startup'
 import { webSshEventFanout } from '../host-capabilities/web-ssh-events'
+import { createTauriWslHostsApi } from '../wsl/tauri-wsl-hosts-api'
 import {
   createWebRuntimeSubscriptionApiControl,
   type WebRuntimeSubscriptionRegistration
@@ -67,7 +68,10 @@ export function createTauriRuntimeEnvironmentsApi(
   localTransport: LocalRuntimeEnvironmentDelegation,
   pendingSubscriptions: Map<string, WebRuntimeSubscriptionRegistration>
 ): PreloadApi['runtimeEnvironments'] {
+  const wslHosts = createTauriWslHostsApi()
   return {
+    // Absent where no local Windows miod exists; consumers check for it.
+    ...(wslHosts ? { wslHosts } : {}),
     onStatusChanged: (callback) =>
       webSshEventFanout.onRuntimeEnvironmentStatusChanged((snapshot) => {
         if (!isTauriLocalRuntimeEnvironmentId(snapshot.environmentId)) {

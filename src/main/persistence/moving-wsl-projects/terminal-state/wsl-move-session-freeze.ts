@@ -15,7 +15,12 @@ import {
   workspaceIdsNamedByPartition
 } from '../../../../shared/workspace-session/workspace-session-stranded-partition-adoption'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
+import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import { splitWorktreeIdForFilesystem } from '../../../../shared/worktree/id'
+import { mayBeInWslWithoutLookup } from '../quiescence/wsl-move-unread-journal-folders'
 import {
+  isWslMoveFenceLoaded,
+  isWslMoveFenceReadable,
   hasWslMoveFrozenSessions,
   isWslMoveWorkspaceHostOwned,
   isWslMoveWorkspaceSessionFrozen
@@ -88,13 +93,37 @@ export function keepWslMoveFrozenSessionsForStore(
   next: WorkspaceSessionState,
   prior: WorkspaceSessionState | undefined
 ): WorkspaceSessionState {
+  if (isWslMoveFenceLoaded() && !isWslMoveFenceReadable()) {
+    // An unreadable journal cannot name a row-less moved workspace, so the renderer can't list
+    // one: a workspace whose tabs the write omits and that may be in WSL is kept, not closed.
+    return keepWslMoveFrozenSessions(
+      next,
+      prior,
+      (workspaceId) =>
+        !Object.hasOwn(next.unifiedTabs ?? {}, workspaceId) && mayBeWslWorkspace(workspaceId)
+    )
+  }
   if (!hasWslMoveFrozenSessions()) {
     return next
   }
+  // The renderer may not list a row-less moved workspace: its absence is no close. Until a moved
+  // chat record can prove a workspace was not moved, only one the write still names takes its tabs.
   return keepWslMoveFrozenSessions(
     next,
     prior,
     isWslMoveWorkspaceSessionFrozen,
-    isWslMoveWorkspaceHostOwned
+    (workspaceId) =>
+      isWslMoveWorkspaceHostOwned(workspaceId) && Object.hasOwn(next.unifiedTabs ?? {}, workspaceId)
   )
+}
+
+/** A folder key names no path, so any folder may be in WSL. */
+function mayBeWslWorkspace(workspaceId: string): boolean {
+  const scope = parseWorkspaceKey(workspaceId)
+  if (scope?.type === 'folder') {
+    return true
+  }
+  const worktreeId = scope?.type === 'worktree' ? scope.worktreeId : workspaceId
+  const path = splitWorktreeIdForFilesystem(worktreeId)?.worktreePath
+  return path !== undefined && mayBeInWslWithoutLookup(path)
 }

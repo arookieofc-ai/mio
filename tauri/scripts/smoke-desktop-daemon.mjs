@@ -15,11 +15,16 @@ export async function smokeDesktopDaemon(program) {
       cwd: home,
       env: {
         HOME: home,
+        USERPROFILE: home,
         PATH: process.env.PATH,
         MIO_USER_DATA_PATH: home,
         MIO_BACKGROUND_LAUNCH: '1'
       },
-      stdio: ['ignore', 'ignore', 'inherit', 'ipc']
+      stdio: ['ignore', 'ignore', 'pipe', 'ipc']
+    })
+    let stderr = ''
+    child.stderr?.on('data', (chunk) => {
+      stderr += String(chunk)
     })
     await new Promise((resolve, reject) => {
       let ready = false
@@ -39,7 +44,11 @@ export async function smokeDesktopDaemon(program) {
         if (ready && code === 0) {
           resolve()
         } else {
-          reject(new Error(`Mio helper daemon smoke failed (${signal ?? code})`))
+          const stage = ready ? 'shutdown' : 'startup'
+          const detail = stderr.trim() ? `\nstderr:\n${stderr.trim().slice(-2000)}` : ''
+          reject(
+            new Error(`Mio helper daemon smoke failed during ${stage} (${signal ?? code})${detail}`)
+          )
         }
       })
     })

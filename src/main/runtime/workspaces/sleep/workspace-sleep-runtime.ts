@@ -19,7 +19,7 @@ import type {
   WorkspaceSleepRequest
 } from '../../../../shared/workspace/lifecycle/workspace-sleep'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import type { RemoteWorkspaceCall } from './remote-workspace-terminal-sleep'
+import { workspaceSleepEnvironmentCall } from './remote-workspace-terminal-sleep'
 import {
   sleepWorkspaces,
   type WorkspaceSleepDeps,
@@ -61,24 +61,6 @@ export type WorkspaceSleepRuntime = {
   wakeWindowHibernatedAgents: (worktreeId: string) => void
 }
 
-/** The paired server's answer, as a call that throws its refusal with the code kept. */
-function environmentCall(platform: WorkspaceSleepPlatform | null, environmentId: string) {
-  const call: RemoteWorkspaceCall = async (method, params, timeoutMs) => {
-    if (!platform) {
-      throw Object.assign(new Error('This host has no paired servers.'), {
-        code: 'runtime_environment_unavailable'
-      })
-    }
-    const response = await platform.callEnvironment(environmentId, method, params, timeoutMs)
-    if (response.ok) {
-      return response.result
-    }
-    // The code survives, so an older server's method_not_found takes the legacy sleep.
-    throw Object.assign(new Error(response.error.message), { code: response.error.code })
-  }
-  return call
-}
-
 /** A sleep that kept the workspace open, left a chat unconfirmed, or left its VM running. */
 function needsWindowToast(outcome: WorkspaceSleepOutcome): boolean {
   // A delete that cancelled the sleep removed the workspace; nothing was kept open.
@@ -89,7 +71,10 @@ function needsWindowToast(outcome: WorkspaceSleepOutcome): boolean {
   )
 }
 
-export type LocalSleepRequest = WorkspaceSleepRequest & { workerRelease?: ChatWorkerRelease }
+export type LocalSleepRequest = WorkspaceSleepRequest & {
+  workerRelease?: ChatWorkerRelease
+  onSleepNotice?: (notice: WorkspaceSleepNotice) => void
+}
 
 export class WorkspaceSleepCoordinator {
   /** Reopening during sleep prevents subsequent VM suspension. */
@@ -105,7 +90,7 @@ export class WorkspaceSleepCoordinator {
     for (const { worktreeId } of request.targets) {
       this.sleepRequests.noteRequested(worktreeId)
     }
-    return sleepWorkspaces(this.deps(request.workerRelease), this.queue(), request, admit)
+    return sleepWorkspaces(this.deps(request), this.queue(), request, admit)
   }
 
   /** A phone is answered on acceptance: it ignores the result and chat stops can outlast its request timeout. */
@@ -282,13 +267,16 @@ export class WorkspaceSleepCoordinator {
     })
   }
 
-  private deps(workerRelease?: ChatWorkerRelease): WorkspaceSleepDeps {
+  private deps({ workerRelease, onSleepNotice }: LocalSleepRequest): WorkspaceSleepDeps {
     const { runtime } = this
     const platform = runtime.workspaceSleepPlatform
     return {
-      notify: (notice) => runtime.notifyWorkspaceSleep(notice),
+      notify: (notice) => {
+        runtime.notifyWorkspaceSleep(notice)
+        onSleepNotice?.(notice)
+      },
       sleepOwnTerminals: (id) => runtime.sleepTerminalsForWorktree(`id:${id}`, { workerRelease }),
-      callEnvironment: (environmentId) => environmentCall(platform, environmentId),
+      callEnvironment: (environmentId) => workspaceSleepEnvironmentCall(platform, environmentId),
       stopOwnChats: async (worktreeId, markAsleep, admit) => {
         await runtime.ensureStructuredAgentSessionHost()
         const host = getStructuredAgentSessionHost()
@@ -327,7 +315,10 @@ export class WorkspaceSleepCoordinator {
         const host = target.terminalHost
         const selector = `id:${target.worktreeId}`
         if (host.kind === 'environment') {
-          const call = environmentCall(runtime.workspaceSleepPlatform, host.environmentId)
+          const call = workspaceSleepEnvironmentCall(
+            runtime.workspaceSleepPlatform,
+            host.environmentId
+          )
           const key = environmentKey(host.environmentId, target.worktreeId)
           return runWorkspaceLifecycleCommand(runtime.workspaceLifecycle, key, {
             ...command,

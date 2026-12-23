@@ -1,16 +1,31 @@
 import {
   isWslHostsInternalGateOpen,
+  publishWslHostsGateState,
   resolveWslHostsGateState,
   type WslHostsGateState
 } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-internal-gate'
 import type { MiodDeploymentLink } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { wslHostRunRefusal, WSL_HOST_REMOVING_MESSAGE } from './wsl-host-add-admission'
 
-import { resolveWslBridgeOfflineForRun } from './wsl-bridge-offline-policy'
+import { resolveWslBridgeOfflineForRun, wslMoveAutoMoveBucket } from './wsl-bridge-offline-policy'
+import { wslMoveAutoMovesBridgeProjects } from '../../../shared/wsl-move/wsl-move-rollout-stage'
+
+type WslLaunchSettings = { experimentalWslHosts?: boolean; telemetry?: { installId?: string } }
+
+export function wslMoveAutoStartsEnabled(settings: WslLaunchSettings): boolean {
+  return process.env.MIO_WSL_MOVE_AUTO !== '0' && wslHostsOptedIn(settings)
+}
+
+export function wslMoveAutoMovesBridgeProjectsFor(settings: WslLaunchSettings): boolean {
+  return (
+    wslMoveAutoStartsEnabled(settings) &&
+    wslMoveAutoMovesBridgeProjects(wslMoveAutoMoveBucket(settings.telemetry?.installId))
+  )
+}
 
 export function configureWslBridgeOfflinePolicy(args: {
   store: {
-    getSettings(): { experimentalWslHosts?: boolean; telemetry?: { installId?: string } }
+    getSettings(): WslLaunchSettings
   }
   platform?: string
   desktopLauncher: boolean
@@ -21,7 +36,9 @@ export function configureWslBridgeOfflinePolicy(args: {
     gateOpen:
       (args.platform ?? process.platform) === 'win32' && args.desktopLauncher && wslHostsGateOpen(),
     optedIn: wslHostsOptedIn(settings),
-    automaticMovesEnabled: args.automaticMovesEnabled
+    automaticMovesEnabled: () =>
+      wslMoveAutoMovesBridgeProjectsFor(args.store.getSettings()) &&
+      args.automaticMovesEnabled?.() === true
   })
 }
 
@@ -31,6 +48,11 @@ export const WSL_HOSTS_GATED_OFF_MESSAGE = 'WSL hosts are turned off for this la
 let promoted: { hasSavedWslHost: boolean; hasWslMoveCutover: boolean } | null = null
 // Also fixed for the run: a mid-run flip could pull a live host or an in-flight move from under the user.
 let policyBlocked = false
+
+export function resolveWslHostLaunchGate(facts: NonNullable<typeof promoted>): void {
+  promoted = facts
+  publishWslHostsGateState(wslHostsGateState())
+}
 
 export function wslHostsGateState(): WslHostsGateState {
   return resolveWslHostsGateState({

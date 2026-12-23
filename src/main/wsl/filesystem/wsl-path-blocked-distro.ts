@@ -8,12 +8,21 @@ import { holdWslDistroStopped, isWslDistroStoppedHeld } from './wsl-stopped-dist
 import { wslMappedDriveDistroForPath } from './wsl-mapped-drive-last-known-read'
 import { reverifyWslMappedDriveFromGate } from './wsl-mapped-drive-gate-checks'
 
+import { wslBridgeOfflineSubjectOfPath } from '../host-lifecycle/wsl-bridge-offline'
+
 // Any 9P touch of `\\wsl.localhost\<distro>` boots a stopped distro, so background reads ask first.
 // Most stops are signalled (watcher or relay exit, or a read that saw it), but one with no Mio
 // process in the distro is not, so a running read is trusted only this long: at most four wsl.exe a minute.
 export const WSL_UNC_RUNNING_LEASE_MS = 15_000
 
-export type BlockedWslDistro = { distro: string; state: Exclude<WslDistroRunningState, 'running'> }
+export type BlockedWslDistro = {
+  distro: string
+  state: Exclude<WslDistroRunningState, 'running'> | 'offline'
+  /** Offline only: a Windows drive seen through the distro. */
+  drive?: boolean
+  /** Offline only: a Windows-drive project's workspace inside the distro. */
+  driveProject?: true
+}
 
 async function blockedDistro(
   distro: string | null | undefined,
@@ -48,6 +57,10 @@ export async function blockedWslDistroForPath(
   if (process.platform !== 'win32') {
     return null
   }
+  const offline = wslBridgeOfflineSubjectOfPath(path)
+  if (offline) {
+    return { ...offline, state: 'offline' }
+  }
   const leaseMs = options.leaseMs ?? WSL_UNC_RUNNING_LEASE_MS
   const uncDistro = parseWslUncPath(path)?.distro
   let pathDistro = uncDistro ?? wslMappedDriveDistroForPath(path)
@@ -55,6 +68,10 @@ export async function blockedWslDistroForPath(
   if (blocked && !uncDistro) {
     // Refusing on a saved drive answer: confirm the drive still maps there (never opening it).
     await reverifyWslMappedDriveFromGate(path)
+    const refreshed = wslBridgeOfflineSubjectOfPath(path)
+    if (refreshed) {
+      return { ...refreshed, state: 'offline' }
+    }
     pathDistro = wslMappedDriveDistroForPath(path)
     blocked = await blockedDistro(pathDistro, leaseMs)
   }

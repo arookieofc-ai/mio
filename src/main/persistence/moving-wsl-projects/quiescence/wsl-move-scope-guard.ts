@@ -1,4 +1,5 @@
 // Cache journal fences before handlers run and follow every write; exit proof catches already-admitted spawns.
+import { resolve } from 'node:path'
 import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { mayBeInWsl } from './wsl-move-unread-journal-folders'
@@ -6,8 +7,8 @@ import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID
 } from '../../../../shared/execution-host/execution-host'
-
-import type { WslMoveFenceState } from './wsl-move-fence'
+import { onWslMoveJournalChange } from '../cutover-recovery/wsl-move-cutover-journal'
+import { resolveWslMoveFence, type WslMoveFenceState } from './wsl-move-fence'
 import { comparableWslPath, isAtOrUnder } from '../manifest-scope/wsl-move-comparable-path'
 import {
   findProjectHostSetup,
@@ -41,6 +42,54 @@ type ProjectStore = {
 type FenceView = { readable: true; state: WslMoveFenceState } | { readable: false }
 
 let loaded: { userDataKey: string; view: FenceView } | null = null
+let fenceVersion = 0
+
+// app.setName can change casing without changing the Windows directory.
+export function userDataKey(userDataPath: string): string {
+  const resolved = resolve(userDataPath)
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+let stopFollowing: (() => void) | null = null
+
+/** Load before registering handlers or allowing moves. */
+export function loadWslMoveFence(userDataPath: string): void {
+  loaded = { userDataKey: userDataKey(userDataPath), view: readFence(userDataPath) }
+  fenceVersion += 1
+  if (!stopFollowing) {
+    stopFollowing = onWslMoveJournalChange((changedPath) => {
+      if (loaded?.userDataKey === userDataKey(changedPath)) {
+        loaded.view = readFence(changedPath)
+        fenceVersion += 1
+      }
+    })
+  }
+}
+
+export function isWslMoveFenceLoaded(): boolean {
+  return loaded !== null
+}
+
+/** False before the load or while the journal is unreadable: no row's move state is known then. */
+export function isWslMoveFenceReadable(): boolean {
+  return loaded?.view.readable === true
+}
+
+/** Monotonic version incremented on every WSL move fence load or journal change. */
+export function wslMoveFenceVersion(): number {
+  return fenceVersion
+}
+
+function readFence(userDataPath: string): FenceView {
+  try {
+    return { readable: true, state: resolveWslMoveFence(userDataPath) }
+  } catch (error) {
+    console.warn(
+      '[wsl-move] Journal unreadable; keeping WSL projects read-only, sessions unfrozen:',
+      error
+    )
+    return { readable: false }
+  }
+}
 
 export function wslMoveProjectRefForWorkspace(workspaceId: string): WslMoveProjectRef | null {
   const scope = parseWorkspaceKey(workspaceId)
@@ -105,7 +154,7 @@ export function assertWslMoveProjectWritable(
   ref: WslMoveProjectRef | null
 ): void {
   if (isWslMoveProjectBlocked(store, ref)) {
-    throw new WslMoveProjectFencedError()
+    throw new WslMoveProjectFencedError(wslMoveHostDistro(ref))
   }
 }
 
@@ -197,7 +246,7 @@ export function shouldDropWslMoveProjectUpdate(
     return false
   }
   if (!isPassiveWorkspaceUpdate(updates)) {
-    throw new WslMoveProjectFencedError()
+    throw new WslMoveProjectFencedError(wslMoveHostDistro(ref))
   }
   return true
 }
@@ -251,8 +300,9 @@ export function assertWslMoveWorkspaceWritable(
   store: ProjectStore | undefined,
   workspaceId: string | null | undefined
 ): void {
-  if (isWslMoveWorkspaceBlocked(store, workspaceId)) {
-    throw new WslMoveProjectFencedError()
+  const ref = workspaceId ? wslMoveProjectRefForWorkspace(workspaceId) : null
+  if (isWslMoveProjectBlocked(store, ref)) {
+    throw new WslMoveProjectFencedError(wslMoveHostDistro(ref))
   }
 }
 
@@ -269,15 +319,22 @@ export function withoutWslMovedFolderWorkspaces<T extends HostedRow & { id: stri
   return withoutHidden(folderWorkspaces, (folder) => ({ folderWorkspaceId: folder.id }))
 }
 
+/** Whether a committed move hides any retained local row; a cheap check before reading the catalog. */
+export function hasWslMoveHiddenRows(): boolean {
+  const fence = loaded?.view
+  if (!fence?.readable) {
+    return false
+  }
+  const { hidden } = fence.state
+  return hidden.repoIds.size > 0 || hidden.folderWorkspaceIds.size > 0
+}
+
 function withoutHidden<T extends HostedRow>(rows: T[], toRef: (row: T) => WslMoveProjectRef): T[] {
   const fence = loaded?.view
-  if (rows.length === 0 || !fence?.readable) {
+  if (rows.length === 0 || !fence?.readable || !hasWslMoveHiddenRows()) {
     return rows
   }
   const { hidden } = fence.state
-  if (hidden.repoIds.size === 0 && hidden.folderWorkspaceIds.size === 0) {
-    return rows
-  }
   return rows.filter((row) => !isLocalWslMoveRow(row) || !inScope(hidden, toRef(row)))
 }
 
@@ -295,8 +352,18 @@ export function wslMoveHostDistro(ref: WslMoveProjectRef | null): string | null 
   )
 }
 
+/** What the committed moves hold; null before the load or while the journal is unreadable. */
+export function readableWslMoveFence(): WslMoveFenceState | null {
+  return loaded?.view.readable ? loaded.view.state : null
+}
+
 export function isWslMoveWorkspaceHostOwned(workspaceId: string): boolean {
   return wslMoveHostDistro(wslMoveProjectRefForWorkspace(workspaceId)) !== null
+}
+
+/** A retained local row of a project a committed move gave to its WSL host; its Git runs there. */
+export function isWslMoveRepoHostOwned(repo: HostedRow & { id: string }): boolean {
+  return isLocalWslMoveRow(repo) && wslMoveHostDistro({ repoId: repo.id }) !== null
 }
 
 export function isLocalWslMoveRow(row: HostedRow): boolean {

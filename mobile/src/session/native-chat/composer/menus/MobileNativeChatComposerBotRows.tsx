@@ -1,8 +1,9 @@
 // The `@` list's bot rows, as the desktop's: a bot with "Chats ›", and one level down "‹ Bot" over its chats.
 import { Pressable, Text, View } from 'react-native'
-import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react-native'
+import { ChevronLeft, ChevronRight, RotateCcw, Server } from 'lucide-react-native'
 import { MobileBotAvatar } from '../../../../bots/MobileBotAvatar'
 import { ChatBadgedIcon } from '../../../../bots/MobileBotChatLeading'
+import { deriveBotMentionHostBadge } from '../../../../../../src/shared/bots/bot-mention-targets'
 import { useNow } from '../../../../hooks/use-now'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { spacing } from '../../../../theme/mobile-theme'
@@ -29,26 +30,47 @@ export function MobileNativeChatComposerBotRow({
   const { bot } = row
   switch (row.kind) {
     case 'bot': {
+      const hostBadge = deriveBotMentionHostBadge({
+        isRemoteHost: Boolean(bot.server || bot.client),
+        hostLabel: bot.hostLabel,
+        hostOffline: bot.hostOffline
+      })
       const note = bot.paused
         ? t('bots.chat.mentionPaused', 'Paused')
         : bot.own
           ? t('bots.chat.mentionOwnChats', 'Your other chats')
-          : null
+          : hostBadge?.offline
+            ? t('bots.list.offline', 'Offline')
+            : null
+      const dimmed = bot.paused || hostBadge?.offline === true
+      const a11yLabel = [bot.name, hostBadge?.label, note].filter(Boolean).join(', ')
       return (
-        <View style={[styles.row, bot.paused && styles.dimmed]}>
+        <View style={styles.row}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={note ? `${bot.name}, ${note}` : bot.name}
+            accessibilityLabel={a11yLabel}
             accessibilityState={{ disabled: bot.paused }}
             disabled={bot.paused}
             style={({ pressed }) => [styles.main, pressed && styles.pressed]}
             onPress={() => onPick(row)}
           >
-            <MobileBotAvatar avatar={bot.avatar} size={20} />
+            <View style={dimmed ? styles.dimmed : undefined}>
+              <MobileBotAvatar avatar={bot.avatar} size={20} />
+            </View>
             <View style={styles.body}>
-              <Text style={styles.name} numberOfLines={1}>
-                {bot.name}
-              </Text>
+              <View style={styles.nameLine}>
+                <Text style={[styles.name, dimmed && styles.dimmed]} numberOfLines={1}>
+                  {bot.name}
+                </Text>
+                {hostBadge ? (
+                  <View style={[styles.hostBadge, hostBadge.offline && styles.dimmed]}>
+                    <Server size={12} color={colors.textMuted} strokeWidth={2} />
+                    <Text style={styles.hostLabel} numberOfLines={1}>
+                      {hostBadge.label}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
               {note ? (
                 <Text style={styles.muted} numberOfLines={1}>
                   {note}
@@ -180,6 +202,18 @@ const stylesSheet = themedStyleSheet((colors) => ({
     minWidth: 0,
     gap: 2
   },
+  nameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs
+  },
+  hostBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    maxWidth: '55%'
+  },
+  hostLabel: botMenuLabel(colors.textMuted, 11.5),
   name: botMenuLabel(colors.textPrimary, 14),
   muted: botMenuLabel(colors.textMuted, 12.5),
   chats: {

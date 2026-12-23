@@ -99,6 +99,7 @@ export class SelectedAccountChats {
     await cold.readUnread(open)
     holds.beginPass(deps.now())
     const chats: SelectedAccountChat[] = []
+    let checkedSelection = false
     for (const id of open) {
       if (!current()) {
         break
@@ -112,6 +113,13 @@ export class SelectedAccountChats {
         continue
       }
       await holds.attribute(id, deps.host, read, deps.now())
+      if (!checkedSelection && holds.isSwitchedMove(id, read)) {
+        checkedSelection = true
+        await holds.waitForMovedAccount(id)
+        if (!current() || this.manualSwitchAt(provider) !== switchedAt) {
+          break
+        }
+      }
       const manual = deps.host.usageLimitAutoContinue?.isEnabled() !== true
       const row = this.row(id, read, provider, switchedAt, manual)
       if (row) {

@@ -114,11 +114,9 @@ export async function acquireCodexStructuredSession(input: {
     const launch = await resolveCodexAcquisitionLaunch(deps, acquireInput)
     acquisitions.assertCurrent(sessionId, attempt)
     account = launch.codexHome ? deps.resolveAccountKind?.(launch.codexHome) : undefined
-    const open = codexConnectionOpener(deps, sessionId, launch, {
-      attempt,
-      signal: acquireInput.signal,
-      accountFence: acquireInput.accountFence
-    })
+    const { targetAccount: target, signal, accountFence } = acquireInput
+    const startup = { attempt, signal, accountFence, targetAccountId: target?.accountId }
+    const open = codexConnectionOpener(deps, sessionId, launch, startup)
     // Read at spawn: a Windows shared open can fall back to the chat's own server.
     const spawnIdentity = codexSpawnedProcessIdentity(
       acquireInput,
@@ -127,7 +125,6 @@ export async function acquireCodexStructuredSession(input: {
       launch.remoteAgent?.id
     )
     const { command, args, cwd, env, envToDelete } = launch
-    const target = acquireInput.targetAccount
     if (target && (!target.current() || acquireInput.signal?.aborted)) {
       throw launchAccountFencedError()
     }

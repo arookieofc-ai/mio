@@ -173,7 +173,10 @@ export type UiCommandEventApi = UiTerminalSessionCommandEventApi & {
   respondTerminalTabClose: (response: TerminalTabCloseResponse) => void
   /** Follow main's workspace sleep even when another client requested it. */
   onWorkspaceSleep: (callback: (notice: WorkspaceSleepNotice) => void) => () => void
-  onProjectMovePause?: (callback: (request: ProjectMovePauseRequest) => void) => () => void
+  onProjectMovePause?: (
+    callback: (request: ProjectMovePauseRequest) => void,
+    onDisconnect?: () => void
+  ) => () => void
   respondProjectMovePause?: (response: ProjectMovePauseResponse) => void
   /** Resumes the agents a workspace sleep parked, once the person wakes them here. */
   onResumeSleepingAgents: (callback: (data: { worktreeId: string }) => void) => () => void

@@ -39,7 +39,13 @@ export function isMovedCutDue(
 ): boolean {
   const free = move?.cut === switchFreeIdentity(cut) && move.limitedUntil === undefined
   const hold = free && isAccountHoldSchedulable(cut, now, verdict) ? verdict(cut) : null
-  return Boolean(hold && !hold.unknownReset && !hold.awaitingRoom && hold.resetsAt <= now)
+  return Boolean(
+    hold &&
+    !hold.unknownReset &&
+    !hold.awaitingRoom &&
+    !hold.awaitingResetReading &&
+    hold.resetsAt <= now
+  )
 }
 
 /** The verdict's reset has passed and its reading, when asked, is in hand. */
@@ -53,6 +59,10 @@ export function isAccountHoldReady(args: {
   notBefore?: number
 }): boolean {
   const { hold, record, scope, now, notBefore = 0 } = args
+  if (hold.awaitingResetReading) {
+    scope?.account?.refresh(15_000)
+    return false
+  }
   if (hold.awaitingRoom || hold.unknownReset) {
     if (hold.unknownReset) {
       // The poller may be idle (unfocused, no viewer), and only a reading with room ends this.

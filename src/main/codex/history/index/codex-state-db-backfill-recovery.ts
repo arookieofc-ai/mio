@@ -122,7 +122,7 @@ export async function runCodexStateDbBackfillRecovery(
       while (!childDown && !signal.aborted && dependencies.now() < deadline) {
         await dependencies.sleep(RECOVERY_POLL_INTERVAL_MS, signal)
         const distroState = await dependencies.distroState(codexHomePath)
-        if (distroState === 'stopped') {
+        if (distroState === 'stopped' || distroState === 'offline') {
           await terminate()
           return finish('stopped', spawnCount)
         }

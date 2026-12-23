@@ -95,7 +95,6 @@
 1 src/main/ipc/pty/host-env/spawn-pane-env.ts
 3 src/main/lib/hidden-probe-cwd.ts
 5 src/main/managed-data-accounts/service.ts
-1 src/main/managed-server/activation/miod-held-fence-tokens.ts
 3 src/main/mio-profiles/catalog/other-profile-workspace-catalog.ts
 2 src/main/mio-profiles/cloud-auth/profile-artifact-cloud-cleanup.ts
 1 src/main/mio-profiles/cloud-auth/profile-cloud-index.ts
@@ -135,7 +134,6 @@
 11 src/main/persistence/migrating-miod-catalog/terminal-history/miod-shell-history-installer.ts
 1 src/main/persistence/migrating-miod-catalog/terminal-history/miod-terminal-history-installer.ts
 1 src/main/persistence/migrating-miod-catalog/terminal-history/miod-terminal-restore-hint-store.ts
-2 src/main/persistence/moving-wsl-projects/orchestration/wsl-move-orchestrator-store.ts # one read per load (retried on a wake only while unreadable) and one rename setting an unparseable file aside (#49980)
 5 src/main/persistence/preferences/active-view-preference.ts
 5 src/main/persistence/profile-state/access/profile-state-access-identity.ts
 12 src/main/persistence/profile-state/access/profile-state-access-owner.ts

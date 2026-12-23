@@ -1,12 +1,18 @@
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import { assertCodexReplayAccount, codexReplayAccount } from '../launch/codex-replay-account'
+import {
+  assertCodexReplayAccount,
+  codexReplayAccount,
+  codexReplayGeneration
+} from '../launch/codex-replay-account'
 import { codexUnsentAcquireFailure } from '../../app-server/codex-startup-outcome'
 import { launchAccountFencedError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import {
   connectCodexChannel,
   spawnCodexAppServerConnection,
-  spawnRelayedCodexAppServerConnection
+  spawnRelayedCodexAppServerConnection,
+  type CodexAppServerLaunch
 } from '../../app-server/codex-app-server-connection'
+import { openSharedCodexChat } from '../../app-server/shared-servers/codex-shared-server-key'
 import { sharedCodexServerPool } from '../../app-server/shared-servers/codex-shared-server-pool'
 import { CodexSharedServerUncontainedError } from '../../app-server/shared-servers/codex-shared-server-windows-job'
 import { codexSkillRoots } from '../launch/codex-structured-skill-roots'
@@ -47,6 +53,7 @@ export function codexConnectionOpener(
     attempt?: { readonly cancelled: boolean }
     signal?: AbortSignal | undefined
     accountFence?: AgentSessionAccountHome | undefined
+    targetAccountId?: string | null | undefined
   } = {},
   platform: NodeJS.Platform = process.platform,
   pool: () => Pick<ReturnType<typeof sharedCodexServerPool>, 'open'> = sharedCodexServerPool
@@ -65,12 +72,29 @@ export function codexConnectionOpener(
       return connectCodexChannel(spec, handlers ?? {}, channel)
     }
   }
+  const cancelled = () => startup.attempt?.cancelled === true || startup.signal?.aborted === true
+  const home = launch.codexHome ?? null
+  const verify = launch.verifyAccount
+  const check = verify
+    ? async () => {
+        await verify(home)
+        if (cancelled()) {
+          throw launchAccountFencedError()
+        }
+      }
+    : undefined
   if (deps.openConnection) {
-    return deps.openConnection
+    const open = deps.openConnection
+    return check
+      ? async (...args) => {
+          await check()
+          return open(...args)
+        }
+      : open
   }
-  // A reused server may still hold a login from before this account was verified.
-  if (launch.verifyAccount) {
-    return spawnCodexAppServerConnection
+  if (check && !shared) {
+    return (spec, handlers) =>
+      spawnCodexAppServerConnection({ ...spec, beforeSpawn: check }, handlers)
   }
   // A chat's own app-server runs under the terminal daemon where it can, so it survives a restart.
   // Windows launches its own as always when it doesn't share, and so does a bot's chat: its grants
@@ -106,25 +130,47 @@ export function codexConnectionOpener(
     ...(launch.visuals ? { visualsSkillsRoot: launch.visuals.skill.skillsRoot } : {}),
     ...(launch.linkedSkillsRoot ? { linkedSkillsRoot: launch.linkedSkillsRoot } : {})
   })
-  const open: CodexConnectionOpen = (connectionLaunch, handlers) => {
+  const open: CodexConnectionOpen = async (connectionLaunch, handlers) => {
     // A pooled launch retires a hand-back's exemption, as a relayed one does.
     takeProviderRelayHandedBack(sessionId)
-    return pool()
-      .open(connectionLaunch, handlers ?? {}, {
+    let spec: CodexAppServerLaunch = connectionLaunch
+    if (check) {
+      const account = await codexReplayAccount(home, connectionLaunch.cwd)
+      await check()
+      if (!account) {
+        sharedOpeners.delete(open)
+        return spawnCodexAppServerConnection({ ...connectionLaunch, beforeSpawn: check }, handlers)
+      }
+      spec = {
+        ...connectionLaunch,
+        accountGeneration: JSON.stringify([
+          startup.targetAccountId,
+          codexReplayGeneration(account)
+        ]),
+        beforeSpawn: async () => {
+          await assertCodexReplayAccount(account, home, connectionLaunch.cwd)
+          await check()
+        }
+      }
+    }
+    return openSharedCodexChat(
+      pool(),
+      spec,
+      handlers ?? {},
+      {
         sessionId,
         skillRoots,
         codexVersion: launch.codexVersion ?? null
-      })
-      .catch((error: unknown) => {
-        // A chat nobody waits for any more gets no server of its own.
-        const stopped = startup.attempt?.cancelled === true || startup.signal?.aborted === true
-        if (error instanceof CodexSharedServerUncontainedError && !stopped) {
-          // The chat's own server from here: recovery may signal it.
-          sharedOpeners.delete(open)
-          return spawnCodexAppServerConnection(connectionLaunch, handlers)
-        }
-        throw error
-      })
+      },
+      cancelled
+    ).catch((error: unknown) => {
+      if (error instanceof CodexSharedServerUncontainedError && !cancelled()) {
+        // The chat's own server from here: recovery may signal it.
+        sharedOpeners.delete(open)
+        return spawnCodexAppServerConnection(spec, handlers)
+      }
+      throw error
+    })
   }
   sharedOpeners.add(open)
   return open

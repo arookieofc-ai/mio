@@ -3,12 +3,12 @@
  * without fields they do not know. A file that cannot be read now is never replaced, as it may
  * hold a distro's decline; the move journal stays the source of truth for any move itself.
  */
-import { readFileSync, renameSync } from 'node:fs'
+import { constants, copyFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { errnoCodeOrUnknown } from '../../../../shared/errors/errno-code'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
-import { writeDurableSecureJsonFile } from '../../../../shared/secure-storage/secure-file'
+import { writeDurableSecureJsonFileAsync } from '../../../credentials/credential-file-io'
 import { wslMoveJournalKey } from '../../../../shared/wsl-move/wsl-move-cutover'
 import type { WslMoveOrchestratorRecord } from '../../../../shared/wsl-move/wsl-move-orchestrator-types'
 import type { WslMoveOrchestratorLoad } from './wsl-move-orchestrator-ports'
@@ -107,11 +107,11 @@ export function wslMoveOrchestratorStorePath(userDataPath: string): string {
 }
 
 export type WslMoveOrchestratorStore = {
-  load: () => WslMoveOrchestratorLoad
+  load: () => Promise<WslMoveOrchestratorLoad>
   save: (
     records: ReadonlyMap<string, WslMoveOrchestratorRecord>,
     holdDistrosOnceListed?: boolean
-  ) => void
+  ) => Promise<void>
 }
 
 type SidecarRead =
@@ -138,19 +138,23 @@ export function createWslMoveOrchestratorStore(
       console.warn(`[wsl-move] ${message}`, ...(detail === undefined ? [] : [detail]))
     }
   }
-  const write = (distros: Record<string, unknown>, holdDistrosOnceListed?: boolean) =>
-    writeDurableSecureJsonFile(path, {
+  const write = async (distros: Record<string, unknown>, holdDistrosOnceListed?: boolean) => {
+    const saved = await writeDurableSecureJsonFileAsync(path, {
       version: 1,
       distros,
       ...(holdDistrosOnceListed ? { holdDistrosOnceListed: true } : {})
     })
-  const load = (): WslMoveOrchestratorLoad => {
+    if (!saved) {
+      throw new Error('Could not persist WSL move state')
+    }
+  }
+  const load = async (): Promise<WslMoveOrchestratorLoad> => {
     if (unsupported) {
       return { kind: 'unreadable' }
     }
     let read: SidecarRead
     try {
-      read = parseSidecar(readFileSync(path, 'utf8'))
+      read = parseSidecar(await readFile(path, 'utf8'))
     } catch (error) {
       const code = errnoCodeOrUnknown(error)
       read = code === 'ENOENT' ? { kind: 'missing' } : { kind: 'read-failed', code }
@@ -167,23 +171,18 @@ export function createWslMoveOrchestratorStore(
       return { kind: 'unreadable' }
     }
     if (read.kind === 'corrupt') {
-      // Unparseable bytes must not hold back persistence forever: set them aside and start empty.
+      // Keep the original in place until the hold is durable, including across a crash.
       const aside = `${path}.corrupt-${now()}`
       try {
-        renameSync(path, aside)
+        await copyFile(path, aside, constants.COPYFILE_EXCL)
+        await write({}, true)
       } catch (error) {
-        warnOnce('Could not set aside unparseable orchestrator state', error)
+        warnOnce('Could not preserve unparseable state and record the hold', error)
         return { kind: 'unreadable' }
       }
       console.warn(`[wsl-move] Unparseable orchestrator state set aside as ${aside}`)
       lastWarning = null
       kept = {}
-      try {
-        // Written now, so a restart before any save still holds every distro the file may have declined.
-        write({}, true)
-      } catch (error) {
-        console.warn('[wsl-move] Could not record the hold after setting state aside', error)
-      }
       return {
         kind: 'readable',
         records: new Map(),
@@ -213,10 +212,10 @@ export function createWslMoveOrchestratorStore(
       holdDistrosOnceListed: read.holdDistrosOnceListed === true
     }
   }
-  const save: WslMoveOrchestratorStore['save'] = (records, holdDistrosOnceListed) => {
+  const save: WslMoveOrchestratorStore['save'] = async (records, holdDistrosOnceListed) => {
     // Once this build wrote its own record for a distro, a prune of it must not bring back the old.
     kept = Object.fromEntries(Object.entries(kept).filter(([key]) => !records.has(key)))
-    write({ ...kept, ...Object.fromEntries(records) }, holdDistrosOnceListed)
+    await write({ ...kept, ...Object.fromEntries(records) }, holdDistrosOnceListed)
   }
   return { load, save }
 }

@@ -396,6 +396,7 @@ export function MobileBotGroupRoom({
           group={group}
           bots={bots}
           client={client}
+          pairedHostId={hostId}
           hostName={hostName}
           onClose={() => setMenu(null)}
           // The host's change refresh brings the new members with the rows their change rewrote.

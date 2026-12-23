@@ -13,6 +13,10 @@ import type { StructuredAgentSessionHostDeps } from '../../../native-chat/agent-
 type AccountUsageReader = NonNullable<
   NonNullable<StructuredAgentSessionHostDeps['usageLimitAutoContinue']>['accountUsage']
 >
+type ResetReader = Pick<
+  RateLimitService,
+  'waitForResetReading' | 'hostAntigravityReading' | 'requestAntigravityResetReading'
+>
 
 /** Billing that bypasses the account's subscription windows, so its reading says nothing. */
 const CLAUDE_NON_SUBSCRIPTION_ENV = [
@@ -71,10 +75,11 @@ type WitnessedSource =
   | NonNullable<ReturnType<RateLimitService['usageReadingAccount']>>
 
 export type UsageLimitAccountSourceDeps = {
-  rateLimits: () => Pick<
-    RateLimitService,
-    'usageReadingAccount' | 'usageReading' | 'requestUsageReading'
-  > | null
+  rateLimits: () =>
+    | (Pick<RateLimitService, 'usageReadingAccount' | 'usageReading' | 'requestUsageReading'> &
+        Partial<ResetReader>)
+    | null
+  selectedAntigravityAccount?: () => string | null
   /** Replaced, never mutated, on every write, so its identity names the settings it holds. */
   settings: () => AccountSettings
   /** The cached login-shell capture launches start from; never starts a shell. */
@@ -116,6 +121,30 @@ export function usageLimitAccountSources(deps: UsageLimitAccountSourceDeps): {
     accountUsage: async (provider, accountHome) => {
       const path = agentSessionAccountHomePath(accountHome)
       const service = deps.rateLimits()
+      if (provider === 'antigravity' && service?.hostAntigravityReading) {
+        const id = deps.selectedAntigravityAccount?.()
+        if (!id) {
+          return undefined
+        }
+        const key = JSON.stringify([provider, id])
+        const account = {
+          key,
+          read: () =>
+            deps.selectedAntigravityAccount?.() === id
+              ? (service.hostAntigravityReading?.(id) ?? null)
+              : null,
+          refresh: (ms?: number) =>
+            deps.selectedAntigravityAccount?.() === id &&
+            (service.requestAntigravityResetReading?.(id, ms) ?? false)
+        }
+        return {
+          scope: key,
+          account: {
+            ...account,
+            waitForResetReading: () => service.waitForResetReading?.(account) ?? Promise.resolve()
+          }
+        }
+      }
       if ((provider !== 'claude' && provider !== 'codex') || !path || !service) {
         return undefined
       }
@@ -149,17 +178,19 @@ export function usageLimitAccountSources(deps: UsageLimitAccountSourceDeps): {
         return { scope }
       }
       const identity = readingIdentity(provider, reading, settings)
+      const account = {
+        key: JSON.stringify([home, identity]),
+        // Only while the reading still comes from the source this attribution saw.
+        read: () =>
+          service.usageReadingAccount(provider) === reading ? service.usageReading(provider) : null,
+        refresh: (notWithinMs?: number) =>
+          service.requestUsageReading(provider, notWithinMs === undefined ? {} : { notWithinMs })
+      }
       return {
         scope,
         account: {
-          key: JSON.stringify([home, identity]),
-          // Only while the reading still comes from the source this attribution saw.
-          read: () =>
-            service.usageReadingAccount(provider) === reading
-              ? service.usageReading(provider)
-              : null,
-          refresh: (notWithinMs) =>
-            service.requestUsageReading(provider, notWithinMs === undefined ? {} : { notWithinMs })
+          ...account,
+          waitForResetReading: () => service.waitForResetReading?.(account) ?? Promise.resolve()
         }
       }
     }

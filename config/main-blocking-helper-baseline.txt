@@ -328,6 +328,7 @@
 4 src/main/managed-data-accounts/credential-capture.ts
 1 src/main/managed-data-accounts/managed-data-account-state-file.ts # split out of service.ts; the durable state write was inside its upstream allowance of 2 (startup/shutdown state persistence)
 1 src/main/managed-data-accounts/profile-removal.ts
+2 src/main/managed-data-accounts/service.ts
 1 src/main/managed-data-accounts/service.ts
 2 src/main/managed-server/activation/miod-activation-fence-hold.ts
 15 src/main/managed-server/activation/miod-activation-lock.ts
@@ -336,11 +337,7 @@
 5 src/main/managed-server/activation/miod-held-fence-tokens.ts
 1 src/main/managed-server/activation/miod-installed-activation.ts
 1 src/main/managed-server/install/miod-local-build-hash.ts
-2 src/main/managed-server/install/miod-remote-deploy.ts
-4 src/main/managed-server/install/miod-remote-install.ts
-1 src/main/managed-server/lifecycle/miod-idle-restart-stop.ts # moved from miod-managed-launch-session.ts with the idle-restart stop (withMiodActivationLock), now shared with the WSL host relaunch
 1 src/main/managed-server/lifecycle/miod-managed-runtime-context.ts
-4 src/main/managed-server/lifecycle/miod-managed-wake.ts
 3 src/main/mcp-servers/mcp-host-list-launch.ts # mcpServersForLaunch moved from mcp-host-list.ts: reads the host list per chat launch and per mio mcp connect; +2 the saved-values digests, read at launch and after Mio writes the list
 4 src/main/mcp-servers/mcp-host-list-sign-in.ts # the host MCP list reuses the bot tools file and its synchronous credential store, read per user action as bots-tools.ts does; +1 commitBotToolOAuth: Sign in replaces a saved entry that doesn't open on this computer, once per press
 9 src/main/mcp-servers/mcp-host-list.ts # the host MCP list reuses the bot tools file and its synchronous credential store, read per user action as bots-tools.ts does
@@ -468,7 +465,6 @@
 3 src/main/persistence/migrating-miod-catalog/terminal-history/miod-terminal-restore-hint-store.ts
 1 src/main/persistence/moving-wsl-projects/cutover-recovery/wsl-move-cutover-journal.ts
 1 src/main/persistence/moving-wsl-projects/cutover-recovery/wsl-move-owed-host-aborts.ts
-1 src/main/persistence/moving-wsl-projects/orchestration/wsl-move-orchestrator-store.ts
 1 src/main/persistence/preferences/active-view-preference.ts
 5 src/main/persistence/profile-state/access/profile-state-access-identity.ts
 26 src/main/persistence/profile-state/access/profile-state-access-owner.ts
@@ -797,9 +793,8 @@
 1 src/main/wsl/miod/wsl-miod-active-probe.ts
 1 src/main/wsl/miod/wsl-miod-connection.ts
 2 src/main/wsl/miod/wsl-miod-deploy.ts
-1 src/main/wsl/miod/wsl-miod-failed-install-removal.ts
 2 src/main/wsl/miod/wsl-miod-host-transport.ts
-5 src/main/wsl/miod/wsl-miod-instance-adoption.ts
+4 src/main/wsl/miod/wsl-miod-instance-adoption.ts
 3 src/main/zcode/zcode-plan-credential-commands.ts
 3 src/main/zcode/zcode-v2-plan-credentials.ts
 2 src/shared/agent-hook-listener/command-code-transcript.ts

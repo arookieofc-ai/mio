@@ -67,9 +67,9 @@ export function fakePorts(overrides: Partial<WslMoveOrchestratorPorts> = {}): Fa
       repoIds: ['r1'],
       folderWorkspaceIds: []
     })),
-    load: () => ({ kind: 'missing' }),
+    load: async () => ({ kind: 'missing' as const }),
     listKnownDistros: async () => [],
-    save: (records) => {
+    save: async (records) => {
       saved.clear()
       for (const [key, value] of records) {
         saved.set(key, value)

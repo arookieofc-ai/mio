@@ -1,4 +1,6 @@
 import { consumeCodexRateLimitResetCredit } from '../providers/codex/codex-fetcher'
+import { withTimeoutResult } from '../../../shared/concurrency/promise-timeout-fallback'
+import { spentWindowResetSinceReading } from '../../../shared/agent-usage/rate-limits/rate-limit-spent-windows'
 import { RateLimitServiceInactiveAccounts } from './service-inactive-accounts'
 import { hasUsageWindows } from './service-result-policy'
 import {
@@ -17,6 +19,65 @@ import type {
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceInactiveAccounts {
+  private lastAgyResetRead?: { accountId: string; at: number }
+
+  hostAntigravityReading(accountId: string): ProviderRateLimits | null {
+    if (this.antigravityFetchTarget.runtime !== 'host') {
+      return null
+    }
+    return (
+      this.antigravityAccounts.find((account) => account.accountId === accountId)?.rateLimits ??
+      null
+    )
+  }
+
+  requestAntigravityResetReading(accountId: string, notWithinMs = 15_000): boolean {
+    const now = Date.now()
+    const last = this.lastAgyResetRead
+    if (
+      this.isFetching ||
+      this.antigravityFetchTarget.runtime !== 'host' ||
+      !this.antigravityAccounts.some(
+        (account) => account.active && account.accountId === accountId
+      ) ||
+      !(this.antigravityUsageEnabledResolver?.() ?? true) ||
+      this.shouldSkipAutomatedFetch('antigravity', this.state.antigravity) ||
+      (last?.accountId === accountId && now - last.at < notWithinMs)
+    ) {
+      return false
+    }
+    this.lastAgyResetRead = { accountId, at: now }
+    void this.fetchAll().catch(() => {})
+    return true
+  }
+
+  async waitForResetReading(account: {
+    read: () => ProviderRateLimits | null
+    refresh: () => boolean
+  }): Promise<void> {
+    const reading = account.read()
+    if (!reading || !spentWindowResetSinceReading(reading, Date.now())) {
+      return
+    }
+    const { promise, resolve } = Promise.withResolvers<void>()
+    const off = this.onStateChange(() => {
+      const updated = account.read()
+      if (
+        !updated ||
+        (updated.status === 'ok' && !spentWindowResetSinceReading(updated, Date.now()))
+      ) {
+        resolve()
+      }
+    })
+    try {
+      if (account.refresh() || this.isFetching) {
+        await withTimeoutResult(promise, 10_000)
+      }
+    } finally {
+      off()
+    }
+  }
+
   async refresh(): Promise<RateLimitState> {
     // User refresh must bypass recent poll/focus throttles.
     await this.fetchAll({ force: true })

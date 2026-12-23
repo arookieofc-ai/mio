@@ -5,6 +5,7 @@ import {
   type MobileNativeChatComposerFieldProps
 } from './mobile-native-chat-composer-field-skill'
 import { MobileNativeChatComposerFieldCopy } from './MobileNativeChatComposerFieldCopy'
+import { botMentionDisplay } from '../menus/mobile-native-chat-bot-mention-display'
 import { composerInputStylesSheet } from '../../../../components/composer-input/composer-input-styles'
 import { useThemedStyles } from '../../../../theme/themed-styles'
 
@@ -17,18 +18,21 @@ export function MobileNativeChatComposerField({
   onKeyboardSubmit: _onKeyboardSubmit,
   onWebPaste: _onWebPaste,
   imageCount: _imageCount,
+  mentionDisplay: mentionDisplayProp,
   ...props
 }: MobileNativeChatComposerFieldProps) {
   const styles = useThemedStyles(mobileNativeChatComposerSkillStylesSheet)
   const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const [fieldHeight, setFieldHeight] = useState(0)
+  const mentionDisplay = mentionDisplayProp ?? botMentionDisplay(value)
+  const hidesText = Boolean(dictationPreview || mentionDisplay.spans.length > 0)
   // Keep one tree so a skill or dictation coming and going cannot remount the field and drop focus.
   return (
     <View
       style={frameStyles.frame}
       onLayout={(event) => setFieldHeight(event.nativeEvent.layout.height)}
     >
-      {skillToken && !dictationPreview ? (
+      {skillToken && !hidesText ? (
         <TextInput
           ref={ref}
           style={composerInputStyles.messageText}
@@ -43,20 +47,17 @@ export function MobileNativeChatComposerField({
         <TextInput
           ref={ref}
           value={value}
-          style={
-            dictationPreview
-              ? [composerInputStyles.messageText, frameStyles.hiddenText]
-              : composerInputStyles.messageText
-          }
+          style={[composerInputStyles.messageText, hidesText && frameStyles.hiddenText]}
           placeholder={dictationPreview ? undefined : placeholder}
           {...props}
         />
       )}
-      {dictationPreview ? (
+      {dictationPreview || mentionDisplay.spans.length > 0 ? (
         <MobileNativeChatComposerFieldCopy
           value={value}
           skillToken={skillToken}
           dictationPreview={dictationPreview}
+          mentionDisplay={mentionDisplay}
           fieldHeight={fieldHeight}
           scrollTop={0}
         />

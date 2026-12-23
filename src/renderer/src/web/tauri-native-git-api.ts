@@ -3,6 +3,7 @@ import type { GitDiffResult } from '../../../shared/git/diff/git-diff-compare-ty
 import type { GitStatusResult } from '../../../shared/git/status/git-status-types'
 import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { invokeNative, isTauriNativeHost } from './tauri-native-host'
+import { checkNativeWslPath } from './tauri-native-wsl-path'
 
 type NativeGitFallback = Pick<PreloadApi['git'], 'status' | 'diff' | 'checkIgnored'>
 
@@ -23,6 +24,7 @@ export function createTauriNativeGitApi(fallback?: NativeGitFallback): Partial<P
       ) {
         return fallback.status(args)
       }
+      await checkNativeWslPath(args.worktreePath)
       return invokeNative<GitStatusResult>('mio_git_status', {
         args: {
           worktreePath: args.worktreePath,
@@ -38,6 +40,7 @@ export function createTauriNativeGitApi(fallback?: NativeGitFallback): Partial<P
       ) {
         return fallback.diff(args)
       }
+      await checkNativeWslPath(args.worktreePath)
       return invokeNative<GitDiffResult>('mio_git_diff', {
         args: {
           worktreePath: args.worktreePath,
@@ -52,6 +55,7 @@ export function createTauriNativeGitApi(fallback?: NativeGitFallback): Partial<P
       if ((args.connectionId || isWslUncPath(args.worktreePath)) && fallback) {
         return fallback.checkIgnored(args)
       }
+      await checkNativeWslPath(args.worktreePath)
       return invokeNative<string[]>('mio_git_check_ignored', {
         args: {
           worktreePath: args.worktreePath,

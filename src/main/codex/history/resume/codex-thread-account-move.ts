@@ -4,7 +4,7 @@ import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesy
 import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
 import { resolveSessionFilePath } from '../../../native-chat/session-file-resolver'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
-import { findCodexStoreRollout } from '../rollouts/codex-store-rollout'
+import { indexCodexStoreRollouts } from '../rollouts/codex-store-rollout'
 import { listCodexSessionRolloutFilesIncrementally } from '../rollouts/codex-session-file-listing'
 import { parseCodexRolloutThreadId } from '../rollouts/codex-rollout-thread-id'
 import { THREAD_LOCK_NAME } from '../shared-store/codex-thread-lock-probe-scripts'
@@ -111,16 +111,14 @@ export async function moveCodexThreadIntoAccountHome(
     } finally {
       await hold?.release().catch(() => undefined)
     }
-    for (const segment of new Set([id, ...sources.keys()])) {
+    const missing = new Map<string, string | null>([[id, null], ...sources])
+    for (const segment of targets.keys()) {
+      missing.delete(segment)
+    }
+    const indexed = await indexCodexStoreRollouts(fromHome, missing, assertCurrent)
+    for (const segment of missing.keys()) {
       assertCurrent()
-      if (targets.has(segment)) {
-        continue
-      }
-      const source = await findCodexStoreRollout(join(fromHome, 'sessions'), segment, {
-        strictErrors: true
-      })
-      assertCurrent()
-      const found = source ?? (await resolveSessionFilePath('codex', segment, {}))
+      const found = indexed.get(segment) ?? (await resolveSessionFilePath('codex', segment, {}))
       if (!found) {
         continue
       }

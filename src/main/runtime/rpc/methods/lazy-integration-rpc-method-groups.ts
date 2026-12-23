@@ -2,6 +2,16 @@ import { prefixRpcMethodGroup, type LazyRpcMethodGroup } from '../lazy-rpc-metho
 
 export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
   prefixRpcMethodGroup(
+    ['wslHosts.'],
+    async () => (await import('./host-management/wsl-hosts')).WSL_HOST_METHODS,
+    { streamingNames: ['wslHosts.subscribe'] }
+  ),
+  prefixRpcMethodGroup(
+    ['wslMove.'],
+    async () => (await import('./host-management/wsl-move')).WSL_MOVE_METHODS,
+    { streamingNames: ['wslMove.subscribe'] }
+  ),
+  prefixRpcMethodGroup(
     ['bots.', 'mcpServers.', 'webhooks.'],
     async () => (await import('./bot-rpc-methods')).BOT_RPC_METHODS,
     { exactNames: ['worktree.releaseBotHome'] }

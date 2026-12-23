@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { ComposerAutocomplete } from '../../../../../../src/shared/native-chat/input/composer/native-chat-composer-autocomplete'
 import {
+  isExplicitMentionFilePathQuery,
   nativeChatRoomNameMatches,
   rankNativeChatRoomMembers
 } from '../../../../../../src/shared/native-chat/input/native-chat-room-mentions'
@@ -10,6 +11,7 @@ import {
   botMentionChatsMatching,
   botMentionToken
 } from '../../../../../../src/shared/bots/bot-mention-context'
+import { crossHostBotMentionToken } from '../../../../../../src/shared/bots/bot-mention-targets'
 import type { Translate } from '../../../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { MENU_ROWS_PER_GROUP } from './mobile-native-chat-composer-menu'
@@ -17,7 +19,7 @@ import type { ComposerMenuRow, MentionBotRow } from './MobileNativeChatComposerM
 import type { MentionBot, MentionBots } from './use-mobile-native-chat-mention-bots'
 
 /** A bot's chats open under the `@` typed at `triggerKey`, found by `query`. */
-type Drill = { botId: string; triggerKey: string; query: string }
+type Drill = { botKey: string; triggerKey: string; query: string }
 type BotRow = Extract<ComposerMenuRow, { kind: 'bot' }>
 type Mention = Extract<ComposerAutocomplete, { mode: 'mention' }>
 
@@ -28,7 +30,7 @@ export function useMobileNativeChatMentionBotMenu(bots: MentionBots | undefined)
     () =>
       bots?.bots.map((bot) => ({
         name: bot.name,
-        key: bot.id,
+        key: bot.key,
         ...(bot.purpose ? { detail: bot.purpose } : {}),
         ...(bot.paused ? { unavailable: 'paused' } : {})
       })) ?? [],
@@ -39,7 +41,8 @@ export function useMobileNativeChatMentionBotMenu(bots: MentionBots | undefined)
     () =>
       bots
         ? (query: string) =>
-            drill ? query.startsWith(drill.query) : nativeChatRoomNameMatches(members, query)
+            !isExplicitMentionFilePathQuery(query) &&
+            (drill ? query.startsWith(drill.query) : nativeChatRoomNameMatches(members, query))
         : undefined,
     [bots, drill, members]
   )
@@ -50,7 +53,7 @@ export function useMobileNativeChatMentionBotMenu(bots: MentionBots | undefined)
       const files = (
         searchedFiles(bots, drill, mention) === null ? [] : filePaths.slice(0, MENU_ROWS_PER_GROUP)
       ).map((path) => ({ kind: 'file' as const, id: `file:${path}`, path }))
-      if (!bots) {
+      if (!bots || isExplicitMentionFilePathQuery(mention.query)) {
         return files
       }
       const open = openBot(bots, drill, mention)
@@ -61,13 +64,20 @@ export function useMobileNativeChatMentionBotMenu(bots: MentionBots | undefined)
           ...chatRows(bots, open, mention.query.slice(drill.query.length), t)
         ]
       }
-      const byId = new Map(bots.bots.map((bot) => [bot.id, bot]))
+      const byKey = new Map(bots.bots.map((bot) => [bot.key, bot]))
       const botRows = rankNativeChatRoomMembers(members, mention.query)
         .matches.slice(0, MENU_ROWS_PER_GROUP)
         .flatMap((match): MentionBotRow[] => {
-          const bot = byId.get(match.value)
+          const bot = byKey.get(match.value)
           return bot
-            ? [{ kind: 'bot', id: `bot:${bot.id}`, bot, chats: bots.chatPicks && !bot.paused }]
+            ? [
+                {
+                  kind: 'bot',
+                  id: `bot:${bot.key}`,
+                  bot,
+                  chats: bots.chatPicks && !bot.paused && !bot.server && !bot.client
+                }
+              ]
             : []
         })
       return [...botRows, ...files]
@@ -76,26 +86,33 @@ export function useMobileNativeChatMentionBotMenu(bots: MentionBots | undefined)
   )
 
   const openChats = (row: BotRow, mention: Mention | null): void => {
-    if (mention) {
-      setDrill({ botId: row.bot.id, triggerKey: mention.triggerKey, query: mention.query })
-      bots?.readChats(row.bot.id)
+    if (mention && !row.bot.server && !row.bot.client) {
+      setDrill({ botKey: row.bot.key, triggerKey: mention.triggerKey, query: mention.query })
+      bots?.readChats(row.bot.key)
     }
   }
 
   /** What picking `row` writes in place of the `@` query; null when it writes nothing. */
   const pick = (row: MentionBotRow, mention: Mention | null): string | null => {
     switch (row.kind) {
-      case 'bot':
-        if (row.bot.paused) {
+      case 'bot': {
+        const current = bots?.bots.find((bot) => bot.key === row.bot.key)
+        if (
+          !current ||
+          current.paused ||
+          current.server !== row.bot.server ||
+          current.client !== row.bot.client
+        ) {
           return null
         }
         // The chat's own bot alone is this chat: its row opens its other chats instead.
-        if (row.bot.own) {
-          openChats(row, mention)
+        if (current.own) {
+          openChats({ ...row, bot: current }, mention)
           return null
         }
         setDrill(null)
-        return botMentionToken(row.bot)
+        return crossHostBotMentionToken(current, { server: current.server, client: current.client })
+      }
       case 'bot-back':
         setDrill(null)
         return null
@@ -110,7 +127,7 @@ export function useMobileNativeChatMentionBotMenu(bots: MentionBots | undefined)
           : botMentionToken(row.bot, row.chat.id)
       case 'bot-chats-state':
         if (row.state === 'error') {
-          bots?.readChats(row.bot.id)
+          bots?.readChats(row.bot.key)
         }
         return null
     }
@@ -145,8 +162,10 @@ function searchedFiles(
 }
 
 function openBot(bots: MentionBots, drill: Drill | null, mention: Mention): MentionBot | undefined {
-  return drill?.triggerKey === mention.triggerKey && mention.query.startsWith(drill.query)
-    ? bots.bots.find((bot) => bot.id === drill.botId)
+  return drill?.triggerKey === mention.triggerKey &&
+    !isExplicitMentionFilePathQuery(mention.query) &&
+    mention.query.startsWith(drill.query)
+    ? bots.bots.find((bot) => bot.key === drill.botKey)
     : undefined
 }
 
@@ -156,7 +175,7 @@ function chatRows(
   filter: string,
   t: Translate
 ): MentionBotRow[] {
-  const read = bots.chats(bot.id)
+  const read = bots.chats(bot.key)
   const state = (value: 'loading' | 'error' | 'none' | 'no-match'): MentionBotRow[] => [
     { kind: 'bot-chats-state', id: 'bot-chats-state', bot, state: value }
   ]

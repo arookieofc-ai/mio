@@ -10,6 +10,7 @@ import type {
   WorkspaceSessionState
 } from '../../../../../shared/workspace-session/workspace-session-state-types'
 import { sanitizeWebRuntimeWorkspaceSession } from './web-workspace-session'
+import { isTauriLocalRuntimeEnvironmentId } from '../../tauri-runtime-startup'
 import { readLocalWebUIState } from '../preferences/web-ui-state'
 import { requireActiveEnvironmentOrNull } from '../../runtime/client/web-runtime-session'
 import { SESSION_STORAGE_KEY, readJson, writeJson } from '../web-storage'
@@ -48,15 +49,23 @@ export function getStoredWorkspaceSession(hostId?: string | null): WorkspaceSess
   const localSession = sanitizeWebRuntimeWorkspaceSession(
     readJson(SESSION_STORAGE_KEY, getDefaultWorkspaceSession())
   )
-  if (!requireActiveEnvironmentOrNull()) {
+  const environment = requireActiveEnvironmentOrNull()
+  if (!environment) {
     return localSession
   }
   const ui = readLocalWebUIState()
   // Why: replaying browser-local terminal handles first creates stale remote PTYs; mirror host session-tabs instead.
+  const sessionOwnsFocus =
+    isTauriLocalRuntimeEnvironmentId(environment.id) &&
+    localSession.activeWorkspaceExecutionHostId != null
   return sanitizeWebRuntimeWorkspaceSession({
     ...getDefaultWorkspaceSession(),
-    activeRepoId: ui.lastActiveRepoId,
-    activeWorktreeId: ui.lastActiveWorktreeId,
+    activeRepoId: sessionOwnsFocus ? localSession.activeRepoId : ui.lastActiveRepoId,
+    activeWorkspaceExecutionHostId: sessionOwnsFocus
+      ? localSession.activeWorkspaceExecutionHostId
+      : null,
+    activeWorkspaceKey: sessionOwnsFocus ? localSession.activeWorkspaceKey : null,
+    activeWorktreeId: sessionOwnsFocus ? localSession.activeWorktreeId : ui.lastActiveWorktreeId,
     lastVisitedAtByWorktreeId: localSession.lastVisitedAtByWorktreeId
   })
 }
