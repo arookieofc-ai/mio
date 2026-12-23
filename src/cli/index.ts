@@ -231,7 +231,7 @@ export async function main(
       const server = await resolveEnvironmentSelectorForStore(on.trim(), async () => []).catch(
         () => undefined
       )
-      worktreeServerFlag = server ? environmentFlag(server.id) : '--environment <server-id>'
+      worktreeServerFlag = server ? environmentFlag(server) : '--environment <server-id>'
     }
     reportCliError(error, json, {
       commandPath: parsed.commandPath,
