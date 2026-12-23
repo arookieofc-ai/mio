@@ -1,3 +1,4 @@
+import { projectedComposerDraft } from '../../../daemon/emulation/terminal-screen-projection'
 import { MioRuntimeWithTitlelessPaneAgentIdentity } from '../wait/titleless-pane-agent-identity'
 import type { RuntimeAgentPromptWriteOptions } from './agent-prompt-write-options'
 import {
@@ -202,7 +203,7 @@ export abstract class MioRuntimeWithResubmitHeldAgentPrompt extends MioRuntimeWi
       return null
     }
     if (!openCode) {
-      return screen.draft
+      return projectedComposerDraft(screen)
     }
     // Why: OpenCode's composer has no prompt glyph, so read its box from the caught-up grid.
     const context = this.readWholeScreenModel(ptyId)?.emulator.getCursorLineContext()
