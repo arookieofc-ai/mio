@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { normalizeRuntimePathForComparison as codexBinaryKey } from '../../../../shared/file-access/cross-platform-path'
@@ -31,13 +32,30 @@ export function getCodexHookTrustMemoPath(): string {
 
 function readMemo(): MemoFile {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(getCodexHookTrustMemoPath(), 'utf-8'))
-    if (isPlainObject(parsed)) {
-      return { binaries: readBinaries(parsed.binaries), versions: readVersions(parsed.versions) }
-    }
+    return parseMemo(readFileSync(getCodexHookTrustMemoPath(), 'utf-8'))
   } catch {
     // Treat read failures as cache misses; the next lookup can re-derive.
   }
+  return emptyMemo()
+}
+
+/** Launch and Off paths read the memo without blocking main; the records and misses match `readMemo`. */
+async function readMemoOffMain(): Promise<MemoFile> {
+  try {
+    return parseMemo(await readFile(getCodexHookTrustMemoPath(), 'utf-8'))
+  } catch {
+    return emptyMemo()
+  }
+}
+
+function parseMemo(raw: string): MemoFile {
+  const parsed: unknown = JSON.parse(raw)
+  return isPlainObject(parsed)
+    ? { binaries: readBinaries(parsed.binaries), versions: readVersions(parsed.versions) }
+    : emptyMemo()
+}
+
+function emptyMemo(): MemoFile {
   return { binaries: {}, versions: {} }
 }
 
@@ -118,7 +136,16 @@ export function readMemoizedVersionAnswer(
 
 /** Retain old versions' hashes to recognize earlier Mio approvals. */
 export function readEveryMemoizedCodexHookHashes(): CodexHookHashes[] {
-  return Object.values(readMemo().versions).flatMap((record) =>
+  return everyHashes(readMemo())
+}
+
+/** Off main: the same persisted hashes, read without blocking the event loop. */
+export async function readEveryMemoizedCodexHookHashesAsync(): Promise<CodexHookHashes[]> {
+  return everyHashes(await readMemoOffMain())
+}
+
+function everyHashes(memo: MemoFile): CodexHookHashes[] {
+  return Object.values(memo.versions).flatMap((record) =>
     'hashes' in record ? [record.hashes] : []
   )
 }
