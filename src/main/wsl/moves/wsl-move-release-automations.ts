@@ -9,6 +9,7 @@ import {
   stopWslMoveHostAutomations,
   wslMoveAutomationIntentHere,
   type WslMoveHostAutomationPorts,
+  type WslMoveLocalAutomationStateUpdate,
   type WslMoveHostAutomationStop
 } from '../../persistence/moving-wsl-projects/cutover-recovery/wsl-move-undo-host-automations'
 import {
@@ -113,7 +114,7 @@ export async function prepareWslMoveAutomationRelease(
   const local: Omit<WslMoveHostAutomationPorts, 'read' | 'disable' | 'restore'> = {
     listHere: () => store.listAutomations(),
     setHere(updates) {
-      const applied = []
+      const applied: WslMoveLocalAutomationStateUpdate[] = []
       try {
         for (const { id, enabled } of updates) {
           store.updateAutomation(id, { enabled })
