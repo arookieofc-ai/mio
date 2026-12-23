@@ -26,6 +26,7 @@ const READ_OPS: ReadonlySet<BotItemsOp> = new Set<BotItemsOp>([
 ])
 
 export type TrackedBotItems = {
+  generation: () => number | null
   remote: BotItemsRemote
   /** Every Dispatch ref an item links, as of the last write this store made. */
   linkedDispatches: () => Promise<ReadonlySet<string>>
@@ -54,6 +55,7 @@ export function trackDispatchLinks(
   })
   return {
     remote,
+    generation: () => (writing ? null : generation),
     linkedDispatches: async () => {
       if (cached?.generation === generation) {
         return cached.refs

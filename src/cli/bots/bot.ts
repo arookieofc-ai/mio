@@ -9,11 +9,20 @@ import {
 } from '../../shared/bot-roster'
 import type { BotConnectors } from '../../shared/bot-event-sources'
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
-import { getOptionalStringFlag } from '../arguments/flags'
+import {
+  getOptionalStringFlag,
+  getPresentStringFlag,
+  getRepeatedStringFlag
+} from '../arguments/flags'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callerChat } from '../automations/automation-caller-chat'
-import { formatBotChats, type BotChatsResult } from './bot-chats-format'
+import {
+  formatBotChats,
+  formatBotChatsClose,
+  type BotChatsCloseResult,
+  type BotChatsResult
+} from './bot-chats-format'
 import { mioCloudNeedsSignIn } from '../../shared/bots/host-mio-sign-in'
 
 export function callBots<TResult>(
@@ -107,6 +116,31 @@ export const BOT_HANDLERS: Record<string, CommandHandler> = {
       )
     }
     printResult(result, json, () => 'Forgot it.')
+  },
+  'bot chats close': async ({ flags, client, json }) => {
+    const chatIds = getRepeatedStringFlag(flags, 'chat')
+    if (chatIds.length === 0) {
+      throw new RuntimeClientError('invalid_argument', 'Missing <chat-id>')
+    }
+    const selector = getPresentStringFlag(flags, 'bot')
+    const botId = selector ? (await findBot(client, selector)).id : undefined
+    const result = await callBots<BotChatsCloseResult>(client, 'bots.chats.close', {
+      ...callerChat(),
+      ...(botId ? { botId } : {}),
+      chatIds
+    }).catch((error: unknown) => {
+      if (error instanceof RuntimeClientError && error.code === 'method_not_found') {
+        throw new RuntimeClientError(
+          'incompatible_runtime',
+          'This Mio cannot close chats yet. Update Mio and try again.'
+        )
+      }
+      throw error
+    })
+    if (result.result.chats.some((chat) => chat.status === 'refused')) {
+      process.exitCode = 1
+    }
+    printResult(result, json, formatBotChatsClose)
   },
   'bot chats': async ({ flags, client, json }) => {
     const selector = getOptionalStringFlag(flags, 'bot')

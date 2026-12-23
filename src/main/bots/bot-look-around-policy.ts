@@ -179,8 +179,8 @@ function partRefusal(part: string, shell: LookAroundShell): string | null {
   if (refused !== undefined) {
     return notARead(`"${refused}" makes "${name}" more than a read`)
   }
-  if (name === 'mio bot chats' && cliPositionalWords(args).includes('open')) {
-    return notARead('"mio bot chats open" changes which tabs are open')
+  if (name === 'mio bot chats' && cliPositionalWords(args).some((w) => /^(open|close)$/.test(w))) {
+    return notARead('"mio bot chats open" or "close" changes which tabs are open')
   }
   if (program === 'gh' && !ghStaysOnGitHub(args)) {
     return notARead(`"${name}" may only read github.com, without --web`)

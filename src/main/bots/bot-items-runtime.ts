@@ -106,6 +106,10 @@ export class BotItemsHost {
     return store.remote
   }
 
+  itemGeneration(): number | null {
+    return this.openedTracked()?.generation() ?? null
+  }
+
   /** The store only when this profile already has an items file: nothing links work before one. */
   openedStore(): BotItemsRemote | null {
     return this.openedTracked()?.remote ?? null

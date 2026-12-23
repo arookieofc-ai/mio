@@ -1,6 +1,10 @@
 // `mio bot chats` as text: each chat's id first (all `--chat` takes), then its title, when it was
 // last active, and its last exchange, as `mio worktree ps` shows an agent's.
-import { BOT_CHAT_ID_PREFIX, type BotChatRow } from '../../shared/bots/bot-chat-row'
+import {
+  BOT_CHAT_ID_PREFIX,
+  type BotChatCloseOutcome,
+  type BotChatRow
+} from '../../shared/bots/bot-chat-row'
 import { botAddressArgument } from '../../shared/bot-roster'
 import { ago, oneLine } from '../workspaces/worktree-ps-format'
 
@@ -12,7 +16,7 @@ function formatChat(chat: BotChatRow, address: string, now: number): string {
   const name = chat.closed
     ? `earlier chat, closed (takes no mail)${title ? `  ${JSON.stringify(title)}` : ''}`
     : chat.home
-      ? 'Home Chat (current)'
+      ? 'Home Chat'
       : title
         ? JSON.stringify(title)
         : '(untitled)'
@@ -43,4 +47,17 @@ export function formatBotChats(result: BotChatsResult, now = Date.now()): string
       `Ask one: mio orchestration send --to ${address} --chat <id> --type question|handoff --subject "<text>"`
     ].join('\n')
   ].join('\n\n')
+}
+
+export type BotChatsCloseResult = { bot: string; chats: BotChatCloseOutcome[] }
+
+export function formatBotChatsClose({ chats }: BotChatsCloseResult): string {
+  const lines = chats.map((chat) => {
+    const title = oneLine(chat.title)
+    const name = `${BOT_CHAT_ID_PREFIX}${chat.chatId}${title ? `  ${JSON.stringify(title)}` : ''}`
+    return chat.status === 'refused'
+      ? `Left open: ${name}  ${chat.reason}`
+      : `${chat.status === 'closed' ? 'Closed' : 'Already closed'}: ${name}`
+  })
+  return lines.join('\n')
 }
