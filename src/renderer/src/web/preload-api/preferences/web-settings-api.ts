@@ -6,6 +6,7 @@ import {
 } from '../../../../../shared/app-lifecycle/computer-awake-mode'
 import { normalizeTerminalCursorStyleDefault } from '../../../../../shared/terminal/appearance/terminal-cursor-style-settings'
 import { mergeSettings, stripRetiredWebChatSettings } from './web-preference-normalization'
+import * as agentCliUpdateSettings from './web-agent-cli-update-settings'
 import {
   getRuntimeBackedStoredSettings,
   getStoredSettings,
@@ -108,6 +109,7 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         Object.assign(sanitizedUpdates, legacyMatchTerminalSidebarWrite(stored, sanitizedUpdates))
         const localUpdates = { ...sanitizedUpdates }
         delete localUpdates.nativeChatAutoContinueAfterUsageLimit
+        agentCliUpdateSettings.stripHostScoped(localUpdates)
         if (runtimeEnvironment) {
           delete localUpdates.worktreeVisibilityDefaults
         }

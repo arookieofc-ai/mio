@@ -1,3 +1,4 @@
+import * as agentCliUpdateSettings from './web-agent-cli-update-settings'
 import * as chatSettings from './web-native-chat-settings'
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
 import { getDefaultSettings } from '../../../../../shared/mio-profiles/constants'
@@ -38,6 +39,7 @@ export function getStoredSettings(): GlobalSettings {
   const stored = readJson<Partial<GlobalSettings>>(SETTINGS_STORAGE_KEY, {})
   const migratedStored = migrateStoredWebSettings(stored)
   delete migratedStored.nativeChatAutoContinueAfterUsageLimit
+  agentCliUpdateSettings.stripHostScoped(migratedStored)
   if (
     rawStoredSettings &&
     (stored.autoRenameBranchFromWork !== migratedStored.autoRenameBranchFromWork ||
@@ -56,6 +58,7 @@ export function getStoredSettings(): GlobalSettings {
       stored.pluginAppThemeLight !== migratedStored.pluginAppThemeLight ||
       stored.pluginAppThemeDark !== migratedStored.pluginAppThemeDark ||
       needsChatUiChoiceCarry(stored) ||
+      agentCliUpdateSettings.hasStoredHostScoped(stored) ||
       stored.uiLanguagePortugueseMigrationApplied !== true)
   ) {
     try {
@@ -82,6 +85,7 @@ export function getStoredSettings(): GlobalSettings {
     migratedStored
   )
   delete settings.nativeChatAutoContinueAfterUsageLimit
+  agentCliUpdateSettings.stripHostScoped(settings)
   delete settings.zcodePlanSite
   settings.floatingTerminalEnabled = false // A browser tab cannot host it, whatever was stored (#40268).
   return settings
@@ -94,6 +98,7 @@ export function writeStoredSettings(
   const stored = readJson<Partial<GlobalSettings>>(SETTINGS_STORAGE_KEY, {})
   const durable = retainOriginalWebChatSetting(settings, stored)
   delete durable.nativeChatAutoContinueAfterUsageLimit
+  agentCliUpdateSettings.stripHostScoped(durable)
   if (explicitActiveRuntimeEnvironmentId !== undefined) {
     durable.activeRuntimeEnvironmentId = explicitActiveRuntimeEnvironmentId
   } else {
@@ -166,6 +171,7 @@ export async function getRuntimeBackedStoredSettings(): Promise<GlobalSettings> 
     }
     Object.assign(runtimeSettings, runtimeChatPermissionSetting(result.settings))
     chatSettings.publish(requestedEnvironment, result.settings)
+    agentCliUpdateSettings.publish(requestedEnvironment, result.settings)
     // Read-only host capability; a host without a sharing service omits it, which must not keep a stale local grant.
     runtimeSettings.artifactSharingEnabled = result.settings.artifactSharingEnabled === true
     runtimeSettings.agentSkillSharingEnabled = result.settings.agentSkillSharingEnabled === true
@@ -178,7 +184,9 @@ export async function getRuntimeBackedStoredSettings(): Promise<GlobalSettings> 
 
 export function settingsForActiveVisibilityOwner(settings: GlobalSettings): GlobalSettings {
   const environment = requireActiveEnvironmentOrNull()
-  const ownedSettings = chatSettings.project(settingsForZcodePlanSiteOwner(settings, environment))
+  const ownedSettings = agentCliUpdateSettings.project(
+    chatSettings.project(settingsForZcodePlanSiteOwner(settings, environment))
+  )
   if (!environment) {
     return ownedSettings
   }
@@ -223,12 +231,15 @@ export async function syncRuntimeBackedSettings(
       )
     }
     Object.assign(runtimeUpdates, await chatSettings.updates(updates, requestedEnvironment))
+    Object.assign(runtimeUpdates, agentCliUpdateSettings.updates(updates))
     if (Object.keys(runtimeUpdates).length > 0) {
       try {
         // Host-gated settings are written only to the host whose support was checked.
         const result =
           typeof runtimeUpdates.nativeChatAutoContinueAfterUsageLimit === 'boolean' ||
-          typeof runtimeUpdates.worktreeCardDetailsRow === 'boolean'
+          typeof runtimeUpdates.worktreeCardDetailsRow === 'boolean' ||
+          'agentCliUpdateMode' in runtimeUpdates ||
+          'checkAgentCliUpdates' in runtimeUpdates
             ? await chatSettings.call<SettingsResult>(
                 requestedEnvironment,
                 'settings.update',
@@ -236,6 +247,7 @@ export async function syncRuntimeBackedSettings(
               )
             : await callRuntimeResult<SettingsResult>('settings.update', runtimeUpdates, 15_000)
         chatSettings.publish(requestedEnvironment, result.settings)
+        agentCliUpdateSettings.publish(requestedEnvironment, result.settings)
         const runtimeSettings = stripBrowserLocalRuntimeSettings(result.settings)
         delete runtimeSettings.activeRuntimeEnvironmentId
         const updatedVisibilityDefaults = normalizeWorktreeVisibilityDefaults(
@@ -256,7 +268,9 @@ export async function syncRuntimeBackedSettings(
       } catch (error) {
         if (
           visibilityDefaults ||
-          typeof runtimeUpdates.nativeChatAutoContinueAfterUsageLimit === 'boolean'
+          typeof runtimeUpdates.nativeChatAutoContinueAfterUsageLimit === 'boolean' ||
+          'agentCliUpdateMode' in runtimeUpdates ||
+          'checkAgentCliUpdates' in runtimeUpdates
         ) {
           throw error
         }
