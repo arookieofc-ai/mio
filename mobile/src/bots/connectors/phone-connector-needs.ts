@@ -19,7 +19,7 @@ import {
   phoneConnectorEntries,
   type PhoneConnectorEntry,
   type PhoneConnectorSources
-} from './connector-entry-rows'
+} from './phone-connector-entries'
 import type { ConnectorPage } from './connector-pages'
 import { usePhoneGoogleStatus } from './phone-google-accounts'
 import { useReadsAtMostEveryMinute } from './phone-connector-reads'
@@ -61,10 +61,12 @@ function needPage(entry: PhoneConnectorEntry): ConnectorPage | null {
       return entry.problem === 'key' ? { kind: 'composio-key' } : { kind: 'list' }
     case 'app':
       return { kind: 'tool', name: entry.tool.name, signIn: false }
-    // No phone page for either: their needs open Connectors, where the status says what to fix on
-    // the desktop that owns the setup.
+    case 'discord':
+      return { kind: 'people', key: entry.key }
+    // Setup stays on the desktop: their needs open Connectors, where the status says what to fix there.
     case 'lark':
     case 'telegram':
+    case 'imessage':
       return { kind: 'list' }
     case 'webhooks':
       return null

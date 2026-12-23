@@ -87,6 +87,7 @@ export function MobileBotAccessDecisionContent({
               <ListRow key={row.kind} title={row.text} leading={<RowIcon row={row} />} />
             ))}
           </ListGroup>
+          {copy.scope ? <SettingsNote>{copy.scope}</SettingsNote> : null}
           <SettingsNote>{mobileBotAccessCopy(t, 'removeAnyTime')}</SettingsNote>
         </>
       }

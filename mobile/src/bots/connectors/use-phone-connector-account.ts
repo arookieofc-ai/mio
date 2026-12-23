@@ -1,7 +1,11 @@
-// The host's Linear, GitHub, Feishu/Lark or Telegram link as its Mio Cloud answers it, like the
-// desktop's connector states: read on the route's reads and on refresh; a host the phone can't reach
+// The host's Linear, GitHub, Discord, Feishu/Lark or Telegram link as its Mio Cloud answers it, like
+// the desktop's connector states: read on the route's reads and on refresh; a host the phone can't reach
 // keeps the last. `failed` carries the host's code, the services' off codes included.
 import { useCallback, useEffect } from 'react'
+import {
+  BOT_DISCORD_OFF,
+  type ConnectorDiscordState
+} from '../../../../src/shared/connector-bot-discord-contract'
 import {
   BOT_GITHUB_OFF,
   type ConnectorGitHubState
@@ -22,6 +26,7 @@ import { hostReadClient } from '../../query/host-read-client'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { HOST_OFFLINE, slackCall } from './bot-slack-operations'
 import {
+  discordStateRead,
   gitHubStateRead,
   larkStateRead,
   linearStateRead,
@@ -42,6 +47,7 @@ export type PhoneAccountView<Value> =
 
 export type PhoneLinearView = PhoneAccountView<ConnectorLinearState>
 export type PhoneGitHubView = PhoneAccountView<ConnectorGitHubState>
+export type PhoneDiscordView = PhoneAccountView<ConnectorDiscordState>
 export type PhoneLarkView = PhoneAccountView<ConnectorLarkState>
 export type PhoneTelegramView = PhoneAccountView<ConnectorTelegramState>
 
@@ -49,6 +55,7 @@ const SHOWN_OVER_READY = [
   'signed_out',
   BOT_LINEAR_OFF,
   BOT_GITHUB_OFF,
+  BOT_DISCORD_OFF,
   BOT_LARK_OFF,
   BOT_TELEGRAM_OFF
 ]
@@ -74,6 +81,13 @@ function readTelegram(client: RpcClient): Promise<Answer<ConnectorTelegramState>
   )
 }
 
+function readDiscord(client: RpcClient): Promise<Answer<ConnectorDiscordState>> {
+  return slackCall(
+    () => discordStateRead.request(hostReadClient(client)),
+    discordStateRead.interpret
+  )
+}
+
 type AccountCell<Value> = ConnectorReadCell<PhoneAccountView<Value>> & {
   reading: { again: boolean; done: Promise<void> } | null
 }
@@ -82,6 +96,7 @@ const accountCells = <Value>() =>
   connectorReadCells((): AccountCell<Value> => ({ value: { status: 'loading' }, reading: null }))
 const linearCells = accountCells<ConnectorLinearState>()
 const gitHubCells = accountCells<ConnectorGitHubState>()
+const discordCells = accountCells<ConnectorDiscordState>()
 const larkCells = accountCells<ConnectorLarkState>()
 const telegramCells = accountCells<ConnectorTelegramState>()
 
@@ -164,6 +179,21 @@ export function usePhoneGitHubAccount(
     client,
     gitHubCells(connectorReadKey(hostKey, 'github')),
     readGitHub,
+    enabled,
+    again
+  )
+}
+
+export function usePhoneDiscordAccount(
+  client: RpcClient | null,
+  hostKey: string,
+  enabled: boolean,
+  again: number
+) {
+  return useConnectorAccount(
+    client,
+    discordCells(connectorReadKey(hostKey, 'discord')),
+    readDiscord,
     enabled,
     again
   )

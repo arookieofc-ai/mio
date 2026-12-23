@@ -4,27 +4,22 @@ import { BOT_CONNECTOR_NAMES } from '../../../../src/shared/bots/bot-templates'
 import { Fragment, type ReactNode } from 'react'
 import { Blocks } from 'lucide-react-native'
 import {
+  botDiscordServers,
   botLarkApps,
+  botLarkServiceName,
   botLinearWorkspaces,
   botMembersFrom,
   botSlackApps,
   botTelegramBots
 } from '../../../../src/shared/bot-types'
-import {
-  botConnectorEntries,
-  botToolAppSignsIn,
-  type BotConnectorEntry
-} from '../../../../src/shared/bots/bot-connector-entries'
-import { botConnectorTitleLine } from '../../../../src/shared/bots/bot-connector-titles'
-import type { BotToolProblem } from '../../../../src/shared/bot-tools'
-import type { PhoneOwnTool } from '../tools/bot-tool-operations'
-import type { ConnectorGitHubState } from '../../../../src/shared/connector-bot-github-contract'
+import { botToolAppSignsIn } from '../../../../src/shared/bots/bot-connector-entries'
 import { CONNECTOR_SOURCE_NAMES } from '../../../../src/shared/connectors/external-conversation-link'
+import type { BotAccessConnector } from '../../../../src/shared/bots/bot-access-reach'
+import { botConnectorTitleLine } from '../../../../src/shared/bots/bot-connector-titles'
 import type { BotUpdateParams } from '../../../../src/shared/rpc-contract/bots-params'
 import { ListRow } from '../../components/list/ListGroup'
 import type { Translate } from '../../i18n/mobile-i18n'
 import type { MobilePalette } from '../../theme/mobile-theme'
-import type { MobileComposio } from '../../session/native-chat/transcript/bot-cards/mobile-composio-store'
 import type { PhoneBot } from '../host-bots-operations'
 import { MobileBotTextButton } from '../MobileBotTextButton'
 import { MobileConnectorLogo } from '../MobileConnectorSourceIcon'
@@ -32,155 +27,47 @@ import { ToolRow } from '../tools/MobileBotToolsPage'
 import type { ConnectorPage } from './connector-pages'
 import { larkRowFace, telegramRowFace } from './mobile-lark-telegram-copy'
 import { slackRowFace } from './mobile-slack-copy'
-import type { PhoneSlackView } from './use-phone-bot-slack'
-import type {
-  PhoneLarkView,
-  PhoneLinearView,
-  PhoneTelegramView
-} from './use-phone-connector-account'
+import {
+  githubOrgsOf,
+  githubStatus,
+  linearStatus,
+  phoneConnectorEntries,
+  type PhoneConnectorSources
+} from './phone-connector-entries'
 import { botMcpAppLine } from '../../../../src/shared/bots/bot-app-lines'
 import { AppLogoMark } from './MobileBotAddConnector'
 
 const ICON = 20
 
-type PhoneSignIn = NonNullable<MobileComposio['connections']>['connections'][number]
-
-export type PhoneConnectorEntry = BotConnectorEntry<PhoneSignIn, PhoneOwnTool>
-
 /** The services the bot's own record says it has, for the Settings row. */
 export function connectorNames(bot: PhoneBot, hasHooks: boolean, t: Translate): string[] {
+  // A new connector fails the type check here until it is named.
+  const names: Record<BotAccessConnector, string[]> = {
+    slack:
+      botSlackApps(bot).length > 0 || botMembersFrom(bot.members, 'slack').length > 0
+        ? [BOT_CONNECTOR_NAMES.slack]
+        : [],
+    linear: botLinearWorkspaces(bot).map(() => BOT_CONNECTOR_NAMES.linear),
+    discord: botDiscordServers(bot).map(() => CONNECTOR_SOURCE_NAMES.discord),
+    telegram: botTelegramBots(bot).map(() => CONNECTOR_SOURCE_NAMES.telegram),
+    lark: botLarkApps(bot).map(botLarkServiceName),
+    github: bot.github ? [BOT_CONNECTOR_NAMES.github] : []
+  }
   return [
-    (botSlackApps(bot).length > 0 || botMembersFrom(bot.members, 'slack').length > 0) &&
-      BOT_CONNECTOR_NAMES.slack,
-    botLarkApps(bot).length > 0 && CONNECTOR_SOURCE_NAMES.lark,
-    botTelegramBots(bot).length > 0 && CONNECTOR_SOURCE_NAMES.telegram,
-    botLinearWorkspaces(bot).length > 0 && BOT_CONNECTOR_NAMES.linear,
-    bot.github !== null && BOT_CONNECTOR_NAMES.github,
-    bot.google === true && BOT_CONNECTOR_NAMES.google,
-    hasHooks && t('bots.webhooks.name', 'Webhooks')
-  ].filter((name): name is string => typeof name === 'string')
+    ...new Set(Object.values(names).flat()),
+    ...(bot.google === true ? [BOT_CONNECTOR_NAMES.google] : []),
+    ...(hasHooks ? [t('bots.webhooks.name', 'Webhooks')] : [])
+  ]
 }
 
-/** The orgs the bot answers in: installed where the host is linked, less the ones removed from it. */
-export function githubOrgsOf(
-  bot: PhoneBot,
-  state: ConnectorGitHubState | null
-): ConnectorGitHubState['installations'] {
-  return (state?.account ? state.installations : []).filter(
-    (entry) => !(bot.github?.removedInstallationIds ?? []).includes(entry.installationId)
-  )
-}
-
-export type ConnectorRowsInput = {
-  bot: PhoneBot
-  slack: PhoneSlackView
-  linear: PhoneLinearView
-  lark: PhoneLarkView
-  telegram: PhoneTelegramView
-  githubState: ConnectorGitHubState | null
-  /** The emails of the host's Google accounts read so far. */
-  googleEmails: readonly string[]
-  composio: MobileComposio
-  /** The bot's tools and their check; null until read. */
-  tools: { own: readonly PhoneOwnTool[]; problems: Record<string, BotToolProblem> | null } | null
+export type ConnectorRowsInput = PhoneConnectorSources & {
   webhooksRow: ReactNode
   rereadComposio: () => void
-  hostName: string
   online: boolean
   setPage: (page: ConnectorPage) => void
   /** Settings' save, which Add back uses; null while it can't save. */
   save: ((updates: BotUpdateParams['updates']) => unknown) | null
-  t: Translate
   colors: MobilePalette
-}
-
-/** The reads the shared list is made from. */
-export type PhoneConnectorSources = Pick<
-  ConnectorRowsInput,
-  | 'bot'
-  | 'slack'
-  | 'linear'
-  | 'lark'
-  | 'telegram'
-  | 'githubState'
-  | 'googleEmails'
-  | 'composio'
-  | 'tools'
-  | 'hostName'
-  | 't'
->
-
-/** The shared list from the phone's reads; Connectors draws it, Needs you lists what needs the owner. */
-export function phoneConnectorEntries(input: PhoneConnectorSources): PhoneConnectorEntry[] {
-  const { bot, t } = input
-  const linear = input.linear.status === 'ready' ? input.linear.value : null
-  return botConnectorEntries(bot, {
-    slack: (teamId) => {
-      const face = slackRowFace(input.slack, teamId, input.hostName, t)
-      return {
-        workspace: face.workspace,
-        needsOwner: face.next !== null && face.next !== 'retry',
-        updateNeeded: face.next === 'update'
-      }
-    },
-    linearNeedsOwner: (workspace) => linearStatus(linear, workspace.workspaceId, t) !== undefined,
-    // As Slack's: a failed read ('retry') is not the owner's to fix; an unfinished or troubled
-    // link is, on the desktop where its setup lives.
-    larkNeedsOwner: (app) => {
-      const next = larkRowFace(input.lark, app, input.hostName, t).next
-      return next !== null && next !== 'retry'
-    },
-    telegramNeedsOwner: (telegramBot) => {
-      const next = telegramRowFace(input.telegram, telegramBot, input.hostName, t).next
-      return next !== null && next !== 'retry'
-    },
-    github: {
-      installations: input.githubState?.account ? input.githubState.installations : [],
-      needsOwner: githubStatus(input.githubState, [], t) !== undefined
-    },
-    // Listed before Google is read, as the phone always has: its page says what's wrong.
-    google: { emails: input.googleEmails },
-    composio: {
-      key: input.composio.status?.key,
-      added: input.composio.status?.added === true,
-      unread: input.composio.unread,
-      connections: input.composio.connections?.connections ?? []
-    },
-    tools: input.tools ? { own: input.tools.own, problems: input.tools.problems ?? {} } : null,
-    words: {
-      webhooks: t('bots.webhooks.name', 'Webhooks'),
-      viaComposio: t('bots.composio.viaComposio', 'via Composio'),
-      composioApps: t('bots.composio.toolName', 'Composio apps'),
-      titleSeparator: t('bots.connector.titleSeparator', ' · ')
-    }
-  })
-}
-
-function linearStatus(
-  state: Extract<PhoneLinearView, { status: 'ready' }>['value'] | null,
-  workspaceId: string,
-  t: Translate
-): string | undefined {
-  const linked = state?.workspaces.find((entry) => entry.workspaceId === workspaceId)
-  return !state
-    ? undefined
-    : !linked
-      ? t('settings.bots.linearStatus.unlinked', 'Not linked')
-      : linked.installed
-        ? undefined
-        : t('settings.bots.linearStatus.notInstalled', 'Mio not installed')
-}
-
-function githubStatus(
-  state: ConnectorGitHubState | null,
-  orgs: ConnectorGitHubState['installations'],
-  t: Translate
-): string | undefined {
-  return !state || orgs.length > 0
-    ? undefined
-    : state.account
-      ? t('settings.bots.githubStatus.notInstalled', 'Mio not installed')
-      : t('settings.bots.githubStatus.unlinked', 'Not linked')
 }
 
 /** Every row of the Connectors list, in the shared list's order. */
@@ -207,6 +94,7 @@ export function connectorRows(input: ConnectorRowsInput): ReactNode[] {
       )
     }
   }
+  const manageOn = t('bots.connectors.manageOn', 'Manage on {{host}}', { host: input.hostName })
   const rows: ReactNode[] = []
   for (const entry of phoneConnectorEntries(input)) {
     const title = botConnectorTitleLine(entry.title, separator)
@@ -225,25 +113,6 @@ export function connectorRows(input: ConnectorRowsInput): ReactNode[] {
             value={face?.status?.label}
             navigates
             onPress={() => setPage({ kind: 'slack', teamId: entry.teamId })}
-          />
-        )
-        break
-      }
-      case 'lark':
-      case 'telegram': {
-        // Read-only on the phone: its status shows, but setup and fixes stay on the desktop.
-        const face =
-          entry.kind === 'lark'
-            ? larkRowFace(input.lark, entry.app, input.hostName, t)
-            : telegramRowFace(input.telegram, entry.telegramBot, input.hostName, t)
-        rows.push(
-          <ListRow
-            key={entry.key}
-            leading={mark(entry.kind)}
-            title={title}
-            subtitle={face.description}
-            subtitleLines={1}
-            value={face.status?.label}
           />
         )
         break
@@ -308,6 +177,52 @@ export function connectorRows(input: ConnectorRowsInput): ReactNode[] {
         if (input.webhooksRow) {
           rows.push(<Fragment key={entry.key}>{input.webhooksRow}</Fragment>)
         }
+        break
+      case 'discord':
+        rows.push(
+          <ListRow
+            key={entry.key}
+            leading={<MobileConnectorLogo source={entry.kind} size={ICON} />}
+            title={title}
+            subtitle={manageOn}
+            subtitleLines={1}
+            navigates
+            onPress={() => setPage({ kind: 'people', key: entry.key })}
+          />
+        )
+        break
+      case 'telegram':
+      case 'lark': {
+        // The link's live status stays on the row; its people open in Who can ask.
+        const face =
+          entry.kind === 'lark'
+            ? larkRowFace(input.lark, entry.lark, input.hostName, t)
+            : telegramRowFace(input.telegram, entry.telegram, input.hostName, t)
+        rows.push(
+          <ListRow
+            key={entry.key}
+            leading={mark(entry.kind)}
+            title={title}
+            subtitle={face.description}
+            subtitleLines={1}
+            value={face.status?.label}
+            navigates
+            onPress={() => setPage({ kind: 'people', key: entry.key })}
+          />
+        )
+        break
+      }
+      case 'imessage':
+        // Only the owner can ask there, so it has no people to open.
+        rows.push(
+          <ListRow
+            key={entry.key}
+            leading={<MobileConnectorLogo source="imessage" size={ICON} />}
+            title={title}
+            subtitle={manageOn}
+            subtitleLines={1}
+          />
+        )
         break
       case 'composio': {
         const { connection, problem } = entry
@@ -379,6 +294,9 @@ export function connectorRows(input: ConnectorRowsInput): ReactNode[] {
           />
         )
         break
+      // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- a new connector must fail the type check here, not vanish.
+      default:
+        entry satisfies never
     }
   }
   return rows

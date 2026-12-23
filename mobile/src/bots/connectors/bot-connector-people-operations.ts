@@ -13,6 +13,10 @@ import {
   LARK_GROUP_MSG_STATUSES,
   LARK_REGIONS
 } from '../../../../src/shared/connector-bot-lark-contract'
+import {
+  ConnectorDiscordPeopleResponse,
+  ConnectorDiscordState
+} from '../../../../src/shared/connector-bot-discord-contract'
 import { ConnectorBotSlackMembersResponse } from '../../../../src/shared/connector-bot-slack-contract'
 import { TELEGRAM_POLL_STATES } from '../../../../src/shared/connector-bot-telegram-contract'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
@@ -26,7 +30,11 @@ function connectorRead<
     | 'bots.telegram.state'
     | 'bots.slack.members'
     | 'bots.linear.members'
-    | 'bots.github.users',
+    | 'bots.github.users'
+    | 'bots.discord.people'
+    | 'bots.discord.state'
+    | 'bots.telegram.people'
+    | 'bots.lark.people',
   Value extends z.ZodType
 >(method: Method, value: Value) {
   return bindDeferredRpcOperation(
@@ -95,3 +103,31 @@ export const linearMembersRead = connectorRead(
   ConnectorLinearMembersResponse
 )
 export const gitHubUsersRead = connectorRead('bots.github.users', ConnectorGitHubUsersResponse)
+
+export const discordStateRead = connectorRead('bots.discord.state', ConnectorDiscordState)
+export const discordPeopleRead = connectorRead(
+  'bots.discord.people',
+  ConnectorDiscordPeopleResponse
+)
+export const telegramPeopleRead = connectorRead(
+  'bots.telegram.people',
+  z.looseObject({
+    people: z.array(
+      z.looseObject({ userId: z.string(), name: z.string(), username: z.string().optional() })
+    )
+  })
+)
+export const larkPeopleRead = connectorRead(
+  'bots.lark.people',
+  z.looseObject({
+    people: z.array(
+      z.looseObject({
+        openId: z.string(),
+        name: z.string(),
+        app: z.literal(true).optional().catch(undefined)
+      })
+    ),
+    groups: z.array(z.looseObject({ chatId: z.string(), name: z.string() })).optional(),
+    complete: z.boolean().optional()
+  })
+)

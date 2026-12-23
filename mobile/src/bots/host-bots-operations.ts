@@ -38,6 +38,7 @@ export const phoneBotSchema = z.looseObject({
   linear: BotSchema.shape.linear,
   linearWorkspaces: BotSchema.shape.linearWorkspaces,
   github: BotSchema.shape.github,
+  discordServers: BotSchema.shape.discordServers,
   google: BotSchema.shape.google,
   lookAround: BotSchema.shape.lookAround,
   tidyUp: BotSchema.shape.tidyUp,
