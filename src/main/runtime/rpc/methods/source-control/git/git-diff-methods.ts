@@ -3,6 +3,7 @@ import {
   remoteRpcContentBudget,
   remoteRpcResultExceedsContentBudget
 } from '../../../../../../shared/remote-runtime/rpc/remote-rpc-content-budget'
+import { toRemoteGitDiffReply } from '../../../../../../shared/git/diff/git-diff-symlink-reply'
 import {
   GitBranchDiff,
   GitCommitDiff,
@@ -23,8 +24,8 @@ export const GIT_DIFF_METHODS = [
     name: 'git.diff',
     permission: 'workspace',
     params: GitDiff,
-    handler: async (params, { runtime, clientKind, requestId }) =>
-      runtime.getRuntimeGitDiff(
+    handler: async (params, { runtime, clientKind, requestId }) => {
+      const diff = await runtime.getRuntimeGitDiff(
         params.worktree,
         params.filePath,
         params.staged,
@@ -33,6 +34,9 @@ export const GIT_DIFF_METHODS = [
         params.oldPath,
         params.wakeWslDistro === true
       )
+      // Mobile diffs are never editable, so they need no wrapping.
+      return clientKind === 'runtime' ? toRemoteGitDiffReply(diff) : diff
+    }
   }),
   defineMethod({
     name: 'git.branchDiff',

@@ -28,3 +28,11 @@ export type DiffSection = {
   // Bump on refetch so path-owned retained Monaco models cannot replay old content.
   contentGeneration?: number
 }
+
+export function isDiffSectionEditable(section: DiffSection): boolean {
+  return (
+    section.area === 'unstaged' &&
+    section.diffResult?.kind === 'text' &&
+    !section.diffResult.modifiedIsSymlink
+  )
+}
