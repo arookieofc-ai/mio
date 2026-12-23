@@ -12,9 +12,52 @@ import {
   listWslMoveCutovers
 } from '../cutover-recovery/wsl-move-cutover-journal'
 import { resetWslMoveDesktopRewriteStoresForTests } from '../desktop-state/wsl-move-desktop-rewrite-stores'
-import { journalWslMove, type WslMovePlan } from './wsl-move-delta-plan'
+import { journalWslMove, planWslMove, type WslMovePlan } from './wsl-move-delta-plan'
 
 let userDataPath: string
+
+it('keeps conflicting and duplicate WSL folders out of a partial move', () => {
+  const share = String.raw`\\wsl.localhost\Ubuntu`
+  const repo = (id: string, path: string) => ({
+    id,
+    path,
+    displayName: id,
+    badgeColor: '#000',
+    addedAt: 0
+  })
+  const result = planWslMove(
+    userDataPath,
+    {
+      repos: [
+        repo('taken', `${share}\\home\\old`),
+        repo('fresh', `${share}\\home\\new`),
+        repo('duplicate', 'W:\\home\\new')
+      ],
+      projectGroups: [],
+      folderWorkspaces: []
+    },
+    'Ubuntu',
+    {
+      repos: [{ id: 'different', path: '/home/old' }],
+      repoIds: ['different'],
+      folderWorkspaceIds: [],
+      highestGeneration: 0
+    },
+    undefined,
+    { mappedDrives: [{ letter: 'W', share }] }
+  )
+  expect(result).toMatchObject({
+    outcome: 'ready',
+    plan: {
+      repoIds: ['fresh'],
+      refused: [
+        { kind: 'repo', id: 'taken', reason: 'host-path-conflict' },
+        { kind: 'repo', id: 'duplicate', reason: 'move-path-duplicate' }
+      ]
+    }
+  })
+})
+
 beforeEach(() => {
   userDataPath = mkdtempSync(join(tmpdir(), 'wsl-move-delta-plan-'))
 })
