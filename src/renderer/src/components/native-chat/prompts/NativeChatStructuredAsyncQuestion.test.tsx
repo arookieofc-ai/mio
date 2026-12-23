@@ -21,6 +21,7 @@ vi.mock('./use-native-chat-async-questions', () => ({
   useNativeChatAsyncQuestions: () => ({
     prompt: PROMPT,
     answerPending: false,
+    heldSteers: [],
     dismiss: () => {},
     ownerKey: 'owner'
   })

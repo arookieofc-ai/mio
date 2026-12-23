@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Bot } from '../../../../../shared/bot-types'
+import { cos as bot } from '../mio-cloud-sign-in-host-fixture'
 import { BotWhoCanAskPage } from './BotWhoCanAskPage'
 
 const feature = vi.hoisted(() => ({ on: false }))
@@ -13,9 +13,6 @@ vi.mock('../../settings/bots/BotConnectorsSection', () => ({
 vi.mock('./BotPairedServersWhoCanAsk', () => ({
   BotPairedServersWhoCanAsk: () => <h3>Paired servers</h3>
 }))
-
-// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the page reads only the bot's host.
-const bot = { id: 'docs', name: 'Docs', hostId: 'local' } as Bot
 
 afterEach(() => {
   cleanup()
