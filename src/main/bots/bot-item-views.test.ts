@@ -21,19 +21,18 @@ function makeStore(): { store: BotItemsStore; db: SyncDatabase } {
   return { store, db }
 }
 
-// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: no links in these items, so the join is never called.
-const DEPS: BotItemViewDeps = {
+const DEPS = {
   join: {
     readLinkedWorkers: async () => new Map(),
     linkView: () => {
       throw new Error('no links')
     }
-  } as unknown as BotItemViewDeps['join'],
+  },
   bots: () => [],
   owningChat: () => ({ id: 'chat-1', kind: 'home', title: null })
-}
+} satisfies BotItemViewDeps
 
-describe('botItemViewsFromRows descriptionSnippet', () => {
+describe('botItemViewsFromRows', () => {
   it('caps the snippet for desktop summaries and omits it otherwise', async () => {
     const { store } = makeStore()
     const longMarkdown = `# Heading\n\n**Bold** details with [link](https://example.com) ${'extra '.repeat(80)}`
@@ -127,5 +126,21 @@ describe('botItemViewsFromRows descriptionSnippet', () => {
       uid
     )
     expect((await fresh()).question?.partiallyAnswered).toBe(true)
+
+    store.set(
+      uid,
+      {
+        status: 'needs_you',
+        ask: {
+          questions: [
+            { prompt: 'Ship tonight?', options: [{ label: 'Ship' }, { label: 'Wait' }] },
+            { prompt: 'Announce it?', options: [{ label: 'Announce' }, { label: 'Hold' }] }
+          ]
+        }
+      },
+      AGENT,
+      NOW + 3000
+    )
+    expect((await fresh()).question?.partiallyAnswered).toBeUndefined()
   })
 })

@@ -8,7 +8,7 @@ import type { BotItemsRemote } from './bot-items-ops'
 import type { BotItemRecord } from './bot-items-schema'
 
 export type BotItemViewDeps = {
-  join: BotItemLinkJoin
+  join: Pick<BotItemLinkJoin, 'readLinkedWorkers' | 'linkView'>
   bots: () => readonly Bot[]
   owningChat: (item: Pick<BotItemRecord, 'chatId' | 'ownerBotId' | 'source'>) => BotItem['chat']
 }

@@ -18,9 +18,8 @@ import {
 } from './bot-items-rows'
 import type { BotRequestAsker } from '../../shared/bots/bot-acts-for'
 import { BotItemError } from './bot-item-error'
-import { botItemsPartiallyAnsweredQuestions } from './bot-items-partially-answered-questions'
+import { BotItemsPartiallyAnsweredReads } from './bot-items-partially-answered-questions'
 import type { BotItemEventRecord, BotItemLinkRecord, BotItemRecord } from './bot-items-schema'
-import { BotItemsTables } from './bot-items-tables'
 
 export type BotItemOwnerStatusTarget = {
   uid: string
@@ -48,7 +47,7 @@ export type BotItemListQuery = {
 
 export type BotItemClose = { actor: BotItemActor; actsFor: readonly BotRequestAsker[] | null }
 
-export class BotItemsReads extends BotItemsTables {
+export class BotItemsReads extends BotItemsPartiallyAnsweredReads {
   /** Links of a kind to any of these refs, across items. */
   linksTo(kind: BotItemLinkKind, refs: readonly string[]): BotItemLinkRecord[] {
     if (refs.length === 0) {
@@ -290,7 +289,7 @@ export class BotItemsReads extends BotItemsTables {
       ;(questionIds.has(event.id) ? questions : waits)[event.itemUid] = event
     }
     const partiallyAnsweredQuestions = includePartiallyAnswered
-      ? botItemsPartiallyAnsweredQuestions(this.db, items, questions)
+      ? this.readPartiallyAnsweredQuestions(items, questions)
       : {}
     const waitingAsks: Record<string, string> = {}
     for (const item of withWaitingAsks ? items : []) {
