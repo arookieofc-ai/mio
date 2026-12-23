@@ -468,7 +468,6 @@
 3 src/main/persistence/migrating-miod-catalog/terminal-history/miod-terminal-restore-hint-store.ts
 1 src/main/persistence/moving-wsl-projects/cutover-recovery/wsl-move-cutover-journal.ts
 1 src/main/persistence/moving-wsl-projects/cutover-recovery/wsl-move-owed-host-aborts.ts
-1 src/main/persistence/moving-wsl-projects/orchestration/wsl-move-orchestrator-store.ts
 1 src/main/persistence/preferences/active-view-preference.ts
 5 src/main/persistence/profile-state/access/profile-state-access-identity.ts
 26 src/main/persistence/profile-state/access/profile-state-access-owner.ts

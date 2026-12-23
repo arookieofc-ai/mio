@@ -76,12 +76,12 @@ export type WslMoveOrchestratorPorts = {
     distro: string,
     unsavedWorkspaceIds: readonly string[]
   ) => Promise<WslMoveUseLocallyResult>
-  load: () => WslMoveOrchestratorLoad
+  load: () => Promise<WslMoveOrchestratorLoad>
   /** Throws on failure; never called before a load succeeded. */
   save: (
     records: ReadonlyMap<string, WslMoveOrchestratorRecord>,
     holdDistrosOnceListed?: boolean
-  ) => void
+  ) => Promise<void>
   /** The distros installed now (the WSL registry); null when it cannot be read. */
   listKnownDistros: () => Promise<readonly string[] | null>
   /** Returns the cancel. */

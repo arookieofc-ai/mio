@@ -168,6 +168,7 @@ export async function startDesktopWslMoves(
   const owner = createDesktopMoves(runtime, store, hosts)
   owners.set(runtime, owner)
   try {
+    await owner.orchestrator.ready
     await owner.recovery.start()
     setWslBridgeOfflineProjectRoots(() => wslBridgeOfflineProjectRoots(store))
     configureWslBridgeOfflinePolicy({

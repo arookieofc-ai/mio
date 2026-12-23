@@ -82,7 +82,7 @@ export const WSL_HOST_METHODS = [
     handler: async (params, context) => {
       const result = await service(context).add(params)
       if (result.ok) {
-        desktopWslMoves(context.runtime)?.orchestrator.hostAddedByUser(params.distro)
+        await desktopWslMoves(context.runtime)?.orchestrator.hostAddedByUser(params.distro)
       }
       return result
     }
