@@ -1,10 +1,7 @@
-/** Installs the production WSL host service for the miod desktop: real connector, status and pairing plumbing, gates, phone gate. */
-import { access } from 'node:fs/promises'
-import type { MioRuntimeService } from '../../runtime/mio-runtime'
 import type { Store } from '../../persistence/loading-store/store'
 import type { BackendServiceCleanup } from '../../backend/service-composition'
 import { getProfileUserDataPath } from '../../mio-profiles/profile-storage-paths'
-import { getMiodTemplateCandidates } from '../../miod/artifact-slots/miod-artifact-materializer'
+import { findMiodTemplateDir } from '../../miod/artifact-slots/miod-artifact-materializer'
 import { reconcileWslHostBridgePorts } from '../../../shared/remote-runtime/host-store/runtime-environment-wsl-host-store'
 import { getRuntimeEnvironmentStatus } from '../../ipc/runtime-environments/status/runtime-environment-status-probe'
 import { closeRemoteRuntimeRequestConnection } from '../../ipc/runtime-environments/connections/runtime-environment-request-connections'
@@ -23,21 +20,6 @@ import {
 import { isWslHostIdleStopped, withWslHostIdleStop } from './wsl-host-idle-stop'
 import { WslHostPhoneGate } from './wsl-host-phone-reach'
 import { readWslHostRecordsQuietly } from './wsl-host-connection-record'
-
-/** The packaged miod template this build deploys from; discovered once, before the service starts. */
-async function discoverMiodTemplate(): Promise<boolean> {
-  for (const candidate of getMiodTemplateCandidates()) {
-    if (
-      await access(candidate).then(
-        () => true,
-        () => false
-      )
-    ) {
-      return true
-    }
-  }
-  return false
-}
 
 let gatedOffHoldersReleased = false
 
@@ -60,10 +42,7 @@ function releaseHoldersWhileGatedOff(userDataPath: string): void {
 }
 
 /** Production WSL hosts for the desktop miod path; a disposer undoes everything it installed. */
-export async function startDesktopWslHosts(
-  _runtime: MioRuntimeService,
-  store: Store
-): Promise<BackendServiceCleanup> {
+export async function startDesktopWslHosts(store: Store): Promise<BackendServiceCleanup> {
   const userDataPath = getProfileUserDataPath
   if (process.platform !== 'win32' || !wslHostsServing()) {
     if (process.platform === 'win32') {
@@ -73,13 +52,13 @@ export async function startDesktopWslHosts(
   }
   // Before any bridge connects or a client lists servers: a crash mid-save must not hide a host.
   try {
-    for (const environmentId of reconcileWslHostBridgePorts(userDataPath())) {
+    for (const environmentId of await reconcileWslHostBridgePorts(userDataPath())) {
       console.warn(`[wsl-hosts] Realigned ${environmentId}'s bridge port with its pairing.`)
     }
   } catch (error) {
     console.warn('[wsl-hosts] Could not check WSL host records against their pairings:', error)
   }
-  const serverFiles = await discoverMiodTemplate()
+  const serverFiles = (await findMiodTemplateDir()) !== null
   const runGate = {
     isEnabled: () => wslHostsOptedIn(store.getSettings()),
     hasServerFiles: () => serverFiles
@@ -142,11 +121,17 @@ export async function startDesktopWslHosts(
       })
     }
   })
-  await created.start()
-  return async () => {
+  const dispose = async () => {
     offSettings()
     setWslHostService(null)
     setWslHostPhoneGate(null)
     await created.dispose()
+  }
+  try {
+    await created.start()
+    return dispose
+  } catch (error) {
+    await dispose()
+    throw error
   }
 }

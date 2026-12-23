@@ -139,7 +139,12 @@ function fakeHost(
         throw new Error('no blobs in this fixture')
       }
     },
-    readHolding: async () => ({ repoIds: [], folderWorkspaceIds: [], highestGeneration: 0 })
+    readHolding: async () => ({
+      repoIds: [],
+      repos: [],
+      folderWorkspaceIds: [],
+      highestGeneration: 0
+    })
   }
   return { host, calls }
 }

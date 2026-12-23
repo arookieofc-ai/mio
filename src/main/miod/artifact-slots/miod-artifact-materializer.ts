@@ -162,7 +162,7 @@ export function getMiodTemplateCandidates(): string[] {
   return [...new Set(candidates)]
 }
 
-async function resolveMiodTemplateDir(): Promise<string> {
+export async function findMiodTemplateDir(): Promise<string | null> {
   for (const candidate of getMiodTemplateCandidates()) {
     if (
       await access(candidate).then(
@@ -173,7 +173,15 @@ async function resolveMiodTemplateDir(): Promise<string> {
       return candidate
     }
   }
-  throw new MiodArtifactsUnavailableError('The packaged miod deployment template is missing')
+  return null
+}
+
+async function resolveMiodTemplateDir(): Promise<string> {
+  const template = await findMiodTemplateDir()
+  if (!template) {
+    throw new MiodArtifactsUnavailableError('The packaged miod deployment template is missing')
+  }
+  return template
 }
 
 export function resetMiodArtifactMaterializationsForTests(): void {
