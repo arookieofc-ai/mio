@@ -160,8 +160,12 @@ export function MobileNativeChatView({
     { folded, streaming, pending, imagePreviewsByMessageId },
     sendSurfaceId
   )
-  const tail = useMobileNativeChatTailFollow({ hasItems: data.length > 0, scopeKey: sendSurfaceId })
-  const { jumpToTail, recordScrollMetrics, scrollMayLoadEarlier } = tail
+  const tail = useMobileNativeChatTailFollow({
+    hasItems: data.length > 0,
+    scopeKey: sendSurfaceId,
+    turnLive: agentWorking === true
+  })
+  const { jumpToTail, sendWithPin, recordScrollMetrics, scrollMayLoadEarlier } = tail
 
   // Lock only terminal-backed Send: it can answer an agent prompt, while drafting is harmless and structured sends queue.
   const promptShown = !collapsedPrompt && (ask ?? permission ?? question) != null
@@ -178,14 +182,9 @@ export function MobileNativeChatView({
     async (...send: Parameters<typeof onSend>): Promise<boolean> => {
       // Retire the previous notice before this action can report a new one.
       onClearSendError?.()
-      const accepted = await offlineQueue.send(...send)
-      if (!accepted) {
-        return false
-      }
-      jumpToTail()
-      return true
+      return sendWithPin(() => offlineQueue.send(...send))
     },
-    [offlineQueue.send, onClearSendError, jumpToTail]
+    [offlineQueue.send, onClearSendError, sendWithPin]
   )
 
   // A bot card's answer: a card answer on hosts that take one, else typed.
