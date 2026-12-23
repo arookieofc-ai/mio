@@ -151,7 +151,7 @@ export const WSL_HOST_METHODS = [
         const stopProgress = onWslHostAddProgress((progress) =>
           emit({ type: 'progress', progress })
         )
-        const stopSettings = context.runtime.requireStore().onSettingsChanged((updates) => {
+        const stopSettings = context.runtime.requireStore().onSettingsChanged?.((updates) => {
           if (updates.experimentalWslHosts !== undefined) {
             publishCapability()
           }
@@ -159,7 +159,7 @@ export const WSL_HOST_METHODS = [
         return () => {
           stopStatus()
           stopProgress()
-          stopSettings()
+          stopSettings?.()
         }
       })
     }

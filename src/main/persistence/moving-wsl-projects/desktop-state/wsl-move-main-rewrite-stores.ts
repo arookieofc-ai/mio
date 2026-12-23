@@ -1,5 +1,8 @@
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
-import type { WslMoveCutover } from '../../../../shared/wsl-move/wsl-move-cutover'
+import type {
+  WslMoveCutover,
+  WslMoveFocusBeforePause
+} from '../../../../shared/wsl-move/wsl-move-cutover'
 import type {
   WorkspaceSessionPatch,
   WorkspaceSessionState
@@ -48,7 +51,12 @@ export function registerWslMoveMainRewriteStores(profile: WslMoveMainRewriteProf
     id: 'session-globals',
     side: 'main',
     run: (context) => {
-      applyWslMoveSessionFocus(profile, wslMoveRewriteScope(context))
+      applyWslMoveSessionFocus(
+        profile,
+        wslMoveRewriteScope(context),
+        wslMoveSessionGlobalsPatch,
+        context.cutover.focusBeforePause
+      )
     },
     flush
   })
@@ -77,10 +85,16 @@ export function applyWslMoveSessionFocus(
   focusPatch: (
     session: WorkspaceSessionState,
     scope: WslMoveRewriteScope
-  ) => WorkspaceSessionPatch | null = wslMoveSessionGlobalsPatch
+  ) => WorkspaceSessionPatch | null = wslMoveSessionGlobalsPatch,
+  focusBeforePause?: WslMoveFocusBeforePause
 ): boolean {
   const session = profile.getWorkspaceSession(LOCAL_EXECUTION_HOST_ID)
-  const patch = focusPatch(session, scope)
+  // Sleeping the active workspace clears focus. A later user selection takes precedence.
+  const cleared = !session.activeWorktreeId && !session.activeWorkspaceKey
+  const patch = focusPatch(
+    cleared && focusBeforePause ? { ...session, ...focusBeforePause } : session,
+    scope
+  )
   if (!patch) {
     return false
   }

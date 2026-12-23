@@ -85,6 +85,9 @@ const blobReply = lazyZodSchema(() =>
 )
 const statusReply = lazyZodSchema(() => z.object({ capabilities: z.array(z.string()).optional() }))
 const projects = lazyZodSchema(() => z.array(z.object({ id: z.string().min(1) })))
+const repoList = lazyZodSchema(() =>
+  z.object({ repos: z.array(z.object({ id: z.string().min(1), path: z.string().min(1) })) })
+)
 
 function verifyIdentity<T extends MiodMigrationCatalogReference>(
   expected: MiodMigrationCatalogReference,
@@ -183,11 +186,10 @@ export function wslMoveDestination(
         request('repo.list', {}),
         request('folderWorkspace.list', {})
       ])
+      const { repos } = repoList.parse(repositories)
       return {
-        repoIds: z
-          .object({ repos: projects })
-          .parse(repositories)
-          .repos.map((row) => row.id),
+        repos,
+        repoIds: repos.map((row) => row.id),
         folderWorkspaceIds: z
           .object({ folderWorkspaces: projects })
           .parse(folders)
