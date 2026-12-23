@@ -45,16 +45,19 @@ import { settleJournalLegacyCompare } from './database/journal-legacy-compare'
 import { recordJournalLegacyCopyFailure } from './database/journal-legacy-copies'
 import {
   cutJournalConnectorReplies,
+  enqueueFilledJournalConnectorReply,
   fillJournalConnectorReplies,
   recutJournalConnectorReplies,
   holdJournalConnectorRepliesForRetry,
   releaseJournalConnectorClaim,
   sentJournalConnectorReplies
 } from './connector-replies/journal-connector-replies'
+import { discardJournalConnectorReplies } from './connector-replies/journal-connector-replies-read'
 import type {
   JournalConnectorReplyCut,
   JournalConnectorReplyCutRows,
   JournalConnectorReplyRetryRows,
+  JournalConnectorFilledReply,
   JournalConnectorReplyFill,
   JournalConnectorReplyKey
 } from '../../../shared/agent-session/journal/journal-connector-reply'
@@ -99,6 +102,8 @@ export type JournalSqlMaintenance =
   | ({ kind: 'legacy-compare-settle' } & Parameters<typeof settleJournalLegacyCompare>[1])
   | { kind: 'legacy-copy-failed'; sessionId: string; error: string }
   // The reply outbox's rows outside any chat's lane: filled with outcomes, and sent.
+  | { kind: 'connector-replies-enqueue-filled'; row: JournalConnectorFilledReply }
+  | { kind: 'connector-replies-discard-account'; account: string }
   | { kind: 'connector-replies-fill'; fills: readonly JournalConnectorReplyFill[]; now: number }
   | { kind: 'connector-replies-sent'; keys: readonly JournalConnectorReplyKey[]; now: number }
   | { kind: 'connector-replies-cut'; rows: JournalConnectorReplyCutRows }
@@ -207,6 +212,10 @@ export function applyJournalSqlMaintenance(
       return discardJournalDomainImportPage(db, operation.sessionId)
     case 'chat-discard':
       return discardForgottenJournalChatPage(db, operation.sessionId)
+    case 'connector-replies-enqueue-filled':
+      return enqueueFilledJournalConnectorReply(db, operation.row)
+    case 'connector-replies-discard-account':
+      return discardJournalConnectorReplies(db, operation.account) > 0
     case 'connector-replies-fill':
       return fillJournalConnectorReplies(db, operation.fills, operation.now) > 0
     case 'connector-replies-sent':

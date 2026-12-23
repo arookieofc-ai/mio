@@ -116,7 +116,7 @@ export type ConnectorMessage = {
   /** The same person's later messages that waited with it, read in the same turn. */
   later?: ConnectorLaterText[]
   /** Admitted through the account's reply outbox, with the later deliveries it carries. */
-  reply?: { account: string; carried?: string[] }
+  reply?: { account: string; carried?: string[]; bindingId?: string }
   /** Resume on a failed turn's status: delivered only while the chat it reaches still awaits it. */
   resume?: true
 }

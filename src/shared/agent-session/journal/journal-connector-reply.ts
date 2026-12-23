@@ -25,8 +25,21 @@ export const JOURNAL_CONNECTOR_REPLY_PROSE_BYTES = 32 * 1024
 
 export type JournalConnectorReplyKey = { account: string; deliveryId: string }
 
+/** A filled reply written directly into the outbox (e.g. a local connector's worker-report turn end). */
+export type JournalConnectorFilledReply = {
+  account: string
+  deliveryId: string
+  conversation: { source: string; externalId: string }
+  sessionId: string
+  prose: string
+  filledAt: number
+  turnStartedAt?: number
+  bindingId?: string
+}
+
 /** Only Slack's conversations are answered through the outbox; the others keep their turn's end. */
-export const answersThroughOutbox = (source: string): boolean => source === 'slack'
+export const answersThroughOutbox = (source: string): boolean =>
+  source === 'slack' || source === 'lark' || source === 'telegram'
 
 /** Who may still settle a row (Phase 1): a cut a continuation is owed, and the committed
  *  continuation message that claimed it. A restart cut names a turn or a send; a usage-limit cut
@@ -63,6 +76,7 @@ export type JournalConnectorReplyRow = JournalConnectorReplyKey & {
   /** The message that admitted it: a submission's clientMessageId, or a queue card's id. */
   messageId: string
   queued: boolean
+  bindingId?: string
   cut?: JournalConnectorReplyCut
   claimMessageId?: string
   /** Unfilled: the usage-limit failure its cut keeps for a close without a continuation. */

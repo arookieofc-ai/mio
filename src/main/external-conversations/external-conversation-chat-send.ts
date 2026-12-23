@@ -156,6 +156,7 @@ function sendConnectorTurn(
           ? {
               connectorDelivery: {
                 account: delivery.reply.account,
+                ...(delivery.reply.bindingId ? { bindingId: delivery.reply.bindingId } : {}),
                 conversation: { source: link.source, externalId: link.externalId },
                 deliveryId: delivery.deliveryId,
                 ...(carriedIds.length ? { carried: carriedIds } : {})

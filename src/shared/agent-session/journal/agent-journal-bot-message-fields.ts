@@ -8,6 +8,7 @@ export type AgentJournalConnectorDelivery = {
   account: string
   conversation: { source: string; externalId: string }
   deliveryId: string
+  bindingId?: string
   carried?: string[]
 }
 

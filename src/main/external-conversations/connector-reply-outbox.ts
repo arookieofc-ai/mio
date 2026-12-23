@@ -1,3 +1,4 @@
+import { wakeReplyDrainers, type ReplyDrainers } from './connector-replies-filled'
 import { setConnectorClaimSource } from '../native-chat/agent-session-wire/recovery/structured-agent-session-connector-claims'
 import {
   getStructuredAgentSessionHost,
@@ -20,14 +21,13 @@ import { ConnectorReplyRecovery } from './external-conversation-reply-recovery'
 /** The reply outbox's fill, boot recovery and watch (design item 125), for one enabled seam. */
 export function connectorReplyOutbox(
   store: ExternalConversationLinkStore,
-  runtime: {
-    getConnectorCloud?: () => { repliesFilled(): void } | null
+  runtime: ReplyDrainers & {
     structuredAgentSessionLaunchContinuation?: { continued: Promise<unknown> }
   },
   signal: AbortSignal
 ): { fill: ConversationReplyFill; admitted: (sessionId: string) => void } {
   const journal = () => getStructuredAgentSessionHost()?.deps.store.connectorReplies() ?? null
-  const filled = () => runtime.getConnectorCloud?.()?.repliesFilled()
+  const filled = () => wakeReplyDrainers(runtime)
   const usageLimitDisposition = async (sessionId: string, turnItemId: string) =>
     getStructuredAgentSessionHost()?.usageLimitContinue.disposition(sessionId, turnItemId)
   const { retry, settleWith } = liveEmptyTurnRetry(journal, getStructuredAgentSessionHost, signal)
