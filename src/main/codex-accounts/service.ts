@@ -148,7 +148,7 @@ export class CodexAccountService {
     target?: CodexAccountAddTarget,
     importSource?: { magpieSourceId: string }
   ): Promise<CodexRateLimitAccountsState> {
-    if (!importSource) {
+    if (!importSource && !('label' in input && input.preserveSelection)) {
       await this.supersedePendingLogin()
     }
     return this.serializeMutation(() =>

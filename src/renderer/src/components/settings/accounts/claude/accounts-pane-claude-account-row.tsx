@@ -1,3 +1,4 @@
+import { AccountQuota } from '../AccountQuota'
 import type { ClaudeRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
 import { getManagedAccountPrimaryLabel } from '../../../../../../shared/agent-accounts/managed-account-display-names'
 import { translate } from '@/i18n/i18n'
@@ -50,9 +51,9 @@ export function renderClaudeAccountRow(
     accountRuntime,
     accountVisibilityOptions
   )
-  const isApiAccount = account.apiAccount === true
+  const isApiAccount = account.apiAccount === true || account.authMethod === 'api-key'
   const canReauthenticate = !isApiAccount && canSignInFromPane(accountVisibilityOptions)
-  const canEditApiAccount = isApiAccount && apiAccountsAvailable
+  const canEditApiAccount = account.apiAccount === true && apiAccountsAvailable
   const isReauthing = claudeAction === `reauth:${account.id}`
   const isEditing = claudeAction === `edit:${account.id}`
   const isBusy = claudeAction !== 'idle' || accountRuntimeUnavailable
@@ -85,6 +86,17 @@ export function renderClaudeAccountRow(
       accountRuntimeView
     )
 
+  const select = () => {
+    void runClaudeAccountAction(
+      `select:${account.id}`,
+      () =>
+        selectClaudeProviderAccount(accountOwner, {
+          accountId: account.id,
+          ...accountRuntimeView
+        }),
+      accountRuntimeView
+    )
+  }
   return (
     <div
       key={account.id}
@@ -98,17 +110,7 @@ export function renderClaudeAccountRow(
       <AccountIdentity
         {...(!rename.editing && {
           type: 'button' as const,
-          onClick: () => {
-            void runClaudeAccountAction(
-              `select:${account.id}`,
-              () =>
-                selectClaudeProviderAccount(accountOwner, {
-                  accountId: account.id,
-                  ...accountRuntimeView
-                }),
-              accountRuntimeView
-            )
-          },
+          onClick: select,
           disabled: isBusy || (!isApiAccount && account.needsSignIn)
         })}
         className="flex min-w-0 flex-1 basis-36 flex-col gap-0.5 text-left disabled:cursor-default"
@@ -168,6 +170,9 @@ export function renderClaudeAccountRow(
           )}
         </span>
       </AccountIdentity>
+      {!isApiAccount && !rename.editing && (
+        <AccountQuota plans={claudeAccountPlans} id={account.id} slot={accountRuntimeView} />
+      )}
       <div className="ml-auto flex max-w-full shrink-0 items-center justify-end gap-1">
         {isRemoteAccountScope &&
         isActive &&
@@ -197,6 +202,39 @@ export function renderClaudeAccountRow(
             </span>
           </Button>
         ) : null}
+        {!isApiAccount && account.needsSignIn
+          ? canReauthenticate && (
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={isBusy || rename.editing}
+                onClick={() => void reauthenticate(false)}
+              >
+                {t('accounts.claude.signInAgain', 'Sign in again')}
+              </Button>
+            )
+          : !isActive && (
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={isBusy || rename.editing}
+                onClick={select}
+              >
+                {t('accounts.directory.switch', 'Switch')}
+              </Button>
+            )}
+        {canEditApiAccount && (
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={isBusy || rename.editing}
+            aria-busy={isEditing}
+            title={t('accounts.apiProvider.editAction', 'Edit API account')}
+            onClick={() => void editApiAccount('claude', account.id)}
+          >
+            {t('accounts.openCodeApi.edit', 'Edit')}
+          </Button>
+        )}
         <AccountRowMoreMenu
           accountLabel={accountLabel}
           onRename={rename.start}
@@ -206,10 +244,6 @@ export function renderClaudeAccountRow(
             canReauthenticate ? t('accounts.claude.signInAgain', 'Sign in again') : undefined
           }
           onSignInAgain={canReauthenticate ? () => void reauthenticate(false) : undefined}
-          onEdit={canEditApiAccount ? () => void editApiAccount('claude', account.id) : undefined}
-          editLabel={
-            canEditApiAccount ? t('accounts.apiProvider.editAction', 'Edit API account') : undefined
-          }
           editing={isEditing}
           onCopySignInLink={
             !isApiAccount &&

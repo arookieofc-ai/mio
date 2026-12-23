@@ -19,7 +19,7 @@ export type ClaudeSelectionOptions = {
   answersAskId?: string
 }
 
-/** Adding an API account selects it on its runtime. Editing preserves the current selection. */
+/** Only activating an account can move running sessions. */
 export async function selectRuntimeClaudeAccount(
   accounts: ClaudeAccountService,
   onSelected: ClaudeAccountSelectedHandler,
@@ -34,7 +34,11 @@ export async function selectRuntimeClaudeAccount(
       ? accounts.selectAccountForTarget(request.accountId, request.target)
       : accounts.selectAccount(request.accountId)
   }
-  if (request.movesRunningSessions || ('settings' in request && 'accountId' in request.settings)) {
+  if (
+    request.movesRunningSessions ||
+    ('settings' in request &&
+      ('accountId' in request.settings || request.settings.preserveSelection))
+  ) {
     return apply()
   }
   const before = accounts.listAccounts()

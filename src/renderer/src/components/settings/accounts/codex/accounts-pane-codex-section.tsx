@@ -19,40 +19,87 @@ import {
 } from '../sign-in/account-add-cancel-target'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { ProviderAccountOrderList } from '../provider-account-order-list'
-import { ApiAccountList } from '../providers/ApiAccountList'
+import type { ServiceEntry } from '../account-services'
+
+export function addCodexLogin(model: AccountsPaneSectionModel): void {
+  const { accountOwner, accountRuntime, runCodexAccountAction } = model
+  void runCodexAccountAction('adding', () =>
+    trackAccountAddition('codex', accountOwner, () =>
+      accountOwner.kind === 'environment'
+        ? signInCodexAccountOnHost(accountOwner)
+        : window.api.codexAccounts.add({
+            runtime: accountRuntime.runtime,
+            wslDistro: accountRuntime.wslDistro
+          })
+    )
+  )
+}
 
 export function renderCodexAccountsSection(
   model: AccountsPaneSectionModel,
+  entries: ServiceEntry[],
+  filtered: boolean,
   t: Translate = translate,
   intlLocale?: string
 ): React.JSX.Element {
   const {
-    accountRuntime,
     accountRuntimeSentenceLabel,
     accountRuntimeUnavailable,
     accountVisibilityOptions,
     activeCodexAccountId,
     activeCodexAuthWarning,
-    apiAccountsAvailable,
     codexAccounts,
     codexAction,
     codexConfigSync,
     codexConfigSyncWarning,
     isRemoteAccountScope,
-    openApiAccountEditor,
     remoteAccountScopeNotice,
-    runCodexAccountAction,
     accountOwner,
     systemCodexMissingSignIn,
     visibleCodexAccounts,
     wslCapabilitiesLoading
   } = model
   const addDisabled = codexAction !== 'idle' || wslCapabilitiesLoading || accountRuntimeUnavailable
-  const loginAccounts = visibleCodexAccounts.filter((account) => !account.apiAccount)
-  const visibleApiAccounts = visibleCodexAccounts.filter((account) => account.apiAccount)
+  const loginAccounts = visibleCodexAccounts.filter((account) =>
+    entries.some((entry) => entry.id === account.id)
+  )
   return (
     <div key="codex-accounts" id={ACCOUNTS_SECTION_IDS.codex} className="scroll-mt-6">
       <SettingsGroup
+        wrapAction
+        action={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => addCodexLogin(model)}
+              disabled={addDisabled || !canSignInFromPane(accountVisibilityOptions)}
+              className="gap-1.5"
+            >
+              {codexAction === 'adding' ? (
+                <Loader2 className="size-3 animate-spin" />
+              ) : (
+                <Plus className="size-3" />
+              )}
+              {t('auto.components.settings.AccountsPane.7e9977b560', 'Add account')}
+            </Button>
+            {codexAction === 'adding' && !accountAdditionShownInPrompt('codex', accountOwner) ? (
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() =>
+                  void cancelAccountAddition('codex', () =>
+                    window.api.codexAccounts.cancelPendingLogin()
+                  )
+                }
+                className="gap-1.5"
+              >
+                <X />
+                {t('auto.components.settings.AccountsPane.dbb9626ed1', 'Cancel')}
+              </Button>
+            ) : null}
+          </div>
+        }
         title={
           <span className="flex items-center gap-2">
             <OpenAIIcon size={16} />
@@ -66,6 +113,7 @@ export function renderCodexAccountsSection(
         )}
       >
         <SearchableSetting
+          forceVisible
           title={t('auto.components.settings.AccountsPane.bd16d363ed', 'Codex accounts')}
           description={t(
             'auto.components.settings.AccountsPane.d0d53b7eb0',
@@ -132,52 +180,7 @@ export function renderCodexAccountsSection(
               </span>
             </div>
           ) : null}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-sm font-semibold">{t('accounts.loginTitle', 'Login accounts')}</h4>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={() =>
-                  void runCodexAccountAction('adding', () =>
-                    trackAccountAddition('codex', accountOwner, () =>
-                      // Run remote login on the account owner rather than this device.
-                      accountOwner.kind === 'environment'
-                        ? signInCodexAccountOnHost(accountOwner)
-                        : window.api.codexAccounts.add({
-                            runtime: accountRuntime.runtime,
-                            wslDistro: accountRuntime.wslDistro
-                          })
-                    )
-                  )
-                }
-                disabled={addDisabled || !canSignInFromPane(accountVisibilityOptions)}
-                className="gap-1.5"
-              >
-                {codexAction === 'adding' ? (
-                  <Loader2 className="size-3 animate-spin" />
-                ) : (
-                  <Plus className="size-3" />
-                )}
-                {t('auto.components.settings.AccountsPane.7e9977b560', 'Add account')}
-              </Button>
-              {codexAction === 'adding' && !accountAdditionShownInPrompt('codex', accountOwner) ? (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  onClick={() =>
-                    void cancelAccountAddition('codex', () =>
-                      window.api.codexAccounts.cancelPendingLogin()
-                    )
-                  }
-                  className="gap-1.5"
-                >
-                  <X />
-                  {t('auto.components.settings.AccountsPane.dbb9626ed1', 'Cancel')}
-                </Button>
-              ) : null}
-            </div>
-          </div>
+
           {remoteAccountScopeNotice}
           {/* Local login links cannot describe the selected server’s sign-in. */}
           {isRemoteAccountScope ? (
@@ -191,7 +194,7 @@ export function renderCodexAccountsSection(
           )}
 
           <div className="space-y-2">
-            {renderCodexSystemDefaultButton(model, t)}
+            {!filtered && renderCodexSystemDefaultButton(model, t)}
             {loginAccounts.length > 0 && (
               <ProviderAccountOrderList
                 key={model.accountOrderScopeKey}
@@ -205,13 +208,6 @@ export function renderCodexAccountsSection(
             )}
           </div>
         </SearchableSetting>
-        {apiAccountsAvailable && (
-          <ApiAccountList disabled={addDisabled} onAdd={() => openApiAccountEditor('codex')}>
-            {visibleApiAccounts.map((account) =>
-              renderCodexAccountRow(account, model, t, intlLocale)
-            )}
-          </ApiAccountList>
-        )}
       </SettingsGroup>
     </div>
   )

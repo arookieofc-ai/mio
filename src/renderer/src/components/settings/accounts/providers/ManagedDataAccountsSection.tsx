@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react'
+import { RefreshCw, Plus } from 'lucide-react'
+import { ServiceIcon } from '../AccountServicePicker'
+import { serviceName, serviceId as loginService } from '../account-services'
+import { useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import {
@@ -25,94 +28,51 @@ import {
 } from '../../../ui/dialog'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 
-type Snapshot = { opencode?: ManagedDataAccountsState; devin?: ManagedDataAccountsState }
-
-async function readAccounts(
-  target: RuntimeClientTarget,
-  provider: ManagedDataAccountProvider,
-  wslDistro: string | null | undefined,
-  signal?: AbortSignal
-): Promise<ManagedDataAccountsState | null> {
-  if (wslDistro !== undefined) {
-    return callRuntimeRpc(
-      target,
-      'accounts.wslData',
-      {
-        target: { runtime: 'wsl', wslDistro: requireWslAccountDistro(wslDistro) },
-        request: { action: 'list', provider, background: Boolean(signal) }
-      },
-      { signal }
-    )
-  }
-  const snapshot = await callRuntimeRpc<Snapshot>(target, 'accounts.listData', undefined, {
-    signal
-  })
-  return snapshot[provider] ?? null
-}
-
 export function ManagedDataAccountsSection({
   provider,
   target,
   runtime,
-  revision,
+  serviceId,
+  state,
+  loading,
+  busy,
+  setBusy,
+  onRefresh,
+  onAdd,
+  onRenew,
+  onUpdated,
+  api,
   unavailable = false
 }: {
   provider: ManagedDataAccountProvider
   target: RuntimeClientTarget
   runtime: LocalAccountRuntime
-  revision: number
+  serviceId: string
+  state?: ManagedDataAccountsState
+  loading: boolean
+  busy: boolean
+  setBusy: (busy: boolean) => void
+  onRefresh: () => void
+  onAdd: () => void
+  onRenew: (id: string, label: string) => void
+  onUpdated: (state: ManagedDataAccountsState) => void
+  api: boolean
   unavailable?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const [state, setState] = useState<ManagedDataAccountsState | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
   const [removeId, setRemoveId] = useState<string | null>(null)
-  const [editor, setEditor] = useState<'new' | OpenCodeProviderEdit | null>(null)
-  const [copied, setCopied] = useState(false)
-  const environmentId = target.kind === 'environment' ? target.environmentId : null
+  const [editor, setEditor] = useState<OpenCodeProviderEdit | null>(null)
   const wslDistro = runtime.runtime === 'wsl' ? (runtime.wslDistro ?? null) : undefined
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const requestTarget: RuntimeClientTarget = environmentId
-      ? { kind: 'environment', environmentId }
-      : { kind: 'local' }
-    void readAccounts(requestTarget, provider, wslDistro, controller.signal)
-      .then((next) => {
-        if (!controller.signal.aborted) {
-          setState(next)
-          setError(null)
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : String(cause))
-        }
-      })
-    return () => controller.abort()
-  }, [provider, environmentId, wslDistro, revision])
-
-  async function refresh(): Promise<void> {
-    setBusy(true)
-    setError(null)
-    try {
-      setState(await readAccounts(target, provider, wslDistro))
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function mutate(action: 'select' | 'remove', accountId: string | null): Promise<void> {
-    if (unavailable) {
+    if (writeDisabled) {
       return
     }
     setBusy(true)
     setError(null)
     try {
-      setState(
+      onUpdated(
         wslDistro !== undefined
           ? await callRuntimeRpc<ManagedDataAccountsState>(target, 'accounts.wslData', {
               target: { runtime: 'wsl', wslDistro: requireWslAccountDistro(wslDistro) },
@@ -131,17 +91,21 @@ export function ManagedDataAccountsSection({
   }
 
   async function editProvider(account: ManagedDataAccountSummary): Promise<void> {
-    if (unavailable) {
+    if (writeDisabled) {
       return
     }
     setBusy(true)
     setError(null)
     try {
-      const settings = await callRuntimeRpc<OpenCodeProviderSettings>(
-        target,
-        'accounts.openCodeProviderGet',
-        { accountId: account.id }
-      )
+      const settings =
+        wslDistro !== undefined
+          ? await callRuntimeRpc<OpenCodeProviderSettings>(target, 'accounts.wslData', {
+              target: { runtime: 'wsl', wslDistro: requireWslAccountDistro(wslDistro) },
+              request: { action: 'getOpenCodeProvider', accountId: account.id }
+            })
+          : await callRuntimeRpc<OpenCodeProviderSettings>(target, 'accounts.openCodeProviderGet', {
+              accountId: account.id
+            })
       setEditor({ ...settings, accountId: account.id, label: account.label })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -149,104 +113,87 @@ export function ManagedDataAccountsSection({
     setBusy(false)
   }
 
-  const command = `mio account add --agent ${provider}`
-  const writeDisabled = busy || unavailable
+  const writeDisabled = busy || unavailable || loading
   return (
     <SettingsGroup
       title={
-        provider === 'opencode'
-          ? t('auto.lib.agent.catalog.e7a4ca5103', 'OpenCode')
-          : t('auto.lib.agent.catalog.fc80296033', 'Devin')
+        <span className="flex items-center gap-2">
+          <ServiceIcon id={serviceId} />
+          {serviceName(serviceId)}
+        </span>
       }
       description={
-        wslDistro !== undefined
+        provider === 'opencode'
           ? t(
-              'accounts.magpieAccounts.wsl',
-              'These profiles apply to new sessions on the Mio host in {{distro}}.',
-              { distro: wslDistro ?? runtime.label }
+              'accounts.directory.opencodeScope',
+              'Select one profile for new OpenCode sessions on {{host}}.',
+              { host: runtime.label }
             )
-          : provider === 'opencode'
-            ? t(
-                'accounts.openCodeApi.description',
-                'Add an API account here or run the command on the Mio host to sign in. Your selection applies to new OpenCode launches on that host.'
-              )
-            : t(
-                'accounts.managedData.description',
-                'Add accounts by running this command in a terminal on the Mio host. Selection applies to new explicit agent launches on that host; direct SSH relay and Windows-hosted WSL launches use their own credentials.'
-              )
+          : t('accounts.directory.devinScope', 'New Devin sessions on {{host}} use this account.', {
+              host: runtime.label
+            })
       }
-    >
-      <div className="space-y-3 py-3">
-        {wslDistro === undefined && <code className="text-xs">{command}</code>}
-        <div className="flex flex-wrap gap-2">
-          {provider === 'opencode' && state && wslDistro === undefined && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={writeDisabled}
-              onClick={() => setEditor('new')}
-            >
-              {t('accounts.openCodeApi.add', 'Add API account')}
-            </Button>
-          )}
-          {wslDistro === undefined && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                void window.api.ui
-                  .writeClipboardText(command)
-                  .then(() => setCopied(true))
-                  .catch((cause: unknown) => setError(String(cause)))
-              }}
-            >
-              {copied
-                ? t('accounts.managedData.copied', 'Copied')
-                : t('accounts.managedData.add', 'Copy setup command')}
-            </Button>
-          )}
+      wrapAction
+      action={
+        <div className="flex gap-1">
           <Button
             variant="ghost"
-            size="sm"
-            disabled={busy}
-            onClick={() => {
-              void refresh()
-            }}
+            size="icon-xs"
+            title={t('accounts.managedData.refresh', 'Refresh accounts')}
+            aria-label={t('accounts.managedData.refresh', 'Refresh accounts')}
+            disabled={busy || loading}
+            onClick={onRefresh}
           >
-            {t('accounts.managedData.refresh', 'Refresh accounts')}
+            <RefreshCw className={loading ? 'animate-spin' : undefined} />
+          </Button>
+          <Button size="xs" variant="outline" disabled={writeDisabled} onClick={onAdd}>
+            <Plus />
+            {api
+              ? t('accounts.directory.apiAdd', 'Add API')
+              : t('auto.components.settings.AccountsPane.7e9977b560', 'Add account')}
           </Button>
         </div>
-        {!state && !error && (
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'accounts.managedData.upgrade',
-              'If accounts do not appear, update or restart the Mio host.'
-            )}
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="text-xs text-destructive">
-            {error}
-          </p>
-        )}
-      </div>
+      }
+    >
+      {!state && !loading && (
+        <p className="py-3 text-xs text-muted-foreground">
+          {t(
+            'accounts.managedData.upgrade',
+            'If accounts do not appear, update or restart the Mio host.'
+          )}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="py-2 text-xs text-destructive">
+          {error}
+        </p>
+      )}
       {state && (
         <>
-          <div data-settings-row="" className="flex items-center justify-between gap-3 py-2">
-            <span className="text-xs">{t('accounts.managedData.system', 'System default')}</span>
-            <Button
-              variant="ghost"
-              size="xs"
-              disabled={writeDisabled || state.activeAccountId === null}
-              onClick={() => {
-                void mutate('select', null)
-              }}
-            >
-              {state.activeAccountId === null
-                ? t('accounts.managedData.active', 'Active')
-                : t('accounts.managedData.select', 'Select')}
-            </Button>
-          </div>
+          {!api && (serviceId === provider || state.accounts.length > 0) && (
+            <div data-settings-row="" className="flex items-center justify-between gap-3 py-2">
+              <span className="text-xs">{t('accounts.managedData.system', 'System default')}</span>
+              <Button
+                variant="ghost"
+                size="xs"
+                disabled={writeDisabled || state.activeAccountId === null}
+                onClick={() => void mutate('select', null)}
+              >
+                {state.activeAccountId === null
+                  ? t('accounts.managedData.active', 'Active')
+                  : t('accounts.managedData.select', 'Select')}
+              </Button>
+            </div>
+          )}
+          {!state.accounts.length && (
+            <p className="py-4 text-xs text-muted-foreground">
+              {api
+                ? t('accounts.directory.noApis', 'No API configurations yet.')
+                : t('accounts.directory.noLogins', 'No saved logins for {{service}}.', {
+                    service: serviceName(serviceId)
+                  })}
+            </p>
+          )}
           {state.accounts.map((account) => (
             <div
               key={account.id}
@@ -258,8 +205,8 @@ export function ManagedDataAccountsSection({
                 <p className="text-xs text-muted-foreground">
                   {account.openCodeProvider
                     ? t('accounts.openCodeApi.key', 'API key')
-                    : account.integrations.join(', ')}
-                  {account.credentialKind === 'api' && (
+                    : account.integrations.map(serviceName).join(', ')}
+                  {api && account.credentialKind === 'api' && (
                     <> · {t('accounts.magpieAccounts.pluginKey', 'Plugin API key')}</>
                   )}
                   {account.needsSignIn && (
@@ -268,7 +215,7 @@ export function ManagedDataAccountsSection({
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                {provider === 'opencode' && account.openCodeProvider && wslDistro === undefined && (
+                {provider === 'opencode' && account.openCodeProvider && (
                   <Button
                     variant="ghost"
                     size="xs"
@@ -278,7 +225,22 @@ export function ManagedDataAccountsSection({
                     {t('accounts.openCodeApi.edit', 'Edit')}
                   </Button>
                 )}
-                {state.activeAccountId === account.id ? (
+                {account.needsSignIn ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={writeDisabled}
+                    onClick={() =>
+                      account.magpieSourceId
+                        ? onRenew(loginService(account.integrations[0] ?? serviceId), account.label)
+                        : onAdd()
+                    }
+                  >
+                    {account.magpieSourceId
+                      ? t('accounts.magpieAccounts.title', 'Import from Magpie')
+                      : t('accounts.claude.signInAgain', 'Sign in again')}
+                  </Button>
+                ) : state.activeAccountId === account.id ? (
                   <Badge variant="secondary">{t('accounts.managedData.active', 'Active')}</Badge>
                 ) : (
                   <Button
@@ -289,7 +251,7 @@ export function ManagedDataAccountsSection({
                       void mutate('select', account.id)
                     }}
                   >
-                    {t('accounts.managedData.select', 'Select')}
+                    {t('accounts.directory.switch', 'Switch')}
                   </Button>
                 )}
                 <Button
@@ -308,11 +270,12 @@ export function ManagedDataAccountsSection({
       {editor && (
         <OpenCodeProviderDialog
           target={target}
-          account={editor === 'new' ? null : editor}
+          account={editor}
+          runtime={runtime}
           saveDisabled={unavailable}
           onClose={() => setEditor(null)}
           onSaved={(next) => {
-            setState(next)
+            onUpdated(next)
             setError(null)
             setEditor(null)
           }}

@@ -11,6 +11,7 @@ import {
 import type { RateLimitState } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { OrderedAccountProvider } from '../../../../../shared/agent-accounts/provider-account-order'
+import type { DataRoster } from './account-services'
 
 const REMOTE_ROSTER_RETRY_DELAY_MS = 5_000
 
@@ -22,6 +23,7 @@ export function useAccountsPaneRoster(environmentId: string | null) {
   const [ownerCodexAccounts, setCodexAccounts] = useState(emptyCodexAccountsState)
   const [codexAccountsLoaded, setCodexAccountsLoaded] = useState(false)
   const [ownerClaudeAccounts, setClaudeAccounts] = useState(emptyClaudeAccountsState)
+  const [ownerProfiles, setOwnerProfiles] = useState<DataRoster>()
   const [rosterOwner, setRosterOwner] = useState<Partial<Record<OrderedAccountProvider, string>>>(
     {}
   )
@@ -108,6 +110,9 @@ export function useAccountsPaneRoster(environmentId: string | null) {
             return
           }
           const failedProviders = snapshot.failedProviders ?? []
+          if (remoteRoster && (snapshot.opencode || snapshot.devin)) {
+            setOwnerProfiles({ opencode: snapshot.opencode, devin: snapshot.devin })
+          }
           const codexLoaded = !failedProviders.includes('codex')
           const claudeLoaded = !failedProviders.includes('claude')
           if (codexLoaded) {
@@ -175,6 +180,7 @@ export function useAccountsPaneRoster(environmentId: string | null) {
     codexAccountsLoaded,
     setCodexAccountsLoaded,
     ownerClaudeAccounts,
+    ownerProfiles,
     setClaudeAccounts,
     ownerUsage,
     rosterOwner,

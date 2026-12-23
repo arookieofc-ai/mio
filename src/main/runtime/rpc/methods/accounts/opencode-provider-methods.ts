@@ -1,10 +1,17 @@
+import { manageWslDataAccount } from '../../../../providers/accounts/magpie-wsl-accounts'
 import {
+  WslDataAccountParams,
   OpenCodeProviderReadParams,
   OpenCodeProviderSaveParams
 } from '../../../../../shared/rpc-contract/accounts/accounts-params'
 import { getManagedDataAccountService } from '../../../../managed-data-accounts/service'
 import { agentModelCatalogStore } from '../../../../native-chat/agent-model-catalog/agent-model-catalog-store'
 import { defineMethod } from '../../core'
+
+export function expireOpenCodeModels(): void {
+  agentModelCatalogStore.expireAgent('opencode')
+  agentModelCatalogStore.expireAgent('opencode2')
+}
 
 export const OPENCODE_PROVIDER_METHODS = [
   defineMethod({
@@ -19,9 +26,26 @@ export const OPENCODE_PROVIDER_METHODS = [
     params: OpenCodeProviderSaveParams,
     handler: async (params) => {
       const state = await getManagedDataAccountService().saveOpenCodeProvider(params)
-      agentModelCatalogStore.expireAgent('opencode')
-      agentModelCatalogStore.expireAgent('opencode2')
+      expireOpenCodeModels()
       return state
     }
   })
 ]
+
+export const WSL_DATA_ACCOUNT_METHOD = defineMethod({
+  name: 'accounts.wslData',
+  permission: 'accounts-admin',
+  params: WslDataAccountParams,
+  handler: async (params) => {
+    const result = await manageWslDataAccount(params)
+    const request = params.request
+    if (
+      request.action === 'saveOpenCodeProvider' ||
+      ((request.action === 'select' || request.action === 'remove') &&
+        request.provider === 'opencode')
+    ) {
+      expireOpenCodeModels()
+    }
+    return result
+  }
+})

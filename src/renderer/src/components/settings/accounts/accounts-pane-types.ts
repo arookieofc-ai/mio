@@ -15,6 +15,7 @@ import type { FeatureInteractionId } from '../../../../../shared/feature-educati
 import type { ProviderAccountRuntimeView } from '../../provider-accounts/provider-account-visibility'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import type { SettingsNavigationTarget } from '../navigation/settings-navigation-types'
 import type { LocalAccountRuntime } from '../../../lib/provider-accounts/account-runtime-label'
 
 export type AccountsPaneProps = {
@@ -22,6 +23,7 @@ export type AccountsPaneProps = {
   updateSettings: (updates: Partial<GlobalSettings>) => Promise<void> | void
   updateSettingsOrThrow: (updates: Partial<GlobalSettings>) => Promise<void> | void
   hostScope: SettingsHostScope
+  accountNavigation?: SettingsNavigationTarget
   nativeAccounts?: boolean
   onAccountLocationChange?: () => void
   wslSupportedPlatform?: boolean

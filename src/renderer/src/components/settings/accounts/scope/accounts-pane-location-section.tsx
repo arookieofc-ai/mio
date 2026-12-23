@@ -1,14 +1,11 @@
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
-import { SearchableSetting } from '../../section-layout/SearchableSetting'
-import { SettingsRow, SettingsSegmentedControl } from '../../form-controls/SettingsFormControls'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../ui/select'
 import { getHostRuntimeLabel } from '../../../../lib/provider-accounts/account-runtime-label'
 import { WSL_DEFAULT_DISTRO_KEY } from '../../../provider-accounts/provider-account-visibility'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import type { AccountsPaneSectionModel } from '../accounts-pane-types'
-import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { accountDistroKey } from '../../../../../../shared/agent-accounts/runtime-selection'
 
 export function renderAccountsLocationSection(
@@ -38,104 +35,60 @@ export function renderAccountsLocationSection(
       )
     }
   }
-  const accountRuntimeControls = wslSupportedPlatform ? (
-    <SearchableSetting
-      title={t('auto.components.settings.AccountsPane.91a1b78e67', 'Account location')}
-      description={t(
-        'auto.components.settings.AccountsPane.2cd197025c',
-        'Choose whether provider accounts are inspected and added in {{value0}} or WSL.',
-        { value0: getHostRuntimeLabel(t) }
-      )}
-      keywords={['account', 'location', 'windows', 'wsl', 'linux', 'provider', 'auth']}
-    >
-      <SettingsRow
-        label={t('auto.components.settings.AccountsPane.46cf7e7495', 'Account location')}
-        alignTop
-        description={
-          accountRuntime.runtime === 'wsl' && !wslAvailable && !wslCapabilitiesLoading
-            ? t(
-                'auto.components.settings.AccountsPane.0c67a2a1aa',
-                'WSL is not available on this machine.'
-              )
-            : t(
-                'auto.components.settings.AccountsPane.0b4591ff93',
-                'Choose which local environment to inspect and where new managed Claude and Codex accounts are added.'
-              )
-        }
-        control={
-          <div className="flex w-44 flex-col items-stretch gap-2">
-            <SettingsSegmentedControl
-              ariaLabel={t('auto.components.settings.AccountsPane.46cf7e7495', 'Account location')}
-              value={accountRuntime.runtime}
-              onChange={(value) => void updateAccountLocation({ localAccountRuntime: value })}
-              equalWidth
-              options={[
-                { value: 'host', label: getHostRuntimeLabel(t) },
-                ...(wslSupportedPlatform
-                  ? [
-                      {
-                        value: 'wsl',
-                        label: t('auto.components.settings.AccountsPane.8619f9afa9', 'WSL'),
-                        disabled: wslCapabilitiesLoading || !wslAvailable
-                      } as const
-                    ]
-                  : [])
-              ]}
-            />
-            {wslSupportedPlatform && accountRuntime.runtime === 'wsl' ? (
-              <Select
-                value={
-                  accountRuntime.wslDefault
-                    ? WSL_DEFAULT_DISTRO_KEY
-                    : (accountRuntime.wslDistro ?? WSL_DEFAULT_DISTRO_KEY)
-                }
-                onValueChange={(value) =>
-                  void updateAccountLocation({
-                    localAccountRuntime: 'wsl',
-                    localAccountWslDistro: value === WSL_DEFAULT_DISTRO_KEY ? null : value
-                  })
-                }
-                disabled={wslCapabilitiesLoading || !wslAvailable}
-              >
-                <SelectTrigger size="sm" className="w-full min-w-44">
-                  <SelectValue
-                    placeholder={
-                      wslCapabilitiesLoading
-                        ? t('auto.components.settings.AccountsPane.ad47a33f72', 'Loading WSL')
-                        : t('auto.components.settings.AccountsPane.2358ac71d2', 'WSL default')
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={WSL_DEFAULT_DISTRO_KEY}>
-                    {t('auto.components.settings.AccountsPane.2358ac71d2', 'WSL default')}
-                  </SelectItem>
-                  {accountRuntime.wslDistro &&
-                  !wslDistros.some(
-                    (distro) =>
-                      accountDistroKey(distro) === accountDistroKey(accountRuntime.wslDistro)
-                  ) ? (
-                    <SelectItem value={accountRuntime.wslDistro} disabled>
-                      {accountRuntime.wslDistro}
-                    </SelectItem>
-                  ) : null}
-                  {wslDistros.map((distro) => (
-                    <SelectItem key={distro} value={distro}>
-                      {distro}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : null}
-          </div>
-        }
-      />
-    </SearchableSetting>
-  ) : null
-
+  if (!wslSupportedPlatform) {
+    return null
+  }
+  const current =
+    accountRuntime.runtime === 'host'
+      ? 'host'
+      : accountRuntime.wslDefault
+        ? WSL_DEFAULT_DISTRO_KEY
+        : `wsl:${accountRuntime.wslDistro ?? ''}`
   return (
-    <div key="account-runtime" id="accounts-runtime" className="scroll-mt-6">
-      <SettingsGroup>{accountRuntimeControls}</SettingsGroup>
+    <div id="accounts-runtime" className="min-w-0 max-w-full">
+      <Select
+        value={current}
+        onValueChange={(value) =>
+          void updateAccountLocation(
+            value === 'host'
+              ? { localAccountRuntime: 'host' }
+              : {
+                  localAccountRuntime: 'wsl',
+                  localAccountWslDistro: value === WSL_DEFAULT_DISTRO_KEY ? null : value.slice(4)
+                }
+          )
+        }
+        disabled={wslCapabilitiesLoading}
+      >
+        <SelectTrigger
+          size="sm"
+          className="max-w-full"
+          aria-label={t('auto.components.settings.AccountsPane.46cf7e7495', 'Account location')}
+        >
+          <SelectValue placeholder={accountRuntime.label} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="host">{getHostRuntimeLabel(t)}</SelectItem>
+          <SelectItem value={WSL_DEFAULT_DISTRO_KEY} disabled={!wslAvailable}>
+            {t('auto.components.settings.AccountsPane.2358ac71d2', 'WSL default')}
+          </SelectItem>
+          {accountRuntime.wslDistro &&
+            !wslDistros.some(
+              (distro) => accountDistroKey(distro) === accountDistroKey(accountRuntime.wslDistro)
+            ) && (
+              <SelectItem value={`wsl:${accountRuntime.wslDistro}`} disabled>
+                {t('accounts.directory.distro', 'WSL · {{name}}', {
+                  name: accountRuntime.wslDistro
+                })}
+              </SelectItem>
+            )}
+          {wslDistros.map((distro) => (
+            <SelectItem key={distro} value={`wsl:${distro}`} disabled={!wslAvailable}>
+              {t('accounts.directory.distro', 'WSL · {{name}}', { name: distro })}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   )
 }

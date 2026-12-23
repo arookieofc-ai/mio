@@ -329,6 +329,12 @@
 1 src/main/managed-data-accounts/managed-data-account-state-file.ts # split out of service.ts; the durable state write was inside its upstream allowance of 2 (startup/shutdown state persistence)
 1 src/main/managed-data-accounts/profile-removal.ts
 2 src/main/managed-data-accounts/service.ts
+1 src/main/managed-data-accounts/service.ts
+2 src/main/managed-server/activation/miod-activation-fence-hold.ts
+15 src/main/managed-server/activation/miod-activation-lock.ts
+1 src/main/managed-server/activation/miod-activation-recovery.ts
+3 src/main/managed-server/activation/miod-exited-own-lock.ts
+5 src/main/managed-server/activation/miod-held-fence-tokens.ts
 1 src/main/managed-server/activation/miod-installed-activation.ts
 1 src/main/managed-server/install/miod-local-build-hash.ts
 1 src/main/managed-server/lifecycle/miod-managed-runtime-context.ts

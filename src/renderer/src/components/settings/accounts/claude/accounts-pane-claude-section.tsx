@@ -27,10 +27,30 @@ import {
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { renderClaudeAccountRow } from './accounts-pane-claude-account-row'
 import { ProviderAccountOrderList } from '../provider-account-order-list'
-import { ApiAccountList } from '../providers/ApiAccountList'
+import type { ServiceEntry } from '../account-services'
+
+export function addClaudeLogin(model: AccountsPaneSectionModel, copyLink = false): Promise<void> {
+  const { accountOwner, accountRuntime, runClaudeAccountAction } = model
+  return runClaudeAccountAction('adding', () =>
+    trackAccountAddition('claude', accountOwner, () =>
+      accountOwner.kind === 'environment'
+        ? signInClaudeAccountOnHost(accountOwner)
+        : withCopiedClaudeLink(
+            copyLink,
+            window.api.claudeAccounts.add({
+              runtime: accountRuntime.runtime,
+              wslDistro: accountRuntime.wslDistro,
+              copyLink
+            })
+          )
+    )
+  )
+}
 
 export function renderClaudeAccountsSection(
   model: AccountsPaneSectionModel,
+  entries: ServiceEntry[],
+  filtered: boolean,
   t: Translate = translate,
   intlLocale?: string
 ): React.JSX.Element {
@@ -39,11 +59,9 @@ export function renderClaudeAccountsSection(
     accountRuntimeSentenceLabel,
     accountRuntimeUnavailable,
     accountVisibilityOptions,
-    apiAccountsAvailable,
     claudeAccounts,
     claudeAction,
     isRemoteAccountScope,
-    openApiAccountEditor,
     recordFeatureInteraction,
     remoteAccountScopeNotice,
     runClaudeAccountAction,
@@ -68,27 +86,56 @@ export function renderClaudeAccountsSection(
         account.email.toLowerCase() === systemDefaultEmail.toLowerCase()
     )
   const addDisabled = claudeAction !== 'idle' || wslCapabilitiesLoading || accountRuntimeUnavailable
-  const loginAccounts = visibleClaudeAccounts.filter((account) => !account.apiAccount)
-  const visibleApiAccounts = visibleClaudeAccounts.filter((account) => account.apiAccount)
-  // Remote additions must run login on the account owner rather than this device.
-  const addClaudeAccount = (copyLink: boolean): Promise<void> =>
-    runClaudeAccountAction('adding', () =>
-      trackAccountAddition('claude', accountOwner, () =>
-        accountOwner.kind === 'environment'
-          ? signInClaudeAccountOnHost(accountOwner)
-          : withCopiedClaudeLink(
-              copyLink,
-              window.api.claudeAccounts.add({
-                runtime: accountRuntime.runtime,
-                wslDistro: accountRuntime.wslDistro,
-                copyLink
-              })
-            )
-      )
-    )
+  const loginAccounts = visibleClaudeAccounts.filter((account) =>
+    entries.some((entry) => entry.id === account.id)
+  )
   return (
     <div key="claude-accounts" id="accounts-claude" className="scroll-mt-6">
       <SettingsGroup
+        wrapAction
+        action={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <ButtonGroup>
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => void addClaudeLogin(model)}
+                disabled={addDisabled || !canSignInFromPane(accountVisibilityOptions)}
+                className="gap-1.5"
+              >
+                {claudeAction === 'adding' ? (
+                  <Loader2 className="size-3 animate-spin" />
+                ) : (
+                  <Plus className="size-3" />
+                )}
+                {t('auto.components.settings.AccountsPane.7e9977b560', 'Add account')}
+              </Button>
+              {!isRemoteAccountScope && canOfferClaudeSignInLink(accountRuntime.runtime) ? (
+                <ClaudeSignInLinkMenu
+                  variant="outline"
+                  disabled={addDisabled}
+                  onCopyLink={() => void addClaudeLogin(model, true)}
+                />
+              ) : null}
+            </ButtonGroup>
+            {/* Follow the running addition; hide Cancel only when its server prompt already offers it. */}
+            {claudeAction === 'adding' && !accountAdditionShownInPrompt('claude', accountOwner) ? (
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() =>
+                  void cancelAccountAddition('claude', () =>
+                    window.api.claudeAccounts.cancelPendingLogin()
+                  )
+                }
+                className="gap-1.5 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3" />
+                {t('auto.components.settings.AccountsPane.dbb9626ed1', 'Cancel')}
+              </Button>
+            ) : null}
+          </div>
+        }
         title={
           <span className="flex items-center gap-2">
             <ClaudeIcon size={16} />
@@ -102,6 +149,7 @@ export function renderClaudeAccountsSection(
         )}
       >
         <SearchableSetting
+          forceVisible
           title={t('auto.components.settings.AccountsPane.89b9a151c3', 'Claude accounts')}
           description={t(
             'accounts.claude.profileSwitching',
@@ -110,51 +158,6 @@ export function renderClaudeAccountsSection(
           keywords={['claude', 'account', 'api', 'rate limit', 'status bar', 'quota']}
           className="space-y-3 py-3"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-sm font-semibold">{t('accounts.loginTitle', 'Login accounts')}</h4>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <ButtonGroup>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={() => void addClaudeAccount(false)}
-                  disabled={addDisabled || !canSignInFromPane(accountVisibilityOptions)}
-                  className="gap-1.5"
-                >
-                  {claudeAction === 'adding' ? (
-                    <Loader2 className="size-3 animate-spin" />
-                  ) : (
-                    <Plus className="size-3" />
-                  )}
-                  {t('auto.components.settings.AccountsPane.7e9977b560', 'Add account')}
-                </Button>
-                {!isRemoteAccountScope && canOfferClaudeSignInLink(accountRuntime.runtime) ? (
-                  <ClaudeSignInLinkMenu
-                    variant="outline"
-                    disabled={addDisabled}
-                    onCopyLink={() => void addClaudeAccount(true)}
-                  />
-                ) : null}
-              </ButtonGroup>
-              {/* Follow the running addition; hide Cancel only when its server prompt already offers it. */}
-              {claudeAction === 'adding' &&
-              !accountAdditionShownInPrompt('claude', accountOwner) ? (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  onClick={() =>
-                    void cancelAccountAddition('claude', () =>
-                      window.api.claudeAccounts.cancelPendingLogin()
-                    )
-                  }
-                  className="gap-1.5 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="size-3" />
-                  {t('auto.components.settings.AccountsPane.dbb9626ed1', 'Cancel')}
-                </Button>
-              ) : null}
-            </div>
-          </div>
           {remoteAccountScopeNotice}
           {isRemoteAccountScope ? (
             <HostAccountSignInPrompt
@@ -165,52 +168,54 @@ export function renderClaudeAccountsSection(
           ) : null}
 
           <div className="space-y-2">
-            <button
-              type="button"
-              onClick={() =>
-                void runClaudeAccountAction('select:system', () =>
-                  selectClaudeProviderAccount(accountOwner, {
-                    accountId: null,
-                    runtime: accountRuntime.runtime,
-                    wslDistro: accountRuntime.wslDistro
-                  })
-                )
-              }
-              disabled={claudeAction !== 'idle' || accountRuntimeUnavailable}
-              className={`flex w-full items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-left transition-colors ${
-                systemClaudeActive
-                  ? 'border-foreground/20 bg-accent/15'
-                  : 'border-border/70 hover:border-border hover:bg-accent/8'
-              } disabled:cursor-default disabled:opacity-100`}
-            >
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-sm font-medium">
-                    {systemDefaultEmail
-                      ? t('accounts.claude.systemDefaultNamed', 'System default: {{value0}}', {
-                          value0: systemDefaultEmail
-                        })
-                      : t('auto.components.settings.AccountsPane.f2a265f8c7', 'System default')}
+            {!filtered && (
+              <button
+                type="button"
+                onClick={() =>
+                  void runClaudeAccountAction('select:system', () =>
+                    selectClaudeProviderAccount(accountOwner, {
+                      accountId: null,
+                      runtime: accountRuntime.runtime,
+                      wslDistro: accountRuntime.wslDistro
+                    })
+                  )
+                }
+                disabled={claudeAction !== 'idle' || accountRuntimeUnavailable}
+                className={`flex w-full items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-left transition-colors ${
+                  systemClaudeActive
+                    ? 'border-foreground/20 bg-accent/15'
+                    : 'border-border/70 hover:border-border hover:bg-accent/8'
+                } disabled:cursor-default disabled:opacity-100`}
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-sm font-medium">
+                      {systemDefaultEmail
+                        ? t('accounts.claude.systemDefaultNamed', 'System default: {{value0}}', {
+                            value0: systemDefaultEmail
+                          })
+                        : t('auto.components.settings.AccountsPane.f2a265f8c7', 'System default')}
+                    </span>
+                    {systemClaudeActive ? (
+                      <Badge
+                        variant="outline"
+                        className="h-4 shrink-0 rounded px-1.5 text-[10px] font-medium leading-none text-foreground/80"
+                      >
+                        {t('auto.components.settings.AccountsPane.e74831fb6b', 'Active')}
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <span className="truncate text-[11px] text-muted-foreground">
+                    {t(
+                      'auto.components.settings.AccountsPane.e05d0ff737',
+                      'Use your current {{value0}} Claude login.',
+                      { value0: accountRuntimeSentenceLabel }
+                    )}
                   </span>
-                  {systemClaudeActive ? (
-                    <Badge
-                      variant="outline"
-                      className="h-4 shrink-0 rounded px-1.5 text-[10px] font-medium leading-none text-foreground/80"
-                    >
-                      {t('auto.components.settings.AccountsPane.e74831fb6b', 'Active')}
-                    </Badge>
-                  ) : null}
                 </div>
-                <span className="truncate text-[11px] text-muted-foreground">
-                  {t(
-                    'auto.components.settings.AccountsPane.e05d0ff737',
-                    'Use your current {{value0}} Claude login.',
-                    { value0: accountRuntimeSentenceLabel }
-                  )}
-                </span>
-              </div>
-            </button>
-            {systemDefaultIsSaved ? (
+              </button>
+            )}
+            {!filtered && systemDefaultIsSaved ? (
               <div className="flex items-start justify-between gap-2">
                 <p className="text-xs text-muted-foreground">
                   {t(
@@ -241,13 +246,6 @@ export function renderClaudeAccountsSection(
             )}
           </div>
         </SearchableSetting>
-        {apiAccountsAvailable && (
-          <ApiAccountList disabled={addDisabled} onAdd={() => openApiAccountEditor('claude')}>
-            {visibleApiAccounts.map((account) =>
-              renderClaudeAccountRow(account, model, t, intlLocale)
-            )}
-          </ApiAccountList>
-        )}
         {isRemoteAccountScope ? null : (
           <ClaudeOAuthUsageSetting
             settings={settings}

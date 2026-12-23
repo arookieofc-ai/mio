@@ -1,10 +1,17 @@
 // @protected-copy scope=file
 import { useId, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  requireWslAccountDistro,
+  type LocalAccountRuntime
+} from '@/lib/provider-accounts/account-runtime-label'
+import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   OpenCodeProviderLabel,
   OpenCodeProviderSettings,
   OpenCodeProviderSaveParams,
+  ProviderModelRequest,
   type OpenCodeProviderSave,
   type OpenCodeProviderSettings as OpenCodeProviderSettingsValue
 } from '../../../../../../shared/rpc-contract/accounts/opencode-provider-params'
@@ -19,7 +26,7 @@ import {
 } from '../../../ui/dialog'
 import { Input } from '../../../ui/input'
 import { Label } from '../../../ui/label'
-import { Textarea } from '../../../ui/textarea'
+import { ApiProviderModels } from './ApiProviderModels'
 
 export type ApiProvider = 'opencode' | 'claude' | 'codex'
 
@@ -30,6 +37,8 @@ export type ApiProviderAccountEdit = OpenCodeProviderSettingsValue & {
 
 export function ApiProviderDialog<Result>({
   provider,
+  target,
+  runtime,
   account,
   onClose,
   onSaved,
@@ -37,6 +46,8 @@ export function ApiProviderDialog<Result>({
   saveDisabled = false
 }: {
   provider: ApiProvider
+  target: RuntimeClientTarget
+  runtime: LocalAccountRuntime
   account: ApiProviderAccountEdit | null
   onClose: () => void
   onSaved: (result: Result) => void
@@ -49,13 +60,72 @@ export function ApiProviderDialog<Result>({
   const [baseUrl, setBaseUrl] = useState(account?.baseUrl ?? '')
   const [models, setModels] = useState(account?.models.join('\n') ?? '')
   const [busy, setBusy] = useState(false)
+  const [testing, setTesting] = useState(false)
+  const [available, setAvailable] = useState<string[] | null>(null)
   const [invalid, setInvalid] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const needsKey = !account || baseUrl.trim() !== account.baseUrl
   const isOpenCode = provider === 'opencode'
 
-  async function submit(form: HTMLFormElement): Promise<void> {
-    if (busy || saveDisabled) {
+  const identifiers = [
+    ...new Set(
+      models
+        .split(/[\n,]/)
+        .map((model) => model.trim())
+        .filter(Boolean)
+    )
+  ]
+  async function testConnection(form: HTMLFormElement): Promise<void> {
+    if (busy || testing || saveDisabled) {
+      return
+    }
+    setAvailable(null)
+    const parsed = ProviderModelRequest.safeParse({
+      provider,
+      baseUrl,
+      apiKey: new FormData(form).get('apiKey')
+    })
+    if (!parsed.success) {
+      const field = parsed.error.issues[0].path[0]
+      setInvalid(String(field))
+      setError(
+        field === 'baseUrl'
+          ? t(
+              'accounts.openCodeApi.urlError',
+              'Use HTTPS or a local HTTP address without credentials, query parameters or a fragment.'
+            )
+          : t('accounts.directory.testKey', 'Enter the API key to test this connection.')
+      )
+      return
+    }
+    setInvalid(null)
+    setError(null)
+    setTesting(true)
+    try {
+      const owner =
+        runtime.runtime === 'wsl'
+          ? { runtime: 'wsl', wslDistro: requireWslAccountDistro(runtime.wslDistro) }
+          : { runtime: 'host', wslDistro: null }
+      setAvailable(
+        await callRuntimeRpc<string[]>(
+          target,
+          'accounts.apiProviderModels',
+          { target: owner, request: parsed.data },
+          { timeoutMs: 35000 }
+        )
+      )
+    } catch {
+      setError(
+        t(
+          'accounts.directory.testError',
+          'Could not load models. Check the URL and key, or enter model IDs manually.'
+        )
+      )
+    }
+    setTesting(false)
+  }
+  async function submit(form: HTMLFormElement, preserveSelection: boolean): Promise<void> {
+    if (busy || testing || saveDisabled) {
       return
     }
     const apiKey = String(new FormData(form).get('apiKey') ?? '').trim()
@@ -71,14 +141,7 @@ export function ApiProviderDialog<Result>({
     }
     const settings = OpenCodeProviderSettings.safeParse({
       baseUrl,
-      models: [
-        ...new Set(
-          models
-            .split(/[\n,]/)
-            .map((model) => model.trim())
-            .filter(Boolean)
-        )
-      ]
+      models: identifiers
     })
     if (!settings.success) {
       const field = settings.error.issues[0].path[0]
@@ -96,6 +159,7 @@ export function ApiProviderDialog<Result>({
     const params = OpenCodeProviderSaveParams.safeParse({
       ...settings.data,
       ...(account ? { accountId: account.accountId } : { label }),
+      ...(!account && preserveSelection ? { preserveSelection: true } : {}),
       ...(apiKey ? { apiKey } : {})
     })
     if (!params.success || (needsKey && !apiKey)) {
@@ -168,14 +232,16 @@ export function ApiProviderDialog<Result>({
           className="grid min-w-0 gap-4"
           onSubmit={(event) => {
             event.preventDefault()
-            void submit(event.currentTarget)
+            const button =
+              event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null
+            void submit(event.currentTarget, button?.getAttribute('value') === 'save')
           }}
           onChange={() => {
             setInvalid(null)
             setError(null)
           }}
         >
-          <fieldset className="grid min-w-0 gap-3" disabled={busy}>
+          <fieldset className="grid min-w-0 gap-3" disabled={busy || testing}>
             <div className="grid gap-1.5">
               <Label variant="dialog-field" htmlFor={`${id}-name`}>
                 {t('accounts.openCodeApi.name', 'Account name')}
@@ -198,7 +264,10 @@ export function ApiProviderDialog<Result>({
                 id={`${id}-url`}
                 type="url"
                 value={baseUrl}
-                onChange={(event) => setBaseUrl(event.target.value)}
+                onChange={(event) => {
+                  setAvailable(null)
+                  setBaseUrl(event.target.value)
+                }}
                 autoComplete="off"
                 placeholder={urlExample}
                 spellCheck={false}
@@ -215,6 +284,7 @@ export function ApiProviderDialog<Result>({
                 id={`${id}-key`}
                 type="password"
                 name="apiKey"
+                onChange={() => setAvailable(null)}
                 autoComplete="new-password"
                 maxLength={4096}
                 required={needsKey}
@@ -234,28 +304,17 @@ export function ApiProviderDialog<Result>({
                 </p>
               ) : null}
             </div>
-            <div className="grid gap-1.5">
-              <Label variant="dialog-field" htmlFor={`${id}-models`}>
-                {t('accounts.openCodeApi.models', 'Model IDs')}
-              </Label>
-              <Textarea
-                id={`${id}-models`}
-                variant="code"
-                rows={3}
-                spellCheck={false}
-                value={models}
-                onChange={(event) => setModels(event.target.value)}
-                required
-                aria-invalid={invalid === 'models'}
-                aria-describedby={`${id}-hint`}
-              />
-              <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-                {t(
-                  'accounts.openCodeApi.hint',
-                  'Separate IDs with commas or new lines. The first model is the default.'
-                )}
-              </p>
-            </div>
+            <ApiProviderModels
+              id={id}
+              models={models}
+              identifiers={identifiers}
+              available={available}
+              testing={testing}
+              invalid={invalid === 'models'}
+              saveDisabled={saveDisabled}
+              setModels={setModels}
+              testConnection={testConnection}
+            />
           </fieldset>
           {error ? (
             <p role="alert" className="text-xs text-destructive">
@@ -266,7 +325,18 @@ export function ApiProviderDialog<Result>({
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onClose}>
               {t('accounts.managedData.cancel', 'Cancel')}
             </Button>
-            <Button type="submit" size="sm" disabled={busy || saveDisabled}>
+            {!account && (
+              <Button
+                type="submit"
+                size="sm"
+                variant="outline"
+                value="save"
+                disabled={busy || testing || saveDisabled}
+              >
+                {t('accounts.directory.saveOnly', 'Save only')}
+              </Button>
+            )}
+            <Button type="submit" size="sm" disabled={busy || testing || saveDisabled}>
               {account
                 ? t('accounts.openCodeApi.save', 'Save changes')
                 : t('accounts.openCodeApi.use', 'Add and select')}

@@ -251,6 +251,8 @@ export function useApiAccountEditor({
     editor.provider === 'claude' ? (
       <ApiProviderDialog<ClaudeAccountSelectResult>
         provider="claude"
+        target={target}
+        runtime={accountRuntime}
         account={account}
         saveDisabled={accountRuntimeUnavailable}
         onClose={() => {
@@ -287,6 +289,8 @@ export function useApiAccountEditor({
     ) : (
       <ApiProviderDialog<CodexRateLimitAccountsState>
         provider="codex"
+        target={target}
+        runtime={accountRuntime}
         account={account}
         saveDisabled={accountRuntimeUnavailable}
         onClose={() => {

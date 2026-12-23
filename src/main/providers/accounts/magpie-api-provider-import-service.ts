@@ -154,6 +154,13 @@ async function importProviders(
   let failed = 0
   for (const candidate of readResult.candidates) {
     const magpieSourceId = createHash('sha256').update(candidateId(candidate)).digest('hex')
+    const id = params.selection
+      ? createHash('sha256')
+          .update(
+            JSON.stringify([magpieSourceId, candidate.label, candidate.baseUrl, candidate.models])
+          )
+          .digest('hex')
+      : candidateId(candidate)
     // Older imports have no source ID. One legacy account can match only one source.
     const legacyIndex = savedSources.has(magpieSourceId)
       ? -1
@@ -161,14 +168,22 @@ async function importProviders(
     if (legacyIndex >= 0) {
       legacy.splice(legacyIndex, 1)
     }
+    if (params.selection?.mode === 'import' && !params.selection.ids.includes(id)) {
+      continue
+    }
     if (savedSources.has(magpieSourceId) || legacyIndex >= 0) {
       skipped += 1
       items.push({
-        id: candidateId(candidate),
+        id,
         label: candidate.label,
         status: 'skipped',
         reason: 'Already imported'
       })
+      continue
+    }
+    if (params.selection?.mode === 'preview') {
+      savedSources.add(magpieSourceId)
+      items.push({ id, label: candidate.label, status: 'available' })
       continue
     }
     try {
@@ -185,14 +200,14 @@ async function importProviders(
       savedSources.add(magpieSourceId)
       imported += 1
       items.push({
-        id: candidateId(candidate),
+        id,
         label: candidate.label,
         status: 'imported'
       })
     } catch {
       failed += 1
       items.push({
-        id: candidateId(candidate),
+        id,
         label: candidate.label,
         status: 'failed',
         reason: 'Could not save this provider'

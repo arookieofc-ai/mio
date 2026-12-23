@@ -12,7 +12,6 @@ import { getAccountsClaudeSearchEntries } from './accounts-claude-search'
 import { getAccountsCodexSearchEntries } from './accounts-search'
 import { getRemoteAccountsPaneScope } from '../../provider-accounts/provider-account-scope'
 import { ProviderHostScopeControl } from '../../provider-accounts/ProviderHostScopeControl'
-import { SettingsSectionStack } from '../section-layout/SettingsSectionStack'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { getCodexAccountAuthWarning } from '../../../../../shared/agent-accounts/codex/codex-account-auth-warning'
 import { getCodexConfigSyncWarning } from './codex/codex-config-sync-warning'
@@ -37,13 +36,14 @@ import { useUsageHostSettings } from './usage/use-usage-host-settings'
 import { renderAccountsRemovalDialogs } from './accounts-pane-removal-dialogs'
 import { useApiAccountEditor } from './providers/api-account-editor'
 import { AccountsPaneRemoteRosterNotice } from './accounts-pane-remote-roster-notice'
-import { renderAccountsPaneVisibleSections } from './accounts-pane-visible-sections'
+import { AccountsPaneVisibleSections } from './accounts-pane-visible-sections'
 
 export function AccountsPane({
   settings,
   updateSettings,
   updateSettingsOrThrow,
   hostScope,
+  accountNavigation,
   nativeAccounts = false,
   onAccountLocationChange,
   wslSupportedPlatform = false,
@@ -115,6 +115,7 @@ export function AccountsPane({
     codexAccountsLoaded,
     setCodexAccountsLoaded,
     ownerClaudeAccounts,
+    ownerProfiles,
     setClaudeAccounts,
     ownerUsage,
     rosterOwner,
@@ -321,33 +322,8 @@ export function AccountsPane({
   }
   // A desktop reads Grok/Cursor from its own files; the web client gets its server's meter.
   const readsOwnerGrokCursor = !isRemoteAccountScope || webClient
-  const managedDataShown = !searchQuery || /opencode|devin|account/i.test(searchQuery)
-  const visibleSections = renderAccountsPaneVisibleSections({
-    model,
-    dataAccountRevision,
-    onMagpieImport: () => {
-      reloadAccountRoster()
-      setDataAccountRevision((revision) => revision + 1)
-    },
-    t,
-    intlLocale,
-    searchQuery,
-    wslSupportedPlatform,
-    isRemoteAccountScope,
-    wslHostDistro,
-    accountOwnerKey,
-    accountRuntime,
-    accountRuntimeSentenceLabel,
-    accountOwnerPlatform,
-    readsOwnerGrokCursor,
-    managedDataShown,
-    usageCredentialHost,
-    usageHostSettings,
-    miniMaxRateLimits,
-    recordFeatureInteraction
-  })
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       {apiAccountDialog}
       {renderAccountsRemovalDialogs(model, removeCodexTarget, removeClaudeTarget, t)}
       {accountRosterStatus !== 'ready' ? (
@@ -357,7 +333,23 @@ export function AccountsPane({
           onRetry={reloadAccountRoster}
         />
       ) : null}
-      <SettingsSectionStack sections={visibleSections} />
+      <AccountsPaneVisibleSections
+        accountNavigation={accountNavigation}
+        key={JSON.stringify([accountOwnerKey, accountRuntime.runtime, accountRuntime.wslDistro])}
+        model={model}
+        ownerProfiles={ownerProfiles}
+        dataAccountRevision={dataAccountRevision}
+        onMagpieImport={() => {
+          reloadAccountRoster()
+          setDataAccountRevision((revision) => revision + 1)
+        }}
+        intlLocale={intlLocale}
+        wslHostDistro={wslHostDistro}
+        readsOwnerGrokCursor={readsOwnerGrokCursor && accountRuntime.runtime === 'host'}
+        usageCredentialHost={usageCredentialHost}
+        usageHostSettings={usageHostSettings}
+        miniMaxRateLimits={miniMaxRateLimits}
+      />
     </div>
   )
 }
