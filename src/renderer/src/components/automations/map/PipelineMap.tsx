@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -7,18 +7,22 @@ import {
   MarkerType,
   getNodesBounds,
   getViewportForBounds,
+  useReactFlow,
   useStoreApi,
+  type Dimensions,
   type Edge,
   type NodeChange,
+  type Rect,
   type XYPosition
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import './pipeline-map.css'
+import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { PipelineMapNode, pipelineNodeKind, type WorkflowMapNode } from './PipelineMapNode'
 import { PipelineMapEdge } from './PipelineMapEdge'
 import { PipelineMapTools } from './PipelineMapTools'
-import { CARD_WIDTH, CARD_HEIGHT, pipelineMapLayout } from './pipeline-map-layout'
+import { CARD_WIDTH, CARD_HEIGHT, MAP_FIT_OPTIONS, pipelineMapLayout } from './pipeline-map-layout'
 import type { PipelineTopologyProps } from '../PipelineTopology'
 import { pipelineLoopReentryEdges, pipelineLoopReentryKey } from '../pipeline-loop-reentry-model'
 import { runtimePipelineNode } from '../../../../../shared/automations/pipeline-runtime'
@@ -29,8 +33,19 @@ const routeColor = 'var(--workflow-progress)'
 const idleColor = 'var(--muted-foreground)'
 const selectedColor = 'var(--chart-2)'
 
+function fittedViewport(
+  bounds: Rect,
+  { width, height }: Dimensions,
+  padding = MAP_FIT_OPTIONS.padding
+) {
+  const { minZoom, maxZoom } = MAP_FIT_OPTIONS
+  return getViewportForBounds(bounds, width, height, minZoom, maxZoom, padding)
+}
+
 function PipelineMapCanvas({
   graph,
+  fill,
+  toolbarStart,
   selected,
   onSelect,
   onConnect,
@@ -46,7 +61,37 @@ function PipelineMapCanvas({
 }: PipelineTopologyProps) {
   const t = useTranslate()
   const instance = useId()
-  const store = useStoreApi()
+  const store = useStoreApi<WorkflowMapNode>()
+  const { setViewport } = useReactFlow<WorkflowMapNode>()
+  useEffect(() => {
+    if (!fill) {
+      return
+    }
+    return store.subscribe((current, previous) => {
+      const { width, height, nodes } = current
+      if (
+        (width === previous.width && height === previous.height) ||
+        !previous.width ||
+        !previous.height ||
+        !nodes.length
+      ) {
+        return
+      }
+      const bounds = getNodesBounds(nodes)
+      const before = fittedViewport(bounds, previous)
+      const [x, y, zoom] = previous.transform
+      // Keep a manually positioned view centered on the same point.
+      void setViewport(
+        x === before.x && y === before.y && zoom === before.zoom
+          ? fittedViewport(bounds, current)
+          : {
+              x: x + (width - previous.width) / 2,
+              y: y + (height - previous.height) / 2,
+              zoom
+            }
+      )
+    })
+  }, [fill, setViewport, store])
   const layout = pipelineMapLayout(graph)
   const [moved, setMoved] = useState(new Map<string, XYPosition>())
   const nodes: WorkflowMapNode[] = graph.nodes.map((node) => ({
@@ -167,12 +212,19 @@ function PipelineMapCanvas({
     <section
       aria-label={t('automations.pipeline.graph', 'Task graph')}
       data-workflow-map=""
-      className="@container/map min-w-0 overflow-hidden rounded-lg border bg-background"
+      className={cn(
+        '@container/map min-w-0 overflow-hidden bg-background',
+        fill ? 'flex min-h-64 flex-1 flex-col border-y' : 'rounded-lg border'
+      )}
     >
-      <PipelineMapTools nodes={nodes} onReset={reset} />
+      <PipelineMapTools nodes={nodes} onReset={reset} toolbarStart={toolbarStart} />
       <div
         className={
-          [...layout.values()].some((point) => point.y !== 0) ? 'h-80 @lg/map:h-96' : 'h-64'
+          fill
+            ? 'min-h-0 flex-1'
+            : [...layout.values()].some((point) => point.y !== 0)
+              ? 'h-80 @lg/map:h-96'
+              : 'h-64'
         }
       >
         <ReactFlow<WorkflowMapNode>
@@ -184,14 +236,19 @@ function PipelineMapCanvas({
           onNodesChange={moveNodes}
           onInit={(flow) => {
             const first = nodes.find((node) => node.data.entry) ?? nodes[0]
-            const { width, height } = store.getState()
+            const size = store.getState()
+            const { width, height } = size
             if (!first || !width || !height) {
               return
             }
-            const fitted = getViewportForBounds(getNodesBounds(nodes), width, height, 0.05, 1, 0.1)
+            const fitted = fittedViewport(
+              getNodesBounds(nodes),
+              size,
+              fill ? MAP_FIT_OPTIONS.padding : 0.1
+            )
             const zoom = Math.min(1, (width - 32) / CARD_WIDTH)
             void flow.setViewport(
-              fitted.zoom >= Math.min(0.9, zoom)
+              fill || fitted.zoom >= Math.min(0.9, zoom)
                 ? fitted
                 : {
                     x: 16 - first.position.x * zoom,
@@ -200,7 +257,7 @@ function PipelineMapCanvas({
                   }
             )
           }}
-          minZoom={0.05}
+          minZoom={MAP_FIT_OPTIONS.minZoom}
           maxZoom={2}
           nodesFocusable={false}
           edgesFocusable={false}

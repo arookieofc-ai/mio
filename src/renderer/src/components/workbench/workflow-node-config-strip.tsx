@@ -134,7 +134,7 @@ export function WorkflowNodeConfigStrip({
               worktreeId={worktreeId}
               agent={agent}
               value={draft}
-              emptyLabel={t('auto.components.workbench.flow.inheritAgent', 'Follow ChatUI')}
+              emptyLabel={t('auto.components.workbench.flow.inheritAgent', 'Workflow default')}
               onSelectBlankTerminal={() => {
                 setAgent(null)
                 setDraft(undefined)

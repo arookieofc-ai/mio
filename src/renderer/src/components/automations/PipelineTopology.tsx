@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { cn } from '@/lib/class-names'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import type { PipelineVisit } from '../../../../shared/automations/automation-pipeline'
 import type { MapGraph } from './map/pipeline-map-layout'
@@ -10,6 +11,8 @@ export type PipelineTopologyTaskStatus = { id: string; status: string }
 
 export type PipelineTopologyProps = {
   graph: MapGraph
+  fill?: boolean
+  toolbarStart?: ReactNode
   selected?: string
   onSelect: (id: string) => void
   onConnect?: (from: string, to: string) => void
@@ -30,7 +33,17 @@ const PipelineMap = lazy(() => import('./map/PipelineMap'))
 
 export function PipelineTopology(props: PipelineTopologyProps) {
   return (
-    <Suspense fallback={<div aria-busy="true" className="h-80 rounded-lg border bg-muted/30" />}>
+    <Suspense
+      fallback={
+        <div
+          aria-busy="true"
+          className={cn(
+            'bg-muted/30',
+            props.fill ? 'min-h-64 flex-1 border-y' : 'h-80 rounded-lg border'
+          )}
+        />
+      }
+    >
       <PipelineMap {...props} />
     </Suspense>
   )
