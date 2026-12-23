@@ -329,9 +329,7 @@ export function runAgentCliUpdate(
   if (!run) {
     run = runUpdate(agent, settings, auto).finally(() => {
       runs.delete(agent)
-      if (!auto) {
-        notifyAgentCliUpdateFinished(agent)
-      }
+      notifyAgentCliUpdateFinished(agent)
     })
     runs.set(agent, run)
   }

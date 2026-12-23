@@ -7,6 +7,7 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import { translateLocalExecutionHostLabel } from '../../../runtime/hosts/display/execution-host-label'
 import { AgentAwakeSetting } from './behavior/AgentAwakeSetting'
 import { AgentCacheTimerSection } from './behavior/AgentCacheTimerSection'
+import { AgentCliUpdateCheckSetting } from './behavior/AgentCliUpdateCheckSetting'
 import { AgentRuntimeSetting } from './runtime/AgentRuntimeSetting'
 import { CodexTerminalServerIsolationSetting } from './runtime/CodexTerminalServerIsolationSetting'
 import { CodexHistorySharingSetting } from './behavior/CodexHistorySharingSetting'
@@ -63,6 +64,9 @@ export function AgentsPane({
         hostScope={hostScope}
         renderPermissions={renderAgentPermissions}
       />
+      <SettingsGroup>
+        <AgentCliUpdateCheckSetting settings={settings} />
+      </SettingsGroup>
       <SettingsGroup>
         <CodexHistorySharingSetting
           settings={settings}
