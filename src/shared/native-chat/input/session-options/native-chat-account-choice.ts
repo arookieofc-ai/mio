@@ -168,7 +168,7 @@ export function buildNativeChatAccountChoices(
   if (
     selectedAccountId !== undefined &&
     selectedAccountId !== null &&
-    !choices.some((choice) => choice.accountId === selectedAccountId && !choice.disabledReason)
+    !choices.some((choice) => choice.accountId === selectedAccountId)
   ) {
     choices.push({
       selection: { accountId: selectedAccountId },

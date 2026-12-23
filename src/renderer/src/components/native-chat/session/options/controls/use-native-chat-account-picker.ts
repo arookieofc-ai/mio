@@ -46,6 +46,7 @@ export function useNativeChatAccountPicker(args: {
   agent: string
   /** A new chat needs create support until the chat exists; afterwards only send support. */
   creating: boolean
+  sessionAccount?: AgentSessionAccountSelection
   enabled: boolean
   /** The provisional launch, whose pre-create choice lives in launch state. */
   launch?: StructuredAgentSessionLaunchView
@@ -91,7 +92,7 @@ export function useNativeChatAccountPicker(args: {
   const selection =
     creating && launch !== undefined
       ? (getStructuredAgentSessionLaunchAccount({ sessionId, target, agent }) ?? storedSelection)
-      : storedSelection
+      : (storedSelection ?? (creating ? undefined : args.sessionAccount))
   const setSelection = useCallback(
     (next: AgentSessionAccountSelection | undefined) => {
       const scope = { sessionId, target, agent }
@@ -102,7 +103,10 @@ export function useNativeChatAccountPicker(args: {
     },
     [agent, creating, launch, sessionId, target]
   )
-  const hostDefaultLabel = t('components.native-chat.composer.accountHostDefault', 'Host default')
+  const hostDefaultLabel =
+    !creating && args.sessionAccount
+      ? t('components.native-chat.composer.accountKeepCurrent', 'Keep chat account')
+      : t('components.native-chat.composer.accountHostDefault', 'Host default')
   const systemDefaultLabel = t('accounts.claude.systemDefault', 'System default')
   const signedOutLabel = t('accounts.claude.signInRequired', 'Sign in again to use this account')
   const unavailableLabel = t(

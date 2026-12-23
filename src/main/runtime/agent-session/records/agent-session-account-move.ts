@@ -52,6 +52,27 @@ export function pendingAccountMove(record: Segment): Move | undefined {
     : undefined
 }
 
+type SessionAccountRecord = Segment & Pick<AgentSessionRecord, 'selectedAccountId'>
+
+export function declaredSessionAccountId(record: SessionAccountRecord): string | null | undefined {
+  const move = pendingAccountMove(record)
+  return move ? move.accountId : record.selectedAccountId
+}
+
+export function sessionAccountForDisplay(
+  record: SessionAccountRecord & Pick<AgentSessionRecord, 'provider' | 'location'>
+): { accountId: string | null } | undefined {
+  if (
+    !isNativeLocalLocation(record.location) ||
+    (record.provider !== 'claude' && record.provider !== 'codex')
+  ) {
+    return undefined
+  }
+  const declared = declaredSessionAccountId(record)
+  const accountId = declared === undefined ? provenAccountId(record) : declared
+  return accountId === undefined ? undefined : { accountId }
+}
+
 export type AccountSelectionCommand = {
   kind: 'account-selection'
   provider: AgentSessionRecord['provider']

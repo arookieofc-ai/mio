@@ -105,7 +105,8 @@ export function useMobileStructuredAgentSession(
     unloadedTurnRevisions: state.unloadedTurnRevisions,
     hostSupport
   })
-  const { contextUsageSupport, accountUsageReported, steering, ...optionFields } = options
+  const { contextUsageSupport, accountUsageReported, sessionAccount, steering, ...optionFields } =
+    options
   const steerInterrupts = steering === 'queue'
   const queueFollowUps = queueByDefault || steerInterrupts
 
@@ -299,7 +300,7 @@ export function useMobileStructuredAgentSession(
     threadGoal: goal.threadGoal,
     mcpPanel: mcp.mcpPanel,
     accountUsage: useMobileStructuredAccountUsage(args, accountUsageReported),
-    accountPicker: useMobileStructuredAccountPicker(args, sessionKey),
+    accountPicker: useMobileStructuredAccountPicker(args, sessionKey, sessionAccount),
     rewind,
     usageLimit,
     unresolvedFailureRows: useMobileUnresolvedFailureRows(state.items)

@@ -21,7 +21,7 @@ import {
 } from '../acquisition/structured-agent-session-attach'
 import { deliverPendingPullRequestEvents } from '../../../github/pr-watch/pr-event-delivery'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
-import { pendingAccountMove } from '../../../runtime/agent-session/records/agent-session-account-move'
+import { declaredSessionAccountId } from '../../../runtime/agent-session/records/agent-session-account-move'
 import '../termination/structured-agent-session-dead-generation-settlement'
 import { settleStaleStructuredAgentSessionState } from '../termination/structured-agent-session-stale-state-settlement'
 import { structuredAgentSessionFailureWordsContext } from '../operations/structured-agent-session-send-preparation'
@@ -239,8 +239,7 @@ export function attachParamsForRecord(
     expectedRuntimeFence: number
   }
 ): AgentSessionAttachParams {
-  const move = pendingAccountMove(record)
-  const accountId = move ? move.accountId : record.selectedAccountId
+  const accountId = declaredSessionAccountId(record)
   const params: AgentSessionAttachParams = {
     envelope: {
       sessionId: record.sessionId,

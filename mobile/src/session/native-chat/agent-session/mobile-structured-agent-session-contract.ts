@@ -40,7 +40,7 @@ import type { MobileStructuredAsyncQuestionSkip } from './use-mobile-structured-
 
 export type StructuredMobileSession = Omit<
   ReturnType<typeof useMobileStructuredAgentOptions>,
-  'contextUsageSupport' | 'accountUsageReported' | 'steering'
+  'contextUsageSupport' | 'accountUsageReported' | 'sessionAccount' | 'steering'
 > &
   ReturnType<typeof useMobileStructuredAgentTurnTiming> & {
     journal: Pick<AgentJournalSnapshot, 'items' | 'submissions'>

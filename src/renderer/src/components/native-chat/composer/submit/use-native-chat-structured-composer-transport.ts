@@ -156,6 +156,7 @@ export function useNativeChatStructuredComposerTransport(args: {
     target: props.target,
     agent: props.agent,
     creating: starting,
+    sessionAccount: controller.sessionAccount,
     enabled: transportEnabled,
     ...(launch ? { launch } : {})
   })

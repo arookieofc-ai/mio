@@ -247,7 +247,10 @@ export function useMobileStructuredOptionState(args: {
     }
   }, [readStamp, reread])
 
+  const currentSupport = reader.supportFor([agent, sessionId, client])
   return {
+    sessionAccount:
+      currentSupport?.fence === fence ? currentSupport.result.sessionAccount : undefined,
     projectRuntimeReports,
     conversationSupport,
     imageSupport,

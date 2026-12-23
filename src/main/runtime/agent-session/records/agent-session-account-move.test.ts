@@ -10,7 +10,7 @@ import {
   HOST_TEST_LOCATION as location,
   hostTestOperationId as operationId
 } from '../../../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
-import { commitAccountMove } from './agent-session-account-move'
+import { commitAccountMove, sessionAccountForDisplay } from './agent-session-account-move'
 import {
   closeTestAgentSessionRecordStores,
   openTestAgentSessionRecordStore
@@ -57,6 +57,7 @@ it('commits moves only against the released proof and carries them across reatta
   })
   const assign = (expected: AgentSessionRecord, accountId: string | null) =>
     commitAccountMove(store, expected, { accountId }, () => {})
+  expect(sessionAccountForDisplay(live)).toEqual({ accountId: 'a' })
   await expect(assign(live, 'b')).rejects.toThrow('agent_session_ownership_unknown')
   const released = await store.evictProvenDeadOwner({
     sessionId,
@@ -66,6 +67,7 @@ it('commits moves only against the released proof and carries them across reatta
   })
   expect(await assign(released, 'b')).toEqual({ accountId: 'b', launchFence: 1 })
   const first = store.requireWritableRecord(sessionId)
+  expect(sessionAccountForDisplay(first)).toEqual({ accountId: 'b' })
   await assign(first, null)
   await expect(commitAccountMove(store, first, null, () => {})).rejects.toThrow(
     'agent_session_ownership_unknown'
@@ -92,6 +94,7 @@ it('commits moves only against the released proof and carries them across reatta
   await closeTestAgentSessionRecordStores()
   store = await openTestAgentSessionRecordStore(root)
   const cleared = store.requireWritableRecord(sessionId)
+  expect(sessionAccountForDisplay(cleared)).toEqual({ accountId: null })
   expect(cleared).toMatchObject({
     accountHome,
     providerHandleChain: [],

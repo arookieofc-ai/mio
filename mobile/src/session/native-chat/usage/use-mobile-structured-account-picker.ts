@@ -75,7 +75,8 @@ export function useMobileStructuredAccountPicker(
     MobileStructuredAgentSessionArgs,
     'client' | 'hostId' | 'sessionId' | 'hostSupport' | 'enabled' | 'connected' | 'agent'
   >,
-  sessionKey: string
+  sessionKey: string,
+  sessionAccount?: AgentSessionAccountSelection
 ): MobileStructuredAccountPicker | null {
   const t = useMobileTranslation()
   const provider =
@@ -92,7 +93,7 @@ export function useMobileStructuredAccountPicker(
     connState: session.connected ? 'connected' : 'disconnected',
     lastConnectedAt: session.client?.getLastConnectedAt() ?? null
   })
-  const selection = useSyncExternalStore(
+  const storedSelection = useSyncExternalStore(
     useCallback(
       (listener) => subscribeToMobileNativeChatAccountSelection(sessionKey, listener),
       [sessionKey]
@@ -100,13 +101,16 @@ export function useMobileStructuredAccountPicker(
     () => getMobileNativeChatAccountSelection(sessionKey),
     () => undefined
   )
+  const selection = storedSelection ?? sessionAccount
   const setSelection = useCallback(
     (next: AgentSessionAccountSelection | undefined) => {
       setMobileNativeChatAccountSelection(sessionKey, next)
     },
     [sessionKey]
   )
-  const hostDefaultLabel = t('components.native-chat.composer.accountHostDefault', 'Host default')
+  const hostDefaultLabel = sessionAccount
+    ? t('components.native-chat.composer.accountKeepCurrent', 'Keep chat account')
+    : t('components.native-chat.composer.accountHostDefault', 'Host default')
   const systemDefaultLabel = t('accounts.claude.systemDefault', 'System default')
   const signedOutLabel = t('accounts.claude.signInRequired', 'Sign in again to use this account')
   const unavailableLabel = t(
