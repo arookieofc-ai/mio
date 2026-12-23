@@ -4,6 +4,7 @@ import { PrioritySemaphore } from '../../shared/concurrency/priority-semaphore'
 import { agentCliUpdateDefinition } from './agent-cli-update-agents'
 import type { OwnAgentCli } from './agent-cli-own-install'
 import { readAgentCliVersion } from '../agent-launch/preflight/agent-cli-version-probe'
+import { BACKGROUND_PROBE_NO_INSTALL_ENV } from '../lib/background-probe-no-install-env'
 import { agentModelCatalogInputStamp } from '../native-chat/agent-model-catalog/agent-model-catalog-input-stamp'
 
 // An unread version (e.g. a slow first start) is asked again after this, not on every check.
@@ -29,7 +30,7 @@ export async function installedVersion(
     program: cli.program,
     prefixArgs: cli.version.prefixArgs,
     cwd: homedir(),
-    env: cli.version.env
+    env: { ...cli.version.env, ...BACKGROUND_PROBE_NO_INSTALL_ENV }
   }
   const stamp = await agentModelCatalogInputStamp({
     command: cli.program,
