@@ -39,6 +39,7 @@ export type PtySpawnOperationState = Pick<
     PtyRuntimeControllerDeps,
     | 'runtime'
     | 'store'
+    | 'getSettings'
     | 'adoptStablePane'
     | 'trustedTerminalHandleEnv'
     | 'getLocalPtyStartupPromise'

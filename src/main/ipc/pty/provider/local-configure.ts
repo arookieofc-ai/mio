@@ -113,6 +113,7 @@ export function configureLocalPtyProvider(args: {
       agentsOnPath,
       claudeSubagentNavigationEnabled: ptySettings?.claudeSubagentNavigationEnabled,
       networkProxySettings: ptySettings,
+      explicitEnv: ctx?.explicitEnv,
       routeBrowserOpensToClient: runtime?.shouldRelayTerminalBrowserOpens?.()
     })
     // Supply terminal identity at process start so agents can address orchestration without another RPC.

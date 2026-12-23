@@ -158,8 +158,8 @@ export async function executePtySpawn(
           throw error
         }
         // The claim has unwound; the refused shell must never become its agent owner.
-        await chooseFresh(error.admission)
         suppressSavedResumeLaunch(args, ctx.spawnOptions)
+        await chooseFresh(error.admission)
         ctx.validateCodexResumeDispatch = undefined
         facts.suppressRefusedLaunch?.()
         delete args.agentSessionEnsure
