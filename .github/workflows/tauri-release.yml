@@ -315,6 +315,8 @@ jobs:
     if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    env:
+      MIO_ANDROID_RELEASE_TAG: ${{ needs.release-version.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -364,16 +366,26 @@ jobs:
       - name: Remove temporary Android keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/mio-release.keystore"
-      - name: Package Android APK and checksum
+      - name: Verify Android release version and package APK
         shell: bash
-        env:
-          RELEASE_TAG: ${{ needs.release-version.outputs.tag }}
         run: |
           set -euo pipefail
-          version="${RELEASE_TAG#v}"
+          version="${MIO_ANDROID_RELEASE_TAG:1}"
+          apk=mobile/android/app/build/outputs/apk/release/app-release.apk
+          aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          badging="$("$aapt" dump badging "$apk")"
+          code="$(node -p "require('./mobile/app.config.js')({config: require('./mobile/app.json').expo}).android.versionCode")"
+          unzip -p "$apk" assets/app.config | jq -e --arg version "$version" --argjson code "$code" '
+            .version == $version and .android.versionCode == $code and
+            .android.package == "com.arookieofc.mio.app" and .extra.androidReleaseChannel != "play"
+          '
+          if ! grep -Fq "package: name='com.arookieofc.mio.app' versionCode='$code' versionName='$version'" <<< "$badging"; then
+            echo "::error::Expected Mio Android $version ($code), got ${badging%%$'\n'*}"
+            exit 1
+          fi
           apk_name="Mio_${version}_android.apk"
           mkdir -p out/mobile-release
-          cp mobile/android/app/build/outputs/apk/release/app-release.apk "out/mobile-release/${apk_name}"
+          cp "$apk" "out/mobile-release/${apk_name}"
           (
             cd out/mobile-release
             sha256="$(sha256sum "$apk_name" | cut -d ' ' -f 1)"
@@ -438,3 +450,50 @@ jobs:
             exit 1
           fi
           gh release create "$tag" "${assets[@]}" --verify-tag --title "Mio $tag" --generate-notes
+
+  # Older sideloaded APKs only see android-v* releases. One upgrade moves them to the stable feed.
+  legacy-android-update:
+    needs: [release-version, publish]
+    if: "!cancelled() && needs.publish.result == 'success'"
+    runs-on: ubuntu-24.04
+    concurrency: mio-legacy-android-update
+    permissions:
+      contents: write
+    steps:
+      - name: Offer the first fixed APK to older GitHub installs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.release-version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG:1}"
+          tag="android-v${version}+github"
+          apk="Mio_${version}_android.apk"
+          previous="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/android-v" \
+            --jq '[.[] | .ref | select(endswith("+github")) | ltrimstr("refs/tags/")] | last // ""')"
+          if [[ -n "$previous" ]]; then
+            ready="$(gh release view "$previous" --json isDraft,isPrerelease,assets --jq '
+              (.isDraft == false) and .isPrerelease and
+              any(.assets[]; .state == "uploaded" and .size > 0 and (.name | endswith(".apk")))
+            ')"
+            if [[ "$ready" == true ]]; then
+              echo "Older Android installs already have an upgrade path via $previous."
+              exit 0
+            fi
+          fi
+          gh release download "$RELEASE_TAG" --pattern "$apk" --pattern "$apk.sha256"
+          sha256sum --check "$apk.sha256"
+          if draft="$(gh release view "$tag" --json isDraft,author,targetCommitish)"; then
+            jq -e --arg sha "$GITHUB_SHA" '
+              .isDraft and .author.login == "github-actions[bot]" and .targetCommitish == $sha
+            ' <<< "$draft"
+            gh release upload "$tag" "$apk" "$apk.sha256" --clobber
+            gh release edit "$tag" --draft=false --prerelease --latest=false
+            exit 0
+          fi
+          gh release create "$tag" "$apk" "$apk.sha256" \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Mio $RELEASE_TAG for older Android installs" \
+            --notes "Install this APK once to receive future updates from the regular Mio releases."

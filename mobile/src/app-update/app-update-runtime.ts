@@ -12,8 +12,8 @@ import { appStoreUpdateSource } from './app-store-update-source'
 import { createAppUpdateChecker, type AppUpdateState } from './app-update-checker'
 import type { AppUpdateSource } from './app-update-source'
 import {
-  ANDROID_RELEASE_TAG_PREFIX,
   createGithubReleaseUpdateSource,
+  PLAY_ANDROID_RELEASE_TAG_PREFIX,
   RETIRED_ANDROID_RELEASE_TAG_PREFIX
 } from './github-release-update-source'
 
@@ -34,10 +34,14 @@ function resolveAppUpdateSource(): AppUpdateSource | null {
     if (isGooglePlayInstall) {
       return null
     }
-    return createGithubReleaseUpdateSource(
-      (input, init) => fetch(input, init),
-      isRetiredGithubAndroidApp ? RETIRED_ANDROID_RELEASE_TAG_PREFIX : ANDROID_RELEASE_TAG_PREFIX
-    )
+    const fetchRelease: typeof fetch = (input, init) => fetch(input, init)
+    if (isRetiredGithubAndroidApp) {
+      return createGithubReleaseUpdateSource(fetchRelease, RETIRED_ANDROID_RELEASE_TAG_PREFIX)
+    }
+    if (Constants.expoConfig?.extra?.androidReleaseChannel === 'play') {
+      return createGithubReleaseUpdateSource(fetchRelease, PLAY_ANDROID_RELEASE_TAG_PREFIX)
+    }
+    return createGithubReleaseUpdateSource(fetchRelease)
   }
   if (Platform.OS === 'ios') {
     return appStoreUpdateSource

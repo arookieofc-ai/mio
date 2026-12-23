@@ -225,9 +225,13 @@ AAB and validates it with Play (`validate_only`); nothing is released.
 Play rejects a versionCode it has seen, so bump `expo.android.versionCode` for every release. The
 upload fails before anything is published when the bump is missing.
 
-The app checks who installed it at runtime (`modules/mio-play-store-presence`). Installed by the
-Play Store, it shows no GitHub update card and no "Check for updates" row. Otherwise it checks
-GitHub for `android-v` releases. The retired `com.arookieofc.mio.mobile` app checks `mobile-android-v`.
+The Play Store handles updates for its installs. Sideloaded Play-signed builds check `android-v`
+tags. The retired upstream package checks `mobile-android-v`.
+
+The desktop release workflow also ships `Mio_<version>_android.apk` under the stable `v<version>`
+tag. It supplies `MIO_ANDROID_RELEASE_TAG` to Expo and verifies the embedded and native versions.
+These APKs check the latest stable GitHub release. The first such release also publishes the same
+APK under `android-v<version>+github` once so older GitHub installs can discover the upgrade.
 
 ## Protocol Version Compatibility
 

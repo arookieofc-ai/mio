@@ -2,12 +2,10 @@ import * as z from 'zod'
 import { compareAppVersions } from '../../../src/shared/app-lifecycle/identity/app-version'
 import type { AppUpdateCheckResult, AppUpdateSource } from './app-update-source'
 import { isNewerReleaseVersion } from './app-update-source'
+import { GITHUB_RELEASES_URL, GITHUB_REPO_API } from './release-links'
 
-const REPO_API = 'https://api.github.com/repos/arookieofc/mio'
-// Use tag refs: newest-first release/Atom windows can fill with desktop releases and hide mobile updates; Android releases all carry prerelease flag.
-/** com.arookieofc.mio.app releases: Google's Play-signed universal APK. */
-export const ANDROID_RELEASE_TAG_PREFIX = 'android-v'
-/** com.arookieofc.mio.mobile releases, signed with the Expo debug key. */
+// Independently signed builds use their own tags, even when sideloaded.
+export const PLAY_ANDROID_RELEASE_TAG_PREFIX = 'android-v'
 export const RETIRED_ANDROID_RELEASE_TAG_PREFIX = 'mobile-android-v'
 // Probe bounded older candidates: workflow tags before APK build, so failed build can leave unpublished tag.
 const MAX_RELEASE_PROBES = 3
@@ -15,55 +13,63 @@ const MAX_RELEASE_PROBES = 3
 type Fetch = typeof fetch
 
 const tagRefsSchema = z.array(z.looseObject({ ref: z.string() }))
-const installableReleaseSchema = z.looseObject({
+const stableReleaseSchema = z.object({
+  draft: z.literal(false),
+  prerelease: z.literal(false),
+  tag_name: z.string().regex(/^[vV]\d+\.\d+\.\d+$/),
+  assets: z.array(z.object({ name: z.string(), browser_download_url: z.string() }))
+})
+const installableReleaseSchema = z.object({
   draft: z.literal(false),
   html_url: z.string(),
-  assets: z.array(z.looseObject({ name: z.string(), browser_download_url: z.string().optional() }))
+  assets: z.array(z.object({ name: z.string() }))
 })
 
-export type InstallableRelease = {
-  readonly version: string
-  readonly pageUrl: string
-  readonly apkUrl: string | null
+export async function findLatestAndroidApk(fetchImpl: Fetch, signal: AbortSignal) {
+  const reply = await fetchImpl(`${GITHUB_REPO_API}/releases/latest`, { signal })
+  if (!reply.ok) {
+    throw new Error(`release HTTP ${reply.status}`)
+  }
+  const release = stableReleaseSchema.parse(await reply.json())
+  const version = release.tag_name.slice(1)
+  const name = `Mio_${version}_android.apk`
+  const url = `${GITHUB_RELEASES_URL}/download/${release.tag_name}/${name}`
+  if (!release.assets.some((asset) => asset.name === name && asset.browser_download_url === url)) {
+    throw new Error(`Missing Android APK for ${release.tag_name}`)
+  }
+  return { version, url }
 }
 
 /** Versions named by the tag refs GitHub returns for the prefix. */
-export function parseTagVersions(refs: unknown, tagPrefix: string): string[] {
+function parseTagVersions(refs: unknown, tagPrefix: string): string[] {
   const prefix = `refs/tags/${tagPrefix}`
   return tagRefsSchema
     .parse(refs)
     .filter(({ ref }) => ref.startsWith(prefix))
     .map(({ ref }) => ref.slice(prefix.length))
-}
-
-function installableRelease(version: string, release: unknown): InstallableRelease | null {
-  const parsed = installableReleaseSchema.safeParse(release)
-  const apk = parsed.success
-    ? parsed.data.assets.find((asset) => asset.name.endsWith('.apk'))
-    : null
-  return parsed.success && apk
-    ? { version, pageUrl: parsed.data.html_url, apkUrl: apk.browser_download_url ?? null }
-    : null
+    .filter((version) => !version.endsWith('+github'))
 }
 
 /** The newest published release under the tag prefix that carries an APK, or null. */
-export async function findNewestInstallableRelease(
+async function findNewestInstallableRelease(
   fetchImpl: Fetch,
   tagPrefix: string,
   signal: AbortSignal,
-  isCandidate: (version: string) => boolean = () => true
-): Promise<InstallableRelease | null> {
-  const refsReply = await fetchImpl(`${REPO_API}/git/matching-refs/tags/${tagPrefix}`, { signal })
+  installedVersion: string
+) {
+  const refsReply = await fetchImpl(`${GITHUB_REPO_API}/git/matching-refs/tags/${tagPrefix}`, {
+    signal
+  })
   if (!refsReply.ok) {
     throw new Error(`tag refs HTTP ${refsReply.status}`)
   }
   const candidates = parseTagVersions(await refsReply.json(), tagPrefix)
-    .filter(isCandidate)
+    .filter((version) => isNewerReleaseVersion(version, installedVersion))
     .sort((left, right) => compareAppVersions(right, left))
     .slice(0, MAX_RELEASE_PROBES)
   for (const version of candidates) {
     const releaseReply = await fetchImpl(
-      `${REPO_API}/releases/tags/${encodeURIComponent(`${tagPrefix}${version}`)}`,
+      `${GITHUB_REPO_API}/releases/tags/${encodeURIComponent(`${tagPrefix}${version}`)}`,
       { signal }
     )
     if (releaseReply.status === 404) {
@@ -72,9 +78,9 @@ export async function findNewestInstallableRelease(
     if (!releaseReply.ok) {
       throw new Error(`release HTTP ${releaseReply.status}`)
     }
-    const release = installableRelease(version, await releaseReply.json())
-    if (release) {
-      return release
+    const release = installableReleaseSchema.safeParse(await releaseReply.json())
+    if (release.success && release.data.assets.some((asset) => asset.name.endsWith('.apk'))) {
+      return { version, url: release.data.html_url }
     }
   }
   return null
@@ -82,16 +88,23 @@ export async function findNewestInstallableRelease(
 
 export function createGithubReleaseUpdateSource(
   fetchImpl: Fetch,
-  tagPrefix: string
+  tagPrefix?: string
 ): AppUpdateSource {
   return {
     async check(installedVersion, signal): Promise<AppUpdateCheckResult> {
-      const release = await findNewestInstallableRelease(fetchImpl, tagPrefix, signal, (version) =>
-        isNewerReleaseVersion(version, installedVersion)
+      if (!tagPrefix) {
+        const apk = await findLatestAndroidApk(fetchImpl, signal)
+        return isNewerReleaseVersion(apk.version, installedVersion)
+          ? { kind: 'available', ...apk }
+          : { kind: 'current' }
+      }
+      const release = await findNewestInstallableRelease(
+        fetchImpl,
+        tagPrefix,
+        signal,
+        installedVersion
       )
-      return release
-        ? { kind: 'available', version: release.version, url: release.pageUrl }
-        : { kind: 'current' }
+      return release ? { kind: 'available', ...release } : { kind: 'current' }
     }
   }
 }
