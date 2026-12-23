@@ -6,6 +6,8 @@ import { NativeChatTextAttachments } from '../../media/text/NativeChatTextAttach
 import type { NativeChatStructuredComposerTransport } from '../../composer/submit/native-chat-structured-composer-transport'
 import { NativeChatMcpTray } from '../../mcp/NativeChatMcpTray'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { AGENT_SESSION_LOOP_EDIT_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/session-loops/agent-session-loop-types'
+import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 
 /** The strips on the composer's top edge: the thread goal, then `/mcp`'s tray. */
 export function NativeChatStructuredComposerTabStrips(props: {
@@ -21,18 +23,22 @@ export function NativeChatStructuredComposerTabStrips(props: {
 }): React.JSX.Element {
   const mcpPanel = props.transport.mcpPanel
   const sessionLoops = props.transport.sessionLoops
+  const remoteEditsLoops = useStructuredAgentSessionHostCapabilityState(
+    props.target.kind === 'environment' && sessionLoops?.loops.length ? props.target : null,
+    AGENT_SESSION_LOOP_EDIT_RUNTIME_CAPABILITY
+  )
   return (
     <>
       <NativeChatStructuredGoalStrip {...props} sessionId={props.transport.sessionId} />
       {sessionLoops && sessionLoops.loops.length > 0 ? (
         <NativeChatSessionLoopsBanner
+          key={props.transport.sessionId}
+          canEdit={props.target.kind === 'local' || remoteEditsLoops === 'supported'}
           loops={sessionLoops.loops}
           expanded={sessionLoops.expanded}
           onExpandedChange={sessionLoops.setExpanded}
           isVisible={props.isVisible}
-          onAction={(operation) => {
-            void sessionLoops.execute(operation)
-          }}
+          onAction={sessionLoops.execute}
         />
       ) : null}
       {mcpPanel?.isOpen && !props.transport.sessionPending ? (
