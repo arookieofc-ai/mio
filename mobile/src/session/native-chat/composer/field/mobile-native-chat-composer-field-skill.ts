@@ -1,7 +1,10 @@
 import type { RefObject } from 'react'
 import type { TextInputProps, TextInputInstance } from 'react-native'
 import { themedStyleSheet } from '../../../../theme/themed-styles'
-import type { BotMentionDisplay } from '../menus/mobile-native-chat-bot-mention-display'
+import type {
+  BotMentionDisplay,
+  BotMentionSpan
+} from '../menus/mobile-native-chat-bot-mention-display'
 
 export type MobileNativeChatComposerFieldProps = Omit<
   TextInputProps,

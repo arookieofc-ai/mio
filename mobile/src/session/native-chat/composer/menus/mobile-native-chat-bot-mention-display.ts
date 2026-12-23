@@ -139,7 +139,9 @@ function draftSelection(display: BotMentionDisplay, { start, end }: Selection): 
 }
 
 /** Dictation's draft halves as the field shows them. */
-export function shownDictationPreview<Preview extends { before: string; after: string }>(
+export function shownDictationPreview<
+  Preview extends { before: string; text: string; after: string }
+>(
   preview: Preview | null
 ):
   | (Omit<Preview, 'before' | 'after'> & {

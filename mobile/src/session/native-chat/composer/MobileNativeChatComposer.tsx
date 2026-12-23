@@ -183,38 +183,38 @@ export function MobileNativeChatComposer({
     insertDictation,
     placeCaret: menu.placeCaret
   })
-  const delivery = useMobileNativeChatComposerSend({
+  const { sending, inFlight, send } = useMobileNativeChatComposerSend({
     sendSurfaceId,
     getSendCompletionGeneration,
     getComposerEditGeneration
   })
-  const sending = delivery.sending
-  const sessionOptionDispatching = sessionOptions?.controller.pendingId != null
   const filesUploading = files.some((file) => file.path === null)
   // An attachment alone is a valid send (desktop parity), so it rides even with no text.
   const canSend =
     (value.trim().length > 0 || attachmentCount > 0) &&
-    !(
-      disabled ||
-      sendDisabled ||
-      sending ||
-      isAttaching ||
-      filesUploading ||
-      sessionOptionDispatching
-    )
+    !disabled &&
+    !sendDisabled &&
+    !sending &&
+    !isAttaching &&
+    !filesUploading &&
+    sessionOptions?.controller.pendingId == null
 
   const handleSend = async (
     intent?: MobileNativeChatSendIntent,
     keepFocus = false
   ): Promise<void> => {
-    // Before goal mode too, so an Mio command never becomes an objective.
-    const consumed = mio.consume(value) || goal.consumeBareGoal(value, () => onChangeText(''))
-    if (!canSend || delivery.inFlight() || consumed) {
+    if (
+      !canSend ||
+      inFlight() ||
+      // Before goal mode too, so an Mio command never becomes an objective.
+      mio.consume(value) ||
+      goal.consumeBareGoal(value, () => onChangeText(''))
+    ) {
       return
     }
     // Raw, not trimmed: the send seam owns the wire trim, and a rejection has
     // to hand the user back exactly what they typed (#14819).
-    await delivery.send(
+    await send(
       () => goal.send(onSend, value, intent),
       () => {
         menu.resetCursor()
@@ -254,7 +254,7 @@ export function MobileNativeChatComposer({
     !editSession &&
     !focused &&
     value === '' &&
-    noAttachments &&
+    attachmentCount === 0 &&
     !isAttaching &&
     !micLive &&
     !dictationFailed &&
