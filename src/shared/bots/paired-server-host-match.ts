@@ -7,13 +7,6 @@ export type PairedServerHostRead = {
   servers: readonly PairedServerListItem[]
 }
 
-const EMPTY_CLIENTS: ReadonlyMap<string, string> = new Map()
-
-function emptyClients<HostKey extends string>(): ReadonlyMap<HostKey, string> {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: EMPTY_CLIENTS is an unmutated empty ReadonlyMap, so its key type is vacuous for any HostKey.
-  return EMPTY_CLIENTS as ReadonlyMap<HostKey, string>
-}
-
 export const pairedServerKeyOf = (
   host: PairedServerHostRead | undefined,
   environmentId: string
@@ -38,7 +31,7 @@ export function hostsPairedToServer<HostKey extends string = ExecutionHostId>(
       matched.set(id, r.installationId)
     }
   }
-  return matched ?? emptyClients<HostKey>()
+  return matched ?? new Map<HostKey, string>()
 }
 
 export function hostWithInstallation<HostKey extends string = ExecutionHostId>(
@@ -64,5 +57,7 @@ export function resolvePairedServerClients<HostKey extends string = ExecutionHos
   const serverKey = p.environmentId
     ? pairedServerKeyOf(p.reads.get(p.localHostId), p.environmentId)
     : (p.directServerKey ?? null)
-  return serverKey ? hostsPairedToServer(p.reads, serverKey, p.serverHostId) : emptyClients()
+  return serverKey
+    ? hostsPairedToServer(p.reads, serverKey, p.serverHostId)
+    : new Map<HostKey, string>()
 }

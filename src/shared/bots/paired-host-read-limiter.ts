@@ -61,19 +61,20 @@ export function createPairedHostReadLimiter(
     if (options?.wanted && !options.wanted()) {
       return undefined
     }
-    const acquired =
-      running < limit
-        ? ((running += 1), true)
-        : await new Promise<boolean>((resolve) => {
-            const waiter: Waiter = {
-              wanted: options?.wanted,
-              start: () => resolve(true),
-              cancel: () => resolve(false)
-            }
-            ;(options?.priority ? priorityQueue : normalQueue).push(waiter)
-          })
-    if (!acquired) {
-      return undefined
+    if (running < limit) {
+      running += 1
+    } else {
+      const queue = options?.priority ? priorityQueue : normalQueue
+      const acquired = await new Promise<boolean>((resolve) => {
+        queue.push({
+          wanted: options?.wanted,
+          start: () => resolve(true),
+          cancel: () => resolve(false)
+        })
+      })
+      if (!acquired) {
+        return undefined
+      }
     }
     try {
       return options?.wanted && !options.wanted() ? undefined : await task()

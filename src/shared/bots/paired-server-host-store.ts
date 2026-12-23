@@ -1,5 +1,4 @@
 // Shared external store for per-host paired-server reads: single-flight dedup, stale TTL, and subscriptions.
-import type { PairedServerListItem } from '../rpc-contract/paired-server-asks-params'
 import type { PairedServerHostRead } from './paired-server-host-match'
 
 export const PAIRED_SERVER_HOST_STALE_MS = 60_000
@@ -23,16 +22,19 @@ type ReadHostFn<Meta> = (
 ) => Promise<PairedServerHostReadOutput<Meta> | undefined>
 
 type RequestOptions = { fresh?: boolean; wanted?: () => boolean; flightKey?: string }
-type Flight = { p: Promise<void>; ws: (() => boolean)[]; ok: boolean; fk?: string; sup?: boolean }
-type Again<M> = { readHost: ReadHostFn<M>; wanted?: () => boolean; fk?: string }
+type Flight<Meta> = {
+  promise: Promise<void>
+  consumers: (() => boolean)[]
+  flightKey?: string
+  published: boolean
+  retry?: ReadHostFn<Meta>
+  next?: Promise<void>
+  pruneIfUnused: boolean
+  refresh?: { readHost: ReadHostFn<Meta>; consumers: (() => boolean)[] }
+}
 
 export type PairedServerHostStore<HostKey extends string, Meta = undefined> = {
   request(hostKey: HostKey, readHost: ReadHostFn<Meta>, options?: RequestOptions): Promise<void>
-  updateServerAccess(
-    hostKey: HostKey,
-    environmentId: string,
-    access: PairedServerListItem['access']
-  ): void
   getEntry(hostKey: HostKey): PairedServerHostStoreEntry<Meta> | undefined
   deleteEntry(hostKey: HostKey): boolean
   prune(keepKeys: ReadonlySet<HostKey>): number
@@ -53,128 +55,131 @@ export function createPairedServerHostStore<HostKey extends string, Meta = undef
   const now = options.now ?? Date.now
   const isFresh = options.isFresh ?? ((entry, ts) => entry.complete && ts - entry.at < staleMs)
 
-  const entries = new Map<HostKey, PairedServerHostStoreEntry<Meta>>()
-  const reading = new Map<HostKey, Flight>()
-  const readAgain = new Map<HostKey, Again<Meta>>()
-  const lastFk = new Map<HostKey, string | undefined>()
+  const entries = new Map<
+    HostKey,
+    { entry: PairedServerHostStoreEntry<Meta>; flightKey?: string }
+  >()
+  const reading = new Map<HostKey, Flight<Meta>>()
   const listeners = new Set<() => void>()
-  let pendingPruneKeep: Set<HostKey> | null = null
-  let snapshot: ReadonlyMap<HostKey, PairedServerHostRead> = new Map()
-  let dirty = false
+  let snapshot: ReadonlyMap<HostKey, PairedServerHostRead> | undefined
 
-  const publish = (): void => {
-    dirty = true
-    listeners.forEach((listener) => listener())
+  function publish(): void {
+    snapshot = undefined
+    for (const listener of listeners) {
+      listener()
+    }
   }
 
-  const request = (
+  function deleteEntry(hostKey: HostKey): boolean {
+    reading.delete(hostKey)
+    const removed = entries.delete(hostKey)
+    if (removed) {
+      publish()
+    }
+    return removed
+  }
+
+  function request(
     hostKey: HostKey,
     readHost: ReadHostFn<Meta>,
-    reqOptions?: RequestOptions,
-    canRetry = true,
-    keepLive = true
-  ): Promise<void> => {
-    const fresh = reqOptions?.fresh === true
-    const wanted = reqOptions?.wanted
-    const fk = reqOptions?.flightKey
-    if ((options.canRead && !options.canRead(hostKey)) || (wanted && !wanted())) {
+    { fresh = false, wanted = () => true, flightKey }: RequestOptions = {}
+  ): Promise<void> {
+    if (options.canRead?.(hostKey) === false || !wanted()) {
       return Promise.resolve()
     }
-    void (keepLive && pendingPruneKeep?.add(hostKey))
     const active = reading.get(hostKey)
-    if (active && active.fk === fk) {
-      active.ws.push(wanted ?? (() => true))
-      void (fresh && readAgain.set(hostKey, { readHost, wanted, fk }))
-      return active.p.then(() => {
-        const cur = entries.get(hostKey)
-        const owned = !active.sup && lastFk.has(hostKey) && lastFk.get(hostKey) === fk
-        const okCur = !fresh && cur && isFresh(cur, now())
-        const skip = active.ok || !owned || !canRetry || wanted?.() === false || okCur
-        const o = { fresh: fresh && !reading.has(hostKey), wanted, flightKey: fk }
-        return skip ? undefined : request(hostKey, readHost, o, false)
-      })
+    if (active && active.flightKey === flightKey) {
+      active.consumers.push(wanted)
+      active.pruneIfUnused = false
+      if (fresh) {
+        active.refresh ??= { readHost, consumers: [] }
+        active.refresh.consumers.push(wanted)
+      }
+      active.retry ??= readHost
+      return active.promise.then(() => (fresh || !active.published ? active.next : undefined))
     }
-    void (active && ((active.sup = true), readAgain.delete(hostKey)))
-    const entry = entries.get(hostKey)
+    const cached = entries.get(hostKey)
+    const entry = cached?.flightKey === flightKey ? cached?.entry : undefined
     if (!active && !fresh && entry && isFresh(entry, now())) {
       return Promise.resolve()
     }
-    const ws: (() => boolean)[] = [wanted ?? (() => true)]
-    const fl: Flight = { p: Promise.resolve(), ws, ok: false, fk }
-    lastFk.set(hostKey, fk)
-    reading.set(hostKey, fl)
-    const anyWanted = () => reading.get(hostKey) === fl && ws.some((w) => w())
-    fl.p = readHost(entry, anyWanted)
-      .then((output) => {
-        if (!output || !anyWanted()) {
-          return
+    const flight: Flight<Meta> = {
+      promise: Promise.resolve(),
+      flightKey,
+      consumers: [wanted],
+      published: false,
+      pruneIfUnused: false
+    }
+    reading.set(hostKey, flight)
+    const anyWanted = () =>
+      reading.get(hostKey) === flight && flight.consumers.some((check) => check())
+    async function read(): Promise<void> {
+      try {
+        const output = await readHost(entry, anyWanted)
+        if (output && anyWanted()) {
+          const updated = {
+            read: output.read,
+            at: now(),
+            complete: output.complete ?? true,
+            meta: output.meta
+          }
+          entries.set(hostKey, { entry: updated, flightKey })
+          flight.published = true
+          publish()
         }
-        entries.set(hostKey, {
-          read: output.read,
-          at: now(),
-          complete: output.complete ?? true,
-          ...(output.meta !== undefined ? { meta: output.meta } : {})
-        })
-        fl.ok = true
-        publish()
-      })
-      .catch((error: unknown) => {
+      } catch (error) {
         options.onError?.(hostKey, error)
-      })
-      .finally(() => {
-        if (reading.get(hostKey) !== fl) {
-          return
-        }
-        reading.delete(hostKey)
-        const pending = readAgain.get(hostKey)
-        if (pending && (readAgain.delete(hostKey), !pending.wanted || pending.wanted())) {
-          const o = { fresh: true, wanted: pending.wanted, flightKey: pending.fk }
-          return void request(hostKey, pending.readHost, o, true, false)
-        }
-        const drop = !fl.ok && pendingPruneKeep && !pendingPruneKeep.has(hostKey)
-        void (drop && (lastFk.delete(hostKey), entries.delete(hostKey) && publish()))
-        void (pendingPruneKeep && !reading.size && !readAgain.size && (pendingPruneKeep = null))
-      })
-    return fl.p
+      }
+      if (reading.get(hostKey) !== flight) {
+        return
+      }
+      reading.delete(hostKey)
+      const refresh = flight.refresh
+      if (refresh && refresh.consumers.some((check) => check())) {
+        const stillWanted = () => refresh.consumers.some((check) => check())
+        flight.next = request(hostKey, refresh.readHost, {
+          fresh: true,
+          wanted: stillWanted,
+          flightKey
+        })
+      } else if (!flight.published && flight.retry && !flight.pruneIfUnused) {
+        const waiting = flight.consumers.slice(1)
+        const stillWanted = () => waiting.some((check) => check())
+        flight.next = request(hostKey, flight.retry, { wanted: stillWanted, flightKey })
+      } else if (!flight.published && flight.pruneIfUnused) {
+        deleteEntry(hostKey)
+      }
+    }
+    if (cached && !entry) {
+      entries.delete(hostKey)
+      publish()
+    }
+    flight.promise = read()
+    return flight.promise
   }
 
   return {
-    request: (hostKey, readHost, reqOptions) => request(hostKey, readHost, reqOptions),
-    updateServerAccess(hostKey, environmentId, access) {
-      const entry = entries.get(hostKey)
-      if (!entry) {
-        return
-      }
-      const servers = entry.read.servers.map((server) =>
-        server.environmentId === environmentId ? { ...server, access } : server
-      )
-      entries.set(hostKey, { ...entry, read: { ...entry.read, servers } })
-      publish()
-    },
-    getEntry: (hostKey) => entries.get(hostKey),
-    deleteEntry(hostKey) {
-      if (!entries.delete(hostKey)) {
-        return false
-      }
-      publish()
-      return true
-    },
+    request,
+    getEntry: (hostKey) => entries.get(hostKey)?.entry,
+    deleteEntry,
     prune(keepKeys) {
-      let [n, skipped] = [0, false]
-      const idle = (k: HostKey) => !reading.has(k) && !readAgain.has(k)
-      for (const k of entries.keys()) {
-        void (!keepKeys.has(k) && (idle(k) ? (n += entries.delete(k) ? 1 : 0) : (skipped = true)))
+      let removed = 0
+      for (const [key, flight] of reading) {
+        flight.pruneIfUnused = !keepKeys.has(key)
       }
-      lastFk.forEach((_v, k) => void (!keepKeys.has(k) && idle(k) && lastFk.delete(k)))
-      skipped ||= [...reading.keys()].some((k) => !keepKeys.has(k))
-      pendingPruneKeep = skipped ? new Set(keepKeys) : null
-      return n > 0 ? (publish(), n) : 0
+      for (const key of entries.keys()) {
+        if (!keepKeys.has(key) && !reading.has(key)) {
+          entries.delete(key)
+          removed += 1
+        }
+      }
+      if (removed > 0) {
+        publish()
+      }
+      return removed
     },
     getSnapshot() {
-      if (dirty) {
-        snapshot = new Map([...entries].map(([id, kept]) => [id, kept.read]))
-        dirty = false
-      }
+      snapshot ??= new Map([...entries].map(([id, kept]) => [id, kept.entry.read]))
       return snapshot
     },
     subscribe(listener) {
