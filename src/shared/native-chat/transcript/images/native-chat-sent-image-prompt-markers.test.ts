@@ -42,7 +42,7 @@ describe('native-chat-sent-image-prompt-markers backtick protection', () => {
       '[Mio: image expired] `code [Image #2]`\r\n```\r\n[Image #1]\r\n```\r\n~~~\n[Image #2]\n~~~\nsee [Image #1] and [Image #9]'
     )
     expect(promptMarkersToImageReferences(sample, ['a', 'b'])).toBe(
-      '[Image](orca-image:a) `code [Image #2]`\r\n```\r\n[Image #1]\r\n```\r\n~~~\n[Image #2]\n~~~\nsee [Image](orca-image:b) and [Image #9]'
+      '[Image](mio-image:a) `code [Image #2]`\r\n```\r\n[Image #1]\r\n```\r\n~~~\n[Image #2]\n~~~\nsee [Image](mio-image:b) and [Image #9]'
     )
   })
 })
