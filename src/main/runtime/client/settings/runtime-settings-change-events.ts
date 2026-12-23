@@ -8,6 +8,8 @@ export function publishSettingsChanges(
   store: Pick<RuntimeStore, 'getSettings' | 'onSettingsChanged'> | null,
   emit: (event: RuntimeClientEvent) => void
 ): void {
+  // Managed hook files can change independently of the settings store.
+  managedAgentHookEvents.on('changed', () => emit({ type: 'agentHooksChanged' }))
   if (!store?.getSettings || !store.onSettingsChanged) {
     return
   }
@@ -23,9 +25,4 @@ export function publishSettingsChanges(
       emit({ type: 'settingsChanged', keys })
     }
   })
-}
-
-/** Forwards managed hook writes so Settings rows on any client re-read the disk. */
-export function publishAgentHookChanges(emit: (event: RuntimeClientEvent) => void): void {
-  managedAgentHookEvents.on('changed', () => emit({ type: 'agentHooksChanged' }))
 }
