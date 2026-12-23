@@ -94,6 +94,7 @@ export type AcpStructuredLaunch = StructuredAgentCommand & {
 }
 
 export type AcpStructuredLaunchPartDeps = {
+  resolveLaunchArgs?: () => Promise<string[]> | string[]
   savedSession: SavedProviderTurnReads
   resolveCommand?: typeof resolveCliCommand
   homePath?: string
@@ -221,8 +222,16 @@ export function acpStructuredLaunchPart(
     // A load restores the conversation's own model, and a stale role there would stop the agent
     // before it opens; resumed chats apply their model through the session instead.
     const model = spec.launchesWithModel && !resume ? record.options?.model : undefined
+    const userArgs =
+      spec.userLaunchArgs && !basis.readOnly
+        ? spec.userLaunchArgs(
+            (await deps.resolveLaunchArgs?.()) ?? [],
+            childEnvironmentView(env, inherited, envToDelete)
+          )
+        : []
     const args = [
       ...spec.args({ fullAccess, pluginDirs: skill?.pluginDirs ?? [], model }),
+      ...userArgs,
       ...(skill?.args ?? []),
       ...(instructions?.args ?? [])
     ]

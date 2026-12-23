@@ -1,3 +1,4 @@
+import { copilotUserHome, resolveCopilotUserLaunchArgs } from './copilot-acp-user-launch-args'
 import { join } from 'node:path'
 import type { AcpLaunchSpec } from '../acp/launch/acp-launch-contract'
 import { COPILOT_ACP_DIALECT } from '../acp/acp-dialects/copilot-dialect'
@@ -34,6 +35,7 @@ export const COPILOT_LAUNCH_SPEC: AcpLaunchSpec = {
   command: 'copilot',
   // No bypass flag; full access approves permission requests individually.
   args: () => ['--acp'],
+  userLaunchArgs: (tokens, env) => resolveCopilotUserLaunchArgs(tokens, copilotUserHome(env)),
   env: {},
   scrubEnvironment: (env) => {
     deleteEnvKeys(env, COPILOT_PERMISSION_ENV)
