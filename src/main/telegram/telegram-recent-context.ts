@@ -9,6 +9,7 @@ import {
   localSenderRole
 } from '../local-connectors/admission'
 import { formatTelegramMessageRef } from './telegram-action-refs'
+import { TELEGRAM_MAX_INBOUND_FILE_BYTES } from './telegram-bot-api'
 import type { TelegramAttachmentEntry } from './telegram-media'
 
 export const TELEGRAM_RECENT_CONTEXT_MAX_MESSAGES = 20
@@ -109,7 +110,15 @@ export class TelegramRecentContext {
     return this.readExcluding(telegramBotId, chatId, topicId, excludeMessageId).map((m) => {
       const files = m.attachments?.length
         ? formatConnectorFileLines(
-            m.attachments.map(({ id, kind, name, mimeType: type }) => ({ id, kind, name, type })),
+            m.attachments.map(({ id, kind, name, mimeType: type, sizeBytes = 0 }) => ({
+              id,
+              kind,
+              name,
+              type,
+              ...(sizeBytes > TELEGRAM_MAX_INBOUND_FILE_BYTES && {
+                unavailable: 'over the 20 MB download limit'
+              })
+            })),
             !m.migrated &&
               canIncludeLocalGroupAttachments(
                 bot,

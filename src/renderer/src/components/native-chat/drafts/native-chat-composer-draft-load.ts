@@ -118,7 +118,7 @@ function applyLoaded(
     installNativeChatDraftRecord(
       scopeKey,
       draft,
-      position ?? (changed ? undefined : { at: 'start', pending: true })
+      position ?? (changed ? undefined : { at: 'loaded', pending: true })
     )
     if (changed) {
       dirtyScopes.add(scopeKey)

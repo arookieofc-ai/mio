@@ -190,8 +190,14 @@ export function buildResolvedPromptCard(input: {
   return fitCardBodyToLimit(input.resolutionText, make, 'Answered.')
 }
 
-/** `plain`: the same words without card tags, for the chat list and an attached file. */
-type LarkAnswerInput = { markdown: string; plain?: string; footerText?: string }
+/** `plain`: the same words without card tags, for the chat list; `file`: those for an attached file. */
+type LarkAnswerInput = {
+  markdown: string
+  message?: string
+  plain?: string
+  file?: string
+  footerText?: string
+}
 
 export function buildAnswerCard(input: LarkAnswerInput): LarkCard2 {
   const elements: Record<string, unknown>[] = [{ tag: 'markdown', content: input.markdown }]
@@ -224,6 +230,6 @@ export function prepareAnswerDelivery(input: LarkAnswerInput): LarkAnswerDeliver
     mode: 'file_upload',
     summaryCard,
     fileName: 'reply.md',
-    fileBytes: Buffer.from(plain, 'utf-8')
+    fileBytes: Buffer.from(input.file ?? plain, 'utf-8')
   }
 }
