@@ -159,7 +159,7 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
     title: translate('components.settings.nativeChat.linkPreviewsTitle', 'Link previews'),
     description: translate(
       'components.settings.nativeChat.linkPreviewsCopy',
-      'Hovering a web link shows a preview card. Mio fetches the page to build it, so the site can see the request.'
+      'Hover over web links in chat or the terminal to preview them. The site can see Mio’s request.'
     ),
     keywords: [
       ...translateSearchKeyword(

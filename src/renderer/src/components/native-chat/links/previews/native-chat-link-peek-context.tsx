@@ -1,7 +1,6 @@
 import { createContext, useMemo, type ReactNode } from 'react'
 import { useAppStore } from '@/store'
 import { resolveOwnerOrLocal } from '@/lib/workspace/ownership/worktree-runtime-owner'
-import type { NativeChatFileLinkContext } from '../actions/native-chat-file-link-context'
 import { useNativeChatGitHubRepo, type NativeChatGitHubRepo } from './native-chat-github-repo'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import {
@@ -24,13 +23,13 @@ export const NativeChatLinkPeekContext = createContext<NativeChatLinkPeek>({
   webPreviews: null
 })
 
-/** Resolved once per chat; every message's links read it. */
+/** Shared by a chat transcript or a single terminal URL. */
 export function NativeChatLinkPeekProvider({
   fileLinkContext,
   hostId,
   children
 }: {
-  fileLinkContext: NativeChatFileLinkContext | null
+  fileLinkContext: { worktreeId?: string; runtimeEnvironmentId: string | null } | null
   /** The workspace's host when the caller knows it, as a bot's folder does: a same-id twin the
    *  active selection names on another host must not answer its GitHub links. */
   hostId?: ExecutionHostId
@@ -42,7 +41,7 @@ export function NativeChatLinkPeekProvider({
   )
   const runtimeEnvironmentId = fileLinkContext?.runtimeEnvironmentId ?? null
   const githubRoutingAuthorityKey = useAppStore((state) => {
-    const match = fileLinkContext
+    const match = fileLinkContext?.worktreeId
       ? resolveOwnerOrLocal(state, { workspaceId: fileLinkContext.worktreeId, hostId })
       : null
     return match?.kind === 'resolved' ? authorityKey(match.owner) : null
