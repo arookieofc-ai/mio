@@ -13,7 +13,6 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
 import type { WslHostDistro } from '../../../../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
 import { getWslHostServerFilesMissingLabel } from './wsl-host-row-status'
-import { wslMoveAutoMovesBridgeProjects } from '../../../../../../shared/wsl-move/wsl-move-rollout-stage'
 import {
   canAddWslDistro,
   hasWsl2Distro,
@@ -30,6 +29,7 @@ export function AddWslHostFormPanel({
   adding,
   addingDetail = null,
   serverFilesMissing,
+  autoMoves,
   onSelectDistro,
   onRefresh,
   onSubmit,
@@ -45,6 +45,8 @@ export function AddWslHostFormPanel({
   addingDetail?: string | null
   /** This build cannot run WSL hosts; nothing here may be chosen or submitted. */
   serverFilesMissing: boolean
+  /** This desktop's move policy can migrate WSL projects on its own (capability-driven). */
+  autoMoves: boolean
   onSelectDistro: (name: string) => void
   /** Re-reads the registered distros, e.g. after `wsl --import` in another window. */
   onRefresh: () => void
@@ -65,7 +67,7 @@ export function AddWslHostFormPanel({
           {t('auto.components.sidebar.AddWslHostFormPanel.title', 'Add WSL distro')}
         </DialogTitle>
         <DialogDescription>
-          {wslMoveAutoMovesBridgeProjects()
+          {autoMoves
             ? t(
                 'auto.components.sidebar.AddWslHostFormPanel.descriptionAutoMove',
                 'Git, files and terminals run natively in Linux. Your WSL projects move here once their terminals are idle.'

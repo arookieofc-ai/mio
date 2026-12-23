@@ -89,6 +89,9 @@ export type WslHostCapability = {
   serverFiles: boolean
   /** False in serve-only or after a live policy block: saved hosts work, but nothing is added or moved. Absent from older mains. */
   acceptsNewWork?: boolean
+  /** Report the desktop's resolved policy, including whether it owns a working move driver. */
+  autoMovesBridgeProjects?: boolean
+  bridgeOffline?: boolean
 }
 
 /**

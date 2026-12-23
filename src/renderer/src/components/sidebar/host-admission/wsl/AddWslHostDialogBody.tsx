@@ -3,6 +3,7 @@ import { AddWslHostFormPanel } from './AddWslHostFormPanel'
 import { canAddWslDistro, wslHostAddRequest } from './wsl-host-distro-model'
 import { useWslDistroList } from './use-wsl-distro-list'
 import { useWslHostServerFilesMissing } from '../../../../runtime/hosts/wsl/use-wsl-hosts-enabled'
+import { useAppStore } from '@/store/index'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { wslHostAddRefusalMessage } from './wsl-host-failure-text'
 import { wslHostAddProgressMessage } from './add-wsl-host-progress-text'
@@ -24,6 +25,7 @@ export function AddWslHostDialogBody({
   onCancel: () => void
 }): React.JSX.Element {
   const serverFilesMissing = useWslHostServerFilesMissing()
+  const autoMoves = useAppStore((s) => s.wslAutoMovesBridgeProjects && !s.wslBridgeOffline)
   // Missing server files prevent adding any distro, so avoid listing through wsl.exe.
   const list = useWslDistroList(!serverFilesMissing)
   const distros = list.distros
@@ -92,6 +94,7 @@ export function AddWslHostDialogBody({
       adding={adding}
       addingDetail={adding ? wait : null}
       serverFilesMissing={serverFilesMissing}
+      autoMoves={autoMoves}
       onSelectDistro={(name) => {
         setChosenDistro(name)
         setError(null)
