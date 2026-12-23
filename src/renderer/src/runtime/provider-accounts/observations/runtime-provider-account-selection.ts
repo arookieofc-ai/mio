@@ -1,3 +1,5 @@
+import { refreshUsageLimitAccountSwitch } from '@/lib/provider-accounts/usage-limit-account-switch'
+import { useAppStore } from '@/store/index'
 import type {
   ClaudeAccountSelectResult,
   CodexRateLimitAccountsState
@@ -48,7 +50,22 @@ export async function selectClaudeProviderAccount(
       { timeoutMs: REMOTE_ACCOUNT_MUTATION_TIMEOUT_MS }
     )
   }
-  return window.api.claudeAccounts.select(selection)
+  const settings = useAppStore.getState().settings
+  const previousAccountId =
+    settings?.activeClaudeManagedAccountIdsByRuntime?.host ??
+    settings?.activeClaudeManagedAccountId ??
+    null
+  const result = await window.api.claudeAccounts.select(selection)
+  const nextAccountId = result.activeAccountIdsByRuntime?.host ?? result.activeAccountId ?? null
+  if (selection.runtime === 'host' && previousAccountId !== nextAccountId) {
+    void refreshUsageLimitAccountSwitch(
+      'claude',
+      settings?.manualAccountSwitchAt?.claude ?? 0,
+      previousAccountId,
+      nextAccountId
+    )
+  }
+  return result
 }
 
 export async function selectCodexProviderAccount(
@@ -77,5 +94,20 @@ export async function selectCodexProviderAccount(
       { timeoutMs: REMOTE_ACCOUNT_MUTATION_TIMEOUT_MS }
     )
   }
-  return window.api.codexAccounts.select(selection)
+  const settings = useAppStore.getState().settings
+  const previousAccountId =
+    settings?.activeCodexManagedAccountIdsByRuntime?.host ??
+    settings?.activeCodexManagedAccountId ??
+    null
+  const result = await window.api.codexAccounts.select(selection)
+  const nextAccountId = result.activeAccountIdsByRuntime?.host ?? result.activeAccountId ?? null
+  if (selection.runtime === 'host' && previousAccountId !== nextAccountId) {
+    void refreshUsageLimitAccountSwitch(
+      'codex',
+      settings?.manualAccountSwitchAt?.codex ?? 0,
+      previousAccountId,
+      nextAccountId
+    )
+  }
+  return result
 }

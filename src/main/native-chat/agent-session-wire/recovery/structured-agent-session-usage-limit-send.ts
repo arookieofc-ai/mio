@@ -82,17 +82,21 @@ export async function sendUsageLimitContinue(args: {
   holds: UsageLimitAccountHolds
   eligible: (id: string, cut: HostUsageLimitCut) => cut is UsageLimitContinueSendCut
   selected?: () => boolean
+  ready?: (id: string, cut: UsageLimitContinueSendCut) => boolean
+  onAccepted?: () => void
+  onTerminalFailure?: (reason: 'superseded' | 'failed') => void
 }): Promise<void> {
-  const { id, cut, deps, attempts, cold, holds, eligible } = args
-  async function deferUnchangedCut(at: number): Promise<void> {
+  const { id, cut, deps, attempts, cold, holds, eligible, onAccepted, onTerminalFailure } = args
+  async function deferUnchangedCut(at: number): Promise<boolean> {
     const current = await cold.read(id)
     // Admission also refuses temporary backlog; yield the next passes without spending a failure.
     const key = attemptIdentity(cut)
     if (current && attemptIdentity(current) === key) {
       attempts.set(id, { identity: key, count: attempts.get(id)?.count ?? 0, at })
-    } else {
-      attempts.delete(id)
+      return true
     }
+    attempts.delete(id)
+    return false
   }
 
   // Earlier sends take time; moved sources resolve again, once per new witness for every chat.
@@ -102,13 +106,16 @@ export async function sendUsageLimitContinue(args: {
   // Still moving: yield without spending an attempt; a later pass resolves on settled sources.
   const binding = holds.attributionBinding(id)
   if (binding?.runtimeFence === undefined || !holds.bindingHolds(id, deps.host, binding)) {
-    await deferUnchangedCut(deps.now())
+    if (!(await deferUnchangedCut(deps.now()))) {
+      onTerminalFailure?.('superseded')
+    }
     return
   }
   // The reading is live: one that arrived during earlier sends holds this one.
   const ready = (current: UsageLimitContinueSendCut) =>
     args.selected
-      ? args.selected() && holds.movedAndDue(id, current, deps.now())
+      ? args.selected() &&
+        (args.ready ? args.ready(id, current) : holds.movedAndDue(id, current, deps.now()))
       : holds.ready(id, current, deps.now())
   if (!ready(cut)) {
     deps.publish(id)
@@ -146,29 +153,40 @@ export async function sendUsageLimitContinue(args: {
       }
     })
     if (result.ok) {
+      onAccepted?.()
       void deps.resumeStoppedGoal?.(id, mutation.envelope.clientOperationId)
       return
     }
-    if (result.refusal.details?.reason === 'continuationSuperseded') {
-      await deferUnchangedCut(at)
+    const refusal = result.refusal.details?.reason
+    if (refusal === 'continuationSuperseded') {
+      if (!(await deferUnchangedCut(at))) {
+        onTerminalFailure?.('superseded')
+      }
       return
     }
     attempts.set(id, attempt)
+    if (attempt.count >= 5) {
+      onTerminalFailure?.('failed')
+    }
   } catch (error) {
     if (error instanceof RestartContinuationSupersededError) {
-      await deferUnchangedCut(at)
+      if (!(await deferUnchangedCut(at))) {
+        onTerminalFailure?.('superseded')
+      }
       return
     }
     // An exception cannot prove the message was refused before acceptance; never send it twice.
-    attempts.set(
-      id,
+    const nextAttempt =
       error instanceof AgentSessionPreDispatchError ? attempt : { ...attempt, unconfirmed: true }
-    )
+    attempts.set(id, nextAttempt)
     deps.host.logger.warn('automatic continue could not be confirmed', {
       scope: 'usage-limit-continue',
       sessionId: id,
       error
     })
+    if (nextAttempt.unconfirmed || nextAttempt.count >= 5) {
+      onTerminalFailure?.('failed')
+    }
   }
   deps.publish(id)
 }

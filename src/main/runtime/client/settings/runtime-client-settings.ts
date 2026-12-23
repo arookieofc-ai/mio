@@ -155,6 +155,7 @@ export class RuntimeClientSettingsController {
     const hooks = pending ? await pending : null
     let beforeSettings = this.store.getSettings()
     const { agentDefaultArgs, agentDefaultEnv, hostNotifications, ...otherUpdates } = updates
+    delete otherUpdates.manualAccountSwitchAt
     // Legacy clients can select an agent or a shell, but cannot select None.
     const patch = {
       ...otherUpdates,

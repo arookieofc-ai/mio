@@ -10,3 +10,20 @@ export const CancelUsageLimitContinueParams = lazyZodSchema(() =>
     })
     .strict()
 )
+
+const AccountSwitchProvider = z.enum(['claude', 'codex', 'antigravity'])
+
+export const ListUsageLimitContinuesParams = lazyZodSchema(() =>
+  z.object({ provider: AccountSwitchProvider }).strict()
+)
+
+export const ResumeUsageLimitContinueParams = lazyZodSchema(() =>
+  z
+    .object({
+      sessionId: z.string().min(1),
+      provider: AccountSwitchProvider,
+      switchedAt: z.number().finite().nonnegative(),
+      cutId: z.string().min(1)
+    })
+    .strict()
+)

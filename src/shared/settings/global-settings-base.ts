@@ -112,6 +112,8 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     sidebarSectionsIntro?: SidebarSectionsIntro
     providerAccountOrder?: ProviderAccountOrder
     automaticAccountSwitching?: boolean
+    /** Last person-driven host account switch for each provider that can switch accounts. */
+    manualAccountSwitchAt?: Partial<Record<'claude' | 'codex' | 'antigravity', number>>
     /** Off by default: prepare context summaries while an agent works where supported. */
     nativeChatBackgroundCompaction?: boolean
   }

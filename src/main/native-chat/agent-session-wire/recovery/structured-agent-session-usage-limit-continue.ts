@@ -45,7 +45,7 @@ export class StructuredAgentSessionUsageLimitContinue {
   private readonly attempts = new Map<string, UsageLimitAttempt>()
   private readonly holds = new UsageLimitAccountHolds()
   private readonly cold: UsageLimitColdCuts
-  readonly selected: SelectedAccountChats
+  private readonly selected: SelectedAccountChats
   private shown = new Set<string>()
   private readonly told = new Set<(sessionId?: string) => void>()
 
@@ -64,8 +64,6 @@ export class StructuredAgentSessionUsageLimitContinue {
       holds: this.holds,
       cold: this.cold,
       attempts: this.attempts,
-      activeCut: (_id, cut) => cut,
-      tick: () => this.tick(),
       available: (id) => !this.disposed && !deps.agentBusy?.(id)
     })
   }
@@ -178,6 +176,15 @@ export class StructuredAgentSessionUsageLimitContinue {
     }
     return publishedUsageLimitContinue(cut, hold, state)
   }
+
+  listSelected = async (provider: 'claude' | 'codex' | 'antigravity') => {
+    const switchedAt = this.deps.host.usageLimitAutoContinue?.manualSwitchAt?.(provider) ?? 0
+    const chats = await this.selected.list(provider, switchedAt, () => !this.disposed)
+    return { switchedAt, chats }
+  }
+
+  resumeSelected = (input: Parameters<SelectedAccountChats['queue']>[0]) =>
+    this.selected.queue(input, () => !this.disposed, this.tick)
 
   /** See usageLimitCutDisposition; the cut read as the journal stands now. */
   disposition = async (id: string, turnItemId: string): Promise<UsageLimitCutDisposition> => {

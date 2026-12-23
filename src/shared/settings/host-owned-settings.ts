@@ -24,6 +24,10 @@ const HostOwnedSettingsSchema = lazyZodSchema(() =>
     codexShareHistoryAcrossAccounts: z.boolean(),
     providerAccountOrder: ProviderAccountOrderSchema,
     automaticAccountSwitching: z.boolean(),
+    manualAccountSwitchAt: z.partialRecord(
+      z.enum(['claude', 'codex', 'antigravity']),
+      z.number().finite().nonnegative()
+    ),
     deleteChatHistoryWithWorkspace: z.boolean(),
     nativeChatAutoContinueAfterUsageLimit: z.boolean(),
     nativeChatIdleStopMinutes: z.number().min(0),
@@ -56,6 +60,7 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   codexShareHistoryAcrossAccounts: true,
   providerAccountOrder: {},
   automaticAccountSwitching: false,
+  manualAccountSwitchAt: {},
   deleteChatHistoryWithWorkspace: false,
   nativeChatAutoContinueAfterUsageLimit: false,
   nativeChatIdleStopMinutes: DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES,
@@ -79,6 +84,7 @@ export const HOST_OWNED_SETTING_KEYS: readonly HostOwnedSettingKey[] = [
   'codexShareHistoryAcrossAccounts',
   'providerAccountOrder',
   'automaticAccountSwitching',
+  'manualAccountSwitchAt',
   'deleteChatHistoryWithWorkspace',
   'nativeChatAutoContinueAfterUsageLimit',
   'nativeChatIdleStopMinutes',
@@ -92,6 +98,38 @@ export const HOST_OWNED_SETTING_KEYS: readonly HostOwnedSettingKey[] = [
   'antigravityGoogleSignIn',
   'antigravityServerAutoUpdateEnabled'
 ] as const
+
+export type ManualAccountSwitchProvider = 'claude' | 'codex' | 'antigravity'
+
+export function manualAccountSwitchAt(
+  settings: Readonly<Record<string, unknown>>,
+  provider: string
+): number {
+  if (provider !== 'claude' && provider !== 'codex' && provider !== 'antigravity') {
+    return 0
+  }
+  const map = readHostOwnedSetting(settings, 'manualAccountSwitchAt')
+  const value = map?.[provider]
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
+}
+
+/** Records only a committed person-driven host pick; automatic switches must bypass this. */
+export function markManualAccountSwitch(
+  settings: Readonly<Record<string, unknown>>,
+  provider: ManualAccountSwitchProvider,
+  now = Date.now()
+): { manualAccountSwitchAt: Record<ManualAccountSwitchProvider, number> } {
+  const current = readHostOwnedSetting(settings, 'manualAccountSwitchAt') ?? {}
+  const previous = manualAccountSwitchAt(settings, provider)
+  return {
+    manualAccountSwitchAt: {
+      claude: current.claude ?? 0,
+      codex: current.codex ?? 0,
+      antigravity: current.antigravity ?? 0,
+      [provider]: Math.max(previous + 1, now)
+    }
+  }
+}
 
 /** Optional fields for the strict settings.update schema. */
 export const hostOwnedSettingUpdateShape = () => ({

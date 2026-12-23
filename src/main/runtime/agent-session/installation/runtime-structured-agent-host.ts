@@ -28,6 +28,7 @@ import {
 } from '../environment/structured-agent-shell-environment'
 import { usageLimitAccountSources } from './usage-limit-account-usage'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { manualAccountSwitchAt } from '../../../../shared/settings/host-owned-settings'
 
 /** agy's saved accounts share one home, so a hold also reads which one a start would use. */
 function withSavedAccounts(sources: ReturnType<typeof usageLimitAccountSources>) {
@@ -88,6 +89,8 @@ export abstract class RuntimeStructuredAgentHost extends MioRuntimeWithStartTuiI
     return {
       isEnabled: () =>
         this.requireStore().getSettings().nativeChatAutoContinueAfterUsageLimit === true,
+      manualSwitchAt: (provider) =>
+        manualAccountSwitchAt(this.requireStore().getSettings(), provider),
       subscribe: (changed) => this.requireStore().onSettingsChanged?.(changed) ?? (() => {}),
       isWorkspaceAsleep: this.isWorktreeTerminalSleepHeld.bind(this),
       ...withSavedAccounts(

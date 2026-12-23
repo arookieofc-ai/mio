@@ -204,11 +204,7 @@ export class UsageLimitAccountHolds {
   }
 
   clear(): void {
-    this.holds.clear()
-    this.scopes.clear()
-    this.bindings.clear()
-    this.providers.clear()
-    this.movedSince.clear()
+    this.retain(new Set())
     this.savedAccounts.clear()
     this.relaunched.clear()
     this.beginPass()
@@ -227,6 +223,22 @@ export class UsageLimitAccountHolds {
     isMovedCutDue(this.withSwitchReset(id, read), this.movedSince.get(id), now, (limited) =>
       this.verdict(id, limited, now)
     )
+
+  /** A person's host switch may move a limited chat manually even while automatic continuation is off. */
+  manualMoveDue(
+    id: string,
+    read: HostUsageLimitCut,
+    switchedAt: number,
+    provider: string,
+    now: number
+  ): boolean {
+    return (
+      this.providers.get(id) === provider &&
+      read.turnEndedAt !== undefined &&
+      read.turnEndedAt <= switchedAt &&
+      this.movedAndDue(id, read, now)
+    )
+  }
 
   askForRelaunchRoom = (
     id: string,

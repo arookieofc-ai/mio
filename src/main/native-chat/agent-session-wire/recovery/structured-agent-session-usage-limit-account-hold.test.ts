@@ -61,6 +61,20 @@ it('continues an unknown-reset cut once the chat moved to an account with room',
   expect(holds.ready('chat', { ...cut, resetsAt: SWITCHED }, SWITCHED + 20_000)).toBe(true)
 })
 
+it('fences a manual continuation by the limited turn, provider and new account quota', async () => {
+  const holds = await attributed(NEXT, reading({ usedPercent: 10, resetsAt: SWITCHED + 3_600_000 }))
+  const cut = { ...CUT, chain: 0 }
+  const now = SWITCHED + 20_000
+  expect(holds.manualMoveDue('chat', cut, SWITCHED, 'codex', now)).toBe(true)
+  expect(holds.manualMoveDue('chat', cut, ENDED - 1, 'codex', now)).toBe(false)
+  expect(holds.manualMoveDue('chat', cut, SWITCHED, 'claude', now)).toBe(false)
+  const exhausted = await attributed(
+    NEXT,
+    reading({ usedPercent: 100, resetsAt: SWITCHED + 3_600_000 })
+  )
+  expect(exhausted.manualMoveDue('chat', cut, SWITCHED, 'codex', now)).toBe(false)
+})
+
 it('does not attribute quota resets to an unnamed agy login', async () => {
   const hostHome: LegacyAgentSessionAccountHome = { variable: 'GEMINI_HOME', path: '/homes/agy' }
   const unnamedRecord = {
