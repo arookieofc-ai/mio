@@ -11,6 +11,7 @@ import {
   type WorkspaceKey
 } from '../../../../../shared/workspace/identity/workspace-scope'
 import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useAppStore } from '@/store/index'
 import type { AppState } from '@/store/types'
 import { getWorktreeVisitTimestamp } from '../activation/worktree-visit-recency'
@@ -45,7 +46,7 @@ function focusInReleasedScope(
 }
 
 function pickReleasedLocalWorktree(state: AppState, repoId: string): string | null {
-  const candidates = (state.worktreesByRepo[repoId] ?? []).filter(
+  const candidates = (selectWorktreesByRepo(state)[repoId] ?? []).filter(
     (worktree) => (worktree.hostId ?? LOCAL_EXECUTION_HOST_ID) === LOCAL_EXECUTION_HOST_ID
   )
   const main = candidates.find((worktree) => worktree.isMainWorktree)
@@ -76,8 +77,7 @@ export async function releaseWslMoveWebSessionFocus(
         activeRepoId: null,
         activeWorkspaceExecutionHostId: null,
         activeWorktreeId: null,
-        activeWorkspaceKey: null,
-        activeTabId: null
+        activeWorkspaceKey: null
       },
       hostId
     )
@@ -101,8 +101,7 @@ export async function releaseWslMoveWebSessionFocus(
     activeRepoId: folderId ? null : repoId,
     activeWorkspaceExecutionHostId: LOCAL_EXECUTION_HOST_ID,
     activeWorktreeId: folderId ? folderWorkspaceKey(folderId) : localWorktreeId,
-    activeWorkspaceKey,
-    activeTabId: null
+    activeWorkspaceKey
   } as const
   useAppStore.setState(patch)
   await window.api.session.patch(patch)

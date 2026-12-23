@@ -91,7 +91,9 @@ export async function startDesktopWslHosts(store: Store): Promise<BackendService
     await created.isKnownDistro(distro)
   const connector = createWslHostConnector({
     userDataPath: userDataPath(),
-    onChange,
+    onChange: (distro, connection, status) => {
+      void onChange(distro, connection, status)
+    },
     hasUserVisibleWork: async (distro) => await created.hasUserVisibleWork(distro),
     isKnownDistro,
     runtime: wslHostRuntimeAccess(userDataPath)

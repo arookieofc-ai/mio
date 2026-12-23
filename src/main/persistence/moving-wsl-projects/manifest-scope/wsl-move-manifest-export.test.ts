@@ -169,7 +169,7 @@ describe('a WSL move export scoping', () => {
         expect.unreachable()
       } catch (error) {
         expect(error).toBeInstanceOf(WslMoveScopeChangedError)
-        expect((error as WslMoveScopeChangedError).missingIds).toEqual(['repo-1'])
+        expect(error).toMatchObject({ missingIds: ['repo-1'] })
       }
     }
   })

@@ -27,7 +27,7 @@ import type { WslMoveGuestPaneForeground } from './wsl-move-driver-guest-foregro
 export type WslMoveDispatchRow = {
   dispatchId: string
   worktreeId: string | null
-  state: WorkerDispatchState | string
+  state: string
 }
 
 export type WslMoveGateFactSources = {

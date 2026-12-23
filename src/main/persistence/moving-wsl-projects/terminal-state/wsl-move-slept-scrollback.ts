@@ -24,14 +24,17 @@ import {
   parsePaneKey
 } from '../../../../shared/workspace-layout/stable-pane-id'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
-import type { WslMoveRestoreHintPane } from './wsl-move-restore-hints'
 import { parsePtySessionId } from '../../../../shared/terminal/pty/lifecycle/pty-session-id-format'
 import { collectLeafIds } from '../../../../shared/workspace-layout/terminal-topology/terminal-pane-layout-tree'
 import type { ColdRestoreInfo } from '../../../daemon/history/restoration/terminal-history-cold-restore-info'
 import type { TerminalCheckpointFile } from '../../../daemon/protocol/daemon-checkpoint-file'
 import type { MiodMigrationBlobSource } from '../../../managed-server/migration/transfers/miod-migration-blob-coordinator'
 import { miodMigrationTerminalHistoryKey } from '../../migrating-miod-catalog/terminal-history/miod-terminal-history-installer'
-import { wslMoveHostLinuxCwd, type ColdRestoreReader } from './wsl-move-restore-hints'
+import {
+  wslMoveHostLinuxCwd,
+  type ColdRestoreReader,
+  type WslMoveRestoreHintPane
+} from './wsl-move-restore-hints'
 
 export type WslMoveSleptBuffer = { path: string; sha256: string; byteLength: number }
 
