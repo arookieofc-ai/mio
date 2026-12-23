@@ -12,7 +12,7 @@ import {
   type DaemonChildSpawnOptions
 } from './daemon-launched-child-spawn'
 import { parseDaemonReadyIdentity } from '../endpoint/identity/daemon-ready-identity'
-import { unlinkOwnedDaemonPidFile } from './daemon-spawner'
+import { unlinkOwnedDaemonPidFileAsync } from './daemon-owned-artifact-cleanup'
 import { terminateLaunchedDaemonChild } from './terminate-launched-daemon-child'
 export { terminateLaunchedDaemonChild } from './terminate-launched-daemon-child'
 import { watchLaunchedDaemonExit } from './daemon-exit-record'
@@ -194,7 +194,7 @@ async function launchDaemonChildAttempt(
       // Before self-report, child.pid is all we have; PID and nonce must both match before unlinking.
       const childPid = child.pid
       if (childPid !== undefined && childPid > 0) {
-        unlinkOwnedDaemonPidFile(pidPath, childPid, launchNonce)
+        await unlinkOwnedDaemonPidFileAsync(pidPath, childPid, launchNonce)
       }
       reject(startupError)
     }
