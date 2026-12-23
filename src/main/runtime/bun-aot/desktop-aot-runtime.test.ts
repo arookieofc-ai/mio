@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { desktopHelperEnrollment, HelperStartupCircuit } from './desktop-helpers'
+import { desktopHelperEnrollment, HelperStartupCircuit } from './desktop-aot-runtime'
 
 describe('desktop helper startup', () => {
   it('counts only consecutive startup failures for one role in the rolling window', () => {

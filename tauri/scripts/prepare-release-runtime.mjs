@@ -1,4 +1,4 @@
-import { buildDesktopHelpers } from './build-desktop-helpers.mjs'
+import { buildDesktopHelpers } from './build-desktop-aot-runtime.mjs'
 import { stageCodexNiubashBundle } from '../../config/scripts/miod-distribution/prebuilds/codex-niubash/package.mjs'
 import { stageOpenIdeaServer } from '../../config/scripts/miod-distribution/prebuilds/stage-openidea-server.mjs'
 import { stageMiodTemplate } from '../../config/scripts/miod-distribution/template/build-miod-template.mjs'

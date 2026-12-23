@@ -35,7 +35,7 @@ export async function buildDesktopHelpers(slot, target) {
   const staging = mkdtempSync(join(dirname(slot), '.mio-aot-'))
   const program = join(slot, '.mio-runtime-staging')
   try {
-    const entry = join(staging, 'desktop-helpers.mjs')
+    const entry = join(staging, 'desktop-aot-runtime.mjs')
     writeFileSync(
       entry,
       `

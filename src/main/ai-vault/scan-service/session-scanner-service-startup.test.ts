@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import * as helpers from '../../runtime/bun-aot/desktop-helpers'
+import * as helpers from '../../runtime/bun-aot/desktop-aot-runtime'
 import { AiVaultScannerServiceClient } from './session-scanner-service-client'
 import { fakeProcess, FakeChild } from './session-scanner-service-fake-child.test-fixture'
 import { AI_VAULT_SERVICE_PROTOCOL_VERSION } from './session-scanner-service-protocol'

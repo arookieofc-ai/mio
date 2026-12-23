@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process'
-import { beginDesktopHelper } from '../../runtime/bun-aot/desktop-helpers'
+import { beginDesktopHelper } from '../../runtime/bun-aot/desktop-aot-runtime'
 import { randomUUID } from 'node:crypto'
 import { isDurableDaemonScopeSupported } from '../process-scopes/daemon-cgroup-scope'
 import {

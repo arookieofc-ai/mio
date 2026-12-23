@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { startBackendCore } from '../../backend/core-runtime'
 import { desktopCreatedProfile, desktopLauncherChannel } from '../host-lifecycle/miod-lifecycle'
-import { initializeDesktopHelpers } from '../../runtime/bun-aot/desktop-helpers'
+import { initializeDesktopHelpers } from '../../runtime/bun-aot/desktop-aot-runtime'
 import { resolveMiodInstallRootAsync, resolveMiodPath, resolveUserDataPath } from './miod-app-paths'
 import {
   captureMioRootTraceAtEntry,
