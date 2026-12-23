@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { useReactFlow, useStore, type Rect } from '@xyflow/react'
 import { Focus, Minus, Plus, Search, Waypoints } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -14,13 +14,16 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { TextTooltip } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import type { WorkflowMapNode } from './PipelineMapNode'
+import { MAP_FIT_OPTIONS } from './pipeline-map-layout'
 
 export function PipelineMapTools({
   nodes,
-  onReset
+  onReset,
+  toolbarStart
 }: {
   nodes: WorkflowMapNode[]
   onReset: () => Rect | undefined
+  toolbarStart?: ReactNode
 }) {
   const t = useTranslate()
   const flow = useReactFlow<WorkflowMapNode>()
@@ -41,7 +44,7 @@ export function PipelineMapTools({
     {
       label: t('auto.components.editor.ImageViewer.fitToView', 'Fit to view'),
       icon: Focus,
-      action: () => void flow.fitView({ padding: 0.15, maxZoom: 1 })
+      action: () => void flow.fitView(MAP_FIT_OPTIONS)
     },
     {
       label: t('automations.map.arrange', 'Auto-arrange steps'),
@@ -49,13 +52,14 @@ export function PipelineMapTools({
       action: () => {
         const bounds = onReset()
         if (bounds) {
-          void flow.fitBounds(bounds, { padding: 0.15 })
+          void flow.fitBounds(bounds, { padding: MAP_FIT_OPTIONS.padding })
         }
       }
     }
   ]
   return (
-    <div className="flex flex-wrap items-center justify-between gap-1 border-b bg-card px-2 py-1">
+    <div className="flex shrink-0 flex-wrap items-center gap-1 border-b bg-card px-2 py-1">
+      {toolbarStart}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button size="sm" variant="outline" disabled={!nodes.length}>
@@ -85,7 +89,7 @@ export function PipelineMapTools({
           </Command>
         </PopoverContent>
       </Popover>
-      <div className="flex items-center">
+      <div className="ml-auto flex items-center">
         {tools.map(({ label, icon: Icon, action }) => (
           <Fragment key={label}>
             {Icon === Plus && (
