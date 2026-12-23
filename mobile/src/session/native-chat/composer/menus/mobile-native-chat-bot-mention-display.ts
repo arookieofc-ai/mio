@@ -11,12 +11,22 @@ import {
   type MobileDictationAnchor
 } from '../../../../dictation/mobile-dictation-text-insertion'
 
-type Span = { start: number; end: number; shownStart: number; shownEnd: number }
+export type BotMentionSpan = {
+  start: number
+  end: number
+  shownStart: number
+  shownEnd: number
+  id: string
+  name: string
+  server?: string
+  client?: string
+  chatId?: string
+}
 
-export type BotMentionDisplay = { text: string; spans: readonly Span[] }
+export type BotMentionDisplay = { text: string; spans: readonly BotMentionSpan[] }
 
 export function botMentionDisplay(source: string): BotMentionDisplay {
-  const spans: Span[] = []
+  const spans: BotMentionSpan[] = []
   let text = ''
   let at = 0
   for (const mention of botMentionsAt(source)) {
@@ -26,7 +36,12 @@ export function botMentionDisplay(source: string): BotMentionDisplay {
       start: mention.start,
       end: mention.end,
       shownStart: text.length,
-      shownEnd: text.length + shown.length
+      shownEnd: text.length + shown.length,
+      id: mention.id,
+      name: mention.name,
+      ...(mention.server ? { server: mention.server } : {}),
+      ...(mention.client ? { client: mention.client } : {}),
+      ...(mention.chatId ? { chatId: mention.chatId } : {})
     })
     text += shown
     at = mention.end
@@ -126,14 +141,30 @@ function draftSelection(display: BotMentionDisplay, { start, end }: Selection): 
 /** Dictation's draft halves as the field shows them. */
 export function shownDictationPreview<Preview extends { before: string; after: string }>(
   preview: Preview | null
-): Preview | null {
-  return (
-    preview && {
-      ...preview,
-      before: botMentionDisplay(preview.before).text,
-      after: botMentionDisplay(preview.after).text
-    }
-  )
+):
+  | (Omit<Preview, 'before' | 'after'> & {
+      before: string
+      after: string
+      mentionSpans: readonly BotMentionSpan[]
+    })
+  | null {
+  if (!preview) {
+    return null
+  }
+  const before = botMentionDisplay(preview.before)
+  const after = botMentionDisplay(preview.after)
+  const offset = before.text.length + preview.text.length
+  const shift = (span: BotMentionSpan): BotMentionSpan => ({
+    ...span,
+    shownStart: span.shownStart + offset,
+    shownEnd: span.shownEnd + offset
+  })
+  return {
+    ...preview,
+    before: before.text,
+    after: after.text,
+    mentionSpans: [...before.spans, ...after.spans.map(shift)]
+  }
 }
 
 /** The draft after the field's text became `shown`, from the selection it had (draft offsets);

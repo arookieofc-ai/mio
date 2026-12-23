@@ -8,6 +8,10 @@ import {
 import { imageMarkersAt, type ImageMarkerSpan } from './mobile-bot-prompt-lines'
 import { radii } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
+import type {
+  BotMentionDisplay,
+  BotMentionSpan
+} from '../menus/mobile-native-chat-bot-mention-display'
 
 function withoutHeightCap<T extends { maxHeight?: unknown }>({ maxHeight: _cap, ...style }: T) {
   return style
@@ -19,32 +23,50 @@ function MarkedText({
   from,
   to,
   markers,
+  mentions,
+  mentionPill,
   pill
 }: {
   text: string
   from: number
   to: number
   markers: readonly ImageMarkerSpan[]
+  mentions: readonly BotMentionSpan[]
+  mentionPill: TextStyle
   pill: TextStyle
 }): ReactNode {
   const parts: ReactNode[] = []
   let at = from
-  for (const marker of markers) {
-    if (marker.start < at) {
+  const spans = [
+    ...mentions.map((mention) => ({
+      key: `b:${mention.shownStart}`,
+      start: mention.shownStart,
+      end: mention.shownEnd,
+      mention: true
+    })),
+    ...markers.map((marker) => ({
+      key: `m:${marker.start}`,
+      start: marker.start,
+      end: marker.end,
+      mention: false
+    }))
+  ]
+  for (const span of spans) {
+    if (span.start < at) {
       continue
     }
-    if (marker.start >= to || marker.end > to) {
+    if (span.start >= to || span.end > to) {
       break
     }
-    if (marker.start > at) {
-      parts.push(text.slice(at, marker.start))
+    if (span.start > at) {
+      parts.push(text.slice(at, span.start))
     }
     parts.push(
-      <Text key={marker.start} style={pill}>
-        {text.slice(marker.start, marker.end)}
+      <Text key={span.key} style={span.mention ? mentionPill : pill}>
+        {text.slice(span.start, span.end)}
       </Text>
     )
-    at = marker.end
+    at = span.end
   }
   if (at < to) {
     parts.push(text.slice(at, to))
@@ -57,22 +79,44 @@ function TokenText({
   to = text.length,
   skillToken,
   markers,
+  mentions,
+  mentionPill,
   pill
 }: {
   text: string
   to?: number
   skillToken: string | null
   markers: readonly ImageMarkerSpan[]
+  mentions: readonly BotMentionSpan[]
+  mentionPill: TextStyle
   pill: TextStyle
 }) {
   const skillStyles = useThemedStyles(mobileNativeChatComposerSkillStylesSheet)
   if (!skillToken || !text.startsWith(skillToken)) {
-    return <MarkedText text={text} from={0} to={to} markers={markers} pill={pill} />
+    return (
+      <MarkedText
+        text={text}
+        from={0}
+        to={to}
+        markers={markers}
+        mentions={mentions}
+        mentionPill={mentionPill}
+        pill={pill}
+      />
+    )
   }
   return (
     <>
       <Text style={skillStyles.token}>{skillToken}</Text>
-      <MarkedText text={text} from={skillToken.length} to={to} markers={markers} pill={pill} />
+      <MarkedText
+        text={text}
+        from={skillToken.length}
+        to={to}
+        markers={markers}
+        mentions={mentions}
+        mentionPill={mentionPill}
+        pill={pill}
+      />
     </>
   )
 }
@@ -84,11 +128,13 @@ export function MobileNativeChatComposerFieldCopy({
   skillToken,
   dictationPreview,
   imageCount = 0,
+  mentionDisplay,
   fieldHeight,
   scrollTop
 }: Pick<MobileNativeChatComposerFieldProps, 'value' | 'skillToken' | 'dictationPreview'> & {
   /** Attached photos; each `[Image #N]` naming one draws as a pill. */
   imageCount?: number
+  mentionDisplay?: BotMentionDisplay
   fieldHeight: number
   scrollTop: number
 }) {
@@ -100,7 +146,8 @@ export function MobileNativeChatComposerFieldCopy({
   const copyStyle = withoutHeightCap(StyleSheet.flatten(composerInputStyles.messageText) ?? {})
   const shown = dictationPreview
     ? `${dictationPreview.before}${dictationPreview.text}${dictationPreview.after}`
-    : value
+    : (mentionDisplay?.text ?? value)
+  const mentions = dictationPreview?.mentionSpans ?? mentionDisplay?.spans ?? []
   const markers = imageMarkersAt(shown, imageCount)
   // While dictating, the line holding the newest word sits at the field's bottom, whatever the draft holds after it.
   const shift = dictationPreview ? Math.min(0, fieldHeight - heardEnd) : -scrollTop
@@ -116,6 +163,8 @@ export function MobileNativeChatComposerFieldCopy({
               to={beforeEnd}
               skillToken={skillToken}
               markers={markers}
+              mentions={mentions}
+              mentionPill={pillStyles.mentionPill}
               pill={pillStyles.imagePill}
             />
             <Text style={skillStyles.dictationPreview}>{shown.slice(beforeEnd, heardTo)}</Text>
@@ -124,14 +173,18 @@ export function MobileNativeChatComposerFieldCopy({
               from={heardTo}
               to={shown.length}
               markers={markers}
+              mentions={mentions}
+              mentionPill={pillStyles.mentionPill}
               pill={pillStyles.imagePill}
             />
           </>
         ) : (
           <TokenText
-            text={value}
+            text={shown}
             skillToken={skillToken}
             markers={markers}
+            mentions={mentions}
+            mentionPill={pillStyles.mentionPill}
             pill={pillStyles.imagePill}
           />
         )}
@@ -166,6 +219,13 @@ const pillStylesSheet = themedStyleSheet((colors) => ({
     borderRadius: radii.pill,
     borderWidth: 1,
     color: colors.textMuted,
+    overflow: 'hidden'
+  },
+  mentionPill: {
+    backgroundColor: colors.skillTokenSurface,
+    borderRadius: radii.pill,
+    color: colors.skillToken,
+    fontWeight: '500',
     overflow: 'hidden'
   }
 }))

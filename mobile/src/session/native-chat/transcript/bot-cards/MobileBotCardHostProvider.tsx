@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { useFocusEffect } from 'expo-router'
 import {
@@ -38,6 +39,7 @@ export function MobileBotCardHostProvider({
   children: ReactNode
 }): React.JSX.Element {
   const t = useMobileTranslation()
+  const queryClient = useQueryClient()
   const server = useContext(WorkspaceServerContext)
   const [editing, setEditing] = useState<MobileBotCardOfferEdit | null>(null)
   const openMobileSession = useOpenMobileSession()
@@ -91,7 +93,7 @@ export function MobileBotCardHostProvider({
           onClose={() => setEditing(null)}
           onCreated={(bot) => {
             setEditing(null)
-            publishHostBot(host.hostKey, bot)
+            publishHostBot(host.hostKey, bot, queryClient)
           }}
         />
       ) : null}

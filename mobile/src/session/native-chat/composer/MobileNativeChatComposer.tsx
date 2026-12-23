@@ -194,24 +194,22 @@ export function MobileNativeChatComposer({
   // An attachment alone is a valid send (desktop parity), so it rides even with no text.
   const canSend =
     (value.trim().length > 0 || attachmentCount > 0) &&
-    !disabled &&
-    !sendDisabled &&
-    !sending &&
-    !isAttaching &&
-    !filesUploading &&
-    !sessionOptionDispatching
+    !(
+      disabled ||
+      sendDisabled ||
+      sending ||
+      isAttaching ||
+      filesUploading ||
+      sessionOptionDispatching
+    )
 
   const handleSend = async (
     intent?: MobileNativeChatSendIntent,
     keepFocus = false
   ): Promise<void> => {
-    if (
-      !canSend ||
-      delivery.inFlight() ||
-      // Before goal mode too, so an Mio command never becomes an objective.
-      mio.consume(value) ||
-      goal.consumeBareGoal(value, () => onChangeText(''))
-    ) {
+    // Before goal mode too, so an Mio command never becomes an objective.
+    const consumed = mio.consume(value) || goal.consumeBareGoal(value, () => onChangeText(''))
+    if (!canSend || delivery.inFlight() || consumed) {
       return
     }
     // Raw, not trimmed: the send seam owns the wire trim, and a rejection has
@@ -256,7 +254,7 @@ export function MobileNativeChatComposer({
     !editSession &&
     !focused &&
     value === '' &&
-    attachmentCount === 0 &&
+    noAttachments &&
     !isAttaching &&
     !micLive &&
     !dictationFailed &&
@@ -295,6 +293,7 @@ export function MobileNativeChatComposer({
               <MobileNativeChatComposerField
                 ref={fieldRef}
                 value={menu.display.text}
+                mentionDisplay={menu.display}
                 skillToken={menu.skillToken}
                 onChangeText={menu.onFieldChange}
                 onKeyboardSubmit={() => {

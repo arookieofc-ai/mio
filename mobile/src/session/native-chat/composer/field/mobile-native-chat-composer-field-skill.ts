@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import type { TextInputProps, TextInputInstance } from 'react-native'
 import { themedStyleSheet } from '../../../../theme/themed-styles'
+import type { BotMentionDisplay } from '../menus/mobile-native-chat-bot-mention-display'
 
 export type MobileNativeChatComposerFieldProps = Omit<
   TextInputProps,
@@ -12,9 +13,16 @@ export type MobileNativeChatComposerFieldProps = Omit<
   /** The page's DOM paste event; native fields have none. */
   onWebPaste?: (event: ClipboardEvent) => void
   // Dictation heard so far, shown between the draft's halves without becoming part of its value.
-  dictationPreview?: { before: string; text: string; after: string } | null
+  dictationPreview?: {
+    before: string
+    text: string
+    after: string
+    mentionSpans?: readonly BotMentionSpan[]
+  } | null
   /** Attached photos; each `[Image #N]` naming one draws as a pill in the field copy. */
   imageCount?: number
+  /** The host's bots, whose current name and picture a picked bot's pill shows. */
+  mentionDisplay?: BotMentionDisplay
   ref?: RefObject<TextInputInstance | null>
 }
 

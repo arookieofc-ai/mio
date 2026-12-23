@@ -118,6 +118,7 @@ export function useMobileBotGroupEditor(controller: HostScreenController): Mobil
           group={editing === 'new' ? undefined : editing}
           bots={bots}
           client={client}
+          pairedHostId={controller.hostId}
           hostName={controller.state.hostName}
           onClose={() => setEditing(null)}
           onSaved={(group) => {

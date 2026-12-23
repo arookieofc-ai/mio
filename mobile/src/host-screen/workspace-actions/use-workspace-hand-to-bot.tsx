@@ -163,6 +163,7 @@ export function useWorkspaceHandToBot(args: {
           rows={state.worktrees}
           listing={handBots}
           client={client}
+          pairedHostId={controller.hostId}
           seed={seed}
           onBusy={setBusy}
           onNewBot={(goal) => closeMenuThen(() => setNewBotFor({ row, goal }))}

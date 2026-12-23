@@ -13,9 +13,9 @@ function signalOf(query: Query): HostQuerySignal | undefined {
   return query.meta?.signal as HostQuerySignal | undefined
 }
 
-function targetOf(query: Query): HostQueryKey[3] {
+function keyOf(query: Query): HostQueryKey {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: signalledQueries scans only host-scoped keys, which hostQueryKey builds.
-  return (query.queryKey as HostQueryKey)[3]
+  return query.queryKey as HostQueryKey
 }
 
 // What to do once a read already out settles: read again, or only mark the answer stale.
@@ -184,9 +184,13 @@ function startHostEventRouter(
       return
     }
     const signalled: HostSignalEvent = event
-    const named = (signal: HostQuerySignal, query: Query): boolean =>
-      signal.events.includes(signalled.type) &&
-      (signal.matches?.(signalled, targetOf(query)) ?? true)
+    const named = (signal: HostQuerySignal, query: Query): boolean => {
+      const key = keyOf(query)
+      return (
+        signal.events.includes(signalled.type) &&
+        (signal.matches?.(signalled, key[3], key, client) ?? true)
+      )
+    }
     for (const query of signalledQueries(named)) {
       onChange(query)
     }

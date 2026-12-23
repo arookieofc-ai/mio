@@ -61,4 +61,22 @@ describe('bot mentions in the phone field', () => {
       caret: null
     })
   })
+
+  it('keeps host provenance separate for same-named bots and preserves the raw tokens', () => {
+    const remote =
+      '[Bot: Nora](bot:b1@alpha) [Bot: Nora](bot:b1@client:install-2) [Bot: Nora](bot:b1)'
+    const display = botMentionDisplay(remote)
+    expect(display.text).toBe('@Nora @Nora @Nora')
+    expect(
+      display.spans.map(({ id, name, server, client }) => ({ id, name, server, client }))
+    ).toEqual([
+      { id: 'b1', name: 'Nora', server: 'alpha', client: undefined },
+      { id: 'b1', name: 'Nora', server: undefined, client: 'install-2' },
+      { id: 'b1', name: 'Nora', server: undefined, client: undefined }
+    ])
+    expect(draftAfterFieldEdit(remote, display, '@Nora x @Nora @Nora', at(5))).toEqual({
+      draft: `[Bot: Nora](bot:b1@alpha) x ${'[Bot: Nora](bot:b1@client:install-2) [Bot: Nora](bot:b1)'}`,
+      caret: null
+    })
+  })
 })
