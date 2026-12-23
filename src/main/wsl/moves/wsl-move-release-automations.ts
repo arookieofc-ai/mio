@@ -19,8 +19,55 @@ import {
 import type { HostRequest } from './wsl-move-destination'
 
 const runsReply = lazyZodSchema(() =>
-  z.object({ runs: z.array(z.object({ status: z.enum(AUTOMATION_RUN_STATUSES) })) })
+  z.object({
+    runs: z.array(
+      z.object({
+        automationId: z.string().min(1),
+        status: z.enum(AUTOMATION_RUN_STATUSES)
+      })
+    ),
+    nextCursor: z.string().min(1).nullable().optional()
+  })
 )
+
+const AUTOMATION_RUNS_PAGE_LIMIT = 100
+const MAX_AUTOMATION_RUN_PAGES = 1_000
+
+async function runsStopped(
+  request: HostRequest,
+  ids: ReadonlySet<string>,
+  automationId?: string
+): Promise<boolean> {
+  const cursors = new Set<string>()
+  let cursor: string | undefined
+  for (let pageNumber = 0; pageNumber < MAX_AUTOMATION_RUN_PAGES; pageNumber++) {
+    const page = runsReply.parse(
+      await request('automation.runs', {
+        ...(automationId ? { automationId } : {}),
+        preview: true,
+        limit: AUTOMATION_RUNS_PAGE_LIMIT,
+        ...(cursor ? { cursor } : {})
+      })
+    )
+    for (const run of page.runs) {
+      if (automationId && run.automationId !== automationId) {
+        throw new Error('wsl_move_automation_history_mismatch')
+      }
+      if (ids.has(run.automationId) && !isFinalAutomationRunStatus(run.status)) {
+        return false
+      }
+    }
+    if (page.nextCursor == null) {
+      return true
+    }
+    if (cursors.has(page.nextCursor) || page.runs.length === 0) {
+      break
+    }
+    cursor = page.nextCursor
+    cursors.add(cursor)
+  }
+  throw new Error('wsl_move_automation_history_incomplete')
+}
 
 function remoteAutomations(
   request: HostRequest
@@ -90,14 +137,20 @@ export async function wslMoveHostRunsStopped(
   request: HostRequest,
   ids: readonly string[]
 ): Promise<boolean> {
-  const host = remoteAutomations(request)
-  const states = await host.read(ids)
-  for (const automationId of ids) {
-    if (states[automationId] === 'deleted') {
-      continue
-    }
-    const { runs } = runsReply.parse(await request('automation.runs', { automationId }))
-    if (states[automationId] || runs.some((run) => !isFinalAutomationRunStatus(run.status))) {
+  if (!ids.length) {
+    return true
+  }
+  const states = await remoteAutomations(request).read(ids)
+  if (ids.some((id) => states[id] === true)) {
+    return false
+  }
+  const selected = new Set(ids)
+  // Scoped history requires a live definition. Check the host census if any were deleted.
+  if (ids.some((id) => states[id] === 'deleted')) {
+    return runsStopped(request, selected)
+  }
+  for (const id of ids) {
+    if (!(await runsStopped(request, selected, id))) {
       return false
     }
   }

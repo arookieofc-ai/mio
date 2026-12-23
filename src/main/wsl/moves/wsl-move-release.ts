@@ -1,6 +1,5 @@
-import { z } from 'zod'
 import type { WslMoveApi } from '../../../shared/desktop-api/api/wsl/wsl-move-api'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { errorMessage } from '../../../shared/errors/error-message'
 import {
   isWslMoveCutoverFinished,
   wslMoveJournalKey,
@@ -17,44 +16,18 @@ import { runWslMoveHostAutomationsExclusive } from '../../persistence/moving-wsl
 import { runWslMoveRetentionPass } from '../../persistence/moving-wsl-projects/cutover-recovery/wsl-move-retention'
 import { wslMoveDesktopRewriteContext } from '../../persistence/moving-wsl-projects/desktop-state/wsl-move-desktop-rewrite'
 import { applyWslMoveSessionFocus } from '../../persistence/moving-wsl-projects/desktop-state/wsl-move-main-rewrite-stores'
-import {
-  wslMoveRewriteScope,
-  type WslMoveRewriteScope
-} from '../../persistence/moving-wsl-projects/desktop-state/wsl-move-rewrite-scope'
+import { wslMoveRewriteScope } from '../../persistence/moving-wsl-projects/desktop-state/wsl-move-rewrite-scope'
 import { wslMoveReleasedSessionFocusPatch } from '../../persistence/moving-wsl-projects/desktop-state/wsl-move-session-seed'
 import type { WslMoveOrchestratorPorts } from '../../persistence/moving-wsl-projects/orchestration/wsl-move-orchestrator-ports'
 import { claimWslMoveUndo } from '../../persistence/moving-wsl-projects/orchestration/wsl-move-running-moves'
-import { isWslDistroRegistered } from '../discovery/wsl-distro-registry-id'
-import type { HostRequest } from './wsl-move-destination'
-import { connectWslMoveHost } from './wsl-move-host'
+import { prepareWslMoveAutomationRelease } from './wsl-move-release-automations'
 import {
-  prepareWslMoveAutomationRelease,
-  wslMoveHostRunsStopped
-} from './wsl-move-release-automations'
-
-const terminalList = lazyZodSchema(() =>
-  z.object({
-    terminals: z.array(z.object({ worktreeId: z.string().min(1) })),
-    totalCount: z.number().int().nonnegative(),
-    truncated: z.boolean()
-  })
-)
-
-async function hostTerminalsStopped(request: HostRequest, scope: WslMoveRewriteScope) {
-  const { terminals, totalCount, truncated } = terminalList.parse(
-    await request('terminal.list', {
-      requireFreshPtyLiveness: true,
-      includePreview: false,
-      includeVisualLayouts: false,
-      limit: 10000
-    })
-  )
-  return (
-    !truncated &&
-    totalCount === terminals.length &&
-    terminals.every((row) => !scope.inScope(row.worktreeId))
-  )
-}
+  defaultHostPorts,
+  releaseHost,
+  WslMoveHostUnavailableError,
+  wslMoveHostActivityStopped,
+  type WslMoveReleaseHostPorts
+} from './wsl-move-release-host'
 
 function projectIds(move: Readonly<WslMoveCutover>) {
   const { scopeRepoIds, scopeFolderWorkspaceIds } = move.manifest.source
@@ -87,49 +60,21 @@ function retainedHere(store: Store, move: Readonly<WslMoveCutover>) {
   return repoIds.every((id) => repos.has(id)) && folderWorkspaceIds.every((id) => folders.has(id))
 }
 
-async function releaseHost(
-  userDataPath: string,
-  move: Readonly<WslMoveCutover>
-): Promise<HostRequest | null> {
-  const { distro, distroGuid } = move.manifest.source
-  const registered = await isWslDistroRegistered(distro, distroGuid)
-  if (registered === false) {
-    return null
-  }
-  if (!registered || !distroGuid) {
-    throw new Error('wsl_move_distro_identity_unverified')
-  }
-  const host = await connectWslMoveHost(userDataPath, distro, 'automatic')
-  if (
-    !host ||
-    host.distroGuid !== distroGuid ||
-    host.environmentId !== move.destinationEnvironmentId
-  ) {
-    throw new Error('wsl_move_host_identity_unverified')
-  }
-  const holding = await host.readHolding()
-  const { repoIds, folderWorkspaceIds } = projectIds(move)
-  if (
-    !repoIds.every((id) => holding.repoIds.includes(id)) ||
-    !folderWorkspaceIds.every((id) => holding.folderWorkspaceIds.includes(id))
-  ) {
-    throw new Error('wsl_move_host_holding_changed')
-  }
-  return host.request
-}
-
 export function createWslMoveRelease({
   store,
   userDataPath,
-  ready
+  ready,
+  host: hostPorts
 }: {
   store: Store
   userDataPath: string
   ready: () => boolean
+  host?: Partial<WslMoveReleaseHostPorts>
 }): {
   useProjectHereAgain: WslMoveApi['useProjectHereAgain']
   releaseFinishedMove: WslMoveOrchestratorPorts['releaseFinishedMove']
 } {
+  const ports = { ...defaultHostPorts, ...hostPorts }
   const head = (distro: string) =>
     listWslMoveCutoverChain(userDataPath, wslMoveJournalKey(distro)).at(-1)
 
@@ -156,39 +101,79 @@ export function createWslMoveRelease({
     if (!retainedHere(store, latest)) {
       return { released: false, reason: 'failed', detail: 'wsl_move_source_not_retained' }
     }
-    const request = await releaseHost(userDataPath, latest)
-    const ids = (latest.manifest.payload.dormantState?.automations ?? []).map((row) => row.id)
+    const bindingHolds = () => {
+      const current = head(distro)
+      return (
+        ready() &&
+        current?.migrationId === latest.migrationId &&
+        current.manifestSha256 === latest.manifestSha256 &&
+        retainedHere(store, latest)
+      )
+    }
+    const request = await releaseHost(userDataPath, latest, ports)
+    const ids = [
+      ...new Set((latest.manifest.payload.dormantState?.automations ?? []).map((row) => row.id))
+    ]
     const stopped = await prepareWslMoveAutomationRelease(store, userDataPath, latest, ids, request)
     if (stopped.outcome !== 'stopped') {
-      return {
-        released: false,
-        reason: stopped.outcome === 'failed' ? 'failed' : 'host-unreachable'
+      if (stopped.outcome === 'failed') {
+        return { released: false, reason: 'failed', detail: 'host-automations' }
+      }
+      if (stopped.outcome === 'removal-pending') {
+        return { released: false, reason: 'failed', detail: 'host-removal-pending' }
+      }
+      return { released: false, reason: 'host-unreachable', detail: 'host-automations' }
+    }
+    const hostActivityStopped = () => wslMoveHostActivityStopped(request, ids, scope)
+
+    const rollback = async (revert: (() => Promise<void>) | undefined) => {
+      const errors: unknown[] = []
+      try {
+        await revert?.()
+      } catch (error) {
+        errors.push(error)
+      }
+      try {
+        await stopped.restore()
+      } catch (error) {
+        errors.push(error)
+      }
+      if (errors.length > 0) {
+        throw errors[0]
       }
     }
     let revert: (() => Promise<void>) | undefined
     let committed = false
     try {
-      if (
-        request &&
-        (!(await wslMoveHostRunsStopped(request, ids)) ||
-          !(await hostTerminalsStopped(request, scope)))
-      ) {
+      if (!bindingHolds()) {
+        return { released: false, reason: 'failed', detail: 'wsl_move_release_binding_changed' }
+      }
+      if (!(await hostActivityStopped())) {
         return { released: false, reason: 'host-still-running' }
       }
       revert = await stopped.applyHere()
-      if (
-        !ready() ||
-        head(distro)?.migrationId !== latest.migrationId ||
-        !retainedHere(store, latest)
-      ) {
-        return { released: false, reason: 'failed' }
+      if (!bindingHolds()) {
+        return {
+          released: false,
+          reason: 'failed',
+          detail: 'wsl_move_release_binding_changed'
+        }
+      }
+      if (!(await hostActivityStopped())) {
+        return { released: false, reason: 'host-still-running' }
+      }
+      if (!bindingHolds()) {
+        return {
+          released: false,
+          reason: 'failed',
+          detail: 'wsl_move_release_binding_changed'
+        }
       }
       removeCommittedWslMoveCutover(userDataPath, latest.migrationId)
       committed = true
     } finally {
       if (!committed) {
-        await revert?.()
-        await stopped.restore()
+        await rollback(revert)
       }
     }
     try {
@@ -223,7 +208,11 @@ export function createWslMoveRelease({
       }
     } catch (error) {
       console.warn('[wsl-move] Refused release', error)
-      return { released: false, reason: 'host-unreachable' }
+      if (error instanceof WslMoveHostUnavailableError) {
+        return { released: false, reason: 'host-unreachable', detail: error.detail }
+      }
+      const detail = errorMessage(error) || 'wsl_move_release_failed'
+      return { released: false, reason: 'failed', detail }
     }
   }
   return {
