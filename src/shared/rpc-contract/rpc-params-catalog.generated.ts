@@ -429,6 +429,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.chat.reset': Schema35.BotChatReset,
   'bots.chatTree': Schema35.BotChatTreeRead,
   'bots.chats': Schema35.BotChats,
+  'bots.chats.close': Schema35.BotChatsClose,
   'bots.chats.own': Schema35.BotChatsOwn,
   'bots.chats.search': Schema35.BotChatSearch,
   'bots.chats.seen': Schema35.BotChatsSeen,
