@@ -119,7 +119,7 @@ export class UsageLimitAccountHolds {
         movedTo = savedMove ? home : movedTo
         relaunchedOn = hit?.relaunched ? home : null
         const path = agentSessionAccountHomePath(home)
-        if (read && home && path) {
+        if (read && home && (path || savedMove)) {
           const key = JSON.stringify([binding.witness, record.provider, path])
           let reading = this.readings.get(key)
           if (!reading) {
@@ -171,6 +171,10 @@ export class UsageLimitAccountHolds {
       now,
       limited.turnEndedAt
     )
+  }
+
+  waitForMovedAccount(id: string): Promise<void> | undefined {
+    return this.scopes.get(id)?.account?.waitForResetReading?.()
   }
 
   /** What the chat's attribution was computed under; a send binds to this. */

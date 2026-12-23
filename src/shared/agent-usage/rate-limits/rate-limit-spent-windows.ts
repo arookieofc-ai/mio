@@ -11,6 +11,25 @@ function overageCarriesTurns(extra: ExtraUsageBalance | null | undefined): boole
   return extra.spentPercent !== null ? extra.spentPercent < 100 : (extra.balance ?? 0) > 0
 }
 
+/** A pre-reset reading cannot establish room on the selected account after its window rolls over. */
+export function spentWindowResetSinceReading(limits: ProviderRateLimits, now: number): boolean {
+  if (overageCarriesTurns(limits.extraUsage)) {
+    return false
+  }
+  const windows =
+    limits.provider === 'antigravity'
+      ? (limits.buckets ?? [])
+      : [limits.session, limits.weekly, limits.monthly, limits.fableWeekly]
+  return windows.some(
+    (window) =>
+      window != null &&
+      window.usedPercent >= 100 &&
+      window.resetsAt !== null &&
+      limits.updatedAt < window.resetsAt &&
+      window.resetsAt <= now
+  )
+}
+
 /** When the account's spent windows all reset: undefined when none blocks every model, null when
  *  one does but its reset is unknown. Model-only windows (Fable, buckets) never block all turns.
  *  With `coveringAt`, only a window known to have begun by then counts. */
