@@ -144,6 +144,7 @@ export function Prose({
           }
           growing={revealing}
           streaming={growing || revealing}
+          fadeWords
           renderVisual={renderVisual}
           tone="reply"
           rangeSelectable

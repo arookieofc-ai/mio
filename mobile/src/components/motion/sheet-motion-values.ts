@@ -3,6 +3,15 @@
 
 export { CONTENT_RESIZE_MS, REDUCED_MOTION_FADE_MS, SHEET_CURVE } from './content-resize-motion'
 
+export type MotionCurve = readonly [number, number, number, number]
+
+/** Strong ease-out: entrances, exits, press, menus, toasts, fades. */
+export const EASE_OUT = [0.23, 1, 0.32, 1] as const
+
+export function cubicBezierCss(curve: MotionCurve): string {
+  return `cubic-bezier(${curve.join(', ')})`
+}
+
 /** Content that grows or shrinks inside a sheet eases on the same curve. */
 export const SHEET_HEIGHT_DURATION_MS = 320
 /**
