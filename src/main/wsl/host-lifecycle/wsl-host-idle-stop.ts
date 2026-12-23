@@ -14,6 +14,8 @@ type IdleStop = {
 const idleStopped = new Map<string, IdleStop>()
 const clearedListeners = new Set<(environmentId: string) => void>()
 
+const OLD_MIOD_EXIT_WAIT_MS = 16_000
+
 /** The host's own close said idle stop; that close was an answer, so it is no lost contact. */
 export function noteWslHostIdleStop(environmentId: string): void {
   if (!idleStopped.has(environmentId)) {
@@ -39,6 +41,21 @@ function clearWslHostIdleStop(environmentId: string): void {
       listener(environmentId)
     }
   }
+}
+
+/** Every connect to an idle-stopped host (a wake, Start, a due automation) first lets the old
+ *  miod finish exiting, or it would reach the fenced one. */
+export async function waitForIdleStoppedMiodExit(environmentId: string): Promise<void> {
+  const stop = idleStopped.get(environmentId)
+  if (!stop) {
+    return
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const waited = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, OLD_MIOD_EXIT_WAIT_MS)
+  })
+  await Promise.race([stop.exited.promise, waited])
+  clearTimeout(timer)
 }
 
 /** Single-flight: the first user call boots it; later calls join that wake. */

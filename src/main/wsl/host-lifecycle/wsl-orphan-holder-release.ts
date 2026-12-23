@@ -1,5 +1,12 @@
 /** Which recorded `wsl.exe` holders an Mio launch keeps, and releasing the rest (E11). */
+import { existsSync } from 'node:fs'
 import { readWslHostDeployments } from '../../../shared/remote-runtime/host-store/runtime-environment-registry'
+import {
+  listWslDistroHolderRecordDistros,
+  wslDistroHolderDirectory
+} from '../discovery/wsl-distro-holder-record'
+import { createWslDistroHolder } from '../discovery/wsl-distro-holder'
+import type { WslDistroHolder, WslDistroHolderAdoption } from '../discovery/wsl-distro-holder-types'
 import { sameWslDistro } from './wsl-host-add-admission'
 
 /**
@@ -33,4 +40,30 @@ export function wslHolderKeepPolicy(args: {
       return true
     }
   }
+}
+
+/**
+ * Releases the recorded holders `isWanted` refuses. With no holder ever recorded (every user who
+ * never ran a WSL host) it only checks that one folder exists: no process table, no `wsl.exe`.
+ */
+export async function releaseUnwantedWslHolders(args: {
+  userDataPath: string
+  isWanted: (distro: string) => boolean | Promise<boolean>
+  holder?: () => WslDistroHolder
+}): Promise<WslDistroHolderAdoption[]> {
+  if (!existsSync(wslDistroHolderDirectory(args.userDataPath))) {
+    return []
+  }
+  const distros = await listWslDistroHolderRecordDistros(args.userDataPath)
+  let holder: WslDistroHolder | undefined
+  const outcomes = await Promise.all(
+    distros.map(async (distro) => {
+      if (await args.isWanted(distro)) {
+        return undefined
+      }
+      holder ??= args.holder?.() ?? createWslDistroHolder({ userDataPath: args.userDataPath })
+      return { distro, state: await holder.release(distro) }
+    })
+  )
+  return outcomes.filter((outcome): outcome is WslDistroHolderAdoption => outcome !== undefined)
 }

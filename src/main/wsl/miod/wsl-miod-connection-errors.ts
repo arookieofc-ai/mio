@@ -1,4 +1,7 @@
+import type { WslRunningDistrosRead } from '../discovery/wsl-background-distro-gate'
+import { wslDistroHolderKey } from '../discovery/wsl-distro-holder-record'
 import type { WslMiodLaunch } from './wsl-miod-launch-contract'
+import { confirmsRunning } from './wsl-miod-liveness-evidence'
 
 type WslMiodDeferredLaunch = Extract<WslMiodLaunch, { outcome: 'deferred' }>
 
@@ -34,6 +37,13 @@ export class WslDistroUnverifiableConnectError extends Error {
     super(`WSL didn’t answer whether ${distro} is running, so Mio didn’t start anything there yet.`)
     this.name = 'WslDistroUnverifiableConnectError'
   }
+}
+
+export function requireConfirmedRunning(running: WslRunningDistrosRead, distro: string): boolean {
+  if (running.status !== 'confirmed') {
+    throw new WslDistroUnverifiableConnectError(distro)
+  }
+  return confirmsRunning(running, wslDistroHolderKey(distro))
 }
 
 export class WslMiodConnectionSupersededError extends Error {
