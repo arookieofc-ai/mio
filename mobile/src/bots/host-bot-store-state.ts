@@ -7,7 +7,7 @@ import {
 import type { BotRowStatus } from '../../../src/shared/bots/bot-row-status'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
 import type { PhoneBot } from './host-bots-operations'
-import { once, type HostBotsEntry, type PendingHostBotRead } from './host-bot-store-types'
+import type { HostBotsEntry, PendingHostBotRead } from './host-bot-store-types'
 
 type BotAvatarReference = Pick<PhoneBot, 'name' | 'avatar'>
 type HostBotIndex = SameHostBotIndex<PhoneBot>
@@ -39,23 +39,70 @@ const subscribeToNothing = () => () => {}
 const keyWatchers = new Map<string, number>()
 const pendingEvict = new Set<string>()
 let allWatchers = 0
-const flushPending = (key: string) => {
-  const ok = !allWatchers && !keyWatchers.get(key) && pendingEvict.delete(key)
-  void (ok && entries.delete(key) && notifyBots(key))
+function flushPending(key: string): void {
+  if (pendingEvict.has(key)) {
+    evictUnwatchedHostBots(key)
+  }
 }
-const bumpKey = (key: string, delta: number, next = (keyWatchers.get(key) ?? 0) + delta) =>
-  void (next > 0 ? keyWatchers.set(key, next) : (keyWatchers.delete(key), flushPending(key)))
-const dropAll = () => void (--allWatchers === 0 && [...pendingEvict].forEach(flushPending))
-const subAllBots = (listener: () => void) => {
-  const off = ((allWatchers += 1), subscribeHostBots(listener))
-  return once(() => (off(), dropAll()))
+
+export function watchHostBots(
+  key: string,
+  subscribeToStore: (listener: () => void) => () => void,
+  listener: () => void
+): () => void {
+  keyWatchers.set(key, (keyWatchers.get(key) ?? 0) + 1)
+  const unsubscribe = subscribeToStore(listener)
+  let watching = true
+  return () => {
+    if (!watching) {
+      return
+    }
+    watching = false
+    unsubscribe()
+    const remaining = (keyWatchers.get(key) ?? 1) - 1
+    if (remaining > 0) {
+      keyWatchers.set(key, remaining)
+    } else {
+      keyWatchers.delete(key)
+      flushPending(key)
+    }
+  }
 }
-export { bumpKey, subscribe, subscribeToNothing, subAllBots }
+
+export function subAllBots(listener: () => void): () => void {
+  allWatchers++
+  const unsubscribe = subscribeHostBots(listener)
+  let watching = true
+  return () => {
+    if (!watching) {
+      return
+    }
+    watching = false
+    unsubscribe()
+    if (--allWatchers === 0) {
+      pendingEvict.forEach(flushPending)
+    }
+  }
+}
+
+export { subscribe, subscribeToNothing }
+
 export const cancelPendingHostBotsEviction = (key: string): boolean => pendingEvict.delete(key)
-export const evictUnwatchedHostBots = (key: string): boolean =>
-  allWatchers > 0 || keyWatchers.get(key)
-    ? (void (entries.has(key) && pendingEvict.add(key)), false)
-    : (pendingEvict.delete(key), entries.delete(key) ? (notifyBots(key), true) : false)
+
+export function evictUnwatchedHostBots(key: string): boolean {
+  if (allWatchers > 0 || keyWatchers.has(key)) {
+    if (entries.has(key)) {
+      pendingEvict.add(key)
+    }
+    return false
+  }
+  pendingEvict.delete(key)
+  if (!entries.delete(key)) {
+    return false
+  }
+  notifyBots(key)
+  return true
+}
 
 const emptyCatalog: ReadonlyMap<string, readonly PhoneBot[]> = new Map()
 let snapshotVersion = 0
@@ -68,6 +115,7 @@ export function forgetHostBots(pairedHostId: string): void {
   for (const store of [pendingHostBotReads, entries]) {
     for (const key of store.keys()) {
       if (key === pairedHostId || key.startsWith(prefix)) {
+        pendingEvict.delete(key)
         store.delete(key)
       }
     }
@@ -127,8 +175,13 @@ export function subscribeHostBots(
   listener: (changedKey?: string) => void,
   key?: string
 ): () => void {
-  void (botsListeners.add(listener), key && bumpKey(key, 1))
-  return once(() => (botsListeners.delete(listener), void (key && bumpKey(key, -1))))
+  if (key !== undefined) {
+    return watchHostBots(key, subscribeHostBots, listener)
+  }
+  botsListeners.add(listener)
+  return () => {
+    botsListeners.delete(listener)
+  }
 }
 
 export const getHostBotsVersion = (): number => botsVersion

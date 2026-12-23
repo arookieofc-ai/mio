@@ -12,10 +12,7 @@ import {
 import type { BotChatRow } from '../../../../../../src/shared/bots/bot-chat-row'
 import { botHostKey } from '../../../../../../src/shared/bots/bot-host-key'
 import { botMentionOffersChat } from '../../../../../../src/shared/bots/bot-mention-context'
-import {
-  createScopedBotLookup,
-  orderActiveHostMentionBots
-} from '../../../../../../src/shared/bots/bot-mention-targets'
+import { orderActiveHostMentionBots } from '../../../../../../src/shared/bots/bot-mention-targets'
 import { botTemplateText } from '../../../../../../src/shared/bots/bot-template-text'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { useListedHostBots } from '../../../../bots/host-bot-store'
@@ -80,8 +77,6 @@ export type MentionBots = {
   readChats: (botKey: string) => void
   /** `@` opened or closed: only an open menu requests the list and purposes. */
   opened: (open: boolean) => void
-  /** O(1) scoped lookup for mention pills by `(id, server?, client?)`. */
-  findPillBot?: (id: string, server?: string, client?: string) => MentionBot | undefined
 }
 
 const EMPTY_READS: ReadonlyMap<string, MentionBotChats> = new Map()
@@ -187,7 +182,9 @@ export function useMobileNativeChatMentionBots(
       }
     }
     void mobileMentionReadLimiter.run(run, { priority: true, wanted: () => wanted })
-    return () => void (wanted = false)
+    return () => {
+      wanted = false
+    }
   }, [open, listsBots, listed, client, hostKey, pairedHostId, executionHost, queryClient])
   const remote = useMobileCrossHostMentions({
     open: open && listsBots,
@@ -199,14 +196,9 @@ export function useMobileNativeChatMentionBots(
     t
   })
   const bots = useMemo(
-    () => (remote.bots.length ? [...localBots, ...remote.bots] : localBots),
-    [localBots, remote.bots]
+    () => (remote.length ? [...localBots, ...remote] : localBots),
+    [localBots, remote]
   )
-  const findPillBot = useMemo(
-    () => createScopedBotLookup(new Map(localBots.map((bot) => [bot.id, bot])), remote.slices),
-    [localBots, remote.slices]
-  )
-
   const readChats = useCallback(
     (botKey: string) => {
       if (!client || !hostKey) {
@@ -254,11 +246,10 @@ export function useMobileNativeChatMentionBots(
             chatPicks,
             chats: (botKey: string) => reads.get(readKey(callerSessionId, botKey)),
             readChats,
-            opened: setOpen,
-            findPillBot
+            opened: setOpen
           }
         : undefined,
-    [listsBots, bots, chatPicks, reads, readChats, callerSessionId, findPillBot]
+    [listsBots, bots, chatPicks, reads, readChats, callerSessionId]
   )
 }
 

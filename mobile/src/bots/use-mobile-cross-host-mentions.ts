@@ -1,27 +1,37 @@
-// Live-only mobile cross-host `@` mention discovery: 4-slot limiter, geometric batcher, per-host cache.
 import { useEffect, useRef, useState } from 'react'
 import {
-  LOCAL_EXECUTION_HOST_ID as L,
+  LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../src/shared/execution-host/execution-host'
 import { botMentionServer } from '../../../src/shared/bots/bot-mention-targets'
 import { createColdBatchCoalescer } from '../../../src/shared/bots/paired-host-read-limiter'
+import { MOBILE_RELAY_HOSTS_CHANGED_EVENT_RUNTIME_CAPABILITY } from '../../../src/shared/remote-runtime/relay/mobile-desktop-relay-contract'
 import { useOptionalHostProtocolGates } from '../components/host-connection/host-protocol-gates-context'
-import { subscribeHostListLoadRevision as subListRev } from '../host-catalog/host-list-load-sharing'
+import { subscribeHostListLoadRevision } from '../host-catalog/host-list-load-sharing'
 import type { Translate } from '../i18n/mobile-i18n'
 import { readViewBase } from '../query/host-read-client'
 import { connectionHostStatus } from '../query/host-status-query'
+import type { MentionBot } from '../session/native-chat/composer/menus/use-mobile-native-chat-mention-bots'
 import { useOptionalRpcClientContext } from '../transport/connection/rpc-client-context-contract'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { relaysToServers } from '../worktree/execution-hosts/execution-host-scoped-rpc-client'
-import { relayHostsFeed, type RelayHostsFeed } from '../worktree/execution-hosts/relay-hosts-feed'
+import { relayHostsFeed } from '../worktree/execution-hosts/relay-hosts-feed'
 import { subscribeHostBots } from './host-bot-store'
 import { botClientId } from './host-bots-read'
-import * as h from './mobile-cross-host-purposes'
+import {
+  cachedMentionRows,
+  loadMentionHost,
+  needsMentionRead,
+  retainMentionHosts,
+  type MentionHostRows
+} from './mobile-cross-host-purposes'
+import { discoverMentionHosts } from './mobile-mention-host-discovery'
 import type { HostTarget } from './paired-server-host-query'
 
-type Feed = RelayHostsFeed | null
-export function useMobileCrossHostMentions(p: {
+const noBots: readonly MentionBot[] = []
+const noCapabilities: readonly string[] = []
+
+type MentionScope = {
   open: boolean
   enabled: boolean
   client: RpcClient | null
@@ -29,123 +39,218 @@ export function useMobileCrossHostMentions(p: {
   pairedHostId: string | null
   executionHost?: ExecutionHostId
   t: Translate
-}) {
-  const { open, enabled, client, hostKey, pairedHostId, t, executionHost: exec = L } = p
-  const [rpcCtx, gates] = [useOptionalRpcClientContext(), useOptionalHostProtocolGates()]
-  const ok = enabled && client && hostKey && pairedHostId
-  const scopeKey = ok ? `${pairedHostId}\0${hostKey}\0${botClientId(client)}\0${exec}` : ''
-  const [published, setPublished] = useState(h.EMPTY_CROSS_HOST)
-  const stateRef = useRef<ReturnType<typeof h.emptyScope> | null>(null)
-  const readerRef = useRef<symbol | null>(null)
-  const [refs, reprojRef] = [useRef({ t, gates }), useRef<(() => void) | null>(null)]
-  useEffect(() => void ((refs.current = { t, gates }), reprojRef.current?.()), [t, gates])
+}
+
+export function useMobileCrossHostMentions({
+  open,
+  enabled,
+  client,
+  hostKey,
+  pairedHostId,
+  t,
+  executionHost = LOCAL_EXECUTION_HOST_ID
+}: MentionScope): readonly MentionBot[] {
+  const rpc = useOptionalRpcClientContext()
+  const gates = useOptionalHostProtocolGates()
+  const activeEnvId = botMentionServer(executionHost)
+  const desktop =
+    activeEnvId && client
+      ? (readViewBase(client).requestRoute?.(undefined)?.intermediary ??
+        rpc?.getAllClients().find((peer) => peer.hostId === pairedHostId)?.client ??
+        null)
+      : client
+  const capabilities =
+    (activeEnvId ? undefined : gates?.hostCapabilities) ??
+    (desktop && connectionHostStatus(desktop)?.status.capabilities) ??
+    noCapabilities
+  const activeInstallId = gates?.hostInstallationId ?? null
+  const relay = desktop && relaysToServers(desktop, capabilities) ? desktop : null
+  const scope =
+    enabled && client && hostKey && pairedHostId
+      ? JSON.stringify([
+          hostKey,
+          pairedHostId,
+          botClientId(client),
+          activeInstallId,
+          activeEnvId,
+          !!relay
+        ])
+      : null
+  const [published, setPublished] = useState<{ scope: string; bots: readonly MentionBot[] } | null>(
+    null
+  )
+  const readerRef = useRef<ReturnType<typeof retainMentionHosts> | null>(null)
   useEffect(() => {
-    const clr = () => ((readerRef.current = null), (stateRef.current = null))
-    if (!scopeKey) {
-      return void clr()
-    }
-    const id = (readerRef.current = Symbol())
-    const drop = () => setPublished((p) => (p.scopeKey === scopeKey ? h.EMPTY_CROSS_HOST : p))
-    return (h.crossHostReader(id), () => (clr(), h.crossHostReader(id, null), drop()))
-  }, [scopeKey])
-  useEffect(() => {
-    if (!open || !scopeKey || !client || !hostKey || !pairedHostId) {
+    if (!scope) {
       return
     }
-    const curSt = stateRef.current
-    const st = curSt?.scopeKey === scopeKey ? curSt : (stateRef.current = h.emptyScope(scopeKey))
-    const inter = readViewBase(client).requestRoute?.(undefined)?.intermediary
-    const fb = rpcCtx?.getAllClients().find((e) => e.hostId === pairedHostId)?.client
-    const [env, dk] = [botMentionServer(exec), exec === L ? client : (inter ?? fb ?? null)]
-    let [alive, seq, inFlight] = [true, 0, 0]
-    const [busy, started, dirty] = [new Set<string>(), new Set<string>(), new Set<string>()]
-    const publish = () => {
-      if (!alive) {
-        return
-      }
-      const entries = [...st.byKey.keys()]
-        .map((k) => st.staged.get(k))
-        .filter((e): e is h.StagedHost => Boolean(e?.mentionBots.length))
-      const prev = st.published
-      const same = prev.scopeKey === scopeKey && entries.length === prev.entries.length
-      if (same && entries.every((e, i) => e === prev.entries[i])) {
-        return
-      }
-      const [bots, slices] = [entries.flatMap((e) => e.mentionBots), entries.map((e) => e.slice)]
-      setPublished((st.published = { scopeKey, bots, slices, entries }))
+    const reader = retainMentionHosts()
+    readerRef.current = reader
+    return () => {
+      readerRef.current = null
+      reader.release()
+      setPublished(null)
     }
-    const gT = () => refs.current.t
-    const okS = (s: HostTarget, f = feedOf()) =>
-      h.syncCachedHost(st.staged, s, f, gT(), true).changed
-    const c = createColdBatchCoalescer({ onFlush: publish })
-    const dkCaps = () => (dk ? connectionHostStatus(dk)?.status.capabilities : undefined)
-    const caps = () => refs.current.gates?.hostCapabilities ?? dkCaps() ?? []
-    const feedOf = () =>
-      dk && (env !== null || relaysToServers(dk, caps())) ? relayHostsFeed(dk) : null
-    const reconcile = (srcs: readonly HostTarget[], feed: Feed, run: number, partial = false) => {
-      let imm = false
-      const live = () => alive && seq === run
-      if (partial) {
-        srcs.forEach((s) => st.byKey.set(s.hostKey, s))
-      } else {
-        st.byKey = new Map(srcs.map((s) => [s.hostKey, s]))
-        st.staged.forEach((_v, k) => void (!st.byKey.has(k) && ((imm = true), st.staged.delete(k))))
+  }, [scope])
+
+  useEffect(() => {
+    const reader = readerRef.current
+    if (!reader || !open || !scope || !client || !hostKey || !pairedHostId) {
+      return
+    }
+    const feed = relay ? relayHostsFeed(relay) : null
+    const subscriptions = new Map<string, () => void>()
+    const rows = new Map<string, MentionHostRows>()
+    const pending = new Set<string>()
+    let targets = new Map<string, HostTarget>()
+    let generation = 0
+    let disposed = false
+
+    function publish() {
+      if (disposed || !scope) {
+        return
       }
-      for (const s of srcs) {
-        const r = h.syncCachedHost(st.staged, s, feed, refs.current.t)
-        imm = imm || r.changed
-        if (!r.fetch || started.has(r.jobId)) {
+      const bots = [...targets.keys()].flatMap((key) => rows.get(key)?.rows ?? [])
+      setPublished({ scope, bots })
+    }
+    const batch = createColdBatchCoalescer({ onFlush: publish })
+
+    function update(target: HostTarget) {
+      const key = target.hostKey
+      const previous = rows.get(key)
+      const next = cachedMentionRows(target, feed, t, previous)
+      if (next) {
+        rows.set(key, next)
+      } else {
+        rows.delete(key)
+      }
+      return previous !== next
+    }
+
+    function reconcile(sources: readonly HostTarget[], wanted: () => boolean) {
+      if (!wanted()) {
+        return
+      }
+      targets = new Map(sources.map((target) => [target.hostKey, target]))
+      for (const key of rows.keys()) {
+        if (!targets.has(key)) {
+          rows.delete(key)
+        }
+      }
+      for (const target of sources) {
+        update(target)
+        const key = target.hostKey
+        if (pending.has(key) || !needsMentionRead(target, feed)) {
           continue
         }
-        void (started.add(r.jobId), busy.add(s.hostKey), (inFlight += 1))
-        void h.fetchAndStageHost(st.staged, s, feed, gT, live).then((o) => {
-          if (!live()) {
-            return
-          }
-          void (busy.delete(s.hostKey), (inFlight = Math.max(0, inFlight - 1)))
-          const a = o === 'staged' || o === 'empty'
-          const rep = dirty.delete(s.hostKey) && okS(s, feed)
-          void ((o === 'flush' || rep) && publish())
-          void (a ? c.noteArrival(inFlight, o === 'staged' ? 1 : 0) : !inFlight && c.drain())
-        })
+        pending.add(key)
+        void loadMentionHost(target, feed, wanted)
+          .catch(() => false)
+          .then((loaded) => {
+            if (!wanted()) {
+              return
+            }
+            pending.delete(key)
+            const latest = targets.get(key)
+            if (!loaded || !latest) {
+              rows.delete(key)
+              publish()
+            } else if (update(latest)) {
+              batch.noteArrival(pending.size)
+            }
+            if (!pending.size) {
+              batch.drain()
+            }
+          })
       }
-      void ((imm || (!partial && inFlight === 0)) && publish())
+      publish()
     }
-    const runTopology = async () => {
-      const [run, feed] = [++seq, feedOf()]
-      const wanted = () => alive && seq === run
-      void (busy.clear(), started.clear(), dirty.clear(), (inFlight = 0), c.reset())
-      const allC = rpcCtx?.getAllClients().filter((e) => e.hostId !== pairedHostId) ?? []
-      const up = (id: string) => rpcCtx?.getState(id) === 'connected'
-      const others = allC.map((e) => ({ ...e, connected: up(e.hostId) }))
-      const inst = refs.current.gates?.hostInstallationId ?? null
-      const args = [client, dk, hostKey, pairedHostId, env, inst] as const
-      const ctx = [feed, caps(), others, readerRef.current] as const
-      const onE = (tList: readonly HostTarget[]) => reconcile(tList, feed, run, true)
-      const sources = await h.resolveCrossHostTopology(args, ctx, wanted, onE)
-      void (sources && wanted() && reconcile(sources, feed, run))
+
+    function subscribePeers() {
+      if (!rpc) {
+        return
+      }
+      const ids = new Set(rpc.getAllClients().map((peer) => peer.hostId))
+      for (const [id, unsubscribe] of subscriptions) {
+        if (!ids.has(id)) {
+          unsubscribe()
+          subscriptions.delete(id)
+        }
+      }
+      for (const id of ids) {
+        if (!subscriptions.has(id)) {
+          subscriptions.set(id, rpc.subscribeHostState(id, refresh))
+        }
+      }
     }
-    const ps = new Map<string, () => void>()
-    const syncSubs = (rc = rpcCtx) => {
-      const ids = new Set(rc?.getAllClients().map((e) => e.hostId))
-      ps.forEach((u, id) => void (!ids.has(id) && (u(), ps.delete(id))))
-      ids.forEach((i) => void (rc && !ps.has(i) && ps.set(i, rc.subscribeHostState(i, trigger))))
+
+    function refresh() {
+      if (disposed || !client || !hostKey || !pairedHostId || !reader) {
+        return
+      }
+      const current = ++generation
+      const wanted = () => !disposed && current === generation
+      batch.reset()
+      pending.clear()
+      subscribePeers()
+      void discoverMentionHosts({
+        client,
+        desktop,
+        pairedHostId,
+        hostKey,
+        activeEnvId,
+        activeInstallId,
+        rpc,
+        feed,
+        capabilities,
+        reader,
+        wanted,
+        publish: (sources) => reconcile(sources, wanted)
+      }).catch(() => reconcile([], wanted))
     }
-    const trigger = () => void (alive && (syncSubs(), runTopology()))
-    reprojRef.current = () => void (alive && h.reprojectScope(st, gT()) && publish())
-    const f0 = feedOf()
-    const onBots = (key?: string) => {
-      const s = alive && key ? st.byKey.get(key) : undefined
-      void (s && (busy.has(s.hostKey) ? dirty.add(s.hostKey) : okS(s) && publish()))
+
+    const unsubscribeBots = subscribeHostBots((key) => {
+      if (!key) {
+        refresh()
+        return
+      }
+      const target = targets.get(key)
+      if (target && !pending.has(key) && update(target)) {
+        publish()
+      }
+    })
+    const unsubscribeHosts = rpc?.subscribeAllHosts(refresh)
+    const unsubscribeCatalog = subscribeHostListLoadRevision(refresh)
+    const unsubscribeFeed = feed?.subscribe(
+      refresh,
+      capabilities.includes(MOBILE_RELAY_HOSTS_CHANGED_EVENT_RUNTIME_CAPABILITY)
+    )
+    const unsubscribeDesktop = !rpc ? desktop?.onStateChange(refresh) : undefined
+    refresh()
+    return () => {
+      disposed = true
+      batch.reset()
+      unsubscribeBots()
+      unsubscribeHosts?.()
+      unsubscribeCatalog()
+      unsubscribeFeed?.()
+      unsubscribeDesktop?.()
+      subscriptions.forEach((unsubscribe) => unsubscribe())
     }
-    const unsubs = [
-      ...(f0 && dk ? [h.watchRelayFeed(f0, trigger), dk.onStateChange(trigger)] : []),
-      ...(rpcCtx ? [rpcCtx.subscribeAllHosts(trigger), subListRev(trigger)] : []),
-      subscribeHostBots(onBots),
-      () => ((reprojRef.current = null), ps.forEach((u) => u()), ps.clear())
-    ]
-    void (syncSubs(), runTopology())
-    return () => ((alive = false), (seq += 1), c.reset(), unsubs.forEach((f) => f()))
-  }, [open, scopeKey, client, hostKey, pairedHostId, exec, rpcCtx])
-  return published.scopeKey === scopeKey ? published : h.EMPTY_CROSS_HOST
+  }, [
+    open,
+    scope,
+    client,
+    desktop,
+    hostKey,
+    pairedHostId,
+    activeEnvId,
+    activeInstallId,
+    rpc,
+    relay,
+    capabilities,
+    t
+  ])
+
+  return scope && published?.scope === scope ? published.bots : noBots
 }

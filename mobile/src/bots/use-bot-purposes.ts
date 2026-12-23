@@ -17,8 +17,17 @@ import { botRoster } from './bot-group-operations'
 const NO_PURPOSES: ReadonlyMap<string, string> = new Map()
 const activePurposes = new Map<string, number>()
 const obsKey = (hostId: string, exec: string, id: number) => `${hostId}\0${exec}\0${id}`
-const bumpObs = (key: string, delta: number, next = (activePurposes.get(key) ?? 0) + delta) =>
-  void (next > 0 ? activePurposes.set(key, next) : activePurposes.delete(key))
+function trackPurposeReader(key: string) {
+  activePurposes.set(key, (activePurposes.get(key) ?? 0) + 1)
+  return () => {
+    const remaining = (activePurposes.get(key) ?? 1) - 1
+    if (remaining > 0) {
+      activePurposes.set(key, remaining)
+    } else {
+      activePurposes.delete(key)
+    }
+  }
+}
 export const mobileMentionReadLimiter = createPairedHostReadLimiter()
 
 export async function readHostBotPurposesRaw(
@@ -85,7 +94,7 @@ export function useBotPurposes(
 ): ReadonlyMap<string, string> {
   const enabled = active && client !== null && !!pairedHostId
   const key = enabled ? obsKey(pairedHostId, exec, botClientId(client)) : null
-  useLayoutEffect(() => (key ? (bumpObs(key, 1), () => bumpObs(key, -1)) : undefined), [key])
+  useLayoutEffect(() => (key ? trackPurposeReader(key) : undefined), [key])
   const query = useHostQuery(
     botPurposesQuery,
     { hostId: pairedHostId ?? '', client },

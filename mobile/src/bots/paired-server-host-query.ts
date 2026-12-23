@@ -1,5 +1,5 @@
 // External store for pairing identity (`status.get` -> `pairedServerAsks.servers`) and cross-host source planning.
-import { sha256 } from '@noble/hashes/sha256'
+import { hostPublicKeyFingerprint } from '../transport/encryption/host-public-key-fingerprint'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
@@ -17,7 +17,6 @@ import {
 import * as hsStore from '../../../src/shared/bots/paired-server-host-store'
 import type { MobileRelayHost } from '../../../src/shared/remote-runtime/relay/mobile-relay-hosts-contract'
 import type { HostCatalogEntry } from '../host-catalog/host-profile'
-import { loadHostCatalog } from '../host-catalog/host-store'
 import { readViewBase } from '../query/host-read-client'
 import {
   connectionHostStatus,
@@ -58,113 +57,115 @@ export const mobilePairedServerHostStore = hsStore.createPairedServerHostStore<
   string,
   PairedServerHostMeta
 >()
-export { mobileMentionReadLimiter }
 
-export async function loadPublicHostCatalog(): Promise<
-  ReadonlyMap<string, PublicHostCatalogEntry>
-> {
-  const list = await loadHostCatalog()
-  return new Map(
-    list.map(({ id, name, personalName, lastKnownMachineName, publicKeyB64 }) => [
-      id,
-      { id, name, personalName, lastKnownMachineName, publicKeyB64 }
-    ])
-  )
+function labelOf(id: string, host?: PublicHostCatalogEntry, machineName?: string | null) {
+  return host?.personalName || host?.lastKnownMachineName || machineName || host?.name || id
 }
 
-export function fingerprintPublicKeyB64(b64: string): string | null {
-  try {
-    const bin = b64 ? atob(b64) : ''
-    const d = bin ? sha256(Uint8Array.from(bin, (c) => c.charCodeAt(0))) : null
-    return d
-      ? btoa(String.fromCharCode(...d))
-          .replace(/\+/g, '-')
-          .replace(/\//g, '_')
-          .replace(/=+$/, '')
-      : null
-  } catch {
-    return null
+function intermediaryOf(client: RpcClient, exec: ExecutionHostId) {
+  if (exec !== LOCAL_EXECUTION_HOST_ID) {
+    return readViewBase(client).requestRoute?.(undefined)?.intermediary
   }
 }
 
-const labelOf = (id: string, e?: PublicHostCatalogEntry, m: string | null = null) =>
-  e?.personalName || e?.lastKnownMachineName || m || e?.name || id
-
-const interOf = (c: RpcClient, ex: ExecutionHostId) =>
-  ex === LOCAL_EXECUTION_HOST_ID
-    ? undefined
-    : readViewBase(c).requestRoute?.(undefined)?.intermediary
-
-export const pairedHostEpoch = (c: RpcClient, exec: ExecutionHostId): string => {
-  const inter = interOf(c, exec)
-  const [feed, base] = [inter ? relayHostsFeed(inter) : undefined, hostConnectionEpoch(c)]
-  const r = `${base}|${relayInstall(feed, exec) ?? ''}|${feed?.getServerReturns(exec)?.count ?? 0}`
-  return exec === LOCAL_EXECUTION_HOST_ID ? base : r
+function pairedHostEpoch(client: RpcClient, exec: ExecutionHostId): string {
+  const base = hostConnectionEpoch(client)
+  const desktop = intermediaryOf(client, exec)
+  if (!desktop) {
+    return base
+  }
+  const feed = relayHostsFeed(desktop)
+  return `${base}|${relayInstall(feed, exec) ?? ''}|${feed.getServerReturns(exec)?.count ?? 0}`
 }
 
 type Entry = hsStore.PairedServerHostStoreEntry<PairedServerHostMeta>
 type ValidTarget = Pick<HostTarget, 'rpcClient' | 'exec' | 'installationId'>
 
 export function isPairedSnapshotValid(
-  t: ValidTarget,
-  e: Entry | undefined,
+  target: ValidTarget,
+  entry: Entry | undefined,
   requireEpoch = true
-): e is Entry & { meta: PairedServerHostMeta } {
-  const inst = e?.read.installationId
-  const allowStale = !requireEpoch && (t.exec === LOCAL_EXECUTION_HOST_ID || !!t.installationId)
-  const sameEp = allowStale || e?.meta?.epoch === pairedHostEpoch(t.rpcClient, t.exec)
-  const idOk =
-    (!t.installationId || inst === t.installationId) &&
-    e?.meta?.sourceId === botClientId(t.rpcClient)
-  return Boolean(e?.meta && inst && idOk && sameEp)
+): entry is Entry & { meta: PairedServerHostMeta } {
+  if (!entry?.read.installationId || entry.meta?.sourceId !== botClientId(target.rpcClient)) {
+    return false
+  }
+  if (target.installationId && entry.read.installationId !== target.installationId) {
+    return false
+  }
+  if (!requireEpoch && (target.exec === LOCAL_EXECUTION_HOST_ID || target.installationId)) {
+    return true
+  }
+  return entry.meta.epoch === pairedHostEpoch(target.rpcClient, target.exec)
 }
 
-type ReqTarget = ValidTarget & Pick<HostTarget, 'hostKey'>
-/** Serialized pairing read (`status.get` -> `wanted`/`epoch` -> `pairedServerAsks.servers`, peak 1 RPC). */
-export function requestPairedServerHost(
-  t: ReqTarget,
-  opts?: { fresh?: boolean; wanted?: () => boolean }
-): Promise<void> {
-  const [wanted, ps] = [opts?.wanted, mobilePairedServerHostStore]
-  const inter = interOf(t.rpcClient, t.exec)
-  const caps = inter ? connectionHostStatus(inter)?.status.capabilities : undefined
-  const noEnv = t.rpcClient.carriesRpcEnvelope?.() === false
-  const badR = noEnv || Boolean(inter && caps && !relaysToServers(inter, caps))
-  if (wanted?.() === false || (t.exec !== LOCAL_EXECUTION_HOST_ID && badR)) {
+async function readPairedServers(client: RpcClient) {
+  const reply = await pairedServerAsksServersRead.request(client).catch(() => null)
+  if (!reply) {
+    return null
+  }
+  if (!reply.ok && isMobileMethodUnavailableError(reply.error.code, reply.error.message)) {
+    return []
+  }
+  const result = pairedServerAsksServersRead.interpret(reply)
+  return result.accepted ? result.value.servers : null
+}
+
+export function requestPairedServerHost(target: HostTarget, wanted: () => boolean): Promise<void> {
+  const { rpcClient, exec, hostKey, installationId } = target
+  const desktop = intermediaryOf(rpcClient, exec)
+  const capabilities = desktop && connectionHostStatus(desktop)?.status.capabilities
+  if (
+    exec !== LOCAL_EXECUTION_HOST_ID &&
+    (!desktop ||
+      rpcClient.carriesRpcEnvelope?.() === false ||
+      (capabilities && !relaysToServers(desktop, capabilities)))
+  ) {
     return Promise.resolve()
   }
-  const cur = ps.getEntry(t.hostKey)
-  const oldInst = cur?.read.installationId
-  void (t.installationId && oldInst && oldInst !== t.installationId && ps.deleteEntry(t.hostKey))
-  const fresh = opts?.fresh === true || (cur !== undefined && !isPairedSnapshotValid(t, cur))
-  const ep = () => pairedHostEpoch(t.rpcClient, t.exec)
-  const run = async (isWanted: () => boolean) => {
-    const [epoch, sourceId] = [ep(), botClientId(t.rpcClient)]
-    const rSt = await readHostStatusReply(t.rpcClient).catch(() => null)
-    const st = rSt ? (decodeHostStatusReply(rSt)?.status ?? null) : null
-    const inst = st?.hostDescriptor?.installationId?.trim() || null
-    if (!isWanted() || epoch !== ep() || !st || !inst) {
-      return undefined
-    }
-    const rSrv = await pairedServerAsksServersRead.request(t.rpcClient).catch(() => null)
-    if (!isWanted() || epoch !== ep()) {
-      return undefined
-    }
-    const err = rSrv && !rSrv.ok ? rSrv.error : undefined
-    const unavail = Boolean(err && isMobileMethodUnavailableError(err.code, err.message))
-    const res = rSrv ? pairedServerAsksServersRead.interpret(rSrv) : null
-    const servers = !rSrv ? null : unavail ? [] : res?.accepted ? res.value.servers : null
-    const kept = ps.getEntry(t.hostKey)
-    const okKept = isPairedSnapshotValid(t, kept) && kept.read.installationId === inst
-    const next = servers ?? (okKept ? kept.read.servers : [])
-    const complete = servers !== null && !next.some((e) => e.supported === null)
-    const meta = { machineName: st.machineName ?? null, sourceId, epoch }
-    return { read: { installationId: inst, servers: next }, complete, meta }
+
+  const store = mobilePairedServerHostStore
+  const previous = store.getEntry(hostKey)
+  if (previous && installationId && previous.read.installationId !== installationId) {
+    store.deleteEntry(hostKey)
   }
-  const read = (_k: unknown, w: () => boolean) =>
-    mobileMentionReadLimiter.run(() => run(w), { wanted: w })
-  const flightKey = `${botClientId(t.rpcClient)}\0${ep()}`
-  return ps.request(t.hostKey, read, { fresh, wanted, flightKey })
+  const sourceId = botClientId(rpcClient)
+  const epoch = pairedHostEpoch(rpcClient, exec)
+  const read = async (isWanted: () => boolean) => {
+    const current = () => isWanted() && epoch === pairedHostEpoch(rpcClient, exec)
+    if (!current()) {
+      return undefined
+    }
+    const reply = await readHostStatusReply(rpcClient).catch(() => null)
+    const status = reply && decodeHostStatusReply(reply)?.status
+    const verifiedId = status?.hostDescriptor?.installationId?.trim()
+    if (!current() || !verifiedId || !status) {
+      return undefined
+    }
+    if (installationId && verifiedId !== installationId) {
+      store.deleteEntry(hostKey)
+      return undefined
+    }
+    const servers = await readPairedServers(rpcClient)
+    if (!current()) {
+      return undefined
+    }
+    const cached = store.getEntry(hostKey)
+    const sameHost =
+      isPairedSnapshotValid(target, cached) && cached.read.installationId === verifiedId
+    return {
+      read: {
+        installationId: verifiedId,
+        servers: servers ?? (sameHost ? cached.read.servers : [])
+      },
+      complete: servers !== null && servers.every((server) => server.supported !== null),
+      meta: { machineName: status.machineName ?? null, sourceId, epoch }
+    }
+  }
+  return store.request(
+    hostKey,
+    (_key, isWanted) => mobileMentionReadLimiter.run(() => read(isWanted), { wanted: isWanted }),
+    { wanted, flightKey: `${sourceId}\0${epoch}` }
+  )
 }
 
 export function buildRelayedServerTargets(
@@ -258,7 +259,7 @@ export function resolveMobileCrossHostSources(p: {
     }
   }
   const pubKey = p.catalogById.get(p.pairedHostId)?.publicKeyB64 ?? ''
-  let key = p.activeEnvId ? null : fingerprintPublicKeyB64(pubKey)
+  let key = p.activeEnvId ? null : hostPublicKeyFingerprint(pubKey)
   if (!key && !p.activeEnvId && p.activeInstallId) {
     for (const c of p.pairingTargets) {
       if (c.hostKey === p.hostKey || c.exec !== LOCAL_EXECUTION_HOST_ID) {
@@ -268,7 +269,8 @@ export function resolveMobileCrossHostSources(p: {
         .getAllSnapshot()
         ?.find((s) => s.installationId === p.activeInstallId)
       const envId = m ? botMentionServer(m.hostId) : null
-      if ((key = envId ? pairedServerKeyOf(reads.get(c.hostKey), envId) : null)) {
+      key = envId ? pairedServerKeyOf(reads.get(c.hostKey), envId) : null
+      if (key) {
         break
       }
     }

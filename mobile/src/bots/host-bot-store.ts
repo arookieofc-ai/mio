@@ -2,7 +2,6 @@ import { useCallback, useSyncExternalStore } from 'react'
 import type { BotRowStatus } from '../../../src/shared/bots/bot-row-status'
 import type { PhoneBot } from './host-bots-operations'
 import type { HostBotsEntry } from './host-bot-store-types'
-import { useWatchSub } from './host-bot-store-types'
 import * as state from './host-bot-store-state'
 
 export type { HostBotsEntry, PendingHostBotRead } from './host-bot-store-types'
@@ -26,9 +25,13 @@ export {
   subscribeHostBots
 } from './host-bot-store-state'
 
-const useStoreSub = (key: string | null, sub: (listener: () => void) => () => void) =>
-  useWatchSub(key, state.bumpKey, sub)
-const subscribeBots = (listener: () => void) => state.subscribeHostBots(listener)
+function useStoreSubscription(key: string | null, subscribe: (listener: () => void) => () => void) {
+  return useCallback(
+    (listener: () => void) =>
+      key === null ? state.subscribeToNothing() : state.watchHostBots(key, subscribe, listener),
+    [key, subscribe]
+  )
+}
 
 export function forgetHostBots(pairedHostId: string): void {
   state.forgetHostBots(pairedHostId)
@@ -39,7 +42,7 @@ export function useListedHostBots(
   source?: number
 ): readonly PhoneBot[] | undefined {
   return useSyncExternalStore(
-    useStoreSub(key, subscribeBots),
+    useStoreSubscription(key, state.subscribeHostBots),
     () => (key === null ? undefined : state.readListedHostBotsForSource(key, source)),
     () => undefined
   )
@@ -55,7 +58,7 @@ export function useAllListedHostBots(enabled: boolean): ReadonlyMap<string, read
 
 export function useHostBotsEntry(key: string | null): HostBotsEntry | null {
   return useSyncExternalStore(
-    useStoreSub(key, state.subscribe),
+    useStoreSubscription(key, state.subscribe),
     () => (key ? state.readHostBotsEntry(key) : null),
     () => null
   )
@@ -88,7 +91,7 @@ export function useHostBotStatus(first: string | null, second?: string): BotRowS
   const [botId, hostKey] = second === undefined ? [first ?? '', undefined] : [second, first]
   const subscribeStatus = useCallback(
     (onStoreChange: () => void) => {
-      if (hostKey !== undefined && hostKey === null) {
+      if (hostKey === null) {
         return state.subscribeToNothing()
       }
       const listener = (changedKey?: string) => {
