@@ -12,18 +12,21 @@ import {
 } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
 import type { PersistedUIState } from '../../../../../shared/mio-profiles/persisted-ui-state-types'
 import { isWorkspaceHostScope } from '../../../../../shared/miod-migration/miod-migration-client-state-value-validation'
-import { defineMethod, type RpcContext } from '../../core'
+import { defineMethod, InvalidArgumentError, type RpcContext } from '../../core'
 import { desktopWslMoves } from '../../../../wsl/moves/desktop-wsl-moves'
 import { checkedAgentCliPreference } from '../host-management/agent-cli-update-preference'
 import { keepSessionPicksOnBot } from '../../../../bots/bot-session-option-picks'
 import { assertTeamAllowsBots, botsBlockedByTeam } from '../../../../bots/bot-team-policy'
 import { withoutSendCheckedEffortPicks } from '../../../../native-chat/agent-session-wire/options/send-checked-effort-picks'
 import { isHostOwnPhone } from '../../callers/host-own-phone'
+import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import {
   AgentHookRowUpdate,
   AgentHookRowsQuery,
   NativeChatSessionOptionsMutation,
   PRBotAuthorOverrideUpdate,
+  PortableSettingsUpdate,
+  SettingsFileStatusQuery,
   SettingsUpdate
 } from '../../../../../shared/rpc-contract/client-ui/client-settings-params'
 import {
@@ -256,6 +259,45 @@ export const CLIENT_UI_METHODS = [
     handler: (params, context) => {
       const { id, count } = typeof params === 'string' ? { id: params, count: 1 } : params
       return { ui: uiFmioller(context.runtime.recordFeatureInteraction(id, count), context) }
+    }
+  }),
+  defineMethod({
+    name: 'settings.getFileStatus',
+    permission: 'workspace',
+    params: SettingsFileStatusQuery,
+    // settings.json lives on this computer; a paired client or phone has no file to show.
+    handler: async (params, context) => {
+      if (context.localDesktop !== true) {
+        throw new InvalidArgumentError('settings.json is only available in the Mio desktop app.')
+      }
+      return context.runtime.getClientSettingsFileStatus(params)
+    }
+  }),
+  defineMethod({
+    name: 'settings.getPortable',
+    permission: 'workspace',
+    params: null,
+    // This window's portable preferences live in its localStorage; the file belongs to this computer.
+    handler: (_params, context) => {
+      if (context.localDesktop !== true) {
+        throw new InvalidArgumentError(
+          'Portable settings are only available in the Mio desktop app.'
+        )
+      }
+      return context.runtime.getClientPortableSettings()
+    }
+  }),
+  defineMethod({
+    name: 'settings.updatePortable',
+    permission: 'settings-write',
+    params: PortableSettingsUpdate,
+    handler: (params, context) => {
+      if (context.localDesktop !== true) {
+        throw new InvalidArgumentError(
+          'Portable settings are only available in the Mio desktop app.'
+        )
+      }
+      return context.runtime.updateClientPortableSettings(params.updates as Partial<GlobalSettings>)
     }
   })
 ]

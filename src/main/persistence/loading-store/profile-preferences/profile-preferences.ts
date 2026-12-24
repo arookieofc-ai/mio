@@ -1,4 +1,5 @@
 import { flushProfileSettings, type SettingsFlushOptions } from './settings-flush'
+import { notifySettingsApplied, type SettingsAppliedListener } from './settings-applied-listeners'
 import {
   advanceAgentHookAdmission,
   type BirthProofStore
@@ -49,6 +50,7 @@ type ProfilePreferencesRuntime = Pick<
   | 'writesFrozen'
   | 'protectedSecrets'
   | 'runDurableMutation'
+  | 'settingsAppliedListeners'
   | 'settingsChangeListeners'
   | 'state'
   | 'uiChangeListeners'
@@ -100,13 +102,23 @@ export class ProfilePreferences {
     }
   }
 
+  /** Runs inside every settings write, before its save, and again when a failed save takes it back. */
+  onSettingsApplied(listener: SettingsAppliedListener): () => void {
+    const listeners = this[profilePreferencesContext].runtime.settingsAppliedListeners
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+    }
+  }
+
   updateSettings(
     updates: Partial<GlobalSettings>,
     options: { notifyListeners?: boolean; originWebContentsId?: number } = {}
   ): GlobalSettings {
     const context = this[profilePreferencesContext]
     const operations = getSettingsMutationOperations(this)
-    return updateSettingsOperation(
+    const previous = context.runtime.state.settings
+    updateSettingsOperation(
       {
         ...operations,
         scheduleSave: () => {
@@ -117,6 +129,8 @@ export class ProfilePreferences {
       updates,
       options
     )
+    notifySettingsApplied(context.runtime, previous)
+    return context.runtime.state.settings
   }
 
   updateSettingsAndFlush(

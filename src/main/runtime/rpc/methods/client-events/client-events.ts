@@ -45,6 +45,10 @@ export const CLIENT_EVENT_METHODS = [
             ) {
               return
             }
+            // settings.json is this computer's file; a paired client has no row for it.
+            if (event.type === 'settingsFileStatusChanged' && ctx.localDesktop !== true) {
+              return
+            }
             emit(event)
           },
           { consumesTerminalSideEffects: clientKind !== 'mobile' }

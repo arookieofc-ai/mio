@@ -195,3 +195,13 @@ export const AgentHookRowUpdate = lazyZodSchema(() =>
 export const AgentHookRowsQuery = lazyZodSchema(() =>
   z.object({ agents: z.array(z.string().trim().min(1).max(64)).max(64) }).strict()
 )
+
+/** Desktop-only settings.json row; `create` makes the file so "Edit file" can open it. */
+export const SettingsFileStatusQuery = lazyZodSchema(() =>
+  z.object({ create: z.boolean().optional() }).strict().optional()
+)
+
+/** Desktop-only portable settings, read and written one window at a time. */
+export const PortableSettingsUpdate = lazyZodSchema(() =>
+  z.object({ updates: z.record(z.string(), z.unknown()) }).strict()
+)

@@ -3,6 +3,7 @@ import type { BackendCoreHost } from './core-runtime'
 import type { MiodHandle } from '../miod/serve-startup/miod-start-contract'
 import type { BackendCoreProfileShutdown } from './core-profile-shutdown'
 import { prepareBackendDaemon } from './core-daemon-startup'
+import { startRuntimeSettingsFile } from './settings-file-runtime-activation'
 import { prepareWorktreeRemovalsForStore } from '../workspaces/removal/worktree-removal-records-load'
 import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-lifetime'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
@@ -114,6 +115,9 @@ export async function activateBackendRuntime(
     })
   )
   profileShutdown.store = profileStore
+  profileShutdown.settingsFileStore = profileStore
+  // Apply settings.json before any window or client reads settings; a failure never blocks launch.
+  await timed('settings-file', () => startRuntimeSettingsFile(profileStore, runtimeUserDataPath))
   const { setNetworkProxySettingsSource } =
     await import('../browser/network/execution-routes/browser-network-proxy-settings-source')
   setNetworkProxySettingsSource(() => profileStore.getSettings())
