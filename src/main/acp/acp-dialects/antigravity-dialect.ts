@@ -11,6 +11,10 @@ import { acpPermissionPresentation } from '../requests/acp-timeline-requests'
 import type { ModelInfo, ToolCallUpdate } from '../generated/acp-protocol.generated'
 import type { StructuredAgentListedSelection } from '../../native-chat/agent-session-wire/providers/structured-agent-definition'
 import { pendingAcpResolution, type AcpDialect, type AcpRequestPresentation } from './acp-dialect'
+import {
+  ANTIGRAVITY_VERIFICATION_REQUIRED,
+  isAntigravityVerificationNotice
+} from '../../../shared/agent-accounts/antigravity/antigravity-account-verification'
 import { acpReplyNoticeFailure } from './acp-reply-notice-failure'
 import {
   ANTIGRAVITY_LOST_MODELS_MESSAGE,
@@ -174,11 +178,17 @@ const REBUILD_FAILED = 'Failed to rebuild agent: '
 
 const FAILURE_NOTICE = {
   // Trimmed, so no trailing `\s*` follows `[^\n]*`: that pair backtracks quadratically on spaces.
-  test: (text: string) => TURN_FAILURE_NOTICE.test(text.trim()) || isAntigravityQuotaNotice(text)
+  test: (text: string) =>
+    isAntigravityVerificationNotice(text) ||
+    TURN_FAILURE_NOTICE.test(text.trim()) ||
+    isAntigravityQuotaNotice(text)
 }
 
 // Google's sentence for an API error; a quota notice is a usage limit, reset read as observed.
 function noticeFailure(notice: string, at: number) {
+  if (isAntigravityVerificationNotice(notice)) {
+    return { failureDetail: ANTIGRAVITY_VERIFICATION_REQUIRED }
+  }
   const words = antigravityExecutorErrorWords(notice)
   const quota = antigravityQuotaFailure(notice, at)
   return quota
