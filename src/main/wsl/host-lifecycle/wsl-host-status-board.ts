@@ -1,3 +1,4 @@
+import { clearRuntimeEnvironmentContactLoss } from '../../ipc/runtime-environments/status/runtime-environment-contact-loss'
 import type { WslHostDeploymentRecord } from '../../../shared/remote-runtime/host-store/wsl-host-deployment-store'
 import type { WslHostServiceDependencies } from './wsl-host-connector-contract'
 import { wslDistroHolderKey } from '../discovery/wsl-distro-holder-record'
@@ -84,6 +85,9 @@ export class WslHostStatusBoard {
   }
 
   set(status: WslHostStatus): void {
+    if (status.state === 'ready' && this.get(status.environmentId)?.state !== 'ready') {
+      clearRuntimeEnvironmentContactLoss(status.environmentId)
+    }
     this.statuses.set(status.environmentId, status)
     this.deps.publish(status)
     this.notify()

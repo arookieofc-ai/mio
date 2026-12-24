@@ -15,6 +15,7 @@ import {
 import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStore } from '@/store/index'
 import { LoadingSpinner } from '../../../ui/LoadingSpinner'
 import {
@@ -32,6 +33,8 @@ import {
   wslHostsAvailable
 } from '../../../../runtime/hosts/wsl/use-wsl-hosts-enabled'
 import {
+  isUnansweredRuntimeHostEntry,
+  wslHostStatusForDisplay,
   getWslHostRowDetail,
   getWslHostStatusLabel,
   getWslHostServerFilesMissingLabel,
@@ -110,6 +113,7 @@ export function WslHostsSection({
     : enabled
       ? null
       : getWslHostsTurnedOffLabel(t)
+  const runtimeStatuses = useRuntimeStatusByEnvironmentId()
   const statuses = useAppStore((s) => s.wslHostStatuses)
   const moveRecords = useWslMoveOrchestratorStatus((s) => s.records)
   const [dialogMode, setDialogMode] = useState<AddRemoteHostMode | null>(null)
@@ -195,7 +199,10 @@ export function WslHostsSection({
       {hosts.length > 0 ? (
         <div className="divide-y divide-border rounded-lg border border-border bg-card">
           {hosts.map((environment) => {
-            const status = statuses[environment.id]
+            const status = wslHostStatusForDisplay(
+              statuses[environment.id],
+              isUnansweredRuntimeHostEntry(runtimeStatuses.get(environment.id))
+            )
             const ready = status?.state === 'ready'
             const deferred = unavailableLabel ? null : status?.deferredUpdate
             // Started by an SSH host, not as a WSL host: a restart, not an update, fixes it.

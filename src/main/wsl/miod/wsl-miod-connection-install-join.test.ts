@@ -19,6 +19,7 @@ it('shares the launch refusal and lets an explicit connect install once', async 
         {
           release: async (name) => {
             released.push(name)
+            return 'exited'
           }
         },
         { holder: 'spawned' },
