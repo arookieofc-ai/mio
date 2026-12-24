@@ -7,7 +7,10 @@ import { closeSettingsFile } from '../settings-file/settings-file-startup'
 
 /** Capture acquired profile resources even when activation fails before runtime construction. */
 export class BackendCoreProfileShutdown {
-  store?: Pick<Store, 'flushPendingOrThrowAsync' | 'flushFinalOrThrowAsync' | 'freezeWritesAsync'>
+  store?: Pick<
+    Store,
+    'getSettings' | 'flushPendingOrThrowAsync' | 'flushFinalOrThrowAsync' | 'freezeWritesAsync'
+  >
   paneGrids?: { flushPaneGrids(): Promise<void> | null }
   /** A restart on a daemon that can't repaint trusts a quiet agent's frame only through this. */
   paintLedger?: { saveReattachedPaintLedger(): Promise<void> }

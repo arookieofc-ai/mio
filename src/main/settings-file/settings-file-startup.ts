@@ -1,6 +1,7 @@
 import { withTimeout } from '../../shared/concurrency/promise-timeout-fallback'
 import type { SettingsFileStatus } from '../../shared/settings/settings-file/settings-file-types'
 import type { Store } from '../persistence/loading-store/store'
+import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import { resolveSettingsFilePath } from './settings-file-path'
 import { settingsFileEnabled } from './settings-file-gate'
 import type {
@@ -14,14 +15,15 @@ const WATCH_DELAY_MS = 5_000
 const START_TIMEOUT_MS = 3_000
 const CLOSE_TIMEOUT_MS = 1_000
 
-const services = new WeakMap<object, SettingsFileService>()
+type SettingsFileOwner = Pick<RuntimeStore, 'getSettings'>
+const services = new WeakMap<SettingsFileOwner, SettingsFileService>()
 
-export function settingsFileFor(store: object | null): SettingsFileService | undefined {
+export function settingsFileFor(store: SettingsFileOwner | null): SettingsFileService | undefined {
   return store ? services.get(store) : undefined
 }
 
 /** Writes the last changes before the profile closes; what misses the deadline stays pending. */
-export async function closeSettingsFile(store: object | null): Promise<void> {
+export async function closeSettingsFile(store: SettingsFileOwner | null): Promise<void> {
   const closing = settingsFileFor(store)?.close()
   if (closing) {
     await withTimeout(
@@ -63,7 +65,7 @@ export async function startSettingsFile(
 
 /** Answers after rereading the file, so the caller never sees a stale error. */
 export async function readSettingsFileStatus(
-  store: object | null,
+  store: SettingsFileOwner | null,
   args?: { create?: unknown }
 ): Promise<SettingsFileStatus | null> {
   const service = settingsFileFor(store)
@@ -76,7 +78,7 @@ export async function readSettingsFileStatus(
 
 /** File edits skip settings.update, so their live effects run here. */
 export function onSettingsFileApplied(
-  store: object | null,
+  store: SettingsFileOwner | null,
   apply: (change: Parameters<SettingsFileAppliedListener>[0]) => Promise<void>
 ): (() => void) | undefined {
   return settingsFileFor(store)?.onApplied((change) => {
@@ -87,7 +89,7 @@ export function onSettingsFileApplied(
 }
 
 export function onSettingsFileStatusChanged(
-  store: object | null,
+  store: SettingsFileOwner | null,
   listener: SettingsFileStatusListener
 ): (() => void) | undefined {
   return settingsFileFor(store)?.onStatusChanged(listener)
