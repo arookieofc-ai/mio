@@ -30,7 +30,7 @@ function isEndStreamResponse(response: RuntimeRpcResponse<unknown>): boolean {
     typeof response.result === 'object' &&
     response.result !== null &&
     'type' in response.result &&
-    (response.result as { type?: unknown }).type === 'end'
+    response.result.type === 'end'
   )
 }
 
@@ -73,7 +73,15 @@ export class ReversePeerSubscriptionTable {
     const entry: ActiveReverseSubscription = {
       requestId,
       muxChannel,
-      callbacks: args.callbacks as RemoteRuntimeTransportSubscriptionCallbacks<unknown>,
+      callbacks: {
+        onResponse: (response) => {
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: caller-owned TResult matches the wire payload for this subscription method
+          args.callbacks.onResponse(response as RuntimeRpcResponse<TResult>)
+        },
+        onBinary: args.callbacks.onBinary,
+        onError: args.callbacks.onError,
+        onClose: args.callbacks.onClose
+      },
       closed: false
     }
     const close = (): void => {

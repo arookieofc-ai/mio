@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as z from 'zod'
+import { isNonNullObject as isRecord } from '../../../../shared/validation/is-record'
 import type { MioRuntimeService } from '../../mio-runtime'
 import { RpcDispatcher } from '../dispatcher'
 import { defineMethod, defineStreamingMethod, type RpcRequest } from '../core'
@@ -46,7 +47,7 @@ import {
 } from '../../../../shared/terminal/stream/terminal-stream-protocol'
 
 function createStubRuntime(runtimeId: string, machineName: string): MioRuntimeService {
-  return {
+  const stub = {
     getRuntimeId: () => runtimeId,
     readMachineName: () => machineName,
     getStatus: () => ({
@@ -59,7 +60,9 @@ function createStubRuntime(runtimeId: string, machineName: string): MioRuntimeSe
     onClientDisconnected: () => {},
     configureNotificationDismissalStore: () => {},
     setPairedWorkspaceContextSource: () => {}
-  } as unknown as MioRuntimeService
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stub implements every MioRuntimeService member used by RpcDispatcher in this suite
+  return stub as unknown as MioRuntimeService
 }
 
 async function startTestPeerServer(userDataPath: string, runtime: MioRuntimeService) {
@@ -95,10 +98,21 @@ async function startTestPeerServer(userDataPath: string, runtime: MioRuntimeServ
         }
         return
       }
-      if (!device) {
+      if (
+        !device ||
+        !isRecord(parsed) ||
+        typeof parsed.id !== 'string' ||
+        typeof parsed.method !== 'string'
+      ) {
         return
       }
-      void dispatcher.dispatchStreaming(parsed as RpcRequest, reply, {
+      const rpcRequest: RpcRequest = {
+        ...parsed,
+        id: parsed.id,
+        method: parsed.method,
+        authToken: typeof parsed.authToken === 'string' ? parsed.authToken : ''
+      }
+      void dispatcher.dispatchStreaming(rpcRequest, reply, {
         connectionId: socket.connectionId,
         clientId: device.deviceId,
         pairedDeviceId: device.deviceId,

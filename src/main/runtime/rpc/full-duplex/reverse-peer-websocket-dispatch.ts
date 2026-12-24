@@ -2,6 +2,7 @@ import {
   isReversePeerFrame,
   parseReversePeerResponseFrame
 } from '../../../../shared/remote-runtime/full-duplex/peer-full-duplex-protocol'
+import { isNonNullObject as isRecord } from '../../../../shared/validation/is-record'
 import type { RpcContext, RpcRequest } from '../core'
 import type { AuthenticatedMobileSocket } from '../mobile/mobile-socket-types'
 import type { DeviceEntry } from '../server/pairing/device-entry'
@@ -48,16 +49,24 @@ export function decodeWebSocketRpcRequest(
   if (handleReversePeerWebSocketFrame(parsed.value, authenticatedSocket, deviceRegistry)) {
     return null
   }
-  const request = parsed.value as RpcRequest
-  if (typeof request.id !== 'string' || request.id.length === 0) {
+  if (!isRecord(parsed.value)) {
+    onBadRequest('unknown', 'Invalid JSON request')
+    return null
+  }
+  if (typeof parsed.value.id !== 'string' || parsed.value.id.length === 0) {
     onBadRequest('unknown', 'Missing request id')
     return null
   }
-  if (typeof request.method !== 'string' || request.method.length === 0) {
-    onBadRequest(request.id, 'Missing RPC method')
+  if (typeof parsed.value.method !== 'string' || parsed.value.method.length === 0) {
+    onBadRequest(parsed.value.id, 'Missing RPC method')
     return null
   }
-  return request
+  return {
+    ...parsed.value,
+    id: parsed.value.id,
+    method: parsed.value.method,
+    authToken: typeof parsed.value.authToken === 'string' ? parsed.value.authToken : ''
+  }
 }
 
 /** Returns true when `parsedRaw` is a reverse-peer frame and has been consumed (or rejected). */

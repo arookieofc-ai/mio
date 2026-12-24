@@ -109,7 +109,8 @@ export class ReversePeerSession {
       signal?.addEventListener('abort', onAbort, { once: true })
 
       this.pendingRequests.set(requestId, {
-        resolve: resolve as (response: RuntimeRpcResponse<unknown>) => void,
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: caller-owned TResult matches the RPC method response for requestId
+        resolve: (response) => resolve(response as RuntimeRpcResponse<TResult>),
         reject,
         cleanup
       })

@@ -8,12 +8,12 @@ import {
   decodePeerMuxBinaryFrame,
   encodePeerMuxBinaryFrame
 } from '../../../../shared/remote-runtime/full-duplex/peer-mux-binary-frame'
+import { isNonNullObject as isRecord } from '../../../../shared/validation/is-record'
 import type { MioRuntimeService } from '../../../runtime/mio-runtime'
 import type { RpcDispatcher } from '../../../runtime/rpc/dispatcher'
 import type { RpcRequest } from '../../../runtime/rpc/core'
 import { RuntimeBinaryMessageRouter } from '../../../runtime/rpc/server/runtime-binary-message-router'
 import { errorResponse } from '../../../runtime/rpc/responses/rpc-response'
-import { injectDeviceScope } from '../../../runtime/rpc/server/runtime-rpc-device-scope-stamp'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 
 export type LocalReversePeerHost = {
@@ -188,10 +188,8 @@ export class ClientReversePeerController {
           }
           // Stamp runtime scope on status.get replies, mirroring WebSocket server replies.
           const finalResponse =
-            frame.method === 'status.get'
-              ? (JSON.parse(
-                  injectDeviceScope(JSON.stringify(response), 'runtime')
-                ) as typeof response)
+            frame.method === 'status.get' && response.ok && isRecord(response.result)
+              ? { ...response, result: { ...response.result, deviceScope: 'runtime' } }
               : response
           this.options.sendPayload(buildReversePeerResponseFrame(finalResponse, muxChannel))
         },
