@@ -4,7 +4,8 @@ import type {
   ListWorkItemsBatchResult,
   ListWorkItemsResult
 } from '../../../../shared/github/work-items/work-item-types'
-import type { Repo } from '../../../../shared/repository/repo-types'
+import type { RuntimeRepoSelector } from '../../workspaces/catalog/runtime-repo-selector'
+import type { IssueSourcePreference, Repo } from '../../../../shared/repository/repo-types'
 import type { LocalProjectGhExecOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
 import { countWorkItems } from '../../../github/client/list/count-work-items'
 import { getWorkItem, getWorkItemByOwnerRepo } from '../../../github/client/fetch/get-work-item'
@@ -26,7 +27,7 @@ import { readGitHubRepoPathUnlessWslStopped } from '../../../ipc/source-control/
 type LocalGitArgs = [] | [LocalProjectGhExecOptions]
 
 type RuntimeGitHubRepositoryQueryCommandsDeps = {
-  resolveRepo: (selector: string) => Promise<Repo>
+  resolveRepo: (selector: RuntimeRepoSelector) => Promise<Repo>
   getLocalGitArgs: (repo: Repo) => LocalGitArgs
 }
 
@@ -174,15 +175,22 @@ export class RuntimeGitHubRepositoryQueryCommands {
   }
 
   /** The GitHub repo the project's issues live in, by its issue source setting; null when unknown. */
-  async getRepoIssueSource(repoSelector: string): Promise<GitHubOwnerRepo | null> {
+  async getRepoIssueSource(
+    repoSelector: RuntimeRepoSelector,
+    preference?: IssueSourcePreference
+  ): Promise<GitHubOwnerRepo | null> {
     const repo = await this.deps.resolveRepo(repoSelector)
-    const resolved = await resolveIssueGitHubApiRepositorySource(
-      repo.path,
-      repo.issueSourcePreference,
-      getRepoRoutingConnectionId(repo),
-      this.deps.getLocalGitArgs(repo)[0] ?? {}
-    )
-    return resolved.source
+    const options = { ...this.deps.getLocalGitArgs(repo)[0], admissionTier: 'background' as const }
+    return readGitHubRepoPathUnlessWslStopped(repo.path, options.wslDistro, async () => {
+      const { source } = await resolveIssueGitHubApiRepositorySource(
+        repo.path,
+        preference ?? repo.issueSourcePreference,
+        getRepoRoutingConnectionId(repo),
+        options,
+        { requireVerifiedSshProbe: true }
+      )
+      return source
+    })
   }
 
   async countRepoWorkItems(
