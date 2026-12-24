@@ -19,6 +19,7 @@ import { shouldSeedPreAttachPtySize } from '../delivery/attached-pty-size'
 import { applyTerminalImageEnvironment } from './terminal-image-environment'
 import type { TerminalMcpPaneLaunch } from '../../../mcp-servers/terminal/terminal-mcp-launch'
 import { withSpawnTerminalMcpServers } from '../../../mcp-servers/terminal/terminal-mcp-spawn-step'
+import { applyFullAccessRuleToSpawn } from './spawn-full-access-rule'
 import { planClaudeRootLaunch } from '../../../../shared/agent-launch/permissions/claude-root-bypass-launch'
 import { withClaudeForkResumeFallback } from './claude-fork-resume-fallback'
 import type { PtySpawnIpcArgs } from '../ipc/spawn-types'
@@ -75,6 +76,8 @@ export async function assemblePtySpawnLaunchOptions(input: PtySpawnLaunchOptions
   launchCommand: string | undefined
   /** What the host's MCP server list gave the pane; null when it was left as main leaves it. */
   terminalMcp: TerminalMcpPaneLaunch | null
+  /** Run again right before the provider starts it: a team rule can arrive while it waits. */
+  applyTeamRules: (spawnOptions: PtySpawnOptions) => void
 }> {
   const { args } = input
   const connectionId = args.connectionId ?? undefined
@@ -244,7 +247,10 @@ export async function assemblePtySpawnLaunchOptions(input: PtySpawnLaunchOptions
         : undefined
     }
   }
-  return { spawnOptions, env, launchCommand, terminalMcp: mcp.pane }
+  const applyTeamRules = (options: PtySpawnOptions): void =>
+    applyFullAccessRuleToSpawn(input, options, shell)
+  applyTeamRules(spawnOptions)
+  return { spawnOptions, env, launchCommand, terminalMcp: mcp.pane, applyTeamRules }
 }
 
 export type PtySpawnSizeSeed = {

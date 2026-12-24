@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
+import { useCallback, useMemo, useRef, type ReactNode } from 'react'
 import {
   Animated,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -19,7 +20,54 @@ import { navBarSubtitleRow, navBarTitleRow, navBarTitleText } from './nav-bar-la
 
 export const NAV_BAR_HEIGHT = 52
 
+export type NavBarScrollProps = {
+  ref: (node: unknown) => void
+  onScroll: ReturnType<typeof Animated.event>
+  scrollEventThrottle: number
+}
+
+/** Scroll-only bottom hairline state shared by a sticky header and its scrollable list. */
+export function useNavBarScrollDivider() {
+  const scrollY = useRef(new Animated.Value(0)).current
+  const reset = useCallback(() => {
+    scrollY.setValue(0)
+  }, [scrollY])
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: Platform.OS !== 'web'
+      }),
+    [scrollY]
+  )
+  const dividerOpacity = useMemo(
+    () =>
+      scrollY.interpolate({
+        inputRange: [0, 12],
+        outputRange: [0, 1],
+        extrapolate: 'clamp'
+      }),
+    [scrollY]
+  )
+  const ref = useCallback(
+    (node: unknown) => {
+      if (!node) {
+        scrollY.setValue(0)
+      }
+    },
+    [scrollY]
+  )
+  return useMemo(
+    () => ({
+      dividerOpacity,
+      reset,
+      scrollProps: { ref, onScroll, scrollEventThrottle: 16 } satisfies NavBarScrollProps
+    }),
+    [dividerOpacity, onScroll, ref, reset]
+  )
+}
+
 type NavBarProps = {
+  grouped?: boolean
   /** Usually the back button; a side-panel or close button where a screen has no back. */
   leading?: ReactNode
   title?: string
@@ -44,6 +92,7 @@ type NavBarProps = {
 // The one top bar: leading button, a centred compact title, and up to two trailing buttons.
 export function NavBar({
   leading,
+  grouped = false,
   title,
   titleLeading,
   subtitle,
@@ -57,7 +106,14 @@ export function NavBar({
 }: NavBarProps) {
   const styles = useThemedStyles(stylesSheet)
   return (
-    <View style={[styles.chrome, dividerOpacity && styles.chromeWithoutDivider, style]}>
+    <View
+      style={[
+        styles.chrome,
+        grouped && styles.chromeGrouped,
+        dividerOpacity && styles.chromeWithoutDivider,
+        style
+      ]}
+    >
       <View style={styles.bar}>
         <View style={styles.side}>{leading}</View>
         <Animated.View style={[styles.center, titleOpacity && { opacity: titleOpacity }]}>
@@ -176,6 +232,7 @@ export function NavBarSubtitleText({ children }: { children: ReactNode }) {
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
+  chromeGrouped: { backgroundColor: colors.groupedPage },
   chrome: {
     backgroundColor: colors.bgBase,
     borderBottomWidth: StyleSheet.hairlineWidth,

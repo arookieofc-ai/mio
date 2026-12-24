@@ -1,5 +1,5 @@
 import type { ConnectionPresentationModel } from '../screen-state/use-mobile-tasks-connection-presentation'
-import { toggleSetValue } from '../../../../src/shared/collections/toggle-set-value'
+import { translate, type Translate } from '../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useEffect } from 'react'
 import { View } from 'react-native'
@@ -12,26 +12,73 @@ import {
   linearDisplayOptions,
   linearGroupOptions,
   linearOrderOptions,
-  linearViewOptions,
   sortOptions
 } from '../task-list/mobile-tasks-options'
 import {
   repositoryCount,
   getTaskRepoDetail
 } from '../repositories/mobile-tasks-repository-presentation'
-import { issueSourceSlug } from '../item-detail/mobile-tasks-reviewer-linear'
+import { gitHubOriginSource, issueSourceSlug } from '../item-detail/mobile-tasks-reviewer-linear'
 import {
   renderMobileTasksGitHubProjectPickerBody,
   selectMobileTasksGitHubProjectView
 } from '../project-board/mobile-tasks-github-project-pickers'
-import { selectMobileTasksLinearWorkspace } from './mobile-tasks-filter-selection'
+import { openTaskBoard, selectMobileTasksLinearWorkspace } from './mobile-tasks-filter-selection'
+import { taskBoards } from './mobile-tasks-filter-sources'
+import { ConnectSourcePage } from './mobile-tasks-connect-source-page'
+import { GitLabInboxSourceChoices } from './mobile-tasks-filter-sections'
 
-import {
-  mobileTasksFilterPageTitle,
-  type MobileTasksFilterPageKey
-} from './mobile-tasks-filter-page-labels'
+export type MobileTasksFilterPageKey =
+  | 'connect'
+  | 'boards'
+  | 'repos'
+  | 'gitlabInbox'
+  | 'sort'
+  | 'issueSource'
+  | 'project'
+  | 'projectView'
+  | 'projectFields'
+  | 'linearTeams'
+  | 'linearWorkspace'
+  | 'linearGroup'
+  | 'linearOrder'
+  | 'linearDisplay'
+  | 'jiraSite'
 
-export type { MobileTasksFilterPageKey } from './mobile-tasks-filter-page-labels'
+function pageTitle(page: MobileTasksFilterPageKey, t: Translate): string {
+  switch (page) {
+    case 'connect':
+      return t('tasks.filterSheet.connect', 'Connect a source')
+    case 'boards':
+      return t('tasks.filterSheet.boards', 'Boards')
+    case 'repos':
+      return t('tasks.filterSheet.repositories', 'Repositories')
+    case 'gitlabInbox':
+      return t('tasks.filterSheet.gitlabInbox', 'Inbox source')
+    case 'sort':
+      return t('tasks.filterSheet.sort', 'Sort')
+    case 'issueSource':
+      return t('tasks.filterSheet.issueSource', 'Issue source')
+    case 'project':
+      return t('tasks.filterSheet.project', 'Project')
+    case 'projectView':
+      return t('tasks.filterSheet.view', 'View')
+    case 'projectFields':
+      return t('tasks.filterSheet.fields', 'Fields')
+    case 'linearTeams':
+      return t('tasks.filterSheet.teams', 'Teams')
+    case 'linearWorkspace':
+      return t('tasks.filterSheet.workspace', 'Workspace')
+    case 'linearGroup':
+      return t('tasks.filterSheet.groupBy', 'Group by')
+    case 'linearOrder':
+      return t('tasks.filterSheet.orderBy', 'Order by')
+    case 'linearDisplay':
+      return t('tasks.filterSheet.showOnRows', 'Show on rows')
+    case 'jiraSite':
+      return t('tasks.filterSheet.site', 'Site')
+  }
+}
 
 function ChoiceRows<T extends string>(props: {
   options: readonly PickerOption<T>[]
@@ -86,7 +133,7 @@ function ReposPage({ model }: { model: ConnectionPresentationModel }) {
         {
           key: ALL_KEY,
           title: t('tasks.providerPickers.allRepositories', 'All repositories'),
-          subtitle: repositoryCount(hostedRepos.length),
+          subtitle: repositoryCount(hostedRepos.length, t),
           checked: all
         },
         ...hostedRepos.map((repo) => ({
@@ -127,7 +174,7 @@ function IssueSourcePage({ model }: { model: ConnectionPresentationModel }) {
               {
                 value: 'origin' as const,
                 label: t('tasks.providerPickers.originSource', 'Origin · {{slug}}', {
-                  slug: issueSourceSlug(t, sources.prs)
+                  slug: issueSourceSlug(t, gitHubOriginSource(sources))
                 })
               }
             ]}
@@ -191,7 +238,11 @@ function ProjectPage({ model }: { model: ConnectionPresentationModel }) {
   // The catalog loads only while a picker is open; this page is that picker inside the sheet.
   useEffect(() => {
     void loadGitHubProjects().catch((err: unknown) => {
-      setGithubProjectError(err instanceof Error ? err.message : 'Failed to load projects')
+      setGithubProjectError(
+        err instanceof Error
+          ? err.message
+          : translate('tasks.githubProjectPickers.loadFailed', 'Failed to load projects')
+      )
     })
   }, [loadGitHubProjects, setGithubProjectError])
   return (
@@ -211,7 +262,13 @@ function toggleLinearDisplayProperty(model: ConnectionPresentationModel, key: st
     model.setLinearTeamPropertyTouched(true)
   }
   model.setLinearDisplayProperties((current) => {
-    return toggleSetValue(current, property)
+    const next = new Set(current)
+    if (next.has(property)) {
+      next.delete(property)
+    } else {
+      next.add(property)
+    }
+    return next
   })
 }
 
@@ -224,8 +281,23 @@ function FilterPageBody({
 }) {
   const t = useMobileTranslation()
   switch (page) {
+    case 'connect':
+      return <ConnectSourcePage model={model} />
+    case 'boards':
+      return (
+        <ChoiceRows
+          options={taskBoards(model)}
+          selected={model.tasksView === 'board' ? model.provider : ''}
+          onSelect={(board) => {
+            openTaskBoard(model, board)
+            model.setShowFilterSheet(false)
+          }}
+        />
+      )
     case 'repos':
       return <ReposPage model={model} />
+    case 'gitlabInbox':
+      return <GitLabInboxSourceChoices model={model} />
     case 'sort':
       return (
         <ChoiceRows
@@ -267,14 +339,6 @@ function FilterPageBody({
           onSelect={(workspaceId) => selectMobileTasksLinearWorkspace(model, workspaceId)}
         />
       )
-    case 'linearLayout':
-      return (
-        <ChoiceRows
-          options={linearViewOptions(t)}
-          selected={model.linearViewMode}
-          onSelect={model.setLinearViewMode}
-        />
-      )
     case 'linearGroup':
       return (
         <ChoiceRows
@@ -309,7 +373,6 @@ function FilterPageBody({
           selected={model.jiraConnection.selection ?? ''}
           onSelect={(siteId) => {
             model.setJiraConnection((current) => ({ ...current, selection: siteId }))
-            model.setItems([])
           }}
         />
       )
@@ -332,7 +395,7 @@ export function MobileTasksFilterPage({
   return (
     <>
       <SheetHeader
-        title={mobileTasksFilterPageTitle(page, t)}
+        title={pageTitle(page, t)}
         onBack={{
           label: t('tasks.filterSheet.backToFilter', 'Back to Filter'),
           onPress: onBack

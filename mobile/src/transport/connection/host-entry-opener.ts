@@ -1,3 +1,4 @@
+import { hostPublicKeyFingerprint } from '../encryption/host-public-key-fingerprint'
 import { attachPushRegistration } from '../../notifications/push-registration'
 import { recordHostDescriptorFromStatus } from '../../host-descriptors/host-descriptor-recorder'
 import { startRuntimeStatusProbe } from './runtime-status-probe'
@@ -15,6 +16,7 @@ import type { ConnectionState } from './connection-state'
 import type { HostProfile } from '../../host-catalog/host-profile'
 
 export type HostClientStoreEntry = {
+  pairedPeerFingerprint?: string
   client: RpcClient
   clientId: string
   state: ConnectionState
@@ -165,6 +167,7 @@ export async function openHostClientEntry(
         }
       }) ?? (() => {})
     const entry: HostClientStoreEntry = {
+      pairedPeerFingerprint: hostPublicKeyFingerprint(host.publicKeyB64) ?? undefined,
       client,
       clientId: host.deviceToken,
       state: client.getState(),

@@ -172,11 +172,8 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
       method,
       params,
       timeoutMs,
-      responseTimeoutMs,
       expectedEnvironmentPairingRevision,
-      expectedEnvironmentRuntimeId,
-      background,
-      wake
+      ...options
     }) =>
       callRuntimeEnvironment(
         getProfileUserDataPath(),
@@ -186,12 +183,7 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
         timeoutMs,
         expectedEnvironmentPairingRevision,
         undefined,
-        {
-          ...(expectedEnvironmentRuntimeId ? { expectedEnvironmentRuntimeId } : {}),
-          ...(responseTimeoutMs !== undefined ? { responseTimeoutMs } : {}),
-          ...(background !== undefined ? { background } : {}),
-          ...(wake !== undefined ? { wake } : {})
-        }
+        options
       )
   }),
   defineMethod({

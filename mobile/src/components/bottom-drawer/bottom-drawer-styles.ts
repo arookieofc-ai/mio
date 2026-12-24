@@ -64,6 +64,7 @@ export const bottomDrawerStylesSheet = themedStyleSheet((colors) => ({
     paddingBottom: spacing.md
   },
   // Gives up height to the sheet's cap so a list the sheet scrolls itself shrinks instead of clipping.
+  footer: { marginHorizontal: -spacing.md },
   staticContent: shrinkableContent(),
   staticContentFill: {
     flex: 1

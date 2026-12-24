@@ -35,8 +35,10 @@ import { createTauriNativeAgentAwakeApi } from '../../tauri-native-agent-awake-a
 import { syncTauriMinimizeToTray } from '../../tauri-native-tray-close'
 import { isTauriNativeHost } from '../../tauri-native-host'
 import { isTauriLocalRuntimeEnvironmentId } from '../../tauri-runtime-startup'
+import type { SettingsFileStatus } from '../../../../../shared/settings/settings-file/settings-file-types'
+import { onSettingsFileChanged } from '@/lib/settings-file-changed-window-event'
 
-async function callLocalHookRpc<TResult>(
+async function callLocalSettingsRpc<TResult>(
   method: string,
   params: unknown,
   timeoutMs: number
@@ -61,6 +63,8 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
       set: async (updates) => {
         const sanitizedUpdates = stripRetiredWebChatSettings(updates)
         const runtimeEnvironment = requireActiveEnvironmentOrNull()
+        // File ownership is main's; it must never be written to this window's storage or sent host-side.
+        delete sanitizedUpdates.settingsFileState
         delete sanitizedUpdates.activeRuntimeEnvironmentId
         if (
           'worktreeVisibilityDefaults' in sanitizedUpdates &&
@@ -120,7 +124,32 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         if ('minimizeToTrayOnClose' in sanitizedUpdates) {
           void syncTauriMinimizeToTray(sanitizedUpdates.minimizeToTrayOnClose === true)
         }
-        return settingsForActiveVisibilityOwner(await syncRuntimeBackedSettings(sanitizedUpdates))
+        return settingsForActiveVisibilityOwner(
+          await syncRuntimeBackedSettings(sanitizedUpdates, localUpdates)
+        )
+      },
+      getFileStatus: async (args) => {
+        const owner = requireActiveEnvironmentOrNull()?.id
+        if (!isTauriLocalRuntimeEnvironmentId(owner)) {
+          return null
+        }
+        const result = await callLocalSettingsRpc<SettingsFileStatus | null>(
+          'settings.getFileStatus',
+          args,
+          15_000
+        )
+        return requireActiveEnvironmentOrNull()?.id === owner ? result : null
+      },
+      onFileStatusChanged: (callback) => {
+        const owner = requireActiveEnvironmentOrNull()?.id
+        if (!isTauriLocalRuntimeEnvironmentId(owner)) {
+          return noopUnsubscribe
+        }
+        return onSettingsFileChanged((status) => {
+          if (requireActiveEnvironmentOrNull()?.id === owner) {
+            callback(status)
+          }
+        })
       },
       setActiveRuntimeEnvironmentPreference: async ({ environmentId }) => {
         const requestedEnvironmentId = environmentId?.trim() || null
@@ -142,7 +171,7 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
       updatePRBotAuthorOverride: (args) => updateRuntimePRBotAuthorOverride(args),
       // These rows are this computer's own agents, so they always reach the local runtime.
       setAgentHookEnabled: async (args) => {
-        const result = await callLocalHookRpc<{ statuses: AgentHookInstallStatus[] }>(
+        const result = await callLocalSettingsRpc<{ statuses: AgentHookInstallStatus[] }>(
           'settings.setAgentHookRow',
           args,
           60_000
@@ -150,7 +179,7 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         return result.statuses
       },
       getAgentHookRows: async (agents) => {
-        const result = await callLocalHookRpc<{ rows: AgentHookRowState[] }>(
+        const result = await callLocalSettingsRpc<{ rows: AgentHookRowState[] }>(
           'settings.getAgentHookRows',
           { agents },
           15_000

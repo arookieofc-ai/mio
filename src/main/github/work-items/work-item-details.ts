@@ -143,24 +143,23 @@ export async function getWorkItemDetails(
               timelineItems: collapsed.timelineItems
             }
           }
-          const [{ body, bodyImageUrls, comments, assignees, timelineItems }, participants] =
-            await Promise.all([
-              getIssueBodyAndComments(
-                repoPath,
-                item.number,
-                resolvedRepository,
-                connectionId,
-                localGitOptions,
-                canonical
-              ),
-              getWorkItemParticipants(
-                repoPath,
-                item,
-                resolvedRepository,
-                connectionId,
-                localGitOptions
-              )
-            ])
+          const [{ comments, assignees, ...issueContent }, participants] = await Promise.all([
+            getIssueBodyAndComments(
+              repoPath,
+              item.number,
+              resolvedRepository,
+              connectionId,
+              localGitOptions,
+              canonical
+            ),
+            getWorkItemParticipants(
+              repoPath,
+              item,
+              resolvedRepository,
+              connectionId,
+              localGitOptions
+            )
+          ])
           const mentionParticipants = await getMentionParticipants(
             repoPath,
             item,
@@ -172,12 +171,10 @@ export async function getWorkItemDetails(
           )
           return {
             item: enrichItemDisplayAvatars(item, mentionParticipants),
-            body,
-            bodyImageUrls,
+            ...issueContent,
             comments,
             assignees: item.assignees?.map((user) => user.login) ?? assignees,
-            participants: mentionParticipants,
-            timelineItems
+            participants: mentionParticipants
           }
         })
       }

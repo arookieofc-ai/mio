@@ -62,7 +62,11 @@ export function isAgentChatPermissionMode(value: unknown): value is AgentChatPer
   return AGENT_CHAT_PERMISSION_MODES.some((mode) => mode === value)
 }
 
-import { agentChatPermissionModes, savedChatPermissionMode } from './agent-chat-permission-support'
+import {
+  agentChatPermissionModes,
+  savableChatPermissionModes,
+  savedChatPermissionMode
+} from './agent-chat-permission-support'
 
 export function newChatPermissionMode(
   agent: string,
@@ -95,6 +99,27 @@ export function newChatPermissionModeForSettings(
     return savedChatPermissionMode(support, resolveAgentPermission(agent, settings).choice)
   }
   return newChatPermissionMode(agent, settings?.nativeChatPermissionMode)
+}
+
+/** The mode to record for a chat: `picked`, else the Settings default. It keeps a Full access that a
+ *  team blocks for now, which then runs as Ask. */
+export function configuredChatPermissionMode(
+  agent: string,
+  picked: unknown,
+  settings: NewChatPermissionSettings | null | undefined
+): AgentChatPermissionChoice | null {
+  const support = savableChatPermissionModes(agent)
+  if (!support) {
+    return null
+  }
+  if (picked) {
+    return savedChatPermissionMode(support, picked)
+  }
+  const configured =
+    isTuiAgent(agent) && hasTypedAgentPermission(settings)
+      ? resolveAgentPermission(agent, settings).choice
+      : settings?.nativeChatPermissionMode
+  return savedChatPermissionMode(support, configured)
 }
 
 /** Pre-mode chats inherit argument bypass as Full access; agents without bypass use the new-chat setting. */

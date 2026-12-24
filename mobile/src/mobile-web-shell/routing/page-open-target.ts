@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useRecordedPageSession } from '../../navigation/restore/launch-place-session'
 import { MOBILE_WEB_PAGE_VERSION_OPENS_TARGETS } from '../../transport/web-bundle/mobile-web-bundle-compat'
 import { BRIDGE_MAX_ROUTE_PARAM_CHARS } from '../bridge/protocol/bridge-caps'
 import type { BridgeInitRoute } from '../bridge/protocol/bridge-init-route'
@@ -24,6 +25,7 @@ export function usePageOpenTarget(args: {
   onRouteParamClear: (param: BridgeClearableRouteParam, value: string) => void
 } {
   const { route, sessionId, pageVersion } = args
+  const recordPageSession = useRecordedPageSession()
   const [located, setLocated] = useState<PageLocation | null>(null)
   const [restore, setRestore] = useState<string | null>(null)
   if (sessionId !== null && located !== null && located.sessionId !== sessionId) {
@@ -68,6 +70,7 @@ export function usePageOpenTarget(args: {
   return {
     pageRoute,
     recordLocation: (href) => {
+      recordPageSession(href)
       if (sessionId !== null) {
         setLocated((current) =>
           current?.sessionId === sessionId && current.href === href ? current : { sessionId, href }

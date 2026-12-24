@@ -2,6 +2,8 @@ import { join } from 'node:path'
 import type { BackendCoreHost } from './core-runtime'
 import type { MiodHandle } from '../miod/serve-startup/miod-start-contract'
 import type { BackendCoreProfileShutdown } from './core-profile-shutdown'
+import { setNetworkProxySettingsSource } from '../browser/network/execution-routes/browser-network-proxy-settings-source'
+import { applyMiodSessionScannerIdleTimeout } from '../miod/host-runtime/miod-session-scanner-idle'
 import { prepareBackendDaemon } from './core-daemon-startup'
 import { prepareWorktreeRemovalsForStore } from '../workspaces/removal/worktree-removal-records-load'
 import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-lifetime'
@@ -102,17 +104,17 @@ export async function activateBackendRuntime(
     console.warn('[miod] Could not prepare the profile CLI launcher', error)
   })
   const idleExitStartup = beginMiodIdleExit(runtimeUserDataPath)
-  const { applyMiodSessionScannerIdleTimeout } =
-    await import('../miod/host-runtime/miod-session-scanner-idle')
   await applyMiodSessionScannerIdleTimeout()
   // Initialize sealing before Store load unseals protected settings.
   await timed('secret-store', () => host.prepareSecrets(runtimeUserDataPath))
+  const profileOptions = {
+    desktopLauncher: desktopLauncherChannel,
+    localDesktop: host.localDesktop
+  }
   const { store: profileStore, authority: profileStateAuthority } = await timed('profile', () =>
-    createMiodProfileStateStartup(runtimeUserDataPath, desktopLauncherChannel)
+    createMiodProfileStateStartup(runtimeUserDataPath, profileOptions)
   )
   profileShutdown.store = profileStore
-  const { setNetworkProxySettingsSource } =
-    await import('../browser/network/execution-routes/browser-network-proxy-settings-source')
   setNetworkProxySettingsSource(() => profileStore.getSettings())
   registerCleanup(() => setNetworkProxySettingsSource(null))
   const { miodSchedulersKeepHostBusy, startMiodSchedulers } =

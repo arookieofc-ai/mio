@@ -1,10 +1,15 @@
-import { MOBILE_PROJECT_ADMISSION_RUNTIME_CAPABILITY } from '../../../../shared/remote-runtime/protocol/mobile-runtime-capabilities'
+import {
+  MOBILE_PROJECT_ADMISSION_RUNTIME_CAPABILITY,
+  MOBILE_CLONE_CANCEL_RUNTIME_CAPABILITY
+} from '../../../../shared/remote-runtime/protocol/mobile-runtime-capabilities'
 
 /** Projects, groups and folder workspaces on the host the phone names; spread into the execution-host routes. */
 export const MOBILE_PROJECT_ADMISSION_RPC_METHODS = [
   'repo.add',
   'repo.checkCloneTarget',
   'repo.clone',
+  'repo.cloneCancellable',
+  'repo.cloneCancel',
   'repo.create',
   'repo.defaultCreateParent',
   'folderWorkspace.create'
@@ -45,11 +50,13 @@ export function denyMobileProjectAdmission(
   methodName: string,
   hostCapabilities: readonly string[] | undefined
 ): string | null {
-  if (
-    !MOBILE_PROJECT_ADMISSION_RPC_METHOD_SET.has(methodName) ||
-    hostCapabilities?.includes(MOBILE_PROJECT_ADMISSION_RUNTIME_CAPABILITY) === true
-  ) {
+  if (!MOBILE_PROJECT_ADMISSION_RPC_METHOD_SET.has(methodName)) {
     return null
   }
-  return `Method '${methodName}' requires the '${MOBILE_PROJECT_ADMISSION_RUNTIME_CAPABILITY}' runtime capability`
+  const required =
+    methodName === 'repo.cloneCancellable' || methodName === 'repo.cloneCancel'
+      ? [MOBILE_PROJECT_ADMISSION_RUNTIME_CAPABILITY, MOBILE_CLONE_CANCEL_RUNTIME_CAPABILITY]
+      : [MOBILE_PROJECT_ADMISSION_RUNTIME_CAPABILITY]
+  const missing = required.find((capability) => !hostCapabilities?.includes(capability))
+  return missing ? `Method '${methodName}' requires the '${missing}' runtime capability` : null
 }

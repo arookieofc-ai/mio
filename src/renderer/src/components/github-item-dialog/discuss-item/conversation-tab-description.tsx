@@ -1,3 +1,4 @@
+import { gitHubEmojiMarkdown } from '@/components/github/github-emoji-shortcodes'
 import React, { useState } from 'react'
 import type { GitHubImageUploadAddress } from '@/components/github/github-image-upload'
 import { Check, LoaderCircle, Pencil, X } from 'lucide-react'
@@ -141,6 +142,7 @@ export function ConversationTabDescription({
             source={body}
             render={(markdown) => (
               <CommentMarkdown
+                extension={gitHubEmojiMarkdown}
                 content={markdown}
                 bodyImageUrls={bodyImageUrls}
                 variant="document"

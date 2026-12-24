@@ -23,11 +23,15 @@ type BarButton = {
   accessibilityLabel: string
   onPress: () => void
   disabled?: boolean
+  plain?: boolean
   /** A filter is applied: the button lights up and shows the count. */
   badge?: number
 }
 
 type BottomSearchBarProps = {
+  grouped?: boolean
+  prominent?: boolean
+  onFocus?: () => void
   value: string
   onChangeText: (text: string) => void
   placeholder: string
@@ -70,6 +74,9 @@ export function BottomSearchBar({
   hasSearch,
   editable,
   accessibilityLabel,
+  grouped = false,
+  prominent = false,
+  onFocus,
   inSheet = false
 }: BottomSearchBarProps) {
   const colors = useMobileColors()
@@ -78,7 +85,7 @@ export function BottomSearchBar({
   const keyboardHeight = useKeyboardOcclusion()
   const keyboardUp = keyboardHeight > 0
   const fadeId = inSheet ? `${FADE_ID}-sheet` : FADE_ID
-  const fadeColor = inSheet ? colors.sheetSurface : colors.bgBase
+  const fadeColor = inSheet ? colors.sheetSurface : grouped ? colors.groupedPage : colors.bgBase
   const [focused, setFocused] = useState(false)
   const [barHeight, setBarHeight] = useState(0)
   const coveredHeight = barHeight + (inSheet ? 0 : keyboardHeight)
@@ -134,7 +141,10 @@ export function BottomSearchBar({
             value={value}
             onChangeText={onChangeText}
             placeholder={placeholder}
-            onFocus={() => setFocused(true)}
+            onFocus={() => {
+              setFocused(true)
+              onFocus?.()
+            }}
             onBlur={() => {
               setFocused(false)
               onBlur?.()
@@ -144,7 +154,7 @@ export function BottomSearchBar({
             showClear={false}
             editable={editable}
             accessibilityLabel={accessibilityLabel}
-            style={styles.field}
+            style={[styles.field, prominent && styles.prominent]}
           />
         </View>
         {searching ? (
@@ -156,7 +166,7 @@ export function BottomSearchBar({
             }}
           />
         ) : primary ? (
-          <RoundButton button={primary} emphasis />
+          <RoundButton button={primary} emphasis={!primary.plain} prominent={prominent} />
         ) : null}
       </View>
     </View>
@@ -192,7 +202,15 @@ function LeadingSlot({ button, hidden }: { button: BarButton; hidden: boolean })
   )
 }
 
-function RoundButton({ button, emphasis = false }: { button: BarButton; emphasis?: boolean }) {
+function RoundButton({
+  button,
+  emphasis = false,
+  prominent = false
+}: {
+  button: BarButton
+  emphasis?: boolean
+  prominent?: boolean
+}) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const { icon: Icon, badge = 0 } = button
@@ -207,6 +225,7 @@ function RoundButton({ button, emphasis = false }: { button: BarButton; emphasis
       accessibilityState={{ disabled: button.disabled === true, selected: lit }}
       style={({ pressed }) => [
         styles.button,
+        prominent && styles.prominent,
         emphasis && styles.buttonEmphasis,
         lit && styles.buttonLit,
         pressed && styles.pressed,
@@ -268,6 +287,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.composerBorder
   },
+  prominent: { borderColor: colors.textMuted },
   buttonEmphasis: {
     backgroundColor: colors.createActionFill,
     borderColor: 'transparent'

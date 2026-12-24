@@ -1,14 +1,18 @@
 import type { GhAccountBinding } from '../../../../shared/github/accounts/account-binding'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../../shared/github/repositories/repository-identity'
-import type { ListWorkItemsResult } from '../../../../shared/github/work-items/work-item-types'
-import type { Repo } from '../../../../shared/repository/repo-types'
+import type {
+  ListWorkItemsBatchResult,
+  ListWorkItemsResult
+} from '../../../../shared/github/work-items/work-item-types'
+import type { RuntimeRepoSelector } from '../../workspaces/catalog/runtime-repo-selector'
+import type { IssueSourcePreference, Repo } from '../../../../shared/repository/repo-types'
 import type { LocalProjectGhExecOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
 import { countWorkItems } from '../../../github/client/list/count-work-items'
 import { getWorkItem, getWorkItemByOwnerRepo } from '../../../github/client/fetch/get-work-item'
 import { listAssignableUsers, listLabels } from '../../../github/issues/issue-field-options'
 import { resolveIssueGitHubApiRepositorySource } from '../../../github/repositories/github-api-repository'
 import { listIssues } from '../../../github/issues/issues'
-import { listWorkItems } from '../../../github/client/list/list-work-items'
+import { listWorkItemQueries, listWorkItems } from '../../../github/client/list/list-work-items'
 import type { MainWorkItem } from '../../../github/client/map/work-item-field-coercion'
 import {
   listGhAccountBindingInventory,
@@ -23,7 +27,7 @@ import { readGitHubRepoPathUnlessWslStopped } from '../../../ipc/source-control/
 type LocalGitArgs = [] | [LocalProjectGhExecOptions]
 
 type RuntimeGitHubRepositoryQueryCommandsDeps = {
-  resolveRepo: (selector: string) => Promise<Repo>
+  resolveRepo: (selector: RuntimeRepoSelector) => Promise<Repo>
   getLocalGitArgs: (repo: Repo) => LocalGitArgs
 }
 
@@ -49,6 +53,35 @@ export class RuntimeGitHubRepositoryQueryCommands {
           repo.path,
           limit,
           query,
+          page,
+          repo.issueSourcePreference,
+          getRepoRoutingConnectionId(repo),
+          noCache,
+          ...localGitArgs
+        ),
+      { wake: options.wakeWslDistro === true }
+    )
+  }
+
+  async listRepoWorkItemsBatch(
+    repoSelector: string,
+    queries: string[],
+    limit?: number,
+    page?: number,
+    noCache?: boolean,
+    /** A client's Tasks Refresh, search or single-repo open; anything else is passive (E9). */
+    options: { wakeWslDistro?: boolean } = {}
+  ): Promise<ListWorkItemsBatchResult<MainWorkItem>> {
+    const repo = await this.deps.resolveRepo(repoSelector)
+    const localGitArgs = this.deps.getLocalGitArgs(repo)
+    return readGitHubRepoPathUnlessWslStopped(
+      repo.path,
+      localGitArgs[0]?.wslDistro,
+      () =>
+        listWorkItemQueries(
+          repo.path,
+          queries,
+          limit,
           page,
           repo.issueSourcePreference,
           getRepoRoutingConnectionId(repo),
@@ -142,15 +175,22 @@ export class RuntimeGitHubRepositoryQueryCommands {
   }
 
   /** The GitHub repo the project's issues live in, by its issue source setting; null when unknown. */
-  async getRepoIssueSource(repoSelector: string): Promise<GitHubOwnerRepo | null> {
+  async getRepoIssueSource(
+    repoSelector: RuntimeRepoSelector,
+    preference?: IssueSourcePreference
+  ): Promise<GitHubOwnerRepo | null> {
     const repo = await this.deps.resolveRepo(repoSelector)
-    const resolved = await resolveIssueGitHubApiRepositorySource(
-      repo.path,
-      repo.issueSourcePreference,
-      getRepoRoutingConnectionId(repo),
-      this.deps.getLocalGitArgs(repo)[0] ?? {}
-    )
-    return resolved.source
+    const options = { ...this.deps.getLocalGitArgs(repo)[0], admissionTier: 'background' as const }
+    return readGitHubRepoPathUnlessWslStopped(repo.path, options.wslDistro, async () => {
+      const { source } = await resolveIssueGitHubApiRepositorySource(
+        repo.path,
+        preference ?? repo.issueSourcePreference,
+        getRepoRoutingConnectionId(repo),
+        options,
+        { requireVerifiedSshProbe: true }
+      )
+      return source
+    })
   }
 
   async countRepoWorkItems(

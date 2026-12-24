@@ -2,11 +2,7 @@ import { isTauriNativeHost } from './tauri-native-host'
 import { takeTauriRuntimePairing } from './tauri-runtime-handshake'
 import { parseWebPairingInput } from './pairing/web-pairing'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
-import {
-  getLocalProxyRuntimeEnvironmentId,
-  isLocalProxyRuntimeEnvironmentId,
-  setLocalProxyRuntimeEnvironmentId
-} from '../../../shared/execution-host/local-proxy-runtime-environment'
+import { setLocalProxyRuntimeEnvironmentId } from '../../../shared/execution-host/local-proxy-runtime-environment'
 import { readJson, writeJson, SETTINGS_STORAGE_KEY } from './preload-api/web-storage'
 import {
   hasStoredUserSettings,
@@ -23,22 +19,11 @@ import {
   webRuntimeState
 } from './runtime/client/web-runtime-session'
 
-export function getTauriRuntimeEnvironmentId(): string | undefined {
-  return getLocalProxyRuntimeEnvironmentId()
-}
-
-export function isTauriLocalRuntimeEnvironmentId(
-  environmentId: string | null | undefined
-): boolean {
-  return isTauriNativeHost() && isLocalProxyRuntimeEnvironmentId(environmentId)
-}
-
-export function isTauriWorkflowCommandHost(environmentId: string | undefined): boolean {
-  return (
-    isTauriNativeHost() &&
-    (environmentId === undefined || isLocalProxyRuntimeEnvironmentId(environmentId))
-  )
-}
+export {
+  getTauriRuntimeEnvironmentId,
+  isTauriLocalRuntimeEnvironmentId,
+  isTauriWorkflowCommandHost
+} from './tauri-local-runtime'
 
 // The settings partition bootstrap persists without invoking the focus readers.
 const ACTIVE_RUNTIME_ENVIRONMENT_ID_KEY = 'activeRuntimeEnvironmentId' as const

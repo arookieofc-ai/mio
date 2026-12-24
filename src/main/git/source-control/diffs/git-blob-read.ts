@@ -1,4 +1,5 @@
-import { readFile, stat } from 'node:fs/promises'
+import { lstat, readFile } from 'node:fs/promises'
+import { readWorkingTreeSymlink } from './git-symlink-blob-read'
 import { isBinaryBuffer } from '../../../../shared/file-preview/binary-buffer'
 import { isMissingGitBlobPath } from '../../../../shared/git/diff/git-blob-absence'
 import { readGitCommandFailureStderr } from '../../../../shared/git/commands/git-command-failure-text'
@@ -22,6 +23,8 @@ export type GitBlobReadResult = {
   failed?: boolean
   /** Past MAX_GIT_SHOW_BYTES: left unread and reported binary, so older diff readers stay safe. */
   tooLarge?: boolean
+  /** Working-tree symlink whose content is the link target path rather than an editable file. */
+  isSymlink?: boolean
 }
 
 const TOO_LARGE_BLOB: GitBlobReadResult = {
@@ -220,14 +223,16 @@ async function listPathEntry(
 export async function readWorkingTreeFile(filePath: string): Promise<GitBlobReadResult> {
   let fileStat
   try {
-    fileStat = await stat(filePath)
+    fileStat = await lstat(filePath)
   } catch (error) {
     // Only ENOENT proves deletion; other stat errors leave presence unknown.
     const missing = (error as NodeJS.ErrnoException)?.code === 'ENOENT'
     return { content: '', isBinary: false, exists: !missing, ...(missing ? {} : { failed: true }) }
   }
   if (!fileStat.isFile()) {
-    return { content: '', isBinary: false, exists: false }
+    return fileStat.isSymbolicLink()
+      ? readWorkingTreeSymlink(filePath)
+      : { content: '', isBinary: false, exists: false }
   }
   if (fileStat.size > MAX_GIT_SHOW_BYTES) {
     // Mirror the Git buffer cap so filesystem reads cannot load huge assets.

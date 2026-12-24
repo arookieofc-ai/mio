@@ -38,6 +38,7 @@ import type { WorkspaceCleanupPolicySettings } from '../workspace-cleanup/worksp
 import type { PRAutoRefreshSettings } from '../source-control/hosted-review/review-refresh-policy'
 import type { ManagedAccountNameSettings } from '../agent-accounts/managed-account-display-names'
 import type { NewTabMenuSettings } from '../new-tab-menu/new-tab-menu-layout'
+import type { SettingsFileState } from './settings-file/settings-file-types'
 import type { UiLanguageSettings } from '../i18n/ui-language-settings'
 import type { ChatDeleteSettings } from '../agent-session/chat-deletion/mio-chat-delete'
 import type { MobilePairingRelaySettings } from '../remote-runtime/pairing/mobile-pairing-relay-settings'
@@ -116,4 +117,6 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     manualAccountSwitchAt?: Partial<Record<'claude' | 'codex' | 'antigravity', number>>
     /** Off by default: prepare context summaries while an agent works where supported. */
     nativeChatBackgroundCompaction?: boolean
+    /** Main-owned: which settings settings.json decides and which changes it still lacks. */
+    settingsFileState?: SettingsFileState
   }

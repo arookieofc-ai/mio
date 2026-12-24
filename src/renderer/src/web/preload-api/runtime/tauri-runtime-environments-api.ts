@@ -237,7 +237,8 @@ export function createTauriRuntimeEnvironmentsApi(
               ? { expectedEnvironmentRuntimeId: args.expectedEnvironmentRuntimeId }
               : {}),
             ...(args.background !== undefined ? { background: args.background } : {}),
-            ...(args.wake !== undefined ? { wake: args.wake } : {})
+            ...(args.wake !== undefined ? { wake: args.wake } : {}),
+            ...(args.personAsked ? { personAsked: true } : {})
           },
           {
             onResponse: (envelope) => {

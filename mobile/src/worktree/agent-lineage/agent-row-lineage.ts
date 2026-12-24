@@ -15,9 +15,11 @@ export type AgentRowLineageTree = {
 export function buildAgentRowLineageTree(
   rows: readonly RuntimeWorktreeAgentRow[]
 ): AgentRowLineageTree {
-  const paneKeys = new Set<string>()
+  const byPaneKey = new Map<string, RuntimeWorktreeAgentRow>()
   for (const row of rows) {
-    paneKeys.add(row.paneKey)
+    if (!byPaneKey.has(row.paneKey)) {
+      byPaneKey.set(row.paneKey, row)
+    }
   }
 
   const childrenByParentPaneKey = new Map<string, RuntimeWorktreeAgentRow[]>()
@@ -25,7 +27,7 @@ export function buildAgentRowLineageTree(
   for (const row of rows) {
     const parentPaneKey = row.parentPaneKey
     // Invalid/self parents become roots so malformed metadata cannot hide rows.
-    if (!parentPaneKey || parentPaneKey === row.paneKey || !paneKeys.has(parentPaneKey)) {
+    if (!parentPaneKey || parentPaneKey === row.paneKey || !byPaneKey.has(parentPaneKey)) {
       continue
     }
     childPaneKeys.add(row.paneKey)
@@ -46,9 +48,9 @@ export function buildAgentRowLineageTree(
   return { rootRows, childrenByParentPaneKey }
 }
 
-export function rootAgentRowLineage(rows: readonly RuntimeWorktreeAgentRow[]): AgentRowNode[] {
+export function flattenAgentRowLineage(rows: readonly RuntimeWorktreeAgentRow[]): AgentRowNode[] {
   const { rootRows, childrenByParentPaneKey } = buildAgentRowLineageTree(rows)
-  const roots: AgentRowNode[] = []
+  const out: AgentRowNode[] = []
   const seen = new Set<string>()
   const ancestors = new Set<string>()
   const visit = (row: RuntimeWorktreeAgentRow, depth: number): AgentRowNode | undefined => {
@@ -57,9 +59,7 @@ export function rootAgentRowLineage(rows: readonly RuntimeWorktreeAgentRow[]): A
     }
     seen.add(row.paneKey)
     const node: AgentRowNode = { row, depth, children: [] }
-    if (depth === 0) {
-      roots.push(node)
-    }
+    out.push(node)
     ancestors.add(row.paneKey)
     for (const child of childrenByParentPaneKey.get(row.paneKey) ?? []) {
       const childNode = visit(child, depth + 1)
@@ -77,8 +77,13 @@ export function rootAgentRowLineage(rows: readonly RuntimeWorktreeAgentRow[]): A
   for (const row of rows) {
     if (!seen.has(row.paneKey)) {
       seen.add(row.paneKey)
-      roots.push({ row, depth: 0, children: [] })
+      out.push({ row, depth: 0, children: [] })
     }
   }
-  return roots
+  return out
+}
+
+/** Root nodes only, for callers that recurse through `children` themselves. */
+export function rootAgentRowLineage(rows: readonly RuntimeWorktreeAgentRow[]): AgentRowNode[] {
+  return flattenAgentRowLineage(rows).filter((node) => node.depth === 0)
 }

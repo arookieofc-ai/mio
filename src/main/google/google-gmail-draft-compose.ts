@@ -51,8 +51,8 @@ async function originalMessage(api: GoogleApi, ref: string): Promise<Message> {
   return latest
 }
 
-function quoted(message: Message): string {
-  const said = bodyText(message.payload)
+async function quoted(message: Message): Promise<string> {
+  const said = await bodyText(message.payload)
   const when = header(message, 'Date') ?? ''
   const who = header(message, 'From') ?? ''
   return [
@@ -61,7 +61,7 @@ function quoted(message: Message): string {
   ].join('\n')
 }
 
-function forwarded(message: Message): string {
+async function forwarded(message: Message): Promise<string> {
   return [
     '---------- Forwarded message ---------',
     `From: ${header(message, 'From') ?? ''}`,
@@ -70,7 +70,7 @@ function forwarded(message: Message): string {
     `To: ${header(message, 'To') ?? ''}`,
     ...(header(message, 'Cc') ? [`Cc: ${header(message, 'Cc')}`] : []),
     '',
-    bodyText(message.payload)
+    await bodyText(message.payload)
   ].join('\n')
 }
 
@@ -146,7 +146,7 @@ export async function composeReply(api: GoogleApi, args: GmailDraftArgs): Promis
       cc: people([...everyone, ...args.cc], new Set([me, ...to.map(addressOf)])),
       bcc: args.bcc,
       subject,
-      body: [args.body ?? '', '', quoted(original)].join('\n'),
+      body: [args.body ?? '', '', await quoted(original)].join('\n'),
       ...(messageId
         ? {
             inReplyTo: messageId,
@@ -170,7 +170,7 @@ export async function composeForward(api: GoogleApi, args: GmailDraftArgs): Prom
       cc: args.cc,
       bcc: args.bcc,
       subject: args.subject ?? withPrefix(/^fwd?:/i, 'Fwd: ', header(original, 'Subject') ?? ''),
-      body: [args.body ?? '', '', forwarded(original)].join('\n'),
+      body: [args.body ?? '', '', await forwarded(original)].join('\n'),
       attachments: await savedAttachments(api, original)
     }
   }
@@ -192,7 +192,7 @@ export async function composeRevision(
       cc: args.cc.length > 0 ? args.cc : splitAddresses(header(existing, 'Cc')),
       bcc: args.bcc.length > 0 ? args.bcc : splitAddresses(header(existing, 'Bcc')),
       subject: args.subject ?? header(existing, 'Subject') ?? '',
-      body: args.body ?? bodyText(existing.payload),
+      body: args.body ?? (await bodyText(existing.payload)),
       ...(inReplyTo ? { inReplyTo } : {}),
       ...(references ? { references } : {}),
       attachments: await savedAttachments(api, existing)

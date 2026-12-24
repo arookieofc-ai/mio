@@ -89,6 +89,7 @@ export class StructuredAgentSessionClientDelivery {
       onPublished: this.savedStatus.observe,
       sessions,
       starting,
+      compacting: (id) => this.subscribers?.compacting(id) === true,
       now,
       currentWork: (sessionId, journal) => this.currentWork(sessionId, journal),
       deps,

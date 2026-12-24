@@ -1,4 +1,9 @@
-import { defineMethod } from '../../core'
+import { getExplicitWorktreeIdSelector } from '../../../workspaces/catalog/runtime-worktree-selection'
+import { splitWorktreeId } from '../../../../../shared/worktree/id'
+import { getLocalWorktreeCatalogVersion } from '../../../../workspaces/catalog/local-worktree-scan-generation'
+import { defineMethod, type RpcContext } from '../../core'
+import { BoundedMap } from '../../../../../shared/collections/bounded-map'
+import type { RemoveWorktreeResult } from '../../../../../shared/worktree/create-types'
 import { readCallerStoreInstallationId } from '../../../hosts/platform-probe/host-descriptor'
 import { getCanonicalUserDataPath } from '../../../../persistence/loading-store/user-data-path'
 import { resolveWorktreeCatalogSnapshot } from '../../workspace-client-views/worktree-catalog-snapshot'
@@ -15,6 +20,69 @@ import {
   WorktreeListParams,
   WorktreePsParams
 } from '../../../../../shared/rpc-contract/workspaces/worktree-params'
+
+// Keep the exact branch outcome for a lost reply. A fresh listing alone cannot reconstruct it.
+type RemovalReceipt = { worktreeId: string; hostId: string; result: RemoveWorktreeResult }
+type PendingReceipt = Promise<RemovalReceipt | undefined>
+const removalReceipts = new WeakMap<
+  RpcContext['runtime'],
+  BoundedMap<string, RemovalReceipt | PendingReceipt>
+>()
+
+function receiptKey(context: RpcContext, id: string): string {
+  return JSON.stringify([context.pairedDeviceId, id])
+}
+
+export async function worktreeRemovalReply(
+  context: RpcContext,
+  worktree: string | { selector: string; receiptId?: string },
+  hostId: string | undefined,
+  removal: Promise<RemoveWorktreeResult>
+) {
+  const selector = typeof worktree === 'string' ? worktree : worktree.selector
+  // Parse id: selectors for repo stamping; resolving again scans and rejects ids shared by hosts. Leave other selectors unstamped.
+  const explicitWorktreeId = getExplicitWorktreeIdSelector(selector)
+  const repoId = explicitWorktreeId ? splitWorktreeId(explicitWorktreeId)?.repoId : undefined
+  const reply = removal.then((result) => {
+    return {
+      removed: result.removing !== true,
+      ...result,
+      ...(repoId ? { catalogVersion: getLocalWorktreeCatalogVersion(repoId) } : {})
+    }
+  })
+  if (typeof worktree !== 'string' && worktree.receiptId && explicitWorktreeId && hostId) {
+    let receipts = removalReceipts.get(context.runtime)
+    if (!receipts) {
+      receipts = new BoundedMap({
+        maxEntries: 128,
+        maxBytes: 4 * 1024 * 1024,
+        sizeOf: (item) =>
+          item instanceof Promise
+            ? 256
+            : 256 +
+              item.worktreeId.length * 2 +
+              (item.result.warning?.length ?? 0) * 2 +
+              1024 * (item.result.nestedPreservedBranches?.length ?? 0)
+      })
+      removalReceipts.set(context.runtime, receipts)
+    }
+    const key = receiptKey(context, worktree.receiptId)
+    // Git may unlist a checkout before the branch decision is made. Let recovery join that deletion.
+    const pending = reply.then(
+      (result) => (result.removed ? { worktreeId: explicitWorktreeId, hostId, result } : undefined),
+      () => undefined
+    )
+    receipts.set(key, pending)
+    const receipt = await pending
+    if (receipts.peek(key) === pending) {
+      receipts.delete(key)
+      if (receipt) {
+        receipts.set(key, receipt)
+      }
+    }
+  }
+  return reply
+}
 
 export const WORKTREE_CATALOG_METHODS = [
   defineMethod({
@@ -84,8 +152,13 @@ export const WORKTREE_CATALOG_METHODS = [
     permission: 'workspace',
     params: WorktreeDetectedListParams,
     handler: async (params, context) => {
+      const removalReceipt = params.removalReceiptId
+        ? await removalReceipts
+            .get(context.runtime)
+            ?.get(receiptKey(context, params.removalReceiptId))
+        : undefined
       const pendingAtScan = snapshotPendingWorktreeRemovals()
-      return projectWorktreeListRemovals(
+      const result = projectWorktreeListRemovals(
         await context.runtime.listDetectedManagedWorktrees(
           params.repo,
           undefined,
@@ -94,6 +167,7 @@ export const WORKTREE_CATALOG_METHODS = [
         context,
         pendingAtScan
       )
+      return removalReceipt ? { ...result, removalReceipt } : result
     }
   })
 ]

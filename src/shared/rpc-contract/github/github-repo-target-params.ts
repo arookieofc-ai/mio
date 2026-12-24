@@ -20,6 +20,10 @@ export const RepoIssueCommandRead = lazyZodSchema(() =>
   RepoSelector.extend({ wakeWslDistro: OptionalBoolean })
 )
 
+export const GitHubRepoIssueSource = lazyZodSchema(() =>
+  RepoShow.extend({ preference: z.enum(['auto', 'origin', 'upstream']).optional() })
+)
+
 export const SlugRepo = lazyZodSchema(() =>
   z.object({
     owner: requiredString('Missing owner'),

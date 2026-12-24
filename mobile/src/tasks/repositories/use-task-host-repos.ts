@@ -1,5 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
-import { useLatestLayoutRef } from '../../hooks/use-latest-ref'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ExecutionHostId } from '../../../../src/shared/execution-host/execution-host'
 import type { HostContextLabelSources } from '../../../../src/shared/worktree/row-display/host-context-labels'
 import { useHostDescriptor } from '../../host-descriptors/host-descriptor-store'
@@ -48,7 +47,10 @@ export function useTaskHostRepos(args: {
   )
 
   // A call can follow list arrival before React commits state; expose the latest list through a ref.
-  const serverReposRef = useLatestLayoutRef(serverRepoList)
+  const serverReposRef = useRef(serverRepoList)
+  useLayoutEffect(() => {
+    serverReposRef.current = serverRepoList
+  }, [serverRepoList])
   const { current: currentDesktopRepos, ensureLoaded, reload } = desktopRepoList
   const client = useMemo(
     () =>

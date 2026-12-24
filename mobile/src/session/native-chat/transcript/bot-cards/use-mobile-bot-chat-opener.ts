@@ -1,3 +1,5 @@
+import { useRouteHandoff } from '../../../../navigation/route-handoff'
+import { botGroupRouteHref } from '../../../../bots/bot-group-room-host'
 import { useMemo } from 'react'
 import { chatPaneKey } from '../../../../../../src/shared/agent-session/view/structured-agent-session-projection'
 import {
@@ -18,6 +20,7 @@ export function useMobileBotChatOpener(
   openMobileSession: ReturnType<typeof useOpenMobileSession>,
   openBotHome: ReturnType<typeof useOpenBotHome>
 ) {
+  const router = useRouteHandoff()
   return useMemo(
     () =>
       botCardChatOpener({
@@ -32,6 +35,8 @@ export function useMobileBotChatOpener(
                 }
               })
             : { kind: 'superseded' },
+        room: ({ groupId, threadId }) =>
+          router.push(botGroupRouteHref(pairedHostId, groupId, executionHost, threadId)),
         show: (bot, chatId, opened) =>
           openMobileSession({
             hostId: pairedHostId,
@@ -48,6 +53,6 @@ export function useMobileBotChatOpener(
             { current }
           )
       }),
-    [client, pairedHostId, executionHost, openMobileSession, openBotHome]
+    [router, client, pairedHostId, executionHost, openMobileSession, openBotHome]
   )
 }

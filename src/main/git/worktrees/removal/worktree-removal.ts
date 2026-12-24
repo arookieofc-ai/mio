@@ -101,7 +101,7 @@ async function performRemoveWorktree(
   const branchName = normalizeLocalBranchRef(removedWorktree?.branch ?? '')
   const branchHead = removedWorktree?.head ?? ''
   // Failed-creation rollback (forceBranchDelete) discards its checkout; user deletes keep detached commits.
-  let detachedHead = branchName || options.forceBranchDelete ? '' : branchHead
+  let detached = { head: branchName || options.forceBranchDelete ? '' : branchHead }
 
   // Enforce locks even for callers that bypass IPC/runtime preflight.
   assertWorktreeUnlockedForRemoval(removedWorktree ?? undefined)
@@ -141,11 +141,11 @@ async function performRemoveWorktree(
       await removeMarkerlessWorktreeDirectly(repoPath, targetPath, cleanupOptions)
       return
     }
-    detachedHead = await readDetachedHeadBeforeRemoval(worktreePath, detachedHead, options)
+    detached = await readDetachedHeadBeforeRemoval(worktreePath, detached.head, options)
     // The re-read HEAD is a fresh verification of this checkout; the stale listing head would trip the Windows swap guard.
     const verifiedRemovedWorktree =
-      removedWorktree && detachedHead && removedWorktree.head !== detachedHead
-        ? { ...removedWorktree, head: detachedHead }
+      removedWorktree && detached.head && removedWorktree.head !== detached.head
+        ? { ...removedWorktree, head: detached.head }
         : removedWorktree
     if (usesNativeWindowsRemoval(worktreePath, options)) {
       await removeWindowsCheckout(repoPath, worktreePath, force, {
@@ -205,10 +205,10 @@ async function performRemoveWorktree(
   })
 
   if (!branchName) {
-    return detachedHead
+    return detached.head
       ? runKeyedSerializedOperation(branchCleanupQueueByRepo, repoPath, () =>
           withSpan('worktree.remove.detached_head_preserve', () =>
-            preserveDetachedHeadAfterWorktreeRemoval(repoPath, worktreePath, detachedHead, options)
+            preserveDetachedHeadAfterWorktreeRemoval(repoPath, worktreePath, detached, options)
           )
         )
       : { branchDeleted: false, branchDeleteOutcome: 'detached' }

@@ -1,5 +1,11 @@
 import '../../mio-profiles/constants'
 import { MIO_BROWSER_BLANK_URL } from '../browser-blank-page'
+import {
+  classifySchemeLessDomainPortAddress,
+  isTypedNumberPair,
+  isValidDnsName,
+  normalizeCertificateHostname
+} from './scheme-less-host-port'
 import { kagiQueryWithoutToken } from './kagi-token-query'
 import { getCurrentLocalPlatform } from '../../execution-host/execution-host'
 import { isHttpDefaultLocalHostname } from './http-default-local-host'
@@ -7,6 +13,13 @@ import { encodeWellFormedURIComponent } from '../../text/well-formed-uri-compone
 
 const LOCAL_ADDRESS_PATTERN =
   /^(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[[0-9a-f:]+\])(?::\d+)?(?:[/?#].*)?$/i
+
+// URL accepts punctuation in hosts like console.log(). Internal names can include underscores.
+const INVALID_BARE_HOST = /^\.|\.\.|[^a-z0-9._-]/
+const URL_COMPONENT = /[/:?#@\\]/
+// No TLD mixes a non-Latin script with digits or Latin letters, so 6.25전쟁 and node.js란 are queries; 네이버.한국 still opens.
+const MIXED_SCRIPT_TLD =
+  /(?:^|[.。．｡])(?=[^.。．｡]*[\p{Nd}\p{Script=Latin}])(?=[^.。．｡]*(?!\p{Script=Latin})\p{L})[^.。．｡%]+[.。．｡]?$/u
 
 // Treat dotted domain-like inputs as navigation; bare prose such as react hooks remains search.
 const LOOKS_LIKE_URL_PATTERN = /^[^\s]+\.[a-z]{2,}(\/.*)?$/i
@@ -46,45 +59,6 @@ export function classifySchemeLessLocalDevAddress(rawInput: string): URL | null 
   }
   try {
     return new URL(`http://${trimmed}`)
-  } catch {
-    return null
-  }
-}
-
-function normalizeCertificateHostname(hostname: string): string {
-  const lower = hostname.trim().toLowerCase()
-  const unbracketed = lower.startsWith('[') && lower.endsWith(']') ? lower.slice(1, -1) : lower
-  return unbracketed.endsWith('.') ? unbracketed.slice(0, -1) : unbracketed
-}
-
-function isValidDnsName(name: string): boolean {
-  if (name.length === 0 || name.length > 253) {
-    return false
-  }
-  return name
-    .split('.')
-    .every(
-      (label) =>
-        label.length > 0 && label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)
-    )
-}
-
-/** Avoids parsing a dotted host and port as a scheme; local names and private IPv4 default to HTTP. */
-function classifySchemeLessDomainPortAddress(input: string): URL | null {
-  const match = /^([^\s/\\:@?#]+):\d+(?:[/?#].*)?$/.exec(input)
-  if (!match || !match[1].includes('.')) {
-    return null
-  }
-  try {
-    const url = new URL(`https://${input}`)
-    const hostname = normalizeCertificateHostname(url.hostname)
-    if (!isValidDnsName(hostname)) {
-      return null
-    }
-    // The parser drops a default port, so an empty one here means the input named 443.
-    return url.port !== '' && isHttpDefaultLocalHostname(hostname)
-      ? new URL(`http://${input}`)
-      : url
   } catch {
     return null
   }
@@ -281,7 +255,12 @@ export function normalizeBrowserNavigationUrl(
     return absolutePathToFileUrl(trimmed)
   }
 
-  const domainPortAddress = classifySchemeLessDomainPortAddress(trimmed)
+  if (searchEngine !== undefined && isTypedNumberPair(trimmed)) {
+    return buildSearchUrl(trimmed, searchEngine ?? DEFAULT_SEARCH_ENGINE, options)
+  }
+  const domainPortAddress = classifySchemeLessDomainPortAddress(trimmed, {
+    typedInput: searchEngine !== undefined
+  })
   if (domainPortAddress) {
     return domainPortAddress.toString()
   }
@@ -299,7 +278,13 @@ export function normalizeBrowserNavigationUrl(
     const searchEnabled = searchEngine !== undefined
     try {
       const withScheme = new URL(`https://${trimmed}`)
-      if (!searchEnabled || !looksLikeSearchQuery(trimmed)) {
+      // Keep URL components out of the bare-host search fallback.
+      if (
+        !searchEnabled ||
+        (!looksLikeSearchQuery(trimmed) &&
+          (URL_COMPONENT.test(trimmed) ||
+            !(INVALID_BARE_HOST.test(withScheme.hostname) || MIXED_SCRIPT_TLD.test(trimmed))))
+      ) {
         const hostname = normalizeCertificateHostname(withScheme.hostname)
         return isValidDnsName(hostname) && isHttpDefaultLocalHostname(hostname)
           ? new URL(`http://${trimmed}`).toString()

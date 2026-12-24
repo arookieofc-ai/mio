@@ -6,13 +6,13 @@ import { Label } from '../../ui/label'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip'
 import { Switch } from '../../ui/switch'
 import { SettingsDisabledControlTooltip } from './SettingsDisabledControlTooltip'
-import { normalizeColor } from '@/lib/terminal/appearance/terminal-theme'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 
 type SettingsRowProps = {
   label: React.ReactNode
   description?: React.ReactNode
+  note?: React.ReactNode
   control: React.ReactNode
   className?: string
   labelId?: string
@@ -25,6 +25,7 @@ type SettingsRowProps = {
 export function SettingsRow({
   label,
   description,
+  note,
   control,
   className,
   labelId,
@@ -62,6 +63,7 @@ export function SettingsRow({
         {description ? (
           <p className="select-text text-xs text-muted-foreground">{description}</p>
         ) : null}
+        {note}
       </div>
       <div className="max-w-full shrink-0">{control}</div>
     </div>
@@ -258,14 +260,6 @@ export function SettingsSubsectionHeader({
   )
 }
 
-type ColorFieldProps = {
-  label: string
-  description: string
-  value: string
-  fallback: string
-  onChange: (value: string) => void
-}
-
 type NumberFieldProps = {
   label: string
   description?: string
@@ -286,39 +280,6 @@ type NumberFieldProps = {
   className?: string
   disabled?: boolean
   disabledReason?: string
-}
-
-export function ColorField({
-  label,
-  description,
-  value,
-  fallback,
-  onChange
-}: ColorFieldProps): React.JSX.Element {
-  const normalized = normalizeColor(value, fallback)
-
-  return (
-    <SettingsRow
-      label={label}
-      description={description}
-      control={
-        <div className="flex items-center gap-2">
-          <input
-            type="color"
-            value={normalized}
-            onChange={(e) => onChange(e.target.value)}
-            className="h-8 w-10 rounded-md border border-input bg-transparent p-1"
-          />
-          <Input
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder={fallback}
-            className="w-32 text-xs"
-          />
-        </div>
-      }
-    />
-  )
 }
 
 export function NumberField({

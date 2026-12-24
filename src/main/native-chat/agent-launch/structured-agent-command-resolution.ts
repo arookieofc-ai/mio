@@ -14,10 +14,8 @@ import {
   resolveCliCommand,
   type ResolveCommandOptions
 } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
-import {
-  hasExplicitTuiLaunchCommand,
-  structuredAgentCommandPlan
-} from '../../../shared/agent-launch/startup/tui-agent-launch-command-override'
+import { allowedAgentCommandPlan } from '../../../shared/agent-launch/startup/allowed-agent-command-plan'
+import { hasExplicitTuiLaunchCommand } from '../../../shared/agent-launch/startup/tui-agent-launch-command-override'
 import '../agent-session-wire/providers/structured-agent-session-adapter'
 import {
   providerDiagnostic,
@@ -94,7 +92,7 @@ function* overrideCommandLookup(
   mounts: readonly string[]
 ): CliFsReads<StructuredAgentCommand> {
   const platform = options.platform ?? process.platform
-  const plan = structuredAgentCommandPlan(settings.agentCmdOverrides?.[agent] ?? '', platform)
+  const plan = allowedAgentCommandPlan(agent, settings, platform)
   const overlay = settings.agentDefaultEnv?.[agent]
   const command = plan
     ? yield* executableCommandLookup(plan.program, {

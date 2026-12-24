@@ -21,6 +21,7 @@ import { stablePathId } from './skill-discovery-classification'
 import {
   resolveDefaultHermesSkillsRoot,
   resolveEnvironmentHermesSkillsRoot,
+  resolveHomeSkillFolderRoot,
   resolveEnvironmentSkillProviderRoots
 } from '../providers/skill-provider-runtime-roots'
 
@@ -141,7 +142,9 @@ export function buildSkillDiscoverySources(
     source(
       `home-${owner}`,
       `${label} home`,
-      pathApi.join(home, ...folders, 'skills'),
+      args.pathApi
+        ? pathApi.join(home, ...folders, 'skills')
+        : resolveHomeSkillFolderRoot(owner, home, [...folders, 'skills']),
       'home',
       ['agent-skills'],
       owner

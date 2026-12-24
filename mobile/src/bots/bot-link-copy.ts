@@ -68,6 +68,10 @@ export function botLinkMissingLine(t: Translate): string {
   return t('bots.link.missing', 'None of your paired computers has this bot.')
 }
 
+export function botItemLinkMissingLine(t: Translate): string {
+  return t('bots.link.itemMissing', 'That item isn’t on this computer.')
+}
+
 export function botLinkOfflineLine(t: Translate, name: string): string {
   return t('bots.link.offline', '{{name}} is offline. Open the link again when it’s back online.', {
     name

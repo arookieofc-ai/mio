@@ -37,6 +37,7 @@ import { getWorktreeCreatePrefetchGitOptions } from '../../workspaces/execution-
 export abstract class MioRuntimeWithRepositoryCommands extends MioRuntimeWithFileCommands {
   protected readonly gitCommands = new RuntimeGitCommands({
     resolveRuntimeGitTarget: (selector) => this.resolveRuntimeGitTarget(selector),
+    getFolderDiffCatalog: () => this.requireStore(),
     getRuntimeSettings: () => this.requireStore().getSettings(),
     getCommitMessageAgentEnvironment: () => this.accounts.getCommitMessageAgentEnvironment(),
     // Override the resolver's one-second linked-issue cache so template generation sees link/unlink immediately.

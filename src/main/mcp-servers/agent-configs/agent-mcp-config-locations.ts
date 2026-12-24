@@ -7,7 +7,10 @@ import { readUserClaudeConfigDir } from '../../claude-accounts/profiles/claude-p
 import { resolveCustomCodexHomeOverride } from '../../codex/configuration/homes/codex-real-home-path'
 import { copyRecord as record } from '../../../shared/records/as-record'
 import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
-import { openCodeLaunchConfigLocations } from './opencode-mcp-config-locations'
+import {
+  openCodeDiscoveryConfigLocations,
+  openCodeLaunchConfigLocations
+} from './opencode-mcp-config-locations'
 
 /** The agents whose own MCP config Mio reads, in the order merged rows name them. */
 export const MCP_CONFIG_AGENTS = [
@@ -75,7 +78,10 @@ export async function claudeGlobalConfigFile(
   return present ? legacy : resolveClaudeGlobalConfigFile({ ...args, exists: () => false })
 }
 
-async function userFiles(agent: McpConfigAgent, context: AgentMcpConfigContext): Promise<string[]> {
+async function userFiles(
+  agent: Exclude<McpConfigAgent, 'opencode'>,
+  context: AgentMcpConfigContext
+): Promise<string[]> {
   const { homeDir, env } = context
   switch (agent) {
     case 'claude':
@@ -83,15 +89,6 @@ async function userFiles(agent: McpConfigAgent, context: AgentMcpConfigContext):
       return [await claudeGlobalConfigFile(context, readUserClaudeConfigDir(env))]
     case 'codex':
       return [join(codexSourceHome(context), 'config.toml')]
-    case 'opencode': {
-      const dir = envDir(context, 'OPENCODE_CONFIG_DIR') ?? join(xdgConfigHome(context), 'opencode')
-      const explicit = envDir(context, 'OPENCODE_CONFIG')
-      return [
-        join(dir, 'opencode.json'),
-        join(dir, 'opencode.jsonc'),
-        ...(explicit ? [explicit] : [])
-      ]
-    }
     case 'gemini':
       return [join(homeDir, '.gemini', 'settings.json')]
     case 'copilot':
@@ -173,6 +170,10 @@ export async function agentMcpConfigLocations(
   if (agent === 'opencode' && launch) {
     return openCodeLaunchConfigLocations(context, launch, projectPath)
   }
+  const project = projectPath ? agentMcpProjectConfigLocations(agent, projectPath) : []
+  if (agent === 'opencode') {
+    return openCodeDiscoveryConfigLocations(context, projectPath, project)
+  }
   const format = formatOf(agent)
   return [
     ...(await userFiles(agent, context)).map((path) => ({
@@ -181,7 +182,7 @@ export async function agentMcpConfigLocations(
       format,
       scope: 'user' as const
     })),
-    ...(projectPath ? agentMcpProjectConfigLocations(agent, projectPath) : [])
+    ...project
   ]
 }
 

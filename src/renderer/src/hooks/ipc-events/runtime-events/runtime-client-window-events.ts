@@ -12,6 +12,7 @@ import { emitAgentHooksChangedWindowEvent } from '@/lib/agent-hooks-changed-wind
 import { emitAgentHookNoticeWindowEvent } from '@/lib/agent-hook-notice-window-event'
 import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { noteRemoteAgentOrchestrationChanged } from '@/runtime/agent-orchestration/remote-agent-orchestration'
+import { emitSettingsFileChangedWindowEvent } from '@/lib/settings-file-changed-window-event'
 
 /** Re-emits a server's events that renderer pages listen for as window events; true when handled. */
 export function emitRuntimeClientWindowEvent(
@@ -47,6 +48,13 @@ export function emitRuntimeClientWindowEvent(
   }
   if (event.type === 'agentHookNotice') {
     emitAgentHookNoticeWindowEvent({ ptyId: event.ptyId, notice: event.notice })
+    return true
+  }
+  if (
+    event.type === 'settingsFileStatusChanged' &&
+    isLocalProxyRuntimeEnvironmentId(environmentId)
+  ) {
+    emitSettingsFileChangedWindowEvent(event.status)
     return true
   }
   if (event.type === 'agentOrchestrationChanged') {

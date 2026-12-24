@@ -47,6 +47,9 @@ import { spacing, typography } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { useReducedMotionEnabled } from '../../platform/accessibility/use-reduced-motion'
+import type { MobileBotAvatarSource } from '../host-bot-row-facts'
+import { botItemUnansweredComment } from '../../../../src/shared/bots/bot-item-comment-wait'
+import { MobileBotItemCommentWaitCard } from './MobileBotItemCommentWaitCard'
 import { MobileBotItemCommentCard } from './MobileBotItemCommentCard'
 import { MobileBotItemStatusIcon } from './MobileBotItemStatusIcon'
 import { useMobileMessageTime } from '../../session/native-chat/transcript/messages/use-mobile-message-time'
@@ -243,6 +246,7 @@ function EntryIcon({ entry }: { entry: LineEntry }) {
 }
 
 export function MobileBotItemActivity({
+  botAvatar,
   item,
   events,
   attachments,
@@ -253,6 +257,7 @@ export function MobileBotItemActivity({
   onQuote
 }: {
   item: BotItem
+  botAvatar: MobileBotAvatarSource
   events: readonly BotItemEvent[]
   /** Comments sent from the box that the item's read doesn't show yet: last, as sent. */
   pending: Pick<BotItemPendingComments, 'shown' | 'retry' | 'discard'>
@@ -274,6 +279,8 @@ export function MobileBotItemActivity({
   const [flash, setFlash] = useState<{ id: string; at: number } | null>(null)
   const endFlash = useCallback(() => setFlash(null), [])
   const entries = botItemActivity(item, events)
+  const unanswered = pending.shown.at(-1)?.event ?? botItemUnansweredComment(events)
+  const [openedOn] = useState(unanswered?.id)
   // Its move shows as the Status row's subtitle while the item waits.
   const waitKey = botItemWaitEntryKey(item, entries)
   const liveAsk = botItemLiveAskKey(entries)
@@ -367,6 +374,16 @@ export function MobileBotItemActivity({
           />
         )
       })}
+      {unanswered ? (
+        <MobileBotItemCommentWaitCard
+          key={unanswered.id}
+          client={attachments.client}
+          item={item}
+          comment={unanswered}
+          botAvatar={botAvatar}
+          sentHere={unanswered.id !== openedOn}
+        />
+      ) : null}
       {entries.length > 0 || pending.shown.length > 0 ? null : (
         <Text style={[styles.line, styles.none]}>
           {t('bots.items.activity.noComments', 'No comments yet.')}

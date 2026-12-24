@@ -29,7 +29,7 @@ import { useHostRepoMetadata } from './catalog/use-host-repo-metadata'
 import { peekStoredHost, useHostScreenIdentity } from './identity/use-host-screen-identity'
 import { useHostScreenState } from './use-host-screen-state'
 import { useHostViewSettings } from './view-settings/use-host-view-settings'
-import { countActiveWorkspaceFilters } from '../../../src/shared/workspace-view/workspace-row-filters'
+import { summarizeActiveWorkspaceFilters } from '../../../src/shared/workspace-view/workspace-row-filters'
 import { useHostWorktreeActions } from './workspace-actions/use-host-worktree-actions'
 import { useHostWorktreeCatalog } from './catalog/use-host-worktree-catalog'
 import { useHostDisplay } from '../host-descriptors/use-host-display'
@@ -146,7 +146,8 @@ export function useHostScreenController({
   const { worktrees: displayWorktrees, hostContextOf } = useHostDisplayWorktrees(
     connState,
     state,
-    hostPlatform
+    hostPlatform,
+    t
   )
   // Row identities, so a workspace swapped for another of the same count still rereads the bots.
   const botRowsKey = useMemo(
@@ -181,14 +182,15 @@ export function useHostScreenController({
     refreshGeneration: catalog.refreshGeneration
   })
   const { collapsedGroups, projectOrderBy } = sectionsResult
-  const { uniqueRepos } = sectionsResult
-  const activeFilterCount = useMemo(
+  const { uniqueRepos, hiddenProjects } = sectionsResult
+  const { activeFilterCount, showClearProjectFilter } = useMemo(
     () =>
-      countActiveWorkspaceFilters(
+      summarizeActiveWorkspaceFilters(
         state.view.filters,
-        uniqueRepos.map((repo) => repo.id)
+        uniqueRepos.map((repo) => repo.id),
+        hiddenProjects.isProjectHidden
       ),
-    [state.view.filters, uniqueRepos]
+    [state.view.filters, uniqueRepos, hiddenProjects]
   )
   const existingWorktreePaths = useMemo(() => state.worktrees.map((w) => w.path), [state.worktrees])
   // The list owns the scroll-to-active hook (its folds reshape the sections); the view keeps only
@@ -206,6 +208,7 @@ export function useHostScreenController({
   return {
     actions,
     activeFilterCount,
+    showClearProjectFilter,
     activeWorktreeScroll,
     bots,
     catalog,

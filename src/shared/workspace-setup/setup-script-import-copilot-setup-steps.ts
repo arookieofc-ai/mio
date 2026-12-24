@@ -5,6 +5,7 @@ import {
   pushSetupScriptImportUnsupportedField
 } from './setup-script-import-command-limits'
 import { SETUP_SCRIPT_IMPORT_MAX_COMMAND_PARTS } from './setup-script-import-limits'
+import { posixSetupStep, type ImportedStep } from './posix-setup-step'
 import { asRecord, collectPresentFields, parseYamlObject } from './setup-script-import-parsers'
 
 const COPILOT_SETUP_STEPS_PATH = '.github/workflows/copilot-setup-steps.yml'
@@ -17,7 +18,6 @@ const GITHUB_WORKSPACE_REFERENCE = /\$\{GITHUB_WORKSPACE\}|\$GITHUB_WORKSPACE\b/
 const SAFE_WORKING_DIRECTORY = /^[A-Za-z0-9_@%+=:,./][A-Za-z0-9_@%+=:,./-]*$/
 
 type RunDefaults = { shell?: unknown; workingDirectory?: unknown }
-type ImportedStep = { run: string; workingDirectory?: string }
 
 export async function inspectCopilotSetupStepsConfig(
   readFile: SetupScriptImportFileRead
@@ -45,7 +45,8 @@ export async function inspectCopilotSetupStepsConfig(
       imported.push(step)
     }
   }
-  const setup = joinSetupScriptImportCommands(imported.map((step) => stepToShell(step, imported)))
+  const commands = imported.map((step) => posixSetupStep(step, imported.length > 1))
+  const setup = joinSetupScriptImportCommands(commands)
   if (!setup) {
     return null
   }
@@ -116,12 +117,4 @@ function stepToImported(
     return null
   }
   return { run, workingDirectory }
-}
-
-/** Each Actions step is its own process, so a subshell keeps one step's cd/exit/set from leaking. */
-function stepToShell(step: ImportedStep, allSteps: ImportedStep[]): string {
-  if (!step.workingDirectory) {
-    return allSteps.length === 1 ? step.run : `(\n${step.run}\n)`
-  }
-  return `(\ncd ${step.workingDirectory} || exit 1\n${step.run}\n)`
 }

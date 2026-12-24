@@ -4,6 +4,30 @@ title: Settings reference
 
 Settings are grouped into panes. Everything here is searchable with `Cmd-,` then typing a keyword. Feature pages in these docs link directly to the relevant pane.
 
+## Settings file
+
+Mio keeps your portable preferences in `~/.mio/settings.json`: theme, language, fonts, terminal, editor, diff, tab, confirmation and chat options. Put the file in your dotfiles or sync it to use the same preferences on every computer.
+
+Set `MIO_SETTINGS_FILE=1` to turn the file on for one launch, or `MIO_SETTINGS_FILE=0` to leave your profile untouched. Once a profile uses the file, it keeps using it. If **Settings → General** has no **Settings file** row, this copy of Mio doesn't use the file yet.
+
+```json
+{
+  // Comments and trailing commas are fine.
+  "theme": "dark",
+  "terminalFontSize": 14,
+  "diffDefaultView": "side-by-side"
+}
+```
+
+- **Changes go both ways.** Changing a preference in Settings updates its line and keeps your comments and order. Editing the file applies while Mio is running.
+- **A missing line means Mio's default.** Mio creates the file the first time a preference differs from its default.
+- **Existing preferences move over by themselves.** When a file is already there, its values win and Mio adds the preferences it lacks.
+- **Symlinks work.** Mio saves through the link and keeps it.
+- **Problems never lose settings.** If the file is empty, has a mistake or is read-only, Mio keeps your last preferences on this computer and saves new changes to the file once it can. **Settings → General → Settings file** shows what is wrong.
+- **Some settings stay on this computer**: accounts, secrets, folders, commands, environment variables, permissions and experimental features. Mio ignores them in the file.
+
+Keyboard shortcuts live beside it in `~/.mio/keybindings.json`.
+
 ## General
 
 - **Mio CLI** — register the bundled command-line tool for shells and agents.

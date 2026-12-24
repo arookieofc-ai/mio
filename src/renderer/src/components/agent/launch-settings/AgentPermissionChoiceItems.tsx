@@ -1,5 +1,7 @@
 // @protected-copy scope=file
 // What a permission choice does: a language pack must never misstate it.
+import { useMioTeamFeatureBlocked } from '@/lib/mio-team-policy'
+import { MIO_CLOUD_TEAM_POLICY_FLAGS } from '../../../../../shared/mio-profiles/mio-cloud-team-policy'
 import { Terminal } from 'lucide-react'
 import type { AgentPermissionChoice } from '../../../../../shared/agent-launch/permissions/tui-agent-permission-choice'
 import { translate } from '@/i18n/i18n'
@@ -24,6 +26,29 @@ function ownDescription(chatOwnSupported: boolean, t: Translate = translate): st
   )
 }
 
+/** What a saved choice runs as now: Full access shows as Ask while the team blocks it. */
+export function useShownPermissionChoice(): <T extends AgentPermissionChoice | null | undefined>(
+  choice: T
+) => T | 'ask' {
+  const blocked = useMioTeamFeatureBlocked(MIO_CLOUD_TEAM_POLICY_FLAGS.agentFullAccess)
+  return (choice) => (blocked && choice === 'full-access' ? 'ask' : choice)
+}
+
+/** For a menu that offers only Full access or the agent's own settings. While the team blocks Full
+ *  access, a choice saved in it shows as a selected Ask; picking that leaves the saved choice alone. */
+export function useFullAccessOrOwnMenu(saved: AgentPermissionChoice | '' | null): {
+  value: AgentPermissionChoice | ''
+  choices: readonly AgentPermissionChoice[]
+} {
+  const blocked = useMioTeamFeatureBlocked(MIO_CLOUD_TEAM_POLICY_FLAGS.agentFullAccess)
+  if (!blocked) {
+    return { value: saved ?? '', choices: ['full-access', 'own'] }
+  }
+  return saved === 'full-access'
+    ? { value: 'ask', choices: ['ask', 'own'] }
+    : { value: saved ?? '', choices: ['own'] }
+}
+
 /** A choice's name as the chat picker shows it; own gets a terminal icon. */
 export function AgentPermissionChoiceName({
   choice,
@@ -34,8 +59,9 @@ export function AgentPermissionChoiceName({
   ownLabel: string
   truncate?: boolean
 }): React.JSX.Element {
-  if (choice !== 'own') {
-    return <NativeChatPermissionModeName mode={choice} truncate={truncate} />
+  const shown = useShownPermissionChoice()(choice)
+  if (shown !== 'own') {
+    return <NativeChatPermissionModeName mode={shown} truncate={truncate} />
   }
   return (
     <span className="flex min-w-0 items-center gap-1.5">
@@ -62,7 +88,10 @@ export function AgentPermissionChoiceItems({
   onSelect: (choice: AgentPermissionChoice) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const modes = choices.filter((choice) => choice !== 'own')
+  const fullAccessBlocked = useMioTeamFeatureBlocked(MIO_CLOUD_TEAM_POLICY_FLAGS.agentFullAccess)
+  const modes = choices
+    .filter((choice) => choice !== 'own')
+    .filter((mode) => !(fullAccessBlocked && mode === 'full-access'))
   return (
     <>
       <NativeChatPermissionModeItems

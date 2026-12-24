@@ -9,6 +9,7 @@ import {
   localSenderRole
 } from '../local-connectors/admission'
 import { formatTelegramMessageRef } from './telegram-action-refs'
+import { TELEGRAM_MAX_INBOUND_FILE_BYTES } from './telegram-bot-api'
 import type { TelegramAttachmentEntry } from './telegram-media'
 
 export const TELEGRAM_RECENT_CONTEXT_MAX_MESSAGES = 20
@@ -17,6 +18,7 @@ export const TELEGRAM_RECENT_CONTEXT_MAX_CHARS = 1000
 
 export type TelegramRecentMessage = {
   messageId: number
+  chainRootId?: number
   senderId: string
   senderName: string
   text: string
@@ -103,36 +105,54 @@ export class TelegramRecentContext {
     topicId: number | undefined,
     excludeMessageId: number | undefined,
     bot: Pick<Bot, 'members'>,
-    ownerUserId: string | null | undefined
+    ownerUserId: string | null | undefined,
+    reopened?: { afterMessageId: number; chainRootId?: number }
   ): ConnectorContextItem[] {
     const chatStr = String(chatId)
-    return this.readExcluding(telegramBotId, chatId, topicId, excludeMessageId).map((m) => {
-      const files = m.attachments?.length
-        ? formatConnectorFileLines(
-            m.attachments.map(({ id, kind, name, mimeType: type }) => ({ id, kind, name, type })),
-            !m.migrated &&
-              canIncludeLocalGroupAttachments(
-                bot,
-                'telegram',
-                telegramBotId,
-                ownerUserId,
-                chatStr,
-                m.senderId
-              )
-              ? formatTelegramMessageRef(telegramBotId, chatId, m.messageId, topicId)
-              : null,
-            'telegram'
-          )
-        : ''
-      return localConnectorContextItem(
-        {
-          userId: m.senderId,
-          name: m.senderName,
-          text: [m.text, files].filter(Boolean).join('\n\n')
-        },
-        localSenderRole(bot, 'telegram', telegramBotId, ownerUserId, m.senderId)
+    return this.readExcluding(telegramBotId, chatId, topicId, excludeMessageId)
+      .filter(
+        (m) =>
+          !reopened ||
+          (!m.migrated &&
+            m.messageId > reopened.afterMessageId &&
+            (excludeMessageId === undefined || m.messageId < excludeMessageId) &&
+            (reopened.chainRootId === undefined || m.chainRootId === reopened.chainRootId))
       )
-    })
+      .map((m) => {
+        const files = m.attachments?.length
+          ? formatConnectorFileLines(
+              m.attachments.map(({ id, kind, name, mimeType: type, sizeBytes = 0 }) => ({
+                id,
+                kind,
+                name,
+                type,
+                ...(sizeBytes > TELEGRAM_MAX_INBOUND_FILE_BYTES && {
+                  unavailable: 'over the 20 MB download limit'
+                })
+              })),
+              !m.migrated &&
+                canIncludeLocalGroupAttachments(
+                  bot,
+                  'telegram',
+                  telegramBotId,
+                  ownerUserId,
+                  chatStr,
+                  m.senderId
+                )
+                ? formatTelegramMessageRef(telegramBotId, chatId, m.messageId, topicId)
+                : null,
+              'telegram'
+            )
+          : ''
+        return localConnectorContextItem(
+          {
+            userId: m.senderId,
+            name: m.senderName,
+            text: [m.text, files].filter(Boolean).join('\n\n')
+          },
+          localSenderRole(bot, 'telegram', telegramBotId, ownerUserId, m.senderId)
+        )
+      })
   }
 
   migrateChat(telegramBotId: string, oldChatId: number, newChatId: number): void {

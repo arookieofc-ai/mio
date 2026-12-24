@@ -57,6 +57,7 @@ export function MobileBotItemsTab({
   selected,
   onSelected,
   onOpen,
+  onOpenHome,
   setSheet,
   after,
   asks,
@@ -79,6 +80,7 @@ export function MobileBotItemsTab({
   onSelected: (next: ReadonlySet<string>) => void
   /** `walk`: the item's section as it shows now, which the item page steps through. */
   onOpen: (item: BotItem, walk: BotItemWalk | null) => void
+  onOpenHome?: () => void
   setSheet: (sheet: BotItemSheet) => void
   /** Automations and Up next, below the groups as on the desktop; hidden while filtered. */
   after: ReactNode
@@ -158,11 +160,14 @@ export function MobileBotItemsTab({
         <MobileStateView
           icon={Inbox}
           title={t('bots.items.empty.title', 'No items yet')}
-          message={t(
-            'bots.items.empty.body',
-            'When {{bot}} takes on something for you, it shows up here with what it is doing and what it needs from you.',
-            { bot: botName }
-          )}
+          message={t('bots.items.empty.work', '{{bot}}’s tasks and questions will appear here.', {
+            bot: botName
+          })}
+          action={
+            online && !failed && !bot.paused && onOpenHome
+              ? { label: t('bots.items.empty.openHome', 'Open Home Chat'), onPress: onOpenHome }
+              : null
+          }
         />
       </>
     )

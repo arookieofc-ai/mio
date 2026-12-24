@@ -33,6 +33,7 @@ export type TelegramTrackedThread = {
   kind: 'dm' | 'topic' | 'chain'
   threadId?: number
   rootMessageId?: number
+  lastHandledMessageId?: number
   messageIds: number[]
   updatedAt: number
 }
@@ -176,6 +177,9 @@ function parseThreads(raw: unknown): Record<string, TelegramTrackedThread> {
         kind: v.kind,
         ...(typeof v.threadId === 'number' ? { threadId: v.threadId } : {}),
         ...(typeof v.rootMessageId === 'number' ? { rootMessageId: v.rootMessageId } : {}),
+        ...(typeof v.lastHandledMessageId === 'number'
+          ? { lastHandledMessageId: v.lastHandledMessageId }
+          : {}),
         messageIds: Array.isArray(v.messageIds)
           ? v.messageIds.filter((n): n is number => typeof n === 'number')
           : [],

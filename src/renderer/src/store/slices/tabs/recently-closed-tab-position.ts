@@ -5,6 +5,7 @@ import type { Tab, TabGroup } from '../../../../../shared/workspace-layout/tab-g
 import type { AppState } from '../../types'
 
 export type RecentlyClosedTabPosition = {
+  isPinned?: boolean
   tabBarIndex?: number
   groupId?: string
   groupIndex?: number
@@ -228,15 +229,20 @@ export function restoreRecentlyClosedTabPosition(
   getState: () => RestoreState,
   worktreeId: string,
   entityId: string,
-  position?: RecentlyClosedTabPosition
+  position?: RecentlyClosedTabPosition,
+  reopenedTabId?: string
 ): void {
   if (!position) {
     return
   }
-  restoreHere(getState, worktreeId, entityId, position)
+  const matches = (tab: Tab): boolean =>
+    tab.entityId === entityId &&
+    (reopenedTabId === undefined || tab.id === reopenedTabId) &&
+    (position.groupId === undefined || tab.groupId === position.groupId)
+  restoreHere(getState, worktreeId, entityId, position, matches)
   // Switch point: main moves the reopened tab to where the window shows it, wherever that came from.
   if (MIO_LAYOUT_OWNER_IS_MAIN) {
-    recordReopenedTabPosition(getState(), worktreeId, entityId, position.groupId)
+    recordReopenedTabPosition(getState(), worktreeId, matches)
   }
 }
 
@@ -244,22 +250,22 @@ function restoreHere(
   getState: () => RestoreState,
   worktreeId: string,
   entityId: string,
-  position: RecentlyClosedTabPosition
+  position: RecentlyClosedTabPosition,
+  matches: (tab: Tab) => boolean
 ): void {
   const state = getState()
   const order = state.tabBarOrderByWorktree?.[worktreeId]
-  if (order && typeof state.setTabBarOrder === 'function') {
+  // Chats are placed by their group alone; this order never lists them.
+  const isChat =
+    state.unifiedTabsByWorktree?.[worktreeId]?.find(matches)?.contentType === 'agent-session'
+  if (order && !isChat && typeof state.setTabBarOrder === 'function') {
     state.setTabBarOrder(worktreeId, insertTabAtRecentlyClosedPosition(order, entityId, position))
   }
 
   if (position?.groupIndex === undefined) {
     return
   }
-  const unifiedTab = (getState().unifiedTabsByWorktree?.[worktreeId] ?? []).find(
-    (candidate) =>
-      candidate.entityId === entityId &&
-      (position.groupId === undefined || candidate.groupId === position.groupId)
-  )
+  const unifiedTab = getState().unifiedTabsByWorktree?.[worktreeId]?.find(matches)
   if (!unifiedTab) {
     return
   }
@@ -287,13 +293,9 @@ function restoreHere(
 function recordReopenedTabPosition(
   state: RestoreState,
   worktreeId: string,
-  entityId: string,
-  groupId: string | undefined
+  matches: (tab: Tab) => boolean
 ): void {
-  const tab = (state.unifiedTabsByWorktree[worktreeId] ?? []).find(
-    (candidate) =>
-      candidate.entityId === entityId && (groupId === undefined || candidate.groupId === groupId)
-  )
+  const tab = state.unifiedTabsByWorktree[worktreeId]?.find(matches)
   const group = tab
     ? (state.groupsByWorktree[worktreeId] ?? []).find((candidate) => candidate.id === tab.groupId)
     : undefined

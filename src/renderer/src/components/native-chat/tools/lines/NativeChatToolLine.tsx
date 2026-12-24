@@ -17,6 +17,7 @@ import { NativeChatToolIcon } from './NativeChatToolIcon'
 import { NativeChatToolFileTarget } from './NativeChatToolFileTarget'
 import { NativeChatDiffView } from '../diffs/NativeChatDiffView'
 import { NativeChatHighlightedCode } from '../../markdown/code/NativeChatHighlightedCode'
+import { useNativeChatCommandFind } from '../../viewport/find/use-native-chat-command-find'
 import { nativeChatToolRowVerb } from './native-chat-tool-line-label'
 import { NATIVE_CHAT_TOOL_ACTIVITY_COPY } from '../../../../../../shared/native-chat/tools/native-chat-tool-activity'
 import { nativeChatToolLineView } from '../../../../../../shared/native-chat/tools/native-chat-tool-line-view'
@@ -82,16 +83,21 @@ function ToolLineDetail({
 export function NativeChatToolLine({
   block,
   result,
-  disclosureKey
+  disclosureKey,
+  defaultOpen = false
 }: {
   block: NativeChatBlock
   /** Pair output with its call instead of adding a separate Result row. */
   result?: NativeChatToolResultBlock
   /** Identity this line's open state is remembered under while it is unmounted. */
   disclosureKey?: string
+  defaultOpen?: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const { open: expanded, setOpen: setExpanded } = useNativeChatDisclosure(disclosureKey, false)
+  const { open: expanded, setOpen: setExpanded } = useNativeChatDisclosure(
+    disclosureKey,
+    defaultOpen
+  )
 
   const view = useMemo(
     () =>
@@ -99,6 +105,12 @@ export function NativeChatToolLine({
         ? nativeChatToolLineView(block, result)
         : null,
     [block, result]
+  )
+  const command = view?.label?.fullCommand ?? null
+  const words = view?.label?.target ?? null
+  const found = useNativeChatCommandFind(
+    words,
+    expanded && view?.label?.commandDetail ? words : command
   )
   const isCall = isToolCallBlock(block)
   if (!view) {
@@ -114,7 +126,8 @@ export function NativeChatToolLine({
   }
   // A call opens to its output; its arguments are the row's own words, bar a shortened command.
   const fullCommand = label?.commandDetail ?? null
-  const commandAlone = label?.command === true && label.verb !== null && label.target.length > 0
+  const commandAlone =
+    label?.command === true && (label.verb !== null || label.described) && label.target.length > 0
 
   return (
     <div>
@@ -140,8 +153,10 @@ export function NativeChatToolLine({
         )}
         {label?.verb && label.verb !== name ? <span className="sr-only">{name} </span> : null}
         {commandAlone ? (
-          // The run's header already says these ran; the row is the command itself.
-          <span className="sr-only">{label?.verb} </span>
+          // The run's header already says these ran; the row is the command itself, or what it was for.
+          label?.described ? null : (
+            <span className="sr-only">{label?.verb} </span>
+          )
         ) : (
           <span
             className={cn(
@@ -161,7 +176,16 @@ export function NativeChatToolLine({
           />
         ) : (label?.target ?? resultPreview) ? (
           <TextTooltip text={label?.title ?? resultPreview}>
-            <span className={TARGET_CLASS}>{label?.target ?? resultPreview}</span>
+            <span
+              dir={command === null ? undefined : 'auto'}
+              className={cn(
+                TARGET_CLASS,
+                (found !== null || (expanded && command !== null && fullCommand === null)) &&
+                  'whitespace-normal break-words'
+              )}
+            >
+              {found ?? label?.target ?? resultPreview}
+            </span>
           </TextTooltip>
         ) : null}
         <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2">

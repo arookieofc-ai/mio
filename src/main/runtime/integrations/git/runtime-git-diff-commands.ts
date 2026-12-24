@@ -1,3 +1,4 @@
+import { readFolderAwareDiff } from '../../../source-control/original-folder-diff'
 import type {
   GitBranchCompareResult,
   GitCommitCompareResult,
@@ -38,14 +39,28 @@ export class RuntimeGitDiffCommands {
         target,
         wakeWslDistro,
         localGitOptionsForTarget(target).wslDistro,
-        () =>
-          requireRuntimeGitProvider(target).getDiff(
-            target.worktree.path,
-            relativePath,
-            staged,
-            compareAgainstHead,
-            oldRelativePath
+        () => {
+          const provider = requireRuntimeGitProvider(target)
+          return readFolderAwareDiff(
+            this.host.getFolderDiffCatalog?.(),
+            target.repo,
+            {
+              worktreePath: target.worktree.path,
+              filePath: relativePath,
+              oldPath: oldRelativePath,
+              staged,
+              gitOptions: localGitOptionsForTarget(target)
+            },
+            (paths) =>
+              provider.getDiff(
+                paths.worktreePath,
+                paths.filePath,
+                staged,
+                compareAgainstHead,
+                paths.oldPath
+              )
           )
+        }
       ),
       maxContentBytes
     )

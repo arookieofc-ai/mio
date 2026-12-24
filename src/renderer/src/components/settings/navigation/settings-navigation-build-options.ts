@@ -10,6 +10,8 @@ export type SettingsNavigationBuildOptions = {
   isLocalWindowsHost: boolean
   isWindowsTerminalHost: boolean
   isWebClient: boolean
+  /** This desktop's settings.json row, shown in General once the file is in use. */
+  showSettingsFile?: boolean
   /** Settings › Bots › Enable bots. */
   botsEnabled: boolean
   hostQueuesMessages: boolean

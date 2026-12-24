@@ -1,3 +1,4 @@
+import { keepLoadedDescription } from '../../../../../shared/github/work-items/keep-loaded-description'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import type { PRComment } from '../../../../../shared/github/comments/comment-types'
 import {
@@ -138,6 +139,7 @@ export async function settleWorkItemDetailsFetch(
     })
     return { status: 'failed', error: error ?? WORK_ITEM_DETAILS_UNAVAILABLE_MESSAGE } as const
   }
+  result = keepLoadedDescription(result, prev.details)
   touchWorkItemDetailsCache(detailsCacheKey, {
     ...prev,
     details: result,

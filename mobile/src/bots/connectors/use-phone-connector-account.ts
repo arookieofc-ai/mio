@@ -1,5 +1,5 @@
-// The host's Linear, GitHub, Feishu/Lark or Telegram link as its Mio Cloud answers it, like the
-// desktop's connector states: read on the route's reads and on refresh; a host the phone can't reach
+// The host's Linear, GitHub, Feishu/Lark or Telegram link as its Mio Cloud answers it, like
+// the desktop's connector states: read on the route's reads and on refresh; a host the phone can't reach
 // keeps the last. `failed` carries the host's code, the services' off codes included.
 import { useCallback, useEffect } from 'react'
 import {
@@ -169,7 +169,6 @@ export function usePhoneGitHubAccount(
   )
 }
 
-/** The host's Feishu/Lark apps; `enabled` gates the read to hosts with the capability and a link. */
 export function usePhoneLarkAccount(
   client: RpcClient | null,
   hostKey: string,

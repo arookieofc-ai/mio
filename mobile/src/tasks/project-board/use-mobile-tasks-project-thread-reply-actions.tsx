@@ -1,15 +1,22 @@
+import { translate } from '../../i18n/mobile-i18n'
+import { triggerError } from '../../platform/haptics/haptics'
 import type { ProjectWorkspaceCommentActionsModel } from './use-mobile-tasks-project-workspace-comment-actions'
 import { useCallback } from 'react'
 import type { DetailComment } from '../mobile-tasks-provider-detail-types'
 import type { GitHubProjectRow } from '../mobile-tasks-view-state-types'
-import { prepareGitHubTaskReply } from '../item-detail/github-task-comment-reply'
+import { commentAuthor } from '../item-detail/mobile-tasks-item-comments'
 import {
   projectRowGitHubRepository,
   projectRowType,
   splitRepositorySlug
 } from '../item-detail/mobile-tasks-item-mapping'
 import { githubProjectCommentDelete } from './mobile-task-project-board-operations'
-import { githubReviewThreadResolve } from '../item-detail/mobile-task-item-comment-operations'
+import {
+  githubIssueCommentWrite,
+  githubReviewCommentReplyWrite,
+  githubReviewThreadResolve
+} from '../item-detail/mobile-task-item-comment-operations'
+import { deleteDraftIfUnchanged } from '../item-detail/task-draft-rows'
 
 export function useMobileTasksProjectThreadReplyActions(
   model: ProjectWorkspaceCommentActionsModel
@@ -19,13 +26,14 @@ export function useMobileTasksProjectThreadReplyActions(
     client,
     findProjectRowRepo,
     itemReplyDrafts,
+    patchOpenProjectRowDetail,
     projectEditingCommentId,
     projectMutating,
+    reportProjectRowError,
     setItemReplyDrafts,
     setProjectEditingCommentDraft,
     setProjectEditingCommentId,
     setProjectMutating,
-    setProjectRowDetail,
     setProjectRowDetailError
   } = model
   const deleteProjectRowComment = useCallback(
@@ -36,7 +44,12 @@ export function useMobileTasksProjectThreadReplyActions(
       const slug = splitRepositorySlug(row.content.repository)
       const commentId = Number(comment.id)
       if (!slug || !Number.isInteger(commentId) || commentId <= 0) {
-        setProjectRowDetailError('This project comment cannot be deleted from mobile.')
+        setProjectRowDetailError(
+          translate(
+            'tasks.projectBoard.commentNotDeletableOnMobile',
+            'This project comment cannot be deleted from mobile.'
+          )
+        )
         return
       }
       setProjectMutating(true)
@@ -57,23 +70,26 @@ export function useMobileTasksProjectThreadReplyActions(
           throw new Error(
             typeof result.error === 'string'
               ? result.error
-              : (result.error?.message ?? 'Failed to delete comment')
+              : (result.error?.message ??
+                  translate('tasks.projectBoard.deleteCommentFailed', 'Failed to delete comment'))
           )
         }
-        setProjectRowDetail((current) =>
-          current?.provider === 'github'
-            ? {
-                ...current,
-                comments: current.comments.filter((candidate) => Number(candidate.id) !== commentId)
-              }
-            : current
-        )
+        patchOpenProjectRowDetail(row, (detail) => ({
+          ...detail,
+          comments: detail.comments.filter((candidate) => Number(candidate.id) !== commentId)
+        }))
         if (projectEditingCommentId === String(comment.id)) {
           setProjectEditingCommentId(null)
           setProjectEditingCommentDraft('')
         }
       } catch (err) {
-        setProjectRowDetailError(err instanceof Error ? err.message : 'Failed to delete comment')
+        triggerError()
+        reportProjectRowError(
+          row,
+          err instanceof Error
+            ? err.message
+            : translate('tasks.projectBoard.deleteCommentFailed', 'Failed to delete comment')
+        )
       } finally {
         setProjectMutating(false)
       }
@@ -108,23 +124,30 @@ export function useMobileTasksProjectThreadReplyActions(
           { timeoutMs: 30_000 }
         )
         if (githubReviewThreadResolve.interpret(reply) !== true) {
-          throw new Error(resolve ? 'Failed to resolve thread' : 'Failed to reopen thread')
+          throw new Error(
+            resolve
+              ? translate('tasks.itemActions.resolveThreadFailed', 'Failed to resolve thread')
+              : translate('tasks.itemActions.reopenThreadFailed', 'Failed to reopen thread')
+          )
         }
-        setProjectRowDetail((current) =>
-          current?.provider === 'github'
-            ? {
-                ...current,
-                comments: current.comments.map((candidate) =>
-                  candidate.threadId === comment.threadId
-                    ? { ...candidate, isResolved: resolve }
-                    : candidate
-                )
-              }
-            : current
-        )
+        patchOpenProjectRowDetail(row, (detail) => ({
+          ...detail,
+          comments: detail.comments.map((candidate) =>
+            candidate.threadId === comment.threadId
+              ? { ...candidate, isResolved: resolve }
+              : candidate
+          )
+        }))
       } catch (err) {
-        setProjectRowDetailError(
-          err instanceof Error ? err.message : 'Failed to update review thread'
+        triggerError()
+        reportProjectRowError(
+          row,
+          err instanceof Error
+            ? err.message
+            : translate(
+                'tasks.itemActions.updateReviewThreadFailed',
+                'Failed to update review thread'
+              )
         )
       } finally {
         setProjectMutating(false)
@@ -147,25 +170,70 @@ export function useMobileTasksProjectThreadReplyActions(
       setProjectMutating(true)
       setProjectRowDetailError('')
       try {
-        const draft = prepareGitHubTaskReply(projectRowType(row) ?? 'issue', comment, body)
-        const request = draft.start(client, {
-          repo: `id:${repo.id}`,
-          number: row.content.number,
-          prRepo: projectRowGitHubRepository(row, activeGitHubProjectHost)
-        })
-        const reply = request.read(await request.pending) ?? draft.localEcho()
-        setItemReplyDrafts((current) => {
-          const next = { ...current }
-          delete next[key]
-          return next
-        })
-        setProjectRowDetail((current) =>
-          current?.provider === 'github'
-            ? { ...current, comments: [...current.comments, reply] }
-            : current
-        )
+        const reviewAnchor =
+          row.itemType === 'PULL_REQUEST' &&
+          comment.path &&
+          typeof comment.line === 'number' &&
+          typeof comment.id === 'number'
+            ? { path: comment.path, line: comment.line, commentId: comment.id }
+            : null
+        const written = reviewAnchor
+          ? githubReviewCommentReplyWrite.interpret(
+              await githubReviewCommentReplyWrite.request(
+                client,
+                {
+                  repo: `id:${repo.id}`,
+                  prNumber: row.content.number,
+                  prRepo: projectRowGitHubRepository(row, activeGitHubProjectHost),
+                  commentId: reviewAnchor.commentId,
+                  body,
+                  threadId: comment.threadId,
+                  path: reviewAnchor.path,
+                  line: reviewAnchor.line
+                },
+                { timeoutMs: 30_000 }
+              )
+            )
+          : githubIssueCommentWrite.interpret(
+              await githubIssueCommentWrite.request(
+                client,
+                {
+                  repo: `id:${repo.id}`,
+                  number: row.content.number,
+                  prRepo: projectRowGitHubRepository(row, activeGitHubProjectHost),
+                  body: `@${commentAuthor(comment)} ${body}`,
+                  type: projectRowType(row) ?? 'issue'
+                },
+                { timeoutMs: 30_000 }
+              )
+            )
+        if (written.ok === false) {
+          throw new Error(
+            written.error ?? translate('tasks.itemActions.replyFailed', 'Failed to reply')
+          )
+        }
+        const reply: DetailComment = written.comment ?? {
+          id: `local-${Date.now()}`,
+          body,
+          createdAt: new Date().toISOString(),
+          author: 'You',
+          path: comment.path,
+          line: comment.line,
+          threadId: comment.threadId
+        }
+        setItemReplyDrafts((current) => deleteDraftIfUnchanged(current, key, body))
+        patchOpenProjectRowDetail(row, (detail) => ({
+          ...detail,
+          comments: [...detail.comments, reply]
+        }))
       } catch (err) {
-        setProjectRowDetailError(err instanceof Error ? err.message : 'Failed to reply')
+        triggerError()
+        reportProjectRowError(
+          row,
+          err instanceof Error
+            ? err.message
+            : translate('tasks.itemActions.replyFailed', 'Failed to reply')
+        )
       } finally {
         setProjectMutating(false)
       }

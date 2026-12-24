@@ -26,51 +26,44 @@ export function editableProjectFields(table: GitHubProjectTable | null): GitHubP
   )
 }
 
-// Missing fields are not the same as present labels that render empty text.
-export const EMPTY_PROJECT_FIELD = Symbol()
-type ProjectFieldLabel = string | typeof EMPTY_PROJECT_FIELD
-
-function projectFieldValueText(
-  row: GitHubProjectRow,
-  field: GitHubProjectField
-): ProjectFieldLabel {
+export function projectFieldValueLabel(row: GitHubProjectRow, field: GitHubProjectField): string {
   const value = row.fieldValuesByFieldId?.[field.id]
   if (!value) {
-    return EMPTY_PROJECT_FIELD
+    return 'Empty'
   }
-  switch (value.kind) {
-    case 'single-select':
-      return value.name
-    case 'iteration':
-      return value.title
-    case 'text':
-      return value.text || EMPTY_PROJECT_FIELD
-    case 'number':
-      return String(value.number)
-    case 'date':
-      return value.date
-    case 'labels':
-      return value.labels.map((label) => label.name).join(', ') || EMPTY_PROJECT_FIELD
-    case 'users':
-      return value.users.map((user) => user.login).join(', ') || EMPTY_PROJECT_FIELD
+  if (value.kind === 'single-select') {
+    return value.name
+  }
+  if (value.kind === 'iteration') {
+    return value.title
+  }
+  if (value.kind === 'text') {
+    return value.text || 'Empty'
+  }
+  if (value.kind === 'number') {
+    return String(value.number)
+  }
+  if (value.kind === 'date') {
+    return value.date
+  }
+  if (value.kind === 'labels') {
+    return value.labels.map((label) => label.name).join(', ') || 'Empty'
+  }
+  if (value.kind === 'users') {
+    return value.users.map((user) => user.login).join(', ') || 'Empty'
   }
   return 'Empty'
 }
 
-export function projectFieldValueLabel(row: GitHubProjectRow, field: GitHubProjectField): string {
-  const label = projectFieldValueText(row, field)
-  return label === EMPTY_PROJECT_FIELD ? 'Empty' : label
-}
-
-export function projectFieldPillLabel(
+export function projectFieldDisplayLabel(
   t: Translate,
   row: GitHubProjectRow,
   field: GitHubProjectField
-): ProjectFieldLabel {
+): string {
   const contentValue = projectContentField(row.content, field.dataType)
   if (contentValue !== undefined) {
     if (!contentValue) {
-      return EMPTY_PROJECT_FIELD
+      return 'Empty'
     }
     const label = projectContentFieldLabel(contentValue)
     if (contentValue.kind !== 'linked') {
@@ -89,27 +82,18 @@ export function projectFieldPillLabel(
       .join(' ')
   }
   if (field.dataType === 'ASSIGNEES') {
-    return row.content.assignees.map((user) => user.login).join(', ') || EMPTY_PROJECT_FIELD
+    return row.content.assignees.map((user) => user.login).join(', ') || 'Empty'
   }
   if (field.dataType === 'LABELS') {
-    return row.content.labels.map((label) => label.name).join(', ') || EMPTY_PROJECT_FIELD
+    return row.content.labels.map((label) => label.name).join(', ') || 'Empty'
   }
   if (field.dataType === 'ISSUE_TYPE') {
-    return row.content.issueType?.name ?? EMPTY_PROJECT_FIELD
+    return row.content.issueType?.name ?? 'Empty'
   }
   if (field.dataType === 'TITLE') {
     return row.content.title
   }
-  return projectFieldValueText(row, field)
-}
-
-export function projectFieldDisplayLabel(
-  t: Translate,
-  row: GitHubProjectRow,
-  field: GitHubProjectField
-): string {
-  const label = projectFieldPillLabel(t, row, field)
-  return label === EMPTY_PROJECT_FIELD ? 'Empty' : label
+  return projectFieldValueLabel(row, field)
 }
 
 export function projectSummaryFields(table: GitHubProjectTable | null): GitHubProjectField[] {

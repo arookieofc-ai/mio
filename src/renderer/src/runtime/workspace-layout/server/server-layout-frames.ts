@@ -28,6 +28,7 @@ import { createServerViewReport, onServerControlConnected } from './server-layou
 import { openWorkspaceLayoutFrameSync } from '../frames/workspace-layout-frame-sync'
 import { releaseHeldBrowserTabsTheServerLists } from '../../browser/creation/web-runtime-browser-tab-staging'
 import { provideServerLayoutApplyRoutes } from './server-layout-apply-routes'
+import { serverMovesPanesToTabs } from './server-layout-move-capability'
 import { createServerEditorHandover } from './server-layout-editor-handover'
 import { mirroredRuntimeEnvironmentIdForWorkspace } from '../../web-session-tabs-sync/workspace-selection/mirrored-workspace-owner'
 import {
@@ -234,6 +235,7 @@ function openServerFrames(
           serverTabId: (desktopTabId) => translator.serverTabId(worktreeId, desktopTabId),
           desktopTabId: (serverTabId) => translator.desktopTabId(worktreeId, serverTabId),
           redraw: () => sync.redraw([worktreeId]),
+          movesPanesToTabs: serverMovesPanesToTabs(store, environmentId),
           serverLayout: () => translator.serverLayout(worktreeId)
         }
       : null

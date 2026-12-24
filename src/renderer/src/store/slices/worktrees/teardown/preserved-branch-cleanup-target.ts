@@ -1,3 +1,4 @@
+import type { PairedRemovalProof } from './paired-worktree-removal'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { RemoveWorktreeResult } from '../../../../../../shared/worktree/create-types'
 import type { WorktreeOperationRoute } from '@/lib/workspace/ownership/worktree-operation-route'
@@ -7,7 +8,7 @@ import type { PreservedBranchCleanup } from '../../../../../../shared/git/branch
 
 export const preservedBranchRuntimeTargetByCleanupKey = new Map<
   string,
-  { cleanup: PreservedBranchCleanup; target: RuntimeClientTarget }
+  { cleanup: PreservedBranchCleanup; target: RuntimeClientTarget; proof?: PairedRemovalProof }
 >()
 
 export function rememberPreservedBranchCleanup(
@@ -15,7 +16,8 @@ export function rememberPreservedBranchCleanup(
   preservedBranch: RemoveWorktreeResult['preservedBranch'],
   hostId: ExecutionHostId | undefined,
   removalRoute: WorktreeOperationRoute | null,
-  target: RuntimeClientTarget
+  target: RuntimeClientTarget,
+  proof?: PairedRemovalProof
 ): PreservedBranchCleanup | null {
   const cleanup = preservedBranch
     ? {
@@ -31,7 +33,8 @@ export function rememberPreservedBranchCleanup(
   if (preservedBranch) {
     preservedBranchRuntimeTargetByCleanupKey.set(preservedBranchCleanupKey(cleanup!), {
       cleanup: cleanup!,
-      target
+      target,
+      proof
     })
   }
   return cleanup

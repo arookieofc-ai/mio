@@ -12,6 +12,8 @@ export type GoogleSignInAsk = {
 export type ConnectorPage =
   | { kind: 'list' }
   | { kind: 'add' }
+  /** Who can ask for one connector the phone can't set up; `key` is its row's. */
+  | { kind: 'people'; key: string }
   /** No team: a bot whose app was removed but whose Slack people remain. */
   | { kind: 'slack'; teamId: string | undefined }
   | { kind: 'slack-setup'; teamId: string | undefined; from: ConnectorPage }
@@ -63,3 +65,35 @@ export type AccountConnectorPage = Extract<
       | 'composio-key'
   }
 >
+
+/** How deep a page sits under Connectors' list: one below the page it opened from. */
+export function connectorPageDepth(page: ConnectorPage): number {
+  if (page.kind === 'list') {
+    return 0
+  }
+  const depth = 'from' in page ? connectorPageDepth(page.from) + 1 : 1
+  return page.kind === 'tool' && page.editing ? depth + 1 : depth
+}
+
+/** A page's level: its kind and whose it is, so a sign-in finishing on the same page stays put. */
+export function connectorPageLevel(page: ConnectorPage): string {
+  const whose =
+    'teamId' in page
+      ? page.teamId
+      : 'workspaceId' in page
+        ? page.workspaceId
+        : 'installationId' in page
+          ? page.installationId
+          : 'account' in page
+            ? page.account
+            : 'key' in page
+              ? page.key
+              : 'app' in page
+                ? typeof page.app === 'string'
+                  ? page.app
+                  : page.app.slug
+                : 'name' in page
+                  ? `${page.name}${page.editing ? ':edit' : ''}`
+                  : ''
+  return `${connectorPageDepth(page)}:${page.kind}:${whose ?? ''}`
+}

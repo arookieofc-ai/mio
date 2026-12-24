@@ -57,6 +57,11 @@ export abstract class MioRuntimeWithFailedStartPanes extends MioRuntimeWithCreat
     ? new PaneResumeOutcomes((paneKey) => this.markPaneLiveTitlesDirty(paneKey))
     : null
 
+  /** The same terminal moved to another tab: its start facts follow the pane key. */
+  movePaneLaunchFacts(from: string, to: string, ptyId: string | null): void {
+    this.paneResumeOutcomes?.move(from, to, ptyId)
+  }
+
   /**
    * Layout-owner build: main's side of a client's startPane, wake or restartPane, its live start
    * statuses in and its effects out. Undefined for any other command, and with the switch off.

@@ -1,3 +1,4 @@
+import { botSessionCliCommand } from './bot-session-cli-command'
 import type { MioRuntimeService } from '../runtime/mio-runtime'
 import { botGroupRoomOfSession, markBotGroupRoomUnread } from './bot-group-runtime'
 import type { BotGroupRoomOfSession } from '../runtime/agent-session/lifecycle/structured-agent-session-mobile-attention'
@@ -66,11 +67,12 @@ export type BotSessionHooks = {
 /** The turn's live-work slot; a slow or failed read keeps what the chat last got (undefined). */
 function activeWorkSlot(
   runtime: MioRuntimeService,
-  botId: string
+  botId: string,
+  cli: string
 ): Promise<BotActiveWorkSection | undefined> {
   return withTimeout<BotActiveWorkSection | undefined>(
     import('./bot-active-work-read').then(({ readBotActiveWork }) =>
-      readBotActiveWork(runtime, botId)
+      readBotActiveWork(runtime, botId, cli)
     ),
     BOT_WORK_NOTE_TIMEOUT_MS,
     undefined
@@ -129,22 +131,23 @@ export function botSessionHooks(runtime: MioRuntimeService): BotSessionHooks {
             BOT_WORK_NOTE_TIMEOUT_MS,
             null
           ),
-          activeWorkSlot(runtime, botId)
+          activeWorkSlot(runtime, botId, await botSessionCliCommand(sessionId))
         ])
       ),
     // Like the recent chats: a failed or stalled read means no note this turn, never a held message.
     unansweredQuestionNote: async (sessionId, botId, clientMessageId) => {
+      const cli = await botSessionCliCommand(sessionId)
       const [unanswered, work] = await Promise.all([
         withTimeout(
           unansweredQuestionNote(sessionId).catch(() => null),
           BOT_WORK_NOTE_TIMEOUT_MS,
           null
         ),
-        activeWorkSlot(runtime, botId)
+        activeWorkSlot(runtime, botId, cli)
       ])
       const needsYou =
         work?.needsYou && ownerChat(sessionId)
-          ? botNeedsYouInChatNote(needsYouSaid, sessionId, work.needsYou)
+          ? botNeedsYouInChatNote(needsYouSaid, sessionId, work.needsYou, cli)
           : null
       const items = work?.idle
       const lookItems = clientMessageId && work?.idleLookItems?.length ? work.idleLookItems : null

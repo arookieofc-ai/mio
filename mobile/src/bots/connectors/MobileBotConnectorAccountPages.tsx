@@ -5,7 +5,7 @@ import { composioAppName } from '../../../../src/shared/composio/composio-curate
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { answerMobileGoogleSetup } from '../../session/native-chat/transcript/bot-cards/mobile-google-setup-store'
 import type { MobileComposio } from '../../session/native-chat/transcript/bot-cards/mobile-composio-store'
-import { githubOrgsOf } from './connector-entry-rows'
+import { githubOrgsOf } from './phone-connector-entries'
 import type { AccountConnectorPage, ConnectorPage } from './connector-pages'
 import { MobileBotComposioConnect, MobileBotComposioFixKey } from './MobileBotComposio'
 import { MobileBotComposioApp } from './MobileBotComposioApp'

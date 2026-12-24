@@ -1,10 +1,11 @@
+import { translate } from '../../i18n/mobile-i18n'
+import { triggerError } from '../../platform/haptics/haptics'
 import type { ProjectMetadataActionsModel } from './use-mobile-tasks-project-metadata-actions'
 import { useCallback } from 'react'
-import type { GitHubDetailFile } from '../mobile-tasks-provider-detail-types'
+import type { GitHubAssignableUser, GitHubDetailFile } from '../mobile-tasks-provider-detail-types'
 import type { GitHubProjectRow } from '../mobile-tasks-view-state-types'
 import { projectRowGitHubRepository } from '../item-detail/mobile-tasks-item-mapping'
 import { splitReviewerList } from '../item-detail/mobile-tasks-reviewer-linear'
-import { mergeGitHubReviewerRequests } from '../hosted-review/mobile-task-reviewer-request-merge'
 import {
   githubPullRequestChecksRead,
   githubPullRequestChecksRerun,
@@ -17,12 +18,14 @@ export function useMobileTasksProjectReviewCheckActions(model: ProjectMetadataAc
     activeGitHubProjectHost,
     client,
     findProjectRowRepo,
+    isProjectRowOpen,
+    patchOpenProjectRowDetail,
     projectMutating,
     projectReviewersDraft,
     projectRowDetail,
+    reportProjectRowError,
     setProjectMutating,
     setProjectReviewersDraft,
-    setProjectRowDetail,
     setProjectRowDetailError,
     setProjectRowDetailRefreshSeq
   } = model
@@ -51,22 +54,48 @@ export function useMobileTasksProjectReviewCheckActions(model: ProjectMetadataAc
         )
         const result = githubReviewerRequest.interpret(reply)
         if (result.ok === false) {
-          throw new Error(result.error ?? 'Failed to request reviewers')
+          throw new Error(
+            result.error ??
+              translate('tasks.itemActions.requestReviewersFailed', 'Failed to request reviewers')
+          )
         }
-        const nextReviewRequests = mergeGitHubReviewerRequests(
-          projectRowDetail?.provider === 'github' ? projectRowDetail.reviewRequests : [],
-          reviewers
-        )
-        setProjectRowDetail((current) =>
-          current?.provider === 'github'
-            ? { ...current, reviewRequests: nextReviewRequests }
-            : current
-        )
-        if (!logins) {
+        const nextReviewRequests = (() => {
+          const byLogin = new Map<string, GitHubAssignableUser>()
+          for (const reviewer of projectRowDetail?.provider === 'github'
+            ? projectRowDetail.reviewRequests
+            : []) {
+            const login = reviewer.login.trim()
+            if (login) {
+              byLogin.set(login.toLowerCase(), reviewer)
+            }
+          }
+          for (const login of reviewers) {
+            const normalized = login.trim().replace(/^@/, '')
+            if (normalized && !byLogin.has(normalized.toLowerCase())) {
+              byLogin.set(normalized.toLowerCase(), {
+                login: normalized,
+                name: null,
+                avatarUrl: null
+              })
+            }
+          }
+          return Array.from(byLogin.values())
+        })()
+        patchOpenProjectRowDetail(row, (detail) => ({
+          ...detail,
+          reviewRequests: nextReviewRequests
+        }))
+        if (!logins && isProjectRowOpen(row)) {
           setProjectReviewersDraft('')
         }
       } catch (err) {
-        setProjectRowDetailError(err instanceof Error ? err.message : 'Failed to request reviewers')
+        triggerError()
+        reportProjectRowError(
+          row,
+          err instanceof Error
+            ? err.message
+            : translate('tasks.itemActions.requestReviewersFailed', 'Failed to request reviewers')
+        )
       } finally {
         setProjectMutating(false)
       }
@@ -81,8 +110,8 @@ export function useMobileTasksProjectReviewCheckActions(model: ProjectMetadataAc
     ]
   )
 
-  const runProjectGitHubCheckAction = useCallback(
-    async (row: GitHubProjectRow, rerun?: { failedOnly: boolean }): Promise<void> => {
+  const refreshProjectGitHubChecks = useCallback(
+    async (row: GitHubProjectRow): Promise<void> => {
       const repo = findProjectRowRepo(row)
       if (
         !client ||
@@ -95,38 +124,27 @@ export function useMobileTasksProjectReviewCheckActions(model: ProjectMetadataAc
       }
       setProjectMutating(true)
       setProjectRowDetailError('')
-      const failure = rerun ? 'Failed to rerun checks' : 'Failed to refresh checks'
       try {
-        const target = {
-          repo: `id:${repo.id}`,
-          prNumber: row.content.number,
-          prRepo: projectRowGitHubRepository(row, activeGitHubProjectHost),
-          headSha: projectRowDetail?.provider === 'github' ? projectRowDetail.headSha : undefined
-        }
-        if (rerun) {
-          const reply = await githubPullRequestChecksRerun.request(
-            client,
-            { ...target, failedOnly: rerun.failedOnly },
-            { timeoutMs: 60_000 }
-          )
-          const result = githubPullRequestChecksRerun.interpret(reply)
-          if (result.ok === false) {
-            throw new Error(result.error ?? failure)
-          }
-          setProjectRowDetailRefreshSeq((current) => current + 1)
-          return
-        }
         const reply = await githubPullRequestChecksRead.request(
           client,
-          { ...target, noCache: true },
+          {
+            repo: `id:${repo.id}`,
+            prNumber: row.content.number,
+            prRepo: projectRowGitHubRepository(row, activeGitHubProjectHost),
+            headSha: projectRowDetail?.provider === 'github' ? projectRowDetail.headSha : undefined,
+            noCache: true
+          },
           { timeoutMs: 30_000 }
         )
         const checks = githubPullRequestChecksRead.interpret(reply)
-        setProjectRowDetail((current) =>
-          current?.provider === 'github' ? { ...current, checks } : current
-        )
+        patchOpenProjectRowDetail(row, (detail) => ({ ...detail, checks }))
       } catch (err) {
-        setProjectRowDetailError(err instanceof Error ? err.message : failure)
+        reportProjectRowError(
+          row,
+          err instanceof Error
+            ? err.message
+            : translate('tasks.itemActions.refreshChecksFailed', 'Failed to refresh checks')
+        )
       } finally {
         setProjectMutating(false)
       }
@@ -134,14 +152,55 @@ export function useMobileTasksProjectReviewCheckActions(model: ProjectMetadataAc
     [activeGitHubProjectHost, client, findProjectRowRepo, projectMutating, projectRowDetail]
   )
 
-  const refreshProjectGitHubChecks = useCallback(
-    (row: GitHubProjectRow) => runProjectGitHubCheckAction(row),
-    [runProjectGitHubCheckAction]
-  )
   const rerunProjectGitHubChecks = useCallback(
-    (row: GitHubProjectRow, failedOnly: boolean) =>
-      runProjectGitHubCheckAction(row, { failedOnly }),
-    [runProjectGitHubCheckAction]
+    async (row: GitHubProjectRow, failedOnly: boolean): Promise<void> => {
+      const repo = findProjectRowRepo(row)
+      if (
+        !client ||
+        projectMutating ||
+        row.itemType !== 'PULL_REQUEST' ||
+        !repo ||
+        !row.content.number
+      ) {
+        return
+      }
+      setProjectMutating(true)
+      setProjectRowDetailError('')
+      try {
+        const reply = await githubPullRequestChecksRerun.request(
+          client,
+          {
+            repo: `id:${repo.id}`,
+            prNumber: row.content.number,
+            prRepo: projectRowGitHubRepository(row, activeGitHubProjectHost),
+            headSha: projectRowDetail?.provider === 'github' ? projectRowDetail.headSha : undefined,
+            failedOnly
+          },
+          { timeoutMs: 60_000 }
+        )
+        const result = githubPullRequestChecksRerun.interpret(reply)
+        if (result.ok === false) {
+          throw new Error(
+            result.error ??
+              translate('tasks.itemActions.rerunChecksFailed', 'Failed to rerun checks')
+          )
+        }
+        if (isProjectRowOpen(row)) {
+          setProjectRowDetailRefreshSeq((current) => current + 1)
+        }
+      } catch (err) {
+        triggerError()
+        reportProjectRowError(
+          row,
+          err instanceof Error
+            ? err.message
+            : translate('tasks.itemActions.rerunChecksFailed', 'Failed to rerun checks')
+        )
+      } finally {
+        setProjectMutating(false)
+      }
+    },
+    [activeGitHubProjectHost, client, findProjectRowRepo, projectMutating, projectRowDetail]
   )
 
   const toggleProjectGitHubFileViewed = useCallback(
@@ -151,7 +210,12 @@ export function useMobileTasksProjectReviewCheckActions(model: ProjectMetadataAc
         return
       }
       if (projectRowDetail?.provider !== 'github' || !projectRowDetail.pullRequestId) {
-        setProjectRowDetailError('Unable to sync viewed state for this pull request.')
+        setProjectRowDetailError(
+          translate(
+            'tasks.itemActions.syncViewedStateUnavailable',
+            'Unable to sync viewed state for this pull request.'
+          )
+        )
         return
       }
       const viewed = file.viewerViewedState !== 'VIEWED'
@@ -170,23 +234,31 @@ export function useMobileTasksProjectReviewCheckActions(model: ProjectMetadataAc
           { timeoutMs: 30_000 }
         )
         if (githubPullRequestFileViewedWrite.interpret(reply) !== true) {
-          throw new Error('Failed to sync viewed state with GitHub.')
+          throw new Error(
+            translate(
+              'tasks.itemActions.syncViewedStateFailed',
+              'Failed to sync viewed state with GitHub.'
+            )
+          )
         }
-        setProjectRowDetail((current) =>
-          current?.provider === 'github'
-            ? {
-                ...current,
-                files: current.files.map((candidate) =>
-                  candidate.path === file.path
-                    ? { ...candidate, viewerViewedState: viewed ? 'VIEWED' : 'UNVIEWED' }
-                    : candidate
-                )
-              }
-            : current
-        )
+        patchOpenProjectRowDetail(row, (detail) => ({
+          ...detail,
+          files: detail.files.map((candidate) =>
+            candidate.path === file.path
+              ? { ...candidate, viewerViewedState: viewed ? 'VIEWED' : 'UNVIEWED' }
+              : candidate
+          )
+        }))
       } catch (err) {
-        setProjectRowDetailError(
-          err instanceof Error ? err.message : 'Failed to update viewed state'
+        triggerError()
+        reportProjectRowError(
+          row,
+          err instanceof Error
+            ? err.message
+            : translate(
+                'tasks.itemActions.updateViewedStateFailed',
+                'Failed to update viewed state'
+              )
         )
       } finally {
         setProjectMutating(false)

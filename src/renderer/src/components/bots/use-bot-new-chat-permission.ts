@@ -1,4 +1,5 @@
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { useMioTeamFeatureBlocked } from '@/lib/mio-team-policy'
 import { useAppStore } from '@/store'
 import { useHostAgentPermissionSettings } from '@/runtime/agent-launch-settings/use-host-agent-permission-settings'
 import {
@@ -6,6 +7,7 @@ import {
   type AgentChatPermissionChoice
 } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { chatAsksNoApprovals } from '../../../../shared/agent-launch/permissions/agent-chat-permission-support'
+import { MIO_CLOUD_TEAM_POLICY_FLAGS } from '../../../../shared/mio-profiles/mio-cloud-team-policy'
 import type { Bot } from '../../../../shared/bot-types'
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
 
@@ -14,6 +16,8 @@ import { parseExecutionHostId } from '../../../../shared/execution-host/executio
 export function useBotNewChatPermission(
   bot: Pick<Bot, 'agent' | 'hostId' | 'permissionMode'>
 ): AgentChatPermissionChoice | null {
+  // Resolving reads the team's rule; subscribe so an open view follows it.
+  useMioTeamFeatureBlocked(MIO_CLOUD_TEAM_POLICY_FLAGS.agentFullAccess)
   const host = parseExecutionHostId(bot.hostId)
   // This computer's setting only for its own bots; a paired web window's local host is its server.
   const ownComputer = host?.kind === 'local' && !isWebClientLocation()

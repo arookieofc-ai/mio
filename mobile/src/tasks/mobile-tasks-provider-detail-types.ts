@@ -1,31 +1,9 @@
 import type { ExecutionHostId } from '../../../src/shared/execution-host/execution-host'
-import type {
-  GitHubPRFileContents as SharedGitHubPRFileContents,
-  GitHubPRReviewSummary
-} from '../../../src/shared/github/pull-requests/pull-request-types'
-import type { GitHubWorkItem as SharedGitHubWorkItem } from '../../../src/shared/github/work-items/work-item-types'
+import type { GitRemoteIdentity } from '../../../src/shared/git/remotes/git-remote-identity'
+import type { ProviderCheckSummary } from '../../../src/shared/github/pull-requests/pull-request-types'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../src/shared/github/repositories/repository-identity'
-import type {
-  GitLabTodo as SharedGitLabTodo,
-  GitLabWorkItem as SharedGitLabWorkItem
-} from '../../../src/shared/gitlab/gitlab-types'
-import type { LinearIssueSummary } from '../../../src/shared/linear/agent-result-types'
-import type { LinearProjectSummary } from '../../../src/shared/linear/project-types'
-import type {
-  LinearTeam as SharedLinearTeam,
-  LinearWorkflowState
-} from '../../../src/shared/linear/workspace-types'
-import type { IssueSourcePreference } from '../../../src/shared/repository/repo-types'
-import type { GitPushTarget as SharedGitPushTarget } from '../../../src/shared/worktree/types'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-
-export type {
-  GitHubPRReviewSummary,
-  PRMergeableState as GitHubPRMergeableState
-} from '../../../src/shared/github/pull-requests/pull-request-types'
-export type { IssueSourcePreference } from '../../../src/shared/repository/repo-types'
-export type { SetupDecision } from '../../../src/shared/worktree/create-types'
-export type { SetupRunPolicy } from '../../../src/shared/workspace-setup/mio-yaml-hook-types'
+import type { HostedReviewDecision } from '../../../src/shared/source-control/hosted-review/hosted-review-contracts'
 
 export type RepoSummary = {
   id: string
@@ -37,25 +15,42 @@ export type RepoSummary = {
   executionHostId?: ExecutionHostId | null
   issueSourcePreference?: IssueSourcePreference
   upstream?: { owner: string; repo: string; host?: string } | null
+  gitRemoteIdentity?: GitRemoteIdentity | null
   hiddenAt?: number
 }
 
-export type GitHubWorkItem = Omit<
-  SharedGitHubWorkItem,
-  | 'authorAvatarUrl'
-  | 'apiHost'
-  | 'commentCount'
-  | 'repoHostId'
-  | 'reviewDecision'
-  | 'reviewRequests'
-  | 'assignees'
-  | 'mergeMethodSettings'
-  | 'maintainerCanModify'
-> & {
+export type IssueSourcePreference = 'upstream' | 'origin' | 'auto'
+
+export type GitHubWorkItem = {
+  id: string
+  type: 'issue' | 'pr'
+  number: number
+  title: string
+  state: 'open' | 'closed' | 'merged' | 'draft'
+  url: string
+  labels: string[]
+  updatedAt: string
+  createdAt?: string
+  author: string | null
+  branchName?: string
+  baseRefName?: string
+  headSha?: string
+  isCrossRepository?: boolean
+  additions?: number
+  deletions?: number
+  changedFiles?: number
+  repoId: string
   repoName: string
-  // Older paired hosts can omit reviewer profile fields or report an unfamiliar decision.
+  prRepo?: GitHubOwnerRepo
   reviewDecision?: string | null
   reviewRequests?: GitHubAssignableUser[]
+  latestReviews?: GitHubPRReviewSummary[]
+  checksSummary?: ProviderCheckSummary
+  mergeable?: GitHubPRMergeableState
+  mergeStateStatus?: string | null
+  autoMergeEnabled?: boolean
+  autoMergeAllowed?: boolean | null
+  mergeQueueRequired?: boolean | null
 }
 
 export type GitHubAssignableUser = {
@@ -64,12 +59,30 @@ export type GitHubAssignableUser = {
   avatarUrl?: string | null
 }
 
-export type GitHubPRReviewerRow = GitHubAssignableUser & { stateLabel: string }
+export type GitHubPRReviewSummary = {
+  login: string
+  state?: string | null
+  avatarUrl?: string | null
+}
+
+export type GitHubPRMergeableState = 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'
+
+export type GitHubPRReviewerRow = {
+  login: string
+  name?: string | null
+  avatarUrl?: string | null
+  stateLabel: string
+}
 
 export type GitHubRepoSources = {
   issues: GitHubOwnerRepo | null
   prs: GitHubOwnerRepo | null
+  originCandidate?: GitHubOwnerRepo | null
   upstreamCandidate: GitHubOwnerRepo | null
+}
+
+export type TaskRuntimeStatus = {
+  capabilities?: string[]
 }
 
 export type TasksSupportState =
@@ -77,29 +90,81 @@ export type TasksSupportState =
   | { kind: 'supported'; client: RpcClient }
   | { kind: 'unsupported'; client: RpcClient }
 
-export type GitLabWorkItem = Omit<SharedGitLabWorkItem, 'repoHostId'> & {
+export type GitLabWorkItem = {
+  id: string
+  type: 'issue' | 'mr'
+  number: number
+  title: string
+  state: 'opened' | 'closed' | 'merged' | 'locked' | 'draft'
+  url: string
+  labels: string[]
+  createdAt?: string
+  updatedAt: string
+  author: string | null
+  branchName?: string
+  baseRefName?: string
+  isCrossRepository?: boolean
+  projectRef?: { host: string; path: string }
+  checksSummary?: ProviderCheckSummary
+  mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'
+  reviewDecision?: HostedReviewDecision
+  reviewerCount?: number
+  repoId: string
   repoName: string
 }
 
 // Require only unguarded reader fields; optional host fields retain consumer fallbacks.
-export type GitLabTodo = Pick<
-  SharedGitLabTodo,
-  'id' | 'actionName' | 'targetUrl' | 'projectPath' | 'updatedAt'
-> &
-  Partial<Pick<SharedGitLabTodo, 'targetIid' | 'targetTitle' | 'authorUsername' | 'state'>> & {
-    targetType?: string
-  }
+export type GitLabTodo = {
+  id: number
+  actionName: string
+  targetType?: string
+  targetIid?: number | null
+  targetTitle?: string
+  targetUrl: string
+  projectPath: string
+  authorUsername?: string
+  updatedAt: string
+  state?: 'pending' | 'done'
+}
 
-export type GitPushTarget = Pick<SharedGitPushTarget, 'remoteName' | 'branchName' | 'remoteUrl'>
+export type GitPushTarget = {
+  remoteName: string
+  branchName: string
+  remoteUrl?: string
+}
 
-export type LinearProject = Pick<LinearProjectSummary, 'id' | 'name' | 'url' | 'color'>
+export type SetupDecision = 'inherit' | 'run' | 'skip'
 
-export type LinearIssueChild = Pick<LinearIssueSummary, 'id' | 'identifier' | 'title' | 'url'>
+export type SetupRunPolicy = 'ask' | 'run-by-default' | 'skip-by-default'
 
-export type LinearState = Pick<LinearWorkflowState, 'id' | 'name' | 'type'> &
-  Partial<Pick<LinearWorkflowState, 'color'>>
+export type LinearProject = {
+  id: string
+  name: string
+  url?: string
+  color?: string
+}
 
-export type LinearTeam = Omit<SharedLinearTeam, 'url'>
+export type LinearIssueChild = {
+  id: string
+  identifier: string
+  title: string
+  url: string
+}
+
+export type LinearState = {
+  id: string
+  name: string
+  type: string
+  color?: string
+}
+
+export type LinearTeam = {
+  id: string
+  workspaceId?: string
+  workspaceName?: string
+  name: string
+  key: string
+}
 
 export type DetailComment = {
   id: string | number
@@ -143,13 +208,21 @@ export type GitHubDetailCheck = {
 }
 
 // Consumers guard every field; too-large flags are absent when a side was not skipped.
-export type GitHubPRFileContents = Partial<SharedGitHubPRFileContents>
+export type GitHubPRFileContents = {
+  original?: string
+  modified?: string
+  originalIsBinary?: boolean
+  modifiedIsBinary?: boolean
+  originalTooLarge?: boolean
+  modifiedTooLarge?: boolean
+}
 
 export type DetailPayload =
   | {
       provider: 'github'
       targetKey?: string
       body: string
+      bodyUnavailable?: boolean
       comments: DetailComment[]
       labels: string[]
       assignees: string[]
@@ -197,6 +270,8 @@ export type DetailPayload =
       issueTypeName: string
       priorityName?: string
     }
+
+export type GitHubDetailPayload = Extract<DetailPayload, { provider: 'github' }>
 
 export function detailPayloadBody(payload: DetailPayload): string {
   return payload.provider === 'linear' || payload.provider === 'jira'

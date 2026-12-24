@@ -1,5 +1,7 @@
 // Telegram attachment adapter (20 MB Bot API limit) on the shared inbound pipeline, and reply.md upload.
 import { isConnectorFileId } from '../../shared/connectors/connector-file-line'
+import type { ConnectorAsker } from '../../shared/connectors/connector-cloud-contract'
+import { deliveryNote } from '../connector-cloud/connector-delivery-notes'
 import type { ConnectorStartInput } from '../external-conversations/external-conversation-types'
 import {
   formatInboundPromptWithAttachments,
@@ -203,26 +205,55 @@ export function sendReplyDocument(
   })
 }
 
+/** Whether the sender's own words @mention the assistant. Narrower than isBotAddressed, which admits
+ *  messages: only what Telegram marked as a mention or a command to it, outside quotes, forwards and
+ *  inline results. */
+function senderMentionsTelegramBot(
+  msg: TelegramMessage,
+  { telegramBotId, botUsername }: TelegramRoutedMessage['botRef']
+): boolean {
+  const target = `@${botUsername.toLowerCase()}`
+  const text = msg.text ?? msg.caption ?? ''
+  const entities = msg.entities ?? msg.caption_entities ?? []
+  const quotes = entities.filter((e) => e.type.endsWith('blockquote'))
+  return (
+    !msg.from?.is_bot &&
+    !msg.forward_origin &&
+    !msg.via_bot &&
+    entities.some((e) => {
+      const words = text.slice(e.offset, e.offset + e.length).toLowerCase()
+      return (
+        ((e.type === 'mention' && words === target) ||
+          (e.type === 'bot_command' && words.endsWith(target)) ||
+          (e.type === 'text_mention' && String(e.user?.id) === telegramBotId)) &&
+        !quotes.some((q) => e.offset >= q.offset && e.offset < q.offset + q.length)
+      )
+    })
+  )
+}
+
 export function buildTelegramStartInput(
   routed: TelegramRoutedMessage,
   text: string,
   images: string[]
 ): ConnectorStartInput {
+  const asker: ConnectorAsker = {
+    userId: routed.senderId,
+    name: routed.senderName,
+    role: routed.role,
+    place: {
+      kind: routed.isDm ? 'direct_message' : 'group_message',
+      id: routed.message.chat.title ?? `@${routed.botRef.botUsername}`
+    },
+    text,
+    context: routed.context
+  }
+  const mentioned = !routed.isDm && senderMentionsTelegramBot(routed.message, routed.botRef)
   return {
     agent: routed.bot.agent,
     target: { kind: 'bot', botId: routed.bot.id },
     prompt: text,
-    asker: {
-      userId: routed.senderId,
-      name: routed.senderName,
-      role: routed.role,
-      place: {
-        kind: routed.isDm ? 'direct_message' : 'group_message',
-        id: routed.message.chat.title ?? `@${routed.botRef.botUsername}`
-      },
-      text,
-      context: routed.context
-    },
+    asker: { ...asker, ...deliveryNote({ mentioned, asker }, [], null) },
     reply: {
       account: telegramReplyAccount(routed.target.telegramBotId),
       ...(routed.botRef.installationId ? { bindingId: routed.botRef.installationId } : {})

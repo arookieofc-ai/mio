@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, type ReactElement } from 'react'
-import { AccessibilityInfo, Animated, Platform, RefreshControl, View } from 'react-native'
+import { Animated, Platform, RefreshControl, View } from 'react-native'
 import type { SectionList } from 'react-native'
 import { useMobileBotsListParts } from '../../bots/use-mobile-bots-list-parts'
 import { TransientToast } from '../../components/feedback/TransientToast'
@@ -28,9 +28,11 @@ import { DEFAULT_REPO_BADGE_COLOR } from '../../../../src/shared/repository/appe
 import { getWorktreeCardDetails } from '../../../../src/shared/worktree/row-display/card-properties'
 import { hostScreenStylesSheet as stylesSheet } from '../host-screen-styles'
 import { useRepoLookById } from '../catalog/host-repo-looks'
+import { useHostListNotice } from './use-host-list-notice'
 import { HostListHeader } from './host-list-header'
 import { useSlowPendingKeys } from './use-slow-pending-keys'
-import { FoldRow, useHostListFolds } from './host-list-fold'
+import { FoldFooter, FoldRow } from '../../components/list/section-fold'
+import { useHostListFolds } from './host-list-fold'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { useHostMutationDrafts } from '../../query/host-mutation-drafts'
 import type { HostScreenController } from '../use-host-screen-controller'
@@ -75,11 +77,8 @@ export function HostWorkspaceList({
     insets,
     isReadOnly,
     isWideLayout,
-    noticeParam,
-    routeNotice,
     router,
     sectionsResult,
-    setDismissedNotice,
     settings,
     state
   } = controller
@@ -98,37 +97,7 @@ export function HostWorkspaceList({
   const hasRows = sections.length > 0 && !refused
   // Offline, the rows stay readable from the last read, quieter than live ones.
   const offline = isConnectionOutage(controller.connectionVerdict)
-  // Notices and action errors are one-line toasts, not banners stacked over the title. A sheet
-  // over the list would hide one, so it shows once the sheets close, then clears itself.
-  const { actionError, serverNotice, setActionError, setServerNotice } = state
-  const sheetOpen =
-    state.showWorkspaceOptions || state.actionTarget !== null || state.showNewWorktree
-  const notice = sheetOpen ? null : actionError || serverNotice || routeNotice || null
-  // Keyed to the notice alone, so other updates to the page don't restart its three seconds.
-  useEffect(() => {
-    if (!notice) {
-      return
-    }
-    AccessibilityInfo.announceForAccessibility(notice)
-    const timer = setTimeout(() => {
-      if (actionError) {
-        setActionError('')
-      } else if (serverNotice) {
-        setServerNotice(null)
-      } else {
-        setDismissedNotice(noticeParam ?? null)
-      }
-    }, NOTICE_TOAST_MS)
-    return () => clearTimeout(timer)
-  }, [
-    notice,
-    actionError,
-    serverNotice,
-    setActionError,
-    setServerNotice,
-    noticeParam,
-    setDismissedNotice
-  ])
+  const notice = useHostListNotice(controller)
   const renameDrafts = useHostMutationDrafts()
   const resetTitle = pageTitle?.collapsing.reset
   useEffect(() => {
@@ -152,7 +121,7 @@ export function HostWorkspaceList({
     ({ row }: WorkspaceListItem) => (childrenNeedingYou.get(getWorktreeRowIdentity(row)) ?? 0) > 0,
     [childrenNeedingYou]
   )
-  const inactive = useInactiveFolds(sections, !isSearching, holdsAttention)
+  const inactive = useInactiveFolds(sections, !isSearching, holdsAttention, reduced)
   const folds = useHostListFolds({
     sections: inactive.sections,
     collapsedGroups,
@@ -169,6 +138,11 @@ export function HostWorkspaceList({
   const { phaseOf: lineagePhaseOf, toggle: toggleLineage } = lineage
   // Indices come from the rows on screen, after Simple's folds have moved them.
   const activeWorktreeScroll = useActiveWorktreeScroll(lineage.sections, collapsedGroups)
+  const { cancelScrollRetry } = activeWorktreeScroll
+  const userScrollHandlers =
+    Platform.OS === 'web'
+      ? { onTouchMove: cancelScrollRetry, onWheel: cancelScrollRetry }
+      : { onScrollBeginDrag: cancelScrollRetry }
   const simplePhase = useCombinedFoldPhase(lineagePhaseOf, inactive.phaseOf)
   const { setActionTarget } = state
   const { openWorktreeSession, openNewWorktreeModal, setWorktreeUnread, togglePin } = actions
@@ -220,8 +194,12 @@ export function HostWorkspaceList({
 
   const renderSectionFooter = useCallback(
     ({ section }: { section: Section }) =>
-      bots.footer(section, collapsedGroups) ?? inactive.renderFooter(section),
-    [bots, collapsedGroups, inactive]
+      bots.footer(section, collapsedGroups) ?? (
+        <FoldFooter phase={folds.phaseOf(section, 0)} reduced={reduced}>
+          {inactive.renderFooter(section)}
+        </FoldFooter>
+      ),
+    [bots, collapsedGroups, inactive, folds, reduced]
   )
 
   const renderItem = useCallback(
@@ -384,6 +362,7 @@ export function HostWorkspaceList({
           ListFooterComponent={listState ?? undefined}
           onScroll={pageTitle?.collapsing.onScroll}
           {...pageTitle?.collapsing.touchHandlers}
+          {...userScrollHandlers}
           scrollEventThrottle={16}
           sections={lineage.sections}
           extraData={colorScheme}
@@ -427,7 +406,5 @@ export function HostWorkspaceList({
 }
 
 // As long as the app's other transient toasts stay up.
-const NOTICE_TOAST_MS = 3_000
-
 const rowKeyOf = ({ row, view }: WorkspaceListItem): string =>
   view.sectionListKey ?? getWorktreeRowIdentity(row)

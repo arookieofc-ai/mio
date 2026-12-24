@@ -34,7 +34,7 @@ export function useElementSize<T extends HTMLElement>(): {
   return { ref, size }
 }
 
-function observeElementResize(node: HTMLElement, updateSize: () => void): () => void {
+export function observeElementResize(node: HTMLElement, updateSize: () => void): () => void {
   let frameId: number | null = null
   // Defer layout changes to the next frame to avoid a ResizeObserver feedback loop.
   const observer = new ResizeObserver(() => {

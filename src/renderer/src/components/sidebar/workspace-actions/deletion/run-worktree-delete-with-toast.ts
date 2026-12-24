@@ -32,6 +32,9 @@ export function runWorktreeDeleteWithToast(
   options: WorktreeDeleteWithToastOptions = {}
 ): Promise<boolean> {
   const worktreeId = target.id
+  const deleteTarget = { id: worktreeId, hostId: target.executionHostId ?? undefined }
+  const deleteState = () =>
+    getDeleteStateForWorktreeHost(deleteTarget, useAppStore.getState().deleteStateByWorktreeId)
   const removeWorktree = useAppStore.getState().removeWorktree
 
   const removeOptions = {
@@ -103,10 +106,7 @@ export function runWorktreeDeleteWithToast(
       : {}
     // Retries may fail at a different gate; show its actionable toast so another refusal is not a dead end.
     const failed = (description: string): void => {
-      const retryState = getDeleteStateForWorktreeHost(
-        { id: worktreeId, hostId: target.executionHostId ?? undefined },
-        useAppStore.getState().deleteStateByWorktreeId
-      )
+      const retryState = deleteState()
       if (retryState?.canForceDelete === true || retryState?.canWaiveArchiveHook === true) {
         showFailureToast(description, retryState)
         return
@@ -142,7 +142,9 @@ export function runWorktreeDeleteWithToast(
       })
       .then((result) => {
         if (!result.ok) {
-          failed(result.error)
+          if (!result.superseded || !deleteState()) {
+            failed(result.error)
+          }
           return
         }
         // Notify the caller so batch and Space-panel bookkeeping removes the deleted workspace.
@@ -171,13 +173,14 @@ export function runWorktreeDeleteWithToast(
         }
         return true
       }
-      showFailureToast(
-        result.error,
-        getDeleteStateForWorktreeHost(
-          { id: worktreeId, hostId: target.executionHostId ?? undefined },
-          useAppStore.getState().deleteStateByWorktreeId
-        )
-      )
+      if (result.superseded) {
+        if (deleteState()) {
+          return false
+        }
+        // The confirmation can clear the mark; use the plain error without guessing retry actions.
+        throw new Error(result.error)
+      }
+      showFailureToast(result.error, deleteState())
       return false
     })
     .catch((err: unknown) => {

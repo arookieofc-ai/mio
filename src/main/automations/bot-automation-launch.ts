@@ -38,6 +38,7 @@ export type BotAutomationSessions = {
       beforeFirstMessage?: () => void | Promise<void>
       /** Asked synchronously right before delivery can start; false withdraws the message. */
       beforeDelivery?: () => boolean
+      resolveOnDelivery?: boolean
       /** Recorded before the conversation starts. */
       actsFor: BotConversationActsFor
     }
@@ -212,6 +213,7 @@ export function createBotAutomationDispatcher(
             : runsIn === 'chat'
               ? await sessions.sendToChat(target.bot, text, fields)
               : await sessions.startConversation(target.bot, {
+                  resolveOnDelivery: true,
                   text,
                   title: run.title,
                   run: fields,

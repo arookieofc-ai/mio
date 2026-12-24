@@ -1,0 +1,165 @@
+// Who can ask's lists for Discord, Telegram and Feishu/Lark, as the desktop's use-*-who-can-ask build them.
+import {
+  botLarkApps,
+  botLarkServiceName,
+  botMembersFrom,
+  botTelegramBots,
+  botTelegramHandle,
+  larkMembersOf
+} from '../../../src/shared/bot-types'
+import {
+  larkPeopleFound,
+  telegramPeopleFound,
+  type BotPeopleFound
+} from '../../../src/shared/bots/bot-people-found'
+import type { BotSlackResult } from '../../../src/shared/connector-bot-slack-contract'
+import { CONNECTOR_CLIENT_LIMITS } from '../../../src/shared/connectors/connector-cloud-contract'
+import type { Translate } from '../i18n/mobile-i18n'
+import { hostReadClient } from '../query/host-read-client'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
+import { larkPeopleRead, telegramPeopleRead } from './connectors/bot-connector-people-operations'
+import { HOST_OFFLINE, slackCall } from './connectors/bot-slack-operations'
+import type { PhoneBot } from './host-bots-operations'
+import type { WhoCanAskConnector } from './who-can-ask-connectors'
+
+export function searchError(code: string, service: string, hostName: string, t: Translate): string {
+  switch (code) {
+    case HOST_OFFLINE:
+      return t('bots.items.write.offline', '{{host}} is offline.', { host: hostName })
+    case 'signed_out':
+      return t(
+        'bots.host.errors.signedOut',
+        'Sign {{host}} in to Mio Cloud to connect {{service}}.',
+        { host: hostName, service }
+      )
+    case 'rate_limited':
+      return t('bots.slack.errors.rateLimited', 'Too many tries. Wait a minute, then try again.')
+    default:
+      return t('bots.errors.generic', 'Something went wrong. Try again.')
+  }
+}
+
+export type ChatAppReads = {
+  /** The bot's computer finds people for these (BOTS_CHAT_APP_PEOPLE_RUNTIME_CAPABILITY). */
+  canFind: boolean
+  /** The owner's own Discord accounts, never offered. */
+}
+
+const found = async <T>(
+  read: Promise<BotSlackResult<T>>,
+  as: (value: T) => BotPeopleFound
+): Promise<BotSlackResult<BotPeopleFound>> => {
+  const answer = await read
+  return answer.ok ? { ok: true, value: as(answer.value) } : answer
+}
+
+export function chatAppConnectors({
+  client,
+  bot,
+  hostName,
+  t,
+  titled,
+  canFind
+}: ChatAppReads & {
+  client: RpcClient | null
+  bot: PhoneBot
+  hostName: string
+  t: Translate
+  titled: (service: string, place: string | null) => string
+}): Record<'telegram' | 'lark', WhoCanAskConnector[]> {
+  const find = (search: (client: RpcClient, query: string) => ReturnType<typeof found>) => ({
+    search: client && canFind ? (query: string) => search(client, query) : null,
+    ...(canFind ? {} : { needsUpdate: true as const }),
+    checking: false,
+    notYet: '',
+    max: CONNECTOR_CLIENT_LIMITS.maxBotWorkspaceMembers
+  })
+  const empty = (detail: string) => ({
+    title: t('bots.whoCanAsk.noneYet', 'No one else to add yet'),
+    detail
+  })
+  const name = bot.name
+  return {
+    telegram: botTelegramBots(bot).map((link): WhoCanAskConnector => {
+      const { telegramBotId, ownerTelegramUserId } = link
+      const handle = botTelegramHandle(link)
+      const hint = t('bots.telegram.whoCanAsk.emptyHint', 'Ask them to message {{handle}} first.', {
+        handle
+      })
+      return {
+        key: `telegram:${telegramBotId}`,
+        kind: 'telegram',
+        title: titled('Telegram', handle),
+        workspace: handle,
+        listed: botMembersFrom(bot.members, 'telegram').filter(
+          (member) => member.workspaceId === telegramBotId
+        ),
+        stamp: { source: 'telegram', workspaceId: telegramBotId },
+        ...find((host, query) =>
+          found(
+            slackCall(
+              () => telegramPeopleRead.request(hostReadClient(host), { telegramBotId, query }),
+              telegramPeopleRead.interpret
+            ),
+            telegramPeopleFound
+          )
+        ),
+        errorMessage: (code) => searchError(code, 'Telegram', hostName, t),
+        searchPlaceholder: t('bots.telegram.whoCanAsk.search', 'Search people in Telegram'),
+        peopleHeading: t('bots.telegram.whoCanAsk.heading', 'People in Telegram'),
+        noMatch: (query) => ({
+          title: t('bots.telegram.whoCanAsk.noMatch', 'No person matching “{{query}}”', { query }),
+          detail: hint
+        }),
+        emptyHint: empty(hint),
+        ownerIds: ownerTelegramUserId ? [ownerTelegramUserId] : []
+      }
+    }),
+    lark: botLarkApps(bot).map((app): WhoCanAskConnector => {
+      const { appId, ownerOpenId } = app
+      const service = botLarkServiceName(app)
+      const org = app.tenantName || service
+      const hint = t(
+        'bots.lark.whoCanAsk.emptyHint',
+        'Add {{name}} to a {{service}} group, or ask them to message it first.',
+        { name, service }
+      )
+      return {
+        key: `lark:${appId}`,
+        kind: 'lark',
+        service,
+        title: titled(service, app.tenantName || null),
+        workspace: app.tenantName || null,
+        listed: larkMembersOf(bot.members, appId),
+        stamp: { source: 'lark', workspaceId: appId },
+        ...find((host, query) =>
+          found(
+            slackCall(
+              () => larkPeopleRead.request(hostReadClient(host), { appId, query }),
+              larkPeopleRead.interpret
+            ),
+            larkPeopleFound
+          )
+        ),
+        errorMessage: (code) => searchError(code, service, hostName, t),
+        searchPlaceholder: t(
+          'bots.lark.whoCanAsk.searchInWithGroups',
+          'Search groups or people in {{org}}',
+          { org }
+        ),
+        groupsHeading: t('bots.lark.whoCanAsk.groupsHeading', '{{service}} groups', { service }),
+        peopleHeading: t('bots.lark.whoCanAsk.peopleIn', 'People in {{org}}', { org }),
+        noMatch: (query) => ({
+          title: t(
+            'bots.lark.whoCanAsk.noMatchWithGroups',
+            'No group or person matching “{{query}}”',
+            { query }
+          ),
+          detail: hint
+        }),
+        emptyHint: empty(hint),
+        ownerIds: ownerOpenId ? [ownerOpenId] : []
+      }
+    })
+  }
+}

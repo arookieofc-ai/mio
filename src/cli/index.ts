@@ -16,8 +16,12 @@ import {
   resolveHostFlagEnvironmentId
 } from './hosts/execution-host-flag'
 import { fetchSshTargetSummaries, listSshTargets } from './hosts/host-selector-alternatives'
-import { describeRemoteServerSelection } from './hosts/remote-server-selection'
-import { reportCliError } from './output/cli-error'
+import {
+  describeRemoteServerSelection,
+  environmentFlag,
+  followUpServerFlag
+} from './hosts/remote-server-selection'
+import { cliErrorCode, reportCliError } from './output/cli-error'
 import { RuntimeClientError } from './runtime/connection/types'
 import { cliErrorExitCode } from './output/cli-exit-code'
 import { printHelp } from './discovery/help'
@@ -215,9 +219,23 @@ export async function main(
     const worktreeSelector = parsed.flags.get('worktree')
     const repoSelector = parsed.flags.get('repo')
     const hostFlag = parsed.flags.get('host')
+    let worktreeServerFlag = followUpServerFlag(parsed.flags)
+    const on = runsOnCallersMio(parsed.commandPath, parsed.flags)
+      ? parsed.flags.get('on')
+      : undefined
+    if (
+      typeof on === 'string' &&
+      typeof worktreeSelector === 'string' &&
+      cliErrorCode(error) === 'selector_not_found'
+    ) {
+      const server = await resolveEnvironmentSelectorForStore(on.trim(), async () => []).catch(
+        () => undefined
+      )
+      worktreeServerFlag = server ? environmentFlag(server) : '--environment <server-id>'
+    }
     reportCliError(error, json, {
       commandPath: parsed.commandPath,
-      ...(typeof worktreeSelector === 'string' ? { worktreeSelector } : {}),
+      ...(typeof worktreeSelector === 'string' ? { worktreeSelector, worktreeServerFlag } : {}),
       ...(typeof repoSelector === 'string' ? { repoSelector } : {}),
       remoteServerSelected:
         !isLocalEnvironmentSelector(parsed.flags.get('environment')) &&

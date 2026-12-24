@@ -38,6 +38,8 @@ export type LinearIssue = LinearIssueIdentity & {
   updatedAt: string
 }
 
+export const LINEAR_CLOSED_STATE_TYPES: readonly string[] = ['completed', 'canceled', 'duplicate']
+
 export type LinearIssueChildSummary = LinearIssueIdentity & {
   state?: LinearIssue['state']
 }

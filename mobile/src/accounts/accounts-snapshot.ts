@@ -64,6 +64,22 @@ const RateLimitResetCreditsSchema = z
   })
   .passthrough()
 
+const PrepaidBalanceEntrySchema = z
+  .object({
+    currencyCode: z.string().min(1),
+    total: z.number().finite(),
+    granted: z.number().finite(),
+    toppedUp: z.number().finite()
+  })
+  .passthrough()
+
+const PrepaidAccountBalanceSchema = z
+  .object({
+    available: z.boolean(),
+    entries: z.array(PrepaidBalanceEntrySchema)
+  })
+  .passthrough()
+
 export const ProviderRateLimitsSchema = z
   .object({
     // Any provider the host polls, so a provider added on desktop decodes here too.
@@ -76,6 +92,7 @@ export const ProviderRateLimitsSchema = z
       .array(RateLimitWindowSchema.extend({ name: z.string().min(1) }).passthrough())
       .optional(),
     rateLimitResetCredits: RateLimitResetCreditsSchema.nullable().optional(),
+    prepaidBalance: PrepaidAccountBalanceSchema.nullable().optional(),
     updatedAt: TimestampSchema,
     error: z.string().nullable(),
     status: z.enum(['idle', 'fetching', 'ok', 'error', 'unavailable'])
@@ -244,6 +261,7 @@ export const AccountsSnapshotSchema = z
   })
 
 export type RateLimitWindow = z.infer<typeof RateLimitWindowSchema>
+export type PrepaidAccountBalance = z.infer<typeof PrepaidAccountBalanceSchema>
 export type ProviderRateLimits = z.infer<typeof ProviderRateLimitsSchema>
 export type AccountProviderRateLimits = z.infer<typeof AccountProviderRateLimitsSchema>
 export type InactiveAccountUsage = z.infer<typeof InactiveAccountUsageSchema>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AppState, type AppStateStatus } from 'react-native'
-import { useRouteShown } from '../navigation/route-shown'
 import { currentAppStateStatus } from '../platform/app-state-status'
+import { useRouteShown } from '../navigation/route-shown'
 
 const appStateListeners = new Set<() => void>()
 // Read on first subscribe, so importing this module never touches AppState.
@@ -85,6 +85,11 @@ function sharedClock(intervalMs: number): SharedClock {
   return clock
 }
 
+/** Read the same timestamp as subscribers in response to an external event. */
+export function readSharedNow(intervalMs: number): number {
+  return sharedClock(intervalMs).now
+}
+
 function tick(clock: SharedClock): void {
   clock.now = Date.now()
   clock.listeners.forEach((notify) => notify())
@@ -101,8 +106,8 @@ function stopTimer(clock: SharedClock): void {
  * The same clock as useNow, shared by every caller of one interval, so a list ticks only the rows that read it
  * (one timer, one timestamp). It runs only in the foreground and catches up on return.
  */
-export function useSharedNow(intervalMs = 30_000): number {
-  return useSharedNowSnapshot(intervalMs, readNow)
+export function useSharedNow(intervalMs = 30_000, enabled = true): number {
+  return useSharedNowSnapshot(intervalMs, readNow, enabled)
 }
 
 const readNow = (now: number): number => now

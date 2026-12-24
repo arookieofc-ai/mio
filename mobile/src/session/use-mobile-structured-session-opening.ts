@@ -1,3 +1,4 @@
+import { botGroupRouteHref } from '../bots/bot-group-room-host'
 import { hostRouteWithNotice } from '../host-route-notice'
 import { useHostUpdateToast } from '../host-update-notice/HostUpdateNotice'
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
@@ -82,7 +83,9 @@ export function useMobileStructuredSessionOpening(
       if (!current()) {
         return
       }
-      if (result.kind === 'opened') {
+      if (result.kind === 'room') {
+        router.push(botGroupRouteHref(hostId, result.groupId, undefined, result.threadId))
+      } else if (result.kind === 'opened') {
         if (!worktreeIdsEqual(result.target.worktreeId, worktreeId)) {
           router.push(mobileStructuredSessionHref(hostId, result.target))
         } else if (isStructuredAgentId(result.tab.agent)) {

@@ -178,6 +178,7 @@ export type RuntimeApi = {
       background?: boolean
       /** The user asked for it: it may wake a WSL host Mio stopped idle. */
       wake?: boolean
+      personAsked?: boolean
     }) => Promise<RuntimeRpcResponse<unknown>>
     subscribeCrewAttempt?: (
       args: CrewSubscriptionAttemptArgs,
@@ -195,6 +196,7 @@ export type RuntimeApi = {
         expectedEnvironmentRuntimeId?: string
         background?: boolean
         wake?: boolean
+        personAsked?: boolean
       },
       callbacks: {
         onResponse: (response: RuntimeRpcResponse<unknown>) => void

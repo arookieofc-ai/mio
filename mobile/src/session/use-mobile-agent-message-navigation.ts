@@ -1,3 +1,4 @@
+import { botGroupRouteHref } from '../bots/bot-group-room-host'
 import type { MobileSessionController } from './use-mobile-session-controller'
 import type { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
 import { useCallback, useMemo, useRef } from 'react'
@@ -136,7 +137,11 @@ export function useMobileAgentMessageNavigation(
           failure({ reason: 'unreachable', beforeEffects: false })
           return
         }
-        if (result.kind === 'opened') {
+        if (result.kind === 'room') {
+          controller.router.push(
+            botGroupRouteHref(hostId, result.groupId, executionHost, result.threadId)
+          )
+        } else if (result.kind === 'opened') {
           navigate(result.target.worktreeId, chatPaneKey(result.target.sessionId))
         } else if (result.kind === 'terminal') {
           const destination = await openMobileAgentMessageTerminal(
@@ -163,6 +168,9 @@ export function useMobileAgentMessageNavigation(
     },
     [
       client,
+      controller.router,
+      executionHost,
+      hostId,
       hostUpdateLine,
       navigate,
       showToast,

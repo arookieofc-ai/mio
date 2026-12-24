@@ -1,3 +1,4 @@
+import { botSessionCliCommand } from './bot-session-cli-command'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import type { z } from 'zod'
 import {
@@ -233,6 +234,7 @@ export async function deliverTurn(
     const body = message.command
       ? structuredAgentSessionCompactBody(message.command.instructions)
       : botGroupTurnBody({
+          cliCommand: await botSessionCliCommand(turn.sessionId),
           message,
           original,
           botName: turn.botName,

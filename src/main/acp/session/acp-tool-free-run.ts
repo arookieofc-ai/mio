@@ -16,6 +16,7 @@ import type { AcpStructuredChild } from './children/acp-structured-child'
 import { acpAgentName } from './acp-structured-agent-definitions'
 import type { StructuredAgentLaunchPartResolver } from '../../runtime/agent-session/launch/structured-agent-launch-composition'
 import type { AgentChatPermissionChoice } from '../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { allowedAgentPermission } from '../../../shared/agent-launch/permissions/agent-full-access-policy'
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 
 type ToolFreeLaunch = { spec: AcpLaunchSpec; toolFree?: { cwd: string } }
@@ -63,10 +64,13 @@ export function acpToolFreeRun<
   L extends ToolFreeLaunch & { cwd: string },
   A extends { permissionMode?: AgentChatPermissionChoice }
 >(launch: L, acquire: A): { launch: L; acquire: A } {
-  return launch.toolFree
+  const permissionMode = launch.toolFree
+    ? ('ask' as const)
+    : allowedAgentPermission(acquire.permissionMode)
+  return launch.toolFree || permissionMode !== acquire.permissionMode
     ? {
-        launch: { ...launch, cwd: launch.toolFree.cwd },
-        acquire: { ...acquire, permissionMode: 'ask' }
+        launch: launch.toolFree ? { ...launch, cwd: launch.toolFree.cwd } : launch,
+        acquire: { ...acquire, permissionMode }
       }
     : { launch, acquire }
 }

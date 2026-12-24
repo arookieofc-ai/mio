@@ -131,6 +131,9 @@ export async function startDesktopWslHosts(store: Store): Promise<BackendService
   }
   try {
     await created.start()
+    void created.connectRunningHostsAtLaunch().catch((error: unknown) => {
+      console.warn('[wsl-hosts] Could not reconnect running hosts at launch', error)
+    })
     return dispose
   } catch (error) {
     await dispose()

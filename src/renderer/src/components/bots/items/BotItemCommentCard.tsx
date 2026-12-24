@@ -89,7 +89,8 @@ export function BotItemCommentCard({
   offline = false,
   failed,
   quickReplies,
-  stagedScope
+  stagedScope,
+  grows = false
 }: {
   bot: Bot
   item: BotItem
@@ -106,6 +107,8 @@ export function BotItemCommentCard({
   quickReplies?: BotItemQuickReplyActions
   /** The pending comment's own draft scope while its files are still on this device. */
   stagedScope?: string | null
+  /** The answer a waiting card stood in for: opens out of it in place. */
+  grows?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const { event, replyTo } = entry
@@ -125,7 +128,12 @@ export function BotItemCommentCard({
   return (
     // Opaque under the surface's tint so the Activity rail never shows through. It bleeds past the
     // column so the avatar and time sit on the event rows' glyph and time edges.
-    <div className="relative -mx-2 my-1 rounded-[10px] bg-sidebar">
+    <div
+      className={cn(
+        'relative -mx-2 my-1 rounded-[10px] bg-sidebar',
+        grows && 'duration-300 animate-in fade-in-0 motion-reduce:animate-none'
+      )}
+    >
       <div
         {...{ [BOT_ITEM_COMMENT_ATTRIBUTE]: event.id }}
         tabIndex={-1}

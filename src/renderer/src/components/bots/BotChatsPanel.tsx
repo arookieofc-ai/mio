@@ -13,8 +13,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import {
   botChatListView,
   botChatMoreMatchesNote,
-  botChatTreeStepIsPartial,
-  orderChatsTab
+  botChatTreeStepIsPartial
 } from '../../../../shared/bots/bot-chat-tree-view'
 import {
   createBotChatSearchHook,
@@ -79,7 +78,7 @@ function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
   const tree = useBotOwnChatTree(bot)
   // Its server is down: the last read shows with its actions off until it's back.
   const offline = useBotHostOffline(bot.hostId)
-  const chats = useMemo(() => orderChatsTab(tree.chats), [tree.chats])
+  const { chats } = tree
   // Its home's chats and runs, and each listed worker's own workspace.
   const stopWorkspaces = useMemo(
     () => [

@@ -20,6 +20,7 @@ const palettes = buildPalettes({
   bgBase: ['#0a0a0a', '#ffffff'],
   bgPanel: ['#171717', '#fafafa'],
   bgRaised: ['#262626', '#f5f5f5'],
+  separator: ['rgba(255, 255, 255, 0.07)', '#d4d4d4'],
   borderSubtle: ['rgba(255, 255, 255, 0.07)', '#e5e5e5'],
   editorSurface: ['#1e1e1e', '#ffffff'],
   // Sheets sit a step above the screen, their groups a step above the sheet (the desktop's sidebar and secondary).
@@ -64,6 +65,7 @@ const palettes = buildPalettes({
 
   // --foreground, --muted-foreground, --chat-foreground-faint
   textPrimary: ['#fafafa', '#0a0a0a'],
+  answerCardTextSecondary: ['#cdcdcd', '#404040'],
   textSecondary: ['#acacac', '#696969'],
   textMuted: ['#898989', '#696969'],
 
@@ -79,6 +81,7 @@ const palettes = buildPalettes({
 
   // --status-success, --status-warning, --destructive
   statusGreen: ['#86efac', '#147638'],
+  statusAmberText: ['#eab308', '#a16207'],
   statusAmber: ['#eab308', '#ca8a04'],
   // Desktop's --agent-question: something waits on the owner (an item that needs you).
   agentQuestion: ['#f97316', '#ea580c'],
@@ -187,6 +190,11 @@ export const spacing = {
   xl: 24,
   /** A 32 pt icon button's box, and the chat's dense-row height. */
   xxl: 32
+} as const
+
+export const layout = {
+  screenInset: spacing.lg,
+  groupInset: spacing.lg
 } as const
 
 // Three shape types: one radius for what you tap, one for what holds content, and concentric nesting.

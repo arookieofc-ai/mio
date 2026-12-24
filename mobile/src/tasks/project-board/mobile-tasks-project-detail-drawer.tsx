@@ -2,6 +2,7 @@ import type { ConnectionPresentationModel } from '../screen-state/use-mobile-tas
 import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'
 import { View, Text, Pressable, ActivityIndicator } from 'react-native'
 import { openExternalLink } from '../../platform/external-links/external-link'
+import { localizeGitHubTargetError } from '../../source-control/review/github-operations/github-target-invocation'
 import { ExternalLink, Copy, Plus, RefreshCw, X, GitBranch } from 'lucide-react-native'
 import { pressedStyle } from '../../theme/mobile-theme'
 import { TaskProviderLogo } from '../../components/icons/TaskProviderLogo'
@@ -14,8 +15,7 @@ import {
 } from '../item-detail/mobile-tasks-item-mapping'
 import {
   SHOW_MOBILE_DETAIL_LABEL_CHIPS,
-  SHOW_MOBILE_PROJECT_METADATA_EDITORS,
-  TASK_SECONDARY_DRAWER_Z_INDEX
+  SHOW_MOBILE_PROJECT_METADATA_EDITORS
 } from '../task-list/mobile-tasks-options'
 import { renderMobileTasksProjectFieldEditors } from './mobile-tasks-project-field-editors'
 import {
@@ -23,77 +23,6 @@ import {
   renderMobileTasksProjectAssigneesEditor
 } from './mobile-tasks-project-metadata-editors'
 import { renderMobileTasksProjectLoadedDetail } from './mobile-tasks-project-detail-content'
-
-export function renderMobileTasksProjectMissingRepoDrawer(model: ConnectionPresentationModel) {
-  const {
-    colors,
-    styles,
-    t,
-    copiedLinkKey,
-    copyTextToClipboard,
-    projectRepoNotInMio,
-    setProjectRepoNotInMio,
-    taskUiReady
-  } = model
-  return (
-    <BottomDrawer
-      visible={taskUiReady && projectRepoNotInMio != null}
-      onClose={() => {
-        setProjectRepoNotInMio(null)
-      }}
-      // Layer above the project detail rendered later in the shared host.
-      zIndex={TASK_SECONDARY_DRAWER_Z_INDEX}
-    >
-      {projectRepoNotInMio ? (
-        <View>
-          <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>
-              {t('tasks.projectDetailDrawer.repositoryNotInMio', 'Repository not in Mio')}
-            </Text>
-            <Text style={styles.sheetSubtitle}>
-              {t(
-                'tasks.projectDetailDrawer.addRepositoryFromDesktop',
-                '{{repository}} is not added to Mio. Add this repository from the desktop app, then refresh mobile Tasks.',
-                { repository: `${projectRepoNotInMio.owner}/${projectRepoNotInMio.repo}` }
-              )}
-            </Text>
-          </View>
-
-          <ListGroup separatorInset={LIST_LEADING_INSET}>
-            {projectRepoNotInMio.url ? (
-              <ListRow
-                key="open"
-                title={t('tasks.projectDetailDrawer.openInGitHub', 'Open in GitHub')}
-                leading={<ExternalLink size={16} color={colors.textPrimary} />}
-                onPress={() => {
-                  if (projectRepoNotInMio.url) {
-                    void openExternalLink(projectRepoNotInMio.url)
-                  }
-                }}
-              />
-            ) : null}
-            <ListRow
-              key="copy"
-              title={
-                copiedLinkKey ===
-                `project-repo:${projectRepoNotInMio.owner}/${projectRepoNotInMio.repo}`
-                  ? t('common.copied', 'Copied')
-                  : t('tasks.projectDetailDrawer.copyRepository', 'Copy repository')
-              }
-              leading={<Copy size={16} color={colors.textPrimary} />}
-              onPress={() =>
-                void copyTextToClipboard(
-                  `project-repo:${projectRepoNotInMio.owner}/${projectRepoNotInMio.repo}`,
-                  `${projectRepoNotInMio.owner}/${projectRepoNotInMio.repo}`
-                )
-              }
-            />
-          </ListGroup>
-        </View>
-      ) : null}
-    </BottomDrawer>
-  )
-}
 
 export function renderMobileTasksProjectDetailDrawer(model: ConnectionPresentationModel) {
   const {
@@ -165,7 +94,9 @@ export function renderMobileTasksProjectDetailDrawer(model: ConnectionPresentati
                 <Text style={styles.detailMetaLabel}>
                   {t('tasks.projectDetailDrawer.status', 'Status')}
                 </Text>
-                <Text style={styles.detailMetaValue}>{projectRowStatusLabel(projectRowItem)}</Text>
+                <Text style={styles.detailMetaValue}>
+                  {projectRowStatusLabel(projectRowItem, t)}
+                </Text>
               </View>
             </View>
             {SHOW_MOBILE_DETAIL_LABEL_CHIPS &&
@@ -205,7 +136,9 @@ export function renderMobileTasksProjectDetailDrawer(model: ConnectionPresentati
                     </Text>
                   </View>
                 ) : projectIssueTypesError ? (
-                  <Text style={styles.detailError}>{projectIssueTypesError}</Text>
+                  <Text style={styles.detailError}>
+                    {localizeGitHubTargetError(projectIssueTypesError, t) ?? projectIssueTypesError}
+                  </Text>
                 ) : projectIssueTypes.length === 0 ? (
                   <Text style={styles.detailMuted}>
                     {t(

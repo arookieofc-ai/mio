@@ -8,6 +8,7 @@ import { createStructuredAgentSessionStatusReader } from './structured-agent-ses
 import { StructuredAgentSessionStatusSubscriptions } from './structured-agent-session-status-subscriptions'
 import {
   structuredAgentSessionNamingSnapshot,
+  withLatestPlanWrite,
   notifyStructuredStatusObservers,
   notifyStructuredStatusPublication,
   type StatusFeedSession,
@@ -170,19 +171,15 @@ export class StructuredAgentSessionStatusFeed {
     const reading = this.journalProjection(
       sessionId,
       source,
-      (value) => {
+      (projection) => {
         const current = this.deps.sessions.get(sessionId)
         if (current?.journal === source) {
+          const value = withLatestPlanWrite(projection, current.lastPlanWrite)
           this.publishProjection(sessionId, current, value, options)
           try {
             observed?.(value)
           } catch (error) {
-            this.logFailure(
-              'status-projection-observer',
-              'observing chat status failed',
-              sessionId,
-              error
-            )
+            this.logFailure('status-projection-observer', 'observer failed', sessionId, error)
           }
         }
       },
@@ -213,6 +210,8 @@ export class StructuredAgentSessionStatusFeed {
       record,
       state: projection.state,
       stopping: projection.stopping,
+      compacting: this.deps.compacting?.(sessionId) === true,
+      replyItemEvents: projection.work?.activeTurnItemEvents,
       usageLimitContinue: this.deps.readUsageLimitContinue?.(sessionId, projection.usageLimitCut),
       runningPermissionMode: this.deps.runningPermissionMode?.(sessionId),
       childWork: this.childWorkFields(sessionId, session.params.provider),
@@ -297,28 +296,25 @@ export class StructuredAgentSessionStatusFeed {
   drainChildWork = (sessionId?: string): Promise<void> =>
     this.deps.drainChildWork?.(sessionId) ?? Promise.resolve()
 
-  readChildWork(sessionId: string): AgentChildWorkView[] | undefined {
+  private readChildWorkWith<T>(sessionId: string, read: () => T, fallback: T): T {
     try {
-      return this.ownership.readChildWork(sessionId)
+      return read()
     } catch (error) {
       this.logFailure('child-work-read', 'child work read failed', sessionId, error)
-      return undefined
+      return fallback
     }
   }
+
+  readChildWork = (sessionId: string): AgentChildWorkView[] | undefined =>
+    this.readChildWorkWith(sessionId, () => this.ownership.readChildWork(sessionId), undefined)
 
   childWorkOpen = this.ownership.childWorkOpen
 
   captureChildWorkStops = (sessionId: string, handleIds: readonly string[]) =>
     this.ownership.captureChildWorkStops(sessionId, handleIds)
 
-  childWorkIncomplete = (sessionId: string): boolean => {
-    try {
-      return this.ownership.childWorkIncomplete(sessionId)
-    } catch (error) {
-      this.logFailure('child-work-read', 'child work read failed', sessionId, error)
-      return false
-    }
-  }
+  childWorkIncomplete = (sessionId: string): boolean =>
+    this.readChildWorkWith(sessionId, () => this.ownership.childWorkIncomplete(sessionId), false)
 
   readChildWorkRecords = (sessionId: string) => this.ownership.readChildWorkRecords(sessionId)
 

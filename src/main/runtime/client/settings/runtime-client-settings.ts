@@ -25,6 +25,12 @@ import { noteAgentHookSettingsEdit } from '../../../agent-hooks/installation/fir
 import { projectRuntimeClientSettings } from './runtime-client-settings-projection'
 import * as hookReconcile from './runtime-client-settings-hook-reconcile'
 import { getDefaultNotificationSettings } from '../../../../shared/notifications/notification-settings-defaults'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import {
+  isPortableSettingKey,
+  isValidPortableSetting,
+  PORTABLE_SETTING_KEYS
+} from '../../../../shared/settings/settings-file/portable-settings'
 
 /** Which Mio cloud services this host registered; headless hosts register none. */
 export type RuntimeSharingServicePresence = {
@@ -53,6 +59,45 @@ export class RuntimeClientSettingsController {
       this.sharingServices,
       this.isHeadless()
     )
+  }
+
+  /** Settings this computer's settings.json decides; never the file's own bookkeeping. */
+  getPortable(): {
+    settings: Partial<GlobalSettings>
+    settingsFileState: GlobalSettings['settingsFileState']
+  } {
+    if (!this.store?.getSettings) {
+      throw new Error('runtime_unavailable')
+    }
+    const settings = this.store.getSettings()
+    const portable: Record<string, unknown> = {}
+    for (const key of PORTABLE_SETTING_KEYS) {
+      portable[key] = settings[key]
+    }
+    return {
+      settings: portable,
+      settingsFileState: settings.settingsFileState
+    }
+  }
+
+  /** Writes only valid portable keys; `settings.json` records the rest. */
+  updatePortable(updates: Partial<GlobalSettings>): {
+    settings: Partial<GlobalSettings>
+    settingsFileState: GlobalSettings['settingsFileState']
+  } {
+    if (!this.store?.getSettings || !this.store.updateSettings) {
+      throw new Error('runtime_unavailable')
+    }
+    const accepted: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(updates)) {
+      if (isPortableSettingKey(key) && isValidPortableSetting(key, value)) {
+        accepted[key] = value
+      }
+    }
+    if (Object.keys(accepted).length > 0) {
+      this.store.updateSettings(accepted, { notifyListeners: true })
+    }
+    return this.getPortable()
   }
 
   async update(updates: RuntimeClientSettingsUpdate): Promise<RuntimeClientSettings> {
@@ -118,6 +163,24 @@ export class RuntimeClientSettingsController {
       await this.reconcileManagedAgentHooks({ hermesOnly: reconcile === 'hermes', heldProof })
     }
     return this.get()
+  }
+
+  /** settings.json wrote portable settings directly; run the follow-ups an `update` would have. */
+  async applyExternalChange(args: {
+    updates: Partial<GlobalSettings>
+    before: GlobalSettings
+    result: GlobalSettings
+  }): Promise<void> {
+    const { updates, before, result: settings } = args
+    const heldProof = hookReconcile.pendingBirthProof()
+    await hookReconcile.reconcileAgentView(before, settings, updates, this.store ?? null, heldProof)
+    if (updates.worktreeVisibilityDefaults !== undefined || updates.nestWorkspaces !== undefined) {
+      this.notifyReposChanged?.()
+    }
+    const reconcile = hookReconcile.settingsUpdateHookReconcile(before, settings, updates)
+    if (reconcile) {
+      await this.reconcileManagedAgentHooks({ hermesOnly: reconcile === 'hermes', heldProof })
+    }
   }
 
   getTerminalQuickCommands(): TerminalQuickCommand[] {

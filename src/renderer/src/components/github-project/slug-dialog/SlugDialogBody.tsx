@@ -1,3 +1,4 @@
+import { gitHubEmojiMarkdown } from '@/components/github/github-emoji-shortcodes'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import React, { useCallback, useMemo, useRef, useState } from 'react'
 import { CircleDot, ExternalLink, GitPullRequest, LoaderCircle, X } from 'lucide-react'
@@ -345,6 +346,7 @@ export function SlugDialogBody({
                         }}
                       >
                         <CommentMarkdown
+                          extension={gitHubEmojiMarkdown}
                           content={markdown}
                           bodyImageUrls={details?.bodyImageUrls}
                           variant="document"

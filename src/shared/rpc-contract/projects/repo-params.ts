@@ -41,6 +41,9 @@ export const RepoClone = lazyZodSchema(() =>
   })
 )
 
+export const RepoCloneCancel = lazyZodSchema(() => z.object({ operationId: z.uuid() }))
+export const RepoCloneCancellable = lazyZodSchema(() => RepoClone.extend(RepoCloneCancel.shape))
+
 export const RepoSetBaseRef = lazyZodSchema(() =>
   z.object({
     repo: requiredString('Missing repo selector'),

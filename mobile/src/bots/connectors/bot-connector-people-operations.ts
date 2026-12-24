@@ -26,7 +26,9 @@ function connectorRead<
     | 'bots.telegram.state'
     | 'bots.slack.members'
     | 'bots.linear.members'
-    | 'bots.github.users',
+    | 'bots.github.users'
+    | 'bots.telegram.people'
+    | 'bots.lark.people',
   Value extends z.ZodType
 >(method: Method, value: Value) {
   return bindDeferredRpcOperation(
@@ -95,3 +97,26 @@ export const linearMembersRead = connectorRead(
   ConnectorLinearMembersResponse
 )
 export const gitHubUsersRead = connectorRead('bots.github.users', ConnectorGitHubUsersResponse)
+
+export const telegramPeopleRead = connectorRead(
+  'bots.telegram.people',
+  z.looseObject({
+    people: z.array(
+      z.looseObject({ userId: z.string(), name: z.string(), username: z.string().optional() })
+    )
+  })
+)
+export const larkPeopleRead = connectorRead(
+  'bots.lark.people',
+  z.looseObject({
+    people: z.array(
+      z.looseObject({
+        openId: z.string(),
+        name: z.string(),
+        app: z.literal(true).optional().catch(undefined)
+      })
+    ),
+    groups: z.array(z.looseObject({ chatId: z.string(), name: z.string() })).optional(),
+    complete: z.boolean().optional()
+  })
+)

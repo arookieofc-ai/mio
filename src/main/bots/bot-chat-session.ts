@@ -5,7 +5,7 @@ import type { BotConversationActsFor } from '../runtime/orchestration/db/bot-req
 import { randomUUID } from 'node:crypto'
 import {
   AGENT_CHAT_PERMISSION_MODE_OPTION_ID,
-  newChatPermissionMode
+  configuredChatPermissionMode
 } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
 import type { Bot, BotAgent } from '../../shared/bot-types'
@@ -264,7 +264,11 @@ export async function startBotSession(
   if (input.actsFor) {
     runtime.getOrchestrationDb().recordBotConversationActsFor(sessionId, input.actsFor)
   }
-  const permissionMode = bot.permissionMode && newChatPermissionMode(bot.agent, bot.permissionMode)
+  const permissionMode = configuredChatPermissionMode(
+    bot.agent,
+    bot.permissionMode,
+    runtime.requireStore().getSettings()
+  )
   // A model the agent no longer lists still goes through: the agent's own failure names it, as for any chat.
   const saved = botStartOptions(
     () => runtime.requireStore().getSettings(),

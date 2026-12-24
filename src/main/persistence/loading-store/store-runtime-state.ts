@@ -109,6 +109,10 @@ export class StoreRuntimeState {
   originalExperimentalNativeChat?: { readonly experimentalNativeChat: unknown }
   flushOrThrow!: () => void
   runDurableMutation!: <T>(mutate: () => DurableProfileStateMutation<T>) => Promise<T>
+  /** Runs on every settings write, before its save, so settings.json can record pending changes. */
+  readonly settingsAppliedListeners = new Set<
+    (previous: GlobalSettings, next: GlobalSettings) => void
+  >()
   settingsChangeListeners = new Set<
     (
       updates: Partial<GlobalSettings>,

@@ -23,7 +23,8 @@ export function clearTrailingPatchTimer(turn: LarkTurnActivityState): void {
 function liveActivityRenderState(turn: LarkTurnActivityState): { statusText: string; key: string } {
   const statusText = turn.currentActivity || LARK_WORKING_STATUS_TEXT
   const planMarkdown = turn.planSteps?.length ? formatPlanStepsMarkdown(turn.planSteps) : ''
-  return { statusText, key: `${statusText}\0${planMarkdown}` }
+  const commandKey = turn.currentIsCommand ? '\0command' : ''
+  return { statusText, key: `${statusText}\0${planMarkdown}${commandKey}` }
 }
 
 function buildLiveActivityCard(
@@ -34,6 +35,7 @@ function buildLiveActivityCard(
 ): LarkCard2 {
   return buildStatusCard({
     statusText,
+    isCommand: turn.currentIsCommand,
     steps: turn.planSteps,
     canStop: true,
     stopValue: {

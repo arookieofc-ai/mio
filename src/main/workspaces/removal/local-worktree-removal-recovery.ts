@@ -7,6 +7,7 @@ import {
   differentCheckoutAtPathError
 } from '../../../shared/worktree/removal/removal'
 import { areWorktreePathsEqual } from '../../git/worktrees/catalog/worktree-path-comparison'
+import { assertLinkedWorktreeSubmoduleStorePreserved } from '../../git/worktrees/removal/prunable-worktree-registration-removal'
 import {
   formatWorktreeRemovalError,
   isOrphanedWorktreeError
@@ -58,7 +59,7 @@ type StaleLocalWorktreeRegistrationArgs = Omit<
   | 'beforeLeftoverDelete'
   | 'expectedMarker'
   | 'forbidAnyMarker'
->
+> & { force?: boolean; discardSubmoduleWork?: boolean }
 
 function preservedBranchResult(
   registeredWorktree: Pick<GitWorktreeInfo, 'branch' | 'head'>,
@@ -118,6 +119,13 @@ export async function removeStaleLocalWorktreeRegistration(
   args: StaleLocalWorktreeRegistrationArgs
 ): Promise<RemoveWorktreeResult> {
   assertWorktreeUnlockedForRemoval(args.registeredWorktree)
+  // The global prune drops this registration's admin submodule store even without `--force`.
+  await assertLinkedWorktreeSubmoduleStorePreserved(
+    args.repoPath,
+    args.canonicalWorktreePath,
+    args,
+    args.localWorktreeGitOptions
+  )
 
   let result: RemoveWorktreeResult | undefined
   let removalError: unknown

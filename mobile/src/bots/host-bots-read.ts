@@ -233,11 +233,19 @@ const botHomeChatOpen = bindDeferredRpcOperation(
     method: 'bots.chat.open',
     acceptance: 'require-result-or-throw-message',
     barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-home-chat', z.unknown())
+    read: rpcResultVariant('bot-home-chat', z.object({ sessionId: z.string().min(1) }))
   })
 )
 
 // The desktop's open: a bot that never ran has no Home Chat until the host starts one. Bots switched off refuse; the workspace still opens.
+export async function openBotHomeChat(
+  client: RpcClient,
+  botId: string,
+  options?: SendRequestOptions
+) {
+  return botHomeChatOpen.interpret(await botHomeChatOpen.request(client, { botId }, options))
+}
+
 /** Resolves with why the host refused to start the Home Chat, null when it opened or failed otherwise. */
 export async function ensureBotHomeChat(
   client: RpcClient,
@@ -245,7 +253,7 @@ export async function ensureBotHomeChat(
   options?: SendRequestOptions
 ): Promise<string | null> {
   try {
-    botHomeChatOpen.interpret(await botHomeChatOpen.request(client, { botId }, options))
+    await openBotHomeChat(client, botId, options)
     return null
   } catch (error) {
     // Opening the workspace without the chat beats not opening it.

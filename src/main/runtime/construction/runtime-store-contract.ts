@@ -264,6 +264,8 @@ export type RuntimeStore = {
     checkAgentCliUpdates?: GlobalSettings['checkAgentCliUpdates']
     agentCliUpdateMode?: GlobalSettings['agentCliUpdateMode']
     agentCliAutoUpdateDefault?: GlobalSettings['agentCliAutoUpdateDefault']
+    /** Main-owned: which settings settings.json decides and which changes it still lacks. */
+    settingsFileState?: GlobalSettings['settingsFileState']
   }
   // Unknown return lets mocks return void; runtime reads persisted settings on next access, never this return.
   updateSettings?: (

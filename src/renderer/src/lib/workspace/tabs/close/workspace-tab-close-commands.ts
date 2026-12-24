@@ -51,7 +51,7 @@ export function createWorkspaceTabCloseCommands({
     const whenEmptied = opts?.whenEmptied ?? null
     if (item.contentType === 'agent-session') {
       const close = () => {
-        if (useAppStore.getState().closeUnifiedTab(item.id)) {
+        if (useAppStore.getState().closeUnifiedTab(item.id, { recordClose: 'user' })) {
           whenEmptied?.()
         }
       }

@@ -22,9 +22,11 @@ export function cleanBotWorkText(text: string): string {
     .slice(0, 120)
 }
 
-export function botWorkTurnNote({ row, worker, workspace }: BotWorkCheck): string {
-  const send = (dispatchId: string) =>
-    `\`${BOT_MIO_CLI} orchestration send --to dispatch:${dispatchId}\``
+export function botWorkTurnNote(
+  { row, worker, workspace }: BotWorkCheck,
+  cli: string = BOT_MIO_CLI
+): string {
+  const send = (dispatchId: string) => `\`${cli} orchestration send --to dispatch:${dispatchId}\``
   if (!worker) {
     return `[Mio: this conversation's code work belongs to worker dispatch:${row.dispatchId}, whose state can't be read now. Send follow-ups on this work to it with ${send(row.dispatchId)}; a new, unrelated request may start a new worker.]`
   }
@@ -34,7 +36,7 @@ export function botWorkTurnNote({ row, worker, workspace }: BotWorkCheck): strin
   if (worker.host !== 'local' && !sessionWorkerIsRunning(worker)) {
     // A paired server refuses `send` to a finished worker.
     const worktree = worker.worktreeId ? ` --worktree id:${worker.worktreeId}` : ''
-    return `[Mio: this conversation's code work belongs to ${who}. Its server takes no follow-ups for it, so start a new worker in its workspace: \`${BOT_MIO_CLI} orchestration worker-start --on "${cleanBotWorkText(worker.hostName ?? worker.host)}"${worktree} --spec "..."\`.]`
+    return `[Mio: this conversation's code work belongs to ${who}. Its server takes no follow-ups for it, so start a new worker in its workspace: \`${cli} orchestration worker-start --on "${cleanBotWorkText(worker.hostName ?? worker.host)}"${worktree} --spec "..."\`.]`
   }
   return `[Mio: this conversation's code work belongs to ${who}. Send follow-ups on this work to it with ${send(worker.dispatchId)}; a new, unrelated request may start a new worker.]`
 }

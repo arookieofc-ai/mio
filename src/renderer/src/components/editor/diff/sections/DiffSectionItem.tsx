@@ -14,6 +14,7 @@ import {
   installEditorSaveShortcut,
   installMonacoEditorFindShortcut
 } from '../../commands/editor-shortcuts'
+import { isDiffSectionEditable } from './diff-section-types'
 import { DiffSectionBody } from './DiffSectionBody'
 import { useDiffSectionLayoutMetrics } from './useDiffSectionLayoutMetrics'
 import { getLiveDiffSectionRenderLimit } from './diff-section-live-render-limit'
@@ -79,7 +80,7 @@ export function DiffSectionItem({
     [allDiffComments, section.path]
   )
   const language = detectLanguage(section.path)
-  const isEditable = section.area === 'unstaged'
+  const isEditable = isDiffSectionEditable(section)
   const modelPathBase = useMemo(
     () =>
       `diff-section:${encodeURIComponent(worktreeId ?? 'review')}:${encodeURIComponent(section.key)}:${section.contentGeneration ?? 0}`,
@@ -369,6 +370,7 @@ export function DiffSectionItem({
         )}
       {!section.collapsed && (
         <DiffSectionBody
+          key={String(isEditable)}
           section={section}
           index={index}
           sectionBodyHeight={sectionBodyHeight}

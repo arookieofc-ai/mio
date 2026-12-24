@@ -14,6 +14,8 @@ import { MobileHomeTabEmpty } from './tabs/MobileHomeTabEmpty'
 export function MobileHomeEmptyState(props: {
   contentMaxWidth: number
   isWideLayout: boolean
+  /** The saved computers were read, so there really are none. */
+  hostsRead: boolean
   onScanCode: () => void
   onPasteCode: (code: string) => void
 }) {

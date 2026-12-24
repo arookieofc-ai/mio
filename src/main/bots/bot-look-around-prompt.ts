@@ -40,8 +40,9 @@ export const LOOK_AROUND_PROMPT_OPENING = 'Look around: find what is waiting on 
 export function lookAroundPrompt(input: {
   focus: string
   history: ReturnType<typeof lookHistory>
+  cliCommand?: string
 }): string {
-  const cli = BOT_MIO_CLI
+  const cli = input.cliCommand ?? BOT_MIO_CLI
   return [
     `${LOOK_AROUND_PROMPT_OPENING} and suggest up to ${SUGGESTION_LIMITS.perRun} next steps for their Suggestions list.`,
     '',

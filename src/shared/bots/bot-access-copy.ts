@@ -3,6 +3,9 @@
 export const BOT_ACCESS_COPY = {
   titleOne: 'Give {{person}} access to {{name}}?',
   titleMany: 'Give {{count}} people access to {{name}}?',
+  titleManyGroups: 'Give {{count}} groups access to {{name}}?',
+  titleManyRoles: 'Give {{count}} roles access to {{name}}?',
+  titleMixed: 'Give access to {{name}}?',
   place: '{{connector}} ({{workspace}})',
   // The desktop confirm: one warning line, then up to four one-line rows of what they reach.
   confirmWarning: 'They’ll act as you on {{computer}}.',
@@ -13,11 +16,21 @@ export const BOT_ACCESS_COPY = {
   confirmMaySkipApprovals: 'May act without asking first',
   confirmApproveOne: '{{person}} can approve its prompts',
   confirmApproveMany: 'They can approve its prompts',
+  confirmApproveOwnerOnly: 'Only you can approve its prompts',
+  confirmApproveOnlyOne: 'Only you and {{person}} can approve its prompts',
+  confirmApproveOnlyInvited: 'Only you and invited people can approve its prompts',
   confirmGoogle: 'Use your Google account',
   confirmGitHub: 'Comment and push on GitHub as you',
   confirmLinear: 'Update Linear issues as you',
   confirmLark: 'Anyone you add in {{name}}’s Feishu/Lark app can ask it there.',
   confirmTelegram: 'Anyone you add on Telegram can ask {{name}} there.',
+  // The phone's confirm, which words the grant in full; the desktop shows the lines above.
+  confirmRoleScope:
+    'Anyone with {{roles}} in {{server}} — including people added later — can ask {{name}}.',
+  confirmGroupScopeOne:
+    'Everyone in {{groups}} can ask by @mentioning {{name}} in that group, not in DMs.',
+  confirmGroupScopeMany:
+    'Everyone in {{groups}} can ask by @mentioning {{name}} in those groups, not in DMs.',
   // The phone's confirm, which words the grant in full; the desktop shows the lines above.
   descriptionOne:
     '{{person}} will be able to ask {{name}} from {{place}} and, through it, work on {{computer}} as you: run commands, open and change files, use your connected accounts, and approve its requests.',

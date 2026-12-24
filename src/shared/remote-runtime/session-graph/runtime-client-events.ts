@@ -17,6 +17,7 @@ import type { SidebarInputsChangedEvent } from '../../sidebar-list/feed/sidebar-
 import type { BrowserClientHostRequestEvent } from '../../browser/client-hosting/browser-client-host-request-protocol'
 import type { WorkspaceCleanupRunFinishedEvent } from '../../workspace-cleanup/workspace-cleanup-run'
 import type { AgentHookNotice } from '../../agent-hook-listener/configuration/agent-hook-notice'
+import type { SettingsFileStatus } from '../../settings/settings-file/settings-file-types'
 
 export type RuntimeClientEvent =
   | {
@@ -32,6 +33,8 @@ export type RuntimeClientEvent =
   | { type: 'gitStatusChanged'; repoId: string; worktreeIds?: string[] }
   /** Top-level settings whose values changed; a phone re-reads only the settings it shows. */
   | { type: 'settingsChanged'; keys: string[] }
+  /** This desktop's settings.json row; only the local desktop subscribes, so paired clients never see it. */
+  | { type: 'settingsFileStatusChanged'; status: SettingsFileStatus }
   /** A managed agent hook write settled; open Settings rows re-read the disk. Data-free on purpose. */
   | { type: 'agentHooksChanged' }
   /** The CLI hooks notice; `ptyId` scopes a first-launch notice to the window showing that terminal. */

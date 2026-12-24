@@ -30,6 +30,7 @@ import {
 } from './setup-hook-env-vars'
 import { ignoreFolderSetupRunners, newFolderSetupRunnerPath } from './folder-setup-runner-files'
 import { isFolderRepo } from '../../shared/repository/repo-kind'
+import { devcontainerSetup } from './devcontainer-setup'
 import { buildPosixRunnerScript, buildWindowsRunnerScript } from './setup-runner-script-text'
 
 import type { WorkspaceHookOwner } from '../../shared/workspace-setup/hooks/workspace-hook-owner'
@@ -125,15 +126,16 @@ async function createWorktreeRunnerScript(args: {
 
   // Write through the drive path when WSL refuses its drive mounts over UNC; launch keeps the UNC spelling.
   const runnerFsPath = windowsFsPath(runnerScriptPath)
+  const steps = devcontainerSetup(repo, script)
   await mkdir(dirname(runnerFsPath), { recursive: true })
   if (isFolderRepo(repo)) {
     await ignoreFolderSetupRunners(dirname(dirname(runnerFsPath)))
   }
 
   if (runnerShell.family === 'cmd') {
-    await writeFile(runnerFsPath, buildWindowsRunnerScript(script), 'utf-8')
+    await writeFile(runnerFsPath, buildWindowsRunnerScript(script, true, steps), 'utf-8')
   } else {
-    await writeFile(runnerFsPath, buildPosixRunnerScript(script), 'utf-8')
+    await writeFile(runnerFsPath, buildPosixRunnerScript(script, steps), 'utf-8')
     if (!nativeWindowsWorktree) {
       await chmod(runnerFsPath, 0o755)
     }

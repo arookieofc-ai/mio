@@ -1,3 +1,4 @@
+import { isMioCliPath, MIO_CLI_SHELL_LAUNCHER } from '../../cli/mio-cli-display-command'
 // Whether a tool call may have changed something outside the chat: a write, edit, send, spawn or a
 // shell command not known to only read. Unknown tools and commands count as acting, so a person
 // is told to check rather than left to assume nothing happened.
@@ -223,7 +224,7 @@ function unwrapShell(command: string): string {
 /** Whether every command in a shell line only reads. Anything this can't read plainly acts. */
 export function shellCommandOnlyReads(command: string): boolean {
   const line = unwrapShell(command)
-    .replaceAll('"${MIO_CLI_COMMAND:-mio}"', 'mio')
+    .replaceAll(MIO_CLI_SHELL_LAUNCHER, 'mio')
     .replace(/\s2>&1(?=\s|$)/g, ' ')
     .replace(/\s2?>\s*\/dev\/null(?=\s|$)/g, ' ')
   // Redirection, substitution, background jobs and here-docs can write or run anything.
@@ -236,10 +237,11 @@ export function shellCommandOnlyReads(command: string): boolean {
     if (parsed === null || parsed.words.length === 0) {
       return parsed !== null
     }
-    const [program, ...args] = parsed.words
-    const reads = program !== undefined && Object.hasOwn(READ_PROGRAMS, program)
+    const [word = '', ...args] = parsed.words
+    const program = isMioCliPath(word) ? 'mio' : word
+    const reads = Object.hasOwn(READ_PROGRAMS, program)
     // A glob can expand to a file named like a writing flag (`-delete`, `-i`), which the checks never see.
-    return reads && (!parsed.globbed || GLOB_SAFE.has(program!)) && READ_PROGRAMS[program!]!(args)
+    return reads && (!parsed.globbed || GLOB_SAFE.has(program)) && READ_PROGRAMS[program]!(args)
   })
 }
 

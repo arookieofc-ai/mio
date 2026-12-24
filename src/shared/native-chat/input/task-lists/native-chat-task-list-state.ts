@@ -1,3 +1,4 @@
+import { removedTaskListPlanId } from './native-chat-task-list-frames'
 import {
   callsTaskList,
   normalizeNativeChatTaskList,
@@ -40,13 +41,19 @@ function latestSnapshot(message: NativeChatMessage): NativeChatTaskList | null {
 export function nativeChatDockedTaskList(
   messages: readonly NativeChatMessage[]
 ): NativeChatTaskList | null {
+  const removed = new Set<string>()
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index]
+    const removedId = removedTaskListPlanId(message)
+    if (removedId) {
+      removed.add(removedId)
+      continue
+    }
     if (message.role !== 'assistant' || !message.blocks.some(callsTaskList)) {
       continue
     }
     const list = latestSnapshot(message)
-    if (list) {
+    if (list && (!list.planId || !removed.has(list.planId))) {
       return list.tasks.length > 0 ? list : null
     }
   }

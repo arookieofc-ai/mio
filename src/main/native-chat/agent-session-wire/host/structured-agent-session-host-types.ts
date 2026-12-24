@@ -151,6 +151,7 @@ export type StructuredAgentSessionEndedChild = StructuredAgentSessionProviderChi
 
 /** Conversation state outlives its provider children. */
 export type StructuredAgentSessionHostSession = {
+  lastPlanWrite?: JournalWriterCommit['planWrite']
   workChanged?: () => void
   activityRead?: Promise<void>
   switchCommand?: {

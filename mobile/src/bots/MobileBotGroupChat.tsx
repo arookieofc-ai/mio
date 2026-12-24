@@ -16,6 +16,7 @@ import { useHostProfile } from '../host-catalog/use-host-profile'
 import { useHostDisplay } from '../host-descriptors/use-host-display'
 import { useSettledMobileNativeChatInputLock } from '../session/native-chat/composer/field/use-mobile-native-chat-input-lease'
 import { mobileNativeChatHostOutage } from '../session/native-chat/status/mobile-native-chat-host-outage'
+import { hostBotsKey } from './host-bots-read'
 import { MobileBotGroupRoom } from './MobileBotGroupRoom'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { keptHomeComputers, subscribeKeptHomeComputers } from '../home/bots/kept-home-computers'
@@ -67,7 +68,9 @@ export function MobileBotGroupChat() {
     () =>
       keptHomeComputers()
         .get(params.hostId)
-        ?.kept?.groups.find((group) => group.id === params.groupId)?.name
+        ?.kept?.groupsByKey[hostBotsKey(params.hostId)]?.find(
+          (group) => group.id === params.groupId
+        )?.name
   )
   if (roomClient) {
     return (

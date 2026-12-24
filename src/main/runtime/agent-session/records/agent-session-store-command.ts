@@ -3,7 +3,7 @@ import type {
   AgentSessionOperationClaim,
   AgentSessionOperationDecision
 } from '../../../../shared/agent-session/lifecycle/operations/agent-session-operation-ledger'
-import { newChatPermissionMode } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { configuredChatPermissionMode } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import {
   commitAgentSessionReservation,
@@ -254,9 +254,10 @@ export function applyAgentSessionStoreCommand(
         const { permissionMode: saved, ...options } = record.options ?? {}
         const permissionMode =
           saved ??
-          newChatPermissionMode(
+          configuredChatPermissionMode(
             record.provider,
-            command.fullAccess.get(record.provider) ? 'full-access' : 'ask'
+            command.fullAccess.get(record.provider) ? 'full-access' : 'ask',
+            null
           )
         if (permissionMode) {
           state.records.set(id, {

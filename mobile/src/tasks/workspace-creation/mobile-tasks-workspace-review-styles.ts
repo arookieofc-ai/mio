@@ -1,13 +1,5 @@
 import { themedStyleSheet } from '../../theme/themed-styles'
-import { radii, spacing, typography, type MobilePalette } from '../../theme/mobile-theme'
-
-const taskDetailCard = (colors: MobilePalette) => ({
-  borderWidth: 1,
-  borderColor: colors.borderSubtle,
-  borderRadius: radii.surface,
-  padding: spacing.sm,
-  gap: spacing.xs
-})
+import { radii, spacing, typography } from '../../theme/mobile-theme'
 
 export const mobileTasksWorkspaceReviewStylesSheet = themedStyleSheet((colors) => ({
   workspaceCreateForm: {
@@ -125,7 +117,13 @@ export const mobileTasksWorkspaceReviewStylesSheet = themedStyleSheet((colors) =
     fontSize: 11,
     color: colors.textSecondary
   },
-  projectFieldCard: taskDetailCard(colors),
+  projectFieldCard: {
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: radii.surface,
+    padding: spacing.sm,
+    gap: spacing.xs
+  },
   projectFieldName: {
     flex: 1,
     minWidth: 0,
@@ -158,7 +156,13 @@ export const mobileTasksWorkspaceReviewStylesSheet = themedStyleSheet((colors) =
     gap: spacing.sm,
     paddingVertical: 2
   },
-  fileCard: taskDetailCard(colors),
+  fileCard: {
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: radii.surface,
+    padding: spacing.sm,
+    gap: spacing.xs
+  },
   pipelineStatusChip: {
     flexShrink: 0,
     borderWidth: 1,

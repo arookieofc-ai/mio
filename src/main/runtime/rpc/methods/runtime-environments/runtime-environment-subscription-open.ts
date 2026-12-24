@@ -2,7 +2,6 @@ import {
   getPreferredPairedRuntimeConnection,
   isReversePeerRuntimeEnvironment
 } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
-import { resolveEnvironment } from '../../../../../shared/remote-runtime/host-store/runtime-environment-store'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import type { RemoteRuntimeTransportSubscription } from '../../../../../shared/remote-runtime/requests/remote-runtime-subscription-contract'
 import { subscribeRemoteRuntimeTransport } from '../../../../../shared/remote-runtime/requests/remote-runtime-subscription-transport'
@@ -12,7 +11,7 @@ import {
   isRuntimeEnvironmentManuallyDisconnected,
   runtimeEnvironmentManualDisconnectReason
 } from '../../../../ipc/runtime-environments/connectivity/runtime-environment-manual-disconnect'
-import { runtimeEnvironmentRevisionFailure } from '../../../../ipc/runtime-environments/requests/runtime-environment-revision-guard'
+import { resolveRequestedWslHost } from '../../../../ipc/runtime-environments/requests/runtime-environment-requested-wsl-host'
 import { getProfileUserDataPath } from '../../../../mio-profiles/profile-storage-paths'
 import type { RpcContext } from '../../core'
 import { reversePeerConnectionRegistry } from '../../full-duplex/reverse-peer-registry'
@@ -27,33 +26,14 @@ export async function handleRuntimeEnvironmentSubscribe(
     params?: unknown
     timeoutMs?: number
     expectedEnvironmentPairingRevision?: number
+    expectedEnvironmentRuntimeId?: string
     background?: boolean
+    wake?: boolean
+    personAsked?: boolean
   },
   ctx: RpcContext,
   emit: (event: RuntimeEnvironmentsSubscribeEvent) => void
 ): Promise<void> {
-  const environment = await resolveEnvironment(getProfileUserDataPath(), params.selector)
-  const revisionFailure = runtimeEnvironmentRevisionFailure(
-    environment,
-    params.expectedEnvironmentPairingRevision,
-    params.method
-  )
-  if (revisionFailure) {
-    emit({ kind: 'response', response: revisionFailure })
-    emit({ kind: 'close' })
-    return
-  }
-  if (isRuntimeEnvironmentManuallyDisconnected(environment.id)) {
-    emit({
-      kind: 'error',
-      error: {
-        code: 'runtime_manually_disconnected',
-        message: runtimeEnvironmentManualDisconnectReason(environment.id)
-      }
-    })
-    emit({ kind: 'close' })
-    return
-  }
   const abortController = new AbortController()
   let upstream: RemoteRuntimeTransportSubscription | null = null
   let unregisterBinary: (() => void) | null = null
@@ -80,6 +60,38 @@ export async function handleRuntimeEnvironmentSubscribe(
     }
   }
   try {
+    const { environment, failure: revisionFailure } = await resolveRequestedWslHost(
+      getProfileUserDataPath(),
+      params.selector,
+      params.method,
+      params,
+      abortController.signal
+    )
+    if (stream.isClosed()) {
+      return
+    }
+    if (revisionFailure) {
+      emitEvent({
+        kind: 'response',
+        response: revisionFailure
+      })
+      emitEvent({ kind: 'close' })
+      stream.close()
+      return
+    }
+    if (isRuntimeEnvironmentManuallyDisconnected(environment.id)) {
+      emitEvent({
+        kind: 'error',
+        error: {
+          code: 'runtime_manually_disconnected',
+          message: runtimeEnvironmentManualDisconnectReason(environment.id)
+        }
+      })
+      emitEvent({ kind: 'close' })
+      stream.close()
+      return
+    }
+
     const callbacks = {
       onResponse: (response: RuntimeRpcResponse<unknown>) =>
         emitEvent({ kind: 'response', response }),
@@ -112,6 +124,7 @@ export async function handleRuntimeEnvironmentSubscribe(
           }
         })
         emitEvent({ kind: 'close' })
+        stream.close()
         return
       }
       opened = await session.subscribe(

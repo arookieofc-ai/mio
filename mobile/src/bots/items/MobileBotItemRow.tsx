@@ -116,7 +116,7 @@ export function MobileBotItemRow({
 }
 
 /** What a Needs you item asks: its one question, or how many when it asks several. */
-function itemQuestionLine(item: BotItem, t: Translate): string | undefined {
+export function itemQuestionLine(item: BotItem, t: Translate): string | undefined {
   const decisions = item.question?.decisions ?? []
   if (decisions.length > 1) {
     return t('bots.needs.questions', '{{count}} questions', { count: decisions.length })

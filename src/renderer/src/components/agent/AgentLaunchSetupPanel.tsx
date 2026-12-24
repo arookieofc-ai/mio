@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
+import { useAgentLaunchShortcuts } from './use-agent-launch-shortcuts'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { NativeChatSessionOptionRows } from '../native-chat/session/options/controls/NativeChatSessionOptionRows'
 import { AgentLaunchSetupFooter, type AgentLaunchSetupFooterHandle } from './AgentLaunchSetupFooter'
@@ -86,6 +86,7 @@ export function AgentLaunchSetupPanel({
   children
 }: AgentLaunchSetupPanelProps) {
   const t = useTranslate()
+  const shortcuts = useAgentLaunchShortcuts(mode === 'launch')
   const footer = useRef<AgentLaunchSetupFooterHandle>(null)
   // Why: cmdk runs a row's onSelect for both Enter and a click; only Enter also closes.
   const enterPick = useRef(false)
@@ -198,7 +199,7 @@ export function AgentLaunchSetupPanel({
       className="flex min-h-0 w-full flex-col"
       data-agent-launch-setup=""
       onKeyDownCapture={(event) => {
-        if (isScreenSubmitShortcut(event)) {
+        if (shortcuts.isAlternate(event)) {
           event.preventDefault()
           event.stopPropagation()
           const alternate = entry.surfaces.find((surface) => surface !== entry.defaultSurface)

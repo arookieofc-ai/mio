@@ -3,7 +3,11 @@ import type { AgentHookInstallStatus } from '../../shared/agent-hook-listener/co
 import type { HookDefinition } from '../agent-hooks/installation/configuration/hook-config-schema'
 import { buildInstalledManagedHookEvents } from '../agent-hooks/installation/configuration/managed-hooks-json-events'
 import { installRemoteJsonHooks } from '../agent-hooks/installation/remote/remote-json-hook-install'
-import { COPILOT_EVENTS, getPosixManagedCommand } from './copilot-managed-hook-definitions'
+import {
+  COPILOT_CONFIG_KEYS,
+  COPILOT_EVENT_BY_CONFIG_KEY,
+  getPosixManagedCommand
+} from './copilot-managed-hook-definitions'
 import { getManagedScript } from './copilot-managed-script'
 
 function getRemoteManagedHookDefinition(command: string): HookDefinition {
@@ -26,8 +30,9 @@ export async function installCopilotHooksRemote(
     configure: (config) => {
       const nextHooks = buildInstalledManagedHookEvents(
         config,
-        COPILOT_EVENTS,
-        (eventName) => getPosixManagedCommand(remoteScriptPath, eventName),
+        COPILOT_CONFIG_KEYS,
+        (configKey) =>
+          getPosixManagedCommand(remoteScriptPath, COPILOT_EVENT_BY_CONFIG_KEY[configKey]),
         'copilot-hook.sh',
         (command) => getRemoteManagedHookDefinition(command)
       )

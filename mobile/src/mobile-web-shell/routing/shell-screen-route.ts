@@ -8,7 +8,7 @@ export function shellScreenRoute(route: BridgeInitRoute): BridgeInitRoute | null
 
 export function workspaceShellScreenRoute(
   hostId: string,
-  screen: 'agent-history' | 'files' | 'review' | 'session' | 'source-control',
+  screen: 'agent-history' | 'files' | 'items' | 'review' | 'session' | 'source-control',
   worktreeId: string,
   params: NonNullable<BridgeInitRoute['params']>
 ): BridgeInitRoute | null {

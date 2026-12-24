@@ -1,3 +1,5 @@
+import type { GitDiffResult } from '../../../../../shared/git/diff/git-diff-compare-types'
+import { fromRemoteGitDiffReply } from '../../../../../shared/git/diff/git-diff-symlink-reply'
 import type {
   BulkDiscardReply,
   DiscardStagedReceipt
@@ -140,14 +142,14 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
       wakeWslDistro
     }) => {
       const file = await resolveRuntimeFilePath(filePath, worktreePath)
-      return callRuntimeResult('git.diff', {
+      return callRuntimeResult<GitDiffResult>('git.diff', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id),
         filePath: file.relativePath,
         staged,
         compareAgainstHead,
         ...(oldPath ? { oldPath } : {}),
         ...(wakeWslDistro ? { wakeWslDistro: true } : {})
-      })
+      }).then(fromRemoteGitDiffReply)
     },
     branchCompare: async ({ worktreePath, baseRef, admissionTier }) => {
       const worktree = await resolveRuntimeWorktreeByPath(worktreePath)

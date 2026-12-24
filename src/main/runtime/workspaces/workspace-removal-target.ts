@@ -99,6 +99,7 @@ export abstract class MioRuntimeWithResolveWorktreeRemovalTarget extends Runtime
     }
     const hostId = parseExecutionHostId(options.hostId)?.id
     const allowUnverifiedPtyStop = options.allowUnverifiedPtyStop === true
+    const force = options.force === true
     return retryFailedRemovalUnlessRegistered(
       target.id,
       target.path,
@@ -111,12 +112,14 @@ export abstract class MioRuntimeWithResolveWorktreeRemovalTarget extends Runtime
           (record) =>
             interruptedLocalWorktreeRemovalJob(record, {
               ...this.localRemovalJobHost(store),
+              // Only an explicit retry confirmation may discard submodule work.
+              discardSubmoduleWork: force && options.discardSubmoduleWork === true,
               stopPtys: () =>
                 this.stopPtysForDestructiveWorktreeRemoval(record.worktreeId, {
                   allowUnverifiedStop: allowUnverifiedPtyStop
                 })
             }),
-          options.force === true,
+          force,
           options.deleteBranch
         )
     )

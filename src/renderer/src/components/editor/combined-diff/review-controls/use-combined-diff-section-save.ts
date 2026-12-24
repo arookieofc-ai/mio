@@ -5,7 +5,7 @@ import type { editor as monacoEditor } from 'monaco-editor'
 import { useAppStore } from '@/store'
 import { joinGitFilePath } from '@/lib/path'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
-import type { DiffSection } from '../../diff/sections/diff-section-types'
+import { isDiffSectionEditable, type DiffSection } from '../../diff/sections/diff-section-types'
 import { getLargeDiffRenderLimit } from '../../../../../../shared/source-control/diff/large-diff-render-limit'
 import {
   getStoredTextDiffContent,
@@ -41,7 +41,7 @@ export function useCombinedDiffSectionSave({
       // Why by key: rows can be rebuilt while a save waits; a gone section is not saved.
       const index = sectionsRef.current.findIndex((s) => s.key === sectionKey)
       const section = sectionsRef.current[index]
-      if (!section || section.operation !== operation) {
+      if (!section || section.operation !== operation || !isDiffSectionEditable(section)) {
         return undefined
       }
       const modifiedEditor = modifiedEditorsRef.current.get(index)

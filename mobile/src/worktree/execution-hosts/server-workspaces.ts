@@ -56,28 +56,39 @@ function serverRowSchema(hostId: ExecutionHostId) {
 }
 
 // A desktop without server-row deltas gets only the host id: its params are strict.
-function serverCatalogRequest(hostId: ExecutionHostId, deltas: boolean): WorktreeCatalogRequest {
-  return async (client, snapshot) => {
+type ServerRowSnapshot = {
+  catalog: WorktreeCatalogSnapshotClient
+  isTooLarge: () => boolean
+}
+
+function createServerRowSnapshot(hostId: ExecutionHostId, deltas: boolean): ServerRowSnapshot {
+  let tooLarge = false
+  const request: WorktreeCatalogRequest = async (client, snapshot) => {
     const reply = deltas
       ? relayHostWorktreeSnapshotRead.interpret(
           await relayHostWorktreeSnapshotRead.request(client, { hostId, ...snapshot })
         )
       : relayHostWorktreesRead.interpret(await relayHostWorktreesRead.request(client, { hostId }))
+    if (reply.accepted) {
+      tooLarge = reply.value.tooLarge === true
+    }
     return reply.accepted
       ? { accepted: true, value: reply.value }
       : { accepted: false, code: 'request_failed' }
   }
+  return { catalog: new WorktreeCatalogSnapshotClient(request), isTooLarge: () => tooLarge }
 }
 
 /** Per-server catalog snapshots; row deltas only when the desktop advertises them. */
 export class ServerRowSnapshots {
   // Per client, so a slow read on a replaced client can never take a snapshot back from the new one.
-  private readonly byClient = new WeakMap<
-    RpcClient,
-    Map<ExecutionHostId, WorktreeCatalogSnapshotClient>
-  >()
+  private readonly byClient = new WeakMap<RpcClient, Map<ExecutionHostId, ServerRowSnapshot>>()
 
   constructor(readonly deltas: boolean) {}
+
+  isTooLarge(client: RpcClient, hostId: ExecutionHostId): boolean {
+    return this.byClient.get(client)?.get(hostId)?.isTooLarge() ?? false
+  }
 
   async read(client: RpcClient, hosts: readonly MobileRelayHost[]): Promise<(Worktree[] | null)[]> {
     this.retain(client, hosts)
@@ -113,7 +124,7 @@ export class ServerRowSnapshots {
     }
   }
 
-  private hostsOf(client: RpcClient): Map<ExecutionHostId, WorktreeCatalogSnapshotClient> {
+  private hostsOf(client: RpcClient): Map<ExecutionHostId, ServerRowSnapshot> {
     let byHost = this.byClient.get(client)
     if (!byHost) {
       byHost = new Map()
@@ -124,16 +135,16 @@ export class ServerRowSnapshots {
 
   private async readHost(
     client: RpcClient,
-    byHost: Map<ExecutionHostId, WorktreeCatalogSnapshotClient>,
+    byHost: Map<ExecutionHostId, ServerRowSnapshot>,
     hostId: ExecutionHostId
   ): Promise<Worktree[] | null> {
     let snapshots = byHost.get(hostId)
     if (!snapshots) {
-      snapshots = new WorktreeCatalogSnapshotClient(serverCatalogRequest(hostId, this.deltas))
+      snapshots = createServerRowSnapshot(hostId, this.deltas)
       byHost.set(hostId, snapshots)
     }
     try {
-      const rows = await snapshots.read(client, hostId)
+      const rows = await snapshots.catalog.read(client, hostId)
       const schema = serverRowSchema(hostId)
       return (
         rows?.flatMap((row) => {

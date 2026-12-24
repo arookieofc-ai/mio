@@ -75,6 +75,16 @@ export function createForceDeletePreservedBranch(
       if (!target) {
         throw new Error(ambiguousWorkspaceOwnerMessage(get(), worktreeId))
       }
+      const proof = retainedTarget?.proof
+      const assertPairing = () => {
+        if (proof && !proof.samePairing()) {
+          throw new PreservedBranchRendererRefusal(
+            'cleanup_not_pending',
+            notPendingMessage(branchName)
+          )
+        }
+      }
+      assertPairing()
       const parsedCleanupHost = parseExecutionHostId(cleanupHostId)
       const effectiveHostId =
         target.kind === 'environment' &&
@@ -94,7 +104,12 @@ export function createForceDeletePreservedBranch(
               target,
               'worktree.forceDeleteBranch',
               { worktree: toRuntimeWorktreeSelector(worktreeId), ...branch },
-              { timeoutMs: 15_000 }
+              {
+                timeoutMs: 15_000,
+                beforeSend: assertPairing,
+                expectedEnvironmentRuntimeId: proof?.runtimeId,
+                expectedEnvironmentPairingRevision: proof?.revision()
+              }
             )
       preservedBranchRuntimeTargetByCleanupKey.delete(
         retainedTarget ? preservedBranchCleanupKey(retainedTarget.cleanup) : requestedCleanupKey

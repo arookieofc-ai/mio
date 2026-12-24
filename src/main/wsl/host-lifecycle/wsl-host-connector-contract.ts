@@ -1,3 +1,4 @@
+import type { WslRunningDistrosRead } from '../discovery/wsl-background-distro-gate'
 /** What the WSL host service drives (the C3 holder, C5 connections and C6 liveness, or an e2e fake), and its dependencies. */
 import type { WslStoppedDistroRecheck } from './wsl-stopped-distro-recheck'
 import type {
@@ -34,6 +35,7 @@ export type WslHostConnector = {
   /** The same check, telling a confirmed-stopped distro from an unconfirmed one. */
   reachability(distro: string, environmentId: string): Promise<WslHostReachability>
   /** Liveness is deciding whether the distro stopped; its running list may be stale. */
+  isConnecting?(distro: string): boolean
   isSettling(distro: string): boolean
   disconnect(distro: string): Promise<void>
   /** Ends the host's terminals, miod and its terminal daemon; never boots a stopped distro. */
@@ -60,7 +62,9 @@ export type WslHostServiceDependencies = {
   ready: (environmentId: string, distro: string) => void
   removed: (environmentId: string) => Promise<void> | void
   /** Test seam; production runs the task once a running list confirms the distro runs again. */
-  deferUntilRunning?: (distro: string, key: string, task: () => unknown) => void
+  deferUntilRunning?: (distro: string, key: string, task: () => unknown) => (() => void) | void
+  readRunningDistros?: () => Promise<WslRunningDistrosRead>
+  readDistroId?: (distro: string) => Promise<string | null>
   /** Test seam: the throttled fresh running-list read a user's call takes after a cached stop. */
   recheckStoppedDistros?: WslStoppedDistroRecheck
 }

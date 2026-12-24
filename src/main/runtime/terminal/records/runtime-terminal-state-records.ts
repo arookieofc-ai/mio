@@ -6,7 +6,7 @@ import type {
 } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { PtyIncarnationId } from '../../../../shared/terminal/pty/lifecycle/pty-incarnation'
 import type { RuntimeSyncedLeaf } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import type { RuntimeTerminalRowMetadata } from '../../../../shared/terminal/runtime/runtime-terminal-contracts'
+import type { RuntimeTerminalProjection } from '../../../../shared/terminal/runtime/runtime-terminal-contracts'
 import type { TerminalOscLinkRange } from '../../../../shared/terminal/links/terminal-osc-link-ranges'
 import type { TerminalBufferSnapshot } from '../../../../shared/terminal/replay/terminal-buffer-snapshot'
 import type { TerminalSideEffectFact } from '../../../../shared/terminal/output/terminal-side-effect-facts'
@@ -213,10 +213,7 @@ export type RuntimeHeadlessTerminal = {
   }
 }
 
-export type RuntimeVisibleTerminalState = {
-  lines: string[]
-  tailRows?: RuntimeTerminalRowMetadata[]
-  draft?: string
+export type RuntimeVisibleTerminalState = RuntimeTerminalProjection & {
   isAlternateScreen: boolean
   sequence: number
   generation: number

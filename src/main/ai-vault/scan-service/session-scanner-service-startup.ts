@@ -63,7 +63,7 @@ export function startScannerService(
     }
     // Both lanes and outstanding invalidations must observe the same replacement child.
     stopAiVaultServiceChild(child, false)
-    waiter.timer.refresh()
+    waiter.restartDeadline()
     attach(current)
   }
 
@@ -97,17 +97,28 @@ export function startScannerService(
   return waiter.promise
 }
 
+const READY_TIMER_LATE_MS = 1_000
+
 function createAiVaultServiceReadyWaiter(
   timeoutMs: number,
   onTimeout: () => void
-): AiVaultServiceReadyWaiter {
-  let resolve!: (child: ChildProcess) => void
-  let reject!: (error: Error) => void
-  const promise = new Promise<ChildProcess>((resolveReady, rejectReady) => {
-    resolve = resolveReady
-    reject = rejectReady
-  })
-  const timer = setTimeout(onTimeout, timeoutMs)
+): AiVaultServiceReadyWaiter & { restartDeadline: () => void } {
+  const { promise, resolve, reject } = Promise.withResolvers<ChildProcess>()
+  let armedAt = performance.now()
+
+  function restartDeadline(): void {
+    armedAt = performance.now()
+    timer.refresh()
+  }
+
+  const timer = setTimeout(() => {
+    // When main was blocked or asleep, the ready message may still be queued.
+    if (performance.now() - armedAt > timeoutMs + READY_TIMER_LATE_MS) {
+      restartDeadline()
+      return
+    }
+    onTimeout()
+  }, timeoutMs)
   timer.unref?.()
-  return { promise, resolve, reject, timer }
+  return { promise, resolve, reject, timer, restartDeadline }
 }

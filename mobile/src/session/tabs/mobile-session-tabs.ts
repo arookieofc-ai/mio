@@ -47,6 +47,7 @@ export type MobileSessionTab =
         Pick<
           RuntimeMobileSessionTerminalTab,
           | 'parentTabId'
+          | 'parentLayout'
           | 'leafId'
           | 'customTitle'
           | 'quickCommandLabel'

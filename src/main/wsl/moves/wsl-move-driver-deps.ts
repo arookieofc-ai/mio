@@ -168,11 +168,27 @@ export function wslMoveDriverDeps(args: {
       listWslMoveSleptSessionPanes(store.getWorkspaceSession(), workspaceIds, reported),
     ...(process.platform === 'win32' ? { shellCwds: readWslMovePaneShellCwds } : {}),
     quiesce: {
-      sleepWorkspaces: (workspaceIds) =>
-        pauseWorkspacesForProjectMove(runtime, args.events, workspaceIds, {
-          store,
-          hasLiveTerminal: (worktreeId) => runtime.listWslMoveLiveTerminals([worktreeId]).length > 0
-        }),
+      sleepWorkspaces: async (workspaceIds, pausedIds) => {
+        const slept = await pauseWorkspacesForProjectMove(
+          runtime,
+          args.events,
+          workspaceIds,
+          pausedIds,
+          {
+            store,
+            refreshTerminals: () => runtime.refreshWslMoveLiveTerminalsAfterSleep(),
+            hasLiveTerminal: (worktreeId) =>
+              runtime.listWslMoveLiveTerminals([worktreeId]).length > 0,
+            // A move's own exit proof still covers a skipped folder, so a missing one may pass.
+            exitCheckFollows: true,
+            stopChats: (worktreeId) => runtime.stopLocalWorkspaceChats(worktreeId)
+          }
+        )
+        if (slept.failedWorktreeIds.length > 0) {
+          console.warn('[wsl-move] Sleep left workspaces awake:', slept.failedWorktreeIds)
+        }
+        return slept
+      },
       livePtyIds: (workspaceIds) =>
         runtime.listWslMoveLiveTerminals(workspaceIds).map((terminal) => terminal.ptyId),
       captureRestoreHints: (panes, distro, mappedDrives) =>

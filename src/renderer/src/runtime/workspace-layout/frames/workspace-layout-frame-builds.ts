@@ -28,12 +28,32 @@ import type {
 import { loadWorkspaceLayoutWithoutReport } from '../../../../../shared/workspace-layout/persistence/workspace-layout-load'
 import { nameBasedLoadContext } from '../../../../../shared/workspace-layout/persistence/workspace-layout-minted-ids'
 import { withPendingTabFacts } from '../intents/layout-owner-pending-tab-facts'
+import { isTabPaneTreeHeld } from '../intents/layout-owner-pane-tree-holds'
+import { takeTabRowFields } from '../intents/layout-owner-pane-intents'
 
 /** What the window's own commands hold as drawn; see buildLayoutFrameStorePatch. */
 export type LayoutFrameBuildHolds = {
   keepsTerminalLayout: (tabId: string) => boolean
   newRowFields: (tabId: string) => Partial<TerminalTab> | null
   held: HeldDrawnTabs
+}
+
+/** The rows this window's own renames and moves wrote, and the holds the frame build applies. */
+export function frameBuildHolds(
+  held: LayoutFrameBuildHolds['held'],
+  rowFieldsTaken: Map<string, Partial<TerminalTab>>
+): LayoutFrameBuildHolds {
+  return {
+    keepsTerminalLayout: isTabPaneTreeHeld,
+    held,
+    newRowFields: (tabId) => {
+      const fields = takeTabRowFields(tabId)
+      if (fields) {
+        rowFieldsTaken.set(tabId, fields)
+      }
+      return fields
+    }
+  }
 }
 
 export type LayoutFrameBuildPatch = Partial<AppState>

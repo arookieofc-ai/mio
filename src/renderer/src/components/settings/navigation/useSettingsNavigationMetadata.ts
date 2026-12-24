@@ -1,4 +1,5 @@
 import { shallow } from 'zustand/shallow'
+import { isSettingsFileActive } from '../../../../../shared/settings/settings-file/settings-file-types'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useSupportedGroupHookSettings } from '../repository/hooks/use-supported-group-hook-settings'
 import type { ProjectGroupSettingsEntry } from '../repository/hooks/use-supported-group-hook-settings'
@@ -82,6 +83,7 @@ export function buildSettingsNavigationMetadata(
     showTerminalAttentionExperiment = false,
     isLinearConnected = false,
     mcpServersAvailable = false,
+    showSettingsFile = false,
     repos,
     bots = [],
     projectGroups,
@@ -105,6 +107,7 @@ export function buildSettingsNavigationMetadata(
     showTerminalAttentionExperiment?: boolean
     isLinearConnected?: boolean
     mcpServersAvailable?: boolean
+    showSettingsFile?: boolean
     projectGroups?: readonly ProjectGroupSettingsEntry[]
     repos: readonly Repo[]
     bots?: readonly Bot[]
@@ -150,6 +153,7 @@ export function buildSettingsNavigationMetadata(
     },
     isLinearConnected,
     mcpServersAvailable,
+    showSettingsFile,
     repos,
     bots,
     projectGroups,
@@ -198,6 +202,8 @@ export function useSettingsNavigationMetadata(
       ] as const
     }, shallow)
   const showWorkspaceCardLayout = !useAppStore(selectDrawsNewWorktreeCards)
+  // Only a desktop whose profile already uses settings.json has this row to show.
+  const showSettingsFile = isSettingsFileActive(settings?.settingsFileState)
   const floatingWorkspaceInSettings = isFloatingWorkspaceInSettings(settings)
   const floatingWorkspaceShortcutsActive = areFloatingWorkspaceShortcutsActive(settings)
   const typedChatPermissions = useChatSettingsOwnPermissions()
@@ -261,6 +267,7 @@ export function useSettingsNavigationMetadata(
               showTerminalAttentionExperiment: optInOnlyExperiments.terminalAttention,
               isLinearConnected,
               mcpServersAvailable,
+              showSettingsFile,
               repos,
               bots,
               projectGroups,
@@ -291,6 +298,7 @@ export function useSettingsNavigationMetadata(
       optInOnlyExperiments.terminalAttention,
       isLinearConnected,
       mcpServersAvailable,
+      showSettingsFile,
       repos,
       bots,
       projectGroups,

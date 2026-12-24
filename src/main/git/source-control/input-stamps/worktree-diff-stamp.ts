@@ -1,4 +1,5 @@
-import { readFile, stat } from 'node:fs/promises'
+import type { Stats } from 'node:fs'
+import { lstat, readFile, stat } from 'node:fs/promises'
 import * as path from 'node:path'
 import { resolveWorktreeHostPath } from '../../../../shared/git/metadata/git-metadata-path'
 import { joinWslUncGitPath } from '../../../../shared/file-access/wsl-paths'
@@ -97,11 +98,12 @@ async function readStamp(
       readFileStampComponent(path.join(hostWorktreePath, '.gitmodules')),
       ...(workingTreePaths.length > 0
         ? workingTreePaths.map((filePath) =>
-            readWorkingTreeComponent(
+            readStatsComponent(
               joinWslUncGitPath(
                 hostWorktreePath,
                 gitReportedPath(filePath, worktreePath, options)
-              ) ?? path.join(hostWorktreePath, filePath)
+              ) ?? path.join(hostWorktreePath, filePath),
+              lstat
             )
           )
         : [Promise.resolve(ABSENT)]),
@@ -201,9 +203,16 @@ export async function readFileStampComponent(filePath: string): Promise<StampCom
   }
 }
 
-async function readWorkingTreeComponent(filePath: string): Promise<StampComponent> {
+function readWorkingTreeComponent(filePath: string): Promise<StampComponent> {
+  return readStatsComponent(filePath, stat)
+}
+
+async function readStatsComponent(
+  filePath: string,
+  readStats: (path: string) => Promise<Stats>
+): Promise<StampComponent> {
   try {
-    const stats = await stat(filePath)
+    const stats = await readStats(filePath)
     // Inodes detect atomic replacement, but zero/unstable network-redirector values cannot improve the stamp.
     const inode = isUsableInode(stats.ino) ? String(stats.ino) : MISSING
     const mtimeMs = requireTimestampMs(stats.mtimeMs)

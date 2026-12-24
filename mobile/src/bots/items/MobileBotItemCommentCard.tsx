@@ -65,7 +65,7 @@ export function MobileBotItemCommentCard({
   onQuote?: (text: string) => void
 }) {
   const colors = useMobileColors()
-  const styles = useThemedStyles(stylesSheet)
+  const styles = useThemedStyles(botItemCommentCardStyles)
   const t = useMobileTranslation()
   const { event, replyTo, waiting } = entry
   const time = useMobileMessageTime()
@@ -160,7 +160,7 @@ const FLASH_STILL_MS = 1600
 
 /** The desktop's ring and tint, under the card's content. */
 function CommentFlash({ still, end }: { still: boolean; end: () => void }) {
-  const styles = useThemedStyles(stylesSheet)
+  const styles = useThemedStyles(botItemCommentCardStyles)
   const opacity = useRef(new Animated.Value(1)).current
   useEffect(() => {
     const run = still
@@ -180,7 +180,7 @@ function CommentFlash({ still, end }: { still: boolean; end: () => void }) {
 }
 
 // The Activity event line's grid (MobileBotItemActivity): its glyph column, gap and time.
-const stylesSheet = themedStyleSheet((colors) => ({
+export const botItemCommentCardStyles = themedStyleSheet((colors) => ({
   flash: {
     position: 'absolute',
     top: 0,

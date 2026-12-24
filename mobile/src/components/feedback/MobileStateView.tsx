@@ -214,11 +214,13 @@ export function MobileNoMatchState({
   message,
   onClear,
   clearLabel,
+  secondaryAction,
   bottomInset
 }: {
   message?: string
   onClear?: (() => void) | null
   clearLabel?: string
+  secondaryAction?: MobileStateAction | null
   bottomInset?: number
 }) {
   const t = useMobileTranslation()
@@ -235,6 +237,7 @@ export function MobileNoMatchState({
             }
           : null
       }
+      secondaryAction={secondaryAction}
       bottomInset={bottomInset}
     />
   )

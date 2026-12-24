@@ -12,7 +12,7 @@ import {
 import { RUNTIME_IDLE_STOPPED_ERROR_CODE } from '../../../../../shared/remote-runtime/miod-lifecycle/miod-idle-stop-signal'
 import { waitForPromiseWithSignal } from '../../../../../shared/concurrency/abort-signal-reason'
 
-function isIdleStopRefusal(error: unknown): boolean {
+export function isIdleStopRefusal(error: unknown): boolean {
   return (
     typeof error === 'object' &&
     error !== null &&
@@ -31,6 +31,7 @@ export async function ensureRuntimeEnvironmentCompatible(
     background?: boolean
     /** The caller's own wake intent: the probe is what reaches an idle-stopped WSL host first. */
     wake?: boolean
+    personAsked?: boolean
   } = {}
 ): Promise<RuntimeStatus | null> {
   const cached = getCachedRuntimeCompatibilityCheck(environmentId, options)
@@ -54,7 +55,8 @@ export async function ensureRuntimeEnvironmentCompatible(
       timeoutMs: options.timeoutMs,
       expectedEnvironmentPairingRevision: options.expectedEnvironmentPairingRevision,
       background: options.background,
-      wake: options.wake
+      wake: options.wake,
+      personAsked: options.personAsked
     })
     const status = unwrapRuntimeRpcResult<RuntimeStatus>(
       response as RuntimeRpcResponse<RuntimeStatus>
@@ -88,7 +90,8 @@ export async function ensureRuntimeEnvironmentCompatible(
 
 export async function getRuntimeEnvironmentStatus(
   environmentId: string,
-  timeoutMs?: number
+  timeoutMs?: number,
+  wake?: boolean
 ): Promise<RuntimeStatus> {
   const trimmed = environmentId.trim()
   const entry = compatibilityEntry()
@@ -97,7 +100,8 @@ export async function getRuntimeEnvironmentStatus(
     const response = await window.api.runtimeEnvironments.call({
       selector: trimmed,
       method: 'status.get',
-      timeoutMs
+      timeoutMs,
+      ...(wake ? { wake } : {})
     })
     const status = unwrapRuntimeRpcResult<RuntimeStatus>(
       response as RuntimeRpcResponse<RuntimeStatus>

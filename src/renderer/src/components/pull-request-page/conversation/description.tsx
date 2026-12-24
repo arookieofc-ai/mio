@@ -1,3 +1,4 @@
+import { gitHubEmojiMarkdown } from '@/components/github/github-emoji-shortcodes'
 import { useGitHubImagePending } from '@/components/github/use-github-image-uploads'
 import type { GitHubImageUploadAddress } from '@/components/github/github-image-upload'
 import React from 'react'
@@ -172,6 +173,7 @@ export function ConversationDescription({
           source={body}
           render={(markdown) => (
             <CommentMarkdown
+              extension={gitHubEmojiMarkdown}
               content={markdown}
               bodyImageUrls={bodyImageUrls}
               variant="document"

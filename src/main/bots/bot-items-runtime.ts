@@ -12,6 +12,7 @@ import { getProfileUserDataPath } from '../mio-profiles/profile-storage-paths'
 import { retainedItemAttachmentUploads } from './bot-item-attachment-retention'
 import { botItemViewsFromRows, type BotItemViewDeps } from './bot-item-views'
 import { BotItemWorkerLinks } from './bot-item-worker-links'
+import { BotItemWriteRevisions } from './bot-item-write-revisions'
 import { trackDispatchLinks, type TrackedBotItems } from './bot-item-dispatch-link-refs'
 import { dispatchStarter, dispatchStarterBotId } from './bot-item-dispatch-facts'
 import { botItemsStoreFile } from './bot-items-input'
@@ -59,6 +60,7 @@ function isHomeChat(
 }
 
 export class BotItemsHost {
+  readonly itemWrites = new BotItemWriteRevisions()
   private readonly stores = new Map<string, TrackedBotItems>()
   readonly join: BotItemLinkJoin
   private readonly workerLinks: BotItemWorkerLinks
@@ -96,7 +98,7 @@ export class BotItemsHost {
     const path = botItemsStoreFile(getProfileUserDataPath())
     let store = this.stores.get(path)
     if (!store) {
-      store = trackDispatchLinks((around) => this.deps.db.items(path, around))
+      store = trackDispatchLinks((around) => this.deps.db.items(path, around), this.itemWrites)
       this.stores.set(path, store)
     }
     if (startUsageLimitWaits) {
@@ -104,6 +106,10 @@ export class BotItemsHost {
       this.usageLimitWaits.start()
     }
     return store.remote
+  }
+
+  itemGeneration(): number | null {
+    return this.openedTracked()?.generation() ?? null
   }
 
   /** The store only when this profile already has an items file: nothing links work before one. */
@@ -154,6 +160,7 @@ export class BotItemsHost {
   /** Leaves the bots DB worker client alone: the runtime owns it, shared with the work record. */
   dispose(): void {
     this.usageLimitWaits.stop()
+    this.itemWrites.closed()
     this.stores.clear()
   }
 

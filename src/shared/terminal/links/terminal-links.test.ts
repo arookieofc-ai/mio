@@ -464,6 +464,14 @@ describe('terminal path helpers', () => {
     expect(osc).toEqual({ kind: 'file-url', target: { filePath, line, column } })
   })
 
+  it('maps a pane hostname to an absolute path without interpreting it as an SMB share', () => {
+    const options = { windowsPathsFirst: false, allowUncHost: false, fileLinksNamePaneHost: true }
+    expect(
+      classifyTerminalOscLinkTarget('file://old-machine/home/u/a%20b.ts#L30C8', options)
+    ).toEqual({ kind: 'file-url', target: { filePath: '/home/u/a b.ts', line: 30, column: 8 } })
+    expect(classifyTerminalOscLinkTarget('file://old-machine/%5Csecret/share', options)).toBeNull()
+    expect(classifyTerminalOscLinkTarget('file://old-machine//server/share', options)).toBeNull()
+  })
   it('does not read a malformed URL OSC hyperlink target as a path', () => {
     const osc = classifyTerminalOscLinkTarget('https://exa mple.com', {
       windowsPathsFirst: false,

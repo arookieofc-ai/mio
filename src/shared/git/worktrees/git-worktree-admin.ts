@@ -70,6 +70,14 @@ async function readWorktreeAdminDirectories(
   return [{ gitDir: commonDir, isMain: true }, ...linked]
 }
 
+export async function listLinkedWorktreePaths(
+  repoPath: string,
+  options: GitAdminReadOptions = {}
+): Promise<string[]> {
+  const directories = await readWorktreeAdminDirectories(repoPath, options)
+  return directories.flatMap((entry) => entry.worktreePath ?? [])
+}
+
 /** A missing checkout still has a backlink in its owning repository's administration. */
 export async function findLinkedWorktreeGitDirectory(
   repoPath: string,

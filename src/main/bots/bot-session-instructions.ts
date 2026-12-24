@@ -1,3 +1,4 @@
+import type { BotSessionPlace } from './bot-mio-cli-command'
 // A bot session's launch instructions, recorded in its turn context as what its agent was given.
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot, BotAgent } from '../../shared/bot-types'
@@ -26,7 +27,7 @@ type BotSessionLaunch = Pick<
   AgentSessionRecord,
   'sessionId' | 'provider' | 'instructionsKey' | 'forkedFrom'
 > & {
-  location: Pick<AgentSessionRecord['location'], 'workspaceId'>
+  location: Pick<AgentSessionRecord['location'], 'workspaceId'> & BotSessionPlace
   /** Empty until the provider has a conversation to resume. */
   providerHandleChain: readonly unknown[]
   /** See `StructuredAgentDefinition.instructionsEachStart`. */
@@ -91,14 +92,16 @@ export async function botSessionInstructions(
       workspaceId: record.location.workspaceId,
       launchDirectory,
       provider: record.provider,
+      location: record.location,
       imessageBotId: record.imessageBotId
     },
     fs,
-    (bot, files, agent, block) => {
+    (bot, files, agent, block, cliCommand) => {
       // Unlinking leaves an empty list, so a bot without one never had linked skills to replace.
       neverLinked = bot.skillProjects === undefined
       context.launched(record.sessionId, bot.id, launchDirectory, files, startsFresh(record), {
         block,
+        cliCommand,
         agent,
         name: bot.name,
         delivered: rulesDelivered(record),

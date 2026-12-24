@@ -1,3 +1,4 @@
+import { gitHubEmojiMarkdown } from '@/components/github/github-emoji-shortcodes'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import React, { useState } from 'react'
 import { Send } from 'lucide-react'
@@ -158,7 +159,9 @@ function CommentRow({
       ) : (
         <ReadingTranslationBody
           source={comment.body}
-          render={(markdown) => <CommentMarkdown content={markdown} />}
+          render={(markdown) => (
+            <CommentMarkdown extension={gitHubEmojiMarkdown} content={markdown} />
+          )}
         />
       )}
     </div>

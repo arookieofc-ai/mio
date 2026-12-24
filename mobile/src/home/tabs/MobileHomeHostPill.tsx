@@ -57,7 +57,7 @@ export function MobileHomeHostPill(props: {
         <PickerModal
           visible={open}
           title={props.pickerTitle}
-          options={hostPickerOptions([...props.hosts])}
+          options={hostPickerOptions(t, [...props.hosts])}
           selected={props.host.id}
           onSelect={props.onPick}
           onClose={() => setOpen(false)}
