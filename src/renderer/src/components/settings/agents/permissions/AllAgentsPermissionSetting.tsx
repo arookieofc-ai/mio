@@ -1,3 +1,5 @@
+import { useMioTeamFeatureBlocked } from '@/lib/mio-team-policy'
+import { MIO_CLOUD_TEAM_POLICY_FLAGS } from '../../../../../../shared/mio-profiles/mio-cloud-team-policy'
 import { useTranslate } from '../../../../i18n/use-translate'
 import type { AgentPermissionChoice } from '../../../../../../shared/agent-launch/permissions/tui-agent-permission-choice'
 import { ChevronDown } from 'lucide-react'
@@ -10,7 +12,9 @@ import {
 } from '../../../ui/dropdown-menu'
 import {
   AgentPermissionChoiceItems,
-  AgentPermissionChoiceName
+  AgentPermissionChoiceName,
+  useFullAccessOrOwnMenu,
+  useShownPermissionChoice
 } from '../../../agent/launch-settings/AgentPermissionChoiceItems'
 
 export function AllAgentsPermissionSetting({
@@ -28,6 +32,9 @@ export function AllAgentsPermissionSetting({
   onChangeWithoutAuto: (choice: AgentPermissionChoice) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const fullAccessBlocked = useMioTeamFeatureBlocked(MIO_CLOUD_TEAM_POLICY_FLAGS.agentFullAccess)
+  const shownChoice = useShownPermissionChoice()
+  const withoutAutoMenu = useFullAccessOrOwnMenu(withoutAutoChoice)
   const title = t('settings.agents.permissionsTitle', 'Permissions')
   const ownLabel = t('settings.agents.permissionEachOwn', "Each agent's own settings")
   const withoutAutoTitle = t(
@@ -60,7 +67,7 @@ export function AllAgentsPermissionSetting({
             collisionPadding={8}
             className="w-72 max-w-(--radix-dropdown-menu-content-available-width)"
           >
-            <DropdownMenuRadioGroup aria-label={title} value={choice ?? ''}>
+            <DropdownMenuRadioGroup aria-label={title} value={shownChoice(choice) ?? ''}>
               <AgentPermissionChoiceItems
                 choices={['ask', 'auto', 'full-access', 'own']}
                 ownLabel={ownLabel}
@@ -72,10 +79,15 @@ export function AllAgentsPermissionSetting({
         </DropdownMenu>
       </div>
       <p className="text-xs text-muted-foreground">
-        {t(
-          'settings.agents.permissionsChoiceExplanation',
-          'What every agent may do without asking. You can set one agent differently below.'
-        )}
+        {fullAccessBlocked
+          ? t(
+              'settings.agents.fullAccessTeamDisabled',
+              'Full access is turned off by your team. Agents set to it ask for approval instead.'
+            )
+          : t(
+              'settings.agents.permissionsChoiceExplanation',
+              'What every agent may do without asking. You can set one agent differently below.'
+            )}
       </p>
       {choice === 'auto' ? (
         <div className="flex items-center gap-2 pt-1">
@@ -108,12 +120,12 @@ export function AllAgentsPermissionSetting({
               collisionPadding={8}
               className="w-72 max-w-(--radix-dropdown-menu-content-available-width)"
             >
-              <DropdownMenuRadioGroup aria-label={withoutAutoTitle} value={withoutAutoChoice ?? ''}>
+              <DropdownMenuRadioGroup aria-label={withoutAutoTitle} value={withoutAutoMenu.value}>
                 <AgentPermissionChoiceItems
-                  choices={['full-access', 'own']}
+                  choices={withoutAutoMenu.choices}
                   ownLabel={ownLabel}
                   chatOwnSupported={chatOwnSupported}
-                  onSelect={onChangeWithoutAuto}
+                  onSelect={(next) => (next === 'ask' ? undefined : onChangeWithoutAuto(next))}
                 />
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>

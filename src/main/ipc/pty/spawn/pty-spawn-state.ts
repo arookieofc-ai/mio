@@ -60,6 +60,7 @@ export type PtySpawnState = {
   env: Record<string, string> | undefined
   selectedCodexHomePath: string | null
   spawnOptions: PtySpawnOptions
+  applyTeamRules?: (spawnOptions: PtySpawnOptions) => void
   skipCodexHomeEnv: boolean
   stripInheritedMioCodexHome: boolean
   codexResumeHomeSelected: boolean

@@ -1,3 +1,4 @@
+import { allowedAgentPermission } from '../../../../shared/agent-launch/permissions/agent-full-access-policy'
 import { admittedRecord } from './structured-agent-launch-admission'
 import { directChatLaunch } from '../../../ssh/direct/direct-ssh-chat'
 import type { DirectSshAgent } from '../../../ssh/direct/direct-ssh-agent'
@@ -180,6 +181,7 @@ async function composedPart<L>(
   const refresh = sources.refreshAfterMissingProgram
   const readOnly = sources.readOnlySession?.(record.sessionId) ?? null
   const toolFree = toolFreeSession(readOnly)
+  const allowedPermissionMode = allowedAgentPermission(permissionMode)
   const basis: StructuredAgentLaunchBasis = {
     record,
     ...(account ? { account } : {}),
@@ -235,7 +237,11 @@ async function composedPart<L>(
         }
       : {}),
     // Ask, whatever the chat chose: the agent's part answers its asks from the read-only allow-list.
-    ...(readOnly ? { permissionMode: 'ask' as const } : permissionMode ? { permissionMode } : {}),
+    ...(readOnly
+      ? { permissionMode: 'ask' as const }
+      : allowedPermissionMode
+        ? { permissionMode: allowedPermissionMode }
+        : {}),
     readOnly,
     toolFree
   }

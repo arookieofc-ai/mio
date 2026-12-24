@@ -1,3 +1,5 @@
+import { useMioTeamFeatureBlocked } from '@/lib/mio-team-policy'
+import { MIO_CLOUD_TEAM_POLICY_FLAGS } from '../../../../shared/mio-profiles/mio-cloud-team-policy'
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -19,6 +21,7 @@ export function YoloPermissionsControl({
 }): React.JSX.Element {
   const t = useTranslate()
   const switchId = useId()
+  const fullAccessBlocked = useMioTeamFeatureBlocked(MIO_CLOUD_TEAM_POLICY_FLAGS.agentFullAccess)
   const overrides = useAppStore((s) => s.settings?.agentPermissionOverrides)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
@@ -49,20 +52,25 @@ export function YoloPermissionsControl({
             {t('auto.components.onboarding.AgentStep.yoloModeLabel', 'Yolo mode')}
           </span>
           <span className="block text-xs text-muted-foreground">
-            {t(
-              'auto.components.onboarding.AgentStep.yoloPermissionsDescription',
-              'Agents run commands and edit files without asking, and some also bypass their sandbox. Use only in projects you trust.'
-            )}
+            {fullAccessBlocked
+              ? t(
+                  'settings.agents.fullAccessTeamDisabled',
+                  'Full access is turned off by your team. Agents set to it ask for approval instead.'
+                )
+              : t(
+                  'auto.components.onboarding.AgentStep.yoloPermissionsDescription',
+                  'Agents run commands and edit files without asking, and some also bypass their sandbox. Use only in projects you trust.'
+                )}
           </span>
         </label>
         <Switch
           id={switchId}
-          checked={yoloPermissions}
-          disabled={saving}
+          checked={yoloPermissions && !fullAccessBlocked}
+          disabled={saving || fullAccessBlocked}
           onCheckedChange={(checked) => onYoloPermissionsChange?.(checked)}
         />
       </div>
-      {!yoloPermissions && fullAccessAgents.length > 0 && (
+      {!yoloPermissions && !fullAccessBlocked && fullAccessAgents.length > 0 && (
         <div
           role="status"
           className="scrollbar-sleek max-h-48 space-y-3 overflow-y-auto rounded-lg border border-status-warning-border bg-status-warning-background px-4 py-3 text-xs text-foreground"

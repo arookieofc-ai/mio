@@ -3,6 +3,7 @@ import type { AgentSessionAcquisition } from '../../../native-chat/agent-session
 import { claudeChatConnectionOpener } from '../../relay/claude-kept-agent-connection'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { claudeLaunchPermissions } from '../permissions/claude-structured-inbound-control'
+import { allowedClaudeOpenChatArgs } from '../launch/claude-structured-permission-options'
 import * as replay from '../turns/claude-replay-turn-resolution'
 import { claudeFrameSendFacts } from '../turns/claude-command-lifecycle'
 import { claudeSessionStateEndsTurn } from '../turns/claude-session-state-turn-over'
@@ -180,8 +181,8 @@ export async function acquireClaudeSession(
       openChat(
         {
           pathToClaudeCodeExecutable: launch.pathToClaudeCodeExecutable,
-          prefixArgs: launch.prefixArgs,
-          options: launch.options,
+          // Again after the waits: a team rule can arrive while the launch resolves.
+          ...allowedClaudeOpenChatArgs(launch),
           cwd: launch.cwd,
           env: {
             ...launch.env,

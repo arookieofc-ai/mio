@@ -95,6 +95,7 @@ export async function executePtySpawn(
         ctx.validateCodexResumeDispatch?.()
       }
       facts.beforeProviderSpawn?.()
+      ctx.applyTeamRules?.(ctx.spawnOptions)
     }
     if (args.agentSessionEnsure && !ctx.preAdoptedStablePane) {
       // Claims can outlive this controller; import authoritative owner listings before deciding absence.

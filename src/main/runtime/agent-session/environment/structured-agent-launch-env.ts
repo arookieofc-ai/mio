@@ -1,3 +1,4 @@
+import { withoutFullAccessEnv } from '../../../../shared/agent-launch/permissions/agent-full-access-args'
 import { buildLaunchProxyEnv } from '../../../../shared/network/network-proxy'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { resolveTuiAgentLaunchEnv } from '../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
@@ -18,7 +19,11 @@ export function structuredAgentLaunchEnv(
   platform: NodeJS.Platform = process.platform
 ): Record<string, string> {
   const agentEnv = isTuiAgent(agent) ? resolveTuiAgentLaunchEnv(agent, settings) : {}
-  const explicit = overlayEnvironmentVariables(agentEnv, accountEnv, platform)
+  const explicit = withoutFullAccessEnv(
+    agent,
+    overlayEnvironmentVariables(agentEnv, accountEnv, platform),
+    platform
+  )
   return { ...buildLaunchProxyEnv(settings, explicit, platform), ...explicit }
 }
 

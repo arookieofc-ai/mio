@@ -1,3 +1,5 @@
+import { allowedAgentPermission } from '../../../../shared/agent-launch/permissions/agent-full-access-policy'
+import { withoutBlockedFullAccessWords } from '../../../../shared/agent-launch/permissions/agent-full-access-args'
 import { deliverHostMcpServers } from '../../../mcp-servers/session-host-mcp-delivery'
 import { agentOwnMcpServerNames } from '../../../mcp-servers/agent-own-mcp-server-names'
 import { withSessionMcpToolsEnv } from '../../../mcp-servers/session-mcp-tools'
@@ -150,10 +152,14 @@ export function codexStructuredLaunchPart(
     const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
     const resumeThreadId = head?.handle.nativeId ?? null
     const model = record.options?.model
-    const permission =
+    const permission = () =>
       basis.permissionMode === 'own'
         ? {}
-        : { permissionPolicy: codexStructuredPermissionPolicy(basis.permissionMode ?? 'ask') }
+        : {
+            permissionPolicy: codexStructuredPermissionPolicy(
+              allowedAgentPermission(basis.permissionMode ?? 'ask')
+            )
+          }
     const threadIdentity = async () => {
       // Codex saves a thread at its first turn; one that exchanged a turn lost its history, not nothing.
       // Turns written since this thread's creation fence ran on it, even before Codex echoed the send.
@@ -185,7 +191,7 @@ export function codexStructuredLaunchPart(
           remoteAgent: { ...remoteAgent, localShell },
           ...(await threadIdentity()),
           ...(model ? { model } : {}),
-          ...permission,
+          ...permission(),
           ...(basis.readOnly
             ? { readOnly: basis.readOnly, threadConfig: codexReadOnlyThreadConfig(basis.readOnly) }
             : {}),
@@ -265,22 +271,24 @@ export function codexStructuredLaunchPart(
       }
       threadConfig['mcp_servers.mio_ssh.required'] = true
     }
+    // Again after the waits: a team rule can arrive while the launch resolves.
+    const allowedPrefixArgs = withoutBlockedFullAccessWords('codex', prefixArgs, configuredProgram)
     return {
       launch: {
         command,
-        prefixArgs,
+        prefixArgs: allowedPrefixArgs,
         // A custom command may be a wrapper that depends on its folder; it never shares a server.
         ...(configuredProgram ? { customCommand: true } : {}),
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
         ...(tools.appBound ? { appBoundGrants: true as const } : {}),
         // Before the user's args: a later -c table replaces this one, so their hooks.state wins.
-        args: [...prefixArgs, ...codexMioHooksOffArgs(codexHome), ...args, 'app-server'],
+        args: [...allowedPrefixArgs, ...codexMioHooksOffArgs(codexHome), ...args, 'app-server'],
         codexHome: accountHome.path,
         ...(verifyAccount ? { verifyAccount } : {}),
         ...(await threadIdentity()),
         // Own settings leaves a new thread to config and a resumed thread to its saved policy.
         ...(tools.directSsh ? { directSsh: true } : {}),
-        ...permission,
+        ...permission(),
         ...(model ? { model } : {}),
         ...(developerInstructions ? { developerInstructions } : {}),
         ...(visuals ? { visuals } : {}),

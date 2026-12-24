@@ -2,7 +2,7 @@ import { resolveAgentChoiceLayers } from '../../../agent-launch/choices/agent-ch
 import { isTuiAgent } from '../../../agent-launch/catalog/tui-agent-config'
 import type { AgentType } from '../../../agent-status/contracts/agent-status-types'
 import {
-  newChatPermissionModeForSettings,
+  configuredChatPermissionMode,
   type NewChatPermissionSettings
 } from '../../../agent-launch/permissions/agent-chat-permission-mode'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../agent-launch/permissions/agent-chat-permission-mode-option-id'
@@ -105,7 +105,7 @@ export function structuredLaunchSeedOptions(
   const selection = choices
     ? parseStructuredLaunchSeedOptions({ ...choices.options, model: choices.model })
     : remembered
-  const permissionMode = newChatPermissionModeForSettings(agent, settings)
+  const permissionMode = configuredChatPermissionMode(agent, undefined, settings)
   return permissionMode
     ? { ...selection, [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: permissionMode }
     : selection

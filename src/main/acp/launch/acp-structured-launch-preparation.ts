@@ -9,7 +9,10 @@ import {
 import type { StructuredAgentSessionAcquireInput } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { AntigravityChatAuthConfig } from '../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import { acpPrivateTempConnect } from './acp-private-temp'
-import type { AcpStructuredLaunch } from './acp-structured-launch-resolution'
+import {
+  assertAcpFullAccessAllowed,
+  type AcpStructuredLaunch
+} from './acp-structured-launch-resolution'
 import type { AcpStructuredSessionAdapterDeps } from '../session/acp-structured-session-adapter-deps'
 import type { AcpLaunchSpec, AcpPreparedAccount } from './acp-launch-contract'
 import type { AcpStructuredConnection, ConnectAcpAgent } from '../process/acp-structured-connection'
@@ -140,7 +143,7 @@ export async function acpLaunchConnect<
   Connection extends Pick<AcpStructuredConnection, 'onExit'> = AcpStructuredConnection
 >(
   deps: Parameters<typeof acpPrivateTempConnect<Connection>>[0],
-  launch: Pick<AcpStructuredLaunch, 'release'>,
+  launch: Pick<AcpStructuredLaunch, 'release' | 'fullAccess'>,
   closedBeforeSpawn: () => void
 ): Promise<ConnectAcpAgent<Connection>> {
   const connect = deps.spec.privateTempDirectory
@@ -152,5 +155,10 @@ export async function acpLaunchConnect<
         closedBeforeSpawn()
         return deps.connect(...args)
       }
-  return acpReleaseWithChild(connect, launch.release)
+  // The last synchronous gate before spawn: the team's rule can arrive while the launch resolves.
+  const guarded = (...args: Parameters<ConnectAcpAgent<Connection>>) => {
+    assertAcpFullAccessAllowed(launch)
+    return connect(...args)
+  }
+  return acpReleaseWithChild(guarded, launch.release)
 }

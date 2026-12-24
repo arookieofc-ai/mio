@@ -8,6 +8,7 @@ import {
   type StructuredAgentSessionInputAdmission
 } from '../../../native-chat/agent-session-wire/delivery/structured-agent-session-input-admission'
 import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { allowedAgentPermission } from '../../../../shared/agent-launch/permissions/agent-full-access-policy'
 import type { CodexSession } from '../session-lifecycle/codex-structured-session-state'
 import { readCodexAutoSandbox } from '../launch/codex-structured-auto-sandbox'
 import { codexStructuredPermissionPolicy } from '../../../../shared/agent-launch/permissions/codex-permission-policy'
@@ -28,15 +29,16 @@ export async function prepareCodexTurnPermission(
   if (!state) {
     return
   }
+  const allowedMode = allowedAgentPermission(mode)
   const auto =
-    mode !== 'auto'
+    allowedMode !== 'auto'
       ? undefined
       : state.acquiredMode === 'auto' && state.launchSandboxIntact
         ? state.acquiredSandbox
         : await waitForPromiseWithSignal(readCodexAutoSandbox(session.connection, state), signal)
   signal?.throwIfAborted()
   state.preparedAuto = auto
-  state.preparedMode = mode
+  state.preparedMode = allowedMode
 }
 
 export function codexPermissionRequiresAcquisition(
@@ -56,21 +58,23 @@ export function codexTurnPermission(
   session: PermissionHost,
   mode: AgentChatPermissionChoice
 ): { approvalPolicy?: string; approvalsReviewer?: string; sandboxPolicy?: CodexSandboxPolicy } {
-  if (mode === 'own') {
+  const allowedMode = allowedAgentPermission(mode)
+  if (allowedMode === 'own') {
     return {}
   }
   const state = session.permissions
-  const { approvalPolicy, approvalsReviewer, sandbox } = codexStructuredPermissionPolicy(mode)
+  const { approvalPolicy, approvalsReviewer, sandbox } =
+    codexStructuredPermissionPolicy(allowedMode)
   const sandboxPolicy: CodexSandboxPolicy | undefined =
     sandbox === 'read-only'
       ? { type: 'readOnly' }
       : sandbox === 'danger-full-access'
         ? { type: 'dangerFullAccess' }
         : state?.preparedAuto
-  if (mode === 'auto' && codexPermissionRequiresAcquisition(session, mode)) {
+  if (allowedMode === 'auto' && codexPermissionRequiresAcquisition(session, allowedMode)) {
     throw new Error('Auto policy requires acquisition')
   }
-  if (state && sandboxPolicy && mode !== state.acquiredMode) {
+  if (state && sandboxPolicy && allowedMode !== state.acquiredMode) {
     state.launchSandboxIntact = false
   }
   return { approvalPolicy, approvalsReviewer, ...(sandboxPolicy ? { sandboxPolicy } : {}) }
@@ -94,7 +98,7 @@ export async function admitCodexTurnPermission(
     body
   ) => {
     // A read-only thread's approvals are answered by Mio's allow-list, which sees them only under Ask.
-    const mode = session.readOnly ? 'ask' : chosen
+    const mode = session.readOnly ? 'ask' : allowedAgentPermission(chosen)
     if (mode === 'auto' && !prepared) {
       return { kind: 'prepare' }
     }
@@ -142,7 +146,8 @@ export function codexNativeResumeRequirement(
   const running = codexRunningPermissionMode(sessions)
   return (sessionId, mode) => {
     const current = running(sessionId)
-    return mode === 'own' && current !== undefined && current !== 'own'
+    const allowedMode = allowedAgentPermission(mode)
+    return allowedMode === 'own' && current !== undefined && current !== 'own'
   }
 }
 

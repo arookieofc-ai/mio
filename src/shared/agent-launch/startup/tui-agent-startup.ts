@@ -1,3 +1,4 @@
+import { withoutBlockedFullAccess } from '../permissions/agent-full-access-args'
 import { withFreshOmpLaunch, isFreshOmpLaunchCommand } from './omp-fresh-launch'
 import { withOmpDraftCleanup } from './omp-draft-launch'
 import '../../agent-status/process/shell-process-detection'
@@ -34,7 +35,7 @@ export type AgentStartupPlan = {
   sessionOptions?: Record<string, SessionOptionValue>
 }
 
-export function buildAgentStartupPlan(args: {
+export function buildAgentStartupPlan(requested: {
   agent: TuiAgent
   prompt: string
   cmdOverrides: Partial<Record<TuiAgent, string>>
@@ -50,8 +51,13 @@ export function buildAgentStartupPlan(args: {
   /** Mio types into this launch after start, so a startup update prompt would take that input. */
   suppressStartupUpdatePrompt?: boolean
 }): AgentStartupPlan | null {
+  const shell = resolveStartupShell(requested.platform, requested.shell)
+  const args = withoutBlockedFullAccess(requested, {
+    agent: requested.agent,
+    platform: requested.platform,
+    shell
+  })
   const { agent, prompt, cmdOverrides, platform, allowEmptyPromptLaunch = false } = args
-  const shell = resolveStartupShell(platform, args.shell)
   const trimmedPrompt = prompt.trim()
   const config = TUI_AGENT_CONFIG[agent]
   const usesQuery = config.promptInjectionMode === 'hermes-query' && Boolean(trimmedPrompt)
@@ -214,7 +220,7 @@ export type AgentDraftLaunchPlan = {
   sessionOptions?: Record<string, SessionOptionValue>
 }
 
-export function buildAgentDraftLaunchPlan(args: {
+export function buildAgentDraftLaunchPlan(requested: {
   agent: TuiAgent
   draft: string
   cmdOverrides: Partial<Record<TuiAgent, string>>
@@ -226,8 +232,13 @@ export function buildAgentDraftLaunchPlan(args: {
   sessionOptionsOverrideAgentArgs?: boolean
   isRemote?: boolean
 }): AgentDraftLaunchPlan | null {
+  const shell = resolveStartupShell(requested.platform, requested.shell)
+  const args = withoutBlockedFullAccess(requested, {
+    agent: requested.agent,
+    platform: requested.platform,
+    shell
+  })
   const { agent, draft, cmdOverrides, platform } = args
-  const shell = resolveStartupShell(platform, args.shell)
   const config = TUI_AGENT_CONFIG[agent]
   const trimmed = draft.trim()
   if (!trimmed) {

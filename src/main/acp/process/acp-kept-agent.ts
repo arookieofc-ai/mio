@@ -23,7 +23,10 @@ import {
 import { keptAcpSessionStart, type AcpSessionStarted } from '../protocol/acp-session-setup'
 import type { AcpStructuredSessionAdapterDeps } from '../session/acp-structured-session-adapter-deps'
 import type { StructuredAgentSessionAcquireInput } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
-import type { AcpStructuredLaunch } from '../launch/acp-structured-launch-resolution'
+import {
+  assertAcpFullAccessAllowed,
+  type AcpStructuredLaunch
+} from '../launch/acp-structured-launch-resolution'
 
 const SESSION_STARTS = ['session/new', 'session/load', 'session/resume']
 const SET_CONFIG = 'session/set_config_option'
@@ -252,8 +255,15 @@ export async function launchRelayedAcpAgent(
       ...acpRelayKeep(spec.dialect),
       note: acpLaunchNote(launch.fullAccess, launch.toolsKey)
     },
+    // The team's rule can arrive while the relay prepares.
+    beforeSpawn: async () => assertAcpFullAccessAllowed(launch),
     passWhileHeld: (line) => isJsonRpcAnswerAbove(line, floor),
     ...(appBound ? { only: 'reattach' as const } : {})
+  }
+  try {
+    assertAcpFullAccessAllowed(launch)
+  } catch (error) {
+    return refuse(error)
   }
   const relayed = await launchRelayedProviderProcess(processLaunch, relay).catch(refuse)
   floor = relayed?.child.attachResult?.maxClientRequestId ?? 0

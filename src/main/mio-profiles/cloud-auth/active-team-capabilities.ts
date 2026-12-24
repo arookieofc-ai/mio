@@ -1,8 +1,10 @@
 import { createVoidListenerSubscription } from '../../../shared/events/listener-set'
+import { setAgentFullAccessPolicy } from '../../../shared/agent-launch/permissions/agent-full-access-policy'
 import { agentCliPolicy, type AgentCliPolicy } from '../../../shared/updater/agent-cli-update-mode'
 import type { MioCloudCapabilities } from '../../../shared/mio-profiles/mio-cloud-capabilities'
 import {
   managesUpdates,
+  MIO_CLOUD_TEAM_POLICY_FLAGS,
   getGoverningTeamCapabilities,
   type MioCloudTeamFeatureFlag
 } from '../../../shared/mio-profiles/mio-cloud-team-policy'
@@ -108,6 +110,8 @@ export function initializeActiveTeamProfile(
   root: string,
   profile: MioProfileSummary
 ): (session: MioCloudSession | undefined) => void {
+  // Read at each use, so a rule that arrives or expires applies to the next launch and approval.
+  setAgentFullAccessPolicy(() => isTeamFeatureBlocked(MIO_CLOUD_TEAM_POLICY_FLAGS.agentFullAccess))
   const candidate: ActiveTeamProfile = { root, profile, session: undefined, sessionRevision: 0 }
   active = candidate
   publishChange('', true)

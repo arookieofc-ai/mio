@@ -1,3 +1,4 @@
+import { allowedAgentPermission } from './agent-full-access-policy'
 import { getAgentSessionOptionLaunchCatalog } from '../../agent-session/options/agent-session-option-catalog'
 import type { AgentChoiceCliForm } from '../choices/agent-launch-choices'
 import type { AgentPermissionChoice } from './tui-agent-permission-choice'
@@ -5,13 +6,13 @@ import { agentRequiredValueOptions } from '../../agent-session/options/launch/ag
 import { agentPermissionArgs, agentPermissionChoices } from './tui-agent-permission-choice'
 import { tokenizeStartupCommand, type AgentStartupShell } from '../startup/tui-agent-startup-shell'
 import type { TuiAgent } from '../catalog/tui-agent'
+import { GROK_LAUNCH_SWITCHES, GROK_LAUNCH_VALUE_OPTIONS } from './grok-launch-option-names'
 import {
-  COPILOT_PERMISSION_CARRIERS,
   COPILOT_LAUNCH_SWITCHES,
   COPILOT_LAUNCH_VALUE_OPTIONS,
+  COPILOT_PERMISSION_CARRIERS,
   COPILOT_VARIADIC
 } from './copilot-launch-option-names'
-import { GROK_LAUNCH_SWITCHES, GROK_LAUNCH_VALUE_OPTIONS } from './grok-launch-option-names'
 
 export const CODEX_PERMISSION_CONFIG_ROOTS = [
   'approval_policy',
@@ -66,7 +67,6 @@ const CLAUDE_SWITCHES = [
   '--version'
 ]
 const EXTRA_CARRIERS: Partial<Record<TuiAgent, readonly string[]>> = {
-  copilot: COPILOT_PERMISSION_CARRIERS,
   claude: CLAUDE_PERMISSION_OPTIONS,
   'claude-agent-teams': CLAUDE_PERMISSION_OPTIONS,
   codex: ['-a', '--ask-for-approval', '-s', '--sandbox', '--yolo', '--not-so-yolo', '--full-auto'],
@@ -76,7 +76,8 @@ const EXTRA_CARRIERS: Partial<Record<TuiAgent, readonly string[]>> = {
   // Why: agy parses Go flags, accepting single-dash aliases for --mode and --dangerously-skip-permissions.
   antigravity: ['-mode', '-dangerously-skip-permissions'],
   // Why: Kimi rejects --yolo (and its aliases) combined with --auto.
-  kimi: ['-y', '--yolo', '--yes', '--auto-approve']
+  kimi: ['-y', '--yolo', '--yes', '--auto-approve'],
+  copilot: COPILOT_PERMISSION_CARRIERS
 }
 const CODEX_VALUES = [
   '-a',
@@ -92,16 +93,16 @@ const CODEX_VALUES = [
   '--disable'
 ]
 const EXTRA_VALUES: Partial<Record<TuiAgent, readonly string[]>> = {
-  copilot: COPILOT_LAUNCH_VALUE_OPTIONS,
   codex: CODEX_VALUES,
   antigravity: ['-mode'],
-  grok: GROK_LAUNCH_VALUE_OPTIONS
+  grok: GROK_LAUNCH_VALUE_OPTIONS,
+  copilot: COPILOT_LAUNCH_VALUE_OPTIONS
 }
 const EXTRA_SWITCHES: Partial<Record<TuiAgent, readonly string[]>> = {
-  copilot: COPILOT_LAUNCH_SWITCHES,
   claude: CLAUDE_SWITCHES,
   'claude-agent-teams': CLAUDE_SWITCHES,
-  grok: GROK_LAUNCH_SWITCHES
+  grok: GROK_LAUNCH_SWITCHES,
+  copilot: COPILOT_LAUNCH_SWITCHES
 }
 const MODEL_VALUES = ['--model', '--effort']
 export const CLAUDE_VARIADIC = [
@@ -299,5 +300,5 @@ export function agentPermissionArgsForLaunch(
     ? ''
     : agentArgsSetPermission(agent, text)
       ? null
-      : agentPermissionArgs(agent, choice)
+      : agentPermissionArgs(agent, allowedAgentPermission(choice))
 }
