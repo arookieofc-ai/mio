@@ -40,7 +40,7 @@ async function lstatIfPresent(path: string) {
 const MAX_LINK_HOPS = 8
 
 /** The file `path` names after its dotfile symlinks, even while that file is held aside. */
-async function publishedPath(path: string): Promise<string> {
+export async function publishedPath(path: string): Promise<string> {
   let current = path
   for (let hop = 0; ; hop++) {
     if (!(await lstatIfPresent(current))?.isSymbolicLink()) {
