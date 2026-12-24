@@ -1,5 +1,5 @@
 import { useNativeChatProseText } from '../../preferences/native-chat-text-settings'
-import { Fragment, memo, useContext, useMemo } from 'react'
+import { memo, useContext, useMemo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { ArrowUpRight, Bot } from 'lucide-react-native'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
@@ -19,7 +19,10 @@ import {
 import { agentMessagePreviewLine } from '../../../../../../src/shared/agent-session/view/messages/agent-message-preview-line'
 import { mobileNativeChatDisplayCopyText } from '../messages/mobile-native-chat-display-copy'
 import { MobileNativeChatMarkdown } from '../message-content/MobileNativeChatMarkdown'
-import { MobileNativeChatMessageTime } from '../messages/MobileNativeChatMessageTime'
+import {
+  MobileNativeChatMessageTime,
+  useMobileNativeChatMessageTimeLabel
+} from '../messages/MobileNativeChatMessageTime'
 import { MobileAgentIcon } from '../../../../components/icons/MobileAgentIcon'
 import { MobileBotAvatar } from '../../../../bots/MobileBotAvatar'
 import { MobileSourceCopyButton } from '../../../../components/code-presentation/MobileSourceCopyButton'
@@ -34,10 +37,13 @@ import {
 } from './mobile-agent-message-context'
 import { MobileWaitingAgentMailActions } from './MobileWaitingAgentMailActions'
 import { useMobileAgentMessageBotAvatar } from './mobile-agent-message-bot-avatar'
+import { MobileNativeChatEventIcon } from '../messages/MobileNativeChatEventRow'
 import {
-  MobileNativeChatEventName,
-  MobileNativeChatEventRow
-} from '../messages/MobileNativeChatEventRow'
+  MobileNativeChatDetailsSheet,
+  useMobileNativeChatDetailsSheet,
+  type MobileNativeChatSheetClose
+} from '../kit/MobileNativeChatDetailsSheet'
+import { MobileNativeChatNotificationRow } from '../kit/MobileNativeChatNotificationRow'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 
 type Sender = AgentMessageSource['senders'][number]
@@ -145,7 +151,7 @@ export const MobileNativeChatAgentMessageCard = memo(function MobileNativeChatAg
   const unnamed = mobileAgentMessageUnnamed(heading, t)
   const senderName = useMobileAgentMessageName(sender) ?? unnamed
   const view = useMobileAgentMessageView(sender)
-  const { shown, more } = agentMessageSendersShown(from)
+  const { shown } = agentMessageSendersShown(from)
   const senderDispatchId = shown.length > 1 ? undefined : dispatchId
   const words = mobileAgentMessageLead(heading, t)
   const kind = kindWord(heading, t)
@@ -154,169 +160,124 @@ export const MobileNativeChatAgentMessageCard = memo(function MobileNativeChatAg
   const merged = message.mergedEvents ?? []
   const canCopy = agentMessageCanCopy(text)
   // Mail from several senders opens each from its details.
-  const several = shown.length > 1
   // Not taken by the agent yet: dimmed, with no time, until its delivered row replaces it in place.
   const waiting = message.queued === true
   // A row with details is a button VoiceOver names by its label, which says a waiting one is not sent yet.
-  const expandable =
-    waiting ||
-    canCopy ||
-    several ||
-    merged.length > 0 ||
-    message.blocks.some((block) => block.type === 'image-ref')
   const waitingId = agentMessageWaitingQueuedId(message)
-  const openSender =
-    sender && !several ? <OpenSender from={from} sender={sender} unnamed={unnamed} /> : null
-  const row = (
-    <MobileNativeChatEventRow
-      testID={waiting ? 'agent-message-card-waiting' : 'agent-message-card'}
-      // The first line wraps once beside the open button, chevron and time.
-      wordsLines={2}
-      icon={<SenderMark agentType={view.agentType} sender={sender} dispatchId={senderDispatchId} />}
-      // The live state never marks a row failed: a restarted worker would un-fail it. Waiting mail shows no status.
-      badge={!waiting && view.dot === 'working' ? 'running' : null}
-      label={`${words} ${senderName}${from.senders.length > 1 ? ` +${from.senders.length - 1}` : ''}${
-        items.length > 0
-          ? ` ${t('chat.agentMessage.row.forItems', 'for')} ${items.map((item) => item.title).join(', ')}`
-          : ''
-      }${waiting ? `, ${t('chat.agentMessage.row.notSentYet', 'not sent yet')}` : ''}${
-        preview ? `: ${preview}` : ''
-      }`}
-      action={
-        waitingId ? (
-          <View style={styles.waitingActions}>
-            {openSender}
-            <MobileWaitingAgentMailActions queuedMessageId={waitingId} />
-          </View>
-        ) : (
-          openSender
-        )
-      }
-      timestamp={waiting ? null : message.timestamp}
-      disclosureKey={`agent-message:${message.queuedMessageId ?? message.id}`}
-      fontScale={fontScale}
-      onLongPress={onLongPress}
-      details={
-        expandable ? (
-          <>
-            {several ? (
-              <View style={styles.senders}>
-                {shown.map((each) => (
-                  <OpenSender
-                    key={each.party.address}
-                    from={from}
-                    sender={each}
-                    unnamed={unnamed}
-                    named
-                    recipient={agentMessageHeadingNamesRecipient(heading)}
-                  />
-                ))}
-              </View>
-            ) : null}
-            {attachments}
-            <MobileNativeChatMarkdown
-              content={text}
-              rangeSelectable
-              {...prose}
-              onLongPress={onLongPress}
-            />
-            {status}
-            {merged.map((earlier) => {
-              const earlierHeading = earlier.from && agentMessageHeading(earlier.from, earlier)
-              const earlierText = mobileNativeChatDisplayCopyText(earlier)
-              return (
-                <View key={earlier.id} style={styles.mergedEntry}>
-                  <View style={styles.mergedMeta}>
-                    {earlierHeading && mobileAgentMessageLead(earlierHeading, t) !== words ? (
-                      <Text style={styles.mergedWords}>
-                        {mobileAgentMessageLead(earlierHeading, t, true)}
-                      </Text>
-                    ) : null}
-                    {earlier.agentStartItems?.length ? (
-                      <Text style={styles.mergedWords}>
-                        {`${t('chat.agentMessage.row.forItems', 'for')} ${earlier.agentStartItems
-                          .map((item) => item.title)
-                          .join(', ')}`}
-                      </Text>
-                    ) : null}
-                    <MobileNativeChatMessageTime
-                      timestamp={earlier.timestamp}
-                      fontScale={fontScale}
-                    />
-                  </View>
-                  {earlierText.trim() ? (
-                    <MobileNativeChatMarkdown
-                      content={earlierText}
-                      rangeSelectable
-                      {...prose}
-                      onLongPress={onLongPress}
-                    />
-                  ) : null}
-                </View>
-              )
-            })}
-            {canCopy ? (
-              <View style={styles.copy}>
-                <MobileSourceCopyButton
-                  text={text}
-                  accessibilityLabel={t('chat.message.copyMessage', 'Copy message')}
-                />
-              </View>
-            ) : null}
-          </>
-        ) : null
-      }
-    >
-      {(open) => (
-        <>
-          {kind ? `${kind} ` : null}
-          {shown.length === 0
-            ? unnamed
-            : shown.map((shownSender, index) => (
-                <Fragment key={shownSender.party.address}>
-                  {index > 0 ? ', ' : null}
-                  <SenderName sender={shownSender} unnamed={unnamed} />
-                </Fragment>
-              ))}
-          {more > 0 ? ` +${more}` : null}
-          {items.length > 0 ? (
-            <>
-              {` ${t('chat.agentMessage.row.forItems', 'for')} `}
-              <MobileNativeChatEventName>
-                {items.map((item) => item.title).join(', ')}
-              </MobileNativeChatEventName>
-            </>
-          ) : null}
-          {/* The open message shows its first line itself. */}
-          {preview && !open ? ` ${preview}` : null}
-        </>
-      )}
-    </MobileNativeChatEventRow>
-  )
-  return waiting ? <View style={styles.waiting}>{row}</View> : row
-})
-
-function SenderName({ sender, unnamed }: { sender: Sender; unnamed: string }) {
+  const sheet = useMobileNativeChatDetailsSheet()
+  const time = useMobileNativeChatMessageTimeLabel(waiting ? null : message.timestamp)
+  const title = kind ? `${kind} ${senderName}` : senderName
+  const itemNames = items.map((item) => item.title).join(', ')
+  const pending = waiting ? t('chat.agentMessage.row.notSentYet', 'not sent yet') : null
+  const count = Math.max(merged.length + 1, from.senders.length)
+  const description = [
+    words,
+    senderName,
+    count > 1 ? count : null,
+    itemNames,
+    pending,
+    preview,
+    time?.full
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
-    <MobileNativeChatEventName>
-      {useMobileAgentMessageName(sender) ?? unnamed}
-    </MobileNativeChatEventName>
+    <>
+      <MobileNativeChatNotificationRow
+        testID={waiting ? 'agent-message-card-waiting' : 'agent-message-card'}
+        leading={
+          <MobileNativeChatEventIcon badge={!waiting && view.dot === 'working' ? 'running' : null}>
+            <SenderMark agentType={view.agentType} sender={sender} dispatchId={senderDispatchId} />
+          </MobileNativeChatEventIcon>
+        }
+        count={count}
+        title={title}
+        preview={itemNames || preview}
+        trailing={pending ?? time?.short}
+        dimmed={waiting}
+        onPress={sheet.show}
+        onLongPress={onLongPress}
+        accessibilityLabel={description}
+        fontScale={fontScale}
+      />
+      {waitingId ? <MobileWaitingAgentMailActions queuedMessageId={waitingId} /> : null}
+      <MobileNativeChatDetailsSheet sheet={sheet} title={title} subtitle={itemNames || time?.full}>
+        <View style={styles.senders}>
+          {shown.map((each) => (
+            <OpenSender
+              key={each.party.address}
+              from={from}
+              sender={each}
+              unnamed={unnamed}
+              close={sheet.close}
+              recipient={agentMessageHeadingNamesRecipient(heading)}
+            />
+          ))}
+        </View>
+        {attachments}
+        <MobileNativeChatMarkdown
+          content={text}
+          rangeSelectable
+          {...prose}
+          onLongPress={onLongPress}
+        />
+        {status}
+        {merged.map((earlier) => {
+          const earlierHeading = earlier.from && agentMessageHeading(earlier.from, earlier)
+          const earlierText = mobileNativeChatDisplayCopyText(earlier)
+          return (
+            <View key={earlier.id} style={styles.mergedEntry}>
+              <View style={styles.mergedMeta}>
+                {earlierHeading && mobileAgentMessageLead(earlierHeading, t) !== words ? (
+                  <Text style={styles.mergedWords}>
+                    {mobileAgentMessageLead(earlierHeading, t, true)}
+                  </Text>
+                ) : null}
+                {earlier.agentStartItems?.length ? (
+                  <Text style={styles.mergedWords}>
+                    {`${t('chat.agentMessage.row.forItems', 'for')} ${earlier.agentStartItems
+                      .map((item) => item.title)
+                      .join(', ')}`}
+                  </Text>
+                ) : null}
+                <MobileNativeChatMessageTime timestamp={earlier.timestamp} fontScale={fontScale} />
+              </View>
+              {earlierText.trim() ? (
+                <MobileNativeChatMarkdown
+                  content={earlierText}
+                  rangeSelectable
+                  {...prose}
+                  onLongPress={onLongPress}
+                />
+              ) : null}
+            </View>
+          )
+        })}
+        {canCopy ? (
+          <View style={styles.copy}>
+            <MobileSourceCopyButton
+              text={text}
+              accessibilityLabel={t('chat.message.copyMessage', 'Copy message')}
+            />
+          </View>
+        ) : null}
+      </MobileNativeChatDetailsSheet>
+    </>
   )
-}
+})
 
 /** Opens the sender's chat or terminal, where this phone can open one. */
 function OpenSender({
   from,
   sender,
   unnamed,
-  named = false,
+  close,
   recipient = false
 }: {
   from: AgentMessageSource
   sender: Sender
   unnamed: string
-  /** Its name beside the icon, for mail from several senders. */
-  named?: boolean
+  close: MobileNativeChatSheetClose
   /** The name stands alone for who received it; German says "an Eule". */
   recipient?: boolean
 }): React.JSX.Element | null {
@@ -326,7 +287,7 @@ function OpenSender({
   const open = useContext(MobileAgentMessageOpenContext)
   const name = useMobileAgentMessageName(sender)
   if (!open || !agentMessageSenderCanOpen(sender)) {
-    return null
+    return <Text style={styles.namedText}>{name ?? unnamed}</Text>
   }
   return (
     <Pressable
@@ -334,18 +295,16 @@ function OpenSender({
       accessibilityLabel={t('chat.agentMessage.open', 'Open {{name}}', {
         name: name ?? t('session.agentMessageAttribution.unnamedSender', 'an agent')
       })}
-      hitSlop={named ? 8 : 12}
-      onPress={() => open(from, sender)}
-      style={({ pressed }) => [named && styles.named, pressed && pressedStyle]}
+      hitSlop={8}
+      onPress={() => close(() => open(from, sender))}
+      style={({ pressed }) => [styles.named, pressed && pressedStyle]}
     >
-      {named ? (
-        <Text numberOfLines={1} style={styles.namedText}>
-          {recipient
-            ? t('chat.agentMessage.recipientName', '{{name}}', { name: name ?? unnamed })
-            : (name ?? unnamed)}
-        </Text>
-      ) : null}
-      <ArrowUpRight size={14} color={named ? colors.textPrimary : colors.textMuted} />
+      <Text numberOfLines={1} style={styles.namedText}>
+        {recipient
+          ? t('chat.agentMessage.recipientName', '{{name}}', { name: name ?? unnamed })
+          : (name ?? unnamed)}
+      </Text>
+      <ArrowUpRight size={14} color={colors.textPrimary} />
     </Pressable>
   )
 }
@@ -374,8 +333,6 @@ function SenderMark({
 
 const stylesSheet = themedStyleSheet((colors) => ({
   copy: { alignSelf: 'flex-start' },
-  waiting: { opacity: 0.7 },
-  waitingActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   mergedEntry: { gap: spacing.xs },
   mergedMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   mergedWords: { color: colors.textMuted, fontSize: typography.metaSize, flexShrink: 1 },

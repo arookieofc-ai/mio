@@ -23,7 +23,7 @@ export function mobileNativeChatEventRowType(fontScale: number) {
 export type MobileNativeChatEventBadge = 'running' | 'failed'
 
 /** The row's 14pt mark with its state in a badge at the bottom right: a spinner while it runs, a red ✕ when it failed. */
-function MobileNativeChatEventIcon({
+export function MobileNativeChatEventIcon({
   children,
   badge
 }: {
