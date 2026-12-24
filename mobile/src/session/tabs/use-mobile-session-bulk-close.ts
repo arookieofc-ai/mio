@@ -18,7 +18,7 @@ export function useMobileSessionBulkClose(scope: MobileSessionCloseActionsModel)
     sessionTabs,
     sessionTabsRef,
     activeSessionTabIdRef,
-    markdownDocs,
+    markdownDocsRef,
     pendingTerminalActivationAttemptRef,
     activeSessionTab,
     scheduleDelayedAction,
@@ -61,10 +61,10 @@ export function useMobileSessionBulkClose(scope: MobileSessionCloseActionsModel)
   }
   const bulkCloseActions = createBulkCloseSheetActions({
     sessionTabsRef,
-    markdownDocs,
+    markdownDocsRef,
     activeSessionTabIdRef,
     switchSessionTab,
-    closeSessionTab: handleCloseSessionTab,
+    closeSessionTab: (tab) => handleCloseSessionTab(tab, undefined, { ignoreMissing: true }),
     confirmBulkClose: (count) =>
       new Promise<boolean>((resolve) => {
         setBulkCloseCount(count)
