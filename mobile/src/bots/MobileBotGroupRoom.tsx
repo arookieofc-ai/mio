@@ -24,7 +24,7 @@ import { useMobileBotGroupComposer } from './use-mobile-bot-group-composer'
 import { MobileBotGroupDeleteConfirm } from './MobileBotGroupDeleteConfirm'
 import { botGroupMenuActions } from './bot-group-menu-actions'
 import { botGroupRoomOrder } from '../../../src/shared/bots/bot-group-room-order'
-import { groupNewThread, groupSend, groupStop } from './bot-group-operations'
+import { groupSend, groupStop } from './bot-group-operations'
 import { MobileBotGroupRoomBar } from './MobileBotGroupRoomBar'
 import { MobileBotFaceStack } from './MobileBotFaceStack'
 import { useMobileBotGroupTranscript } from './use-mobile-bot-group-transcript'
@@ -41,6 +41,7 @@ import { structuredAgentSessionHostSupport } from '../session/native-chat/agent-
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { MobileNativeChatSendErrorBanner } from '../session/native-chat/status/MobileNativeChatSendErrorBanner'
 import { useMobileBotGroupDraft } from './use-mobile-bot-group-draft'
+import { useStartBotGroupThread } from './use-start-bot-group-thread'
 import { MobileNativeChatInputLockStatus } from '../session/native-chat/composer/field/MobileNativeChatInputLockStatus'
 import type { MobileNativeChatHostOutage } from '../session/native-chat/status/mobile-native-chat-host-outage'
 import {
@@ -92,7 +93,12 @@ export function MobileBotGroupRoom({
   const { text: draft, edit: setDraft } = composerDraft
   const [error, setError] = useState<string | null>(null)
   const [menu, setMenu] = useState<'actions' | 'members' | 'replies' | 'delete' | null>(null)
-  const [startingThread, setStartingThread] = useState(false)
+  const { startThread, startingThread } = useStartBotGroupThread(
+    client,
+    groupId,
+    setThreadId,
+    setError
+  )
   const [itemsOpen, setItemsOpen] = useState(false)
   const itemsOnPhone = hostCapabilities?.includes(BOTS_ITEMS_RUNTIME_CAPABILITY) === true
   const { sessions, report } = useMobileBotGroupSessions()
@@ -147,20 +153,6 @@ export function MobileBotGroupRoom({
       }
     } catch (error) {
       setError(botFailureMessage(error) ?? String(error))
-    }
-  }
-  const startThread = async () => {
-    if (startingThread) {
-      return
-    }
-    setStartingThread(true)
-    try {
-      const result = groupNewThread.interpret(await groupNewThread.request(client, { groupId }))
-      setThreadId(result.threadId)
-    } catch (error) {
-      setError(botFailureMessage(error) ?? String(error))
-    } finally {
-      setStartingThread(false)
     }
   }
   const workingCount =
@@ -250,7 +242,7 @@ export function MobileBotGroupRoom({
                 fontScale={fontScale}
                 onStop={(botId) => void stop(botId)}
                 onReply={(botId) =>
-                  group && setDraft(botGroupReplyDraft(botId, draft, group, bots))
+                  group && setDraft((current) => botGroupReplyDraft(botId, current, group, bots))
                 }
               />
             ))
