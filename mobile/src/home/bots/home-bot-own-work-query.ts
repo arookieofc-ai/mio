@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import type { BotOthersWork } from '../../bots/bot-others-work'
+import type { WorkspaceKey } from '../../../../src/shared/workspace/identity/workspace-scope'
 import type { BotRowLineChat } from '../../../../src/shared/bots/bot-row-line'
 import {
   botChangeConcerns,
@@ -13,13 +14,14 @@ import { defineHostQuery } from '../../query/host-query'
 import { hostConnectionEpoch } from '../../query/host-status-query'
 
 const stringList = z.array(z.string()).catch([])
+const workspaceEntry = z
+  .looseObject({ key: z.string(), environmentId: z.string().optional() })
+  .transform((row) => row as { key: WorkspaceKey; environmentId?: string })
 const othersWorkEntry = z.looseObject({
   chatIds: stringList,
   paneKeys: stringList,
   dispatchIds: stringList,
-  workspaces: z
-    .array(z.looseObject({ key: z.string(), environmentId: z.string().optional() }))
-    .catch([]),
+  workspaces: z.array(workspaceEntry).catch([]),
   automationIds: stringList
 })
 
@@ -31,7 +33,8 @@ function readOthersWork(value: unknown): Readonly<Record<string, BotOthersWork>>
   for (const [botId, raw] of Object.entries(value)) {
     const parsed = othersWorkEntry.safeParse(raw)
     if (parsed.success) {
-      out[botId] = parsed.data
+      const { chatIds, paneKeys, dispatchIds, workspaces, automationIds } = parsed.data
+      out[botId] = { chatIds, paneKeys, dispatchIds, workspaces, automationIds }
     }
   }
   return Object.keys(out).length > 0 ? out : undefined
