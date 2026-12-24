@@ -3,6 +3,7 @@ import { MioRuntimeWithTitlelessPaneAgentIdentity } from '../wait/titleless-pane
 import type { RuntimeAgentPromptWriteOptions } from './agent-prompt-write-options'
 import {
   AGENT_PROMPT_SUBMIT,
+  cursorCollapsesPaste,
   isHeldAgentPromptDraft,
   openCodeCollapsesPaste
 } from '../../../../shared/agent-launch/startup/agent-prompt-injection'
@@ -13,6 +14,7 @@ import {
 } from './agent-prompt-submission-verification'
 import { TUI_AGENT_CONFIG } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { readOpenCodeComposerDraft } from '../../../../shared/terminal/input/opencode-composer'
+import { readCursorAgentPasteDraft } from '../../../../shared/terminal/input/cursor-agent-composer-draft'
 import type { TerminalAgent } from '../../../../shared/agent-status/identity/terminal-agent'
 
 /** How often a held prompt is re-read when the agent sets no blind-retry delay. */
@@ -29,12 +31,7 @@ type HeldAgentPrompt = {
  *  collapses into `[Pasted ~N lines]` asynchronously, so an Enter that beats it leaves the prompt
  *  unsent (#45760). */
 function armsOpenCodePasteRetry(held: HeldAgentPrompt): boolean {
-  return (
-    // Why: a busy OpenCode steers or queues the send with no new turn edge to end the wait on.
-    held.baseline.status !== 'working' &&
-    held.prompt !== undefined &&
-    openCodeCollapsesPaste(held.prompt)
-  )
+  return held.prompt !== undefined && openCodeCollapsesPaste(held.prompt)
 }
 
 export abstract class MioRuntimeWithResubmitHeldAgentPrompt extends MioRuntimeWithTitlelessPaneAgentIdentity {
@@ -46,7 +43,15 @@ export abstract class MioRuntimeWithResubmitHeldAgentPrompt extends MioRuntimeWi
     held: HeldAgentPrompt
   ): Promise<number> {
     const agent = this.getPtyAgent(ptyId)
-    if (agent !== 'opencode' && agent !== 'opencode2') {
+    const retriesAfterSend = agent === 'opencode' || agent === 'opencode2'
+    // Why: a busy OpenCode or Cursor steers or queues the send, with no new turn edge to end the wait on.
+    if ((retriesAfterSend || agent === 'cursor') && held.baseline.status === 'working') {
+      return Promise.resolve(0)
+    }
+    if (agent === 'cursor' && !this.mayCursorHoldPaste(ptyId, held.prompt)) {
+      return Promise.resolve(0)
+    }
+    if (!retriesAfterSend) {
       return this.resubmitHeldAgentPrompt(ptyId, generation, agent, options, held)
     }
     if (armsOpenCodePasteRetry(held)) {
@@ -58,6 +63,17 @@ export abstract class MioRuntimeWithResubmitHeldAgentPrompt extends MioRuntimeWi
       options.onHeldPromptRetry?.(retry)
     }
     return Promise.resolve(0)
+  }
+
+  /** Whether Cursor may hold `prompt` unsent: it drops only an Enter it reads along with the paste,
+   *  so its chip already on screen means Enter came after. Call in Enter's event-loop turn, before
+   *  the PTY can answer it. */
+  private mayCursorHoldPaste(ptyId: string, prompt: string | undefined): boolean {
+    if (prompt === undefined || !cursorCollapsesPaste(prompt)) {
+      return false
+    }
+    const draft = readCursorAgentPasteDraft(this.readRuledScreen(ptyId)?.lines ?? [])
+    return !isHeldAgentPromptDraft(draft ?? undefined, prompt, 0)
   }
 
   /** Arms, before a typed mailbox notice's Enter, the same held-prompt retry a send gets: at most one
@@ -79,7 +95,6 @@ export abstract class MioRuntimeWithResubmitHeldAgentPrompt extends MioRuntimeWi
       return null
     }
     const agent = this.getPtyAgent(ptyId)
-    const openCode = agent === 'opencode' || agent === 'opencode2'
     const held: HeldAgentPrompt = {
       baseline,
       readActivity: () => this.getAgentPromptActivity(handle, ptyId),
@@ -109,7 +124,7 @@ export abstract class MioRuntimeWithResubmitHeldAgentPrompt extends MioRuntimeWi
         if (!isCurrent() || (await agentPromptSettledWithin(held, 0, options.signal))) {
           return false
         }
-        const draft = await this.readHeldPromptDraft(ptyId, openCode)
+        const draft = await this.readHeldPromptDraft(ptyId, agent)
         // An unreadable screen can't show the notice was taken: report it as one that may wait.
         return (
           isCurrent() && (draft === null || isHeldAgentPromptDraft(draft, notice, 1 + resubmits))
@@ -121,7 +136,7 @@ export abstract class MioRuntimeWithResubmitHeldAgentPrompt extends MioRuntimeWi
   }
 
   /** Retry blind Enter and drafts held by Windows input-record pastes, unopened dsh launchpads or
-   *  OpenCode's async paste; retries cannot fail a submitted prompt. */
+   *  OpenCode's and Cursor's late pastes; retries cannot fail a submitted prompt. */
   private async resubmitHeldAgentPrompt(
     ptyId: string,
     generation: number,
@@ -144,6 +159,7 @@ export abstract class MioRuntimeWithResubmitHeldAgentPrompt extends MioRuntimeWi
     const deadline = Date.now() + held.heldBudgetMs + recheckMs
     let resubmits = 0
     let gatedResubmits = 0
+    let consecutiveGoneReads = 0
     try {
       do {
         const waitMs = blind ? recheckMs : Math.min(recheckMs, deadline - Date.now())
@@ -155,22 +171,31 @@ export abstract class MioRuntimeWithResubmitHeldAgentPrompt extends MioRuntimeWi
         const holdsPrompt = async (): Promise<boolean> =>
           prompt !== undefined &&
           isHeldAgentPromptDraft(
-            (await this.readHeldPromptDraft(ptyId, openCode)) ?? undefined,
+            (await this.readHeldPromptDraft(ptyId, agent)) ?? undefined,
             prompt,
             1 + resubmits
           )
         if (!blind && !(await holdsPrompt())) {
           // Gone after a gated retry means it was taken; before one, the burst may still be read.
           // dsh paints its draft at once and OpenCode once a file stat resolves, so gone means
-          // it was taken (or dsh's guide covers it).
-          if (gatedResubmits > 0 || readsLaunchDraft || openCode) {
+          // it was taken (or dsh's guide covers it). Other agents require two consecutive gone
+          // reads after a retry, so one mid-repaint frame does not end the budget early.
+          if (readsLaunchDraft || openCode || (gatedResubmits > 0 && ++consecutiveGoneReads >= 2)) {
             return resubmits
           }
           continue
         }
+        consecutiveGoneReads = 0
         await options.beforeWrite?.(ptyId)
         // Recheck after yielding: read the screen before the synchronous deadline/turn checks to avoid stale writes.
-        if (!blind && (!(await holdsPrompt()) || Date.now() >= deadline)) {
+        if (!blind && !(await holdsPrompt())) {
+          if (readsLaunchDraft || openCode || ++consecutiveGoneReads >= 2) {
+            return resubmits
+          }
+          continue
+        }
+        consecutiveGoneReads = 0
+        if (!blind && Date.now() >= deadline) {
           return resubmits
         }
         if (await agentPromptSettledWithin(held, 0, options.signal)) {
@@ -195,14 +220,17 @@ export abstract class MioRuntimeWithResubmitHeldAgentPrompt extends MioRuntimeWi
   /** The composer's text: undefined when empty, null when the screen could not be read. */
   private async readHeldPromptDraft(
     ptyId: string,
-    openCode: boolean
+    agent: TerminalAgent | null
   ): Promise<string | null | undefined> {
     // Why: this read also catches the emulator up to the latest output.
     const screen = await this.readCurrentTerminalWaitScreen(ptyId)
     if (!screen) {
       return null
     }
-    if (!openCode) {
+    if (agent === 'cursor') {
+      return projectedComposerDraft(screen) ?? readCursorAgentPasteDraft(screen.lines) ?? undefined
+    }
+    if (agent !== 'opencode' && agent !== 'opencode2') {
       return projectedComposerDraft(screen)
     }
     // Why: OpenCode's composer has no prompt glyph, so read its box from the caught-up grid.
