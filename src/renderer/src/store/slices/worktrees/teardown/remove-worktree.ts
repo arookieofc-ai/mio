@@ -6,14 +6,9 @@ import { forgetHugeRepoWarningDismissalsForWorktrees } from '@/lib/source-contro
 import { forgetWorktreeSleepIntent } from '@/lib/workspace/sleep/worktree-sleep-intent'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import {
-  resolveWorktreeOperationRouteResult,
-  resolveWorktreeOperationRouteResultForHost
-} from '@/lib/workspace/ownership/worktree-operation-route'
-import {
   beginHostQualifiedRemoval,
   completeSameIdHostScopedRemoval,
-  findWorktreeOnConfirmedHost,
-  refuseUnprovableRemoteHostRouting
+  findWorktreeOnConfirmedHost
 } from './host-qualified-worktree-removal'
 import {
   resolveSameIdSurvivingHostId,
@@ -29,13 +24,12 @@ import { getWorktreeDeleteStateKey } from './worktree-delete-state'
 import { pruneHostedReviewLinkMutationGenerations } from '../metadata/hosted-review-link-mutation'
 import { rememberAuthoritativelyRemovedWorktrees } from '../listing/authoritative-worktree-removal-memory'
 import { rememberPreservedBranchCleanup } from './preserved-branch-cleanup-target'
-import {
-  isRuntimeRepoNotFoundError,
-  isRuntimeSelectorNotFoundError
-} from '../listing/runtime-worktree-rpc-errors'
 import { recordRemovedWorktreeSnapshotPrune } from './removed-worktree-snapshot-prune'
 import { retireRemovedWorktreeCommitDrafts } from '@/lib/source-control/drafts/source-control-commit-draft-session'
-import { dispatchWorktreeRemoval } from './dispatch-worktree-removal'
+import {
+  removeFromConfirmedHost,
+  PairedServerUpdateRequiredRemovalError
+} from './paired-worktree-removal'
 import { tearDownRemovedWorktreeRendererState } from './removed-worktree-renderer-teardown'
 import {
   captureWorktreeStateBeforeRemoval,
@@ -45,7 +39,6 @@ import { resolveWorktreeRemovalPreference } from './worktree-removal-preference'
 import { completePreservedBranchCleanup } from './complete-preserved-branch-cleanup'
 import type { WorktreeSlice } from '../worktree-slice-contract'
 import type { WorktreeSliceGet, WorktreeSliceSet } from '../listing/worktree-slice-types'
-import type { RemoveWorktreeResult } from '../../../../../../shared/worktree/create-types'
 
 export function createRemoveWorktree(
   set: WorktreeSliceSet,
@@ -109,62 +102,22 @@ export function createRemoveWorktree(
       }
       // Why: forget-local clears Mio's records via local IPC regardless of host — the remote is gone or unreachable.
       const target = runtimeTargetForOwnerEnvironment(removalRoute?.runtimeEnvironmentId ?? null)
-      const unprovableRemoteRouting = policy.forgetLocalOnly
-        ? null
-        : refuseUnprovableRemoteHostRouting(get, worktreeId, target.kind)
-      if (unprovableRemoteRouting) {
-        throw new Error(unprovableRemoteRouting)
-      }
-      let removalResult: RemoveWorktreeResult
-      let snapshotPruneHandledByLocalMain = policy.forgetLocalOnly || target.kind === 'local'
-      try {
-        removalResult = await dispatchWorktreeRemoval({
-          worktreeId,
-          hostId,
-          force: policy.force,
-          skipArchive,
-          get,
-          target,
-          options: policy.options,
-          assertCurrent: () => removalGenerationGuard?.assertCurrent()
-        })
-      } catch (error) {
-        if (
-          !policy.forgetLocalOnly &&
-          target.kind !== 'local' &&
-          (isRuntimeRepoNotFoundError(error) || isRuntimeSelectorNotFoundError(error))
-        ) {
-          // Missing means stale mirror; ambiguous or changed ownership must fail closed.
-          const currentResolution = requiredExecutionHostId
-            ? resolveWorktreeOperationRouteResultForHost(get(), worktreeId, requiredExecutionHostId)
-            : resolveWorktreeOperationRouteResult(get(), worktreeId)
-          if (currentResolution.kind === 'ambiguous') {
-            throw error
-          }
-          if (currentResolution.kind === 'resolved') {
-            removalGenerationGuard?.assertCurrent()
-          }
-          try {
-            removalResult = await window.api.worktrees.forgetLocal({
-              worktreeId,
-              hostId,
-              ...(options?.snapshotPruneBatchId
-                ? { snapshotPruneBatchId: options.snapshotPruneBatchId }
-                : {})
-            })
-            snapshotPruneHandledByLocalMain = true
-          } catch (fallbackError) {
-            // Preserve the remote verdict as fallback failure context.
-            throw new Error(
-              fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
-              { cause: error }
-            )
-          }
-        } else {
-          throw error
-        }
-      }
-
+      const { removalResult, assertPairing, proof, snapshotPruneHandledByLocalMain } =
+        await removeFromConfirmedHost(
+          {
+            worktreeId,
+            hostId,
+            force: policy.force,
+            skipArchive,
+            get,
+            target,
+            options: policy.options
+          },
+          requiredExecutionHostId,
+          sameIdSurvivingHostId,
+          removalGenerationGuard
+        )
+      assertPairing()
       retireRemovedWorktreeCommitDrafts(worktreeId, requiredExecutionHostId ?? hostId)
       beforeRemoval = retireWorktreeDraftOwners(beforeRemoval)
 
@@ -176,6 +129,7 @@ export function createRemoveWorktree(
         })
       }
 
+      assertPairing()
       // Same-ID survivor keeps shared surfaces; remove only confirmed host row, but still clean its unshared VM (completeSameIdHostScopedRemoval).
       if (requiredExecutionHostId) {
         const currentSameIdSurvivingHostId = resolveSameIdSurvivingHostId(
@@ -204,6 +158,8 @@ export function createRemoveWorktree(
               target,
               worktreeBeforeRemoval,
               suppressPreservedBranchToast: options?.suppressPreservedBranchToast === true,
+              proof,
+              assertPairing,
               rowAlreadyDropped: true
             })
           }
@@ -232,6 +188,7 @@ export function createRemoveWorktree(
         }
       }
 
+      assertPairing()
       await tearDownRemovedWorktreeRendererState({
         set,
         get,
@@ -242,13 +199,15 @@ export function createRemoveWorktree(
         catalogVersion: removalResult?.catalogVersion,
         confirmedDiscards: options?.confirmedDiscards
       })
+      assertPairing()
       const preservedBranch = removalResult?.preservedBranch
       const cleanup = rememberPreservedBranchCleanup(
         worktreeId,
         preservedBranch,
         hostId,
         removalRoute,
-        target
+        target,
+        proof
       )
       const branchCleanupOptions = {
         ...(hostId ? { hostId } : {}),
@@ -293,8 +252,15 @@ export function createRemoveWorktree(
         },
         sessionRefusal
       )
+      const failure = {
+        ok: false as const,
+        error,
+        ...(err instanceof PairedServerUpdateRequiredRemovalError
+          ? { reasonCode: 'paired-server-update-required' as const }
+          : {})
+      }
       if (get().deleteStateByWorktreeId[deleteStateKey] !== deleteMark) {
-        return { ok: false as const, error, superseded: true as const }
+        return { ...failure, superseded: true as const }
       }
       set((s) => ({
         deleteStateByWorktreeId: {
@@ -310,7 +276,7 @@ export function createRemoveWorktree(
           }
         }
       }))
-      return { ok: false as const, error }
+      return failure
     }
   }
 }

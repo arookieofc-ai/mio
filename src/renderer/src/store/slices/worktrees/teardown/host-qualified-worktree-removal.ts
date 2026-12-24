@@ -1,3 +1,4 @@
+import type { PairedRemovalProof } from './paired-worktree-removal'
 /** Pin every removal step to confirmed host; same repoId::path on another machine may hold different uncommitted work (STA-4343). */
 import type { WorktreeSliceGet, WorktreeSliceSet } from '../listing/worktree-slice-types'
 import type { RemoveWorktreeResult } from '../../../../../../shared/worktree/create-types'
@@ -6,7 +7,6 @@ import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import {
-  getWorktreeOperationOwnerHostIds,
   resolveWorktreeOperationRoute,
   resolveWorktreeOperationRouteForHost,
   type WorktreeOperationRoute
@@ -15,7 +15,6 @@ import { captureWorktreeOperationGenerationGuard } from '@/lib/workspace/ownersh
 import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
 import { appliedWorktreeCatalogVersionPatch } from '../listing/worktree-catalog-version-state'
 import { WORKTREE_REMOVAL_HOST_CHANGED_ERROR } from '../listing/worktree-slice-constants'
-import { translate } from '@/i18n/i18n'
 import { cleanupEphemeralVmRuntimesForDeleted } from '@/runtime/ephemeral-vm/ephemeral-vm-runtime-cleanup'
 import { purgeOrphanedRuntimeSshProjects } from './orphaned-runtime-ssh-project-purge'
 import { completePreservedBranchCleanup } from './complete-preserved-branch-cleanup'
@@ -113,24 +112,6 @@ export function beginHostQualifiedRemoval(
 }
 
 /** Refuse remote collisions: older hosts strip hostId and may delete a different owner; local main ships with this renderer and honors it. TODO(STA-4343): gate worktree.rm host qualification like WORKTREE_CREATE_IDEMPOTENCY_RUNTIME_CAPABILITY. */
-export function refuseUnprovableRemoteHostRouting(
-  get: WorktreeSliceGet,
-  worktreeId: string,
-  targetKind: string
-): string | null {
-  if (targetKind === 'local') {
-    return null
-  }
-  if (getWorktreeOperationOwnerHostIds(get(), worktreeId).length <= 1) {
-    return null
-  }
-  return translate(
-    'auto.store.slices.workspace.cleanup.hostCollision',
-    'Error: this workspace exists on multiple hosts at the same path'
-  )
-}
-
-/** The row on the confirmed host only — a same-id row elsewhere must not stand in for it. */
 export function findWorktreeOnConfirmedHost(
   get: WorktreeSliceGet,
   worktreeId: string,
@@ -163,6 +144,8 @@ export async function completeSameIdHostScopedRemoval(args: {
   worktreeBeforeRemoval: PreservedBranchWorktree
   suppressPreservedBranchToast: boolean
   rowAlreadyDropped?: boolean
+  proof?: PairedRemovalProof
+  assertPairing?: () => void
 }): Promise<Awaited<RemoveWorktreeSliceResult>> {
   const {
     set,
@@ -190,7 +173,9 @@ export async function completeSameIdHostScopedRemoval(args: {
   const runtimeCleanup = await cleanupEphemeralVmRuntimesForDeleted({
     hostScopedWorkspaces: [{ workspaceId: worktreeId, executionHostId: requiredExecutionHostId }]
   })
+  args.assertPairing?.()
   await purgeOrphanedRuntimeSshProjects(get, runtimeCleanup.destroyedSshTargetIds)
+  args.assertPairing?.()
   if (!args.rowAlreadyDropped) {
     dropConfirmedHostRow(set, worktreeId, requiredExecutionHostId)
   }
@@ -210,7 +195,8 @@ export async function completeSameIdHostScopedRemoval(args: {
   }
   preservedBranchRuntimeTargetByCleanupKey.set(preservedBranchCleanupKey(cleanup), {
     cleanup,
-    target
+    target,
+    proof: args.proof
   })
   const branchCleanupOptions = { hostId: requiredExecutionHostId, ...runtimeEnvironment }
   const autoDeletedBranch = await completePreservedBranchCleanup({
