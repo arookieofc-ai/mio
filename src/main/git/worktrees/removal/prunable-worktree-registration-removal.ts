@@ -1,9 +1,13 @@
+import { lstat } from 'node:fs/promises'
+import { join } from 'node:path'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
+import { isMissingGitAdminEntry } from '../../../../shared/git/metadata/git-common-directory'
 import {
   CheckoutIdentityRefusal,
   differentCheckoutAtPathError,
   isLockedWorktreeRemovalError,
-  isSubmoduleWorktreeRemovalRefusal
+  isSubmoduleWorktreeRemovalRefusal,
+  SUBMODULE_REMOVAL_REFUSAL
 } from '../../../../shared/worktree/removal/removal'
 import { readCheckoutMarkerState } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
 import { tryRemoveEmptyHostDirectory } from '../../../workspaces/removal/worktree-markerless-leftover'
@@ -19,6 +23,45 @@ import {
 /** Malformed worktree registrations ending in `.git` must keep their repair/prune refusal. */
 export function isGitFileWorktreePath(worktreePath: string): boolean {
   return worktreePath.split(/[\\/]/).at(-1) === '.git'
+}
+
+/** True when the linked worktree's admin directory stores initialized submodule repositories. */
+export async function hasLinkedWorktreeSubmoduleStore(
+  repoPath: string,
+  worktreePath: string,
+  options: GitWorktreeExecOptions = {}
+): Promise<boolean> {
+  if (isGitFileWorktreePath(worktreePath)) {
+    return false
+  }
+  const { adminDir } = await resolveLinkedWorktreeAdminDir(repoPath, worktreePath, options)
+  if (!adminDir) {
+    return false
+  }
+  try {
+    await waitForPromiseWithSignal(lstat(join(adminDir, 'modules')), options.signal)
+    return true
+  } catch (error) {
+    if (isMissingGitAdminEntry(error)) {
+      return false
+    }
+    throw error
+  }
+}
+
+/** Only an explicit confirmation on a forced removal may drop a linked checkout's admin submodule store. */
+export async function assertLinkedWorktreeSubmoduleStorePreserved(
+  repoPath: string,
+  worktreePath: string,
+  waiver: { force?: boolean; discardSubmoduleWork?: boolean } = {},
+  options: GitWorktreeExecOptions = {}
+): Promise<void> {
+  if (waiver.force && waiver.discardSubmoduleWork) {
+    return
+  }
+  if (await hasLinkedWorktreeSubmoduleStore(repoPath, worktreePath, options)) {
+    throw new Error(SUBMODULE_REMOVAL_REFUSAL)
+  }
 }
 
 export type PrunableWorktreeRemovalOutcome = 'removed' | 'unregistered' | 'has-marker'

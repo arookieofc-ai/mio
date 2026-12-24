@@ -13,7 +13,6 @@ import {
   resolveWorktreeRemovalMetadata,
   resolveWorktreeRemovalRepoOwner
 } from '../../../workspaces/removal/worktree-removal-repo-owner'
-import type { RuntimePreservedBranchCleanup } from '../../repositories/runtime-preserved-branch-cleanup'
 import { listWorktreesStrict } from '../../../git/worktrees/catalog/worktree-listing'
 import {
   authorizeWindowsCheckout,
@@ -53,19 +52,14 @@ import {
   type RuntimeLocalWorktreeRemovalFinishArgs
 } from './runtime-registered-local-worktree-removal'
 import { finishRuntimeLocalWorktreeRemoval } from './runtime-local-worktree-removal-finish'
-
-type InterruptedWorktreeRemovalHost = {
-  store: RuntimeStore
-  acquireWatcherRemoval: (path: string) => Promise<{ finish: (removed: boolean) => Promise<void> }>
-  closeWatchers: (path: string) => Promise<void>
-  preservedBranchCleanup: Pick<RuntimePreservedBranchCleanup, 'preserveHead' | 'remember'>
-  /** A retry's teardown: terminals opened in the folder before the user removed it. */
-  stopPtys?: () => Promise<void>
-  /** Drops the worktree's host state (metadata, history, caches), as every removal path does. */
-  purge: (record: WorktreeRemovalRecord) => void | Promise<void>
-  onRemoved: (record: WorktreeRemovalRecord) => void
-  publish: (repoId: string) => void
-}
+import {
+  assertResumedSubmodulesSafe,
+  type SubmoduleRemovalWaiver
+} from './resumed-worktree-submodule-safety'
+import type {
+  InterruptedLocalWorktreeRemovalArgs,
+  InterruptedWorktreeRemovalHost
+} from './interrupted-worktree-removal-host'
 
 /** The background job that finishes one interrupted removal on this host. */
 export function interruptedLocalWorktreeRemovalJob(
@@ -93,6 +87,7 @@ export function interruptedLocalWorktreeRemovalJob(
           return host.acquireWatcherRemoval(path)
         },
         closeWatchers: host.closeWatchers,
+        discardSubmoduleWork: host.discardSubmoduleWork === true,
         stopPtys: host.stopPtys,
         preserveBranchHead: (result, fallbackHead) =>
           host.preservedBranchCleanup.preserveHead(result, fallbackHead),
@@ -115,17 +110,6 @@ export function interruptedLocalWorktreeRemovalJob(
   }
 }
 
-type InterruptedLocalWorktreeRemovalArgs = Pick<
-  RuntimeLocalWorktreeRemovalFinishArgs,
-  'removedPushTarget' | 'closeWatchers' | 'preserveBranchHead' | 'finishRemoval'
-> & {
-  store: RuntimeStore
-  record: WorktreeRemovalRecord
-  acquireWatcherRemoval: (path: string) => Promise<{ finish: (removed: boolean) => Promise<void> }>
-  stopPtys?: () => Promise<void>
-  stopSignal: AbortSignal
-}
-
 /** Finish from current Git/disk evidence; native markerless roots permit only empty rmdir. */
 async function finishInterruptedLocalWorktreeRemoval(
   args: InterruptedLocalWorktreeRemovalArgs
@@ -137,7 +121,7 @@ async function finishInterruptedLocalWorktreeRemoval(
     return {}
   }
   const localOptions = getLocalProjectWorktreeGitOptions(store, repo)
-  const finishArgs: RuntimeLocalWorktreeRemovalFinishArgs = {
+  const finishArgs: RuntimeLocalWorktreeRemovalFinishArgs & SubmoduleRemovalWaiver = {
     store,
     removedPushTarget: args.removedPushTarget,
     closeWatchers: args.closeWatchers,
@@ -146,6 +130,7 @@ async function finishInterruptedLocalWorktreeRemoval(
     repo,
     localOptions,
     force: record.force,
+    discardSubmoduleWork: args.discardSubmoduleWork === true,
     deleteBranch: record.deleteBranch,
     target: { id: record.worktreeId }
   }
@@ -155,9 +140,7 @@ async function finishInterruptedLocalWorktreeRemoval(
     includeCreatePreparations: true
   })
   throwIfSignalAborted(args.stopSignal)
-  const registered = worktrees.some((worktree) =>
-    areWorktreePathsEqual(worktree.path, record.worktreePath)
-  )
+  const registered = worktrees.some((w) => areWorktreePathsEqual(w.path, record.worktreePath))
   let deletable = registered
     ? findRegisteredDeletableWorktree(
         repo.path,
@@ -207,7 +190,9 @@ async function finishInterruptedLocalWorktreeRemoval(
       repoPath: repo.path,
       localWorktreeGitOptions: localOptions,
       registeredWorktree: deletable,
-      deleteBranch: false
+      deleteBranch: false,
+      force: record.force,
+      discardSubmoduleWork: args.discardSubmoduleWork === true
     })
     deletable = undefined
   }
@@ -218,6 +203,9 @@ async function finishInterruptedLocalWorktreeRemoval(
       : false
   if (!native && !deletable && !leftover) {
     await assertUnregisteredCheckoutMarkerAbsent(record, optionsWithSignal)
+  }
+  if (deletable) {
+    await assertResumedSubmodulesSafe(repo.path, record.worktreePath, finishArgs, optionsWithSignal)
   }
   if (leftover) {
     if (!record.force) {
@@ -256,6 +244,12 @@ async function finishInterruptedLocalWorktreeRemoval(
       gate,
       args.stopSignal,
       async () => {
+        await assertResumedSubmodulesSafe(
+          repo.path,
+          record.worktreePath,
+          finishArgs,
+          optionsWithSignal
+        )
         await assertRegisteredCheckoutUnchanged(repo.path, accepted, optionsWithSignal)
         await checkNotReplaced()
       },

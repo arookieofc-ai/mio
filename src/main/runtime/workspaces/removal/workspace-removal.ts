@@ -212,22 +212,22 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
             }
           })
         }
-        const canonicalWorktreePath = registeredWorktree.path
         const deleteBranch = options.deleteBranch ?? removedMeta?.preserveBranchOnDelete !== true
-        if (
-          await isStaleLocalWorktreeRegistration(
-            registeredWorktree,
-            force,
-            removedMeta,
-            localWorktreeGitOptions
-          )
-        ) {
+        const stale = await isStaleLocalWorktreeRegistration(
+          registeredWorktree,
+          force,
+          removedMeta,
+          localWorktreeGitOptions
+        )
+        if (stale) {
           const removalResult = await removeStaleLocalWorktreeRegistration({
-            canonicalWorktreePath,
+            canonicalWorktreePath: registeredWorktree.path,
             repoPath: repo!.path,
             localWorktreeGitOptions,
             registeredWorktree,
-            deleteBranch
+            deleteBranch,
+            force,
+            discardSubmoduleWork: options.discardSubmoduleWork
           })
           await cleanupUnusedWorktreePushTargetRemote(
             repo!.path,
