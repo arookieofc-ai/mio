@@ -43,6 +43,7 @@ import {
   setPaneRatios,
   splitPane
 } from './commands/workspace-layout-pane-commands'
+import { movePaneToTab } from './commands/workspace-layout-move-pane-to-tab'
 import { restartPane, sleep, startPane, wake } from './commands/workspace-layout-process-commands'
 import {
   closeTabs,
@@ -138,6 +139,8 @@ function applyCommand(
       return setPaneRatios(model, command)
     case 'movePane':
       return movePane(model, command)
+    case 'movePaneToTab':
+      return movePaneToTab(model, command, context)
     case 'equalizePanes':
       return equalizePanes(model, command)
     case 'movePaneToNewTab':

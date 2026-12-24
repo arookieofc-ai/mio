@@ -156,6 +156,7 @@ export function clientLayoutCommand(
     case 'closeTabs':
     case 'setPaneRatios':
     case 'movePane':
+    case 'movePaneToTab':
     case 'equalizePanes':
     case 'renameTab':
     case 'renamePane':
