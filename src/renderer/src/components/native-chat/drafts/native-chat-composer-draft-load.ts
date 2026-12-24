@@ -27,6 +27,8 @@ import {
   removeLegacyLocalStorageNativeChatComposerDrafts,
   type StoredNativeChatComposerDraft
 } from './native-chat-composer-draft-storage'
+import { resolvePaneDraftMoves } from './native-chat-pane-draft-moves'
+import { useAppStore } from '@/store/index'
 
 /** Pre-hydration appends replay over loaded drafts; ordinary edits replace them. */
 export type DraftAppend = (draft: StoredNativeChatComposerDraft) => StoredNativeChatComposerDraft
@@ -129,6 +131,8 @@ function applyLoaded(
   load.editedBeforeLoad.clear()
   load.appendsBeforeLoad.clear()
   load.deletionsBeforeLoad.length = 0
+  // Moves that waited on this read follow now; later frames retry through the frame follower.
+  resolvePaneDraftMoves(useAppStore.getState())
   flushNativeChatComposerDrafts()
 }
 
