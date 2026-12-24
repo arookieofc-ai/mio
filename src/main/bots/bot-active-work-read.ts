@@ -33,9 +33,11 @@ export function createBotActiveWorkReader() {
   return async <R extends Listed>(
     botId: string,
     reads: BotActiveWorkReads<R>,
-    now = Date.now()
+    now = Date.now(),
+    cli?: string
   ): Promise<BotActiveWorkSection> => {
-    const hit = cache.get(botId)
+    const cacheKey = JSON.stringify([botId, cli])
+    const hit = cache.get(cacheKey)
     if (hit && now - hit.at < FRESH_MS) {
       return hit.section
     }
@@ -58,6 +60,7 @@ export function createBotActiveWorkReader() {
       ])
       const items = await reads.views([...needsYou, ...working.items, ...waiting.items])
       return botActiveWorkSection(items, workers, {
+        cli,
         // Items the reads left out still count toward "N more".
         unread:
           Math.max(0, (working.counts.working ?? 0) - working.items.length) +
@@ -67,9 +70,9 @@ export function createBotActiveWorkReader() {
         workingItemNumbers: new Set(working.items.map(({ number }) => number))
       })
     })()
-    cache.set(botId, { at: now, section })
+    cache.set(cacheKey, { at: now, section })
     // A failed read is tried again on the next turn, never kept.
-    section.catch(() => cache.get(botId)?.section === section && cache.delete(botId))
+    section.catch(() => cache.get(cacheKey)?.section === section && cache.delete(cacheKey))
     return section
   }
 }
@@ -79,16 +82,22 @@ const readers = new WeakMap<MioRuntimeService, ReturnType<typeof createBotActive
 /** The runtime's reads for a turn of one of `botId`'s chats. */
 export function readBotActiveWork(
   runtime: MioRuntimeService,
-  botId: string
+  botId: string,
+  cli?: string
 ): Promise<BotActiveWorkSection> {
   const reader = readers.get(runtime) ?? createBotActiveWorkReader()
   readers.set(runtime, reader)
-  return reader(botId, {
-    items: (status, limit, cursor) =>
-      runtime.botItems
-        .store()
-        .list({ botId, statuses: [status], limit, ...(cursor ? { cursor } : {}) }),
-    views: (items) => runtime.botItems.views(items),
-    workers: () => runtime.botWork.list(botId)
-  })
+  return reader(
+    botId,
+    {
+      items: (status, limit, cursor) =>
+        runtime.botItems
+          .store()
+          .list({ botId, statuses: [status], limit, ...(cursor ? { cursor } : {}) }),
+      views: (items) => runtime.botItems.views(items),
+      workers: () => runtime.botWork.list(botId)
+    },
+    Date.now(),
+    cli
+  )
 }

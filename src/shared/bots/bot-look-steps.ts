@@ -1,3 +1,4 @@
+import { mioCliDisplayToolInput } from '../cli/mio-cli-display-command'
 // A look's steps as Up next shows them while it runs: its connector reads named by place, any
 // other tool call as the chat's own row would name it.
 import type {
@@ -33,7 +34,7 @@ export type LookStep = { position: number } & (
 
 /** A bot's commands name Mio's CLI through a shell default; the owner knows it as `mio`. */
 export function withPlainMioCli(text: string): string {
-  return text.replaceAll('"${MIO_CLI_COMMAND:-mio}"', 'mio')
+  return mioCliDisplayToolInput('Bash', text, true)
 }
 
 /** Shown while a look runs; older steps scroll off. */
@@ -78,7 +79,7 @@ function connectorStep(
   command: string,
   state: LookStepState
 ): Omit<Extract<LookStep, { kind: 'read' | 'find' | 'check' | 'connections' }>, 'position'> | null {
-  const words = shellWords(command)
+  const words = shellWords(withPlainMioCli(command))
   const at = words.indexOf('connector')
   if (at < 1 || !words.slice(0, at).some((word) => /mio/i.test(word))) {
     return null

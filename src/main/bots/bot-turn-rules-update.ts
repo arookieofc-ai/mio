@@ -22,6 +22,7 @@ export type BotLaunchedRules = {
   block: string
   /** Session provider so dynamic host-setting and per-bot chat app rules refresh on later turns. */
   agent?: BotAgent
+  cliCommand?: string
   /** The bot's name the launch prompt states. */
   name: string
   /** Whether the launch gave the agent `block` (a fresh context, or one that rebuilds its prompt). */
@@ -35,6 +36,7 @@ export type BotLaunchedRules = {
 export type BotTurnRules = {
   block: string
   agent?: BotAgent
+  cliCommand?: string
   /** The bot's name as of the latest turn, or the launch's. */
   name: string
   /** The key the agent holds, as far as Mio knows; null: unknown, so the next turn sends it. */
@@ -45,10 +47,11 @@ export type BotTurnRules = {
 }
 
 export function botLaunchedTurnRules(launch: BotLaunchedRules): BotTurnRules {
-  const { block, agent, name, delivered, recorded, rebuilt } = launch
+  const { block, agent, name, cliCommand, delivered, recorded, rebuilt } = launch
   return {
     block,
     ...(agent ? { agent } : {}),
+    ...(cliCommand ? { cliCommand } : {}),
     name,
     held: delivered ? botRulesKey(launch) : recorded,
     recorded,
@@ -68,11 +71,16 @@ export function resolvedBotTurnRules(
   bot: BotRulesOwner | null,
   currentBotChatApps?: (botId: string, agent: BotAgent) => readonly ChatAppSource[] | null
 ): BotTurnRules {
-  const { agent, block, name } = orcaRules
+  const { agent, block, name, cliCommand } = orcaRules
   const nextChatApps = currentBotChatApps && agent ? currentBotChatApps(botId, agent) : null
   const nextBlock =
     agent && (nextChatApps !== null || bot !== null)
-      ? botRulesBlock(agent, bot, nextChatApps ?? (bot ? botConnectedChatApps(bot) : undefined))
+      ? botRulesBlock(
+          agent,
+          bot,
+          nextChatApps ?? (bot ? botConnectedChatApps(bot) : undefined),
+          cliCommand
+        )
       : block
   return { ...orcaRules, block: nextBlock, name: bot?.name ?? name }
 }

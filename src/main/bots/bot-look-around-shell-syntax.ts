@@ -1,3 +1,4 @@
+import { MIO_CLI_SHELL_LAUNCHER } from '../../shared/cli/mio-cli-display-command'
 // How a look-around command reads as shell text: its characters, its chain parts and their words,
 // and the shell syntax named when a part isn't plain words.
 
@@ -5,7 +6,7 @@
 export type LookAroundShell = 'bash' | 'powershell'
 
 /** A shell can read nothing else into these: no globs, braces, tildes, history or expansion. */
-const PLAIN_WORD = /^[A-Za-z0-9._/:=@,+-]+$/
+export const PLAIN_WORD = /^[A-Za-z0-9._/:=@,+-]+$/
 
 /** PowerShell reads curly quotes as quotes and these dashes as `-`, so a quoted value could close
  *  early; refused in both shells, since a command string may reach either. */
@@ -126,7 +127,7 @@ export function unwrapCodexPowerShell(command: string): string | null {
 }
 
 /** How a bot's preamble names this session's own CLI on POSIX; Mio seals the variable. */
-export const BOT_CLI_PREFIX = '"${MIO_CLI_COMMAND:-mio}" '
+export const BOT_CLI_PREFIX = `${MIO_CLI_SHELL_LAUNCHER} `
 
 /** Shell syntax a look-around command may not use, named for the refusal, with the matched text or not. */
 const SHELL_SYNTAX: readonly (readonly [RegExp, string, boolean])[] = [

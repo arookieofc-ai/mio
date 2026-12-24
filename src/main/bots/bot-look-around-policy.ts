@@ -1,10 +1,10 @@
+import { withBareMioName } from './bot-mio-cli-command'
 // What a look-around run may do: read. Enforced where tools are called and where Mio's own
 // commands are answered, never by asking the model. Anything not listed is refused.
 import type { ConnectorActionArgs } from '../../shared/connector-action-contract'
 import { CLI_BOOLEAN_FLAGS, CLI_GLOBAL_VALUE_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { availableChatAppCommands } from '../../shared/connectors/chat-app-registry'
 import {
-  BOT_CLI_PREFIX,
   chainParts,
   characterRefusal,
   type LookAroundShell,
@@ -144,10 +144,7 @@ function cliPositionalWords(args: readonly string[]): string[] {
 /** Why one part of a chain is not a read the run may make, or null when it is. */
 function partRefusal(part: string, shell: LookAroundShell): string | null {
   const read = part.replace(TRAILING_REDIRECT[shell], '')
-  const inner =
-    shell === 'bash' && read.startsWith(BOT_CLI_PREFIX)
-      ? `mio ${read.slice(BOT_CLI_PREFIX.length)}`
-      : read
+  const inner = shell === 'bash' ? withBareMioName(read) : read
   const parsed = words(inner)
   if (!parsed) {
     return shellSyntaxRefusal(inner)

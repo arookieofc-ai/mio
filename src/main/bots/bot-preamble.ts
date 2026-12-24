@@ -24,9 +24,8 @@ import { workflowWaitRecipe } from '../../shared/automation-workflow-wait-recipe
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
 
-// A login shell can put another install's `mio` first on PATH; MIO_CLI_COMMAND names this session's.
-// Windows shells don't expand this form.
-export const BOT_MIO_CLI = process.platform === 'win32' ? 'mio' : '"${MIO_CLI_COMMAND:-mio}"'
+import { BOT_MIO_CLI, botMioCliCommand, type BotSessionPlace } from './bot-mio-cli-command'
+export { BOT_MIO_CLI }
 
 const SLACK_TOOL_LINE = `- Slack, as yourself: \`${BOT_MIO_CLI} slack find <#channel, link or @person>\`, \`${BOT_MIO_CLI} slack find --search "<words>" [--workspace <name>]\`, \`${BOT_MIO_CLI} slack read\`; \`${BOT_MIO_CLI} slack post\`, \`${BOT_MIO_CLI} slack react\` (also attach, edit, delete). \`slack post\` prints a ref for this post at once: to correct it, \`slack edit <ref>\` rather than posting again; to follow up in its thread, post to that ref. Both work before Slack has sent it. \`slack post @person\` DMs them. When a place matches more than one, or a source is named without its workspace while you are in more than one, ask your owner which one, naming the choices; never pick one yourself.`
 
@@ -236,9 +235,10 @@ function withChatApps(
 export function botRulesBlock(
   agent: BotAgent,
   bot: BotRulesOwner | null = null,
-  chatApps?: readonly ChatAppSource[]
+  chatApps?: readonly ChatAppSource[],
+  cliCommand: string = BOT_MIO_CLI
 ): string {
-  return withChatApps(agent, bot, chatApps)
+  return withChatApps(agent, bot, chatApps).replaceAll(BOT_MIO_CLI, cliCommand)
 }
 
 export type BotHomeFiles = { soul: string | null; memory: string | null }
@@ -259,10 +259,11 @@ export async function readBotPreamble(
   fs: Pick<BotHomeFilesystem, 'readText'>,
   bot: Pick<Bot, 'name' | 'agent'> & BotChatAppLinks & { chatApps?: readonly ChatAppSource[] },
   folder: string,
-  onRead?: (files: BotHomeFiles, block: string) => void
+  onRead?: (files: BotHomeFiles, block: string) => void,
+  cliCommand?: string
 ): Promise<string> {
   const files = await readBotHomeFiles(fs, folder)
-  const block = botRulesBlock(bot.agent, bot, bot.chatApps)
+  const block = botRulesBlock(bot.agent, bot, bot.chatApps, cliCommand)
   onRead?.(files, block)
   return buildBotPreamble({ name: bot.name, agent: bot.agent, ...files }, block)
 }
@@ -277,13 +278,14 @@ export async function botSessionPreamble<
     workspaceId: string
     launchDirectory: string
     /** The agent the session started on: its workers start on it too. */
+    location?: BotSessionPlace
     provider?: string
     /** Connected iMessage bot id on this host, if paired. */
     imessageBotId?: string | null
   },
   fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
   /** `agent` is the one the preamble was rendered for. */
-  onRead?: (bot: B, files: BotHomeFiles, agent: BotAgent, block: string) => void
+  onRead?: (bot: B, files: BotHomeFiles, agent: BotAgent, block: string, cliCommand: string) => void
 ): Promise<string | null> {
   const bot = bots.find(
     (entry) => folderWorkspaceKey(entry.folderWorkspaceId) === session.workspaceId
@@ -293,7 +295,12 @@ export async function botSessionPreamble<
   }
   const agent = botSessionAgent(bot.agent, session.provider)
   const chatApps = botConnectedChatApps(bot, { imessageBotId: session.imessageBotId })
-  return readBotPreamble(fs, { ...bot, agent, chatApps }, session.launchDirectory, (files, block) =>
-    onRead?.(bot, files, agent, block)
+  const cliCommand = await botMioCliCommand(agent, session.location)
+  return readBotPreamble(
+    fs,
+    { ...bot, agent, chatApps },
+    session.launchDirectory,
+    (files, block) => onRead?.(bot, files, agent, block, cliCommand),
+    cliCommand
   )
 }
