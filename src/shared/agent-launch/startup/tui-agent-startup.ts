@@ -10,6 +10,7 @@ import {
   resolveStartupShell,
   type AgentStartupShell
 } from './tui-agent-startup-shell'
+import { hasControlByte } from '../../shell/launch/startup-command-submission'
 import { TUI_AGENT_CONFIG } from '../catalog/tui-agent-config'
 import type { StartupCommandDelivery } from './codex-startup-delivery'
 import { buildSleepingAgentLaunchConfig } from '../../agent-session/lifecycle/resume/sleeping-agent-launch-config'
@@ -264,12 +265,12 @@ export function buildAgentDraftLaunchPlan(requested: {
     ...baseCommand.resumeLaunch
   })
   let plan: AgentDraftLaunchPlan | null = null
-  if (config.draftPromptFlag && shell === 'cmd' && /[\r\n]/.test(trimmed)) {
-    // Why: cmd.exe cannot quote a newline, so each one would submit the line early; paste instead.
-    return null
-  }
   if (config.draftPromptFlag) {
     const quoted = quoteStartupArg(trimmed, shell)
+    if ((shell === 'cmd' || shell === 'powershell') && hasControlByte(quoted)) {
+      // Why: Windows PTYs type launch lines directly; raw C0/DEL bytes (or cmd CR/LF) edit/submit the line early.
+      return null
+    }
     plan = {
       agent,
       launchCommand: `${launchCommand} ${config.draftPromptFlag} ${quoted}`,
