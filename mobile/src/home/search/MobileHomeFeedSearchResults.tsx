@@ -108,7 +108,6 @@ export function MobileHomeFeedSearchResults(props: {
                 {index > 0 ? <View style={homeListStyles.separator} /> : null}
                 <ListRow
                   title={row.displayName}
-                  emphasis="content"
                   subtitle={[row.repo, row.branch, nameComputer ? row.hostLabel : null]
                     .filter((part) => part && part !== row.displayName)
                     .join(' · ')}

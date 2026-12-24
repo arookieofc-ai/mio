@@ -25,6 +25,7 @@ type Props = {
   visible: boolean
   onClose: () => void
   onAfterClose?: () => void
+  footer?: ReactNode
   children: ReactNode
   /** False while a commit is in flight: no swipe, backdrop tap or Back closes it. */
   dismissible?: boolean

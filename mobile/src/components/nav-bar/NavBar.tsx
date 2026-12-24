@@ -67,6 +67,7 @@ export function useNavBarScrollDivider() {
 }
 
 type NavBarProps = {
+  grouped?: boolean
   /** Usually the back button; a side-panel or close button where a screen has no back. */
   leading?: ReactNode
   title?: string
@@ -91,6 +92,7 @@ type NavBarProps = {
 // The one top bar: leading button, a centred compact title, and up to two trailing buttons.
 export function NavBar({
   leading,
+  grouped = false,
   title,
   titleLeading,
   subtitle,
@@ -104,7 +106,14 @@ export function NavBar({
 }: NavBarProps) {
   const styles = useThemedStyles(stylesSheet)
   return (
-    <View style={[styles.chrome, dividerOpacity && styles.chromeWithoutDivider, style]}>
+    <View
+      style={[
+        styles.chrome,
+        grouped && styles.chromeGrouped,
+        dividerOpacity && styles.chromeWithoutDivider,
+        style
+      ]}
+    >
       <View style={styles.bar}>
         <View style={styles.side}>{leading}</View>
         <Animated.View style={[styles.center, titleOpacity && { opacity: titleOpacity }]}>
@@ -223,6 +232,7 @@ export function NavBarSubtitleText({ children }: { children: ReactNode }) {
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
+  chromeGrouped: { backgroundColor: colors.groupedPage },
   chrome: {
     backgroundColor: colors.bgBase,
     borderBottomWidth: StyleSheet.hairlineWidth,

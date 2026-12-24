@@ -1,6 +1,6 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
-import { Check, ChevronDown, ChevronRight } from 'lucide-react-native'
+import { Check, ChevronDown, ChevronRight, ChevronsUpDown } from 'lucide-react-native'
 import { DisclosureChevron } from './DisclosureChevron'
 import { MiddleClippedText } from './MiddleClippedText'
 import { triggerSelection } from '../../platform/haptics/haptics'
@@ -227,6 +227,7 @@ type ListRowProps = {
   accessory?: ReactNode
   /** Draws a chevron: the row opens a picker or another screen. */
   navigates?: boolean
+  picker?: boolean
   /** Draws a check: the row is the picked option. */
   selected?: boolean
   /** A checkbox row that draws its own tick: its state for screen readers. */
@@ -266,6 +267,7 @@ export function ListRow({
   valueIcon,
   accessory,
   navigates = false,
+  picker = false,
   selected,
   checked,
   destructive = false,
@@ -356,6 +358,7 @@ export function ListRow({
       {accessory}
       {selected ? <Check size={17} color={colors.textPrimary} strokeWidth={2.4} /> : null}
       {selected === false ? <View style={listRowStyles.checkSpace} /> : null}
+      {picker ? <ChevronsUpDown size={14} color={colors.textMuted} strokeWidth={2.2} /> : null}
       {navigates ? <ChevronRight size={15} color={colors.textMuted} strokeWidth={2.2} /> : null}
     </>
   )
