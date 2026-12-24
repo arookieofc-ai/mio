@@ -1587,7 +1587,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'worktree.resolveMrBase': Schema218.WorktreeResolveMrBase,
   'worktree.resolvePrBase': Schema218.WorktreeResolvePrBase,
   'worktree.restore': Schema218.WorktreeRestore,
-  'worktree.rm': Schema218.WorktreeRemove,
+  'worktree.rm': Schema218.WorktreeRemoveRequest,
   'worktree.runApprovedSetup': Schema218.WorktreeRunApprovedSetup,
   'worktree.set': Schema218.WorktreeSet,
   'worktree.show': Schema218.WorktreeShow,

@@ -7,8 +7,6 @@ import {
   resolveClientAutomationWorkspaceProvenance
 } from '../../../../automations/ownership/workspace-provenance'
 import { getLocalWorktreeCatalogVersion } from '../../../../workspaces/catalog/local-worktree-scan-generation'
-import { getExplicitWorktreeIdSelector } from '../../../workspaces/catalog/runtime-worktree-selection'
-import { splitWorktreeId } from '../../../../../shared/worktree/id'
 import { buildCliWorkspaceProvenance } from '../../../../../shared/worktree/creation/cli-workspace-provenance'
 import { createWorktreeWithStartupAgent } from '../../../../agent-launch/startup-agent-worktree-create'
 import { defineMethod } from '../../core'
@@ -23,7 +21,7 @@ import {
 import {
   WorktreeActivate,
   WorktreeForceDeleteBranch,
-  WorktreeRemove,
+  WorktreeRemoveRequest,
   WorktreePreviewNestedRemoval,
   WorktreeResolveMrBase,
   WorktreeResolvePrBase,
@@ -32,7 +30,7 @@ import {
   WorktreeTeardownMissingTerminalsParams,
   WorktreeResolveCallerParent
 } from '../../../../../shared/rpc-contract/workspaces/worktree-params'
-import { WORKTREE_CATALOG_METHODS } from './worktree-catalog-methods'
+import { WORKTREE_CATALOG_METHODS, worktreeRemovalReply } from './worktree-catalog-methods'
 import { WORKTREE_PROVISIONED_ROOT_METHOD } from './worktree-provisioned-root-method'
 import { waitsForWorktreeRemoval } from '../../workspace-client-views/worktree-removal-marker-projection'
 import { queueWorkspaceDelete } from '../../../workspaces/lifecycle/workspace-lifecycle-commands'
@@ -212,9 +210,16 @@ export const WORKTREE_METHODS = [
   defineMethod({
     name: 'worktree.rm',
     permission: 'workspace',
-    params: WorktreeRemove,
-    handler: async (params, context) => {
+    params: WorktreeRemoveRequest,
+    handler: async ({ worktree, ...request }, context) => {
       const { runtime } = context
+      if (typeof worktree !== 'string' && worktree.runtimeId !== runtime.getRuntimeId()) {
+        throw new Error('The workspace host changed before removal. Refresh and try again.')
+      }
+      const params = {
+        ...request,
+        worktree: typeof worktree === 'string' ? worktree : worktree.selector
+      }
       if (runtime.ownsRecipeWorkspaceRemoval?.(params)) {
         return runtime.removeRecipeWorkspace(params)
       }
@@ -238,10 +243,7 @@ export const WORKTREE_METHODS = [
           }
         }
       }
-      // Parse id: selectors for repo stamping; resolving again scans and rejects ids shared by hosts. Leave other selectors unstamped.
-      const explicitWorktreeId = getExplicitWorktreeIdSelector(params.worktree)
-      const repoId = explicitWorktreeId ? splitWorktreeId(explicitWorktreeId)?.repoId : undefined
-      const result = await queueWorkspaceDelete(
+      const removal = queueWorkspaceDelete(
         runtime,
         params.worktree,
         resolvedHostId,
@@ -260,11 +262,7 @@ export const WORKTREE_METHODS = [
             : runtime.removeManagedWorktree(params.worktree, options)
         }
       )
-      return {
-        removed: result.removing !== true,
-        ...result,
-        ...(repoId ? { catalogVersion: getLocalWorktreeCatalogVersion(repoId) } : {})
-      }
+      return worktreeRemovalReply(context, worktree, request.hostId, removal)
     }
   }),
   defineMethod({

@@ -84,6 +84,7 @@ export const WorktreeListParams = lazyZodSchema(() =>
 
 export const WorktreeDetectedListParams = lazyZodSchema(() =>
   z.object({
+    removalReceiptId: z.uuid().optional(),
     repo: requiredString('Missing repo selector')
   })
 )
