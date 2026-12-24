@@ -134,7 +134,7 @@ export async function readGmail(
   let nextOffset: number | undefined
   const views: GmailMessageView[] = []
   for (const message of messages) {
-    const body = bodyText(message.payload)
+    const body = await bodyText(message.payload)
     const before = seen
     // An empty body still takes one position so a page of attachment-only messages moves the cursor.
     seen += Math.max(1, body.length)
