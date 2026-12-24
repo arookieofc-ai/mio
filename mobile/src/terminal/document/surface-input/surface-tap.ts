@@ -70,10 +70,10 @@ export function notifyTerminalSurfaceTap(
 function uniqueFileTapCandidates(links: readonly ParsedFileLinkLocation[]) {
   const seen = new Set<string>()
   const candidates: ParsedFileLinkLocation[] = []
-  for (const { pathText, line, column } of links) {
+  for (const { pathText, line, column, rangeEnd } of links) {
     if (!seen.has(pathText)) {
       seen.add(pathText)
-      candidates.push({ pathText, line, column })
+      candidates.push({ pathText, line, column, ...(rangeEnd ? { rangeEnd } : {}) })
     }
   }
   return candidates

@@ -29,7 +29,10 @@ import type { LinkActionRequest } from '@/components/link-actions/link-action-re
 import type { HttpLinkSourceOwner } from '@/lib/browser/navigation/http-link-routing'
 import type { Translate } from '@/i18n/use-translate'
 
+import type { FileRangeEnd } from '../../../../../../shared/file-links/file-link-location'
+
 export type TerminalFileLinkActionDeps = {
+  rangeEnd?: FileRangeEnd
   worktreeId: string
   worktreePath: string
   runtimeEnvironmentId?: string | null

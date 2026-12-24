@@ -1,3 +1,5 @@
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import type { JSONContent } from '@tiptap/react'
 import {
   useAppStateValue,
   useAppStateView,
@@ -56,7 +58,7 @@ import { agentRowDisplayDotState } from '../../../../../shared/agent-row-dot-sta
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { agentSendDisabledReasonLabel } from '@/lib/agent-session/messaging/agent-send-disabled-reason-label'
-import { addQuoteToAgent } from '@/components/native-chat/selection-quotes/native-chat-workspace-selection'
+import { addAgentSelection } from '@/components/native-chat/selection-quotes/native-chat-workspace-selection'
 import React, { useCallback, useMemo } from 'react'
 import { orderSendTargetsByWorktreeAgentRows } from './review-notes-send-target-order'
 
@@ -67,6 +69,7 @@ export function ReviewNotesSendMenuContent({
   promptDelivery = 'submit-after-ready',
   launchSource = 'notes_send',
   canSendPrompt,
+  draftDocument,
   onPromptDelivered,
   onPromptHandedOff,
   mode = 'send'
@@ -78,7 +81,8 @@ export function ReviewNotesSendMenuContent({
   mode?: 'send' | 'add-to-chat'
   promptDelivery?: 'auto-submit' | 'draft' | 'submit-after-ready'
   launchSource?: LaunchSource
-  canSendPrompt?: () => boolean
+  canSendPrompt?: (hostId?: ExecutionHostId) => boolean
+  draftDocument?: JSONContent
   onPromptDelivered?: () => void
   /** Given each send's own result the moment its prompt is handed to an agent. */
   onPromptHandedOff?: (delivered: Promise<unknown>) => void
@@ -220,16 +224,7 @@ export function ReviewNotesSendMenuContent({
       return
     }
     if (mode === 'add-to-chat') {
-      void addQuoteToAgent(worktreeId, target.messageTarget, prompt).then((result) => {
-        if (result.status !== 'sent') {
-          toast.info(
-            activeAgentNotesSendFailureMessage(result.status, {
-              explicitTarget: true,
-              subject: 'selection'
-            })
-          )
-        }
-      })
+      addAgentSelection(worktreeId, target.messageTarget, prompt, { draftDocument, canSendPrompt })
       return
     }
 
@@ -280,6 +275,7 @@ export function ReviewNotesSendMenuContent({
         groupId={groupId}
         onFocusTerminal={focusTerminalTabSurface}
         prompt={prompt}
+        draftDocument={draftDocument}
         promptDelivery={mode === 'add-to-chat' ? 'draft' : promptDelivery}
         launchSource={launchSource}
         canSendPrompt={canSendPrompt}

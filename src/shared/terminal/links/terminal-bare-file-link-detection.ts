@@ -12,7 +12,7 @@ import type { ParsedTerminalFileLink, TerminalFileLinkReadings } from './termina
 const WORD_TOKEN_REGEX = /[^\s()[\]{}'",;<>|`]+/g
 
 const BARE_FILENAME_PATTERN = /^[A-Za-z0-9_$][A-Za-z0-9._+$-]*$/
-const BARE_LOCATION_BEFORE_CONTENT = /^([^:]+:\d+(?::\d+)?):/
+const BARE_LOCATION_BEFORE_CONTENT = /^([^:]+:\d+(?::\d+)?(?:-\d+(?::\d+)?)?):/
 const MAX_BARE_FILENAME_TOKEN_LENGTH = 120
 
 function looksLikeFilename(token: string): boolean {

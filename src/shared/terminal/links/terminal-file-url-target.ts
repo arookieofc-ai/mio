@@ -1,9 +1,14 @@
-import { parseLineHashFragment, type LineHashLocation } from '../../file-links/file-link-location'
+import {
+  parseLineHashFragment,
+  parseFileHrefLocation,
+  type LineHashLocation
+} from '../../file-links/file-link-location'
 import { fileUriToFilesystemPath } from '../../file-links/file-uri-path'
 import { parseWslUncPath } from '../../file-access/wsl-paths'
 import { extractUncShareHost, isSameUncHost } from '../../file-access/unc-host'
 
 export type TerminalFileUrlTarget = {
+  rangeEnd?: LineHashLocation['rangeEnd']
   filePath: string
   line: number | null
   column: number | null
@@ -13,29 +18,6 @@ export type TerminalFileUrlTargetOptions = {
   allowUncHost?: boolean
   /** Permit only this specific non-WSL UNC server (the workspace's own SMB host). */
   allowedUncHost?: string | null
-}
-
-/** Splits a trailing `#L<line>` fragment off a plain path; other `#` stay filename characters. */
-export function splitPathLineHash(
-  pathText: string
-): ({ pathText: string } & LineHashLocation) | null {
-  const hashIndex = pathText.lastIndexOf('#')
-  const location = hashIndex > 0 ? parseLineHashFragment(pathText.slice(hashIndex)) : null
-  return location ? { pathText: pathText.slice(0, hashIndex), ...location } : null
-}
-
-function parseUrlPathLineSuffix(
-  pathname: string
-): ({ suffixLength: number } & LineHashLocation) | null {
-  const match = /^.+?(:(\d+)(?::(\d+))?)$/.exec(pathname)
-  if (!match) {
-    return null
-  }
-  return {
-    suffixLength: match[1].length,
-    line: Number(match[2]),
-    column: match[3] ? Number(match[3]) : null
-  }
 }
 
 export function resolveTerminalFileUrlTarget(
@@ -57,14 +39,7 @@ export function resolveTerminalFileUrlTarget(
     }
   }
 
-  // Encoded colons belong to the filename; only a literal URL suffix denotes a location.
-  const suffix = parseUrlPathLineSuffix(parsed.pathname)
-  const suffixPath = suffix ? filePath.slice(0, -suffix.suffixLength) : ''
-  const pathTarget =
-    suffix && !suffixPath.endsWith('/') && !suffixPath.endsWith('\\')
-      ? { filePath: suffixPath, line: suffix.line, column: suffix.column }
-      : { filePath, line: null, column: null }
-  const hashTarget = parseLineHashFragment(parsed.hash)
-  // Why: a line-less fragment (`#L0`, overflow) must not hide a valid `:line(:col)` suffix.
-  return hashTarget?.line == null ? pathTarget : { filePath: pathTarget.filePath, ...hashTarget }
+  const { pathText, ...suffix } = parseFileHrefLocation(parsed.pathname, filePath)
+  const location = parseLineHashFragment(parsed.hash) ?? suffix
+  return { filePath: pathText, ...location }
 }

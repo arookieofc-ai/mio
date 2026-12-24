@@ -293,6 +293,7 @@ export function EditorEditFileSurface({
         revealLine={reveal?.line}
         revealColumn={reveal?.column}
         revealMatchLength={reveal?.matchLength}
+        revealRangeEnd={reveal?.rangeEnd}
         revealLfPosition={reveal?.lfPosition}
         markdownDocuments={isMarkdown ? markdownDocuments.markdownDocuments : undefined}
       />

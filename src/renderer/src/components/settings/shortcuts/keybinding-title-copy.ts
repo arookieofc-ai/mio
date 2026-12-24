@@ -112,6 +112,8 @@ const STATIC_TITLE_COPY = {
   'editor.toggleWordWrap': () => translate('keybindings.title.2f207aa199', 'Toggle word wrap'),
   'editor.toggleChangesView': () =>
     translate('keybindings.title.editorToggleChangesView', 'Toggle changes view'),
+  'editor.addToChat': () => translate('editorAgent.add', 'Add to chat'),
+  'editor.inlineEdit': () => translate('editorAgent.inline', 'Edit inline with AI'),
   'editor.copyContext': () => translate('keybindings.title.258e7f75ec', 'Copy context'),
   'editor.previousChange': () => translate('keybindings.title.324e886c0f', 'Go to previous change'),
   'editor.nextChange': () => translate('keybindings.title.7055c70bdb', 'Go to next change'),

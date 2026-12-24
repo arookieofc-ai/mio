@@ -104,10 +104,7 @@ function MobileFilePreviewDocument({ route, routeKey }: Props & { routeKey: stri
   const previewSourceRef = useRef(previewSource)
   const previewLoadRevisionRef = useRef(0)
   const lineColumn = useMemo(
-    () =>
-      previewParams
-        ? normalizeMobileFilePreviewLineColumn(previewParams.line, previewParams.column)
-        : null,
+    () => (previewParams ? normalizeMobileFilePreviewLineColumn(previewParams) : null),
     [previewParams]
   )
 

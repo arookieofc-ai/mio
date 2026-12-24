@@ -1,3 +1,4 @@
+import { splitPathLineHash } from '../../file-links/file-link-location'
 import { parseExplicitFileLinkTarget } from '../../file-links/explicit-file-link-target'
 import type { ParsedTerminalFileLink } from './terminal-links'
 
@@ -8,7 +9,7 @@ const TRAILING_TRIM_CHARS = new Set([')', ']', '}', '"', "'", ',', ';', '.', ':'
 export const ROOTED_PATH_START_PATTERN = /^(?:~[\\/]|[\\/]|\.{1,2}[\\/]|[A-Za-z]:[\\/])/
 
 export const LOCAL_PATH_CHAR = String.raw`[\p{L}\p{N}\p{M}._~\-/%+@\\()[\]\u30FB\uFF65\u301C\uFF5E]`
-export const LOCAL_PATH_LOCATION = String.raw`(?::\d+)?(?::\d+)?`
+export const LOCAL_PATH_LOCATION = String.raw`(?::\d+(?::\d+)?(?:-\d+(?::\d+)?(?![\w/-]))?|#[Ll]\d+(?:[Cc]\d+)?(?:-[Ll]?\d+(?:[Cc]\d+)?)?(?![\w/-]))?`
 
 export type DetectedTerminalFileLinkRange = {
   startIndex: number
@@ -150,16 +151,15 @@ export function terminalFileLinkRangesOverlap(
 }
 
 export function toParsedTerminalFileLink(
-  range: DetectedTerminalFileLinkRange
+  range: DetectedTerminalFileLinkRange,
+  hash = splitPathLineHash(range.text)
 ): ParsedTerminalFileLink | null {
-  const parsed = parseExplicitFileLinkTarget(range.text)
+  const parsed = parseExplicitFileLinkTarget(hash?.pathText ?? range.text)
   if (!parsed) {
     return null
   }
   return {
-    pathText: parsed.pathText,
-    line: parsed.line,
-    column: parsed.column,
+    ...(hash ? { ...hash, pathText: parsed.pathText } : parsed),
     startIndex: range.startIndex,
     endIndex: range.endIndex,
     displayText: range.text

@@ -11,7 +11,10 @@ import {
   normalizeFilePath,
   splitFilePathLineSuffix
 } from '../../components/markdown/links/markdown-file-path-detection'
-import { displayNameFromPreviewPath } from '../../files/preview/mobile-file-preview-route'
+import {
+  displayNameFromPreviewPath,
+  mobileFilePositionParams
+} from '../../files/preview/mobile-file-preview-route'
 import { isWindowsAbsolutePathLike } from '../../../../src/shared/file-access/cross-platform-path'
 
 /** Opens a file an item links or a comment attaches, from the bot's home (`worktreeId`); a path
@@ -43,7 +46,7 @@ export function openBotItemFile(input: {
     return
   }
   // `notes.md:12` opens notes.md at line 12.
-  const { path: filePath, line, column } = splitFilePathLineSuffix(path)
+  const { path: filePath, ...position } = splitFilePathLineSuffix(path)
   // Only a file in the bot's folder opens, as on the desktop.
   if (!isBotFolderPath(filePath)) {
     toast(t('bots.items.link.fileOutside', "{{path}} isn't in this bot's folder", { path }))
@@ -56,8 +59,7 @@ export function openBotItemFile(input: {
       worktreeId,
       relativePath: normalizeFilePath(filePath),
       name: displayNameFromPreviewPath(filePath),
-      ...(line !== null ? { line: String(line) } : {}),
-      ...(column !== null ? { column: String(column) } : {})
+      ...mobileFilePositionParams(position)
     },
     { embedded: true, onRequestClose }
   )

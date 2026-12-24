@@ -44,6 +44,7 @@ export type NativeChatPtyCommandSendOptions = Omit<
 export function useNativeChatPtyComposerSend(
   args: NativeChatPtyCommandSendOptions & {
     draft: string
+    appendEditorLocation?: (text: string) => string
     draftScopeKey: string
     imageAttachments: readonly { path: string }[]
     launchDraft?: NativeChatLaunchDraft | null
@@ -91,6 +92,9 @@ export function useNativeChatPtyComposerSend(
       text = retry
         ? resolveNativeChatPastedText(args.draftScopeKey, text)
         : serializeNativeChatAgentReferences(text, submitted.document, submitted.pastedTextFiles)
+      if (!retry && classification === 'chat' && args.appendEditorLocation) {
+        text = args.appendEditorLocation(text)
+      }
       const { sendOptions: launchSendOptions } = resolveNativeChatLaunchDraftSend({
         launchDraft: args.launchDraft,
         launchDraftResolved: args.launchDraftResolved,

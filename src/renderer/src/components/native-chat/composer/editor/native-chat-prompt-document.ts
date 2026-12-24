@@ -1,6 +1,7 @@
 import { NativeChatWorkflowReference, type WorkflowMention } from './native-chat-workflow-reference'
 import type { OrchestrationAgentReference } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import { NativeChatFileReferencePill } from './NativeChatFileReferencePill'
+import { NativeChatEditorReference } from './NativeChatEditorReference'
 import { NativeChatSkillPill, skillLabel } from './NativeChatSkillPill'
 import { NativeChatImageReferencePill } from './NativeChatImageReferencePill'
 import { NativeChatBotMentionPill } from './NativeChatBotMentionPill'
@@ -102,6 +103,7 @@ export const NativeChatBotMention = Node.create({
 export const nativeChatPromptPills = [
   NativeChatSkill,
   NativeChatFileReference,
+  NativeChatEditorReference,
   NativeChatImageReference,
   NativeChatBotMention,
   NativeChatWorkflowReference,

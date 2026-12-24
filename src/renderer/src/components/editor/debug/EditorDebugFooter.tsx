@@ -5,6 +5,8 @@ import { useDebugSessionStore } from '@/store/debug/use-debug-session-store'
 import { Button } from '../../ui/button'
 import { EditorLspStatusControls } from '../code-intelligence/EditorLspStatusControls'
 import { DebugSessionPanel } from './DebugSessionPanel'
+import { EditorChatChanges } from '../agent/EditorChatChanges'
+import { EditorContextAccess } from '../agent/EditorContextAccess'
 import { DebugActiveControls } from './DebugActiveControls'
 
 export function EditorDebugFooter({
@@ -42,6 +44,8 @@ export function EditorDebugFooter({
           {panelOpen ? <ChevronDown className="size-3.5" /> : <ChevronUp className="size-3.5" />}
           {t('auto.components.editor.debug.panelToggle', 'Debug Panel')}
         </Button>
+        <EditorChatChanges viewId={viewId} />
+        <EditorContextAccess viewId={viewId} />
         {panelOpen ? <DebugActiveControls onSmartStepInto={onSmartStepInto} /> : null}
       </div>
       {panelOpen ? <DebugSessionPanel /> : null}

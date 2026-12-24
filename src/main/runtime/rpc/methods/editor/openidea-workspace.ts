@@ -3,7 +3,8 @@ import { relative, resolve } from 'node:path'
 import { canonicalProjectPath } from '../../../../editor/openidea/openidea-project-path'
 import { configuredOpenIdeaServer } from '../../../../editor/openidea/openidea-server'
 import { requireLocalRuntimeFileRoute, resolveFileExplorerPath } from '../../../files/file-target'
-import { rpcCallerOperationKey } from '../../callers/rpc-caller-identity'
+import { normalizeRuntimePathForComparison } from '../../../../../shared/file-access/cross-platform-path'
+import { isAgentRpcCaller, rpcCallerOperationKey } from '../../callers/rpc-caller-identity'
 import type { RpcContext } from '../../core'
 
 export async function resolveEditorFile(
@@ -30,15 +31,35 @@ export async function resolveEditorFile(
         })
   return { binary, root, file, workspace: target.worktree.id }
 }
-export async function resolveOpenIdeaWorkspace(ctx: RpcContext, worktree: string) {
+
+export function requireDesktopEditor(ctx: RpcContext) {
+  if (!ctx.caller || ctx.clientKind === 'mobile' || ctx.plugin || isAgentRpcCaller(ctx.caller)) {
+    throw new Error('A desktop editor is required')
+  }
+  return rpcCallerOperationKey(ctx.caller)
+}
+
+export async function resolveOpenIdeaWorkspace(
+  ctx: RpcContext,
+  worktree: string,
+  expectedRoot?: string
+) {
   if (!ctx.caller) {
     throw new Error('IDE workspace owner unavailable')
   }
   const target = await ctx.runtime.resolveRuntimeFileTarget(worktree)
   requireLocalRuntimeFileRoute(target)
+  if (
+    expectedRoot !== undefined &&
+    normalizeRuntimePathForComparison(target.worktree.path) !==
+      normalizeRuntimePathForComparison(expectedRoot)
+  ) {
+    throw new Error('Editor workspace changed')
+  }
   return {
     caller: rpcCallerOperationKey(ctx.caller),
     worktreeId: target.worktree.id,
+    ...(target.wslDistro ? { wslDistro: target.wslDistro } : {}),
     root: await realpath(target.worktree.path)
   }
 }

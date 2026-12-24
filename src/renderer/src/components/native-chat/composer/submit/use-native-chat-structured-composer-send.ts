@@ -47,6 +47,7 @@ import {
 } from '../../paste/native-chat-composer-pasted-text-references'
 
 export type UseNativeChatStructuredComposerSendArgs = {
+  appendEditorLocation?: (text: string) => string
   agent: AgentType
   draftScopeKey: string
   imageAttachments: readonly NativeChatComposerImageAttachment[]
@@ -66,6 +67,7 @@ export type NativeChatStructuredComposerSend = (
 /** Clear submitted composer content only after structured transport acceptance. */
 export function useNativeChatStructuredComposerSend({
   agent,
+  appendEditorLocation,
   draftScopeKey,
   imageAttachments,
   structuredTransport,
@@ -145,6 +147,9 @@ export function useNativeChatStructuredComposerSend({
           submitted.pastedTextFiles,
           hostCommand ? 'goal' : 'message'
         )
+      }
+      if (!hostCommand && submittedText === submitted.text && appendEditorLocation) {
+        text = appendEditorLocation(text)
       }
       setSubmitting(true)
       const submission = captureNativeChatComposerSubmission(draftScopeKey)
@@ -274,6 +279,7 @@ export function useNativeChatStructuredComposerSend({
     },
     [
       agent,
+      appendEditorLocation,
       clearSkillOrigin,
       draftScopeKey,
       imageAttachments,
