@@ -1,16 +1,13 @@
 // Who can ask's lists for Discord, Telegram and Feishu/Lark, as the desktop's use-*-who-can-ask build them.
 import {
-  botDiscordServers,
   botLarkApps,
   botLarkServiceName,
   botMembersFrom,
   botTelegramBots,
   botTelegramHandle,
-  discordMembersOf,
   larkMembersOf
 } from '../../../src/shared/bot-types'
 import {
-  discordPeopleFound,
   larkPeopleFound,
   telegramPeopleFound,
   type BotPeopleFound
@@ -20,11 +17,7 @@ import { CONNECTOR_CLIENT_LIMITS } from '../../../src/shared/connectors/connecto
 import type { Translate } from '../i18n/mobile-i18n'
 import { hostReadClient } from '../query/host-read-client'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import {
-  discordPeopleRead,
-  larkPeopleRead,
-  telegramPeopleRead
-} from './connectors/bot-connector-people-operations'
+import { larkPeopleRead, telegramPeopleRead } from './connectors/bot-connector-people-operations'
 import { HOST_OFFLINE, slackCall } from './connectors/bot-slack-operations'
 import type { PhoneBot } from './host-bots-operations'
 import type { WhoCanAskConnector } from './who-can-ask-connectors'
@@ -50,7 +43,6 @@ export type ChatAppReads = {
   /** The bot's computer finds people for these (BOTS_CHAT_APP_PEOPLE_RUNTIME_CAPABILITY). */
   canFind: boolean
   /** The owner's own Discord accounts, never offered. */
-  discordOwnerIds: readonly string[]
 }
 
 const found = async <T>(
@@ -67,15 +59,14 @@ export function chatAppConnectors({
   hostName,
   t,
   titled,
-  canFind,
-  discordOwnerIds
+  canFind
 }: ChatAppReads & {
   client: RpcClient | null
   bot: PhoneBot
   hostName: string
   t: Translate
   titled: (service: string, place: string | null) => string
-}): Record<'discord' | 'telegram' | 'lark', WhoCanAskConnector[]> {
+}): Record<'telegram' | 'lark', WhoCanAskConnector[]> {
   const find = (search: (client: RpcClient, query: string) => ReturnType<typeof found>) => ({
     search: client && canFind ? (query: string) => search(client, query) : null,
     ...(canFind ? {} : { needsUpdate: true as const }),
@@ -89,43 +80,6 @@ export function chatAppConnectors({
   })
   const name = bot.name
   return {
-    discord: botDiscordServers(bot).map(({ guildId, guildName }): WhoCanAskConnector => {
-      const server = guildName || guildId
-      const hint = t(
-        'bots.discord.whoCanAsk.emptyHint',
-        'Ask them to mention @Mio in {{server}} first.',
-        { server }
-      )
-      return {
-        key: `discord:${guildId}`,
-        kind: 'discord',
-        title: titled('Discord', server),
-        workspace: server,
-        listed: discordMembersOf(bot.members, guildId),
-        stamp: { source: 'discord', workspaceId: guildId },
-        ...find((host, query) =>
-          found(
-            slackCall(
-              () => discordPeopleRead.request(hostReadClient(host), { guildId, query }),
-              discordPeopleRead.interpret
-            ),
-            (value) => discordPeopleFound(guildId, value)
-          )
-        ),
-        errorMessage: (code) => searchError(code, 'Discord', hostName, t),
-        searchPlaceholder: t('bots.discord.whoCanAsk.search', 'Search roles or people'),
-        rolesHeading: t('bots.discord.whoCanAsk.rolesHeading', 'Discord roles'),
-        peopleHeading: t('bots.discord.whoCanAsk.peopleIn', 'Seen in {{server}}', { server }),
-        noMatch: (query) => ({
-          title: t('bots.discord.whoCanAsk.noMatch', 'No role or person matching “{{query}}”', {
-            query
-          }),
-          detail: hint
-        }),
-        emptyHint: empty(hint),
-        ownerIds: discordOwnerIds
-      }
-    }),
     telegram: botTelegramBots(bot).map((link): WhoCanAskConnector => {
       const { telegramBotId, ownerTelegramUserId } = link
       const handle = botTelegramHandle(link)

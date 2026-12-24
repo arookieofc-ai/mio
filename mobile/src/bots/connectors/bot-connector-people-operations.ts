@@ -13,10 +13,6 @@ import {
   LARK_GROUP_MSG_STATUSES,
   LARK_REGIONS
 } from '../../../../src/shared/connector-bot-lark-contract'
-import {
-  ConnectorDiscordPeopleResponse,
-  ConnectorDiscordState
-} from '../../../../src/shared/connector-bot-discord-contract'
 import { ConnectorBotSlackMembersResponse } from '../../../../src/shared/connector-bot-slack-contract'
 import { TELEGRAM_POLL_STATES } from '../../../../src/shared/connector-bot-telegram-contract'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
@@ -31,8 +27,6 @@ function connectorRead<
     | 'bots.slack.members'
     | 'bots.linear.members'
     | 'bots.github.users'
-    | 'bots.discord.people'
-    | 'bots.discord.state'
     | 'bots.telegram.people'
     | 'bots.lark.people',
   Value extends z.ZodType
@@ -104,11 +98,6 @@ export const linearMembersRead = connectorRead(
 )
 export const gitHubUsersRead = connectorRead('bots.github.users', ConnectorGitHubUsersResponse)
 
-export const discordStateRead = connectorRead('bots.discord.state', ConnectorDiscordState)
-export const discordPeopleRead = connectorRead(
-  'bots.discord.people',
-  ConnectorDiscordPeopleResponse
-)
 export const telegramPeopleRead = connectorRead(
   'bots.telegram.people',
   z.looseObject({

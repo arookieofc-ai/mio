@@ -4,7 +4,6 @@ import { BOT_CONNECTOR_NAMES } from '../../../../src/shared/bots/bot-templates'
 import { Fragment, type ReactNode } from 'react'
 import { Blocks } from 'lucide-react-native'
 import {
-  botDiscordServers,
   botLarkApps,
   botLarkServiceName,
   botLinearWorkspaces,
@@ -48,7 +47,6 @@ export function connectorNames(bot: PhoneBot, hasHooks: boolean, t: Translate): 
         ? [BOT_CONNECTOR_NAMES.slack]
         : [],
     linear: botLinearWorkspaces(bot).map(() => BOT_CONNECTOR_NAMES.linear),
-    discord: botDiscordServers(bot).map(() => CONNECTOR_SOURCE_NAMES.discord),
     telegram: botTelegramBots(bot).map(() => CONNECTOR_SOURCE_NAMES.telegram),
     lark: botLarkApps(bot).map(botLarkServiceName),
     github: bot.github ? [BOT_CONNECTOR_NAMES.github] : []
@@ -94,7 +92,6 @@ export function connectorRows(input: ConnectorRowsInput): ReactNode[] {
       )
     }
   }
-  const manageOn = t('bots.connectors.manageOn', 'Manage on {{host}}', { host: input.hostName })
   const rows: ReactNode[] = []
   for (const entry of phoneConnectorEntries(input)) {
     const title = botConnectorTitleLine(entry.title, separator)
@@ -178,26 +175,13 @@ export function connectorRows(input: ConnectorRowsInput): ReactNode[] {
           rows.push(<Fragment key={entry.key}>{input.webhooksRow}</Fragment>)
         }
         break
-      case 'discord':
-        rows.push(
-          <ListRow
-            key={entry.key}
-            leading={<MobileConnectorLogo source={entry.kind} size={ICON} />}
-            title={title}
-            subtitle={manageOn}
-            subtitleLines={1}
-            navigates
-            onPress={() => setPage({ kind: 'people', key: entry.key })}
-          />
-        )
-        break
       case 'telegram':
       case 'lark': {
         // The link's live status stays on the row; its people open in Who can ask.
         const face =
           entry.kind === 'lark'
-            ? larkRowFace(input.lark, entry.lark, input.hostName, t)
-            : telegramRowFace(input.telegram, entry.telegram, input.hostName, t)
+            ? larkRowFace(input.lark, entry.app, input.hostName, t)
+            : telegramRowFace(input.telegram, entry.telegramBot, input.hostName, t)
         rows.push(
           <ListRow
             key={entry.key}
@@ -212,18 +196,6 @@ export function connectorRows(input: ConnectorRowsInput): ReactNode[] {
         )
         break
       }
-      case 'imessage':
-        // Only the owner can ask there, so it has no people to open.
-        rows.push(
-          <ListRow
-            key={entry.key}
-            leading={<MobileConnectorLogo source="imessage" size={ICON} />}
-            title={title}
-            subtitle={manageOn}
-            subtitleLines={1}
-          />
-        )
-        break
       case 'composio': {
         const { connection, problem } = entry
         const via = t('bots.composio.viaComposio', 'via Composio')
