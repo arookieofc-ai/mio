@@ -266,8 +266,6 @@ export function connectorRows(input: ConnectorRowsInput): ReactNode[] {
           />
         )
         break
-      default:
-        entry satisfies never
     }
   }
   return rows
