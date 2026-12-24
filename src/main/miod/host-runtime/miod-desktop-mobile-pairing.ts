@@ -229,7 +229,13 @@ async function handleRequest(
         getWebSocketPort(rpc.getWebSocketEndpoint()),
         firewallEnvironment
       )
-    default:
+    case 'profile-list':
+    case 'auth-status':
+    case 'auth-connect':
+    case 'auth-progress':
+    case 'auth-cancel':
+    case 'auth-refresh':
+    case 'auth-sign-out':
       return handleDesktopAccountAction(request.action, options.account)
   }
 }
