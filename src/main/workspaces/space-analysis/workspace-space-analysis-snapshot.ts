@@ -15,7 +15,7 @@ import {
 } from '../cleanup/workspace-snapshot-prune-index'
 
 const SNAPSHOT_FILE_NAME = 'mio-workspace-space-analysis.json'
-const SNAPSHOT_VERSION = 2
+const SNAPSHOT_VERSION = 3
 
 export type WorkspaceSpaceAnalysisSnapshotPruneTarget = WorkspaceSnapshotPruneTarget
 
