@@ -28,6 +28,7 @@ import {
   sendRemoteRuntimeConnectionRequestAbortable,
   sendRemoteRuntimeRequestAbortable
 } from './runtime-environment-abortable-requests'
+import { runtimeEnvironmentRevisionFailure } from './runtime-environment-revision-guard'
 import { resolveRequestedWslHost } from './runtime-environment-requested-wsl-host'
 import {
   executeSupportRoutedCall,
@@ -99,7 +100,8 @@ export async function callRuntimeEnvironment(
     const failure = runtimeEnvironmentRevisionFailure(
       environment,
       expectedEnvironmentPairingRevision,
-      method
+      method,
+      options?.expectedEnvironmentRuntimeId
     )
     if (failure) {
       return failure
