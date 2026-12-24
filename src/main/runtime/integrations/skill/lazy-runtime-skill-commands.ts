@@ -4,6 +4,7 @@ import {
 } from '../../../../shared/skills/sharing/agent-skill-sharing-gate'
 import { SharingUnavailableOnHostError } from '../../../../shared/remote-runtime/host-status/sharing-unavailable-on-host'
 import type { SkillCloudService } from '../../../skills/cloud/skill-cloud-package-service'
+import { assertTeamAllowsSkillSharing } from '../../../skills/cloud/skill-sharing-team-rule'
 import type {
   RuntimeSkillCommandHost,
   RuntimeSkillCommandOwner
@@ -75,6 +76,7 @@ export class LazyRuntimeSkillCommands implements RuntimeSkillCommandOwner {
     if (!state.skillCloudService) {
       throw new SharingUnavailableOnHostError()
     }
+    assertTeamAllowsSkillSharing()
     assertAgentSkillSharingAllowed(() => isAgentSkillSharingEnabled(state.host.getSettings()))
   }
 

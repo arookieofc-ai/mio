@@ -20,6 +20,7 @@ export async function generateDictationCleanup(input: {
   terms: readonly DictationTerm[]
   params: ResolvedSourceControlAiGenerationParams
   target: CommitMessageGenerationTarget
+  shouldExecute?: () => boolean
 }): Promise<GenerateDictationCleanupResult> {
   const basePrompt = buildDictationCleanupPrompt(input)
   const result = await runGenerationRequest({
@@ -30,7 +31,8 @@ export async function generateDictationCleanup(input: {
     ),
     target: input.target,
     operation: 'dictation-cleanup',
-    spawnAgent: spawnSourceControlAgent
+    spawnAgent: spawnSourceControlAgent,
+    shouldExecute: input.shouldExecute
   })
   if (!result.success) {
     return { success: false, error: result.error, canceled: result.canceled }

@@ -18,6 +18,7 @@ import { SharingUnavailableOnHostError } from '../../../../shared/remote-runtime
 import { SKILL_SHARE_NAME_TAKEN_ERROR } from '../../../../shared/skills/sharing/skill-sharing-contract'
 import { selectDiscoveredSkills } from '../../../skills/sharing/agent-skill-selection'
 import { SkillSharePreparationService } from '../../../skills/sharing/skill-share-preparation'
+import { assertTeamAllowsSkillSharing } from '../../../skills/cloud/skill-sharing-team-rule'
 import { RuntimeSkillInstallQueries } from './runtime-skill-install-queries'
 import type {
   RuntimeSkillCommandSurface,
@@ -49,6 +50,7 @@ export class RuntimeSkillCommands
   assertAgentSkillSharingAllowed(): void {
     // A host with no sharing service must not blame the device setting it cannot change.
     this.requireCloud()
+    assertTeamAllowsSkillSharing()
     assertAgentSkillSharingAllowed(() => isAgentSkillSharingEnabled(this.host.getSettings()))
   }
   private requireCloud(): SkillCloudService {

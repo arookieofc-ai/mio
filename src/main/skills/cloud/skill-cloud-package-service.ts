@@ -13,6 +13,7 @@ import type {
 } from '../../../shared/skills/sharing/skill-cloud-contract'
 import { resolveArtifactCloudApiUrl } from '../../artifacts/artifact-cloud-config'
 import { runSkillCloudOperation } from './skill-cloud-auth'
+import { assertTeamAllowsSkillSharing } from './skill-sharing-team-rule'
 import { uploadSkillPackageToSignedPolicy } from './skill-cloud-direct-upload'
 import { skillCloudRequest } from './skill-cloud-request'
 import { SkillCloudRequestError } from './skill-cloud-request-error'
@@ -54,6 +55,7 @@ export class SkillCloudService {
     request: SkillCloudPublishRequest
   ): Promise<SkillCloudOperation<SkillCloudVersion>> {
     return this.withAuth(request, async (token, apiUrl) => {
+      assertTeamAllowsSkillSharing()
       let upload: {
         upload: {
           id: string
@@ -71,9 +73,12 @@ export class SkillCloudService {
             expectedCompressedBytes: request.compressedBytes
           },
           idempotencyKey: publishUploadIdempotencyKey(request),
-          signal: request.signal
+          signal: request.signal,
+          beforeSend: assertTeamAllowsSkillSharing
         })
       } catch (error) {
+        // The team's refusal is the answer, even for a version that is already there.
+        assertTeamAllowsSkillSharing()
         const existing = await skillCloudRequest<{ package: SkillCloudPackageDetails }>({
           apiUrl,
           authToken: token,
@@ -100,6 +105,7 @@ export class SkillCloudService {
           archivePath: request.archivePath,
           expectedBytes: request.compressedBytes,
           signal: request.signal,
+          beforeSend: assertTeamAllowsSkillSharing,
           onProgress: (bytesSent) =>
             request.onProgress?.({
               phase: 'uploading',
@@ -115,6 +121,7 @@ export class SkillCloudService {
         uploadOperation.fail(error)
         throw error
       }
+      assertTeamAllowsSkillSharing()
       request.onProgress?.({
         phase: 'finalizing',
         bytesSent: request.compressedBytes,
@@ -133,7 +140,8 @@ export class SkillCloudService {
           method: 'POST',
           body: { releaseNotes: request.releaseNotes },
           idempotencyKey: upload.upload.id,
-          signal: request.signal
+          signal: request.signal,
+          beforeSend: assertTeamAllowsSkillSharing
         })
         if (finalized.version.packageId !== request.packageId) {
           throw new Error('skill-cloud-published-package-mismatch')
@@ -156,6 +164,7 @@ export class SkillCloudService {
     }
   ): Promise<SkillCloudOperation<SkillCloudShare>> {
     return this.withAuth(request, async (token, apiUrl) => {
+      assertTeamAllowsSkillSharing()
       const shared = await skillCloudRequest<{ share: SkillCloudShare }>({
         apiUrl,
         authToken: token,
@@ -165,7 +174,8 @@ export class SkillCloudService {
           pinnedVersionId: request.pinnedVersionId
         },
         idempotencyKey: request.idempotencyKey ?? randomUUID(),
-        signal: request.signal
+        signal: request.signal,
+        beforeSend: assertTeamAllowsSkillSharing
       })
       return shared.share
     })
