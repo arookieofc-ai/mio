@@ -140,7 +140,7 @@ export type BotUpdateParams = z.infer<typeof BotUpdate>
  *  or the host MCP list, which only bots.tools.setHostMcpServers sets. */
 export type BotHostUpdates = Omit<BotUpdateParams['updates'], 'setupEdit'> &
   Pick<Bot, 'google' | 'googleAccounts' | 'hostMcpServers' | 'telegramBots' | 'larkApps'> &
-  Pick<Bot, 'acceptedOffers' | 'handedPairedWorkspaces' | 'itemsSeen'> & {
+  Pick<Bot, 'acceptedOffers' | 'handedPairedWorkspaces' | 'itemsSeen' | 'itemActivityMarks'> & {
     /** Host-only: a wait of this bot's was cancelled. */
     cancelledWait?: BotCancelledWait
   }

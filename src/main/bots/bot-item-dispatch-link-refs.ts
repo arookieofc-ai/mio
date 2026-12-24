@@ -1,5 +1,6 @@
 // Which Dispatches any item links, held on the main side so a Dispatch row change no item links costs
 // no bots DB worker call. Every write through the store drops it; the next read reloads it from the file.
+import type { BotItemWriteRevisions } from './bot-item-write-revisions'
 import type { BotItemsCallWrap, BotItemsOp, BotItemsRemote } from './bot-items-ops'
 
 const READ_OPS: ReadonlySet<BotItemsOp> = new Set<BotItemsOp>([
@@ -15,6 +16,7 @@ const READ_OPS: ReadonlySet<BotItemsOp> = new Set<BotItemsOp>([
   'usageLimitWaitUids',
   'list',
   'needsYou',
+  'markFacts',
   'ownerStatusTargets',
   'viewRows',
   'showRows',
@@ -34,13 +36,15 @@ export type TrackedBotItems = {
 
 /** The store `open` makes, its writes counted on the way through. */
 export function trackDispatchLinks(
-  open: (around: BotItemsCallWrap) => BotItemsRemote
+  open: (around: BotItemsCallWrap) => BotItemsRemote,
+  itemWrites: BotItemWriteRevisions
 ): TrackedBotItems {
   // Bumped as each write starts and settles; a load overlapping one is not kept.
   let generation = 0
   let writing = 0
   let cached: { generation: number; refs: ReadonlySet<string> } | null = null
-  const remote = open(async (op, run) => {
+  const remote = open(async (op, args, run) => {
+    itemWrites.sent(op, args)
     if (READ_OPS.has(op)) {
       return run()
     }

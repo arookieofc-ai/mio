@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { botItemActivityMarksSchema } from './bot-item-activity-marks'
 import { BotImportedFromSchema } from './bot-import'
 import { BotSharedFromSchema } from './bot-shared-from'
 import { AGENT_CHAT_PERMISSION_MODES } from '../agent-launch/permissions/agent-chat-permission-mode'
@@ -266,8 +267,8 @@ export const BotSchema = lazyZodSchema(() =>
     /** Days an untouched ask waits before it moves to Stale (planned items 3× as long), or never;
      *  absent is 5. Older hosts drop it. */
     itemsStale: BotItemsStaleSchema.optional().catch(undefined),
-    /** The newest item event its owner has seen in its Items tab; absent is none. Older hosts drop it. */
     itemsSeen: z.number().int().nonnegative().optional().catch(undefined),
+    itemActivityMarks: botItemActivityMarksSchema.optional().catch(undefined),
     /** Set at create: the Chat runs first-run setup until SOUL.md is written. Older bots never have it. */
     firstRun: z.literal(true).optional(),
     /** New bots its owner created from this bot's bot-create cards, by card, so each card stays Created

@@ -21,6 +21,7 @@ import type { BotItemRecord } from '../../../bots/bot-items-schema'
 import type { BotItemsRemote } from '../../../bots/bot-items-ops'
 import { defineMethod } from '../core'
 import { botItemOwnerActor } from './bots-caller-gates'
+import { BOT_ITEM_OWNER_MARK_METHOD } from './bots-items-owner-mark'
 import { BOT_ITEM_OWNER_COMMENT_METHOD } from './bots-items-owner-comment'
 import { parseCursor, resolveItem } from './bots-items-write-support'
 import {
@@ -259,6 +260,7 @@ export const BOT_ITEMS_OWNER_METHODS = [
   LIST,
   SHOW,
   BOT_ITEM_OWNER_COMMENT_METHOD,
+  BOT_ITEM_OWNER_MARK_METHOD,
   STATUS,
   SNOOZE,
   OPENED
