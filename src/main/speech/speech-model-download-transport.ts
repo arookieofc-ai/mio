@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { SpeechModelDownload } from './model-download-catalog'
+import { hasSpeechModelFiles } from './speech-model-files'
+import { finished } from 'node:stream/promises'
+import { waitForPromiseWithSignal } from '../../shared/concurrency/abort-signal-reason'
 import {
   DOWNLOAD_RETRY_DELAYS_MS,
   MAX_NO_PROGRESS_ATTEMPTS,
@@ -14,15 +19,51 @@ import { SpeechModelHttpDownload } from './speech-model-http-download'
 import { delayUnlessAborted } from '../../shared/concurrency/abort-aware-delay'
 
 export abstract class SpeechModelDownloadTransport extends SpeechModelHttpDownload {
-  protected async getPartialDownloadBytes(filePath: string): Promise<number> {
-    try {
-      return (await stat(filePath)).size
-    } catch {
-      return 0
+  protected async downloadModelFiles(
+    manifest: SpeechModelDownload,
+    stagingDir: string,
+    modelId: string,
+    signal: AbortSignal
+  ): Promise<void> {
+    if (!manifest.downloadFiles?.length || !manifest.sizeBytes) {
+      throw new Error(`Model download metadata missing: ${modelId}`)
+    }
+
+    let completedBytes = 0
+    for (const file of manifest.downloadFiles) {
+      if (
+        !file.name ||
+        file.name === '.' ||
+        file.name === '..' ||
+        file.name.includes('/') ||
+        file.name.includes('\\')
+      ) {
+        throw new Error(`Invalid model download filename: ${file.name}`)
+      }
+      const filePath = join(stagingDir, file.name)
+      await this.downloadFileWithRetry(
+        file.url,
+        filePath,
+        file.sizeBytes,
+        modelId,
+        () => signal.aborted,
+        signal,
+        completedBytes,
+        manifest.sizeBytes
+      )
+      if (signal.aborted) {
+        return
+      }
+      await this.verifyFileSha256(filePath, file.sha256, signal)
+      completedBytes += file.sizeBytes
+    }
+
+    if (!(await hasSpeechModelFiles(manifest.downloadFiles, stagingDir))) {
+      throw new Error('Model files missing after download')
     }
   }
 
-  protected async downloadFileWithRetry(
+  private async downloadFileWithRetry(
     url: string,
     filePath: string,
     expectedSize: number,
@@ -32,12 +73,16 @@ export abstract class SpeechModelDownloadTransport extends SpeechModelHttpDownlo
     completedBytes = 0,
     modelTotalBytes = expectedSize
   ): Promise<void> {
+    const received = async () => {
+      const read = stat(filePath).catch(() => undefined)
+      return (await waitForPromiseWithSignal(read, signal))?.size ?? 0
+    }
     let requestCount = 0
     let noProgressStreak = 0
     const totals: DownloadTotals = { totalBytes: expectedSize, completedBytes, modelTotalBytes }
     for (;;) {
       requestCount += 1
-      const offset = await this.getPartialDownloadBytes(filePath)
+      const offset = await received()
       // The final write can precede transport failure; SHA-256 remains authoritative.
       if (offset === totals.totalBytes) {
         return
@@ -64,7 +109,7 @@ export abstract class SpeechModelDownloadTransport extends SpeechModelHttpDownlo
           offset,
           totals
         )
-        const receivedBytes = await this.getPartialDownloadBytes(filePath)
+        const receivedBytes = await received()
         if (receivedBytes === totals.totalBytes) {
           return
         }
@@ -87,7 +132,7 @@ export abstract class SpeechModelDownloadTransport extends SpeechModelHttpDownlo
         if (isAborted() || signal.aborted) {
           throw err
         }
-        const receivedBytes = await this.getPartialDownloadBytes(filePath)
+        const receivedBytes = await received()
         if (receivedBytes === totals.totalBytes) {
           return
         }
@@ -122,52 +167,20 @@ export abstract class SpeechModelDownloadTransport extends SpeechModelHttpDownlo
     }
   }
 
-  protected verifyFileSha256(filePath: string, expectedSha256: string): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const hash = createHash('sha256')
-      const stream = createReadStream(filePath)
-      let settled = false
-
-      const cleanup = (): void => {
-        stream.off('data', onData)
-        stream.off('error', onError)
-        stream.off('end', onEnd)
-      }
-      const settleResolve = (): void => {
-        if (settled) {
-          return
-        }
-        settled = true
-        cleanup()
-        resolve()
-      }
-      const settleReject = (error: Error): void => {
-        if (settled) {
-          return
-        }
-        settled = true
-        cleanup()
-        reject(error)
-      }
-      const onData = (chunk: string | Buffer): void => {
-        hash.update(chunk)
-      }
-      const onError = (error: Error): void => {
-        settleReject(error)
-      }
-      const onEnd = (): void => {
-        const actualSha256 = hash.digest('hex')
-        if (actualSha256 !== expectedSha256.toLowerCase()) {
-          // Verify artifacts before feeding native runtimes.
-          settleReject(new Error('Downloaded model file failed integrity verification'))
-          return
-        }
-        settleResolve()
-      }
-
-      stream.on('data', onData)
-      stream.on('error', onError)
-      stream.on('end', onEnd)
+  private async verifyFileSha256(
+    filePath: string,
+    expectedSha256: string,
+    signal: AbortSignal
+  ): Promise<void> {
+    const hash = createHash('sha256')
+    const stream = createReadStream(filePath, { signal })
+    stream.on('data', (chunk: string | Buffer) => {
+      hash.update(chunk)
     })
+    // Windows can refuse a directory swap until the verified file's descriptor closes.
+    await finished(stream, { cleanup: true })
+    if (hash.digest('hex') !== expectedSha256.toLowerCase()) {
+      throw new Error('Downloaded model file failed integrity verification')
+    }
   }
 }
