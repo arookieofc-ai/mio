@@ -5,6 +5,7 @@ import { parseMioYaml } from '../../shared/workspace-setup/mio-yaml'
 import { getEffectiveHooksFromConfig } from './effective-hook-config'
 import { getHookRuntimeTarget, getHookWslContext } from './hook-runtime-target'
 import { getSetupEnvVars, type HookWorkspaceIdentity } from './setup-hook-env-vars'
+import { devcontainerSetup } from './devcontainer-setup'
 import { buildPosixRunnerScript } from './setup-runner-script-text'
 import { resolveHookCommand } from './windows-hook-command'
 import { applyHostHookMioCliEnv, wslHookMioCliEnv } from './hook-mio-cli-env'
@@ -147,6 +148,7 @@ export function runHook(
     return Promise.resolve({ success: true, output: '' })
   }
 
+  const steps = hookName === 'setup' ? devcontainerSetup(repo, script) : undefined
   const runtimeTarget = getHookRuntimeTarget(projectRuntime)
   const wslInfo = getHookWslContext(cwd, runtimeTarget)
 
@@ -170,7 +172,7 @@ export function runHook(
     return runWslProcess({
       distro: wslInfo.distro ?? undefined,
       loginPath: 'preferred',
-      script: `${wslCli.scriptPrefix}${buildPosixRunnerScript(script)}`,
+      script: `${wslCli.scriptPrefix}${buildPosixRunnerScript(script, steps)}`,
       // Match native Bash hook semantics; sh would reject Bash-only scripts inside WSL.
       shell: 'bash',
       cwd: wslInfo.linuxPath,
@@ -186,7 +188,7 @@ export function runHook(
   return Promise.all([
     applyHostHookMioCliEnv(shellHookEnv),
     getHookShell(),
-    resolveHookCommand(script)
+    resolveHookCommand(script, { failFast: true, steps })
   ]).then(
     ([, shell, hookCommand]) => {
       Object.assign(shellHookEnv, getSetupEnvVars(repo, cwd, options.identity))
