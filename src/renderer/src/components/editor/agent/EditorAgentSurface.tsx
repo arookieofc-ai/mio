@@ -1,5 +1,6 @@
+// @protected-copy scope=file
 import { useTranslate } from '@/i18n/use-translate'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { ChevronDown, MessageSquarePlus, WandSparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -8,7 +9,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
+import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
+import { useSelectionOverlay } from './use-selection-overlay'
+import { useShortcutKeyDetails, useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { editorShortcutMatches } from '../commands/editor-shortcuts'
 import {
   EDITOR_AGENT_INSTRUCTIONS,
@@ -41,23 +44,27 @@ export function EditorAgentSurface({ viewId }: { viewId: string }) {
 
 function EditorSelectionToolbar({ source }: { source: EditorAgentSource }) {
   const { view } = source
-  const ref = useRef<HTMLDivElement>(null)
-  const [anchor, setAnchor] = useState<{ left: number; top: number } | null>(null)
+  const [visible, setVisible] = useState(false)
+  const ref = useSelectionOverlay(view, visible)
   const [expanded, setExpanded] = useState(false)
-  const labels = editorAgentLabels(useTranslate())
+  const t = useTranslate()
+  const labels = editorAgentLabels(t)
   const addKey = useShortcutLabel('editor.addToChat')
   const editKey = useShortcutLabel('editor.inlineEdit')
+  const addCombo = useShortcutKeyDetails('editor.addToChat')
+  const editCombo = useShortcutKeyDetails('editor.inlineEdit')
+  const edit = t('editorAgent.edit', 'Edit')
   useEffect(() => {
     let frame = 0
     function dismiss() {
       cancelAnimationFrame(frame)
       setExpanded(false)
-      setAnchor(null)
+      setVisible(false)
     }
     function settle() {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        const { head, empty, from, to } = view.state.selection.main
+        const { head, empty } = view.state.selection.main
         if (empty || !view.hasFocus || view.composing || !currentSourceFile(source)) {
           dismiss()
           return
@@ -68,17 +75,7 @@ function EditorSelectionToolbar({ source }: { source: EditorAgentSource }) {
           dismiss()
           return
         }
-        const first = view.coordsAtPos(from)
-        const last = view.coordsAtPos(to)
-        const above = (first?.top ?? rect.top) - bounds.top - 40
-        const below = (last?.bottom ?? rect.bottom) - bounds.top + 6
-        const top =
-          above >= 0
-            ? above
-            : below + 36 <= bounds.height
-              ? below
-              : Math.max(0, Math.min(bounds.height - 36, rect.top - bounds.top - 40))
-        setAnchor({ left: Math.max(4, rect.left - bounds.left), top })
+        setVisible(true)
       })
     }
     function handleKey(event: KeyboardEvent) {
@@ -138,12 +135,12 @@ function EditorSelectionToolbar({ source }: { source: EditorAgentSource }) {
       window.removeEventListener('pointerdown', outside, true)
       window.removeEventListener('resize', dismiss)
     }
-  }, [source, view, expanded])
-  if (!anchor) {
+  }, [source, view, expanded, ref])
+  if (!visible) {
     return null
   }
   function invoke(action: EditorAgentAction) {
-    setAnchor(null)
+    setVisible(false)
     setExpanded(false)
     runEditorAgentAction(source, action)
   }
@@ -152,25 +149,41 @@ function EditorSelectionToolbar({ source }: { source: EditorAgentSource }) {
       ref={ref}
       role="toolbar"
       aria-label={labels.add}
-      className="absolute z-20 flex w-max max-w-full items-center gap-0.5 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
-      style={{ left: `min(${anchor.left}px, max(0px, 100% - 15rem))`, top: anchor.top }}
+      className="absolute z-20 flex w-max max-w-[calc(100%-0.5rem)] items-center gap-0.5 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-floating"
       onMouseDown={(event) => event.preventDefault()}
     >
-      <Button size="xs" variant="ghost" title={addKey} onClick={() => invoke('add')}>
+      <Button
+        size="xs"
+        variant="ghost"
+        title={`${labels.add} ${addKey}`}
+        aria-label={labels.add}
+        onClick={() => invoke('add')}
+      >
         <MessageSquarePlus />
-        {labels.add}
+        <span className="hidden @3xs/agent:inline">{labels.add}</span>
+        {addCombo.keys.length > 0 && (
+          <ShortcutKeyCombo {...addCombo} size="compact" className="hidden @md/agent:inline-flex" />
+        )}
       </Button>
       {view.state.selection.ranges.length === 1 &&
         !view.state.readOnly &&
         !source.getContext().readOnly && (
           <Button
-            size="icon-xs"
+            size="xs"
             variant="ghost"
             aria-label={labels.inline}
             title={`${labels.inline} ${editKey}`}
             onClick={() => invoke('inline')}
           >
             <WandSparkles />
+            <span className="hidden @3xs/agent:inline">{edit}</span>
+            {editCombo.keys.length > 0 && (
+              <ShortcutKeyCombo
+                {...editCombo}
+                size="compact"
+                className="hidden @md/agent:inline-flex"
+              />
+            )}
           </Button>
         )}
       <DropdownMenu modal={false} open={expanded} onOpenChange={setExpanded}>

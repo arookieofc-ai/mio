@@ -9,7 +9,7 @@ export const EDITOR_CONTEXT_FILE_LIMIT = 100
 export const EDITOR_CONTEXT_PROBLEM_LIMIT = 50
 
 export const EditorContextRequest = lazyZodSchema(() =>
-  WorktreeSelector.extend({ scope: z.enum(EDITOR_CONTEXT_KINDS) })
+  WorktreeSelector.extend({ scope: z.enum(EDITOR_CONTEXT_KINDS), mcpSession: z.uuid().optional() })
 )
 
 export const EditorContextConnect = lazyZodSchema(() =>
@@ -23,6 +23,7 @@ export const EditorContextFrame = lazyZodSchema(() =>
       kind: z.literal('request'),
       id: z.uuid(),
       scope: z.enum(EDITOR_CONTEXT_KINDS),
+      sessionId: z.uuid().optional(),
       via: z.enum(['local-cli', 'paired-cli'])
     }),
     z.object({ kind: z.literal('done'), id: z.uuid() })

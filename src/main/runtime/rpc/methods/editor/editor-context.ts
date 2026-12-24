@@ -59,7 +59,7 @@ export const EDITOR_CONTEXT_METHODS = [
     name: 'editor.context',
     permission: 'workspace',
     params: EditorContextRequest,
-    handler: async ({ worktree, scope }, ctx) => {
+    handler: async ({ worktree, scope, mcpSession }, ctx) => {
       if (
         !ctx.caller ||
         !isAgentRpcCaller(ctx.caller) ||
@@ -69,7 +69,7 @@ export const EDITOR_CONTEXT_METHODS = [
         throw new Error('Request editor context from the Mio CLI')
       }
       const workspace = await resolveOpenIdeaWorkspace(ctx, worktree)
-      return channels(ctx).request(workspace, ctx.caller, scope, ctx.signal)
+      return channels(ctx).request(workspace, ctx.caller, scope, ctx.signal, mcpSession)
     }
   })
 ]

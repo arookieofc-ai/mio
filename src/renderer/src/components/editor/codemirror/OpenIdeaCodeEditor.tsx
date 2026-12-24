@@ -1,6 +1,6 @@
 import { synchronizeCodeMirrorContent } from './codemirror-source-text'
 import { EditorAgentSurface } from '../agent/EditorAgentSurface'
-import { registerAgentEditor, invalidateInlineEdit } from '../agent/editor-agent-source'
+import { registerAgentEditor, updateAgentEditor } from '../agent/editor-agent-source'
 import { codeMirrorFileText } from './codemirror-file-format'
 import { debugFileKey } from '@/store/debug/debug-file-owner'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
@@ -226,6 +226,7 @@ export default function OpenIdeaCodeEditor(props: OpenIdeaCodeEditorProps): Reac
         saveAndDebugKeymap,
         ...presentation.extensions(propsRef.current),
         EditorView.updateListener.of((update) => {
+          updateAgentEditor(viewStateKey, update)
           if (
             update.docChanged &&
             !update.transactions.some((tr) => tr.annotation(externalSyncAnnotation)) &&
@@ -233,7 +234,6 @@ export default function OpenIdeaCodeEditor(props: OpenIdeaCodeEditorProps): Reac
           ) {
             propsRef.current.onContentChange(codeMirrorFileText(update.state))
           }
-          invalidateInlineEdit(update)
           if (update.selectionSet && !propsRef.current.passiveMirror) {
             const head = update.state.selection.main.head
             const lineInfo = update.state.doc.lineAt(head)
@@ -378,7 +378,7 @@ export default function OpenIdeaCodeEditor(props: OpenIdeaCodeEditorProps): Reac
       {passiveMirror || autoHeight || liveTail ? (
         <div ref={containerRef} className="min-h-0 flex-1 overflow-hidden" />
       ) : (
-        <div className="relative min-h-0 flex-1 overflow-hidden">
+        <div className="@container/agent relative min-h-0 flex-1 overflow-hidden">
           <div ref={containerRef} className="h-full min-h-0" />
           <EditorAgentSurface viewId={viewStateKey} />
         </div>

@@ -1,12 +1,16 @@
 // @protected-copy scope=file
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { TUI_AGENT_DISPLAY_NAMES } from '../../../../../shared/agent-launch/catalog/tui-agent-display-names'
-import { diffLines } from 'diff'
+import { SelectionDiff } from './SelectionDiff'
+import { useSelectionOverlay } from './use-selection-overlay'
+import { InlineEditorContext, inlineSurroundings, isCurrentInlineEdit } from './InlineEditorContext'
 import { stripHiddenPromptCharacters } from '../../../../../shared/text/prompt-hidden-characters'
-import { Check, WandSparkles, X } from 'lucide-react'
+import { Check, Square, WandSparkles, X } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
+import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import {
   Select,
   SelectContent,
@@ -24,34 +28,19 @@ import {
   MAX_EDITOR_REPLACEMENT
 } from '../../../../../shared/editor/editor-inline-edit'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
-import {
-  currentSourceFile,
-  visibleEditor,
-  useEditorAgentViews,
-  type InlineSelection
-} from './editor-agent-source'
-import { inlineEditTransaction, canReplaceSelection } from './inline-editor-transaction'
+import { useEditorAgentViews, type InlineSelection } from './editor-agent-source'
+import { inlineEditTransaction } from './inline-editor-transaction'
 import { editorExcerpt, editorSelectionLabel } from './editor-selection'
-
-function isCurrentInlineEdit(snapshot: InlineSelection) {
-  const { source } = snapshot
-  const file = currentSourceFile(source)
-  return Boolean(
-    file &&
-    !file.readOnly &&
-    !file.externalMutation &&
-    !source.getContext().readOnly &&
-    useEditorAgentViews.getState().inline === snapshot &&
-    canReplaceSelection(snapshot, source.view.state) &&
-    visibleEditor(source)
-  )
-}
 
 export default function InlineEditor({ snapshot }: { snapshot: InlineSelection }) {
   const t = useTranslate()
   const { source, doc, selection } = snapshot
   const { view } = source
   const excerpt = useMemo(() => editorExcerpt(doc, selection.main), [doc, selection])
+  const panel = useSelectionOverlay(view)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const surroundings = useMemo(() => inlineSurroundings(snapshot), [snapshot])
+  const [included, setIncluded] = useState(true)
   const [instruction, setInstruction] = useState('')
   const [agent, setAgent] = useState<'claude' | 'codex'>(() =>
     useAppStore.getState().settings?.defaultTuiAgent === 'claude' ? 'claude' : 'codex'
@@ -61,6 +50,8 @@ export default function InlineEditor({ snapshot }: { snapshot: InlineSelection }
   const [error, setError] = useState<string>()
   const cancel = useRef<(() => void) | null>(null)
   const stale = t('editorAgent.stale', 'The editor or workspace changed. Try again from the file.')
+  const hasEdit = replacement !== undefined
+  const stop = t('editorAgent.stopGenerating', 'Stop generating')
   const reject = t('editorAgent.reject', 'Discard')
   const title = t('editorAgent.inline', 'Edit inline with AI')
   useEffect(() => {
@@ -92,6 +83,11 @@ export default function InlineEditor({ snapshot }: { snapshot: InlineSelection }
     }
   }, [snapshot, stale, view])
 
+  function stopGenerating() {
+    cancel.current?.()
+    input.current?.focus()
+  }
+
   function close() {
     cancel.current?.()
     if (useEditorAgentViews.getState().inline === snapshot) {
@@ -103,6 +99,9 @@ export default function InlineEditor({ snapshot }: { snapshot: InlineSelection }
   }
 
   function accept() {
+    if (busy) {
+      return
+    }
     if (replacement === undefined || !isCurrentInlineEdit(snapshot)) {
       setError(stale)
       setReplacement(undefined)
@@ -111,12 +110,23 @@ export default function InlineEditor({ snapshot }: { snapshot: InlineSelection }
     const transaction = inlineEditTransaction(view.state, snapshot, replacement)
     if (transaction) {
       view.dispatch(transaction)
+      source.history.getState().record([
+        {
+          kind: 'inline',
+          id: snapshot.revision,
+          timestamp: Date.now(),
+          title: TUI_AGENT_DISPLAY_NAMES[agent],
+          line: excerpt.line,
+          before: excerpt.text,
+          after: replacement
+        }
+      ])
       view.focus()
     }
   }
 
   async function generate() {
-    if (!instruction.trim() || busy) {
+    if (!instruction.trim() || busy || cancel.current) {
       return
     }
     if (!isCurrentInlineEdit(snapshot)) {
@@ -156,14 +166,15 @@ export default function InlineEditor({ snapshot }: { snapshot: InlineSelection }
     cancel.current = () => {
       cancel.current = null
       abort.abort()
+      setBusy(false)
       void callRuntimeRpc(target, 'editor.cancelInlineEdit', params, {
         expectedEnvironmentPairingRevision,
         wake: false
       }).catch(() => {})
     }
     setBusy(true)
-    setReplacement(undefined)
     setError(undefined)
+    input.current?.focus()
     try {
       const result = await callRuntimeRpc<{ replacement: string | null }>(
         target,
@@ -176,11 +187,16 @@ export default function InlineEditor({ snapshot }: { snapshot: InlineSelection }
           language: context.language,
           line: excerpt.line,
           selection: excerpt.text,
+          context: included ? surroundings : undefined,
+          previousReplacement: replacement,
           instruction
         },
         { expectedEnvironmentPairingRevision, signal: abort.signal, timeoutMs: 150_000 }
       )
-      if (abort.signal.aborted || !isCurrentInlineEdit(snapshot)) {
+      if (abort.signal.aborted) {
+        return
+      }
+      if (!isCurrentInlineEdit(snapshot)) {
         setError(stale)
       } else if (
         typeof result.replacement !== 'string' ||
@@ -188,10 +204,11 @@ export default function InlineEditor({ snapshot }: { snapshot: InlineSelection }
         stripHiddenPromptCharacters(result.replacement).removed
       ) {
         setError(t('editorAgent.invalid', 'The agent returned an invalid edit. Try again.'))
-      } else if (result.replacement === excerpt.text) {
+      } else if (result.replacement === excerpt.text || result.replacement === replacement) {
         setError(t('editorAgent.same', 'The agent proposed no changes.'))
       } else {
         setReplacement(result.replacement)
+        setInstruction('')
       }
     } catch {
       if (!abort.signal.aborted) {
@@ -203,20 +220,39 @@ export default function InlineEditor({ snapshot }: { snapshot: InlineSelection }
         )
       }
     }
-    cancel.current = null
-    setBusy(false)
+    if (!abort.signal.aborted) {
+      cancel.current = null
+      setBusy(false)
+    }
   }
 
   return (
     <div
-      className="absolute inset-x-3 top-3 z-30 mx-auto flex max-h-[calc(100%-1.5rem)] max-w-2xl flex-col gap-2 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
+      ref={panel}
+      className="scrollbar-sleek absolute z-30 flex max-h-[calc(100%-0.5rem)] w-[calc(100%-0.5rem)] max-w-xl flex-col gap-2 overflow-auto rounded-lg border border-floating-border bg-popover p-2 text-popover-foreground shadow-floating"
       role="dialog"
       aria-label={title}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+        if (
+          event.nativeEvent.isComposing ||
+          event.defaultPrevented ||
+          !(event.target instanceof Node) ||
+          !event.currentTarget.contains(event.target)
+        ) {
+          return
+        }
+        if (event.key === 'Escape') {
           event.preventDefault()
           event.stopPropagation()
-          close()
+          if (busy) {
+            stopGenerating()
+          } else {
+            close()
+          }
+        } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && hasEdit) {
+          event.preventDefault()
+          event.stopPropagation()
+          accept()
         }
       }}
     >
@@ -225,6 +261,14 @@ export default function InlineEditor({ snapshot }: { snapshot: InlineSelection }
         <span className="min-w-0 flex-1 truncate text-xs font-medium">
           {editorSelectionLabel(source, excerpt)}
         </span>
+        {surroundings && (
+          <InlineEditorContext
+            context={surroundings}
+            included={included}
+            onChange={setIncluded}
+            disabled={busy}
+          />
+        )}
         <Select
           value={agent}
           disabled={busy}
@@ -245,30 +289,69 @@ export default function InlineEditor({ snapshot }: { snapshot: InlineSelection }
           <X />
         </Button>
       </div>
-      <form
-        className="flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void generate()
-        }}
-      >
-        <Input
+      <div className="flex shrink-0 items-center gap-2">
+        <Textarea
+          ref={input}
           autoFocus
+          rows={1}
+          className="max-h-32 min-h-8 resize-none [field-sizing:content]"
           value={instruction}
           readOnly={busy}
           maxLength={MAX_EDITOR_INSTRUCTION}
           aria-label={title}
-          placeholder={t('editorAgent.instruction', 'Describe the change to the selection…')}
+          placeholder={
+            hasEdit
+              ? t('editorAgent.followUp', 'Describe another change…')
+              : t('editorAgent.instruction', 'Describe the change to the selection…')
+          }
+          onKeyDown={(event) => {
+            if (
+              event.key === 'Enter' &&
+              !event.shiftKey &&
+              !event.altKey &&
+              !event.ctrlKey &&
+              !event.metaKey
+            ) {
+              event.preventDefault()
+              event.stopPropagation()
+              if (!event.repeat) {
+                void generate()
+              }
+            }
+          }}
           onChange={(event) => {
             setInstruction(event.target.value)
-            setReplacement(undefined)
             setError(undefined)
           }}
         />
-        <Button type="submit" size="sm" disabled={busy || !instruction.trim()}>
-          {busy ? t('editorAgent.busy', 'Generating…') : t('editorAgent.preview', 'Preview edit')}
-        </Button>
-      </form>
+        {busy ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            title={stop}
+            aria-label={stop}
+            onClick={stopGenerating}
+          >
+            <Square />
+            {t('editorAgent.busy', 'Generating…')}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            disabled={!instruction.trim()}
+            onClick={() => void generate()}
+          >
+            {hasEdit ? t('editorAgent.refine', 'Refine') : t('editorAgent.preview', 'Preview edit')}
+            <ShortcutKeyCombo
+              keys={['↵']}
+              size="compact"
+              className="hidden @md/agent:inline-flex"
+            />
+          </Button>
+        )}
+      </div>
       {error && (
         <p role="alert" className="text-xs text-destructive">
           {error}
@@ -285,59 +368,22 @@ export default function InlineEditor({ snapshot }: { snapshot: InlineSelection }
               type="button"
               size="xs"
               variant={replacement === '' ? 'destructive' : 'default'}
+              disabled={busy}
               onClick={accept}
             >
               <Check />
               {replacement === ''
                 ? t('editorAgent.delete', 'Delete selection')
                 : t('editorAgent.accept', 'Accept edit')}
+              <ShortcutKeyCombo
+                keys={[getShortcutPlatform() === 'darwin' ? '⌘' : 'Ctrl', '↵']}
+                size="compact"
+                className="hidden @xs/agent:inline-flex"
+              />
             </Button>
           </div>
         </>
       )}
     </div>
-  )
-}
-
-function selectionChanges(before: string, after: string) {
-  const parts = diffLines(before, after, { maxEditLength: 1024, timeout: 25 }) ?? [
-    { value: before, removed: true, added: false },
-    { value: after, removed: false, added: true }
-  ]
-  let offset = 0
-  return parts.map((part) => {
-    const start = offset
-    offset += part.value.length
-    return { ...part, start }
-  })
-}
-
-function SelectionDiff({ before, after }: { before: string; after: string }) {
-  const t = useTranslate()
-  const changes = useMemo(() => selectionChanges(before, after), [before, after])
-  return (
-    <pre className="scrollbar-sleek min-h-0 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border font-mono text-xs">
-      {changes.map(({ value, added, removed, start }) => (
-        <span
-          key={start}
-          className={
-            added
-              ? 'block bg-[var(--diff-added-background)] px-2'
-              : removed
-                ? 'block bg-[var(--diff-removed-background)] px-2'
-                : 'block px-2'
-          }
-        >
-          {value.replace(/\n$/, '').replace(/^/gm, added ? '+ ' : removed ? '− ' : '  ')}
-          {(added || removed) &&
-            !value.endsWith('\n') &&
-            before.endsWith('\n') !== after.endsWith('\n') && (
-              <span className="block text-muted-foreground">
-                \\ {t('editorAgent.eol', 'No newline at end of selection')}
-              </span>
-            )}
-        </span>
-      ))}
-    </pre>
   )
 }

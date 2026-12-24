@@ -57,3 +57,29 @@ it('discards a late approval after cancellation and permits a new request', asyn
   expect(channel.answer(owner, id, null)).toBe(true)
   await expect(next).rejects.toThrow()
 })
+
+it('isolates repeat approvals across MCP processes, CLI calls and editor reconnections', async () => {
+  const channel = new EditorContextChannels()
+  let handle: string | undefined
+  const receive = (event: EditorContextEvent) => {
+    if (event.kind === 'request') {
+      handle = event.sessionId
+      channel.answer(owner, event.id, files)
+    }
+  }
+  const disconnect = channel.connect(owner, receive)
+  const read = async (session?: string) => {
+    await channel.request(owner, caller, 'files', undefined, session)
+    return handle
+  }
+  const original = await read('first')
+  expect(original).toBeDefined()
+  expect(original).not.toBe('first')
+  expect(await read('first')).toBe(original)
+  expect(await read('second')).not.toBe(original)
+  expect(await read()).toBeUndefined()
+  const beforeReconnect = await read('first')
+  disconnect()
+  channel.connect(owner, receive)
+  expect(await read('first')).not.toBe(beforeReconnect)
+})
