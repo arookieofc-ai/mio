@@ -16,7 +16,7 @@ import { MIO_SERVE_SUPERVISED_ENV } from '../../../shared/remote-runtime/serve-s
 
 /** Resolve after transport readiness publishes the desktop-compatible serve payload. */
 export async function startMiod(options: MiodOptions = {}): Promise<MiodHandle> {
-  installMiodHostAdapters()
+  await installMiodHostAdapters()
   // Inherited terminal identity must not fence miod’s CLI children to the launching desktop.
   stampRuntimeSourceEnv(process.env, null)
   const userDataPath = resolveUserDataPath()

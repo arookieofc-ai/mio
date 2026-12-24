@@ -220,6 +220,11 @@ impl MiodRuntime {
                             let _ = app.emit_to("main", "mio:desktop-owner-notice", notice);
                         }
                     },
+                    &|event, payload| {
+                        if let Some(app) = &app {
+                            let _ = app.emit_to("main", event, payload);
+                        }
+                    },
                 );
             });
             reader_pipe.close();
@@ -531,10 +536,11 @@ pub async fn mio_mobile_pairing(
                     .is_ok(),
         ));
     }
-    let timeout = Duration::from_secs(if action == Some("firewall-repair") {
-        310
-    } else {
-        30
+    let timeout = Duration::from_secs(match action {
+        Some("firewall-repair") => 310,
+        Some("auth-connect") => 360,
+        Some("auth-refresh" | "auth-sign-out") => 120,
+        _ => 30,
     });
     let runtime = Arc::clone(runtime.inner());
     let pending =

@@ -2,7 +2,6 @@ import { join } from 'node:path'
 import type { MioRuntimeService } from '../../runtime/mio-runtime'
 import type { BackendServiceCleanup } from '../../backend/service-composition'
 import type { Store } from '../../persistence/loading-store/store'
-import type { MiodRelay } from '../miod-relay'
 import type { AiVaultSearchSettings } from '../../../shared/ai-vault/search/ai-vault-search-settings'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
@@ -16,7 +15,7 @@ export async function attachMiodRuntimeServices(args: {
   store: Store
   registerCleanup: (cleanup: BackendServiceCleanup) => void
   attachAccounts: () => void
-}): Promise<MiodRelay> {
+}): ReturnType<typeof installMiodRelayAndAccount> {
   const { runtime, store, registerCleanup } = args
   // Open existing assignments before attaching the status store can restart a limited worker.
   runtime.getExistingOrchestrationDb()
@@ -78,7 +77,7 @@ export async function attachMiodRuntimeServices(args: {
   registerCleanup(wireGitHubIssueLinkTitleFill(store, runtime))
   const { installMiodEmulatorBridge } = await import('./miod-emulator-bridge')
   installMiodEmulatorBridge(runtime, registerCleanup)
-  const relay = await installMiodRelayAndAccount(runtime, registerCleanup)
+  const services = await installMiodRelayAndAccount(runtime, registerCleanup)
   const { BotShareClient } = await import('../../bots/sharing/bot-share-client')
   const { skillPackageDownloadOrigins } =
     await import('../../skills/runtime-transfer/skill-client-mediated-transfer')
@@ -93,7 +92,7 @@ export async function attachMiodRuntimeServices(args: {
   // Agents here set Google up through a paired desktop's browser; their key and secret stay here.
   const { installGoogleSetupHostWatch } = await import('../../google/google-setup-host-watch')
   registerCleanup(installGoogleSetupHostWatch(runtime))
-  return relay
+  return services
 }
 
 /** Starts session search plus the rule and speech services paired clients read through this host. */

@@ -1,6 +1,7 @@
 import { isRecord as isObject } from '../../shared/validation/is-record'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
 import { writeRollingFileBackup } from '../filesystem/rolling-file-backup'
@@ -219,6 +220,35 @@ export function ensureActiveMioProfile(
     stateDatabaseFile: profileDatabaseFile,
     profileDirectory
   }
+}
+
+// Desktop IPC only needs a snapshot. Startup owns profile creation and migration.
+export async function readMioProfileListState(
+  userDataPath = getProfileUserDataPath()
+): Promise<MioProfileListState> {
+  const indexPath = getMioProfileIndexPath(userDataPath)
+  let missing = true
+  for (const path of [indexPath, `${indexPath}.bak`]) {
+    let index: MioProfileIndex | null
+    try {
+      const raw = await readFile(path, 'utf8')
+      missing = false
+      index = normalizeProfileIndex(JSON.parse(raw))
+    } catch (error) {
+      if (!isObject(error) || error.code !== 'ENOENT') {
+        missing = false
+      }
+      continue
+    }
+    if (index) {
+      restoreAgentCliLocks(indexPath, index)
+      return { activeProfileId: index.activeProfileId, profiles: index.profiles }
+    }
+  }
+  if (missing) {
+    return createInitialProfileIndex(0)
+  }
+  throw new Error(`Could not read active profile index ${indexPath}`)
 }
 
 export function getMioProfileListState(

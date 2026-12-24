@@ -108,7 +108,7 @@ export async function connectCurrentMioProfile(
       userDataPath,
       attempt,
       exchange,
-      guards: { mayCommit }
+      guards: { mayCommit, signal: browserWait.signal }
     })
     if (outcome.status === 'cancelled') {
       return finish({ status: 'cancelled', auth: getCurrentMioProfileAuthStatus(userDataPath) })
