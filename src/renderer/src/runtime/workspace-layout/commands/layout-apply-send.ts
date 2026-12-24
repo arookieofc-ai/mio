@@ -52,7 +52,8 @@ export type WindowLayoutCommand =
   | { type: 'closePane'; tabId: string; leafId: string }
   | { type: 'renamePane'; tabId: string; leafId: string; title: string | null }
   | { type: 'equalizePanes'; tabId: string }
-  | Omit<CommandOf<'movePane' | 'movePaneToTab'>, 'workspace'>
+  | Omit<CommandOf<'movePane'>, 'workspace'>
+  | Omit<CommandOf<'movePaneToTab'>, 'workspace'>
   | { type: 'setPaneRatios'; tabId: string; ratios: SplitRatioIntent[] }
   | { type: 'setChatPane'; tabId: string; leafId: string | null }
   | {
@@ -68,14 +69,7 @@ export type WindowLayoutCommand =
   | { type: 'setChatPanelSide'; side: ChatPanelSide }
   | { type: 'closeTabs'; tabIds: [string]; recordClose?: 'user' | 'cleanup' }
   | ({ type: 'renameTab'; tabId: string } & TabTitle)
-  | {
-      type: 'setTabProps'
-      tabId: string
-      color?: string | null
-      isPinned?: boolean
-      viewMode?: 'terminal' | 'chat'
-      clearLaunchAgent?: true
-    }
+  | Omit<CommandOf<'setTabProps'>, 'workspace'>
   | {
       type: 'movePaneToNewTab'
       tabId: string
