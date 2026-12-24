@@ -143,8 +143,11 @@ export function drawHostBotEntries(
   const hostOf = (row: Worktree) => resolveWorktreeHostId(row, inputs.repoHostIdByRepoId)
   const identity = (row: Worktree) => composeWorktreeHostIdentity(hostOf(row), row.worktreeId)
   const folderHomes = hostRows.flatMap((row) => {
+    if (row.workspaceKind !== 'folder-workspace') {
+      return []
+    }
     const scope = parseWorkspaceKey(row.worktreeId)
-    return row.workspaceKind === 'folder-workspace' && scope?.type === 'folder'
+    return scope?.type === 'folder'
       ? [{ id: scope.folderWorkspaceId, executionHostId: hostId, row }]
       : []
   })
@@ -156,7 +159,7 @@ export function drawHostBotEntries(
       : [],
     folderHomes
   )
-  const agentByPaneKey = hostAgentsByPaneKey(hostRows)
+  let agentByPaneKey: ReturnType<typeof hostAgentsByPaneKey> | undefined
   const query = inputs.search.trim().toLowerCase()
   // A server's bots aren't in the paired computer's roster.
   const purposes = query && hostId === LOCAL_EXECUTION_HOST_ID ? inputs.purposes : undefined
@@ -174,6 +177,7 @@ export function drawHostBotEntries(
     const { home } = entry
     listed.add(identity(home.row))
     if (entry.kind === 'group') {
+      agentByPaneKey ??= hostAgentsByPaneKey(hostRows)
       const groupRow = hostBotGroupRow({
         group: entry.group,
         drawnHome: shown(home.row),
