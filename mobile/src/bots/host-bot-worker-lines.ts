@@ -36,12 +36,13 @@ import {
 } from '../../../src/shared/worktree/host-qualified-identity'
 
 function asBotLineageWorktree(row: Worktree, hostId: ExecutionHostId): MobileStampedWorktree {
-  const converted = asHostWorktree(row, hostId) as MobileStampedWorktree
+  const converted: MobileStampedWorktree = asHostWorktree(row, hostId)
   const owner = readMobileBotOwner(row)
   if (owner) {
     converted.botOwner = owner
   }
-  const runtimeOwner = (row as { runtimeOwnerEnvironmentId?: unknown }).runtimeOwnerEnvironmentId
+  const runtimeOwner =
+    'runtimeOwnerEnvironmentId' in row ? row.runtimeOwnerEnvironmentId : undefined
   if (typeof runtimeOwner === 'string' && runtimeOwner.length > 0) {
     converted.runtimeOwnerEnvironmentId = runtimeOwner
   }

@@ -3,8 +3,7 @@ import type { ExecutionHostId } from '../../../../src/shared/execution-host/exec
 import {
   getExecutionHostHealthLabel,
   getExecutionHostVmStateHealth,
-  type ExecutionHostHealth,
-  type ExecutionHostVmState
+  type ExecutionHostHealth
 } from '../../../../src/shared/execution-host/execution-host-health'
 import type { Translate } from '../../i18n/mobile-i18n'
 import type { ConnectionState } from '../../transport/connection/connection-state'
@@ -32,7 +31,7 @@ export function serverHostHealthLabel(host: MobileRelayHost, t: Translate): stri
       ? t('worktree.serverHostHealth.startOnComputer', 'Start on computer')
       : t('worktree.serverHostHealth.openOnComputer', 'Open on computer')
   }
-  const vmState = (host as MobileRelayHost & { vmState?: ExecutionHostVmState }).vmState
+  const { vmState } = host
   if (vmState !== undefined && host.relay !== 'ready') {
     return getExecutionHostHealthLabel(getExecutionHostVmStateHealth(vmState), undefined, vmState)
   }

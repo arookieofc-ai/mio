@@ -10,7 +10,6 @@ export function formatList(
   if (items.length < 2) {
     return items[0] ?? ''
   }
-  // oxlint-disable-next-line no-restricted-properties -- use the native formatter when available
   const { ListFormat } = Intl
   if (typeof ListFormat === 'function') {
     return new ListFormat(intlLocale, options).format(items)

@@ -270,15 +270,12 @@ export function useMobileConnectSignIn(
         ? isFallbackSupersededBySnapshot(getAuthoritativeBrowserSnapshot(), pendingFallback)
         : false
   )
-  const liveSignInPageId = liveSignInTab?.browserPageId ?? null
-  useEffect(() => {
-    if (
-      signInFallback &&
-      (liveSignInPageId === signInFallback.tab.browserPageId || fallbackSuperseded)
-    ) {
-      setSignInFallback(null)
-    }
-  }, [fallbackSuperseded, liveSignInPageId, signInFallback])
+  if (
+    signInFallback &&
+    (liveSignInTab?.browserPageId === signInFallback.tab.browserPageId || fallbackSuperseded)
+  ) {
+    setSignInFallback(null)
+  }
   const fallbackSignInTab = pendingFallback && !fallbackSuperseded ? pendingFallback.tab : null
   const signInTab = (signInTrip && (liveSignInTab ?? fallbackSignInTab)) || null
 

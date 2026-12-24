@@ -1,6 +1,9 @@
 import * as z from 'zod'
 import type { BotOthersWork } from '../../bots/bot-others-work'
-import type { WorkspaceKey } from '../../../../src/shared/workspace/identity/workspace-scope'
+import {
+  isWorkspaceKey,
+  type WorkspaceKey
+} from '../../../../src/shared/workspace/identity/workspace-scope'
 import type { BotRowLineChat } from '../../../../src/shared/bots/bot-row-line'
 import {
   botChangeConcerns,
@@ -14,9 +17,10 @@ import { defineHostQuery } from '../../query/host-query'
 import { hostConnectionEpoch } from '../../query/host-status-query'
 
 const stringList = z.array(z.string()).catch([])
-const workspaceEntry = z
-  .looseObject({ key: z.string(), environmentId: z.string().optional() })
-  .transform((row) => row as { key: WorkspaceKey; environmentId?: string })
+const workspaceEntry = z.looseObject({
+  key: z.custom<WorkspaceKey>((value) => typeof value === 'string' && isWorkspaceKey(value)),
+  environmentId: z.string().optional()
+})
 const othersWorkEntry = z.looseObject({
   chatIds: stringList,
   paneKeys: stringList,

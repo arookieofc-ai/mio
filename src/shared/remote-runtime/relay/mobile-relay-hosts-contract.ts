@@ -1,5 +1,8 @@
 import * as z from 'zod'
-import type { ExecutionHostHealth } from '../../execution-host/execution-host-health'
+import type {
+  ExecutionHostHealth,
+  ExecutionHostVmState
+} from '../../execution-host/execution-host-health'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 // Why: both are answered by the paired desktop itself; the phone lists servers the desktop shows.
@@ -14,6 +17,7 @@ export type MobileRelayHost = {
   hostId: `runtime:${string}`
   label: string
   health: ExecutionHostHealth
+  vmState?: ExecutionHostVmState
   relay: MobileRelayHostRelay
   /** This desktop's own WSL host, confirmed stopped: a phone never starts it, only the desktop. */
   stoppedOnDesktop?: true

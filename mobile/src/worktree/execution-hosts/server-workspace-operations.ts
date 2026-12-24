@@ -35,6 +35,10 @@ const relayHostSchema = z.looseObject({
   label: z.string(),
   health: z.enum(HEALTH).catch('error'),
   relay: z.enum(RELAY).catch('unavailable'),
+  vmState: z
+    .enum(['provisioning', 'suspended', 'waking', 'resume_failed', 'provision_failed'])
+    .optional()
+    .catch(undefined),
   stoppedOnDesktop: z.literal(true).optional().catch(undefined),
   unavailableOnDesktop: z.literal(true).optional().catch(undefined),
   installationId: z.string().optional().catch(undefined),

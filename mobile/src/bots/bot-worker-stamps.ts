@@ -1,3 +1,4 @@
+import { isRecord } from '../../../src/shared/validation/is-record'
 import type { FolderWorkspaceChildWorktrees } from '../../../src/shared/folder-workspace-child-worktrees'
 import {
   getFolderWorkspaceChildWorktrees,
@@ -24,11 +25,10 @@ export type MobileStampedWorktree = Worktree & { botOwner?: MobileWorkspaceBotOw
 
 /** Reads the loosely typed wire field only when its identifying parts are present. */
 export function readMobileBotOwner(row: unknown): MobileWorkspaceBotOwner | undefined {
-  const value = (row as { botOwner?: unknown }).botOwner
-  if (!value || typeof value !== 'object') {
+  if (!isRecord(row) || !isRecord(row.botOwner)) {
     return undefined
   }
-  const owner = value as Record<string, unknown>
+  const owner = row.botOwner
   if (typeof owner.botId !== 'string' || owner.botId.length === 0) {
     return undefined
   }
@@ -226,13 +226,8 @@ export function getMobileBotWorkerWorktrees(
   const belongsToBot = (row: MobileStampedWorktree): boolean =>
     !row.isArchived && (!row.botOwner || Boolean(matchOwner(row)))
   const childrenOf = (parent: MobileStampedWorktree): MobileStampedWorktree[] =>
-    (
-      (childrenByParentIdentity.get(getWorktreeHostIdentity(parent)) ??
-        []) as MobileStampedWorktree[]
-    ).filter(belongsToBot)
-  const homeChildren = (
-    (childrenByParentIdentity.get(homeIdentity) ?? []) as MobileStampedWorktree[]
-  ).filter(belongsToBot)
+    (childrenByParentIdentity.get(getWorktreeHostIdentity(parent)) ?? []).filter(belongsToBot)
+  const homeChildren = (childrenByParentIdentity.get(homeIdentity) ?? []).filter(belongsToBot)
   const stampedRows = stamped.rows.filter(
     (row) =>
       !row.isArchived && getWorktreeHostIdentity(row) !== homeIdentity && Boolean(matchOwner(row))

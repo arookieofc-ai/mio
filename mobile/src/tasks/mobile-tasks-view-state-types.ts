@@ -66,7 +66,7 @@ export type LinearWorkspace = {
 export type LinearStatusResponse = {
   connected?: boolean
   workspaces?: LinearWorkspace[]
-  selectedWorkspaceId?: string | 'all' | null
+  selectedWorkspaceId?: string | null
   activeWorkspaceId?: string | null
 }
 

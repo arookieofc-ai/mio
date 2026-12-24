@@ -334,7 +334,7 @@ export function createHostQueryPersistence(
         if (queryClient.getQueryCache().get(queryHash)) {
           missedAtBoot.add(queryHash)
         }
-        storage.removeItem(`${familyPrefix(family, persist)}-${queryHash}`)
+        void storage.removeItem(`${familyPrefix(family, persist)}-${queryHash}`)
       }
     },
     flush: () => storage.flush(),

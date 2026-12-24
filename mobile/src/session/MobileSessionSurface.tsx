@@ -29,6 +29,10 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
   const layout = useResponsiveLayout()
   const { itemsOnPhone, openBotPanel, openNativeSession, worktreeId, sessionTabs } = controller
   const { switchSessionTab, activeSessionTabId, routeBot, openItemNumber } = controller
+  const onItemNumber = useMemo(
+    () => (openItemNumber ? (number: number) => void openItemNumber(number) : null),
+    [openItemNumber]
+  )
   const homeChatId = routeBot?.bot.chatSessionId
   // From the wide layout up the sidebar docks as a column; a phone, sideways too, slides the session aside.
   const sidebar = useMobileSessionSidebar(layout.isWideLayout)
@@ -107,7 +111,7 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
           <MobileWorkerAutoCloseStrip controller={controller} />
           {/* A chat's item chips open the item's page in the bot panel. */}
           <BotItemOpenContext.Provider value={openItem}>
-            <BotItemNumberOpenContext.Provider value={openItemNumber}>
+            <BotItemNumberOpenContext.Provider value={onItemNumber}>
               <BotChatOpenContext.Provider value={openChat}>
                 <BotPanelOpenContext.Provider value={panelOpener}>
                   <SidebarPageDragContext.Provider value={sidebar.pageDrag}>

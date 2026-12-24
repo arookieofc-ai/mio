@@ -31,7 +31,7 @@ export function antigravityVerificationAction(
           ? t('chat.notice.verifyGoogleAccount', 'Verify Google account')
           : t('chat.notice.googleVerificationHelp', 'Google verification help'),
       accessibilityHint: target.host,
-      onPress: () => openExternalLink(target.href)
+      onPress: () => void openExternalLink(target.href)
     },
     site: target.host
   }
