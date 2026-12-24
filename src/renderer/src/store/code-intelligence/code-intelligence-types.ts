@@ -1,3 +1,4 @@
+import type { LanguageServiceUsage } from '../../../../shared/editor/language-service-mode'
 import type {
   OpenIdeaMethodSignature,
   OpenIdeaSignatureInput
@@ -286,6 +287,7 @@ export type CodeWorkspaceEdit = {
 }
 
 export type LspServerStatus = {
+  usage?: LanguageServiceUsage[]
   id: string
   displayName: string
   command: string
@@ -307,7 +309,7 @@ export type LspDiagnosticsEvent = {
 export type LspRuntimeStatusEvent = {
   serverId: string
   rootPath: string
-  status: 'starting' | 'ready' | 'error'
+  status: 'starting' | 'ready' | 'error' | 'stopped'
   message: string | null
 }
 

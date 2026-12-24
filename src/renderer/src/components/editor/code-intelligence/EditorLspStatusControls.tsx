@@ -9,8 +9,10 @@ import {
   RefreshCw
 } from 'lucide-react'
 import { WorkspaceToolEntry } from '../tools/WorkspaceToolEntry'
+import { LanguageServiceUsageList } from '../tools/LanguageServiceUsageList'
 import type { OpenIdeaEditorContext } from '@/lib/editor/file-operations/editor-language-host'
 import { useTranslate } from '@/i18n/use-translate'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { Button } from '../../ui/button'
 import { cn } from '@/lib/class-names'
 import { useCodeIntelligenceStore } from '@/store/code-intelligence/use-code-intelligence-store'
@@ -114,8 +116,16 @@ function NativeLanguageServers({
       }
     }
     window.addEventListener('pointerdown', onPointerDown, true)
-    return () => window.removeEventListener('pointerdown', onPointerDown, true)
-  }, [serversOpen])
+    const stop = installWindowVisibilityInterval({
+      run: () => void refreshServerStatuses(workspaceRoot),
+      intervalMs: 5_000,
+      slowWhileUnfocused: true
+    })
+    return () => {
+      stop()
+      window.removeEventListener('pointerdown', onPointerDown, true)
+    }
+  }, [serversOpen, refreshServerStatuses, workspaceRoot])
 
   const runtimeEntries = Object.values(runtimeStatusByServer)
   const liveReady = runtimeEntries.find((r) => r.status === 'ready')
@@ -186,7 +196,7 @@ function NativeLanguageServers({
               <RefreshCw className="size-3" />
             </Button>
           </div>
-          <div className="divide-y divide-border/50 rounded border border-border/70 bg-background/60">
+          <div className="scrollbar-sleek max-h-[60vh] divide-y divide-border/50 overflow-y-auto rounded border border-border/70 bg-background/60">
             {serverStatuses.map((srv) => {
               const isMissing = srv.status === 'missing'
               const installingThis = installingServerId === srv.id
@@ -215,6 +225,7 @@ function NativeLanguageServers({
                         {srv.path ?? srv.installHint}
                       </div>
                     </TextTooltip>
+                    <LanguageServiceUsageList services={srv.usage} />
                   </div>
                   {srv.canInstall && isMissing ? (
                     <Button

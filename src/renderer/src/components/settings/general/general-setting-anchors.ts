@@ -16,6 +16,7 @@ const editorSettingAnchors = {
   editorSaveBeforeRun: 'general-editor-save-before-run',
   editorLiveTemplates: 'general-editor-live-templates',
   editorPostfixTemplates: 'general-editor-postfix-templates',
+  editorLanguageServiceMode: 'general-editor-language-service-mode',
   editorInlayHints: 'general-editor-inlay-hints',
   editorSemanticHighlighting: 'general-editor-semantic-highlighting',
   editorSymbolOccurrences: 'general-editor-symbol-occurrences',

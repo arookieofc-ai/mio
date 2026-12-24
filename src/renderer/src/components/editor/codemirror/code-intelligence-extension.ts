@@ -6,12 +6,7 @@ import type { OpenIdeaMarkup } from '../../../../../shared/rpc-contract/editor/o
 import { showCompletionUnavailable } from './openidea-completion-availability'
 import type { Extension } from '@codemirror/state'
 import { hoverTooltip, type EditorView } from '@codemirror/view'
-import {
-  completeAnyWord,
-  type Completion,
-  type CompletionContext,
-  type CompletionResult
-} from '@codemirror/autocomplete'
+import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import type {
   CodeCompletionItem,
   CodeDiagnostic
@@ -20,6 +15,7 @@ import { useCodeIntelligenceStore } from '@/store/code-intelligence/use-code-int
 import { useDebugSessionStore } from '@/store/debug/use-debug-session-store'
 import { invokeNative, isTauriNativeHost } from '@/web/tauri-native-host'
 import { posToLineCol, wordAtPosition } from './code-navigation-actions'
+import { localCompletions } from './open-file-symbols'
 
 let modifierPressed = false
 
@@ -114,7 +110,7 @@ export function createCodeIntelligenceExtension(
 ): Extension {
   return hoverTooltip(
     async (view, pos) => {
-      if (modifierPressed) {
+      if (modifierPressed || ideDocument?.automatic === false) {
         return null
       }
       if (useDebugSessionStore.getState().status === 'stopped') {
@@ -197,6 +193,10 @@ export function createCodeCompletionSource(
     if (!context.explicit && !word && !trigger) {
       return null
     }
+    const local = () => localCompletions(ctx, context, word?.from ?? context.pos)
+    if (!context.explicit && ideDocument?.automatic === false) {
+      return local()
+    }
     const result = await openIdea(ctx, context, word?.from ?? context.pos, trigger).catch(
       () => null
     )
@@ -204,7 +204,7 @@ export function createCodeCompletionSource(
       return null
     }
     if (!result || (result !== 'legacy' && !('unavailable' in result))) {
-      return result ?? completeAnyWord(context)
+      return result?.options.length ? result : local()
     }
     if (isTauriNativeHost() && (result === 'legacy' || result.allowNative)) {
       const { line, column } = posToLineCol(context.state.doc, context.pos)
@@ -243,6 +243,6 @@ export function createCodeCompletionSource(
     if (result !== 'legacy' && context.explicit) {
       showCompletionUnavailable(result.unavailable, ctx.worktreeId, ctx.language)
     }
-    return completeAnyWord(context)
+    return local()
   }
 }

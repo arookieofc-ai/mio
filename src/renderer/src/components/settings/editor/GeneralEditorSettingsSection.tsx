@@ -20,6 +20,7 @@ import { DiffShowWhitespaceSetting } from './DiffShowWhitespaceSetting'
 import { EditorSaveBeforeRunSetting } from './EditorSaveBeforeRunSetting'
 import { EditorLiveTemplatesSetting } from './EditorLiveTemplatesSetting'
 import { EditorInlayHintsSetting } from './EditorInlayHintsSetting'
+import { EditorLanguageServiceSetting } from './EditorLanguageServiceSetting'
 import { EditorUsageHintsSetting } from './EditorUsageHintsSetting'
 import { EditorBreadcrumbsSetting } from './EditorBreadcrumbsSetting'
 import { EditorStickyScrollSetting } from './EditorStickyScrollSetting'
@@ -170,6 +171,7 @@ export function GeneralEditorSettingsSection({
           onRequestFontSuggestions={onRequestFontSuggestions}
         />
         <EditorTypographySettings settings={settings} updateSettings={updateSettings} />
+        <EditorLanguageServiceSetting settings={settings} updateSettings={updateSettings} />
         <EditorInlayHintsSetting settings={settings} updateSettings={updateSettings} />
         <EditorHighlightingSettings settings={settings} updateSettings={updateSettings} />
         <EditorBreadcrumbsSetting settings={settings} updateSettings={updateSettings} />

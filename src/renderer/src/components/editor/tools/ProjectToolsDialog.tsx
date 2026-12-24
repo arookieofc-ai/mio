@@ -2,6 +2,7 @@ import { ProjectServiceInstall } from './ProjectServiceInstall'
 import { ProjectToolInstallProgress } from './ProjectToolInstallProgress'
 import { refreshOpenIdeaRoutes } from '../codemirror/openidea-editor-route'
 import { ProjectToolList } from './ProjectToolList'
+import { ProjectLanguageSettings } from './ProjectLanguageSettings'
 import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -281,6 +282,16 @@ function ToolCatalog({
             {t('projectRun.trust', 'Trust this project')}
           </Button>
         </>
+      )}
+      {initialKind === 'languageServer' && catalog?.kind === 'catalog' && catalog.options && (
+        <ProjectLanguageSettings
+          client={client}
+          root={catalog.root}
+          options={catalog.options}
+          disabled={busy}
+          reload={() => refresh((v) => v + 1)}
+          setError={setError}
+        />
       )}
       {catalog?.kind === 'catalog' && (
         <ProjectToolList
