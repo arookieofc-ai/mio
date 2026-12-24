@@ -1,4 +1,3 @@
-import { botSessionCliCommand } from './bot-session-cli-command'
 // A bot's work record: which worker each conversation's code work went to, checked against
 // orchestration on every use. A row closes only on proof; anything unknown keeps it.
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
@@ -109,7 +108,7 @@ export class BotWorkRecord {
     }
     // The store's read is within the wait too: a stalled worker never holds the turn back.
     const checked = turn && (await withTimeout(read(), BOT_WORK_NOTE_TIMEOUT_MS, null))
-    return checked ? botWorkTurnNote(checked, await botSessionCliCommand(sessionId)) : null
+    return checked ? botWorkTurnNote(checked, await this.deps.sessionCliCommand?.(sessionId)) : null
   }
 
   /** The work a bot started that is still its conversations', newest first. */
