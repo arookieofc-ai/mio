@@ -271,7 +271,10 @@ export class WorkspaceSleepCoordinator {
     })
   }
 
-  private deps({ workerRelease, onSleepNotice }: LocalSleepRequest): WorkspaceSleepDeps {
+  private deps({
+    workerRelease,
+    onSleepNotice
+  }: Pick<LocalSleepRequest, 'workerRelease' | 'onSleepNotice'>): WorkspaceSleepDeps {
     const { runtime } = this
     const platform = runtime.workspaceSleepPlatform
     return {

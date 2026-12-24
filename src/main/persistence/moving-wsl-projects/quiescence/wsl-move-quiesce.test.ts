@@ -196,9 +196,11 @@ describe('the WSL move quiesce state machine', () => {
 describe('sleepUntilPaused', () => {
   it('retries only the workspaces that stayed awake', async () => {
     const tried: string[][] = []
+    const paused: string[][] = []
     const failed = await sleepUntilPaused(
       {
-        sleepWorkspaces: async (ids) => {
+        sleepWorkspaces: async (ids, pausedIds) => {
+          paused.push([...pausedIds])
           tried.push([...ids])
           return { failedWorktreeIds: ids.length > 1 ? ['repo-1::b'] : [] }
         },
@@ -206,7 +208,8 @@ describe('sleepUntilPaused', () => {
       },
       ['repo-1::a', 'repo-1::b']
     )
-    expect(failed).toEqual([])
+    expect(failed.failedWorktreeIds).toEqual([])
+    expect(paused).toEqual([[], ['repo-1::a']])
     expect(tried).toEqual([['repo-1::a', 'repo-1::b'], ['repo-1::b']])
   })
 
@@ -223,6 +226,6 @@ describe('sleepUntilPaused', () => {
       ['repo-1::a']
     )
     expect(attempts).toBe(3)
-    expect(failed).toEqual(['repo-1::a'])
+    expect(failed.failedWorktreeIds).toEqual(['repo-1::a'])
   })
 })
