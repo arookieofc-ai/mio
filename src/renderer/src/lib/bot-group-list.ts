@@ -93,14 +93,14 @@ export async function reorderBotGroups(
   dropped.forEach((sidebarOrder, id) => pending.shown.set(id, sidebarOrder))
   const write = pending.tail
     .catch(() => undefined)
-    .then(() =>
-      settleAllOrThrowFirst(
+    .then(async () => {
+      await settleAllOrThrowFirst(
         [...dropped].map(async ([groupId, sidebarOrder]) => {
           await callBotRpc({ hostId }, 'bots.groups.reorder', { groupId, sidebarOrder })
           pending.saved.set(groupId, sidebarOrder)
         })
       )
-    )
+    })
   pending.tail = write
   publishOrders(hostId, pending.shown)
   try {
