@@ -63,7 +63,6 @@ function sameBotRowLine(a: BotRowLine | null, b: BotRowLine | null): boolean {
   }
   switch (a.kind) {
     case 'paused':
-    case 'permissionNeeded':
     case 'reading':
       return true
     case 'replying':

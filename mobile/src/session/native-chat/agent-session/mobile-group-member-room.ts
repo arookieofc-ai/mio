@@ -24,7 +24,7 @@ export function groupMemberSessionOfSource(source: StructuredSessionOpenSource):
       ? source.structuredSession.sessionId
       : source.kind === 'notification'
         ? source.sessionId
-        : source.party.orcaSessionId
+        : source.party.mioSessionId
   return isBotGroupMemberSession(sessionId) ? sessionId : null
 }
 

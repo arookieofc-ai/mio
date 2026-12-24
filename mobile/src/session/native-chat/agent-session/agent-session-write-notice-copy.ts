@@ -10,13 +10,30 @@ import { mobileAgentSessionFailureSay } from './agent-session-failure-copy'
 
 export function mobileAgentSessionWriteNoticeText(
   parts: readonly AgentSessionWriteNoticePart[],
-  t: Translate
+  t: Translate,
+  hostUpdate?: string
 ): string {
   const say = mobileAgentSessionFailureSay(t)
+  function notice(part: Extract<AgentSessionWriteNoticePart, string>) {
+    if (hostUpdate) {
+      switch (part) {
+        case 'capacity':
+          return joinSentences([
+            t('session.writeNotice.requestLimit', 'Mio hit a request limit.'),
+            hostUpdate
+          ])
+        case 'unsupported':
+        case 'updateMioToKeepUsing':
+        case 'updateMioToOpenChat':
+          return hostUpdate
+      }
+    }
+    return t(`session.writeNotice.${part}`, AGENT_SESSION_WRITE_NOTICE_COPY[part])
+  }
   return joinSentences(
     parts.map((part) =>
       typeof part === 'string'
-        ? t(`session.writeNotice.${part}`, AGENT_SESSION_WRITE_NOTICE_COPY[part])
+        ? notice(part)
         : 'text' in part
           ? part.text
           : 'expiredAttachmentNames' in part

@@ -12,7 +12,7 @@ import { useOpenMobileSession } from '../session/use-open-mobile-session'
 import { useRpcClientContext } from '../transport/connection/client-context'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { scopeRpcClientToExecutionHost } from '../worktree/execution-hosts/execution-host-scoped-rpc-client'
-import { botHomeWorktreeId, ensureBotHomeChat, type HostBot } from './host-bots-read'
+import { botHomeWorktreeId, openBotHomeChat, type HostBot } from './host-bots-read'
 import { Alert } from 'react-native'
 import { botItemPaneKey } from '../../../src/shared/bots/bot-notification-pane-keys'
 import { translate } from '../i18n/mobile-i18n'
@@ -126,11 +126,13 @@ export function useOpenBotHome({ standalone = false } = {}): (
         )
         return
       }
-      void ensureBotHomeChat(scoped, bot.id).then(({ sessionId }) => {
-        if (current?.() !== false) {
-          openHome(sessionId ? chatPaneKey(sessionId) : null)
-        }
-      })
+      void openBotHomeChat(scoped, bot.id)
+        .catch(() => ({ sessionId: null }))
+        .then(({ sessionId }) => {
+          if (current?.() !== false) {
+            openHome(sessionId ? chatPaneKey(sessionId) : null)
+          }
+        })
     },
     [clients, openMobileSession, standalone]
   )
