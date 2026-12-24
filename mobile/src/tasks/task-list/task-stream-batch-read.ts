@@ -1,6 +1,5 @@
-const GITHUB_WORK_ITEMS_BATCH_MAX = 4
-
 import { hashKey, type QueryClient } from '@tanstack/react-query'
+import { GITHUB_WORK_ITEMS_BATCH_MAX } from '../../../../src/shared/github/work-items/work-item-types'
 import type { TaskProvider } from '../../../../src/shared/work-items/task-providers'
 import { translate } from '../../i18n/mobile-i18n'
 import { holdsRestoredHostQueryData } from '../../query/host-query-persistence'

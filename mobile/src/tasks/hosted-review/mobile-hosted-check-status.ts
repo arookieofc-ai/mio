@@ -15,42 +15,9 @@ import {
 } from '../../../../src/shared/gitlab/gitlab-mr-merge-state'
 import type { GitHubWorkItem, GitLabWorkItem } from '../mobile-tasks-provider-detail-types'
 import {
-  getCancelledCheckCount,
+  getProviderChecksLabel,
   getProviderChecksOutcome
 } from '../../../../src/shared/source-control/checks/provider-check-summary'
-
-const pipelineChecksLabel: Record<ProviderCheckSummary['state'], string> = {
-  success: 'Pipeline passed',
-  failure: 'Pipeline failed',
-  pending: 'Pipeline pending',
-  neutral: 'Pipeline unresolved',
-  none: 'No checks'
-}
-
-function getProviderChecksLabel(summary: ProviderCheckSummary | undefined): string {
-  if (!summary) {
-    return 'Checks'
-  }
-  if (summary.scope === 'pipeline') {
-    return pipelineChecksLabel[summary.state]
-  }
-  if (summary.total === 0) {
-    return 'No checks'
-  }
-  const outcome = getProviderChecksOutcome(summary)
-  if (outcome === 'failure') {
-    return `${summary.failed - (getCancelledCheckCount(summary) ?? 0)} failing`
-  }
-  if (outcome === 'pending') {
-    return `${summary.pending} pending`
-  }
-  if (outcome === 'cancelled') {
-    return 'Cancelled'
-  }
-  return summary.state === 'neutral'
-    ? 'Unresolved checks'
-    : `${summary.passed}/${summary.total} passed`
-}
 
 export type MobileHostedReviewStatus = {
   checksSummary?: ProviderCheckSummary

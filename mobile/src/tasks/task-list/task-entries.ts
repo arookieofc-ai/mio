@@ -1,5 +1,4 @@
-const LINEAR_CLOSED_STATE_TYPES: readonly string[] = ['completed', 'canceled', 'duplicate']
-
+import { LINEAR_CLOSED_STATE_TYPES } from '../../../../src/shared/linear/issue-types'
 import type { TaskItem, TaskListEntry } from '../mobile-tasks-project-workspace-types'
 import { taskTime } from '../item-detail/mobile-tasks-item-mapping'
 import { getHostedReviewSignalTone } from '../hosted-review/mobile-hosted-check-status'

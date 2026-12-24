@@ -1,3 +1,4 @@
+import { orderLinearStatusSections } from '../../../../src/shared/linear/status-section-order'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../../src/shared/github/repositories/repository-identity'
 import { githubRepoIdentityKey } from '../../../../src/shared/github/repositories/repository-identity-key'
 import {
@@ -20,22 +21,6 @@ import type {
   LinearTeam
 } from '../mobile-tasks-provider-detail-types'
 import type { LinearMobileIssue as LinearIssue } from '../providers/linear/linear-mobile-issue-read'
-
-const linearWorkflowTypes = ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled']
-const linearWorkflowRank = new Map(linearWorkflowTypes.map((type, rank) => [type, rank]))
-
-type LinearStatusSection = { issues: readonly { state: { type: string } }[] }
-
-function orderLinearStatusSections<T extends LinearStatusSection>(sections: readonly T[]): T[] {
-  const ranked = sections.map((section) => {
-    let rank = linearWorkflowRank.size
-    for (const issue of section.issues) {
-      rank = Math.min(rank, linearWorkflowRank.get(issue.state.type) ?? linearWorkflowRank.size)
-    }
-    return { section, rank }
-  })
-  return ranked.sort((a, b) => a.rank - b.rank).map(({ section }) => section)
-}
 
 export function mergeGitHubAssignableUsers(
   users: GitHubAssignableUser[],
