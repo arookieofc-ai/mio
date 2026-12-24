@@ -1,3 +1,4 @@
+import { isRecord } from '../../../src/shared/validation/is-record'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
@@ -28,13 +29,10 @@ const isPositive = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0
 
 function decodeActive(value: unknown): FeedActiveLayout | undefined {
-  if (typeof value !== 'object' || value === null) {
+  if (!isRecord(value)) {
     return undefined
   }
-  const count: unknown = Reflect.get(value, 'count')
-  const heights: unknown = Reflect.get(value, 'heights')
-  const width: unknown = Reflect.get(value, 'width')
-  const fontScale: unknown = Reflect.get(value, 'fontScale')
+  const { count, heights, width, fontScale } = value
   if (
     !isCount(count) ||
     !Array.isArray(heights) ||
@@ -56,13 +54,11 @@ export function decodeFeedPreviewLayout(raw: string | null): FeedPreviewLayout {
   } catch {
     return {}
   }
-  if (typeof parsed !== 'object' || parsed === null) {
+  if (!isRecord(parsed)) {
     return {}
   }
-  const botsTotal: unknown = Reflect.get(parsed, 'botsTotal')
-  const computerCount: unknown = Reflect.get(parsed, 'computerCount')
-  const active = decodeActive(Reflect.get(parsed, 'active'))
-  const agentsHeight: unknown = Reflect.get(parsed, 'agentsHeight')
+  const { botsTotal, computerCount, agentsHeight } = parsed
+  const active = decodeActive(parsed.active)
   return {
     ...(isCount(botsTotal) ? { botsTotal } : {}),
     ...(isCount(computerCount) ? { computerCount } : {}),

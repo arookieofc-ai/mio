@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isRecord } from '../../../../src/shared/validation/is-record'
 import {
   BRIDGE_MAX_ROUTE_HREF_CHARS,
   BRIDGE_ROUTE_HREF_PATTERN
@@ -126,8 +127,8 @@ function focusedHostScreen(host: PlaceRoute): PlaceRoute | null {
 }
 
 // A session the host's page was asked to open and has not taken yet, so its page has not reported it.
-function pendingOpenHref(params: object | undefined): string | null {
-  const open: unknown = params && Reflect.get(params, BRIDGE_OPEN_ROUTE_PARAM)
+function pendingOpenHref({ params }: PlaceRoute): string | null {
+  const open = isRecord(params) ? params[BRIDGE_OPEN_ROUTE_PARAM] : undefined
   if (typeof open !== 'string' || open === '') {
     return null
   }
@@ -139,7 +140,7 @@ function pendingOpenHref(params: object | undefined): string | null {
 }
 
 function hostParam(screen: PlaceRoute): unknown {
-  return screen.params && Reflect.get(screen.params, 'hostId')
+  return isRecord(screen.params) ? screen.params.hostId : undefined
 }
 
 function nativeScreenHref(screen: PlaceRoute): string {
@@ -179,8 +180,7 @@ export function placeHrefOf(
   if (!screen) {
     return null
   }
-  const shown =
-    pendingOpenHref(screen.params) ?? (screen.key ? pageSessions.get(screen.key) : undefined)
+  const shown = pendingOpenHref(screen) ?? (screen.key ? pageSessions.get(screen.key) : undefined)
   // A computer's page may only name a session of its own computer.
   const own = shown !== undefined && hostParamMatches(hostParam(screen), placeHostId(shown) ?? '')
   return readPlaceHref(own ? withoutSpentParams(shown) : nativeScreenHref(screen))

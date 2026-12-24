@@ -31,7 +31,7 @@ const trackedPromises = new WeakSet<Promise<unknown>>()
 const viewBases = new WeakMap<object, StallClient>()
 
 /** Links a read view to its base client without creating a circular module import. */
-export function registerHostReadView(view: object, base: StallClient): void {
+export function registerHostReadView(view: StallClient, base: StallClient): void {
   viewBases.set(view, base)
 }
 

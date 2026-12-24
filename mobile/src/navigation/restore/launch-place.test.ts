@@ -13,7 +13,7 @@ const HOUR = 60 * 60 * 1000
 const NOW = 1_800_000_000_000
 const CHAT = '/h/mac/session/repo%3A%3A%2Fcode%2Fapp?standalone=1&executionHost=runtime%3Abox'
 
-const inHostStack = (name: string, params: object, key = 'screen') => ({
+const inHostStack = (name: string, params: Record<string, unknown>, key = 'screen') => ({
   index: 1,
   routes: [{ name: 'index' }, { name: 'h', state: { index: 0, routes: [{ key, name, params }] } }]
 })

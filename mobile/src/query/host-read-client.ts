@@ -1,4 +1,5 @@
 import { hashKey, type Query, type QueryClient } from '@tanstack/react-query'
+import type { UnvalidatedRpcRequestPort } from '../transport/rpc/unvalidated-rpc-request-port'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { holdsRestoredHostQueryData } from './host-query-persistence'
 import { registerHostReadView, trackHostRequest } from './host-request-stall'
@@ -29,7 +30,7 @@ export function readViewBase<T extends object>(client: T): T | RpcClient {
 }
 
 /** Whether `client` is a fail-fast `hostReadClient` view rather than a queueing base client. */
-export function isHostReadClient(client: object): boolean {
+export function isHostReadClient(client: UnvalidatedRpcRequestPort): boolean {
   return viewBases.has(client)
 }
 
