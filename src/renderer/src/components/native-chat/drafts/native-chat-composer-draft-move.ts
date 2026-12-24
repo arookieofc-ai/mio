@@ -29,7 +29,11 @@ import {
   terminalLeafMovePaneKeys,
   type TerminalLeafMoveRequest
 } from '../../../../../shared/workspace-layout/terminal-topology/terminal-leaf-move'
-import { preparePaneDraftMove } from './native-chat-pane-draft-moves'
+import {
+  forgetPaneDraftMove,
+  paneDraftMoveLeavesItsHost,
+  preparePaneDraftMove
+} from './native-chat-pane-draft-moves'
 
 function hasDraftOrAttachments(scope: string): boolean {
   return (
@@ -41,7 +45,7 @@ function hasDraftOrAttachments(scope: string): boolean {
 
 /** An ordinary shell can move during startup. Any saved draft follows once the read finishes. */
 export function canMoveNativeChatPaneDraft(scope: string, showingChat: boolean): boolean {
-  return (load.hydrated || !showingChat) && (load.hydrated || !hasDraftOrAttachments(scope))
+  return (load.hydrated && !load.gaveUp) || (!showingChat && !hasDraftOrAttachments(scope))
 }
 
 /** A renderer can go away after main commits but before the frame or command reply arrives. */
@@ -50,14 +54,17 @@ export function trackPaneDraftMove(
   worktreeId: string,
   ptyId?: string | null,
   host?: string
-): ((outcome?: 'unconfirmed') => void) | undefined {
+): ((outcome?: 'unconfirmed' | 'refused') => void) | undefined {
   if (!ptyId) {
     return
   }
   preparePaneDraftMove(from, worktreeId, ptyId, host)
   return (outcome) => {
-    if (outcome === 'unconfirmed') {
-      preparePaneDraftMove(from, worktreeId, ptyId, host, true)
+    // A refusal leaves the pane in place, so its draft must not follow it later.
+    if (outcome === 'refused') {
+      forgetPaneDraftMove(from)
+    } else if (outcome === 'unconfirmed') {
+      preparePaneDraftMove(from, worktreeId, ptyId, host)
     }
   }
 }
@@ -66,6 +73,10 @@ export function trackPaneDraftMove(
 export function moveNativeChatPaneDraft(move: TerminalLeafMoveRequest, host?: string): void {
   const { from, to } = terminalLeafMovePaneKeys(move)
   if (from === to) {
+    return
+  }
+  // A draft stays with the shell it was typed against; another host never receives it.
+  if (paneDraftMoveLeavesItsHost(from, to, host)) {
     return
   }
   // Mark before the read so a late hydration still finds the move; the frame follower finishes it.

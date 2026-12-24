@@ -43,6 +43,8 @@ export type AppendBeforeLoad = {
 
 export type LoadBookkeeping = {
   hydrated: boolean
+  /** Every load attempt failed, so memory may lack saved drafts a whole-record write would erase. */
+  gaveUp: boolean
   /** Sequence of the last append made before the load landed. */
   appendSequence: number
   readonly editedBeforeLoad: Set<string>
@@ -144,6 +146,7 @@ function retryLater(error: unknown): void {
   failedLoads += 1
   if (delay === undefined) {
     // Given up: what was changed meanwhile is all there is, so nothing waits on a load any more.
+    load.gaveUp = true
     load.hydrated = true
     load.editedBeforeLoad.clear()
     load.appendsBeforeLoad.clear()
