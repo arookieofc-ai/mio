@@ -1,3 +1,4 @@
+import type { StructuredAgentSessionJournalProjection } from './structured-agent-session-status-journal-projection'
 import type { HostUsageLimitCut } from '../recovery/structured-agent-session-usage-limit-chain'
 import type { AgentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import type {
@@ -5,6 +6,7 @@ import type {
   AgentSessionStatusSummary
 } from '../../../../shared/agent-session/agent-session-wire'
 import type { AgentSessionJournal } from '../../agent-session-journal/journal-store'
+import type { JournalWriterCommit } from '../../agent-session-journal/journal-writer-changes'
 import type { JournalObserverResult } from '../../agent-session-journal/journal-observer-read'
 import type { SqlAgentSessionJournal } from '../../agent-session-journal/journal-sql-store'
 import type {
@@ -19,7 +21,24 @@ import type { StructuredAgentSessionStatusObserverOptions } from './structured-a
 import type { StructuredAgentSessionStatusSink } from './structured-agent-session-status-ownership'
 import { structuredSummaryConversationNaming } from './structured-agent-session-status-summary'
 
+export function withLatestPlanWrite(
+  projection: StructuredAgentSessionJournalProjection,
+  plan: JournalWriterCommit['planWrite']
+): StructuredAgentSessionJournalProjection {
+  // Another tool may be selected while a checklist write settles.
+  if (
+    plan &&
+    plan.epoch === projection.epoch &&
+    plan.turnItemId === projection.work?.activeTurn?.item.itemId &&
+    plan.revision !== projection.work?.planWrite?.revision
+  ) {
+    return { ...projection, work: { ...projection.work, planWrite: plan } }
+  }
+  return projection
+}
+
 export type StatusFeedSession = {
+  lastPlanWrite?: JournalWriterCommit['planWrite']
   journal: AgentSessionJournal | SqlAgentSessionJournal
   params: {
     location: AgentSessionConversationView['location']

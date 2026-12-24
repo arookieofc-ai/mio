@@ -166,7 +166,8 @@ export class ExternalConversationSeam {
       onAgentPaneChange: this.deps.onAgentPaneChange,
       agentOf: (id) => sessionProviderOf(host.chat, id),
       ...chatPromptReads(host.chat),
-      onChatNews: (listener) => (host.chat ? watchChatNews(host.chat, listener) : () => {}),
+      onChatNews: (listener, onPlan) =>
+        host.chat ? watchChatNews(host.chat, listener, undefined, true, onPlan) : () => {},
       onWatchDisposed: () => this.chatDeliveries.followUnwatched(host.chat),
       chatTurnOrigin: (sessionId, turnAt) => this.chatDeliveries.origin(sessionId, turnAt),
       ...(this.deps.actsForOf ? { actsForOf: this.deps.actsForOf } : {}),

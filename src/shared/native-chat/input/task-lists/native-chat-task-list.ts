@@ -7,7 +7,7 @@ export type NativeChatTask = {
   status: NativeChatTaskStatus
   activeForm?: string
 }
-export type NativeChatTaskList = { tasks: NativeChatTask[]; explanation?: string }
+export type NativeChatTaskList = { tasks: NativeChatTask[]; explanation?: string; planId?: string }
 export type NativeChatTaskChange = {
   kind: 'added' | 'removed' | 'started' | 'completed' | 'pending' | 'updated'
   task: NativeChatTask
@@ -16,6 +16,9 @@ export type NativeChatTaskListTool = 'todowrite' | 'update_plan'
 
 export function nativeChatTaskListTool(name: string): NativeChatTaskListTool | null {
   const normalized = name.trim().toLowerCase()
+  if (normalized === 'update_steps') {
+    return 'update_plan'
+  }
   return normalized === 'todowrite' || normalized === 'update_plan' ? normalized : null
 }
 
@@ -43,14 +46,17 @@ export function normalizeNativeChatTaskList(
     }
   }
   const value = record(input)
-  const entries = tool === 'todowrite' ? value?.todos : value?.plan
+  const namedSteps = name.trim().toLowerCase() === 'update_steps'
+  const entries = namedSteps ? value?.steps : tool === 'todowrite' ? value?.todos : value?.plan
   if (!Array.isArray(entries)) {
     return null
   }
   const tasks: NativeChatTask[] = []
   for (const entry of entries) {
     const item = record(entry)
-    const content = nonemptyString(tool === 'todowrite' ? item?.content : item?.step)
+    const content = nonemptyString(
+      namedSteps ? item?.title : tool === 'todowrite' ? item?.content : item?.step
+    )
     if (!item || !content) {
       continue
     }
@@ -67,7 +73,8 @@ export function normalizeNativeChatTaskList(
     return null
   }
   const explanation = tool === 'update_plan' ? nonemptyString(value?.explanation) : undefined
-  return { tasks, ...(explanation ? { explanation } : {}) }
+  const planId = namedSteps ? nonemptyString(value?.planId) : undefined
+  return { tasks, ...(explanation ? { explanation } : {}), ...(planId ? { planId } : {}) }
 }
 
 export type NativeChatTaskChangeCopyKey =

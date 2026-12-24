@@ -48,6 +48,9 @@ export function readJournalSqlObserver(
     ),
     usageLimitCut: readJournalSqlUsageLimitCut(context),
     mioStopCut: readJournalSqlMioStopCut(context),
-    work: readJournalSqlWorkState(context, work, input.authority)
+    work: {
+      ...readJournalSqlWorkState(context, work, input.authority),
+      ...(state.planWrite ? { planWrite: state.planWrite } : {})
+    }
   }
 }

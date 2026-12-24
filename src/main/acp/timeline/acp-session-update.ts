@@ -1,3 +1,4 @@
+import { hasStructuredPlanSteps, translateStructuredAcpPlanUpdate } from './acp-plan-update'
 import type { ProviderTimelineEvent } from '../../native-chat/agent-session-timeline/provider-timeline-event'
 import { acpWindowUsage } from './acp-context-usage'
 import type { AcpDialect } from '../acp-dialects/acp-dialect'
@@ -6,8 +7,8 @@ import type { AcpSubagents } from './acp-subagents'
 import type { AcpTurnFailures } from './acp-turn-failures'
 import type { AgentJournalTurnScope } from '../../../shared/agent-session/journal/agent-session-journal-turn-scope'
 import type { AcpToolTimeline } from './acp-tool-timeline'
-import type { SessionNotification } from '../generated/acp-protocol.generated'
-import { acpNamedTextKey } from './acp-turn-messages'
+import type { SessionNotification, SessionUpdate } from '../generated/acp-protocol.generated'
+import { acpNamedTextKey, type AcpTurnMessages } from './acp-turn-messages'
 
 /** Updates that open the turn they belong to. */
 export const ACP_SUBSTANTIVE_UPDATES = [
@@ -18,6 +19,19 @@ export const ACP_SUBSTANTIVE_UPDATES = [
   'tool_call_update',
   'plan'
 ]
+
+export function acpUpdateOpensTurn(
+  update: SessionUpdate | undefined,
+  dialect: AcpDialect
+): boolean {
+  return (
+    update !== undefined &&
+    (ACP_SUBSTANTIVE_UPDATES.includes(update.sessionUpdate) ||
+      (dialect.structuredPlanTasks === true &&
+        update.sessionUpdate === 'plan_update' &&
+        hasStructuredPlanSteps(update)))
+  )
+}
 
 export function acpSessionUpdate(
   notification: SessionNotification,
@@ -30,6 +44,8 @@ export function acpSessionUpdate(
     subagents: AcpSubagents
     failures: AcpTurnFailures
     messageKey?: string
+    messages: AcpTurnMessages
+    running?: string
     scope?: AgentJournalTurnScope
   }
 ): ProviderTimelineEvent[] {
@@ -45,12 +61,37 @@ export function acpSessionUpdate(
   if (retry) {
     return retry
   }
+  const advanced =
+    update.sessionUpdate === 'usage_update' ||
+    update.sessionUpdate === 'plan' ||
+    update.sessionUpdate === 'plan_update' ||
+    ((update.sessionUpdate === 'agent_message_chunk' ||
+      update.sessionUpdate === 'agent_thought_chunk') &&
+      (update.content.type !== 'text' || update.content.text.length > 0))
+  const prefix: ProviderTimelineEvent[] = []
+  if (turn !== undefined && context.dialect.usageEndsModelStep && advanced) {
+    const { events, tasks } = context.tools.background(turn, join.join, { executeOnly: true })
+    prefix.push(...events, ...context.backgroundTasks.translate(tasks, join.join))
+  }
+  if (
+    context.dialect.structuredPlanTasks &&
+    (update.sessionUpdate === 'plan' ||
+      update.sessionUpdate === 'plan_update' ||
+      update.sessionUpdate === 'plan_removed')
+  ) {
+    const key = hasStructuredPlanSteps(update)
+      ? context.messages.planSnapshotKey(turn, context.running)
+      : undefined
+    const event = translateStructuredAcpPlanUpdate(update, turn, join.join, key)
+    return event ? [...prefix, event] : prefix
+  }
   switch (update.sessionUpdate) {
     case 'agent_message_chunk':
     case 'agent_thought_chunk': {
       const channel = update.sessionUpdate === 'agent_thought_chunk' ? 'reasoning' : 'assistant'
       return update.content.type === 'text'
         ? [
+            ...prefix,
             {
               type: 'text.delta',
               item: context.messageKey
@@ -73,7 +114,10 @@ export function acpSessionUpdate(
               }
             }
           ]
-        : [{ type: 'provider.frame', frameKind: update.sessionUpdate, payload: update, ...join }]
+        : [
+            ...prefix,
+            { type: 'provider.frame', frameKind: update.sessionUpdate, payload: update, ...join }
+          ]
     }
     case 'user_message_chunk':
       // The original send already owns a journal row.
@@ -85,7 +129,7 @@ export function acpSessionUpdate(
       if (backgrounded) {
         return backgroundTasks.translate([backgrounded], join.join)
       }
-      const events = tools.translate(update, dialect, join.join)
+      const events = tools.translate(update, dialect, join.join, at)
       const tool = events[0]
       const body = tool && 'body' in tool && tool.body?.kind === 'tool-call' ? tool.body : null
       const call = body ? tools.wholeCall(update.toolCallId, body) : null
@@ -116,7 +160,7 @@ export function acpSessionUpdate(
         }
       ]
     case 'usage_update':
-      return [{ type: 'context.usage', usage: acpWindowUsage(update, at), ...join }]
+      return [...prefix, { type: 'context.usage', usage: acpWindowUsage(update, at), ...join }]
     case 'available_commands_update':
     case 'current_mode_update':
     case 'config_option_update':

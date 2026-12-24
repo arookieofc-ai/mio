@@ -8,6 +8,7 @@ import { createStructuredAgentSessionStatusReader } from './structured-agent-ses
 import { StructuredAgentSessionStatusSubscriptions } from './structured-agent-session-status-subscriptions'
 import {
   structuredAgentSessionNamingSnapshot,
+  withLatestPlanWrite,
   notifyStructuredStatusObservers,
   notifyStructuredStatusPublication,
   type StatusFeedSession,
@@ -170,19 +171,15 @@ export class StructuredAgentSessionStatusFeed {
     const reading = this.journalProjection(
       sessionId,
       source,
-      (value) => {
+      (projection) => {
         const current = this.deps.sessions.get(sessionId)
         if (current?.journal === source) {
+          const value = withLatestPlanWrite(projection, current.lastPlanWrite)
           this.publishProjection(sessionId, current, value, options)
           try {
             observed?.(value)
           } catch (error) {
-            this.logFailure(
-              'status-projection-observer',
-              'observing chat status failed',
-              sessionId,
-              error
-            )
+            this.logFailure('status-projection-observer', 'observer failed', sessionId, error)
           }
         }
       },

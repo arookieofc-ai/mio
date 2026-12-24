@@ -260,6 +260,8 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
   emptyModelListMessage: ANTIGRAVITY_LOST_MODELS_MESSAGE,
   // Calls past WaitMsBeforeAsync, subagents and schedules finish after end_turn (#40447).
   reactiveWakeups: true,
+  structuredPlanTasks: true,
+  usageEndsModelStep: true,
   normalizeToolUpdate,
   promptErrorDetail,
   unavailableModel: (detail) => /^Unknown model ID:\s*(\S+)\s*$/i.exec(detail)?.[1],

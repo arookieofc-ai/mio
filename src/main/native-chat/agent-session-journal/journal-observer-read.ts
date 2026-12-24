@@ -67,6 +67,7 @@ export type JournalObserverResult = {
     /** The message that opened the running turn (one sent into it joined it); null when none runs. */
     activeTurnOpener?: AgentJournalRenderItem | null
     activeTurnSteered?: true
+    planWrite?: JournalStatusState['planWrite']
     latestTurn: AgentSessionLatestTurn | null
     actionablePrompts: AgentJournalRenderItem[]
     restatedSubmissions: AgentJournalSubmission[]
