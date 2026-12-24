@@ -7,6 +7,7 @@ import type {
 } from '../../../../shared/workspace/lifecycle/workspace-sleep'
 import { WorkspaceSleepCoordinator, type LocalSleepRequest } from './workspace-sleep-runtime'
 import type { WorkspaceChatStopAdmission } from '../../../native-chat/agent-session-wire/termination/structured-agent-session-workspace-sleep'
+import type { AgentSessionWorkspaceSleepResult } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-workspace-sleep'
 import type { RecipeVmOpening, RecipeVmState } from './recipe-vm-operations'
 import { dropStrandedSleepRecord } from '../../terminal/stop/worktree-sleep-resume-records'
 import type { RestoredPane } from '../../terminal/recovery/restored-pane-start'
@@ -79,6 +80,11 @@ export abstract class RuntimeWorkspaceSleepOperations extends MioRuntimeWithRest
     admit?: WorkspaceChatStopAdmission
   ): Promise<WorkspaceSleepOutcome[]> {
     return this.workspaceSleep.sleep(request, admit)
+  }
+
+  /** A project move's stop of a workspace's chats on this host, for one its Sleep could not reach. */
+  stopLocalWorkspaceChats(worktreeId: string): Promise<AgentSessionWorkspaceSleepResult> {
+    return this.workspaceSleep.stopOwnChats(worktreeId)
   }
 
   /** The window or a phone opened the workspace: a sleep still running leaves its VM up. */

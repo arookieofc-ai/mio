@@ -1,18 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { PROJECT_MOVE_PAUSE_PROTOCOL } from '../../../shared/project/move/project-move-pause'
+import type { WslMoveSleepResult } from '../../persistence/moving-wsl-projects/quiescence/wsl-move-quiesce'
 import type { MioRuntimeService } from '../../runtime/mio-runtime'
 import type { WslMoveDesktopEvents } from './wsl-move-desktop-events'
-import {
-  wslMoveSleepFailures,
-  type WslMoveRemovedWorktreeFacts
-} from './wsl-move-driver-sleep-failures'
+import { wslMoveSleepFailures, type WslMoveSleepFacts } from './wsl-move-driver-sleep-failures'
 
 export async function pauseWorkspacesForProjectMove(
   runtime: MioRuntimeService,
   events: WslMoveDesktopEvents,
   workspaceIds: readonly string[],
-  facts: WslMoveRemovedWorktreeFacts
-): Promise<{ failedWorktreeIds: string[] }> {
+  pausedIds: readonly string[],
+  facts: Omit<WslMoveSleepFacts, 'pausedIds'>
+): Promise<WslMoveSleepResult> {
   const remaining = new Set(workspaceIds)
   if (workspaceIds.length === 0) {
     return { failedWorktreeIds: [] }
@@ -41,13 +40,13 @@ export async function pauseWorkspacesForProjectMove(
       onSleepNotice: window.notify,
       markChatsAsleep: false
     })
-    const failedWorktreeIds = await wslMoveSleepFailures(outcomes, facts)
+    const slept = await wslMoveSleepFailures(outcomes, { ...facts, pausedIds })
     const successfulWorktreeIds = outcomes
       .filter((outcome) => !outcome.failure && !outcome.chatFailed && !outcome.vmSuspendFailure)
       .map((outcome) => outcome.worktreeId)
     // The manifest reads the session the window persisted after its sleep followers finished.
     await window.request({ ...envelope, phase: 'persist', successfulWorktreeIds })
-    return { failedWorktreeIds }
+    return slept
   } finally {
     window.release({ ...envelope, phase: 'release' })
   }
