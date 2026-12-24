@@ -41,8 +41,9 @@ export function sidebarSectionLayout(
   const mainList = opts.sidebarBody !== 'agents' && !opts.standaloneBots
   const visible = sidebarSectionVisibility(settings, botsEnabled)
   const botsShown = mainList && visible.bots
-  const projectsHidden = mainList && !visible.projects
-  const threadsInProjects = opts.sidebarBody === 'sessions' && visible.projects
+  const history = opts.sidebarBody === 'history'
+  const projectsHidden = mainList && !visible.projects && !history
+  const threadsInProjects = history || (opts.sidebarBody === 'sessions' && visible.projects)
   const threadsShown = mainList && visible.threads && !threadsInProjects
   return {
     visible,

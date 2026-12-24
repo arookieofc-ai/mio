@@ -7,14 +7,12 @@ import { useSetupGuideProgressSnapshot } from '@/components/setup-guide/setup-gu
 import { AppRailPopupSide } from './app-rail-popup-side'
 import { renderRailEntryIcon, type RailEntry } from './app-rail-entry-icons'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
-import { shouldShowAgentDashboardButton } from '@/components/sidebar/chrome/SidebarNav'
 import { selectBotsDockedLeft } from '@/app-shell/workspace-docking'
 import { AppRailDndHost, useAppRailHostedTools } from '@/app-shell/WorkspaceRailDndContext'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { TopActivityOverflowMenu } from '@/components/right-sidebar/activity-bar/activity-bar-buttons'
 import {
   activateBotsRailItem,
-  activateAgentDashboardRailItem,
   activateChatRailItem,
   activateWorkbenchRailItem,
   activateWorkspacesRailItem,
@@ -73,8 +71,6 @@ export function AppRail({
   const shownDestinationsKey = useAppStore(selectShownRailDestinationsKey)
   const appRailOrder = useAppStore((s) => s.appRailOrder)
   const botsEnabled = useAppStore(selectBotsEnabled)
-  const agentDashboardEnabled = useAppStore((s) => shouldShowAgentDashboardButton(s.settings))
-  const agentDashboardOpen = useAppStore((s) => s.agentDashboardDrawerOpen)
   const botsDockedLeft = useAppStore(selectBotsDockedLeft)
   const canDockBotsLeft = useAppStore(
     (s) => s.activityBarPosition === 'side' && canShowRightSidebarForView(s.activeView)
@@ -87,7 +83,7 @@ export function AppRail({
   )
   const listShowsBots = sidebarSurface === 'bots'
   const listShowsChat = sidebarSurface === 'chat'
-  const workbenchActive = useAppStore((s) => s.activeView === 'workbench')
+  const workbenchActive = sidebarSurface === 'workflow'
   const currentPage = useAppStore(selectCurrentRailDestination)
   const currentDestination: RailEntry | null = workspacesActive
     ? 'workspaces'
@@ -97,10 +93,8 @@ export function AppRail({
         ? 'chat'
         : sidebarSurface === 'bots'
           ? 'bots'
-          : agentDashboardOpen
-            ? 'agents'
-            : currentPage
-  const listShowsWorkspaces = sidebarSurface === 'workspaces' && !workbenchActive
+          : currentPage
+  const listShowsWorkspaces = sidebarSurface === 'workspaces'
   const listRegionPresent = useWorkspaceListRegionPresent()
   const setupProgress = useSetupGuideProgressSnapshot()
   // The account menu's Milestones row and ring read the app-wide setup reading; the rail runs no setup checks itself.
@@ -172,9 +166,6 @@ export function AppRail({
   if (showBotsInAppRail) {
     unsortedEntries.push('bots')
   }
-  if (agentDashboardEnabled) {
-    unsortedEntries.push('agents')
-  }
   unsortedEntries.push(...shownDestinations)
   const unifiedItems = arrangeUnifiedAppRailItems(
     unsortedEntries,
@@ -244,10 +235,6 @@ export function AppRail({
     }
     if (id === 'bots') {
       navigateFromRail(() => activateBotsRailItem(useAppStore))
-      return
-    }
-    if (id === 'agents') {
-      navigateFromRail(() => activateAgentDashboardRailItem(useAppStore))
       return
     }
     activateRailDestination(id)
@@ -371,8 +358,6 @@ export function AppRail({
                       label: destinationLabel(item.id),
                       icon: renderRailEntryIcon(item.id, 14),
                       current: destinationActive(item.id),
-                      // Automations focuses its own title when opened.
-                      ownsFocusOnOpen: item.id === 'automations',
                       onSelect: () => activateEntry(item.id)
                     }
                   })}

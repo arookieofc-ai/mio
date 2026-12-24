@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { toggleSetValue } from '../../../../shared/collections/toggle-set-value'
 import {
   DndContext,
   MouseSensor,
@@ -12,6 +11,7 @@ import {
 import { useAppStore } from '@/store/index'
 import { selectWorkspaceSidebarSide } from '@/app-shell/workspace-docking'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { useSidebarActivityState } from './SidebarSessionViews'
 import SidebarHeader from './chrome/SidebarHeader'
 import { WorkspaceListResizeHandle } from './chrome/WorkspaceListResizeHandle'
 import { useSidebarPanelResize } from './chrome/use-sidebar-panel-resize'
@@ -51,7 +51,6 @@ import { SidebarWorkspaceDrawers } from './SidebarWorkspaceDrawers'
 import { SidebarThreads } from './threads/SidebarThreads'
 import { SidebarProjectsBody } from './SidebarProjectsBody'
 
-// Load the shared Activity badge/list pipeline after the sidebar shell.
 const SidebarBotsSection = lazyWithRetry(() =>
   import('@/components/bots/SidebarBotsSection').then((module) => ({
     default: module.SidebarBotsSection
@@ -103,31 +102,13 @@ function Sidebar({
   const showAgentDashboard = settings?.experimentalAgentDashboardPopout === true
   const agentDashboardDrawerOpen = useAppStore((s) => s.agentDashboardDrawerOpen)
   const setAgentDashboardDrawerOpen = useAppStore((s) => s.setAgentDashboardDrawerOpen)
-  const agentReadFilter = useAppStore((s) => s.agentsReadFilter)
-  const setAgentReadFilter = useAppStore((s) => s.setAgentsReadFilter)
-  const agentGroupBy = useAppStore((s) => s.agentsGroupBy)
-  const setAgentGroupBy = useAppStore((s) => s.setAgentsGroupBy)
-  const [agentQuery, setAgentQuery] = React.useState('')
   const [agentOptionsTarget, setAgentOptionsTarget] = React.useState<HTMLDivElement | null>(null)
   const [agentBadgeTarget, setAgentBadgeTarget] = React.useState<HTMLSpanElement | null>(null)
   const [projectsCollapseTarget, setProjectsCollapseTarget] = React.useState<HTMLDivElement | null>(
     null
   )
-  const agentsScrollTopRef = React.useRef(0)
-  // Retain collapse state and scroll geometry across Agents-list unmounts.
-  const [agentsCollapsedGroupKeys, setAgentsCollapsedGroupKeys] = React.useState<
-    ReadonlySet<string>
-  >(() => new Set())
-  const agentsCollapseState = useMemo(
-    () => ({
-      collapsedGroupKeys: agentsCollapsedGroupKeys,
-      onToggleGroupCollapse: (groupKey: string) =>
-        setAgentsCollapsedGroupKeys((prev) => {
-          return toggleSetValue(prev, groupKey)
-        })
-    }),
-    [agentsCollapsedGroupKeys]
-  )
+  const activityState = useSidebarActivityState()
+  const taskBoardOpen = useAppStore((s) => s.activeView === 'tasks' && s.taskWorkspaceBoardOpen)
   const fetchAllWorktrees = useAppStore((s) => s.fetchAllWorktrees)
   const statusBarVisible = useAppStore((s) => s.statusBarVisible)
   const leftSidebarStyle = useMemo(() => resolveLeftSidebarStyleVariables(settings), [settings])
@@ -158,10 +139,10 @@ function Sidebar({
   }, [repoCount, startupWorktreeRefreshCompleted, fetchAllWorktrees])
 
   useEffect(() => {
-    if (!showWorkspaceControls && workspaceBoardRenderedOpen) {
+    if ((!showWorkspaceControls || taskBoardOpen) && workspaceBoardRenderedOpen) {
       closeWorkspaceBoard()
     }
-  }, [closeWorkspaceBoard, showWorkspaceControls, workspaceBoardRenderedOpen])
+  }, [closeWorkspaceBoard, showWorkspaceControls, taskBoardOpen, workspaceBoardRenderedOpen])
 
   useEffect(() => {
     if (!showAgentDashboard && agentDashboardDrawerOpen) {
@@ -257,17 +238,11 @@ function Sidebar({
         sidebarBody,
         closeWorkspaceBoard,
         projectsCollapseTarget,
-        agentsCollapseState,
-        agentReadFilter,
-        setAgentReadFilter,
-        agentGroupBy,
-        setAgentGroupBy,
-        agentQuery,
-        setAgentQuery,
+        activityState,
+        showAgentDashboard,
         optionsTarget: agentOptionsTarget,
         badgeTarget: agentBadgeTarget,
-        scrollTopRef: agentsScrollTopRef,
-        workspaceBoardOpen,
+        workspaceBoardOpen: workspaceBoardOpen || taskBoardOpen,
         previewWorkspaceBoardFromDrag,
         solidifyWorkspaceBoardFromDrag,
         cancelWorkspaceBoardDragPreview,
@@ -359,7 +334,9 @@ function Sidebar({
                 <SidebarToolbar
                   workspaceBoardOpen={workspaceBoardOpen}
                   workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
-                  onWorkspaceBoardToggle={toggleWorkspaceBoard}
+                  onWorkspaceBoardToggle={
+                    settings?.showTasksButton === false ? toggleWorkspaceBoard : undefined
+                  }
                 />
               </div>
             </>
@@ -383,7 +360,7 @@ function Sidebar({
       <SidebarWorkspaceDialogs />
       <SidebarWorkspaceDrawers
         leftSidebarStyle={leftSidebarStyle}
-        sidebarOpen={sidebarOpen}
+        sidebarOpen={sidebarOpen && !taskBoardOpen}
         statusBarVisible={statusBarVisible}
         workspaceBoardRenderedOpen={workspaceBoardRenderedOpen}
         workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}

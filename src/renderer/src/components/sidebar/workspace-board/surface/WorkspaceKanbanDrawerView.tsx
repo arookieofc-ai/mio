@@ -20,18 +20,8 @@ type WorkspaceKanbanDrawerViewProps = WorkspaceKanbanViewState & {
 export default function WorkspaceKanbanDrawerView(
   props: WorkspaceKanbanDrawerViewProps
 ): React.JSX.Element {
-  return (
-    <WorkspaceKanbanSheet
-      boardRef={props.boardRef}
-      dragPreview={props.dragPreview}
-      leftSidebarStyle={props.leftSidebarStyle}
-      onOpenChange={props.onOpenChange}
-      open={props.open}
-      preserveOpenForMenu={props.preserveOpenForMenu}
-      sidebarOpen={props.sidebarOpen}
-      sidebarWidth={props.sidebarWidth}
-      statusBarVisible={props.statusBarVisible}
-    >
+  const board = (
+    <>
       <WorkspaceKanbanDrawerHeader {...props.headerProps} />
       <div
         ref={props.boardRef}
@@ -57,6 +47,32 @@ export default function WorkspaceKanbanDrawerView(
           <WorkspaceKanbanLaneGrid {...props.laneGridProps} />
         </div>
       </div>
+    </>
+  )
+  if (props.headerProps.navigation) {
+    return (
+      <div
+        className="relative flex min-h-0 flex-1 flex-col bg-worktree-sidebar"
+        data-workspace-board-sheet=""
+        data-contextual-tour-target="workspace-board-surface"
+      >
+        {board}
+      </div>
+    )
+  }
+  return (
+    <WorkspaceKanbanSheet
+      boardRef={props.boardRef}
+      dragPreview={props.dragPreview}
+      leftSidebarStyle={props.leftSidebarStyle}
+      onOpenChange={props.onOpenChange}
+      open={props.open}
+      preserveOpenForMenu={props.preserveOpenForMenu}
+      sidebarOpen={props.sidebarOpen}
+      sidebarWidth={props.sidebarWidth}
+      statusBarVisible={props.statusBarVisible}
+    >
+      {board}
     </WorkspaceKanbanSheet>
   )
 }

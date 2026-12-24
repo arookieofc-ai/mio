@@ -3,10 +3,8 @@ import {
   BookOpen,
   Bot,
   CalendarCheck2,
-  CalendarClock,
   Files,
   Layers,
-  LayoutDashboard,
   List,
   MessageSquare,
   Network,
@@ -15,24 +13,16 @@ import {
 } from 'lucide-react'
 import type { AppRailDestinationId } from './app-rail-layout'
 
-export type RailEntry =
-  | AppRailDestinationId
-  | 'workspaces'
-  | 'agents'
-  | 'chat'
-  | 'bots'
-  | 'workbench'
+export type RailEntry = AppRailDestinationId | 'workspaces' | 'chat' | 'bots' | 'workbench'
 
 const entryIcons = {
   workspaces: Layers,
   chat: MessageSquare,
   workbench: Workflow,
-  agents: LayoutDashboard,
   agenda: CalendarCheck2,
   architecture: Network,
   bots: Bot,
   tasks: List,
-  automations: CalendarClock,
   artifacts: Files,
   skills: BookOpen,
   plugins: Blocks,
