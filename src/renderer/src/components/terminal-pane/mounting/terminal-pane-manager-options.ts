@@ -53,8 +53,7 @@ export function createTerminalPaneManagerOptions(
     panePtyBindingsRef,
     isVisibleRef,
     requestOpenLinksInAppPreference,
-    resolveExternalPaneDropTarget,
-    onExternalPaneDrop
+    beginExternalPaneDrag
   } = deps
   return {
     onPaneCreated: createTerminalPaneCreatedHandler(context),
@@ -117,8 +116,7 @@ export function createTerminalPaneManagerOptions(
       context.releaseWebviewDragPassthrough.current?.()
       context.releaseWebviewDragPassthrough.current = null
     },
-    resolveExternalPaneDropTarget,
-    onExternalPaneDrop,
+    beginExternalPaneDrag,
     ...(MIO_LAYOUT_OWNER_IS_MAIN
       ? layoutOwnerPaneGestures({
           worktreeId,
