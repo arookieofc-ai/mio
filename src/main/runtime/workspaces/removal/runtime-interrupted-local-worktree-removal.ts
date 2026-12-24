@@ -51,11 +51,10 @@ import {
   cleanupRemovedWorktreePushTarget,
   type RuntimeLocalWorktreeRemovalFinishArgs
 } from './runtime-registered-local-worktree-removal'
-import { finishRuntimeLocalWorktreeRemoval } from './runtime-local-worktree-removal-finish'
 import {
-  assertResumedSubmodulesSafe,
-  type SubmoduleRemovalWaiver
-} from './resumed-worktree-submodule-safety'
+  assertRemovalSubmodulesSafe,
+  finishRuntimeLocalWorktreeRemoval
+} from './runtime-local-worktree-removal-finish'
 import type {
   InterruptedLocalWorktreeRemovalArgs,
   InterruptedWorktreeRemovalHost
@@ -121,7 +120,7 @@ async function finishInterruptedLocalWorktreeRemoval(
     return {}
   }
   const localOptions = getLocalProjectWorktreeGitOptions(store, repo)
-  const finishArgs: RuntimeLocalWorktreeRemovalFinishArgs & SubmoduleRemovalWaiver = {
+  const finishArgs: RuntimeLocalWorktreeRemovalFinishArgs = {
     store,
     removedPushTarget: args.removedPushTarget,
     closeWatchers: args.closeWatchers,
@@ -167,6 +166,7 @@ async function finishInterruptedLocalWorktreeRemoval(
   }
   const removalOptions = {
     ...localOptions,
+    discardSubmoduleWork: finishArgs.discardSubmoduleWork,
     ...markerOptions,
     deleteBranch: false,
     knownRemovedWorktree: {
@@ -205,7 +205,7 @@ async function finishInterruptedLocalWorktreeRemoval(
     await assertUnregisteredCheckoutMarkerAbsent(record, optionsWithSignal)
   }
   if (deletable) {
-    await assertResumedSubmodulesSafe(repo.path, record.worktreePath, finishArgs, optionsWithSignal)
+    await assertRemovalSubmodulesSafe(finishArgs, record.worktreePath, args.stopSignal)
   }
   if (leftover) {
     if (!record.force) {
@@ -244,12 +244,6 @@ async function finishInterruptedLocalWorktreeRemoval(
       gate,
       args.stopSignal,
       async () => {
-        await assertResumedSubmodulesSafe(
-          repo.path,
-          record.worktreePath,
-          finishArgs,
-          optionsWithSignal
-        )
         await assertRegisteredCheckoutUnchanged(repo.path, accepted, optionsWithSignal)
         await checkNotReplaced()
       },

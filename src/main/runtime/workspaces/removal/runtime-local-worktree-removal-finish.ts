@@ -1,6 +1,9 @@
 import type { RemoveWorktreeResult } from '../../../../shared/worktree/create-types'
 import { CheckoutIdentityRefusal } from '../../../../shared/worktree/removal/removal'
 import type { GitWorktreeInfo } from '../../../../shared/worktree/types'
+import { assertLinkedWorktreeSubmoduleStorePreserved } from '../../../git/worktrees/removal/prunable-worktree-registration-removal'
+import { assertWorktreeCleanForRemoval } from '../../../git/worktrees/removal/worktree-removal-preflight'
+import { captureAcceptedCheckoutGuard } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
 import { removeWorktree } from '../../../git/worktrees/removal/worktree-removal'
 import { pruneGitWorktrees } from '../../../git/worktrees/removal/worktree-prune-guard'
 import { usesNativeWindowsRemoval } from '../../../git/worktrees/removal/windows-worktree-removal'
@@ -14,6 +17,24 @@ import { recoverPartialLocalWorktreeRemoval } from '../../../workspaces/removal/
 import { clearFailedWorktreeRemovalRecord } from '../../../workspaces/removal/worktree-removal-table'
 import type { RuntimeLocalWorktreeRemovalFinishArgs } from './runtime-registered-local-worktree-removal'
 import { cleanupRemovedWorktreePushTarget } from './runtime-worktree-push-target-cleanup'
+
+/** A terminal or watcher may have written new submodule work since the first preflight. */
+export async function assertRemovalSubmodulesSafe(
+  args: RuntimeLocalWorktreeRemovalFinishArgs,
+  worktreePath: string,
+  signal?: AbortSignal
+): Promise<void> {
+  if (args.force && args.discardSubmoduleWork) {
+    return
+  }
+  const options = { ...args.localOptions, ...(signal ? { signal } : {}) }
+  const { markerOptions } = await captureAcceptedCheckoutGuard(worktreePath, options)
+  if (markerOptions.forbidAnyMarker) {
+    await assertLinkedWorktreeSubmoduleStorePreserved(args.repo.path, worktreePath, args, options)
+  } else if (args.force) {
+    await assertWorktreeCleanForRemoval(worktreePath, true, options)
+  }
+}
 
 /** Git's delete and everything after it; the refusals and teardown before it already ran. */
 export async function finishRuntimeLocalWorktreeRemoval(
@@ -39,7 +60,10 @@ export async function finishRuntimeLocalWorktreeRemoval(
           ...localOptions,
           ...markerOptions,
           ...(checkoutDeleteSignal ? { checkoutDeleteSignal } : {}),
-          ...(beforeCheckoutDelete ? { beforeCheckoutDelete } : {})
+          beforeCheckoutDelete: async () => {
+            await assertRemovalSubmodulesSafe(args, canonicalPath, checkoutDeleteSignal)
+            await beforeCheckoutDelete?.()
+          }
         }),
         refreshed.head
       )

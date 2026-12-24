@@ -310,6 +310,7 @@ export type RuntimeLocalWorktreeRemovalFinishArgs = Pick<
   | 'store'
   | 'localOptions'
   | 'force'
+  | 'discardSubmoduleWork'
   | 'deleteBranch'
   | 'closeWatchers'
   | 'preserveBranchHead'
