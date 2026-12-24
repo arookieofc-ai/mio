@@ -31,24 +31,24 @@ function classifyKeyboardInteractivePrompt(
   // sshd puts PAM notices above the question; "set a new password at ..." there is not a password change.
   const text = prompt.prompt.trimEnd()
   const start = text.lastIndexOf('\n') + 1
-  const question = text.slice(start, start + PROMPT_DETAIL_MAX)
+  if (text.length - start > PROMPT_DETAIL_MAX) {
+    return 'other'
+  }
+  const question = text.slice(start).trimStart()
   const newPasswordTyped = state.enteredNewPassword === true
   if (newPasswordTyped && CONFIRM_PASSWORD_PROMPT.test(question)) {
     return 'password-change'
   }
   const newPasswordMatch = NEW_PASSWORD_PROMPT.exec(question)
+  const finalSentence = question.split(/[.!?]\s+/).at(-1) ?? question
   if (!newPasswordMatch) {
-    return 'login-password'
+    return PLAIN_LOGIN_QUESTION.test(finalSentence) ? 'login-password' : 'other'
   }
   // A change follows the login password, so wording seen after it is never a notice or a host label.
   if (newPasswordTyped || state.passwordAutoAnswered) {
     return 'password-change'
   }
-  // "New York password:" reads like "New UNIX password:".
-  const labelled = newPasswordMatch[1] !== undefined
-  // "New password policy in effect. Password:" has a notice before the question.
-  const finalSentence = question.split(/[.!?]\s+/).at(-1) ?? question
-  return labelled || PLAIN_LOGIN_QUESTION.test(finalSentence) ? 'login-password' : 'password-change'
+  return PLAIN_LOGIN_QUESTION.test(finalSentence) ? 'login-password' : 'password-change'
 }
 
 export function isKeyboardInteractivePasswordPrompt(prompt: Prompt): boolean {
