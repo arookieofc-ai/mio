@@ -1,5 +1,9 @@
 import { parseTerminalKittyKeyboardFlags } from '../../../../src/shared/terminal/protocol/input-modes/terminal-kitty-keyboard-flags'
-import type { ParsedFileLinkLocation } from '../../../../src/shared/file-links/file-link-location'
+import { isPositiveSafeInteger } from '../../../../src/shared/validation/positive-safe-integer'
+import {
+  fileRangeEnd,
+  type ParsedFileLinkLocation
+} from '../../../../src/shared/file-links/file-link-location'
 import { translate } from '../../i18n/mobile-i18n'
 import {
   parseTerminalKeyboardAvoidanceMetrics,
@@ -110,9 +114,15 @@ function parseFileTapCandidates(value: unknown): ParsedFileLinkLocation[] {
     if (pathText.length === 0) {
       continue
     }
-    const line = 'line' in item && typeof item.line === 'number' ? item.line : null
-    const column = 'column' in item && typeof item.column === 'number' ? item.column : null
-    candidates.push({ pathText, line, column })
+    const line = 'line' in item && isPositiveSafeInteger(item.line) ? item.line : null
+    const column =
+      line !== null && 'column' in item && isPositiveSafeInteger(item.column) ? item.column : null
+    const end = 'rangeEnd' in item && item.rangeEnd
+    const rangeEnd =
+      end && typeof end === 'object' && 'line' in end
+        ? fileRangeEnd({ line, column }, end.line, 'column' in end ? end.column : undefined)
+        : undefined
+    candidates.push({ pathText, line, column, ...(rangeEnd ? { rangeEnd } : {}) })
   }
   return candidates
 }

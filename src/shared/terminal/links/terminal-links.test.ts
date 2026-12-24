@@ -387,6 +387,37 @@ describe('terminal path helpers', () => {
     expect(osc).toMatchObject({ kind: 'path', link: { pathText, line } })
   })
 
+  it('keeps UTF-16 range endpoints through the terminal reading and host path resolution', () => {
+    for (const input of [
+      'src/a.ts:12:3-23:5',
+      'src/a.ts#L12C3-L23C5',
+      '[source](src/a.ts#L12C3-L23C5)',
+      'file:///work/src/a.ts:12:3-23:5'
+    ]) {
+      const [link] = extractTerminalFileLinks(input)
+      expect(resolveTerminalFileLink(link, '/work')).toEqual({
+        absolutePath: '/work/src/a.ts',
+        line: 12,
+        column: 3,
+        rangeEnd: { line: 23, column: 5 }
+      })
+    }
+    const osc = classifyTerminalOscLinkTarget('src/a.ts:1-10#L20', {
+      windowsPathsFirst: false,
+      allowUncHost: false
+    })
+    expect(osc?.kind === 'path' && resolveTerminalFileLink(osc.link, '/work')).toEqual({
+      absolutePath: '/work/src/a.ts',
+      line: 20,
+      column: null
+    })
+    expect(extractTerminalFileLinks('file:///work/a%3A12-23')[0]).toMatchObject({
+      pathText: '/work/a:12-23',
+      line: null,
+      column: null
+    })
+  })
+
   it.each([
     ['D:/tmp/test.md#L11', true, 'D:/tmp/test.md', 11, null],
     ['D:/tmp/test.md#L11-13', true, 'D:/tmp/test.md', 11, null],
@@ -407,14 +438,14 @@ describe('terminal path helpers', () => {
     'file:///D:/tmp/test.md#L11-L13',
     'file:///D:/tmp/test.md#L11-13',
     'file:///D:/tmp/test.md:10#L11-L13'
-  ])('reads the start line of file URL line-range fragment %s', (target) => {
+  ])('reads both lines of a file URL line-range fragment %s', (target) => {
     const osc = classifyTerminalOscLinkTarget(target, {
       windowsPathsFirst: true,
       allowUncHost: false
     })
     expect(osc).toMatchObject({
       kind: 'file-url',
-      target: { filePath: 'D:/tmp/test.md', line: 11 }
+      target: { filePath: 'D:/tmp/test.md', line: 11, rangeEnd: { line: 13 } }
     })
   })
 

@@ -1,7 +1,18 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { CLI_GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
 
 export const MCP_COMMAND_SPECS: CommandSpec[] = [
+  {
+    path: ['mcp', 'editor'],
+    summary: 'Serve get_editor_context over stdio with per-request editor approval',
+    usage: 'mio mcp editor [--worktree <selector>]',
+    allowedFlags: [...CLI_GLOBAL_FLAGS, 'worktree'],
+    notes: [
+      'The tool requests one of selection, files or diagnostics in the chosen workspace. Enable context requests in the editor first.',
+      'Remote hosts require an explicit --worktree. The server keeps its first resolved workspace until restarted.'
+    ]
+  },
   {
     path: ['mcp', 'task-debug'],
     summary: 'Serve the OpenIDEA debug controls delegated to this worker',

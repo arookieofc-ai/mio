@@ -1,22 +1,36 @@
+import type { MobileFilePreviewRouteParams } from './mobile-file-preview-route'
+import {
+  fileRangeEnd,
+  type FileRangeEnd
+} from '../../../../src/shared/file-links/file-link-location'
 export type MobileFilePreviewLineColumn = {
+  rangeEnd?: FileRangeEnd
   line: number
   column: number | null
 }
 
 const MOBILE_FILE_PREVIEW_TEXT_LINE_HEIGHT = 19
 
-export function normalizeMobileFilePreviewLineColumn(
-  line: string | undefined,
-  column: string | undefined
-): MobileFilePreviewLineColumn | null {
+export function normalizeMobileFilePreviewLineColumn({
+  line,
+  column,
+  endLine,
+  endColumn
+}: Pick<
+  MobileFilePreviewRouteParams,
+  'line' | 'column' | 'endLine' | 'endColumn'
+>): MobileFilePreviewLineColumn | null {
   const normalizedLine = parsePositiveInteger(line)
   if (normalizedLine === null) {
     return null
   }
-  return {
-    line: normalizedLine,
-    column: parsePositiveInteger(column)
-  }
+  const start = { line: normalizedLine, column: parsePositiveInteger(column) }
+  const rangeEnd = fileRangeEnd(
+    start,
+    parsePositiveInteger(endLine),
+    endColumn === undefined ? undefined : parsePositiveInteger(endColumn)
+  )
+  return rangeEnd ? { ...start, rangeEnd } : start
 }
 
 export function textOffsetForLineColumn(
@@ -33,9 +47,21 @@ export function textOffsetForLineColumn(
   }
 
   const lineEnd = content.indexOf('\n', lineStart)
-  const cappedLineEnd = lineEnd === -1 ? content.length : lineEnd
+  const cappedLineEnd =
+    lineEnd === -1 ? content.length : content[lineEnd - 1] === '\r' ? lineEnd - 1 : lineEnd
   const columnOffset = Math.max(0, (target.column ?? 1) - 1)
   return Math.min(cappedLineEnd, lineStart + columnOffset)
+}
+
+export function textSelectionForLocation(content: string, target: MobileFilePreviewLineColumn) {
+  const start = textOffsetForLineColumn(content, target)
+  const end = target.rangeEnd
+    ? textOffsetForLineColumn(content, {
+        line: target.rangeEnd.line,
+        column: target.rangeEnd.column ?? Number.MAX_SAFE_INTEGER
+      })
+    : start
+  return { start, end: Math.max(start, end) }
 }
 
 export function scrollOffsetForPreviewLine(line: number): number {

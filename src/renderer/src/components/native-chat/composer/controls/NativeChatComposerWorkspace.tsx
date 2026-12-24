@@ -16,6 +16,7 @@ import {
 import { NativeChatComposerBranchPicker } from './NativeChatComposerBranchPicker'
 import { NativeChatSlackMirrorItem } from '../../slack-mirror/NativeChatSlackMirrorItem'
 import { NativeChatAntigravityAuthChip } from '../../antigravity-auth/NativeChatAntigravityAuthChip'
+import { NativeChatEditorFollow, type useEditorFollow } from './NativeChatEditorFollow'
 
 // Trim to cap height so flex centering aligns glyphs with icons; clip x only to keep descenders.
 const FOOTER_TEXT =
@@ -25,11 +26,13 @@ export function NativeChatComposerWorkspace({
   terminalTabId,
   structuredTransport,
   pendingCreationId,
+  editorFollow,
   isWorking = false
 }: {
   terminalTabId: string
   pendingCreationId?: string
   structuredTransport?: NativeChatComposerWorkspaceTarget
+  editorFollow?: ReturnType<typeof useEditorFollow>
   isWorking?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
@@ -176,6 +179,9 @@ export function NativeChatComposerWorkspace({
             {path}
           </TooltipContent>
         </Tooltip>
+      )}
+      {editorFollow && rowWorktreeId && hostId && (
+        <NativeChatEditorFollow worktreeId={rowWorktreeId} hostId={hostId} follow={editorFollow} />
       )}
       <NativeChatSlackMirrorItem />
       {identity && (

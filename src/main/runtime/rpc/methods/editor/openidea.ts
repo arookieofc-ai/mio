@@ -21,6 +21,8 @@ import {
 } from '../../../../editor/openidea/openidea-project-tools'
 import { realpath } from 'node:fs/promises'
 import { OPENIDEA_DEBUG_METHODS } from './openidea-debug'
+import { EDITOR_INLINE_EDIT_METHODS } from './editor-inline-edit'
+import { EDITOR_CONTEXT_METHODS } from './editor-context'
 import { OPENIDEA_DIRECTORY_COMPARE_METHODS } from './openidea-directory-compare'
 import { OpenIdeaDocumentParams } from '../../../../../shared/rpc-contract/editor/openidea-document'
 import { rpcCallerOperationKey } from '../../callers/rpc-caller-identity'
@@ -45,6 +47,8 @@ import { defineMethod } from '../../core'
 
 export const OPENIDEA_METHODS = [
   ...OPENIDEA_DEBUG_METHODS,
+  ...EDITOR_INLINE_EDIT_METHODS,
+  ...EDITOR_CONTEXT_METHODS,
   ...OPENIDEA_DIRECTORY_COMPARE_METHODS,
   ...OPENIDEA_TEST_NAVIGATION_METHODS,
   ...OPENIDEA_SAVE_TEXT_METHODS,

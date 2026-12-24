@@ -3,9 +3,9 @@ import { parseWslUncPath } from '../../file-access/wsl-paths'
 import { extractUncShareHost, isSameUncHost } from '../../file-access/unc-host'
 import {
   resolveTerminalFileUrlTarget,
-  splitPathLineHash,
   type TerminalFileUrlTarget
 } from './terminal-file-url-target'
+import { BARE_FILE_LOCATION_PATTERN, splitPathLineHash } from '../../file-links/file-link-location'
 import { toParsedTerminalFileLink } from './terminal-file-link-detection-ranges'
 import type { ParsedTerminalFileLink } from './terminal-links'
 
@@ -45,19 +45,14 @@ export function classifyTerminalOscLinkTarget(
         return null
       }
     }
-    const link = toParsedTerminalFileLink({ text, startIndex: 0, endIndex: text.length })
-    if (!link) {
-      return null
-    }
-    return {
-      kind: 'path',
-      link: lineHash ? { ...link, line: lineHash.line, column: lineHash.column } : link
-    }
+    const link = toParsedTerminalFileLink({ text, startIndex: 0, endIndex: text.length }, lineHash)
+    return link ? { kind: 'path', link } : null
   }
-  const windowsPath =
-    options.windowsPathsFirst && isWindowsAbsolutePathLike(rawText) ? pathTarget() : null
-  if (windowsPath) {
-    return windowsPath
+  if (
+    (options.windowsPathsFirst && isWindowsAbsolutePathLike(rawText)) ||
+    BARE_FILE_LOCATION_PATTERN.test(rawText)
+  ) {
+    return pathTarget()
   }
   let parsed: URL
   try {

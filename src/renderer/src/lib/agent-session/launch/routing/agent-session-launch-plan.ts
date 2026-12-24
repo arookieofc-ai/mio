@@ -43,6 +43,7 @@ import type { AgentSessionAccountSelection } from '../../../../../../shared/agen
 export type AgentLaunchSurface = 'chat' | 'terminal'
 
 export type AgentSessionLaunchRequest = AgentLaunchRouteArgs & {
+  draftDocument?: StructuredAgentLaunchOptions['draftDocument']
   requestId: string
   requestedSurface?: AgentLaunchSurface
   selectedExecutionHostId?: ExecutionHostId
@@ -60,7 +61,7 @@ export type AgentSessionLaunchRequest = AgentLaunchRouteArgs & {
 /** Carry the decided route and delivery fields in memory so post-create launches and same-session retries reuse them without re-resolving. */
 export type AgentSessionLaunchVerdict = Pick<
   StructuredAgentLaunchOptions,
-  'promptAttachments' | 'promptSkills' | 'preparePrompt'
+  'promptAttachments' | 'promptSkills' | 'preparePrompt' | 'draftDocument'
 > & {
   route: AgentLaunchRoute
   requestedSurface?: AgentLaunchSurface
@@ -119,6 +120,7 @@ function structuredLaunchOptions(verdict: AgentSessionLaunchVerdict): Structured
     ...(verdict.onPromptDelivered ? { onPromptDelivered: verdict.onPromptDelivered } : {}),
     ...(verdict.promptKeptByCaller ? { promptKeptByCaller: true as const } : {}),
     ...(verdict.draftFromScope ? { draftFromScope: verdict.draftFromScope } : {}),
+    ...(verdict.draftDocument ? { draftDocument: verdict.draftDocument } : {}),
     ...(verdict.executionHostId ? { executionHostId: verdict.executionHostId } : {}),
     ...(verdict.chatLaunchOptions !== undefined || verdict.launchOptions !== undefined
       ? { launchOptions: verdict.chatLaunchOptions ?? verdict.launchOptions }
@@ -311,6 +313,7 @@ export function planAgentSessionLaunch(
     ...(request.workspace.worktreeId ? { worktreeId: request.workspace.worktreeId } : {}),
     ...(request.prompt !== undefined ? { prompt: request.prompt } : {}),
     ...(request.promptDelivery ? { promptDelivery: request.promptDelivery } : {}),
+    ...(request.draftDocument ? { draftDocument: request.draftDocument } : {}),
     ...(request.resumeFrom ? { resumeFrom: request.resumeFrom } : {}),
     ...(request.forkFrom ? { forkFrom: request.forkFrom } : {}),
     ...(request.onPromptDelivered ? { onPromptDelivered: request.onPromptDelivered } : {}),

@@ -5,10 +5,12 @@ import { MobileNativeChatOwnedScrollView } from '../viewport/MobileNativeChatOwn
 import { MobileNativeChatBotIdentityContext } from '../../mobile-native-chat-bot-identity'
 import { MobileNativeChatToolLineSheet } from './MobileNativeChatToolLineSheet'
 import { FileMinus2, FilePen, FilePlus2 } from 'lucide-react-native'
+import { createNativeChatLocationHref } from '../../../../../../src/shared/native-chat/file-access/native-chat-href-routing'
 import { nativeChatEditFilePatchText } from '../../../../../../src/shared/native-chat/tools/native-chat-edit-cards'
 import {
   nativeChatEditFileBaseName,
   nativeChatEditGutterChars,
+  nativeChatEditTargetLine,
   unifiedLineNumber,
   type NativeChatEditFile,
   type NativeChatEditLine
@@ -58,13 +60,19 @@ function VerbIcon({ kind, size }: { kind: NativeChatEditFile['changeKind']; size
   return <Icon size={size} color={colors.textMuted} strokeWidth={2} />
 }
 
+function diffLocation(file: NativeChatEditFile, line: number | null) {
+  return createNativeChatLocationHref({ pathKind: 'literal', pathText: file.path, line })
+}
+
 function DiffRow({
+  onOpenLine,
   line,
   segments,
   gutterChars,
   type,
   clearsCopy
 }: {
+  onOpenLine?: () => void
   line: NativeChatEditLine
   segments: DiffSegment[]
   gutterChars: number
@@ -91,6 +99,9 @@ function DiffRow({
     >
       {gutterChars > 0 ? (
         <Text
+          onPress={onOpenLine}
+          suppressHighlighting={!onOpenLine}
+          accessibilityRole={onOpenLine ? 'link' : undefined}
           style={[
             styles.codeText,
             styles.diffGutter,
@@ -151,6 +162,7 @@ function DiffCardRows({
   const reportLayout = useMobileNativeChatOpenedDetail()
   const onLayout = variant === 'sheet' ? undefined : reportLayout
   const type = toolType(fontScale).code
+  const openFile = useMobileNativeChatOpenFile()
   const gutterChars = nativeChatEditGutterChars(file)
   const rowSegments = useMemo(() => diffRowSegments(file), [file])
   const seen = new Map<string, number>()
@@ -170,11 +182,15 @@ function DiffCardRows({
       {file.lines.map((line, index) => {
         const signature = `${line.kind}:${line.oldLineNumber}:${line.newLineNumber}:${line.text}`
         const occurrence = seen.get(signature) ?? 0
+        const newLine = nativeChatEditTargetLine(file, line)
         seen.set(signature, occurrence + 1)
         return (
           <DiffRow
             key={`${signature}:${occurrence}`}
             line={line}
+            onOpenLine={
+              openFile && newLine ? () => openFile(diffLocation(file, newLine)) : undefined
+            }
             segments={rowSegments[index]!}
             gutterChars={gutterChars}
             type={type}
@@ -209,7 +225,9 @@ export function MobileNativeChatDiffCard({
   const copyText = useMemo(() => nativeChatEditFilePatchText(file.lines), [file.lines])
   const chatOpenFile = useMobileNativeChatOpenFile()
   const openFile =
-    file.changeKind === 'deleted' || !chatOpenFile ? undefined : () => chatOpenFile(file.path)
+    file.changeKind === 'deleted' || !chatOpenFile
+      ? undefined
+      : () => chatOpenFile(diffLocation(file, null))
   const name = nativeChatEditFileBaseName(file.path)
   const sentence = [
     verbs[file.changeKind],

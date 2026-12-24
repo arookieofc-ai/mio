@@ -6,6 +6,7 @@ import {
 import { splitFilePathLineSuffix } from '../../components/markdown/links/markdown-file-path-detection'
 import {
   createMobileFilePreviewHref,
+  mobileFilePositionParams,
   type MobileFilePreviewRouteParams
 } from '../preview/mobile-file-preview-route'
 
@@ -13,7 +14,7 @@ export function mobileMarkdownFileLink(params: MobileFilePreviewRouteParams, pat
   if (params.source === 'terminalArtifact' || !params.relativePath) {
     return null
   }
-  const { path, line, column } = splitFilePathLineSuffix(pathText)
+  const { path, ...location } = splitFilePathLineSuffix(pathText)
   if (!path || /^[\\/]/.test(path) || isWindowsAbsolutePathLike(path) || path.includes('\0')) {
     return null
   }
@@ -32,7 +33,6 @@ export function mobileMarkdownFileLink(params: MobileFilePreviewRouteParams, pat
     worktreeName: params.worktreeName,
     source: 'worktree',
     relativePath,
-    ...(line !== null ? { line: String(line) } : {}),
-    ...(column !== null ? { column: String(column) } : {})
+    ...mobileFilePositionParams(location)
   })
 }

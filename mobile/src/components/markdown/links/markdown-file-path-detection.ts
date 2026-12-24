@@ -1,6 +1,11 @@
 // Prefer precise chat file paths over recall: missed link is tolerable, false prose/version tap is broken navigation.
 
-import { parseFileLinkLocation } from '../../../../../src/shared/file-links/file-link-location'
+import { routeNativeChatHref } from '../../../../../src/shared/native-chat/file-access/native-chat-href-routing'
+import {
+  parseFileLinkLocation,
+  splitPathLineHash,
+  type FileRangeEnd
+} from '../../../../../src/shared/file-links/file-link-location'
 
 export type FilePathSegment =
   | { type: 'text'; value: string }
@@ -81,7 +86,7 @@ const EXTENSION_SET = new Set<string>(FILE_EXTENSIONS)
 
 // Accept host-native Windows drives/UNC/POSIX paths regardless of phone OS, plus bounded trailing :line(:col).
 const CANDIDATE_PATTERN =
-  /(?:(?:[A-Za-z]:[\\/]|\\\\|[\\/]|\.{1,2}[\\/])(?:[\w.@~+-]+[\\/])*|(?:[\w.@~+-]+[\\/])+)[\w.@+-]+\.[A-Za-z0-9]+(?::[1-9]\d*(?::[1-9]\d*)?(?![\w@%]))?/g
+  /(?:(?:[A-Za-z]:[\\/]|\\\\|[\\/]|\.{1,2}[\\/])(?:[\w.@~+-]+[\\/])*|(?:[\w.@~+-]+[\\/])+)[\w.@+-]+\.[A-Za-z0-9]+(?:(?::[1-9]\d*(?::[1-9]\d*)?(?:-[1-9]\d*(?::[1-9]\d*)?)?|#[Ll]\d+(?:[Cc]\d+)?(?:-[Ll]?\d+(?:[Cc]\d+)?)?)(?![\w@%]))?/g
 
 // Skip overlong inline runs to bound candidate regex’s super-linear backtracking.
 const MAX_DETECTION_LENGTH = 2000
@@ -96,15 +101,28 @@ export function splitFilePathLineSuffix(pathText: string): {
   path: string
   line: number | null
   column: number | null
+  rangeEnd?: FileRangeEnd
 } {
-  const parsed = parseFileLinkLocation(pathText)
+  if (pathText.startsWith('#')) {
+    const route = routeNativeChatHref(pathText)
+    if (route.kind === 'file' && route.pathKind === 'literal') {
+      return {
+        path: route.pathText,
+        line: route.line,
+        column: route.column ?? null,
+        rangeEnd: route.rangeEnd
+      }
+    }
+  }
+  const parsed = splitPathLineHash(pathText) ?? parseFileLinkLocation(pathText)
   if (!parsed || (parsed.line === null && parsed.column === null)) {
     return { path: pathText, line: null, column: null }
   }
   return {
     path: parsed.pathText,
     line: parsed.line,
-    column: parsed.column
+    column: parsed.column,
+    ...(parsed.rangeEnd ? { rangeEnd: parsed.rangeEnd } : {})
   }
 }
 

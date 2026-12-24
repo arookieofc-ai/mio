@@ -138,6 +138,7 @@ export function handleOscLink(
       {
         ...deps,
         ...(paneFile ? { hostFileOnly: true } : {}),
+        rangeEnd: target?.kind === 'file-url' ? target.target.rangeEnd : target?.link.rangeEnd,
         onOpenFailure: (failure) => showFileLinkOpenFailureToast(file.absolutePath, failure)
       },
       deps.linkActionContext,

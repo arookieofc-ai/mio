@@ -43,7 +43,10 @@ import { isHtmlFilePath, localHtmlFileDestinations } from './local-html-file-des
 import type { FileOpenFailure } from './terminal-file-open-failure'
 import { openDetectedFolder } from './terminal-folder-open'
 
+import type { FileRangeEnd } from '../../../../../../shared/file-links/file-link-location'
+
 type TerminalFileOpenDeps = {
+  rangeEnd?: FileRangeEnd
   worktreeId: string
   worktreePath: string
   runtimeEnvironmentId?: string | null
@@ -324,7 +327,7 @@ export function openDetectedFilePath(
           : {})
       },
       linkIntent,
-      { line, column },
+      { line, column, rangeEnd: deps.rangeEnd },
       isCurrentRequest
     )
     if (!opened) {

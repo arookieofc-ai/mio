@@ -1,5 +1,19 @@
 import type { ExecutionHostId } from '../../../../src/shared/execution-host/execution-host'
 import type { Translate } from '../../i18n/mobile-i18n'
+import type { ParsedFileLinkLocation } from '../../../../src/shared/file-links/file-link-location'
+
+export function mobileFilePositionParams({
+  line,
+  column,
+  rangeEnd
+}: Omit<ParsedFileLinkLocation, 'pathText'>) {
+  return {
+    ...(line !== null ? { line: String(line) } : {}),
+    ...(column !== null ? { column: String(column) } : {}),
+    ...(rangeEnd ? { endLine: String(rangeEnd.line) } : {}),
+    ...(rangeEnd?.column ? { endColumn: String(rangeEnd.column) } : {})
+  }
+}
 
 export type MobileFilePreviewParamValue = string | string[] | undefined
 
@@ -18,6 +32,8 @@ export type MobileFilePreviewRouteParams = {
   nativeChatSession?: string
   line?: string
   column?: string
+  endLine?: string
+  endColumn?: string
   name?: string
   worktreeName?: string
 }
@@ -98,6 +114,8 @@ export function normalizeMobileFilePreviewRouteParams(
         nativeChatSession: optionalSingleParam(params.nativeChatSession),
         line: optionalSingleParam(params.line),
         column: optionalSingleParam(params.column),
+        endLine: optionalSingleParam(params.endLine),
+        endColumn: optionalSingleParam(params.endColumn),
         name: optionalSingleParam(params.name),
         worktreeName: optionalSingleParam(params.worktreeName)
       }
@@ -118,6 +136,8 @@ export function normalizeMobileFilePreviewRouteParams(
       source: 'worktree',
       line: optionalSingleParam(params.line),
       column: optionalSingleParam(params.column),
+      endLine: optionalSingleParam(params.endLine),
+      endColumn: optionalSingleParam(params.endColumn),
       name: optionalSingleParam(params.name),
       worktreeName: optionalSingleParam(params.worktreeName)
     }
