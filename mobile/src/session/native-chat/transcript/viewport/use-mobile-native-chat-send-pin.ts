@@ -37,6 +37,7 @@ export function useMobileNativeChatSendPin(
     write: (s: MobileNativeChatScrollNode, to: number) => void
     resting: () => boolean
     notePlace: (s: Scroller) => void
+    forgetPlace: () => void
     setDrawn: Dispatch<SetStateAction<MobileNativeChatDrawn>>
   },
   tail: {
@@ -61,7 +62,11 @@ export function useMobileNativeChatSendPin(
       write: (s, to) => deps.current.write(s, to),
       resting: () => deps.current.resting(),
       turnLive: () => deps.current.pinnedTurn?.() ?? false,
-      onPinned: () => deps.current.onSendPinned?.(),
+      onPinned: () => {
+        // Pinning owns this chat's position, so a deferred initial restore cannot jump it to the end.
+        deps.current.forgetPlace()
+        deps.current.onSendPinned?.()
+      },
       onSettled: (s) => deps.current.notePlace(s),
       anchorWindow: () => {
         const { rowKeys, keys, first, n } = deps.current.latest.current
