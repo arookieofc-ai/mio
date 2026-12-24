@@ -1,7 +1,12 @@
 import { resolveEditorHost, type OpenIdeaEditorContext } from './openidea-editor-route'
 import type { OpenIdeaEditorDocument } from './openidea-editor-document'
 import type { Extension, Text } from '@codemirror/state'
-import { ViewPlugin, type EditorView } from '@codemirror/view'
+import type { EditorView } from '@codemirror/view'
+import { syntaxTreeAvailable } from '@codemirror/language'
+import { translate } from '@/i18n/i18n'
+import { currentLanguageServiceMode, languageServiceActivity } from './language-service-activity'
+import { cacheFileSymbols, forgetFileSymbols } from './open-file-symbols'
+import { localSourceIndex } from './local-source-index'
 import { setDiagnostics, type Diagnostic as LintDiagnostic } from '@codemirror/lint'
 import type { CodeDiagnostic } from '@/store/code-intelligence/code-intelligence-types'
 import {
@@ -68,11 +73,12 @@ export type CodeLspSyncParams = OpenIdeaEditorContext & {
 
 export function createCodeLspSyncExtension(
   getParams: () => CodeLspSyncParams,
-  document: OpenIdeaEditorDocument
+  document: OpenIdeaEditorDocument,
+  automaticFeatures: Extension = []
 ): Extension {
   installCodeLspEventListeners()
 
-  return ViewPlugin.define((view: EditorView) => {
+  return languageServiceActivity(document, automaticFeatures, (view) => {
     const { filePath, fileKey, fileId, workspaceRoot, language } = getParams()
     const unregisterBuffer =
       resolveEditorHost(getParams())?.kind === 'local'
@@ -89,57 +95,90 @@ export function createCodeLspSyncExtension(
     let disposed = false
     let checking = false
     let refreshQueued = false
-    let liveDiagnosticsDoc: Text | undefined
+    let nativeDoc: Text | undefined
+    let generation = 0
 
-    let nativeOpen = false
     const closeNative = (): void => {
-      if (!nativeOpen) {
+      if (!nativeDoc) {
         return
       }
-      nativeOpen = false
-      void invokeNative('mio_lsp_did_close', { filePath }).catch(() => {})
+      nativeDoc = undefined
+      void invokeNative('mio_lsp_did_close', {
+        filePath,
+        mode: currentLanguageServiceMode()
+      }).catch(() => {})
     }
 
-    const pushCurrentDiagnostics = (
-      items: readonly CodeDiagnostic[],
-      doc = view.state.doc
-    ): void => {
+    const present = (lintDiags: LintDiagnostic[], doc = view.state.doc): void => {
       if (disposed || !view.dom.isConnected) {
         return
       }
-      const lintDiags = toLintDiagnostics(view, items)
+      const ticket = generation
       requestAnimationFrame(() => {
-        if (!disposed && view.dom.isConnected && doc === view.state.doc) {
+        if (!disposed && generation === ticket && view.dom.isConnected && doc === view.state.doc) {
           view.dispatch(setDiagnostics(view.state, lintDiags))
         }
       })
     }
 
+    const pushCurrentDiagnostics = (items: readonly CodeDiagnostic[]) => {
+      present(toLintDiagnostics(view, items))
+    }
     const readDiagnostics = async (): Promise<void> => {
       const doc = view.state.doc
+      const ticket = generation
+      if (!document.automatic) {
+        closeNative()
+      }
+      if (!view.inView || view.composing) {
+        return
+      }
+      cacheFileSymbols(getParams(), view.state)
+      const syntax = localSourceIndex(view.state)
+      const showLocal = () =>
+        present(
+          (syntax?.errors ?? []).map(({ from, to }) => ({
+            from,
+            to,
+            severity: 'warning',
+            source: 'CodeMirror',
+            message: translate('ideResources.syntaxError', 'Check the syntax here.')
+          })),
+          doc
+        )
+      if (!document.automatic) {
+        showLocal()
+        return
+      }
       const items = await document.diagnostics(doc)
-      if (disposed || doc !== view.state.doc) {
+      if (disposed || ticket !== generation || doc !== view.state.doc || !document.automatic) {
         return
       }
       if (items) {
         closeNative()
-        liveDiagnosticsDoc = doc
-        pushCurrentDiagnostics(items, doc)
+        if (items.length) {
+          pushCurrentDiagnostics(items)
+        } else {
+          showLocal()
+        }
         return
       }
-      liveDiagnosticsDoc = undefined
+      showLocal()
       if (!isTauriNativeHost() || resolveEditorHost(getParams())?.kind !== 'local') {
         closeNative()
         return
       }
-      const command = nativeOpen ? 'mio_lsp_did_change' : 'mio_lsp_did_open'
-      if (!nativeOpen) {
-        nativeOpen = true
-        pushCurrentDiagnostics(useCodeIntelligenceStore.getState().diagnosticsByFile[fileKey] ?? [])
-      }
-      void invokeNative(command, { filePath, workspaceRoot, language, text: doc.toString() }).catch(
-        () => {}
-      )
+      const command = nativeDoc ? 'mio_lsp_did_change' : 'mio_lsp_did_open'
+      nativeDoc = doc
+      await invokeNative(command, {
+        filePath,
+        workspaceRoot,
+        language,
+        text: doc.toString(),
+        mode: currentLanguageServiceMode()
+      }).catch(() => {
+        closeNative()
+      })
     }
     const refreshDiagnostics = async (): Promise<void> => {
       if (checking) {
@@ -158,33 +197,38 @@ export function createCodeLspSyncExtension(
         }
       }
     }
-    void refreshDiagnostics()
-
     const unsubDiagnostics = useCodeIntelligenceStore.subscribe((state, prev) => {
       if (
-        nativeOpen &&
-        liveDiagnosticsDoc !== view.state.doc &&
+        document.automatic &&
+        nativeDoc === view.state.doc &&
         state.diagnosticsByFile[fileKey] !== prev.diagnosticsByFile[fileKey]
       ) {
         pushCurrentDiagnostics(state.diagnosticsByFile[fileKey] ?? [])
       }
     })
 
+    function schedule() {
+      generation++
+      if (timer !== null) {
+        clearTimeout(timer)
+      }
+      timer = setTimeout(() => {
+        timer = null
+        if (!disposed) {
+          void refreshDiagnostics()
+        }
+      }, DID_CHANGE_DEBOUNCE_MS)
+    }
     return {
+      refresh: schedule,
       update(update) {
-        if (!update.docChanged) {
-          return
+        if (update.docChanged) {
+          forgetFileSymbols(fileId)
+          document.record(update.startState.doc, update.state.doc, update.changes)
+          schedule()
+        } else if (!syntaxTreeAvailable(update.startState) && syntaxTreeAvailable(update.state)) {
+          schedule()
         }
-        document.record(update.startState.doc, update.state.doc, update.changes)
-        if (timer !== null) {
-          clearTimeout(timer)
-        }
-        timer = setTimeout(() => {
-          timer = null
-          if (!disposed) {
-            void refreshDiagnostics()
-          }
-        }, DID_CHANGE_DEBOUNCE_MS)
       },
       destroy() {
         disposed = true

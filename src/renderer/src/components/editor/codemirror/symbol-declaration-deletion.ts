@@ -3,22 +3,13 @@ import type { EditorState } from '@codemirror/state'
 import type { OpenIdeaOutlineItem } from '../../../../../shared/rpc-contract/editor/openidea-document'
 import { openIdeaOffset } from './openidea-text-position'
 import {
+  declarationNodes,
   inspectSourceSyntax,
   sourceSyntaxLanguage,
   type SourceSyntaxNode
 } from './source-syntax-inspection'
 
 type Span = { from: number; to: number }
-
-const declarationNodes = {
-  javascript:
-    /^(FunctionDeclaration|ClassDeclaration|InterfaceDeclaration|TypeAliasDeclaration|EnumDeclaration|VariableDeclaration)$/,
-  python: /^(FunctionDefinition|ClassDefinition|AssignStatement)$/,
-  go: /^(FunctionDecl|TypeDecl|VarDecl|ConstDecl)$/,
-  rust: /^(FunctionItem|StructItem|EnumItem|UnionItem|TypeItem|ConstItem|StaticItem)$/,
-  java: /^(ClassDeclaration|InterfaceDeclaration|EnumDeclaration|RecordDeclaration)$/,
-  cpp: /^(FunctionDefinition|Declaration|ClassSpecifier|StructSpecifier|EnumSpecifier)$/
-} as const
 
 function findDeclaration(state: EditorState, name: Span, outline: Span): SourceSyntaxNode | null {
   const syntax = sourceSyntaxLanguage(state)

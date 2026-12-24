@@ -13,6 +13,7 @@ import type { EditorView } from '@codemirror/view'
 import { translate } from '@/i18n/i18n'
 import { useCodeIntelligenceStore } from '@/store/code-intelligence/use-code-intelligence-store'
 import { sendOpenIdeaDocument } from './openidea-document-rpc'
+import { currentLanguageServiceMode } from './language-service-activity'
 import { documentEditOffset, documentTextChanges } from './openidea-text-edits'
 import type { OpenIdeaCompletion } from '../../../../../shared/rpc-contract/editor/openidea-params'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
@@ -260,6 +261,7 @@ export function createOpenIdeaCompletionSource(document?: OpenIdeaEditorDocument
         {
           worktree,
           relativePath,
+          mode: currentLanguageServiceMode(),
           text: context.state.doc.toString(),
           pos
         },

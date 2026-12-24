@@ -29,6 +29,7 @@ type Lease = SignatureRefactoringLease & {
   path: string
   workspace: string
   lastUsed: number
+  pinned?: boolean
   fixes?: OpenIdeaQuickFixes
   completions?: OpenIdeaCompletionList
 }
@@ -43,6 +44,16 @@ export class OpenIdeaDocuments {
   private nextSweep = 0
 
   constructor(private readonly root: string) {}
+
+  get protectedUntil() {
+    let until = this.editHistory.expiresAt
+    for (const lease of this.leases.values()) {
+      if (lease.edit?.phase === 'preview' || lease.changeSignature || lease.pinned) {
+        until = Math.max(until, lease.lastUsed + LEASE_TTL_MS)
+      }
+    }
+    return until
+  }
 
   async run(
     server: Server,
@@ -145,6 +156,7 @@ export class OpenIdeaDocuments {
     }
     lease.lastUsed = Date.now()
     if (op.kind === 'renew') {
+      lease.pinned = Boolean(op.drafts?.length)
       for (const handle of op.drafts ?? []) {
         const pin = this.leases.get(handle)
         if (pin?.workspace === workspace) {

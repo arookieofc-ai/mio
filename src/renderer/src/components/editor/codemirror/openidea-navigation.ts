@@ -35,6 +35,8 @@ import type {
 } from '@/store/code-intelligence/code-intelligence-types'
 import type { OpenIdeaEditorDocument } from './openidea-editor-document'
 import type { CodeIntelBundleContext } from './codemirror-code-intel-bundle'
+import { localSourceIndex, localOutline } from './local-source-index'
+import { localDefinition } from './open-file-symbols'
 
 function toDocumentSymbol(item: OpenIdeaOutlineItem): CodeDocumentSymbol {
   return {
@@ -205,13 +207,38 @@ export function captureEditorNavigation(view: EditorView): EditorNavigationSourc
     rename: (line, column) =>
       prepareEditorRename(binding.document, doc, { line: line - 1, col: column - 1 }, workspace),
     async outline() {
-      const items = await binding.document.outline(doc)
+      const local = () => {
+        const roots = isCurrent() && localSourceIndex(view.state)?.roots
+        return roots && roots.length
+          ? { source: 'fallback' as const, symbols: localOutline(doc, roots) }
+          : null
+      }
+      if (!binding.document.automatic) {
+        const result = local()
+        if (result) {
+          return result
+        }
+      }
+      const items = await binding.document.outline(doc).catch(() => null)
       if (!items || items === 'legacy') {
-        return items
+        return local() ?? items
+      }
+      if (!items.length) {
+        return local() ?? { source: 'openidea', symbols: [] }
       }
       return { source: 'openidea', symbols: items.map(toDocumentSymbol) }
     },
     async lookup(action, line, column) {
+      const fallback = () =>
+        action === 'definition' && isCurrent()
+          ? localDefinition(context, view.state, line, column)
+          : null
+      if (!binding.document.automatic) {
+        const location = fallback()
+        if (location) {
+          return location
+        }
+      }
       const environmentId =
         workspace?.target.kind === 'environment' ? workspace.target.environmentId : undefined
       const pairingRevision = environmentId
@@ -222,7 +249,7 @@ export function captureEditorNavigation(view: EditorView): EditorNavigationSourc
         col: column - 1
       })
       if (!reply || reply === 'legacy') {
-        return reply
+        return fallback() ?? reply
       }
       if (
         !workspace ||
@@ -251,6 +278,12 @@ export function captureEditorNavigation(view: EditorView): EditorNavigationSourc
           }
         ]
       })
+      if (!locations.length) {
+        const location = fallback()
+        if (location) {
+          return location
+        }
+      }
       return {
         source: 'lsp',
         serverId: null,

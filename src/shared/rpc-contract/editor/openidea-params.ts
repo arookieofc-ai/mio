@@ -1,9 +1,11 @@
 import { z } from 'zod'
+import { languageServiceModes } from '../../editor/language-service-mode'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { FileOpen, WorktreeSelector } from '../filesystem/files-target-params'
 
 export const OpenIdeaCompletionParams = lazyZodSchema(() =>
   FileOpen.extend({
+    mode: z.enum(languageServiceModes).optional(),
     text: z.string().max(1_000_000),
     pos: z.object({ line: z.number().int().nonnegative(), col: z.number().int().nonnegative() })
   })

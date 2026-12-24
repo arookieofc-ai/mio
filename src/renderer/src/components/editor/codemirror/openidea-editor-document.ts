@@ -4,21 +4,30 @@ import type { OpenIdeaNavigationAction } from '../../../../../shared/rpc-contrac
 import type { OpenIdeaPosition } from '../../../../../shared/rpc-contract/editor/openidea-params'
 import type { CodeDiagnostic } from '@/store/code-intelligence/code-intelligence-types'
 import { sendOpenIdeaDocument as send } from './openidea-document-rpc'
+import { OpenIdeaDocumentRenewal } from './openidea-document-renewal'
+import { draftChanges, type DraftChange } from './openidea-text-edits'
 import {
   createEditorRouteResolver,
   type OpenIdeaRoute,
   type OpenIdeaEditorContext
 } from './openidea-editor-route'
 
-type Lease = { pins: Set<string>; handle: string; version: number; doc: Text; route: OpenIdeaRoute }
-type DraftChange = { before: Text; after: Text; changes: ChangeSet }
+type Lease = {
+  handle: string
+  version: number
+  doc: Text
+  route: OpenIdeaRoute
+  renewal: OpenIdeaDocumentRenewal
+}
 export class OpenIdeaEditorDocument {
+  automatic = true
+  private keepWarm = false
+  private lastSync = 0
   private lease?: Lease
   private changes?: DraftChange
   private currentDoc?: Text
   private disposed = false
   private semanticReady = false
-  private renewal?: ReturnType<typeof setTimeout>
   private diagnosticsCache?: { doc: Text; items: CodeDiagnostic[] }
   private readonly queue = new Map<string, Promise<void>>()
   readonly resolve = createEditorRouteResolver()
@@ -40,7 +49,7 @@ export class OpenIdeaEditorDocument {
 
   private async release(): Promise<void> {
     const lease = this.lease
-    clearTimeout(this.renewal)
+    lease?.renewal.stop()
     this.changes = undefined
     this.lease = undefined
     this.semanticReady = false
@@ -49,32 +58,22 @@ export class OpenIdeaEditorDocument {
     }
   }
 
-  private renewLater(): void {
-    clearTimeout(this.renewal)
-    if (this.disposed || !this.lease) {
-      return
+  setWarm(warm: boolean) {
+    if (warm !== this.keepWarm) {
+      this.keepWarm = warm
+      this.lease?.renewal.setWarm(warm)
     }
-    this.renewal = setTimeout(() => {
-      void runKeyedSerializedOperation(this.queue, 'sync', async () => {
-        const lease = this.lease
-        if (!lease || this.disposed) {
-          return
+  }
+
+  renew() {
+    return runKeyedSerializedOperation(this.queue, 'sync', async () => {
+      if (!this.disposed && (await this.lease?.renewal.renew())?.kind === 'expired') {
+        await this.release()
+        if (this.currentDoc && this.keepWarm) {
+          await this.synchronize(this.currentDoc)
         }
-        const reply = await send(lease.route, {
-          kind: 'renew',
-          handle: lease.handle,
-          drafts: lease.pins.size ? Array.from(lease.pins) : undefined
-        })
-        if (reply.kind === 'expired') {
-          await this.release()
-          if (this.currentDoc) {
-            await this.synchronize(this.currentDoc)
-          }
-        }
-      })
-        .catch(() => {})
-        .finally(() => this.renewLater())
-    }, 60_000)
+      }
+    })
   }
 
   private async synchronize(doc: Text): Promise<Lease | null> {
@@ -93,6 +92,13 @@ export class OpenIdeaEditorDocument {
     if (this.lease && JSON.stringify(this.lease.route) !== JSON.stringify(route)) {
       await this.release()
     }
+    if (this.lease && Date.now() - this.lastSync > 5_000) {
+      const reply = await this.lease.renewal.renew()
+      if (reply?.kind === 'expired') {
+        await this.release()
+      }
+    }
+    this.lastSync = Date.now()
     const lease = this.lease
     if (lease?.doc === doc) {
       return lease
@@ -102,19 +108,11 @@ export class OpenIdeaEditorDocument {
       this.changes = undefined
     }
     if (lease) {
-      const changes: { from: number; to: number; insert: string }[] = []
-      if (pending?.before === lease.doc && pending.after === doc) {
-        pending.changes.iterChanges((from, to, _fromB, _toB, insert) =>
-          changes.push({ from, to, insert: insert.toString() })
-        )
-      } else {
-        changes.push({ from: 0, to: lease.doc.length, insert: doc.toString() })
-      }
       const reply = await send(route, {
         kind: 'edit',
         handle: lease.handle,
         version: lease.version,
-        changes
+        changes: draftChanges(lease.doc, doc, pending)
       })
       if (
         reply.kind === 'updated' ||
@@ -135,8 +133,9 @@ export class OpenIdeaEditorDocument {
     if (opened.kind !== 'opened') {
       return null
     }
-    this.lease = { pins: new Set(), route, handle: opened.handle, version: opened.version, doc }
-    this.renewLater()
+    const renewal = new OpenIdeaDocumentRenewal(route, opened.handle, () => this.renew())
+    this.lease = { route, handle: opened.handle, version: opened.version, doc, renewal }
+    renewal.setWarm(this.keepWarm)
     return this.lease
   }
 
@@ -230,7 +229,7 @@ export class OpenIdeaEditorDocument {
     const { handle, version } = lease
     return {
       route: lease.route,
-      pins: lease.pins,
+      renewal: lease.renewal,
       handle,
       version,
       isCurrent: () => !this.disposed && this.currentDoc === doc && this.lease === lease,

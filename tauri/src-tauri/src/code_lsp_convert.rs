@@ -81,7 +81,7 @@ pub struct CodeDocumentSymbol {
     pub children: Vec<CodeDocumentSymbol>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CodeDiagnostic {
     pub line: u32,

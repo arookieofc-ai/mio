@@ -1,4 +1,5 @@
 import type { AgentLaunchChoices } from '../agent-launch/choices/agent-launch-choices'
+import type { LanguageServiceMode } from '../editor/language-service-mode'
 import type { TelemetrySettings } from '../telemetry/telemetry-settings-types'
 import type { GlobalBrowserSettings } from './global-browser-settings-types'
 import type { GlobalSettingsBase } from './global-settings-base'
@@ -83,6 +84,7 @@ export type GlobalSettings = GlobalSettingsBase &
     editorInlineBlame: boolean
     /** Defaults on for profiles saved before file-editor wrapping became configurable. */
     editorWordWrap?: boolean
+    editorLanguageServiceMode?: LanguageServiceMode
     /** Persisted opt-out for browser spellcheck noise in rich Markdown editing surfaces. */
     richMarkdownSpellcheckEnabled?: boolean
     /** View newly opened Markdown files start in (see markdown-default-view-mode.ts); absent = Rich. */
