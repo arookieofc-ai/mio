@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, type ReactElement } from 'react'
-import { AccessibilityInfo, Animated, Platform, RefreshControl, View } from 'react-native'
-import type { SectionList } from 'react-native'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { Platform, RefreshControl, SectionList, View } from 'react-native'
 import { useMobileBotsListParts } from '../../bots/use-mobile-bots-list-parts'
-import { TransientToast } from '../../components/feedback/TransientToast'
+import type { MobileBotGroupEditor } from '../../bots/use-mobile-bot-group-editor'
 import { useOptionalHostProtocolGates } from '../../components/host-connection/host-protocol-gates-context'
 import { isConnectionOutage } from '../../transport/connection/connection-health'
-import type { CollapsingTitle } from '../../components/nav-bar/PageTitle'
 import { WorktreeListRow } from '../../worktree/row-presentation/WorktreeListRow'
 import { worktreeListRowStylesSheet as rowStylesSheet } from '../../worktree/row-presentation/worktree-list-row-styles'
 import { spacing } from '../../theme/mobile-theme'
@@ -30,7 +28,8 @@ import { hostScreenStylesSheet as stylesSheet } from '../host-screen-styles'
 import { useRepoLookById } from '../catalog/host-repo-looks'
 import { HostListHeader } from './host-list-header'
 import { useSlowPendingKeys } from './use-slow-pending-keys'
-import { FoldRow, useHostListFolds } from './host-list-fold'
+import { FoldFooter, FoldRow } from '../../components/list/section-fold'
+import { useHostListFolds } from './host-list-fold'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { useHostMutationDrafts } from '../../query/host-mutation-drafts'
 import type { HostScreenController } from '../use-host-screen-controller'
@@ -50,14 +49,13 @@ import { useActiveWorktreeScroll } from '../../hooks/use-active-worktree-scroll'
 
 export function HostWorkspaceList({
   controller,
-  bottomBarHeight,
-  pageTitle
+  botGroupEditor,
+  bottomBarHeight
 }: {
   controller: HostScreenController
+  botGroupEditor: MobileBotGroupEditor
   /** The bottom bar floats over the list's end; rows pad by it so the last one stays reachable. */
   bottomBarHeight: number
-  /** The host name at the top of the list, folding into the bar as it scrolls. */
-  pageTitle?: { element: ReactElement; collapsing: CollapsingTitle }
 }) {
   const styles = useThemedStyles(stylesSheet)
   const rowStyles = useThemedStyles(rowStylesSheet)
@@ -75,17 +73,14 @@ export function HostWorkspaceList({
     insets,
     isReadOnly,
     isWideLayout,
-    noticeParam,
-    routeNotice,
     router,
     sectionsResult,
-    setDismissedNotice,
     settings,
     state
   } = controller
   const { sections, repoById } = sectionsResult
   const chatsHidden = useOptionalHostProtocolGates()?.agentSessionsHidden === true
-  const bots = useMobileBotsListParts(controller)
+  const bots = useMobileBotsListParts(controller, botGroupEditor)
   const { pending } = settings.pendingViewChanges
   // A collapse the desktop has not answered within SLOW_PENDING_MS spins on its header.
   const pendingCollapseKeys = useSlowPendingKeys(
@@ -98,44 +93,7 @@ export function HostWorkspaceList({
   const hasRows = sections.length > 0 && !refused
   // Offline, the rows stay readable from the last read, quieter than live ones.
   const offline = isConnectionOutage(controller.connectionVerdict)
-  // Notices and action errors are one-line toasts, not banners stacked over the title. A sheet
-  // over the list would hide one, so it shows once the sheets close, then clears itself.
-  const { actionError, serverNotice, setActionError, setServerNotice } = state
-  const sheetOpen =
-    state.showWorkspaceOptions || state.actionTarget !== null || state.showNewWorktree
-  const notice = sheetOpen ? null : actionError || serverNotice || routeNotice || null
-  // Keyed to the notice alone, so other updates to the page don't restart its three seconds.
-  useEffect(() => {
-    if (!notice) {
-      return
-    }
-    AccessibilityInfo.announceForAccessibility(notice)
-    const timer = setTimeout(() => {
-      if (actionError) {
-        setActionError('')
-      } else if (serverNotice) {
-        setServerNotice(null)
-      } else {
-        setDismissedNotice(noticeParam ?? null)
-      }
-    }, NOTICE_TOAST_MS)
-    return () => clearTimeout(timer)
-  }, [
-    notice,
-    actionError,
-    serverNotice,
-    setActionError,
-    setServerNotice,
-    noticeParam,
-    setDismissedNotice
-  ])
   const renameDrafts = useHostMutationDrafts()
-  const resetTitle = pageTitle?.collapsing.reset
-  useEffect(() => {
-    if (!hasRows) {
-      resetTitle?.()
-    }
-  }, [hasRows, resetTitle])
   const repoLookById = useRepoLookById(repoById)
   const { worktreeCardProperties, compactWorktreeCards, newCardStyle } = state.view
   const cardDetails = useMemo(
@@ -152,7 +110,7 @@ export function HostWorkspaceList({
     ({ row }: WorkspaceListItem) => (childrenNeedingYou.get(getWorktreeRowIdentity(row)) ?? 0) > 0,
     [childrenNeedingYou]
   )
-  const inactive = useInactiveFolds(sections, !isSearching, holdsAttention)
+  const inactive = useInactiveFolds(sections, !isSearching, holdsAttention, reduced)
   const folds = useHostListFolds({
     sections: inactive.sections,
     collapsedGroups,
@@ -168,10 +126,20 @@ export function HostWorkspaceList({
   })
   const { phaseOf: lineagePhaseOf, toggle: toggleLineage } = lineage
   // Indices come from the rows on screen, after Simple's folds have moved them.
-  const activeWorktreeScroll = useActiveWorktreeScroll(lineage.sections, collapsedGroups)
+  const activeWorktreeScroll = useActiveWorktreeScroll(
+    lineage.sections,
+    collapsedGroups,
+    !controller.hidden
+  )
+  const { cancelScrollRetry } = activeWorktreeScroll
+  // React Native Web never fires onScrollBeginDrag; its types omit onWheel.
+  const userScrollHandlers =
+    Platform.OS === 'web'
+      ? { onTouchMove: cancelScrollRetry, onWheel: cancelScrollRetry }
+      : { onScrollBeginDrag: cancelScrollRetry }
   const simplePhase = useCombinedFoldPhase(lineagePhaseOf, inactive.phaseOf)
   const { setActionTarget } = state
-  const { openWorktreeSession, openNewWorktreeModal, setWorktreeUnread, togglePin } = actions
+  const { openWorktreeSession, setWorktreeUnread, togglePin } = actions
   const canCreate = connState === 'connected' && !isReadOnly
   const { pinnedIds } = state
   // The writes change identity with every catalog read; rows keep one callback so a poll that
@@ -220,8 +188,12 @@ export function HostWorkspaceList({
 
   const renderSectionFooter = useCallback(
     ({ section }: { section: Section }) =>
-      bots.footer(section, collapsedGroups) ?? inactive.renderFooter(section),
-    [bots, collapsedGroups, inactive]
+      bots.footer(section, collapsedGroups) ?? (
+        <FoldFooter phase={folds.phaseOf(section, 0)} reduced={reduced}>
+          {inactive.renderFooter(section)}
+        </FoldFooter>
+      ),
+    [bots, collapsedGroups, inactive, folds, reduced]
   )
 
   const renderItem = useCallback(
@@ -281,7 +253,16 @@ export function HostWorkspaceList({
                 statusLive={statusLive && !view.hostContextHealthLabel}
                 // A bot's home goes through the bot's own delete, not the workspace menu.
                 onLongPress={item.botHome === true || view.botFacts ? undefined : setActionTarget}
-                onToggleLineage={isSearching ? undefined : toggleWorktreeLineage}
+                onToggleLineage={
+                  view.botFacts
+                    ? // A search lists every bot's matches open.
+                      isSearching
+                      ? undefined
+                      : bots.toggleBot
+                    : isSearching
+                      ? ignoreSearchToggle
+                      : toggleWorktreeLineage
+                }
                 unsavedName={unsavedRename(renameDrafts, hostId, item)}
                 pairedHostId={hostId ?? null}
                 // worktree.set resolves git worktrees only, so a folder workspace offers no swipe.
@@ -344,7 +325,7 @@ export function HostWorkspaceList({
         onReconnect={controller.reconnect}
         // A refusal's Retry rebuilds the client; a page's nudge can't clear one.
         onRetryPairing={hostId && forceReconnectHost ? () => void forceReconnectHost(hostId) : null}
-        onNewWorkspace={canCreate ? () => openNewWorktreeModal() : null}
+        canCreate={canCreate}
         onClearFilters={settings.clearFilters}
         onRetryLoad={() => void catalog.onRefresh()}
         onRepair={() => router.push('/pair-scan')}
@@ -353,7 +334,6 @@ export function HostWorkspaceList({
 
   const listHeader = (
     <HostListHeader
-      title={pageTitle?.element}
       connState={connState}
       linkBanner={chatsHidden}
       onRepair={() => router.push('/pair-scan')}
@@ -374,17 +354,10 @@ export function HostWorkspaceList({
       )}
 
       {hasRows && (
-        <Animated.SectionList
-          ref={(node: SectionList<WorkspaceListItem, Section> | null) => {
-            // The hook scrolls fold-aware indices; the collapsing title scrolls the same list.
-            controller.activeWorktreeScroll.sectionListRef.current = node
-            activeWorktreeScroll.sectionListRef.current = node
-          }}
+        <SectionList
+          ref={activeWorktreeScroll.sectionListRef}
           ListHeaderComponent={listHeader}
           ListFooterComponent={listState ?? undefined}
-          onScroll={pageTitle?.collapsing.onScroll}
-          {...pageTitle?.collapsing.touchHandlers}
-          scrollEventThrottle={16}
           sections={lineage.sections}
           extraData={colorScheme}
           initialNumToRender={16}
@@ -399,6 +372,7 @@ export function HostWorkspaceList({
           // React Native Web dismisses on-drag for any scroll, including one caused by narrowing search.
           keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}
           onScrollToIndexFailed={activeWorktreeScroll.onScrollToIndexFailed}
+          {...userScrollHandlers}
           contentContainerStyle={[
             styles.list,
             // Before the bar measures, the safe area still keeps the last row off the home indicator.
@@ -420,14 +394,11 @@ export function HostWorkspaceList({
           renderItem={renderItem}
         />
       )}
-      {bots.sheets}
-      <TransientToast message={notice} bottomInset={bottomBarHeight} />
     </>
   )
 }
 
-// As long as the app's other transient toasts stay up.
-const NOTICE_TOAST_MS = 3_000
+const ignoreSearchToggle = (): void => {}
 
 const rowKeyOf = ({ row, view }: WorkspaceListItem): string =>
   view.sectionListKey ?? getWorktreeRowIdentity(row)

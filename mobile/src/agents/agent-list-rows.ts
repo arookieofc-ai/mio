@@ -10,7 +10,10 @@ import {
   agentRowTimeAt,
   type AgentDotState
 } from '../worktree/agent-lineage/agent-row-display'
-import { rootAgentRowLineage, type AgentRowNode } from '../worktree/agent-lineage/agent-row-lineage'
+import {
+  flattenAgentRowLineage,
+  type AgentRowNode
+} from '../worktree/agent-lineage/agent-row-lineage'
 import type { HomeAgentEntry, HostWorktreeInfo } from '../worktree/catalog/home-worktree-info'
 import { agentListTitle } from './agent-list-row-text'
 
@@ -89,12 +92,21 @@ export type HostAgents = {
   seenAt?: number
 }
 
+/** The host's agents as this connection reads them now; anything else is what the agents last were. */
+export function liveHostAgents(
+  info: HostWorktreeInfo | undefined,
+  state: ConnectionState | undefined
+): readonly HomeAgentEntry[] | undefined {
+  return state === 'connected' && !info?.catalogUnavailable ? info?.agents : undefined
+}
+
 export function hostAgents(input: AgentListInput, hostId: string): HostAgents {
   const info = input.worktreeInfo[hostId]
-  const connected = input.hostStates[hostId] === 'connected'
-  // Only this connection's own read may show states; anything else is what the agents last were.
-  const liveAgents = connected && !info?.catalogUnavailable ? info?.agents : undefined
+  const state = input.hostStates[hostId]
+  const connected = state === 'connected'
+  const liveAgents = liveHostAgents(info, state)
   const live = liveAgents !== undefined
+  // A WSL host's pane keys are its own, so they never meet the desktop's.
   const rowKey = (server: string | undefined, paneKey: string) =>
     agentListRowKey(hostId, paneKey, server)
   const pending = (key: string, entry: HomeAgentEntry) => {
@@ -114,14 +126,20 @@ export function hostAgents(input: AgentListInput, hostId: string): HostAgents {
     const change = pending(rowKey(entry.executionHost?.id, entry.agent.paneKey), entry)
     return entry.agent.activity?.listed !== false && !(change && 'cleared' in change)
   })
-  const entryByPaneKey = new Map(entries.map((entry) => [entry.agent.paneKey, entry]))
-  const toRow = (node: AgentRowNode, depth: number): AgentListRow | null => {
-    const entry = entryByPaneKey.get(node.row.paneKey)
+  const entryByKey = new Map(
+    entries.map((entry) => [rowKey(entry.executionHost?.id, entry.agent.paneKey), entry])
+  )
+  const toRow = (
+    node: AgentRowNode,
+    depth: number,
+    server: string | undefined
+  ): AgentListRow | null => {
+    const key = rowKey(server, node.row.paneKey)
+    const entry = entryByKey.get(key)
     if (!entry) {
       return null
     }
     const { agent } = entry
-    const key = rowKey(entry.executionHost?.id, agent.paneKey)
     const verdict = listedAgentVerdict(agent)
     const liveVerdict = live ? verdict : undefined
     const change = pending(key, entry)
@@ -144,22 +162,38 @@ export function hostAgents(input: AgentListInput, hostId: string): HostAgents {
         : undefined,
       clearable: liveVerdict?.clearable === true && !agentListStatusNeedsYou(liveVerdict.status),
       depth,
-      workers: node.children.flatMap((child) => descendants(child, depth + 1))
+      workers: node.children.flatMap((child) => descendants(child, depth + 1, server))
     }
   }
-  const descendants = (node: AgentRowNode, depth: number): AgentListRow[] => {
-    const row = toRow(node, depth)
+  const descendants = (
+    node: AgentRowNode,
+    depth: number,
+    server: string | undefined
+  ): AgentListRow[] => {
+    const row = toRow(node, depth, server)
     return row ? [{ ...row, workers: [] }, ...row.workers] : []
   }
-  // Lineage spans the desktop: a coordinator's workers often run in other workspaces. Desktop's
-  // own nesting wins where it gave a verdict.
-  const lineage = entries.map(({ agent }) => {
-    const verdict = listedAgentVerdict(agent)
-    return verdict ? { ...agent, parentPaneKey: verdict.childOf ?? null } : agent
+  const byServer = new Map<string | undefined, HomeAgentEntry[]>()
+  for (const entry of entries) {
+    const server = entry.executionHost?.id
+    const group = byServer.get(server)
+    if (group) {
+      group.push(entry)
+    } else {
+      byServer.set(server, [entry])
+    }
+  }
+  // Lineage spans each host (workers often run in other workspaces); the host's own nesting wins.
+  const roots = [...byServer].flatMap(([server, hostEntries]) => {
+    const lineage = hostEntries.map(({ agent }) => {
+      const verdict = listedAgentVerdict(agent)
+      return verdict ? { ...agent, parentPaneKey: verdict.childOf ?? null } : agent
+    })
+    return flattenAgentRowLineage(lineage)
+      .filter((node) => node.depth === 0)
+      .map((node) => toRow(node, 0, server))
+      .filter((row): row is AgentListRow => row !== null)
   })
-  const roots = rootAgentRowLineage(lineage)
-    .map((node) => toRow(node, 0))
-    .filter((row): row is AgentListRow => row !== null)
   return { hostId, roots, live, offline: !connected, seenAt: info?.countsProvenAt }
 }
 
@@ -169,35 +203,74 @@ export function everyRow(roots: readonly AgentListRow[]): AgentListRow[] {
 
 export const asTopLevel = (row: AgentListRow): AgentListRow => ({ ...row, depth: 0, workers: [] })
 
-export const newestFirst = (a: AgentListRow, b: AgentListRow): number => b.timeAt - a.timeAt
+const newestFirst = (a: AgentListRow, b: AgentListRow): number => b.timeAt - a.timeAt
 
-/** Desktop's status order, newest first within a status. */
+/**
+ * Desktop's status rank, except that every Done state shares `done`'s: a row cut to its first slice must
+ * show the agent that just finished, not older interrupted or unverifiable ones.
+ */
+function agentListSortRank(state: AgentDotState): number {
+  return agentStatusGroup(state) === 'done'
+    ? AGENT_LIST_STATUS_RANK.done
+    : AGENT_LIST_STATUS_RANK[state]
+}
+
+export const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+/** Desktop's status order, newest first within a status; ties by computer, then pane, so every view agrees. */
 export const byStatusThenRecent = (a: AgentListRow, b: AgentListRow): number =>
-  AGENT_LIST_STATUS_RANK[a.dotState] - AGENT_LIST_STATUS_RANK[b.dotState] || newestFirst(a, b)
+  agentListSortRank(a.dotState) - agentListSortRank(b.dotState) ||
+  newestFirst(a, b) ||
+  compareText(a.hostId, b.hostId) ||
+  compareText(a.key, b.key)
 
 export function rowNeedsYou(row: AgentListRow): boolean {
   return !row.stale && agentStatusGroup(row.dotState) === 'needs-you'
 }
 
-function selectFeedAgentRows(input: AgentListInput, include: (row: AgentListRow) => boolean) {
-  return input.hosts
-    .flatMap((host) => everyRow(hostAgents(input, host.id).roots))
-    .filter(include)
-    .map(asTopLevel)
-    .sort(byStatusThenRecent)
+/** Working now, or when a computer still reconnecting was last read: a kept row that was waiting then
+ *  has no claim to either heading until its computer answers. */
+export function rowWorks(row: AgentListRow, now: number): boolean {
+  const state = row.stale
+    ? (listedAgentVerdict(row.entry.agent)?.status ?? agentDotState(row.entry.agent, now))
+    : row.dotState
+  return agentStatusGroup(state) === 'working'
 }
 
 /** Live agents that need the user, workers included: Feed's rows and both badge counts. */
 export function selectAgentsNeedingYou(input: AgentListInput): AgentListRow[] {
-  return selectFeedAgentRows(input, rowNeedsYou)
+  return input.hosts
+    .flatMap((host) => everyRow(hostAgents(input, host.id).roots))
+    .filter(rowNeedsYou)
+    .map(asTopLevel)
+    .sort(byStatusThenRecent)
 }
 
-/** Live agents that need the user or are working, workers included: Feed's Active rows. */
-export function selectActiveAgents(input: AgentListInput): AgentListRow[] {
-  return selectFeedAgentRows(input, (row) => {
-    const group = agentStatusGroup(row.dotState)
-    return !row.stale && (group === 'needs-you' || group === 'working')
-  })
+const isActiveGroup = (state: AgentDotState): boolean => {
+  const group = agentStatusGroup(state)
+  return group === 'needs-you' || group === 'working'
+}
+
+/**
+ * Agents that need the user or are working, workers included: Feed's Active rows. A computer still
+ * reaching (`reaching`) keeps the rows its lost read last showed active, stale, so they hold their place.
+ */
+export function selectActiveAgents(
+  input: AgentListInput,
+  reaching: (hostId: string) => boolean = () => false
+): AgentListRow[] {
+  return input.hosts
+    .flatMap((host) => everyRow(hostAgents(input, host.id).roots))
+    .filter((row) =>
+      row.stale
+        ? reaching(row.hostId) &&
+          isActiveGroup(
+            listedAgentVerdict(row.entry.agent)?.status ?? agentDotState(row.entry.agent, input.now)
+          )
+        : isActiveGroup(row.dotState)
+    )
+    .map(asTopLevel)
+    .sort(byStatusThenRecent)
 }
 
 export function countAgentsNeedingYouByHost(

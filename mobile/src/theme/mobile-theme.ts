@@ -189,6 +189,11 @@ export const spacing = {
   xxl: 32
 } as const
 
+export const layout = {
+  screenInset: spacing.lg,
+  groupInset: spacing.lg
+} as const
+
 // Three shape types: one radius for what you tap, one for what holds content, and concentric nesting.
 export const radii = {
   /** Everything you tap: buttons, icon buttons, text fields, pickers, segmented controls, key caps. */

@@ -20,7 +20,6 @@ import {
 } from '../../diagnostics/connection/persisted-connection-log-store'
 import {
   createHostClientSelectors,
-  listHostClients,
   notifyAllHostListeners,
   notifyHostStateListeners,
   primeHostProfiles,
@@ -54,6 +53,8 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
   const pendingAcquisitionsRef = useRef<Map<string, number>>(new Map())
   const acquisitionsRef = useRef(new HostClientAcquisitionRegistry())
   const manualDemandRef = useRef<Set<string>>(new Set())
+  // Disconnect holds until Connect or the computer's own screen; lists and retries never redial these.
+  const userDisconnectedRef = useRef<Set<string>>(new Set())
   const retrySchedulerRef = useRef<HostOpenRetryScheduler | null>(null)
 
   // Cache loaded profiles to avoid a second keychain/storage pass on cold start.
@@ -128,6 +129,7 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
         pendingOpensRef.current.isGenerationCurrent(hostId, generation) &&
         ((pendingAcquisitionsRef.current.get(hostId) ?? 0) > 0 ||
           manualDemandRef.current.has(hostId)) &&
+        !userDisconnectedRef.current.has(hostId) &&
         !storeRef.current.has(hostId) &&
         pendingOpensRef.current.getActivePromise(hostId) === null,
       open: (hostId) => void openEntry(hostId, manualDemandRef.current.has(hostId))
@@ -136,7 +138,12 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
 
   // Return existing clients synchronously; consumers retry async opens from state-driven effects.
   const acquire = useCallback(
-    (hostId: string, acquisition: HostClientAcquisition, host?: HostProfile): RpcClient | null => {
+    (
+      hostId: string,
+      acquisition: HostClientAcquisition,
+      host?: HostProfile,
+      passive = false
+    ): RpcClient | null => {
       if (host) {
         primedHostsRef.current.set(hostId, host)
       }
@@ -148,6 +155,10 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
         return existing.client
       }
       pendingAcquisitionsRef.current.set(hostId, acquisitionCount)
+      if (passive && userDisconnectedRef.current.has(hostId)) {
+        return null
+      }
+      userDisconnectedRef.current.delete(hostId)
       void openEntry(hostId)
       return null
     },
@@ -161,6 +172,7 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
 
   const refreshHostClient = useCallback(
     (hostId: string) => {
+      userDisconnectedRef.current.delete(hostId)
       closeEntry(hostId, { forgetPrimedHost: true, preserveAcquisitions: true })
       if ((pendingAcquisitionsRef.current.get(hostId) ?? 0) > 0) {
         void openEntry(hostId)
@@ -171,6 +183,7 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
 
   const forgetHostClient = useCallback(
     (hostId: string) => {
+      userDisconnectedRef.current.delete(hostId)
       closeEntry(hostId, { forgetPrimedHost: true, preserveAcquisitions: false })
     },
     [closeEntry]
@@ -178,6 +191,7 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
 
   const disconnectHostClient = useCallback(
     (hostId: string) => {
+      userDisconnectedRef.current.add(hostId)
       closeEntry(hostId, { forgetPrimedHost: false, preserveAcquisitions: false })
     },
     [closeEntry]
@@ -248,6 +262,7 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
 
   const forceReconnect = useCallback(
     async (hostId: string) => {
+      userDisconnectedRef.current.delete(hostId)
       const entry = storeRef.current.get(hostId)
       const logical = entry?.client as Partial<StableLogicalRpcClient> | undefined
       if (entry && shouldPreserveActiveRelay(entry, logical)) {
@@ -297,7 +312,15 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
     []
   )
 
-  const getAllClients = useCallback(() => listHostClients(storeRef.current), [])
+  const getAllClients = useCallback(
+    () =>
+      Array.from(storeRef.current, ([hostId, entry]) => ({
+        hostId,
+        client: entry.client,
+        pairedPeerFingerprint: entry.pairedPeerFingerprint
+      })),
+    []
+  )
 
   const subscribeAllHosts = useCallback(
     (listener: () => void) => subscribeAllHostListener(allHostsListenersRef.current, listener),
@@ -355,6 +378,8 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
       forgetHostClient,
       disconnectHostClient,
       ...selectors,
+      getKnownState: (hostId) =>
+        userDisconnectedRef.current.has(hostId) ? 'disconnected' : selectors.getKnownState(hostId),
       subscribeHostState,
       getAllClients,
       subscribeAllHosts,

@@ -21,7 +21,7 @@ function isFoldableWorkspace(row: Worktree, view: WorktreeRowView): boolean {
     view.botChatLine ||
     view.botGroupFacts ||
     row.botHome === true ||
-    row.bot
+    row.botOwner
   ) {
     return false
   }

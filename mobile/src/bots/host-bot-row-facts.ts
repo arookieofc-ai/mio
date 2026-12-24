@@ -3,7 +3,12 @@ import type { Bot } from '../../../src/shared/bot-types'
 import { wornBotOutfit, type BotAvatarOutfit } from '../../../src/shared/bots/bot-avatar-outfit'
 import { botFallback } from '../../../src/shared/bots/bot-avatar-fallback'
 import type { BotRowStatus } from '../../../src/shared/bots/bot-row-status'
-import type { ExecutionHostId } from '../../../src/shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId,
+  type ExecutionHostId
+} from '../../../src/shared/execution-host/execution-host'
+import { botHostKey } from '../../../src/shared/bots/bot-host-key'
 import type { BotGroup } from '../../../src/shared/bots/bot-group'
 import type {
   BotChatTranslate as Translate,
@@ -18,6 +23,7 @@ import type {
 } from '../../../src/shared/bots/bot-sidebar-tree'
 import type { botGroupStatusOf } from '../../../src/shared/bots/bot-group-status'
 import type { botFoldLiveStatus } from '../../../src/shared/bots/bot-sidebar-workspaces'
+import type { BotOthersWork } from './bot-others-work'
 import { hostKeyOfBot } from './host-bot-store'
 
 export type MobileBotAvatarSource =
@@ -45,6 +51,8 @@ export type MobileBotRowFacts = {
   workspaceIds: readonly string[]
   /** New Up next suggestions, counted apart from unread. */
   upNext?: number
+  /** Work someone else owns; row counts leave it out when a newer host classes it. */
+  othersWork?: BotOthersWork
   /** What its line reads beside the home's agent rows: its Chat, its threads' links, its waits. */
   line: Omit<BotRowLineInput<never>, 'paused' | 'rows' | 'now' | 'startingSessionIds'>
   /** The first person asking for access, whom the Needs you line names. */
@@ -128,6 +136,54 @@ type BotGroupFaceSource = Pick<Bot, 'id'> & Parameters<typeof mobileBotAvatarSou
 
 export function mobileBotGroupFace(bot: BotGroupFaceSource, hostKey?: string) {
   return { id: bot.id, name: bot.name, avatar: mobileBotAvatarSource(bot, hostKey) }
+}
+
+type MobileBotFaceSource = Pick<Bot, 'id' | 'name' | 'avatar' | 'avatarColor' | 'avatarOutfit'> & {
+  hostId?: string
+}
+
+function faceOf(bot: MobileBotFaceSource, hostKey?: string) {
+  return { id: bot.id, name: bot.name, avatar: mobileBotAvatarSource(bot, hostKey) }
+}
+
+/** A room's faces in member order; remote members use the facts the room saved when they joined. */
+export function mobileBotGroupFaces(
+  group: Pick<BotGroup, 'members' | 'remoteMembers'>,
+  bots: readonly MobileBotFaceSource[],
+  hostKey?: string
+): { id: string; name: string; avatar: MobileBotAvatarSource }[] {
+  const faces = group.members.flatMap((member) => {
+    const bot = bots.find(
+      (candidate) =>
+        candidate.id === member.botId &&
+        (candidate.hostId ?? LOCAL_EXECUTION_HOST_ID) === LOCAL_EXECUTION_HOST_ID
+    )
+    return bot ? [faceOf(bot, hostKey)] : []
+  })
+  for (const member of group.remoteMembers ?? []) {
+    const hostId = toRuntimeExecutionHostId(member.environmentId)
+    const listed = bots.find(
+      (candidate) => candidate.id === member.botId && candidate.hostId === hostId
+    )
+    if (listed) {
+      faces.push({ ...faceOf(listed), id: botHostKey(hostId, listed.id) })
+      continue
+    }
+    const saved = {
+      id: member.botId,
+      name: member.name,
+      avatar: member.avatar,
+      avatarColor: member.avatarColor,
+      avatarOutfit: member.avatarOutfit
+    }
+    const upload = parseBotAvatar(member.avatar)?.kind === 'upload'
+    faces.push({
+      id: botHostKey(hostId, member.botId),
+      name: member.name,
+      avatar: upload ? { kind: 'text', text: botFallback(saved) } : mobileBotAvatarSource(saved)
+    })
+  }
+  return faces
 }
 
 // The desktop's words for a bot's state (its row's details card).

@@ -10,8 +10,6 @@ import { useWorkingRingRotation } from '../../components/motion/use-working-moti
 import { useAgentRowVisible, useAgentSpinnerActive } from './agent-spinner-visibility'
 
 export const AGENT_FAILURE_COLOR = '#ef4444'
-/** Working amber for one-off callers that need the color outside a WorkingRing. */
-export const AGENT_WORKING_COLOR = '#eab308'
 
 const dotColors = (
   colors: MobilePalette

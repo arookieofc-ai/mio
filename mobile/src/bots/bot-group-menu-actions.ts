@@ -7,6 +7,10 @@ type Translate = ReturnType<typeof useMobileTranslation>
 
 // Each choice opens another sheet or alert, so it runs once this menu's native modal has unmounted.
 
+export function canCreateBotGroup(host: { takesGroups: boolean; botCount: number }): boolean {
+  return host.takesGroups && host.botCount >= 2
+}
+
 /** The Bots "+" menu, as the desktop's: New bot, and New group once this computer has two bots (hidden, not dimmed). */
 export function botCreateMenuActions(input: {
   t: Translate

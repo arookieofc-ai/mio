@@ -6,7 +6,7 @@
  * again on the next remount. A pin that silently forgets itself is worse than one that cannot be
  * set, so the page's store is the app's, reached over the `storage` grant.
  *
- * An allowlist and not a passthrough. Everything the app keeps under `mio:` is in one namespace —
+ * An allowlist and not a passthrough. Everything the app keeps under `orca:` is in one namespace —
  * paired hosts, push registrations — and a page that could write any of them could rewrite state
  * the native app owns. A prefix is listed only where the key carries an id the desktop chooses; the
  * rest are exact.
@@ -16,6 +16,8 @@
  * inside the page and keeps working outside it, which is the failure the grant exists to end
  * (rulings-ota-c7.md ruling 7).
  */
+const CLOSED_BOT_GROUP_THREADS_PREFIX = 'mio:closedBotGroupThreads:'
+
 export const TERMINAL_SHORTCUT_STORAGE_KEYS = [
   'mio:terminal-accessory-layout',
   'mio:custom-accessory-keys'
@@ -32,7 +34,15 @@ export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   /** Chat text size, font and spacing, so an open chat follows Settings too. */
   'mio:nativeChatText',
   /** Used or remaining on usage bars, so an open Accounts page follows Settings. */
-  'mio:usagePercentageDisplay'
+  'mio:usagePercentageDisplay',
+  'mio:fileExplorerCompactFolders',
+  /** Dictation and chat sends from other pages, so an open terminal's History shows them. */
+  'mio:terminal-input-history',
+  /** Predictive local echo mode and style, so an open terminal follows Settings. */
+  'mio:terminalPredictiveEchoMode',
+  'mio:terminalPredictiveEchoStyle',
+  /** Per-page browser view mode choices from other pages, so mounted pages merge current choices. */
+  'mio:browserViewModes'
 ] as const
 
 export const PAGE_STORAGE_EXACT_KEYS = [
@@ -57,7 +67,21 @@ export const PAGE_STORAGE_EXACT_KEYS = [
   /** The New Tab sheet's Chat or CLI pick. */
   'mio:newAgentSurface',
   /** Whether usage bars show the percentage used or remaining. */
-  'mio:usagePercentageDisplay'
+  'mio:usagePercentageDisplay',
+  'mio:fileExplorerCompactFolders',
+  /** Dictation and sent chat messages, for the terminal toolbar's History. */
+  'mio:terminal-input-history',
+  /** Where the terminal toolbar's D-pad floats, and whether it's locked there. */
+  'mio:terminal-direction-pad',
+  /** Predictive local echo mode and predicted text style. */
+  'mio:terminalPredictiveEchoMode',
+  'mio:terminalPredictiveEchoStyle',
+  /** Explicit per-page Desktop site / Mobile view choices in the browser pane. */
+  'mio:browserViewModes',
+  /** Recently `@`-mentioned bots on this device, shared by chat and item comment boxes. */
+  'mio:nativeChat:recentMentions',
+  /** Task sources turned off in the Tasks filter. */
+  'mio:hiddenTaskSources'
 ] as const
 
 /**
@@ -70,14 +94,26 @@ export const NEGOTIATED_PAGE_STORAGE_KEYS = [
   'mio:terminalFontStyle',
   'mio:nativeChatText',
   'mio:newAgentSurface',
-  'mio:usagePercentageDisplay'
+  'mio:usagePercentageDisplay',
+  'mio:fileExplorerCompactFolders',
+  'mio:terminal-input-history',
+  'mio:terminal-direction-pad',
+  'mio:terminalPredictiveEchoMode',
+  'mio:terminalPredictiveEchoStyle',
+  'mio:browserViewModes',
+  'mio:nativeChat:recentMentions',
+  'mio:hiddenTaskSources',
+  CLOSED_BOT_GROUP_THREADS_PREFIX
 ] as const
 
 /** Whether a page that declared `storageKeys` (null: declared nothing) reads this key in `init`. */
 export function pageReadsStorageKey(key: string, declared: readonly string[] | null): boolean {
+  const negotiationKey = key.startsWith(CLOSED_BOT_GROUP_THREADS_PREFIX)
+    ? CLOSED_BOT_GROUP_THREADS_PREFIX
+    : key
   return (
-    !NEGOTIATED_PAGE_STORAGE_KEYS.some((negotiated) => negotiated === key) ||
-    (declared?.includes(key) ?? false)
+    !NEGOTIATED_PAGE_STORAGE_KEYS.some((negotiated) => negotiated === negotiationKey) ||
+    (declared?.includes(negotiationKey) ?? false)
   )
 }
 
@@ -98,7 +134,8 @@ export const PAGE_STORAGE_KEY_PREFIXES = [
   'mio:pins:',
   'mio:nativeChatTabs:',
   'mio:terminalLiveInputDisabled:',
-  'mio:terminalDrafts:'
+  'mio:terminalDrafts:',
+  CLOSED_BOT_GROUP_THREADS_PREFIX
 ] as const
 
 export const PAGE_STORAGE_MAX_VALUE_CHARS = 16 * 1024
@@ -119,17 +156,25 @@ export function isPageStorageKey(key: string): boolean {
 export function pageRouteWorkspace(
   pathname: string
 ): { hostId: string; worktreeId: string } | null {
+  const scope = pageRouteScope(pathname, 'session')
+  return scope ? { hostId: scope.hostId, worktreeId: scope.id } : null
+}
+
+function pageRouteScope(
+  pathname: string,
+  route: 'session' | 'group'
+): { hostId: string; id: string } | null {
   const segments = pathname.split('/')
   if (segments.length !== 5 || segments[0] !== '' || segments[1] !== 'h') {
     return null
   }
-  if (segments[3] !== 'session') {
+  if (segments[3] !== route) {
     return null
   }
   try {
     const hostId = decodeURIComponent(segments[2] ?? '')
-    const worktreeId = decodeURIComponent(segments[4] ?? '')
-    return hostId === '' || worktreeId === '' ? null : { hostId, worktreeId }
+    const id = decodeURIComponent(segments[4] ?? '')
+    return hostId === '' || id === '' ? null : { hostId, id }
   } catch {
     // Malformed escapes must yield no workspace key, never a key constructed from invalid route text.
     return null
@@ -142,16 +187,25 @@ const WORKSPACE_KEY_PREFIXES = [
   'mio:terminalDrafts:'
 ] as const
 
+const HOST_SCOPED_KEY_PREFIXES = [
+  ...WORKSPACE_KEY_PREFIXES,
+  CLOSED_BOT_GROUP_THREADS_PREFIX
+] as const
+
 export function workspaceScopedKey(prefix: string, hostId: string, worktreeId: string): string {
   return `${prefix}${encodeURIComponent(hostId)}:${encodeURIComponent(worktreeId)}`
 }
 
-// Host-area pages may access any workspace here; encoded host ids contain no colon, preventing cross-host prefix matches.
+export function closedBotGroupThreadsStorageKey(hostId: string, groupId: string): string {
+  return workspaceScopedKey(CLOSED_BOT_GROUP_THREADS_PREFIX, hostId, groupId)
+}
+
+// Host-area pages may access any workspace or group here; encoded host ids contain no colon, preventing cross-host prefix matches.
 export function isHostWorkspaceStorageKey(key: string, hostId: string): boolean {
   const scope = `${encodeURIComponent(hostId)}:`
   return (
     isPageStorageKey(key) &&
-    WORKSPACE_KEY_PREFIXES.some(
+    HOST_SCOPED_KEY_PREFIXES.some(
       (prefix) => key.startsWith(prefix + scope) && key.length > prefix.length + scope.length
     )
   )
@@ -160,13 +214,18 @@ export function isHostWorkspaceStorageKey(key: string, hostId: string): boolean 
 // Filter generated keys through the page’s schema bounds: an overlong workspace id must not reject the whole init frame.
 export function pageStorageKeysForRoute(hostId: string, routePathname: string): string[] {
   const workspace = pageRouteWorkspace(routePathname)
-  const scoped =
-    workspace === null || workspace.hostId !== hostId
+  const group = pageRouteScope(routePathname, 'group')
+  const scoped = [
+    ...(workspace === null || workspace.hostId !== hostId
       ? []
       : WORKSPACE_KEY_PREFIXES.map((prefix) =>
           workspaceScopedKey(prefix, hostId, workspace.worktreeId)
-        )
-  return [...PAGE_STORAGE_EXACT_KEYS, `mio:pins:${hostId}`, ...scoped].filter(isPageStorageKey)
+        )),
+    ...(group === null || group.hostId !== hostId
+      ? []
+      : [closedBotGroupThreadsStorageKey(hostId, group.id)])
+  ]
+  return [...PAGE_STORAGE_EXACT_KEYS, `orca:pins:${hostId}`, ...scoped].filter(isPageStorageKey)
 }
 
 // Narrow key shapes to this host/workspace; host-area pages additionally reach this host’s other workspaces.

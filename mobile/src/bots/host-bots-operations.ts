@@ -10,13 +10,14 @@ import { normalizeBotSidebarView } from '../../../src/shared/bots/bot-sidebar-vi
 import { CONNECTOR_SOURCES } from '../../../src/shared/connectors/external-conversation-link'
 import { CONNECTOR_CLOUD_STATUSES } from '../../../src/shared/bots/connector-cloud-status'
 import { PairedServerServersResult } from '../../../src/shared/rpc-contract/paired-server-asks-params'
+import { botItemActivityMarksSchema } from './item-activity-marks'
 
 // The phone's one bot shape, for the list, links and sheet. `agent` and `permissionMode` follow
 // public agent lists that grow with each release, so a host's new one never drops a bot.
 export const phoneBotSchema = z.looseObject({
   id: z.string().min(1),
   name: z.string(),
-  // Its handle, in what people type to ask it: `@Orca <folder>`, `bot:<folder>`.
+  // Its handle, in what people type to ask it: `@Mio <folder>`, `bot:<folder>`.
   folder: z.string(),
   folderWorkspaceId: z.string().min(1),
   avatar: z.string().nullable(),
@@ -46,10 +47,15 @@ export const phoneBotSchema = z.looseObject({
   skillProjects: salvagedOptional('skillProjects', z.array(z.string())),
   // When its items go stale, so Needs you counts and Stale group as the desktop's do.
   itemsStale: BotSchema.shape.itemsStale,
+  // What Activity cleared of its items, on any device.
+  itemActivityMarks: botItemActivityMarksSchema.optional().catch(undefined),
+  itemsCleared: z.number().int().nonnegative().optional().catch(undefined),
   // So a wait's row in its chats says it was cancelled.
   cancelledWaits: BotSchema.shape.cancelledWaits,
   // The Home Chat, where Up next's Start puts its request.
   chatSessionId: BotSchema.shape.chatSessionId,
+  // When that chat began, for row activity ordering; older hosts send none.
+  chatStartedAt: z.number().optional().catch(undefined),
   // Its offer cards' answers and the bots made from them, so a card reads how it ended.
   offerAnswers: BotSchema.shape.offerAnswers,
   acceptedOffers: BotSchema.shape.acceptedOffers,
@@ -67,7 +73,7 @@ export type ListedBot = Pick<
   PhoneBot,
   'id' | 'name' | 'folderWorkspaceId' | 'avatar' | 'paused' | 'chatSessionId'
 > &
-  Partial<Pick<PhoneBot, 'avatarColor' | 'sharedFrom' | 'createdAt'>>
+  Partial<Pick<PhoneBot, 'avatarColor' | 'sharedFrom' | 'createdAt' | 'chatStartedAt'>>
 
 /** The bot's saved state as a phone edit returns it. */
 export const phoneBotReply = z.looseObject({ bot: phoneBotSchema })
