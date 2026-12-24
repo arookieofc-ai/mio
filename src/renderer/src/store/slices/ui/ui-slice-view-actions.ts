@@ -41,6 +41,11 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
     setAutomationsPageFocusTitleOnOpen: (value) => set({ automationsPageFocusTitleOnOpen: value }),
     openAutomationsPage: () => {
       const state = get()
+      if (state.activeView === 'workbench' && state.previousViewBeforeWorkbench === 'automations') {
+        state.closeWorkbenchPage()
+        set({ automationsPageFocusTitleOnOpen: true, automationsPageBotFilterRequest: null })
+        return
+      }
       // Why: an open page already recorded its sub-page; a second sentinel would be a dead Back step.
       if (
         state.activeView !== 'automations' ||
@@ -155,7 +160,15 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'architecture')
       })),
     openWorkbenchPage: () => {
-      get().recordViewVisit('workbench')
+      const state = get()
+      if (
+        state.activeView === 'automations' &&
+        state.previousViewBeforeAutomations === 'workbench'
+      ) {
+        state.closeAutomationsPage()
+        return
+      }
+      state.recordViewVisit('workbench')
       set((state) => ({
         activeView: 'workbench',
         previousViewBeforeWorkbench:

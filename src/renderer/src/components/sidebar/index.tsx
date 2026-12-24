@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { toggleSetValue } from '../../../../shared/collections/toggle-set-value'
 import {
   DndContext,
   MouseSensor,
@@ -14,6 +13,7 @@ import { selectWorkspaceSidebarSide } from '@/app-shell/workspace-docking'
 import { selectChatRailPanel } from '@/app-shell/sidebar-chat-dock'
 import { SidebarChatPanel } from './chat/SidebarChatPanel'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { SidebarActivity, SidebarSessions, useSidebarActivityState } from './SidebarSessionViews'
 import SidebarHeader from './chrome/SidebarHeader'
 import { WorkspaceListResizeHandle } from './chrome/WorkspaceListResizeHandle'
 import { useSidebarPanelResize } from './chrome/use-sidebar-panel-resize'
@@ -29,7 +29,6 @@ import SidebarToolbar from './chrome/SidebarToolbar'
 import WorkspaceKanbanDrawer from './workspace-board/surface/WorkspaceKanbanDrawer'
 import type { VirtualizedScrollAnchor } from '@/lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
 import { cn } from '@/lib/class-names'
-import { ActivityThreadCollapseContext } from '@/components/activity/thread-list/activity-thread-collapse-context'
 import { useSidebarProjectDrop } from './project-admission/drop/useSidebarProjectDrop'
 import { SidebarProjectDropOverlay } from './project-admission/drop/SidebarProjectDropOverlay'
 import { useWorkspaceBoardPanel } from './workspace-board/surface/useWorkspaceBoardPanel'
@@ -48,6 +47,7 @@ import { StartupWorktreeRefreshStatus } from './worktree-list/listing/StartupWor
 import { WorktreeCardsIntroNotice } from './workspace-card/template/WorktreeCardsIntroNotice'
 import {
   selectAppRailVisible,
+  selectWorkflowPage,
   selectBotsRailPanel,
   selectRailPageHidesWorkspaceList,
   selectWorkspaceListOpen,
@@ -57,8 +57,6 @@ import { useRailPageListFocusRelease } from '@/components/app-rail/rail-page-lis
 import { setWorkspaceListRegionPresent } from '@/components/app-rail/workspace-list-region-presence'
 import { WorktreeCardsUpdateNotice } from './workspace-card/template/WorktreeCardsUpdateNotice'
 
-// Load the shared Activity badge/list pipeline after the sidebar shell.
-const SidebarAgentsList = lazyWithRetry(() => import('../activity/sidebar/SidebarAgentsList'))
 const SidebarBotsSection = lazyWithRetry(() =>
   import('@/components/bots/SidebarBotsSection').then((module) => ({
     default: module.SidebarBotsSection
@@ -103,45 +101,27 @@ function Sidebar({
   const repos = useAppStore((s) => s.repos)
   const botsEnabled = useBotsEnabled()
   const appRailVisible = useAppStore(selectAppRailVisible)
-  const workflowsSelected = useAppStore((s) => s.activeView === 'workbench')
+  const workflowsSelected = useAppStore(selectWorkflowPage)
   const botsPanelSelected = useAppStore(selectBotsRailPanel)
   const chatPanelSelected = useAppStore(selectChatRailPanel)
   const standaloneBots = appRailVisible && botsEnabled
   const workflowNav = useSidebarWorkflowNavigation()
   const showWorkspaceControls = sidebarOpen && !workflowsSelected && !chatPanelSelected
+  const taskBoardOpen = useAppStore((s) => s.activeView === 'tasks' && s.taskWorkspaceBoardOpen)
   const startupWorktreeRefreshCompleted = useAppStore((s) => s.startupWorktreeRefreshCompleted)
   const settings = useAppStore((s) => s.settings)
   const sidebarBody = useAppStore((s) => s.sidebarBody ?? 'sessions')
-  const projectsShowSessions = sidebarBody === 'sessions'
+  const projectsShowSessions = sidebarBody === 'sessions' || sidebarBody === 'history'
+  const activityState = useSidebarActivityState()
   const [projectSessionQuery, setProjectSessionQuery] = useState('')
   const showAgentDashboard = settings?.experimentalAgentDashboardPopout === true
   const agentDashboardDrawerOpen = useAppStore((s) => s.agentDashboardDrawerOpen)
   const setAgentDashboardDrawerOpen = useAppStore((s) => s.setAgentDashboardDrawerOpen)
-  const agentReadFilter = useAppStore((s) => s.agentsReadFilter)
-  const setAgentReadFilter = useAppStore((s) => s.setAgentsReadFilter)
-  const agentGroupBy = useAppStore((s) => s.agentsGroupBy)
-  const setAgentGroupBy = useAppStore((s) => s.setAgentsGroupBy)
-  const [agentQuery, setAgentQuery] = React.useState('')
   const [agentOptionsTarget, setAgentOptionsTarget] = React.useState<HTMLDivElement | null>(null)
   const [projectsCollapseTarget, setProjectsCollapseTarget] = React.useState<HTMLDivElement | null>(
     null
   )
   const [agentBadgeTarget, setAgentBadgeTarget] = React.useState<HTMLSpanElement | null>(null)
-  const agentsScrollTopRef = React.useRef(0)
-  // Retain collapse state and scroll geometry across Agents-list unmounts.
-  const [agentsCollapsedGroupKeys, setAgentsCollapsedGroupKeys] = React.useState<
-    ReadonlySet<string>
-  >(() => new Set())
-  const agentsCollapseState = useMemo(
-    () => ({
-      collapsedGroupKeys: agentsCollapsedGroupKeys,
-      onToggleGroupCollapse: (groupKey: string) =>
-        setAgentsCollapsedGroupKeys((prev) => {
-          return toggleSetValue(prev, groupKey)
-        })
-    }),
-    [agentsCollapsedGroupKeys]
-  )
   const fetchAllWorktrees = useAppStore((s) => s.fetchAllWorktrees)
   const statusBarVisible = useAppStore((s) => s.statusBarVisible)
   const leftSidebarStyle = useMemo(() => resolveLeftSidebarStyleVariables(settings), [settings])
@@ -172,10 +152,10 @@ function Sidebar({
   }, [repoCount, startupWorktreeRefreshCompleted, fetchAllWorktrees])
 
   useEffect(() => {
-    if (!showWorkspaceControls && workspaceBoardRenderedOpen) {
+    if ((!showWorkspaceControls || taskBoardOpen) && workspaceBoardRenderedOpen) {
       closeWorkspaceBoard()
     }
-  }, [closeWorkspaceBoard, showWorkspaceControls, workspaceBoardRenderedOpen])
+  }, [closeWorkspaceBoard, showWorkspaceControls, taskBoardOpen, workspaceBoardRenderedOpen])
 
   useEffect(() => {
     if (!showAgentDashboard && agentDashboardDrawerOpen) {
@@ -236,24 +216,13 @@ function Sidebar({
       />
       <SeveredTerminalDaemonBanner />
       <StalledTerminalDaemonBanner />
-      <React.Suspense
-        fallback={sidebarBody === 'agents' ? <div className="min-h-0 flex-1" /> : null}
-      >
-        <ActivityThreadCollapseContext.Provider value={agentsCollapseState}>
-          <SidebarAgentsList
-            active={sidebarBody === 'agents'}
-            readFilter={agentReadFilter}
-            setReadFilter={setAgentReadFilter}
-            groupBy={agentGroupBy}
-            setGroupBy={setAgentGroupBy}
-            query={agentQuery}
-            setQuery={setAgentQuery}
-            optionsTarget={agentOptionsTarget}
-            badgeTarget={agentBadgeTarget}
-            scrollTopRef={agentsScrollTopRef}
-          />
-        </ActivityThreadCollapseContext.Provider>
-      </React.Suspense>
+      <SidebarActivity
+        {...activityState}
+        active={sidebarBody === 'agents'}
+        showDashboard={showAgentDashboard}
+        optionsTarget={agentOptionsTarget}
+        badgeTarget={agentBadgeTarget}
+      />
       {sidebarBody !== 'agents' && (
         <>
           {projectsCollapsed ? null : (
@@ -270,23 +239,17 @@ function Sidebar({
           )}
           <SidebarProjectsListSlot botsShown={botsShown} collapsed={projectsCollapsed}>
             {projectsShowSessions ? (
-              <React.Suspense fallback={<div className="min-h-0 flex-1" />}>
-                <SidebarAgentsList
-                  projectSessions
-                  readFilter="all"
-                  setReadFilter={setAgentReadFilter}
-                  groupBy="project"
-                  setGroupBy={setAgentGroupBy}
-                  query={projectSessionQuery}
-                  setQuery={setProjectSessionQuery}
-                  onOpenSession={closeWorkspaceBoard}
-                />
-              </React.Suspense>
+              <SidebarSessions
+                view={sidebarBody}
+                query={projectSessionQuery}
+                setQuery={setProjectSessionQuery}
+                onOpenSession={closeWorkspaceBoard}
+              />
             ) : (
               <WorktreeList
                 scrollOffsetRef={worktreeScrollOffsetRef}
                 scrollAnchorRef={worktreeScrollAnchorRef}
-                workspaceBoardOpen={workspaceBoardOpen}
+                workspaceBoardOpen={workspaceBoardOpen || taskBoardOpen}
                 onWorktreeCardClick={closeWorkspaceBoard}
                 onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
                 onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
@@ -375,7 +338,9 @@ function Sidebar({
                 <SidebarToolbar
                   workspaceBoardOpen={workspaceBoardOpen}
                   workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
-                  onWorkspaceBoardToggle={toggleWorkspaceBoard}
+                  onWorkspaceBoardToggle={
+                    settings?.showTasksButton === false ? toggleWorkspaceBoard : undefined
+                  }
                 />
               </div>
             </>
@@ -397,7 +362,7 @@ function Sidebar({
       </div>
 
       <SidebarWorkspaceDialogs />
-      {sidebarOpen ? (
+      {sidebarOpen && !taskBoardOpen ? (
         <WorkspaceKanbanDrawer
           leftSidebarStyle={leftSidebarStyle}
           open={workspaceBoardRenderedOpen}

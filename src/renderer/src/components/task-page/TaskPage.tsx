@@ -1,4 +1,9 @@
-import React from 'react'
+import React, { Activity, useCallback, useState } from 'react'
+import { useAppStore } from '@/store'
+import { RailPage } from '@/components/rail-page/RailPage'
+import WorkspaceKanbanDrawer from '@/components/sidebar/workspace-board/surface/WorkspaceKanbanDrawer'
+import { useWorkspaceBoardEscape } from '@/components/sidebar/workspace-board/surface/useWorkspaceBoardPanel'
+import { TaskPageViews } from './ListBands'
 import { useTaskPageStoreBindings } from './use-task-page-store-bindings'
 import { useTaskPageRepoSelection } from './use-task-page-repo-selection'
 import { useTaskPageRuntimeHosts } from './use-task-page-runtime-hosts'
@@ -42,6 +47,39 @@ import { useTaskPageComposerActions } from './use-task-page-composer-actions'
 import { TaskPageSurface } from './Surface'
 
 export default function TaskPage(): React.JSX.Element {
+  const boardOpen = useAppStore((s) => s.taskWorkspaceBoardOpen)
+  return (
+    <>
+      <Activity mode={boardOpen ? 'hidden' : 'visible'}>
+        <ProviderTasks />
+      </Activity>
+      {boardOpen ? <TaskWorkspaceBoard /> : null}
+    </>
+  )
+}
+
+function TaskWorkspaceBoard(): React.JSX.Element {
+  const setOpen = useAppStore((s) => s.setTaskWorkspaceBoardOpen)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const close = useCallback(() => setOpen(false), [setOpen])
+  useWorkspaceBoardEscape(true, menuOpen, close)
+
+  return (
+    <RailPage data-task-page="">
+      <WorkspaceKanbanDrawer
+        navigation={<TaskPageViews boardOpen />}
+        open
+        statusBarVisible={false}
+        dragPreview={false}
+        preserveOpenForMenu={menuOpen}
+        onOpenChange={setOpen}
+        onMenuOpenChange={setMenuOpen}
+      />
+    </RailPage>
+  )
+}
+
+function ProviderTasks(): React.JSX.Element {
   const stage1 = useTaskPageStoreBindings()
   const stage2 = useTaskPageRepoSelection(stage1)
   const stage3 = useTaskPageRuntimeHosts(stage2)

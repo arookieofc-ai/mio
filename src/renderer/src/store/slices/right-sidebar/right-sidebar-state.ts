@@ -8,6 +8,7 @@ import {
   type RightSidebarExplorerView
 } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { activityBarSideStorageKey, buildBotsDockSideUpdate } from '@/app-shell/workspace-docking'
+import { PROJECTS_SECTION_GROUP_KEY } from '../../../../../shared/sidebar-list/sections/group-keys'
 import { defaultFileSearchState } from '../editor/search/file-search-state'
 
 export type RightSidebarState = {
@@ -16,8 +17,6 @@ export type RightSidebarState = {
   rightSidebarTab: ActiveRightSidebarTab
   rightSidebarExplorerView: RightSidebarExplorerView
   rightSidebarRouteRequestId: number
-  /** Whether the latest route asked Agents to focus its search box (keyboard activation of its tab). */
-  rightSidebarRouteFocusesVaultSearch: boolean
   /** Set to ask the Agent Session Search panel to widen to all computers and focus its box. */
   aiVaultSearchFocusRequested: boolean
   rightSidebarTabByWorktree: Record<string, ActiveRightSidebarTab>
@@ -38,7 +37,7 @@ export type RightSidebarState = {
   toggleRightSidebar: () => void
   setRightSidebarOpen: (open: boolean) => void
   setRightSidebarWidth: (width: number) => void
-  setRightSidebarTab: (tab: ActiveRightSidebarTab, options?: { focusVaultSearch?: boolean }) => void
+  setRightSidebarTab: (tab: ActiveRightSidebarTab) => void
   setRightSidebarExplorerView: (view: RightSidebarExplorerView) => void
   showRightSidebarFiles: () => void
   showRightSidebarSearch: (payload?: {
@@ -46,6 +45,7 @@ export type RightSidebarState = {
     includePattern?: string | null
   }) => void
   showAiVaultSearch: () => void
+  showSessionHistory: () => void
   clearAiVaultSearchFocusRequest: () => void
   setRightSidebarEffectiveTab: (tab: ActiveRightSidebarTab | null) => void
   setRightSidebarIsBotSurface: (isBotSurface: boolean) => void
@@ -58,14 +58,13 @@ export type RightSidebarState = {
   setAppRailBotsSide: (side: ActivityBarSide) => void
 }
 
-export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightSidebarState {
+export function createRightSidebarState(set: EditorSet, get: EditorGet): RightSidebarState {
   return {
     rightSidebarOpen: false,
     rightSidebarWidth: 280,
     rightSidebarTab: 'explorer',
     rightSidebarExplorerView: 'files',
     rightSidebarRouteRequestId: 0,
-    rightSidebarRouteFocusesVaultSearch: false,
     aiVaultSearchFocusRequested: false,
     rightSidebarTabByWorktree: {},
     rightSidebarExplorerViewByWorktree: {},
@@ -82,11 +81,10 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
     toggleRightSidebar: () => set((s) => ({ rightSidebarOpen: !s.rightSidebarOpen })),
     setRightSidebarOpen: (open) => set({ rightSidebarOpen: open }),
     setRightSidebarWidth: (width) => set({ rightSidebarWidth: width }),
-    setRightSidebarTab: (tab, options) =>
+    setRightSidebarTab: (tab) =>
       set((s) => ({
         rightSidebarTab: tab,
         rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
-        rightSidebarRouteFocusesVaultSearch: tab === 'vault' && options?.focusVaultSearch === true,
         ...(tab === 'explorer' ? { rightSidebarExplorerView: 'files' as const } : {})
       })),
     setRightSidebarExplorerView: (view) =>
@@ -166,14 +164,18 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
           }
         }
       }),
-    // Settings sends the user here; the panel owns scope, so this asks rather than writes.
-    showAiVaultSearch: () =>
-      set((s) => ({
-        rightSidebarOpen: true,
-        rightSidebarTab: 'vault' as const,
-        rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
-        aiVaultSearchFocusRequested: true
-      })),
+    showSessionHistory: () => {
+      const state = get()
+      state.setSidebarBody('history')
+      if (state.collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY)) {
+        state.toggleCollapsedGroup(PROJECTS_SECTION_GROUP_KEY)
+      }
+      state.setSidebarOpen(true)
+    },
+    showAiVaultSearch: () => {
+      get().showSessionHistory()
+      set({ aiVaultSearchFocusRequested: true })
+    },
     clearAiVaultSearchFocusRequest: () => set({ aiVaultSearchFocusRequested: false }),
     setRightSidebarEffectiveTab: (tab) =>
       set((s) => (s.rightSidebarEffectiveTab === tab ? {} : { rightSidebarEffectiveTab: tab })),

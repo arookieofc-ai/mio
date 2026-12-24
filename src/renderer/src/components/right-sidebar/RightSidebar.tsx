@@ -1,6 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ActivityBarSide } from '../../../../shared/ui-chrome/ui-chrome-types'
+import { activityBarItemId } from '@/app-shell/workspace-docking'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { RightSidebarToggle } from '@/app-shell/chrome/RightSidebarToggle'
 import { useAppStore } from '@/store/index'
 import { useShallow } from 'zustand/react/shallow'
@@ -73,12 +75,6 @@ function RightSidebarInner({
     isWebClient: isPairedWebClientWindow()
   })
   const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
-  const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
-  const routeRequestId = useAppStore((s) => s.rightSidebarRouteRequestId)
-  const routeFocusesVaultSearch = useAppStore((s) => s.rightSidebarRouteFocusesVaultSearch)
-  const settingsFocusRequested = useAppStore((s) => s.aiVaultSearchFocusRequested)
-  const lastRouteRequestId = useRef(routeRequestId)
-  const [focusVaultSearch, setFocusVaultSearch] = useState(false)
   const userRightSidebarWidth = useAppStore((s) => s.rightSidebarWidth)
   // `mio plugin shot --width` sizes the panel for one capture without touching the saved width.
   const captureWidth = usePluginViewCaptureStore((s) => s.panelWidth)
@@ -108,7 +104,7 @@ function RightSidebarInner({
     return () => setRightSidebarIsBotSurface(false)
   }, [isBotSurface, setRightSidebarIsBotSurface])
   const dockedLeftBots = useDockedLeftBotsRailEntry(vertical)
-  const { effectiveTab, selectActivityTab } = useRightSidebarTabRouting({
+  const { effectiveTab: activePanel, selectActivityTab } = useRightSidebarTabRouting({
     visibleItems: availableItems,
     activeFolderWorkspaceKey,
     pluginSystemEnabled,
@@ -117,6 +113,12 @@ function RightSidebarInner({
     isBotPage,
     toggleActiveTool: vertical
   })
+
+  const effectiveTab = activityBarItemId(activePanel)
+  const checksItem = availableItems.find((item) => item.id === 'checks' || item.id === 'pr-checks')
+  const selectTool: typeof selectActivityTab = (tab, fromKeyboard) => {
+    selectActivityTab(tab === effectiveTab ? activePanel : tab, fromKeyboard)
+  }
 
   const { order, botOrder, hidden, sideById } = useAppStore(
     useShallow((s) => ({
@@ -142,7 +144,12 @@ function RightSidebarInner({
   }, [panelDock, panelHost])
   const orderedItems = useMemo(
     () =>
-      arrangeActivityItems(availableItems, activityOrderForPage({ order, botOrder }, isBotPage)),
+      arrangeActivityItems(
+        availableItems.filter(
+          (item) => item.id !== 'vault' && activityBarItemId(item.id) === item.id
+        ),
+        activityOrderForPage({ order, botOrder }, isBotPage)
+      ),
     [availableItems, order, botOrder, isBotPage]
   )
   const visibleItems = useMemo(
@@ -154,44 +161,15 @@ function RightSidebarInner({
   )
   useEffect(() => cancelActivityBarFocusHandoff, [])
 
-  useEffect(() => {
-    if (lastRouteRequestId.current === routeRequestId) {
-      if (!rightSidebarOpen || creatingWorktree || effectiveTab !== 'vault') {
-        setFocusVaultSearch(false)
-      }
-      return
+  // Move an older profile's open history panel to Sessions once, retaining its saved scope.
+  useLayoutEffect(() => {
+    if (rightSidebarOpen && activePanel === 'vault') {
+      const state = useAppStore.getState()
+      state.setRightSidebarTab('explorer')
+      state.setRightSidebarOpen(false)
+      state.showSessionHistory()
     }
-    lastRouteRequestId.current = routeRequestId
-    setFocusVaultSearch(
-      routeFocusesVaultSearch &&
-        rightSidebarOpen &&
-        !creatingWorktree &&
-        rightSidebarTab === 'vault' &&
-        effectiveTab === 'vault' &&
-        !settingsFocusRequested
-    )
-  }, [
-    routeRequestId,
-    rightSidebarOpen,
-    rightSidebarTab,
-    effectiveTab,
-    creatingWorktree,
-    settingsFocusRequested,
-    routeFocusesVaultSearch
-  ])
-
-  useEffect(() => {
-    if (!focusVaultSearch) {
-      return
-    }
-    const cancel = (): void => setFocusVaultSearch(false)
-    document.addEventListener('pointerdown', cancel, true)
-    document.addEventListener('keydown', cancel, true)
-    return () => {
-      document.removeEventListener('pointerdown', cancel, true)
-      document.removeEventListener('keydown', cancel, true)
-    }
-  }, [focusVaultSearch])
+  }, [rightSidebarOpen, activePanel])
 
   const rightInAppRail = rightRailDock !== undefined
   const leftItems = visibleItems.filter(
@@ -246,6 +224,7 @@ function RightSidebarInner({
     [containerRef, side]
   )
 
+  const activeToolTitle = orderedItems.find((item) => item.id === effectiveTab)?.title ?? ''
   const panelContent = rightSidebarOpen ? (
     <div className="flex flex-col flex-1 min-h-0 overflow-hidden scrollbar-sleek-parent">
       {creatingWorktree ? (
@@ -258,11 +237,36 @@ function RightSidebarInner({
       ) : (
         // Keep panels mounted across worktree switches; remounts caused Windows IPC storms and multi-second freezes.
         <RightSidebarGutterResizeProvider value={gutterResize}>
+          {effectiveTab === 'source-control' && checksItem ? (
+            <div className="shrink-0 border-b border-sidebar-border p-2">
+              <SegmentedControl
+                ariaLabel={activeToolTitle}
+                layout="grid"
+                size="xs"
+                value={activePanel}
+                onValueChange={(tab) => {
+                  if (tab !== activePanel) {
+                    selectActivityTab(tab, false)
+                  }
+                }}
+                options={[
+                  {
+                    value: 'source-control',
+                    label: t('auto.components.editor.EditorViewToggle.4837f3f578', 'Changes'),
+                    title: t('auto.components.right.sidebar.index.0314901467', 'Source Control')
+                  },
+                  {
+                    value: checksItem.id,
+                    label: checksItem.title,
+                    title: checksItem.shortcut || undefined
+                  }
+                ]}
+              />
+            </div>
+          ) : null}
           <RightSidebarPanelContent
-            effectiveTab={effectiveTab}
+            effectiveTab={activePanel}
             rightSidebarOpen={rightSidebarOpen}
-            focusVaultSearch={focusVaultSearch}
-            onVaultSearchFocusHandled={() => setFocusVaultSearch(false)}
           />
         </RightSidebarGutterResizeProvider>
       )}
@@ -311,7 +315,7 @@ function RightSidebarInner({
             checksStatus={checksStatus}
             inAppRail={inAppRail}
             dockedBots={railSide === 'left' ? dockedLeftBots : undefined}
-            onSelect={selectActivityTab}
+            onSelect={selectTool}
             onUseTop={() => setActivityBarPosition('top')}
             onMoveItem={handleMoveItem}
           />,
@@ -346,7 +350,7 @@ function RightSidebarInner({
             topActivityStripRef={topActivityStripRef}
             topActivityLayout={topActivityLayout}
             effectiveTab={effectiveTab}
-            onSelectTab={selectActivityTab}
+            onSelectTab={selectTool}
             checksStatus={checksStatus}
             closeButton={closeButton}
             activityBarPosition={activityBarPosition}
@@ -364,7 +368,7 @@ function RightSidebarInner({
             )}
           >
             <span className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-wider text-foreground">
-              {orderedItems.find((item) => item.id === effectiveTab)?.title ?? ''}
+              {activeToolTitle}
             </span>
           </div>
         )}

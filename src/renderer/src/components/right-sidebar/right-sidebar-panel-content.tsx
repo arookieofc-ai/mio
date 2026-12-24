@@ -13,7 +13,6 @@ const SourceControl = lazy(() => import('./source-control/panel/SourceControl'))
 const ChecksPanel = lazy(() => import('./checks-panel/ChecksPanel'))
 const PortsPanel = lazy(() => import('./ports/PortsPanel'))
 const DebugSidebarPanel = lazy(() => import('./debug/DebugSidebarPanel'))
-const AiVaultSidebarPanel = lazy(() => import('./ai-vault/panel/AiVaultSidebarPanel'))
 const FolderWorkspaceWorktreesPanel = lazy(
   () => import('./folder-workspaces/FolderWorkspaceWorktreesPanel')
 )
@@ -28,15 +27,11 @@ const BotChatsPanel = lazy(() => import('../bots/BotChatsPanel'))
 type RightSidebarPanelContentProps = {
   effectiveTab: ActiveRightSidebarTab
   rightSidebarOpen: boolean
-  focusVaultSearch: boolean
-  onVaultSearchFocusHandled: () => void
 }
 
 export function RightSidebarPanelContent({
   effectiveTab,
-  rightSidebarOpen,
-  focusVaultSearch,
-  onVaultSearchFocusHandled
+  rightSidebarOpen
 }: RightSidebarPanelContentProps): React.JSX.Element {
   const isFolderWorkspace = useAppStore(
     (state) => state.activeWorkspaceKey?.startsWith('folder:') ?? false
@@ -60,12 +55,6 @@ export function RightSidebarPanelContent({
           <PortsPanel isVisible={rightSidebarOpen && effectiveTab === 'ports'} />
         )}
         {effectiveTab === 'debug' && <DebugSidebarPanel />}
-        {effectiveTab === 'vault' && (
-          <AiVaultSidebarPanel
-            focusSearch={focusVaultSearch}
-            onFocusSearchHandled={onVaultSearchFocusHandled}
-          />
-        )}
         {effectiveTab === 'workspaces' && <FolderWorkspaceWorktreesPanel />}
         {effectiveTab === 'pr-checks' && (
           <FolderWorkspacePrChecksPanel

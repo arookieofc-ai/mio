@@ -8,7 +8,11 @@ import { AppRailPopupSide } from './app-rail-popup-side'
 import { renderRailEntryIcon, type RailEntry } from './app-rail-entry-icons'
 import { nextAppRailFocusIndex } from './app-rail-roving-focus'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
-import { selectBotsRailPanel, WORKSPACE_LIST_REGION_ID } from './app-rail-layout'
+import {
+  selectBotsRailPanel,
+  selectWorkflowPage,
+  WORKSPACE_LIST_REGION_ID
+} from './app-rail-layout'
 import { selectChatRailPanel } from '@/app-shell/sidebar-chat-dock'
 import { selectBotsDockedLeft } from '@/app-shell/workspace-docking'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
@@ -73,12 +77,11 @@ export function AppRail({
   const listShowsBots = useAppStore(selectBotsRailPanel)
   const listShowsChat = useAppStore(selectChatRailPanel)
   const botsActive = useAppStore((s) => s.activeView === 'terminal' && selectBotsRailPanel(s))
-  const chatActive = useAppStore(selectChatRailPanel)
-  const workbenchActive = useAppStore((s) => s.activeView === 'workbench')
+  const workbenchActive = useAppStore(selectWorkflowPage)
   const currentPage = useAppStore(selectCurrentRailDestination)
   const currentDestination: RailEntry | null = workbenchActive
     ? 'workbench'
-    : chatActive
+    : listShowsChat
       ? 'chat'
       : botsActive
         ? 'bots'
@@ -398,8 +401,6 @@ export function AppRail({
                   label: destinationLabel(id),
                   icon: renderRailEntryIcon(id, 14),
                   current: destinationActive(id),
-                  // Automations focuses its own title when opened.
-                  ownsFocusOnOpen: id === 'automations',
                   onSelect: () => activateEntry(id)
                 }))}
               />

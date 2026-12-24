@@ -11,12 +11,14 @@ import { useTranslate } from '@/i18n/use-translate'
 
 type WorkspaceKanbanDrawerHeaderProps = WorkspaceKanbanSettings &
   WorkspaceBoardSearchControl & {
+    navigation?: React.ReactNode
     selectedCount: number
     onClearQuery: () => void
     onFilterMenuOpenChange: (open: boolean) => void
   }
 
 export default function WorkspaceKanbanDrawerHeader({
+  navigation,
   selectedCount,
   query,
   isFiltering,
@@ -38,18 +40,22 @@ export default function WorkspaceKanbanDrawerHeader({
   onClose
 }: WorkspaceKanbanDrawerHeaderProps): React.JSX.Element {
   const t = useTranslate()
+  const Title = navigation ? 'div' : SheetTitle
+  const Description = navigation ? 'p' : SheetDescription
   return (
     <>
       <SheetHeader className="border-b border-worktree-sidebar-border px-4 py-3 pr-32">
         {/* SheetTitle renders the aria-labelledby h2; the input must be its sibling for valid markup. */}
         <div className="flex items-center gap-2">
-          <SheetTitle className="flex shrink-0 items-center gap-2 text-sm">
-            <span>
-              {t(
-                'auto.components.sidebar.WorkspaceKanbanDrawerHeader.c6a77ab0f4',
-                'Workspace board'
-              )}
-            </span>
+          <Title className="flex shrink-0 items-center gap-2 text-sm">
+            {navigation ?? (
+              <span>
+                {t(
+                  'auto.components.sidebar.WorkspaceKanbanDrawerHeader.c6a77ab0f4',
+                  'Workspace board'
+                )}
+              </span>
+            )}
             {selectedCount > 1 ? (
               <span className="rounded-full bg-worktree-sidebar-accent px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                 {t(
@@ -59,7 +65,7 @@ export default function WorkspaceKanbanDrawerHeader({
                 )}
               </span>
             ) : null}
-          </SheetTitle>
+          </Title>
           <WorkspaceKanbanSearchField
             query={query}
             isFiltering={isFiltering}
@@ -71,12 +77,12 @@ export default function WorkspaceKanbanDrawerHeader({
             onClose={onClose}
           />
         </div>
-        <SheetDescription className="sr-only">
+        <Description className="sr-only">
           {t(
             'auto.components.sidebar.WorkspaceKanbanDrawerHeader.e1a34450fc',
             'Organize workspaces by status and open workspace cards.'
           )}
-        </SheetDescription>
+        </Description>
       </SheetHeader>
 
       <div className="absolute right-3 top-2.5 flex items-center gap-1">

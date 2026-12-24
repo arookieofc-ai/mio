@@ -27,6 +27,7 @@ import {
   TopActivityOverflowMenu,
   type ActivityBarItem
 } from './activity-bar-buttons'
+import { activityItemStatus } from './activity-bar-item-names'
 import { SortableActivityButton } from './sortable-activity-button'
 import { ActivityBarPositionMenuHost } from './lazy-activity-bar-position-menu'
 import { useActivityBarContextPlugin } from './use-activity-bar-context-plugin'
@@ -180,7 +181,7 @@ export function RightSidebarSideActivityBar({
             inAppRail={inAppRail}
             active={effectiveTab === item.id}
             onClick={(fromKeyboard) => onSelect(item.id, fromKeyboard)}
-            statusIndicator={item.id === 'checks' ? checksStatus : null}
+            statusIndicator={activityItemStatus(item, checksStatus)}
           />
         ))}
       </SortableContext>

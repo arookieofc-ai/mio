@@ -3,7 +3,6 @@ import { useAppStore } from '@/store/index'
 import type { Translate } from '@/i18n/use-translate'
 import {
   shouldShowArtifactsButton,
-  shouldShowAutomationsButton,
   shouldShowMobileButton,
   shouldShowSkillsButton
 } from '@/components/sidebar/chrome/SidebarNav'
@@ -21,7 +20,6 @@ const DESTINATION_VISIBLE: Record<
 > = {
   tasks: (settings) => settings?.showTasksButton !== false,
   architecture: (settings) => settings?.showArchitectureButton !== false,
-  automations: shouldShowAutomationsButton,
   artifacts: shouldShowArtifactsButton,
   skills: shouldShowSkillsButton,
   plugins: shouldShowPluginsRailPage,
@@ -33,7 +31,6 @@ const DESTINATION_SETTING: Record<
   AppRailDestinationId,
   | 'showTasksButton'
   | 'showArchitectureButton'
-  | 'showAutomationsButton'
   | 'showArtifactsButton'
   | 'showSkillsButton'
   | 'showPluginsButton'
@@ -41,7 +38,6 @@ const DESTINATION_SETTING: Record<
 > = {
   tasks: 'showTasksButton',
   architecture: 'showArchitectureButton',
-  automations: 'showAutomationsButton',
   artifacts: 'showArtifactsButton',
   skills: 'showSkillsButton',
   plugins: 'showPluginsButton',
@@ -56,7 +52,6 @@ export function setRailDestinationShown(id: AppRailDestinationId, shown: boolean
 const DESTINATION_OPEN: Record<AppRailDestinationId, (state: AppState) => void> = {
   tasks: (state) => state.openTaskPage(),
   architecture: (state) => state.openArchitecturePage(),
-  automations: (state) => state.openAutomationsPage(),
   artifacts: (state) => state.openArtifactsPage(),
   skills: (state) => state.openSkillsPage(),
   plugins: (state) => state.openPluginsPage(),
@@ -83,8 +78,6 @@ export function getRailEntryLabel(id: RailEntry, t: Translate): string {
       return t('bots.section.title', 'Bots')
     case 'tasks':
       return t('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')
-    case 'automations':
-      return t('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations')
     case 'artifacts':
       return t('auto.components.sidebar.SidebarNav.artifacts', 'Artifacts')
     case 'skills':

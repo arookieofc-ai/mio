@@ -1,14 +1,5 @@
 import React from 'react'
-import {
-  BookOpen,
-  CalendarClock,
-  EyeOff,
-  Files,
-  Network,
-  Search,
-  Smartphone,
-  Workflow
-} from 'lucide-react'
+import { BookOpen, EyeOff, Files, Network, Search, Smartphone, Workflow } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
@@ -32,12 +23,6 @@ export function shouldShowMobileButton(
   return settings?.showMobileButton !== false
 }
 
-export function shouldShowAutomationsButton(
-  settings: Partial<Pick<GlobalSettings, 'showAutomationsButton'>> | null | undefined
-): boolean {
-  return settings?.showAutomationsButton !== false
-}
-
 export function shouldShowArtifactsButton(
   settings: Partial<Pick<GlobalSettings, 'showArtifactsButton'>> | null | undefined
 ): boolean {
@@ -50,15 +35,6 @@ export function shouldShowSkillsButton(
   return settings?.showSkillsButton === true
 }
 
-export function shouldShowAgentDashboardButton(
-  settings: Partial<Pick<GlobalSettings, 'experimentalAgentDashboardPopout'>> | null | undefined
-): boolean {
-  return settings?.experimentalAgentDashboardPopout === true
-}
-
-const AgentDashboardSidebarEntry = lazyWithRetry(
-  () => import('../../dashboard/sidebar/AgentDashboardSidebarEntry')
-)
 const LazySidebarTaskNavButton = lazyWithRetry(
   () =>
     import('./SidebarTaskNavButton').then((module) => ({
@@ -82,7 +58,6 @@ const SidebarNav = React.memo(function SidebarNav({
   // Subscribe across this memo boundary; translate still handles pseudo-localization.
   useTranslation()
   const worktreePaletteShortcutCombos = useShortcutKeyComboDetails('worktree.palette')
-  const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
   const openWorkbenchPage = useAppStore((s) => s.openWorkbenchPage)
   const openArchitecture = useAppStore((s) => s.openArchitecturePage)
   const showArchitecture = useAppStore((s) => s.settings?.showArchitectureButton !== false)
@@ -92,22 +67,15 @@ const SidebarNav = React.memo(function SidebarNav({
   const openModal = useAppStore((s) => s.openModal)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const activeView = useAppStore((s) => s.activeView)
-  const showAgentDashboardButton = useAppStore((s) => shouldShowAgentDashboardButton(s.settings))
-  const showAutomationsButton = useAppStore((s) => shouldShowAutomationsButton(s.settings))
   const showMobileButton = useAppStore((s) => shouldShowMobileButton(s.settings))
   const showArtifactsButton = useAppStore((s) => shouldShowArtifactsButton(s.settings))
   const showSkillsButton = useAppStore((s) => shouldShowSkillsButton(s.settings))
-  const automationsActive = activeView === 'automations'
-  // With the experimental rail on, Tasks, Automations, Artifacts, Skills and Mio Mobile live on the rail instead.
   const appRailVisible = useAppStore(selectAppRailVisible)
   const mobileActive = activeView === 'mobile'
   const artifactsActive = activeView === 'artifacts'
   const skillsActive = activeView === 'skills'
   // The badge's paired-device lookup runs only while the list shows the Mobile row.
   const mobileOnboardingBadge = useMobileSidebarOnboardingBadge(showMobileButton && !appRailVisible)
-  const hideAutomationsButton = React.useCallback(() => {
-    void updateSettings({ showAutomationsButton: false })
-  }, [updateSettings])
   const hideMobileButton = React.useCallback(() => {
     void updateSettings({ showMobileButton: false })
   }, [updateSettings])
@@ -252,40 +220,6 @@ const SidebarNav = React.memo(function SidebarNav({
           </ContextMenuTrigger>
           <HideSidebarMenu onHide={hideSkillsButton} />
         </ContextMenu>
-      ) : null}
-      {showAutomationsButton && !appRailVisible ? (
-        <ContextMenu>
-          <ContextMenuTrigger asChild>
-            <button
-              type="button"
-              onClick={openAutomationsPage}
-              aria-current={automationsActive ? 'page' : undefined}
-              className={cn(
-                `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight transition-colors ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
-                automationsActive
-                  ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
-                  : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
-              )}
-            >
-              <CalendarClock
-                className={cn(
-                  'size-4 shrink-0',
-                  !automationsActive && SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME
-                )}
-                strokeWidth={automationsActive ? 2.25 : 1.75}
-              />
-              <span className="flex-1">
-                {t('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations')}
-              </span>
-            </button>
-          </ContextMenuTrigger>
-          <HideSidebarMenu onHide={hideAutomationsButton} />
-        </ContextMenu>
-      ) : null}
-      {showAgentDashboardButton ? (
-        <React.Suspense fallback={null}>
-          <AgentDashboardSidebarEntry />
-        </React.Suspense>
       ) : null}
       {showMobileButton && !appRailVisible ? (
         <ContextMenu>

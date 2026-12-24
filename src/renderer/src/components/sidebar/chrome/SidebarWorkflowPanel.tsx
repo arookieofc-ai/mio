@@ -1,5 +1,13 @@
 import { useCallback } from 'react'
-import { BookOpen, ChevronLeft, Ellipsis, Plus, RefreshCw, ShieldCheck } from 'lucide-react'
+import {
+  BookOpen,
+  CalendarClock,
+  ChevronLeft,
+  Ellipsis,
+  Plus,
+  RefreshCw,
+  ShieldCheck
+} from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { useActiveRepo } from '@/store/repos/use-repository-catalog'
@@ -12,6 +20,8 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { HideSidebarMenu } from './sidebar-nav-controls'
 import { toast } from 'sonner'
 import { errorMessage } from '../../../../../shared/errors/error-message'
 import { SidebarWorkflowList } from './SidebarWorkflowList'
@@ -153,6 +163,11 @@ export function SidebarWorkflowPanel({
   backRef: React.Ref<HTMLButtonElement>
 }): React.JSX.Element {
   const t = useTranslate()
+  const automationsActive = useAppStore((s) => s.activeView === 'automations')
+  const showAutomations = useAppStore((s) => s.settings?.showAutomationsButton !== false)
+  const updateSettings = useAppStore((s) => s.updateSettings)
+  const openAutomations = useAppStore((s) => s.openAutomationsPage)
+  const openWorkbench = useAppStore((s) => s.openWorkbenchPage)
   const projectsLabel = t('dashboard.sidebar.projects', 'Projects')
   return (
     <SidebarContentViewport>
@@ -176,7 +191,39 @@ export function SidebarWorkflowPanel({
         <h2 className="min-w-0 flex-1 truncate px-2 text-[13px] font-medium text-worktree-sidebar-foreground">
           {t('auto.components.sidebar.SidebarNav.workflow', 'Workflow')}
         </h2>
-        <SidebarWorkflowActions />
+      </div>
+      <div className="flex flex-col gap-0.5 px-2">
+        {showAutomations || automationsActive ? (
+          <ContextMenu>
+            <ContextMenuTrigger asChild>
+              <Button
+                variant={automationsActive ? 'secondary' : 'ghost'}
+                size="sm"
+                className="justify-start"
+                aria-current={automationsActive ? 'page' : undefined}
+                onClick={automationsActive ? undefined : openAutomations}
+              >
+                <CalendarClock className="size-3.5" />
+                {t('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations')}
+              </Button>
+            </ContextMenuTrigger>
+            <HideSidebarMenu onHide={() => void updateSettings({ showAutomationsButton: false })} />
+          </ContextMenu>
+        ) : null}
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-w-0 flex-1 justify-start"
+            aria-current={!automationsActive ? 'page' : undefined}
+            onClick={automationsActive ? openWorkbench : undefined}
+          >
+            <span className="truncate">
+              {t('auto.components.workbench.flow.emptyHeading', 'Custom Workflows')}
+            </span>
+          </Button>
+          <SidebarWorkflowActions />
+        </div>
       </div>
       <SidebarWorkflowList />
     </SidebarContentViewport>

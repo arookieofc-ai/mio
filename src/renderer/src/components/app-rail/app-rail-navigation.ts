@@ -4,7 +4,11 @@ import { useAppStore } from '@/store/index'
 import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
 import { isLiveEntry, isViewEntry } from '@/store/slices/ui/workspace-navigation-history'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
-import { selectBotsRailPanel, selectRailPageHidesWorkspaceList } from './app-rail-layout'
+import {
+  selectBotsRailPanel,
+  selectRailPageHidesWorkspaceList,
+  selectWorkflowPage
+} from './app-rail-layout'
 import { selectChatRailPanel, selectWorkspaceChatDock } from '@/app-shell/sidebar-chat-dock'
 
 type PageCloseActions = Pick<
@@ -223,7 +227,7 @@ export function activateBotsRailItem(store: RailNavigationStore): void {
 
 export function activateWorkbenchRailItem(store: RailNavigationStore): void {
   const state = store.getState()
-  if (state.activeView === 'workbench') {
+  if (selectWorkflowPage(state)) {
     state.toggleSidebar()
     return
   }
@@ -254,7 +258,7 @@ export function showWorkspaceListThen(store: RailNavigationStore, action?: () =>
 /** Workspace shortcuts must not act on rows hidden by another rail destination. */
 export function listHiddenByRailPage(state = useAppStore.getState()): boolean {
   return (
-    state.activeView === 'workbench' ||
+    selectWorkflowPage(state) ||
     selectRailPageHidesWorkspaceList(state) ||
     selectBotsRailPanel(state) ||
     selectChatRailPanel(state)

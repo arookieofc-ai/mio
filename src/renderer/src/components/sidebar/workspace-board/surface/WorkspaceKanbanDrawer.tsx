@@ -5,6 +5,7 @@ import { useWorkspaceKanbanDrawerLingering } from './use-workspace-kanban-drawer
 const WorkspaceKanbanDrawerContent = lazy(() => import('./WorkspaceKanbanDrawerContent'))
 
 export type WorkspaceKanbanDrawerProps = {
+  navigation?: React.ReactNode
   leftSidebarStyle?: React.CSSProperties
   open: boolean
   statusBarVisible: boolean

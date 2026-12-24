@@ -5,7 +5,11 @@ import type {
   ActivityBarSideById
 } from '../../../shared/ui-chrome/ui-chrome-types'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
-import { selectAppRailVisible, selectBotsRailPanel } from '@/components/app-rail/app-rail-layout'
+import {
+  selectAppRailVisible,
+  selectBotsRailPanel,
+  selectWorkflowPage
+} from '@/components/app-rail/app-rail-layout'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { selectChatRailPanel } from './sidebar-chat-dock'
 import type { AppState } from '@/store/types'
@@ -41,10 +45,14 @@ export function selectBotsDockedLeft(
   )
 }
 
+export function activityBarItemId<T extends string>(tab: T): T | 'source-control' {
+  return tab === 'checks' || tab === 'pr-checks' ? 'source-control' : tab
+}
+
 /** Bot pages store shared-tab sides (e.g. Files) separately so workspace Explorer stays independent. */
 export function activityBarSideStorageKey(itemId: string, isBotSurface: boolean): string {
   if (!isBotSurface || BOT_PAGE_TAB_IDS.has(itemId)) {
-    return itemId
+    return activityBarItemId(itemId)
   }
   return `${BOT_PAGE_SIDE_KEY_PREFIX}${itemId}`
 }
@@ -108,7 +116,7 @@ export function selectWorkspaceSidebarSide(
   return selectBotsDockedLeft(state) &&
     selectBotsRailPanel(state) &&
     !selectChatRailPanel(state) &&
-    state.activeView !== 'workbench'
+    !selectWorkflowPage(state)
     ? 'left'
     : WORKSPACE_SIDEBAR_SIDE
 }

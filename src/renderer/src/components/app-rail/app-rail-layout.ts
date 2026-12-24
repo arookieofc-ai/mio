@@ -29,7 +29,6 @@ export function selectBotsRailPanel(
 export const APP_RAIL_DESTINATION_IDS = [
   'architecture',
   'tasks',
-  'automations',
   'artifacts',
   'skills',
   'plugins',
@@ -38,6 +37,10 @@ export const APP_RAIL_DESTINATION_IDS = [
 export type AppRailDestinationId = (typeof APP_RAIL_DESTINATION_IDS)[number]
 
 type AppRailPageState = AppRailSettingsState & Pick<UISlice, 'activeView'>
+
+export function selectWorkflowPage(state: Pick<UISlice, 'activeView'>): boolean {
+  return state.activeView === 'workbench' || state.activeView === 'automations'
+}
 
 /** A rail destination is open with the rail on: the page fills the width and the workspace list body collapses. */
 export function selectRailPageHidesWorkspaceList(state: AppRailPageState): boolean {
