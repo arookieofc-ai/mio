@@ -211,17 +211,27 @@ export abstract class MioRuntimeWithActivateManagedWorktree extends MioRuntimeWi
     return recordCreatedWorktreeLineageState(this.store, worktree, lineageResolution)
   }
 
-  protected pasteStartupDraftWhenReady(handle: string, draft: WorktreeStartupDraftPaste): void {
+  protected pasteStartupDraftWhenReady(
+    handle: string,
+    draft: WorktreeStartupDraftPaste,
+    onNotPasted?: () => void
+  ): void {
     pasteStartupDraftInCustody(
       {
         readiness: this.getWorktreeStartupReadinessHost(),
         waiters: this.terminalWaiters,
         readPty: (ptyId) => this.ptysById.get(ptyId),
         lifecycleSignal: (ptyId) => this.getPtyLifecycleSignal(ptyId),
-        isStopRequested: (ptyId) => this.isPtyStopRequested(ptyId)
+        isStopRequested: (ptyId) => this.isPtyStopRequested(ptyId),
+        readForeground: (ptyId, agent) =>
+          this.ptysById.get(ptyId)?.connectionId
+            ? this.readCommandMarkForeground(ptyId, agent)
+            : this.readLaunchedAgentForeground(ptyId, agent),
+        assertRewrittenAllowed: (text) => this.assertRewrittenTerminalTextAllowed(text)
       },
       handle,
-      draft
+      draft,
+      onNotPasted
     )
   }
 
@@ -274,6 +284,10 @@ export abstract class MioRuntimeWithActivateManagedWorktree extends MioRuntimeWi
   ): Promise<boolean> {
     const host = this.getWorktreeStartupReadinessHost()
     return deliverStartupFollowupPrompt(this, host, handle, followup, options)
+  }
+
+  deliverStartupDraft(handle: string, draft: WorktreeStartupDraftPaste): void {
+    this.pasteStartupDraftWhenReady(handle, draft)
   }
 
   async provisionManagedWorktreeTerminals(
