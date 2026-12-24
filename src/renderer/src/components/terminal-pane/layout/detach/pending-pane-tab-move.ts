@@ -23,7 +23,7 @@ export function holdPaneTabMove(
   tabId: string,
   leafId: string,
   livePtyId: string | null | undefined
-): ((outcome?: 'unconfirmed') => void) | null {
+): ((outcome?: 'unconfirmed' | 'refused') => void) | null {
   if (movingLeaves.has(leafId)) {
     return null
   }
@@ -77,13 +77,22 @@ export function waitForMovedPane(args: {
   if (!ptyId) {
     return Promise.resolve(null)
   }
+  const hostOf = (tabId: string) =>
+    useAppStore
+      .getState()
+      .unifiedTabsByWorktree[worktreeId]?.find(
+        (tab) => tab.contentType === 'terminal' && tab.entityId === tabId
+      )?.executionHostId
+  const sourceHost = hostOf(sourceTabId)
   const find = () => {
     const state = useAppStore.getState()
     return state.tabsByWorktree[worktreeId]?.find(
       ({ id }) =>
         id !== sourceTabId &&
         (!targetTabId || id === targetTabId) &&
-        state.terminalLayoutsByTabId[id]?.ptyIdsByLeafId?.[leafId] === ptyId
+        state.terminalLayoutsByTabId[id]?.ptyIdsByLeafId?.[leafId] === ptyId &&
+        // A binding of the same terminal on another host is a different pane, not this move.
+        hostOf(id) === sourceHost
     )
   }
   const arrived = find()

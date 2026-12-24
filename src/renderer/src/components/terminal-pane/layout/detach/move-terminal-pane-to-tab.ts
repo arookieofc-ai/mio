@@ -84,7 +84,8 @@ export function moveTerminalPaneToTab(args: {
       follow()
       return
     }
-    release()
+    // The pane stays in this tab, so its pending draft must not follow it later.
+    release('refused')
     forget()
     args.preview.restore()
     toast.error(translate('terminal.paneMove.toTabFailed', "Couldn't move the pane into this tab."))

@@ -132,7 +132,8 @@ export async function detachTerminalPaneToTab(
     result = await moveLeafToNewTab(args, leafId)
     return result === 'unconfirmed' ? null : result
   } finally {
-    release(result === 'unconfirmed' ? result : undefined)
+    // A failed request leaves the pane in place; only a known frame wait stays pending.
+    release(result === 'unconfirmed' ? result : result ? undefined : 'refused')
   }
 }
 
