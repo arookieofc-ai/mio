@@ -16,7 +16,6 @@ import {
   writeStoredSettings,
   type WebSettingsApi
 } from './web-preferences-store'
-import { writeLocalPortableSettings } from './web-portable-settings'
 import { applyWebOrcaImport, inspectWebOrcaImport } from './web-orca-import-api'
 
 import {
@@ -122,23 +121,16 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
           preserveAutoRenameBranchFromWorkUpdate: 'autoRenameBranchFromWork' in sanitizedUpdates
         })
         writeStoredSettings(next)
-        if (isTauriNativeHost()) {
-          // The desktop's settings.json decides these; a local copy would drift from the file.
-          const portable = await writeLocalPortableSettings(
-            runtimeEnvironment?.id,
-            localUpdates
-          ).catch(() => null)
-          if (portable) {
-            writeStoredSettings(mergeSettings(getStoredSettings(), portable.settings))
-          }
-        }
         if ('minimizeToTrayOnClose' in sanitizedUpdates) {
           void syncTauriMinimizeToTray(sanitizedUpdates.minimizeToTrayOnClose === true)
         }
-        return settingsForActiveVisibilityOwner(await syncRuntimeBackedSettings(sanitizedUpdates))
+        return settingsForActiveVisibilityOwner(
+          await syncRuntimeBackedSettings(sanitizedUpdates, localUpdates)
+        )
       },
       getFileStatus: async (args) => {
-        if (!isTauriNativeHost() || !getLocalProxyRuntimeEnvironmentId()) {
+        const owner = requireActiveEnvironmentOrNull()?.id
+        if (!isTauriLocalRuntimeEnvironmentId(owner)) {
           return null
         }
         const result = await callLocalSettingsRpc<SettingsFileStatus | null>(
@@ -146,12 +138,19 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
           args,
           15_000
         )
-        return result
+        return requireActiveEnvironmentOrNull()?.id === owner ? result : null
       },
-      onFileStatusChanged: (callback) =>
-        isTauriNativeHost() && getLocalProxyRuntimeEnvironmentId()
-          ? onSettingsFileChanged(callback)
-          : noopUnsubscribe,
+      onFileStatusChanged: (callback) => {
+        const owner = requireActiveEnvironmentOrNull()?.id
+        if (!isTauriLocalRuntimeEnvironmentId(owner)) {
+          return noopUnsubscribe
+        }
+        return onSettingsFileChanged((status) => {
+          if (requireActiveEnvironmentOrNull()?.id === owner) {
+            callback(status)
+          }
+        })
+      },
       setActiveRuntimeEnvironmentPreference: async ({ environmentId }) => {
         const requestedEnvironmentId = environmentId?.trim() || null
         const resolvedId = requestedEnvironmentId

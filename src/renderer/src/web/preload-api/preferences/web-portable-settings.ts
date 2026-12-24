@@ -9,39 +9,23 @@ export type PortableSettingsResult = {
   settingsFileState: SettingsFileState | undefined
 }
 
-export async function readLocalPortableSettings(
-  environmentId: string
+export async function localPortableSettings(
+  environmentId: string,
+  updates?: Partial<GlobalSettings>
 ): Promise<PortableSettingsResult | null> {
   if (!isTauriLocalRuntimeEnvironmentId(environmentId)) {
     return null
   }
   try {
     return unwrapRuntimeRpcResult(
-      await callEnvironmentEnvelope<PortableSettingsResult>(
+      await callEnvironmentEnvelope<PortableSettingsResult | null>(
         environmentId,
-        'settings.getPortable',
-        undefined,
+        updates ? 'settings.updatePortable' : 'settings.getPortable',
+        updates ? { updates } : undefined,
         15_000
       )
     )
   } catch {
     return null
   }
-}
-
-export async function writeLocalPortableSettings(
-  environmentId: string | undefined,
-  updates: Partial<GlobalSettings>
-): Promise<PortableSettingsResult | null> {
-  if (!environmentId || !isTauriLocalRuntimeEnvironmentId(environmentId)) {
-    return null
-  }
-  return unwrapRuntimeRpcResult(
-    await callEnvironmentEnvelope<PortableSettingsResult>(
-      environmentId,
-      'settings.updatePortable',
-      { updates },
-      15_000
-    )
-  )
 }

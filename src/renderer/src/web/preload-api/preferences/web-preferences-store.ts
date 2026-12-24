@@ -28,7 +28,7 @@ import {
 import { zcodePlanSiteOwner, settingsForZcodePlanSiteOwner } from './web-zcode-plan-site'
 import * as cardPreferences from '../workspaces/web-worktree-card-style-sync'
 import { SETTINGS_STORAGE_KEY, UI_STORAGE_KEY, readJson, writeJson } from '../web-storage'
-import { readLocalPortableSettings } from './web-portable-settings'
+import { localPortableSettings } from './web-portable-settings'
 
 export type WebSettingsApi = NonNullable<PreloadApi['settings']>
 type SettingsResult = { settings: Partial<GlobalSettings> }
@@ -127,12 +127,13 @@ export async function getRuntimeBackedStoredSettings(): Promise<GlobalSettings> 
     // A reply after the host changed still merges; publish keeps consent to the pairing that answered.
     const result = await callRuntimeResult<SettingsResult>('settings.get', undefined, 15_000)
     // This window's portable preferences still live in its localStorage; this desktop's file owns them.
-    const portable = await readLocalPortableSettings(requestedEnvironment.id)
+    const localFile = await localPortableSettings(requestedEnvironment.id)
+    const currentEnvironment = requireActiveEnvironmentOrNull()
+    const portable = currentEnvironment?.id === requestedEnvironment.id ? localFile : null
     const runtimeSettings = {
       ...followHostVoiceSettings(local, result.settings),
       ...portable?.settings
     }
-    const currentEnvironment = requireActiveEnvironmentOrNull()
     if (currentEnvironment?.id === requestedEnvironment.id) {
       const visibilityDefaults = normalizeWorktreeVisibilityDefaults(
         result.settings.worktreeVisibilityDefaults
@@ -211,10 +212,15 @@ export function settingsForActiveVisibilityOwner(settings: GlobalSettings): Glob
 }
 
 export async function syncRuntimeBackedSettings(
-  updates: Partial<GlobalSettings>
+  updates: Partial<GlobalSettings>,
+  localUpdates: Partial<GlobalSettings>
 ): Promise<GlobalSettings> {
   const requestedEnvironment = requireActiveEnvironmentOrNull()
   if (requestedEnvironment) {
+    const portable = await localPortableSettings(requestedEnvironment.id, localUpdates)
+    if (portable && requireActiveEnvironmentOrNull()?.id === requestedEnvironment.id) {
+      settleRuntimeSettings(portable.settings)
+    }
     const runtimeUpdates: Partial<GlobalSettings> = {}
     const visibilityDefaults = normalizeWorktreeVisibilityDefaults(
       updates.worktreeVisibilityDefaults
@@ -242,17 +248,11 @@ export async function syncRuntimeBackedSettings(
     if (Object.keys(runtimeUpdates).length > 0) {
       try {
         // Host-gated settings are written only to the host whose support was checked.
-        const result =
-          typeof runtimeUpdates.nativeChatAutoContinueAfterUsageLimit === 'boolean' ||
-          typeof runtimeUpdates.worktreeCardDetailsRow === 'boolean' ||
-          'agentCliUpdateMode' in runtimeUpdates ||
-          'checkAgentCliUpdates' in runtimeUpdates
-            ? await chatSettings.call<SettingsResult>(
-                requestedEnvironment,
-                'settings.update',
-                runtimeUpdates
-              )
-            : await callRuntimeResult<SettingsResult>('settings.update', runtimeUpdates, 15_000)
+        const result = await chatSettings.call<SettingsResult>(
+          requestedEnvironment,
+          'settings.update',
+          runtimeUpdates
+        )
         chatSettings.publish(requestedEnvironment, result.settings)
         agentCliUpdateSettings.publish(requestedEnvironment, result.settings)
         const runtimeSettings = stripBrowserLocalRuntimeSettings(result.settings)

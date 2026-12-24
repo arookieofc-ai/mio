@@ -3,7 +3,8 @@ import type { SettingsFileStatus } from '../../../shared/settings/settings-file/
 import {
   onSettingsFileApplied,
   onSettingsFileStatusChanged,
-  readSettingsFileStatus
+  readSettingsFileStatus,
+  settingsFileFor
 } from '../../settings-file/settings-file-startup'
 import { MioRuntimeWithRelayHostNotices } from './mio-runtime-relay-host-notices'
 
@@ -33,11 +34,11 @@ export abstract class MioRuntimeWithSettingsFile extends MioRuntimeWithRelayHost
 
   /** Desktop only: portable desktop settings, which this window otherwise keeps in localStorage. */
   getClientPortableSettings() {
-    return this.clientSettings.getPortable()
+    return settingsFileFor(this.store) ? this.clientSettings.getPortable() : null
   }
 
   updateClientPortableSettings(updates: Partial<GlobalSettings>) {
-    return this.clientSettings.updatePortable(updates)
+    return settingsFileFor(this.store) ? this.clientSettings.updatePortable(updates) : null
   }
 
   /** Run the follow-ups a settings.json edit skipped by writing straight to the profile. */
