@@ -150,7 +150,11 @@ export function UsageAccountRefreshButton({
       onClick={() => void onRefresh()}
       className={className}
     >
-      {refreshing ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
+      {refreshing ? (
+        <Loader2 className="size-3 motion-safe:animate-spin" />
+      ) : (
+        <RefreshCw className="size-3" />
+      )}
       {label}
     </Button>
   )

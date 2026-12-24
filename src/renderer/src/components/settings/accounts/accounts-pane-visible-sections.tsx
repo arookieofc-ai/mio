@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Download, KeyRound, Plus, Users } from 'lucide-react'
+import { BarChart3, Download, KeyRound, Plus, Users } from 'lucide-react'
+import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { Button } from '../../ui/button'
@@ -123,6 +124,7 @@ function AccountDirectory(
   } = props
   const t = useTranslate()
   const { accountOwner, accountRuntime, isRemoteAccountScope } = model
+  const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
   const [tab, setTab] = useState<AccountTab>(initialView.tab)
   const [selected, setSelected] = useState(initialView.id)
   const [query, setQuery] = useState('')
@@ -229,14 +231,24 @@ function AccountDirectory(
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="h-8 min-w-0 flex-1 basis-full @lg:basis-40"
-            placeholder={placeholder}
-            aria-label={placeholder}
-          />
+          <div className="flex min-w-0 flex-1 basis-full items-center gap-2 @lg:basis-64">
+            <Input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="h-8 min-w-0 flex-1"
+              placeholder={placeholder}
+              aria-label={placeholder}
+            />
+            <Button
+              size="sm"
+              variant="ghost-muted"
+              onClick={() => openSettingsTarget({ pane: 'stats', repoId: null })}
+            >
+              <BarChart3 />
+              {t('auto.components.stats.UsageOverviewPane.c760c481c5', 'Usage Overview')}
+            </Button>
+          </div>
           <Button size="sm" variant="outline" disabled={blocked} onClick={() => openImport()}>
             <Download />
             {t('accounts.magpieAccounts.title', 'Import from Magpie')}

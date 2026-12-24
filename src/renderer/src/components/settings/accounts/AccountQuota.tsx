@@ -3,6 +3,13 @@ import {
   getAccountReading,
   type ObservedAccountPlans
 } from '@/lib/provider-accounts/observed-account-plans'
+import { useAppStore } from '@/store'
+import { getBlockedUsageWindows } from '../../../../../shared/agent-usage/rate-limits/rate-limit-spent-windows'
+import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
+import { AccountQuotaMeter } from '../../status-bar/usage/AccountQuotaMeter'
+import { formatBlockedUsageReason } from '../../status-bar/usage/usage-blocked-reason'
+import { primarySections } from '../../status-bar/usage/usage-headline-sections'
+import { useResetCountdownClock } from '../../status-bar/usage/useResetCountdownClock'
 
 export function AccountQuota({
   plans,
@@ -15,39 +22,34 @@ export function AccountQuota({
 }): React.JSX.Element | null {
   const reading = getAccountReading(plans, id, slot)
   const t = useTranslate()
-  if (!reading || (reading.session === null && reading.weekly === null)) {
+  const display = normalizeUsagePercentageDisplay(useAppStore((s) => s.usagePercentageDisplay))
+  const limits = reading?.limits
+  const windows = limits ? primarySections(limits, t) : []
+  const now = useResetCountdownClock(windows.map(({ window }) => window.resetsAt))
+  if (!limits || windows.length === 0) {
     return null
   }
+  if (limits.status === 'error' || limits.status === 'unavailable') {
+    return (
+      <span className="text-xs text-muted-foreground">
+        {t('auto.components.status.bar.tooltip.e740f92596', 'Refresh failed')}
+      </span>
+    )
+  }
+  const blocked = getBlockedUsageWindows(limits)
   return (
-    <div className="flex gap-3 text-xs tabular-nums text-muted-foreground">
-      {(
-        [
-          ['session', t('accounts.directory.session', '5h left')],
-          ['weekly', t('accounts.directory.weekly', 'Week left')]
-        ] as const
-      ).map(([key, label]) => {
-        const used = reading[key]
-        if (used === null || !Number.isFinite(used)) {
-          return null
-        }
-        const remaining = Math.max(0, Math.min(100, Math.round(100 - used)))
-        return (
-          <div key={key} className="space-y-1">
-            <div className="flex items-baseline gap-1.5">
-              <span>{label}</span>
-              <span className="text-foreground">{remaining}%</span>
-            </div>
-            <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-muted">
-              <div
-                className={
-                  remaining <= 10 ? 'h-full bg-status-warning' : 'h-full bg-status-success'
-                }
-                style={{ width: `${remaining}%` }}
-              />
-            </div>
-          </div>
-        )
-      })}
+    <div className="flex flex-wrap gap-3">
+      {windows.map(({ label, window }) => (
+        <AccountQuotaMeter
+          key={label}
+          label={label}
+          window={window}
+          display={display}
+          now={now}
+          blockedReason={formatBlockedUsageReason(limits, blocked.get(window), now, t)}
+          compact
+        />
+      ))}
     </div>
   )
 }

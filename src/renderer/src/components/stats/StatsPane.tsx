@@ -8,6 +8,7 @@ import { GrokUsagePane } from './GrokUsagePane'
 import { OpenCodeUsagePane } from './OpenCodeUsagePane'
 import { MuseUsagePane } from './MuseUsagePane'
 import { UsageOverviewPane } from './UsageOverviewPane'
+import { AccountUsageOverview } from './AccountUsageOverview'
 import {
   StatsHostCaption,
   StatsHostScope,
@@ -251,7 +252,8 @@ function StatsPaneContent({
         </div>
 
         {/* Mount only the active panel to avoid hidden layout/focus churn jittering the scroll-tracked settings page. */}
-        <div key={view}>
+        <div key={view} className="space-y-5">
+          {activeUsageTab === 'overview' ? <AccountUsageOverview hostName={hostName} /> : null}
           {usageSupport === 'checking' ? (
             // Panes would start reads before the host says whether it can answer them.
             <ClaudeUsageLoadingState title={activeUsageOption.label} />

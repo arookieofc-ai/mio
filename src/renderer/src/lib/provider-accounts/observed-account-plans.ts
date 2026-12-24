@@ -7,8 +7,8 @@ import { isCodexPlanWorkspaceLabel } from '../../../../shared/agent-accounts/cod
 
 type PlanReading = {
   label: string | null
-  session: number | null
-  weekly: number | null
+  limits: ProviderRateLimits
+  fetching: boolean
   runtime: 'host' | 'wsl'
   wslDistro: string | null
 }
@@ -21,33 +21,37 @@ export function indexObservedAccountPlans(
   active: ProviderRateLimits | null | undefined,
   inactive: readonly InactiveAccountUsage[] | null | undefined
 ): ObservedAccountPlans {
-  const plans = new Map<string, PlanReading & { updatedAt: number }>()
-  const add = (reading: ProviderRateLimits | null | undefined, cacheId?: string): void => {
+  const plans = new Map<string, PlanReading>()
+  const add = (
+    reading: ProviderRateLimits | null | undefined,
+    cache?: InactiveAccountUsage
+  ): void => {
     const account = reading?.usageMetadata?.readingAccount
     const label = formatPlanLabel(reading?.planType, reading?.provider)
     if (
       !reading ||
       !account ||
-      (!label && !reading.session && !reading.weekly) ||
-      (cacheId !== undefined && cacheId !== account.accountId)
+      account.apiAccount ||
+      reading.usageMetadata?.unverifiableOwner ||
+      reading.usageMetadata?.ownerNotSetUp ||
+      (cache && cache.accountId !== account.accountId)
     ) {
       return
     }
     const current = plans.get(account.accountId)
-    if (!current || current.updatedAt < reading.updatedAt) {
+    if (!current || current.limits.updatedAt < reading.updatedAt) {
       plans.set(account.accountId, {
         label: label || null,
-        session: reading.session?.windowMinutes === 300 ? reading.session.usedPercent : null,
-        weekly: reading.weekly?.windowMinutes === 10080 ? reading.weekly.usedPercent : null,
+        limits: reading,
+        fetching: Boolean(cache?.isFetching || reading.status === 'fetching'),
         runtime: account.runtime,
-        wslDistro: account.wslDistro,
-        updatedAt: reading.updatedAt
+        wslDistro: account.wslDistro
       })
     }
   }
   add(active)
   for (const entry of inactive ?? []) {
-    add(entry.rateLimits, entry.accountId)
+    add(entry.rateLimits, entry)
   }
   return plans
 }

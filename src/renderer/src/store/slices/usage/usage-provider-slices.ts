@@ -1,6 +1,6 @@
 import { createUsageProviderSlice } from './usage-provider-slice'
 import { usageApiForHost } from './usage-host'
-import { createUsagePatch } from './usage-provider-slice-state'
+import { createUsagePatch, emptyUsageReport } from './usage-provider-slice-state'
 import type { AppState } from '../../types'
 import type {
   ClaudeUsageTypes,
@@ -68,11 +68,7 @@ export function clearUsageProviderData(): Partial<AppState> {
       createUsagePatch(prefix, {
         failure: null,
         scanState: null,
-        summary: null,
-        daily: [],
-        modelBreakdown: [],
-        projectBreakdown: [],
-        recentSessions: []
+        ...emptyUsageReport()
       })
     )
   )

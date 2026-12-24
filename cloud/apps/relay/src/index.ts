@@ -189,7 +189,7 @@ server.on('connection', (socket: Socket) => {
   openSockets.add(socket)
   socket.once('close', () => openSockets.delete(socket))
 })
-server.listen(config.port, () => {
+server.listen(config.port, process.env.MIO_RELAY_LOOPBACK_ONLY === '1' ? '127.0.0.1' : undefined, () => {
   console.log(`[mio-relay] listening on ${config.publicUrl} (port ${config.port})`)
 })
 

@@ -1,3 +1,4 @@
+import type { UsageMultiMetricDayInput } from './usage-multi-metric-model'
 import type {
   ClaudeUsageDailyPoint,
   ClaudeUsageBreakdownRow,
@@ -73,6 +74,8 @@ export type UsageOverviewDailyPoint = {
   intensity: 0 | 1 | 2 | 3 | 4
 }
 
+export type UsageOverviewMetricDay = UsageOverviewDailyPoint & UsageMultiMetricDayInput
+
 export type UsageOverviewModel = UsageTotals & {
   providers: UsageProviderOverview[]
   enabledProviderCount: number
@@ -80,7 +83,8 @@ export type UsageOverviewModel = UsageTotals & {
   hasAnyEnabledProvider: boolean
   hasAnyData: boolean
   cacheShare: number | null
-  daily: UsageOverviewDailyPoint[]
+  cacheWriteTokens: number | null
+  daily: UsageOverviewMetricDay[]
   bestDay: UsageOverviewDailyPoint | null
   lastUpdatedAt: number | null
 }
