@@ -124,7 +124,7 @@ export function getDefaultRightSidebarActivityItems({
     {
       id: 'source-control',
       icon: GitBranch,
-      title: t('auto.components.right.sidebar.index.0314901467', 'Source Control'),
+      title: t('auto.components.workspace.cleanup.candidateRow.gitLabel', 'Git'),
       shortcut: sourceControlShortcut === 'Unassigned' ? '' : sourceControlShortcut,
       gitOnly: true
     },

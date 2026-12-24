@@ -5,8 +5,11 @@ import { leaveSettingsThen } from '@/components/settings/page/settings-leave-gua
 import { isLiveEntry, isViewEntry } from '@/store/slices/ui/workspace-navigation-history'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
 import { selectToolsPanelOpenOnSide } from '@/app-shell/workspace-docking'
-import { resolveAgentDashboardMode } from '@/components/dashboard/settings/agent-dashboard-open-mode'
-import { selectBotsRailPanel, selectRailPageHidesWorkspaceList } from './app-rail-layout'
+import {
+  selectBotsRailPanel,
+  selectRailPageHidesWorkspaceList,
+  selectWorkflowPage
+} from './app-rail-layout'
 import {
   selectAgentTasksAvailable,
   selectAgentTasksSide,
@@ -217,33 +220,9 @@ export function activateBotsRailItem(store: RailNavigationStore): void {
   }
 }
 
-export function activateAgentDashboardRailItem(store: RailNavigationStore): void {
-  const state = store.getState()
-  if (resolveAgentDashboardMode(state.settings) === 'popout') {
-    void window.api.dashboard.openPopout()
-    return
-  }
-  if (state.activeView !== 'terminal') {
-    returnToTerminalView(store)
-  }
-  if (state.rightSidebarOpen) {
-    state.setRightSidebarOpen(false)
-  }
-  if (state.sidebarBotsSelected) {
-    state.setSidebarBotsSelected(false)
-  }
-  if (state.sidebarBody === 'agents') {
-    state.setSidebarBody('sessions')
-  }
-  if (!state.sidebarOpen) {
-    state.setSidebarOpen(true)
-  }
-  state.setAgentDashboardDrawerOpen(!state.agentDashboardDrawerOpen)
-}
-
 export function activateWorkbenchRailItem(store: RailNavigationStore): void {
   const state = store.getState()
-  if (state.activeView === 'workbench') {
+  if (selectWorkflowPage(state)) {
     state.toggleSidebar()
     return
   }
@@ -274,7 +253,7 @@ export function showWorkspaceListThen(store: RailNavigationStore, action?: () =>
 /** Workspace shortcuts must not act on rows hidden by another rail destination. */
 export function listHiddenByRailPage(state = useAppStore.getState()): boolean {
   return (
-    state.activeView === 'workbench' ||
+    selectWorkflowPage(state) ||
     selectRailPageHidesWorkspaceList(state) ||
     selectBotsRailPanel(state)
   )

@@ -13,7 +13,6 @@ const APP_RAIL_ITEM_IDS = [
   'workspaces',
   'chat',
   'workbench',
-  'agents',
   'bots',
   ...APP_RAIL_DESTINATION_IDS,
   'customize',

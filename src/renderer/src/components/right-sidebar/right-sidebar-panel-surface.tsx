@@ -4,6 +4,8 @@ import type {
   ActiveRightSidebarTab,
   ActivityBarSide
 } from '../../../../shared/ui-chrome/ui-chrome-types'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import type { ActivityBarItem } from './activity-bar/activity-bar-buttons'
 import { RightSidebarToggle } from '@/app-shell/chrome/RightSidebarToggle'
 import { cn } from '@/lib/class-names'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
@@ -33,8 +35,7 @@ export function RightSidebarPanelSurface({
   maxWidth,
   setRightSidebarWidth,
   topActivityProps,
-  focusVaultSearch,
-  onVaultSearchFocusHandled,
+  checksItem,
   onToggle
 }: {
   chatPanelRef?: React.Ref<HTMLDivElement>
@@ -49,8 +50,7 @@ export function RightSidebarPanelSurface({
   maxWidth: number
   setRightSidebarWidth: (width: number) => void
   topActivityProps: RightSidebarPanelHeaderActivityProps
-  focusVaultSearch: boolean
-  onVaultSearchFocusHandled: () => void
+  checksItem?: ActivityBarItem
   onToggle: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -110,12 +110,37 @@ export function RightSidebarPanelSurface({
         </div>
       ) : (
         <RightSidebarGutterResizeProvider value={gutterResize}>
+          {topActivityProps.effectiveTab === 'source-control' && checksItem ? (
+            <div className="shrink-0 border-b border-sidebar-border p-2">
+              <SegmentedControl
+                ariaLabel={t('auto.components.workspace.cleanup.candidateRow.gitLabel', 'Git')}
+                layout="grid"
+                size="xs"
+                value={effectiveTab}
+                onValueChange={(tab) => {
+                  if (tab !== effectiveTab) {
+                    topActivityProps.onSelectTab(tab, false)
+                  }
+                }}
+                options={[
+                  {
+                    value: 'source-control',
+                    label: t('auto.components.editor.EditorViewToggle.4837f3f578', 'Changes'),
+                    title: t('auto.components.right.sidebar.index.0314901467', 'Source Control')
+                  },
+                  {
+                    value: checksItem.id,
+                    label: checksItem.title,
+                    title: checksItem.shortcut || undefined
+                  }
+                ]}
+              />
+            </div>
+          ) : null}
           <RightSidebarPanelContent
             effectiveTab={effectiveTab}
             explorerCloseButton={projectHeader ? closeButton : null}
             rightSidebarOpen={open}
-            focusVaultSearch={focusVaultSearch}
-            onVaultSearchFocusHandled={onVaultSearchFocusHandled}
           />
         </RightSidebarGutterResizeProvider>
       )}
@@ -149,7 +174,15 @@ export function RightSidebarPanelSurface({
           <RightSidebarPanelHeader
             islands={islands}
             onLeft={side === 'left'}
-            topActivityProps={{ ...topActivityProps, effectiveTab, closeButton }}
+            topActivityProps={{
+              ...topActivityProps,
+              closeButton,
+              onSelectTab: (tab, keyboard) =>
+                topActivityProps.onSelectTab(
+                  tab === topActivityProps.effectiveTab ? effectiveTab : tab,
+                  keyboard
+                )
+            }}
           />
         )}
         {panelContent}

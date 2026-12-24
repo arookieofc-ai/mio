@@ -1,3 +1,4 @@
+import { activityItemStatus } from '@/components/right-sidebar/activity-bar/activity-bar-item-names'
 import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { DragOverlay, useDndContext, useDroppable } from '@dnd-kit/core'
@@ -160,7 +161,7 @@ function HostedRailToolItem({
             inAppRail
             active={hostedTools.effectiveTab === tool.id}
             onClick={(fromKeyboard) => hostedTools.onSelect(tool.id, fromKeyboard)}
-            statusIndicator={tool.id === 'checks' ? hostedTools.checksStatus : null}
+            statusIndicator={activityItemStatus(tool, hostedTools.checksStatus)}
             tabIndex={tabStop ? 0 : -1}
           />
         </div>

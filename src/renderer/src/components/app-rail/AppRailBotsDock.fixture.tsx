@@ -1,6 +1,6 @@
 import React from 'react'
 import { createPortal } from 'react-dom'
-import { Bug, Files, GitBranch, House, ListChecks, MessagesSquare, Plug } from 'lucide-react'
+import { Bug, Files, GitBranch, House, MessagesSquare, Plug } from 'lucide-react'
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import { useAppStore } from '@/store'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
@@ -31,8 +31,7 @@ const HEIGHT_PX = 420
 
 const WORKSPACE_ITEMS: ActivityBarItem[] = [
   { id: 'explorer', icon: Files, title: 'Explorer', shortcut: '' },
-  { id: 'source-control', icon: GitBranch, title: 'Source Control', shortcut: '' },
-  { id: 'checks', icon: ListChecks, title: 'Checks', shortcut: '' },
+  { id: 'source-control', icon: GitBranch, title: 'Git', shortcut: '' },
   { id: 'debug', icon: Bug, title: 'Debug', shortcut: '' }
 ]
 

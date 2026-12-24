@@ -152,6 +152,7 @@ function SidebarWorkflowItem({
 export function SidebarWorkflowList(): React.JSX.Element {
   const t = useTranslate()
   const confirm = useConfirmationDialog()
+  const active = useAppStore((s) => s.activeView === 'workbench')
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
   const activeWorktree = useAppStore((s) =>
     activeWorktreeId ? (s.getKnownWorktreeById(activeWorktreeId) ?? null) : null
@@ -331,14 +332,18 @@ export function SidebarWorkflowList(): React.JSX.Element {
   return (
     <div className="flex flex-col gap-0.5 px-2 pb-2">
       {yamlWorkflows.map((preset) => {
-        const active = selectedWorkflowId === preset.id
         const label = resolvePresetLabel(preset, t)
         return (
           <SidebarWorkflowItem
             key={preset.id}
             label={label}
-            active={active}
-            onSelect={() => setSelectedWorkflowId(preset.id)}
+            active={active && selectedWorkflowId === preset.id}
+            onSelect={() => {
+              setSelectedWorkflowId(preset.id)
+              if (!active) {
+                useAppStore.getState().openWorkbenchPage()
+              }
+            }}
             onEditYaml={() => {
               if (preset.filePath) {
                 openYamlInEditor(preset.filePath)

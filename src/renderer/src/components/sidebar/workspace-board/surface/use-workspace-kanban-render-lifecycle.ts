@@ -32,7 +32,7 @@ export function useWorkspaceKanbanRenderLifecycle(args: {
       return
     }
     const clearSelectionOutsideBoard = (event: PointerEvent): void => {
-      const content = boardRef.current?.closest<HTMLElement>('[data-slot="sheet-content"]')
+      const content = boardRef.current?.closest<HTMLElement>('[data-workspace-board-sheet]')
       const target = event.target
       if (target instanceof Node && content?.contains(target)) {
         return

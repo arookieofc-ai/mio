@@ -13,7 +13,6 @@ export const DEFAULT_APP_RAIL_ORDER = [
   'chat',
   'workbench',
   'bots',
-  'agents',
   ...APP_RAIL_DESTINATION_IDS
 ] as const
 

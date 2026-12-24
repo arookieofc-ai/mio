@@ -1,5 +1,10 @@
 import React from 'react'
-import { ActivityThreadCollapseContext } from '@/components/activity/thread-list/activity-thread-collapse-context'
+import {
+  SidebarActivity,
+  SidebarSessions,
+  type useSidebarActivityState
+} from './SidebarSessionViews'
+import type { UISlice } from '@/store/slices/ui/ui-slice-contract'
 import { LocalGitToolchainScanBanner } from '../repo/toolchain/LocalGitToolchainScanBanner'
 import { SeveredTerminalDaemonBanner } from '../maintenance/terminal-daemon/SeveredTerminalDaemonBanner'
 import { StalledTerminalDaemonBanner } from '../maintenance/terminal-daemon/StalledTerminalDaemonBanner'
@@ -10,15 +15,7 @@ import WorktreeList from './worktree-list/listing/WorktreeList'
 import { StartupWorktreeRefreshStatus } from './worktree-list/listing/StartupWorktreeRefreshStatus'
 import { WorktreeCardsIntroNotice } from './workspace-card/template/WorktreeCardsIntroNotice'
 import { WorktreeCardsUpdateNotice } from './workspace-card/template/WorktreeCardsUpdateNotice'
-import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
-import type {
-  ActivityGroupBy,
-  ThreadReadFilter
-} from '../../../../shared/agent-status/presentation/agents-view-thread-filters'
-import type { ActivityThreadCollapseState } from '@/components/activity/thread-list/activity-thread-collapse-context'
 import type { VirtualizedScrollAnchor } from '@/lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
-
-const SidebarAgentsList = lazyWithRetry(() => import('../activity/sidebar/SidebarAgentsList'))
 
 type ProjectsBodyProps = {
   header: React.ReactNode
@@ -26,17 +23,11 @@ type ProjectsBodyProps = {
   projectsCollapsed: boolean
   botsShown: boolean
   threadsShown: boolean
-  sidebarBody: string
-  agentsCollapseState: ActivityThreadCollapseState
-  agentReadFilter: ThreadReadFilter
-  setAgentReadFilter: (v: ThreadReadFilter) => void
-  agentGroupBy: ActivityGroupBy
-  setAgentGroupBy: (v: ActivityGroupBy) => void
-  agentQuery: string
-  setAgentQuery: (v: string) => void
+  sidebarBody: UISlice['sidebarBody']
+  activityState: ReturnType<typeof useSidebarActivityState>
+  showAgentDashboard: boolean
   optionsTarget: HTMLDivElement | null
   badgeTarget: HTMLSpanElement | null
-  scrollTopRef: React.RefObject<number>
   closeWorkspaceBoard: () => void
   projectsCollapseTarget: HTMLDivElement | null
   workspaceBoardOpen: boolean
@@ -57,16 +48,10 @@ export function SidebarProjectsBody(props: ProjectsBodyProps): React.JSX.Element
     botsShown,
     threadsShown,
     sidebarBody,
-    agentsCollapseState,
-    agentReadFilter,
-    setAgentReadFilter,
-    agentGroupBy,
-    setAgentGroupBy,
-    agentQuery,
-    setAgentQuery,
+    activityState,
+    showAgentDashboard,
     optionsTarget,
     badgeTarget,
-    scrollTopRef,
     closeWorkspaceBoard,
     projectsCollapseTarget,
     workspaceBoardOpen,
@@ -78,30 +63,19 @@ export function SidebarProjectsBody(props: ProjectsBodyProps): React.JSX.Element
     projectSessionQuery,
     setProjectSessionQuery
   } = props
-  const projectsShowSessions = sidebarBody === 'sessions'
+  const projectsShowSessions = sidebarBody === 'sessions' || sidebarBody === 'history'
   return (
     <React.Fragment key="projects">
       {!projectsHidden && header}
       <SeveredTerminalDaemonBanner />
       <StalledTerminalDaemonBanner />
-      <React.Suspense
-        fallback={sidebarBody === 'agents' ? <div className="min-h-0 flex-1" /> : null}
-      >
-        <ActivityThreadCollapseContext.Provider value={agentsCollapseState}>
-          <SidebarAgentsList
-            active={sidebarBody === 'agents'}
-            readFilter={agentReadFilter}
-            setReadFilter={setAgentReadFilter}
-            groupBy={agentGroupBy}
-            setGroupBy={setAgentGroupBy}
-            query={agentQuery}
-            setQuery={setAgentQuery}
-            optionsTarget={optionsTarget}
-            badgeTarget={badgeTarget}
-            scrollTopRef={scrollTopRef}
-          />
-        </ActivityThreadCollapseContext.Provider>
-      </React.Suspense>
+      <SidebarActivity
+        {...activityState}
+        active={sidebarBody === 'agents'}
+        showDashboard={showAgentDashboard}
+        optionsTarget={optionsTarget}
+        badgeTarget={badgeTarget}
+      />
       {sidebarBody !== 'agents' && (
         <>
           {projectsCollapsed ? null : (
@@ -121,18 +95,12 @@ export function SidebarProjectsBody(props: ProjectsBodyProps): React.JSX.Element
             collapsed={projectsCollapsed}
           >
             {projectsShowSessions ? (
-              <React.Suspense fallback={<div className="min-h-0 flex-1" />}>
-                <SidebarAgentsList
-                  projectSessions
-                  readFilter="all"
-                  setReadFilter={setAgentReadFilter}
-                  groupBy="project"
-                  setGroupBy={setAgentGroupBy}
-                  query={projectSessionQuery}
-                  setQuery={setProjectSessionQuery}
-                  onOpenSession={closeWorkspaceBoard}
-                />
-              </React.Suspense>
+              <SidebarSessions
+                view={sidebarBody}
+                query={projectSessionQuery}
+                setQuery={setProjectSessionQuery}
+                onOpenSession={closeWorkspaceBoard}
+              />
             ) : (
               <WorktreeList
                 scrollOffsetRef={worktreeScrollOffsetRef}

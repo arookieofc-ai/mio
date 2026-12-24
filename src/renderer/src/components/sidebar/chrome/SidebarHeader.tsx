@@ -49,7 +49,8 @@ const SidebarHeader = React.memo(function SidebarHeader({
   const setSidebarBody = useAppStore((s) => s.setSidebarBody)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const agentsViewActive = sidebarBody === 'agents'
-  const sessionsViewActive = sidebarBody === 'sessions'
+  const sessionsViewActive = sidebarBody === 'sessions' || sidebarBody === 'history'
+  const previousBody = React.useRef(sidebarBody)
   const activityBadgeId = useId()
   const agentsSidebarIntroShown = useAppStore((s) => s.settings?.agentsSidebarIntroShown === true)
   const migratedFromExperimental = useAppStore(
@@ -68,9 +69,13 @@ const SidebarHeader = React.memo(function SidebarHeader({
   )
   const toggleCollapsedGroup = useAppStore((s) => s.toggleCollapsedGroup)
   const showProjects = sessionsViewActive || groupBy === 'repo'
-  const sidebarTitle = showProjects
-    ? t('dashboard.sidebar.projects', 'Projects')
-    : t('dashboard.sidebar.workspaces', 'Workspaces')
+  const sidebarTitle = agentsViewActive
+    ? t('bots.activity.title', 'Activity')
+    : sessionsViewActive
+      ? t('auto.components.settings.ManageSessionsSection.a795a9552a', 'Sessions')
+      : showProjects
+        ? t('dashboard.sidebar.projects', 'Projects')
+        : t('dashboard.sidebar.workspaces', 'Workspaces')
   const activityLabel = t(
     agentsViewActive ? 'dashboard.sidebar.closeActivity' : 'dashboard.sidebar.openActivity',
     agentsViewActive ? 'Turn off activity view' : 'View activity'
@@ -113,7 +118,16 @@ const SidebarHeader = React.memo(function SidebarHeader({
                 aria-label={activityLabel}
                 aria-pressed={agentsViewActive}
                 aria-describedby={activityBadgeId}
-                onClick={() => setSidebarBody?.(agentsViewActive ? 'sessions' : 'agents')}
+                onClick={() => {
+                  if (agentsViewActive) {
+                    setSidebarBody(
+                      previousBody.current === 'agents' ? 'sessions' : previousBody.current
+                    )
+                  } else {
+                    previousBody.current = sidebarBody
+                    setSidebarBody('agents')
+                  }
+                }}
               >
                 <span className="relative h-5 w-6 shrink-0">
                   <Bell className="absolute left-0 top-1 size-3" />
