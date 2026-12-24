@@ -26,7 +26,6 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 import type { SleepingAgentSessionRecord } from '../../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { ChatPanelSide } from '../../../../../shared/workspace-layout/tab-groups/chat-panel-side'
 import type { SplitRatioIntent } from '../../../../../shared/workspace-layout/tab-groups/split-ratio-intents'
-import type { PaneSide } from '../../../../../shared/workspace-layout/terminal-topology/terminal-pane-tree'
 import type { LayoutEditorFile } from '../../../../../shared/workspace-layout/workspace-layout-model'
 import type { LayoutEditorView } from '../../../../../shared/workspace-layout/editor-tabs/layout-editor-view'
 import type { EditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
@@ -53,7 +52,7 @@ export type WindowLayoutCommand =
   | { type: 'closePane'; tabId: string; leafId: string }
   | { type: 'renamePane'; tabId: string; leafId: string; title: string | null }
   | { type: 'equalizePanes'; tabId: string }
-  | { type: 'movePane'; tabId: string; leafId: string; targetLeafId: string; side: PaneSide }
+  | Omit<CommandOf<'movePane' | 'movePaneToTab'>, 'workspace'>
   | { type: 'setPaneRatios'; tabId: string; ratios: SplitRatioIntent[] }
   | { type: 'setChatPane'; tabId: string; leafId: string | null }
   | {
@@ -225,6 +224,7 @@ function drawnTabHolds(worktreeId: string, command: WindowLayoutCommand): DrawnT
     case 'renamePane':
     case 'equalizePanes':
     case 'movePane':
+    case 'movePaneToTab':
     case 'setPaneRatios':
     case 'setChatPane':
     case 'movePaneToNewTab':

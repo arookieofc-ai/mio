@@ -36,6 +36,22 @@ export class PaneLiveFacts<T> {
     }
   }
 
+  /** The same terminal moved. Keep its original generation so a later rebind still expires the fact. */
+  move(from: string, to: string, ptyId: string | null): void {
+    const entry = this.byPaneKey.get(from)
+    if (!entry || from === to) {
+      return
+    }
+    const published = entry.binding?.slice(0, entry.binding.lastIndexOf('#')) ?? entry.awaits?.ptyId
+    const follows = ptyId !== null && published !== undefined && published === ptyId
+    this.byPaneKey.delete(from)
+    if (follows) {
+      this.byPaneKey.set(to, entry)
+      this.changed(to)
+    }
+    this.changed(from)
+  }
+
   get size(): number {
     return this.byPaneKey.size
   }

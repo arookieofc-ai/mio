@@ -11,6 +11,7 @@ const PANE_COMMANDS: ReadonlySet<string> = new Set<WindowLayoutCommand['type']>(
   'renamePane',
   'equalizePanes',
   'movePane',
+  'movePaneToTab',
   'setPaneRatios',
   'setChatPane',
   'movePaneToNewTab'
