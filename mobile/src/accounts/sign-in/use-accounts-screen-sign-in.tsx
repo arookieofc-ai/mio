@@ -52,11 +52,11 @@ export function useAccountsScreenSignIn(input: {
     MOBILE_HOST_ACCOUNT_SIGN_IN_RUNTIME_CAPABILITY
   )
   const toast = useTransientToast()
-  const signIn = useHostAccountSignIn(input.client, (account) => {
+  const signIn = useHostAccountSignIn(input.client, (label) => {
     input.onSignedIn()
-    if (account) {
+    if (label) {
       toast.showToast(
-        t('accounts.hostSignIn.signedInAs', 'Signed in as {{email}}', { email: account.email })
+        t('accounts.hostSignIn.signedInAs', 'Signed in as {{email}}', { email: label })
       )
     }
   })

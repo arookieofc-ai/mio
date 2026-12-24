@@ -246,7 +246,7 @@ export function MobileAccountsScreen() {
             ) : null}
             <ProviderAccountSections
               key={hostId}
-              hostName={hostName}
+              onSignIn={signIn.start}
               client={client}
               live={live}
               snapshot={snapshot}
