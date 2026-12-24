@@ -21,7 +21,7 @@ export function ProfileSignInDialog({
   onImport,
   onRefresh
 }: {
-  id: string
+  id: 'opencode' | 'devin'
   host: string
   wsl: boolean
   onClose: () => void
@@ -31,13 +31,7 @@ export function ProfileSignInDialog({
   const t = useTranslate()
   const [copied, setCopied] = useState(false)
   const [failed, setFailed] = useState(false)
-  const integration = id === 'copilot' ? 'github-copilot' : id === 'gemini' ? 'google' : id
-  const provider = id === 'devin' ? 'devin' : 'opencode'
-  const suffix =
-    id !== provider && /^[a-z0-9][a-z0-9._-]*$/i.test(integration)
-      ? ` --integration ${integration}`
-      : ''
-  const command = `mio account add --agent ${provider}${suffix}`
+  const command = `mio account add --agent ${id}`
   return (
     <Dialog
       open
@@ -88,15 +82,6 @@ export function ProfileSignInDialog({
         {failed && (
           <p role="alert" className="text-xs text-destructive">
             {t('accounts.hostSignIn.copyFailed', 'Could not copy')}
-          </p>
-        )}
-        {provider === 'opencode' && id !== 'opencode' && (
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'accounts.directory.integration',
-              'Requires the {{service}} integration in OpenCode on this host.',
-              { service: serviceName(id) }
-            )}
           </p>
         )}
         <DialogFooter>

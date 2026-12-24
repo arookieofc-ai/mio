@@ -9,24 +9,19 @@ import {
 } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type {
   ClaudeRateLimitAccountsState,
-  CodexRateLimitAccountsState,
-  ManagedDataAccountProvider,
-  ManagedDataAccountsState
+  CodexRateLimitAccountsState
 } from '../../shared/agent-accounts/managed-account-types'
 import type { RuntimeStatus } from '../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { managedDataAccountProviders } from '../../shared/agent-accounts/managed-account-types'
 import { getWslAccountTarget } from './account-wsl-location'
 import { getManagedAccountLookupNames } from '../../shared/agent-accounts/managed-account-display-names'
-import {
-  formatAccountsBlock,
-  formatAntigravityAccounts,
-  formatDataAccounts
-} from './account-list-format'
-import { assertDataAccountsSupported, listDataAccounts } from './data-account-commands'
+import { formatAccountsBlock, formatAntigravityAccounts } from './account-list-format'
+import { dataAccounts } from './data-account-commands'
 
-const ACCOUNT_AGENTS = ['claude', 'codex', 'opencode', 'devin', 'antigravity'] as const
+const ACCOUNT_AGENTS = ['claude', 'codex', ...managedDataAccountProviders, 'antigravity'] as const
 type AccountAgent = (typeof ACCOUNT_AGENTS)[number]
 
-const AGENT_FLAG_HINT = 'Use --agent claude|codex|opencode|devin|antigravity.'
+const AGENT_FLAG_HINT = 'Use --agent claude|codex|opencode|devin|copilot|grok|antigravity.'
 const ACCOUNT_FLAG_HINT = 'Use --account <id|email|label|system> from `mio account list`.'
 
 /** One saved account and the names `--account` may call it by (email, label, subject). */
@@ -113,41 +108,6 @@ function codexAccounts({ client, cwd, json }: HandlerContext): ProviderAccounts 
   }
 }
 
-function dataAccounts(ctx: HandlerContext, provider: ManagedDataAccountProvider): ProviderAccounts {
-  const { client, json } = ctx
-  const label = provider === 'opencode' ? 'OpenCode' : 'Devin'
-  const read = async () => {
-    await assertDataAccountsSupported(ctx)
-    const response =
-      await client.call<Partial<Record<ManagedDataAccountProvider, ManagedDataAccountsState>>>(
-        'accounts.listData'
-      )
-    const state = response.result[provider]
-    if (!state) {
-      throw new RuntimeClientError(
-        'incompatible_runtime',
-        'Managed accounts are unavailable on this host.'
-      )
-    }
-    return { ...response, result: state }
-  }
-  const print = async (method: string, accountId: string | null) =>
-    printResult(
-      await client.call<ManagedDataAccountsState>(method, { provider, accountId }),
-      json,
-      (state) => formatDataAccounts(label, state)
-    )
-  return {
-    label,
-    hasSystemDefault: true,
-    choices: async () =>
-      (await read()).result.accounts.map((account) => ({ id: account.id, names: [account.label] })),
-    list: () => listDataAccounts(ctx, provider),
-    select: (accountId) => print('accounts.selectData', accountId),
-    remove: (accountId) => print('accounts.removeData', accountId)
-  }
-}
-
 async function supportsAntigravityAccounts({ client }: HandlerContext): Promise<boolean> {
   const status = await client.call<RuntimeStatus>('status.get')
   return status.result.capabilities?.includes(ANTIGRAVITY_ACCOUNTS_RUNTIME_CAPABILITY) ?? false
@@ -206,6 +166,8 @@ function providerAccounts(ctx: HandlerContext, agent: AccountAgent): ProviderAcc
       return codexAccounts(ctx)
     case 'opencode':
     case 'devin':
+    case 'copilot':
+    case 'grok':
       return dataAccounts(ctx, agent)
     case 'antigravity':
       return antigravityAccounts(ctx)

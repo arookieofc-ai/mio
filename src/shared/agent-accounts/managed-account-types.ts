@@ -1,12 +1,29 @@
 import type { CodexAccountSelectionTarget } from './codex/codex-selection-lane'
 import type { ClaudeAccountSwitchRunningSessions } from './claude/claude-account-switch-settings'
 
-export type ManagedDataAccountProvider = 'opencode' | 'devin'
+export const nativeCliAccountProviders = ['copilot', 'grok'] as const
+export type NativeCliAccountProvider = (typeof nativeCliAccountProviders)[number]
+export const managedDataAccountProviders = [
+  'opencode',
+  'devin',
+  ...nativeCliAccountProviders
+] as const
+export type ManagedDataAccountProvider = (typeof managedDataAccountProviders)[number]
+export type ManagedDataRoster = Partial<
+  Record<ManagedDataAccountProvider, ManagedDataAccountsState>
+>
+
+export function isNativeCliAccountProvider(id: string): id is NativeCliAccountProvider {
+  return id === 'copilot' || id === 'grok'
+}
+
+export const nativeCliHome = { copilot: 'COPILOT_HOME', grok: 'GROK_HOME' } as const
 
 export type ManagedDataAccountSummary = {
   id: string
   label: string
   integrations: string[]
+  nativeIdentity?: string
   openCodeProvider?: true
   magpieSourceId?: string
   credentialKind?: 'oauth' | 'api' | 'session'

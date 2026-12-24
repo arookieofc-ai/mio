@@ -1,10 +1,18 @@
 import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, rm } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import type { Stats } from 'node:fs'
+import { basename, dirname, join, relative } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { writeSecureFile } from '../../shared/secure-storage/secure-file'
+import {
+  nativeCredentialFiles,
+  readNativeLogin,
+  saveNativeCredentials
+} from './native-cli-credentials'
+import type { LegacyMagpieSessions } from './magpie-data-account'
 import type {
+  NativeCliAccountProvider,
   ManagedDataAccountProvider,
   ManagedDataAccountsState,
   ManagedDataAccountSummary
@@ -18,6 +26,10 @@ export const managedDataAccountsStateSchema = lazyZodSchema(() =>
           id: z.uuid(),
           label: z.string().min(1).max(120),
           integrations: z.array(z.string()).max(64),
+          nativeIdentity: z
+            .string()
+            .regex(/^[0-9a-f]{64}$/)
+            .optional(),
           openCodeProvider: z.literal(true).optional(),
           magpieSourceId: z
             .string()
@@ -47,8 +59,10 @@ export class ManagedAccountNotFoundError extends Error {}
 export class ManagedDataAccountStateFile {
   constructor(
     private readonly root: string,
-    private readonly assertOwned: (path: string) => void,
-    private readonly readContents: (path: string) => string
+    private readonly assertOwned: (path: string) => Stats,
+    private readonly readContents: (path: string) => string,
+    private readonly notifyChanged: () => void,
+    private readonly legacySessions: LegacyMagpieSessions
   ) {}
 
   requireAccount(
@@ -65,6 +79,86 @@ export class ManagedDataAccountStateFile {
     return { account, directory }
   }
 
+  activeCliHome(provider: NativeCliAccountProvider): string | undefined {
+    const state = this.read(provider)
+    if (!state.activeAccountId) {
+      return undefined
+    }
+    const { directory } = this.requireAccount(provider, state.activeAccountId, state)
+    const home = join(directory, 'home')
+    this.assertCliHome(provider, home)
+    return home
+  }
+
+  isManagedCliHome(provider: NativeCliAccountProvider, home: string): boolean {
+    const root = join(this.root, provider)
+    const id = basename(dirname(home))
+    if (relative(join(root, id, 'home'), home) !== '') {
+      return false
+    }
+    this.requireAccount(provider, id)
+    this.assertCliHome(provider, home)
+    return true
+  }
+
+  assertCliHome(provider: NativeCliAccountProvider, home: string): void {
+    if (!this.assertOwned(home).isDirectory()) {
+      throw new Error('Invalid CLI account directory.')
+    }
+    const file = join(home, nativeCredentialFiles[provider])
+    if (!this.assertOwned(file).isFile()) {
+      throw new Error('Invalid CLI account credentials.')
+    }
+  }
+
+  async saveNativeLogin(
+    provider: NativeCliAccountProvider,
+    home: string,
+    signal: AbortSignal
+  ): Promise<ManagedDataAccountsState> {
+    const { data, label, nativeIdentity } = await readNativeLogin(provider, home)
+    signal.throwIfAborted()
+    const state = this.read(provider)
+    const existing = state.accounts.find((account) => account.nativeIdentity === nativeIdentity)
+    if (existing) {
+      const { directory } = this.requireAccount(provider, existing.id, state)
+      await saveNativeCredentials(provider, directory, data, signal)
+      existing.label = label
+      delete existing.needsSignIn
+      return this.persist(provider, { ...state, activeAccountId: existing.id })
+    }
+    return this.register(provider, label, async (directory) => {
+      await saveNativeCredentials(provider, directory, data, signal)
+      return { nativeIdentity, integrations: [provider], credentialKind: 'oauth' }
+    })
+  }
+
+  register(
+    provider: ManagedDataAccountProvider,
+    label: string,
+    prepare: PrepareAccount,
+    preserveSelection = false
+  ): Promise<ManagedDataAccountsState> {
+    return registerManagedDataAccount({
+      providerRoot: join(this.root, provider),
+      label,
+      preserveSelection,
+      prepare,
+      assertOwned: (path) => this.assertOwned(path),
+      read: () => this.read(provider),
+      publish: (state) => this.persist(provider, state)
+    })
+  }
+
+  persist(
+    provider: ManagedDataAccountProvider,
+    state: ManagedDataAccountsState
+  ): ManagedDataAccountsState {
+    const checked = this.write(provider, state)
+    this.notifyChanged()
+    return checked
+  }
+
   requireOpenCodeProvider(accountId: string, state = this.read('opencode')) {
     const entry = this.requireAccount('opencode', accountId, state)
     if (!entry.account.openCodeProvider) {
@@ -77,7 +171,11 @@ export class ManagedDataAccountStateFile {
     const path = join(this.root, provider, 'accounts.json')
     try {
       this.assertOwned(path)
-      return managedDataAccountsStateSchema.parse(JSON.parse(this.readContents(path)))
+      const state = managedDataAccountsStateSchema.parse(JSON.parse(this.readContents(path)))
+      if (provider === 'opencode') {
+        this.legacySessions.apply(state.accounts)
+      }
+      return state
     } catch (error) {
       if (isMissingManagedDataAccountPathError(error)) {
         return { accounts: [], activeAccountId: null }

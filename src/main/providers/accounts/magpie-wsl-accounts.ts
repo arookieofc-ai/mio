@@ -1,3 +1,13 @@
+import type { NativeCliAccountProvider } from '../../../shared/agent-accounts/managed-account-types'
+import {
+  isNativeCliLabel,
+  isNativeCliPrompt,
+  nativeCliSignInErrorCode
+} from '../../../shared/agent-accounts/native-cli-sign-in'
+import {
+  NATIVE_CLI_TIMEOUT_MS,
+  type NativeCliChannel
+} from '../../managed-data-accounts/native-cli-sign-in'
 import type {
   MagpieAccountImportParams,
   WslDataAccountParams
@@ -34,6 +44,45 @@ async function runGuest(
   } catch {
     throw new Error('Could not access the WSL accounts.')
   }
+}
+
+export async function signInWslNativeCli(
+  distro: string,
+  provider: NativeCliAccountProvider,
+  channel: NativeCliChannel
+): Promise<{ label: string }> {
+  let buffer = ''
+  const output = await runWslGuestNodeHelper({
+    distro,
+    helperFilename: WSL_MAGPIE_CODEX_ACCOUNT_HELPER_FILENAME,
+    helperLabel: 'accounts',
+    helperArgs: ['native-login', distro, provider],
+    loginPath: 'preferred',
+    timeoutMs: NATIVE_CLI_TIMEOUT_MS + 30_000,
+    signal: channel.signal,
+    onStderr: (chunk) => {
+      const lines = (buffer + chunk.toString()).split('\n')
+      buffer = lines.pop()!.slice(-8192)
+      for (const line of lines) {
+        if (!line.startsWith('mio-login:')) {
+          continue
+        }
+        try {
+          const value: unknown = JSON.parse(line.slice('mio-login:'.length))
+          if (isNativeCliPrompt(provider, value)) {
+            channel.onPrompt({ url: value.url, userCode: value.userCode })
+          }
+        } catch {
+          // Ignore incomplete frames and guest diagnostics.
+        }
+      }
+    }
+  })
+  const result: unknown = JSON.parse(output)
+  if (!isRecord(result) || !isNativeCliLabel(result.label)) {
+    throw new Error(nativeCliSignInErrorCode(isRecord(result) && result.error))
+  }
+  return { label: result.label }
 }
 
 export async function manageWslDataAccount(params: WslDataAccountParams) {

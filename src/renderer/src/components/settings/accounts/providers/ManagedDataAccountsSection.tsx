@@ -129,9 +129,14 @@ export function ManagedDataAccountsSection({
               'Select one profile for new OpenCode sessions on {{host}}.',
               { host: runtime.label }
             )
-          : t('accounts.directory.devinScope', 'New Devin sessions on {{host}} use this account.', {
-              host: runtime.label
-            })
+          : t(
+              'accounts.directory.sessionScope',
+              'New {{service}} sessions on {{host}} use this account.',
+              {
+                service: serviceName(provider),
+                host: runtime.label
+              }
+            )
       }
       wrapAction
       action={

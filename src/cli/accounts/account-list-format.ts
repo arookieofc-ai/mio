@@ -1,9 +1,33 @@
 import type { AntigravityAccountState } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type {
+  ClaudeRateLimitAccountsState,
+  CodexRateLimitAccountsState,
+  ManagedDataRoster,
   ClaudeMismatchedFolderLogin,
   ManagedDataAccountsState
 } from '../../shared/agent-accounts/managed-account-types'
 import { getManagedAccountInlineLabel } from '../../shared/agent-accounts/managed-account-display-names'
+
+import { TUI_AGENT_DISPLAY_NAMES } from '../../shared/agent-launch/catalog/tui-agent-display-names'
+import { managedDataAccountProviders } from '../../shared/agent-accounts/managed-account-types'
+
+export type AccountsListSnapshot = ManagedDataRoster & {
+  claude: ClaudeRateLimitAccountsState
+  codex: CodexRateLimitAccountsState
+  antigravity?: AntigravityAccountState
+}
+
+export function formatAccountList(snapshot: AccountsListSnapshot): string {
+  return [
+    formatAccountsBlock('Claude', snapshot.claude),
+    formatAccountsBlock('Codex', snapshot.codex),
+    ...managedDataAccountProviders.flatMap((provider) => {
+      const state = snapshot[provider]
+      return state ? [formatDataAccounts(TUI_AGENT_DISPLAY_NAMES[provider], state)] : []
+    }),
+    ...(snapshot.antigravity ? [formatAntigravityAccounts(snapshot.antigravity)] : [])
+  ].join('\n\n')
+}
 
 type AccountsBlock = {
   accounts: readonly {

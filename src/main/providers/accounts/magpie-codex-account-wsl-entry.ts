@@ -6,6 +6,9 @@ import {
   MagpieAccountImportParams,
   WslDataAccountParams
 } from '../../../shared/rpc-contract/accounts/accounts-params'
+import { isNativeCliAccountProvider } from '../../../shared/agent-accounts/managed-account-types'
+import { nativeCliSignInErrorCode } from '../../../shared/agent-accounts/native-cli-sign-in'
+import { signInNativeCli } from '../../managed-data-accounts/native-cli-sign-in'
 import { ManagedDataAccountService } from '../../managed-data-accounts/service'
 import { readMagpieCodexLogins } from './magpie-codex-account-import'
 import { importMagpieDataAccounts } from './magpie-login-source'
@@ -27,6 +30,29 @@ async function runDataOperation(operation: string, distro: string) {
   }
   const directory = join(root, 'managed-data-accounts')
   const service = new ManagedDataAccountService(directory)
+  if (operation === 'native-login') {
+    const provider = process.argv[4]
+    if (!isNativeCliAccountProvider(provider)) {
+      throw new Error('Invalid CLI provider.')
+    }
+    const controller = new AbortController()
+    const abort = () => controller.abort()
+    process.once('SIGHUP', abort)
+    process.once('SIGTERM', abort)
+    process.stderr.on('error', abort)
+    const env = {
+      ...process.env,
+      PATH: process.env.PATH?.split(':')
+        .filter((entry) => !/^\/mnt\/[a-z]\//i.test(entry))
+        .join(':')
+    }
+    return signInNativeCli(service, provider, env, {
+      signal: controller.signal,
+      onPrompt: (prompt) => process.stderr.write(`mio-login:${JSON.stringify(prompt)}\n`)
+    }).catch((error: unknown) => ({
+      error: nativeCliSignInErrorCode(error instanceof Error ? error.message : undefined)
+    }))
+  }
   if (!request) {
     return importMagpieDataAccounts(service)
   }
@@ -54,7 +80,7 @@ async function runDataOperation(operation: string, distro: string) {
 async function main(): Promise<void> {
   const [operation, distro] = process.argv.slice(2)
   if (
-    !['read', 'import', 'review', 'manage'].includes(operation) ||
+    !['read', 'import', 'review', 'manage', 'native-login'].includes(operation) ||
     !distro ||
     process.env.WSL_DISTRO_NAME?.toLowerCase() !== distro.toLowerCase()
   ) {

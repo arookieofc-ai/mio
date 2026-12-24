@@ -1,4 +1,11 @@
 import type { ClaudeRuntimeAuthPreparation } from '../../claude-accounts/runtime-auth/runtime-auth-types'
+import {
+  isNativeCliAccountProvider,
+  nativeCliHome
+} from '../../../shared/agent-accounts/managed-account-types'
+import { bindNativeCliHome } from '../../../shared/agent-launch/environment/native-cli-account-environment'
+import { activeNativeCliHome } from '../../managed-data-accounts/service'
+import { wslAccountLaunchEnvironment } from '../../managed-data-accounts/wsl-launch-environment'
 import { applyClaudeEnvPatch } from '../../claude-accounts/runtime-auth/environment'
 import { readShellStartupEnvVar } from '../../pty/shell-startup/shell-startup-env'
 import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
@@ -66,8 +73,8 @@ function prepareShellConfigDirEnv(
       ? 'OPENCODE_CONFIG_DIR'
       : agentId === 'pi' || agentId === 'omp'
         ? 'PI_CODING_AGENT_DIR'
-        : agentId === 'grok'
-          ? 'GROK_HOME'
+        : isNativeCliAccountProvider(agentId)
+          ? nativeCliHome[agentId]
           : null
   if (!configVar) {
     return null
@@ -139,6 +146,25 @@ export async function prepareLocalCommitMessageAgentEnv(
   }
   // Host agents need shell proxies/tokens; WSL resolves them in the guest.
   const base = await resolveHostBaseEnv(resolvers, target)
+  if (isNativeCliAccountProvider(agentId)) {
+    try {
+      if (target?.runtime === 'wsl') {
+        const selected = await wslAccountLaunchEnvironment(agentId, undefined, target.wslDistro)
+        return selected[nativeCliHome[agentId]]
+          ? { ok: true, env: { ...selected, MIO_DATA_ACCOUNT_PROVIDER: agentId } }
+          : { ok: true }
+      }
+      const home = activeNativeCliHome(agentId)
+      if (home) {
+        const env = base ?? cloneProcessEnv()
+        stripInheritedAgentSessionEnv(env)
+        bindNativeCliHome(env, agentId, home)
+        return { ok: true, env }
+      }
+    } catch (error) {
+      return preparationFailure(error)
+    }
+  }
   const shellConfigEnv = target?.runtime === 'wsl' ? null : prepareShellConfigDirEnv(agentId, base)
   if (shellConfigEnv) {
     return shellConfigEnv
