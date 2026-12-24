@@ -1,3 +1,5 @@
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
+import { paneTabHost } from '@/components/native-chat/drafts/native-chat-pane-draft-moves'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import type { WindowRefusalCode } from '@/runtime/workspace-layout/commands/layout-apply-send'
@@ -41,7 +43,11 @@ export function moveTerminalPaneToTab(args: {
   const accept = () => {
     const state = useAppStore.getState()
     const layout = state.terminalLayoutsByTabId[target.entityId]
-    if (layout?.ptyIdsByLeafId?.[leafId] !== ptyId) {
+    if (
+      layout?.ptyIdsByLeafId?.[leafId] !== ptyId ||
+      paneTabHost(state, worktreeId, target.entityId) !==
+        (source.executionHostId ?? LOCAL_EXECUTION_HOST_ID)
+    ) {
       return false
     }
     release()

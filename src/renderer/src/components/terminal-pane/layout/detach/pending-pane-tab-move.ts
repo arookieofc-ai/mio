@@ -1,3 +1,4 @@
+import { paneTabHost } from '@/components/native-chat/drafts/native-chat-pane-draft-moves'
 import { toast } from 'sonner'
 import {
   canMoveNativeChatPaneDraft,
@@ -14,17 +15,18 @@ import type { TerminalTab } from '../../../../../../shared/workspace-layout/term
 /** A dropped reply can precede the committed frame; five seconds is longer than any local round trip. */
 const PANE_MOVE_FRAME_WAIT_TIMEOUT_MS = 5_000
 
-const movingLeaves = new Set<string>()
+const movingLeaves = new Map<string, string>()
 
 /** Both kinds of tab drop must wait for the previous transfer of the same pane to settle. */
 export function holdPaneTabMove(
-  state: Pick<AppState, 'terminalLayoutsByTabId'>,
+  state: Pick<AppState, 'terminalLayoutsByTabId' | 'unifiedTabsByWorktree'>,
   worktreeId: string,
   tabId: string,
   leafId: string,
   livePtyId: string | null | undefined
 ): ((outcome?: 'unconfirmed' | 'refused') => void) | null {
-  if (movingLeaves.has(leafId)) {
+  const host = paneTabHost(state, worktreeId, tabId)
+  if (!host || movingLeaves.has(leafId)) {
     return null
   }
   const paneKey = makePaneKey(tabId, leafId)
@@ -38,12 +40,7 @@ export function holdPaneTabMove(
     )
     return null
   }
-  movingLeaves.add(leafId)
-  const host = useAppStore
-    .getState()
-    .unifiedTabsByWorktree[worktreeId]?.find(
-      (tab) => tab.contentType === 'terminal' && tab.entityId === tabId
-    )?.executionHostId
+  movingLeaves.set(leafId, host)
   const done = trackPaneDraftMove(
     paneKey,
     worktreeId,
@@ -77,13 +74,10 @@ export function waitForMovedPane(args: {
   if (!ptyId) {
     return Promise.resolve(null)
   }
-  const hostOf = (tabId: string) =>
-    useAppStore
-      .getState()
-      .unifiedTabsByWorktree[worktreeId]?.find(
-        (tab) => tab.contentType === 'terminal' && tab.entityId === tabId
-      )?.executionHostId
-  const sourceHost = hostOf(sourceTabId)
+  const sourceHost = movingLeaves.get(leafId)
+  if (!sourceHost) {
+    return Promise.resolve(null)
+  }
   const find = () => {
     const state = useAppStore.getState()
     return state.tabsByWorktree[worktreeId]?.find(
@@ -92,7 +86,7 @@ export function waitForMovedPane(args: {
         (!targetTabId || id === targetTabId) &&
         state.terminalLayoutsByTabId[id]?.ptyIdsByLeafId?.[leafId] === ptyId &&
         // A binding of the same terminal on another host is a different pane, not this move.
-        hostOf(id) === sourceHost
+        paneTabHost(state, worktreeId, id) === sourceHost
     )
   }
   const arrived = find()
@@ -126,7 +120,7 @@ export async function adoptMovedPane(
   if (!tab) {
     return 'unconfirmed'
   }
-  moveNativeChatPaneDraft({ ...request, targetTabId: tab.id })
+  moveNativeChatPaneDraft({ ...request, targetTabId: tab.id }, movingLeaves.get(leafId))
   const state = useAppStore.getState()
   if (state.activeWorktreeId === worktreeId && state.activeTabId === sourceTabId) {
     setActiveTab(tab.id)

@@ -1,3 +1,4 @@
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import type {
   PaneExternalDrag,
   PaneExternalDropTarget
@@ -123,7 +124,8 @@ export function beginTerminalPaneTabDrag(args: {
       tab.entityId === tabId ||
       !ptyId ||
       layout.ptyIdsByLeafId?.[leafId] !== ptyId ||
-      source.executionHostId !== tab.executionHostId ||
+      (source.executionHostId ?? LOCAL_EXECUTION_HOST_ID) !==
+        (tab.executionHostId ?? LOCAL_EXECUTION_HOST_ID) ||
       (environmentId && !serverLayoutApplyRoute(environmentId, worktreeId)?.movesPanesToTabs)
     ) {
       return null

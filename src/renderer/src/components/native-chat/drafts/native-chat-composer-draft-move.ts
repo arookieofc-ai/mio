@@ -77,14 +77,15 @@ export function moveNativeChatPaneDraft(move: TerminalLeafMoveRequest, host?: st
   }
   // A draft stays with the shell it was typed against; another host never receives it.
   if (paneDraftMoveLeavesItsHost(from, to, host)) {
+    forgetPaneDraftMove(from)
     return
   }
-  // Mark before the read so a late hydration still finds the move; the frame follower finishes it.
-  preparePaneDraftMove(from, move.worktreeId, move.ptyId, host)
-  if (!records.has(from)) {
+  if (!load.hydrated) {
+    preparePaneDraftMove(from, move.worktreeId, move.ptyId, host)
     return
   }
-  moveNativeChatComposerDraft(from, to, resolveNativeChatComposerDraftOwner(to), undefined)
+  forgetPaneDraftMove(from)
+  moveNativeChatComposerDraft(from, to, resolveNativeChatComposerDraftOwner(to))
 }
 
 /** Transfer the live draft synchronously; storage acknowledgement only governs source cleanup. */

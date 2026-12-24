@@ -1,3 +1,4 @@
+import { paneTabHost } from '@/components/native-chat/drafts/native-chat-pane-draft-moves'
 import { toast } from 'sonner'
 import { moveNativeChatPaneDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-move'
 import { adoptMovedPane, holdPaneTabMove, reportUnconfirmedPaneMove } from './pending-pane-tab-move'
@@ -33,6 +34,7 @@ export type TerminalPaneTabDetachStore = Pick<
   | 'setTabLayout'
   | 'syncPaneDetachPtyOwnership'
   | 'tabsByWorktree'
+  | 'unifiedTabsByWorktree'
   | 'terminalLayoutsByTabId'
 >
 
@@ -314,7 +316,10 @@ function applyMove(
     sourceTabId,
     targetTabId: tab.id
   })
-  moveNativeChatPaneDraft({ ...request, targetTabId: tab.id, ptyId })
+  const targetHost = paneTabHost(args.getStore(), worktreeId, tab.id)
+  if (targetHost) {
+    moveNativeChatPaneDraft({ ...request, targetTabId: tab.id, ptyId }, targetHost)
+  }
   if (!split) {
     // The new tab reattaches the PTY, so the source tab's close must not kill it.
     afterCreateStore.closeTab(sourceTabId, {

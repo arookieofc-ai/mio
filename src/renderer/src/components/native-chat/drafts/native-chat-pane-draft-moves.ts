@@ -1,4 +1,4 @@
-import { parsePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
+import { makePaneKey, parsePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import type { AppState } from '@/store/types'
 import { deferredRemovals, load, records } from './native-chat-composer-draft-memory'
@@ -46,65 +46,22 @@ function holdsPaneInput(scope: string): boolean {
   )
 }
 
-/** An unstamped terminal tab runs on this machine, so it and a stamped `local` tab are one host. */
-function tabHost(hostId: string | undefined): string {
-  return hostId ?? LOCAL_EXECUTION_HOST_ID
-}
-
-/** A draft never follows its pane to another execution host, nor into another host's draft. */
-export function paneDraftMoveLeavesItsHost(from: string, to: string, targetHost?: string): boolean {
-  const expectedHost =
-    pending.get(from)?.executionHostId ?? records.get(from)?.owner?.executionHostId
-  const destinationHost = records.get(to)?.owner?.executionHostId ?? targetHost
-  return Boolean(
-    expectedHost && destinationHost && tabHost(expectedHost) !== tabHost(destinationHost)
-  )
-}
-
-type PaneDraftMoveTarget =
-  /** No tab in this worktree binds the terminal yet, so the move stays pending. */
-  | { kind: 'waiting' }
-  /** The tab holding the terminal belongs to another host, so this draft stays here. */
-  | { kind: 'left_host' }
-  | { kind: 'tab'; tabId: string; executionHostId?: string }
-
-/** The tab main placed the moved terminal in, once this worktree's tabs name it. */
-function moveTargetOf(
-  state: Pick<AppState, 'terminalLayoutsByTabId' | 'unifiedTabsByWorktree'>,
+export function paneTabHost(
+  state: Pick<AppState, 'unifiedTabsByWorktree'>,
   worktreeId: string,
-  sourceTabId: string,
-  leafId: string,
-  move: PendingPaneDraftMove
-): PaneDraftMoveTarget {
-  const tabs = (state.unifiedTabsByWorktree[worktreeId] ?? []).filter(
-    (tab) => tab.contentType === 'terminal'
+  tabId: string
+): string | undefined {
+  const tab = state.unifiedTabsByWorktree[worktreeId]?.find(
+    (tab) => tab.contentType === 'terminal' && tab.entityId === tabId
   )
-  // A move never leaves the host its terminal started on, even when the caller did not name one.
-  const startedOn =
-    move.executionHostId ?? tabs.find((tab) => tab.entityId === sourceTabId)?.executionHostId
-  let found: Extract<PaneDraftMoveTarget, { kind: 'tab' }> | undefined
-  let elsewhere = false
-  for (const [tabId, layout] of Object.entries(state.terminalLayoutsByTabId)) {
-    const bound = layout?.ptyIdsByLeafId?.[leafId]
-    if (tabId === sourceTabId || !bound || (move.ptyId && bound !== move.ptyId)) {
-      continue
-    }
-    const tab = tabs.find((candidate) => candidate.entityId === tabId)
-    // Why: an unknown tab may belong to another environment or worktree.
-    if (!tab) {
-      continue
-    }
-    if (startedOn && tabHost(tab.executionHostId) !== tabHost(startedOn)) {
-      elsewhere = true
-      continue
-    }
-    found = {
-      kind: 'tab',
-      tabId,
-      ...(tab.executionHostId ? { executionHostId: tab.executionHostId } : {})
-    }
-  }
-  return found ?? (elsewhere ? { kind: 'left_host' } : { kind: 'waiting' })
+  return tab && (tab.executionHostId ?? LOCAL_EXECUTION_HOST_ID)
+}
+
+export function paneDraftMoveLeavesItsHost(from: string, to: string, targetHost?: string): boolean {
+  const sources = [pending.get(from)?.executionHostId, records.get(from)?.owner?.executionHostId]
+  const targets = [targetHost, records.get(to)?.owner?.executionHostId]
+  const hosts = new Set([...sources, ...targets].filter(Boolean))
+  return hosts.size > 1
 }
 
 /** A followed draft moves once both panes and the read are in; a missing read keeps waiting. */
@@ -126,26 +83,35 @@ export function resolvePaneDraftMoves(
       pending.delete(from)
       continue
     }
-    const target = moveTargetOf(state, move.worktreeId, source.tabId, source.leafId, move)
-    if (target.kind === 'left_host') {
-      pending.delete(from)
-      continue
-    }
-    if (target.kind === 'waiting') {
-      continue
-    }
-    const to = `${target.tabId}:${source.leafId}`
-    // Why: the destination draft may name a host this move must not overwrite.
-    if (paneDraftMoveLeavesItsHost(from, to, target.executionHostId)) {
-      pending.delete(from)
-      continue
-    }
-    // Nothing typed or attached: the move has nothing to carry, so it stops waiting.
     if (!holdsPaneInput(from)) {
       pending.delete(from)
       continue
     }
-    moveNativeChatComposerDraft(from, to)
+    const host =
+      move.executionHostId ??
+      paneTabHost(state, move.worktreeId, source.tabId) ??
+      records.get(from)?.owner?.executionHostId
+    if (!host) {
+      continue
+    }
+    const target = state.unifiedTabsByWorktree[move.worktreeId]?.find((tab) => {
+      if (
+        tab.contentType !== 'terminal' ||
+        tab.entityId === source.tabId ||
+        (tab.executionHostId ?? LOCAL_EXECUTION_HOST_ID) !== host
+      ) {
+        return false
+      }
+      const bound = state.terminalLayoutsByTabId[tab.entityId]?.ptyIdsByLeafId?.[source.leafId]
+      return bound && (!move.ptyId || bound === move.ptyId)
+    })
+    if (!target) {
+      continue
+    }
+    const to = makePaneKey(target.entityId, source.leafId)
+    if (!paneDraftMoveLeavesItsHost(from, to, host)) {
+      moveNativeChatComposerDraft(from, to)
+    }
     pending.delete(from)
   }
 }
