@@ -77,6 +77,10 @@ export function readJournalDomainTurnAttribution(
   }
 }
 
+/** The messages a turn has so far; one handed over but not yet taken in is not among them. */
+export const readJournalDomainTurnMessages = (scope: JournalSqlScope, turnId: string) =>
+  readJournalDomainTurnAttribution(scope, turnId, Number.MAX_SAFE_INTEGER).messages ?? []
+
 /** The turn's own root row: its lifecycle record by turn id, else the item the id names. */
 function turnRow(
   scope: JournalSqlScope,

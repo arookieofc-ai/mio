@@ -1,4 +1,5 @@
 import type { AgentSessionForkNaming } from './conversation-naming/agent-session-fork-name'
+import type { AgentSessionNamingError } from './conversation-naming/agent-session-naming-error'
 import type { StructuredAgentSessionBotRequest } from './requests/structured-agent-session-bot-request'
 import type { AgentSessionUnavailable } from './failures/agent-session-availability'
 import type { AgentSessionFrameFields } from './view/live-read/agent-session-frame-fields'
@@ -250,6 +251,9 @@ export type AgentSessionStatusSummary = {
   turnOutcome?: AgentTurnOutcome
   /** Host-derived, unpersisted Stop progress while working until its turn ends; clear a settled no-op Stop. Older hosts omit it and older clients ignore it. */
   stopping?: true
+  /** Host activity while working, and the reply's item events (`e41`). Older hosts omit them. */
+  compacting?: true
+  replyItemEvents?: readonly string[]
   /** The agent asked a question its turn does not wait on (Codex's async question), and the person
    *  has not answered it yet. Turn status is unchanged; only the lead state shows it. Older hosts omit it. */
   awaitsAnswer?: true
@@ -300,13 +304,7 @@ export type AgentSessionStatusSummary = {
   statusStartedAt?: number
 } & AgentSessionStatusPermissionFields
 
-/** `failedAt` dates the run, so a repeat failure with the same message still republishes. */
-export type AgentSessionNamingError = {
-  message: string
-  failedAt: number
-  /** Names Mio-authored copy; `message` stays English for older clients. */
-  messageCode?: string
-}
+export type { AgentSessionNamingError }
 
 export type AgentSessionConversationName = {
   sessionId: string
