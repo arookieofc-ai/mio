@@ -48,8 +48,11 @@ export const ACCOUNT_LOGIN_METHODS = [
     name: 'accounts.nativeCliSignInStart',
     permission: 'accounts-admin',
     params: NativeCliSignInParams,
-    handler: async ({ provider, target }, ctx) =>
-      nativeCliSignInFlows(ctx.runtime).start(signInOwner(ctx), provider, target?.wslDistro)
+    handler: async ({ provider, target, accountId }, ctx) =>
+      nativeCliSignInFlows(ctx.runtime).start(signInOwner(ctx), provider, {
+        distro: target?.wslDistro,
+        accountId
+      })
   }),
   defineMethod({
     name: 'accounts.nativeCliSignInWait',

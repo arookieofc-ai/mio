@@ -4,6 +4,12 @@ import {
 } from '../../agent-accounts/managed-account-types'
 
 export const nativeCliOverrides = {
+  devin: [
+    'WINDSURF_API_KEY',
+    'WINDSURF_API_SERVER_URL',
+    'WINDSURF_HOST_API_SERVER_URL',
+    'DEVIN_SESSIONS_DIR'
+  ],
   copilot: [
     'COPILOT_GITHUB_TOKEN',
     'GH_TOKEN',
@@ -18,11 +24,21 @@ export const nativeCliOverrides = {
     'COPILOT_PROVIDER_API_KEY_COMMAND',
     'COPILOT_PROVIDER_MODEL'
   ],
+  gemini: [
+    'GEMINI_API_KEY',
+    'GOOGLE_API_KEY',
+    'GOOGLE_APPLICATION_CREDENTIALS',
+    'GOOGLE_CLOUD_ACCESS_TOKEN',
+    'GOOGLE_GENAI_USE_VERTEXAI',
+    'GOOGLE_GENAI_USE_GCA',
+    'GOOGLE_GEMINI_BASE_URL'
+  ],
   grok: [
     'XAI_API_KEY',
     'GROK_API_KEY',
     'GROK_OIDC_ISSUER',
     'GROK_OIDC_CLIENT_ID',
+    'GROK_AUTH_PATH',
     'GROK_AUTH_PROVIDER_COMMAND',
     'GROK_AUTH_EXPIRED',
     'GROK_AUTH_TOKEN',
@@ -34,7 +50,7 @@ export const nativeCliOverrides = {
 
 export function bindNativeCliHome(
   env: Record<string, string | undefined>,
-  provider: NativeCliAccountProvider,
+  provider: NativeCliAccountProvider | 'gemini',
   home: string,
   inheritParent = false
 ): void {
@@ -61,7 +77,7 @@ export function bindNativeCliHome(
 
 export function restoreNativeCliHome(
   env: Record<string, string | undefined>,
-  provider: NativeCliAccountProvider,
+  provider: NativeCliAccountProvider | 'gemini',
   restoreOriginal: boolean
 ): void {
   const variable = nativeCliHome[provider]

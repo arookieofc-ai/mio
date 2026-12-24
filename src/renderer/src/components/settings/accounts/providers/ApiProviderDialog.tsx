@@ -152,7 +152,7 @@ export function ApiProviderDialog<Result>({
               'accounts.openCodeApi.urlError',
               'Use HTTPS or a local HTTP address without credentials, query parameters or a fragment.'
             )
-          : t('accounts.openCodeApi.modelsError', 'Enter 1 to 64 model IDs without spaces.')
+          : t('accounts.openCodeApi.modelsError', 'Enter 1 to 1024 model IDs without spaces.')
       )
       return
     }

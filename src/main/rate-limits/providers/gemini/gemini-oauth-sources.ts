@@ -3,7 +3,8 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { getMainHttpClient } from '../../../network/http-client'
 import { extractOAuthClientCredentials } from './gemini-cli-oauth-extractor'
-import { writeCredentialFileAtomic } from '../../../credentials/integration-credential-file'
+import { inCredentialFileOrder, stageCredentialFile } from '../../../credentials/credential-file-io'
+import { isRecord } from '../../../../shared/validation/is-record'
 
 const API_TIMEOUT_MS = 10_000
 const OAUTH_CREDS_PATH = path.join(homedir(), '.gemini', 'oauth_creds.json')
@@ -53,23 +54,27 @@ export async function readAuthJson(): Promise<AuthJson | null> {
   return null
 }
 
-export async function readGeminiCredentials(): Promise<GeminiCredentials | null> {
+export async function readGeminiCredentials(
+  file = OAUTH_CREDS_PATH
+): Promise<GeminiCredentials | null> {
   try {
-    const raw = await readFile(OAUTH_CREDS_PATH, 'utf-8')
-    const parsed = JSON.parse(raw) as unknown
+    const raw = await readFile(file, 'utf-8')
+    const parsed: unknown = JSON.parse(raw)
     if (
-      parsed &&
-      typeof parsed === 'object' &&
-      'access_token' in parsed &&
-      typeof parsed.access_token === 'string' &&
-      'refresh_token' in parsed &&
-      typeof parsed.refresh_token === 'string' &&
-      'expiry_date' in parsed &&
-      typeof parsed.expiry_date === 'number'
+      !isRecord(parsed) ||
+      typeof parsed.refresh_token !== 'string' ||
+      !parsed.refresh_token ||
+      (parsed.access_token !== undefined && typeof parsed.access_token !== 'string') ||
+      (parsed.expiry_date !== undefined && typeof parsed.expiry_date !== 'number')
     ) {
-      return parsed as GeminiCredentials
+      return null
     }
-    return null
+    return {
+      ...parsed,
+      refresh_token: parsed.refresh_token,
+      access_token: parsed.access_token ?? '',
+      expiry_date: parsed.expiry_date ?? 0
+    }
   } catch (err) {
     if (err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT') {
       return null
@@ -79,11 +84,30 @@ export async function readGeminiCredentials(): Promise<GeminiCredentials | null>
 }
 
 // Atomic replacement must preserve owner-only credentials despite miod's login umask (#31125).
-export async function saveGeminiCredentials(creds: GeminiCredentials): Promise<void> {
-  await writeCredentialFileAtomic(
-    OAUTH_CREDS_PATH,
-    Buffer.from(JSON.stringify(creds, null, 2), 'utf-8')
-  )
+export async function saveGeminiCredentials(
+  creds: GeminiCredentials,
+  file = OAUTH_CREDS_PATH,
+  expected?: GeminiCredentials
+): Promise<void> {
+  await inCredentialFileOrder(file, async () => {
+    const saved = await stageCredentialFile(file, JSON.stringify(creds, null, 2), {
+      syncFile: true,
+      requirePrivateWindowsFile: file !== OAUTH_CREDS_PATH,
+      shouldPublish: expected
+        ? async () => {
+            const current = await readGeminiCredentials(file)
+            return (
+              current?.refresh_token === expected.refresh_token &&
+              current.access_token === expected.access_token &&
+              current.expiry_date === expected.expiry_date
+            )
+          }
+        : undefined
+    })
+    if (!saved) {
+      throw new Error('Gemini credentials changed during refresh.')
+    }
+  })
 }
 
 export type RefreshTokenResult = {

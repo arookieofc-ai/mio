@@ -11,6 +11,11 @@ import { resolveForeignSqliteReaderEntryPath } from './foreign-sqlite-reader-ent
 import type { CodexStateDbBackfillRead } from './codex-state-db-backfill-result'
 import type { CodexStateThreadInfo } from './foreign-sqlite-reader-protocol'
 import type { BinderSessionRow, OpenCodeSessionCursor } from './opencode-binder-sessions-result'
+import {
+  failedAccountCapture,
+  type OpenCodeAccountCapture,
+  type OpenCodeAccountCaptureResult
+} from './opencode-account-credentials-result'
 import type { OpenCodeGoStoredCredentialRead } from './opencode-go-credential-result'
 import {
   openCodePromptFailureUnavailable,
@@ -146,6 +151,15 @@ export async function readOpenCodePromptFailure(
     return openCodePromptFailureUnavailable()
   }
   return getSharedClient().readOpenCodePromptFailure(query)
+}
+
+export async function captureOpenCodeAccount(
+  request: OpenCodeAccountCapture
+): Promise<OpenCodeAccountCaptureResult> {
+  if (!(await ensureWorkerEntryPath())) {
+    return failedAccountCapture()
+  }
+  return getSharedClient().captureOpenCodeAccount(request)
 }
 
 /** OpenCode writes this database during every session, so a stat stamp would rarely skip the worker. */

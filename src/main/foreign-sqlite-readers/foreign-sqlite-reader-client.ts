@@ -24,6 +24,12 @@ import {
   type OpenCodePromptFailureResult
 } from './opencode-prompt-failure-result'
 import {
+  failedAccountCapture,
+  parseOpenCodeAccountCapture,
+  type OpenCodeAccountCapture,
+  type OpenCodeAccountCaptureResult
+} from './opencode-account-credentials-result'
+import {
   openCodeGoStoredCredentialUnreadable,
   parseOpenCodeGoStoredCredential,
   type OpenCodeGoStoredCredentialRead
@@ -48,6 +54,7 @@ const READ_TIMEOUT_MS: Record<ForeignSqliteReaderKind, number> = {
   openCodePromptFailure: 2_000,
   // Same WAL-rebuild margin as Cursor; the usage poll waits on this read.
   openCodeGoCredential: 10_000,
+  openCodeAccountCredentials: 20_000,
   orcaProfileState: 10_000,
   codexStateThreadInfo: 10_000,
   // Lists the home and sessions/ besides the SQLite open; a WSL home crosses a busy 9P.
@@ -60,6 +67,7 @@ const DEFAULT_IDLE_TEARDOWN_MS: Record<ForeignSqliteReaderKind, number> = {
   openCodeBinderSessions: 30_000,
   openCodePromptFailure: 30_000,
   openCodeGoCredential: 30_000,
+  openCodeAccountCredentials: 30_000,
   orcaProfileState: 30_000,
   codexStateThreadInfo: 30_000,
   codexStateDbBackfill: 30_000
@@ -68,6 +76,7 @@ export class ForeignSqliteReaderClient {
   private readonly cursorProfile: ForeignSqliteReaderLane<CursorDesktopProfileReadResult>
   private readonly openCodeBinderSessions: ForeignSqliteReaderLane<BinderSessionRow[]>
   private readonly openCodePromptFailure: ForeignSqliteReaderLane<OpenCodePromptFailureResult>
+  private readonly openCodeAccountCredentials: ForeignSqliteReaderLane<OpenCodeAccountCaptureResult>
   private readonly openCodeGoCredential: ForeignSqliteReaderLane<OpenCodeGoStoredCredentialRead>
   private readonly orcaProfileState: ForeignSqliteReaderLane<OrcaProfileStateReadResult>
   private readonly codexStateThreadInfo: ForeignSqliteReaderLane<CodexStateThreadInfo>
@@ -111,6 +120,12 @@ export class ForeignSqliteReaderClient {
       parseOpenCodeGoStoredCredential,
       openCodeGoStoredCredentialUnreadable,
       settings('openCodeGoCredential')
+    )
+    this.openCodeAccountCredentials = new ForeignSqliteReaderLane(
+      'openCodeAccountCredentials',
+      parseOpenCodeAccountCapture,
+      failedAccountCapture,
+      settings('openCodeAccountCredentials')
     )
     this.orcaProfileState = new ForeignSqliteReaderLane(
       'orcaProfileState',
@@ -166,10 +181,19 @@ export class ForeignSqliteReaderClient {
     this.openCodeBinderSessions.dispose()
     this.openCodePromptFailure.dispose()
     this.openCodeGoCredential.dispose()
+    this.openCodeAccountCredentials.dispose()
     this.orcaProfileState.dispose()
     this.codexStateThreadInfo.dispose()
     this.codexStateDbBackfillWsl.dispose()
     this.codexStateDbBackfillHost.dispose()
+  }
+
+  captureOpenCodeAccount(request: OpenCodeAccountCapture): Promise<OpenCodeAccountCaptureResult> {
+    return this.openCodeAccountCredentials.read(JSON.stringify(request), (id) => ({
+      ...request,
+      id,
+      kind: 'openCodeAccountCredentials'
+    }))
   }
 
   readOpenCodeGoCredential(dbPath: string): Promise<OpenCodeGoStoredCredentialRead> {

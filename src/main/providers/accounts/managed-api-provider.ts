@@ -10,6 +10,35 @@ import {
 import { runWslGuestNodeHelper } from '../../wsl/execution/wsl-guest-node-helper'
 import { assertApiProviderReady, getApiProvider, writeApiProvider } from './native-api-provider'
 
+export type ApiProviderSource = { magpieSourceId: string } | { apiServiceId: string; label: string }
+
+export function newApiAccountMetadata(email: string, source?: ApiProviderSource) {
+  const owner = source && 'apiServiceId' in source ? { apiServiceId: source.apiServiceId } : source
+  const now = Date.now()
+  return {
+    ...owner,
+    email,
+    apiAccount: true as const,
+    createdAt: now,
+    updatedAt: now,
+    lastAuthenticatedAt: now
+  }
+}
+
+export function apiAccountUpdater<T extends { id: string; email: string; apiServiceId?: string }>(
+  account: T,
+  source?: ApiProviderSource
+): (current: T) => T {
+  const service = source && 'apiServiceId' in source ? source : undefined
+  if (account.apiServiceId !== service?.apiServiceId) {
+    throw new Error('Edit this configuration in API services.')
+  }
+  return (current) =>
+    current.id === account.id
+      ? { ...current, email: service?.label ?? current.email, updatedAt: Date.now() }
+      : current
+}
+
 export async function requestWslProviderModels(
   distro: string,
   request: ProviderModelRequest

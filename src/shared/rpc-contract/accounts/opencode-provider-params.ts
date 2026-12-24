@@ -35,7 +35,7 @@ export const ProviderModelId = lazyZodSchema(() =>
 export const OpenCodeProviderSettings = lazyZodSchema(() =>
   z.strictObject({
     baseUrl: z.string().trim().max(2048).refine(validBaseUrl),
-    models: z.array(ProviderModelId).min(1).max(64)
+    models: z.array(ProviderModelId).min(1).max(1024)
   })
 )
 

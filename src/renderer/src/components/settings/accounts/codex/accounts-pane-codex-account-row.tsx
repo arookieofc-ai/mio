@@ -1,6 +1,9 @@
 import { AccountQuota } from '../AccountQuota'
 import { Button } from '../../../ui/button'
-import type { CodexRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
+import {
+  isProviderApiAccount,
+  type CodexRateLimitAccountsState
+} from '../../../../../../shared/agent-accounts/managed-account-types'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { getCodexAccountDisplayDetail } from '../../../../../../shared/agent-accounts/codex-account-display-label'
@@ -53,9 +56,9 @@ export function renderCodexAccountRow(
     accountRuntime,
     accountVisibilityOptions
   )
-  const isApiAccount = account.apiAccount === true
+  const isApiAccount = isProviderApiAccount(account)
   const canReauthenticate = !isApiAccount && canSignInFromPane(accountVisibilityOptions)
-  const canEditApiAccount = isApiAccount && apiAccountsAvailable
+  const canEditApiAccount = isApiAccount && !account.apiServiceId && apiAccountsAvailable
   // Desktop rate-limit polls cannot describe remote-owned account auth.
   const accountAuthWarning =
     isRemoteAccountScope || isApiAccount

@@ -112,7 +112,14 @@ const ACCOUNT_METHOD_DEFINITIONS = [
       if (clientKind !== undefined) {
         throw new Error('Adding accounts is only available on the Mio host runtime.')
       }
-      return runtime.addDataAccountFromHome(params.provider, params.sourceDataHome, params.label)
+      const state = await runtime.addDataAccountFromHome(
+        params.provider,
+        params.sourceDataHome,
+        params.label,
+        params.accountId
+      )
+      expireAccountModels(params.provider, runtime)
+      return state
     }
   }),
   defineMethod({

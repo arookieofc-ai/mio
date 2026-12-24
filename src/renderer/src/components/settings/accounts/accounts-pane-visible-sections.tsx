@@ -17,7 +17,7 @@ import { addCodexLogin } from './codex/accounts-pane-codex-section'
 import { renderOpenCodeAccountsSection } from './providers/accounts-pane-opencode-section'
 import { MiniMaxAccountsSection } from './usage/MiniMaxAccountsSection'
 import { ZcodePlanAccountsSection } from './usage/ZcodePlanAccountsSection'
-import { OpenCodeProviderDialog } from './providers/OpenCodeProviderDialog'
+import { ApiServicesSection } from './providers/ApiServicesSection'
 import { isNativeCliAccountProvider } from '../../../../../shared/agent-accounts/managed-account-types'
 import { NativeCliSignInDialog } from './sign-in/NativeCliSignInDialog'
 import { ProfileSignInDialog } from './providers/ProfileSignInDialog'
@@ -28,6 +28,7 @@ import {
   accountServices,
   apiServices,
   matchingEntries,
+  accountView,
   accountServiceForSearch,
   serviceName,
   type DataRoster,
@@ -50,31 +51,7 @@ type AccountsPaneVisibleSectionsInput = {
   miniMaxRateLimits: AccountsPaneSectionModel['codexRateLimits']
 }
 
-type Panel = 'browse' | 'add' | 'import' | 'signIn' | 'openCodeApi'
-
-function accountView(
-  sectionId: string | undefined,
-  search: string
-): { tab: AccountTab; id: string } {
-  const term = search.trim().toLowerCase()
-  if (term && !/^chatgpt[ -]api$/.test(term) && /api|密钥|minimax|open.?code go|glm/.test(term)) {
-    const id = /claude|anthropic/.test(term)
-      ? 'claude'
-      : /open.?code|minimax|glm/.test(term)
-        ? 'opencode'
-        : 'codex'
-    return { tab: 'api', id }
-  }
-  const match = term && accountServiceForSearch(term)
-  if (match) {
-    return { tab: 'login', id: match }
-  }
-  const id = sectionId?.replace(/^accounts-/, '')
-  if (id && ['minimax', 'opencode-go', 'zcode'].includes(id)) {
-    return { tab: 'api', id: 'opencode' }
-  }
-  return { tab: 'login', id: id && accountServiceForSearch(id) === id ? id : 'codex' }
-}
+type Panel = 'browse' | 'add' | 'import' | 'signIn' | 'newService'
 
 export function AccountsPaneVisibleSections(
   props: AccountsPaneVisibleSectionsInput
@@ -132,12 +109,19 @@ function AccountDirectory(
   const [panel, setPanel] = useState<Panel | null>(null)
   const [importService, setImportService] = useState<string>()
   const [renewLabel, setRenewLabel] = useState<string>()
+  const [renewAccountId, setRenewAccountId] = useState<string>()
   const target = props.accountNavigation
   const services = accountServices(model, roster.data)
   const visibleServices =
     tab === 'login'
       ? services
-      : services.filter((service) => apiServices.some((id) => id === service.id))
+      : services.filter(
+          (service) =>
+            apiServices.includes(service.id) && service.entries.some((entry) => entry.tab === 'api')
+        )
+  const activeService = visibleServices.some((service) => service.id === selected)
+    ? selected
+    : (visibleServices[0]?.id ?? selected)
   const blocked =
     roster.busy ||
     model.accountRuntimeUnavailable ||
@@ -152,7 +136,7 @@ function AccountDirectory(
     }))
     .filter(({ service, entries }) => {
       if (!filtered) {
-        return service.id === selected
+        return service.id === activeService
       }
       const term = query.trim().toLowerCase()
       return (
@@ -175,17 +159,14 @@ function AccountDirectory(
     setRenewLabel(label)
     setPanel('import')
   }
-  function add(id: string): void {
+  function add(id: string, accountId?: string): void {
     if (blocked) {
       return
     }
     navigate(tab, id)
+    setRenewAccountId(accountId)
     if (tab === 'api') {
-      if (id === 'codex' || id === 'claude') {
-        model.openApiAccountEditor(id)
-      } else {
-        setPanel('openCodeApi')
-      }
+      setPanel('newService')
     } else if (id === 'codex' || id === 'claude') {
       if (!canSignInFromPane(model.accountVisibilityOptions)) {
         return
@@ -195,7 +176,12 @@ function AccountDirectory(
       } else {
         void addClaudeLogin(model)
       }
-    } else if (id === 'devin' || id === 'opencode' || isNativeCliAccountProvider(id)) {
+    } else if (
+      id === 'devin' ||
+      id === 'opencode' ||
+      id === 'gemini' ||
+      isNativeCliAccountProvider(id)
+    ) {
       setPanel('signIn')
     } else if (id !== 'antigravity') {
       openImport(id)
@@ -253,19 +239,38 @@ function AccountDirectory(
             <Download />
             {t('accounts.magpieAccounts.title', 'Import from Magpie')}
           </Button>
-          <Button size="sm" disabled={blocked} onClick={() => setPanel('add')}>
+          <Button size="sm" disabled={blocked} onClick={() => setPanel(api ? 'newService' : 'add')}>
             <Plus />
             {api
-              ? t('accounts.directory.apiAdd', 'Add API')
+              ? t('accounts.apiServices.add', 'Add provider')
               : t('auto.components.settings.AccountsPane.7e9977b560', 'Add account')}
           </Button>
         </div>
         <TabsContent value={tab} className="min-w-0">
           <div className="mt-2 space-y-5">
+            {api && (
+              <ApiServicesSection
+                model={model}
+                query={query}
+                blocked={blocked}
+                revision={props.dataAccountRevision}
+                adding={panel === 'newService'}
+                onCloseAdd={() => setPanel(null)}
+                onApplied={(agent) => {
+                  navigate('api', agent)
+                  onMagpieImport()
+                }}
+              />
+            )}
+            {api && visibleServices.length > 0 && (
+              <h3 className="text-base font-semibold leading-tight">
+                {t('accounts.apiServices.profiles', 'Agent configurations')}
+              </h3>
+            )}
             <AccountServicePicker
               services={visibleServices}
               tab={tab}
-              selected={selected}
+              selected={activeService}
               onSelect={(id) => navigate(tab, id)}
               onBrowse={() => setPanel('browse')}
               pending={pending}
@@ -276,11 +281,9 @@ function AccountDirectory(
                 role="alert"
                 className="flex items-center justify-between gap-2 text-xs text-muted-foreground"
               >
-                {t(
-                  'accounts.directory.dataError',
-                  'Some OpenCode or Devin accounts could not be read on {{host}}.',
-                  { host: accountRuntime.label }
-                )}
+                {t('accounts.directory.dataError', 'Some accounts could not be read on {{host}}.', {
+                  host: accountRuntime.label
+                })}
                 <Button
                   variant="ghost"
                   size="xs"
@@ -291,7 +294,7 @@ function AccountDirectory(
                 </Button>
               </div>
             )}
-            {groups.length === 0 && (
+            {!api && groups.length === 0 && (
               <p className="py-5 text-center text-sm text-muted-foreground">
                 {t('accounts.directory.empty', 'No matches')}
               </p>
@@ -308,7 +311,9 @@ function AccountDirectory(
                 intlLocale={intlLocale}
                 readsOwnerGrokCursor={readsOwnerGrokCursor}
                 onAdd={() => add(service.id)}
-                onRenew={openImport}
+                onRenew={(id, label, accountId) =>
+                  accountId ? add(id, accountId) : openImport(id, label)
+                }
                 onNavigate={navigate}
               />
             ))}
@@ -364,6 +369,7 @@ function AccountDirectory(
       {panel === 'signIn' && isNativeCliAccountProvider(selected) && (
         <NativeCliSignInDialog
           provider={selected}
+          accountId={renewAccountId}
           owner={accountOwner}
           runtime={accountRuntime}
           onClose={() => setPanel(null)}
@@ -373,32 +379,21 @@ function AccountDirectory(
           }}
         />
       )}
-      {panel === 'signIn' && (selected === 'devin' || selected === 'opencode') && (
-        <ProfileSignInDialog
-          id={selected}
-          host={accountRuntime.label}
-          wsl={accountRuntime.runtime === 'wsl'}
-          onClose={() => setPanel(null)}
-          onImport={() => openImport(selected === 'opencode' ? undefined : selected)}
-          onRefresh={() => {
-            setPanel(null)
-            void roster.reload()
-          }}
-        />
-      )}
-      {panel === 'openCodeApi' && (
-        <OpenCodeProviderDialog
-          target={accountOwner}
-          runtime={accountRuntime}
-          account={null}
-          onClose={() => setPanel(null)}
-          saveDisabled={blocked}
-          onSaved={(next) => {
-            roster.update('opencode', next)
-            setPanel(null)
-          }}
-        />
-      )}
+      {panel === 'signIn' &&
+        (selected === 'devin' || selected === 'opencode' || selected === 'gemini') && (
+          <ProfileSignInDialog
+            id={selected}
+            accountId={renewAccountId}
+            host={accountRuntime.label}
+            wsl={accountRuntime.runtime === 'wsl'}
+            onClose={() => setPanel(null)}
+            onImport={() => openImport(selected === 'opencode' ? undefined : selected)}
+            onRefresh={() => {
+              setPanel(null)
+              void roster.reload()
+            }}
+          />
+        )}
     </div>
   )
 }

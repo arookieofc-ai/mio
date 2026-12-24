@@ -6,6 +6,7 @@ export type NativeCliAccountProvider = (typeof nativeCliAccountProviders)[number
 export const managedDataAccountProviders = [
   'opencode',
   'devin',
+  'gemini',
   ...nativeCliAccountProviders
 ] as const
 export type ManagedDataAccountProvider = (typeof managedDataAccountProviders)[number]
@@ -17,18 +18,38 @@ export function isNativeCliAccountProvider(id: string): id is NativeCliAccountPr
   return id === 'copilot' || id === 'grok'
 }
 
-export const nativeCliHome = { copilot: 'COPILOT_HOME', grok: 'GROK_HOME' } as const
+export const nativeCliHome = {
+  copilot: 'COPILOT_HOME',
+  grok: 'GROK_HOME',
+  gemini: 'GEMINI_CLI_HOME'
+} as const
 
 export type ManagedDataAccountSummary = {
   id: string
   label: string
   integrations: string[]
   nativeIdentity?: string
+  magpieGrokSubject?: string
   openCodeProvider?: true
+  apiConfigDigest?: string
+  apiServiceId?: string
   magpieSourceId?: string
   credentialKind?: 'oauth' | 'api' | 'session'
   needsSignIn?: true
   createdAt: number
+}
+
+export function isApiProfile(
+  account: Pick<ManagedDataAccountSummary, 'openCodeProvider' | 'credentialKind'>
+): boolean {
+  return !!account.openCodeProvider || account.credentialKind === 'api'
+}
+
+export function isProviderApiAccount(account: {
+  apiAccount?: true
+  authMethod?: ClaudeManagedAccountSummary['authMethod']
+}): boolean {
+  return !!account.apiAccount || account.authMethod === 'api-key'
 }
 
 export type ManagedDataAccountsState = {
@@ -36,10 +57,44 @@ export type ManagedDataAccountsState = {
   activeAccountId: string | null
 }
 
+// Keep the old OpenCode store addressable by its sessions and visible while it is selected.
+export function visibleDataAccounts(roster: ManagedDataRoster): ManagedDataRoster {
+  const previous = roster.opencode
+  if (!previous?.accounts.some((account) => account.magpieSourceId)) {
+    return roster
+  }
+  const owners = new Map([
+    ['github-copilot', roster.copilot],
+    ['copilot', roster.copilot],
+    ['google', roster.gemini],
+    ['grok', roster.grok],
+    ['devin', roster.devin]
+  ])
+  const accounts = previous.accounts.filter((account) => {
+    if (
+      !account.magpieSourceId ||
+      account.id === previous.activeAccountId ||
+      account.openCodeProvider ||
+      account.integrations.length !== 1
+    ) {
+      return true
+    }
+    return !owners
+      .get(account.integrations[0])
+      ?.accounts.some(
+        (native) =>
+          native.magpieSourceId === account.magpieSourceId &&
+          native.credentialKind === account.credentialKind
+      )
+  })
+  return { ...roster, opencode: { ...previous, accounts } }
+}
+
 export type CodexManagedAccount = {
   id: string
   email: string
   apiAccount?: true
+  apiServiceId?: string
   magpieSourceId?: string
   managedHomePath: string
   managedHomeRuntime?: 'host' | 'wsl'
@@ -57,6 +112,7 @@ export type CodexManagedAccountSummary = {
   id: string
   email: string
   apiAccount?: true
+  apiServiceId?: string
   magpieSourceId?: string
   /** The name the user gave this account; the email stays its sign-in identity. */
   displayName?: string
@@ -102,6 +158,7 @@ export type ClaudeManagedAccount = {
   id: string
   email: string
   apiAccount?: true
+  apiServiceId?: string
   magpieSourceId?: string
   managedAuthPath: string
   managedAuthRuntime?: 'host' | 'wsl'
@@ -125,6 +182,7 @@ export type ClaudeManagedAccountSummary = {
   id: string
   email: string
   apiAccount?: true
+  apiServiceId?: string
   magpieSourceId?: string
   /** The name the user gave this account; the email stays its sign-in identity. */
   displayName?: string

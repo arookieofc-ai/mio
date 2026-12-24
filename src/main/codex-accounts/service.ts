@@ -2,7 +2,10 @@ import type {
   OpenCodeProviderSave,
   OpenCodeProviderSettings
 } from '../../shared/rpc-contract/accounts/opencode-provider-params'
-import { managedApiProvider } from '../providers/accounts/managed-api-provider'
+import {
+  managedApiProvider,
+  type ApiProviderSource
+} from '../providers/accounts/managed-api-provider'
 import type { CodexRateLimitAccountsState } from '../../shared/agent-accounts/managed-account-types'
 import type { CodexRateLimitResetResult } from '../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { CodexResetCreditExpectedScope } from '../../shared/agent-accounts/codex/codex-reset-credit-scope'
@@ -146,7 +149,7 @@ export class CodexAccountService {
   async saveApiProvider(
     input: OpenCodeProviderSave,
     target?: CodexAccountAddTarget,
-    importSource?: { magpieSourceId: string }
+    importSource?: ApiProviderSource
   ): Promise<CodexRateLimitAccountsState> {
     if (!importSource && !('label' in input && input.preserveSelection)) {
       await this.supersedePendingLogin()

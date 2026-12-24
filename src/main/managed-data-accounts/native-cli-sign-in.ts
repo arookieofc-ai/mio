@@ -21,6 +21,7 @@ import type { ManagedDataAccountService } from './service'
 export const NATIVE_CLI_TIMEOUT_MS = 15 * 60_000
 
 export type NativeCliChannel = {
+  accountId?: string
   signal: AbortSignal
   onPrompt: (prompt: NativeCliPrompt) => void
 }
@@ -148,11 +149,18 @@ export async function signInNativeCli(
       }
       throw new Error('login')
     }
-    const state = await service.saveNativeLogin(provider, home, signal).catch(() => {
-      signal.throwIfAborted()
-      throw new Error('storage')
-    })
-    const account = state.accounts.find((entry) => entry.id === state.activeAccountId)
+    const state = await service
+      .saveNativeLogin(provider, home, signal, channel.accountId)
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.message === 'identity') {
+          throw error
+        }
+        signal.throwIfAborted()
+        throw new Error('storage')
+      })
+    const account = state.accounts.find(
+      (entry) => entry.id === (channel.accountId ?? state.activeAccountId)
+    )
     if (!account) {
       throw new Error('storage')
     }

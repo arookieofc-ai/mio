@@ -3,16 +3,18 @@ import { ServiceIcon } from '../AccountServicePicker'
 import { serviceName, serviceId as loginService } from '../account-services'
 import { useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
+import { captureRuntimeEnvironmentRequestRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import {
   requireWslAccountDistro,
   type LocalAccountRuntime
 } from '@/lib/provider-accounts/account-runtime-label'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import type {
-  ManagedDataAccountProvider,
-  ManagedDataAccountSummary,
-  ManagedDataAccountsState
+import {
+  isNativeCliAccountProvider,
+  type ManagedDataAccountProvider,
+  type ManagedDataAccountSummary,
+  type ManagedDataAccountsState
 } from '../../../../../../shared/agent-accounts/managed-account-types'
 import type { OpenCodeProviderSettings } from '../../../../../../shared/rpc-contract/accounts/opencode-provider-params'
 import { OpenCodeProviderDialog, type OpenCodeProviderEdit } from './OpenCodeProviderDialog'
@@ -54,12 +56,18 @@ export function ManagedDataAccountsSection({
   setBusy: (busy: boolean) => void
   onRefresh: () => void
   onAdd: () => void
-  onRenew: (id: string, label: string) => void
+  onRenew: (id: string, label: string, accountId?: string) => void
   onUpdated: (state: ManagedDataAccountsState) => void
   api: boolean
   unavailable?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const [rpcOptions] = useState(() => ({
+    expectedEnvironmentPairingRevision:
+      target.kind === 'environment'
+        ? captureRuntimeEnvironmentRequestRevision(target.environmentId)
+        : undefined
+  }))
   const [error, setError] = useState<string | null>(null)
   const [removeId, setRemoveId] = useState<string | null>(null)
   const [editor, setEditor] = useState<OpenCodeProviderEdit | null>(null)
@@ -74,14 +82,24 @@ export function ManagedDataAccountsSection({
     try {
       onUpdated(
         wslDistro !== undefined
-          ? await callRuntimeRpc<ManagedDataAccountsState>(target, 'accounts.wslData', {
-              target: { runtime: 'wsl', wslDistro: requireWslAccountDistro(wslDistro) },
-              request: { action, provider, accountId }
-            })
-          : await callRuntimeRpc<ManagedDataAccountsState>(target, `accounts.${action}Data`, {
-              provider,
-              accountId
-            })
+          ? await callRuntimeRpc<ManagedDataAccountsState>(
+              target,
+              'accounts.wslData',
+              {
+                target: { runtime: 'wsl', wslDistro: requireWslAccountDistro(wslDistro) },
+                request: { action, provider, accountId }
+              },
+              rpcOptions
+            )
+          : await callRuntimeRpc<ManagedDataAccountsState>(
+              target,
+              `accounts.${action}Data`,
+              {
+                provider,
+                accountId
+              },
+              rpcOptions
+            )
       )
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -99,13 +117,23 @@ export function ManagedDataAccountsSection({
     try {
       const settings =
         wslDistro !== undefined
-          ? await callRuntimeRpc<OpenCodeProviderSettings>(target, 'accounts.wslData', {
-              target: { runtime: 'wsl', wslDistro: requireWslAccountDistro(wslDistro) },
-              request: { action: 'getOpenCodeProvider', accountId: account.id }
-            })
-          : await callRuntimeRpc<OpenCodeProviderSettings>(target, 'accounts.openCodeProviderGet', {
-              accountId: account.id
-            })
+          ? await callRuntimeRpc<OpenCodeProviderSettings>(
+              target,
+              'accounts.wslData',
+              {
+                target: { runtime: 'wsl', wslDistro: requireWslAccountDistro(wslDistro) },
+                request: { action: 'getOpenCodeProvider', accountId: account.id }
+              },
+              rpcOptions
+            )
+          : await callRuntimeRpc<OpenCodeProviderSettings>(
+              target,
+              'accounts.openCodeProviderGet',
+              {
+                accountId: account.id
+              },
+              rpcOptions
+            )
       setEditor({ ...settings, accountId: account.id, label: account.label })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -151,12 +179,12 @@ export function ManagedDataAccountsSection({
           >
             <RefreshCw className={loading ? 'animate-spin' : undefined} />
           </Button>
-          <Button size="xs" variant="outline" disabled={writeDisabled} onClick={onAdd}>
-            <Plus />
-            {api
-              ? t('accounts.directory.apiAdd', 'Add API')
-              : t('auto.components.settings.AccountsPane.7e9977b560', 'Add account')}
-          </Button>
+          {!api && (
+            <Button size="xs" variant="outline" disabled={writeDisabled} onClick={onAdd}>
+              <Plus />
+              {t('auto.components.settings.AccountsPane.7e9977b560', 'Add account')}
+            </Button>
+          )}
         </div>
       }
     >
@@ -211,7 +239,7 @@ export function ManagedDataAccountsSection({
                   {account.openCodeProvider
                     ? t('accounts.openCodeApi.key', 'API key')
                     : account.integrations.map(serviceName).join(', ')}
-                  {api && account.credentialKind === 'api' && (
+                  {api && !account.apiServiceId && account.credentialKind === 'api' && (
                     <> · {t('accounts.magpieAccounts.pluginKey', 'Plugin API key')}</>
                   )}
                   {account.needsSignIn && (
@@ -220,7 +248,7 @@ export function ManagedDataAccountsSection({
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                {provider === 'opencode' && account.openCodeProvider && (
+                {provider === 'opencode' && account.openCodeProvider && !account.apiServiceId && (
                   <Button
                     variant="ghost"
                     size="xs"
@@ -230,7 +258,29 @@ export function ManagedDataAccountsSection({
                     {t('accounts.openCodeApi.edit', 'Edit')}
                   </Button>
                 )}
-                {account.needsSignIn ? (
+                {!api && isNativeCliAccountProvider(provider) && !account.needsSignIn && (
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    disabled={writeDisabled}
+                    onClick={() => onRenew(provider, account.label, account.id)}
+                  >
+                    {t('accounts.claude.signInAgain', 'Sign in again')}
+                  </Button>
+                )}
+                {account.needsSignIn &&
+                (isNativeCliAccountProvider(provider) ||
+                  provider === 'gemini' ||
+                  (provider === 'opencode' && account.integrations[0] === 'opencode' && !api)) ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={writeDisabled}
+                    onClick={() => onRenew(provider, account.label, account.id)}
+                  >
+                    {t('accounts.claude.signInAgain', 'Sign in again')}
+                  </Button>
+                ) : account.needsSignIn ? (
                   <Button
                     size="xs"
                     variant="outline"

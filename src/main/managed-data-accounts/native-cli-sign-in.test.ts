@@ -1,10 +1,28 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { bindNativeCliHome } from '../../shared/agent-launch/environment/native-cli-account-environment'
+import { importMagpieDataAccounts } from '../providers/accounts/magpie-login-source'
 import { parseNativeCliPrompt } from './native-cli-sign-in'
 import { ManagedDataAccountService } from './service'
+import { ManagedDataAccountStateFile } from './managed-data-account-state-file'
+import SyncDatabase, { isSqliteAvailable } from '../sqlite/sync-database'
+import {
+  readGeminiCredentials,
+  saveGeminiCredentials
+} from '../rate-limits/providers/gemini/gemini-oauth-sources'
+
+vi.mock('../foreign-sqlite-readers/foreign-sqlite-reader-spawn', async () => {
+  const { ForeignSqliteReaderClient } =
+    await import('../foreign-sqlite-readers/foreign-sqlite-reader-client')
+  const { handleForeignSqliteReaderRequest } =
+    await import('../foreign-sqlite-readers/foreign-sqlite-reader-dispatch')
+  const { inProcessWorker } = await import('../worker-threads/in-process-worker.test-fixture')
+  const worker = inProcessWorker(handleForeignSqliteReaderRequest)
+  const client = new ForeignSqliteReaderClient({ workerFactory: worker.factory })
+  return { captureOpenCodeAccount: client.captureOpenCodeAccount.bind(client) }
+})
 
 let root: string
 let accounts: ManagedDataAccountService
@@ -17,6 +35,149 @@ beforeEach(async () => {
 })
 
 afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+it('requires the original Google identity and prevents late usage refreshes from replacing newer tokens', async () => {
+  const label = 'alice@example.com'
+  await accounts.importMagpieAccount({
+    sourceId: 'b'.repeat(64),
+    label,
+    provider: 'gemini',
+    needsSignIn: true
+  })
+  const id = accounts.list('gemini').accounts[0].id
+  const folder = join(root, '.gemini')
+  mkdirSync(folder)
+  writeFileSync(join(folder, 'oauth_creds.json'), JSON.stringify({ refresh_token: 'first' }))
+  const identity = join(folder, 'google_accounts.json')
+  writeFileSync(identity, JSON.stringify({ active: 'other@example.com' }))
+  await expect(accounts.add('gemini', root, label, id)).rejects.toThrow('original Gemini account')
+  await expect(accounts.select('gemini', id)).rejects.toThrow('Sign in again')
+  writeFileSync(identity, JSON.stringify({ active: 'Alice@example.com' }))
+  await accounts.add('gemini', root, label, id)
+  await accounts.select('gemini', id)
+  const { GEMINI_CLI_HOME } = await accounts.launchEnvironment('gemini')
+  const file = join(GEMINI_CLI_HOME, '.gemini', 'oauth_creds.json')
+  const expected = { access_token: '', refresh_token: 'first', expiry_date: 0 }
+  expect(await readGeminiCredentials(file)).toEqual(expected)
+  const rotated = { access_token: 'new', refresh_token: 'second', expiry_date: 456 }
+  await saveGeminiCredentials(rotated, file, expected)
+  await expect(saveGeminiCredentials(expected, file, expected)).rejects.toThrow('changed')
+  expect(await readGeminiCredentials(file)).toEqual(rotated)
+})
+
+it.skipIf(!isSqliteAvailable())(
+  'only reconnects the intended active OpenCode Console identity in an empty conversation store',
+  async () => {
+    const label = 'alice@example.com'
+    await accounts.importMagpieAccount({
+      sourceId: 'c'.repeat(64),
+      label,
+      provider: 'opencode',
+      integration: 'opencode',
+      console: true,
+      needsSignIn: true
+    })
+    const id = accounts.list('opencode').accounts[0].id
+    mkdirSync(join(root, 'opencode'))
+    const source = new SyncDatabase(join(root, 'opencode', 'opencode.db'))
+    try {
+      source.exec(`
+      CREATE TABLE session (id TEXT);
+      CREATE TABLE account (id TEXT, email TEXT, access_token TEXT, refresh_token TEXT);
+      CREATE TABLE account_state (active_account_id TEXT);
+      INSERT INTO account VALUES ('one','wrong@example.com','test-access','test-refresh');
+      INSERT INTO account_state VALUES ('one');
+    `)
+      await expect(accounts.add('opencode', root, label, id)).rejects.toThrow(
+        'original OpenCode Console'
+      )
+      source.exec(
+        "UPDATE account SET email = 'alice@example.com'; INSERT INTO session VALUES ('existing')"
+      )
+      await expect(accounts.add('opencode', root, label, id)).rejects.toThrow('conversation')
+      await expect(accounts.select('opencode', id)).rejects.toThrow('Sign in again')
+      source.exec('DELETE FROM session')
+      const profile = join(accounts.transcriptEnvironment('opencode', id).XDG_DATA_HOME, 'opencode')
+      mkdirSync(profile, { recursive: true })
+      const existing = join(profile, 'opencode.db')
+      writeFileSync(existing, 'existing conversation data')
+      await expect(accounts.add('opencode', root, label, id)).rejects.toThrow()
+      expect(readFileSync(existing, 'utf8')).toBe('existing conversation data')
+      rmSync(profile, { recursive: true })
+      const interrupted = vi
+        .spyOn(ManagedDataAccountStateFile.prototype, 'persist')
+        .mockImplementationOnce(() => {
+          throw new Error('Unable to publish account metadata')
+        })
+      try {
+        await expect(accounts.add('opencode', root, label, id)).rejects.toThrow(
+          'publish account metadata'
+        )
+        await expect(accounts.select('opencode', id)).rejects.toThrow('Sign in again')
+      } finally {
+        interrupted.mockRestore()
+      }
+      const state = await accounts.add('opencode', root, label, id)
+      expect(state.activeAccountId).toBeNull()
+      await accounts.select('opencode', id)
+      const env = await accounts.launchEnvironment('opencode')
+      const saved = new SyncDatabase(join(env.XDG_DATA_HOME, 'opencode', 'opencode.db'), {
+        readonly: true
+      })
+      try {
+        expect(saved.prepare('SELECT email FROM account').get()?.email).toBe(label)
+      } finally {
+        saved.close()
+      }
+    } finally {
+      source.close()
+    }
+  }
+)
+
+it.skipIf(!isSqliteAvailable())(
+  'binds a Console device login to the imported organization even with the same email',
+  async () => {
+    const label = 'alice@example.com'
+    const server = 'https://example.test/console'
+    writeFileSync(
+      join(root, 'opencode-account.json'),
+      JSON.stringify({
+        server,
+        accountId: 'user1',
+        orgId: 'team1',
+        email: label,
+        access: 'test-only'
+      })
+    )
+    await importMagpieDataAccounts(accounts, root)
+    const id = accounts.list('opencode').accounts[0].id
+    mkdirSync(join(root, 'opencode'))
+    const source = new SyncDatabase(join(root, 'opencode', 'opencode.db'))
+    try {
+      source.exec(
+        'CREATE TABLE session (id TEXT); CREATE TABLE credential(integration_id TEXT, value TEXT)'
+      )
+      const device = (orgID: string) =>
+        JSON.stringify({
+          type: 'oauth',
+          access: 'access',
+          refresh: 'refresh',
+          expires: 100,
+          metadata: { server, accountID: 'user1', orgID, email: label }
+        })
+      source.prepare("INSERT INTO credential VALUES ('opencode',?)").run(device('other'))
+      await expect(accounts.add('opencode', root, label, id)).rejects.toThrow(
+        'original OpenCode Console'
+      )
+      source.prepare('UPDATE credential SET value = ?').run(device('team1'))
+      const result = await accounts.add('opencode', root, label, id)
+      expect(result.accounts[0].needsSignIn).toBeUndefined()
+    } finally {
+      source.close()
+    }
+  }
+)
 
 it('deduplicates refreshed Grok logins without sharing credentials or retargeting existing sessions', async () => {
   const login = async (user: string, key: string) => {

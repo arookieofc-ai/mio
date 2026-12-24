@@ -6,7 +6,8 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { writeSecureFile } from '../../shared/secure-storage/secure-file'
 import {
-  nativeCredentialFiles,
+  grokSubject,
+  accountProfileFiles,
   readNativeLogin,
   saveNativeCredentials
 } from './native-cli-credentials'
@@ -26,11 +27,20 @@ export const managedDataAccountsStateSchema = lazyZodSchema(() =>
           id: z.uuid(),
           label: z.string().min(1).max(120),
           integrations: z.array(z.string()).max(64),
+          magpieGrokSubject: z
+            .string()
+            .regex(/^[0-9a-f]{64}$/)
+            .optional(),
           nativeIdentity: z
             .string()
             .regex(/^[0-9a-f]{64}$/)
             .optional(),
           openCodeProvider: z.literal(true).optional(),
+          apiServiceId: z.uuid().optional(),
+          apiConfigDigest: z
+            .string()
+            .regex(/^[a-f0-9]{64}$/)
+            .optional(),
           magpieSourceId: z
             .string()
             .regex(/^[0-9a-f]{64}$/)
@@ -84,48 +94,93 @@ export class ManagedDataAccountStateFile {
     if (!state.activeAccountId) {
       return undefined
     }
-    const { directory } = this.requireAccount(provider, state.activeAccountId, state)
+    const { directory, account } = this.requireAccount(provider, state.activeAccountId, state)
     const home = join(directory, 'home')
-    this.assertCliHome(provider, home)
+    this.assertCliHome(provider, home, account)
     return home
   }
 
-  isManagedCliHome(provider: NativeCliAccountProvider, home: string): boolean {
+  managedCliAccount(
+    provider: NativeCliAccountProvider | 'devin',
+    home: string
+  ): ManagedDataAccountSummary | undefined {
     const root = join(this.root, provider)
     const id = basename(dirname(home))
-    if (relative(join(root, id, 'home'), home) !== '') {
-      return false
+    const folder = provider === 'devin' ? 'data' : 'home'
+    if (relative(join(root, id, folder), home) !== '') {
+      return undefined
     }
-    this.requireAccount(provider, id)
-    this.assertCliHome(provider, home)
-    return true
+    const { account } = this.requireAccount(provider, id)
+    if (account.needsSignIn) {
+      throw new Error('Sign in again before launching this account.')
+    }
+    this.assertCliHome(provider, home, account)
+    return account
   }
 
-  assertCliHome(provider: NativeCliAccountProvider, home: string): void {
-    if (!this.assertOwned(home).isDirectory()) {
+  assertCliHome(
+    provider: NativeCliAccountProvider | 'devin' | 'gemini',
+    home: string,
+    account: ManagedDataAccountSummary
+  ): void {
+    const { directory, files } = accountProfileFiles(
+      provider,
+      home,
+      account.credentialKind === 'api'
+    )
+    if (
+      !this.assertOwned(home).isDirectory() ||
+      (directory !== home && !this.assertOwned(directory).isDirectory())
+    ) {
       throw new Error('Invalid CLI account directory.')
     }
-    const file = join(home, nativeCredentialFiles[provider])
-    if (!this.assertOwned(file).isFile()) {
-      throw new Error('Invalid CLI account credentials.')
+    for (const name of files) {
+      const file = this.assertOwned(join(directory, name))
+      if (!file.isFile() || file.nlink !== 1) {
+        throw new Error('Invalid CLI account credentials.')
+      }
     }
   }
 
   async saveNativeLogin(
     provider: NativeCliAccountProvider,
     home: string,
-    signal: AbortSignal
+    signal: AbortSignal,
+    accountId?: string
   ): Promise<ManagedDataAccountsState> {
-    const { data, label, nativeIdentity } = await readNativeLogin(provider, home)
+    const login = await readNativeLogin(provider, home)
+    const { data, label, nativeIdentity } = login
     signal.throwIfAborted()
     const state = this.read(provider)
-    const existing = state.accounts.find((account) => account.nativeIdentity === nativeIdentity)
+    const matching = state.accounts.find((account) => account.nativeIdentity === nativeIdentity)
+    const existing = accountId ? this.requireAccount(provider, accountId, state).account : matching
+    const subject = existing?.magpieGrokSubject
+    const samePendingIdentity = subject
+      ? 'session' in login &&
+        [login.session.userId, login.session.email].some(
+          (value) => value && grokSubject(value) === subject
+        )
+      : existing?.label.toLowerCase() === label.toLowerCase()
+    if (
+      existing &&
+      (existing.credentialKind === 'api' ||
+        (matching && matching.id !== existing.id) ||
+        (existing.nativeIdentity && existing.nativeIdentity !== nativeIdentity) ||
+        (!existing.nativeIdentity && !samePendingIdentity))
+    ) {
+      throw new Error('identity')
+    }
     if (existing) {
       const { directory } = this.requireAccount(provider, existing.id, state)
       await saveNativeCredentials(provider, directory, data, signal)
+      existing.nativeIdentity = nativeIdentity
       existing.label = label
+      delete existing.magpieGrokSubject
       delete existing.needsSignIn
-      return this.persist(provider, { ...state, activeAccountId: existing.id })
+      return this.persist(provider, {
+        ...state,
+        activeAccountId: accountId ? state.activeAccountId : existing.id
+      })
     }
     return this.register(provider, label, async (directory) => {
       await saveNativeCredentials(provider, directory, data, signal)

@@ -1,4 +1,5 @@
 import {
+  ApiServiceParams,
   ApiProviderGetParams,
   ApiProviderModelsParams,
   ApiProviderSaveParams,
@@ -12,6 +13,23 @@ import { requestWslProviderModels } from '../../../../providers/accounts/managed
 import { requestProviderModels } from '../../../../providers/accounts/provider-model-request'
 
 export const API_PROVIDER_METHODS = [
+  defineMethod({
+    name: 'accounts.apiServices',
+    permission: 'accounts-admin',
+    params: ApiServiceParams,
+    handler: async (params, { runtime }) => {
+      const result = await runtime.manageApiServices(params)
+      for (const agent of params.request.action === 'apply'
+        ? [params.request.agent]
+        : (result.restoredAgents ?? [])) {
+        agentModelCatalogStore.expireAgent(agent)
+        if (agent === 'opencode') {
+          agentModelCatalogStore.expireAgent('opencode2')
+        }
+      }
+      return result
+    }
+  }),
   defineMethod({
     name: 'accounts.apiProviderModels',
     permission: 'accounts-admin',

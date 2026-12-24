@@ -1,13 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { MagpieAccountImportItem } from '../../../shared/rpc-contract/accounts/magpie-account-import'
 import type { MagpieAccountImportParams } from '../../../shared/rpc-contract/accounts/accounts-params'
 import { isRecord } from '../../../shared/validation/is-record'
-import {
-  openLocalRegularFile,
-  readLocalFileBounded
-} from '../../filesystem/local-file-io/local-regular-file-read'
 import {
   canRenewMagpieAccount,
   isMagpieSessionReference,
@@ -15,34 +10,10 @@ import {
 } from '../../managed-data-accounts/magpie-data-account'
 import type { ManagedDataAccountSummary } from '../../../shared/agent-accounts/managed-account-types'
 import type { ManagedDataAccountService } from '../../managed-data-accounts/service'
-import { resolveMagpieConfigDir } from './magpie-api-provider-import'
-import { stripByteOrderMark } from '../../../shared/text/byte-order-mark'
-
-const MAX_SOURCE_BYTES = 16 * 1024 * 1024
-
-async function readSource(path: string, missing: unknown): Promise<unknown> {
-  try {
-    const before = await lstat(path)
-    if (!before.isFile() || before.nlink !== 1 || before.size > MAX_SOURCE_BYTES) {
-      throw new Error('Invalid Magpie account file.')
-    }
-    const { handle, stats } = await openLocalRegularFile(path)
-    try {
-      if (before.ino !== stats.ino || before.dev !== stats.dev) {
-        throw new Error('Magpie accounts changed during import.')
-      }
-      const data = await readLocalFileBounded(handle, MAX_SOURCE_BYTES, stats.size)
-      return JSON.parse(stripByteOrderMark(data.toString('utf8')))
-    } finally {
-      await handle.close()
-    }
-  } catch (error) {
-    if (isRecord(error) && error.code === 'ENOENT') {
-      return missing
-    }
-    throw new Error('Could not read Magpie accounts.')
-  }
-}
+import { readMagpieJson, resolveMagpieConfigDir } from './magpie-config-source'
+import { magpieCopilotLogin, magpieGrokLogin } from './magpie-native-logins'
+import { consoleIdentity } from '../../managed-data-accounts/account-identity'
+import { geminiCredentials } from '../../managed-data-accounts/gemini-profile'
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
@@ -113,11 +84,11 @@ function pluginCredential(
   return null
 }
 
-function dataAccount(
+async function dataAccount(
   record: Record<string, unknown>,
   item: MagpieAccountImportItem,
   plugins: Record<string, unknown>
-): MagpieDataAccount | null {
+): Promise<MagpieDataAccount | null> {
   const { agent, label, needsSignIn } = item
   if (!agent || !label || record.hidden) {
     return null
@@ -135,51 +106,55 @@ function dataAccount(
     if (
       integration === 'devin' &&
       credential.type === 'api' &&
-      typeof credential.key === 'string' &&
-      credential.key.startsWith('devin-session-token$')
+      typeof credential.key === 'string'
     ) {
-      return { ...base, provider: 'devin', sessionToken: credential.key }
+      if (credential.key.startsWith('devin-session-token$') || credential.key.startsWith('cog_')) {
+        return {
+          ...base,
+          provider: 'devin',
+          sessionToken: credential.key,
+          apiKey: credential.key.startsWith('cog_') || undefined
+        }
+      }
+    }
+    if (credential.type === 'oauth') {
+      if (integration === 'grok') {
+        return magpieGrokLogin(
+          base,
+          text(credential.refresh),
+          text(credential.accountId),
+          text(credential.access)
+        )
+      }
+      if (integration === 'github-copilot' || integration === 'copilot') {
+        return magpieCopilotLogin(base)
+      }
     }
     const session = isMagpieSessionReference(integration, credential)
     return { ...base, provider: 'opencode', integration, credential, session: session || undefined }
   }
-  const auth = record.auth
-  if (
-    !isRecord(auth) ||
-    auth.type === 'api' ||
-    auth.api_key ||
-    auth.apiKey ||
-    auth.OPENAI_API_KEY
-  ) {
+  const auth = isRecord(record.auth) ? record.auth : {}
+  if (auth.type === 'api' || auth.api_key || auth.apiKey || auth.OPENAI_API_KEY) {
     return null
   }
-  const token = text(auth.oauth_token)
-  if (agent === 'copilot' && token) {
-    return {
-      ...base,
-      provider: 'opencode',
-      integration: 'github-copilot',
-      credential: { type: 'oauth', access: token, refresh: token, expires: 0 }
-    }
+  if (agent === 'copilot') {
+    return magpieCopilotLogin(base, text(auth.host))
   }
-  if (
-    agent === 'gemini' &&
-    text(auth.access_token) &&
-    text(auth.refresh_token) &&
-    typeof auth.expiry_date === 'number' &&
-    Number.isFinite(auth.expiry_date) &&
-    auth.expiry_date >= 0
-  ) {
+  if (agent === 'grok') {
+    return magpieGrokLogin(base, text(record.home), label)
+  }
+  if (agent === 'gemini') {
+    const credentials = geminiCredentials(auth)
+    return { ...base, provider: 'gemini', credentials, needsSignIn: needsSignIn || !credentials }
+  }
+  if (agent === 'opencode') {
     return {
       ...base,
       provider: 'opencode',
-      integration: 'google',
-      credential: {
-        type: 'oauth',
-        access: auth.access_token,
-        refresh: auth.refresh_token,
-        expires: auth.expiry_date
-      }
+      integration: 'opencode',
+      console: true,
+      needsSignIn: true,
+      nativeIdentity: consoleIdentity(record.server, record.accountId, record.orgId)
     }
   }
   return null
@@ -212,15 +187,36 @@ export async function importMagpieDataAccounts(
   configDir = resolveMagpieConfigDir(),
   review?: MagpieAccountImportParams['review']
 ): Promise<MagpieLoginBatch> {
-  const logins = await readSource(join(configDir, 'logins.json'), [])
+  const logins = await readMagpieJson(join(configDir, 'logins.json'), [])
   if (!Array.isArray(logins)) {
     throw new Error('Invalid Magpie login file.')
+  }
+  if (review?.category !== 'api') {
+    const consoleAccount = await readMagpieJson(
+      join(configDir, 'opencode-account.json'),
+      null
+    ).catch(() => null)
+    if (isRecord(consoleAccount) && text(consoleAccount.access)) {
+      const user = safeLabel({ user: consoleAccount.email }, consoleAccount) || 'OpenCode Console'
+      logins.push({
+        agent: 'opencode',
+        server: text(consoleAccount.server),
+        accountId: text(consoleAccount.accountId),
+        orgId: text(consoleAccount.orgId),
+        id: JSON.stringify([
+          text(consoleAccount.server),
+          text(consoleAccount.accountId) || user,
+          text(consoleAccount.orgId)
+        ]),
+        user
+      })
+    }
   }
   const hasPlugins = logins.some(
     (entry) => isRecord(entry) && text(entry.agent).startsWith('plugin:')
   )
   const plugins = hasPlugins
-    ? await readSource(join(configDir, 'plugin-auth.json'), {}).catch(() => null)
+    ? await readMagpieJson(join(configDir, 'plugin-auth.json'), {}).catch(() => null)
     : {}
   const pluginSlots = isRecord(plugins) ? plugins : {}
   const native: MagpieLoginBatch['native'] = []
@@ -240,11 +236,13 @@ export async function importMagpieDataAccounts(
       }
       continue
     }
-    const account = dataAccount(record, item, pluginSlots)
+    const account = await dataAccount(record, item, pluginSlots)
     if (account) {
       item.destination = account.provider
+      item.needsSignIn = account.needsSignIn
       item.kind =
-        account.provider === 'opencode' && !account.session && account.credential.type === 'api'
+        (account.provider === 'devin' && account.apiKey) ||
+        ('credential' in account && !account.session && account.credential.type === 'api')
           ? 'plugin-key'
           : 'login'
       if (!includeMagpieItem(item, account.sourceId, review)) {
@@ -258,12 +256,18 @@ export async function importMagpieDataAccounts(
             sources = state.accounts
             saved.set(account.provider, sources)
           }
-          const existing = sources.find((entry) => entry.magpieSourceId === account.sourceId)
+          const identity = 'nativeIdentity' in account ? account.nativeIdentity : undefined
+          const existing = sources.find(
+            (entry) =>
+              entry.magpieSourceId === account.sourceId ||
+              (identity && entry.nativeIdentity === identity)
+          )
           item.status =
-            seen.has(account.sourceId) || (existing && !canRenewMagpieAccount(existing, account))
+            seen.has(identity ?? account.sourceId) ||
+            (existing && !canRenewMagpieAccount(existing, account))
               ? 'skipped'
               : 'available'
-          seen.add(account.sourceId)
+          seen.add(identity ?? account.sourceId)
         } else {
           item.status = await service.importMagpieAccount(
             account,

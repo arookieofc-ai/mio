@@ -37,6 +37,7 @@ export type FetchAllCyclePrepared = {
   miniMaxConfigChanged: boolean
   miniMaxGeneration: number
   zcodeConfigChanged: boolean
+  geminiGeneration: number
   grokGeneration: number
   zcodeGeneration: number
   antigravityGeneration: number

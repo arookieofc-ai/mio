@@ -23,6 +23,9 @@ export function accountDataEnvironment(
   directory: string,
   joinPath = join
 ): Record<string, string> {
+  if (provider === 'gemini') {
+    return { GEMINI_CLI_HOME: joinPath(directory, 'data') }
+  }
   if (isNativeCliAccountProvider(provider)) {
     return { [nativeCliHome[provider]]: joinPath(directory, 'home') }
   }

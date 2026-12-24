@@ -73,6 +73,7 @@ export function toCodexManagedAccountSummary(
     id: account.id,
     email: account.email,
     ...(account.apiAccount ? { apiAccount: true } : {}),
+    ...(account.apiServiceId ? { apiServiceId: account.apiServiceId } : {}),
     ...(account.magpieSourceId ? { magpieSourceId: account.magpieSourceId } : {}),
     ...(displayName ? { displayName } : {}),
     managedHomeRuntime: target.runtime,

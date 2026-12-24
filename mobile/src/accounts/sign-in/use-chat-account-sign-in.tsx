@@ -63,14 +63,12 @@ export function useChatAccountSignIn(input: {
     ) === true
   // The notice row whose own sign-in last finished (as desktop keeps one).
   const [signedInRow, setSignedInRow] = useState<string | null>(null)
-  const signIn = useHostAccountSignIn(client, (account, target) => {
+  const signIn = useHostAccountSignIn(client, (label, target) => {
     if (target.askedBy !== undefined) {
       setSignedInRow(target.askedBy)
     }
-    if (account) {
-      onSignedIn(
-        t('accounts.hostSignIn.signedInAs', 'Signed in as {{email}}', { email: account.email })
-      )
+    if (label) {
+      onSignedIn(t('accounts.hostSignIn.signedInAs', 'Signed in as {{email}}', { email: label }))
     }
   })
   const { start } = signIn

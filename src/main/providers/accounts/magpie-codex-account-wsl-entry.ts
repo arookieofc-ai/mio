@@ -1,6 +1,7 @@
 import { mkdir, lstat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { z } from 'zod'
 import { json } from 'node:stream/consumers'
 import {
   MagpieAccountImportParams,
@@ -47,6 +48,7 @@ async function runDataOperation(operation: string, distro: string) {
         .join(':')
     }
     return signInNativeCli(service, provider, env, {
+      accountId: z.uuid().optional().parse(process.argv[5]),
       signal: controller.signal,
       onPrompt: (prompt) => process.stderr.write(`mio-login:${JSON.stringify(prompt)}\n`)
     }).catch((error: unknown) => ({

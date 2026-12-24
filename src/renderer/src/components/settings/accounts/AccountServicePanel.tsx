@@ -1,4 +1,7 @@
-import { isNativeCliAccountProvider } from '../../../../../shared/agent-accounts/managed-account-types'
+import {
+  isApiProfile,
+  isNativeCliAccountProvider
+} from '../../../../../shared/agent-accounts/managed-account-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
 import { renderClaudeAccountsSection } from './claude/accounts-pane-claude-section'
@@ -15,8 +18,7 @@ import {
   type AccountService,
   type AccountTab,
   type ServiceEntry,
-  serviceName,
-  isApiProfile
+  serviceName
 } from './account-services'
 
 export function AccountServicePanel({
@@ -41,13 +43,14 @@ export function AccountServicePanel({
   intlLocale?: string
   readsOwnerGrokCursor: boolean
   onAdd: () => void
-  onRenew: (id: string, label: string) => void
+  onRenew: (id: string, label: string, accountId?: string) => void
   onNavigate: (tab: AccountTab, id: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const { id } = service
   const native = id === 'codex' || id === 'claude'
-  const provider = id === 'devin' || isNativeCliAccountProvider(id) ? id : 'opencode'
+  const provider =
+    id === 'devin' || id === 'gemini' || isNativeCliAccountProvider(id) ? id : 'opencode'
   const source = roster.data[provider]
   const active = source?.accounts.find((account) => account.id === source.activeAccountId)
   const activeService = active && provider === 'opencode' ? profileService(active) : provider
@@ -130,7 +133,7 @@ export function AccountServicePanel({
           ownerPlatform={model.accountVisibilityOptions.ownerPlatform}
         />
       )}
-      {!filtered && readsOwnerGrokCursor && id === 'grok' && (
+      {tab === 'login' && !filtered && readsOwnerGrokCursor && id === 'grok' && (
         <GrokAccountsSection key={source?.activeAccountId ?? 'system'} />
       )}
       {!filtered && readsOwnerGrokCursor && id === 'cursor' && <CursorAccountsSection />}

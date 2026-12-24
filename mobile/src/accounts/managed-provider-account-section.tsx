@@ -5,6 +5,7 @@ import { ListGroup, ListRow, SectionHeader } from '../components/list/ListGroup'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { getProviderDisplayName } from '../../../src/shared/agent-usage/display/usage-provider-windows'
+import { isProviderApiAccount } from '../../../src/shared/agent-accounts/managed-account-types'
 import {
   getManagedAccountInlineLabel,
   getManagedAccountPrimaryLabel
@@ -70,13 +71,84 @@ export function ManagedProviderAccountSection({
   // Stored rows may name a selection or Codex target the desktop has since changed.
   const switchBlocked = busyAccountId !== null || codexResetting || !live
   const spinner = <ActivityIndicator size="small" color={colors.textSecondary} />
+  const agent = getProviderDisplayName(provider)
+  type Row = (typeof state.accounts)[number]
+  const renderAccount = (account: Row) => {
+    const api = isProviderApiAccount(account)
+    const isActive = selection.kind === 'selected' && selection.accountId === account.id
+    const inactiveEntry = !isActive
+      ? getInactiveProviderUsage(snapshot, provider, account.id)
+      : null
+    const usage = isActive ? activeUsage : (inactiveEntry?.rateLimits ?? null)
+    const isFetching =
+      (isActive && usage?.status === 'fetching') ||
+      (!isActive && inactiveEntry?.isFetching === true)
+    const title = getManagedAccountPrimaryLabel(account)
+    // Codex logins can share an email across workspaces; desktop tells them apart the same way.
+    const detail =
+      provider === 'codex' ? getCodexAccountDisplayDetail(account, state.accounts) : null
+    const accountRuntime = managedAccountRuntime(provider, account)
+    const wslLabel =
+      accountRuntime.runtime === 'wsl' ? wslRuntimeLabel(t, accountRuntime.wslDistro) : null
+    const apiLabel = api
+      ? t(
+          'auto.lib.rateLimits.errors.noSubscriptionApiKeyBilling',
+          'No subscription plan — API key billing'
+        )
+      : null
+    const signedOutRow = signIn.rowFor(provider, account, activeAccountId, snapshot)
+    const { signedOut, offerSignIn } = signedOutRow
+    return (
+      <ListRow
+        key={account.id}
+        title={title}
+        subtitle={
+          [
+            title === account.email ? null : account.email,
+            wslLabel,
+            apiLabel,
+            detail,
+            signedOutRow.note
+          ]
+            .filter(Boolean)
+            .join(' · ') || undefined
+        }
+        {...signedOutRow.props}
+        accessibilityLabel={signedOutRow.label(
+          provider === 'codex'
+            ? getCodexAccountDisplayLabel(account, state.accounts)
+            : getManagedAccountInlineLabel(account)
+        )}
+        // A signed-out account has no usage to show until it signs in again.
+        detail={
+          signedOut || api ? undefined : (
+            <>
+              <ProviderUsageWindows
+                limits={usage}
+                now={now}
+                isFetching={isFetching}
+                showEmptyWindows
+              />
+              {usage ? <UsageStatusNote limits={usage} /> : null}
+            </>
+          )
+        }
+        accessory={busyAccountId === account.id ? spinner : undefined}
+        selected={isActive}
+        onPress={
+          offerSignIn && !api
+            ? () => signIn.start({ provider, accountId: account.id })
+            : switchBlocked || !selectionResolved || isActive || signedOut
+              ? undefined
+              : () => onSelect(provider, account.id)
+        }
+      />
+    )
+  }
+  const apiAccounts = state.accounts.filter(isProviderApiAccount)
   return (
     <View>
-      <SectionHeader
-        title={getProviderDisplayName(provider)}
-        icon={<Icon size={14} />}
-        first={provider === 'claude'}
-      />
+      <SectionHeader title={agent} icon={<Icon size={14} />} first={provider === 'claude'} />
       <ListGroup>
         {/* A blocked row drops its press instead of dimming, so the picked one keeps full contrast. */}
         <ListRow
@@ -105,77 +177,7 @@ export function ManagedProviderAccountSection({
               : () => onSelect(provider, null)
           }
         />
-        {state.accounts.map((account) => {
-          const isActive = selection.kind === 'selected' && selection.accountId === account.id
-          const inactiveEntry = !isActive
-            ? getInactiveProviderUsage(snapshot, provider, account.id)
-            : null
-          const usage = isActive ? activeUsage : (inactiveEntry?.rateLimits ?? null)
-          const isFetching =
-            (isActive && usage?.status === 'fetching') ||
-            (!isActive && inactiveEntry?.isFetching === true)
-          const title = getManagedAccountPrimaryLabel(account)
-          // Codex logins can share an email across workspaces; desktop tells them apart the same way.
-          const detail =
-            provider === 'codex' ? getCodexAccountDisplayDetail(account, state.accounts) : null
-          const accountRuntime = managedAccountRuntime(provider, account)
-          const wslLabel =
-            accountRuntime.runtime === 'wsl' ? wslRuntimeLabel(t, accountRuntime.wslDistro) : null
-          const apiLabel = account.apiAccount
-            ? t(
-                'auto.lib.rateLimits.errors.noSubscriptionApiKeyBilling',
-                'No subscription plan — API key billing'
-              )
-            : null
-          const signedOutRow = signIn.rowFor(provider, account, activeAccountId, snapshot)
-          const { signedOut, offerSignIn } = signedOutRow
-          return (
-            <ListRow
-              key={account.id}
-              title={title}
-              subtitle={
-                [
-                  title === account.email ? null : account.email,
-                  wslLabel,
-                  apiLabel,
-                  detail,
-                  signedOutRow.note
-                ]
-                  .filter(Boolean)
-                  .join(' · ') || undefined
-              }
-              {...signedOutRow.props}
-              accessibilityLabel={signedOutRow.label(
-                provider === 'codex'
-                  ? getCodexAccountDisplayLabel(account, state.accounts)
-                  : getManagedAccountInlineLabel(account)
-              )}
-              // A signed-out account has no usage to show until it signs in again.
-              detail={
-                signedOut || account.apiAccount ? undefined : (
-                  <>
-                    <ProviderUsageWindows
-                      limits={usage}
-                      now={now}
-                      isFetching={isFetching}
-                      showEmptyWindows
-                    />
-                    {usage ? <UsageStatusNote limits={usage} /> : null}
-                  </>
-                )
-              }
-              accessory={busyAccountId === account.id ? spinner : undefined}
-              selected={isActive}
-              onPress={
-                offerSignIn
-                  ? () => signIn.start({ provider, accountId: account.id })
-                  : switchBlocked || !selectionResolved || isActive || signedOut
-                    ? undefined
-                    : () => onSelect(provider, account.id)
-              }
-            />
-          )
-        })}
+        {state.accounts.filter((row) => !isProviderApiAccount(row)).map(renderAccount)}
         {signIn.addRow(provider, state.accounts)}
         {resetCredit && codexResetSupported && codexResetReady ? (
           <CodexResetCreditAction
@@ -188,6 +190,14 @@ export function ManagedProviderAccountSection({
           />
         ) : null}
       </ListGroup>
+      {apiAccounts.length > 0 && (
+        <>
+          <SectionHeader
+            title={t('accounts.nativeCli.apiSection', '{{agent}} API configurations', { agent })}
+          />
+          <ListGroup>{apiAccounts.map(renderAccount)}</ListGroup>
+        </>
+      )}
     </View>
   )
 }

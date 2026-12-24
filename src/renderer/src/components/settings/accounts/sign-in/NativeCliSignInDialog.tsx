@@ -45,6 +45,8 @@ function failureText(t: Translate, code: string, cli: string, host: string): str
         'Unlock or enable the system credential store on {{host}}, then try again.',
         { host }
       )
+    case 'identity':
+      return t('accounts.nativeCli.identity', 'Sign in with the same account to renew it.')
     case 'storage':
       return t(
         'accounts.nativeCli.storage',
@@ -62,12 +64,14 @@ function failureText(t: Translate, code: string, cli: string, host: string): str
 
 export function NativeCliSignInDialog({
   provider,
+  accountId,
   owner,
   runtime,
   onClose,
   onSaved
 }: {
   provider: NativeCliAccountProvider
+  accountId?: string
   owner: RuntimeClientTarget
   runtime: LocalAccountRuntime
   onClose: () => void
@@ -99,6 +103,7 @@ export function NativeCliSignInDialog({
       }
       run = nativeCliSignInRun({
         provider,
+        accountId,
         wslDistro: distro === undefined ? undefined : requireWslAccountDistro(distro),
         call: (method, params, timeoutMs) =>
           callRuntimeRpc(target, method, params, {
@@ -136,7 +141,7 @@ export function NativeCliSignInDialog({
         void run.cancel().catch(() => {})
       }
     }
-  }, [provider, environmentId, distro, attempt, saved, translate])
+  }, [provider, accountId, environmentId, distro, attempt, saved, translate])
 
   return (
     <Dialog

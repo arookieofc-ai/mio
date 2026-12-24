@@ -21,7 +21,9 @@ export const MagpieAccountImportItem = lazyZodSchema(() =>
     id: z.union([z.uuid(), z.string().regex(/^[0-9a-f]{64}$/)]),
     agent: z.string().max(100),
     label: z.string().max(320),
-    destination: z.enum(['codex', 'claude', 'opencode', 'devin']).optional(),
+    destination: z
+      .enum(['codex', 'claude', 'opencode', 'devin', 'copilot', 'grok', 'gemini'])
+      .optional(),
     kind: z.enum(['login', 'plugin-key']).optional(),
     status: z.enum(['available', 'imported', 'skipped', 'failed', 'ignored']),
     needsSignIn: z.boolean()

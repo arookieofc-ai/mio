@@ -49,6 +49,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       return null
     }
     const previousState = this.state
+    const geminiGeneration = this.geminiFetchGeneration
     const grokGeneration = this.grokFetchGeneration
     const antigravityGeneration = this.antigravityFetchGeneration
     const antigravityTarget = this.antigravityFetchTarget
@@ -127,7 +128,10 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       codex: codexFetchGated
         ? codexStateBeforeFetch
         : this.withFetchingStatus(previousState.codex, 'codex'),
-      gemini: this.withFetchingStatus(previousState.gemini, 'gemini'),
+      gemini:
+        geminiGeneration === this.geminiFetchGeneration
+          ? this.withFetchingStatus(previousState.gemini, 'gemini')
+          : this.state.gemini,
       opencodeGo: opencodeConfigChanged
         ? this.withFetchingStatus(null, 'opencode-go')
         : this.withFetchingStatus(previousState.opencodeGo, 'opencode-go'),
@@ -273,6 +277,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       miniMaxConfigChanged,
       miniMaxGeneration,
       zcodeConfigChanged,
+      geminiGeneration,
       grokGeneration,
       zcodeGeneration,
       antigravityGeneration,

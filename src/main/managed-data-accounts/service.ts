@@ -14,17 +14,20 @@ import {
   type OpenCodeProviderSettings
 } from '../../shared/rpc-contract/accounts/opencode-provider-params'
 import {
-  openCodeProviderId,
   openCodeProviderPath,
   readOpenCodeProvider,
-  writeOpenCodeProvider
+  saveOpenCodeProvider
 } from './opencode-provider-config'
-import { captureDataAccountCredentials } from './credential-capture'
+import { nativeApiFiles } from './native-cli-credentials'
 import {
-  canRenewMagpieAccount,
+  applyServiceProfile,
+  assertServiceProfile,
+  type ServiceProfile
+} from './api-service-profile'
+import { registerDataLogin } from './credential-capture'
+import {
+  importMagpieAccount,
   LegacyMagpieSessions,
-  prepareMagpieAccount,
-  renewMagpieAccount,
   type MagpieDataAccount
 } from './magpie-data-account'
 import { withFileTransactionLock } from '../filesystem/file-transaction-lock'
@@ -86,39 +89,28 @@ export class ManagedDataAccountService {
   add(
     provider: ManagedDataAccountProvider,
     sourceDataHome: string,
-    label: string
+    label: string,
+    accountId?: string
   ): Promise<ManagedDataAccountsState> {
     if (isNativeCliAccountProvider(provider)) {
       throw new Error('Use the native CLI to sign in to this account.')
     }
     return this.mutate(() =>
-      this.stateFile.register(provider, label, (directory) =>
-        captureDataAccountCredentials(provider, sourceDataHome, join(directory, 'data'))
-      )
+      registerDataLogin(this.stateFile, provider, sourceDataHome, label, accountId)
     )
   }
 
-  saveNativeLogin(provider: NativeCliAccountProvider, home: string, signal: AbortSignal) {
-    return this.mutate(() => this.stateFile.saveNativeLogin(provider, home, signal))
+  saveNativeLogin(
+    provider: NativeCliAccountProvider,
+    home: string,
+    signal: AbortSignal,
+    accountId?: string
+  ) {
+    return this.mutate(() => this.stateFile.saveNativeLogin(provider, home, signal, accountId))
   }
 
   importMagpieAccount(input: MagpieDataAccount, renew = false): Promise<'imported' | 'skipped'> {
-    return this.mutate(async () => {
-      const state = this.list(input.provider)
-      const existing = state.accounts.find((account) => account.magpieSourceId === input.sourceId)
-      if (existing) {
-        if (!renew || !canRenewMagpieAccount(existing, input)) {
-          return 'skipped'
-        }
-        const { directory } = this.stateFile.requireAccount(input.provider, existing.id, state)
-        await renewMagpieAccount(directory, input)
-        delete existing.needsSignIn
-        this.stateFile.persist(input.provider, state)
-        return 'imported'
-      }
-      await this.stateFile.register(input.provider, input.label, prepareMagpieAccount(input), true)
-      return 'imported'
-    })
+    return this.mutate(() => importMagpieAccount(this.stateFile, input, renew))
   }
 
   async listAfterMutations(
@@ -134,32 +126,15 @@ export class ManagedDataAccountService {
     return { baseUrl, models }
   }
 
+  applyServiceProfile(profile: ServiceProfile): Promise<boolean> {
+    return this.mutate(() => applyServiceProfile(this.stateFile, profile))
+  }
+
   saveOpenCodeProvider(input: OpenCodeProviderSave): Promise<ManagedDataAccountsState> {
     const settings = OpenCodeProviderSaveParams.parse(input)
-    if ('label' in settings) {
-      return this.mutate(() =>
-        this.stateFile.register(
-          'opencode',
-          settings.label,
-          async (directory, id) => {
-            await writeOpenCodeProvider(directory, id, settings)
-            return { integrations: [openCodeProviderId(id)], openCodeProvider: true }
-          },
-          settings.preserveSelection
-        )
-      )
-    }
-    return this.mutate(async () => {
-      const state = this.list('opencode')
-      const { account, directory } = this.stateFile.requireOpenCodeProvider(
-        settings.accountId,
-        state
-      )
-      const saved = await readOpenCodeProvider(directory, account.id)
-      await writeOpenCodeProvider(directory, account.id, saved, settings)
-      this.notifyChanged()
-      return state
-    })
+    return this.mutate(() =>
+      saveOpenCodeProvider(this.stateFile, settings, () => this.notifyChanged())
+    )
   }
 
   select(
@@ -173,11 +148,8 @@ export class ManagedDataAccountService {
       if (selected?.account.needsSignIn) {
         throw new Error('Sign in again before selecting this account.')
       }
-      if (selected && isNativeCliAccountProvider(provider)) {
-        this.stateFile.assertCliHome(provider, join(selected.directory, 'home'))
-      }
-      if (provider === 'opencode' && selected?.account.openCodeProvider) {
-        await readOpenCodeProvider(selected.directory, selected.account.id)
+      if (selected) {
+        await this.environmentForAccount(provider, selected.account.id, state)
       }
       return this.stateFile.persist(provider, {
         ...state,
@@ -213,8 +185,15 @@ export class ManagedDataAccountService {
     return this.stateFile.activeCliHome(provider)
   }
 
-  isManagedCliHome(provider: NativeCliAccountProvider, home: string): boolean {
-    return this.stateFile.isManagedCliHome(provider, home)
+  async verifyCliProfile(provider: NativeCliAccountProvider, home: string): Promise<void> {
+    const account = this.stateFile.managedCliAccount(provider, home)
+    if (account) {
+      await assertServiceProfile(join(home, nativeApiFiles[provider]), account)
+    }
+  }
+
+  isManagedCliHome(provider: NativeCliAccountProvider | 'devin', home: string): boolean {
+    return !!this.stateFile.managedCliAccount(provider, home)
   }
 
   transcriptEnvironments(provider: ManagedDataAccountProvider): Record<string, string>[] {
@@ -256,12 +235,22 @@ export class ManagedDataAccountService {
     state = this.list(provider)
   ): Promise<Record<string, string>> {
     const { directory, account } = this.stateFile.requireAccount(provider, accountId, state)
+    if (account.needsSignIn) {
+      throw new Error('Sign in again before launching this account.')
+    }
     const environment = accountDataEnvironment(provider, directory)
+    if (provider === 'gemini' || (provider === 'devin' && account.integrations.includes('devin'))) {
+      this.stateFile.assertCliHome(provider, join(directory, 'data'), account)
+    }
     if (isNativeCliAccountProvider(provider)) {
-      this.stateFile.assertCliHome(provider, environment[nativeCliHome[provider]])
+      const home = environment[nativeCliHome[provider]]
+      this.stateFile.assertCliHome(provider, home, account)
+      await assertServiceProfile(join(home, nativeApiFiles[provider]), account)
     }
     if (provider === 'opencode' && account.openCodeProvider) {
-      await readOpenCodeProvider(directory, account.id)
+      await (account.apiServiceId
+        ? assertServiceProfile(openCodeProviderPath(directory), account)
+        : readOpenCodeProvider(directory, account.id))
       environment.OPENCODE_CONFIG = openCodeProviderPath(directory)
     }
     return environment

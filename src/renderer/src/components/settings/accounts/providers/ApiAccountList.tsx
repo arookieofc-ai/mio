@@ -1,6 +1,4 @@
-import { Plus } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { Button } from '../../../ui/button'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { ServiceIcon } from '../AccountServicePicker'
 import { serviceName, type ServiceEntry } from '../account-services'
@@ -42,20 +40,6 @@ export function ApiAccountList({
         provider === 'codex'
           ? t('accounts.directory.responses', 'OpenAI Responses')
           : t('accounts.directory.messages', 'Anthropic Messages')
-      }
-      action={
-        <Button
-          variant="outline"
-          size="xs"
-          onClick={() => model.openApiAccountEditor(provider)}
-          disabled={
-            !model.apiAccountsAvailable ||
-            (provider === 'codex' ? model.codexAction : model.claudeAction) !== 'idle'
-          }
-        >
-          <Plus />
-          {t('accounts.directory.apiAdd', 'Add API')}
-        </Button>
       }
     >
       <div className="space-y-2 py-3">

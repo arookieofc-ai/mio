@@ -9,6 +9,7 @@ import {
   OpenCodeProviderSaveParams,
   ProviderModelRequest
 } from './opencode-provider-params'
+import { ApiServiceAction } from './api-service'
 import { MagpieSelection } from './magpie-account-import'
 
 export {
@@ -27,7 +28,8 @@ export const ManagedDataAccountProviderParams = lazyZodSchema(() =>
 )
 export const AddDataAccountParams = lazyZodSchema(() =>
   z.strictObject({
-    provider: z.enum(['opencode', 'devin']),
+    provider: z.enum(['opencode', 'devin', 'gemini']),
+    accountId: z.uuid().optional(),
     sourceDataHome: z.string().min(1),
     label: z.string().trim().min(1).max(120)
   })
@@ -66,6 +68,11 @@ const ConcreteAccountTarget = lazyZodSchema(() =>
 )
 
 export const CodexResetTarget = ConcreteAccountTarget
+
+export const ApiServiceParams = lazyZodSchema(() =>
+  z.strictObject({ target: ConcreteAccountTarget, request: ApiServiceAction })
+)
+export type ApiServiceParams = z.infer<typeof ApiServiceParams>
 
 export const ApiProviderModelsParams = lazyZodSchema(() =>
   z.strictObject({ target: ConcreteAccountTarget, request: ProviderModelRequest })
@@ -117,6 +124,7 @@ export type MagpieAccountImportParams = z.infer<typeof MagpieAccountImportParams
 export const NativeCliSignInParams = lazyZodSchema(() =>
   z.strictObject({
     provider: z.enum(nativeCliAccountProviders),
+    accountId: z.uuid().optional(),
     target: WslAccountTarget.optional()
   })
 )

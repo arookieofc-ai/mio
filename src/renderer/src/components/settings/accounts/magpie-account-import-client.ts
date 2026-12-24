@@ -3,6 +3,7 @@ import {
   type LocalAccountRuntime
 } from '@/lib/provider-accounts/account-runtime-label'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { IntegrationHostWritePin } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { MagpieAccountImportParams } from '../../../../../shared/rpc-contract/accounts/accounts-params'
 import type {
@@ -10,11 +11,11 @@ import type {
   MagpieAccountImportResult,
   MagpieSelection
 } from '../../../../../shared/rpc-contract/accounts/magpie-account-import'
-import type { MagpieApiProviderImportResult } from '../../../../../shared/rpc-contract/accounts/magpie-api-import'
+import type { ApiServiceReply } from '../../../../../shared/rpc-contract/accounts/api-service'
 
 import type { AccountTab } from './account-services'
 
-type ImportStage = 'profiles' | 'claude' | 'codex'
+type ImportStage = 'profiles' | 'services'
 export type ImportRow = MagpieAccountImportItem & { stage: ImportStage }
 export type MagpieImportReport = {
   items: ImportRow[]
@@ -22,8 +23,14 @@ export type MagpieImportReport = {
 }
 
 export async function importMagpieAccounts(
-  owner: RuntimeClientTarget,
-  runtime: LocalAccountRuntime,
+  {
+    owner,
+    runtime,
+    expectedEnvironmentPairingRevision
+  }: IntegrationHostWritePin & {
+    owner: RuntimeClientTarget
+    runtime: LocalAccountRuntime
+  },
   category: AccountTab,
   isCurrent: () => boolean,
   selected?: ImportRow[]
@@ -33,6 +40,7 @@ export async function importMagpieAccounts(
       ? { runtime: 'wsl', wslDistro: requireWslAccountDistro(runtime.wslDistro) }
       : { runtime: 'host', wslDistro: null }
   const options = {
+    expectedEnvironmentPairingRevision,
     timeoutMs: target.runtime === 'wsl' ? 300_000 : 180_000,
     beforeSend: () => {
       if (!isCurrent()) {
@@ -41,7 +49,7 @@ export async function importMagpieAccounts(
     }
   }
   const report: MagpieImportReport = { items: [], failedStages: [] }
-  const stages: ImportStage[] = category === 'api' ? ['profiles', 'codex', 'claude'] : ['profiles']
+  const stages: ImportStage[] = category === 'api' ? ['profiles', 'services'] : ['profiles']
   for (const stage of stages) {
     if (!isCurrent()) {
       break
@@ -68,25 +76,17 @@ export async function importMagpieAccounts(
           }
         }
       } else {
-        const result = await callRuntimeRpc<MagpieApiProviderImportResult>(
+        const result = await callRuntimeRpc<ApiServiceReply>(
           owner,
-          'accounts.magpieApiProviderImport',
-          { provider: stage, target, selection },
+          'accounts.apiServices',
+          { target, request: { action: 'import', selection } },
           options
         )
-        if (result.provider !== stage) {
-          throw new Error('Unexpected Magpie provider.')
+        if (!result.items) {
+          throw new Error('Missing API provider review.')
         }
-        for (const { id, label, status } of result.items) {
-          report.items.push({
-            stage,
-            id,
-            label,
-            agent: stage,
-            destination: stage,
-            status,
-            needsSignIn: false
-          })
+        for (const item of result.items) {
+          report.items.push({ ...item, stage })
         }
       }
       if (ids?.some((id) => !report.items.some((row) => row.stage === stage && row.id === id))) {

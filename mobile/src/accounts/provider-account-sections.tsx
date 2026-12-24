@@ -1,3 +1,6 @@
+import { PHONE_NATIVE_ACCOUNTS_RUNTIME_CAPABILITY } from '../../../src/shared/remote-runtime/protocol/account-runtime-capabilities'
+import { useRuntimeCapability } from '../transport/connection/use-runtime-capability'
+import type { AccountsScreenSignIn } from './sign-in/use-accounts-screen-sign-in'
 import { managedDataAccountProviders } from '../../../src/shared/agent-accounts/managed-account-types'
 import { View } from 'react-native'
 import type { AccountsSnapshot } from './accounts-snapshot'
@@ -19,7 +22,7 @@ import {
   antigravityBusyId,
   useProviderAccountSwitch
 } from './antigravity-account-section'
-import { selectDataAccount } from './provider-account-operations'
+import { selectDataAccount, removeDataAccount } from './provider-account-operations'
 import {
   antigravitySwitchedMessage,
   antigravitySwitchFailedTitle,
@@ -28,6 +31,7 @@ import {
 
 /** The sections after Claude and Codex: CLI profiles, saved Antigravity accounts, and every other provider's usage. */
 export function ProviderAccountSections({
+  onSignIn,
   client,
   live,
   snapshot,
@@ -40,6 +44,7 @@ export function ProviderAccountSections({
   onNotice,
   onToast
 }: {
+  onSignIn: AccountsScreenSignIn['start']
   client: RpcClient | null
   live: boolean
   snapshot: AccountsSnapshot | null
@@ -53,6 +58,7 @@ export function ProviderAccountSections({
   onToast: (message: string) => void
 }) {
   const t = useMobileTranslation()
+  const canManage = useRuntimeCapability(client, live, PHONE_NATIVE_ACCOUNTS_RUNTIME_CAPABILITY)
   const accountSwitch = useProviderAccountSwitch(client, live, reloadKey)
   if (!snapshot) {
     return null
@@ -106,6 +112,25 @@ export function ProviderAccountSections({
               busyAccountId={busyAccountId}
               switchBlocked={switchBlocked}
               onSelect={selectManagedData}
+              onSignIn={
+                canManage && client
+                  ? (provider, accountId) => onSignIn({ provider, accountId })
+                  : undefined
+              }
+              onRemove={
+                canManage
+                  ? (provider, accountId) =>
+                      void runSwitch(
+                        managedDataBusyId(provider, accountId),
+                        async (rpc) => {
+                          removeDataAccount.interpret(
+                            await removeDataAccount.request(rpc, { provider, accountId })
+                          )
+                        },
+                        t('accounts.nativeCli.removeError', 'Could not remove account')
+                      )
+                  : undefined
+              }
             />
           ))
         : null}

@@ -21,7 +21,7 @@ import { dataAccounts } from './data-account-commands'
 const ACCOUNT_AGENTS = ['claude', 'codex', ...managedDataAccountProviders, 'antigravity'] as const
 type AccountAgent = (typeof ACCOUNT_AGENTS)[number]
 
-const AGENT_FLAG_HINT = 'Use --agent claude|codex|opencode|devin|copilot|grok|antigravity.'
+const AGENT_FLAG_HINT = 'Use --agent claude|codex|opencode|devin|gemini|copilot|grok|antigravity.'
 const ACCOUNT_FLAG_HINT = 'Use --account <id|email|label|system> from `mio account list`.'
 
 /** One saved account and the names `--account` may call it by (email, label, subject). */
@@ -165,6 +165,7 @@ function providerAccounts(ctx: HandlerContext, agent: AccountAgent): ProviderAcc
     case 'codex':
       return codexAccounts(ctx)
     case 'opencode':
+    case 'gemini':
     case 'devin':
     case 'copilot':
     case 'grok':

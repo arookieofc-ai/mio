@@ -119,6 +119,7 @@ export abstract class RateLimitServiceState {
   > = {}
   protected opencodeFetchGeneration = 0
   protected minimaxFetchGeneration = 0
+  protected geminiFetchGeneration = 0
   protected grokFetchGeneration = 0
   protected zcodeFetchGeneration = 0
   protected antigravityFetchGeneration = 0

@@ -14,7 +14,8 @@ export function ApiProviderModels({
   invalid,
   saveDisabled,
   setModels,
-  testConnection
+  testConnection,
+  onTestModel
 }: {
   id: string
   models: string
@@ -25,6 +26,7 @@ export function ApiProviderModels({
   saveDisabled: boolean
   setModels: (value: string) => void
   testConnection: (form: HTMLFormElement) => Promise<void>
+  onTestModel?: (model: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -64,7 +66,7 @@ export function ApiProviderModels({
                 size="xs"
                 className="max-w-full"
                 variant="outline"
-                disabled={identifiers.includes(name) || identifiers.length >= 64}
+                disabled={identifiers.includes(name) || identifiers.length >= 1024}
                 onClick={() => setModels([...identifiers, name].join('\n'))}
               >
                 <span className="truncate" title={name}>
@@ -88,11 +90,22 @@ export function ApiProviderModels({
       />
       {identifiers.length > 0 && (
         <div className="max-h-36 divide-y scrollbar-sleek overflow-y-auto rounded-md border px-2">
-          {identifiers.slice(0, 64).map((name, index) => (
+          {identifiers.map((name, index) => (
             <div key={name} className="flex items-center gap-2 py-1 text-xs">
               <span className="min-w-0 flex-1 truncate font-mono" title={name}>
                 {name}
               </span>
+              {onTestModel && (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  disabled={saveDisabled}
+                  onClick={() => onTestModel(name)}
+                >
+                  {t('accounts.apiServices.test', 'Test model')}
+                </Button>
+              )}
               {index === 0 ? (
                 <span className="text-muted-foreground">
                   {t('accounts.directory.default', 'Default')}

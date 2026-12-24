@@ -1,4 +1,4 @@
-import { realpath } from 'node:fs/promises'
+import { realpath, mkdir, lstat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { json } from 'node:stream/consumers'
@@ -15,6 +15,10 @@ import { wslClaudeProfile } from '../../claude-accounts/profiles/wsl/claude-prof
 import { MANAGED_HOME_MARKER } from '../../codex-accounts/managed-homes/host-codex-managed-home-ownership'
 import { readPrivateProviderFile } from '../../credentials/private-provider-file'
 import { assertApiProviderReady, getApiProvider, writeApiProvider } from './native-api-provider'
+import { ApiServiceAction } from '../../../shared/rpc-contract/accounts/api-service'
+import { ManagedDataAccountService } from '../../managed-data-accounts/service'
+import { recordServiceBinding } from './api-service-store'
+import { runApiServiceAction } from './api-service-operations'
 import { requestProviderModels } from './provider-model-request'
 
 async function assertGuestHome(
@@ -55,6 +59,33 @@ async function assertGuestHome(
 
 async function main(): Promise<void> {
   const [operation, name, distro, id, home] = process.argv.slice(2)
+  if (operation === 'services' || operation === 'record-binding') {
+    const root = join(homedir(), '.mio')
+    if (!distro || process.env.WSL_DISTRO_NAME?.toLowerCase() !== distro.toLowerCase()) {
+      throw new Error('Wrong WSL service target.')
+    }
+    await mkdir(root, { recursive: true, mode: 0o700 })
+    if (!(await lstat(root)).isDirectory()) {
+      throw new Error('Invalid WSL account root.')
+    }
+    const request = ApiServiceAction.parse(await json(process.stdin))
+    if (operation === 'record-binding') {
+      if (request.action !== 'apply' || (request.agent !== 'claude' && request.agent !== 'codex')) {
+        throw new Error('Invalid service binding.')
+      }
+      await recordServiceBinding(join(root, 'api-services'), request)
+      process.stdout.write('{}')
+      return
+    }
+    const result = await runApiServiceAction(
+      root,
+      request,
+      () => new ManagedDataAccountService(join(root, 'managed-data-accounts')),
+      fetch
+    )
+    process.stdout.write(JSON.stringify(result))
+    return
+  }
   if (operation === 'models') {
     if (!distro || process.env.WSL_DISTRO_NAME?.toLowerCase() !== distro.toLowerCase()) {
       throw new Error('Wrong WSL model request target.')

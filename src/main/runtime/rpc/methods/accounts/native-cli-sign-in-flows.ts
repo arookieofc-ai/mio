@@ -13,12 +13,14 @@ import { CallerOwnedSignInFlows } from '../../../caller-owned-sign-in-flows'
 import type { MioRuntimeService } from '../../../mio-runtime'
 import { expireAccountModels } from './opencode-provider-methods'
 
+type LoginTarget = { distro?: string; accountId?: string }
+
 type NativeFlows = CallerOwnedSignInFlows<
   NativeCliAccountProvider,
   NativeCliPrompt,
   never,
   { label: string },
-  string
+  LoginTarget
 >
 const flows = new WeakMap<MioRuntimeService, NativeFlows>()
 
@@ -32,11 +34,12 @@ export function nativeCliSignInFlows(runtime: MioRuntimeService): NativeFlows {
     NativeCliPrompt,
     never,
     { label: string },
-    string
+    LoginTarget
   >(
-    async (provider, channel, distro) => {
+    async (provider, channel, target) => {
+      const { distro, accountId } = target ?? {}
       if (distro) {
-        const login = await signInWslNativeCli(distro, provider, channel)
+        const login = await signInWslNativeCli(distro, provider, { ...channel, accountId })
         expireAccountModels(provider)
         return login
       }
@@ -45,12 +48,15 @@ export function nativeCliSignInFlows(runtime: MioRuntimeService): NativeFlows {
         runtime.requireStore().getSettings()
       )
       appendManagedAgentDirsToChildPath(env)
-      const login = await signInNativeCli(getManagedDataAccountService(), provider, env, channel)
+      const login = await signInNativeCli(getManagedDataAccountService(), provider, env, {
+        ...channel,
+        accountId
+      })
       expireAccountModels(provider, runtime)
       return login
     },
     {
-      startKey: (distro) => distro,
+      startKey: (target) => JSON.stringify([target?.distro, target?.accountId]),
       acceptsPrompt: isNativeCliPrompt,
       canUpdatePrompt: (previous, next) =>
         previous.url === next.url && !previous.userCode && !!next.userCode,

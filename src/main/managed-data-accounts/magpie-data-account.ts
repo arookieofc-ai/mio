@@ -8,7 +8,9 @@ import {
   writePrivateProviderFile
 } from '../credentials/private-provider-file'
 import { stageCredentialFile } from '../credentials/credential-file-io'
-import type { PrepareAccount } from './managed-data-account-state-file'
+import { saveGeminiProfile } from './gemini-profile'
+import { saveNativeCredentials } from './native-cli-credentials'
+import type { ManagedDataAccountStateFile, PrepareAccount } from './managed-data-account-state-file'
 
 export type MagpieDataAccount = {
   sourceId: string
@@ -21,7 +23,21 @@ export type MagpieDataAccount = {
       session?: true
       credential: Record<string, unknown> & { type: 'oauth' | 'api' }
     }
-  | { provider: 'devin'; sessionToken: string }
+  | { provider: 'devin'; sessionToken: string; apiKey?: true }
+  | { provider: 'gemini'; credentials?: string }
+  | {
+      provider: 'copilot' | 'grok'
+      nativeIdentity?: string
+      magpieGrokSubject?: string
+      data?: Buffer
+    }
+  | {
+      provider: 'opencode'
+      console: true
+      integration: 'opencode'
+      needsSignIn: true
+      nativeIdentity?: string
+    }
 )
 
 export function isMagpieSessionReference(integration: string, credential: unknown): boolean {
@@ -113,8 +129,24 @@ export function canRenewMagpieAccount(
   ) {
     return false
   }
-  if (input.provider === 'devin') {
-    return saved.integrations[0] === 'devin' && saved.credentialKind === 'session'
+  if (input.provider !== 'opencode') {
+    if (saved.integrations[0] !== input.provider) {
+      return false
+    }
+    if (input.provider === 'devin') {
+      return saved.credentialKind === (input.apiKey ? 'api' : 'session')
+    }
+    if (input.provider === 'gemini') {
+      return !!input.credentials
+    }
+    return (
+      !!input.data &&
+      (!saved.nativeIdentity || saved.nativeIdentity === input.nativeIdentity) &&
+      (!saved.magpieGrokSubject || saved.magpieGrokSubject === input.magpieGrokSubject)
+    )
+  }
+  if ('console' in input) {
+    return false
   }
   return (
     saved.integrations[0] === input.integration &&
@@ -126,6 +158,13 @@ export async function renewMagpieAccount(
   directory: string,
   input: MagpieDataAccount
 ): Promise<void> {
+  if (input.provider === 'copilot' || input.provider === 'grok' || input.provider === 'gemini') {
+    await saveMagpieLogin(directory, input)
+    return
+  }
+  if ('console' in input) {
+    throw new Error('Sign in with OpenCode to reconnect.')
+  }
   const devin = input.provider === 'devin'
   const path = await profilePath(directory, input.provider)
   const contents = await readPrivateProviderFile(path)
@@ -138,7 +177,7 @@ export async function renewMagpieAccount(
       path,
       stringify({ ...current, windsurf_api_key: input.sessionToken })
     )
-  } else {
+  } else if (input.provider === 'opencode') {
     const current: unknown = JSON.parse(contents)
     if (!isRecord(current) || !Object.hasOwn(current, input.integration)) {
       throw new Error('Missing OpenCode login.')
@@ -150,8 +189,51 @@ export async function renewMagpieAccount(
   }
 }
 
+async function saveMagpieLogin(
+  directory: string,
+  account: Extract<MagpieDataAccount, { provider: 'gemini' | 'copilot' | 'grok' }>
+): Promise<void> {
+  if (account.provider === 'gemini') {
+    if (account.credentials) {
+      await saveGeminiProfile(join(directory, 'data'), account.credentials, account.label)
+    }
+  } else if (account.data) {
+    await saveNativeCredentials(
+      account.provider,
+      directory,
+      account.data,
+      new AbortController().signal
+    )
+  }
+}
+
 export function prepareMagpieAccount(account: MagpieDataAccount): PrepareAccount {
   return async (directory) => {
+    const metadata = {
+      magpieSourceId: account.sourceId,
+      needsSignIn: account.needsSignIn || undefined
+    }
+    if ('console' in account) {
+      return {
+        ...metadata,
+        integrations: ['opencode'],
+        credentialKind: 'oauth',
+        nativeIdentity: account.nativeIdentity
+      }
+    }
+    if (account.provider !== 'devin' && account.provider !== 'opencode') {
+      await saveMagpieLogin(directory, account)
+      return {
+        ...metadata,
+        integrations: [account.provider],
+        nativeIdentity: account.provider === 'gemini' ? undefined : account.nativeIdentity,
+        magpieGrokSubject:
+          account.provider === 'grok' && account.needsSignIn
+            ? account.magpieGrokSubject
+            : undefined,
+        credentialKind: 'oauth'
+      }
+    }
     const devin = account.provider === 'devin'
     const file = join(directory, 'data', account.provider, devin ? 'credentials.toml' : 'auth.json')
     const contents = devin
@@ -167,9 +249,43 @@ export function prepareMagpieAccount(account: MagpieDataAccount): PrepareAccount
     }
     return {
       integrations: [devin ? 'devin' : account.integration],
-      magpieSourceId: account.sourceId,
-      credentialKind: devin || account.session ? 'session' : account.credential.type,
-      needsSignIn: account.needsSignIn || undefined
+      ...metadata,
+      credentialKind: devin
+        ? account.apiKey
+          ? 'api'
+          : 'session'
+        : account.session
+          ? 'session'
+          : account.credential.type
     }
   }
+}
+
+export async function importMagpieAccount(
+  stateFile: ManagedDataAccountStateFile,
+  input: MagpieDataAccount,
+  renew: boolean
+): Promise<'imported' | 'skipped'> {
+  const state = stateFile.read(input.provider)
+  const identity = 'nativeIdentity' in input ? input.nativeIdentity : undefined
+  const existing = state.accounts.find(
+    (account) =>
+      account.magpieSourceId === input.sourceId || (identity && account.nativeIdentity === identity)
+  )
+  if (existing) {
+    if (!renew || !canRenewMagpieAccount(existing, input)) {
+      return 'skipped'
+    }
+    const { directory } = stateFile.requireAccount(input.provider, existing.id, state)
+    await renewMagpieAccount(directory, input)
+    if (identity) {
+      existing.nativeIdentity = identity
+    }
+    delete existing.magpieGrokSubject
+    delete existing.needsSignIn
+    stateFile.persist(input.provider, state)
+    return 'imported'
+  }
+  await stateFile.register(input.provider, input.label, prepareMagpieAccount(input), true)
+  return 'imported'
 }

@@ -1,5 +1,10 @@
-import { readFile } from 'node:fs/promises'
-import { resolveMagpieConfigDir } from './magpie-api-provider-import'
+import { join } from 'node:path'
+import { stripByteOrderMark } from '../../../shared/text/byte-order-mark'
+import {
+  readMagpieFile,
+  resolveMagpieConfigDir,
+  type MagpieDiscoveryOptions
+} from './magpie-config-source'
 import {
   readCodexAuthIdentity,
   type CodexAuthIdentity
@@ -16,13 +21,6 @@ export type MagpieCodexAccountCandidate = {
 export type MagpieCodexAccountReadResult = {
   candidates: MagpieCodexAccountCandidate[]
   ignored: number
-}
-
-type MagpieDiscoveryOptions = {
-  env?: NodeJS.ProcessEnv
-  platform?: NodeJS.Platform
-  homeDir?: string
-  configDir?: string
 }
 
 function readString(value: unknown): string | null {
@@ -85,8 +83,7 @@ export function parseMagpieCodexLogin(value: unknown): MagpieCodexAccountCandida
 export function parseMagpieCodexLogins(contents: string): MagpieCodexAccountReadResult {
   let parsed: unknown
   try {
-    const sanitized = contents.charCodeAt(0) === 0xfeff ? contents.slice(1) : contents
-    parsed = JSON.parse(sanitized)
+    parsed = JSON.parse(stripByteOrderMark(contents))
   } catch {
     return { candidates: [], ignored: 1 }
   }
@@ -119,14 +116,6 @@ export function parseMagpieCodexLogins(contents: string): MagpieCodexAccountRead
 export async function readMagpieCodexLogins(
   options: MagpieDiscoveryOptions = {}
 ): Promise<MagpieCodexAccountReadResult> {
-  try {
-    const contents = await readFile(`${resolveMagpieConfigDir(options)}/logins.json`, 'utf8')
-    return parseMagpieCodexLogins(contents)
-  } catch (error: unknown) {
-    const code = isRecord(error) && error.code
-    if (code === 'ENOENT') {
-      return { candidates: [], ignored: 0 }
-    }
-    throw new Error('Could not read Magpie login accounts.')
-  }
+  const contents = await readMagpieFile(join(resolveMagpieConfigDir(options), 'logins.json'))
+  return contents === null ? { candidates: [], ignored: 0 } : parseMagpieCodexLogins(contents)
 }

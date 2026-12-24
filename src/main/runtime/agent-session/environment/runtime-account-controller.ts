@@ -9,19 +9,21 @@ import type {
   ClaudeRateLimitAccountsState,
   ClaudeSignInRequest,
   CodexRateLimitAccountsState,
-  ManagedDataAccountProvider,
-  ManagedDataRoster,
-  ManagedDataAccountsState
+  ManagedDataRoster
 } from '../../../../shared/agent-accounts/managed-account-types'
 import type {
   ApiProvider,
   ApiProviderSaveParams,
+  ApiServiceParams,
   MagpieApiProviderImportParams,
   MagpieAccountImportParams,
   MagpieCodexAccountImportParams,
   OpenCodeProviderSettings
 } from '../../../../shared/rpc-contract/accounts/accounts-params'
-import { getManagedDataAccountService } from '../../../managed-data-accounts/service'
+import {
+  getManagedDataAccountService,
+  type ManagedDataAccountService
+} from '../../../managed-data-accounts/service'
 import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
 import type {
   HostAccountSignInChannel,
@@ -47,6 +49,7 @@ import {
   type CodexRateLimitResetRpcResult,
   type RuntimeAccountServices
 } from './runtime-account-snapshots'
+import { manageApiServices } from '../../../providers/accounts/api-service-runtime'
 import { importMagpieApiProviders } from '../../../providers/accounts/magpie-api-provider-import-service'
 import { importMagpieCodexAccounts } from '../../../providers/accounts/magpie-codex-account-import-service'
 import { importMagpieAccounts } from '../../../providers/accounts/magpie-account-import'
@@ -168,6 +171,10 @@ export class RuntimeAccountController {
       : selectRuntimeClaudeAccount(claudeAccounts, this.onClaudeAccountSelected, params)
   }
 
+  manageApiServices(params: ApiServiceParams) {
+    return manageApiServices(this.requireServices(), params)
+  }
+
   async importMagpieApiProviders(params: MagpieApiProviderImportParams) {
     return importMagpieApiProviders(this.requireServices(), params)
   }
@@ -180,26 +187,16 @@ export class RuntimeAccountController {
     return importMagpieAccounts(this.requireServices(), params)
   }
 
-  addDataFromHome(
-    provider: ManagedDataAccountProvider,
-    sourceDataHome: string,
-    label: string
-  ): Promise<ManagedDataAccountsState> {
-    return getManagedDataAccountService().add(provider, sourceDataHome, label)
+  addDataFromHome(...args: Parameters<ManagedDataAccountService['add']>) {
+    return getManagedDataAccountService().add(...args)
   }
 
-  selectData(
-    provider: ManagedDataAccountProvider,
-    accountId: string | null
-  ): Promise<ManagedDataAccountsState> {
-    return getManagedDataAccountService().select(provider, accountId)
+  selectData(...args: Parameters<ManagedDataAccountService['select']>) {
+    return getManagedDataAccountService().select(...args)
   }
 
-  removeData(
-    provider: ManagedDataAccountProvider,
-    accountId: string
-  ): Promise<ManagedDataAccountsState> {
-    return getManagedDataAccountService().remove(provider, accountId)
+  removeData(...args: Parameters<ManagedDataAccountService['remove']>) {
+    return getManagedDataAccountService().remove(...args)
   }
 
   addClaude(

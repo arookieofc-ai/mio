@@ -187,6 +187,9 @@ const ManagedDataAccountsStateSchema = z
           id: AccountIdSchema,
           label: z.string().min(1),
           integrations: z.array(z.string()),
+          openCodeProvider: z.literal(true).optional(),
+          credentialKind: z.enum(['api', 'oauth', 'session']).optional(),
+          needsSignIn: z.literal(true).optional(),
           createdAt: TimestampSchema
         })
         .passthrough()
@@ -202,6 +205,7 @@ export const AccountsSnapshotSchema = z
     devin: ManagedDataAccountsStateSchema.optional(),
     copilot: ManagedDataAccountsStateSchema.optional(),
     grok: ManagedDataAccountsStateSchema.optional(),
+    gemini: ManagedDataAccountsStateSchema.optional(),
     claude: z
       .object({
         accounts: z.array(ClaudeAccountSummarySchema),

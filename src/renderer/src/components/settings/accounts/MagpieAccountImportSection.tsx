@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMountedRef } from '@/hooks/useMountedRef'
+import { captureRuntimeEnvironmentRequestRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
 import { Checkbox } from '../../ui/checkbox'
@@ -41,13 +42,20 @@ export function MagpieAccountImportSection({
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState(false)
   const [reload, setReload] = useState(0)
-  const [{ owner, runtime }] = useState({
-    owner: model.accountOwner,
-    runtime: model.accountRuntime
+  const [target] = useState(() => {
+    const { accountOwner: owner, accountRuntime: runtime } = model
+    return {
+      owner,
+      runtime,
+      expectedEnvironmentPairingRevision:
+        owner.kind === 'environment'
+          ? captureRuntimeEnvironmentRequestRevision(owner.environmentId)
+          : undefined
+    }
   })
   useEffect(() => {
     let live = true
-    void importMagpieAccounts(owner, runtime, tab, () => live)
+    void importMagpieAccounts(target, tab, () => live)
       .then((result) => {
         if (!live) {
           return
@@ -70,7 +78,7 @@ export function MagpieAccountImportSection({
     return () => {
       live = false
     }
-  }, [owner, runtime, tab, service, renewLabel, reload])
+  }, [target, tab, service, renewLabel, reload])
 
   const disabled =
     saving ||
@@ -102,13 +110,9 @@ export function MagpieAccountImportSection({
       return
     }
     setSaving(true)
-    const result = await importMagpieAccounts(
-      owner,
-      runtime,
-      tab,
-      () => mounted.current,
-      selected
-    ).catch((): MagpieImportReport => ({ items: [], failedStages: ['profiles'] }))
+    const result = await importMagpieAccounts(target, tab, () => mounted.current, selected).catch(
+      (): MagpieImportReport => ({ items: [], failedStages: ['profiles'] })
+    )
     if (!mounted.current) {
       return
     }

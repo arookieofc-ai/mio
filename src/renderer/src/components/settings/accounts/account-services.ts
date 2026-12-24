@@ -1,5 +1,7 @@
 import {
   managedDataAccountProviders,
+  isApiProfile,
+  isProviderApiAccount,
   isNativeCliAccountProvider,
   type ManagedDataAccountSummary,
   type ManagedDataRoster
@@ -13,12 +15,12 @@ import {
   providerAccountIsActiveInView
 } from '../../provider-accounts/provider-account-visibility'
 import type { AccountsPaneSectionModel } from './accounts-pane-types'
-import type { ApiProvider } from './providers/ApiProviderDialog'
+import { apiAgents } from '../../../../../shared/rpc-contract/accounts/api-service'
 
 export type AccountTab = 'login' | 'api'
 export type DataRoster = ManagedDataRoster
-export const primaryServices = ['codex', 'claude', 'devin', 'grok', 'copilot', 'opencode']
-export const apiServices: ApiProvider[] = ['codex', 'claude', 'opencode']
+export const primaryServices = ['codex', 'claude', 'devin', 'grok', 'copilot', 'opencode', 'gemini']
+export const apiServices = [...apiAgents, 'devin']
 
 const serviceNames = new Map([
   ['codex', 'Codex'],
@@ -84,12 +86,11 @@ export function serviceId(integration: string): string {
 }
 
 export function serviceName(id: string): string {
+  if (id === 'api') {
+    return 'API'
+  }
   const key = serviceId(id.replace(/^plugin:/, ''))
   return serviceNames.get(key) ?? key
-}
-
-export function isApiProfile(account: ManagedDataAccountSummary): boolean {
-  return !!account.openCodeProvider || account.credentialKind === 'api'
 }
 
 export function profileService(account: ManagedDataAccountSummary): string {
@@ -99,7 +100,7 @@ export function profileService(account: ManagedDataAccountSummary): string {
   const id = serviceId(account.integrations[0])
   if (
     isNativeCliAccountProvider(id) ||
-    ['codex', 'claude', 'devin', 'xai'].includes(id) ||
+    ['codex', 'claude', 'devin', 'xai', 'gemini'].includes(id) ||
     !/^[a-z0-9][a-z0-9._-]{0,89}$/i.test(id)
   ) {
     return 'opencode'
@@ -153,8 +154,7 @@ export function accountServices(
         'authMethod' in account
           ? getObservedAccountPlan(model.claudeAccountPlans, account.id, slot)
           : getObservedCodexAccountPlan(model.codexAccountPlans, account, slot)
-      const api =
-        account.apiAccount || ('authMethod' in account && account.authMethod === 'api-key')
+      const api = isProviderApiAccount(account)
       service(provider).entries.push({
         id: account.id,
         label: account.displayName || account.email,
@@ -208,4 +208,28 @@ export function matchingEntries(
       (!pending || entry.pending) &&
       (matchesName || entry.search.toLowerCase().includes(term))
   )
+}
+
+export function accountView(
+  sectionId: string | undefined,
+  search: string
+): { tab: AccountTab; id: string } {
+  const term = search.trim().toLowerCase()
+  if (term && !/^chatgpt[ -]api$/.test(term) && /api|密钥|minimax|open.?code go|glm/.test(term)) {
+    const id = /claude|anthropic/.test(term)
+      ? 'claude'
+      : /open.?code|minimax|glm/.test(term)
+        ? 'opencode'
+        : 'codex'
+    return { tab: 'api', id }
+  }
+  const match = term && accountServiceForSearch(term)
+  if (match) {
+    return { tab: 'login', id: match }
+  }
+  const id = sectionId?.replace(/^accounts-/, '')
+  if (id && ['minimax', 'opencode-go', 'zcode'].includes(id)) {
+    return { tab: 'api', id: 'opencode' }
+  }
+  return { tab: 'login', id: id && accountServiceForSearch(id) === id ? id : 'codex' }
 }
