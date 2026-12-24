@@ -75,7 +75,7 @@ export class RuntimeClientSettingsController {
       portable[key] = settings[key]
     }
     return {
-      settings: portable as Partial<GlobalSettings>,
+      settings: portable,
       settingsFileState: settings.settingsFileState
     }
   }

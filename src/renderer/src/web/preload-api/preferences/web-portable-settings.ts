@@ -1,7 +1,7 @@
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { SettingsFileState } from '../../../../../shared/settings/settings-file/settings-file-types'
-import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
-import { requireActiveEnvironmentOrNull } from '../../runtime/client/web-runtime-session'
+import { callEnvironmentEnvelope } from '../../runtime/client/web-runtime-calls'
+import { unwrapRuntimeRpcResult } from '../../../runtime/rpc/calls/runtime-rpc-result'
 import { isTauriLocalRuntimeEnvironmentId } from '../../tauri-runtime-startup'
 
 export type PortableSettingsResult = {
@@ -9,32 +9,39 @@ export type PortableSettingsResult = {
   settingsFileState: SettingsFileState | undefined
 }
 
-/** The desktop's settings.json, which only its own miod can answer for. */
-function onLocalDesktop(): boolean {
-  return isTauriLocalRuntimeEnvironmentId(requireActiveEnvironmentOrNull()?.id)
-}
-
-export async function readLocalPortableSettings(): Promise<PortableSettingsResult | null> {
-  if (!onLocalDesktop()) {
+export async function readLocalPortableSettings(
+  environmentId: string
+): Promise<PortableSettingsResult | null> {
+  if (!isTauriLocalRuntimeEnvironmentId(environmentId)) {
     return null
   }
   try {
-    return await callRuntimeResult<PortableSettingsResult>(
-      'settings.getPortable',
-      undefined,
-      15_000
+    return unwrapRuntimeRpcResult(
+      await callEnvironmentEnvelope<PortableSettingsResult>(
+        environmentId,
+        'settings.getPortable',
+        undefined,
+        15_000
+      )
     )
   } catch {
-    // Older hosts do not have the file; their local values still apply.
     return null
   }
 }
 
 export async function writeLocalPortableSettings(
+  environmentId: string | undefined,
   updates: Partial<GlobalSettings>
 ): Promise<PortableSettingsResult | null> {
-  if (!onLocalDesktop()) {
+  if (!environmentId || !isTauriLocalRuntimeEnvironmentId(environmentId)) {
     return null
   }
-  return await callRuntimeResult<PortableSettingsResult>('settings.updatePortable', { updates })
+  return unwrapRuntimeRpcResult(
+    await callEnvironmentEnvelope<PortableSettingsResult>(
+      environmentId,
+      'settings.updatePortable',
+      { updates },
+      15_000
+    )
+  )
 }

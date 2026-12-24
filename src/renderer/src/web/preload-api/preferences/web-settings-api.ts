@@ -39,7 +39,7 @@ import { isTauriLocalRuntimeEnvironmentId } from '../../tauri-runtime-startup'
 import type { SettingsFileStatus } from '../../../../../shared/settings/settings-file/settings-file-types'
 import { onSettingsFileChanged } from '@/lib/settings-file-changed-window-event'
 
-async function callLocalHookRpc<TResult>(
+async function callLocalSettingsRpc<TResult>(
   method: string,
   params: unknown,
   timeoutMs: number
@@ -124,7 +124,10 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         writeStoredSettings(next)
         if (isTauriNativeHost()) {
           // The desktop's settings.json decides these; a local copy would drift from the file.
-          const portable = await writeLocalPortableSettings(localUpdates).catch(() => null)
+          const portable = await writeLocalPortableSettings(
+            runtimeEnvironment?.id,
+            localUpdates
+          ).catch(() => null)
           if (portable) {
             writeStoredSettings(mergeSettings(getStoredSettings(), portable.settings))
           }
@@ -135,10 +138,10 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         return settingsForActiveVisibilityOwner(await syncRuntimeBackedSettings(sanitizedUpdates))
       },
       getFileStatus: async (args) => {
-        if (!isTauriLocalRuntimeEnvironmentId(requireActiveEnvironmentOrNull()?.id)) {
+        if (!isTauriNativeHost() || !getLocalProxyRuntimeEnvironmentId()) {
           return null
         }
-        const result = await callLocalHookRpc<SettingsFileStatus | null>(
+        const result = await callLocalSettingsRpc<SettingsFileStatus | null>(
           'settings.getFileStatus',
           args,
           15_000
@@ -146,7 +149,7 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         return result
       },
       onFileStatusChanged: (callback) =>
-        isTauriLocalRuntimeEnvironmentId(requireActiveEnvironmentOrNull()?.id)
+        isTauriNativeHost() && getLocalProxyRuntimeEnvironmentId()
           ? onSettingsFileChanged(callback)
           : noopUnsubscribe,
       setActiveRuntimeEnvironmentPreference: async ({ environmentId }) => {
@@ -169,7 +172,7 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
       updatePRBotAuthorOverride: (args) => updateRuntimePRBotAuthorOverride(args),
       // These rows are this computer's own agents, so they always reach the local runtime.
       setAgentHookEnabled: async (args) => {
-        const result = await callLocalHookRpc<{ statuses: AgentHookInstallStatus[] }>(
+        const result = await callLocalSettingsRpc<{ statuses: AgentHookInstallStatus[] }>(
           'settings.setAgentHookRow',
           args,
           60_000
@@ -177,7 +180,7 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         return result.statuses
       },
       getAgentHookRows: async (agents) => {
-        const result = await callLocalHookRpc<{ rows: AgentHookRowState[] }>(
+        const result = await callLocalSettingsRpc<{ rows: AgentHookRowState[] }>(
           'settings.getAgentHookRows',
           { agents },
           15_000

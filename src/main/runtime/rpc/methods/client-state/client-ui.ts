@@ -19,7 +19,6 @@ import { keepSessionPicksOnBot } from '../../../../bots/bot-session-option-picks
 import { assertTeamAllowsBots, botsBlockedByTeam } from '../../../../bots/bot-team-policy'
 import { withoutSendCheckedEffortPicks } from '../../../../native-chat/agent-session-wire/options/send-checked-effort-picks'
 import { isHostOwnPhone } from '../../callers/host-own-phone'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import {
   AgentHookRowUpdate,
   AgentHookRowsQuery,
@@ -297,7 +296,7 @@ export const CLIENT_UI_METHODS = [
           'Portable settings are only available in the Mio desktop app.'
         )
       }
-      return context.runtime.updateClientPortableSettings(params.updates as Partial<GlobalSettings>)
+      return context.runtime.updateClientPortableSettings(params.updates)
     }
   })
 ]

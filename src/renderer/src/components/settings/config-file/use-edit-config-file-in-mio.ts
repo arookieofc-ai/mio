@@ -40,7 +40,7 @@ export function useEditConfigFileInMio(): (
         // Reopen clean error tabs so a prior failed read can retry.
         state.closeFile(existingFile.id)
       }
-      state.openFile(
+      await state.openFile(
         {
           filePath,
           relativePath: fileName,

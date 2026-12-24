@@ -127,7 +127,7 @@ export async function getRuntimeBackedStoredSettings(): Promise<GlobalSettings> 
     // A reply after the host changed still merges; publish keeps consent to the pairing that answered.
     const result = await callRuntimeResult<SettingsResult>('settings.get', undefined, 15_000)
     // This window's portable preferences still live in its localStorage; this desktop's file owns them.
-    const portable = await readLocalPortableSettings()
+    const portable = await readLocalPortableSettings(requestedEnvironment.id)
     const runtimeSettings = {
       ...followHostVoiceSettings(local, result.settings),
       ...portable?.settings
