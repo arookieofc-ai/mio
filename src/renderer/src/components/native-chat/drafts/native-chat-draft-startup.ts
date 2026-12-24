@@ -1,4 +1,5 @@
 import { useAppStore } from '../../../store/index'
+import { resolvePaneDraftMoves } from './native-chat-pane-draft-moves'
 import { resolveNativeChatDraftOwner } from './native-chat-draft-owner'
 import {
   hydrateNativeChatComposerDrafts,
@@ -19,7 +20,7 @@ export function startNativeChatDraftLoad(): (() => void) | undefined {
   const stopRechecks = window.api?.ui?.onAgentSessionUploadRemoved?.(
     recheckNativeChatComposerDraftImagesIn
   )
-  void hydrateNativeChatComposerDrafts()
+  void hydrateNativeChatComposerDrafts(() => resolvePaneDraftMoves(useAppStore.getState()))
   return stopRechecks
 }
 

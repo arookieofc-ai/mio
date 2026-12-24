@@ -13,8 +13,8 @@ import {
 const SYNTHETIC_INSTALLS = {
   0: 'synthetic-install-79',
   7: 'synthetic-install-129',
-  9: 'synthetic-install-65',
-  10: 'synthetic-install-83',
+  24: 'synthetic-install-33',
+  25: 'synthetic-install-59',
   99: 'synthetic-install-8'
 } as const
 
@@ -35,13 +35,13 @@ describe('the bridge offline rollout policy', () => {
     vi.unstubAllEnvs()
   })
 
-  it('keeps the upstream bucket and starts the code rollout at 10 percent', () => {
+  it('keeps the upstream bucket and admits only installations below the 25 percent boundary', () => {
     for (const [bucket, installId] of Object.entries(SYNTHETIC_INSTALLS)) {
       expect(wslMoveAutoMoveBucket(installId)).toBe(Number(bucket))
     }
     expect(wslMoveAutoMoveBucket(undefined)).toBeNull()
-    expect(resolve(SYNTHETIC_INSTALLS[9])).toBe(true)
-    expect(resolve(SYNTHETIC_INSTALLS[10])).toBe(false)
+    expect(resolve(SYNTHETIC_INSTALLS[24])).toBe(true)
+    expect(resolve(SYNTHETIC_INSTALLS[25])).toBe(false)
   })
 
   it('fails closed without opt-in or a real automatic-move owner', () => {

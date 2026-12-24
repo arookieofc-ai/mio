@@ -27,8 +27,6 @@ import {
   removeLegacyLocalStorageNativeChatComposerDrafts,
   type StoredNativeChatComposerDraft
 } from './native-chat-composer-draft-storage'
-import { resolvePaneDraftMoves } from './native-chat-pane-draft-moves'
-import { useAppStore } from '@/store/index'
 
 /** Pre-hydration appends replay over loaded drafts; ordinary edits replace them. */
 export type DraftAppend = (draft: StoredNativeChatComposerDraft) => StoredNativeChatComposerDraft
@@ -59,6 +57,7 @@ export type LoadBookkeeping = {
 const RETRY_DELAYS_MS = [1_000, 5_000, 30_000]
 
 let hydration: Promise<void> | null = null
+let onDraftsReady: (() => void) | undefined
 let failedLoads = 0
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -129,13 +128,18 @@ function applyLoaded(
     }
     notifyScope(scopeKey)
   }
+  finishDraftLoad()
+  flushNativeChatComposerDrafts()
+}
+
+function finishDraftLoad(): void {
   load.hydrated = true
   load.editedBeforeLoad.clear()
   load.appendsBeforeLoad.clear()
   load.deletionsBeforeLoad.length = 0
-  // Moves that waited on this read follow now; later frames retry through the frame follower.
-  resolvePaneDraftMoves(useAppStore.getState())
-  flushNativeChatComposerDrafts()
+  const ready = onDraftsReady
+  onDraftsReady = undefined
+  ready?.()
 }
 
 function retryLater(error: unknown): void {
@@ -147,10 +151,7 @@ function retryLater(error: unknown): void {
   if (delay === undefined) {
     // Given up: what was changed meanwhile is all there is, so nothing waits on a load any more.
     load.gaveUp = true
-    load.hydrated = true
-    load.editedBeforeLoad.clear()
-    load.appendsBeforeLoad.clear()
-    load.deletionsBeforeLoad.length = 0
+    finishDraftLoad()
     return
   }
   retryTimer = setTimeout(() => {
@@ -161,7 +162,14 @@ function retryLater(error: unknown): void {
 }
 
 /** Loads every saved draft into memory, once; a failed load is retried a few times, then left. */
-export function hydrateNativeChatComposerDrafts(): Promise<void> {
+export function hydrateNativeChatComposerDrafts(onReady?: () => void): Promise<void> {
+  if (onReady) {
+    if (load.hydrated) {
+      onReady()
+    } else {
+      onDraftsReady = onReady
+    }
+  }
   hydration ??= (async () => {
     removeLegacyLocalStorageNativeChatComposerDrafts()
     installNativeChatComposerDraftBroadcast()
@@ -194,4 +202,5 @@ export function resetNativeChatComposerDraftLoadForTests(): void {
   }
   hydration = null
   failedLoads = 0
+  onDraftsReady = undefined
 }
