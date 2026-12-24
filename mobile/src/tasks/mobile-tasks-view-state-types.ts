@@ -89,20 +89,20 @@ export type GitHubProjectField =
       id: string
       name: string
       dataType: 'SINGLE_SELECT'
-      options: Array<{ id: string; name: string; color: string }>
+      options: { id: string; name: string; color: string }[]
     }
   | {
       kind: 'iteration'
       id: string
       name: string
       dataType: 'ITERATION'
-      iterations: Array<{
+      iterations: {
         id: string
         title: string
         startDate: string
         duration: number
         completed?: boolean
-      }>
+      }[]
     }
 
 export type GitHubProjectSort = {
@@ -123,8 +123,8 @@ export type GitHubProjectFieldValue =
   | { kind: 'text'; fieldId: string; text: string }
   | { kind: 'number'; fieldId: string; number: number }
   | { kind: 'date'; fieldId: string; date: string }
-  | { kind: 'labels'; fieldId: string; labels: Array<{ name: string; color: string }> }
-  | { kind: 'users'; fieldId: string; users: Array<{ login: string; name: string | null }> }
+  | { kind: 'labels'; fieldId: string; labels: { name: string; color: string }[] }
+  | { kind: 'users'; fieldId: string; users: { login: string; name: string | null }[] }
 
 export type GitHubProjectFieldMutationValue =
   | { kind: 'text'; text: string }
@@ -146,8 +146,8 @@ export type GitHubProjectRow = {
     isDraft: boolean | null
     repository: string | null
     issueType?: GitHubIssueType | null
-    labels: Array<{ name: string; color: string }>
-    assignees: Array<{ login: string; name: string | null }>
+    labels: { name: string; color: string }[]
+    assignees: { login: string; name: string | null }[]
     parentIssue?: { number: number; title: string; url: string } | null
     subIssuesProgress?: { completed: number; total: number; percentCompleted: number } | null
     linkedPullRequests?: {

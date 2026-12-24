@@ -37,14 +37,13 @@ function appendExactLineDiff(
   for (let oldIndex = original.length - 1; oldIndex >= 0; oldIndex -= 1) {
     for (let newIndex = modified.length - 1; newIndex >= 0; newIndex -= 1) {
       const cell = oldIndex * rowWidth + newIndex
-      if (original[oldIndex] === modified[newIndex]) {
-        table[cell] = table[(oldIndex + 1) * rowWidth + newIndex + 1] + 1
-      } else {
-        table[cell] = Math.max(
-          table[(oldIndex + 1) * rowWidth + newIndex],
-          table[oldIndex * rowWidth + newIndex + 1]
-        )
-      }
+      table[cell] =
+        original[oldIndex] === modified[newIndex]
+          ? table[(oldIndex + 1) * rowWidth + newIndex + 1] + 1
+          : Math.max(
+              table[(oldIndex + 1) * rowWidth + newIndex],
+              table[oldIndex * rowWidth + newIndex + 1]
+            )
     }
   }
 

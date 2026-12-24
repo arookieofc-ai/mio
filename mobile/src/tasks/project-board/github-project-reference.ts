@@ -11,7 +11,7 @@ export type GitHubProjectOwnerType = GitHubProjectIdentity['ownerType']
 
 export type GitHubProjectSettings = {
   pinned: GitHubProjectRef[]
-  recent: Array<GitHubProjectRef & { lastOpenedAt: string }>
+  recent: (GitHubProjectRef & { lastOpenedAt: string })[]
   lastViewByProject: Record<string, { viewId: string }>
   activeProject: GitHubProjectRef | null
 }
