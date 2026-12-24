@@ -46,6 +46,7 @@ export type MioCloudSessionPersistence = 'none' | 'encrypted' | 'memory-only' | 
 export type MioProfileAuthState = 'local' | 'unconfigured' | 'connected' | 'reconnect-required'
 
 export type MioProfileAuthStatus = {
+  relayOrigin?: string
   activeProfileId: string
   configured: boolean
   state: MioProfileAuthState

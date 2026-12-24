@@ -220,7 +220,7 @@ export async function activateBackendRuntime(
   const { bindFirstCliLaunch } =
     await import('../agent-hooks/installation/first-cli-launch-hook-notice')
   bindFirstCliLaunch({ store: profileStore, sendToPty: runtime.sendAgentHookNotice })
-  const relay = await attachMiodRuntimeServices({
+  const { relay, account } = await attachMiodRuntimeServices({
     runtime,
     store: profileStore,
     registerCleanup,
@@ -298,6 +298,8 @@ export async function activateBackendRuntime(
       await import('../miod/host-runtime/miod-desktop-mobile-pairing')
     registerCleanup(
       installMiodDesktopMobilePairing(rpc, {
+        relay,
+        account,
         getLocalDesktopDeviceId: () => localDesktopDeviceId
       })
     )

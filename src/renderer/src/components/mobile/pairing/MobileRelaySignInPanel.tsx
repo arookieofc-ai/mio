@@ -9,6 +9,7 @@ export function MobileRelaySignInPanel({
 }): React.JSX.Element {
   const t = useTranslate()
   const browserWaiting = useAppStore((state) => Boolean(state.mioProfileSignInProgress?.link))
+  const relayOrigin = useAppStore((state) => state.mioProfileAuthStatus?.relayOrigin)
 
   return (
     <div
@@ -26,10 +27,11 @@ export function MobileRelaySignInPanel({
         <MioSignInWaitNotice className="min-w-0 flex-1" />
       ) : (
         <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-          {t(
-            'auto.components.settings.MobilePairingConnectionOptions.relaySignInDetail',
-            'Signs this desktop in to Mio and routes the phone through Mio’s servers. LAN does not need an account.'
-          )}
+          {relayOrigin ??
+            t(
+              'auto.components.settings.MobilePairingConnectionOptions.relaySignInDetail',
+              'Signs this desktop in to Mio and routes the phone through Mio’s servers. LAN does not need an account.'
+            )}
         </p>
       )}
       <MioSignInButton size="sm" className="shrink-0">

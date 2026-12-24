@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync, rmSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -55,11 +56,21 @@ function rememberMemorySession(key: string, session: CachedMioCloudSession): voi
 }
 
 export function mioCloudSessionKey(profileId: string, userDataPath: string): string {
-  return `${userDataPath}\0${profileId}`
+  return `${userDataPath}\0${profileId}${sessionSuffix()}`
+}
+
+function sessionSuffix(): string {
+  const origin = process.env.MIO_SELF_HOSTED_URL
+  return origin === undefined
+    ? ''
+    : `-${createHash('sha256').update(origin.trim().replace(/\/$/, '')).digest('hex')}`
 }
 
 export function getMioCloudSessionPath(profileId: string, userDataPath: string): string {
-  return join(getMioProfileDirectory(profileId, userDataPath), 'account-session.json.enc')
+  return join(
+    getMioProfileDirectory(profileId, userDataPath),
+    `account-session${sessionSuffix()}.json.enc`
+  )
 }
 
 // Disk may hold spent tokens: retry unsaved rotations on reads/quit until saved or superseded.

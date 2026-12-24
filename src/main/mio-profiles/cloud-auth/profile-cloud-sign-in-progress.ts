@@ -6,13 +6,24 @@ type ProgressListener = (progress: MioCloudSignInProgress | null) => void
 let current: { attempt: number; link: string | null; cancel: () => void } | null = null
 const listeners = new Set<ProgressListener>()
 
-function snapshot(): MioCloudSignInProgress | null {
+export function getMioCloudSignInProgress(): MioCloudSignInProgress | null {
   return current ? { link: current.link } : null
+}
+
+export function onMioCloudSignInProgress(listener: ProgressListener): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+export function cancelMioCloudSignIn(): void {
+  current?.cancel()
 }
 
 function update(next: typeof current): void {
   current = next
-  const progress = snapshot()
+  const progress = getMioCloudSignInProgress()
   for (const listener of listeners) {
     try {
       listener(progress)
