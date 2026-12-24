@@ -56,6 +56,7 @@ import {
 import type { WorktreeEventRuntime } from '../workspace-catalog/worktree-event-runtime'
 import { noteOrchestrationSessionWorkersChanged } from '@/lib/orchestration-session-workers'
 import { readPublishedSortOrders } from '../../../store/slices/worktrees/listing/worktree-sort-order-patch'
+import { registerSettingsFileReload } from './runtime-client-settings-file-reload'
 
 const readSyncState = () =>
   pickRuntimeEnvironmentSyncState(useAppStore.getState(), readRuntimeStatuses())
@@ -66,6 +67,7 @@ export function registerRuntimeClientIpcBridge(
 ): () => void {
   const { worktreeChangeRefreshQueue, activateNotifiedWorktree } = worktreeRuntime
   const linearRefresh = registerLinearLinkedIssueRefresh(unsubs)
+  registerSettingsFileReload(unsubs)
   let stopped = false
   unsubs.push(() => {
     stopped = true

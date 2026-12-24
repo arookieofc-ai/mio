@@ -8,11 +8,11 @@ import {
 } from '../../../../../shared/sidebar-list/appearance/left-sidebar-appearance'
 import { useTranslate } from '@/i18n/use-translate'
 import {
-  ColorField,
   NumberField,
   SettingsRow,
   SettingsSegmentedControl
 } from '../form-controls/SettingsFormControls'
+import { ColorField } from '../form-controls/SettingsColorField'
 
 type LeftSidebarAppearanceSettingProps = {
   settings: GlobalSettings

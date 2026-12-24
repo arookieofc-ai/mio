@@ -34,6 +34,9 @@ import { GeneralConfirmationsSection } from './GeneralConfirmationsSection'
 import { GeneralSearchResults } from './GeneralSearchResults'
 import { OrcaImportSection } from './OrcaImportSection'
 import { getGeneralOrcaImportSearchEntries } from './orca-import-search'
+import { isSettingsFileActive } from '../../../../../shared/settings/settings-file/settings-file-types'
+import { getSettingsFileSearchEntry } from './settings-file-search'
+import { SettingsFileSetting } from './SettingsFileSetting'
 import { getGeneralSubPageTitle, type GeneralSubPage } from './general-sub-pages'
 import { useOpenInMenuDraft } from './OpenInMenuSetting'
 
@@ -306,6 +309,11 @@ function GeneralRootSettings({
       ) : null}
       {matchesSettingsSearch(query, getGeneralOrcaImportSearchEntries()) ? (
         <OrcaImportSection />
+      ) : null}
+      {window.api.settings.getFileStatus &&
+      isSettingsFileActive(settings.settingsFileState) &&
+      matchesSettingsSearch(query, getSettingsFileSearchEntry()) ? (
+        <SettingsFileSetting />
       ) : null}
       {aboutMatches ? (
         <GeneralUpdateSettingsSection>

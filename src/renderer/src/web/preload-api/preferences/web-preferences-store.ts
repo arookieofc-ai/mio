@@ -28,6 +28,7 @@ import {
 import { zcodePlanSiteOwner, settingsForZcodePlanSiteOwner } from './web-zcode-plan-site'
 import * as cardPreferences from '../workspaces/web-worktree-card-style-sync'
 import { SETTINGS_STORAGE_KEY, UI_STORAGE_KEY, readJson, writeJson } from '../web-storage'
+import { readLocalPortableSettings } from './web-portable-settings'
 
 export type WebSettingsApi = NonNullable<PreloadApi['settings']>
 type SettingsResult = { settings: Partial<GlobalSettings> }
@@ -101,12 +102,10 @@ export function writeStoredSettings(
   agentCliUpdateSettings.stripHostScoped(durable)
   if (explicitActiveRuntimeEnvironmentId !== undefined) {
     durable.activeRuntimeEnvironmentId = explicitActiveRuntimeEnvironmentId
+  } else if (Object.hasOwn(stored, 'activeRuntimeEnvironmentId')) {
+    durable.activeRuntimeEnvironmentId = stored.activeRuntimeEnvironmentId ?? null
   } else {
-    if (Object.hasOwn(stored, 'activeRuntimeEnvironmentId')) {
-      durable.activeRuntimeEnvironmentId = stored.activeRuntimeEnvironmentId ?? null
-    } else {
-      delete durable.activeRuntimeEnvironmentId
-    }
+    delete durable.activeRuntimeEnvironmentId
   }
   writeJson(SETTINGS_STORAGE_KEY, durable)
 }
@@ -127,7 +126,12 @@ export async function getRuntimeBackedStoredSettings(): Promise<GlobalSettings> 
   try {
     // A reply after the host changed still merges; publish keeps consent to the pairing that answered.
     const result = await callRuntimeResult<SettingsResult>('settings.get', undefined, 15_000)
-    const runtimeSettings = followHostVoiceSettings(local, result.settings)
+    // This window's portable preferences still live in its localStorage; this desktop's file owns them.
+    const portable = await readLocalPortableSettings()
+    const runtimeSettings = {
+      ...followHostVoiceSettings(local, result.settings),
+      ...portable?.settings
+    }
     const currentEnvironment = requireActiveEnvironmentOrNull()
     if (currentEnvironment?.id === requestedEnvironment.id) {
       const visibilityDefaults = normalizeWorktreeVisibilityDefaults(
@@ -175,7 +179,10 @@ export async function getRuntimeBackedStoredSettings(): Promise<GlobalSettings> 
     // Read-only host capability; a host without a sharing service omits it, which must not keep a stale local grant.
     runtimeSettings.artifactSharingEnabled = result.settings.artifactSharingEnabled === true
     runtimeSettings.agentSkillSharingEnabled = result.settings.agentSkillSharingEnabled === true
-    return settingsForActiveVisibilityOwner(settleRuntimeSettings(runtimeSettings))
+    const settled = settingsForActiveVisibilityOwner(settleRuntimeSettings(runtimeSettings))
+    return portable?.settingsFileState
+      ? { ...settled, settingsFileState: portable.settingsFileState }
+      : settled
   } catch {
     // Why: unpaired/offline web clients keep a local settings fallback.
     return settingsForActiveVisibilityOwner(getStoredSettings())

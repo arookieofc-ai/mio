@@ -146,6 +146,7 @@ function isRuntimeClientEvent(
     message.type === 'selectLaunchedChatInPlace' ||
     message.type === 'terminalSideEffects' ||
     message.type === 'sshStateChanged' ||
+    message.type === 'settingsFileStatusChanged' ||
     message.type === 'automationsChanged' ||
     message.type === 'browserProfilesChanged' ||
     message.type === 'linearLinkedIssueUpdated' ||

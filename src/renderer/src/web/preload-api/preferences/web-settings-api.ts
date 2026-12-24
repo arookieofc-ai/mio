@@ -16,6 +16,7 @@ import {
   writeStoredSettings,
   type WebSettingsApi
 } from './web-preferences-store'
+import { writeLocalPortableSettings } from './web-portable-settings'
 import { applyWebOrcaImport, inspectWebOrcaImport } from './web-orca-import-api'
 
 import {
@@ -35,6 +36,8 @@ import { createTauriNativeAgentAwakeApi } from '../../tauri-native-agent-awake-a
 import { syncTauriMinimizeToTray } from '../../tauri-native-tray-close'
 import { isTauriNativeHost } from '../../tauri-native-host'
 import { isTauriLocalRuntimeEnvironmentId } from '../../tauri-runtime-startup'
+import type { SettingsFileStatus } from '../../../../../shared/settings/settings-file/settings-file-types'
+import { onSettingsFileChanged } from '@/lib/settings-file-changed-window-event'
 
 async function callLocalHookRpc<TResult>(
   method: string,
@@ -61,6 +64,8 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
       set: async (updates) => {
         const sanitizedUpdates = stripRetiredWebChatSettings(updates)
         const runtimeEnvironment = requireActiveEnvironmentOrNull()
+        // File ownership is main's; it must never be written to this window's storage or sent host-side.
+        delete sanitizedUpdates.settingsFileState
         delete sanitizedUpdates.activeRuntimeEnvironmentId
         if (
           'worktreeVisibilityDefaults' in sanitizedUpdates &&
@@ -117,11 +122,33 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
           preserveAutoRenameBranchFromWorkUpdate: 'autoRenameBranchFromWork' in sanitizedUpdates
         })
         writeStoredSettings(next)
+        if (isTauriNativeHost()) {
+          // The desktop's settings.json decides these; a local copy would drift from the file.
+          const portable = await writeLocalPortableSettings(localUpdates).catch(() => null)
+          if (portable) {
+            writeStoredSettings(mergeSettings(getStoredSettings(), portable.settings))
+          }
+        }
         if ('minimizeToTrayOnClose' in sanitizedUpdates) {
           void syncTauriMinimizeToTray(sanitizedUpdates.minimizeToTrayOnClose === true)
         }
         return settingsForActiveVisibilityOwner(await syncRuntimeBackedSettings(sanitizedUpdates))
       },
+      getFileStatus: async (args) => {
+        if (!isTauriLocalRuntimeEnvironmentId(requireActiveEnvironmentOrNull()?.id)) {
+          return null
+        }
+        const result = await callLocalHookRpc<SettingsFileStatus | null>(
+          'settings.getFileStatus',
+          args,
+          15_000
+        )
+        return result
+      },
+      onFileStatusChanged: (callback) =>
+        isTauriLocalRuntimeEnvironmentId(requireActiveEnvironmentOrNull()?.id)
+          ? onSettingsFileChanged(callback)
+          : noopUnsubscribe,
       setActiveRuntimeEnvironmentPreference: async ({ environmentId }) => {
         const requestedEnvironmentId = environmentId?.trim() || null
         const resolvedId = requestedEnvironmentId

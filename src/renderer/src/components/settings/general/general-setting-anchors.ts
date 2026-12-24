@@ -44,6 +44,7 @@ export const GENERAL_SETTING_ANCHORS = {
   openIn: 'general-open-in-apps',
   cliSkill: 'general-cli-skill',
   autoSave: 'general-auto-save',
+  settingsFile: 'general-settings-file',
   ...editorSettingAnchors
 } as const
 
@@ -61,6 +62,7 @@ export const GENERAL_SETTING_OWNERS: Readonly<Record<string, GeneralSubPage | nu
   [GENERAL_SETTING_ANCHORS.worktrees]: 'worktrees',
   [GENERAL_SETTING_ANCHORS.openIn]: 'open-in',
   [GENERAL_SETTING_ANCHORS.autoSave]: null,
+  [GENERAL_SETTING_ANCHORS.settingsFile]: null,
   ...Object.fromEntries(
     Object.values(editorSettingAnchors)
       // Match the existing search ownership: inline blame has an anchor but no sub-page owner.
