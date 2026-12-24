@@ -2,6 +2,8 @@
 // more), the close note, Status (what it waits on under it) and Snoozed while it is, Chat, Done means,
 // Links, Activity, and the comment box docked at the bottom. The agent's question docks chat's answer
 // card in the box's place. Back returns to the list; up and down step through it, "4 of 6".
+import type { PhoneBot } from '../host-bots-operations'
+import type { BotItemFileOpener } from './bot-item-file-open'
 import { useRef } from 'react'
 import { ScrollView, Text, View, type TextInputInstance } from 'react-native'
 import { House, MessageSquare } from 'lucide-react-native'
@@ -63,6 +65,7 @@ export function MobileBotItemPage({
   hostKey,
   hostId,
   bot,
+  direct = false,
   uid,
   reads,
   online,
@@ -81,7 +84,11 @@ export function MobileBotItemPage({
   hostKey: string
   /** That host's id, which the bot folder's file and skill reads go through. */
   hostId: string
-  bot: { id: string; name: string; folderWorkspaceId: string; agent: string }
+  bot: Pick<
+    PhoneBot,
+    'id' | 'name' | 'agent' | 'folderWorkspaceId' | 'avatar' | 'avatarColor' | 'avatarOutfit'
+  >
+  direct?: boolean
   uid: string
   /** Up and down through the list the item opened from; null when it opened from elsewhere. */
   stepper: PhoneBotItemStepper | null
@@ -93,7 +100,7 @@ export function MobileBotItemPage({
   setSheet: (sheet: BotItemSheet) => void
   onOpenChat: (item: BotItem) => void
   onOpenWorker: (worker: BotChatTreeWorker) => void
-  onOpenFile: (path: string) => void
+  onOpenFile: BotItemFileOpener
   /** The docked box's height, so a toast sits just above it. */
   onCommentBoxHeight: (height: number) => void
 }) {
@@ -163,7 +170,9 @@ export function MobileBotItemPage({
     // In the tap itself: iOS opens the keyboard only for a focus the gesture made.
     commentField.current?.focus()
   }
-  const back = <MobileBotItemPageHeader stepper={stepper} online={online} onBack={onBack} />
+  const back = (
+    <MobileBotItemPageHeader direct={direct} stepper={stepper} online={online} onBack={onBack} />
+  )
   const item = view.item
   if (!item) {
     return (
@@ -325,7 +334,10 @@ export function MobileBotItemPage({
                 botAvatar={mobileBotAvatarSource(bot, hostKey)}
                 item={item}
                 events={view.events}
-                attachments={{ client, onOpenFile }}
+                attachments={{
+                  client,
+                  onOpenFile: (path) => onOpenFile(path, { attachment: true })
+                }}
                 pending={pending}
                 onReveal={jump.center}
                 sent={sent}

@@ -268,12 +268,9 @@ export function MobileBotPanel(props: {
             chat: props.treeActions.openChat,
             worker: openWorker,
             access: access.review,
-            decline: async (request) =>
-              (await accessRequests?.decide(request, 'declined')) ?? false,
             connector: showSettings
           }}
           client={props.client}
-          listVisible={props.shown && pager.page === null}
           showToast={showToast}
         />
       </ScrollAnimated.ScrollView>
@@ -377,7 +374,6 @@ export function MobileBotPanel(props: {
         client={props.client}
         hostKey={props.hostKey}
         hostId={props.hostId}
-        executionHost={props.executionHost}
         bot={bot}
         showToast={showToast}
         reads={props.routeBot.itemReads}

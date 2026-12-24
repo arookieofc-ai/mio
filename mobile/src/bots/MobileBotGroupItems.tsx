@@ -1,3 +1,4 @@
+import { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ScrollView, View } from 'react-native'
 import { Inbox, ListFilter } from 'lucide-react-native'
@@ -71,6 +72,7 @@ export function MobileBotGroupItems({
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const router = useRouteHandoff()
+  const executionHost = useWorkspaceExecutionHost()
   const pager = useOptionPager<Page>()
   // Each open lands on the list, as the bot panel's does.
   const { forget } = pager
@@ -97,7 +99,7 @@ export function MobileBotGroupItems({
   const read = useMobileBotGroupItems({
     visible,
     client,
-    hostKey: hostBotsKey(hostId),
+    hostKey: hostBotsKey(hostId, executionHost),
     groupId,
     bots,
     reads,
@@ -306,7 +308,7 @@ export function MobileBotGroupItems({
         key={shownItem.uid}
         {...shownItem}
         client={client}
-        hostKey={hostBotsKey(hostId)}
+        hostKey={hostBotsKey(hostId, executionHost)}
         hostId={hostId}
         bot={itemBot}
         showToast={showToast}
@@ -320,11 +322,13 @@ export function MobileBotGroupItems({
           const from = itemUid
           open.worker(worker, () => showing.current.visible && showing.current.item === from)
         }}
-        onOpenFile={(path) =>
+        onOpenFile={(path, options) =>
           openBotItemFile({
+            ...options,
             path,
             router,
             hostId,
+            executionHost,
             worktreeId: botHomeWorktreeId(itemBot),
             t,
             toast: showToast,

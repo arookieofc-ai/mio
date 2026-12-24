@@ -62,6 +62,7 @@ export function MobileBotSettingsTab(props: {
   onAskInChat?: ((draft: string) => void) | null
   onOpenFile?: (path: string) => void
   /** The page Settings opens on, read as it mounts; absent opens the list. */
+  pageOnly?: boolean
   initialPage?: BotSettingsTarget
 }) {
   const t = useMobileTranslation()
@@ -75,7 +76,7 @@ export function MobileBotSettingsTab(props: {
   const offlineBanner = <MobileBotSettingsOffline hostName={props.hostName} client={props.client} />
   const [deleting, setDeleting] = useState(false)
   const [page, setPage] = useState(typeof props.initialPage === 'string' ? props.initialPage : null)
-  const closePage = () => setPage(null)
+  const closePage = () => (props.pageOnly && props.onBack ? props.onBack.onPress() : setPage(null))
   useBackClaim(
     page && !OWN_BACK.includes(page)
       ? () => {
@@ -87,7 +88,9 @@ export function MobileBotSettingsTab(props: {
   const access = props.accessRequests
   const sharing = useMobileBotSharingSettings(props, offlineBanner)
   const backToSettings = {
-    label: t('bots.lookAround.back', 'Back to Settings'),
+    label: props.pageOnly
+      ? t('bots.settings.backToChat', 'Back to chat')
+      : t('bots.lookAround.back', 'Back to Settings'),
     onPress: closePage
   }
 

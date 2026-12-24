@@ -7,6 +7,7 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { PhoneBotItemStepper } from './use-phone-bot-item-walk'
 
 export function MobileBotItemPageHeader({
+  direct,
   stepper,
   online,
   onBack
@@ -14,6 +15,7 @@ export function MobileBotItemPageHeader({
   /** Null when the item opened from elsewhere than the list. */
   stepper: PhoneBotItemStepper | null
   /** Offline, both arrows rest, as on the desktop. */
+  direct: boolean
   online: boolean
   onBack: () => void
 }) {
@@ -30,7 +32,9 @@ export function MobileBotItemPageHeader({
           : undefined
       }
       onBack={{
-        label: t('bots.panel.backTo', 'Back to {{name}}', { name: t('bots.items.tab', 'Items') }),
+        label: direct
+          ? t('common.back', 'Back')
+          : t('bots.panel.backTo', 'Back to {{name}}', { name: t('bots.items.tab', 'Items') }),
         onPress: onBack
       }}
       trailingButtons={
