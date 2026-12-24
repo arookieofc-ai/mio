@@ -142,6 +142,13 @@ export const CONNECTOR_REACH_COPY: Record<BotAccessConnector, BotAccessCopyId> =
   telegram: 'reachTelegram'
 }
 
+/** The access confirm's line for the connector itself. */
+export const CONNECTOR_CONFIRM_COPY: Record<BotAccessConnector, BotAccessCopyId> = {
+  ...CONNECTOR_REACH_COPY,
+  linear: 'confirmLinear',
+  github: 'confirmGitHub'
+}
+
 /** One line of the desktop's access confirm: shorter than a reach line, with no detail under it. */
 export type BotAccessConfirmRow =
   | { kind: 'computer' }
