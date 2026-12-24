@@ -10,6 +10,7 @@ import { openIdeaPrebuildSource } from './openidea-service-prebuild'
 import { installOpenIdeaService } from './openidea-service-install'
 import { installedOpenIdeaPath } from './openidea-server'
 import { acquireOpenIdeaProject } from './openidea-project'
+import { readLanguageOptions, updateLanguageOption } from './openidea-language-options'
 
 type Owner = { caller: string; root: string; worktreeId: string }
 type Server = Awaited<ReturnType<typeof acquireOpenIdeaProject>>['server']
@@ -239,6 +240,7 @@ export async function readProjectTools(
       kind: 'catalog',
       root: owner.root,
       tools,
+      options: await readLanguageOptions(held.server),
       latest
     }
   } finally {
@@ -253,6 +255,17 @@ export async function manageToolInstall(
 ) {
   if (op.kind !== 'cancel' && op.expectedRoot !== owner.root) {
     throw new Error('The workspace path changed. Refresh the tool list.')
+  }
+  if (op.kind === 'languageOption') {
+    if (!binary) {
+      throw new Error('The workspace IDE service is unavailable.')
+    }
+    const held = await acquireOpenIdeaProject(binary, owner.root, owner.caller)
+    try {
+      return await updateLanguageOption(held.server, op)
+    } finally {
+      held.release()
+    }
   }
   const name = op.kind === 'install' ? op.name : 'OpenIDEA'
   const service = op.kind === 'installService' ? (op.method ?? 'source') : null

@@ -10,6 +10,8 @@ import {
   type DocumentViewPairing
 } from './openidea-document-view-query'
 import type { OpenIdeaEditorDocument } from './openidea-editor-document'
+import { localSourceIndex } from './local-source-index'
+import { syntaxTreeAvailable } from '@codemirror/language'
 
 type EditorOutline = {
   roots: readonly EditorOutlineSymbol[]
@@ -40,6 +42,7 @@ export function openIdeaEditorOutline(document: OpenIdeaEditorDocument) {
         settings.editorUsageHints === true
       let enabled = shouldLoad(useAppStore.getState().settings)
       let visible = view.inView
+      let automatic = document.automatic
       let generation = 0
       let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -61,17 +64,21 @@ export function openIdeaEditorOutline(document: OpenIdeaEditorDocument) {
         }
         timer = setTimeout(() => {
           void run('editor', 'outline', async () => {
-            const result = await queryOpenIdeaDocumentView(
-              document,
-              doc,
-              { kind: 'outline', background: true },
-              current
-            ).catch(() => null)
+            const result = automatic
+              ? await queryOpenIdeaDocumentView(
+                  document,
+                  doc,
+                  { kind: 'outline', background: true },
+                  current
+                ).catch(() => null)
+              : null
             if (!current()) {
               return
             }
             const roots =
-              result?.reply?.kind === 'outline' ? outlineSymbols(doc, result.reply.items) : []
+              result?.reply?.kind === 'outline' && result.reply.items.length
+                ? outlineSymbols(doc, result.reply.items)
+                : (localSourceIndex(view.state)?.roots ?? [])
             view.dispatch({ effects: setOutline.of({ roots, pairing: result?.pairing }) })
           }).catch(() => {})
         }, 350)
@@ -93,7 +100,13 @@ export function openIdeaEditorOutline(document: OpenIdeaEditorDocument) {
       refresh()
       return {
         update(update) {
-          if (update.docChanged || visible !== view.inView) {
+          if (
+            update.docChanged ||
+            visible !== view.inView ||
+            automatic !== document.automatic ||
+            (!syntaxTreeAvailable(update.startState) && syntaxTreeAvailable(update.state))
+          ) {
+            automatic = document.automatic
             visible = view.inView
             refresh()
           }

@@ -6,6 +6,16 @@ export type SourceSyntaxNode = ReturnType<typeof syntaxTree>['topNode']
 const sourceLanguages = ['javascript', 'python', 'go', 'rust', 'java', 'cpp'] as const
 export type SourceSyntaxLanguage = (typeof sourceLanguages)[number]
 
+export const declarationNodes = {
+  javascript:
+    /^(FunctionDeclaration|ClassDeclaration|InterfaceDeclaration|TypeAliasDeclaration|EnumDeclaration|VariableDeclaration)$/,
+  python: /^(FunctionDefinition|ClassDefinition|AssignStatement)$/,
+  go: /^(FunctionDecl|TypeDecl|VarDecl|ConstDecl)$/,
+  rust: /^(FunctionItem|StructItem|EnumItem|UnionItem|TypeItem|ConstItem|StaticItem)$/,
+  java: /^(ClassDeclaration|InterfaceDeclaration|EnumDeclaration|RecordDeclaration)$/,
+  cpp: /^(FunctionDefinition|Declaration|ClassSpecifier|StructSpecifier|EnumSpecifier)$/
+} as const
+
 export function sourceSyntaxLanguage(state: EditorState): SourceSyntaxLanguage | null {
   const name = state.facet(language)?.name
   if (name === 'typescript' || name === 'jsx' || name === 'tsx') {

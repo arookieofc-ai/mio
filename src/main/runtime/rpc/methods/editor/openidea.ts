@@ -40,6 +40,7 @@ import {
 import { configuredOpenIdeaServer } from '../../../../editor/openidea/openidea-server'
 import {
   acquireOpenIdeaProject,
+  openIdeaProjectUsage,
   completeOpenIdeaSnapshot,
   runOpenIdeaDocumentOperation
 } from '../../../../editor/openidea/openidea-project'
@@ -138,8 +139,11 @@ export const OPENIDEA_METHODS = [
     name: 'editor.projectTools',
     permission: 'workspace',
     params: OpenIdeaToolReadParams,
-    handler: async ({ worktree, handle }, ctx) => {
+    handler: async ({ worktree, handle, usage }, ctx) => {
       const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
+      if (usage) {
+        return openIdeaProjectUsage(owner.root, owner.caller)
+      }
       if (handle) {
         return readToolInstall(owner, handle)
       }
@@ -210,7 +214,8 @@ export const OPENIDEA_METHODS = [
         file,
         params.text,
         params.pos,
-        rpcCallerOperationKey(caller)
+        rpcCallerOperationKey(caller),
+        params.mode
       )
     }
   }),
@@ -255,7 +260,8 @@ export const OPENIDEA_METHODS = [
         file,
         rpcCallerOperationKey(caller),
         params.operation,
-        workspace
+        workspace,
+        params.mode
       )
     }
   })
