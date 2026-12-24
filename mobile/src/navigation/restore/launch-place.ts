@@ -3,7 +3,10 @@ import {
   BRIDGE_MAX_ROUTE_HREF_CHARS,
   BRIDGE_ROUTE_HREF_PATTERN
 } from '../../mobile-web-shell/bridge/protocol/bridge-caps'
-import { BRIDGE_OPEN_ROUTE_PARAM } from '../../mobile-web-shell/bridge/page-lifecycle/bridge-route-update'
+import {
+  BRIDGE_OPEN_INTENT_ROUTE_PARAM,
+  BRIDGE_OPEN_ROUTE_PARAM
+} from '../../mobile-web-shell/bridge/page-lifecycle/bridge-route-update'
 import { focusedIndex } from '../../mobile-web-shell/routing/native-stack-return'
 import { SESSION_REQUEST_PARAMS } from '../../session/session-pane-intent'
 import {
@@ -23,6 +26,7 @@ const SPENT_PARAMS: ReadonlySet<string> = new Set([
   ...SESSION_REQUEST_PARAMS,
   'itemOnly',
   BRIDGE_OPEN_ROUTE_PARAM,
+  BRIDGE_OPEN_INTENT_ROUTE_PARAM,
   'created',
   'warning',
   'setup',
