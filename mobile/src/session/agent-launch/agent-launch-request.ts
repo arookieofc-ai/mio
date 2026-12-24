@@ -10,18 +10,15 @@ import {
   type AgentLaunchResult
 } from '../../../../src/shared/agent-launch/contracts/agent-launch-intent'
 import {
+  AGENT_LAUNCH_DRAFT_PROMPT_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_REPLAY_REQUIRED_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_SETUP_TRUST_MISMATCH_RUNTIME_CAPABILITY
 } from '../../../../src/shared/agent-launch/contracts/agent-launch-runtime-capability'
 import type { TuiAgent } from '../../../../src/shared/agent-launch/catalog/tui-agent'
-import { agentSessionRowId } from '../../../../src/shared/workspace-layout/old-client/old-client-session-row-ids'
+import { agentSessionRowId } from '../../../../src/shared/workspace-layout/old-client/old-client-session-tabs-projection'
 import type { RpcSendParams } from '../../../../src/shared/rpc-contract/rpc-send-params'
 import type { WorkspaceCreateParams } from '../../new-workspace/creation/workspace-create-params'
-
-// Host-advertised 'agent.launch.draft-prompt.v1': delivers prompt drafts on terminal outcomes and keeps
-// structured chats at rest. No shipped host advertises it yet, so drafts create through worktree.create.
-const AGENT_LAUNCH_DRAFT_PROMPT_RUNTIME_CAPABILITY = 'agent.launch.draft-prompt.v1'
 
 // False identifies older hosts without agent.launch.
 export type AgentLaunchSupport = {

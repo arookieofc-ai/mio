@@ -17,6 +17,7 @@ import type { TerminalLayoutSnapshot } from '../terminal-tab-types'
 import { pruneGroupLayout } from '../../workspace-session/workspace-session-terminal-tab-close'
 import { diffTabRow, editorTabRow } from './old-client-session-editor-rows'
 import { agentSessionRowId, publishedTabOrderId, terminalRowId } from './old-client-session-row-ids'
+export { agentSessionRowId }
 import { collectLayoutLeafIdsInOrder } from '../terminal-topology/terminal-pane-tree'
 import { groupsInLayoutOrder } from './old-client-group-order'
 import {
