@@ -97,7 +97,7 @@ export function MobileBotChatsTab({
         showsVerticalScrollIndicator={false}
       >
         {!online ? (
-          <MobileBotSettingsOffline hostName={hostName} client={client} online={online} />
+          <MobileBotSettingsOffline hostName={hostName} client={client} />
         ) : tree.refreshFailed ? (
           <ListGroup style={styles.failed}>
             <ListRow

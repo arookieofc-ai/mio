@@ -276,7 +276,7 @@ export function drawHostBotEntries(
         ...(offline ? { status: 'inactive' as const, attention: false, unread: false } : {})
       },
       activity: {
-        ...hostBotActivity(preview, botFacts.line, offline, [drawnHome, ...lines]),
+        ...hostBotActivity(preview, botFacts.line, offline),
         // Other people's work never moves it up the list.
         activityAt: activityAt([home.row, ...statusWorkers])
       }

@@ -54,19 +54,18 @@ export function drawHostBotGroupEntry(
     items: [groupRow],
     live: !input.offline && (dot === 'working' || dot === 'permission'),
     activity: {
-      asleep: Boolean(input.offline),
       // Its home, its room's members and its home's unread. The desktop also counts the home's
       // worker workspaces, which a phone's group entry doesn't list.
-      signal: input.offline
-        ? null
-        : botPreviewSignal(
-            botPreviewFacts({
-              own: getWorktreeDotStatus(input.homeRow),
-              workspaces: dot ? [dot] : [],
-              homeUnread: input.homeRow.unread,
-              paused: false
-            })
-          ),
+      needsYou:
+        !input.offline &&
+        botPreviewSignal(
+          botPreviewFacts({
+            own: getWorktreeDotStatus(input.homeRow),
+            workspaces: dot ? [dot] : [],
+            homeUnread: input.homeRow.unread,
+            paused: false
+          })
+        ) === 'attention',
       activityAt: Math.max(input.homeActivityAt, input.group.latest?.at ?? 0)
     }
   }

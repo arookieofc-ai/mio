@@ -34,3 +34,7 @@ export function botWorkspaceChats(
   }
   return map
 }
+
+export function botWorkspaceHostKey(hostId: string, worktreeId: string): string {
+  return `${hostId}\0${worktreeId}`
+}
