@@ -79,7 +79,10 @@ it('limits a reopened Telegram chain to messages missed in that chain', async ()
     if (result.kind !== 'message') {
       throw new Error(result.kind)
     }
-    expect(result.context.map((item) => item.text)).toEqual(['missed', 'another reply'])
+    expect(result.context).toMatchObject([
+      { kind: 'earlier', text: 'missed' },
+      { kind: 'earlier', text: 'another reply' }
+    ])
     expect(muted.size).toBe(0)
   } finally {
     installLocalThreadMute('telegram', null)
