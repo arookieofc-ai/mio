@@ -13,18 +13,18 @@ const days: UsageMultiMetricDayInput[] = baseTokens.map((totalTokens, index) => 
   day: `2026-11-${String(index + 1).padStart(2, '0')}`,
   totalTokens,
   cachedTokens: Math.round(totalTokens * cachedShares[index]),
-  activeSessions: null,
+  activityCount: null,
   estimatedCostUsd: null
 }))
 
 const fullMetrics: UsageMultiMetricDayInput[] = days.map((day, index) => ({
   ...day,
-  activeSessions: 4 + ((index * 3) % 9),
+  activityCount: 4 + ((index * 3) % 9),
   estimatedCostUsd: 12.4 + index * 1.35
 }))
 
 const withGap: UsageMultiMetricDayInput[] = days.map((day, index) =>
-  index === 3 || index === 7 ? { ...day, cachedTokens: null } : day
+  index === 3 || index === 5 || index === 7 ? { ...day, cachedTokens: null } : day
 )
 
 export const daily = defineFixture({
@@ -47,7 +47,10 @@ export const costHidden = defineFixture({
 
 export const cachedGap = defineFixture({
   width: 960,
-  render: () => <UsageMultiMetricCompareCard days={withGap} />
+  render: () => <UsageMultiMetricCompareCard days={withGap} />,
+  interact: (frame) => {
+    frame.querySelector<HTMLButtonElement>('[data-metric-tab="cached"]')?.click()
+  }
 })
 
 export const empty = defineFixture({

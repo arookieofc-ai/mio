@@ -1,17 +1,17 @@
-export type UsageMultiMetricKey = 'total' | 'cached' | 'sessions' | 'cost'
+export type UsageMultiMetricKey = 'total' | 'cached' | 'activity' | 'cost'
 
 export type UsageMultiMetricDayInput = {
   day: string
   totalTokens: number
   cachedTokens: number | null
-  activeSessions: number | null
+  activityCount: number | null
   estimatedCostUsd: number | null
 }
 
 export type UsageMultiMetricRawValues = {
   total: number
   cached: number | null
-  sessions: number | null
+  activity: number | null
   cost: number | null
 }
 
@@ -42,7 +42,7 @@ export type UsageMultiMetricProjection = {
 export const USAGE_MULTI_METRIC_ORDER: UsageMultiMetricKey[] = [
   'total',
   'cached',
-  'sessions',
+  'activity',
   'cost'
 ]
 
@@ -53,18 +53,12 @@ function safeCount(value: number | null | undefined): number | null {
   return value
 }
 
-/** Why: a missing cost or session count must stay null; zero would claim the day was measured. */
-function safeMetricValue(value: number | null | undefined): number | null {
-  const safe = safeCount(value)
-  return safe !== null && safe > 0 ? safe : null
-}
-
 function rawValues(entry: UsageMultiMetricDayInput): UsageMultiMetricRawValues {
   return {
     total: safeCount(entry.totalTokens) ?? 0,
     cached: safeCount(entry.cachedTokens),
-    sessions: safeCount(entry.activeSessions),
-    cost: safeMetricValue(entry.estimatedCostUsd)
+    activity: safeCount(entry.activityCount),
+    cost: safeCount(entry.estimatedCostUsd)
   }
 }
 
@@ -74,8 +68,12 @@ function buildSeries(
 ): UsageMultiMetricSeries {
   const raw = points.map((point) => point.raw[key])
   const present = raw.filter((value): value is number => value !== null)
-  const max = present.length > 0 ? Math.max(...present) : 0
-  const min = present.length > 0 ? Math.min(...present) : 0
+  let max = present[0] ?? 0
+  let min = max
+  for (const value of present) {
+    max = Math.max(max, value)
+    min = Math.min(min, value)
+  }
   const span = max - min
   return {
     key,
@@ -105,7 +103,7 @@ export function buildUsageMultiMetricProjection(
     day: entry.day,
     index,
     raw: rawValues(entry),
-    normalized: { total: 0, cached: null, sessions: null, cost: null }
+    normalized: { total: 0, cached: null, activity: null, cost: null }
   }))
   const series = USAGE_MULTI_METRIC_ORDER.map((key) => buildSeries(key, points))
   for (const point of points) {
@@ -113,7 +111,7 @@ export function buildUsageMultiMetricProjection(
       point.normalized[item.key] = item.points[point.index]
     }
   }
-  const available = new Set(series.filter((item) => item.hasNonZero).map((item) => item.key))
+  const available = new Set(series.filter((item) => item.available).map((item) => item.key))
   const requested = visibleKeys.filter((key) => available.has(key))
   return {
     days,
@@ -140,7 +138,7 @@ export function toggleUsageMultiMetric(
 }
 
 /**
- * Why: per-day cost and session counts are only summed when every provider in scope
+ * Why: per-day cost and activity counts are only summed when every provider in scope
  * reported them; a partial total would understate the day.
  */
 export function sumFullyReported(values: readonly (number | null)[]): number | null {

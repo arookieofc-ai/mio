@@ -6,6 +6,7 @@ import {
 } from './usage-multi-metric-format'
 import {
   USAGE_MULTI_METRIC_ORDER,
+  sumFullyReported,
   type UsageMultiMetricKey,
   type UsageMultiMetricProjection,
   type UsageMultiMetricSeries
@@ -27,11 +28,8 @@ function summarizeSeriesTotal(
   if (!series?.available) {
     return '—'
   }
-  const sum = projection.points.reduce((total, point) => {
-    const value = point.raw[key]
-    return typeof value === 'number' && Number.isFinite(value) ? total + value : total
-  }, 0)
-  return formatUsageMultiMetricAxisTick(key, sum, intlLocale)
+  const sum = sumFullyReported(projection.points.map((point) => point.raw[key]))
+  return sum === null ? '—' : formatUsageMultiMetricAxisTick(key, sum, intlLocale)
 }
 
 function summarizeSeriesRange(

@@ -62,7 +62,7 @@ export type ProviderUsageSlice<
   Record<`set${Name}UsageScope`, (scope: T['scope']) => Promise<void>> &
   Record<`set${Name}UsageRange`, (range: T['range']) => Promise<void>> &
   Record<`fetch${Name}Usage`, (opts?: { forceRefresh?: boolean }) => Promise<void>> &
-  Record<`observe${Name}Usage`, () => () => void> &
+  Record<`observe${Name}Usage`, (query?: Pick<UsageData<T>, 'scope' | 'range'>) => () => void> &
   Record<`enable${Name}Usage`, () => Promise<void>> &
   Record<`refresh${Name}Usage`, () => Promise<void>>
 
