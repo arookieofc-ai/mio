@@ -10,6 +10,8 @@ import {
 } from '../providers/mobile-task-source-search-operations'
 import { GITHUB_REPO_CONCURRENCY, GITLAB_PER_PAGE, LINEAR_LIMIT } from './mobile-tasks-options'
 import type { GitLabWorkItem, RepoSummary } from '../mobile-tasks-provider-detail-types'
+import type { JiraIssueFilter } from '../../../../src/shared/jira/jira-types'
+import type { GitLabFilter, GitLabView } from '../mobile-tasks-view-state-types'
 import type { TaskItem } from '../mobile-tasks-project-workspace-types'
 import { buildPartialRepositoryNotice } from '../repositories/mobile-tasks-repository-presentation'
 import {
@@ -22,6 +24,7 @@ import {
 } from '../item-detail/mobile-tasks-item-mapping'
 import { sortLinearIssues } from '../item-detail/mobile-tasks-reviewer-linear'
 import type { TaskListSnapshot } from '../screen-state/task-queries'
+import { initialGitHubStreamPagination } from './task-stream-pagination'
 import {
   shouldWakeWslForRepo,
   type ProviderLoadActionsModel,
@@ -32,10 +35,7 @@ export type TaskListReadInput = Pick<
   ProviderLoadActionsModel,
   | 'appliedQuery'
   | 'fetchGitHubItemsPage'
-  | 'gitlabFilter'
-  | 'gitlabView'
   | 'jiraConnection'
-  | 'jiraFilter'
   | 'linearFilter'
   | 'linearOrderBy'
   | 'provider'
@@ -43,6 +43,9 @@ export type TaskListReadInput = Pick<
   | 'selectedLinearWorkspaceId'
 > & {
   client: RpcClient
+  gitlabFilter?: GitLabFilter
+  gitlabView?: GitLabView
+  jiraFilter?: JiraIssueFilter
   // GitHub and GitLab only: the hosted repos the filter covers, already resolved.
   repos: RepoSummary[]
   wakeWslDistro?: TasksWslWake
@@ -58,7 +61,7 @@ export async function readTaskListRows(
   if (provider === 'jira') {
     const { issues, jqlRejection } = await fetchJiraTaskIssues(client, {
       query: appliedQuery,
-      filter: input.jiraFilter,
+      filter: input.jiraFilter ?? 'assigned',
       siteId: input.jiraConnection.selection
     })
     const reason = jqlRejection?.reason ? [jqlRejection.reason] : []
@@ -117,8 +120,12 @@ export async function readTaskListRows(
       live,
       input.wakeWslDistro ? { wakeWslDistro: input.wakeWslDistro } : undefined
     )
-    if (page.failedCount === repos.length) {
-      throw new Error(page.firstError ?? 'Failed to load GitHub tasks')
+    const failedCount = page.failedRepoIds.length
+    if (failedCount === repos.length) {
+      throw new Error(
+        page.firstError ??
+          translate('tasks.listErrors.loadGitHubTasksFailed', 'Failed to load GitHub tasks')
+      )
     }
     return {
       items: page.items,
@@ -128,14 +135,16 @@ export async function readTaskListRows(
         sourceFallbacks: page.sourceFallbacks,
         countedTotalPages: null
       },
-      notice:
-        page.failedCount > 0 ? buildPartialRepositoryNotice(page.failedCount, repos.length) : ''
+      incompleteRepoIds: page.incompleteRepoIds,
+      pagination: initialGitHubStreamPagination(page.items, repos.length),
+      notice: failedCount > 0 ? buildPartialRepositoryNotice(failedCount, repos.length) : ''
     }
   }
   if (input.gitlabView === 'todos') {
     const repo = repos[0]!
     const reply = await gitlabTodoListRead.request(client, {
       repo: `id:${repo.id}`,
+      // Only a Tasks Refresh or Retry may start the host's stopped WSL distro (E9).
       ...(shouldWakeWslForRepo(input.wakeWslDistro, repo.path) ? { wakeWslDistro: true } : {})
     })
     const todos = gitlabTodoListRead.interpret(reply)
@@ -152,10 +161,11 @@ export async function readTaskListRows(
     try {
       const reply = await gitlabWorkItemSearchRead.request(client, {
         repo: `id:${repo.id}`,
-        state: input.gitlabFilter,
+        state: input.gitlabFilter ?? 'opened',
         page: 1,
         perPage: GITLAB_PER_PAGE,
         query: appliedQuery.trim() || undefined,
+        // Only a Tasks Refresh or Retry may start the host's stopped WSL distro (E9).
         ...(shouldWakeWslForRepo(input.wakeWslDistro, repo.path) ? { wakeWslDistro: true } : {})
       })
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the schema requires `items` and types each row at `GitLabWorkItem`'s own member types, requiring the ones a consumer reads unguarded; the row builder's own reads are unchanged.
@@ -171,18 +181,26 @@ export async function readTaskListRows(
       console.warn(`[mobile tasks] failed to fetch ${provider} work items`, repo.id, err)
       return {
         items: [] as TaskItem[],
-        error: err instanceof Error ? err.message : 'Failed to load GitLab tasks'
+        error:
+          err instanceof Error
+            ? err.message
+            : translate('tasks.listErrors.loadGitLabTasksFailed', 'Failed to load GitLab tasks')
       }
     }
   })
   const failedCount = results.filter((result) => result.error).length
   if (failedCount === repos.length) {
-    throw new Error(results.find((result) => result.error)?.error ?? 'Failed to load GitLab tasks')
+    throw new Error(
+      results.find((result) => result.error)?.error ??
+        translate('tasks.listErrors.loadGitLabTasksFailed', 'Failed to load GitLab tasks')
+    )
   }
   return {
     items: results
       .flatMap((result) => result.items)
-      .sort((a, b) => taskTime(b.updatedAt) - taskTime(a.updatedAt)),
+      .map((item) => ({ item, updatedAt: taskTime(item.updatedAt) }))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .map(({ item }) => item),
     notice: failedCount > 0 ? buildPartialRepositoryNotice(failedCount, repos.length) : ''
   }
 }

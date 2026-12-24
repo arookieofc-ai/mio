@@ -8,111 +8,186 @@ import { MessageBox } from '../../components/composer-input/MessageBox'
 import { TextField } from '../../components/composer-input/TextField'
 import { MobileMarkdown } from '../../components/markdown/MobileMarkdown'
 
-function renderProjectMetadataToggleEditor(
-  model: ConnectionPresentationModel,
-  field: 'labels' | 'assignees'
-) {
+export function renderMobileTasksProjectLabelsEditor(model: ConnectionPresentationModel) {
   const {
     colors,
     styles,
     t,
     mutateProjectRowMetadata,
+    projectAvailableLabels,
+    projectLabelsError,
+    projectLabelsLoading,
     projectMutating,
     projectRowDetail,
     projectRowItem
   } = model
-  if (!projectRowItem || !SHOW_MOBILE_PROJECT_METADATA_EDITORS || !projectRowType(projectRowItem)) {
+  if (!projectRowItem) {
     return null
   }
-
-  const labels = field === 'labels'
-  const rowNames = labels
-    ? projectRowItem.content.labels.map((label) => label.name)
-    : projectRowItem.content.assignees.map((assignee) => assignee.login)
-  const selectedNames = projectRowDetail?.provider === 'github' ? projectRowDetail[field] : rowNames
-  const available = labels
-    ? model.projectAvailableLabels
-    : model.projectAssignableUsers.map((user) => user.login)
-  const loading = labels ? model.projectLabelsLoading : model.projectAssignableUsersLoading
-  const error = labels ? model.projectLabelsError : model.projectAssignableUsersError
-
-  return (
+  return SHOW_MOBILE_PROJECT_METADATA_EDITORS && projectRowType(projectRowItem) ? (
     <View style={styles.detailSection}>
       <View style={styles.detailSectionHeader}>
         <Text style={styles.detailSectionTitle}>
-          {labels
-            ? t('tasks.projectMetadataEditors.labels', 'Labels')
-            : t('tasks.projectMetadataEditors.assignees', 'Assignees')}
+          {t('tasks.projectMetadataEditors.labels', 'Labels')}
         </Text>
         <Text style={styles.detailSectionMeta}>
-          {selectedNames.length || t('tasks.projectMetadataEditors.none', 'None')}
+          {(projectRowDetail?.provider === 'github'
+            ? projectRowDetail.labels
+            : projectRowItem.content.labels.map((label) => label.name)
+          ).length || t('tasks.projectMetadataEditors.none', 'None')}
         </Text>
       </View>
-      {loading ? (
+      {projectLabelsLoading ? (
         <View style={styles.detailLoadingInline}>
           <ActivityIndicator size="small" color={colors.textSecondary} />
           <Text style={styles.detailMuted}>
-            {labels
-              ? t('tasks.projectMetadataEditors.loadingLabels', 'Loading labels...')
-              : t('tasks.projectMetadataEditors.loadingAssignees', 'Loading assignees...')}
+            {t('tasks.projectMetadataEditors.loadingLabels', 'Loading labels...')}
           </Text>
         </View>
-      ) : error ? (
-        <Text style={styles.detailError}>{error}</Text>
-      ) : available.length === 0 ? (
+      ) : projectLabelsError ? (
+        <Text style={styles.detailError}>{projectLabelsError}</Text>
+      ) : projectAvailableLabels.length === 0 ? (
         <Text style={styles.detailMuted}>
-          {labels
-            ? t('tasks.projectMetadataEditors.noLabels', 'No labels in this repository.')
-            : t(
-                'tasks.projectMetadataEditors.noAssignableUsers',
-                'No assignable users found for this repository.'
-              )}
+          {t('tasks.projectMetadataEditors.noLabels', 'No labels in this repository.')}
         </Text>
       ) : (
         <View style={styles.chipRow}>
-          {[...new Set([...available, ...(labels ? [] : rowNames), ...selectedNames])].map(
-            (name) => {
-              const selected = selectedNames.includes(name)
-              return (
-                <Pressable
-                  key={name}
-                  style={({ pressed }) => [
-                    styles.detailChip,
-                    selected ? styles.detailChipSelected : undefined,
-                    pressed && pressedStyle
-                  ]}
-                  disabled={projectMutating}
-                  onPress={() => {
-                    const updates = labels
-                      ? selected
-                        ? { removeLabels: [name] }
-                        : { addLabels: [name] }
-                      : selected
-                        ? { removeAssignees: [name] }
-                        : { addAssignees: [name] }
-                    void mutateProjectRowMetadata(projectRowItem, updates)
-                  }}
-                >
-                  <View style={styles.issueTypeChipContent}>
-                    {selected ? <Check size={12} color={colors.accentBlue} /> : null}
-                    <Text style={styles.detailChipText}>{name}</Text>
-                  </View>
-                </Pressable>
-              )
-            }
-          )}
+          {[
+            ...new Set([
+              ...projectAvailableLabels,
+              ...(projectRowDetail?.provider === 'github'
+                ? projectRowDetail.labels
+                : projectRowItem.content.labels.map((label) => label.name))
+            ])
+          ].map((label) => {
+            const selected = (
+              projectRowDetail?.provider === 'github'
+                ? projectRowDetail.labels
+                : projectRowItem.content.labels.map((entry) => entry.name)
+            ).includes(label)
+            return (
+              <Pressable
+                key={label}
+                style={({ pressed }) => [
+                  styles.detailChip,
+                  selected ? styles.detailChipSelected : undefined,
+                  pressed && pressedStyle
+                ]}
+                disabled={projectMutating}
+                onPress={() =>
+                  void mutateProjectRowMetadata(
+                    projectRowItem,
+                    selected ? { removeLabels: [label] } : { addLabels: [label] }
+                  )
+                }
+              >
+                <View style={styles.issueTypeChipContent}>
+                  {selected ? <Check size={12} color={colors.accentBlue} /> : null}
+                  <Text style={styles.detailChipText}>{label}</Text>
+                </View>
+              </Pressable>
+            )
+          })}
         </View>
       )}
     </View>
-  )
-}
-
-export function renderMobileTasksProjectLabelsEditor(model: ConnectionPresentationModel) {
-  return renderProjectMetadataToggleEditor(model, 'labels')
+  ) : null
 }
 
 export function renderMobileTasksProjectAssigneesEditor(model: ConnectionPresentationModel) {
-  return renderProjectMetadataToggleEditor(model, 'assignees')
+  const {
+    colors,
+    styles,
+    t,
+    mutateProjectRowMetadata,
+    projectAssignableUsers,
+    projectAssignableUsersError,
+    projectAssignableUsersLoading,
+    projectMutating,
+    projectRowDetail,
+    projectRowItem
+  } = model
+  if (!projectRowItem) {
+    return null
+  }
+  return SHOW_MOBILE_PROJECT_METADATA_EDITORS && projectRowType(projectRowItem) ? (
+    <View style={styles.detailSection}>
+      <View style={styles.detailSectionHeader}>
+        <Text style={styles.detailSectionTitle}>
+          {t('tasks.projectMetadataEditors.assignees', 'Assignees')}
+        </Text>
+        <Text style={styles.detailSectionMeta}>
+          {(projectRowDetail?.provider === 'github'
+            ? projectRowDetail.assignees
+            : projectRowItem.content.assignees.map((assignee) => assignee.login)
+          ).length || t('tasks.projectMetadataEditors.none', 'None')}
+        </Text>
+      </View>
+      {projectAssignableUsersLoading ? (
+        <View style={styles.detailLoadingInline}>
+          <ActivityIndicator size="small" color={colors.textSecondary} />
+          <Text style={styles.detailMuted}>
+            {t('tasks.projectMetadataEditors.loadingAssignees', 'Loading assignees...')}
+          </Text>
+        </View>
+      ) : projectAssignableUsersError ? (
+        <Text style={styles.detailError}>{projectAssignableUsersError}</Text>
+      ) : projectAssignableUsers.length === 0 ? (
+        <Text style={styles.detailMuted}>
+          {t(
+            'tasks.projectMetadataEditors.noAssignableUsers',
+            'No assignable users found for this repository.'
+          )}
+        </Text>
+      ) : (
+        <View style={styles.chipRow}>
+          {[
+            ...new Map(
+              [
+                ...projectAssignableUsers,
+                ...projectRowItem.content.assignees,
+                ...(projectRowDetail?.provider === 'github'
+                  ? projectRowDetail.assignees.map((login) => ({
+                      login,
+                      name: null,
+                      avatarUrl: null
+                    }))
+                  : [])
+              ].map((user) => [user.login, user])
+            ).values()
+          ].map((user) => {
+            const selected = (
+              projectRowDetail?.provider === 'github'
+                ? projectRowDetail.assignees
+                : projectRowItem.content.assignees.map((assignee) => assignee.login)
+            ).includes(user.login)
+            return (
+              <Pressable
+                key={user.login}
+                style={({ pressed }) => [
+                  styles.detailChip,
+                  selected ? styles.detailChipSelected : undefined,
+                  pressed && pressedStyle
+                ]}
+                disabled={projectMutating}
+                onPress={() =>
+                  void mutateProjectRowMetadata(
+                    projectRowItem,
+                    selected ? { removeAssignees: [user.login] } : { addAssignees: [user.login] }
+                  )
+                }
+              >
+                <View style={styles.issueTypeChipContent}>
+                  {selected ? <Check size={12} color={colors.accentBlue} /> : null}
+                  <Text style={styles.detailChipText}>{user.login}</Text>
+                </View>
+              </Pressable>
+            )
+          })}
+        </View>
+      )}
+    </View>
+  ) : null
 }
 
 export function renderMobileTasksProjectIssueMetadata(model: ConnectionPresentationModel) {

@@ -1,9 +1,7 @@
-import {
-  projectMobileTaskMetadata,
-  type MobileTaskMetadataUpdate
-} from './mobile-task-metadata-projection'
+import { translate } from '../../i18n/mobile-i18n'
+import { triggerError } from '../../platform/haptics/haptics'
 import { withGitHubTargetOperation } from '../../source-control/review/github-operations/github-work-item-operation'
-import { requireGitHubTaskTarget } from './github-task-identity'
+import { githubTaskKey, sameGitHubTask, requireGitHubTaskTarget } from './github-task-identity'
 import type { ProjectFileMergeActionsModel } from '../project-board/use-mobile-tasks-project-file-merge-actions'
 import { useCallback } from 'react'
 import type { TaskItem } from '../mobile-tasks-project-workspace-types'
@@ -19,6 +17,7 @@ export function useMobileTasksGitlabGithubStatusActions<
     | 'claimPublication'
     | 'client'
     | 'detailPayload'
+    | 'isOtherItemOpen'
     | 'captureTaskListRefresh'
     | 'tryBeginMutation'
     | 'setActionItem'
@@ -35,6 +34,7 @@ export function useMobileTasksGitlabGithubStatusActions<
     claimPublication,
     client,
     detailPayload,
+    isOtherItemOpen,
     captureTaskListRefresh,
     tryBeginMutation,
     setActionItem,
@@ -78,23 +78,45 @@ export function useMobileTasksGitlabGithubStatusActions<
                 })
               )
         if (updated.ok === false) {
-          throw new Error(updated.error ?? 'Failed to update GitLab item')
+          throw new Error(
+            updated.error ??
+              translate('tasks.itemActions.updateGitLabItemFailed', 'Failed to update GitLab item')
+          )
         }
-        setActionItem(null)
-        refreshList()
+        if (!isOtherItemOpen(item)) {
+          setActionItem(null)
+        }
+        refreshList(item)
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to update GitLab item')
+        if (!isOtherItemOpen(item)) {
+          triggerError()
+          setError(
+            err instanceof Error
+              ? err.message
+              : translate(
+                  'tasks.itemActions.updateGitLabItemFailed',
+                  'Failed to update GitLab item'
+                )
+          )
+        }
       } finally {
         finish()
       }
     },
-    [client, captureTaskListRefresh, tryBeginMutation]
+    [client, captureTaskListRefresh, isOtherItemOpen, tryBeginMutation]
   )
 
   const updateGitHubIssueMetadata = useCallback(
     async (
       item: Extract<TaskItem, { provider: 'github' }>,
-      updates: MobileTaskMetadataUpdate
+      updates: {
+        title?: string
+        body?: string
+        addLabels?: string[]
+        removeLabels?: string[]
+        addAssignees?: string[]
+        removeAssignees?: string[]
+      }
     ): Promise<void> => {
       if (!client) {
         return
@@ -119,17 +141,81 @@ export function useMobileTasksGitlabGithubStatusActions<
         })
         const result = githubIssueUpdate.interpret(reply)
         if (result.ok === false) {
-          throw new Error(result.error ?? 'Failed to update GitHub issue')
+          throw new Error(
+            result.error ??
+              translate(
+                'tasks.itemActions.updateGitHubIssueFailed',
+                'Failed to update GitHub issue'
+              )
+          )
         }
 
-        refreshList()
+        refreshList(undefined, 'github', item)
         if (!isCurrent()) {
           return
         }
-        const { updateItem, updateDetail } = projectMobileTaskMetadata(item, updates, detailPayload)
-        setActionItem(updateItem)
-        setItems((current) => current.map(updateItem))
-        setDetailPayload(updateDetail)
+        const nextLabels = [
+          ...new Set([
+            ...(detailPayload?.provider === 'github'
+              ? detailPayload.labels.filter(
+                  (label) => !(updates.removeLabels ?? []).includes(label)
+                )
+              : item.source.labels.filter(
+                  (label) => !(updates.removeLabels ?? []).includes(label)
+                )),
+            ...(updates.addLabels ?? [])
+          ])
+        ]
+        const nextAssignees =
+          detailPayload?.provider === 'github'
+            ? [
+                ...new Set([
+                  ...detailPayload.assignees.filter(
+                    (login) => !(updates.removeAssignees ?? []).includes(login)
+                  ),
+                  ...(updates.addAssignees ?? [])
+                ])
+              ]
+            : undefined
+        const nextTitle = updates.title?.trim()
+        setActionItem((current) =>
+          sameGitHubTask(current, item)
+            ? {
+                ...current,
+                ...(nextTitle ? { title: nextTitle } : {}),
+                source: {
+                  ...current.source,
+                  ...(nextTitle ? { title: nextTitle } : {}),
+                  labels: nextLabels
+                }
+              }
+            : current
+        )
+        setItems((current) =>
+          current.map((candidate) =>
+            sameGitHubTask(candidate, item)
+              ? {
+                  ...candidate,
+                  ...(nextTitle ? { title: nextTitle } : {}),
+                  source: {
+                    ...candidate.source,
+                    ...(nextTitle ? { title: nextTitle } : {}),
+                    labels: nextLabels
+                  }
+                }
+              : candidate
+          )
+        )
+        setDetailPayload((current) =>
+          current?.provider === 'github' && current.targetKey === githubTaskKey(item.source)
+            ? {
+                ...current,
+                labels: nextLabels,
+                ...(updates.body !== undefined ? { body: updates.body } : {}),
+                ...(nextAssignees ? { assignees: nextAssignees } : {})
+              }
+            : current
+        )
         setItemAddLabelsDraft('')
         setItemRemoveLabelsDraft('')
         setItemAddAssigneesDraft('')
@@ -138,7 +224,15 @@ export function useMobileTasksGitlabGithubStatusActions<
         if (!isCurrent()) {
           return
         }
-        setError(err instanceof Error ? err.message : 'Failed to update GitHub issue')
+        triggerError()
+        setError(
+          err instanceof Error
+            ? err.message
+            : translate(
+                'tasks.itemActions.updateGitHubIssueFailed',
+                'Failed to update GitHub issue'
+              )
+        )
       } finally {
         finish()
       }

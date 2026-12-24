@@ -1,4 +1,4 @@
-import { useRef, useCallback, useState } from 'react'
+import { useRef, useCallback, useLayoutEffect, useState } from 'react'
 import { useBottomDrawerFollowUp } from '../../components/bottom-drawer/use-bottom-drawer-follow-up'
 import type { RouteAndItemStateModel } from '../screen-state/use-mobile-tasks-route-and-item-state'
 import type { WorkspaceSshRecord } from '../../new-workspace/creation/workspace-ssh-gate'
@@ -17,6 +17,7 @@ import type { WorkspaceAgentChoice } from '../../new-workspace/creation/workspac
 import type {
   DetailPayload,
   GitHubAssignableUser,
+  GitHubDetailPayload,
   LinearState
 } from '../mobile-tasks-provider-detail-types'
 import {
@@ -135,14 +136,6 @@ export function useMobileTasksWorkspaceAndProjectState(model: RouteAndItemStateM
     views: GitHubProjectViewSummary[]
   } | null>(null)
   const [projectRowItem, setProjectRowItem] = useState<GitHubProjectRow | null>(null)
-  const patchProjectRow = useCallback(
-    (rowId: string, patch: (row: GitHubProjectRow) => GitHubProjectRow) => {
-      const update = (row: GitHubProjectRow) => (row.id === rowId ? patch(row) : row)
-      setProjectRowItem((current) => current && update(current))
-      setGithubProjectTable((table) => table && { ...table, rows: table.rows.map(update) })
-    },
-    []
-  )
   const [projectRowDetail, setProjectRowDetail] = useState<DetailPayload | null>(null)
   const [projectRowDetailLoading, setProjectRowDetailLoading] = useState(false)
   const [projectRowDetailError, setProjectRowDetailError] = useState('')
@@ -166,6 +159,45 @@ export function useMobileTasksWorkspaceAndProjectState(model: RouteAndItemStateM
   const [projectMutating, setProjectMutating] = useState(false)
   const [projectRepoNotInMio, setProjectRepoNotInMio] = useState<ProjectRepoNotInMioPrompt | null>(
     null
+  )
+  const openProjectRowId = useRef<string | null>(null)
+  const leftProjectRowError = useRef('')
+  const { setError } = model
+  const projectRowId = projectRowItem?.id ?? null
+  useLayoutEffect(() => {
+    openProjectRowId.current = projectRowId
+    const left = leftProjectRowError.current
+    if (projectRowId && left) {
+      leftProjectRowError.current = ''
+      setError((current) => (current === left ? '' : current))
+    }
+  }, [projectRowId, setError])
+  const isProjectRowOpen = useCallback(
+    (row: GitHubProjectRow) => openProjectRowId.current === row.id,
+    []
+  )
+  const reportProjectRowError = useCallback(
+    (row: GitHubProjectRow, message: string) => {
+      if (isProjectRowOpen(row)) {
+        setProjectRowDetailError(message)
+        return
+      }
+      // The row was left, so the list names it; opening a row clears this again.
+      const rowName = row.content.number === null ? row.content.title : `#${row.content.number}`
+      leftProjectRowError.current = `${rowName}: ${message}`
+      setError(leftProjectRowError.current)
+    },
+    [isProjectRowOpen, setError]
+  )
+  const patchOpenProjectRowDetail = useCallback(
+    (row: GitHubProjectRow, patch: (detail: GitHubDetailPayload) => GitHubDetailPayload) => {
+      if (isProjectRowOpen(row)) {
+        setProjectRowDetail((current) =>
+          current?.provider === 'github' ? patch(current) : current
+        )
+      }
+    },
+    [isProjectRowOpen]
   )
   const projectRowHandoff = useBottomDrawerFollowUp(() => setProjectRowItem(null))
   const repoPickerHandoff = useBottomDrawerFollowUp(() => setWorkspaceRepoPickerItem(null))
@@ -299,7 +331,9 @@ export function useMobileTasksWorkspaceAndProjectState(model: RouteAndItemStateM
     setPendingGitHubProjectViewSelection,
     projectRowItem,
     setProjectRowItem,
-    patchProjectRow,
+    isProjectRowOpen,
+    reportProjectRowError,
+    patchOpenProjectRowDetail,
     projectRowDetail,
     setProjectRowDetail,
     projectRowDetailLoading,
