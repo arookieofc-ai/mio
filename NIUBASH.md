@@ -22,6 +22,22 @@ or `cygpath`. Your `~/.niubashrc` remains Niubash's own configuration.
 Windows setup scripts without a shebang remain batch scripts. Shell setup scripts
 run through Niubash with native paths rather than Git Bash's `/c/...` spelling.
 
+### Codex in native chat
+
+Packaged Windows x64 builds can run Codex commands directly through Niubash.
+Mio detects `niu.exe` on the execution host independently of the terminal preference.
+An explicit Codex command or arguments take precedence. If the installed CLI is newer
+than the bundled build or its version cannot be read, Mio keeps the installed CLI
+to protect account data. Commands may then run through PowerShell.
+
+The [Codex Niubash workflow](.github/workflows/codex-niubash.yml) checks the latest
+stable Codex release every six hours and supports manual runs on `main`. It pins the
+source commit, V8 inputs and Windows archive checksum, then builds and verifies the
+patched runtime on Windows before opening a pull request. The repository must allow
+GitHub Actions to create pull requests. If the patch fails, update `shell.patch`
+against the new source and run the workflow checks in a pull request.
+The updated runtime ships with the next Windows build after merge.
+
 ## macOS and Linux
 
 Set the existing default-shell path setting to your installed `niu` executable, or
@@ -36,6 +52,4 @@ on each host that needs it. The remote capability response has an optional
 shell choices. Local Windows shell preferences never override SSH command quoting.
 Windows Niubash is not offered for WSL-only projects.
 
-This is terminal-shell support, not a new agent integration. It does not add
-Niubash-specific agent hooks or promise Bash-specific Mio shell wrappers work under
-Niubash. Those wrappers are not injected into Niubash.
+Mio does not inject its Bash-specific shell wrappers into Niubash.
