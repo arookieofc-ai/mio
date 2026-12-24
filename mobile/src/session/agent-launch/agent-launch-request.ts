@@ -15,14 +15,21 @@ import {
   AGENT_LAUNCH_SETUP_TRUST_MISMATCH_RUNTIME_CAPABILITY
 } from '../../../../src/shared/agent-launch/contracts/agent-launch-runtime-capability'
 import type { TuiAgent } from '../../../../src/shared/agent-launch/catalog/tui-agent'
+import { agentSessionRowId } from '../../../../src/shared/workspace-layout/old-client/old-client-session-row-ids'
 import type { RpcSendParams } from '../../../../src/shared/rpc-contract/rpc-send-params'
 import type { WorkspaceCreateParams } from '../../new-workspace/creation/workspace-create-params'
+
+// Host-advertised 'agent.launch.draft-prompt.v1': delivers prompt drafts on terminal outcomes and keeps
+// structured chats at rest. No shipped host advertises it yet, so drafts create through worktree.create.
+const AGENT_LAUNCH_DRAFT_PROMPT_RUNTIME_CAPABILITY = 'agent.launch.draft-prompt.v1'
 
 // False identifies older hosts without agent.launch.
 export type AgentLaunchSupport = {
   replay: boolean
   /** Its receipt reports setup the host skipped; without it a pinned setup must create through worktree.create. */
   reportsSetupTrustMismatch?: boolean
+  /** Delivers draft prompts on terminal outcomes and keeps structured chats at rest; older hosts drop terminal drafts. */
+  supportsDraftPrompt?: boolean
 }
 
 export function readAgentLaunchSupport(
@@ -35,28 +42,33 @@ export function readAgentLaunchSupport(
     replay: capabilities.includes(AGENT_LAUNCH_REPLAY_REQUIRED_RUNTIME_CAPABILITY),
     reportsSetupTrustMismatch: capabilities.includes(
       AGENT_LAUNCH_SETUP_TRUST_MISMATCH_RUNTIME_CAPABILITY
-    )
+    ),
+    supportsDraftPrompt: capabilities.includes(AGENT_LAUNCH_DRAFT_PROMPT_RUNTIME_CAPABILITY)
   }
 }
 
 export type WorktreeCreateAgentLaunch = {
   agent: TuiAgent
   supported: AgentLaunchSupport | false | Promise<AgentLaunchSupport | false>
+  prompt?: AgentLaunchPrompt
 }
 
 export type AgentLaunchCreateOutcome = {
   worktreeId: AgentLaunchResult['worktreeId']
+  structuredTabId?: string
   warning?: string
 }
 
 export function agentLaunchCreateParams(
   agent: TuiAgent,
   create: WorkspaceCreateParams,
-  operationId?: string | null
+  operationId?: string | null,
+  prompt?: AgentLaunchPrompt
 ): RpcSendParams<'agent.launch'> {
   return {
     agent,
     ...(operationId ? { operationId } : {}),
+    ...(prompt ? { prompt } : {}),
     target: { kind: 'create-worktree', create: withoutReservedAgentCreateFields(create) }
   }
 }
@@ -105,8 +117,42 @@ export function readAgentLaunchCreateOutcome(result: unknown): AgentLaunchCreate
   if (typeof worktreeId !== 'string' || !worktreeId.trim()) {
     return null
   }
+  const structuredTabId = readStructuredLaunchTabId(result)
   const warning = readAgentLaunchNotice(result)
-  return { worktreeId, ...(warning ? { warning } : {}) }
+  return {
+    worktreeId,
+    ...(structuredTabId ? { structuredTabId } : {}),
+    ...(warning ? { warning } : {})
+  }
+}
+
+function readStructuredLaunchTabId(source: unknown): string | undefined {
+  if (!source || typeof source !== 'object' || !('outcome' in source)) {
+    return undefined
+  }
+  const { outcome } = source
+  if (
+    !outcome ||
+    typeof outcome !== 'object' ||
+    !('kind' in outcome) ||
+    outcome.kind !== 'structured'
+  ) {
+    return undefined
+  }
+  const tabId =
+    'tabId' in outcome && typeof outcome.tabId === 'string' && outcome.tabId.trim()
+      ? outcome.tabId
+      : undefined
+  // The reply names the desktop's tab; the phone's session tabs name a chat by its session.
+  if ('sessionId' in outcome && typeof outcome.sessionId === 'string' && outcome.sessionId.trim()) {
+    return agentSessionRowId(outcome.sessionId, tabId)
+  }
+  if (tabId) {
+    return tabId
+  }
+  return 'handle' in outcome && typeof outcome.handle === 'string' && outcome.handle.trim()
+    ? outcome.handle
+    : undefined
 }
 
 /** The launch reply's warning plus, when a chat-capable agent fell back to a terminal, the host's reason. */
