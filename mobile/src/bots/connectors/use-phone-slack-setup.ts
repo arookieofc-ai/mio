@@ -244,7 +244,8 @@ export function usePhoneSlackSetup(props: {
   const expired = useLinkExpired(link?.expiresAt ?? null)
   const watching = step.kind === 'ready' && step.opened && !expired
   const { refresh } = slack
-  useEffect(() => (watching ? followInstall(refresh) : undefined), [watching, refresh])
+  // `step`: each press makes a new one, which starts the wait's time anew, as on the desktop.
+  useEffect(() => (watching ? followInstall(refresh) : undefined), [watching, step, refresh])
 
   const waited =
     step.kind === 'ready' && step.opened && slack.view.status === 'ready'
