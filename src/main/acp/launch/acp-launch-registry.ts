@@ -73,6 +73,7 @@ const GROK_LAUNCH_SPEC: AcpLaunchSpec = {
         ? 'cached_token'
         : undefined,
   account: nativeCliAccountBinding('grok'),
+  modelConfigFiles: ({ env }) => (env.GROK_HOME ? [join(env.GROK_HOME, 'config.toml')] : []),
   scrubEnvironment: (env) => scrubNativeCliEnvironment('grok', env),
   installDirectories: ({ env, homePath }) => {
     const grokHome = readEnvironmentVariable(env, 'GROK_HOME', process.platform)

@@ -60,6 +60,10 @@ export const PAIRED_DESKTOP_METHODS = [
   'accounts.selectCodexForTarget',
   // OpenCode and Devin profiles, listed in the same accounts.list snapshot.
   'accounts.selectData',
+  'accounts.nativeCliSignInStart',
+  'accounts.nativeCliSignInWait',
+  'accounts.nativeCliSignInCancel',
+  'accounts.removeData',
   'accounts.subscribe',
   'accounts.unsubscribe',
   'github.project.addIssueCommentBySlug',

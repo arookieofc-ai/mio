@@ -325,10 +325,8 @@
 1 src/main/ipc/worktrees/removal/registered-worktree-root-match.ts
 3 src/main/ipc/worktrees/removal/registered-worktree-roots-cache.ts
 1 src/main/jsonl-rpc/agent-connection.ts
-4 src/main/managed-data-accounts/credential-capture.ts
 1 src/main/managed-data-accounts/managed-data-account-state-file.ts # split out of service.ts; the durable state write was inside its upstream allowance of 2 (startup/shutdown state persistence)
 1 src/main/managed-data-accounts/profile-removal.ts
-1 src/main/managed-data-accounts/service.ts
 1 src/main/managed-server/activation/miod-installed-activation.ts
 1 src/main/managed-server/install/miod-local-build-hash.ts
 1 src/main/managed-server/lifecycle/miod-managed-runtime-context.ts

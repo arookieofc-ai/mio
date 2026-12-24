@@ -73,7 +73,7 @@ function ServiceButton({
           : service.id === 'claude'
             ? 'Messages'
             : t('accounts.directory.compatible', 'OpenAI compatible')
-    } else if (['devin', 'opencode'].includes(service.id)) {
+    } else if (['devin', 'opencode', 'gemini'].includes(service.id)) {
       label = t('accounts.directory.terminal', 'Sign in via CLI')
     } else if (['codex', 'claude', 'antigravity', 'copilot', 'grok'].includes(service.id)) {
       label = t('accounts.claude.signIn', 'Sign in')
@@ -149,8 +149,11 @@ export function AccountServicePicker({
   onBrowse: () => void
   pending: boolean
   onPending: () => void
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
+  if (tab === 'api' && !services.length) {
+    return null
+  }
   const items = services.flatMap((service) => service.entries.filter((entry) => entry.tab === tab))
   const pendingCount = items.filter((entry) => entry.pending).length
   const keys = primaryServices.includes(selected)

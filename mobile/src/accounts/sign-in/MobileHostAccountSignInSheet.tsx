@@ -206,8 +206,7 @@ function PastedCodeSteps(props: {
   )
 }
 
-/** Codex: the page takes the shown code, and the computer hears when it's done. */
-function DeviceCodeSteps(props: { url: string; userCode: string | null }) {
+export function DeviceCodeSteps(props: { url: string; userCode: string | null }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)

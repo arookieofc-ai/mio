@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { identityDigest } from './account-identity'
 import { lstat, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { applyEdits, modify, parse, type ParseError } from 'jsonc-parser'
@@ -6,10 +6,7 @@ import { z } from 'zod'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { isRecord } from '../../shared/validation/is-record'
 import type { NativeCliAccountProvider } from '../../shared/agent-accounts/managed-account-types'
-import {
-  openLocalRegularFile,
-  readLocalFileBounded
-} from '../filesystem/local-file-io/local-regular-file-read'
+import { readCredentialSourceFile } from '../credentials/credential-source-file'
 import { stageCredentialFile } from '../credentials/credential-file-io'
 import {
   parseCursorSessionToken,
@@ -17,10 +14,24 @@ import {
 } from '../rate-limits/providers/cursor/cursor-session-token'
 import { parseGrokCliLogin } from '../rate-limits/providers/grok/grok-session'
 
+export const nativeApiFiles = { copilot: 'providers.json', grok: 'config.toml' }
 export const nativeCredentialFiles = { copilot: 'config.json', grok: 'auth.json' }
 
-function identityDigest(identity: string): string {
-  return createHash('sha256').update(identity).digest('hex')
+export function accountProfileFiles(
+  provider: NativeCliAccountProvider | 'devin' | 'gemini',
+  home: string,
+  api: boolean
+) {
+  if (provider === 'devin') {
+    return { directory: join(home, 'devin'), files: ['credentials.toml'] }
+  }
+  if (provider === 'gemini') {
+    return { directory: join(home, '.gemini'), files: ['settings.json', 'oauth_creds.json'] }
+  }
+  return {
+    directory: home,
+    files: [api ? nativeApiFiles[provider] : nativeCredentialFiles[provider]]
+  }
 }
 
 function parseCopilotConfig(raw: string) {
@@ -32,7 +43,7 @@ function parseCopilotConfig(raw: string) {
   return config
 }
 
-function copilotIdentity(raw: string) {
+export function copilotIdentity(raw: string) {
   const config = parseCopilotConfig(raw)
   const user = config.lastLoggedInUser ?? config.last_logged_in_user
   const users = config.loggedInUsers ?? config.logged_in_users
@@ -55,7 +66,11 @@ function copilotIdentity(raw: string) {
   }
 }
 
-function grokLogin(raw: string) {
+export function grokSubject(subject: string): string {
+  return identityDigest(subject.includes('@') ? subject.toLowerCase() : subject)
+}
+
+export function grokLogin(raw: string) {
   const { session, cursorIssued, data } = parseGrokCliLogin(raw)
   const { email, userId, teamId, accessToken } = session
   const cursorToken = cursorIssued ? parseCursorSessionToken(accessToken) : null
@@ -74,27 +89,14 @@ function grokLogin(raw: string) {
   const nativeIdentity = identityDigest(
     JSON.stringify([cursorIssued ? 'cursor' : 'xai', subject ?? accessToken, teamId])
   )
-  return { label: label || `Grok · ${nativeIdentity.slice(0, 8)}`, nativeIdentity, data }
-}
-
-async function readCliFile(file: string): Promise<string> {
-  if (!(await lstat(file)).isFile()) {
-    throw new Error('Invalid CLI account file.')
-  }
-  const { handle, stats } = await openLocalRegularFile(file)
-  try {
-    const data = await readLocalFileBounded(handle, 1024 * 1024, stats.size)
-    return data.toString('utf8').replace(/^\uFEFF/, '')
-  } finally {
-    await handle.close()
-  }
+  return { label: label || `Grok · ${nativeIdentity.slice(0, 8)}`, nativeIdentity, data, session }
 }
 
 export async function readNativeLogin(provider: NativeCliAccountProvider, home: string) {
   if (!(await lstat(home)).isDirectory()) {
     throw new Error('Invalid CLI account directory.')
   }
-  const raw = await readCliFile(join(home, nativeCredentialFiles[provider]))
+  const raw = await readCredentialSourceFile(join(home, nativeCredentialFiles[provider]))
   return provider === 'copilot'
     ? { ...copilotIdentity(raw), data: Buffer.from(raw) }
     : grokLogin(raw)
@@ -104,7 +106,7 @@ export async function readNativeLogin(provider: NativeCliAccountProvider, home: 
 async function refreshCopilotConfig(file: string, data: Buffer): Promise<Buffer> {
   let raw: string
   try {
-    raw = await readCliFile(file)
+    raw = await readCredentialSourceFile(file)
   } catch (error) {
     if (isDefinitiveAbsence(error)) {
       return data

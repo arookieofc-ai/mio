@@ -34,6 +34,16 @@ export const selectDataAccount = bindDeferredRpcOperation(
   })
 )
 
+export const removeDataAccount = bindDeferredRpcOperation(
+  defineRpcOperation({
+    name: 'accounts.remove-data',
+    method: 'accounts.removeData',
+    acceptance: 'require-result-or-throw-message',
+    barrier: 'after-caller-barrier',
+    read: rpcResultVariant('removed', z.unknown())
+  })
+)
+
 export const listAntigravityAccounts = bindDeferredRpcOperation(
   defineRpcOperation({
     name: 'accounts.antigravity-list',

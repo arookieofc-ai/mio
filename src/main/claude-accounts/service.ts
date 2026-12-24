@@ -7,7 +7,10 @@ import type {
   OpenCodeProviderSave,
   OpenCodeProviderSettings
 } from '../../shared/rpc-contract/accounts/opencode-provider-params'
-import { managedApiProvider } from '../providers/accounts/managed-api-provider'
+import {
+  managedApiProvider,
+  type ApiProviderSource
+} from '../providers/accounts/managed-api-provider'
 import { ClaudeAccountRegistration } from './sign-in/claude-account-registration'
 import {
   importMagpieClaudeAccount,
@@ -104,7 +107,7 @@ export class ClaudeAccountService {
   saveApiProvider(
     input: OpenCodeProviderSave,
     target?: ClaudeAccountSelectionTarget,
-    importSource?: { magpieSourceId: string }
+    importSource?: ApiProviderSource
   ): Promise<ClaudeRateLimitAccountsState> {
     if (importSource || ('label' in input && input.preserveSelection)) {
       return this.serializeMutation(() =>

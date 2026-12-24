@@ -9,6 +9,7 @@ import {
 
 export function nativeCliSignInRun(options: {
   provider: NativeCliAccountProvider
+  accountId?: string
   wslDistro?: string
   call: (method: string, params: unknown, timeoutMs: number) => Promise<NativeCliSignInStatus>
   isLostAnswer: (error: unknown) => boolean
@@ -34,7 +35,8 @@ export function nativeCliSignInRun(options: {
       provider,
       undefined,
       {
-        start: () => call('accounts.nativeCliSignInStart', { provider, target }),
+        start: () =>
+          call('accounts.nativeCliSignInStart', { provider, target, accountId: options.accountId }),
         wait: (params, timeout) => call('accounts.nativeCliSignInWait', params, timeout),
         cancel: (params) => call('accounts.nativeCliSignInCancel', params),
         isLostAnswer: options.isLostAnswer,

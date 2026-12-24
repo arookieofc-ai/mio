@@ -5,6 +5,7 @@ import type {
 import { readCursorProfile } from './readers/cursor-profile'
 import { readOpenCodeBinderSessions } from './readers/opencode-binder-sessions'
 import { readOpenCodePromptFailure } from './readers/opencode-prompt-failure'
+import { captureOpenCodeCredentials } from './readers/opencode-account-credentials'
 import { readOpenCodeGoStoredCredential } from './readers/opencode-go-credential'
 import { readOrcaProfileState } from './readers/orca-profile-state'
 import { readCodexStateDbBackfillInWorker } from './readers/codex-state-db-backfill'
@@ -13,7 +14,7 @@ import { readCodexStateThreadInfo } from './readers/codex-state-thread-info'
 /** Structured-clone requests may carry unknown kinds despite the static type. */
 export function handleForeignSqliteReaderRequest(
   request: ForeignSqliteReaderRequest
-): ForeignSqliteReaderResponse {
+): ForeignSqliteReaderResponse | Promise<ForeignSqliteReaderResponse> {
   // Destructuring here preserves request narrowing through kind and exhaustiveness at never.
   const { id, kind } = request
   try {
@@ -24,6 +25,8 @@ export function handleForeignSqliteReaderRequest(
         return { id, ok: true, value: readOpenCodeBinderSessions(request.dbPath, request.cursor) }
       case 'openCodePromptFailure':
         return { id, ok: true, value: readOpenCodePromptFailure(request) }
+      case 'openCodeAccountCredentials':
+        return captureOpenCodeCredentials(request).then((value) => ({ id, ok: true, value }))
       case 'openCodeGoCredential':
         return { id, ok: true, value: readOpenCodeGoStoredCredential(request.dbPath) }
       case 'orcaProfileState':

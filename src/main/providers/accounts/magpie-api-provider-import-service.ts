@@ -72,7 +72,7 @@ async function readProviders(
   return parseWslImportResult(output)
 }
 
-function accountMatchesTarget(
+export function accountMatchesTarget(
   account: {
     managedAuthRuntime?: 'host' | 'wsl'
     managedHomeRuntime?: 'host' | 'wsl'

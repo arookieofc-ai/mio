@@ -47,6 +47,7 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       miniMaxConfigChanged,
       miniMaxGeneration,
       zcodeConfigChanged,
+      geminiGeneration,
       grokGeneration,
       zcodeGeneration,
       antigravityGeneration,
@@ -108,7 +109,10 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       const home = prepared.codexHomePath
       this.rememberUsageReadingAccount('codex', codexTarget, home, codexProvenance)
     }
-    this.trackActiveFailureStreak('gemini', gemini)
+    const shouldApplyGemini = geminiGeneration === this.geminiFetchGeneration
+    if (shouldApplyGemini) {
+      this.trackActiveFailureStreak('gemini', gemini)
+    }
     if (shouldApplyOpencode) {
       this.trackActiveFailureStreak('opencode-go', opencodeGo)
     }
@@ -130,7 +134,9 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
         : codexBecameUnavailable
           ? codexStateBeforeFetch
           : this.state.codex,
-      gemini: this.applyStalePolicy(gemini, previousState.gemini),
+      gemini: shouldApplyGemini
+        ? this.applyStalePolicy(gemini, previousState.gemini)
+        : this.state.gemini,
       opencodeGo: shouldApplyOpencode
         ? opencodeConfigChanged
           ? opencodeGo

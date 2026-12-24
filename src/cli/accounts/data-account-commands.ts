@@ -1,3 +1,4 @@
+import { nativeCliOverrides } from '../../shared/agent-launch/environment/native-cli-account-environment'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,8 +22,8 @@ import {
 import { nativeCliSignInRun } from '../../shared/agent-accounts/native-cli-sign-in-run'
 import type { NativeCliSignInStatus } from '../../shared/agent-accounts/native-cli-sign-in'
 import { getWslAccountTarget } from './account-wsl-location'
-import { TUI_AGENT_DISPLAY_NAMES } from '../../shared/agent-launch/catalog/tui-agent-display-names'
-import { formatDataAccounts } from './account-list-format'
+import { signInDevinWindows } from './devin-account-login'
+import { dataAccountLabel, formatDataAccounts } from './account-list-format'
 
 export async function assertDataAccountsSupported(ctx: HandlerContext): Promise<void> {
   const status = await ctx.client.call<RuntimeStatus>('status.get')
@@ -34,9 +35,20 @@ export async function assertDataAccountsSupported(ctx: HandlerContext): Promise<
   }
 }
 
+function reauthorizationId(ctx: HandlerContext): string | undefined {
+  const id = ctx.flags.get('reauthorize')
+  if (
+    id !== undefined &&
+    (typeof id !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))
+  ) {
+    throw new RuntimeClientError('invalid_argument', 'Expected an account ID for --reauthorize.')
+  }
+  return id
+}
+
 export async function addDataAccount(
   ctx: HandlerContext,
-  provider: 'opencode' | 'devin',
+  provider: 'opencode' | 'devin' | 'gemini',
   login: (
     command: string,
     args: string[],
@@ -51,6 +63,7 @@ export async function addDataAccount(
       'Run this command inside the WSL host runtime; Windows-hosted WSL account import is not supported.'
     )
   }
+  const accountId = reauthorizationId(ctx)
   const label = ctx.flags.get('label') ?? provider
   if (typeof label !== 'string' || !label.trim() || label.trim().length > 120) {
     throw new RuntimeClientError('invalid_argument', '--label must contain 1–120 characters.')
@@ -83,44 +96,57 @@ export async function addDataAccount(
     },
     async () => {
       const dataHome = join(directory, 'data')
-      await login(
-        provider,
-        provider === 'opencode'
-          ? [
-              'auth',
-              'login',
-              ...(typeof integration === 'string' ? [integration] : []),
-              ...loginOptions,
-              '--standalone'
-            ]
-          : ['auth', 'login', '--force-manual-token-flow'],
-        {
-          XDG_DATA_HOME: dataHome,
-          XDG_CONFIG_HOME: join(directory, 'config'),
-          XDG_CACHE_HOME: join(directory, 'cache'),
-          XDG_STATE_HOME: join(directory, 'state'),
-          ...(provider === 'opencode'
-            ? {
-                OPENCODE_CONFIG_DIR: join(directory, 'config', 'opencode'),
-                OPENCODE_AUTH_CONTENT: '',
-                OPENCODE_DB: 'opencode.db'
-              }
-            : {})
-        },
-        ctx.json,
-        session
-      )
+      if (provider === 'devin' && process.platform === 'win32') {
+        await signInDevinWindows(dataHome)
+      } else {
+        const args =
+          provider === 'opencode'
+            ? [
+                'auth',
+                'login',
+                ...(typeof integration === 'string' ? [integration] : []),
+                ...loginOptions,
+                '--standalone'
+              ]
+            : provider === 'gemini'
+              ? []
+              : ['auth', 'login', '--force-manual-token-flow']
+        await login(
+          provider,
+          args,
+          {
+            ...(provider === 'gemini'
+              ? {
+                  GEMINI_CLI_HOME: dataHome,
+                  ...Object.fromEntries(nativeCliOverrides.gemini.map((key) => [key, '']))
+                }
+              : {}),
+            XDG_DATA_HOME: dataHome,
+            XDG_CONFIG_HOME: join(directory, 'config'),
+            XDG_CACHE_HOME: join(directory, 'cache'),
+            XDG_STATE_HOME: join(directory, 'state'),
+            ...(provider === 'opencode'
+              ? {
+                  OPENCODE_CONFIG_DIR: join(directory, 'config', 'opencode'),
+                  OPENCODE_AUTH_CONTENT: '',
+                  OPENCODE_DB: 'opencode.db'
+                }
+              : {})
+          },
+          ctx.json,
+          session
+        )
+      }
       session.registering = true
       return ctx.client.call<ManagedDataAccountsState>('accounts.addDataFromHome', {
         provider,
+        accountId,
         sourceDataHome: dataHome,
         label: label.trim()
       })
     }
   )
-  printResult(result, ctx.json, (state) =>
-    formatDataAccounts(TUI_AGENT_DISPLAY_NAMES[provider], state)
-  )
+  printResult(result, ctx.json, (state) => formatDataAccounts(dataAccountLabel(provider), state))
 }
 
 // Form answers can hold secrets, so failure messages show only their keys.
@@ -183,6 +209,7 @@ export async function addNativeCliAccount(
   await assertDataAccountsSupported(ctx)
   const run = nativeCliSignInRun({
     provider,
+    accountId: reauthorizationId(ctx),
     wslDistro: getWslAccountTarget(ctx.cwd)?.wslDistro,
     call: async (method, params, timeoutMs) =>
       (await ctx.client.call<NativeCliSignInStatus>(method, params, { timeoutMs })).result,
@@ -227,8 +254,8 @@ export async function addNativeCliAccount(
 
 export function dataAccounts(ctx: HandlerContext, provider: ManagedDataAccountProvider) {
   const { client, json } = ctx
-  const label = TUI_AGENT_DISPLAY_NAMES[provider]
-  const target = isNativeCliAccountProvider(provider) ? getWslAccountTarget(ctx.cwd) : null
+  const label = dataAccountLabel(provider)
+  const target = getWslAccountTarget(ctx.cwd)
   const format = (state: ManagedDataAccountsState) => formatDataAccounts(label, state)
   const read = async () => {
     await assertDataAccountsSupported(ctx)
@@ -266,7 +293,7 @@ export function dataAccounts(ctx: HandlerContext, provider: ManagedDataAccountPr
     choices: async () =>
       (await read()).result.accounts.map((account) => ({ id: account.id, names: [account.label] })),
     list: async () => {
-      if (json && !isNativeCliAccountProvider(provider)) {
+      if (json && !target && !isNativeCliAccountProvider(provider)) {
         await assertDataAccountsSupported(ctx)
         const result = await client.call<ManagedDataRoster>('accounts.listData')
         printResult(result, true, () => '')

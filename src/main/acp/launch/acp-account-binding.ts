@@ -76,9 +76,7 @@ export function directoryAccountBinding(
   }
 }
 
-export function nativeCliAccountBinding(
-  provider: NativeCliAccountProvider
-): DirectoryAccountBinding {
+export function nativeCliAccountBinding(provider: NativeCliAccountProvider): AcpAccountBinding {
   const variable = nativeCliHome[provider]
   const system = directoryAccountBinding(variable, (home) => join(home, `.${provider}`))
   return {
@@ -86,6 +84,13 @@ export function nativeCliAccountBinding(
     resolve: async (input) => {
       const path = activeNativeCliHome(provider)
       return path ? { variable, path } : system.resolve(input)
+    },
+    environment: async (home, env) => {
+      const selected = system.environment(home, env)
+      if (hasAppEnvironment()) {
+        await getManagedDataAccountService().verifyCliProfile(provider, selected[variable])
+      }
+      return selected
     }
   }
 }

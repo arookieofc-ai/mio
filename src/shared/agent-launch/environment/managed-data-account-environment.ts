@@ -41,11 +41,24 @@ export function restoreManagedDataAccountEnvironment(
   resolveInlineAuth?: (reference: string) => string | undefined
 ): void {
   const provider = environment.MIO_DATA_ACCOUNT_PROVIDER
-  if (provider && isNativeCliAccountProvider(provider)) {
+  if (provider && (provider === 'gemini' || isNativeCliAccountProvider(provider))) {
     restoreNativeCliHome(environment, provider, restoreOriginal)
     return
   }
   const dataHome = environment.MIO_DATA_ACCOUNT_DATA_HOME
+  const devinSessions = environment.MIO_DATA_ACCOUNT_DEVIN_SESSIONS
+  if (provider === 'devin' && devinSessions) {
+    delete environment.WINDSURF_API_KEY
+    if (environment.DEVIN_SESSIONS_DIR === devinSessions) {
+      delete environment.DEVIN_SESSIONS_DIR
+    }
+    for (const name of ['WINDSURF_API_SERVER_URL', 'WINDSURF_HOST_API_SERVER_URL']) {
+      if (environment[name] === 'https://server.codeium.com') {
+        delete environment[name]
+      }
+    }
+  }
+  delete environment.MIO_DATA_ACCOUNT_DEVIN_SESSIONS
   const configMarker = environment.MIO_DATA_ACCOUNT_CONFIG
   delete environment.MIO_DATA_ACCOUNT_CONFIG
   if (!dataHome) {

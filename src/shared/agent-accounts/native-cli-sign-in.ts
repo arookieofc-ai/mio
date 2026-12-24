@@ -6,7 +6,7 @@ export type NativeCliPrompt = { url: string; userCode: string | null }
 
 export function nativeCliSignInErrorCode(message: unknown): string {
   return typeof message === 'string' &&
-    ['unavailable', 'expired', 'storage', 'keychain', 'noPrompt'].includes(message)
+    ['unavailable', 'expired', 'storage', 'keychain', 'noPrompt', 'identity'].includes(message)
     ? message
     : 'login'
 }

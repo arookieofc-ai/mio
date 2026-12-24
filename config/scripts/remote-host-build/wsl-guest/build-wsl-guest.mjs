@@ -61,7 +61,8 @@ console.log(`Built WSL browser network relay → ${outDir}/wsl-browser-network-r
 
 await bundle(
   'src/main/providers/accounts/native-api-provider-wsl-entry.ts',
-  WSL_API_PROVIDER_HELPER_FILENAME
+  WSL_API_PROVIDER_HELPER_FILENAME,
+  { alias: JSONC_PARSER_ESM_ALIAS }
 )
 await bundle(
   'src/main/providers/accounts/magpie-api-provider-wsl-entry.ts',

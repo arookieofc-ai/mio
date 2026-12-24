@@ -1,4 +1,11 @@
-import { managedDataAccountProviders } from '../../../src/shared/agent-accounts/managed-account-types'
+import { useState } from 'react'
+import { PHONE_NATIVE_ACCOUNTS_RUNTIME_CAPABILITY } from '../../../src/shared/remote-runtime/protocol/account-runtime-capabilities'
+import { useRuntimeCapability } from '../transport/connection/use-runtime-capability'
+import { MobileNativeCliSignInSheet } from './sign-in/MobileNativeCliSignInSheet'
+import {
+  managedDataAccountProviders,
+  type NativeCliAccountProvider
+} from '../../../src/shared/agent-accounts/managed-account-types'
 import { View } from 'react-native'
 import type { AccountsSnapshot } from './accounts-snapshot'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
@@ -19,7 +26,7 @@ import {
   antigravityBusyId,
   useProviderAccountSwitch
 } from './antigravity-account-section'
-import { selectDataAccount } from './provider-account-operations'
+import { selectDataAccount, removeDataAccount } from './provider-account-operations'
 import {
   antigravitySwitchedMessage,
   antigravitySwitchFailedTitle,
@@ -28,6 +35,7 @@ import {
 
 /** The sections after Claude and Codex: CLI profiles, saved Antigravity accounts, and every other provider's usage. */
 export function ProviderAccountSections({
+  hostName,
   client,
   live,
   snapshot,
@@ -40,6 +48,7 @@ export function ProviderAccountSections({
   onNotice,
   onToast
 }: {
+  hostName: string
   client: RpcClient | null
   live: boolean
   snapshot: AccountsSnapshot | null
@@ -53,6 +62,12 @@ export function ProviderAccountSections({
   onToast: (message: string) => void
 }) {
   const t = useMobileTranslation()
+  const canManage = useRuntimeCapability(client, live, PHONE_NATIVE_ACCOUNTS_RUNTIME_CAPABILITY)
+  const [login, setLogin] = useState<{
+    provider: NativeCliAccountProvider
+    accountId?: string
+    client: RpcClient
+  }>()
   const accountSwitch = useProviderAccountSwitch(client, live, reloadKey)
   if (!snapshot) {
     return null
@@ -106,9 +121,42 @@ export function ProviderAccountSections({
               busyAccountId={busyAccountId}
               switchBlocked={switchBlocked}
               onSelect={selectManagedData}
+              onSignIn={
+                canManage && client
+                  ? (provider, accountId) => setLogin({ provider, accountId, client })
+                  : undefined
+              }
+              onRemove={
+                canManage
+                  ? (provider, accountId) =>
+                      void runSwitch(
+                        managedDataBusyId(provider, accountId),
+                        async (rpc) => {
+                          removeDataAccount.interpret(
+                            await removeDataAccount.request(rpc, { provider, accountId })
+                          )
+                        },
+                        t('accounts.nativeCli.removeError', 'Could not remove account')
+                      )
+                  : undefined
+              }
             />
           ))
         : null}
+      {login && login.client === client && (
+        <MobileNativeCliSignInSheet
+          client={login.client}
+          provider={login.provider}
+          accountId={login.accountId}
+          hostName={hostName}
+          onCancel={() => setLogin(undefined)}
+          onSaved={(label) => {
+            setLogin(undefined)
+            onToast(t('accounts.nativeCli.saved', 'Signed in as {{account}}', { account: label }))
+            void onSwitched()
+          }}
+        />
+      )}
       <AntigravityAccountSection
         state={accountSwitch.antigravity}
         usage={getAntigravityUsage(snapshot)}

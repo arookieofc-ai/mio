@@ -12,9 +12,15 @@ import {
   readLocalFileBounded
 } from '../filesystem/local-file-io/local-regular-file-read'
 import { getWslHomeAsync, listWslDistrosAsync } from '../wsl/discovery/distro-catalog'
-import { nativeCredentialFiles } from './native-cli-credentials'
+import { assertServiceProfile } from './api-service-profile'
+import { accountProfileFiles } from './native-cli-credentials'
 import { accountDataEnvironment } from './managed-data-account-inline-auth-baselines'
 import { managedDataAccountsStateSchema } from './managed-data-account-state-file'
+
+async function isProfileFile(path: string): Promise<boolean> {
+  const file = await lstat(path)
+  return file.isFile() && file.nlink === 1
+}
 
 async function readWslProfiles(root: string) {
   const path = join(root, 'accounts.json')
@@ -24,7 +30,7 @@ async function readWslProfiles(root: string) {
         throw new Error('Invalid WSL account directory.')
       }
     }
-    if (!(await lstat(path)).isFile()) {
+    if (!(await isProfileFile(path))) {
       throw new Error('Invalid WSL account metadata.')
     }
     const { handle, stats } = await openLocalRegularFile(path)
@@ -71,18 +77,42 @@ export async function wslAccountLaunchEnvironment(
     }
     return {}
   }
+  if (active.needsSignIn) {
+    throw new Error('Sign in again before launching this account.')
+  }
   const id = active.id.toLowerCase()
   if (!(await lstat(join(root, id))).isDirectory()) {
     throw new Error('Invalid WSL account directory.')
   }
-  if (isNativeCliAccountProvider(provider)) {
-    const profile = join(root, id, 'home')
+  if (provider !== 'opencode') {
+    const profile = join(root, id, isNativeCliAccountProvider(provider) ? 'home' : 'data')
+    const { directory, files } = accountProfileFiles(
+      provider,
+      profile,
+      active.credentialKind === 'api'
+    )
     if (
       !(await lstat(profile)).isDirectory() ||
-      !(await lstat(join(profile, nativeCredentialFiles[provider]))).isFile()
+      (directory !== profile && !(await lstat(directory)).isDirectory())
     ) {
-      throw new Error('Invalid WSL CLI account directory.')
+      throw new Error('Invalid WSL account directory.')
+    }
+    for (const file of files) {
+      const path = join(directory, file)
+      if (!(await isProfileFile(path))) {
+        throw new Error('Invalid WSL account file.')
+      }
+      await assertServiceProfile(path, active, true)
     }
   }
-  return accountDataEnvironment(provider, posix.join(linuxHome, relative, id), posix.join)
+  const directory = posix.join(linuxHome, relative, id)
+  const environment = accountDataEnvironment(provider, directory, posix.join)
+  if (provider === 'opencode' && active.openCodeProvider) {
+    if (!(await isProfileFile(join(root, id, 'opencode.json')))) {
+      throw new Error('Invalid WSL OpenCode provider.')
+    }
+    await assertServiceProfile(join(root, id, 'opencode.json'), active, true)
+    environment.OPENCODE_CONFIG = posix.join(directory, 'opencode.json')
+  }
+  return environment
 }

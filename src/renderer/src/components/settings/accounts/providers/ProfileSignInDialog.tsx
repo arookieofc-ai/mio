@@ -15,13 +15,15 @@ import { serviceName } from '../account-services'
 
 export function ProfileSignInDialog({
   id,
+  accountId,
   host,
   wsl,
   onClose,
   onImport,
   onRefresh
 }: {
-  id: 'opencode' | 'devin'
+  id: 'opencode' | 'devin' | 'gemini'
+  accountId?: string
   host: string
   wsl: boolean
   onClose: () => void
@@ -31,7 +33,9 @@ export function ProfileSignInDialog({
   const t = useTranslate()
   const [copied, setCopied] = useState(false)
   const [failed, setFailed] = useState(false)
-  const command = `mio account add --agent ${id}`
+  const renew = accountId && /^[a-f0-9-]{36}$/i.test(accountId) ? ` --reauthorize ${accountId}` : ''
+  const integration = renew && id === 'opencode' ? ' --integration opencode --method device' : ''
+  const command = `mio account add --agent ${id}${renew}${integration}`
   return (
     <Dialog
       open
@@ -50,17 +54,23 @@ export function ProfileSignInDialog({
             </span>
           </DialogTitle>
           <DialogDescription>
-            {wsl
+            {id === 'gemini'
               ? t(
-                  'accounts.directory.guestLogin',
-                  'Sign in using Mio inside {{host}}, or import a saved Magpie login from this distribution.',
+                  'accounts.directory.geminiLogin',
+                  'Run this on {{host}}, sign in with Google, then exit Gemini CLI and refresh here.',
                   { host }
                 )
-              : t(
-                  'accounts.directory.runLogin',
-                  'Run this in a terminal on {{host}} and complete sign-in. Refresh here when you finish.',
-                  { host }
-                )}
+              : wsl
+                ? t(
+                    'accounts.directory.guestLogin',
+                    'Sign in using Mio inside {{host}}, or import a saved Magpie login from this distribution.',
+                    { host }
+                  )
+                : t(
+                    'accounts.directory.runLogin',
+                    'Run this in a terminal on {{host}} and complete sign-in. Refresh here when you finish.',
+                    { host }
+                  )}
           </DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-2 rounded-md border bg-muted/50 px-3 py-2">

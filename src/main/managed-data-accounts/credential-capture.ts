@@ -1,149 +1,133 @@
-import { lstat, readFile, rm } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import { parse } from 'smol-toml'
-import SyncDatabase from '../sqlite/sync-database'
-import { tableExists } from '../opencode-usage/schema-helpers'
-import { writeSecureFile } from '../../shared/secure-storage/secure-file'
-import type { ManagedDataAccountProvider } from '../../shared/agent-accounts/managed-account-types'
+import { fileStatSignature } from '../filesystem/file-stat-signature'
+import { devinCredential } from './devin-profile'
+import type {
+  ManagedDataAccountProvider,
+  ManagedDataAccountSummary,
+  ManagedDataAccountsState
+} from '../../shared/agent-accounts/managed-account-types'
+import { stageCredentialFile } from '../credentials/credential-file-io'
+import { captureOpenCodeAccount } from '../foreign-sqlite-readers/foreign-sqlite-reader-spawn'
+import { captureGeminiProfile } from './gemini-profile'
+import type { ManagedDataAccountStateFile } from './managed-data-account-state-file'
+import { readCredentialSourceFile } from '../credentials/credential-source-file'
 
-const credential = lazyZodSchema(() =>
-  z.discriminatedUnion('type', [
-    z.object({ type: z.literal('key'), key: z.string().min(1) }),
-    z.object({ type: z.literal('api'), key: z.string().min(1) }),
-    z.object({
-      type: z.literal('oauth'),
-      access: z.string().min(1),
-      refresh: z.string(),
-      expires: z.number().nonnegative()
-    }),
-    z.object({ type: z.literal('wellknown'), key: z.string().min(1), token: z.string().min(1) })
-  ])
-)
+const credentialOptions = { createDirectory: true, durable: true, requirePrivateWindowsFile: true }
 
-async function requireRegularFile(path: string): Promise<void> {
-  const stat = await lstat(path)
-  if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 16 * 1024 * 1024) {
-    throw new Error('Credential capture requires a regular file smaller than 16 MiB.')
-  }
+type ExpectedLogin = Pick<ManagedDataAccountSummary, 'label' | 'nativeIdentity'> & {
+  rollback?: () => Promise<void>
 }
 
-function auditOpenCodeCredentials(database: SyncDatabase) {
-  database.pragma('query_only = ON')
-  const sessionTables = ['session', 'session_v2'].filter((name) => tableExists(database, name))
-  if (sessionTables.length === 0) {
-    throw new Error('Unsupported OpenCode credential database.')
+async function loginSnapshot(directory: string) {
+  const entries = await readdir(directory)
+  if (entries.length !== 1 || entries[0] !== 'opencode.db') {
+    return undefined
   }
-  // Deleted sessions may leave orphan content outside the session tables.
-  const conversationTables = [
-    ...sessionTables,
-    'message',
-    'part',
-    'todo',
-    'session_message',
-    'session_pending',
-    'session_inbox',
-    'session_input',
-    'session_context_epoch',
-    'instruction_blob',
-    'instruction_entry',
-    'instruction_state',
-    'event'
-  ]
-  for (const table of conversationTables) {
-    if (!tableExists(database, table)) {
-      continue
-    }
-    if (database.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get()) {
-      throw new Error(
-        'Use an isolated OpenCode login directory; importing conversation databases is not supported.'
-      )
-    }
-  }
-  const rows = database.prepare('SELECT integration_id, value FROM credential LIMIT 65').all()
-  if (rows.length === 0 || rows.length > 64) {
-    throw new Error('OpenCode login did not save a supported credential.')
-  }
-  let hasLogin = false
-  const integrations = rows.map((row) => {
-    if (typeof row.integration_id !== 'string' || typeof row.value !== 'string') {
-      throw new Error('Unsupported OpenCode credential database.')
-    }
-    let value: unknown
-    try {
-      value = JSON.parse(row.value)
-    } catch {
-      throw new Error('Unsupported OpenCode credential format.')
-    }
-    const parsed = credential.safeParse(value)
-    if (!parsed.success) {
-      throw new Error('Unsupported OpenCode credential format.')
-    }
-    if (parsed.data.type === 'oauth' || parsed.data.type === 'wellknown') {
-      hasLogin = true
-    }
-    return row.integration_id
-  })
-  return { integrations, credentialKind: hasLogin ? ('oauth' as const) : ('api' as const) }
+  return fileStatSignature(await lstat(join(directory, 'opencode.db'), { bigint: true }))
 }
 
-export async function captureDataAccountCredentials(
+async function captureDataAccountCredentials(
   provider: ManagedDataAccountProvider,
   sourceDataHome: string,
-  destinationDataHome: string
+  destinationDataHome: string,
+  expected?: ExpectedLogin
 ) {
+  if (provider === 'gemini') {
+    await captureGeminiProfile(sourceDataHome, destinationDataHome, expected?.label)
+    return { integrations: ['gemini'], credentialKind: 'oauth' as const }
+  }
   if (provider === 'devin') {
     const source = join(sourceDataHome, 'devin', 'credentials.toml')
-    await requireRegularFile(source)
-    const content = await readFile(source, 'utf8')
-    let parsed: unknown
-    try {
-      parsed = parse(content)
-    } catch {
-      throw new Error('Unsupported Devin credential format.')
-    }
-    if (!z.object({ windsurf_api_key: z.string().trim().min(1) }).safeParse(parsed).success) {
-      throw new Error('Devin login did not save supported credentials.')
-    }
-    if (!writeSecureFile(join(destinationDataHome, 'devin', 'credentials.toml'), content)) {
+    const content = await readCredentialSourceFile(source, 16 * 1024 * 1024)
+    const key = devinCredential(content)
+    if (
+      !(await stageCredentialFile(
+        join(destinationDataHome, 'devin', 'credentials.toml'),
+        content,
+        credentialOptions
+      ))
+    ) {
       throw new Error('Could not restrict Devin credential file permissions.')
     }
-    return { integrations: ['devin'], credentialKind: 'session' as const }
+    return {
+      integrations: ['devin'],
+      credentialKind: key.startsWith('cog_') ? ('api' as const) : ('session' as const)
+    }
   }
 
-  const databasePath = join(sourceDataHome, 'opencode', 'opencode.db')
-  await requireRegularFile(databasePath)
-  const database = new SyncDatabase(databasePath, {
-    readonly: true,
-    fileMustExist: true,
-    timeout: 1500
-  })
-  const destination = join(destinationDataHome, 'opencode', 'opencode.db')
-  let snapshotCreated = false
+  await mkdir(destinationDataHome, { recursive: true, mode: 0o700 })
+  if (!(await lstat(destinationDataHome)).isDirectory()) {
+    throw new Error('Invalid OpenCode account directory.')
+  }
+  const staging = await mkdtemp(join(destinationDataHome, '.login-'))
   try {
-    auditOpenCodeCredentials(database)
-    snapshotCreated = true
-    if (!writeSecureFile(destination, '')) {
+    const destination = join(staging, 'opencode.db')
+    if (!(await stageCredentialFile(destination, '', credentialOptions))) {
       throw new Error('Could not restrict OpenCode credential file permissions.')
     }
-    await database.backup(destination)
-    // Source writes can race backup; publish only after validating the completed private snapshot.
-    await requireRegularFile(destination)
-    const snapshot = new SyncDatabase(destination, { readonly: true, fileMustExist: true })
-    try {
-      return auditOpenCodeCredentials(snapshot)
-    } finally {
-      snapshot.close()
+    const captured = await captureOpenCodeAccount({
+      dbPath: join(sourceDataHome, 'opencode', 'opencode.db'),
+      destination,
+      expected: expected && { label: expected.label, nativeIdentity: expected.nativeIdentity }
+    })
+    if ('error' in captured) {
+      throw new Error(captured.error)
     }
-  } catch (error) {
-    if (snapshotCreated) {
-      for (const path of [destination, `${destination}-wal`, `${destination}-shm`]) {
-        await rm(path, { force: true })
+    const profile = join(destinationDataHome, 'opencode')
+    if (expected) {
+      const snapshot = await loginSnapshot(staging)
+      expected.rollback = async () => {
+        if (snapshot && (await loginSnapshot(profile)) === snapshot) {
+          await rename(profile, staging)
+          if ((await loginSnapshot(staging)) === snapshot) {
+            await rm(staging, { recursive: true, force: true })
+          }
+        }
       }
     }
+    await rename(staging, profile)
+    return captured
+  } catch (error) {
+    await rm(staging, { recursive: true, force: true })
     throw error
-  } finally {
-    database.close()
+  }
+}
+
+export async function registerDataLogin(
+  stateFile: ManagedDataAccountStateFile,
+  provider: ManagedDataAccountProvider,
+  sourceDataHome: string,
+  label: string,
+  accountId?: string
+): Promise<ManagedDataAccountsState> {
+  if (!accountId) {
+    return stateFile.register(provider, label, (directory) =>
+      captureDataAccountCredentials(provider, sourceDataHome, join(directory, 'data'))
+    )
+  }
+  const state = stateFile.read(provider)
+  const { account, directory } = stateFile.requireAccount(provider, accountId, state)
+  if (
+    !account.needsSignIn ||
+    !account.magpieSourceId ||
+    !['opencode', 'gemini'].includes(provider) ||
+    account.integrations.length !== 1 ||
+    account.integrations[0] !== provider ||
+    account.credentialKind !== 'oauth'
+  ) {
+    throw new Error('Expected a pending console login.')
+  }
+  const pending: ExpectedLogin = { label: account.label, nativeIdentity: account.nativeIdentity }
+  await captureDataAccountCredentials(provider, sourceDataHome, join(directory, 'data'), pending)
+  delete account.needsSignIn
+  try {
+    return stateFile.persist(provider, state)
+  } catch (error) {
+    // A failed durable write can already be visible. Roll back only a still-pending login.
+    if (pending.rollback && stateFile.requireAccount(provider, accountId).account.needsSignIn) {
+      await pending.rollback()
+    }
+    throw error
   }
 }

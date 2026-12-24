@@ -56,7 +56,12 @@ export async function signInWslNativeCli(
     distro,
     helperFilename: WSL_MAGPIE_CODEX_ACCOUNT_HELPER_FILENAME,
     helperLabel: 'accounts',
-    helperArgs: ['native-login', distro, provider],
+    helperArgs: [
+      'native-login',
+      distro,
+      provider,
+      ...(channel.accountId ? [channel.accountId] : [])
+    ],
     loginPath: 'preferred',
     timeoutMs: NATIVE_CLI_TIMEOUT_MS + 30_000,
     signal: channel.signal,

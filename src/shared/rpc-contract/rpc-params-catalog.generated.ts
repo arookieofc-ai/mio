@@ -256,6 +256,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.apiProviderGet': Schema1.ApiProviderGetParams,
   'accounts.apiProviderModels': Schema1.ApiProviderModelsParams,
   'accounts.apiProviderSave': Schema1.ApiProviderSaveParams,
+  'accounts.apiServices': Schema1.ApiServiceParams,
   'accounts.beginClaudeSignIn': Schema1.BeginClaudeSignInParams,
   'accounts.cancelClaudePendingLogin': null,
   'accounts.cancelClaudeSignIn': Schema1.FinishClaudeSignInParams,

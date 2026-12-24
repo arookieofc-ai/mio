@@ -17,10 +17,13 @@ export function expireAccountModels(
   provider: ManagedDataAccountProvider,
   runtime?: MioRuntimeService
 ): void {
+  if (provider === 'gemini') {
+    runtime?.getUsageRateLimits()?.geminiAccountChanged()
+  }
   if (provider === 'grok') {
     runtime?.getUsageRateLimits()?.grokAccountChanged()
   }
-  if (isNativeCliAccountProvider(provider)) {
+  if (provider === 'devin' || isNativeCliAccountProvider(provider)) {
     agentModelCatalogStore.expireAgent(provider)
   } else if (provider === 'opencode') {
     expireOpenCodeModels()

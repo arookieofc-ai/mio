@@ -84,10 +84,10 @@ export function AccountsPane({
   const mounted = useMountedRef()
   const isCurrentAccountOwner = (): boolean => mounted.current
   // Keep real names separate so scope labels cannot interpolate prose fallbacks.
-  const remoteServerName = isRemoteAccountScope
-    ? (runtimeEnvironments.find((environment) => environment.id === scopeEnvironmentId)?.name ??
-      null)
-    : null
+  const remoteOwner = isRemoteAccountScope
+    ? runtimeEnvironments.find((environment) => environment.id === scopeEnvironmentId)
+    : undefined
+  const remoteServerName = remoteOwner?.name ?? null
   const remoteServerLabel = isRemoteAccountScope
     ? (remoteServerName ??
       t('auto.components.settings.AccountsPane.remoteServerFallback', 'the remote server'))
@@ -335,7 +335,12 @@ export function AccountsPane({
       ) : null}
       <AccountsPaneVisibleSections
         accountNavigation={accountNavigation}
-        key={JSON.stringify([accountOwnerKey, accountRuntime.runtime, accountRuntime.wslDistro])}
+        key={JSON.stringify([
+          accountOwnerKey,
+          remoteOwner?.pairingRevision ?? remoteOwner?.createdAt,
+          accountRuntime.runtime,
+          accountRuntime.wslDistro
+        ])}
         model={model}
         ownerProfiles={ownerProfiles}
         dataAccountRevision={dataAccountRevision}

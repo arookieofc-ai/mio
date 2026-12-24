@@ -1,5 +1,8 @@
 import { AccountQuota } from '../AccountQuota'
-import type { ClaudeRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
+import {
+  isProviderApiAccount,
+  type ClaudeRateLimitAccountsState
+} from '../../../../../../shared/agent-accounts/managed-account-types'
 import { getManagedAccountPrimaryLabel } from '../../../../../../shared/agent-accounts/managed-account-display-names'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -51,9 +54,10 @@ export function renderClaudeAccountRow(
     accountRuntime,
     accountVisibilityOptions
   )
-  const isApiAccount = account.apiAccount === true || account.authMethod === 'api-key'
+  const isApiAccount = isProviderApiAccount(account)
   const canReauthenticate = !isApiAccount && canSignInFromPane(accountVisibilityOptions)
-  const canEditApiAccount = account.apiAccount === true && apiAccountsAvailable
+  const canEditApiAccount =
+    account.apiAccount === true && !account.apiServiceId && apiAccountsAvailable
   const isReauthing = claudeAction === `reauth:${account.id}`
   const isEditing = claudeAction === `edit:${account.id}`
   const isBusy = claudeAction !== 'idle' || accountRuntimeUnavailable

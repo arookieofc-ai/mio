@@ -1,5 +1,10 @@
 import type { OpenCodeProviderSave } from '../../../shared/rpc-contract/accounts/opencode-provider-params'
-import { managedApiProvider } from '../../providers/accounts/managed-api-provider'
+import {
+  managedApiProvider,
+  apiAccountUpdater,
+  newApiAccountMetadata,
+  type ApiProviderSource
+} from '../../providers/accounts/managed-api-provider'
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -55,19 +60,17 @@ export class CodexAccountRegistration {
   async saveApiProvider(
     input: OpenCodeProviderSave,
     target?: CodexAccountAddTarget,
-    importSource?: { magpieSourceId: string }
+    importSource?: ApiProviderSource
   ): Promise<CodexRateLimitAccountsState> {
     const { store, managedHomes, selection } = this.dependencies
     if ('accountId' in input) {
+      const account = selection.requireAccount(input.accountId)
+      const update = apiAccountUpdater(account, importSource)
       await managedApiProvider('codex', selection.apiHome(input.accountId), input.accountId).save(
         input
       )
       selection.saveSettings({
-        codexManagedAccounts: store
-          .getSettings()
-          .codexManagedAccounts.map((account) =>
-            account.id === input.accountId ? { ...account, updatedAt: Date.now() } : account
-          )
+        codexManagedAccounts: store.getSettings().codexManagedAccounts.map(update)
       })
       return selection.snapshot()
     }
@@ -78,16 +81,10 @@ export class CodexAccountRegistration {
     const home = await managedHomes.create(id, target ?? { runtime: 'host' })
     try {
       await managedApiProvider('codex', home.managedHomePath, id).save(input)
-      const now = Date.now()
       const account: CodexManagedAccount = {
         ...home,
         id,
-        email: input.label,
-        ...importSource,
-        apiAccount: true,
-        createdAt: now,
-        updatedAt: now,
-        lastAuthenticatedAt: now
+        ...newApiAccountMetadata(input.label, importSource)
       }
       if (!importSource && !input.preserveSelection) {
         return await this.publishAccount(account)

@@ -7,6 +7,7 @@ import {
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   managedDataAccountProviders,
+  visibleDataAccounts,
   type ManagedDataAccountProvider,
   type ManagedDataAccountsState
 } from '../../../../../../shared/agent-accounts/managed-account-types'
@@ -71,7 +72,7 @@ export function useManagedDataRoster(
                 data[managedDataAccountProviders[index]] = result.value
               }
             }
-            setLoaded({ data, failed: !data.opencode || !data.devin })
+            setLoaded({ data, failed: results.some((result) => result.status === 'rejected') })
           }
         }
       } catch {
@@ -109,5 +110,13 @@ export function useManagedDataRoster(
     })
   }
 
-  return { data: current.data, loading, failed: current.failed, reload, update, busy, setBusy }
+  return {
+    data: visibleDataAccounts(current.data),
+    loading,
+    failed: current.failed,
+    reload,
+    update,
+    busy,
+    setBusy
+  }
 }

@@ -1,4 +1,7 @@
-import { managedDataAccountProviders } from '../../../../shared/agent-accounts/managed-account-types'
+import {
+  managedDataAccountProviders,
+  visibleDataAccounts
+} from '../../../../shared/agent-accounts/managed-account-types'
 import type { ClaudeAccountService } from '../../../claude-accounts/service'
 import { hasAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { getManagedDataAccountService } from '../../../managed-data-accounts/service'
@@ -52,7 +55,7 @@ export function readStreamDataAccountsSnapshot(): ManagedDataRoster {
       }
     }
   }
-  return snapshot
+  return visibleDataAccounts(snapshot)
 }
 
 export function readDataAccountsSnapshot(): ManagedDataRoster {
@@ -60,7 +63,9 @@ export function readDataAccountsSnapshot(): ManagedDataRoster {
     return {}
   }
   const service = getManagedDataAccountService()
-  return Object.fromEntries(
-    managedDataAccountProviders.map((provider) => [provider, service.list(provider)])
+  return visibleDataAccounts(
+    Object.fromEntries(
+      managedDataAccountProviders.map((provider) => [provider, service.list(provider)])
+    )
   )
 }

@@ -46,6 +46,8 @@ export const COPILOT_LAUNCH_SPEC: AcpLaunchSpec = {
   dialect: COPILOT_ACP_DIALECT,
   loginCommand: agentSessionSetupFor('copilot')?.loginCommand ?? [],
   account: nativeCliAccountBinding('copilot'),
+  modelConfigFiles: ({ env }) =>
+    env.COPILOT_HOME ? [join(env.COPILOT_HOME, 'providers.json')] : [],
   // The install script's default prefix for a non-root user.
   installDirectories: ({ homePath }) => [join(homePath, '.local', 'bin')],
   // Earlier ACP sessions ran without the enterprise's managed settings (policy, MCP, permissions).

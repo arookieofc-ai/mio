@@ -13,7 +13,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   const rm: typeof actual.rm = async (path, options) => {
     if (typeof path === 'string' && publishRace.beforeStagedRemoval) {
       const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
-      if (name.startsWith('.') && name.endsWith('.tmp')) {
+      if (/^\.[0-9a-f-]{36}\.tmp$/.test(name)) {
         const hook = publishRace.beforeStagedRemoval
         publishRace.beforeStagedRemoval = undefined
         await hook()
@@ -89,6 +89,49 @@ it.each(['claude', 'codex'] as const)(
     const keys = after.filter((name) => name.endsWith('.key'))
     expect(keys).toHaveLength(1)
     expect(await readFile(join(directory, keys[0]), 'utf8')).toBe('original-key')
+  }
+)
+
+it.each(['claude', 'codex'] as const)(
+  'preserves unrelated %s settings and refuses to reuse a key after endpoint drift',
+  async (provider) => {
+    const baseUrl = 'https://work.example/v1'
+    const accountId = '47a34697-ab3d-4ad2-b190-c8aefc361f15'
+    const path = join(home, provider === 'claude' ? 'settings.json' : 'config.toml')
+    const models = ['claude-haiku-4', 'claude-sonnet-4', 'claude-opus-4']
+    await writeApiProvider(provider, home, {
+      label: 'Work',
+      baseUrl,
+      models,
+      apiKey: 'test-secret'
+    })
+    const original = await readFile(path, 'utf8')
+    const custom =
+      provider === 'claude'
+        ? JSON.stringify({
+            ...JSON.parse(original),
+            mcpServers: { demo: { command: 'example-tool' } }
+          })
+        : `${original}\n[mcp_servers.demo]\ncommand="example-tool"\n`
+    await writeFile(path, custom)
+    await writeApiProvider(provider, home, { accountId, baseUrl, models })
+    const saved = await readFile(path, 'utf8')
+    expect(saved).toContain('example-tool')
+    if (provider === 'claude') {
+      expect(JSON.parse(saved).env).toMatchObject({
+        ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-sonnet-4',
+        ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-4',
+        ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-haiku-4'
+      })
+    }
+    const changed = 'https://different.example/v1'
+    const edited = saved.replace(baseUrl, changed)
+    await writeFile(path, edited)
+    await expect(assertApiProviderReady(provider, home)).rejects.toThrow()
+    await expect(
+      writeApiProvider(provider, home, { accountId, baseUrl: changed, models })
+    ).rejects.toThrow()
+    expect(await readFile(path, 'utf8')).toBe(edited)
   }
 )
 
