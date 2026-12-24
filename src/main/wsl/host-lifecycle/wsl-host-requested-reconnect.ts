@@ -22,9 +22,13 @@ const UNTOUCHED_STATES: ReadonlySet<WslHostStatus['state']> = new Set([
   'distro-stopped'
 ])
 
+type ReconnectConnector = Pick<WslHostConnector, 'reachability' | 'isConnecting' | 'isSettling'> & {
+  connect(...args: Parameters<WslHostConnector['connect']>): Promise<unknown>
+}
+
 type RequestedReconnectPort = {
   deps: () => Pick<WslHostServiceDependencies, 'isEnabled' | 'readDistroId'>
-  connector: () => WslHostConnector | null
+  connector: () => ReconnectConnector | null
   record: (environmentId: string) => Promise<WslHostDeploymentRecord | null>
   status: (environmentId: string) => WslHostStatus | undefined
   /** False while a Remove is pending or running, or no host may run. */
@@ -157,7 +161,7 @@ export class WslHostRequestedReconnects {
     )
   }
 
-  private mayReconnect(connector: WslHostConnector, record: WslHostDeploymentRecord): boolean {
+  private mayReconnect(connector: ReconnectConnector, record: WslHostDeploymentRecord): boolean {
     const { environmentId } = record
     const status = this.port.status(environmentId)
     const refusedAt = this.refusedAt.get(environmentId)

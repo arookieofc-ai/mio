@@ -24,9 +24,10 @@ function host() {
       }
       launches++
       reachability = 'available'
-      return {}
     }
-  } as WslHostConnector
+  } satisfies Pick<WslHostConnector, 'isSettling' | 'reachability'> & {
+    connect(...args: Parameters<WslHostConnector['connect']>): Promise<void>
+  }
   const requests = new WslHostRequestedReconnects({
     connector: () => connector,
     deps: () => ({ isEnabled: () => true, readDistroId: async () => 'ubuntu-guid' }),
