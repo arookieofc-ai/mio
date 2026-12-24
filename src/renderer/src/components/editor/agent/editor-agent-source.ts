@@ -1,6 +1,9 @@
 import type { EditorView, ViewUpdate } from '@codemirror/view'
 import type { EditorSelection, Text } from '@codemirror/state'
+import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
+import { createEditorLiveRanges } from './editor-live-ranges'
+import { createEditorChangeHistory } from './editor-change-history'
 import {
   authorityKey,
   type HostAuthorityKey
@@ -34,6 +37,8 @@ import type { CodeIntelBundleContext } from '../codemirror/codemirror-code-intel
 
 export type EditorAgentSource = {
   view: EditorView
+  ranges: ReturnType<typeof createEditorLiveRanges>
+  history: ReturnType<typeof createEditorChangeHistory>
   viewId: string
   fileId: string
   filePath: string
@@ -60,12 +65,16 @@ type RegisteredEditors = {
   inline?: InlineSelection
 }
 
-// Keep the view only while mounted. Cursor and document changes stay in CodeMirror.
+// Mounted views own their references and recent changes.
 export const useEditorAgentViews = create<RegisteredEditors>(() => ({ views: new Map() }))
 
-export function invalidateInlineEdit(update: ViewUpdate) {
+export function updateAgentEditor(viewId: string, update: ViewUpdate) {
   if (update.docChanged || update.selectionSet) {
-    const { inline } = useEditorAgentViews.getState()
+    const { inline, views } = useEditorAgentViews.getState()
+    const source = views.get(viewId)
+    if (source?.view === update.view) {
+      source.ranges.update(update.changes)
+    }
     if (
       inline?.source.view === update.view &&
       (update.docChanged || !update.state.selection.eq(inline.selection))
@@ -151,6 +160,8 @@ function bindEditor(view: EditorView, getContext: () => CodeIntelBundleContext) 
   }
   const source: EditorAgentSource = {
     view,
+    ranges: createEditorLiveRanges(),
+    history: createEditorChangeHistory(),
     viewId,
     filePath,
     relativePath,
@@ -231,6 +242,15 @@ export function currentSourceFile(
     return
   }
   return file
+}
+
+export function useCurrentSourceFile(source: EditorAgentSource | undefined) {
+  const registration = useSyncExternalStore(onRuntimeEnvironmentRevisionsPublished, () =>
+    source?.environmentId ? getRuntimeEnvironmentRegistration(source.environmentId) : undefined
+  )
+  return useAppStore((state) =>
+    source && registration === source.registration ? currentSourceFile(source, state) : undefined
+  )
 }
 
 export function sameEditorHost(

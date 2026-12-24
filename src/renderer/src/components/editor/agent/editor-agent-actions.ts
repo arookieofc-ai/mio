@@ -128,7 +128,10 @@ export function runEditorAgentAction(
   ) {
     return staleEditor()
   }
-  const excerpts = issues.length ? [doc.line(issues[0].line)] : ranges
+  const reported = issues.slice(0, 20)
+  const excerpts = reported.length
+    ? [...new Set(reported.map((issue) => issue.line))].map((line) => doc.line(line))
+    : ranges
   if (
     excerpts.length > 32 ||
     excerpts.reduce((size, range) => size + range.to - range.from, 0) > MAX_EDITOR_SELECTION
@@ -140,14 +143,14 @@ export function runEditorAgentAction(
       translate('editorAgent.omitted', 'Showing the first {{count}} diagnostics.', { count: 20 })
     )
   }
-  const messages = issues
-    .slice(0, 20)
-    .map(
-      ({ line, column, diagnostic }) =>
-        `${line}:${column} ${diagnostic.severity} ${diagnostic.source?.slice(0, 128) ?? ''} ${diagnostic.message.slice(0, 1000)}`
-    )
   const parts = (excerpts.length ? excerpts : [undefined]).map((range) => {
     const excerpt = range && editorExcerpt(doc, range)
+    const messages = reported
+      .filter((issue) => issue.line === excerpt?.line)
+      .map(
+        ({ line, column, diagnostic }) =>
+          `${line}:${column} ${diagnostic.severity} ${diagnostic.source?.slice(0, 128) ?? ''} ${diagnostic.message.slice(0, 1000)}`
+      )
     const { label, quote } = editorReference(source, file.isDirty, excerpt)
     const raw = messages.length ? quote + formatNativeChatQuote(messages.join('\n')) : quote
     const { text, removed } = stripHiddenPromptCharacters(raw)
@@ -157,6 +160,7 @@ export function runEditorAgentAction(
     return {
       label: stripHiddenPromptCharacters(label).text,
       token: text.trimEnd(),
+      referenceId: range && !messages.length ? source.ranges.track(range) : null,
       dirty: file.isDirty
     }
   })

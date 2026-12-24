@@ -14,7 +14,12 @@ type Request = {
   scope: EditorContextScope
   finish: (data: EditorContextPayload | null) => void
 }
-type Channel = { owner: Owner; emit: (event: EditorContextEvent) => void; pending?: Request }
+type Channel = {
+  owner: Owner
+  emit: (event: EditorContextEvent) => void
+  pending?: Request
+  session?: { key: string; id: string }
+}
 
 const workspaceKey = ({ worktreeId, root }: Workspace) => JSON.stringify([worktreeId, root])
 
@@ -51,7 +56,8 @@ export class EditorContextChannels {
     workspace: Workspace,
     caller: RpcCallerIdentity,
     scope: EditorContextScope,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    mcpSession?: string
   ) {
     const key = workspaceKey(workspace)
     const channel = this.channels.get(key)
@@ -70,6 +76,11 @@ export class EditorContextChannels {
       throw new Error('An editor request is already awaiting approval')
     }
     signal?.throwIfAborted()
+    // Only send the editor a channel-local handle, never the stdio server's private nonce.
+    const sessionKey = mcpSession && JSON.stringify([caller.kind, mcpSession])
+    if (channel.session?.key !== sessionKey) {
+      channel.session = sessionKey ? { key: sessionKey, id: randomUUID() } : undefined
+    }
     const id = randomUUID()
     return new Promise<EditorContextPayload>((resolve, reject) => {
       const deny = () => finish(null)
@@ -101,6 +112,7 @@ export class EditorContextChannels {
         kind: 'request',
         id,
         scope,
+        sessionId: channel.session?.id,
         via: caller.kind === 'local-cli' ? 'local-cli' : 'paired-cli'
       })
     })

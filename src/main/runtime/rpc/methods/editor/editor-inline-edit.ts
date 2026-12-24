@@ -37,9 +37,14 @@ export const EDITOR_INLINE_EDIT_METHODS = [
         const { root, wslDistro } = await resolveOpenIdeaWorkspace(ctx, worktree, expectedRoot)
         if (
           !normalizeRuntimeRelativePath(input.relativePath, root) ||
-          [input.selection, input.instruction, input.relativePath, input.language].some(
-            (value) => stripHiddenPromptCharacters(value).removed
-          )
+          [
+            input.selection,
+            input.instruction,
+            input.relativePath,
+            input.language,
+            input.previousReplacement ?? '',
+            ...Object.values(input.context ?? {})
+          ].some((value) => stripHiddenPromptCharacters(value).removed)
         ) {
           throw new Error('Invalid editor selection or instruction')
         }

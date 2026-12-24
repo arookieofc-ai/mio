@@ -1,34 +1,12 @@
 // @protected-copy scope=file
-import { useEffect, useState } from 'react'
 import { ScanText } from 'lucide-react'
-import { toast } from 'sonner'
+import { SecuritySurface } from '@/components/ui/security-surface'
+import { useEditorContextConnection } from './use-editor-context-connection'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
-import { onRuntimeEnvironmentRevisionsPublished } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { subscribeRuntimeRpc } from '@/runtime/rpc/subscriptions/runtime-rpc-subscribe'
-import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
-import { resolveEditorHost } from '@/lib/editor/file-operations/editor-language-host'
-import {
-  EditorContextFrame,
-  type EditorContextPayload
-} from '../../../../../shared/rpc-contract/editor/editor-context'
-import {
-  currentSourceFile,
-  visibleEditor,
-  useEditorAgentViews,
-  type EditorAgentSource
-} from './editor-agent-source'
-import { captureEditorContext } from './editor-context-snapshot'
-
-type Pending = {
-  id: string
-  via: 'local-cli' | 'paired-cli'
-  data: EditorContextPayload
-  answer: (allow: boolean) => void
-}
+import type { EditorContextPayload } from '../../../../../shared/rpc-contract/editor/editor-context'
+import { useEditorAgentViews, type EditorAgentSource } from './editor-agent-source'
 
 export function EditorContextAccess({ viewId }: { viewId: string }) {
   const source = useEditorAgentViews((state) => state.views.get(viewId))
@@ -98,153 +76,17 @@ function EditorContextPreview({ data }: { data: EditorContextPayload }) {
 
 function ContextSwitch({ source }: { source: EditorAgentSource }) {
   const t = useTranslate()
-  const [enabled, setEnabled] = useState(false)
-  const [ready, setReady] = useState(false)
-  const [pending, setPending] = useState<Pending>()
-  const unavailable = t(
-    'editorAgent.unavailable',
-    'Context requests unavailable. Check the workspace host and other editors.'
-  )
-  const refused = t('editorAgent.refused', 'Context not shared. Check the selection and try again.')
-
-  useEffect(() => {
-    setPending(undefined)
-    setReady(false)
-    if (!enabled) {
-      return
-    }
-    const target = resolveEditorHost(source.getContext())
-    if (
-      !target ||
-      !currentSourceFile(source) ||
-      (target.kind === 'environment' ? target.environmentId : null) !== source.environmentId
-    ) {
-      toast.info(unavailable)
-      setEnabled(false)
-      return
-    }
-    const worktree = toRuntimeWorktreeSelector(source.worktreeId)
-    let active = true
-    let requested: string | undefined
-    let stream: { unsubscribe: () => void } | undefined
-    function stop() {
-      if (active) {
-        active = false
-        setReady(false)
-        setPending(undefined)
-        setEnabled(false)
-        stream?.unsubscribe()
-      }
-    }
-    const fail = () => {
-      if (active) {
-        toast.info(unavailable)
-        stop()
-      }
-    }
-    const unsubscribe = useAppStore.subscribe((state) => {
-      if (state.activeWorktreeId !== source.worktreeId || !currentSourceFile(source, state)) {
-        stop()
-      }
-    })
-    const unsubscribePairings = onRuntimeEnvironmentRevisionsPublished(() => {
-      if (source.environmentId && !currentSourceFile(source)) {
-        stop()
-      }
-    })
-    const visibility = new ResizeObserver(() => {
-      if (!visibleEditor(source)) {
-        stop()
-      }
-    })
-    visibility.observe(source.view.dom)
-    void subscribeRuntimeRpc(
-      target,
-      'editor.contextConnect',
-      { worktree, expectedRoot: source.root },
-      {
-        onClose: fail,
-        onError: fail,
-        onEvent(raw) {
-          if (!active) {
-            return
-          }
-          const frame = EditorContextFrame.safeParse(raw)
-          if (!frame.success) {
-            fail()
-            return
-          }
-          const event = frame.data
-          if (event.kind === 'ready') {
-            setReady(true)
-            return
-          }
-          if (event.kind === 'done') {
-            if (requested === event.id) {
-              requested = undefined
-            }
-            setPending((value) => (value?.id === event.id ? undefined : value))
-            return
-          }
-          requested = event.id
-          const data = captureEditorContext(source, event.scope)
-          const answer = (allow: boolean) => {
-            if (!active || requested !== event.id) {
-              return
-            }
-            requested = undefined
-            setPending(undefined)
-            const current = allow && data ? captureEditorContext(source, event.scope) : null
-            const share = current && JSON.stringify(current) === JSON.stringify(data) ? data : null
-            if (!data || (allow && !share)) {
-              toast.info(refused)
-            }
-            void callRuntimeRpc<{ accepted: boolean }>(
-              target,
-              'editor.contextAnswer',
-              { worktree, id: event.id, data: share },
-              { wake: false, expectedEnvironmentPairingRevision: source.registration?.revision }
-            )
-              .then((result) => {
-                if (share && !result.accepted) {
-                  toast.info(refused)
-                }
-              })
-              .catch(fail)
-          }
-          if (data) {
-            setPending({ id: event.id, via: event.via, data, answer })
-          } else {
-            answer(false)
-          }
-        }
-      }
-    )
-      .then((opened) => {
-        if (active) {
-          stream = opened
-        } else {
-          opened.unsubscribe()
-        }
-      })
-      .catch(fail)
-    return () => {
-      unsubscribe()
-      unsubscribePairings()
-      visibility.disconnect()
-      active = false
-      stream?.unsubscribe()
-    }
-  }, [enabled, source, unavailable, refused])
-
-  const label = ready
-    ? t('editorAgent.stop', 'Stop context requests')
-    : enabled
-      ? t('editorAgent.request', 'Connecting…')
-      : t('editorAgent.listen', 'Allow context requests')
+  const { ready, pending, enabled, setEnabled, sharing } = useEditorContextConnection(source)
+  const label = sharing
+    ? t('editorAgent.stopSharing', 'Stop sharing with MCP')
+    : ready
+      ? t('editorAgent.stop', 'Stop context requests')
+      : enabled
+        ? t('editorAgent.request', 'Connecting…')
+        : t('editorAgent.listen', 'Allow context requests')
   const description = t(
-    'editorAgent.consent',
-    'Approve each request before the agent can read any editor context.'
+    'editorAgent.review',
+    'Review the exact data before sharing it with an agent.'
   )
   return (
     <Popover
@@ -265,13 +107,12 @@ function ContextSwitch({ source }: { source: EditorAgentSource }) {
           aria-pressed={enabled}
           onClick={() => {
             if (!pending) {
-              setReady(false)
               setEnabled((value) => !value)
             }
           }}
         >
           <ScanText />
-          <span className="hidden @2xl/debug:inline">{label}</span>
+          <span className={sharing ? 'inline' : 'hidden @2xl/debug:inline'}>{label}</span>
         </Button>
       </PopoverTrigger>
       {pending && (
@@ -285,22 +126,43 @@ function ContextSwitch({ source }: { source: EditorAgentSource }) {
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
-          <div className="flex max-h-[min(85vh,var(--radix-popover-content-available-height,85vh))] flex-col gap-2 p-3">
-            <p className="text-sm font-medium">
-              {pending.via === 'local-cli'
-                ? t('editorAgent.local', 'Share with a CLI on this workspace host?')
-                : t('editorAgent.paired', 'Share with a CLI using this device pairing?')}
-            </p>
-            <EditorContextPreview key={pending.id} data={pending.data} />
-            <div className="flex justify-end gap-2">
-              <Button type="button" size="xs" variant="ghost" onClick={() => pending.answer(false)}>
-                {t('editorAgent.deny', 'Deny')}
-              </Button>
-              <Button type="button" size="xs" onClick={() => pending.answer(true)}>
-                {t('editorAgent.share', 'Share once')}
-              </Button>
+          <SecuritySurface>
+            <div className="flex max-h-[min(85vh,var(--radix-popover-content-available-height,85vh))] flex-col gap-2 bg-popover p-3 text-popover-foreground">
+              <p className="text-sm font-medium">
+                {pending.via === 'local-cli'
+                  ? t('editorAgent.local', 'Share with a CLI on this workspace host?')
+                  : t('editorAgent.paired', 'Share with a CLI using this device pairing?')}
+              </p>
+              <EditorContextPreview key={pending.id} data={pending.data} />
+              {pending.repeatable && (
+                <Button
+                  type="button"
+                  size="menu"
+                  variant="secondary"
+                  className="h-auto min-h-8 whitespace-normal"
+                  onClick={() => pending.answer(true, true)}
+                >
+                  {t(
+                    'editorAgent.repeat',
+                    'Share identical data with this MCP session for 5 minutes'
+                  )}
+                </Button>
+              )}
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => pending.answer(false)}
+                >
+                  {t('editorAgent.deny', 'Deny')}
+                </Button>
+                <Button type="button" size="xs" onClick={() => pending.answer(true)}>
+                  {t('editorAgent.share', 'Share once')}
+                </Button>
+              </div>
             </div>
-          </div>
+          </SecuritySurface>
         </PopoverContent>
       )}
     </Popover>

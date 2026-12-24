@@ -10,11 +10,12 @@ export async function requestEditorContext(
   { client }: HandlerContext,
   worktree: string,
   scope: EditorContextScope,
-  preflightRuntimeId?: string | null
+  preflightRuntimeId?: string | null,
+  mcpSession?: string
 ) {
   const response = await client.call<unknown>(
     'editor.context',
-    { worktree, scope },
+    { worktree, scope, mcpSession },
     { timeoutMs: EDITOR_CONTEXT_WAIT_MS + 10_000, preflightRuntimeId }
   )
   const data = EditorContextData.safeParse(response.result)
