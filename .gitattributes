@@ -29,6 +29,7 @@
 /src/main/__fixtures__/shell-wrapper-snapshots/*.txt linguist-generated=true text eol=lf
 # PTY transcripts must retain captured CR and CRLF bytes.
 /src/main/runtime/__fixtures__/*.txt -text
+/src/main/runtime/__fixtures__/cursor-2026-12-10-composer-*.txt -text whitespace=cr-at-eol
 /src/main/daemon/__fixtures__/pty-transcripts/*.txt -text
 /src/main/daemon/__fixtures__/git-bash-installed-dll-format-capacity.bin -text
 /src/renderer/src/components/terminal-pane/terminal-link-transcripts/*.txt -text whitespace=cr-at-eol
