@@ -56,7 +56,9 @@ function stepText(step: LookStep): string {
       // The words the chat's own row shows for this call.
       const label = nativeChatToolLineLabel(step.call, step.result)
       const target = withPlainMioCli(label.target)
-      return label.verb ? `${nativeChatToolRowVerb(label.verb)} ${target}` : target
+      return label.verb && !label.described
+        ? `${nativeChatToolRowVerb(label.verb)} ${target}`
+        : target || step.call.name
     }
   }
 }
