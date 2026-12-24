@@ -33,7 +33,10 @@ type MiodProfileStateStartup = {
 
 export async function createMiodProfileStateStartup(
   userDataPath: string,
-  desktopLauncher: boolean
+  {
+    desktopLauncher,
+    initializeHomeWorkspace
+  }: { desktopLauncher: boolean; initializeHomeWorkspace: boolean }
 ): Promise<MiodProfileStateStartup> {
   await migratePreviousProfileFiles(userDataPath)
   initMioProfilePaths()
@@ -52,6 +55,7 @@ export async function createMiodProfileStateStartup(
     profileId: profile.profile.id,
     runtime: 'miod',
     storageAuthority: 'runtime',
+    initializeHomeWorkspace,
     writerIdleStopMs: miodProfileWriterIdleStopMs()
   })
   const authority = {

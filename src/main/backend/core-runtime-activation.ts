@@ -108,7 +108,10 @@ export async function activateBackendRuntime(
   // Initialize sealing before Store load unseals protected settings.
   await timed('secret-store', () => host.prepareSecrets(runtimeUserDataPath))
   const { store: profileStore, authority: profileStateAuthority } = await timed('profile', () =>
-    createMiodProfileStateStartup(runtimeUserDataPath, desktopLauncherChannel)
+    createMiodProfileStateStartup(runtimeUserDataPath, {
+      desktopLauncher: desktopLauncherChannel,
+      initializeHomeWorkspace: host.localDesktop
+    })
   )
   profileShutdown.store = profileStore
   const { setNetworkProxySettingsSource } =
