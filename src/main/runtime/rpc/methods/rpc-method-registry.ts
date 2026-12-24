@@ -31,6 +31,7 @@ import { WSL_HOST_METHODS } from './host-management/wsl-hosts'
 import { WSL_MOVE_METHODS } from './host-management/wsl-move'
 import { SSH_METHODS } from './ssh/ssh'
 import { RUNTIME_ENVIRONMENTS_METHODS } from './runtime-environments/runtime-environments'
+import { PEER_REVERSE_RPC_METHODS } from './runtime-environments/peer-reverse-rpc-methods'
 import { PLUGIN_METHODS } from './plugins/plugins'
 import { PLUGIN_VIEW_METHODS } from './plugins/plugin-view'
 import { PLUGIN_DEV_EMIT_METHODS } from './plugins/plugin-dev-emit'
@@ -171,6 +172,7 @@ const SERVICE_RPC_METHODS = [
   ...JIRA_METHODS,
   ...SSH_METHODS,
   ...RUNTIME_ENVIRONMENTS_METHODS,
+  ...PEER_REVERSE_RPC_METHODS,
   ...MANAGED_SERVER_METHODS,
   ...RECIPE_VM_WAKE_METHODS,
   ...ENVIRONMENT_DOCTOR_METHODS,

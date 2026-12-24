@@ -200,6 +200,8 @@ export const AccountsSnapshotSchema = z
     // Older hosts omit managed OpenCode and Devin profiles.
     opencode: ManagedDataAccountsStateSchema.optional(),
     devin: ManagedDataAccountsStateSchema.optional(),
+    copilot: ManagedDataAccountsStateSchema.optional(),
+    grok: ManagedDataAccountsStateSchema.optional(),
     claude: z
       .object({
         accounts: z.array(ClaudeAccountSummarySchema),

@@ -1,16 +1,15 @@
 import {
-  getPreferredPairedRuntimeConnection,
+  isReversePeerRuntimeEnvironment,
   redactRuntimeEnvironment
 } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import {
   addEnvironmentFromPairingCode,
   listEnvironments,
   removeEnvironment,
-  resolveEnvironment
+  resolveEnvironment,
+  setEnvironmentAllowReversePeer
 } from '../../../../../shared/remote-runtime/host-store/runtime-environment-store'
-import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
-import { subscribeRemoteRuntimeTransport } from '../../../../../shared/remote-runtime/requests/remote-runtime-subscription-transport'
-import type { RemoteRuntimeTransportSubscription } from '../../../../../shared/remote-runtime/requests/remote-runtime-subscription-contract'
+import { handleRuntimeEnvironmentSubscribe } from './runtime-environment-subscription-open'
 import {
   RuntimeEnvironmentsAddFromPairingCodeParams,
   RuntimeEnvironmentsCallParams,
@@ -18,33 +17,30 @@ import {
   RuntimeEnvironmentsGetStatusParams,
   RuntimeEnvironmentsRepairFromPairingCodeParams,
   RuntimeEnvironmentsSelectorParams,
+  RuntimeEnvironmentsSetReverseAccessParams,
   RuntimeEnvironmentsSubscribeParams,
-  RuntimeEnvironmentsVerifyAndAddParams,
-  type RuntimeEnvironmentsSubscribeEvent
+  RuntimeEnvironmentsVerifyAndAddParams
 } from '../../../../../shared/rpc-contract/runtime-environments/runtime-environments-params'
 import {
   closeRemoteRuntimeRequestConnection,
   getRuntimeEnvironmentStatusSnapshots,
-  retryAllRemoteRuntimeSharedControlConnections
+  retryAllRemoteRuntimeSharedControlConnections,
+  syncReversePeerAccessState
 } from '../../../../ipc/runtime-environments/connections/runtime-environment-request-connections'
+import { reversePeerConnectionRegistry } from '../../full-duplex/reverse-peer-registry'
 import {
   clearRuntimeEnvironmentManualDisconnect,
-  isRuntimeEnvironmentManuallyDisconnected,
-  markRuntimeEnvironmentManuallyDisconnected,
-  runtimeEnvironmentManualDisconnectReason
+  markRuntimeEnvironmentManuallyDisconnected
 } from '../../../../ipc/runtime-environments/connectivity/runtime-environment-manual-disconnect'
-import { resolveRequestedWslHost } from '../../../../ipc/runtime-environments/requests/runtime-environment-requested-wsl-host'
 import { callRuntimeEnvironment } from '../../../../ipc/runtime-environments/requests/runtime-environment-transport-routing'
 import { getRuntimeEnvironmentStatus } from '../../../../ipc/runtime-environments/status/runtime-environment-status-probe'
 import { getProfileUserDataPath } from '../../../../mio-profiles/profile-storage-paths'
 import { defineMethod, defineStreamingMethod } from '../../core'
-import { bindStructuredAgentSessionStream } from '../structured-sessions/subscriptions/structured-agent-session-status-stream'
 import {
   repairRuntimeEnvironmentPairing,
   verifyAndAddRuntimeEnvironment
 } from './runtime-environment-pairing-service'
-
-const DEFAULT_SUBSCRIBE_TIMEOUT_MS = 15_000
+import { PEER_REVERSE_RPC_METHODS } from './peer-reverse-rpc-methods'
 
 export const RUNTIME_ENVIRONMENTS_METHODS = [
   defineMethod({
@@ -100,12 +96,26 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
       repairRuntimeEnvironmentPairing(getProfileUserDataPath(), { selector, pairingCode })
   }),
   defineMethod({
+    name: 'runtimeEnvironments.setReverseAccess',
+    permission: 'host-admin',
+    params: RuntimeEnvironmentsSetReverseAccessParams,
+    handler: async ({ selector, allowReversePeer }) => {
+      const userDataPath = getProfileUserDataPath()
+      const updated = await setEnvironmentAllowReversePeer(userDataPath, selector, allowReversePeer)
+      await syncReversePeerAccessState(userDataPath, updated.id, allowReversePeer)
+      return { environment: redactRuntimeEnvironment(updated) }
+    }
+  }),
+  defineMethod({
     name: 'runtimeEnvironments.remove',
     permission: 'host-admin',
     params: RuntimeEnvironmentsSelectorParams,
     handler: async ({ selector }) => {
       const userDataPath = getProfileUserDataPath()
       const existing = await resolveEnvironment(userDataPath, selector)
+      if (isReversePeerRuntimeEnvironment(existing)) {
+        reversePeerConnectionRegistry.unregisterEnvironment(existing.id)
+      }
       closeRemoteRuntimeRequestConnection(existing.id)
       clearRuntimeEnvironmentManualDisconnect(existing.id)
       const removed = await removeEnvironment(userDataPath, existing.id)
@@ -119,6 +129,12 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
     handler: async ({ selector }) => {
       const existing = await resolveEnvironment(getProfileUserDataPath(), selector)
       markRuntimeEnvironmentManuallyDisconnected(existing.id)
+      if (isReversePeerRuntimeEnvironment(existing)) {
+        reversePeerConnectionRegistry.unregisterEnvironment(
+          existing.id,
+          'Disconnected peer on this computer.'
+        )
+      }
       closeRemoteRuntimeRequestConnection(existing.id)
       return { disconnected: redactRuntimeEnvironment(existing) }
     }
@@ -183,114 +199,11 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
     name: 'runtimeEnvironments.subscribe',
     permission: 'host-admin',
     params: RuntimeEnvironmentsSubscribeParams,
-    handler: async (params, ctx, emit) => {
-      const userDataPath = getProfileUserDataPath()
-      const abortController = new AbortController()
-      let upstream: RemoteRuntimeTransportSubscription | null = null
-      let unregisterBinary: (() => void) | null = null
-      const cleanup = (): void => {
-        abortController.abort()
-        unregisterBinary?.()
-        unregisterBinary = null
-        upstream?.close()
-        upstream = null
-      }
-      const frame = ctx.requestId ? `:${ctx.requestId}` : ''
-      const stream = bindStructuredAgentSessionStream(
-        ctx,
-        `runtimeEnvironments.subscribe:${ctx.connectionId ?? 'local'}${frame}`,
-        cleanup
-      )
-      if (stream.isClosed()) {
-        cleanup()
-        return
-      }
-      const emitEvent = (event: RuntimeEnvironmentsSubscribeEvent): void => {
-        if (!stream.isClosed()) {
-          emit(event)
-        }
-      }
-      try {
-        const { environment, failure: revisionFailure } = await resolveRequestedWslHost(
-          userDataPath,
-          params.selector,
-          params.method,
-          params,
-          abortController.signal
-        )
-        if (stream.isClosed()) {
-          return
-        }
-        if (revisionFailure) {
-          emitEvent({
-            kind: 'response',
-            response: revisionFailure
-          } satisfies RuntimeEnvironmentsSubscribeEvent)
-          emitEvent({ kind: 'close' } satisfies RuntimeEnvironmentsSubscribeEvent)
-          stream.close()
-          return
-        }
-        if (isRuntimeEnvironmentManuallyDisconnected(environment.id)) {
-          emitEvent({
-            kind: 'error',
-            error: {
-              code: 'runtime_manually_disconnected',
-              message: runtimeEnvironmentManualDisconnectReason(environment.id)
-            }
-          } satisfies RuntimeEnvironmentsSubscribeEvent)
-          emitEvent({ kind: 'close' } satisfies RuntimeEnvironmentsSubscribeEvent)
-          stream.close()
-          return
-        }
-
-        const connection = getPreferredPairedRuntimeConnection(environment)
-        const opened = await subscribeRemoteRuntimeTransport(
-          connection,
-          params.method,
-          params.params,
-          params.timeoutMs ?? DEFAULT_SUBSCRIBE_TIMEOUT_MS,
-          {
-            onResponse: (response) => emitEvent({ kind: 'response', response }),
-            onBinary: (bytes) => {
-              if (stream.isClosed()) {
-                return
-              }
-              if (ctx.sendBinary) {
-                ctx.sendBinary(bytes)
-              } else {
-                emitEvent({ kind: 'binary', base64: Buffer.from(bytes).toString('base64') })
-              }
-            },
-            onError: (error) =>
-              emitEvent({
-                kind: 'error',
-                error: { code: error.code, message: error.message }
-              }),
-            onClose: () => {
-              emitEvent({ kind: 'close' })
-              stream.close()
-            }
-          },
-          {
-            signal: abortController.signal,
-            clientCapabilities: ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES,
-            idlePassive: params.background
-          }
-        )
-        if (stream.isClosed()) {
-          opened.close()
-          return
-        }
-        upstream = opened
-        unregisterBinary =
-          ctx.registerBinaryMessageHandler?.((bytes) => {
-            opened.sendBinary(bytes)
-          }) ?? null
-        emitEvent({ kind: 'ready' })
-      } catch (error) {
-        cleanup()
-        throw error
-      }
-    }
+    handler: handleRuntimeEnvironmentSubscribe
   })
+] as const
+
+export const RUNTIME_ENV_METHODS = [
+  ...RUNTIME_ENVIRONMENTS_METHODS,
+  ...PEER_REVERSE_RPC_METHODS
 ] as const

@@ -221,6 +221,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     // The paired client whose terminal asked; revoking it revokes the offer and whoever paired with it.
     createdByDeviceId?: string
     restoresNetworkExposure?: true
+    bidirectional?: boolean
   }):
     | PairingOfferUnavailable
     | {
@@ -260,10 +261,12 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     try {
       const reach = args.reach ?? 'network'
       const grants = args.grants ?? []
+      const bidirectional = scope === 'runtime' && args.bidirectional === true
       const options = {
         offerTtlMs: args.offerTtlMs,
         createdByDeviceId: args.createdByDeviceId,
-        restoresNetworkExposure: args.restoresNetworkExposure
+        restoresNetworkExposure: args.restoresNetworkExposure,
+        ...(bidirectional ? { bidirectional: true as const } : {})
       }
       device = args.rotate
         ? this.deviceRegistry.rotatePendingDevice(deviceName, scope, reach, grants, options)
@@ -280,6 +283,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
       publicKeyB64,
       pairedDeviceId: device.deviceId,
       scope,
+      ...(device.bidirectional ? { bidirectional: true } : {}),
       // Runtime clients pin host identity; mobile does not need these extra QR bytes.
       ...(hostDescriptor && scope === 'runtime' ? { hostDescriptor } : {})
     })

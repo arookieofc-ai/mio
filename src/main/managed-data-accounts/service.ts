@@ -1,9 +1,12 @@
 import { lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
-import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import type {
-  ManagedDataAccountProvider,
-  ManagedDataAccountsState
+import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import {
+  isNativeCliAccountProvider,
+  nativeCliHome,
+  type NativeCliAccountProvider,
+  type ManagedDataAccountProvider,
+  type ManagedDataAccountsState
 } from '../../shared/agent-accounts/managed-account-types'
 import {
   OpenCodeProviderSaveParams,
@@ -28,9 +31,7 @@ import { withFileTransactionLock } from '../filesystem/file-transaction-lock'
 import { ManagedDataAccountProfileRemoval } from './profile-removal'
 import {
   ManagedDataAccountStateFile,
-  registerManagedDataAccount,
-  managedDataAccountsStateSchema,
-  type PrepareAccount
+  managedDataAccountsStateSchema
 } from './managed-data-account-state-file'
 import {
   ManagedDataAccountInlineAuthBaselines,
@@ -55,7 +56,9 @@ export class ManagedDataAccountService {
     this.stateFile = new ManagedDataAccountStateFile(
       root,
       (path) => this.assertOwned(path),
-      (path) => readFileSync(path, 'utf8')
+      (path) => readFileSync(path, 'utf8'),
+      () => this.notifyChanged(),
+      this.legacySessions
     )
     this.profileRemoval = new ManagedDataAccountProfileRemoval(
       root,
@@ -77,11 +80,7 @@ export class ManagedDataAccountService {
   }
 
   list(provider: ManagedDataAccountProvider): ManagedDataAccountsState {
-    const state = this.stateFile.read(provider)
-    if (provider === 'opencode') {
-      this.legacySessions.apply(state.accounts)
-    }
-    return state
+    return this.stateFile.read(provider)
   }
 
   add(
@@ -89,11 +88,18 @@ export class ManagedDataAccountService {
     sourceDataHome: string,
     label: string
   ): Promise<ManagedDataAccountsState> {
+    if (isNativeCliAccountProvider(provider)) {
+      throw new Error('Use the native CLI to sign in to this account.')
+    }
     return this.mutate(() =>
-      this.register(provider, label, (directory) =>
+      this.stateFile.register(provider, label, (directory) =>
         captureDataAccountCredentials(provider, sourceDataHome, join(directory, 'data'))
       )
     )
+  }
+
+  saveNativeLogin(provider: NativeCliAccountProvider, home: string, signal: AbortSignal) {
+    return this.mutate(() => this.stateFile.saveNativeLogin(provider, home, signal))
   }
 
   importMagpieAccount(input: MagpieDataAccount, renew = false): Promise<'imported' | 'skipped'> {
@@ -107,10 +113,10 @@ export class ManagedDataAccountService {
         const { directory } = this.stateFile.requireAccount(input.provider, existing.id, state)
         await renewMagpieAccount(directory, input)
         delete existing.needsSignIn
-        this.persist(input.provider, state)
+        this.stateFile.persist(input.provider, state)
         return 'imported'
       }
-      await this.register(input.provider, input.label, prepareMagpieAccount(input), true)
+      await this.stateFile.register(input.provider, input.label, prepareMagpieAccount(input), true)
       return 'imported'
     })
   }
@@ -132,7 +138,7 @@ export class ManagedDataAccountService {
     const settings = OpenCodeProviderSaveParams.parse(input)
     if ('label' in settings) {
       return this.mutate(() =>
-        this.register(
+        this.stateFile.register(
           'opencode',
           settings.label,
           async (directory, id) => {
@@ -156,23 +162,6 @@ export class ManagedDataAccountService {
     })
   }
 
-  private register(
-    provider: ManagedDataAccountProvider,
-    label: string,
-    prepare: PrepareAccount,
-    preserveSelection = false
-  ): Promise<ManagedDataAccountsState> {
-    return registerManagedDataAccount({
-      providerRoot: join(this.root, provider),
-      label,
-      preserveSelection,
-      prepare,
-      assertOwned: (path) => this.assertOwned(path),
-      read: () => this.list(provider),
-      publish: (state) => this.persist(provider, state)
-    })
-  }
-
   select(
     provider: ManagedDataAccountProvider,
     accountId: string | null
@@ -184,10 +173,16 @@ export class ManagedDataAccountService {
       if (selected?.account.needsSignIn) {
         throw new Error('Sign in again before selecting this account.')
       }
+      if (selected && isNativeCliAccountProvider(provider)) {
+        this.stateFile.assertCliHome(provider, join(selected.directory, 'home'))
+      }
       if (provider === 'opencode' && selected?.account.openCodeProvider) {
         await readOpenCodeProvider(selected.directory, selected.account.id)
       }
-      return this.persist(provider, { ...state, activeAccountId: selected?.account.id ?? null })
+      return this.stateFile.persist(provider, {
+        ...state,
+        activeAccountId: selected?.account.id ?? null
+      })
     })
   }
 
@@ -212,6 +207,14 @@ export class ManagedDataAccountService {
       return {}
     }
     return this.environmentForAccount(provider, state.activeAccountId, state)
+  }
+
+  activeCliHome(provider: NativeCliAccountProvider): string | undefined {
+    return this.stateFile.activeCliHome(provider)
+  }
+
+  isManagedCliHome(provider: NativeCliAccountProvider, home: string): boolean {
+    return this.stateFile.isManagedCliHome(provider, home)
   }
 
   transcriptEnvironments(provider: ManagedDataAccountProvider): Record<string, string>[] {
@@ -254,6 +257,9 @@ export class ManagedDataAccountService {
   ): Promise<Record<string, string>> {
     const { directory, account } = this.stateFile.requireAccount(provider, accountId, state)
     const environment = accountDataEnvironment(provider, directory)
+    if (isNativeCliAccountProvider(provider)) {
+      this.stateFile.assertCliHome(provider, environment[nativeCliHome[provider]])
+    }
     if (provider === 'opencode' && account.openCodeProvider) {
       await readOpenCodeProvider(directory, account.id)
       environment.OPENCODE_CONFIG = openCodeProviderPath(directory)
@@ -266,15 +272,6 @@ export class ManagedDataAccountService {
     return () => this.listeners.delete(listener)
   }
 
-  private persist(
-    provider: ManagedDataAccountProvider,
-    state: ManagedDataAccountsState
-  ): ManagedDataAccountsState {
-    const checked = this.stateFile.write(provider, state)
-    this.notifyChanged()
-    return checked
-  }
-
   private notifyChanged(): void {
     for (const listener of this.listeners) {
       try {
@@ -285,14 +282,16 @@ export class ManagedDataAccountService {
     }
   }
 
-  private assertOwned(path: string): void {
+  private assertOwned(path: string) {
+    const stats = lstatSync(path)
     if (
       lstatSync(this.root).isSymbolicLink() ||
-      lstatSync(path).isSymbolicLink() ||
+      stats.isSymbolicLink() ||
       !realpathSync(path).startsWith(realpathSync(this.root) + sep)
     ) {
       throw new Error('Managed account path is outside Mio account storage.')
     }
+    return stats
   }
 
   private mutate<T>(operation: () => Promise<T>): Promise<T> {
@@ -302,6 +301,10 @@ export class ManagedDataAccountService {
     this.pending = next.catch(() => {})
     return next
   }
+}
+
+export function activeNativeCliHome(provider: NativeCliAccountProvider): string | undefined {
+  return hasAppEnvironment() ? getManagedDataAccountService().activeCliHome(provider) : undefined
 }
 
 let instance: { root: string; service: ManagedDataAccountService } | undefined

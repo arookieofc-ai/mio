@@ -3,7 +3,7 @@ import type { BackendCoreHost } from './core-runtime'
 import type { MiodHandle } from '../miod/serve-startup/miod-start-contract'
 import type { BackendCoreProfileShutdown } from './core-profile-shutdown'
 import { prepareBackendDaemon } from './core-daemon-startup'
-import { startRuntimeSettingsFile } from './settings-file-runtime-activation'
+import { prepareBackendProfile } from './core-profile-startup'
 import { prepareWorktreeRemovalsForStore } from '../workspaces/removal/worktree-removal-records-load'
 import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-lifetime'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
@@ -64,8 +64,6 @@ export async function activateBackendRuntime(
   const { ServeReadinessPublisher } = await import('../server/serve-readiness')
   const { servePublishMode } = await import('../server/serve-pairing-readiness')
   const { buildMiodServeReadiness } = await import('../miod/serve-startup/miod-serve-readiness')
-  const { createMiodProfileStateStartup } =
-    await import('../miod/profile-state/miod-profile-state-startup')
   const { daemonOwnsFreshPersistentPtys, getDaemonProvider } =
     await import('../daemon/providers/lifecycle/daemon-provider-state')
   const { resolveDaemonSessionScrollbackRows } =
@@ -108,16 +106,12 @@ export async function activateBackendRuntime(
   await applyMiodSessionScannerIdleTimeout()
   // Initialize sealing before Store load unseals protected settings.
   await timed('secret-store', () => host.prepareSecrets(runtimeUserDataPath))
-  const { store: profileStore, authority: profileStateAuthority } = await timed('profile', () =>
-    createMiodProfileStateStartup(runtimeUserDataPath, {
-      desktopLauncher: desktopLauncherChannel,
-      initializeHomeWorkspace: host.localDesktop
-    })
+  const { store: profileStore, authority: profileStateAuthority } = await prepareBackendProfile(
+    runtimeUserDataPath,
+    { desktopLauncher: desktopLauncherChannel, initializeHomeWorkspace: host.localDesktop },
+    profileShutdown,
+    timed
   )
-  profileShutdown.store = profileStore
-  profileShutdown.settingsFileStore = profileStore
-  // Apply settings.json before any window or client reads settings; a failure never blocks launch.
-  await timed('settings-file', () => startRuntimeSettingsFile(profileStore, runtimeUserDataPath))
   const { setNetworkProxySettingsSource } =
     await import('../browser/network/execution-routes/browser-network-proxy-settings-source')
   setNetworkProxySettingsSource(() => profileStore.getSettings())
@@ -227,7 +221,7 @@ export async function activateBackendRuntime(
   const { bindFirstCliLaunch } =
     await import('../agent-hooks/installation/first-cli-launch-hook-notice')
   bindFirstCliLaunch({ store: profileStore, sendToPty: runtime.sendAgentHookNotice })
-  const relay = await attachMiodRuntimeServices({
+  const { relay, account } = await attachMiodRuntimeServices({
     runtime,
     store: profileStore,
     registerCleanup,
@@ -296,12 +290,17 @@ export async function activateBackendRuntime(
   registerCleanup(() => rpc.stop())
   await timed('rpc', () => rpc.start())
   void scheduleRebootRecovery(runtime, profileStore, agentHookServer, getDaemonProvider())
+  const { activateReversePeerHost } =
+    await import('../ipc/runtime-environments/full-duplex/reverse-peer-connection-lifecycle')
+  activateReversePeerHost({ rpc, runtime, userDataPath: runtimeUserDataPath, registerCleanup })
   let localDesktopDeviceId: string | null = null
   if (desktopLauncherChannel) {
     const { installMiodDesktopMobilePairing } =
       await import('../miod/host-runtime/miod-desktop-mobile-pairing')
     registerCleanup(
       installMiodDesktopMobilePairing(rpc, {
+        relay,
+        account,
         getLocalDesktopDeviceId: () => localDesktopDeviceId
       })
     )

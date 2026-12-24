@@ -20,7 +20,7 @@ type RuntimeAddServerDialogProps = {
   onAccessLinkChange: (value: string) => void
   onClose: () => void
   onCloseAutoFocus: (event: Event) => void
-  onSubmit: (allowLoopback: boolean) => void
+  onSubmit: (allowLoopback: boolean, allowReversePeer: boolean) => void
 }
 
 export function RuntimeAddServerDialog({

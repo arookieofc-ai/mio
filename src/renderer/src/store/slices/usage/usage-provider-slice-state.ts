@@ -42,6 +42,10 @@ export function createUsagePatch<T extends UsageProviderTypes<string, string, Us
   ) as Partial<AppState>
 }
 
+export function emptyUsageReport() {
+  return { summary: null, daily: [], modelBreakdown: [], projectBreakdown: [], recentSessions: [] }
+}
+
 export function createInitialUsageData<T extends UsageProviderTypes<string, string, UsageSnapshot>>(
   scope: T['scope'],
   range: T['range']
@@ -51,11 +55,7 @@ export function createInitialUsageData<T extends UsageProviderTypes<string, stri
     scope,
     range,
     scanState: null,
-    summary: null,
-    daily: [],
-    modelBreakdown: [],
-    projectBreakdown: [],
-    recentSessions: []
+    ...emptyUsageReport()
   }
 }
 

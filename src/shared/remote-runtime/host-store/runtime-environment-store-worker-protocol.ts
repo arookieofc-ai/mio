@@ -7,6 +7,7 @@ import type * as core3 from './runtime-environment-wsl-host-operations'
 import type * as core4 from './runtime-environment-resume-pairing-operations'
 import type * as core5 from './runtime-environment-store-records'
 import type * as core6 from './wsl-host-deployment-store'
+import type * as core7 from './runtime-environment-reverse-peer-operations'
 
 export type EnvironmentStoreOperations = {
   listEnvironments: typeof core0.listEnvironments
@@ -38,6 +39,8 @@ export type EnvironmentStoreOperations = {
   refreshEnvironmentFromResumePairingCode: typeof core4.refreshEnvironmentFromResumePairingCode
   readEnvironmentStoreRecords: typeof core5.readEnvironmentStoreRecords
   readWslHostDeployments: typeof core6.readWslHostDeployments
+  setEnvironmentAllowReversePeer: typeof core7.setEnvironmentAllowReversePeer
+  upsertReversePeerEnvironment: typeof core7.upsertReversePeerEnvironment
 }
 
 export type EnvironmentStoreCommand = {

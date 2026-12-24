@@ -82,6 +82,7 @@ export function createPairingOfferSchema(now: () => number = () => Date.now()) {
       publicKeyB64: z.string().min(1).max(PAIRING_PUBLIC_KEY_MAX_CHARACTERS),
       pairedDeviceId: z.string().min(1).max(128).optional(),
       scope: PairingScopeSchema.optional(),
+      bidirectional: z.boolean().optional(),
       relay: relaySchema.optional(),
       // Why catch: a descriptor this build cannot read is dropped, never a reason to refuse pairing.
       hostDescriptor: RuntimeHostDescriptorSchema.optional().catch(undefined)
@@ -93,6 +94,13 @@ export function createPairingOfferSchema(now: () => number = () => Date.now()) {
           code: 'custom',
           path: ['relay'],
           message: 'Relay is invalid for runtime scope'
+        })
+      }
+      if (offer.bidirectional && offer.scope === 'mobile') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['bidirectional'],
+          message: 'Bidirectional pairing is invalid for mobile scope'
         })
       }
       if (offer.relay && !isCanonicalBase64Key(offer.publicKeyB64)) {

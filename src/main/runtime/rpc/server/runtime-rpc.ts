@@ -1,5 +1,7 @@
 // Why: the single security boundary for the bundled CLI — auth-token enforcement, metadata publication, transport orchestration.
 import { RuntimeRpcMobilePairing } from './runtime-rpc-mobile-pairing'
+import type { RpcDispatcher } from '../dispatcher'
+import { reversePeerConnectionRegistry } from '../full-duplex/reverse-peer-registry'
 import { publishHostDescriptor } from '../../hosts/platform-probe/host-descriptor'
 import type { MioRuntimeRpcServerOptions } from './runtime-rpc-pairing-types'
 import {
@@ -16,6 +18,11 @@ export type RuntimeRpcClientActivity = {
 export class MioRuntimeRpcServer extends RuntimeRpcMobilePairing {
   constructor(options: MioRuntimeRpcServerOptions) {
     super(options)
+  }
+
+  /** Exposes this server's local RPC dispatcher so full-duplex outbound connections can serve reverse peer RPCs. */
+  getDispatcher(): RpcDispatcher {
+    return this.dispatcher
   }
 
   /** Why: test-only seam — runs one ownership check instead of waiting out the poll interval. */
@@ -62,6 +69,7 @@ export class MioRuntimeRpcServer extends RuntimeRpcMobilePairing {
     }
     this.mobileSocketWiring?.dispose()
     this.mobileSocketWiring = null
+    reversePeerConnectionRegistry.clear()
     this.detachPairedServerRows?.()
     this.detachPairedServerRows = null
     this.detachRelayHostsChanges?.()

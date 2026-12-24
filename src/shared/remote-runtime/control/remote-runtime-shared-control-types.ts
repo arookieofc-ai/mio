@@ -142,4 +142,12 @@ export type RemoteRuntimeSharedControlConnectionOptions = {
   appHeartbeat?: SharedControlAppHeartbeatOptions
   /** Null uses normal retry; a promise owns token recovery and decides whether this connection retries. */
   onAuthenticationRejected?: () => Promise<'retry' | 'stop' | null> | null
+  /** Full-duplex reverse peer frames sent by the server over this control socket. */
+  onReverseText?: (frame: Record<string, unknown>) => void
+  /** Full-duplex multiplexed binary frames sent by the server over this control socket. */
+  onReverseBinary?: (bytes: Uint8Array<ArrayBufferLike>) => void
+  /** Called whenever the underlying socket closes or resets. */
+  onSocketReset?: () => void
+  /** When true, keep the standing control connection alive and reconnecting even without local subscriptions. */
+  keepAliveStanding?: () => boolean
 }

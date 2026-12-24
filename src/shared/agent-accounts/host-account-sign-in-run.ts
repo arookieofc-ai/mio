@@ -1,7 +1,6 @@
 import {
   HOST_ACCOUNT_SIGN_IN_OWNER_SILENCE_MS,
   HOST_ACCOUNT_SIGN_IN_SETTLED_PHASES,
-  type HostAccountSignInProvider,
   type HostAccountSignInStatus
 } from './host-account-sign-in-types'
 
@@ -15,13 +14,15 @@ const RETRY_DELAY_MS = 2_000
 const MAX_RETRY_DELAY_MS = 15_000
 
 /** What the run reads of a status; each client decodes the account lists its own way. */
-type FlowStatus = Omit<HostAccountSignInStatus, 'claude' | 'codex'>
+type FlowStatus = Pick<HostAccountSignInStatus, 'phase' | 'flowId' | 'revision' | 'errorCode'> & {
+  provider: string
+}
 
 /** How one client reaches the host's accounts.hostSignIn* methods, and words what it shows. */
 export type HostAccountSignInTransport<TStatus extends FlowStatus = HostAccountSignInStatus> = {
-  start: (params: { provider: HostAccountSignInProvider; accountId?: string }) => Promise<TStatus>
+  start: (params: { provider: TStatus['provider']; accountId?: string }) => Promise<TStatus>
   wait: (params: { flowId: string; afterRevision: number }, timeoutMs: number) => Promise<TStatus>
-  submitCode: (params: { flowId: string; code: string }) => Promise<TStatus>
+  submitCode?: (params: { flowId: string; code: string }) => Promise<TStatus>
   cancel: (params: { flowId: string }) => Promise<TStatus>
   /** A timeout or dropped connection, worth asking again; a refusal is final. */
   isLostAnswer: (error: unknown) => boolean
@@ -68,7 +69,7 @@ export class HostAccountSignInRun<TStatus extends FlowStatus = HostAccountSignIn
   private lostInARow = 0
 
   constructor(
-    readonly provider: HostAccountSignInProvider,
+    readonly provider: TStatus['provider'],
     /** The saved account to re-authenticate; undefined adds a new one. */
     readonly accountId: string | undefined,
     private readonly transport: HostAccountSignInTransport<TStatus>,
@@ -101,7 +102,7 @@ export class HostAccountSignInRun<TStatus extends FlowStatus = HostAccountSignIn
 
   async submitCode(code: string): Promise<void> {
     const flowId = this.status?.flowId
-    if (!flowId || this.cancelRequested) {
+    if (!flowId || this.cancelRequested || !this.transport.submitCode) {
       throw new Error('This sign-in is no longer active in this client.')
     }
     this.advance(await this.transport.submitCode({ flowId, code }))

@@ -122,7 +122,12 @@ export type RuntimeApi = {
       name: string
       pairingCode: string
       allowLoopback?: boolean
+      allowReversePeer?: boolean
     }) => Promise<VerifyAndAddRuntimeEnvironmentResult>
+    setReverseAccess?: (args: {
+      selector: string
+      allowReversePeer: boolean
+    }) => Promise<{ environment: PublicKnownRuntimeEnvironment }>
     /** Replaces a revoked pairing in place; refuses a link for a different server. */
     repairFromPairingCode: (args: {
       selector: string

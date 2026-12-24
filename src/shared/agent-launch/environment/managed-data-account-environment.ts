@@ -1,3 +1,5 @@
+import { isNativeCliAccountProvider } from '../../agent-accounts/managed-account-types'
+import { restoreNativeCliHome } from './native-cli-account-environment'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
@@ -39,6 +41,10 @@ export function restoreManagedDataAccountEnvironment(
   resolveInlineAuth?: (reference: string) => string | undefined
 ): void {
   const provider = environment.MIO_DATA_ACCOUNT_PROVIDER
+  if (provider && isNativeCliAccountProvider(provider)) {
+    restoreNativeCliHome(environment, provider, restoreOriginal)
+    return
+  }
   const dataHome = environment.MIO_DATA_ACCOUNT_DATA_HOME
   const configMarker = environment.MIO_DATA_ACCOUNT_CONFIG
   delete environment.MIO_DATA_ACCOUNT_CONFIG

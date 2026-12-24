@@ -240,7 +240,10 @@ export class MobileSocketWiring {
             set clientCapabilities(next: readonly RuntimeCapability[]) {
               channel.capabilitySource.replace(next)
             },
-            transport: metadata
+            transport: metadata,
+            sendText: (plaintext: string, method?: string) => channel.sendText(plaintext, method),
+            sendBinary: (bytes, options) =>
+              channel.sendBinary(bytes, 'peer.reverse.binary', options)
           }
           this.authenticatedSockets.set(ws, socket)
           transport.setClientId(ws, device.deviceId)

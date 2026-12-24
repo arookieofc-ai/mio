@@ -32,7 +32,7 @@ type RuntimeHostAccessFormProps = {
   onNameChange: (value: string) => void
   onAccessLinkChange: (value: string) => void
   onCancel: () => void
-  onSubmit: (allowLoopback: boolean) => void
+  onSubmit: (allowLoopback: boolean, allowReversePeer: boolean) => void
 }
 
 export function RuntimeHostAccessForm({
@@ -48,7 +48,9 @@ export function RuntimeHostAccessForm({
 }: RuntimeHostAccessFormProps): React.JSX.Element {
   const t = useTranslate()
   const [allowLoopback, setAllowLoopback] = useState(false)
+  const [allowReversePeer, setAllowReversePeer] = useState(true)
   const parsed = useMemo(() => parseHostAccessLink(accessLink), [accessLink])
+  const offerSupportsBidirectional = parsed.ok && parsed.value.pairing.bidirectional === true
   const tunnelOverrideEnabled =
     allowLoopback && parsed.ok && parsed.value.endpointKind === 'loopback'
   const loopbackBlocked =
@@ -70,7 +72,7 @@ export function RuntimeHostAccessForm({
       onSubmit={(event) => {
         event.preventDefault()
         if (canSubmit) {
-          onSubmit(tunnelOverrideEnabled)
+          onSubmit(tunnelOverrideEnabled, offerSupportsBidirectional && allowReversePeer)
         }
       }}
     >
@@ -86,6 +88,7 @@ export function RuntimeHostAccessForm({
           disabled={busy}
           onChange={(event) => {
             setAllowLoopback(false)
+            setAllowReversePeer(true)
             onAccessLinkChange(event.target.value)
           }}
           placeholder={t(
@@ -171,6 +174,32 @@ export function RuntimeHostAccessForm({
               {t(
                 'auto.components.settings.RuntimeHostAccessForm.sshTunnelHelp',
                 'Keep the tunnel active while using this connection.'
+              )}
+            </span>
+          </span>
+        </label>
+      ) : null}
+
+      {offerSupportsBidirectional ? (
+        <label className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/20 p-3 text-sm">
+          <Checkbox
+            id="runtime-server-allow-reverse-peer"
+            className="mt-0.5"
+            checked={allowReversePeer}
+            disabled={busy}
+            onCheckedChange={(checked) => setAllowReversePeer(checked === true)}
+          />
+          <span className="space-y-0.5">
+            <span className="block font-medium">
+              {t(
+                'auto.components.settings.RuntimeHostAccessForm.allowReversePeerLabel',
+                'Allow this server to access this computer too'
+              )}
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              {t(
+                'auto.components.settings.RuntimeHostAccessForm.allowReversePeerHelp',
+                'Both computers can operate each other over this single encrypted connection. You can turn this off anytime.'
               )}
             </span>
           </span>

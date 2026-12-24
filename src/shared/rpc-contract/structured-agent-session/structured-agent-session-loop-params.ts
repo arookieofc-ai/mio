@@ -25,6 +25,9 @@ export const AgentSessionLoopParams = lazyZodSchema(() =>
               .max(AGENT_SESSION_LOOP_MAX_INTERVAL_MS)
           })
           .strict(),
+        z
+          .object({ action: z.literal('edit'), loopId: LoopId, prompt: z.string().trim().min(1) })
+          .strict(),
         z.object({ action: z.literal('pause'), loopId: LoopId.optional() }).strict(),
         z.object({ action: z.literal('resume'), loopId: LoopId.optional() }).strict(),
         z.object({ action: z.literal('stop'), loopId: LoopId.optional() }).strict()

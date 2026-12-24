@@ -1,0 +1,125 @@
+name: Codex Niubash
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/codex-niubash.yml'
+      - '.github/actions/restore-codex-niubash/**'
+      - 'config/scripts/miod-distribution/prebuilds/codex-niubash/**'
+      - 'config/scripts/miod-distribution/prebuilds/update-codex-niubash.mjs'
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: codex-niubash-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  MIO_BACKGROUND_LAUNCH: '1'
+  UPDATER: config/scripts/miod-distribution/prebuilds/update-codex-niubash.mjs
+  RECIPE: config/scripts/miod-distribution/prebuilds/codex-niubash/package.mjs
+
+jobs:
+  verify:
+    if: >-
+      github.repository_id == '1485719618' &&
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+    runs-on: windows-latest
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.update.outputs.version }}
+      recipe: ${{ steps.update.outputs.recipe }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        if: github.event_name != 'pull_request'
+        with:
+          node-version: '24'
+      - name: Check for a new stable Codex release
+        id: update
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node "$UPDATER")
+          if [[ -z "$version" ]]; then
+            echo "Codex Niubash is up to date."
+            exit 0
+          fi
+          branch="automation/codex-niubash-$version"
+          existing=$(gh pr list --base main --head "$branch" --state open --json isCrossRepository,url --jq '.[] | select(.isCrossRepository == false) | .url')
+          if [[ -n "$existing" ]]; then
+            echo "Already proposed in $existing"
+            exit 0
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "recipe=$(sha256sum "$RECIPE" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@1.99.1
+        if: github.event_name == 'pull_request' || steps.update.outputs.version != ''
+      - uses: ./.github/actions/install-node-dependencies
+        if: github.event_name == 'pull_request' || steps.update.outputs.version != ''
+        with:
+          node-version: '24'
+      - uses: ./.github/actions/restore-codex-niubash
+        if: github.event_name == 'pull_request' || steps.update.outputs.version != ''
+      - name: Validate the Windows runtime archive
+        if: github.event_name == 'pull_request' || steps.update.outputs.version != ''
+        shell: bash
+        run: |
+          node "$RECIPE" pack
+          node "$RECIPE" unpack
+          node "$RECIPE" verify
+
+  propose:
+    needs: verify
+    if: github.event_name != 'pull_request' && needs.verify.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Propose only the verified recipe
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          EXPECTED: ${{ needs.verify.outputs.recipe }}
+        run: |
+          set -euo pipefail
+          version=$(node "$UPDATER")
+          test "$version" = "$VERSION"
+          echo "$EXPECTED  $RECIPE" | sha256sum --check
+          branch="automation/codex-niubash-$version"
+          title="chore(build): update Codex Niubash to $version"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$RECIPE"
+          git commit -m "$title"
+          if git ls-remote --exit-code --heads origin "refs/heads/$branch"; then
+            git fetch --depth=1 origin "refs/heads/$branch"
+            git diff --exit-code HEAD FETCH_HEAD
+          else
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          gh pr create --base main --head "$branch" --title "$title" --body "## ELI5
+          Update the Windows Niubash runtime to [Codex $version](https://github.com/openai/codex/releases/tag/rust-v$version).
+
+          ## Testing
+          [Windows build and archive verification]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) passed for this recipe.
+
+          ## Performance
+          Only the packaged Codex version changes. The update check runs in Actions."

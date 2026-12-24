@@ -26,14 +26,26 @@ import {
 import { PAIRING_ENDPOINT_MAX_CHARACTERS } from '../../../shared/remote-runtime/pairing/mobile-pairing-protocol-limits'
 
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import type { MioAccountService } from '../../mio-profiles/mio-account-service'
+import type { MiodRelay } from '../miod-relay'
+import {
+  accountActions,
+  handleDesktopAccountAction,
+  forwardDesktopAccountEvents,
+  type DesktopAccountEvent
+} from './miod-desktop-account'
 
 export type DesktopMobilePairingOptions = {
   getLocalDesktopDeviceId?: () => string | null
+  account?: MioAccountService
+  relay?: MiodRelay
 }
 
 const requestSchema = lazyZodSchema(() => {
   const address = z.string().min(1).max(PAIRING_ENDPOINT_MAX_CHARACTERS).optional()
   return z.discriminatedUnion('action', [
+    z.strictObject({ action: z.literal('relay-status') }),
+    z.strictObject({ action: z.enum(accountActions) }),
     z.strictObject({ action: z.literal('interfaces') }),
     z.strictObject({
       action: z.literal('pair'),
@@ -47,7 +59,8 @@ const requestSchema = lazyZodSchema(() => {
       action: z.literal('runtime-pair'),
       address: z.string().max(PAIRING_ENDPOINT_MAX_CHARACTERS).optional(),
       rotate: z.boolean().optional(),
-      reach: z.enum(['this-computer', 'network']).optional()
+      reach: z.enum(['this-computer', 'network']).optional(),
+      bidirectional: z.boolean().optional()
     }),
     z.strictObject({ action: z.literal('devices') }),
     z.strictObject({ action: z.literal('revoke'), deviceId: z.string().min(1).max(128) }),
@@ -97,6 +110,7 @@ async function createRuntimePairingUrl(
     address: request.address?.trim() || undefined,
     rotate: request.rotate,
     reach: request.reach,
+    bidirectional: request.bidirectional,
     offerTtlMs: RUNTIME_PAIRING_OFFER_TTL_MS
   })
   if (!offer.available) {
@@ -164,8 +178,9 @@ function revokeRuntimeAccess(
 async function handleRequest(
   rpc: MioRuntimeRpcServer,
   request: Request,
-  localDesktopDeviceId: string | null
+  options: DesktopMobilePairingOptions
 ): Promise<unknown> {
+  const localDesktopDeviceId = options.getLocalDesktopDeviceId?.() ?? null
   const firewallEnvironment = {
     platform: process.platform,
     isPackaged: process.env.MIO_TAURI_PACKAGED === '1',
@@ -173,6 +188,8 @@ async function handleRequest(
     systemRoot: process.env.SystemRoot
   }
   switch (request.action) {
+    case 'relay-status':
+      return options.relay?.status() ?? { status: 'offline' }
     case 'interfaces':
       return { interfaces: await getPairingNetworkInterfaces(rpc.getNetworkExposureBindHost()) }
     case 'pair':
@@ -212,10 +229,19 @@ async function handleRequest(
         getWebSocketPort(rpc.getWebSocketEndpoint()),
         firewallEnvironment
       )
+    case 'profile-list':
+    case 'auth-status':
+    case 'auth-connect':
+    case 'auth-progress':
+    case 'auth-cancel':
+    case 'auth-refresh':
+    case 'auth-sign-out':
+      return handleDesktopAccountAction(request.action, options.account)
   }
 }
 
 type PairingPipeFrame =
+  | DesktopAccountEvent
   | { type: 'mio_desktop_mobile_devices_changed' }
   | { type: 'mio_desktop_pairing_reply'; id: number; ok: false }
   | { type: 'mio_desktop_pairing_reply'; id: number; ok: true; value: unknown }
@@ -231,11 +257,7 @@ export async function handleDesktopMobilePairingRequest(
     return { ok: false }
   }
   try {
-    const value = await handleRequest(
-      rpc,
-      request.data,
-      options.getLocalDesktopDeviceId?.() ?? null
-    )
+    const value = await handleRequest(rpc, request.data, options)
     return { ok: true, value }
   } catch {
     return { ok: false }
@@ -271,9 +293,11 @@ export function installMiodDesktopMobilePairing(
     )
   }
   process.on('message', receive)
+  const stopAccountEvents = forwardDesktopAccountEvents(options.relay, send)
   rpc.setOnPairedDevicesChanged(() => send({ type: 'mio_desktop_mobile_devices_changed' }))
   return () => {
     process.off('message', receive)
+    stopAccountEvents()
     rpc.setOnPairedDevicesChanged(null)
   }
 }

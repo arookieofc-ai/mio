@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  managedDataAccountProviders,
+  nativeCliAccountProviders
+} from '../../agent-accounts/managed-account-types'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   ApiProvider,
@@ -18,11 +22,12 @@ export {
 
 export const ManagedDataAccountProviderParams = lazyZodSchema(() =>
   z.object({
-    provider: z.enum(['opencode', 'devin'])
+    provider: z.enum(managedDataAccountProviders)
   })
 )
 export const AddDataAccountParams = lazyZodSchema(() =>
-  ManagedDataAccountProviderParams.extend({
+  z.strictObject({
+    provider: z.enum(['opencode', 'devin']),
     sourceDataHome: z.string().min(1),
     label: z.string().trim().min(1).max(120)
   })
@@ -108,6 +113,13 @@ export const MagpieAccountImportParams = lazyZodSchema(() =>
   })
 )
 export type MagpieAccountImportParams = z.infer<typeof MagpieAccountImportParams>
+
+export const NativeCliSignInParams = lazyZodSchema(() =>
+  z.strictObject({
+    provider: z.enum(nativeCliAccountProviders),
+    target: WslAccountTarget.optional()
+  })
+)
 
 export const WslDataAccountParams = lazyZodSchema(() =>
   z.strictObject({

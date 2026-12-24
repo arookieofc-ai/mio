@@ -11,8 +11,6 @@ export class BackendCoreProfileShutdown {
   paneGrids?: { flushPaneGrids(): Promise<void> | null }
   /** A restart on a daemon that can't repaint trusts a quiet agent's frame only through this. */
   paintLedger?: { saveReattachedPaintLedger(): Promise<void> }
-  /** The full store settings.json is keyed by; the narrowed `store` above cannot reach it. */
-  settingsFileStore?: Pick<Store, 'getSettings'>
 
   private checkpointing?: Promise<void>
 
@@ -35,10 +33,8 @@ export class BackendCoreProfileShutdown {
   }
 
   private async flushStore(): Promise<void> {
-    if (this.settingsFileStore) {
-      await closeSettingsFile(this.settingsFileStore)
-    }
     if (this.store) {
+      await closeSettingsFile(this.store)
       await flushMiodProfileStoreForShutdown(this.store, this.paneGrids)
     }
   }

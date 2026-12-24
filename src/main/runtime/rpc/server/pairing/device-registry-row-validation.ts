@@ -119,6 +119,7 @@ export function normalizeLoadedDeviceRow(device: unknown): DeviceEntry | null {
     createdByDeviceId:
       typeof device.createdByDeviceId === 'string' ? device.createdByDeviceId : undefined,
     restoresNetworkExposure: device.restoresNetworkExposure === true ? true : undefined,
+    bidirectional: device.scope === 'runtime' && device.bidirectional === true ? true : undefined,
     originClientInstanceId:
       typeof device.originClientInstanceId === 'string' ? device.originClientInstanceId : undefined,
     ...validDeviceKeyFields(device)

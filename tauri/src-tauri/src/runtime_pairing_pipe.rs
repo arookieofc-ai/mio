@@ -35,6 +35,12 @@ enum Frame {
     },
     #[serde(rename = "mio_desktop_mobile_devices_changed")]
     DevicesChanged,
+    #[serde(rename = "mio_desktop_relay_status")]
+    RelayStatus { detail: Value },
+    #[serde(rename = "mio_desktop_auth_progress")]
+    AuthProgress { progress: Value },
+    #[serde(rename = "mio_desktop_auth_changed")]
+    AuthChanged,
     #[serde(rename = "mio_desktop_owner_notice")]
     OwnerNotice { notice: Value },
 }
@@ -83,6 +89,7 @@ impl PairingPipe {
         line: &[u8],
         on_devices_changed: &impl Fn(),
         on_owner_notice: &impl Fn(&Value),
+        on_main_event: &impl Fn(&str, &Value),
     ) {
         match serde_json::from_slice::<Frame>(line) {
             Ok(Frame::Reply { id, ok, value }) => {
@@ -98,6 +105,9 @@ impl PairingPipe {
                 }
             }
             Ok(Frame::DevicesChanged) => on_devices_changed(),
+            Ok(Frame::RelayStatus { detail }) => on_main_event("mio:relay-status", &detail),
+            Ok(Frame::AuthProgress { progress }) => on_main_event("mio:auth-progress", &progress),
+            Ok(Frame::AuthChanged) => on_main_event("mio:auth-changed", &Value::Null),
             Ok(Frame::OwnerNotice { notice }) => on_owner_notice(&notice),
             Err(_) => {}
         }

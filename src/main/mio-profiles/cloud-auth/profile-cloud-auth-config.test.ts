@@ -18,6 +18,26 @@ const DEV_OVERRIDES = {
 describe('Mio cloud auth config read from the installed app environment', () => {
   afterEach(() => installFakeAppEnvironment())
 
+  it('keeps private desktop credentials and the relay on a single HTTPS origin', () => {
+    const env = {
+      ...DEV_OVERRIDES,
+      MIO_SELF_HOSTED_URL: 'https://relay.example.org/',
+      MIO_CLOUD_SESSION_URL: 'https://other.example.org/session',
+      MIO_RELAY_URL: 'https://other.example.org'
+    }
+    expect(isMioCloudDevAuthEnabled(env, false)).toBe(false)
+    expect(getMioCloudAuthConfig(env, false)).toMatchObject({
+      configured: true,
+      config: {
+        sessionEndpoint: 'https://relay.example.org/v1/desktop/auth/session',
+        relayDirectorUrl: 'https://relay.example.org'
+      }
+    })
+    expect(getMioCloudAuthConfig({ MIO_SELF_HOSTED_URL: 'http://127.0.0.1' }, false)).toMatchObject(
+      { configured: false }
+    )
+  })
+
   it('refuses dev auth, plaintext sessions and HTTP endpoints in a packaged host', () => {
     installFakeAppEnvironment({ isPackaged: () => true })
 

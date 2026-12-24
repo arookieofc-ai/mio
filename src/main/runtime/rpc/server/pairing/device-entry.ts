@@ -71,6 +71,8 @@ export type DeviceEntry = {
   createdByDeviceId?: string
   // Distinguishes explicit network runtime pairings from legacy pre-#56 Tauri CLI bootstrap rows.
   restoresNetworkExposure?: true
+  // Operator consented to bidirectional full-duplex peer RPC over this grant's connection.
+  bidirectional?: true
   // A phone's desktop installation (the one relaying it, or whose terminal minted its offer), whose
   // current account claim names its messages; a shared parent row's last claim may be another's.
   originClientInstanceId?: string
@@ -81,6 +83,7 @@ export type PendingOfferOptions = {
   offerTtlMs?: number
   createdByDeviceId?: string
   restoresNetworkExposure?: true
+  bidirectional?: true
 }
 
 export type TokenDeviceEntry = DeviceEntry & { token: string }

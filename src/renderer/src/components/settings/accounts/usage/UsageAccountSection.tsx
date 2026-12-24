@@ -122,7 +122,7 @@ export function useLocalUsageAccountStatus(provider: 'cursor' | 'grok', updatedA
         error: error instanceof Error ? error.message : `Unable to read ${name} sign-in`
       }
     }
-    if (provider === 'grok' || latestLoad.current === generation) {
+    if (latestLoad.current === generation) {
       setStatus(next)
       setLoading(false)
     }
@@ -150,7 +150,11 @@ export function UsageAccountRefreshButton({
       onClick={() => void onRefresh()}
       className={className}
     >
-      {refreshing ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
+      {refreshing ? (
+        <Loader2 className="size-3 motion-safe:animate-spin" />
+      ) : (
+        <RefreshCw className="size-3" />
+      )}
       {label}
     </Button>
   )

@@ -38,7 +38,7 @@ export function buildSummary(
   for (const row of filteredDaily) {
     addUsageTotals(totals, row)
     events += row.eventCount
-    addUsagePriceEstimate(pricing, row.model, estimateCostUsd(row.model, row))
+    addUsagePriceEstimate(pricing, estimateCostUsd(row.model, row))
   }
 
   const { topModel, topProject } = buildUsageTopKeys(filteredDaily, (row) => row.totalTokens)
@@ -61,7 +61,11 @@ export function buildDaily(
   scope: CodexUsageScope,
   range: CodexUsageRange
 ): CodexUsageDailyPoint[] {
-  return buildUsageDailyPoints(filterUsageDaily(state.dailyAggregates, scope, range))
+  return buildUsageDailyPoints(
+    filterUsageDaily(state.dailyAggregates, scope, range),
+    filterUsageSessions(state.sessions, scope, range),
+    (row) => estimateCostUsd(row.model, row)
+  )
 }
 
 export function buildBreakdown(

@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useInactiveAccountUsage } from '@/lib/provider-accounts/use-inactive-account-usage'
 import type { RateLimitState } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import {
   indexObservedAccountPlans,
@@ -20,6 +21,7 @@ export function useObservedAccountPlans({
   codexShown: boolean
 }): { claudeAccountPlans: ObservedAccountPlans; codexAccountPlans: ObservedAccountPlans } {
   const readsLocal = !isRemoteAccountScope
+  useInactiveAccountUsage(readsLocal, claudeShown, codexShown)
   const usage = isRemoteAccountScope ? ownerUsage : null
   const localClaude = useAppStore((s) => (readsLocal && claudeShown ? s.rateLimits.claude : null))
   const localInactiveClaude = useAppStore((s) =>

@@ -1,6 +1,6 @@
 export const USAGE_MULTI_METRIC_VIEW_WIDTH = 560
 export const USAGE_MULTI_METRIC_VIEW_HEIGHT = 176
-export const USAGE_MULTI_METRIC_PAD_LEFT = 48
+export const USAGE_MULTI_METRIC_PAD_LEFT = 60
 export const USAGE_MULTI_METRIC_PAD_RIGHT = 14
 export const USAGE_MULTI_METRIC_PAD_TOP = 12
 export const USAGE_MULTI_METRIC_PAD_BOTTOM = 26
@@ -103,7 +103,7 @@ function buildMonotoneRunPath(points: readonly ChartPoint[]): CurveRun | null {
   }
 }
 
-function buildRunPaths(values: readonly (number | null)[]): CurveRun[] {
+function buildRunPaths(values: readonly (number | null)[], width: number): CurveRun[] {
   const runs: CurveRun[] = []
   let current: ChartPoint[] = []
   const flush = (): void => {
@@ -119,7 +119,7 @@ function buildRunPaths(values: readonly (number | null)[]): CurveRun[] {
       return
     }
     current.push({
-      x: usageMultiMetricPointX(index, values.length),
+      x: usageMultiMetricPointX(index, values.length, width),
       y: usageMultiMetricPointY(value)
     })
   })
@@ -127,10 +127,10 @@ function buildRunPaths(values: readonly (number | null)[]): CurveRun[] {
   return runs
 }
 
-export function usageMultiMetricPointX(index: number, count: number): number {
+export function usageMultiMetricPointX(index: number, count: number, width: number): number {
   return count > 1
-    ? USAGE_MULTI_METRIC_PAD_LEFT + (index / (count - 1)) * USAGE_MULTI_METRIC_CHART_WIDTH
-    : USAGE_MULTI_METRIC_PAD_LEFT + USAGE_MULTI_METRIC_CHART_WIDTH / 2
+    ? USAGE_MULTI_METRIC_PAD_LEFT + (index / (count - 1)) * width
+    : USAGE_MULTI_METRIC_PAD_LEFT + width / 2
 }
 
 export function usageMultiMetricPointY(normalized: number): number {
@@ -144,13 +144,19 @@ export function usageMultiMetricPointY(normalized: number): number {
  * Why: one smooth monotone curve per unbroken run; a null day ends the run so gaps never draw a
  * false bridge, and control points stay clamped inside the plot bounds.
  */
-export function buildUsageMultiMetricSegments(values: readonly (number | null)[]): string[] {
-  return buildRunPaths(values).map((run) => run.path)
+export function buildUsageMultiMetricSegments(
+  values: readonly (number | null)[],
+  width = USAGE_MULTI_METRIC_CHART_WIDTH
+): string[] {
+  return buildRunPaths(values, width).map((run) => run.path)
 }
 
-export function buildUsageMultiMetricAreaSegments(values: readonly (number | null)[]): string[] {
+export function buildUsageMultiMetricAreaSegments(
+  values: readonly (number | null)[],
+  width = USAGE_MULTI_METRIC_CHART_WIDTH
+): string[] {
   const baselineY = USAGE_MULTI_METRIC_MAX_Y.toFixed(1)
-  return buildRunPaths(values).map(
+  return buildRunPaths(values, width).map(
     (run) =>
       `${run.path} L${run.lastX.toFixed(1)},${baselineY} L${run.firstX.toFixed(1)},${baselineY} Z`
   )

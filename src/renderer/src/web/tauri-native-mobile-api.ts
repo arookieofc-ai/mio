@@ -16,6 +16,9 @@ export function createTauriNativeMobileApi(): Partial<MobileApi> {
     invokeNative<T>('mio_mobile_pairing', { request: { ...args, action } })
   return {
     listNetworkInterfaces: () => call('interfaces'),
+    getRelayStatus: () => call('relay-status'),
+    onRelayStatusChanged: (callback) =>
+      listenNative('mio:relay-status', callback, { target: 'main' }),
     getPairingQR: (args) => call('pair', args),
     getRuntimePairingUrl: (args) => call('runtime-pair', args),
     listDevices: () => call('devices'),

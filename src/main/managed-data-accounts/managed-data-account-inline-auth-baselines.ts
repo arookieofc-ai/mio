@@ -3,7 +3,11 @@
 import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-path'
-import type { ManagedDataAccountProvider } from '../../shared/agent-accounts/managed-account-types'
+import {
+  isNativeCliAccountProvider,
+  nativeCliHome,
+  type ManagedDataAccountProvider
+} from '../../shared/agent-accounts/managed-account-types'
 import {
   captureManagedDataAccountOriginalEnvironment,
   restoreManagedDataAccountEnvironment
@@ -19,6 +23,9 @@ export function accountDataEnvironment(
   directory: string,
   joinPath = join
 ): Record<string, string> {
+  if (isNativeCliAccountProvider(provider)) {
+    return { [nativeCliHome[provider]]: joinPath(directory, 'home') }
+  }
   return {
     XDG_DATA_HOME: joinPath(directory, 'data'),
     XDG_STATE_HOME: joinPath(directory, 'state'),

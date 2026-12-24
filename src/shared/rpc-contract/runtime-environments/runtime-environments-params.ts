@@ -28,7 +28,15 @@ export const RuntimeEnvironmentsVerifyAndAddParams = lazyZodSchema(() =>
   z.object({
     name: requiredString('name'),
     pairingCode: requiredString('pairingCode'),
-    allowLoopback: OptionalBoolean
+    allowLoopback: OptionalBoolean,
+    allowReversePeer: OptionalBoolean
+  })
+)
+
+export const RuntimeEnvironmentsSetReverseAccessParams = lazyZodSchema(() =>
+  z.object({
+    selector: Selector,
+    allowReversePeer: z.boolean()
   })
 )
 

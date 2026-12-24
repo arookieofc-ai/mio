@@ -1,3 +1,4 @@
+import { isNativeCliAccountProvider } from '../../../../../shared/agent-accounts/managed-account-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
 import { renderClaudeAccountsSection } from './claude/accounts-pane-claude-section'
@@ -46,7 +47,7 @@ export function AccountServicePanel({
   const t = useTranslate()
   const { id } = service
   const native = id === 'codex' || id === 'claude'
-  const provider = id === 'devin' ? 'devin' : 'opencode'
+  const provider = id === 'devin' || isNativeCliAccountProvider(id) ? id : 'opencode'
   const source = roster.data[provider]
   const active = source?.accounts.find((account) => account.id === source.activeAccountId)
   const activeService = active && provider === 'opencode' ? profileService(active) : provider
@@ -129,7 +130,9 @@ export function AccountServicePanel({
           ownerPlatform={model.accountVisibilityOptions.ownerPlatform}
         />
       )}
-      {!filtered && readsOwnerGrokCursor && id === 'grok' && <GrokAccountsSection />}
+      {!filtered && readsOwnerGrokCursor && id === 'grok' && (
+        <GrokAccountsSection key={source?.activeAccountId ?? 'system'} />
+      )}
       {!filtered && readsOwnerGrokCursor && id === 'cursor' && <CursorAccountsSection />}
     </div>
   )

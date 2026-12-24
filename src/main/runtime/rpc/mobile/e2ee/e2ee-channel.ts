@@ -3,7 +3,6 @@ import type { WebSocket } from 'ws'
 import { PAIRED_E2EE_HANDSHAKE_DEADLINE_MS } from '../../../../../shared/remote-runtime/e2ee/paired-e2ee-handshake-deadline'
 import {
   deriveSharedKey,
-  encrypt,
   decrypt,
   decryptBytes
 } from '../../../../../shared/remote-runtime/e2ee/node/e2ee-crypto'
@@ -28,6 +27,7 @@ import { parseMobileE2EEHello } from './mobile-e2ee-hello'
 import type { MobileE2EEOutboundMemoryBudget } from './mobile-e2ee-outbound-memory-budget'
 import { MobileE2EEDesktopOutboundOwner } from './mobile-e2ee-desktop-outbound-owner'
 import { createLegacyReplySenders } from './mobile-e2ee-legacy-reply-senders'
+import { createDirectChannelSenders } from './e2ee-channel-direct-send'
 import { RuntimeClientCapabilities } from '../../callers/runtime-client-capabilities'
 import type * as RpcBinary from '../../transports/rpc-binary-sender'
 import type { E2EEAuthenticatedDevice } from '../../server/mobile-e2ee-authenticated-device'
@@ -313,14 +313,17 @@ export class E2EEChannel {
     this.onError(1013, 'Outbound reply buffer overflow')
   }
 
-  private sendEncryptedControl(message: unknown): void {
-    if (this.v2Session) {
-      this.enqueueV2({ kind: 'text', plaintext: JSON.stringify(message) }, 'control')
-    } else if (this.ws.readyState === this.ws.OPEN && this.sharedKey) {
-      const frame = encrypt(JSON.stringify(message), this.sharedKey)
-      this.outbound.sendLegacyFrame(frame)
-    }
-  }
+  private readonly direct = createDirectChannelSenders((allowPreReady) => ({
+    ready: allowPreReady || this.state === 'ready',
+    ws: this.ws,
+    v2Session: this.v2Session,
+    sharedKey: this.sharedKey,
+    outbound: this.outbound,
+    onOversize: (close) => this.closeForOutboundBudget(close)
+  }))
+  private sendEncryptedControl = this.direct.sendControl
+  sendText = this.direct.sendText
+  sendBinary = this.direct.sendBinary
 
   destroy(): void {
     this.capabilitySource.dispose()
@@ -328,11 +331,8 @@ export class E2EEChannel {
       clearTimeout(this.handshakeTimer)
       this.handshakeTimer = null
     }
-    this.sharedKey = null
-    this.authenticatedDevice = null
-    this.v2Session = null
-    this.messageHandler = null
-    this.binaryMessageHandler = null
+    this.sharedKey = this.authenticatedDevice = this.v2Session = null
+    this.messageHandler = this.binaryMessageHandler = null
     this.outbound.dispose()
   }
 }

@@ -3,6 +3,7 @@ import type { WebSocket } from 'ws'
 import type { RuntimeCapability } from '../../../../shared/remote-runtime/protocol/protocol-version'
 import type { RuntimeClientCapabilities } from '../callers/runtime-client-capabilities'
 import type { NetworkSourceClass } from '../transports/websocket/source-admission/network-source-class'
+import type { RpcBinarySender } from '../transports/rpc-binary-sender'
 import type { E2EEAuthenticatedDevice } from '../server/mobile-e2ee-authenticated-device'
 
 export type MobileSocketPayload = string | Uint8Array<ArrayBufferLike>
@@ -41,4 +42,8 @@ export type AuthenticatedMobileSocket = {
   clientCapabilities: readonly RuntimeCapability[]
   capabilitySource?: RuntimeClientCapabilities
   transport: MobileSocketTransportMetadata
+  /** Send an encrypted text frame directly to this authenticated socket (used for reverse peer RPC). */
+  sendText?: (plaintext: string, method?: string) => boolean
+  /** Send an encrypted binary frame directly to this authenticated socket (used for reverse mux binary streams). */
+  sendBinary?: RpcBinarySender
 }
