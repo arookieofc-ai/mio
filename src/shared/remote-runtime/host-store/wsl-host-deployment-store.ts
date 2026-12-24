@@ -62,6 +62,7 @@ export const WslHostDeploymentRecordSchema = lazyZodSchema(() =>
     previousPairingPublicKeyB64: z.string().min(1).optional(),
     /** miod's pinned Linux account (`wsl -u`); older records are pinned on their next verified connect. */
     linuxUser: WslLinuxUserNameSchema.optional(),
+    connectOnLaunch: z.boolean().optional(),
     pendingStop: WslHostPendingStopSchema.optional()
   })
 )

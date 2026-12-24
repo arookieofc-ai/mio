@@ -1,3 +1,4 @@
+import { refuseUninstalled } from './wsl-miod-install-refusal'
 import type { WslHostDeferredUpdate } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
 import type { WslMiodLaunch, WslMiodDeployOptions } from './wsl-miod-launch-contract'
 /** D1/D2b/D8 reuse SSH installation, activation journals/fences and admission over wsl.exe. C5 pairs through the reported loopback port. */
@@ -117,6 +118,7 @@ async function launchOverTransport(
   if (adoption.outcome === 'adopted') {
     context = { ...context, activationRecord: adoption.record }
   }
+  await refuseUninstalled(name, options, holder, launchIdentity, context)
   options.onStage?.('installing-server')
   const localMiodDir = await materializeMiodArtifact(context.serverTarget, {
     signal,

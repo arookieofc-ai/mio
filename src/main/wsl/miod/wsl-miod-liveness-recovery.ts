@@ -14,6 +14,15 @@ import type { WslMiodConnectionStatus } from './wsl-miod-connection-status'
 import type { WslLivenessVerdict } from './wsl-miod-liveness-verdict'
 import type { WslMiodReconnectBackoff } from './wsl-miod-reconnect-backoff'
 
+export function isFinalWslMiodFailure(error: unknown): error is Error {
+  return (
+    error instanceof MiodHostUnsupportedError ||
+    error instanceof MiodManagedPairingRejectedError ||
+    (error instanceof MiodManagedIdentityError &&
+      (error.sealed || error.kind === 'replaced-server'))
+  )
+}
+
 export type WslMiodRecoveryReason = 'miod-exited' | 'distro-restarted' | 'distro-stopped'
 
 export type WslMiodRecoveryContext = {
@@ -94,12 +103,7 @@ export async function recoverWslMiod(
         return null
       }
       // Provably final (unsupported distro, changed account, sealed refusals); an unclassified `foreign` answer may be a restart, so it backs off.
-      if (
-        error instanceof MiodHostUnsupportedError ||
-        error instanceof MiodManagedPairingRejectedError ||
-        (error instanceof MiodManagedIdentityError &&
-          (error.sealed || error.kind === 'replaced-server'))
-      ) {
+      if (isFinalWslMiodFailure(error)) {
         context.publish({ state: 'failed', reason: error.message, terminals })
         return null
       }

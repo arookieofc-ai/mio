@@ -38,6 +38,7 @@ export type WslMiodLaunch =
   | ({ outcome: 'deferred'; distro: string } & WslHostDeferredUpdate)
 
 export type WslMiodDeployOptions = {
+  requireInstalled?: boolean
   /** The WSL environment's id; keys host-scoped state (wake dedupe). Defaults per distro. */
   environmentId?: string
   label?: string

@@ -73,6 +73,28 @@ export async function assertWslDistroMayStart(
 }
 
 /** A no-boot gate refused before anything spawned: stopped, or the running list was unreadable. */
+export class WslMiodNotInstalledError extends Error {
+  constructor(distro: string) {
+    super(`Mio's server isn't installed in ${distro}. Connect to install it.`)
+    this.name = 'WslMiodNotInstalledError'
+  }
+}
+
+export function joinUnlessRefused<T>(
+  pending: Promise<T>,
+  { requireInstalled }: { requireInstalled?: boolean },
+  connectOwn: () => Promise<T>
+): Promise<T> {
+  return requireInstalled
+    ? pending
+    : pending.catch((error: unknown) => {
+        if (error instanceof WslMiodNotInstalledError) {
+          return connectOwn()
+        }
+        throw error
+      })
+}
+
 export function isNoBootRefusal(error: unknown): boolean {
   return (
     error instanceof WslDistroNotRunningError || error instanceof WslDistroUnverifiableConnectError
@@ -81,5 +103,9 @@ export function isNoBootRefusal(error: unknown): boolean {
 
 /** Failures the connection's status must not report as `failed`: liveness owns those verdicts. */
 export function isQuietConnectFailure(error: unknown): boolean {
-  return error instanceof WslMiodConnectionSupersededError || isNoBootRefusal(error)
+  return (
+    error instanceof WslMiodConnectionSupersededError ||
+    error instanceof WslMiodNotInstalledError ||
+    isNoBootRefusal(error)
+  )
 }
