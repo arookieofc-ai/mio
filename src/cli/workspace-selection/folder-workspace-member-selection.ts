@@ -11,7 +11,11 @@ import { normalizeTypedName, stripWrappingQuotes } from '../../shared/text/typed
 import { getPresentNonBlankRepeatedStringFlag } from '../arguments/flags'
 import type { RuntimeClient } from '../runtime/client'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { getCreateFolderWorkspaceKey, readFolderWorkspaceRepos } from './caller-folder-workspace'
+import {
+  getCallerFolderWorkspaceKey,
+  getCreateFolderWorkspaceKey,
+  readFolderWorkspaceRepos
+} from './caller-folder-workspace'
 
 type FolderMemberTarget = { repo: string; repoHostId?: string }
 
@@ -121,7 +125,9 @@ export async function resolveFolderWorkspaceMemberTarget(
   }
   const folderKey =
     getCreateFolderWorkspaceKey(flags, client, resolvedParentWorkspace) ??
-    (client.isRemote ? undefined : getCallerFolderWorkspaceKey())
+    (!client.isRemote && flags.get('no-parent') === true
+      ? getCallerFolderWorkspaceKey()
+      : undefined)
   if (!folderKey) {
     throw new RuntimeClientError(
       'invalid_argument',
