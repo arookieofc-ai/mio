@@ -1,3 +1,4 @@
+import { managedDataAccountProviders } from '../../../src/shared/agent-accounts/managed-account-types'
 import { View } from 'react-native'
 import type { AccountsSnapshot } from './accounts-snapshot'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
@@ -25,7 +26,7 @@ import {
   requestAntigravitySelect
 } from './antigravity-account-switch'
 
-/** The sections after Claude and Codex: OpenCode and Devin profiles, saved Antigravity accounts, and every other provider's usage. */
+/** The sections after Claude and Codex: CLI profiles, saved Antigravity accounts, and every other provider's usage. */
 export function ProviderAccountSections({
   client,
   live,
@@ -97,7 +98,7 @@ export function ProviderAccountSections({
   return (
     <>
       {accountSwitch.supported
-        ? (['opencode', 'devin'] as const).map((provider) => (
+        ? managedDataAccountProviders.map((provider) => (
             <ManagedDataAccountSection
               key={provider}
               provider={provider}

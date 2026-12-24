@@ -1,3 +1,8 @@
+import {
+  isNativeCliAccountProvider,
+  nativeCliHome
+} from '../../../shared/agent-accounts/managed-account-types'
+import { nativeCliOverrides } from '../../../shared/agent-launch/environment/native-cli-account-environment'
 import { wslDistroForCommand } from '../../../shared/file-access/wsl-paths'
 import { spawnProcess } from '@mio/process-host'
 import {
@@ -66,6 +71,16 @@ export const spawnSourceControlAgent: SpawnSourceControlAgent = (input) => {
     const assignments = Object.entries(input.commandEnv ?? {})
       .filter(([key]) => !BACKGROUND_HOOK_ENV_KEYS.has(key))
       .map(([key, value]) => `${key}=${value}`)
+    const provider = spawnEnv.MIO_DATA_ACCOUNT_PROVIDER
+    const unsetKeys: string[] = [...AGENT_PANE_HOOK_ENV_KEYS]
+    if (provider && isNativeCliAccountProvider(provider)) {
+      const variable = nativeCliHome[provider]
+      const home = spawnEnv[variable]
+      if (home) {
+        unsetKeys.push(...nativeCliOverrides[provider])
+        assignments.push(`${variable}=${home}`)
+      }
+    }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: WSL spawn pipes both output streams and supplies the configured stdin stream.
     return wslAwareSpawn(
       assignments.length ? '/usr/bin/env' : input.binary,
@@ -82,7 +97,7 @@ export const spawnSourceControlAgent: SpawnSourceControlAgent = (input) => {
         ),
         // Profiles may restore pane identity; clear it in the guest before invoking the agent.
         wslShellCommand: [
-          `command unset ${AGENT_PANE_HOOK_ENV_KEYS.join(' ')}`,
+          `command unset ${unsetKeys.join(' ')}`,
           `command export ${MIO_AGENT_HOOKS_DISABLED_ENV}=1`,
           quotePosixShell(assignments.length ? '/usr/bin/env' : input.binary)
         ].join(' && '),

@@ -10,6 +10,7 @@ import type {
   ClaudeSignInRequest,
   CodexRateLimitAccountsState,
   ManagedDataAccountProvider,
+  ManagedDataRoster,
   ManagedDataAccountsState
 } from '../../../../shared/agent-accounts/managed-account-types'
 import type {
@@ -151,7 +152,7 @@ export class RuntimeAccountController {
     return readRuntimeAccountsSnapshot(this.requireServices(), readStreamDataAccountsSnapshot)
   }
 
-  dataAccountsSnapshot(): Pick<AccountsSnapshot, 'opencode' | 'devin'> {
+  dataAccountsSnapshot(): ManagedDataRoster {
     return readDataAccountsSnapshot()
   }
 

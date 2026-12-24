@@ -1,7 +1,8 @@
-import type {
-  ManagedDataAccountProvider,
-  ManagedDataAccountSummary,
-  ManagedDataAccountsState
+import {
+  managedDataAccountProviders,
+  isNativeCliAccountProvider,
+  type ManagedDataAccountSummary,
+  type ManagedDataRoster
 } from '../../../../../shared/agent-accounts/managed-account-types'
 import {
   getObservedAccountPlan,
@@ -15,7 +16,7 @@ import type { AccountsPaneSectionModel } from './accounts-pane-types'
 import type { ApiProvider } from './providers/ApiProviderDialog'
 
 export type AccountTab = 'login' | 'api'
-export type DataRoster = Partial<Record<ManagedDataAccountProvider, ManagedDataAccountsState>>
+export type DataRoster = ManagedDataRoster
 export const primaryServices = ['codex', 'claude', 'devin', 'grok', 'copilot', 'opencode']
 export const apiServices: ApiProvider[] = ['codex', 'claude', 'opencode']
 
@@ -96,7 +97,11 @@ export function profileService(account: ManagedDataAccountSummary): string {
     return 'opencode'
   }
   const id = serviceId(account.integrations[0])
-  if (['codex', 'claude', 'devin'].includes(id) || !/^[a-z0-9][a-z0-9._-]{0,89}$/i.test(id)) {
+  if (
+    isNativeCliAccountProvider(id) ||
+    ['codex', 'claude', 'devin', 'xai'].includes(id) ||
+    !/^[a-z0-9][a-z0-9._-]{0,89}$/i.test(id)
+  ) {
     return 'opencode'
   }
   return account.magpieSourceId || serviceNames.has(id) ? id : 'opencode'
@@ -169,10 +174,10 @@ export function accountServices(
       })
     }
   }
-  for (const provider of ['devin', 'opencode'] as const) {
+  for (const provider of managedDataAccountProviders) {
     const state = data[provider]
     for (const account of state?.accounts ?? []) {
-      const id = provider === 'devin' ? provider : profileService(account)
+      const id = provider === 'opencode' ? profileService(account) : provider
       service(id).entries.push({
         id: account.id,
         label: account.label,

@@ -73,9 +73,9 @@ function ServiceButton({
           : service.id === 'claude'
             ? 'Messages'
             : t('accounts.directory.compatible', 'OpenAI compatible')
-    } else if (['devin', 'opencode', 'copilot', 'gemini', 'grok', 'cursor'].includes(service.id)) {
+    } else if (['devin', 'opencode'].includes(service.id)) {
       label = t('accounts.directory.terminal', 'Sign in via CLI')
-    } else if (['codex', 'claude', 'antigravity'].includes(service.id)) {
+    } else if (['codex', 'claude', 'antigravity', 'copilot', 'grok'].includes(service.id)) {
       label = t('accounts.claude.signIn', 'Sign in')
     } else {
       label = t('accounts.magpieAccounts.title', 'Import from Magpie')

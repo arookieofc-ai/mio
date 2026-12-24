@@ -1,3 +1,4 @@
+import type { ManagedDataRoster } from '../../../../shared/agent-accounts/managed-account-types'
 import { hasAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { getManagedDataAccountService } from '../../../managed-data-accounts/service'
 import type { AccountsSnapshot, RuntimeAccountServices } from './runtime-account-controller'
@@ -7,7 +8,7 @@ export function subscribeRuntimeAccountChanges(
   services: RuntimeAccountServices,
   snapshots: {
     stream: () => Promise<AccountsSnapshot>
-    dataAccounts: () => Pick<AccountsSnapshot, 'opencode' | 'devin'>
+    dataAccounts: () => ManagedDataRoster
     watchOrder?: (changed: () => void) => (() => void) | undefined
   },
   listener: (snapshot: AccountsSnapshot) => void

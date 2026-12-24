@@ -122,7 +122,7 @@ export function useLocalUsageAccountStatus(provider: 'cursor' | 'grok', updatedA
         error: error instanceof Error ? error.message : `Unable to read ${name} sign-in`
       }
     }
-    if (provider === 'grok' || latestLoad.current === generation) {
+    if (latestLoad.current === generation) {
       setStatus(next)
       setLoading(false)
     }

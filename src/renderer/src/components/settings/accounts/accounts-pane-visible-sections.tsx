@@ -17,6 +17,8 @@ import { renderOpenCodeAccountsSection } from './providers/accounts-pane-opencod
 import { MiniMaxAccountsSection } from './usage/MiniMaxAccountsSection'
 import { ZcodePlanAccountsSection } from './usage/ZcodePlanAccountsSection'
 import { OpenCodeProviderDialog } from './providers/OpenCodeProviderDialog'
+import { isNativeCliAccountProvider } from '../../../../../shared/agent-accounts/managed-account-types'
+import { NativeCliSignInDialog } from './sign-in/NativeCliSignInDialog'
 import { ProfileSignInDialog } from './providers/ProfileSignInDialog'
 import { useManagedDataRoster } from './providers/use-managed-data-roster'
 import { AccountServicePicker, ServiceDirectory } from './AccountServicePicker'
@@ -86,7 +88,14 @@ export function AccountsPaneVisibleSections(
   const view = accountView(props.accountNavigation?.sectionId, model.searchQuery)
   return (
     <AccountDirectory
-      key={JSON.stringify([view.tab, view.id, props.accountNavigation?.sectionId])}
+      key={JSON.stringify([
+        view.tab,
+        view.id,
+        props.accountNavigation?.sectionId,
+        model.accountOwner,
+        model.accountRuntime.runtime,
+        model.accountRuntime.wslDistro
+      ])}
       {...props}
       roster={roster}
       initialView={view}
@@ -184,7 +193,7 @@ function AccountDirectory(
       } else {
         void addClaudeLogin(model)
       }
-    } else if (['devin', 'opencode', 'copilot', 'gemini', 'grok', 'cursor'].includes(id)) {
+    } else if (id === 'devin' || id === 'opencode' || isNativeCliAccountProvider(id)) {
       setPanel('signIn')
     } else if (id !== 'antigravity') {
       openImport(id)
@@ -340,7 +349,19 @@ function AccountDirectory(
           onImported={onMagpieImport}
         />
       )}
-      {panel === 'signIn' && (
+      {panel === 'signIn' && isNativeCliAccountProvider(selected) && (
+        <NativeCliSignInDialog
+          provider={selected}
+          owner={accountOwner}
+          runtime={accountRuntime}
+          onClose={() => setPanel(null)}
+          onSaved={() => {
+            setPanel(null)
+            void roster.reload()
+          }}
+        />
+      )}
+      {panel === 'signIn' && (selected === 'devin' || selected === 'opencode') && (
         <ProfileSignInDialog
           id={selected}
           host={accountRuntime.label}
