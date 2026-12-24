@@ -1,3 +1,4 @@
+import { structuredAgentSessionOwnerForTab } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
 import type { ClosedChatTabSnapshot } from './recently-closed-chat-tabs'
@@ -81,8 +82,12 @@ export const createRecentlyClosedTabsSlice: StateCreator<
         }
       }))
       // Session History, or a host that refused the close, may have brought it back already.
-      const isOpen = get().unifiedTabsByWorktree[worktreeId]?.some(
-        (tab) => tab.contentType === 'agent-session' && tab.entityId === chat?.sessionId
+      const state = get()
+      const isOpen = state.unifiedTabsByWorktree[worktreeId]?.some(
+        (tab) =>
+          tab.contentType === 'agent-session' &&
+          tab.entityId === chat?.sessionId &&
+          structuredAgentSessionOwnerForTab(state, tab) === chat.executionHostId
       )
       if (chat && !isOpen) {
         return chat

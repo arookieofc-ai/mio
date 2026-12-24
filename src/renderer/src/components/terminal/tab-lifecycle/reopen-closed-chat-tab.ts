@@ -1,3 +1,4 @@
+import { structuredAgentSessionOwnerForTab } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import {
   activateAiVaultStructuredSession,
   structuredSessionOpenFeedback
@@ -52,12 +53,13 @@ export async function reopenClosedChatTab(
   if (gone || !opened) {
     return gone ? 'gone' : 'failed'
   }
-  const { unifiedTabsByWorktree, setUnifiedTabColor, pinTab } = useAppStore.getState()
+  const state = useAppStore.getState()
+  const { unifiedTabsByWorktree, setUnifiedTabColor, pinTab } = state
   const tab = unifiedTabsByWorktree[worktreeId]?.find(
     (entry) =>
       entry.contentType === 'agent-session' &&
       entry.entityId === chat.sessionId &&
-      (!entry.executionHostId || entry.executionHostId === chat.executionHostId)
+      structuredAgentSessionOwnerForTab(state, entry) === chat.executionHostId
   )
   if (!tab) {
     // Its host opened it in the workspace it has since moved to.
@@ -66,7 +68,13 @@ export async function reopenClosedChatTab(
   if (chat.position?.isPinned && !tab.isPinned) {
     pinTab(tab.id, { recordInteraction: false })
   }
-  restoreRecentlyClosedTabPosition(useAppStore.getState, worktreeId, chat.sessionId, chat.position)
+  restoreRecentlyClosedTabPosition(
+    useAppStore.getState,
+    worktreeId,
+    chat.sessionId,
+    chat.position,
+    tab.id
+  )
   if (chat.color && tab.color !== chat.color) {
     setUnifiedTabColor(tab.id, chat.color, { recordInteraction: false })
   }
