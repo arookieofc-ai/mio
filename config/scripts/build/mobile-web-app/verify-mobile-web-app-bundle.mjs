@@ -52,7 +52,8 @@ export const MOBILE_WEB_APP_HOST_CATALOG_MAX_BYTES = 1024 * 1024
 // +1 MiB when React Compiler's memo caches took it from 11,530,494 to 12,657,291 (2026-11-27);
 // +16 KiB for main's growth since, 94 merges touching mobile code, to 12,699,706 (2026-11-28);
 // +240 KiB of room at 12,700,609 while the compiler's memo-cache cost is trimmed (2026-11-28).
-export const MOBILE_WEB_APP_BUNDLE_MAX_EAGER_BYTES = 12 * 1024 * 1024 + 368 * 1024
+// +224 KiB for Tasks, project setup and bot Items after merging shared chunks (13,180,982 bytes).
+export const MOBILE_WEB_APP_BUNDLE_MAX_EAGER_BYTES = 12 * 1024 * 1024 + 592 * 1024
 export const MOBILE_WEB_APP_BUNDLE_MAX_ON_DEMAND_BYTES = 1024 * 1024
 export const MOBILE_WEB_APP_BUNDLE_MAX_ON_DEMAND_FILE_BYTES = 128 * 1024
 
@@ -131,23 +132,24 @@ export function mobileWebAppBundleBudgetBytes(manifest) {
 export const MOBILE_WEB_APP_BUNDLE_SCRIPT_SWEEP = [
   ['./_layout.tsx', 4],
   ['./h/[hostId]/[...page].tsx', 6],
-  ['./h/[hostId]/accounts.tsx', 7],
-  ['./h/[hostId]/agent-history/[worktreeId].tsx', 9],
-  ['./h/[hostId]/automations.tsx', 13],
-  ['./h/[hostId]/edit.tsx', 14],
-  ['./h/[hostId]/files/[worktreeId].tsx', 24],
-  ['./h/[hostId]/files/preview/[worktreeId].tsx', 30],
-  ['./h/[hostId]/group/[groupId].tsx', 37],
-  ['./h/[hostId]/history/[worktreeId].tsx', 38],
+  ['./h/[hostId]/accounts.tsx', 8],
+  ['./h/[hostId]/agent-history/[worktreeId].tsx', 11],
+  ['./h/[hostId]/automations.tsx', 16],
+  ['./h/[hostId]/edit.tsx', 18],
+  ['./h/[hostId]/files/[worktreeId].tsx', 22],
+  ['./h/[hostId]/files/preview/[worktreeId].tsx', 28],
+  ['./h/[hostId]/group/[groupId].tsx', 36],
+  ['./h/[hostId]/history/[worktreeId].tsx', 37],
   ['./h/[hostId]/index.tsx', 46],
-  ['./h/[hostId]/mcp.tsx', 50],
-  ['./h/[hostId]/new-workspace.tsx', 55],
-  ['./h/[hostId]/pr/[worktreeId].tsx', 56],
-  ['./h/[hostId]/review/[worktreeId].tsx', 64],
-  ['./h/[hostId]/session/[worktreeId].tsx', 84],
-  ['./h/[hostId]/source-control/[worktreeId].tsx', 86],
-  ['./h/[hostId]/tasks.tsx', 91],
-  ['./h/_layout.tsx', 94]
+  ['./h/[hostId]/items/[worktreeId].tsx', 47],
+  ['./h/[hostId]/mcp.tsx', 51],
+  ['./h/[hostId]/new-workspace.tsx', 54],
+  ['./h/[hostId]/pr/[worktreeId].tsx', 55],
+  ['./h/[hostId]/review/[worktreeId].tsx', 62],
+  ['./h/[hostId]/session/[worktreeId].tsx', 83],
+  ['./h/[hostId]/source-control/[worktreeId].tsx', 85],
+  ['./h/[hostId]/tasks.tsx', 92],
+  ['./h/_layout.tsx', 95]
 ]
 
 const sweptScripts = MOBILE_WEB_APP_BUNDLE_SCRIPT_SWEEP.map(([, scripts]) => scripts)
