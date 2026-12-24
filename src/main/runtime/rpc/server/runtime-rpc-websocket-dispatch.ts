@@ -22,6 +22,10 @@ import { parseExecutionHostId } from '../../../../shared/execution-host/executio
 import { WorktreeRemove } from '../../../../shared/rpc-contract/workspaces/worktree-params'
 import { createPairingDirectEndpointsReader } from './pairing/network/pairing-direct-endpoints'
 import { socketPairingRpcContext } from './runtime-rpc-socket-pairing-context'
+import {
+  decodeWebSocketRpcRequest,
+  reversePeerRpcContext
+} from '../full-duplex/reverse-peer-websocket-dispatch'
 
 export class RuntimeRpcWebSocketDispatch extends RuntimeRpcMobileDevices {
   protected readonly stagedReplies = new RuntimeRpcStagedReplies(() => this.runtime.getRuntimeId())
@@ -130,20 +134,13 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcMobileDevices {
     authenticatedDeviceToken?: string | null,
     authenticatedSocket?: AuthenticatedMobileSocket
   ): Promise<void> {
-    let request: RpcRequest
-    try {
-      request = JSON.parse(rawMessage) as RpcRequest
-    } catch {
-      reply(JSON.stringify(this.buildError('unknown', 'bad_request', 'Invalid JSON request')))
-      return
-    }
-
-    if (typeof request.id !== 'string' || request.id.length === 0) {
-      reply(JSON.stringify(this.buildError('unknown', 'bad_request', 'Missing request id')))
-      return
-    }
-    if (typeof request.method !== 'string' || request.method.length === 0) {
-      reply(JSON.stringify(this.buildError(request.id, 'bad_request', 'Missing RPC method')))
+    let request = decodeWebSocketRpcRequest(
+      rawMessage,
+      authenticatedSocket,
+      this.deviceRegistry,
+      (id, message) => reply(JSON.stringify(this.buildError(id, 'bad_request', message)))
+    )
+    if (!request) {
       return
     }
 
@@ -223,8 +220,6 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcMobileDevices {
     const abortRegistration = ws ? this.registerWebSocketDispatchAbort(ws) : null
     const relayed = device.scope === 'mobile' && device.parentDeviceId !== undefined
     const caps = effectiveStagedReplyCapabilities(authenticatedSocket?.clientCapabilities, relayed)
-
-    // Older pairings lack scope metadata; stamp authenticated scope on status.get.
     const boundedReply = limitRuntimeRpcReplySize(
       request.id,
       reply,
@@ -293,6 +288,7 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcMobileDevices {
                   )
               }
             : undefined,
+        reversePeer: reversePeerRpcContext(device, authenticatedSocket, this.userDataPath),
         delegatedMobileDevices:
           device.scope === 'runtime'
             ? {

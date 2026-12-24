@@ -1,8 +1,11 @@
 import { resolveEnvironment } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
 import {
   getPreferredPairedRuntimeConnection,
+  isReversePeerRuntimeEnvironment,
   type KnownRuntimeEnvironment
 } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { reversePeerConnectionRegistry } from '../../../runtime/rpc/full-duplex/reverse-peer-registry'
+import { runtimeHostStatusFailure } from '../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { RuntimeHostStatusOwner } from '../../../../shared/remote-runtime/host-status/runtime-host-status-owner'
 import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { runtimeEnvironmentConnectionPairingKey as getPairingKey } from '../connections/runtime-environment-capability-evidence'
@@ -50,23 +53,47 @@ export function createRuntimeEnvironmentStatusOwnerRegistry({
       if (cached) {
         closeRemoteRuntimeRequestConnection(environment.id)
       }
+      const isReversePeer = isReversePeerRuntimeEnvironment(environment)
       const owner = createRuntimeEnvironmentStatusOwner(userDataPath, environment, {
-        isReady: () => getRemoteRuntimeSharedControlDiagnostics(environment.id)?.state === 'ready',
+        isReady: () =>
+          isReversePeer
+            ? reversePeerConnectionRegistry.getByEnvironmentId(environment.id) !== null
+            : getRemoteRuntimeSharedControlDiagnostics(environment.id)?.state === 'ready',
         request: (signal) =>
-          sendRemoteRuntimeSharedControlRequest<RuntimeStatus>(
-            environment.id,
-            pairedConnection,
-            'status.get',
-            undefined,
-            15_000,
-            undefined,
-            signal
-          ),
+          isReversePeer
+            ? (() => {
+                const session = reversePeerConnectionRegistry.getByEnvironmentId(environment.id)
+                return session
+                  ? session.request<RuntimeStatus>('status.get', undefined, 15_000, signal)
+                  : Promise.resolve(
+                      runtimeHostStatusFailure(
+                        'remote_runtime_unavailable',
+                        'Waiting for peer computer to connect.'
+                      )
+                    )
+              })()
+            : sendRemoteRuntimeSharedControlRequest<RuntimeStatus>(
+                environment.id,
+                pairedConnection,
+                'status.get',
+                undefined,
+                15_000,
+                undefined,
+                signal
+              ),
         establish: () => {
+          if (isReversePeer) {
+            return
+          }
           ensureRemoteRuntimeSharedControlConnection(environment.id, pairedConnection)
           reconnectRemoteRuntimeSharedControlConnection(environment.id)
         },
-        pause: () => pauseRemoteRuntimeSharedControlRetry(environment.id)
+        pause: () => {
+          if (isReversePeer) {
+            return
+          }
+          pauseRemoteRuntimeSharedControlRetry(environment.id)
+        }
       })
       cached = { key, owner }
       statusOwners.set(environment.id, cached)

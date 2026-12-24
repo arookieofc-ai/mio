@@ -8,6 +8,7 @@ import {
   invalidateEnvironmentStoreObservation
 } from './runtime-environment-store-observation'
 import { RuntimeEnvironmentReconciliationRecordSchema } from '../host-catalog/runtime-environment-reconciliation-record'
+import { ReversePeerLinkSchema } from '../host-catalog/reverse-peer-environment'
 import { readEnvironmentStoreRecords } from './runtime-environment-store-records'
 import {
   getPreferredLoopbackRuntimePort,
@@ -54,7 +55,9 @@ const SidecarEntrySchema = lazyZodSchema(() =>
     miodMigratedAt: z.string().datetime().optional(),
     // Keeps the overlaid pairing revision monotonic after the access that raised it is removed.
     pairingRevisionFloor: z.number().finite().optional(),
-    reconciliation: RuntimeEnvironmentReconciliationRecordSchema.optional()
+    reconciliation: RuntimeEnvironmentReconciliationRecordSchema.optional(),
+    allowReversePeer: z.boolean().optional(),
+    reversePeer: ReversePeerLinkSchema.optional()
   })
 )
 
@@ -210,7 +213,11 @@ export function overlayRuntimeEnvironmentSidecar(
       : {}),
     ...(current.miodDeployment ? { miodDeployment: current.miodDeployment } : {}),
     ...(current.miodMigratedAt ? { miodMigratedAt: current.miodMigratedAt } : {}),
-    ...(current.reconciliation ? { reconciliation: current.reconciliation } : {})
+    ...(current.reconciliation ? { reconciliation: current.reconciliation } : {}),
+    ...(current.allowReversePeer !== undefined
+      ? { allowReversePeer: current.allowReversePeer }
+      : {}),
+    ...(current.reversePeer ? { reversePeer: current.reversePeer } : {})
   })
   return overlaid.success ? overlaid.data : base
 }
@@ -257,6 +264,8 @@ export function writeRuntimeEnvironmentSidecarEntry(
       entry.miodDeployment !== undefined ||
       entry.miodMigratedAt !== undefined ||
       entry.reconciliation !== undefined ||
+      entry.allowReversePeer !== undefined ||
+      entry.reversePeer !== undefined ||
       (entry.pairingRevisionFloor ?? basePairingRevision) > basePairingRevision)
   if (entry && hasState) {
     const { pendingBinding: _staleTarget, ...state } = entry

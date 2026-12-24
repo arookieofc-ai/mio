@@ -1,4 +1,5 @@
 import { sendSharedControlRequest } from './remote-runtime-shared-control-connection-actions'
+import { sendSharedControlEncryptedBinary } from './remote-runtime-shared-control-protocol'
 import type { RuntimeRequestGuard } from '../rpc/runtime-rpc-envelope'
 import type { PairedRuntimeConnection } from '../pairing/paired-runtime-connection'
 import { requestSharedControl } from '../requests/remote-runtime-shared-control-requests'
@@ -21,6 +22,9 @@ export class SharedControlRequests {
       captureSendGuard: () => () => void
     }
   ) {}
+  sendReverseBinary(bytes: Uint8Array<ArrayBufferLike>): boolean {
+    return sendSharedControlEncryptedBinary({ ...this.host.wire(), bytes })
+  }
   request<TResult>(
     method: string,
     params: unknown,

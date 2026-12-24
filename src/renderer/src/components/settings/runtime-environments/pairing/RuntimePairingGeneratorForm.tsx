@@ -1,6 +1,10 @@
 import { Link2, Loader2, RefreshCw } from 'lucide-react'
 import { Button } from '../../../ui/button'
 import { Input } from '../../../ui/input'
+import {
+  getRuntimePairingIntentOptions,
+  RuntimePairingBidirectionalOption
+} from './RuntimePairingBidirectionalOption'
 import { Label } from '../../../ui/label'
 import { ToggleGroup, ToggleGroupItem } from '../../../ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip'
@@ -19,6 +23,7 @@ type RuntimePairingGeneratorFormProps = {
   networkInterfaces: RuntimePairingInterface[]
   disconnectedInterface: RuntimePairingInterface | null
   selectedAddress: string
+  bidirectional: boolean
   refreshingNetworkInterfaces: boolean
   isGeneratingPairing: boolean
   webClientUrl: string | null
@@ -29,6 +34,7 @@ type RuntimePairingGeneratorFormProps = {
   linkExpiry: RuntimePairingLinkExpiry
   onIntentChange: (intent: RuntimePairingIntent) => void
   onSelectedAddressChange: (address: string) => void
+  onBidirectionalChange: (bidirectional: boolean) => void
   onRefreshNetworkInterfaces: () => void
   onGenerate: () => void
   onCopy: (target: 'web' | 'pairing', value: string) => void
@@ -40,6 +46,7 @@ export function RuntimePairingGeneratorForm({
   networkInterfaces,
   disconnectedInterface,
   selectedAddress,
+  bidirectional,
   refreshingNetworkInterfaces,
   isGeneratingPairing,
   webClientUrl,
@@ -50,6 +57,7 @@ export function RuntimePairingGeneratorForm({
   linkExpiry,
   onIntentChange,
   onSelectedAddressChange,
+  onBidirectionalChange,
   onRefreshNetworkInterfaces,
   onGenerate,
   onCopy
@@ -63,38 +71,7 @@ export function RuntimePairingGeneratorForm({
     value: networkInterface.address,
     label: describeNetworkAddress(networkInterface.name, networkInterface.address, t)
   }))
-  const intentOptions: { value: RuntimePairingIntent; label: string; description: string }[] = [
-    {
-      value: 'another',
-      label: t(
-        'auto.components.settings.RuntimePairingUrlGenerator.anotherDevice',
-        'Another device'
-      ),
-      description: t(
-        'auto.components.settings.RuntimePairingUrlGenerator.anotherDeviceHelp',
-        'Tailscale, LAN, or another reachable address'
-      )
-    },
-    {
-      value: 'local',
-      label: t('auto.components.settings.RuntimePairingUrlGenerator.thisComputer', 'This computer'),
-      description: t(
-        'auto.components.settings.RuntimePairingUrlGenerator.localOnlyHelp',
-        'A browser or Mio client on this computer'
-      )
-    },
-    {
-      value: 'custom',
-      label: t(
-        'auto.components.settings.RuntimePairingUrlGenerator.customAddress',
-        'Custom address'
-      ),
-      description: t(
-        'auto.components.settings.RuntimePairingUrlGenerator.customAddressHelp',
-        'SSH tunnel, reverse proxy, or custom hostname'
-      )
-    }
-  ]
+  const intentOptions = getRuntimePairingIntentOptions(t)
   const generatedIsCurrent = generatedAddress === selectedAddress
   // Why: while the chosen interface is disconnected, its alert already says what to do.
   const staleGeneratedLink =
@@ -313,6 +290,13 @@ export function RuntimePairingGeneratorForm({
             ) : null}
           </div>
         )}
+        {intent !== 'local' ? (
+          <RuntimePairingBidirectionalOption
+            checked={bidirectional}
+            disabled={isGeneratingPairing}
+            onCheckedChange={onBidirectionalChange}
+          />
+        ) : null}
         {staleGeneratedLink && selectedAddress !== '' ? (
           <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
             {t(

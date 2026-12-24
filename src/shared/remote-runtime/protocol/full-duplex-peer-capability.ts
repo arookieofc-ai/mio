@@ -1,0 +1,3 @@
+export const FULL_DUPLEX_PEER_RUNTIME_CAPABILITY = 'runtime.full-duplex-peer.v1' as const
+
+export const FULL_DUPLEX_PEER_RUNTIME_CAPABILITIES = [FULL_DUPLEX_PEER_RUNTIME_CAPABILITY] as const

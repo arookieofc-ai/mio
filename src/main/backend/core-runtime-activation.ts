@@ -289,6 +289,9 @@ export async function activateBackendRuntime(
   registerCleanup(() => rpc.stop())
   await timed('rpc', () => rpc.start())
   void scheduleRebootRecovery(runtime, profileStore, agentHookServer, getDaemonProvider())
+  const { activateReversePeerHost } =
+    await import('../ipc/runtime-environments/full-duplex/reverse-peer-connection-lifecycle')
+  activateReversePeerHost({ rpc, runtime, userDataPath: runtimeUserDataPath, registerCleanup })
   let localDesktopDeviceId: string | null = null
   if (desktopLauncherChannel) {
     const { installMiodDesktopMobilePairing } =

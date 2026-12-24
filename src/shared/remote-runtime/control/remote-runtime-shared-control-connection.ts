@@ -79,14 +79,10 @@ export class RemoteRuntimeSharedControlConnection {
   request<TResult>(...args: Parameters<SharedControlRequests['request']>) {
     return this.requests.request<TResult>(...args)
   }
-  subscribe<TResult>(
-    method: string,
-    params: unknown,
-    timeoutMs: number,
-    callbacks: SharedControlTypes.SharedControlSubscriptionCallbacks<TResult>,
-    signal?: AbortSignal
-  ) {
-    return this.requests.subscribe<TResult>(method, params, timeoutMs, callbacks, signal)
+  subscribe<TResult>(...args: Parameters<SharedControlRequests['subscribe']>) {
+    return this.requests.subscribe<TResult>(
+      ...(args as Parameters<SharedControlRequests['subscribe']>)
+    )
   }
   close(error?: Error): void {
     this.intentionallyClosed = true
@@ -102,30 +98,30 @@ export class RemoteRuntimeSharedControlConnection {
   }
   readonly retryNow = (): boolean => this.reconnect.retryNow()
   pauseStandingRetry(): void {
-    if (this.subscriptions.size === 0) {
+    if (this.subscriptions.size === 0 && !this.options.keepAliveStanding?.()) {
       this.retryEpoch += 1
       this.reconnect.clear()
       this.publishDiagnostics()
     }
   }
 
+  readonly sendReversePayload = (payload: unknown): boolean => this.sendEncrypted(payload)
+  readonly sendReverseBinary = (bytes: Uint8Array<ArrayBufferLike>): boolean =>
+    this.requests.sendReverseBinary(bytes)
   private readonly publishDiagnostics = (): void => this.diagnostics.publish()
-  isReady(): boolean {
-    const { state, ws, handshake } = this
-    return sharedControlReady.isSharedControlReady({ state, ws, handshake })
-  }
+  isReady = (): boolean => sharedControlReady.isSharedControlReady(this.wireState())
   getDiagnostics = (): SharedControlTypes.RemoteRuntimeSharedConnectionDiagnostics =>
     this.diagnostics.get()
-  reconnectNow(): void {
+  private wireState = () => ({ state: this.state, ws: this.ws, handshake: this.handshake })
+  reconnectNow = (): void =>
     refreshRemoteRuntimeSharedControl({
       intentionallyClosed: this.intentionallyClosed,
       ready: this.isReady(),
       close: (error) => this.closeSocket(error, { preserveReadyWaitersAndPendingRequests: true }),
       open: () => this.open()
     })
-  }
-  private ensureReadyWithTimeout(timeoutMs: number, signal?: AbortSignal): Promise<void> {
-    return ensureSharedControlReady({
+  private ensureReadyWithTimeout = (timeoutMs: number, signal?: AbortSignal): Promise<void> =>
+    ensureSharedControlReady({
       state: this.state,
       ws: this.ws,
       handshake: this.handshake,
@@ -134,7 +130,6 @@ export class RemoteRuntimeSharedControlConnection {
       signal,
       open: () => sharedControlReady.openIfSocketClosed(this.ws, () => this.open())
     })
-  }
 
   private open(): void {
     if (this.opening !== null || this.intentionallyClosed) {
@@ -221,7 +216,9 @@ export class RemoteRuntimeSharedControlConnection {
         this.readiness.scheduleStableReset(generation)
       },
       replaySubscriptions: () => this.replaySubscriptions(),
-      publishDiagnostics: () => this.publishDiagnostics()
+      publishDiagnostics: () => this.publishDiagnostics(),
+      onReverseText: this.options.onReverseText,
+      onReverseBinary: this.options.onReverseBinary
     })
   }
 
@@ -229,28 +226,21 @@ export class RemoteRuntimeSharedControlConnection {
     this.everReady = sharedControlActions.replayRuntimeControlSubscriptions({
       subscriptions: this.subscriptions,
       deviceToken: this.connection.credential.deviceToken,
-      send: (payload) => this.sendEncrypted(payload),
+      send: this.sendEncrypted,
       tagReplayedResponses: this.everReady
     })
   }
-
   private closeSubscription(requestId: string): void {
     closeSharedControlConnectionSubscription({
       subscriptions: this.subscriptions,
       retiredRequestIds: this.retiredRequestIds,
       requestId,
       deviceToken: this.connection.credential.deviceToken,
-      send: (payload) => this.sendEncrypted(payload)
+      send: this.sendEncrypted
     })
   }
-
   private readonly sendEncrypted = (payload: unknown): boolean =>
-    sharedControlProtocol.sendSharedControlEncrypted({
-      state: this.state,
-      ws: this.ws,
-      handshake: this.handshake,
-      payload
-    })
+    sharedControlProtocol.sendSharedControlEncrypted({ ...this.wireState(), payload })
 
   private readonly handleSocketClosed: SharedControlTypes.SharedControlSocketClosed = (
     refused,
@@ -283,7 +273,8 @@ export class RemoteRuntimeSharedControlConnection {
         !this.intentionallyClosed &&
         this.state === 'closed' &&
         this.opening === null,
-      subscriptionCount: () => this.subscriptions.size,
+      subscriptionCount: () =>
+        this.subscriptions.size + (this.options.keepAliveStanding?.() ? 1 : 0),
       reconnect: this.reconnect,
       open: () => this.open(),
       publish: this.publishDiagnostics
@@ -308,6 +299,7 @@ export class RemoteRuntimeSharedControlConnection {
     this.ws = this.handshake = null
     this.socketCleanup = null
     this.state = 'closed'
+    this.options.onSocketReset?.()
     this.publishDiagnostics()
   }
 }

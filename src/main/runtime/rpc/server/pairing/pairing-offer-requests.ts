@@ -127,6 +127,7 @@ export async function requestRuntimePairingOffer(
     grants?: readonly RuntimeDeviceGrant[]
     offerTtlMs?: number
     createdByDeviceId?: string
+    bidirectional?: boolean
   },
   lookup: DefaultRouteInterfaceLookup = getWindowsDefaultRouteInterfaceNames
 ): Promise<ReturnType<PairingOfferServer['createPairingOffer']>> {
@@ -158,7 +159,8 @@ export async function requestRuntimePairingOffer(
     ...(!thisComputerOnly ? { restoresNetworkExposure: true as const } : {}),
     grants: args.grants,
     offerTtlMs: args.offerTtlMs,
-    createdByDeviceId: args.createdByDeviceId
+    createdByDeviceId: args.createdByDeviceId,
+    bidirectional: !thisComputerOnly && args.bidirectional === true
   })
 }
 

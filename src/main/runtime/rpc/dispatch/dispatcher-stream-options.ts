@@ -27,6 +27,7 @@ export type RpcDispatchStreamingOptions = Partial<
     | 'deviceSelf'
     | 'mobileRelayHosts'
     | 'peerDesktops'
+    | 'reversePeer'
     | 'delegatedMobileDevices'
     | 'delegatedPhoneServerOffers'
     | 'sendBinary'
@@ -88,6 +89,7 @@ export function rpcContextFromTransport(
     deviceSelf: options?.deviceSelf,
     mobileRelayHosts: options?.mobileRelayHosts,
     peerDesktops: options?.peerDesktops,
+    reversePeer: options?.reversePeer,
     delegatedMobileDevices: options?.delegatedMobileDevices,
     delegatedPhoneServerOffers: options?.delegatedPhoneServerOffers,
     sendBinary: options?.sendBinary,
