@@ -1,6 +1,8 @@
-import { paneTabHost } from '@/components/native-chat/drafts/native-chat-pane-draft-moves'
 import { toast } from 'sonner'
-import { moveNativeChatPaneDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-move'
+import {
+  moveNativeChatPaneDraft,
+  paneTabHost
+} from '@/components/native-chat/drafts/native-chat-pane-draft-moves'
 import { adoptMovedPane, holdPaneTabMove, reportUnconfirmedPaneMove } from './pending-pane-tab-move'
 import type { AppState } from '@/store/types'
 import { translate } from '@/i18n/i18n'

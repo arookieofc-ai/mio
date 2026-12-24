@@ -2,7 +2,7 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import type { SettingsFileState } from '../../../../../shared/settings/settings-file/settings-file-types'
 import { callEnvironmentEnvelope } from '../../runtime/client/web-runtime-calls'
 import { unwrapRuntimeRpcResult } from '../../../runtime/rpc/calls/runtime-rpc-result'
-import { isTauriLocalRuntimeEnvironmentId } from '../../tauri-runtime-startup'
+import { isTauriLocalRuntimeEnvironmentId } from '../../tauri-local-runtime'
 
 export type PortableSettingsResult = {
   settings: Partial<GlobalSettings>
