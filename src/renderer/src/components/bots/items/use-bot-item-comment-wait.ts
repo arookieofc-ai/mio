@@ -9,38 +9,14 @@ import {
 } from '../../../../../shared/bots/bot-item-comment-wait'
 import { useSessionFeed } from '../../native-chat/session/status/structured-agent-session-status-hooks'
 
-const SENDING_CUE_DELAY_MS = 1000
+import {
+  SENDING_CUE_DELAY_MS,
+  createBotItemSendingCueHook,
+  createBotItemCommentWaitHoldHook
+} from '../../../../../shared/bots/bot-item-comment-wait-cue'
 
-/** True a second after the comment was sent, so a quick answer never shows a wait for itself. */
-function useBotItemSendingCue(showAt: number): boolean {
-  const [shown, setShown] = useState(() => Date.now() >= showAt)
-  useEffect(() => {
-    if (shown) {
-      return
-    }
-    const timer = setTimeout(() => setShown(true), showAt - Date.now())
-    return () => clearTimeout(timer)
-  }, [showAt, shown])
-  return shown
-}
-
-const COMMENT_WAIT_HOLD_MS = 1000
-
-/** Keeps the line a second after it ends: between two replies a chat has nothing to say for a moment. */
-function useBotItemCommentWaitHold(text: string | null): string | null {
-  const [held, setHeld] = useState(text)
-  if (text !== null && text !== held) {
-    setHeld(text)
-  }
-  useEffect(() => {
-    if (text !== null || held === null) {
-      return
-    }
-    const timer = setTimeout(() => setHeld(null), COMMENT_WAIT_HOLD_MS)
-    return () => clearTimeout(timer)
-  }, [text, held])
-  return text ?? held
-}
+const useBotItemSendingCue = createBotItemSendingCueHook({ useEffect, useState })
+const useBotItemCommentWaitHold = createBotItemCommentWaitHoldHook({ useEffect, useState })
 
 /** What the chat that has this comment is doing, a second after it was sent. */
 export function useBotItemCommentWait(
