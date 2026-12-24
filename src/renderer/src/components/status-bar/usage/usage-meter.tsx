@@ -36,7 +36,7 @@ export function UsageBar({
       className={cn('block overflow-hidden rounded-full', trackClassName, className)}
     >
       <span
-        className={`block h-full rounded-full transition-all duration-300 ${usageBarClass(usedPercent, tone)}`}
+        className={`block h-full rounded-full transition-all duration-300 motion-reduce:transition-none ${usageBarClass(usedPercent, tone)}`}
         style={{ width: `${getDisplayedUsagePercentage(usedPercent, display)}%` }}
       />
     </span>

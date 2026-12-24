@@ -1,5 +1,6 @@
 import {
   addUsagePriceEstimate,
+  buildUsageDailyReport,
   buildUsageTopKeys,
   countUsageBreakdownSessions,
   emptyUsagePriceEstimate,
@@ -44,7 +45,7 @@ export function buildSummary(
     cacheWriteTokens += row.cacheWriteTokens
     turns += row.turnCount
     zeroCacheReadTurns += row.zeroCacheReadTurnCount
-    addUsagePriceEstimate(pricing, row.model, estimateCostUsd(row.model, row))
+    addUsagePriceEstimate(pricing, estimateCostUsd(row.model, row))
   }
 
   const { topModel, topProject } = buildUsageTopKeys(
@@ -77,22 +78,22 @@ export function buildDaily(
   scope: ClaudeUsageScope,
   range: ClaudeUsageRange
 ): ClaudeUsageDailyPoint[] {
-  const byDay = new Map<string, ClaudeUsageDailyPoint>()
-  for (const row of filterUsageDaily(state.dailyAggregates, scope, range)) {
-    const existing = byDay.get(row.day) ?? {
-      day: row.day,
-      inputTokens: 0,
-      outputTokens: 0,
-      cacheReadTokens: 0,
-      cacheWriteTokens: 0
+  return buildUsageDailyReport(
+    filterUsageDaily(state.dailyAggregates, scope, range),
+    filterUsageSessions(state.sessions, scope, range),
+    () => ({ inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }),
+    (target, row) => {
+      target.inputTokens += row.inputTokens
+      target.outputTokens += row.outputTokens
+      target.cacheReadTokens += row.cacheReadTokens
+      target.cacheWriteTokens += row.cacheWriteTokens
+      return {
+        tokens: row.inputTokens + row.outputTokens + row.cacheReadTokens + row.cacheWriteTokens,
+        activity: row.turnCount,
+        cost: estimateCostUsd(row.model, row)
+      }
     }
-    existing.inputTokens += row.inputTokens
-    existing.outputTokens += row.outputTokens
-    existing.cacheReadTokens += row.cacheReadTokens
-    existing.cacheWriteTokens += row.cacheWriteTokens
-    byDay.set(row.day, existing)
-  }
-  return [...byDay.values()].sort((left, right) => left.day.localeCompare(right.day))
+  )
 }
 
 export function buildBreakdown(

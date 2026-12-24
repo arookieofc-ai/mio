@@ -38,9 +38,9 @@ export function UsageMultiMetricTable({
         </button>
       </CollapsibleTrigger>
       <CollapsibleContent animation="height">
-        <div className="mt-1 overflow-x-auto">
+        <div className="mt-1 max-h-80 overflow-auto scrollbar-sleek">
           <table className="min-w-full text-xs">
-            <thead>
+            <thead className="sticky top-0 bg-card">
               <tr className="border-b border-border/50 text-left text-muted-foreground">
                 <th className="px-2 py-1.5 font-medium">
                   {t('components.stats.usageMultiMetric.day', 'Day')}

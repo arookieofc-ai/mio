@@ -8,15 +8,20 @@ import type {
 import type { OpenCodeUsageDailyAggregate, OpenCodeUsageSession } from './types'
 import {
   addUsageTotals,
+  buildUsageDailyPoints,
   buildUsageTopKeys,
   countUsageBreakdownSessions,
   emptyUsageTotals
 } from '../usage/rollups/usage-token-rollups'
 
-export {
-  buildUsageDailyPoints as buildOpenCodeUsageDailyPoints,
-  buildUsageRecentSessions as buildOpenCodeUsageRecentSessions
-} from '../usage/rollups/usage-token-rollups'
+export { buildUsageRecentSessions as buildOpenCodeUsageRecentSessions } from '../usage/rollups/usage-token-rollups'
+
+export function buildOpenCodeUsageDailyPoints(
+  daily: OpenCodeUsageDailyAggregate[],
+  sessions: OpenCodeUsageSession[]
+) {
+  return buildUsageDailyPoints(daily, sessions, (row) => row.estimatedCostUsd)
+}
 
 function addCost(left: number | null, right: number | null): number | null {
   if (left === null && right === null) {
@@ -34,11 +39,15 @@ export function buildOpenCodeUsageSummary(
   const totals = emptyUsageTotals()
   let events = 0
   let estimatedCostUsd: number | null = null
+  let hasUnpricedModels = false
+  let cacheWriteInputTokens = 0
 
   for (const row of filteredDaily) {
     addUsageTotals(totals, row)
     events += row.eventCount
     estimatedCostUsd = addCost(estimatedCostUsd, row.estimatedCostUsd)
+    hasUnpricedModels ||= !!row.hasUnpricedModels || row.estimatedCostUsd === null
+    cacheWriteInputTokens += row.cacheWriteInputTokens ?? 0
   }
 
   const { topModel, topProject } = buildUsageTopKeys(filteredDaily, (row) => row.totalTokens)
@@ -50,6 +59,8 @@ export function buildOpenCodeUsageSummary(
     events,
     ...totals,
     estimatedCostUsd,
+    hasUnpricedModels,
+    cacheWriteInputTokens,
     topModel,
     topProject,
     hasAnyOpenCodeData: filteredSessions.length > 0 || filteredDaily.length > 0

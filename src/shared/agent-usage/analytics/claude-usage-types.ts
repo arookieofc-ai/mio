@@ -1,4 +1,8 @@
-import type { AgentUsageScanState, AgentUsageSnapshot } from './usage-analytics-types'
+import type {
+  AgentUsageScanState,
+  AgentUsageSnapshot,
+  UsageDailyMetrics
+} from './usage-analytics-types'
 
 export type ClaudeUsageScope = 'mio' | 'all'
 export type ClaudeUsageRange = '7d' | '30d' | '90d' | 'all'
@@ -28,7 +32,7 @@ export type ClaudeUsageSummary = ClaudeUsageDisplayTokens & {
   hasAnyClaudeData: boolean
 }
 
-export type ClaudeUsageDailyPoint = ClaudeUsageDisplayTokens & { day: string }
+export type ClaudeUsageDailyPoint = ClaudeUsageDisplayTokens & UsageDailyMetrics
 
 export type ClaudeUsageBreakdownRow = ClaudeUsageDisplayTokens & {
   key: string

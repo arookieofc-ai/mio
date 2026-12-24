@@ -15,7 +15,7 @@ export type UsageMultiMetricSeriesStyle = {
 export const USAGE_MULTI_METRIC_STYLE: Record<UsageMultiMetricKey, UsageMultiMetricSeriesStyle> = {
   total: { stroke: 'stroke-chart-1', dot: 'bg-chart-1', colorVar: 'var(--chart-1)', width: 2 },
   cached: { stroke: 'stroke-chart-2', dot: 'bg-chart-2', colorVar: 'var(--chart-2)', width: 2 },
-  sessions: { stroke: 'stroke-chart-3', dot: 'bg-chart-3', colorVar: 'var(--chart-3)', width: 2 },
+  activity: { stroke: 'stroke-chart-3', dot: 'bg-chart-3', colorVar: 'var(--chart-3)', width: 2 },
   cost: { stroke: 'stroke-chart-4', dot: 'bg-chart-4', colorVar: 'var(--chart-4)', width: 2 }
 }
 
@@ -31,7 +31,7 @@ export function formatUsageMultiMetricAxisTick(
     case 'total':
     case 'cached':
       return formatTokens(value, intlLocale)
-    case 'sessions':
+    case 'activity':
       return Math.round(value).toLocaleString(intlLocale)
     case 'cost':
       return formatCost(value)
@@ -44,8 +44,8 @@ export function usageMultiMetricLabel(key: UsageMultiMetricKey, t: Translate): s
       return t('components.stats.usageMultiMetric.total', 'Total tokens')
     case 'cached':
       return t('components.stats.usageMultiMetric.cached', 'Cached tokens')
-    case 'sessions':
-      return t('components.stats.usageMultiMetric.sessions', 'Active sessions')
+    case 'activity':
+      return t('components.stats.usageMultiMetric.activity', 'Activity')
     case 'cost':
       return t('components.stats.usageMultiMetric.cost', 'Est. cost')
   }
@@ -63,9 +63,9 @@ export function formatUsageMultiMetricValue(
       return `${formatTokens(raw.total, intlLocale)} ${tokensUnit}`
     case 'cached':
       return raw.cached === null ? '—' : `${formatTokens(raw.cached, intlLocale)} ${tokensUnit}`
-    case 'sessions':
-      return raw.sessions === null ? '—' : raw.sessions.toLocaleString(intlLocale)
+    case 'activity':
+      return raw.activity === null ? '—' : raw.activity.toLocaleString(intlLocale)
     case 'cost':
-      return formatCost(raw.cost)
+      return raw.cost === null ? '—' : formatCost(raw.cost)
   }
 }

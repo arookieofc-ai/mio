@@ -43,10 +43,12 @@ const openCodeUsageAggregation = createUsageEventAggregation<
     empty: () => ({ estimatedCostUsd: null, cacheWriteInputTokens: 0 }),
     fromEvent: (event) => ({
       estimatedCostUsd: event.estimatedCostUsd,
+      hasUnpricedModels: event.estimatedCostUsd === null,
       cacheWriteInputTokens: event.cacheWriteInputTokens ?? 0
     }),
     fold: (target, source) => {
       target.estimatedCostUsd = addCost(target.estimatedCostUsd, source.estimatedCostUsd)
+      target.hasUnpricedModels ||= source.hasUnpricedModels || source.estimatedCostUsd === null
       target.cacheWriteInputTokens =
         (target.cacheWriteInputTokens ?? 0) + (source.cacheWriteInputTokens ?? 0)
     }

@@ -4,7 +4,8 @@ import type {
   AgentUsageSessionRow,
   AgentUsageSnapshot,
   AgentUsageSummary,
-  AgentUsageTokenTotals
+  AgentUsageTokenTotals,
+  UsageDailyMetrics
 } from './usage-analytics-types'
 
 export type OpenCodeUsageScope = 'mio' | 'all'
@@ -15,9 +16,14 @@ export type OpenCodeUsageScanState = AgentUsageScanState<'hasAnyOpenCodeData'>
 
 export type OpenCodeUsageSummary = AgentUsageSummary<'hasAnyOpenCodeData'> & {
   estimatedCostUsd: number | null
+  hasUnpricedModels?: boolean
+  cacheWriteInputTokens?: number
 }
 
-export type OpenCodeUsageDailyPoint = AgentUsageTokenTotals & { day: string }
+export type OpenCodeUsageDailyPoint = AgentUsageTokenTotals &
+  UsageDailyMetrics & {
+    cacheWriteInputTokens?: number
+  }
 
 export type OpenCodeUsageBreakdownRow = AgentUsageBreakdownRow & {
   estimatedCostUsd: number | null

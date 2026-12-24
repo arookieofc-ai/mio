@@ -1,7 +1,12 @@
 import type { AppState } from '../../types'
-import type { UsageData } from './usage-provider-slice-contract'
+import type { UsageApi, UsageData } from './usage-provider-slice-contract'
 import type { UsageSnapshot, UsageProviderTypes, UsageFailure } from './usage-provider-types'
-import { mergeUsageFailure, readUsageData, createUsagePatch } from './usage-provider-slice-state'
+import {
+  mergeUsageFailure,
+  readUsageData,
+  createUsagePatch,
+  emptyUsageReport
+} from './usage-provider-slice-state'
 
 /** Every write names the Stats host view it came from, so one host's answer never lands in another's. */
 export function createUsageProviderHostWrites<
@@ -28,7 +33,47 @@ export function createUsageProviderHostWrites<
       update(view, { scanState: { ...state, isScanning } })
     }
   }
+  type Query = Pick<T, 'scope' | 'range'>
+  let overviewQuery: Query | undefined
+  const selection = (): Query => overviewQuery ?? read()
+  // Overview filters locally across all days. Keep each provider tab's own query intact.
+  const observe = (api: UsageApi<T>, query: Query | undefined, onReconnect: () => void) => {
+    const view = shownView()
+    overviewQuery = query
+    const unsubscribe = api.onConnectionChanged?.((connected, detail) => {
+      if (view !== shownView()) {
+        return
+      }
+      if (detail?.initial || detail?.unavailable) {
+        updateFailure(view, { terminal: detail.unavailable === true })
+      } else if (connected) {
+        updateFailure(view, { terminal: false })
+        onReconnect()
+      } else {
+        setScanning(view, false)
+      }
+    })
+    return () => {
+      if (overviewQuery === query) {
+        overviewQuery = undefined
+      }
+      unsubscribe?.()
+    }
+  }
+  const selectQuery = (patch?: Partial<Query>): void => {
+    const current = read()
+    const { summary } = current
+    const { scope, range } = overviewQuery ?? { ...current, ...patch }
+    if (summary && (summary.scope !== scope || summary.range !== range)) {
+      update(shownView(), { ...patch, ...emptyUsageReport() })
+    } else if (patch) {
+      update(shownView(), patch)
+    }
+  }
   return {
+    observe,
+    selection,
+    selectQuery,
     shownView,
     read,
     update,
