@@ -31,7 +31,11 @@ import { formatTimeAgo } from '../../worktree/agent-lineage/agent-row-display'
 import { homeListStylesSheet } from '../home-list-styles'
 import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import { MobileHomeStats } from '../MobileHomeStats'
-import { selectHomeUsageSections, type HomeUsageCard } from './home-usage-cards'
+import {
+  selectHomeUsageSections,
+  type HomeUsageSection,
+  type HomeUsageCard
+} from './home-usage-cards'
 import { MobileHomeUsageMeter } from './MobileHomeUsageMeter'
 import { useHomeTabComputer } from './MobileHomeTabComputer'
 import { useHomeTabHost } from './home-tab-host'
@@ -232,7 +236,7 @@ function HostUsage(props: {
       <UsageEmpty
         message={t(
           'home.usage.addAccountsOnComputer',
-          'Add accounts in Orca on your computer, in Settings → Accounts.'
+          'Add accounts in Mio on your computer, in Settings → Accounts.'
         )}
       />
     )
@@ -243,14 +247,14 @@ function HostUsage(props: {
       entering={reducedMotion || props.host.id === initialHostId ? undefined : FadeIn.duration(180)}
     >
       {sections.map((section, index) => (
-        <View key={section.id}>
+        <View key={section.provider}>
           <MobileHomeSectionHeading
             title={
-              section.id === 'other'
+              section.provider === 'antigravity'
                 ? sections.length === 1
                   ? t('home.tabs.agents', 'Agents')
                   : t('accounts.screen.otherAgents', 'Other agents')
-                : getProviderDisplayName(section.id)
+                : getProviderDisplayName(section.provider)
             }
             first={props.first && index === 0}
             aside={formatUpdatedLabel(section.updatedAt, now, t)}
@@ -258,7 +262,8 @@ function HostUsage(props: {
           <View style={homeListStyles.group}>
             {section.cards.map((card, cardIndex) => (
               <UsageCard
-                key={card.key}
+                key={card.accountId === null ? 'default' : `managed:${card.accountId}`}
+                provider={section.provider}
                 card={card}
                 separated={cardIndex > 0}
                 now={now}
@@ -275,6 +280,7 @@ function HostUsage(props: {
 
 function UsageCard(props: {
   card: HomeUsageCard
+  provider: HomeUsageSection['provider']
   separated: boolean
   now: number
   reducedMotion: boolean
@@ -284,22 +290,23 @@ function UsageCard(props: {
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const [pressed, setPressed] = useState(false)
-  const { card } = props
-  const title = !card.managedProvider
-    ? getProviderDisplayName(card.provider)
+  const { card, provider } = props
+  const managedProvider = provider !== 'antigravity'
+  const title = !managedProvider
+    ? getProviderDisplayName(provider)
     : card.email == null
       ? t('accounts.screen.default', 'System default')
       : getManagedAccountPrimaryLabel({ email: card.email, displayName: card.displayName })
   // A named card keeps its email on the second line, as desktop rows do; other providers carry their own update time.
-  const subtitle = !card.managedProvider
-    ? (formatUpdatedLabel(card.updatedAt, props.now, t) ?? null)
+  const subtitle = !managedProvider
+    ? (formatUpdatedLabel(card.limits?.updatedAt ?? null, props.now, t) ?? null)
     : card.email == null
       ? t('accounts.screen.agentLogin', "Use the agent's own login")
       : title === card.email
         ? card.subtitle
         : [card.email, card.subtitle].filter(Boolean).join(' · ')
   const windows = card.metered
-    ? resolveUsageWindowRows(card.limits, t, { showEmptyWindows: card.managedProvider })
+    ? resolveUsageWindowRows(card.limits, t, { showEmptyWindows: managedProvider })
     : []
   return (
     <Pressable
@@ -324,7 +331,7 @@ function UsageCard(props: {
       >
         <View style={styles.head}>
           <View style={styles.tile}>
-            <MobileAgentIcon agentId={card.provider} size={16} />
+            <MobileAgentIcon agentId={provider} size={16} />
           </View>
           <View style={styles.headText}>
             <Text style={styles.cardTitle} numberOfLines={1}>
@@ -358,7 +365,7 @@ function UsageCard(props: {
           <ProviderBalanceRows balance={card.limits.prepaidBalance} />
         ) : null}
         {/* As on Accounts: a System default with no reading shows no error, only its hint. */}
-        {card.limits?.error && (card.metered || !card.managedProvider) ? (
+        {card.limits?.error && (card.metered || !managedProvider) ? (
           <View style={styles.statusNote}>
             <UsageStatusNote limits={card.limits} />
           </View>

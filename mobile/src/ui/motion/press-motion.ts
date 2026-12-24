@@ -31,7 +31,7 @@ export function pressScaleDimStyle(pressed: boolean, reduceMotion: boolean) {
 export function rowHighlightStyle(pressed: boolean, colors: MobilePalette) {
   return {
     ...StyleSheet.absoluteFill,
-    backgroundColor: colors.fillPressed,
+    backgroundColor: colors.translucentFill,
     opacity: pressed ? 1 : 0,
     ...cssTransition(['opacity'], pressed ? duration.instant : duration.fast, ease.out)
   }
