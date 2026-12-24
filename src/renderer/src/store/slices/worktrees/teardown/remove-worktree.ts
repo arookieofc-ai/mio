@@ -74,18 +74,16 @@ export function createRemoveWorktree(
     } = start
     const sameIdSurvivingHostId = catalogSurvivorHostId ?? options?.sameIdSurvivingHostId ?? null
     const deleteStateKey = getWorktreeDeleteStateKey(get(), worktreeId, requiredExecutionHostId)
+    const deleteMark = {
+      isDeleting: true,
+      phase: 'deleting' as const,
+      ...(requiredExecutionHostId ? { executionHostId: requiredExecutionHostId } : {}),
+      error: null,
+      canForceDelete: false,
+      forceDeleteReason: null
+    }
     set((s) => ({
-      deleteStateByWorktreeId: {
-        ...s.deleteStateByWorktreeId,
-        [deleteStateKey]: {
-          isDeleting: true,
-          phase: 'deleting',
-          ...(requiredExecutionHostId ? { executionHostId: requiredExecutionHostId } : {}),
-          error: null,
-          canForceDelete: false,
-          forceDeleteReason: null
-        }
-      }
+      deleteStateByWorktreeId: { ...s.deleteStateByWorktreeId, [deleteStateKey]: deleteMark }
     }))
 
     try {
@@ -295,6 +293,9 @@ export function createRemoveWorktree(
         },
         sessionRefusal
       )
+      if (get().deleteStateByWorktreeId[deleteStateKey] !== deleteMark) {
+        return { ok: false as const, error, superseded: true as const }
+      }
       set((s) => ({
         deleteStateByWorktreeId: {
           ...s.deleteStateByWorktreeId,
