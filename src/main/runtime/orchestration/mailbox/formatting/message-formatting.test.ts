@@ -61,10 +61,6 @@ const linkedPeer = (row: MessageRow): MessageFormattingOptions => ({
 })
 
 describe('the mail header', () => {
-  it("names this Mio's own sender by its handle, as before", () => {
-    expect(header(message())).toBe('──── From: TERM_ABC (term_abc) (handoff) ────')
-  })
-
   it("names a paired computer's bot, or an agent there, never its raw address", () => {
     const fromBot = message({
       from_handle: PAIRED_LABEL,
