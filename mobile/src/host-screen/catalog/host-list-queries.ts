@@ -63,6 +63,7 @@ const storedWorktreeRow = z.custom<Worktree>(
   (row) => storedWorktreeRowSchema.safeParse(row).success
 )
 const storedRelayHostSchema = z.looseObject({
+  runtimeId: z.string().min(1).max(128).optional(),
   hostId: z.string().startsWith('runtime:'),
   label: z.string(),
   health: z.string(),

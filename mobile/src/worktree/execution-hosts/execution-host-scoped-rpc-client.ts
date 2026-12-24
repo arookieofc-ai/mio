@@ -53,6 +53,7 @@ export function routeRpcClientCalls(
     getState: () => client.getState(),
     getReconnectAttempt: () => client.getReconnectAttempt(),
     getLastConnectedAt: () => client.getLastConnectedAt(),
+    onInbound: client.onInbound?.bind(client),
     getLastInboundAt: client.getLastInboundAt && (() => client.getLastInboundAt?.() ?? null),
     getGeneration: client.getGeneration && (() => client.getGeneration?.() ?? 0),
     carriesRpcEnvelope: client.carriesRpcEnvelope && (() => client.carriesRpcEnvelope?.() ?? true),
