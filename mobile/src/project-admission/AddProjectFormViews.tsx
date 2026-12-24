@@ -154,7 +154,7 @@ export function CloneRepositoryView<Tag>(props: { flow: AddProjectFlow<Tag>; sub
           key="url"
           value={form.url}
           onChangeText={form.setUrl}
-          placeholder="https://github.com/owner/repo"
+          placeholder={t('projectAdmission.repositoryUrlExample', 'https://github.com/owner/repo')}
           accessibilityLabel={t('projectAdmission.repositoryUrl', 'Repository URL')}
           monospace
           autoFocus={form.url === ''}
