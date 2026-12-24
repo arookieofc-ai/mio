@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { translate } from '@/i18n/i18n'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { subscribeStructuredAgentSessionLoops } from '@/runtime/native-chat/requests/structured-agent-session-subscriptions'
@@ -52,8 +52,10 @@ export function useStructuredAgentSessionLoops(args: {
   const { sessionId, target, enabled } = args
   const [loops, setLoops] = useState<readonly AgentSessionLoopDescriptor[]>(EMPTY_LOOPS)
   const [expanded, setExpanded] = useState(false)
+  const streamRevision = useRef(0)
 
   useEffect(() => {
+    streamRevision.current++
     setLoops(EMPTY_LOOPS)
     setExpanded(false)
     if (!enabled) {
@@ -68,6 +70,7 @@ export function useStructuredAgentSessionLoops(args: {
         if (disposed || event.sessionId !== sessionId) {
           return
         }
+        streamRevision.current++
         setLoops(event.loops)
         if (event.loops.length === 0) {
           setExpanded(false)
@@ -90,11 +93,16 @@ export function useStructuredAgentSessionLoops(args: {
 
   const execute = useCallback(
     async (operation: AgentSessionLoopOperation): Promise<AgentSessionLoopResult> => {
+      const revision = streamRevision.current
       const result = await callStructuredAgentSession<AgentSessionLoopResult>(
         target,
         'agentSession.loop',
         { sessionId, operation }
       )
+      // The immediate first run can publish a newer snapshot before creation returns.
+      if (revision !== streamRevision.current) {
+        return result
+      }
       setLoops(result.loops)
       if (result.loops.length === 0) {
         setExpanded(false)

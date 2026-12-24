@@ -1,4 +1,5 @@
 export const AGENT_SESSION_LOOP_RUNTIME_CAPABILITY = 'agent-session.loop.v1' as const
+export const AGENT_SESSION_LOOP_EDIT_RUNTIME_CAPABILITY = 'agent-session.loop.edit.v1' as const
 
 export const AGENT_SESSION_LOOP_MIN_INTERVAL_MS = 1_000
 export const AGENT_SESSION_LOOP_DEFAULT_INTERVAL_MS = 10 * 60_000
@@ -26,6 +27,7 @@ export type AgentSessionLoopDescriptor = {
 export type AgentSessionLoopOperation =
   | { action: 'list' }
   | { action: 'create'; prompt: string; intervalMs: number }
+  | { action: 'edit'; loopId: string; prompt: string }
   | { action: 'pause'; loopId?: string }
   | { action: 'resume'; loopId?: string }
   | { action: 'stop'; loopId?: string }

@@ -9,7 +9,7 @@ import { eventually } from '../host/testing/structured-agent-session-queued-mess
 import { getStructuredSessionLoopManager } from './structured-agent-session-loop-wiring'
 
 it('defers a due loop until the last subagent settles even with a command still running', async () => {
-  let now = HOST_TEST_NOW
+  const now = HOST_TEST_NOW
   const rig = await createQueuedMessageTestRig({ now: () => now })
   const manager = getStructuredSessionLoopManager(rig.host)
   const handle = (id: string) => ({ idKind: 'task_id' as const, id })
@@ -31,8 +31,7 @@ it('defers a due loop until the last subagent settles even with a command still 
     )
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     manager.execute(SESSION, { action: 'create', intervalMs: 1_000, prompt: 'continue' })
-    now += 1_000
-    await vi.advanceTimersByTimeAsync(1_000)
+    await vi.advanceTimersByTimeAsync(0)
     vi.useRealTimers()
     expect(loop()).toMatchObject({ pendingWhileBusy: true, runCount: 0, lastTriggeredAt: null })
 
