@@ -9,7 +9,10 @@ import {
 } from '../../../../../../shared/file-links/explicit-file-link-target'
 import type { NativeChatFileLinkContext } from './native-chat-file-link-context'
 
+import type { FileRangeEnd } from '../../../../../../shared/file-links/file-link-location'
+
 export type NativeChatResolvedFileLink = {
+  rangeEnd?: FileRangeEnd
   absolutePath: string
   line: number | null
   column: number | null
@@ -23,7 +26,7 @@ function hasDirectorySeparator(pathText: string): boolean {
 
 function resolvePathText(
   pathText: string,
-  fallbackLine: number | null,
+  fallback: Extract<NativeChatHrefRoute, { kind: 'file' }>,
   context: NativeChatFileLinkContext
 ): NativeChatResolvedFileLink | null {
   const parsed = parseExplicitFileLinkTarget(pathText, { allowRelativeDirectoryPath: true })
@@ -37,8 +40,9 @@ function resolvePathText(
   }
   return {
     absolutePath: resolved.absolutePath,
-    line: resolved.line ?? fallbackLine,
-    column: resolved.column,
+    line: resolved.line ?? fallback.line,
+    column: resolved.line === null ? (fallback.column ?? null) : resolved.column,
+    rangeEnd: resolved.line === null ? fallback.rangeEnd : resolved.rangeEnd,
     ...(hasDirectorySeparator(pathText) ? { isDirectoryHint: true as const } : {})
   }
 }
@@ -73,11 +77,12 @@ export function resolveNativeChatFileLink(
     return absolutePath
       ? {
           absolutePath,
-          line: null,
-          column: null,
+          line: route.line,
+          column: route.column ?? null,
+          rangeEnd: route.rangeEnd,
           ...(hasDirectorySeparator(route.pathText) ? { isDirectoryHint: true as const } : {})
         }
       : null
   }
-  return resolvePathText(route.pathText, route.line, context)
+  return resolvePathText(route.pathText, route, context)
 }

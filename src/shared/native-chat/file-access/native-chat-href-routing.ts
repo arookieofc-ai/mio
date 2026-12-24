@@ -1,17 +1,25 @@
 import { isWindowsAbsolutePathLike } from '../../file-access/cross-platform-path'
+import {
+  BARE_FILE_LOCATION_PATTERN,
+  formatFileLinkLocation,
+  parseFileHrefLocation,
+  parseFileLinkLocation,
+  splitPathLineHash,
+  parseLineHashFragment,
+  type FileRangeEnd
+} from '../../file-links/file-link-location'
 import { fileUriToFilesystemPath } from '../../file-links/file-uri-path'
 import { encodeWellFormedURIComponent } from '../../text/well-formed-uri-component'
 import { decodeUriComponentOrOriginal as maybeDecodeHrefPath } from '../../text/decode-uri-component'
 
+type ChatFileLocation = { line: number | null; column?: number; rangeEnd?: FileRangeEnd }
 export type NativeChatHrefRoute =
   | { kind: 'web'; url: string }
-  | { kind: 'file'; pathText: string; line: number | null; pathKind?: 'literal' }
+  | ({ kind: 'file'; pathText: string; pathKind?: 'literal' } & ChatFileLocation)
   | { kind: 'none' }
 
 const WEB_SCHEME_PATTERN = /^(?:https?|mailto):/i
 const SCHEME_PATTERN = /^[A-Za-z][A-Za-z0-9+.-]*:/
-// Why: `README.md:5` is a file location; the scheme pattern alone reads `README.md:` as a scheme.
-const BARE_FILE_LOCATION_PATTERN = /^[^\s:/\\?#]+\.[\p{L}\p{N}_+-]+:\d+(?::\d+)?$/u
 export const NATIVE_CHAT_FILE_HREF_PREFIX = '#mio-native-chat-file='
 const NATIVE_CHAT_LITERAL_FILE_HREF_PREFIX = '#mio-native-chat-file-path='
 const MAX_NATIVE_CHAT_FILE_HREF_DECODES = 4
@@ -44,19 +52,28 @@ function decodeNativeChatFileHref(
   }
 }
 
-function parseLineFragment(hash: string): number | null {
+function parseLineFragment(hash: string): ChatFileLocation {
   if (!hash) {
-    return null
+    return { line: null }
   }
   let decoded = hash
   try {
     decoded = decodeURIComponent(hash)
   } catch {}
   const match = /^(?:L|line-?)([1-9]\d*)\b/i.exec(decoded)
-  return match ? Number.parseInt(match[1]!, 10) : null
+  const position = parseLineHashFragment(decoded)
+  if (position) {
+    return {
+      line: position.line,
+      ...(position.column ? { column: position.column } : {}),
+      ...(position.rangeEnd ? { rangeEnd: position.rangeEnd } : {})
+    }
+  }
+  const line = Number(match?.[1])
+  return { line: Number.isSafeInteger(line) ? line : null }
 }
 
-function stripQueryAndHash(value: string): { pathText: string; line: number | null } {
+function stripQueryAndHash(value: string): { pathText: string } & ChatFileLocation {
   const hashIndex = value.indexOf('#')
   const queryIndex = value.indexOf('?')
   const suffixIndex =
@@ -66,7 +83,47 @@ function stripQueryAndHash(value: string): { pathText: string; line: number | nu
     hashIndex === -1
       ? ''
       : value.slice(hashIndex + 1, queryIndex > hashIndex ? queryIndex : undefined)
-  return { pathText, line: parseLineFragment(hash) }
+  return { pathText, ...parseLineFragment(hash) }
+}
+
+function needsLiteralHref(path: string) {
+  return splitPathLineHash(path) !== null || parseFileLinkLocation(path)?.pathText !== path
+}
+
+function routePath(raw: string, pathText: string, position: ChatFileLocation): NativeChatHrefRoute {
+  if (!pathText) {
+    return { kind: 'none' }
+  }
+  if (position.line === null && !/%(?:3a|23)/i.test(raw)) {
+    return { kind: 'file', pathText, line: null }
+  }
+  const suffix = parseFileHrefLocation(raw, pathText)
+  const location =
+    position.line !== null
+      ? position
+      : {
+          line: suffix.line,
+          ...(suffix.column ? { column: suffix.column } : {}),
+          ...(suffix.rangeEnd ? { rangeEnd: suffix.rangeEnd } : {})
+        }
+  return {
+    kind: 'file',
+    pathText: suffix.pathText,
+    ...location,
+    ...(needsLiteralHref(suffix.pathText) ? { pathKind: 'literal' as const } : {})
+  }
+}
+
+export function createNativeChatLocationHref(
+  location: ChatFileLocation & { pathText: string; pathKind?: 'literal' }
+) {
+  if (location.pathKind !== 'literal' && !needsLiteralHref(location.pathText)) {
+    return createNativeChatFileHref(formatFileLinkLocation(location))
+  }
+  const { pathText, line, column, rangeEnd } = location
+  const start = line ? `#L${line}${column ? `C${column}` : ''}` : ''
+  const end = rangeEnd ? `-L${rangeEnd.line}${rangeEnd.column ? `C${rangeEnd.column}` : ''}` : ''
+  return createNativeChatFileHref(pathText, 'literal') + start + end
 }
 
 export function routeNativeChatHref(href: string | null | undefined): NativeChatHrefRoute {
@@ -75,8 +132,11 @@ export function routeNativeChatHref(href: string | null | undefined): NativeChat
     return { kind: 'none' }
   }
   if (trimmed.startsWith(NATIVE_CHAT_LITERAL_FILE_HREF_PREFIX)) {
-    const pathText = decodeNativeChatFileHref(trimmed, NATIVE_CHAT_LITERAL_FILE_HREF_PREFIX)
-    return pathText ? { kind: 'file', pathText, line: null, pathKind: 'literal' } : { kind: 'none' }
+    const [literal, hash] = trimmed.slice(1).split('#')
+    const pathText = decodeNativeChatFileHref(`#${literal}`, NATIVE_CHAT_LITERAL_FILE_HREF_PREFIX)
+    return pathText
+      ? { kind: 'file', pathText, ...parseLineFragment(hash ?? ''), pathKind: 'literal' }
+      : { kind: 'none' }
   }
   let isLiteralFileLocation = false
   for (let depth = 0; depth < MAX_NATIVE_CHAT_FILE_HREF_DECODES; depth += 1) {
@@ -115,16 +175,16 @@ export function routeNativeChatHref(href: string | null | undefined): NativeChat
     if (!pathText) {
       return { kind: 'none' }
     }
-    return { kind: 'file', pathText, line: parseLineFragment(url.hash.slice(1)) }
+    return routePath(url.pathname, pathText, parseLineFragment(url.hash.slice(1)))
   }
   if (
     !isWindowsAbsolutePathLike(trimmed) &&
-    !BARE_FILE_LOCATION_PATTERN.test(trimmed) &&
+    !BARE_FILE_LOCATION_PATTERN.test(trimmed.split(/[?#]/, 1)[0]) &&
     SCHEME_PATTERN.test(trimmed)
   ) {
     return { kind: 'none' }
   }
-  const { pathText, line } = stripQueryAndHash(trimmed)
+  const { pathText, ...position } = stripQueryAndHash(trimmed)
   const decodedPathText = maybeDecodeHrefPath(pathText)
-  return decodedPathText ? { kind: 'file', pathText: decodedPathText, line } : { kind: 'none' }
+  return routePath(pathText, decodedPathText, position)
 }

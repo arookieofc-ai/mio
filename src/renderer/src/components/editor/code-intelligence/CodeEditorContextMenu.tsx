@@ -15,6 +15,7 @@ import {
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { DocumentActionMenuItems } from './DocumentActionMenuItems'
+import { editorAgentCommands } from '../agent/editor-agent-actions'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   useCodeIntelligenceStore,
@@ -103,6 +104,29 @@ export function CodeEditorContextMenu({
       style={{ left: coords.x, top: coords.y }}
       className="scrollbar-sleek fixed z-50 max-h-[calc(100dvh-1rem)] min-w-56 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
     >
+      {menu.navigation &&
+        editorAgentCommands(menu.navigation.viewId)
+          .filter(
+            (command) =>
+              command.id === 'agent.choose' ||
+              command.id === 'agent.inline' ||
+              command.id === 'agent.add'
+          )
+          .map((command) => (
+            <button
+              type="button"
+              role="menuitem"
+              className={MENU_ITEM_CLASS}
+              key={command.id}
+              onClick={() => {
+                onClose()
+                command.run()
+              }}
+            >
+              {command.label}
+              {command.key && <span className={SHORTCUT_CLASS}>{command.key}</span>}
+            </button>
+          ))}
       <button
         type="button"
         role="menuitem"

@@ -1,3 +1,4 @@
+import type { JSONContent } from '@tiptap/react'
 import type { StructuredAgentLaunchReceipt } from './structured-agent-session-launch-recovery'
 import type { StructuredLaunchSurfaceAddress } from './structured-agent-session-launch-record'
 import { settleStructuredAgentLaunchPrompt } from './structured-agent-session-launch-prompt'
@@ -25,6 +26,7 @@ export type StructuredAgentLaunchOptions = StructuredLaunchPromptOptions & {
   promptKeptByCaller?: true
   /** An unsent composer draft that moves into this chat once its session exists. */
   draftFromScope?: string
+  draftDocument?: JSONContent
   // Conversation adoption is launch identity, not a preference; see launchIdentity.
   resumeFrom?: StructuredAgentSessionResumeSource
   forkFrom?: StructuredAgentSessionForkSource

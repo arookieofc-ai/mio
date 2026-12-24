@@ -1,3 +1,5 @@
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import type { JSONContent } from '@tiptap/react'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
@@ -33,7 +35,8 @@ export type QuickLaunchAgentMenuItemsProps = {
   promptDelivery?: 'auto-submit' | 'draft' | 'submit-after-ready'
   /** Default launch telemetry to tab_bar_quick_launch. */
   launchSource?: LaunchSource
-  canSendPrompt?: () => boolean
+  canSendPrompt?: (hostId?: ExecutionHostId) => boolean
+  draftDocument?: JSONContent
   /** Called after a prompt is queued into the agent, or immediately for argv prompt launches. */
   onPromptDelivered?: () => void
   /** Given the launch's own delivery result while the prompt is still on its way. */
@@ -56,6 +59,7 @@ export function useTabAgentMenuLaunch({
   promptDelivery,
   launchSource,
   canSendPrompt,
+  draftDocument,
   onPromptDelivered,
   onPromptHandedOff,
   disabled,
@@ -79,7 +83,7 @@ export function useTabAgentMenuLaunch({
       ) {
         return false
       }
-      if (canSendPrompt && !canSendPrompt()) {
+      if (canSendPrompt && !canSendPrompt(row.executionHostId)) {
         return false
       }
       const { agent } = row
@@ -111,6 +115,7 @@ export function useTabAgentMenuLaunch({
         // A caller's prompt (notes) owns the launch; otherwise the picker panel's typed one.
         ...(prompt !== undefined ? { prompt } : draft?.prompt ? { prompt: draft.prompt } : {}),
         ...(promptDelivery !== undefined ? { promptDelivery } : {}),
+        ...(draftDocument ? { draftDocument } : {}),
         ...(launchSource !== undefined ? { launchSource } : {}),
         ...(onPromptDelivered !== undefined ? { onPromptDelivered } : {}),
         // Notes keep their text until it goes out, so the new chat's composer never gets a copy.
@@ -157,6 +162,7 @@ export function useTabAgentMenuLaunch({
       promptDelivery,
       launchSource,
       canSendPrompt,
+      draftDocument,
       onPromptDelivered,
       onPromptHandedOff,
       disabled,

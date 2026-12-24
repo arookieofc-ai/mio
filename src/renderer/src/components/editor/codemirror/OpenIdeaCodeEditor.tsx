@@ -1,4 +1,6 @@
 import { synchronizeCodeMirrorContent } from './codemirror-source-text'
+import { EditorAgentSurface } from '../agent/EditorAgentSurface'
+import { registerAgentEditor, invalidateInlineEdit } from '../agent/editor-agent-source'
 import { codeMirrorFileText } from './codemirror-file-format'
 import { debugFileKey } from '@/store/debug/debug-file-owner'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
@@ -21,9 +23,8 @@ import {
 } from '@/store/code-intelligence/use-code-intelligence-store'
 import { LARGE_FILE_HIGHLIGHT_LIMIT } from './codemirror-languages'
 import { createCodeMirrorPresentation } from './codemirror-presentation'
-import { mapLfPosition } from './codemirror-reveal-position'
+import { useCodeMirrorReveal, type CodeMirrorRevealProps } from './use-codemirror-reveal'
 import {
-  computeRevealSelectionRange,
   createCodeMirrorEditorState,
   installCodeMirrorScrollTracking,
   restoreCodeMirrorViewState,
@@ -53,53 +54,45 @@ import { stickyScopeScroll } from './sticky-scope-scroll'
 import { trackRecentCodeLocations } from './recent-code-location-extension'
 import { isOpenIdeaLibraryPath } from '../../../../../shared/editor/openidea-library-path'
 
-type OpenIdeaCodeEditorProps = {
+type OpenIdeaCodeEditorProps = CodeMirrorRevealProps & {
   fileId: string
   filePath: string
   viewStateKey: string
   viewStateId?: string
   relativePath: string
-  content: string
   language: string
   onContentChange: (content: string) => void
   onSave: (content: string) => void
-  revealLine?: number
-  revealColumn?: number
-  revealMatchLength?: number
-  revealLfPosition?: boolean
   markdownDocuments?: MarkdownDocument[]
   worktreeId?: string
   noteSource?: WorkspaceResource
   markdownAnnotationsEnabled?: boolean
   conflictDecorationsEnabled?: boolean
   readOnly?: boolean
-  passiveMirror?: boolean
   liveTail?: boolean
   autoHeight?: boolean
 }
 
-export default function OpenIdeaCodeEditor({
-  fileId,
-  filePath,
-  viewStateKey,
-  viewStateId,
-  relativePath,
-  content,
-  language,
-  onContentChange,
-  onSave,
-  revealLine,
-  revealColumn,
-  revealMatchLength,
-  revealLfPosition,
-  worktreeId,
-  noteSource,
-  conflictDecorationsEnabled = false,
-  readOnly = false,
-  passiveMirror = false,
-  liveTail = false,
-  autoHeight = false
-}: OpenIdeaCodeEditorProps): React.JSX.Element {
+export default function OpenIdeaCodeEditor(props: OpenIdeaCodeEditorProps): React.JSX.Element {
+  const {
+    fileId,
+    filePath,
+    viewStateKey,
+    viewStateId,
+    relativePath,
+    content,
+    language,
+    onContentChange,
+    onSave,
+    revealLine,
+    worktreeId,
+    noteSource,
+    conflictDecorationsEnabled = false,
+    readOnly = false,
+    passiveMirror = false,
+    liveTail = false,
+    autoHeight = false
+  } = props
   const containerRef = useRef<HTMLDivElement | null>(null)
   const launchDebugRef = useRef<(() => void) | null>(null)
   const viewRef = useRef<EditorView | null>(null)
@@ -132,7 +125,7 @@ export default function OpenIdeaCodeEditor({
   const runToCursorTitle = t('auto.components.editor.debug.runToCursorTitle', 'Run to Cursor')
   const resumeProgramTitle = t('auto.components.editor.debug.resumeProgramTitle', 'Resume Program')
 
-  // Why: the mount effect reads latest snapshots through propsRef so filePath/fileKey/viewStateKey stay sole deps.
+  // Mount per file and view mode. Other updates use CodeMirror compartments.
   const editorSnapshot = {
     fileId,
     filePath,
@@ -195,7 +188,7 @@ export default function OpenIdeaCodeEditor({
 
     const context = getNavCtx()
     const navigationWorkspace = editorSourceWorkspace(context)
-    const interactive = !propsRef.current.passiveMirror && !propsRef.current.autoHeight
+    const interactive = !passiveMirror && !autoHeight
     const workspaceDocument = interactive && !isOpenIdeaLibraryPath(context.filePath)
     const debugExtensions: Extension[] = workspaceDocument
       ? createCodeMirrorDebugExtensions({
@@ -240,6 +233,7 @@ export default function OpenIdeaCodeEditor({
           ) {
             propsRef.current.onContentChange(codeMirrorFileText(update.state))
           }
+          invalidateInlineEdit(update)
           if (update.selectionSet && !propsRef.current.passiveMirror) {
             const head = update.state.selection.main.head
             const lineInfo = update.state.doc.lineAt(head)
@@ -259,6 +253,8 @@ export default function OpenIdeaCodeEditor({
 
     const view = new EditorView({ state, parent })
     viewRef.current = view
+    const unregisterAgentEditor =
+      workspaceDocument && !liveTail ? registerAgentEditor(view, getNavCtx) : undefined
 
     const stopScrollTracking = propsRef.current.autoHeight
       ? () => {}
@@ -277,6 +273,7 @@ export default function OpenIdeaCodeEditor({
     }
 
     return () => {
+      unregisterAgentEditor?.()
       clearEditorEditRequests(viewStateKey)
       stopScrollTracking()
       snapshotCodeMirrorViewState(view, viewStateKey)
@@ -300,7 +297,16 @@ export default function OpenIdeaCodeEditor({
     }
     // Mount fresh instance per file/container; subsequent prop updates use compartments.
     // fileKey derives from filePath, so listing both keeps the mount semantics.
-  }, [filePath, fileKey, viewStateKey, presentation, breadcrumbs])
+  }, [
+    filePath,
+    fileKey,
+    viewStateKey,
+    presentation,
+    breadcrumbs,
+    passiveMirror,
+    autoHeight,
+    liveTail
+  ])
 
   useEffect(() => {
     viewRef.current?.dispatch({
@@ -356,22 +362,7 @@ export default function OpenIdeaCodeEditor({
     typography
   ])
 
-  useEffect(() => {
-    const view = viewRef.current
-    if (!view || !revealLine || revealLine < 1) {
-      return
-    }
-    const { line, column } = mapLfPosition(content, revealLine, revealColumn ?? 1, revealLfPosition)
-    const range = computeRevealSelectionRange(view.state.doc, line, column, revealMatchLength)
-    view.dispatch({
-      selection: range,
-      effects: EditorView.scrollIntoView(range.anchor, { y: 'center' })
-    })
-    if (!passiveMirror) {
-      view.focus()
-      useAppStore.getState().setPendingEditorReveal(null)
-    }
-  }, [content, passiveMirror, revealColumn, revealLfPosition, revealLine, revealMatchLength])
+  useCodeMirrorReveal(viewRef, props)
 
   const showDebugBar = !readOnly && !passiveMirror && !autoHeight
 
@@ -384,7 +375,14 @@ export default function OpenIdeaCodeEditor({
           launchRef={launchDebugRef}
         />
       ) : null}
-      <div ref={containerRef} className="min-h-0 flex-1 overflow-hidden" />
+      {passiveMirror || autoHeight || liveTail ? (
+        <div ref={containerRef} className="min-h-0 flex-1 overflow-hidden" />
+      ) : (
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          <div ref={containerRef} className="h-full min-h-0" />
+          <EditorAgentSurface viewId={viewStateKey} />
+        </div>
+      )}
       {!passiveMirror && !autoHeight && (
         <CodeBreadcrumbs channel={breadcrumbs} filePath={filePath} />
       )}

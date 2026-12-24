@@ -31,6 +31,7 @@ export const filePreviewStylesSheet = themedStyleSheet((colors) => ({
     padding: spacing.lg,
     paddingBottom: spacing.xl
   },
+  sourceRange: { backgroundColor: colors.skillTokenSurface },
   textPreview: {
     color: colors.textPrimary,
     fontFamily: typography.monoFamily,

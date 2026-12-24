@@ -94,7 +94,7 @@ export function MobileFilePreviewBody({ preview, ...options }: Props) {
         content={preview.content}
         truncated={preview.truncated}
         byteLength={preview.byteLength}
-        initialLine={options.lineColumn?.line}
+        lineColumn={options.lineColumn}
         onOpenFile={options.onOpenFile}
       />
     )
@@ -114,7 +114,7 @@ export function MobileFilePreviewBody({ preview, ...options }: Props) {
           content={preview.content}
           truncated={false}
           byteLength={preview.byteLength}
-          initialLine={options.lineColumn?.line}
+          lineColumn={options.lineColumn}
         />
       )
 
@@ -143,7 +143,7 @@ export function MobileFilePreviewBody({ preview, ...options }: Props) {
       content={preview.content}
       truncated={preview.truncated}
       byteLength={preview.byteLength}
-      initialLine={options.lineColumn?.line}
+      lineColumn={options.lineColumn}
     />
   )
 }

@@ -10,7 +10,7 @@ import {
 
 export type ResolvedExplicitFileLinkTarget = Pick<
   ParsedExplicitFileLinkTarget,
-  'line' | 'column'
+  'line' | 'column' | 'rangeEnd'
 > & {
   absolutePath: string
 }
@@ -51,7 +51,7 @@ export function parseExplicitFileLinkTarget(
     }
   }
 
-  return { pathText, line, column }
+  return parsed
 }
 
 export function resolveExplicitFileLinkTargetPath(
@@ -78,6 +78,7 @@ export function resolveExplicitFileLinkTarget(
   return {
     absolutePath,
     line: parsed.line,
-    column: parsed.column
+    column: parsed.column,
+    ...(parsed.rangeEnd ? { rangeEnd: parsed.rangeEnd } : {})
   }
 }

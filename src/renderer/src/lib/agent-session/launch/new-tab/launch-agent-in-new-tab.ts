@@ -97,6 +97,9 @@ function openAgentInNewTab(
     workspace: { kind: workspaceKindForWorktreeId(worktreeId), worktreeId },
     prompt: trimmedPrompt,
     promptDelivery: routePromptDelivery,
+    ...(args.draftDocument && routePromptDelivery === 'draft'
+      ? { draftDocument: args.draftDocument }
+      : {}),
     tuiCustomization: { cwd: initialCwd },
     ...(sessionOptions ? { launchOptions: sessionOptions } : {}),
     ...(args.chatSessionOptions !== undefined

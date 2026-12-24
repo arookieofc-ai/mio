@@ -104,13 +104,18 @@ function toMarkdownFileLink(
   if (route.kind !== 'file') {
     return null
   }
-  const target = parseExplicitFileLinkTarget(route.pathText, { allowRelativeDirectoryPath: true })
+  const target =
+    route.pathKind === 'literal'
+      ? { pathText: route.pathText, line: null, column: null }
+      : parseExplicitFileLinkTarget(route.pathText, { allowRelativeDirectoryPath: true })
   if (!target) {
     return null
   }
   return {
     ...target,
     line: target.line ?? route.line,
+    column: target.line === null ? (route.column ?? null) : target.column,
+    ...(target.line === null && route.rangeEnd ? { rangeEnd: route.rangeEnd } : {}),
     startIndex: destination.start,
     endIndex: destination.end,
     displayText

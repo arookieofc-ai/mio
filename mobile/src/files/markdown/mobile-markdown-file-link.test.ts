@@ -28,10 +28,10 @@ describe('Markdown preview file links', () => {
   })
 
   it.each([
-    ['src/a.ts:30#L10-L20', 'docs/src/a.ts'],
-    ['src/a.ts:30:5#L10-L20', 'docs/src/a.ts'],
-    ['notes/b.md:12#L10', 'docs/notes/b.md']
-  ])('lets a #L fragment replace a :line path suffix: %s', (href, relativePath) => {
+    ['src/a.ts:30#L10-L20', 'docs/src/a.ts', { endLine: '20' }],
+    ['src/a.ts:30:5#L10C3-L20C4', 'docs/src/a.ts', { column: '3', endLine: '20', endColumn: '4' }],
+    ['notes/b.md:12#L10', 'docs/notes/b.md', {}]
+  ])('lets a #L fragment replace a :line path suffix: %s', (href, relativePath, range) => {
     const link = routeMarkdownHref(href)
     if (link.kind !== 'file') {
       throw new Error('Expected file link')
@@ -42,7 +42,8 @@ describe('Markdown preview file links', () => {
       worktreeName: 'Project',
       source: 'worktree',
       relativePath,
-      line: '10'
+      line: '10',
+      ...range
     })
   })
 

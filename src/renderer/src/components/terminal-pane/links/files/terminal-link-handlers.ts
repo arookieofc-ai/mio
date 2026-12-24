@@ -164,6 +164,7 @@ export function createFilePathLinkProvider(
                       wslDistro: deps.wslDistro,
                       terminalHandle,
                       sourceTabId: deps.sourceTabId,
+                      rangeEnd: parsed.rangeEnd,
                       onOpenFailure: (failure) => showFileLinkOpenFailureToast(mappedPath, failure)
                     },
                     deps.getLinkActionContext?.(paneId)

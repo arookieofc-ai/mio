@@ -142,7 +142,14 @@ export function createMarkdownLinkAction(
         const fileId = typeof opened === 'string' ? opened : await opened
         if (line !== undefined && fileId) {
           const view = get().openFiles.find((file) => file.id === fileId)
-          scheduleEditorLineReveal(get, view?.filePath ?? target.absolutePath, line, column, fileId)
+          scheduleEditorLineReveal(
+            get,
+            view?.filePath ?? target.absolutePath,
+            line,
+            column,
+            fileId,
+            { rangeEnd: target.rangeEnd }
+          )
         }
         return
       }
@@ -190,7 +197,9 @@ export function createMarkdownLinkAction(
         const view = get().openFiles.find((file) => file.id === fileId)
         // Why: MonacoEditor drops the reveal if the file stays in rich mode; switch to source using the resolved owner-qualified id.
         get().setMarkdownViewMode(fileId, 'source')
-        scheduleEditorLineReveal(get, view?.filePath ?? absolutePath, line, column, fileId)
+        scheduleEditorLineReveal(get, view?.filePath ?? absolutePath, line, column, fileId, {
+          rangeEnd: target.rangeEnd
+        })
       }
     }
   }

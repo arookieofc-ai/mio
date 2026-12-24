@@ -12,13 +12,16 @@ import {
   type EditorFileProblemReport
 } from '../codemirror/editor-file-problems'
 import { ProblemList } from '../problems/ProblemList'
+import { useEditorAgentViews } from '../agent/editor-agent-source'
+import { runEditorAgentAction } from '../agent/editor-agent-actions'
 
 export function FileProblemControls({ viewId }: { viewId: string }): React.JSX.Element | null {
   const report = useEditorFileProblems((s) => s.reports[viewId])
-  return report ? <ProblemPopover key={viewId} report={report} /> : null
+  return report ? <ProblemPopover key={viewId} viewId={viewId} report={report} /> : null
 }
 
-function ProblemPopover({ report }: { report: EditorFileProblemReport }) {
+function ProblemPopover({ report, viewId }: { report: EditorFileProblemReport; viewId: string }) {
+  const source = useEditorAgentViews((state) => state.views.get(viewId))
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const [offset, setOffset] = useState(0)
@@ -120,6 +123,21 @@ function ProblemPopover({ report }: { report: EditorFileProblemReport }) {
                 setSeverity(value)
                 setOffset(0)
               }}
+              askAgent={
+                source
+                  ? (problem) => {
+                      if (useEditorFileProblems.getState().reports[viewId] === report) {
+                        jumped.current = runEditorAgentAction(
+                          source,
+                          'problems',
+                          undefined,
+                          problem.index
+                        )
+                        setOpen(false)
+                      }
+                    }
+                  : undefined
+              }
               open={(problem) => {
                 jumped.current = report.jump(problem.index)
                 if (jumped.current) {

@@ -64,6 +64,8 @@ export const ROOT_HELP_TEXT_SECONDARY = [
   '  mio worktree rm --worktree <selector> [--force] [--run-hooks] [--allow-failed-archive-hook] [--allow-discard-submodule-work] [--json]',
   '  mio worktree ps [--limit <n>] [--agent-wait] [--json]',
   '  mio ports [--worktree <selector>] [--all] [--json]',
+  '  mio file context <selection|files|diagnostics> [--worktree <selector>] [--json]',
+  '  mio mcp editor [--worktree <selector>]',
   '  mio file open <path> [--line <n> [--column <n>]] [--worktree <selector>] [--focus] [--json]',
   '  mio file diff <path> [--staged] [--worktree <selector>] [--focus] [--json]',
   '  mio file open-changed [--mode edit|diff|both] [--worktree <selector>] [--focus] [--json]',
