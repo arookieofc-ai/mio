@@ -6,7 +6,7 @@
  * again on the next remount. A pin that silently forgets itself is worse than one that cannot be
  * set, so the page's store is the app's, reached over the `storage` grant.
  *
- * An allowlist and not a passthrough. Everything the app keeps under `orca:` is in one namespace —
+ * An allowlist and not a passthrough. Everything the app keeps under `mio:` is in one namespace —
  * paired hosts, push registrations — and a page that could write any of them could rewrite state
  * the native app owns. A prefix is listed only where the key carries an id the desktop chooses; the
  * rest are exact.
@@ -225,7 +225,7 @@ export function pageStorageKeysForRoute(hostId: string, routePathname: string): 
       ? []
       : [closedBotGroupThreadsStorageKey(hostId, group.id)])
   ]
-  return [...PAGE_STORAGE_EXACT_KEYS, `orca:pins:${hostId}`, ...scoped].filter(isPageStorageKey)
+  return [...PAGE_STORAGE_EXACT_KEYS, `mio:pins:${hostId}`, ...scoped].filter(isPageStorageKey)
 }
 
 // Narrow key shapes to this host/workspace; host-area pages additionally reach this host’s other workspaces.

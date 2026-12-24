@@ -11,7 +11,9 @@ import { Stack, useGlobalSearchParams, usePathname } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
 import * as Notifications from 'expo-notifications'
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import { multiGetAsyncStorage } from '../src/storage/async-storage-batch'
+import { FEED_PREVIEW_LAYOUT_KEY, seedFeedPreviewLayout } from '../src/home/feed-preview-layout'
+import { HOME_TAB_ORDER_KEY, seedHomeTabOrder } from '../src/home/tabs/home-tab-order'
 import { startMobileAppearance } from '../src/theme/mobile-appearance'
 import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
 import { useMobileColorScheme, useMobileColors } from '../src/theme/use-mobile-color-scheme'
@@ -52,7 +54,14 @@ SplashScreen.preventAutoHideAsync()
 const appearanceReady = startMobileAppearance()
 // Likewise the UI language: the saved choice and its catalog load under the splash.
 const languageReady = startMobileUiLanguage()
-const storedLaunchPlace = AsyncStorage.getItem(LAUNCH_PLACE_KEY)
+const bootPreferences = multiGetAsyncStorage([
+  LAUNCH_PLACE_KEY,
+  FEED_PREVIEW_LAYOUT_KEY,
+  HOME_TAB_ORDER_KEY
+])
+const storedLaunchPlace = bootPreferences.then(([place = null]) => place)
+seedFeedPreviewLayout(bootPreferences.then(([, layout = null]) => layout))
+seedHomeTabOrder(bootPreferences.then(([, , order = null]) => order))
 
 // Create mio-desktop channel at boot: background FCM can arrive before socket subscription, and Android drops unknown-channel pushes.
 void ensureDesktopNotificationChannel().catch(() => {})
