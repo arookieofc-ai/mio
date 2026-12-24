@@ -18,7 +18,8 @@ export class WslHostStatusBoard {
 
   constructor(
     private readonly deps: WslHostServiceDependencies,
-    private readonly recordForDistro: (distro: string) => Promise<WslHostDeploymentRecord | null>
+    private readonly recordForDistro: (distro: string) => Promise<WslHostDeploymentRecord | null>,
+    private readonly noteState: (environmentId: string, state: WslHostStatus['state']) => void
   ) {}
 
   async handleConnectionChange(
@@ -88,6 +89,7 @@ export class WslHostStatusBoard {
     if (status.state === 'ready' && this.get(status.environmentId)?.state !== 'ready') {
       clearRuntimeEnvironmentContactLoss(status.environmentId)
     }
+    this.noteState(status.environmentId, status.state)
     this.statuses.set(status.environmentId, status)
     this.deps.publish(status)
     this.notify()

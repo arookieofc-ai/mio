@@ -31,6 +31,7 @@ export async function ensureRuntimeEnvironmentCompatible(
     background?: boolean
     /** The caller's own wake intent: the probe is what reaches an idle-stopped WSL host first. */
     wake?: boolean
+    personAsked?: boolean
   } = {}
 ): Promise<RuntimeStatus | null> {
   const cached = getCachedRuntimeCompatibilityCheck(environmentId, options)
@@ -54,7 +55,8 @@ export async function ensureRuntimeEnvironmentCompatible(
       timeoutMs: options.timeoutMs,
       expectedEnvironmentPairingRevision: options.expectedEnvironmentPairingRevision,
       background: options.background,
-      wake: options.wake
+      wake: options.wake,
+      personAsked: options.personAsked
     })
     const status = unwrapRuntimeRpcResult<RuntimeStatus>(
       response as RuntimeRpcResponse<RuntimeStatus>

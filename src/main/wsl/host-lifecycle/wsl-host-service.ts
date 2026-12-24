@@ -20,6 +20,7 @@ import { saveWslHostConnection, readWslHostRecordsQuietly } from './wsl-host-con
 import { sameWslDistro, wslHostRunRefusal } from './wsl-host-add-admission'
 import { registerWslHost } from './wsl-host-registration'
 import { connectWslHostForUser } from './wsl-host-user-connect'
+import { WslHostRequestedReconnects } from './wsl-host-requested-reconnect'
 import { WslHostStatusBoard } from './wsl-host-status-board'
 import { withWslHostIds } from './wsl-host-records'
 import { wslHolderKeepPolicy } from './wsl-orphan-holder-release'
@@ -30,6 +31,7 @@ export class WslHostService {
   private readonly launch = new AbortController()
   private connector: WslHostConnector | null = null
   private readonly board: WslHostStatusBoard
+  private readonly requestedReconnects: WslHostRequestedReconnects
   private readonly adding = new Map<string, Promise<WslHostAddResult>>()
   private visible = new Set<string>()
   private readonly removing = new Set<string>()
@@ -37,7 +39,19 @@ export class WslHostService {
   private disableGeneration = 0
 
   constructor(private readonly deps: WslHostServiceDependencies) {
-    this.board = new WslHostStatusBoard(deps, (distro) => this.recordForDistro(distro))
+    this.board = new WslHostStatusBoard(
+      deps,
+      (distro) => this.recordForDistro(distro),
+      (id, state) => this.requestedReconnects.noteState(id, state)
+    )
+    this.requestedReconnects = new WslHostRequestedReconnects({
+      deps: () => this.deps,
+      connector: () => this.connector,
+      record: (id) => this.recordForEnvironment(id),
+      status: (id) => this.board.get(id),
+      mayWake: (record) => this.mayWake(record),
+      parked: this.board.parked
+    })
     this.handleConnectionChange = this.board.handleConnectionChange.bind(this.board)
   }
 
@@ -91,9 +105,8 @@ export class WslHostService {
             deps: this.deps,
             wsl: () => this.wsl,
             disableGeneration: () => this.disableGeneration,
-            recordForDistro: async (distro) => await this.recordForDistro(distro),
-            recordForEnvironment: async (environmentId) =>
-              await this.recordForEnvironment(environmentId),
+            recordForDistro: (distro) => this.recordForDistro(distro),
+            recordForEnvironment: (id) => this.recordForEnvironment(id),
             setReady: (record, connection) =>
               this.board.setStatus(record, { state: 'ready', census: null }, connection)
           },
@@ -117,6 +130,7 @@ export class WslHostService {
     }
     // Block reconnect from visible work, liveness and calls before stopping; a failed removal
     // must leave the host usable and allow another attempt.
+    this.requestedReconnects.reset(environmentId)
     this.removing.add(environmentId)
     const removal = await removeWslHostServer(
       this.deps.userDataPath(),
@@ -169,15 +183,23 @@ export class WslHostService {
       removing: this.removing,
       parked: this.board.parked
     }
-    await connectWslHostForUser(port, record, { ...options, withdrawPendingRemoval })
+    this.requestedReconnects.reset(environmentId)
+    await this.requestedReconnects.holdDuring(environmentId, () =>
+      connectWslHostForUser(port, record, { ...options, withdrawPendingRemoval })
+    )
   }
 
   /** A runtime call (a poll, a fetch) never boots a distro (E9); see ensureWslHostForRuntimeCall. */
+  reconnectRequested(environmentId: string): Promise<boolean> {
+    return this.requestedReconnects.reconnect(environmentId)
+  }
+
   async ensureForRuntimeCall(
     environmentId: string,
     isVisible: () => boolean = () => this.visible.has(environmentId),
     wake = false,
-    background = false
+    background = false,
+    personAsked = false
   ): Promise<void> {
     const record = await this.recordForEnvironment(environmentId)
     await ensureWslHostForRuntimeCall(environmentId, {
@@ -200,6 +222,8 @@ export class WslHostService {
       publishReady: (record, connection) =>
         this.board.setStatus(record, { state: 'ready', census: null }, connection),
       retry: () => this.ensureForRuntimeCall(environmentId),
+      reconnectRequested: () => this.reconnectRequested(environmentId),
+      personAsked,
       wake,
       background
     })
@@ -276,9 +300,7 @@ export class WslHostService {
     const record = await this.recordForDistro(distro)
     // Liveness needs visible demand, an enabled gate and no removal in progress.
     const id = record?.environmentId
-    return id && !record.pendingStop
-      ? this.canRun() && this.visible.has(id) && !this.removing.has(id)
-      : false
+    return Boolean(id && this.visible.has(id) && this.mayWake(record))
   }
 
   /**
@@ -330,11 +352,13 @@ export class WslHostService {
   async dispose(): Promise<void> {
     this.launch.abort()
     this.board.connectionChanges.clear()
-    await this.connector?.dispose()
+    const connector = this.connector
+    this.connector = null
+    await connector?.dispose()
   }
 
-  private async records(): Promise<WslHostDeploymentRecord[]> {
-    return await readWslHostRecordsQuietly(this.deps.userDataPath())
+  private records(): Promise<WslHostDeploymentRecord[]> {
+    return readWslHostRecordsQuietly(this.deps.userDataPath())
   }
 
   private async recordForDistro(distro: string): Promise<WslHostDeploymentRecord | null> {

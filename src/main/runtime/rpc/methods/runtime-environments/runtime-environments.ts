@@ -33,7 +33,7 @@ import {
   markRuntimeEnvironmentManuallyDisconnected,
   runtimeEnvironmentManualDisconnectReason
 } from '../../../../ipc/runtime-environments/connectivity/runtime-environment-manual-disconnect'
-import { runtimeEnvironmentRevisionFailure } from '../../../../ipc/runtime-environments/requests/runtime-environment-revision-guard'
+import { resolveRequestedWslHost } from '../../../../ipc/runtime-environments/requests/runtime-environment-requested-wsl-host'
 import { callRuntimeEnvironment } from '../../../../ipc/runtime-environments/requests/runtime-environment-transport-routing'
 import { getRuntimeEnvironmentStatus } from '../../../../ipc/runtime-environments/status/runtime-environment-status-probe'
 import { getProfileUserDataPath } from '../../../../mio-profiles/profile-storage-paths'
@@ -156,11 +156,8 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
       method,
       params,
       timeoutMs,
-      responseTimeoutMs,
       expectedEnvironmentPairingRevision,
-      expectedEnvironmentRuntimeId,
-      background,
-      wake
+      ...options
     }) =>
       callRuntimeEnvironment(
         getProfileUserDataPath(),
@@ -170,12 +167,7 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
         timeoutMs,
         expectedEnvironmentPairingRevision,
         undefined,
-        {
-          ...(expectedEnvironmentRuntimeId ? { expectedEnvironmentRuntimeId } : {}),
-          ...(responseTimeoutMs !== undefined ? { responseTimeoutMs } : {}),
-          ...(background !== undefined ? { background } : {}),
-          ...(wake !== undefined ? { wake } : {})
-        }
+        options
       )
   }),
   defineMethod({
@@ -193,31 +185,6 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
     params: RuntimeEnvironmentsSubscribeParams,
     handler: async (params, ctx, emit) => {
       const userDataPath = getProfileUserDataPath()
-      const environment = await resolveEnvironment(userDataPath, params.selector)
-      const revisionFailure = runtimeEnvironmentRevisionFailure(
-        environment,
-        params.expectedEnvironmentPairingRevision,
-        params.method
-      )
-      if (revisionFailure) {
-        emit({
-          kind: 'response',
-          response: revisionFailure
-        } satisfies RuntimeEnvironmentsSubscribeEvent)
-        emit({ kind: 'close' } satisfies RuntimeEnvironmentsSubscribeEvent)
-        return
-      }
-      if (isRuntimeEnvironmentManuallyDisconnected(environment.id)) {
-        emit({
-          kind: 'error',
-          error: {
-            code: 'runtime_manually_disconnected',
-            message: runtimeEnvironmentManualDisconnectReason(environment.id)
-          }
-        } satisfies RuntimeEnvironmentsSubscribeEvent)
-        emit({ kind: 'close' } satisfies RuntimeEnvironmentsSubscribeEvent)
-        return
-      }
       const abortController = new AbortController()
       let upstream: RemoteRuntimeTransportSubscription | null = null
       let unregisterBinary: (() => void) | null = null
@@ -244,6 +211,38 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
         }
       }
       try {
+        const { environment, failure: revisionFailure } = await resolveRequestedWslHost(
+          userDataPath,
+          params.selector,
+          params.method,
+          params,
+          abortController.signal
+        )
+        if (stream.isClosed()) {
+          return
+        }
+        if (revisionFailure) {
+          emitEvent({
+            kind: 'response',
+            response: revisionFailure
+          } satisfies RuntimeEnvironmentsSubscribeEvent)
+          emitEvent({ kind: 'close' } satisfies RuntimeEnvironmentsSubscribeEvent)
+          stream.close()
+          return
+        }
+        if (isRuntimeEnvironmentManuallyDisconnected(environment.id)) {
+          emitEvent({
+            kind: 'error',
+            error: {
+              code: 'runtime_manually_disconnected',
+              message: runtimeEnvironmentManualDisconnectReason(environment.id)
+            }
+          } satisfies RuntimeEnvironmentsSubscribeEvent)
+          emitEvent({ kind: 'close' } satisfies RuntimeEnvironmentsSubscribeEvent)
+          stream.close()
+          return
+        }
+
         const connection = getPreferredPairedRuntimeConnection(environment)
         const opened = await subscribeRemoteRuntimeTransport(
           connection,

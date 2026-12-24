@@ -65,7 +65,8 @@ export const RuntimeEnvironmentsCallParams = lazyZodSchema(() =>
     expectedEnvironmentPairingRevision: OptionalFiniteNumber,
     expectedEnvironmentRuntimeId: OptionalString,
     background: OptionalBoolean,
-    wake: OptionalBoolean
+    wake: OptionalBoolean,
+    personAsked: OptionalBoolean
   })
 )
 
@@ -78,7 +79,8 @@ export const RuntimeEnvironmentsSubscribeParams = lazyZodSchema(() =>
     expectedEnvironmentPairingRevision: OptionalFiniteNumber,
     expectedEnvironmentRuntimeId: OptionalString,
     background: OptionalBoolean,
-    wake: OptionalBoolean
+    wake: OptionalBoolean,
+    personAsked: OptionalBoolean
   })
 )
 
