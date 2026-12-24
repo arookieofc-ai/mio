@@ -25,6 +25,23 @@ export function getCallerFolderWorkspaceKey(): WorkspaceKey | undefined {
     .find((id): id is WorkspaceKey => !!id && parseWorkspaceKey(id)?.type === 'folder')
 }
 
+/** The folder context a create names explicitly, or the folder terminal it runs in. */
+export function getCreateFolderWorkspaceKey(
+  flags: Map<string, string | boolean>,
+  client: Pick<RuntimeClient, 'isRemote'>,
+  resolvedParentWorkspace: string | undefined
+): WorkspaceKey | undefined {
+  const parsedParent = resolvedParentWorkspace ? parseWorkspaceKey(resolvedParentWorkspace) : null
+  // With no parent flag, create attaches to the terminal's folder.
+  const inferredFolder =
+    !flags.has('parent-worktree') && flags.get('no-parent') !== true && !client.isRemote
+      ? getCallerFolderWorkspaceKey()
+      : undefined
+  return parsedParent?.type === 'folder'
+    ? folderWorkspaceKey(parsedParent.folderWorkspaceId)
+    : inferredFolder
+}
+
 /**
  * A parent flag's value. active/current follow the enclosing-workspace rule; outside every workspace a
  * folder terminal still names its own folder, which isn't a cwd the catalog can contain.
@@ -57,7 +74,7 @@ export async function getOptionalParentSelector(
   }
 }
 
-async function readFolderWorkspaceRepos(
+export async function readFolderWorkspaceRepos(
   client: RuntimeClient,
   folderKey: WorkspaceKey
 ): Promise<{ folderWorkspace: FolderWorkspace; repos: Repo[] } | undefined> {
@@ -92,16 +109,7 @@ export async function getFolderWorkspaceMissingRepoError(
   flags: Map<string, string | boolean>,
   resolvedParentWorkspace: string | undefined
 ): Promise<RuntimeClientError | undefined> {
-  const parsedParent = resolvedParentWorkspace ? parseWorkspaceKey(resolvedParentWorkspace) : null
-  // With no parent flag, create attaches to the terminal's folder.
-  const inferredFolder =
-    !flags.has('parent-worktree') && flags.get('no-parent') !== true && !client.isRemote
-      ? getCallerFolderWorkspaceKey()
-      : undefined
-  const folderKey =
-    parsedParent?.type === 'folder'
-      ? folderWorkspaceKey(parsedParent.folderWorkspaceId)
-      : inferredFolder
+  const folderKey = getCreateFolderWorkspaceKey(flags, client, resolvedParentWorkspace)
   if (!folderKey) {
     return undefined
   }
