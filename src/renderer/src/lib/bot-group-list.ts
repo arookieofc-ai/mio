@@ -5,16 +5,23 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
+import { settleAllOrThrowFirst } from '../../../shared/concurrency/map-with-concurrency'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { onBotsChanged } from './bots-changed-window-event'
-import { botHostTarget, forEachBotHost } from './bot-hosts'
+import { botHostTarget, callBotRpc, forEachBotHost } from './bot-hosts'
 import {
   hasListedLocalBotGroups,
   publishBotGroups,
   readBotGroups,
+  readBotGroupsOnHost,
   subscribeToBotGroupChanges
 } from './bot-group-catalog-snapshot'
 
+type SidebarOrders = Map<string, BotGroup['sidebarOrder']>
+const pendingOrders = new Map<
+  ExecutionHostId,
+  { tail: Promise<void>; shown: SidebarOrders; saved: SidebarOrders }
+>()
 let watchers = 0
 const requests = new Map<ExecutionHostId, number>()
 
@@ -44,11 +51,70 @@ async function readBotHostGroups(hostId: ExecutionHostId): Promise<void> {
     'bots.groups.list'
   )
   if (revision === requests.get(hostId)) {
-    publishBotGroups(result.groups, hostId)
+    publishBotGroups(withOrders(result.groups, pendingOrders.get(hostId)?.shown), hostId)
   }
 }
 
 /** Re-reads every listed host's groups. */
+function withOrders(
+  groups: readonly BotGroup[],
+  orders: SidebarOrders | undefined
+): readonly BotGroup[] {
+  return orders
+    ? groups.map((group) =>
+        orders.has(group.id) ? { ...group, sidebarOrder: orders.get(group.id) } : group
+      )
+    : groups
+}
+
+function publishOrders(hostId: ExecutionHostId, orders: SidebarOrders): void {
+  const groups = readBotGroupsOnHost(hostId)
+  if (groups) {
+    publishBotGroups(withOrders(groups, orders), hostId)
+  }
+}
+
+/** Saves dropped groups' places. Shown at once, so a drop made before this one lands builds on it. */
+export async function reorderBotGroups(
+  hostId: ExecutionHostId,
+  dropped: ReadonlyMap<string, number>
+): Promise<void> {
+  const pending = pendingOrders.get(hostId) ?? {
+    tail: Promise.resolve(),
+    shown: new Map<string, BotGroup['sidebarOrder']>(),
+    saved: new Map<string, BotGroup['sidebarOrder']>()
+  }
+  pendingOrders.set(hostId, pending)
+  for (const { id, sidebarOrder } of readBotGroupsOnHost(hostId) ?? []) {
+    if (dropped.has(id) && !pending.saved.has(id)) {
+      pending.saved.set(id, sidebarOrder)
+    }
+  }
+  dropped.forEach((sidebarOrder, id) => pending.shown.set(id, sidebarOrder))
+  const write = pending.tail
+    .catch(() => undefined)
+    .then(() =>
+      settleAllOrThrowFirst(
+        [...dropped].map(async ([groupId, sidebarOrder]) => {
+          await callBotRpc({ hostId }, 'bots.groups.reorder', { groupId, sidebarOrder })
+          pending.saved.set(groupId, sidebarOrder)
+        })
+      )
+    )
+  pending.tail = write
+  publishOrders(hostId, pending.shown)
+  try {
+    await write
+  } finally {
+    if (pending.tail === write) {
+      pendingOrders.delete(hostId)
+      publishOrders(hostId, pending.saved)
+      // Replaces any read sent before the last write landed.
+      void refreshBotHostGroups(hostId).catch(console.error)
+    }
+  }
+}
+
 export async function refreshBotGroups(): Promise<void> {
   await forEachBotHost(({ hostId }) => refreshBotHostGroups(hostId).catch(console.error))
 }
