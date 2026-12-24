@@ -1,7 +1,7 @@
 import { useSupportedGroupHookSettings } from '@/components/settings/repository/hooks/use-supported-group-hook-settings'
 import type { GeneralSubPage } from '../general/general-sub-pages'
 import type { McpServerSubPage } from '../mcp-servers/mcp-server-sub-page'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { MioHooks } from '../../../../../shared/workspace-setup/mio-yaml-hook-types'
 import type { ProjectHostSetup } from '../../../../../shared/project/project-types'
 import { DEFAULT_APP_FONT_FAMILY } from '../../../../../shared/app-lifecycle/appearance/app-font-family'
@@ -68,6 +68,7 @@ export function useSettingsStoreModel() {
   const removeProject = useAppStore((s) => s.removeProject)
   const settingsNavigationTarget = useAppStore((s) => s.settingsNavigationTarget)
   const clearSettingsTarget = useAppStore((s) => s.clearSettingsTarget)
+  const setLastSettingsSectionId = useAppStore((s) => s.setLastSettingsSectionId)
   const settingsProjectHostSelection = useAppStore((s) => s.settingsProjectHostSelection)
   const settingsProjectSetupSelection = useAppStore((s) => s.settingsProjectSetupSelection)
   const setSettingsProjectHostSelection = useAppStore((s) => s.setSettingsProjectHostSelection)
@@ -159,7 +160,14 @@ export function useSettingsStoreModel() {
     () => fontSuggestions.filter((font) => font !== DEFAULT_APP_FONT_FAMILY),
     [fontSuggestions]
   )
-  const [activeSectionId, setActiveSectionId] = useState('general')
+  // A pending target must not start on its own section, or opening Settings would close it at once.
+  const [activeSectionId, setActiveSectionId] = useState(() =>
+    settingsNavigationTarget ? 'general' : useAppStore.getState().lastSettingsSectionId
+  )
+  useEffect(
+    () => setLastSettingsSectionId(activeSectionId),
+    [activeSectionId, setLastSettingsSectionId]
+  )
   const [generalSubPage, setGeneralSubPage] = useState<GeneralSubPage | null>(null)
   const [mcpServerSubPage, setMcpServerSubPage] = useState<McpServerSubPage | null>(null)
   const [mountedSectionIds, setMountedSectionIds] = useState<Set<string>>(
