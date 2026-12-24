@@ -4,6 +4,7 @@ import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catal
 import { chatPaneKey } from '../../../src/shared/agent-session/view/chat-pane-address'
 import {
   botRowLineText,
+  botRowPreviewPaneKey,
   botWaitTimeFormat,
   selectBotRowLine,
   type BotRowLine,
@@ -125,17 +126,6 @@ export function mobileBotRowLineText(line: BotRowLine, now: number, t: Translate
   return botRowLineText(line, t, (by) =>
     new Intl.DateTimeFormat(undefined, botWaitTimeFormat(by, now)).format(by)
   )
-}
-
-function botRowPreviewPaneKey(
-  line: BotRowLine | null | undefined,
-  chatSessionId: string | null | undefined
-): string | undefined {
-  if (!line || (line.kind !== 'activity' && line.kind !== 'replying') || !line.paneKey) {
-    return undefined
-  }
-  const homeKey = chatSessionId ? chatPaneKey(chatSessionId) : null
-  return line.paneKey !== homeKey ? line.paneKey : undefined
 }
 
 /** The usage-limit line, said in place of a quiet line; null while the bot or a worker works or

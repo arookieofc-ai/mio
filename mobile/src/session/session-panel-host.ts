@@ -1,4 +1,5 @@
-export type ActivePanel = 'sourceControl' | 'files' | 'pr' | null
+/** A bot's home has Items in Source control's place. */
+export type ActivePanel = 'sourceControl' | 'files' | 'pr' | 'items' | null
 
 export function nextActivePanel(
   current: ActivePanel,
@@ -11,6 +12,8 @@ export type PanelAction =
   | { kind: 'dock'; next: ActivePanel }
   | { kind: 'push'; panel: Exclude<ActivePanel, null> }
 
+export const SESSION_DOCK_MIN_MAIN_WIDTH = 360
+
 export function shouldShowSessionHeaderChecksAction(args: {
   isFolderWorkspaceRoute: boolean
   repoContextLoaded: boolean
@@ -18,6 +21,18 @@ export function shouldShowSessionHeaderChecksAction(args: {
 }): boolean {
   // Offer hosted checks only for supported providers; otherwise the panel guard would silently close them.
   return !args.isFolderWorkspaceRoute && args.repoContextLoaded && args.hostedChecksSupported
+}
+
+export function canDockSessionPanel(args: {
+  isWideLayout: boolean
+  availableWidth: number
+  dockWidth: number
+  minMainWidth?: number
+}): boolean {
+  return (
+    args.isWideLayout &&
+    args.availableWidth >= args.dockWidth + (args.minMainWidth ?? SESSION_DOCK_MIN_MAIN_WIDTH)
+  )
 }
 
 export function resolvePanelAction(args: {
@@ -43,5 +58,7 @@ export function panelRouteDescriptor(panel: Exclude<ActivePanel, null>): {
       return { pathname: '/h/[hostId]/files/[worktreeId]' }
     case 'pr':
       return { pathname: '/h/[hostId]/source-control/[worktreeId]', params: { tab: 'pr' } }
+    case 'items':
+      return { pathname: '/h/[hostId]/items/[worktreeId]' }
   }
 }

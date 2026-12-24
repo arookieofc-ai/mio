@@ -27,6 +27,7 @@ import {
 import { hostBotWorkerLines, type lazyHostBotLineage } from './host-bot-worker-lines'
 import { readersRows } from './mobile-bot-row-line'
 import { hostBotChatItems } from './host-bot-chat-items'
+import { botLineLive } from '../../../src/shared/bots/bot-sidebar-chat-groups'
 import { hostBotFoldKey } from './host-bot-fold-key'
 import { botListsUnderRow } from '../../../src/shared/bots/bot-sidebar-tree'
 import { hostBotsKey } from './host-bots-read'
@@ -41,22 +42,6 @@ import {
   type DrawnBotEntry,
   type BotHostNames
 } from './host-bot-entries-shared'
-
-const EMPTY_LINE_LIVE: ReadonlyMap<string, 0 | 1> = new Map()
-
-function botLineLive(
-  statuses: Iterable<readonly [id: string, status: ReturnType<typeof getWorktreeDotStatus>]>
-): ReadonlyMap<string, 0 | 1> {
-  const live = new Map<string, 0 | 1>()
-  for (const [id, status] of statuses) {
-    if (status === 'permission') {
-      live.set(id, 0)
-    } else if (status === 'working' || status === 'monitoring') {
-      live.set(id, 1)
-    }
-  }
-  return live.size > 0 ? live : EMPTY_LINE_LIVE
-}
 
 export type { HostBotSectionInputs, DrawnBotEntry, BotHostNames }
 

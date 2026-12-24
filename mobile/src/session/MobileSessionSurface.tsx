@@ -7,7 +7,12 @@ import { MobileSessionContentRow } from './MobileSessionContentRow'
 import { MobileSessionHeader } from './MobileSessionHeader'
 import { MobileSessionSheets } from './MobileSessionSheets'
 import { MobileWorkerAutoCloseStrip } from './tabs/MobileWorkerAutoCloseStrip'
-import { BotChatOpenContext, BotItemOpenContext, BotPanelOpenContext } from '../bots/bot-item-open'
+import {
+  BotChatOpenContext,
+  BotItemNumberOpenContext,
+  BotItemOpenContext,
+  BotPanelOpenContext
+} from '../bots/bot-item-open'
 import { openBotChatTab } from './bot-chat-tab-open'
 import { useResponsiveLayout } from '../layout/responsive-layout'
 import { MobileSessionSidebar } from './tabs/MobileSessionSidebar'
@@ -16,22 +21,23 @@ import { useMobileSessionSidebar } from './tabs/use-mobile-session-sidebar'
 import { SidebarPageDragContext } from './tabs/sidebar-page-drag'
 import { useMobileSessionTabSummaryChannel } from './tabs/use-mobile-session-tab-summaries'
 import { useSessionRouteRequest } from './use-session-route-request'
+import { SESSION_PANE_INTENT_PARAM } from './session-pane-intent'
 
 export function MobileSessionSurface({ controller }: { controller: MobileSessionController }) {
   const styles = useThemedStyles(stylesSheet)
   const { setMobileSessionRootRef } = controller
   const layout = useResponsiveLayout()
   const { itemsOnPhone, openBotPanel, openNativeSession, worktreeId, sessionTabs } = controller
-  const { switchSessionTab, activeSessionTabId, routeBot } = controller
+  const { switchSessionTab, activeSessionTabId, routeBot, openItemNumber } = controller
   const homeChatId = routeBot?.bot.chatSessionId
   // From the wide layout up the sidebar docks as a column; a phone, sideways too, slides the session aside.
   const sidebar = useMobileSessionSidebar(layout.isWideLayout)
   const summaries = useMobileSessionTabSummaryChannel()
   // A notification naming a tab here lands on that tab, not behind the sidebar.
-  const paneRequest = useSessionRouteRequest('paneKey')
+  const paneRequest = useSessionRouteRequest('paneKey', SESSION_PANE_INTENT_PARAM)
   const { open: sidebarOpen, docked: sidebarDocked, close: closeSidebar } = sidebar
   useEffect(() => {
-    if (paneRequest && sidebarOpen && !sidebarDocked) {
+    if (paneRequest?.value && sidebarOpen && !sidebarDocked) {
       closeSidebar()
     }
   }, [paneRequest])
@@ -40,7 +46,8 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
     controller.connectionEscalated ||
     controller.showConnectionRetry
   const openItem = useMemo(
-    () => (itemsOnPhone ? (itemUid: string) => openBotPanel({ item: itemUid }) : null),
+    () =>
+      itemsOnPhone ? (itemUid: string) => openBotPanel({ item: itemUid, fromChat: true }) : null,
     [itemsOnPhone, openBotPanel]
   )
   const routeBotId = routeBot?.bot.id
@@ -100,13 +107,18 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
           <MobileWorkerAutoCloseStrip controller={controller} />
           {/* A chat's item chips open the item's page in the bot panel. */}
           <BotItemOpenContext.Provider value={openItem}>
-            <BotChatOpenContext.Provider value={openChat}>
-              <BotPanelOpenContext.Provider value={panelOpener}>
-                <SidebarPageDragContext.Provider value={sidebar.pageDrag}>
-                  <MobileSessionContentRow controller={controller} />
-                </SidebarPageDragContext.Provider>
-              </BotPanelOpenContext.Provider>
-            </BotChatOpenContext.Provider>
+            <BotItemNumberOpenContext.Provider value={openItemNumber}>
+              <BotChatOpenContext.Provider value={openChat}>
+                <BotPanelOpenContext.Provider value={panelOpener}>
+                  <SidebarPageDragContext.Provider value={sidebar.pageDrag}>
+                    <MobileSessionContentRow
+                      controller={controller}
+                      connectionIssue={connectionIssue}
+                    />
+                  </SidebarPageDragContext.Provider>
+                </BotPanelOpenContext.Provider>
+              </BotChatOpenContext.Provider>
+            </BotItemNumberOpenContext.Provider>
           </BotItemOpenContext.Provider>
         </View>
       </MobileSessionSidebarStage>
