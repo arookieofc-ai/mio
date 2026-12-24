@@ -18,6 +18,12 @@ export const resolveEnvironmentPairingOffer = environmentStoreOperation(
   'resolveEnvironmentPairingOffer'
 )
 export const markEnvironmentUsed = environmentStoreOperation('markEnvironmentUsed')
+export const setEnvironmentAllowReversePeer = environmentStoreOperation(
+  'setEnvironmentAllowReversePeer'
+)
+export const upsertReversePeerEnvironment = environmentStoreOperation(
+  'upsertReversePeerEnvironment'
+)
 
 export {
   getPairingConnectionDependency,

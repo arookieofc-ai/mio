@@ -89,7 +89,7 @@ export class DeviceRegistry extends DeviceRegistrySightings {
       grants,
       options.createdByDeviceId
     )
-    if (existing) {
+    if (existing && (existing.bidirectional === true) === (options.bidirectional === true)) {
       // Widen advertised reach, never narrow it and break an off-host link already handed out.
       const widen =
         pairingReach === 'network' &&

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { classifyRemotePairingHostname } from '../pairing/remote-pairing-address'
 import { RuntimeEnvironmentReconciliationRecordSchema } from './runtime-environment-reconciliation-record'
+import { ReversePeerLinkSchema, type ReversePeerLink } from './reverse-peer-environment'
 import { MiodWslDeploymentLinkSchema, type MiodWslDeploymentLink } from './wsl-host-deployment-link'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
@@ -131,7 +132,11 @@ export const KnownRuntimeEnvironmentSchema = lazyZodSchema(() =>
     miodDeployment: MiodDeploymentLinkSchema.optional(),
     /** When a migration into this managed server began committing; older snapshots predate it. */
     miodMigratedAt: z.string().datetime().optional(),
-    reconciliation: RuntimeEnvironmentReconciliationRecordSchema.optional()
+    reconciliation: RuntimeEnvironmentReconciliationRecordSchema.optional(),
+    /** Outbound client entry: this computer permits the remote server to send reverse RPCs over the same connection. */
+    allowReversePeer: z.boolean().optional(),
+    /** Inbound peer entry: this server reaches the peer over its inbound full-duplex connection without dialing out. */
+    reversePeer: ReversePeerLinkSchema.optional()
   })
     .refine(
       ({ pendingSshAccessOperation, sshAccess, miodDeployment, connectionDependency }) =>
@@ -192,4 +197,4 @@ export const RuntimeEnvironmentStoreSchema = lazyZodSchema(() =>
 )
 
 export type RuntimeEnvironmentStore = z.infer<typeof RuntimeEnvironmentStoreSchema>
-export type { MiodWslDeploymentLink }
+export type { MiodWslDeploymentLink, ReversePeerLink }

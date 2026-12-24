@@ -3,7 +3,16 @@ import {
   shouldUseCachedRequestConnection
 } from './runtime-environment-usage-response'
 import { getRuntimeEnvironmentStatus } from '../status/runtime-environment-status-probe'
-import { getPreferredPairedRuntimeConnection } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import {
+  getPreferredPairedRuntimeConnection,
+  isReversePeerRuntimeEnvironment
+} from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { RemoteRuntimeClientError } from '../../../../shared/remote-runtime/remote-runtime-client-error'
+import { reversePeerConnectionRegistry } from '../../../runtime/rpc/full-duplex/reverse-peer-registry'
+import {
+  isRuntimeEnvironmentManuallyDisconnected,
+  runtimeEnvironmentManualDisconnectReason
+} from '../connectivity/runtime-environment-manual-disconnect'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import { resolveEnvironment } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
 import { prepareFencedRuntimeRequest } from './runtime-environment-request-preparation'
@@ -82,6 +91,41 @@ export async function callRuntimeEnvironment(
     )
   }
   const environment = await resolveEnvironment(userDataPath, selector)
+  if (isReversePeerRuntimeEnvironment(environment)) {
+    const failure = runtimeEnvironmentRevisionFailure(
+      environment,
+      expectedEnvironmentPairingRevision,
+      method
+    )
+    if (failure) {
+      return failure
+    }
+    if (isRuntimeEnvironmentManuallyDisconnected(environment.id)) {
+      return {
+        id: method,
+        ok: false,
+        error: {
+          code: 'runtime_manually_disconnected',
+          message: runtimeEnvironmentManualDisconnectReason(environment.id)
+        }
+      }
+    }
+    const session = reversePeerConnectionRegistry.getByEnvironmentId(environment.id)
+    if (!session) {
+      throw new RemoteRuntimeClientError(
+        'remote_runtime_unavailable',
+        'Waiting for peer computer to connect.'
+      )
+    }
+    const response = await session.request<unknown>(
+      method,
+      params,
+      timeoutMs ?? DEFAULT_REMOTE_RUNTIME_TIMEOUT_MS,
+      options?.signal
+    )
+    markEnvironmentUsedFromResponse(userDataPath, environment.id, response)
+    return response
+  }
   // Connect failures reject; retain the dispatched endpoint for hints because queued re-pairing can change it.
   let endpoint = getPreferredPairedRuntimeConnection(environment).endpoint
   try {

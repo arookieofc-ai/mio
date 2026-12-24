@@ -35,6 +35,8 @@ export type RuntimeServerStatusInput = {
   connecting: boolean
   disconnecting: boolean
   remoteUpdate: RemoteServerUpdateEntry | undefined
+  /** An inbound reverse-peer server that initiates its own connection. */
+  isReversePeer?: boolean
   /** A managed server whose loaded status has no active version. */
   managedNotRunning?: boolean
   /** An Update of a managed server from this row's menu is running. */
@@ -108,6 +110,12 @@ export function getRuntimeServerStatusIndicator(
     case 'workspace-window-closed':
       return { label, tone: 'warning' }
     case 'disconnected':
+      if (input.isReversePeer) {
+        return {
+          label: t('auto.components.settings.serverList.waitingForPeer', 'Waiting for peer'),
+          tone: 'muted'
+        }
+      }
       // Label silent probes Unreachable; they cannot establish that the host is down.
       return input.probeFailed
         ? {

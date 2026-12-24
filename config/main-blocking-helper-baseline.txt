@@ -824,6 +824,7 @@
 2 src/shared/remote-runtime/host-store/runtime-e2ee-keypair-file.ts
 3 src/shared/remote-runtime/host-store/runtime-environment-managed-miod-operations.ts
 1 src/shared/remote-runtime/host-store/runtime-environment-resume-pairing-operations.ts
+2 src/shared/remote-runtime/host-store/runtime-environment-reverse-peer-operations.ts # runs inside environment-store worker thread
 2 src/shared/remote-runtime/host-store/runtime-environment-sidecar.ts
 2 src/shared/remote-runtime/host-store/runtime-environment-store-file.ts
 6 src/shared/remote-runtime/host-store/runtime-environment-store-observation.ts

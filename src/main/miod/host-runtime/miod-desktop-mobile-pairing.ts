@@ -47,7 +47,8 @@ const requestSchema = lazyZodSchema(() => {
       action: z.literal('runtime-pair'),
       address: z.string().max(PAIRING_ENDPOINT_MAX_CHARACTERS).optional(),
       rotate: z.boolean().optional(),
-      reach: z.enum(['this-computer', 'network']).optional()
+      reach: z.enum(['this-computer', 'network']).optional(),
+      bidirectional: z.boolean().optional()
     }),
     z.strictObject({ action: z.literal('devices') }),
     z.strictObject({ action: z.literal('revoke'), deviceId: z.string().min(1).max(128) }),
@@ -97,6 +98,7 @@ async function createRuntimePairingUrl(
     address: request.address?.trim() || undefined,
     rotate: request.rotate,
     reach: request.reach,
+    bidirectional: request.bidirectional,
     offerTtlMs: RUNTIME_PAIRING_OFFER_TTL_MS
   })
   if (!offer.available) {

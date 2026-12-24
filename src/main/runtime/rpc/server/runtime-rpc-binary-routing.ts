@@ -1,5 +1,7 @@
 import type { WebSocket } from 'ws'
 import type { TerminalStreamFrame } from '../../../../shared/terminal/stream/terminal-stream-protocol'
+import { isPeerMuxBinaryFrame } from '../../../../shared/remote-runtime/full-duplex/peer-mux-binary-frame'
+import { reversePeerConnectionRegistry } from '../full-duplex/reverse-peer-registry'
 import { DeviceRegistry } from './pairing/device-registry'
 import { loadOrCreateE2EEKeypair, type E2EEKeypair } from './pairing/e2ee-keypair'
 import { ensureHostInstanceIdentity, type HostIdentityOutcome } from '../../host-instance-identity'
@@ -33,7 +35,14 @@ export class RuntimeRpcBinaryRouting extends RuntimeRpcState {
       return
     }
     this.lastClientRequestAt = Date.now()
-    this.binaryMessageRouter.dispatch(this.mobileSocketWiring?.getConnectionId(ws), bytes)
+    const connectionId = this.mobileSocketWiring?.getConnectionId(ws)
+    if (
+      isPeerMuxBinaryFrame(bytes) &&
+      reversePeerConnectionRegistry.handleReverseBinary(connectionId, bytes)
+    ) {
+      return
+    }
+    this.binaryMessageRouter.dispatch(connectionId, bytes)
   }
 
   protected registerWebSocketDispatchAbort(ws: WebSocket): {
