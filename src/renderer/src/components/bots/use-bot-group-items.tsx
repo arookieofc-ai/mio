@@ -394,6 +394,7 @@ export function useBotGroupItems(
     readers,
     list: {
       groups,
+      pinClosedPaging: true,
       closedTotal: shownReads.reduce((sum, read) => sum + read.list.closedTotal, 0),
       loadMoreClosed,
       closedEnded: shownReads.every((read) => read.list.closedEnded)

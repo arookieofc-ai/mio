@@ -47,7 +47,7 @@ export type BotItemWalkState = {
 export type BotItemWalkList = Pick<
   BotItemsShownList,
   'groups' | 'closedTotal' | 'loadMoreClosed' | 'closedEnded'
->
+> & { pinClosedPaging?: boolean }
 
 export function useBotItemWalk(list: BotItemWalkList, botKey: string): BotItemWalkState {
   const [current, setCurrent] = useState<Open | null>(() => {
@@ -58,6 +58,8 @@ export function useBotItemWalk(list: BotItemWalkList, botKey: string): BotItemWa
   const [failed, setFailed] = useState<1 | -1 | null>(null)
   // A page read that lands after Back or another open is dropped.
   const generation = useRef(0)
+  // A group's membership can change while the item is open.
+  const openingPages = useRef<Pick<BotItemWalkList, 'loadMoreClosed' | 'closedEnded'> | null>(null)
   useEffect(() => {
     if (current) {
       openByBot.set(botKey, current)
@@ -73,8 +75,10 @@ export function useBotItemWalk(list: BotItemWalkList, botKey: string): BotItemWa
     setFailed(null)
   }
 
-  const open = (uid: string): void =>
+  const open = (uid: string): void => {
+    openingPages.current = list.pinClosedPaging ? list : null
     settle({ uid, walk: botItemWalkOf(list.groups, list.closedTotal, uid), gone: false })
+  }
 
   const moved = (from: Open, walk: BotItemWalk, to: string): Open => ({
     uid: to,
@@ -97,11 +101,11 @@ export function useBotItemWalk(list: BotItemWalkList, botKey: string): BotItemWa
     // The next member is a Closed item the walk hasn't read: the host's next page has it. The live
     // list isn't consulted, so items closed since opening stay out until Back.
     const walk = current.walk
-    const loadMore = list.loadMoreClosed
+    const { loadMoreClosed: loadMore, closedEnded } = openingPages.current ?? list
     if (!loadMore) {
       // No page left: the count was more than the host holds. Otherwise a refresh is re-reading the
       // list's pages; Retry steps again once it's done.
-      if (list.closedEnded) {
+      if (closedEnded) {
         const uid = current.uid
         setCurrent((latest) =>
           latest?.uid === uid ? { ...latest, walk: botItemWalkExtend(walk, [], true) } : latest
@@ -167,6 +171,7 @@ export function useBotItemWalk(list: BotItemWalkList, botKey: string): BotItemWa
       ),
     close: () => {
       const left = current ? { uid: current.uid, walk: current.walk } : null
+      openingPages.current = null
       settle(null)
       return left
     }
