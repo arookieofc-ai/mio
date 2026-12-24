@@ -83,25 +83,46 @@ export function botAutomationSessions(
   return {
     startConversation: async (
       bot,
-      { text, title, sessionId: named, run, actsFor, beforeFirstMessage, beforeDelivery }
+      {
+        text,
+        title,
+        sessionId = randomUUID(),
+        run,
+        actsFor,
+        beforeFirstMessage,
+        beforeDelivery,
+        resolveOnDelivery
+      }
     ) => {
       const clientMessageId = run?.messageId ?? randomUUID()
-      const sessionId = await deps.startSession(
-        bot,
-        { text, clientMessageId, ...(run ? { run } : {}) },
-        actsFor,
-        named,
-        ...(beforeFirstMessage || beforeDelivery ? [{ beforeFirstMessage, beforeDelivery }] : [])
-      )
-      // The prompt is already in: a failed rename must not disown the run's session.
-      await deps.nameSession(sessionId, title).catch((error: unknown) => {
-        console.warn('[bots] could not name an automation conversation', error)
-      })
-      return {
+      const send = {
         sessionId,
         clientMessageId,
         fingerprint: agentSessionSendBodyFingerprint(sessionId, botMessageBody(text))
       }
+      // Registration follows the delivery decision synchronously. Hiding the new tab may take longer.
+      const accepted = resolveOnDelivery ? Promise.withResolvers<BotRunSend>() : null
+      const deliver = (): boolean => {
+        const kept = beforeDelivery?.() ?? true
+        if (kept) {
+          accepted?.resolve(send)
+        } else {
+          accepted?.reject(new Error('background_run_withheld'))
+        }
+        return kept
+      }
+      const opened = deps
+        .startSession(bot, { text, clientMessageId, ...(run ? { run } : {}) }, actsFor, sessionId, {
+          beforeFirstMessage,
+          beforeDelivery: accepted ? deliver : beforeDelivery
+        })
+        .then(async () => {
+          await deps.nameSession(sessionId, title).catch((error: unknown) => {
+            console.warn('[bots] could not name an automation conversation', error)
+          })
+          return send
+        })
+      return accepted ? Promise.race([accepted.promise, opened]) : opened
     },
     sendToBotChat: async (bot, chatId, text, run, homeIfGone) => {
       if (isBotGroupMemberSession(chatId)) {
