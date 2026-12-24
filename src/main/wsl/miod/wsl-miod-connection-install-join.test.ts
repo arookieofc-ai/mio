@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest'
-import type { MiodHostTransport } from '../../managed-server/install/miod-host-transport'
 import { WslMiodNotInstalledError } from './wsl-miod-connection-errors'
 import { WslMiodConnectionManager } from './wsl-miod-connection'
 import { refuseUninstalled } from './wsl-miod-install-refusal'
@@ -9,7 +8,6 @@ it('shares the launch refusal and lets an explicit connect install once', async 
   const attempts: boolean[] = []
   const released: string[] = []
   const manager = new WslMiodConnectionManager({
-    createTransport: () => ({}) as MiodHostTransport,
     deployAndLaunch: async (distro, options) => {
       attempts.push(options.requireInstalled === true)
       await gate.promise

@@ -125,25 +125,27 @@ export function getWorkerTerminalResourceByHandle(
   this: OrchestrationDb,
   terminalHandle: string
 ): WorkerTerminalResourceRow | undefined {
-  return this.db
-    .prepare(
-      `SELECT ${WORKER_TERMINAL_RESOURCE_COLUMN_LIST} FROM worker_terminal_resources
-        WHERE terminal_handle = ? ${CURRENT_WORKER_TERMINAL_RESOURCE_ORDER_SQL}`
-    )
-    .get(terminalHandle) as WorkerTerminalResourceRow | undefined
+  return currentWorkerTerminalResource(this, 'terminal_handle', terminalHandle)
 }
 
 export function getWorkerTerminalResourceByProcessIncarnation(
   this: OrchestrationDbConnection,
   processIncarnation: string
 ): WorkerTerminalResourceRow | undefined {
-  // An explicit projection, so SyncDatabase keeps this hot statement compiled; `SELECT *` is never cached.
-  const row = this.db
+  return currentWorkerTerminalResource(this, 'process_incarnation', processIncarnation)
+}
+
+function currentWorkerTerminalResource(
+  connection: OrchestrationDbConnection,
+  column: 'terminal_handle' | 'process_incarnation',
+  value: string
+): WorkerTerminalResourceRow | undefined {
+  const row = connection.db
     .prepare(
       `SELECT ${WORKER_TERMINAL_RESOURCE_COLUMN_LIST} FROM worker_terminal_resources
-        WHERE process_incarnation = ? ${CURRENT_WORKER_TERMINAL_RESOURCE_ORDER_SQL}`
+        WHERE ${column} = ? ${CURRENT_WORKER_TERMINAL_RESOURCE_ORDER_SQL}`
     )
-    .get(processIncarnation)
+    .get(value)
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the column list is checked against WorkerTerminalResourceRow, and projected-row-getters.test.ts verifies the returned row.
   return row as WorkerTerminalResourceRow | undefined
 }
