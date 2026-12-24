@@ -139,22 +139,34 @@ export function MobileBotGroupRoom({
     draft: composerDraft
   })
   const selectedMember = group?.members.find((member) => member.botId === recipientId)
-  const stop = async (botId?: string) => {
-    try {
-      const result = groupStop.interpret(
-        await groupStop.request(client, { groupId, botId, threadId })
-      )
-      const refused = result.results.find((result) => !result.ok)
-      if (refused) {
-        setError(
-          refused.refusal?.message ??
-            t('bots.groups.stopCouldNotBeConfirmed', 'Stop could not be confirmed.')
+  const stop = useCallback(
+    async (botId?: string) => {
+      try {
+        const result = groupStop.interpret(
+          await groupStop.request(client, { groupId, botId, threadId })
         )
+        const refused = result.results.find((result) => !result.ok)
+        if (refused) {
+          setError(
+            refused.refusal?.message ??
+              t('bots.groups.stopCouldNotBeConfirmed', 'Stop could not be confirmed.')
+          )
+        }
+      } catch (error) {
+        setError(botFailureMessage(error) ?? String(error))
       }
-    } catch (error) {
-      setError(botFailureMessage(error) ?? String(error))
-    }
-  }
+    },
+    [client, groupId, threadId, t]
+  )
+  const stopBot = useCallback((botId: string) => void stop(botId), [stop])
+  const replyToBot = useCallback(
+    (botId: string) => {
+      if (group) {
+        setDraft((current) => botGroupReplyDraft(botId, current, group, bots))
+      }
+    },
+    [group, setDraft, bots]
+  )
   const workingCount =
     group?.members.filter((member) => sessions.get(member.sessionId)?.isWorking).length ?? 0
   return (
@@ -240,10 +252,8 @@ export function MobileBotGroupRoom({
                 botFolderById={botFolderById}
                 sessions={sessions}
                 fontScale={fontScale}
-                onStop={(botId) => void stop(botId)}
-                onReply={(botId) =>
-                  group && setDraft((current) => botGroupReplyDraft(botId, current, group, bots))
-                }
+                onStop={stopBot}
+                onReply={replyToBot}
               />
             ))
           }
