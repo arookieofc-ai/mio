@@ -2,12 +2,28 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { WorktreeSelector } from '../filesystem/files-target-params'
 
+export const projectLanguageOptions = [
+  'workspaceTypeScript',
+  'basedpyright',
+  'pyright',
+  'ty',
+  'ruff'
+] as const
+export type ProjectLanguageOption = (typeof projectLanguageOptions)[number]
+export type ProjectLanguageOptions = Partial<Record<ProjectLanguageOption, boolean>>
+
 export const OpenIdeaToolReadParams = lazyZodSchema(() =>
-  WorktreeSelector.extend({ handle: z.uuid().optional() })
+  WorktreeSelector.extend({ handle: z.uuid().optional(), usage: z.literal(true).optional() })
 )
 export const OpenIdeaToolInstallParams = lazyZodSchema(() =>
   WorktreeSelector.extend({
     operation: z.discriminatedUnion('kind', [
+      z.object({
+        kind: z.literal('languageOption'),
+        expectedRoot: z.string().min(1),
+        option: z.enum(projectLanguageOptions),
+        enabled: z.boolean()
+      }),
       z.object({
         kind: z.literal('install'),
         handle: z.uuid(),
@@ -60,4 +76,10 @@ export type ProjectToolCatalog =
       latest: ToolInstall | null
     }
   | { kind: 'restricted'; root: string }
-  | { kind: 'catalog'; root: string; tools: ProjectTool[]; latest: ToolInstall | null }
+  | {
+      kind: 'catalog'
+      root: string
+      tools: ProjectTool[]
+      latest: ToolInstall | null
+      options?: ProjectLanguageOptions
+    }

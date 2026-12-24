@@ -150,6 +150,7 @@ export function startOpenIdeaServer(binary: string, dedicatedDebugger = false) {
   }
 
   return {
+    pid: child.pid,
     close,
     onClose: rpc.onDispose,
     onEvent<T>(listener: (message: { window: string | null; event: T }) => void) {

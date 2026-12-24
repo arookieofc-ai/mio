@@ -95,20 +95,21 @@ export function createCodeIntelExtensionBundle(
   return [
     editorColumnSelection,
     navigationDocument.of({ document, context: getContext }),
-    createCodeLspSyncExtension(getContext, document),
+    createCodeLspSyncExtension(getContext, document, [
+      openIdeaInlayHints(document),
+      openIdeaSemanticHighlighting(document),
+      openIdeaDocumentOccurrences(document),
+      openIdeaUsageHints(document, getContext),
+      createCodeSignatureHelpExtension(getContext, document)
+    ]),
     createEditorFileProblemsExtension(getContext().viewId),
-    openIdeaInlayHints(document),
-    openIdeaSemanticHighlighting(document),
-    openIdeaDocumentOccurrences(document),
     openIdeaEditorOutline(document),
     openIdeaBreadcrumbs(breadcrumbs),
-    openIdeaUsageHints(document, getContext),
     syntaxSelection(document),
     createCodeNavigationExtension(getContext),
     createCodeIntelligenceExtension(getContext, document),
     editorDocumentationLifecycle,
     whitespace,
-    createCodeSignatureHelpExtension(getContext, document),
     workspaceEditHistoryExtension(getContext),
     autocompletion({
       override: [

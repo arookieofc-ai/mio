@@ -78,6 +78,7 @@ export function buildDefaultSettings(args: {
     // Why empty: the editor keeps following the terminal font unless the user opts in.
     editorFontFamily: '',
     editorWordWrap: true,
+    editorLanguageServiceMode: 'smart',
     ...DEFAULT_EDITOR_LANGUAGE_PRESENTATION_SETTINGS,
     richMarkdownSpellcheckEnabled: true,
     markdownDefaultViewMode: 'rich',
