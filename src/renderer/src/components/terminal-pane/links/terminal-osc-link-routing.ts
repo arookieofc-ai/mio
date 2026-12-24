@@ -1,3 +1,7 @@
+import {
+  getTerminalFileContext,
+  terminalPathWslDistro
+} from '../host-files/terminal-file-path-mapping'
 import type {
   HttpLinkActionDestinations as TerminalHttpLinkActionDestinations,
   HttpLinkRoutingPreferenceRequester as TerminalLinkRoutingPreferenceRequester
@@ -45,6 +49,7 @@ export function handleOscLink(
       sourceOwner?: HttpLinkSourceOwner
       requestOpenLinksInAppPreference?: TerminalLinkRoutingPreferenceRequester
       linkActionContext?: TerminalLinkActionContext | null
+      fileLinksNamePaneHost?: boolean
       actionDestinations?: TerminalHttpLinkActionDestinations
     }
 ): boolean {
@@ -69,8 +74,22 @@ export function handleOscLink(
     navigator.userAgent.includes('Windows') && !deps.runtimeEnvironmentId
       ? extractUncShareHost(deps.worktreePath)
       : null
+  const windowsPathsFirst = isWindowsFileLinkHost(cwd, deps.worktreePath)
+  const isWsl = Boolean(terminalPathWslDistro(deps.worktreePath, deps.wslDistro))
+  const paneFile =
+    deps.fileLinksNamePaneHost &&
+    /^file:\/\/[^/]/i.test(linkText) &&
+    (isWsl ||
+      (!windowsPathsFirst &&
+        (!navigator.userAgent.includes('Windows') ||
+          Boolean(
+            deps.runtimeEnvironmentId ||
+            getTerminalFileContext(deps.worktreeId, deps.worktreePath, deps.runtimeEnvironmentId)
+              .connectionId
+          ))))
   const target = classifyTerminalOscLinkTarget(linkText, {
-    windowsPathsFirst: isWindowsFileLinkHost(cwd, deps.worktreePath),
+    windowsPathsFirst,
+    fileLinksNamePaneHost: Boolean(paneFile),
     // Permit only the workspace's own non-WSL SMB host; WSL paths are always allowed.
     allowUncHost: false,
     allowedUncHost: workspaceUncHost
@@ -118,6 +137,7 @@ export function handleOscLink(
       mouseEvent,
       {
         ...deps,
+        ...(paneFile ? { hostFileOnly: true } : {}),
         onOpenFailure: (failure) => showFileLinkOpenFailureToast(file.absolutePath, failure)
       },
       deps.linkActionContext,

@@ -1,3 +1,4 @@
+import { useAppStore } from '@/store/index'
 import type {
   HttpLinkActionDestinations as TerminalHttpLinkActionDestinations,
   HttpLinkRoutingPreferenceRequester as TerminalLinkRoutingPreferenceRequester
@@ -33,6 +34,7 @@ import { terminalSelectionExceedsPrimaryLimit } from '../input/selection/termina
 import { seedStartupSessionRestoredBanner } from '../session-restore/session-restored-banner-pane-state'
 
 type PaneLinkContext = {
+  paneKey: string
   pane: ManagedPane
   managerRef: React.RefObject<PaneManager | null>
   settingsRef: React.RefObject<GlobalSettings | null | undefined>
@@ -67,6 +69,7 @@ type PaneLinkContext = {
 export function installTerminalPaneLinkHandling(context: PaneLinkContext): void {
   const {
     pane,
+    paneKey,
     managerRef,
     settingsRef,
     refs,
@@ -192,7 +195,10 @@ export function installTerminalPaneLinkHandling(context: PaneLinkContext): void 
         sourceOwner: getHttpLinkSourceOwnerForPane(pane.id),
         requestOpenLinksInAppPreference,
         linkActionContext: getLinkActionContext(pane.id),
-        actionDestinations: getHttpLinkActionDestinations(pane.id, text)
+        actionDestinations: getHttpLinkActionDestinations(pane.id, text),
+        fileLinksNamePaneHost:
+          pane.terminal.buffer.active.type === 'alternate' &&
+          useAppStore.getState().agentStatusByPaneKey.get(paneKey)?.agentType === 'codex'
       })
       if (handled) {
         pane.terminal.clearSelection()
