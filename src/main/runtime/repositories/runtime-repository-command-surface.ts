@@ -26,6 +26,7 @@ type RuntimeHostedReviewSurface = Pick<
 type RuntimeGitHubRepositoryQuerySurface = Pick<
   RuntimeGitHubRepositoryQueryCommands,
   | 'listRepoWorkItems'
+  | 'listRepoWorkItemsBatch'
   | 'listRepoIssues'
   | 'getRepoWorkItem'
   | 'getRepoWorkItemByOwnerRepo'
@@ -195,6 +196,7 @@ export function installRuntimeRepositoryCommandSurface(
     createHostedReview: reviews.createHostedReview.bind(reviews),
     createStackedHostedReview: reviews.createStackedHostedReview.bind(reviews),
     listRepoWorkItems: queries.listRepoWorkItems.bind(queries),
+    listRepoWorkItemsBatch: queries.listRepoWorkItemsBatch.bind(queries),
     listRepoIssues: queries.listRepoIssues.bind(queries),
     getRepoWorkItem: queries.getRepoWorkItem.bind(queries),
     getRepoWorkItemByOwnerRepo: queries.getRepoWorkItemByOwnerRepo.bind(queries),

@@ -11,7 +11,8 @@ import {
   WorkItemByOwnerRepo,
   WorkItemDetails,
   WorkItemsCount,
-  WorkItemsList
+  WorkItemsList,
+  WorkItemsListBatch
 } from '../../../../../../shared/rpc-contract/github/github-repo-work-item-params'
 
 export const GITHUB_REPO_WORK_ITEM_METHODS = [
@@ -42,6 +43,20 @@ export const GITHUB_REPO_WORK_ITEM_METHODS = [
         params.repo,
         params.limit,
         params.query,
+        params.page,
+        params.noCache,
+        { wakeWslDistro: params.wakeWslDistro }
+      )
+  }),
+  defineMethod({
+    name: 'github.listWorkItemsBatch',
+    permission: 'workspace',
+    params: WorkItemsListBatch,
+    handler: async (params, { runtime }) =>
+      runtime.listRepoWorkItemsBatch(
+        params.repo,
+        params.queries,
+        params.limit,
         params.page,
         params.noCache,
         { wakeWslDistro: params.wakeWslDistro }

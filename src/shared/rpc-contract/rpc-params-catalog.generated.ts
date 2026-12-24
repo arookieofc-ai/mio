@@ -880,6 +880,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'github.listIssues': Schema98.IssuesList,
   'github.listLabels': Schema100.RepoLabelsParams,
   'github.listWorkItems': Schema98.WorkItemsList,
+  'github.listWorkItemsBatch': Schema98.WorkItemsListBatch,
   'github.markAllNotificationsRead': Schema99.MarkAllNotificationsRead,
   'github.markNotificationDone': Schema99.NotificationThread,
   'github.markNotificationRead': Schema99.NotificationThread,

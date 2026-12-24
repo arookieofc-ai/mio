@@ -14,6 +14,9 @@ import {
   buildWorkItemSearch,
   quoteGitHubSearchValue
 } from './work-item-search-query'
+
+export type WorkItemRestGate = <T>(task: () => Promise<T>) => Promise<T>
+
 export type WorkItemListRequest = {
   args: string[]
   offset: number
