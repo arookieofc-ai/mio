@@ -1,8 +1,9 @@
-import { APP_RAIL_BOTS_DOCK_ID, activityBarSideStorageKey } from '@/app-shell/workspace-docking'
+import { activityBarSideStorageKey } from '@/app-shell/workspace-docking'
 import {
   arrangeActivityItems,
   mergeActivityOrder
 } from '@/components/right-sidebar/activity-bar/activity-bar-arrangement'
+import { WORKSPACE_PANEL_VIEW_IDS } from '@/components/editor/workspace-panel/workspace-panel-views'
 import { APP_RAIL_DESTINATION_IDS } from './app-rail-layout'
 
 export const APP_RAIL_DRAG_PREFIX = 'app-rail:'
@@ -13,7 +14,8 @@ export const DEFAULT_APP_RAIL_ORDER = [
   'chat',
   'workbench',
   'bots',
-  ...APP_RAIL_DESTINATION_IDS
+  ...APP_RAIL_DESTINATION_IDS,
+  ...WORKSPACE_PANEL_VIEW_IDS
 ] as const
 
 export type AppRailOrderableId = (typeof DEFAULT_APP_RAIL_ORDER)[number]
@@ -22,7 +24,7 @@ const ORDERABLE_ID_BY_NAME: ReadonlyMap<string, AppRailOrderableId> = new Map(
   DEFAULT_APP_RAIL_ORDER.map((id) => [id, id])
 )
 
-export function appRailDragId(id: AppRailOrderableId): string {
+export function appRailDragId(id: AppRailOrderableId | 'customize' | 'account'): string {
   return `${APP_RAIL_DRAG_PREFIX}${id}`
 }
 
@@ -41,12 +43,6 @@ export function parseAppRailDragId(
     return null
   }
   return ORDERABLE_ID_BY_NAME.get(id.slice(APP_RAIL_DRAG_PREFIX.length)) ?? null
-}
-
-/** True for AppRail icons that only reorder within AppRail and never dock onto tool rails. */
-export function isAppRailOrderOnlyDragId(id: string | number | null | undefined): boolean {
-  const parsed = parseAppRailDragId(id)
-  return parsed !== null && id !== APP_RAIL_BOTS_DOCK_ID
 }
 
 /** Orders active AppRail entries by saved order while anchoring unsaved entries in default order. */

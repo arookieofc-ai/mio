@@ -11,11 +11,13 @@ import {
   Smartphone,
   Workflow
 } from 'lucide-react'
-import type { AppRailDestinationId } from './app-rail-layout'
+import { WORKSPACE_PANEL_ICONS } from '@/components/editor/workspace-panel/workspace-panel-views'
+import type { AppRailOrderableId } from './app-rail-order'
 
-export type RailEntry = AppRailDestinationId | 'workspaces' | 'chat' | 'bots' | 'workbench'
+export type RailEntry = AppRailOrderableId
 
 const entryIcons = {
+  ...WORKSPACE_PANEL_ICONS,
   workspaces: Layers,
   chat: MessageSquare,
   workbench: Workflow,

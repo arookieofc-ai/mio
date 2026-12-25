@@ -2,23 +2,14 @@ import React from 'react'
 import { cn } from '@/lib/class-names'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AppRailPopupSide } from './app-rail-popup-side'
-import { APP_RAIL_DESTINATION_IDS } from './app-rail-layout'
+import { DEFAULT_APP_RAIL_ORDER } from './app-rail-order'
 
 export const APP_RAIL_ITEM_ATTRIBUTE = 'data-app-rail-item'
 
 export const APP_RAIL_ICON_SIZE = 16
 export const APP_RAIL_ICON_STROKE_WIDTH = 1.75
 
-const APP_RAIL_ITEM_IDS = [
-  'workspaces',
-  'chat',
-  'workbench',
-  'bots',
-  ...APP_RAIL_DESTINATION_IDS,
-  'customize',
-  'more',
-  'account'
-] as const
+const APP_RAIL_ITEM_IDS = [...DEFAULT_APP_RAIL_ORDER, 'customize', 'more', 'account'] as const
 export type AppRailItemId = (typeof APP_RAIL_ITEM_IDS)[number]
 
 export function isAppRailItemId(value: unknown): value is AppRailItemId {
@@ -50,7 +41,7 @@ export const AppRailButton = React.forwardRef<HTMLButtonElement, AppRailButtonPr
         aria-label={label}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'flex size-7 shrink-0 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-muted-foreground focus-visible:ring-offset-1 focus-visible:ring-offset-worktree-sidebar [&>svg]:transition-opacity',
+          'flex size-7 shrink-0 touch-none items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-muted-foreground focus-visible:ring-offset-1 focus-visible:ring-offset-worktree-sidebar [&>svg]:transition-opacity',
           // Why svg opacity, not an alpha color: per-stroke alpha brightens where strokes overlap.
           active
             ? 'text-foreground'

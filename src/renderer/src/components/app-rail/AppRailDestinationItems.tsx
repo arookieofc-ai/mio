@@ -5,13 +5,22 @@ import { DragOverlay, useDndContext, useDroppable } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import type { ActivityBarSide } from '../../../../shared/ui-chrome/ui-chrome-types'
 import { cn } from '@/lib/class-names'
-import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store'
+import {
+  ContextMenu,
+  ContextMenuTrigger,
+  ContextMenuContent,
+  ContextMenuItem
+} from '@/components/ui/context-menu'
 import type { HostedAppRailTools } from '@/app-shell/WorkspaceRailDndContext'
-import type { ActivityBarItem } from '@/components/right-sidebar/activity-bar/activity-bar-buttons'
+import {
+  openKeyboardContextMenu,
+  type ActivityBarItem
+} from '@/components/right-sidebar/activity-bar/activity-bar-buttons'
 import { activityBarDockId } from '@/components/right-sidebar/activity-bar/activity-bar-docking'
 import { SortableActivityButton } from '@/components/right-sidebar/activity-bar/sortable-activity-button'
 import { ActivityBarPositionMenuHost } from '@/components/right-sidebar/activity-bar/lazy-activity-bar-position-menu'
-import { AppRailBotsItem } from './AppRailBotsItem'
 import {
   APP_RAIL_ICON_SIZE,
   APP_RAIL_ICON_STROKE_WIDTH,
@@ -20,14 +29,7 @@ import {
 } from './AppRailButton'
 import { renderRailEntryIcon, type RailEntry } from './app-rail-entry-icons'
 import { appRailToolFocusId } from './app-rail-keyboard'
-import { WORKSPACE_LIST_REGION_ID } from './app-rail-layout'
-import {
-  appRailDragId,
-  isAppRailOrderOnlyDragId,
-  parseAppRailDragId,
-  type AppRailOrderableId,
-  type UnifiedAppRailItem
-} from './app-rail-order'
+import { appRailDragId, parseAppRailDragId, type UnifiedAppRailItem } from './app-rail-order'
 
 export function AppRailToolsDropOverlay({
   side,
@@ -37,14 +39,11 @@ export function AppRailToolsDropOverlay({
   empty: boolean
 }): React.JSX.Element {
   const dockId = activityBarDockId(side)
-  const { setNodeRef } = useDroppable({ id: dockId, data: { inAppRail: true, isDock: true } })
+  const { setNodeRef } = useDroppable({ id: dockId, data: { appRailSide: side, isDock: true } })
   const { active, over } = useDndContext()
-  const externalDockDragActive =
-    active !== null &&
-    active.data.current?.inAppRail !== true &&
-    !isAppRailOrderOnlyDragId(active.id)
-  const isOver =
-    externalDockDragActive && (over?.id === dockId || over?.data.current?.inAppRail === true)
+  const origin = active?.data.current?.appRailSide
+  const externalDockDragActive = origin && origin !== side
+  const isOver = over?.data.current?.appRailSide === side
   return (
     <div
       ref={setNodeRef}
@@ -63,70 +62,82 @@ type AppRailDestinationItemsProps = {
   hostedTools: HostedAppRailTools | null
   destinationLabel: (id: RailEntry) => string
   destinationActive: (id: RailEntry) => boolean
-  listShowsWorkspaces: boolean
-  listShowsChat: boolean
-  listShowsBots: boolean
-  workbenchActive: boolean
-  listVisible: boolean
-  listRegionPresent: boolean
+  side: ActivityBarSide
+  entryControls: (id: RailEntry) => { expanded?: boolean; controls?: string }
   tabStopItem: string | null
-  canDockBotsLeft: boolean
   hasCustomToolOrder: boolean
   activateEntry: (id: RailEntry) => void
-  onMoveBotsLeft: () => void
   onMoveItemStep: (orderKey: string, offset: -1 | 1) => void
   onResetToolOrder: () => void
 }
 
 function SortableAppRailEntry({
   id,
+  side,
   label,
   active,
-  ownsList,
-  listVisible,
-  listRegionPresent,
+  controls,
+  expanded,
   tabStop,
   onActivate
 }: {
-  id: Exclude<RailEntry, 'bots'>
+  id: RailEntry
+  side: ActivityBarSide
   label: string
   active: boolean
-  ownsList: boolean
-  listVisible: boolean
-  listRegionPresent: boolean
+  controls?: string
+  expanded?: boolean
   tabStop: boolean
   onActivate: () => void
 }): React.JSX.Element {
+  const t = useTranslate()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const dragId = appRailDragId(id)
   const { setNodeRef, setActivatorNodeRef, listeners, transform, transition, isDragging } =
-    useSortable({ id: appRailDragId(id), data: { inAppRail: true } })
+    useSortable({ id: dragId, data: { appRailSide: side } })
   const { active: dndActive, over } = useDndContext()
-  const isExternalDropTarget =
-    dndActive !== null &&
-    dndActive.data.current?.inAppRail !== true &&
-    over?.id === appRailDragId(id)
+  const isExternalDropTarget = dndActive?.data.current?.appRailSide !== side && over?.id === dragId
   return (
-    <RailItem tooltip={label} disabled={isDragging}>
-      <AppRailButton
-        ref={(node) => {
-          setNodeRef(node)
-          setActivatorNodeRef(node)
-        }}
-        {...listeners}
-        itemId={id}
-        icon={renderRailEntryIcon(id, APP_RAIL_ICON_SIZE, APP_RAIL_ICON_STROKE_WIDTH)}
-        label={label}
-        active={active}
-        aria-expanded={ownsList ? listVisible : undefined}
-        aria-controls={ownsList && listRegionPresent ? WORKSPACE_LIST_REGION_ID : undefined}
-        tabStop={tabStop}
-        className={cn(isDragging && 'opacity-40', isExternalDropTarget && 'ring-2 ring-ring')}
-        style={{
-          transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
-          transition
-        }}
-        onClick={onActivate}
-      />
-    </RailItem>
+    <ContextMenu onOpenChange={setMenuOpen}>
+      <RailItem tooltip={label} disabled={isDragging || menuOpen}>
+        <ContextMenuTrigger asChild>
+          <AppRailButton
+            ref={(node) => {
+              setNodeRef(node)
+              setActivatorNodeRef(node)
+            }}
+            {...listeners}
+            itemId={id}
+            icon={renderRailEntryIcon(id, APP_RAIL_ICON_SIZE, APP_RAIL_ICON_STROKE_WIDTH)}
+            label={label}
+            active={active}
+            aria-expanded={expanded}
+            aria-controls={controls}
+            tabStop={tabStop}
+            className={cn(isDragging && 'opacity-40', isExternalDropTarget && 'ring-2 ring-ring')}
+            style={{
+              transform: transform
+                ? `translate3d(${transform.x}px, ${transform.y}px, 0)`
+                : undefined,
+              transition
+            }}
+            onClick={onActivate}
+            onKeyDown={openKeyboardContextMenu}
+          />
+        </ContextMenuTrigger>
+      </RailItem>
+      <ContextMenuContent data-activity-bar-menu="">
+        <ContextMenuItem
+          onSelect={() =>
+            useAppStore.getState().setAppRailItemSide(dragId, side === 'left' ? 'right' : 'left')
+          }
+        >
+          {side === 'left'
+            ? t('activityBar.moveToRight', 'Move to right')
+            : t('activityBar.moveToLeft', 'Move to left')}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   )
 }
 
@@ -191,17 +202,11 @@ export function AppRailDestinationItems({
   hostedTools,
   destinationLabel,
   destinationActive,
-  listShowsWorkspaces,
-  listShowsChat,
-  listShowsBots,
-  workbenchActive,
-  listVisible,
-  listRegionPresent,
+  side,
+  entryControls,
   tabStopItem,
-  canDockBotsLeft,
   hasCustomToolOrder,
   activateEntry,
-  onMoveBotsLeft,
   onMoveItemStep,
   onResetToolOrder
 }: AppRailDestinationItemsProps): React.JSX.Element {
@@ -230,36 +235,14 @@ export function AppRailDestinationItems({
           )
         }
         const id = item.id
-        const ownsList =
-          (id === 'workspaces' && listShowsWorkspaces) ||
-          (id === 'chat' && listShowsChat && !workbenchActive) ||
-          (id === 'bots' && listShowsBots && !workbenchActive) ||
-          (id === 'workbench' && workbenchActive)
-        if (id === 'bots') {
-          return (
-            <AppRailBotsItem
-              key={id}
-              label={destinationLabel(id)}
-              active={destinationActive(id)}
-              ownsList={ownsList}
-              listVisible={listVisible}
-              listRegionPresent={listRegionPresent}
-              tabStop={tabStopItem === id}
-              canMoveLeft={canDockBotsLeft}
-              onActivate={() => activateEntry(id)}
-              onMoveLeft={onMoveBotsLeft}
-            />
-          )
-        }
         return (
           <SortableAppRailEntry
             key={id}
             id={id}
             label={destinationLabel(id)}
             active={destinationActive(id)}
-            ownsList={ownsList}
-            listVisible={listVisible}
-            listRegionPresent={listRegionPresent}
+            side={side}
+            {...entryControls(id)}
             tabStop={tabStopItem === id}
             onActivate={() => activateEntry(id)}
           />
@@ -269,19 +252,20 @@ export function AppRailDestinationItems({
   )
 }
 
-export function AppRailDragOverlay({
-  labelFor
-}: {
-  labelFor: (id: AppRailOrderableId) => string
-}): React.ReactPortal {
+export function AppRailDragOverlay(): React.ReactPortal {
   const { active } = useDndContext()
   const entryId = parseAppRailDragId(active?.id)
+  const menu = active?.data.current
   return createPortal(
     <DragOverlay dropAnimation={null}>
-      {entryId ? (
-        <div className="pointer-events-none flex items-center gap-2 rounded-md border border-border bg-popover px-2 py-1.5 text-xs text-popover-foreground shadow-floating">
-          {renderRailEntryIcon(entryId, APP_RAIL_ICON_SIZE, APP_RAIL_ICON_STROKE_WIDTH)}
-          {labelFor(entryId)}
+      {entryId || menu?.icon ? (
+        <div
+          aria-hidden
+          className="pointer-events-none flex size-full items-center justify-center rounded-md border border-border bg-popover text-popover-foreground shadow-floating"
+        >
+          {entryId
+            ? renderRailEntryIcon(entryId, APP_RAIL_ICON_SIZE, APP_RAIL_ICON_STROKE_WIDTH)
+            : menu?.icon}
         </div>
       ) : null}
     </DragOverlay>,

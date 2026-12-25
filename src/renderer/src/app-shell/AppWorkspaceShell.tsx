@@ -9,7 +9,6 @@ import { useHandToBotRequest } from '@/components/bots/hand-to-bot/hand-to-bot-o
 import { pendingCreationOpensNativeChat } from '@/lib/workspace/creation/pending-worktree-creation'
 import Sidebar from '../components/sidebar/index'
 import { AppRail } from '../components/app-rail/AppRail'
-import { AppRailPopupSide } from '../components/app-rail/app-rail-popup-side'
 import RightSidebar from '../components/right-sidebar/RightSidebar'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import { FloatingTerminalToggleButton } from '../components/floating-terminal/trigger/FloatingTerminalToggleButton'
@@ -204,7 +203,8 @@ export function AppWorkspaceShell(props: {
   useRailPageFocusRecovery(pageColumnRef)
   const [launchTarget, setLaunchTarget] = useState<HTMLDivElement | null>(null)
   const [panelToolsDock, setPanelToolsDock] = useState<HTMLDivElement | null>(null)
-  const [leftRailToolsDock, setLeftRailToolsDock] = useState<HTMLDivElement | null>(null)
+  const [leftRail, setLeftRail] = useState<HTMLDivElement | null>(null)
+  const [rightRail, setRightRail] = useState<HTMLDivElement | null>(null)
   const titlebarMainStrip = <TitlebarMainStrip layout={layout} launchRef={setLaunchTarget} />
   const scrollOffsetRef = useRef(0)
   const scrollAnchorRef = useRef<VirtualizedScrollAnchor>(null)
@@ -218,7 +218,7 @@ export function AppWorkspaceShell(props: {
   )
   const [leftToolsDock, setLeftToolsDock] = useState<HTMLDivElement | null>(null),
     [rightToolsDock, setRightToolsDock] = useState<HTMLDivElement | null>(null)
-  const workspacePanelToolsDock = leftRailToolsDock ?? panelToolsDock
+  const standaloneTools = !layout.appRailVisible && layout.islands && layout.workspaceChromeActive
   const toolsSidebar = layout.showRightSidebarControls ? (
     <RecoverableRenderErrorBoundary
       boundaryId="right-sidebar"
@@ -236,10 +236,9 @@ export function AppWorkspaceShell(props: {
     >
       <RightSidebar
         leftDock={leftToolsDock}
-        leftRailDock={layout.appRailVisible ? leftRailToolsDock : undefined}
-        panelToolsRef={
-          layout.islands && layout.workspaceChromeActive ? setPanelToolsDock : undefined
-        }
+        leftRailDock={layout.appRailVisible ? leftRail : undefined}
+        rightRailDock={layout.appRailVisible ? rightRail : undefined}
+        panelToolsRef={standaloneTools ? setPanelToolsDock : undefined}
         rightDock={rightToolsDock}
         chatPanelRef={setChatPanelHost}
       />
@@ -382,7 +381,10 @@ export function AppWorkspaceShell(props: {
                   </div>
                   {layout.workspaceChromeActive && (
                     <Suspense fallback={null}>
-                      <WorkspaceBottomPanel toolsDock={workspacePanelToolsDock} />
+                      <WorkspaceBottomPanel
+                        toolsDock={panelToolsDock}
+                        inAppRail={layout.appRailVisible}
+                      />
                     </Suspense>
                   )}
                 </div>
@@ -395,16 +397,14 @@ export function AppWorkspaceShell(props: {
         <WorkspaceRailDndProvider>
           {toolsSidebar}
           {layout.appRailVisible ? (
-            <div className="order-first flex min-h-0 shrink-0 flex-col">
-              {!layout.islands && <div aria-hidden className="titlebar shrink-0" />}
-              <AppRailPopupSide.Provider value="right">
-                <AppRail
-                  listVisible={layout.showSidebar && layout.workspaceListOpen}
-                  style={layout.leftSidebarStyle}
-                  toolsDockRef={setLeftRailToolsDock}
-                />
-              </AppRailPopupSide.Provider>
-            </div>
+            <AppRail
+              listVisible={layout.showSidebar && layout.workspaceListOpen}
+              style={layout.leftSidebarStyle}
+              workspaceChromeActive={layout.workspaceChromeActive}
+              reserveTitlebar={!layout.islands}
+              leftRailRef={setLeftRail}
+              rightRailRef={setRightRail}
+            />
           ) : null}
         </WorkspaceRailDndProvider>
       </div>

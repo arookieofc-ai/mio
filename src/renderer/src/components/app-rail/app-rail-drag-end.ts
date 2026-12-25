@@ -1,14 +1,14 @@
 import type { DragEndEvent } from '@dnd-kit/core'
 import { useAppStore } from '@/store/index'
-import { APP_RAIL_BOTS_DOCK_ID, selectBotsDockedLeft } from '@/app-shell/workspace-docking'
+import type { ActivityBarSide } from '../../../../shared/ui-chrome/ui-chrome-types'
 import type { HostedAppRailTools } from '@/app-shell/WorkspaceRailDndContext'
-import { activityBarDockId } from '@/components/right-sidebar/activity-bar/activity-bar-docking'
 import {
   activityOrderForPage,
   mergeActivityOrder,
   reorderActivityOrders
 } from '@/components/right-sidebar/activity-bar/activity-bar-arrangement'
 import {
+  appRailDragId,
   appRailToolOrderKey,
   extractOrderedRailToolIds,
   isAppRailToolOrderKey,
@@ -96,84 +96,47 @@ export function resetAppRailToolOrder(): void {
 }
 
 export function finishAppRailDrag(
-  event: DragEndEvent,
-  visibleOrderKeys: readonly string[],
+  { active, over }: DragEndEvent,
+  side: ActivityBarSide,
+  orderKeys: readonly string[],
   hostedTools: HostedAppRailTools | null
-): boolean {
-  const { active, over } = event
-  const state = useAppStore.getState()
-  const activeEntry = parseAppRailDragId(active.id)
-  if (activeEntry) {
-    if (!over || active.id === over.id) {
-      return true
-    }
-    const overOrderKey = resolveOrderKeyInRail(over.id, hostedTools)
-    const overOwnDock = Boolean(hostedTools && over.id === activityBarDockId(hostedTools.side))
-    if (!overOrderKey && !overOwnDock) {
-      return active.id !== APP_RAIL_BOTS_DOCK_ID
-    }
-    if (active.id === APP_RAIL_BOTS_DOCK_ID && selectBotsDockedLeft(state)) {
-      state.setAppRailBotsSide('right')
-      state.setAppRailOrder(
-        placeAppRailOrder(visibleOrderKeys, state.appRailOrder, 'bots', overOrderKey ?? undefined)
-      )
-      return true
-    }
-    const targetKey = overOrderKey ?? visibleOrderKeys.at(-1)
-    const nextOrder = targetKey
-      ? reorderAppRailOrder(visibleOrderKeys, state.appRailOrder, activeEntry, targetKey)
-      : null
-    if (nextOrder) {
-      state.setAppRailOrder(nextOrder)
-    }
-    return true
-  }
-
-  if (!hostedTools) {
-    return false
-  }
-  const activeTool = hostedTools.allItems.find((item) => item.id === active.id)
-  if (!activeTool) {
-    return false
-  }
+): void {
   if (!over || active.id === over.id) {
-    return active.id === over?.id
+    return
   }
-  const overOrderKey = resolveOrderKeyInRail(over.id, hostedTools)
-  const overOwnDock = over.id === activityBarDockId(hostedTools.side)
-  if (!overOrderKey && !overOwnDock) {
-    return false
+  const state = useAppStore.getState()
+  if (active.id === appRailDragId('account') || active.id === appRailDragId('customize')) {
+    state.setAppRailItemSide(String(active.id), side)
+    return
   }
 
-  const activeOrderKey = appRailToolOrderKey(activeTool.id, hostedTools.isBotSurface)
-  const isAlreadyInRail = hostedTools.items.some((item) => item.id === activeTool.id)
-  if (isAlreadyInRail) {
-    const targetKey = overOrderKey ?? visibleOrderKeys.at(-1)
-    const nextOrder = targetKey
-      ? reorderAppRailOrder(visibleOrderKeys, state.appRailOrder, activeOrderKey, targetKey)
-      : null
-    if (nextOrder) {
-      state.setAppRailOrder(nextOrder)
-      syncHostedToolsActivityOrder(
-        hostedTools,
-        nextOrder,
-        hostedTools.items.map((item) => item.id)
-      )
+  const entry = parseAppRailDragId(active.id)
+  const tool = hostedTools?.allItems.find((item) => item.id === active.id)
+  if (!entry && !tool) {
+    return
+  }
+  const key = entry ?? appRailToolOrderKey(String(active.id), hostedTools?.isBotSurface)
+  const target = resolveOrderKeyInRail(over.id, hostedTools)
+  const movingAcross = active.data.current?.appRailSide !== side
+  const next = movingAcross
+    ? placeAppRailOrder(orderKeys, state.appRailOrder, key, target ?? undefined)
+    : reorderAppRailOrder(orderKeys, state.appRailOrder, key, target ?? orderKeys.at(-1) ?? key)
+  if (!next) {
+    return
+  }
+  if (movingAcross) {
+    if (entry) {
+      state.setAppRailItemSide(appRailDragId(entry), side)
+    } else if (tool) {
+      hostedTools?.onMoveItem(tool.id, side)
     }
-    return true
   }
-
-  hostedTools.onMoveItem(activeTool.id, hostedTools.side)
-  const nextOrder = placeAppRailOrder(
-    visibleOrderKeys,
-    state.appRailOrder,
-    activeOrderKey,
-    overOrderKey ?? undefined
-  )
-  state.setAppRailOrder(nextOrder)
-  syncHostedToolsActivityOrder(hostedTools, nextOrder, [
-    ...hostedTools.items.map((item) => item.id),
-    activeTool.id
-  ])
-  return true
+  state.setAppRailOrder(next)
+  if (tool && hostedTools) {
+    const ids = hostedTools.items.map((item) => item.id)
+    if (movingAcross) {
+      ids.push(tool.id)
+    }
+    syncHostedToolsActivityOrder(hostedTools, next, ids)
+  }
 }

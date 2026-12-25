@@ -17,15 +17,13 @@ export function useNarrowWorkspaceSidebars(shell: HTMLDivElement | null, enabled
       if (!state.sidebarOpen || !state.rightSidebarOpen) {
         return
       }
-      const appRailWidth = selectAppRailWidth(state)
-      // The app rail is on the left. Tool-window rails therefore remain independent columns,
-      // including the right rail that used to be hosted inside the app rail.
-      const standaloneRightRail = state.activityBarPosition === 'side'
-      const rail =
-        state.activityBarPosition === 'side'
-          ? RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH * (standaloneRightRail ? 2 : 1)
+      const railWidth = selectAppRailWidth(state) || RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH
+      const rails = selectAppRailWidth(state)
+        ? shell.querySelectorAll('[data-app-rail-nav]').length
+        : state.activityBarPosition === 'side'
+          ? 2
           : 0
-      const available = shell.clientWidth - appRailWidth - state.sidebarWidth - rail
+      const available = shell.clientWidth - state.sidebarWidth - rails * railWidth
       if (available < RIGHT_SIDEBAR_MIN_WIDTH) {
         if (preferTools) {
           state.setSidebarOpen(false)

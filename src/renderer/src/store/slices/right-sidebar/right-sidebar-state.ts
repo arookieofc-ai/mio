@@ -10,7 +10,7 @@ import {
 import {
   activityBarItemId,
   activityBarSideStorageKey,
-  buildBotsDockSideUpdate,
+  appRailItemSide,
   DEFAULT_TOOLS_PANEL_SIDE,
   resolveActivityBarItemSide
 } from '@/app-shell/workspace-docking'
@@ -71,7 +71,7 @@ export type RightSidebarState = {
     side: ActivityBarSide,
     options?: { isBotSurface?: boolean }
   ) => void
-  setAppRailBotsSide: (side: ActivityBarSide) => void
+  setAppRailItemSide: (dragId: string, side: ActivityBarSide) => void
 }
 
 export function createRightSidebarState(set: EditorSet, get: EditorGet): RightSidebarState {
@@ -242,18 +242,11 @@ export function createRightSidebarState(set: EditorSet, get: EditorGet): RightSi
           rightSidebarTab: activeTab
         }
       }),
-    setAppRailBotsSide: (side) =>
-      set((s) => {
-        const next = buildBotsDockSideUpdate(s.activityBarSideById, side)
-        const currentKeys = Object.keys(s.activityBarSideById)
-        const nextKeys = Object.keys(next)
-        if (
-          currentKeys.length === nextKeys.length &&
-          nextKeys.every((key) => s.activityBarSideById[key] === next[key])
-        ) {
-          return s
-        }
-        return { activityBarSideById: next }
-      })
+    setAppRailItemSide: (dragId, side) =>
+      set((s) =>
+        appRailItemSide(dragId, s.activityBarSideById) === side
+          ? s
+          : { activityBarSideById: { ...s.activityBarSideById, [dragId]: side } }
+      )
   }
 }
