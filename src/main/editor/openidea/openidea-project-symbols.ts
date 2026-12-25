@@ -1,6 +1,7 @@
 import { relative, sep } from 'node:path'
 import { canonicalProjectPath } from './openidea-project-path'
 import { acquireOpenIdeaProject } from './openidea-project'
+import type { OpenIdeaProjectOwner } from './openidea-project-owner'
 import type {
   OpenIdeaRange,
   OpenIdeaSymbolSearchResult
@@ -17,11 +18,11 @@ const RESULT_LIMIT = 100
 
 export async function searchOpenIdeaSymbols(
   binary: string,
-  root: string,
-  owner: string,
+  owner: OpenIdeaProjectOwner,
   query: string
 ): Promise<OpenIdeaSymbolSearchResult> {
-  const { server, release } = await acquireOpenIdeaProject(binary, root, owner)
+  const { root } = owner
+  const { server, release } = await acquireOpenIdeaProject(binary, owner)
   try {
     // Read status first so a scan finishing during the query still gets one final refresh.
     const { indexing } = await server.invoke<{ indexing: boolean }>('index_status', {})

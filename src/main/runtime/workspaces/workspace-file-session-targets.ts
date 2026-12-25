@@ -118,7 +118,8 @@ export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOper
         worktree: this.folderWorkspaceToResolvedWorktree(folderScope.folderWorkspace),
         executionHostId,
         ...localRuntimeTargetOptions(undefined, folderRuntime),
-        isFolderWorkspace: true
+        isFolderWorkspace: true,
+        isRegisteredWorkspace: true
       }
     }
 
@@ -143,6 +144,7 @@ export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOper
     return {
       worktree,
       executionHostId,
+      isRegisteredWorkspace: routing.kind === 'resolved' && routing.repo !== null,
       ...(executionHostId === LOCAL_EXECUTION_HOST_ID
         ? localRuntimeTargetOptions(repo, projectRuntime)
         : {})

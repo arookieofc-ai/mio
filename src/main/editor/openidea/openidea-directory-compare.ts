@@ -13,6 +13,7 @@ import type {
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { normalizeRuntimeRelativePath } from '../../runtime/files/paths/runtime-relative-paths'
 import { acquireOpenIdeaProject } from './openidea-project'
+import type { OpenIdeaProjectOwner } from './openidea-project-owner'
 import { inspectWorkspaceResourcePath } from './openidea-resource-path'
 
 const MAX_ROWS = 6_000
@@ -36,11 +37,12 @@ const rowsSchema = lazyZodSchema(() => {
 
 export async function compareOpenIdeaDirectories(
   binary: string,
-  { root, caller }: { root: string; caller: string },
+  owner: OpenIdeaProjectOwner,
   paths: { left: string; right: string; mode: DirectoryCompareMode },
   budget: number | undefined,
   callerSignal?: AbortSignal
 ): Promise<DirectoryCompareResult> {
+  const { root } = owner
   const budgetAbort = new AbortController()
   const signals = [budgetAbort.signal, AbortSignal.timeout(DEADLINE_MS)]
   if (callerSignal) {
@@ -60,7 +62,7 @@ export async function compareOpenIdeaDirectories(
     throw new Error('Select two separate workspace directories to compare.')
   }
   throwIfSignalAborted(signal)
-  const held = await acquireOpenIdeaProject(binary, root, caller)
+  const held = await acquireOpenIdeaProject(binary, owner)
   try {
     throwIfSignalAborted(signal)
     if (activeScans.has(held.server)) {

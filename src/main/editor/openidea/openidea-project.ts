@@ -18,14 +18,26 @@ import {
   sampleEditorProcesses,
   trackServiceStartup
 } from './openidea-resources'
-import { startOpenIdeaServer } from './openidea-server'
+import { openIdeaErrorDetails, startOpenIdeaServer } from './openidea-server'
 import { OpenIdeaLibrarySources } from './openidea-library-sources'
 import type { OpenIdeaLibrarySourceResult } from '../../../shared/rpc-contract/editor/openidea-library-source'
 import type { OpenIdeaLibraryTreeOperation } from '../../../shared/rpc-contract/editor/openidea-library-tree'
+import type { OpenIdeaProjectOwner } from './openidea-project-owner'
 
-async function openProject(binary: string, root: string, dedicatedDebugger: boolean) {
+type ProjectPurpose = 'editor' | 'debugger' | 'snapshot'
+
+// Same-directory sessions share draft conflict detection only within the same trust boundary.
+function serverKey(owner: OpenIdeaProjectOwner, purpose: ProjectPurpose = 'editor'): string {
+  return JSON.stringify([owner.root, owner.caller, owner.inheritTrust, purpose])
+}
+
+async function openProject(
+  binary: string,
+  { root, inheritTrust }: OpenIdeaProjectOwner,
+  dedicatedDebugger: boolean
+) {
   const start = performance.now()
-  const server = startOpenIdeaServer(binary, dedicatedDebugger)
+  const server = startOpenIdeaServer(binary, inheritTrust ? root : undefined, dedicatedDebugger)
   const durations = trackServiceStartup(server)
   try {
     await server.initialize()
@@ -108,14 +120,11 @@ function schedulePressureCheck() {
   pressureCheck.unref()
 }
 
-export async function openIdeaProjectUsage(root: string, owner: string) {
-  const keys = [
-    [root, owner],
-    [root, owner, 'snapshot']
-  ]
+export async function openIdeaProjectUsage(owner: OpenIdeaProjectOwner) {
+  const keys = [serverKey(owner), serverKey(owner, 'snapshot')]
   const usage = await Promise.all(
     keys.map(async (key) => {
-      const server = await projects.get(JSON.stringify(key))?.server
+      const server = await projects.get(key)?.server
       return server ? readServiceUsage(server, server.startupMs, server.durations) : []
     })
   )
@@ -138,13 +147,12 @@ function closeProjects(): void {
 
 export async function acquireOpenIdeaProject(
   binary: string,
-  root: string,
-  owner: string,
-  purpose: 'editor' | 'debugger' | 'snapshot' = 'editor'
+  owner: OpenIdeaProjectOwner,
+  purpose: ProjectPurpose = 'editor'
 ) {
   const dedicatedDebugger = purpose === 'debugger' && process.platform === 'win32'
   const isolated = dedicatedDebugger || purpose === 'snapshot'
-  const key = JSON.stringify(isolated ? [root, owner, purpose] : [root, owner])
+  const key = serverKey(owner, isolated ? purpose : 'editor')
   let project = projects.get(key)
   if (!project) {
     if (!registeredShutdown && hasAppEnvironment()) {
@@ -152,14 +160,14 @@ export async function acquireOpenIdeaProject(
       registeredShutdown = true
     }
     project = {
-      server: openProject(binary, root, dedicatedDebugger),
+      server: openProject(binary, owner, dedicatedDebugger),
       users: 0,
-      owner,
+      owner: owner.caller,
       mode: 'smart',
       lastUsed: Date.now(),
       nextRequest: 1,
-      documents: new OpenIdeaDocuments(root),
-      libraries: new OpenIdeaLibrarySources(root)
+      documents: new OpenIdeaDocuments(owner.root),
+      libraries: new OpenIdeaLibrarySources(owner.root)
     }
     projects.set(key, project)
     schedulePressureCheck()
@@ -203,14 +211,19 @@ export async function acquireOpenIdeaProject(
 
 async function withProject<T>(
   binary: string,
-  root: string,
-  owner: string,
+  owner: OpenIdeaProjectOwner,
   run: (project: Project, server: Awaited<Project['server']>) => Promise<T>,
   purpose: 'editor' | 'snapshot' = 'editor'
 ): Promise<T> {
-  const held = await acquireOpenIdeaProject(binary, root, owner, purpose)
+  const held = await acquireOpenIdeaProject(binary, owner, purpose)
   try {
     return await run(held.project, held.server)
+  } catch (error) {
+    const details = openIdeaErrorDetails(error)
+    if (details) {
+      throw new Error(details.message, { cause: error })
+    }
+    throw error
   } finally {
     held.release()
   }
@@ -218,16 +231,14 @@ async function withProject<T>(
 
 export function completeOpenIdeaSnapshot(
   binary: string,
-  root: string,
+  owner: OpenIdeaProjectOwner,
   path: string,
   text: string,
   pos: OpenIdeaPosition,
-  owner: string,
   mode: LanguageServiceMode = 'smart'
 ): Promise<OpenIdeaCompletion[]> {
   return withProject(
     binary,
-    root,
     owner,
     (project, server) => {
       project.mode = mode
@@ -244,25 +255,23 @@ export function completeOpenIdeaSnapshot(
 
 export async function runOpenIdeaDocumentOperation(
   binary: string,
-  root: string,
+  owner: OpenIdeaProjectOwner,
   path: string,
-  owner: string,
   operation: OpenIdeaDocumentOperation,
-  workspace: string,
   mode?: LanguageServiceMode
 ): Promise<OpenIdeaDocumentResult> {
   if (
     operation.kind !== 'open' &&
     operation.kind !== 'openDisk' &&
-    !projects.has(JSON.stringify([root, owner]))
+    !projects.has(serverKey(owner))
   ) {
     return { kind: 'expired' }
   }
-  return withProject(binary, root, owner, async (project, server) => {
+  return withProject(binary, owner, async (project, server) => {
     if (mode) {
       project.mode = mode
     }
-    const result = await project.documents.run(server, path, operation, workspace)
+    const result = await project.documents.run(server, path, operation, owner.worktreeId)
     if (
       operation.kind !== 'navigate' ||
       operation.action === 'references' ||
@@ -270,34 +279,30 @@ export async function runOpenIdeaDocumentOperation(
     ) {
       return result
     }
-    const items = await project.libraries.identifyLocations(server, workspace, result.items)
+    const items = await project.libraries.identifyLocations(server, owner.worktreeId, result.items)
     return { ...result, items }
   })
 }
 
 export function browseOpenIdeaLibraries(
   binary: string,
-  root: string,
-  caller: string,
-  workspace: string,
+  owner: OpenIdeaProjectOwner,
   operation: OpenIdeaLibraryTreeOperation
 ) {
-  return withProject(binary, root, caller, (project, server) =>
-    project.libraries.browse(server, workspace, operation)
+  return withProject(binary, owner, (project, server) =>
+    project.libraries.browse(server, owner.worktreeId, operation)
   )
 }
 
 export async function readOpenIdeaLibrarySource(
   binary: string,
-  root: string,
-  caller: string,
-  workspace: string,
+  owner: OpenIdeaProjectOwner,
   handle: string
 ): Promise<OpenIdeaLibrarySourceResult> {
-  if (!projects.has(JSON.stringify([root, caller]))) {
+  if (!projects.has(serverKey(owner))) {
     return { kind: 'unavailable' }
   }
-  return withProject(binary, root, caller, (project, server) =>
-    project.libraries.read(server, workspace, handle)
+  return withProject(binary, owner, (project, server) =>
+    project.libraries.read(server, owner.worktreeId, handle)
   )
 }

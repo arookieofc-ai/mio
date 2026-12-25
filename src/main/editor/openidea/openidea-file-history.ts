@@ -4,17 +4,17 @@ import type {
   OpenIdeaFileRevision
 } from '../../../shared/rpc-contract/editor/openidea-file-history'
 import { acquireOpenIdeaProject } from './openidea-project'
+import type { OpenIdeaProjectOwner } from './openidea-project-owner'
 
 type Entry = OpenIdeaFileRevision & { size: number; kind: 'snapshot' | 'label' }
 
 export async function readOpenIdeaFileHistory(
   binary: string,
-  root: string,
+  owner: OpenIdeaProjectOwner,
   path: string,
-  caller: string,
   operation: OpenIdeaFileHistoryOperation
 ): Promise<OpenIdeaFileHistoryResult> {
-  const held = await acquireOpenIdeaProject(binary, root, caller)
+  const held = await acquireOpenIdeaProject(binary, owner)
   try {
     const entries = await held.server.invoke<Entry[]>('history_list', { path })
     const snapshots = entries.filter((entry) => entry.kind === 'snapshot')

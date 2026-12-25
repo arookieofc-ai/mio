@@ -9,10 +9,10 @@ import type {
 import { openIdeaPrebuildSource } from './openidea-service-prebuild'
 import { installOpenIdeaService } from './openidea-service-install'
 import { installedOpenIdeaPath } from './openidea-server'
-import { acquireOpenIdeaProject } from './openidea-project'
 import { readLanguageOptions, updateLanguageOption } from './openidea-language-options'
+import { acquireOpenIdeaProject } from './openidea-project'
+import { sameOpenIdeaProjectOwner, type OpenIdeaProjectOwner } from './openidea-project-owner'
 
-type Owner = { caller: string; root: string; worktreeId: string }
 type Server = Awaited<ReturnType<typeof acquireOpenIdeaProject>>['server']
 type ToolInfo = Omit<ProjectTool, 'reason'> & {
   unavailableReason?: string
@@ -71,7 +71,7 @@ class Installation {
   readonly snapshot: ToolInstall
   private cancelRequest?: () => Promise<unknown>
   constructor(
-    readonly owner: Owner,
+    readonly owner: OpenIdeaProjectOwner,
     handle: string,
     name: string,
     readonly service: ServiceInstallMethod | null
@@ -79,12 +79,8 @@ class Installation {
     this.snapshot = { handle, name, state: 'installing', message: '', fraction: null }
   }
 
-  ownedBy(owner: Owner) {
-    return (
-      this.owner.caller === owner.caller &&
-      this.owner.root === owner.root &&
-      this.owner.worktreeId === owner.worktreeId
-    )
+  ownedBy(owner: OpenIdeaProjectOwner) {
+    return sameOpenIdeaProjectOwner(this.owner, owner)
   }
 
   async run(binary: string | undefined) {
@@ -103,7 +99,7 @@ class Installation {
       if (!binary) {
         throw new Error('The workspace IDE service is unavailable.')
       }
-      const held = await acquireOpenIdeaProject(binary, this.owner.root, this.owner.caller)
+      const held = await acquireOpenIdeaProject(binary, this.owner)
       try {
         const server = held.server
         const { trusted } = await server.invoke<{ trusted: boolean }>('project_trust_status', {
@@ -204,7 +200,7 @@ const installs = new Map<string, Installation>()
 // Project servers on one miod share OpenIDEA's installed tools and package manager directories.
 let active: Installation | undefined
 
-export function readToolInstall(owner: Owner, handle: string): ToolInstall {
+export function readToolInstall(owner: OpenIdeaProjectOwner, handle: string): ToolInstall {
   const install = installs.get(handle)
   if (!install?.ownedBy(owner)) {
     throw new Error('Tool installation is unavailable in this workspace.')
@@ -214,7 +210,7 @@ export function readToolInstall(owner: Owner, handle: string): ToolInstall {
 
 export async function readProjectTools(
   binary: string | undefined,
-  owner: Owner
+  owner: OpenIdeaProjectOwner
 ): Promise<ProjectToolCatalog> {
   const job = Array.from(installs.values()).findLast((job) => job.ownedBy(owner))
   const latest = job ? { ...job.snapshot } : null
@@ -227,7 +223,7 @@ export async function readProjectTools(
       latest
     }
   }
-  const held = await acquireOpenIdeaProject(binary, owner.root, owner.caller)
+  const held = await acquireOpenIdeaProject(binary, owner)
   try {
     const status = await held.server.invoke<{ trusted: boolean }>('project_trust_status', {
       path: owner.root
@@ -250,7 +246,7 @@ export async function readProjectTools(
 
 export async function manageToolInstall(
   binary: string | undefined,
-  owner: Owner,
+  owner: OpenIdeaProjectOwner,
   op: ToolInstallOperation
 ) {
   if (op.kind !== 'cancel' && op.expectedRoot !== owner.root) {
@@ -260,7 +256,7 @@ export async function manageToolInstall(
     if (!binary) {
       throw new Error('The workspace IDE service is unavailable.')
     }
-    const held = await acquireOpenIdeaProject(binary, owner.root, owner.caller)
+    const held = await acquireOpenIdeaProject(binary, owner)
     try {
       return await updateLanguageOption(held.server, op)
     } finally {

@@ -8,6 +8,7 @@ import type {
   ProjectTestCase
 } from '../../../shared/rpc-contract/editor/openidea-run'
 import { acquireOpenIdeaProject } from './openidea-project'
+import type { OpenIdeaProjectOwner } from './openidea-project-owner'
 import { runTestSource } from './openidea-run-reports'
 import type { RunConfig } from './openidea-run-configs'
 import {
@@ -23,7 +24,7 @@ import { executeConfiguredRun, type RunTestSource } from './openidea-configured-
 import { runProjectCoverage, type ProjectCoverage } from './openidea-project-coverage'
 import { findGoTestDeclaration, findGoTestLogLocation } from './openidea-go-test-run'
 
-export type RunOwner = { caller: string; root: string; worktreeId: string }
+export type RunOwner = OpenIdeaProjectOwner
 type Project = Awaited<ReturnType<typeof acquireOpenIdeaProject>>
 const OUTPUT_LIMIT = 64 * 1024
 
@@ -117,7 +118,7 @@ export class ProjectRun {
         }
       }
     }
-    const held = await acquireOpenIdeaProject(binary, this.owner.root, this.owner.caller)
+    const held = await acquireOpenIdeaProject(binary, this.owner)
     try {
       const goCwd =
         direct?.kind === 'go'
@@ -236,7 +237,7 @@ export class ProjectRun {
     const debug = Boolean(prepared)
     let held: Project | undefined
     try {
-      held = await acquireOpenIdeaProject(binary, this.owner.root, this.owner.caller)
+      held = await acquireOpenIdeaProject(binary, this.owner)
       this.check()
       if (this.start.coverageImport) {
         this.state = 'collecting'
