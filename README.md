@@ -148,12 +148,12 @@ Other built-in workflows include GitHub and Linear work items, Markdown and imag
 
 ## Pick where agents run
 
-| Mode | Files and agents live on | Good fit |
-| --- | --- | --- |
-| [Local desktop](docs/site/content/docs/first-session.mdx) | Your current computer | Fast day-to-day coding |
-| [SSH target](docs/site/content/docs/ssh.mdx) | A host you already own or administer | Dev boxes, GPU hosts, and always-on machines |
-| [Remote Mio Server](docs/site/content/docs/remote-servers.mdx) | A computer running Mio or mio serve | Persistent sessions, mobile, and shared runtimes |
-| [Cloud VM](docs/site/content/docs/ways-to-run.mdx#4-cloud-vms-per-workspace-environments) | A per-workspace environment from your provider | Disposable, isolated, recipe-defined compute |
+| Mode                                                                                      | Files and agents live on                       | Good fit                                         |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------ |
+| [Local desktop](docs/site/content/docs/first-session.mdx)                                 | Your current computer                          | Fast day-to-day coding                           |
+| [SSH target](docs/site/content/docs/ssh.mdx)                                              | A host you already own or administer           | Dev boxes, GPU hosts, and always-on machines     |
+| [Remote Mio Server](docs/site/content/docs/remote-servers.mdx)                            | A computer running Mio or mio serve            | Persistent sessions, mobile, and shared runtimes |
+| [Cloud VM](docs/site/content/docs/ways-to-run.mdx#4-cloud-vms-per-workspace-environments) | A per-workspace environment from your provider | Disposable, isolated, recipe-defined compute     |
 
 You can mix these modes in one installation. See [Ways to run Mio](docs/site/content/docs/ways-to-run.mdx) for the trade-offs and setup steps.
 
@@ -187,13 +187,13 @@ The mobile companion is in the mobile directory. Pair it with a running Mio desk
 
 Mio uses Tauri 2 for the desktop shell, Rust for native operations, and the bundled miod Node runtime for host services. See [Tauri architecture](tauri/README.md), [development notes](docs/development.md), and [Niubash](NIUBASH.md) for platform-specific details.
 
-~~~bash
+```bash
 pnpm install
 pnpm -C mobile install --frozen-lockfile
 pnpm dev
 pnpm check:changed
 pnpm run build:tauri
-~~~
+```
 
 For contribution rules, read [CONTRIBUTING.md](.github/CONTRIBUTING.md). The repository's normal checks are intentionally scoped to changed files, so run pnpm check:changed before opening a pull request.
 
