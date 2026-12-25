@@ -1,9 +1,9 @@
 <h1 align="center">
-  <a href="https://github.com/arookieofc/mio"><img src="../../resources/build/icon.png" alt="" width="64" valign="middle" /></a> Mio (澪)
+  <a href="https://github.com/arookieofc-ai/mio"><img src="../../resources/build/icon.png" alt="" width="64" valign="middle" /></a> Mio (澪)
 </h1>
 
 <p align="center">
-  <a href="https://github.com/arookieofc/mio"><img src="https://img.shields.io/github/stars/arookieofc/mio?style=flat&amp;label=%E2%98%85&amp;color=08C" alt="Звёзды на GitHub" /></a>
+  <a href="https://github.com/arookieofc-ai/mio"><img src="https://img.shields.io/github/stars/arookieofc-ai/mio?style=flat&amp;label=%E2%98%85&amp;color=08C" alt="Звёзды на GitHub" /></a>
   <img src="https://img.shields.io/badge/license-MIT-08C?style=flat" alt="Лицензия: MIT" />
   <a href="https://discord.gg/fzjDKHxv8Q"><img src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white" alt="Присоединяйтесь к сообществу Mio в Discord" /></a>
   <a href="https://x.com/orca_build"><img src="https://img.shields.io/badge/X-000000?logo=x&logoColor=white" alt="Подпишитесь на Mio в X" /></a>
@@ -19,7 +19,7 @@
   Запускайте Codex, ClaudeCode, OpenCode или Pi параллельно — каждый в своём рабочем дереве, все под контролем в одном месте.
 </p>
 
-<h3 align="center"><a href="https://github.com/arookieofc/mio/releases"><ins>Скачать Mio</ins></a></h3>
+<h3 align="center"><a href="https://github.com/arookieofc-ai/mio/releases"><ins>Скачать Mio</ins></a></h3>
 
 <p align="center">
   <img src="../assets/readme-hero.jpg" alt="Настольное приложение Mio с агентами в параллельных рабочих деревьях и мобильным приложением Mio в углу" width="960" />
@@ -35,7 +35,7 @@
 
 Следите за агентами и направляйте их работу с телефона — получайте уведомления о завершении задач и отправляйте дополнительные указания откуда угодно.
 
-[Mio Releases](https://github.com/arookieofc/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
+[Mio Releases](https://github.com/arookieofc-ai/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
 
 </td>
 <td width="50%">
@@ -163,7 +163,7 @@
 - **[Предпросмотр содержимого репозитория](https://orca.dev/docs/editing/markdown)** — Просматривайте Markdown, изображения, PDF и документацию репозитория прямо в рабочем пространстве.
 - **[Управление компьютером](https://orca.dev/docs/cli/computer-use)** — Позвольте агентам управлять настольными приложениями и видимым интерфейсом, когда задача требует непосредственного взаимодействия.
 - **[Уведомления и статус прочтения](https://orca.dev/docs/notifications)** — Узнавайте, когда агент завершил работу или требует внимания, и отмечайте обсуждения как непрочитанные, чтобы вернуться к ним позже.
-- **И многое, многое другое** — мы выпускаем обновления каждый день, поэтому этот список постоянно отстаёт. Актуальный список возможностей — в [журнале изменений](https://github.com/arookieofc/mio/releases).
+- **И многое, многое другое** — мы выпускаем обновления каждый день, поэтому этот список постоянно отстаёт. Актуальный список возможностей — в [журнале изменений](https://github.com/arookieofc-ai/mio/releases).
 
 ---
 
@@ -215,13 +215,13 @@
 
 ### Настольное приложение — macOS, Windows, Linux
 
-- **[Скачать Mio для компьютера](https://github.com/arookieofc/mio/releases)**
+- **[Скачать Mio для компьютера](https://github.com/arookieofc-ai/mio/releases)**
 
 ### Mio Mobile — iOS, Android
 
 Mio Mobile подключается к настольному Mio и удалённым хостам. Соберите приложение из этого репозитория или найдите опубликованные сборки в Mio Releases.
 
-[Mio Releases](https://github.com/arookieofc/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
+[Mio Releases](https://github.com/arookieofc-ai/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
 
 ---
 
@@ -233,9 +233,9 @@ Mio Mobile подключается к настольному Mio и удалё�
 
   <img src="../assets/wechat-qr.jpg" alt="QR-код группы сообщества Mio в WeChat" width="160" />
 
-- **Отзывы и идеи:** Мы быстро выпускаем обновления. Чего-то не хватает? [Предложите новую возможность](https://github.com/arookieofc/mio/issues).
+- **Отзывы и идеи:** Мы быстро выпускаем обновления. Чего-то не хватает? [Предложите новую возможность](https://github.com/arookieofc-ai/mio/issues).
 - **Конфиденциальность:** В [документации о конфиденциальности и телеметрии](https://orca.dev/docs/telemetry) описано, какие анонимные данные об использовании собирает Mio и как отказаться от их сбора.
-- **Поддержите проект:** Отметьте этот репозиторий [звездой](https://github.com/arookieofc/mio), чтобы следить за нашими ежедневными выпусками.
+- **Поддержите проект:** Отметьте этот репозиторий [звездой](https://github.com/arookieofc-ai/mio), чтобы следить за нашими ежедневными выпусками.
 
 ---
 
@@ -246,7 +246,7 @@ Mio Mobile подключается к настольному Mio и удалё�
 Сервис-посредник для подключения мобильного приложения к компьютеру тоже находится в этом репозитории —
 в [`cloud/`](../../cloud/README.md), с отдельным рабочим пространством pnpm и руководством по настройке.
 
-<a href="https://github.com/arookieofc/mio/graphs/contributors">Участники проекта Mio</a>
+<a href="https://github.com/arookieofc-ai/mio/graphs/contributors">Участники проекта Mio</a>
 
 ## Подписанные сборки
 

@@ -1,14 +1,17 @@
 <h1 align="center">
-  <a href="https://github.com/arookieofc/mio"><img src="resources/build/icon.png" alt="" width="64" valign="middle" /></a> Mio (澪)
+  <a href="https://github.com/arookieofc-ai/mio"><img src="resources/build/icon.png" alt="" width="64" valign="middle" /></a>
+  Mio (澪)
 </h1>
 
-Mio is an independent development workbench derived from [Orca](https://github.com/stablyai/orca). It runs agent workflows and keeps track of what changed while you were working on another project. Pull requests run the [changed-file checks](.github/workflows/mio-ci.yml).
+<p align="center">
+  <strong>A desktop workspace for running, reviewing, and coordinating AI coding agents.</strong><br/>
+  Give every task its own worktree, terminal, browser, and review loop.
+</p>
 
 <p align="center">
-  <a href="https://github.com/arookieofc/mio"><img src="https://img.shields.io/github/stars/arookieofc/mio?style=flat&amp;label=%E2%98%85&amp;color=08C" alt="GitHub stars" /></a>
-  <img src="https://img.shields.io/badge/license-MIT-08C?style=flat" alt="License: MIT" />
-  <a href="https://discord.gg/fzjDKHxv8Q"><img src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white" alt="Join the upstream Orca Discord" /></a>
-  <a href="https://x.com/orca_build"><img src="https://img.shields.io/badge/X-000000?logo=x&logoColor=white" alt="Follow Orca on X" /></a>
+  <a href="https://github.com/arookieofc-ai/mio/releases"><img src="https://img.shields.io/github/v/release/arookieofc-ai/mio?display_name=tag&amp;style=flat" alt="Latest Mio release" /></a>
+  <a href="https://github.com/arookieofc-ai/mio/actions/workflows/mio-ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/arookieofc-ai/mio/mio-ci.yml?branch=main&amp;style=flat&amp;label=checks" alt="Mio checks" /></a>
+  <a href="https://github.com/arookieofc-ai/mio/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-08C?style=flat" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-4493F8?style=flat-square" alt="Supported platforms: macOS, Windows, and Linux" />
 </p>
 
@@ -16,323 +19,194 @@ Mio is an independent development workbench derived from [Orca](https://github.c
   <sub><a href="docs/readme/README.zh-CN.md">中文</a> · <a href="docs/readme/README.ja.md">日本語</a> · <a href="docs/readme/README.ko.md">한국어</a> · <a href="docs/readme/README.es.md">Español</a> · <a href="docs/readme/README.fr.md">Français</a> · <a href="docs/readme/README.pt.md">Português</a> · <a href="docs/readme/README.tr.md">Türkçe</a> · <a href="docs/readme/README.ru.md">Русский</a></sub>
 </p>
 
-<h2 align="center">Bots inside your agent IDE.</h2>
-
 <p align="center">
-  <strong>The AI Orchestrator for 100x builders.</strong><br/>
-  Run Claude Code, Codex, and any other coding agent in parallel, each in its own worktree. Powered natively by <strong>Tauri 2 + <code>miod</code></strong> (Electron-free), with chat, terminal, diffs, a browser, and a CLI in one app.
+  <a href="docs/site/content/docs/install.mdx"><strong>Install</strong></a> ·
+  <a href="docs/site/content/docs/first-session.mdx"><strong>First session</strong></a> ·
+  <a href="docs/site/content/docs/index.mdx"><strong>Why Mio</strong></a> ·
+  <a href="ROADMAP.md"><strong>Roadmap</strong></a>
 </p>
 
 <p align="center">
-  <a href="ROADMAP.md"><strong>Roadmap</strong></a> · <a href="tauri/README.md"><strong>Tauri 2 Architecture</strong></a> · <a href="NIUBASH.md"><strong>Niubash Shell</strong></a>
+  <a href="https://github.com/arookieofc-ai/mio/releases"><ins>Download Mio</ins></a>
 </p>
-
-<h3 align="center"><a href="https://github.com/arookieofc/mio/releases"><ins>Download Mio</ins></a> &nbsp;·&nbsp; <a href="https://orca.dev/bots"><ins>Explore bots →</ins></a></h3>
 
 <p align="center">
-  <img src="docs/assets/readme-hero.jpg" alt="Mio desktop app with a coordinator agent running worker agents in parallel workspaces, and the Mio mobile app in the corner" width="960" />
+  <img src="docs/assets/readme-hero.jpg" alt="Mio with a coordinator agent, parallel worktrees, and the Mio mobile companion" width="960" />
 </p>
 
-## Fork Highlights (Tauri 2 + Distributed Orchestration)
+## Why Mio
 
-- **[Tauri 2 + `miod` Native Desktop](tauri/README.md)**: Electron has been completely removed from the codebase and lockfile. The desktop shell runs on Rust + Tauri 2 (WebView2/WKWebView/WebKitGTK) paired with the bundled Node 24 `miod` runtime, with local file I/O, search, and Git inspection offloaded to Rust.
-- **OpenIDEA DAP / LSP & Pipeline Workbench**: Integrated DAP debugging, LSP / structural code navigation fallback, GitHub/pipeline kanban workbench, and JetBrains-style file explorer ergonomics.
-- **[Niubash Native Shell](NIUBASH.md)**: First-class Windows and POSIX support for `niu` / `niu.exe` alongside Git Bash, PowerShell, WSL, zsh, and fish.
-- **[Project Roadmap](ROADMAP.md)**: Track completed Tauri 2 milestones, ongoing macOS/Linux hardening, and upcoming distributed orchestration work.
+Mio is for developers who want to use several coding agents without giving up the habits that make software work reviewable. Each task can live in a real Git worktree with its own agent process, terminal, browser, and source-control view.
 
-## Features
+- **Work in parallel.** Start several agents on the same problem, each in an isolated worktree, then compare their diffs.
+- **Choose chat or terminal.** Use structured Chat UI when you want a readable conversation, or the raw terminal when you need the agent's complete output.
+- **Review before you ship.** Inspect diffs, annotate exact lines, draft commits, and send pull-request feedback back to the agent.
+- **Run where the work belongs.** Use the local machine, an SSH host, a Remote Mio Server, or a per-workspace cloud environment.
+- **Keep moving away from the desk.** Pair the mobile companion to monitor agents, answer questions, and review worktrees from iOS or Android.
+
+Mio runs the agents and subscriptions you already use. It is not a model, a Git replacement, or a managed VPS service. Remote modes use machines and cloud accounts you control.
+
+## Start in five minutes
+
+1. [Download Mio](https://github.com/arookieofc-ai/mio/releases) for macOS, Windows, or Linux.
+2. Open a project and let Mio import the agent settings you already have.
+3. Create a worktree and choose an agent such as Claude Code, Codex, Cursor CLI, OpenCode, or Pi.
+4. Ask the agent to work, then review its diff in Mio before committing.
+
+The [first-session guide](docs/site/content/docs/first-session.mdx) walks through a three-agent setup from an empty install. The [supported agents guide](docs/site/content/docs/agents/supported.mdx) lists the built-in integrations. Mio also works with any CLI agent that can run in a terminal.
+
+## What you can do in Mio
 
 <table>
 <tr>
 <td width="50%" valign="middle">
 
-### Mio Bots
+### Parallel agents and worktrees
 
-Ask a bot in Slack, Linear, or GitHub to fix a bug, and come back to a tested pull request. It runs on your own Claude Code or Codex. Open its work in Mio to review it or step in.
+Split a large task into isolated worktrees, run agents side by side, and keep each result easy to compare or discard.
 
-[Overview](https://orca.dev/bots) · [Security](https://orca.dev/docs/bots/security) · [Docs →](https://orca.dev/docs/bots)
+[Worktrees](docs/site/content/docs/model/worktrees.mdx) · [Orchestration](docs/site/content/docs/cli/orchestration.mdx)
 
 </td>
 <td width="50%">
-  <a href="https://orca.dev/bots"><picture><source srcset="docs/assets/readme-features/bots.webp" type="image/webp"><img src="docs/assets/readme-features/bots.poster.jpg" alt="A bot in Mio that fixed a checkout bug with two workers, linked the pull request, and is waiting on a question under Needs you" width="100%" /></picture></a>
+  <a href="docs/site/content/docs/model/worktrees.mdx"><picture><source srcset="docs/assets/readme-features/parallel-worktrees.webp" type="image/webp"><img src="docs/assets/readme-features/parallel-worktrees.poster.jpg" alt="Several isolated worktrees running beside one another in Mio" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### Chat or Terminal
+### Chat, terminal, and session history
 
-Run any agent in Chat UI or as the raw CLI, and move a conversation between the two without losing context.
+Open a supported agent in Chat UI, continue it in a terminal, or return to a saved session without losing its context.
 
-[Docs →](https://orca.dev/docs/agents/native-chat)
+[Chat UI](docs/site/content/docs/agents/native-chat.mdx) · [Session history](docs/site/content/docs/agents/session-history.mdx)
 
 </td>
 <td width="50%">
-  <a href="https://orca.dev/docs/agents/native-chat"><picture><source srcset="docs/assets/readme-features/chat-or-terminal.webp" type="image/webp"><img src="docs/assets/readme-features/chat-or-terminal.poster.jpg" alt="The same agent conversation in Chat UI and in the terminal, side by side" width="100%" /></picture></a>
+  <a href="docs/site/content/docs/agents/native-chat.mdx"><picture><source srcset="docs/assets/readme-features/chat-or-terminal.webp" type="image/webp"><img src="docs/assets/readme-features/chat-or-terminal.poster.jpg" alt="The same agent conversation shown in Chat UI and a terminal" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### Orchestrate Agents
+### Review and ship changes
 
-Hand a big task to one agent. It splits the work, starts worker agents in their own workspaces, and brings their results back to you.
+Read diffs, leave notes on exact lines, draft commits, and push a pull request when the work is ready.
 
-[Docs →](https://orca.dev/docs/cli/orchestration)
+[Review diffs](docs/site/content/docs/review/annotate-ai-diff.mdx) · [Commit and push](docs/site/content/docs/review/commit-push.mdx)
 
 </td>
 <td width="50%">
-  <a href="https://orca.dev/docs/cli/orchestration"><picture><source srcset="docs/assets/readme-features/orchestration.webp" type="image/webp"><img src="docs/assets/readme-features/orchestration.poster.jpg" alt="A coordinator agent splitting a task between two worker agents and reporting their results" width="100%" /></picture></a>
+  <a href="docs/site/content/docs/review/annotate-ai-diff.mdx"><picture><source srcset="docs/assets/readme-features/annotate-ai-diffs.webp" type="image/webp"><img src="docs/assets/readme-features/annotate-ai-diffs.poster.jpg" alt="An inline note on a changed diff line in Mio" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### Run Anywhere
+### Run locally or remotely
 
-Pair a Remote Mio Server, work on any SSH host, or give a worktree its own cloud VM. Your agents keep running when your laptop sleeps.
+Keep the UI on your laptop while agents run on an SSH host, a paired Mio server, or a disposable per-workspace environment.
 
-[Docs →](https://orca.dev/docs/ways-to-run)
+[Ways to run Mio](docs/site/content/docs/ways-to-run.mdx) · [SSH worktrees](docs/site/content/docs/ssh.mdx)
 
 </td>
 <td width="50%">
-  <a href="https://orca.dev/docs/ways-to-run"><picture><source srcset="docs/assets/readme-features/remote.webp" type="image/webp"><img src="docs/assets/readme-features/remote.poster.jpg" alt="Choosing which machine a new worktree runs on, from this computer to an SSH host or a per-workspace environment" width="100%" /></picture></a>
+  <a href="docs/site/content/docs/ways-to-run.mdx"><picture><source srcset="docs/assets/readme-features/remote.webp" type="image/webp"><img src="docs/assets/readme-features/remote.poster.jpg" alt="Choosing a local or remote execution host for a Mio worktree" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### Mio Mobile — iOS, Android
+### Mobile companion
 
-Pair Mio with the mobile app to get pinged when an agent needs you, reply in chat, and keep work moving on any of your machines when you are away from your desk.
+Pair iOS or Android with Mio to monitor agents, answer questions, inspect source control, and switch accounts while you are away from your desk.
 
-[Mio Releases](https://github.com/arookieofc/mio/releases) · [Mio Mobile](docs/site/content/docs/mobile.mdx)
+[Mobile companion](docs/site/content/docs/mobile.mdx) · [Mio releases](https://github.com/arookieofc-ai/mio/releases)
 
 </td>
 <td width="50%">
-  <a href="https://orca.dev/docs/mobile"><picture><source srcset="docs/assets/readme-features/mobile-companion.webp" type="image/webp"><img src="docs/assets/readme-features/mobile-companion.poster.jpg" alt="The Mio mobile app getting a notification that Claude needs input, opening the session, and replying so the agent opens the PR" width="100%" /></picture></a>
+  <a href="docs/site/content/docs/mobile.mdx"><picture><source srcset="docs/assets/readme-features/mobile-companion.webp" type="image/webp"><img src="docs/assets/readme-features/mobile-companion.poster.jpg" alt="The Mio mobile companion monitoring an agent session" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="middle">
 
-### Review AI Output
+### Browser and CLI tools
 
-Review diffs, leave notes on exact changed lines, and send focused feedback back to an agent.
+Use Design Mode to inspect a real web page, preview files beside your agent, or script worktrees and automations from the Mio CLI.
 
-[Docs →](https://orca.dev/docs/review/annotate-ai-diff)
-
-</td>
-<td width="50%">
-  <a href="https://orca.dev/docs/review/annotate-ai-diff"><picture><source srcset="docs/assets/readme-features/annotate-ai-diffs.webp" type="image/webp"><img src="docs/assets/readme-features/annotate-ai-diffs.poster.jpg" alt="A note on a changed diff line sent back to the agent" width="100%" /></picture></a>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### Git Integration
-
-Draft commit messages and pull requests from the diff, then send failing checks or PR review comments back to an agent to fix.
-
-[Docs →](https://orca.dev/docs/review/commit-push)
+[Design Mode](docs/site/content/docs/browser/design-mode.mdx) · [Mio CLI](docs/site/content/docs/cli/overview.mdx)
 
 </td>
 <td width="50%">
-  <a href="https://orca.dev/docs/review/commit-push"><picture><source srcset="docs/assets/readme-features/git-integration.webp" type="image/webp"><img src="docs/assets/readme-features/git-integration.poster.jpg" alt="Drafting a commit and pull request, then sending a review comment back to the agent" width="100%" /></picture></a>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### Parallel Worktrees
-
-Quickly split tasks into isolated environments, so multiple agents can work side by side without interfering with each other.
-
-[Docs →](https://orca.dev/docs/model/worktrees)
-
-</td>
-<td width="50%">
-  <a href="https://orca.dev/docs/model/worktrees"><picture><source srcset="docs/assets/readme-features/parallel-worktrees.webp" type="image/webp"><img src="docs/assets/readme-features/parallel-worktrees.poster.jpg" alt="Creating a new worktree with its own agent next to other running worktrees" width="100%" /></picture></a>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### Design Mode
-
-Click any element in Mio's browser to copy its HTML, styles, and selector, then paste it into your agent's chat.
-
-[Docs →](https://orca.dev/docs/browser/design-mode)
-
-</td>
-<td width="50%">
-  <a href="https://orca.dev/docs/browser/design-mode"><picture><source srcset="docs/assets/readme-features/design-mode.webp" type="image/webp"><img src="docs/assets/readme-features/design-mode.poster.jpg" alt="Picking a button in Mio's browser and sending it to the agent's chat" width="100%" /></picture></a>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### GitHub &amp; Linear, Native
-
-See your GitHub and Linear tasks in one place, and start a workspace for each when you're ready to build.
-
-[Docs →](https://orca.dev/docs/review/linear)
-
-</td>
-<td width="50%">
-  <a href="https://orca.dev/docs/review/linear"><picture><source srcset="docs/assets/readme-features/github-linear-tasks.webp" type="image/webp"><img src="docs/assets/readme-features/github-linear-tasks.poster.jpg" alt="GitHub and Linear issues in Mio, with a workspace started from a Linear issue" width="100%" /></picture></a>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### Mio CLI
-
-Anything you can do in Mio, your agents can do too: create worktrees, start workers, drive the browser and desktop apps, and schedule automations, all from the command line.
-
-[Docs →](https://orca.dev/docs/cli/overview)
-
-</td>
-<td width="50%">
-  <a href="https://orca.dev/docs/cli/overview"><picture><source srcset="docs/assets/readme-features/mio-cli.webp" type="image/webp"><img src="docs/assets/readme-features/mio-cli.poster.jpg" alt="An agent running mio worktree create to start a worker in a new worktree" width="100%" /></picture></a>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### Plugins
-
-Themes, editors, languages, and panels from the community, installed in a click.
-
-[Browse plugins →](https://orca.dev/plugins)
-
-</td>
-<td width="50%">
-  <a href="https://orca.dev/plugins"><picture><source srcset="docs/assets/readme-features/plugins.webp" type="image/webp"><img src="docs/assets/readme-features/plugins.poster.jpg" alt="Installing the Mio Midnight theme from the plugin catalog" width="100%" /></picture></a>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### Split Anything
-
-Put agents, terminals, browsers, and diffs side by side in split panes shaped to the task.
-
-[Docs →](https://orca.dev/docs/model/tabs-panes-splits)
-
-</td>
-<td width="50%">
-  <a href="https://orca.dev/docs/model/tabs-panes-splits"><picture><source srcset="docs/assets/readme-features/split-anything.webp" type="image/webp"><img src="docs/assets/readme-features/split-anything.poster.jpg" alt="Dragging tabs into split panes with an agent, browser, terminal, and diff" width="100%" /></picture></a>
+  <a href="docs/site/content/docs/browser/design-mode.mdx"><picture><source srcset="docs/assets/readme-features/design-mode.webp" type="image/webp"><img src="docs/assets/readme-features/design-mode.poster.jpg" alt="Selecting a web page element with Mio Design Mode" width="100%" /></picture></a>
 </td>
 </tr>
 </table>
 
-**Also in the box:**
+Other built-in workflows include GitHub and Linear work items, Markdown and image previews, usage and account tracking, automations, computer use, plugins, dictation, and split panes. Browse the [documentation](docs/site/content/docs/index.mdx) for the details.
 
-- **[Bot Schedules &amp; Triggers](https://orca.dev/docs/bots#put-it-on-a-schedule)**: run a bot every weekday at 9, or when a pull request opens, a check fails, or a webhook fires.
-- **[Bot Memory in Markdown](https://orca.dev/docs/bots/security#what-you-can-review)**: a bot's soul and memory are plain Markdown files (`SOUL.md`, `MEMORY.md`) you can read and edit.
-- **[Drag Files to Agents](https://orca.dev/docs/editing/file-explorer)**: drag files from the explorer, or images from your desktop, straight into an agent's prompt.
-- **[Jump Anywhere](https://orca.dev/docs/model/quick-open)**: one shortcut jumps to any workspace or tab across every repo and host.
-- **[Rich Previews](https://orca.dev/docs/editing/viewers)**: open images, PDFs, and Markdown right in the workspace, next to the agent that made them.
-- **[Mobile Emulator](https://orca.dev/docs/cli/overview#mobile-emulator)**: run an iOS Simulator or Android emulator beside your agent, and let it tap, type, and check its own work.
-- **[Dictation](https://orca.dev/docs/settings#voice)**: press a shortcut and talk. Mio types what you say into the agent's prompt or terminal.
-- **[Usage &amp; Accounts](https://orca.dev/docs/agents/usage-tracking)**: see how much of your agent limits you've used and when they reset, and switch accounts without logging out.
-- **[Automations](https://orca.dev/docs/cli/automations)**: schedule prompts to run on any repo: nightly dependency bumps, weekly triage, flaky-test sweeps.
-- **[Computer Use](https://orca.dev/docs/cli/computer-use)**: when there's no CLI or API, agents can see and drive desktop apps and external browsers.
-- **And many, many more**: we ship daily, so this list is perpetually behind. The [changelog](https://github.com/arookieofc/mio/releases) is the real feature list.
+## Pick where agents run
 
----
+| Mode | Files and agents live on | Good fit |
+| --- | --- | --- |
+| [Local desktop](docs/site/content/docs/first-session.mdx) | Your current computer | Fast day-to-day coding |
+| [SSH target](docs/site/content/docs/ssh.mdx) | A host you already own or administer | Dev boxes, GPU hosts, and always-on machines |
+| [Remote Mio Server](docs/site/content/docs/remote-servers.mdx) | A computer running Mio or mio serve | Persistent sessions, mobile, and shared runtimes |
+| [Cloud VM](docs/site/content/docs/ways-to-run.mdx#4-cloud-vms-per-workspace-environments) | A per-workspace environment from your provider | Disposable, isolated, recipe-defined compute |
 
-## Supported Agents
-
-Works with **any CLI agent** — if it runs in a terminal, it runs in Mio.
-
-<p>
-  <a href="https://docs.anthropic.com/claude/docs/claude-code"><kbd><img src="docs/assets/claude-logo.svg" alt="Claude Code logo" width="16" valign="middle" /> Claude Code</kbd></a> &nbsp;
-  <a href="https://github.com/openai/codex"><kbd><img src="https://www.google.com/s2/favicons?domain=openai.com&sz=64" alt="Codex logo" width="16" valign="middle" /> Codex</kbd></a> &nbsp;
-  <a href="https://x.ai/cli"><kbd><img src="https://www.google.com/s2/favicons?domain=x.ai&sz=64" alt="Grok logo" width="16" valign="middle" /> Grok</kbd></a> &nbsp;
-  <a href="https://cursor.com/cli"><kbd><img src="https://www.google.com/s2/favicons?domain=cursor.com&sz=64" alt="Cursor logo" width="16" valign="middle" /> Cursor</kbd></a> &nbsp;
-  <a href="https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli"><kbd><img src="https://www.google.com/s2/favicons?domain=github.com&sz=64" alt="GitHub Copilot logo" width="16" valign="middle" /> GitHub Copilot</kbd></a> &nbsp;
-  <a href="https://dev.meta.ai/docs/muse-code"><kbd><img src="src/shared/agent-icons/muse.png" alt="Muse logo" width="16" valign="middle" /> Muse</kbd></a> &nbsp;
-  <a href="https://deepseek-harness.github.io/deepseek-harness/"><kbd><img src="src/shared/agent-icons/dsh.png" alt="DeepSeek Harness logo" width="16" valign="middle" /> DeepSeek Harness</kbd></a> &nbsp;
-  <a href="https://zcode.z.ai/en/docs"><kbd><img src="src/shared/agent-icons/zcode.png" alt="ZCode logo" width="16" valign="middle" /> ZCode</kbd></a> &nbsp;
-  <a href="https://opencode.ai/docs/cli/"><kbd><img src="https://www.google.com/s2/favicons?domain=opencode.ai&sz=64" alt="OpenCode logo" width="16" valign="middle" /> OpenCode</kbd></a> &nbsp;
-  <a href="https://mimo.xiaomi.com/coder"><kbd><img src="https://www.google.com/s2/favicons?domain=mimo.xiaomi.com&sz=64" alt="MiMo Code logo" width="16" valign="middle" /> MiMo Code</kbd></a> &nbsp;
-  <a href="https://ampcode.com/manual#install"><kbd><img src="https://www.google.com/s2/favicons?domain=ampcode.com&sz=64" alt="Amp logo" width="16" valign="middle" /> Amp</kbd></a> &nbsp;
-  <a href="https://openclaude.gitlawb.com/"><kbd><img src="resources/openclaude-logo.png" alt="OpenClaude logo" width="16" valign="middle" /> OpenClaude</kbd></a> &nbsp;
-  <a href="https://antigravity.google/docs/getting-started?tab=cli"><kbd><img src="https://www.google.com/s2/favicons?domain=antigravity.google&sz=64" alt="Antigravity logo" width="16" valign="middle" /> Antigravity</kbd></a> &nbsp;
-  <a href="https://pi.dev"><kbd><img src="https://pi.dev/favicon.svg" alt="Pi logo" width="16" valign="middle" /> Pi</kbd></a> &nbsp;
-  <a href="https://omp.sh"><kbd><img src="https://omp.sh/favicon.svg" alt="oh-my-pi logo" width="16" valign="middle" /> oh-my-pi</kbd></a> &nbsp;
-  <a href="https://hermes-agent.nousresearch.com/docs/"><kbd><img src="https://www.google.com/s2/favicons?domain=nousresearch.com&sz=64" alt="Hermes Agent logo" width="16" valign="middle" /> Hermes Agent</kbd></a> &nbsp;
-  <a href="https://devin.ai/cli"><kbd><img src="https://www.google.com/s2/favicons?domain=devin.ai&sz=64" alt="Devin logo" width="16" valign="middle" /> Devin</kbd></a> &nbsp;
-  <a href="https://goose-docs.ai/docs/quickstart/"><kbd><img src="https://www.google.com/s2/favicons?domain=goose-docs.ai&sz=64" alt="Goose logo" width="16" valign="middle" /> Goose</kbd></a> &nbsp;
-  <a href="https://docs.augmentcode.com/cli/overview"><kbd><img src="https://www.google.com/s2/favicons?domain=augmentcode.com&sz=64" alt="Auggie logo" width="16" valign="middle" /> Auggie</kbd></a> &nbsp;
-  <a href="https://github.com/autohandai/code-cli"><kbd><img src="https://www.google.com/s2/favicons?domain=autohand.ai&sz=64" alt="Autohand Code logo" width="16" valign="middle" /> Autohand Code</kbd></a> &nbsp;
-  <a href="https://github.com/charmbracelet/crush"><kbd><img src="https://www.google.com/s2/favicons?domain=charm.sh&sz=64" alt="Charm logo" width="16" valign="middle" /> Charm</kbd></a> &nbsp;
-  <a href="https://docs.cline.bot/cline-cli/overview"><kbd><img src="https://www.google.com/s2/favicons?domain=cline.bot&sz=64" alt="Cline logo" width="16" valign="middle" /> Cline</kbd></a> &nbsp;
-  <a href="https://www.codebuddy.ai/cli"><kbd><img src="https://www.google.com/s2/favicons?domain=codebuddy.ai&sz=64" alt="CodeBuddy logo" width="16" valign="middle" /> CodeBuddy</kbd></a> &nbsp;
-  <a href="https://www.codebuff.com/docs/help/quick-start"><kbd><img src="https://www.google.com/s2/favicons?domain=codebuff.com&sz=64" alt="Codebuff logo" width="16" valign="middle" /> Codebuff</kbd></a> &nbsp;
-  <a href="https://freebuff.com"><kbd><img src="src/shared/agent-icons/freebuff.png" alt="Freebuff logo" width="16" valign="middle" /> Freebuff</kbd></a> &nbsp;
-  <a href="https://commandcode.ai/docs/quickstart"><kbd><img src="https://www.google.com/s2/favicons?domain=commandcode.ai&sz=64" alt="Command Code logo" width="16" valign="middle" /> Command Code</kbd></a> &nbsp;
-  <a href="https://docs.continue.dev/cli/quickstart"><kbd><img src="https://www.google.com/s2/favicons?domain=continue.dev&sz=64" alt="Continue logo" width="16" valign="middle" /> Continue</kbd></a> &nbsp;
-  <a href="https://docs.factory.ai/cli/getting-started/quickstart"><kbd><img src="docs/assets/droid-logo.svg" alt="Droid logo" width="16" valign="middle" /> Droid</kbd></a> &nbsp;
-  <a href="https://kilo.ai/docs/cli"><kbd><img src="https://raw.githubusercontent.com/Kilo-Org/kilocode/main/packages/kilo-vscode/assets/icons/kilo-light.svg" alt="Kilocode logo" width="16" valign="middle" /> Kilocode</kbd></a> &nbsp;
-  <a href="https://www.kimi.com/code/docs/en/kimi-code-cli/getting-started.html"><kbd><img src="https://www.google.com/s2/favicons?domain=moonshot.cn&sz=64" alt="Kimi logo" width="16" valign="middle" /> Kimi</kbd></a> &nbsp;
-  <a href="https://kiro.dev/docs/cli/"><kbd><img src="https://www.google.com/s2/favicons?domain=kiro.dev&sz=64" alt="Kiro logo" width="16" valign="middle" /> Kiro</kbd></a> &nbsp;
-  <a href="https://github.com/mistralai/mistral-vibe"><kbd><img src="https://www.google.com/s2/favicons?domain=mistral.ai&sz=64" alt="Mistral Vibe logo" width="16" valign="middle" /> Mistral Vibe</kbd></a> &nbsp;
-  <a href="https://github.com/QwenLM/qwen-code"><kbd><img src="https://www.google.com/s2/favicons?domain=qwenlm.github.io&sz=64" alt="Qwen Code logo" width="16" valign="middle" /> Qwen Code</kbd></a> &nbsp;
-  <a href="https://support.atlassian.com/rovo/docs/install-and-run-rovo-dev-cli-on-your-device/"><kbd><img src="https://www.google.com/s2/favicons?domain=atlassian.com&sz=64" alt="Rovo Dev logo" width="16" valign="middle" /> Rovo Dev</kbd></a> &nbsp;
-  <kbd>+ any CLI agent</kbd>
-</p>
-
----
+You can mix these modes in one installation. See [Ways to run Mio](docs/site/content/docs/ways-to-run.mdx) for the trade-offs and setup steps.
 
 ## Install
 
-### Desktop — macOS, Windows, Linux
+### Desktop
 
-- **[Download Mio desktop builds](https://github.com/arookieofc/mio/releases)**
+Download a release for [macOS, Windows, or Linux](https://github.com/arookieofc-ai/mio/releases).
 
-### Mio Mobile — iOS, Android
+- **macOS** — open the DMG and move Mio to Applications.
+- **Windows** — run the Mio setup executable.
+- **Linux** — make the AppImage executable with chmod +x and run it.
 
-Mio Mobile pairs with Mio desktop and remote hosts. Build the companion from this repository, or check Mio Releases for published builds.
+The full [install guide](docs/site/content/docs/install.mdx) covers updates and registering the mio CLI.
 
-[Mio Releases](https://github.com/arookieofc/mio/releases) · [Mio Mobile](docs/site/content/docs/mobile.mdx)
+### Mobile
 
----
+The mobile companion is in the mobile directory. Pair it with a running Mio desktop or Remote Mio Server using the [mobile guide](docs/site/content/docs/mobile.mdx). Published builds, when available, are listed with the [Mio releases](https://github.com/arookieofc-ai/mio/releases).
 
-## Community &amp; Support
+## Documentation
 
-- **Discord:** Join the community on **[Discord](https://discord.gg/fzjDKHxv8Q)**.
-- **Twitter / X:** Follow **[@orca_build](https://x.com/orca_build)** for updates and announcements.
-- **WeChat:** Scan to join an Orca community WeChat group.
+- [What is Mio?](docs/site/content/docs/index.mdx) — the short product overview
+- [Your first three-agent session](docs/site/content/docs/first-session.mdx) — the quickest hands-on tour
+- [Supported agents](docs/site/content/docs/agents/supported.mdx) — built-in agents and integration notes
+- [Usage and rate-limit tracking](docs/site/content/docs/agents/usage-tracking.mdx) — usage, limits, and account switching
+- [Remote Mio Servers](docs/site/content/docs/remote-servers.mdx) — pair another computer or run mio serve
+- [Mio CLI](docs/site/content/docs/cli/overview.mdx) — script worktrees, terminals, browser tasks, and skills
+- [Roadmap](ROADMAP.md) — architecture milestones and planned work
 
-  <img src="docs/assets/wechat-qr.jpg" alt="WeChat QR code for the Mio community" width="160" />
+## Develop Mio
 
-- **Feedback &amp; Ideas:** We ship fast. Missing something? [Request a new feature](https://github.com/arookieofc/mio/issues).
-- **Privacy:** See the [privacy &amp; telemetry docs](https://orca.dev/docs/telemetry) for what anonymous usage data Mio collects and how to opt out.
-- **Show Support:** [Star](https://github.com/arookieofc/mio) this repo to follow along with our daily ships.
+Mio uses Tauri 2 for the desktop shell, Rust for native operations, and the bundled miod Node runtime for host services. See [Tauri architecture](tauri/README.md), [development notes](docs/development.md), and [Niubash](NIUBASH.md) for platform-specific details.
 
----
-
-## Developing
-
-See [ROADMAP.md](ROADMAP.md) for current architecture status, [tauri/README.md](tauri/README.md) for the Tauri 2 + Rust shell guide, and [CONTRIBUTING.md](.github/CONTRIBUTING.md) for general guidelines.
-
-```bash
+~~~bash
 pnpm install
 pnpm -C mobile install --frozen-lockfile
-pnpm dev                                                # Launch Tauri 2 + miod dev app
-pnpm run build:tauri                                    # Build desktop installers (MSI / NSIS / DMG / AppImage)
-cargo test --manifest-path tauri/src-tauri/Cargo.toml
-```
+pnpm dev
+pnpm check:changed
+pnpm run build:tauri
+~~~
 
-<a href="https://github.com/arookieofc/mio/graphs/contributors">Mio contributors</a>
+For contribution rules, read [CONTRIBUTING.md](.github/CONTRIBUTING.md). The repository's normal checks are intentionally scoped to changed files, so run pnpm check:changed before opening a pull request.
 
-## Signed Builds
+## Support
 
-Upstream Orca Windows code signing is sponsored/provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+- [Open an issue](https://github.com/arookieofc-ai/mio/issues) for a reproducible bug or feature request.
+- [Read the documentation](docs/site/content/docs/index.mdx) for setup and troubleshooting.
+- [Follow releases](https://github.com/arookieofc-ai/mio/releases) for desktop and mobile builds.
+
+## Project lineage
+
+Mio began from [Orca](https://github.com/stablyai/orca) and is now developed in this repository under the Mio name. The active product, documentation, and release history live here.
 
 ## License
 
-Mio · [MIT](LICENSE) · [Orca](https://github.com/stablyai/orca) © 2026 Lovecast Inc.
+Mio is released under the [MIT License](LICENSE). Copyright © 2026 Lovecast Inc.

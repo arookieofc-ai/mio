@@ -1,9 +1,9 @@
 <h1 align="center">
-  <a href="https://github.com/arookieofc/mio"><img src="../../resources/build/icon.png" alt="" width="64" valign="middle" /></a> Mio (澪)
+  <a href="https://github.com/arookieofc-ai/mio"><img src="../../resources/build/icon.png" alt="" width="64" valign="middle" /></a> Mio (澪)
 </h1>
 
 <p align="center">
-  <a href="https://github.com/arookieofc/mio"><img src="https://badgen.net/github/stars/stablyai/mio?label=%E2%98%85" alt="Étoiles GitHub" /></a>
+  <a href="https://github.com/arookieofc-ai/mio"><img src="https://badgen.net/github/stars/stablyai/mio?label=%E2%98%85" alt="Étoiles GitHub" /></a>
   <img src="https://badgen.net/github/license/stablyai/orca" alt="Licence" />
   <a href="https://discord.gg/fzjDKHxv8Q"><img src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white" alt="Rejoindre le Discord Mio" /></a>
   <a href="https://x.com/orca_build"><img src="https://img.shields.io/badge/X-000000?logo=x&logoColor=white" alt="Suivre Mio sur X" /></a>
@@ -19,7 +19,7 @@
   Lancez Codex, Claude Code, OpenCode ou Pi côte à côte — chacun dans son propre worktree, le tout suivi au même endroit.
 </p>
 
-<h3 align="center"><a href="https://github.com/arookieofc/mio/releases"><ins>Télécharger Mio</ins></a></h3>
+<h3 align="center"><a href="https://github.com/arookieofc-ai/mio/releases"><ins>Télécharger Mio</ins></a></h3>
 
 <p align="center">
   <img src="../assets/readme-hero.jpg" alt="Application de bureau Mio exécutant des agents dans des worktrees parallèles, avec l'app companion mobile Mio dans le coin" width="960" />
@@ -35,7 +35,7 @@
 
 Surveillez et pilotez vos agents depuis votre téléphone — soyez notifié quand un agent termine, et envoyez des instructions de suivi où que vous soyez.
 
-[Mio Releases](https://github.com/arookieofc/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
+[Mio Releases](https://github.com/arookieofc-ai/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
 
 </td>
 <td width="50%">
@@ -163,7 +163,7 @@ Les agents pilotent aussi Mio — scriptez n'importe quel workflow avec `mio wor
 - **[Aperçus riches du repo](https://orca.dev/docs/editing/markdown)** — Prévisualisez Markdown, images, PDF et docs du repo dans le workspace.
 - **[Computer Use](https://orca.dev/docs/cli/computer-use)** — Laissez les agents piloter des apps desktop et l'UI visible quand un workflow demande une vraie interaction.
 - **[Notifications et non-lus](https://orca.dev/docs/notifications)** — Sachez quand un agent termine ou a besoin d'attention, puis marquez des fils comme non lus pour y revenir plus tard.
-- **Et bien plus encore** — on ship tous les jours, donc cette liste est toujours en retard. Le [changelog](https://github.com/arookieofc/mio/releases) est la vraie liste des features.
+- **Et bien plus encore** — on ship tous les jours, donc cette liste est toujours en retard. Le [changelog](https://github.com/arookieofc-ai/mio/releases) est la vraie liste des features.
 
 ---
 
@@ -214,13 +214,13 @@ Fonctionne avec **n'importe quel agent CLI** — s'il tourne dans un terminal, i
 
 ### Desktop — macOS, Windows, Linux
 
-- **[Télécharger Mio pour ordinateur](https://github.com/arookieofc/mio/releases)**
+- **[Télécharger Mio pour ordinateur](https://github.com/arookieofc-ai/mio/releases)**
 
 ### Mio Mobile — iOS, Android
 
 Mio Mobile se connecte à Mio sur ordinateur et aux hôtes distants. Compilez l’application depuis ce dépôt ou consultez les versions publiées dans Mio Releases.
 
-[Mio Releases](https://github.com/arookieofc/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
+[Mio Releases](https://github.com/arookieofc-ai/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
 
 ---
 
@@ -232,9 +232,9 @@ Mio Mobile se connecte à Mio sur ordinateur et aux hôtes distants. Compilez l�
 
   <img src="../assets/wechat-qr.jpg" alt="QR code du groupe WeChat de la communauté Mio" width="160" />
 
-- **Feedback &amp; idées :** On ship vite. Il manque quelque chose ? [Demandez une feature](https://github.com/arookieofc/mio/issues).
+- **Feedback &amp; idées :** On ship vite. Il manque quelque chose ? [Demandez une feature](https://github.com/arookieofc-ai/mio/issues).
 - **Confidentialité :** Voir la [doc confidentialité &amp; télémétrie](https://orca.dev/docs/telemetry) pour ce qu'Mio collecte en anonyme et comment désactiver la télémétrie.
-- **Soutenez-nous :** [Mettez une star](https://github.com/arookieofc/mio) sur ce repo pour suivre nos ships quotidiens.
+- **Soutenez-nous :** [Mettez une star](https://github.com/arookieofc-ai/mio) sur ce repo pour suivre nos ships quotidiens.
 
 ---
 
@@ -242,7 +242,7 @@ Mio Mobile se connecte à Mio sur ordinateur et aux hôtes distants. Compilez l�
 
 Envie de contribuer ou de lancer le projet en local ? Consultez notre guide [CONTRIBUTING.md](../../.github/CONTRIBUTING.md).
 
-<a href="https://github.com/arookieofc/mio/graphs/contributors">Contributeurs Mio</a>
+<a href="https://github.com/arookieofc-ai/mio/graphs/contributors">Contributeurs Mio</a>
 
 ## Builds signés
 
