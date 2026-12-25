@@ -8,6 +8,7 @@ import {
   openIdeaServerArtifact
 } from '../../../shared/editor/openidea-distribution'
 import { spawnProcess } from '@mio/process-host'
+import { deleteEnvKeys } from '../../provider-process/provider-process-launch'
 import { ownWindowsOpenIdeaDebugger } from './openidea-debugger-windows-job'
 import {
   createMessageConnection,
@@ -90,8 +91,17 @@ export function openIdeaErrorDetails(
   }
 }
 
-export function startOpenIdeaServer(binary: string, dedicatedDebugger = false) {
-  const child = spawnProcess({ program: binary, args: ['--stdio'], stdio: 'pipe' })
+export function startOpenIdeaServer(
+  binary: string,
+  trustedRoot: string | undefined,
+  dedicatedDebugger = false
+) {
+  const env = { ...process.env }
+  deleteEnvKeys(env, ['OPENIDEA_TRUSTED_ROOT'])
+  if (trustedRoot) {
+    env.OPENIDEA_TRUSTED_ROOT = trustedRoot
+  }
+  const child = spawnProcess({ program: binary, args: ['--stdio'], stdio: 'pipe', env })
   const terminateDebugger = dedicatedDebugger ? ownWindowsOpenIdeaDebugger(child.pid) : undefined
   const rpc = createMessageConnection(
     new StreamMessageReader(child.stdout),

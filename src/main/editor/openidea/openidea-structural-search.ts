@@ -9,6 +9,7 @@ import {
   type OpenIdeaStructuralResult
 } from '../../../shared/rpc-contract/editor/openidea-structural'
 import { acquireOpenIdeaProject } from './openidea-project'
+import type { OpenIdeaProjectOwner } from './openidea-project-owner'
 import { resolveStructuralPath } from './openidea-structural-path'
 import {
   searchOpenIdeaStructure,
@@ -20,11 +21,12 @@ const REPLY_BYTES = 1_500_000
 
 export async function runOpenIdeaStructuralSearch(
   binary: string,
-  { root, caller, worktreeId }: { root: string; caller: string; worktreeId: string },
+  owner: OpenIdeaProjectOwner,
   operation: OpenIdeaStructuralOperation,
   callerSignal?: AbortSignal
 ): Promise<OpenIdeaStructuralResult> {
-  const held = await acquireOpenIdeaProject(binary, root, caller)
+  const { root, worktreeId } = owner
+  const held = await acquireOpenIdeaProject(binary, owner)
   const { server, project } = held
   const drafts: { id: number; version: number }[] = []
   try {

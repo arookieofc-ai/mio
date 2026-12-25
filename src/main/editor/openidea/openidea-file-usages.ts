@@ -15,6 +15,7 @@ import type {
 } from '../../../shared/rpc-contract/editor/openidea-file-usages'
 import { normalizeRuntimeRelativePath } from '../../runtime/files/paths/runtime-relative-paths'
 import { acquireOpenIdeaProject } from './openidea-project'
+import type { OpenIdeaProjectOwner } from './openidea-project-owner'
 import { canonicalProjectPath } from './openidea-project-path'
 
 type Project = Awaited<ReturnType<typeof acquireOpenIdeaProject>>
@@ -154,10 +155,11 @@ async function scanDocument(
 
 export async function readOpenIdeaFileUsages(
   binary: string,
-  { root, caller }: { root: string; caller: string },
+  owner: OpenIdeaProjectOwner,
   relativePath: string,
   callerSignal?: AbortSignal
 ): Promise<OpenIdeaFileUsagesResult> {
+  const { root } = owner
   const file = resolve(root, normalizeRuntimeRelativePath(relativePath, root))
   const canonical = await canonicalProjectPath(root, file)
   if (
@@ -173,7 +175,7 @@ export async function readOpenIdeaFileUsages(
     return { kind: 'unavailable' }
   }
   throwIfSignalAborted(callerSignal)
-  const held = await acquireOpenIdeaProject(binary, root, caller)
+  const held = await acquireOpenIdeaProject(binary, owner)
   try {
     if (activeScans.has(held.server) || callerSignal?.aborted) {
       return { kind: 'unavailable' }

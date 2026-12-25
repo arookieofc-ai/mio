@@ -25,7 +25,6 @@ import { EDITOR_INLINE_EDIT_METHODS } from './editor-inline-edit'
 import { EDITOR_CONTEXT_METHODS } from './editor-context'
 import { OPENIDEA_DIRECTORY_COMPARE_METHODS } from './openidea-directory-compare'
 import { OpenIdeaDocumentParams } from '../../../../../shared/rpc-contract/editor/openidea-document'
-import { rpcCallerOperationKey } from '../../callers/rpc-caller-identity'
 import { runProjectOperation } from '../../../../editor/openidea/openidea-project-run'
 import {
   OpenIdeaRunParams,
@@ -122,7 +121,7 @@ export const OPENIDEA_METHODS = [
       if (!binary || owner.root !== expectedRoot) {
         throw new Error('The project changed. Refresh its trust status.')
       }
-      const held = await acquireOpenIdeaProject(binary, owner.root, owner.caller)
+      const held = await acquireOpenIdeaProject(binary, owner)
       try {
         await held.server.invoke('project_trust_set', {
           path: owner.root,
@@ -142,7 +141,7 @@ export const OPENIDEA_METHODS = [
     handler: async ({ worktree, handle, usage }, ctx) => {
       const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
       if (usage) {
-        return openIdeaProjectUsage(owner.root, owner.caller)
+        return openIdeaProjectUsage(owner)
       }
       if (handle) {
         return readToolInstall(owner, handle)
@@ -195,58 +194,35 @@ export const OPENIDEA_METHODS = [
       if (!binary) {
         throw new Error('OpenIDEA server is not configured on this host')
       }
-      const { root, caller } = await resolveOpenIdeaWorkspace(ctx, worktree)
-      return searchOpenIdeaSymbols(binary, root, caller, query)
+      const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
+      return searchOpenIdeaSymbols(binary, owner, query)
     }
   }),
   defineMethod({
     name: 'editor.complete',
     permission: 'workspace',
     params: OpenIdeaCompletionParams,
-    handler: async (params, { runtime, caller }) => {
-      if (!caller) {
-        throw new Error('Editor document owner unavailable')
-      }
-      const { binary, root, file } = await resolveEditorFile(runtime, params)
-      return completeOpenIdeaSnapshot(
-        binary,
-        root,
-        file,
-        params.text,
-        params.pos,
-        rpcCallerOperationKey(caller),
-        params.mode
-      )
+    handler: async (params, ctx) => {
+      const { binary, owner, file } = await resolveEditorFile(ctx, params)
+      return completeOpenIdeaSnapshot(binary, owner, file, params.text, params.pos, params.mode)
     }
   }),
   defineMethod({
     name: 'editor.fileHistory',
     permission: 'workspace',
     params: OpenIdeaFileHistoryParams,
-    handler: async (params, { runtime, caller }) => {
-      if (!caller) {
-        throw new Error('Editor history owner unavailable')
-      }
-      const { binary, root, file } = await resolveEditorFile(runtime, params)
-      return readOpenIdeaFileHistory(
-        binary,
-        root,
-        file,
-        rpcCallerOperationKey(caller),
-        params.operation
-      )
+    handler: async (params, ctx) => {
+      const { binary, owner, file } = await resolveEditorFile(ctx, params)
+      return readOpenIdeaFileHistory(binary, owner, file, params.operation)
     }
   }),
   defineMethod({
     name: 'editor.document',
     permission: 'workspace',
     params: OpenIdeaDocumentParams,
-    handler: async (params, { runtime, caller }) => {
-      if (!caller) {
-        throw new Error('Editor document owner unavailable')
-      }
-      const { binary, root, file, workspace } = await resolveEditorFile(
-        runtime,
+    handler: async (params, ctx) => {
+      const { binary, owner, file } = await resolveEditorFile(
+        ctx,
         params,
         params.operation.kind === 'close'
           ? 'closing'
@@ -254,15 +230,7 @@ export const OPENIDEA_METHODS = [
             ? 'ticket'
             : 'existing'
       )
-      return runOpenIdeaDocumentOperation(
-        binary,
-        root,
-        file,
-        rpcCallerOperationKey(caller),
-        params.operation,
-        workspace,
-        params.mode
-      )
+      return runOpenIdeaDocumentOperation(binary, owner, file, params.operation, params.mode)
     }
   })
 ]

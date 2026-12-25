@@ -30,6 +30,8 @@ export type ResolvedRuntimeFileTarget = {
   localGitOptions?: LocalProjectWorktreeGitOptions
   /** Folder workspaces have a filesystem path but no Git repository to inspect. */
   isFolderWorkspace?: boolean
+  /** The execution host owns a project or folder entry for this workspace. */
+  isRegisteredWorkspace?: boolean
 }
 
 export type RuntimeFileExplorerPath = {

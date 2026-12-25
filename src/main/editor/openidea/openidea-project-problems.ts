@@ -12,9 +12,9 @@ import {
 } from '../../../shared/rpc-contract/editor/openidea-problems'
 import { relativePathInsideRoot } from '../../../shared/file-access/cross-platform-path'
 import { acquireOpenIdeaProject } from './openidea-project'
+import { openIdeaProjectKey, type OpenIdeaProjectOwner } from './openidea-project-owner'
 import { openIdeaErrorDetails } from './openidea-server'
 
-type Owner = { caller: string; worktreeId: string; root: string }
 type InspectionEvent =
   | { type: 'started'; total: number }
   | { type: 'file'; done: number; file: { path: string; diagnostics: OpenIdeaDiagnostic[] } }
@@ -35,7 +35,7 @@ class ProjectInspection {
   retention?: NodeJS.Timeout
   private cancelRequest?: () => Promise<unknown>
 
-  constructor(private readonly owner: Owner) {}
+  constructor(private readonly owner: OpenIdeaProjectOwner) {}
 
   get active() {
     return this.state === 'running' || this.state === 'cancelling'
@@ -123,7 +123,7 @@ class ProjectInspection {
     prepared: () => void
   ) {
     try {
-      const held = await acquireOpenIdeaProject(binary, this.owner.root, this.owner.caller)
+      const held = await acquireOpenIdeaProject(binary, this.owner)
       const docs: number[] = []
       try {
         const trust = await held.server.invoke<{ trusted: boolean }>('project_trust_status', {
@@ -186,13 +186,13 @@ class ProjectInspection {
 
 export async function inspectProjectProblems(
   binary: string,
-  owner: Owner,
+  owner: OpenIdeaProjectOwner,
   op: ProblemsOperation
 ): Promise<ProblemsResult> {
   if (op.kind === 'taskSource') {
     return { kind: 'source', location: await taskProblemSource(owner, op.handle, op.index) }
   }
-  const key = JSON.stringify([owner.caller, owner.worktreeId, owner.root])
+  const key = openIdeaProjectKey(owner)
   let scan = inspections.get(key)
   if (op.kind === 'start' && !scan?.active && (scan?.handle ?? null) === op.previous) {
     clearTimeout(scan?.retention)

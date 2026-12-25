@@ -24,7 +24,7 @@ export const OPENIDEA_LIBRARY_SOURCE_METHODS = [
         return { kind: 'unavailable' }
       }
       const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
-      return browseOpenIdeaLibraries(binary, owner.root, owner.caller, owner.worktreeId, operation)
+      return browseOpenIdeaLibraries(binary, owner, operation)
     }
   }),
   defineMethod({
@@ -37,13 +37,7 @@ export const OPENIDEA_LIBRARY_SOURCE_METHODS = [
         return { kind: 'unavailable' }
       }
       const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
-      const result = await readOpenIdeaLibrarySource(
-        binary,
-        owner.root,
-        owner.caller,
-        owner.worktreeId,
-        handle
-      )
+      const result = await readOpenIdeaLibrarySource(binary, owner, handle)
       const budget = ctx.requestId
         ? remoteRpcContentBudget(ctx.requestId)
         : REMOTE_RPC_MAX_CONTENT_BYTES

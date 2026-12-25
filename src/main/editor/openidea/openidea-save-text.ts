@@ -4,6 +4,7 @@ import type {
   OpenIdeaSaveTextResult
 } from '../../../shared/rpc-contract/editor/openidea-save-text'
 import { acquireOpenIdeaProject } from './openidea-project'
+import type { OpenIdeaProjectOwner } from './openidea-project-owner'
 
 async function organizeSaveImports(
   held: Awaited<ReturnType<typeof acquireOpenIdeaProject>>,
@@ -49,14 +50,14 @@ async function organizeSaveImports(
 
 export async function prepareOpenIdeaSaveText(
   binary: string,
-  owner: { root: string; caller: string; worktreeId: string },
+  owner: OpenIdeaProjectOwner,
   path: string,
   text: string,
   action: OpenIdeaSaveTextAction,
   signal?: AbortSignal
 ): Promise<OpenIdeaSaveTextResult> {
   signal?.throwIfAborted()
-  const held = await acquireOpenIdeaProject(binary, owner.root, owner.caller)
+  const held = await acquireOpenIdeaProject(binary, owner)
   try {
     const status = await held.server.invoke<{ trusted: boolean }>('project_trust_status', {
       path: owner.root
