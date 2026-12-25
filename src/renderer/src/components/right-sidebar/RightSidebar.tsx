@@ -5,10 +5,7 @@ import { useAppStore } from '@/store/index'
 import { useShallow } from 'zustand/react/shallow'
 import { getTopActivityBarLayout } from './activity-bar/activity-bar-overflow'
 import { measureTabTitle } from './right-sidebar-tab-title-width'
-import {
-  RightSidebarSideActivityBar,
-  useDockedLeftBotsRailEntry
-} from './activity-bar/RightSidebarSideActivityBar'
+import { RightSidebarSideActivityBar } from './activity-bar/RightSidebarSideActivityBar'
 import { activityBarSideFor } from './activity-bar/activity-bar-docking'
 import { finishActivityBarDrag, SideActivityDragOverlay } from './activity-bar/activity-bar-drag'
 import { activityOrderForPage, arrangeActivityItems } from './activity-bar/activity-bar-arrangement'
@@ -47,7 +44,8 @@ function RightSidebarInner({
   leftDock,
   leftRailDock,
   panelToolsRef,
-  rightDock
+  rightDock,
+  rightRailDock
 }: {
   chatPanelRef?: React.Ref<HTMLDivElement>
   leftDock: HTMLElement | null
@@ -55,6 +53,8 @@ function RightSidebarInner({
   leftRailDock?: HTMLElement | null
   panelToolsRef?: React.Ref<HTMLDivElement>
   rightDock: HTMLElement | null
+  /** Defined when AppRail hosts right-docked tools. Null while the rail is empty or mounting. */
+  rightRailDock?: HTMLElement | null
 }): React.JSX.Element {
   const defaultSide = DEFAULT_TOOLS_PANEL_SIDE
   useUiLanguageRevision()
@@ -99,7 +99,6 @@ function RightSidebarInner({
     setRightSidebarIsBotSurface(isBotSurface)
     return () => setRightSidebarIsBotSurface(false)
   }, [isBotSurface, setRightSidebarIsBotSurface])
-  const dockedLeftBots = useDockedLeftBotsRailEntry(vertical)
   const { effectiveTab: routedEffectiveTab, selectActivityTab: selectRoutedActivityTab } =
     useRightSidebarTabRouting({
       visibleItems: availableItems,
@@ -223,6 +222,7 @@ function RightSidebarInner({
     }
   }, [historyOpen])
   const leftInAppRail = leftRailDock !== undefined
+  const rightInAppRail = rightRailDock !== undefined
   const itemsForSide = (side: ActivityBarSide) =>
     visibleItems.filter(
       (item) => activityBarSideFor(item.id, sideById, defaultSide, isBotSurface) === side
@@ -231,13 +231,12 @@ function RightSidebarInner({
   const rightItems = itemsForSide('right')
   const activityBarSideWidth = getRightSidebarActivityBarWidth({
     vertical,
-    leftInAppRail,
-    rightInAppRail: false,
+    leftAppRailVisible: leftInAppRail ? leftRailDock !== null : undefined,
+    rightAppRailVisible: rightInAppRail ? rightRailDock !== null : undefined,
     panelToolsOnLeft: panelToolsRef !== undefined && activePanelSide === 'left',
     panelToolsOnRight: panelToolsRef !== undefined && activePanelSide === 'right',
     leftItemCount: leftItems.length,
     rightItemCount: rightItems.length,
-    hasDockedLeftBots: dockedLeftBots !== undefined,
     hasHiddenActiveLeftItem: hiddenActiveItemBySide.left !== undefined,
     hasHiddenActiveRightItem: hiddenActiveItemBySide.right !== undefined
   })
@@ -307,7 +306,6 @@ function RightSidebarInner({
         isBotSurface={isBotSurface}
         checksStatus={checksStatus}
         inAppRail={inAppRail}
-        dockedBots={railSide === 'left' ? dockedLeftBots : undefined}
         onSelect={(tab, keyboard) => {
           const panel = effectiveTabBySide[railSide]
           selectActivityTab(tab === activityBarItemId(panel) ? panel : tab, keyboard)
@@ -369,7 +367,7 @@ function RightSidebarInner({
       {vertical ? panelSurface('left') : panelSurface(defaultSide)}
       {vertical ? panelSurface('right') : null}
       {renderRail('left', leftInAppRail ? leftRailDock : leftDock, leftInAppRail)}
-      {renderRail('right', rightDock)}
+      {renderRail('right', rightInAppRail ? rightRailDock : rightDock, rightInAppRail)}
       {vertical ? <SideActivityDragOverlay items={visibleItems} /> : null}
     </RightSidebarRailDndHost>
   )

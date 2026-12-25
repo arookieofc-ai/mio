@@ -10,13 +10,9 @@ import {
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
+import type { WorkspacePanelView } from './workspace-panel-views'
 
-export type WorkspacePanelView =
-  | 'terminal'
-  | 'project-run'
-  | 'project-problems'
-  | 'references'
-  | 'todo'
+export type { WorkspacePanelView }
 export type WorkspacePanelRequest = {
   worktreeId: string
   hostId: ExecutionHostId

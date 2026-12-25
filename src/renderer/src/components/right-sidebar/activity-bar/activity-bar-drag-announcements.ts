@@ -1,6 +1,5 @@
 import type { Announcements } from '@dnd-kit/core'
 import type { Translate } from '@/i18n/use-translate'
-import { APP_RAIL_BOTS_DOCK_ID } from '@/app-shell/workspace-docking'
 import type { ActivityBarItem } from './activity-bar-buttons'
 import { activityBarDockId } from './activity-bar-docking'
 
@@ -25,9 +24,6 @@ export function activityBarDragAnnouncements(
     }
     if (id === activityBarDockId('right')) {
       return t('activityBar.rightTools', 'Tools on the right')
-    }
-    if (id === APP_RAIL_BOTS_DOCK_ID) {
-      return t('bots.section.title', 'Bots')
     }
     return activityBarDragName(items, id)
   }

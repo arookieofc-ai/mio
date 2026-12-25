@@ -2,8 +2,9 @@
 export const APP_RAIL_SLOT_PX = 38
 
 /** Whole slots that fit in the toolbar's content height (padding already excluded). */
-export function appRailSlotCapacity(contentHeightPx: number): number {
-  return Math.max(0, Math.floor(contentHeightPx / APP_RAIL_SLOT_PX))
+export function appRailSlotCapacity(contentHeightPx: number, buttonSize?: number): number {
+  const slot = buttonSize ? buttonSize + 10 : APP_RAIL_SLOT_PX
+  return Math.max(0, Math.floor(contentHeightPx / slot))
 }
 
 export type AppRailPartition = {
@@ -13,18 +14,18 @@ export type AppRailPartition = {
   more: boolean
 }
 
-/**
- * Fit Workspaces, the destinations, the "…" slot and the account button into `capacity` slots. The "…" slot is
- * Customize when everything fits; otherwise it becomes More (which also holds Customize) and destinations fold into it
- * from the bottom of the top group up. Workspaces, "…" and the account button always stay (the floor); the account
- * button never folds, and the rail never scrolls.
- */
-export function partitionAppRail(destinationCount: number, capacity: number): AppRailPartition {
-  if (1 + destinationCount + 1 + 1 <= capacity) {
+/** Keep the first icon visible and reserve space for the controls assigned to this side. */
+export function partitionAppRail(
+  destinationCount: number,
+  capacity: number,
+  pinned = { account: true, customize: true }
+): AppRailPartition {
+  const slots = capacity - 1 - Number(pinned.account)
+  if (destinationCount + Number(pinned.customize) <= slots) {
     return { shownDestinations: destinationCount, more: false }
   }
-  const shownDestinations = Math.min(destinationCount, Math.max(0, capacity - 3))
-  // Nothing folded (no destinations to fold) keeps the slot as Customize.
+  // A folded rail needs More even when Customize lives on the other side.
+  const shownDestinations = Math.max(0, slots - 1)
   return { shownDestinations, more: shownDestinations < destinationCount }
 }
 
@@ -35,14 +36,14 @@ export function partitionAppRail(destinationCount: number, capacity: number): Ap
  */
 export function partitionUnifiedAppRailItems<T extends { kind: 'entry' | 'tool' }>(
   items: readonly T[],
-  capacity: number
+  capacity: number,
+  pinned?: { account: boolean; customize: boolean }
 ): { visible: T[]; folded: T[]; more: boolean } {
-  const partition = partitionAppRail(Math.max(0, items.length - 1), capacity)
-  const maxShown = Math.min(items.length, 1 + partition.shownDestinations)
-  if (!partition.more || maxShown >= items.length) {
+  const partition = partitionAppRail(Math.max(0, items.length - 1), capacity, pinned)
+  if (!partition.more) {
     return { visible: [...items], folded: [], more: false }
   }
-  const toFold = items.length - maxShown
+  const toFold = items.length - 1 - partition.shownDestinations
   const foldedIndices = new Set<number>()
   for (let index = items.length - 1; index >= 1 && foldedIndices.size < toFold; index -= 1) {
     if (items[index].kind === 'entry') {

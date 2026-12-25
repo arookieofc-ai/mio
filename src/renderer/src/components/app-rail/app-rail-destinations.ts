@@ -9,6 +9,10 @@ import {
 import { navigateFromRail } from './app-rail-navigation'
 import { shouldShowPluginsRailPage } from './plugins-rail-page-visibility'
 import { APP_RAIL_DESTINATION_IDS, type AppRailDestinationId } from './app-rail-layout'
+import {
+  getWorkspacePanelLabel,
+  isWorkspacePanelView
+} from '@/components/editor/workspace-panel/workspace-panel-views'
 import type { RailEntry } from './app-rail-entry-icons'
 
 export { APP_RAIL_DESTINATION_IDS, type AppRailDestinationId } from './app-rail-layout'
@@ -71,6 +75,9 @@ export const selectShownRailDestinationsKey = (s: Pick<AppState, 'settings'>): s
   APP_RAIL_DESTINATION_IDS.filter((id) => DESTINATION_VISIBLE[id](s.settings)).join(',')
 
 export function getRailEntryLabel(id: RailEntry, t: Translate): string {
+  if (isWorkspacePanelView(id)) {
+    return getWorkspacePanelLabel(id, t)
+  }
   switch (id) {
     case 'workspaces':
       return t('appRail.workspaces', 'Workspaces')

@@ -7,8 +7,6 @@ import {
   type DragEndEvent
 } from '@dnd-kit/core'
 import { useAppStore } from '@/store'
-import { APP_RAIL_BOTS_DOCK_ID } from '@/app-shell/workspace-docking'
-import { parseAppRailDragId } from '@/components/app-rail/app-rail-order'
 import type { ActivityBarSide } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { activityBarDockId, activityBarSideFor, placeActivityInDock } from './activity-bar-docking'
 import { moveStripActivity, reorderActivityOrders } from './activity-bar-arrangement'
@@ -47,21 +45,7 @@ export function finishActivityBarDrag(
     if (over.id === activityBarDockId('right')) {
       return 'right'
     }
-    if (parseAppRailDragId(over.id)) {
-      return 'left'
-    }
     return null
-  }
-
-  if (active.id === APP_RAIL_BOTS_DOCK_ID) {
-    if (topStripIds) {
-      return
-    }
-    const destination = resolveDestination()
-    if (destination) {
-      state.setAppRailBotsSide(destination)
-    }
-    return
   }
 
   const item = visibleItems.find((entry) => entry.id === active.id)
@@ -127,9 +111,11 @@ export function SideActivityDragOverlay({
   return createPortal(
     <DragOverlay dropAnimation={null}>
       {Icon && title ? (
-        <div className="pointer-events-none flex items-center gap-2 rounded-md border border-border bg-popover px-2 py-1.5 text-xs text-popover-foreground shadow-floating">
+        <div
+          aria-hidden
+          className="pointer-events-none flex size-full items-center justify-center rounded-md border border-border bg-popover text-popover-foreground shadow-floating"
+        >
           <Icon size={16} />
-          {title}
         </div>
       ) : null}
     </DragOverlay>,

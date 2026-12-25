@@ -22,7 +22,6 @@ import type {
 import type { CheckStatus } from '../../../shared/github/pull-requests/pull-request-types'
 import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
-import { parseAppRailDragId } from '@/components/app-rail/app-rail-order'
 import type { ActivityBarItem } from '@/components/right-sidebar/activity-bar/activity-bar-buttons'
 import { activityBarDragAnnouncements } from '@/components/right-sidebar/activity-bar/activity-bar-drag-announcements'
 import { createWorkspaceRailCollisionDetection } from './workspace-rail-collision'
@@ -170,7 +169,7 @@ export function WorkspaceRailDndProvider({
   const modifiers = useMemo<Modifier[]>(
     () => [
       ({ active, transform }) => {
-        if (active && parseAppRailDragId(active.id) !== null) {
+        if (active?.data.current?.appRailSide) {
           return transform
         }
         if (!vertical) {

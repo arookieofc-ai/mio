@@ -4,8 +4,7 @@ import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
 import type { MioProfileCloudSummary } from '../../../../shared/mio-profiles/mio-profiles'
 import { useTranslate } from '@/i18n/use-translate'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu } from '@/components/ui/dropdown-menu'
 import { SettingsTooltipLabel } from '@/components/sidebar/chrome/SidebarSettingsHelpMenu'
 import type {
   HelpMenuController,
@@ -14,8 +13,8 @@ import type {
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { getTitlebarSidebarToggle } from '@/app-shell/chrome/titlebar-sidebar-toggle-ref'
-import { APP_RAIL_ICON_SIZE, APP_RAIL_ICON_STROKE_WIDTH, AppRailButton } from './AppRailButton'
-import { AppRailPopupSide } from './app-rail-popup-side'
+import { APP_RAIL_ICON_SIZE, APP_RAIL_ICON_STROKE_WIDTH } from './AppRailButton'
+import { AppRailMenuButton } from './AppRailMenuButton'
 
 const LazyAppRailAccountMenuContent = lazyWithRetry(
   () =>
@@ -67,7 +66,6 @@ export function AppRailAccountMenu({
   onOpenSettings: () => void
   tabStop: boolean
 }): React.JSX.Element {
-  const popupSide = React.useContext(AppRailPopupSide)
   const t = useTranslate()
   const signedIn = useAppStore((s) => s.mioProfileAuthStatus?.state === 'connected')
   // A stable store reference, so the rail re-renders only when the auth status changes.
@@ -93,6 +91,14 @@ export function AppRailAccountMenu({
 
   const settingsLabel = t('auto.components.sidebar.SidebarSettingsHelpMenu.a428c25998', 'Settings')
   const label = account ? t('appRail.account', 'Account') : settingsLabel
+
+  const handleMenuOpenChange = (open: boolean): void => {
+    if (open) {
+      viewAtOpenRef.current = useAppStore.getState().activeView
+    }
+    setMenuOpen(open)
+    help.handleMenuOpenChange(open)
+  }
 
   const confirmSignOut = async (): Promise<void> => {
     if (signingOut) {
@@ -125,44 +131,27 @@ export function AppRailAccountMenu({
 
   return (
     <>
-      <DropdownMenu
-        modal={false}
-        open={menuOpen}
-        onOpenChange={(open) => {
-          if (open) {
-            viewAtOpenRef.current = useAppStore.getState().activeView
+      <DropdownMenu modal={false} open={menuOpen} onOpenChange={handleMenuOpenChange}>
+        <AppRailMenuButton
+          ref={triggerRef}
+          itemId="account"
+          label={label}
+          open={menuOpen}
+          onOpenChange={handleMenuOpenChange}
+          aria-describedby={milestones ? setupDescriptionId : undefined}
+          active={settingsActive}
+          tile={!account}
+          className={account ? 'group' : undefined}
+          tabStop={tabStop}
+          icon={face}
+          tooltip={
+            account ? (
+              <span className="max-w-60 truncate">{account.name}</span>
+            ) : (
+              <SettingsTooltipLabel />
+            )
           }
-          setMenuOpen(open)
-          help.handleMenuOpenChange(open)
-        }}
-      >
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <AppRailButton
-                ref={triggerRef}
-                itemId="account"
-                label={label}
-                // Setup progress shows as the menu's Milestones row; screen readers also hear it on the button.
-                aria-describedby={milestones ? setupDescriptionId : undefined}
-                active={settingsActive}
-                tile={!account}
-                className={account ? 'group' : undefined}
-                tabStop={tabStop}
-                icon={face}
-              />
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent side={popupSide} sideOffset={6}>
-            <span className="flex max-w-60 items-center gap-1.5">
-              {account ? (
-                <span className="truncate">{account.name}</span>
-              ) : (
-                <SettingsTooltipLabel />
-              )}
-            </span>
-          </TooltipContent>
-        </Tooltip>
+        />
         {hasOpenedMenu ? (
           <React.Suspense fallback={null}>
             <LazyAppRailAccountMenuContent

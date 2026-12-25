@@ -1,5 +1,6 @@
 import React from 'react'
 import { Bug, Files, GitBranch } from 'lucide-react'
+import { dragRailItem } from '../../component-fixtures/drag-rail-item'
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import { useAppStore } from '@/store'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
@@ -10,7 +11,7 @@ import {
 } from '@/app-shell/WorkspaceRailDndContext'
 import { DEFAULT_TOOLS_PANEL_SIDE } from '@/app-shell/workspace-docking'
 import { AppRail } from './AppRail'
-import { AppRailPopupSide } from './app-rail-popup-side'
+import { appRailDragId, DEFAULT_APP_RAIL_ORDER } from './app-rail-order'
 import { RightSidebarSideActivityBar } from '../right-sidebar/activity-bar/RightSidebarSideActivityBar'
 import type { ActivityBarItem } from '../right-sidebar/activity-bar/activity-bar-buttons'
 import {
@@ -19,7 +20,7 @@ import {
 } from '../right-sidebar/activity-bar/activity-bar-drag'
 
 // Tall enough for every page plus "…"; the short one folds into More.
-const TALL_PX = 420
+const TALL_PX = 560
 const SHORT_PX = 200
 
 function RailFrame({ height }: { height: number }): React.JSX.Element {
@@ -95,6 +96,7 @@ function RightDockedToolsFrame({
         <div className="flex bg-background" style={{ height, width: 320 }}>
           <RightSidebarSideActivityBar
             side="left"
+            inAppRail
             items={leftItems}
             allItems={FIXTURE_ACTIVITY_ITEMS}
             effectiveTab={null}
@@ -106,11 +108,7 @@ function RightDockedToolsFrame({
           />
           <div className="min-w-0 flex-1 bg-background" />
           <div data-fixture-right-tools-dock="" className="relative flex min-h-0 shrink-0" />
-          <div className="flex min-h-0 shrink-0 flex-col">
-            <AppRailPopupSide.Provider value="left">
-              <AppRail listVisible={false} />
-            </AppRailPopupSide.Provider>
-          </div>
+          <AppRail listVisible={false} />
           <RightSidebarSideActivityBar
             side="right"
             inAppRail
@@ -171,9 +169,18 @@ export const shortMoreOpen = defineFixture({
   }
 })
 
+function setupRightRail(): void {
+  echoSettingsWrites()
+  const ids = [...DEFAULT_APP_RAIL_ORDER, 'account', 'customize'] as const
+  useAppStore.setState({
+    activityBarPosition: 'side',
+    activityBarSideById: Object.fromEntries(ids.map((id) => [appRailDragId(id), 'right' as const]))
+  })
+}
+
 export const withRightDockedTools = defineFixture({
-  width: 320,
-  setup: () => echoSettingsWrites(),
+  width: 352,
+  setup: setupRightRail,
   render: () => <RightDockedToolsFrame height={TALL_PX} rightItemIds={['source-control']} />,
   interact: () => {
     const rightDock = document.querySelector<HTMLElement>('[data-fixture-right-tools-dock]')
@@ -207,9 +214,9 @@ export const withRightDockedTools = defineFixture({
 })
 
 export const shortWithRightDockedTools = defineFixture({
-  width: 320,
+  width: 352,
   setup: () => {
-    echoSettingsWrites()
+    setupRightRail()
     useAppStore.setState({
       appRailOrder: ['tool:source-control', 'workspaces', 'chat', 'workbench', 'tool:explorer'],
       activityBarPosition: 'side'
@@ -235,59 +242,6 @@ export const shortWithRightDockedTools = defineFixture({
     }
   }
 })
-
-async function dragRailItem(source: HTMLElement, target: HTMLElement): Promise<void> {
-  const from = source.getBoundingClientRect()
-  const to = target.getBoundingClientRect()
-  const startX = from.left + from.width / 2
-  const startY = from.top + from.height / 2
-  const endX = to.left + to.width / 2
-  const endY = to.top + to.height / 2
-  const stepY = startY + (endY >= startY ? 10 : -10)
-  source.dispatchEvent(
-    new PointerEvent('pointerdown', {
-      bubbles: true,
-      button: 0,
-      isPrimary: true,
-      pointerId: 1,
-      clientX: startX,
-      clientY: startY
-    })
-  )
-  await new Promise((resolve) => requestAnimationFrame(resolve))
-  document.dispatchEvent(
-    new PointerEvent('pointermove', {
-      bubbles: true,
-      isPrimary: true,
-      pointerId: 1,
-      clientX: startX,
-      clientY: stepY
-    })
-  )
-  await new Promise((resolve) => requestAnimationFrame(resolve))
-  await new Promise((resolve) => requestAnimationFrame(resolve))
-  document.dispatchEvent(
-    new PointerEvent('pointermove', {
-      bubbles: true,
-      isPrimary: true,
-      pointerId: 1,
-      clientX: endX,
-      clientY: endY
-    })
-  )
-  await new Promise((resolve) => requestAnimationFrame(resolve))
-  await new Promise((resolve) => requestAnimationFrame(resolve))
-  document.dispatchEvent(
-    new PointerEvent('pointerup', {
-      bubbles: true,
-      isPrimary: true,
-      pointerId: 1,
-      clientX: endX,
-      clientY: endY
-    })
-  )
-  await new Promise((resolve) => setTimeout(resolve, 40))
-}
 
 export const dragReordered = defineFixture({
   width: 300,
@@ -329,14 +283,12 @@ export const dragReordered = defineFixture({
 })
 
 export const toolDraggedAboveWorkspaces = defineFixture({
-  width: 320,
+  width: 352,
   setup: () => {
-    echoSettingsWrites()
+    setupRightRail()
     useAppStore.setState({
       appRailOrder: [],
-      activityBarOrder: [],
-      activityBarPosition: 'side',
-      activityBarSideById: {}
+      activityBarOrder: []
     })
   },
   render: () => (
