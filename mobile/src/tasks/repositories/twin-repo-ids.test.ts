@@ -3,7 +3,7 @@ import type { ExecutionHostId } from '../../../../src/shared/execution-host/exec
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import {
   resolveCreateSetupApproval,
-  usesVersionedOrcaHookTrust
+  usesVersionedMioHookTrust
 } from '../../new-workspace/creation/setup-hook-trust'
 import { routeTaskRepoCalls } from './task-repo-host-routing'
 import { aliasTwinRepos } from './twin-repo-ids'
@@ -57,8 +57,8 @@ it('routes a twin repo to its own host, under the id that host knows', async () 
 it('still counts an aliased twin when deciding whether repo-wide hook trust applies', () => {
   const listed = [...desktop, ...aliasTwinRepos(['repo'], server)]
 
-  expect(usesVersionedOrcaHookTrust(listed, 'repo')).toBe(true)
-  expect(usesVersionedOrcaHookTrust(listed, listed[1].id)).toBe(true)
+  expect(usesVersionedMioHookTrust(listed, 'repo')).toBe(true)
+  expect(usesVersionedMioHookTrust(listed, listed[1].id)).toBe(true)
 })
 
 it("asks before creating in a desktop repo whose Always trust may be its twin's", async () => {
