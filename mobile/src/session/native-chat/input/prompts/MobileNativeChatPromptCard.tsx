@@ -12,9 +12,16 @@ import type {
   NativeChatAnswerSource
 } from '../../../../../../src/shared/native-chat/input/questions/native-chat-ask-answer'
 import type { AskPrompt } from '../../../../../../src/shared/native-chat/input/questions/native-chat-ask-types'
+import { nativeChatAskDismissKey } from '../../../../../../src/shared/native-chat/input/questions/native-chat-ask-dismiss-key'
 import { MobileNativeChatAsk } from './MobileNativeChatAsk'
 import { MobileNativeChatPermission } from './MobileNativeChatPermission'
 import type { MobileChatPermission } from './mobile-native-chat-permission'
+import {
+  dropMobileNativeChatPromptDraft,
+  mobileNativeChatAskDrafts,
+  mobileNativeChatPromptDraftKey,
+  useMobileNativeChatAskCardOccurrence
+} from './mobile-native-chat-prompt-drafts'
 import { MobileNativeChatQuestion } from './MobileNativeChatQuestion'
 import { MobileNativeChatTerminalAsk } from './MobileNativeChatTerminalAsk'
 import type { MobileNativeChatCollapsedPrompt } from './MobileNativeChatPromptStrip'
@@ -26,11 +33,14 @@ import {
 
 // Keep dismissal in the controller across chat/terminal toggles; the shared resolver already chose the terminal card.
 export function MobileNativeChatPromptCard({
+  sendSurfaceId,
+  sessionId = null,
   ask,
   askPending,
   askSendSource,
   answering = false,
   askKey,
+  askStartedAt,
   onDismissAsk,
   onAnswerAsk,
   requiresTerminal = false,
@@ -46,12 +56,17 @@ export function MobileNativeChatPromptCard({
   onAnswerQuestion,
   notice
 }: {
+  /** The chat's host, workspace and tab. */
+  sendSurfaceId?: string
+  sessionId?: string | null
   ask?: AskPrompt | null
   askSendSource?: NativeChatAnswerSource
   askPending?: boolean
   // The keyboard is up for this card's reply, so it may take the whole conversation area.
   answering?: boolean
   askKey?: string | null
+  /** The host wait's start, which separates repeated identical prompts. */
+  askStartedAt?: number | null
   onDismissAsk?: () => void
   onAnswerAsk?: (
     prompt: AskPrompt,
@@ -73,19 +88,30 @@ export function MobileNativeChatPromptCard({
   notice?: string | null
 }): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
+  const askDraftKey =
+    ask && sendSurfaceId
+      ? mobileNativeChatPromptDraftKey(sendSurfaceId, sessionId, nativeChatAskDismissKey(ask))
+      : undefined
+  const askOccurrence = useMobileNativeChatAskCardOccurrence(askDraftKey, askStartedAt ?? null)
   const card =
     ask && requiresTerminal ? (
       <MobileNativeChatTerminalAsk prompt={ask} onAnswerInTerminal={onAnswerInTerminal} />
     ) : ask ? (
       <MobileNativeChatAsk
-        key={askKey ?? 'ask'}
+        // Two chats can ask the same thing, and a later wait needs a fresh answer card.
+        key={`${sendSurfaceId ?? ''}\0${askKey ?? 'ask'}\0${askOccurrence}`}
         prompt={ask}
+        questionKeys={ask.questions.map((_, index) => String(index))}
+        drafts={mobileNativeChatAskDrafts(askDraftKey, askStartedAt ?? null)}
         answerPending={askPending}
         answerSendSource={askSendSource}
         onAnswer={async (selections, hooks) => {
           const accepted = (await onAnswerAsk?.(ask, selections, hooks)) ?? false
-          if (accepted && !ask.replyAsMessage) {
-            onDismissAsk?.()
+          if (accepted) {
+            dropMobileNativeChatPromptDraft(askDraftKey)
+            if (!ask.replyAsMessage) {
+              onDismissAsk?.()
+            }
           }
           return accepted
         }}
@@ -93,6 +119,7 @@ export function MobileNativeChatPromptCard({
           // The agent is not waiting on this card, and Escape would interrupt its turn.
           const accepted = ask.replyAsMessage ? true : ((await onCancelAsk?.()) ?? false)
           if (accepted) {
+            dropMobileNativeChatPromptDraft(askDraftKey)
             onDismissAsk?.()
           }
           return accepted
