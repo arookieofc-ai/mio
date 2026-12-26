@@ -1,11 +1,13 @@
 import { gitExecFileAsync } from '../../command-runner/git-exec-file'
 import {
   gitOptionsForWorktree,
+  gitReadOptionsForWorktree,
   type GitRuntimeOptions
 } from '../../command-runner/git-runtime-options'
 import { bulkPathspecCommands, gitReportedPath } from '../git-pathspec'
 import { assertPathsWithinWorktree, bulkDiscardChanges } from './discard-changes'
 import { bulkUnstageFiles } from './staging'
+import { iterateNulDelimitedFields } from '../../../../shared/git/commands/nul-delimited-fields'
 import { StatusPorcelainParser } from '../../../../shared/git/status/git-status-porcelain-parser'
 import { unmergedRecordPath } from '../../../../shared/git/status/git-status-conflict-entries'
 import type { DiscardStagedResult } from '../../../../shared/source-control/listing/source-control-discard-all-sequence'
@@ -39,6 +41,19 @@ async function readWorktreeChangedPaths(
 ): Promise<{ changed: Set<string>; reported: Set<string> }> {
   const changed = new Set<string>()
   const reported = new Set<string>()
+  // Status can hide edits behind skip-worktree (S) or assume-unchanged (lowercase). Reset can clear both.
+  const listFlags = ['ls-files', '-v', '-z', '--']
+  for (const args of bulkPathspecCommands(listFlags, filePaths, worktreePath, options)) {
+    const { stdout } = await gitExecFileAsync(
+      args,
+      gitReadOptionsForWorktree(worktreePath, options)
+    )
+    for (const entry of iterateNulDelimitedFields(stdout)) {
+      if (/^[Sa-z] /.test(entry)) {
+        changed.add(entry.slice(2))
+      }
+    }
+  }
   for (const args of bulkPathspecCommands(STATUS_ARGS, filePaths, worktreePath, options)) {
     const { stdout } = await gitExecFileAsync(args, gitOptionsForWorktree(worktreePath, options))
     const parser = new StatusPorcelainParser()

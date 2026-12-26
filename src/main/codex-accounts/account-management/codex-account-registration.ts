@@ -53,7 +53,7 @@ type CodexAccountRegistrationDependencies = {
   login: (managedHomePath: string) => Promise<void>
 }
 
-const REAUTH_STAGING_DIR_NAME = '.mio-reauth-login'
+const REAUTH_STAGING_DIR_NAME = '.orca-reauth-login'
 
 export class CodexAccountRegistration {
   constructor(private readonly dependencies: CodexAccountRegistrationDependencies) {}

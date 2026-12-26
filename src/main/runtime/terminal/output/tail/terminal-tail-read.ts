@@ -4,6 +4,7 @@ import type {
   RuntimeTerminalState
 } from '../../../../../shared/terminal/runtime/runtime-terminal-contracts'
 import { sliceFromCodeUnitStart } from '../../../../../shared/text/surrogate-safe-text-slice'
+import { trimTerminalLineRight } from './terminal-tail-line-controls'
 import {
   DEFAULT_TERMINAL_READ_LIMIT,
   MAX_TERMINAL_PREVIEW_CHARS,
@@ -96,7 +97,7 @@ export function readTerminalTail(args: {
 
   // Why: un-cursored reads are preview reads — return the latest bounded view; the larger buffer stays available via cursor reads + --limit.
   const limit = terminalReadLimit(args.limit, DEFAULT_TERMINAL_READ_LIMIT)
-  const allLines = buildTailLines(args.previewLines, args.partialLine)
+  const allLines = buildTailLines(args.previewLines, trimTerminalLineRight(args.partialLine))
   const lineBoundedTail = allLines.slice(-limit)
   const charBoundedTail = trimTerminalPreviewToCharacterBudget(
     lineBoundedTail,
