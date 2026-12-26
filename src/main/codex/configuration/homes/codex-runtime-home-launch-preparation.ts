@@ -21,8 +21,7 @@ import type { CodexSettingsPromotionHomes } from '../settings/config-settings-pr
 import { syncSystemConfigIntoManagedCodexHome } from '../settings/codex-config-mirror'
 
 export function createCodexLaunchConfigPreparation(
-  readHomes: () => CodexSettingsPromotionHomes | undefined,
-  requireWorker = false
+  readHomes: () => CodexSettingsPromotionHomes | undefined
 ): CodexLaunchConfigPreparation & {
   readonly completed: boolean
   readonly result: { value: boolean } | { error: unknown } | undefined
@@ -48,9 +47,6 @@ export function createCodexLaunchConfigPreparation(
         return true
       }
       if (!configResult) {
-        if (requireWorker) {
-          throw launchAccountFencedError()
-        }
         try {
           configResult = { value: syncSystemConfigIntoManagedCodexHome(mirrorHomes) }
         } catch (error) {
@@ -89,7 +85,7 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
     }
     const verification: { check?: () => Promise<void> } = {}
     let mirrorHomes: CodexSettingsPromotionHomes | undefined
-    const configPreparation = createCodexLaunchConfigPreparation(() => mirrorHomes, !!targetAccount)
+    const configPreparation = createCodexLaunchConfigPreparation(() => mirrorHomes)
     try {
       const options: NamedLaunchOptions = {
         unavailableManagedHomePath: launchContext?.unavailableManagedHomePath,

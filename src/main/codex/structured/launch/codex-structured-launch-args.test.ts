@@ -2,19 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { codexArgsMcpServerNames, codexStructuredLaunchArgs } from './codex-structured-launch-args'
 
 describe('codexStructuredLaunchArgs', () => {
-  it('refuses provider and credential overrides for an explicit login', () => {
+  it('preserves provider and credential overrides in saved Arguments', () => {
     for (const tokens of [
       ['--oss'],
       ['-c', 'model_provider="other"'],
       ['--config=cli_auth_credentials_store="keyring"'],
-      ['-c=model_providers.custom.name="custom"']
+      ['-c=model_providers.custom.name="custom"'],
+      ['-c=model="o3"']
     ]) {
-      expect(() => codexStructuredLaunchArgs(tokens, true)).toThrow(
-        expect.objectContaining({ reason: 'accountSwitchInProgress' })
-      )
       expect(codexStructuredLaunchArgs(tokens)).toEqual(tokens)
     }
-    expect(codexStructuredLaunchArgs(['-c=model="o3"'], true)).toEqual(['-c=model="o3"'])
   })
 
   it('opens a chat with a terminal-only --remote in saved Arguments, dropping its address', () => {

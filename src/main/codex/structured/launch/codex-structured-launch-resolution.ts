@@ -25,7 +25,6 @@ import {
 } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { StructuredAgentSessionRuntimeDeps } from '../../../runtime/agent-session/installation/structured-agent-session-runtime-contract'
 import { launchAccountFencedError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
-import { codexEnvironmentOverridesLogin } from './codex-configured-launch-defaults'
 import { prepareCodexChatAccount } from './codex-structured-launch-account'
 import { agentSessionProviderHandleChainHead } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { resolveCodexCommand } from '../../../codex-cli/command'
@@ -223,10 +222,7 @@ export function codexStructuredLaunchPart(
       niubashEnv,
       process.platform
     )
-    const args = codexStructuredLaunchArgs(await deps.resolveLaunchArgs(), !!targetAccount)
-    if (targetAccount && (configuredProgram || codexEnvironmentOverridesLogin(environment))) {
-      throw launchAccountFencedError()
-    }
+    const args = codexStructuredLaunchArgs(await deps.resolveLaunchArgs())
     const visuals = await basis.visuals()
     const launchDirectory = await basis.launchDirectory()
     const { accountHome, verifyAccount } = await prepareCodexChatAccount(
@@ -310,7 +306,11 @@ export function codexStructuredLaunchPart(
       },
       env: withNativeChatVisualsEnv(
         withSessionMcpToolsEnv(
-          { ...environment, ...(accountHome.path ? { CODEX_HOME: accountHome.path } : {}) },
+          overlayEnvironmentVariables(
+            environment,
+            accountHome.path ? { CODEX_HOME: accountHome.path } : {},
+            process.platform
+          ),
           tools
         ),
         visuals

@@ -1,4 +1,3 @@
-import { hasClaudeSecureStorageOverride } from '../../../claude-accounts/runtime-auth/environment'
 import {
   claudeCustomHeadersCarryCredential,
   readClaudeFrameString,
@@ -141,41 +140,4 @@ export function claudeUsesExternalAuth(input: {
   return apiKeySource !== null
     ? apiKeySource === 'ANTHROPIC_API_KEY' || apiKeySource === 'apiKeyHelper'
     : flag('apiKeyEnv')
-}
-
-// Account proof must also exclude alternate logins that still support ordinary sign-in.
-export function claudeAccountAuthOverridden(env: Record<string, string>): boolean {
-  return (
-    hasClaudeSecureStorageOverride(env) ||
-    Object.values(claudeLaunchExternalAuth(env)).some(Boolean)
-  )
-}
-
-export function claudeStartupAccountOverridden(
-  initialization: unknown,
-  settings: unknown,
-  init: ClaudeInitObservation | null
-): boolean {
-  if (
-    !isRecord(initialization) ||
-    !isRecord(initialization.account) ||
-    !isRecord(settings) ||
-    !isRecord(settings.effective)
-  ) {
-    return true
-  }
-  const { apiKeyHelper, env } = settings.effective
-  return (
-    claudeUsesExternalAuth({ initialization, settings, init }) ||
-    initialization.account.tokenSource === 'none' ||
-    hasNonEmptyString(apiKeyHelper) ||
-    (isRecord(env) &&
-      claudeAccountAuthOverridden(
-        Object.fromEntries(
-          Object.entries(env).filter(
-            (entry): entry is [string, string] => typeof entry[1] === 'string'
-          )
-        )
-      ))
-  )
 }

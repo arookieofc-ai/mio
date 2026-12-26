@@ -12,7 +12,6 @@ import type {
 import type { ClaudeStatusLineRateLimits } from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
 import { resolveTuiAgentLaunchEnv } from '../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import { createProviderAccountServices } from '../../providers/accounts/provider-account-services'
-import { launchAccountFencedError } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { RuntimeConstructionDependencies } from '../../runtime/construction/runtime-construction-dependencies'
 import { createCodexRuntimeHomeLaunchPreparation } from '../../codex/configuration/homes/codex-runtime-home-launch-preparation'
 import { createCodexSessionResumeLaunchPreparation } from '../../codex/history/resume/codex-session-resume-launch-preparation'
@@ -108,9 +107,6 @@ export function createMiodAccountServices(args: {
     runtimeDeps: {
       prepareCodexStructuredLaunch: async ({ launchEnv, targetAccount, ...context }) => {
         if (targetAccount) {
-          if (clientCodexHomes.readLaunchHome(launchEnv)) {
-            throw launchAccountFencedError()
-          }
           return prepareCodexHome(undefined, launchEnv, context, targetAccount)
         }
         return (

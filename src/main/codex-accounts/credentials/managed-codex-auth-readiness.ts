@@ -6,9 +6,6 @@ import { normalizeRuntimePathForComparison } from '../../../shared/file-access/c
 import { isRecord } from '../../../shared/validation/is-record'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { CodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
-import type { CodexManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
-import { codexAuthMatchesManagedAccount, readCodexAuthIdentity } from './codex-auth-identity'
-import { isCodexSubscriptionAuth } from './codex-account-identity'
 
 const AUTH_READY_TIMEOUT_MS = 1_500
 const AUTH_READY_RETRY_MS = 25
@@ -237,40 +234,4 @@ function hasAgentIdentityMaterial(value: unknown): boolean {
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-export function hasStoredCodexSubscription(contents: string): boolean {
-  try {
-    const auth: unknown = JSON.parse(contents)
-    return isRecord(auth) && isCodexSubscriptionAuth(auth) && hasChatGptCredential(auth.tokens)
-  } catch {
-    return false
-  }
-}
-
-export async function waitForNamedCodexAuth(
-  read: () => Promise<string | null>,
-  current: () => boolean
-): Promise<boolean> {
-  const deadline = Date.now() + AUTH_READY_TIMEOUT_MS
-  while (current()) {
-    const contents = await read()
-    if (contents && parseStoredCodexCredentialState(contents) === 'present') {
-      return current()
-    }
-    if (!current() || Date.now() >= deadline) {
-      return false
-    }
-    await delay(AUTH_READY_RETRY_MS)
-  }
-  return false
-}
-
-export function matchesNamedCodexLogin(contents: string, account: CodexManagedAccount): boolean {
-  return Boolean(
-    account.email.trim() &&
-    hasStoredCodexSubscription(contents) &&
-    codexAuthMatchesManagedAccount(contents, account, null) &&
-    readCodexAuthIdentity(contents)?.email === account.email.trim()
-  )
 }
