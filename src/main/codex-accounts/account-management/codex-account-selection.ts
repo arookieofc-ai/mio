@@ -3,7 +3,8 @@ import { accountDistroKey } from '../../../shared/agent-accounts/runtime-selecti
 import type {
   CodexManagedAccount,
   CodexRateLimitAccountsState,
-  CodexSystemDefaultIdentity
+  CodexSystemDefaultIdentity,
+  HostAccountPickCause
 } from '../../../shared/agent-accounts/managed-account-types'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { sortProviderAccountSummaries } from '../../../shared/agent-accounts/provider-account-order'
@@ -70,10 +71,11 @@ export class CodexAccountSelection {
     const accounts = settings.codexManagedAccounts.map((account) =>
       toCodexManagedAccountSummary(account, settings.managedAccountDisplayNames)
     )
+    const selection = normalizeCodexRuntimeSelection(settings)
     return {
       accounts: sortProviderAccountSummaries(accounts, settings.providerAccountOrder?.codex),
-      activeAccountId: normalizeCodexRuntimeSelection(settings).host,
-      activeAccountIdsByRuntime: normalizeCodexRuntimeSelection(settings),
+      activeAccountId: selection.host,
+      activeAccountIdsByRuntime: { host: selection.host, wsl: selection.wsl },
       systemDefault: await this.dependencies.resolveSystemDefault()
     }
   }
@@ -199,7 +201,8 @@ export class CodexAccountSelection {
 
   async select(
     accountId: string | null,
-    target?: CodexAccountSelectionTarget
+    target?: CodexAccountSelectionTarget,
+    by: HostAccountPickCause = 'person'
   ): Promise<CodexRateLimitAccountsState> {
     let effectiveTarget: CodexAccountSelectionTarget = target ?? { runtime: 'host' }
     if (accountId !== null) {
@@ -228,7 +231,8 @@ export class CodexAccountSelection {
     const nextSelection = setSelectedCodexAccountIdForTarget(
       normalizeCodexRuntimeSelection(previousSettings),
       accountId,
-      effectiveTarget
+      effectiveTarget,
+      by
     )
     this.saveSettings({
       activeCodexManagedAccountId: nextSelection.host,
