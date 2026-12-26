@@ -128,7 +128,8 @@ export function useOpenBotHome({ standalone = false } = {}): (
       }
       void openBotHomeChat(scoped, bot.id)
         .catch(() => ({ sessionId: null }))
-        .then(({ sessionId }) => {
+        .then((opened) => {
+          const sessionId = 'sessionId' in opened ? opened.sessionId : null
           if (current?.() !== false) {
             openHome(sessionId ? chatPaneKey(sessionId) : null)
           }

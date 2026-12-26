@@ -4,7 +4,12 @@ import {
 } from '../terminal-ansi-normalization'
 import { ownRetainedString } from '../../../../../shared/text/own-retained-string'
 import { sliceTailAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
-import { clampTerminalPreviewCursor } from './terminal-tail-line-controls'
+import {
+  clampTerminalPreviewCursor,
+  isDefaultTailCursor,
+  retainPartialLineBlanks,
+  trimTerminalLineRight
+} from './terminal-tail-line-controls'
 import { MAX_TAIL_CHARS, MAX_TAIL_LINES, MAX_TAIL_PARTIAL_CHARS } from './terminal-tail-limits'
 import {
   eraseRetainedRow,
@@ -190,8 +195,11 @@ function finalizeRetainedTerminalRows(
   newlyCompletedLines: string[]
 ): TerminalTailAppendResult {
   let truncated = initialTruncated
-  let retainedRows = rows.map((row) => ({
-    text: retainedRowSnapshot(row),
+  let retainedRows = rows.map((row, index) => ({
+    text:
+      !row.completed && index === rows.length - 1
+        ? retainPartialLineBlanks(row.text)
+        : retainedRowSnapshot(row),
     completed: row.completed
   }))
 
@@ -202,7 +210,10 @@ function finalizeRetainedTerminalRows(
     truncated = true
   }
 
-  let totalChars = retainedRows.reduce((sum, row) => sum + row.text.length, 0)
+  let totalChars = retainedRows.reduce(
+    (sum, row) => sum + trimTerminalLineRight(row.text).length,
+    0
+  )
   let trimStartIndex = 0
   while (trimStartIndex < retainedRows.length - 1 && totalChars > MAX_TAIL_CHARS) {
     totalChars -= retainedRows[trimStartIndex]!.text.length
@@ -238,9 +249,8 @@ function finalizeRetainedTerminalRows(
   }
   const outputRowCount = lines.length + 1
   const defaultCursorRow = outputRowCount - 1
-  const defaultCursorColumn = partialLine.length
   const redrawCursor =
-    cursorRow === defaultCursorRow && cursorColumn === defaultCursorColumn
+    cursorRow === defaultCursorRow && isDefaultTailCursor(partialLine, cursorColumn)
       ? null
       : {
           rowFromEnd: Math.max(0, outputRowCount - 1 - cursorRow),

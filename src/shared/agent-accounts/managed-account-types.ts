@@ -1,5 +1,47 @@
 import type { CodexAccountSelectionTarget } from './codex/codex-selection-lane'
 import type { ClaudeAccountSwitchRunningSessions } from './claude/claude-account-switch-settings'
+import { isRecord } from '../validation/is-record'
+
+export type HostAccountPickCause = 'person' | 'automatic'
+
+export type HostAccountPick = {
+  id: string | null
+  by: HostAccountPickCause
+  keep?: true
+}
+
+/** Valid persisted pick marker for the selected host account. */
+export function normalizeHostAccountPick(
+  raw: unknown,
+  selectedHostId: string | null
+): HostAccountPick | undefined {
+  if (!isRecord(raw)) {
+    return undefined
+  }
+  const { id, by, keep } = raw
+  if (by !== 'person' && by !== 'automatic') {
+    return undefined
+  }
+  if (id !== null && (typeof id !== 'string' || id.trim().length === 0)) {
+    return undefined
+  }
+  if (keep !== undefined && keep !== true) {
+    return undefined
+  }
+  if (id !== selectedHostId) {
+    return undefined
+  }
+  return keep === true ? { id, by, keep: true } : { id, by }
+}
+
+export function withMatchingHostPick(
+  host: string | null,
+  wsl: Record<string, string | null>,
+  hostPick: unknown
+): { host: string | null; wsl: Record<string, string | null>; hostPick?: HostAccountPick } {
+  const normalizedPick = normalizeHostAccountPick(hostPick, host)
+  return normalizedPick ? { host, wsl, hostPick: normalizedPick } : { host, wsl }
+}
 
 export const nativeCliAccountProviders = ['copilot', 'grok'] as const
 export type NativeCliAccountProvider = (typeof nativeCliAccountProviders)[number]
@@ -150,6 +192,7 @@ export type CodexRateLimitAccountsState = {
 export type ManagedAccountRuntimeSelection = {
   host: string | null
   wsl: Record<string, string | null>
+  hostPick?: HostAccountPick
 }
 
 export type CodexManagedAccountRuntimeSelection = ManagedAccountRuntimeSelection
