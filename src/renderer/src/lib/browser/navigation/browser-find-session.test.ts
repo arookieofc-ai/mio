@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest'
-import type { BrowserPage } from '../../../../../../shared/browser/workspaces/browser-workspace-types'
+import type { BrowserPage } from '../../../../../shared/browser/workspaces/browser-workspace-types'
 
-const state = vi.hoisted(() => ({
-  browserPagesByWorkspace: {} as Record<string, BrowserPage[]>
+const state = vi.hoisted((): { browserPagesByWorkspace: Record<string, BrowserPage[]> } => ({
+  browserPagesByWorkspace: {}
 }))
 vi.mock('@/store', () => ({ useAppStore: { getState: () => state } }))
 
