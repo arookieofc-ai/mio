@@ -8,7 +8,6 @@ import {
   readPrivateProviderFile,
   writePrivateProviderFile
 } from '../../credentials/private-provider-file'
-import { ISOLATED_CODEX_LOGIN } from '../../codex/configuration/settings/config-settings-promotion'
 import {
   parseMagpieCodexLogin,
   type MagpieCodexAccountCandidate
@@ -102,9 +101,6 @@ export async function recoverCodexLogins(
         continue
       }
       const home = paths.assertHostOwnership(join(root, id, 'home'), id)
-      if ((await readPrivateProviderFile(join(home, ISOLATED_CODEX_LOGIN))) !== id) {
-        continue
-      }
       const auth: unknown = JSON.parse(await readPrivateProviderFile(join(home, 'auth.json')))
       const candidate = parseMagpieCodexLogin({ agent: 'codex', id, auth })
       if (

@@ -42,12 +42,12 @@ function login(id: string, email: string, accountId: string, authMode = 'chatgpt
 }
 
 describe('Magpie Codex login import', () => {
-  it('recovers a staged login once without activating it or mirroring the system API provider', async () => {
+  it('recovers a staged login once without activating it and preserves system config on mirror', async () => {
     testState.dir = await mkdtemp(join(tmpdir(), 'mio-codex-magpie-'))
     try {
       const systemHomePath = join(testState.dir, 'system')
       await mkdir(systemHomePath)
-      const original = 'model_provider = "custom"\n'
+      const original = 'model_provider = "magpie"\n\n[model_providers.magpie]\nname = "magpie"\n'
       await writeFile(join(systemHomePath, 'config.toml'), original)
       writeDataFile({
         schemaVersion: 1,
@@ -86,9 +86,9 @@ describe('Magpie Codex login import', () => {
       expect(settings.activeCodexManagedAccountId).toBe('work')
       const runtimeHomePath = staged.managedHomePath
       expect(syncSystemConfigIntoManagedCodexHome({ systemHomePath, runtimeHomePath })).toBe(true)
-      expect(await readFile(join(runtimeHomePath, 'config.toml'), 'utf8')).toContain(
-        'model_provider = "openai"'
-      )
+      const mirrored = await readFile(join(runtimeHomePath, 'config.toml'), 'utf8')
+      expect(mirrored).toContain('model_provider = "magpie"')
+      expect(mirrored).toContain('[model_providers.magpie]')
       expect(await readFile(join(systemHomePath, 'config.toml'), 'utf8')).toBe(original)
       expect(JSON.stringify(settings.codexManagedAccounts)).not.toContain('refresh-new')
     } finally {

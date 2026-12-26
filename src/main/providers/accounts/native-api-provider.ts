@@ -17,6 +17,8 @@ import {
   readCodexApiConfig
 } from '../../codex-accounts/codex-api-config'
 import { MAX_AGENT_STATE_FILE_BYTES } from '../../codex/configuration/agent-state-file-reader'
+import { getSystemCodexHomePath } from '../../codex/configuration/homes/codex-home-paths'
+import { rewriteRelativePathConfigValues } from '../../codex/configuration/settings/codex-config-path-reference-rewrite'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
 import {
   readPrivateProviderFile,
@@ -169,6 +171,21 @@ async function referencedConfigText(home: string): Promise<string | null> {
   }
 }
 
+async function readSystemCodexBaseConfig(): Promise<string | null> {
+  const systemHome = getSystemCodexHomePath()
+  try {
+    const { buffer } = await readNodeFileWithinLimit(
+      join(systemHome, 'config.toml'),
+      MAX_AGENT_STATE_FILE_BYTES,
+      { regularFileOnly: true }
+    )
+    const raw = buffer.toString('utf8').replace(/^\uFEFF/, '')
+    return raw.trim() ? rewriteRelativePathConfigValues(raw, systemHome) : null
+  } catch {
+    return null
+  }
+}
+
 async function saveProvider(
   provider: Provider,
   home: string,
@@ -186,13 +203,25 @@ async function saveProvider(
   }
   const revision = randomUUID()
   let config: string
-  try {
-    config =
-      provider === 'claude'
-        ? claudeApiConfig(contents, revision, settings)
-        : codexApiConfig(home, contents, revision, settings)
-  } catch {
-    throw new Error('Invalid existing account configuration.')
+  if (provider === 'claude') {
+    try {
+      config = claudeApiConfig(contents, revision, settings)
+    } catch {
+      throw new Error('Invalid existing account configuration.')
+    }
+  } else if (contents !== null) {
+    try {
+      config = codexApiConfig(home, contents, revision, settings)
+    } catch {
+      throw new Error('Invalid existing account configuration.')
+    }
+  } else {
+    const systemBase = await readSystemCodexBaseConfig()
+    try {
+      config = codexApiConfig(home, systemBase, revision, settings)
+    } catch {
+      config = codexApiConfig(home, null, revision, settings)
+    }
   }
   const directory = await ensureApiDirectory(home)
   // Snapshot before staging so cleanup cannot race a writer that starts after our publication.
