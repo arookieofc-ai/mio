@@ -102,11 +102,6 @@ function stopTimer(clock: SharedClock): void {
   }
 }
 
-/** Read the same timestamp as subscribers in response to an external event. */
-export function readSharedNow(intervalMs: number): number {
-  return sharedClock(intervalMs).now
-}
-
 /**
  * The same clock as useNow, shared by every caller of one interval, so a list ticks only the rows that read it
  * (one timer, one timestamp). It runs only in the foreground and catches up on return.
