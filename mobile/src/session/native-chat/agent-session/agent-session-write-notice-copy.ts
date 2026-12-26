@@ -8,6 +8,15 @@ import { joinSentences, sentenceStop } from '../../../../../src/shared/text/sent
 import type { Translate } from '../../../i18n/mobile-i18n'
 import { mobileAgentSessionFailureSay } from './agent-session-failure-copy'
 
+function noticeSentenceKeys(value: string): AgentSessionWriteNoticeSentence[] {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the literal contains every shared notice key.
+  return value.split(' ') as AgentSessionWriteNoticeSentence[]
+}
+
+const WRITE_NOTICE_SENTENCE_KEYS = noticeSentenceKeys(
+  'notDoneReadHistory notDoneSend tryAgainComposerSend messageNotSaved notDoneStop notDoneStopTask notDoneStopTasks notDoneAnswer notDoneOption notDoneCommand notDoneGoalChangeIncomplete notDoneQueuedEdit restartFailed capacity outcomeUnknown sendOutcomeLost continuationSuperseded questionChanged cancelNotSaved historyUnreadable historyUnusable historyUnavailable diskFull freeDiskSpace savedInOtherFolder savedByNewerMio updateMioToKeepUsing chatSavedByNewerMio updateMioToOpenChat unsupported notAvailable cannotRunHere unreachable recordFailed attachmentExpired reattachFile reattachFiles conversationCleared openCurrentConversation clearUnfinished commandRunning waitForCommand agentStarting waitForStart turnActive waitForTurn promptPending answerFirst backgroundTasksRunning waitForBackgroundTasks messagesUnsettled settleEarlierMessage agentStillWorking runClearWhenDone clearAfterAnswer runCompactWhenDone compactAfterAnswer clearAfterRetry compactAfterRetry clearAfterSending compactAfterSending pendingWork queueTooLarge shrinkQueue messageTooLarge shortenMessage optionRejected goalsUnsupported agentRefused ownerUnproven reopenChat terminalAgentHoldsChat quitTerminalAgent hostReconciling waitMoment recordUnreadable mailOwnerUnconfirmed chatNotFound startNewChat tryAgain'
+)
+
 // The one list of sentences saying the chat's computer needs a newer Mio: with its shared update line
 // ("Needs a newer Mio on <computer>") they name it, and a notice holding one offers its Update.
 const HOST_UPDATE_SENTENCES: Partial<
@@ -60,208 +69,12 @@ export function mobileWriteNoticeSentences(
 function baseWriteNoticeSentences(
   t: Translate
 ): Record<AgentSessionWriteNoticeSentence, () => string> {
-  return {
-    notDoneReadHistory: () =>
-      t('session.writeNotice.notDoneReadHistory', "This chat's history couldn't be loaded."),
-    notDoneSend: () => t('session.writeNotice.notDoneSend', 'Your message was not sent.'),
-    tryAgainComposerSend: () => t('session.writeNotice.tryAgainComposerSend', 'Send it again.'),
-    messageNotSaved: () => t('session.writeNotice.messageNotSaved', "Couldn't save your message."),
-    notDoneStop: () => t('session.writeNotice.notDoneStop', "The agent wasn't stopped."),
-    notDoneStopTask: () =>
-      t('session.writeNotice.notDoneStopTask', "The background task wasn't stopped."),
-    notDoneStopTasks: () =>
-      t('session.writeNotice.notDoneStopTasks', "The background tasks weren't stopped."),
-    notDoneAnswer: () => t('session.writeNotice.notDoneAnswer', 'Your answer was not sent.'),
-    notDoneOption: () => t('session.writeNotice.notDoneOption', "The setting wasn't changed."),
-    notDoneCommand: () => t('session.writeNotice.notDoneCommand', "The command didn't run."),
-    notDoneGoalChangeIncomplete: () =>
-      t(
-        'session.writeNotice.notDoneGoalChangeIncomplete',
-        "Couldn't finish changing the goal. Check the chat."
-      ),
-    notDoneQueuedEdit: () => t('session.writeNotice.notDoneQueuedEdit', "Your edit wasn't saved."),
-    restartFailed: () => t('session.writeNotice.restartFailed', "The agent couldn't restart."),
-    capacity: () =>
-      t(
-        'session.writeNotice.capacity',
-        'Mio on the computer running this chat has hit a request limit. Update Mio there, then try again.'
-      ),
-    outcomeUnknown: () =>
-      t(
-        'session.writeNotice.outcomeUnknown',
-        "Mio couldn't confirm what happened. Check the chat."
-      ),
-    sendOutcomeLost: () =>
-      t(
-        'session.writeNotice.sendOutcomeLost',
-        "Mio couldn't confirm your message reached the agent. Check the chat, then send it again if needed."
-      ),
-    continuationSuperseded: () =>
-      t(
-        'session.writeNotice.continuationSuperseded',
-        'This chat has moved on. Check the latest messages before continuing.'
-      ),
-    questionChanged: () =>
-      t(
-        'session.writeNotice.questionChanged',
-        'This question was already answered or has changed.'
-      ),
-    cancelNotSaved: () =>
-      t('session.writeNotice.cancelNotSaved', "Couldn't cancel this question or approval."),
-    historyUnreadable: () =>
-      t('session.writeNotice.historyUnreadable', "Mio couldn't read this chat's saved history."),
-    historyUnusable: () => t('session.writeNotice.historyUnusable', 'Unable to load this chat.'),
-    historyUnavailable: () =>
-      t(
-        'session.writeNotice.historyUnavailable',
-        "Mio couldn't open this chat's history right now."
-      ),
-    diskFull: () =>
-      t('session.writeNotice.diskFull', 'The disk on the computer running this chat is full.'),
-    freeDiskSpace: () =>
-      t('session.writeNotice.freeDiskSpace', 'Free up space on that disk, then try again.'),
-    savedInOtherFolder: () =>
-      t('session.writeNotice.savedInOtherFolder', 'This conversation was saved in another folder.'),
-    savedByNewerMio: () =>
-      t('session.writeNotice.savedByNewerMio', 'Chats were saved by a newer Mio.'),
-    updateMioToKeepUsing: () =>
-      t('session.writeNotice.updateMioToKeepUsing', 'Update Mio to keep using them.'),
-    chatSavedByNewerMio: () =>
-      t('session.writeNotice.chatSavedByNewerMio', 'This chat was saved by a newer Mio.'),
-    updateMioToOpenChat: () =>
-      t('session.writeNotice.updateMioToOpenChat', 'Update Mio to open it.'),
-    unsupported: () =>
-      t(
-        'session.writeNotice.unsupported',
-        'This needs a newer Mio on the computer running this chat. Update Mio there, then try again.'
-      ),
-    notAvailable: () => t('session.writeNotice.notAvailable', "This isn't available in this chat."),
-    cannotRunHere: () =>
-      t('session.writeNotice.cannotRunHere', "Mio can't run this agent in a chat here."),
-    unreachable: () => t('session.writeNotice.unreachable', "Mio couldn't reach the agent."),
-    recordFailed: () =>
-      t('session.writeNotice.recordFailed', "Mio couldn't save this to the chat's history."),
-    attachmentExpired: () => t('session.writeNotice.attachmentExpired', 'This attachment expired.'),
-    reattachFile: () => t('session.writeNotice.reattachFile', 'Remove it and attach it again.'),
-    reattachFiles: () =>
-      t('session.writeNotice.reattachFiles', 'Remove them and attach them again.'),
-    conversationCleared: () =>
-      t('session.writeNotice.conversationCleared', 'This conversation has been cleared.'),
-    openCurrentConversation: () =>
-      t(
-        'session.writeNotice.openCurrentConversation',
-        'Open the current conversation to continue.'
-      ),
-    clearUnfinished: () =>
-      t('session.writeNotice.clearUnfinished', "The last /clear didn't finish."),
-    commandRunning: () =>
-      t('session.writeNotice.commandRunning', 'A /compact or /clear is still running.'),
-    waitForCommand: () =>
-      t('session.writeNotice.waitForCommand', 'Wait for the /compact or /clear to finish.'),
-    agentStarting: () => t('session.writeNotice.agentStarting', 'The agent is still starting.'),
-    waitForStart: () =>
-      t('session.writeNotice.waitForStart', 'Wait for the agent to finish starting.'),
-    turnActive: () => t('session.writeNotice.turnActive', 'The agent is still responding.'),
-    waitForTurn: () =>
-      t('session.writeNotice.waitForTurn', 'Wait for the agent to finish responding, or stop it.'),
-    promptPending: () =>
-      t(
-        'session.writeNotice.promptPending',
-        'The agent is waiting for an answer to a question or approval.'
-      ),
-    answerFirst: () =>
-      t('session.writeNotice.answerFirst', 'Answer the question or approval first.'),
-    backgroundTasksRunning: () =>
-      t('session.writeNotice.backgroundTasksRunning', 'Background tasks are still running.'),
-    waitForBackgroundTasks: () =>
-      t('session.writeNotice.waitForBackgroundTasks', 'Wait for the background tasks to finish.'),
-    messagesUnsettled: () =>
-      t('session.writeNotice.messagesUnsettled', "A message you sent earlier isn't confirmed yet."),
-    settleEarlierMessage: () =>
-      t(
-        'session.writeNotice.settleEarlierMessage',
-        'Wait for your earlier message to go through, or retry it.'
-      ),
-    agentStillWorking: () =>
-      t('session.writeNotice.agentStillWorking', 'The agent is still working.'),
-    runClearWhenDone: () => t('session.writeNotice.runClearWhenDone', "Run /clear when it's done."),
-    clearAfterAnswer: () =>
-      t(
-        'session.writeNotice.clearAfterAnswer',
-        "Answer the agent's question or approval, then run /clear."
-      ),
-    runCompactWhenDone: () =>
-      t('session.writeNotice.runCompactWhenDone', "Run /compact when it's done."),
-    compactAfterAnswer: () =>
-      t(
-        'session.writeNotice.compactAfterAnswer',
-        "Answer the agent's question or approval, then run /compact."
-      ),
-    clearAfterRetry: () =>
-      t('session.writeNotice.clearAfterRetry', 'Retry your earlier message, then run /clear.'),
-    compactAfterRetry: () =>
-      t('session.writeNotice.compactAfterRetry', 'Retry your earlier message, then run /compact.'),
-    clearAfterSending: () =>
-      t(
-        'session.writeNotice.clearAfterSending',
-        'Your earlier message is still being sent. Run /clear once it has gone.'
-      ),
-    compactAfterSending: () =>
-      t(
-        'session.writeNotice.compactAfterSending',
-        'Your earlier message is still being sent. Run /compact once it has gone.'
-      ),
-    pendingWork: () =>
-      t(
-        'session.writeNotice.pendingWork',
-        'Wait for pending work and messages to finish before using this command.'
-      ),
-    queueTooLarge: () =>
-      t('session.writeNotice.queueTooLarge', 'Too much text is waiting in the queue.'),
-    shrinkQueue: () =>
-      t(
-        'session.writeNotice.shrinkQueue',
-        'Delete a queued message, or wait for one to go through, then try again.'
-      ),
-    messageTooLarge: () =>
-      t('session.writeNotice.messageTooLarge', 'It is over the 256 KB limit for one message.'),
-    shortenMessage: () =>
-      t('session.writeNotice.shortenMessage', 'Shorten or split it, then send it again.'),
-    optionRejected: () =>
-      t('session.writeNotice.optionRejected', "The agent didn't accept this setting."),
-    goalsUnsupported: () =>
-      t('session.writeNotice.goalsUnsupported', "This agent doesn't support goals."),
-    agentRefused: () => t('session.writeNotice.agentRefused', 'The agent turned this down.'),
-    ownerUnproven: () =>
-      t(
-        'session.writeNotice.ownerUnproven',
-        'The previous agent in this chat may still be running.'
-      ),
-    reopenChat: () => t('session.writeNotice.reopenChat', 'Reopen the chat to check again.'),
-    terminalAgentHoldsChat: () =>
-      t(
-        'session.writeNotice.terminalAgentHoldsChat',
-        'This chat is still open in a terminal agent.'
-      ),
-    quitTerminalAgent: () =>
-      t('session.writeNotice.quitTerminalAgent', 'Quit that agent to continue the chat here.'),
-    hostReconciling: () =>
-      t(
-        'session.writeNotice.hostReconciling',
-        'Mio is still checking on this chat after restarting.'
-      ),
-    waitMoment: () => t('session.writeNotice.waitMoment', 'Wait a moment.'),
-    recordUnreadable: () =>
-      t('session.writeNotice.recordUnreadable', "Mio couldn't read this chat's saved state."),
-    mailOwnerUnconfirmed: () =>
-      t(
-        'session.writeNotice.mailOwnerUnconfirmed',
-        "Mio couldn't confirm this message is still meant for this chat."
-      ),
-    chatNotFound: () => t('session.writeNotice.chatNotFound', "Mio can't find this chat."),
-    startNewChat: () => t('session.writeNotice.startNewChat', 'Start a new chat to continue.'),
-    tryAgain: () => t('session.writeNotice.tryAgain', 'Try again.')
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: every key above is assigned before return.
+  const sentences = {} as Record<AgentSessionWriteNoticeSentence, () => string>
+  for (const sentence of WRITE_NOTICE_SENTENCE_KEYS) {
+    sentences[sentence] = () => t(`session.writeNotice.${sentence}`, '')
   }
+  return sentences
 }
 
 /** `hostUpdate`: the chat's computer's shared update line, from a caller that can name it. */
