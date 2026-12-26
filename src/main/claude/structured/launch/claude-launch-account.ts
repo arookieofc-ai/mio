@@ -13,19 +13,13 @@ import { resolveStructuredClaudeAccountHomePath } from '../../../runtime/agent-s
 import { CLAUDE_PROFILE_POINTER_ENV } from '../../../../shared/agent-accounts/claude/claude-profile-routing'
 import { MIOD_WSL_HOST_ENV } from '../../../../shared/remote-runtime/serve-supervisor/miod-server-launch-env'
 import { isWslGuestProcessAsync } from '../../../wsl/filesystem/wsl-guest-windows-drive-path'
-import { isAbsolute } from 'node:path'
 import { readEnvironmentVariable } from '../../../../shared/shell/launch/environment-overlay'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
-import {
-  claudeStateFileAsync,
-  readClaudeFolderLoginAsync
-} from '../../../claude-accounts/sign-in/claude-account-folder'
 import { readUserClaudeConfigDirAsSet } from '../../../claude-accounts/profiles/claude-profile-paths'
 import {
   claudeProfileMissing,
   claudeProfileSetupFailed
 } from '../../../claude-accounts/profiles/routing/claude-profile-launch-errors'
-import { isClaudeFolderLoginForAccount } from '../../../claude-accounts/selection/claude-folder-login-identity'
 import {
   validAccountId,
   type TargetAccount
@@ -108,43 +102,19 @@ export async function claudeLaunchAccountHome(
   return followDesktopSelection ? defaultClaudeConfigDir(env) : recordHome
 }
 
-/** Which saved account a named start may use: the managed folder's login, or System default
- *  when the login only lives in the user's own config dir. */
-async function claudeTargetId(
-  router: ClaudeProfileRouter,
-  accountId: string | null,
-  configDir: string | null
-): Promise<string | null> {
+/** Which saved account a named start uses: its managed folder, or System default when covered by it. */
+function claudeTargetId(router: ClaudeProfileRouter, accountId: string | null): string | null {
   if (accountId === null) {
     return null
   }
-  const requireSaved = () => {
-    const saved = router.savedAccount(accountId)
-    if (!saved || saved.managedAuthRuntime === 'wsl') {
-      throw claudeProfileMissing()
-    }
-    return saved
-  }
-  requireSaved()
-  const read = async (dir: string | null) => {
-    const observe = async () =>
-      readClaudeFolderLoginAsync(await claudeStateFileAsync(dir ?? undefined, router.userHome))
-    // A replaced file can finish an older read. Recheck its revision through the login cache.
-    return (await observe()) && observe()
-  }
-  const managed = await read(router.accountHome(accountId))
-  if (!managed && configDir && !isAbsolute(configDir)) {
+  const saved = router.savedAccount(accountId)
+  if (!saved || saved.managedAuthRuntime === 'wsl') {
     throw claudeProfileMissing()
   }
-  const login = managed ?? (await read(configDir))
-  if (!login || !isClaudeFolderLoginForAccount(router.savedAccounts(), requireSaved(), login)) {
-    throw claudeProfileMissing()
-  }
-  return managed ? accountId : null
+  return router.coveredBySystemDefault(accountId) ? null : accountId
 }
 
-/** Recheck a prepared recipe against the live router and the account's own folder login. Never
- *  selects, prepares or edits an account; a mismatch ends the start before it spawns. */
+/** Recheck a prepared recipe against the live router without fencing user auth or login metadata. */
 export async function checkClaudeTarget(
   target: TargetAccount,
   router: ClaudeProfileRouter | undefined,
@@ -154,7 +124,7 @@ export async function checkClaudeTarget(
     throw launchAccountFencedError()
   }
   const configDir = recipe.route === 'system' ? recipe.configDir : null
-  const accountId = await claudeTargetId(router, target.accountId, configDir)
+  const accountId = claudeTargetId(router, target.accountId)
   if (!target.current() || router !== getClaudeProfileRouter()) {
     throw launchAccountFencedError()
   }
@@ -169,7 +139,7 @@ export async function checkClaudeTarget(
   }
 }
 
-/** Resolve and prove a named start's account before anything is prepared or spawned. */
+/** Resolve and prepare a named start's account directory before spawning. */
 export async function prepareClaudeTarget(
   router: ClaudeProfileRouter | undefined,
   basis: Pick<StructuredAgentLaunchBasis, 'record' | 'targetAccount' | 'accountFence'>,
@@ -197,7 +167,7 @@ export async function prepareClaudeTarget(
     readUserClaudeConfigDirAsSet(sources.inheritedEnv) ||
     router.userConfigDir() ||
     null
-  const accountId = await claudeTargetId(router, target.accountId, configDir)
+  const accountId = claudeTargetId(router, target.accountId)
   if (!target.current() || router !== getClaudeProfileRouter()) {
     throw launchAccountFencedError()
   }

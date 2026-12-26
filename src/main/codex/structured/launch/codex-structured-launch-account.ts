@@ -15,25 +15,9 @@ import type {
 } from '../session-lifecycle/codex-structured-session-state'
 import type { StructuredAgentSessionRuntimeDeps } from '../../../runtime/agent-session/installation/structured-agent-session-runtime-contract'
 import type { StructuredAgentLaunchBasis } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
-import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
 import { moveCodexThreadIntoAccountHome } from '../../history/resume/codex-thread-account-move'
 import { assertCodexReplayAccount } from './codex-replay-account'
 import { CODEX_STRUCTURED_AGENT } from './codex-structured-agent-definition'
-import { resolveProviderChildEnv } from '../../../provider-process/provider-process-launch'
-
-function hasSelectedCodexHome(launch: CodexStructuredLaunch): boolean {
-  const env = resolveProviderChildEnv(launch, {})
-  if (!launch.codexHome || env.CODEX_HOME !== launch.codexHome) {
-    return false
-  }
-  // A second spelling can shadow the verified home in a Windows child.
-  return (
-    process.platform !== 'win32' ||
-    Object.entries(env).every(
-      ([key, value]) => key.toUpperCase() !== 'CODEX_HOME' || value === launch.codexHome
-    )
-  )
-}
 
 export async function resolveCodexAcquisitionLaunch(
   deps: Pick<CodexStructuredSessionAdapterDeps, 'resolveLaunch'>,
@@ -52,7 +36,7 @@ export async function resolveCodexAcquisitionLaunch(
       await assertCodexReplayAccount(input.accountFence, launch.codexHome, launch.cwd)
     }
     if (targetAccount) {
-      if (!launch.verifyAccount || launch.remoteAgent || !hasSelectedCodexHome(launch)) {
+      if (!launch.verifyAccount || launch.remoteAgent || !launch.codexHome) {
         throw launchAccountFencedError()
       }
       await launch.verifyAccount(launch.codexHome)
@@ -124,8 +108,7 @@ export async function prepareCodexChatAccount(
       !check ||
       accountHome.variable !== CODEX_STRUCTURED_AGENT.accountHomeVariable ||
       !path ||
-      path !== accountHome.path ||
-      (targetAccount.accountId === null && path !== getSystemCodexHomePath())
+      path !== accountHome.path
     ) {
       throw launchAccountFencedError()
     }

@@ -6,6 +6,7 @@ import { getDefaultSettings } from '../../../../shared/mio-profiles/constants'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { CodexManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
 import type * as CodexHomePathsModule from '../../../codex/configuration/homes/codex-home-paths'
+import { ManagedCodexHomeTemporarilyUnavailableError } from '../../managed-homes/host-codex-managed-home-ownership'
 import { prepareNamedCodexLaunchHome } from './named-codex-launch-home'
 import { prepareCodexChatAccount } from '../../../codex/structured/launch/codex-structured-launch-account'
 import { replaceCodexAuth } from '../../../codex/structured/launch/codex-auth-epoch'
@@ -144,8 +145,13 @@ function target(accountId: string | null) {
 }
 
 describe('named Codex launch home', () => {
-  it('invalidates a prepared chat launch even if a replacement restored the same login', async () => {
-    const { accountA, accountB } = fixture
+  it('keeps a prepared chat launch valid across auth rotation and custom provider config', async () => {
+    const { accountA, accountB, systemHome } = fixture
+    writeFileSync(join(systemHome, 'config.toml'), 'model_provider = "magpie"\n')
+    writeFileSync(
+      join(accountA.managedHomePath, 'config.toml'),
+      'model_provider = "magpie"\ncli_auth_credentials_store = "auto"\n'
+    )
     const record = agentSessionRecordFixture()
     record.provider = 'codex'
     record.accountHome = { variable: 'CODEX_HOME', path: accountB.managedHomePath }
@@ -154,7 +160,7 @@ describe('named Codex launch home', () => {
       async (_record, _directory, named) => {
         const path = await prepareNamedCodexLaunchHome(
           named!.targetAccount,
-          {},
+          { CODEX_HOME: '/custom/codex', CODEX_ACCESS_TOKEN: 'external-token' },
           { deferConfigSync: () => {}, onVerified: named!.onVerified },
           fixture.deps
         )
@@ -172,9 +178,7 @@ describe('named Codex launch home', () => {
       const file = join(accountA.managedHomePath, 'auth.json')
       writeFileSync(file, fixture.read(file))
     })
-    await expect(launch.verifyAccount!(accountA.managedHomePath)).rejects.toMatchObject({
-      reason: 'accountSwitchInProgress'
-    })
+    await expect(launch.verifyAccount!(accountA.managedHomePath)).resolves.toBeUndefined()
   })
 
   it('prepares only the requested managed home and leaves selection and system auth untouched', async () => {
@@ -196,25 +200,19 @@ describe('named Codex launch home', () => {
     )
   })
 
-  it('refuses when the requested login changed underneath preparation', async () => {
+  it('allows API-key or missing auth.json in a managed home without fencing launch', async () => {
     const { accountA } = fixture
-    await expect(
-      prepareNamedCodexLaunchHome(
-        target('account-a'),
-        {},
-        {
-          deferConfigSync: () => {},
-          assertHome: async () => {
-            writeFileSync(
-              join(accountA.managedHomePath, 'auth.json'),
-              createAuth('account-b@synthetic.test', 'account-b')
-            )
-          }
-        },
-        fixture.deps
-      )
-    ).rejects.toMatchObject({ reason: 'accountSwitchInProgress' })
-    expect(fixture.getSettings().activeCodexManagedAccountId).toBe('account-b')
+    writeFileSync(
+      join(accountA.managedHomePath, 'auth.json'),
+      JSON.stringify({ auth_mode: 'apikey', OPENAI_API_KEY: 'sk-test' })
+    )
+    const result = await prepareNamedCodexLaunchHome(
+      target('account-a'),
+      {},
+      { deferConfigSync: () => {} },
+      fixture.deps
+    )
+    expect(result).toBe(accountA.managedHomePath)
   })
 
   it('refuses a foreign ownership marker without falling back to system default', async () => {
@@ -230,13 +228,18 @@ describe('named Codex launch home', () => {
           resolve: async () => ({ kind: 'untrusted' as const })
         }
       )
-    ).rejects.toMatchObject({ reason: 'accountSwitchInProgress' })
+    ).rejects.toBeInstanceOf(ManagedCodexHomeTemporarilyUnavailableError)
   })
 
   it('prepares system default as null without writing live settings', async () => {
     const { systemHome } = fixture
     const configBefore = fixture.read(join(systemHome, 'config.toml'))
-    const result = await prepareNamedCodexLaunchHome(target(null), {}, {}, fixture.deps)
+    const result = await prepareNamedCodexLaunchHome(
+      target(null),
+      { CODEX_HOME: '/custom/codex' },
+      {},
+      fixture.deps
+    )
     expect(result).toBeNull()
     expect(fixture.read(join(systemHome, 'config.toml'))).toBe(configBefore)
   })

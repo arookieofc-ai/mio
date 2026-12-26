@@ -148,7 +148,6 @@ export function codexConnectionOpener(
           codexReplayGeneration(account)
         ]),
         beforeSpawn: async () => {
-          await assertCodexReplayAccount(account, home, connectionLaunch.cwd)
           await check()
         }
       }

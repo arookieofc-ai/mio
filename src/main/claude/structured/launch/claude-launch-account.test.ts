@@ -17,7 +17,7 @@ import {
 } from './claude-launch-account'
 import { claudeLaunchResumesTranscript } from './claude-structured-launch-home'
 
-it('refuses a prepared Claude home after its login switches organizations', async () => {
+it('allows a prepared Claude home even when .claude.json login metadata changes', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mio-claude-target-'))
   const previous = getClaudeProfileRouter()
   try {
@@ -61,7 +61,7 @@ it('refuses a prepared Claude home after its login switches organizations', asyn
     await login('org-a')
     await expect(verify()).resolves.toBeUndefined()
     await login('org-b')
-    await expect(verify()).rejects.toMatchObject({ reason: 'claudeAccountFolderMissing' })
+    await expect(verify()).resolves.toBeUndefined()
   } finally {
     installClaudeProfileRouter(previous)
     await rm(root, { recursive: true, force: true })

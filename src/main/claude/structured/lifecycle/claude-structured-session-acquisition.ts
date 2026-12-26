@@ -23,10 +23,7 @@ import * as startupExit from '../startup/claude-structured-session-startup-exit'
 import { readClaudeTranscriptEntryUuid } from '../../transcripts/claude-transcript-entry-uuid'
 import { claudeTurnResumePointWriter } from '../turns/claude-structured-resume-point'
 import { withAgentSessionCreatePhase } from '../../../observability/agent-session-instrumentation'
-import {
-  resolveClaudeAcquisitionLaunch,
-  verifyClaudeTargetAuth
-} from '../launch/claude-structured-acquisition-launch'
+import { resolveClaudeAcquisitionLaunch } from '../launch/claude-structured-acquisition-launch'
 import * as journal from '../journal/claude-structured-session-journal-control'
 import { isRootClaudeFrame } from '../turns/claude-turn-opening'
 import * as outcome from '../startup/claude-structured-startup-outcome'
@@ -233,15 +230,11 @@ export async function acquireClaudeSession(
       throw childEnded ?? error
     })
     acquisitions.assertCurrent(sessionId, attempt)
-    if (input.targetAccount) {
-      await verifyClaudeTargetAuth(connection, initProof, deps.requestTimeoutMs)
-      acquisitions.assertCurrent(sessionId, attempt)
-      if (!input.targetAccount.current()) {
-        throw new AgentSessionAcquisitionRefusal(
-          'Claude account changed during startup',
-          'accountSwitchInProgress'
-        )
-      }
+    if (input.targetAccount && !input.targetAccount.current()) {
+      throw new AgentSessionAcquisitionRefusal(
+        'Claude account changed during startup',
+        'accountSwitchInProgress'
+      )
     }
     if (connection.closed) {
       throw (
