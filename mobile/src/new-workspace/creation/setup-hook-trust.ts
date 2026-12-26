@@ -1,3 +1,4 @@
+import { hostRepoId } from '../../tasks/repositories/twin-repo-ids'
 import type { PersistedTrustedMioHooks } from '../../../../src/shared/workspace-setup/mio-yaml-hook-types'
 import {
   isMioHookContentApproved,
@@ -24,7 +25,12 @@ export function usesVersionedMioHookTrust(
   repos: readonly { id: string }[] | null,
   repoId: string
 ): boolean {
-  return !repos || isMioHookRepoIdOnSeveralHosts(repos, repoId)
+  return !repos || isMioHookRepoIdOnSeveralHosts(asHostRepos(repos), hostRepoId(repoId))
+}
+
+/** Trust is the host's: an aliased twin still counts as one id on several hosts. */
+function asHostRepos<T extends { id: string }>(repos: readonly T[]): T[] {
+  return repos.map((repo) => ({ ...repo, id: hostRepoId(repo.id) }))
 }
 
 export function isMioHookTrusted(
@@ -34,9 +40,10 @@ export function isMioHookTrusted(
   kind: MioHookTrustKind,
   contentHash: string
 ): boolean {
+  const id = hostRepoId(repoId)
   return (
-    (repos !== null && isMioHookRepoTrusted(trust, repos, repoId)) ||
-    isMioHookContentApproved(trust, repoId, kind, contentHash)
+    (repos !== null && isMioHookRepoTrusted(trust, asHostRepos(repos), id)) ||
+    isMioHookContentApproved(trust, id, kind, contentHash)
   )
 }
 
@@ -45,7 +52,7 @@ export function wasMioHookPreviouslyApproved(
   repoId: string,
   kind: MioHookTrustKind
 ): boolean {
-  return Boolean(trust[repoId]?.[kind]?.contentHash)
+  return Boolean(trust[hostRepoId(repoId)]?.[kind]?.contentHash)
 }
 
 /** Setup may run unless skipped: explicitly, or by inheriting the project's run-by-default policy. */
@@ -77,7 +84,8 @@ export async function resolveCreateSetupApproval(args: {
   createSource: SetupHooksCreateSource
 }): Promise<{ approved: CreateSetupApproval } | { ask: MioHookTrustPrompt }> {
   const repoId = args.repo.id
-  if (isMioHookRepoTrusted(args.trust, args.repos, repoId)) {
+  const trustId = hostRepoId(repoId)
+  if (isMioHookRepoTrusted(args.trust, asHostRepos(args.repos), trustId)) {
     return { approved: {} }
   }
   // Older hosts ignore createSource and report the project checkout's setup.
@@ -96,7 +104,7 @@ export async function resolveCreateSetupApproval(args: {
         reply.setupConfig === undefined ? {} : { approvedSetupHash: EMPTY_MIO_HOOK_CONTENT_HASH }
     }
   }
-  if (isMioHookContentApproved(args.trust, repoId, 'setup', setupTrust.contentHash)) {
+  if (isMioHookContentApproved(args.trust, trustId, 'setup', setupTrust.contentHash)) {
     return { approved: { approvedSetupHash: setupTrust.contentHash } }
   }
   return {
@@ -136,10 +144,12 @@ type HookTrustApproval = {
 export async function persistMioHookTrustApproval(
   args: HookTrustApproval & { kind: MioHookTrustKind }
 ): Promise<PersistedTrustedMioHooks> {
-  const confirmed = usesVersionedMioHookTrust(args.repos, args.repoId)
-    ? withMioHookScriptConfirmed(args.trust, args.repoId, args.kind, args.contentHash)
+  const repoId = hostRepoId(args.repoId)
+  const versionOnly = usesVersionedMioHookTrust(args.repos, repoId)
+  const confirmed = versionOnly
+    ? withMioHookScriptConfirmed(args.trust, repoId, args.kind, args.contentHash)
     : args.trust
-  const next = args.alwaysTrust ? withMioHookRepoAlwaysTrusted(confirmed, args.repoId) : confirmed
+  const next = args.alwaysTrust ? withMioHookRepoAlwaysTrusted(confirmed, repoId) : confirmed
   if (next !== args.trust) {
     taskUiStateWrite.interpret(
       await taskUiStateWrite.request(args.client, { trustedMioHooks: next })
