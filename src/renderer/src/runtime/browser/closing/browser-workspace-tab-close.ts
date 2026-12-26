@@ -1,5 +1,6 @@
 import type { AppState } from '@/store/types'
 import { clearBrowserAddressBarEditSession } from '@/components/browser-pane/assemble-chrome/address-bar/browser-address-bar-edit-session'
+import { clearBrowserFindQuery } from '@/lib/browser/navigation/browser-find-session'
 import { clearBrowserPageDeferredNavigation } from '@/components/browser-pane/navigate/browser-page-deferred-navigation'
 import { clearRemoteBrowserPendingInitialOpen } from '@/components/browser-pane/stream-remote/remote-browser-initial-open'
 import { destroyWorkspaceWebviews } from '@/store/slices/browser/cleanup/browser-webview-cleanup'
@@ -47,6 +48,7 @@ export function closeBrowserWorkspaceTabOnHosts({
   // Every user close releases parked half-typed/submitted URLs. Staged rollback and shutdownWorktreeBrowsers bypass this funnel and rely on registry microtask/TTL/unique-ID bounds.
   for (const page of state.browserPagesByWorkspace[workspaceId] ?? []) {
     clearBrowserAddressBarEditSession(page.id)
+    clearBrowserFindQuery(page.id)
     clearBrowserPageDeferredNavigation(page.id)
     clearRemoteBrowserPendingInitialOpen(page.id)
   }
