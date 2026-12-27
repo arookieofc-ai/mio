@@ -8,6 +8,12 @@ import type { SlotException, SlotSignal } from './worktree-card-slot-signal'
 import type { SlotTarget } from './worktree-card-slot-targets'
 import { SlotJumpTrigger } from './worktree-card-slot-jump'
 import { TextTooltip } from '@/components/ui/tooltip'
+import type { WorktreeCardPrDisplay } from '../review/worktree-card-pr-display'
+import {
+  getReviewLabel,
+  isReviewReadyForReview,
+  ReviewIcon
+} from '../review/worktree-review-presentation'
 
 function formatSlotTime(at: number | null, now: number): string {
   return at === null ? '' : formatShortTimeAgo(at, now)
@@ -107,6 +113,31 @@ export function WorktreeCardStatusPill({ signal }: { signal: PillSignal }): Reac
                 count: signal.count
               })
             : t('sidebar.cardSlot.needsYou', 'Needs you')}
+      </span>
+    </TextTooltip>
+  )
+}
+
+export function WorktreeCardReviewPill({
+  review
+}: {
+  review: WorktreeCardPrDisplay
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  if (!isReviewReadyForReview(review)) {
+    return null
+  }
+  const label = t('workspace.reviewStatus.checksPassing', '{{review}} checks: Passing', {
+    review: getReviewLabel(review)
+  })
+  return (
+    <TextTooltip text={label}>
+      <span
+        data-worktree-card-slot="review"
+        className="inline-flex h-4 shrink-0 items-center gap-1 whitespace-nowrap rounded-[5px] bg-status-success-background px-1.5 text-3xs leading-none font-semibold text-status-success"
+      >
+        <ReviewIcon review={review} className="size-2.5" variant="generic" />
+        {label}
       </span>
     </TextTooltip>
   )

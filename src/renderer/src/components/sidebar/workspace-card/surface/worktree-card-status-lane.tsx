@@ -2,11 +2,12 @@ import { useHasSleepingMail } from '@/attention/sleeping-mail-worktrees'
 import React from 'react'
 
 import { cn } from '@/lib/class-names'
-import { useWslHostOffForRepo } from '../review/use-wsl-host-off-review'
 import { WorktreeCardStatusSlot } from './WorktreeCardStatusSlot'
 import type { WorktreeCardController } from '../controller/use-worktree-card-controller'
 import {
   useWorktreeCardLineageLaneStatus,
+  useWorktreeCardPrimaryAttention,
+  useWorktreeCardReviewStale,
   useWorktreeCardRolledUpUnread
 } from './worktree-card-title-status'
 
@@ -19,10 +20,11 @@ export function WorktreeCardStatusLane({
   showUnreadAction: boolean
 }): React.JSX.Element {
   const sleepingMail = useHasSleepingMail(card.worktree.id)
-  const reviewStale = useWslHostOffForRepo(card.repo)
+  const reviewStale = useWorktreeCardReviewStale()
   // The dot also speaks for its agents and collapsed child workspaces.
   const rolledUpUnread = useWorktreeCardRolledUpUnread()
   const lineageStatus = useWorktreeCardLineageLaneStatus()
+  const primaryAttention = useWorktreeCardPrimaryAttention()
   return (
     <div
       className={cn(
@@ -44,6 +46,7 @@ export function WorktreeCardStatusLane({
         prDisplay={card.statusLaneReview}
         reviewChecks={card.reviewChecks.total > 0 ? card.reviewChecks : undefined}
         newCardStyle={card.newCardStyle}
+        suppressStatus={primaryAttention !== null}
         hasBranchIdentity={Boolean(card.branchIdentityDisplay)}
         reviewStale={reviewStale}
       />
