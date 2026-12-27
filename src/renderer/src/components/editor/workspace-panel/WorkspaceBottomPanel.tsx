@@ -53,7 +53,7 @@ export default function WorkspaceBottomPanel({
         <Button
           key={id}
           size={toolsDock ? 'icon-sm' : 'xs'}
-          variant={expanded ? 'secondary' : 'ghost-muted'}
+          variant={expanded ? 'outline' : 'ghost-muted'}
           aria-label={label}
           aria-expanded={expanded}
           aria-controls={expanded ? regionId : undefined}
