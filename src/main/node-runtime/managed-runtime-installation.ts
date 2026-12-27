@@ -84,7 +84,9 @@ export class ManagedRuntimeInstallation {
         this.state.set(this.state.get().value)
       }
     })
-    this.mutation = this.reclaim()
+    this.mutation = this.reclaim().catch((error: unknown) => {
+      console.warn(`[managed-runtime] ${this.agent} releases not reclaimed at launch:`, error)
+    })
   }
 
   /** Reread disk/PATH on fresh reads or phase changes, without a release lookup. */

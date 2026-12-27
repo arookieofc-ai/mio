@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HostDirectory } from './host-directory-read'
+import { areHostBrowsePathsEqual } from './host-browse-paths'
 import {
   hostChildPath,
   hostFolderName,
@@ -44,5 +45,16 @@ describe('host folder paths', () => {
     // A POSIX name may hold a backslash; a Windows path splits on it.
     expect(hostFolderName(dir('/home/k/a\\b', 'posix'))).toBe('a\\b')
     expect(hostFolderName(dir('C:\\Users\\k\\repos', 'win32'))).toBe('repos')
+  })
+
+  it('keeps UNC share roots and separator flavor while joining and walking up', () => {
+    expect(hostChildPath(dir('\\\\server\\share', 'win32'), 'repos')).toBe(
+      '\\\\server\\share\\repos'
+    )
+    expect(hostParentPath(dir('\\\\server\\share\\repos', 'win32'))).toBe('\\\\server\\share\\')
+    expect(hostChildPath(dir('//server/share', 'win32'), 'repos')).toBe('//server/share/repos')
+    expect(hostParentPath(dir('//server/share/repos', 'win32'))).toBe('//server/share/')
+    expect(hostParentPath(dir('\\\\server\\share', 'win32'))).toBeNull()
+    expect(areHostBrowsePathsEqual('\\\\server\\share', '//SERVER/share/', 'win32')).toBe(true)
   })
 })

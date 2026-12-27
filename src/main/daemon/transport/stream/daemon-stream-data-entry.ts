@@ -10,6 +10,7 @@ import {
 } from './daemon-stream-entry-accounting'
 
 const BULK_WRITE_SLICE_CHARS = 64 * 1024
+const MAX_COALESCED_DATA_CHUNKS = 64
 
 export type DaemonStreamEnqueueOptions = {
   flushImmediately?: boolean
@@ -33,11 +34,24 @@ export function appendDaemonStreamData(
     !last.transformed &&
     options.transformed !== true
   ) {
-    last.data += data
-    const rawLengthBefore = last.sequenceChars ?? last.data.length - data.length
+    const previousLength = daemonStreamEntryDataLength(last)
+    const combinedLength = previousLength + data.length
+    const rawLengthBefore = last.sequenceChars ?? previousLength
     const combinedRawLength = rawLengthBefore + (options.rawLength ?? data.length)
-    last.sequenceChars = combinedRawLength === last.data.length ? undefined : combinedRawLength
+    last.sequenceChars = combinedRawLength === combinedLength ? undefined : combinedRawLength
     last.seq = options.seq
+    if (last.dataChunks) {
+      last.dataChunks.push(data)
+      last.dataLength = combinedLength
+      if (last.dataChunks.length >= MAX_COALESCED_DATA_CHUNKS) {
+        materializeDaemonStreamEntryData(last)
+      }
+    } else if (last.data.length === 0) {
+      last.data = data
+    } else if (data.length > 0) {
+      last.dataChunks = [last.data, data]
+      last.dataLength = combinedLength
+    }
   } else {
     const entry: StreamQueueEntry = { sessionId, data }
     if (options.rawLength !== undefined && options.rawLength !== data.length) {
@@ -61,22 +75,23 @@ export function takeDaemonStreamDataSlice(
   batch: PendingStreamDataBatch,
   entry: StreamQueueEntry
 ): { data: string; sequenceChars: number; complete: boolean } {
+  const entryData = materializeDaemonStreamEntryData(entry)
   const end =
-    entry.transformed || entry.data.length <= BULK_WRITE_SLICE_CHARS
-      ? entry.data.length
-      : clampToSafeBulkWriteSplitIndex(entry.data, BULK_WRITE_SLICE_CHARS)
-  const data = entry.data.slice(0, end)
-  const entrySequenceChars = entry.sequenceChars ?? entry.data.length
+    entry.transformed || entryData.length <= BULK_WRITE_SLICE_CHARS
+      ? entryData.length
+      : clampToSafeBulkWriteSplitIndex(entryData, BULK_WRITE_SLICE_CHARS)
+  const data = entryData.slice(0, end)
+  const entrySequenceChars = entry.sequenceChars ?? entryData.length
   const sequenceChars = entry.transformed
     ? entrySequenceChars
     : entrySequenceChars === 0
       ? 0
       : data.length
-  const complete = end >= entry.data.length
+  const complete = end >= entryData.length
   if (complete) {
     releaseDaemonStreamEntry(batch, entry)
   } else {
-    entry.data = entry.data.slice(end)
+    entry.data = entryData.slice(end)
     const remainingSequenceChars = entrySequenceChars - sequenceChars
     entry.sequenceChars =
       remainingSequenceChars === entry.data.length ? undefined : remainingSequenceChars
@@ -130,7 +145,7 @@ function takeDaemonStreamSession(
 ): StreamQueueEntry[] {
   const flushed = removeSessionEntries(batch, sessionId)
   for (const entry of flushed) {
-    batch.queuedChars -= entry.data.length
+    batch.queuedChars -= daemonStreamEntryDataLength(entry)
   }
   batch.queuedCharsBySession.delete(sessionId)
   batch.queuedMetadataBytesBySession.delete(sessionId)
@@ -140,6 +155,19 @@ function takeDaemonStreamSession(
     batch.timer = null
   }
   return flushed
+}
+
+export function daemonStreamEntryDataLength(entry: StreamQueueEntry): number {
+  return entry.dataLength ?? entry.data.length
+}
+
+export function materializeDaemonStreamEntryData(entry: StreamQueueEntry): string {
+  if (entry.dataChunks) {
+    entry.data = entry.dataChunks.join('')
+    entry.dataChunks = undefined
+    entry.dataLength = undefined
+  }
+  return entry.data
 }
 
 export function flushDaemonStreamSession(
@@ -157,9 +185,9 @@ export function flushDaemonStreamSession(
       frames.data(
         { write },
         entry.sessionId,
-        entry.data,
+        materializeDaemonStreamEntryData(entry),
         maxLineBytes,
-        entry.sequenceChars ?? entry.data.length,
+        entry.sequenceChars ?? daemonStreamEntryDataLength(entry),
         entry.seq,
         entry.transformed
       )
