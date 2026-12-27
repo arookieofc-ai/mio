@@ -156,12 +156,10 @@ export function useNativeChatClipboardImagePaste({
             ? composer.resolvePendingImageAttachment
             : resolvePendingImageAttachment
           if (
-            settle(
-              pendingId,
-              saved.tempPath,
-              null,
-              editInPlace ? undefined : { insertReferences: null }
-            )
+            settle(pendingId, saved.tempPath, null, {
+              staged,
+              ...(editInPlace ? {} : { insertReferences: null })
+            })
           ) {
             pendingClipboardImages.delete(pendingId)
             if (staged) {

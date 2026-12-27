@@ -13,7 +13,7 @@ import {
 } from '../../drafts/native-chat-draft-views'
 import { subscribeToNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
 
-import { closeHistory } from '@tiptap/pm/history'
+import { closeHistory, isHistoryTransaction } from '@tiptap/pm/history'
 import { Slice } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -178,7 +178,8 @@ function NativePromptEditor({
           scopeKey,
           promptText(current.state.doc),
           withSideChatPillsAsText(current.getJSON()),
-          pastedTextFiles
+          pastedTextFiles,
+          isHistoryTransaction(transaction)
         )
       }
     },
@@ -383,10 +384,13 @@ function NativePromptEditor({
               )
               editor.view.dispatch(closeHistory(editor.state.tr))
             },
-            insertFileReferences: (paths) => {
+            insertFileReferences: (paths, staged) => {
               editor.commands.insertContentAt(
                 editor.state.selection.from,
-                paths.flatMap((path) => [fileReferenceContent(path), { type: 'text', text: ' ' }])
+                paths.flatMap((path) => [
+                  fileReferenceContent(path, staged),
+                  { type: 'text', text: ' ' }
+                ])
               )
             }
           }

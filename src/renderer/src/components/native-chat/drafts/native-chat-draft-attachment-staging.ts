@@ -1,7 +1,15 @@
-import { formatNativeChatFileReference } from '../../../../../shared/native-chat/input/composer/agent-image-paste'
+/* eslint-disable max-lines -- staged attachment ownership and editor history must share one lifecycle. */
+
+import {
+  formatNativeChatFileReference,
+  quoteNativeChatFileReference
+} from '../../../../../shared/native-chat/input/composer/agent-image-paste'
 import { nativeChatTextAttachmentParts } from '../../../../../shared/native-chat/attachments/native-chat-text-attachment-references'
 import type { NativeChatComposerDraft } from './native-chat-composer-draft-storage'
-import { releaseBrowserAttachmentFiles } from '@/lib/files/drop/browser-attachment-files'
+import {
+  isBrowserAttachmentFileToken,
+  releaseBrowserAttachmentFiles
+} from '@/lib/files/drop/browser-attachment-files'
 import { syncStagedScopePaths } from './native-chat-staged-scope'
 
 export {
@@ -18,6 +26,8 @@ export type NativeChatStagedInput = {
 type StagedFiles = {
   paths: Set<string>
   draftPaths: Set<string>
+  /** Files a draft edit removed, for the editor's undo to bring back. */
+  removedPaths: Set<string>
   heldInputs: Set<Set<string>>
   leases: Set<Set<string>>
   draft?: NativeChatComposerDraft
@@ -51,6 +61,30 @@ function inputPaths(files: StagedFiles, input: NativeChatStagedInput): string[] 
   )
 }
 
+function rewriteUploadedStagedInput<T extends NativeChatStagedInput>(
+  input: T,
+  uploaded: Map<string, string>
+): T {
+  return {
+    ...input,
+    text: nativeChatTextAttachmentParts(input.text, true, (path) => uploaded.has(path))
+      .map((part, index, parts) => {
+        if (!part.path) {
+          return part.text
+        }
+        const format = /^\S/.test(parts[index + 1]?.text ?? '')
+          ? quoteNativeChatFileReference
+          : formatNativeChatFileReference
+        return format(uploaded.get(part.path)!)
+      })
+      .join(''),
+    attachments: input.attachments?.map((image) => ({
+      ...image,
+      path: uploaded.get(image.path) ?? image.path
+    }))
+  }
+}
+
 export function hasNativeChatStagedFiles(scope: string): boolean {
   return (staged.get(scope)?.paths.size ?? 0) > 0
 }
@@ -61,6 +95,7 @@ export function stageNativeChatDraftFile(scope: string, path: string): void {
     files = {
       paths: new Set(),
       draftPaths: new Set(),
+      removedPaths: new Set(),
       heldInputs: new Set(),
       leases: new Set(),
       textReferences: new Set(),
@@ -101,16 +136,21 @@ export function moveNativeChatStagedFiles(from: string, to: string): void {
   files.draft = undefined
 }
 
-function pruneFiles(files: StagedFiles): void {
+function pruneFiles(files: StagedFiles, removedByEdit = false): void {
   const retained = new Set([
     ...files.draftPaths,
     ...[...files.heldInputs].flatMap((held) => [...held]),
     ...[...files.leases].flatMap((lease) => [...lease])
   ])
-  releaseFiles(
-    files,
-    [...files.paths].filter((path) => !retained.has(path))
-  )
+  const released = [...files.paths].filter((path) => !retained.has(path))
+  if (removedByEdit) {
+    released.forEach((path) => {
+      if (!isBrowserAttachmentFileToken(path)) {
+        files.removedPaths.add(path)
+      }
+    })
+  }
+  releaseFiles(files, released)
 }
 
 /** Draft edits release removed files; accepted sends keep their own leases until settlement. */
@@ -151,7 +191,32 @@ export function reconcileNativeChatStagedDraft(
       return files.textReferences.has(path)
     })
   )
-  pruneFiles(files)
+  files.textReferences.forEach((path) => files.removedPaths.delete(path))
+  pruneFiles(files, true)
+}
+
+/** Track files whose references the editor's undo or redo brought back. */
+export function restoreUndoneNativeChatStagedFiles(
+  scope: string,
+  draft: Pick<NativeChatComposerDraft, 'text' | 'pastedTextFiles'>
+): void {
+  const removed = staged.get(scope)?.removedPaths
+  if (!removed?.size) {
+    return
+  }
+  const pasted = Object.values(draft.pastedTextFiles ?? {})
+  const references = nativeChatTextAttachmentParts(draft.text, true, (path) =>
+    removed.has(path)
+  ).flatMap(({ path }) => (path ? [path] : []))
+  for (const path of [...pasted, ...references]) {
+    if (path && removed.delete(path)) {
+      stageNativeChatDraftFile(scope, path)
+    }
+  }
+}
+
+export function forgetRemovedNativeChatStagedFiles(scope: string): void {
+  staged.get(scope)?.removedPaths.clear()
 }
 
 /** `keepEarlier` adds a held message behind the ones already held, instead of replacing them. */
@@ -178,7 +243,7 @@ function releaseFiles(files: StagedFiles, paths: string[]): void {
     files.textReferences.delete(path)
     files.uploads.forEach((uploads) => uploads.delete(path))
   }
-  if (!files.paths.size) {
+  if (!files.paths.size && !files.removedPaths.size) {
     for (const [scope, held] of staged) {
       if (held === files || currentFiles(held) === files) {
         staged.delete(scope)
@@ -192,7 +257,9 @@ function releaseFiles(files: StagedFiles, paths: string[]): void {
 export function releaseNativeChatStagedFiles(scope: string): void {
   const files = staged.get(scope)
   if (files) {
+    files.removedPaths.clear()
     releaseFiles(files, [...files.paths])
+    staged.delete(scope)
   }
 }
 
@@ -206,7 +273,11 @@ export function captureNativeChatStagedInput(scope: string, input?: NativeChatSt
   // Two held messages naming the same files each take their own set; a retry re-adopts its leased one.
   const lease = matching.find((held) => !files?.leases.has(held)) ?? matching[0] ?? new Set(paths)
   files?.leases.add(lease)
+  /** For an agent on this machine, which reads the files where they are. */
+  const localInput = <T extends NativeChatStagedInput>(input: T): T =>
+    paths.length ? rewriteUploadedStagedInput(input, new Map(paths.map((p) => [p, p]))) : input
   return {
+    localInput,
     release: (input?: NativeChatStagedInput): void => {
       if (files) {
         const owner = currentFiles(files)
@@ -224,7 +295,7 @@ export function captureNativeChatStagedInput(scope: string, input?: NativeChatSt
       session: { sessionId: string; runtimeEnvironmentId: string | null }
     ): Promise<T> => {
       if (!files || !session.runtimeEnvironmentId) {
-        return input
+        return localInput(input)
       }
       const paths = inputPaths(currentFiles(files), input)
       if (!paths.length) {
@@ -275,19 +346,7 @@ export function captureNativeChatStagedInput(scope: string, input?: NativeChatSt
       const uploaded = new Map(
         await Promise.all(paths.map(async (path) => [path, await uploads.get(path)!] as const))
       )
-      const text = nativeChatTextAttachmentParts(input.text, true, (path) => uploaded.has(path))
-        .map((part) =>
-          part.path ? formatNativeChatFileReference(uploaded.get(part.path)!) : part.text
-        )
-        .join('')
-      return {
-        ...input,
-        text,
-        attachments: input.attachments?.map((image) => ({
-          ...image,
-          path: uploaded.get(image.path) ?? image.path
-        }))
-      }
+      return rewriteUploadedStagedInput(input, uploaded)
     }
   }
 }

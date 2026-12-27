@@ -2,7 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 
 import { useLatestLayoutRef } from '@/hooks/useLatestRef'
 import { translate } from '@/i18n/i18n'
 import { NATIVE_FILE_DROP_MAX_PATHS } from '../../../../../../shared/file-import/native-file-drop'
-import { formatNativeChatFileReference } from '../../../../../../shared/native-chat/input/composer/agent-image-paste'
+import {
+  formatNativeChatFileReference,
+  quoteNativeChatFileReference
+} from '../../../../../../shared/native-chat/input/composer/agent-image-paste'
 import type { NativeChatComposerInput } from '../../composer/editor/native-chat-composer-input'
 import { isAgentInlineImagePath } from '../../../../../../shared/native-chat/input/composer/agent-inline-image-types'
 import { nativeChatAttachmentOwnerChangedNotice } from './native-chat-attachment-notices'
@@ -75,16 +78,17 @@ export function useNativeChatResolvedPathAttachments({
   }, [disabled])
 
   const insertFileReferences = useCallback(
-    (paths: string[]) => {
+    (paths: string[], staged = false) => {
       if (paths.length === 0) {
         return
       }
       const input = textareaRef.current
       if (input?.insertFileReferences) {
-        input.insertFileReferences(paths)
+        input.insertFileReferences(paths, staged)
         return
       }
-      const insertion = `${paths.map(formatNativeChatFileReference).join(' ')} `
+      const format = staged ? quoteNativeChatFileReference : formatNativeChatFileReference
+      const insertion = `${paths.map(format).join(' ')} `
       const caretAtInsert = input?.selectionStart ?? caret
       setDraft((prev) => {
         const before = prev.slice(0, caretAtInsert)
@@ -138,6 +142,7 @@ export function useNativeChatResolvedPathAttachments({
           paths.some(({ targetOwnerIsCurrent }) => !targetOwnerIsCurrent) &&
           attachmentTargetBlocked(false)
         const filePaths: string[] = []
+        let staged = false
         let attached = false
         for (const batch of current) {
           const attachable = batch.paths.filter(({ targetOwnerIsCurrent }) =>
@@ -147,13 +152,18 @@ export function useNativeChatResolvedPathAttachments({
             continue
           }
           if (batch.operation) {
-            attached =
-              batch.operation.apply(intoScope ? null : (paths) => filePaths.push(...paths)) ||
-              attached
+            const collect = intoScope
+              ? null
+              : (paths: string[], pathsStaged = false): void => {
+                  staged ||= pathsStaged
+                  filePaths.push(...paths)
+                }
+            attached = batch.operation.apply(collect) || attached
           } else {
             const images = attachable.filter(
               ({ path }) => acceptsImages && isAgentInlineImagePath(path)
             )
+            staged ||= attachable.some(({ staged: pathStaged }) => pathStaged)
             appendImageAttachments(images.map(({ path, connectionId }) => ({ path, connectionId })))
             filePaths.push(
               ...attachable.filter((path) => !images.includes(path)).map(({ path }) => path)
@@ -161,7 +171,7 @@ export function useNativeChatResolvedPathAttachments({
             attached = true
           }
         }
-        insertFileReferences(filePaths)
+        insertFileReferences(filePaths, staged)
         if (!intoScope) {
           if (ownedBlocked || clientLocalBlocked) {
             noteAttachmentTargetBlocked()

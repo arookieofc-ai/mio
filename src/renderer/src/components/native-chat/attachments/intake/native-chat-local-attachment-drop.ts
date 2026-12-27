@@ -98,13 +98,17 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
         destinationIsCurrent: ownerStillCurrent,
         operation: {
           apply: (insertReferences) => {
-            const completion = { focus: false, insertReferences }
             let attached = false
             for (const { path, hostPath, chipId } of readable) {
               const scope =
                 owner.kind === 'local' && owner.stagingScope
                   ? nativeChatPendingAttachmentScope(owner.stagingScope, chipId)
                   : null
+              const completion = {
+                focus: false,
+                insertReferences,
+                staged: Boolean(scope)
+              }
               const attachmentPath = hostPath ?? path
               const retained = hostPath
                 ? chips.attachReferences([{ id: chipId, path: attachmentPath }], completion)
