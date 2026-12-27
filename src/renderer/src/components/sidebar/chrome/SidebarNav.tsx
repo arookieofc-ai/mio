@@ -25,6 +25,10 @@ import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useBotsEnabled } from '@/lib/bot-catalog'
 import { selectAppRailVisible, selectWorkflowPage } from '../../app-rail/app-rail-layout'
+import {
+  activateRailDestination,
+  activateWorkbenchRailItem
+} from '../../app-rail/app-rail-navigation'
 
 export function shouldShowMobileButton(
   settings: Partial<Pick<GlobalSettings, 'showMobileButton'>> | null | undefined
@@ -69,14 +73,8 @@ const SidebarNav = React.memo(function SidebarNav({
   // Subscribe across this memo boundary; translate still handles pseudo-localization.
   useTranslation()
   const worktreePaletteShortcutCombos = useShortcutKeyComboDetails('worktree.palette')
-  const openAgendaPage = useAppStore((s) => s.openAgendaPage)
   const showAgendaButton = useAppStore((s) => s.settings?.showAgendaButton !== false)
-  const openWorkbenchPage = useAppStore((s) => s.openWorkbenchPage)
-  const openArchitecture = useAppStore((s) => s.openArchitecturePage)
   const showArchitecture = useAppStore((s) => s.settings?.showArchitectureButton !== false)
-  const openMobilePage = useAppStore((s) => s.openMobilePage)
-  const openArtifactsPage = useAppStore((s) => s.openArtifactsPage)
-  const openSkillsPage = useAppStore((s) => s.openSkillsPage)
   const openModal = useAppStore((s) => s.openModal)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const activeView = useAppStore((s) => s.activeView)
@@ -89,6 +87,9 @@ const SidebarNav = React.memo(function SidebarNav({
   const artifactsActive = activeView === 'artifacts'
   const skillsActive = activeView === 'skills'
   const workflowActive = useAppStore(selectWorkflowPage)
+  const openWorkflow = React.useCallback(() => {
+    activateWorkbenchRailItem(useAppStore)
+  }, [])
   // The badge's paired-device lookup runs only while the list shows the Mobile row.
   const mobileOnboardingBadge = useMobileSidebarOnboardingBadge(showMobileButton && !appRailVisible)
   const hideAgendaButton = React.useCallback(() => {
@@ -151,7 +152,7 @@ const SidebarNav = React.memo(function SidebarNav({
         <button
           ref={workflowButtonRef}
           type="button"
-          onClick={onOpenWorkflow ?? openWorkbenchPage}
+          onClick={onOpenWorkflow ?? openWorkflow}
           aria-current={workflowActive ? 'page' : undefined}
           className={cn(
             `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
@@ -170,7 +171,7 @@ const SidebarNav = React.memo(function SidebarNav({
       {showArchitecture && !appRailVisible ? (
         <button
           type="button"
-          onClick={() => openArchitecture()}
+          onClick={() => activateRailDestination('architecture')}
           aria-current={activeView === 'architecture' ? 'page' : undefined}
           className={cn(
             `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
@@ -189,7 +190,7 @@ const SidebarNav = React.memo(function SidebarNav({
           <ContextMenuTrigger asChild>
             <button
               type="button"
-              onClick={openAgendaPage}
+              onClick={() => activateRailDestination('agenda')}
               aria-current={agendaActive ? 'page' : undefined}
               className={cn(
                 `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight transition-colors ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
@@ -221,7 +222,7 @@ const SidebarNav = React.memo(function SidebarNav({
           <ContextMenuTrigger asChild>
             <button
               type="button"
-              onClick={openArtifactsPage}
+              onClick={() => activateRailDestination('artifacts')}
               aria-current={artifactsActive ? 'page' : undefined}
               className={cn(
                 `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight transition-colors ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
@@ -250,7 +251,7 @@ const SidebarNav = React.memo(function SidebarNav({
           <ContextMenuTrigger asChild>
             <button
               type="button"
-              onClick={openSkillsPage}
+              onClick={() => activateRailDestination('skills')}
               aria-current={skillsActive ? 'page' : undefined}
               className={cn(
                 `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight transition-colors ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
@@ -289,7 +290,7 @@ const SidebarNav = React.memo(function SidebarNav({
                 type="button"
                 onClick={() => {
                   mobileOnboardingBadge.dismiss()
-                  openMobilePage()
+                  activateRailDestination('mobile')
                 }}
                 aria-current={mobileActive ? 'page' : undefined}
                 className={`flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`}

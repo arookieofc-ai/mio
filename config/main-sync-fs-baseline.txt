@@ -10,6 +10,7 @@
 7 src/main/agent-hooks/installation/scripts/managed-hook-script-write.ts # one-shot stat guards the reinstall fast path against an unconditional chmod (+1, #61848)
 1 src/main/agent-launch/trust/agent-trust-ownership-ledger.ts
 2 src/main/agent-launch/trust/agent-trust-path-canonicalization.ts # moved out of agent-trust-presets.ts (its count dropped by 2) so the Codex trust worker shares it
+11 src/main/agent-resource-governor/agent-resource-governor.ts # configure and verify the hard limit before each agent process starts
 1 src/main/ai-vault/scan-service/session-scanner-service-spawn.ts
 2 src/main/artifacts/artifact-create-intent-store.ts
 2 src/main/artifacts/artifact-share-record-store.ts

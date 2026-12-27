@@ -1,4 +1,5 @@
 import type { RuntimeRpcResponse } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
+import { isEndResult } from '../../../../../shared/remote-runtime/control/remote-runtime-shared-control-protocol'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { subscribeRuntimeEnvironment } from '../environment-revisions/runtime-environment-pairing-refresh'
 import { getRuntimeEnvironmentRevision } from '../environment-revisions/runtime-environment-revision'
@@ -7,7 +8,7 @@ export type RuntimeRpcSubscriptionHandlers = {
   /** Each successful frame's result. */
   onEvent: (result: unknown, runtimeId?: string) => void
   onError: (error: unknown) => void
-  /** Only a remote transport reports its own close; the local stream ends with a frame. */
+  /** Fires when the transport closes or a local stream emits an end frame. */
   onClose: () => void
 }
 
@@ -24,6 +25,9 @@ export async function subscribeRuntimeRpc(
       return
     }
     handlers.onEvent(response.result, response._meta.runtimeId)
+    if (target.kind === 'local' && isEndResult(response.result)) {
+      handlers.onClose()
+    }
   }
   if (target.kind === 'local') {
     return window.api.runtime.subscribe({ method, params }, onResponse)
