@@ -1,5 +1,9 @@
 import type { agentVerdictDisplayMark } from '../lifecycle/agent-main-agent-verdict'
-import type { AgentType, AgentWorkingMode } from '../contracts/agent-status-types'
+import type {
+  AgentStatusOrchestrationContext,
+  AgentType,
+  AgentWorkingMode
+} from '../contracts/agent-status-types'
 import type { ExecutionHostId } from '../../execution-host/execution-host'
 import type { RepoIcon } from '../../repository/appearance/repo-icon'
 import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
@@ -76,6 +80,18 @@ export type DashboardCardSubagent = {
 export type DashboardCardHostKind = 'local' | 'ssh' | 'wsl' | 'remote'
 export type DashboardCardWorkspaceKind = 'worktree' | 'folder'
 
+export type DashboardCardOrchestration = Pick<
+  AgentStatusOrchestrationContext,
+  | 'taskId'
+  | 'dispatchId'
+  | 'dispatchStatus'
+  | 'taskTitle'
+  | 'displayName'
+  | 'parentPaneKey'
+  | 'orchestrationRunId'
+  | 'attention'
+>
+
 export type DashboardWorkspace = {
   repoId: string
   worktreeId: string
@@ -105,6 +121,8 @@ export type DashboardCard = {
   /** Additive discriminator; older pop-outs render this as ordinary working. */
   workingMode?: AgentWorkingMode
   verdict?: DashboardCardVerdict
+  /** Durable dispatch identity carried into the attention projection. */
+  orchestration?: DashboardCardOrchestration
   task: string
   lastUserMessage?: string
   lastAgentMessage?: string

@@ -1,6 +1,6 @@
-import { Linking } from 'react-native'
 import { findLatestAndroidApk } from '../app-update/github-release-update-source'
 import { GITHUB_RELEASES_URL } from '../app-update/release-links'
+import { openExternalLink } from '../platform/external-links/external-link'
 
 export { GOOGLE_PLAY_URL as NEW_APP_PLAY_URL } from '../app-update/release-links'
 
@@ -20,6 +20,6 @@ async function newAppDownloadUrl(): Promise<string> {
 }
 
 /** Opens the newest new-app APK so the browser downloads it, or the releases page when none is found. */
-export async function openNewAppDownload(): Promise<void> {
-  await Linking.openURL(await newAppDownloadUrl()).catch(() => {})
+export async function openNewAppDownload(): Promise<boolean> {
+  return openExternalLink(await newAppDownloadUrl())
 }

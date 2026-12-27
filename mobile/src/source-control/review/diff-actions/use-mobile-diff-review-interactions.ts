@@ -201,8 +201,22 @@ export function useMobileDiffReviewInteractions(input: InteractionInput) {
           return
         }
         const isCurrent = () => mountedRef.current
-        // Best effort: the session still opens, on this phone's previous tab, if selecting the diff fails.
-        await selectOpenedSessionDiff(client, target, isCurrent).catch(() => {})
+        try {
+          await selectOpenedSessionDiff(client, target, isCurrent)
+        } catch (error) {
+          if (isCurrent()) {
+            setActionError(
+              refusedRpcMessageOrFallback(
+                error,
+                translate(
+                  'session.useDiffReviewInteractions.selectFailed',
+                  'Unable to select the opened diff in session. Try again.'
+                )
+              )
+            )
+          }
+          return
+        }
         if (isCurrent()) {
           onOpenSession()
         }

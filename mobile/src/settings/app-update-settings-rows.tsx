@@ -2,7 +2,7 @@ import { ListRow } from '../components/list/ListGroup'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import type { KnownAppUpdate } from '../storage/app-update-preferences'
-import { SettingsSection } from './settings-screen-frame'
+import { SettingsNote, SettingsSection } from './settings-screen-frame'
 
 export type AppUpdateCheckRowStatus = 'idle' | 'checking' | 'up-to-date' | 'failed'
 
@@ -69,18 +69,23 @@ export function AppUpdateSettingsRows(props: {
   lastCheckedAt: number | null
   now: number
   checkStatus: AppUpdateCheckRowStatus
-  onUpdate: (url: string) => void
+  onUpdate: (url: string) => void | Promise<void>
+  updateError?: string | null
   /** Omitted when the install has no update channel to ask; hides the check row. */
   onCheck?: () => void
 }) {
   const t = useMobileTranslation()
   const checkValue = checkRowValue(t, props.checkStatus, props.lastCheckedAt, props.now)
   const { available, onUpdate } = props
-  if (!available && !props.onCheck) {
+  if (!available && !props.onCheck && !props.updateError) {
     return null
   }
   return (
-    <SettingsSection>
+    <SettingsSection
+      footer={
+        props.updateError ? <SettingsNote error>{props.updateError}</SettingsNote> : undefined
+      }
+    >
       {available ? (
         <ListRow
           key="update"
@@ -88,7 +93,7 @@ export function AppUpdateSettingsRows(props: {
             version: available.version
           })}
           navigates
-          onPress={() => onUpdate(available.url)}
+          onPress={() => void onUpdate(available.url)}
         />
       ) : null}
       {props.onCheck ? (

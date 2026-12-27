@@ -55,6 +55,7 @@ export default function PairScanScreen() {
   const [errorMessage, setErrorMessage] = useState('')
   const [pasteVisible, setPasteVisible] = useState(false)
   const [cameraAsked, setCameraAsked] = useState(false)
+  const [cameraPermissionError, setCameraPermissionError] = useState<string | null>(null)
   // Which way the last code came in, so a failure offers that way again first.
   const [lastCodePasted, setLastCodePasted] = useState(pastedCode !== null)
   const [cameraBounds, setCameraBounds] = useState({ width: 0, height: 0 })
@@ -74,11 +75,47 @@ export default function PairScanScreen() {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        void getPermission().catch(() => {})
+        void getPermission().catch(() => {
+          setCameraPermissionError(
+            t(
+              'app.pairScan.cameraPermissionCheckFailed',
+              'Could not check camera access. Try again or paste the pairing code.'
+            )
+          )
+        })
       }
     })
     return () => subscription.remove()
-  }, [getPermission])
+  }, [getPermission, t])
+
+  const requestCameraPermission = useCallback(async () => {
+    setCameraPermissionError(null)
+    try {
+      return await requestPermission()
+    } catch {
+      setCameraPermissionError(
+        t(
+          'app.pairScan.cameraPermissionRequestFailed',
+          'Could not access the camera. Try again or paste the pairing code.'
+        )
+      )
+      return null
+    }
+  }, [requestPermission, t])
+
+  const openCameraSettings = useCallback(async () => {
+    setCameraPermissionError(null)
+    try {
+      await Linking.openSettings()
+    } catch {
+      setCameraPermissionError(
+        t(
+          'app.pairScan.settingsOpenFailed',
+          'Could not open Settings. Open it manually and allow camera access.'
+        )
+      )
+    }
+  }, [t])
 
   const handleBarCodeScanned = useCallback(
     ({ data }: { data: string }) => {
@@ -149,11 +186,9 @@ export default function PairScanScreen() {
       !pasteVisible &&
       !processingRef.current
     ) {
-      void requestPermission()
-        .catch(() => {})
-        .finally(() => setCameraAsked(true))
+      void requestCameraPermission().finally(() => setCameraAsked(true))
     }
-  }, [cameraAsked, cameraUndecided, pasteVisible, requestPermission, status])
+  }, [cameraAsked, cameraUndecided, pasteVisible, requestCameraPermission, status])
 
   const handleCameraLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout
@@ -172,6 +207,7 @@ export default function PairScanScreen() {
     setStatus('scanning')
     setDecoded(false)
     setErrorMessage('')
+    setCameraPermissionError(null)
     resetLogs()
     processingRef.current = false
   }
@@ -182,6 +218,7 @@ export default function PairScanScreen() {
     onPress: () => setPasteVisible(true)
   }
   const scanAction = { label: t('app.pairScan.scanCode', 'Scan code'), onPress: retry }
+  const canAskCamera = permission?.canAskAgain ?? true
   // Keep QR guide square even on rectangular iPad previews.
   const reticleSize = Math.min(
     Math.round(Math.min(cameraBounds.width, cameraBounds.height) * reticle.SCALE),
@@ -218,25 +255,28 @@ export default function PairScanScreen() {
         />
       </ScrollView>
     )
-  } else if (permission && !permission.granted && (!permission.canAskAgain || cameraAsked)) {
+  } else if (
+    cameraPermissionError ||
+    (permission && !permission.granted && (!permission.canAskAgain || cameraAsked))
+  ) {
     body = (
       <MobileStateView
         icon={CameraOff}
         title={t('app.pairScan.cameraOff', 'Camera is off')}
-        message={t(
-          'app.pairScan.allowCameraOrPaste',
-          'Allow the camera to scan, or paste the code.'
-        )}
+        message={
+          cameraPermissionError ??
+          t('app.pairScan.allowCameraOrPaste', 'Allow the camera to scan, or paste the code.')
+        }
         secondaryAction={pasteAction}
         action={
-          permission.canAskAgain
+          canAskCamera
             ? {
                 label: t('app.pairScan.allowCamera', 'Allow camera'),
-                onPress: () => void requestPermission()
+                onPress: () => void requestCameraPermission()
               }
             : {
                 label: t('app.pairScan.openSettings', 'Open Settings'),
-                onPress: () => void Linking.openSettings()
+                onPress: () => void openCameraSettings()
               }
         }
         bottomInset={insets.bottom}

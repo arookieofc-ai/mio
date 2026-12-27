@@ -112,6 +112,10 @@ function WorktreePortRow({ port }: { port: WorkspacePort }): React.JSX.Element {
       copied: t('auto.components.sidebar.WorktreeCardPorts.c89f290e25', 'Copied {{value0}}', {
         value0: address
       }),
+      copyFailure: t(
+        'auto.components.sidebar.WorktreeCardPorts.copyFailure',
+        'Could not copy the address. Try again.'
+      ),
       stopped: t(
         'auto.components.sidebar.WorktreeCardPorts.5d1a5d51bb',
         'Stopped process on {{value0}}',

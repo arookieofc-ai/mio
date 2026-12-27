@@ -48,7 +48,9 @@ config.watchFolders = Array.from(new Set([...(config.watchFolders ?? []), shared
 config.resolver.extraNodeModules = {
   ...config.resolver.extraNodeModules,
   react: path.join(projectRoot, 'node_modules', 'react'),
-  'react-native': path.join(projectRoot, 'node_modules', 'react-native')
+  'react-native': path.join(projectRoot, 'node_modules', 'react-native'),
+  // Shared native-chat tools import jsdiff, but Metro resolves shared files from the mobile project.
+  diff: path.join(projectRoot, 'node_modules', 'diff')
 }
 
 const defaultResolveRequest = config.resolver.resolveRequest

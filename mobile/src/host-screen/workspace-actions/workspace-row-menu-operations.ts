@@ -15,7 +15,6 @@ const notificationMutesSchema = z
     })
   })
   .transform((reply) => reply.ui.notificationsMutedByWorktree ?? null)
-  .catch(() => null)
 
 export const workspaceNotificationMutesRead = bindDeferredRpcOperation(
   defineRpcOperation({

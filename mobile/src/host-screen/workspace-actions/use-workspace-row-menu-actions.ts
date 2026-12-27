@@ -46,10 +46,11 @@ export function useWorkspaceRowMenuActions(args: {
   const { actions, client, connState, hostCapabilities, hostId, state } = controller
   const colors = useMobileColors()
   const t = useMobileTranslation()
-  const { mutes, setMuted } = useWorkspaceNotificationMutes({
+  const { mutes, readError, reading, retryRead, setMuted } = useWorkspaceNotificationMutes({
     client,
     connState,
-    menuOpen: row !== null
+    menuOpen: row !== null,
+    onError: controller.state.setActionFailure
   })
   const ownPairingRequest = useServerOwnPairingRequest(row?.worktreeId ?? null)
   if (!row) {
@@ -168,6 +169,24 @@ export function useWorkspaceRowMenuActions(args: {
               setMuted(row.worktreeId, !muted)
               close()
             }
+          }
+        ]
+      : []),
+    ...(readError
+      ? [
+          {
+            id: 'retryNotificationMutes',
+            group: 'toggles',
+            label: t(
+              'hostScreen.hostScreenOverlays.retryNotificationSettings',
+              'Retry notification settings'
+            ),
+            hint: readError,
+            icon: BellMinus,
+            loading: reading,
+            disabled: reading,
+            skipAutoClose: true,
+            onPress: () => void retryRead()
           }
         ]
       : []),

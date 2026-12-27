@@ -64,6 +64,8 @@ export type RuntimeStore = {
   setCrossStoreWorkspaceLineage?: Store['setCrossStoreWorkspaceLineage']
   removeCrossStoreWorkspaceLineage?: Store['removeCrossStoreWorkspaceLineage']
   getGitHubCache: Store['getGitHubCache']
+  getAttentionEventLedger?: Store['getAttentionEventLedger']
+  setAttentionEventLedger?: Store['setAttentionEventLedger']
   setGitHubCache?: Store['setGitHubCache']
   onGitHubCacheWritten?: Store['onGitHubCacheWritten']
   getWorkspaceSession?: Store['getWorkspaceSession']
