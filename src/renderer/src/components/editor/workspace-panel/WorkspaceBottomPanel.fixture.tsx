@@ -300,7 +300,7 @@ export const expandedHeader = defineFixture({
     await new Promise((resolve) => setTimeout(resolve, 100))
     const panel = frame.querySelector<HTMLElement>('section[data-workspace-bottom-panel]')
     const collapseButton = panel?.querySelector<HTMLButtonElement>(
-      ':scope > div:first-child > button'
+      ':scope > div:not([data-workspace-bottom-panel-resize]) > button'
     )
     const todoButton = panel?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')
     if (!panel || !collapseButton || !todoButton) {

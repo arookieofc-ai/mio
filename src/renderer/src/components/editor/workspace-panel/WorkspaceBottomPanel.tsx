@@ -3,11 +3,9 @@ import { createPortal } from 'react-dom'
 import { TextTooltip } from '@/components/ui/tooltip'
 import { ChevronDown } from 'lucide-react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
-import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import { attachSidewaysWheel } from '@/components/tab-bar/strip/tab-strip-scroll-metrics'
-import { useWorkspacePanelControls } from './workspace-panel-controls'
-import { hideWorkspacePanel } from './workspace-panel-state'
+import { useWorkspacePanelViewModel } from './workspace-panel-view-model'
 
 const RunWorkspace = lazyWithRetry(() =>
   import('../run/ProjectRunDialog').then((m) => ({ default: m.RunWorkspace }))
@@ -26,12 +24,27 @@ export default function WorkspaceBottomPanel({
   toolsDock?: HTMLElement | null
   inAppRail?: boolean
 }) {
-  const t = useTranslate()
-  const { views, current, toggle, regionId } = useWorkspacePanelControls()
-  if (!views.length || (inAppRail && !current)) {
+  const {
+    views,
+    current,
+    currentLabel,
+    toggle,
+    close,
+    regionId,
+    panelHeight,
+    containerRef,
+    isResizing,
+    onResizeStart,
+    resizeWithKeyboard,
+    resizeLabel,
+    collapseLabel,
+    minHeight,
+    shouldRender,
+    shouldRenderSection
+  } = useWorkspacePanelViewModel({ inAppRail, toolsDock })
+  if (!shouldRender) {
     return null
   }
-  const currentLabel = views.find((view) => view.id === current?.view)?.label
   const tools =
     !inAppRail &&
     views.map(({ id, label, icon: Icon }) => {
@@ -61,11 +74,31 @@ export default function WorkspaceBottomPanel({
   return (
     <>
       {toolsDock && tools && createPortal(tools, toolsDock)}
-      {(!toolsDock || current) && (
+      {shouldRenderSection && (
         <section
-          className="flex min-h-0 shrink-0 flex-col border-t border-border bg-card"
+          ref={containerRef}
+          className="relative flex min-h-0 shrink-0 flex-col border-t border-border bg-card"
           data-workspace-bottom-panel=""
+          style={current ? { height: `${panelHeight}px` } : undefined}
         >
+          {current && (
+            <div
+              role="separator"
+              tabIndex={0}
+              aria-orientation="horizontal"
+              aria-valuemin={minHeight}
+              aria-valuenow={panelHeight}
+              aria-label={resizeLabel}
+              data-workspace-bottom-panel-resize=""
+              className={`group absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize outline-none focus-visible:bg-ring/10 ${
+                isResizing ? 'bg-ring/10' : ''
+              }`}
+              onMouseDown={onResizeStart}
+              onKeyDown={resizeWithKeyboard}
+            >
+              <div className="absolute inset-x-0 top-0.75 h-px bg-transparent transition-colors group-hover:bg-ring group-active:bg-ring group-focus-visible:bg-ring" />
+            </div>
+          )}
           <div className="flex h-9 min-w-0 items-center gap-1 px-2">
             {inAppRail || toolsDock ? (
               <span className="flex-1 truncate px-1 text-[13px] font-medium">{currentLabel}</span>
@@ -82,8 +115,8 @@ export default function WorkspaceBottomPanel({
                 className="shrink-0"
                 size="icon-xs"
                 variant="ghost-muted"
-                aria-label={t('workspacePanel.collapse', 'Collapse panel')}
-                onClick={() => hideWorkspacePanel(current)}
+                aria-label={collapseLabel}
+                onClick={close}
               >
                 <ChevronDown className="size-3.5" />
               </Button>
@@ -101,7 +134,7 @@ export default function WorkspaceBottomPanel({
                 current.view,
                 current.taskRun
               ])}
-              className="flex h-[clamp(9rem,30dvh,23rem)] min-h-0 max-h-[45dvh] flex-col overflow-y-auto border-t border-border scrollbar-sleek"
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border scrollbar-sleek"
             >
               <Suspense fallback={null}>
                 {current.view === 'terminal' ? (
