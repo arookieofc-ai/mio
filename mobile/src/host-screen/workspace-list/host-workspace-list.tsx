@@ -400,7 +400,11 @@ export function HostWorkspaceList({
         />
       )}
       {bots.sheets}
-      <TransientToast message={notice} bottomInset={bottomBarHeight} />
+      <TransientToast
+        message={notice.message}
+        action={notice.action}
+        bottomInset={bottomBarHeight}
+      />
     </>
   )
 }

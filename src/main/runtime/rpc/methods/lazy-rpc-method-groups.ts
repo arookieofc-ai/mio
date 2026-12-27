@@ -6,6 +6,8 @@ import { prefixRpcMethodGroup, type LazyRpcMethodGroup } from '../lazy-rpc-metho
 import { LAZY_BROWSER_RPC_METHOD_GROUPS } from './lazy-browser-rpc-method-groups'
 import { LAZY_INTEGRATION_RPC_METHOD_GROUPS } from './lazy-integration-rpc-method-groups'
 import { LAZY_WORKSPACE_CLEANUP_RPC_METHOD_GROUPS } from './lazy-workspace-cleanup-rpc-method-groups'
+import { LAZY_ATTENTION_RPC_METHOD_GROUP } from './lazy-attention-rpc-method-group'
+import { LAZY_AGENT_ACTIVITY_RPC_METHOD_GROUP } from './lazy-agent-activity-rpc-method-group'
 
 export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
   ...LAZY_INTEGRATION_RPC_METHOD_GROUPS,
@@ -28,6 +30,7 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
     async () => (await import('./runtime-environments/runtime-environments')).RUNTIME_ENV_METHODS,
     { streamingNames: ['runtimeEnvironments.subscribe'] }
   ),
+  LAZY_ATTENTION_RPC_METHOD_GROUP,
   prefixRpcMethodGroup(['plugins.'], async () => {
     const [
       { PLUGIN_METHODS },
@@ -285,10 +288,7 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
     ['terminalDaemon.'],
     async () => (await import('./terminal/terminal-daemon')).TERMINAL_DAEMON_METHODS
   ),
-  prefixRpcMethodGroup(
-    ['agentActivity.'],
-    async () => (await import('./workspaces/agent-activity-methods')).AGENT_ACTIVITY_METHODS
-  ),
+  LAZY_AGENT_ACTIVITY_RPC_METHOD_GROUP,
   prefixRpcMethodGroup(
     ['ui.', 'settings.'],
     async () => (await import('./client-state/client-ui')).CLIENT_UI_METHODS

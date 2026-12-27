@@ -13,12 +13,17 @@ import { emitAgentHookNoticeWindowEvent } from '@/lib/agent-hook-notice-window-e
 import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { noteRemoteAgentOrchestrationChanged } from '@/runtime/agent-orchestration/remote-agent-orchestration'
 import { emitSettingsFileChangedWindowEvent } from '@/lib/settings-file-changed-window-event'
+import { refreshAttentionEventStoreForRuntime } from '@/components/dashboard/inbox/attention-event-store'
 
 /** Re-emits a server's events that renderer pages listen for as window events; true when handled. */
 export function emitRuntimeClientWindowEvent(
   environmentId: string,
   event: RuntimeClientEvent
 ): boolean {
+  if (event.type === 'attentionChanged') {
+    refreshAttentionEventStoreForRuntime(environmentId)
+    return true
+  }
   if (event.type === 'selectLaunchedChatInPlace') {
     if (isLocalProxyRuntimeEnvironmentId(environmentId)) {
       selectLaunchedChatInPlace(event.worktreeId, event.tabId)

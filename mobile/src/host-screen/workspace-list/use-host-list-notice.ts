@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { AccessibilityInfo } from 'react-native'
 import type { HostScreenController } from '../use-host-screen-controller'
+import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 
 const NOTICE_TOAST_MS = 3_000
 
@@ -10,7 +11,15 @@ export function useHostListNotice({
   routeNotice,
   setDismissedNotice
 }: HostScreenController) {
-  const { actionError, serverNotice, setActionError, setServerNotice } = state
+  const t = useMobileTranslation()
+  const {
+    actionError,
+    actionRetry,
+    serverNotice,
+    setActionError,
+    setActionRetry,
+    setServerNotice
+  } = state
   const sheetOpen =
     state.showWorkspaceOptions || state.actionTarget !== null || state.showNewWorktree
   const notice = sheetOpen ? null : actionError || serverNotice || routeNotice || null
@@ -20,24 +29,44 @@ export function useHostListNotice({
       return
     }
     AccessibilityInfo.announceForAccessibility(notice)
-    const timer = setTimeout(() => {
-      if (actionError) {
-        setActionError('')
-      } else if (serverNotice) {
-        setServerNotice(null)
-      } else {
-        setDismissedNotice(noticeParam ?? null)
-      }
-    }, NOTICE_TOAST_MS)
+    const timer = setTimeout(
+      () => {
+        if (actionError) {
+          setActionError('')
+          setActionRetry(null)
+        } else if (serverNotice) {
+          setServerNotice(null)
+        } else {
+          setDismissedNotice(noticeParam ?? null)
+        }
+      },
+      actionError && actionRetry ? 5_000 : NOTICE_TOAST_MS
+    )
     return () => clearTimeout(timer)
   }, [
     notice,
     actionError,
+    actionRetry,
     serverNotice,
     setActionError,
+    setActionRetry,
     setServerNotice,
     noticeParam,
-    setDismissedNotice
+    setDismissedNotice,
+    t
   ])
-  return notice
+  return {
+    message: notice,
+    action:
+      actionError && actionRetry
+        ? {
+            label: t('common.retry', 'Retry'),
+            onPress: () => {
+              setActionError('')
+              setActionRetry(null)
+              actionRetry()
+            }
+          }
+        : null
+  }
 }

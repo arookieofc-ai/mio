@@ -34,6 +34,7 @@ export const WSL_DRIVE_UNC_STATE_DISPOSITIONS = {
   crossStoreLineageByChildKey: 'rewrite-child-key',
   // Desktop-wide; a path here (the worktree folder) is not a project's.
   settings: 'keep',
+  attentionEventLedger: 'keep',
   ui: 'rewrite',
   githubCache: 'keep',
   workspaceSession: 'rewrite',

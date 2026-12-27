@@ -10,7 +10,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../layout/responsive-layout'
 import { useBackClaim } from '../navigation/use-back-claim'
 import { openExternalLink } from '../platform/external-links/external-link'
-import { feedback, radii, spacing } from '../theme/mobile-theme'
+import { feedback, radii, spacing, type } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import {
@@ -78,6 +78,7 @@ export function AppMoveScreen() {
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { screen, cameFromPlay } = useAppMoveState()
   const [downloading, setDownloading] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
   const [viewportHeight, setViewportHeight] = useState(0)
   const [contentHeight, setContentHeight] = useState(0)
   useEffect(() => {
@@ -102,11 +103,35 @@ export function AppMoveScreen() {
     return null
   }
 
-  const download = () => {
-    setDownloading(true)
-    void openNewAppDownload().finally(() => setDownloading(false))
-  }
   const play = screen === 'play'
+  const openInstallLink = async () => {
+    setActionError(null)
+    if (play) {
+      const opened = await openExternalLink(NEW_APP_PLAY_URL)
+      if (!opened) {
+        setActionError(
+          t(
+            'appMove.openInstallPageFailed',
+            'Could not open the install page. Check your connection and try again.'
+          )
+        )
+      }
+      return
+    }
+    setDownloading(true)
+    try {
+      if (!(await openNewAppDownload())) {
+        setActionError(
+          t(
+            'appMove.openDownloadPageFailed',
+            'Could not open the download page. Check your connection and try again.'
+          )
+        )
+      }
+    } finally {
+      setDownloading(false)
+    }
+  }
   const column = isWideLayout && {
     maxWidth: contentMaxWidth,
     width: '100%' as const,
@@ -184,7 +209,7 @@ export function AppMoveScreen() {
             pressed && styles.pressed,
             downloading && styles.disabled
           ]}
-          onPress={play ? () => openExternalLink(NEW_APP_PLAY_URL) : download}
+          onPress={() => void openInstallLink()}
         >
           {play ? (
             <ExternalLink size={18} color={colors.onAccent} strokeWidth={2.2} />
@@ -192,11 +217,18 @@ export function AppMoveScreen() {
             <Download size={18} color={colors.onAccent} strokeWidth={2.2} />
           )}
           <Text style={styles.ctaLabel}>
-            {play
-              ? t('appMove.play.openGooglePlay', 'Open Google Play')
-              : t('appMove.download.download', 'Download')}
+            {actionError
+              ? t('common.retry', 'Retry')
+              : play
+                ? t('appMove.play.openGooglePlay', 'Open Google Play')
+                : t('appMove.download.download', 'Download')}
           </Text>
         </Pressable>
+        {actionError ? (
+          <Text style={styles.errorText} accessibilityRole="alert">
+            {actionError}
+          </Text>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
@@ -288,6 +320,11 @@ const stylesSheet = themedStyleSheet((colors) => ({
     fontSize: 13,
     lineHeight: 18,
     color: colors.textMuted,
+    textAlign: 'center'
+  },
+  errorText: {
+    ...type.meta,
+    color: colors.statusRed,
     textAlign: 'center'
   },
   pressed: { opacity: feedback.pressedOpacity },

@@ -41,11 +41,20 @@ export type MioMobileWebShellViewHandle = {
 }
 
 // Render activated generation at private origin; retry by remounting under a new key to reinstall fences. postBridgeMessage cannot report load success.
-export const MioMobileWebShellView: ComponentType<
+type MioMobileWebShellViewType = ComponentType<
   MioMobileWebShellViewProps & RefAttributes<MioMobileWebShellViewHandle>
-> = requireNativeViewManager<
-  MioMobileWebShellViewProps & RefAttributes<MioMobileWebShellViewHandle>
->('MioMobileWebShell')
+>
+
+// Expo Web loads Home through this shared module, so native view registration must not run while the
+// web preview is booting. Native routes still get the real view manager.
+const WebShellUnavailableView: MioMobileWebShellViewType = () => null
+
+export const MioMobileWebShellView: MioMobileWebShellViewType =
+  Platform.OS === 'web'
+    ? WebShellUnavailableView
+    : requireNativeViewManager<
+        MioMobileWebShellViewProps & RefAttributes<MioMobileWebShellViewHandle>
+      >('MioMobileWebShell')
 
 // iOS shows the file:// URI in Quick Look; Android hands the content:// URI to the system PDF viewer with read access.
 // Android rejects with code native_pdf_no_viewer when no installed app opens PDFs.

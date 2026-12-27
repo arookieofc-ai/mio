@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, normalize } from 'node:path'
 import { expect, it } from 'vitest'
 import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
 import type { RuntimeStore } from '../construction/runtime-store-contract'
@@ -79,7 +79,7 @@ it('stops the owning device’s stalled Git clone before releasing its destinati
     const source = join(parent, 'source.git')
     await gitExecFileAsync(['init', '--bare', source], { cwd: parent, hostGit: true })
     const repo = await controller.cloneForDevice('phone-a', 'retry-a', source, parent, 'incoming')
-    expect(repo.path).toBe(target)
+    expect(normalize(repo.path)).toBe(normalize(target))
     expect(repos.map((registered) => registered.id)).toEqual([repo.id])
     await expect(controller.cancelForDeviceWithOutcome('phone-a', 'retry-a')).resolves.toBe(
       'finished'

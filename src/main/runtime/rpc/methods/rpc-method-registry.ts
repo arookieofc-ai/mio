@@ -95,10 +95,12 @@ import { CLIENT_UI_METHODS } from './client-state/client-ui'
 import { ORCA_IMPORT_METHODS } from './client-state/orca-import'
 import { AGENT_LAUNCH_METHODS } from './agent-launch/agent-launch'
 import { NATIVE_CHAT_METHODS } from './native-chat/native-chat'
+import { ATTENTION_METHODS } from './attention/attention'
 
 // Keep registration order and the full RPC/security surface visible in one manifest.
 const CORE_RPC_METHODS = [
   ...EAGER_CORE_RPC_METHODS,
+  ...ATTENTION_METHODS,
   ...MIOD_TERMINAL_CENSUS_METHODS,
   ...MIOD_MIGRATION_METHODS,
   ...SESSION_TERMINAL_SCROLLBACK_METHODS,

@@ -101,6 +101,7 @@ export function buildDashboardSnapshotCard(args: {
     bucket,
     dotState,
     verdict: agentVerdictDisplayMark(row.entry) ?? undefined,
+    ...(row.entry.orchestration ? { orchestration: row.entry.orchestration } : {}),
     ...(workingMode ? { workingMode } : {}),
     task: isTitleDerived ? '' : rowTask(row),
     repoId: workspace.projectId,

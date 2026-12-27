@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import type { AgentStatusOrchestrationContext } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import type { DashboardCard } from '../../../../../shared/agent-status/presentation/dashboard-snapshot'
 import type { AgentPaneThread } from '../../activity/threads/activity-thread-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
@@ -164,6 +165,50 @@ it('projects activity threads onto the same composite identity', () => {
   expect(items[0].executionHostId).toBe('ssh:box-b')
   expect(items[0].hostKind).toBe('ssh')
   expect(items[0].status).toBe('done')
+})
+
+it('merges Dashboard and Activity views onto one Dispatch workstream event', () => {
+  const orchestration: AgentStatusOrchestrationContext = {
+    taskId: 'task-1',
+    dispatchId: 'dispatch-1',
+    dispatchStatus: 'completed' as const,
+    orchestrationRunId: 'run-1',
+    attention: { categories: ['root_completion'], requiresAction: false }
+  }
+  const items = buildAttentionInboxItems(
+    [
+      card({
+        paneKey: 'tab:worker',
+        executionHostId: 'local',
+        stateChangedAt: 8_000,
+        bucket: 'done',
+        dotState: 'done',
+        orchestration
+      })
+    ],
+    [
+      thread({
+        paneKey: 'tab:worker',
+        latestTimestamp: 8_000,
+        currentAgentEntry: {
+          paneKey: 'tab:worker',
+          state: 'done',
+          orchestration,
+          prompt: '',
+          updatedAt: 8_000,
+          stateStartedAt: 8_000,
+          stateHistory: []
+        }
+      })
+    ]
+  )
+
+  expect(items).toHaveLength(1)
+  expect(items[0]?.attentionEvent).toMatchObject({
+    source: 'orchestration',
+    dispatchId: 'dispatch-1',
+    workstreamId: 'run:run-1'
+  })
 })
 
 it('filters by status and free-text search', () => {

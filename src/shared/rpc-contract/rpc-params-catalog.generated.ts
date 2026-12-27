@@ -412,6 +412,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'artifacts.share': Schema31.WriteRequest,
   'artifacts.unshare': Schema31.SourceRequest,
   'artifacts.update': Schema31.WriteRequest,
+  'attention.getSnapshot': null,
   'automation.create': Schema32.AutomationCreate,
   'automation.delete': Schema32.AutomationId,
   'automation.list': Schema32.AutomationList,
@@ -1648,6 +1649,9 @@ export const RPC_PARAMS_BY_METHOD = {
 // Why: these methods bind a schema the shared contract cannot hold because its value
 // graph reaches into src/main. Listing them keeps the gap visible instead of absent.
 export const RPC_METHODS_WITHOUT_SHARED_PARAMS: readonly string[] = [
+  'attention.acknowledge',
+  'attention.ingest',
+  'attention.unacknowledge',
   'emulator.install',
   'orchestration.send',
   'orchestration.taskUpdate'

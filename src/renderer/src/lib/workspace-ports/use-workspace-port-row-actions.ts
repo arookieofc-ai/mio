@@ -25,6 +25,7 @@ export function useWorkspacePortRowActions({
   messages: {
     openFailure: string
     copied: string
+    copyFailure: string
     stopped: string
     refreshFailure: string
   }
@@ -45,7 +46,7 @@ export function useWorkspacePortRowActions({
   const runtimeTarget = useWorktreeRuntimeTarget(
     port.kind === 'workspace' ? port.owner.worktreeId : activeWorktreeId
   )
-  const { openFailure, copied, stopped, refreshFailure } = messages
+  const { openFailure, copied, copyFailure, stopped, refreshFailure } = messages
 
   const handleOpen = useCallback<PortActionHandler>(
     (event) => {
@@ -88,10 +89,16 @@ export function useWorkspacePortRowActions({
     (event) => {
       event.stopPropagation()
       recordFeatureInteraction('ports')
-      void window.api.ui.writeClipboardText(addressForPort(port))
-      toast.success(copied)
+      void (async () => {
+        try {
+          await window.api.ui.writeClipboardText(addressForPort(port))
+          toast.success(copied)
+        } catch {
+          toast.error(copyFailure)
+        }
+      })()
     },
-    [copied, port, recordFeatureInteraction]
+    [copied, copyFailure, port, recordFeatureInteraction]
   )
 
   const handleStop = useCallback<PortActionHandler>(
