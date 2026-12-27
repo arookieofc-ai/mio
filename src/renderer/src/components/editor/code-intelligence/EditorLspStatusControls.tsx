@@ -3,9 +3,13 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   Cpu,
   Download,
+  FileSearch,
+  History,
   ListTree,
+  Navigation,
   RefreshCw
 } from 'lucide-react'
 import { WorkspaceToolEntry } from '../tools/WorkspaceToolEntry'
@@ -18,17 +22,30 @@ import { cn } from '@/lib/class-names'
 import { useCodeIntelligenceStore } from '@/store/code-intelligence/use-code-intelligence-store'
 import { FileProblemControls } from './FileProblemControls'
 import { TextTooltip } from '@/components/ui/tooltip'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
+import { formatKeybindingList } from '../../../../../shared/keybindings/formatting'
+import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import type { EditorNavigationActions } from '../codemirror/code-navigation-actions'
 
 export function EditorLspStatusControls({
   viewId,
   context,
   language,
-  onOpenOutline
+  onOpenOutline,
+  navigationActions
 }: {
   viewId: string
   context: OpenIdeaEditorContext
   language: string
   onOpenOutline: () => void
+  navigationActions: EditorNavigationActions
 }): React.JSX.Element {
   const t = useTranslate()
 
@@ -36,6 +53,12 @@ export function EditorLspStatusControls({
   const canGoForward = useCodeIntelligenceStore((s) => s.canGoForward)
   const navigateBack = useCodeIntelligenceStore((s) => s.navigateBack)
   const navigateForward = useCodeIntelligenceStore((s) => s.navigateForward)
+  const platform = getShortcutPlatform()
+  const navigateLabel = t('auto.components.editor.codeIntelligence.navigateMenuTitle', 'Navigate')
+  const outlineTitle = `${t(
+    'auto.components.editor.codeIntelligence.fileStructureOutlineTitle',
+    'File Structure / Outline'
+  ).replace(/\s*\([^)]*\)\s*$/, '')} (${formatKeybindingList(['Mod+F12'], platform)})`
   return (
     <div className="relative flex items-center gap-1">
       <Button
@@ -64,14 +87,46 @@ export function EditorLspStatusControls({
       >
         <ArrowRight className="size-3.5" />
       </Button>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" size="xs" variant="ghost" aria-label={navigateLabel}>
+            <Navigation className="size-3" />
+            <span>{navigateLabel}</span>
+            <ChevronDown className="size-3" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" side="top" sideOffset={4}>
+          <DropdownMenuItem onSelect={navigationActions.onGoToDefinition}>
+            <Navigation className="size-3.5" />
+            {t('auto.components.editor.codeIntelligence.goToDefinition', 'Go to Definition')}
+            <DropdownMenuShortcut>{formatKeybindingList(['Mod+B'], platform)}</DropdownMenuShortcut>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={navigationActions.onFindReferences}>
+            <FileSearch className="size-3.5" />
+            {t('auto.components.editor.codeIntelligence.findReferences', 'Find References')}
+            <DropdownMenuShortcut>
+              {formatKeybindingList(['Shift+F12'], platform)}
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={navigationActions.onOpenRecentLocations}>
+            <ListTree className="size-3.5" />
+            {t('ideRecentLocations.title', 'Recent Locations')}
+            <DropdownMenuShortcut>
+              {formatKeybindingList(['Mod+Shift+F12'], platform)}
+            </DropdownMenuShortcut>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={navigationActions.onOpenFileHistory}>
+            <History className="size-3.5" />
+            {t('ideFileHistory.title', 'Local History…')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Button
         type="button"
         size="icon-xs"
         variant="ghost"
-        title={t(
-          'auto.components.editor.codeIntelligence.fileStructureOutlineTitle',
-          'File Structure / Outline (Ctrl+F12)'
-        )}
+        title={outlineTitle}
         onClick={onOpenOutline}
       >
         <ListTree className="size-3.5" />

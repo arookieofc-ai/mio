@@ -8,18 +8,21 @@ import { DebugSessionPanel } from './DebugSessionPanel'
 import { EditorChatChanges } from '../agent/EditorChatChanges'
 import { EditorContextAccess } from '../agent/EditorContextAccess'
 import { DebugActiveControls } from './DebugActiveControls'
+import type { EditorNavigationActions } from '../codemirror/code-navigation-actions'
 
 export function EditorDebugFooter({
   context,
   viewId,
   language,
   onOpenOutline,
+  navigationActions,
   onSmartStepInto
 }: {
   context: OpenIdeaEditorContext
   viewId: string
   language: string
   onOpenOutline: () => void
+  navigationActions: EditorNavigationActions
   onSmartStepInto: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -33,6 +36,7 @@ export function EditorDebugFooter({
           context={context}
           language={language}
           onOpenOutline={onOpenOutline}
+          navigationActions={navigationActions}
         />
         <Button
           type="button"

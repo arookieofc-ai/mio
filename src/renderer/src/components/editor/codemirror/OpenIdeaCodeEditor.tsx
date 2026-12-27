@@ -36,7 +36,10 @@ import { projectCoverageGutter } from './project-coverage-gutter'
 import { sourceTestGutter } from './source-test-gutter'
 import { createCodeIntelExtensionBundle } from './codemirror-code-intel-bundle'
 import { notifyLspDidSave } from './code-lsp-sync'
-import { runCodeEditorClipboardCommand, triggerCodeAction } from './code-navigation-actions'
+import {
+  createEditorNavigationActions,
+  runCodeEditorClipboardCommand
+} from './code-navigation-actions'
 import {
   createCodeMirrorDebugExtensions,
   createSaveAndDebugKeymap,
@@ -365,6 +368,12 @@ export default function OpenIdeaCodeEditor(props: OpenIdeaCodeEditorProps): Reac
   useCodeMirrorReveal(viewRef, props)
 
   const showDebugBar = !readOnly && !passiveMirror && !autoHeight
+  const navigationActions = createEditorNavigationActions(viewRef, {
+    filePath,
+    workspaceRoot,
+    language,
+    readOnly
+  })
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
@@ -403,13 +412,9 @@ export default function OpenIdeaCodeEditor(props: OpenIdeaCodeEditorProps): Reac
           viewId={viewStateKey}
           context={debugContext}
           language={language}
+          navigationActions={navigationActions}
           onSmartStepInto={() => triggerSmartStepFromEditorView(viewRef.current, fileKey)}
-          onOpenOutline={() => {
-            const view = viewRef.current
-            if (view) {
-              triggerCodeAction(view, { filePath, workspaceRoot, language, readOnly }, 'outline')
-            }
-          }}
+          onOpenOutline={navigationActions.onOpenOutline}
         />
       ) : null}
     </div>
