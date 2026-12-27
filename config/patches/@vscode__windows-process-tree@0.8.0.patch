@@ -36,7 +36,7 @@ diff --git a/lib/index.js b/lib/index.js
 index e586cd6..458e087 100644
 --- a/lib/index.js
 +++ b/lib/index.js
-@@ -6,12 +6,21 @@
+@@ -6,12 +6,22 @@
  Object.defineProperty(exports, "__esModule", { value: true });
  exports.getAllProcesses = exports.getProcessTree = exports.getProcessCpuUsage = exports.getProcessList = exports.filterProcessList = exports.buildProcessTree = exports.ProcessDataFlag = void 0;
  const util_1 = require("util");
@@ -78,7 +78,7 @@ diff --git a/lib/index.ts b/lib/index.ts
 index 7b53aad..10f51c3 100644
 --- a/lib/index.ts
 +++ b/lib/index.ts
-@@ -5,13 +5,24 @@
+@@ -5,13 +5,25 @@
  
  import { promisify } from 'util';
  
@@ -133,7 +133,7 @@ index 5253960..da7acb8 100644
  
  void GetProcessList(const Napi::CallbackInfo& args) {
    Napi::Env env(args.Env());
-@@ -50,9 +52,37 @@
+@@ -50,9 +52,38 @@
    worker->Queue();
  }
  
@@ -774,7 +774,7 @@ new file mode 100644
 index 0000000..458c43d
 --- /dev/null
 +++ b/src/process_job.h
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,14 @@
 +// Mio: a kill-on-close job object that holds a whole process tree.
 +
 +#ifndef SRC_PROCESS_JOB_H_
@@ -985,7 +985,7 @@ diff --git a/typings/windows-process-tree.d.ts b/typings/windows-process-tree.d.
 index 70e242b..bea544b 100644
 --- a/typings/windows-process-tree.d.ts
 +++ b/typings/windows-process-tree.d.ts
-@@ -7,9 +7,26 @@
+@@ -7,9 +7,29 @@
    export enum ProcessDataFlag {
      None = 0,
      Memory = 1,
