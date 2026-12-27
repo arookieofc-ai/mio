@@ -1,4 +1,5 @@
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
+import { isEndResult } from '../../../../../shared/remote-runtime/control/remote-runtime-shared-control-protocol'
 import type { RuntimeSyncWindowGraph } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { callRuntimeEnvelope, getRemoteRuntimeStatus } from '../../runtime/client/web-runtime-calls'
 import {
@@ -16,14 +17,60 @@ export function createWebRuntimeApi(): NonNullable<Partial<PreloadApi>['runtime'
     call: ({ method, params, timeoutMs }) => callRuntimeEnvelope(method, params, timeoutMs),
     subscribe: async ({ method, params }, callback) => {
       const environment = requireActiveEnvironment()
+      let ended = false
+      let unsubscribed = false
+      let latestRuntimeId = environment.runtimeId ?? ''
       const subscription = await getClientForEnvironment(environment).subscribe(method, params, {
-        onResponse: callback
+        onResponse: (response) => {
+          if (unsubscribed) {
+            return
+          }
+          if (response.ok && response._meta.runtimeId) {
+            latestRuntimeId = response._meta.runtimeId
+          }
+          if (!response.ok || isEndResult(response.result)) {
+            ended = true
+          }
+          callback(response)
+        },
+        // Local callers watch the response stream alone, so surface transport drops as terminal frames.
+        onError: (error) => {
+          if (ended || unsubscribed) {
+            return
+          }
+          ended = true
+          callback({
+            id: 'web-runtime-subscription-error',
+            ok: false,
+            error,
+            _meta: { runtimeId: latestRuntimeId || null }
+          })
+        },
+        onClose: () => {
+          if (ended || unsubscribed) {
+            return
+          }
+          ended = true
+          callback({
+            id: 'web-runtime-subscription-end',
+            ok: true,
+            result: { type: 'end' },
+            _meta: { runtimeId: latestRuntimeId }
+          })
+        }
       })
       if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
+        unsubscribed = true
         subscription.unsubscribe()
         throw new Error('runtime_manually_disconnected')
       }
-      return subscription
+      return {
+        ...subscription,
+        unsubscribe: () => {
+          unsubscribed = true
+          subscription.unsubscribe()
+        }
+      }
     },
     getTerminalFitOverrides: () => Promise.resolve([]),
     getTerminalDrivers: () => Promise.resolve([]),
