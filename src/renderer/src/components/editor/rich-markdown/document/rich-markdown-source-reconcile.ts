@@ -54,6 +54,7 @@ export function reconcileSerializedMarkdown({
   const baseLf = toLf(baseCanonical)
   const editedLf = toLf(edited)
   const matchTablePadding = createTablePaddingMatcher(originalSourceLf)
+  const comparableSourceLf = matchTablePadding(originalSourceLf)
   const comparableBaseLf = matchTablePadding(baseLf)
   const comparableEditedLf = matchTablePadding(editedLf)
 
@@ -87,17 +88,17 @@ export function reconcileSerializedMarkdown({
     diffs = cleanupSemantic(diffs)
     diffs = cleanupEfficiency(diffs)
   }
-  const patches = makePatches(baseLf, diffs)
+  const patches = makePatches(comparableBaseLf, diffs)
   // applyPatches reads UTF-8 offsets but makePatches emits UTF-16 indices; encode against the divergent source to retain fuzzy seeds.
   const utf8Offsets = getUtf8OffsetsAtCodeUnitIndices(
-    originalSourceLf,
+    comparableSourceLf,
     patches.flatMap((patch) => [patch.start1, patch.start2])
   )
   for (const patch of patches) {
     patch.start1 = utf8Offsets.get(patch.start1) ?? 0
     patch.start2 = utf8Offsets.get(patch.start2) ?? 0
   }
-  const [reconciledLf, results] = applyPatches(patches, originalSourceLf)
+  const [reconciledLf, results] = applyPatches(patches, comparableSourceLf)
 
   if (results.some((applied) => !applied)) {
     return restoreEol(editedLf, eol)
