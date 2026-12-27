@@ -48,7 +48,7 @@ function classifyCreateError(error: unknown): CreateHostedReviewResult {
   }
   const lower = message.toLowerCase()
   const status = error instanceof HostedReviewApiRequestError ? error.status : null
-  if (status === 401 || status === 403 || lower.includes('unauthorized')) {
+  if (status === 401 || status === 403 || (status === null && lower.includes('unauthorized'))) {
     return {
       ok: false,
       code: 'auth_required',
