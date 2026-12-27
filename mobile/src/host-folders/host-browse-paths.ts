@@ -1,28 +1,17 @@
 import type { FilesystemPathFlavor } from '../../../src/shared/file-access/filesystem-path-flavor'
 
-export type BrowsePathParts =
-  | { kind: 'posix'; segments: string[] }
-  | { kind: 'drive'; driveRoot: string; segments: string[] }
-
-// Bare `M:` is a root here because forwarding it would be drive-relative.
-const DRIVE_ANCHOR_RE = /^[A-Za-z]:([\\/]|$)/
+const DRIVE_PATH_RE = /^[A-Za-z]:([\\/]|$)/
 const UNC_ROOT_RE = /^([\\/]{2}[^\\/]+([\\/])[^\\/]+)(?=[\\/]|$)/
 
-function uncPathParts(p: string) {
-  return UNC_ROOT_RE.exec(p)
+function uncPathParts(path: string) {
+  return UNC_ROOT_RE.exec(path)
 }
 
-function normalizeWindowsBrowsePath(p: string): string {
-  return p
-    .normalize('NFC')
-    .replace(/\\/g, '/')
-    .replace(/\/+/g, '/')
+function normalizeWindowsBrowsePath(path: string): string {
+  return path
+    .replace(/[\\/]+/g, '/')
     .replace(/\/$/, '')
     .toLowerCase()
-}
-
-export function isDrivePath(p: string): boolean {
-  return DRIVE_ANCHOR_RE.test(p)
 }
 
 export function areHostBrowsePathsEqual(
@@ -35,55 +24,14 @@ export function areHostBrowsePathsEqual(
     : left === right
 }
 
-export function isDriveRoot(p: string): boolean {
-  return /^[A-Za-z]:[\\/]?$/.test(p)
-}
-
-export function driveRootOf(p: string): string {
-  return `${p[0].toUpperCase()}:\\`
-}
-
-export function splitBrowsePath(
-  p: string,
-  pathFlavor: FilesystemPathFlavor = 'posix'
-): BrowsePathParts {
-  if (pathFlavor === 'win32' && isDrivePath(p)) {
-    return {
-      kind: 'drive',
-      driveRoot: driveRootOf(p),
-      segments: p.slice(2).split(/[\\/]/).filter(Boolean)
-    }
-  }
-  return { kind: 'posix', segments: p.split('/').filter(Boolean) }
-}
-
-// Backslash targets the remote Windows host regardless of the client's platform.
-export function joinDrivePath(base: string, name: string): string {
-  return `${base.replace(/[\\/]+$/, '')}\\${name}`
-}
-
-// Up from a drive root returns to the host drive list.
-export function parentOfDrivePath(p: string): string {
-  if (isDriveRoot(p)) {
+function parentDrivePath(path: string): string {
+  if (path.length < 4 && DRIVE_PATH_RE.test(path)) {
     return '/'
   }
-  const parts = splitBrowsePath(p, 'win32')
-  if (parts.kind !== 'drive') {
-    return p
-  }
-  const parentSegments = parts.segments.slice(0, -1)
-  return parentSegments.length === 0
-    ? parts.driveRoot
-    : `${parts.driveRoot}${parentSegments.join('\\')}`
-}
-
-export function driveBreadcrumbPath(
-  driveRoot: string,
-  segments: string[],
-  endIndex: number
-): string {
-  const kept = segments.slice(0, endIndex + 1)
-  return kept.length === 0 ? driveRoot : `${driveRoot}${kept.join('\\')}`
+  const parent = path.replace(/[\\/]+[^\\/]+$/, '').replace(/\//g, '\\')
+  return parent.length === 2
+    ? `${parent.toUpperCase()}\\`
+    : `${parent[0].toUpperCase()}${parent.slice(1)}`
 }
 
 // Paths on the host a browser lists, spelled as that host spells them (desktop's server browser, the phone's).
@@ -92,13 +40,12 @@ export function joinHostBrowsePath(
   name: string,
   pathFlavor: FilesystemPathFlavor = 'posix'
 ): string {
-  // Drive rows in a Windows host-root listing are already absolute (`M:\`).
   if (pathFlavor === 'win32') {
-    if (resolvedPath === '/' && isDrivePath(name)) {
-      return driveRootOf(name)
+    if (resolvedPath === '/' && DRIVE_PATH_RE.test(name)) {
+      return `${name[0].toUpperCase()}:\\`
     }
-    if (isDrivePath(resolvedPath)) {
-      return joinDrivePath(resolvedPath, name)
+    if (DRIVE_PATH_RE.test(resolvedPath)) {
+      return `${resolvedPath.replace(/[\\/]+$/, '')}\\${name}`
     }
     const unc = uncPathParts(resolvedPath)
     if (unc) {
@@ -109,24 +56,23 @@ export function joinHostBrowsePath(
 }
 
 export function parentHostBrowsePath(
-  p: string,
+  path: string,
   pathFlavor: FilesystemPathFlavor = 'posix'
 ): string {
   if (pathFlavor === 'win32') {
-    if (isDrivePath(p)) {
-      return parentOfDrivePath(p)
+    if (DRIVE_PATH_RE.test(path)) {
+      return parentDrivePath(path)
     }
-    const unc = uncPathParts(p)
+    const unc = uncPathParts(path)
     if (unc) {
-      const lastSeparator = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'))
-      return lastSeparator + 1 >= p.length
-        ? p
-        : p.slice(0, Math.max(unc[1].length + 1, lastSeparator))
+      const lastSeparator = Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/'))
+      return lastSeparator + 1 >= path.length
+        ? path
+        : path.slice(0, Math.max(unc[1].length + 1, lastSeparator))
     }
   }
-  if (p === '/' || p === '') {
+  if (path === '/' || path === '') {
     return '/'
   }
-  const parent = p.replace(/\/[^/]+\/?$/, '')
-  return parent || '/'
+  return path.replace(/\/[^/]+\/?$/, '') || '/'
 }
