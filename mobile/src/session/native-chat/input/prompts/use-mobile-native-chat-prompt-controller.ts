@@ -60,6 +60,7 @@ export function useMobileNativeChatPromptController({
   | 'nativeChatAskPending'
   | 'nativeChatAskSendSource'
   | 'nativeChatAskKey'
+  | 'nativeChatAskStartedAt'
   | 'dismissNativeChatAsk'
   | 'collapseNativeChatAsk'
   | 'handleNativeChatAnswerAsk'
@@ -140,6 +141,7 @@ export function useMobileNativeChatPromptController({
         }
       : undefined,
     nativeChatAskKey: askDismissal.askKey,
+    nativeChatAskStartedAt: askDismissal.askStartedAt,
     dismissNativeChatAsk: askDismissal.dismissAsk,
     collapseNativeChatAsk: askDismissal.collapseAsk,
     nativeChatCollapsedPrompt: askDismissal.collapsedAsk ?? promptCards.nativeChatCollapsedPrompt,

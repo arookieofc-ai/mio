@@ -4,7 +4,9 @@ import { sliceTailAtCodeUnitLimit } from '../../../../../shared/text/surrogate-s
 import { carryTerminalTailSentinelMatches } from './terminal-tail-sentinel-index'
 import {
   applyTerminalLineControls,
+  isDefaultTailCursor,
   processTerminalTailCompleteSegments,
+  retainPartialLineBlanks,
   splitRetainedTerminalTailSegments,
   trimTerminalLineRight
 } from './terminal-tail-line-controls'
@@ -165,7 +167,7 @@ export function appendNormalizedToTailBuffer(
     newlyCompletedLines.push(ownRetainedString(trimTerminalLineRight(piece)))
   }
   const partialResult = applyTerminalLineControls(segments.partialSegment)
-  const nextPartialLine = trimTerminalLineRight(partialResult.text)
+  const nextPartialLine = retainPartialLineBlanks(partialResult.text)
   const retainedPartialLine = ownRetainedString(
     sliceTailAtCodeUnitLimit(nextPartialLine, MAX_TAIL_PARTIAL_CHARS)
   )
@@ -182,7 +184,7 @@ export function appendNormalizedToTailBuffer(
     // Why gated: a chunk that neither completes a line nor grows the partial cannot breach the
     // character cap, and re-checking it would evict on a tail that has not changed size.
     newCompleteLines > 0 || retainedPartialLine.length > previousPartialLine.length
-      ? retainedPartialLine.length
+      ? trimTerminalLineRight(retainedPartialLine).length
       : null
   )
   const nextLines = built.lines
@@ -193,7 +195,7 @@ export function appendNormalizedToTailBuffer(
     built.truncated
 
   const redrawCursor =
-    !partialResult.hadControl || partialResult.cursorColumn === nextPartialLine.length
+    !partialResult.hadControl || isDefaultTailCursor(nextPartialLine, partialResult.cursorColumn)
       ? null
       : {
           rowFromEnd: 0,
@@ -277,7 +279,7 @@ function appendNormalizedToMultilineTailBuffer(
     0,
     keepEnd,
     appended,
-    windowed.partialLine.length
+    trimTerminalLineRight(windowed.partialLine).length
   )
   return {
     lines: built.lines,

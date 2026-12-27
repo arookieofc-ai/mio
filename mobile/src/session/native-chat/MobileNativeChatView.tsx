@@ -127,6 +127,7 @@ export function MobileNativeChatView({
   structuredComposer: structured = null,
   ask,
   askKey,
+  askStartedAt,
   onDismissAsk,
   onAnswerAsk,
   askPending,
@@ -327,7 +328,8 @@ export function MobileNativeChatView({
       <MobileNativeChatPromptCard
         key={promptKey ?? undefined}
         answering={promptOwnsInput && keyboardInset > 0}
-        {...{ askPending, askSendSource, ask, askKey, onDismissAsk, onAnswerAsk }}
+        {...{ askPending, askSendSource, ask, askKey, askStartedAt }}
+        {...{ sendSurfaceId, sessionId, onDismissAsk, onAnswerAsk }}
         {...{ onCancelAsk, onCancelPrompt, onCollapseAsk }}
         requiresTerminal={askRequiresTerminal}
         {...{ permission, onRespondPermission, question, onAnswerQuestion, onCollapsePrompt }}

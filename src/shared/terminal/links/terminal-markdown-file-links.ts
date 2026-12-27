@@ -9,6 +9,9 @@ const ESCAPABLE_PUNCTUATION = /^[!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~]$/
 const MARKDOWN_ESCAPE = /\\([!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~])/g
 const NON_ESCAPE_BACKSLASH = /\\(?![!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~])/
 
+// Same relative roots chat reads as Windows paths (`windows-path-text.ts`): `\\.\\`, `..\\`, `~\\`, `%VAR%\\`, `$VAR\\`.
+const WINDOWS_RELATIVE_ROOT = /^(?:\.{1,2}|~|%\w+(?:\([Xx]86\))?%|\$(?:env:)?[A-Za-z_]\w*)\\/
+
 type MarkdownDestination = { start: number; end: number; closingIndex: number }
 
 function skipWhitespace(text: string, index: number, limit: number): number {
@@ -80,7 +83,8 @@ function readDestination(text: string, openingIndex: number): MarkdownDestinatio
 function unescapeMarkdownDestination(destination: string): string {
   if (
     isWindowsAbsolutePathLike(destination) ||
-    !destination.includes('/') ||
+    (!destination.includes('/') &&
+      (!/\\[)\]#]/.test(destination) || WINDOWS_RELATIVE_ROOT.test(destination))) ||
     NON_ESCAPE_BACKSLASH.test(destination)
   ) {
     return destination

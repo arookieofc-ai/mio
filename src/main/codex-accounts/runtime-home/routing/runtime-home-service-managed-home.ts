@@ -256,8 +256,8 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
     this.store.updateSettings({
       activeCodexManagedAccountId: null,
       activeCodexManagedAccountIdsByRuntime: {
-        ...normalizeCodexRuntimeSelection(settings),
-        host: null
+        host: null,
+        wsl: normalizeCodexRuntimeSelection(settings).wsl
       }
     })
     this.lastSyncedAccountId = null

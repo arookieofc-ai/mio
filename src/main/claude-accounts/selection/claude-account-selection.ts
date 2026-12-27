@@ -112,7 +112,7 @@ export class ClaudeAccountSelection {
     return {
       accounts: sortProviderAccountSummaries(accounts, settings.providerAccountOrder?.claude),
       activeAccountId: selection.host,
-      activeAccountIdsByRuntime: selection,
+      activeAccountIdsByRuntime: { host: selection.host, wsl: selection.wsl },
       ...(accounts.length > 0
         ? { systemDefaultHome: this.runtimeAuth.router.systemDefaultHome() }
         : {}),
@@ -232,7 +232,8 @@ export class ClaudeAccountSelection {
   async select(
     accountId: string | null,
     target?: ClaudeAccountSelectionTarget,
-    current?: () => boolean
+    current?: () => boolean,
+    by: 'person' | 'automatic' = 'person'
   ): Promise<ClaudeRateLimitAccountsState> {
     let effectiveTarget: ClaudeAccountSelectionTarget = target ?? { runtime: 'host' }
     if (accountId !== null) {
@@ -258,7 +259,8 @@ export class ClaudeAccountSelection {
     const nextSelection = setSelectedClaudeAccountIdForTarget(
       normalizeClaudeRuntimeSelection(previous),
       accountId,
-      effectiveTarget
+      effectiveTarget,
+      by
     )
     await this.applySelection(previous, effectiveTarget, {
       activeClaudeManagedAccountId: nextSelection.host,
