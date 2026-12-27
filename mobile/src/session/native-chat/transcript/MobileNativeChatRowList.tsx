@@ -4,6 +4,7 @@ import type { LegacyComposedGesture } from 'react-native-gesture-handler'
 import { MobileNativeChatPinchZoom } from './viewport/mobile-native-chat-pinch-zoom'
 import type { MobileNativeChatRowKeys } from './projection/mobile-native-chat-row-keys'
 import { MobileNativeChatPageList } from './viewport/MobileNativeChatPageList'
+import { MobileNativeChatChangedFilesCardContext } from './tool-results/mobile-native-chat-changed-files-card-context'
 import {
   mobileNativeChatRowAnchor,
   type MobileNativeChatTailFollow
@@ -31,6 +32,7 @@ type Props = Pick<
   /** With a header, the row below it anchors the native list's visible content. */
   hasHeader: boolean
   pinchGesture: LegacyComposedGesture
+  drawsChangedFilesCard: boolean
 }
 
 export function MobileNativeChatRowList(props: Props): ReactElement {
@@ -40,38 +42,42 @@ export function MobileNativeChatRowList(props: Props): ReactElement {
     const { roots, runs, layoutKey, onNearTop, itemJump } = props
     return (
       <MobileNativeChatPinchZoom gesture={props.pinchGesture}>
-        <MobileNativeChatPageList
-          {...tail.pageListProps}
-          {...{ rows, rowKeys, roots, renderItem, runs, contentContainerStyle, layoutKey }}
-          {...{ header, footer, emptyStateView, onScroll, onNearTop, itemJump }}
-        />
+        <MobileNativeChatChangedFilesCardContext.Provider value={props.drawsChangedFilesCard}>
+          <MobileNativeChatPageList
+            {...tail.pageListProps}
+            {...{ rows, rowKeys, roots, renderItem, runs, contentContainerStyle, layoutKey }}
+            {...{ header, footer, emptyStateView, onScroll, onNearTop, itemJump }}
+          />
+        </MobileNativeChatChangedFilesCardContext.Provider>
       </MobileNativeChatPinchZoom>
     )
   }
   return (
     <MobileNativeChatPinchZoom gesture={props.pinchGesture}>
-      <FlatList
-        {...tail.listProps}
-        data={rows}
-        keyExtractor={rowKeys.keyOf}
-        renderItem={renderItem}
-        contentContainerStyle={contentContainerStyle}
-        // Let link/file taps land while the composer keyboard is up
-        // instead of being swallowed by the dismiss gesture.
-        keyboardShouldPersistTaps="handled"
-        onScroll={onScroll}
-        onScrollBeginDrag={tail.beginUserScroll}
-        onScrollEndDrag={tail.endUserDrag}
-        onMomentumScrollBegin={tail.beginMomentum}
-        onMomentumScrollEnd={tail.endMomentum}
-        scrollEventThrottle={32}
-        onContentSizeChange={tail.pinToTailAfterContentResize}
-        onLayout={tail.pinToTail}
-        maintainVisibleContentPosition={mobileNativeChatRowAnchor(props.hasHeader)}
-        ListHeaderComponent={header ?? undefined}
-        ListFooterComponent={footer ?? undefined}
-        ListEmptyComponent={emptyStateView ?? undefined}
-      />
+      <MobileNativeChatChangedFilesCardContext.Provider value={props.drawsChangedFilesCard}>
+        <FlatList
+          {...tail.listProps}
+          data={rows}
+          keyExtractor={rowKeys.keyOf}
+          renderItem={renderItem}
+          contentContainerStyle={contentContainerStyle}
+          // Let link/file taps land while the composer keyboard is up
+          // instead of being swallowed by the dismiss gesture.
+          keyboardShouldPersistTaps="handled"
+          onScroll={onScroll}
+          onScrollBeginDrag={tail.beginUserScroll}
+          onScrollEndDrag={tail.endUserDrag}
+          onMomentumScrollBegin={tail.beginMomentum}
+          onMomentumScrollEnd={tail.endMomentum}
+          scrollEventThrottle={32}
+          onContentSizeChange={tail.pinToTailAfterContentResize}
+          onLayout={tail.pinToTail}
+          maintainVisibleContentPosition={mobileNativeChatRowAnchor(props.hasHeader)}
+          ListHeaderComponent={header ?? undefined}
+          ListFooterComponent={footer ?? undefined}
+          ListEmptyComponent={emptyStateView ?? undefined}
+        />
+      </MobileNativeChatChangedFilesCardContext.Provider>
     </MobileNativeChatPinchZoom>
   )
 }

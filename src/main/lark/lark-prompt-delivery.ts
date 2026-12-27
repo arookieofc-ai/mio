@@ -140,11 +140,11 @@ export async function retireLarkPrompts(
         ? 'This prompt is no longer pending.'
         : reason.kind === 'answered_here'
           ? '✓ Answered here'
-        : `✓ ${
-            reason.answeredWith
-              ? `${prompt.kind === 'approval' ? '' : 'Selected: '}${escapeLarkMarkdownInline(reason.answeredWith)} in Mio`
-              : 'Answered in Mio'
-          }`
+          : `✓ ${
+              reason.answeredWith
+                ? `${prompt.kind === 'approval' ? '' : 'Selected: '}${escapeLarkMarkdownInline(reason.answeredWith)} in Mio`
+                : 'Answered in Mio'
+            }`
     const resolved = buildResolvedPromptCard({ title: prompt.title, resolutionText })
     await client?.patchCardMessage(prompt.openMessageId, resolved).catch((error: unknown) => {
       console.warn('[lark-bridge] failed to patch retired prompt card', {

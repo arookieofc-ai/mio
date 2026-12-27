@@ -20,7 +20,7 @@ import type { BotRequestAsker } from '../../shared/bots/bot-acts-for'
 import { BotItemError } from './bot-item-error'
 import { BotItemsPartiallyAnsweredReads } from './bot-items-partially-answered-questions'
 import type { BotItemEventRecord, BotItemLinkRecord, BotItemRecord } from './bot-items-schema'
-import { readStatusEvents } from './bot-item-status-events-read'
+import { botItemStatusEventSelect, botItemStatusEvents } from './bot-item-status-event-select'
 
 export type BotItemOwnerStatusTarget = {
   uid: string
@@ -131,9 +131,10 @@ export class BotItemsReads extends BotItemsPartiallyAnsweredReads {
     const cursor = query.cursor
       ? ' AND (last_activity_at < ? OR (last_activity_at = ? AND number < ?))'
       : ''
-    const items = this.db
+    const statusEventColumn = query.withStatusEvents ? `, ${botItemStatusEventSelect}` : ''
+    const rows = this.db
       .prepare(
-        `SELECT items.* FROM ${from} ${scope}
+        `SELECT items.*${statusEventColumn} FROM ${from} ${scope}
            AND status IN (SELECT value FROM json_each(?))${cursor}
          ORDER BY last_activity_at DESC, number DESC LIMIT ?`
       )
@@ -144,14 +145,12 @@ export class BotItemsReads extends BotItemsPartiallyAnsweredReads {
         ...(query.cursor ? [query.cursor.at, query.cursor.at, query.cursor.number] : []),
         query.limit
       )
-      .map(itemRecordOf)
-    const statusEvents = query.withStatusEvents
-      ? readStatusEvents(
-          this.db,
-          items.map(({ uid }) => uid)
-        )
-      : undefined
-    return { items, counts, ...(statusEvents ? { statusEvents } : {}) }
+    const statusEvents = query.withStatusEvents ? botItemStatusEvents(rows) : undefined
+    return {
+      items: rows.map(itemRecordOf),
+      counts,
+      ...(statusEvents ? { statusEvents } : {})
+    }
   }
 
   /** Every Needs you item's bot, last activity and snooze, so the bot list counts what needs the owner. */
