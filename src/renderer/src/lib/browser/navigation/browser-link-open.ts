@@ -20,6 +20,7 @@ import {
   hasPendingEntityTab
 } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import { captureBrowserLinkReveal } from './browser-link-reveal'
+import { reopenFilePreview } from './reopen-file-preview'
 import type { AppState } from '@/store/types'
 import type { CreateBrowserTabOptions } from '@/store/slices/browser/browser-slice-contract'
 
@@ -179,6 +180,13 @@ export async function openLocalBrowserLink(params: {
       })
     ) {
       return { status: 'refused' }
+    }
+    if (
+      selection.match &&
+      destination.resource.kind !== 'website' &&
+      context.isCurrentRequest?.() !== false
+    ) {
+      reopenFilePreview(actual.browserPageId, destination.resource)
     }
     focusOpenedBrowserLink(actual)
     retainCreatedTab = true

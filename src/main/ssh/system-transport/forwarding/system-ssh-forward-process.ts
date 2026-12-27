@@ -7,6 +7,7 @@ import { buildForwardProcessSshArgs, type SystemSshBuildArgsOptions } from '../s
 import { findSystemSsh } from '../system-ssh-binary'
 import { reserveLocalForwardPort } from './system-ssh-forward-port-reservation'
 import { insertForwardArgsBeforeDestination } from './system-ssh-forward-arguments'
+import { formatOpenSshForwardHost } from './system-ssh-muxed-forward-cancel'
 import type { SshTarget } from '../../../../shared/remote-runtime/ssh/ssh-types'
 
 export const SYSTEM_SSH_FORWARD_STARTUP_GRACE_MS = 750
@@ -66,7 +67,7 @@ export async function buildSystemSshPortForwardArgs(
     '-o',
     'ExitOnForwardFailure=no',
     '-L',
-    `127.0.0.1:${localPort}:${remoteHost}:${remotePort}`
+    `127.0.0.1:${localPort}:${formatOpenSshForwardHost(remoteHost)}:${remotePort}`
   ])
 }
 

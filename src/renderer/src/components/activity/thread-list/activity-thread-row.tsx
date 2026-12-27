@@ -1,5 +1,5 @@
 import React from 'react'
-import { Bell, ExternalLink, X } from 'lucide-react'
+import { Archive, Bell, ExternalLink, X } from 'lucide-react'
 import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
 import { formatAgentTypeLabel } from '../../../../../shared/agent-status/presentation/agent-type-label'
 import { Button } from '@/components/ui/button'
@@ -36,12 +36,14 @@ function ActivityThreadRowAction({
   label,
   onClick,
   keyboardReachable = false,
+  className,
   children
 }: {
   label: string
   onClick: () => void
   // Hover-only actions stay `invisible` so long lists don't gain a tab stop per row.
   keyboardReachable?: boolean
+  className?: string
   children: React.ReactNode
 }): React.JSX.Element {
   return (
@@ -54,7 +56,8 @@ function ActivityThreadRowAction({
           size="icon-xs"
           className={cn(
             'size-4 p-0 text-muted-foreground transition-opacity hover:text-foreground can-hover:pointer-events-none can-hover:opacity-0 can-hover:group-hover:pointer-events-auto can-hover:group-hover:opacity-100 focus-visible:opacity-100',
-            !keyboardReachable && 'can-hover:invisible can-hover:group-hover:visible'
+            !keyboardReachable && 'can-hover:invisible can-hover:group-hover:visible',
+            className
           )}
           aria-label={label}
           onClick={(event) => {
@@ -124,6 +127,9 @@ export const ActivityThreadRow = React.memo(function ActivityThreadRow({
 
   if (compactSessionRow) {
     const hasTrailingToggle = childCount > 0 && depth > 0 && Boolean(onToggleChildren)
+    const archiveActionEnd = hasTrailingToggle ? 'end-7' : 'end-1'
+    const rowPaddingEnd =
+      hasTrailingToggle && onClear ? 'pe-14' : hasTrailingToggle || onClear ? 'pe-7' : 'pe-1.5'
     return (
       <ActivityThreadHoverCard
         thread={thread}
@@ -139,7 +145,7 @@ export const ActivityThreadRow = React.memo(function ActivityThreadRow({
           data-worktree-card-selected={multiSelected || undefined}
           data-session-depth={depth}
           data-retained-closed-session={thread.isRetainedClosedSession ? 'true' : undefined}
-          className="relative min-w-0 rounded-md worktree-sidebar-card-hover"
+          className="group relative min-w-0 rounded-md worktree-sidebar-card-hover"
         >
           <ProjectSessionDepthGuides depth={depth} />
           {childCount > 0 && depth === 0 && onToggleChildren ? (
@@ -157,7 +163,7 @@ export const ActivityThreadRow = React.memo(function ActivityThreadRow({
             className={cn(
               'flex h-7 w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md text-left text-xs outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring',
               projectSessionIndentClass(depth),
-              hasTrailingToggle ? 'pe-7' : 'pe-1.5'
+              rowPaddingEnd
             )}
           >
             <ThreadAgentStateIndicator thread={thread} />
@@ -176,6 +182,19 @@ export const ActivityThreadRow = React.memo(function ActivityThreadRow({
               </span>
             ) : null}
           </button>
+          {onClear ? (
+            <ActivityThreadRowAction
+              label={t(
+                'auto.components.activity.ActivityThreadRow.archiveCompletedSession',
+                'Archive completed session'
+              )}
+              keyboardReachable
+              className={cn('absolute top-1/2 z-10 -translate-y-1/2', archiveActionEnd)}
+              onClick={() => onClear(thread)}
+            >
+              <Archive className="size-2.75" />
+            </ActivityThreadRowAction>
+          ) : null}
           {hasTrailingToggle && onToggleChildren ? (
             <ProjectSessionChildrenToggle
               childCount={childCount}

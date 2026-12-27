@@ -18,6 +18,13 @@ export function getReviewLabel(review: WorktreeCardPrDisplay): 'MR' | 'PR' {
   return review.provider === 'gitlab' ? 'MR' : 'PR'
 }
 
+export function isReviewReadyForReview(review: WorktreeCardPrDisplay): boolean {
+  return (
+    review.state === 'open' &&
+    getProviderChecksOutcome(review.checksSummary, review.status ?? undefined) === 'success'
+  )
+}
+
 export function getProviderName(review: WorktreeCardPrDisplay): string {
   if (review.provider === 'gitlab') {
     return 'GitLab'
@@ -37,13 +44,13 @@ export function getProviderName(review: WorktreeCardPrDisplay): string {
 // Open reviews take check tones; draft/closed/merged keep state tones, and unconfirmed stateless rows flag problems only.
 export function getReviewChecksTone(status: CheckPresentationOutcome | undefined): string | null {
   if (status === 'failure') {
-    return 'text-rose-500/85'
+    return 'text-destructive'
   }
   if (status === 'pending') {
-    return 'text-amber-500/85'
+    return 'text-status-warning'
   }
   if (status === 'success') {
-    return 'text-emerald-500/80'
+    return 'text-status-success'
   }
   return status === 'cancelled' ? 'text-muted-foreground/60' : null
 }
@@ -64,7 +71,7 @@ function getStateTone(state: WorktreeCardPrDisplay['state']): string {
     return 'text-purple-600/70 dark:text-purple-400/70'
   }
   if (state === 'open') {
-    return 'text-emerald-500/80'
+    return 'text-status-success'
   }
   if (state === 'closed') {
     return 'text-muted-foreground/60'

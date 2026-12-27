@@ -7,6 +7,7 @@ export type BrowserGuestActivity = {
   visibilityGeneration: number
   revision: number
   protection?: BrowserGuestDiscardProtectionChange['protection']
+  protectionReason?: BrowserGuestDiscardProtectionChange['reason']
 }
 
 export const browserGuestActivity = new Map<string, BrowserGuestActivity>()
@@ -73,6 +74,7 @@ export function updateBrowserGuestProtection(event: BrowserGuestDiscardProtectio
     return
   }
   entry.protection = event.protection
+  entry.protectionReason = event.reason
   invalidateBrowserGuestActivity(event.browserPageId)
 }
 

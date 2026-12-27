@@ -36,11 +36,15 @@ import {
   type SlotTarget
 } from '../slots/worktree-card-slot-targets'
 import { createWorkspaceUnreadSelector } from './worktree-card-workspace-unread-selector'
+import { useWslHostOffForRepo } from '../review/use-wsl-host-off-review'
 import {
   WorktreeCardSlot,
+  WorktreeCardReviewPill,
   WorktreeCardTitlePills,
   WorktreeCardTitleTime
 } from '../slots/WorktreeCardSlot'
+import type { WorktreeCardPrDisplay } from '../review/worktree-card-pr-display'
+import { isReviewReadyForReview } from '../review/worktree-review-presentation'
 
 const NO_DESCENDANTS: readonly HostScopedWorktreeKey[] = []
 const NO_EXCEPTIONS: readonly SlotException[] = []
@@ -53,6 +57,8 @@ type TitleStatus = {
   unread: boolean
   /** The lane status collapsed descendants claim (needs you, failed, working); null when quiet. */
   lineageStatus: WorktreeStatus | null
+  review: WorktreeCardPrDisplay | null
+  reviewStale: boolean
   at: number | null
   resolveTargets: (kind: SlotException['kind']) => SlotTarget[]
 }
@@ -97,6 +103,7 @@ export function WorktreeCardTitleStatusProvider({
   const hiddenDescendants = lineageCollapsed ? descendants : NO_DESCENDANTS
   const lineage = useLineageSlotSummary(descendants, lineageCollapsed)
   const collapsedLineage = lineage.exceptions
+  const reviewStale = useWslHostOffForRepo(card.repo)
   const lastActivityAt = worktree.lastActivityAt > 0 ? worktree.lastActivityAt : null
   const visibleAgentTargets = useMemo(
     () => (linesShown ? slotTargetsFromAgentLines(worktree.id, signals, worktree.hostId) : []),
@@ -153,9 +160,10 @@ export function WorktreeCardTitleStatusProvider({
   // the same dot even when the line is visible, or expanding hides where the unread came from.
   const unread = titleRowUnread({ lines: signals.allSignals, collapsedLineage, workspaceUnread })
   const lineageStatus = lineageLaneStatus(collapsedLineage)
+  const review = card.statusLaneReview
   const value = useMemo<TitleStatus>(
-    () => ({ offline, exceptions, unread, lineageStatus, at, resolveTargets }),
-    [at, exceptions, lineageStatus, offline, resolveTargets, unread]
+    () => ({ offline, exceptions, unread, lineageStatus, review, reviewStale, at, resolveTargets }),
+    [at, exceptions, lineageStatus, offline, resolveTargets, review, reviewStale, unread]
   )
   return <TitleStatusContext.Provider value={value}>{children}</TitleStatusContext.Provider>
 }
@@ -170,6 +178,26 @@ export function useWorktreeCardLineageLaneStatus(): WorktreeStatus | null {
   return useContext(TitleStatusContext)?.lineageStatus ?? null
 }
 
+export function useWorktreeCardPrimaryAttention(): 'needs' | 'failed' | 'review' | null {
+  const status = useContext(TitleStatusContext)
+  if (!status || status.offline) {
+    return null
+  }
+  if (status.exceptions.some((exception) => exception.kind === 'needs')) {
+    return 'needs'
+  }
+  if (status.exceptions.some((exception) => exception.kind === 'failed')) {
+    return 'failed'
+  }
+  return !status.reviewStale && status.review && isReviewReadyForReview(status.review)
+    ? 'review'
+    : null
+}
+
+export function useWorktreeCardReviewStale(): boolean {
+  return useContext(TitleStatusContext)?.reviewStale === true
+}
+
 /** The title row's right edge: a pill per loud status the card speaks for, then the time. */
 export function WorktreeCardTitleStatus(): React.JSX.Element | null {
   const status = useContext(TitleStatusContext)
@@ -180,12 +208,18 @@ export function WorktreeCardTitleStatus(): React.JSX.Element | null {
   if (status.offline) {
     return <WorktreeCardSlot signal={{ kind: 'offline' }} now={now} />
   }
+  const hasLoudException = status.exceptions.some(
+    (exception) => exception.kind === 'needs' || exception.kind === 'failed'
+  )
   return (
     <>
       <WorktreeCardTitlePills
         exceptions={status.exceptions}
         resolveTargets={status.resolveTargets}
       />
+      {!hasLoudException && !status.reviewStale && status.review ? (
+        <WorktreeCardReviewPill review={status.review} />
+      ) : null}
       <WorktreeCardTitleTime exceptions={status.exceptions} at={status.at} now={now} />
     </>
   )

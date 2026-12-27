@@ -40,7 +40,7 @@ export type NativeChatComposerInput = Pick<
   /** Deletes every chip of one image, as when its thumbnail goes. */
   removeImageReferences?: (attachmentId: string) => void
   /** Inserts each file at the caret as a pill; its text stays the `@path` reference. */
-  insertFileReferences?: (paths: string[]) => void
+  insertFileReferences?: (paths: string[], staged?: boolean) => void
   /** One user paste transaction; ordinary history retains the replaced rich selection. */
   stagePastedText?: (token: string) => void
   /** One undo step; false, changing nothing, when a range would cut into a pill. */

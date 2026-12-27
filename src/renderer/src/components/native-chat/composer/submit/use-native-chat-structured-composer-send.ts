@@ -1,7 +1,8 @@
 import { serializeNativeChatAgentReferences } from '../pickers/native-chat-agent-reference-send'
 import {
   hasNativeChatStagedFiles,
-  captureNativeChatStagedInput
+  captureNativeChatStagedInput,
+  forgetRemovedNativeChatStagedFiles
 } from '../../drafts/native-chat-draft-attachment-staging'
 import { mayHoldAgentReferences } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
@@ -41,6 +42,7 @@ import {
   updateNativeChatComposerDraft
 } from '../../drafts/native-chat-composer-draft-store'
 import { nativeChatComposerDraftLeftAfterSend } from '../../drafts/native-chat-composer-draft-comparison'
+import { currentDraftScope } from '../../drafts/native-chat-launch-draft-source'
 import {
   admitNativeChatPastedText,
   projectNativeChatPastedText
@@ -246,6 +248,7 @@ export function useNativeChatStructuredComposerSend({
             revealsTranscript && (!hostCommand || isCurrent()) ? revealAdmitted : undefined
           )
           consume()
+          forgetRemovedNativeChatStagedFiles(currentDraftScope(draftScopeKey))
           return true
         })
         .catch((error) => {

@@ -38,3 +38,13 @@ export const nativeChatCiResultLinesRead = bindDeferredRpcOperation(
     read: reportedBooleanSettingReader('nativeChatCiResultLines', 'ci-result-lines')
   })
 )
+
+export const nativeChatTurnDiffsRead = bindDeferredRpcOperation(
+  defineRpcOperation({
+    name: 'settings.native-chat-turn-diffs-or-skip',
+    method: 'settings.get',
+    acceptance: 'success-result-or-skip',
+    barrier: 'after-caller-barrier',
+    read: reportedBooleanSettingReader('nativeChatTurnDiffSummary', 'turn-diffs')
+  })
+)

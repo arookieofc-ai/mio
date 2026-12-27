@@ -18,6 +18,7 @@ import { readBotToolDetails } from './bot-tool-details'
 import { addBotTool, updateBotTool, type BotToolsHome } from './bot-tools-host'
 import { sessionMcpLaunchTools } from '../mcp-servers/session-mcp-launch'
 import {
+  botOwnTool,
   botOwnTools,
   botToolsPath,
   changeBotToolServers,
@@ -82,6 +83,31 @@ describe("a bot's tools file", () => {
     ])
     const own = botOwnTools(await readBotToolServers(folder), folder)
     expect(botToolAppsOf(own, {}).map((app) => app.tool.name)).toEqual(['notion', 'linear'])
+  })
+
+  it('lists a command without the credentials in its arguments', () => {
+    const detail = (...args: string[]): string =>
+      botOwnTool({ name: 'acme', command: 'npx', args }, tempDir('bot-home-')).detail
+    expect(
+      detail('mcp-remote', 'https://acme.test/mcp', '--header', 'Authorization: ApiKey made-up')
+    ).toBe('npx mcp-remote https://acme.test/mcp --header Authorization: [redacted]')
+    expect(detail('acme-mcp', '--api-key', 'made-up', '--port', '80')).toBe(
+      'npx acme-mcp --api-key [redacted] --port 80'
+    )
+    for (const arg of [
+      '--token=made-up',
+      '--token=two made-up',
+      '--header=Authorization: ApiKey made-up',
+      '--header=X-Custom: made-up',
+      '-H=X-Custom: made-up',
+      '-HX-Custom: made-up',
+      'https://acme.test/mcp?token=made-up',
+      'postgres://user:made-up@db.test/app'
+    ]) {
+      expect(detail('acme-mcp', arg)).not.toContain('made-up')
+    }
+    const plain = ['-y', '@acme/mcp@1.2.0', '--dir', '/srv/data', 'C:\\srv\\data', 'npm:acme@1.0.0']
+    expect(detail(...plain)).toBe(`npx ${plain.join(' ')}`)
   })
 
   it('keeps header values out of the file, sealed in the host store bound to the address', async () => {

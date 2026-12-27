@@ -24,7 +24,9 @@ import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime
 import { stageClientFilesForAgent } from '@/runtime/files/imports/agent-file-staging'
 
 export type NativeChatPendingAttachmentOptions = NativeChatAttachmentFocusOptions & {
-  insertReferences?: ((paths: string[]) => void) | null
+  insertReferences?: ((paths: string[], staged?: boolean) => void) | null
+  /** The files wait in the draft for their upload. */
+  staged?: boolean
 }
 
 export type NativeChatPendingAttachmentChips = {

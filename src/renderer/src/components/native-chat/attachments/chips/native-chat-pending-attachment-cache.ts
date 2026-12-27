@@ -10,7 +10,10 @@ import { useCallback, useSyncExternalStore } from 'react'
 import type { NativeChatComposerImageAttachment } from './native-chat-image-attachment'
 import type { NativeChatComposerDraftOwner } from '../../drafts/native-chat-composer-draft-storage'
 import { appendNativeChatAttachmentCache } from './native-chat-attachment-draft'
-import { formatNativeChatFileReference } from '../../../../../../shared/native-chat/input/composer/agent-image-paste'
+import {
+  formatNativeChatFileReference,
+  quoteNativeChatFileReference
+} from '../../../../../../shared/native-chat/input/composer/agent-image-paste'
 import {
   appendToNativeChatComposerDraft,
   readNativeChatComposerDraft
@@ -229,7 +232,8 @@ export function appendNativeChatAttachmentsAfterPending(
 export function settleNativeChatPendingAttachmentReferences(
   scopeKey: string,
   references: { id: string; path: string }[],
-  insertAtCaret?: (paths: string[]) => void
+  insertAtCaret?: (paths: string[], staged?: boolean) => void,
+  staged = false
 ): boolean {
   const originalScope = currentDraftScope(scopeKey)
   scopeKey = references.length
@@ -243,13 +247,10 @@ export function settleNativeChatPendingAttachmentReferences(
     return false
   }
   if (insertAtCaret && scopeKey === originalScope) {
-    insertAtCaret(paths)
+    insertAtCaret(paths, staged)
   } else {
-    insertNativeChatComposerDraftText(
-      scopeKey,
-      paths.map(formatNativeChatFileReference).join(' '),
-      { owner }
-    )
+    const format = staged ? quoteNativeChatFileReference : formatNativeChatFileReference
+    insertNativeChatComposerDraftText(scopeKey, paths.map(format).join(' '), { owner })
   }
   return true
 }

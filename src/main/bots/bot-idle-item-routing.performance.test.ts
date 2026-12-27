@@ -100,7 +100,7 @@ it.each([750, 7_500])('reuses an unchanged %i-step /clear lineage on later turns
     ])
   )
   const store = indexedRecords(records)
-  const idle = [{ chatId: chatId(0), number: 1, key: 'e1' }]
+  const idle = [{ uid: 'item-1', chatId: chatId(0), number: 1, key: 'e1', since: 1 }]
   const route = createBotIdleItemChatRouter()
   const memo = new Map<string, Map<number, string>>()
   botIdleItemsNote(memo, leaf, idle, route(BOT, store.records, leaf, idle))?.given()

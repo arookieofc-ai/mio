@@ -88,11 +88,13 @@ function assertNotShellString(program: string): void {
 /** Always request UTF-8 for wsl.exe's own error messages; default UTF-16 would corrupt stderr even when guest output is ASCII (#9010). */
 function buildHostEnv(env: WslSpec['env']): NodeJS.ProcessEnv {
   const merged: NodeJS.ProcessEnv = { ...process.env }
+  let hasWslEnvOverride = false
   if (process.platform === 'win32') {
     // Windows env names are case-insensitive; drop inherited aliases so explicit proxy casing survives.
     const overridden = new Set(
       [...Object.keys(env ?? {}), 'WSL_UTF8'].map((key) => key.toUpperCase())
     )
+    hasWslEnvOverride = overridden.has('WSLENV')
     for (const key of Object.keys(merged)) {
       const upper = key.toUpperCase()
       if (overridden.has(upper)) {
@@ -105,7 +107,8 @@ function buildHostEnv(env: WslSpec['env']): NodeJS.ProcessEnv {
     const seenUpper = new Set<string>(['WSL_UTF8'])
     for (const [key, value] of Object.entries(env ?? {})) {
       const upper = key.toUpperCase()
-      if (!seenUpper.has(upper)) {
+      // Keep all supplied lists until addWslEnvKeys combines their entries.
+      if (upper === 'WSLENV' || !seenUpper.has(upper)) {
         merged[key] = value
         seenUpper.add(upper)
       }
@@ -118,7 +121,7 @@ function buildHostEnv(env: WslSpec['env']): NodeJS.ProcessEnv {
   const crossable = Object.keys(env ?? {}).filter(
     (key) => !['PATH', 'HOME', 'TMP', 'TEMP', 'WSLENV', 'WSL_UTF8'].includes(key.toUpperCase())
   )
-  if (crossable.length > 0) {
+  if (crossable.length > 0 || hasWslEnvOverride) {
     addWslEnvKeys(merged, crossable)
   }
   return merged
@@ -205,6 +208,7 @@ export async function runWslProcess(spec: WslSpec): Promise<WslResult> {
     }
   }
   const deadline = Date.now() + (spec.timeoutMs ?? DEFAULT_WSL_TIMEOUT_MS)
+  const isTooLate = (): boolean => Date.now() >= deadline
 
   // Reserve at least half the remaining budget for the actual command; cap probing at 4s.
   const remainingForProbe = deadline - Date.now()
@@ -240,6 +244,17 @@ export async function runWslProcess(spec: WslSpec): Promise<WslResult> {
     throw new Error('WSL script is too long to run beside stdin input')
   }
   const argv = delivery === 'argv' ? argvForm : buildGuestArgv(environment, spec, 'stdin')
+
+  if (isTooLate()) {
+    return {
+      environmentResolved: !wantsEnvironment || environment !== null,
+      code: null,
+      stdout: '',
+      stderr: '',
+      timedOut: true,
+      outputTruncated: false
+    }
+  }
 
   // Probe and command share one deadline; never add an independent probe timeout.
   const remainingMs = Math.max(1, deadline - Date.now())

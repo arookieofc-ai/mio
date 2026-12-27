@@ -56,6 +56,13 @@ describe('Linux names with characters a Windows path cannot hold', () => {
     expect(windowsPath).toBe('C:\\work\\a\uF05Cb c\uF03Ad')
     expect(toLinuxPath(windowsPath!)).toBe('/mnt/c/work/a\\b c:d')
   })
+
+  it('keeps paths outside a drvfs mount in the WSL namespace', () => {
+    expect(toWindowsWslDrivePath('/mnt/c/../home')).toBeNull()
+    expect(toWindowsWslPath('/mnt/c/../home', 'Ubuntu')).toBe(
+      '\\\\wsl.localhost\\Ubuntu\\mnt\\c\\..\\home'
+    )
+  })
 })
 
 describe('joinWslUncGitPath', () => {

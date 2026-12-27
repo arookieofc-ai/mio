@@ -121,6 +121,17 @@
   );
 }
 
+:is([data-sidebar-docked='true'], [data-terminal-chat-pane]) .native-chat-composer-gutter {
+  padding-bottom: calc(var(--spacing) * 3);
+}
+
+:is([data-sidebar-docked='true'], [data-terminal-chat-pane]) .native-chat-composer-card {
+  border-color: transparent;
+  border-radius: 0;
+  background-color: var(--chat-pane);
+  box-shadow: none;
+}
+
 @media (width >= 40rem) {
   .native-chat-composer-gutter {
     --composer-gutter: calc(var(--spacing) * 4);

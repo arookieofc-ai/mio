@@ -10,7 +10,9 @@ import {
   createRendererParityTerminal,
   writeToTerminal
 } from '../../../../../shared/terminal/replay/testing/terminal-restore-parity-fixture'
+import { createTerminalOutputCredit } from './terminal-output-credit'
 import { publishTerminalSubscribeBinarySnapshot } from './terminal-subscribe-binary-snapshot'
+import { sendTerminalCreditRecoverySnapshot } from './terminal-subscribe-recovery-snapshot'
 import type { TerminalOutputChunk } from './terminal-stream-types'
 import type {
   TerminalSubscribeBinaryState,
@@ -27,6 +29,7 @@ type PhonePublication = {
   beforeCut?: string
   /** Live bytes the phone receives once the stream is live. */
   afterCut?: string
+  creditRecovery?: { skippedUnits: number }
   pendingQuery?: TerminalReplyQuerySequence
   /** Output buffered while the snapshot was taken. */
   pendingOutput?: TerminalOutputChunk[]
@@ -95,6 +98,7 @@ function visibleRowStyles(terminal: ParityTerminal): string[] {
 async function publishToPhone({
   beforeCut = BEFORE_CUT,
   afterCut = AFTER_CUT,
+  creditRecovery,
   pendingQuery,
   pendingOutput = []
 }: PhonePublication = {}): Promise<string[]> {
@@ -172,9 +176,33 @@ async function publishToPhone({
     serializerGenerationBeforeMobileFit: 0
   }
   model.dispose()
-  await publishTerminalSubscribeBinarySnapshot(args, state, null)
+  if (creditRecovery) {
+    let sent: ReturnType<typeof sendTerminalCreditRecoverySnapshot> | undefined
+    const output = createTerminalOutputCredit({
+      send: (data) => live.push(data),
+      sendRecoverySnapshot: () => {
+        sent = sendTerminalCreditRecoverySnapshot(args, state)
+        return sent
+      }
+    })
+    const flood = 'x'.repeat(1024 * 1024)
+    output.deliver(flood)
+    live.length = 0
+    output.deliver(beforeCut, { seq: beforeCut.length, rawLength: beforeCut.length })
+    output.recoverHeldOutput()
+    output.acknowledge(flood.length)
+    await sent
+    output.deliver(afterCut, {
+      seq: beforeCut.length + creditRecovery.skippedUnits + afterCut.length,
+      rawLength: afterCut.length
+    })
+    output.dispose()
+  } else {
+    await publishTerminalSubscribeBinarySnapshot(args, state, null)
+    live.push(afterCut)
+  }
   // The phone resets its xterm and writes `ESC[0m` + the snapshot, then live output.
-  return [`\x1b[0m${snapshotChunks.join('')}`, ...live, afterCut]
+  return [`\x1b[0m${snapshotChunks.join('')}`, ...live]
 }
 
 async function writePhone(phoneWrites: string[]): Promise<{
@@ -216,6 +244,67 @@ describe('phone terminal snapshot cut inside an escape', () => {
     expect(visibleRows(phone.terminal)[1]).toBe('Error')
     await expectPhoneMatchesDesktop(phone, beforeCut + AFTER_CUT)
   })
+
+  it('recovers a held query once before completing the interrupted color on a phone', async () => {
+    const beforeCut = '\x1b[6n$ claude\r\n\x1b[38;2;200;'
+    const { phone, cursorReplies } = await writePhone(
+      await publishToPhone({ beforeCut, creditRecovery: { skippedUnits: 0 } })
+    )
+    expect(cursorReplies).toBe(1)
+    expect(visibleRows(phone.terminal)[1]).toBe('Error')
+    expect(phone.terminal.buffer.active.getLine(1)?.getCell(0)?.getFgColor()).toBe(0xc81e1e)
+  })
+
+  it('keeps text visible after a gap that could have contained a title terminator', async () => {
+    const { phone } = await writePhone(
+      await publishToPhone({
+        beforeCut: '$ ls\r\n\x1b]2;title',
+        afterCut: 'hello',
+        creditRecovery: { skippedUnits: 1 }
+      })
+    )
+    expect(visibleRows(phone.terminal)[1]).toBe('hello')
+  })
+
+  it.each(['overlap', 'trim', 'same cut'])(
+    'replays a subscription before its split withdrawal across two snapshots (%s)',
+    async (scenario) => {
+      const before = 'covered\x1b[?2031h\x1b[?2031'
+      const burst = scenario === 'trim' ? 'a'.repeat(256 * 1024) : ''
+      const cut = { seq: before.length, escapeTail: '\x1b[?2031' }
+      const first = Promise.resolve(cut)
+      const second = Promise.resolve(
+        scenario === 'same cut' ? cut : { seq: before.length + 1 + burst.length }
+      )
+      const snapshots = [first, second]
+      const writes: string[] = []
+      const output = createTerminalOutputCredit({
+        send: (data) => writes.push(data),
+        sendRecoverySnapshot: () => snapshots.shift()!
+      })
+      const flood = 'x'.repeat(1024 * 1024)
+      output.deliver(flood)
+      writes.length = 0
+      output.deliver(before, { seq: before.length, rawLength: before.length })
+      output.recoverHeldOutput()
+      output.acknowledge(flood.length)
+      const withdraw = (): void => output.deliver('l', { seq: before.length + 1, rawLength: 1 })
+      if (scenario !== 'same cut') {
+        withdraw()
+      }
+      if (burst) {
+        output.deliver(burst, { seq: before.length + 1 + burst.length, rawLength: burst.length })
+      }
+      output.recoverHeldOutput()
+      await first
+      await second
+      if (scenario === 'same cut') {
+        withdraw()
+      }
+      output.dispose()
+      expect(writes.join('')).toBe('\x1b[?2031h\x1b[?2031l')
+    }
+  )
 
   it('lets a buffered chunk that crosses the snapshot finish the cut query', async () => {
     const beforeCut = '$ ls\r\n\x1b[6'

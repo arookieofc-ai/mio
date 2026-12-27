@@ -215,14 +215,17 @@ export function useNativeChatComposerAttachments({
           options?.insertReferences !== undefined
             ? (options.insertReferences ?? undefined)
             : mountedRef.current && !disabledRef.current && !isComposing()
-              ? (paths) =>
+              ? (paths, staged) =>
                   // The paste re-checked the owner just before settling a server-owned image.
                   attachResolvedPaths(
                     paths,
                     null,
-                    owned ? { ...options, targetOwnerIsCurrent: () => true } : options
+                    owned
+                      ? { ...options, staged, targetOwnerIsCurrent: () => true }
+                      : { ...options, staged }
                   )
-              : undefined
+              : undefined,
+          options?.staged
         )
       )
     },
