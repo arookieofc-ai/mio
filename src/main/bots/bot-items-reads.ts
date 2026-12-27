@@ -18,9 +18,10 @@ import {
 } from './bot-items-rows'
 import type { BotRequestAsker } from '../../shared/bots/bot-acts-for'
 import { BotItemError } from './bot-item-error'
+import type { BotItemListQuery } from './bot-item-list-query'
 import { BotItemsPartiallyAnsweredReads } from './bot-items-partially-answered-questions'
 import type { BotItemEventRecord, BotItemLinkRecord, BotItemRecord } from './bot-items-schema'
-import { readStatusEvents } from './bot-item-status-events-read'
+import { BOT_ITEM_STATUS_EVENTS_QUERY } from './bot-item-status-events-query'
 
 export type BotItemOwnerStatusTarget = {
   uid: string
@@ -30,22 +31,6 @@ export type BotItemOwnerStatusTarget = {
   title: string
   status: BotItemStatus
   questionEvent: number | null
-}
-
-export type BotItemListQuery = {
-  botId: string
-  statuses: readonly BotItemStatus[]
-  /** Only these chats' items, counts included. */
-  chatIds?: readonly string[]
-  /** Only items linking this: `item list --link`. */
-  link?: { kind: BotItemLinkKind; ref: string }
-  /** Only these items; the counts stay the whole scope's. */
-  uids?: readonly string[]
-  limit: number
-  /** The last row of the previous page. */
-  cursor?: { at: number; number: number }
-  /** Also read each listed item's newest status event. */
-  withStatusEvents?: boolean
 }
 
 export type BotItemClose = { actor: BotItemActor; actsFor: readonly BotRequestAsker[] | null }
@@ -146,9 +131,11 @@ export class BotItemsReads extends BotItemsPartiallyAnsweredReads {
       )
       .map(itemRecordOf)
     const statusEvents = query.withStatusEvents
-      ? readStatusEvents(
-          this.db,
-          items.map(({ uid }) => uid)
+      ? Object.fromEntries(
+          this.db
+            .prepare(BOT_ITEM_STATUS_EVENTS_QUERY)
+            .all(JSON.stringify(items.map(({ uid }) => uid)))
+            .flatMap((row) => (row.id === null ? [] : [[String(row.uid), Number(row.id)]]))
         )
       : undefined
     return { items, counts, ...(statusEvents ? { statusEvents } : {}) }

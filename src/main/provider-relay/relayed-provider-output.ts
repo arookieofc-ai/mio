@@ -1,4 +1,3 @@
-import type { Readable } from 'node:stream'
 import { setImmediate as waitForImmediate } from 'node:timers/promises'
 import {
   DaemonConnectionLostError,
@@ -10,23 +9,13 @@ import { RelayedProviderHeldOutput } from './relayed-provider-held-output'
 import { RelayedProviderConsumption } from './relayed-provider-consumption'
 import { RelayedProviderAckQueue, scheduleOwnAck } from './relayed-provider-ack-queue'
 import { RelayedProviderDeliveredRequests } from './relayed-provider-delivered-requests'
-import {
-  RelayedProviderAckCursor,
-  type RelayedProviderAckOptions
-} from './relayed-provider-ack-cursor'
+import { RelayedProviderAckCursor } from './relayed-provider-ack-cursor'
 import { RelayedProviderKeptLines, relayHandOffWaitMs } from './relayed-provider-kept-lines'
 import type { RelayedProviderContinuation } from './relayed-provider-continuation'
 import { withTimeout } from '../../shared/concurrency/promise-timeout-fallback'
+import type { RelayedProviderOutputOptions } from './relayed-provider-output-types'
 
 export type { ProviderRelayAckFloor } from './relayed-provider-ack-cursor'
-
-type OutputOptions = RelayedProviderAckOptions & {
-  stdout: Readable
-  /** Holds output until `release()`, except the lines this lets through (answers to new requests). */
-  passWhileHeld?: (line: string) => boolean
-  /** Held output past its cap was let go through `through`: what follows may continue cut items. */
-  onHeldCut?: (through: number) => void
-}
 
 /**
  * A relay's output cursor: lines in seq order onto stdout, each request once, and acks that only
@@ -62,7 +51,7 @@ export class RelayedProviderOutput {
   private durabilityFailed = false
   private stopped = false
 
-  constructor(private readonly options: OutputOptions) {
+  constructor(private readonly options: RelayedProviderOutputOptions) {
     this.held = options.passWhileHeld ? new RelayedProviderHeldOutput() : null
     options.ackFloor?.wake?.(() => this.scheduleAck())
   }

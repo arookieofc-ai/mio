@@ -100,7 +100,9 @@ export function projectRuntimeClientSettings(
     nativeChatQueueFollowUps: nativeChatQueueFollowUps(settings),
     // Phones use the host's changed-files card preference in native chat.
     nativeChatTurnDiffSummary: nativeChatShowsTurnDiffSummary(
-      settings as { nativeChatTurnDiffSummary?: unknown }
+      'nativeChatTurnDiffSummary' in settings
+        ? { nativeChatTurnDiffSummary: settings.nativeChatTurnDiffSummary }
+        : undefined
     ),
     // Resolved, so a phone can tell a reported value from an older host's absence.
     nativeChatCiResultLines: nativeChatShowsCiResultLines(settings),
@@ -114,7 +116,7 @@ export function projectRuntimeClientSettings(
       [
         ...getHostDisplayLabelOverrides({ hostSettingOverrides: settings.hostSettingOverrides })
       ].map(([hostId, displayLabel]) => [hostId, { displayLabel }])
-    ) as RuntimeHostDisplayLabelOverrides
+    ) satisfies RuntimeHostDisplayLabelOverrides
   }
 }
 

@@ -9,7 +9,8 @@ import {
   registerLocalChatActions
 } from '../local-connectors/chat-actions'
 import { defaultTelegramCredentialStorePath } from './telegram-credential-store'
-import type { TelegramHostService, TelegramHostServiceDeps } from './telegram-host-service'
+import type { TelegramHostService } from './telegram-host-service'
+import type { TelegramHostServiceDeps } from './telegram-host-service-types'
 export type { TelegramHostService } from './telegram-host-service'
 import { onTelegramConnectorSwitched, telegramConnectorOn } from './telegram-switch'
 

@@ -63,3 +63,12 @@ Every change must consider these areas:
 3. Mobile
 4. Folder Workspaces
    - Don't assume every workspace is a git worktree.
+
+# Recurring Failure Prevention
+
+- For mobile failures, reproduce the no-phone runtime path first with Expo Web or a script before debugging camera, notification, or native-view behavior.
+- When a terminal or RPC stream looks stuck, verify that real stream data reaches the client before investigating WebView rendering or layout.
+- Foreground and resume paths must wake existing connections, and a reconnect that replaces an RPC client must rebind every mounted consumer to the new client.
+- Remote and native writes, external-link opens, and permission requests must expose a clear failure state and an explicit retry path while preserving the user's current context.
+- Cross-platform path changes must cover UNC authority and share roots, separator flavor, child, parent, join, and Back navigation.
+- Prioritize real-code checks for expensive state machines, persistence, concurrency, data-loss boundaries, and cross-platform paths. Avoid tests that only prove UI wiring, constants, mock calls, or timing.

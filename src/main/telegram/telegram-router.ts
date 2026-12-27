@@ -5,7 +5,7 @@ import {
   localSenderRole
 } from '../local-connectors/admission'
 import type { Bot } from '../../shared/bot-types'
-import type { TelegramMessage, TelegramUpdate, TelegramUser } from './telegram-api-types'
+import type { TelegramMessage, TelegramUpdate } from './telegram-api-types'
 import {
   addressesOther,
   displayNameOf,
@@ -23,9 +23,9 @@ import {
 } from './telegram-addressing'
 import type { TelegramBotCredential } from './telegram-credential-store'
 import { listTelegramAttachments } from './telegram-media'
-import type { TelegramRecentContext } from './telegram-recent-context'
 import { bindTelegramGroupMessage, findTelegramGroupThread } from './telegram-group-thread'
-import type { TelegramStateStore } from './telegram-state-store'
+import type { TelegramRouterDeps } from './telegram-router-types'
+import { routeUnclaimedTelegramMessage } from './telegram-unclaimed-message-route'
 
 const DM_MAX_AGE_SEC = 86_400
 const GROUP_MAX_AGE_SEC = 1_800
@@ -36,18 +36,7 @@ export class TelegramRouter {
   private readonly admission: LocalConnectorAdmission
   private readonly privateTopics = new Map<string, { threadId: number; at: number }>()
 
-  constructor(
-    private readonly deps: {
-      stateStore: TelegramStateStore
-      recentContext: TelegramRecentContext
-      getBot: (botId: string) => Bot | null
-      /** A bot connected by token has no owner yet: true when this DM's text is its pair code. */
-      claimOwner?: (telegramBotId: string, from: TelegramUser, text: string) => Promise<boolean>
-      onChatMigrated?: (oldId: string, newId: string) => void
-      answeredByTyping?: (routed: TelegramRoutedMessage) => Promise<boolean>
-      now?: () => number
-    }
-  ) {
+  constructor(private readonly deps: TelegramRouterDeps) {
     this.admission = new LocalConnectorAdmission('telegram', { now: deps.now })
   }
 
@@ -69,7 +58,7 @@ export class TelegramRouter {
     }
     const botRef = toTelegramBotRef(cred)
     if (!cred.ownerUserId) {
-      return this.routeUnclaimed(botRef, bot, update.message)
+      return routeUnclaimedTelegramMessage(botRef, bot, update.message, this.deps.claimOwner)
     }
     if (update.callback_query) {
       const role =
@@ -199,13 +188,13 @@ export class TelegramRouter {
     const hear = () => {
       if (!bot.paused) {
         this.deps.recentContext.push(botId, msg.chat.id, topicId, {
-        messageId: msg.message_id,
-        chainRootId: bound?.rootMessageId,
-        senderId: author.id,
-        senderName: author.name,
-        text: rawText,
-        attachments,
-        timestampSec: msg.date
+          messageId: msg.message_id,
+          chainRootId: bound?.rootMessageId,
+          senderId: author.id,
+          senderName: author.name,
+          text: rawText,
+          attachments,
+          timestampSec: msg.date
         })
       }
     }
@@ -248,9 +237,15 @@ export class TelegramRouter {
       }
       return IGNORE
     }
-    const target: TelegramConversationTarget = topicId !== undefined
-      ? { telegramBotId: botId, chatId: msg.chat.id, kind: 'topic', threadId: topicId }
-      : { telegramBotId: botId, chatId: msg.chat.id, kind: 'chain', rootMessageId: bound?.rootMessageId ?? msg.message_id }
+    const target: TelegramConversationTarget =
+      topicId !== undefined
+        ? { telegramBotId: botId, chatId: msg.chat.id, kind: 'topic', threadId: topicId }
+        : {
+            telegramBotId: botId,
+            chatId: msg.chat.id,
+            kind: 'chain',
+            rootMessageId: bound?.rootMessageId ?? msg.message_id
+          }
     const externalId = telegramConversationExternalId(target)
     const routed: TelegramRoutedMessage = {
       kind: 'message',
@@ -269,7 +264,12 @@ export class TelegramRouter {
     }
     if (await this.deps.answeredByTyping?.(routed)) {
       if (bound) {
-        await this.deps.stateStore.addMessageToThread(botId, bound.conversationId, msg.message_id, now)
+        await this.deps.stateStore.addMessageToThread(
+          botId,
+          bound.conversationId,
+          msg.message_id,
+          now
+        )
       }
       return IGNORE
     }
@@ -304,23 +304,5 @@ export class TelegramRouter {
         ...decision.teammateContext.map((line) => localConnectorContextItem(line, null))
       ]
     }
-  }
-
-  /** Until someone claims it, the bot answers no one; only its pair code in a DM is read. */
-  private async routeUnclaimed(
-    botRef: TelegramBotRef,
-    bot: Bot,
-    msg: TelegramMessage | undefined
-  ): Promise<TelegramRouteDecision> {
-    const from = msg?.from
-    if (!msg || msg.chat.type !== 'private' || !from || from.is_bot || !msg.text) {
-      return IGNORE
-    }
-    if (!(await this.deps.claimOwner?.(botRef.telegramBotId, from, msg.text))) {
-      return IGNORE
-    }
-    const threadId =
-      msg.is_topic_message && msg.message_thread_id !== 1 ? msg.message_thread_id : undefined
-    return telegramGreetingNotice(botRef, msg.chat.id, displayNameOf(from), bot.name, threadId)
   }
 }

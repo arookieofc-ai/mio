@@ -1,13 +1,9 @@
 import { deliverLocalMessage } from '../external-conversations/local-connector-admission'
 // Bridges TelegramRouter events to ExternalConversationSeam, live status, inline buttons & outbox.
-import type { Bot } from '../../shared/bot-types'
-import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
 import type {
   ConversationEvent,
   ConversationSnapshot
 } from '../external-conversations/external-conversation-events'
-import type { ExternalConversationHost } from '../external-conversations/external-conversation-host'
-import type { ExternalConversationSeam } from '../external-conversations/external-conversation-seam'
 import { ConnectorAckReactions } from '../external-conversations/connector-ack-reactions'
 import { ConnectorPromptCards } from '../external-conversations/connector-prompt-cards'
 import {
@@ -15,7 +11,6 @@ import {
   type TelegramRoutedCallback,
   type TelegramRoutedMessage
 } from './telegram-addressing'
-import type { TelegramBotApiClient } from './telegram-bot-api'
 import {
   postTelegramPrompt,
   resolveTelegramCallback,
@@ -31,26 +26,15 @@ import {
   telegramDeliveryId,
   type TelegramTurnUi
 } from './telegram-bridge-slots'
+import type { TelegramBridgeDeps } from './telegram-bridge-types'
+
+export type { TelegramBridgeDeps } from './telegram-bridge-types'
 import { buildTelegramStartInput, prepareInboundTelegramText } from './telegram-media'
 import { drainTelegramOutboxForBot, TelegramAnswerProgress } from './telegram-reply-drain'
-import type { TelegramStateStore } from './telegram-state-store'
 import { asLocalBridge } from '../external-conversations/external-conversation-watch-audiences'
 import type { OutboundFileItem } from '../local-connectors/outbound-files'
 import { sendTelegramFiles } from './telegram-outbound-files'
 import { answerTelegramByTyping } from './telegram-typed-answer'
-
-export type TelegramBridgeDeps = {
-  seam: () => ExternalConversationSeam | null
-  host: () => ExternalConversationHost
-  stateStore: TelegramStateStore
-  getClient: (id: string) => TelegramBotApiClient | null
-  listConnectedBotIds: () => string[]
-  getBotForTelegramId: (id: string) => Bot | null
-  getInstallationId?: (id: string) => string | undefined
-  replyJournal?: () => ConnectorReplyJournal | null
-  now?: () => number
-  statusThrottleMs?: number
-}
 
 export class TelegramBridge {
   private readonly turnUi: TelegramTurnUi

@@ -1,18 +1,15 @@
 // Lazy host coordinator for Telegram: owns bots.enc, state.json, pollers, router, and bridge.
-import type { Bot } from '../../shared/bot-types'
 import {
   BOT_TELEGRAM_OFF,
   type ConnectorTelegramBotStatus
 } from '../../shared/connector-bot-telegram-contract'
-import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
-import type { ExternalConversationHost } from '../external-conversations/external-conversation-host'
-import type { ExternalConversationSeam } from '../external-conversations/external-conversation-seam'
 import { createLocalReplyBinding } from '../local-connectors/disconnect-replies'
 import { redactTelegramTokenFromText, type TelegramUser } from './telegram-api-types'
 import { displayNameOf, resolveTelegramOwnerPlace } from './telegram-addressing'
 import type { TelegramRouteDecision } from './telegram-addressing'
 import { TelegramBotApiClient } from './telegram-bot-api'
 import { TelegramBridge } from './telegram-bridge'
+import type { TelegramHostServiceDeps } from './telegram-host-service-types'
 import { TelegramClaimCodes } from './telegram-claim-codes'
 import {
   defaultTelegramCredentialStorePath,
@@ -24,26 +21,10 @@ import { TelegramPollerManager } from './telegram-poller'
 import { telegramOwnerEdit, toTelegramBotStatus } from './telegram-link-record'
 import { TelegramRecentContext } from './telegram-recent-context'
 import { TelegramRouter } from './telegram-router'
-import type { UpdateBotFn } from './telegram-setup-service'
 import { defaultTelegramStatePath, TelegramStateStore } from './telegram-state-store'
 import { telegramConnectorOn } from './telegram-switch'
 
-export type TelegramHostServiceDeps = {
-  userDataPath: string
-  getBots: () => readonly Bot[]
-  seam: () => ExternalConversationSeam | null
-  host: () => ExternalConversationHost
-  replyJournal?: () => ConnectorReplyJournal | null
-  credentialStore?: TelegramCredentialStore
-  stateStore?: TelegramStateStore
-  isEnabled?: () => boolean
-  apiBaseUrl?: string
-  fetchFn?: typeof fetch
-  now?: () => number
-  /** Writes the bot record; a claimed owner is saved on its Telegram link. */
-  updateBot?: UpdateBotFn
-  onStateChanged?: () => void
-}
+export type { TelegramHostServiceDeps } from './telegram-host-service-types'
 
 export class TelegramHostService {
   readonly credentialStore: TelegramCredentialStore
