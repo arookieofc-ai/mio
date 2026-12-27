@@ -2,16 +2,62 @@ import { runProcess } from '@mio/process-host'
 import type { ProcessResult, ProcessSpec } from '@mio/process-host/process-spec'
 import { windowsSystem32Binary } from '@mio/process-host/windows-system-binary'
 import { resolveWslInteropSpawnCwd } from './wsl-interop-spawn-directory'
+import {
+  runReadOnlyProbe,
+  type ReadOnlyProbe,
+  type ReadOnlyProbeResult
+} from '../../git/command-runner/process-capture/windows-worker-probe'
 
 export const WSL_PROBE_TIMEOUT_MS = 5000
+
+type WslListRunner = (
+  probe: ReadOnlyProbe,
+  startAllowanceMs?: number
+) => Promise<ReadOnlyProbeResult>
+
+const LATE_ANSWER_MS = 1_000
+let wslListRunner: WslListRunner | undefined
+
+export function setWslListRunner(runner: WslListRunner | undefined): void {
+  wslListRunner = runner
+}
+
+export async function runWslListProbe(
+  probe: ReadOnlyProbe,
+  startAllowanceMs?: number
+): Promise<ProcessResult> {
+  const result = await askWslList(probe, startAllowanceMs)
+  const isLate = startAllowanceMs !== undefined && (result.sinceStartMs ?? 0) > LATE_ANSWER_MS
+  return isLate ? askWslList(probe, startAllowanceMs) : result
+}
+
+async function askWslList(
+  probe: ReadOnlyProbe,
+  startAllowanceMs?: number
+): Promise<ReadOnlyProbeResult> {
+  const askedAt = performance.now()
+  const result = await (wslListRunner
+    ? wslListRunner(probe, startAllowanceMs)
+    : runReadOnlyProbe(probe, startAllowanceMs))
+  const maxAgeMs = startAllowanceMs === undefined ? Infinity : startAllowanceMs + probe.timeoutMs
+  if (result.timedOut || performance.now() - askedAt > maxAgeMs) {
+    throw new Error('wsl.exe timed out')
+  }
+  return result
+}
 
 export async function runWslExe(
   args: string[],
   env?: NodeJS.ProcessEnv,
-  timeoutMs = WSL_PROBE_TIMEOUT_MS
+  timeoutMs = WSL_PROBE_TIMEOUT_MS,
+  run: (probe: ReadOnlyProbe) => Promise<ProcessResult> = (probe) => runProcess(probe)
 ): Promise<string> {
   return wslExeStdout(
-    await runProcess({ ...wslExeProcessSpec(args, timeoutMs, env), captureStdoutAsBytes: true })
+    await run({
+      ...wslExeProcessSpec(args, timeoutMs, env),
+      timeoutMs,
+      captureStdoutAsBytes: true
+    })
   )
 }
 

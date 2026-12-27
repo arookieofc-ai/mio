@@ -205,6 +205,7 @@ export async function runWslProcess(spec: WslSpec): Promise<WslResult> {
     }
   }
   const deadline = Date.now() + (spec.timeoutMs ?? DEFAULT_WSL_TIMEOUT_MS)
+  const isTooLate = (): boolean => Date.now() >= deadline
 
   // Reserve at least half the remaining budget for the actual command; cap probing at 4s.
   const remainingForProbe = deadline - Date.now()
@@ -240,6 +241,17 @@ export async function runWslProcess(spec: WslSpec): Promise<WslResult> {
     throw new Error('WSL script is too long to run beside stdin input')
   }
   const argv = delivery === 'argv' ? argvForm : buildGuestArgv(environment, spec, 'stdin')
+
+  if (isTooLate()) {
+    return {
+      environmentResolved: !wantsEnvironment || environment !== null,
+      code: null,
+      stdout: '',
+      stderr: '',
+      timedOut: true,
+      outputTruncated: false
+    }
+  }
 
   // Probe and command share one deadline; never add an independent probe timeout.
   const remainingMs = Math.max(1, deadline - Date.now())
