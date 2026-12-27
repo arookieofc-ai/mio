@@ -32,20 +32,25 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { formatKeybindingList } from '../../../../../shared/keybindings/formatting'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
-import type { EditorNavigationActions } from '../codemirror/code-navigation-actions'
 
 export function EditorLspStatusControls({
   viewId,
   context,
   language,
   onOpenOutline,
-  navigationActions
+  onGoToDefinition,
+  onFindReferences,
+  onOpenFileHistory,
+  onOpenRecentLocations
 }: {
   viewId: string
   context: OpenIdeaEditorContext
   language: string
   onOpenOutline: () => void
-  navigationActions: EditorNavigationActions
+  onGoToDefinition: () => void
+  onFindReferences: () => void
+  onOpenFileHistory: () => void
+  onOpenRecentLocations: () => void
 }): React.JSX.Element {
   const t = useTranslate()
 
@@ -57,7 +62,7 @@ export function EditorLspStatusControls({
   const navigateLabel = t('auto.components.editor.codeIntelligence.navigateMenuTitle', 'Navigate')
   const outlineTitle = `${t(
     'auto.components.editor.codeIntelligence.fileStructureOutlineTitle',
-    'File Structure / Outline'
+    'File Structure / Outline (Ctrl+F12)'
   ).replace(/\s*\([^)]*\)\s*$/, '')} (${formatKeybindingList(['Mod+F12'], platform)})`
   return (
     <div className="relative flex items-center gap-1">
@@ -96,12 +101,12 @@ export function EditorLspStatusControls({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" sideOffset={4}>
-          <DropdownMenuItem onSelect={navigationActions.onGoToDefinition}>
+          <DropdownMenuItem onSelect={onGoToDefinition}>
             <Navigation className="size-3.5" />
             {t('auto.components.editor.codeIntelligence.goToDefinition', 'Go to Definition')}
             <DropdownMenuShortcut>{formatKeybindingList(['Mod+B'], platform)}</DropdownMenuShortcut>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={navigationActions.onFindReferences}>
+          <DropdownMenuItem onSelect={onFindReferences}>
             <FileSearch className="size-3.5" />
             {t('auto.components.editor.codeIntelligence.findReferences', 'Find References')}
             <DropdownMenuShortcut>
@@ -109,14 +114,14 @@ export function EditorLspStatusControls({
             </DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={navigationActions.onOpenRecentLocations}>
+          <DropdownMenuItem onSelect={onOpenRecentLocations}>
             <ListTree className="size-3.5" />
             {t('ideRecentLocations.title', 'Recent Locations')}
             <DropdownMenuShortcut>
               {formatKeybindingList(['Mod+Shift+F12'], platform)}
             </DropdownMenuShortcut>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={navigationActions.onOpenFileHistory}>
+          <DropdownMenuItem onSelect={onOpenFileHistory}>
             <History className="size-3.5" />
             {t('ideFileHistory.title', 'Local History…')}
           </DropdownMenuItem>

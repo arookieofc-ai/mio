@@ -36,10 +36,7 @@ import { projectCoverageGutter } from './project-coverage-gutter'
 import { sourceTestGutter } from './source-test-gutter'
 import { createCodeIntelExtensionBundle } from './codemirror-code-intel-bundle'
 import { notifyLspDidSave } from './code-lsp-sync'
-import {
-  createEditorNavigationActions,
-  runCodeEditorClipboardCommand
-} from './code-navigation-actions'
+import { runCodeEditorClipboardCommand } from './code-navigation-actions'
 import {
   createCodeMirrorDebugExtensions,
   createSaveAndDebugKeymap,
@@ -99,8 +96,8 @@ export default function OpenIdeaCodeEditor(props: OpenIdeaCodeEditorProps): Reac
   const containerRef = useRef<HTMLDivElement | null>(null)
   const launchDebugRef = useRef<(() => void) | null>(null)
   const viewRef = useRef<EditorView | null>(null)
-  const [presentation] = useState(createCodeMirrorPresentation)
-  const [breadcrumbs] = useState(createEditorBreadcrumbChannel)
+  const [presentation] = useState(createCodeMirrorPresentation),
+    [breadcrumbs] = useState(createEditorBreadcrumbChannel)
   const bookmarksCompartmentRef = useRef(new Compartment())
   const [bpPopover, setBpPopover] = useState<BreakpointPopoverRequest | null>(null)
   const [valueInspect, setValueInspect] = useState<
@@ -128,7 +125,6 @@ export default function OpenIdeaCodeEditor(props: OpenIdeaCodeEditorProps): Reac
   const runToCursorTitle = t('auto.components.editor.debug.runToCursorTitle', 'Run to Cursor')
   const resumeProgramTitle = t('auto.components.editor.debug.resumeProgramTitle', 'Resume Program')
 
-  // Mount per file and view mode. Other updates use CodeMirror compartments.
   const editorSnapshot = {
     fileId,
     filePath,
@@ -298,8 +294,6 @@ export default function OpenIdeaCodeEditor(props: OpenIdeaCodeEditorProps): Reac
       viewRef.current = null
       view.destroy()
     }
-    // Mount fresh instance per file/container; subsequent prop updates use compartments.
-    // fileKey derives from filePath, so listing both keeps the mount semantics.
   }, [
     filePath,
     fileKey,
@@ -367,17 +361,9 @@ export default function OpenIdeaCodeEditor(props: OpenIdeaCodeEditorProps): Reac
 
   useCodeMirrorReveal(viewRef, props)
 
-  const showDebugBar = !readOnly && !passiveMirror && !autoHeight
-  const navigationActions = createEditorNavigationActions(viewRef, {
-    filePath,
-    workspaceRoot,
-    language,
-    readOnly
-  })
-
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      {showDebugBar ? (
+      {!readOnly && !passiveMirror && !autoHeight ? (
         <EditorDebugBar
           context={debugContext}
           relativePath={relativePath}
@@ -407,14 +393,16 @@ export default function OpenIdeaCodeEditor(props: OpenIdeaCodeEditorProps): Reac
           runCodeEditorClipboardCommand(viewRef.current, readOnly, command)
         }
       />
-      {showDebugBar ? (
+      {!readOnly && !passiveMirror && !autoHeight ? (
         <EditorDebugFooter
           viewId={viewStateKey}
           context={debugContext}
+          filePath={filePath}
+          workspaceRoot={workspaceRoot}
           language={language}
-          navigationActions={navigationActions}
+          readOnly={readOnly}
+          viewRef={viewRef}
           onSmartStepInto={() => triggerSmartStepFromEditorView(viewRef.current, fileKey)}
-          onOpenOutline={navigationActions.onOpenOutline}
         />
       ) : null}
     </div>
