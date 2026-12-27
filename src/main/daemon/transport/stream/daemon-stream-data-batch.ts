@@ -4,6 +4,9 @@ import type { DaemonEvent } from '../../protocol/daemon-stream-events'
 export type StreamQueueEntry = {
   sessionId: string
   data: string
+  /** Adjacent plain PTY chunks stay separate until an existing stream boundary needs the string. */
+  dataChunks?: string[]
+  dataLength?: number
   /** Source PTY characters represented; salvaged query copies advance the stream by zero. */
   sequenceChars?: number
   seq?: number

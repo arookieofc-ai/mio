@@ -7,6 +7,10 @@ import {
   accountDaemonStreamEntry,
   releaseDaemonStreamEntry
 } from './daemon-stream-entry-accounting'
+import {
+  daemonStreamEntryDataLength,
+  materializeDaemonStreamEntryData
+} from './daemon-stream-data-entry'
 
 // Keep enough tail for a full TUI repaint; the 2x drop cap limits trimming churn.
 const BACKGROUND_SESSION_KEEP_TAIL_CHARS = 512 * 1024
@@ -60,23 +64,25 @@ export function dropOldestQueuedForSession(
       if (entry.sessionId === sessionId && entry.control?.event === 'dataGap') {
         existingGap = entry.control
       }
-    } else if (entry.data.length <= toDrop) {
-      toDrop -= entry.data.length
-      droppedSequenceChars += entry.sequenceChars ?? entry.data.length
-      salvageIntoCap(entry.data)
+    } else if (daemonStreamEntryDataLength(entry) <= toDrop) {
+      const entryData = materializeDaemonStreamEntryData(entry)
+      toDrop -= entryData.length
+      droppedSequenceChars += entry.sequenceChars ?? entryData.length
+      salvageIntoCap(entryData)
       if (insertGapAt === -1) {
         insertGapAt = retained
       }
       releaseDaemonStreamEntry(batch, entry)
       continue
     } else {
-      const cut = clampToSafeSplitIndex(entry.data, 0, toDrop)
+      const entryData = materializeDaemonStreamEntryData(entry)
+      const cut = clampToSafeSplitIndex(entryData, 0, toDrop)
       if (cut > 0) {
-        const entrySequenceChars = entry.sequenceChars ?? entry.data.length
+        const entrySequenceChars = entry.sequenceChars ?? entryData.length
         const cutSequenceChars = entrySequenceChars === 0 ? 0 : cut
         droppedSequenceChars += cutSequenceChars
-        salvageIntoCap(entry.data.slice(0, cut))
-        entry.data = entry.data.slice(cut)
+        salvageIntoCap(entryData.slice(0, cut))
+        entry.data = entryData.slice(cut)
         const remainingSequenceChars = entrySequenceChars - cutSequenceChars
         entry.sequenceChars =
           remainingSequenceChars === entry.data.length ? undefined : remainingSequenceChars
