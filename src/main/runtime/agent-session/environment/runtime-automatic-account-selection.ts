@@ -1,8 +1,8 @@
 import { isCodexAuthError } from '../../../../shared/agent-accounts/codex/codex-auth-errors'
 import { accountDistroKey } from '../../../../shared/agent-accounts/runtime-selection'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
-import type { ClaudeAccountSelectedHandler } from '../../../../shared/agent-accounts/managed-account-types'
 import type {
+  ClaudeAccountSelectedHandler,
   ClaudeManagedAccountSummary,
   ClaudeRateLimitAccountsState,
   CodexRateLimitAccountsState
