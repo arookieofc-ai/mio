@@ -138,6 +138,8 @@ export async function retireLarkPrompts(
     const resolutionText =
       reason.kind === 'closed'
         ? 'This prompt is no longer pending.'
+        : reason.kind === 'answered_here'
+          ? '✓ Answered here'
         : `✓ ${
             reason.answeredWith
               ? `${prompt.kind === 'approval' ? '' : 'Selected: '}${escapeLarkMarkdownInline(reason.answeredWith)} in Mio`

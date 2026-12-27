@@ -88,6 +88,7 @@ export class TelegramHostService {
       recentContext: this.recentContext,
       getBot: findBot,
       claimOwner: (id, from, text) => this.claimOwner(id, from, text),
+      answeredByTyping: (routed) => this.bridge.answeredByTyping(routed),
       now: deps.now
     })
     this.poller = new TelegramPollerManager({

@@ -18,7 +18,8 @@ import {
   toTelegramBotRef,
   type TelegramBotRef,
   type TelegramConversationTarget,
-  type TelegramRouteDecision
+  type TelegramRouteDecision,
+  type TelegramRoutedMessage
 } from './telegram-addressing'
 import type { TelegramBotCredential } from './telegram-credential-store'
 import { listTelegramAttachments } from './telegram-media'
@@ -43,6 +44,7 @@ export class TelegramRouter {
       /** A bot connected by token has no owner yet: true when this DM's text is its pair code. */
       claimOwner?: (telegramBotId: string, from: TelegramUser, text: string) => Promise<boolean>
       onChatMigrated?: (oldId: string, newId: string) => void
+      answeredByTyping?: (routed: TelegramRoutedMessage) => Promise<boolean>
       now?: () => number
     }
   ) {
@@ -166,7 +168,7 @@ export class TelegramRouter {
       const target: TelegramConversationTarget = threadId
         ? { telegramBotId: botId, chatId: msg.chat.id, kind: 'topic', threadId }
         : { telegramBotId: botId, chatId: msg.chat.id, kind: 'dm' }
-      return {
+      const routed: TelegramRoutedMessage = {
         kind: 'message',
         bot,
         botRef,
@@ -181,6 +183,7 @@ export class TelegramRouter {
         isNewThread: false,
         context: []
       }
+      return (await this.deps.answeredByTyping?.(routed)) ? IGNORE : routed
     }
 
     if (msg.chat.type !== 'group' && msg.chat.type !== 'supergroup') {
@@ -193,9 +196,9 @@ export class TelegramRouter {
     const { topicId, bound } = findTelegramGroupThread(this.deps.stateStore, botId, msg)
     const isTopic = topicId !== undefined
     const attachments = listTelegramAttachments(msg)
-    // A paused bot keeps nothing, so no paused message reaches a later request's context.
-    if (!bot.paused) {
-      this.deps.recentContext.push(botId, msg.chat.id, topicId, {
+    const hear = () => {
+      if (!bot.paused) {
+        this.deps.recentContext.push(botId, msg.chat.id, topicId, {
         messageId: msg.message_id,
         chainRootId: bound?.rootMessageId,
         senderId: author.id,
@@ -203,7 +206,8 @@ export class TelegramRouter {
         text: rawText,
         attachments,
         timestampSec: msg.date
-      })
+        })
+      }
     }
     const hasMedia = attachments.length > 0
     if (
@@ -229,9 +233,11 @@ export class TelegramRouter {
       now
     )
     if (decision.kind === 'notice') {
+      hear()
       return telegramTurnAwayNotice(botRef, msg, decision.text, decision.releaseNotice, topicId)
     }
     if (decision.kind !== 'admit') {
+      hear()
       if (decision.kind === 'ignore' && decision.muted && !bot.paused && bound?.kind === 'chain') {
         await this.deps.stateStore.addMessageToThread(
           botId,
@@ -242,17 +248,38 @@ export class TelegramRouter {
       }
       return IGNORE
     }
-    const { externalId, target } = await bindTelegramGroupMessage(
-      this.deps.stateStore,
+    const target: TelegramConversationTarget = topicId !== undefined
+      ? { telegramBotId: botId, chatId: msg.chat.id, kind: 'topic', threadId: topicId }
+      : { telegramBotId: botId, chatId: msg.chat.id, kind: 'chain', rootMessageId: bound?.rootMessageId ?? msg.message_id }
+    const externalId = telegramConversationExternalId(target)
+    const routed: TelegramRoutedMessage = {
+      kind: 'message',
+      bot,
       botRef,
-      msg,
-      topicId,
-      bound,
-      now
-    ).catch((error: unknown) => {
-      decision.restoreTeammateContext()
-      throw error
-    })
+      message: msg,
+      externalId,
+      target,
+      text: stripMention(rawText, botRef.botUsername) || (hasMedia ? '' : rawText),
+      senderId: author.id,
+      senderName: author.name,
+      role: decision.role,
+      isDm: false,
+      isNewThread: !bound,
+      context: []
+    }
+    if (await this.deps.answeredByTyping?.(routed)) {
+      if (bound) {
+        await this.deps.stateStore.addMessageToThread(botId, bound.conversationId, msg.message_id, now)
+      }
+      return IGNORE
+    }
+    await bindTelegramGroupMessage(this.deps.stateStore, botRef, msg, topicId, bound, now).catch(
+      (error: unknown) => {
+        decision.restoreTeammateContext()
+        throw error
+      }
+    )
+    hear()
     const recent =
       bound && !decision.reopenedLeftThread
         ? []
@@ -271,18 +298,7 @@ export class TelegramRouter {
               : undefined
           )
     return {
-      kind: 'message',
-      bot,
-      botRef,
-      message: msg,
-      externalId,
-      target,
-      text: stripMention(rawText, botRef.botUsername) || (hasMedia ? '' : rawText),
-      senderId: author.id,
-      senderName: author.name,
-      role: decision.role,
-      isDm: false,
-      isNewThread: !bound,
+      ...routed,
       context: [
         ...recent,
         ...decision.teammateContext.map((line) => localConnectorContextItem(line, null))

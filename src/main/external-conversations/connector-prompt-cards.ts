@@ -4,7 +4,10 @@
 import type { ConnectorPrompt } from '../../shared/connectors/connector-cloud-contract'
 import type { ConversationEvent } from './external-conversation-events'
 
-export type PromptCardRetirement = { kind: 'answered'; answeredWith?: string } | { kind: 'closed' }
+export type PromptCardRetirement =
+  | { kind: 'answered'; answeredWith?: string }
+  | { kind: 'answered_here' }
+  | { kind: 'closed' }
 
 export type PromptCardOps<C> = {
   /** Null when shown without buttons; rejects when nothing was shown. */
@@ -15,6 +18,7 @@ export type PromptCardOps<C> = {
 type Slot<C> = {
   externalId: string
   promptId: string
+  takesWords: boolean
   /** Null while posting, or when the post showed no buttons (a note, a text fallback). */
   card: C | null
   retired: PromptCardRetirement | null
@@ -57,7 +61,13 @@ export class ConnectorPromptCards<C> {
     if (this.slots.has(key)) {
       return true
     }
-    const slot: Slot<C> = { externalId, promptId, card: null, retired: null }
+    const slot: Slot<C> = {
+      externalId,
+      promptId,
+      takesWords: event.prompt.kind === 'unsupported' && event.prompt.byReply === true,
+      card: null,
+      retired: null
+    }
     this.slots.set(key, slot)
     await this.retire(externalId, (id) => id !== promptId, { kind: 'closed' }, ops)
     let card: C | null
@@ -82,6 +92,16 @@ export class ConnectorPromptCards<C> {
   find(key: string): C | undefined {
     for (const slot of this.slots.values()) {
       if (slot.card && this.cardKey(slot.card) === key) {
+        return slot.card
+      }
+    }
+    return undefined
+  }
+
+  /** The open prompt whose connector message should answer it with typed words. */
+  awaitingWords(externalId: string): C | undefined {
+    for (const slot of this.slots.values()) {
+      if (slot.externalId === externalId && slot.takesWords && slot.card) {
         return slot.card
       }
     }

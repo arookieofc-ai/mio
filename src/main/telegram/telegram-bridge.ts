@@ -37,6 +37,7 @@ import type { TelegramStateStore } from './telegram-state-store'
 import { asLocalBridge } from '../external-conversations/external-conversation-watch-audiences'
 import type { OutboundFileItem } from '../local-connectors/outbound-files'
 import { sendTelegramFiles } from './telegram-outbound-files'
+import { answerTelegramByTyping } from './telegram-typed-answer'
 
 export type TelegramBridgeDeps = {
   seam: () => ExternalConversationSeam | null
@@ -93,6 +94,15 @@ export class TelegramBridge {
     this.unwatch = null
     this.clearBot()
   }
+
+  answeredByTyping = (routed: TelegramRoutedMessage): Promise<boolean> =>
+    answerTelegramByTyping({
+      routed,
+      client: this.deps.getClient(routed.botRef.telegramBotId),
+      seam: this.deps.seam(),
+      host: this.deps.host(),
+      cards: this.prompts
+    })
 
   clearBot(id?: string): void {
     this.turnUi.clearAccount(id)

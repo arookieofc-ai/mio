@@ -84,7 +84,10 @@ export async function postTelegramPrompt(
   externalId: string,
   prompt: ConnectorPrompt
 ): Promise<PendingTelegramPrompt | null> {
-  if (prompt.kind === 'unsupported' || prompt.options.length === 0) {
+  if (prompt.kind === 'unsupported' && !prompt.byReply) {
+    return null
+  }
+  if (prompt.kind !== 'unsupported' && prompt.options.length === 0) {
     return null
   }
   const token = randomBytes(4).toString('hex')
@@ -100,12 +103,20 @@ export async function postTelegramPrompt(
       : prompt.header
         ? `${prompt.header}\n\n${prompt.question}`
         : prompt.question
-  const options = prompt.options.map((o) => ({ id: o.id, label: o.label }))
+  const options = prompt.kind === 'unsupported' ? [] : prompt.options.map((o) => ({ id: o.id, label: o.label }))
+  const typedInstruction = isPrivateTelegramChatId(target.chatId)
+    ? 'Type your answer here.'
+    : 'Reply to this message to answer.'
+  const promptText = prompt.kind === 'unsupported' ? prompt.text ?? 'Question' : text
+  const typed = prompt.kind === 'unsupported'
   const msg = await client.sendMessage({
     chatId: target.chatId,
-    text: sliceAtCodeUnitLimit(text, TELEGRAM_MAX_MESSAGE_CHARS),
+    text: typed
+      ? promptWithStatus(promptText, typedInstruction)
+      : sliceAtCodeUnitLimit(text, TELEGRAM_MAX_MESSAGE_CHARS),
+    parseMode: typed ? 'HTML' : undefined,
     messageThreadId: target.kind === 'topic' ? target.threadId : undefined,
-    replyMarkup: masked ? undefined : buildPromptKeyboard(token, options, isApproval)
+    replyMarkup: masked || typed ? undefined : buildPromptKeyboard(token, options, isApproval)
   })
   if (masked) {
     return null
@@ -118,7 +129,7 @@ export async function postTelegramPrompt(
     isApproval,
     chatId: target.chatId,
     messageId: msg.message_id,
-    promptText: text,
+    promptText,
     options
   }
 }
@@ -210,11 +221,13 @@ export async function retireTelegramPrompts(
     const how =
       why.kind === 'closed'
         ? 'This prompt is no longer pending.'
-        : `✓ ${
-            why.answeredWith
-              ? `${entry.isApproval ? '' : 'Selected: '}${why.answeredWith} in Mio`
-              : 'Answered in Mio'
-          }`
+        : why.kind === 'answered_here'
+          ? '✓ Answered here'
+          : `✓ ${
+              why.answeredWith
+                ? `${entry.isApproval ? '' : 'Selected: '}${why.answeredWith} in Mio`
+                : 'Answered in Mio'
+            }`
     await client
       .editMessageText({
         chatId: entry.chatId,
