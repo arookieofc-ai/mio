@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { isNativeApiHome } from '../../../providers/accounts/native-api-home'
 import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
 import { readClaudeProfileObject, type ClaudeProfileRead } from '../claude-profile-paths'
@@ -161,7 +162,12 @@ export async function syncClaudeProfileSettings(
     return 'user-owned'
   }
   // Reading a FIFO would block until something writes to it.
-  const sourceEntry = await stat(source, { throwIfNoEntry: false })
+  const sourceEntry = await stat(source).catch((error: unknown) => {
+    if (isDefinitiveAbsence(error)) {
+      return undefined
+    }
+    throw error
+  })
   const input = sourceEntry && !sourceEntry.isFile() ? undefined : readClaudeProfileObject(source)
   if (!input || input.kind === 'unavailable') {
     throw new ClaudeProfileSurfaceError('unreadable', 'Personal Claude settings are unreadable')

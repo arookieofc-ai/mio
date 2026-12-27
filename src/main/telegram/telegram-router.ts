@@ -5,7 +5,7 @@ import {
   localSenderRole
 } from '../local-connectors/admission'
 import type { Bot } from '../../shared/bot-types'
-import type { TelegramMessage, TelegramUpdate } from './telegram-api-types'
+import type { TelegramMessage, TelegramUpdate, TelegramUser } from './telegram-api-types'
 import {
   addressesOther,
   displayNameOf,
@@ -13,7 +13,6 @@ import {
   parseTelegramCallbackDecision,
   stripMention,
   telegramConversationExternalId,
-  telegramGreetingNotice,
   telegramTurnAwayNotice,
   toTelegramBotRef,
   type TelegramBotRef,
@@ -23,20 +22,32 @@ import {
 } from './telegram-addressing'
 import type { TelegramBotCredential } from './telegram-credential-store'
 import { listTelegramAttachments } from './telegram-media'
+import type { TelegramRecentContext } from './telegram-recent-context'
 import { bindTelegramGroupMessage, findTelegramGroupThread } from './telegram-group-thread'
-import type { TelegramRouterDeps } from './telegram-router-types'
-import { routeUnclaimedTelegramMessage } from './telegram-unclaimed-message-route'
+import type { TelegramStateStore } from './telegram-state-store'
+import { routeUnclaimedTelegramMessage } from './telegram-unclaimed-message'
+import { routeTelegramPrivateMessage } from './telegram-private-message'
 
 const DM_MAX_AGE_SEC = 86_400
 const GROUP_MAX_AGE_SEC = 1_800
-const ANDROID_TOPIC_WINDOW_MS = 10_000
 const IGNORE: TelegramRouteDecision = { kind: 'ignore' }
 
 export class TelegramRouter {
   private readonly admission: LocalConnectorAdmission
   private readonly privateTopics = new Map<string, { threadId: number; at: number }>()
 
-  constructor(private readonly deps: TelegramRouterDeps) {
+  constructor(
+    private readonly deps: {
+      stateStore: TelegramStateStore
+      recentContext: TelegramRecentContext
+      getBot: (botId: string) => Bot | null
+      /** A bot connected by token has no owner yet: true when this DM's text is its pair code. */
+      claimOwner?: (telegramBotId: string, from: TelegramUser, text: string) => Promise<boolean>
+      onChatMigrated?: (oldId: string, newId: string) => void
+      answeredByTyping?: (routed: TelegramRoutedMessage) => Promise<boolean>
+      now?: () => number
+    }
+  ) {
     this.admission = new LocalConnectorAdmission('telegram', { now: deps.now })
   }
 
@@ -121,58 +132,17 @@ export class TelegramRouter {
       if (ageSec > DM_MAX_AGE_SEC) {
         return IGNORE
       }
-      const topicKey = `${botId}:${msg.chat.id}`
-      if (msg.forum_topic_created && msg.message_thread_id) {
-        this.privateTopics.set(topicKey, { threadId: msg.message_thread_id, at: now })
-        return IGNORE
-      }
-      let threadId =
-        msg.is_topic_message && msg.message_thread_id !== 1 ? msg.message_thread_id : undefined
-      const recent =
-        msg.message_thread_id === undefined ? this.privateTopics.get(topicKey) : undefined
-      if (recent && now - recent.at <= ANDROID_TOPIC_WINDOW_MS) {
-        threadId = recent.threadId
-        this.privateTopics.delete(topicKey)
-      }
-      const decision = this.admission.evaluate(
-        bot,
-        botRef.ownerUserId,
-        {
-          accountId: botId,
-          place: { kind: 'dm', chatId: String(msg.chat.id) },
-          author,
-          text: rawText
-        },
-        now
-      )
-      if (decision.kind === 'notice') {
-        return telegramTurnAwayNotice(botRef, msg, decision.text, decision.releaseNotice, threadId)
-      }
-      if (decision.kind !== 'admit') {
-        return IGNORE
-      }
-      if (rawText === '/start') {
-        return telegramGreetingNotice(botRef, msg.chat.id, author.name, bot.name, threadId)
-      }
-      const target: TelegramConversationTarget = threadId
-        ? { telegramBotId: botId, chatId: msg.chat.id, kind: 'topic', threadId }
-        : { telegramBotId: botId, chatId: msg.chat.id, kind: 'dm' }
-      const routed: TelegramRoutedMessage = {
-        kind: 'message',
-        bot,
+      return routeTelegramPrivateMessage(
         botRef,
-        message: msg,
-        externalId: telegramConversationExternalId(target),
-        target,
-        text: rawText,
-        senderId: author.id,
-        senderName: author.name,
-        role: decision.role,
-        isDm: true,
-        isNewThread: false,
-        context: []
-      }
-      return (await this.deps.answeredByTyping?.(routed)) ? IGNORE : routed
+        bot,
+        msg,
+        author,
+        rawText,
+        now,
+        this.admission,
+        this.privateTopics,
+        this.deps.answeredByTyping
+      )
     }
 
     if (msg.chat.type !== 'group' && msg.chat.type !== 'supergroup') {

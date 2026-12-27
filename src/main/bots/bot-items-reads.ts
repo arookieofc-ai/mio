@@ -18,10 +18,9 @@ import {
 } from './bot-items-rows'
 import type { BotRequestAsker } from '../../shared/bots/bot-acts-for'
 import { BotItemError } from './bot-item-error'
-import type { BotItemListQuery } from './bot-item-list-query'
 import { BotItemsPartiallyAnsweredReads } from './bot-items-partially-answered-questions'
 import type { BotItemEventRecord, BotItemLinkRecord, BotItemRecord } from './bot-items-schema'
-import { BOT_ITEM_STATUS_EVENTS_QUERY } from './bot-item-status-events-query'
+import { botItemStatusEventSelect, botItemStatusEvents } from './bot-item-status-event-select'
 
 export type BotItemOwnerStatusTarget = {
   uid: string
@@ -31,6 +30,22 @@ export type BotItemOwnerStatusTarget = {
   title: string
   status: BotItemStatus
   questionEvent: number | null
+}
+
+export type BotItemListQuery = {
+  botId: string
+  statuses: readonly BotItemStatus[]
+  /** Only these chats' items, counts included. */
+  chatIds?: readonly string[]
+  /** Only items linking this: `item list --link`. */
+  link?: { kind: BotItemLinkKind; ref: string }
+  /** Only these items; the counts stay the whole scope's. */
+  uids?: readonly string[]
+  limit: number
+  /** The last row of the previous page. */
+  cursor?: { at: number; number: number }
+  /** Also read each listed item's newest status event. */
+  withStatusEvents?: boolean
 }
 
 export type BotItemClose = { actor: BotItemActor; actsFor: readonly BotRequestAsker[] | null }
@@ -116,9 +131,10 @@ export class BotItemsReads extends BotItemsPartiallyAnsweredReads {
     const cursor = query.cursor
       ? ' AND (last_activity_at < ? OR (last_activity_at = ? AND number < ?))'
       : ''
-    const items = this.db
+    const statusEventColumn = query.withStatusEvents ? `, ${botItemStatusEventSelect}` : ''
+    const rows = this.db
       .prepare(
-        `SELECT items.* FROM ${from} ${scope}
+        `SELECT items.*${statusEventColumn} FROM ${from} ${scope}
            AND status IN (SELECT value FROM json_each(?))${cursor}
          ORDER BY last_activity_at DESC, number DESC LIMIT ?`
       )
@@ -129,16 +145,12 @@ export class BotItemsReads extends BotItemsPartiallyAnsweredReads {
         ...(query.cursor ? [query.cursor.at, query.cursor.at, query.cursor.number] : []),
         query.limit
       )
-      .map(itemRecordOf)
-    const statusEvents = query.withStatusEvents
-      ? Object.fromEntries(
-          this.db
-            .prepare(BOT_ITEM_STATUS_EVENTS_QUERY)
-            .all(JSON.stringify(items.map(({ uid }) => uid)))
-            .flatMap((row) => (row.id === null ? [] : [[String(row.uid), Number(row.id)]]))
-        )
-      : undefined
-    return { items, counts, ...(statusEvents ? { statusEvents } : {}) }
+    const statusEvents = query.withStatusEvents ? botItemStatusEvents(rows) : undefined
+    return {
+      items: rows.map(itemRecordOf),
+      counts,
+      ...(statusEvents ? { statusEvents } : {})
+    }
   }
 
   /** Every Needs you item's bot, last activity and snooze, so the bot list counts what needs the owner. */

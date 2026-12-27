@@ -312,7 +312,8 @@ export function MobileNativeChatView(props: Props): React.JSX.Element {
                 runs: turns.presentation.workRuns.heads,
                 roots: disclosures.roots,
                 contentContainerStyle: styles.listContent,
-                pinchGesture
+                pinchGesture,
+                drawsChangedFilesCard
               }}
             />
             <MobileNativeChatFloatingControls

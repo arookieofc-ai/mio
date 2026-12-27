@@ -35,7 +35,8 @@ vi.mock('../catalog/worktree-list-reader', async (original) => ({
   ...(await original<Record<string, unknown>>()),
   readTranslatedWorktreeGraph: graph
 }))
-vi.mock('../../../filesystem/asar-transparent-fs', () => ({
+vi.mock('../../../filesystem/asar-transparent-fs', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   lstat: stat,
   lstatBigInt: statBigInt,
   readdir: names,
@@ -82,6 +83,9 @@ beforeEach(() => {
     return { isDirectory: () => true, isSymbolicLink: () => false, dev: 1, ino: 1 }
   })
   statBigInt.mockImplementation(async (path: string) => {
+    if (String(path).startsWith(tmpdir()) && String(path).endsWith('.git')) {
+      return lstatSync(String(path), { bigint: true })
+    }
     if (String(path).endsWith('locked')) {
       throw missing
     }

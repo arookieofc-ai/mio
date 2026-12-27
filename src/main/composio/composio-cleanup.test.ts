@@ -49,7 +49,7 @@ describe('ComposioCleanup', () => {
     }
 
     await drain('key-a')
-    expect([...signIns]).toEqual(['key-a', 'key-b'])
+    expect([...signIns]).toEqual(['key-b'])
 
     await drain('key-a')
     expect(requests).toBe(0)

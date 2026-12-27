@@ -1,13 +1,11 @@
 import type { Bot } from '../../shared/bot-types'
-import type { TelegramMessage, TelegramUser } from './telegram-api-types'
 import {
   displayNameOf,
   telegramGreetingNotice,
   type TelegramBotRef,
   type TelegramRouteDecision
 } from './telegram-addressing'
-
-const IGNORE: TelegramRouteDecision = { kind: 'ignore' }
+import type { TelegramMessage, TelegramUser } from './telegram-api-types'
 
 export async function routeUnclaimedTelegramMessage(
   botRef: TelegramBotRef,
@@ -17,10 +15,10 @@ export async function routeUnclaimedTelegramMessage(
 ): Promise<TelegramRouteDecision> {
   const from = msg?.from
   if (!msg || msg.chat.type !== 'private' || !from || from.is_bot || !msg.text) {
-    return IGNORE
+    return { kind: 'ignore' }
   }
   if (!(await claimOwner?.(botRef.telegramBotId, from, msg.text))) {
-    return IGNORE
+    return { kind: 'ignore' }
   }
   const threadId =
     msg.is_topic_message && msg.message_thread_id !== 1 ? msg.message_thread_id : undefined
