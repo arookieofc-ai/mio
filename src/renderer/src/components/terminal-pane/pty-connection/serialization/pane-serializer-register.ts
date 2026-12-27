@@ -2,7 +2,7 @@ import { buildProcessBoundaryGround } from '../../../../../../shared/terminal/pr
 import {
   readSavedCursorRegister,
   serializeWithAbsoluteCursor
-} from '#shared/terminal/replay/terminal-serialize-absolute-cursor'
+} from '../../../../../../shared/terminal/replay/terminal-serialize-absolute-cursor'
 import { isTerminalWritePipelineCertifiedDead } from '@/lib/pane-manager/terminal-output/terminal-write-pipeline-health'
 import {
   registerPtySerializer,

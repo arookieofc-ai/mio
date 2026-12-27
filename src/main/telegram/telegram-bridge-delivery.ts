@@ -30,6 +30,7 @@ import {
   TELEGRAM_MAX_MESSAGE_CHARS
 } from './telegram-format'
 import { sendReplyDocument } from './telegram-media'
+import { buildPromptKeyboard } from './telegram-prompt-keyboard'
 import type { TelegramStateStore } from './telegram-state-store'
 
 export type PendingTelegramPrompt = {
@@ -48,34 +49,6 @@ export { telegramReplyAccount } from './telegram-addressing'
 export const buildStopKeyboard = (id: string): TelegramInlineKeyboardMarkup => ({
   inline_keyboard: [[{ text: 'Stop', callback_data: `s:${id.slice(0, 48)}`, style: 'danger' }]]
 })
-
-export function buildPromptKeyboard(
-  token: string,
-  options: readonly { id: string; label: string }[],
-  isApproval: boolean
-): TelegramInlineKeyboardMarkup {
-  const rows: TelegramInlineKeyboardMarkup['inline_keyboard'] = []
-  for (let i = 0; i < options.length; i += 2) {
-    rows.push(
-      options.slice(i, i + 2).map((opt, off) => {
-        const key = `${opt.id} ${opt.label}`
-        const style = !isApproval
-          ? undefined
-          : /deny|reject|decline|cancel/i.test(key)
-            ? 'danger'
-            : /approve|allow|yes|accept/i.test(key)
-              ? 'success'
-              : undefined
-        return {
-          text: sliceAtCodeUnitLimit(opt.label, 64),
-          callback_data: `p:${token}:${i + off}`.slice(0, 64),
-          ...(style ? { style } : {})
-        }
-      })
-    )
-  }
-  return { inline_keyboard: rows }
-}
 
 export async function postTelegramPrompt(
   client: TelegramBotApiClient,
@@ -100,14 +73,17 @@ export async function postTelegramPrompt(
       ? prompt.summary
         ? `${prompt.tool}\n\n${prompt.summary}`
         : `Approve ${prompt.tool}?`
-      : prompt.header
-        ? `${prompt.header}\n\n${prompt.question}`
-        : prompt.question
-  const options = prompt.kind === 'unsupported' ? [] : prompt.options.map((o) => ({ id: o.id, label: o.label }))
+      : prompt.kind === 'question'
+        ? prompt.header
+          ? `${prompt.header}\n\n${prompt.question}`
+          : prompt.question
+        : 'Question'
+  const options =
+    prompt.kind === 'unsupported' ? [] : prompt.options.map((o) => ({ id: o.id, label: o.label }))
   const typedInstruction = isPrivateTelegramChatId(target.chatId)
     ? 'Type your answer here.'
     : 'Reply to this message to answer.'
-  const promptText = prompt.kind === 'unsupported' ? prompt.text ?? 'Question' : text
+  const promptText = prompt.kind === 'unsupported' ? (prompt.text ?? 'Question') : text
   const typed = prompt.kind === 'unsupported'
   const msg = await client.sendMessage({
     chatId: target.chatId,

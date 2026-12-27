@@ -3,7 +3,7 @@
 import { mkdir, readFile, rename } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { z } from 'zod'
-import { isFileMissing } from '../../shared/errors/errno-code'
+import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { durableWriteTempPath, writeFileDurable } from '../filesystem/durable-file-write'
 
 export class ComposioSavedFile<T> {
@@ -47,7 +47,7 @@ export class ComposioSavedFile<T> {
     try {
       contents = await readFile(this.path, 'utf8')
     } catch (error) {
-      if (isFileMissing(error)) {
+      if (isDefinitiveAbsence(error)) {
         return { held: this.empty, corrupt: false }
       }
       throw error

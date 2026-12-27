@@ -1,7 +1,7 @@
 import {
   extractPartialEscapeTail,
   MAX_PARTIAL_ESCAPE_TAIL_LENGTH
-} from '#shared/terminal/protocol/escape/terminal-partial-escape-tail'
+} from '../../../../../shared/terminal/protocol/escape/terminal-partial-escape-tail'
 import {
   TERMINAL_MULTIPLEX_ACK_BATCH_BYTES,
   TERMINAL_MULTIPLEX_PENDING_MAX_BYTES

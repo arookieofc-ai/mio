@@ -1,6 +1,5 @@
 import { defineHostQuery, useHostQuery } from '../../../query/host-query'
-import { useHostSettingsChangeSignal } from '../../../query/settings-change-signal'
-import { settingsSignal } from '../../../query/settings-change-signal'
+import { settingsSignal, useHostSettingsChangeSignal } from '../../../query/settings-change-signal'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import { nativeChatTurnDiffsRead } from './mobile-native-chat-host-preference-operations'
 
