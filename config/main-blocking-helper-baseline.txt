@@ -19,7 +19,6 @@
 4 src/main/agent-launch/trust/agent-workspace-trust.ts
 1 src/main/agent-launch/trust/antigravity-workspace-trust-ownership.ts
 5 src/main/agent-launch/trust/execution-host-workspace-trust.ts
-9 src/main/agent-resource-governor/agent-resource-governor.ts # configure and verify the hard limit before each agent process starts
 1 src/main/ai-vault/discovery/ai-vault-scan-roots.ts
 1 src/main/ai-vault/discovery/session-scanner-roots.ts
 1 src/main/ai-vault/discovery/session-scanner-source-discovery.ts
@@ -95,7 +94,6 @@
 4 src/main/cli/appimage/appimage-extract-runner.ts # One-shot extraction moved from appimage-extracted-root.ts to use the verified descriptor.
 4 src/main/cli/appimage/appimage-extracted-root.ts
 1 src/main/cli/wsl/wsl-managed-cli.ts
-1 src/main/code-review/agent-review-client.ts # hard agent limit is enforced before the source-control agent starts
 1 src/main/codex-accounts/credentials/codex-credential-absence-grace.ts
 3 src/main/codex-accounts/credentials/managed-codex-auth-readiness.ts
 1 src/main/codex-accounts/login/codex-login-session.ts # split: codex-login-spawn-environment carries 4 more; combined 7 does not exceed the pre-split upstream allowance of 10 (login-time only)
@@ -147,7 +145,7 @@
 2 src/main/codex/history/cleanup/codex-host-rollout-homes.ts
 1 src/main/codex/history/index/codex-account-session-index-heal.ts
 3 src/main/codex/history/index/codex-session-index-heal.ts
-5 src/main/codex/history/index/codex-state-db-backfill-recovery-process.ts # +2 hard agent limit checks before the child starts
+3 src/main/codex/history/index/codex-state-db-backfill-recovery-process.ts # +2 hard agent limit checks before the child starts
 2 src/main/codex/history/index/codex-state-db-backfill-recovery.ts
 1 src/main/codex/history/journal-views/codex-cli-conversations.ts
 3 src/main/codex/history/resume/codex-session-resume-launch-preparation.ts
@@ -427,7 +425,7 @@
 1 src/main/network/macos-tailscale-dns-diagnostic.ts
 2 src/main/observability/index.ts
 4 src/main/observability/local-file-sink.ts
-3 src/main/opencode/model-launch/opencode-launch-model-context.ts # +2 hard agent limit checks before the child starts
+1 src/main/opencode/model-launch/opencode-launch-model-context.ts # +2 hard agent limit checks before the child starts
 2 src/main/opencode/opencode-private-server.ts
 2 src/main/opencode/opencode-pty-launch.ts
 3 src/main/opencode/startup-prompts/opencode-startup-prompt-installer.ts
@@ -517,7 +515,7 @@
 2 src/main/provider-process/managed-provider-process.ts
 2 src/main/provider-process/provider-executable-missing.ts
 1 src/main/provider-process/provider-ownership-journal.ts
-5 src/main/provider-process/provider-process-spawn.ts # +4 hard agent limit checks before the child starts
+1 src/main/provider-process/provider-process-spawn.ts # +4 hard agent limit checks before the child starts
 1 src/main/provider-process/supervised-provider-child-location.ts
 2 src/main/providers/foreground/agent-process.ts
 1 src/main/providers/foreground/windows/process-rows.ts
@@ -730,9 +728,9 @@
 1 src/main/startup/linux-runtime/linux-rttime-limit.ts
 3 src/main/startup/network-compatibility/http1-compatibility-marker.ts
 1 src/main/stats/collector.ts
-6 src/main/text-generation/commit-message-text-generation.ts # +5 hard agent limit checks before the child starts
+1 src/main/text-generation/commit-message-text-generation.ts # +5 hard agent limit checks before the child starts
 3 src/main/text-generation/execution/commit-message-agent-environment.ts
-6 src/main/text-generation/execution/source-control-agent-launch.ts # +3 hard agent limit checks before the child starts
+3 src/main/text-generation/execution/source-control-agent-launch.ts # +3 hard agent limit checks before the child starts
 1 src/main/text-generation/execution/source-control-local-process.ts
 1 src/main/text-generation/execution/source-control-remote-generation.ts
 4 src/main/text-generation/execution/source-control-supervised-agent-spawn.ts
@@ -750,20 +748,6 @@
 1 src/main/windows/windows-directory-acl.ts
 1 src/main/windows/windows-job-object.ts # the windows-process-tree loader: one cached readFileSync per process (relay addon check)
 12 src/main/windows/windows-process-table.ts # the windows-process-tree loader: one cached readFileSync per process (relay addon check)
-
-# Agent resource governor propagation. These helpers are charged because the hard limit is checked before the child starts.
-1 src/main/daemon/server/daemon-provider-spawn.ts
-1 src/main/grok/grok-text-task.ts
-1 src/main/opencode/model-launch/opencode-model-startup-plan.ts
-1 src/main/opencode/model-launch/opencode-root-model-launch.ts
-1 src/main/opencode/text-tasks/wsl/opencode-wsl-text-task.ts
-2 src/main/provider-process/provider-owner-spawn.ts
-1 src/main/runtime/files/generate-workspace-text.ts
-1 src/main/runtime/files/understand-anything-generation.ts
-1 src/main/runtime/rpc/methods/project-architecture.ts
-1 src/main/text-generation/requests/dictation-cleanup-generation-request.ts
-1 src/main/text-generation/requests/github-reading-translation.ts
-1 src/main/text-generation/requests/jira-issue-summary-text-generation.ts
 3 src/main/worker-threads/forked-child-entry-path.ts
 2 src/main/worker-threads/worker-send-ledger.ts
 1 src/main/workspace-hooks/hook-mio-cli-env.ts
