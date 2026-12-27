@@ -13,6 +13,7 @@ import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { readHostDirectory, type HostDirectory } from './host-directory-read'
 import { useBackClaim } from '../navigation/use-back-claim'
+import { areHostBrowsePathsEqual } from './host-browse-paths'
 import {
   hostChildPath,
   hostFolderName,
@@ -153,10 +154,11 @@ export function HostFolderBrowserPage(props: {
   const parent = current ? hostParentPath(current) : null
   // Up to a folder already under this one is Back; above the first folder, it replaces the stack.
   const up = () => {
-    if (parent === null) {
+    if (!current || parent === null) {
       return
     }
-    if (stack.at(-2)?.resolvedPath === parent) {
+    const previous = stack.at(-2)
+    if (previous && areHostBrowsePathsEqual(previous.resolvedPath, parent, current.pathFlavor)) {
       back()
     } else {
       void open(parent, '..', 'replace')
