@@ -1,7 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
-import path from 'node:path'
 import type { ChildProcess } from 'node:child_process'
+import type { ProcessSpec } from '@mio/process-host/process-spec'
 import { windowsJobObjectApi } from '../windows/windows-job-object'
 
 export const DEFAULT_AGENT_RESOURCE_LIMIT_PERCENT = 80
@@ -25,20 +24,8 @@ export type AgentResourceGovernorStatus = {
   reason?: string
 }
 
-type LinuxCgroup = {
-  path: string
-  cpuMax: string
-  memoryMax: string
-  memoryHigh: string
-  processes: string
-}
-
-const CGROUP_ROOT = '/sys/fs/cgroup'
-const AGENT_CGROUP_NAME = 'mio-agents'
-
 let status: AgentResourceGovernorStatus | null = null
 let windowsJob: object | null = null
-let linuxCgroup: LinuxCgroup | null = null
 let warningShown = false
 
 export function computeAgentResourceLimits(
@@ -83,78 +70,6 @@ function unavailable(
   return next
 }
 
-function readUnifiedCgroupPathFromFile(procCgroupPath: string): string | null {
-  try {
-    const line = readFileSync(procCgroupPath, 'utf8')
-      .split('\n')
-      .find((entry) => entry.startsWith('0::'))
-    const relative = line?.slice('0::'.length).trim()
-    return relative && relative.startsWith('/') ? relative : null
-  } catch {
-    return null
-  }
-}
-
-function readUnifiedCgroupPath(): string | null {
-  return readUnifiedCgroupPathFromFile('/proc/self/cgroup')
-}
-
-function absoluteCgroupPath(relative: string): string {
-  return path.join(CGROUP_ROOT, relative.replace(/^[/\\]+/, ''))
-}
-
-function prepareLinuxCgroup(limits: AgentResourceLimits): LinuxCgroup | { reason: string } {
-  if (!existsSync(path.join(CGROUP_ROOT, 'cgroup.controllers'))) {
-    return { reason: 'cgroup v2 is not mounted' }
-  }
-  const relativeParent = readUnifiedCgroupPath()
-  if (!relativeParent) {
-    return { reason: 'the current process has no unified cgroup v2 membership' }
-  }
-  const parentPath = absoluteCgroupPath(relativeParent)
-  const cgroupPath =
-    path.basename(parentPath) === AGENT_CGROUP_NAME
-      ? parentPath
-      : path.join(parentPath, AGENT_CGROUP_NAME)
-  try {
-    mkdirSync(cgroupPath, { recursive: true })
-  } catch (error) {
-    return {
-      reason: `cannot create ${cgroupPath}: ${error instanceof Error ? error.message : String(error)}`
-    }
-  }
-
-  const cpuMax = path.join(cgroupPath, 'cpu.max')
-  const memoryMax = path.join(cgroupPath, 'memory.max')
-  const memoryHigh = path.join(cgroupPath, 'memory.high')
-  const processes = path.join(cgroupPath, 'cgroup.procs')
-  if (![cpuMax, memoryMax, memoryHigh, processes].every(existsSync)) {
-    return { reason: 'the cgroup lacks delegated cpu or memory controllers' }
-  }
-
-  const expectedCpuMax = `${limits.cpuQuotaUs} ${AGENT_CPU_PERIOD_US}`
-  const expectedMemory = String(limits.memoryLimitBytes)
-  try {
-    writeFileSync(cpuMax, `${expectedCpuMax}\n`)
-    writeFileSync(memoryHigh, `${expectedMemory}\n`)
-    writeFileSync(memoryMax, `${expectedMemory}\n`)
-    if (readFileSync(cpuMax, 'utf8').trim() !== expectedCpuMax) {
-      return { reason: 'the kernel did not apply cpu.max' }
-    }
-    if (readFileSync(memoryHigh, 'utf8').trim() !== expectedMemory) {
-      return { reason: 'the kernel did not apply memory.high' }
-    }
-    if (readFileSync(memoryMax, 'utf8').trim() !== expectedMemory) {
-      return { reason: 'the kernel did not apply memory.max' }
-    }
-  } catch (error) {
-    return {
-      reason: `cannot configure the agent cgroup: ${error instanceof Error ? error.message : String(error)}`
-    }
-  }
-  return { path: cgroupPath, cpuMax, memoryMax, memoryHigh, processes }
-}
-
 function initializeGovernor(platform: NodeJS.Platform): AgentResourceGovernorStatus {
   const limits = computeAgentResourceLimits()
   if (platform === 'win32') {
@@ -188,11 +103,6 @@ function initializeGovernor(platform: NodeJS.Platform): AgentResourceGovernorSta
     }
   }
   if (platform === 'linux') {
-    const prepared = prepareLinuxCgroup(limits)
-    if ('reason' in prepared) {
-      return unavailable(limits, platform, prepared.reason)
-    }
-    linuxCgroup = prepared
     return {
       state: 'enabled',
       platform,
@@ -200,7 +110,7 @@ function initializeGovernor(platform: NodeJS.Platform): AgentResourceGovernorSta
       cpuPercent: limits.cpuPercent,
       memoryLimitBytes: limits.memoryLimitBytes,
       cpuQuotaUs: limits.cpuQuotaUs,
-      location: prepared.path
+      location: 'Mio agent systemd cgroup v2 scope'
     }
   }
   return unavailable(
@@ -217,7 +127,6 @@ export function agentResourceGovernorStatus(
     return status
   }
   windowsJob = null
-  linuxCgroup = null
   status = initializeGovernor(platform)
   return status
 }
@@ -271,21 +180,37 @@ export function applyAgentProcessLimit(
       return false
     }
   }
-  if (platform === 'linux' && linuxCgroup) {
-    try {
-      writeFileSync(linuxCgroup.processes, `${pid}\n`)
-      const processCgroup = readUnifiedCgroupPathFromFile(`/proc/${pid}/cgroup`)
-      return processCgroup !== null && absoluteCgroupPath(processCgroup) === linuxCgroup.path
-    } catch (error) {
-      status = unavailable(
-        computeAgentResourceLimits(),
-        platform,
-        `cannot add agent process ${pid} to ${linuxCgroup.path}: ${error instanceof Error ? error.message : String(error)}`
-      )
-      linuxCgroup = null
-    }
+  if (platform === 'linux') {
+    return true
   }
   return false
+}
+
+/** Launch Linux agents inside a systemd-managed cgroup v2 scope. */
+export function withAgentResourceLimit(
+  spec: ProcessSpec,
+  platform: NodeJS.Platform = process.platform
+): ProcessSpec {
+  if (platform !== 'linux' || process.env.VITEST) {
+    return spec
+  }
+  const limits = computeAgentResourceLimits()
+  const cpuQuotaPercent = limits.cpuPercent * Math.max(1, os.cpus().length)
+  return {
+    ...spec,
+    program: 'systemd-run',
+    args: [
+      '--user',
+      '--scope',
+      '--quiet',
+      '--collect',
+      `--property=CPUQuota=${cpuQuotaPercent}%`,
+      `--property=MemoryMax=${limits.memoryLimitBytes}`,
+      '--',
+      spec.program,
+      ...(spec.args ?? [])
+    ]
+  }
 }
 
 export function enforceAgentProcessLimit(
@@ -293,6 +218,9 @@ export function enforceAgentProcessLimit(
   platform: NodeJS.Platform = process.platform
 ): void {
   if (!agentResourceLimitsAreSupported(platform)) {
+    return
+  }
+  if (platform === 'linux') {
     return
   }
   try {
