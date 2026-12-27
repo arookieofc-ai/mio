@@ -39,16 +39,18 @@ import {
 } from '../../../../shared/agent-launch/startup/host-account-launch-env'
 import type { HostClaudeProfileRefresh } from './host-claude-profile-refresh'
 import { HostAccountLaunchEnvState } from './host-account-launch-env-state'
-import { subscribeRuntimeAccountChanges } from './runtime-account-change-subscription'
-import { readRuntimeAccountsSnapshot } from './runtime-account-snapshot'
 import type { ManagedAccountNameProvider } from '../../../../shared/agent-accounts/managed-account-display-names'
-import {
-  readDataAccountsSnapshot,
-  readStreamDataAccountsSnapshot,
-  type AccountsSnapshot,
-  type CodexRateLimitResetRpcResult,
-  type RuntimeAccountServices
+import type {
+  AccountsSnapshot,
+  CodexRateLimitResetRpcResult,
+  RuntimeAccountServices
 } from './runtime-account-snapshots'
+import {
+  readRuntimeAccountSnapshot,
+  readRuntimeAccountStreamSnapshot,
+  readRuntimeDataAccountsSnapshot
+} from './runtime-account-controller-snapshots'
+import { subscribeRuntimeAccountControllerChanges } from './runtime-account-controller-subscription'
 import { manageApiServices } from '../../../providers/accounts/api-service-runtime'
 import { importMagpieApiProviders } from '../../../providers/accounts/magpie-api-provider-import-service'
 import { importMagpieCodexAccounts } from '../../../providers/accounts/magpie-codex-account-import-service'
@@ -64,10 +66,14 @@ import {
 } from './runtime-account-controller-mobile-refresh'
 import type { RateLimitService } from '../../../rate-limits/service/rate-limit-service'
 import {
-  selectHostClaude,
-  selectHostCodex,
+  selectCodexForController,
+  selectClaudeForController,
   type AccountSwitchStore
 } from './runtime-manual-account-selection'
+import {
+  selectRuntimeAutomaticAccountForController,
+  type AutomaticAccountTarget
+} from './runtime-automatic-account-selection'
 
 export type { AccountsSnapshot, CodexRateLimitResetRpcResult, RuntimeAccountServices }
 
@@ -81,13 +87,10 @@ export class RuntimeAccountController {
     private readonly getStore?: () => AccountSwitchStore | null
   ) {}
 
-  setServices(services: RuntimeAccountServices): void {
-    this.services = services
-  }
+  setServices = (services: RuntimeAccountServices) => (this.services = services)
 
-  setCommitMessageAgentEnvironment(resolvers: CommitMessageAgentEnvironmentResolvers): void {
-    this.commitMessageAgentEnvironment = resolvers
-  }
+  setCommitMessageAgentEnvironment = (resolvers: CommitMessageAgentEnvironmentResolvers) =>
+    (this.commitMessageAgentEnvironment = resolvers)
 
   getCommitMessageAgentEnvironment(): CommitMessageAgentEnvironmentResolvers | undefined {
     return this.commitMessageAgentEnvironment ?? this.hostAccounts.commitMessageAgentEnvironment()
@@ -148,15 +151,15 @@ export class RuntimeAccountController {
   }
 
   async getSnapshot(): Promise<AccountsSnapshot> {
-    return readRuntimeAccountsSnapshot(this.requireServices(), () => this.dataAccountsSnapshot())
+    return readRuntimeAccountSnapshot(this.requireServices())
   }
 
   async getStreamSnapshot(): Promise<AccountsSnapshot> {
-    return readRuntimeAccountsSnapshot(this.requireServices(), readStreamDataAccountsSnapshot)
+    return readRuntimeAccountStreamSnapshot(this.requireServices())
   }
 
   dataAccountsSnapshot(): ManagedDataRoster {
-    return readDataAccountsSnapshot()
+    return readRuntimeDataAccountsSnapshot()
   }
 
   getApiProvider(provider: ApiProvider, accountId: string): Promise<OpenCodeProviderSettings> {
@@ -231,8 +234,8 @@ export class RuntimeAccountController {
     accountId: string | null,
     options: ClaudeSelectionOptions = {}
   ): Promise<ClaudeAccountSelectResult> {
-    return selectHostClaude(
-      this.requireServices().claudeAccounts,
+    return selectClaudeForController(
+      this.requireServices(),
       this.onClaudeAccountSelected,
       this.getStore,
       accountId,
@@ -241,15 +244,24 @@ export class RuntimeAccountController {
   }
 
   selectCodex(accountId: string | null): Promise<CodexRateLimitAccountsState> {
-    return selectHostCodex(this.requireServices().codexAccounts, this.getStore, accountId)
+    return selectCodexForController(this.requireServices(), this.getStore, accountId)
   }
 
   selectCodexForTarget(
     accountId: string | null,
     target: CodexAccountSelectionTarget
   ): Promise<CodexRateLimitAccountsState> {
-    return selectHostCodex(this.requireServices().codexAccounts, this.getStore, accountId, target)
+    return selectCodexForController(this.requireServices(), this.getStore, accountId, target)
   }
+
+  selectAutomaticAccount = (provider: 'claude' | 'codex', target: AutomaticAccountTarget) =>
+    selectRuntimeAutomaticAccountForController(
+      this.requireServices(),
+      provider,
+      target,
+      this.onClaudeAccountSelected,
+      this.getStore
+    )
 
   async consumeCodexResetCredit(
     idempotencyKey: string,
@@ -327,18 +339,10 @@ export class RuntimeAccountController {
   }
 
   onChanged(listener: (snapshot: AccountsSnapshot) => void): () => void {
-    return subscribeRuntimeAccountChanges(
+    return subscribeRuntimeAccountControllerChanges(
       this.requireServices(),
-      {
-        stream: () => this.getStreamSnapshot(),
-        dataAccounts: () => readStreamDataAccountsSnapshot(),
-        watchOrder: (changed) =>
-          this.getStore?.()?.onSettingsChanged?.((updates) => {
-            if (updates.providerAccountOrder !== undefined) {
-              changed()
-            }
-          })
-      },
+      () => this.getStreamSnapshot(),
+      this.getStore,
       listener
     )
   }

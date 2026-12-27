@@ -1,4 +1,7 @@
-import type { ClaudeAccountSelectedHandler } from '../../../../shared/agent-accounts/managed-account-types'
+import type {
+  ClaudeAccountSelectedHandler,
+  HostAccountPickCause
+} from '../../../../shared/agent-accounts/managed-account-types'
 import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { RuntimeAccountServices } from './runtime-account-snapshots'
@@ -44,6 +47,7 @@ export async function selectHostClaude(
   if (
     normalizeClaudeAccountSelectionTarget(target).runtime === 'host' &&
     !options.answersAsk &&
+    options.by !== 'automatic' &&
     getSelectedClaudeAccountIdInState(before, target) !==
       getSelectedClaudeAccountIdInState(result, target)
   ) {
@@ -56,14 +60,38 @@ export async function selectHostCodex(
   accounts: RuntimeAccountServices['codexAccounts'],
   store: ReadStore,
   accountId: string | null,
-  target?: CodexAccountSelectionTarget
+  target?: CodexAccountSelectionTarget,
+  by: HostAccountPickCause = 'person'
 ) {
   const before = await accounts.listAccounts()
   const result = target
-    ? await accounts.selectAccountForTarget(accountId, target)
-    : await accounts.selectAccount(accountId)
-  if ((!target || target.runtime === 'host') && before.activeAccountId !== result.activeAccountId) {
+    ? await accounts.selectAccountForTarget(accountId, target, by)
+    : await accounts.selectAccount(accountId, by)
+  if (
+    by !== 'automatic' &&
+    (!target || target.runtime === 'host') &&
+    before.activeAccountId !== result.activeAccountId
+  ) {
     markSwitch(store, 'codex')
   }
   return result
+}
+
+export function selectClaudeForController(
+  services: RuntimeAccountServices,
+  onSelected: ClaudeAccountSelectedHandler,
+  store: ReadStore,
+  accountId: string | null,
+  options: ClaudeSelectionOptions
+) {
+  return selectHostClaude(services.claudeAccounts, onSelected, store, accountId, options)
+}
+
+export function selectCodexForController(
+  services: RuntimeAccountServices,
+  store: ReadStore,
+  accountId: string | null,
+  target?: CodexAccountSelectionTarget
+) {
+  return selectHostCodex(services.codexAccounts, store, accountId, target)
 }

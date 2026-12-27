@@ -4,6 +4,9 @@ import type { AgentStatusEntry } from '../../../../../shared/agent-status/contra
 export type AgentLineageSourceRow = {
   paneKey: string
   entry: Pick<AgentStatusEntry, 'terminalHandle' | 'orchestration'>
+  /** Synthetic child rows can retain their parent only as the pane they activate. */
+  activationPaneKey?: string
+  rowSource?: 'live' | 'subagent'
 }
 
 export type AgentRowLineageTree<T extends AgentLineageSourceRow> = {
@@ -36,6 +39,15 @@ export function resolveAgentRowParentPaneKey<T extends AgentLineageSourceRow>(
     rowsByPaneKey.has(explicitParentPaneKey)
   ) {
     return explicitParentPaneKey
+  }
+
+  if (
+    row.rowSource === 'subagent' &&
+    row.activationPaneKey &&
+    row.activationPaneKey !== row.paneKey &&
+    rowsByPaneKey.has(row.activationPaneKey)
+  ) {
+    return row.activationPaneKey
   }
 
   const parentTerminalHandles = [
