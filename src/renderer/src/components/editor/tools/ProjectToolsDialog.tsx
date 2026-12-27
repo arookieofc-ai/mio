@@ -283,11 +283,12 @@ function ToolCatalog({
           </Button>
         </>
       )}
-      {initialKind === 'languageServer' && catalog?.kind === 'catalog' && catalog.options && (
+      {initialKind === 'languageServer' && catalog?.kind === 'catalog' && (
         <ProjectLanguageSettings
           client={client}
           root={catalog.root}
-          options={catalog.options}
+          options={catalog.options ?? {}}
+          languageServers={catalog.languageServers}
           disabled={busy}
           reload={() => refresh((v) => v + 1)}
           setError={setError}

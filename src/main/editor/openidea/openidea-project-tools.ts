@@ -10,6 +10,11 @@ import { openIdeaPrebuildSource } from './openidea-service-prebuild'
 import { installOpenIdeaService } from './openidea-service-install'
 import { installedOpenIdeaPath } from './openidea-server'
 import { readLanguageOptions, updateLanguageOption } from './openidea-language-options'
+import {
+  readLanguageServers,
+  removeLanguageServer,
+  updateLanguageServer
+} from './openidea-language-servers'
 import { acquireOpenIdeaProject } from './openidea-project'
 import { sameOpenIdeaProjectOwner, type OpenIdeaProjectOwner } from './openidea-project-owner'
 
@@ -237,6 +242,12 @@ export async function readProjectTools(
       root: owner.root,
       tools,
       options: await readLanguageOptions(held.server),
+      languageServers: await readLanguageServers(
+        held.server,
+        tools
+          .filter(({ kind }) => kind === 'languageServer')
+          .map(({ name, displayName }) => ({ name, displayName }))
+      ),
       latest
     }
   } finally {
@@ -259,6 +270,19 @@ export async function manageToolInstall(
     const held = await acquireOpenIdeaProject(binary, owner)
     try {
       return await updateLanguageOption(held.server, op)
+    } finally {
+      held.release()
+    }
+  }
+  if (op.kind === 'languageServer' || op.kind === 'removeLanguageServer') {
+    if (!binary) {
+      throw new Error('The workspace IDE service is unavailable.')
+    }
+    const held = await acquireOpenIdeaProject(binary, owner)
+    try {
+      return op.kind === 'languageServer'
+        ? await updateLanguageServer(held.server, op)
+        : await removeLanguageServer(held.server, op)
     } finally {
       held.release()
     }
