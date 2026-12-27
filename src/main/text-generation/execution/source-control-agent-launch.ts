@@ -15,6 +15,10 @@ import { wslAwareSpawn } from '../../git/command-runner/host-routing/wsl-aware-s
 import { AGENT_PANE_HOOK_ENV_KEYS } from '../../ipc/pty/host-env/spawn-env-keys'
 import { processEnvWithoutAgentSession } from '../../../shared/agent-launch/startup/parent-agent-session-env'
 import { spawnSupervisedAgent } from './source-control-supervised-agent-spawn'
+import {
+  enforceAgentProcessLimit,
+  ensureAgentResourceLimitsAvailable
+} from '../../agent-resource-governor/agent-resource-governor'
 import type {
   SourceControlAgentSpawnInput,
   SpawnedSourceControlAgentProcess,
@@ -124,10 +128,13 @@ function spawnWindowsAgent(
     pathEnv: spawnEnv.PATH ?? spawnEnv.Path ?? null
   })
   // #28768: let process-host resolve npm shims as node + script so multiline argv survives.
-  return spawnProcess({
+  ensureAgentResourceLimitsAvailable()
+  const child = spawnProcess({
     program: resolvedBinary,
     args: input.args,
     env: withCliRuntimeOnPath(resolvedBinary, spawnEnv),
     ...(input.useCwdForNative ? { cwd: input.cwd } : {})
   })
+  enforceAgentProcessLimit(child)
+  return child
 }

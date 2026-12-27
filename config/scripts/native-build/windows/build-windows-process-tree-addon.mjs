@@ -28,6 +28,7 @@ import {
   windowsProcessTreeAddonHasBreakawayLauncher,
   windowsProcessTreeAddonHasWalkCompletion,
   KILL_ON_CLOSE_JOB_EXPORT,
+  RESOURCE_LIMITED_JOB_EXPORT,
   WINDOWS_PROCESS_TREE_PACKAGE_DIR as INSTALLED_PACKAGE_DIR,
   WINDOWS_PROCESS_TREE_PATCH_PATH
 } from './windows-process-tree-gyp-rebuild.mjs'
@@ -63,6 +64,26 @@ function parseArgs(argv) {
     arch,
     outDir: outDir ? resolve(outDir) : join(ROOT, '.build', 'windows-process-tree', arch)
   }
+}
+
+function newFileFromPatch(relativePath) {
+  const patch = readFileSync(WINDOWS_PROCESS_TREE_PATCH_PATH, 'utf8')
+  const fileMarker = `+++ b/${relativePath}`
+  const fileStart = patch.indexOf(fileMarker)
+  if (fileStart === -1) {
+    throw new Error(`The Windows process-tree patch has no ${relativePath} file.`)
+  }
+  const hunkStart = patch.indexOf('\n@@ ', fileStart)
+  const nextFile = patch.indexOf('\ndiff --git ', hunkStart)
+  if (hunkStart === -1 || nextFile === -1) {
+    throw new Error(`The Windows process-tree patch has no complete ${relativePath} hunk.`)
+  }
+  return `${patch
+    .slice(patch.indexOf('\n', hunkStart) + 1, nextFile)
+    .split('\n')
+    .filter((line) => line.startsWith('+'))
+    .map((line) => line.slice(1))
+    .join('\n')}\n`
 }
 
 // Verify all patch hunks: Spectre settings, process-cap removal and nested-layout node_addon_api.gyp paths; partial patches can build and silently truncate enumeration.
@@ -142,6 +163,7 @@ function assertPatchApplied() {
     // Shared Codex servers on Windows hold each server's tree in one of these jobs.
     ['binding.gyp', '"src/process_job.cc"'],
     ['src/addon.cc', `exports.Set("${KILL_ON_CLOSE_JOB_EXPORT}"`],
+    ['src/addon.cc', `exports.Set("${RESOURCE_LIMITED_JOB_EXPORT}"`],
     ['src/process_job.cc', 'JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE']
   ]
   for (const [relativePath, expected] of requiredLauncherSources) {
@@ -371,6 +393,75 @@ function repairCreationTimeSources() {
   return repaired
 }
 
+function repairResourceLimitSources() {
+  let repaired = false
+  const rewrite = (relativePath, transform) => {
+    const filePath = join(PACKAGE_DIR, relativePath)
+    const source = readFileSync(filePath, 'utf8')
+    const next = transform(source, source.includes('\r\n') ? '\r\n' : '\n')
+    if (next !== source) {
+      writeFileSync(filePath, next)
+      repaired = true
+    }
+  }
+
+  const processJobPath = join(PACKAGE_DIR, 'src', 'process_job.cc')
+  if (
+    !readFileSync(processJobPath, 'utf8').includes(
+      RESOURCE_LIMITED_JOB_EXPORT.replace('create', 'Create')
+    )
+  ) {
+    writeFileSync(processJobPath, newFileFromPatch('src/process_job.cc'))
+    repaired = true
+  }
+  const processJobHeaderPath = join(PACKAGE_DIR, 'src', 'process_job.h')
+  if (!readFileSync(processJobHeaderPath, 'utf8').includes('CreateResourceLimitedKillOnCloseJob')) {
+    writeFileSync(processJobHeaderPath, newFileFromPatch('src/process_job.h'))
+    repaired = true
+  }
+
+  rewrite('src/addon.cc', (source, eol) => {
+    const marker =
+      '  exports.Set("createKillOnCloseJob", Napi::Function::New(env, CreateKillOnCloseJob));'
+    return source.includes(`exports.Set("${RESOURCE_LIMITED_JOB_EXPORT}"`)
+      ? source
+      : source.replace(
+          marker,
+          `${marker}${eol}  exports.Set("${RESOURCE_LIMITED_JOB_EXPORT}", Napi::Function::New(env, CreateResourceLimitedKillOnCloseJob));`
+        )
+  })
+  rewrite('lib/index.js', (source, eol) => {
+    const marker =
+      'exports.createKillOnCloseJob = native === undefined ? undefined : native.createKillOnCloseJob;'
+    return source.includes(RESOURCE_LIMITED_JOB_EXPORT)
+      ? source
+      : source.replace(
+          marker,
+          `${marker}${eol}exports.${RESOURCE_LIMITED_JOB_EXPORT} = native === undefined ? undefined : native.${RESOURCE_LIMITED_JOB_EXPORT};`
+        )
+  })
+  rewrite('lib/index.ts', (source, eol) => {
+    const marker =
+      'export const createKillOnCloseJob: (() => unknown) | undefined = native?.createKillOnCloseJob;'
+    return source.includes(RESOURCE_LIMITED_JOB_EXPORT)
+      ? source
+      : source.replace(
+          marker,
+          `${marker}${eol}export const ${RESOURCE_LIMITED_JOB_EXPORT}: ((memoryLimitBytes: number, cpuRate: number) => unknown) | undefined = native?.${RESOURCE_LIMITED_JOB_EXPORT};`
+        )
+  })
+  rewrite('typings/windows-process-tree.d.ts', (source, eol) => {
+    const marker = '  export const createKillOnCloseJob: (() => unknown) | undefined;'
+    return source.includes(RESOURCE_LIMITED_JOB_EXPORT)
+      ? source
+      : source.replace(
+          marker,
+          `${marker}${eol}  /** A kill-on-close job with job-wide memory and hard CPU limits. */${eol}  export const ${RESOURCE_LIMITED_JOB_EXPORT}: ((memoryLimitBytes: number, cpuRate: number) => unknown) | undefined;`
+        )
+  })
+  return repaired
+}
+
 // Repair pnpm’s potentially unpatched CRLF source before node-gyp.
 function applyWindowsProcessTreeBuildFixes() {
   const bindingPath = join(PACKAGE_DIR, 'binding.gyp')
@@ -438,13 +529,15 @@ function applyWindowsProcessTreeBuildFixes() {
     writeFileSync(processPath, processCc)
   }
   const repairedCreationTime = repairCreationTimeSources()
+  const repairedResourceLimits = repairResourceLimitSources()
   stageWindowsProcessTreeNodeAddonApiHeaders(PACKAGE_DIR, INSTALLED_PACKAGE_DIR)
   const repairedCommandLine = ensureWindowsProcessTreeCommandLinePatch(PACKAGE_DIR)
   const repaired =
     bindingGyp !== originalBinding ||
     processCc !== originalProcess ||
     repairedCommandLine ||
-    repairedCreationTime
+    repairedCreationTime ||
+    repairedResourceLimits
   if (repaired) {
     console.warn('[windows-process-tree] Repaired un-applied pnpm patch hunks before build.')
   }
@@ -510,6 +603,11 @@ function main() {
   if (!readFileSync(built).includes(KILL_ON_CLOSE_JOB_EXPORT)) {
     throw new Error(
       `The built addon does not export ${KILL_ON_CLOSE_JOB_EXPORT}, so it was built without the job patch.`
+    )
+  }
+  if (!readFileSync(built).includes(RESOURCE_LIMITED_JOB_EXPORT)) {
+    throw new Error(
+      `The built addon does not export ${RESOURCE_LIMITED_JOB_EXPORT}, so it was built without the agent resource limit patch.`
     )
   }
 
