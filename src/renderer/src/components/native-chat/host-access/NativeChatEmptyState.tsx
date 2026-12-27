@@ -56,7 +56,7 @@ export function NativeChatEmptyState({
         aria-label={scrollable ? copy.title : undefined}
         tabIndex={scrollable ? 0 : -1}
         className={cn(
-          'scrollbar-sleek flex h-full min-h-0 w-full flex-col justify-center-safe overflow-y-auto focus-visible:outline-none',
+          'native-chat-empty-state-scroll scrollbar-sleek flex h-full min-h-0 w-full flex-col justify-center-safe overflow-y-auto focus-visible:outline-none',
           fadeClassName
         )}
       >
