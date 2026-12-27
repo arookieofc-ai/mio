@@ -34,6 +34,7 @@ import { refuseUnsupportedNamedAccountCreate } from '../../agent-session/launch/
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { StructuredAgentCreateSupportReply } from '../../../../shared/agent-session/lifecycle/operations/structured-agent-create-support-reply'
 import type { AgentCliInstallationProblem } from '../../../../shared/agent-launch/catalog/agent-cli-installation-problem'
+import { selectAutomaticAccountForFreshLocalSession } from '../../agent-session/environment/runtime-automatic-account-selection'
 
 type CreateSupportOptions = { requireInstalledChatProgram?: boolean }
 type CreateSupport = StructuredAgentCreateSupportReply & {
@@ -170,9 +171,7 @@ export abstract class MioRuntimeWithGetStructuredAgentSessionCreateSupport exten
         ...(support.installation ? { agentInstallation: support.installation } : {})
       })
     }
-    await this.accounts.prepareHostAgentLaunch(input.agent)
     const settings = this.requireStore().getSettings()
-    const launchEnv = this.structuredAgentLaunchEnv(input.agent, settings)
     const options = structuredLaunchSeedOptions(
       input.resumeFrom ? { ...settings, agentLaunchChoices: undefined } : settings,
       input.agent,
@@ -193,6 +192,9 @@ export abstract class MioRuntimeWithGetStructuredAgentSessionCreateSupport exten
     if (committedReplay) {
       return committedReplay
     }
+    await selectAutomaticAccountForFreshLocalSession(this.accounts, input, location)
+    await this.accounts.prepareHostAgentLaunch(input.agent)
+    const launchEnv = this.structuredAgentLaunchEnv(input.agent, this.requireStore().getSettings())
     const resumeFrom = input.resumeFrom
     if (resumeFrom) {
       await this.assertStructuredAdoptionTerminalWritersExited(

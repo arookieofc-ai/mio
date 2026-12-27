@@ -1,7 +1,8 @@
 import type {
   ClaudeAccountSignIn,
   ClaudeRateLimitAccountsState,
-  ClaudeSignInRequest
+  ClaudeSignInRequest,
+  HostAccountPickCause
 } from '../../shared/agent-accounts/managed-account-types'
 import type {
   OpenCodeProviderSave,
@@ -208,9 +209,14 @@ export class ClaudeAccountService {
     }
   }
 
-  selectAccount(accountId: string | null): Promise<ClaudeRateLimitAccountsState> {
+  selectAccount(
+    accountId: string | null,
+    by: HostAccountPickCause = 'person'
+  ): Promise<ClaudeRateLimitAccountsState> {
     this.supersedePendingLogin()
-    return this.serializeMutation(() => this.trackSelection(() => this.selection.select(accountId)))
+    return this.serializeMutation(() =>
+      this.trackSelection(() => this.selection.select(accountId, undefined, undefined, by))
+    )
   }
 
   async selectForTerminal(accountId: string, current: () => boolean): Promise<void> {
@@ -225,11 +231,12 @@ export class ClaudeAccountService {
 
   selectAccountForTarget(
     accountId: string | null,
-    target?: ClaudeAccountSelectionTarget
+    target?: ClaudeAccountSelectionTarget,
+    by: HostAccountPickCause = 'person'
   ): Promise<ClaudeRateLimitAccountsState> {
     this.supersedePendingLogin()
     return this.serializeMutation(() =>
-      this.trackSelection(() => this.selection.select(accountId, target))
+      this.trackSelection(() => this.selection.select(accountId, target, undefined, by))
     )
   }
 
