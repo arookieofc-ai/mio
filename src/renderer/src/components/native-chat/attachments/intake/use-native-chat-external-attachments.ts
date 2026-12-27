@@ -41,6 +41,8 @@ import { attachNativeChatLocalAttachmentPaths } from './native-chat-local-attach
 import { useNativeChatPaneMountedRef } from '../../pane/ownership/native-chat-pane-lifetime'
 import { chatWorkspaceByTabId as findTerminalTabWorktreeId } from '../../../../lib/agent-session/tab-identity/structured-chat-tab-index'
 import type { CapturedNativeChatDrop } from './native-chat-pane-file-drop'
+import { getWindowsPathAccess } from '@/lib/files/os-open/windows-path-access'
+import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 
 export type UseNativeChatExternalAttachmentsArgs = {
   terminalTabId: string
@@ -145,6 +147,10 @@ export function useNativeChatExternalAttachments({
           workspaceRef.current.terminalTabId
         )
       const capturedWorktreeId = currentWorktreeId()
+      const wsl =
+        owner.kind === 'runtime-session'
+          ? getWindowsPathAccess(toRuntimeExecutionHostId(owner.environmentId))
+          : null
       const ownerStillCurrent = (): boolean =>
         (destination ? destination.active : destinationIsCurrent()) &&
         isSameComposerWorkspace(capturedWorkspace, workspaceRef.current) &&
@@ -169,15 +175,31 @@ export function useNativeChatExternalAttachments({
       const claimedPaths = new Set<string>()
       const run = async (reserved: NativeChatReservedAttachment[]): Promise<void> => {
         if (owner.kind === 'runtime-session') {
-          await attachNativeChatSessionAttachmentPaths({
-            pending: reserved,
+          const wslPaths = wsl ? reserved.filter(({ path }) => wsl.fromWindows(path)) : []
+          const uploadPaths = reserved.filter(({ path }) => !wsl?.fromWindows(path))
+          await attachNativeChatLocalAttachmentPaths({
+            reserved: wslPaths,
             owner,
             chips,
             options,
+            wsl,
+            claimedPaths,
             isAbandoned: abandoned,
             ownerStillCurrent,
+            attachResolvedPaths,
             setNotice
           })
+          if (uploadPaths.length > 0) {
+            await attachNativeChatSessionAttachmentPaths({
+              pending: uploadPaths,
+              owner,
+              chips,
+              options,
+              isAbandoned: abandoned,
+              ownerStillCurrent,
+              setNotice
+            })
+          }
           return
         }
         if (owner.kind === 'remote' && owner.staging) {
@@ -197,6 +219,7 @@ export function useNativeChatExternalAttachments({
           owner,
           chips,
           options,
+          wsl,
           claimedPaths,
           isAbandoned: abandoned,
           ownerStillCurrent,

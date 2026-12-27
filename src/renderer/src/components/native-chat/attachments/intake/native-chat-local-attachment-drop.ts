@@ -19,10 +19,14 @@ import type {
   NativeChatPendingAttachmentChips,
   NativeChatReservedAttachment
 } from './native-chat-session-attachment-drop'
+import type { WindowsPathAccess } from '../../../../../../shared/file-access/windows-path-access'
+
+type ReadableAttachment = NativeChatReservedAttachment & { hostPath?: string }
 
 export async function attachNativeChatLocalAttachmentPaths(args: {
   reserved: NativeChatReservedAttachment[]
   owner: NativeChatAttachmentOwner
+  wsl?: WindowsPathAccess | null
   chips: NativeChatPendingAttachmentChips
   options?: NativeChatAttachmentFocusOptions
   claimedPaths: Set<string>
@@ -38,6 +42,7 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
   const {
     reserved,
     owner,
+    wsl,
     chips,
     options,
     claimedPaths,
@@ -51,7 +56,7 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
     if (pending.length === 0) {
       return
     }
-    const readable: typeof pending = []
+    const readable: ReadableAttachment[] = []
     for (const entry of pending) {
       if (isAbandoned()) {
         return
@@ -64,7 +69,8 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
         if (!readBrowserAttachmentFile(entry.path)) {
           await window.api.fs.stat({ filePath: entry.path, access: userNamedFileAccess() })
         }
-        readable.push(entry)
+        const hostPath = wsl?.fromWindows(entry.path)
+        readable.push(hostPath ? { ...entry, hostPath } : entry)
       } catch {
         // Skip unreadable paths, matching workspace composer drops.
         chips.drop(entry.chipId)
@@ -85,7 +91,7 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
     const retainedPaths = new Set<string>()
     readable.forEach(({ path }) => claimedPaths.add(path))
     attachResolvedPaths(
-      readable.map(({ path }) => path),
+      readable.map(({ path, hostPath }) => hostPath ?? path),
       undefined,
       {
         ...options,
@@ -94,14 +100,17 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
           apply: (insertReferences) => {
             const completion = { focus: false, insertReferences }
             let attached = false
-            for (const { path, chipId } of readable) {
+            for (const { path, hostPath, chipId } of readable) {
               const scope =
                 owner.kind === 'local' && owner.stagingScope
                   ? nativeChatPendingAttachmentScope(owner.stagingScope, chipId)
                   : null
-              const retained = isAgentInlineImagePath(path)
-                ? chips.resolve(chipId, path, undefined, completion)
-                : chips.attachReferences([{ id: chipId, path }], completion)
+              const attachmentPath = hostPath ?? path
+              const retained = hostPath
+                ? chips.attachReferences([{ id: chipId, path: attachmentPath }], completion)
+                : isAgentInlineImagePath(path)
+                  ? chips.resolve(chipId, path, undefined, completion)
+                  : chips.attachReferences([{ id: chipId, path }], completion)
               if (retained && scope) {
                 retainedPaths.add(path)
                 stageNativeChatDraftFile(scope, path)

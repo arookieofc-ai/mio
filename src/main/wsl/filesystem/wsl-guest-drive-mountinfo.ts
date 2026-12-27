@@ -7,7 +7,7 @@ export type WindowsDriveMount = {
 }
 
 /** Decode mountinfo octal escapes, including whitespace and backslashes. */
-function decodeField(field: string): string {
+export function decodeMountInfoField(field: string): string {
   return field.replace(/\\([0-7]{3})/g, (_match, octal: string) =>
     String.fromCharCode(Number.parseInt(octal, 8))
   )
@@ -24,14 +24,15 @@ function isWindowsDriveMount(type: string, superOptions: string): boolean {
 export function parseWindowsDriveMountInfo(mountInfo: string): WindowsDriveMount[] {
   const mounts: WindowsDriveMount[] = []
   for (const line of mountInfo.split('\n')) {
-    const fields = line.trim().split(/\s+/)
+    // Only ASCII spaces delimit fields. A nonbreaking space can belong to a Linux mount name.
+    const fields = line.trim().split(/ +/)
     const separator = fields.indexOf('-')
     if (separator < 5 || fields.length < separator + 3) {
       continue
     }
-    const root = decodeField(fields[3])
-    const mountPoint = decodeField(fields[4]).replace(/\/+$/, '')
-    const [type, source, superOptions = ''] = fields.slice(separator + 1).map(decodeField)
+    const root = decodeMountInfoField(fields[3])
+    const mountPoint = decodeMountInfoField(fields[4]).replace(/\/+$/, '')
+    const [type, source, superOptions = ''] = fields.slice(separator + 1).map(decodeMountInfoField)
     if (!mountPoint || !isWindowsDriveMount(type, superOptions)) {
       continue
     }
