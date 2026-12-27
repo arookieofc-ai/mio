@@ -54,6 +54,7 @@ export class RelayedProviderAckCursor {
   private savedSeq = 0
   private keptFrom: number | null = null
   private askedThrough: number | null = null
+  private askedReached = false
   pendingCut = false
 
   get forced(): boolean {
@@ -66,6 +67,7 @@ export class RelayedProviderAckCursor {
       this.ackedSeq = Math.min(this.ackedSeq, pushedSeq)
     } else {
       this.askedThrough = null
+      this.askedReached = false
       this.ackedSeq = this.savedSeq = this.releasedThrough = fromSeq
       this.keptFrom = null
       this.pendingCut = false
@@ -74,6 +76,9 @@ export class RelayedProviderAckCursor {
 
   ask(through: number): void {
     if (through > this.ackedSeq || this.keptFrom !== null) {
+      if (this.askedThrough === null || through > this.askedThrough) {
+        this.askedReached = false
+      }
       this.askedThrough = Math.max(this.askedThrough ?? 0, through)
     }
   }
@@ -88,6 +93,15 @@ export class RelayedProviderAckCursor {
 
   onTaken(seq: number): boolean {
     return seq > this.ackedSeq || (seq === this.ackedSeq && this.forced && this.keptFrom !== null)
+  }
+
+  /** True once per ask, when the reader has taken every line the daemon asked about. */
+  reachedAsk(seq: number): boolean {
+    if (this.askedThrough === null || this.askedReached || seq < this.askedThrough) {
+      return false
+    }
+    this.askedReached = true
+    return true
   }
 
   plan(
@@ -145,6 +159,7 @@ export class RelayedProviderAckCursor {
       target >= this.askedThrough
     ) {
       this.askedThrough = null
+      this.askedReached = false
     }
     if (force && fullyReleased) {
       this.releasedThrough = Math.max(this.releasedThrough, target)
