@@ -69,6 +69,8 @@ export type RuntimeClientSettings = Pick<
   sourceControlAi: RuntimeClientSourceControlAi
   /** This host's Chat or CLI choice for new agents; null on a headless host nobody set one on. Absent on older hosts. */
   nativeChatDefaults: NativeChatDefaultSettings | null
+  /** The host's changed-files card setting, defaulting on for older saved settings. */
+  nativeChatTurnDiffSummary: boolean
   /** Models directory and microphone stay host-private. */
   voice: Pick<VoiceSettings, 'enabled' | 'sttModel'>
   /** Not `notifications`: older paired browsers merge that key over their own switches. */

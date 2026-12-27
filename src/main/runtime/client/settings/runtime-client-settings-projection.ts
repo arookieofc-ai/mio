@@ -7,7 +7,10 @@ import { getHostDisplayLabelOverrides } from '../../../../shared/execution-host/
 import { getSettingsFocusedExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { getDefaultWorkspaceCleanupRules } from '../../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import { nativeChatQueueFollowUps } from '../../../../shared/native-chat/input/composer/native-chat-follow-up-behavior'
-import { nativeChatShowsCiResultLines } from '../../../../shared/native-chat/settings/native-chat-appearance-settings'
+import {
+  nativeChatShowsCiResultLines,
+  nativeChatShowsTurnDiffSummary
+} from '../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import { normalizeDesktopTerminalScrollbackRows } from '../../../../shared/terminal/replay/terminal-scrollback-policy'
 import { TERMINAL_DEFAULT_WORD_SEPARATOR } from '../../../../shared/terminal/input/terminal-word-separator'
 import { normalizePRAutoRefreshCadence } from '../../../../shared/source-control/hosted-review/review-refresh-policy'
@@ -95,6 +98,8 @@ export function projectRuntimeClientSettings(
     nativeChatPermissionMode: publishedLegacyChatPermissionMode(settings),
     // Mirror the host preference; delivery still depends on queue capability.
     nativeChatQueueFollowUps: nativeChatQueueFollowUps(settings),
+    // Phones use the host's changed-files card preference in native chat.
+    nativeChatTurnDiffSummary: nativeChatShowsTurnDiffSummary(settings),
     // Resolved, so a phone can tell a reported value from an older host's absence.
     nativeChatCiResultLines: nativeChatShowsCiResultLines(settings),
     hostNotifications: projectHostNotificationSettings(settings.notifications),
