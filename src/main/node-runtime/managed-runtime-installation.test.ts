@@ -164,6 +164,26 @@ it('keeps the release running chats use until Mio next starts', async () => {
   expect(await readdir(root)).toEqual(['1.5.2'])
 })
 
+it('recovers install and remove mutations after a transient launch reclaim failure', async () => {
+  let failReclaim = true
+  const subject = installation(serve(), {
+    runtime: runtime({
+      pin: () => {
+        if (failReclaim) {
+          failReclaim = false
+          throw new Error('transient reclaim failure')
+        }
+        return PINNED.pin
+      }
+    })
+  })
+
+  subject.install()
+  expect((await settled(subject)).operation?.phase).toBe('succeeded')
+  subject.remove()
+  expect((await settled(subject)).operation?.phase).toBe('succeeded')
+})
+
 it('leaves sign-in files beside the releases untouched', async () => {
   await seedRelease(OLD)
   const tokens = join(data, 'agent-chat', 'agent-auth')
