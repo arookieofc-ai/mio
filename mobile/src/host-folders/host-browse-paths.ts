@@ -1,5 +1,4 @@
 import type { FilesystemPathFlavor } from '../../../src/shared/file-access/filesystem-path-flavor'
-import { normalizeRuntimePathForComparison } from '../../../src/shared/file-access/cross-platform-path'
 
 export type BrowsePathParts =
   | { kind: 'posix'; segments: string[] }
@@ -13,6 +12,15 @@ function uncPathParts(p: string) {
   return UNC_ROOT_RE.exec(p)
 }
 
+function normalizeWindowsBrowsePath(p: string): string {
+  return p
+    .normalize('NFC')
+    .replace(/\\/g, '/')
+    .replace(/\/+/g, '/')
+    .replace(/\/$/, '')
+    .toLowerCase()
+}
+
 export function isDrivePath(p: string): boolean {
   return DRIVE_ANCHOR_RE.test(p)
 }
@@ -23,7 +31,7 @@ export function areHostBrowsePathsEqual(
   pathFlavor: FilesystemPathFlavor
 ): boolean {
   return pathFlavor === 'win32'
-    ? normalizeRuntimePathForComparison(left) === normalizeRuntimePathForComparison(right)
+    ? normalizeWindowsBrowsePath(left) === normalizeWindowsBrowsePath(right)
     : left === right
 }
 
