@@ -12,12 +12,32 @@ import { launchProviderOwnerOnWorker } from './worker-provider-owner-launch'
 import { PROVIDER_BOOTSTRAP_DEADLINE_MS } from './provider-bootstrap-status'
 import { OWNERSHIP_PROOF_WINDOW_MS } from './provider-ownership-launch-proof'
 import { spawnWorkerReadyNow } from '../worker-thread-child-process/worker-thread-child-process'
+import {
+  agentResourceLimitsAreSupported,
+  enforceAgentProcessLimit,
+  ensureAgentResourceLimitsAvailable,
+  withAgentResourceLimit
+} from '../agent-resource-governor/agent-resource-governor'
 
 const WORKER_START_BUDGET_MS = PROVIDER_BOOTSTRAP_DEADLINE_MS - OWNERSHIP_PROOF_WINDOW_MS - 1_000
 
 export type ProviderProcessSpawner = (spec: ProcessSpec) => ChildProcess
 
 let hostRoute: ProviderHostRoute | null = null
+
+export function spawnWithAgentLimit(
+  spec: ProcessSpec,
+  spawnImpl: ProviderProcessSpawner
+): ChildProcess {
+  if (agentResourceLimitsAreSupported()) {
+    ensureAgentResourceLimitsAvailable()
+  }
+  const child = spawnImpl(withAgentResourceLimit(spec))
+  if (process.platform !== 'linux') {
+    enforceAgentProcessLimit(child)
+  }
+  return child
+}
 
 /** Shared launch seam; native owners may start under the host, but this runtime owns them. */
 export function spawnProviderProcess(
@@ -28,14 +48,17 @@ export function spawnProviderProcess(
   const bootId = spec.supervised && !spec.scriptOwner ? providerOwnershipBootId() : null
   if (bootId !== null) {
     const spawnOwner = (): ChildProcess =>
-      spawnImpl({
-        program: spec.program,
-        args: spec.args,
-        cwd: spec.cwd,
-        env: spec.env,
-        detached: spec.detached,
-        stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe', 'pipe', 'pipe', 'pipe']
-      })
+      spawnWithAgentLimit(
+        {
+          program: spec.program,
+          args: spec.args,
+          cwd: spec.cwd,
+          env: spec.env,
+          detached: spec.detached,
+          stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe', 'pipe', 'pipe', 'pipe']
+        },
+        spawnImpl
+      )
     const route = allowHost ? hostRoute : null
     const allowWorkerFallback = spawnImpl === spawnProcess && process.platform !== 'win32'
     if (!route) {
@@ -52,7 +75,7 @@ export function spawnProviderProcess(
     void launchProviderOwner(owner, spec, route, spawnOwner, allowWorkerFallback)
     return child
   }
-  const raw = spawnImpl(
+  const raw = spawnWithAgentLimit(
     spec.supervised
       ? createLegacyProviderSpawnSpec(spec)
       : {
@@ -62,7 +85,8 @@ export function spawnProviderProcess(
           env: spec.env,
           detached: spec.detached,
           stdio: ['pipe', 'pipe', 'pipe']
-        }
+        },
+    spawnImpl
   )
   if (spec.supervised) {
     return new LegacyProviderChild(raw, spec)

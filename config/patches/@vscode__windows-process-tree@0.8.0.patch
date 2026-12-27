@@ -36,7 +36,7 @@ diff --git a/lib/index.js b/lib/index.js
 index e586cd6..458e087 100644
 --- a/lib/index.js
 +++ b/lib/index.js
-@@ -6,12 +6,21 @@
+@@ -6,12 +6,22 @@
  Object.defineProperty(exports, "__esModule", { value: true });
  exports.getAllProcesses = exports.getProcessTree = exports.getProcessCpuUsage = exports.getProcessList = exports.filterProcessList = exports.buildProcessTree = exports.ProcessDataFlag = void 0;
  const util_1 = require("util");
@@ -47,6 +47,7 @@ index e586cd6..458e087 100644
 +exports.getProcessCreationTime = native === undefined ? undefined : native.getProcessCreationTime;
 +exports.supportedProcessDataFlags = native === undefined ? undefined : native.supportedProcessDataFlags;
 +exports.createKillOnCloseJob = native === undefined ? undefined : native.createKillOnCloseJob;
++exports.createResourceLimitedKillOnCloseJob = native === undefined ? undefined : native.createResourceLimitedKillOnCloseJob;
 +exports.assignProcessToJob = native === undefined ? undefined : native.assignProcessToJob;
 +exports.isProcessInJob = native === undefined ? undefined : native.isProcessInJob;
 +exports.terminateJob = native === undefined ? undefined : native.terminateJob;
@@ -77,7 +78,7 @@ diff --git a/lib/index.ts b/lib/index.ts
 index 7b53aad..10f51c3 100644
 --- a/lib/index.ts
 +++ b/lib/index.ts
-@@ -5,13 +5,24 @@
+@@ -5,13 +5,25 @@
  
  import { promisify } from 'util';
  
@@ -90,6 +91,7 @@ index 7b53aad..10f51c3 100644
 +export const supportedProcessDataFlags: number | undefined = native?.supportedProcessDataFlags;
 +/** A kill-on-close job without breakaway; undefined off win32 or in an addon built before it. */
 +export const createKillOnCloseJob: (() => unknown) | undefined = native?.createKillOnCloseJob;
++export const createResourceLimitedKillOnCloseJob: ((memoryLimitBytes: number, cpuRate: number) => unknown) | undefined = native?.createResourceLimitedKillOnCloseJob;
 +export const assignProcessToJob: ((job: unknown, pid: number) => boolean) | undefined = native?.assignProcessToJob;
 +export const isProcessInJob: ((job: unknown, pid: number) => boolean | null) | undefined = native?.isProcessInJob;
 +export const terminateJob: ((job: unknown) => boolean) | undefined = native?.terminateJob;
@@ -131,7 +133,7 @@ index 5253960..da7acb8 100644
  
  void GetProcessList(const Napi::CallbackInfo& args) {
    Napi::Env env(args.Env());
-@@ -50,9 +52,37 @@
+@@ -50,9 +52,38 @@
    worker->Queue();
  }
  
@@ -159,6 +161,7 @@ index 5253960..da7acb8 100644
    exports.Set("getProcessCpuUsage", Napi::Function::New(env, GetProcessCpuUsage));
 +  exports.Set("spawnOutsideJob", Napi::Function::New(env, SpawnOutsideJob));
 +  exports.Set("createKillOnCloseJob", Napi::Function::New(env, CreateKillOnCloseJob));
++  exports.Set("createResourceLimitedKillOnCloseJob", Napi::Function::New(env, CreateResourceLimitedKillOnCloseJob));
 +  exports.Set("assignProcessToJob", Napi::Function::New(env, AssignProcessToJob));
 +  exports.Set("isProcessInJob", Napi::Function::New(env, ProcessIsInJob));
 +  exports.Set("terminateJob", Napi::Function::New(env, TerminateJob));
@@ -603,7 +606,7 @@ new file mode 100644
 index 0000000..b9fccc1
 --- /dev/null
 +++ b/src/process_job.cc
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,162 @@
 +// Mio: a kill-on-close job object that holds a whole process tree.
 +//
 +// Job membership survives a parent's exit and jobs nest (Windows 8+), so every
@@ -615,6 +618,8 @@ index 0000000..b9fccc1
 +#include "process_job.h"
 +
 +#include <windows.h>
++#include <cmath>
++#include <limits>
 +
 +namespace {
 +
@@ -655,21 +660,63 @@ index 0000000..b9fccc1
 +
 +}  // namespace
 +
++JobHandle* NewJob(DWORD limit_flags, SIZE_T memory_limit, DWORD cpu_rate,
++                  bool configure_resources, const wchar_t* name = nullptr) {
++  HANDLE handle = CreateJobObjectW(nullptr, name);
++  if (handle == nullptr) {
++    return nullptr;
++  }
++  JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
++  limits.BasicLimitInformation.LimitFlags = limit_flags;
++  if (configure_resources) {
++    limits.JobMemoryLimit = memory_limit;
++    if (!SetInformationJobObject(handle, JobObjectExtendedLimitInformation, &limits,
++                                 sizeof(limits))) {
++      CloseHandle(handle);
++      return nullptr;
++    }
++    JOBOBJECT_CPU_RATE_CONTROL_INFORMATION cpu{};
++    cpu.ControlFlags = JOB_OBJECT_CPU_RATE_CONTROL_ENABLE |
++                       JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP;
++    cpu.CpuRate = cpu_rate;
++    if (!SetInformationJobObject(handle, JobObjectCpuRateControlInformation, &cpu,
++                                 sizeof(cpu))) {
++      CloseHandle(handle);
++      return nullptr;
++    }
++  } else if (!SetInformationJobObject(handle, JobObjectExtendedLimitInformation,
++                                      &limits, sizeof(limits))) {
++    CloseHandle(handle);
++    return nullptr;
++  }
++  return new JobHandle{handle};
++}
++
 +// createKillOnCloseJob(): job | null
 +Napi::Value CreateKillOnCloseJob(const Napi::CallbackInfo& args) {
 +  Napi::Env env(args.Env());
-+  HANDLE handle = CreateJobObjectW(nullptr, nullptr);
-+  if (handle == nullptr) {
-+    return env.Null();
++  auto job = NewJob(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, 0, 0, false);
++  return job == nullptr ? env.Null() : Napi::External<JobHandle>::New(env, job, FinalizeJob);
++}
++
++// createResourceLimitedKillOnCloseJob(memoryLimitBytes, cpuRate): job | null
++Napi::Value CreateResourceLimitedKillOnCloseJob(const Napi::CallbackInfo& args) {
++  Napi::Env env(args.Env());
++  if (args.Length() != 2 || !args[0].IsNumber() || !args[1].IsNumber()) {
++    throw Napi::TypeError::New(env, "Expected a memory limit and CPU rate.");
 +  }
-+  JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
-+  limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-+  if (!SetInformationJobObject(handle, JobObjectExtendedLimitInformation, &limits,
-+                               sizeof(limits))) {
-+    CloseHandle(handle);
-+    return env.Null();
++  const double memory = args[0].As<Napi::Number>().DoubleValue();
++  const double cpu_rate = args[1].As<Napi::Number>().DoubleValue();
++  if (!std::isfinite(memory) || memory <= 0 || memory != std::floor(memory) ||
++      memory > static_cast<double>(std::numeric_limits<SIZE_T>::max()) ||
++      !std::isfinite(cpu_rate) || cpu_rate < 1 || cpu_rate > 10000 ||
++      cpu_rate != std::floor(cpu_rate)) {
++    throw Napi::RangeError::New(env, "Invalid Job Object resource limits.");
 +  }
-+  return Napi::External<JobHandle>::New(env, new JobHandle{handle}, FinalizeJob);
++  auto job = NewJob(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_JOB_MEMORY,
++                    static_cast<SIZE_T>(memory), static_cast<DWORD>(cpu_rate), true,
++                    L"Local\\MioAgentResourceGovernor");
++  return job == nullptr ? env.Null() : Napi::External<JobHandle>::New(env, job, FinalizeJob);
 +}
 +
 +// assignProcessToJob(job, pid): boolean
@@ -727,7 +774,7 @@ new file mode 100644
 index 0000000..458c43d
 --- /dev/null
 +++ b/src/process_job.h
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,14 @@
 +// Mio: a kill-on-close job object that holds a whole process tree.
 +
 +#ifndef SRC_PROCESS_JOB_H_
@@ -736,6 +783,7 @@ index 0000000..458c43d
 +#include <napi.h>
 +
 +Napi::Value CreateKillOnCloseJob(const Napi::CallbackInfo& args);
++Napi::Value CreateResourceLimitedKillOnCloseJob(const Napi::CallbackInfo& args);
 +Napi::Value AssignProcessToJob(const Napi::CallbackInfo& args);
 +Napi::Value ProcessIsInJob(const Napi::CallbackInfo& args);
 +Napi::Value TerminateJob(const Napi::CallbackInfo& args);
@@ -937,7 +985,7 @@ diff --git a/typings/windows-process-tree.d.ts b/typings/windows-process-tree.d.
 index 70e242b..bea544b 100644
 --- a/typings/windows-process-tree.d.ts
 +++ b/typings/windows-process-tree.d.ts
-@@ -7,9 +7,26 @@
+@@ -7,9 +7,29 @@
    export enum ProcessDataFlag {
      None = 0,
      Memory = 1,
@@ -956,6 +1004,9 @@ index 70e242b..bea544b 100644
 +
 +  /** A kill-on-close job without breakaway; null when Windows refused it. */
 +  export const createKillOnCloseJob: (() => unknown) | undefined;
++  /** A kill-on-close job with job-wide memory and hard CPU limits. */
++  export const createResourceLimitedKillOnCloseJob:
++    ((memoryLimitBytes: number, cpuRate: number) => unknown) | undefined;
 +  export const assignProcessToJob: ((job: unknown, pid: number) => boolean) | undefined;
 +  /** null when the process could not be opened. */
 +  export const isProcessInJob: ((job: unknown, pid: number) => boolean | null) | undefined;
