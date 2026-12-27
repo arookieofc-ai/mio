@@ -6,7 +6,10 @@ import {
   managedApiProvider,
   type ApiProviderSource
 } from '../providers/accounts/managed-api-provider'
-import type { CodexRateLimitAccountsState } from '../../shared/agent-accounts/managed-account-types'
+import type {
+  CodexRateLimitAccountsState,
+  HostAccountPickCause
+} from '../../shared/agent-accounts/managed-account-types'
 import type { CodexRateLimitResetResult } from '../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { CodexResetCreditExpectedScope } from '../../shared/agent-accounts/codex/codex-reset-credit-scope'
 import type { CodexRuntimeHomeService } from './runtime-home-service'
@@ -288,17 +291,21 @@ export class CodexAccountService {
     }
   }
 
-  async selectAccount(accountId: string | null): Promise<CodexRateLimitAccountsState> {
+  async selectAccount(
+    accountId: string | null,
+    by: HostAccountPickCause = 'person'
+  ): Promise<CodexRateLimitAccountsState> {
     await this.supersedePendingLogin()
-    return this.serializeMutation(() => this.selection.select(accountId))
+    return this.serializeMutation(() => this.selection.select(accountId, undefined, by))
   }
 
   async selectAccountForTarget(
     accountId: string | null,
-    target?: CodexAccountSelectionTarget
+    target?: CodexAccountSelectionTarget,
+    by: HostAccountPickCause = 'person'
   ): Promise<CodexRateLimitAccountsState> {
     await this.supersedePendingLogin()
-    return this.serializeMutation(() => this.selection.select(accountId, target))
+    return this.serializeMutation(() => this.selection.select(accountId, target, by))
   }
 
   consumeRateLimitResetCredit(
