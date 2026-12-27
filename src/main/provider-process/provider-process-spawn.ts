@@ -15,7 +15,8 @@ import { spawnWorkerReadyNow } from '../worker-thread-child-process/worker-threa
 import {
   agentResourceLimitsAreSupported,
   enforceAgentProcessLimit,
-  ensureAgentResourceLimitsAvailable
+  ensureAgentResourceLimitsAvailable,
+  withAgentResourceLimit
 } from '../agent-resource-governor/agent-resource-governor'
 
 const WORKER_START_BUDGET_MS = PROVIDER_BOOTSTRAP_DEADLINE_MS - OWNERSHIP_PROOF_WINDOW_MS - 1_000
@@ -24,12 +25,17 @@ export type ProviderProcessSpawner = (spec: ProcessSpec) => ChildProcess
 
 let hostRoute: ProviderHostRoute | null = null
 
-function spawnWithAgentLimit(spec: ProcessSpec, spawnImpl: ProviderProcessSpawner): ChildProcess {
+export function spawnWithAgentLimit(
+  spec: ProcessSpec,
+  spawnImpl: ProviderProcessSpawner
+): ChildProcess {
   if (agentResourceLimitsAreSupported()) {
     ensureAgentResourceLimitsAvailable()
   }
-  const child = spawnImpl(spec)
-  enforceAgentProcessLimit(child)
+  const child = spawnImpl(withAgentResourceLimit(spec))
+  if (process.platform !== 'linux') {
+    enforceAgentProcessLimit(child)
+  }
   return child
 }
 
