@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { MIO_SIDEBAR_INPUTS_IS_MAIN } from '../../../../src/shared/sidebar-list/feed/sidebar-inputs-switch'
 import { savePinnedIds } from '../../storage/preferences'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
@@ -29,8 +29,11 @@ export function useHostWorktreePinActions(args: {
   } = state
   const pinWriteSequence = useRef(new Map<string, number>())
   const pinnedIdsRef = useRef(pinnedIds)
-  pinnedIdsRef.current = pinnedIds
   const pinPersistenceRef = useRef<Promise<void>>(Promise.resolve())
+
+  useEffect(() => {
+    pinnedIdsRef.current = pinnedIds
+  }, [pinnedIds])
 
   const persistPins = useCallback(
     (ids: Set<string>): Promise<void> => {

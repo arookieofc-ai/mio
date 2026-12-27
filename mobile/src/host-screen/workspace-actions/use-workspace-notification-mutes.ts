@@ -36,9 +36,12 @@ export function useWorkspaceNotificationMutes(args: {
   const [readError, setReadError] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
   const clientRef = useRef<RpcClient | null>(client)
-  clientRef.current = client
   // Each toggle reads then replaces the whole map, so toggles run one after another.
   const queueRef = useRef<Promise<void>>(Promise.resolve())
+
+  useEffect(() => {
+    clientRef.current = client
+  }, [client])
 
   const retryRead = useCallback(async (): Promise<void> => {
     if (!client || connState !== 'connected') {
