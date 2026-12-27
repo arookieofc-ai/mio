@@ -42,4 +42,5 @@ export async function selectOpenedSessionDiff(
       return
     }
   }
+  throw new Error('The opened diff did not appear in the session. Try again.')
 }

@@ -28,9 +28,11 @@ import {
   awaySummaryGroupsAreEmpty,
   buildAttentionInboxItems,
   buildAwaySummaryGroups,
+  attentionItemFromDashboardCard,
   type AttentionInboxItem
 } from '../inbox/attention-inbox-projection'
 import { readAwaySeenAt, writeAwaySeenAt } from '../inbox/attention-inbox-seen-cursor'
+import { getAttentionEventStore } from '../inbox/attention-event-store'
 
 /** Relay acknowledgments to the main renderer; optional calls tolerate dev-HMR preload skew until restart. */
 function ackAgentViaPopoutRelay(paneKey: string, intent: AgentSubjectReadIntent): void {
@@ -139,6 +141,13 @@ export function AgentKanbanBoard({
   const [view, setView] = useState<'board' | 'inbox'>('board')
   // Read once per mount; writes happen only on explicit acknowledgment.
   const [awaySeenAt, setAwaySeenAt] = useState(() => readAwaySeenAt('dashboard'))
+  const attentionEventStore = useMemo(() => getAttentionEventStore(), [])
+  const [, setAttentionEventRevision] = useState(0)
+  useEffect(
+    () =>
+      attentionEventStore.subscribe(() => setAttentionEventRevision((revision) => revision + 1)),
+    [attentionEventStore]
+  )
   const [projectBoard] = useState(createDashboardBoardProjection)
   const { lanes, visibleCards, hasRelativeTimestamps } = projectBoard(
     snapshot.cards,
@@ -203,12 +212,13 @@ export function AgentKanbanBoard({
   const handleOpenTerminal = useCallback(
     (card: DashboardCard) => {
       onAckAgent(card.paneKey, 'explicit')
+      attentionEventStore.acknowledge(attentionItemFromDashboardCard(card).attentionEvent)
       clickAcked.current = { paneKey: card.paneKey, stateChangedAt: card.stateChangedAt }
       setOpenedCard(card)
     },
-    [onAckAgent]
+    [attentionEventStore, onAckAgent]
   )
-  const inboxItems = useMemo(() => buildAttentionInboxItems(snapshot.cards), [snapshot.cards])
+  const inboxItems = buildAttentionInboxItems(snapshot.cards, [], 'local', attentionEventStore)
   const awayGroups = useMemo(
     () => buildAwaySummaryGroups(inboxItems, awaySeenAt),
     [inboxItems, awaySeenAt]
@@ -217,9 +227,13 @@ export function AgentKanbanBoard({
     const seenAt = Date.now()
     setAwaySeenAt(seenAt)
     writeAwaySeenAt('dashboard', seenAt)
-  }, [])
+    for (const item of inboxItems) {
+      attentionEventStore.acknowledge(item.attentionEvent, seenAt)
+    }
+  }, [attentionEventStore, inboxItems])
   const handleInboxOpen = useCallback(
     (item: AttentionInboxItem) => {
+      attentionEventStore.acknowledge(item.attentionEvent)
       // Prefer the originating host so identical pane keys never open another host's agent.
       const card =
         snapshot.cards.find(
@@ -233,18 +247,22 @@ export function AgentKanbanBoard({
         handleOpenTerminal(card)
       }
     },
-    [handleOpenTerminal, snapshot.cards]
+    [attentionEventStore, handleOpenTerminal, snapshot.cards]
   )
   const handleInboxMarkRead = useCallback(
-    (item: AttentionInboxItem) => onAckAgent(item.paneKey, 'explicit'),
-    [onAckAgent]
+    (item: AttentionInboxItem) => {
+      attentionEventStore.acknowledge(item.attentionEvent)
+      onAckAgent(item.paneKey, 'explicit')
+    },
+    [attentionEventStore, onAckAgent]
   )
   const handleInboxMarkAllRead = useCallback(() => {
     for (const item of inboxItems) {
+      attentionEventStore.acknowledge(item.attentionEvent)
       onAckAgent(item.paneKey, 'explicit')
     }
     markAwaySeen()
-  }, [inboxItems, markAwaySeen, onAckAgent])
+  }, [attentionEventStore, inboxItems, markAwaySeen, onAckAgent])
   // Acknowledge state changes while watched so open-dialog cards do not become unseen again.
   useEffect(() => {
     // The click already read the state it opened on; only later changes are watched.

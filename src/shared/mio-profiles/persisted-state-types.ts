@@ -35,6 +35,7 @@ import type {
   MiodMigrationImportReceipt,
   MiodMigrationStagedCatalog
 } from '../miod-migration/miod-migration-manifest'
+import type { AttentionEventLedgerSnapshot } from '../attention/attention-event-ledger'
 
 export type LegacyPaneKeyAliasEntry = {
   ptyId: string
@@ -142,4 +143,6 @@ export type PersistedState = {
   codexResetCreditAttemptLedger?: CodexResetCreditAttemptLedger
   /** Main-owned, decided once on the first load of the upgrade; never derived from live settings. */
   chatUiLaunchTipAudience?: ChatUiLaunchTipAudience
+  /** Main-owned attention inbox events and acknowledgement state. */
+  attentionEventLedger?: AttentionEventLedgerSnapshot
 }

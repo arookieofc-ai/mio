@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef, useState, type SetStateAction } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ExecutionHostId } from '../../../src/shared/execution-host/execution-host'
 import type { ExecutionHostHealth } from '../../../src/shared/execution-host/execution-host-health'
@@ -44,7 +44,16 @@ export function useHostScreenState(
   )
   const [error, setError] = useState('')
   // Keep action errors separate from identity errors so a failed action cannot replace the list and its recovery controls.
-  const [actionError, setActionError] = useState('')
+  const [actionError, setActionErrorState] = useState('')
+  const [actionRetry, setActionRetry] = useState<(() => void) | null>(null)
+  const setActionError = useCallback((value: SetStateAction<string>) => {
+    setActionRetry(null)
+    setActionErrorState(value)
+  }, [])
+  const setActionFailure = useCallback((message: string, retry?: () => void) => {
+    setActionErrorState(message)
+    setActionRetry(() => retry ?? null)
+  }, [])
   const [lastKnownWorktrees, setLastKnownWorktrees] = useState<Worktree[]>(initialCache ?? [])
   const [search, setSearch] = useState('')
   const [view, setView] = useState<MobileViewState>(
@@ -85,6 +94,7 @@ export function useHostScreenState(
     confirmRemoveHost,
     hostProjectGroups,
     actionError,
+    actionRetry,
     error,
     hostLabelById,
     hostHealthById,
@@ -106,6 +116,8 @@ export function useHostScreenState(
     setConfirmRemoveHost,
     setHostProjectGroups,
     setActionError,
+    setActionFailure,
+    setActionRetry,
     setError,
     setHostLabelById,
     setHostHealthById,

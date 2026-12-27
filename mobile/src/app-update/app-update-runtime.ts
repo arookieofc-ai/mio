@@ -1,5 +1,4 @@
 import Constants from 'expo-constants'
-import * as Linking from 'expo-linking'
 import { useSyncExternalStore } from 'react'
 import { AppState, Platform } from 'react-native'
 import { MioPlayStorePresence } from '../../modules/mio-play-store-presence/src'
@@ -16,6 +15,7 @@ import {
   PLAY_ANDROID_RELEASE_TAG_PREFIX,
   RETIRED_ANDROID_RELEASE_TAG_PREFIX
 } from './github-release-update-source'
+import { openExternalLink } from '../platform/external-links/external-link'
 
 // expoConfig is embedded binary manifest because app does not use expo-updates; SDK 55 removed nativeAppVersion. Revisit version source if adopting OTA updates.
 export const installedAppVersion: string | null = Constants.expoConfig?.version ?? null
@@ -78,6 +78,6 @@ export function useAppUpdateState(): AppUpdateState {
 }
 
 /** Opens the update the check found: the GitHub release (Android) or App Store (iOS). */
-export function openAppUpdate(url: string): void {
-  void Linking.openURL(url).catch(() => {})
+export function openAppUpdate(url: string): Promise<boolean> {
+  return openExternalLink(url)
 }

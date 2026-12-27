@@ -1,4 +1,6 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
+import { makeAttentionInboxFixtureItem } from './attention-inbox-fixture-item'
+import type { AttentionInboxItemFixture } from './attention-inbox-fixture-item'
 import type { AwaySummaryGroups, AttentionInboxItem } from './attention-inbox-projection'
 import { DashboardAwaySummaryBanner } from './DashboardAwaySummaryBanner'
 
@@ -9,9 +11,9 @@ function item(
   status: AttentionInboxItem['status'],
   title: string,
   minutesAgo: number,
-  extra: Partial<AttentionInboxItem> = {}
+  extra: Partial<AttentionInboxItemFixture> = {}
 ): AttentionInboxItem {
-  return {
+  return makeAttentionInboxFixtureItem({
     id: `${extra.executionHostId ?? 'local'}\u0000${paneKey}`,
     paneKey,
     source: 'dashboard',
@@ -27,7 +29,7 @@ function item(
     timestamp: NOW - minutesAgo * 60_000,
     unseen: true,
     ...extra
-  }
+  })
 }
 
 const groups: AwaySummaryGroups = {
