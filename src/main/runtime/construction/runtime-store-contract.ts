@@ -141,6 +141,7 @@ export type RuntimeStore = {
     browserClientHostedRemoteEnabled?: GlobalSettings['browserClientHostedRemoteEnabled']
     autoRenameBranchFromWork?: GlobalSettings['autoRenameBranchFromWork']
     nativeChatAutoName?: GlobalSettings['nativeChatAutoName']
+    nativeChatTurnDiffSummary?: GlobalSettings['nativeChatTurnDiffSummary']
     antigravityChatNaming?: GlobalSettings['antigravityChatNaming']
     nativeChatResumeWorkOnRestart?: GlobalSettings['nativeChatResumeWorkOnRestart']
     nativeChatBackgroundCompaction?: GlobalSettings['nativeChatBackgroundCompaction']

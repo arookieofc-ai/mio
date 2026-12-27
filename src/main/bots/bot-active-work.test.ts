@@ -138,7 +138,7 @@ describe('an In progress item nothing runs for', () => {
 
     records.delete(missingId)
     expect(say('pr-review-chat', gone).action).toBeNull()
-    expect(say(bot.chatSessionId, gone).action).toContain('Item 7 is In progress')
+    expect(say(bot.chatSessionId, gone).action).toBeNull()
     const moved = record(next)
     records.set(
       next,

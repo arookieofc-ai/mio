@@ -3,6 +3,7 @@
 // from Items and the work record each time and never stored, so a closed item or a merged PR drops
 // out on its own. An In progress item nothing runs for gets a note to start it or say why it waits.
 import {
+  botItemEventId,
   parseBotItemEventId,
   type BotItem,
   isBotItemSnoozed,
@@ -103,7 +104,7 @@ export function botIdleItemsNote(
       : `[Mio: Items ${fresh.join(', ')} are In progress but nothing is running for them: ${fix}]`
   const given = (): void => {
     memo.delete(sessionId)
-    memo.set(sessionId, new Map(own.map((item) => [item.number, item.key])))
+    memo.set(sessionId, new Map(own.map((item) => [item.number, botItemEventId(item.since)])))
     if (memo.size > IDLE_MEMO_MAX) {
       memo.delete(memo.keys().next().value ?? '')
     }

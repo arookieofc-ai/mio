@@ -163,17 +163,15 @@ const stylesSheet = themedStyleSheet((colors, scheme) => {
     cover: { position: 'absolute', top: 0, bottom: 0, left: 0 },
     cardAside: {
       overflow: 'hidden',
-      borderRadius: CARD_RADIUS,
-      ...webLayer('transform')
+      borderRadius: CARD_RADIUS
     },
     panel: {
       position: 'absolute',
       top: 0,
       right: 0,
-      bottom: 0,
-      ...webLayer('transform')
+      bottom: 0
     },
-    panelOver: { backgroundColor: ground, ...webLayer('opacity') },
+    panelOver: { backgroundColor: ground },
     docked: {
       width: SIDEBAR_DOCKED_WIDTH,
       backgroundColor: ground,

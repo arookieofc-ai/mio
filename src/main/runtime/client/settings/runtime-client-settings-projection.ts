@@ -99,9 +99,7 @@ export function projectRuntimeClientSettings(
     // Mirror the host preference; delivery still depends on queue capability.
     nativeChatQueueFollowUps: nativeChatQueueFollowUps(settings),
     // Phones use the host's changed-files card preference in native chat.
-    nativeChatTurnDiffSummary: nativeChatShowsTurnDiffSummary(
-      settings as { nativeChatTurnDiffSummary?: unknown }
-    ),
+    nativeChatTurnDiffSummary: nativeChatShowsTurnDiffSummary(settings),
     // Resolved, so a phone can tell a reported value from an older host's absence.
     nativeChatCiResultLines: nativeChatShowsCiResultLines(settings),
     hostNotifications: projectHostNotificationSettings(settings.notifications),
