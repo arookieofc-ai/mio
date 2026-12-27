@@ -1,5 +1,6 @@
 import type { RuntimeMobileSessionAgentTab } from '../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { RuntimeMobileSessionTabsResult } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { isEndResult } from '../../../shared/remote-runtime/control/remote-runtime-shared-control-protocol'
 import { createWebRuntimeApi } from './preload-api/runtime/web-runtime-api'
 import { callRuntimeResult } from './runtime/client/web-runtime-calls'
 import { webRuntimeState } from './runtime/client/web-runtime-session'
@@ -116,15 +117,29 @@ async function startStructuredAgentSessionSubscription(): Promise<void> {
   }
   const start = (async () => {
     try {
+      let activeSubscription: { unsubscribe: () => void } | null = null
+      let ended = false
       const subscription = await createWebRuntimeApi().subscribe(
         { method: 'session.tabs.subscribeAll', params: { scope: 'agent-sessions' } },
-        () => {
+        (response) => {
+          if (!response.ok || isEndResult(response.result)) {
+            ended = true
+            if (activeSubscription && structuredSessionSubscription === activeSubscription) {
+              structuredSessionSubscription = null
+              scheduleStructuredAgentSessionSubscription()
+            }
+            return
+          }
           heldRead = undefined
           void refreshStructuredAgentSessionSignal().catch(() => {})
         }
       )
-      if (structuredSessionHeldListeners.size === 0) {
+      activeSubscription = subscription
+      if (structuredSessionHeldListeners.size === 0 || ended) {
         subscription.unsubscribe()
+        if (ended) {
+          scheduleStructuredAgentSessionSubscription()
+        }
       } else {
         structuredSessionSubscription = subscription
       }
