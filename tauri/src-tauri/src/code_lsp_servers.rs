@@ -48,10 +48,17 @@ pub static LSP_SERVERS: &[LspServerSpec] = &[
         display_name: "TypeScript 7 / JS",
         command: "tsc",
         args: &["--lsp", "--stdio"],
-        languages: &["typescript", "typescriptreact", "javascript", "javascriptreact"],
+        languages: &[
+            "typescript",
+            "typescriptreact",
+            "javascript",
+            "javascriptreact",
+        ],
         root_markers: &["tsconfig.json", "jsconfig.json", "package.json"],
         fallback: false,
-        install_strategy: InstallStrategy::Npm { packages: &["typescript@7"] },
+        install_strategy: InstallStrategy::Npm {
+            packages: &["typescript@7"],
+        },
         install_method: "npm (private)",
         install_hint: "npm install typescript@7",
         homepage: "https://github.com/microsoft/typescript-go",
@@ -271,9 +278,8 @@ fn host_search_path() -> OsString {
 
 fn native_typescript(modules: &Path) -> Option<PathBuf> {
     let package = modules.join("typescript");
-    let manifest: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(package.join("package.json")).ok()?
-    ).ok()?;
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(package.join("package.json")).ok()?).ok()?;
     if !manifest["version"].as_str()?.starts_with("7.") {
         return None;
     }
@@ -287,7 +293,10 @@ fn native_typescript(modules: &Path) -> Option<PathBuf> {
         "aarch64" => "arm64",
         other => other,
     };
-    let binary = format!("@typescript/typescript-{platform}-{arch}/lib/tsc{}", std::env::consts::EXE_SUFFIX);
+    let binary = format!(
+        "@typescript/typescript-{platform}-{arch}/lib/tsc{}",
+        std::env::consts::EXE_SUFFIX
+    );
     let installed = std::fs::canonicalize(package).ok()?;
     [installed.parent()?.join(&binary), modules.join(&binary)]
         .into_iter()
@@ -305,7 +314,9 @@ pub fn resolve_server_binary(
     }
     if let Some(root) = workspace_root {
         if matches!(spec.id, "ty" | "ruff") {
-            let dir = root.join(".venv").join(if cfg!(windows) { "Scripts" } else { "bin" });
+            let dir = root
+                .join(".venv")
+                .join(if cfg!(windows) { "Scripts" } else { "bin" });
             if let Some(found) = find_in_dir(&dir, spec.command) {
                 return Some((found, "installed"));
             }
@@ -342,7 +353,13 @@ pub fn resolve_server_binary(
 pub fn select_server_for_language(
     language_id: &str,
     workspace_root: Option<&Path>,
+    preferred_id: Option<&str>,
 ) -> Option<(&'static LspServerSpec, PathBuf)> {
+    if let Some(preferred_id) = preferred_id {
+        let spec = spec_by_id(preferred_id).filter(|spec| spec.languages.contains(&language_id))?;
+        return resolve_server_binary(spec, workspace_root).map(|(path, _)| (spec, path));
+    }
+
     let mut matching: Vec<&'static LspServerSpec> = LSP_SERVERS
         .iter()
         .filter(|spec| spec.id != "ruff" && spec.languages.contains(&language_id))
@@ -446,8 +463,8 @@ pub async fn install_server(
     server_id: &str,
     workspace_root: Option<&Path>,
 ) -> Result<LspServerStatusDto, String> {
-    let spec = spec_by_id(server_id)
-        .ok_or_else(|| format!("Unknown language server id: {server_id}"))?;
+    let spec =
+        spec_by_id(server_id).ok_or_else(|| format!("Unknown language server id: {server_id}"))?;
     let tools_root = lsp_tools_root()
         .cloned()
         .ok_or_else(|| "LSP tools storage directory is unavailable".to_string())?;
@@ -460,7 +477,11 @@ pub async fn install_server(
         InstallStrategy::Npm { packages } => {
             let npm = find_executable("npm", &search)
                 .ok_or_else(|| "npm is required on PATH to install this server.".to_string())?;
-            let prefix = tools_root.join(if spec.id == "typescript-native" { spec.id } else { "npm" });
+            let prefix = tools_root.join(if spec.id == "typescript-native" {
+                spec.id
+            } else {
+                "npm"
+            });
             tokio::fs::create_dir_all(&prefix)
                 .await
                 .map_err(|e| format!("Failed to create npm prefix: {e}"))?;
@@ -475,8 +496,9 @@ pub async fn install_server(
             run_install_command(cmd, spec.display_name).await?;
         }
         InstallStrategy::Rustup { component } => {
-            let rustup = find_executable("rustup", &search)
-                .ok_or_else(|| "rustup is required on PATH to install rust-analyzer.".to_string())?;
+            let rustup = find_executable("rustup", &search).ok_or_else(|| {
+                "rustup is required on PATH to install rust-analyzer.".to_string()
+            })?;
             let mut cmd = Command::new(rustup);
             prepare(cmd.as_std_mut());
             cmd.args(["component", "add", component]);
@@ -522,7 +544,10 @@ pub async fn install_server(
             run_install_command(pip_cmd, spec.display_name).await?;
         }
         InstallStrategy::Manual => {
-            return Err(format!("Automatic installation is unavailable: {}", spec.install_hint));
+            return Err(format!(
+                "Automatic installation is unavailable: {}",
+                spec.install_hint
+            ));
         }
     }
 
@@ -547,7 +572,14 @@ async fn run_install_command(mut cmd: Command, label: &str) -> Result<(), String
     } else {
         stdout.trim()
     };
-    let tail: String = detail.chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect();
+    let tail: String = detail
+        .chars()
+        .rev()
+        .take(400)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
     Err(format!("Failed to install {label}: {tail}"))
 }
 

@@ -12,6 +12,7 @@ import { getEditorLiveTemplatesEntry } from './EditorLiveTemplatesSetting'
 import { getEditorPostfixTemplatesEntry } from './EditorPostfixTemplatesSetting'
 import { getEditorInlayHintsEntry } from './EditorInlayHintsSetting'
 import { getLanguageServiceModeEntry } from './EditorLanguageServiceSetting'
+import { getLanguageServerSettingsEntry } from './EditorLanguageServerSettings'
 import {
   getEditorSemanticHighlightingEntry,
   getEditorSymbolOccurrencesEntry,
@@ -31,6 +32,7 @@ export const getGeneralEditorSearchDescriptors = createLocalizedCatalog(() => [
   generalSetting(GENERAL_SETTING_ANCHORS.editorPostfixTemplates, getEditorPostfixTemplatesEntry()),
   generalSetting(GENERAL_SETTING_ANCHORS.editorInlayHints, getEditorInlayHintsEntry()),
   generalSetting(GENERAL_SETTING_ANCHORS.editorLanguageServiceMode, getLanguageServiceModeEntry()),
+  generalSetting(GENERAL_SETTING_ANCHORS.editorLanguageServers, getLanguageServerSettingsEntry()),
   generalSetting(
     GENERAL_SETTING_ANCHORS.editorSemanticHighlighting,
     getEditorSemanticHighlightingEntry()

@@ -6,30 +6,31 @@
 
 mod diagnostics;
 pub(crate) mod resources;
-use diagnostics::{Diagnostics, Reports};
-use resources::ServiceMode;
 use crate::code_lsp_convert::{
-    parse_completion_response, parse_document_symbols_response,
-    parse_hover_response, parse_locations_response, parse_prepare_rename_response,
-    parse_signature_help_response, parse_workspace_edit_response, CodeCompletionItem,
-    CodeDiagnostic, CodeDocumentSymbol, CodeFileEdits, CodeHover, CodeNavigationResult,
-    CodePrepareRename, CodeSignatureHelp, CodeTextEdit, CodeWorkspaceEdit,
+    parse_completion_response, parse_document_symbols_response, parse_hover_response,
+    parse_locations_response, parse_prepare_rename_response, parse_signature_help_response,
+    parse_workspace_edit_response, CodeCompletionItem, CodeDiagnostic, CodeDocumentSymbol,
+    CodeFileEdits, CodeHover, CodeNavigationResult, CodePrepareRename, CodeSignatureHelp,
+    CodeTextEdit, CodeWorkspaceEdit,
 };
 use crate::code_lsp_servers::{
     build_spawn_env_with_tools, canonical_language_id, collect_server_statuses,
-    detect_project_root, install_server, select_server_for_language, resolve_server_binary, spec_by_id, LspServerSpec, LspServerStatusDto,
+    detect_project_root, install_server, resolve_server_binary, select_server_for_language,
+    spec_by_id, LspServerSpec, LspServerStatusDto,
 };
 use crate::code_lsp_uri::{normalize_path_key, path_to_uri_string};
 use crate::code_nav_fallback::{
     extract_identifier_at, fallback_definition, fallback_document_symbols, fallback_references,
 };
+use diagnostics::{Diagnostics, Reports};
 use ide_jsonrpc::{codes, Handler, Peer};
+use resources::ServiceMode;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock, Weak};
 use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::{Arc, OnceLock, Weak};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::Mutex;
@@ -79,6 +80,7 @@ struct OpenDocRecord {
     file_path: PathBuf,
     uri: String,
     language_id: String,
+    server_id: Option<String>,
     workspace_root: Option<PathBuf>,
     version: i32,
     mode: ServiceMode,
@@ -127,7 +129,10 @@ impl Handler for LspRpcHandler {
             | "client/unregisterCapability"
             | "window/workDoneProgress/create" => Ok(Value::Null),
             "workspace/applyEdit" => Ok(json!({ "applied": false })),
-            _ => Err((codes::METHOD_NOT_FOUND, format!("Unhandled method {method}"))),
+            _ => Err((
+                codes::METHOD_NOT_FOUND,
+                format!("Unhandled method {method}"),
+            )),
         }
     }
 }
@@ -156,7 +161,13 @@ impl CodeLspState {
         }
     }
 
-    fn emit_status(&self, server_id: &str, root_path: &Path, status: &str, message: Option<String>) {
+    fn emit_status(
+        &self,
+        server_id: &str,
+        root_path: &Path,
+        status: &str,
+        message: Option<String>,
+    ) {
         let _ = self.app.emit(
             EVENT_LSP_STATUS,
             LspStatusEvent {
@@ -201,9 +212,11 @@ impl CodeLspState {
         workspace_root: Option<&Path>,
         language_id: &str,
         text: Option<&str>,
+        preferred_id: Option<&str>,
     ) -> Option<Arc<RunningServer>> {
-        let binary = select_server_for_language(language_id, workspace_root)?;
-        self.ensure_provider(file_path, workspace_root, language_id, text, binary, None).await
+        let binary = select_server_for_language(language_id, workspace_root, preferred_id)?;
+        self.ensure_provider(file_path, workspace_root, language_id, text, binary, None)
+            .await
     }
 
     async fn ensure_provider(
@@ -215,7 +228,8 @@ impl CodeLspState {
         (spec, bin_path): (&LspServerSpec, PathBuf),
         sync_version: Option<i32>,
     ) -> Option<Arc<RunningServer>> {
-        let ticket = sync_version.unwrap_or_else(|| self.next_version.fetch_add(1, Ordering::Relaxed));
+        let ticket =
+            sync_version.unwrap_or_else(|| self.next_version.fetch_add(1, Ordering::Relaxed));
         let project_root = detect_project_root(file_path, workspace_root, spec.root_markers);
         let root_key = normalize_path_key(&project_root.to_string_lossy());
         let key = ServerKey {
@@ -307,8 +321,11 @@ impl CodeLspState {
                 }
             });
 
-            let init_res =
-                tokio::time::timeout(INIT_TIMEOUT, peer.request::<Value, Value>("initialize", init_params, None)).await;
+            let init_res = tokio::time::timeout(
+                INIT_TIMEOUT,
+                peer.request::<Value, Value>("initialize", init_params, None),
+            )
+            .await;
             let init = match init_res {
                 Ok(Ok(response)) => {
                     let _ = peer.notify("initialized", json!({}));
@@ -336,7 +353,12 @@ impl CodeLspState {
                 server_id: spec.id.to_string(),
                 peer,
                 opened_uris: Mutex::new(HashMap::new()),
-                diagnostics: Diagnostics::new(self.app.clone(), self.reports.clone(), spec.id.to_string(), &init),
+                diagnostics: Diagnostics::new(
+                    self.app.clone(),
+                    self.reports.clone(),
+                    spec.id.to_string(),
+                    &init,
+                ),
                 startup_ms: start.elapsed().as_millis() as u64,
                 root: project_root,
                 activity: std::sync::Mutex::new((Instant::now(), ServiceMode::Light)),
@@ -371,16 +393,22 @@ impl CodeLspState {
         }
         opened.insert(uri.clone(), version);
         if previous.is_none() {
-            let _ = srv.peer.notify("textDocument/didOpen", json!({
-                "textDocument": {
-                    "uri": uri, "languageId": language_id, "version": version, "text": content
-                }
-            }));
+            let _ = srv.peer.notify(
+                "textDocument/didOpen",
+                json!({
+                    "textDocument": {
+                        "uri": uri, "languageId": language_id, "version": version, "text": content
+                    }
+                }),
+            );
         } else if previous != Some(version) {
-            let _ = srv.peer.notify("textDocument/didChange", json!({
-                "textDocument": { "uri": uri, "version": version },
-                "contentChanges": [{ "text": content }]
-            }));
+            let _ = srv.peer.notify(
+                "textDocument/didChange",
+                json!({
+                    "textDocument": { "uri": uri, "version": version },
+                    "contentChanges": [{ "text": content }]
+                }),
+            );
         }
         drop(docs);
         drop(opened);
@@ -399,9 +427,9 @@ impl CodeLspState {
             docs.insert(key, doc.clone());
         }
         let root = doc.workspace_root.as_deref();
-        let primary = select_server_for_language(&doc.language_id, root);
+        let primary = select_server_for_language(&doc.language_id, root, doc.server_id.as_deref());
         let lint = spec_by_id("ruff")
-            .filter(|_| doc.language_id == "python")
+            .filter(|_| doc.language_id == "python" && doc.server_id.as_deref() != Some("ruff"))
             .and_then(|spec| resolve_server_binary(spec, root).map(|(path, _)| (spec, path)));
         let sync = |provider| async {
             let Some(binary) = provider else { return };
@@ -419,9 +447,12 @@ impl CodeLspState {
                 return;
             };
             if saving {
-                let _ = server.peer.notify("textDocument/didSave", json!({
-                    "textDocument": { "uri": doc.uri }, "text": doc.text
-                }));
+                let _ = server.peer.notify(
+                    "textDocument/didSave",
+                    json!({
+                        "textDocument": { "uri": doc.uri }, "text": doc.text
+                    }),
+                );
             }
             server.queue_diagnostics([(doc.uri.clone(), doc.version)]);
         };
@@ -464,10 +495,13 @@ async fn lsp_pos_request(
             "character": col1.saturating_sub(1),
         }
     });
-    tokio::time::timeout(timeout, server.peer.request::<Value, Value>(method, params, None))
-        .await
-        .map_err(|_| format!("{method} timed out"))?
-        .map_err(|e| e.to_string())
+    tokio::time::timeout(
+        timeout,
+        server.peer.request::<Value, Value>(method, params, None),
+    )
+    .await
+    .map_err(|_| format!("{method} timed out"))?
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -476,6 +510,7 @@ pub async fn mio_lsp_did_open(
     file_path: String,
     workspace_root: Option<String>,
     language: String,
+    server_id: Option<String>,
     text: String,
     mode: Option<ServiceMode>,
 ) -> Result<(), String> {
@@ -483,6 +518,7 @@ pub async fn mio_lsp_did_open(
     let doc = OpenDocRecord {
         uri: path_to_uri_string(&path),
         language_id: canonical_language_id(&language, &path),
+        server_id,
         file_path: path,
         workspace_root: workspace_root.filter(|s| !s.is_empty()).map(PathBuf::from),
         version: 0,
@@ -499,10 +535,20 @@ pub async fn mio_lsp_did_change(
     file_path: String,
     workspace_root: Option<String>,
     language: String,
+    server_id: Option<String>,
     text: String,
     mode: Option<ServiceMode>,
 ) -> Result<(), String> {
-    mio_lsp_did_open(state, file_path, workspace_root, language, text, mode).await
+    mio_lsp_did_open(
+        state,
+        file_path,
+        workspace_root,
+        language,
+        server_id,
+        text,
+        mode,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -532,7 +578,10 @@ pub async fn mio_lsp_did_close(
     let (removed, closed_before) = {
         let mut docs = state.open_docs.lock().await;
         state.reports.close(&key);
-        (docs.remove(&key), state.next_version.load(Ordering::Relaxed))
+        (
+            docs.remove(&key),
+            state.next_version.load(Ordering::Relaxed),
+        )
     };
     let Some(rec) = removed else {
         return Ok(());
@@ -545,7 +594,9 @@ pub async fn mio_lsp_did_close(
         let srv_opt = { slot.lock().await.clone() };
         if let Some(srv) = srv_opt {
             let mut opened = srv.opened_uris.lock().await;
-            if opened.get(&rec.uri).is_some_and(|version| *version < closed_before)
+            if opened
+                .get(&rec.uri)
+                .is_some_and(|version| *version < closed_before)
                 && !srv.peer.is_closed()
             {
                 opened.remove(&rec.uri);
@@ -568,6 +619,7 @@ pub async fn mio_lsp_definition(
     file_path: String,
     workspace_root: Option<String>,
     language: String,
+    server_id: Option<String>,
     line: u32,
     column: u32,
     kind: Option<String>,
@@ -586,7 +638,13 @@ pub async fn mio_lsp_definition(
     };
 
     if let Some(srv) = state
-        .ensure_server_for_doc(&path, ws.as_deref(), &lang_id, Some(&live_text))
+        .ensure_server_for_doc(
+            &path,
+            ws.as_deref(),
+            &lang_id,
+            Some(&live_text),
+            server_id.as_deref(),
+        )
         .await
     {
         if let Ok(val) = lsp_pos_request(&srv, method, &path, line, column, QUERY_TIMEOUT).await {
@@ -623,6 +681,7 @@ pub async fn mio_lsp_references(
     file_path: String,
     workspace_root: Option<String>,
     language: String,
+    server_id: Option<String>,
     line: u32,
     column: u32,
     include_declaration: Option<bool>,
@@ -634,7 +693,13 @@ pub async fn mio_lsp_references(
     let live_text = state.resolve_doc_text(&path, text).await;
 
     if let Some(srv) = state
-        .ensure_server_for_doc(&path, ws.as_deref(), &lang_id, Some(&live_text))
+        .ensure_server_for_doc(
+            &path,
+            ws.as_deref(),
+            &lang_id,
+            Some(&live_text),
+            server_id.as_deref(),
+        )
         .await
     {
         let uri = path_to_uri_string(&path);
@@ -645,7 +710,8 @@ pub async fn mio_lsp_references(
         });
         if let Ok(Ok(val)) = tokio::time::timeout(
             QUERY_TIMEOUT,
-            srv.peer.request::<Value, Value>("textDocument/references", params, None),
+            srv.peer
+                .request::<Value, Value>("textDocument/references", params, None),
         )
         .await
         {
@@ -674,6 +740,7 @@ pub async fn mio_lsp_hover(
     file_path: String,
     workspace_root: Option<String>,
     language: String,
+    server_id: Option<String>,
     line: u32,
     column: u32,
     text: Option<String>,
@@ -684,7 +751,13 @@ pub async fn mio_lsp_hover(
     let live_text = state.resolve_doc_text(&path, text).await;
 
     let Some(srv) = state
-        .ensure_server_for_doc(&path, ws.as_deref(), &lang_id, Some(&live_text))
+        .ensure_server_for_doc(
+            &path,
+            ws.as_deref(),
+            &lang_id,
+            Some(&live_text),
+            server_id.as_deref(),
+        )
         .await
     else {
         return Ok(None);
@@ -711,6 +784,7 @@ pub async fn mio_lsp_completion(
     file_path: String,
     workspace_root: Option<String>,
     language: String,
+    server_id: Option<String>,
     line: u32,
     column: u32,
     trigger_character: Option<String>,
@@ -722,7 +796,13 @@ pub async fn mio_lsp_completion(
     let live_text = state.resolve_doc_text(&path, text).await;
 
     let Some(srv) = state
-        .ensure_server_for_doc(&path, ws.as_deref(), &lang_id, Some(&live_text))
+        .ensure_server_for_doc(
+            &path,
+            ws.as_deref(),
+            &lang_id,
+            Some(&live_text),
+            server_id.as_deref(),
+        )
         .await
     else {
         return Ok(Vec::new());
@@ -740,7 +820,8 @@ pub async fn mio_lsp_completion(
     });
     let val = match tokio::time::timeout(
         COMPLETION_TIMEOUT,
-        srv.peer.request::<Value, Value>("textDocument/completion", params, None),
+        srv.peer
+            .request::<Value, Value>("textDocument/completion", params, None),
     )
     .await
     {
@@ -756,6 +837,7 @@ pub async fn mio_lsp_signature_help(
     file_path: String,
     workspace_root: Option<String>,
     language: String,
+    server_id: Option<String>,
     line: u32,
     column: u32,
     text: Option<String>,
@@ -766,7 +848,13 @@ pub async fn mio_lsp_signature_help(
     let live_text = state.resolve_doc_text(&path, text).await;
 
     let Some(srv) = state
-        .ensure_server_for_doc(&path, ws.as_deref(), &lang_id, Some(&live_text))
+        .ensure_server_for_doc(
+            &path,
+            ws.as_deref(),
+            &lang_id,
+            Some(&live_text),
+            server_id.as_deref(),
+        )
         .await
     else {
         return Ok(None);
@@ -800,6 +888,7 @@ pub async fn mio_lsp_document_symbols(
     file_path: String,
     workspace_root: Option<String>,
     language: String,
+    server_id: Option<String>,
     text: Option<String>,
 ) -> Result<CodeOutlineResult, String> {
     let path = PathBuf::from(&file_path);
@@ -808,7 +897,13 @@ pub async fn mio_lsp_document_symbols(
     let live_text = state.resolve_doc_text(&path, text).await;
 
     if let Some(srv) = state
-        .ensure_server_for_doc(&path, ws.as_deref(), &lang_id, Some(&live_text))
+        .ensure_server_for_doc(
+            &path,
+            ws.as_deref(),
+            &lang_id,
+            Some(&live_text),
+            server_id.as_deref(),
+        )
         .await
     {
         let uri = path_to_uri_string(&path);
@@ -844,6 +939,7 @@ pub async fn mio_lsp_prepare_rename(
     file_path: String,
     workspace_root: Option<String>,
     language: String,
+    server_id: Option<String>,
     line: u32,
     column: u32,
     text: Option<String>,
@@ -857,7 +953,13 @@ pub async fn mio_lsp_prepare_rename(
     };
 
     if let Some(srv) = state
-        .ensure_server_for_doc(&path, ws.as_deref(), &lang_id, Some(&live_text))
+        .ensure_server_for_doc(
+            &path,
+            ws.as_deref(),
+            &lang_id,
+            Some(&live_text),
+            server_id.as_deref(),
+        )
         .await
     {
         if let Ok(val) = lsp_pos_request(
@@ -902,6 +1004,7 @@ pub async fn mio_lsp_rename(
     file_path: String,
     workspace_root: Option<String>,
     language: String,
+    server_id: Option<String>,
     line: u32,
     column: u32,
     new_name: String,
@@ -913,7 +1016,13 @@ pub async fn mio_lsp_rename(
     let live_text = state.resolve_doc_text(&path, text).await;
 
     let Some(srv) = state
-        .ensure_server_for_doc(&path, ws.as_deref(), &lang_id, Some(&live_text))
+        .ensure_server_for_doc(
+            &path,
+            ws.as_deref(),
+            &lang_id,
+            Some(&live_text),
+            server_id.as_deref(),
+        )
         .await
     else {
         return Err("Language server is unavailable for workspace rename.".to_string());
@@ -926,7 +1035,8 @@ pub async fn mio_lsp_rename(
     });
     let val = tokio::time::timeout(
         QUERY_TIMEOUT,
-        srv.peer.request::<Value, Value>("textDocument/rename", params, None),
+        srv.peer
+            .request::<Value, Value>("textDocument/rename", params, None),
     )
     .await
     .map_err(|_| "Rename request timed out".to_string())?

@@ -79,6 +79,7 @@ export function buildDefaultSettings(args: {
     editorFontFamily: '',
     editorWordWrap: true,
     editorLanguageServiceMode: 'smart',
+    editorLanguageServerSelections: {},
     ...DEFAULT_EDITOR_LANGUAGE_PRESENTATION_SETTINGS,
     richMarkdownSpellcheckEnabled: true,
     markdownDefaultViewMode: 'rich',

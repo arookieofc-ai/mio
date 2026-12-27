@@ -12,6 +12,7 @@ import type { OpenIdeaEditorDocument } from './openidea-editor-document'
 import { resolveEditorHost } from './openidea-editor-route'
 import type { CodeIntelligenceContext } from './code-intelligence-extension'
 import { posToLineCol } from './code-navigation-actions'
+import { configuredLanguageServerId } from '@/store/code-intelligence/language-server-selection'
 
 const setSignatureEffect = StateEffect.define<{ pos: number; help: CodeSignatureHelp } | null>()
 
@@ -127,6 +128,7 @@ export function createCodeSignatureHelpExtension(
               filePath: ctx.filePath,
               workspaceRoot: ctx.workspaceRoot,
               language: ctx.language,
+              serverId: configuredLanguageServerId(ctx.language, ctx.filePath),
               line,
               column,
               text: doc.toString()
