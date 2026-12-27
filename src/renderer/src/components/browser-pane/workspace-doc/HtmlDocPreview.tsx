@@ -2,8 +2,9 @@ import type {
   BrowserWebviewElement,
   BrowserWebviewDidFailLoadEvent
 } from '../../../../../shared/desktop-api/browser-webview-element'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLatestLayoutRef } from '@/hooks/useLatestRef'
+import { useLatestHandler } from '@/lib/use-latest-handler'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import type {
   DocPreviewFileFailure,
@@ -17,6 +18,7 @@ import {
 import { BrowserGuestAnnotateOverlays } from '@/components/browser-pane/annotate/browser-guest-annotate-overlays'
 import { attachDocPreviewWebview } from './doc-preview-webview-attach'
 import { setBrowserGuestVisible } from '../host-guest/browser-guest-activity'
+import { registerDocumentPreview } from '@/lib/browser/navigation/reopen-file-preview'
 import {
   buildDocPreviewGrantRequest,
   ensureDocPreviewGrant,
@@ -142,6 +144,26 @@ export function HtmlDocPreview(props: HtmlDocPreviewProps): React.JSX.Element {
     () => ({ filePath, relativePath, worktreeId, runtimeEnvironmentId, externalSshTargetId }),
     [externalSshTargetId, filePath, relativePath, runtimeEnvironmentId, worktreeId]
   )
+  const handleHardReload = useCallback(() => {
+    releaseDocPreviewGrant(previewId)
+    setRemintCount((count) => count + 1)
+  }, [previewId])
+  const handleReload = useCallback(() => {
+    if (failureReason !== null || state === 'unavailable') {
+      handleHardReload()
+      return
+    }
+    reloadRef.current?.()
+  }, [failureReason, handleHardReload, state])
+  const readPreview = useLatestHandler(() => ({
+    webview: webviewRef.current,
+    entryUrl: grant?.url,
+    currentUrl: webviewRef.current?.getURL() ?? '',
+    reload: handleReload,
+    ready: state === 'ready' && !isUnavailable,
+    failed: isUnavailable && isActive
+  }))
+  useLayoutEffect(() => registerDocumentPreview(previewId, readPreview), [previewId, readPreview])
 
   useEffect(() => {
     let disposed = false
@@ -321,20 +343,6 @@ export function HtmlDocPreview(props: HtmlDocPreviewProps): React.JSX.Element {
     previewId,
     remintCount
   })
-
-  // Reconnect changes the grant’s pinned owner IDs; mint a new grant rather than reloading the same failure.
-  const handleHardReload = useCallback(() => {
-    releaseDocPreviewGrant(previewId)
-    setRemintCount((count) => count + 1)
-  }, [previewId])
-
-  const handleReload = useCallback(() => {
-    if (failureReason !== null || state === 'unavailable') {
-      handleHardReload()
-      return
-    }
-    reloadRef.current?.()
-  }, [failureReason, handleHardReload, state])
 
   const notices = docPreviewNotices(isUnavailable, downloadBlocked, assetFailures, t)
   const handleOpenSource = (): void => openDocPreviewSource(previewDocument)
