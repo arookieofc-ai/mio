@@ -4,6 +4,11 @@ import {
   type HostedProviderSpawn
 } from '../daemon/protocol/daemon-provider-process-protocol'
 import { connectProviderOwnerPipe } from './provider-owner-pipe'
+import {
+  agentResourceLimitsAreSupported,
+  enforceAgentProcessLimit,
+  ensureAgentResourceLimitsAvailable
+} from '../agent-resource-governor/agent-resource-governor'
 
 export async function spawnProviderOwner<Result>(
   spec: HostedProviderSpawn,
@@ -17,6 +22,9 @@ export async function spawnProviderOwner<Result>(
   try {
     if (sockets.length !== HOSTED_PROVIDER_PIPE_FDS.length) {
       throw new Error('Provider owner connection failed')
+    }
+    if (agentResourceLimitsAreSupported()) {
+      ensureAgentResourceLimitsAvailable()
     }
     const child = spawnProcess({
       program: spec.program,
@@ -35,7 +43,11 @@ export async function spawnProviderOwner<Result>(
         resolve(pid)
       }
     })
-    return settled(child, pid)
+    enforceAgentProcessLimit(child)
+    if (typeof pid === 'number') {
+      return settled(child, pid)
+    }
+    throw new Error('Provider owner did not expose a process id')
   } catch (error) {
     if (!failed) {
       throw error
