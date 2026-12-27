@@ -14,6 +14,7 @@ import {
   getUtf8ByteLengthForCodePoint,
   readUtf8CodePointAt
 } from '../../../../../../shared/text/utf8-byte-limits'
+import { createTablePaddingMatcher } from './rich-markdown-table-source-style'
 
 // Bound UTF-16 length so the throwaway safety parse stays within the serialization debounce budget.
 const RECONCILE_SIZE_CAP_CODE_UNITS = 50_000
@@ -52,6 +53,9 @@ export function reconcileSerializedMarkdown({
   const originalSourceLf = toLf(originalSource)
   const baseLf = toLf(baseCanonical)
   const editedLf = toLf(edited)
+  const matchTablePadding = createTablePaddingMatcher(originalSourceLf)
+  const comparableBaseLf = matchTablePadding(baseLf)
+  const comparableEditedLf = matchTablePadding(editedLf)
 
   // Canonical source needs no reparse; restrict trailing newlines to avoid adding &nbsp; paragraphs or dropping real empty blocks.
   const originalTrailingNewlines = originalSourceLf.match(/\n+$/)?.[0] ?? ''
@@ -71,10 +75,10 @@ export function reconcileSerializedMarkdown({
   }
 
   // Repeated-seed half-match scans ignore the diff deadline; use canonical fallback for highly repetitive replacements.
-  if (hasRepeatedHalfMatchSeed(baseLf, editedLf)) {
+  if (hasRepeatedHalfMatchSeed(comparableBaseLf, comparableEditedLf)) {
     return restoreEol(editedLf, eol)
   }
-  let diffs = makeDiff(baseLf, editedLf, {
+  let diffs = makeDiff(comparableBaseLf, comparableEditedLf, {
     checkLines: true,
     timeout: RECONCILE_DIFF_TIMEOUT_SECONDS
   })
