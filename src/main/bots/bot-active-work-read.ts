@@ -20,7 +20,11 @@ export type BotActiveWorkReads<R extends Listed = BotItemRecord> = {
     status: 'needs_you' | 'working' | 'waiting',
     limit: number,
     cursor?: { at: number; number: number }
-  ) => Promise<{ items: R[]; counts: Partial<Record<BotItem['status'], number>> }>
+  ) => Promise<{
+    items: R[]
+    counts: Partial<Record<BotItem['status'], number>>
+    statusEvents?: Record<string, number>
+  }>
   views: (items: readonly R[]) => Promise<Shown[]>
   workers: () => Promise<BotWorkerSummary[]>
 }
@@ -67,6 +71,7 @@ export function createBotActiveWorkReader() {
           Math.max(0, (waiting.counts.waiting ?? 0) - waiting.items.length) +
           Math.max(0, (page.counts.needs_you ?? 0) - needsYou.length),
         now,
+        statusEvents: working.statusEvents,
         workingItemNumbers: new Set(working.items.map(({ number }) => number))
       })
     })()
@@ -91,9 +96,13 @@ export function readBotActiveWork(
     botId,
     {
       items: (status, limit, cursor) =>
-        runtime.botItems
-          .store()
-          .list({ botId, statuses: [status], limit, ...(cursor ? { cursor } : {}) }),
+        runtime.botItems.store().list({
+          botId,
+          statuses: [status],
+          limit,
+          ...(status === 'working' ? { withStatusEvents: true } : {}),
+          ...(cursor ? { cursor } : {})
+        }),
       views: (items) => runtime.botItems.views(items),
       workers: () => runtime.botWork.list(botId)
     },

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { stat } from 'node:fs/promises'
+import { statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { isNativeApiHome } from '../../../providers/accounts/native-api-home'
 import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
@@ -160,8 +160,10 @@ export async function syncClaudeProfileSettings(
   ) {
     return 'user-owned'
   }
-  const input = readClaudeProfileObject(source)
-  if (input.kind === 'unavailable') {
+  // Reading a FIFO would block until something writes to it.
+  const sourceEntry = statSync(source, { throwIfNoEntry: false })
+  const input = sourceEntry && !sourceEntry.isFile() ? undefined : readClaudeProfileObject(source)
+  if (!input || input.kind === 'unavailable') {
     throw new ClaudeProfileSurfaceError('unreadable', 'Personal Claude settings are unreadable')
   }
   const defaults = input.kind === 'present' ? selectSharedSettings(input.value) : {}
@@ -173,7 +175,6 @@ export async function syncClaudeProfileSettings(
   const digests = digestSettings(defaults)
   let outcome: ClaudeProfileSurfaceOutcome | undefined
   let planned: { read: string; settings: Record<string, unknown> } | undefined
-  let plannedMode = 0o600
   // Write only once a fresh read matches the merge's input, so a save made meanwhile is merged too.
   for (let reads = 0; reads < 4 && !outcome; reads++) {
     const current = readClaudeProfileObject(target)
@@ -189,7 +190,7 @@ export async function syncClaudeProfileSettings(
           : `unparsed:${current.text}`
     if (planned?.read === read) {
       writeFileAtomically(target, `${JSON.stringify(planned.settings, null, 2)}\n`, {
-        mode: plannedMode
+        mode: 0o600
       })
       outcome = 'synced'
       continue
@@ -203,10 +204,6 @@ export async function syncClaudeProfileSettings(
       outcome = 'unchanged'
     }
     planned = { read, settings }
-    // Read the source mode before the next read so no await sits before the atomic write.
-    if (!unchanged && input.kind === 'present') {
-      plannedMode = (await stat(source)).mode & 0o777
-    }
   }
   if (!outcome) {
     throw new ClaudeProfileSurfaceError('locked', 'Profile Claude settings kept changing')

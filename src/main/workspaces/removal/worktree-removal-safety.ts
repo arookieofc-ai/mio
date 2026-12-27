@@ -1,4 +1,5 @@
-import { lstat, stat, readFile, realpath } from 'node:fs/promises'
+import { lstat, stat, realpath } from 'node:fs/promises'
+import { readCheckoutMetadata } from '../../filesystem/checkout-marker-file'
 import { throwIfSignalAborted } from '../../../shared/concurrency/abort-signal-reason'
 import { errorMessage } from '../../../shared/errors/error-message'
 import type { WorktreeMeta } from '../../../shared/worktree/meta-types'
@@ -172,7 +173,7 @@ export async function canSafelyRemoveOrphanedWorktreeDirectory(
   access: WorktreeProofAccess = {
     statPath: lstat,
     layoutStatPath: stat,
-    readPath: (path) => readFile(path, 'utf8'),
+    readPath: readCheckoutMetadata,
     realPath: realpath
   }
 ): Promise<boolean> {

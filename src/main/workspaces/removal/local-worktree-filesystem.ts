@@ -2,11 +2,16 @@ import { posix } from 'node:path'
 import { throwIfSignalAborted } from '../../../shared/concurrency/abort-signal-reason'
 import { runProcess } from '@mio/process-host'
 import { windowsSystem32Binary } from '@mio/process-host/windows-system-binary'
-import { lstat, stat, readFile, realpath } from 'node:fs/promises'
+import { lstat, stat, realpath } from 'node:fs/promises'
+import { readCheckoutMetadata } from '../../filesystem/checkout-marker-file'
 import { wslDistroForCommand } from '../../../shared/file-access/wsl-paths'
-import { parseGitdirMarkerPayload } from '../../../shared/git/metadata/gitdir-marker-payload'
 import { buildWslExecArgs } from '../../../shared/shell/wsl/wsl-login-shell-command'
-import { buildWslMarkerLastScript } from './wsl-worktree-marker-script'
+import {
+  buildWslMarkerLastScript,
+  parseWslCheckoutMarkerOutput,
+  wslCheckoutMarkerReadBody,
+  wslCheckoutMetadataRead
+} from './wsl-worktree-marker-script'
 import {
   differentCheckoutAtPathError,
   unregisteredFolderRefusal
@@ -135,7 +140,7 @@ export function getLocalWorktreePathAccess(
       },
       readPath: (path) => {
         const distro = distroFor(path)
-        return distro ? createWslProofAccess(distro).readPath(path) : readFile(path, 'utf8')
+        return distro ? createWslProofAccess(distro).readPath(path) : readCheckoutMetadata(path)
       },
       realPath: (path) => {
         const distro = distroFor(path)
@@ -187,10 +192,7 @@ function createWslProofAccess(distro: string): WorktreeProofAccess {
       return resolved
     },
     readPath: async (path) => {
-      return inspect(
-        path,
-        guestCommand(path, (target) => `LC_ALL=C cat -- ${target}`)
-      )
+      return inspect(path, guestCommand(path, wslCheckoutMetadataRead))
     }
   }
 }
@@ -233,29 +235,14 @@ export async function readWslCheckoutMarkerState(
   }
   const stdout = await runWslCommand(
     distro,
-    guestCommand(
-      targetPath,
-      (target) =>
-        `mio_git=${target}/.git; mio_meta=$(LC_ALL=C stat -c '%F#%d:%i#%i' -- "$mio_git") && case "$mio_meta" in 'regular file#'*|'regular empty file#'*) mio_rest=\${mio_meta#*#}; mio_id=\${mio_rest%#*}; mio_ino=\${mio_rest#*#}; mio_line=$(LC_ALL=C head -n 1 "$mio_git") && mio_after=$(LC_ALL=C stat -c '%F#%d:%i' -- "$mio_git") && case "$mio_after" in 'regular file#'*|'regular empty file#'*) [ "\${mio_after#*#}" = "$mio_id" ] && printf 'file:%s\\n%s\\n' "$mio_ino" "$mio_line" || printf 'other\\n' ;; *) printf 'other\\n' ;; esac ;; *) printf 'other\\n' ;; esac`
-    )
+    guestCommand(targetPath, (target) => `mio_git=${target}/.git; ${wslCheckoutMarkerReadBody()}`)
   ).catch((error: unknown) => {
     if (isWslMissingPathError(error)) {
       return 'absent\n'
     }
     throw error
   })
-  const newline = stdout.indexOf('\n')
-  const header = (newline === -1 ? stdout : stdout.slice(0, newline)).replace(/\r$/, '')
-  if (header === 'absent') {
-    return { kind: 'absent' }
-  }
-  if (!header.startsWith('file:')) {
-    return { kind: 'other' }
-  }
-  const ino = header.slice('file:'.length).trim()
-  const rest = newline === -1 ? '' : stdout.slice(newline + 1)
-  const gitdir = parseGitdirMarkerPayload(rest)
-  return ino && gitdir ? { kind: 'file', identity: `${gitdir}#${ino}` } : { kind: 'other' }
+  return parseWslCheckoutMarkerOutput(stdout)
 }
 
 /** `markerLast` keeps the entry `.git` resolves to (matched by identity, so a case-folding mount's `.GIT` stays too, and a differently cased sibling is removed first) until everything else is gone, so a failed delete still proves whose folder it is. */
