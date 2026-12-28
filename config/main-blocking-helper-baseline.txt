@@ -145,7 +145,7 @@
 2 src/main/codex/history/cleanup/codex-host-rollout-homes.ts
 1 src/main/codex/history/index/codex-account-session-index-heal.ts
 3 src/main/codex/history/index/codex-session-index-heal.ts
-3 src/main/codex/history/index/codex-state-db-backfill-recovery-process.ts
+3 src/main/codex/history/index/codex-state-db-backfill-recovery-process.ts # +2 hard agent limit checks before the child starts
 2 src/main/codex/history/index/codex-state-db-backfill-recovery.ts
 1 src/main/codex/history/journal-views/codex-cli-conversations.ts
 3 src/main/codex/history/resume/codex-session-resume-launch-preparation.ts
@@ -425,7 +425,7 @@
 1 src/main/network/macos-tailscale-dns-diagnostic.ts
 2 src/main/observability/index.ts
 4 src/main/observability/local-file-sink.ts
-1 src/main/opencode/model-launch/opencode-launch-model-context.ts
+1 src/main/opencode/model-launch/opencode-launch-model-context.ts # +2 hard agent limit checks before the child starts
 2 src/main/opencode/opencode-private-server.ts
 2 src/main/opencode/opencode-pty-launch.ts
 3 src/main/opencode/startup-prompts/opencode-startup-prompt-installer.ts
@@ -515,7 +515,7 @@
 2 src/main/provider-process/managed-provider-process.ts
 2 src/main/provider-process/provider-executable-missing.ts
 1 src/main/provider-process/provider-ownership-journal.ts
-1 src/main/provider-process/provider-process-spawn.ts
+1 src/main/provider-process/provider-process-spawn.ts # +4 hard agent limit checks before the child starts
 1 src/main/provider-process/supervised-provider-child-location.ts
 2 src/main/providers/foreground/agent-process.ts
 1 src/main/providers/foreground/windows/process-rows.ts
@@ -728,9 +728,9 @@
 1 src/main/startup/linux-runtime/linux-rttime-limit.ts
 3 src/main/startup/network-compatibility/http1-compatibility-marker.ts
 1 src/main/stats/collector.ts
-1 src/main/text-generation/commit-message-text-generation.ts
+1 src/main/text-generation/commit-message-text-generation.ts # +5 hard agent limit checks before the child starts
 3 src/main/text-generation/execution/commit-message-agent-environment.ts
-3 src/main/text-generation/execution/source-control-agent-launch.ts
+3 src/main/text-generation/execution/source-control-agent-launch.ts # +3 hard agent limit checks before the child starts
 1 src/main/text-generation/execution/source-control-local-process.ts
 1 src/main/text-generation/execution/source-control-remote-generation.ts
 4 src/main/text-generation/execution/source-control-supervised-agent-spawn.ts

@@ -15,6 +15,10 @@ import type { ProviderChild } from '../../provider-process/provider-child'
 import { createProviderSpawnSpec } from '../../provider-process/provider-process-supervisor'
 import { stopSupervisedChildProcess } from '../../provider-process/supervised-child-process-stop'
 import { spawnProviderProcess } from '../../provider-process/provider-process-spawn'
+import {
+  enforceAgentProcessLimit,
+  ensureAgentResourceLimitsAvailable
+} from '../../agent-resource-governor/agent-resource-governor'
 
 const OPENCODE_PREFLIGHT_KILL_SITE = 'opencode-launch-model-preflight'
 const SUPERVISOR_PIPE_CLOSE_MS = 1_000
@@ -74,6 +78,9 @@ export async function probeOpenCodeLaunchModelContext(options: {
   )
   // Only Windows runs unsupervised. Do not detach: that drops the hidden console, so every
   // console program opencode starts would open its own window.
+  if (!spawnSpec.supervised) {
+    ensureAgentResourceLimitsAvailable()
+  }
   const unsupervisedChild = !spawnSpec.supervised
     ? spawnProcess({
         program: spawnSpec.program,
@@ -83,6 +90,9 @@ export async function probeOpenCodeLaunchModelContext(options: {
         stdio: ['pipe', 'pipe', 'pipe']
       })
     : null
+  if (unsupervisedChild) {
+    enforceAgentProcessLimit(unsupervisedChild)
+  }
   const child = unsupervisedChild ?? spawnProviderProcess(spawnSpec)
   const output = createOutputSink(4096)
   let childClosed = false

@@ -18,7 +18,15 @@ export type WorkspaceReferenceTerminalContext = {
   executionHostId?: ExecutionHostId
 }
 
-export type WorkspaceReferenceAgentSessionContext = { kind: 'agent-session'; tabId: string }
+export type WorkspaceReferenceAgentSessionContext = {
+  kind: 'agent-session'
+  tabId: string
+  pullRequestCreation?: {
+    sessionId: string
+    sessionLabel: string
+    agent?: string
+  }
+}
 
 export type WorkspaceReferenceObservationContext =
   | WorkspaceReferenceTerminalContext

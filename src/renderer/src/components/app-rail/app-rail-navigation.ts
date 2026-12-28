@@ -8,7 +8,8 @@ import { selectToolsPanelOpenOnSide } from '@/app-shell/workspace-docking'
 import {
   selectBotsRailPanel,
   selectRailPageHidesWorkspaceList,
-  selectWorkflowPage
+  selectWorkflowPage,
+  type AppRailDestinationId
 } from './app-rail-layout'
 import {
   selectAgentTasksAvailable,
@@ -52,6 +53,26 @@ const CLOSE_PAGE: Record<Exclude<UISlice['activeView'], 'terminal'>, keyof PageC
   mobile: 'closeMobilePage',
   plugins: 'closePluginsPage',
   workbench: 'closeWorkbenchPage'
+}
+
+const DESTINATION_OPEN: Record<AppRailDestinationId, (state: AppState) => void> = {
+  agenda: (state) => state.openAgendaPage(),
+  tasks: (state) => state.openTaskPage(),
+  architecture: (state) => state.openArchitecturePage(),
+  artifacts: (state) => state.openArtifactsPage(),
+  skills: (state) => state.openSkillsPage(),
+  plugins: (state) => state.openPluginsPage(),
+  mobile: (state) => state.openMobilePage()
+}
+
+const DESTINATION_CLOSE: Record<AppRailDestinationId, (state: AppState) => void> = {
+  agenda: (state) => state.closeAgendaPage(),
+  tasks: (state) => state.closeTaskPage(),
+  architecture: (state) => state.closeArchitecturePage(),
+  artifacts: (state) => state.closeArtifactsPage(),
+  skills: (state) => state.closeSkillsPage(),
+  plugins: (state) => state.closePluginsPage(),
+  mobile: (state) => state.closeMobilePage()
 }
 
 /** Nearest earlier entry that is a live workspace (folder workspaces included), never a page view. */
@@ -233,6 +254,21 @@ export function activateWorkbenchRailItem(store: RailNavigationStore): void {
   if (!store.getState().sidebarOpen) {
     store.getState().setSidebarOpen(true)
   }
+}
+
+/** Open a page destination, or close it when the same navigation item is clicked again. */
+export function activateRailDestination(id: AppRailDestinationId): void {
+  navigateFromRail(() => {
+    if (useAppStore.getState().activeView === 'settings') {
+      useAppStore.getState().closeSettingsPage()
+    }
+    const state = useAppStore.getState()
+    if (state.activeView === id) {
+      DESTINATION_CLOSE[id](state)
+      return
+    }
+    DESTINATION_OPEN[id](state)
+  })
 }
 
 /**
