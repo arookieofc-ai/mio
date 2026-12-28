@@ -18,6 +18,7 @@ import {
   resolveVisibleTaskProvider
 } from '../../../../../shared/work-items/task-providers'
 import { localPreflightContextKey } from '../../../runtime/hosts/preflight/local-preflight-context-key'
+import { activateRailDestination } from '../../app-rail/app-rail-navigation'
 
 function TaskProviderShortcut({
   label,
@@ -138,7 +139,7 @@ export function SidebarTaskNavButton(): React.JSX.Element | null {
         <div className="group relative">
           <button
             type="button"
-            onClick={() => openTaskPage()}
+            onClick={() => activateRailDestination('tasks')}
             onPointerEnter={handlePrefetch}
             onFocus={handlePrefetch}
             aria-current={tasksActive ? 'page' : undefined}

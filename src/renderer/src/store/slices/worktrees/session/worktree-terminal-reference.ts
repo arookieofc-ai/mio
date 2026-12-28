@@ -26,6 +26,7 @@ import { readHostedReviewForRepo } from '@/lib/source-control/review/hosted-revi
 import { lookupGitHubWorkItemByOwnerRepoForSource } from '@/lib/work-items/github/github-work-item-source-lookup'
 import { buildTaskSourceContextFromRepo } from '../../../../../../shared/work-items/task-source-context'
 import { PrioritySemaphore } from '../../../../../../shared/concurrency/priority-semaphore'
+import { postAgentSessionPullRequestAttribution } from '@/lib/work-items/github/agent-session-pull-request-attribution'
 
 function terminalReviewSourceKey(repo: Repo | null | undefined): string {
   const host = repo && parseExecutionHostId(getRepoExecutionHostId(repo))
@@ -181,9 +182,26 @@ export function createObserveTerminalGitHubPullRequestLink(
         { executionHostId: hostId, shouldApply: stillEligible }
       )
     }
+    const pullRequestCreation =
+      context?.kind === 'agent-session' ? context.pullRequestCreation : undefined
+    const attributeIfEligible = (): void => {
+      if (!pullRequestCreation || !observationIsCurrent()) {
+        return
+      }
+      const latest = findKnownWorktreeById(get(), worktreeId, hostId)
+      postAgentSessionPullRequestAttribution({
+        getState: get,
+        repo,
+        worktree: latest ?? worktree,
+        branch,
+        link,
+        ...pullRequestCreation
+      })
+    }
     if (linked?.url === link.url && origin) {
       pending.add(requestKey)
       void persist()
+        .then(attributeIfEligible)
         .catch((error) => console.warn('Could not record reference terminal', error))
         .finally(() => pending.delete(requestKey))
       return
@@ -253,6 +271,7 @@ export function createObserveTerminalGitHubPullRequestLink(
       try {
         if (observationIsCurrent() && (await confirm())) {
           await persist()
+          attributeIfEligible()
         }
       } finally {
         // Native reads keep their permit until settlement, even if their pane disappears.
