@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "Mio",
-    "slug": "mio-mobile",
-    "version": "0.0.80",
+    "name": "Orca",
+    "slug": "orca-mobile",
+    "version": "0.0.85",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "scheme": "mio",
+    "scheme": "orca",
     "newArchEnabled": true,
     "experiments": {
       "reactCompiler": true
@@ -27,28 +27,22 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0a303d"
+      "backgroundColor": "#111111"
     },
     "ios": {
+      "icon": "../resources/icon-source/icon.icon",
+      "deploymentTarget": "16.4",
       "supportsTablet": true,
-      "bundleIdentifier": "com.arookieofc.mio.mobile",
+      "bundleIdentifier": "com.stably.orca.mobile",
       "buildNumber": "1",
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
-        "NSLocalNetworkUsageDescription": "Mio connects to the desktop app on your LAN.",
-        "NSMicrophoneUsageDescription": "Allow Mio to use your microphone for voice dictation, transcribed on this phone or on your paired computer.",
-        "NSPhotoLibraryUsageDescription": "Allow Mio to attach photos from your library to a terminal session on your paired desktop.",
-        "NSPhotoLibraryAddUsageDescription": "Allow Mio to save images from your sessions to Photos.",
+        "NSLocalNetworkUsageDescription": "Orca connects to the desktop app on your LAN.",
+        "NSMicrophoneUsageDescription": "Allow Orca to use your microphone for voice dictation, transcribed on this phone or on your paired computer.",
+        "NSPhotoLibraryUsageDescription": "Allow Orca to attach photos from your library to a terminal session on your paired desktop.",
+        "NSPhotoLibraryAddUsageDescription": "Allow Orca to save images and videos to Photos.",
         "NSAppTransportSecurity": {
-          "NSAllowsLocalNetworking": true,
-          "NSExceptionDomains": {
-            "100.64.0.0/10": {
-              "NSExceptionAllowsInsecureHTTPLoads": true
-            },
-            "fd7a:115c:a1e0::/48": {
-              "NSExceptionAllowsInsecureHTTPLoads": true
-            }
-          }
+          "NSAllowsLocalNetworking": true
         },
         "ITSAppUsesNonExemptEncryption": false,
         "UISupportedInterfaceOrientations": [
@@ -87,7 +81,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0a303d"
+        "backgroundColor": "#111111"
       },
       "usesCleartextTraffic": true,
       "allowBackup": false,
@@ -97,8 +91,8 @@
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT"
       ],
-      "package": "com.arookieofc.mio.app",
-      "versionCode": 44,
+      "package": "dev.orca.app",
+      "versionCode": 49,
       "googleServicesFile": "./google-services.json"
     },
     "plugins": [
@@ -121,6 +115,7 @@
       "./plugins/android-respect-rotation-lock.js",
       "./plugins/android-optional-hardware-features.js",
       "./plugins/android-window-density.js",
+      "./plugins/android-websocket-writes.js",
       "./plugins/android-release-signing.js",
       "./plugins/android-dependency-constraints.js",
       "./plugins/android-navigation-bar-theme.js",
@@ -133,21 +128,21 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "backgroundColor": "#0a303d"
+          "backgroundColor": "#111111"
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Mio to use the camera for QR code scanning.",
-          "microphonePermission": "Allow Mio to use your microphone for voice dictation sent to your paired desktop for transcription.",
+          "cameraPermission": "Allow Orca to use the camera for QR code scanning.",
+          "microphonePermission": "Allow Orca to use your microphone for voice dictation sent to your paired desktop for transcription.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Mio to attach photos from your library to a terminal session on your paired desktop."
+          "photosPermission": "Allow Orca to attach photos from your library to a terminal session on your paired desktop."
         }
       ],
       [
@@ -161,7 +156,7 @@
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "enablePngCrunchInReleaseBuilds": true,
-            "extraProguardRules": "-keep class expo.modules.miomobilewebshell.** { *; }\n-keep class expo.modules.miogziputf8codec.** { *; }\n-keep class expo.modules.mioplaystorepresence.** { *; }\n-keep class expo.modules.twowayaudio.** { *; }"
+            "extraProguardRules": "-keep class expo.modules.orcamobilewebshell.** { *; }\n-keep class expo.modules.orcagziputf8codec.** { *; }\n-keep class expo.modules.orcaplaystorepresence.** { *; }\n-keep class expo.modules.orcacrashcapture.** { *; }\n-keep class expo.modules.twowayaudio.** { *; }"
           }
         }
       ]
