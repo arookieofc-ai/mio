@@ -14,6 +14,8 @@ type SheetTextAction = { label: string; onPress: () => void; disabled?: boolean;
 type SheetHeaderProps = {
   title: string
   titleAboveActions?: boolean
+  /** With titleAboveActions: what the sheet is about, between the title and the actions. */
+  belowTitle?: ReactNode
   subtitle?: string
   /** "Cancel" or "Reset"; omit for a plain list sheet. */
   leading?: SheetTextAction
@@ -44,7 +46,8 @@ export function SheetHeader({
   trailing,
   onClose,
   trailingButtons,
-  titleAboveActions
+  titleAboveActions,
+  belowTitle
 }: SheetHeaderProps) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
@@ -71,6 +74,7 @@ export function SheetHeader({
             ) : null}
           </View>
         ) : null}
+        {titleAboveActions ? belowTitle : null}
         <View style={styles.header}>
           <View style={side}>
             {leading ? (
