@@ -254,18 +254,6 @@ export function DocumentActionMenuItems({
           },
           'Mod+F6'
         )}
-      {menu.navigation?.fileHistory &&
-        menuItem(
-          t('ideFileHistory.title', 'Local History…'),
-          () => {
-            const request = menu.navigation?.fileHistory?.()
-            if (request) {
-              useCodeIntelligenceStore.setState({ fileHistoryRequest: request })
-            }
-          },
-          undefined,
-          false
-        )}
       {menu.navigation?.quickFixes &&
         actionListItem(
           () => menu.navigation?.quickFixes?.(menu.line, menu.column),

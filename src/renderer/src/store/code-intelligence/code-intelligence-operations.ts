@@ -14,6 +14,7 @@ import {
 } from './code-intelligence-actions'
 import type { CodeGotoKind, SourcePosition, CodeOutlineResult } from './code-intelligence-types'
 import type { CodeNavigationHistory } from './code-navigation-history'
+import { configuredLanguageServerId } from './language-server-selection'
 
 type StoreCallbacks = {
   history: CodeNavigationHistory
@@ -191,6 +192,7 @@ export async function runOpenOutlineFlow(
             filePath: params.filePath,
             workspaceRoot: params.workspaceRoot,
             language: params.language,
+            serverId: configuredLanguageServerId(params.language, params.filePath),
             text: params.text
           })
         : hosted

@@ -25,6 +25,33 @@ export const OpenIdeaToolInstallParams = lazyZodSchema(() =>
         enabled: z.boolean()
       }),
       z.object({
+        kind: z.literal('languageServer'),
+        expectedRoot: z.string().min(1),
+        server: z.object({
+          id: z
+            .string()
+            .trim()
+            .regex(/^[A-Za-z0-9_-]+$/)
+            .min(1)
+            .max(128),
+          command: z.string().trim().min(1).max(2048),
+          args: z.array(z.string().max(4096)).max(128),
+          enabled: z.boolean(),
+          languages: z.array(z.string().trim().min(1).max(128)).max(32),
+          rootMarkers: z.array(z.string().trim().min(1).max(256)).max(32)
+        })
+      }),
+      z.object({
+        kind: z.literal('removeLanguageServer'),
+        expectedRoot: z.string().min(1),
+        id: z
+          .string()
+          .trim()
+          .regex(/^[A-Za-z0-9_-]+$/)
+          .min(1)
+          .max(128)
+      }),
+      z.object({
         kind: z.literal('install'),
         handle: z.uuid(),
         name: z.string().min(1).max(256),
@@ -52,6 +79,17 @@ export type ProjectTool = {
   path: string | null
   canInstall: boolean
   reason: string | null
+}
+export type ProjectLanguageServer = {
+  id: string
+  displayName: string
+  command: string
+  args: string[]
+  enabled: boolean
+  languages: string[]
+  rootMarkers: string[]
+  custom: boolean
+  editable: boolean
 }
 export type ToolInstall = {
   handle: string
@@ -82,4 +120,5 @@ export type ProjectToolCatalog =
       tools: ProjectTool[]
       latest: ToolInstall | null
       options?: ProjectLanguageOptions
+      languageServers: ProjectLanguageServer[]
     }

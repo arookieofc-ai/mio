@@ -17,6 +17,7 @@ import {
 import { invokeNative, isTauriNativeHost } from '@/web/tauri-native-host'
 import { registerEditorSaveDocumentSync } from '../save/transforms/editor-save-document-sync'
 import { codeMirrorFileText } from './codemirror-file-format'
+import { configuredLanguageServerId } from '@/store/code-intelligence/language-server-selection'
 
 const DID_CHANGE_DEBOUNCE_MS = 250
 
@@ -174,6 +175,7 @@ export function createCodeLspSyncExtension(
         filePath,
         workspaceRoot,
         language,
+        serverId: configuredLanguageServerId(language, filePath),
         text: doc.toString(),
         mode: currentLanguageServiceMode()
       }).catch(() => {

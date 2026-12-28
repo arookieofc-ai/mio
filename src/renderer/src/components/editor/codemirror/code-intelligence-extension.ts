@@ -16,6 +16,7 @@ import { useDebugSessionStore } from '@/store/debug/use-debug-session-store'
 import { invokeNative, isTauriNativeHost } from '@/web/tauri-native-host'
 import { posToLineCol, wordAtPosition } from './code-navigation-actions'
 import { localCompletions } from './open-file-symbols'
+import { configuredLanguageServerId } from '@/store/code-intelligence/language-server-selection'
 
 let modifierPressed = false
 
@@ -212,6 +213,7 @@ export function createCodeCompletionSource(
         filePath: ctx.filePath,
         workspaceRoot: ctx.workspaceRoot,
         language: ctx.language,
+        serverId: configuredLanguageServerId(ctx.language, ctx.filePath),
         line,
         column,
         triggerCharacter: trigger,

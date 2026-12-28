@@ -28,6 +28,7 @@ import type {
   LspServerStatus
 } from './code-intelligence-types'
 import { applyWorkspaceEditInMio, replaceWholeWordInString } from './code-workspace-edit'
+import { configuredLanguageServerId } from './language-server-selection'
 
 export type CodeChooserState = {
   viewId?: string
@@ -214,6 +215,7 @@ export async function executeCodeNavigation(
       filePath: params.filePath,
       workspaceRoot: params.workspaceRoot,
       language: params.language,
+      serverId: configuredLanguageServerId(params.language, params.filePath),
       line: params.line,
       column: params.column,
       text: params.text,
@@ -233,6 +235,7 @@ export async function executeLspPrepareRename(
     filePath: params.filePath,
     workspaceRoot: params.workspaceRoot,
     language: params.language,
+    serverId: configuredLanguageServerId(params.language, params.filePath),
     line: params.line,
     column: params.column,
     text: params.text
@@ -249,6 +252,7 @@ export async function executeCodeRenameCommit(
       filePath: req.filePath,
       workspaceRoot: req.workspaceRoot,
       language: req.language,
+      serverId: configuredLanguageServerId(req.language, req.filePath),
       line: req.line,
       column: req.column,
       newName: trimmedName,
