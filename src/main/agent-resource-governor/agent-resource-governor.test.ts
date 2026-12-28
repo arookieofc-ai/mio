@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { EventEmitter } from 'node:events'
+import { describe, expect, it, vi } from 'vitest'
 import {
   AGENT_CPU_PERIOD_US,
   DEFAULT_AGENT_RESOURCE_LIMIT_PERCENT,
-  computeAgentResourceLimits
+  computeAgentResourceLimits,
+  enforceAgentProcessLimit
 } from './agent-resource-governor'
 
 describe('agent resource limits', () => {
@@ -20,5 +22,18 @@ describe('agent resource limits', () => {
 
     expect(limits.cpuQuotaUs).toBe(80_000)
     expect(limits.memoryLimitBytes).toBe(0)
+  })
+
+  it('observes a processless spawn error before Windows limit enforcement rejects it', () => {
+    const child = Object.assign(new EventEmitter(), {
+      pid: undefined,
+      kill: vi.fn(() => true)
+    })
+
+    expect(() => enforceAgentProcessLimit(child, 'win32')).toThrow()
+    expect(() =>
+      child.emit('error', Object.assign(new Error('missing executable'), { code: 'ENOENT' }))
+    ).not.toThrow()
+    expect(child.kill).toHaveBeenCalledWith('SIGKILL')
   })
 })

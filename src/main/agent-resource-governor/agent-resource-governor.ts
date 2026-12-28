@@ -213,8 +213,12 @@ export function withAgentResourceLimit(
   }
 }
 
+type AgentProcessWithErrorListener = Pick<ChildProcess, 'pid' | 'kill'> & {
+  once(event: 'error', listener: (error: Error) => void): unknown
+}
+
 export function enforceAgentProcessLimit(
-  child: Pick<ChildProcess, 'pid' | 'kill'>,
+  child: AgentProcessWithErrorListener,
   platform: NodeJS.Platform = process.platform
 ): void {
   if (!agentResourceLimitsAreSupported(platform)) {
@@ -222,6 +226,10 @@ export function enforceAgentProcessLimit(
   }
   if (platform === 'linux') {
     return
+  }
+  // A failed spawn emits `error` after this synchronous limit check can throw.
+  if (child.pid === undefined) {
+    child.once('error', () => {})
   }
   try {
     ensureAgentResourceLimitsAvailable(platform)
