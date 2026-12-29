@@ -139,7 +139,7 @@ export class WorkflowStore {
          JOIN qa_events AS events ON events.runId=runs.id
          WHERE json_extract(runs.data,'$.automationId')=?
            AND json_extract(runs.data,'$.workspaceId')=?
-         ORDER BY events.at DESC LIMIT 1`
+         ORDER BY events.at DESC, events.revision DESC LIMIT 1`
       )
       .get(automationId, workspaceId)
     return row && JSON.parse(String(row.data))

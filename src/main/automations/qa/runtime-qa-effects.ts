@@ -95,11 +95,17 @@ export function createRuntimeQaEffects(options: RuntimeQaEffectsOptions): Runtim
     },
 
     async verify(run) {
-      await resolveTarget(run)
+      const target = await resolveTarget(run)
       if (!run.rule.project || run.rule.project.provider !== 'github') {
         throw new Error('QA submission currently requires a GitHub project.')
       }
       projectRepo(run.rule.project)
+      if (run.test?.sha) {
+        const currentSha = await readHead(target)
+        if (!currentSha || currentSha !== run.test.sha.toLowerCase()) {
+          throw new Error('Workspace changed after self-test. Run the self-test again.')
+        }
+      }
     },
 
     async submit(run) {
