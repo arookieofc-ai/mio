@@ -47,6 +47,7 @@ type AutomationDetailProps = {
   onRecoverHistory?: (action: AutomationHostRecoveryAction) => void
   onOpenRun: (run: AutomationRun) => void
   onShowAllRuns: () => void
+  qaPanel?: React.ReactNode
   /** Moves a row its host's Mio server now serves onto that server. */
   onMigrate?: (automation: Automation) => void
   isMigrating?: boolean
@@ -133,6 +134,7 @@ export function AutomationDetail({
   onRecoverHistory = NO_HISTORY_RECOVERY,
   onOpenRun,
   onShowAllRuns,
+  qaPanel,
   onMigrate,
   isMigrating
 }: AutomationDetailProps): React.JSX.Element {
@@ -355,6 +357,8 @@ export function AutomationDetail({
       {runNowAvailability?.canRunNow === false && !needsMigration ? (
         <DetailNotice>{runNowAvailability.message}</DetailNotice>
       ) : null}
+
+      {qaPanel}
 
       {latestRunError ? (
         <AutomationRunErrorNotice

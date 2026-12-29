@@ -299,6 +299,10 @@ export function AutomationsPageSurface({
           selectedRuns={setup.selectedRuns}
           selectedRunsNotice={setup.selectedRunsNotice}
           selectedHostEntry={selectedRecoveryHost}
+          selectedQaAuthority={
+            selectedRow ? destination.automationAuthorityForRow(selectedRow) : undefined
+          }
+          selectedQaCommand={selected?.precheck?.command ?? null}
           recoverSelectedRuns={(action) => {
             hostCatalog.recover(action, selectedRecoveryHost)
             setSelectedAutomationRuns((current) => ({ ...current, notice: null }))
