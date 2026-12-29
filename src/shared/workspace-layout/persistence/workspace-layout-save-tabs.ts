@@ -30,8 +30,11 @@ export type WorkspaceSaveScope = {
 }
 
 /** The row's terminal: the focused pane's, else the first bound pane's, else none. */
-function rowPtyId(tab: LayoutTerminalTab, scope: WorkspaceSaveScope): string | null {
-  const leafIds = collectLayoutLeafIdsInOrder(tab.panes.root)
+function rowPtyId(
+  tab: LayoutTerminalTab,
+  scope: WorkspaceSaveScope,
+  leafIds: readonly string[]
+): string | null {
   const focused = scope.view.panes[tab.entityId]?.activeLeafId
   const bound = [...(focused && leafIds.includes(focused) ? [focused] : []), ...leafIds].find(
     (leafId) => scope.leaves[leafId]?.ptyId !== undefined
@@ -49,12 +52,13 @@ function terminalTitle(tab: LayoutTerminalTab, facts: LayoutContentFacts): strin
 export function saveTerminalRow(
   tab: LayoutTerminalTab,
   sortOrder: number,
-  scope: WorkspaceSaveScope
+  scope: WorkspaceSaveScope,
+  leafIds = collectLayoutLeafIdsInOrder(tab.panes.root)
 ): TerminalTab {
   const row = scope.facts.terminalRows[tab.entityId]
   return {
     id: tab.entityId,
-    ptyId: rowPtyId(tab, scope),
+    ptyId: rowPtyId(tab, scope, leafIds),
     title: terminalTitle(tab, scope.facts),
     ...pickStoredFields(tab.terminal, ['defaultTitle']),
     worktreeId: scope.worktreeId,
@@ -114,11 +118,11 @@ function byLeaf<T>(
 /** A focused or expanded pane that no longer exists falls back as today's writer does. */
 export function saveTerminalLayout(
   tab: LayoutTerminalTab,
-  scope: Pick<WorkspaceSaveScope, 'leaves' | 'facts' | 'view'>
+  scope: Pick<WorkspaceSaveScope, 'leaves' | 'facts' | 'view'>,
+  leafIds = collectLayoutLeafIdsInOrder(tab.panes.root)
 ): TerminalLayoutSnapshot {
   const { panes } = tab
   const { leaves, facts } = scope
-  const leafIds = collectLayoutLeafIdsInOrder(panes.root)
   const selection = scope.view.panes[tab.entityId]
   const activeLeafId = selection?.activeLeafId
   const expandedLeafId = selection?.expandedLeafId

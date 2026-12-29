@@ -29,6 +29,7 @@ import {
   paneKeyOf,
   tabsInOrder,
   type LayoutEditorFile,
+  type LayoutTerminalTab,
   type WorkspaceLayout
 } from '../workspace-layout-model'
 import { saveTabBarEntry, saveTerminalLayout, saveTerminalRow } from './workspace-layout-save-tabs'
@@ -43,11 +44,14 @@ type WorkspaceMaps = {
   browserTabsByWorktree: Record<string, BrowserWorkspace[]>
 }
 
+type TerminalLeafIds = Map<LayoutTerminalTab, readonly string[]>
+
 function saveWorkspace(
   key: string,
   workspace: WorkspaceLayout,
   loaded: LoadedWorkspaceLayout,
-  session: WorkspaceMaps
+  session: WorkspaceMaps,
+  terminalLeafIds: TerminalLeafIds
 ): void {
   const { facts, desktopView: view } = loaded
   const { worktreeId } = workspace
@@ -76,8 +80,10 @@ function saveWorkspace(
   for (const tab of tabs) {
     const place = placement.get(tab.id)
     if (tab.kind === 'terminal') {
-      rows.push(saveTerminalRow(tab, rows.length, scope))
-      session.terminalLayoutsByTabId[tab.entityId] = saveTerminalLayout(tab, scope)
+      const leafIds = collectLayoutLeafIdsInOrder(tab.panes.root)
+      terminalLeafIds.set(tab, leafIds)
+      rows.push(saveTerminalRow(tab, rows.length, scope, leafIds))
+      session.terminalLayoutsByTabId[tab.entityId] = saveTerminalLayout(tab, scope, leafIds)
     }
     if (place) {
       entries.push(saveTabBarEntry(tab, { groupId: place.groupId, sortOrder: place.index }, scope))
@@ -142,10 +148,10 @@ function saveWorkspace(
 }
 
 /** Records keyed by pane key, each tab and workspace filled from where its pane sits. */
-function saveWorkspaceRecords({
-  layout,
-  carried
-}: LoadedWorkspaceLayout): Partial<WorkspaceSessionState> {
+function saveWorkspaceRecords(
+  { layout, carried }: LoadedWorkspaceLayout,
+  terminalLeafIds: TerminalLeafIds
+): Partial<WorkspaceSessionState> {
   const sleeping: Record<string, SleepingAgentSessionRecord> = {
     ...carried.unplacedSleepingRecords
   }
@@ -153,9 +159,8 @@ function saveWorkspaceRecords({
   const closed: ClosedTerminalTabTombstonesByTabId = { ...carried.unplacedClosedTabs }
   for (const { worktreeId, tabs, leaves, closedTerminalTabs } of Object.values(layout.workspaces)) {
     for (const tab of tabs) {
-      for (const leafId of tab.kind === 'terminal'
-        ? collectLayoutLeafIdsInOrder(tab.panes.root)
-        : []) {
+      const leafIds = tab.kind === 'terminal' ? (terminalLeafIds.get(tab) ?? []) : []
+      for (const leafId of leafIds) {
         const leaf = leaves?.[leafId]
         const paneKey = paneKeyOf(tab.entityId, leafId)
         if (leaf?.incarnationId !== undefined) {
@@ -192,8 +197,9 @@ export function saveWorkspaceLayout(loaded: LoadedWorkspaceLayout): WorkspaceSes
     openFilesByWorktree: {},
     browserTabsByWorktree: {}
   }
+  const terminalLeafIds: TerminalLeafIds = new Map()
   for (const [key, workspace] of Object.entries(layout.workspaces)) {
-    saveWorkspace(key, workspace, loaded, maps)
+    saveWorkspace(key, workspace, loaded, maps, terminalLeafIds)
   }
   return {
     ...pickStoredFields(view, VIEW_SESSION_FIELDS),
@@ -203,7 +209,7 @@ export function saveWorkspaceLayout(loaded: LoadedWorkspaceLayout): WorkspaceSes
     ...pickStoredFields(facts, FACT_SESSION_FIELDS),
     ...pickStoredFields(carried, CARRIED_SESSION_FIELDS),
     ...maps,
-    ...saveWorkspaceRecords(loaded),
+    ...saveWorkspaceRecords(loaded, terminalLeafIds),
     ...(records.defaultTabsAppliedByWorkspace
       ? { defaultTerminalTabsAppliedByWorktreeId: records.defaultTabsAppliedByWorkspace }
       : {}),
