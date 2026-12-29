@@ -1,5 +1,5 @@
 import { hasByteOrderMark } from '../../../../../../shared/text/byte-order-mark'
-import type { ParsedIpynb } from './ipynb-parse'
+import type { ParsedIpynb } from '@/lib/editor/notebook/ipynb-parse'
 
 // Only walk text already validated by JSON.parse. Re-encoding an untouched number can round it.
 const PRIMITIVE = /[^,\s}\]]+/y
@@ -121,8 +121,7 @@ export function editIpynbJson(
   notebook: ParsedIpynb,
   edits: CellEdits,
   reorder?: (cells: string[], format: FormatValue) => void,
-  minor?: number,
-  codeLanguage?: string
+  minor?: number
 ): string {
   const text = notebook.sourceText
   const begin = skipSpace(text, hasByteOrderMark(text) ? 1 : 0)
@@ -238,35 +237,6 @@ export function editIpynbJson(
     )
   }
 
-  function ensureLanguage(language: string): Change {
-    const languageId = JSON.stringify(language)
-    return (start, depth) => {
-      if (start < 0) {
-        return { end: 0, text: format({ vscode: { languageId: language } }, depth) }
-      }
-      if (text[start] !== '{') {
-        const end = afterValue(text, start)
-        return { end, text: format({ vscode: { languageId: language } }, depth) }
-      }
-      return object(
-        start,
-        {
-          vscode: (pos, d) => {
-            if (pos < 0) {
-              return { end: 0, text: format({ languageId: language }, d) }
-            }
-            if (text[pos] !== '{') {
-              const end = afterValue(text, pos)
-              return { end, text: format({ languageId: language }, d) }
-            }
-            return object(pos, { languageId }, d)
-          }
-        },
-        depth
-      )
-    }
-  }
-
   const clearOutputs = { outputs: '[]', execution_count: 'null' }
   function cell(start: number, patch: CellEdit, depth: number): EncodedObject {
     if (patch === 'clear') {
@@ -278,7 +248,7 @@ export function editIpynbJson(
       changes[key] = value === undefined ? null : format(value, depth + 1)
     }
     if (patch.cell_type === 'code') {
-      changes.metadata = codeLanguage === undefined ? clearLanguage : ensureLanguage(codeLanguage)
+      changes.metadata = clearLanguage
       changes.outputs = keepOrDefault((token) => token === '[', '[]')
       changes.execution_count = keepOrDefault((token) => /[-0-9]/.test(token), 'null')
     }
