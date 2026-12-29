@@ -7,6 +7,7 @@ import {
 } from '../protocol/acp-tool-content'
 import { acpPermissionPresentation } from '../requests/acp-timeline-requests'
 import { acpReplyNoticeFailure } from './acp-reply-notice-failure'
+import { hermesChildUpdate } from './hermes-child-sessions'
 import type { AcpCompactionReply, AcpDialect, AcpRequestPresentation } from './acp-dialect'
 
 const TOOL_TITLE = /^([a-z][a-z0-9_]*)(?::\s+([\s\S]+)|$)/u
@@ -89,6 +90,7 @@ function decisionRequest(method: string, params: unknown): AcpRequestPresentatio
 const STEER_SPACE = /[\p{White_Space}\u001C-\u001F]/u
 
 export const HERMES_ACP_DIALECT: AcpDialect = {
+  clientCapabilities: { subagents: {} },
   steerCommand: {
     receipt(text) {
       // Match Python's 80-code-point preview, including astral characters and line breaks.
@@ -105,6 +107,7 @@ export const HERMES_ACP_DIALECT: AcpDialect = {
   toolName: (update) => (update.title ? TOOL_TITLE.exec(update.title)?.[1] : undefined),
   // A signed-out prompt replies with this sentence, then fails with a generic admitted_turn_failed.
   notification: (method, params) =>
+    hermesChildUpdate(method, params) ??
     acpReplyNoticeFailure(method, params, NO_PROVIDER, { notSignedIn: true }),
   compactCommand: '/compress',
   // Mio's /compact runs /compress, and /reset would empty the session under the chat's transcript.

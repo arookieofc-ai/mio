@@ -1,13 +1,14 @@
-import type { InitializeRequest, ClientCapabilities } from '../generated/acp-protocol.generated'
+import type { InitializeRequest } from '../generated/acp-protocol.generated'
 import type { AcpPeerHandlers, AcpRequestContext } from '../transport/acp-json-rpc-peer'
 import type { AcpPeerOptions } from '../transport/acp-peer-limits'
 import type { AcpPermissionHandler } from './acp-permission-requests'
+import type { AcpClientCapabilities } from '../acp-dialects/acp-dialect'
 
 export type AcpSessionRuntimeOptions = {
   /** OMP's typed busy refusal confirms this prompt never ran. */
   retryBusyPrompts?: boolean
   clientInfo?: InitializeRequest['clientInfo']
-  clientCapabilities?: Pick<ClientCapabilities, 'elicitation' | '_meta'>
+  clientCapabilities?: AcpClientCapabilities
   peer?: AcpPeerOptions
   onPermission?: AcpPermissionHandler
   /** After abort, handlers still reply or throw (-32800); close ends unanswered requests. */

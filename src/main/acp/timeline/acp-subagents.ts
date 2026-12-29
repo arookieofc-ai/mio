@@ -1,6 +1,7 @@
 // Track evidence for this provider child; the host owns durable subagent records.
 
 import { createHash, randomUUID } from 'node:crypto'
+import { BoundedMap } from '../../../shared/collections/bounded-map'
 import type { AgentChildWorkOutcome } from '../../../shared/agent-status/child-work/agent-status-child-work'
 import type {
   AgentChildWorkEvidence,
@@ -22,6 +23,10 @@ type KnownSubagent = {
   /** ACP names no run, and the host keys a run's saved reply by its handle, so each started run gets its own. */
   run?: string
   replyDigest?: string
+  /** Preserve a non-terminal state when a later update only changes metadata. */
+  liveState?: 'working' | 'idle'
+  /** De-duplicate repeated tool progress for a child. */
+  calls?: BoundedMap<string, true>
   /** Preserve the first terminal state; only completed runs can publish replies. */
   ended?: NativeChatSubagentState
 }
@@ -51,6 +56,10 @@ export class AcpSubagents {
     return this.known.has(id)
   }
 
+  isEnded(id: string): boolean {
+    return this.known.get(id)?.ended !== undefined
+  }
+
   /** Whether this session ever started a subagent, ended or not. */
   get anyStarted(): boolean {
     return this.known.size > 0
@@ -68,6 +77,32 @@ export class AcpSubagents {
 
   drainEvidence(): AgentChildWorkEvidence[] {
     return this.pending.splice(0)
+  }
+
+  toolCalled(id: string, call: string, tool: { name: string; input?: string }, at: number): void {
+    if (!tool.name) {
+      return
+    }
+    const subagent = this.known.get(id)
+    if (!subagent || subagent.ended !== undefined) {
+      return
+    }
+    subagent.calls ??= new BoundedMap({ maxEntries: 128 })
+    if (subagent.calls.has(call)) {
+      return
+    }
+    subagent.calls.set(call, true)
+    this.pending.push({
+      type: 'operation',
+      observedAt: at,
+      childId: subagentHandle(id, subagent.run).id,
+      operation: {
+        toolName: tool.name,
+        ...(tool.input ? { input: tool.input } : {}),
+        basis: 'open',
+        observedAt: at
+      }
+    })
   }
 
   reconcile(
@@ -103,11 +138,20 @@ export class AcpSubagents {
         subagent.run = `acp-child-run:${randomUUID()}`
         subagent.ended = undefined
         subagent.replyDigest = undefined
+        subagent.liveState = undefined
+        subagent.calls = undefined
       }
       const ending = update.state !== undefined && acpSubagentOutcome(update.state) !== undefined
+      if (!ending && (update.state === 'working' || update.state === 'idle')) {
+        subagent.liveState = update.state
+      }
       // Late live reports must not resurrect an ended run after the host retires its record.
       if (ending || subagent.ended === undefined) {
-        this.pending.push(subagentEvidence(update, subagent.run, at))
+        const effectiveUpdate =
+          update.state === undefined && subagent.liveState !== undefined
+            ? { ...update, state: subagent.liveState }
+            : update
+        this.pending.push(subagentEvidence(effectiveUpdate, subagent.run, at))
       }
       if (ending) {
         subagent.ended ??= update.state

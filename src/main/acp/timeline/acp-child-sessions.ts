@@ -1,5 +1,3 @@
-// Subagents that report as child sessions of the root; their rows never open, end or join root turns.
-
 import {
   AGENT_JOURNAL_THREAD_SCOPE,
   type AgentJournalProducerLinkage
@@ -18,7 +16,10 @@ import type {
   AcpDialectNotification
 } from '../acp-dialects/acp-dialect'
 import type { SessionNotification } from '../generated/acp-protocol.generated'
-import { acpNotificationEnvelopeSchema } from '../protocol/acp-session-events'
+import { acpNotificationEnvelopeSchema, readAcpSessionEvent } from '../protocol/acp-session-events'
+import { parseAcpSubagentUpdate } from './acp-subagent-update'
+import { announcedAcpChildReport, scopeAcpChildUpdate } from './acp-child-session-updates'
+import { recordAcpChildToolOperation } from './acp-child-tool-operation'
 import { acpSubagentOutcome, type AcpSubagents } from './acp-subagents'
 import type { AcpToolTimeline } from './acp-tool-timeline'
 import { acpNamedTextKey } from './acp-turn-messages'
@@ -28,14 +29,11 @@ const textKey = (item: ProviderTimelineTextItem): string => ('id' in item ? item
 const sessionSchema = lazyZodSchema(() => z.object({ sessionId: z.string() }))
 
 export class AcpChildSessions {
-  /** ACP has no message end; a child's text closes at the next message on its channel, or when it ends. */
   private readonly openText = new Map<string, ProviderTimelineTextItem>()
-  /** The current run's latest message: its reply if the run completes before more tool work. */
   private readonly replies = new Map<string, { item: string; text: string; final: boolean }>()
-  /** Children that have not reported an ending, which a user's Stop also ends. */
   private readonly running = new Set<string>()
-  /** Live children whose execution has started, so closing their session interrupts it. */
   private readonly executing = new Set<string>()
+  private readonly announcedChildren = new Map<string, string | undefined>()
 
   constructor(
     private readonly rootSessionId: string,
@@ -52,7 +50,6 @@ export class AcpChildSessions {
     return this.executing.has(id)
   }
 
-  /** Children a kept agent still ran when the earlier app quit: a user's Stop ends them too. */
   carryRunning(ids: readonly string[]): void {
     if (this.dialect.childSessionStop) {
       for (const id of ids) {
@@ -62,7 +59,6 @@ export class AcpChildSessions {
     }
   }
 
-  /** A child session's events, or undefined when the notification is the root's own. */
   notification(
     method: string,
     params: unknown,
@@ -72,13 +68,36 @@ export class AcpChildSessions {
     turn: string | undefined,
     at: number
   ): ProviderTimelineEvent[] | undefined {
+    const subagentUpdate = parseAcpSubagentUpdate(method, params)
+    if (subagentUpdate) {
+      return this.handleSubagentUpdate(subagentUpdate, loading, turn, at)
+    }
     const session = sessionSchema.safeParse(params)
     if (session.success && session.data.sessionId !== this.rootSessionId) {
-      // A child that notifies on its own session supplies only its outcome.
       const id = session.data.sessionId
       const child = acpNotificationEnvelopeSchema.safeParse(params)
       if (loading || !this.subagents.has(id) || !child.success || child.data._meta?.isReplay) {
         return []
+      }
+      if (this.announcedChildren.has(id)) {
+        const parsed = readAcpSessionEvent(params)
+        if (parsed?.kind === 'known') {
+          const parentAgentId = this.announcedChildren.get(id)
+          return this.frame(
+            {
+              ...parsed.notification,
+              sessionId: this.rootSessionId,
+              update: scopeAcpChildUpdate(id, parsed.notification.update)
+            },
+            {
+              agentId: id,
+              producerKind: 'agent',
+              ...(parentAgentId ? { parentAgentId } : {})
+            },
+            at,
+            true
+          )
+        }
       }
       const state = this.dialect.subagentSessionEnd?.(method, params)
       return state ? this.subagents.reconcile(id, state, this.rootSessionId, at) : []
@@ -87,6 +106,36 @@ export class AcpChildSessions {
       return undefined
     }
     return extension.replay || loading ? [] : this.report(extension.child, turn, at)
+  }
+
+  private handleSubagentUpdate(
+    update: NonNullable<ReturnType<typeof parseAcpSubagentUpdate>>,
+    loading: boolean,
+    turn: string | undefined,
+    at: number
+  ): ProviderTimelineEvent[] {
+    if (loading || update.replay) {
+      return []
+    }
+    const child = announcedAcpChildReport(
+      update,
+      this.rootSessionId,
+      (id) => this.subagents.has(id),
+      (id) => this.subagents.has(id),
+      (id) => this.subagents.isEnded(id)
+    )
+    if (!child) {
+      return []
+    }
+    this.announcedChildren.set(child.agentId, child.parentAgentId)
+    const events = this.report(child, turn, at)
+    if (
+      update.tool &&
+      (update.state === undefined || acpSubagentOutcome(update.state) === undefined)
+    ) {
+      this.subagents.toolCalled(child.agentId, update.tool.callKey, { name: update.tool.name }, at)
+    }
+    return events
   }
 
   private report(
@@ -104,15 +153,23 @@ export class AcpChildSessions {
     }
     const latest = this.replies.get(child.agentId)
     const reply = child.state === 'completed' && latest?.final ? latest.text : undefined
-    // Plain frames for a known child carry no lifecycle, so they publish no evidence.
+    const hasLifecycleUpdate =
+      child.state !== undefined ||
+      child.started === true ||
+      child.label !== undefined ||
+      child.error !== undefined
     const events =
-      known && child.state === undefined
+      known && !hasLifecycleUpdate
         ? []
         : subagents.translate(
             [
               {
                 id: child.agentId,
-                state: child.state ?? 'working',
+                ...(child.state !== undefined
+                  ? { state: child.state }
+                  : known
+                    ? {}
+                    : { state: 'working' as const }),
                 ...(child.label ? { label: child.label } : {}),
                 ...(child.started ? { restart: true as const } : {}),
                 ...(child.error ? { error: child.error } : {}),
@@ -125,18 +182,22 @@ export class AcpChildSessions {
           )
     if (child.update) {
       events.push(
-        ...this.frame(child.update, {
-          agentId: child.agentId,
-          producerKind: 'agent',
-          ...(child.parentAgentId ? { parentAgentId: child.parentAgentId } : {})
-        })
+        ...this.frame(
+          child.update,
+          {
+            agentId: child.agentId,
+            producerKind: 'agent',
+            ...(child.parentAgentId ? { parentAgentId: child.parentAgentId } : {})
+          },
+          at,
+          known || child.started === true || child.state !== undefined
+        )
       )
     }
     if (child.state === undefined || acpSubagentOutcome(child.state) === undefined) {
       if (child.state !== undefined || !known) {
         this.running.add(child.agentId)
       }
-      // A child seen mid-run (its start came before this process) is executing too.
       if ((child.started || child.update) && this.running.has(child.agentId)) {
         this.executing.add(child.agentId)
       }
@@ -152,13 +213,13 @@ export class AcpChildSessions {
     return events
   }
 
-  /** Messages and tools only; a child's plans, usage and commands are not the root's. */
   private frame(
     notification: SessionNotification,
-    producer: AgentJournalProducerLinkage & { agentId: string }
+    producer: AgentJournalProducerLinkage & { agentId: string },
+    at: number,
+    allowOperation: boolean
   ): ProviderTimelineEvent[] {
     const join = { thread: notification.sessionId }
-    // Thread scope keeps child rows writable after the turn that spawned them settles.
     const placed: ProviderTimelineJoin = { ...join, scope: AGENT_JOURNAL_THREAD_SCOPE }
     const update = notification.update
     let events: ProviderTimelineEvent[]
@@ -173,7 +234,6 @@ export class AcpChildSessions {
       const item = update.messageId
         ? { id: acpNamedTextKey(update.messageId, channel) }
         : { stream: `${producer.agentId}:${update.sessionUpdate}` }
-      // OpenCode keeps one fragment per channel open, so only a new message on the same channel ends one.
       const slot = `${producer.agentId}:${channel}`
       const open = this.openText.get(slot)
       events = [
@@ -190,11 +250,17 @@ export class AcpChildSessions {
     ) {
       const latest = this.replies.get(producer.agentId)
       if (update.sessionUpdate === 'tool_call' && latest) {
-        // Commentary unless the same message continues; its row keeps the text from before the tool.
         latest.final = false
       }
-      // An unscoped join keeps partial tool context between updates.
-      events = this.tools.translate(update, this.dialect, join)
+      events = this.tools.translate(update, this.dialect, join, at)
+      recordAcpChildToolOperation(
+        events,
+        update,
+        producer.agentId,
+        allowOperation,
+        this.subagents,
+        at
+      )
     } else {
       return []
     }
@@ -213,7 +279,6 @@ export class AcpChildSessions {
   private recordReply(agentId: string, item: string, text: string): void {
     const reply = this.replies.get(agentId)
     const prior = reply?.item === item ? reply.text : ''
-    // The record keeps a bounded preview, so only its prefix is worth holding.
     this.replies.set(agentId, {
       item,
       text: prior + text.slice(0, AGENT_CHILD_WORK_LAST_MESSAGE_MAX_LENGTH - prior.length),
