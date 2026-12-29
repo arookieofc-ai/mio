@@ -1,20 +1,24 @@
 import {
+  escapeLiteralPercent,
   filesystemPathHrefToFileUri,
   filesystemPathToFileUri,
   fileUriToFilesystemPath
-} from '../../../../../../shared/file-links/file-uri-path'
+} from '../../../../../shared/file-links/file-uri-path'
 import {
-  BARE_FILE_LOCATION_PATTERN,
-  parseFileHrefLocation,
+  encodeLocalPathHashes,
+  LINE_SUFFIX_SOURCE,
+  parseLineColumn,
   parseLineHashFragment,
-  type FileRangeEnd
-} from '../../../../../../shared/file-links/file-link-location'
+  toSameFolderFileLinkHref
+} from '../../../../../shared/file-links/file-link-location'
 import {
   isWindowsAbsolutePathLike,
   relativePathInsideRoot
-} from '../../../../../../shared/file-access/cross-platform-path'
+} from '../../../../../shared/file-access/cross-platform-path'
 
-// Share classification across preview, rich-editor and link-bubble activation; see docs/markdown-internal-link-opening-design.md.
+const LINE_SUFFIX_REGEX = new RegExp(`${LINE_SUFFIX_SOURCE}$`)
+
+// Share classification across preview, rich-editor and link-bubble activation.
 
 export type MarkdownLinkTarget =
   | { kind: 'anchor' }
@@ -25,7 +29,7 @@ export type MarkdownLinkTarget =
       relativePath: string
       line?: number
       column?: number
-      rangeEnd?: FileRangeEnd
+      anchor?: string
     }
   | {
       kind: 'file'
@@ -34,7 +38,7 @@ export type MarkdownLinkTarget =
       relativePath?: string
       line?: number
       column?: number
-      rangeEnd?: FileRangeEnd
+      anchor?: string
     }
 
 const MARKDOWN_EXTENSIONS = new Set(['.md', '.mdx', '.markdown'])
@@ -67,14 +71,20 @@ export function hasMarkdownExtension(p: string): boolean {
   return MARKDOWN_EXTENSIONS.has(p.slice(lastDot).toLowerCase())
 }
 
+function hasEmptyBasename(path: string): boolean {
+  return path === '' || path.endsWith('/') || path.endsWith('\\') || /^[A-Za-z]:$/.test(path)
+}
+
 function resolveRelativeToSource(rawHref: string, sourceFilePath: string): URL | null {
   try {
     if (isWindowsAbsolutePathLike(rawHref)) {
       // Convert Windows drive paths to file URLs before URL mistakes the drive letter for a scheme.
       return new URL(filesystemPathHrefToFileUri(rawHref))
     }
-    const relative = BARE_FILE_LOCATION_PATTERN.test(rawHref.split(/[?#]/, 1)[0])
-    return new URL(relative ? `./${rawHref}` : rawHref, toFileUrl(sourceFilePath))
+    return new URL(
+      encodeLocalPathHashes(toSameFolderFileLinkHref(rawHref)),
+      toFileUrl(sourceFilePath)
+    )
   } catch {
     return null
   }
@@ -82,6 +92,32 @@ function resolveRelativeToSource(rawHref: string, sourceFilePath: string): URL |
 
 function computeRelativePath(absolutePath: string, worktreeRoot: string): string {
   return relativePathInsideRoot(worktreeRoot, absolutePath) ?? normalizePathForCompare(absolutePath)
+}
+
+/**
+ * GitHub reads `/docs/a.md` from the repository root, while a file URL reads it from the disk root.
+ * Returns the href from the workspace root, or null for any other href.
+ */
+export function repositoryRootHref(
+  rawHref: string,
+  sourceFilePath: string,
+  worktreeRoot: string | null | undefined
+): string | null {
+  if (!worktreeRoot || !/^\/(?![\\/])/.test(rawHref)) {
+    return null
+  }
+  // `new URL` keeps an encoded slash, so `/docs%2F..%2F..` still holds `..` once decoded.
+  const isInWorktree = (path: string | null): boolean =>
+    path !== null &&
+    !path.split(/[\\/]/).includes('..') &&
+    relativePathInsideRoot(worktreeRoot, path) !== null
+  const rootHref = `${toFileUrl(worktreeRoot).replace(/\/+$/, '')}${rawHref}`
+  // An absolute path into the workspace is already right, and `/../` leaves the repository.
+  return isInWorktree(sourceFilePath) &&
+    !isInWorktree(fileUrlToAbsolutePath(new URL(rawHref, 'file:///'))) &&
+    isInWorktree(fileUrlToAbsolutePath(new URL(rootHref)))
+    ? rootHref
+    : null
 }
 
 export function resolveMarkdownLinkTarget(
@@ -114,15 +150,19 @@ export function resolveMarkdownLinkTarget(
     return null
   }
 
-  const rawPath = rawHref.split(/[?#]/, 1)[0]
-  const { pathText: pathForClassification, ...trailing } = parseFileHrefLocation(
-    rawPath,
-    rawAbsolutePath
-  )
-  const position = parseLineHashFragment(resolved.hash) ?? trailing
-  const line = position.line ?? undefined
-  const column = position.column ?? undefined
-  const range = position.rangeEnd ? { rangeEnd: position.rangeEnd } : {}
+  // Leave non-line fragments such as heading anchors available to normal link handling.
+  const hashParsed = parseLineHashFragment(resolved.hash)
+  const suffix = LINE_SUFFIX_REGEX.exec(rawAbsolutePath)
+  const pathForClassification = suffix ? rawAbsolutePath.slice(0, suffix.index) : rawAbsolutePath
+  if (suffix && hasEmptyBasename(pathForClassification)) {
+    return null
+  }
+  // Why: a #L fragment wins, but one without a valid line (#L0) must not hide a :line:col suffix.
+  const location = hashParsed?.line != null ? hashParsed : parseLineColumn(suffix?.[1], suffix?.[2])
+  const line = location.line ?? undefined
+  const column = location.column ?? undefined
+  // Why: a heading fragment such as #install; a #L line fragment is already in line/column.
+  const anchor = hashParsed || resolved.hash.length < 2 ? undefined : resolved.hash.slice(1)
 
   if (
     worktreeRoot !== null &&
@@ -134,9 +174,9 @@ export function resolveMarkdownLinkTarget(
       kind: 'markdown',
       absolutePath: pathForClassification,
       relativePath,
-      ...range,
       line,
-      column
+      column,
+      anchor
     }
   }
 
@@ -145,16 +185,18 @@ export function resolveMarkdownLinkTarget(
       ? computeRelativePath(pathForClassification, worktreeRoot)
       : undefined
 
+  // URL keeps a bare % from hrefs like 100%.md; the OS handoff needs it as %25.
+  resolved.pathname = escapeLiteralPercent(resolved.pathname)
   // Strip line anchors before OS handoff; trailing-colon syntax requires rebuilding the file URL from its stripped path.
-  const cleanUri = line === undefined ? resolved.toString() : toFileUrl(pathForClassification)
+  const cleanUri = hashParsed || suffix ? toFileUrl(pathForClassification) : resolved.toString()
   return {
     kind: 'file',
     uri: cleanUri,
     absolutePath: pathForClassification,
     relativePath,
-    ...range,
     line,
-    column
+    column,
+    anchor
   }
 }
 

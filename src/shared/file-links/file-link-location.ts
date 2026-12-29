@@ -1,70 +1,13 @@
 import { isPositiveSafeInteger } from '../validation/positive-safe-integer'
-
-// A bare source location such as README.md:5 also matches the URL scheme grammar.
-export const BARE_FILE_LOCATION_PATTERN =
-  /^[^\s:/\\?#]+\.[\p{L}\p{N}_+-]+:\d+(?::\d+)?(?:-\d+(?::\d+)?)?$/u
-
-/** One-based exclusive column. Without a column the entire last line is included. */
-export type FileRangeEnd = { line: number; column?: number }
+import { isKnownExtensionlessFilename } from './extensionless-filenames'
 
 export type ParsedFileLinkLocation = {
-  rangeEnd?: FileRangeEnd
   pathText: string
   line: number | null
   column: number | null
 }
 
-export type LineHashLocation = { line: number; column: number | null; rangeEnd?: FileRangeEnd }
-
-export function fileRangeEnd(
-  start: LineColumnLocation,
-  line: unknown,
-  column?: unknown
-): FileRangeEnd | undefined {
-  if (!isPositiveSafeInteger(line) || !start.line || line < start.line) {
-    return
-  }
-  if (column === undefined) {
-    return { line }
-  }
-  if (isPositiveSafeInteger(column) && (line > start.line || column > (start.column ?? 1))) {
-    return { line, column }
-  }
-  return undefined
-}
-
-function rangeEndFor(start: LineColumnLocation, endLine?: string, endColumn?: string) {
-  const rangeEnd = fileRangeEnd(
-    start,
-    Number(endLine),
-    endColumn === undefined ? undefined : Number(endColumn)
-  )
-  return rangeEnd ? { rangeEnd } : {}
-}
-
-/** Parses `#L10`, `#L10C5`, `#L10-L20`, `#L10-20` and `#L10C5-L20C2`. */
-export function parseLineHashFragment(hash: string): LineHashLocation | null {
-  const trimmed = hash.startsWith('#') ? hash.slice(1) : hash
-  const match = /^L(\d+)(?:C(\d+))?(?:-L?(\d+)(?:C(\d+))?)?$/i.exec(trimmed)
-  if (!match) {
-    return null
-  }
-  const start = parseLineColumn(match[1], match[2])
-  return start.line
-    ? { line: start.line, column: start.column, ...rangeEndFor(start, match[3], match[4]) }
-    : null
-}
-
-/** Splits a trailing `#L<line>` fragment off a plain path; other `#` stay filename characters. */
-export function splitPathLineHash(
-  pathText: string
-): ({ pathText: string } & LineHashLocation) | null {
-  const hashIndex = pathText.lastIndexOf('#')
-  const location = hashIndex > 0 ? parseLineHashFragment(pathText.slice(hashIndex)) : null
-  return location ? { pathText: pathText.slice(0, hashIndex), ...location } : null
-}
-
-export type LineColumnLocation = { line: number | null; column: number | null }
+export type LineHashLocation = { line: number | null; column: number | null }
 
 function parsePosition(digits: string | undefined): number | null {
   const position = Number(digits)
@@ -75,48 +18,105 @@ function parsePosition(digits: string | undefined): number | null {
 export function parseLineColumn(
   lineDigits: string | undefined,
   columnDigits: string | undefined
-): LineColumnLocation {
+): LineHashLocation {
   const line = parsePosition(lineDigits)
   return { line, column: line === null ? null : parsePosition(columnDigits) }
 }
 
+/**
+ * Where a file link's fragment starts, or -1. Agents leave a `#` in a name as it is (`/src/C#/App.cs`),
+ * so one with more of a path after it, or nothing, counts only right after a file name.
+ */
+export function fileLinkFragmentIndex(href: string): number {
+  // The dot in a number such as `#v1.2` belongs to the fragment; `#3.7z` ends in an extension.
+  const lastPathMark = (/^.*(?:[\\/]|\D\.|\.\D|\.\d+[A-Za-z])/s.exec(href)?.[0].length ?? 0) - 1
+  let previous = 0
+  let index = href.indexOf('#')
+  while (index !== -1 && (index < lastPathMark || index === href.length - 1)) {
+    // Starts at the previous `#`, so a link full of them is still read once.
+    const name = href.slice(previous, index).replace(/^.*[\\/]|(?::\d+){1,2}$/gs, '')
+    if (/\.[A-Za-z]\w*$/.test(name) || isKnownExtensionlessFilename(name)) {
+      break
+    }
+    previous = index
+    index = href.indexOf('#', index + 1)
+  }
+  return index
+}
+
+/** Where a file link's path stops: at its query or fragment, or at the end of the href. */
+export function fileLinkPathEnd(href: string): number {
+  const suffixIndexes = [fileLinkFragmentIndex(href), href.indexOf('?')]
+  return Math.min(href.length, ...suffixIndexes.filter((index) => index !== -1))
+}
+
+const URL_SCHEME_PATTERN = /^([A-Za-z][A-Za-z0-9+.-]*):/
+
+// Why: a local path such as `docs/C#/guide.md` has a literal `#`; only a fragment after a file name stays one.
+export function encodeLocalPathHashes(href: string): string {
+  const scheme = URL_SCHEME_PATTERN.exec(href.trimStart())?.[1]?.toLowerCase()
+  if (scheme && scheme !== 'file') {
+    return href
+  }
+  const pathEnd = fileLinkPathEnd(href)
+  return `${href.slice(0, pathEnd).replaceAll('#', '%23')}${href.slice(pathEnd)}`
+}
+
+/** The text after `#` in `#L10`, `#L10C5`, or a `#L10-L20` / `#L10-20` / `#L10C5-L20C2` range; captures the first line and column. */
+export const LINE_HASH_FRAGMENT_SOURCE = String.raw`[Ll](\d+)(?:[Cc](\d+))?(?:-[Ll]?\d+(?:[Cc]\d+)?)?`
+const LINE_HASH_FRAGMENT_REGEX = new RegExp(`^#?${LINE_HASH_FRAGMENT_SOURCE}$`)
+
+/** Parses a line hash fragment, with or without its `#`, opening a range at its first line. */
+export function parseLineHashFragment(hash: string): LineHashLocation | null {
+  const match = LINE_HASH_FRAGMENT_REGEX.exec(hash)
+  if (!match) {
+    return null
+  }
+  return parseLineColumn(match[1], match[2])
+}
+
+/** The `:10`, `:10:5` or `:10-20` / `:10:5-20:2` range after a path; captures the first line and column. */
+export const LINE_SUFFIX_SOURCE = String.raw`:(\d+)(?::(\d+))?(?:-\d+(?::\d+)?)?`
+const FILE_LINK_LOCATION_REGEX = new RegExp(`^(.*?)(?:${LINE_SUFFIX_SOURCE})?$`)
+
 export function parseFileLinkLocation(value: string): ParsedFileLinkLocation | null {
-  const match = /^(.*?)(?::(\d+)(?::(\d+))?(?:-(\d+)(?::(\d+))?)?)?$/.exec(value)
+  const match = FILE_LINK_LOCATION_REGEX.exec(value)
   const pathText = match?.[1]
   if (!pathText) {
     return null
   }
   // Why: pylint prints 0-based columns (`mod.py:1:0`); a 0 position must not hide the path.
-  const { line, column } = parseLineColumn(match[2], match[3])
-  return { pathText, line, column, ...rangeEndFor({ line, column }, match[4], match[5]) }
+  return { pathText, ...parseLineColumn(match[2], match[3]) }
 }
 
-/** Parse location punctuation before decoding, so a %3A followed by digits stays in the filename. */
-export function parseFileHrefLocation(
-  rawPath: string,
-  decodedPath: string
-): ParsedFileLinkLocation {
-  const parsed = parseFileLinkLocation(rawPath)
-  const length = parsed ? rawPath.length - parsed.pathText.length : 0
-  const pathText = length ? decodedPath.slice(0, -length) : ''
-  if (!parsed || !pathText || pathText.endsWith('/') || pathText.endsWith('\\')) {
-    return { pathText: decodedPath, line: null, column: null }
+const BARE_FILE_LOCATION_PATTERN = new RegExp(
+  String.raw`^[^\s:/\\]*\.[\p{L}\p{N}_+-]+${LINE_SUFFIX_SOURCE}$`,
+  'u'
+)
+
+/** Same-folder file:line text can look like a URL scheme. */
+export function isBareFileLinkLocation(value: string): boolean {
+  if (BARE_FILE_LOCATION_PATTERN.test(value)) {
+    return true
   }
-  return { ...parsed, pathText }
+  const location = parseFileLinkLocation(value)
+  return location?.line != null && isKnownExtensionlessFilename(location.pathText)
 }
 
-/** Inverse of `parseFileLinkLocation`, including optional range endpoints. */
+/** Names the same folder explicitly (`./notes.md:12`) so URL parsers don't read `notes.md:` as a scheme. */
+export function toSameFolderFileLinkHref(href: string): string {
+  return isBareFileLinkLocation(href.replace(/[?#].*/s, '')) ? `./${href}` : href
+}
+
+/** Inverse of `parseFileLinkLocation`: `path`, `path:line`, or `path:line:column`. */
 export function formatFileLinkLocation(location: {
   pathText: string
   line: number | null
   column?: number | null
-  rangeEnd?: FileRangeEnd
 }): string {
   if (location.line === null) {
     return location.pathText
   }
   const column = location.column == null ? '' : `:${location.column}`
-  const end = location.rangeEnd
-  const suffix = end ? `-${end.line}${end.column ? `:${end.column}` : ''}` : ''
-  return `${location.pathText}:${location.line}${column}${suffix}`
+  return `${location.pathText}:${location.line}${column}`
 }
