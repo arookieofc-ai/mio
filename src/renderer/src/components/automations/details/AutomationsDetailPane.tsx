@@ -190,7 +190,7 @@ export function AutomationsDetailPane({
         onOpenRun={(run) => openAutomationRunPage(run, 'automation')}
         onShowAllRuns={showAllRuns}
         qaPanel={
-          selectedQaAuthority && !selected?.bot && selectedQaCommand?.trim() ? (
+          selectedQaAuthority && !selected?.bot ? (
             <AutomationQaPanel
               automationId={selected?.id ?? ''}
               authority={selectedQaAuthority}

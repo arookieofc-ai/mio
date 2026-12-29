@@ -57,7 +57,7 @@ export function AutomationQaPanel({
   automationId,
   authority,
   command
-}: AutomationQaPanelProps): React.JSX.Element {
+}: AutomationQaPanelProps): React.JSX.Element | null {
   const t = useTranslate()
   const [view, setView] = useState<QaView | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -175,6 +175,10 @@ export function AutomationQaPanel({
     } finally {
       setPending(false)
     }
+  }
+
+  if (!view?.rule && !command?.trim()) {
+    return null
   }
 
   return (
