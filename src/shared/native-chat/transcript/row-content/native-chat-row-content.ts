@@ -11,7 +11,12 @@ import {
   isReplacedSubagentGroupTwin,
   subagentGroupBlocks
 } from '../subagents/native-chat-subagent-summary'
-import { isSubagentGroupBlock, isTextBlock, type NativeChatBlock } from '../../native-chat-types'
+import {
+  isSubagentGroupBlock,
+  isTextBlock,
+  type NativeChatBlock,
+  type NativeChatToolCallBlock
+} from '../../native-chat-types'
 import { splitNativeChatBlocks } from '../../tools/native-chat-tool-fold'
 import { nativeChatProseToMarkdown } from './native-chat-prose'
 
@@ -26,11 +31,28 @@ function readMarkdown(this: { prose: NativeChatBlock[] }): string {
   return value
 }
 
+/** Providers can save a reply that is only line breaks; it has no words to draw. */
+export function isBlankTextBlock(block: NativeChatBlock): boolean {
+  return isTextBlock(block) && !/\S/.test(block.text)
+}
+
 function derive(blocks: readonly NativeChatBlock[]) {
+  let runningCall: NativeChatToolCallBlock | undefined
+  let hasStatelessCall = false
   const split = splitNativeChatBlocks(
-    blocks.filter(
-      (block) => !isWordlessProviderFrameBlock(block) && !isNativeChatProviderTurnStartBlock(block)
-    )
+    blocks.filter((block) => {
+      if (block.type === 'tool-call') {
+        const { state } = block
+        runningCall = state === 'running' ? block : runningCall
+        hasStatelessCall ||= state === undefined
+        return true
+      }
+      return (
+        !isBlankTextBlock(block) &&
+        !isWordlessProviderFrameBlock(block) &&
+        !isNativeChatProviderTurnStartBlock(block)
+      )
+    })
   )
   const groups = subagentGroupBlocks(split.prose)
   const tasks = backgroundTaskBlocks(split.prose)
@@ -45,9 +67,13 @@ function derive(blocks: readonly NativeChatBlock[]) {
   const content = {
     prose,
     tools: split.tools,
+    /** The newest call whose own state says it runs. */
+    runningCall,
+    /** Whether a call has no state, so runs until its result arrives. */
+    hasStatelessCall,
     subagentGroups: groups,
     backgroundTasks: tasks,
-    hasText: prose.some((block) => isTextBlock(block) && block.text.trim().length > 0),
+    hasText: prose.some(isTextBlock),
     hasImages: prose.some((block) => block.type === 'image-ref')
   }
   // One shared accessor preserves the fast row shape without building offscreen text.
@@ -59,15 +85,6 @@ function derive(blocks: readonly NativeChatBlock[]) {
   }) as typeof content & { readonly markdown: string }
 }
 
-function singleNativeChatTextBlock(blocks: readonly NativeChatBlock[]) {
-  const only = blocks.length === 1 ? blocks[0] : undefined
-  return only?.type === 'text' &&
-    !isWordlessProviderFrameBlock(only) &&
-    !isNativeChatProviderTurnStartBlock(only)
-    ? only
-    : undefined
-}
-
 export function deriveNativeChatRowContent(
   blocks: readonly NativeChatBlock[]
 ): NativeChatRowContent {
@@ -75,35 +92,15 @@ export function deriveNativeChatRowContent(
   if (cached) {
     return cached
   }
-  const only = singleNativeChatTextBlock(blocks)
-  const content: NativeChatRowContent = only
-    ? {
-        prose: [only],
-        tools: [],
-        subagentGroups: [],
-        backgroundTasks: [],
-        hasText: only.text.trim().length > 0,
-        hasImages: false,
-        markdown: only.text
-      }
-    : derive(blocks)
+  const content = derive(blocks)
   derivations.set(blocks, content)
   return content
 }
 
-export function nativeChatTextOrContent(
-  blocks: readonly NativeChatBlock[]
-): string | NativeChatRowContent {
-  return singleNativeChatTextBlock(blocks)?.text ?? deriveNativeChatRowContent(blocks)
-}
-
-export function nativeChatRowMarkdown(blocks: readonly NativeChatBlock[]): string {
-  const content = nativeChatTextOrContent(blocks)
-  return typeof content === 'string' ? content : content.markdown
-}
-
-export function nativeChatContentDraws(content: NativeChatRowContent): boolean {
-  const { hasText, hasImages, tools, subagentGroups, backgroundTasks } = content
+/** Whether the row draws anything. An empty row takes no slot in the transcript. */
+export function nativeChatRowRendersContent(blocks: readonly NativeChatBlock[]): boolean {
+  const { hasText, hasImages, tools, subagentGroups, backgroundTasks } =
+    deriveNativeChatRowContent(blocks)
   return (
     hasText ||
     hasImages ||
@@ -111,10 +108,4 @@ export function nativeChatContentDraws(content: NativeChatRowContent): boolean {
     subagentGroups.length > 0 ||
     backgroundTasks.length > 0
   )
-}
-
-/** Whether the row draws anything. An empty row takes no slot in the transcript. */
-export function nativeChatRowRendersContent(blocks: readonly NativeChatBlock[]): boolean {
-  const content = nativeChatTextOrContent(blocks)
-  return typeof content === 'string' ? content.trim().length > 0 : nativeChatContentDraws(content)
 }
