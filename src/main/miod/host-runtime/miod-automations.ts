@@ -15,6 +15,8 @@ import type { BackendServiceCleanup } from '../../backend/service-composition'
 
 type AutomationStore = Pick<Store, 'listAutomations' | 'listAutomationRuns'>
 
+const QA_SYNC_INTERVAL_MS = 60_000
+
 let runningQaService: QaService | null = null
 
 export function startMiodAutomations(
@@ -24,14 +26,38 @@ export function startMiodAutomations(
   registerCleanup: (cleanup: BackendServiceCleanup) => void
 ): void {
   const qaEffects = createRuntimeQaEffects({ runtime })
+  let qaSyncTimer: ReturnType<typeof setInterval> | undefined
+  let qaSyncInFlight = false
   const qaReady = createQaService({
     userDataPath: getAppEnvironment().getPath('userData'),
     effects: qaEffects
   }).then(async (qa) => {
     await qa.start()
     registerWaitingQaRuns(qa, qaEffects)
+    const syncWaitingRuns = async (): Promise<void> => {
+      if (qaSyncInFlight) {
+        return
+      }
+      qaSyncInFlight = true
+      try {
+        for (const run of qa.engine.store.waiting()) {
+          try {
+            await qa.engine.sync(run)
+          } catch (error) {
+            console.warn('[qa] feedback sync failed:', error)
+          }
+        }
+        await qa.engine.drain()
+      } finally {
+        qaSyncInFlight = false
+      }
+    }
+    qaSyncTimer = setInterval(() => {
+      void syncWaitingRuns()
+    }, QA_SYNC_INTERVAL_MS)
     runningQaService = qa
     runtime.setQaService(qa)
+    void syncWaitingRuns()
     return qa
   })
   void qaReady.catch((error: unknown) => {
@@ -54,6 +80,10 @@ export function startMiodAutomations(
   // Stop before final profile flush so runs cannot persist afterward.
   registerCleanup(async () => {
     service.stop()
+    if (qaSyncTimer) {
+      clearInterval(qaSyncTimer)
+      qaSyncTimer = undefined
+    }
     await qaReady.then(
       async (qa) => {
         await qa.stop()

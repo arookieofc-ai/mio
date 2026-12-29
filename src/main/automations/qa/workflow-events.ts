@@ -36,16 +36,52 @@ export class WorkflowStore {
 
   constructor(file: string) {
     this.db = new DatabaseSync(file)
+    this.ensureRuleSchema()
     this.db.exec(`
-      CREATE TABLE IF NOT EXISTS qa_rules (
-        automation TEXT, workspace TEXT, since INTEGER, rule TEXT,
-        PRIMARY KEY(automation, workspace));
       CREATE TABLE IF NOT EXISTS qa_runs (id TEXT PRIMARY KEY, revision INTEGER, data TEXT);
       CREATE TABLE IF NOT EXISTS qa_events (
         id TEXT PRIMARY KEY, runId TEXT, revision INTEGER, topic TEXT, at INTEGER, sent INTEGER DEFAULT 0);
       CREATE INDEX IF NOT EXISTS by_run ON qa_events(runId, revision);
       CREATE INDEX IF NOT EXISTS pending ON qa_events(sent) WHERE sent=0;
     `)
+  }
+
+  private ensureRuleSchema() {
+    const columns = this.db.prepare('PRAGMA table_info(qa_rules)').all() as {
+      name?: unknown
+      pk?: unknown
+    }[]
+    if (columns.length === 0) {
+      this.db.exec(`
+        CREATE TABLE qa_rules (
+          automation TEXT, workspace TEXT, since INTEGER, rule TEXT,
+          PRIMARY KEY(automation, workspace, since));
+      `)
+      return
+    }
+    const primaryKey = columns
+      .filter((column) => Number(column.pk) > 0)
+      .sort((left, right) => Number(left.pk) - Number(right.pk))
+      .map((column) => String(column.name))
+    if (primaryKey.join(',') === 'automation,workspace,since') {
+      return
+    }
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      this.db.exec(`
+        CREATE TABLE qa_rules_v2 (
+          automation TEXT, workspace TEXT, since INTEGER, rule TEXT,
+          PRIMARY KEY(automation, workspace, since));
+        INSERT INTO qa_rules_v2(automation,workspace,since,rule)
+          SELECT automation,workspace,since,rule FROM qa_rules;
+        DROP TABLE qa_rules;
+        ALTER TABLE qa_rules_v2 RENAME TO qa_rules;
+      `)
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
   }
 
   close() {
@@ -58,16 +94,25 @@ export class WorkflowStore {
     started = Number.MAX_SAFE_INTEGER
   ): QaRule | undefined {
     const row = this.db
-      .prepare('SELECT rule FROM qa_rules WHERE automation=? AND workspace=? AND since<=?')
+      .prepare(
+        'SELECT rule FROM qa_rules WHERE automation=? AND workspace=? AND since<=? ORDER BY since DESC LIMIT 1'
+      )
       .get(automation, workspace, started)
     return row && JSON.parse(String(row.rule))
   }
 
   configure(automation: string, workspace: string, rule?: QaRule) {
     if (rule) {
+      const latest = this.db
+        .prepare('SELECT MAX(since) AS since FROM qa_rules WHERE automation=? AND workspace=?')
+        .get(automation, workspace) as { since?: unknown } | undefined
+      const since = Math.max(
+        Date.now(),
+        Number.isSafeInteger(Number(latest?.since)) ? Number(latest?.since) + 1 : 0
+      )
       this.db
         .prepare('INSERT OR REPLACE INTO qa_rules VALUES (?,?,?,?)')
-        .run(automation, workspace, Date.now(), JSON.stringify(rule))
+        .run(automation, workspace, since, JSON.stringify(rule))
     } else {
       this.db
         .prepare('DELETE FROM qa_rules WHERE automation=? AND workspace=?')

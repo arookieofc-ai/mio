@@ -107,6 +107,9 @@ describe('QA service', () => {
 
     try {
       const address = await service.start()
+      if (!address) {
+        throw new Error('Webhook receiver did not start')
+      }
       const run = service.engine.start({
         id: 'run-1',
         automationId: 'automation-1',
@@ -175,6 +178,60 @@ describe('QA service', () => {
       expect(summarized?.feedback).toHaveLength(1)
       expect(summarized?.summary).toContain('请修复登录失败')
       expect(summarized?.pipeline.stages.decision).toBe('active')
+    } finally {
+      await service.stop()
+      rmSync(userDataPath, { recursive: true, force: true })
+    }
+  })
+
+  it('recovers feedback when the webhook delivery was missed', async () => {
+    const userDataPath = mkdtempSync(join(tmpdir(), 'mio-qa-service-'))
+    const integrationEffects = {
+      ...effects,
+      async submit() {
+        return { number: 2, url: 'https://github.com/arookieofc/orca/issues/2' }
+      },
+      async inspect() {
+        return {
+          ticket: { number: 2, url: 'https://github.com/arookieofc/orca/issues/2' },
+          feedback: [
+            {
+              id: 'github:comment-2',
+              author: 'reviewer',
+              body: '补充测试反馈',
+              url: 'https://github.com/arookieofc/orca/issues/2#issuecomment-2'
+            }
+          ],
+          closed: false
+        }
+      }
+    }
+    const service = await createQaService({ userDataPath, effects: integrationEffects })
+
+    try {
+      await service.start()
+      const run = service.engine.start({
+        id: 'run-sync-1',
+        automationId: 'automation-1',
+        workspaceId: 'workspace-1',
+        title: 'QA sync fallback',
+        rule: {
+          cwd: userDataPath,
+          command: 'true',
+          project: { provider: 'github', host: 'github.com', owner: 'arookieofc', repo: 'orca' },
+          ai: false
+        }
+      })
+      await service.engine.drain()
+      const waiting = service.engine.store.get(run.id)
+      expect(waiting?.pipeline.stages.waiting).toBe('active')
+
+      await service.engine.sync(waiting!)
+      await service.engine.drain()
+      const recovered = service.engine.store.get(run.id)
+      expect(recovered?.feedback).toHaveLength(1)
+      expect(recovered?.summary).toContain('补充测试反馈')
+      expect(recovered?.pipeline.stages.decision).toBe('active')
     } finally {
       await service.stop()
       rmSync(userDataPath, { recursive: true, force: true })
