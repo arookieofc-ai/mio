@@ -19,6 +19,7 @@ import {
 } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { RuntimeStatus } from '../../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { isTauriLocalRuntimeEnvironmentId } from '@/web/tauri-runtime-startup'
+import { hasRuntimeRpcErrorCode } from '#shared/remote-runtime/rpc/runtime-rpc-error-code'
 import { evaluateHostDetails, type RuntimeHostDetails } from './runtime-environment-host-details'
 
 type RuntimeEnvironmentCatalog = {
@@ -158,7 +159,11 @@ export function useRuntimeEnvironmentCatalog(): RuntimeEnvironmentCatalog {
                     runtimeStatus: null,
                     remoteControl: remoteControl ?? null,
                     compatibility: null,
-                    error: error instanceof Error ? error.message : String(error)
+                    error: hasRuntimeRpcErrorCode(error, 'runtime_manually_disconnected')
+                      ? null
+                      : error instanceof Error
+                        ? error.message
+                        : String(error)
                   }
                 }))
               }
