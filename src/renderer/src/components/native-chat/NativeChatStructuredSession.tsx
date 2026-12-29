@@ -82,7 +82,6 @@ import {
   NativeChatWorkerApprovalTimeline,
   nativeChatWorkerApprovalParty
 } from './worker-approvals/NativeChatWorkerApprovals'
-
 export function NativeChatStructuredSession(input: Omit<NativeChatStructuredViewProps, 'mode'>) {
   const hostExecution = useStructuredAgentSessionHostExecution(input.sessionId, input.target)
   const props = nativeChatActiveSessionProps(input, hostExecution.agent)
@@ -215,9 +214,8 @@ export function NativeChatStructuredSession(input: Omit<NativeChatStructuredView
     focusComposer,
     transport
   })
-
   const bot = useNativeChatBotHome(session, controller, transport, ownerWorktreeId, hostExecution)
-
+  const { editNewestQueued } = submits.queuedMessages
   const { setup, notices } = useNativeChatStructuredPaneNotices({
     props,
     ownerWorktreeId,
@@ -387,6 +385,7 @@ export function NativeChatStructuredSession(input: Omit<NativeChatStructuredView
                     steerHead={
                       bot.stopControls.stopping ? undefined : submits.queuedMessages.steerHead
                     }
+                    editNewestQueued={bot.stopControls.stopping ? undefined : editNewestQueued}
                     structuredTransport={transport}
                     notices={notices}
                     recallSource={{ messages: session.messages, withoutImageMarkers: true }}

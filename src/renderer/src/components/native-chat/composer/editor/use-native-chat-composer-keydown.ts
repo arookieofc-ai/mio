@@ -49,6 +49,8 @@ export type UseNativeChatComposerKeyDownArgs = {
   send: (intent?: NativeChatComposerSendIntent) => void
   /** Cmd/Ctrl+Shift+Enter steers the head queued card, whatever the composer holds. */
   steerHead?: (() => boolean) | undefined
+  /** Up in an empty composer opens the newest queued card's editor. */
+  editNewestQueued?: (() => boolean) | undefined
   /** The alternate chord on an empty composer sends the head card now: in either follow-up mode, or when no turn runs (a stopped, paused queue). */
   chordSteersHead?: boolean
   alternateSend?: NativeChatFollowUpBehavior | undefined
@@ -75,6 +77,7 @@ export function useNativeChatComposerKeyDown({
   interrupt,
   send,
   steerHead,
+  editNewestQueued,
   chordSteersHead = false,
   alternateSend,
   chordHold,
@@ -215,7 +218,14 @@ export function useNativeChatComposerKeyDown({
       // A modified arrow selects or jumps; attachments make the composer non-empty.
       const plain = !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey
       const recall = recallRef.current
-      if (!arrow || !plain || hasAttachments || !recall) {
+      if (!arrow || !plain || hasAttachments) {
+        return
+      }
+      if (event.key === 'ArrowUp' && draft === '' && editNewestQueued?.()) {
+        event.preventDefault()
+        return
+      }
+      if (!recall) {
         return
       }
       const recalling = isNativeChatRecallActive(recall.position, draft)
@@ -257,6 +267,7 @@ export function useNativeChatComposerKeyDown({
       send,
       sendShortcut,
       steerHead,
+      editNewestQueued,
       chordSteersHead,
       alternateSend,
       chordHold,
