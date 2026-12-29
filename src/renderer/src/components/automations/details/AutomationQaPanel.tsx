@@ -85,20 +85,34 @@ export function AutomationQaPanel({
     [authority, automationId]
   )
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<QaView | null> => {
     try {
       setError(null)
-      await request({ type: 'read' }, true)
+      return await request({ type: 'read' }, true)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught))
+      return null
     }
   }, [request])
 
   useEffect(() => {
-    void refresh()
-    const timer = setInterval(() => void refresh(), 30_000)
-    return () => clearInterval(timer)
-  }, [refresh])
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const poll = async (): Promise<void> => {
+      const result = await refresh()
+      if (cancelled || (!command?.trim() && !result?.rule)) {
+        return
+      }
+      timer = setTimeout(() => void poll(), 30_000)
+    }
+    void poll()
+    return () => {
+      cancelled = true
+      if (timer) {
+        clearTimeout(timer)
+      }
+    }
+  }, [command, refresh])
 
   const run = view?.run
   const decisionOpen = run?.pipeline.stages.decision === 'active'
