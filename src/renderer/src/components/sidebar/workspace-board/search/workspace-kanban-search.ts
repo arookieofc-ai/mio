@@ -1,13 +1,10 @@
 import { isWorktreePaletteQueryTooLarge } from '../../../../../../shared/palette-match/worktree-palette-query-bounds'
-import { searchWorktreeDocuments } from '@/lib/workspace/search/worktrees/worktree-palette-search'
+import { searchWorktreeDocumentIds } from '@/lib/workspace/search/worktrees/worktree-palette-search'
 import { buildWorktreePaletteDocuments } from '@/lib/workspace/search/worktrees/worktree-palette-document'
 import type { PaletteDocument } from '../../../../../../shared/palette-match/palette-document'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { WorkspaceStatus, Worktree } from '../../../../../../shared/worktree/types'
-import {
-  composeWorktreeHostIdentity,
-  getWorktreeHostIdentity
-} from '../../../../../../shared/worktree/host-qualified-identity'
+import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 
 export type WorkspaceKanbanLaneView = {
   items: readonly Worktree[]
@@ -41,22 +38,15 @@ export function matchWorkspaceBoardWorktrees(args: {
     return null
   }
 
-  const matched = new Set<string>()
   const documents =
     args.documents ??
     buildWorkspaceBoardPaletteDocuments({ worktrees: args.worktrees, repoMap: args.repoMap })
-  for (const result of searchWorktreeDocuments({
+  return searchWorktreeDocumentIds({
     worktrees: args.worktrees,
     query: args.query,
     documents,
     repoMap: args.repoMap
-  })) {
-    if (result.matchedFields.length) {
-      // Qualify matches by host so same-ID cards remain independently searchable.
-      matched.add(composeWorktreeHostIdentity(result.worktreeHostId, result.worktreeId))
-    }
-  }
-  return matched
+  })
 }
 
 export function buildWorkspaceKanbanLaneViews(args: {

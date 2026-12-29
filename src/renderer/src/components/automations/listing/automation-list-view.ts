@@ -21,6 +21,17 @@ export type AutomationListSort = {
   direction: AutomationListSortDirection
 }
 
+const automationNameCollators = new Map<string, Intl.Collator>()
+
+function getAutomationNameCollator(locale: string): Intl.Collator {
+  let collator = automationNameCollators.get(locale)
+  if (!collator) {
+    collator = new Intl.Collator(locale, { sensitivity: 'base' })
+    automationNameCollators.set(locale, collator)
+  }
+  return collator
+}
+
 /** Flatten local/external rows for one sort; preserve authority-qualified row keys because bare IDs collide and determine the tie-break order. */
 export type AutomationListViewItem =
   | {
@@ -251,8 +262,7 @@ export function sortAutomationListViewItems(
     return [...items]
   }
   const next = [...items]
-  const compareNames =
-    sort.field === 'name' ? new Intl.Collator(locale, { sensitivity: 'base' }).compare : null
+  const compareNames = sort.field === 'name' ? getAutomationNameCollator(locale).compare : null
   next.sort((left, right) => {
     const compared = compareNames
       ? compareNames(left.name, right.name)

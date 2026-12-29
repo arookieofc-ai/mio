@@ -267,3 +267,50 @@ export function searchWorktreeDocuments(args: WorktreePaletteSearchArgs): Palett
   }
   return results
 }
+
+/** Matches prepared documents when callers only need the host-qualified worktree identities. */
+export function searchWorktreeDocumentIds(args: WorktreePaletteSearchArgs): Set<string> {
+  const matched = new Set<string>()
+  const prepared = preparePaletteQuery(args.query)
+  if (prepared.state === 'invalid') {
+    return matched
+  }
+  if (prepared.state === 'empty') {
+    for (const worktree of args.worktrees) {
+      matched.add(getPaletteWorktreeIdentity(worktree))
+    }
+    return matched
+  }
+
+  const taskSourceUrl = parseCmdJTaskSourceUrl(args.query.trim())
+  for (const worktree of args.worktrees) {
+    const worktreeIdentity = getPaletteWorktreeIdentity(worktree)
+    if (taskSourceUrl) {
+      const match = matchWorktreePaletteTaskUrl({
+        worktree,
+        intent: taskSourceUrl,
+        repo: resolvePaletteRepoForWorktree(worktree, args.repoMap, args.repoMapByHostIdentity),
+        review: args.checksReviewByWorktree?.get(worktree)
+      })
+      if (match) {
+        matched.add(worktreeIdentity)
+      }
+      continue
+    }
+
+    const document = args.documents.get(worktreeIdentity)
+    if (!document) {
+      continue
+    }
+    const match = matchPaletteDocument({
+      document,
+      tokens: prepared.tokens,
+      normalizedQuery: prepared.normalized,
+      tokenCountBeforeDeduplication: prepared.tokenCountBeforeDeduplication
+    })
+    if (match) {
+      matched.add(worktreeIdentity)
+    }
+  }
+  return matched
+}

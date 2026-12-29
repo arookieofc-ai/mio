@@ -23,10 +23,8 @@ export class RelayFrameBuffer {
   }
 
   drain(): Buffer {
-    const out =
-      this.chunks.length - this.head === 1
-        ? this.chunks[this.head]!
-        : Buffer.concat(this.chunks.slice(this.head) as Buffer[], this.bytes)
+    const chunkCount = this.chunks.length - this.head
+    const out = chunkCount === 1 ? this.chunks[this.head]! : this.concatActiveChunks(this.bytes)
     this.clear()
     return out
   }
@@ -49,6 +47,12 @@ export class RelayFrameBuffer {
   }
 
   take(count: number): Buffer {
+    if (count > 0 && count === this.bytes) {
+      const chunkCount = this.chunks.length - this.head
+      const out = chunkCount === 1 ? this.chunks[this.head]! : this.concatActiveChunks(count)
+      this.clear()
+      return out
+    }
     const first = this.chunks[this.head]!
     if (first.length === count) {
       this.removeHead()
@@ -75,6 +79,12 @@ export class RelayFrameBuffer {
     }
     this.bytes -= count
     return out
+  }
+
+  private concatActiveChunks(totalBytes: number): Buffer {
+    const activeChunks = this.head === 0 ? this.chunks : this.chunks.slice(this.head)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: entries before head are consumed and active entries are always Buffers.
+    return Buffer.concat(activeChunks as Buffer[], totalBytes)
   }
 
   private removeHead(): void {
