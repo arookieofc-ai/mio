@@ -102,7 +102,7 @@ vi.mock('../media-picking/native-media-device', () => ({
   discardUnreturnedMediaFile: (file: { delete: () => void }) => file.delete()
 }))
 
-vi.mock('../../../modules/orca-mobile-web-shell/src/index', () => ({
+vi.mock('../../../modules/mio-mobile-web-shell/src/index', () => ({
   saveImageToPhotos: async (uri: string, mime: string) => {
     phone.published.push([uri, mime])
     phone.onPublishing?.()
@@ -207,7 +207,7 @@ describe('one video save at a time', () => {
     // The shared copy is reused, so staging is a local copy that cancelling cannot stop.
     const saving = saver.serve(open('a.mp4'))
     const settled = expect(saving).rejects.toThrow('cancelled')
-    await vi.waitFor(() => expect(phone.folders).toContain('orca-video-save'))
+    await vi.waitFor(() => expect(phone.folders).toContain('mio-video-save'))
     await saver.serve({ action: 'cancel' })
     saver.dispose()
 

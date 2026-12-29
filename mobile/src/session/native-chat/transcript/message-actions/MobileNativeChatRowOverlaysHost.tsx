@@ -46,7 +46,7 @@ import { MobileNativeChatRewindDialog } from './MobileNativeChatRewindDialog'
 export function MobileNativeChatRowOverlaysHost({
   conversation,
   imageSource,
-  onOpenUrlInOrca,
+  onOpenUrlInMio,
   linkOpenMode,
   rewind,
   rewindUnavailable = null,
@@ -56,7 +56,7 @@ export function MobileNativeChatRowOverlaysHost({
   conversation: MobileNativeChatConversation
   imageSource?: MobileNativeChatImageSource
   /** Absent where the host can't open a browser tab for this chat. */
-  onOpenUrlInOrca?: (url: string) => void
+  onOpenUrlInMio?: (url: string) => void
   linkOpenMode: MobileLinkOpenMode
   /** The chat's "Rewind to here"; absent where it can't rewind. */
   rewind?: AgentSessionRewindSurface
@@ -89,13 +89,13 @@ export function MobileNativeChatRowOverlaysHost({
   // Absent until a shown composer slot reports in, so no view state can quote into a hidden draft.
   const [composerPresent, setComposerPresent] = useState(false)
   // Why a ref: every markdown block reads openLink, so a reconnect must not change its identity.
-  const linkRouteRef = useRef({ linkOpenMode, onOpenUrlInOrca })
+  const linkRouteRef = useRef({ linkOpenMode, onOpenUrlInMio })
   useLayoutEffect(() => {
-    linkRouteRef.current = { linkOpenMode, onOpenUrlInOrca }
-  }, [linkOpenMode, onOpenUrlInOrca])
+    linkRouteRef.current = { linkOpenMode, onOpenUrlInMio }
+  }, [linkOpenMode, onOpenUrlInMio])
   const routeLink = useCallback((url: string, ask: (url: string) => void) => {
     const route = linkRouteRef.current
-    openMobileWebLink(url, route.linkOpenMode, route.onOpenUrlInOrca, ask)
+    openMobileWebLink(url, route.linkOpenMode, route.onOpenUrlInMio, ask)
   }, [])
   const overlays = useMemo(
     () => ({
@@ -115,10 +115,10 @@ export function MobileNativeChatRowOverlaysHost({
       openRewind,
       imageSource,
       routeLink,
-      openLinkInOrca: onOpenUrlInOrca,
+      openLinkInMio: onOpenUrlInMio,
       reportComposerPresent: setComposerPresent
     }),
-    [setShown, openRewind, imageSource, images, routeLink, onOpenUrlInOrca]
+    [setShown, openRewind, imageSource, images, routeLink, onOpenUrlInMio]
   )
   const openLink = useCallback(
     (url: string) => routeLink(url, (link) => setShown({ link })),
@@ -143,9 +143,9 @@ export function MobileNativeChatRowOverlaysHost({
         onClose={close}
       />
     ) : shown?.link ? (
-      <MobileLinkActionSheet url={shown.link} onClose={close} openInOrca={onOpenUrlInOrca} />
+      <MobileLinkActionSheet url={shown.link} onClose={close} openInMio={onOpenUrlInMio} />
     ) : null
-  }, [shown, setShown, images, onOpenUrlInOrca, unavailableLine, editDraft, composerPresent])
+  }, [shown, setShown, images, onOpenUrlInMio, unavailableLine, editDraft, composerPresent])
   return (
     <MobileNativeChatRowOverlaysContext.Provider value={overlays}>
       <MarkdownLinkHandlerContext.Provider value={openLink}>
