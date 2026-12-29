@@ -72,6 +72,8 @@ export type TerminalMcpDelivery =
       env?: Record<string, string>
       /** The CLI reads the token from `MIO_MCP_TOKEN` in its env. */
       tokenInEnv: boolean
+      /** Server names this adapter could not pass; the session starts without them. */
+      skipped?: string[]
       /** Why some of its servers didn't make it, for every launch of this CLI (too old for them). */
       problem?: string
     }

@@ -26,6 +26,7 @@ import {
 } from './terminal-mcp-delivery'
 import { WSL_INTEROP_ENV } from './terminal-mcp-wsl-servers'
 import { claude, claudeAgentTeams } from './terminal-mcp-claude-adapters'
+import { muse } from './terminal-mcp-muse-adapter'
 import { pi } from './terminal-mcp-pi-adapter'
 
 export type {
@@ -252,7 +253,8 @@ const ADAPTERS: Partial<Record<TuiAgent, TerminalMcpAdapter>> = {
   copilot,
   amp,
   opencode,
-  pi
+  pi,
+  muse
 }
 
 /** The adapter for a launched agent; null for one whose terminal takes no servers from Mio here. */

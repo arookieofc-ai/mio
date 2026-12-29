@@ -14,6 +14,7 @@ import type { McpHostListRead } from '../mcp-host-list-launch'
 import { mcpHostListFolder } from '../mcp-host-list-folder'
 import { agentOwnMcpServerNames } from '../agent-own-mcp-server-names'
 import { codexArgsMcpServerNames } from '../../codex/structured/launch/codex-structured-launch-args'
+import { museArgsMcpServerNames } from './terminal-mcp-muse-adapter'
 import { tokenizeStartupCommand } from '../../../shared/agent-launch/startup/tui-agent-startup-shell'
 import { isMcpServersFeatureEnabled } from '../mcp-servers-feature'
 import { SessionMcpTools, withSessionMcpToolsEnv } from '../session-mcp-tools'
@@ -206,12 +207,19 @@ export async function withTerminalMcpServers(
     ...input.env,
     ...(input.codexHome ? { CODEX_HOME: input.codexHome } : {})
   }
-  // Codex also takes servers from `-c mcp_servers.*` on the user's own command line.
+  // Codex and Muse also take servers from `-c mcp_servers.*` on the user's own command line.
   const parsed =
-    adapter.agent === 'codex' ? tokenizeStartupCommand(input.command!, input.shell) : null
+    adapter.agent === 'codex' || adapter.agent === 'muse'
+      ? tokenizeStartupCommand(input.command!, input.shell)
+      : null
+  const inlineNames = parsed?.ok
+    ? adapter.agent === 'codex'
+      ? codexArgsMcpServerNames(parsed.tokens)
+      : museArgsMcpServerNames(parsed.tokens)
+    : []
   const { tools, skipped } = offered.tools.beside([
     ...(input.cwd && !wsl ? await agentOwnMcpServerNames(adapter.agent, ownEnv, input.cwd) : []),
-    ...(parsed?.ok ? codexArgsMcpServerNames(parsed.tokens) : [])
+    ...inlineNames
   ])
   if (skipped.length > 0) {
     console.warn(
@@ -252,6 +260,11 @@ export async function withTerminalMcpServers(
       reason: `its launch config couldn’t be prepared (${String(error)})`,
       agentWide: false
     }))
+  if (delivery.delivered && delivery.skipped && delivery.skipped.length > 0) {
+    console.warn(
+      `[mcp-servers] ${delivery.skipped.join(', ')} can’t be passed to ${adapter.agent} in this terminal; its session starts without them`
+    )
+  }
   noteTerminalMcpDelivery(
     adapter.agent,
     delivery.delivered
