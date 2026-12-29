@@ -12,6 +12,7 @@ export const FRAME_DECODER_MAX_FRAMES_PER_TURN = 64
 export const FRAME_DECODER_MAX_BYTES_PER_TURN = MAX_MESSAGE_SIZE + HEADER_LENGTH
 export const FRAME_DECODER_MAX_TURN_MS = 4,
   FRAME_DECODER_MAX_RETAINED_BYTES = MAX_MESSAGE_SIZE + HEADER_LENGTH + 1024 * 1024
+const EMPTY_PAYLOAD = Buffer.alloc(0)
 
 export function encodeFrame(
   type: number,
@@ -149,17 +150,21 @@ export class FrameDecoder {
         if (frames > 0 && bytes + totalLength > this.maxBytesPerTurn) {
           break
         }
-        const framed = this.buffer.take(totalLength)
+        const type = header[0]
+        const id = header.readUInt32BE(1)
+        const ack = header.readUInt32BE(5)
+        this.buffer.discard(HEADER_LENGTH)
+        const payload = length === 0 ? EMPTY_PAYLOAD : this.buffer.take(length)
         frames += 1
         bytes += totalLength
         // Socket data callbacks must contain owner exceptions like continuation turns do: close the bad connection, never crash
         // the process and every other connection it serves.
         try {
           this.onFrame({
-            type: framed[0],
-            id: framed.readUInt32BE(1),
-            ack: framed.readUInt32BE(5),
-            payload: framed.subarray(HEADER_LENGTH, totalLength)
+            type,
+            id,
+            ack,
+            payload
           })
         } catch (error) {
           // reset() bumps the generation, which ends this turn and drops the residue.
