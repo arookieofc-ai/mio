@@ -48,6 +48,7 @@ import type { SidebarSectionsIntro } from './sidebar-sections-intro'
 import type { UncHostGlobalSettings } from '../file-access/unc-host'
 import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
 import type { AgentHookConsentGlobalSettings } from '../agent-hook-listener/configuration/agent-hook-consent'
+import type { AgentResourceLimitSettings } from '../agent-launch/agent-resource-limits'
 
 type DesktopWindowSettings = {
   /** Windows-only: close (X) hides to tray instead of quitting; the tray icon is always present regardless. */
@@ -60,6 +61,7 @@ type DesktopWindowSettings = {
 
 /** Settings groups owned by their feature modules and composed into GlobalSettings. */
 export type GlobalSettingsBase = AntigravityChatAuthSettings &
+  AgentResourceLimitSettings &
   UpdateGlobalSettings &
   UncHostGlobalSettings &
   EmulatorOpeningSettings &
