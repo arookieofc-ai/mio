@@ -16,6 +16,13 @@ import {
   type AutomationListResult
 } from '../../../../shared/automations/ownership/automation-list-scope'
 import type { AutomationService } from '../../../automations/automation-service'
+import type { QaService } from '../../../automations/qa/qa-service'
+import type {
+  QaAction,
+  QaRequest,
+  QaRule,
+  QaView
+} from '../../../../shared/automations/qa-workflow'
 import type { RuntimeAutomationBatchUpdate } from '../../integrations/automations/runtime-automation-batch-update'
 import type { AutomationBatchUpdateResult } from '../../../persistence/scheduling-automations/automation-definition-update'
 import { MioRuntimeWithCrewOperations } from './crew-operations'
@@ -193,6 +200,32 @@ export abstract class MioRuntimeWithAutomationApiOperations extends MioRuntimeWi
 
   setAutomationService(service: AutomationService): void {
     this.automation.setService(service)
+  }
+
+  setQaService(service: QaService | null): void {
+    this.automation.qa.setService(service)
+  }
+
+  configureAutomationQa(automationId: string, workspaceId: string, rule?: QaRule): void {
+    this.automation.qa.configure(automationId, workspaceId, rule)
+  }
+
+  readAutomationQa(automationId: string, workspaceId: string): QaView {
+    return this.automation.qa.read(automationId, workspaceId)
+  }
+
+  actAutomationQa(
+    automationId: string,
+    workspaceId: string,
+    runId: string,
+    revision: number,
+    action: QaAction
+  ): Promise<QaView> {
+    return this.automation.qa.act(automationId, workspaceId, runId, revision, action)
+  }
+
+  qa(request: QaRequest): Promise<QaView | null> {
+    return this.automation.qa.request(request)
   }
 
   releaseFinishedAutomationRunTerminals(): Promise<number> {
