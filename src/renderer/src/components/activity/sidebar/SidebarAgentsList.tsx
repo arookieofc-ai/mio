@@ -326,7 +326,7 @@ function SidebarAgentsListBody({
         onMarkThreadsUnread={markThreadsUnread}
         canJumpToWorkspace={canJumpToWorkspace}
         allowMarkUnreadWhenSelected
-        showJumpAction={false}
+        showJumpAction={projectSessions}
         showFilterControls={false}
         showOptionsMenu={false}
         showInlineActions={false}

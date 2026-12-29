@@ -14,7 +14,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { useSidebarActivityState } from './SidebarSessionViews'
 import SidebarHeader from './chrome/SidebarHeader'
 import { WorkspaceListResizeHandle } from './chrome/WorkspaceListResizeHandle'
-import { useSidebarPanelResize } from './chrome/use-sidebar-panel-resize'
+import { useWorkspaceSidebarResize } from './chrome/use-workspace-sidebar-resize'
 import { SidebarWorkspaceDialogs } from './SidebarWorkspaceDialogs'
 import SidebarNav from './chrome/SidebarNav'
 import { SidebarWorkflowPanel } from './chrome/SidebarWorkflowPanel'
@@ -150,11 +150,7 @@ function Sidebar({
     }
   }, [agentDashboardDrawerOpen, setAgentDashboardDrawerOpen, showAgentDashboard])
 
-  const { containerRef, onResizeStart, isResizing } = useSidebarPanelResize({
-    sidebarOpen,
-    chatPanelSelected: false,
-    side
-  })
+  const { containerRef, onResizeStart, isResizing } = useWorkspaceSidebarResize(sidebarOpen)
 
   const drawerCoversSeam =
     workspaceBoardRenderedOpen || (showAgentDashboard && agentDashboardDrawerOpen)
@@ -264,7 +260,7 @@ function Sidebar({
           data-workspace-panel-side={sidebarOpen ? side : undefined}
           id={WORKSPACE_LIST_REGION_ID}
           className={cn(
-            'relative min-h-0 flex-shrink-0 bg-worktree-sidebar flex flex-col overflow-hidden',
+            'relative min-h-0 flex-shrink-0 grow bg-worktree-sidebar flex flex-col overflow-hidden',
             sidebarOpen &&
               (side === 'left'
                 ? 'border-r border-worktree-sidebar-border'

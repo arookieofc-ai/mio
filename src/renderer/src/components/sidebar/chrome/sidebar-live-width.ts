@@ -26,6 +26,14 @@ export function setSidebarLiveWidth(width: number): void {
   }
 }
 
+export function observeSidebarLiveWidth(shell: HTMLElement): () => void {
+  const observer = new ResizeObserver(([entry]) =>
+    setSidebarLiveWidth(entry.borderBoxSize[0].inlineSize)
+  )
+  observer.observe(shell, { box: 'border-box' })
+  return () => observer.disconnect()
+}
+
 // Ref callback: applies the current width on mount so a drawer opened mid-drag starts at the sidebar edge.
 export function trackSidebarLiveWidth(element: HTMLElement | null): (() => void) | undefined {
   if (!element) {
