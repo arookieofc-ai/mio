@@ -1,4 +1,6 @@
+import { createHmac } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -22,6 +24,38 @@ const effects = {
   async summarize() {
     return ''
   }
+}
+
+async function postWebhook(baseUrl: string, path: string, body: string, event: string) {
+  return new Promise<{ status: number; body: string }>((resolve, reject) => {
+    const req = request(
+      `${baseUrl}${path}`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'content-length': String(Buffer.byteLength(body)),
+          'x-github-event': event,
+          'x-github-delivery': `${event}-delivery`,
+          'x-hub-signature-256': `sha256=${createHmac('sha256', 'app-secret')
+            .update(body)
+            .digest('hex')}`
+        }
+      },
+      (response) => {
+        const chunks: Buffer[] = []
+        response.on('data', (chunk) => chunks.push(Buffer.from(chunk)))
+        response.once('end', () =>
+          resolve({
+            status: response.statusCode ?? 0,
+            body: Buffer.concat(chunks).toString('utf8')
+          })
+        )
+      }
+    )
+    req.once('error', reject)
+    req.end(body)
+  })
 }
 
 describe('QA service', () => {
@@ -49,6 +83,98 @@ describe('QA service', () => {
     try {
       expect(service.receiver).not.toBeNull()
       await expect(service.start()).resolves.toMatchObject({ host: '127.0.0.1' })
+    } finally {
+      await service.stop()
+      rmSync(userDataPath, { recursive: true, force: true })
+    }
+  })
+
+  it('passes an App comment through the receiver and QaEngine', async () => {
+    const userDataPath = mkdtempSync(join(tmpdir(), 'mio-qa-service-'))
+    const integrationEffects = {
+      ...effects,
+      async submit() {
+        return { number: 1, url: 'https://github.com/arookieofc/orca/issues/1' }
+      }
+    }
+    const service = await createQaService({
+      userDataPath,
+      effects: integrationEffects,
+      webhookSecret: 'app-secret',
+      appWebhookSecret: 'app-secret'
+    })
+    const marker = '<!-- orca-qa:run-1:abcdef1 -->'
+
+    try {
+      const address = await service.start()
+      const run = service.engine.start({
+        id: 'run-1',
+        automationId: 'automation-1',
+        workspaceId: 'workspace-1',
+        title: 'QA integration',
+        rule: {
+          cwd: userDataPath,
+          command: 'true',
+          project: { provider: 'github', host: 'github.com', owner: 'arookieofc', repo: 'orca' },
+          ai: false
+        }
+      })
+      await service.engine.drain()
+      const submitted = service.engine.store.get(run.id)
+      expect(submitted?.ticket?.number).toBe(1)
+      service.registerRun({
+        runId: run.id,
+        owner: 'arookieofc',
+        repo: 'orca',
+        issueNumber: 1,
+        marker
+      })
+      const installation = JSON.stringify({
+        action: 'created',
+        installation: {
+          id: 42,
+          account: { login: 'arookieofc', type: 'User' },
+          repository_selection: 'selected',
+          repositories: [{ full_name: 'arookieofc/orca' }]
+        }
+      })
+      await expect(
+        postWebhook(
+          `http://${address.host}:${address.port}`,
+          '/github/app/webhook',
+          installation,
+          'installation'
+        )
+      ).resolves.toMatchObject({
+        status: 202
+      })
+
+      const comment = JSON.stringify({
+        action: 'created',
+        installation: { id: 42 },
+        repository: { full_name: 'arookieofc/orca' },
+        issue: { number: 1, body: marker },
+        comment: {
+          body: '请修复登录失败',
+          html_url: 'https://github.com/arookieofc/orca/issues/1#issuecomment-1'
+        },
+        sender: { login: 'reviewer', type: 'User' }
+      })
+      await expect(
+        postWebhook(
+          `http://${address.host}:${address.port}`,
+          '/github/app/webhook',
+          comment,
+          'issue_comment'
+        )
+      ).resolves.toMatchObject({
+        status: 202,
+        body: expect.stringContaining('accepted')
+      })
+      const summarized = service.engine.store.get(run.id)
+      expect(summarized?.feedback).toHaveLength(1)
+      expect(summarized?.summary).toContain('请修复登录失败')
+      expect(summarized?.pipeline.stages.decision).toBe('active')
     } finally {
       await service.stop()
       rmSync(userDataPath, { recursive: true, force: true })
