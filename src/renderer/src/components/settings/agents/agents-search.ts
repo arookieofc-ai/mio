@@ -159,6 +159,24 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
+    targetSectionId: 'agent-resource-limits',
+    title: translate('settings.agents.resourceLimitsSearchTitle', 'Agent resource limits'),
+    description: translate(
+      'settings.agents.resourceLimitsDescription',
+      'Set the host-wide CPU and memory budgets for newly launched agents on Windows and Linux.'
+    ),
+    keywords: [
+      ...translateSearchKeyword(
+        'settings.agents.resourceLimitsSearchTitle',
+        'Agent resource limits'
+      ),
+      ...translateSearchKeyword('settings.agents.cpuLimitLabel', 'CPU limit'),
+      ...translateSearchKeyword('settings.agents.memoryLimitSearchKeyword', 'memory limit'),
+      ...translateSearchKeyword('settings.agents.resourceLimitsSearchWindows', 'windows'),
+      ...translateSearchKeyword('settings.agents.resourceLimitsSearchLinux', 'linux')
+    ]
+  },
+  {
     targetSectionId: AGENT_DEFAULT_SURFACE_SECTION_ID,
     title: translate('settings.agents.defaultSurfaceTitle', 'Open agents as'),
     description: translate(
