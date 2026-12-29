@@ -254,6 +254,7 @@ final class MobileWebShellDocument: NSObject, WKNavigationDelegate, WKUIDelegate
     webView.backgroundColor = .clear
     webView.scrollView.backgroundColor = .clear
     webView.scrollView.contentInsetAdjustmentBehavior = .never
+    webView.scrollView.scrollsToTop = false
     hideKeyboardAccessoryBar(of: webView)
     ignoreKeyboardNotifications(in: webView)
     for name in [
@@ -428,6 +429,11 @@ final class MobileWebShellDocument: NSObject, WKNavigationDelegate, WKUIDelegate
         promise.reject(MobileWebShellBridgeDeliveryFailedException(error.localizedDescription))
       }
     }
+  }
+
+  /// Sends the native status-bar tap into the active page.
+  func statusBarTapped() {
+    webView.evaluateJavaScript("if(typeof globalThis.__mioStatusBarTap==='function'){globalThis.__mioStatusBarTap()}")
   }
 
   /// A frame from the shell itself, to the frame that spoke; nothing waits on its delivery.

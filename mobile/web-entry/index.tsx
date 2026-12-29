@@ -51,6 +51,7 @@ import { publishHapticsNotifier } from '../src/platform/haptics/haptics.web'
 import { startBlurringOnKeyboardClose } from '../src/platform/keyboard/keyboard-close-blur.web'
 import { publishShellKeyboardSource } from '../src/platform/keyboard/keyboard-occlusion.web'
 import { startKeepingArrowKeysInTextFields } from '../src/platform/keyboard/text-field-arrow-keys.web'
+import { startAnsweringStatusBarTaps } from '../src/platform/status-bar/status-bar-tap.web'
 // Select the page-client provider explicitly; the builder aliases extensionless screen imports to this same web module.
 import { RpcClientProvider } from '../src/transport/connection/client-context.web'
 import { MioQueryProvider } from '../src/query/mio-query-provider.web'
@@ -207,6 +208,7 @@ bootstrapShellPage({
     })
     startBlurringOnKeyboardClose()
     startKeepingArrowKeysInTextFields()
+    startAnsweringStatusBarTaps()
     // Without a host in init, leave every storage key unwritable for older shells.
     publishPageStorage(
       session.storage,

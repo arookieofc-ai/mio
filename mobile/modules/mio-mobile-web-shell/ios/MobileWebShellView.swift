@@ -11,6 +11,7 @@ final class MioMobileWebShellView: ExpoView, MobileWebShellDocumentSink,
 
   // The page's own Back: the stack's swipe is off while the page claims Back, and a strip overlay would eat taps.
   private let backEdgePan = UIPanGestureRecognizer()
+  private let statusBarTap = MobileWebShellStatusBarTap()
   /// Taken on the first prop commit, not in init: the session id says whether a spare was booted for it.
   private var document: MobileWebShellDocument?
   private var generationDirectory = ""
@@ -22,12 +23,19 @@ final class MioMobileWebShellView: ExpoView, MobileWebShellDocumentSink,
     document?.loadWhenIsolated()
   }
 
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    statusBarTap.layout(bounds: bounds)
+  }
+
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     backEdgePan.isEnabled = false
     backEdgePan.addTarget(self, action: #selector(handleBackEdgePan(_:)))
     backEdgePan.delegate = self
     addGestureRecognizer(backEdgePan)
+    statusBarTap.onTap = { [weak self] in self?.document?.statusBarTapped() }
+    statusBarTap.install(in: self)
   }
 
   private func hostDocument() -> MobileWebShellDocument {
