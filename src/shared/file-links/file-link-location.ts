@@ -76,8 +76,13 @@ export function parseLineHashFragment(hash: string): LineHashLocation | null {
 }
 
 /** The `:10`, `:10:5` or `:10-20` / `:10:5-20:2` range after a path; captures the first line and column. */
+// The offset in a timestamp filename like 2026-12-28T10:30:00-0500 or 2026-12-28T10:30:00.123-05:00 is part of the name.
+const TIMESTAMP = String.raw`\d{4}-\d\d-\d\d(?:[Tt_ ]|%20)\d\d:\d\d(?::\d\d(?:\.\d+)?)?[+-]\d\d:?\d\d`
 export const LINE_SUFFIX_SOURCE = String.raw`:(\d+)(?::(\d+))?(?:-\d+(?::\d+)?)?`
-const FILE_LINK_LOCATION_REGEX = new RegExp(`^(.*?)(?:${LINE_SUFFIX_SOURCE})?$`)
+const FILE_LINK_LOCATION_REGEX = new RegExp(
+  `^(.*?(?:${TIMESTAMP})?)(?:${LINE_SUFFIX_SOURCE})?$`,
+  's'
+)
 
 export function parseFileLinkLocation(value: string): ParsedFileLinkLocation | null {
   const match = FILE_LINK_LOCATION_REGEX.exec(value)
