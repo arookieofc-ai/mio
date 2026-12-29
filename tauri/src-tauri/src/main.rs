@@ -1489,6 +1489,10 @@ fn main() {
             app.manage(browser_upload_staging::BrowserUploadStagingState::default());
             app.manage(system_tray::SystemTrayState::default());
             app.manage(crash_reports::CrashReportState::default());
+            crash_reports::install_native_panic_hook(
+                app.handle(),
+                crash_reports::feedback_metadata(app.handle()),
+            );
             app.manage(diagnostics::DiagnosticsState::default());
             app.manage(local_log_tail::LocalLogTailState::default());
             // Browser identity is still registered: webview.rs needs the

@@ -1,4 +1,4 @@
-use crate::crash_reports::RuntimeUncapturedExit;
+use crate::crash_reports::{self, RuntimeUncapturedExit};
 use crate::runtime_pairing_pipe::{PairingPipe, PendingPairingRequest};
 use crate::runtime_readiness::drain_readiness;
 use serde::Serialize;
@@ -551,7 +551,11 @@ pub async fn mio_mobile_pairing(
 }
 
 #[tauri::command]
-pub fn mio_runtime_status(runtime: State<'_, Arc<MiodRuntime>>) -> Result<RuntimeStatus, String> {
+pub fn mio_runtime_status(
+    app: tauri::AppHandle,
+    runtime: State<'_, Arc<MiodRuntime>>,
+    crash_reports: State<'_, crate::crash_reports::CrashReportState>,
+) -> Result<RuntimeStatus, String> {
     let runtime = Arc::clone(runtime.inner());
     let status = {
         let Ok(mut slot) = runtime.slot.try_lock() else {
@@ -574,6 +578,11 @@ pub fn mio_runtime_status(runtime: State<'_, Arc<MiodRuntime>>) -> Result<Runtim
             error: slot.error.clone(),
         }
     };
+    if let Some(exit) = runtime.take_uncaptured_exit() {
+        if let Err(error) = crash_reports::record_runtime_exit(&app, &crash_reports, exit) {
+            eprintln!("mio runtime crash report unavailable: {error}");
+        }
+    }
     Ok(status)
 }
 
