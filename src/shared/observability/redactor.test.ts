@@ -261,3 +261,183 @@ describe('redactor — environment lines', () => {
     expect(redactString(expected)).toBe(expected)
   })
 })
+<<<<<<< HEAD
+=======
+
+describe('redactor — quoted multiple-line environment values', () => {
+  it.each([
+    [
+      'DB_PASSWORD="first line\nsecond line"\nnext line',
+      'DB_PASSWORD=[redacted:env-value]\nnext line'
+    ],
+    ['CERT_JSON=\'{"a":\n1}\'\nnext line', 'CERT_JSON=[redacted:env-value]\nnext line'],
+    ['FOO_VALUE="abc"def-tail\nnext line', 'FOO_VALUE=[redacted:env-value]\nnext line'],
+    ['FOO_VALUE="abc" "second-value"\nnext line', 'FOO_VALUE=[redacted:env-value]\nnext line'],
+    [
+      'FOO_VALUE="open\nBAR_VALUE="secret2',
+      'FOO_VALUE=[redacted:env-value]\nBAR_VALUE=[redacted:env-value]'
+    ],
+    [
+      "NOTE='tis broken\nError: can't open file",
+      "NOTE=[redacted:env-value]\nError: can't open file"
+    ],
+    ['API_TOKEN="unfinished\nharness evidence', 'API_TOKEN=[redacted:env-value]\nharness evidence']
+  ])('removes the whole value and keeps the evidence after it %#', (input, expected) => {
+    expect(redactString(input)).toBe(expected)
+    expect(redactString(expected)).toBe(expected)
+  })
+})
+
+describe('redactor — URL userinfo', () => {
+  it.each([
+    [
+      'fatal: unable to access https://alice:p@ssword@github.com/org/repo',
+      'fatal: unable to access https://[redacted]@github.com/org/repo'
+    ],
+    ['https://alice@corp.com:s3cret@gitlab.com/org/repo', 'https://[redacted]@gitlab.com/org/repo'],
+    ['HTTPS://alice:secret@example.com/repo', 'HTTPS://[redacted]@example.com/repo'],
+    ['https://user:pa#ss@host/r', 'https://[redacted]@host/r'],
+    ['https://user:pa?ss@host/r', 'https://[redacted]@host/r'],
+    ['https://user:pa"ss@host/r', 'https://[redacted]@host/r'],
+    [
+      'GET https://api.example.com?email=alice@example.com {"endpoint":"https://orca.dev","email":"alice@corp.com"} https://docs.example.com#section@v2',
+      'GET https://api.example.com?email=alice@example.com {"endpoint":"https://orca.dev","email":"alice@corp.com"} https://docs.example.com#section@v2'
+    ]
+  ])(
+    'redacts full HTTP(S) userinfo without crossing authority delimiters %#',
+    (input, expected) => {
+      expect(redactString(input)).toBe(expected)
+      expect(redactString(expected)).toBe(expected)
+      expect(redactProviderTokens(input)).toBe(expected)
+    }
+  )
+})
+
+describe('redactor — Slack tokens', () => {
+  it.each([
+    [
+      'socket mode xapp-1-A0123456789-1234567890123-abcdef0123456789 failed',
+      'socket mode [redacted:slack-token] failed'
+    ],
+    ['bot token xoxb-1234567890-abcdef123456 failed', 'bot token [redacted:slack-token] failed'],
+    [
+      'linuxapp-deployment-1 nginxapp-frontend-web xapp-controller-service xapp-dev',
+      'linuxapp-deployment-1 nginxapp-frontend-web xapp-controller-service xapp-dev'
+    ]
+  ])(
+    'redacts Slack app-level and xox tokens without touching ordinary names %#',
+    (input, expected) => {
+      expect(redactString(input)).toBe(expected)
+      expect(redactString(expected)).toBe(expected)
+      expect(redactProviderTokens(input)).toBe(expected)
+    }
+  )
+})
+
+describe('redactor — AWS access key IDs', () => {
+  it.each([
+    [
+      'sts key ASIAIOSFODNN7EXAMPLE and iam key AKIAIOSFODNN7EXAMPLE',
+      'sts key [redacted:aws-access-key-id] and iam key [redacted:aws-access-key-id]'
+    ],
+    [
+      String.raw`%3DAKIAIOSFODNN7EXAMPLE%2F and \nAKIAIOSFODNN7EXAMPLE`,
+      String.raw`%3D[redacted:aws-access-key-id]%2F and \n[redacted:aws-access-key-id]`
+    ],
+    [
+      'region ASIA, label ASIAN1234567890123456, prefix MYASIA0123456789ABCD and AKIA123',
+      'region ASIA, label ASIAN1234567890123456, prefix MYASIA0123456789ABCD and AKIA123'
+    ]
+  ])('redacts AKIA and ASIA access key IDs without touching lookalikes %#', (input, expected) => {
+    expect(redactString(input)).toBe(expected)
+    expect(redactString(expected)).toBe(expected)
+    expect(redactProviderTokens(input)).toBe(expected)
+  })
+})
+
+describe('redactor — GitLab personal access tokens', () => {
+  const classic = ['glpat', 'a1B2c3D4e5F6g7H8i9J0'].join('-')
+  const trailingHyphen = ['glpat', 'a1B2c3D4e5F6g7H8i9J-'].join('-')
+  const trailingUnderscore = ['glpat', 'a1B2c3D4e5F6g7H8i9J_'].join('-')
+  const digitless = ['glpat', 'AbCdEfGhIjKlMnOpQrSt'].join('-')
+  const lowerWithDigits = ['glpat', 'abcdefghij123456789-'].join('-')
+  const routable = ['glpat', 'c29tZXBheWxvYWR0aGF0aXNyb3V0YWJsZQ.01.120abcdef'].join('-')
+  const placeholder = ['glpat', 'your-token-goes-here-now'].join('-')
+  const upperPlaceholder = ['glpat', 'YOUR_TOKEN_GOES_HERE_NOW'].join('-')
+
+  it.each([
+    [`gitlab token ${classic} failed`, 'gitlab token [redacted:gitlab-token] failed'],
+    [
+      `ending in hyphen ${trailingHyphen} or underscore ${trailingUnderscore}.`,
+      'ending in hyphen [redacted:gitlab-token] or underscore [redacted:gitlab-token].'
+    ],
+    [
+      `digitless ${digitless} and lowercase-digit ${lowerWithDigits}`,
+      'digitless [redacted:gitlab-token] and lowercase-digit [redacted:gitlab-token]'
+    ],
+    [`routable ${routable}. Retry`, 'routable [redacted:gitlab-token]. Retry'],
+    [
+      `prefix _${classic} foo-${classic} --${classic} suffix`,
+      'prefix _[redacted:gitlab-token] foo-[redacted:gitlab-token] --[redacted:gitlab-token] suffix'
+    ],
+    [
+      `glpat-dev glpat-short-123 my${classic} ${placeholder} ${upperPlaceholder} glpat-${'x'.repeat(20)} glpat-${'0'.repeat(20)}`,
+      `glpat-dev glpat-short-123 my${classic} ${placeholder} ${upperPlaceholder} glpat-${'x'.repeat(20)} glpat-${'0'.repeat(20)}`
+    ]
+  ])(
+    'redacts classic and routable GitLab PATs without touching placeholders or lookalikes %#',
+    (input, expected) => {
+      expect(redactString(input)).toBe(expected)
+      expect(redactString(expected)).toBe(expected)
+      expect(redactProviderTokens(input)).toBe(expected)
+    }
+  )
+})
+
+describe('redactor - Google API keys', () => {
+  const key = ['AIza', 'SyA1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q'].join('')
+  const prose = `short AIzaShort123 prefix my${key} long ${key}X`
+  it.each([
+    [
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${key}`,
+      'https://generativelanguage.googleapis.com/v1beta/models?key=[redacted:google-api-key]'
+    ],
+    [prose, prose]
+  ])('redacts Google/Gemini API keys without touching lookalikes %#', (input, expected) => {
+    expect(redactString(input)).toBe(expected)
+    expect(redactString(expected)).toBe(expected)
+    expect(redactProviderTokens(input)).toBe(expected)
+  })
+})
+
+describe('redactor - xAI API keys', () => {
+  const key40 = ['xai', 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0'].join('-')
+  const key80 = ['xai', 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0'.repeat(2)].join('-')
+  const lowerDigit = ['xai', 'abcdefghijklmnopqrst12345678901234567890'].join('-')
+  const repeatedLower = ['xai', 'x'.repeat(40)].join('-')
+  const repeatedDigit = ['xai', '0'.repeat(40)].join('-')
+  const prose = [
+    '@xai-official/grok',
+    'xai-grok-cli',
+    'xai-short123',
+    `my${key40}`,
+    `${key40}-suffix`,
+    repeatedLower,
+    repeatedDigit
+  ].join(' ')
+
+  it.each([
+    [`grok failed with ${key40}`, 'grok failed with [redacted:xai-api-key]'],
+    [`grok failed with ${key80}.`, 'grok failed with [redacted:xai-api-key].'],
+    [`lower+digit ${lowerDigit}`, 'lower+digit [redacted:xai-api-key]'],
+    [prose, prose]
+  ])(
+    'redacts xAI/Grok API keys without touching placeholders or lookalikes %#',
+    (input, expected) => {
+      expect(redactString(input)).toBe(expected)
+      expect(redactString(expected)).toBe(expected)
+      expect(redactProviderTokens(input)).toBe(expected)
+    }
+  )
+})
+>>>>>>> 728d913ca66 (fix(observability): redact xAI (Grok) API keys in logs and crash reports (#91824))
