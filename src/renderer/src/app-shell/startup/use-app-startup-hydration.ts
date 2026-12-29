@@ -41,6 +41,7 @@ import {
 import { listRuntimeSessionHostsForStartup } from './startup-runtime-session-hosts'
 import { mapWithConcurrency } from '../../../../shared/concurrency/map-with-concurrency'
 import { collectWslMovedWorkspaceKeysFromSession } from '../../store/repos/wsl-moved-projects'
+import { markStartupSessionHydrated } from '../../store/repos/wsl-moved-kept-chats-restore'
 import { wslMovedSessionReadApi } from '../../store/repos/wsl-moved-local-session-rows'
 import { ensureLocalRuntimeCapabilities } from '../../runtime/hosts/capabilities/local-runtime-capabilities'
 import {
@@ -108,7 +109,9 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
         // Before the session read: a moved project's local rows must leave before the host's merge in.
         // Started before the repo list too; this startup load does not prune, so it need not wait.
         const wslRewrites = runWslMoveRendererStoreRewrites()
-        const wslMovedProjectsPromise = useAppStore.getState().fetchWslMovedProjects()
+        const wslMovedProjectsPromise = useAppStore
+          .getState()
+          .fetchWslMovedProjects({ beforeSessionRead: true })
         // Desktop-only read; must land before the first live host catalog so that answer can drop deleted projects.
         const hostCatalogSeedPromise = timeRendererStartupStep('seed-host-repo-catalogs', () =>
           useAppStore.getState().seedReposFromHostCatalogSnapshots()
@@ -211,6 +214,7 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
             actions.hydrateTabsSession(sessionRead.session, sessionHydrationOptions)
             actions.hydrateEditorSession(sessionRead.session, sessionHydrationOptions)
             actions.hydrateBrowserSession(sessionRead.session, sessionHydrationOptions)
+            markStartupSessionHydrated()
             reconcileHydratedWorkspaceTabModels(
               sessionRead.session,
               useAppStore.getState().reconcileWorktreeTabModels
