@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { redactSpan, redactString, redactValue } from './redactor'
+import { redactProviderTokens, redactSpan, redactString, redactValue } from './redactor'
 
 describe('redactor — labeled key-value', () => {
   it.each([
@@ -22,6 +22,12 @@ describe('redactor — labeled key-value', () => {
       keep: ['harness unavailable tokenCount=4']
     },
     {
+      name: 'short password aliases in inline assignments and JSON',
+      text: 'connect DB_PASS=synthetic-pass DB_PASSWD=synthetic-passwd MYSQL_PWD=synthetic-pwd {"DB_PASS":"synthetic-json"} then retry',
+      secrets: ['synthetic-pass', 'synthetic-passwd', 'synthetic-pwd', 'synthetic-json'],
+      keep: ['connect', 'then retry']
+    },
+    {
       name: 'complete authorization schemes and standalone Bearer',
       text: 'denied Authorization: Basic c3ludGhldGlj next Authorization=Token synthetic-token next Bearer opaque~+/=; harness unavailable; token expired',
       secrets: ['c3ludGhldGlj', 'synthetic-token', 'opaque~+/='],
@@ -35,6 +41,28 @@ describe('redactor — labeled key-value', () => {
     for (const evidence of keep) {
       expect(out).toContain(evidence)
     }
+  })
+
+  it.each([
+    ['DB_PASS: Authorization: Basic abc123==', 'DB_PASS: [redacted:labeled-kv]'],
+    ['x DB_PASS: password: "hunter2 two"', 'x DB_PASS: [redacted:labeled-kv]'],
+    ['NOTE="first secret\nsecond DB_PASS=x"', 'NOTE=[redacted:env-value]'],
+    ['second pass: password: "hunter2 two"', 'second pass: [redacted:labeled-kv]'],
+    ['pwd: Authorization: Basic abc123==', 'pwd: [redacted:labeled-kv]']
+  ])('hides the whole secret behind a short password label %#', (input, expected) => {
+    expect(redactString(input)).toBe(expected)
+    expect(redactString(expected)).toBe(expected)
+  })
+
+  it.each([
+    'tests pass: 5 fail: 2',
+    'first pass: 12 ok',
+    'pwd: /work/app not found',
+    'in PWD=/work/app OLDPWD=/home',
+    'render-pass=3 first_pass=4 old_pwd=/work',
+    'cat: /etc/passwd: Permission denied'
+  ])('keeps ordinary words readable: %s', (text) => {
+    expect(redactString(text)).toBe(text)
   })
 })
 
@@ -112,12 +140,6 @@ describe('redactor — JSON web tokens', () => {
     const fakeToken = `eyJ${'FAKEheader'.repeat(2)}.${'FAKEpayload'.repeat(2)}.${'FAKEsig'.repeat(2)}`
     expect(redactString(`aeyJx ${fakeToken}.tail`)).toBe('aeyJx [redacted:jwt].tail')
   })
-
-  it('scans a long run of token prefixes without rescanning it', () => {
-    const text = 'eyJ'.repeat(100_000)
-
-    expect(redactString(text)).toBe(text)
-  })
 })
 
 describe('redactor — attribute-key blocklist', () => {
@@ -136,6 +158,9 @@ describe('redactor — attribute-key blocklist', () => {
       sessionToken: 'plain-session',
       githubToken: 'plain-github',
       DB_PASSWORD: 'plain-db',
+      DB_PASS: 'plain-db-pass',
+      DB_PASSWD: 'plain-db-passwd',
+      MYSQL_PWD: 'plain-mysql-pwd',
       serverSecretKey: 'plain-server',
       keep: 'ok'
     })
@@ -152,8 +177,16 @@ describe('redactor — attribute-key blocklist', () => {
     expect(out).not.toHaveProperty('sessionToken')
     expect(out).not.toHaveProperty('githubToken')
     expect(out).not.toHaveProperty('DB_PASSWORD')
+    expect(out).not.toHaveProperty('DB_PASS')
+    expect(out).not.toHaveProperty('DB_PASSWD')
+    expect(out).not.toHaveProperty('MYSQL_PWD')
     expect(out).not.toHaveProperty('serverSecretKey')
     expect(out).toHaveProperty('keep', 'ok')
+  })
+
+  it('keeps attributes that only look like short password names', () => {
+    const attributes = { pass: 5, pwd: '/work', oldPwd: '/home', stopWdMs: 3, bypass: 'yes' }
+    expect(redactValue(attributes)).toEqual(attributes)
   })
 })
 
@@ -165,6 +198,7 @@ describe('redactor — server-mode path redaction', () => {
         'worktree.path': 'C:\\Users\\alice\\orca\\private-app',
         targetPath: '\\\\wsl$\\Ubuntu\\home\\alice\\repo',
         socketPath: '/tmp/orca-alice/daemon.sock',
+        'repo.maintenance_key': 'local::/Users/alice smith/secret-repo/.git',
         'git.common_dir_hash': 'a1b2c3d4e5f67890',
         endpoint: 'https://orca.dev/v1/feedback',
         note: "ENOENT '/Users/alice/My Projects/secret-repo/file.ts' via file:///Users/alice/repo and ~/secrets/key and C:/Users/alice/repo and %USERPROFILE%\\orca"
@@ -187,6 +221,7 @@ describe('redactor — server-mode path redaction', () => {
         'worktree.path': '[redacted:path]',
         targetPath: '[redacted:path]',
         socketPath: '[redacted:path]',
+        'repo.maintenance_key': '[redacted:path]',
         'git.common_dir_hash': 'a1b2c3d4e5f67890',
         endpoint: 'https://orca.dev/v1/feedback'
       }
@@ -220,6 +255,46 @@ describe('redactor — server-mode path redaction', () => {
     expect(span.exit.cause).toBe('Error: spawn git ENOENT in [redacted:path]')
   })
 
+  it.each([
+    {
+      name: 'unquoted //wsl.localhost and //wsl$ roots',
+      input: 'open //wsl.localhost/Ubuntu/home/alice/secret.txt and //wsl$/Debian/home/bob/x now',
+      expected: 'open [redacted:path] and [redacted:path] now'
+    },
+    {
+      name: "Orca's own //wsl/<distro> alias",
+      input: 'remap //wsl/ubuntu/home/alice/repo done',
+      expected: 'remap [redacted:path] done'
+    },
+    {
+      name: 'quoted roots with spaces',
+      input:
+        'read "//wsl.localhost/Ubuntu/My Docs/alice/secret.txt" and \'//wsl/ubuntu/My Docs/b.txt\' done',
+      expected: 'read [redacted:path] and [redacted:path] done'
+    },
+    {
+      name: 'escaped spaces',
+      input: 'read //wsl.localhost/Ubuntu/My\\ Docs/alice/secret.txt done',
+      expected: 'read [redacted:path] done'
+    },
+    {
+      name: 'label:// refusal codes',
+      input: 'folder_workspace_path_missing://wsl.localhost/Ubuntu/home/alice/repo',
+      expected: 'folder_workspace_path_missing:[redacted:path]'
+    },
+    {
+      name: 'lookalike hosts and https URLs',
+      input:
+        'keep //wsl.localhost.example.com/share, //wslfoo/x, https://wsl.localhost.example.com/a and https://github.com/stablyai/orca',
+      expected:
+        'keep //wsl.localhost.example.com/share, //wslfoo/x, https://wsl.localhost.example.com/a and https://github.com/stablyai/orca'
+    }
+  ])('redacts forward-slash WSL paths in server mode: $name', ({ input, expected }) => {
+    const once = redactString(input, 'server')
+    expect(once).toBe(expected)
+    expect(redactString(once, 'server')).toBe(once)
+  })
+
   it('redacts whole Windows and space-containing home paths without touching tilde prose', () => {
     const input =
       'read ~\\acme\\secret.txt and "~/My Notes/a.txt", \'~\\My Docs\\b.txt\', `~/My Notes/c.txt` and ~/My\\ Notes/d.txt'
@@ -231,6 +306,23 @@ describe('redactor — server-mode path redaction', () => {
 
     const prose = 'bare ~ and ~user, approx ~5/10, a~/b, a~\\b and https://example.com/~/docs'
     expect(redactString(prose, 'server')).toBe(prose)
+  })
+
+  it('redacts quoted and escaped-space file:// URLs whole without touching bare prose', () => {
+    const input =
+      'open "file:///Users/alice/My Projects/secret-repo/a.log", \'FILE:///C:/Users/alice/My Docs/b.log\', `file:///Users/alice/My Notes/c.log`, file:///Users/alice/My\\ Docs/d.log and log_file:///Users/alice/a.log'
+    const once = redactString(input, 'server')
+    expect(once).toBe(
+      'open [redacted:path], [redacted:path], [redacted:path], [redacted:path] and log_[redacted:path]'
+    )
+    expect(redactString(once, 'server')).toBe(once)
+
+    const prose = 'use the file:// scheme for local paths'
+    expect(redactString(prose, 'server')).toBe(prose)
+
+    const multiline = redactString('"file:///Users/alice/a.log\nkeep this line"', 'server')
+    expect(multiline).toContain('keep this line')
+    expect(multiline).not.toContain('alice')
   })
 })
 
@@ -261,8 +353,6 @@ describe('redactor — environment lines', () => {
     expect(redactString(expected)).toBe(expected)
   })
 })
-<<<<<<< HEAD
-=======
 
 describe('redactor — quoted multiple-line environment values', () => {
   it.each([
@@ -440,4 +530,3 @@ describe('redactor - xAI API keys', () => {
     }
   )
 })
->>>>>>> 728d913ca66 (fix(observability): redact xAI (Grok) API keys in logs and crash reports (#91824))

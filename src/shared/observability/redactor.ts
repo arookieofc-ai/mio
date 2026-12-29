@@ -1,4 +1,8 @@
-import { redactCredentialAssignments } from './credential-assignment-redaction'
+import {
+  isShortPasswordName,
+  redactCredentialAssignments,
+  redactShortPasswordAssignments
+} from './credential-assignment-redaction'
 import { replaceJwts } from './jwt-redaction'
 import { isServerPathKey, redactServerPaths } from './server-path-redaction'
 
@@ -8,8 +12,6 @@ import { isServerPathKey, redactServerPaths } from './server-path-redaction'
 
 const STANDALONE_BEARER = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi
 
-<<<<<<< HEAD
-=======
 // Classic 20+-char GitLab PATs (including trailing -/_) and GitLab 17.5+ routable PATs (.01.<crc>).
 const GITLAB_PAT_RE =
   /(?<![A-Za-z0-9])glpat-([A-Za-z0-9_-]{20,}(?:\.[0-9a-zA-Z]{2}\.[0-9a-zA-Z]{7,})?)/g
@@ -29,7 +31,6 @@ function replaceMixedToken(pattern: RegExp): (input: string, marker: string) => 
     input.replace(pattern, (match, body: string) => (hasMixedTokenChars(body) ? marker : match))
 }
 
->>>>>>> 728d913ca66 (fix(observability): redact xAI (Grok) API keys in logs and crash reports (#91824))
 type ProviderPattern =
   | { tag: string; re: RegExp }
   | { tag: string; replace: (input: string, marker: string) => string }
@@ -41,16 +42,12 @@ const PROVIDER_PATTERNS: ProviderPattern[] = [
   { tag: 'xai-api-key', replace: replaceMixedToken(XAI_API_KEY_RE) },
   { tag: 'github-token', re: /gh[pousr]_[A-Za-z0-9]{36,}/g },
   { tag: 'github-token', re: /github_pat_[A-Za-z0-9_]{22,}/g },
-<<<<<<< HEAD
-  { tag: 'aws-access-key-id', re: /AKIA[0-9A-Z]{16}/g },
-=======
   { tag: 'gitlab-token', replace: replaceMixedToken(GITLAB_PAT_RE) },
   { tag: 'google-api-key', re: /(?<![A-Za-z0-9_-])AIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9_-])/g },
   {
     tag: 'aws-access-key-id',
     re: /AKIA[0-9A-Z]{16}|(?<![A-Za-z0-9])ASIA[0-9A-Z]{16}(?![A-Za-z0-9])/g
   },
->>>>>>> 728d913ca66 (fix(observability): redact xAI (Grok) API keys in logs and crash reports (#91824))
   {
     tag: 'aws-secret-access-key',
     re: /aws_secret_access_key\s*[:=]\s*[A-Za-z0-9/+=]{40}/gi
@@ -59,6 +56,7 @@ const PROVIDER_PATTERNS: ProviderPattern[] = [
   // rescan of a long run from every "eyJ" inside it.
   { tag: 'jwt', replace: replaceJwts },
   { tag: 'slack-token', re: /xox[baprsoe]-[A-Za-z0-9-]{10,}/g },
+  { tag: 'slack-token', re: /(?<![A-Za-z0-9])xapp-\d-[A-Za-z0-9-]{10,}/g },
   {
     tag: 'pem',
     // Keep complete blocks independent and remove unfinished secret suffixes.
@@ -67,11 +65,17 @@ const PROVIDER_PATTERNS: ProviderPattern[] = [
 ]
 
 // Strip both user:pass@ and token@ while retaining host/path diagnostics.
-const URL_USERINFO = /(https?:\/\/)([^/@\s]+)@/g
+// After user: a raw delimiter still belongs to the password; before it, it ends the authority.
+const URL_USERINFO = /(https?:\/\/)(?:[^\s/?#"<>]+|[^\s/@:?#"<>]*:[^\s/@]+)@/gi
 
 // Match whole multiline .env values, including Bearer tails, but skip empty values.
-const ENV_LINE =
-  /^[^\S\r\n\u2028\u2029]*([A-Z_][A-Z0-9_]*)[^\S\r\n\u2028\u2029]*=[^\S\r\n\u2028\u2029]*\S.*/my
+// A quoted value spans lines only if its closing quote ends a line; otherwise stop at the line end.
+// Unrolled so plain text costs no regex stack per character.
+const ENV_QUOTED_VALUE = String.raw`"[^"\\]*(?:\\[\s\S][^"\\]*)*"|'[^'\\]*(?:\\[\s\S][^'\\]*)*'`
+const ENV_LINE = new RegExp(
+  String.raw`^[^\S\r\n\u2028\u2029]*([A-Z_][A-Z0-9_]*)[^\S\r\n\u2028\u2029]*=[^\S\r\n\u2028\u2029]*(?:(?:${ENV_QUOTED_VALUE})[^\S\r\n\u2028\u2029]*(?=[\r\n\u2028\u2029]|(?![\s\S]))|\S.*)`,
+  'my'
+)
 // Match the engine’s non-ASCII horizontal whitespace semantics (NBSP, BOM…) without crossing lines.
 const HORIZONTAL_WHITESPACE_RUN = /[^\S\r\n\u2028\u2029]*/y
 // Scan regex line terminators without invoking the regex engine for no-match lines.
@@ -114,6 +118,7 @@ function shouldDropAttributeKey(key: string, mode: RedactorMode): boolean {
   }
   // Drop secret-key families whose unlabeled values cannot be classified by string rules.
   if (
+    isShortPasswordName(key) ||
     /\b(api[-_]?key|token|secret|password|bearer|authorization|private[-_]?key)\b/i.test(key) ||
     /(apikey|token|secret|password|authorization|bearer|privkey|privatekey)/.test(normalized)
   ) {
@@ -160,7 +165,7 @@ export function redactString(input: string, mode: RedactorMode = 'client'): stri
   out = out.replace(URL_USERINFO, '$1[redacted]@')
 
   // Labeled redaction wins over coincidental .env-shaped substrings.
-  out = redactEnvironmentLines(out)
+  out = redactShortPasswordAssignments(redactEnvironmentLines(out))
 
   return mode === 'server' ? redactServerPaths(out) : out
 }
@@ -346,13 +351,17 @@ export function redactSpan(span: RedactableSpan, mode: RedactorMode = 'client'):
   }
 }
 
+/** Drops the body of a key block the text starts inside, as its cut BEGIN marker leaves the body
+ *  unrecognisable to any pattern. */
+export function dropPemBodyCutFromBegin(text: string): string {
+  const end = /-----END [A-Z ]+-----/.exec(text)
+  return end && text.lastIndexOf('-----BEGIN ', end.index) === -1
+    ? text.slice(end.index + end[0].length)
+    : text
+}
+
 /** Redacts the end of a longer text, which may begin inside a credential: drops the partial first
- *  line and a key block cut from its BEGIN marker, which no pattern could recognise any more. */
+ *  line and a key block cut from its BEGIN marker. */
 export function redactTextTail(tail: string): string {
-  const lines = tail.slice(tail.indexOf('\n') + 1 || tail.length)
-  const end = /-----END [A-Z ]+-----/.exec(lines)
-  const begin = lines.indexOf('-----BEGIN ')
-  return redactString(
-    end && (begin === -1 || begin > end.index) ? lines.slice(end.index + end[0].length) : lines
-  )
+  return redactString(dropPemBodyCutFromBegin(tail.slice(tail.indexOf('\n') + 1 || tail.length)))
 }
