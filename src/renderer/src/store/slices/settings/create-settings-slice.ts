@@ -41,6 +41,7 @@ import { persistVisibilityAwareSettings } from './worktree-visibility-settings-w
 import { getSettingsFocusedExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { normalizeEditorLanguageServerSelections } from '../../../../../shared/editor/language-server-selection'
+import { normalizeAgentResourceLimitSettingsUpdates } from '../../../../../shared/agent-launch/agent-resource-limits'
 
 export type SettingsSlice = SettingsSearchState & {
   settings: GlobalSettings | null
@@ -117,6 +118,7 @@ function normalizeSettingsUpdates(
   if ('disabledTuiAgents' in updates) {
     sanitizedUpdates.disabledTuiAgents = normalizeDisabledTuiAgents(updates.disabledTuiAgents)
   }
+  Object.assign(sanitizedUpdates, normalizeAgentResourceLimitSettingsUpdates(updates))
   sanitizeAgentLaunchProfileUpdates(sanitizedUpdates, updates)
   if ('uiLanguage' in updates) {
     sanitizedUpdates.uiLanguage = normalizeUiLanguage(updates.uiLanguage)

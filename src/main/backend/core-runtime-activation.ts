@@ -2,7 +2,6 @@ import { join } from 'node:path'
 import type { BackendCoreHost } from './core-runtime'
 import type { MiodHandle } from '../miod/serve-startup/miod-start-contract'
 import type { BackendCoreProfileShutdown } from './core-profile-shutdown'
-import { setNetworkProxySettingsSource } from '../browser/network/execution-routes/browser-network-proxy-settings-source'
 import { applyMiodSessionScannerIdleTimeout } from '../miod/host-runtime/miod-session-scanner-idle'
 import { prepareBackendDaemon } from './core-daemon-startup'
 import { prepareWorktreeRemovalsForStore } from '../workspaces/removal/worktree-removal-records-load'
@@ -47,7 +46,6 @@ export async function activateBackendRuntime(
 ): Promise<Pick<MiodHandle, 'readiness'>> {
   const { options } = host
   const { time: timed, report: reportStartupTiming } = createMiodStartupTiming()
-  // Overlap login-shell probing with imports and store startup.
   const loginEnvironment = adoptWslHostLoginEnvironmentLogged()
   const { ready: daemonStartup } = await prepareBackendDaemon(
     loginEnvironment,
@@ -67,6 +65,7 @@ export async function activateBackendRuntime(
   const { buildMiodServeReadiness } = await import('../miod/serve-startup/miod-serve-readiness')
   const { createMiodProfileStateStartup } =
     await import('../miod/profile-state/miod-profile-state-startup')
+  const { startCoreProfileRuntime } = await import('./core-profile-runtime')
   const { daemonOwnsFreshPersistentPtys, getDaemonProvider } =
     await import('../daemon/providers/lifecycle/daemon-provider-state')
   const { resolveDaemonSessionScrollbackRows } =
@@ -87,8 +86,7 @@ export async function activateBackendRuntime(
 
   let uninstallHookStatusRepublish = (): void => {}
   let uninstallObservedStatusIdentity = (): void => {}
-  // Cleanups run in reverse: RPC, then recovery and watchers, then the final flush; the daemon
-  // disconnect, registered above, runs last.
+  // Cleanups run in reverse, with RPC first and daemon disconnect last.
   registerCleanup(() => stopMiodAgentListeners(agentHookServer))
   registerCleanup(() => uninstallHookStatusRepublish())
   registerCleanup(() => uninstallObservedStatusIdentity())
@@ -107,16 +105,15 @@ export async function activateBackendRuntime(
   await applyMiodSessionScannerIdleTimeout()
   // Initialize sealing before Store load unseals protected settings.
   await timed('secret-store', () => host.prepareSecrets(runtimeUserDataPath))
-  const profileOptions = {
+  const { store: profileStore, authority: profileStateAuthority } = await startCoreProfileRuntime({
+    runtimeUserDataPath,
     desktopLauncher: desktopLauncherChannel,
-    localDesktop: host.localDesktop
-  }
-  const { store: profileStore, authority: profileStateAuthority } = await timed('profile', () =>
-    createMiodProfileStateStartup(runtimeUserDataPath, profileOptions)
-  )
-  profileShutdown.store = profileStore
-  setNetworkProxySettingsSource(() => profileStore.getSettings())
-  registerCleanup(() => setNetworkProxySettingsSource(null))
+    localDesktop: host.localDesktop,
+    timed,
+    profileShutdown,
+    registerCleanup,
+    createProfileStateStartup: createMiodProfileStateStartup
+  })
   const { miodSchedulersKeepHostBusy, startMiodSchedulers } =
     await import('../miod/host-runtime/miod-schedulers')
   const { MioRuntimeService } = await import('../runtime/mio-runtime')

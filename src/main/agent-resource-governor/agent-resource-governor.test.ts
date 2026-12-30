@@ -24,6 +24,15 @@ describe('agent resource limits', () => {
     expect(limits.memoryLimitBytes).toBe(0)
   })
 
+  it('supports separate CPU and memory budgets', () => {
+    const limits = computeAgentResourceLimits(16 * 1024 ** 3, 8, 60, 40)
+
+    expect(limits.cpuPercent).toBe(60)
+    expect(limits.memoryPercent).toBe(40)
+    expect(limits.cpuQuotaUs).toBe(8 * AGENT_CPU_PERIOD_US * 0.6)
+    expect(limits.memoryLimitBytes).toBe(Math.floor(16 * 1024 ** 3 * 0.4))
+  })
+
   it('observes a processless spawn error before Windows limit enforcement rejects it', () => {
     const child = Object.assign(new EventEmitter(), {
       pid: undefined,

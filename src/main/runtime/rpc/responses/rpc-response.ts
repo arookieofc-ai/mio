@@ -64,6 +64,10 @@ import {
   TERMINAL_SPAWN_DEFERRED_CODE
 } from '../../../../shared/terminal/pty/admission/spawn-admission-contract'
 import { withReleasedPaneOwnerCode } from '../../../../shared/terminal/pty/lifecycle/pane-owner-unasked-daemon'
+import {
+  MIO_CAPABILITY_DENIED_CODE,
+  MioCapabilityDeniedError
+} from '../../../../shared/mio-profiles/mio-capability-admission'
 
 export function successResponse(id: string, meta: RpcEnvelopeMeta, result: unknown): RpcSuccess {
   return { id, ok: true, result, _meta: meta }
@@ -177,6 +181,7 @@ const STRUCTURED_RUNTIME_PASSTHROUGH_CODES: ReadonlySet<string> = new Set([
   AGENT_SKILL_SHARING_BUSY_CODE,
   AGENT_SKILL_BUNDLE_NAME_TAKEN_CODE,
   AGENT_SKILL_SHARING_UNSUPPORTED_ENVIRONMENT_CODE,
+  MIO_CAPABILITY_DENIED_CODE,
   SKILL_INSTALL_RPC_ERROR_CODE,
   ...PLUGIN_CLI_ERROR_CODES,
   // Keep owner conflicts distinct so clients can choose reload, re-adopt or stop offering the action.
@@ -186,6 +191,12 @@ const STRUCTURED_RUNTIME_PASSTHROUGH_CODES: ReadonlySet<string> = new Set([
 
 export function mapRuntimeError(id: string, meta: RpcEnvelopeMeta, error: unknown): RpcFailure {
   const message = withReleasedPaneOwnerCode(error instanceof Error ? error.message : String(error))
+  if (error instanceof MioCapabilityDeniedError) {
+    return errorResponse(id, meta, MIO_CAPABILITY_DENIED_CODE, message, {
+      capability: error.capability,
+      reason: error.reason
+    })
+  }
   if (isAgentSessionRefusalError(error)) {
     return agentSessionRefusalErrorResponse(id, meta, error)
   }

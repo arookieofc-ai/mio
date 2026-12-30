@@ -51,9 +51,13 @@ import {
   type BotChatLookup,
   type RuntimeAutomationTargetResolvers
 } from './runtime-automation-target'
+import { RuntimeAutomationQaController } from './runtime-automation-qa'
+
+const runtimeUnavailable = () => Promise.reject(new Error('runtime_unavailable'))
 
 export class RuntimeAutomationController {
   private service: AutomationService | null = null
+  readonly qa: RuntimeAutomationQaController
   /** Set once this host can make webhooks. */
   readonly webhooks = new AutomationWebhookSaves()
 
@@ -71,7 +75,9 @@ export class RuntimeAutomationController {
   constructor(
     private readonly store: RuntimeStore | null,
     private readonly resolvers: RuntimeAutomationTargetResolvers
-  ) {}
+  ) {
+    this.qa = new RuntimeAutomationQaController(store)
+  }
 
   setService(service: AutomationService): void {
     this.service = service
@@ -110,10 +116,10 @@ export class RuntimeAutomationController {
   }
 
   listRunsPage(automationId?: string, limit?: number, cursor?: string) {
-    if (this.store?.listAutomationRunsPage) {
-      return this.store.listAutomationRunsPage(automationId, limit, cursor)
-    }
-    return paginateAutomationRuns(this.listRuns(automationId), limit, cursor)
+    return (
+      this.store?.listAutomationRunsPage?.(automationId, limit, cursor) ??
+      paginateAutomationRuns(this.listRuns(automationId), limit, cursor)
+    )
   }
 
   listForScope(params: AutomationListParams = {}): AutomationListResult {
@@ -307,11 +313,8 @@ export class RuntimeAutomationController {
     })
   }
 
-  async runForEvent(id: string, event: AutomationRunEvent, gate?: EventRunOptions) {
-    if (!this.service) {
-      throw new Error('runtime_unavailable')
-    }
-    return await this.service.runForEvent(id, event, gate)
+  runForEvent(id: string, event: AutomationRunEvent, gate?: EventRunOptions) {
+    return this.service?.runForEvent(id, event, gate) ?? runtimeUnavailable()
   }
 
   assertOwner(

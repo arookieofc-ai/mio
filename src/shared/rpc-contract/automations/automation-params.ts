@@ -199,3 +199,28 @@ export const AutomationUpdate = lazyZodSchema(() =>
     expectedWorkspaceMode: z.literal('new_per_run').optional()
   })
 )
+
+export const AutomationQa = lazyZodSchema(() =>
+  z.strictObject({
+    automationId: requiredString('Missing automation id'),
+    runId: OptionalString,
+    revision: z.number().int().nonnegative().optional(),
+    action: z.discriminatedUnion('type', [
+      z.strictObject({ type: z.literal('read') }),
+      z.strictObject({ type: z.literal('disable') }),
+      z.strictObject({
+        type: z.literal('start'),
+        command: requiredString('Missing QA command'),
+        submit: z.boolean(),
+        ai: z.boolean(),
+        automatic: z.boolean()
+      }),
+      z.strictObject({ type: z.literal('attach'), number: z.number().int().positive() }),
+      z.strictObject({
+        type: z.literal('decide'),
+        decision: z.enum(['accepted', 'manual', 'deferred', 'returned'])
+      }),
+      z.strictObject({ type: z.literal('retry') })
+    ])
+  })
+)

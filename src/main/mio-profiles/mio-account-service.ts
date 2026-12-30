@@ -7,6 +7,12 @@ import type {
   SelectMioProfileOrgResult,
   SignOutCurrentMioProfileResult
 } from '../../shared/mio-profiles/mio-profiles'
+import { assertMioCapabilityForOrg } from '../../shared/mio-profiles/mio-capability-admission'
+import {
+  hasMioCapabilityContract,
+  mioCapabilityContractChanged,
+  MIO_CAPABILITY_KEYS
+} from '../../shared/mio-profiles/mio-cloud-capabilities'
 import { getProfileUserDataPath } from './profile-storage-paths'
 import {
   connectCurrentMioProfile,
@@ -163,6 +169,14 @@ export class MioAccountService {
   }
 
   async selectOrg(orgId: string): Promise<SelectMioProfileOrgResult> {
+    const auth = this.getAuthStatus()
+    if (auth.state === 'connected' && hasMioCapabilityContract(auth.capabilities)) {
+      assertMioCapabilityForOrg(
+        auth.capabilities,
+        MIO_CAPABILITY_KEYS.organization,
+        auth.cloud?.activeOrgId
+      )
+    }
     const result = await selectCurrentMioProfileOrg(this.userDataPath(), orgId)
     if (result.status === 'selected') {
       this.hooks.onAuthMutation?.()
@@ -193,6 +207,7 @@ function authPolicyChanged(previous: MioProfileAuthStatus, next: MioProfileAuthS
     previous.state !== next.state ||
     JSON.stringify(previous.capabilities?.flags) !== JSON.stringify(next.capabilities?.flags) ||
     JSON.stringify(previous.capabilities?.teamPolicy) !==
-      JSON.stringify(next.capabilities?.teamPolicy)
+      JSON.stringify(next.capabilities?.teamPolicy) ||
+    mioCapabilityContractChanged(previous.capabilities, next.capabilities)
   )
 }

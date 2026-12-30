@@ -47,11 +47,32 @@ export function ServerMioAccountPane({
           reason: cantSave
         })
       : accountStatusCopy(PROFILE_STATE[account.state], account.email, t)
+  const capability = account?.capabilitySummary
+  const editionLine =
+    capability?.contract === 'v1'
+      ? capability.edition === 'enterprise'
+        ? t('components.settings.mioAccount.server.enterprise', 'Enterprise edition')
+        : t('components.settings.mioAccount.server.core', 'Core edition')
+      : null
+  const capabilityNotice = capability?.expired
+    ? t(
+        'components.settings.mioAccount.server.capabilityExpired',
+        'The capability contract has expired. Enterprise actions are disabled.'
+      )
+    : capability && !capability.orgMatches
+      ? t(
+          'components.settings.mioAccount.server.capabilityOrganizationMismatch',
+          'The capability contract belongs to another organization. Actions are disabled.'
+        )
+      : null
   const canSignIn =
     cantSave === null &&
     (account?.state === 'signed-out' || account?.state === 'reconnect-required')
   return (
-    <MioAccountHeader name={account?.displayName} line={line}>
+    <MioAccountHeader
+      name={account?.displayName}
+      line={editionLine ? `${line} · ${editionLine}` : line}
+    >
       {canSignIn && hasBots ? (
         <BotHostSignInControl
           hostId={hostId}
@@ -72,6 +93,9 @@ export function ServerMioAccountPane({
             { host }
           )}
         </p>
+      ) : null}
+      {capabilityNotice ? (
+        <p className="basis-full text-xs text-destructive">{capabilityNotice}</p>
       ) : null}
     </MioAccountHeader>
   )

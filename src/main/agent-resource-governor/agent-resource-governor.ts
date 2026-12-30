@@ -2,12 +2,18 @@ import os from 'node:os'
 import type { ChildProcess } from 'node:child_process'
 import type { ProcessSpec } from '@mio/process-host/process-spec'
 import { windowsJobObjectApi } from '../windows/windows-job-object'
+import {
+  DEFAULT_AGENT_RESOURCE_LIMIT_PERCENT,
+  resolveAgentResourceLimitSettings,
+  type AgentResourceLimitSettings
+} from '../../shared/agent-launch/agent-resource-limits'
 
-export const DEFAULT_AGENT_RESOURCE_LIMIT_PERCENT = 80
+export { DEFAULT_AGENT_RESOURCE_LIMIT_PERCENT } from '../../shared/agent-launch/agent-resource-limits'
 export const AGENT_CPU_PERIOD_US = 100_000
 
 type AgentResourceLimits = {
   cpuPercent: number
+  memoryPercent: number
   cpuRate: number
   cpuQuotaUs: number
   memoryLimitBytes: number
@@ -18,6 +24,7 @@ export type AgentResourceGovernorStatus = {
   platform: NodeJS.Platform
   mechanism: 'windows-job' | 'linux-cgroup-v2' | null
   cpuPercent: number
+  memoryPercent: number
   memoryLimitBytes: number
   cpuQuotaUs: number
   location?: string
@@ -26,27 +33,59 @@ export type AgentResourceGovernorStatus = {
 
 let status: AgentResourceGovernorStatus | null = null
 let windowsJob: object | null = null
+const retiredWindowsJobs = new Set<object>()
 let warningShown = false
+let resourceSettingsSource: (() => AgentResourceLimitSettings | null) | null = null
+
+export function setAgentResourceLimitSettingsSource(
+  source: (() => AgentResourceLimitSettings | null) | null
+): void {
+  resourceSettingsSource = source
+  status = null
+}
+
+export function installAgentResourceLimitSettingsSource(
+  source: () => AgentResourceLimitSettings | null,
+  registerCleanup: (cleanup: () => void) => void
+): void {
+  setAgentResourceLimitSettingsSource(source)
+  registerCleanup(() => setAgentResourceLimitSettingsSource(null))
+}
 
 export function computeAgentResourceLimits(
   totalMemory = os.totalmem(),
   cpuCount = os.cpus().length,
-  cpuPercent = DEFAULT_AGENT_RESOURCE_LIMIT_PERCENT
+  cpuPercent = DEFAULT_AGENT_RESOURCE_LIMIT_PERCENT,
+  memoryPercent = cpuPercent
 ): AgentResourceLimits {
   const normalizedMemory = Number.isFinite(totalMemory) && totalMemory > 0 ? totalMemory : 0
   const normalizedCpuCount = Number.isFinite(cpuCount) && cpuCount > 0 ? cpuCount : 1
-  const normalizedPercent = Math.min(100, Math.max(1, Math.floor(cpuPercent)))
-  const memoryLimitBytes = Math.floor((normalizedMemory * normalizedPercent) / 100)
+  const resolved = resolveAgentResourceLimitSettings({
+    agentCpuLimitPercent: cpuPercent,
+    agentMemoryLimitPercent: memoryPercent
+  })
+  const memoryLimitBytes = Math.floor((normalizedMemory * resolved.memoryPercent) / 100)
   const cpuQuotaUs = Math.max(
     1,
-    Math.floor((normalizedCpuCount * AGENT_CPU_PERIOD_US * normalizedPercent) / 100)
+    Math.floor((normalizedCpuCount * AGENT_CPU_PERIOD_US * resolved.cpuPercent) / 100)
   )
   return {
-    cpuPercent: normalizedPercent,
-    cpuRate: normalizedPercent * 100,
+    cpuPercent: resolved.cpuPercent,
+    memoryPercent: resolved.memoryPercent,
+    cpuRate: resolved.cpuPercent * 100,
     cpuQuotaUs,
     memoryLimitBytes
   }
+}
+
+function currentAgentResourceLimits(): AgentResourceLimits {
+  const settings = resolveAgentResourceLimitSettings(resourceSettingsSource?.() ?? null)
+  return computeAgentResourceLimits(
+    os.totalmem(),
+    os.cpus().length,
+    settings.cpuPercent,
+    settings.memoryPercent
+  )
 }
 
 function unavailable(
@@ -59,6 +98,7 @@ function unavailable(
     platform,
     mechanism: null,
     cpuPercent: limits.cpuPercent,
+    memoryPercent: limits.memoryPercent,
     memoryLimitBytes: limits.memoryLimitBytes,
     cpuQuotaUs: limits.cpuQuotaUs,
     reason
@@ -71,7 +111,7 @@ function unavailable(
 }
 
 function initializeGovernor(platform: NodeJS.Platform): AgentResourceGovernorStatus {
-  const limits = computeAgentResourceLimits()
+  const limits = currentAgentResourceLimits()
   if (platform === 'win32') {
     const api = windowsJobObjectApi()
     const create = api?.createResourceLimitedKillOnCloseJob
@@ -82,6 +122,9 @@ function initializeGovernor(platform: NodeJS.Platform): AgentResourceGovernorSta
       const createdJob = create(limits.memoryLimitBytes, limits.cpuRate)
       if (typeof createdJob !== 'object' || createdJob === null) {
         return unavailable(limits, platform, 'Windows refused the CPU or memory Job Object limit')
+      }
+      if (windowsJob !== null) {
+        retiredWindowsJobs.add(windowsJob)
       }
       windowsJob = createdJob
     } catch (error) {
@@ -97,6 +140,7 @@ function initializeGovernor(platform: NodeJS.Platform): AgentResourceGovernorSta
       platform,
       mechanism: 'windows-job',
       cpuPercent: limits.cpuPercent,
+      memoryPercent: limits.memoryPercent,
       memoryLimitBytes: limits.memoryLimitBytes,
       cpuQuotaUs: limits.cpuQuotaUs,
       location: 'Mio agent Job Object'
@@ -108,6 +152,7 @@ function initializeGovernor(platform: NodeJS.Platform): AgentResourceGovernorSta
       platform,
       mechanism: 'linux-cgroup-v2',
       cpuPercent: limits.cpuPercent,
+      memoryPercent: limits.memoryPercent,
       memoryLimitBytes: limits.memoryLimitBytes,
       cpuQuotaUs: limits.cpuQuotaUs,
       location: 'Mio agent systemd cgroup v2 scope'
@@ -123,10 +168,14 @@ function initializeGovernor(platform: NodeJS.Platform): AgentResourceGovernorSta
 export function agentResourceGovernorStatus(
   platform: NodeJS.Platform = process.platform
 ): AgentResourceGovernorStatus {
-  if (status?.platform === platform) {
+  const limits = currentAgentResourceLimits()
+  if (
+    status?.platform === platform &&
+    status.cpuPercent === limits.cpuPercent &&
+    status.memoryPercent === limits.memoryPercent
+  ) {
     return status
   }
-  windowsJob = null
   status = initializeGovernor(platform)
   return status
 }
@@ -172,7 +221,7 @@ export function applyAgentProcessLimit(
       return api.isProcessInJob(windowsJob, pid) === true
     } catch (error) {
       status = unavailable(
-        computeAgentResourceLimits(),
+        currentAgentResourceLimits(),
         platform,
         `cannot add agent process ${pid} to the Windows Job Object: ${error instanceof Error ? error.message : String(error)}`
       )
@@ -194,7 +243,7 @@ export function withAgentResourceLimit(
   if (platform !== 'linux' || process.env.VITEST) {
     return spec
   }
-  const limits = computeAgentResourceLimits()
+  const limits = currentAgentResourceLimits()
   const cpuQuotaPercent = limits.cpuPercent * Math.max(1, os.cpus().length)
   return {
     ...spec,

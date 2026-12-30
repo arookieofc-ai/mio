@@ -13,6 +13,7 @@ import {
   AutomationList,
   AutomationRunIssue,
   AutomationRunNow,
+  AutomationQa,
   AutomationRuns,
   AutomationStartProjectWorkflow,
   AutomationUpdate
@@ -259,5 +260,11 @@ export const AUTOMATION_METHODS = [
       }
       return { runs: runtime.listAutomationRuns(params.automationId, params.expectedOwner) }
     }
+  }),
+  defineMethod({
+    name: 'automation.qa',
+    permission: 'workspace',
+    params: AutomationQa,
+    handler: async (params, { runtime }) => ({ view: await runtime.qa(params) })
   })
 ]

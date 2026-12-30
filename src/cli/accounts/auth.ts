@@ -46,6 +46,19 @@ function formatStatus(status: MioAccountServerStatus): string {
         `Last confirmed by Mio Cloud: ${new Date(status.lastConfirmedAt).toLocaleString()}`
       )
     }
+    const capability = status.capabilitySummary
+    if (capability) {
+      lines.push(
+        capability.contract === 'v1'
+          ? `Capability contract: ${capability.edition}`
+          : 'Capability contract: legacy compatibility'
+      )
+      if (capability.expired) {
+        lines.push('Capability contract expired; enterprise actions are disabled.')
+      } else if (!capability.orgMatches) {
+        lines.push('Capability contract belongs to another organization; actions are disabled.')
+      }
+    }
   } else if (status.state === 'unconfigured') {
     lines.push('Mio account sign-in is not configured for this build.')
   } else {

@@ -1,6 +1,8 @@
 # Legacy synchronous sqlite uses per file; counts may only go DOWN.
 # Worker/utility entries and modules only they import are exempt; anything event-loop code imports stays guarded.
 2 src/main/ai-vault/scanners/opencode/sqlite/session-scanner-opencode-sqlite-open.ts
+1 src/main/automations/qa/github-webhook-receiver.ts # QA webhook state and delivery store
+1 src/main/automations/qa/workflow-events.ts # QA workflow state and outbox transaction
 13 src/main/bots/bot-group-store-tables.ts # store-open table setup moved out of the store, keep-field triggers and the incremental remote-ask index pass (one-shot startup)
 50 src/main/bots/bot-group-store.ts # +3: one indexed remote-ask insert per post on append and its by-request lookup
 6 src/main/native-chat/agent-session-journal/database/journal-database.ts

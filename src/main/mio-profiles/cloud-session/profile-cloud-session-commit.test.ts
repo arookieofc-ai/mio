@@ -48,10 +48,12 @@ import {
 } from '../cloud-auth/profile-cloud-connect-attempts'
 import { linkMioProfileToCloud } from '../cloud-auth/profile-cloud-index'
 import {
+  commitCloudSessionCapabilities,
   readCloudSession,
   sessionFromExchange,
   signInCloudSession,
-  signOutRevokedCloudSession
+  signOutRevokedCloudSession,
+  takeCloudSessionTicket
 } from './profile-cloud-session-owner'
 import { readFreshMioCloudSession } from './profile-cloud-session-refresh'
 import { onMioCloudSessionInvalidated } from './profile-cloud-session-invalidation'
@@ -155,6 +157,37 @@ describe('commitExchangedCloudSession', () => {
       cloudProfileId: 'cp-user-b'
     })
     expect(await revokedTokens()).toEqual(['a-token'])
+  })
+
+  it('does not downgrade a contract when a legacy capability reply arrives', () => {
+    const contract = exchangeFor('user-a', 'a-token')
+    contract.capabilities = {
+      flags: { team_settings: true },
+      refreshedAt: 1,
+      edition: 'enterprise',
+      grants: { 'org.audit': true },
+      issuedAt: 1,
+      orgId: 'acme'
+    }
+    signInAs(contract)
+
+    const ticket = takeCloudSessionTicket(profileId, userDataPath)
+    expect(
+      commitCloudSessionCapabilities(profileId, userDataPath, ticket, {
+        capabilities: { flags: { team_settings: false }, refreshedAt: 2 }
+      })
+    ).not.toBeNull()
+
+    expect(readCloudSession(profileId, userDataPath)).toMatchObject({
+      status: 'found',
+      session: {
+        capabilities: {
+          edition: 'enterprise',
+          grants: { 'org.audit': true },
+          orgId: 'acme'
+        }
+      }
+    })
   })
 
   it('keeps the old account and revokes the new session when linking fails before the index changes', async () => {

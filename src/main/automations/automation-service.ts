@@ -61,6 +61,7 @@ export class AutomationService {
   private readonly terminalLauncher: Launch.AutomationTerminalLauncher | null
   private readonly botDispatcher: Launch.AutomationBotLauncher | null
   private readonly chatDispatcher: Launch.AutomationChatLauncher | null
+  private readonly onRunCompleted: AutomationServiceOptions['onRunCompleted'] | null
   /** Shares this service's lanes and tick; `drain` closes unused completed run terminals. */
   readonly runTerminalRetention: RunTerminalRetention | null
   once: AutomationOnceEffects | null = null
@@ -84,6 +85,7 @@ export class AutomationService {
     this.terminalLauncher = opts.terminalLauncher ?? null
     this.botDispatcher = opts.botDispatcher ?? null
     this.chatDispatcher = opts.chatDispatcher ?? null
+    this.onRunCompleted = opts.onRunCompleted ?? null
     this.publish = opts.onAutomationsChanged ?? null
     this.runs = createAutomationRunWriter(store, this.publish)
     this.dispatchQueue = createAutomationDispatchQueue({
@@ -209,13 +211,19 @@ export class AutomationService {
     if (run.usage) {
       return run
     }
-    return await writeAutomationRunUsage({
+    const completed = await writeAutomationRunUsage({
       store: this.store,
       runs: this.runs,
       run,
       claudeUsage: this.claudeUsage,
       codexUsage: this.codexUsage
     })
+    if (this.onRunCompleted) {
+      void Promise.resolve(this.onRunCompleted(completed)).catch((error: unknown) => {
+        console.warn('[automations] run completion callback failed:', error)
+      })
+    }
+    return completed
   }
 
   /** A tick during a pass queues one more pass at that tick's time; later ticks replace it, so a pass spanning two or more ticks catches up only the newest one. */

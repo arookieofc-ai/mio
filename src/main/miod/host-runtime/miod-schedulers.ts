@@ -8,13 +8,14 @@ import {
   agentCliAutoUpdateService,
   disposeAgentCliAutoUpdate
 } from '../../runtime/construction/runtime-agent-cli-auto-update'
+import type { BackendServiceCleanup } from '../../backend/service-composition'
 
 /** The host's own background jobs: automation schedules and workspace cleanup rules. */
 export function startMiodSchedulers(
   runtime: MioRuntimeService,
   store: Store,
   usage: MiodUsageClients,
-  registerCleanup: (cleanup: () => void) => void
+  registerCleanup: (cleanup: BackendServiceCleanup) => void
 ): void {
   startMiodAutomations(runtime, store, usage, registerCleanup)
   const cleanupRunner = startWorkspaceCleanupRunner(runtime, store)
