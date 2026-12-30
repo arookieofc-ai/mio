@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native'
-import { feedback, radii, spacing, type } from '../../theme/mobile-theme'
+import { feedback, radii, spacing, typography } from '../../theme/mobile-theme'
 import { themedStyleSheet } from '../../theme/themed-styles'
 
 const FLOATING_CONTROLS_BOTTOM = spacing.md
@@ -7,7 +7,7 @@ const LOAD_EARLIER_HEIGHT = 44
 const RETRY_PILL_HEIGHT = 28
 
 export const stylesSheet = themedStyleSheet((colors) => ({
-  gestureRoot: { flex: 1 },
+  hidden: { display: 'none' },
   root: {
     flex: 1,
     backgroundColor: colors.chatCanvas
@@ -20,9 +20,9 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     paddingBottom: spacing.xs
   },
   inputLockStatus: {
-    ...type.chatMeta,
     flexShrink: 1,
-    color: colors.textSecondary
+    color: colors.textSecondary,
+    fontSize: typography.metaSize
   },
   sendError: {
     alignItems: 'center',
@@ -35,9 +35,9 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     gap: spacing.sm
   },
   sendErrorText: {
-    ...type.chatMeta,
     flexShrink: 1,
     color: colors.statusRed,
+    fontSize: typography.metaSize,
     fontWeight: '600'
   },
   floatingControls: {
@@ -54,8 +54,7 @@ export const stylesSheet = themedStyleSheet((colors) => ({
   },
   // Clear of the edge fades at either end.
   listContent: {
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xl,
+    paddingVertical: spacing.lg,
     flexGrow: 1
   },
   fab: {
@@ -71,21 +70,17 @@ export const stylesSheet = themedStyleSheet((colors) => ({
   loadEarlier: {
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: LOAD_EARLIER_HEIGHT
+    height: LOAD_EARLIER_HEIGHT
   },
-  // Large text puts Try Again under the sentence.
   loadEarlierFailed: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.md
   },
   retryPill: {
     justifyContent: 'center',
-    minHeight: RETRY_PILL_HEIGHT,
-    paddingVertical: spacing.xxs,
+    height: RETRY_PILL_HEIGHT,
     paddingHorizontal: spacing.md,
     borderRadius: radii.control,
     backgroundColor: colors.bgRaised,
@@ -96,14 +91,14 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     opacity: feedback.pressedOpacity
   },
   retryPillLabel: {
-    ...type.chatMeta,
     color: colors.textSecondary,
+    fontSize: typography.metaSize,
     fontWeight: '600'
   },
   loadEarlierFailedText: {
-    ...type.chatMeta,
     flexShrink: 1,
     color: colors.textMuted,
+    fontSize: typography.metaSize,
     textAlign: 'center'
   }
 }))
