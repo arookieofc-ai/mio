@@ -14,21 +14,20 @@ func presentImageShareSheet(url: URL, from presenter: UIViewController) {
   presenter.present(controller, animated: true)
 }
 
-/// Adds an image or video to Photos with add-only access, which never shows the user's library to Orca.
-func saveImageToPhotoLibrary(url: URL, mime: String, promise: Promise) {
-  let type: PHAssetResourceType = mime.hasPrefix("video/") ? .video : .photo
+/// Adds the file to Photos with add-only access, which never shows the user's library to Mio.
+func saveImageToPhotoLibrary(url: URL, promise: Promise) {
   PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
     guard status == .authorized || status == .limited else {
-      promise.reject("native_image_permission_denied", "Orca is not allowed to add to Photos")
+      promise.reject("native_image_permission_denied", "Mio is not allowed to add to Photos")
       return
     }
     PHPhotoLibrary.shared().performChanges({
-      PHAssetCreationRequest.forAsset().addResource(with: type, fileURL: url, options: nil)
+      PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: url, options: nil)
     }) { saved, error in
       if saved {
         promise.resolve(nil)
       } else {
-        promise.reject("native_verb_failed", error?.localizedDescription ?? "Photos did not save the file")
+        promise.reject("native_verb_failed", error?.localizedDescription ?? "Photos did not save the image")
       }
     }
   }
