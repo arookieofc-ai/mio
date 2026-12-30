@@ -35,16 +35,21 @@ it('does not let a waiting retry block the next startup moved-project read', asy
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.useFakeTimers()
 
-  const state = {
-    wslMovedProjects: [] as readonly WslMovedProject[],
+  const state: Pick<
+    AppState,
+    'wslMovedProjects' | 'retainHiddenWslMovedProjects' | 'fetchWslMovedProjects'
+  > = {
+    wslMovedProjects: [],
     retainHiddenWslMovedProjects: vi.fn(),
     fetchWslMovedProjects: vi.fn()
   }
-  const set = ((update: Partial<AppState> | ((state: AppState) => Partial<AppState>)) => {
+  const set: Parameters<StateCreator<AppState>>[0] = (update) => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the helper only reads these fixture fields.
     const next = typeof update === 'function' ? update(state as unknown as AppState) : update
     Object.assign(state, next)
-  }) as unknown as Parameters<StateCreator<AppState>>[0]
-  const get = (() => state) as unknown as Parameters<StateCreator<AppState>>[1]
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this fixture supplies every state field the helper reads.
+  const get: Parameters<StateCreator<AppState>>[1] = () => state as unknown as AppState
 
   const failed = fetchWslMovedProjects(set, get, { beforeSessionRead: true })
   await vi.advanceTimersByTimeAsync(2_000)

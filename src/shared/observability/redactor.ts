@@ -1,9 +1,9 @@
 import {
-  isShortPasswordName,
   redactCredentialAssignments,
   redactShortPasswordAssignments
 } from './credential-assignment-redaction'
 import { replaceJwts } from './jwt-redaction'
+import { shouldDropAttributeKey } from './redaction-attribute-policy'
 import { isServerPathKey, redactServerPaths } from './server-path-redaction'
 
 // Apply idempotent redaction at sink write, bundle collection and server ingest.
@@ -84,54 +84,7 @@ const HORIZONTAL_WHITESPACE_RUN = /[^\S\r\n\u2028\u2029]*/y
 // Scan regex line terminators without invoking the regex engine for no-match lines.
 const LINE_TERMINATORS = ['\n', '\r', '\u2028', '\u2029'] as const
 
-// Case-insensitive because HTTP header casing varies.
-const CLIENT_ATTR_BLOCKLIST = new Set([
-  'env',
-  'environment',
-  'env_vars',
-  'api_key',
-  'api-key',
-  'apikey',
-  'authorization',
-  'bearer',
-  'cookie',
-  'password',
-  'set-cookie',
-  'secret',
-  'token',
-  'proxy-authorization',
-  'headers.authorization'
-])
-
-// Strip product-telemetry identity keys so bundles cannot re-identify telemetry history.
-const SERVER_ATTR_BLOCKLIST_EXTRA = new Set([
-  'install_id',
-  'installid',
-  'distinct_id',
-  'distinctid'
-])
-
 export type RedactorMode = 'client' | 'server'
-
-function shouldDropAttributeKey(key: string, mode: RedactorMode): boolean {
-  const k = key.toLowerCase()
-  const normalized = k.replace(/[^a-z0-9]+/g, '')
-  if (CLIENT_ATTR_BLOCKLIST.has(k)) {
-    return true
-  }
-  // Drop secret-key families whose unlabeled values cannot be classified by string rules.
-  if (
-    isShortPasswordName(key) ||
-    /\b(api[-_]?key|token|secret|password|bearer|authorization|private[-_]?key)\b/i.test(key) ||
-    /(apikey|token|secret|password|authorization|bearer|privkey|privatekey)/.test(normalized)
-  ) {
-    return true
-  }
-  if (mode === 'server' && SERVER_ATTR_BLOCKLIST_EXTRA.has(k)) {
-    return true
-  }
-  return false
-}
 
 /** Redacts concrete provider tokens, Bearer values, and URL credentials without rewriting prose or .env lines. */
 export function redactProviderTokens(input: string): string {

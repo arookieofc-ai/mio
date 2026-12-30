@@ -59,7 +59,9 @@ function AnsiText({ text }: { text: string }): React.JSX.Element {
         const backgroundColor =
           typeof segment.bg === 'number' ? ANSI_PALETTES.dark[segment.bg] : segment.bg
         if (typeof segment.bg === 'number') {
-          color ??= ANSI_PALETTES.dark[segment.bg % 8 === 0 ? 15 : 0]
+          if (color == null) {
+            color = ANSI_PALETTES.dark[segment.bg % 8 === 0 ? 15 : 0]
+          }
         }
         return (
           <span

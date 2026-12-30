@@ -37,7 +37,7 @@ describe('summarizeMcpServer', () => {
         GH_LABEL: 'github_pat_short',
         GL_LABEL: 'glpat-dev',
         REGION: 'ASIA',
-        AWS_REGION: 'ap-southeast-1',
+        CLOUD_REGION: 'ap-southeast-1',
         SHORT_KEY: 'AKIA123',
         NODE_ENV: 'production'
       }
@@ -52,7 +52,7 @@ describe('summarizeMcpServer', () => {
       GH_LABEL: 'github_pat_short',
       GL_LABEL: 'glpat-dev',
       REGION: 'ASIA',
-      AWS_REGION: 'ap-southeast-1',
+      CLOUD_REGION: 'ap-southeast-1',
       SHORT_KEY: 'AKIA123',
       NODE_ENV: 'production'
     })

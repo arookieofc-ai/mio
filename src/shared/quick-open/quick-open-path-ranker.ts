@@ -1,9 +1,5 @@
 import { isClipboardTextByteLengthOverLimit } from '../clipboard/clipboard-text'
-import {
-  rankQuickOpenLetter,
-  selectQuickOpenRanker,
-  type QuickOpenIndexedFile
-} from './quick-open-path-score'
+import { rankQuickOpenLetter, selectQuickOpenRanker } from './quick-open-path-score'
 import {
   createQuickOpenStreamQuery,
   lowerQuickOpenPath,
@@ -80,7 +76,7 @@ export class QuickOpenPathRanker {
       this.retained.add(path, 0, inputIndex)
     } else if (
       lowerPath === null ||
-      !this.rankMatch(terms, { path, lowerPath } as QuickOpenIndexedFile, inputIndex, this.retained)
+      !this.rankMatch(terms, { path, lowerPath }, inputIndex, this.retained)
     ) {
       return false
     }

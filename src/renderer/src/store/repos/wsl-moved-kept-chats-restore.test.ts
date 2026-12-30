@@ -48,7 +48,8 @@ it('restores retained repository chats into a workspace absent from the hydrated
     unifiedTabsByWorktree: {},
     hydrateTabsSession
   }
-  const get = (() => state) as unknown as Parameters<StateCreator<AppState>>[1]
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this fixture supplies every state field the helper reads.
+  const get: Parameters<StateCreator<AppState>>[1] = () => state as unknown as AppState
   vi.stubGlobal('window', {
     api: { session: { get: vi.fn().mockResolvedValue(session) } }
   })

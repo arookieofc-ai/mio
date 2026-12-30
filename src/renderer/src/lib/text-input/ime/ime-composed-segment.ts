@@ -1,5 +1,8 @@
 import { textLeftAfterSubmission } from '../../../../../shared/native-chat/input/drafts/submitted-draft-text'
-import { isHighSurrogate, isLowSurrogate } from '../../../../../shared/text/surrogate-safe-text-slice'
+import {
+  isHighSurrogate,
+  isLowSurrogate
+} from '../../../../../shared/text/surrogate-safe-text-slice'
 
 export type ImeCompositionBase = { text: string; start: number; end: number }
 

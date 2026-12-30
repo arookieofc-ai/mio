@@ -70,7 +70,7 @@ export function timeInstant(
 ): number | null {
   const local = LOCAL_TIME.exec(value)
   if (local?.[1] && local[2]) {
-    const wall = Date.parse(`${local[1]}T${local[2]}Z`)
+    const wall = Math.floor(Date.parse(`${local[1]}T${local[2]}Z`) / 1000) * 1000
     // Why: a clock like 25:00 would otherwise reach Intl in zonedWallInstant and throw a RangeError.
     if (Number.isNaN(wall)) {
       return null

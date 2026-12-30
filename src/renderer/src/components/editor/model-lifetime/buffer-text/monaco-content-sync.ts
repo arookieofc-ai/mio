@@ -172,6 +172,12 @@ function captureAppendSelections(
   model: editor.ITextModel
 ): () => void {
   const { endLineNumber, endColumn } = model.getFullModelRange()
+  if (
+    typeof editorInstance.getSelections !== 'function' ||
+    typeof editorInstance.setSelections !== 'function'
+  ) {
+    return () => undefined
+  }
   const selections = editorInstance.getSelections() ?? []
   const endsAtAppend = (selection: (typeof selections)[number]): boolean =>
     !(
