@@ -1,8 +1,6 @@
 import { getProviderChecksOutcome } from '../../../../../../shared/source-control/checks/provider-check-summary'
-import type { PRCheckDetail } from '#shared/github/checks/check-types'
 import type { CheckStatus } from '../../../../../../shared/github/pull-requests/pull-request-types'
 import type { HostedReviewInfo } from '../../../../../../shared/source-control/hosted-review/hosted-review-contracts'
-import { getCheckCounts } from '@/components/github/pr-check-counts'
 import { translate } from '@/i18n/i18n'
 import type {
   ParentPrChecksGroupKey,
@@ -128,20 +126,19 @@ export function getRowCheckTone(
 export function getRowSummary(
   status: ParentPrChecksRowStatus,
   review: HostedReviewInfo | null | undefined,
-  checks: readonly PRCheckDetail[]
+  detailNames: readonly string[]
 ): string {
-  const count = status === 'failing' || status === 'pending' ? getCheckCounts(checks)[status] : 0
-  if (count > 0) {
+  if (detailNames.length > 0 && (status === 'failing' || status === 'pending')) {
     return status === 'failing'
       ? translate(
           'auto.components.rightSidebar.parentPrChecks.rowSummary.failingCount',
           '{{value0}} failing',
-          { value0: count }
+          { value0: detailNames.length }
         )
       : translate(
           'auto.components.rightSidebar.parentPrChecks.rowSummary.pendingCount',
           '{{value0}} pending',
-          { value0: count }
+          { value0: detailNames.length }
         )
   }
   switch (status) {

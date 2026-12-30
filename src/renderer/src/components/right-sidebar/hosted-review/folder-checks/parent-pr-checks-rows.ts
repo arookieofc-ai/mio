@@ -3,7 +3,6 @@ import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { HostedReviewInfo } from '../../../../../../shared/source-control/hosted-review/hosted-review-contracts'
 import { hostedReviewInfoFromGitHubPRInfo } from '../../../../../../shared/source-control/hosted-review/hosted-review-github'
-import { getProviderChecksOutcome } from '#shared/source-control/checks/provider-check-summary'
 import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
 import { isGitHubPRSuppressed } from '../../../../../../shared/worktree/hosted-review/github-pr-suppression'
 import { getWorktreeCardPrDisplay } from '@/components/sidebar/workspace-card/review/worktree-card-pr-display'
@@ -71,13 +70,7 @@ export function summarizeParentPrChecksRows(
   return {
     attached: rows.length,
     knownReview: rows.filter((row) => row.reviewLabel !== null && row.status !== 'noReview').length,
-    failing: rows.filter(
-      (row) =>
-        row.status === 'failing' ||
-        // A conflict hides the check status, but its checks can fail too.
-        (row.status === 'conflict' &&
-          getProviderChecksOutcome(row.checksSummary, row.reviewStatus ?? 'neutral') === 'failure')
-    ).length,
+    failing: rows.filter((row) => row.group === 'needsAttention').length,
     pending: rows.filter((row) => row.group === 'pending').length,
     passing: rows.filter((row) => row.group === 'passing').length,
     noPr: rows.filter((row) => row.status === 'noReview').length,
@@ -153,7 +146,7 @@ function buildParentPrChecksRow(
     reviewStatus: review?.status ?? fallbackDisplay?.status ?? null,
     provider: review?.provider ?? fallbackDisplay?.provider ?? null,
     githubRepository: review?.provider === 'github' ? (review.githubRepository ?? null) : null,
-    summary: getRowSummary(status, review, checkDetails),
+    summary: getRowSummary(status, review, detailNames),
     detailNames,
     checks: checkDetails,
     isRefreshing: outcome?.kind === 'loading',
