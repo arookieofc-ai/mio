@@ -15,7 +15,11 @@ it('preserves capability admission errors across the RPC envelope', () => {
     ok: false,
     error: {
       code: 'mio_capability_denied',
-      message: 'mio_capability_denied:org.management:edition'
+      message: 'mio_capability_denied:org.management:edition',
+      data: {
+        capability: 'org.management',
+        reason: 'edition'
+      }
     }
   })
 })
