@@ -4,6 +4,7 @@ import {
   MIO_PRODUCT_EDITION_CORE,
   MIO_PRODUCT_EDITION_ENTERPRISE,
   getMioCapabilityDocument,
+  hasMioCapabilityContract,
   hasMioCapability,
   isMioCapabilityDocumentExpired,
   normalizeMioCapabilityDocument
@@ -14,6 +15,7 @@ import {
   assertMioCapability,
   mioCapabilityDenialReason
 } from './mio-capability-admission'
+import { getGoverningTeamCapabilities, MIO_CLOUD_TEAM_SETTINGS } from './mio-cloud-team-policy'
 
 it('normalizes a legacy response to Core without granting enterprise capabilities', () => {
   const document = normalizeMioCapabilityDocument({ flags: { 'relay.use': true } }, 100)
@@ -101,6 +103,30 @@ it('does not let a Core document grant an Enterprise capability', () => {
   expect(mioCapabilityDenialReason(capabilities, MIO_CAPABILITY_KEYS.organization, 100)).toBe(
     'edition'
   )
+})
+
+it('intersects the capability contract with team policy while keeping legacy policy readable', () => {
+  const policy = { orgIds: ['acme'] }
+  const legacy = {
+    flags: { [MIO_CLOUD_TEAM_SETTINGS]: true },
+    teamPolicy: policy,
+    refreshedAt: 100
+  }
+  const core = {
+    ...legacy,
+    edition: MIO_PRODUCT_EDITION_CORE,
+    grants: {}
+  }
+  const enterprise = {
+    ...legacy,
+    edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+    grants: { [MIO_CAPABILITY_KEYS.organization]: true }
+  }
+
+  expect(hasMioCapabilityContract(legacy)).toBe(false)
+  expect(getGoverningTeamCapabilities(legacy)).toBe(legacy)
+  expect(getGoverningTeamCapabilities(core)).toBeUndefined()
+  expect(getGoverningTeamCapabilities(enterprise)).toBe(enterprise)
 })
 
 it('throws a stable admission error for a missing grant', () => {
