@@ -33,6 +33,7 @@ describe('RuntimeQaEffects', () => {
     const runtime = {
       resolveRuntimeFileTarget: vi.fn(
         async () =>
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mock only needs the resolved worktree path and local execution host consumed by this test.
           ({
             worktree: { path: 'D:\\repo' },
             executionHostId: 'local'
@@ -51,6 +52,7 @@ describe('RuntimeQaEffects', () => {
     const runtime = {
       resolveRuntimeFileTarget: vi.fn(
         async () =>
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mock only needs the resolved worktree path and local execution host consumed by this test.
           ({
             worktree: { path: 'D:\\repo' },
             executionHostId: 'local'

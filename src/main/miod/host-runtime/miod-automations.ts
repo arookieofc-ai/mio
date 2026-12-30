@@ -15,7 +15,8 @@ import type { BackendServiceCleanup } from '../../backend/service-composition'
 
 type AutomationStore = Pick<Store, 'listAutomations' | 'listAutomationRuns'>
 
-const QA_SYNC_INTERVAL_MS = 60_000
+const QA_SYNC_ACTIVE_INTERVAL_MS = 60_000
+const QA_SYNC_IDLE_INTERVAL_MS = 10 * 60_000
 
 let runningQaService: QaService | null = null
 
@@ -26,21 +27,25 @@ export function startMiodAutomations(
   registerCleanup: (cleanup: BackendServiceCleanup) => void
 ): void {
   const qaEffects = createRuntimeQaEffects({ runtime })
-  let qaSyncTimer: ReturnType<typeof setInterval> | undefined
+  let qaSyncTimer: ReturnType<typeof setTimeout> | undefined
   let qaSyncInFlight = false
+  let qaSyncStopped = false
   const qaReady = createQaService({
     userDataPath: getAppEnvironment().getPath('userData'),
     effects: qaEffects
   }).then(async (qa) => {
     await qa.start()
     registerWaitingQaRuns(qa, qaEffects)
-    const syncWaitingRuns = async (): Promise<void> => {
+    const syncWaitingRuns = async (): Promise<boolean> => {
       if (qaSyncInFlight) {
-        return
+        return false
       }
       qaSyncInFlight = true
+      let hadWaitingRuns = false
       try {
-        for (const run of qa.engine.store.waiting()) {
+        const waitingRuns = qa.engine.store.waiting()
+        hadWaitingRuns = waitingRuns.length > 0
+        for (const run of waitingRuns) {
           try {
             await qa.engine.sync(run)
           } catch (error) {
@@ -51,13 +56,27 @@ export function startMiodAutomations(
       } finally {
         qaSyncInFlight = false
       }
+      return hadWaitingRuns
     }
-    qaSyncTimer = setInterval(() => {
-      void syncWaitingRuns()
-    }, QA_SYNC_INTERVAL_MS)
+    let nextSyncDelayMs = QA_SYNC_ACTIVE_INTERVAL_MS
+    const scheduleSync = (): void => {
+      if (qaSyncStopped) {
+        return
+      }
+      qaSyncTimer = setTimeout(() => {
+        qaSyncTimer = undefined
+        void syncWaitingRuns().then((hadWaitingRuns) => {
+          nextSyncDelayMs = hadWaitingRuns ? QA_SYNC_ACTIVE_INTERVAL_MS : QA_SYNC_IDLE_INTERVAL_MS
+          scheduleSync()
+        })
+      }, nextSyncDelayMs)
+    }
     runningQaService = qa
     runtime.setQaService(qa)
-    void syncWaitingRuns()
+    void syncWaitingRuns().then((hadWaitingRuns) => {
+      nextSyncDelayMs = hadWaitingRuns ? QA_SYNC_ACTIVE_INTERVAL_MS : QA_SYNC_IDLE_INTERVAL_MS
+      scheduleSync()
+    })
     return qa
   })
   void qaReady.catch((error: unknown) => {
@@ -80,8 +99,9 @@ export function startMiodAutomations(
   // Stop before final profile flush so runs cannot persist afterward.
   registerCleanup(async () => {
     service.stop()
+    qaSyncStopped = true
     if (qaSyncTimer) {
-      clearInterval(qaSyncTimer)
+      clearTimeout(qaSyncTimer)
       qaSyncTimer = undefined
     }
     await qaReady.then(

@@ -134,11 +134,11 @@ export function createRuntimeQaEffects(options: RuntimeQaEffectsOptions): Runtim
           stdin: JSON.stringify({ title, body }),
           idempotent: false
         })
-        const data = JSON.parse(stdout) as {
+        const data: {
           number?: unknown
           html_url?: unknown
           url?: unknown
-        }
+        } = JSON.parse(stdout)
         if (typeof data.number !== 'number' || !Number.isSafeInteger(data.number)) {
           throw new Error('GitHub returned an invalid QA issue.')
         }
@@ -162,16 +162,16 @@ export function createRuntimeQaEffects(options: RuntimeQaEffectsOptions): Runtim
           ['api', '--paginate', '--slurp', `repos/${repo}/issues/${number}/comments?per_page=100`],
           { host: project.host, idempotent: true }
         )
-        const issue = JSON.parse(issueResponse.stdout) as {
+        const issue: {
           html_url?: unknown
           state?: unknown
-        }
-        const commentPages = JSON.parse(commentsResponse.stdout) as {
+        } = JSON.parse(issueResponse.stdout)
+        const commentPages: {
           id?: unknown
           body?: unknown
           html_url?: unknown
           user?: { login?: unknown; type?: unknown }
-        }[][]
+        }[][] = JSON.parse(commentsResponse.stdout)
         const comments = commentPages.flat()
         const feedback: QaFeedback[] = comments
           .filter(

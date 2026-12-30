@@ -55,7 +55,7 @@ type ParsedComment = {
 }
 
 function parseComment(body: Buffer, deliveryId: string): ParsedComment | null {
-  const payload = JSON.parse(body.toString('utf8')) as {
+  const payload: {
     action?: string
     repository?: { full_name?: string; owner?: { login?: string }; name?: string }
     issue?: {
@@ -67,7 +67,7 @@ function parseComment(body: Buffer, deliveryId: string): ParsedComment | null {
     comment?: { body?: string | null; html_url?: string }
     sender?: { login?: string; type?: string }
     installation?: { id?: number | string }
-  }
+  } = JSON.parse(body.toString('utf8'))
   const issue = payload.issue
   if (
     payload.action !== 'created' ||

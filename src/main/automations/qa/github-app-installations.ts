@@ -61,7 +61,7 @@ export class GitHubAppInstallationRegistry {
     if (event !== 'installation' && event !== 'installation_repositories') {
       return
     }
-    const payload = JSON.parse(body.toString('utf8')) as InstallationPayload
+    const payload: InstallationPayload = JSON.parse(body.toString('utf8'))
     const id = payload.installation?.id
     if (id === undefined) {
       return

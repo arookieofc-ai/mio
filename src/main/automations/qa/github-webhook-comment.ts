@@ -16,7 +16,7 @@ export async function persistQaComment(
 ) {
   const existing = db
     .prepare('SELECT processed FROM qa_webhook_deliveries WHERE delivery_id=?')
-    .get(parsed.deliveryId) as { processed: number } | undefined
+    .get(parsed.deliveryId)
   if (existing?.processed) {
     respond(res, 200, { accepted: true, duplicate: true })
     return

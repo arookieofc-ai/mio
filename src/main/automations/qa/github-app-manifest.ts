@@ -40,12 +40,12 @@ export async function exchangeGitHubAppManifestCode(
       body: '{}'
     }
   )
-  const payload = (await response.json().catch(() => null)) as {
+  const payload: {
     id?: unknown
     slug?: unknown
     webhook_secret?: unknown
     pem?: unknown
-  } | null
+  } | null = await response.json().catch(() => null)
   if (
     !response.ok ||
     typeof payload?.id !== 'number' ||

@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { AutomationAuthorityRef } from '../../../../../shared/automations/ownership/automation-owner-ref'
 import type { QaAction, QaView } from '../../../../../shared/automations/qa-workflow'
@@ -48,6 +49,8 @@ function statusLabel(view: QaView, t: ReturnType<typeof useTranslate>): string {
       return t('auto.components.automations.qa.decision', 'Needs your decision')
     case 'blocked':
       return t('auto.components.automations.qa.blocked', 'Self-test failed')
+    case undefined:
+    case null:
     default:
       return t('auto.components.automations.qa.enabled', 'Enabled')
   }
@@ -96,21 +99,15 @@ export function AutomationQaPanel({
   }, [request])
 
   useEffect(() => {
-    let cancelled = false
-    let timer: ReturnType<typeof setTimeout> | undefined
     const poll = async (): Promise<void> => {
-      const result = await refresh()
-      if (cancelled || (!command?.trim() && !result?.rule)) {
-        return
-      }
-      timer = setTimeout(() => void poll(), 30_000)
+      await refresh()
     }
-    void poll()
+    const stopPolling = installWindowVisibilityInterval({
+      run: () => void poll(),
+      intervalMs: 30_000
+    })
     return () => {
-      cancelled = true
-      if (timer) {
-        clearTimeout(timer)
-      }
+      stopPolling()
     }
   }, [command, refresh])
 
@@ -126,30 +123,28 @@ export function AutomationQaPanel({
       return
     }
     setPending(true)
-    try {
-      setError(null)
-      const next = await callRuntimeRpc<QaView>(
-        runtimeTarget(authority),
-        'automation.qa',
-        {
-          automationId,
-          runId: run.id,
-          revision: run.revision,
-          action
-        },
-        {
-          timeoutMs: 30_000,
-          ...(authority.kind === 'runtime'
-            ? { expectedEnvironmentPairingRevision: authority.pairingRevision }
-            : {})
-        }
+    setError(null)
+    void callRuntimeRpc<QaView>(
+      runtimeTarget(authority),
+      'automation.qa',
+      {
+        automationId,
+        runId: run.id,
+        revision: run.revision,
+        action
+      },
+      {
+        timeoutMs: 30_000,
+        ...(authority.kind === 'runtime'
+          ? { expectedEnvironmentPairingRevision: authority.pairingRevision }
+          : {})
+      }
+    )
+      .then((next) => setView(next))
+      .catch((caught: unknown) =>
+        setError(caught instanceof Error ? caught.message : String(caught))
       )
-      setView(next)
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
-    } finally {
-      setPending(false)
-    }
+      .finally(() => setPending(false))
   }
 
   const enable = async (): Promise<void> => {
@@ -157,38 +152,38 @@ export function AutomationQaPanel({
       return
     }
     setPending(true)
-    try {
-      setError(null)
-      const next = await request({
-        type: 'start',
-        command: command.trim(),
-        submit: true,
-        ai: false,
-        automatic: true
+    setError(null)
+    void request({
+      type: 'start',
+      command: command.trim(),
+      submit: true,
+      ai: false,
+      automatic: true
+    })
+      .then((next) => {
+        if (next) {
+          setView(next)
+        }
       })
-      if (next) {
-        setView(next)
-      }
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
-    } finally {
-      setPending(false)
-    }
+      .catch((caught: unknown) =>
+        setError(caught instanceof Error ? caught.message : String(caught))
+      )
+      .finally(() => setPending(false))
   }
 
   const disable = async (): Promise<void> => {
     setPending(true)
-    try {
-      setError(null)
-      const next = await request({ type: 'disable' })
-      if (next) {
-        setView(next)
-      }
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught))
-    } finally {
-      setPending(false)
-    }
+    setError(null)
+    void request({ type: 'disable' })
+      .then((next) => {
+        if (next) {
+          setView(next)
+        }
+      })
+      .catch((caught: unknown) =>
+        setError(caught instanceof Error ? caught.message : String(caught))
+      )
+      .finally(() => setPending(false))
   }
 
   if (!view?.rule && !command?.trim()) {

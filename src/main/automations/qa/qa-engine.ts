@@ -224,7 +224,6 @@ export class QaEngine {
       case 'read':
       case 'disable':
       case 'start':
-      default:
         throw new Error('Invalid action')
     }
   }

@@ -47,10 +47,9 @@ export class WorkflowStore {
   }
 
   private ensureRuleSchema() {
-    const columns = this.db.prepare('PRAGMA table_info(qa_rules)').all() as {
-      name?: unknown
-      pk?: unknown
-    }[]
+    const columns: { name?: unknown; pk?: unknown }[] = this.db
+      .prepare('PRAGMA table_info(qa_rules)')
+      .all()
     if (columns.length === 0) {
       this.db.exec(`
         CREATE TABLE qa_rules (
@@ -103,9 +102,9 @@ export class WorkflowStore {
 
   configure(automation: string, workspace: string, rule?: QaRule) {
     if (rule) {
-      const latest = this.db
+      const latest: { since?: unknown } | undefined = this.db
         .prepare('SELECT MAX(since) AS since FROM qa_rules WHERE automation=? AND workspace=?')
-        .get(automation, workspace) as { since?: unknown } | undefined
+        .get(automation, workspace)
       const since = Math.max(
         Date.now(),
         Number.isSafeInteger(Number(latest?.since)) ? Number(latest?.since) + 1 : 0

@@ -129,7 +129,7 @@ export class GitHubQaAppInstaller {
     const initial = await this.options.readState()
     const existing = findGitHubQaInstallation(initial, fullName)
     if (existing) {
-      return existing as GitHubQaInstallation
+      return toGitHubQaInstallation(existing)
     }
     if (signal?.aborted) {
       throw signal.reason ?? new Error('GitHub App installation was cancelled.')
@@ -143,9 +143,22 @@ export class GitHubQaAppInstaller {
       const state = await this.options.readState()
       const installation = findGitHubQaInstallation(state, fullName)
       if (installation) {
-        return installation as GitHubQaInstallation
+        return toGitHubQaInstallation(installation)
       }
     }
     throw new Error(`GitHub App installation was not completed for ${fullName}.`)
+  }
+}
+
+function toGitHubQaInstallation(installation: {
+  installationId: string
+  accountLogin: string
+  repositories: readonly { fullName: string }[] | null
+}): GitHubQaInstallation {
+  return {
+    installationId: installation.installationId,
+    accountLogin: installation.accountLogin,
+    repositories:
+      installation.repositories?.map((repository) => ({ fullName: repository.fullName })) ?? null
   }
 }
