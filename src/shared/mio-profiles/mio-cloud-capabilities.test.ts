@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   MIO_CAPABILITY_KEYS,
+  MIO_ENTERPRISE_CAPABILITY_KEYS,
   MIO_PRODUCT_EDITION_CORE,
   MIO_PRODUCT_EDITION_ENTERPRISE,
   getMioCapabilityDocument,
@@ -112,6 +113,20 @@ it('does not let a Core document grant an Enterprise capability', () => {
   expect(mioCapabilityDenialReason(capabilities, MIO_CAPABILITY_KEYS.organization, 100)).toBe(
     'edition'
   )
+})
+
+it('rejects every Enterprise grant from a Core document', () => {
+  const capabilities = {
+    flags: {},
+    refreshedAt: 100,
+    edition: MIO_PRODUCT_EDITION_CORE,
+    grants: Object.fromEntries(MIO_ENTERPRISE_CAPABILITY_KEYS.map((key) => [key, true]))
+  }
+
+  for (const key of MIO_ENTERPRISE_CAPABILITY_KEYS) {
+    expect(hasMioCapability(capabilities, key)).toBe(false)
+    expect(mioCapabilityDenialReason(capabilities, key, 100)).toBe('edition')
+  }
 })
 
 it('intersects the capability contract with team policy while keeping legacy policy readable', () => {
