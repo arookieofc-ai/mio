@@ -10,6 +10,7 @@ import type {
 import { assertMioCapabilityForOrg } from '../../shared/mio-profiles/mio-capability-admission'
 import {
   hasMioCapabilityContract,
+  mioCapabilityContractChanged,
   MIO_CAPABILITY_KEYS
 } from '../../shared/mio-profiles/mio-cloud-capabilities'
 import { getProfileUserDataPath } from './profile-storage-paths'
@@ -206,6 +207,7 @@ function authPolicyChanged(previous: MioProfileAuthStatus, next: MioProfileAuthS
     previous.state !== next.state ||
     JSON.stringify(previous.capabilities?.flags) !== JSON.stringify(next.capabilities?.flags) ||
     JSON.stringify(previous.capabilities?.teamPolicy) !==
-      JSON.stringify(next.capabilities?.teamPolicy)
+      JSON.stringify(next.capabilities?.teamPolicy) ||
+    mioCapabilityContractChanged(previous.capabilities, next.capabilities)
   )
 }

@@ -7,6 +7,7 @@ import {
   hasMioCapabilityContract,
   hasMioCapability,
   isMioCapabilityDocumentExpired,
+  mioCapabilityContractChanged,
   mioCapabilityDocumentMatchesOrg,
   normalizeMioCapabilityDocument
 } from './mio-cloud-capabilities'
@@ -214,4 +215,39 @@ it('throws a stable admission error for a missing grant', () => {
       reason: 'missing'
     })
   }
+})
+
+it('detects contract changes without treating grant order or refresh time as policy changes', () => {
+  const previous = {
+    flags: { legacy: true },
+    refreshedAt: 100,
+    edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+    grants: {
+      [MIO_CAPABILITY_KEYS.audit]: true,
+      [MIO_CAPABILITY_KEYS.organization]: false
+    },
+    issuedAt: 90,
+    expiresAt: 200,
+    orgId: 'acme',
+    policyVersion: 'policy-1'
+  }
+  const samePolicy = {
+    ...previous,
+    refreshedAt: 200,
+    grants: {
+      [MIO_CAPABILITY_KEYS.organization]: false,
+      [MIO_CAPABILITY_KEYS.audit]: true
+    }
+  }
+
+  expect(mioCapabilityContractChanged(previous, samePolicy)).toBe(false)
+  expect(
+    mioCapabilityContractChanged(previous, {
+      ...samePolicy,
+      grants: { [MIO_CAPABILITY_KEYS.audit]: false }
+    })
+  ).toBe(true)
+  expect(mioCapabilityContractChanged(previous, { ...samePolicy, flags: { legacy: false } })).toBe(
+    false
+  )
 })
