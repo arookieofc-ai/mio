@@ -7,6 +7,7 @@ import {
   hasMioCapabilityContract,
   hasMioCapability,
   isMioCapabilityDocumentExpired,
+  mioCapabilityDocumentMatchesOrg,
   normalizeMioCapabilityDocument
 } from './mio-cloud-capabilities'
 import {
@@ -127,6 +128,20 @@ it('intersects the capability contract with team policy while keeping legacy pol
   expect(getGoverningTeamCapabilities(legacy)).toBe(legacy)
   expect(getGoverningTeamCapabilities(core)).toBeUndefined()
   expect(getGoverningTeamCapabilities(enterprise)).toBe(enterprise)
+})
+
+it('does not apply an organization-bound document to another active organization', () => {
+  const capabilities = {
+    flags: {},
+    refreshedAt: 100,
+    edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+    grants: { [MIO_CAPABILITY_KEYS.organization]: true },
+    orgId: 'acme'
+  }
+
+  expect(mioCapabilityDocumentMatchesOrg(capabilities, 'acme')).toBe(true)
+  expect(mioCapabilityDocumentMatchesOrg(capabilities, 'other')).toBe(false)
+  expect(mioCapabilityDocumentMatchesOrg(capabilities, undefined)).toBe(false)
 })
 
 it('throws a stable admission error for a missing grant', () => {

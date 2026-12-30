@@ -7,6 +7,7 @@ import { isValidAppVersion } from '../app-lifecycle/identity/app-version'
 import {
   hasMioCapability,
   hasMioCapabilityContract,
+  mioCapabilityDocumentMatchesOrg,
   MIO_CAPABILITY_KEYS,
   type MioCloudCapabilities
 } from './mio-cloud-capabilities'
@@ -76,7 +77,10 @@ export function isMioCloudTeamFeatureBlocked(
 export function getMioCloudTeamCapabilities(
   auth: MioProfileAuthStatus | null
 ): MioCloudCapabilities | undefined {
-  return auth?.state === 'connected' && auth.cloud
+  if (auth?.state !== 'connected' || !auth.cloud) {
+    return undefined
+  }
+  return mioCapabilityDocumentMatchesOrg(auth.capabilities, auth.cloud.activeOrgId)
     ? getGoverningTeamCapabilities(auth.capabilities)
     : undefined
 }
