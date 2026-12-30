@@ -33,6 +33,10 @@ export function getActiveTeamCapabilities(): MioCloudCapabilities | undefined {
   return getGoverningTeamCapabilities(getActiveCloudSession()?.capabilities)
 }
 
+export function getActiveMioCloudCapabilities(): MioCloudCapabilities | undefined {
+  return getActiveCloudSession()?.capabilities
+}
+
 export function getActivePolicyRefreshState(): 'governed' | 'member' | 'personal' | undefined {
   const session = getActiveCloudSession()
   if (!session) {
