@@ -39,7 +39,7 @@ export function mioCapabilityDenialReason(
   ) {
     return 'edition'
   }
-  return hasMioCapability(capabilities, key) ? undefined : 'missing'
+  return hasMioCapability(capabilities, key, now) ? undefined : 'missing'
 }
 
 export function assertMioCapability(

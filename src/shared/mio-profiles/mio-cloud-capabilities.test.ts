@@ -102,6 +102,20 @@ it('does not grant capabilities after the document expires', () => {
   ).toBe(false)
 })
 
+it('uses the admission clock consistently before a capability document expires', () => {
+  const capabilities = {
+    flags: {},
+    refreshedAt: 100,
+    edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+    grants: { [MIO_CAPABILITY_KEYS.audit]: true },
+    issuedAt: 100,
+    expiresAt: 200
+  }
+
+  expect(mioCapabilityDenialReason(capabilities, MIO_CAPABILITY_KEYS.audit, 150)).toBeUndefined()
+  expect(mioCapabilityDenialReason(capabilities, MIO_CAPABILITY_KEYS.audit, 200)).toBe('expired')
+})
+
 it('does not let a Core document grant an Enterprise capability', () => {
   const capabilities = {
     flags: {},
