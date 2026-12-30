@@ -63,4 +63,35 @@ describe('RuntimeQaEffects', () => {
 
     await expect(effects.verify(run())).resolves.toBeUndefined()
   })
+
+  it('publishes one idempotent feedback summary comment', async () => {
+    const gh = vi.fn()
+    gh.mockResolvedValueOnce({ stdout: '[[]]' })
+    const runtime = {
+      resolveRuntimeFileTarget: vi.fn(
+        async () =>
+          ({
+            worktree: { path: 'D:\\repo' },
+            executionHostId: 'local'
+          }) as unknown as ResolvedRuntimeFileTarget
+      )
+    }
+    const effects = createRuntimeQaEffects({ runtime, gh })
+    const withTicket = {
+      ...run(),
+      ticket: { number: 7, url: 'https://github.com/owner/repo/issues/7' },
+      feedback: [{ id: 'github:1', author: 'qa', body: '登录失败', url: 'https://example.test/1' }]
+    }
+
+    expect(effects.publishSummary).toBeDefined()
+    await effects.publishSummary!(withTicket, '• 登录失败')
+    expect(gh).toHaveBeenCalledTimes(2)
+    const postedBody = JSON.parse(String(gh.mock.calls[1]?.[1]?.stdin)).body as string
+    expect(postedBody).toContain('Mio QA 反馈汇总')
+    expect(postedBody).toContain('https://example.test/1')
+
+    gh.mockResolvedValueOnce({ stdout: JSON.stringify([[{ body: postedBody }]]) })
+    await effects.publishSummary!(withTicket, '• 登录失败')
+    expect(gh).toHaveBeenCalledTimes(3)
+  })
 })

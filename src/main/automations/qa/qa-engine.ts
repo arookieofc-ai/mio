@@ -72,6 +72,7 @@ export type QaEffects = {
     number: number
   ): Promise<{ ticket: QaTicket; feedback: QaFeedback[]; closed: boolean }>
   summarize(feedback: QaFeedback[]): Promise<string>
+  publishSummary?(run: QaRun, summary: string): Promise<void>
 }
 
 function message(error: unknown) {
@@ -203,6 +204,13 @@ export class QaEngine {
         summary = result
       } catch (caught) {
         error = message(caught)
+      }
+    }
+    if (this.effects.publishSummary && summary.trim()) {
+      try {
+        await this.effects.publishSummary(run, summary)
+      } catch (caught) {
+        error ??= message(caught)
       }
     }
     this.move(run, 'qa.summarized', { summary, error })
