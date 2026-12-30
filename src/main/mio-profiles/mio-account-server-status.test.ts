@@ -97,3 +97,29 @@ it('marks a stale organization-bound document as unusable', () => {
 
   expect(summary.orgMatches).toBe(false)
 })
+
+it('binds the server status summary to the active organization', () => {
+  const auth: MioProfileAuthStatus = {
+    activeProfileId: 'local-default',
+    configured: true,
+    state: 'connected',
+    persistence: 'encrypted',
+    cloud: {
+      cloudProfileId: 'cloud-profile',
+      userId: 'user',
+      email: 'user@example.com',
+      activeOrgId: 'other',
+      linkedAt: 1
+    },
+    capabilities: {
+      flags: {},
+      refreshedAt: 100,
+      edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+      grants: { [MIO_CAPABILITY_KEYS.audit]: true },
+      issuedAt: 100,
+      orgId: 'acme'
+    }
+  }
+
+  expect(toServerStatus(auth, storage).capabilitySummary?.orgMatches).toBe(false)
+})
