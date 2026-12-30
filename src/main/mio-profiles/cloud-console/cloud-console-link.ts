@@ -19,7 +19,7 @@ import { ensureActiveMioProfile, type ActiveMioProfileState } from '../profile-i
 import {
   MIO_CAPABILITY_DENIED_CODE,
   MioCapabilityDeniedError,
-  assertMioCapability
+  assertMioCapabilityForOrg
 } from '../../../shared/mio-profiles/mio-capability-admission'
 import {
   hasMioCloudConsoleCapability,
@@ -109,9 +109,9 @@ async function mintTicket(
     async (session) => {
       consoleOrigin = cleanCloudServiceOrigin(session.capabilities.consoleOrigin, false)
       try {
-        if (hasMioCloudConsoleCapability(session.capabilities)) {
+        if (hasMioCloudConsoleCapability(session.capabilities, orgId)) {
           if (session.capabilities.edition !== undefined) {
-            assertMioCapability(session.capabilities, MIO_CLOUD_CONSOLE_CAPABILITY)
+            assertMioCapabilityForOrg(session.capabilities, MIO_CLOUD_CONSOLE_CAPABILITY, orgId)
           }
         } else {
           denied = true

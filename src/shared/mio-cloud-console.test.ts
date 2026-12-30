@@ -32,4 +32,16 @@ it('keeps the legacy console flag only for sessions without a capability contrac
       grants: { [MIO_CLOUD_CONSOLE_CAPABILITY]: true }
     })
   ).toBe(true)
+  expect(
+    hasMioCloudConsoleCapability(
+      {
+        flags: {},
+        refreshedAt: 1,
+        edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+        grants: { [MIO_CLOUD_CONSOLE_CAPABILITY]: true },
+        orgId: 'acme'
+      },
+      'other'
+    )
+  ).toBe(false)
 })

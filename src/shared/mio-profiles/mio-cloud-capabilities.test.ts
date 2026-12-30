@@ -14,6 +14,7 @@ import {
   MIO_CAPABILITY_DENIED_CODE,
   MioCapabilityDeniedError,
   assertMioCapability,
+  assertMioCapabilityForOrg,
   mioCapabilityDenialReason
 } from './mio-capability-admission'
 import { getGoverningTeamCapabilities, MIO_CLOUD_TEAM_SETTINGS } from './mio-cloud-team-policy'
@@ -142,6 +143,19 @@ it('does not apply an organization-bound document to another active organization
   expect(mioCapabilityDocumentMatchesOrg(capabilities, 'acme')).toBe(true)
   expect(mioCapabilityDocumentMatchesOrg(capabilities, 'other')).toBe(false)
   expect(mioCapabilityDocumentMatchesOrg(capabilities, undefined)).toBe(false)
+})
+
+it('reports an organization mismatch through the admission contract', () => {
+  const capabilities = normalizeMioCapabilityDocument({
+    edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+    grants: { [MIO_CAPABILITY_KEYS.organization]: true },
+    orgId: 'acme',
+    issuedAt: 100
+  })
+
+  expect(() =>
+    assertMioCapabilityForOrg(capabilities, MIO_CAPABILITY_KEYS.organization, 'other', 100)
+  ).toThrow('mio_capability_denied:org.management:org')
 })
 
 it('throws a stable admission error for a missing grant', () => {

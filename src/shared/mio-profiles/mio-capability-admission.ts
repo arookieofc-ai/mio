@@ -3,13 +3,14 @@ import {
   getMioCapabilityDocument,
   hasMioCapability,
   isMioCapabilityDocumentExpired,
+  mioCapabilityDocumentMatchesOrg,
   MIO_ENTERPRISE_CAPABILITY_KEYS,
   type MioCapabilityKey
 } from './mio-cloud-capabilities'
 
 export const MIO_CAPABILITY_DENIED_CODE = 'mio_capability_denied'
 
-export type MioCapabilityDenialReason = 'missing' | 'expired' | 'edition'
+export type MioCapabilityDenialReason = 'missing' | 'expired' | 'edition' | 'org'
 
 export class MioCapabilityDeniedError extends Error {
   readonly code = MIO_CAPABILITY_DENIED_CODE
@@ -50,4 +51,16 @@ export function assertMioCapability(
   if (reason) {
     throw new MioCapabilityDeniedError(key, reason)
   }
+}
+
+export function assertMioCapabilityForOrg(
+  capabilities: MioCloudCapabilities | undefined,
+  key: MioCapabilityKey | string,
+  orgId: string | undefined,
+  now = Date.now()
+): void {
+  if (!mioCapabilityDocumentMatchesOrg(capabilities, orgId)) {
+    throw new MioCapabilityDeniedError(key, 'org')
+  }
+  assertMioCapability(capabilities, key, now)
 }

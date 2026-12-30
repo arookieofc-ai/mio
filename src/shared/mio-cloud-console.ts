@@ -4,6 +4,7 @@ import type { MioProfileAuthStatus } from './mio-profiles/mio-profiles'
 import {
   hasMioCapability,
   hasMioCapabilityContract,
+  mioCapabilityDocumentMatchesOrg,
   MIO_CAPABILITY_KEYS,
   type MioCloudCapabilities
 } from './mio-profiles/mio-cloud-capabilities'
@@ -24,15 +25,22 @@ export type MioCloudConsoleOpenResult =
   | { status: 'failed'; error: string }
 
 export function hasMioCloudConsoleCapability(
-  capabilities: MioCloudCapabilities | undefined
+  capabilities: MioCloudCapabilities | undefined,
+  orgId?: string
 ): boolean {
   if (hasMioCapabilityContract(capabilities)) {
-    return hasMioCapability(capabilities, MIO_CLOUD_CONSOLE_CAPABILITY)
+    return (
+      mioCapabilityDocumentMatchesOrg(capabilities, orgId) &&
+      hasMioCapability(capabilities, MIO_CLOUD_CONSOLE_CAPABILITY)
+    )
   }
   return capabilities?.flags[MIO_CLOUD_CONSOLE_LEGACY_FLAG] === true
 }
 
 /** UI only: the console re-checks access server side. */
 export function isMioCloudConsoleAvailable(auth: MioProfileAuthStatus | null): boolean {
-  return auth?.state === 'connected' && hasMioCloudConsoleCapability(auth.capabilities)
+  return (
+    auth?.state === 'connected' &&
+    hasMioCloudConsoleCapability(auth.capabilities, auth.cloud?.activeOrgId)
+  )
 }
