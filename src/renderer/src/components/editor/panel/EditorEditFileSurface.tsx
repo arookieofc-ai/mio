@@ -1,11 +1,9 @@
-import { useMemo } from 'react'
-import { Collapse } from '@/components/ui/collapse'
 import { useTranslate } from '@/i18n/use-translate'
 import type { MarkdownViewMode, OpenFile } from '@/store/slices/editor/types/open-file'
 import type { PendingEditorReveal } from '@/store/slices/editor/types/pending-editor-reveal'
+import { matchesPendingEditorReveal } from '@/lib/editor/editor-view-reveal-match'
 import type { GitDiffResult } from '../../../../../shared/git/diff/git-diff-compare-types'
 import type { GitStatusEntry } from '../../../../../shared/git/status/git-status-types'
-import { UnreadFileSurface } from './UnreadFileSurface'
 import { ChangesModeView } from './ChangesModeView'
 import { ConflictBanner, ConflictPlaceholderView } from '../conflict-review/ConflictComponents'
 import {
@@ -17,8 +15,7 @@ import {
   MonacoEditor,
   MediaViewer
 } from '../editor-lazy-views'
-import type { useEditorConflictNavigation } from '../conflict-review/useEditorConflictNavigation'
-import { EditorLoadingFallback } from '../loading/EditorLoadingFallback'
+import type { EditorConflictNavigation } from '../conflict-review/useEditorConflictNavigation'
 import { EditorFileLoadErrorView } from '../loading/EditorFileLoadErrorView'
 import { RecoverableRenderErrorBoundary } from '../../error-boundaries/RecoverableRenderErrorBoundary'
 import {
@@ -39,11 +36,10 @@ import PluginCustomEditorFrame from '../plugin-editors/PluginCustomEditorFrame'
 import PluginBytesCustomEditorSurface from '../plugin-editors/PluginBytesCustomEditorSurface'
 import { ExternalFileChangeBanner } from '../external-changes/ExternalFileChangeBanner'
 import { isEditorWritableView } from '../save/queue/editor-save-writer-view'
-import { matchesPendingEditorReveal } from './pending-editor-reveal-match'
 
 // Retry is a user act: it may start a stopped WSL distro.
 
-const ignoreChange = (_content: string): void => {}
+const noopEditorContentChange = (_content: string): void => {}
 const noopEditorSave = async (_content: string): Promise<boolean> => false
 
 type MarkdownDocumentsController = ReturnType<typeof useMarkdownDocuments>
@@ -51,7 +47,6 @@ type MarkdownDocumentsController = ReturnType<typeof useMarkdownDocuments>
 export function EditorEditFileSurface({
   activeFile,
   viewStateScopeId,
-  isVisible = true,
   editorViewStateKey,
   diffViewStateKey,
   pdfViewStateKey,
@@ -86,7 +81,6 @@ export function EditorEditFileSurface({
 }: {
   activeFile: OpenFile
   viewStateScopeId: string
-  isVisible?: boolean
   editorViewStateKey: string
   diffViewStateKey: string
   pdfViewStateKey: string
@@ -112,7 +106,11 @@ export function EditorEditFileSurface({
   markdownAnnotationsEnabled: boolean
   pendingEditorReveal: PendingEditorReveal | null
   markdownDocuments: MarkdownDocumentsController
-  getConflictNavigation: ReturnType<typeof useEditorConflictNavigation>
+  getConflictNavigation: (
+    file: OpenFile,
+    content: string,
+    viewStateId: string
+  ) => EditorConflictNavigation | undefined
   getMarkdownSourceLineOffset: (frontMatterRaw: string) => number
   handleContentChange: (content: string) => void
   handleDirtyStateHint: (dirty: boolean) => void
@@ -120,15 +118,15 @@ export function EditorEditFileSurface({
   reloadContent: (file: OpenFile, options?: ReloadContentOptions) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const viewStateOwner = useMemo(
-    () => ({ fileId: activeFile.id, tabId: viewStateScopeId }),
-    [activeFile.id, viewStateScopeId]
-  )
   if (activeFile.conflict?.kind === 'conflict-placeholder') {
     return <ConflictPlaceholderView file={activeFile} />
   }
   if (!fileContent) {
-    return <UnreadFileSurface unsavedText={editBuffer} />
+    return (
+      <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
+        {t('auto.components.editor.EditorContent.b2735221f5', 'Loading...')}
+      </div>
+    )
   }
   if (fileContent.csvPreview) {
     return (
@@ -143,29 +141,24 @@ export function EditorEditFileSurface({
   }
   if (fileContent.loadError) {
     return (
-      <UnreadFileSurface unsavedText={editBuffer}>
-        <EditorFileLoadErrorView
-          message={fileContent.loadError}
-          code={fileContent.loadErrorCode}
-          worktreeId={activeFile.worktreeId}
-          onRetry={() => reloadContent(activeFile, USER_RETRY)}
-          onHostStarted={() => reloadContent(activeFile, HOST_STARTED)}
-        />
-      </UnreadFileSurface>
+      <EditorFileLoadErrorView
+        message={fileContent.loadError}
+        code={fileContent.loadErrorCode}
+        worktreeId={activeFile.worktreeId}
+        onRetry={() => reloadContent(activeFile, USER_RETRY)}
+        onHostStarted={() => reloadContent(activeFile, HOST_STARTED)}
+      />
     )
   }
   if (customEditor?.contentKind === 'bytes') {
     return (
       <PluginBytesCustomEditorSurface
-        key={`${viewStateScopeId}\u0000${activeFile.id}\u0000${customEditor.key}`}
+        key={`${activeFile.id}\u0000${customEditor.key}`}
         editor={customEditor}
         file={activeFile}
         fileContent={fileContent}
         onSave={handleSave}
         reloadContent={reloadContent}
-        viewStateKey={`${editorViewStateKey}:plugin-editor:${customEditor.key}`}
-        viewStateOwner={viewStateOwner}
-        isVisible={isVisible}
       />
     )
   }
@@ -173,13 +166,11 @@ export function EditorEditFileSurface({
     if (fileContent.mediaUrl && !fileContent.isImage) {
       return (
         <MediaViewer
-          key={`${viewStateScopeId}\u0000${fileContent.mediaUrl}`}
-          worktreeId={activeFile.worktreeId}
+          key={fileContent.mediaUrl}
           src={fileContent.mediaUrl}
           mimeType={fileContent.mimeType ?? 'video/mp4'}
           filePath={activeFile.filePath}
           playbackCacheKey={pdfViewStateKey}
-          viewStateOwner={viewStateOwner}
           source={fileContent.byteSource}
         />
       )
@@ -187,14 +178,14 @@ export function EditorEditFileSurface({
     if (fileContent.isImage) {
       return (
         <div className="flex h-full min-h-0 flex-col">
-          <Collapse open={activeFile.externalMutation === 'changed'}>
+          {activeFile.externalMutation === 'changed' ? (
             <ExternalFileChangeBanner
               file={activeFile}
               currentContent=""
               reloadContent={reloadContent}
               binary
             />
-          </Collapse>
+          ) : null}
           <div className="min-h-0 flex-1">
             <ImageViewer
               content={fileContent.content}
@@ -204,8 +195,6 @@ export function EditorEditFileSurface({
               mimeType={fileContent.mimeType}
               preferenceKey={pdfPreferenceKey}
               scrollCacheKey={pdfViewStateKey}
-              panZoomCacheKey={pdfViewStateKey}
-              viewStateOwner={viewStateOwner}
               focusPane={{ file: activeFile, viewStateId: viewStateScopeId }}
               editFileId={isEditorWritableView(activeFile) ? activeFile.id : null}
             />
@@ -228,14 +217,14 @@ export function EditorEditFileSurface({
   }
 
   const currentContent = editBuffer ?? fileContent.content
-  const externalChangeBanner = (
-    <CustomEditorExternalChangeBanner
-      open={activeFile.externalMutation === 'changed'}
-      file={activeFile}
-      currentContent={currentContent}
-      reloadContent={reloadContent}
-    />
-  )
+  const externalChangeBanner =
+    activeFile.externalMutation === 'changed' ? (
+      <CustomEditorExternalChangeBanner
+        file={activeFile}
+        currentContent={currentContent}
+        reloadContent={reloadContent}
+      />
+    ) : null
 
   if (isChangesMode) {
     const changesView = (
@@ -243,7 +232,6 @@ export function EditorEditFileSurface({
         activeFile={activeFile}
         dc={diffContent}
         modifiedContent={currentContent}
-        hasEditBuffer={editBuffer !== undefined}
         activeConflictEntry={activeConflictEntry}
         resolvedLanguage={monacoLanguage}
         sideBySide={sideBySide}
@@ -253,7 +241,10 @@ export function EditorEditFileSurface({
         onSave={isMarkdown ? markdownDocuments.mdSave : handleSave}
       />
     )
-    // Keep a stable flex-column wrapper so async banners never remount ChangesModeView.
+    if (!externalChangeBanner) {
+      return changesView
+    }
+    // ChangesModeView sizes itself with flex-1, which a block parent ignores.
     return (
       <div className="flex flex-1 min-h-0 flex-col">
         {externalChangeBanner}
@@ -262,15 +253,11 @@ export function EditorEditFileSurface({
     )
   }
 
-  // Remount per pane/path so cleanup snapshots scroll instead of reusing an instance across files.
-  const monacoRemountKey = `${viewStateScopeId}\u0000${activeFile.filePath}`
-  const matchedReveal = matchesPendingEditorReveal(
-    pendingEditorReveal,
-    activeFile,
-    viewStateScopeId
-  )
+  const reveal = matchesPendingEditorReveal(pendingEditorReveal, activeFile, viewStateScopeId)
     ? pendingEditorReveal
     : null
+  // Remount per pane/path so cleanup snapshots scroll instead of reusing an instance across files.
+  const monacoRemountKey = `${viewStateScopeId}\u0000${activeFile.filePath}`
   const monacoEditor = (
     // Contain Monaco initialization errors to this pane; retry remounts the editor.
     <RecoverableRenderErrorBoundary
@@ -279,7 +266,6 @@ export function EditorEditFileSurface({
       resetKey={monacoRemountKey}
     >
       <MonacoEditor
-        fallback={<EditorLoadingFallback />}
         key={monacoRemountKey}
         fileId={activeFile.id}
         filePath={activeFile.filePath}
@@ -291,7 +277,9 @@ export function EditorEditFileSurface({
         language={monacoLanguage}
         readOnly={activeFile.readOnly === true}
         liveTail={activeFile.liveTail === true}
-        onContentChange={activeFile.readOnly === true ? ignoreChange : handleContentChange}
+        onContentChange={
+          activeFile.readOnly === true ? noopEditorContentChange : handleContentChange
+        }
         onSave={
           activeFile.readOnly === true
             ? noopEditorSave
@@ -302,9 +290,11 @@ export function EditorEditFileSurface({
         worktreeId={activeFile.worktreeId}
         markdownAnnotationsEnabled={markdownAnnotationsEnabled && isMarkdown}
         conflictDecorationsEnabled={activeFile.conflict?.conflictStatus === 'unresolved'}
-        revealLine={matchedReveal?.line}
-        revealColumn={matchedReveal?.column}
-        revealMatchLength={matchedReveal?.matchLength}
+        revealLine={reveal?.line}
+        revealColumn={reveal?.column}
+        revealMatchLength={reveal?.matchLength}
+        revealRangeEnd={reveal?.rangeEnd}
+        revealLfPosition={reveal?.lfPosition}
         markdownDocuments={isMarkdown ? markdownDocuments.markdownDocuments : undefined}
       />
     </RecoverableRenderErrorBoundary>
@@ -312,17 +302,14 @@ export function EditorEditFileSurface({
 
   const editorSurface = customEditor ? (
     <PluginCustomEditorFrame
-      key={`${viewStateScopeId}\u0000${activeFile.id}\u0000${customEditor.key}`}
+      key={`${activeFile.id}\u0000${customEditor.key}`}
       editor={customEditor}
       fileId={activeFile.id}
-      viewStateKey={`${editorViewStateKey}:plugin-editor:${customEditor.key}`}
-      viewStateOwner={viewStateOwner}
       content={currentContent}
       readOnly={activeFile.readOnly === true}
       onContentChange={handleContentChange}
       onSave={handleSave}
       onDirtyHint={handleDirtyStateHint}
-      visible={isVisible}
     />
   ) : isMarkdown ? (
     <EditorMarkdownFileSurface
@@ -348,8 +335,6 @@ export function EditorEditFileSurface({
       svgSource={currentContent}
       filePath={activeFile.filePath}
       mimeType="image/svg+xml"
-      panZoomCacheKey={`${editorViewStateKey}:svg`}
-      viewStateOwner={viewStateOwner}
     />
   ) : isMermaid && mdViewMode === 'rich' ? (
     <MermaidViewer
@@ -365,8 +350,7 @@ export function EditorEditFileSurface({
       worktreeId={activeFile.worktreeId}
       runtimeEnvironmentId={activeFile.runtimeEnvironmentId}
       preferenceKey={pdfPreferenceKey}
-      viewStateKey={`${editorViewStateKey}:csv`}
-      viewStateOwner={viewStateOwner}
+      fileId={activeFile.id}
       isDirty={activeFile.isDirty}
       onDirtyStateHint={activeFile.readOnly ? undefined : handleDirtyStateHint}
       onContentChange={activeFile.readOnly ? undefined : handleContentChange}
@@ -374,7 +358,7 @@ export function EditorEditFileSurface({
     />
   ) : isNotebook && mdViewMode === 'rich' ? (
     <IpynbViewer
-      key={`${viewStateScopeId}\u0000${activeFile.id}`}
+      key={activeFile.id}
       content={currentContent}
       fileId={activeFile.id}
       filePath={activeFile.filePath}
@@ -402,15 +386,13 @@ export function EditorEditFileSurface({
           purpose={monacoLanguage === 'plaintext' ? 'open' : 'editor'}
         />
       )}
-      <ConflictBanner
-        file={activeFile}
-        entry={activeConflictEntry}
-        conflictNavigation={
-          activeFile.conflict
-            ? getConflictNavigation(activeFile, currentContent, viewStateScopeId)
-            : undefined
-        }
-      />
+      {activeFile.conflict && (
+        <ConflictBanner
+          file={activeFile}
+          entry={activeConflictEntry}
+          conflictNavigation={getConflictNavigation(activeFile, currentContent, viewStateScopeId)}
+        />
+      )}
       <div className="min-h-0 flex-1 relative">{editorSurface}</div>
     </div>
   )
