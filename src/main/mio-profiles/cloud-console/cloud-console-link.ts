@@ -21,7 +21,10 @@ import {
   MioCapabilityDeniedError,
   assertMioCapability
 } from '../../../shared/mio-profiles/mio-capability-admission'
-import { MIO_CLOUD_CONSOLE_CAPABILITY } from '../../../shared/mio-cloud-console'
+import {
+  hasMioCloudConsoleCapability,
+  MIO_CLOUD_CONSOLE_CAPABILITY
+} from '../../../shared/mio-cloud-console'
 
 // Body `{ page?, orgId? }`, answer `{ url, expiresAt }` (mio-cloud apps/auth console-ticket-route.ts).
 export const CLOUD_CONSOLE_TICKET_PATH = '/v1/desktop/console/ticket'
@@ -106,7 +109,14 @@ async function mintTicket(
     async (session) => {
       consoleOrigin = cleanCloudServiceOrigin(session.capabilities.consoleOrigin, false)
       try {
-        assertMioCapability(session.capabilities, MIO_CLOUD_CONSOLE_CAPABILITY)
+        if (hasMioCloudConsoleCapability(session.capabilities)) {
+          if (session.capabilities.edition !== undefined) {
+            assertMioCapability(session.capabilities, MIO_CLOUD_CONSOLE_CAPABILITY)
+          }
+        } else {
+          denied = true
+          return null
+        }
       } catch (error) {
         if (error instanceof MioCapabilityDeniedError) {
           denied = true
