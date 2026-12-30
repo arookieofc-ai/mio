@@ -130,6 +130,23 @@ it('rejects every Enterprise grant from a Core document', () => {
   }
 })
 
+it('keeps the Core capability keys grantable under a Core document', () => {
+  const capabilities = {
+    flags: {},
+    refreshedAt: 100,
+    edition: MIO_PRODUCT_EDITION_CORE,
+    grants: {
+      [MIO_CAPABILITY_KEYS.remoteRuntime]: true,
+      [MIO_CAPABILITY_KEYS.mobileRelay]: true,
+      [MIO_CAPABILITY_KEYS.personalBots]: true
+    }
+  }
+
+  expect(hasMioCapability(capabilities, MIO_CAPABILITY_KEYS.remoteRuntime)).toBe(true)
+  expect(hasMioCapability(capabilities, MIO_CAPABILITY_KEYS.mobileRelay)).toBe(true)
+  expect(hasMioCapability(capabilities, MIO_CAPABILITY_KEYS.personalBots)).toBe(true)
+})
+
 it('keeps cloud console admission aligned with the capability contract and organization', () => {
   expect(hasMioCloudConsoleCapability({ flags: { billing: true }, refreshedAt: 100 }, 'acme')).toBe(
     true
