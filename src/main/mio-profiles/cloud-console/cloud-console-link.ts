@@ -16,6 +16,15 @@ import { MioCloudRequestError } from '../cloud-auth/profile-cloud-client'
 import type { MioCloudSession } from '../cloud-session/profile-cloud-session-store'
 import { runWithFreshMioCloudSession } from '../cloud-session/profile-cloud-session-refresh'
 import { ensureActiveMioProfile, type ActiveMioProfileState } from '../profile-index-store'
+import {
+  MIO_CAPABILITY_DENIED_CODE,
+  MioCapabilityDeniedError,
+  assertMioCapabilityForOrg
+} from '../../../shared/mio-profiles/mio-capability-admission'
+import {
+  hasMioCloudConsoleCapability,
+  MIO_CLOUD_CONSOLE_CAPABILITY
+} from '../../../shared/mio-cloud-console'
 
 // Body `{ page?, orgId? }`, answer `{ url, expiresAt }` (mio-cloud apps/auth console-ticket-route.ts).
 export const CLOUD_CONSOLE_TICKET_PATH = '/v1/desktop/console/ticket'
@@ -73,7 +82,12 @@ async function requestCloudConsoleTicket(
   return typeof answer === 'object' && answer !== null && 'url' in answer ? answer.url : null
 }
 
-type MintedTicket = { url: unknown; consoleOrigin: string | null; attempted: boolean }
+type MintedTicket = {
+  url: unknown
+  consoleOrigin: string | null
+  attempted: boolean
+  denied?: boolean
+}
 
 async function mintTicket(
   config: MioCloudAuthConfig,
@@ -87,16 +101,43 @@ async function mintTicket(
   }
   const orgId = active.profile.cloud.activeOrgId
   let consoleOrigin: string | null = null
-  const result = await runWithFreshMioCloudSession(config, active, userDataPath, (session) => {
-    consoleOrigin = cleanCloudServiceOrigin(session.capabilities.consoleOrigin, false)
-    return requestCloudConsoleTicket(
-      config,
-      session,
-      { page: section, ...(orgId ? { orgId } : {}) },
-      fetchImpl
-    )
-  }).catch(() => null)
-  return { url: result?.status === 'ok' ? result.value : null, consoleOrigin, attempted: true }
+  let denied = false
+  const result = await runWithFreshMioCloudSession(
+    config,
+    active,
+    userDataPath,
+    async (session) => {
+      consoleOrigin = cleanCloudServiceOrigin(session.capabilities.consoleOrigin, false)
+      try {
+        if (hasMioCloudConsoleCapability(session.capabilities, orgId)) {
+          if (session.capabilities.edition !== undefined) {
+            assertMioCapabilityForOrg(session.capabilities, MIO_CLOUD_CONSOLE_CAPABILITY, orgId)
+          }
+        } else {
+          denied = true
+          return null
+        }
+      } catch (error) {
+        if (error instanceof MioCapabilityDeniedError) {
+          denied = true
+          return null
+        }
+        throw error
+      }
+      return requestCloudConsoleTicket(
+        config,
+        session,
+        { page: section, ...(orgId ? { orgId } : {}) },
+        fetchImpl
+      )
+    }
+  ).catch(() => null)
+  return {
+    url: result?.status === 'ok' ? result.value : null,
+    consoleOrigin,
+    attempted: true,
+    ...(denied ? { denied: true } : {})
+  }
 }
 
 export async function openMioCloudConsole(
@@ -114,6 +155,9 @@ export async function openMioCloudConsole(
   // One profile index read per click, like the other account actions.
   const active = ensureActiveMioProfile(userDataPath)
   const minted = await mintTicket(config, active, userDataPath, section, fetchImpl)
+  if (minted.denied) {
+    return { status: 'failed', error: MIO_CAPABILITY_DENIED_CODE }
+  }
   // Auth's advertised console host is trusted beside the configured one, exact origins only.
   const allowed = [configured, new URL(config.apiBaseUrl).origin]
   if (minted.consoleOrigin) {

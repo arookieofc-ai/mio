@@ -2,7 +2,8 @@ import { satisfies } from 'semver'
 import type { PluginMarketplaceGitSource } from '../../../shared/plugins/catalog/plugin-marketplace'
 import {
   isCommunityPluginChannel,
-  isOfficialPluginChannel
+  isOfficialPluginChannel,
+  teamPluginPolicyRules
 } from '../catalog/plugin-marketplace-team-policy'
 import type { PluginLockEntry } from '../../../shared/plugins/installation/plugin-install-lockfile'
 import type { RequiredPluginRule } from '../../../shared/mio-profiles/mio-cloud-team-policy'
@@ -41,7 +42,7 @@ function matchesCatalog(
 
 export function requiredPluginInstallError(
   entry: Pick<PluginLockEntry, 'pluginKey' | 'version'> & Partial<Pick<PluginLockEntry, 'source'>>,
-  rules = getActiveTeamCapabilities()?.teamPolicy?.requiredPluginRules
+  rules = teamPluginPolicyRules(getActiveTeamCapabilities())
 ): string | null {
   const source = entry.source?.kind === 'marketplace' ? entry.source.marketplace : undefined
   return requiredPluginReleaseAllowed(rules, entry.pluginKey, entry.version, source)

@@ -3,6 +3,10 @@ import type {
   MioCloudCapabilities,
   MioCloudOrgSummary
 } from '../../../shared/mio-profiles/mio-profiles'
+import {
+  MIO_CAPABILITY_KEYS,
+  MIO_PRODUCT_EDITION_ENTERPRISE
+} from '../../../shared/mio-profiles/mio-cloud-capabilities'
 import type { MioCloudSessionExchangeResponse } from '../cloud-session/profile-cloud-session-exchange'
 
 const DEV_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -20,7 +24,11 @@ function defaultDevOrganizations(): MioCloudOrgSummary[] {
 }
 
 function devCapabilities(): MioCloudCapabilities {
+  const issuedAt = Date.now()
   return {
+    edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+    grants: Object.fromEntries(Object.values(MIO_CAPABILITY_KEYS).map((key) => [key, true])),
+    issuedAt,
     flags: {
       share: true,
       team: true,
@@ -30,7 +38,7 @@ function devCapabilities(): MioCloudCapabilities {
       'team.member': true,
       'enterprise.sso': true
     },
-    refreshedAt: Date.now()
+    refreshedAt: issuedAt
   }
 }
 

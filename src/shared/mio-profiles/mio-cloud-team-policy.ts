@@ -4,7 +4,13 @@ import { validRange } from 'semver'
 import { pluginMarketplaceGitSourceSchema } from '../plugins/catalog/plugin-marketplace'
 import { isQualifiedPluginKey } from '../plugins/manifest/plugin-manifest'
 import { isValidAppVersion } from '../app-lifecycle/identity/app-version'
-import type { MioCloudCapabilities } from './mio-cloud-capabilities'
+import {
+  hasMioCapability,
+  hasMioCapabilityContract,
+  mioCapabilityDocumentMatchesOrg,
+  MIO_CAPABILITY_KEYS,
+  type MioCloudCapabilities
+} from './mio-cloud-capabilities'
 import type { MioProfileAuthStatus } from './mio-profiles'
 
 export const MIO_CLOUD_TEAM_SETTINGS = 'team_settings'
@@ -36,10 +42,19 @@ export type MioCloudTeamFeatureFlag =
 export function getGoverningTeamCapabilities(
   capabilities: MioCloudCapabilities | undefined
 ): MioCloudCapabilities | undefined {
-  return capabilities?.flags[MIO_CLOUD_TEAM_SETTINGS] === true &&
-    capabilities.teamPolicy?.orgIds?.length
-    ? capabilities
-    : undefined
+  if (
+    capabilities?.flags[MIO_CLOUD_TEAM_SETTINGS] !== true ||
+    !capabilities.teamPolicy?.orgIds?.length
+  ) {
+    return undefined
+  }
+  if (
+    hasMioCapabilityContract(capabilities) &&
+    !hasMioCapability(capabilities, MIO_CAPABILITY_KEYS.organization)
+  ) {
+    return undefined
+  }
+  return capabilities
 }
 
 export function getDesktopReportingOrgIds(
@@ -48,8 +63,21 @@ export function getDesktopReportingOrgIds(
   if (capabilities?.flags[MIO_CLOUD_DESKTOP_REPORTING] !== true) {
     return []
   }
+  if (
+    hasMioCapabilityContract(capabilities) &&
+    !hasMioCapability(capabilities, MIO_CAPABILITY_KEYS.deviceReporting)
+  ) {
+    return []
+  }
   const policy = getGoverningTeamCapabilities(capabilities)?.teamPolicy
   return policy?.reportingOrgIds?.filter((id) => policy.orgIds.includes(id)) ?? []
+}
+
+export function hasMioCloudPluginPolicy(capabilities: MioCloudCapabilities | undefined): boolean {
+  return (
+    !hasMioCapabilityContract(capabilities) ||
+    hasMioCapability(capabilities, MIO_CAPABILITY_KEYS.pluginPolicy)
+  )
 }
 
 export function isMioCloudTeamFeatureBlocked(
@@ -62,7 +90,10 @@ export function isMioCloudTeamFeatureBlocked(
 export function getMioCloudTeamCapabilities(
   auth: MioProfileAuthStatus | null
 ): MioCloudCapabilities | undefined {
-  return auth?.state === 'connected' && auth.cloud
+  if (auth?.state !== 'connected' || !auth.cloud) {
+    return undefined
+  }
+  return mioCapabilityDocumentMatchesOrg(auth.capabilities, auth.cloud.activeOrgId)
     ? getGoverningTeamCapabilities(auth.capabilities)
     : undefined
 }
@@ -124,3 +155,8 @@ export const mioCloudTeamPolicySchema = lazyZodSchema(() =>
 )
 
 export type MioCloudTeamPolicy = z.infer<typeof mioCloudTeamPolicySchema>
+
+export function parseMioCloudTeamPolicy(value: unknown): MioCloudTeamPolicy | undefined {
+  const parsed = mioCloudTeamPolicySchema.safeParse(value)
+  return parsed.success ? parsed.data : undefined
+}

@@ -1,6 +1,7 @@
 import type { MioCloudCapabilities } from '../../../shared/mio-profiles/mio-cloud-capabilities'
 import {
   MIO_CLOUD_TEAM_POLICY_FLAGS as flags,
+  hasMioCloudPluginPolicy,
   type RequiredPluginRule
 } from '../../../shared/mio-profiles/mio-cloud-team-policy'
 import {
@@ -60,6 +61,9 @@ export function allowsTeamCatalogSource(
   source: CatalogSource,
   capabilities: MioCloudCapabilities | undefined
 ): boolean {
+  if (!hasMioCloudPluginPolicy(capabilities)) {
+    return !findInternalCatalog(source, capabilities)
+  }
   if (capabilities?.flags[flags.plugins] === false) {
     return false
   }
@@ -75,6 +79,14 @@ export function allowsTeamCatalogSource(
   return capabilities?.flags[flags.allowMemberSources] !== false
 }
 
+export function teamPluginPolicyRules(
+  capabilities: MioCloudCapabilities | undefined
+): readonly RequiredPluginRule[] | undefined {
+  return hasMioCloudPluginPolicy(capabilities)
+    ? capabilities?.teamPolicy?.requiredPluginRules
+    : undefined
+}
+
 export class PluginMarketplaceTeamPolicy {
   constructor(private readonly getCapabilities?: () => MioCloudCapabilities | undefined) {}
 
@@ -83,7 +95,7 @@ export class PluginMarketplaceTeamPolicy {
   }
 
   requiredPluginRules(): readonly RequiredPluginRule[] | undefined {
-    return this.getCapabilities?.()?.teamPolicy?.requiredPluginRules
+    return teamPluginPolicyRules(this.getCapabilities?.())
   }
 
   isDefaultOfficialSource(source: CatalogSource): boolean {
@@ -93,10 +105,16 @@ export class PluginMarketplaceTeamPolicy {
   }
 
   managedByTeams(source: CatalogSource): string[] | undefined {
+    if (!hasMioCloudPluginPolicy(this.getCapabilities?.())) {
+      return undefined
+    }
     return getCatalogManagingTeams(source, this.getCapabilities?.())
   }
 
   isManaged(sourceId: string, capabilities = this.getCapabilities?.()): boolean {
+    if (!hasMioCloudPluginPolicy(capabilities)) {
+      return false
+    }
     return (
       capabilities?.teamPolicy?.internalCatalogs?.some(
         (source) => marketplaceSourceId(source) === sourceId
@@ -112,7 +130,9 @@ export class PluginMarketplaceTeamPolicy {
     }
     const visible = sources.filter(({ source }) => this.allows(source, capabilities))
     const visibleIds = new Set(visible.map(({ id }) => id))
-    for (const source of capabilities.teamPolicy?.internalCatalogs ?? []) {
+    for (const source of hasMioCloudPluginPolicy(capabilities)
+      ? (capabilities.teamPolicy?.internalCatalogs ?? [])
+      : []) {
       const id = marketplaceSourceId(source)
       if (!visibleIds.has(id) && this.allows(source, capabilities)) {
         visibleIds.add(id)

@@ -3,6 +3,10 @@ import {
   MIO_CLOUD_TEAM_SETTINGS,
   mioCloudTeamPolicySchema
 } from '../../../shared/mio-profiles/mio-cloud-team-policy'
+import {
+  hasMioCapabilityContractFields,
+  normalizeMioCapabilityDocument
+} from '../../../shared/mio-profiles/mio-cloud-capabilities'
 import type { MioCloudCapabilities } from '../../../shared/mio-profiles/mio-profiles'
 
 export function normalizeCapabilities(
@@ -40,15 +44,18 @@ export function normalizeCapabilities(
   const receivedAt = Date.now()
   const timestamp = record.refreshedAt
   const trusted = typeof timestamp === 'number' && Number.isFinite(timestamp) && timestamp > 0
+  const refreshedAt = trusted ? timestamp : receivedAt
+  const capabilityDocument = normalizeMioCapabilityDocument(record, refreshedAt)
   return {
     flags,
     receivedAt:
       trusted && previous?.refreshedAtSource === 'server' && previous.refreshedAt === timestamp
         ? previous.receivedAt
         : receivedAt,
-    refreshedAt: trusted ? timestamp : receivedAt,
+    refreshedAt,
     refreshedAtSource:
       trusted && validFlags && teamPolicy?.success !== false ? 'server' : 'fallback',
+    ...(hasMioCapabilityContractFields(record) ? capabilityDocument : {}),
     ...(consoleOrigin ? { consoleOrigin } : {}),
     ...(teamPolicy?.success ? { teamPolicy: teamPolicy.data } : {})
   }

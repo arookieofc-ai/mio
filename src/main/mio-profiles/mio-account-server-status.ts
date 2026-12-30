@@ -3,6 +3,7 @@ import type {
   MioAccountStorage
 } from '../../shared/mio-account-server-sign-in'
 import type { MioProfileAuthStatus } from '../../shared/mio-profiles/mio-profiles'
+import { summarizeMioCapabilities } from '../../shared/mio-profiles/mio-cloud-capabilities'
 import { getSecretStore } from '../../shared/secure-storage/secret-store'
 import { sealedStorageRefusal } from './cloud-session/profile-cloud-session-sealing'
 
@@ -42,7 +43,16 @@ export function toServerStatus(
         }
       : {}),
     ...(auth.organizations ? { organizations: auth.organizations } : {}),
-    ...(auth.capabilities ? { lastConfirmedAt: auth.capabilities.refreshedAt } : {}),
+    ...(auth.capabilities
+      ? {
+          lastConfirmedAt: auth.capabilities.refreshedAt,
+          capabilitySummary: summarizeMioCapabilities(
+            auth.capabilities,
+            Date.now(),
+            auth.cloud?.activeOrgId
+          )
+        }
+      : {}),
     ...(auth.credentialError ? { reason: auth.credentialError } : {}),
     storage
   }

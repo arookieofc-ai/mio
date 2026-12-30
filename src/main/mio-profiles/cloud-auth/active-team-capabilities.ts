@@ -1,7 +1,10 @@
 import { createVoidListenerSubscription } from '../../../shared/events/listener-set'
 import { setAgentFullAccessPolicy } from '../../../shared/agent-launch/permissions/agent-full-access-policy'
 import { agentCliPolicy, type AgentCliPolicy } from '../../../shared/updater/agent-cli-update-mode'
-import type { MioCloudCapabilities } from '../../../shared/mio-profiles/mio-cloud-capabilities'
+import {
+  mioCapabilityDocumentMatchesOrg,
+  type MioCloudCapabilities
+} from '../../../shared/mio-profiles/mio-cloud-capabilities'
 import {
   managesUpdates,
   MIO_CLOUD_TEAM_POLICY_FLAGS,
@@ -30,7 +33,14 @@ function getActiveCloudSession(): ActiveTeamProfile['session'] {
 }
 
 export function getActiveTeamCapabilities(): MioCloudCapabilities | undefined {
-  return getGoverningTeamCapabilities(getActiveCloudSession()?.capabilities)
+  const session = getActiveCloudSession()
+  return mioCapabilityDocumentMatchesOrg(session?.capabilities, active?.profile.cloud?.activeOrgId)
+    ? getGoverningTeamCapabilities(session?.capabilities)
+    : undefined
+}
+
+export function getActiveMioCloudCapabilities(): MioCloudCapabilities | undefined {
+  return getActiveCloudSession()?.capabilities
 }
 
 export function getActivePolicyRefreshState(): 'governed' | 'member' | 'personal' | undefined {
@@ -38,7 +48,7 @@ export function getActivePolicyRefreshState(): 'governed' | 'member' | 'personal
   if (!session) {
     return undefined
   }
-  if (getGoverningTeamCapabilities(session.capabilities)) {
+  if (getActiveTeamCapabilities()) {
     return 'governed'
   }
   return session.organizations?.length || active?.profile.cloud?.activeOrgId ? 'member' : 'personal'
