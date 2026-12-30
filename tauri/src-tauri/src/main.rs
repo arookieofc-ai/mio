@@ -1488,7 +1488,7 @@ fn main() {
             workspace_space::mio_workspace_space_get_cached_analysis
         ])
         .setup(|app| {
-            gui_isolation::validate_app(app).map_err(tauri::Error::AssetNotFound)?;
+            gui_isolation::validate_app(app.handle()).map_err(tauri::Error::AssetNotFound)?;
             app.manage(agent_awake::AgentAwakeState::default());
             app.manage(browser_webview::BrowserWebviewState::default());
             app.manage(doc_preview::DocPreviewState::default());
