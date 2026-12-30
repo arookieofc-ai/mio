@@ -416,6 +416,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'automation.create': Schema32.AutomationCreate,
   'automation.delete': Schema32.AutomationId,
   'automation.list': Schema32.AutomationList,
+  'automation.qa': Schema32.AutomationQa,
   'automation.runIssue': Schema32.AutomationRunIssue,
   'automation.runNow': Schema32.AutomationRunNow,
   'automation.runs': Schema32.AutomationRuns,

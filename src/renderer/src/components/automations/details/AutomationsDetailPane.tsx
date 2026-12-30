@@ -20,6 +20,8 @@ import type { AutomationActionNotice } from '../hosts/automation-row-action-disp
 import type { AutomationHostRecoveryAction } from '../hosts/automation-host-status-descriptors'
 import type { AutomationHostCatalogEntry } from '../hosts/automation-host-catalog-types'
 import type { AutomationTargetAvailability } from '../hosts/automation-target-availability-types'
+import type { AutomationAuthorityRef } from '../../../../../shared/automations/ownership/automation-owner-ref'
+import { AutomationQaPanel } from './AutomationQaPanel'
 import type { AutomationPaneTab, AutomationRunPageOrigin } from '../automation-page-state'
 import {
   AutomationsPageFrame,
@@ -47,6 +49,8 @@ type AutomationsDetailPaneProps = {
   selectedWorkspaceName: string
   /** Catalog entry the selected row was listed from; absent for legacy unscoped rows. */
   selectedHostEntry: AutomationHostCatalogEntry | null
+  selectedQaAuthority?: AutomationAuthorityRef
+  selectedQaCommand?: string | null
   hostLabelById: ReadonlyMap<string, string>
   selectedRunNowAvailability: AutomationTargetAvailability | null
   isRunNowPending: boolean
@@ -81,6 +85,8 @@ export function AutomationsDetailPane({
   selectedRepoDefaultBaseRef,
   selectedWorkspaceName,
   selectedHostEntry,
+  selectedQaAuthority,
+  selectedQaCommand,
   hostLabelById,
   selectedRunNowAvailability,
   isRunNowPending,
@@ -183,6 +189,15 @@ export function AutomationsDetailPane({
         onRecoverHistory={recoverSelectedRuns}
         onOpenRun={(run) => openAutomationRunPage(run, 'automation')}
         onShowAllRuns={showAllRuns}
+        qaPanel={
+          selectedQaAuthority && !selected?.bot ? (
+            <AutomationQaPanel
+              automationId={selected?.id ?? ''}
+              authority={selectedQaAuthority}
+              command={selectedQaCommand ?? null}
+            />
+          ) : null
+        }
         projectName={selectedRepoDisplayName}
         projectDefaultBaseRef={selectedRepoDefaultBaseRef}
         workspaceName={selectedWorkspaceName}

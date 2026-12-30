@@ -17,6 +17,7 @@ import {
 } from './observation/runtime-terminal-run-observer'
 import { bindBotAutomations, botAutomationServiceOptions } from './bot-automation-service-wiring'
 import { automationSystemSettled } from './dispatch/automation-wake-settle'
+import type { AutomationServiceOptions } from './launch/automation-service-options'
 export function createRuntimeAutomationService(input: {
   store: Store
   runtime: MioRuntimeService
@@ -25,6 +26,7 @@ export function createRuntimeAutomationService(input: {
   /** Only server processes execute remote_host_service schedules. */
   allowRemoteHostScheduling: boolean
   isHostQuitting?: () => boolean
+  onRunCompleted?: AutomationServiceOptions['onRunCompleted']
 }): AutomationService {
   const { store, runtime, claudeUsage, codexUsage } = input
   const { chatDispatcher, launchTerminal, launchedHandles } = createRuntimeAutomationLaunchers(
@@ -41,6 +43,7 @@ export function createRuntimeAutomationService(input: {
   const service = new AutomationService(store, {
     claudeUsage,
     codexUsage,
+    onRunCompleted: input.onRunCompleted,
     terminalObserver: {
       ...observer,
       resolveRunTerminal: (run) => {
