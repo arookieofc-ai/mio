@@ -6,6 +6,7 @@ import { formatMobileNativeChatActiveTurnLabel } from './native-chat-turn-status
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { INLINE_TEXT_SELECTION } from '../../../../platform/text-selection/inline-text-selection'
 import { LoadingSpinner } from '../../../../components/feedback/LoadingSpinner'
+import { useWorkingShimmer } from '../../../../components/motion/use-working-motion'
 import { feedback, spacing, typography } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
@@ -34,6 +35,9 @@ export function MobileNativeChatLiveLine({
   const open = reasoning !== null && reasoningExpanded
   const waitingFor = line.awaitsAgent && agent ? (tuiAgentDisplayName(agent) ?? agent) : null
   const label = formatMobileNativeChatActiveTurnLabel({ ...line, waitingFor }, t)
+  // Waiting on its background work, the agent does nothing: the words hold still. Otherwise a band
+  // of light crosses them, as ChatGPT's "Thinking…".
+  const shimmer = useWorkingShimmer(!line.awaitsAgent, colors.textMuted, colors.textPrimary)
   // Android has no inline selection; the finished row's long-press sheet copies the live text too.
   const { openActions } = useContext(MobileNativeChatRowOverlaysContext)
   return (
@@ -57,7 +61,7 @@ export function MobileNativeChatLiveLine({
         <View style={styles.glyph}>
           <LoadingSpinner size={15} color={colors.textMuted} />
         </View>
-        <Text style={styles.label} numberOfLines={1}>
+        <Text ref={shimmer.ref} style={[styles.label, shimmer.style]} numberOfLines={1}>
           {label}
         </Text>
         {reasoning ? (

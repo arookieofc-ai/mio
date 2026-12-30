@@ -1,4 +1,4 @@
-import type { DiscardStagedReceipt } from '../../../source-control/listing/source-control-discard-all-sequence'
+import type { BulkDiscardReply } from '../../../source-control/listing/source-control-discard-all-sequence'
 import type {
   GitCommitAction,
   GitCommitActionResult
@@ -190,5 +190,5 @@ export type GitOperationApi = {
     filePaths: string[]
     connectionId?: string
     stagedPaths?: string[]
-  }) => Promise<void | DiscardStagedReceipt>
+  }) => Promise<void | BulkDiscardReply>
 }

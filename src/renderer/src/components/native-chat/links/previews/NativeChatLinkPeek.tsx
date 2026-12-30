@@ -1,14 +1,10 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { NativeChatGitHubPeekBody, resolveGitHubPeekLink } from './NativeChatGitHubLinkPeek'
-import { NativeChatWebPeekBody } from './NativeChatWebLinkPeek'
-import { NativeChatLinkPeekContext } from './native-chat-link-peek-context'
-import { previewableWebUrl } from './native-chat-web-link-preview'
+import { useUrlPeekBody } from './use-url-peek-body'
 import { CARD_OFFSET, sideWithRoom, WINDOW_MARGIN, type PeekSide } from './link-peek-side'
 import { LinkPeekRetryContext, type LinkPeekRetryState } from './link-peek-retry-context'
-import { parseGitHubIssueOrPRLink } from '../../../../../../shared/github/repositories/links'
 
 /** Hover or focus a link to preview it: PRs and issues on its repo's GitHub host, or what a web page says about itself. */
 export function NativeChatLinkPeek({
@@ -38,52 +34,7 @@ export function NativeChatLinkPeek({
   overPopover?: boolean
   children: ReactNode
 }): ReactNode {
-  const { githubRepo, githubRoutingAuthorityKey, webPreviews } =
-    useContext(NativeChatLinkPeekContext)
-  const body = useMemo(() => {
-    const webUrl = webPreviews ? previewableWebUrl(href) : null
-    const webBody = webUrl ? (
-      <NativeChatWebPeekBody
-        key={webUrl}
-        url={webUrl}
-        runtimeEnvironmentId={webPreviews?.runtimeEnvironmentId ?? null}
-      />
-    ) : null
-    const github = href ? resolveGitHubPeekLink(githubRepo, href) : null
-    if (githubRepo && github) {
-      return (
-        <NativeChatGitHubPeekBody
-          key={`repo:${githubRepo.repo.id}:${href}`}
-          source={{ kind: 'repo', repo: githubRepo.repo }}
-          link={github.link}
-          otherRepoFallback={githubFallback ?? (github.ownRepo ? undefined : webBody)}
-          failedFallback={githubFailedFallback}
-        />
-      )
-    }
-    // No chat repo on the link's host, as in a folder workspace: another repo on the chat's host
-    // can still answer with its GitHub sign-in. A web page fetch can't read private repos.
-    const routed = href && githubRoutingAuthorityKey ? parseGitHubIssueOrPRLink(href) : null
-    if (routed && githubRoutingAuthorityKey) {
-      return (
-        <NativeChatGitHubPeekBody
-          key={`routed:${githubRoutingAuthorityKey}:${href}`}
-          source={{ kind: 'routed', authorityKey: githubRoutingAuthorityKey }}
-          link={routed}
-          otherRepoFallback={githubFallback ?? webBody}
-          failedFallback={githubFailedFallback}
-        />
-      )
-    }
-    return webBody
-  }, [
-    githubFailedFallback,
-    githubFallback,
-    githubRepo,
-    githubRoutingAuthorityKey,
-    href,
-    webPreviews
-  ])
+  const body = useUrlPeekBody(href, githubFallback, githubFailedFallback)
   if (!body) {
     return children
   }

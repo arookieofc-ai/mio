@@ -7,7 +7,7 @@ import {
   type Dispatch,
   type SetStateAction
 } from 'react'
-import { FlatList, View, type ListRenderItem } from 'react-native'
+import { Animated, View, type ListRenderItem } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ChevronLeft, FolderOpen, X } from 'lucide-react-native'
 import {
@@ -48,7 +48,7 @@ import {
   MobileStateView
 } from '../../components/feedback/MobileStateView'
 import { BottomSearchBar } from '../../components/nav-bar/BottomSearchBar'
-import { NavBar } from '../../components/nav-bar/NavBar'
+import { NavBar, type NavBarScrollProps } from '../../components/nav-bar/NavBar'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import type { Translate } from '../../i18n/mobile-i18n'
 import { recomputeOn } from '../../hooks/recompute-on'
@@ -150,6 +150,7 @@ export function MobileFileExplorerPanel(props: {
   embedded?: boolean
   /** Inside a panel that names it already (a bot's Files tab): no bar of its own. */
   headerless?: boolean
+  scrollProps?: NavBarScrollProps
   onRequestClose?: () => void
 }) {
   const styles = useThemedStyles(fileExplorerStylesSheet)
@@ -391,7 +392,8 @@ export function MobileFileExplorerPanel(props: {
         action={newEntry.stateAction}
       />
     ) : (
-      <FlatList
+      <Animated.FlatList
+        {...props.scrollProps}
         data={rows}
         renderItem={renderItem}
         keyExtractor={(item) => item.id}

@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Link2 } from 'lucide-react'
 import {
   getMiodSshDeployment,
+  isReversePeerRuntimeEnvironment,
   type PublicKnownRuntimeEnvironment
 } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { useReverseAccessToggle } from './use-reverse-access-toggle'
 import type { SshTarget } from '../../../../../../shared/remote-runtime/ssh/ssh-types'
 import type { ManagedMiodPreloadApi } from '../../../../../../shared/desktop-api/api/runtime/managed-miod-api'
 import type { RemoteServerUpdateEntry } from '../../../../../../shared/remote-runtime/host-updates/remote-server-update-coordinator'
@@ -28,10 +30,10 @@ import { RuntimeServerRowMenuItems } from './runtime-server-row-menu'
 import { useRuntimeServerRowState } from './runtime-server-row-state'
 import {
   ServerListRow,
-  ServerRowChip,
   ServerRowDetailsToggle,
   type ServerRowStatus
 } from '../../host-rows/ServerListRow'
+import { RuntimeServerRowChips } from './RuntimeServerRowChips'
 import { RuntimeSshAccessControl } from '../ssh-access/RuntimeSshAccessControl'
 import { RuntimeSshAccessDialog } from '../ssh-access/runtime-ssh-access-dialog'
 import {
@@ -111,12 +113,18 @@ export function RuntimeServerRow({
   const [repairOpen, setRepairOpen] = useState(false)
   const [sshDialogOpen, setSshDialogOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const { togglingReverseAccess, toggleReverseAccess } = useReverseAccessToggle(
+    environment,
+    onChanged
+  )
   const row = useRuntimeServerRowState(environment, details)
+  const isReversePeer = isReversePeerRuntimeEnvironment(environment)
   const managedForgettable = managed ? managedServerForgettable(managed, row.serverReplaced) : false
-  const actionBusy = connecting || switching || disconnecting || removing
+  const actionBusy = connecting || switching || disconnecting || removing || togglingReverseAccess
   const repairable = row.repairRoute === 'access-link'
   // Revoked access-link tokens fail every Connect; only Re-pair can restore access.
-  const canConnect = !(row.accessRevoked && repairable)
+  // Reverse peers initiate the connection themselves, so the server never dials out.
+  const canConnect = !isReversePeer && !(row.accessRevoked && repairable)
   const updateActionable = remoteUpdate?.phase === 'available' || remoteUpdate?.phase === 'failed'
   const deployment = getMiodSshDeployment(environment)
   const sshAccess = environment.sshAccess
@@ -151,6 +159,7 @@ export function RuntimeServerRow({
       connecting,
       disconnecting,
       remoteUpdate,
+      isReversePeer,
       managedNotRunning: Boolean(managed?.status && !managed.status.activeVersion),
       managedUpdating: managed?.busy === 'update' || managed?.busy === 'forceUpdate'
     },
@@ -162,7 +171,9 @@ export function RuntimeServerRow({
     environment.endpoints[0]?.endpoint ??
     null
   const sshRoute = getRuntimeServerRoute(environment, sshTargets, t)
-  const address = formatRuntimeEndpointAddress(endpoint ?? undefined)
+  const address = isReversePeer
+    ? t('auto.components.settings.serverList.reversePeerRoute', 'Connected via peer')
+    : formatRuntimeEndpointAddress(endpoint ?? undefined)
   const problemLine = getRuntimeServerProblemLine(
     {
       environment,
@@ -282,7 +293,11 @@ export function RuntimeServerRow({
       </Button>
     ) : null
 
-  const showSshAccess = sshAccessApi !== null && !deployment && !pendingSshAccess
+  const showSshAccess = sshAccessApi !== null && !deployment && !pendingSshAccess && !isReversePeer
+  const showReverseAccessToggle =
+    !isReversePeer &&
+    !deployment &&
+    typeof window.api.runtimeEnvironments.setReverseAccess === 'function'
   const footer =
     pendingSshAccess ||
     expanded ||
@@ -326,18 +341,14 @@ export function RuntimeServerRow({
         }
         descriptor={row.hostDescriptorText}
         chips={
-          <>
-            {isActive ? (
-              <ServerRowChip>
-                {t('auto.components.settings.serverList.defaultChip', 'Default')}
-              </ServerRowChip>
-            ) : null}
-            {!deployment && (sshAccess || environment.connectionDependency === 'ssh-tunnel') ? (
-              <ServerRowChip>
-                {t('auto.components.settings.serverList.sshTunnelChip', 'SSH tunnel')}
-              </ServerRowChip>
-            ) : null}
-          </>
+          <RuntimeServerRowChips
+            isActive={isActive}
+            isReversePeer={isReversePeer}
+            allowReversePeer={environment.allowReversePeer === true}
+            showSshTunnel={
+              !deployment && Boolean(sshAccess || environment.connectionDependency === 'ssh-tunnel')
+            }
+          />
         }
         meta={meta}
         status={status}
@@ -351,6 +362,9 @@ export function RuntimeServerRow({
             showDisconnect={row.isReachable}
             showMakeDefault={Boolean(onMakeDefault) && !isActive}
             sshAccessLinked={showSshAccess ? Boolean(sshAccess) : null}
+            reverseAccessEnabled={
+              showReverseAccessToggle ? environment.allowReversePeer === true : null
+            }
             detailsExpanded={expanded}
             actionBusy={actionBusy}
             isBusy={isBusy}
@@ -369,6 +383,7 @@ export function RuntimeServerRow({
               onRefreshSshTargets?.()
               setSshDialogOpen(true)
             }}
+            onToggleReverseAccess={() => void toggleReverseAccess()}
             onToggleDetails={() => setExpanded((v) => !v)}
             onRemove={() => onRemove(environment)}
           />

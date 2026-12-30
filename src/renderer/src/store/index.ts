@@ -1,3 +1,8 @@
+import { setAgentFullAccessPolicy } from '../../../shared/agent-launch/permissions/agent-full-access-policy'
+import {
+  isMioCloudTeamFeatureBlocked,
+  MIO_CLOUD_TEAM_POLICY_FLAGS
+} from '../../../shared/mio-profiles/mio-cloud-team-policy'
 import { logActiveWorkspaceChanges } from './active-workspace-change-log'
 import { bindAppRuntimeStatusStore } from './slices/runtime-status/views/app-runtime-status-binding'
 import { withStatusTransaction } from './status-transaction/status-transaction-boundary'
@@ -69,6 +74,12 @@ export const useAppStore = create<AppState>()(
 )
 
 bindAppRuntimeStatusStore(useAppStore)
+setAgentFullAccessPolicy(() =>
+  isMioCloudTeamFeatureBlocked(
+    useAppStore.getState().mioProfileAuthStatus,
+    MIO_CLOUD_TEAM_POLICY_FLAGS.agentFullAccess
+  )
+)
 
 registerTerminalNoticeShutdownReader(
   (ptyId) => (useAppStore.getState().pendingPtyShutdownIds[ptyId] ?? 0) > 0

@@ -1,3 +1,4 @@
+import { isPositiveSafeInteger } from '../../validation/positive-safe-integer'
 import { getRuntimePathBasename } from '../../file-access/cross-platform-path'
 import { splitDiffLines } from '../../source-control/diff/line-diff'
 
@@ -58,6 +59,19 @@ export function pushEditGap(lines: NativeChatEditLine[]): void {
  *  else on the new side. One column, so a replaced line repeats its number. */
 export function unifiedLineNumber(line: NativeChatEditLine): number | null {
   return line.kind === 'del' ? line.oldLineNumber : (line.newLineNumber ?? line.oldLineNumber)
+}
+
+/** Only a known line on the new side can open the current source file. */
+export function nativeChatEditTargetLine(
+  file: NativeChatEditFile,
+  line: NativeChatEditLine
+): number | null {
+  return file.lineNumbersKnown &&
+    file.changeKind !== 'deleted' &&
+    (line.kind === 'add' || line.kind === 'context') &&
+    isPositiveSafeInteger(line.newLineNumber)
+    ? line.newLineNumber
+    : null
 }
 
 export function nativeChatEditFileBaseName(path: string): string {

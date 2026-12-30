@@ -1,6 +1,7 @@
-import type { CodexUsageSummary } from '../../../../shared/agent-usage/analytics/codex-usage-types'
-import type { OpenCodeUsageSummary } from '../../../../shared/agent-usage/analytics/opencode-usage-types'
-import type { MuseUsageSummary } from '../../../../shared/agent-usage/analytics/muse-usage-types'
+import type {
+  AgentUsageTokenTotals,
+  UsageDailyModel
+} from '../../../../shared/agent-usage/analytics/usage-analytics-types'
 import { countActiveDays, getClaudeDailyTotal } from './usage-overview-daily-series'
 import type {
   UsageOverviewInput,
@@ -10,21 +11,7 @@ import type {
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 
-function getCodexNewInputTokens(summary: CodexUsageSummary | null): number {
-  if (!summary) {
-    return 0
-  }
-  return Math.max(summary.inputTokens - summary.cachedInputTokens, 0)
-}
-
-function getMuseNewInputTokens(summary: MuseUsageSummary | null): number {
-  if (!summary) {
-    return 0
-  }
-  return Math.max(summary.inputTokens - summary.cachedInputTokens, 0)
-}
-
-function getOpenCodeNewInputTokens(summary: OpenCodeUsageSummary | null): number {
+export function getNewInputTokens(summary: AgentUsageTokenTotals | null): number {
   if (!summary) {
     return 0
   }
@@ -57,6 +44,18 @@ function dedupeModelRows(rows: UsageProviderModelRow[]): UsageProviderModelRow[]
     })
   }
   return [...byLabel.values()]
+}
+
+export function summarizeUsageModels(dailyModels: UsageDailyModel[]): UsageProviderModelRow[] {
+  return dedupeModelRows(
+    dailyModels.map(({ model, tokens, estimatedCostUsd, hasInferredPricing }) => ({
+      key: model ?? 'unknown',
+      label: modelRowLabel(model ?? '', translate),
+      tokens,
+      estimatedCostUsd,
+      hasInferredPricing
+    }))
+  ).sort((left, right) => right.tokens - left.tokens)
 }
 
 export function createClaudeProvider(
@@ -124,7 +123,7 @@ export function createCodexProvider(
     activityLabel: 'events',
     activityCount: summary?.events ?? 0,
     totalTokens: summary?.totalTokens ?? 0,
-    newInputTokens: getCodexNewInputTokens(summary),
+    newInputTokens: getNewInputTokens(summary),
     outputTokens: summary?.outputTokens ?? 0,
     cacheTokens: summary?.cachedInputTokens ?? 0,
     reasoningTokens: summary?.reasoningOutputTokens ?? 0,
@@ -165,12 +164,13 @@ export function createOpenCodeProvider(
     activityLabel: 'events',
     activityCount: summary?.events ?? 0,
     totalTokens: summary?.totalTokens ?? 0,
-    newInputTokens: getOpenCodeNewInputTokens(summary),
-    outputTokens: summary?.outputTokens ?? 0,
+    newInputTokens: getNewInputTokens(summary),
+    // OpenCode records reasoning separately from ordinary output.
+    outputTokens: summary ? summary.outputTokens + summary.reasoningOutputTokens : 0,
     cacheTokens: summary?.cachedInputTokens ?? 0,
     reasoningTokens: summary?.reasoningOutputTokens ?? 0,
     estimatedCostUsd: summary?.estimatedCostUsd ?? null,
-    hasPartialCost: false,
+    hasPartialCost: summary?.hasUnpricedModels ?? false,
     topModel: summary?.topModel ?? null,
     topProject: summary?.topProject ?? null,
     activeDays: countActiveDays(dailyActiveDays),
@@ -205,7 +205,7 @@ export function createMuseProvider(
     activityLabel: 'events',
     activityCount: summary?.events ?? 0,
     totalTokens: summary?.totalTokens ?? 0,
-    newInputTokens: getMuseNewInputTokens(summary),
+    newInputTokens: getNewInputTokens(summary),
     outputTokens: summary?.outputTokens ?? 0,
     cacheTokens: summary?.cachedInputTokens ?? 0,
     reasoningTokens: summary?.reasoningOutputTokens ?? 0,

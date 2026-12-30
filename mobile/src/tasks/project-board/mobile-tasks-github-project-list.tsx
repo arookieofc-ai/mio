@@ -1,6 +1,4 @@
-import { toggleSetValue } from '../../../../src/shared/collections/toggle-set-value'
-import type { GitHubProjectRow, GitHubProjectTable } from '../mobile-tasks-view-state-types'
-import type { Translate } from '../../i18n/mobile-i18n'
+import { projectContentField } from '../../../../src/shared/github/projects/project-content-field'
 import type { ConnectionPresentationModel } from '../screen-state/use-mobile-tasks-connection-presentation'
 import { View, Text, Pressable, FlatList } from 'react-native'
 import { spacing, type MobileColorScheme, pressedStyle } from '../../theme/mobile-theme'
@@ -13,30 +11,43 @@ import {
   MobileStateView
 } from '../../components/feedback/MobileStateView'
 import { clearMobileTasksSearch } from '../screen/mobile-tasks-search-control'
-import {
-  projectGroupMeta,
-  projectFieldPillLabel,
-  EMPTY_PROJECT_FIELD
-} from './mobile-tasks-project-fields'
+import { projectGroupMeta, projectFieldDisplayLabel } from './mobile-tasks-project-fields'
 import { formatUpdatedAt, projectRowStatusLabel } from '../item-detail/mobile-tasks-item-mapping'
 import { getRepoBadgeColor } from '../repositories/mobile-tasks-repository-presentation'
+import type { GitHubProjectField, GitHubProjectRow } from '../mobile-tasks-view-state-types'
 
-function projectRowSubtitle(row: GitHubProjectRow, table: GitHubProjectTable, t: Translate) {
-  const pullRequest = row.itemType === 'PULL_REQUEST'
-  const issue = !pullRequest && row.itemType === 'ISSUE'
-  const values = {
-    repository: row.content.repository ?? table.project.title,
-    number: row.content.number ? ` #${row.content.number}` : ''
+function isProjectFieldEmpty(row: GitHubProjectRow, field: GitHubProjectField): boolean {
+  const contentValue = projectContentField(row.content, field.dataType)
+  if (contentValue !== undefined) {
+    return contentValue === null
   }
-  return pullRequest
-    ? t(
-        'tasks.githubProjectList.pullRequestSubtitle',
-        'Pull request · {{repository}}{{number}}',
-        values
-      )
-    : issue
-      ? t('tasks.githubProjectList.issueSubtitle', 'Issue · {{repository}}{{number}}', values)
-      : t('tasks.githubProjectList.itemSubtitle', 'Project item · {{repository}}{{number}}', values)
+  switch (field.dataType) {
+    case 'ASSIGNEES':
+      return row.content.assignees.map((user) => user.login).join(', ') === ''
+    case 'LABELS':
+      return row.content.labels.map((label) => label.name).join(', ') === ''
+    case 'ISSUE_TYPE':
+      return row.content.issueType?.name == null
+    case 'TITLE':
+      return false
+  }
+  const value = row.fieldValuesByFieldId?.[field.id]
+  if (!value) {
+    return true
+  }
+  switch (value.kind) {
+    case 'text':
+      return !value.text
+    case 'labels':
+      return value.labels.map((label) => label.name).join(', ') === ''
+    case 'users':
+      return value.users.map((user) => user.login).join(', ') === ''
+    case 'date':
+    case 'iteration':
+    case 'number':
+    case 'single-select':
+      return false
+  }
 }
 
 export function renderMobileTasksGitHubProjectList(
@@ -139,19 +150,25 @@ export function renderMobileTasksGitHubProjectList(
               style={({ pressed }) => [styles.projectGroupHeader, pressed && pressedStyle]}
               onPress={() =>
                 setCollapsedGitHubProjectGroups((current) => {
-                  return toggleSetValue(current, entry.group.key)
+                  const next = new Set(current)
+                  if (next.has(entry.group.key)) {
+                    next.delete(entry.group.key)
+                  } else {
+                    next.add(entry.group.key)
+                  }
+                  return next
                 })
               }
             >
+              <Text style={styles.projectGroupTitle} numberOfLines={1}>
+                {entry.group.label || t('tasks.githubProjectList.items', 'Items')}
+              </Text>
+              <Text style={styles.projectGroupMeta}>{projectGroupMeta(entry.group)}</Text>
               <ChevronDown
                 size={14}
                 color={colors.textMuted}
                 style={entry.collapsed ? styles.projectGroupChevronCollapsed : undefined}
               />
-              <Text style={styles.projectGroupTitle} numberOfLines={1}>
-                {entry.group.label || t('tasks.githubProjectList.items', 'Items')}
-              </Text>
-              <Text style={styles.projectGroupMeta}>{projectGroupMeta(entry.group)}</Text>
             </Pressable>
           )
         }
@@ -172,7 +189,7 @@ export function renderMobileTasksGitHubProjectList(
                 <Text style={styles.taskTitle} numberOfLines={2}>
                   {row.content.title}
                 </Text>
-                <Text style={styles.updatedAt}>{formatUpdatedAt(row.updatedAt)}</Text>
+                <Text style={styles.updatedAt}>{formatUpdatedAt(row.updatedAt, t)}</Text>
               </View>
               <View style={styles.metaRow}>
                 <View
@@ -184,15 +201,41 @@ export function renderMobileTasksGitHubProjectList(
                   ]}
                 />
                 <Text style={styles.subtitle} numberOfLines={1}>
-                  {projectRowSubtitle(row, githubProjectTable, t)}
+                  {row.itemType === 'PULL_REQUEST'
+                    ? t(
+                        'tasks.githubProjectList.pullRequestSubtitle',
+                        'Pull request · {{repository}}{{number}}',
+                        {
+                          repository: row.content.repository ?? githubProjectTable.project.title,
+                          number: row.content.number ? ` #${row.content.number}` : ''
+                        }
+                      )
+                    : row.itemType === 'ISSUE'
+                      ? t(
+                          'tasks.githubProjectList.issueSubtitle',
+                          'Issue · {{repository}}{{number}}',
+                          {
+                            repository: row.content.repository ?? githubProjectTable.project.title,
+                            number: row.content.number ? ` #${row.content.number}` : ''
+                          }
+                        )
+                      : t(
+                          'tasks.githubProjectList.itemSubtitle',
+                          'Project item · {{repository}}{{number}}',
+                          {
+                            repository: row.content.repository ?? githubProjectTable.project.title,
+                            number: row.content.number ? ` #${row.content.number}` : ''
+                          }
+                        )}
                 </Text>
               </View>
               {githubProjectSummaryFields.length > 0 ? (
                 <View style={styles.projectFieldPillRow}>
                   {githubProjectSummaryFields.slice(0, 4).map((field) => {
-                    const label = projectFieldPillLabel(t, row, field)
-                    const isEmpty = label === EMPTY_PROJECT_FIELD
-                    const value = isEmpty ? t('tasks.githubProjectList.emptyField', 'Empty') : label
+                    const isEmpty = isProjectFieldEmpty(row, field)
+                    const value = isEmpty
+                      ? t('tasks.githubProjectList.emptyField', 'Empty')
+                      : projectFieldDisplayLabel(t, row, field)
                     return (
                       <View key={field.id} style={styles.projectFieldPill}>
                         <Text style={styles.projectFieldPillText} numberOfLines={1}>
@@ -222,7 +265,7 @@ export function renderMobileTasksGitHubProjectList(
             </View>
             <View style={styles.statusPill}>
               <Text style={styles.statusText} numberOfLines={1}>
-                {projectRowStatusLabel(row)}
+                {projectRowStatusLabel(row, t)}
               </Text>
             </View>
           </Pressable>

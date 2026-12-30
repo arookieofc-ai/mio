@@ -23,6 +23,12 @@ export type MioProfileCloudSummary = {
   activeOrgId?: string
   activeOrgName?: string
   linkedAt: number
+  lastAgentCliLock?: {
+    profileId: string
+    userId: string
+    cloudProfileId: string
+    mode: 'not_governed' | 'member' | 'off' | 'remind' | 'auto' | 'unknown'
+  }
   /** Persisted when a revoked/rejected session is cleared; cleared on sign-in or explicit sign-out. */
   unexpectedSignoutEventId?: string
 }
@@ -40,6 +46,7 @@ export type MioCloudSessionPersistence = 'none' | 'encrypted' | 'memory-only' | 
 export type MioProfileAuthState = 'local' | 'unconfigured' | 'connected' | 'reconnect-required'
 
 export type MioProfileAuthStatus = {
+  relayOrigin?: string
   activeProfileId: string
   configured: boolean
   state: MioProfileAuthState

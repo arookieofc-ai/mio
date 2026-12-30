@@ -17,10 +17,14 @@ export const MIOD_PROVIDER_EXEC_SLOT_FILE = 'provider-exec/mio-provider-exec'
 export const MIOD_WORKTREE_COW_CLONE_FILENAME = 'bin/mio-worktree-cow-clone'
 /** Its path in a POSIX prebuild slot, compiled by the slot's own toolchain at its libc floor. */
 export const MIOD_WORKTREE_COW_CLONE_SLOT_FILE = 'worktree-cow-clone/mio-worktree-cow-clone'
+/** native/process-query-macos: out-of-process Darwin process reader; only darwin slots ship it. */
+export const MIOD_PROCESS_QUERY_FILENAME = 'bin/mio-process-query'
+/** Its path in a darwin prebuild slot, compiled by the host clang at the macOS floor. */
+export const MIOD_PROCESS_QUERY_SLOT_FILE = 'process-query/mio-process-query'
 
 /** Files every install path must mark executable; SFTP and plain copies drop the mode. */
 export function isMiodExecutableArtifact(filename: string): boolean {
-  return /(?:^|\/)(?:rg|spawn-helper|mio-provider-exec|mio-worktree-cow-clone|journal-file-lock)$/.test(
+  return /(?:^|\/)(?:rg|spawn-helper|mio-provider-exec|mio-worktree-cow-clone|mio-process-query|journal-file-lock)$/.test(
     filename
   )
 }
@@ -330,6 +334,9 @@ export function miodArtifactFilenames(
     )
   } else {
     filenames.push(MIOD_PROVIDER_EXEC_FILENAME, MIOD_WORKTREE_COW_CLONE_FILENAME)
+    if (target.startsWith('darwin-')) {
+      filenames.push(MIOD_PROCESS_QUERY_FILENAME)
+    }
   }
   filenames.push(...mobileWebAssets)
   return filenames

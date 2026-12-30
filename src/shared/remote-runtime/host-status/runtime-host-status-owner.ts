@@ -22,6 +22,7 @@ type StatusOwnerOptions = {
   request: (signal: AbortSignal) => Promise<RuntimeHostStatusResponse>
   verified: (response: Extract<RuntimeHostStatusResponse, { ok: true }>, active: boolean) => boolean
   publish: (snapshot: RuntimeHostStatusSnapshot) => void
+  isUnanswered?: () => boolean
 }
 
 /** One verification and one retry slot, shared by all readers of this connection. */
@@ -301,12 +302,15 @@ export class RuntimeHostStatusOwner {
   }
 
   private update(patch: Partial<RuntimeHostStatusSnapshot>): void {
-    const { blockedReason, ...next } = { ...this.snapshot, ...patch }
+    const { blockedReason, unanswered: _previous, ...next } = { ...this.snapshot, ...patch }
     // Why: a retired owner is a disconnect, not a refusal, so it never carries a reason.
     const keepReason = blockedReason && next.verification === 'blocked' && !next.retired
+    // A ready connection hears the server, whatever its status checks do.
+    const mayBeUnanswered = !next.retired && next.transport !== 'ready'
     this.snapshot = {
       ...next,
       ...(keepReason ? { blockedReason } : {}),
+      ...(mayBeUnanswered && this.options.isUnanswered?.() ? { unanswered: true } : {}),
       sequence: ++publicationSequence
     }
     this.options.publish(this.snapshot)

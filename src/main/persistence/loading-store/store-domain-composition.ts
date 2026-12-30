@@ -34,6 +34,7 @@ import { SshLeaseRecoveryOperations } from './ssh-state/ssh-lease-recovery-opera
 import { MiodSourceExportPersistence } from '../migrating-miod-catalog/source/catalog/miod-source-export'
 import { MiodCatalogImportPersistence } from '../migrating-miod-catalog/miod-catalog-import'
 import { MiodMigrationBlobInstallPersistence } from '../migrating-miod-catalog/blob-transfer/miod-migration-blob-install-persistence'
+import { AttentionEventPersistence } from './attention-state/attention-event-persistence'
 
 export type StoreDomainOperations = WriteSchedulingOperations &
   PrimaryStateWriteOperations &
@@ -61,6 +62,7 @@ export type StoreDomainOperations = WriteSchedulingOperations &
   MiodSourceExportPersistence &
   MiodCatalogImportPersistence &
   MiodMigrationBlobInstallPersistence &
+  AttentionEventPersistence &
   WriteFlushBarrierOperations
 
 export type StoreDomains = {
@@ -96,6 +98,7 @@ export type StoreDomains = {
   miodSourceExport: MiodSourceExportPersistence
   miodCatalogImports: MiodCatalogImportPersistence
   miodMigrationBlobInstalls: MiodMigrationBlobInstallPersistence
+  attentionEvents: AttentionEventPersistence
 }
 
 export const STORE_DOMAIN_OPERATION_CLASSES = [
@@ -125,6 +128,7 @@ export const STORE_DOMAIN_OPERATION_CLASSES = [
   MiodSourceExportPersistence,
   MiodCatalogImportPersistence,
   MiodMigrationBlobInstallPersistence,
+  AttentionEventPersistence,
   WriteFlushBarrierOperations
 ] as const
 
@@ -213,6 +217,7 @@ export function createStoreDomains(runtime: StoreRuntimeState): StoreDomains {
     sshLeases,
     miodSourceExport: new MiodSourceExportPersistence(runtime),
     miodCatalogImports,
-    miodMigrationBlobInstalls: new MiodMigrationBlobInstallPersistence(runtime)
+    miodMigrationBlobInstalls: new MiodMigrationBlobInstallPersistence(runtime),
+    attentionEvents: new AttentionEventPersistence(runtime)
   }
 }

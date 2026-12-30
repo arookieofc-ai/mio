@@ -14,6 +14,10 @@ import { PROTOCOL_VERSION } from '../protocol/daemon-protocol-version'
 import { resolveDaemonUnixSocketPath } from '../endpoint/publication/daemon-socket-endpoint-path'
 import type { DaemonReplaceReason } from '../../../shared/telemetry/daemon-lifecycle-telemetry'
 import { DaemonCrashLoopError, DaemonRespawnThrottle } from './daemon-respawn-throttle'
+import {
+  daemonPidRecordOwnedBy,
+  getDaemonArtifactHoldClaimPath
+} from './daemon-owned-artifact-cleanup'
 
 export type DaemonConnectionInfo = {
   socketPath: string
@@ -180,10 +184,6 @@ export function getDaemonPidSwapClaimPath(pidPath: string): string {
   return `${pidPath}.swap-${process.pid}-${randomUUID()}`
 }
 
-export function getDaemonArtifactHoldClaimPath(filePath: string): string {
-  return `${filePath}.hold-${process.pid}-${randomUUID()}`
-}
-
 export function replaceDaemonPidFile(pidPath: string, pidFile: DaemonPidFile): boolean {
   const claimedPath = getDaemonPidSwapClaimPath(pidPath)
   let claimedExisting = false
@@ -226,27 +226,9 @@ export function unlinkOwnedDaemonPidFile(
   // Legacy records lack nonces, so their cleanup can only match the PID.
   expectedLaunchNonce: string | null
 ): boolean {
-  return claimAndUnlinkOwnedFile(pidPath, (content) => {
-    try {
-      const parsed: unknown = JSON.parse(content.trim())
-      // Accept legacy integer records so stale ownership cannot block exclusive publication.
-      if (typeof parsed === 'number') {
-        return expectedLaunchNonce === null && parsed === expectedPid
-      }
-      if (!parsed || typeof parsed !== 'object') {
-        return false
-      }
-      const record = parsed as { pid?: unknown; launchNonce?: unknown }
-      if (record.pid !== expectedPid) {
-        return false
-      }
-      return expectedLaunchNonce === null
-        ? record.launchNonce === undefined || record.launchNonce === null
-        : record.launchNonce === expectedLaunchNonce
-    } catch {
-      return false
-    }
-  })
+  return claimAndUnlinkOwnedFile(pidPath, (content) =>
+    daemonPidRecordOwnedBy(content, expectedPid, expectedLaunchNonce)
+  )
 }
 
 /** Claim before checking content so concurrent valid replacements survive cleanup. */

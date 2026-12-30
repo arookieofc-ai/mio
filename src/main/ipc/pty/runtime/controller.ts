@@ -8,6 +8,10 @@ import {
 } from '../../../daemon/providers/lifecycle/daemon-automatic-work-resume'
 import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { claimRuntimePaneCreate, makePaneSpawnReservationKey } from '../pane/spawn-reservation'
+import {
+  armRuntimeCodexAccountRestart,
+  prepareWindowsCodexAccountRestart
+} from '../host-env/codex-restart-runtime'
 import type { PtyRuntimeControllerDeps } from './controller-deps'
 import { requestRepaintFromRuntimeController } from './pty-repaint-request'
 import { spawnPtyFromRuntimeController } from './spawn'
@@ -59,6 +63,27 @@ export function installPtyRuntimeController(deps: PtyRuntimeControllerDeps): voi
       const paneKey = makePaneKey(args.tabId, args.leafId)
       const ownerKey = makePaneSpawnReservationKey(args.worktreeId, args.connectionId, paneKey)
       return ownerKey ? claimRuntimePaneCreate(ownerKey) : () => {}
+    },
+    prepareCodexAccountRestart: async (args) => {
+      const isSharing = () => deps.getSettings?.()?.codexShareHistoryAcrossAccounts !== false
+      const prepared = await prepareWindowsCodexAccountRestart({
+        ...args,
+        shareHistoryAcrossAccounts: isSharing(),
+        prepareCodexResumeHome: deps.prepareCodexResumeHome
+      })
+      const keptOldAccount = prepared?.keptOldAccount === true || !isSharing()
+      const release = !keptOldAccount
+        ? armRuntimeCodexAccountRestart(args.paneKey, {
+            resumeOnSelectedAccount: true,
+            ...(prepared ? { prepared: prepared.prepared } : {})
+          })
+        : prepared?.keptOldAccount
+          ? armRuntimeCodexAccountRestart(args.paneKey, {
+              resumeOnSelectedAccount: false,
+              prepared: prepared.prepared
+            })
+          : () => {}
+      return { release, ...(keptOldAccount ? { keptOldAccount: true } : {}) }
     },
     adoptStablePane: async (args) => {
       const adopted = await adoptStablePane(args)

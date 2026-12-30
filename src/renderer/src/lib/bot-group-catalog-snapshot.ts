@@ -73,6 +73,10 @@ export function hasListedLocalBotGroups(): boolean {
 }
 
 /** Every listed host's groups. */
+export function readBotGroupsOnHost(hostId: ExecutionHostId): readonly BotGroup[] | undefined {
+  return byHost.get(hostId)
+}
+
 export function readBotGroups(): readonly BotGroup[] {
   return groups
 }

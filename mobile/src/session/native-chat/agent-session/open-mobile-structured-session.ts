@@ -3,6 +3,7 @@ import {
   openStructuredAgentSession,
   structuredSessionOpenFailure,
   type StructuredSessionOpenSource,
+  type StructuredSessionOpenResult,
   type StructuredSessionOpenTab,
   type StructuredSessionOpenTarget
 } from '../../../../../src/shared/agent-session/view/open-structured-agent-session'
@@ -15,6 +16,13 @@ import {
   structuredOpenTabs
 } from './mobile-structured-session-open-rpc'
 import { sessionTabActivate } from '../../tabs/mobile-session-tab-write-operations'
+import { groupList } from '../../../bots/bot-group-operations'
+import {
+  groupMemberSessionOfSource,
+  groupRoomOfMemberSession,
+  type MobileGroupRoomTarget
+} from './mobile-group-member-room'
+import { isBotGroupMemberSession } from '../../../../../src/shared/bots/bot-group'
 import { readWhileBotLinkConnected } from '../../../bots/bot-link-connection-read'
 import type { SendRequestOptions } from '../../../transport/rpc/unvalidated-rpc-request-port'
 import { chatPaneKey } from '../../../../../src/shared/agent-session/view/chat-pane-address'
@@ -28,14 +36,7 @@ export async function openMobileStructuredSession(args: {
   current: () => boolean
   signal?: AbortSignal
   inventory?: { worktreeId: string; tabs: readonly StructuredSessionOpenTab[] }
-}) {
-  const agent = args.source.kind === 'sender' ? args.source.fallback?.agent : args.source.agent
-  if (agent && !isStructuredAgentId(agent)) {
-    return {
-      kind: 'failed',
-      failure: { reason: 'unsupported', beforeEffects: true }
-    } as const
-  }
+}): Promise<StructuredSessionOpenResult | MobileGroupRoomTarget> {
   const deadline = Date.now() + 15_000
   const generation = args.client.getGeneration?.()
   // A bot link's open stops when the desktop reports its server connection reset, rather than
@@ -77,6 +78,28 @@ export async function openMobileStructuredSession(args: {
     }
     return reply
   }
+  const openMemberRoom = async (sessionId: string) => {
+    try {
+      const reply = await stage((options) => groupList.request(args.client, undefined, options))
+      return groupRoomOfMemberSession(reply, sessionId)
+    } catch (error) {
+      return current()
+        ? ({ kind: 'failed', failure: structuredSessionOpenFailure(error) } as const)
+        : ({ kind: 'superseded' } as const)
+    }
+  }
+  const namedMember = groupMemberSessionOfSource(args.source)
+  if (namedMember) {
+    return openMemberRoom(namedMember)
+  }
+  const agent = args.source.kind === 'sender' ? args.source.fallback?.agent : args.source.agent
+  if (agent && !isStructuredAgentId(agent)) {
+    return {
+      kind: 'failed',
+      failure: { reason: 'unsupported', beforeEffects: true }
+    } as const
+  }
+  const located: { member?: string } = {}
   const inventoryWorktreeId = args.inventory?.worktreeId
   const inventoryKey = inventoryWorktreeId ? worktreeIdentityKey(inventoryWorktreeId) : null
   const canonicalWorktreeId = (worktreeId: string): string =>
@@ -109,6 +132,11 @@ export async function openMobileStructuredSession(args: {
         found.location.worktreeId !== args.botLinkTarget.worktreeId)
     ) {
       return { reason: 'gone', beforeEffects: true } as const
+    }
+    if (found.location?.kind === 'chat' && isBotGroupMemberSession(found.location.sessionId)) {
+      located.member = found.location.sessionId
+      // Stops the open before any tab lookup or reveal; the room replaces this result below.
+      return { reason: 'unknown', beforeEffects: true } as const
     }
     if (found.location?.kind === 'chat') {
       const worktreeId = canonicalWorktreeId(found.location.worktreeId)
@@ -194,6 +222,9 @@ export async function openMobileStructuredSession(args: {
         : structuredSessionOpenFailure(result.refusal)
     }
   })
+  if (located.member) {
+    return openMemberRoom(located.member)
+  }
   if (opened.kind === 'opened') {
     const worktreeId = canonicalWorktreeId(opened.target.worktreeId)
     if (worktreeId !== opened.target.worktreeId) {

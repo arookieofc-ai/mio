@@ -1,6 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import { gitLabApiFor } from '@/runtime/repository-gitlab/gitlab-owner-api'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { GitLabWorkItem, GitLabWorkItemDetails } from '../../../../shared/gitlab/gitlab-types'
 import type { GitLabDialogRepoSelector } from './gitlab-item-dialog-types'
 import type { GitLabItemDialogState } from './use-gitlab-item-dialog-state'
@@ -11,7 +11,11 @@ export function useGitLabItemDetailsEffect(
   state: GitLabItemDialogState
 ): void {
   const { refreshNonce, setDetails, setEditingDetails, setError, setLoading } = state
+  const lastRead = useRef<{ key: string; refreshNonce: number } | null>(null)
   useEffect(() => {
+    if (!item) {
+      lastRead.current = null
+    }
     if (!item || !repoSelector) {
       setDetails(null)
       setLoading(false)
@@ -20,10 +24,24 @@ export function useGitLabItemDetailsEffect(
       return
     }
     let stale = false
+    const key = JSON.stringify([
+      repoSelector.repoOwnerExecutionHostId,
+      repoSelector.repoId ?? repoSelector.repoPath,
+      item.type,
+      item.number
+    ])
+    const background =
+      lastRead.current?.key === key && lastRead.current.refreshNonce === refreshNonce
+    lastRead.current = { key, refreshNonce }
     setLoading(true)
     setError(null)
     void gitLabApiFor(repoSelector)
-      .workItemDetails({ ...repoSelector, iid: item.number, type: item.type })
+      .workItemDetails({
+        ...repoSelector,
+        iid: item.number,
+        type: item.type,
+        ...(background ? { background: true } : {})
+      })
       .then((data) => {
         if (stale) {
           return

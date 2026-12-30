@@ -132,10 +132,10 @@ async function runBoundedDownload(
 
 let blobFetchSupport: Promise<boolean> | undefined
 function gitSupportsBlobFetch(): Promise<boolean> {
-  blobFetchSupport ??= runPluginGit(['version'], tmpdir()).then(
-    pluginGitSupportsBlobFetch,
-    () => false
-  )
+  blobFetchSupport ??= runPluginGit(['version'], tmpdir()).then(pluginGitSupportsBlobFetch, () => {
+    blobFetchSupport = undefined
+    return false
+  })
   return blobFetchSupport
 }
 

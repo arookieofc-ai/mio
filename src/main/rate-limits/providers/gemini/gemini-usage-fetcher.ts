@@ -1,3 +1,6 @@
+import { join } from 'node:path'
+import { hasAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
+import { getManagedDataAccountService } from '../../../managed-data-accounts/service'
 import { getMainHttpClient } from '../../../network/http-client'
 import type {
   ProviderRateLimits,
@@ -151,11 +154,12 @@ async function fetchViaAuthJson(
 
 async function fetchViaOauthCreds(
   creds: GeminiCredentials,
-  geminiCliOAuthEnabled = false
+  geminiCliOAuthEnabled = false,
+  file?: string
 ): Promise<ProviderRateLimits> {
   let accessToken = creds.access_token
   let currentCreds = creds
-  if (creds.expiry_date < Date.now()) {
+  if (!accessToken || creds.expiry_date < Date.now()) {
     const refreshResult = await tryRefreshTokenFromBundle(
       creds.refresh_token,
       geminiCliOAuthEnabled
@@ -174,11 +178,12 @@ async function fetchViaOauthCreds(
     currentCreds = {
       ...creds,
       access_token: accessToken,
+      refresh_token: refreshResult.newRefreshToken || creds.refresh_token,
       expiry_date: refreshResult.expiresIn
         ? Date.now() + refreshResult.expiresIn * 1000
         : creds.expiry_date
     }
-    await saveGeminiCredentials(currentCreds)
+    await saveGeminiCredentials(currentCreds, file, creds)
   }
   const projectId = await loadProjectId(accessToken).catch(() => {
     return ''
@@ -200,17 +205,20 @@ async function fetchViaOauthCreds(
       geminiCliOAuthEnabled
     )
     if (refreshResult?.accessToken) {
-      const newProjectId = await loadProjectId(refreshResult.accessToken).catch(() => {
-        return ''
-      })
-      if (newProjectId) {
-        await saveGeminiCredentials({
+      await saveGeminiCredentials(
+        {
           ...currentCreds,
           access_token: refreshResult.accessToken,
+          refresh_token: refreshResult.newRefreshToken || currentCreds.refresh_token,
           expiry_date: refreshResult.expiresIn
             ? Date.now() + refreshResult.expiresIn * 1000
             : currentCreds.expiry_date
-        })
+        },
+        file,
+        currentCreds
+      )
+      const newProjectId = await loadProjectId(refreshResult.accessToken).catch(() => '')
+      if (newProjectId) {
         return fetchQuota(refreshResult.accessToken, newProjectId)
       }
     }
@@ -234,12 +242,18 @@ export async function fetchGeminiRateLimits(
   }
 
   try {
-    const authJson = await readAuthJson()
+    const profile = hasAppEnvironment()
+      ? await getManagedDataAccountService().launchEnvironment('gemini')
+      : undefined
+    const home = profile?.GEMINI_CLI_HOME
+    // Pin refresh writes to the account that supplied this request.
+    const file = home ? join(home, '.gemini', 'oauth_creds.json') : undefined
+    const authJson = home ? null : await readAuthJson()
     const result =
       authJson?.google?.type === 'oauth'
         ? await fetchViaAuthJson(authJson.google, geminiCliOAuthEnabled)
         : await (async () => {
-            const creds = await readGeminiCredentials()
+            const creds = await readGeminiCredentials(file)
             return !creds
               ? ({
                   provider: 'gemini',
@@ -249,7 +263,7 @@ export async function fetchGeminiRateLimits(
                   error: 'Gemini CLI credentials not found',
                   status: 'unavailable'
                 } as ProviderRateLimits)
-              : await fetchViaOauthCreds(creds, geminiCliOAuthEnabled)
+              : await fetchViaOauthCreds(creds, geminiCliOAuthEnabled, file)
           })()
     return result
   } catch (err) {

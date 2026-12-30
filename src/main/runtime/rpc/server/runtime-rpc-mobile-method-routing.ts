@@ -167,6 +167,7 @@ export const EXECUTION_HOST_METHODS = [
   'github.listAssignableUsers',
   'github.listLabels',
   'github.listWorkItems',
+  'github.listWorkItemsBatch',
   'github.markPRDraft',
   'github.markPRReadyForReview',
   'github.mergePR',
@@ -177,6 +178,7 @@ export const EXECUTION_HOST_METHODS = [
   'github.prFileContents',
   'github.prForBranch',
   'github.removePRReviewers',
+  'github.repoIssueSource',
   'github.repoSlug',
   'github.requestPRReviewers',
   'github.rerunPRChecks',
@@ -240,6 +242,7 @@ export const EXECUTION_HOST_METHODS = [
   // reads and removes Always allow choices; adding one without a card stays on the desktop.
   'pairedServerAsks.list',
   'pairedServerAsks.decide',
+  'pairedServerAsks.servers',
   'pairedServerAsks.allowances',
   'pairedServerAsks.disallow',
   // The worker's own host keeps it open and owns its countdown; older phones still report typing and viewing.

@@ -15,6 +15,11 @@ export type WslHostsSlice = {
   /** True only once main answered serve-only; drives the "paused" notice, never a flash in open. */
   wslHostsNewWorkPaused: boolean
   setWslHostsAcceptNewWork: (accepts: boolean) => void
+  /** The desktop's resolved move policy from its capability answer (D3a). */
+  wslAutoMovesBridgeProjects: boolean
+  /** True when this desktop's Windows→WSL bridge policy leaves projects unmoved. */
+  wslBridgeOffline: boolean
+  setWslMovePolicy: (autoMoves: boolean, bridgeOffline: boolean) => void
 }
 
 export const createWslHostsSlice: StateCreator<AppState, [], [], WslHostsSlice> = (set) => ({
@@ -25,6 +30,13 @@ export const createWslHostsSlice: StateCreator<AppState, [], [], WslHostsSlice> 
   wslHostsNewWorkPaused: false,
   setWslHostsAcceptNewWork: (accepts) =>
     set({ wslHostsAcceptNewWork: accepts, wslHostsNewWorkPaused: !accepts }),
+  wslAutoMovesBridgeProjects: false,
+  wslBridgeOffline: false,
+  setWslMovePolicy: (autoMoves, bridgeOffline) =>
+    set({
+      wslAutoMovesBridgeProjects: autoMoves,
+      wslBridgeOffline: bridgeOffline
+    }),
   applyWslHostStatus: (status) =>
     set((state) => {
       const current = state.wslHostStatuses[status.environmentId]

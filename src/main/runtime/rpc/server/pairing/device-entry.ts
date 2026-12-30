@@ -71,6 +71,8 @@ export type DeviceEntry = {
   createdByDeviceId?: string
   // Distinguishes explicit network runtime pairings from legacy pre-#56 Tauri CLI bootstrap rows.
   restoresNetworkExposure?: true
+  // Operator consented to bidirectional full-duplex peer RPC over this grant's connection.
+  bidirectional?: true
   // A phone's desktop installation (the one relaying it, or whose terminal minted its offer), whose
   // current account claim names its messages; a shared parent row's last claim may be another's.
   originClientInstanceId?: string
@@ -81,6 +83,7 @@ export type PendingOfferOptions = {
   offerTtlMs?: number
   createdByDeviceId?: string
   restoresNetworkExposure?: true
+  bidirectional?: true
 }
 
 export type TokenDeviceEntry = DeviceEntry & { token: string }
@@ -96,6 +99,18 @@ export type DeviceKeyLookup =
 // Never-scanned QR tokens are not paired devices.
 export function isPairedMobileDevice(device: DeviceEntry): boolean {
   return device.scope === 'mobile' && device.lastSeenAt > 0
+}
+
+/** The desktop launcher's own runtime pairing, including its per-installation fork. */
+export function isLocalDesktopRuntimeDevice(
+  device: Pick<DeviceEntry, 'deviceId' | 'scope' | 'forkedFrom'>,
+  localDesktopDeviceId: string | null
+): boolean {
+  return (
+    localDesktopDeviceId !== null &&
+    device.scope === 'runtime' &&
+    (device.deviceId === localDesktopDeviceId || device.forkedFrom === localDesktopDeviceId)
+  )
 }
 
 // Only unscanned token rows are rotatable pairing offers; keyed rows never are.

@@ -15,7 +15,12 @@ export function mintTokenDevice(
   scope: DeviceScope,
   pairingReach: RuntimePairingReach,
   grants: readonly RuntimeDeviceGrant[],
-  { offerTtlMs, createdByDeviceId, restoresNetworkExposure }: PendingOfferOptions = {}
+  {
+    offerTtlMs,
+    createdByDeviceId,
+    restoresNetworkExposure,
+    bidirectional
+  }: PendingOfferOptions = {}
 ): TokenDeviceEntry {
   const validatedGrants = validGrants(grants, scope)
   const pairedAt = Date.now()
@@ -31,6 +36,7 @@ export function mintTokenDevice(
     ...(validatedGrants ? { grants: validatedGrants } : {}),
     ...(offerTtlMs !== undefined ? { offerExpiresAt: pairedAt + offerTtlMs } : {}),
     ...(createdByDeviceId ? { createdByDeviceId } : {}),
-    ...(restoresNetworkExposure ? { restoresNetworkExposure: true as const } : {})
+    ...(restoresNetworkExposure ? { restoresNetworkExposure: true as const } : {}),
+    ...(bidirectional && scope === 'runtime' ? { bidirectional: true as const } : {})
   }
 }

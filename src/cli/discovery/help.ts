@@ -139,8 +139,13 @@ const FLAG_HELP_OVERRIDES: Readonly<Record<string, string>> = {
     '--task-title <text>  Concise title for the orchestration task',
   'orchestration task-create:display-name':
     '--display-name <text> UI label shown for dispatched worker rows',
-  'account add:agent':
-    '--agent <id>           Account provider: claude, codex, opencode, or devin (default claude)',
+  'account add:agent': '--agent <id>           Provider to sign in to (default claude)',
+  'account add:label': '--label <name>         Name for a new OpenCode, Devin or Gemini profile',
+  'account add:reauthorize':
+    '--reauthorize <id>     Renew a Copilot or Grok login, or finish an imported Gemini or OpenCode login',
+  'account add:integration': '--integration <id>     Skip the OpenCode integration picker',
+  'account add:method': '--method <id>          OpenCode login method',
+  'account add:answer': '--answer <key=value>   OpenCode login form answer (repeatable)',
   'agent models:agent':
     '--agent <id>           Agent ID from mio agent installed (omit to list all installed agents)',
   'chat rename:session':
@@ -157,8 +162,8 @@ const FLAG_HELP_OVERRIDES: Readonly<Record<string, string>> = {
   'linear *:body-file': '--body-file <path|->  Read Linear body from a file or stdin',
   'linear *:write-id': '--write-id <uuid>     Retry id from linear_write_unconfirmed',
   'linear *:to': '--to <state>          Exact Linear workflow state name',
-  'account *:agent':
-    '--agent <id>           Account provider: claude, codex, opencode, devin, or antigravity'
+  'account *:agent': '--agent <id>           Account provider to manage',
+  'account *:account': '--account <selector>   Saved id, email or label from mio account list'
 }
 
 function flagHelpOverride(command: string, flag: string): string | undefined {

@@ -4,7 +4,6 @@ import {
   Fragment,
   useCallback,
   useEffect,
-  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -45,6 +44,8 @@ import {
   MobileNativeChatGrowthHoldContext,
   resolveMobileNativeChatHeldRows
 } from './mobile-native-chat-growth-hold'
+import { useMobileNativeChatSendPin } from './use-mobile-native-chat-send-pin'
+import { useMobileNativeChatPageListHandle } from './use-mobile-native-chat-page-list-handle'
 
 const FIRST_ROWS = 24
 const DRAW_BATCH = 12
@@ -93,6 +94,9 @@ type Props = {
   emptyStateView: ReactElement | null
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
   onNearTop?: () => void
+  /** The turn a send pinned is still running. */
+  pinnedTurn?: () => boolean
+  onSendPinned?: () => void
 }
 
 // End anchoring preserves position when history prepends; restore after below-reader changes only at rest or on regroup.
@@ -113,12 +117,19 @@ export function MobileNativeChatPageList({
   footer: liveFooter,
   emptyStateView,
   onScroll,
-  onNearTop
+  onNearTop,
+  pinnedTurn,
+  onSendPinned
 }: Props): ReactElement {
   const scroll = useRef<ScrollViewInstance>(null)
   const scroller = useCallback((): Scroller | null => {
     const node: unknown = scroll.current?.getScrollableNode()
     return isScroller(node) ? node : null
+  }, [])
+  const rowsBoxRef = useRef<HTMLDivElement | null>(null)
+  const rowBox = useCallback(() => {
+    const box = rowsBoxRef.current
+    return box?.isConnected ? box : null
   }, [])
 
   // Hold below-reader growth during a fling: correcting scroll mid-fling stops iOS momentum. Keep the hold in a ref to avoid a render until release.
@@ -159,9 +170,9 @@ export function MobileNativeChatPageList({
   const live = useRef<Held>({ rows: liveRows, footer: liveFooter, renderItem, layoutKey })
   const ask = useRef(onNearTop)
   // Read latest committed geometry from event handlers between renders.
-  const latest = useRef({ first, opening, n, keys, indexOf, layoutKey, rowKeys })
+  const latest = useRef({ first, opening, n, rows, keys, indexOf, layoutKey, rowKeys })
   useLayoutEffect(() => {
-    latest.current = { first, opening, n, keys, indexOf, layoutKey, rowKeys }
+    latest.current = { first, opening, n, rows, keys, indexOf, layoutKey, rowKeys }
     ask.current = onNearTop
     live.current = { rows: liveRows, footer: liveFooter, renderItem, layoutKey }
     if (heldRef.current && heldRef.current.layoutKey !== layoutKey) {
@@ -192,6 +203,10 @@ export function MobileNativeChatPageList({
     onEndDistance,
     onPlaceRestored
   })
+  const sendPin = useMobileNativeChatSendPin(
+    { rowBox, scroller, latest, write, resting, notePlace, forgetPlace, setDrawn },
+    { pinnedTurn, onSendPinned, onEndDistance }
+  )
 
   const settle = useRef(() => {})
   const [growth] = useState(createMobileNativeChatGrowthHold)
@@ -218,6 +233,10 @@ export function MobileNativeChatPageList({
     settle.current = () => {
       if (resting() || (!touching.current && isFollowing())) {
         unhold()
+        const s = scroller()
+        if (s && sendPin.dropRoom(s)) {
+          keepPlace(s)
+        }
       } else {
         settleTimer.current = setTimeout(() => settle.current(), REST_MS)
       }
@@ -257,27 +276,17 @@ export function MobileNativeChatPageList({
     [isFollowing]
   )
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      scrollToEnd: () => {
-        const s = scroller()
-        if (s) {
-          write(s, 0)
-        }
-        if (!touching.current && isFollowing()) {
-          unhold()
-        }
-      },
-      scrollToOffset: ({ offset }) => {
-        const s = scroller()
-        if (s) {
-          write(s, offset - (s.scrollHeight - s.clientHeight))
-        }
-      }
-    }),
-    [isFollowing, scroller, unhold, write]
-  )
+  const scope = useCallback(() => latest.current.rowKeys.scope, [])
+  useMobileNativeChatPageListHandle(ref, {
+    scroller,
+    write,
+    sendPin,
+    scope,
+    setDrawn,
+    touching,
+    isFollowing,
+    unhold
+  })
 
   useMobileNativeChatPageItemJump({
     itemJump,
@@ -304,7 +313,10 @@ export function MobileNativeChatPageList({
         write(s, top)
       }
     }
-    keepPlace(s)
+    // A send pin easing its row owns the scroll until it lands.
+    if (!sendPin.layout(s)) {
+      keepPlace(s)
+    }
     drawAndFetch(s)
   })
 
@@ -318,7 +330,9 @@ export function MobileNativeChatPageList({
     }
     const observer = new ResizeObserver(() => {
       roots?.restoreAll()
-      keepPlace(s)
+      if (!sendPin.layout(s)) {
+        keepPlace(s)
+      }
       drawAndFetch(s)
     })
     observer.observe(viewport)
@@ -328,7 +342,7 @@ export function MobileNativeChatPageList({
       roots?.observeWith(null)
       observer.disconnect()
     }
-  }, [scroller, roots, keepPlace, drawAndFetch])
+  }, [scroller, roots, keepPlace, drawAndFetch, sendPin])
 
   useEffect(() => {
     const s = scroller()
@@ -366,8 +380,11 @@ export function MobileNativeChatPageList({
       if (byReader) {
         own.current = null
         readerScrolledAt.current = Date.now()
+        sendPin.interrupt()
       }
-      onEndDistance(Math.max(0, -s.scrollTop), byReader)
+      if (byReader || !sendPin.easing()) {
+        onEndDistance(Math.max(0, -s.scrollTop), byReader)
+      }
       if (isFollowing() && !touching.current) {
         unhold()
       } else if (byReader) {
@@ -378,7 +395,7 @@ export function MobileNativeChatPageList({
       }
       drawAndFetch(s)
     },
-    [onScroll, scroller, onEndDistance, isFollowing, hold, unhold, notePlace, drawAndFetch]
+    [onScroll, scroller, onEndDistance, isFollowing, hold, unhold, notePlace, drawAndFetch, sendPin]
   )
 
   return (
@@ -397,7 +414,7 @@ export function MobileNativeChatPageList({
           emptyStateView
         ) : (
           // Key by chat to reset rows; persist disclosures above windowed rows. Block flow avoids relaying out every row for each streamed token.
-          <div key={rowKeys.scope} {...mobileNativeChatRowBoxProps}>
+          <div ref={rowsBoxRef} key={rowKeys.scope} {...mobileNativeChatRowBoxProps}>
             {rows.slice(first).map((item, at) => {
               const index = first + at
               return (

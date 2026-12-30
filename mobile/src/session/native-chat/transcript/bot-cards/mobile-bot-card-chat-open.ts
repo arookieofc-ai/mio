@@ -1,3 +1,4 @@
+import type { MobileGroupRoomTarget } from '../../agent-session/mobile-group-member-room'
 // Open its chat from a bot card: the named chat once the host has it ready, else the bot's Home. A newer
 // tap, or the owner leaving this chat, supersedes an open still waiting on the host, Home's included.
 import type { StructuredSessionOpenResult } from '../../../../../../src/shared/agent-session/view/open-structured-agent-session'
@@ -18,7 +19,8 @@ export function botCardChatOpener(deps: {
     bot: BotCardChatBot,
     chatId: string,
     current: () => boolean
-  ) => Promise<StructuredSessionOpenResult>
+  ) => Promise<StructuredSessionOpenResult | MobileGroupRoomTarget>
+  room?: (room: MobileGroupRoomTarget) => void
   show: (bot: BotCardChatBot, chatId: string, opened: { worktreeId: string; tabId: string }) => void
   /** Stops short of navigating once `current` turns false. */
   home: (bot: BotCardChatBot, current: () => boolean) => void
@@ -33,9 +35,14 @@ export function botCardChatOpener(deps: {
       const current = supersede()
       const home = () => current() && deps.home(bot, current)
       void deps.ready(bot, chatId, current).then((opened) => {
-        if (opened.kind !== 'opened') {
+        if (!current()) {
+          return
+        }
+        if (opened.kind === 'room') {
+          deps.room?.(opened)
+        } else if (opened.kind !== 'opened') {
           home()
-        } else if (current()) {
+        } else {
           deps.show(bot, chatId, { worktreeId: opened.target.worktreeId, tabId: opened.tab.id })
         }
       }, home)

@@ -92,7 +92,14 @@ export const BotMemoryUndo = lazyZodSchema(() =>
   BotChat.extend({ id: requiredString('Missing change id') })
 )
 
-/** A bot's chats; from a bot's own chat with no botId, that bot's, with the calling chat marked. */
+export const BotChatsClose = lazyZodSchema(() =>
+  z.object({
+    botId: OptionalString,
+    callerSessionId: OptionalString,
+    chatIds: z.array(z.string().trim().min(1)).min(1).max(100)
+  })
+)
+
 export const BotChats = lazyZodSchema(() =>
   z.object({
     botId: OptionalString,
@@ -132,8 +139,8 @@ export type BotUpdateParams = z.infer<typeof BotUpdate>
 /** What the host itself may change: an update, the Google toggle, which only google.bot.set sets,
  *  or the host MCP list, which only bots.tools.setHostMcpServers sets. */
 export type BotHostUpdates = Omit<BotUpdateParams['updates'], 'setupEdit'> &
-  Pick<Bot, 'google' | 'googleAccounts' | 'hostMcpServers'> &
-  Pick<Bot, 'acceptedOffers' | 'handedPairedWorkspaces' | 'itemsSeen'> & {
+  Pick<Bot, 'google' | 'googleAccounts' | 'hostMcpServers' | 'telegramBots' | 'larkApps'> &
+  Pick<Bot, 'acceptedOffers' | 'handedPairedWorkspaces' | 'itemsSeen' | 'itemActivityMarks'> & {
     /** Host-only: a wait of this bot's was cancelled. */
     cancelledWait?: BotCancelledWait
   }

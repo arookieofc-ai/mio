@@ -16,6 +16,10 @@ export type HookServerStartOptions = {
   userDataPath?: string
   endpointNamespace?: string
   statusHooksEnabled?: boolean
+  allowLocalHook?: (agent: AgentHookSource | 'openclaude', paneKey?: string) => boolean
+  hookPaneAgent?: (paneKey: string) => 'claude' | 'openclaude' | undefined
+  /** Set only while a new profile awaits its first CLI hook; hears the pane of each live local status row applied. */
+  firstLocalHook?: (paneKey: string) => void
 }
 
 export type AgentStatusDispositionEvent = {
@@ -85,6 +89,7 @@ export type PersistedAgentHookEventPayload = Omit<
   | 'acceptedReply'
   | 'replyCandidate'
 > & {
+  turnBootId?: string
   launchTokenHash?: string
 }
 
@@ -178,6 +183,13 @@ export type AgentPromptSentDedupeEntry = {
   agentKind: AgentKind
   promptHash: string
   promptInteractionKey?: string
+}
+
+export type TranscriptPoll = {
+  source: AgentHookSource
+  body: unknown
+  original: EnrichedAgentHookEventPayload
+  delayMs?: number
 }
 
 export type NormalizedLocalHook = {

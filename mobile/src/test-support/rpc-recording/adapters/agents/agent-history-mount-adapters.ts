@@ -32,6 +32,7 @@ function hostClientContext(
 ): RpcClientContextValue {
   return {
     acquire: () => client,
+    getExistingClient: (hostId) => (hostId === HOST_ID ? client : null),
     release: () => {},
     releaseAndCloseIfUnused: () => {},
     closeIfUnused: () => {},

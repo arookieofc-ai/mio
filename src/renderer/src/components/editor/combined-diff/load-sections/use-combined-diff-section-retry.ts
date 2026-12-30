@@ -33,6 +33,7 @@ export function useCombinedDiffSectionRetry({
     loadedIndicesRef,
     loadingIndicesRef,
     pendingIndexOidReloadsRef,
+    pendingWakeIndicesRef,
     reloadTimersRef,
     renderedIndicesRef,
     requestSectionReloadRef,
@@ -78,6 +79,8 @@ export function useCombinedDiffSectionRetry({
       if (collapsed) {
         return
       }
+      // A Retry is a user act: the read it schedules may start a stopped WSL distro.
+      pendingWakeIndicesRef.current.add(index)
       loadSchedulerRef.current.rerequest(index)
     },
     [
@@ -86,6 +89,7 @@ export function useCombinedDiffSectionRetry({
       loadedIndicesRef,
       loadingIndicesRef,
       pendingIndexOidReloadsRef,
+      pendingWakeIndicesRef,
       reloadTimersRef,
       sectionLoadTokensRef,
       sectionsRef,
@@ -160,10 +164,12 @@ export function useCombinedDiffSectionRetry({
       if (!shouldRequestCombinedDiffSectionLoad(section, loadingIndicesRef.current.has(index))) {
         return
       }
+      // Selecting a member is its open: the read it schedules may start a stopped WSL distro.
+      pendingWakeIndicesRef.current.add(index)
       loadedIndicesRef.current.delete(index)
       loadSchedulerRef.current.request(index)
     },
-    [loadSchedulerRef, loadedIndicesRef, loadingIndicesRef, sectionsRef]
+    [loadSchedulerRef, loadedIndicesRef, loadingIndicesRef, pendingWakeIndicesRef, sectionsRef]
   )
 
   return { ensureSectionLoaded, requestSectionReload, retrySection }

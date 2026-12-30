@@ -11,6 +11,7 @@ import type {
   JournalSendAdmissionResult
 } from '../../agent-session-journal/journal-send-admission'
 import { captureHostStructuredAgentSessionWork } from '../observations/structured-agent-session-read-work'
+import { hostStructuredAgentSessionCurrentWork } from '../observations/structured-agent-session-host-current-work'
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import {
   type AgentSessionTurnContext,
@@ -18,6 +19,7 @@ import {
   agentSessionAdmissionWriteRefusal
 } from '../operations/structured-agent-session-turns'
 import { captureStructuredExecutionOptions } from '../options/structured-agent-session-execution-options'
+import { codexSteerNeedsNewTurn } from '../options/structured-agent-session-message-options'
 
 export type StructuredSendAdmissionParams = {
   envelope: { clientOperationId: string; expectedRuntimeFence?: number | null }
@@ -78,6 +80,22 @@ export async function admitStructuredAgentSessionSend(
     : params.body.from
       ? AGENT_MESSAGE_SOURCE
       : undefined
+  const requested: 'queue' | 'steer' = params.delivery === 'queue-if-active' ? 'queue' : 'steer'
+  const record = context.deps.store.getRecord(ctx.sessionId)
+  const host = { store: context.deps.store, sessions: context.sessions }
+  // Never steer a message whose Codex choices differ from the running turn into it; it waits as a card.
+  const deliveryMode =
+    requested === 'steer' &&
+    record?.provider === 'codex' &&
+    (await codexSteerNeedsNewTurn(
+      record,
+      captured.options,
+      context.sessions.get(ctx.sessionId)?.child,
+      () => hostStructuredAgentSessionCurrentWork(host, ctx.sessionId),
+      context.deps.adapter
+    ))
+      ? 'queue'
+      : requested
   try {
     const commit = await ctx.journal.write(
       {
@@ -95,7 +113,7 @@ export async function admitStructuredAgentSessionSend(
         },
         fromPerson,
         fromAgent: !fromPerson && params.body.from !== undefined,
-        deliveryMode: params.delivery === 'queue-if-active' ? 'queue' : 'steer',
+        deliveryMode,
         ...(queueOnly ? { queueOnly: true } : {}),
         ...(params.usageLimitContinuationOfTurnItemId !== undefined
           ? { continuationOfTurnItemId: params.usageLimitContinuationOfTurnItemId }
@@ -107,11 +125,7 @@ export async function admitStructuredAgentSessionSend(
       () => ({
         facts: {
           send: copyJournalCurrentWorkAuthority(
-            captureHostStructuredAgentSessionWork(
-              { store: context.deps.store, sessions: context.sessions },
-              ctx.sessionId,
-              ctx.journal
-            )
+            captureHostStructuredAgentSessionWork(host, ctx.sessionId, ctx.journal)
           )
         },
         custody: (sender) => context.deps.queuedAgentMessageOwed?.(ctx.sessionId, sender) ?? 'owed',

@@ -64,6 +64,8 @@ export type RuntimeStore = {
   setCrossStoreWorkspaceLineage?: Store['setCrossStoreWorkspaceLineage']
   removeCrossStoreWorkspaceLineage?: Store['removeCrossStoreWorkspaceLineage']
   getGitHubCache: Store['getGitHubCache']
+  getAttentionEventLedger?: Store['getAttentionEventLedger']
+  setAttentionEventLedger?: Store['setAttentionEventLedger']
   setGitHubCache?: Store['setGitHubCache']
   onGitHubCacheWritten?: Store['onGitHubCacheWritten']
   getWorkspaceSession?: Store['getWorkspaceSession']
@@ -81,6 +83,7 @@ export type RuntimeStore = {
   readTerminalScrollbackSnapshotAsync?: Store['readTerminalScrollbackSnapshotAsync']
   statTerminalScrollbackSnapshotSize?: Store['statTerminalScrollbackSnapshotSize']
   runDurableMutation?: Store['runDurableMutation']
+  isWritesFrozen?: Store['isWritesFrozen']
   flushOrThrow?: Store['flushOrThrow']
   flushPendingOrThrowAsync?: Store['flushPendingOrThrowAsync']
   stageMiodMigrationCatalog?: Store['stageMiodMigrationCatalog']
@@ -138,6 +141,7 @@ export type RuntimeStore = {
     browserClientHostedRemoteEnabled?: GlobalSettings['browserClientHostedRemoteEnabled']
     autoRenameBranchFromWork?: GlobalSettings['autoRenameBranchFromWork']
     nativeChatAutoName?: GlobalSettings['nativeChatAutoName']
+    nativeChatTurnDiffSummary?: GlobalSettings['nativeChatTurnDiffSummary']
     antigravityChatNaming?: GlobalSettings['antigravityChatNaming']
     nativeChatResumeWorkOnRestart?: GlobalSettings['nativeChatResumeWorkOnRestart']
     nativeChatBackgroundCompaction?: GlobalSettings['nativeChatBackgroundCompaction']
@@ -152,6 +156,7 @@ export type RuntimeStore = {
     codexManagedAccounts?: GlobalSettings['codexManagedAccounts']
     codexShareHistoryAcrossAccounts?: GlobalSettings['codexShareHistoryAcrossAccounts']
     automaticAccountSwitching?: GlobalSettings['automaticAccountSwitching']
+    manualAccountSwitchAt?: GlobalSettings['manualAccountSwitchAt']
     codexSessionSourceHome?: GlobalSettings['codexSessionSourceHome']
     deleteChatHistoryWithWorkspace?: GlobalSettings['deleteChatHistoryWithWorkspace']
     nestedWorkerMaxDepth?: GlobalSettings['nestedWorkerMaxDepth']
@@ -259,6 +264,11 @@ export type RuntimeStore = {
     aiVaultSearch?: GlobalSettings['aiVaultSearch']
     sourceControlAi?: GlobalSettings['sourceControlAi']
     commitMessageAi?: GlobalSettings['commitMessageAi']
+    checkAgentCliUpdates?: GlobalSettings['checkAgentCliUpdates']
+    agentCliUpdateMode?: GlobalSettings['agentCliUpdateMode']
+    agentCliAutoUpdateDefault?: GlobalSettings['agentCliAutoUpdateDefault']
+    /** Main-owned: which settings settings.json decides and which changes it still lacks. */
+    settingsFileState?: GlobalSettings['settingsFileState']
   }
   // Unknown return lets mocks return void; runtime reads persisted settings on next access, never this return.
   updateSettings?: (
@@ -267,4 +277,7 @@ export type RuntimeStore = {
   ) => unknown
   updateSettingsAndFlush?: Store['updateSettingsAndFlush']
   onSettingsChanged?: Store['onSettingsChanged']
+  getOnboarding?: Store['getOnboarding']
+  onOnboardingChanged?: Store['onOnboardingChanged']
+  verifyPersistedRevision?: Store['verifyPersistedRevision']
 }

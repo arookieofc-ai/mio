@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { encodeNdjson } from '../../../../shared/json-stream/main-process-ndjson-framer'
 import { PROTOCOL_VERSION } from '../../protocol/daemon-protocol-version'
 import { NOTIFY_PREFIX } from '../../protocol/daemon-rpc-contract'
-import { DaemonConnectionLostError, DaemonProtocolError } from '../../protocol/daemon-errors'
+import { DaemonProtocolError, DaemonRequestNotWrittenError } from '../../protocol/daemon-errors'
 import type { DaemonEndpointIdentity } from '../../protocol/daemon-hello-protocol'
 import {
   writeRefused,
@@ -78,6 +78,11 @@ export class DaemonClient {
 
   getDaemonIdentity(): DaemonEndpointIdentity | null {
     return this.daemonIdentity ? { ...this.daemonIdentity } : null
+  }
+
+  /** Advances only after both sockets authenticate, so a disconnect keeps its generation. */
+  getAuthenticatedConnectionGeneration(): number {
+    return this.connectionGeneration
   }
 
   /**
@@ -221,7 +226,7 @@ export class DaemonClient {
   ): Promise<T> {
     if (!this.connected || !this.controlSocket) {
       // No socket is a transport failure, distinct from a daemon refusing the request.
-      throw new DaemonConnectionLostError('Not connected')
+      throw new DaemonRequestNotWrittenError()
     }
     const generation = this.connectionGeneration
 

@@ -170,9 +170,13 @@ function launchProcessSpecOnWorker(
       Boolean(spec.onStderr) ||
       (typeof spec.terminationBarrier === 'object' &&
         Boolean(spec.terminationBarrier.observeStderr))
-    const discardableStreams: readonly ('stdout' | 'stderr')[] = hasStderrObserver
-      ? ['stdout']
-      : ['stdout', 'stderr']
+    const discardableStreams: ('stdout' | 'stderr')[] = []
+    if (!spec.onStdout) {
+      discardableStreams.push('stdout')
+    }
+    if (!hasStderrObserver) {
+      discardableStreams.push('stderr')
+    }
     for (const stream of discardableStreams) {
       let received = 0
       const onData = (chunk: Buffer): void => {

@@ -54,7 +54,8 @@ export class OpenCodeUsageStore extends UsageReportingStore<
           ),
         daily: (state, scope, range) =>
           buildOpenCodeUsageDailyPoints(
-            filterDailyAggregatesByScopeAndRange(state.dailyAggregates, scope, range)
+            filterDailyAggregatesByScopeAndRange(state.dailyAggregates, scope, range),
+            filterSessionsByScopeAndRange(state.sessions, scope, range)
           ),
         breakdown: (state, scope, range, kind) =>
           buildOpenCodeUsageBreakdownRows(

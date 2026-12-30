@@ -1,4 +1,6 @@
 import type { BrowserWebviewElement } from '../../../shared/desktop-api/browser-webview-element'
+import { browserPageZoomLevelToFactor } from '../../../shared/browser/site-settings/browser-page-zoom'
+import { isRecord } from './tauri-native-browser-automation-cdp'
 import type { NativeBrowserPage } from './tauri-native-browser-webview'
 import type { PageFindOptions } from './tauri-native-browser-webview-find'
 import { runPageFind, stopPageFind } from './tauri-native-browser-webview-find'
@@ -55,8 +57,33 @@ export function buildTauriBrowserWebviewTag(
         page.zoomLevel = level
         void hooks.invokeCommand(page, 'mio_browser_set_zoom', {
           browserPageId,
-          scaleFactor: 1.2 ** level
+          scaleFactor: browserPageZoomLevelToFactor(level)
         })
+      }
+    },
+    capturePage: {
+      value: async (rect?: Parameters<BrowserWebviewElement['capturePage']>[0]) => {
+        const result = await hooks.invokeCommand<unknown>(page, 'mio_browser_cdp', {
+          browserPageId,
+          method: 'Page.captureScreenshot',
+          params: {
+            format: 'png',
+            captureBeyondViewport: false,
+            fromSurface: true,
+            ...(rect && { clip: { ...rect, scale: 1 } })
+          }
+        })
+        if (!isRecord(result) || typeof result.data !== 'string' || !result.data) {
+          throw new Error('The browser returned an empty screenshot')
+        }
+        const image = new Image()
+        image.src = `data:image/png;base64,${result.data}`
+        await image.decode()
+        return {
+          isEmpty: () => !image.naturalWidth || !image.naturalHeight,
+          getSize: () => ({ width: image.naturalWidth, height: image.naturalHeight }),
+          toDataURL: () => image.src
+        }
       }
     },
     loadURL: {

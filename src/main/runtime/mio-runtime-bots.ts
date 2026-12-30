@@ -6,6 +6,10 @@ import type { Bot } from '../../shared/bot-types'
 import type { AgentStatusOrchestrationContext } from '../../shared/agent-status/contracts/agent-status-types'
 import type { BotAccessRequestWatch } from '../bots/bot-access-request-watch'
 import type { ConnectorGitHubInstallations } from '../connector-cloud/connector-github-installations'
+import type { LarkHostService } from '../lark/lark-host-service'
+import type { TelegramHostService } from '../telegram/telegram-host-service'
+import type { InstalledLarkHost } from '../lark/lark-host-install'
+import type { InstalledTelegramHost } from '../telegram/telegram-host-install'
 import { BotChangeNotices } from '../bots/bot-change-notices'
 import { deleteAutomationsOfBot } from '../bots/bot-automations-removal'
 import { syncBotAutomationAgents } from '../bots/bot-automation-agent-sync'
@@ -58,6 +62,11 @@ export abstract class MioRuntimeWithBots extends MioRuntimeWithLinearCommands {
   botAccessWatch: Pick<BotAccessRequestWatch, 'list' | 'answered'> | null = null
   /** The host's GitHub orgs as its connector says them; null on a host without a connector. */
   connectorGitHubInstallations: Pick<ConnectorGitHubInstallations, 'track'> | null = null
+  /** Local Feishu/Lark host lifecycle manager; lazily initialized once a bot has a Lark app or setup starts. */
+  larkHost: LarkHostService | null = null
+  telegramHost: TelegramHostService | null = null
+  larkHostLifecycle: Omit<InstalledLarkHost, 'stop'> | null = null
+  telegramHostLifecycle: Omit<InstalledTelegramHost, 'stop'> | null = null
 
   private readonly botWriteListeners = new Set<() => void>()
 
@@ -109,6 +118,8 @@ export abstract class MioRuntimeWithBots extends MioRuntimeWithLinearCommands {
       this.lookAround.forget(botId)
       void this.botWork.forgetBot(botId)
       this.bots.memory.removed(botId)
+      void this.larkHost?.forgetBot(botId).catch(() => undefined)
+      void this.telegramHost?.forgetBot(botId).catch(() => undefined)
       void this.bots.slackIcons.forget(botId).catch(() => undefined)
     }
   })

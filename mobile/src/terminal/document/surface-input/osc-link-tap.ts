@@ -91,9 +91,19 @@ export function terminalOscLinkTarget(uri: unknown): TerminalOscLinkTarget | nul
   }
   const fileTap =
     target?.kind === 'file-url'
-      ? { pathText: target.target.filePath, line: target.target.line, column: target.target.column }
+      ? {
+          pathText: target.target.filePath,
+          line: target.target.line,
+          column: target.target.column,
+          ...(target.target.rangeEnd ? { rangeEnd: target.target.rangeEnd } : {})
+        }
       : target?.kind === 'path'
-        ? { pathText: target.link.pathText, line: target.link.line, column: target.link.column }
+        ? {
+            pathText: target.link.pathText,
+            line: target.link.line,
+            column: target.link.column,
+            ...(target.link.rangeEnd ? { rangeEnd: target.link.rangeEnd } : {})
+          }
         : null
   return fileTap ? { kind: 'file', fileTap } : null
 }

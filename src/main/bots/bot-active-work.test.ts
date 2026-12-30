@@ -92,8 +92,12 @@ describe('an In progress item nothing runs for', () => {
       }
     }
     const route = createBotIdleItemChatRouter()
-    const say = (sessionId: string, items: readonly (typeof item)[] = [item]) => {
-      const work = botActiveWorkSection(items, [])
+    const say = (
+      sessionId: string,
+      items: readonly (typeof item)[] = [item],
+      statusEvents: Readonly<Record<string, number>> = { [item.uid]: 1 }
+    ) => {
+      const work = botActiveWorkSection(items, [], { statusEvents })
       const idle = work.idle ?? []
       const note = botIdleItemsNote(memo, sessionId, idle, route(bot, read, sessionId, idle))
       note?.given()
@@ -114,9 +118,11 @@ describe('an In progress item nothing runs for', () => {
     expect(say('pr-review-chat', revised).action).toBeNull()
     expect(say(bot.chatSessionId, revised).action).toContain('Item 7 is In progress')
     expect(say(bot.chatSessionId, revised).action).toBeNull()
-    expect(say(next, revised).action).toContain('Item 7 is In progress')
+    expect(say(next, revised).action).toBeNull()
     retired.delete(next)
-    expect(say(next, [{ ...item, lastEventId: 'e12' }]).action).toContain('Item 7 is In progress')
+    expect(say(next, [{ ...item, lastEventId: 'e12' }], { [item.uid]: 2 }).action).toContain(
+      'Item 7 is In progress'
+    )
     expect(say(next, [{ ...item, status: 'done', lastEventId: 'e13' }]).action).toBeNull()
 
     const missingId = 'deleted-chat'
@@ -132,7 +138,7 @@ describe('an In progress item nothing runs for', () => {
 
     records.delete(missingId)
     expect(say('pr-review-chat', gone).action).toBeNull()
-    expect(say(bot.chatSessionId, gone).action).toContain('Item 7 is In progress')
+    expect(say(bot.chatSessionId, gone).action).toBeNull()
     const moved = record(next)
     records.set(
       next,
@@ -149,10 +155,27 @@ describe('an In progress item nothing runs for', () => {
 
   it('is said again when the turn that had it never delivered it', () => {
     const memo = new Map<string, Map<number, string>>()
-    const idle7 = [{ number: 7, key: 'e10', chatId: 'chat' }]
+    const idle7 = [{ uid: 'item-7', number: 7, key: 'e10', chatId: 'chat', since: 10 }]
     const sessionForChat = (id: string) => id
     expect(botIdleItemsNote(memo, 'chat', idle7, sessionForChat)?.text).toContain('Item 7')
     expect(botIdleItemsNote(memo, 'chat', idle7, sessionForChat)?.text).toContain('Item 7')
+  })
+
+  it('does not repeat an idle reminder for a comment, but does after a new In progress status', () => {
+    const memo = new Map<string, Map<number, string>>()
+    const item = makeTestBotItem(8, { lastEventId: 'e10' })
+    const note = (lastEventId: string, since: number) => {
+      const section = botActiveWorkSection([{ ...item, lastEventId }], [], {
+        statusEvents: { [item.uid]: since }
+      })
+      const next = botIdleItemsNote(memo, 'chat-home', section.idle ?? [], (chatId) => chatId)
+      next?.given()
+      return next?.text ?? null
+    }
+
+    expect(note('e10', 10)).toContain('Item 8')
+    expect(note('e11', 10)).toBeNull()
+    expect(note('e12', 11)).toContain('Item 8')
   })
 })
 

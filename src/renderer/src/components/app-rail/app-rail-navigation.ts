@@ -4,9 +4,19 @@ import { useAppStore } from '@/store/index'
 import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
 import { isLiveEntry, isViewEntry } from '@/store/slices/ui/workspace-navigation-history'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
-import { resolveAgentDashboardMode } from '@/components/dashboard/settings/agent-dashboard-open-mode'
-import { selectBotsRailPanel, selectRailPageHidesWorkspaceList } from './app-rail-layout'
-import { selectChatRailPanel, selectWorkspaceChatDock } from '@/app-shell/sidebar-chat-dock'
+import { selectToolsPanelOpenOnSide } from '@/app-shell/workspace-docking'
+import {
+  selectBotsRailPanel,
+  selectRailPageHidesWorkspaceList,
+  selectWorkflowPage,
+  type AppRailDestinationId
+} from './app-rail-layout'
+import {
+  selectAgentTasksAvailable,
+  selectAgentTasksSide,
+  selectChatRailPanel,
+  selectWorkspaceChatDock
+} from '@/app-shell/sidebar-chat-dock'
 
 type PageCloseActions = Pick<
   UISlice,
@@ -43,6 +53,26 @@ const CLOSE_PAGE: Record<Exclude<UISlice['activeView'], 'terminal'>, keyof PageC
   mobile: 'closeMobilePage',
   plugins: 'closePluginsPage',
   workbench: 'closeWorkbenchPage'
+}
+
+const DESTINATION_OPEN: Record<AppRailDestinationId, (state: AppState) => void> = {
+  agenda: (state) => state.openAgendaPage(),
+  tasks: (state) => state.openTaskPage(),
+  architecture: (state) => state.openArchitecturePage(),
+  artifacts: (state) => state.openArtifactsPage(),
+  skills: (state) => state.openSkillsPage(),
+  plugins: (state) => state.openPluginsPage(),
+  mobile: (state) => state.openMobilePage()
+}
+
+const DESTINATION_CLOSE: Record<AppRailDestinationId, (state: AppState) => void> = {
+  agenda: (state) => state.closeAgendaPage(),
+  tasks: (state) => state.closeTaskPage(),
+  architecture: (state) => state.closeArchitecturePage(),
+  artifacts: (state) => state.closeArtifactsPage(),
+  skills: (state) => state.closeSkillsPage(),
+  plugins: (state) => state.closePluginsPage(),
+  mobile: (state) => state.closeMobilePage()
 }
 
 /** Nearest earlier entry that is a live workspace (folder workspaces included), never a page view. */
@@ -85,7 +115,7 @@ export function returnToTerminalView(store: RailNavigationStore): void {
   }
 }
 
-function focusVisibleNonChatGroupIfDockedChatFocused(state: AppState): void {
+export function focusVisibleNonChatGroupIfDockedChatFocused(state: AppState): void {
   const worktreeId = state.activeWorktreeId
   if (!worktreeId) {
     return
@@ -106,9 +136,8 @@ export function isWorkspacesRailItemActive(state: AppState): boolean {
     state.activeView === 'terminal' &&
     state.sidebarBody !== 'agents' &&
     !state.agentDashboardDrawerOpen &&
-    !state.rightSidebarOpen &&
-    !selectBotsRailPanel(state) &&
-    !selectChatRailPanel(state)
+    !selectToolsPanelOpenOnSide(state, 'left') &&
+    !selectBotsRailPanel(state)
   )
 }
 
@@ -121,14 +150,11 @@ export function activateWorkspacesRailItem(store: RailNavigationStore): void {
   }
   returnToTerminalView(store)
   focusVisibleNonChatGroupIfDockedChatFocused(getState())
-  if (getState().rightSidebarOpen) {
-    getState().setRightSidebarOpen(false)
+  if (selectToolsPanelOpenOnSide(getState(), 'left')) {
+    getState().setRightSidebarSideOpen('left', false)
   }
   if (getState().sidebarBotsSelected) {
     getState().setSidebarBotsSelected(false)
-  }
-  if (getState().sidebarChatSelected) {
-    getState().setSidebarChatSelected(false)
   }
   if (getState().sidebarBody === 'agents') {
     getState().setSidebarBody('sessions')
@@ -143,71 +169,54 @@ export function activateWorkspacesRailItem(store: RailNavigationStore): void {
 
 export function collapseDockedChatSidebar(store: RailNavigationStore): void {
   const state = store.getState()
+  if (!selectChatRailPanel(state)) {
+    return
+  }
   focusVisibleNonChatGroupIfDockedChatFocused(state)
-  if (state.sidebarOpen) {
-    state.setSidebarOpen(false)
+  if (state.activityBarPosition === 'top') {
+    state.setRightSidebarOpen(false)
+  } else {
+    state.setRightSidebarSideOpen(selectAgentTasksSide(state), false)
   }
 }
 
-/** Dock or undock a terminal tab in the Chat panel and reveal the docked Chat sidebar when applicable. */
+export function showAgentTasks(state: AppState, showDetail: boolean): void {
+  if (!selectAgentTasksAvailable(state)) {
+    return
+  }
+  if (!selectChatRailPanel(state)) {
+    state.setRightSidebarSideTab(selectAgentTasksSide(state), 'agent-tasks')
+  }
+  state.setSidebarChatDetailOpen(showDetail)
+}
+
 export function toggleTerminalChatSidebarDock(
   store: RailNavigationStore,
   tabId: string,
   docked: boolean
 ): boolean {
   const changed = store.getState().setTabChatPanelDocked(tabId, docked)
-  if (!changed || !docked) {
-    return changed
+  const state = store.getState()
+  if (changed && docked && selectWorkspaceChatDock(state, state.activeWorktreeId).isDocked) {
+    showAgentTasks(state, true)
   }
-  const latest = store.getState()
-  const dock = selectWorkspaceChatDock(latest, latest.activeWorktreeId)
-  if (dock.isDocked) {
-    if (!latest.sidebarChatSelected) {
-      latest.setSidebarChatSelected(true)
-    }
-    if (!latest.sidebarOpen) {
-      latest.setSidebarOpen(true)
-    }
-  }
-  return true
+  return changed
 }
 
-/** Open, toggle, or focus Chat: docks into the right sidebar when non-chat tabs are open, else focuses the center chat. */
 export function activateChatRailItem(store: RailNavigationStore): void {
-  const { getState } = store
-  const wasTerminalView = getState().activeView === 'terminal'
+  const wasTerminalView = store.getState().activeView === 'terminal'
   if (!wasTerminalView) {
     returnToTerminalView(store)
   }
-  const state = getState()
+  const state = store.getState()
   const worktreeId = state.activeWorktreeId
   const dock = selectWorkspaceChatDock(state, worktreeId)
-  if (dock.canShowChatInSidebar) {
-    if (wasTerminalView && selectChatRailPanel(state)) {
-      if (state.sidebarOpen) {
-        collapseDockedChatSidebar(store)
-      } else {
-        state.setSidebarOpen(true)
-        if (worktreeId && dock.chatGroupId) {
-          state.focusGroup(worktreeId, dock.chatGroupId)
-        }
-      }
-      return
-    }
-    state.setSidebarChatSelected(true)
-    if (!state.sidebarOpen) {
-      state.setSidebarOpen(true)
-    }
-    if (worktreeId && dock.chatGroupId) {
-      state.focusGroup(worktreeId, dock.chatGroupId)
-    }
+  if (wasTerminalView && selectChatRailPanel(state)) {
+    collapseDockedChatSidebar(store)
     return
   }
-  if (state.sidebarBotsSelected) {
-    state.setSidebarBotsSelected(false)
-  }
-  if (state.sidebarChatSelected) {
-    state.setSidebarChatSelected(false)
+  if (dock.canShowChatInSidebar) {
+    showAgentTasks(state, dock.isDocked)
   }
   if (worktreeId && dock.chatGroupId) {
     state.focusGroup(worktreeId, dock.chatGroupId)
@@ -232,36 +241,9 @@ export function activateBotsRailItem(store: RailNavigationStore): void {
   }
 }
 
-export function activateAgentDashboardRailItem(store: RailNavigationStore): void {
-  const state = store.getState()
-  if (resolveAgentDashboardMode(state.settings) === 'popout') {
-    void window.api.dashboard.openPopout()
-    return
-  }
-  if (state.activeView !== 'terminal') {
-    returnToTerminalView(store)
-  }
-  if (state.rightSidebarOpen) {
-    state.setRightSidebarOpen(false)
-  }
-  if (state.sidebarBotsSelected) {
-    state.setSidebarBotsSelected(false)
-  }
-  if (state.sidebarChatSelected) {
-    state.setSidebarChatSelected(false)
-  }
-  if (state.sidebarBody === 'agents') {
-    state.setSidebarBody('sessions')
-  }
-  if (!state.sidebarOpen) {
-    state.setSidebarOpen(true)
-  }
-  state.setAgentDashboardDrawerOpen(!state.agentDashboardDrawerOpen)
-}
-
 export function activateWorkbenchRailItem(store: RailNavigationStore): void {
   const state = store.getState()
-  if (state.activeView === 'workbench') {
+  if (selectWorkflowPage(state)) {
     state.toggleSidebar()
     return
   }
@@ -272,6 +254,21 @@ export function activateWorkbenchRailItem(store: RailNavigationStore): void {
   if (!store.getState().sidebarOpen) {
     store.getState().setSidebarOpen(true)
   }
+}
+
+/** Open a page destination, or close it when the same navigation item is clicked again. */
+export function activateRailDestination(id: AppRailDestinationId): void {
+  navigateFromRail(() => {
+    if (useAppStore.getState().activeView === 'settings') {
+      useAppStore.getState().closeSettingsPage()
+    }
+    const state = useAppStore.getState()
+    if (state.activeView === id) {
+      DESTINATION_CLOSE[id](state)
+      return
+    }
+    DESTINATION_OPEN[id](state)
+  })
 }
 
 /**
@@ -292,10 +289,9 @@ export function showWorkspaceListThen(store: RailNavigationStore, action?: () =>
 /** Workspace shortcuts must not act on rows hidden by another rail destination. */
 export function listHiddenByRailPage(state = useAppStore.getState()): boolean {
   return (
-    state.activeView === 'workbench' ||
+    selectWorkflowPage(state) ||
     selectRailPageHidesWorkspaceList(state) ||
-    selectBotsRailPanel(state) ||
-    selectChatRailPanel(state)
+    selectBotsRailPanel(state)
   )
 }
 

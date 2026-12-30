@@ -50,6 +50,7 @@ export type GitLabApi = {
   mr: (args: GitLabRepoSelectorArgs & { iid: number }) => Promise<MRInfo | null>
   listMRs: (
     args: GitLabRepoSelectorArgs & {
+      wakeWslDistro?: boolean
       state?: MRListState
       page?: number
       perPage?: number
@@ -60,6 +61,7 @@ export type GitLabApi = {
   /** The merged filter excludes issues. */
   listWorkItems: (
     args: GitLabRepoSelectorArgs & {
+      wakeWslDistro?: boolean
       state?: MRListState
       page?: number
       perPage?: number
@@ -69,6 +71,7 @@ export type GitLabApi = {
   issue: (args: GitLabRepoSelectorArgs & { number: number }) => Promise<GitLabIssueInfo | null>
   listIssues: (
     args: GitLabRepoSelectorArgs & {
+      wakeWslDistro?: boolean
       state?: 'opened' | 'closed' | 'all'
       assignee?: string
       limit?: number
@@ -103,6 +106,7 @@ export type GitLabApi = {
   /** Cross-project user-scoped todos (gitlab.com/dashboard/todos). */
   todos: (
     args: GitLabRepoSelectorArgs & {
+      wakeWslDistro?: boolean
       state?: GitLabTodoState
       action?: GitLabTodoAction
       background?: boolean

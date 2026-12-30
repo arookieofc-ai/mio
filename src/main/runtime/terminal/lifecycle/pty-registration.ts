@@ -109,7 +109,7 @@ export abstract class MioRuntimeWithRegisterPty extends MioRuntimeWithDaemonLaun
         )
       }
     }
-    this.ptyLivenessVerdictByPtyId.delete(ptyId)
+    this.clearPtyLivenessVerdict(ptyId)
     this.mainDaemonAttachments.markSpawnPublished(ptyId)
     // Record spawn-time pane identity so stalled graph sync cannot hide the live PTY backing a pending mobile create.
     const paneKey =

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { cn } from '@/lib/class-names'
+import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { AgentQuestionIcon } from '@/components/agent/status/AgentQuestionIcon'
 import { AgentStateDot, type AgentDotState } from '@/components/agent/status/AgentStateDot'
 import StatusIndicator from '@/components/sidebar/workspace-card/surface/StatusIndicator'
@@ -99,6 +100,8 @@ function Detail({
 export function WorkerActivityRow(props: WorkerActivityRowProps): React.JSX.Element {
   const t = useTranslate()
   const { worker } = props
+  const agent = worker?.agent ?? props.agent
+  const title = props.title || t('bots.activity.worker', 'Worker')
   const { stopping, stop } = useWorkerStop(props.dispatchId, props.onStopped)
   const workspace = useAppStore((state) =>
     props.workspaceId ? selectOrchestrationWorkerWorkspaceLabel(state, props.workspaceId) : null
@@ -130,7 +133,18 @@ export function WorkerActivityRow(props: WorkerActivityRowProps): React.JSX.Elem
                 <AgentStateDot state={props.dot} />
               ) : null
             }
-            title={props.title || t('bots.activity.worker', 'Worker')}
+            title={
+              agent && isTuiAgent(agent) ? (
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span role="img" aria-label={getAgentLabel(agent)} className="shrink-0">
+                    <AgentIcon agent={agent} size={14} />
+                  </span>
+                  <span className="truncate">{title}</span>
+                </span>
+              ) : (
+                title
+              )
+            }
             meta={
               props.meta !== undefined ? (
                 props.meta
@@ -181,7 +195,7 @@ export function WorkerActivityRow(props: WorkerActivityRowProps): React.JSX.Elem
       </div>
       <HoverCardContent {...placement.content} variant="workspace-details">
         <WorkerActivityDetails
-          agent={worker?.agent ?? props.agent}
+          agent={agent}
           progressNote={
             worker && sessionWorkerIsRunning(worker)
               ? (worker.progressNote ?? undefined)

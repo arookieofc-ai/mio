@@ -2,7 +2,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { GmailAttachment } from '../../shared/google/google-read-types'
-import { htmlToText } from './google-html-text'
+import { htmlMessageToText } from './google-html-text'
 
 export type Part = {
   partId?: string
@@ -65,7 +65,7 @@ function decode(data: string | undefined): string {
 }
 
 /** The message's text: its plain part, else its HTML as text. */
-export function bodyText(part: Part | undefined): string {
+export async function bodyText(part: Part | undefined): Promise<string> {
   const plain: string[] = []
   const html: string[] = []
   const walk = (node: Part): void => {
@@ -80,7 +80,8 @@ export function bodyText(part: Part | undefined): string {
   if (part) {
     walk(part)
   }
-  return (plain.length > 0 ? plain : html.map(htmlToText)).join('\n').trim()
+  const parts = plain.length > 0 ? plain : await Promise.all(html.map(htmlMessageToText))
+  return parts.join('\n').trim()
 }
 
 export function attachmentsOf(message: Message): GmailAttachment[] {

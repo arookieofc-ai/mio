@@ -64,7 +64,7 @@ export type OwnerUsageRateLimits = {
   /** True when the remote owner cannot currently be reached. */
   remoteUnreachable?: boolean
   /** Forces the owning host to re-read usage; null when this device owns it. */
-  refreshRemote: (() => Promise<void>) | null
+  refreshRemote: ((onFailure?: () => void) => Promise<void>) | null
 }
 
 /** Read provider usage from the focused workspace’s account owner, including that host’s own remote snapshot. */
@@ -112,24 +112,28 @@ export function useAccountOwnerUsage(
   const read = useCallback(() => (ownerId ? readOwnerAccounts(ownerId) : null), [ownerId])
   const owned = useSyncExternalStore(subscribe, read, read)
 
-  const refreshRemote = useCallback(async () => {
-    if (!ownerId) {
-      return
-    }
-    const startedOn = currentOwnerAccountsStream(ownerId)
-    try {
-      const snapshot = await callRuntimeRpc<ProviderAccountsSnapshot>(
-        { kind: 'environment', environmentId: ownerId },
-        'accounts.list',
-        { refreshUsage: true },
-        { timeoutMs: REMOTE_USAGE_REFRESH_TIMEOUT_MS }
-      )
-      // Keyed by host and stream, so a refresh that outlives an owner switch never becomes current.
-      applyOwnerAccountsSnapshot(ownerId, snapshot, startedOn)
-    } catch {
-      // Why: a slow forced refresh is not loss of contact; the stream owns reachability.
-    }
-  }, [ownerId])
+  const refreshRemote = useCallback(
+    async (onFailure?: () => void) => {
+      if (!ownerId) {
+        return
+      }
+      const startedOn = currentOwnerAccountsStream(ownerId)
+      try {
+        const snapshot = await callRuntimeRpc<ProviderAccountsSnapshot>(
+          { kind: 'environment', environmentId: ownerId },
+          'accounts.list',
+          { refreshUsage: true },
+          { timeoutMs: REMOTE_USAGE_REFRESH_TIMEOUT_MS }
+        )
+        // Keyed by host and stream, so a refresh that outlives an owner switch never becomes current.
+        applyOwnerAccountsSnapshot(ownerId, snapshot, startedOn)
+      } catch {
+        // Why: a slow forced refresh is not loss of contact; the stream owns reachability.
+        onFailure?.()
+      }
+    },
+    [ownerId]
+  )
 
   const remoteOwner = useMemo<RemoteUsageOwner | null>(
     () =>

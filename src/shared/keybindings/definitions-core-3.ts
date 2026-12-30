@@ -87,6 +87,20 @@ const definitions = defineCoreKeybindings({
     // Why: unbound by default so it never collides with existing chords; users opt in via Settings.
     defaultBindings: platformBindings([])
   },
+  'editor.addToChat': {
+    title: 'Add to chat',
+    group: 'Editors',
+    scope: 'editor',
+    searchKeywords: ['agent', 'selection', 'chat'],
+    defaultBindings: platformBindingsWithMacOverride(['Mod+Alt+L'], ['Alt+L'])
+  },
+  'editor.inlineEdit': {
+    title: 'Edit inline with AI',
+    group: 'Editors',
+    scope: 'editor',
+    searchKeywords: ['agent', 'selection', 'inline', 'edit'],
+    defaultBindings: platformBindingsWithMacOverride(['Mod+Alt+K'], ['Alt+K'])
+  },
   'editor.copyContext': {
     title: 'Copy Context',
     group: 'Editors',

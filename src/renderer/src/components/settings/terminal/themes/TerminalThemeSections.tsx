@@ -17,10 +17,10 @@ import {
 } from '../../../../../../shared/terminal-themes/terminal-color-overrides'
 import type { TerminalThemeSlot } from '../../../../../../shared/terminal-themes/terminal-color-overrides'
 import {
-  ColorField,
   SettingsSegmentedControl,
   SettingsSwitchRow
 } from '../../form-controls/SettingsFormControls'
+import { ColorField } from '../../form-controls/SettingsColorField'
 import { ThemePicker } from './TerminalThemePicker'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { SettingsGroupSubsection } from '../../section-layout/SettingsGroup'

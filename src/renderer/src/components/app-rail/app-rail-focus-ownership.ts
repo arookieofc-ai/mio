@@ -28,15 +28,11 @@ export function railItemOwningFocus(toolbar: HTMLElement): string | null {
 export function useAppRailFocusRecovery({
   toolbarRef,
   transitionOwnerRef,
-  renderedItems,
-  shownDestinationsKey,
-  showBotsInAppRail
+  renderedItems
 }: {
   toolbarRef: RefObject<HTMLDivElement | null>
   transitionOwnerRef: RefObject<string | null>
   renderedItems: readonly string[]
-  shownDestinationsKey: string
-  showBotsInAppRail: boolean
 }): void {
   const renderedKey = renderedItems.join(',')
   const renderedItemsRef = useRef(renderedItems)
@@ -63,11 +59,15 @@ export function useAppRailFocusRecovery({
         ? owner
         : rendered.includes('more')
           ? 'more'
-          : 'customize'
-      findAppRailFocusableById(toolbarRef.current, home)?.focus({ preventScroll: true })
+          : rendered.includes('customize')
+            ? 'customize'
+            : rendered[0]
+      if (home) {
+        findAppRailFocusableById(toolbarRef.current, home)?.focus({ preventScroll: true })
+      }
     })
     return () => cancelAnimationFrame(frame)
-  }, [renderedKey, shownDestinationsKey, showBotsInAppRail, toolbarRef, transitionOwnerRef])
+  }, [renderedKey, toolbarRef, transitionOwnerRef])
 
   useLayoutEffect(() => {
     const ownedToolbar = toolbarRef.current

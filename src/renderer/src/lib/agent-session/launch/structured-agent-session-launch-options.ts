@@ -277,3 +277,9 @@ export function getStructuredAgentSessionLaunchSelection(
 ): StructuredLaunchSelection | null {
   return getStructuredLaunchStateBySessionId(sessionId)?.selection ?? null
 }
+
+export {
+  getStructuredAgentSessionLaunchAccount,
+  setStructuredAgentSessionLaunchAccount,
+  type StructuredAgentSessionLaunchAccountScope
+} from './structured-agent-session-launch-account'

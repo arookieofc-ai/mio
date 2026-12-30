@@ -9,14 +9,17 @@ import type {
   UsageOverviewInput,
   UsageOverviewModel
 } from './usage-overview-types'
+import { usageCostTotals } from './usage-overview-model'
+import { getNewInputTokens, summarizeUsageModels } from './usage-provider-normalization'
+import type { UsageDailyModel } from '../../../../shared/agent-usage/analytics/usage-analytics-types'
 
-export type UsageDateRangePreset = 'all' | '7d' | '30d' | '90d' | 'custom'
+export type UsageDateRangePreset = 'all' | 'today' | '7d' | '30d' | '90d' | 'custom'
 export type UsageDateRange = {
   preset: UsageDateRangePreset
   startDay: string | null
   endDay: string | null
 }
-export type UsageDateBounds = { minDay: string | null; maxDay: string }
+export type UsageDateBounds = { minDay: string | null; maxDay: string; today?: string }
 
 export const ALL_USAGE_DATES: UsageDateRange = { preset: 'all', startDay: null, endDay: null }
 const PRESET_DAY_COUNTS = { '7d': 7, '30d': 30, '90d': 90 }
@@ -34,6 +37,7 @@ export function getUsageDateBounds(
   // The daily series is sorted. Presets end at this host's latest recorded local day, or today.
   return {
     minDay: daily[0]?.day ?? null,
+    today: formatLocalDay(today),
     maxDay: daily.at(-1)?.day ?? formatLocalDay(today)
   }
 }
@@ -45,6 +49,10 @@ export function usagePresetRange(
   if (preset === 'all') {
     return ALL_USAGE_DATES
   }
+  if (preset === 'today') {
+    const day = bounds.today ?? bounds.maxDay
+    return { preset, startDay: day, endDay: day }
+  }
   const start = parseUsageDay(bounds.maxDay)
   start.setDate(start.getDate() - PRESET_DAY_COUNTS[preset] + 1)
   return { preset, startDay: formatLocalDay(start), endDay: bounds.maxDay }
@@ -52,11 +60,12 @@ export function usagePresetRange(
 
 export function clampUsageDateRange(
   range: UsageDateRange,
-  { minDay, maxDay }: UsageDateBounds
+  bounds: UsageDateBounds
 ): UsageDateRange {
   if (range.preset !== 'custom') {
-    return usagePresetRange(range.preset, { minDay, maxDay })
+    return usagePresetRange(range.preset, bounds)
   }
+  const { minDay, maxDay } = bounds
   const { startDay, endDay } = range
   if (!minDay || !startDay || startDay > maxDay || (endDay ?? startDay) < minDay) {
     return ALL_USAGE_DATES
@@ -97,8 +106,15 @@ type ProviderDaily = {
 function sumProviderWindow(
   id: keyof ProviderDaily,
   input: ProviderDaily,
-  includes: (day: string) => boolean
+  includes: (day: string) => boolean,
+  dailyMetrics: boolean,
+  dailyDetails: boolean
 ) {
+  let sessions = 0
+  const dailyModels: UsageDailyModel[] = []
+  let activityCount = 0
+  let estimatedCostUsd: number | null = null
+  let hasPartialCost = false
   const totals = {
     totalTokens: 0,
     newInputTokens: 0,
@@ -118,13 +134,35 @@ function sumProviderWindow(
     const total = 'totalTokens' in point ? point.totalTokens : getClaudeDailyTotal(point)
     totals.totalTokens += total
     totals.newInputTokens +=
-      'cachedInputTokens' in point ? Math.max(point.inputTokens - cache, 0) : point.inputTokens
+      'cachedInputTokens' in point ? getNewInputTokens(point) : point.inputTokens
     totals.outputTokens += point.outputTokens
     totals.cacheTokens += cache
-    totals.reasoningTokens += 'reasoningOutputTokens' in point ? point.reasoningOutputTokens : 0
+    const reasoning = 'reasoningOutputTokens' in point ? point.reasoningOutputTokens : 0
+    totals.reasoningTokens += reasoning
+    if (id === 'opencode') {
+      totals.outputTokens += reasoning
+    }
     totals.activeDays += Number(total > 0)
+    activityCount += point.activityCount ?? 0
+    sessions += point.sessions ?? 0
+    if (dailyDetails && point.models) {
+      for (const model of point.models) {
+        dailyModels.push(model)
+      }
+    }
+    if (point.estimatedCostUsd != null) {
+      estimatedCostUsd = (estimatedCostUsd ?? 0) + point.estimatedCostUsd
+    }
+    hasPartialCost ||= total > 0 && (point.estimatedCostUsd == null || !!point.hasUnpricedModels)
   }
-  return totals
+  const models = summarizeUsageModels(dailyModels)
+  return {
+    ...totals,
+    ...(dailyMetrics ? { activityCount, estimatedCostUsd, hasPartialCost } : {}),
+    ...(dailyDetails
+      ? { sessions, models, topModel: models[0]?.label ?? null, topProject: null }
+      : {})
+  }
 }
 
 export function buildUsageWindow(
@@ -158,8 +196,21 @@ export function buildUsageWindow(
     ...point,
     intensity: getUsageIntensity(point.totalTokens, bestDay?.totalTokens ?? 0)
   }))
+  // Old hosts lack both fields. Keep their explicitly labelled full-scan figures together.
+  const dailyMetrics = overview.providers.every(
+    ({ id, hasData }) =>
+      (!hasData || input[id].daily.length > 0) &&
+      input[id].daily.every(
+        (point) => point.activityCount !== undefined && point.estimatedCostUsd !== undefined
+      )
+  )
+  const dailyDetails =
+    dailyMetrics &&
+    overview.providers.every(({ id }) =>
+      input[id].daily.every((point) => point.models !== undefined && point.sessions !== undefined)
+    )
   const providers = overview.providers.map((provider) => {
-    const totals = sumProviderWindow(provider.id, input, includes)
+    const totals = sumProviderWindow(provider.id, input, includes, dailyMetrics, dailyDetails)
     return { ...provider, ...totals, hasData: totals.activeDays > 0 }
   })
   const newInputTokens = providers.reduce((sum, provider) => sum + provider.newInputTokens, 0)
@@ -167,11 +218,27 @@ export function buildUsageWindow(
   const heatmapDays = getRecentUsageDays(daily, MAX_HEATMAP_DAYS, parseUsageDay(endDay)).filter(
     (point) => point.day >= startDay
   )
-  // The daily buckets include the token mix. Costs, rankings and counts exist only in summaries.
+  let cacheWriteTokens: number | null = input.claude.daily.reduce(
+    (sum, point) => sum + (includes(point.day) ? point.cacheWriteTokens : 0),
+    0
+  )
+  for (const point of input.opencode.daily) {
+    if (!includes(point.day)) {
+      continue
+    }
+    if (point.cachedInputTokens > 0 && point.cacheWriteInputTokens === undefined) {
+      cacheWriteTokens = null
+      break
+    }
+    cacheWriteTokens += point.cacheWriteInputTokens ?? 0
+  }
   return {
     overview: {
       ...overview,
       providers,
+      ...(dailyMetrics ? usageCostTotals(providers) : {}),
+      sessions: providers.reduce((sum, provider) => sum + provider.sessions, 0),
+      activityCount: providers.reduce((sum, provider) => sum + provider.activityCount, 0),
       dataProviderCount: providers.filter((provider) => provider.hasData).length,
       hasAnyData: activeDays > 0,
       totalTokens,
@@ -180,6 +247,7 @@ export function buildUsageWindow(
       daily,
       newInputTokens,
       cacheTokens,
+      cacheWriteTokens,
       outputTokens: providers.reduce((sum, provider) => sum + provider.outputTokens, 0),
       reasoningTokens: providers.reduce((sum, provider) => sum + provider.reasoningTokens, 0),
       cacheShare:
@@ -187,12 +255,18 @@ export function buildUsageWindow(
     },
     heatmapDays,
     windowNote: {
-      fullScanCost: overview.estimatedCostUsd !== null,
+      fullScanCost: !dailyMetrics,
       fullScanProviderDetails:
-        overview.providers.some(
+        !dailyDetails &&
+        (overview.providers.some(
           (provider) =>
-            provider.sessions || provider.activityCount || provider.topModel || provider.topProject
-        ) || overview.estimatedCostUsd !== null
+            provider.sessions ||
+            provider.activityCount ||
+            provider.topModel ||
+            provider.topProject ||
+            provider.models.length
+        ) ||
+          overview.estimatedCostUsd !== null)
     }
   }
 }

@@ -1,9 +1,61 @@
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
 import {
+  type MioCloudSignInProgress,
+  type ConnectCurrentMioProfileResult,
   DEFAULT_LOCAL_MIO_PROFILE_ID,
   createDefaultLocalMioProfile
 } from '../../../../../shared/mio-profiles/mio-profiles'
 import { noopUnsubscribe } from '../web-storage'
+import type { MioProfileApi } from '../../../../../shared/desktop-api/api/profiles/mio-profile-api'
+import { invokeNative, isTauriNativeHost, listenNative } from '../../tauri-native-host'
+
+function nativeAccount(): Partial<MioProfileApi> {
+  if (!isTauriNativeHost()) {
+    return {}
+  }
+  const call = <T>(action: string): Promise<T> =>
+    invokeNative('mio_mobile_pairing', { request: { action } })
+  let opening = false
+  return {
+    list: () => call('profile-list'),
+    authStatus: () => call('auth-status'),
+    onAuthStatusChanged: (callback) =>
+      listenNative('mio:auth-changed', callback, { target: 'main' }),
+    signInProgress: () => call('auth-progress'),
+    onSignInProgressChanged: (callback) =>
+      listenNative<MioCloudSignInProgress | null>(
+        'mio:auth-progress',
+        (progress) => {
+          callback(progress)
+          if (opening && progress?.link) {
+            opening = false
+            // The wait notice retains a copyable link if the system browser fails.
+            void call<MioCloudSignInProgress | null>('auth-progress')
+              .then(async (current) => {
+                if (current?.link && current.link === progress.link) {
+                  const { openAppHttpLink } =
+                    await import('../../../lib/browser/navigation/app-http-link-open')
+                  openAppHttpLink(current.link, { destination: 'system' })
+                }
+              })
+              .catch(() => {})
+          }
+        },
+        { target: 'main' }
+      ),
+    connectCurrent: async () => {
+      opening = true
+      try {
+        return await call<ConnectCurrentMioProfileResult>('auth-connect')
+      } finally {
+        opening = false
+      }
+    },
+    cancelSignIn: () => call('auth-cancel'),
+    refreshAuth: () => call('auth-refresh'),
+    signOutCurrent: () => call('auth-sign-out')
+  }
+}
 
 export function createWebMioProfilesApi(): Partial<PreloadApi> {
   const webMioProfileAuthStatus = () =>
@@ -71,7 +123,8 @@ export function createWebMioProfilesApi(): Partial<PreloadApi> {
       orgMemberChangeRole: async () => ({ status: 'unconfigured' }),
       orgMemberRemove: async () => ({ status: 'unconfigured' }),
       // The browser client opens no desktop console window; Settings links straight to the web console.
-      openCloudConsole: async () => ({ status: 'unconfigured' })
+      openCloudConsole: async () => ({ status: 'unconfigured' }),
+      ...nativeAccount()
     }
   }
 }

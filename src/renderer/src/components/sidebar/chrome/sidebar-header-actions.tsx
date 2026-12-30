@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react'
-import { FolderPlus, ListTree, Plus } from 'lucide-react'
+import { FolderPlus, ListTree, MessagesSquare, Plus } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
@@ -105,7 +105,10 @@ export function SidebarHeaderActions({
 }): React.JSX.Element {
   const t = useTranslate()
   const setSidebarBody = useAppStore((s) => s.setSidebarBody)
-  const worktreesLabel = t('auto.components.sidebar.WorktreeList.bfbedc547b', 'Worktrees')
+  const viewLabel = sessionsViewActive
+    ? t('auto.components.sidebar.WorktreeList.bfbedc547b', 'Worktrees')
+    : t('auto.components.settings.ManageSessionsSection.a795a9552a', 'Sessions')
+  const ViewIcon = sessionsViewActive ? ListTree : MessagesSquare
   const openMenusRef = useRef({ options: false, addProject: false })
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [addProjectOpen, setAddProjectOpen] = useState(false)
@@ -150,15 +153,14 @@ export function SidebarHeaderActions({
               type="button"
               variant="muted-field-icon"
               size="icon-xs"
-              aria-label={worktreesLabel}
-              aria-pressed={!sessionsViewActive}
+              aria-label={viewLabel}
               onClick={() => setSidebarBody(sessionsViewActive ? 'workspaces' : 'sessions')}
             >
-              <ListTree className="size-3.5" />
+              <ViewIcon className="size-3.5" />
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom" sideOffset={6}>
-            {worktreesLabel}
+            {viewLabel}
           </TooltipContent>
         </Tooltip>
       )}

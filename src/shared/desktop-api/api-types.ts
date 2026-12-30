@@ -93,6 +93,7 @@ import type {
   SparsePresetsApi,
   WorktreeApi
 } from './api/workspaces/worktree-api'
+import type { AgentCliAutoUpdateApi } from './api/preferences/agent-cli-auto-update-api'
 
 // Flattens contracts that share one PreloadApi key: an intersection is not type-identical to the flat shape.
 type Merged<T> = { [K in keyof T]: T[K] }
@@ -140,6 +141,8 @@ export type PreloadApi = {
   cli: CliApi
   mioUninstall: MioUninstallApi
   codexConfigSync: CodexConfigSyncApi
+  /** Host-computed default-on card state; absent on older hosts, so the card never shows. */
+  agentCliAutoUpdate?: AgentCliAutoUpdateApi
   preflight: PreflightApi
   notifications: NotificationsApi
   onboarding: OnboardingApi

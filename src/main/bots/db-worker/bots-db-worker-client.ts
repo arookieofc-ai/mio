@@ -93,11 +93,11 @@ export class BotsDbWorkerClient {
   }
 
   /** The items store in `path`, every call answered by the worker. */
-  items(path: string, around: BotItemsCallWrap = (_op, run) => run()): BotItemsRemote {
+  items(path: string, around: BotItemsCallWrap = (_op, _args, run) => run()): BotItemsRemote {
     const remote = Object.fromEntries(
       BOT_ITEMS_OPS.map((op) => [
         op,
-        (...args: unknown[]) => around(op, () => this.call('items', path, op, args))
+        (...args: unknown[]) => around(op, args, () => this.call('items', path, op, args))
       ])
     )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each op forwards its own arguments to the store method of that name, whose return value the worker answers unchanged.

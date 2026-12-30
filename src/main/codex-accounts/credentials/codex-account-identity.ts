@@ -41,6 +41,10 @@ function resolveStoredAuthMode(parsed: unknown): string | null {
   return 'chatgpt'
 }
 
+export function isCodexSubscriptionAuth(auth: unknown): boolean {
+  return hasChatGptTokenIdentity(resolveStoredAuthMode(auth))
+}
+
 function hasChatGptTokenIdentity(mode: string | null): boolean {
   return mode === 'chatgpt' || mode === 'chatgptAuthTokens'
 }

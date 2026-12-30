@@ -1,3 +1,4 @@
+import { isAgentFullAccessBlocked } from '../../../shared/agent-launch/permissions/agent-full-access-policy'
 import { checkAcpLaunchVersion } from './acp-launch-version'
 import type { McpServer } from '../generated/acp-protocol.generated'
 import { botToolsOffInstruction } from '../../bots/bot-launch-tools'
@@ -94,6 +95,7 @@ export type AcpStructuredLaunch = StructuredAgentCommand & {
 }
 
 export type AcpStructuredLaunchPartDeps = {
+  resolveLaunchArgs?: () => Promise<string[]> | string[]
   savedSession: SavedProviderTurnReads
   resolveCommand?: typeof resolveCliCommand
   homePath?: string
@@ -103,6 +105,13 @@ export type AcpStructuredLaunchPartDeps = {
   /** This host's opt-in to background compaction; when provided and false, disables OpenCode 2.x's default. */
   backgroundCompaction?: () => boolean
 } & Pick<AcpLaunchVisualsDeps, 'logger'>
+
+/** The team's rule can arrive while a launch waits, after its arguments already grant full access. */
+export function assertAcpFullAccessAllowed(launch: { fullAccess: boolean }): void {
+  if (launch.fullAccess && isAgentFullAccessBlocked()) {
+    throw new Error('Your team turned off Full access. Send your message again to continue.')
+  }
+}
 
 export {
   resolveAcpLaunchInvocation,
@@ -199,7 +208,7 @@ export function acpStructuredLaunchPart(
     )
     const instructions = delivered.launch
     const visualsLoaded = skillLoaded ?? (delivered.visuals ? visuals : null)
-    const fullAccess = basis.permissionMode === 'full-access'
+    const fullAccess = basis.permissionMode === 'full-access' && !isAgentFullAccessBlocked()
     // The host list's never shares a name with the agent's own (above).
     // A loader that needs the agent's version reads nothing without it (a kept agent's launch).
     const ownRead = !spec.ownMcpServers || (launchedVersion ?? null) !== null
@@ -221,8 +230,16 @@ export function acpStructuredLaunchPart(
     // A load restores the conversation's own model, and a stale role there would stop the agent
     // before it opens; resumed chats apply their model through the session instead.
     const model = spec.launchesWithModel && !resume ? record.options?.model : undefined
+    const userArgs =
+      spec.userLaunchArgs && !basis.readOnly
+        ? spec.userLaunchArgs(
+            (await deps.resolveLaunchArgs?.()) ?? [],
+            childEnvironmentView(env, inherited, envToDelete)
+          )
+        : []
     const args = [
       ...spec.args({ fullAccess, pluginDirs: skill?.pluginDirs ?? [], model }),
+      ...userArgs,
       ...(skill?.args ?? []),
       ...(instructions?.args ?? [])
     ]

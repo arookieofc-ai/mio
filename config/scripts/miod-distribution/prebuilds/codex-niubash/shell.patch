@@ -1,8 +1,8 @@
 diff --git a/codex-rs/shell-command/src/shell_detect.rs b/codex-rs/shell-command/src/shell_detect.rs
-index 3aecd03..cfe1cd9 100644
+index 08df3ef..e32a8dc 100644
 --- a/codex-rs/shell-command/src/shell_detect.rs
 +++ b/codex-rs/shell-command/src/shell_detect.rs
-@@ -241,7 +241,29 @@ fn get_zsh_shell() -> Option<DetectedShell> {
+@@ -252,7 +252,29 @@ fn get_zsh_shell() -> Option<DetectedShell> {
  
  const BASH_FALLBACK_PATHS: &[&str] = &["/bin/bash", "/usr/bin/bash"];
  
@@ -32,14 +32,13 @@ index 3aecd03..cfe1cd9 100644
      let shell_path = get_shell_path(ShellType::Bash, "bash", BASH_FALLBACK_PATHS);
  
      shell_path.map(|shell_path| DetectedShell {
-@@ -362,7 +384,9 @@ pub fn default_user_shell() -> DetectedShell {
+@@ -417,6 +439,9 @@ fn is_windows_image(path: &std::path::Path) -> bool {
  
  pub fn default_user_shell_from_path(user_shell_path: Option<PathBuf>) -> DetectedShell {
      if cfg!(windows) {
--        get_shell(ShellType::PowerShell).unwrap_or_else(ultimate_fallback_shell)
-+        configured_niubash()
-+            .or_else(|| get_shell(ShellType::PowerShell))
-+            .unwrap_or_else(ultimate_fallback_shell)
-     } else {
-         let user_default_shell = user_shell_path
-             .and_then(|shell| detect_shell_type(&shell))
++        if let Some(shell) = configured_niubash() {
++            return shell;
++        }
+         #[cfg(windows)]
+         if let Some(path) = user_shell_path
+             && is_desktop_powershell_path(&path)

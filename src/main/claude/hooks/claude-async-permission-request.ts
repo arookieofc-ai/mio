@@ -2,9 +2,9 @@ import {
   MANAGED_HOOK_TIMEOUT_SECONDS,
   type HookCommandConfig
 } from '../../agent-hooks/installation/configuration/hook-config-schema'
+import { POSIX_HOOK_ASYNC_FLAG } from '../../agent-hooks/installation/commands/posix-hook-command'
 
-// Read by the hook script: this entry runs async, so Claude ignores its output and nothing waits on it.
-const ASYNC_FLAG = 'export MIO_HOOK_ASYNC=1; '
+const ASYNC_FLAG = POSIX_HOOK_ASYNC_FLAG
 
 /** A managed PermissionRequest entry the user made async prints `{}` first, never waits for an
  *  answer, and keeps the shared timeout. Only POSIX commands can carry the flag. */

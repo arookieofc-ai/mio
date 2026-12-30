@@ -15,6 +15,7 @@ import type { RateLimitService } from '../../rate-limits/service/rate-limit-serv
 import { claudeStateFile, readClaudeFolderLogin } from '../sign-in/claude-account-folder'
 import { readClaudeOAuthCredentials } from '../../rate-limits/providers/claude/claude-oauth-credentials'
 import { resolveLoginShellEnvironment } from '../../startup/shell-environment/login-shell-environment'
+import { hasClaudeSecureStorageOverride } from '../runtime-auth/environment'
 import {
   savedWslClaudeAccountHome,
   wslClaudeApiHome
@@ -111,7 +112,7 @@ export class ClaudeAccountSelection {
     return {
       accounts: sortProviderAccountSummaries(accounts, settings.providerAccountOrder?.claude),
       activeAccountId: selection.host,
-      activeAccountIdsByRuntime: selection,
+      activeAccountIdsByRuntime: { host: selection.host, wsl: selection.wsl },
       ...(accounts.length > 0
         ? { systemDefaultHome: this.runtimeAuth.router.systemDefaultHome() }
         : {}),
@@ -231,7 +232,8 @@ export class ClaudeAccountSelection {
   async select(
     accountId: string | null,
     target?: ClaudeAccountSelectionTarget,
-    current?: () => boolean
+    current?: () => boolean,
+    by: 'person' | 'automatic' = 'person'
   ): Promise<ClaudeRateLimitAccountsState> {
     let effectiveTarget: ClaudeAccountSelectionTarget = target ?? { runtime: 'host' }
     if (accountId !== null) {
@@ -257,7 +259,8 @@ export class ClaudeAccountSelection {
     const nextSelection = setSelectedClaudeAccountIdForTarget(
       normalizeClaudeRuntimeSelection(previous),
       accountId,
-      effectiveTarget
+      effectiveTarget,
+      by
     )
     await this.applySelection(previous, effectiveTarget, {
       activeClaudeManagedAccountId: nextSelection.host,
@@ -320,7 +323,10 @@ export class ClaudeAccountSelection {
 /** The read usage already makes for this account; an unreadable store is no answer. */
 async function accountHoldsNoLogin(home: string): Promise<boolean> {
   // Claude then keeps every login elsewhere, so an empty account folder proves nothing.
-  if ((await resolveLoginShellEnvironment()).CLAUDE_SECURESTORAGE_CONFIG_DIR !== undefined) {
+  if (
+    hasClaudeSecureStorageOverride(process.env) ||
+    hasClaudeSecureStorageOverride(await resolveLoginShellEnvironment().catch(() => null))
+  ) {
     return false
   }
   const login = await readClaudeOAuthCredentials({

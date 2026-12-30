@@ -1,4 +1,5 @@
 import type { AgentLaunchChoices } from '../agent-launch/choices/agent-launch-choices'
+import type { LanguageServiceMode } from '../editor/language-service-mode'
 import type { TelemetrySettings } from '../telemetry/telemetry-settings-types'
 import type { GlobalBrowserSettings } from './global-browser-settings-types'
 import type { GlobalSettingsBase } from './global-settings-base'
@@ -42,6 +43,7 @@ import type {
   TaskViewPresetId
 } from '../ui-chrome/ui-chrome-types'
 import type { WorktreeVisibilityDefaults } from '../repository/repo-types'
+import type { EditorLanguageServerSelections } from '../editor/language-server-selection'
 
 /** MiniMax account region used to select the quota endpoint. */
 export type MiniMaxEndpoint = 'overseas' | 'cn'
@@ -83,6 +85,9 @@ export type GlobalSettings = GlobalSettingsBase &
     editorInlineBlame: boolean
     /** Defaults on for profiles saved before file-editor wrapping became configurable. */
     editorWordWrap?: boolean
+    editorLanguageServiceMode?: LanguageServiceMode
+    /** Preferred native LSP server by canonical language id. Missing entries use automatic selection. */
+    editorLanguageServerSelections?: EditorLanguageServerSelections
     /** Persisted opt-out for browser spellcheck noise in rich Markdown editing surfaces. */
     richMarkdownSpellcheckEnabled?: boolean
     /** View newly opened Markdown files start in (see markdown-default-view-mode.ts); absent = Rich. */
@@ -204,7 +209,7 @@ export type GlobalSettings = GlobalSettingsBase &
     terminalLinkClickBehavior?: 'actions' | 'open' | 'none'
     /** Middle mouse URL behavior; defaults to opening the primary routed destination. */
     terminalUrlMiddleClickBehavior?: 'open' | 'actions' | 'none'
-    /** Resume working structured chats after restart; on for new profiles, off for profiles that predate the default. Off still lists them for review before token spending. */
+    /** Resume interrupted chats on restart and recover active terminal agents after a host reboot. */
     nativeChatResumeWorkOnRestart?: boolean
     /** Queue follow-ups while the agent works on capable hosts; absent means on. */
     nativeChatQueueFollowUps?: boolean

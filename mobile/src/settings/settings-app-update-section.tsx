@@ -6,13 +6,16 @@ import {
   useAppUpdateState
 } from '../app-update/app-update-runtime'
 import { AppUpdateSettingsRows, type AppUpdateCheckRowStatus } from './app-update-settings-rows'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 
 const CHECK_RESULT_VISIBLE_MS = 3000
 const RELATIVE_TIME_TICK_MS = 60_000
 
 export function SettingsAppUpdateSection() {
+  const t = useMobileTranslation()
   const state = useAppUpdateState()
   const [result, setResult] = useState<'up-to-date' | 'failed' | null>(null)
+  const [updateError, setUpdateError] = useState<string | null>(null)
   // Tick only when the relative label can age past just now.
   const [now, setNow] = useState(() => Date.now())
 
@@ -36,6 +39,18 @@ export function SettingsAppUpdateSection() {
     })
   }
 
+  const openUpdate = async (url: string) => {
+    setUpdateError(null)
+    if (!(await openAppUpdate(url))) {
+      setUpdateError(
+        t(
+          'settings.appUpdateSettingsRows.openFailed',
+          'Could not open the update page. Tap the update row to try again.'
+        )
+      )
+    }
+  }
+
   const checkStatus: AppUpdateCheckRowStatus = state.checking ? 'checking' : (result ?? 'idle')
   return (
     <AppUpdateSettingsRows
@@ -43,7 +58,8 @@ export function SettingsAppUpdateSection() {
       lastCheckedAt={state.lastCheckedAt}
       now={now}
       checkStatus={checkStatus}
-      onUpdate={openAppUpdate}
+      onUpdate={openUpdate}
+      updateError={updateError}
       onCheck={canCheckForAppUpdates ? runCheck : undefined}
     />
   )

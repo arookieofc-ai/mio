@@ -14,6 +14,7 @@ import type { WorkspaceCleanupBlocker } from './workspace-cleanup'
 // Records (not bare arrays) so tsc fails when a union gains a member.
 const BLOCKER_SEVERITY: Record<WorkspaceCleanupBlocker, number> = {
   'main-worktree': 100,
+  'locked-by-git': 98,
   'folder-repo': 95,
   'active-workspace': 90,
   pinned: 85,
@@ -24,6 +25,7 @@ const BLOCKER_SEVERITY: Record<WorkspaceCleanupBlocker, number> = {
   'recent-visible-context': 60,
   'terminal-liveness-unknown': 55,
   'ssh-disconnected': 50,
+  'wsl-stopped': 50,
   'unpushed-commits': 45,
   'dirty-files': 40,
   'ignored-files': 38,

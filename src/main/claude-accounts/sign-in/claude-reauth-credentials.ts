@@ -12,6 +12,7 @@ import { isRecord } from '../../../shared/validation/is-record'
 import { resolveLoginShellEnvironment } from '../../startup/shell-environment/login-shell-environment'
 import { runWslClaudeStagingScript } from '../profiles/wsl/claude-profile-wsl-guest-operations'
 import type { ClaudeAccountFolder } from '../runtime-auth-service'
+import { hasClaudeSecureStorageOverride } from '../runtime-auth/environment'
 import {
   decodeKeychainPasswordText,
   deleteClaudeKeychainCredentials,
@@ -63,9 +64,10 @@ function mergeCredentials(
 }
 
 const hasSecureStorageOverride = async (): Promise<boolean> =>
-  process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR !== undefined ||
-  (await resolveLoginShellEnvironment({ cachedOnly: true }).catch(() => null))
-    ?.CLAUDE_SECURESTORAGE_CONFIG_DIR !== undefined
+  hasClaudeSecureStorageOverride(process.env) ||
+  hasClaudeSecureStorageOverride(
+    await resolveLoginShellEnvironment({ cachedOnly: true }).catch(() => null)
+  )
 
 const readFileIfPresent = (filePath: string) =>
   readFile(filePath).catch((error) => {

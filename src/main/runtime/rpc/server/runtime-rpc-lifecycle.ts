@@ -23,6 +23,7 @@ import { UnpairedDeviceAuthThrottle } from '../mobile/unpaired-device-auth-throt
 import { MobileSocketWiring } from '../mobile/mobile-socket-wiring'
 import { createServeNetworkSourceGuard } from './serve-network-source-policy'
 import { RuntimeRpcWebSocketDispatch } from './runtime-rpc-websocket-dispatch'
+import { reversePeerConnectionRegistry } from '../full-duplex/reverse-peer-registry'
 import {
   formatWsEndpoint,
   WS_BIND_HOST_ALL_INTERFACES,
@@ -319,6 +320,7 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
         void this.runtime.stagedFileSaves?.abortConnection(socket.connectionId)
         this.binaryMessageRouter.deleteConnection(socket.connectionId)
         this.declaredDesktopClients.forget(socket.connectionId)
+        reversePeerConnectionRegistry.unregisterConnection(socket.connectionId)
         connectionLog.record('disconnected', socket)
         if (!hasOtherConnections) {
           this.runtime.onClientDisconnected(socket.device.clientId)
@@ -331,7 +333,6 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
         }
       }
     })
-    this.mobileSocketWiring = mobileSocketWiring
-    return mobileSocketWiring
+    return (this.mobileSocketWiring = mobileSocketWiring)
   }
 }

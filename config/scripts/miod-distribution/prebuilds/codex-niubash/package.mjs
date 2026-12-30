@@ -21,12 +21,12 @@ import { describeProcessFailure } from '../../../tool-invocation/process-failure
 import { isDirectInvocation } from '../../../tool-invocation/script-entry-detection.mjs'
 import { fetchPinnedFile } from '../pinned-node-downloads.mjs'
 
-const VERSION = '0.174.0'
-const REVISION = '2d42293d1d32079068f1e4ed8aa70fdbf146ec01'
+const VERSION = '0.180.0'
+const REVISION = 'cc8ab2ea5654c15673ca3095fee461c88429a0c3'
 const V8_REVISION = '90a65f887a0c0f048f3784afbcb320b373c8a2e0'
 const V8_VERSION = '152.2.0'
 const TARGET = 'x86_64-pc-windows-msvc'
-const PACKAGE_SHA256 = '046e192bf216ee99937a2fbfec376446a1aa3fc4983099e5f7b2f037c76b7bee'
+const PACKAGE_SHA256 = 'd2a45511115ca306fe7827d55e202af3ac25a200962a6ac4cdbb35a621dcfa8b'
 const PATCH = join(import.meta.dirname, 'shell.patch')
 const root = resolve(import.meta.dirname, '../../../../..')
 const cache = join(root, '.cache', CODEX_NIUBASH_BUNDLE)

@@ -57,6 +57,7 @@ export type ManagedRuntimeCallPreparation = {
   recipeVmHoldMs?: number
   background?: boolean
   wake?: boolean
+  personAsked?: boolean
 }
 
 export async function resolveManagedRuntimeEnvironment(
@@ -161,7 +162,8 @@ async function prepareWslHostFmioll(
     environment.id,
     undefined,
     preparation?.wake === true,
-    preparation?.background === true
+    preparation?.background === true,
+    preparation?.wake === true && preparation.personAsked === true
   )
 }
 

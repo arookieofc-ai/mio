@@ -1,13 +1,10 @@
 import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
-import type { ActivateAndRevealResult } from '@/lib/workspace/activation/worktree-activation-outcome'
 import { adoptAgentSessionLaunchVerdict } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
-import type { AgentLaunchRoute } from '@/lib/agent-session/launch/routing/agent-launch-routing'
 import {
   pendingCreationChatDraftScopeKey,
-  withPendingChatInput,
-  type WorktreeCreationRequest
+  withPendingChatInput
 } from '@/lib/workspace/creation/pending-worktree-creation'
 import { beginStructuredAgentSessionProvisionalLaunch } from '@/lib/agent-session/structured-agent-session-provisional-tab'
 import { moveStructuredAgentLaunchDraft } from '@/lib/agent-session/launch/structured-agent-session-launch-draft'
@@ -27,27 +24,15 @@ import {
 } from '@/components/native-chat/drafts/native-chat-draft-attachment-staging'
 import { capturePendingCreationQueuedChatMessages } from '@/lib/workspace/creation/worktree-creation-queued-chat-messages'
 import { nativeChatComposerHasUserContent } from '@/components/native-chat/attachments/chips/native-chat-pending-attachment-cache'
+import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import type {
+  LaunchStructuredWorktreeSessionArgs,
+  WorktreeCreationStructuredSessionResult
+} from './worktree-creation-structured-session-types'
+
+export type { WorktreeCreationStructuredSessionResult } from './worktree-creation-structured-session-types'
 
 const HANDOFF_READY_TIMEOUT_MS = 5000
-
-export type WorktreeCreationStructuredSessionResult = {
-  accepted: boolean
-  cancelled: boolean
-  retainedInput?: true
-  activation: ActivateAndRevealResult | false
-  primaryTabId: string | null
-}
-
-type LaunchStructuredWorktreeSessionArgs = {
-  creationId: string
-  request: WorktreeCreationRequest
-  /** Required: a non-structured route opens no session here, so the caller must have gated on it. */
-  agentLaunchRoute: AgentLaunchRoute
-  worktreeId: string
-  shouldActivateOnCompletion: boolean
-  activation: ActivateAndRevealResult | false
-  primaryTabId: string | null
-}
 
 export async function launchStructuredWorktreeSession(
   args: LaunchStructuredWorktreeSessionArgs
@@ -86,6 +71,14 @@ export async function launchStructuredWorktreeSession(
     text: request.launchDraftPrompt ?? request.quickPrompt,
     attachments: promptAttachments
   })
+  const pairedServerId = runtimeEnvironmentIdOrLocalUnlessTwin(
+    useAppStore.getState(),
+    args.worktreeId
+  )
+  // A paired server's text keeps its quotes until upload, so a returned message still names its files.
+  const agentText = (text: string): string =>
+    pairedServerId ? text : prepareInput.localInput({ text }).text
+  const launchPrompt = agentText(request.launchDraftPrompt ?? request.quickPrompt)
   const needsChat = (): boolean =>
     Boolean(
       promptAttachments?.length ||
@@ -118,7 +111,7 @@ export async function launchStructuredWorktreeSession(
     ...(request.launchInputs?.chatSessionOptions !== undefined
       ? { chatLaunchOptions: request.launchInputs.chatSessionOptions }
       : {}),
-    prompt: request.launchDraftPrompt ?? request.quickPrompt,
+    prompt: launchPrompt,
     promptAttachments,
     promptSkills: pending?.heldChatSkills,
     ...(hasNativeChatStagedFiles(sourceScope)
@@ -126,7 +119,7 @@ export async function launchStructuredWorktreeSession(
           preparePrompt: async (sessionId, target) =>
             prepareInput.prepare(
               {
-                text: request.launchDraftPrompt ?? request.quickPrompt,
+                text: launchPrompt,
                 attachments: promptAttachments,
                 skills: pending?.heldChatSkills
               },
@@ -209,9 +202,9 @@ export async function launchStructuredWorktreeSession(
         : {
             onHostDeclined: (host) =>
               openBackgroundDeclinedTerminal(
-                { ...args, request },
+                { ...args, request: { ...request, quickPrompt: agentText(request.quickPrompt) } },
                 host,
-                pending?.heldChatMessage,
+                pending?.heldChatMessage && agentText(pending.heldChatMessage),
                 abandoned.signal
               )
           }),

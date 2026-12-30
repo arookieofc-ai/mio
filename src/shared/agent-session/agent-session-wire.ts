@@ -1,4 +1,6 @@
 import type { AgentSessionForkNaming } from './conversation-naming/agent-session-fork-name'
+import type { AgentSessionNamingError } from './conversation-naming/agent-session-naming-error'
+import type { StructuredAgentSessionBotRequest } from './requests/structured-agent-session-bot-request'
 import type { AgentSessionUnavailable } from './failures/agent-session-availability'
 import type { AgentSessionFrameFields } from './view/live-read/agent-session-frame-fields'
 import type { AgentSessionUsageLimitContinue } from './lifecycle/stopping/agent-session-usage-limit-continue-wire'
@@ -243,10 +245,15 @@ export type AgentSessionStatusSummary = {
   toolInput?: string
   /** Preview of the newest assistant prose, so a settled row says what the agent said. */
   lastAssistantMessage?: string
+  /** A bot's chat only: who sent its newest request, skipping Mio's own messages; null if none did. Older hosts omit it. */
+  botLatestRequest?: StructuredAgentSessionBotRequest | null
   /** Latest request verdict only while idle; never carry it on running/blocked states. Absent or unknown arms mean unknown, never success. Published as mainAgent.outcome in agent status. */
   turnOutcome?: AgentTurnOutcome
   /** Host-derived, unpersisted Stop progress while working until its turn ends; clear a settled no-op Stop. Older hosts omit it and older clients ignore it. */
   stopping?: true
+  /** Host activity while working, and the reply's item events (`e41`). Older hosts omit them. */
+  compacting?: true
+  replyItemEvents?: readonly string[]
   /** The agent asked a question its turn does not wait on (Codex's async question), and the person
    *  has not answered it yet. Turn status is unchanged; only the lead state shows it. Older hosts omit it. */
   awaitsAnswer?: true
@@ -297,13 +304,7 @@ export type AgentSessionStatusSummary = {
   statusStartedAt?: number
 } & AgentSessionStatusPermissionFields
 
-/** `failedAt` dates the run, so a repeat failure with the same message still republishes. */
-export type AgentSessionNamingError = {
-  message: string
-  failedAt: number
-  /** Names Mio-authored copy; `message` stays English for older clients. */
-  messageCode?: string
-}
+export type { AgentSessionNamingError }
 
 export type AgentSessionConversationName = {
   sessionId: string
@@ -382,11 +383,8 @@ export function agentSessionSendSubmission(
   return result !== undefined && 'submission' in result ? result.submission : undefined
 }
 
-export type AgentSessionCancelResult = {
-  /** The turn the client named, echoed so a late reply can be matched; absent when it named none. */
-  turnId?: string
-  cancelled: boolean
-}
+/** The turn the client named, echoed so a late reply can be matched; absent when it named none. */
+export type AgentSessionCancelResult = { turnId?: string; cancelled: boolean }
 
 export type AgentSessionPromptResult = {
   itemId: string

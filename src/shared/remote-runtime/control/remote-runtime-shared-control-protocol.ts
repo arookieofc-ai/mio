@@ -1,12 +1,22 @@
 import type { PairedE2EEClientHandshake } from '../e2ee/paired-e2ee-client-handshake'
 import type WebSocket from 'ws'
 import { RemoteRuntimeClientError } from '../remote-runtime-client-error'
-import { serializeRemoteRuntimePayload } from '../remote-runtime-memory-limits'
-import { openSealedText, type RemoteRuntimeSealedFrame } from '../remote-runtime-sealed-frame'
+import {
+  isRemoteRuntimeBinaryFrameWithinLimit,
+  serializeRemoteRuntimePayload
+} from '../remote-runtime-memory-limits'
+import {
+  openSealedFrame,
+  openSealedText,
+  SEALED_FRAME_FAILURE_MESSAGES,
+  type RemoteRuntimeSealedFrame
+} from '../remote-runtime-sealed-frame'
 import {
   invalidRemoteRuntimeResponseError,
+  parseRemoteRuntimeReplyText,
   parseRemoteRuntimeRpcFrame
 } from '../requests/remote-runtime-request-frames'
+import { isReversePeerFrame } from '../full-duplex/peer-full-duplex-protocol'
 import type {
   SharedControlConnectionState,
   SharedControlLogicalSubscription
@@ -15,13 +25,16 @@ import type {
 export function parseSharedControlFrame(
   frame: RemoteRuntimeSealedFrame,
   handshake: PairedE2EEClientHandshake | null,
-  state: SharedControlConnectionState
+  state: SharedControlConnectionState,
+  options?: { allowReverseFrames?: boolean }
 ):
   | { type: 'auth'; plaintext: string }
   | {
       type: 'frame'
       frame: Exclude<ReturnType<typeof parseRemoteRuntimeRpcFrame>, { type: 'error' }>
     }
+  | { type: 'reverse'; frame: Record<string, unknown> }
+  | { type: 'binary'; bytes: Uint8Array<ArrayBufferLike> }
   | { type: 'error'; error: RemoteRuntimeClientError } {
   if (!handshake) {
     return {
@@ -29,13 +42,38 @@ export function parseSharedControlFrame(
       error: invalidRemoteRuntimeResponseError('Remote Mio runtime returned a frame before E2EE.')
     }
   }
-  const opened = openSealedText(handshake, frame)
-  if (opened.kind === 'failed') {
-    return { type: 'error', error: invalidRemoteRuntimeResponseError(opened.message) }
+  let plaintext: string
+  if (options?.allowReverseFrames && state === 'ready') {
+    const opened = openSealedFrame(handshake, frame)
+    if (opened.kind === 'failed') {
+      return {
+        type: 'error',
+        error: invalidRemoteRuntimeResponseError(SEALED_FRAME_FAILURE_MESSAGES[opened.failure])
+      }
+    }
+    if (opened.kind === 'binary') {
+      return { type: 'binary', bytes: opened.bytes }
+    }
+    plaintext = opened.text
+  } else {
+    const opened = openSealedText(handshake, frame)
+    if (opened.kind === 'failed') {
+      return { type: 'error', error: invalidRemoteRuntimeResponseError(opened.message) }
+    }
+    plaintext = opened.text
   }
-  const plaintext = opened.text
   if (state === 'awaiting_authenticated') {
     return { type: 'auth', plaintext }
+  }
+  if (options?.allowReverseFrames) {
+    try {
+      const raw = parseRemoteRuntimeReplyText(plaintext)
+      if (isReversePeerFrame(raw)) {
+        return { type: 'reverse', frame: raw }
+      }
+    } catch {
+      // Fall through to standard parser error handling.
+    }
   }
   const parsed = parseRemoteRuntimeRpcFrame(plaintext)
   if (parsed.type === 'error') {
@@ -149,6 +187,29 @@ export function sendSharedControlEncryptedSerialized(args: {
   }
   try {
     args.ws.send(args.handshake.channel.sealText(args.serialized))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function sendSharedControlEncryptedBinary(args: {
+  state: SharedControlConnectionState
+  ws: WebSocket | null
+  handshake: PairedE2EEClientHandshake | null
+  bytes: Uint8Array<ArrayBufferLike>
+}): boolean {
+  if (
+    args.state !== 'ready' ||
+    !args.ws ||
+    args.ws.readyState !== 1 ||
+    !args.handshake ||
+    !isRemoteRuntimeBinaryFrameWithinLimit(args.bytes)
+  ) {
+    return false
+  }
+  try {
+    args.ws.send(Buffer.from(args.handshake.channel.sealBinary(args.bytes)))
     return true
   } catch {
     return false

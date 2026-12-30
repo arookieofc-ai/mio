@@ -5,7 +5,8 @@ import {
 import {
   addOrUpdateEnvironmentFromPairingCode,
   replaceEnvironmentPairing,
-  resolveEnvironment
+  resolveEnvironment,
+  setEnvironmentAllowReversePeer
 } from '../../../../../shared/remote-runtime/host-store/runtime-environment-store'
 import { RuntimeEnvironmentStoreError } from '../../../../../shared/remote-runtime/host-store/runtime-environment-store-records'
 import { parseHostAccessLink } from '../../../../../shared/remote-runtime/pairing/remote-pairing-address'
@@ -21,6 +22,7 @@ import { sendRemoteRuntimeRequestOnSocket } from '../../../../../shared/remote-r
 import type { RuntimeStatus } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import {
   closeRemoteRuntimeRequestConnection,
+  syncReversePeerAccessState,
   withRuntimeEnvironmentStatusOwner
 } from '../../../../ipc/runtime-environments/connections/runtime-environment-request-connections'
 import { clearRuntimeEnvironmentManualDisconnect } from '../../../../ipc/runtime-environments/connectivity/runtime-environment-manual-disconnect'
@@ -100,7 +102,7 @@ async function primeVerifiedEnvironment(
 
 export async function verifyAndAddRuntimeEnvironment(
   userDataPath: string,
-  args: { name: string; pairingCode: string; allowLoopback?: boolean }
+  args: { name: string; pairingCode: string; allowLoopback?: boolean; allowReversePeer?: boolean }
 ): Promise<VerifyAndAddRuntimeEnvironmentResult> {
   const parsed = parseHostAccessLink(args.pairingCode)
   if (!parsed.ok) {
@@ -158,10 +160,28 @@ export async function verifyAndAddRuntimeEnvironment(
     return mapStoreSaveError(error)
   }
 
-  await primeVerifiedEnvironment(userDataPath, outcome.environment, runtimeStatus)
+  let savedEnvironment = outcome.environment
+  const enableReversePeer =
+    args.allowReversePeer === true && parsed.value.pairing.bidirectional === true
+  if (enableReversePeer || outcome.environment.allowReversePeer) {
+    try {
+      savedEnvironment = await setEnvironmentAllowReversePeer(
+        userDataPath,
+        outcome.environment.id,
+        enableReversePeer
+      )
+    } catch (error) {
+      return mapStoreSaveError(error)
+    }
+  }
+
+  await primeVerifiedEnvironment(userDataPath, savedEnvironment, runtimeStatus)
+  if (enableReversePeer) {
+    void syncReversePeerAccessState(userDataPath, savedEnvironment.id, true)
+  }
   return {
     ok: true,
-    environment: redactRuntimeEnvironment(outcome.environment),
+    environment: redactRuntimeEnvironment(savedEnvironment),
     runtimeStatus,
     ...(outcome.updatedExisting ? { updatedExisting: true as const } : {})
   }

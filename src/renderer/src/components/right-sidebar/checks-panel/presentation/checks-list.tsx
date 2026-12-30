@@ -222,7 +222,7 @@ export function ChecksList(
                       detailsStickySurface={detailsStickySurface}
                       getGitLabProjectRef={getGitLabProjectRef}
                       githubRepository={githubRepository}
-                      onRetry={() => requestCheckDetails(row)}
+                      onRetry={() => requestCheckDetails(row, true)}
                     />
                   )}
                 </div>

@@ -19,6 +19,7 @@ import {
   RESTORE_BROWSER_GRAB_OVERLAY_SCRIPT
 } from '../../../shared/browser/element-grab/browser-grab-overlay-scripts'
 import { invokeNative, listenNative } from './tauri-native-host'
+import { getTauriBrowserPageDisplay, zoomTauriBrowserPage } from './tauri-native-browser-zoom'
 import { createTauriNativeBrowserEventsApi } from './tauri-native-browser-events'
 import { createTauriNativeBrowserSessionApi } from './tauri-native-browser-session'
 import { tauriBrowserClientPageRendererBus } from './tauri-native-browser-client-page-renderer-bus'
@@ -120,6 +121,9 @@ export function createTauriNativeBrowserApi(): Partial<PreloadApi['browser']> {
     },
     openDevTools: ({ browserPageId }) =>
       invokeNative<boolean>('mio_browser_open_devtools', { args: { browserPageId } }),
+    getPageSiteDisplay: ({ browserPageId }) =>
+      Promise.resolve(getTauriBrowserPageDisplay(browserPageId)),
+    zoomPage: zoomTauriBrowserPage,
     setViewportOverride: ({
       override,
       browserPageId

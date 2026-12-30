@@ -26,13 +26,14 @@ function createManagerForHost(host: StructuredAgentSessionHost): StructuredAgent
   const manager = new StructuredAgentSessionLoopManager({
     now,
     isSessionClosed: (sessionId) => host.deps.store.getRecord(sessionId) === null,
+    hasOpenSubagents: host.hasOpenSubagents,
     isSessionBusy: async (sessionId) => {
       const published = host.publishedWork(sessionId)
-      if (published?.working === true || (published?.actionablePromptIds?.length ?? 0) > 0) {
+      if (published?.working || published?.actionablePrompts.length) {
         return true
       }
       const current = await host.currentWork(sessionId)
-      return current?.working === true || (current?.actionablePromptIds?.length ?? 0) > 0
+      return current?.working() === true || current?.hasActionablePrompt() === true
     },
     dispatchPrompt: async (sessionId, loop) => {
       const record = host.deps.store.getRecord(sessionId)
@@ -94,6 +95,14 @@ export function getStructuredSessionLoopManager(
     managersByHost.set(host, manager)
   }
   return manager
+}
+
+// Child work can settle without a visible status change.
+export function notifySessionLoopChildWorkChanged(
+  host: StructuredAgentSessionHost,
+  sessionId: string
+): void {
+  managersByHost.get(host)?.onSessionActivityChanged(sessionId)
 }
 
 export function clearStructuredSessionLoops(

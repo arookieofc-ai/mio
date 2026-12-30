@@ -11,12 +11,17 @@ export function getMioProfileAuthStatusFromProfile(
   const configState = getMioCloudAuthConfig()
   const devAuthEnabled = isMioCloudDevAuthEnabled()
   const configured = configState.configured || devAuthEnabled
+  const relayOrigin =
+    configState.configured && process.env.MIO_SELF_HOSTED_URL
+      ? configState.config.relayDirectorUrl
+      : undefined
   const cloud = active.profile.cloud
   if (!cloud) {
     return {
       activeProfileId: active.profile.id,
       configured,
       state: configured ? 'local' : 'unconfigured',
+      relayOrigin,
       persistence: 'none',
       setupMessage: configured ? undefined : configState.setupMessage
     }
@@ -42,6 +47,7 @@ export function getMioProfileAuthStatusFromProfile(
       activeProfileId: active.profile.id,
       configured,
       state: 'reconnect-required',
+      relayOrigin,
       persistence: 'none',
       cloud,
       credentialError: 'The saved sign-in belongs to a different Mio account. Sign in again.'
@@ -52,6 +58,7 @@ export function getMioProfileAuthStatusFromProfile(
       activeProfileId: active.profile.id,
       configured,
       state: 'connected',
+      relayOrigin,
       persistence: session.persistence,
       cloud,
       organizations: session.session.organizations,
@@ -63,6 +70,7 @@ export function getMioProfileAuthStatusFromProfile(
     activeProfileId: active.profile.id,
     configured,
     state: 'reconnect-required',
+    relayOrigin,
     persistence: 'none',
     cloud,
     credentialError:

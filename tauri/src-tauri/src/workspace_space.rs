@@ -17,7 +17,7 @@ const EVENT_WORKTREE_REFRESH_REQUESTED: &str = "workspace-space:worktree-refresh
 const EVENT_WINDOW_ANALYSIS: &str = "workspace-space:window-analysis";
 const EVENT_SCAN_PROGRESS: &str = "workspace-space:progress";
 const SNAPSHOT_FILE_NAME: &str = "mio-workspace-space-analysis.json";
-const SNAPSHOT_VERSION: u64 = 2;
+const SNAPSHOT_VERSION: u64 = 3;
 const MAX_SCAN_ENTRIES: u64 = 1_000_000;
 const MAX_TOP_LEVEL_ITEMS: usize = 48;
 
@@ -237,6 +237,11 @@ fn compact_items(children: &[EntryScan]) -> (Vec<Value>, u64, u64) {
     (items, omitted_count, omitted_size_bytes)
 }
 
+fn is_synthetic_other_item(item: &Value) -> bool {
+    item.get("path").and_then(Value::as_str) == Some("")
+        && item.get("kind").and_then(Value::as_str) == Some("other")
+}
+
 fn base_row(repo: &ScanRepo, worktree: &ScanWorktree, scanned_at: u128, host_id: &str) -> Value {
     json!({
         "worktreeId": worktree.id,
@@ -352,20 +357,19 @@ fn persist_snapshot(analysis: &Value) {
     if let Some(rows) = cached.get_mut("worktrees").and_then(Value::as_array_mut) {
         for row in rows {
             if let Some(object) = row.as_object_mut() {
-                let item_size = object
-                    .get("topLevelItems")
-                    .and_then(Value::as_array)
-                    .map(|items| {
-                        items
-                            .iter()
-                            .filter_map(|item| item.get("sizeBytes").and_then(Value::as_u64))
-                            .sum::<u64>()
-                    })
-                    .unwrap_or(0);
-                let items = object
+                let top_level_items = object
                     .remove("topLevelItems")
-                    .and_then(|value| value.as_array().map(|items| items.len() as u64))
-                    .unwrap_or(0);
+                    .and_then(|value| value.as_array().cloned())
+                    .unwrap_or_default();
+                let real_items = top_level_items
+                    .iter()
+                    .filter(|item| !is_synthetic_other_item(item))
+                    .collect::<Vec<_>>();
+                let item_size = real_items
+                    .iter()
+                    .filter_map(|item| item.get("sizeBytes").and_then(Value::as_u64))
+                    .sum::<u64>();
+                let items = real_items.len() as u64;
                 let omitted = object
                     .get("omittedTopLevelItemCount")
                     .and_then(Value::as_u64)

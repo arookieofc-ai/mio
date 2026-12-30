@@ -4,6 +4,7 @@ import type {
 } from '../../../shared/remote-runtime/pairing/delegated-phone-server-offer-contract'
 import type { DeclareMioAccountParams } from '../../../shared/remote-runtime/pairing/paired-desktop-account-contract'
 import type { RuntimeClientCapabilities } from './callers/runtime-client-capabilities'
+import type { AuthenticatedMobileSocket } from './mobile/mobile-socket-types'
 import type { ZodError, ZodType } from 'zod'
 import type { TerminalStreamFrame } from '../../../shared/terminal/stream/terminal-stream-protocol'
 import type { MioRuntimeService } from '../mio-runtime'
@@ -147,6 +148,8 @@ export type RpcContext = {
   pairedDeviceId?: string
   // Delegated phones use their parent desktop's workspaces.
   pairedDeviceParentId?: string
+  // Set only by the authenticated socket transport for the desktop launcher's own runtime device.
+  localDesktop?: true
   // Host-assigned transport identity; absent means the caller could not be established.
   caller?: RpcCallerIdentity
   // Set only by the in-process plugin host: the plugin a call acts for, kept as provenance.
@@ -205,6 +208,13 @@ export type RpcContext = {
     list(callerClientInstanceId?: string): MiodPeerDesktopsResult
     /** Tags this socket with the caller's installation until it closes. */
     declare(clientInstanceId: string): void
+  }
+  // Authenticated bidirectional runtime sockets can register for server-initiated reverse RPCs.
+  reversePeer?: {
+    bidirectional: boolean
+    deviceId: string
+    userDataPath: string
+    socket: AuthenticatedMobileSocket
   }
   // Authenticated runtime devices manage the phones of the installation they name. A claim is enough:
   // the same device can already open a terminal here and revoke any device as this host's owner.

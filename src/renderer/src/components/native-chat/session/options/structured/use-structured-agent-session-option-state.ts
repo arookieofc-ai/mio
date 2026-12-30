@@ -96,6 +96,7 @@ export function useStructuredAgentSessionOptionState(args: {
             commands: acceptedSupport.result.conversationCommands,
             compactInstructions: acceptedSupport.result.compactInstructions === true,
             accountUsage: acceptedSupport.result.accountUsage,
+            sessionAccount: acceptedSupport.result.sessionAccount,
             threadGoal: acceptedSupport.result.threadGoal,
             reportedThreadGoal: acceptedSupport.result.reportedThreadGoal,
             contextUsage: acceptedSupport.result.contextUsage,
@@ -258,6 +259,7 @@ export function useStructuredAgentSessionOptionState(args: {
     takesSendOptions,
     conversationSupport: support,
     sessionSupport: {
+      sessionAccount: support?.fence === fence ? support.sessionAccount : undefined,
       acceptsImages: support?.acceptsImages,
       canSwitchAccount: support?.canSwitchAccount,
       canSwitchAntigravityAccount: support?.canSwitchAntigravityAccount

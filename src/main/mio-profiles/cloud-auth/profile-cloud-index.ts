@@ -1,3 +1,5 @@
+import { getGoverningTeamCapabilities } from '../../../shared/mio-profiles/mio-cloud-team-policy'
+import type { MioCloudCapabilities } from '../../../shared/mio-profiles/mio-cloud-capabilities'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import type {
@@ -10,6 +12,7 @@ import {
   sanitizeProfileName,
   writeProfileIndex
 } from '../profile-index-store'
+import { retainAgentCliLock, hasPendingAgentCliLock } from './profile-agent-cli-lock'
 import { getMioProfileDirectory, getMioProfileIndexPath } from '../profile-storage-paths'
 import {
   artifactCloudCleanupNeedsCommit,
@@ -24,6 +27,26 @@ export type CreateCloudLinkedMioProfileRecordResult = MioProfileListState & {
 
 function profileInitial(name: string): string {
   return (name.match(/[A-Za-z0-9]/)?.[0] ?? 'C').toUpperCase()
+}
+
+function withAgentCliLock(
+  profileId: string,
+  cloud: MioProfileCloudSummary,
+  caps?: MioCloudCapabilities,
+  previous?: MioProfileCloudSummary
+): MioProfileCloudSummary {
+  const { lastAgentCliLock: _ignored, ...summary } = cloud
+  const { userId, cloudProfileId } = summary
+  const prior =
+    previous?.userId === userId && previous.cloudProfileId === cloudProfileId
+      ? previous.lastAgentCliLock
+      : undefined
+  const team = getGoverningTeamCapabilities(caps)
+  if (caps?.refreshedAtSource !== 'server' || (caps.flags.team_settings && !team)) {
+    return prior ? { ...summary, lastAgentCliLock: prior } : summary
+  }
+  const mode = team ? (team.teamPolicy?.agentCliUpdateMode ?? 'unknown') : 'not_governed'
+  return { ...summary, lastAgentCliLock: { profileId, userId, cloudProfileId, mode } }
 }
 
 function toCloudLinkedProfile(
@@ -65,7 +88,7 @@ function reconcileCurrentArtifactCloudCleanup(
 
 export async function createCloudLinkedMioProfileRecord(
   cloud: MioProfileCloudSummary,
-  args: { name?: string },
+  args: { name?: string; capabilities?: MioCloudCapabilities },
   userDataPath: string,
   saveSession: (profileId: string) => void,
   initialize?: (profileId: string) => void | Promise<void>
@@ -94,7 +117,7 @@ export async function createCloudLinkedMioProfileRecord(
     createdAt: now,
     updatedAt: now,
     lastOpenedAt: now,
-    cloud
+    cloud: withAgentCliLock(id, cloud, args.capabilities)
   }
   const nextIndex = {
     ...index,
@@ -117,6 +140,7 @@ export function linkMioProfileToCloud(
   profileId: string,
   cloud: MioProfileCloudSummary | undefined,
   userDataPath: string,
+  caps?: MioCloudCapabilities,
   options?: { recordUnexpectedSignout?: boolean }
 ): MioProfileListState {
   const index = loadOrCreateProfileIndex(userDataPath)
@@ -125,14 +149,24 @@ export function linkMioProfileToCloud(
     throw new Error('unknown_mio_profile')
   }
   const existing = currentProfile.cloud
-  let nextCloud: MioProfileCloudSummary
-  if (cloud) {
-    nextCloud = cloud
-  } else {
-    if (!options?.recordUnexpectedSignout || !existing || existing.unexpectedSignoutEventId) {
-      return { activeProfileId: index.activeProfileId, profiles: index.profiles }
-    }
-    nextCloud = { ...existing, unexpectedSignoutEventId: randomUUID() }
+  const target = cloud ?? existing
+  if (!target) {
+    return { activeProfileId: index.activeProfileId, profiles: index.profiles }
+  }
+  const withLock = withAgentCliLock(profileId, target, caps, existing)
+  const recordUnexpectedSignout = !cloud && options?.recordUnexpectedSignout === true
+  const existingSignoutEventId = existing?.unexpectedSignoutEventId || undefined
+  const linked = recordUnexpectedSignout
+    ? { ...withLock, unexpectedSignoutEventId: existingSignoutEventId ?? randomUUID() }
+    : withLock
+  const indexPath = getMioProfileIndexPath(userDataPath)
+  if (
+    !cloud &&
+    (!recordUnexpectedSignout || existingSignoutEventId !== undefined) &&
+    linked.lastAgentCliLock?.mode === existing?.lastAgentCliLock?.mode &&
+    !hasPendingAgentCliLock(indexPath, profileId)
+  ) {
+    return { activeProfileId: index.activeProfileId, profiles: index.profiles }
   }
   let cleanupNeedsCommit = false
   if (cloud) {
@@ -154,7 +188,7 @@ export function linkMioProfileToCloud(
         existing.cloudProfileId !== cloud.cloudProfileId ||
         (existing.activeOrgId ?? '') !== (cloud.activeOrgId ?? ''))
     )
-    return cloud ? toCloudLinkedProfile(profile, nextCloud, now) : { ...profile, cloud: nextCloud }
+    return cloud ? toCloudLinkedProfile(profile, linked, now) : { ...profile, cloud: linked }
   })
   if (!found) {
     throw new Error('unknown_mio_profile')
@@ -166,7 +200,19 @@ export function linkMioProfileToCloud(
     ...index,
     profiles
   }
-  writeProfileIndex(getMioProfileIndexPath(userDataPath), nextIndex)
+  try {
+    writeProfileIndex(indexPath, nextIndex)
+  } catch (error) {
+    if (linked.lastAgentCliLock) {
+      retainAgentCliLock(
+        indexPath,
+        currentProfile,
+        linked.lastAgentCliLock,
+        profileId === index.activeProfileId
+      )
+    }
+    throw error
+  }
   if (cloud && (cloudIdentityChanged || cleanupNeedsCommit)) {
     commitArtifactCloudCleanup(profileId, userDataPath, cloud)
     completeArtifactCloudCleanupIfCommitted(profileId, userDataPath, cloud)

@@ -26,7 +26,13 @@ import {
 const BACKGROUND_REPORT_MAX_CHARS = 500
 
 // A pending call is waiting to start, often on a person's approval.
-type ToolSnapshot = { body: AgentJournalToolCallItem; turn?: string; pending?: true }
+type ToolSnapshot = {
+  body: AgentJournalToolCallItem
+  turn?: string
+  pending?: true
+  execute?: boolean
+  startedAt?: number
+}
 
 // Keep partial-update context until completion or the owning turn ends.
 export class AcpToolTimeline {
@@ -56,12 +62,17 @@ export class AcpToolTimeline {
    *  outcome. */
   background(
     turn: string,
-    join: ProviderTimelineJoin
+    join: ProviderTimelineJoin,
+    options?: { executeOnly: boolean }
   ): { events: ProviderTimelineEvent[]; tasks: AcpBackgroundTaskUpdate[] } {
     const events: ProviderTimelineEvent[] = []
     const tasks: AcpBackgroundTaskUpdate[] = []
     for (const [callId, snapshot] of this.tools) {
-      if (snapshot.turn !== turn || snapshot.pending) {
+      if (
+        snapshot.turn !== turn ||
+        snapshot.pending ||
+        (options?.executeOnly && !snapshot.execute)
+      ) {
         continue
       }
       const input = this.whole.get(callId)?.input ?? snapshot.body.input
@@ -79,6 +90,7 @@ export class AcpToolTimeline {
         taskId: callId,
         state: 'working',
         parentToolUseId: callId,
+        ...(snapshot.startedAt !== undefined ? { startedAt: snapshot.startedAt } : {}),
         fallbackLabel: command ?? snapshot.body.name,
         fallbackKind: command ? 'command' : 'unknown'
       })
@@ -152,7 +164,8 @@ export class AcpToolTimeline {
   translate(
     raw: ToolCallUpdate,
     dialect: AcpDialect,
-    join: ProviderTimelineJoin
+    join: ProviderTimelineJoin,
+    at?: number
   ): ProviderTimelineEvent[] {
     join = { ...join, ...this.join(raw.toolCallId), ...(join.turn ? { turn: join.turn } : {}) }
     const turn = join.turn
@@ -226,16 +239,15 @@ export class AcpToolTimeline {
     if (turn !== undefined) {
       this.owners.remember(`tool:${update.toolCallId}`, turn)
     }
-    const snapshot = {
-      body,
-      ...(turn === undefined ? {} : { turn }),
-      // Status-less partial updates keep the call's approval wait.
-      ...(update.status === 'pending' || (update.status == null && previous?.pending)
-        ? { pending: true as const }
-        : {})
-    }
     if (state === 'running' && retain) {
-      this.tools.set(update.toolCallId, snapshot)
+      const pending = update.status === 'pending' || (update.status == null && previous?.pending)
+      this.tools.set(update.toolCallId, {
+        body,
+        turn,
+        execute: previous?.execute || raw.kind === 'execute' || update.kind === 'execute',
+        startedAt: pending ? undefined : (previous?.startedAt ?? at),
+        ...(pending ? { pending: true as const } : {})
+      })
     } else {
       this.tools.delete(update.toolCallId)
     }

@@ -27,6 +27,16 @@ const BotSlackSetupDialog = lazy(() =>
     default: module.BotSlackSetupDialog
   }))
 )
+const BotLarkSetupDialog = lazy(() =>
+  import('./lark/BotLarkSetupDialog').then((module) => ({
+    default: module.BotLarkSetupDialog
+  }))
+)
+const BotTelegramSetupDialog = lazy(() =>
+  import('./telegram/BotTelegramSetupDialog').then((module) => ({
+    default: module.BotTelegramSetupDialog
+  }))
+)
 const GoogleAccountsDialog = lazy(() =>
   import('./google/GoogleAccountsChoice').then((module) => ({
     default: module.GoogleAccountsDialog
@@ -109,6 +119,20 @@ export function useConnectorSetup(bot: Bot | null): {
               teamId={slackTeamId}
               open
               onOpenChange={(next) => setSetupOpen(next ? 'slack' : null)}
+            />
+          ) : null}
+          {setupOpen === 'lark' ? (
+            <BotLarkSetupDialog
+              bot={bot}
+              open
+              onOpenChange={(next) => setSetupOpen(next ? 'lark' : null)}
+            />
+          ) : null}
+          {setupOpen === 'telegram' ? (
+            <BotTelegramSetupDialog
+              bot={bot}
+              open
+              onOpenChange={(next) => setSetupOpen(next ? 'telegram' : null)}
             />
           ) : null}
           {setupOpen === 'linear' ? (

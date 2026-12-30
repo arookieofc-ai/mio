@@ -86,14 +86,14 @@ export class StructuredAgentSessionQueuedMessageDrain {
     const journal = session.journal
     const fence = this.deps.conversationFence(sessionId)
     // A guarded host claims only the card its guard passed, asked within the claim's lane.
-    let refused: { error: unknown } | undefined
+    let refused: { error: unknown; command: boolean } | undefined
     const admit: JournalAutomaticAdmit | undefined = this.deps.assertQueuedMessageAllowed
       ? (card) => {
           try {
             admitQueuedMessage(this.deps, sessionId, card.messageId, card.body)
             return true
           } catch (error) {
-            refused = { error }
+            refused = { error, command: card.body.command !== undefined }
             return false
           }
         }
@@ -116,12 +116,15 @@ export class StructuredAgentSessionQueuedMessageDrain {
       const turnEnded =
         refused?.error instanceof BotFailureError &&
         refused.error.data.botFailure.code === 'groupTurnInactive'
-      await (turnEnded
-        ? journal.queuedMessages.returnStopped([result.messageId])
-        : journal.queuedMessages.hold({
-            messageIds: [result.messageId],
-            reason: QUEUED_MESSAGE_PAUSED_SEND_FAILED
-          }))
+      // A refused command has no words to keep; left held it would block idle compaction.
+      await (refused?.command
+        ? journal.queuedMessages.withdraw([result.messageId])
+        : turnEnded
+          ? journal.queuedMessages.returnStopped([result.messageId])
+          : journal.queuedMessages.hold({
+              messageIds: [result.messageId],
+              reason: QUEUED_MESSAGE_PAUSED_SEND_FAILED
+            }))
       throw refused?.error ?? new Error('queued message was not admitted')
     }
     if (result.kind === 'claimed') {

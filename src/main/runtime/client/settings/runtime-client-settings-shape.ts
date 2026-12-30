@@ -7,10 +7,16 @@ import type { VoiceSettings } from '../../../../shared/speech/speech-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { WorkspaceCleanupRules } from '../../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import type { SourceControlAiActionDefaults } from '../../../../shared/source-control/ai/recipes/source-control-ai-actions'
-import type { HostNotificationSettings } from '../../../../shared/notifications/notification-settings-types'
+import { getDefaultNotificationSettings } from '../../../../shared/notifications/notification-settings-defaults'
+import type {
+  HostNotificationSettings,
+  NotificationSettings
+} from '../../../../shared/notifications/notification-settings-types'
 import type { NativeChatDefaultSettings } from '../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
 
 type RuntimeClientReadWriteSettingKey =
+  | 'agentCliUpdateMode'
+  | 'checkAgentCliUpdates'
   | 'defaultTuiAgent'
   | 'disabledTuiAgents'
   | 'agentDefaultArgs'
@@ -45,6 +51,7 @@ type RuntimeClientReadWriteSettingKey =
 export type RuntimeClientSettings = Pick<
   GlobalSettings,
   | RuntimeClientReadWriteSettingKey
+  | 'agentCliAutoUpdateDefault'
   | 'newWorkspaceSetupOnly'
   | 'agentCmdOverrides'
   | 'terminalCopyTrimsGutter'
@@ -62,6 +69,8 @@ export type RuntimeClientSettings = Pick<
   sourceControlAi: RuntimeClientSourceControlAi
   /** This host's Chat or CLI choice for new agents; null on a headless host nobody set one on. Absent on older hosts. */
   nativeChatDefaults: NativeChatDefaultSettings | null
+  /** The host's changed-files card setting, defaulting on for older saved settings. */
+  nativeChatTurnDiffSummary: boolean
   /** Models directory and microphone stay host-private. */
   voice: Pick<VoiceSettings, 'enabled' | 'sttModel'>
   /** Not `notifications`: older paired browsers merge that key over their own switches. */
@@ -93,3 +102,10 @@ export type RuntimeClientSettingsUpdate = Pick<
   | 'antigravityChatNaming'
   | 'workspaceCleanupPolicy'
 > & { hostNotifications?: Partial<HostNotificationSettings> } & Partial<HostOwnedSettings>
+
+export function projectHostNotificationSettings(
+  settings: NotificationSettings = getDefaultNotificationSettings()
+): RuntimeClientSettings['hostNotifications'] {
+  const { enabled, agentTaskComplete, agentNeedsInput, terminalBell } = settings
+  return { enabled, agentTaskComplete, agentNeedsInput, terminalBell }
+}

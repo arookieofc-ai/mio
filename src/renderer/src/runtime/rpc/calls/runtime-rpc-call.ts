@@ -53,6 +53,7 @@ export async function callRuntimeRpcResponse<TResult>(
   }
   const background = isBackgroundRuntimeCall(options.background, params)
   // Captured before any await: only a call made while the user acts may boot a stopped host.
+  const personAsked = !background && options.wake === true
   const wake =
     options.wake ??
     (!background && target.kind === 'environment' && hasRecentUserGestureFor(target.environmentId))
@@ -71,6 +72,8 @@ export async function callRuntimeRpcResponse<TResult>(
           ensureRuntimeEnvironmentCompatible(target.environmentId, {
             ...options,
             expectedEnvironmentPairingRevision,
+            background,
+            personAsked,
             wake
           }),
           options.admissionSignal ?? options.signal
@@ -107,6 +110,7 @@ export async function callRuntimeRpcResponse<TResult>(
             options.expectedEnvironmentRuntimeId ??
             (options.paramsForStatus ? compatibilityStatus?.runtimeId : undefined),
           background,
+          personAsked,
           wake
         })
   const envelope = response as RuntimeRpcResponse<TResult>

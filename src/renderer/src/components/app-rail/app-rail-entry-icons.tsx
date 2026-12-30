@@ -3,36 +3,28 @@ import {
   BookOpen,
   Bot,
   CalendarCheck2,
-  CalendarClock,
   Files,
   Layers,
-  LayoutDashboard,
   List,
   MessageSquare,
   Network,
   Smartphone,
   Workflow
 } from 'lucide-react'
-import type { AppRailDestinationId } from './app-rail-layout'
+import { WORKSPACE_PANEL_ICONS } from '@/components/editor/workspace-panel/workspace-panel-views'
+import type { AppRailOrderableId } from './app-rail-order'
 
-export type RailEntry =
-  | AppRailDestinationId
-  | 'workspaces'
-  | 'agents'
-  | 'chat'
-  | 'bots'
-  | 'workbench'
+export type RailEntry = AppRailOrderableId
 
 const entryIcons = {
+  ...WORKSPACE_PANEL_ICONS,
   workspaces: Layers,
   chat: MessageSquare,
   workbench: Workflow,
-  agents: LayoutDashboard,
   agenda: CalendarCheck2,
   architecture: Network,
   bots: Bot,
   tasks: List,
-  automations: CalendarClock,
   artifacts: Files,
   skills: BookOpen,
   plugins: Blocks,

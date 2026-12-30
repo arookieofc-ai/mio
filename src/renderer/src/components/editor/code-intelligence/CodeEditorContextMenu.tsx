@@ -5,6 +5,7 @@ import {
   Braces,
   Copy,
   FileSearch,
+  History,
   PanelTop,
   ListTree,
   Navigation,
@@ -14,7 +15,9 @@ import {
 } from 'lucide-react'
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import { formatKeybindingList } from '../../../../../shared/keybindings/formatting'
 import { DocumentActionMenuItems } from './DocumentActionMenuItems'
+import { editorAgentCommands } from '../agent/editor-agent-actions'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   useCodeIntelligenceStore,
@@ -27,17 +30,21 @@ const MENU_ITEM_WITH_DISABLED_STYLE = `${MENU_ITEM_CLASS} disabled:opacity-45`
 const SHORTCUT_CLASS = 'font-mono text-[10px] text-muted-foreground'
 
 const MENU_SHORTCUTS = {
-  definition: 'Ctrl+B',
-  typeDefinition: 'Ctrl+Shift+B',
-  implementation: 'Ctrl+Alt+B',
+  definition: 'Mod+B',
+  typeDefinition: 'Mod+Shift+B',
+  implementation: 'Mod+Alt+B',
   references: 'Shift+F12',
   rename: 'F2',
-  outline: 'Ctrl+F12',
-  cut: 'Ctrl+X',
-  copy: 'Ctrl+C',
-  paste: 'Ctrl+V',
-  selectAll: 'Ctrl+A'
+  outline: 'Mod+F12',
+  cut: 'Mod+X',
+  copy: 'Mod+C',
+  paste: 'Mod+V',
+  selectAll: 'Mod+A'
 } as const
+
+function shortcutText(binding: string): string {
+  return formatKeybindingList([binding], getShortcutPlatform())
+}
 
 export function CodeEditorContextMenu({
   menu,
@@ -103,6 +110,29 @@ export function CodeEditorContextMenu({
       style={{ left: coords.x, top: coords.y }}
       className="scrollbar-sleek fixed z-50 max-h-[calc(100dvh-1rem)] min-w-56 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
     >
+      {menu.navigation &&
+        editorAgentCommands(menu.navigation.viewId)
+          .filter(
+            (command) =>
+              command.id === 'agent.choose' ||
+              command.id === 'agent.inline' ||
+              command.id === 'agent.add'
+          )
+          .map((command) => (
+            <button
+              type="button"
+              role="menuitem"
+              className={MENU_ITEM_CLASS}
+              key={command.id}
+              onClick={() => {
+                onClose()
+                command.run()
+              }}
+            >
+              {command.label}
+              {command.key && <span className={SHORTCUT_CLASS}>{command.key}</span>}
+            </button>
+          ))}
       <button
         type="button"
         role="menuitem"
@@ -116,7 +146,7 @@ export function CodeEditorContextMenu({
           <Navigation className="size-3.5 text-primary" />
           {t('auto.components.editor.codeIntelligence.goToDefinition', 'Go to Definition')}
         </span>
-        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.definition}</span>
+        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.definition)}</span>
       </button>
 
       {menu.navigation?.showDocumentation && (
@@ -171,7 +201,7 @@ export function CodeEditorContextMenu({
           <Braces className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.goToTypeDefinition', 'Go to Type Definition')}
         </span>
-        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.typeDefinition}</span>
+        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.typeDefinition)}</span>
       </button>
 
       <button
@@ -187,7 +217,7 @@ export function CodeEditorContextMenu({
           <Braces className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.goToImplementation', 'Go to Implementation')}
         </span>
-        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.implementation}</span>
+        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.implementation)}</span>
       </button>
 
       <button
@@ -203,8 +233,28 @@ export function CodeEditorContextMenu({
           <FileSearch className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.findReferences', 'Find References')}
         </span>
-        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.references}</span>
+        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.references)}</span>
       </button>
+
+      {menu.navigation?.fileHistory && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            const request = menu.navigation?.fileHistory?.()
+            onClose()
+            if (request) {
+              useCodeIntelligenceStore.setState({ fileHistoryRequest: request })
+            }
+          }}
+          className={MENU_ITEM_CLASS}
+        >
+          <span className="flex items-center gap-2">
+            <History className="size-3.5 text-muted-foreground" />
+            {t('ideFileHistory.title', 'Local History…')}
+          </span>
+        </button>
+      )}
 
       <DocumentActionMenuItems menu={menu} onClose={onClose} />
       <button
@@ -221,7 +271,7 @@ export function CodeEditorContextMenu({
           <Pencil className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.renameSymbol', 'Rename Symbol')}
         </span>
-        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.rename}</span>
+        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.rename)}</span>
       </button>
 
       <button
@@ -243,7 +293,7 @@ export function CodeEditorContextMenu({
           <ListTree className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.fileStructure', 'File Structure')}
         </span>
-        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.outline}</span>
+        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.outline)}</span>
       </button>
 
       <div className="my-1 border-t border-border/70" />
@@ -262,7 +312,7 @@ export function CodeEditorContextMenu({
           <Scissors className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.cut', 'Cut')}
         </span>
-        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.cut}</span>
+        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.cut)}</span>
       </button>
 
       <button
@@ -279,7 +329,7 @@ export function CodeEditorContextMenu({
           <Copy className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.copy', 'Copy')}
         </span>
-        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.copy}</span>
+        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.copy)}</span>
       </button>
 
       <button
@@ -296,7 +346,7 @@ export function CodeEditorContextMenu({
           <ClipboardPaste className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.paste', 'Paste')}
         </span>
-        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.paste}</span>
+        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.paste)}</span>
       </button>
 
       <button
@@ -311,7 +361,7 @@ export function CodeEditorContextMenu({
         <span className="pl-5">
           {t('auto.components.editor.codeIntelligence.selectAll', 'Select All')}
         </span>
-        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.selectAll}</span>
+        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.selectAll)}</span>
       </button>
     </div>
   )

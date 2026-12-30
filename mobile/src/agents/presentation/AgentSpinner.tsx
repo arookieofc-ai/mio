@@ -1,17 +1,16 @@
 import { useState } from 'react'
-import { Activity } from 'lucide-react-native'
+import { Activity, Moon } from 'lucide-react-native'
 import { View } from 'react-native'
 import type { AgentWorkingMode } from '../../../../src/shared/agent-status/contracts/agent-status-types'
 import type { WorktreeStatus } from '../../../../src/shared/worktree/row-display/worktree-status-rollup'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import type { MobilePalette } from '../../theme/mobile-theme'
-import { useThemedStyles } from '../../theme/themed-styles'
+import { radii, type MobilePalette } from '../../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
-import { useReducedMotionEnabled } from '../../platform/accessibility/use-reduced-motion'
+import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { ArrivalFade } from '../../components/motion/ArrivalFade'
 import { agentStateLabel } from '../../worktree/agent-lineage/agent-row-display'
 import { AGENT_FAILURE_COLOR, AgentQuestionIcon, WorkingRing } from './AgentStateDot'
-import { agentStatusGlyphStyles } from './agent-status-glyph-styles'
 
 const STATUS_SLOT_SIZE = 12
 
@@ -21,63 +20,61 @@ export type AgentSpinnerStatus = WorktreeStatus | 'blocked' | 'waiting'
 const agentStatusColors = (
   colors: MobilePalette
 ): Record<Exclude<WorktreeStatus, 'permission'>, string> => ({
-  working: '#eab308',
-  monitoring: '#eab308',
-  active: '#10b981',
-  done: '#10b981',
+  working: colors.agentWorking,
+  monitoring: colors.agentWorking,
+  active: colors.agentDone,
+  done: colors.agentDone,
   failed: AGENT_FAILURE_COLOR,
   interrupted: colors.textMuted,
   unconfirmed: colors.statusAmber,
   inactive: 'rgba(115,115,115,0.4)'
 })
 
-/** `status` null is a state not known yet (rows from the phone's store): the slot keeps its width, empty. */
-export function AgentSpinner({
-  status,
-  workingMode
-}: {
+const QUIET_STATUSES: ReadonlySet<WorktreeStatus> = new Set(['active', 'done', 'inactive'])
+
+type AgentSpinnerProps = {
+  sleeping?: boolean
   status: AgentSpinnerStatus | null
   workingMode?: AgentWorkingMode
-}) {
+  paused?: boolean
+  visibilityKey?: string
+}
+
+/** `status` null is a state not known yet (rows from the phone's store): the slot keeps its width, empty. */
+export function AgentSpinner(props: AgentSpinnerProps) {
   const styles = useThemedStyles(stylesSheet)
-  const [startedEmpty] = useState(status === null)
+  const [startedEmpty] = useState(props.status === null)
   if (startedEmpty) {
-    return <ArrivingAgentStatus status={status} workingMode={workingMode} />
+    return <ArrivingAgentStatus {...props} />
   }
-  return status === null ? (
+  return props.status === null ? (
     <View style={styles.wrapper} />
   ) : (
-    <AgentStatusGlyph status={status} workingMode={workingMode} />
+    <AgentStatusGlyph {...props} status={props.status} />
   )
 }
 
 // Mounted with the empty slot, so the motion preference is read before the dot arrives and fades in.
-function ArrivingAgentStatus({
-  status,
-  workingMode
-}: {
-  status: AgentSpinnerStatus | null
-  workingMode?: AgentWorkingMode
-}) {
+function ArrivingAgentStatus(props: AgentSpinnerProps) {
   const styles = useThemedStyles(stylesSheet)
-  const reducedMotion = useReducedMotionEnabled()
-  if (status === null) {
+  const reducedMotion = useReduceMotion()
+  if (props.status === null) {
     return <View style={styles.wrapper} />
   }
   return (
     <ArrivalFade animate={reducedMotion === false}>
-      <AgentStatusGlyph status={status} workingMode={workingMode} />
+      <AgentStatusGlyph {...props} status={props.status} />
     </ArrivalFade>
   )
 }
 
 function AgentStatusGlyph({
   status,
-  workingMode
-}: {
-  status: AgentSpinnerStatus
-  workingMode?: AgentWorkingMode
-}) {
+  sleeping = false,
+  workingMode,
+  paused,
+  visibilityKey
+}: AgentSpinnerProps & { status: AgentSpinnerStatus }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -121,7 +118,20 @@ function AgentStatusGlyph({
   if (status === 'working') {
     return (
       <View style={styles.wrapper}>
-        <WorkingRing color={color} style={styles.spinner} />
+        <WorkingRing size={STATUS_SLOT_SIZE} paused={paused} visibilityKey={visibilityKey} />
+      </View>
+    )
+  }
+
+  if (sleeping && QUIET_STATUSES.has(status)) {
+    return (
+      <View
+        accessible
+        accessibilityRole="image"
+        style={styles.wrapper}
+        accessibilityLabel={t('components.agentSpinner.sleeping', 'Sleeping')}
+      >
+        <Moon size={STATUS_SLOT_SIZE} color={colors.textMuted} accessible={false} aria-hidden />
       </View>
     )
   }
@@ -133,10 +143,25 @@ function AgentStatusGlyph({
   )
 }
 
-// Match desktop 12px shell/8px glyph so row baseline remains stable through status transitions.
-const stylesSheet = agentStatusGlyphStyles(
-  STATUS_SLOT_SIZE,
-  8,
-  2,
-  (colors) => agentStatusColors(colors).unconfirmed
-)
+const stylesSheet = themedStyleSheet((colors) => ({
+  // Match desktop 12px shell/8px glyph so row baseline remains stable through status transitions.
+  wrapper: {
+    width: STATUS_SLOT_SIZE,
+    height: STATUS_SLOT_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: radii.pill
+  },
+  dashedRing: {
+    width: 8,
+    height: 8,
+    borderRadius: radii.pill,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: agentStatusColors(colors).unconfirmed
+  }
+}))

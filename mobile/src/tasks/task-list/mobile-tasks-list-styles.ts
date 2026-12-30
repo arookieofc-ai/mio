@@ -1,8 +1,6 @@
 import { themedStyleSheet } from '../../theme/themed-styles'
 import { radii, spacing } from '../../theme/mobile-theme'
 
-const taskListDot = (size: number) => ({ width: size, height: size, borderRadius: radii.pill })
-
 export const mobileTasksListStylesSheet = themedStyleSheet((colors) => ({
   taskRow: {
     flexDirection: 'row',
@@ -10,8 +8,9 @@ export const mobileTasksListStylesSheet = themedStyleSheet((colors) => ({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md
   },
+  // A translucent wash reads on the grouped page's grey and on white.
   taskRowPressed: {
-    backgroundColor: colors.bgRaised
+    backgroundColor: colors.translucentFill
   },
   taskIcon: {
     width: 20,
@@ -47,8 +46,16 @@ export const mobileTasksListStylesSheet = themedStyleSheet((colors) => ({
     marginTop: 4,
     gap: spacing.xs
   },
-  repoDot: taskListDot(7),
-  pickerRepoDot: taskListDot(9),
+  repoDot: {
+    width: 7,
+    height: 7,
+    borderRadius: radii.pill
+  },
+  pickerRepoDot: {
+    width: 9,
+    height: 9,
+    borderRadius: radii.pill
+  },
   subtitle: {
     flex: 1,
     fontSize: 11,
@@ -78,7 +85,11 @@ export const mobileTasksListStylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: spacing.xs
   },
-  linearStateDot: taskListDot(7),
+  linearStateDot: {
+    width: 7,
+    height: 7,
+    borderRadius: radii.pill
+  },
   statusText: {
     fontSize: 11,
     color: colors.textSecondary

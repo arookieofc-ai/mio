@@ -5,8 +5,10 @@ import type {
   AgentHookInstallStatus
 } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
 import {
+  hooksJsonErrorStatus,
   parseHooksJsonText,
-  readHooksJsonWithRawAsync
+  readHooksJsonWithRawAsync,
+  type HooksJsonSnapshot
 } from '../agent-hooks/installation/configuration/hooks-json-read'
 import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import { readTextFileRemote } from '../agent-hooks/installation/remote/hook-text-files-remote'
@@ -31,10 +33,16 @@ function standaloneStatus(
 
 function getExistingFileStatus(
   configPath: string,
-  file: Record<string, unknown> | null
+  file: Record<string, unknown> | null,
+  unparsable = false
 ): AgentHookInstallStatus {
   if (!file) {
-    return standaloneStatus(configPath, 'error', 'Could not parse the Mio Kiro hooks file')
+    return hooksJsonErrorStatus(
+      'kiro',
+      configPath,
+      'Could not parse the Mio Kiro hooks file',
+      unparsable
+    )
   }
   const conflict = getKiroStandaloneHooksFileConflict(file)
   if (conflict) {
@@ -52,25 +60,34 @@ function getExistingFileStatus(
     : standaloneStatus(configPath, 'partial', `events: ${missing.join(', ')}`, true)
 }
 
-export async function getKiroStandaloneHooksStatus(): Promise<AgentHookInstallStatus> {
-  const configPath = getKiroStandaloneHooksFilePath()
-  const { raw, config } = await readHooksJsonWithRawAsync(configPath)
+function buildStandaloneHooksStatus(
+  configPath: string,
+  { raw, config, unparsable }: HooksJsonSnapshot
+): AgentHookInstallStatus {
   if (raw === null) {
     return config
       ? standaloneStatus(configPath, 'not_installed', null)
       : standaloneStatus(configPath, 'error', 'Could not read the Mio Kiro hooks file')
   }
-  return getExistingFileStatus(configPath, config)
+  return getExistingFileStatus(configPath, config, unparsable)
+}
+
+export async function getKiroStandaloneHooksStatus(): Promise<AgentHookInstallStatus> {
+  const configPath = getKiroStandaloneHooksFilePath()
+  return buildStandaloneHooksStatus(configPath, await readHooksJsonWithRawAsync(configPath))
 }
 
 export async function installKiroStandaloneHooks(command: string): Promise<AgentHookInstallStatus> {
   const configPath = getKiroStandaloneHooksFilePath()
-  const { raw, config } = await readHooksJsonWithRawAsync(configPath)
+  const snapshot = await readHooksJsonWithRawAsync(configPath)
+  const { raw, config } = snapshot
   // A file someone else wrote at Mio's name keeps its hooks.
   if (config && (raw === null || getKiroStandaloneHooksFileConflict(config) === null)) {
-    await writeHooksJsonAsync(configPath, buildKiroStandaloneHooksFile(command))
+    const next = buildKiroStandaloneHooksFile(command)
+    await writeHooksJsonAsync(configPath, next)
+    return getExistingFileStatus(configPath, next)
   }
-  return await getKiroStandaloneHooksStatus()
+  return buildStandaloneHooksStatus(configPath, snapshot)
 }
 
 export async function installKiroStandaloneHooksRemote(
@@ -104,21 +121,28 @@ export async function removeKiroStandaloneHooks(): Promise<AgentHookInstallStatu
   return await getKiroStandaloneHooksStatus()
 }
 
-/** Agent-config status stays primary; the V3 file adds coverage or surfaces its error. */
+export function appendKiroStatusDetail(detail: string | null, extra: string): string {
+  return detail ? `${detail}; ${extra}` : extra
+}
+
+/** Agent-config status stays primary; the V3 file adds coverage, its path, or its problem. */
 export function withKiroStandaloneHooksStatus(
   primary: AgentHookInstallStatus,
   standalone: AgentHookInstallStatus
 ): AgentHookInstallStatus {
-  if (standalone.state === 'installed' && primary.state === 'not_installed') {
-    return { ...primary, state: 'partial', managedHooksPresent: true }
-  }
-  if (standalone.state !== 'error') {
-    return primary
-  }
-  const detail = `${standalone.configPath}: ${standalone.detail}`
+  const standaloneIncomplete = standalone.state === 'partial' || standalone.state === 'error'
+  const state: AgentHookInstallState =
+    (primary.state === 'not_installed' && standalone.managedHooksPresent) ||
+    (primary.state === 'installed' && standaloneIncomplete)
+      ? 'partial'
+      : primary.state
   return {
     ...primary,
-    state: primary.state === 'installed' ? 'partial' : primary.state,
-    detail: primary.detail ? `${primary.detail}; ${detail}` : detail
+    state,
+    managedHooksPresent: primary.managedHooksPresent || standalone.managedHooksPresent,
+    ...(standalone.managedHooksPresent ? { additionalConfigPaths: [standalone.configPath] } : {}),
+    detail: standaloneIncomplete
+      ? appendKiroStatusDetail(primary.detail, `${standalone.configPath}: ${standalone.detail}`)
+      : primary.detail
   }
 }

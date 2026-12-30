@@ -75,6 +75,7 @@ export class Store {
   private readonly runtime: StoreRuntimeState
   private readonly domains: StoreDomains
   private readonly state: PersistedState
+  readonly profileBornThisLoad: boolean
 
   constructor(options: StoreOptions = {}) {
     if (options.profileStateAuthority !== undefined && options.serializedState !== undefined) {
@@ -128,13 +129,13 @@ export class Store {
         collectUnboundPaneAlias: options.collectUnboundPaneAlias
       }
     )
-    const movedReadMarks = moveChatReadMarksAtLoad(normalized.state)
-    let initialState = movedReadMarks
+    let initialState = moveChatReadMarksAtLoad(normalized.state)
     // Only a missing desktop profile document receives initial data; empty saved profiles stay empty.
     if (options.initializeHomeWorkspace && !profileDocumentExisted) {
       initialState = createInitialHomeWorkspaceState(initialState)
       this.runtime.loadNeedsSave = true
     }
+    this.profileBornThisLoad = !imported && !profileDocumentExisted
     this.state = initialState
     this.runtime.state = this.state
     this.runtime.activeViewPreference = new ActiveViewPreference(
@@ -170,7 +171,7 @@ export class Store {
         sweptRepoIds.length > 0
       ) {
         scheduleFullProfileSave(this.domains.scheduling)
-      } else if (movedReadMarks !== normalized.state) {
+      } else if (initialState !== normalized.state) {
         scheduleSave(this.domains.scheduling, ['ui'])
       }
     }
@@ -194,11 +195,10 @@ export class Store {
     return {
       json: built.payload.toString('utf8'),
       commit: () => {
-        if (committed) {
-          return
+        if (!committed) {
+          this.runtime.protectedSecrets.commitRetentionUpdates(built.protectedSecretUpdates)
+          committed = true
         }
-        this.runtime.protectedSecrets.commitRetentionUpdates(built.protectedSecretUpdates)
-        committed = true
       }
     }
   }
@@ -284,6 +284,10 @@ export class Store {
       throw new Error('SQLite profile-state quarantine is unavailable')
     }
     return authority.quarantineDatabase(quarantineRoot, reason)
+  }
+
+  isWritesFrozen(): boolean {
+    return this.runtime.quitFlushStarted || this.runtime.writesFrozen
   }
 
   freezeWrites(): void {

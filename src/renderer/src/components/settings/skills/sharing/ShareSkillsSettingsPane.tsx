@@ -8,6 +8,8 @@ import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { SettingsUsageGuide, type SettingsUsageStep } from '../../section-layout/SettingsUsageGuide'
 import { MioSignInButton, MioSignInWaitNotice } from '../../../mio-profiles/MioSignInProgress'
+import { useMioTeamFeatureBlocked } from '@/lib/mio-team-policy'
+import { MIO_CLOUD_TEAM_POLICY_FLAGS } from '../../../../../../shared/mio-profiles/mio-cloud-team-policy'
 
 export function ShareSkillsSettingsPane(): React.JSX.Element {
   const t = useTranslate()
@@ -18,7 +20,8 @@ export function ShareSkillsSettingsPane(): React.JSX.Element {
   const authStatus = useAppStore((state) => state.mioProfileAuthStatus)
   const signedIn = authStatus?.state === 'connected'
   const isWebClient = isWebClientLocation()
-  const agentSharingEnabled = settings?.agentSkillSharingEnabled === true
+  const teamBlocked = useMioTeamFeatureBlocked(MIO_CLOUD_TEAM_POLICY_FLAGS.skillSharing)
+  const agentSharingEnabled = !teamBlocked && settings?.agentSkillSharingEnabled === true
 
   useMioProfileAuthStatusRefresh()
 
@@ -72,18 +75,20 @@ export function ShareSkillsSettingsPane(): React.JSX.Element {
             'Allow agents and the Mio CLI to publish skill links'
           )}
           description={
-            isWebClient
-              ? t(
-                  'auto.components.settings.shareSkills.allowAgentPublishingWebDescription',
-                  'Desktop only. Open Settings → Share Skills on the host device to change this setting.'
-                )
-              : t(
-                  'auto.components.settings.shareSkills.allowAgentPublishingDescription',
-                  'Let commands publish explicitly named installed skills. Skill folders can contain scripts, configuration, or secrets, so this is off by default.'
-                )
+            teamBlocked
+              ? t('settings.shareSkills.teamDisabled', 'Skill sharing is turned off by your team.')
+              : isWebClient
+                ? t(
+                    'auto.components.settings.shareSkills.allowAgentPublishingWebDescription',
+                    'Desktop only. Open Settings → Share Skills on the host device to change this setting.'
+                  )
+                : t(
+                    'auto.components.settings.shareSkills.allowAgentPublishingDescription',
+                    'Let commands publish explicitly named installed skills. Skill folders can contain scripts, configuration, or secrets, so this is off by default.'
+                  )
           }
           checked={agentSharingEnabled}
-          disabled={isWebClient}
+          disabled={teamBlocked || isWebClient}
           onChange={() => void updateSettings({ agentSkillSharingEnabled: !agentSharingEnabled })}
         />
 

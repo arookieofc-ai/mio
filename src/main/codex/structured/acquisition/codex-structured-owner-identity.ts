@@ -1,5 +1,7 @@
 import type { AgentSessionJournalIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import {
+  CODEX_STRUCTURED_HANDLE_NAMESPACE,
+  isAgentSessionProviderHandleInNamespace,
   agentSessionProviderHandleKey,
   codexProviderHandle
 } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
@@ -8,6 +10,14 @@ import type { AgentSessionProcessIdentity } from '../../../../shared/agent-sessi
 import { readProcessStartTimeMs } from '../../../runtime/agent-session/ownership/agent-session-process-identity-probe'
 
 const START_TIME_READ_ATTEMPTS = 3
+
+export function codexProvenThreadId(identity: AgentSessionJournalIdentity): string | null {
+  const handle = identity.providerHandle
+  return handle &&
+    isAgentSessionProviderHandleInNamespace(handle, CODEX_STRUCTURED_HANDLE_NAMESPACE)
+    ? handle.nativeId
+    : null
+}
 
 /** Persist spawn identity before handshake so recovery can stop a child that crashes during startup. */
 export function codexSpawnedProcessIdentity(

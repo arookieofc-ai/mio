@@ -1,9 +1,11 @@
 import {
+  AgentSessionStartFailure,
   agentSessionAcquireFailure,
-  agentSessionStartFailure,
   type AgentSessionStartAnswer,
-  type AgentSessionStartFailure
+  agentSessionStartFailure
 } from '../../native-chat/agent-session-wire/startup/structured-agent-session-start-failure'
+import type { AgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { ProviderRelayNoSpawnError } from '../../provider-relay/provider-relay-no-spawn'
 import { CodexAppServerRequestError } from './codex-app-server-request-error'
 import { CodexAppServerUnsupportedError } from './codex-app-server-session'
 import { CodexAppServerExitError } from './codex-app-server-exit-error'
@@ -33,6 +35,20 @@ export function codexStartFailure(error: unknown, exited = false): AgentSessionS
 
 export function codexAcquireFailure(error: unknown): unknown {
   return agentSessionAcquireFailure(error, codexStartupAnswer)
+}
+
+/**
+ * A Codex start proven never to have created a process becomes a single-use replay verdict on
+ * the account it would have launched under. Anything else stays exactly the failure it was.
+ */
+export function codexUnsentAcquireFailure(
+  error: unknown,
+  account: AgentSessionAccountHome | undefined,
+  sessionId: string
+): unknown {
+  return account && error instanceof ProviderRelayNoSpawnError && error.chatKey === sessionId
+    ? new AgentSessionStartFailure(error, 'safe', undefined, 'codex-relay-no-spawn', account)
+    : error
 }
 
 /** Only declarations whose provider contract permits replay of a start. */

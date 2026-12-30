@@ -3,10 +3,14 @@ import {
   beginProfileShutdownCheckpoint,
   flushMiodProfileStoreForShutdown
 } from '../persistence/profile-shutdown-checkpoint'
+import { closeSettingsFile } from '../settings-file/settings-file-startup'
 
 /** Capture acquired profile resources even when activation fails before runtime construction. */
 export class BackendCoreProfileShutdown {
-  store?: Pick<Store, 'flushPendingOrThrowAsync' | 'flushFinalOrThrowAsync' | 'freezeWritesAsync'>
+  store?: Pick<
+    Store,
+    'getSettings' | 'flushPendingOrThrowAsync' | 'flushFinalOrThrowAsync' | 'freezeWritesAsync'
+  >
   paneGrids?: { flushPaneGrids(): Promise<void> | null }
   /** A restart on a daemon that can't repaint trusts a quiet agent's frame only through this. */
   paintLedger?: { saveReattachedPaintLedger(): Promise<void> }
@@ -24,10 +28,17 @@ export class BackendCoreProfileShutdown {
     // Saved while the daemon is still connected; its disconnect runs after this cleanup.
     const [, flushed] = await Promise.allSettled([
       this.paintLedger?.saveReattachedPaintLedger(),
-      this.store ? flushMiodProfileStoreForShutdown(this.store, this.paneGrids) : undefined
+      this.flushStore()
     ])
     if (flushed.status === 'rejected') {
       throw flushed.reason
+    }
+  }
+
+  private async flushStore(): Promise<void> {
+    if (this.store) {
+      await closeSettingsFile(this.store)
+      await flushMiodProfileStoreForShutdown(this.store, this.paneGrids)
     }
   }
 }

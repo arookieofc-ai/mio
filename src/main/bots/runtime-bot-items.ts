@@ -1,4 +1,5 @@
 // The runtime's items host, wired to its stores, chat records and bots.
+import { onBotItemMail } from './bot-item-comment-mail'
 import type { Bot } from '../../shared/bot-types'
 import type { BotChangeScope } from '../../shared/bots/bot-change-scope'
 import { isMioSessionId } from '../../shared/agent-session/identity/mio-session-address'
@@ -26,7 +27,7 @@ export function runtimeBotItems(runtime: {
       ? createCanonicalMioSessionResolver(records)(sessionId)
       : sessionId
   }
-  return new BotItemsHost({
+  const host = new BotItemsHost({
     workRuntime: runtime.workRuntime,
     db: runtime.db,
     bots: runtime.bots,
@@ -55,4 +56,14 @@ export function runtimeBotItems(runtime: {
     notify: runtime.notify,
     sendMail: runtime.sendMail
   })
+  const stopMailNotices = onBotItemMail(
+    () => runtime.workRuntime.getOrchestrationDb(),
+    runtime.notify
+  )
+  const disposeHost = host.dispose.bind(host)
+  host.dispose = () => {
+    stopMailNotices()
+    disposeHost()
+  }
+  return host
 }

@@ -3,13 +3,14 @@ import { verifyDebugChannel } from './openidea-debug-smoke'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { OpenIdeaDocuments } from '../../../../src/main/editor/openidea/openidea-documents'
+import type { OpenIdeaDocuments } from '../../../../src/main/editor/openidea/openidea-documents'
+import { acquireOpenIdeaProject } from '../../../../src/main/editor/openidea/openidea-project'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { WorkspaceEdit } from '../../../../src/main/editor/openidea/openidea-workspace-edit'
 import {
   configuredOpenIdeaServer,
-  startOpenIdeaServer
+  type startOpenIdeaServer
 } from '../../../../src/main/editor/openidea/openidea-server'
 
 async function verifyPythonMoveDrafts(
@@ -66,9 +67,8 @@ async function verify(): Promise<void> {
   const source = join(root, 'main.ts')
   const program = join(root, 'example.py')
   const original = 'export const example = 1\n'
-  process.env.OPENIDEA_TRUSTED_ROOT = root
   process.env.MIO_BACKGROUND_LAUNCH = '1'
-  const server = startOpenIdeaServer(binary)
+  let held: Awaited<ReturnType<typeof acquireOpenIdeaProject>> | undefined
   try {
     await Promise.all([
       writeFile(join(root, 'tsconfig.json'), '{"include":["*.ts"]}'),
@@ -76,9 +76,22 @@ async function verify(): Promise<void> {
       writeFile(join(root, 'types.ts'), 'export interface Marker { value: number }\n'),
       writeFile(program, 'value = 40\nvalue += 2\nprint(value)\n')
     ])
-    await server.initialize()
-    await server.invoke('open_project', { path: root })
-    const documents = new OpenIdeaDocuments(root)
+    const owner = { root, worktreeId: 'folder:editor', caller: 'smoke-device', inheritTrust: true }
+    held = await acquireOpenIdeaProject(binary, owner)
+    const {
+      server,
+      project: { documents }
+    } = held
+    const isolated = await acquireOpenIdeaProject(binary, { ...owner, inheritTrust: false })
+    try {
+      const status = await isolated.server.invoke<{ trusted: boolean }>('project_trust_status', {
+        path: root
+      })
+      assert.equal(status.trusted, false)
+    } finally {
+      isolated.server.close()
+      isolated.release()
+    }
     const draft = 'const label = "🍀中文";\nconst probe = { oldMember: true };\nprobe.'
     const views = await Promise.all(
       [0, 1].map(() => documents.run(server, source, { kind: 'open', text: draft }))
@@ -274,7 +287,8 @@ async function verify(): Promise<void> {
       'Verified project run ownership, idempotent launch, live output, stop and test failure navigation, split-view draft completion, cross-file definition and references, transactional rename and draft recovery, Python module move previews from unsaved imports, debug ownership, event replay, stepping and evaluation.'
     )
   } finally {
-    server.close()
+    held?.server.close()
+    held?.release()
     await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
 }

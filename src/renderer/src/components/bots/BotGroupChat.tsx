@@ -256,10 +256,11 @@ export function BotGroupChat({
     },
     [apply, jumpToLatest]
   )
-  const transport = useBotGroupComposerTransport({
+  const { transport, post, posting } = useBotGroupComposerTransport({
     roomId,
     threadId,
     group,
+    bots,
     chosen,
     onSent,
     onError: setError
@@ -355,7 +356,17 @@ export function BotGroupChat({
             </BotGroupTranscriptOwner>
           </NativeChatTranscriptViewport>
         </NativeChatMentionNamesContext.Provider>
-        {group ? <BotGroupApprovalDock group={group} sessions={sessions} /> : null}
+        {group ? (
+          <BotGroupApprovalDock
+            group={group}
+            messages={loaded}
+            sessions={sessions}
+            bots={bots.filter((bot) => bot.hostId === group.hostId)}
+            post={post}
+            isPosting={posting}
+            onError={setError}
+          />
+        ) : null}
         <NativeChatComposer
           ref={composerRef}
           terminalTabId={tabId}

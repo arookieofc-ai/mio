@@ -93,7 +93,12 @@ export async function deliverToChat(
       }
       return dispatched === 'unknown'
         ? { outcome: 'unknown', reason: 'writer_failed' }
-        : { outcome: 'accepted' }
+        : {
+            outcome: 'accepted',
+            ...(outcome.kind === 'sent' && outcome.submission?.answeredInTurn
+              ? { inTurn: true as const }
+              : {})
+          }
     }
   } catch {
     if (admitted) {
@@ -156,6 +161,7 @@ function sendConnectorTurn(
           ? {
               connectorDelivery: {
                 account: delivery.reply.account,
+                ...(delivery.reply.bindingId ? { bindingId: delivery.reply.bindingId } : {}),
                 conversation: { source: link.source, externalId: link.externalId },
                 deliveryId: delivery.deliveryId,
                 ...(carriedIds.length ? { carried: carriedIds } : {})

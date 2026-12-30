@@ -1,3 +1,5 @@
+import { isBotGroupMemberSession } from '../../../src/shared/bots/bot-group'
+import { botGroupRouteHref } from '../bots/bot-group-room-host'
 import type { AiVaultSession } from '../../../src/shared/ai-vault/contracts/ai-vault-types'
 import type { StructuredSessionOpenFailure } from '../../../src/shared/agent-session/view/open-structured-agent-session'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
@@ -37,10 +39,13 @@ export async function openMobileAgentHistoryChat(args: {
   assertCurrentOwner()
   if (result.kind === 'opened') {
     args.opened(mobileStructuredSessionHref(args.hostId, result.target))
+  } else if (result.kind === 'room') {
+    args.opened(botGroupRouteHref(args.hostId, result.groupId, undefined, result.threadId))
   } else if (
     result.kind === 'failed' &&
     result.failure.reason === 'unsupported' &&
-    result.failure.beforeEffects
+    result.failure.beforeEffects &&
+    !isBotGroupMemberSession(session.structuredSession.sessionId)
   ) {
     return false
   } else if (result.kind !== 'superseded') {

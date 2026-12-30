@@ -21,6 +21,24 @@ import type {
   ConnectorGitHubUsersResponse
 } from '../../../shared/connector-bot-github-contract'
 import type { ConnectorConnectSource } from '../../../shared/connectors/connector-cloud-contract'
+import type {
+  ConnectorLarkCheckApprovalResult,
+  ConnectorLarkManualConnectResult,
+  ConnectorLarkPeopleResult,
+  ConnectorLarkQrPollResult,
+  ConnectorLarkQrStartResult,
+  ConnectorLarkState,
+  LarkRegion
+} from '../../../shared/connector-bot-lark-contract'
+import type {
+  ConnectorTelegramCheckPrivacyResult,
+  ConnectorTelegramClaimResult,
+  ConnectorTelegramFinishConnectResult,
+  ConnectorTelegramPairingPollResult,
+  ConnectorTelegramPairingStartResult,
+  ConnectorTelegramPeopleResult,
+  ConnectorTelegramState
+} from '../../../shared/connector-bot-telegram-contract'
 import type { ConnectorConnectRedeem } from '../../../../cloud/packages/connector-contract/src/connect-messages'
 import { botHostTarget } from './bot-hosts'
 
@@ -121,5 +139,61 @@ export function connectorTripCalls(hostId: ExecutionHostId, source: ConnectorCon
       callRuntimeRpc(botHostTarget(hostId), 'bots.connect.cancel', { source }).catch(() => {}),
     redeem: (result: string) =>
       call<ConnectorConnectRedeem>(hostId, 'bots.connect.redeem', { source, result })
+  }
+}
+
+export function botLarkCalls(hostId: ExecutionHostId) {
+  return {
+    state: () => call<ConnectorLarkState>(hostId, 'bots.lark.state'),
+    startQr: (args: { botId: string; region: LarkRegion }) =>
+      call<ConnectorLarkQrStartResult>(hostId, 'bots.lark.startQr', args),
+    pollQr: (args: { sessionId: string }) =>
+      call<ConnectorLarkQrPollResult>(hostId, 'bots.lark.pollQr', args),
+    cancelQr: (args: { sessionId: string }) => call<undefined>(hostId, 'bots.lark.cancelQr', args),
+    connectManual: (args: {
+      botId: string
+      region: LarkRegion
+      appId: string
+      appSecret: string
+      replaceAppId?: string
+    }) => call<ConnectorLarkManualConnectResult>(hostId, 'bots.lark.connectManual', args),
+    completePairing: (args: { appId: string }) =>
+      call<{ paired: boolean; ownerOpenId?: string }>(hostId, 'bots.lark.completePairing', args),
+    checkApproval: (args: { appId: string }) =>
+      call<ConnectorLarkCheckApprovalResult>(hostId, 'bots.lark.checkApproval', args),
+    people: (args: { appId: string; query: string }) =>
+      call<ConnectorLarkPeopleResult>(hostId, 'bots.lark.people', args),
+    disconnect: (args: { botId: string; appId: string }) =>
+      call<undefined>(hostId, 'bots.lark.disconnect', args)
+  }
+}
+
+export function botTelegramCalls(hostId: ExecutionHostId) {
+  return {
+    state: () => call<ConnectorTelegramState>(hostId, 'bots.telegram.state'),
+    startPairing: (args: { botId: string; replaceTelegramBotId?: string }) =>
+      call<ConnectorTelegramPairingStartResult>(hostId, 'bots.telegram.startPairing', args),
+    pollPairing: (args: { pairingId: string }) =>
+      call<ConnectorTelegramPairingPollResult>(hostId, 'bots.telegram.pollPairing', args),
+    cancelPairing: (args: { pairingId: string }) =>
+      call<undefined>(hostId, 'bots.telegram.cancelPairing', args),
+    clearWebhookAndConnect: (args: { pairingId: string }) =>
+      call<ConnectorTelegramFinishConnectResult>(
+        hostId,
+        'bots.telegram.clearWebhookAndConnect',
+        args
+      ),
+    connectToken: (args: { botId: string; token: string; replaceTelegramBotId?: string }) =>
+      call<ConnectorTelegramClaimResult>(hostId, 'bots.telegram.connectToken', args),
+    claimState: (args: { telegramBotId: string }) =>
+      call<ConnectorTelegramClaimResult>(hostId, 'bots.telegram.claimState', args),
+    checkPrivacy: (args: { telegramBotId: string }) =>
+      call<ConnectorTelegramCheckPrivacyResult>(hostId, 'bots.telegram.checkPrivacy', args),
+    retry: (args: { telegramBotId: string }) =>
+      call<undefined>(hostId, 'bots.telegram.retry', args),
+    people: (args: { telegramBotId: string; query: string }) =>
+      call<ConnectorTelegramPeopleResult>(hostId, 'bots.telegram.people', args),
+    disconnect: (args: { botId: string; telegramBotId: string }) =>
+      call<undefined>(hostId, 'bots.telegram.disconnect', args)
   }
 }

@@ -15,6 +15,7 @@ import { BotItemsAllClear } from './BotItemsAllClear'
 import { BotItemsList } from './BotItemsList'
 import { BotItemsLoading } from './BotItemsLoading'
 import { BotItemsReadFailed } from './BotItemsReadFailed'
+import type { BotItemsSearchResult } from '../../../../../shared/bots/bot-items-search'
 import type { BotItemsShownList } from './use-bot-items-shown-list'
 import type { BotNeedsYouAsks } from '../BotNeedsYouSection'
 import type { BotHostReadState } from '../use-bot-host-read'
@@ -42,7 +43,8 @@ export function BotItemsSection({
   asks,
   offline,
   focusFallback,
-  scroller
+  scroller,
+  search = null
 }: {
   bot: Bot
   list: BotItemsShownList
@@ -62,12 +64,21 @@ export function BotItemsSection({
   focusFallback: React.RefObject<HTMLElement | null>
   /** The panel's scroller, for windowing long groups. */
   scroller?: React.RefObject<HTMLDivElement | null>
+  /** Active search state when filtering loaded items by title or number. */
+  search?: {
+    query: string
+    result: BotItemsSearchResult | null
+    enterTargetUid?: string | null
+    onClear: () => void
+  } | null
 }): React.JSX.Element {
   const t = useTranslate()
   const { items, shown, staleDays } = list
   // Rows wait for the seen mark as the tab opened, so none flashes as changed.
   const read = seenEventId === null ? null : list.read
-  const groups = read ? list.groups : NO_GROUPS
+  const searchResult = search?.result ?? null
+  const searching = searchResult !== null
+  const groups = read ? (searchResult?.groups ?? list.groups) : NO_GROUPS
   const filtered = isBotItemFilterOn(filter)
   const asking = asks.needs.length + asks.stoppedForSignIn.length > 0
   // Every message here speaks for items only; the asks above it stand on their own.
@@ -79,6 +90,23 @@ export function BotItemsSection({
         // Needs you shows only for counted asks; runs a sign-in stopped, alone, leave it out.
         <BotItemsLoading afterAsks={asks.needs.length > 0} />
       )
+    }
+    if (searching) {
+      return searchResult.matches.size === 0 ? (
+        <div
+          role="status"
+          className="flex flex-col items-center gap-2 px-6 py-10 text-center text-xs text-muted-foreground"
+        >
+          <span className="max-w-full break-words">
+            {t('bots.items.search.noMatches', 'No items match “{{query}}”.', {
+              query: search!.query.trim()
+            })}
+          </span>
+          <Button variant="outline" size="xs" onClick={search!.onClear}>
+            {t('bots.search.clear', 'Clear search')}
+          </Button>
+        </div>
+      ) : null
     }
     if (items.length === 0 && !filtered) {
       return asking ? (
@@ -116,6 +144,7 @@ export function BotItemsSection({
   const allClear =
     read !== null &&
     items.length > 0 &&
+    !searching &&
     !asking &&
     !filtered &&
     !bot.paused &&
@@ -140,6 +169,9 @@ export function BotItemsSection({
         offline={offline}
         focusFallback={focusFallback}
         scroller={scroller}
+        searchMatches={searchResult?.matches ?? null}
+        enterTargetUid={search?.enterTargetUid ?? null}
+        numberItems={shown}
       />
       {itemsNote()}
     </>

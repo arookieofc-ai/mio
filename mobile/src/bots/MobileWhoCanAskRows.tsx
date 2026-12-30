@@ -10,6 +10,7 @@ import {
   UserMinus,
   UserPlus,
   UserRound,
+  Users,
   X,
   type LucideIcon
 } from 'lucide-react-native'
@@ -43,27 +44,24 @@ export function whoCanAskName(member: Pick<BotMember, 'id' | 'name' | 'kind'>): 
   return member.kind === 'app' ? name.replace(/\s*\(app\)$/i, '') || name : name
 }
 
-/** A picture, else initials on the person's tint; an app or the owner, a mark on a grey disc. */
+/** A picture, else initials on the person's tint, or for an app or the owner a mark on a grey disc. */
 export function MobilePersonFace(props: {
   id: string
   name: string
   picture?: string
-  mark?: LucideIcon
+  mark?: LucideIcon | typeof RoleDot
 }) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const [failed, setFailed] = useState<string | null>(null)
-  if (props.mark) {
-    const Mark = props.mark
-    return (
-      <View style={styles.disc}>
-        <Mark size={15} color={colors.textSecondary} strokeWidth={2.2} />
-      </View>
-    )
-  }
+  const Mark = props.mark
   return (
-    <View style={styles.face}>
-      <PrCommentAvatar login={props.id} label={connectorAskerInitials(props.name)} size={FACE} />
+    <View style={Mark ? styles.disc : styles.face}>
+      {Mark ? (
+        <Mark size={15} color={colors.textSecondary} strokeWidth={2.2} />
+      ) : (
+        <PrCommentAvatar login={props.id} label={connectorAskerInitials(props.name)} size={FACE} />
+      )}
       {props.picture && failed !== props.picture ? (
         <Image
           source={{ uri: props.picture }}
@@ -76,14 +74,22 @@ export function MobilePersonFace(props: {
   )
 }
 
-/** A person's face, or an app's mark. */
+/** A Discord role, in Discord's blue: a saved role keeps no colour of its own. */
+function RoleDot({ size }: { size: number; color?: string; strokeWidth?: number }) {
+  const dot = Math.round(size * 0.6)
+  return <View style={{ width: dot, height: dot, borderRadius: dot, backgroundColor: '#5865F2' }} />
+}
+
+const MEMBER_MARKS = { app: Bot, role: RoleDot, group: Users } as const
+
+/** A person's or an app's picture, else initials or the app's mark. */
 export function MobileWhoCanAskMemberFace({ member }: { member: BotMember }) {
   return (
     <MobilePersonFace
       id={member.id}
       name={whoCanAskName(member)}
       picture={botMemberAvatarUrl(member) ?? undefined}
-      mark={member.kind === 'app' ? Bot : undefined}
+      mark={member.kind ? MEMBER_MARKS[member.kind] : undefined}
     />
   )
 }
@@ -282,7 +288,6 @@ export function MobileWhoCanAskRequestRow(props: {
           title={person}
           subtitle={accessRequestLine(request, t)}
           subtitleLines={1}
-          navigates
           busy={props.busy}
           accessibilityLabel={`${review.accessibilityLabel}, ${accessRequestLine(request, t)}`}
         />

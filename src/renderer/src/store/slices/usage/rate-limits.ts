@@ -10,13 +10,13 @@ import type { AppState } from '../../types'
 export type RateLimitSlice = {
   rateLimits: RateLimitState
   fetchRateLimits: () => Promise<void>
-  refreshRateLimits: () => Promise<void>
+  refreshRateLimits: (onFailure?: () => void) => Promise<void>
   refreshGrokRateLimits: () => Promise<void>
   refreshClaudeRateLimitsForTarget: (target: RateLimitRuntimeTarget) => Promise<void>
   refreshCodexRateLimitsForTarget: (target: RateLimitRuntimeTarget) => Promise<void>
   consumeCodexRateLimitResetCredit: () => Promise<void>
-  fetchInactiveClaudeAccountUsage: () => Promise<void>
-  fetchInactiveCodexAccountUsage: () => Promise<void>
+  fetchInactiveClaudeAccountUsage: (onFailure?: () => void) => Promise<void>
+  fetchInactiveCodexAccountUsage: (onFailure?: () => void) => Promise<void>
   setRateLimitsFromPush: (state: RateLimitState) => void
 }
 
@@ -71,12 +71,13 @@ export const createRateLimitSlice: StateCreator<AppState, [], [], RateLimitSlice
       }
     },
 
-    refreshRateLimits: async () => {
+    refreshRateLimits: async (onFailure) => {
       try {
         const state = await window.api.rateLimits.refresh()
         set({ rateLimits: state })
       } catch (error) {
         console.error('Failed to refresh rate limits:', error)
+        onFailure?.()
       }
     },
 
@@ -103,19 +104,21 @@ export const createRateLimitSlice: StateCreator<AppState, [], [], RateLimitSlice
       }
     },
 
-    fetchInactiveClaudeAccountUsage: async () => {
+    fetchInactiveClaudeAccountUsage: async (onFailure) => {
       try {
         await window.api.rateLimits.fetchInactiveClaudeAccounts()
       } catch (error) {
         console.error('Failed to fetch inactive Claude account usage:', error)
+        onFailure?.()
       }
     },
 
-    fetchInactiveCodexAccountUsage: async () => {
+    fetchInactiveCodexAccountUsage: async (onFailure) => {
       try {
         await window.api.rateLimits.fetchInactiveCodexAccounts()
       } catch (error) {
         console.error('Failed to fetch inactive Codex account usage:', error)
+        onFailure?.()
       }
     },
 

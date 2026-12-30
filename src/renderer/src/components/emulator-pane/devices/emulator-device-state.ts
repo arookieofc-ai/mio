@@ -9,19 +9,17 @@ export function markSimulatorDeviceState(
     return devices
   }
 
-  let changed = false
-  const next = devices.map((device) => {
-    if (device.udid !== target && device.name !== target) {
-      return device
-    }
-    if (device.state === state) {
-      return device
-    }
-    changed = true
-    return { ...device, state }
-  })
+  const exact = devices.find((device) => device.udid === target)
+  const named = exact ? [] : devices.filter((device) => device.name === target)
+  const selected = exact ?? (named.length === 1 ? named[0] : undefined)
+  if (!selected) {
+    return devices
+  }
 
-  return changed ? next : devices
+  if (selected.state === state) {
+    return devices
+  }
+  return devices.map((device) => (device === selected ? { ...device, state } : device))
 }
 
 export function markSimulatorDeviceBooted(

@@ -82,11 +82,24 @@ export function isTeamBrowserUseBlocked(): boolean {
   return isTeamFeatureBlocked(MIO_CLOUD_TEAM_POLICY_FLAGS.browserUse)
 }
 
+export function isTeamBrowserExtensionsBlocked(): boolean {
+  return isTeamFeatureBlocked(MIO_CLOUD_TEAM_POLICY_FLAGS.browserExtensions)
+}
+
 export function assertTeamAllowsBrowserRpc(
   method: string,
   caller: RpcCallerIdentity | undefined
 ): void {
-  if (!method.startsWith('browser.') || !isTeamBrowserUseBlocked()) {
+  if (!method.startsWith('browser.')) {
+    return
+  }
+  if (method.startsWith('browser.extension') && isTeamBrowserExtensionsBlocked()) {
+    throw new BrowserError(
+      'browser_extensions_disabled',
+      'Browser extensions are turned off by your team.'
+    )
+  }
+  if (!isTeamBrowserUseBlocked()) {
     return
   }
   if (isAgentRpcCaller(caller) || !HUMAN_VIEWER_BROWSER_RPC_METHODS.has(method)) {

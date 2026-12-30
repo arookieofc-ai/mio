@@ -6,6 +6,7 @@ import {
   toHookConfigSource
 } from '../agent-hooks/installation/configuration/crash-nul-filled-hook-config-backup'
 import type { HooksConfig } from '../agent-hooks/installation/configuration/hook-config-schema'
+import { stripByteOrderMark } from '../../shared/text/byte-order-mark'
 
 function isMissingFileError(error: unknown): boolean {
   return (
@@ -17,12 +18,16 @@ function isMissingFileError(error: unknown): boolean {
 }
 
 /** Devin documents config.json as JSONC; stock JSON.parse rejects comments. */
-export async function readDevinHooksConfig(configPath: string): Promise<HooksConfig | null> {
-  return (await readDevinHooksSource(configPath))?.config ?? null
+export async function readDevinHooksConfig(
+  configPath: string,
+  errors?: ParseError[]
+): Promise<HooksConfig | null> {
+  return (await readDevinHooksSource(configPath, errors))?.config ?? null
 }
 
 export async function readDevinHooksSource(
-  configPath: string
+  configPath: string,
+  errors?: ParseError[]
 ): Promise<{ text: string | null; config: HooksConfig } | null> {
   let text: string
   try {
@@ -33,7 +38,7 @@ export async function readDevinHooksSource(
   return (
     (await readCrashNulFilledHookConfigBackupAsync(configPath, text, (backupText) =>
       parseDevinHooksConfigText(backupText, 'Devin config.json.bak')
-    )) ?? toHookConfigSource(text, parseDevinHooksConfigText(text, 'Devin config.json'))
+    )) ?? toHookConfigSource(text, parseDevinHooksConfigText(text, 'Devin config.json', errors))
   )
 }
 
@@ -70,10 +75,11 @@ export function serializeDevinHooksConfig(
 
 export function parseDevinHooksConfigText(
   text: string,
-  diagnosticName: string
+  diagnosticName: string,
+  errors: ParseError[] = []
 ): HooksConfig | null {
-  const errors: ParseError[] = []
-  const parsed = parseJsonc(text, errors)
+  // Devin loads a config.json saved with a BOM; jsonc-parser reports it as a syntax error.
+  const parsed = parseJsonc(stripByteOrderMark(text), errors)
   if (errors.length > 0) {
     console.warn(
       `Could not parse ${diagnosticName}: ${errors.map((e) => `offset ${e.offset} length ${e.length}`).join(', ')}`

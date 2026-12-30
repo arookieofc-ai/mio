@@ -232,7 +232,7 @@ function messageEvidence(
       // Null: the host can't give it whole, so the head is all the evidence there is.
       output = whole ?? result.output
     }
-    opened.push(...pullRequestsOpenedBy(script, commandOutputText(output)))
+    opened.push(...pullRequestsOpenedBy(script, nativeChatCommandOutputText(output)))
   }
   return { opened, clipped, changeKey }
 }
@@ -281,7 +281,7 @@ export function nativeChatTurnOpenedPullRequests(
 }
 
 /** Older Codex transcripts keep a command's output as JSON (`{"output": "...", "metadata": ...}`). */
-function commandOutputText(output: string): string {
+export function nativeChatCommandOutputText(output: string): string {
   if (!output.startsWith('{')) {
     return output
   }

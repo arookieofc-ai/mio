@@ -1,12 +1,9 @@
 import { nativeChatCommandLanguage } from './native-chat-command-language'
 import { isNativeChatFileCountPath } from './native-chat-edit-patch-files'
 import { nativeChatToolCategory } from './native-chat-tool-icon'
-import {
-  nativeChatFullCommand,
-  nativeChatPlainCommandInput,
-  nativeChatToolInputText
-} from './native-chat-tool-input-text'
-import { createToolInputDisplay, summarizeToolInput } from './native-chat-tool-summary'
+import { nativeChatCommandRow } from './native-chat-command-row'
+import { nativeChatToolInputText } from './native-chat-tool-input-text'
+import { createToolInputDisplay } from './native-chat-tool-summary'
 import type { NativeChatToolCallBlock, NativeChatToolResultBlock } from '../native-chat-types'
 
 /** Shared desktop/mobile tool verbs; desktop translates the English record. */
@@ -44,6 +41,8 @@ export type NativeChatToolLineLabel = {
   target: string
   title: string
   command: boolean
+  /** `target` is the agent's description of the command, not the command. */
+  described?: boolean
   filePath: string | null
   /** The whole command a command row ran; null when its input names none. */
   fullCommand: string | null
@@ -81,6 +80,7 @@ export function nativeChatToolLineLabel(
     (call.state === 'completed' || result !== undefined)
   const failed = call.state === 'failed' || result?.isError === true
   const phase = { running, completed, failed }
+  let described = false
   let fullCommand: string | null = null
   let commandDetail: string | null = null
   let commandLanguage: string | null = null
@@ -96,15 +96,14 @@ export function nativeChatToolLineLabel(
       : null
 
   if (command) {
-    fullCommand = nativeChatFullCommand(call.input)
-    target = fullCommand === null ? target : summarizeToolInput(fullCommand)
-    title = fullCommand ?? target
-    if (fullCommand !== null) {
+    const row = nativeChatCommandRow(call.name, call.input)
+    title = row?.command ?? target
+    if (row !== null) {
       commandLanguage = nativeChatCommandLanguage(call.name, call.input)
-      const plainCommand = nativeChatPlainCommandInput(call.input)
-      if (plainCommand?.trim() === fullCommand) {
-        commandDetail = plainCommand === target ? null : plainCommand
-      }
+      fullCommand = row.command
+      target = row.text
+      described = row.described
+      commandDetail = row.detail
     }
     if (running) {
       verb = 'running'
@@ -143,5 +142,15 @@ export function nativeChatToolLineLabel(
       })
     }
   }
-  return { verb, target, title, command, filePath, fullCommand, commandDetail, commandLanguage }
+  return {
+    verb,
+    target,
+    title,
+    command,
+    described,
+    filePath,
+    fullCommand,
+    commandDetail,
+    commandLanguage
+  }
 }

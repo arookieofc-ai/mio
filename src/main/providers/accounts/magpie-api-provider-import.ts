@@ -1,5 +1,4 @@
-import { readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 import {
   OpenCodeProviderLabel,
@@ -7,7 +6,34 @@ import {
   ProviderApiKey,
   type ApiProvider
 } from '../../../shared/rpc-contract/accounts/opencode-provider-params'
-import { isRecord } from '../../../shared/validation/is-record'
+import type { ApiProtocol } from '../../../shared/rpc-contract/accounts/api-service'
+import {
+  readMagpieFile,
+  resolveMagpieConfigDir,
+  type MagpieDiscoveryOptions
+} from './magpie-config-source'
+import {
+  parseProvider,
+  parseProviderEntries,
+  type MagpieKey,
+  type ParsedMagpieProvider
+} from './magpie-provider-record'
+
+export { resolveMagpieConfigDir, type MagpieDiscoveryOptions }
+
+export type MagpieService = {
+  sourceId: string
+  label: string
+  endpoints: Partial<Record<ApiProtocol, string>>
+  apiKeys: string[]
+  keyDetails?: { label?: string; protocol?: ApiProtocol }[]
+  models: string[]
+}
+
+export type MagpieServicesReadResult = {
+  services: MagpieService[]
+  ignored: number
+}
 
 type MagpieProviderRecord = {
   id: string
@@ -32,137 +58,90 @@ export type MagpieApiProviderReadResult = {
   ignored: number
 }
 
-type MagpieDiscoveryOptions = {
-  env?: NodeJS.ProcessEnv
-  platform?: NodeJS.Platform
-  homeDir?: string
-  configDir?: string
+function keyFingerprint(key: string): string {
+  return createHash('sha256').update(key).digest('hex').slice(0, 10)
 }
 
-function readEnvValue(env: NodeJS.ProcessEnv, name: string): string | undefined {
-  const direct = env[name]
-  if (direct !== undefined) {
-    return direct
+function sourceIdFor(provider: ParsedMagpieProvider, key: MagpieKey): string {
+  if (provider.keys.length === 1) {
+    return provider.id
   }
-  const lower = name.toLowerCase()
-  return Object.entries(env).find(([key]) => key.toLowerCase() === lower)?.[1]
-}
-
-function resolveHomeDir(options: MagpieDiscoveryOptions): string {
-  const env = options.env ?? process.env
-  const platform = options.platform ?? process.platform
-  return (
-    options.homeDir ??
-    (platform === 'win32'
-      ? (readEnvValue(env, 'USERPROFILE') ?? readEnvValue(env, 'HOME'))
-      : readEnvValue(env, 'HOME')) ??
-    homedir()
-  )
-}
-
-function resolveConfiguredPath(value: string, platform: NodeJS.Platform): string {
-  return platform === 'win32' ? path.win32.resolve(value) : path.posix.resolve(value)
-}
-
-export function resolveMagpieConfigDir(options: MagpieDiscoveryOptions = {}): string {
-  const platform = options.platform ?? process.platform
-  if (options.configDir?.trim()) {
-    return resolveConfiguredPath(options.configDir.trim(), platform)
+  if (provider.primaryKey !== null) {
+    return key.key === provider.primaryKey
+      ? provider.id
+      : `${provider.id}#${keyFingerprint(key.key)}`
   }
-  const env = options.env ?? process.env
-  const configured = readEnvValue(env, 'MAGPIE_CONFIG_DIR')
-  if (configured?.trim()) {
-    return resolveConfiguredPath(configured.trim(), platform)
-  }
-  const home = resolveHomeDir(options)
-  if (platform === 'win32') {
-    return path.win32.join(home, '.config', 'magpie')
-  }
-  return path.posix.join(
-    readEnvValue(env, 'XDG_CONFIG_HOME')?.trim() || path.posix.join(home, '.config'),
-    'magpie'
-  )
+  return `${provider.id}#${keyFingerprint(key.key)}`
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return isRecord(value) ? value : null
+function labelForKey(provider: ParsedMagpieProvider, key: MagpieKey): string {
+  const hasPrimary = provider.primaryKey !== null
+  const isPrimary = hasPrimary && key.key === provider.primaryKey
+  if (provider.keys.length === 1 || isPrimary) {
+    return provider.label
+  }
+  const suffixSource =
+    key.name && !/[{}\p{Cc}]/u.test(key.name) ? key.name : keyFingerprint(key.key)
+  const suffix = suffixSource.slice(0, 48)
+  const base = provider.label.slice(0, Math.max(1, 120 - suffix.length - 3))
+  const candidate = `${base} (${suffix})`
+  const label = OpenCodeProviderLabel.safeParse(candidate)
+  return label.success ? label.data : provider.label
 }
 
-function readString(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
-}
-
-function readModels(value: unknown): string[] | null {
-  if (!Array.isArray(value)) {
-    return null
-  }
-  const models = [...new Set(value.filter((model): model is string => typeof model === 'string'))]
-    .map((model) => model.trim())
-    .filter((model) => model.length > 0)
-  return models.length > 0 ? models : null
-}
-
-function parseProvider(value: unknown): MagpieProviderRecord | null {
-  const record = asRecord(value)
-  if (!record) {
-    return null
-  }
-  const id = readString(record.id)
-  const key = readString(record.key)
-  const models = readModels(record.models)
-  if (!id || !key || !models) {
-    return null
-  }
-  return {
-    id,
-    name: readString(record.name) ?? id,
-    key,
-    responses: readString(record.responses),
-    anthropic: readString(record.anthropic),
-    baseAPI: readString(record.baseAPI),
-    models
-  }
-}
-
-function candidateFor(
-  record: MagpieProviderRecord,
+function candidatesForProvider(
+  parsed: ParsedMagpieProvider,
   provider: ApiProvider
-): MagpieApiProviderCandidate | null {
-  const baseUrl = provider === 'claude' ? record.anthropic : record.responses
-  if (!baseUrl || (provider === 'codex' && record.baseAPI !== 'responses' && !record.responses)) {
-    return null
+): MagpieApiProviderCandidate[] {
+  const protocol: ApiProtocol = provider === 'claude' ? 'anthropic' : 'responses'
+  const baseUrl = parsed.endpoints[protocol]
+  if (!baseUrl || parsed.models.length === 0) {
+    return []
   }
-  const key = ProviderApiKey.safeParse(record.key)
-  const settings = OpenCodeProviderSettings.safeParse({ baseUrl, models: record.models })
-  const label = OpenCodeProviderLabel.safeParse(record.name || record.id)
-  if (!key.success || !settings.success || !label.success) {
-    return null
+  const settings = OpenCodeProviderSettings.safeParse({
+    baseUrl,
+    models: parsed.models
+  })
+  if (!settings.success) {
+    return []
   }
-  return {
-    ...record,
-    sourceId: record.id,
-    provider,
-    label: label.data,
-    baseUrl: settings.data.baseUrl,
-    models: settings.data.models,
-    apiKey: key.data
+  const candidates: MagpieApiProviderCandidate[] = []
+  for (const key of parsed.keys) {
+    if (key.protocol && key.protocol !== protocol) {
+      continue
+    }
+    const parsedKey = ProviderApiKey.safeParse(key.key)
+    if (!parsedKey.success) {
+      continue
+    }
+    const label = OpenCodeProviderLabel.safeParse(labelForKey(parsed, key))
+    if (!label.success) {
+      continue
+    }
+    candidates.push({
+      id: parsed.id,
+      name: parsed.name,
+      key: parsedKey.data,
+      responses: parsed.responses,
+      anthropic: parsed.anthropic,
+      baseAPI: parsed.baseAPI,
+      models: settings.data.models,
+      sourceId: sourceIdFor(parsed, key),
+      provider,
+      label: label.data,
+      baseUrl: settings.data.baseUrl,
+      apiKey: parsedKey.data
+    })
   }
+  return candidates
 }
 
 export function parseMagpieApiProviders(
   contents: string,
   provider: ApiProvider
 ): MagpieApiProviderReadResult {
-  let parsed: unknown
-  try {
-    const sanitized = contents.charCodeAt(0) === 0xfeff ? contents.slice(1) : contents
-    parsed = JSON.parse(sanitized)
-  } catch {
-    return { candidates: [], ignored: 1 }
-  }
-  const records = asRecord(parsed)
-  const values = records?.providers
-  if (!Array.isArray(values)) {
+  const values = parseProviderEntries(contents)
+  if (!values) {
     return { candidates: [], ignored: 1 }
   }
   const candidates: MagpieApiProviderCandidate[] = []
@@ -170,32 +149,71 @@ export function parseMagpieApiProviders(
   const seen = new Set<string>()
   for (const value of values) {
     const record = parseProvider(value)
-    const candidate = record ? candidateFor(record, provider) : null
-    if (!candidate || seen.has(candidate.sourceId)) {
+    if (!record || seen.has(record.id)) {
       ignored += 1
       continue
     }
-    seen.add(candidate.sourceId)
-    candidates.push(candidate)
+    seen.add(record.id)
+    const providerCandidates = candidatesForProvider(record, provider)
+    if (providerCandidates.length === 0) {
+      ignored += 1
+      continue
+    }
+    candidates.push(...providerCandidates)
   }
   return { candidates, ignored }
+}
+
+export function parseMagpieServices(contents: string): MagpieServicesReadResult {
+  const values = parseProviderEntries(contents)
+  if (!values) {
+    return { services: [], ignored: 1 }
+  }
+  const services: MagpieService[] = []
+  let ignored = 0
+  const seen = new Set<string>()
+  for (const value of values) {
+    const record = parseProvider(value)
+    if (!record || seen.has(record.id)) {
+      ignored += 1
+      continue
+    }
+    seen.add(record.id)
+    services.push({
+      sourceId: record.id,
+      label: record.label,
+      endpoints: { ...record.endpoints },
+      apiKeys: record.keys.map((key) => key.key),
+      ...(record.keys.some((key) => key.name || key.protocol) && {
+        keyDetails: record.keys.map(({ name, protocol }) => ({
+          label: name ?? undefined,
+          protocol
+        }))
+      }),
+      models: [...record.models]
+    })
+  }
+  return { services, ignored }
+}
+
+async function readMagpieProvidersFile(options: MagpieDiscoveryOptions): Promise<string | null> {
+  return readMagpieFile(path.join(resolveMagpieConfigDir(options), 'providers.json'))
+}
+
+export async function readMagpieServices(
+  options: MagpieDiscoveryOptions = {}
+): Promise<MagpieServicesReadResult> {
+  const contents = await readMagpieProvidersFile(options)
+  return contents === null ? { services: [], ignored: 0 } : parseMagpieServices(contents)
 }
 
 export async function readMagpieApiProviders(
   provider: ApiProvider,
   options: MagpieDiscoveryOptions = {}
 ): Promise<MagpieApiProviderReadResult> {
-  try {
-    const contents = await readFile(
-      path.join(resolveMagpieConfigDir(options), 'providers.json'),
-      'utf8'
-    )
-    return parseMagpieApiProviders(contents, provider)
-  } catch (error: unknown) {
-    const code = isRecord(error) && error.code
-    if (code === 'ENOENT') {
-      return { candidates: [], ignored: 0 }
-    }
-    throw new Error('Could not read Magpie providers.')
+  const contents = await readMagpieProvidersFile(options)
+  if (contents === null) {
+    return { candidates: [], ignored: 0 }
   }
+  return parseMagpieApiProviders(contents, provider)
 }

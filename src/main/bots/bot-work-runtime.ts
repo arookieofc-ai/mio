@@ -1,3 +1,4 @@
+import { botSessionCliCommand } from './bot-session-cli-command'
 // The work record as this runtime reads it: links from the conversation store, workers from
 // orchestration, workspaces from the runtime's worktrees.
 import { access } from 'node:fs/promises'
@@ -185,6 +186,7 @@ export function runtimeBotWork(
 ): BotWorkRecord {
   const stores = new Map<string, BotWorkRemote>()
   return new BotWorkRecord({
+    sessionCliCommand: botSessionCliCommand,
     // Per profile: a profile switch reads that profile's record.
     store: () => {
       const path = botWorkStoreFile(getProfileUserDataPath())

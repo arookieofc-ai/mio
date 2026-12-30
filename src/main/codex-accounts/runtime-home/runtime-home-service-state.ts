@@ -43,12 +43,12 @@ export abstract class CodexRuntimeHomeState {
   abstract beginHostSystemDefaultSessionMigrationLaunch(
     codexHomePath: string | null,
     options?: { reattached?: boolean; launchEnv?: NodeJS.ProcessEnv }
-  ): boolean | null
+  ): Promise<boolean | null>
   abstract isHostSystemDefaultSessionMigrationEligible(): boolean
   abstract prepareHostSystemDefaultSessionMigrationPass(
     fullScanRequired?: boolean,
     newFullScanRequest?: boolean
-  ): boolean
+  ): Promise<boolean>
   abstract finishHostSystemDefaultSessionMigrationPass(): void
 
   protected abstract getSelfContainedManagedHostAccount(): CodexManagedAccount | null
@@ -62,6 +62,11 @@ export abstract class CodexRuntimeHomeState {
   protected abstract resolveSelfContainedManagedHome(
     account: CodexManagedAccount
   ): CodexSelfContainedManagedHomeResolution
+  protected resolveSelfContainedManagedHomeAsync(
+    account: CodexManagedAccount
+  ): Promise<CodexSelfContainedManagedHomeResolution> {
+    return Promise.resolve(this.resolveSelfContainedManagedHome(account))
+  }
   protected abstract getTrustedSelfContainedManagedHomePath(
     account: CodexManagedAccount
   ): string | null
@@ -71,7 +76,7 @@ export abstract class CodexRuntimeHomeState {
   ): void
   protected abstract invalidateBackfillAfterManagedSystemDefaultLaunch(
     launchEnv?: NodeJS.ProcessEnv
-  ): boolean | null
+  ): Promise<boolean | null>
   protected abstract prepareWslAccountHistory(
     target: CodexAccountSelectionTarget,
     runtimeHomePath: string | null

@@ -1,6 +1,16 @@
 import { z } from 'zod'
+import {
+  managedDataAccountProviders,
+  nativeCliAccountProviders
+} from '../../agent-accounts/managed-account-types'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
-import { ApiProvider, OpenCodeProviderSaveParams } from './opencode-provider-params'
+import {
+  ApiProvider,
+  OpenCodeProviderSaveParams,
+  ProviderModelRequest
+} from './opencode-provider-params'
+import { ApiServiceAction } from './api-service'
+import { MagpieSelection } from './magpie-account-import'
 
 export {
   ApiProvider,
@@ -13,11 +23,13 @@ export {
 
 export const ManagedDataAccountProviderParams = lazyZodSchema(() =>
   z.object({
-    provider: z.enum(['opencode', 'devin'])
+    provider: z.enum(managedDataAccountProviders)
   })
 )
 export const AddDataAccountParams = lazyZodSchema(() =>
-  ManagedDataAccountProviderParams.extend({
+  z.strictObject({
+    provider: z.enum(['opencode', 'devin', 'gemini']),
+    accountId: z.uuid().optional(),
     sourceDataHome: z.string().min(1),
     label: z.string().trim().min(1).max(120)
   })
@@ -57,6 +69,15 @@ const ConcreteAccountTarget = lazyZodSchema(() =>
 
 export const CodexResetTarget = ConcreteAccountTarget
 
+export const ApiServiceParams = lazyZodSchema(() =>
+  z.strictObject({ target: ConcreteAccountTarget, request: ApiServiceAction })
+)
+export type ApiServiceParams = z.infer<typeof ApiServiceParams>
+
+export const ApiProviderModelsParams = lazyZodSchema(() =>
+  z.strictObject({ target: ConcreteAccountTarget, request: ProviderModelRequest })
+)
+
 export const ApiProviderSaveParams = lazyZodSchema(() =>
   z
     .strictObject({
@@ -74,6 +95,7 @@ export type ApiProviderSaveParams = z.infer<typeof ApiProviderSaveParams>
 export const MagpieApiProviderImportParams = lazyZodSchema(() =>
   z.strictObject({
     provider: ApiProvider,
+    selection: MagpieSelection.optional(),
     target: ConcreteAccountTarget.optional()
   })
 )
@@ -87,9 +109,25 @@ export const MagpieCodexAccountImportParams = lazyZodSchema(() =>
 export type MagpieCodexAccountImportParams = z.infer<typeof MagpieCodexAccountImportParams>
 
 export const MagpieAccountImportParams = lazyZodSchema(() =>
-  z.strictObject({ target: ConcreteAccountTarget })
+  z.strictObject({
+    target: ConcreteAccountTarget,
+    review: z
+      .strictObject({
+        category: z.enum(['login', 'api']),
+        selection: MagpieSelection
+      })
+      .optional()
+  })
 )
 export type MagpieAccountImportParams = z.infer<typeof MagpieAccountImportParams>
+
+export const NativeCliSignInParams = lazyZodSchema(() =>
+  z.strictObject({
+    provider: z.enum(nativeCliAccountProviders),
+    accountId: z.uuid().optional(),
+    target: WslAccountTarget.optional()
+  })
+)
 
 export const WslDataAccountParams = lazyZodSchema(() =>
   z.strictObject({
@@ -100,7 +138,12 @@ export const WslDataAccountParams = lazyZodSchema(() =>
         background: z.boolean().optional()
       }),
       SelectDataAccountParams.extend({ action: z.literal('select') }),
-      RemoveDataAccountParams.extend({ action: z.literal('remove') })
+      RemoveDataAccountParams.extend({ action: z.literal('remove') }),
+      z.strictObject({ action: z.literal('getOpenCodeProvider'), accountId: z.uuid() }),
+      z.strictObject({
+        action: z.literal('saveOpenCodeProvider'),
+        settings: OpenCodeProviderSaveParams
+      })
     ])
   })
 )

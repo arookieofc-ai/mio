@@ -1,4 +1,9 @@
 import { toast } from 'sonner'
+import {
+  moveNativeChatPaneDraft,
+  paneTabHost
+} from '@/components/native-chat/drafts/native-chat-pane-draft-moves'
+import { adoptMovedPane, holdPaneTabMove, reportUnconfirmedPaneMove } from './pending-pane-tab-move'
 import type { AppState } from '@/store/types'
 import { translate } from '@/i18n/i18n'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
@@ -31,6 +36,7 @@ export type TerminalPaneTabDetachStore = Pick<
   | 'setTabLayout'
   | 'syncPaneDetachPtyOwnership'
   | 'tabsByWorktree'
+  | 'unifiedTabsByWorktree'
   | 'terminalLayoutsByTabId'
 >
 
@@ -107,29 +113,38 @@ type DetachTerminalPaneToTabArgs = {
   worktreeId: string
 }
 
-// Leaves whose move main is committing; a repeat drop meanwhile is a no-op.
-const leavesMovingToNewTab = new Set<string>()
-
 /** Main commits leaf/binding/pane records before target tab creation so reattach cannot race another owner (STA-9259). After commitment the window only rolls forward. */
 export async function detachTerminalPaneToTab(
   args: DetachTerminalPaneToTabArgs
 ): Promise<DetachedTerminalPaneTab | null> {
   const leafId = args.manager?.getLeafId(args.sourcePaneId)
-  if (!leafId || leavesMovingToNewTab.has(leafId)) {
+  if (!leafId) {
     return null
   }
-  leavesMovingToNewTab.add(leafId)
+  const release = holdPaneTabMove(
+    args.getStore(),
+    args.worktreeId,
+    args.sourceTabId,
+    leafId,
+    args.livePtyId
+  )
+  if (!release) {
+    return null
+  }
+  let result: DetachedTerminalPaneTab | null | 'unconfirmed' = 'unconfirmed'
   try {
-    return await moveLeafToNewTab(args, leafId)
+    result = await moveLeafToNewTab(args, leafId)
+    return result === 'unconfirmed' ? null : result
   } finally {
-    leavesMovingToNewTab.delete(leafId)
+    // A failed request leaves the pane in place; only a known frame wait stays pending.
+    release(result === 'unconfirmed' ? result : result ? undefined : 'refused')
   }
 }
 
 async function moveLeafToNewTab(
   args: DetachTerminalPaneToTabArgs,
   leafId: string
-): Promise<DetachedTerminalPaneTab | null> {
+): Promise<DetachedTerminalPaneTab | null | 'unconfirmed'> {
   const initialStore = args.getStore()
   const targetGroupExists =
     initialStore.groupsByWorktree[args.worktreeId]?.some(
@@ -194,12 +209,23 @@ async function moveLeafToNewTab(
     console.warn('[terminal-pane-detach] main did not answer the move', error)
     return null
   })
-  if (answer?.status === 'moved') {
+  if (!answer) {
+    const tab = await adoptMovedPane(request, args.getStore().setActiveTab)
+    if (tab === 'unconfirmed') {
+      if (!args.targetTabId) {
+        reportUnconfirmedPaneMove()
+      }
+      return 'unconfirmed'
+    }
+    // The frame owns both trees now. Detaching again could close the tab that received the pane.
+    return { tab, leafId, ptyId: request.ptyId }
+  }
+  if (answer.status === 'moved') {
     const moved =
       MIO_LAYOUT_OWNER_IS_MAIN && answer.tabId ? { ...request, targetTabId: answer.tabId } : request
     return applyMove(args, moved, true, answer.ptyId)
   }
-  if (answer?.status === 'not_held') {
+  if (answer.status === 'not_held') {
     return applyMove(args, request, false, request.ptyId)
   }
   // Failed persistence rolls main back; unknown outcomes fault persistence and reload converges on main’s committed side.
@@ -292,6 +318,10 @@ function applyMove(
     sourceTabId,
     targetTabId: tab.id
   })
+  const targetHost = paneTabHost(args.getStore(), worktreeId, tab.id)
+  if (targetHost) {
+    moveNativeChatPaneDraft({ ...request, targetTabId: tab.id, ptyId }, targetHost)
+  }
   if (!split) {
     // The new tab reattaches the PTY, so the source tab's close must not kill it.
     afterCreateStore.closeTab(sourceTabId, {

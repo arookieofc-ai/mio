@@ -48,6 +48,7 @@ export function applySessionLoopOperation(args: {
         result: { ok: true, loops: cloneLoops(existing) }
       }
 
+    case 'edit':
     case 'create': {
       const prompt = operation.prompt.trim()
       if (!prompt) {
@@ -56,6 +57,29 @@ export function applySessionLoopOperation(args: {
           nextLoops: [...existing],
           nextSeq: seq,
           result: { ok: false, error: 'Prompt cannot be empty.', loops: cloneLoops(existing) }
+        }
+      }
+      if (operation.action === 'edit') {
+        const target = existing.find((loop) => loop.id === operation.loopId)
+        if (!target) {
+          return {
+            changed: false,
+            nextLoops: [...existing],
+            nextSeq: seq,
+            result: {
+              ok: false,
+              error: `No loop found with id "${operation.loopId}".`,
+              loops: cloneLoops(existing)
+            }
+          }
+        }
+        const edited = { ...target, prompt }
+        const nextLoops = existing.map((loop) => (loop === target ? edited : loop))
+        return {
+          changed: prompt !== target.prompt,
+          nextLoops,
+          nextSeq: seq,
+          result: { ok: true, loops: cloneLoops(nextLoops), affected: [{ ...edited }] }
         }
       }
       if (
@@ -94,7 +118,7 @@ export function applySessionLoopOperation(args: {
         status: 'active',
         createdAt: now,
         expiresAt: now + AGENT_SESSION_LOOP_EXPIRY_MS,
-        nextRunAt: now + operation.intervalMs,
+        nextRunAt: now,
         lastTriggeredAt: null,
         runCount: 0,
         pendingWhileBusy: false

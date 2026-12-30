@@ -18,8 +18,12 @@ export function getDaemonRuntimeDir(): string {
   return dir
 }
 
+export function daemonHistoryPath(): string {
+  return join(getAppEnvironment().getPath('userData'), 'terminal-history')
+}
+
 export function getDaemonHistoryDir(): string {
-  const dir = join(getAppEnvironment().getPath('userData'), 'terminal-history')
+  const dir = daemonHistoryPath()
   ensurePrivateDir(dir)
   // Schedule one deferred permission sweep per host, including WSL and SSH servers.
   void scheduleTerminalHistoryPermissionRepair(dir)

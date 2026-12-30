@@ -154,6 +154,7 @@ async function loadDiff(
   let originalIsBinary = false
   let modifiedIsBinary = false
   let modifiedDeleted = false
+  let modifiedIsSymlink = false
   let readFailed = false
   let tooLarge = false
   const conversion = blobConversion(
@@ -209,6 +210,7 @@ async function loadDiff(
       originalIsBinary = leftBlob.isBinary
       modifiedContent = workingTreeBlob.content
       modifiedIsBinary = workingTreeBlob.isBinary
+      modifiedIsSymlink = workingTreeBlob.isSymlink === true
       modifiedDeleted = !workingTreeBlob.exists
       readFailed = leftBlob.failed === true || workingTreeBlob.failed === true
       tooLarge = leftBlob.tooLarge === true || workingTreeBlob.tooLarge === true
@@ -230,6 +232,9 @@ async function loadDiff(
   // Mark proven deletions so previewers can distinguish them from failed empty reads.
   if (result.kind === 'binary' && modifiedDeleted) {
     return { result: { ...result, modifiedDeleted: true }, reusable }
+  }
+  if (result.kind === 'text' && modifiedIsSymlink) {
+    result.modifiedIsSymlink = true
   }
   return { result, reusable }
 }

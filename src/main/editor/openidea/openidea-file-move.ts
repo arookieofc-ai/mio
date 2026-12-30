@@ -8,11 +8,11 @@ import type {
 } from '../../../shared/rpc-contract/editor/openidea-file-move'
 import { normalizeRuntimeRelativePath } from '../../runtime/files/paths/runtime-relative-paths'
 import { acquireOpenIdeaProject } from './openidea-project'
+import { openIdeaProjectKey, type OpenIdeaProjectOwner } from './openidea-project-owner'
 import { OpenIdeaWorkspaceEdit, type WorkspaceEdit } from './openidea-workspace-edit'
 import { openIdeaErrorDetails, type startOpenIdeaServer } from './openidea-server'
 
 type Host = ReturnType<typeof startOpenIdeaServer>
-type Owner = { root: string; worktreeId: string; caller: string }
 type FileMoveRecord = {
   owner: string
   from: string
@@ -65,7 +65,7 @@ function discard(id: string) {
 
 async function preview(
   binary: string,
-  owner: Owner,
+  owner: OpenIdeaProjectOwner,
   key: string,
   op: Extract<FileMoveOperation, { kind: 'preview' }>
 ): Promise<FileMoveResult> {
@@ -92,7 +92,7 @@ async function preview(
     throw new Error('The destination already exists.')
   }
   const drafts = new Set(await Promise.all(op.drafts.map((path) => realpath(absolute(path)))))
-  const held = await acquireOpenIdeaProject(binary, root, owner.caller)
+  const held = await acquireOpenIdeaProject(binary, owner)
   try {
     const moves = [{ from, to }]
     const result = await held.server.invoke<{ edit: WorkspaceEdit; errors: string[] }>(
@@ -112,7 +112,10 @@ async function preview(
       paths.push(resolve(entry.path))
     }
     // The editor owns dirty drafts. A separate document session commits only on-disk changes.
-    const disk = await acquireOpenIdeaProject(binary, root, JSON.stringify(['file-move-disk', key]))
+    const disk = await acquireOpenIdeaProject(binary, {
+      ...owner,
+      caller: JSON.stringify(['file-move-disk', key])
+    })
     let retained = false
     try {
       const resource = await disk.server.invoke<WorkspaceEdit>('prepare_workspace_edit', {
@@ -216,10 +219,10 @@ async function transition(record: FileMoveRecord, root: string, revision: number
 
 export function runFileMove(
   binary: string,
-  owner: Owner,
+  owner: OpenIdeaProjectOwner,
   operation: FileMoveOperation
 ): Promise<FileMoveResult> {
-  const key = JSON.stringify([owner.caller, owner.root, owner.worktreeId])
+  const key = openIdeaProjectKey(owner)
   return runKeyedSerializedOperation(queue, key, async () => {
     if (operation.kind === 'preview') {
       return preview(binary, owner, key, operation)

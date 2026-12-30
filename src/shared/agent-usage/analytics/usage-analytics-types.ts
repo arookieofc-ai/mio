@@ -6,6 +6,24 @@ export type AgentUsageTokenTotals = {
   totalTokens: number
 }
 
+export type UsageDailyModel = {
+  model: string | null
+  tokens: number
+  estimatedCostUsd: number | null
+  hasInferredPricing?: boolean
+}
+
+export type UsageDailyMetrics = {
+  day: string
+  /** Older hosts only report token counts per day. */
+  activityCount?: number
+  estimatedCostUsd?: number | null
+  hasUnpricedModels?: boolean
+  /** Each session counts once, on its last active day, matching the report date filter. */
+  sessions?: number
+  models?: UsageDailyModel[]
+}
+
 export type AgentUsageSummary<DataPresenceKey extends string> = AgentUsageTokenTotals & {
   scope: 'mio' | 'all'
   range: '7d' | '30d' | '90d' | 'all'

@@ -102,39 +102,54 @@ export const MobileBotGroupReader = memo(function Reader({
   return null
 })
 
-export function MobileBotGroupTurn({
-  turn,
-  session,
-  fontScale,
-  onStop,
-  onReply,
-  client,
-  hostKey,
-  folderId
-}: {
+type MobileBotGroupTurnProps = {
   turn: BotGroupTurn
   client: RpcClient
   hostKey?: string
   folderId?: string
   session?: MobileBotGroupSession
   fontScale: number
-  onStop: () => void
-  onReply: () => void
-}) {
-  const styles = useThemedStyles(groupStylesSheet)
-  const messageStyles = useThemedStyles(stylesSheet)
-  const colors = useMobileColors()
-  const t = useMobileTranslation()
-  const [expanded, setExpanded] = useState(false)
+  onStop: (botId: string) => void
+  onReply: (botId: string) => void
+}
+
+export const MobileBotGroupTurn = memo(function MobileBotGroupTurn({
+  turn,
+  session,
+  ...props
+}: MobileBotGroupTurnProps) {
   const items = useMemo(
     () =>
       turn.frozenItems ??
       (session ? session.groupTurnItems(turn.operationId, turn.workerDispatchIds) : []),
     [turn.frozenItems, session?.groupTurnItems, turn.operationId, turn.workerDispatchIds]
   )
+  const queued = session?.queued.holds(turn.operationId)
+  return <MobileBotGroupTurnBody {...props} turn={turn} items={items} queued={queued} />
+})
+
+// The journal index keeps an unchanged turn's rows stable while its session streams other replies.
+const MobileBotGroupTurnBody = memo(function MobileBotGroupTurnBody({
+  turn,
+  items,
+  queued,
+  fontScale,
+  onStop,
+  onReply,
+  client,
+  hostKey,
+  folderId
+}: Omit<MobileBotGroupTurnProps, 'session'> & {
+  items: NonNullable<BotGroupTurn['frozenItems']>
+  queued: boolean | undefined
+}) {
+  const styles = useThemedStyles(groupStylesSheet)
+  const messageStyles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
+  const t = useMobileTranslation()
+  const [expanded, setExpanded] = useState(false)
   const lifecycle = items.find((item) => item.body.kind === 'turn')?.body
   const clock = lifecycle?.kind === 'turn' ? lifecycle : null
-  const queued = session?.queued.holds(turn.operationId)
   const working = clock?.state === 'running' && !turn.revoked
   const source = useMemo(() => ({ client, sessionId: turn.sessionId }), [client, turn.sessionId])
   const rawMessages = useMemo(
@@ -235,7 +250,7 @@ export function MobileBotGroupTurn({
                         value0: turn.botName
                       })}
                       hitSlop={10}
-                      onPress={onStop}
+                      onPress={() => onStop(turn.botId)}
                       style={({ pressed }) => [styles.metaButton, pressed && styles.metaPressed]}
                     >
                       <Square
@@ -290,7 +305,7 @@ export function MobileBotGroupTurn({
                       value0: turn.botName
                     })}
                     hitSlop={10}
-                    onPress={onReply}
+                    onPress={() => onReply(turn.botId)}
                     style={({ pressed }) => [styles.metaButton, pressed && styles.metaPressed]}
                   >
                     <Reply size={14} color={colors.textMuted} />
@@ -303,4 +318,4 @@ export function MobileBotGroupTurn({
       </MobileNativeChatVisualContext.Provider>
     </MobileNativeChatRowOverlaysHost>
   )
-}
+})

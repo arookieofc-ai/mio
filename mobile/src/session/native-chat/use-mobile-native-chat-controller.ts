@@ -17,6 +17,7 @@ import { useMobileNativeChatActiveResolution } from './conversation/use-mobile-n
 import { useMobileNativeChatPromptController } from './input/prompts/use-mobile-native-chat-prompt-controller'
 import { mobileNativeChatScopeKey } from './conversation/mobile-native-chat-scope-key'
 import { useMobileNativeChatCiResultLines } from './preferences/use-mobile-native-chat-ci-result-lines'
+import { useMobileNativeChatTurnDiffSetting } from './preferences/use-mobile-native-chat-turn-diff-setting'
 import { useMobileNativeChatSendEpochPlacement } from './transcript/sending/use-mobile-native-chat-send-epoch-placement'
 
 export function useMobileNativeChatController(args: {
@@ -89,6 +90,7 @@ export function useMobileNativeChatController(args: {
   // CI result lines come only from structured sessions' journals, so a terminal chat reads nothing.
   const readsCiLines = showNativeChat && activeChatStructured
   const showsCiResultLines = useMobileNativeChatCiResultLines(args.pairedHostClient, readsCiLines)
+  const showsTurnDiffs = useMobileNativeChatTurnDiffSetting(args, showNativeChat)
   const {
     draftKey: chatDraftKey,
     setComposerText: setChatComposerText,
@@ -253,6 +255,7 @@ export function useMobileNativeChatController(args: {
         ? structuredNativeChat.visualSource
         : null,
     nativeChatShowsCiResultLines: showsCiResultLines,
+    nativeChatShowsTurnDiffs: showsTurnDiffs,
     nativeChatTurnActive: activeChatStructured
       ? structuredNativeChat.isWorking
       : terminalTurn.turnActive,
@@ -278,6 +281,7 @@ export function useMobileNativeChatController(args: {
     nativeChatThreadGoal: activeChatStructured ? structuredNativeChat.threadGoal : null,
     nativeChatMcpPanel: activeChatStructured ? structuredNativeChat.mcpPanel : null,
     nativeChatAccountUsage: activeChatStructured ? structuredNativeChat.accountUsage : null,
+    nativeChatAccountPicker: activeChatStructured ? structuredNativeChat.accountPicker : null,
     nativeChatRewind: activeChatStructured ? structuredNativeChat.rewind : undefined,
     ...workspaceCatalog,
     handleNativeChatSend: activeChatStructured ? structuredSend.send : handleNativeChatSend,

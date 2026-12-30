@@ -26,6 +26,22 @@ export class PrimaryStateWriteOperations {
     this[primaryStateWriteOperationsContext] = { runtime, serialization }
   }
 
+  verifyPersistedRevision(): Promise<void> {
+    const { runtime } = this[primaryStateWriteOperationsContext]
+    return enqueuePrimaryStateOperation(this, async () => {
+      const authority = runtime.profileStateAuthority
+      if (
+        runtime.writesFrozen ||
+        runtime.quitFlushStarted ||
+        runtime.profileMaintenancePending ||
+        !authority?.assertCurrentRevision
+      ) {
+        throw new Error('Profile revision unavailable')
+      }
+      await authority.assertCurrentRevision()
+    })
+  }
+
   flushOrThrow(): void {
     const context = this[primaryStateWriteOperationsContext]
     const { runtime } = context
@@ -87,14 +103,16 @@ export class PrimaryStateWriteOperations {
           throw new Error('Profile mutation changed while preparing its durable snapshot')
         }
       } catch (error) {
-        if (profileStateWriterFailureOutcome(error) !== 'indeterminate') {
-          if (mutation.rollback) {
-            try {
-              this.runAdmittedMutationCallback('rollback', mutation.rollback)
-            } catch (rollbackError) {
-              await stopAfterFailedPrimaryStateMutation(runtime, rollbackError)
-              throw rollbackError
-            }
+        if (
+          (mutation.rollbackOnIndeterminate ||
+            profileStateWriterFailureOutcome(error) !== 'indeterminate') &&
+          mutation.rollback
+        ) {
+          try {
+            this.runAdmittedMutationCallback('rollback', mutation.rollback)
+          } catch (rollbackError) {
+            await stopAfterFailedPrimaryStateMutation(runtime, rollbackError)
+            throw rollbackError
           }
         }
         throw error

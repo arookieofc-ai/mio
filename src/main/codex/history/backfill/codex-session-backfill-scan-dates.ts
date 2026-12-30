@@ -1,4 +1,8 @@
-import type { CodexSessionBackfillDate } from './codex-session-backfill-types'
+import type { CodexSessionBackfillBaseline } from './codex-session-backfill-marker'
+import type {
+  CodexSessionBackfillDate,
+  CodexSessionBackfillOptions
+} from './codex-session-backfill-types'
 
 export function isCodexSessionBackfillDate(value: unknown): value is CodexSessionBackfillDate {
   if (!Array.isArray(value) || value.length !== 3) {
@@ -37,6 +41,14 @@ export function mergeCodexSessionBackfillDates(
   return [...merged.values()].sort(compareCodexSessionBackfillDates)
 }
 
+export function subtractCodexSessionBackfillDates(
+  dates: readonly CodexSessionBackfillDate[],
+  removed: readonly CodexSessionBackfillDate[]
+): CodexSessionBackfillDate[] {
+  const removedKeys = new Set(removed.map(toCodexSessionBackfillDateKey))
+  return dates.filter((date) => !removedKeys.has(toCodexSessionBackfillDateKey(date)))
+}
+
 export function parseCodexSessionBackfillDates(value: unknown): CodexSessionBackfillDate[] {
   return Array.isArray(value)
     ? mergeCodexSessionBackfillDates(value.filter(isCodexSessionBackfillDate))
@@ -53,4 +65,47 @@ function formatUtcCalendarDate(date: Date): CodexSessionBackfillDate {
     String(date.getUTCMonth() + 1).padStart(2, '0'),
     String(date.getUTCDate()).padStart(2, '0')
   ]
+}
+
+// Launches and recovery share one bounded traversal; only initial baseline certification walks history.
+export function resolveCodexSessionBackfillScanPlan(
+  baseline: CodexSessionBackfillBaseline | null,
+  options: CodexSessionBackfillOptions
+): CodexSessionBackfillOptions | null {
+  if (!baseline) {
+    return {
+      boundedScan: options.ignoreCompletionMarker === true || options.boundedScan === true,
+      scanFrom: options.scanFrom
+    }
+  }
+  if (
+    !options.ignoreCompletionMarker &&
+    !baseline.needsScan &&
+    !options.fullScanRequired &&
+    baseline.hasBaseline
+  ) {
+    return null
+  }
+  const requestedFrom = mergeCodexSessionBackfillDates(
+    baseline.pendingScanDates,
+    baseline.scanFrom ? [baseline.scanFrom] : [],
+    options.scanFrom ? [options.scanFrom] : []
+  )[0]
+  // A cursor without a saved floor belongs to a full-history traversal.
+  const scanFrom = baseline.scanCursor
+    ? baseline.scanCursorFrom && requestedFrom
+      ? mergeCodexSessionBackfillDates([baseline.scanCursorFrom, requestedFrom])[0]
+      : undefined
+    : requestedFrom
+  return {
+    boundedScan: true,
+    scanFrom:
+      options.fullScanRequired ||
+      !baseline.hasBaseline ||
+      !baseline.scanFrom ||
+      baseline.compressedRolloutWalkOwed
+        ? undefined
+        : scanFrom,
+    scanCursor: baseline.scanCursor
+  }
 }

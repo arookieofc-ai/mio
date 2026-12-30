@@ -1,5 +1,10 @@
 import type { OpenCodeProviderSave } from '../../../shared/rpc-contract/accounts/opencode-provider-params'
-import { managedApiProvider } from '../../providers/accounts/managed-api-provider'
+import {
+  managedApiProvider,
+  apiAccountUpdater,
+  newApiAccountMetadata,
+  type ApiProviderSource
+} from '../../providers/accounts/managed-api-provider'
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -26,10 +31,12 @@ import {
   getCodexSelectionTargetForAccount,
   getSelectedCodexAccountIdForTarget,
   normalizeCodexRuntimeSelection,
+  restoreCodexHostPickAfterReauthentication,
   setSelectedCodexAccountIdForTarget
 } from './runtime-selection'
 import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-system-default-usage'
 import { startCodexAccountQuotaRefresh } from './codex-account-quota-refresh'
+import { replaceCodexAuth } from '../../codex/structured/launch/codex-auth-epoch'
 
 type CodexAccountRegistrationDependencies = {
   store: Store
@@ -46,26 +53,25 @@ type CodexAccountRegistrationDependencies = {
   login: (managedHomePath: string) => Promise<void>
 }
 
-const REAUTH_STAGING_DIR_NAME = '.mio-reauth-login'
+const REAUTH_STAGING_DIR_NAME = '.orca-reauth-login'
 
 export class CodexAccountRegistration {
   constructor(private readonly dependencies: CodexAccountRegistrationDependencies) {}
 
   async saveApiProvider(
     input: OpenCodeProviderSave,
-    target?: CodexAccountAddTarget
+    target?: CodexAccountAddTarget,
+    importSource?: ApiProviderSource
   ): Promise<CodexRateLimitAccountsState> {
     const { store, managedHomes, selection } = this.dependencies
     if ('accountId' in input) {
+      const account = selection.requireAccount(input.accountId)
+      const update = apiAccountUpdater(account, importSource)
       await managedApiProvider('codex', selection.apiHome(input.accountId), input.accountId).save(
         input
       )
       selection.saveSettings({
-        codexManagedAccounts: store
-          .getSettings()
-          .codexManagedAccounts.map((account) =>
-            account.id === input.accountId ? { ...account, updatedAt: Date.now() } : account
-          )
+        codexManagedAccounts: store.getSettings().codexManagedAccounts.map(update)
       })
       return selection.snapshot()
     }
@@ -76,20 +82,22 @@ export class CodexAccountRegistration {
     const home = await managedHomes.create(id, target ?? { runtime: 'host' })
     try {
       await managedApiProvider('codex', home.managedHomePath, id).save(input)
-      const now = Date.now()
-      return await this.publishAccount({
+      const account: CodexManagedAccount = {
         ...home,
         id,
-        email: input.label,
-        apiAccount: true,
-        createdAt: now,
-        updatedAt: now,
-        lastAuthenticatedAt: now
+        ...newApiAccountMetadata(input.label, importSource)
+      }
+      if (!importSource && !input.preserveSelection) {
+        return await this.publishAccount(account)
+      }
+      selection.saveSettings({
+        codexManagedAccounts: [...store.getSettings().codexManagedAccounts, account]
       })
     } catch (error) {
       await managedHomes.removeUnlessUnproven(error, home.managedHomePath, id)
       throw error
     }
+    return selection.snapshot()
   }
 
   async add(
@@ -130,10 +138,8 @@ export class CodexAccountRegistration {
     const managedHomePath =
       await this.dependencies.managedHomePaths.ensureForReauthentication(account)
     const accountTarget = getCodexSelectionTargetForAccount(account)
-    const selectedAccountId = getSelectedCodexAccountIdForTarget(
-      this.dependencies.store.getSettings(),
-      accountTarget
-    )
+    const initialSettings = this.dependencies.store.getSettings()
+    const selectedAccountId = getSelectedCodexAccountIdForTarget(initialSettings, accountTarget)
     // Capture activation intent before login; background polling can clear selection while OAuth is open.
     const activateAfterLogin =
       options?.activateIfSelectionWasEmpty === true && selectedAccountId === null
@@ -165,9 +171,10 @@ export class CodexAccountRegistration {
         : entry
     )
     const activeSelection = setSelectedCodexAccountIdForTarget(
-      normalizeCodexRuntimeSelection(settings),
+      restoreCodexHostPickAfterReauthentication(settings, initialSettings, activateAfterLogin),
       activateAfterLogin ? accountId : selectedAccountId,
-      accountTarget
+      accountTarget,
+      activateAfterLogin ? 'person' : undefined
     )
 
     // Restore this runtime's selection while retaining current validation of other runtimes.
@@ -208,10 +215,12 @@ export class CodexAccountRegistration {
     }
     try {
       await login(stagingHomePath)
-      await this.dependencies.managedHomes.importAuthFromHome(
-        stagingHomePath,
-        managedHomePath,
-        accountId
+      await replaceCodexAuth(managedHomePath, () =>
+        this.dependencies.managedHomes.importAuthFromHome(
+          stagingHomePath,
+          managedHomePath,
+          accountId
+        )
       )
     } finally {
       try {
@@ -272,7 +281,8 @@ export class CodexAccountRegistration {
       activeCodexManagedAccountIdsByRuntime: setSelectedCodexAccountIdForTarget(
         selection,
         account.id,
-        targetSelection
+        targetSelection,
+        'person'
       )
     })
     try {

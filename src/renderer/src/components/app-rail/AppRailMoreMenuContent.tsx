@@ -22,8 +22,6 @@ export type AppRailMoreDestination = {
   label: string
   icon: React.ReactNode
   current: boolean
-  /** The page moves focus itself when it opens (Automations' title), so the menu must not refocus its trigger. */
-  ownsFocusOnOpen?: boolean
   onSelect: () => void
 }
 
@@ -37,9 +35,6 @@ export function AppRailMoreMenuContent({
   triggerRef: React.RefObject<HTMLButtonElement | null>
 }): React.JSX.Element {
   const popupSide = React.useContext(AppRailPopupSide)
-  // Why: Radix refocuses the trigger in a timeout after closing, which would land after (or before, on a cold page
-  // load) the page's own focus; yielding makes the page's focus win every time.
-  const yieldCloseFocusRef = useRef(false)
   const customizeLabel = useAppRailCustomizeLabel()
   const customizeTriggerRef = useRef<HTMLDivElement>(null)
   const [customizeOpen, setCustomizeOpen] = useState(false)
@@ -52,22 +47,12 @@ export function AppRailMoreMenuContent({
       align="start"
       sideOffset={8}
       className="w-52"
-      onCloseAutoFocus={(event) => {
-        if (yieldCloseFocusRef.current) {
-          yieldCloseFocusRef.current = false
-          event.preventDefault()
-        } else {
-          refocusTriggerIfFocusLost(triggerRef.current)
-        }
-      }}
+      onCloseAutoFocus={() => refocusTriggerIfFocusLost(triggerRef.current)}
     >
       {destinations.map((destination) => (
         <DropdownMenuItem
           key={destination.id}
-          onSelect={() => {
-            yieldCloseFocusRef.current = destination.ownsFocusOnOpen === true
-            destination.onSelect()
-          }}
+          onSelect={destination.onSelect}
           aria-current={destination.current ? 'page' : undefined}
         >
           {destination.icon}

@@ -31,6 +31,14 @@ import type { RateLimitState } from '../../../shared/agent-usage/rate-limits/rat
 import type { NetworkProxySettings } from '../../../shared/network/network-proxy'
 
 export class RateLimitService extends RateLimitServiceAccountRefresh {
+  geminiAccountChanged(): void {
+    this.geminiFetchGeneration++
+    this.updateState({ ...this.state, gemini: null })
+    if (this.geminiCliOAuthEnabledResolver?.()) {
+      void this.fetchAll({ force: true }).catch(() => {})
+    }
+  }
+
   setCodexHomePathResolver(resolver: CodexHomePathResolver): void {
     this.codexHomePathResolver = resolver
   }

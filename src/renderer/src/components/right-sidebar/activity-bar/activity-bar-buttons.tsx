@@ -111,7 +111,7 @@ export function TopActivityOverflowMenu({
     checksStatus &&
     checksStatus !== 'neutral' &&
     checksStatus !== 'success' &&
-    items.some((item) => item.id === 'checks')
+    items.some((item) => item.id === 'source-control' || item.id === 'checks')
       ? checksStatus
       : null
   const hiddenItemStatus = items.some((item) => item.statusIndicator === 'failure')

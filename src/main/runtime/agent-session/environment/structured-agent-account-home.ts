@@ -1,4 +1,5 @@
 import type { AgentSessionAccountKind } from '../../../../shared/agent-session/failures/agent-session-availability'
+import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
@@ -10,6 +11,7 @@ import {
 } from '../../../codex/configuration/homes/codex-home-paths'
 import { resolveAbsoluteDirOverride } from '../../../../shared/file-access/absolute-dir-override'
 import { readEnvironmentVariable } from '../../../../shared/shell/launch/environment-overlay'
+import type { NamedAccountAttempt } from '../launch/structured-agent-account-route'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -20,6 +22,8 @@ export type StructuredClaudeAccountHomeDeps = {
   wslDistro: string | null
   /** `identity` names the selected account before its folder exists; the default checks availability. */
   purpose?: 'identity'
+  /** A named account resolves its own home rather than the current selection's. */
+  account?: NamedAccountAttempt
   getClaudeConfigDirectory: (
     target: { runtime: 'host' } | { runtime: 'wsl'; wslDistro: string }
   ) => string | null | undefined
@@ -30,12 +34,34 @@ export async function resolveStructuredClaudeAccountHomePath(
 ): Promise<string> {
   // Why only an account: System default keeps the launch-env and configured homes below.
   const router = deps.wslDistro ? undefined : getClaudeProfileRouter()
+  if (deps.account !== undefined) {
+    if (deps.account.accountId === null) {
+      // The system account is what an unprofiled launch reads; the routed selection does not answer it.
+      return claudeSystemAccountHome(deps)
+    }
+    if (!router) {
+      throw agentSessionRefusalError('structured_agent_session_unsupported', {
+        reason: 'hostUnsupported'
+      })
+    }
+    try {
+      return router.accountHome(deps.account.accountId)
+    } catch {
+      throw agentSessionRefusalError('structured_agent_session_unsupported', {
+        reason: 'hostUnsupported'
+      })
+    }
+  }
   const accountHome = router
     ? await claudeRoutedHomeAsync(router, deps.purpose === 'identity' ? 'identity' : 'checked')
     : null
   if (accountHome) {
     return accountHome
   }
+  return claudeSystemAccountHome(deps)
+}
+
+function claudeSystemAccountHome(deps: StructuredClaudeAccountHomeDeps): string {
   return (
     deps.launchEnv.CLAUDE_CONFIG_DIR?.trim() ||
     deps

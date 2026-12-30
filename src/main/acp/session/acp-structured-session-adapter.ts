@@ -26,6 +26,7 @@ import {
 } from './acp-structured-session-adapter-deps'
 import { readAcpLiveOptions } from '../options/acp-live-options'
 import {
+  acpLivePermissionRequiresRestart,
   acpPermissionWritesSettled,
   acpRunningPermission,
   applyAcpLivePermissionMode
@@ -209,7 +210,7 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
   > = (sessionId, mode) => {
     const session = this.children.sessions.get(sessionId)
     return childState.isAcpReadySession(session)
-      ? acpRunningPermission(session) !== mode
+      ? acpLivePermissionRequiresRestart(session, mode)
       : undefined
   }
 

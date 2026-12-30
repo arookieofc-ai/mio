@@ -3,13 +3,21 @@ import {
   shouldUseCachedRequestConnection
 } from './runtime-environment-usage-response'
 import { getRuntimeEnvironmentStatus } from '../status/runtime-environment-status-probe'
-import { getPreferredPairedRuntimeConnection } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import {
+  getPreferredPairedRuntimeConnection,
+  isReversePeerRuntimeEnvironment
+} from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { RemoteRuntimeClientError } from '../../../../shared/remote-runtime/remote-runtime-client-error'
+import { reversePeerConnectionRegistry } from '../../../runtime/rpc/full-duplex/reverse-peer-registry'
+import {
+  isRuntimeEnvironmentManuallyDisconnected,
+  runtimeEnvironmentManualDisconnectReason
+} from '../connectivity/runtime-environment-manual-disconnect'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
 import { resolveEnvironment } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
 import { prepareFencedRuntimeRequest } from './runtime-environment-request-preparation'
 import {
   requireWslHostWithoutStart,
-  wakeIdleStoppedWslHost,
   type ManagedRuntimeCallPreparation
 } from '../managed-miod/runtime-environment-managed-tunnel'
 import type * as Rpc from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
@@ -21,6 +29,7 @@ import {
   sendRemoteRuntimeRequestAbortable
 } from './runtime-environment-abortable-requests'
 import { runtimeEnvironmentRevisionFailure } from './runtime-environment-revision-guard'
+import { resolveRequestedWslHost } from './runtime-environment-requested-wsl-host'
 import {
   executeSupportRoutedCall,
   shouldRouteCallBySupport
@@ -51,6 +60,7 @@ export async function callRuntimeEnvironment(
     background?: boolean
     /** The user asked for it: it may wake a WSL host Mio stopped idle (#46567). */
     wake?: boolean
+    personAsked?: boolean
   }
 ): Promise<Rpc.RuntimeRpcResponse<unknown>> {
   if (method === 'status.get') {
@@ -61,20 +71,24 @@ export async function callRuntimeEnvironment(
       await requireWslHostWithoutStart(userDataPath, selector, preparation)
       statusOptions = rest
     }
-    const environment = await resolveEnvironment(userDataPath, selector)
-    if (options?.wake) {
-      await wakeIdleStoppedWslHost(environment.id)
-    }
-    const failure = runtimeEnvironmentRevisionFailure(
-      environment,
-      expectedEnvironmentPairingRevision,
-      method
+    const { failure, environment } = await resolveRequestedWslHost(
+      userDataPath,
+      selector,
+      method,
+      {
+        expectedEnvironmentPairingRevision,
+        expectedEnvironmentRuntimeId: options?.expectedEnvironmentRuntimeId,
+        wake: options?.preparation?.wslStart !== 'never' && options?.wake,
+        personAsked: options?.personAsked,
+        background: options?.background
+      },
+      options?.signal
     )
     return (
       failure ??
       getRuntimeEnvironmentStatus(
         userDataPath,
-        selector,
+        environment.id,
         timeoutMs,
         statusOptions,
         expectedEnvironmentPairingRevision === undefined
@@ -82,6 +96,42 @@ export async function callRuntimeEnvironment(
     )
   }
   const environment = await resolveEnvironment(userDataPath, selector)
+  if (isReversePeerRuntimeEnvironment(environment)) {
+    const failure = runtimeEnvironmentRevisionFailure(
+      environment,
+      expectedEnvironmentPairingRevision,
+      method,
+      options?.expectedEnvironmentRuntimeId
+    )
+    if (failure) {
+      return failure
+    }
+    if (isRuntimeEnvironmentManuallyDisconnected(environment.id)) {
+      return {
+        id: method,
+        ok: false,
+        error: {
+          code: 'runtime_manually_disconnected',
+          message: runtimeEnvironmentManualDisconnectReason(environment.id)
+        }
+      }
+    }
+    const session = reversePeerConnectionRegistry.getByEnvironmentId(environment.id)
+    if (!session) {
+      throw new RemoteRuntimeClientError(
+        'remote_runtime_unavailable',
+        'Waiting for peer computer to connect.'
+      )
+    }
+    const response = await session.request<unknown>(
+      method,
+      params,
+      timeoutMs ?? DEFAULT_REMOTE_RUNTIME_TIMEOUT_MS,
+      options?.signal
+    )
+    markEnvironmentUsedFromResponse(userDataPath, environment.id, response)
+    return response
+  }
   // Connect failures reject; retain the dispatched endpoint for hints because queued re-pairing can change it.
   let endpoint = getPreferredPairedRuntimeConnection(environment).endpoint
   try {
@@ -94,8 +144,13 @@ export async function callRuntimeEnvironment(
             userDataPath,
             environment.id,
             method,
-            options?.background || options?.wake
-              ? { ...options.preparation, background: options.background, wake: options.wake }
+            options?.background || options?.wake || options?.personAsked
+              ? {
+                  ...options.preparation,
+                  background: options.background,
+                  wake: options.wake,
+                  personAsked: options.personAsked
+                }
               : options?.preparation,
             {
               pairingRevision: expectedEnvironmentPairingRevision,

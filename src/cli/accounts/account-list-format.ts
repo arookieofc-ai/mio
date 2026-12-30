@@ -1,15 +1,49 @@
 import type { AntigravityAccountState } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
-import type {
-  ClaudeMismatchedFolderLogin,
-  ManagedDataAccountsState
+import {
+  isApiProfile,
+  isProviderApiAccount,
+  managedDataAccountProviders,
+  type ClaudeManagedAccountSummary,
+  type ClaudeRateLimitAccountsState,
+  type CodexRateLimitAccountsState,
+  type ManagedDataAccountProvider,
+  type ManagedDataRoster,
+  type ClaudeMismatchedFolderLogin,
+  type ManagedDataAccountsState
 } from '../../shared/agent-accounts/managed-account-types'
 import { getManagedAccountInlineLabel } from '../../shared/agent-accounts/managed-account-display-names'
+
+import { TUI_AGENT_DISPLAY_NAMES } from '../../shared/agent-launch/catalog/tui-agent-display-names'
+
+export type AccountsListSnapshot = ManagedDataRoster & {
+  claude: ClaudeRateLimitAccountsState
+  codex: CodexRateLimitAccountsState
+  antigravity?: AntigravityAccountState
+}
+
+export function dataAccountLabel(provider: ManagedDataAccountProvider): string {
+  return provider === 'gemini' ? 'Gemini CLI' : TUI_AGENT_DISPLAY_NAMES[provider]
+}
+
+export function formatAccountList(snapshot: AccountsListSnapshot): string {
+  return [
+    formatAccountsBlock('Claude', snapshot.claude),
+    formatAccountsBlock('Codex', snapshot.codex),
+    ...managedDataAccountProviders.flatMap((provider) => {
+      const state = snapshot[provider]
+      return state ? [formatDataAccounts(dataAccountLabel(provider), state)] : []
+    }),
+    ...(snapshot.antigravity ? [formatAntigravityAccounts(snapshot.antigravity)] : [])
+  ].join('\n\n')
+}
 
 type AccountsBlock = {
   accounts: readonly {
     id: string
     email: string
     displayName?: string
+    apiAccount?: true
+    authMethod?: ClaudeManagedAccountSummary['authMethod']
     needsSignIn?: true
     mismatchedLogin?: ClaudeMismatchedFolderLogin
   }[]
@@ -25,12 +59,13 @@ export function formatDataAccounts(label: string, state: ManagedDataAccountsStat
   if (state.accounts.length === 0) {
     return `No managed ${label} accounts.\n${system}`
   }
-  return `Managed ${label} accounts (${state.accounts.length}):\n${system}\n${state.accounts
-    .map(
-      (account) =>
-        `  ${account.id}  ${account.label}${account.id === state.activeAccountId ? ' (active)' : ''}`
-    )
-    .join('\n')}`
+  const lines = state.accounts.map((account) => {
+    const api = isApiProfile(account) ? ' (API)' : ''
+    const active = account.id === state.activeAccountId ? ' (active)' : ''
+    const signInHint = account.needsSignIn ? ' (sign in again)' : ''
+    return `  ${account.id}  ${account.label}${api}${active}${signInHint}`
+  })
+  return `Managed ${label} accounts (${state.accounts.length}):\n${system}\n${lines.join('\n')}`
 }
 
 export function formatAccountsBlock(label: string, block: AccountsBlock): string {
@@ -46,6 +81,7 @@ export function formatAccountsBlock(label: string, block: AccountsBlock): string
   ])
   // Why the id: `mio account select --account` needs it when one email signs into several orgs.
   const lines = block.accounts.map((account) => {
+    const api = isProviderApiAccount(account) ? ' (API)' : ''
     const mismatched = account.mismatchedLogin
       ? formatMismatchedLogin(account.mismatchedLogin)
       : null
@@ -54,7 +90,7 @@ export function formatAccountsBlock(label: string, block: AccountsBlock): string
       : account.needsSignIn
         ? ' (sign in again in Mio Settings > AI Provider Accounts)'
         : ''
-    return `  ${account.id}  ${getManagedAccountInlineLabel(account)}${
+    return `  ${account.id}  ${getManagedAccountInlineLabel(account)}${api}${
       activeAccountIds.has(account.id) ? ' (active)' : ''
     }${signInHint}`
   })

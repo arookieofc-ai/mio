@@ -39,10 +39,18 @@ export function hasUnsentJournalConnectorReply(
   )
 }
 
-// Every column a row reads but prose, which a page reads bounded.
+// Every column a row reads but prose, which a page reads bounded. binding_id joins only once an
+// upgraded writer added it: a database an older build wrote has no such column, and its rows
+// carry no binding, so they are never stale.
 const OWED_COLUMNS = `account,delivery_id,source,external_id,session_id,epoch,message_id,queued,
   outcome,answer_delivery_id,turn_item_id,failure_json,links_json,took_ms,turn_started_at,filled_at,cut_turn_id,
   cut_kind,claim_message_id,tools_ran,empty_retried`
+const owedColumnsOf = (db: Database.Database): string =>
+  db
+    .prepare(`SELECT 1 FROM pragma_table_info('journal_connector_replies') WHERE name='binding_id'`)
+    .get() === undefined
+    ? OWED_COLUMNS
+    : `${OWED_COLUMNS},binding_id`
 
 /** One page of an account's filled, unsent rows after a delivery id, in key order: what the outbox
  *  sends. Paged so a backlog never outgrows one reader reply. A prose over the cap (kept whole by
@@ -55,7 +63,7 @@ export function readOwedJournalConnectorReplies(
   limit: number
 ): JournalConnectorReplyRow[] {
   return db
-    .prepare(`SELECT ${OWED_COLUMNS},
+    .prepare(`SELECT ${owedColumnsOf(db)},
       CASE WHEN octet_length(prose)>? THEN substr(prose,1,?) ELSE prose END AS prose
       FROM journal_connector_replies
       WHERE account=? AND (? IS NULL OR delivery_id>?) AND outcome IS NOT NULL AND sent_at IS NULL
@@ -71,6 +79,13 @@ export function readOwedJournalConnectorReplies(
     .map(replyRowOf)
 }
 
+/** Drops every open and filled row for a disconnected account so reconnecting never replays old answers. */
+export function discardJournalConnectorReplies(db: Database.Database, account: string): number {
+  return Number(
+    db.prepare('DELETE FROM journal_connector_replies WHERE account=?').run(account).changes
+  )
+}
+
 function replyRowOf(row: Record<string, unknown>): JournalConnectorReplyRow {
   const outcome = JOURNAL_CONNECTOR_REPLY_OUTCOMES.find((known) => known === row.outcome)
   return {
@@ -81,6 +96,7 @@ function replyRowOf(row: Record<string, unknown>): JournalConnectorReplyRow {
     epoch: String(row.epoch),
     messageId: String(row.message_id),
     queued: Number(row.queued) === 1,
+    ...(typeof row.binding_id === 'string' && row.binding_id ? { bindingId: row.binding_id } : {}),
     ...(row.cut_turn_id === null || row.cut_turn_id === undefined
       ? {}
       : {

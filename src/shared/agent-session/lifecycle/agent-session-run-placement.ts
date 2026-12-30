@@ -27,6 +27,8 @@ export type AgentSessionRunPlacement =
       daemon: AgentSessionRunDaemon
       /** The run's agent process, kept here because owner release clears the lease's copy. */
       agent: AgentSessionProcessIdentity
+      /** The run's agent root was observed to exit; its being gone settles only its own claim. */
+      rootExited?: true
     }
 
 /** What a launch knows before the process commit adds the fence and the agent's identity. */
@@ -85,7 +87,8 @@ export function agentSessionRunPlacement(record: {
           : {}),
         relayId: placement.relayId,
         daemon: placement.daemon,
-        agent: placement.agent
+        agent: placement.agent,
+        ...(placement.rootExited === true ? { rootExited: true as const } : {})
       }
     : null
 }

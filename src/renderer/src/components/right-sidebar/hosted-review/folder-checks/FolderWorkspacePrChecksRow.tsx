@@ -21,7 +21,10 @@ type FolderWorkspacePrChecksRowProps = {
   row: ParentPrChecksRow
   expanded: boolean
   onToggle: () => void
-  onLoadCheckDetails: (check: PRCheckDetail) => Promise<PRCheckRunDetails | null>
+  onLoadCheckDetails: (
+    check: PRCheckDetail,
+    wakeWslDistro: boolean
+  ) => Promise<PRCheckRunDetails | null>
 }
 
 export function FolderWorkspacePrChecksRow({

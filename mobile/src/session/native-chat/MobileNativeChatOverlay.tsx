@@ -305,6 +305,7 @@ function MobileNativeChatOverlayContent({
                       workingStartedAt={controller.nativeChatWorkingStartedAt}
                       settledTurns={controller.nativeChatSettledTurns}
                       turnJournal={controller.nativeChatTurnJournal}
+                      showsTurnDiffs={controller.nativeChatShowsTurnDiffs}
                       transcriptLoading={session.transcriptLoading}
                       receipts={controller.nativeChatReceipts}
                       actionablePromptIds={controller.nativeChatActionablePromptIds}
@@ -314,6 +315,7 @@ function MobileNativeChatOverlayContent({
                       askPending={controller.nativeChatAskPending}
                       askSendSource={controller.nativeChatAskSendSource}
                       askKey={controller.nativeChatAskKey}
+                      askStartedAt={controller.nativeChatAskStartedAt}
                       promptKey={controller.nativeChatPromptKey}
                       onDismissAsk={controller.dismissNativeChatAsk}
                       onAnswerAsk={controller.handleNativeChatAnswerAsk}

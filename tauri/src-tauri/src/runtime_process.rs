@@ -1,4 +1,4 @@
-use crate::crash_reports::RuntimeUncapturedExit;
+use crate::crash_reports::{self, RuntimeUncapturedExit};
 use crate::runtime_pairing_pipe::{PairingPipe, PendingPairingRequest};
 use crate::runtime_readiness::drain_readiness;
 use serde::Serialize;
@@ -220,6 +220,11 @@ impl MiodRuntime {
                             let _ = app.emit_to("main", "mio:desktop-owner-notice", notice);
                         }
                     },
+                    &|event, payload| {
+                        if let Some(app) = &app {
+                            let _ = app.emit_to("main", event, payload);
+                        }
+                    },
                 );
             });
             reader_pipe.close();
@@ -366,7 +371,14 @@ fn launch_runtime(resource_root: Option<&Path>) -> Result<Child, String> {
         }
     }
     let stderr_target = profile.join("miod-supervisor-stderr.log").into_os_string();
-    let _ = std::fs::create_dir_all(&profile);
+    // Only the process that created the profile can discount its own launcher logs.
+    command.env_remove("MIO_TAURI_CREATED_PROFILE");
+    if let Some(parent) = profile.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::create_dir(&profile).is_ok() {
+        command.env("MIO_TAURI_CREATED_PROFILE", "1");
+    }
     match std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -524,10 +536,11 @@ pub async fn mio_mobile_pairing(
                     .is_ok(),
         ));
     }
-    let timeout = Duration::from_secs(if action == Some("firewall-repair") {
-        310
-    } else {
-        30
+    let timeout = Duration::from_secs(match action {
+        Some("firewall-repair") => 310,
+        Some("auth-connect") => 360,
+        Some("auth-refresh" | "auth-sign-out") => 120,
+        _ => 30,
     });
     let runtime = Arc::clone(runtime.inner());
     let pending =
@@ -538,7 +551,11 @@ pub async fn mio_mobile_pairing(
 }
 
 #[tauri::command]
-pub fn mio_runtime_status(runtime: State<'_, Arc<MiodRuntime>>) -> Result<RuntimeStatus, String> {
+pub fn mio_runtime_status(
+    app: tauri::AppHandle,
+    runtime: State<'_, Arc<MiodRuntime>>,
+    crash_reports: State<'_, crate::crash_reports::CrashReportState>,
+) -> Result<RuntimeStatus, String> {
     let runtime = Arc::clone(runtime.inner());
     let status = {
         let Ok(mut slot) = runtime.slot.try_lock() else {
@@ -561,6 +578,11 @@ pub fn mio_runtime_status(runtime: State<'_, Arc<MiodRuntime>>) -> Result<Runtim
             error: slot.error.clone(),
         }
     };
+    if let Some(exit) = runtime.take_uncaptured_exit() {
+        if let Err(error) = crash_reports::record_runtime_exit(&app, &crash_reports, exit) {
+            eprintln!("mio runtime crash report unavailable: {error}");
+        }
+    }
     Ok(status)
 }
 

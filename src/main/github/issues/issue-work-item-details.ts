@@ -31,7 +31,7 @@ import { noteRepositoryRateLimitSpend, repositoryRateLimitGuard } from '../api/r
 
 export type CollapsedIssueDetails = Pick<
   GitHubWorkItemDetails,
-  'body' | 'bodyImageUrls' | 'comments'
+  'body' | 'bodyImageUrls' | 'comments' | 'bodyUnavailable' | 'commentsLoaded'
 > &
   Required<Pick<GitHubWorkItemDetails, 'assignees' | 'participants' | 'timelineItems'>> & {
     item?: MainWorkItem
@@ -174,9 +174,7 @@ export async function getIssueBodyAndComments(
   connectionId?: string | null,
   localGitOptions: LocalGitExecOptions = {},
   fresh = false
-): Promise<
-  Pick<CollapsedIssueDetails, 'body' | 'bodyImageUrls' | 'comments' | 'assignees' | 'timelineItems'>
-> {
+): Promise<Omit<CollapsedIssueDetails, 'item' | 'participants' | 'assigneeUsers'>> {
   const ghOptions = {
     ...ghRepoExecOptions(githubRepoContext(repoPath, connectionId, localGitOptions)),
     ...githubHostExecOptions(repository)
@@ -187,7 +185,7 @@ export async function getIssueBodyAndComments(
         if (fresh) {
           throw new Error('GitHub details unavailable')
         }
-        return { body: '', comments: [], assignees: [], timelineItems: [] }
+        return { body: '', bodyUnavailable: true, comments: [], assignees: [], timelineItems: [] }
       }
       noteRepositoryRateLimitSpend(repository, 'core', 3, ghOptions)
       const [issueResult, commentsResult, timelineItems, viewerLogin] = await Promise.all([
@@ -199,7 +197,12 @@ export async function getIssueBodyAndComments(
             `repos/${repository.owner}/${repository.repo}/issues/${issueNumber}`
           ],
           ghOptions
-        ),
+        ).catch((error) => {
+          if (fresh) {
+            throw error
+          }
+          return null
+        }),
         ghExecFileAsync(
           [
             'api',
@@ -217,7 +220,7 @@ export async function getIssueBodyAndComments(
         body?: string | null
         body_html?: unknown
         assignees?: { login: string }[]
-      } = JSON.parse(issueResult.stdout)
+      } = issueResult ? JSON.parse(issueResult.stdout) : {}
       type RESTComment = {
         id: number
         user: { login: string; avatar_url: string; type?: string } | null
@@ -244,18 +247,18 @@ export async function getIssueBodyAndComments(
           ...viewerAuthorship(comment.user?.login, viewerLogin)
         }))
       )
-      const details = {
+      return {
         body: issue.body ?? '',
+        ...('body' in issue ? {} : { bodyUnavailable: true, commentsLoaded: true }),
         bodyImageUrls: await githubBodyImageUrls(issue.body, issue.body_html),
         comments,
         assignees: (issue.assignees ?? []).map((assignee) => assignee.login),
         timelineItems
       }
-      return details
     }
     if (connectionId) {
       // A connection-backed lookup must not use ambient local GH_REPO/GH_HOST.
-      return { body: '', comments: [], assignees: [], timelineItems: [] }
+      return { body: '', bodyUnavailable: true, comments: [], assignees: [], timelineItems: [] }
     }
     const { stdout } = await ghExecFileAsync(
       ['issue', 'view', String(issueNumber), '--json', 'body,comments,assignees'],
@@ -291,6 +294,6 @@ export async function getIssueBodyAndComments(
     if (fresh) {
       throw error
     }
-    return { body: '', comments: [], assignees: [], timelineItems: [] }
+    return { body: '', bodyUnavailable: true, comments: [], assignees: [], timelineItems: [] }
   }
 }

@@ -1,4 +1,9 @@
 import {
+  posixDevcontainerSetup,
+  windowsDevcontainerSetup,
+  type DevcontainerSetup
+} from './devcontainer-setup'
+import {
   isShebangLine,
   parseSetupScriptShebang,
   stripLeadingShebangLine
@@ -6,6 +11,7 @@ import {
 import { normalizeCrlfLineEndings } from '../../shared/text/text-lines'
 
 // Reject POSIX scripts before cmd can leave setup half-applied.
+const NONZERO_ERRORLEVEL_CHECK = 'if errorlevel 1 exit /b'
 const WINDOWS_RUNNER_SHEBANG_REFUSAL = [
   'echo Mio setup: this script starts with a "#!" interpreter line, so it needs a POSIX shell. 1>&2',
   'echo Mio setup: this worktree runs setup through cmd.exe, which cannot execute it. 1>&2',
@@ -15,23 +21,29 @@ const WINDOWS_RUNNER_SHEBANG_REFUSAL = [
 ].join('\r\n')
 
 // Hooks stop at the first failing line; a precheck runs every line and reports the last one's code, as sh does.
-export function buildWindowsRunnerScript(script: string, failFast = true): string {
+export function buildWindowsRunnerScript(
+  script: string,
+  failFast = true,
+  steps?: DevcontainerSetup
+): string {
   // Inherited delayed expansion would consume literal ! characters in user scripts.
   const header = '@echo off\r\nsetlocal EnableExtensions DisableDelayedExpansion\r\n'
-  // cmd /c reports the last command's code, not ERRORLEVEL, when exit /b runs inside a ( ) block.
-  // Running the script as a subroutine makes the top-level exit /b report what the script set.
-  let runnerScript = `${header}call :mio_setup_script\r\nexit /b %errorlevel%\r\n:mio_setup_script\r\n`
-  let isFirstLine = true
+  if (isShebangLine((script.split('\n', 1)[0] ?? '').trim())) {
+    return header + WINDOWS_RUNNER_SHEBANG_REFUSAL
+  }
+  const start = `${header}call :mio_setup_script\r\nexit /b %errorlevel%\r\n:mio_setup_script\r\n`
+  const body = (text: string): string => windowsScriptBody(text, failFast)
+  return (
+    start + (steps ? windowsDevcontainerSetup(steps, body, NONZERO_ERRORLEVEL_CHECK) : body(script))
+  )
+}
+
+function windowsScriptBody(script: string, failFast: boolean): string {
+  let runnerScript = ''
   let state: CmdParseState = { blockDepth: 0, inForSet: false }
   let continuedCommand = ''
 
   for (const rawLine of iterateLfScriptLines(script)) {
-    if (isFirstLine) {
-      isFirstLine = false
-      if (isShebangLine(rawLine.trim())) {
-        return `${header}${WINDOWS_RUNNER_SHEBANG_REFUSAL}`
-      }
-    }
     // cmd joins a line ending in ^ with the next one, and that ^ escapes the next line's first
     // character, so the joined line keeps it. A rem line does not continue; a :: line does.
     // A ^ before a trailing blank escapes it and ends the line; the emitted line drops both, as cmd does.
@@ -76,7 +88,7 @@ function buildRunnerLine(
   // exit /b keeps ERRORLEVEL. No check before a block's body, inside a for set, or after a comment.
   const skipCheck = !failFast || line.isComment || line.opensBlock || line.state.inForSet
   return {
-    text: `${line.text}\r\n${skipCheck ? '' : 'if errorlevel 1 exit /b\r\n'}`,
+    text: `${line.text}\r\n${skipCheck ? '' : `${NONZERO_ERRORLEVEL_CHECK}\r\n`}`,
     state: line.state
   }
 }
@@ -318,12 +330,16 @@ export function* iterateLfScriptLines(script: string): Generator<string> {
   }
 }
 
-export function buildPosixRunnerScript(script: string): string {
+export function buildPosixRunnerScript(script: string, steps?: DevcontainerSetup): string {
   // bash <path> ignores shebang flags; replay them explicitly.
   const shebang = parseSetupScriptShebang(script)
   const declaredOptions = shebang?.shellOptions.length
     ? `set ${shebang.shellOptions.join(' ')}\n`
     : ''
-  const body = shebang ? stripLeadingShebangLine(script) : script
+  const body = steps
+    ? posixDevcontainerSetup(steps)
+    : shebang
+      ? stripLeadingShebangLine(script)
+      : script
   return `#!/usr/bin/env bash\nset -e\n${declaredOptions}${normalizeCrlfLineEndings(body)}\n`
 }

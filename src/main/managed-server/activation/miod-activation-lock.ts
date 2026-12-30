@@ -74,7 +74,7 @@ export async function withMiodActivationLock<T>(
   token: string = randomUUID()
 ): Promise<T> {
   const lockRoot = miodActivationTransactionRoot(options.host, options.remoteHome)
-  rememberHeldMiodFence(token)
+  await rememberHeldMiodFence(token)
   try {
     await acquireInstallLock(options.conn, lockRoot, options.host, {
       signal: options.signal,
@@ -86,7 +86,7 @@ export async function withMiodActivationLock<T>(
     })
   } catch (error) {
     if (error instanceof RemoteInstallLockBusyError) {
-      forgetHeldMiodFence(token)
+      await forgetHeldMiodFence(token)
       return await held()
     }
     throw error
@@ -132,7 +132,7 @@ export async function withStaleMiodActivationRecoveryLock<T>(
 ): Promise<T> {
   const lockRoot = miodActivationTransactionRoot(options.host, options.remoteHome)
   const token = randomUUID()
-  rememberHeldMiodFence(token)
+  await rememberHeldMiodFence(token)
   // Takeover replaces the token so the predecessor can neither act nor release.
   await acquireInstallLock(options.conn, lockRoot, options.host, {
     signal: options.signal,
@@ -144,9 +144,9 @@ export async function withStaleMiodActivationRecoveryLock<T>(
       baseDir: miodRemoteBaseDir(options.host, options.remoteHome),
       guardsStateMutation: true
     })
-  }).catch((error: unknown) => {
+  }).catch(async (error: unknown) => {
     if (error instanceof RemoteInstallLockBusyError) {
-      forgetHeldMiodFence(token)
+      await forgetHeldMiodFence(token)
     }
     throw error
   })
@@ -193,7 +193,7 @@ async function orphanRetainedFence(
         orphanInstallLockCommand(options.host, fence.lockDir)
       )
     )
-    forgetHeldMiodFence(fence.token)
+    await forgetHeldMiodFence(fence.token)
   } catch (error) {
     // Failed orphan marking keeps the fence held until its normal stale window expires.
     console.warn(`[miod] Could not mark a retained activation fence as ownerless: ${String(error)}`)
@@ -238,7 +238,7 @@ async function releaseActivationFence(
       ])
     : posixReleaseFenceCommand(fence, journal, lockRoot)
   const answer = (await execMiodRemote(target, command)).trim()
-  forgetHeldMiodFence(fence.token)
+  await forgetHeldMiodFence(fence.token)
   if (answer.endsWith('SUPERSEDED')) {
     console.warn('[miod] A newer run had taken this activation fence over; it was left in place.')
   }

@@ -16,6 +16,7 @@ function filesOf(seeds: readonly FileSeed[], messageId: string): NativeChatTurnD
     added: seed.added,
     removed: seed.removed,
     truncated: false,
+    deleted: false,
     target: { messageId, editKey: seed.path, fileIndex: 0 },
     edits: []
   }))

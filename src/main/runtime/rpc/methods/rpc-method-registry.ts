@@ -27,8 +27,11 @@ import { MANAGED_SERVER_METHODS } from './host-management/managed-server'
 import { AI_VAULT_METHODS } from './history/ai-vault'
 import { MANAGED_RUNTIME_INSTALL_METHODS } from './host-management/managed-runtime-install'
 import { AGENT_CLI_UPDATE_METHODS } from './host-management/agent-cli-update'
+import { WSL_HOST_METHODS } from './host-management/wsl-hosts'
+import { WSL_MOVE_METHODS } from './host-management/wsl-move'
 import { SSH_METHODS } from './ssh/ssh'
 import { RUNTIME_ENVIRONMENTS_METHODS } from './runtime-environments/runtime-environments'
+import { PEER_REVERSE_RPC_METHODS } from './runtime-environments/peer-reverse-rpc-methods'
 import { PLUGIN_METHODS } from './plugins/plugins'
 import { PLUGIN_VIEW_METHODS } from './plugins/plugin-view'
 import { PLUGIN_DEV_EMIT_METHODS } from './plugins/plugin-dev-emit'
@@ -92,10 +95,12 @@ import { CLIENT_UI_METHODS } from './client-state/client-ui'
 import { ORCA_IMPORT_METHODS } from './client-state/orca-import'
 import { AGENT_LAUNCH_METHODS } from './agent-launch/agent-launch'
 import { NATIVE_CHAT_METHODS } from './native-chat/native-chat'
+import { ATTENTION_METHODS } from './attention/attention'
 
 // Keep registration order and the full RPC/security surface visible in one manifest.
 const CORE_RPC_METHODS = [
   ...EAGER_CORE_RPC_METHODS,
+  ...ATTENTION_METHODS,
   ...MIOD_TERMINAL_CENSUS_METHODS,
   ...MIOD_MIGRATION_METHODS,
   ...SESSION_TERMINAL_SCROLLBACK_METHODS,
@@ -116,6 +121,8 @@ const CORE_RPC_METHODS = [
   ...STRUCTURED_AGENT_SESSION_AGENTS_METHODS,
   ...MANAGED_RUNTIME_INSTALL_METHODS,
   ...AGENT_CLI_UPDATE_METHODS,
+  ...WSL_HOST_METHODS,
+  ...WSL_MOVE_METHODS,
   ...AGENT_LAUNCH_METHODS,
   ...AGENT_CONVERSATION_METHODS,
   ...WORKTREE_AUTO_NAME_METHODS,
@@ -167,6 +174,7 @@ const SERVICE_RPC_METHODS = [
   ...JIRA_METHODS,
   ...SSH_METHODS,
   ...RUNTIME_ENVIRONMENTS_METHODS,
+  ...PEER_REVERSE_RPC_METHODS,
   ...MANAGED_SERVER_METHODS,
   ...RECIPE_VM_WAKE_METHODS,
   ...ENVIRONMENT_DOCTOR_METHODS,

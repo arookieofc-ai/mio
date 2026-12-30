@@ -156,9 +156,14 @@ function readRecordedEnd(path: string, runtime: string): AgentSessionMioStopCaus
 export async function previousAgentSessionRuntimeStartedAt(
   stateDirectory: string,
   runtime: string
-): Promise<number | undefined> {
+): Promise<number | null | undefined> {
   const directory = join(stateDirectory, RUNTIMES_DIRECTORY)
-  const names = await readdir(directory).catch(() => [])
+  const names = await readdir(directory).catch((error: unknown) =>
+    error instanceof Error && 'code' in error && error.code === 'ENOENT' ? [] : null
+  )
+  if (names === null) {
+    return null
+  }
   const starts = await Promise.all(
     names.map(async (name) => {
       const other = RECORD_FILE.exec(name)?.[1]
@@ -178,7 +183,7 @@ export async function previousAgentSessionRuntimeStartedAt(
   )
   // An unreadable record may be the newest run's: then which run came last is unknown.
   if (starts.includes(null)) {
-    return undefined
+    return null
   }
   const known = starts.filter((startedAt) => startedAt !== undefined && startedAt !== null)
   return known.length > 0 ? Math.max(...known) : undefined

@@ -8,28 +8,16 @@ import { searchOpenIdeaTestCounterparts } from '../../../../editor/openidea/open
 import { createLocalFile } from '../../../../filesystem/local-file-io/filesystem-create-path'
 import { resolveAuthorizedPath } from '../../../../ipc/filesystem/access/filesystem-auth'
 import { windowsFsPath } from '../../../../wsl/filesystem/wsl-unc-drive-fs-path'
-import { rpcCallerOperationKey } from '../../callers/rpc-caller-identity'
 import { defineMethod, type RpcContext } from '../../core'
 import { resolveEditorFile } from './openidea-workspace'
 
 async function searchForSource(
   params: { worktree: string; relativePath: string; className?: string },
-  { runtime, caller }: RpcContext
+  ctx: RpcContext
 ) {
-  if (!caller) {
-    throw new Error('Editor document owner unavailable')
-  }
-  const location = await resolveEditorFile(runtime, params)
-  const { binary, root, file, workspace } = location
-  const result = await searchOpenIdeaTestCounterparts(
-    binary,
-    root,
-    file,
-    rpcCallerOperationKey(caller),
-    params.className,
-    workspace
-  )
-  return { location, result }
+  const { binary, owner, file } = await resolveEditorFile(ctx, params)
+  const result = await searchOpenIdeaTestCounterparts(binary, owner, file, params.className)
+  return { root: owner.root, result }
 }
 
 export const OPENIDEA_TEST_NAVIGATION_METHODS = [
@@ -44,14 +32,14 @@ export const OPENIDEA_TEST_NAVIGATION_METHODS = [
     permission: 'workspace',
     params: OpenIdeaCreateTestParams,
     handler: async (params, ctx) => {
-      const { location, result } = await searchForSource(params, ctx)
+      const { root, result } = await searchForSource(params, ctx)
       const creation = result.creation
       if (!creation || creation.fingerprint !== params.fingerprint) {
         throw new Error('The test proposal changed. Find the test again before creating it.')
       }
-      const path = testCreationDestination(location.root, creation.relativePath)
+      const path = testCreationDestination(root, creation.relativePath)
       const destination = await resolveAuthorizedPath(path, ctx.runtime.requireStore(), {
-        exactRoots: [location.root],
+        exactRoots: [root],
         preserveSymlink: true
       })
       if (relative(path, destination)) {

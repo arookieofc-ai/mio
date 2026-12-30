@@ -17,7 +17,7 @@ export type OrchestrationWorkerLaunchSelection = {
 
 export type OrchestrationWorkerLaunchReceipt = {
   requested: OrchestrationWorkerLaunchSelection
-  effective: OrchestrationWorkerLaunchSelection | null
+  effective: (OrchestrationWorkerLaunchSelection & { savedArguments?: string[] }) | null
 }
 
 export function createWorkerLaunchReceipt(args: {

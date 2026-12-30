@@ -5,15 +5,19 @@ import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-a
 import { isPlainObject } from '../agent-hooks/installation/configuration/hooks-json-read'
 import { readCrashNulFilledHookConfigBackupAsync } from '../agent-hooks/installation/configuration/crash-nul-filled-hook-config-backup'
 import { isZCodeHooksEnabled, readZCodeEventMap, type ZCodeConfig } from './hook-settings'
+import { stripByteOrderMark } from '../../shared/text/byte-order-mark'
 
 export type ZCodeConfigSource = {
   text: string | null
   config: ZCodeConfig
 }
 
-export function parseZCodeConfigText(text: string, diagnosticName: string): ZCodeConfig | null {
-  const errors: ParseError[] = []
-  const parsed = parseJsonc(text, errors)
+export function parseZCodeConfigText(
+  text: string,
+  diagnosticName: string,
+  errors: ParseError[] = []
+): ZCodeConfig | null {
+  const parsed = parseJsonc(stripByteOrderMark(text), errors)
   if (errors.length > 0) {
     console.warn(
       `Could not parse ${diagnosticName}: ${errors.map((e) => `offset ${e.offset} length ${e.length}`).join(', ')}`
@@ -30,16 +34,20 @@ export function parseZCodeConfigText(text: string, diagnosticName: string): ZCod
 /** Null text means the file is absent. */
 export function toZCodeConfigSource(
   text: string | null,
-  diagnosticName: string
+  diagnosticName: string,
+  errors?: ParseError[]
 ): ZCodeConfigSource | null {
   if (text === null) {
     return { text: null, config: {} }
   }
-  const config = parseZCodeConfigText(text, diagnosticName)
+  const config = parseZCodeConfigText(text, diagnosticName, errors)
   return config === null ? null : { text, config }
 }
 
-export async function readZCodeConfigSource(configPath: string): Promise<ZCodeConfigSource | null> {
+export async function readZCodeConfigSource(
+  configPath: string,
+  errors?: ParseError[]
+): Promise<ZCodeConfigSource | null> {
   let text: string
   try {
     text = await readFile(configPath, 'utf-8')
@@ -51,7 +59,7 @@ export async function readZCodeConfigSource(configPath: string): Promise<ZCodeCo
   return (
     (await readCrashNulFilledHookConfigBackupAsync(configPath, text, (backupText) =>
       parseZCodeConfigText(backupText, `${diagnosticName}.bak`)
-    )) ?? toZCodeConfigSource(text, diagnosticName)
+    )) ?? toZCodeConfigSource(text, diagnosticName, errors)
   )
 }
 

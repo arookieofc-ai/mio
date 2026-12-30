@@ -20,6 +20,7 @@ async function callRuntimeEnvironmentOnce(args: {
   background?: boolean
   /** The user asked for it: it may wake a WSL host Mio stopped idle. */
   wake?: boolean
+  personAsked?: boolean
 }): Promise<unknown> {
   if (args.signal) {
     return callAbortableRuntimeEnvironment(
@@ -32,7 +33,8 @@ async function callRuntimeEnvironmentOnce(args: {
       args.expectedEnvironmentRuntimeId,
       args.background,
       args.wake,
-      args.responseTimeoutMs
+      args.responseTimeoutMs,
+      args.personAsked
     )
   }
   return window.api.runtimeEnvironments.call({
@@ -44,6 +46,7 @@ async function callRuntimeEnvironmentOnce(args: {
     expectedEnvironmentPairingRevision: args.expectedEnvironmentPairingRevision,
     expectedEnvironmentRuntimeId: args.expectedEnvironmentRuntimeId,
     ...(args.background ? { background: true } : {}),
-    ...(args.wake ? { wake: true } : {})
+    ...(args.wake ? { wake: true } : {}),
+    ...(args.personAsked ? { personAsked: true } : {})
   })
 }

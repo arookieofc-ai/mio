@@ -9,6 +9,7 @@ import type { RuntimeClient } from '../runtime/client'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { getPresentStringFlag } from '../arguments/flags'
 import { getFolderWorkspaceMissingRepoError } from '../workspace-selection/caller-folder-workspace'
+import { resolveFolderWorkspaceMemberTarget } from '../workspace-selection/folder-workspace-member-selection'
 
 export type ProjectCreateTarget = {
   repoSelector: string
@@ -169,11 +170,33 @@ export async function getCreateRepoTarget(
   client: RuntimeClient,
   resolvedParentWorkspace?: string
 ): Promise<CliRepoTarget> {
+  const explicitRepo = getPresentStringFlag(flags, 'repo')
+  if (flags.has('member')) {
+    if (explicitRepo) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        'Choose either --repo or --member, not both.'
+      )
+    }
+    if (hasWorkspaceProjectTarget(flags)) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        '--member is only supported for Git repositories under a folder workspace in this Mio version. Use --repo with project target flags instead.'
+      )
+    }
+    const memberTarget = await resolveFolderWorkspaceMemberTarget(
+      flags,
+      client,
+      resolvedParentWorkspace
+    )
+    if (memberTarget) {
+      return memberTarget
+    }
+  }
   const projectTarget = await resolveProjectCreateTarget(flags, client)
   if (projectTarget) {
     return { repo: projectTarget.repoSelector, repoHostId: projectTarget.repoHostId }
   }
-  const explicitRepo = getPresentStringFlag(flags, 'repo')
   if (explicitRepo) {
     return { repo: explicitRepo }
   }

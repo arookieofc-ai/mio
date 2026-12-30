@@ -41,7 +41,8 @@ function rebuildPaneKeys(
   remaps: PaneKeyRemaps
 ): Record<string, number> {
   const next: Record<string, number> = {}
-  for (const [paneKey, value] of Object.entries(values)) {
+  for (const paneKey of Object.keys(values)) {
+    const value = values[paneKey]
     const target = remaps.get(paneKey) ?? paneKey
     const existing = next[target]
     next[target] = existing === undefined ? value : Math.max(existing, value)

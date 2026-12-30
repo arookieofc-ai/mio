@@ -40,6 +40,8 @@ import * as ownerHydration from './settings-owner-hydration-publication'
 import { persistVisibilityAwareSettings } from './worktree-visibility-settings-write'
 import { getSettingsFocusedExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { normalizeEditorLanguageServerSelections } from '../../../../../shared/editor/language-server-selection'
+import { normalizeAgentResourceLimitSettingsUpdates } from '../../../../../shared/agent-launch/agent-resource-limits'
 
 export type SettingsSlice = SettingsSearchState & {
   settings: GlobalSettings | null
@@ -79,6 +81,11 @@ function normalizeSettingsUpdates(
     // The web client stores its own list without main's check, so refuse here too, before any write.
     assertTerminalQuickCommandsStorable(sanitizedUpdates.terminalQuickCommands)
   }
+  if ('editorLanguageServerSelections' in updates) {
+    sanitizedUpdates.editorLanguageServerSelections = normalizeEditorLanguageServerSelections(
+      updates.editorLanguageServerSelections
+    )
+  }
   if ('terminalCustomThemes' in updates) {
     sanitizedUpdates.terminalCustomThemes = normalizeTerminalCustomThemes(
       updates.terminalCustomThemes
@@ -111,6 +118,7 @@ function normalizeSettingsUpdates(
   if ('disabledTuiAgents' in updates) {
     sanitizedUpdates.disabledTuiAgents = normalizeDisabledTuiAgents(updates.disabledTuiAgents)
   }
+  Object.assign(sanitizedUpdates, normalizeAgentResourceLimitSettingsUpdates(updates))
   sanitizeAgentLaunchProfileUpdates(sanitizedUpdates, updates)
   if ('uiLanguage' in updates) {
     sanitizedUpdates.uiLanguage = normalizeUiLanguage(updates.uiLanguage)

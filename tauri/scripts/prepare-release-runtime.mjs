@@ -1,3 +1,4 @@
+import { buildDesktopHelpers } from './build-desktop-aot-runtime.mjs'
 import { stageCodexNiubashBundle } from '../../config/scripts/miod-distribution/prebuilds/codex-niubash/package.mjs'
 import { stageOpenIdeaServer } from '../../config/scripts/miod-distribution/prebuilds/stage-openidea-server.mjs'
 import { stageMiodTemplate } from '../../config/scripts/miod-distribution/template/build-miod-template.mjs'
@@ -53,6 +54,7 @@ if (process.env.MIO_MIOD_TEMPLATE_PATH) {
   // Local builds have only the native slot. Copy just the deployable files from it.
   stageMiodTemplate(templateParent, { [target]: join(root, 'out', 'miod') })
 }
+await buildDesktopHelpers(miodSlot, target)
 await stageOpenIdeaServer(miodSlot, target)
 if (target === 'win32-x64') {
   await stageCodexNiubashBundle(miodSlot)
@@ -106,6 +108,18 @@ if (process.platform === 'win32') {
     restartHelperSource,
     join(resourceRoot, 'miod', 'bin', 'mio-administrator-restart.exe')
   )
+}
+
+// Why fail loudly here: Darwin process observation spawns
+// `miod/bin/mio-process-query` from the resources bundle, and a bundle
+// without it would only surface as missing process data on macOS.
+if (process.platform === 'darwin') {
+  const processQuery = join(resourceRoot, 'miod', 'bin', 'mio-process-query')
+  if (!existsSync(processQuery)) {
+    throw new Error(
+      `Packaged Tauri runtime is missing the Darwin process-query helper: ${processQuery}`
+    )
+  }
 }
 
 const require = createRequire(import.meta.url)

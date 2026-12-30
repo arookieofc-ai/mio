@@ -9,6 +9,7 @@ import type {
 import { resolveCommandOnLocalPath } from '../../../ipc/command-path/command-path-resolver'
 import { hostShellEnvironment } from '../../../runtime/agent-session/environment/structured-agent-shell-environment'
 import { resolveHiddenProbeCwd } from '../../../lib/hidden-probe-cwd'
+import { BACKGROUND_PROBE_NO_INSTALL_ENV } from '../../../lib/background-probe-no-install-env'
 import { parseMuseUsageStdout } from './muse-usage-response'
 import { readMuseVersionFile, resolveMuseInstall } from './muse-install-layout'
 
@@ -21,6 +22,7 @@ const MUSE_HELP_TIMEOUT_MS = 2_000
 const MUSE_MAX_OUTPUT_BYTES = 64 * 1024
 // The launcher must not self-update or start a device sign-in from a background poll.
 const MUSE_PROBE_ENV = {
+  ...BACKGROUND_PROBE_NO_INSTALL_ENV,
   MUSE_NO_AUTO_UPDATE: '1',
   MUSE_LOGIN: '0',
   MUSE_LAUNCHER_INSTALL: '0'

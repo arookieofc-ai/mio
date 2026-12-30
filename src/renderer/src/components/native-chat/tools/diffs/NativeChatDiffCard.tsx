@@ -1,4 +1,6 @@
 import { NativeChatExpandable } from '../../messages/disclosure/NativeChatExpandable'
+import { useNativeChatLinkClick } from '../../links/actions/native-chat-link-click-context'
+import { createNativeChatFileHref } from '../../../../../../shared/native-chat/file-access/native-chat-href-routing'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useNativeChatDisclosure } from '../../messages/disclosure/native-chat-disclosure-store'
 import { ChevronRight, FilePlus2, FileMinus2, FilePen } from 'lucide-react'
@@ -12,6 +14,7 @@ import { nativeChatEditFilePatchText } from '../../../../../../shared/native-cha
 import {
   nativeChatEditFileBaseName,
   nativeChatEditGutterChars,
+  nativeChatEditTargetLine,
   unifiedLineNumber,
   type NativeChatEditFile,
   type NativeChatEditLine
@@ -89,13 +92,21 @@ function diffLineContent(
   })
 }
 
+type DiffLink = {
+  href: string
+  file: NativeChatEditFile
+  open: NonNullable<ReturnType<typeof useNativeChatLinkClick>>
+}
+
 function DiffRow({
+  link,
   line,
   gutterWidth,
   tokens,
   words
 }: {
   line: NativeChatEditLine
+  link?: DiffLink
   gutterWidth: number
   tokens?: readonly SyntaxToken[]
   words?: readonly NativeChatDiffWordRange[]
@@ -103,6 +114,8 @@ function DiffRow({
   if (line.kind === 'gap') {
     return <DiffGapRow />
   }
+  const number = unifiedLineNumber(line)
+  const target = link && nativeChatEditTargetLine(link.file, line) !== null ? link : undefined
   return (
     <div
       className={cn(
@@ -121,9 +134,20 @@ function DiffRow({
             line.kind === 'context' && 'bg-chat-code-surface'
           )}
           style={{ width: `${gutterWidth}ch` }}
-          aria-hidden
+          aria-hidden={target ? undefined : true}
         >
-          {unifiedLineNumber(line) ?? ''}
+          {target ? (
+            <button
+              type="button"
+              className="w-full cursor-pointer text-right hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              aria-label={`${target.file.path}:${number}`}
+              onClick={(event) => target.open(event, `${target.href}#L${number}`)}
+            >
+              {number}
+            </button>
+          ) : (
+            (number ?? '')
+          )}
         </span>
       ) : null}
       <span
@@ -189,6 +213,7 @@ function useDiffSideSyntax(lines: readonly NativeChatEditLine[], old: boolean, l
 }
 
 function DiffRegion({
+  link,
   lines,
   start,
   gutterWidth,
@@ -199,6 +224,7 @@ function DiffRegion({
 }: {
   lines: readonly NativeChatEditLine[]
   start: number
+  link?: DiffLink
   gutterWidth: number
   language: string
   oldLanguage: string
@@ -211,6 +237,7 @@ function DiffRegion({
   return lines.map((line, index) => (
     <DiffRow
       key={start + index}
+      link={link}
       line={line}
       gutterWidth={gutterWidth}
       tokens={(line.kind === 'del' ? before : after).get(index)}
@@ -248,6 +275,8 @@ function DiffCardRows({
   gutterWidth: number
 }): React.JSX.Element {
   const { lines, path, oldPath } = file
+  const open = useNativeChatLinkClick()
+  const link = open ? { file, href: createNativeChatFileHref(path, 'literal'), open } : undefined
   const regions = useMemo(() => diffRegions(lines), [lines])
   const words = useMemo(() => nativeChatDiffWordRanges(lines), [lines])
   const language = detectLanguage(path)
@@ -262,6 +291,7 @@ function DiffCardRows({
       {regions.map((region, index) => (
         <DiffRegion
           key={region.start}
+          link={link}
           {...region}
           gutterWidth={gutterWidth}
           language={language}

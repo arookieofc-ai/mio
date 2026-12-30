@@ -71,11 +71,15 @@ export function closeLeafOrTab(
 
 export function moveLeaf(
   request: TerminalLeafMoveRequest,
-  context: TerminalTopologyCommitContext
+  context: TerminalTopologyCommitContext,
+  admit?: () => boolean
 ): () => DurableProfileStateMutation<TerminalLeafMoveResult> {
   return traced(
     'move_leaf',
-    () => commitLeafMove(request, context),
+    (): DurableProfileStateMutation<TerminalLeafMoveResult> =>
+      admit && !admit()
+        ? { value: { status: 'refused', reason: 'pty_mismatch' }, persist: false }
+        : commitLeafMove(request, context),
     (result) => (result.status === 'refused' ? result.reason : undefined)
   )
 }

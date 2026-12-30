@@ -1,5 +1,6 @@
 import {
   createNativeChatFileHref,
+  createNativeChatLocationHref,
   routeNativeChatHref
 } from '../../../../../shared/native-chat/file-access/native-chat-href-routing'
 import { formatFileLinkLocation } from '../../../../../shared/file-links/file-link-location'
@@ -107,7 +108,10 @@ function fileRewrite(url: string | undefined): FileRewrite | null {
   const route = url && SCHEME_PREFIX_PATTERN.test(url) ? routeNativeChatHref(url) : null
   return route?.kind === 'file'
     ? {
-        link: createNativeChatFileHref(formatFileLinkLocation(route)),
+        link:
+          route.pathKind === 'literal'
+            ? createNativeChatLocationHref(route)
+            : createNativeChatFileHref(formatFileLinkLocation(route)),
         image: createNativeChatFileHref(route.pathText, 'literal')
       }
     : null

@@ -9,6 +9,9 @@ const ESCAPABLE_PUNCTUATION = /^[!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~]$/
 const MARKDOWN_ESCAPE = /\\([!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~])/g
 const NON_ESCAPE_BACKSLASH = /\\(?![!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~])/
 
+// Same relative roots chat reads as Windows paths (`windows-path-text.ts`): `\\.\\`, `..\\`, `~\\`, `%VAR%\\`, `$VAR\\`.
+const WINDOWS_RELATIVE_ROOT = /^(?:\.{1,2}|~|%\w+(?:\([Xx]86\))?%|\$(?:env:)?[A-Za-z_]\w*)\\/
+
 type MarkdownDestination = { start: number; end: number; closingIndex: number }
 
 function skipWhitespace(text: string, index: number, limit: number): number {
@@ -80,7 +83,8 @@ function readDestination(text: string, openingIndex: number): MarkdownDestinatio
 function unescapeMarkdownDestination(destination: string): string {
   if (
     isWindowsAbsolutePathLike(destination) ||
-    !destination.includes('/') ||
+    (!destination.includes('/') &&
+      (!/\\[)\]#]/.test(destination) || WINDOWS_RELATIVE_ROOT.test(destination))) ||
     NON_ESCAPE_BACKSLASH.test(destination)
   ) {
     return destination
@@ -104,13 +108,18 @@ function toMarkdownFileLink(
   if (route.kind !== 'file') {
     return null
   }
-  const target = parseExplicitFileLinkTarget(route.pathText, { allowRelativeDirectoryPath: true })
+  const target =
+    route.pathKind === 'literal'
+      ? { pathText: route.pathText, line: null, column: null }
+      : parseExplicitFileLinkTarget(route.pathText, { allowRelativeDirectoryPath: true })
   if (!target) {
     return null
   }
   return {
     ...target,
     line: target.line ?? route.line,
+    column: target.line === null ? (route.column ?? null) : target.column,
+    ...(target.line === null && route.rangeEnd ? { rangeEnd: route.rangeEnd } : {}),
     startIndex: destination.start,
     endIndex: destination.end,
     displayText

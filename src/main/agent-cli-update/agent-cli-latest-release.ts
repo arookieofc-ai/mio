@@ -10,6 +10,11 @@ import {
   claudeUpdateChannel
 } from '../claude/managed-runtime/claude-managed-runtime'
 import { isMuslHost } from '../node-runtime/linux-libc-probe'
+import {
+  createAgentCliCachedLookup,
+  type AgentCliCachedLookup,
+  type AgentCliLookupResult
+} from './agent-cli-cached-lookup'
 
 /** Where an agent publishes the release its own update command installs. */
 export type AgentCliReleaseSource =
@@ -28,7 +33,6 @@ export type AgentCliReleaseSource =
 const ACP_REGISTRY = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json'
 const AGY_MANIFESTS =
   'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests'
-const REFRESH_MS = 60 * 60_000
 /** No single release lookup waits longer than this, so a version check always settles. */
 export const RELEASE_LOOKUP_TIMEOUT_MS = 10_000
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
@@ -42,39 +46,18 @@ const acpRegistrySchema = lazyZodSchema(() =>
   })
 )
 
-/** Asks at most hourly with one request in flight; a failure waits out the hour on the last answer. */
-function hourly<T>(name: string, fetchValue: () => Promise<T>): () => Promise<T | null> {
-  let last: { value: T | null; at: number } | null = null
-  let lookup: Promise<void> | null = null
-  return async () => {
-    if (!last || Date.now() - last.at >= REFRESH_MS) {
-      lookup ??= fetchValue()
-        .then((value) => {
-          last = { value, at: Date.now() }
-        })
-        .catch((error: unknown) => {
-          // Waits out the hour too, so an offline host isn't asked again on every chat start.
-          last = { value: last?.value ?? null, at: Date.now() }
-          console.warn(`[agent-cli-update] ${name} release lookup failed:`, error)
-        })
-        .finally(() => {
-          lookup = null
-        })
-      await lookup
-    }
-    return last?.value ?? null
-  }
-}
+const versionLookups = new Map<string, AgentCliCachedLookup<string>>()
 
-const versionLookups = new Map<string, () => Promise<string | null>>()
-
-function lookUpVersion(key: string, fetchVersion: () => Promise<string>): Promise<string | null> {
+function lookUpVersion(
+  key: string,
+  fetchVersion: () => Promise<string>
+): Promise<AgentCliLookupResult<string>> {
   let lookup = versionLookups.get(key)
   if (!lookup) {
-    lookup = hourly(key, fetchVersion)
+    lookup = createAgentCliCachedLookup(`${key} release`, fetchVersion)
     versionLookups.set(key, lookup)
   }
-  return lookup()
+  return lookup.withFreshness()
 }
 
 async function fetchJson(url: string, accept?: string): Promise<unknown> {
@@ -123,7 +106,17 @@ async function acpRegistryVersions(): Promise<Map<string, string>> {
   return versions
 }
 
-const acpRegistryLookup = hourly('ACP registry', acpRegistryVersions)
+const acpRegistryLookup = createAgentCliCachedLookup('ACP registry release', acpRegistryVersions)
+
+/** Marks healthy cached release answers stale so the next lookup refreshes them immediately. */
+export function invalidateAgentCliReleaseCache(): void {
+  for (const lookup of versionLookups.values()) {
+    lookup.invalidate()
+  }
+  acpRegistryLookup.invalidate()
+  refreshClaude.invalidate()
+  CLAUDE_MANAGED_RUNTIME.invalidatePin?.()
+}
 
 /** The manifest naming this host's agy build; null where Google ships none. */
 export function agyManifestPlatform(
@@ -145,28 +138,50 @@ async function agyLatest(platform: string): Promise<string> {
   return versionFieldSchema.parse(await fetchJson(`${AGY_MANIFESTS}/${platform}.json`)).version
 }
 
-async function refreshClaudeLatest(): Promise<string | null> {
-  // Shares Mio's own Claude lookup, which follows the user's update channel.
-  // Leave a slow shared lookup running so the next check can use its cached answer.
-  const refresh = CLAUDE_MANAGED_RUNTIME.refreshPin?.()
-  if (refresh) {
-    await waitForPromiseWithSignal(refresh, AbortSignal.timeout(RELEASE_LOOKUP_TIMEOUT_MS)).catch(
-      (error: unknown) => {
-        console.warn('[agent-cli-update] Claude release lookup failed:', error)
-      }
-    )
+// The managed pin owns the hourly TTL. Back off failed CLI checks without delaying manual installs.
+const refreshClaude = createAgentCliCachedLookup('Claude release', async () => {
+  if (!CLAUDE_MANAGED_RUNTIME.refreshPin) {
+    return false
   }
-  return CLAUDE_MANAGED_RUNTIME.pin()?.version ?? null
+  await CLAUDE_MANAGED_RUNTIME.refreshPin()
+  return true
+})
+
+async function refreshClaudeLatest(): Promise<AgentCliLookupResult<string>> {
+  // Leave a slow shared lookup running so the next check can use its cached answer.
+  const refresh = await waitForPromiseWithSignal(
+    refreshClaude.withFreshness({ onDemandTtlMs: 0 }),
+    AbortSignal.timeout(RELEASE_LOOKUP_TIMEOUT_MS)
+  ).catch((error: unknown) => {
+    console.warn('[agent-cli-update] Claude release lookup failed:', error)
+    return { value: false, fresh: false }
+  })
+  const pin = CLAUDE_MANAGED_RUNTIME.pinWithFreshness?.()
+  return {
+    value: (pin ? pin.value : CLAUDE_MANAGED_RUNTIME.pin())?.version ?? null,
+    fresh: refresh.fresh && refresh.value === true && pin?.fresh === true
+  }
 }
 
+/** `afterUpdate` asks a CLI that names its own release again, since its update may have changed the answer. */
 export async function latestAgentCliRelease(
   source: AgentCliReleaseSource,
   afterUpdate = false
 ): Promise<string | null> {
+  return (await latestAgentCliReleaseWithFreshness(source, afterUpdate)).value
+}
+
+export async function latestAgentCliReleaseWithFreshness(
+  source: AgentCliReleaseSource,
+  afterUpdate = false
+): Promise<AgentCliLookupResult<string>> {
+  const unavailable = { value: null, fresh: false }
   switch (source.kind) {
     case 'bundled':
       // A failed standalone update that re-resolves to the bundle must not verify against the bundle.
-      return afterUpdate ? latestAgentCliRelease(source.release) : source.installed
+      return afterUpdate
+        ? latestAgentCliReleaseWithFreshness(source.release)
+        : { value: source.installed, fresh: false }
     case 'claude':
       return refreshClaudeLatest()
     case 'claude-npm':
@@ -183,10 +198,10 @@ export async function latestAgentCliRelease(
         githubLatest(source.repo, source.tagPrefix)
       )
     case 'acp-registry':
-      return (await acpRegistryLookup())?.get(source.id) ?? null
+      return { value: (await acpRegistryLookup())?.get(source.id) ?? null, fresh: true }
     case 'agy': {
       const platform = agyManifestPlatform()
-      return platform ? lookUpVersion(`agy ${platform}`, () => agyLatest(platform)) : null
+      return platform ? lookUpVersion(`agy ${platform}`, () => agyLatest(platform)) : unavailable
     }
   }
 }

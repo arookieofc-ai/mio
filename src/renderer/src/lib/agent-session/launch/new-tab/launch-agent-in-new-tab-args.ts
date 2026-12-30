@@ -22,6 +22,7 @@ export type LaunchAgentInNewTabArgs = LaunchAgentInNewTabRequest & {
   chatPanelDocked?: boolean
   /** Optional initial prompt; delivery depends on `promptDelivery` and the agent's prompt mode. */
   prompt?: string
+  draftDocument?: AgentSessionLaunchRequest['draftDocument']
   /** A surface the user already sees for this launch presents a preparation refusal, not a toast. */
   presentsRefusal?: true
   /** Optional CLI arguments appended to the selected agent command; a chat has no command line. */

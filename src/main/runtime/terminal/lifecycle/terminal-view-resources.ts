@@ -1,3 +1,4 @@
+import { optionCatalogAgent } from '../../../../shared/agent-session/options/option-catalog-agent'
 import { RuntimePtyForegroundAgent } from './runtime-pty-foreground-agent'
 import type {
   TerminalIdentityRawInputs,
@@ -25,6 +26,21 @@ import type { HostTerminalUsage } from '../../../../shared/terminal/runtime-poli
 
 export abstract class MioRuntimeWithFitOverrideListeners extends MioRuntimeWithStopRequestedPtyIds {
   protected readonly terminalIdentity = createCrewNotifiedTerminalIdentity(this.crewChanges)
+  hasLocalAgentPty(agent: string): boolean {
+    for (const pty of this.ptysById.values()) {
+      if (
+        !pty.connectionId &&
+        !pty.isWsl &&
+        pty.connected &&
+        ((pty.launchAgent && optionCatalogAgent(pty.launchAgent) === agent) ||
+          (pty.foregroundAgent && optionCatalogAgent(pty.foregroundAgent) === agent))
+      ) {
+        return true
+      }
+    }
+    return false
+  }
+
   protected readonly ptysById = this.terminalIdentity.ptys
   readonly handles = this.terminalIdentity.handles
   protected readonly handleByLeafKey = this.terminalIdentity.leafHandles

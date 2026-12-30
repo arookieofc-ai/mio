@@ -238,6 +238,26 @@
   color: var(--foreground);
 }
 
+[data-islands]
+  :is(
+    [data-app-rail-item],
+    [data-app-rail-nav] [data-activity-item-id],
+    [data-app-rail-nav] [data-activity-overflow-trigger]
+  )[aria-current='page'] {
+  background-color: var(--workbench-selection);
+  color: var(--foreground);
+}
+
+[data-islands]
+  :is(
+    [data-app-rail-item],
+    [data-app-rail-nav] [data-activity-item-id],
+    [data-app-rail-nav] [data-activity-overflow-trigger]
+  ):focus-visible {
+  background-color: var(--workbench-focus);
+  color: var(--workbench-focus-foreground);
+}
+
 [data-islands] [data-app-rail-nav] [aria-current='page']::after,
 [data-islands] [data-activity-bar-dock] .bg-activity-bar-indicator,
 [data-islands] .workspace-tab-drag-strip {

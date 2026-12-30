@@ -1,5 +1,6 @@
 import React from 'react'
-import { Bug, Files, GitBranch, ListChecks } from 'lucide-react'
+import { Bug, Files, GitBranch } from 'lucide-react'
+import { dragRailItem } from '../../component-fixtures/drag-rail-item'
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import { useAppStore } from '@/store'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
@@ -10,7 +11,7 @@ import {
 } from '@/app-shell/WorkspaceRailDndContext'
 import { DEFAULT_TOOLS_PANEL_SIDE } from '@/app-shell/workspace-docking'
 import { AppRail } from './AppRail'
-import { AppRailPopupSide } from './app-rail-popup-side'
+import { appRailDragId, DEFAULT_APP_RAIL_ORDER } from './app-rail-order'
 import { RightSidebarSideActivityBar } from '../right-sidebar/activity-bar/RightSidebarSideActivityBar'
 import type { ActivityBarItem } from '../right-sidebar/activity-bar/activity-bar-buttons'
 import {
@@ -19,7 +20,7 @@ import {
 } from '../right-sidebar/activity-bar/activity-bar-drag'
 
 // Tall enough for every page plus "…"; the short one folds into More.
-const TALL_PX = 420
+const TALL_PX = 560
 const SHORT_PX = 200
 
 function RailFrame({ height }: { height: number }): React.JSX.Element {
@@ -57,8 +58,7 @@ const openCustomize = (): void => click('[data-app-rail-item="customize"]')
 
 const FIXTURE_ACTIVITY_ITEMS: ActivityBarItem[] = [
   { id: 'explorer', icon: Files, title: 'Explorer', shortcut: '' },
-  { id: 'source-control', icon: GitBranch, title: 'Source Control', shortcut: '' },
-  { id: 'checks', icon: ListChecks, title: 'Checks', shortcut: '' },
+  { id: 'source-control', icon: GitBranch, title: 'Git', shortcut: '' },
   { id: 'debug', icon: Bug, title: 'Debug', shortcut: '' }
 ]
 
@@ -96,6 +96,7 @@ function RightDockedToolsFrame({
         <div className="flex bg-background" style={{ height, width: 320 }}>
           <RightSidebarSideActivityBar
             side="left"
+            inAppRail
             items={leftItems}
             allItems={FIXTURE_ACTIVITY_ITEMS}
             effectiveTab={null}
@@ -107,11 +108,7 @@ function RightDockedToolsFrame({
           />
           <div className="min-w-0 flex-1 bg-background" />
           <div data-fixture-right-tools-dock="" className="relative flex min-h-0 shrink-0" />
-          <div className="flex min-h-0 shrink-0 flex-col">
-            <AppRailPopupSide.Provider value="left">
-              <AppRail listVisible={false} />
-            </AppRailPopupSide.Provider>
-          </div>
+          <AppRail listVisible={false} />
           <RightSidebarSideActivityBar
             side="right"
             inAppRail
@@ -172,17 +169,28 @@ export const shortMoreOpen = defineFixture({
   }
 })
 
+function setupRightRail(): void {
+  echoSettingsWrites()
+  const ids = [...DEFAULT_APP_RAIL_ORDER, 'account', 'customize'] as const
+  useAppStore.setState({
+    activityBarPosition: 'side',
+    activityBarSideById: Object.fromEntries(ids.map((id) => [appRailDragId(id), 'right' as const]))
+  })
+}
+
 export const withRightDockedTools = defineFixture({
-  width: 320,
-  setup: () => echoSettingsWrites(),
-  render: () => <RightDockedToolsFrame height={TALL_PX} rightItemIds={['checks']} />,
+  width: 352,
+  setup: setupRightRail,
+  render: () => <RightDockedToolsFrame height={TALL_PX} rightItemIds={['source-control']} />,
   interact: () => {
     const rightDock = document.querySelector<HTMLElement>('[data-fixture-right-tools-dock]')
     const appRail = document.querySelector<HTMLElement>('[data-app-rail-nav="right"]')
     const workspaces = appRail?.querySelector<HTMLElement>('[data-app-rail-item="workspaces"]')
-    const checks = appRail?.querySelector<HTMLElement>('[data-activity-item-id="checks"]')
-    if (!rightDock || !appRail || !workspaces || !checks) {
-      throw new Error('Expected AppRail to host the right-docked Checks button.')
+    const gitButton = appRail?.querySelector<HTMLElement>(
+      '[data-activity-item-id="source-control"]'
+    )
+    if (!rightDock || !appRail || !workspaces || !gitButton) {
+      throw new Error('Expected AppRail to host the right-docked Git button.')
     }
     const rightDockWidth = rightDock.getBoundingClientRect().width
     if (rightDockWidth !== 0) {
@@ -195,34 +203,36 @@ export const withRightDockedTools = defineFixture({
       throw new Error(`Expected single 40px right AppRail, got ${appRailWidth}.`)
     }
     const wsRect = workspaces.getBoundingClientRect()
-    const checksRect = checks.getBoundingClientRect()
-    const deltaX = Math.abs(
-      wsRect.left + wsRect.width / 2 - (checksRect.left + checksRect.width / 2)
-    )
+    const gitRect = gitButton.getBoundingClientRect()
+    const deltaX = Math.abs(wsRect.left + wsRect.width / 2 - (gitRect.left + gitRect.width / 2))
     if (deltaX > 0.5) {
       throw new Error(
-        `Expected Checks button aligned horizontally with Workspaces, off by ${deltaX}px.`
+        `Expected Git button aligned horizontally with Workspaces, off by ${deltaX}px.`
       )
     }
   }
 })
 
 export const shortWithRightDockedTools = defineFixture({
-  width: 320,
+  width: 352,
   setup: () => {
-    echoSettingsWrites()
+    setupRightRail()
     useAppStore.setState({
-      appRailOrder: ['tool:checks', 'workspaces', 'chat', 'workbench', 'tool:source-control'],
+      appRailOrder: ['tool:source-control', 'workspaces', 'chat', 'workbench', 'tool:explorer'],
       activityBarPosition: 'side'
     })
   },
-  render: () => <RightDockedToolsFrame height={240} rightItemIds={['checks', 'source-control']} />,
+  render: () => (
+    <RightDockedToolsFrame height={240} rightItemIds={['source-control', 'explorer']} />
+  ),
   interact: () => {
     const appRail = document.querySelector<HTMLElement>('[data-app-rail-nav="right"]')
     const more = appRail?.querySelector<HTMLElement>('[data-app-rail-item="more"]')
     const account = appRail?.querySelector<HTMLElement>('[data-app-rail-item="account"]')
-    const checks = appRail?.querySelector<HTMLElement>('[data-activity-item-id="checks"]')
-    if (!appRail || !more || !account || !checks) {
+    const gitButton = appRail?.querySelector<HTMLElement>(
+      '[data-activity-item-id="source-control"]'
+    )
+    if (!appRail || !more || !account || !gitButton) {
       throw new Error(
         'Expected short unified AppRail to keep top tool visible, fold overflow into More, and keep Account pinned.'
       )
@@ -232,59 +242,6 @@ export const shortWithRightDockedTools = defineFixture({
     }
   }
 })
-
-async function dragRailItem(source: HTMLElement, target: HTMLElement): Promise<void> {
-  const from = source.getBoundingClientRect()
-  const to = target.getBoundingClientRect()
-  const startX = from.left + from.width / 2
-  const startY = from.top + from.height / 2
-  const endX = to.left + to.width / 2
-  const endY = to.top + to.height / 2
-  const stepY = startY + (endY >= startY ? 10 : -10)
-  source.dispatchEvent(
-    new PointerEvent('pointerdown', {
-      bubbles: true,
-      button: 0,
-      isPrimary: true,
-      pointerId: 1,
-      clientX: startX,
-      clientY: startY
-    })
-  )
-  await new Promise((resolve) => requestAnimationFrame(resolve))
-  document.dispatchEvent(
-    new PointerEvent('pointermove', {
-      bubbles: true,
-      isPrimary: true,
-      pointerId: 1,
-      clientX: startX,
-      clientY: stepY
-    })
-  )
-  await new Promise((resolve) => requestAnimationFrame(resolve))
-  await new Promise((resolve) => requestAnimationFrame(resolve))
-  document.dispatchEvent(
-    new PointerEvent('pointermove', {
-      bubbles: true,
-      isPrimary: true,
-      pointerId: 1,
-      clientX: endX,
-      clientY: endY
-    })
-  )
-  await new Promise((resolve) => requestAnimationFrame(resolve))
-  await new Promise((resolve) => requestAnimationFrame(resolve))
-  document.dispatchEvent(
-    new PointerEvent('pointerup', {
-      bubbles: true,
-      isPrimary: true,
-      pointerId: 1,
-      clientX: endX,
-      clientY: endY
-    })
-  )
-  await new Promise((resolve) => setTimeout(resolve, 40))
-}
 
 export const dragReordered = defineFixture({
   width: 300,
@@ -309,31 +266,29 @@ export const dragReordered = defineFixture({
       throw new Error(`Expected Tasks moved above Workspaces, got: ${afterFirst.join(', ')}`)
     }
     const bots = document.querySelector<HTMLElement>('[data-app-rail-item="bots"]')
-    const automations = document.querySelector<HTMLElement>('[data-app-rail-item="automations"]')
-    if (!bots || !automations) {
-      throw new Error('Expected Bots and Automations icons before second drag.')
+    const agenda = document.querySelector<HTMLElement>('[data-app-rail-item="agenda"]')
+    if (!bots || !agenda) {
+      throw new Error('Expected Bots and Agenda icons before second drag.')
     }
-    await dragRailItem(bots, automations)
+    await dragRailItem(bots, agenda)
     const afterSecond = readOrder()
-    if (afterSecond.indexOf('bots') <= afterSecond.indexOf('automations')) {
-      throw new Error(`Expected Bots moved below Automations, got: ${afterSecond.join(', ')}`)
+    if (afterSecond.indexOf('bots') <= afterSecond.indexOf('agenda')) {
+      throw new Error(`Expected Bots moved below Agenda, got: ${afterSecond.join(', ')}`)
     }
     const persisted = useAppStore.getState().appRailOrder
-    if (persisted[0] !== 'tasks' || persisted.indexOf('bots') <= persisted.indexOf('automations')) {
+    if (persisted[0] !== 'tasks' || persisted.indexOf('bots') <= persisted.indexOf('agenda')) {
       throw new Error(`Expected appRailOrder to persist both drags, got: ${persisted.join(', ')}`)
     }
   }
 })
 
 export const toolDraggedAboveWorkspaces = defineFixture({
-  width: 320,
+  width: 352,
   setup: () => {
-    echoSettingsWrites()
+    setupRightRail()
     useAppStore.setState({
       appRailOrder: [],
-      activityBarOrder: [],
-      activityBarPosition: 'side',
-      activityBarSideById: {}
+      activityBarOrder: []
     })
   },
   render: () => (

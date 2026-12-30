@@ -29,7 +29,7 @@ type ParentCandidateArgs = {
   worktreeMap: ReadonlyMap<string, Worktree>
   repoMap: ReadonlyMap<string, Pick<Repo, 'connectionId' | 'executionHostId'>>
   cyclicLineageIds?: ReadonlySet<string>
-  /** selectSidebarLineageParentIdentities; present only while some store holds a cross-store parent. */
+  /** selectSidebarLineageParentIdentities; present while some store holds a cross-store or pending parent. */
   parentIdentities?: SidebarLineageParentIdentities
 }
 
@@ -71,7 +71,8 @@ export function worktreeParentPlacementFor({
         worktreeMap,
         repoMap,
         cyclicLineageIds,
-        childHostId
+        childHostId,
+        parentIdentities
       })
     ) {
       return 'same-machine'
@@ -172,6 +173,7 @@ export function isEligibleWorktreeParent({
   worktreeMap,
   repoMap,
   cyclicLineageIds,
+  parentIdentities,
   childHostId = getWorktreeOwnerHostId(child, repoMap)
 }: Omit<ParentCandidateArgs, 'worktrees'> & {
   candidateParent: Worktree
@@ -187,7 +189,8 @@ export function isEligibleWorktreeParent({
       candidateParent,
       lineageById,
       worktreeMap,
-      cyclicLineageIds
+      cyclicLineageIds,
+      parentIdentities
     })
   )
 }

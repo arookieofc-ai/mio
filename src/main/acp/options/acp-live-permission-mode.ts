@@ -2,6 +2,10 @@ import {
   isAgentChatPermissionMode,
   type AgentChatPermissionChoice
 } from '../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import {
+  allowedAgentPermission,
+  isAgentFullAccessBlocked
+} from '../../../shared/agent-launch/permissions/agent-full-access-policy'
 import type { AcpStructuredSession } from '../session/acp-structured-session-contract'
 import { AcpAgentError } from '../transport/acp-errors'
 import type { AcpOptionWriteBound } from './acp-session-option-write'
@@ -61,22 +65,38 @@ export function acpPermissionWritesSettled(session: LivePermissionSession): Prom
   return modeWrites.get(session) ?? Promise.resolve()
 }
 
+/** The team's rule again for a running chat: launch arguments that skip approvals leave only
+ *  with the process, and a blocked pick runs as Ask. */
+export function acpLivePermissionRequiresRestart(
+  session: LivePermissionSession,
+  mode: AgentChatPermissionChoice
+): boolean {
+  return (
+    (session.launchArgsGrantFullAccess && isAgentFullAccessBlocked()) ||
+    acpRunningPermission(session) !== allowedAgentPermission(mode)
+  )
+}
+
 /** Moves a running chat to `mode` where the agent allows it; otherwise the next send restarts it. */
 export function applyAcpLivePermissionMode(
   session: LivePermissionSession,
   mode: AgentChatPermissionChoice,
   bound: Pick<AcpOptionWriteBound, 'timeoutMs'>
 ): Promise<void> {
+  const allowed = allowedAgentPermission(mode)
   if (!session.spec.permissionModeConfig) {
     // Mio answers this agent's permission requests, reading the mode at each request.
     if (!session.launchArgsGrantFullAccess) {
-      session.permission = mode
-      session.options.applied.set('permissionMode', mode === 'full-access' ? 'full-access' : 'ask')
+      session.permission = allowed
+      session.options.applied.set(
+        'permissionMode',
+        allowed === 'full-access' ? 'full-access' : 'ask'
+      )
     }
     return Promise.resolve()
   }
   const written = (modeWrites.get(session) ?? Promise.resolve()).then(() =>
-    writeAcpSessionMode(session, mode, bound.timeoutMs)
+    writeAcpSessionMode(session, allowed, bound.timeoutMs)
   )
   modeWrites.set(
     session,

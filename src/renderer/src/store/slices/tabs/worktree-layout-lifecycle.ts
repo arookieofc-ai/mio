@@ -40,6 +40,7 @@ export type WorktreeLayoutPatch = Pick<
   | 'activeTabType'
   | 'recentlyClosedEditorTabsByWorktree'
   | 'recentlyClosedTabKindsByWorktree'
+  | 'recentlyClosedChatTabsByWorktree'
 >
 
 /**
@@ -244,6 +245,7 @@ export function removeWorktreeLayout(
     activeTabTypeByWorktree: ownerActiveTypes,
     recentlyClosedEditorTabsByWorktree: recentEditors,
     recentlyClosedTabKindsByWorktree: recentKinds,
+    recentlyClosedChatTabsByWorktree: omitByWorktree(s.recentlyClosedChatTabsByWorktree),
     activeTabId: s.activeTabId && tabIds.has(s.activeTabId) ? null : s.activeTabId,
     activeFileId:
       activeFileCleared || (s.activeFileId && !survivingIds.has(s.activeFileId))

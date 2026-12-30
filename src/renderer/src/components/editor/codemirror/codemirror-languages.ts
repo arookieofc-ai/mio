@@ -38,11 +38,11 @@ export function resolveCodeMirrorLanguage(
   const ext = fileName.split('.').at(-1) ?? ''
   const key = normalized || ext
 
-  if (key === 'typescript' || key === 'ts' || ext === 'ts' || ext === 'mts' || ext === 'cts') {
-    return javascript({ typescript: true, jsx: false })
-  }
   if (key === 'typescriptreact' || key === 'tsx' || ext === 'tsx') {
     return javascript({ typescript: true, jsx: true })
+  }
+  if (key === 'typescript' || key === 'ts' || ext === 'ts' || ext === 'mts' || ext === 'cts') {
+    return javascript({ typescript: true, jsx: false })
   }
   if (key === 'javascriptreact' || key === 'jsx' || ext === 'jsx') {
     return javascript({ typescript: false, jsx: true })

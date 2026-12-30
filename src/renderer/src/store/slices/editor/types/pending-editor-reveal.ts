@@ -1,4 +1,7 @@
+import type { FileRangeEnd } from '../../../../../../shared/file-links/file-link-location'
+
 export type PendingEditorReveal = {
+  rangeEnd?: FileRangeEnd
   filePath: string
   fileId?: string
   line: number

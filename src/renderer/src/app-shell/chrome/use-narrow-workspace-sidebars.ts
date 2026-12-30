@@ -1,4 +1,4 @@
-import { useLayoutEffect, type RefObject } from 'react'
+import { useLayoutEffect } from 'react'
 import { useAppStore } from '@/store'
 import { selectAppRailWidth } from '@/components/app-rail/app-rail-layout'
 import {
@@ -7,12 +7,8 @@ import {
 } from '@/components/right-sidebar/layout/right-sidebar-width'
 
 /** When both sidebars cannot fit beside each other, keep the one the user just opened. */
-export function useNarrowWorkspaceSidebars(
-  ref: RefObject<HTMLDivElement | null>,
-  enabled: boolean
-): void {
+export function useNarrowWorkspaceSidebars(shell: HTMLDivElement | null, enabled: boolean): void {
   useLayoutEffect(() => {
-    const shell = ref.current
     if (!enabled || !shell) {
       return
     }
@@ -21,15 +17,13 @@ export function useNarrowWorkspaceSidebars(
       if (!state.sidebarOpen || !state.rightSidebarOpen) {
         return
       }
-      const appRailWidth = selectAppRailWidth(state)
-      // The app rail is on the left. Tool-window rails therefore remain independent columns,
-      // including the right rail that used to be hosted inside the app rail.
-      const standaloneRightRail = state.activityBarPosition === 'side'
-      const rail =
-        state.activityBarPosition === 'side'
-          ? RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH * (standaloneRightRail ? 2 : 1)
+      const railWidth = selectAppRailWidth(state) || RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH
+      const rails = selectAppRailWidth(state)
+        ? shell.querySelectorAll('[data-app-rail-nav]').length
+        : state.activityBarPosition === 'side'
+          ? 2
           : 0
-      const available = shell.clientWidth - appRailWidth - state.sidebarWidth - rail
+      const available = shell.clientWidth - state.sidebarWidth - rails * railWidth
       if (available < RIGHT_SIDEBAR_MIN_WIDTH) {
         if (preferTools) {
           state.setSidebarOpen(false)
@@ -60,5 +54,5 @@ export function useNarrowWorkspaceSidebars(
       unsubscribe()
       observer.disconnect()
     }
-  }, [ref, enabled])
+  }, [shell, enabled])
 }

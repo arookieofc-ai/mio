@@ -14,19 +14,15 @@ import { useWorkspaceBoardMovedHint } from './use-workspace-board-moved-hint'
 type SidebarToolbarProps = {
   workspaceBoardOpen: boolean
   workspaceBoardDragPreviewOpen?: boolean
-  onWorkspaceBoardToggle: () => void
+  onWorkspaceBoardToggle?: () => void
 }
 
-const SidebarToolbar = React.memo(function SidebarToolbar({
+function WorkspaceBoardButton({
   workspaceBoardOpen,
   workspaceBoardDragPreviewOpen = false,
   onWorkspaceBoardToggle
-}: SidebarToolbarProps) {
+}: SidebarToolbarProps): React.JSX.Element {
   const t = useTranslate()
-  // Subscribe across this memo boundary so asynchronously applied locale changes relabel the toolbar and its children.
-  useTranslation()
-  // The rail owns Settings and Help when it is on.
-  const appRailVisible = useAppStore(selectAppRailVisible)
   const movedHint = useWorkspaceBoardMovedHint()
   const movedHintId = React.useId()
   const boardButtonRef = React.useRef<HTMLButtonElement>(null)
@@ -57,9 +53,80 @@ const SidebarToolbar = React.memo(function SidebarToolbar({
 
   const handleWorkspaceBoardClick = (): void => {
     movedHint.hide()
-    onWorkspaceBoardToggle()
+    onWorkspaceBoardToggle?.()
   }
 
+  return (
+    <>
+      <Tooltip
+        open={boardLabelOpen && !boardLabelSuppressed}
+        onOpenChange={(open) =>
+          setBoardLabelOpen(
+            open &&
+              !boardLabelSuppressed &&
+              labelGestureCountRef.current === labelSuppressionCountRef.current
+          )
+        }
+      >
+        <TooltipTrigger
+          asChild
+          // A hover or focus that starts while the hint is up must not open the label once it fades;
+          // preventing these stops Radix from arming its delayed open. A fresh gesture afterwards works.
+          onPointerEnter={recordLabelGesture}
+          onPointerMove={(event) => {
+            if (boardLabelSuppressed) {
+              event.preventDefault()
+            }
+          }}
+          onFocus={(event) => {
+            recordLabelGesture()
+            if (boardLabelSuppressed) {
+              event.preventDefault()
+            }
+          }}
+        >
+          <Button
+            ref={boardButtonRef}
+            variant={workspaceBoardOpen || workspaceBoardDragPreviewOpen ? 'secondary' : 'ghost'}
+            size="icon-xs"
+            type="button"
+            aria-label={t('auto.components.sidebar.SidebarToolbar.49f62c5665', 'Workspace board')}
+            aria-pressed={workspaceBoardOpen}
+            data-workspace-board-trigger=""
+            data-workspace-board-preview={workspaceBoardDragPreviewOpen ? 'true' : undefined}
+            onClick={handleWorkspaceBoardClick}
+            className="text-muted-foreground"
+            // Spread only while showing: an undefined value would override Radix's own describedby.
+            {...(movedHint.showing ? { 'aria-describedby': movedHintId } : {})}
+          >
+            <Kanban className="size-3.5" />
+          </Button>
+        </TooltipTrigger>
+        {boardLabelSuppressed ? null : (
+          <TooltipContent side="top" sideOffset={4}>
+            {workspaceBoardOpen
+              ? t('auto.components.sidebar.SidebarToolbar.a30e34eb5c', 'Close workspace board')
+              : t('auto.components.sidebar.SidebarToolbar.49f62c5665', 'Workspace board')}
+          </TooltipContent>
+        )}
+      </Tooltip>
+      {/* Unmounted outright (no fade) while a rail page hides the button it points at. */}
+      {movedHint.listVisible ? (
+        <WorkspaceBoardMovedHint
+          id={movedHintId}
+          open={movedHint.showing}
+          anchorRef={boardButtonRef}
+        >
+          {movedHintText}
+        </WorkspaceBoardMovedHint>
+      ) : null}
+    </>
+  )
+}
+
+const SidebarToolbar = React.memo(function SidebarToolbar(props: SidebarToolbarProps) {
+  useTranslation()
+  const appRailVisible = useAppStore(selectAppRailVisible)
   return (
     <div className="mt-auto shrink-0">
       <div className="flex items-center justify-between border-t border-worktree-sidebar-border px-2 py-1.5">
@@ -68,73 +135,7 @@ const SidebarToolbar = React.memo(function SidebarToolbar({
         </div>
         <div className="flex items-center gap-1">
           <ScrollToCurrentWorkspaceToolbarButton />
-          <Tooltip
-            open={boardLabelOpen && !boardLabelSuppressed}
-            onOpenChange={(open) =>
-              setBoardLabelOpen(
-                open &&
-                  !boardLabelSuppressed &&
-                  labelGestureCountRef.current === labelSuppressionCountRef.current
-              )
-            }
-          >
-            <TooltipTrigger
-              asChild
-              // A hover or focus that starts while the hint is up must not open the label once it fades;
-              // preventing these stops Radix from arming its delayed open. A fresh gesture afterwards works.
-              onPointerEnter={recordLabelGesture}
-              onPointerMove={(event) => {
-                if (boardLabelSuppressed) {
-                  event.preventDefault()
-                }
-              }}
-              onFocus={(event) => {
-                recordLabelGesture()
-                if (boardLabelSuppressed) {
-                  event.preventDefault()
-                }
-              }}
-            >
-              <Button
-                ref={boardButtonRef}
-                variant={
-                  workspaceBoardOpen || workspaceBoardDragPreviewOpen ? 'secondary' : 'ghost'
-                }
-                size="icon-xs"
-                type="button"
-                aria-label={t(
-                  'auto.components.sidebar.SidebarToolbar.49f62c5665',
-                  'Workspace board'
-                )}
-                aria-pressed={workspaceBoardOpen}
-                data-workspace-board-trigger=""
-                data-workspace-board-preview={workspaceBoardDragPreviewOpen ? 'true' : undefined}
-                onClick={handleWorkspaceBoardClick}
-                className="text-muted-foreground"
-                // Spread only while showing: an undefined value would override Radix's own describedby.
-                {...(movedHint.showing ? { 'aria-describedby': movedHintId } : {})}
-              >
-                <Kanban className="size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            {boardLabelSuppressed ? null : (
-              <TooltipContent side="top" sideOffset={4}>
-                {workspaceBoardOpen
-                  ? t('auto.components.sidebar.SidebarToolbar.a30e34eb5c', 'Close workspace board')
-                  : t('auto.components.sidebar.SidebarToolbar.49f62c5665', 'Workspace board')}
-              </TooltipContent>
-            )}
-          </Tooltip>
-          {/* Unmounted outright (no fade) while a rail page hides the button it points at. */}
-          {movedHint.listVisible ? (
-            <WorkspaceBoardMovedHint
-              id={movedHintId}
-              open={movedHint.showing}
-              anchorRef={boardButtonRef}
-            >
-              {movedHintText}
-            </WorkspaceBoardMovedHint>
-          ) : null}
+          {props.onWorkspaceBoardToggle ? <WorkspaceBoardButton {...props} /> : null}
         </div>
       </div>
     </div>

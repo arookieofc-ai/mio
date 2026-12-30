@@ -52,6 +52,7 @@ import { createWebRuntimeApi } from './preload-api/runtime/web-runtime-api'
 import { createRuntimeEnvironmentsApi } from './preload-api/runtime/web-runtime-environments-api'
 import { webRuntimeState } from './runtime/client/web-runtime-session'
 import { createWebSettingsApi } from './preload-api/preferences/web-settings-api'
+import { createWebAgentCliAutoUpdateApi } from './preload-api/preferences/web-agent-cli-auto-update-api'
 import { createShellApi } from './preload-api/browser/web-shell-api'
 import { createWebSpeechApi } from './preload-api/agents/web-speech-api'
 import { createWebStarNagApi } from './preload-api/app/web-star-nag-api'
@@ -68,6 +69,7 @@ import {
 import { createWebSparsePresetsApi } from './preload-api/web-sparse-presets-api'
 import { createWebWorkspacePortsApi } from './preload-api/host-capabilities/web-workspace-ports-api'
 import { createWebLinkPreviewApi } from './preload-api/browser/web-link-preview-api'
+import { createTauriWslMoveApi } from './preload-api/wsl/tauri-wsl-move-api'
 import { createWorkspaceCleanupApi } from './preload-api/workspaces/web-workspace-cleanup-api'
 import { createWebWorkspaceSessionApi } from './preload-api/workspaces/web-workspace-session-api'
 import { createWorktreesApi } from './preload-api/workspaces/web-worktrees-api'
@@ -113,6 +115,7 @@ function createWebPreloadApi(): Omit<Partial<PreloadApi>, 'settings' | 'plugins'
     runtime: createWebRuntimeApi(),
     nativeChat: createWebNativeChatApi(),
     speech: createWebSpeechApi(),
+    ...createWebAgentCliAutoUpdateApi(),
     runtimeEnvironments: createRuntimeEnvironmentsApi(),
     repos: createReposApi(),
     projects: createWebProjectsApi(),
@@ -193,7 +196,7 @@ function createWebPreloadApi(): Omit<Partial<PreloadApi>, 'settings' | 'plugins'
       resolveMappedDrivePath: () => Promise.resolve(null)
     },
     // Desktop-only: a web client never owns a WSL move's desktop stores.
-    wslMove: {
+    wslMove: createTauriWslMoveApi() ?? {
       listPendingRendererRewrites: () => Promise.resolve([]),
       recordStoreRewritten: () => Promise.resolve({ recorded: false, reason: 'gated-off' }),
       preview: () => Promise.resolve({ outcome: 'refused', code: 'wsl_move_unavailable' }),

@@ -324,6 +324,8 @@ export type NativeChatMessage = AgentJournalProducerLinkage & {
   /** Client-derived submission facts; never persisted and independent of transcript placement. */
   deliveryState?: 'pending' | 'unknown'
   queuedMessageId?: string
+  /** The running turn has yet to accept this queued steer. */
+  steers?: true
   /** Unsent rows belong to no turn. Draw at journal position, or after the conversation when unplaced. */
   unsent?: true
   /** This client's send, made while the chat read Stopping, that the host has not recorded yet. */

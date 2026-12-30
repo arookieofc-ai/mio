@@ -5,6 +5,7 @@ import type {
 } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import type { CheckStatus as CoarseCheckStatus } from '../../../../../shared/github/pull-requests/pull-request-types'
 type CheckStatus = CoarseCheckStatus | 'cancelled'
+import { activityItemStatus } from './activity-bar-item-names'
 import { cn } from '@/lib/class-names'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -65,7 +66,7 @@ export function RightSidebarTopActivityBar({
           active={effectiveTab === item.id}
           onClick={(fromKeyboard) => onSelectTab(item.id, fromKeyboard)}
           layout="top"
-          statusIndicator={item.id === 'checks' ? checksStatus : null}
+          statusIndicator={activityItemStatus(item, checksStatus)}
           compact={topActivityLayout.compactIds.has(item.id)}
         />
       ))}

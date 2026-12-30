@@ -7,8 +7,8 @@ describe('holds after a set-aside sidecar', () => {
     // Held at listing time (the check failed safe), then definitely unused by the prune after it.
     const inUse = vi.fn().mockResolvedValueOnce(true).mockResolvedValue(false)
     const ports = fakePorts({
-      load: () => ({
-        kind: 'readable',
+      load: async () => ({
+        kind: 'readable' as const,
         records: new Map(),
         unknownKeys: new Set(),
         holdDistrosOnceListed: true
@@ -25,8 +25,8 @@ describe('holds after a set-aside sidecar', () => {
 
   it('keeps the hold while the distro stays in use', async () => {
     const ports = fakePorts({
-      load: () => ({
-        kind: 'readable',
+      load: async () => ({
+        kind: 'readable' as const,
         records: new Map(),
         unknownKeys: new Set(),
         holdDistrosOnceListed: true

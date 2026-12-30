@@ -1,8 +1,8 @@
 /** Keep local fence tokens beside the profile to recognize this desktop's exited holders after restart (BUG-23). Lost entries only forfeit early reclaim; they never grant fence authority. */
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { hostname, uptime } from 'node:os'
 import { dirname, join } from 'node:path'
-import { writeDurableSecureJsonFile } from '../../../shared/secure-storage/secure-file'
+import { writeDurableSecureJsonFileAsync } from '../../credentials/credential-file-io'
 
 export const MIOD_HELD_FENCE_TOKENS_FILE_NAME = 'miod-held-fence-tokens.json'
 // Older entries are leaks from releases never confirmed; the fence went stale long ago anyway.
@@ -14,6 +14,8 @@ const BOOT_TOLERANCE_MS = 60_000
 type HeldFence = { token: string; pid: number; host: string; bootedAt: number; at: number }
 
 let file: string | null = null
+// Token writes are best effort but must stay ordered: a lost reply can be followed by forget/remember.
+let pendingUpdate: Promise<void> = Promise.resolve()
 
 export function initMiodHeldFenceTokenFile(dataFile: string): void {
   file = join(dirname(dataFile), MIOD_HELD_FENCE_TOKENS_FILE_NAME)
@@ -23,9 +25,9 @@ function bootedAt(): number {
   return Date.now() - uptime() * 1000
 }
 
-function readHeld(): HeldFence[] {
+async function readHeld(path: string): Promise<HeldFence[]> {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(file ?? '', 'utf-8'))
+    const parsed: unknown = JSON.parse(await readFile(path, 'utf-8'))
     const fresh = Date.now() - MAX_AGE_MS
     return Array.isArray(parsed)
       ? parsed.filter((entry) => isHeldFence(entry) && entry.at > fresh)
@@ -52,30 +54,39 @@ function isHeldFence(entry: unknown): entry is HeldFence {
   )
 }
 
-function updateHeld(change: (held: HeldFence[]) => HeldFence[] | null): void {
-  if (!file) {
-    return
+async function publishHeld(path: string, next: HeldFence[]): Promise<void> {
+  // Stages beside the file and publishes by rename, so a failed write leaves the previous list.
+  await writeDurableSecureJsonFileAsync(path, next)
+}
+
+function updateHeld(change: (held: HeldFence[]) => HeldFence[] | null): Promise<void> {
+  const path = file
+  if (!path) {
+    return Promise.resolve()
   }
-  try {
-    const next = change(readHeld())
-    if (next) {
-      writeDurableSecureJsonFile(file, next)
-    }
-  } catch (error) {
-    console.warn(`[miod] Could not update the held fence token file: ${String(error)}`)
-  }
+  pendingUpdate = pendingUpdate
+    .then(async () => {
+      const next = change(await readHeld(path))
+      if (next) {
+        await publishHeld(path, next)
+      }
+    })
+    .catch((error: unknown) => {
+      console.warn(`[miod] Could not update the held fence token file: ${String(error)}`)
+    })
+  return pendingUpdate
 }
 
 /** Remember before sending the lock command so a lost success reply still leaves a provable token. */
-export function rememberHeldMiodFence(token: string): void {
-  updateHeld((held) => [
+export function rememberHeldMiodFence(token: string): Promise<void> {
+  return updateHeld((held) => [
     ...held,
     { token, pid: process.pid, host: hostname(), bootedAt: bootedAt(), at: Date.now() }
   ])
 }
 
-export function forgetHeldMiodFence(token: string): void {
-  updateHeld((held) =>
+export function forgetHeldMiodFence(token: string): Promise<void> {
+  return updateHeld((held) =>
     held.some((entry) => entry.token === token)
       ? held.filter((entry) => entry.token !== token)
       : null
@@ -83,12 +94,13 @@ export function forgetHeldMiodFence(token: string): void {
 }
 
 /** Only positively exited holders from this machine/boot qualify; all others may live. */
-export function miodFenceTokensHeldByExitedProcesses(): string[] {
-  return file
-    ? readHeld()
-        .filter(heldByExitedProcess)
-        .map((entry) => entry.token)
-    : []
+export async function miodFenceTokensHeldByExitedProcesses(): Promise<string[]> {
+  const path = file
+  if (!path) {
+    return []
+  }
+  await pendingUpdate
+  return (await readHeld(path)).filter(heldByExitedProcess).map((entry) => entry.token)
 }
 
 function heldByExitedProcess(entry: HeldFence): boolean {

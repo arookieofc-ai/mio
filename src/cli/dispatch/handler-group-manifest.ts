@@ -101,7 +101,7 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
   ...WORKTREE_HANDLER_GROUPS,
   {
     name: 'file',
-    keys: ['file open', 'file diff', 'file open-changed', 'file semantic'],
+    keys: ['file open', 'file diff', 'file open-changed', 'file semantic', 'file context'],
     load: async () => (await import('../files/file.js')).FILE_HANDLERS
   },
   {

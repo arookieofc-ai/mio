@@ -4,9 +4,13 @@
  */
 import { join } from 'node:path'
 import { z } from 'zod'
+import { errorCode } from '../../../shared/errors/errno-code'
+import {
+  readNodeFileSyncWithinLimit,
+  readNodeFileWithinLimit
+} from '../../../shared/file-content/node-bounded-file-reader'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { writeSecureJsonFileWithinLimit } from '../../../shared/secure-storage/bounded-secure-json-file'
-import { readNodeFileSyncWithinLimit } from '../../../shared/file-content/node-bounded-file-reader'
 
 const KEPT_FILE = 'mio-wsl-hosts-kept-for-peers.json'
 const MAX_KEPT_FILE_BYTES = 64 * 1024
@@ -22,12 +26,37 @@ function keptFile(userDataPath: string): string {
   return join(userDataPath, KEPT_FILE)
 }
 
+function parseKeptList(buffer: Buffer): string[] {
+  return KeptListSchema.parse(JSON.parse(buffer.toString('utf8'))).environmentIds
+}
+
 function readKeptList(userDataPath: string): string[] {
   try {
     const { buffer } = readNodeFileSyncWithinLimit(keptFile(userDataPath), MAX_KEPT_FILE_BYTES)
-    return KeptListSchema.parse(JSON.parse(buffer.toString('utf8'))).environmentIds
-  } catch {
-    return []
+    return parseKeptList(buffer)
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') {
+      return []
+    }
+    throw error
+  }
+}
+
+export async function wslHostKeptForPeers(
+  userDataPath: string,
+  environmentId: string
+): Promise<boolean> {
+  try {
+    const { buffer } = await readNodeFileWithinLimit(keptFile(userDataPath), MAX_KEPT_FILE_BYTES, {
+      regularFileOnly: true
+    })
+    return parseKeptList(buffer).includes(environmentId)
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') {
+      return false
+    }
+    // An unreadable list cannot prove the removed server stopped.
+    throw error
   }
 }
 

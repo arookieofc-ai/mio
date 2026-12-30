@@ -2,6 +2,7 @@ import { access, lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/pro
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { removeHostTree } from '../filesystem/host-tree-removal'
+import { managedDataAccountProviders } from '../../shared/agent-accounts/managed-account-types'
 import type {
   ManagedDataAccountProvider,
   ManagedDataAccountsState
@@ -180,7 +181,7 @@ export class ManagedDataAccountProfileRemoval {
     if (!(await pathExists(this.root))) {
       return
     }
-    for (const provider of ['opencode', 'devin'] as const) {
+    for (const provider of managedDataAccountProviders) {
       try {
         const registered = new Set(list(provider).accounts.map((account) => account.id))
         await this.retry(provider, registered)

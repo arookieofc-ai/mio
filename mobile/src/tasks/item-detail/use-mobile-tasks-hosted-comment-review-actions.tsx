@@ -1,11 +1,12 @@
+import { translate } from '../../i18n/mobile-i18n'
+import { triggerError } from '../../platform/haptics/haptics'
 import { refreshMobileTaskPRChecks } from '../hosted-review/mobile-task-pr-check-refresh'
-import { mergeGitHubReviewerRequests } from '../hosted-review/mobile-task-reviewer-request-merge'
 import { githubTaskKey, sameGitHubTask, requireGitHubTaskTarget } from './github-task-identity'
 import { useClipboardWriter } from '../../platform/clipboard/clipboard'
 import type { HostedMetadataActionsModel } from './use-mobile-tasks-hosted-metadata-actions'
 import { scheduleMobileTaskCopyFeedbackReset } from '../screen/mobile-task-copy-feedback-timer'
 import { useCallback } from 'react'
-import type { DetailComment } from '../mobile-tasks-provider-detail-types'
+import type { DetailComment, GitHubAssignableUser } from '../mobile-tasks-provider-detail-types'
 import type { TaskItem } from '../mobile-tasks-project-workspace-types'
 import { splitReviewerList } from './mobile-tasks-reviewer-linear'
 import {
@@ -60,8 +61,13 @@ export function useMobileTasksHostedCommentReviewActions<
     setItemReviewersDraft,
     setItems
   } = model
-  const { commentSendNotice, beginCommentSend, holdUnconfirmedCommentSend, noteCommentNotSent } =
-    useMobileTaskCommentSendOutcome(model)
+  const {
+    commentSendNotice,
+    beginCommentSend,
+    holdUnconfirmedCommentSend,
+    refreshIfReopened,
+    noteCommentNotSent
+  } = useMobileTaskCommentSendOutcome(model)
   const addHostedItemComment = useCallback(
     async (
       item: Extract<TaskItem, { provider: 'github' }> | Extract<TaskItem, { provider: 'gitlab' }>
@@ -124,10 +130,14 @@ export function useMobileTasksHostedCommentReviewActions<
                   )
                 )
         if (written.ok === false) {
-          throw new Error(written.error ?? 'Failed to add comment')
+          throw new Error(
+            written.error ??
+              translate('tasks.itemActions.addCommentFailed', 'Failed to add comment')
+          )
         }
         clearDraft()
         if (!isCurrent()) {
+          refreshIfReopened(send)
           return
         }
         const comment: DetailComment = written.comment ?? {
@@ -154,7 +164,12 @@ export function useMobileTasksHostedCommentReviewActions<
         if (!isCurrent()) {
           return
         }
-        setError(err instanceof Error ? err.message : 'Failed to add comment')
+        triggerError()
+        setError(
+          err instanceof Error
+            ? err.message
+            : translate('tasks.itemActions.addCommentFailed', 'Failed to add comment')
+        )
       } finally {
         finish()
       }
@@ -169,7 +184,12 @@ export function useMobileTasksHostedCommentReviewActions<
         setCopiedLinkKey(key)
         scheduleMobileTaskCopyFeedbackReset(copiedLinkResetTimerRef, key, setCopiedLinkKey)
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to copy link')
+        triggerError()
+        setError(
+          err instanceof Error
+            ? err.message
+            : translate('tasks.itemActions.copyLinkFailed', 'Failed to copy link')
+        )
       }
     },
     [clipboard]
@@ -182,7 +202,12 @@ export function useMobileTasksHostedCommentReviewActions<
         setCopiedLinkKey(key)
         scheduleMobileTaskCopyFeedbackReset(copiedLinkResetTimerRef, key, setCopiedLinkKey)
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to copy text')
+        triggerError()
+        setError(
+          err instanceof Error
+            ? err.message
+            : translate('tasks.itemActions.copyTextFailed', 'Failed to copy text')
+        )
       }
     },
     [clipboard]
@@ -216,17 +241,36 @@ export function useMobileTasksHostedCommentReviewActions<
         )
         const result = githubReviewerRequest.interpret(reply)
         if (result.ok === false) {
-          throw new Error(result.error ?? 'Failed to request reviewers')
+          throw new Error(
+            result.error ??
+              translate('tasks.itemActions.requestReviewersFailed', 'Failed to request reviewers')
+          )
         }
         if (!isCurrent()) {
           return
         }
-        const nextReviewRequests = mergeGitHubReviewerRequests(
-          detailPayload?.provider === 'github'
+        const nextReviewRequests = (() => {
+          const byLogin = new Map<string, GitHubAssignableUser>()
+          for (const reviewer of detailPayload?.provider === 'github'
             ? detailPayload.reviewRequests
-            : (item.source.reviewRequests ?? []),
-          reviewers
-        )
+            : (item.source.reviewRequests ?? [])) {
+            const login = reviewer.login.trim()
+            if (login) {
+              byLogin.set(login.toLowerCase(), reviewer)
+            }
+          }
+          for (const login of reviewers) {
+            const normalized = login.trim().replace(/^@/, '')
+            if (normalized && !byLogin.has(normalized.toLowerCase())) {
+              byLogin.set(normalized.toLowerCase(), {
+                login: normalized,
+                name: null,
+                avatarUrl: null
+              })
+            }
+          }
+          return Array.from(byLogin.values())
+        })()
         setActionItem((current) =>
           sameGitHubTask(current, item)
             ? {
@@ -257,7 +301,12 @@ export function useMobileTasksHostedCommentReviewActions<
         if (!isCurrent()) {
           return
         }
-        setError(err instanceof Error ? err.message : 'Failed to request reviewers')
+        triggerError()
+        setError(
+          err instanceof Error
+            ? err.message
+            : translate('tasks.itemActions.requestReviewersFailed', 'Failed to request reviewers')
+        )
       } finally {
         finish()
       }

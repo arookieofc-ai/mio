@@ -2,6 +2,12 @@ import type {
   AgentStatusState,
   AgentType
 } from '../../../../../shared/agent-status/contracts/agent-status-types'
+import type {
+  AttentionEvent,
+  AttentionEventState
+} from '../../../../../shared/attention/attention-event-contract'
+import { AttentionEventLedger } from '../../../../../shared/attention/attention-event-ledger'
+import type { AttentionEventStore } from '../../../../../shared/attention/attention-event-store'
 import { agentVerdictDisplayMark } from '../../../../../shared/agent-status/lifecycle/agent-main-agent-verdict'
 import type {
   DashboardCard,
@@ -14,8 +20,17 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import type { AgentPaneThread } from '@/components/activity/threads/activity-thread-types'
+import {
+  attentionEventFor,
+  orchestrationAttentionStatus,
+  orchestrationForActivityThread
+} from './attention-inbox-event-projection'
+import { newestFirst, sortInbox } from './attention-inbox-filters'
 
-export type AttentionStatus = 'needs-you' | 'working' | 'failed' | 'done'
+export { attentionItemKey } from './attention-inbox-event-projection'
+export { countAttentionInboxStatuses, filterAttentionInboxItems } from './attention-inbox-filters'
+
+export type AttentionStatus = AttentionEventState
 export type AwayGroup = 'needs-you' | 'failed' | 'done'
 export type AttentionInboxFilter = AttentionStatus | 'all'
 export type AwaySummarySurface = 'dashboard' | 'activity'
@@ -39,6 +54,7 @@ export type AttentionInboxItem = {
   /** State entry or completion time; the away cursor compares against this. */
   timestamp: number
   unseen: boolean
+  attentionEvent: AttentionEvent
 }
 
 export type AwaySummaryGroups = {
@@ -47,37 +63,14 @@ export type AwaySummaryGroups = {
   done: AttentionInboxItem[]
 }
 
-const STATUS_RANK: Record<AttentionStatus, number> = {
-  'needs-you': 0,
-  failed: 1,
-  working: 2,
-  done: 3
-}
-
-const HOSTLESS_KEY = 'host:unknown'
-
-/** Composite identity keeps same pane keys on different execution hosts distinct. */
-export function attentionItemKey(item: {
-  paneKey: string
-  executionHostId?: ExecutionHostId
-}): string {
-  return `${item.executionHostId ?? HOSTLESS_KEY}\u0000${item.paneKey}`
-}
-
-function newestFirst(a: AttentionInboxItem, b: AttentionInboxItem): number {
-  return b.timestamp - a.timestamp
-}
-
-function sortInbox(items: AttentionInboxItem[]): AttentionInboxItem[] {
-  return [...items].sort(
-    (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || newestFirst(a, b)
-  )
-}
-
 function dashboardStatus(card: DashboardCard): AttentionStatus {
   // A failed verdict keeps its summary slot even though the card stays in Done for stable columns.
   if (card.verdict === 'failed') {
     return 'failed'
+  }
+  const orchestrationStatus = orchestrationAttentionStatus(card.orchestration)
+  if (orchestrationStatus !== null) {
+    return orchestrationStatus
   }
   if (card.bucket === 'attention') {
     return 'needs-you'
@@ -101,18 +94,28 @@ function dashboardTimestamp(card: DashboardCard): number {
 }
 
 export function attentionItemFromDashboardCard(card: DashboardCard): AttentionInboxItem {
+  const status = dashboardStatus(card)
+  const timestamp = dashboardTimestamp(card)
+  const attentionEvent = attentionEventFor({
+    paneKey: card.paneKey,
+    executionHostId: card.executionHostId,
+    status,
+    timestamp,
+    orchestration: card.orchestration
+  })
   const item: AttentionInboxItem = {
-    id: attentionItemKey(card),
+    id: attentionEvent.dedupeKey,
     paneKey: card.paneKey,
     source: 'dashboard',
-    status: dashboardStatus(card),
+    status,
     title: dashboardTitle(card),
     preview: dashboardPreview(card),
     agentType: card.agentType,
     repoName: card.repoName,
     worktreeName: card.worktreeName,
-    timestamp: dashboardTimestamp(card),
-    unseen: card.unseen
+    timestamp,
+    unseen: card.unseen,
+    attentionEvent
   }
   const optional: Partial<AttentionInboxItem> = {}
   if (card.executionHostId !== undefined) {
@@ -147,6 +150,10 @@ function activityStatus(thread: AgentPaneThread): AttentionStatus {
   if (entry && agentVerdictDisplayMark(entry) === 'failed') {
     return 'failed'
   }
+  const orchestrationStatus = orchestrationAttentionStatus(orchestrationForActivityThread(thread))
+  if (orchestrationStatus !== null) {
+    return orchestrationStatus
+  }
   const state = thread.currentAgentState ?? historicalVerdictState(thread)
   if (state === 'blocked' || state === 'waiting') {
     return 'needs-you'
@@ -169,16 +176,25 @@ export function attentionItemFromActivityThread(
   thread: AgentPaneThread,
   defaultHostId: ExecutionHostId
 ): AttentionInboxItem {
+  const orchestration = orchestrationForActivityThread(thread)
   const executionHostId = getWorktreeExecutionHostId(
     thread.worktree,
     thread.repo ?? undefined,
     defaultHostId
   )
+  const status = activityStatus(thread)
+  const attentionEvent = attentionEventFor({
+    paneKey: thread.paneKey,
+    executionHostId,
+    status,
+    timestamp: thread.latestTimestamp,
+    orchestration
+  })
   return {
-    id: attentionItemKey({ paneKey: thread.paneKey, executionHostId }),
+    id: attentionEvent.dedupeKey,
     paneKey: thread.paneKey,
     source: 'activity',
-    status: activityStatus(thread),
+    status,
     title: thread.paneTitle,
     preview: thread.responsePreview,
     agentType: thread.agentType,
@@ -188,32 +204,52 @@ export function attentionItemFromActivityThread(
     hostKind: hostKindFor(executionHostId),
     workspaceKind: thread.repo && isFolderRepo(thread.repo) ? 'folder' : 'worktree',
     timestamp: thread.latestTimestamp,
-    unseen: thread.unread
+    unseen: thread.unread,
+    attentionEvent
   }
 }
 
 /** Keep the newest row per composite pane identity; idle cards carry no inbox news. */
-export function dedupeAttentionItems(items: AttentionInboxItem[]): AttentionInboxItem[] {
-  const byKey = new Map<string, AttentionInboxItem>()
+export function dedupeAttentionItems(
+  items: AttentionInboxItem[],
+  attentionEventStore?: AttentionEventStore
+): AttentionInboxItem[] {
+  const ledger = new AttentionEventLedger()
+  const firstItemByEventId = new Map<string, AttentionInboxItem>()
   for (const item of items) {
-    const existing = byKey.get(item.id)
-    if (!existing || item.timestamp > existing.timestamp) {
-      byKey.set(item.id, item)
+    ledger.upsert(item.attentionEvent)
+    if (!firstItemByEventId.has(item.attentionEvent.eventId)) {
+      firstItemByEventId.set(item.attentionEvent.eventId, item)
     }
   }
-  return [...byKey.values()]
+  const deduped = ledger.list().flatMap((event) => {
+    const item = firstItemByEventId.get(event.eventId)
+    return item ? [item] : []
+  })
+  if (!attentionEventStore) {
+    return deduped
+  }
+  return deduped.map((item) => {
+    const attentionEvent = attentionEventStore.ingest(item.attentionEvent)
+    return {
+      ...item,
+      attentionEvent,
+      unseen: item.unseen && !attentionEventStore.isAcknowledged(attentionEvent)
+    }
+  })
 }
 
 export function buildAttentionInboxItems(
   cards: readonly DashboardCard[],
   threads: readonly AgentPaneThread[] = [],
-  defaultHostId: ExecutionHostId = 'local'
+  defaultHostId: ExecutionHostId = 'local',
+  attentionEventStore?: AttentionEventStore
 ): AttentionInboxItem[] {
   const items = [
     ...cards.filter((card) => card.bucket !== 'idle').map(attentionItemFromDashboardCard),
     ...threads.map((thread) => attentionItemFromActivityThread(thread, defaultHostId))
   ]
-  return sortInbox(dedupeAttentionItems(items))
+  return sortInbox(dedupeAttentionItems(items, attentionEventStore))
 }
 
 /** Recapping needs a real cursor; without one, only unacknowledged news counts as unseen. */
@@ -248,48 +284,4 @@ export function buildAwaySummaryGroups(
 
 export function awaySummaryGroupsAreEmpty(groups: AwaySummaryGroups): boolean {
   return groups.needsYou.length + groups.failed.length + groups.done.length === 0
-}
-
-function inboxSearchText(item: AttentionInboxItem): string {
-  return [
-    item.title,
-    item.preview,
-    item.askSummary,
-    item.repoName,
-    item.worktreeName,
-    item.agentType,
-    item.hostLabel,
-    item.paneKey
-  ]
-    .filter((part): part is string => typeof part === 'string' && part.length > 0)
-    .join(' ')
-    .toLowerCase()
-}
-
-export function filterAttentionInboxItems(
-  items: readonly AttentionInboxItem[],
-  query: string,
-  status: AttentionInboxFilter
-): AttentionInboxItem[] {
-  const normalized = query.trim().toLowerCase()
-  return items.filter(
-    (item) =>
-      (status === 'all' || item.status === status) &&
-      (normalized.length === 0 || inboxSearchText(item).includes(normalized))
-  )
-}
-
-export function countAttentionInboxStatuses(
-  items: readonly AttentionInboxItem[]
-): Record<AttentionStatus, number> {
-  const counts: Record<AttentionStatus, number> = {
-    'needs-you': 0,
-    working: 0,
-    failed: 0,
-    done: 0
-  }
-  for (const item of items) {
-    counts[item.status] += 1
-  }
-  return counts
 }

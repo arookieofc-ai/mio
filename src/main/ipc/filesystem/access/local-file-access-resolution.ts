@@ -23,6 +23,7 @@ import { isWindowsReservedDeviceName } from '../../../filesystem/windows-entry-n
 import { isChatImageTarget } from './chat-image-target'
 import { realpathAcrossWslDriveMount } from '../../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { resolveProjectFolderLinkPath } from '../../shell/project-folder-link-path'
+import { assertWslBridgePathOnline } from '../../../wsl/host-lifecycle/wsl-bridge-offline'
 
 const USER_FILE_NEEDS_ABSOLUTE_PATH_MESSAGE =
   'Access denied: a file opened by name needs an absolute path.'
@@ -34,6 +35,7 @@ export async function resolveDesktopAuthorizedPath(
   store: RuntimeStore,
   options: ResolveAuthorizedPathOptions = {}
 ): Promise<string> {
+  assertWslBridgePathOnline(targetPath)
   return resolveAuthorizedPath(targetPath, store, {
     ...options,
     ...(await getFloatingWorkspaceFileRoots(store))
@@ -254,6 +256,9 @@ export async function resolveLocalRequestPath(
   // Rename operates on link entries, not their resolved targets.
   const options = { preserveSymlink: operation === 'rename-from' || operation === 'rename-to' }
   const fileAccess = parseLocalFileAccess(access)
+  if (typeof targetPath === 'string') {
+    assertWslBridgePathOnline(targetPath)
+  }
   const kindRule = fileAccess && declaredKindRule(fileAccess, operation, store)
   if (!fileAccess || !kindRule) {
     return resolveDesktopAuthorizedPath(targetPath, store, options)

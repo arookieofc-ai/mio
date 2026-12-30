@@ -4,6 +4,7 @@ import type {
   OpenIdeaDocumentResult
 } from '../../../shared/rpc-contract/editor/openidea-document'
 import type { startOpenIdeaServer } from './openidea-server'
+import { watchPythonStartup } from './openidea-resources'
 
 type Server = ReturnType<typeof startOpenIdeaServer>
 type DiagnosticEvent =
@@ -52,6 +53,7 @@ export async function inspectOpenIdeaDocument(
   version: number,
   retain: () => Promise<number>
 ): Promise<OpenIdeaDocumentResult> {
+  const providerBecameReady = /\.py[wi]?$/i.test(path) ? watchPythonStartup(server) : undefined
   const doc = await retain()
   let diagnostics: OpenIdeaDiagnostic[] = []
   let completed = false
@@ -63,12 +65,22 @@ export async function inspectOpenIdeaDocument(
     }
   })
   try {
-    await server.invoke('inspect_code', {
-      scope: { kind: 'files', paths: [path] },
-      request: channel.id,
-      onEvent: { $channel: channel.id }
-    })
-    const snapshot = await server.invoke<{ version: number; text: string }>('doc_snapshot', { doc })
+    const inspect = () =>
+      server.invoke('inspect_code', {
+        scope: { kind: 'files', paths: [path] },
+        request: channel.id,
+        onEvent: { $channel: channel.id }
+      })
+    await inspect()
+    const readSnapshot = () =>
+      server.invoke<{ version: number; text: string }>('doc_snapshot', { doc })
+    let snapshot = await readSnapshot()
+    if (snapshot.version === version && (await providerBecameReady?.())) {
+      completed = false
+      diagnostics = []
+      await inspect()
+      snapshot = await readSnapshot()
+    }
     if (snapshot.version !== version) {
       return { kind: 'conflict', version: snapshot.version, text: snapshot.text }
     }

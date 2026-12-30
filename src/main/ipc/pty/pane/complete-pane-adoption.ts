@@ -181,7 +181,7 @@ export async function completePaneAdoption(
       reflowHeadlessTerminalToPtyGrid: runtime?.reflowHeadlessTerminalToPtyGrid?.bind(runtime)
     })
     seedTerminalRestoreRecordsFromSpawnResult(runtime, result)
-    rememberPaneKeyForPty(result.id, paneKey)
+    rememberPaneKeyForPty(result.id, paneKey, true)
     registerPty({
       ptyId: result.id,
       worktreeId: args.worktreeId,
@@ -196,6 +196,9 @@ export async function completePaneAdoption(
     )
     if (pending) {
       pendingPtyIdBySerializerGeneration.set(pending.gen, result.id)
+    }
+    if (!args.connectionId && !result.wslDistro) {
+      runtime?.reconcileHydratedTerminalLimit?.(paneKey, args.worktreeId)
     }
     return {
       result: response,

@@ -9,7 +9,7 @@ import { migrateBotItems } from './bot-items-schema'
 import { BotItemsOwner } from './bot-items-owner'
 import { ownerCommentAttachmentBody } from './bot-item-comment-attachment-body'
 import { agentSessionAttachmentReferences } from '../native-chat/agent-session-attachments/agent-session-attachment-references'
-import { eventRecordOf } from './bot-items-rows'
+import { eventRecordOf, text, statusOf, integer } from './bot-items-rows'
 
 export { BotItemError }
 
@@ -39,6 +39,20 @@ export class BotItemsStore extends BotItemsOwner {
       hardenSqliteDatabaseFiles(path)
     }
     return new BotItemsStore(db, !writable)
+  }
+
+  markFacts(botId: string, uids: readonly string[]) {
+    return this.db
+      .prepare(
+        `SELECT uid, status, others_last_event_id FROM items
+       WHERE owner_bot_id = ? AND uid IN (SELECT value FROM json_each(?))`
+      )
+      .all(botId, JSON.stringify(uids))
+      .map((row) => ({
+        uid: text(row, 'uid'),
+        status: statusOf(row.status),
+        othersLastEventId: integer(row, 'others_last_event_id')
+      }))
   }
 
   /** Accepted uploads stay with the outbox until mail has custody, even when the first chat is deleted. */

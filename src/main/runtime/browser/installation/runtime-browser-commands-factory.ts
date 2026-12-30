@@ -5,6 +5,7 @@ import type {
   BrowserExtensionSummaryListResult
 } from '../../../../shared/browser/extensions/browser-extension-types'
 import { BrowserError } from '../../../browser/browser-error'
+import { isTeamBrowserExtensionsBlocked } from '../../../browser/browser-team-policy'
 
 import { BROWSER_UNAVAILABLE_ERROR_CODE } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { RuntimeMobileSessionBrowserTab } from '../../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
@@ -201,6 +202,12 @@ export function browserUnavailableError(): BrowserError {
 export function getRuntimeBrowserExtensions(): NonNullable<
   RuntimeBrowserCommandsFactoryOptions['extensions']
 > {
+  if (isTeamBrowserExtensionsBlocked()) {
+    throw new BrowserError(
+      'browser_extensions_disabled',
+      'Browser extensions are turned off by your team.'
+    )
+  }
   if (
     !runtimeBrowserCommandsFactoryIsAvailable() ||
     currentOptions.headless ||

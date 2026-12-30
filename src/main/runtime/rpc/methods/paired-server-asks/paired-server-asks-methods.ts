@@ -4,7 +4,12 @@
 import { defineMethod, type RpcContext } from '../../core'
 import { OrchestrationError } from '../../../orchestration/orchestration-error'
 import { isPersonCaller } from '../orchestration/access/worker-approval-access'
-import { pairedServerAsksFor } from '../../../orchestration/federation/paired-server-asks/paired-server-asks-pull'
+import {
+  knownServerAsksSupport,
+  knownServerPlatform,
+  pairedServerAsksFor,
+  readServerAsksSupport
+} from '../../../orchestration/federation/paired-server-asks/paired-server-asks-pull'
 import { decidePairedServerAsk } from '../../../orchestration/federation/paired-server-asks/paired-server-ask-decisions'
 import { safeJson } from '../../../orchestration/federation/paired-server-asks/paired-server-ask-import'
 import {
@@ -21,7 +26,9 @@ import {
   PairedServerAskDecideParams,
   PairedServerAskIntroduceParams,
   PairedServerAskListParams,
-  PairedServerDisallowParams
+  PairedServerDisallowParams,
+  PairedServerServersParams,
+  type PairedServerListItem
 } from '../../../../../shared/rpc-contract/paired-server-asks-params'
 
 function requirePerson(ctx: RpcContext, what: string): void {
@@ -69,6 +76,39 @@ async function serverNames(
     )
   )
   return new Map(names)
+}
+
+/** One paired server's row: its key and whether its Mio can send asks, as read so far. An unread one
+ *  is read in the background, so the next read knows. */
+async function pairedServerItem(
+  ctx: RpcContext,
+  entry: { environmentId: string; name: string }
+): Promise<PairedServerListItem> {
+  const server = await ctx.runtime
+    .resolveOrchestrationWorkerServer(entry.environmentId)
+    .catch(() => null)
+  if (!server) {
+    return {
+      environmentId: entry.environmentId,
+      serverName: entry.name,
+      serverKey: null,
+      platform: null,
+      access: null,
+      supported: null
+    }
+  }
+  const support = knownServerAsksSupport(ctx.runtime, server)
+  if (support === undefined) {
+    void readServerAsksSupport(ctx.runtime, server).catch(() => undefined)
+  }
+  return {
+    environmentId: entry.environmentId,
+    serverName: server.name,
+    serverKey: server.peerFingerprint,
+    platform: knownServerPlatform(ctx.runtime, server),
+    access: null,
+    supported: support === undefined ? null : support !== null
+  }
 }
 
 export const PAIRED_SERVER_ASKS_METHODS = [
@@ -134,6 +174,15 @@ export const PAIRED_SERVER_ASKS_METHODS = [
     handler: (params, ctx) => {
       requirePerson(ctx, 'answer a message from an agent on a paired server')
       return { decided: decidePairedServerAsk(ctx.runtime, params.messageId, params.decision) }
+    }
+  }),
+  defineMethod({
+    name: 'pairedServerAsks.servers',
+    permission: 'workspace',
+    params: PairedServerServersParams,
+    handler: async (_params, ctx) => {
+      const paired = await ctx.runtime.listOrchestrationWorkerServers().catch(() => [])
+      return { servers: await Promise.all(paired.map((entry) => pairedServerItem(ctx, entry))) }
     }
   }),
   defineMethod({

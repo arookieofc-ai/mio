@@ -7,6 +7,7 @@ import { dropStaleWslAvailabilityFailure } from './wsl-availability'
 import {
   WSL_PROBE_TIMEOUT_MS,
   runWslExe,
+  runWslListProbe,
   wslExeProcessSpec,
   wslExeStdout
 } from '../execution/wsl-exe-process'
@@ -37,6 +38,7 @@ import {
 // wsl.exe mid-boot leaves the distro failing every call with Wsl/Service/E_UNEXPECTED for 14+ s.
 // An async probe blocks nothing, so it waits out the boot.
 const WSL_HOME_PROBE_ASYNC_TIMEOUT_MS = 60_000
+const RUNNING_LIST_START_ALLOWANCE_MS = 10_000
 
 function wslHomeProbeArgs(distro: string): string[] {
   return buildWslExecArgs(distro, ['bash', '-c', 'echo $HOME'])
@@ -195,7 +197,9 @@ export async function listWslDistrosAsync(): Promise<string[]> {
       if (installed === 'absent') {
         return rememberWslInstallationAbsent()
       }
-      return runWslExe(['--list', '--quiet']).then(async (output) =>
+      return runWslExe(['--list', '--quiet'], undefined, WSL_PROBE_TIMEOUT_MS, (probe) =>
+        runWslListProbe(probe)
+      ).then(async (output) =>
         cacheWslDistroList(
           await listedOrRegisteredWslDistros(parseWslDistros(output)),
           probeSequence
@@ -233,10 +237,12 @@ export async function listRunningWslDistrosAsync(
       // A host known to lose redirected list output goes straight to the console.
       isWslListOutputLost()
         ? runningFromList('')
-        : runWslExe(['--list', '--running', '--quiet'], {
-            ...process.env,
-            WSL_UTF8: '1'
-          }).then(runningFromList),
+        : runWslExe(
+            ['--list', '--running', '--quiet'],
+            { ...process.env, WSL_UTF8: '1' },
+            WSL_PROBE_TIMEOUT_MS,
+            (probe) => runWslListProbe(probe, RUNNING_LIST_START_ALLOWANCE_MS)
+          ).then(runningFromList),
     options
   )
 }

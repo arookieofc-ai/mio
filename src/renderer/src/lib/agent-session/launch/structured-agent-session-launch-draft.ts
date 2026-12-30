@@ -55,7 +55,7 @@ export function seedStructuredAgentLaunchDraft(
   }
   seedEmptyLaunchDraft(state.intent, {
     text: options.prompt,
-    document: promptTextContent(options.prompt)
+    document: options.draftDocument ?? promptTextContent(options.prompt)
   })
 }
 

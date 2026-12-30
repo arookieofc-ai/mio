@@ -11,16 +11,18 @@ import type { BackendServiceCleanup } from '../backend/service-composition'
 import { miodServedProfileId } from './miod-served-profile'
 import type * as MiodConnector from './miod-connector'
 import { scheduleTeamPolicyRefresh } from '../mio-profiles/cloud-auth/team-policy-refresh'
+import { getMioCloudSignInProgress } from '../mio-profiles/cloud-auth/profile-cloud-sign-in-progress'
+import { desktopLauncherChannel } from './host-lifecycle/miod-lifecycle'
 
 /** The daemon's relay host and its Mio account, which signs the relay in and out. */
 export async function installMiodRelayAndAccount(
   runtime: Parameters<typeof installMiodMioAccount>[0],
   registerCleanup: (cleanup: BackendServiceCleanup) => void
-): Promise<MiodRelay> {
+): Promise<{ relay: MiodRelay; account: MioAccountService }> {
   const { createMiodRelay } = await import('./miod-relay')
   const relay = createMiodRelay(registerCleanup)
-  installMiodMioAccount(runtime, relay, registerCleanup)
-  return relay
+  const account = installMiodMioAccount(runtime, relay, registerCleanup)
+  return { relay, account }
 }
 
 /** The daemon's connector host, loaded on first use like its relay. */
@@ -31,7 +33,7 @@ export async function installMiodConnectorHost(
   return installMiodConnector(...args)
 }
 
-/** miod's Mio account: signed in only through a client that relays the code, never a browser here. */
+/** The desktop shell opens the PKCE link from sign-in progress. Headless clients relay a code. */
 export function installMiodMioAccount(
   runtime: {
     bots: Pick<BotController, 'list'>
@@ -45,15 +47,15 @@ export function installMiodMioAccount(
   registerCleanup: (cleanup: BackendServiceCleanup) => void,
   /** The profile miod serves, chosen at startup. */
   profileId = miodServedProfileId()
-): void {
+): MioAccountService {
   if (profileId) {
     runtime.serveMioProfile(profileId)
   }
   const account = new MioAccountService({
-    openBrowser: async () => {
-      throw new Error(
-        'This server has no browser. Sign it in from a paired client or `mio auth login`.'
-      )
+    openBrowser: async (url) => {
+      if (!desktopLauncherChannel || getMioCloudSignInProgress()?.link !== url) {
+        throw new Error('Sign in from the desktop app or a paired client.')
+      }
     },
     accountBoundLinks: botAccountSwitchBlocker({
       bots: () => runtime.bots,
@@ -83,4 +85,5 @@ export function installMiodMioAccount(
   // No browser here: Google sign-in prints its link and takes the pasted address, or a paired desktop's.
   installGoogleConnect(new GoogleConnect())
   registerCleanup(() => installGoogleConnect(null))
+  return account
 }

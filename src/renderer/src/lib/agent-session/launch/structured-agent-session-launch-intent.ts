@@ -28,6 +28,7 @@ import type { StructuredLaunchSurfaceAddress } from './structured-agent-session-
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import type { AgentSessionAccountSelection } from '../../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 
 export type StructuredAgentSessionLaunchIntent = {
   sessionId: string
@@ -38,6 +39,8 @@ export type StructuredAgentSessionLaunchIntent = {
   agent: TuiAgent
   params: StructuredAgentSessionCreateParams
   sendSelectionSupport?: boolean
+  sendAccountSupport?: boolean
+  createAccountSupport?: boolean
   /** Client-only admission requirement; reacquired from the child after reload. */
   forkRequiresInheritedOriginal?: boolean
   sendSkillsSupport?: boolean
@@ -49,6 +52,8 @@ export type StructuredAgentSessionLaunchIntent = {
   surfaceAddress?: StructuredLaunchSurfaceAddress
   /** The saved selection create seeds, read when the intent is built. */
   explicitLaunchOptions?: Readonly<Record<string, string>>
+  /** Explicit per-chat account choice made before create; frozen into create when supported. */
+  account?: AgentSessionAccountSelection
   seedOptions?: Readonly<Record<string, string>>
 }
 
@@ -185,7 +190,8 @@ export function retryStructuredAgentSessionLaunchIntent(
       intent.params.tabId
     ),
     forkRequiresInheritedOriginal: intent.forkRequiresInheritedOriginal,
-    explicitLaunchOptions: intent.explicitLaunchOptions
+    explicitLaunchOptions: intent.explicitLaunchOptions,
+    ...(intent.account !== undefined ? { account: { ...intent.account } } : {})
   }
 }
 
@@ -208,6 +214,9 @@ export function restoreStructuredAgentSessionLaunchIntent(args: {
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
   sendSelectionSupport?: boolean
+  sendAccountSupport?: boolean
+  createAccountSupport?: boolean
+  account?: AgentSessionAccountSelection
   createMessageSupport?: boolean
 }): StructuredAgentSessionLaunchIntent {
   const state = useAppStore.getState()
@@ -232,8 +241,16 @@ export function restoreStructuredAgentSessionLaunchIntent(args: {
       ...(args.tabId ? { tabId: args.tabId } : {}),
       ...(args.firstMessage ? { firstMessage: args.firstMessage } : {}),
       ...(args.optionsMode ? { optionsMode: args.optionsMode } : {}),
-      ...(args.options ? { options: args.options } : {})
+      ...(args.options ? { options: args.options } : {}),
+      ...(args.account !== undefined ? { account: { ...args.account } } : {})
     },
+    ...(args.sendAccountSupport === undefined
+      ? {}
+      : { sendAccountSupport: args.sendAccountSupport }),
+    ...(args.createAccountSupport === undefined
+      ? {}
+      : { createAccountSupport: args.createAccountSupport }),
+    ...(args.account !== undefined && !args.forkFrom ? { account: { ...args.account } } : {}),
     ...(args.createMessageSupport === undefined
       ? {}
       : { createMessageSupport: args.createMessageSupport }),

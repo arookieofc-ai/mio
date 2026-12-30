@@ -77,6 +77,8 @@ export class CodexSharedServer implements CodexSharedLeaseHost {
       this.onExit(error instanceof Error ? error : new Error(String(error)))
       throw error
     })
+    // The shared server outlives the chat whose launch it checked.
+    delete this.spec.launch.beforeSpawn
     this.physical = connection
     try {
       this.initializeResult = await initializeCodexAppServerConnection(

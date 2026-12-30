@@ -194,6 +194,8 @@ export type UISliceCore = {
   previousViewBeforeArchitecture: Exclude<UiViewHistory, 'architecture'>
   setActiveView: (view: UISliceCore['activeView']) => void
   taskPageData: TaskPageData
+  taskWorkspaceBoardOpen: boolean
+  setTaskWorkspaceBoardOpen: (open: boolean) => void
   taskResumeState: TaskResumeState | undefined
   setTaskResumeState: (updates: Partial<TaskResumeState>) => void
   taskListPosition: { contextKey: string; page: number; scrollTop: number } | null

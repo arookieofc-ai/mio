@@ -3,6 +3,7 @@ import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../shared/workspace-layout/layou
 import { MIO_SIDEBAR_INPUTS_IS_MAIN } from '../../../shared/sidebar-list/feed/sidebar-inputs-switch'
 import {
   LAYOUT_INTENTS_RUNTIME_CAPABILITY,
+  LAYOUT_MOVE_PANE_TO_TAB_CAPABILITY,
   LAYOUT_REOPEN_HELD_PANES_CAPABILITY
 } from '../../../shared/workspace-layout/published-layout/layout-intents-capability'
 import { WORKSPACE_UNREAD_HOST_RAISES_CAPABILITY } from '../../../shared/worktree/metadata/workspace-unread-raise-capability'
@@ -17,7 +18,11 @@ export function darkSwitchRuntimeCapabilities(): RuntimeCapability[] {
   }
   // Switch point: paired desktops may submit layout intents (layout-intents-capability.ts).
   if (MIO_LAYOUT_OWNER_IS_MAIN) {
-    capabilities.push(LAYOUT_INTENTS_RUNTIME_CAPABILITY, LAYOUT_REOPEN_HELD_PANES_CAPABILITY)
+    capabilities.push(
+      LAYOUT_INTENTS_RUNTIME_CAPABILITY,
+      LAYOUT_MOVE_PANE_TO_TAB_CAPABILITY,
+      LAYOUT_REOPEN_HELD_PANES_CAPABILITY
+    )
   }
   // Switch point: mcpServers.* answer only while the host's switch is on (mcp-servers-feature.ts).
   if (isMcpServersFeatureEnabled()) {

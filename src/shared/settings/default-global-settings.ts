@@ -24,6 +24,7 @@ import { DEFAULT_SOURCE_CONTROL_GROUP_ORDER } from '../source-control/listing/so
 import { DESKTOP_TERMINAL_SCROLLBACK_ROWS_DEFAULT } from '../terminal/replay/terminal-scrollback-policy'
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
 import { getDefaultWorkspaceCleanupRules } from '../workspace-cleanup/workspace-cleanup-policy'
+import { DEFAULT_AGENT_RESOURCE_LIMIT_PERCENT } from '../agent-launch/agent-resource-limits'
 
 export function buildDefaultSettings(args: {
   workspaceDir: string
@@ -78,6 +79,8 @@ export function buildDefaultSettings(args: {
     // Why empty: the editor keeps following the terminal font unless the user opts in.
     editorFontFamily: '',
     editorWordWrap: true,
+    editorLanguageServiceMode: 'smart',
+    editorLanguageServerSelections: {},
     ...DEFAULT_EDITOR_LANGUAGE_PRESENTATION_SETTINGS,
     richMarkdownSpellcheckEnabled: true,
     markdownDefaultViewMode: 'rich',
@@ -232,6 +235,8 @@ export function buildDefaultSettings(args: {
     terminalHiddenDeliveryGate: true,
     terminalModelQueryAuthority: true,
     defaultTuiAgent: null,
+    agentCpuLimitPercent: DEFAULT_AGENT_RESOURCE_LIMIT_PERCENT,
+    agentMemoryLimitPercent: DEFAULT_AGENT_RESOURCE_LIMIT_PERCENT,
     disabledTuiAgents: [...DEFAULT_DISABLED_TUI_AGENTS],
     pluginSystemEnabled: true,
     pluginSystemDefaultedOn: true,

@@ -52,7 +52,9 @@ describe("another Slack app's request", () => {
 describe('an app on Who can ask', () => {
   it('is saved marked as one, and an unknown kind never voids the member', () => {
     expect(BotMemberSchema.parse({ id: 'U0CIAPP', name: 'CI (app)', kind: 'app' }).kind).toBe('app')
-    expect(BotMemberSchema.parse({ id: 'U1', name: 'Dana', kind: 'group' })).toEqual({
+    const group = { id: 'oc_eng', name: 'Product Eng', source: 'lark', kind: 'group' }
+    expect(BotMemberSchema.parse(group)).toEqual(group)
+    expect(BotMemberSchema.parse({ id: 'U1', name: 'Dana', kind: 'future_kind' })).toEqual({
       id: 'U1',
       name: 'Dana'
     })

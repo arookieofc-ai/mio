@@ -22,8 +22,14 @@ export async function runAgentCliUpdater(spec: {
   env: Record<string, string>
   /** False for an installer that stays silent while it downloads; the hard limit still applies. */
   idleStop?: boolean
+  /** External cancellation for automatic runs; aborts the updater the same way a hang does. */
+  signal?: AbortSignal
+  /** Rechecked immediately before spawn; throwing refuses the launch cleanly. */
+  valid?: () => boolean
+  /** Called once spawned with a live pid, so the run is known to have started. */
+  onStart?: () => void
 }): Promise<UpdaterRun> {
-  const { idleStop = true, ...run } = spec
+  const { idleStop = true, signal: externalSignal, valid, onStart, ...run } = spec
   const stop = new AbortController()
   let stoppedBecause: string | null = null
   let idle: ReturnType<typeof setTimeout> | undefined
@@ -31,6 +37,13 @@ export async function runAgentCliUpdater(spec: {
   const stopFor = (reason: string): void => {
     stoppedBecause ??= reason
     stop.abort()
+  }
+  const stopOnExternal = (): void => stopFor('Stopped because the automatic update was cancelled.')
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      throw new Error('Update deferred')
+    }
+    externalSignal.addEventListener('abort', stopOnExternal, { once: true })
   }
   const quiet = (): void => {
     clearTimeout(idle)
@@ -53,7 +66,16 @@ export async function runAgentCliUpdater(spec: {
         signal: stop.signal,
         // Spawned here, as runProcess would, so its output and exit can be watched as they happen.
         launch: (launchSpec) => {
+          if (valid && !valid()) {
+            throw new Error('Update deferred')
+          }
+          if (externalSignal?.aborted) {
+            throw new Error('Update deferred')
+          }
           const child = spawnProcess(launchSpec)
+          if (child.pid !== undefined && child.pid > 0) {
+            onStart?.()
+          }
           child.stdout?.on('data', quiet)
           child.stderr?.on('data', quiet)
           child.once('exit', () => {
@@ -76,6 +98,7 @@ export async function runAgentCliUpdater(spec: {
         : stoppedBecause
     }
   } finally {
+    externalSignal?.removeEventListener('abort', stopOnExternal)
     clearTimeout(idle)
     clearTimeout(afterExit)
   }

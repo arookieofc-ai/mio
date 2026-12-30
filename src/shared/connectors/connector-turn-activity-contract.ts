@@ -18,5 +18,6 @@ export type ConnectorTurnActivity = {
   kind: 'activity'
   turnId: number
   text?: string
+  command?: true
   steps?: ConnectorTurnActivityStep[]
 }

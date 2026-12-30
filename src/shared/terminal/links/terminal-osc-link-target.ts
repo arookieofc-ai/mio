@@ -3,9 +3,9 @@ import { parseWslUncPath } from '../../file-access/wsl-paths'
 import { extractUncShareHost, isSameUncHost } from '../../file-access/unc-host'
 import {
   resolveTerminalFileUrlTarget,
-  splitPathLineHash,
   type TerminalFileUrlTarget
 } from './terminal-file-url-target'
+import { BARE_FILE_LOCATION_PATTERN, splitPathLineHash } from '../../file-links/file-link-location'
 import { toParsedTerminalFileLink } from './terminal-file-link-detection-ranges'
 import type { ParsedTerminalFileLink } from './terminal-links'
 
@@ -17,6 +17,7 @@ export type TerminalOscLinkTarget =
 export type TerminalOscLinkTargetOptions = {
   /** URL parsing reads a drive letter as a scheme, so Windows hosts try the path reading first. */
   windowsPathsFirst: boolean
+  fileLinksNamePaneHost?: boolean
   allowUncHost: boolean
   /** Permit only this specific non-WSL UNC server (the workspace's own SMB host). */
   allowedUncHost?: string | null
@@ -44,19 +45,14 @@ export function classifyTerminalOscLinkTarget(
         return null
       }
     }
-    const link = toParsedTerminalFileLink({ text, startIndex: 0, endIndex: text.length })
-    if (!link) {
-      return null
-    }
-    return {
-      kind: 'path',
-      link: lineHash ? { ...link, line: lineHash.line, column: lineHash.column } : link
-    }
+    const link = toParsedTerminalFileLink({ text, startIndex: 0, endIndex: text.length }, lineHash)
+    return link ? { kind: 'path', link } : null
   }
-  const windowsPath =
-    options.windowsPathsFirst && isWindowsAbsolutePathLike(rawText) ? pathTarget() : null
-  if (windowsPath) {
-    return windowsPath
+  if (
+    (options.windowsPathsFirst && isWindowsAbsolutePathLike(rawText)) ||
+    BARE_FILE_LOCATION_PATTERN.test(rawText)
+  ) {
+    return pathTarget()
   }
   let parsed: URL
   try {
@@ -69,6 +65,13 @@ export function classifyTerminalOscLinkTarget(
   }
   if (parsed.protocol !== 'file:') {
     return null
+  }
+  // Codex emits the hostname it started with even after the pane's host has been renamed.
+  if (options.fileLinksNamePaneHost && parsed.hostname) {
+    parsed.hostname = ''
+    if (!/^\/[^/\\]/.test(parsed.pathname) || /^\/(?:%2f|%5c|[a-z]:)/i.test(parsed.pathname)) {
+      return null
+    }
   }
   const target = resolveTerminalFileUrlTarget(parsed, {
     allowUncHost: options.allowUncHost,

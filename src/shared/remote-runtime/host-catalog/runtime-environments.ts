@@ -15,6 +15,7 @@ import {
   type RuntimeEnvironmentSource,
   type RuntimeSshTunnelLink
 } from './runtime-environment-schemas'
+import { isReversePeerRuntimeEnvironment } from './reverse-peer-environment'
 
 export {
   RuntimeAccessEndpointSchema,
@@ -34,6 +35,7 @@ export {
   type RuntimeSshTunnelLink,
   type MiodSshDeploymentLink,
   type MiodDeploymentLink,
+  type ReversePeerLink,
   type RuntimeSshAccessOperation,
   type PersistedRuntimeEnvironment,
   type KnownRuntimeEnvironment,
@@ -118,18 +120,24 @@ export function isUserManagedRuntimeEnvironment(
   return !isEphemeralVmRuntimeEnvironment(environment)
 }
 
+export { isReversePeerRuntimeEnvironment } from './reverse-peer-environment'
+
 /** Only the user re-pairs these, with an access link; Mio pairs managed and cloud servers itself. */
 export function isRepairableWithAccessLink(
-  environment: Pick<PublicKnownRuntimeEnvironment, 'source' | 'miodDeployment'>
+  environment: Pick<PublicKnownRuntimeEnvironment, 'source' | 'miodDeployment' | 'reversePeer'>
 ): boolean {
-  return !environment.miodDeployment && isUserManagedRuntimeEnvironment(environment)
+  return (
+    !environment.miodDeployment &&
+    !isReversePeerRuntimeEnvironment(environment) &&
+    isUserManagedRuntimeEnvironment(environment)
+  )
 }
 
 /** Who pairs a server that refused this desktop: the user with a link, Mio over SSH, or Mio on Connect. */
 export type RuntimePairingRepairRoute = 'access-link' | 'ssh' | 'connect'
 
 export function runtimePairingRepairRoute(
-  environment: Pick<PublicKnownRuntimeEnvironment, 'source' | 'miodDeployment'>
+  environment: Pick<PublicKnownRuntimeEnvironment, 'source' | 'miodDeployment' | 'reversePeer'>
 ): RuntimePairingRepairRoute {
   if (getMiodSshDeployment(environment)) {
     return 'ssh'
@@ -139,7 +147,7 @@ export function runtimePairingRepairRoute(
 
 /** A user-paired host reached directly; Mio has no relay endpoint that keeps its own recovery. */
 export function isDirectUserPairedRuntimeEnvironment(
-  environment: Pick<PublicKnownRuntimeEnvironment, 'source' | 'miodDeployment'>
+  environment: Pick<PublicKnownRuntimeEnvironment, 'source' | 'miodDeployment' | 'reversePeer'>
 ): boolean {
   return runtimePairingRepairRoute(environment) === 'access-link'
 }

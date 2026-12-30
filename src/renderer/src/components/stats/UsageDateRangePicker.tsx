@@ -1,11 +1,11 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useState } from 'react'
 import { CalendarRange } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { MonthCalendar } from '@/components/ui/month-calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { cn } from '@/lib/class-names'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { formatLocalDay } from './usage-overview-daily-series'
 import {
   ALL_USAGE_DATES,
@@ -17,7 +17,7 @@ import {
   type UsageDateRange
 } from './usage-date-range-model'
 
-const PRESETS = ['all', '7d', '30d', '90d'] as const
+const PRESETS = ['today', '7d', '30d', '90d', 'all'] as const
 const RANGE_DATE_FORMAT: Intl.DateTimeFormatOptions = {
   month: 'short',
   day: 'numeric',
@@ -33,55 +33,22 @@ function UsageDatePresets({
 }): React.JSX.Element {
   const t = useTranslate()
   const labels = {
+    today: t('stats.usageDates.today', 'Today'),
     all: t('stats.usageDates.all', 'All'),
     '7d': t('stats.usageDates.last7', '7d'),
     '30d': t('stats.usageDates.last30', '30d'),
     '90d': t('stats.usageDates.last90', '90d')
   }
-  const moveFocus = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
-    const last = PRESETS.length - 1
-    const moves: Record<string, number | undefined> = {
-      ArrowLeft: index === 0 ? last : index - 1,
-      ArrowRight: index === last ? 0 : index + 1,
-      Home: 0,
-      End: last
-    }
-    const next = moves[event.key]
-    if (next === undefined) {
-      return
-    }
-    const nextPreset = PRESETS[next]!
-    event.preventDefault()
-    event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus()
-    onSelect(nextPreset)
-  }
-
   return (
-    <div
-      role="tablist"
-      aria-label={t('stats.usageDates.presets', 'Usage date presets')}
-      className="inline-flex shrink-0 gap-0.5 rounded-lg border border-border/50 bg-muted/60 p-0.5"
-    >
-      {PRESETS.map((option, index) => (
-        <button
-          key={option}
-          type="button"
-          role="tab"
-          aria-selected={preset === option}
-          tabIndex={preset === option || (preset === 'custom' && index === 0) ? 0 : -1}
-          onClick={() => onSelect(option)}
-          onKeyDown={(event) => moveFocus(event, index)}
-          className={cn(
-            'cursor-pointer rounded-md px-2 py-1 text-xs font-medium tabular-nums outline-none focus-visible:ring-1 focus-visible:ring-ring',
-            preset === option
-              ? 'bg-background text-foreground shadow-xs'
-              : 'text-muted-foreground hover:text-foreground'
-          )}
-        >
-          {labels[option]}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      size="xs"
+      className="max-w-full"
+      wrap
+      value={preset === 'custom' ? undefined : preset}
+      options={PRESETS.map((value) => ({ value, label: labels[value] }))}
+      ariaLabel={t('stats.usageDates.presets', 'Usage date presets')}
+      onValueChange={onSelect}
+    />
   )
 }
 

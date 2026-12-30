@@ -7,7 +7,6 @@ import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import type { AntigravityChatAuthDetection } from '../../../../../shared/rpc-contract/accounts/antigravity-accounts-params'
 import { AppRail } from '../../app-rail/AppRail'
-import { AppRailPopupSide } from '../../app-rail/app-rail-popup-side'
 import {
   NativeChatAntigravityAuthContext,
   type NativeChatAntigravityAuth
@@ -168,9 +167,7 @@ export const codeModeBottomSeam = defineFixture({
             <SidebarToolbar workspaceBoardOpen={false} onWorkspaceBoardToggle={() => {}} />
           </div>
           <div className="flex min-h-0 shrink-0 flex-col">
-            <AppRailPopupSide.Provider value="left">
-              <AppRail listVisible />
-            </AppRailPopupSide.Provider>
+            <AppRail listVisible />
           </div>
         </div>
       </div>
@@ -235,6 +232,30 @@ export const codeModeBottomSeam = defineFixture({
   }
 })
 
+export const dockedControls = defineFixture({
+  width: 672,
+  store: BASE_STORE,
+  setup: () => {
+    useWorkspacePanel.setState({ request: null })
+    useAppStore.setState((state) => ({
+      settings: {
+        ...getDefaultSettings('/home/fixture'),
+        ...state.settings,
+        experimentalAppRail: true
+      },
+      activityBarSideById: { 'app-rail:terminal': 'right' }
+    }))
+  },
+  render: () => (
+    <div className="flex h-[680px] bg-background">
+      <AppRail listVisible workspaceChromeActive />
+      <div className="flex min-w-0 flex-1 flex-col justify-end">
+        <WorkspaceBottomPanel inAppRail />
+      </div>
+    </div>
+  )
+})
+
 export const narrowSingleRow = defineFixture({
   width: 240,
   store: BASE_STORE,
@@ -279,7 +300,7 @@ export const expandedHeader = defineFixture({
     await new Promise((resolve) => setTimeout(resolve, 100))
     const panel = frame.querySelector<HTMLElement>('section[data-workspace-bottom-panel]')
     const collapseButton = panel?.querySelector<HTMLButtonElement>(
-      ':scope > div:first-child > button'
+      ':scope > div:not([data-workspace-bottom-panel-resize]) > button'
     )
     const todoButton = panel?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')
     if (!panel || !collapseButton || !todoButton) {

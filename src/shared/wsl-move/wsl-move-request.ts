@@ -6,7 +6,7 @@ import { WslMappedDrivesSchema } from './wsl-mapped-drive-paths'
 
 const Ids = lazyZodSchema(() => z.array(z.string().min(1).max(1_024)).max(10_000))
 
-const WslMoveRequestSchema = lazyZodSchema(() =>
+export const WslMoveRequestSchema = lazyZodSchema(() =>
   z.object({
     // A WSL distro name: what `wsl.exe -l` lists, never a path.
     distro: z

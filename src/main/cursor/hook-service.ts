@@ -13,10 +13,12 @@ import {
 } from '../agent-hooks/installation/commands/managed-hook-command-matching'
 import { getSharedManagedScriptPath } from '../agent-hooks/installation/scripts/managed-hook-script-path'
 import {
+  hooksJsonErrorStatus,
   isPlainObject,
   parseHooksJsonText,
-  readHooksJsonAsync
+  readHooksJsonWithRawAsync
 } from '../agent-hooks/installation/configuration/hooks-json-read'
+import { withoutManagedHooks } from '../agent-hooks/installation/configuration/hooks-json-write'
 import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import {
   refreshManagedScriptIfPresent,
@@ -82,15 +84,7 @@ async function scanManagedEntries(
   return scan
 }
 
-function parseErrorStatus(configPath: string, detail: string): AgentHookInstallStatus {
-  return {
-    agent: 'cursor',
-    state: 'error',
-    configPath,
-    managedHooksPresent: false,
-    detail
-  }
-}
+const PARSE_ERROR_DETAIL = 'Could not parse Cursor hooks.json'
 
 export class CursorHookService {
   async refreshManagedScripts(): Promise<void> {
@@ -112,9 +106,9 @@ export class CursorHookService {
   async getStatus(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
     const scriptPath = getManagedScriptPath()
-    const config = await readHooksJsonAsync(configPath)
+    const { config, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return parseErrorStatus(configPath, 'Could not parse Cursor hooks.json')
+      return hooksJsonErrorStatus('cursor', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
     const expectedByEvent = new Map<string, string>(
@@ -165,9 +159,9 @@ export class CursorHookService {
   ): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
     const scriptPath = getManagedScriptPath()
-    const config = await readHooksJsonAsync(configPath)
+    const { config, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return parseErrorStatus(configPath, 'Could not parse Cursor hooks.json')
+      return hooksJsonErrorStatus('cursor', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
     const nextHooks = { ...config.hooks }
@@ -252,15 +246,15 @@ export class CursorHookService {
 
   async remove(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
-    const config = await readHooksJsonAsync(configPath)
+    const { config, raw, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return parseErrorStatus(configPath, 'Could not parse Cursor hooks.json')
+      return hooksJsonErrorStatus('cursor', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
-    const nextHooks = { ...config.hooks }
-    stripManagedCursorHookEntries(nextHooks)
-    const nextConfig = { ...config, hooks: nextHooks }
-    await writeHooksJsonAsync(configPath, nextConfig)
+    const next = withoutManagedHooks(config, raw, isCursorManagedCommand)
+    if (next) {
+      await writeHooksJsonAsync(configPath, next)
+    }
     return this.getStatus()
   }
 }

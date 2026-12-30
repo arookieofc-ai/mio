@@ -8,7 +8,9 @@ import {
 } from '../../input/session-options/MobileNativeChatSessionOptionPickers'
 import type { useMobileNativeChatPickerPresentation } from '../../input/session-options/use-mobile-native-chat-picker-presentation'
 import { MobileNativeChatComposerPlanChip } from '../commands/MobileNativeChatComposerPlanChip'
+import { MobileNativeChatAccountChip } from '../commands/MobileNativeChatAccountChip'
 import type { MobileNativeChatContext } from '../commands/MobileNativeChatContextUsage'
+import type { MobileStructuredAccountPicker } from '../../usage/use-mobile-structured-account-picker'
 import { mobileNativeChatComposerStylesSheet as stylesSheet } from './mobile-native-chat-composer-styles'
 import { useThemedStyles } from '../../../../theme/themed-styles'
 
@@ -23,7 +25,8 @@ export function MobileNativeChatComposerModeRow({
   picker: [picker, setPicker],
   focused,
   fieldRef,
-  goalChip
+  goalChip,
+  accountPicker
 }: {
   fade: object | null
   roomReplies: ReactNode
@@ -35,6 +38,7 @@ export function MobileNativeChatComposerModeRow({
   focused: boolean
   fieldRef: RefObject<TextInputInstance | null>
   goalChip: ReactNode
+  accountPicker?: MobileStructuredAccountPicker | null
 }): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
   // A tap on the model pill or a chip keeps the field focused, so the box never folds under the finger.
@@ -75,6 +79,7 @@ export function MobileNativeChatComposerModeRow({
           />
         ) : null}
         <MobileNativeChatComposerPlanChip options={sessionOptions} inputRef={fieldRef} />
+        <MobileNativeChatAccountChip accountPicker={accountPicker} />
         {goalChip}
       </View>
     </Animated.View>

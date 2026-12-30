@@ -13,6 +13,7 @@ type LoopDispatchOutcome = 'sent' | 'busy' | 'closed' | 'failed'
 export type StructuredAgentSessionLoopManagerDeps = {
   now: () => number
   isSessionBusy: (sessionId: string) => Promise<boolean>
+  hasOpenSubagents?: (sessionId: string) => boolean
   isSessionClosed: (sessionId: string) => boolean
   dispatchPrompt: (
     sessionId: string,
@@ -22,6 +23,14 @@ export type StructuredAgentSessionLoopManagerDeps = {
 }
 
 type LoopSubscriber = (loops: AgentSessionLoopDescriptor[]) => void
+
+function isDue(loop: AgentSessionLoopDescriptor, now: number): boolean {
+  return (
+    loop.status === 'active' &&
+    loop.expiresAt > now &&
+    (loop.pendingWhileBusy || (loop.nextRunAt !== null && loop.nextRunAt <= now))
+  )
+}
 
 /**
  * Session-scoped recurring prompt scheduler hosted by the structured session runtime.
@@ -161,7 +170,10 @@ export class StructuredAgentSessionLoopManager {
       return
     }
     let earliest: number | null = null
-    for (const loops of this.loopsBySession.values()) {
+    for (const [sessionId, loops] of this.loopsBySession) {
+      if (this.inFlightSessions.has(sessionId)) {
+        continue
+      }
       for (const loop of loops) {
         // Pending-while-busy loops wake via onSessionActivityChanged; only track their expiry here.
         const candidate =
@@ -215,47 +227,47 @@ export class StructuredAgentSessionLoopManager {
       this.clearSession(sessionId)
       return
     }
-    const dueLoops = loops
-      .filter(
-        (loop) =>
-          loop.status === 'active' &&
-          (loop.pendingWhileBusy || (loop.nextRunAt !== null && loop.nextRunAt <= now))
-      )
-      .sort((a, b) => (a.nextRunAt ?? 0) - (b.nextRunAt ?? 0))
-    if (dueLoops.length === 0) {
+    if (!loops.some((loop) => isDue(loop, now))) {
       return
     }
 
     this.inFlightSessions.add(sessionId)
     let dispatchedLoopId: string | undefined
     try {
-      if (await this.deps.isSessionBusy(sessionId)) {
-        this.markDuePending(
-          sessionId,
-          dueLoops.map((loop) => loop.id)
-        )
-        return
-      }
+      // Defer synchronously on live children, then recheck for spawns during the journal read.
+      const busy =
+        this.deps.hasOpenSubagents?.(sessionId) ||
+        (await this.deps.isSessionBusy(sessionId)) ||
+        this.deps.hasOpenSubagents?.(sessionId)
+      // An edit, pause or stop may have landed during the busy check.
+      const checkedAt = this.deps.now()
+      const dueLoops = (this.loopsBySession.get(sessionId) ?? [])
+        .filter((loop) => isDue(loop, checkedAt))
+        .sort((a, b) => (a.nextRunAt ?? 0) - (b.nextRunAt ?? 0))
       // Dispatch one due loop per idle turn; other concurrent due loops wait for the next idle wake.
       const [first, ...rest] = dueLoops
-      if (rest.length > 0) {
+      const pending = busy ? dueLoops : rest
+      if (pending.length > 0) {
         this.markDuePending(
           sessionId,
-          rest.map((loop) => loop.id)
+          pending.map((loop) => loop.id)
         )
       }
-      dispatchedLoopId = first!.id
-      const outcome = await this.deps.dispatchPrompt(sessionId, { ...first! })
+      if (busy || !first) {
+        return
+      }
+      dispatchedLoopId = first.id
+      const outcome = await this.deps.dispatchPrompt(sessionId, { ...first })
       const finishedAt = this.deps.now()
       if (outcome === 'closed') {
         this.clearSession(sessionId)
         return
       }
       if (outcome === 'busy') {
-        this.markDuePending(sessionId, [first!.id])
+        this.markDuePending(sessionId, [first.id])
         return
       }
-      this.advanceLoop(sessionId, first!.id, finishedAt, outcome === 'sent')
+      this.advanceLoop(sessionId, first.id, finishedAt, outcome === 'sent')
     } catch (error) {
       if (dispatchedLoopId) {
         this.advanceLoop(sessionId, dispatchedLoopId, this.deps.now(), false)

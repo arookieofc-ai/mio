@@ -1,24 +1,16 @@
 import { mobileWaitingAgentMailRows } from './transcript/agent-messages/MobileWaitingAgentMailRows'
 import { MobileBotFirstScreen, useMobileBotFirstScreen } from './MobileBotFirstScreen'
-import { MobileBotCardSendContext } from './transcript/bot-cards/mobile-bot-card-host'
 import { mobileNativeChatOtherBotCard } from './transcript/bot-cards/mobile-native-chat-bot-cards'
-import { MobileMarkdownBotCardContext } from '../../components/markdown/blocks/mobile-markdown-bot-card-context'
 import type { NativeChatDirectiveBotCard } from '../../../../src/shared/native-chat/bot-cards/native-chat-bot-card-kind'
 import type { MobileNativeChatViewProps } from './mobile-native-chat-view-props'
 import { useMobileNativeChatItemNavigation } from './transcript/viewport/use-mobile-native-chat-item-navigation'
 import { MobileStateView } from '../../components/feedback/MobileStateView'
 import { useCallback, useContext, useMemo } from 'react'
 import { MobileNativeChatBotIdentityContext } from './mobile-native-chat-bot-identity'
-import {
-  MobileNativeChatDisclosureContext,
-  useMobileNativeChatDisclosures
-} from './transcript/viewport/mobile-native-chat-disclosure-store'
+import { useMobileNativeChatDisclosures } from './transcript/viewport/mobile-native-chat-disclosure-store'
 import { type NativeScrollEvent, type NativeSyntheticEvent, View } from 'react-native'
-import { MobileNativeChatSendErrorBanner } from './status/MobileNativeChatSendErrorBanner'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { MobileNativeChatInputLockStatus } from './composer/field/MobileNativeChatInputLockStatus'
 import { stylesSheet } from './mobile-native-chat-view-styles'
 import { MobileNativeChatComposerMenuHost } from './composer/menus/MobileNativeChatComposerMenuHost'
 import { MobileNativeChatEmptyStateView } from './transcript/viewport/MobileNativeChatEmptyStateView'
@@ -35,119 +27,75 @@ import { mobileNativeChatComposerPlaceholder } from './composer/field/use-mobile
 import { MobileNativeChatLiveLine } from './transcript/messages/MobileNativeChatLiveLine'
 import { MobileNativeChatAwaitingInputRow } from './transcript/messages/MobileNativeChatAwaitingInputRow'
 import { MobileNativeChatFloatingControls } from './lower-region/MobileNativeChatFloatingControls'
-import { MobileNativeChatDraftComposer } from './composer/MobileNativeChatDraftComposer'
-import { MobileNativeChatPromptCard } from './input/prompts/MobileNativeChatPromptCard'
 import { useMobileNativeChatWorkerApprovalSlot } from './input/prompts/MobileNativeChatWorkerApproval'
-import {
-  MobileWorkerApprovalReceiptsContext,
-  useMobileWorkerApprovalReceiptPlacement
-} from './transcript/messages/MobileNativeChatWorkerApprovalReceipts'
+import { useMobileWorkerApprovalReceiptPlacement } from './transcript/messages/MobileNativeChatWorkerApprovalReceipts'
 import type { MobileNativeChatMicProps } from './composer/dictation/MobileNativeChatComposerMic'
 import { useMobileNativeChatPromptInputOwner } from './input/prompts/use-mobile-native-chat-prompt-input-owner'
 import {
   NO_COMPOSER_TRAY,
   type ComposerTrayProps
 } from './composer/menus/use-mobile-native-chat-composer-tray'
-import { MobileNativeChatScrollRootsBoundary } from './transcript/viewport/MobileNativeChatScrollRootsBoundary'
-import { MobileNativeChatRowList } from './transcript/MobileNativeChatRowList'
+import { MobileNativeChatTranscriptSurface } from './transcript/MobileNativeChatTranscriptSurface'
 import { useMobileNativeChatRowRenderer } from './transcript/projection/use-mobile-native-chat-row-renderer'
 import { MobileNativeChatOpenFileContext } from './links/mobile-native-chat-open-file-context'
 import { MobileNativeChatLowerRegion } from './lower-region/MobileNativeChatLowerRegion'
-import { MobileNativeChatQueueAbovePromptContext } from './lower-region/mobile-native-chat-lower-region-context'
-import { MobileNativeChatPromptStrip } from './input/prompts/MobileNativeChatPromptStrip'
-import { MobileNativeChatOfflineQueue } from './input/queued-messages/MobileNativeChatOfflineQueue'
+import { MobileNativeChatLowerContent } from './lower-region/MobileNativeChatLowerContent'
 import { useMobileNativeChatOfflineQueue } from './composer/delivery/use-mobile-native-chat-offline-sends'
 import { useThemedStyles } from '../../theme/themed-styles'
 
 export type { MobileNativeChatInputLockReason } from './mobile-native-chat-view-props'
 
 type Props = ComposerTrayProps & MobileNativeChatMicProps & MobileNativeChatViewProps
+export type MobileNativeChatViewComponentProps = Props
 
-export function MobileNativeChatView({
-  itemNavigation,
-  messages,
-  folded,
-  status,
-  error,
-  readFailedFinally = false,
-  clearing = false,
-  agent,
-  sessionLive,
-  agentWorking,
-  canStop = agentWorking,
-  sendFollowUp,
-  awaitingInput = null,
-  structuredActivityUi = false,
-  turnIndicator = null,
-  workingStartedAt,
-  settledTurns,
-  turnJournal = null,
-  transcriptLoading = false,
-  receipts = null,
-  actionablePromptIds,
-  onStop,
-  streaming,
-  hasMore,
-  olderPages = 'idle',
-  onLoadEarlier,
-  onSend,
-  sendSurfaceId,
-  sessionId = null,
-  getSendCompletionGeneration,
-  getComposerEditGeneration,
-  pending,
-  imagePreviewsByMessageId,
-  draftKey,
-  composerScopeKey,
-  onComposerTextChange,
-  onAttachImage,
-  onPasteImages,
-  attachments,
-  onRemoveAttachment,
-  isAttaching,
-  onMicPress,
-  micActive,
-  micStarting,
-  micProcessing,
-  dictationMode,
-  onMicPressIn,
-  onMicPressOut,
-  inputLockReason,
-  hostOutage = null,
-  sendErrorMessage,
-  onClearSendError,
-  onDismissSendError,
-  filePaths,
-  onNeedFiles,
-  fileReference,
-  skillDiscovery,
-  onNeedSkills,
-  sessionOptions,
-  contextUsage = null,
-  structuredComposer: structured = null,
-  ask,
-  askKey,
-  onDismissAsk,
-  onAnswerAsk,
-  askPending,
-  askSendSource,
-  askRequiresTerminal = false,
-  onAnswerInTerminal,
-  onCancelAsk,
-  onCancelPrompt,
-  onCollapseAsk,
-  onCollapsePrompt,
-  collapsedPrompt,
-  question,
-  onAnswerQuestion,
-  permission,
-  workerApprovals,
-  promptKey,
-  onRespondPermission,
-  composerTray: { content: trayContent, composerInputRef: inputRef, ...tray } = NO_COMPOSER_TRAY,
-  onOpenFile,
-  keyboardInset = 0
-}: Props): React.JSX.Element {
+export function MobileNativeChatView(props: Props): React.JSX.Element {
+  const {
+    itemNavigation,
+    messages,
+    folded,
+    status,
+    error,
+    readFailedFinally = false,
+    clearing = false,
+    agent,
+    sessionLive,
+    agentWorking,
+    awaitingInput = null,
+    structuredActivityUi = false,
+    turnIndicator = null,
+    workingStartedAt,
+    settledTurns,
+    turnJournal = null,
+    showsTurnDiffs = true,
+    transcriptLoading = false,
+    receipts = null,
+    actionablePromptIds,
+    streaming,
+    hasMore,
+    olderPages = 'idle',
+    onLoadEarlier,
+    onSend,
+    sendSurfaceId,
+    sessionId = null,
+    pending,
+    imagePreviewsByMessageId,
+    draftKey,
+    micActive,
+    micProcessing,
+    inputLockReason,
+    sendErrorMessage,
+    onClearSendError,
+    onDismissSendError,
+    ask,
+    askRequiresTerminal = false,
+    collapsedPrompt,
+    question,
+    permission,
+    workerApprovals,
+    composerTray: { content: trayContent, composerInputRef: inputRef, ...tray } = NO_COMPOSER_TRAY,
+    onOpenFile,
+    keyboardInset = 0
+  } = props
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const insets = useSafeAreaInsets()
@@ -160,8 +108,12 @@ export function MobileNativeChatView({
     { folded, streaming, pending, imagePreviewsByMessageId },
     sendSurfaceId
   )
-  const tail = useMobileNativeChatTailFollow({ hasItems: data.length > 0, scopeKey: sendSurfaceId })
-  const { jumpToTail, recordScrollMetrics, scrollMayLoadEarlier } = tail
+  const tail = useMobileNativeChatTailFollow({
+    hasItems: data.length > 0,
+    scopeKey: sendSurfaceId,
+    turnLive: agentWorking === true
+  })
+  const { jumpToTail, sendWithPin, recordScrollMetrics, scrollMayLoadEarlier } = tail
 
   // Lock only terminal-backed Send: it can answer an agent prompt, while drafting is harmless and structured sends queue.
   const promptShown = !collapsedPrompt && (ask ?? permission ?? question) != null
@@ -178,14 +130,9 @@ export function MobileNativeChatView({
     async (...send: Parameters<typeof onSend>): Promise<boolean> => {
       // Retire the previous notice before this action can report a new one.
       onClearSendError?.()
-      const accepted = await offlineQueue.send(...send)
-      if (!accepted) {
-        return false
-      }
-      jumpToTail()
-      return true
+      return sendWithPin(() => offlineQueue.send(...send))
     },
-    [offlineQueue.send, onClearSendError, jumpToTail]
+    [offlineQueue.send, onClearSendError, sendWithPin]
   )
 
   // A bot card's answer: a card answer on hosts that take one, else typed.
@@ -217,6 +164,7 @@ export function MobileNativeChatView({
   )
 
   const turnBot = useContext(MobileNativeChatBotIdentityContext)
+  const drawsChangedFilesCard = showsTurnDiffs && turnBot === null
   const firstScreen = useMobileBotFirstScreen(
     messages,
     transcriptLoading ? null : turnJournal,
@@ -235,7 +183,7 @@ export function MobileNativeChatView({
     lineYields: ask != null || permission != null || question != null,
     receipts,
     scopeKey: sendSurfaceId,
-    showsTurnDiffs: turnBot === null
+    showsTurnDiffs: drawsChangedFilesCard
   })
 
   const workerReceipts = useMobileWorkerApprovalReceiptPlacement(turns, workerApprovals?.receipts)
@@ -305,57 +253,24 @@ export function MobileNativeChatView({
     },
     inputRef
   )
-  // A failed answer shows on the open card that took the composer's place; a dismissable one stays over it.
-  const onCard = promptOwnsInput && !collapsedPrompt && !onDismissSendError
-  const [notice, banner] = onCard ? [sendErrorMessage, null] : [null, sendErrorMessage]
   const emptyStateView = emptyState ? <MobileNativeChatEmptyStateView copy={emptyState} /> : null
 
   // The queue sits above a shown prompt card in a closed box, rather than tucking into the composer.
   const lowerContent = (
-    <>
-      <MobileNativeChatPromptStrip prompt={collapsedPrompt ?? workerApproval.strip} />
-      <MobileNativeChatInputLockStatus
-        lockReason={offlineQueue.lockReason}
-        waitingText={composerPlaceholder}
-        hostOutage={hostOutage}
-      />
-      <MobileNativeChatSendErrorBanner message={banner} onDismiss={onDismissSendError} />
-      <MobileNativeChatQueueAbovePromptContext value={promptShown}>
-        {trayContent}
-        <MobileNativeChatOfflineQueue queue={offlineQueue} />
-      </MobileNativeChatQueueAbovePromptContext>
-      {workerApproval.card}
-      <MobileNativeChatPromptCard
-        key={promptKey ?? undefined}
-        answering={promptOwnsInput && keyboardInset > 0}
-        {...{ askPending, askSendSource, ask, askKey, onDismissAsk, onAnswerAsk }}
-        {...{ onCancelAsk, onCancelPrompt, onCollapseAsk }}
-        requiresTerminal={askRequiresTerminal}
-        {...{ permission, onRespondPermission, question, onAnswerQuestion, onCollapsePrompt }}
-        {...{ onAnswerInTerminal, collapsedPrompt, notice }}
-      />
-      <View style={promptOwnsInput ? styles.hidden : undefined}>
-        <MobileNativeChatDraftComposer
-          draftScopeKey={composerScopeKey}
-          structured={structuredActivityUi ? structured : null}
-          draftKey={draftKey}
-          onChangeText={onComposerTextChange}
-          onSend={handleSend}
-          sendSurfaceId={sendSurfaceId}
-          {...{ getSendCompletionGeneration, getComposerEditGeneration, inputRef, sendFollowUp }}
-          steerHead={tray.steerHead}
-          {...{ agent, sessionOptions, contextUsage }}
-          {...{ onAttachImage, onPasteImages, attachments, onRemoveAttachment }}
-          {...{ isAttaching, onMicPress, micActive, micStarting, micProcessing }}
-          {...{ dictationMode, onMicPressIn, onMicPressOut }}
-          {...offlineQueue.composerLock}
-          sendDisabled={expandedPromptOwnsSend}
-          placeholder={composerPlaceholder}
-          {...{ filePaths, onNeedFiles, fileReference, skillDiscovery, onNeedSkills }}
-          stop={canStop ? { onStop, held: turnIndicator?.stopRequestInFlight === true } : null}
-        />
-      </View>
-    </>
+    <MobileNativeChatLowerContent
+      viewProps={props}
+      trayContent={trayContent}
+      inputRef={inputRef}
+      tray={tray}
+      handleSend={handleSend}
+      offlineQueue={offlineQueue}
+      composerPlaceholder={composerPlaceholder}
+      promptShown={promptShown}
+      promptOwnsInput={promptOwnsInput}
+      expandedPromptOwnsSend={expandedPromptOwnsSend}
+      workerApprovalCard={workerApproval.card}
+      workerApprovalStrip={workerApproval.strip}
+    />
   )
 
   if (readFailedFinally && emptyStateView) {
@@ -373,45 +288,40 @@ export function MobileNativeChatView({
         ) : firstScreen ? (
           <MobileBotFirstScreen firstScreen={firstScreen} after={mailRows} />
         ) : (
-          <GestureHandlerRootView style={styles.listWrap}>
-            <MobileNativeChatDisclosureContext.Provider value={disclosures}>
-              <MobileBotCardSendContext.Provider value={sendFromCard}>
-                <MobileMarkdownBotCardContext.Provider value={drawReplyCard}>
-                  <MobileNativeChatScrollRootsBoundary
-                    {...{ rowKeys, layoutKey }}
-                    roots={disclosures.roots}
-                    runPlacements={rowKeys.runPlacements}
-                  >
-                    <MobileWorkerApprovalReceiptsContext value={workerReceipts}>
-                      <MobileNativeChatRowList
-                        {...{
-                          tail,
-                          rowKeys,
-                          renderItem,
-                          footer,
-                          emptyStateView,
-                          onScroll,
-                          layoutKey
-                        }}
-                        {...{ header, hasHeader: hasMore === true, onNearTop: loadEarlierNearTop }}
-                        itemJump={itemJump}
-                        rows={turns.listMessages}
-                        runs={turns.presentation.workRuns.heads}
-                        roots={disclosures.roots}
-                        contentContainerStyle={styles.listContent}
-                        pinchGesture={pinchGesture}
-                      />
-                    </MobileWorkerApprovalReceiptsContext>
-                  </MobileNativeChatScrollRootsBoundary>
-                </MobileMarkdownBotCardContext.Provider>
-              </MobileBotCardSendContext.Provider>
-            </MobileNativeChatDisclosureContext.Provider>
+          <>
+            <MobileNativeChatTranscriptSurface
+              disclosures={disclosures}
+              sendFromCard={sendFromCard}
+              drawReplyCard={drawReplyCard}
+              workerReceipts={workerReceipts}
+              drawsChangedFilesCard={drawsChangedFilesCard}
+              runPlacements={rowKeys.runPlacements}
+              rowList={{
+                tail,
+                rowKeys,
+                renderItem,
+                footer,
+                emptyStateView,
+                onScroll,
+                layoutKey,
+                header,
+                hasHeader: hasMore === true,
+                onNearTop: loadEarlierNearTop,
+                itemJump,
+                rows: turns.listMessages,
+                runs: turns.presentation.workRuns.heads,
+                roots: disclosures.roots,
+                contentContainerStyle: styles.listContent,
+                pinchGesture,
+                drawsChangedFilesCard
+              }}
+            />
             <MobileNativeChatFloatingControls
               canvasFades
               showJumpToTail={tail.showJumpToTail}
               onJumpToTail={jumpToTail}
             />
-          </GestureHandlerRootView>
+          </>
         )}
         <MobileNativeChatLowerRegion scopeKey={sendSurfaceId} composerPresent={!promptOwnsInput}>
           {lowerContent}

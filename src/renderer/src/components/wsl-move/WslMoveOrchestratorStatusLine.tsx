@@ -51,7 +51,27 @@ export function showBlockingTerminal(paneKey: string): void {
 }
 
 function retry(distro: string): void {
-  void window.api.wslMove.orchestratorUserAction({ distro, action: 'retry' })
+  void window.api.wslMove
+    .orchestratorUserAction({ distro, action: 'retry' })
+    .then((result) => {
+      if (!result) {
+        toast.error(
+          translate(
+            'wslMove.orchestrator.retryFailed',
+            'Could not retry the WSL move. Check the desktop connection and try again.'
+          )
+        )
+      }
+    })
+    .catch((error: unknown) => {
+      toast.error(
+        translate(
+          'wslMove.orchestrator.retryFailed',
+          'Could not retry the WSL move. Check the desktop connection and try again.'
+        ),
+        { description: error instanceof Error ? error.message : undefined }
+      )
+    })
 }
 
 /** One line per distro on its host row: why its move waits, and what the user can do. */

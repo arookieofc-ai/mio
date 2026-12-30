@@ -188,7 +188,10 @@ export function planCommitMessageGeneration(
   if (!command.ok) {
     return { ok: false, error: command.error }
   }
-  const prefixArgs = taskPolicyRecipeArgs(input.agentId, command.prefixArgs)
+  const prefixArgs = taskPolicyRecipeArgs(input.agentId, command.prefixArgs, {
+    isPrefix: true,
+    binary: command.binary
+  })
   const recipeArgs = taskPolicyRecipeArgs(input.agentId, agentArgs.args)
   const baseArgs = spec.buildArgs({
     prompt: argvPrompt,

@@ -192,6 +192,21 @@ export function countActiveWorkspaceFilters(
   filters: WorkspaceRowFilters,
   knownRepoIds: readonly string[]
 ): number {
+  return summarizeActiveWorkspaceFilters(filters, knownRepoIds, (id) => !knownRepoIds.includes(id))
+    .activeFilterCount
+}
+
+export function summarizeActiveWorkspaceFilters(
+  filters: WorkspaceRowFilters,
+  knownRepoIds: readonly string[],
+  isProjectHidden: (repoId: string) => boolean
+): {
+  activeFilterCount: number
+  projectFilterCount: number
+  selectedRepoCount: number
+  /** The project picker can't clear it: it lists one project or less, or none of the selected ones. */
+  showClearProjectFilter: boolean
+} {
   const counted = activeWorkspaceRowFilterKeys(filters).filter(
     (key) =>
       key !== 'filterRepoIds' &&
@@ -199,5 +214,13 @@ export function countActiveWorkspaceFilters(
       (key !== 'alwaysShowDefaultBranchWorkspace' || filters.hideSleepingWorkspaces)
   )
   const selectedRepoCount = knownRepoIds.filter((id) => filters.filterRepoIds.includes(id)).length
-  return counted.length + selectedRepoCount
+  const projectFilterCount =
+    selectedRepoCount || Number(filters.filterRepoIds.some((id) => !isProjectHidden(id)))
+  return {
+    activeFilterCount: counted.length + projectFilterCount,
+    projectFilterCount,
+    selectedRepoCount,
+    showClearProjectFilter:
+      projectFilterCount > 0 && (knownRepoIds.length <= 1 || selectedRepoCount === 0)
+  }
 }

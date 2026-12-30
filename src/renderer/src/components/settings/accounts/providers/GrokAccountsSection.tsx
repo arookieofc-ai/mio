@@ -43,8 +43,8 @@ export function GrokAccountsSection(): React.JSX.Element {
       icon={<AgentIcon agent="grok" size={16} />}
       title={t('auto.components.settings.GrokAccountsSection.a1b2c3d4e5', 'Grok (xAI)')}
       description={t(
-        'auto.components.settings.GrokAccountsSection.f6e5d4c3b2',
-        'Shows weekly credit usage from your Grok CLI sign-in (session file ~/.grok/auth.json).'
+        'accounts.nativeCli.grokUsage',
+        'Usage for the selected Grok Build CLI account.'
       )}
       link={{
         href: GROK_CLI_DOCS_URL,
@@ -95,8 +95,8 @@ export function GrokAccountsSection(): React.JSX.Element {
             </p>
             <p className="text-xs text-muted-foreground">
               {t(
-                'auto.components.settings.GrokAccountsSection.f6a7b8c9d0',
-                'In a terminal, run grok login, then click Refresh usage here.'
+                'accounts.nativeCli.grokSignIn',
+                'Sign in with Grok Build CLI above to see usage here.'
               )}
             </p>
           </>

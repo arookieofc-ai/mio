@@ -16,10 +16,20 @@ export function useMobileSessionTabSummaries(
 ): MobileSessionTabSummary[] {
   const t = useMobileTranslation()
   const { visibleTabs, terminals, activeSessionTabId } = controller
+  const identitiesByHandle = useMemo(() => {
+    const byHandle = new Map<string, string | undefined>()
+    for (const terminal of terminals) {
+      // Preserve the first match, including a terminal with no agent.
+      if (!byHandle.has(terminal.handle)) {
+        byHandle.set(terminal.handle, terminal.agentIdentity)
+      }
+    }
+    return byHandle
+  }, [terminals])
   return useMemo(
     () =>
       visibleTabs.map((tab) => {
-        const built = buildMobileSessionTabSummary(tab, terminals, now, t)
+        const built = buildMobileSessionTabSummary(tab, identitiesByHandle, now, t)
         const summary =
           homeChatId !== null &&
           tab.type === 'agent-session' &&
@@ -32,7 +42,7 @@ export function useMobileSessionTabSummaries(
           ? { ...summary, unread: false }
           : summary
       }),
-    [visibleTabs, terminals, now, activeSessionTabId, homeChatId, t]
+    [visibleTabs, identitiesByHandle, now, activeSessionTabId, homeChatId, t]
   )
 }
 

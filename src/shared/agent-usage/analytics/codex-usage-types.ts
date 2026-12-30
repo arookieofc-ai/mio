@@ -4,7 +4,8 @@ import type {
   AgentUsageSessionRow,
   AgentUsageSnapshot,
   AgentUsageSummary,
-  AgentUsageTokenTotals
+  AgentUsageTokenTotals,
+  UsageDailyMetrics
 } from './usage-analytics-types'
 
 export type CodexUsageScope = 'mio' | 'all'
@@ -19,7 +20,7 @@ export type CodexUsageSummary = AgentUsageSummary<'hasAnyCodexData'> & {
   hasUnpricedModels: boolean
 }
 
-export type CodexUsageDailyPoint = AgentUsageTokenTotals & { day: string }
+export type CodexUsageDailyPoint = AgentUsageTokenTotals & UsageDailyMetrics
 
 export type CodexUsageBreakdownRow = AgentUsageBreakdownRow & {
   estimatedCostUsd: number | null

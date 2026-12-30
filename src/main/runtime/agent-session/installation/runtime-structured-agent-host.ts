@@ -1,5 +1,6 @@
 import { chatWorkingDirectory } from '../../../ssh/direct/direct-ssh-chat'
 import { AGY_USAGE_LIMIT_ACCOUNTS } from '../../../antigravity/agy-usage-limit-accounts'
+import { AGY_HOST_SELECTION } from '../../../antigravity/agy-account-selection'
 import { ensureStructuredAgentModelCatalogOwner } from '../model-catalog/structured-agent-model-catalog-wiring'
 import type { StructuredAgentModelCatalogDeps } from './structured-agent-runtime-registration-types'
 import { resolveStructuredCodexAccountKind } from '../environment/structured-agent-account-home'
@@ -27,6 +28,8 @@ import {
   hostShellEnvironmentRevision
 } from '../environment/structured-agent-shell-environment'
 import { usageLimitAccountSources } from './usage-limit-account-usage'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { manualAccountSwitchAt } from '../../../../shared/settings/host-owned-settings'
 
 /** agy's saved accounts share one home, so a hold also reads which one a start would use. */
 function withSavedAccounts(sources: ReturnType<typeof usageLimitAccountSources>) {
@@ -87,11 +90,14 @@ export abstract class RuntimeStructuredAgentHost extends MioRuntimeWithStartTuiI
     return {
       isEnabled: () =>
         this.requireStore().getSettings().nativeChatAutoContinueAfterUsageLimit === true,
+      manualSwitchAt: (provider) =>
+        manualAccountSwitchAt(this.requireStore().getSettings(), provider),
       subscribe: (changed) => this.requireStore().onSettingsChanged?.(changed) ?? (() => {}),
-      isWorkspaceAsleep: (workspaceId) => this.isWorktreeTerminalSleepHeld(workspaceId),
+      isWorkspaceAsleep: this.isWorktreeTerminalSleepHeld.bind(this),
       ...withSavedAccounts(
         usageLimitAccountSources({
           rateLimits: () => this.accounts.usageRateLimits(),
+          selectedAntigravityAccount: AGY_HOST_SELECTION.target,
           settings: () => this.requireStore().getSettings(),
           // The last capture: this runs every sweep pass and must not start a login shell.
           shellEnvironment: () => hostShellEnvironment(true),
@@ -114,7 +120,11 @@ export abstract class RuntimeStructuredAgentHost extends MioRuntimeWithStartTuiI
     MioRuntimeWithRefreshPtyWorktreeRecordsFromController['refreshPtyWorktreeRecordsFromController']
   >
 
-  protected abstract isWorktreeTerminalSleepHeld(workspaceId: string): boolean
+  protected abstract isWorktreeTerminalSleepHeld(
+    workspaceId: string,
+    host?: ExecutionHostId,
+    awake?: boolean
+  ): boolean
 
   abstract notifyFolderWorkspaceChanged(): void
 

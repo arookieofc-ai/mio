@@ -19,22 +19,7 @@ import {
   CODEX_USER_INPUT_METHOD
 } from './codex-prompt-registry'
 
-/** A reply-only run's tools and configured hooks, off for its thread. */
-const REPLY_ONLY_FEATURES_OFF = Object.fromEntries(
-  [
-    'hooks',
-    'shell_tool',
-    'unified_exec',
-    'view_image',
-    'image_generation',
-    'apps',
-    'browser_use',
-    'in_app_browser',
-    'computer_use',
-    'multi_agent',
-    'memories'
-  ].map((feature) => [`features.${feature}`, false])
-)
+import { REPLY_ONLY_FEATURES_OFF } from '../../../codex-cli/codex-read-only-app-server-args'
 
 /** Plugins, web search and, for a reply-only run, every tool off. MCP servers are turned off once
  *  the app-server says which it has (`codexReadOnlyMcpOff`). */

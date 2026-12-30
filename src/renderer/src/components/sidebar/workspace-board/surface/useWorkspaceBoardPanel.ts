@@ -124,6 +124,34 @@ export function useWorkspaceBoardPanel(): WorkspaceBoardPanelState {
     setWorkspaceBoardDragPreviewOpen(false)
   }, [])
 
+  useWorkspaceBoardEscape(workspaceBoardOpen, workspaceBoardMenuOpen, closeWorkspaceBoard)
+
+  useEffect(() => {
+    window.addEventListener(TOGGLE_WORKSPACE_BOARD_EVENT, toggleWorkspaceBoard)
+    return () => window.removeEventListener(TOGGLE_WORKSPACE_BOARD_EVENT, toggleWorkspaceBoard)
+  }, [toggleWorkspaceBoard])
+
+  return {
+    workspaceBoardOpen,
+    workspaceBoardRenderedOpen: workspaceBoardOpen || workspaceBoardDragPreviewOpen,
+    workspaceBoardDragPreviewOpen: workspaceBoardDragPreviewOpen && !workspaceBoardOpen,
+    workspaceBoardMenuOpen,
+    openWorkspaceBoard,
+    closeWorkspaceBoard,
+    toggleWorkspaceBoard,
+    handleWorkspaceBoardOpenChange,
+    setWorkspaceBoardMenuOpen,
+    previewWorkspaceBoardFromDrag,
+    solidifyWorkspaceBoardFromDrag,
+    cancelWorkspaceBoardDragPreview
+  }
+}
+
+export function useWorkspaceBoardEscape(
+  workspaceBoardOpen: boolean,
+  workspaceBoardMenuOpen: boolean,
+  closeWorkspaceBoard: () => void
+): void {
   useEffect(() => {
     if (!workspaceBoardOpen) {
       return
@@ -155,24 +183,4 @@ export function useWorkspaceBoardPanel(): WorkspaceBoardPanelState {
     document.addEventListener('keydown', handleKeyDown, true)
     return () => document.removeEventListener('keydown', handleKeyDown, true)
   }, [closeWorkspaceBoard, workspaceBoardMenuOpen, workspaceBoardOpen])
-
-  useEffect(() => {
-    window.addEventListener(TOGGLE_WORKSPACE_BOARD_EVENT, toggleWorkspaceBoard)
-    return () => window.removeEventListener(TOGGLE_WORKSPACE_BOARD_EVENT, toggleWorkspaceBoard)
-  }, [toggleWorkspaceBoard])
-
-  return {
-    workspaceBoardOpen,
-    workspaceBoardRenderedOpen: workspaceBoardOpen || workspaceBoardDragPreviewOpen,
-    workspaceBoardDragPreviewOpen: workspaceBoardDragPreviewOpen && !workspaceBoardOpen,
-    workspaceBoardMenuOpen,
-    openWorkspaceBoard,
-    closeWorkspaceBoard,
-    toggleWorkspaceBoard,
-    handleWorkspaceBoardOpenChange,
-    setWorkspaceBoardMenuOpen,
-    previewWorkspaceBoardFromDrag,
-    solidifyWorkspaceBoardFromDrag,
-    cancelWorkspaceBoardDragPreview
-  }
 }

@@ -37,6 +37,11 @@ import {
   getCodexHistorySharingTitle
 } from './behavior/codex-history-sharing-copy'
 import { getDeleteAgentHistorySearchEntry } from './behavior/delete-agent-history-search'
+import {
+  getAgentCliUpdateCheckDescription,
+  getAgentCliUpdateCheckSearchKeywords,
+  getAgentCliUpdateCheckTitle
+} from './behavior/agent-cli-update-check-copy'
 import { translate } from '@/i18n/i18n'
 import {
   searchKeywords,
@@ -154,6 +159,24 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
+    targetSectionId: 'agent-resource-limits',
+    title: translate('settings.agents.resourceLimitsSearchTitle', 'Agent resource limits'),
+    description: translate(
+      'settings.agents.resourceLimitsDescription',
+      'Set the host-wide CPU and memory budgets for newly launched agents on Windows and Linux.'
+    ),
+    keywords: [
+      ...translateSearchKeyword(
+        'settings.agents.resourceLimitsSearchTitle',
+        'Agent resource limits'
+      ),
+      ...translateSearchKeyword('settings.agents.cpuLimitLabel', 'CPU limit'),
+      ...translateSearchKeyword('settings.agents.memoryLimitSearchKeyword', 'memory limit'),
+      ...translateSearchKeyword('settings.agents.resourceLimitsSearchWindows', 'windows'),
+      ...translateSearchKeyword('settings.agents.resourceLimitsSearchLinux', 'linux')
+    ]
+  },
+  {
     targetSectionId: AGENT_DEFAULT_SURFACE_SECTION_ID,
     title: translate('settings.agents.defaultSurfaceTitle', 'Open agents as'),
     description: translate(
@@ -183,6 +206,11 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
       }),
       ...translateSearchKeyword('settings.chat.providers.searchAgents', 'agents')
     ]
+  },
+  {
+    title: getAgentCliUpdateCheckTitle(),
+    description: getAgentCliUpdateCheckDescription(),
+    keywords: getAgentCliUpdateCheckSearchKeywords()
   },
   {
     title: getAgentStatusHooksTitle(),

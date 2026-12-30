@@ -1,12 +1,13 @@
+import { getLocalUsageDay } from '../reporting/range-query/usage-calendar-range'
 import { highestUsageKey } from './highest-usage-key'
 import type {
   AgentUsageSessionRow,
-  AgentUsageTokenTotals
+  AgentUsageTokenTotals,
+  UsageDailyMetrics,
+  UsageDailyModel
 } from '../../../shared/agent-usage/analytics/usage-analytics-types'
 
 export type UsageTokenTotals = AgentUsageTokenTotals
-
-export type UsageDailyRollup = UsageTokenTotals & { day: string }
 
 export type UsageSessionRollupInput = {
   sessionId: string
@@ -51,14 +52,10 @@ export function emptyUsagePriceEstimate(): UsagePriceEstimate {
   return { estimatedCostUsd: null, hasUnpricedModels: false }
 }
 
-export function addUsagePriceEstimate(
-  estimate: UsagePriceEstimate,
-  model: string | null,
-  cost: number | null
-): void {
+export function addUsagePriceEstimate(estimate: UsagePriceEstimate, cost: number | null): void {
   if (cost !== null) {
     estimate.estimatedCostUsd = (estimate.estimatedCostUsd ?? 0) + cost
-  } else if (model !== null) {
+  } else {
     estimate.hasUnpricedModels = true
   }
 }
@@ -120,16 +117,90 @@ export function usageSessionRowLocations<Location extends { worktreeId: string |
   return matching.length > 0 ? matching : locations
 }
 
-export function buildUsageDailyPoints(
-  filteredDaily: readonly (UsageTokenTotals & { day: string })[]
-): UsageDailyRollup[] {
-  const byDay = new Map<string, UsageDailyRollup>()
-  for (const row of filteredDaily) {
-    const existing = byDay.get(row.day) ?? { day: row.day, ...emptyUsageTotals() }
-    addUsageTotals(existing, row)
-    byDay.set(row.day, existing)
+type DailySource = {
+  day: string
+  model: string | null
+  hasInferredPricing?: boolean
+  hasUnpricedModels?: boolean
+}
+
+export function buildUsageDailyReport<Row extends DailySource, Totals extends object>(
+  rows: readonly Row[],
+  sessions: readonly { lastTimestamp: string }[],
+  empty: () => Totals,
+  add: (target: Totals, row: Row) => { tokens: number; activity: number; cost: number | null }
+): (Totals & Required<UsageDailyMetrics>)[] {
+  type Point = Totals & Required<UsageDailyMetrics>
+  const byDay = new Map<string, { point: Point; models: Map<string | null, UsageDailyModel> }>()
+  function forDay(day: string) {
+    let entry = byDay.get(day)
+    if (!entry) {
+      entry = {
+        point: {
+          ...empty(),
+          day,
+          activityCount: 0,
+          sessions: 0,
+          models: [],
+          ...emptyUsagePriceEstimate()
+        },
+        models: new Map()
+      }
+      byDay.set(day, entry)
+    }
+    return entry
   }
-  return [...byDay.values()].sort((left, right) => left.day.localeCompare(right.day))
+  for (const row of rows) {
+    const { point, models } = forDay(row.day)
+    const { tokens, activity, cost } = add(point, row)
+    point.activityCount += activity
+    addUsagePriceEstimate(point, cost)
+    point.hasUnpricedModels ||= !!row.hasUnpricedModels
+    let model = models.get(row.model)
+    if (!model) {
+      model = { model: row.model, tokens: 0, estimatedCostUsd: null }
+      models.set(row.model, model)
+      point.models.push(model)
+    }
+    model.tokens += tokens
+    if (cost !== null) {
+      model.estimatedCostUsd = (model.estimatedCostUsd ?? 0) + cost
+    }
+    if (row.hasInferredPricing) {
+      model.hasInferredPricing = true
+    }
+  }
+  for (const session of sessions) {
+    const day = getLocalUsageDay(session.lastTimestamp)
+    if (day) {
+      forDay(day).point.sessions++
+    }
+  }
+  return [...byDay.values()].map(({ point }) => point).sort((a, b) => a.day.localeCompare(b.day))
+}
+
+type DailyEventTotals = UsageTokenTotals & { cacheWriteInputTokens?: number }
+
+export function buildUsageDailyPoints<
+  Row extends DailySource & DailyEventTotals & { eventCount: number }
+>(
+  rows: readonly Row[],
+  sessions: readonly { lastTimestamp: string }[],
+  price?: (row: Row) => number | null
+) {
+  return buildUsageDailyReport(
+    rows,
+    sessions,
+    (): DailyEventTotals => emptyUsageTotals(),
+    (target, row) => {
+      addUsageTotals(target, row)
+      if (row.cacheWriteInputTokens !== undefined) {
+        target.cacheWriteInputTokens =
+          (target.cacheWriteInputTokens ?? 0) + row.cacheWriteInputTokens
+      }
+      return { tokens: row.totalTokens, activity: row.eventCount, cost: price?.(row) ?? null }
+    }
+  )
 }
 
 export function buildUsageRecentSessions(

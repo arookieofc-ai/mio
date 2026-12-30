@@ -8,7 +8,7 @@ import {
   type ClaimedCloneTarget
 } from './repo-clone-path'
 
-const CLONE_TARGET_ALREADY_EXISTS_ERROR =
+export const CLONE_TARGET_ALREADY_EXISTS_ERROR =
   'The clone folder already exists. Choose a different folder name.'
 
 class CloneTargetAlreadyExistsError extends Error {
@@ -55,30 +55,62 @@ export async function claimStagedCloneTarget(destination: string): Promise<Stage
   throw new Error('Could not create a staging directory for the clone.')
 }
 
-/** Cleans up immediately when Git's process-tree exit is proven; otherwise defers cleanup until the proof arrives.
- *  Only the ownership-proven staging directory is removed, never foreign content at the real clone path. */
-export async function cleanupFailedCloneTarget(args: {
+/** Reaps the staging directory once a delayed tree-termination proof resolves after an unconfirmed stop. */
+function scheduleCleanupAfterDelayedTreeTermination(
+  treeTerminated: Promise<void>,
+  gitTargetPath: string,
+  claimedTarget: ClaimedCloneTarget,
+  onCleaned?: () => void
+): void {
+  void treeTerminated.then(
+    async () => {
+      try {
+        await cleanupClaimedCloneTarget(gitTargetPath, claimedTarget, true)
+        onCleaned?.()
+      } catch {
+        /* leave unreachable staging dir intact rather than sweeping across restarts */
+      }
+    },
+    () => {}
+  )
+}
+
+/** Cleans up immediately when tree exit is proven, or defers cleanup until delayed termination proof arrives. */
+export async function cleanupFailedCloneTargetWithTreeProof(args: {
   gitTargetPath: string
   claimedTarget: ClaimedCloneTarget
+  cancelRequested: boolean
   treeTermination: { promise: Promise<void> | null; settled: boolean }
+  waitForTreeTermination: (tree: Promise<void>) => Promise<boolean>
+  onUnconfirmedCancelStop: () => void
+  onDelayedCleaned?: () => void
 }): Promise<void> {
   const { promise: pendingTree } = args.treeTermination
   if (pendingTree !== null && !args.treeTermination.settled) {
-    // Give a proof that resolved alongside the failure one microtask to land on `settled`.
-    await Promise.resolve()
-    if (!args.treeTermination.settled) {
-      // Git may still write: strict removal runs asynchronously once its exit is verified.
-      void pendingTree.then(async () => {
-        try {
-          await cleanupClaimedCloneTarget(args.gitTargetPath, args.claimedTarget, true)
-        } catch {
-          /* leave unreachable staging dir intact rather than sweeping across restarts */
-        }
-      })
-      return
+    if (args.cancelRequested) {
+      if (!(await args.waitForTreeTermination(pendingTree))) {
+        scheduleCleanupAfterDelayedTreeTermination(
+          pendingTree,
+          args.gitTargetPath,
+          args.claimedTarget,
+          args.onDelayedCleaned
+        )
+        args.onUnconfirmedCancelStop()
+        throw new Error('Could not confirm that Git stopped.')
+      }
+    } else {
+      await Promise.resolve()
+      if (!args.treeTermination.settled) {
+        scheduleCleanupAfterDelayedTreeTermination(
+          pendingTree,
+          args.gitTargetPath,
+          args.claimedTarget
+        )
+        return
+      }
     }
   }
-  await cleanupClaimedCloneTarget(args.gitTargetPath, args.claimedTarget, false)
+  await cleanupClaimedCloneTarget(args.gitTargetPath, args.claimedTarget, args.cancelRequested)
 }
 
 /** Publishes a completed staged clone into `clonePath`; preserves the checkout on non-conflict move failure. */

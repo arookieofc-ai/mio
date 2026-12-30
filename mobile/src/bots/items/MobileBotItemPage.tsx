@@ -2,6 +2,8 @@
 // more), the close note, Status (what it waits on under it) and Snoozed while it is, Chat, Done means,
 // Links, Activity, and the comment box docked at the bottom. The agent's question docks chat's answer
 // card in the box's place. Back returns to the list; up and down step through it, "4 of 6".
+import type { PhoneBot } from '../host-bots-operations'
+import type { BotItemFileOpener } from './bot-item-file-open'
 import { useRef } from 'react'
 import { ScrollView, Text, View, type TextInputInstance } from 'react-native'
 import { House, MessageSquare } from 'lucide-react-native'
@@ -16,6 +18,7 @@ import {
   isBotItemSnoozed,
   type BotItem
 } from '../../../../src/shared/bots/bot-items'
+import { mobileBotAvatarSource } from '../host-bot-row-facts'
 import { botItemStatusName } from '../../../../src/shared/bots/bot-item-status-name'
 import { isBotItemReplyingTo } from '../../../../src/shared/bots/bot-item-replying'
 import type { BotChatTreeWorker } from '../../../../src/shared/bots/bot-chat-tree'
@@ -25,8 +28,8 @@ import { useRouteCapability } from '../../worktree/execution-hosts/use-route-cap
 import { intlLocaleFor } from '../../i18n/ui-intl-locale'
 import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-translation'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
-import { radii, spacing, typography } from '../../theme/mobile-theme'
-import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import { botItemPageStyles } from './mobile-bot-item-page-styles'
+import { useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { MobileNativeChatFloatingControls } from '../../session/native-chat/lower-region/MobileNativeChatFloatingControls'
 import { MobileBotTextButton } from '../MobileBotTextButton'
@@ -62,6 +65,7 @@ export function MobileBotItemPage({
   hostKey,
   hostId,
   bot,
+  direct = false,
   uid,
   reads,
   online,
@@ -80,7 +84,11 @@ export function MobileBotItemPage({
   hostKey: string
   /** That host's id, which the bot folder's file and skill reads go through. */
   hostId: string
-  bot: { id: string; name: string; folderWorkspaceId: string; agent: string }
+  bot: Pick<
+    PhoneBot,
+    'id' | 'name' | 'agent' | 'folderWorkspaceId' | 'avatar' | 'avatarColor' | 'avatarOutfit'
+  >
+  direct?: boolean
   uid: string
   /** Up and down through the list the item opened from; null when it opened from elsewhere. */
   stepper: PhoneBotItemStepper | null
@@ -92,12 +100,12 @@ export function MobileBotItemPage({
   setSheet: (sheet: BotItemSheet) => void
   onOpenChat: (item: BotItem) => void
   onOpenWorker: (worker: BotChatTreeWorker) => void
-  onOpenFile: (path: string) => void
+  onOpenFile: BotItemFileOpener
   /** The docked box's height, so a toast sits just above it. */
   onCommentBoxHeight: (height: number) => void
 }) {
   const colors = useMobileColors()
-  const styles = useThemedStyles(stylesSheet)
+  const styles = useThemedStyles(botItemPageStyles)
   const t = useMobileTranslation()
   const intlLocale = intlLocaleFor(useMobileUiLocale())
   const view = usePhoneBotItemView({ client, uid, reads })
@@ -162,7 +170,9 @@ export function MobileBotItemPage({
     // In the tap itself: iOS opens the keyboard only for a focus the gesture made.
     commentField.current?.focus()
   }
-  const back = <MobileBotItemPageHeader stepper={stepper} online={online} onBack={onBack} />
+  const back = (
+    <MobileBotItemPageHeader direct={direct} stepper={stepper} online={online} onBack={onBack} />
+  )
   const item = view.item
   if (!item) {
     return (
@@ -321,9 +331,13 @@ export function MobileBotItemPage({
                 />
               ) : null}
               <MobileBotItemActivity
+                botAvatar={mobileBotAvatarSource(bot, hostKey)}
                 item={item}
                 events={view.events}
-                attachments={{ client, onOpenFile }}
+                attachments={{
+                  client,
+                  onOpenFile: (path) => onOpenFile(path, { attachment: true })
+                }}
                 pending={pending}
                 onReveal={jump.center}
                 sent={sent}
@@ -378,44 +392,3 @@ export function MobileBotItemPage({
     </MobileNativeChatOpenFileContext>
   )
 }
-
-const stylesSheet = themedStyleSheet((colors) => ({
-  page: { flex: 1, backgroundColor: colors.sheetSurface },
-  hidden: { display: 'none' },
-  // As chat caps its card: the activity stays in view and a tall card scrolls inside.
-  askDock: { flexShrink: 1, minHeight: 0, maxHeight: '60%' },
-  // The card's own inset is the chat's screen edge; here the page already has one, so its edge meets the groups'.
-  askSlot: { flexShrink: 1, minHeight: 0, marginHorizontal: -spacing.sm },
-  scroll: { flex: 1 },
-  content: { gap: spacing.sm, paddingBottom: spacing.lg },
-  head: { paddingHorizontal: spacing.xs, gap: spacing.xs },
-  title: { fontSize: typography.titleSize, fontWeight: '600', color: colors.textPrimary },
-  number: { fontWeight: '400', color: colors.textMuted, fontVariant: ['tabular-nums'] },
-  note: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.surface,
-    backgroundColor: colors.sheetGroup
-  },
-  noteText: { fontSize: 13, color: colors.textMuted, lineHeight: 18 },
-  noteBody: { color: colors.textPrimary },
-  value: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: 180 },
-  valueText: { fontSize: 15, color: colors.textSecondary, flexShrink: 1 },
-  doneMeans: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radii.surface,
-    backgroundColor: colors.sheetGroup,
-    gap: 2
-  },
-  doneMeansLabel: { fontSize: 13, color: colors.textMuted },
-  doneMeansText: { fontSize: 15, lineHeight: 20, color: colors.textPrimary },
-  missing: { alignItems: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
-  missingTitle: { fontSize: typography.bodySize, fontWeight: '600', color: colors.textPrimary },
-  missingBody: {
-    fontSize: 13,
-    color: colors.textMuted,
-    textAlign: 'center',
-    paddingHorizontal: spacing.lg
-  }
-}))

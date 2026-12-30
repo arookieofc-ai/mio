@@ -28,6 +28,7 @@ import {
   botItemMailWithoutExpiredImages
 } from '../../../bots/bot-items-mail-text'
 import type { BotItemMail } from '../../../bots/bot-items-schema'
+import { noteQuestionEdge } from '../../orchestration/db/messages/question-edges'
 import type { MioRuntimeService } from '../../mio-runtime'
 
 /** A message id from the first item event it carries. */
@@ -215,6 +216,7 @@ export async function sendBotItemMail(
       payload,
       mioAuthored: 'item-mail'
     })
+    noteQuestionEdge({ kind: 'mail', ids: [id] })
     runtime.notifyMessageArrived(to, 'status')
   }
   // The chat shows the change itself, naming who made it; the mail row stays hidden there. A change

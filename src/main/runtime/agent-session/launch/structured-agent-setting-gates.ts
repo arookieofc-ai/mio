@@ -7,7 +7,8 @@ import { nativeChatShowsPromptSuggestions } from '../../../../shared/native-chat
 
 /** Per-agent chat gates read from this host's current settings. */
 export function structuredAgentSettingGates(
-  getSettings: () => ReturnType<RuntimeStore['getSettings']>
+  getSettings: () => ReturnType<RuntimeStore['getSettings']>,
+  localDesktop: boolean
 ): Pick<
   StructuredAgentSessionRuntimeDeps,
   | 'resolveAgentFullAccess'
@@ -22,9 +23,6 @@ export function structuredAgentSettingGates(
     nativeChatBackgroundCompaction: () => getSettings().nativeChatBackgroundCompaction === true,
     piManagedExtensionsEnabled: () => isAgentStatusHooksEnabledForAgent(getSettings(), 'pi'),
     nativeChatPromptSuggestions: () => nativeChatShowsPromptSuggestions(getSettings()),
-    // Offered for this computer's chats only: a remote or WSL server runs plain Node, not Electron.
-    sharedCodexServers: () =>
-      process.versions.electron !== undefined &&
-      getSettings().experimentalSharedCodexServers === true
+    sharedCodexServers: () => localDesktop && getSettings().experimentalSharedCodexServers === true
   }
 }

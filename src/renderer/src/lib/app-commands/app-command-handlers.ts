@@ -249,6 +249,11 @@ export function createAppCommandHandlers(
           return false
         }
         return claim('workspace.openBoard', () => {
+          const state = useAppStore.getState()
+          if (activeView === 'tasks' && state.taskWorkspaceBoardOpen) {
+            state.setTaskWorkspaceBoardOpen(false)
+            return
+          }
           const toggleBoard = (): void => {
             window.dispatchEvent(new CustomEvent(TOGGLE_WORKSPACE_BOARD_EVENT))
           }

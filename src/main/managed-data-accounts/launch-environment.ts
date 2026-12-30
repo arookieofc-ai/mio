@@ -1,7 +1,14 @@
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import { addWslEnvKeys } from '../../shared/shell/wsl/wsl-env'
+import { deleteEnvKeys } from '../provider-process/provider-process-launch'
+import { windowsDevinLaunchEnvironment } from './devin-profile'
 import { wslAccountLaunchEnvironment } from './wsl-launch-environment'
-import type { ManagedDataAccountProvider } from '../../shared/agent-accounts/managed-account-types'
+import { bindNativeCliHome } from '../../shared/agent-launch/environment/native-cli-account-environment'
+import {
+  isNativeCliAccountProvider,
+  nativeCliHome,
+  type ManagedDataAccountProvider
+} from '../../shared/agent-accounts/managed-account-types'
 import {
   getManagedDataAccountService,
   ManagedAccountNotFoundError,
@@ -37,13 +44,32 @@ export async function applyManagedDataAccountEnvironment(
   }
   const agent = options.launchAgent ?? getAgentLaunchExecutableName(options.launchCommand)
   const provider =
-    agent === 'opencode' || agent === 'opencode2' ? 'opencode' : agent === 'devin' ? 'devin' : null
+    agent === 'opencode' || agent === 'opencode2'
+      ? 'opencode'
+      : agent && (agent === 'devin' || agent === 'gemini' || isNativeCliAccountProvider(agent))
+        ? agent
+        : null
   if (!provider) {
     return
   }
   const selected = options.isWsl
     ? await wslAccountLaunchEnvironment(provider, requestedAccountId, options.wslDistro)
     : await managedAccountLaunchEnvironment(service, provider, requestedAccountId)
+  if (provider === 'gemini' || isNativeCliAccountProvider(provider)) {
+    const variable = nativeCliHome[provider]
+    const home = selected[variable]
+    if (home) {
+      bindNativeCliHome(environment, provider, home, true)
+      if (options.isWsl) {
+        addWslEnvKeys(environment, [
+          `${variable}/u`,
+          'MIO_DATA_ACCOUNT_PROVIDER/u',
+          'MIO_DATA_ACCOUNT_DATA_HOME/u'
+        ])
+      }
+    }
+    return
+  }
   if (!selected.XDG_DATA_HOME) {
     if (
       !options.isWsl &&
@@ -56,6 +82,13 @@ export async function applyManagedDataAccountEnvironment(
     return
   }
   service.captureOriginalEnvironment(environment, selected)
+  if (provider === 'devin' && process.platform === 'win32' && !options.isWsl) {
+    const launch = await windowsDevinLaunchEnvironment(selected.XDG_DATA_HOME)
+    deleteEnvKeys(environment, Object.keys(launch))
+    Object.assign(environment, launch)
+    environment.MIO_DATA_ACCOUNT_DEVIN_SESSIONS = launch.DEVIN_SESSIONS_DIR
+  }
+  deleteEnvKeys(environment, Object.keys(selected))
   Object.assign(environment, selected)
   environment.MIO_DATA_ACCOUNT_DATA_HOME = selected.XDG_DATA_HOME
   environment.MIO_DATA_ACCOUNT_STATE_HOME = selected.XDG_STATE_HOME
@@ -67,7 +100,8 @@ export async function applyManagedDataAccountEnvironment(
       'MIO_DATA_ACCOUNT_PROVIDER/u',
       'XDG_DATA_HOME/u',
       'XDG_STATE_HOME/u',
-      ...(provider === 'opencode' ? ['OPENCODE_DB/u'] : [])
+      ...(provider === 'opencode' ? ['OPENCODE_DB/u', 'OPENCODE_AUTH_CONTENT/u'] : []),
+      ...(selected.OPENCODE_CONFIG ? ['OPENCODE_CONFIG/u', 'MIO_DATA_ACCOUNT_CONFIG/u'] : [])
     ])
   }
   if (provider === 'opencode') {

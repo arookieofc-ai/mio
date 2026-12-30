@@ -14,6 +14,7 @@ import {
 
 export const IMAGE_REFERENCE_NODE = 'nativeChatImageReference'
 export const FILE_REFERENCE_NODE = 'nativeChatFileReference'
+export const EDITOR_REFERENCE_NODE = 'nativeChatEditorReference'
 /** A bot, or one of its chats, picked under `@`: a pill that reads as its `[Bot: <name>](bot:<id>)`
  *  or `(bot-chat:<id>/<chatId>)` token. */
 export const BOT_MENTION_NODE = 'nativeChatBotMention'

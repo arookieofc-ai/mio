@@ -23,6 +23,7 @@ import type { StructuredAgentSessionAdapter } from '../providers/structured-agen
 export function createStructuredAgentSessionHostStatusFeed(args: {
   sessions: ReadonlyMap<string, StatusFeedSession & { journal: AgentSessionJournal }>
   starting?: (sessionId: string) => boolean
+  compacting?: (sessionId: string) => boolean
   readUsageLimitContinue?: StructuredAgentSessionStatusFeedDeps['readUsageLimitContinue']
   now: () => number
   currentWork: StructuredAgentSessionSubagentRowsDeps['currentWork']
@@ -70,6 +71,7 @@ export function createStructuredAgentSessionHostStatusFeed(args: {
   const feed = new StructuredAgentSessionStatusFeed({
     sessions: args.sessions,
     starting: args.starting,
+    compacting: args.compacting,
     readUsageLimitContinue: args.readUsageLimitContinue,
     runningPermissionMode: (sessionId) => args.deps().adapter?.runningPermissionMode?.(sessionId),
     onPublished: args.onPublished,

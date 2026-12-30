@@ -16,6 +16,7 @@ export type OpenCodeUsageProcessedDatabase = UsageSourceFileStamp
 
 export type OpenCodeUsageMetric = {
   estimatedCostUsd: number | null
+  hasUnpricedModels?: boolean
   cacheWriteInputTokens?: number
 }
 

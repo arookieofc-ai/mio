@@ -1,3 +1,4 @@
+import { isAgentFullAccessBlocked } from '../../../../shared/agent-launch/permissions/agent-full-access-policy'
 import type {
   CanUseTool,
   ElicitationResult,
@@ -182,7 +183,8 @@ export function claudeLaunchPermissions(
   let live: ClaudeFullAccessPolicy | null = null
   const callbacks = buildClaudePermissionCallbacks({
     ...deps,
-    fullAccessAt: (requestId) => (policy ?? live)?.allows(requestId) ?? false
+    fullAccessAt: (requestId) =>
+      ((policy ?? live)?.allows(requestId) ?? false) && !isAgentFullAccessBlocked()
   })
   return {
     handlers: {
@@ -205,6 +207,9 @@ export function claudeLaunchPermissions(
     },
     liveFullAccess: {
       picked: (fullAccess) => {
+        if (fullAccess && isAgentFullAccessBlocked()) {
+          return
+        }
         if (fullAccess && !policy && kept) {
           live ??= createClaudeFullAccessPolicy(launch.providerSessionId, true)
         }

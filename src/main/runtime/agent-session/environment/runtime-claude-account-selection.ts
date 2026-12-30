@@ -1,7 +1,8 @@
 import type { ClaudeAccountSwitchRunningSessions } from '../../../../shared/agent-accounts/claude/claude-account-switch-settings'
 import type {
   ClaudeAccountSelectedHandler,
-  ClaudeAccountSelectResult
+  ClaudeAccountSelectResult,
+  HostAccountPickCause
 } from '../../../../shared/agent-accounts/managed-account-types'
 import type { OpenCodeProviderSave } from '../../../../shared/rpc-contract/accounts/accounts-params'
 import {
@@ -17,9 +18,10 @@ export type ClaudeSelectionOptions = {
   runningSessions?: ClaudeAccountSwitchRunningSessions
   answersAsk?: true
   answersAskId?: string
+  by?: HostAccountPickCause
 }
 
-/** Adding an API account selects it on its runtime. Editing preserves the current selection. */
+/** Only activating an account can move running sessions. */
 export async function selectRuntimeClaudeAccount(
   accounts: ClaudeAccountService,
   onSelected: ClaudeAccountSelectedHandler,
@@ -31,10 +33,14 @@ export async function selectRuntimeClaudeAccount(
       return accounts.saveApiProvider(request.settings, request.target)
     }
     return request.target
-      ? accounts.selectAccountForTarget(request.accountId, request.target)
-      : accounts.selectAccount(request.accountId)
+      ? accounts.selectAccountForTarget(request.accountId, request.target, request.by)
+      : accounts.selectAccount(request.accountId, request.by)
   }
-  if (request.movesRunningSessions || ('settings' in request && 'accountId' in request.settings)) {
+  if (
+    request.movesRunningSessions ||
+    ('settings' in request &&
+      ('accountId' in request.settings || request.settings.preserveSelection))
+  ) {
     return apply()
   }
   const before = accounts.listAccounts()

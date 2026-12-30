@@ -35,6 +35,8 @@ export type MiodMigrationSourceAutomationInspection = {
   enabledAtSourceIds: string[]
   /** Automations held back only by a run still in flight; they move once it finishes. */
   runningAutomationNames: string[]
+  /** What those automations add to the blocked counts, and their unfinished runs' ids. */
+  inFlight: { automations: number; runs: number; runIds: string[] }
 }
 
 export function collectMiodMigrationSourceAutomationState(
@@ -58,6 +60,11 @@ export function collectMiodMigrationSourceAutomationState(
   let blockedRunCount = 0
   const enabledAtSourceIds: string[] = []
   const runningAutomationNames: string[] = []
+  const inFlight: MiodMigrationSourceAutomationInspection['inFlight'] = {
+    automations: 0,
+    runs: 0,
+    runIds: []
+  }
 
   for (const [automationId, matching] of automationsById) {
     const runs = runsByAutomationId.get(automationId) ?? []
@@ -68,6 +75,11 @@ export function collectMiodMigrationSourceAutomationState(
     if (!transferable || !runs.every((run) => isFinalAutomationRunStatus(run.status))) {
       if (transferable) {
         runningAutomationNames.push(matching[0].name)
+        inFlight.automations += matching.length
+        inFlight.runs += runs.length
+        inFlight.runIds.push(
+          ...runs.filter((run) => !isFinalAutomationRunStatus(run.status)).map((run) => run.id)
+        )
       }
       blockedAutomationCount += matching.length
       blockedRunCount += runs.length
@@ -96,7 +108,8 @@ export function collectMiodMigrationSourceAutomationState(
     blockedAutomationCount,
     blockedRunCount,
     enabledAtSourceIds,
-    runningAutomationNames: runningAutomationNames.sort(compareKeys)
+    runningAutomationNames: runningAutomationNames.sort(compareKeys),
+    inFlight: { ...inFlight, runIds: inFlight.runIds.sort(compareKeys) }
   }
 }
 

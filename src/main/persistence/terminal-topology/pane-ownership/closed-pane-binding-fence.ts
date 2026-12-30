@@ -66,7 +66,7 @@ export function layoutCommandFence(
   hostIds: readonly ExecutionHostId[],
   getSession: SessionsRead['getSession']
 ): Fence | null {
-  if (type === 'closePane' || type === 'closeTabs') {
+  if (type === 'closePane' || type === 'closeTabs' || type === 'movePaneToTab') {
     return partitionsFence(hostIds, getSession, true)
   }
   if (type === 'createTerminalTab' || type === 'splitPane') {

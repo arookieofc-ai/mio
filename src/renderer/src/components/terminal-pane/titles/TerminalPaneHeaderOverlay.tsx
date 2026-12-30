@@ -1,9 +1,10 @@
+import { PaneHeaderTitle } from './PaneHeaderTitle'
 import { TerminalPaneRecentImages } from './TerminalRecentImages'
 import { useAppStore } from '@/store'
 import type { PaneTitleOverlayRect } from './pane-title-overlay-rects'
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import type { CSSProperties, RefObject } from 'react'
-import { MessageSquarePlus, SquareSplitVertical, SquareTerminal, X } from 'lucide-react'
+import { MessageSquarePlus, SquareTerminal, X } from 'lucide-react'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import { Button } from '@/components/ui/button'
@@ -19,6 +20,7 @@ import { TerminalPaneHeaderDropSurface } from '../input/file-drop/TerminalPaneHe
 import { TerminalPaneResumeInChatButton } from '../chat/TerminalPaneResumeInChatButton'
 import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import { NativeChatSettingsButton } from '../../native-chat/appearance/NativeChatSettingsButton'
+import { TerminalPaneSplitButton } from './TerminalPaneSplitButton'
 
 type TerminalPaneHeaderOverlayProps = {
   tabId: string
@@ -105,11 +107,6 @@ export default function TerminalPaneHeaderOverlay({
   const recentImagesEnabled = useAppStore(
     (state) => state.settings?.terminalDroppedImagesPreview !== false
   )
-  const splitRightLabel = t(
-    'auto.components.terminal.pane.TerminalContextMenu.20e565d865',
-    'Split Terminal Right'
-  )
-
   const renderPaneHeader = (
     pane: ManagedPane,
     chips: React.JSX.Element | null
@@ -128,6 +125,7 @@ export default function TerminalPaneHeaderOverlay({
     if (!showHeader || !overlayRect) {
       return null
     }
+    const canDrag = paneCount > 1 || (showAlwaysOnHeaders && !isTabPinned)
 
     return (
       <TerminalPaneHeaderDropSurface
@@ -182,29 +180,12 @@ export default function TerminalPaneHeaderOverlay({
         ) : (
           <>
             <div className="flex min-w-0 flex-1 self-stretch">
-              {title ? (
-                <button
-                  type="button"
-                  className="pane-title-text"
-                  onClick={() => onStartRename(pane.id)}
-                  aria-label={t(
-                    'auto.components.terminal.pane.TerminalPane.cc5a2dc706',
-                    'Edit pane title: {{value0}}',
-                    { value0: title }
-                  )}
-                >
-                  {title}
-                </button>
-              ) : null}
-              {paneCount > 1 && !isChromeless && (
-                <div
-                  className="pane-title-drag-handle"
-                  aria-hidden="true"
-                  onPointerDown={(event) => {
-                    onBeginPaneDrag(pane.id, event.currentTarget, event.nativeEvent)
-                  }}
-                />
-              )}
+              <PaneHeaderTitle
+                title={title}
+                paneId={pane.id}
+                onStartRename={onStartRename}
+                onBeginPaneDrag={canDrag ? onBeginPaneDrag : undefined}
+              />
               {showAlwaysOnHeaders && !(isActivePane && canShowTerminal) && chips}
             </div>
             <div className="pane-title-actions flex shrink-0 items-center">
@@ -263,28 +244,11 @@ export default function TerminalPaneHeaderOverlay({
                 />
               ) : null}
               {showAlwaysOnHeaders && showSplitButton ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="pane-title"
-                      size="icon-xs"
-                      data-contextual-tour-target={
-                        isActivePane ? 'terminal-pane-split-target' : undefined
-                      }
-                      aria-label={splitRightLabel}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        onSplitPane(pane, 'vertical')
-                      }}
-                    >
-                      <SquareSplitVertical className="size-3" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom" sideOffset={4}>
-                    {splitRightLabel}
-                  </TooltipContent>
-                </Tooltip>
+                <TerminalPaneSplitButton
+                  isActivePane={isActivePane}
+                  side={overlayRect.splitSide}
+                  onSplit={(direction) => onSplitPane(pane, direction)}
+                />
               ) : null}
               {title ? (
                 <Tooltip>

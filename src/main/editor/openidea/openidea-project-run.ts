@@ -12,14 +12,13 @@ import type {
   ProjectRunConfig
 } from '../../../shared/rpc-contract/editor/openidea-run'
 import { acquireOpenIdeaProject } from './openidea-project'
+import { sameOpenIdeaProjectOwner as sameOwner } from './openidea-project-owner'
 import { readWorkspaceDebugPresets } from './openidea-debug-presets'
 import { loadRunConfigs } from './openidea-run-configs'
 import { canCollectProjectCoverage } from './openidea-project-coverage'
 import { ProjectRun, type RunOwner } from './openidea-run-session'
 import { readWorkspaceTasks, type TaskPlan } from './openidea-task-plan'
 const runs = new Map<string, ProjectRun>()
-const sameOwner = (a: RunOwner, b: RunOwner) =>
-  a.caller === b.caller && a.root === b.root && a.worktreeId === b.worktreeId
 
 export function taskProblemPage(
   owner: RunOwner,
@@ -103,7 +102,7 @@ export async function runProjectOperation(
   op: OpenIdeaRunOperation
 ): Promise<OpenIdeaRunResult> {
   if (op.kind === 'catalog' || op.kind === 'debugPresets') {
-    const held = await acquireOpenIdeaProject(binary, owner.root, owner.caller)
+    const held = await acquireOpenIdeaProject(binary, owner)
     try {
       const trust = await held.server.invoke<{ trusted: boolean }>('project_trust_status', {
         path: owner.root

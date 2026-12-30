@@ -47,6 +47,8 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       miniMaxConfigChanged,
       miniMaxGeneration,
       zcodeConfigChanged,
+      geminiGeneration,
+      grokGeneration,
       zcodeGeneration,
       antigravityGeneration,
       claudeFetchGated,
@@ -107,7 +109,10 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       const home = prepared.codexHomePath
       this.rememberUsageReadingAccount('codex', codexTarget, home, codexProvenance)
     }
-    this.trackActiveFailureStreak('gemini', gemini)
+    const shouldApplyGemini = geminiGeneration === this.geminiFetchGeneration
+    if (shouldApplyGemini) {
+      this.trackActiveFailureStreak('gemini', gemini)
+    }
     if (shouldApplyOpencode) {
       this.trackActiveFailureStreak('opencode-go', opencodeGo)
     }
@@ -129,7 +134,9 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
         : codexBecameUnavailable
           ? codexStateBeforeFetch
           : this.state.codex,
-      gemini: this.applyStalePolicy(gemini, previousState.gemini),
+      gemini: shouldApplyGemini
+        ? this.applyStalePolicy(gemini, previousState.gemini)
+        : this.state.gemini,
       opencodeGo: shouldApplyOpencode
         ? opencodeConfigChanged
           ? opencodeGo
@@ -178,7 +185,10 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       previousZcodeAccount !== undefined &&
       zcodeAccount !== undefined &&
       previousZcodeAccount === zcodeAccount
-    this.trackActiveFailureStreak('grok', grok)
+    const shouldApplyGrok = grokGeneration === this.grokFetchGeneration
+    if (shouldApplyGrok) {
+      this.trackActiveFailureStreak('grok', grok)
+    }
     this.trackActiveFailureStreak('cursor', cursor)
     if (shouldApplyZcode) {
       this.trackActiveFailureStreak('zcode', zcode)
@@ -188,7 +198,7 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
     }
     this.updateState({
       ...this.state,
-      grok: this.applyStalePolicy(grok, previousState.grok),
+      grok: shouldApplyGrok ? this.applyStalePolicy(grok, previousState.grok) : this.state.grok,
       cursor: cursorAccountChanged ? cursor : this.applyStalePolicy(cursor, previousState.cursor),
       zcode: !shouldApplyZcode
         ? this.state.zcode

@@ -1,3 +1,4 @@
+import { useAuthoritativeBrowserSnapshot } from './authoritative-browser-snapshot-store'
 import {
   followTerminalRows,
   keepsTerminalPaneVisible,
@@ -77,6 +78,7 @@ export function useMobileSessionTabApplication(scope: MobileSessionTerminalListM
     setSplitTerminalHandles
   } = scope
   const draftOwnershipRef = useRef<DraftTabOwnership | null>(null)
+  const { record, ...browserAuthority } = useAuthoritativeBrowserSnapshot(hostId, worktreeId)
   const acceptSessionSnapshot = useSessionSnapshotGate()
   const applySessionTabs = useCallback(
     (result: SessionTabsResult): SessionTabsApplyOutcome<MobileSessionTab> => {
@@ -149,6 +151,7 @@ export function useMobileSessionTabApplication(scope: MobileSessionTerminalListM
         })
       }
       sessionTabsRef.current = nextTabs
+      record(result, applicationRevision)
       initialSessionAutoCreateRef.current.sawSessionTabs ||= nextTabs.length > 0
       const terminalRows = followTerminalRows(terminalRowHandlesRef.current, nextTabs)
       terminalRowHandlesRef.current = terminalRows.handles
@@ -266,43 +269,28 @@ export function useMobileSessionTabApplication(scope: MobileSessionTerminalListM
       activeSessionTabTypeRef.current = active?.type ?? null
       activeSessionTabIdRef.current = active?.id ?? null
       setActiveSessionTabId(active?.id ?? null)
-      if (active?.type === 'terminal') {
-        if (typeof active.terminal !== 'string') {
-          const previous = activeHandleRef.current
-          if (previous) {
-            if (!keepsTerminalPaneVisible(previous, visibleTerminalHandlesRef?.current)) {
-              unsubscribeTerminal(previous)
-            }
-          }
-          activeHandleRef.current = null
-          setActiveHandle(null)
-          return outcome
-        }
+      if (active) {
+        const handle =
+          active.type === 'terminal' && typeof active.terminal === 'string' ? active.terminal : null
         const previous = activeHandleRef.current
-        if (previous && previous !== active.terminal) {
-          if (!keepsTerminalPaneVisible(previous, visibleTerminalHandlesRef?.current)) {
-            unsubscribeTerminal(previous)
-          }
+        if (
+          previous &&
+          previous !== handle &&
+          !keepsTerminalPaneVisible(previous, visibleTerminalHandlesRef?.current)
+        ) {
+          unsubscribeTerminal(previous)
         }
-        activeHandleRef.current = active.terminal
-        setActiveHandle(active.terminal)
-        subscribeToTerminal(active.terminal)
-      } else if (active) {
-        // Transient empty snapshots may omit a live terminal; only explicit successful close clears it.
-        const previous = activeHandleRef.current
-        if (previous) {
-          if (!keepsTerminalPaneVisible(previous, visibleTerminalHandlesRef?.current)) {
-            unsubscribeTerminal(previous)
-          }
+        activeHandleRef.current = handle
+        setActiveHandle(handle)
+        if (handle !== null) {
+          subscribeToTerminal(handle)
         }
-        activeHandleRef.current = null
-        setActiveHandle(null)
       }
       return outcome
     },
-    [hostId, worktreeId, subscribeToTerminal, unsubscribeTerminal, setSplitTerminalHandles]
+    [hostId, worktreeId, record, subscribeToTerminal, unsubscribeTerminal, setSplitTerminalHandles]
   )
-  return { applySessionTabs }
+  return { applySessionTabs, ...browserAuthority }
 }
 
 export type MobileSessionTabApplicationModel = MobileSessionTerminalListModel &

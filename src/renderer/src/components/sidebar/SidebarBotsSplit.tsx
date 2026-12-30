@@ -86,18 +86,22 @@ export function SidebarProjectsListSlot({
  * Flex shrink (not a measured budget) keeps the Projects minimum when fixed rows or the window change. */
 export function SidebarBotsSplit({
   projectsCollapsed = false,
+  projectsHidden = false,
+  standalone = false,
   projectsFirst = false,
   children
 }: {
   /** Folded Projects leaves Bots the whole height, with no seam to drag. */
   projectsCollapsed?: boolean
+  projectsHidden?: boolean
+  standalone?: boolean
   projectsFirst?: boolean
   children: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const savedHeight = useAppStore((s) => s.sidebarBotsHeight)
   const setSidebarBotsHeight = useAppStore((s) => s.setSidebarBotsHeight)
-  const collapsed = useAppStore((s) => s.collapsedGroups.has(BOTS_GROUP_KEY))
+  const collapsed = useAppStore((s) => s.collapsedGroups.has(BOTS_GROUP_KEY) && !standalone)
   const fillsSidebar = projectsCollapsed && !collapsed
   const resizeDirection = projectsFirst ? -1 : 1
   // Set from drag start until the drag ends: only then do applied sizes move the search hold.
@@ -181,11 +185,12 @@ export function SidebarBotsSplit({
       data-sidebar-bots-split=""
       className={cn(
         'relative flex min-h-12 flex-col border-worktree-sidebar-section-divider pb-2',
-        projectsFirst ? 'scroll-mt-1 border-t' : 'scroll-mb-1 border-b',
+        !projectsHidden && (projectsFirst ? 'scroll-mt-1 border-t' : 'scroll-mb-1 border-b'),
         '[[data-sidebar-content-viewport]>&]:-mr-1 [[data-sidebar-content-viewport]>&]:pr-1',
         'has-[[data-bot-sidebar-search=single-row]]:min-h-34 has-[[data-bot-sidebar-search=multiple-rows]]:min-h-47',
         SPLIT_SCROLL_GUTTER,
-        fillsSidebar ? 'flex-1' : 'max-h-[40%]'
+        fillsSidebar ? 'flex-1' : 'max-h-[40%]',
+        standalone && 'max-h-none flex-1'
       )}
     >
       {children}

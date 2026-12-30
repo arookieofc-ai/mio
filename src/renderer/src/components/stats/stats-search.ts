@@ -11,6 +11,8 @@ export const getStatsPaneSearchEntries = createLocalizedCatalog(() => [
     keywords: [
       translate('auto.components.stats.stats.search.372debfac0', 'stats'),
       translate('auto.components.stats.stats.search.0e2a0b6431', 'usage'),
+      translate('stats.quota.title', 'Account quotas'),
+      translate('auto.components.status.bar.tooltip.c03c61f53f', 'Balance'),
       translate('auto.components.stats.stats.search.0bba8ca244', 'statistics'),
       translate('auto.components.stats.stats.search.ce8533f02e', 'agents'),
       translate('auto.components.stats.stats.search.ef8bbf7739', 'prs'),

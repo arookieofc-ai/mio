@@ -304,11 +304,7 @@ export function runtimeBotRunResults(runtime: MioRuntimeService): BotRunResults 
               noteId,
               { kind: 'status', text }
             ),
-          replyInThread: (conversation, replyId, text, turnFor) =>
-            runtime
-              .getConnectorCloud()
-              ?.reply({ replyId, conversation, turnId: Date.now(), text, turnFor }) ?? null,
-          // The host delivers the run's own result: no request to verify.
+          replyInThread: resultNote.runtimeReplyInThread(runtime),
           turnForOf: (sessionId) => botTurnFor(runtime, sessionId, 'host'),
           sessionProvider: (id) =>
             getStructuredAgentSessionHost()?.deps.store.getConversation(id)?.provider,

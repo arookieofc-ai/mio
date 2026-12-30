@@ -124,6 +124,7 @@ export function windowsProcessTreeAddonHasWalkCompletion(addonPath) {
 
 /** Only an addon built with the job patch registers this export (shared Codex servers need it). */
 export const KILL_ON_CLOSE_JOB_EXPORT = 'createKillOnCloseJob'
+export const RESOURCE_LIMITED_JOB_EXPORT = 'createResourceLimitedKillOnCloseJob'
 
 /**
  * Why this binary cannot ship as the `arch` relay addon, or null when it can.
@@ -152,6 +153,9 @@ export function windowsProcessTreeAddonDefect(addonPath, arch) {
   }
   if (!readFileSync(addonPath).includes(KILL_ON_CLOSE_JOB_EXPORT)) {
     return `it does not export ${KILL_ON_CLOSE_JOB_EXPORT}, so it predates the job patch`
+  }
+  if (!readFileSync(addonPath).includes(RESOURCE_LIMITED_JOB_EXPORT)) {
+    return `it does not export ${RESOURCE_LIMITED_JOB_EXPORT}, so it predates the agent resource limit patch`
   }
   if (!windowsProcessTreeAddonHasWalkCompletion(addonPath)) {
     return 'it can return a partial process list, so it predates the walk-completion patch'

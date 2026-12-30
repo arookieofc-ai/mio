@@ -5,16 +5,19 @@ import type { WorkspaceLineage, WorktreeLineage } from '../../../src/shared/work
 import { salvagedOptional, salvagingArray } from '../../../src/shared/validation/zod-salvage'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
+import { normalizeBotFolderMirror } from '../../../src/shared/bots/bot-folder-mirror'
 import { normalizeBotSidebarView } from '../../../src/shared/bots/bot-sidebar-view'
 import { CONNECTOR_SOURCES } from '../../../src/shared/connectors/external-conversation-link'
 import { CONNECTOR_CLOUD_STATUSES } from '../../../src/shared/bots/connector-cloud-status'
+import { PairedServerServersResult } from '../../../src/shared/rpc-contract/paired-server-asks-params'
+import { botItemActivityMarksSchema } from './item-activity-marks'
 
 // The phone's one bot shape, for the list, links and sheet. `agent` and `permissionMode` follow
 // public agent lists that grow with each release, so a host's new one never drops a bot.
 export const phoneBotSchema = z.looseObject({
   id: z.string().min(1),
   name: z.string(),
-  // Its handle, in what people type to ask it: `@Orca <folder>`, `bot:<folder>`.
+  // Its handle, in what people type to ask it: `@Mio <folder>`, `bot:<folder>`.
   folder: z.string(),
   folderWorkspaceId: z.string().min(1),
   avatar: z.string().nullable(),
@@ -31,9 +34,12 @@ export const phoneBotSchema = z.looseObject({
   slack: BotSchema.shape.slack,
   // Every Slack workspace, for its Connectors rows.
   slackApps: BotSchema.shape.slackApps,
+  larkApps: BotSchema.shape.larkApps,
+  telegramBots: BotSchema.shape.telegramBots,
   linear: BotSchema.shape.linear,
   linearWorkspaces: BotSchema.shape.linearWorkspaces,
   github: BotSchema.shape.github,
+  discordServers: BotSchema.shape.discordServers,
   google: BotSchema.shape.google,
   lookAround: BotSchema.shape.lookAround,
   tidyUp: BotSchema.shape.tidyUp,
@@ -41,10 +47,15 @@ export const phoneBotSchema = z.looseObject({
   skillProjects: salvagedOptional('skillProjects', z.array(z.string())),
   // When its items go stale, so Needs you counts and Stale group as the desktop's do.
   itemsStale: BotSchema.shape.itemsStale,
+  // What Activity cleared of its items, on any device.
+  itemActivityMarks: botItemActivityMarksSchema.optional().catch(undefined),
+  itemsCleared: z.number().int().nonnegative().optional().catch(undefined),
   // So a wait's row in its chats says it was cancelled.
   cancelledWaits: BotSchema.shape.cancelledWaits,
   // The Home Chat, where Up next's Start puts its request.
   chatSessionId: BotSchema.shape.chatSessionId,
+  // When that chat began, for row activity ordering; older hosts send none.
+  chatStartedAt: z.number().optional().catch(undefined),
   // Its offer cards' answers and the bots made from them, so a card reads how it ended.
   offerAnswers: BotSchema.shape.offerAnswers,
   acceptedOffers: BotSchema.shape.acceptedOffers,
@@ -62,7 +73,7 @@ export type ListedBot = Pick<
   PhoneBot,
   'id' | 'name' | 'folderWorkspaceId' | 'avatar' | 'paused' | 'chatSessionId'
 > &
-  Partial<Pick<PhoneBot, 'avatarColor' | 'sharedFrom' | 'createdAt'>>
+  Partial<Pick<PhoneBot, 'avatarColor' | 'sharedFrom' | 'createdAt' | 'chatStartedAt'>>
 
 /** The bot's saved state as a phone edit returns it. */
 export const phoneBotReply = z.looseObject({ bot: phoneBotSchema })
@@ -90,6 +101,7 @@ export const botsListRead = bindDeferredRpcOperation(
           hideBotCreatedWorkspaces: z.boolean(),
           // The host's Bot options; a host from before them lists in its saved order.
           botSidebarView: z.unknown().optional(),
+          botSidebarFolders: z.unknown().optional(),
           // Each bot's waits still waiting, for its row's line; older hosts send none.
           waits: z.unknown().optional(),
           // Each bot's Needs you items that aren't stale; hosts before items on phones send none.
@@ -107,6 +119,7 @@ export const botsListRead = bindDeferredRpcOperation(
           bots: listing.botsEnabled ? listing.bots : [],
           hideBotCreated: listing.hideBotCreatedWorkspaces,
           view: normalizeBotSidebarView(listing.botSidebarView),
+          folders: normalizeBotFolderMirror(listing.botSidebarFolders),
           waits: botWaitsSchema.catch({}).parse(listing.waits ?? {}),
           needsYou: botNeedsYouSchema.catch({}).parse(listing.needsYou ?? {}),
           connectorStatus: listing.connectorStatus,
@@ -223,6 +236,18 @@ export const botChatsRead = bindDeferredRpcOperation(
     acceptance: 'success-result-or-skip',
     barrier: 'after-caller-barrier',
     read: rpcResultVariant('bot-chats', z.looseObject({ chats: salvagingArray(botChatRowSchema) }))
+  })
+)
+
+// What a bot row's line reads of a thread's link; a link it can't read is dropped, not its folder.
+/** Paired servers known to a host, for cross-host `@` mentions; older hosts skip it. */
+export const pairedServerAsksServersRead = bindDeferredRpcOperation(
+  defineRpcOperation({
+    name: 'paired-server-asks.servers-or-skip',
+    method: 'pairedServerAsks.servers',
+    acceptance: 'success-result-or-skip',
+    barrier: 'after-caller-barrier',
+    read: rpcResultVariant('paired-server-asks-servers', PairedServerServersResult)
   })
 )
 

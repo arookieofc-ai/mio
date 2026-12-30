@@ -4,6 +4,7 @@ export type UsageLimitAccountUsage = {
   key: string
   read: () => ProviderRateLimits | null
   refresh: (notWithinMs?: number) => boolean
+  waitForResetReading?: () => Promise<void>
 }
 
 export type UsageLimitAccountScope = {
@@ -16,6 +17,7 @@ export type UsageLimitAccountVerdict = {
   resetsAt: number
   unknownReset: boolean
   awaitingReading: boolean
+  awaitingResetReading?: boolean
   awaitingRoom: boolean
   /** A room reading, rather than a reset time, made this cut eligible. */
   releasedByRoom: boolean

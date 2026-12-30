@@ -28,13 +28,9 @@ import {
   selectWorktreesByRepo
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { DashboardAwaySummaryBanner } from '../dashboard/inbox/DashboardAwaySummaryBanner'
-import {
-  awaySummaryGroupsAreEmpty,
-  buildAttentionInboxItems,
-  buildAwaySummaryGroups,
-  type AttentionInboxItem
-} from '../dashboard/inbox/attention-inbox-projection'
-import { readAwaySeenAt, writeAwaySeenAt } from '../dashboard/inbox/attention-inbox-seen-cursor'
+import { awaySummaryGroupsAreEmpty } from '../dashboard/inbox/attention-inbox-projection'
+import { useActivityAttentionEventActions } from './activity-attention-event-actions'
+import { useActivityAttentionSummary } from './activity-attention-summary'
 
 export default function ActivityPrototypePage(): React.JSX.Element {
   const [query, setQuery] = useState('')
@@ -80,6 +76,13 @@ export default function ActivityPrototypePage(): React.JSX.Element {
     markAllReadThreads,
     visibleThreadGroups
   } = useAgentPaneThreads({ query, readFilter, groupBy, selectedPaneKey, showChildAgents })
+  const { attentionEventStore, acknowledgeActivityThreads, unacknowledgeActivityThreads } =
+    useActivityAttentionEventActions({
+      allThreads,
+      defaultHostId: storeData.defaultHostId,
+      acknowledgeAgents: storeData.acknowledgeAgents,
+      unacknowledgeAgents: storeData.unacknowledgeAgents
+    })
   if (!selectedPaneKeyIsLive) {
     // Clear vanished pane selection before detail/portal rendering targets it.
     setSelectedPaneKey(null)
@@ -263,64 +266,37 @@ export default function ActivityPrototypePage(): React.JSX.Element {
   } = useActivityThreadActionBindings({
     visibleThreads,
     markAllReadThreads,
-    acknowledgeAgents: storeData.acknowledgeAgents,
-    unacknowledgeAgents: storeData.unacknowledgeAgents,
+    acknowledgeAgents: acknowledgeActivityThreads,
+    unacknowledgeAgents: unacknowledgeActivityThreads,
     setSelectedPaneKey
   })
+  const selectActivityThread = (thread: Parameters<typeof selectThread>[0]): void => {
+    acknowledgeActivityThreads([thread.paneKey], 'explicit')
+    selectThread(thread)
+  }
 
   const worktreesByRepo = selectWorktreesByRepo(storeData)
   const detectedWorktreesByRepo = selectDetectedWorktreesByRepo(storeData)
   const folderWorkspaces = selectFolderWorkspaces(storeData)
 
-  const canJumpToWorkspace = useCallback(
-    (thread: Parameters<typeof hasActivityThreadWorkspace>[0]) =>
-      hasActivityThreadWorkspace(thread, {
-        worktreesByRepo,
-        detectedWorktreesByRepo,
-        folderWorkspaces,
-        floatingWorkspacePath: storeData.floatingWorkspacePath,
-        defaultHostId: storeData.defaultHostId
-      }),
-    [
+  const canJumpToWorkspace = (thread: Parameters<typeof hasActivityThreadWorkspace>[0]): boolean =>
+    hasActivityThreadWorkspace(thread, {
       worktreesByRepo,
       detectedWorktreesByRepo,
       folderWorkspaces,
-      storeData.floatingWorkspacePath,
-      storeData.defaultHostId
-    ]
-  )
+      floatingWorkspacePath: storeData.floatingWorkspacePath,
+      defaultHostId: storeData.defaultHostId
+    })
 
-  // Read once per mount; explicit marking persists the cursor.
-  const [awaySeenAt, setAwaySeenAt] = useState(() => readAwaySeenAt('activity'))
-  const awayItems = useMemo(
-    () => buildAttentionInboxItems([], allThreads, storeData.defaultHostId),
-    [allThreads, storeData.defaultHostId]
-  )
-  const awayGroups = useMemo(
-    () => buildAwaySummaryGroups(awayItems, awaySeenAt),
-    [awayItems, awaySeenAt]
-  )
-  const markAwaySeen = useCallback(() => {
-    const seenAt = Date.now()
-    setAwaySeenAt(seenAt)
-    writeAwaySeenAt('activity', seenAt)
-    markAllThreadsRead()
-  }, [markAllThreadsRead])
-  const handleAwayOpen = useCallback(
-    (item: AttentionInboxItem) => {
-      const thread = allThreads.find((candidate) => candidate.paneKey === item.paneKey)
-      if (!thread) {
-        return
-      }
-      // Jump only when the workspace still exists; otherwise select the retained thread detail.
-      if (canJumpToWorkspace(thread)) {
-        jumpToWorkspace(thread)
-      } else {
-        selectThread(thread)
-      }
-    },
-    [allThreads, canJumpToWorkspace, jumpToWorkspace, selectThread]
-  )
+  const { awaySeenAt, awayGroups, handleAwayOpen, markAwaySeen } = useActivityAttentionSummary({
+    allThreads,
+    defaultHostId: storeData.defaultHostId,
+    attentionEventStore,
+    markAllThreadsRead,
+    canJumpToWorkspace,
+    jumpToWorkspace,
+    selectActivityThread
+  })
 
   useEffect(() => {
     if (
@@ -342,14 +318,14 @@ export default function ActivityPrototypePage(): React.JSX.Element {
       visibleThread?.paneKey === effectiveSelectedPaneKey && visiblePortalReady
     if (selectedThreadHasDetailOnlyView || selectedThreadIsVisibleTerminal) {
       autoAcknowledgedTurnRef.current = autoAcknowledgeKey
-      storeData.acknowledgeAgents([selectedThread.paneKey])
+      acknowledgeActivityThreads([selectedThread.paneKey])
     }
   }, [
     selectedHasLiveTab,
     effectiveSelectedPaneKey,
     selectedThread,
     stagedThread,
-    storeData,
+    acknowledgeActivityThreads,
     visiblePortalReady,
     visibleThread
   ])
@@ -389,7 +365,7 @@ export default function ActivityPrototypePage(): React.JSX.Element {
           visibleThreadGroups={visibleThreadGroups}
           visibleThreadCount={visibleThreads.length}
           selectedPaneKey={selectedThread?.paneKey ?? null}
-          onSelectThread={selectThread}
+          onSelectThread={selectActivityThread}
           onJumpToWorkspace={jumpToWorkspace}
           onMarkThreadRead={markThreadRead}
           onMarkThreadUnread={markThreadUnread}

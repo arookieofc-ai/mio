@@ -29,6 +29,7 @@ import {
   followRemoteSessionAfterPaneClose,
   followRemoteSessionAfterPaneDetach
 } from '../pane-moves/pane-remote-session-follow'
+import { leafHeldByOtherTab } from '../pane-moves/terminal-leaf-move'
 import { pruneClosedTerminalTabTombstones } from '../../../../shared/workspace-layout/terminal-surfaces/closed-terminal-tab-tombstones'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { loadPaneChange } from './pane-admission-change'
@@ -117,6 +118,12 @@ export function applyCommandToSession(
     ? { ...nameBasedLoadContext(), editorViewsOf: (key: string) => views[key] }
     : nameBasedLoadContext()
   const loaded = loadWorkspaceLayoutWithoutReport(hostId, session, context)
+  if (command.type === 'movePaneToTab') {
+    const source = session.unifiedTabs?.[command.workspace]?.find((tab) => tab.id === command.tabId)
+    if (leafHeldByOtherTab(session, source?.entityId ?? command.tabId, command.leafId)) {
+      return { value: { ok: false, code: 'pane_in_other_tab' }, session: null }
+    }
+  }
   const taken = takenIds(loaded.layout, command)
   if (taken) {
     return { value: taken, session: null }
@@ -131,6 +138,7 @@ export function applyCommandToSession(
     prunedElsewhere = pruned.pruned
     return followRemoteSessionAfterPaneDetach(
       command,
+      session,
       followRemoteSessionAfterPaneClose(command, session, pruned.session)
     )
   })

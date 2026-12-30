@@ -1,20 +1,24 @@
-// One Claude/Codex sign-in the phone runs on its paired computer: the computer's login prints a page
-// the phone opens, and a pasted code (Claude) or the page itself (Codex) finishes it there. The
-// desktop's runtime-host-account-sign-in-client, on the same shared run, which keeps asking while the
-// phone is away on that page.
+// Keep the paired host's flow alive while the phone opens the provider's page.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLatestRefAlways } from '../../hooks/use-latest-ref'
 import { HostAccountSignInRun } from '../../../../src/shared/agent-accounts/host-account-sign-in-run'
+import {
+  isNativeCliAccountProvider,
+  type NativeCliAccountProvider
+} from '../../../../src/shared/agent-accounts/managed-account-types'
+import type { NativeCliSignInStatus } from '../../../../src/shared/agent-accounts/native-cli-sign-in'
+import { nativeCliSignInRun } from '../../../../src/shared/agent-accounts/native-cli-sign-in-run'
 import type { HostAccountSignInProvider } from '../../../../src/shared/agent-accounts/host-account-sign-in-types'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import {
   HOST_ACCOUNT_SIGN_IN_CANCELLED,
   phoneHostAccountSignInTransport,
+  phoneNativeCliTransport,
   type PhoneHostAccountSignInStatus
 } from './host-account-sign-in-operations'
 
 export type HostAccountSignInTarget = {
-  provider: HostAccountSignInProvider
+  provider: HostAccountSignInProvider | NativeCliAccountProvider
   /** The saved account to sign in again; absent adds one. */
   accountId?: string
   /** The accounts already saved, so the one an Add made can be named. */
@@ -24,30 +28,36 @@ export type HostAccountSignInTarget = {
 }
 
 export type HostAccountSignInView =
-  | { kind: 'running'; status: PhoneHostAccountSignInStatus | null }
+  | { kind: 'running'; status: Run['status'] }
   | { kind: 'failed'; error: string }
 
-export type SignedInAccount = { email: string; displayName?: string }
+type Run =
+  | HostAccountSignInRun<PhoneHostAccountSignInStatus>
+  | ReturnType<typeof nativeCliSignInRun>
 
-type Run = HostAccountSignInRun<PhoneHostAccountSignInStatus>
+type SignInStatus = PhoneHostAccountSignInStatus | NativeCliSignInStatus
+
+function isNativeStatus(status: SignInStatus): status is NativeCliSignInStatus {
+  return isNativeCliAccountProvider(status.provider)
+}
 
 /** The account the finished sign-in saved: the one asked for, else the one an Add made. */
-function signedInAccount(
-  target: HostAccountSignInTarget,
-  status: PhoneHostAccountSignInStatus
-): SignedInAccount | null {
-  const accounts = status[target.provider]?.accounts ?? []
+function signedInLabel(target: HostAccountSignInTarget, status: SignInStatus): string | null {
+  if (isNativeStatus(status)) {
+    return status.label ?? null
+  }
+  const accounts = status[status.provider]?.accounts ?? []
   const known = new Set(target.knownAccountIds ?? [])
   return (
     accounts.find((account) =>
       target.accountId ? account.id === target.accountId : !known.has(account.id)
-    ) ?? null
+    )?.email ?? null
   )
 }
 
 export function useHostAccountSignIn(
   client: RpcClient | null,
-  onSignedIn: (account: SignedInAccount | null, target: HostAccountSignInTarget) => void
+  onSignedIn: (label: string | null, target: HostAccountSignInTarget) => void
 ) {
   // The last sign-in asked for, kept while the sheet slides away.
   const [target, setTarget] = useState<HostAccountSignInTarget | null>(null)
@@ -57,7 +67,7 @@ export function useHostAccountSignIn(
   const runRef = useRef<Run | null>(null)
   // A lookup that answers after the screen closed must not start a sign-in nothing can cancel.
   const mounted = useRef(false)
-  const signedIn = useLatestRefAlways(onSignedIn)
+  const signedIn = useLatestRefAlways({ client, onSignedIn })
 
   const start = useCallback(
     (next: HostAccountSignInTarget) => {
@@ -72,16 +82,24 @@ export function useHostAccountSignIn(
       ) {
         void previous.cancel().catch(() => undefined)
       }
-      const run: Run = new HostAccountSignInRun(
-        next.provider,
-        next.accountId,
-        phoneHostAccountSignInTransport(client, next.provider),
-        () => {
-          if (runRef.current === run) {
-            setView({ kind: 'running', status: run.status })
-          }
+      const onChange = () => {
+        if (runRef.current === run) {
+          setView({ kind: 'running', status: run.status })
         }
-      )
+      }
+      const run: Run = isNativeCliAccountProvider(next.provider)
+        ? nativeCliSignInRun({
+            provider: next.provider,
+            accountId: next.accountId,
+            ...phoneNativeCliTransport(client),
+            onChange
+          })
+        : new HostAccountSignInRun(
+            next.provider,
+            next.accountId,
+            phoneHostAccountSignInTransport(client, next.provider),
+            onChange
+          )
       runRef.current = run
       setTarget(next)
       setOpen(true)
@@ -93,11 +111,17 @@ export function useHostAccountSignIn(
             runRef.current = null
             setOpen(false)
           }
-          signedIn.current(signedInAccount(next, status), next)
+          if (mounted.current && signedIn.current.client === client) {
+            signedIn.current.onSignedIn(signedInLabel(next, status), next)
+          }
         },
         (error: unknown) => {
           const message = error instanceof Error ? error.message : String(error)
-          if (runRef.current === run && message !== HOST_ACCOUNT_SIGN_IN_CANCELLED[next.provider]) {
+          if (
+            runRef.current === run &&
+            (isNativeCliAccountProvider(next.provider) ||
+              message !== HOST_ACCOUNT_SIGN_IN_CANCELLED[next.provider])
+          ) {
             setView({ kind: 'failed', error: message })
           }
         }
@@ -128,7 +152,7 @@ export function useHostAccountSignIn(
       mounted.current = false
       cancel()
     }
-  }, [cancel])
+  }, [cancel, client])
 
   return { target, open, view, start, cancel, submitCode }
 }

@@ -43,6 +43,31 @@ function pagedList(): {
   return { list, land }
 }
 
+it('keeps Next on the original members when a group changes while an item is open', async () => {
+  const original = pagedList()
+  const replacement = {
+    ...original.list,
+    loadMoreClosed: async () => ({ items: [closed(9)], more: false })
+  }
+  const { result, rerender } = renderHook(
+    (list: BotItemWalkList) => useBotItemWalk(list, 'group:members'),
+    { initialProps: { ...original.list, pinClosedPaging: true } }
+  )
+  act(() => result.current.open('uid-2'))
+  rerender({ ...replacement, pinClosedPaging: true })
+  act(() => result.current.step(1))
+  await original.land({ items: [closed(3)], more: false })
+  expect(result.current.uid).toBe('uid-3')
+  act(() => {
+    result.current.close()
+  })
+  act(() => result.current.open('uid-2'))
+  await act(async () => {
+    result.current.step(1)
+  })
+  expect(result.current.uid).toBe('uid-9')
+})
+
 let bots = 0
 afterEach(cleanup)
 

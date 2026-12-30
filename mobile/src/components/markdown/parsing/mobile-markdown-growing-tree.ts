@@ -4,6 +4,13 @@ import { hasDetailsSectionTag } from '../blocks/mobile-markdown-details'
 import type { MathEnv } from '../math/mobile-markdown-math'
 import { markdownTokens, parseMobileMarkdownTree } from './mobile-markdown-tree'
 
+const rootSettledCounts = new WeakMap<Root, number>()
+
+/** How many leading blocks of `root` came unchanged from an append-only growing parse. */
+export function mobileMarkdownSettledCount(root: Root): number {
+  return rootSettledCounts.get(root) ?? 0
+}
+
 /** One parse's finished blocks, kept for the next parse of the same text grown longer. */
 export type MobileMarkdownTreeCache = {
   source: string
@@ -96,8 +103,10 @@ export function parseGrowingMobileMarkdownTree(
     return whole()
   }
   link(tail)
+  const root: Root = { type: 'root', children: [...settled, ...tail.children] }
+  rootSettledCounts.set(root, settled.length)
   return {
-    root: { type: 'root', children: [...settled, ...tail.children] },
+    root,
     cache: { source, chatMath, link, settled, line, offset }
   }
 }

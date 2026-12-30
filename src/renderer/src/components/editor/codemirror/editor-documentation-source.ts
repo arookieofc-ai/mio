@@ -5,6 +5,7 @@ import type { CodeHover } from '@/store/code-intelligence/code-intelligence-type
 import { invokeNative, isTauriNativeHost } from '@/web/tauri-native-host'
 import { resolveEditorHost, type OpenIdeaEditorContext } from './openidea-editor-route'
 import type { OpenIdeaEditorDocument } from './openidea-editor-document'
+import { configuredLanguageServerId } from '@/store/code-intelligence/language-server-selection'
 
 type DocumentationLoader = () => Promise<OpenIdeaMarkup | null>
 const documentationByCompletion = new WeakMap<Completion, DocumentationLoader>()
@@ -50,6 +51,7 @@ export async function readEditorHover(
     filePath: context.filePath,
     workspaceRoot: context.workspaceRoot,
     language: context.language,
+    serverId: configuredLanguageServerId(context.language, context.filePath),
     ...position,
     text: doc.toString()
   }).catch(() => null)

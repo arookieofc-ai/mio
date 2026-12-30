@@ -246,7 +246,8 @@ export const AUTOMATION_METHODS = [
             ),
             runtime
           ),
-          remoteRpcContentBudget(requestId ?? '')
+          remoteRpcContentBudget(requestId ?? ''),
+          params.omitOutput
         )
       }
       if (params.limit !== undefined || params.cursor !== undefined) {

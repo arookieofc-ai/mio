@@ -166,6 +166,8 @@ export const ROOT_HELP_TEXT_PRIMARY = [
   '  file diff                 Open a file diff as a tab, view stays put (--focus brings you to it)',
   '  file open-changed         Open changed files as tabs, view stays put (--focus brings you there)',
   '  file semantic             Find project files by meaning with a local model',
+  '  file context              Request an approved snapshot from the current editor',
+  '  mcp editor                Serve editor context to an MCP client over stdio',
   '',
   'Terminals:',
   '  terminal list             List live Mio-managed terminals',

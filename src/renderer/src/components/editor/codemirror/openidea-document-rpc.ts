@@ -4,6 +4,7 @@ import type {
 } from '../../../../../shared/rpc-contract/editor/openidea-document'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { OpenIdeaRoute } from './openidea-editor-route'
+import { currentLanguageServiceMode } from './language-service-activity'
 
 export type OpenIdeaDocumentRoute = Pick<
   OpenIdeaRoute,
@@ -21,6 +22,7 @@ export function sendOpenIdeaDocument(
     {
       worktree: route.worktree,
       relativePath: route.relativePath,
+      mode: currentLanguageServiceMode(),
       operation
     },
     {

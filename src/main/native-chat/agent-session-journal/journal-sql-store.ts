@@ -185,6 +185,7 @@ export class SqlAgentSessionJournal extends SqlJournalAppends {
           }
           staged = await preparation.receipt.stage(context)
         }
+        const queue = this.queuedMessages
         const command = {
           target: this.target,
           operation,
@@ -196,7 +197,7 @@ export class SqlAgentSessionJournal extends SqlJournalAppends {
         }
         commit =
           operation.kind === 'automatic-submission' || operation.kind === 'send-admission'
-            ? await writeJournalAutomaticSubmission(writer, command, preparation)
+            ? await writeJournalAutomaticSubmission(writer, command, preparation, queue)
             : await writer.write(command)
       } catch (error) {
         preparation.settle?.(undefined)

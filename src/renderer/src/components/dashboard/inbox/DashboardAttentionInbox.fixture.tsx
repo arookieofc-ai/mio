@@ -1,11 +1,11 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import type { AttentionInboxItem } from './attention-inbox-projection'
+import { makeAttentionInboxFixtureItem } from './attention-inbox-fixture-item'
 import { DashboardAttentionInbox } from './DashboardAttentionInbox'
 
 const NOW = 1_780_000_000_000
 
-const items: AttentionInboxItem[] = [
-  {
+const items = [
+  makeAttentionInboxFixtureItem({
     id: 'local\u0000tab-a:leaf',
     paneKey: 'tab-a:leaf',
     source: 'dashboard',
@@ -21,8 +21,8 @@ const items: AttentionInboxItem[] = [
     workspaceKind: 'worktree',
     timestamp: NOW - 6 * 60_000,
     unseen: true
-  },
-  {
+  }),
+  makeAttentionInboxFixtureItem({
     id: 'ssh:box-a\u0000tab-b:leaf',
     paneKey: 'tab-b:leaf',
     source: 'dashboard',
@@ -39,8 +39,8 @@ const items: AttentionInboxItem[] = [
     workspaceKind: 'worktree',
     timestamp: NOW - 24 * 60_000,
     unseen: true
-  },
-  {
+  }),
+  makeAttentionInboxFixtureItem({
     id: 'local\u0000tab-c:leaf',
     paneKey: 'tab-c:leaf',
     source: 'dashboard',
@@ -55,8 +55,8 @@ const items: AttentionInboxItem[] = [
     workspaceKind: 'folder',
     timestamp: NOW - 3 * 60_000,
     unseen: false
-  },
-  {
+  }),
+  makeAttentionInboxFixtureItem({
     id: 'local\u0000tab-d:leaf',
     paneKey: 'tab-d:leaf',
     source: 'dashboard',
@@ -71,8 +71,8 @@ const items: AttentionInboxItem[] = [
     workspaceKind: 'worktree',
     timestamp: NOW - 72 * 60_000,
     unseen: false
-  },
-  {
+  }),
+  makeAttentionInboxFixtureItem({
     id: 'local\u0000tab-e:leaf',
     paneKey: 'tab-e:leaf',
     source: 'dashboard',
@@ -87,7 +87,7 @@ const items: AttentionInboxItem[] = [
     workspaceKind: 'worktree',
     timestamp: NOW - 140 * 60_000,
     unseen: false
-  }
+  })
 ]
 
 export const populated = defineFixture({

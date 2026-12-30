@@ -1,9 +1,17 @@
+import { isRootAgentJournalItem } from '../../../shared/agent-session/journal/agent-session-journal-producer'
+import { nativeChatTaskListTool } from '../../../shared/native-chat/input/task-lists/native-chat-task-list'
+import { readAntigravityPlanFrame } from '../../../shared/native-chat/input/task-lists/native-chat-task-list-frames'
+import { latestJournalToolTurn } from './journal-domain-latest-task-list'
 import { journalDomainPublicCursor } from './journal-domain-context-replacement'
 import { claimJournalSqlItemInputs } from './journal-sql-item-claims'
 import type { AgentJournalCursor } from '../../../shared/agent-session/journal/agent-session-journal-identity'
 import type Database from '../../sqlite/sync-database'
 import type { JournalWriterCommand } from './journal-writer-command'
-import type { JournalWriterCommit, JournalWriterPublication } from './journal-writer-changes'
+import {
+  journalPlanWrite,
+  type JournalWriterCommit,
+  type JournalWriterPublication
+} from './journal-writer-changes'
 import { applyJournalWriterEffect, type JournalWriterCoordinate } from './journal-writer-effects'
 import { readJournalDomainQueueRevision } from './journal-domain-queue-revision'
 
@@ -45,6 +53,20 @@ export function finishJournalSqlCommand(
         applyJournalWriterEffect(db, stateDirectory, effect, publicCoordinates)
       )
     : []
+  let planWrite: JournalWriterCommit['planWrite']
+  for (const item of result.items) {
+    const write = item.body.kind === 'tool-call' && nativeChatTaskListTool(item.body.name)
+    const removal =
+      !planWrite &&
+      item.body.kind === 'status' &&
+      item.turnScope?.kind === 'turn' &&
+      readAntigravityPlanFrame(item.body.providerFrame)?.kind === 'removed' &&
+      latestJournalToolTurn(db, command.target.sessionId, physicalEpoch) ===
+        item.turnScope.turnItemId
+    if ((write || removal) && isRootAgentJournalItem(item)) {
+      planWrite = journalPlanWrite(item, cursor.epoch)
+    }
+  }
   const publication = {
     ...result,
     ...(command.operation.kind === 'epoch-replace' ? { resetPrompts: true as const } : {}),
@@ -59,6 +81,7 @@ export function finishJournalSqlCommand(
   const queue = readJournalDomainQueueRevision(db, command.target.sessionId)
   return {
     cursor,
+    ...(planWrite ? { planWrite } : {}),
     inputChanged:
       result.inputChanged ||
       coordinates.some(

@@ -9,8 +9,8 @@ export async function verifyDebugChannel(
   program: string,
   python: string
 ) {
-  const owner = { root, worktreeId: 'smoke-workspace', caller: 'smoke-device' }
-  const held = await acquireOpenIdeaProject(binary, root, owner.caller)
+  const owner = { root, worktreeId: 'smoke-workspace', caller: 'smoke-device', inheritTrust: true }
+  const held = await acquireOpenIdeaProject(binary, owner)
   try {
     const channel = await OpenIdeaDebugChannel.open(binary, owner)
     try {

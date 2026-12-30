@@ -13,7 +13,9 @@ import {
   invalidateRuntimeWorktreeCaches,
   requireActiveEnvironment
 } from '../../runtime/client/web-runtime-session'
-import { noopUnsubscribe } from '../web-storage'
+import { isTauriNativeHost } from '../../tauri-native-host'
+import { getBrowserPlatform, noopUnsubscribe } from '../web-storage'
+import { requireTauriLocalEnvironment } from '../wsl/tauri-wsl-local-env'
 
 export function createReposApi(): NonNullable<Partial<PreloadApi>['repos']> {
   return {
@@ -22,7 +24,13 @@ export function createReposApi(): NonNullable<Partial<PreloadApi>['repos']> {
       return owned.result.repos.map((repo) => withRuntimeRepoOwner(repo, owned.hostId))
     },
     // A WSL move is a desktop's own; a paired web client never holds the retained local rows.
-    listWslMoved: async () => [],
+    listWslMoved: async () => {
+      if (!isTauriNativeHost() || getBrowserPlatform() !== 'win32') {
+        return []
+      }
+      requireTauriLocalEnvironment()
+      return callRuntimeResult('wslMove.listMovedProjects')
+    },
     // WSL hosts are a desktop's own; a paired web client lists its one runtime live.
     listHostCatalogSnapshots: async () => ({}),
     add: async ({ path, kind, displayName }) => {

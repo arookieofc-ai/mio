@@ -1,6 +1,9 @@
 import { lstat } from 'node:fs/promises'
 import { dirname, join, posix } from 'node:path'
-import type { ManagedDataAccountProvider } from '../../shared/agent-accounts/managed-account-types'
+import {
+  isNativeCliAccountProvider,
+  type ManagedDataAccountProvider
+} from '../../shared/agent-accounts/managed-account-types'
 import { SYSTEM_DATA_ACCOUNT_RESUME_ID } from '../../shared/agent-launch/environment/managed-data-account-resume'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { windowsDrivePathToLinux, wslUncPathToLinux } from '../../shared/file-access/wsl-paths'
@@ -9,8 +12,15 @@ import {
   readLocalFileBounded
 } from '../filesystem/local-file-io/local-regular-file-read'
 import { getWslHomeAsync, listWslDistrosAsync } from '../wsl/discovery/distro-catalog'
+import { assertServiceProfile } from './api-service-profile'
+import { accountProfileFiles } from './native-cli-credentials'
 import { accountDataEnvironment } from './managed-data-account-inline-auth-baselines'
 import { managedDataAccountsStateSchema } from './managed-data-account-state-file'
+
+async function isProfileFile(path: string): Promise<boolean> {
+  const file = await lstat(path)
+  return file.isFile() && file.nlink === 1
+}
 
 async function readWslProfiles(root: string) {
   const path = join(root, 'accounts.json')
@@ -20,7 +30,7 @@ async function readWslProfiles(root: string) {
         throw new Error('Invalid WSL account directory.')
       }
     }
-    if (!(await lstat(path)).isFile()) {
+    if (!(await isProfileFile(path))) {
       throw new Error('Invalid WSL account metadata.')
     }
     const { handle, stats } = await openLocalRegularFile(path)
@@ -67,9 +77,42 @@ export async function wslAccountLaunchEnvironment(
     }
     return {}
   }
+  if (active.needsSignIn) {
+    throw new Error('Sign in again before launching this account.')
+  }
   const id = active.id.toLowerCase()
   if (!(await lstat(join(root, id))).isDirectory()) {
     throw new Error('Invalid WSL account directory.')
   }
-  return accountDataEnvironment(provider, posix.join(linuxHome, relative, id), posix.join)
+  if (provider !== 'opencode') {
+    const profile = join(root, id, isNativeCliAccountProvider(provider) ? 'home' : 'data')
+    const { directory, files } = accountProfileFiles(
+      provider,
+      profile,
+      active.credentialKind === 'api'
+    )
+    if (
+      !(await lstat(profile)).isDirectory() ||
+      (directory !== profile && !(await lstat(directory)).isDirectory())
+    ) {
+      throw new Error('Invalid WSL account directory.')
+    }
+    for (const file of files) {
+      const path = join(directory, file)
+      if (!(await isProfileFile(path))) {
+        throw new Error('Invalid WSL account file.')
+      }
+      await assertServiceProfile(path, active, true)
+    }
+  }
+  const directory = posix.join(linuxHome, relative, id)
+  const environment = accountDataEnvironment(provider, directory, posix.join)
+  if (provider === 'opencode' && active.openCodeProvider) {
+    if (!(await isProfileFile(join(root, id, 'opencode.json')))) {
+      throw new Error('Invalid WSL OpenCode provider.')
+    }
+    await assertServiceProfile(join(root, id, 'opencode.json'), active, true)
+    environment.OPENCODE_CONFIG = posix.join(directory, 'opencode.json')
+  }
+  return environment
 }

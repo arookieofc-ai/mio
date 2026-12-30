@@ -3,6 +3,23 @@ import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-
 
 export const FILE_COMMAND_SPECS: CommandSpec[] = [
   {
+    path: ['file', 'context'],
+    summary: 'Ask the active editor for one approved snapshot',
+    usage: 'mio file context <selection|files|diagnostics> [--worktree <selector>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'scope', 'worktree'],
+    positionalArgs: ['scope'],
+    notes: [
+      'Enable context requests in the Mio source editor. Each request shows a preview and needs approval within 45 seconds.',
+      'Selection includes unsaved text. Files lists workspace-relative paths without file content. Diagnostics apply to the current file.',
+      'Remote calls require --worktree. For an MCP client, use mio mcp editor.'
+    ],
+    examples: [
+      'mio file context selection --json',
+      'mio file context files',
+      'mio file context diagnostics --worktree active'
+    ]
+  },
+  {
     path: ['file', 'semantic'],
     summary: 'Rank local project paths by meaning and optionally select source excerpts',
     usage:

@@ -86,9 +86,11 @@ export function BotItemCommentCard({
   entry,
   onJump,
   liveAskId,
+  offline = false,
   failed,
   quickReplies,
-  stagedScope
+  stagedScope,
+  grows = false
 }: {
   bot: Bot
   item: BotItem
@@ -97,12 +99,16 @@ export function BotItemCommentCard({
   onJump?: (eventId: string) => void
   /** The ask the item waits on now, which a replaced ask leads to. */
   liveAskId?: string | null
+  /** The item's host is offline or reconnecting: writes stay off until it is back. */
+  offline?: boolean
   /** A comment sent from the box that the host refused. */
   failed?: { retry: () => void; discard: () => void }
   /** On the question the item waits on, until the owner replies. */
   quickReplies?: BotItemQuickReplyActions
   /** The pending comment's own draft scope while its files are still on this device. */
   stagedScope?: string | null
+  /** The answer a waiting card stood in for: opens out of it in place. */
+  grows?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const { event, replyTo } = entry
@@ -122,7 +128,12 @@ export function BotItemCommentCard({
   return (
     // Opaque under the surface's tint so the Activity rail never shows through. It bleeds past the
     // column so the avatar and time sit on the event rows' glyph and time edges.
-    <div className="relative -mx-2 my-1 rounded-[10px] bg-sidebar">
+    <div
+      className={cn(
+        'relative -mx-2 my-1 rounded-[10px] bg-sidebar',
+        grows && 'duration-300 animate-in fade-in-0 motion-reduce:animate-none'
+      )}
+    >
       <div
         {...{ [BOT_ITEM_COMMENT_ATTRIBUTE]: event.id }}
         tabIndex={-1}
@@ -210,12 +221,18 @@ export function BotItemCommentCard({
               <span>{t('bots.items.activity.notSent', 'Not sent.')}</span>
               <button
                 type="button"
+                disabled={offline}
                 className="font-medium text-foreground hover:underline"
                 onClick={failed.retry}
               >
                 {t('bots.items.activity.retry', 'Retry')}
               </button>
-              <button type="button" className="hover:underline" onClick={failed.discard}>
+              <button
+                type="button"
+                disabled={offline}
+                className="hover:underline"
+                onClick={failed.discard}
+              >
                 {t('bots.items.activity.discard', 'Discard')}
               </button>
             </div>

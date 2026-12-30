@@ -11,6 +11,7 @@ import type {
 } from '../../../../shared/wsl-move/wsl-move-orchestrator-types'
 import {
   WSL_MOVE_ORCHESTRATOR_NOT_NOW_MS,
+  mayStartWslMove,
   withWslMoveOrchestratorState
 } from './wsl-move-orchestrator-transitions'
 
@@ -105,6 +106,18 @@ export function applyWslMoveHostAddedByUser(
   return record.state.kind === 'parked' && record.state.reason === 'declined'
     ? withWslMoveOrchestratorState(record, { kind: 'pending' }, now)
     : record
+}
+
+export function canAutoMoveAfterHostAdd(
+  record: WslMoveOrchestratorRecord,
+  ports: WslMoveOrchestratorPorts
+): boolean {
+  if (!ports.autoMoveEnabled() || !ports.autoMovesBridgeProjects()) {
+    return false
+  }
+  const now = ports.now()
+  const afterAdd = applyWslMoveHostAddedByUser(record, now)
+  return mayStartWslMove(afterAdd, 'connect', now, ports.appVersion)
 }
 
 /** A host whose Remove is unfinished is the user's to settle; park the distro until they act. */

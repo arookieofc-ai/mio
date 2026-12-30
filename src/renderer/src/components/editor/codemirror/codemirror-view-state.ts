@@ -1,3 +1,4 @@
+import type { FileRangeEnd } from '../../../../../shared/file-links/file-link-location'
 import { EditorState, Text, type EditorStateConfig } from '@codemirror/state'
 import { historyField, redoDepth, undoDepth } from '@codemirror/commands'
 import type { EditorView } from '@codemirror/view'
@@ -136,12 +137,18 @@ export function computeRevealSelectionRange(
   doc: Text,
   line1Based: number,
   column1Based?: number,
-  matchLength?: number
+  matchLength?: number,
+  rangeEnd?: FileRangeEnd
 ): { anchor: number; head: number } {
   const clampedLine = Math.min(Math.max(1, line1Based), doc.lines)
   const lineInfo = doc.line(clampedLine)
   const colOffset = Math.max(0, (column1Based ?? 1) - 1)
   const from = Math.min(lineInfo.from + colOffset, lineInfo.to)
+  if (rangeEnd && rangeEnd.line >= clampedLine && rangeEnd.line <= doc.lines) {
+    const last = doc.line(rangeEnd.line)
+    const head = rangeEnd.column ? Math.min(last.from + rangeEnd.column - 1, last.to) : last.to
+    return { anchor: from, head: Math.max(from, head) }
+  }
   const head =
     matchLength != null && matchLength > 0 ? Math.min(from + matchLength, lineInfo.to) : from
   return { anchor: from, head }

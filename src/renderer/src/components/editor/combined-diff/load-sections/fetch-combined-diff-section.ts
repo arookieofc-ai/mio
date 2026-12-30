@@ -20,7 +20,8 @@ export function fetchCombinedDiffSection({
   isAllMode,
   isBranchMode,
   isCommitMode,
-  operation = acquireCombinedDiffSectionOperation(file, entry.path)
+  operation = acquireCombinedDiffSectionOperation(file, entry.path),
+  wakeWslDistro = false
 }: {
   branchCompare: NonNullable<OpenFile['branchCompare']> | null
   commitCompare: NonNullable<OpenFile['commitCompare']> | null
@@ -30,6 +31,7 @@ export function fetchCombinedDiffSection({
   isBranchMode: boolean
   isCommitMode: boolean
   operation?: ReturnType<typeof acquireCombinedDiffSectionOperation>
+  wakeWslDistro?: boolean
 }): Promise<{
   result: GitDiffResult
   operation: ReturnType<typeof acquireCombinedDiffSectionOperation>
@@ -42,40 +44,52 @@ export function fetchCombinedDiffSection({
   if ((isBranchMode || (isAllMode && !('area' in entry))) && branchCompare) {
     return retainResult(
       withDiffSectionLoadTimeout(
-        getRuntimeGitBranchDiff(operation.context, {
-          compare: {
-            baseRef: branchCompare.baseRef,
-            baseOid: branchCompare.baseOid!,
-            headOid: branchCompare.headOid!,
-            mergeBase: branchCompare.mergeBase!
+        getRuntimeGitBranchDiff(
+          operation.context,
+          {
+            compare: {
+              baseRef: branchCompare.baseRef,
+              baseOid: branchCompare.baseOid!,
+              headOid: branchCompare.headOid!,
+              mergeBase: branchCompare.mergeBase!
+            },
+            filePath: entry.path,
+            oldPath: entry.oldPath
           },
-          filePath: entry.path,
-          oldPath: entry.oldPath
-        })
+          { wakeWslDistro }
+        )
       )
     )
   }
   if (isCommitMode && commitCompare) {
     return retainResult(
       withDiffSectionLoadTimeout(
-        getRuntimeGitCommitDiff(operation.context, {
-          commitOid: commitCompare.commitOid,
-          parentOid: commitCompare.parentOid,
-          filePath: entry.path,
-          oldPath: entry.oldPath
-        })
+        getRuntimeGitCommitDiff(
+          operation.context,
+          {
+            commitOid: commitCompare.commitOid,
+            parentOid: commitCompare.parentOid,
+            filePath: entry.path,
+            oldPath: entry.oldPath
+          },
+          { wakeWslDistro }
+        )
       )
     )
   }
   return retainResult(
     withDiffSectionLoadTimeout(
-      getRuntimeGitDiff(operation.context, {
-        filePath: entry.path,
-        staged: 'area' in entry && entry.area === 'staged',
-        ...('area' in entry && entry.area === 'staged' && entry.status === 'renamed'
-          ? { oldPath: entry.oldPath }
-          : {})
-      })
+      getRuntimeGitDiff(
+        operation.context,
+        {
+          filePath: entry.path,
+          staged: 'area' in entry && entry.area === 'staged',
+          ...('area' in entry && entry.area === 'staged' && entry.status === 'renamed'
+            ? { oldPath: entry.oldPath }
+            : {})
+        },
+        { wakeWslDistro }
+      )
     )
   )
 }

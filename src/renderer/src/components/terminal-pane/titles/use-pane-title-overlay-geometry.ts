@@ -4,6 +4,7 @@ import {
   clearPaneTitleOverlayRects
 } from './pane-title-overlay-rects'
 import type { PaneTitleOverlayRect } from './pane-title-overlay-rects'
+import { smartPaneSplitSide } from '@/lib/pane-manager/pane-layout/smart-pane-split'
 import type { TerminalPaneMountedController } from '../mounting/use-terminal-pane-lifecycle-stage'
 
 export function usePaneTitleOverlayGeometry({
@@ -51,6 +52,7 @@ export function usePaneTitleOverlayGeometry({
         continue
       }
       nextRects[pane.id] = {
+        splitSide: smartPaneSplitSide(paneRect),
         left: paneRect.left - containerRect.left,
         top: paneRect.top - containerRect.top,
         width: paneRect.width

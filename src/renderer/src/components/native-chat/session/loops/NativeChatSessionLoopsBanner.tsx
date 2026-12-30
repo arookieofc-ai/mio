@@ -5,10 +5,9 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useNow } from '@/lib/window-activity/use-now'
 import { cn } from '@/lib/class-names'
 import { NativeChatComposerTabStrip } from '../../composer/controls/NativeChatComposerTabStrip'
-import type {
-  AgentSessionLoopDescriptor,
-  AgentSessionLoopOperation
-} from '../../../../../../shared/agent-session/session-loops/agent-session-loop-types'
+import { NativeChatSessionLoopEditor } from './NativeChatSessionLoopEditor'
+import type { NativeChatSessionLoopsState } from './use-structured-agent-session-loops'
+import type { AgentSessionLoopDescriptor } from '../../../../../../shared/agent-session/session-loops/agent-session-loop-types'
 import {
   formatAgentSessionLoopCountdown,
   formatAgentSessionLoopInterval
@@ -46,7 +45,8 @@ function LoopRow(props: {
   now: number
   showId: boolean
   expandedText: boolean
-  onAction: (operation: AgentSessionLoopOperation) => void
+  canEdit: boolean
+  onAction: NativeChatSessionLoopsState['execute']
 }): React.JSX.Element {
   const t = useTranslate()
   const { loop, now, showId, expandedText, onAction } = props
@@ -76,7 +76,7 @@ function LoopRow(props: {
                 interval: intervalLabel
               })}
         </span>{' '}
-        <span>{loop.prompt}</span>
+        <span className={expandedText ? 'whitespace-pre-wrap' : undefined}>{loop.prompt}</span>
         {timingLabel ? <span className="tabular-nums">{` • ${timingLabel}`}</span> : null}
         {loop.runCount > 0 ? (
           <span className="tabular-nums">
@@ -88,6 +88,7 @@ function LoopRow(props: {
         ) : null}
       </p>
       <div className="flex shrink-0 items-center">
+        {props.canEdit ? <NativeChatSessionLoopEditor loop={loop} onAction={onAction} /> : null}
         {loop.status === 'active' ? (
           <LoopAction
             label={t('components.native-chat.loop.pause', 'Pause loop')}
@@ -119,7 +120,8 @@ export function NativeChatSessionLoopsBanner(props: {
   expanded: boolean
   onExpandedChange: (expanded: boolean) => void
   isVisible: boolean
-  onAction: (operation: AgentSessionLoopOperation) => void
+  canEdit: boolean
+  onAction: NativeChatSessionLoopsState['execute']
 }): React.JSX.Element | null {
   const t = useTranslate()
   const { loops, expanded, onExpandedChange, isVisible, onAction } = props
@@ -137,6 +139,8 @@ export function NativeChatSessionLoopsBanner(props: {
         <div className="flex items-start">
           <div className="min-w-0 flex-1">
             <LoopRow
+              key={single.id}
+              canEdit={props.canEdit}
               loop={single}
               now={now}
               showId={false}
@@ -237,6 +241,7 @@ export function NativeChatSessionLoopsBanner(props: {
           {loops.map((loop) => (
             <LoopRow
               key={loop.id}
+              canEdit={props.canEdit}
               loop={loop}
               now={now}
               showId={true}

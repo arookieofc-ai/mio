@@ -21,7 +21,11 @@ export const ConnectorFailure = lazyZodSchema(() =>
     agentName: z.string().optional(),
     /** Only what the agent said: which limit, and when it resets (epoch ms). */
     usageLimit: z
-      .object({ window: z.string().optional(), resetsAt: z.number().optional() })
+      .object({
+        window: z.string().optional(),
+        model: z.string().optional(),
+        resetsAt: z.number().optional()
+      })
       .optional(),
     /** This machine's IANA time zone, for sources that can't show a time in each reader's clock. */
     timeZone: z.string().optional()

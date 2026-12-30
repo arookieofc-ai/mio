@@ -3,16 +3,19 @@ import { useAppStore } from '@/store/index'
 import type { Translate } from '@/i18n/use-translate'
 import {
   shouldShowArtifactsButton,
-  shouldShowAutomationsButton,
   shouldShowMobileButton,
   shouldShowSkillsButton
 } from '@/components/sidebar/chrome/SidebarNav'
-import { navigateFromRail } from './app-rail-navigation'
 import { shouldShowPluginsRailPage } from './plugins-rail-page-visibility'
 import { APP_RAIL_DESTINATION_IDS, type AppRailDestinationId } from './app-rail-layout'
+import {
+  getWorkspacePanelLabel,
+  isWorkspacePanelView
+} from '@/components/editor/workspace-panel/workspace-panel-views'
 import type { RailEntry } from './app-rail-entry-icons'
 
 export { APP_RAIL_DESTINATION_IDS, type AppRailDestinationId } from './app-rail-layout'
+export { activateRailDestination } from './app-rail-navigation'
 
 // The same visibility preferences the list rows read.
 const DESTINATION_VISIBLE: Record<
@@ -22,7 +25,6 @@ const DESTINATION_VISIBLE: Record<
   agenda: (settings) => settings?.showAgendaButton !== false,
   tasks: (settings) => settings?.showTasksButton !== false,
   architecture: (settings) => settings?.showArchitectureButton !== false,
-  automations: shouldShowAutomationsButton,
   artifacts: shouldShowArtifactsButton,
   skills: shouldShowSkillsButton,
   plugins: shouldShowPluginsRailPage,
@@ -35,7 +37,6 @@ const DESTINATION_SETTING: Record<
   | 'showAgendaButton'
   | 'showTasksButton'
   | 'showArchitectureButton'
-  | 'showAutomationsButton'
   | 'showArtifactsButton'
   | 'showSkillsButton'
   | 'showPluginsButton'
@@ -44,7 +45,6 @@ const DESTINATION_SETTING: Record<
   agenda: 'showAgendaButton',
   tasks: 'showTasksButton',
   architecture: 'showArchitectureButton',
-  automations: 'showAutomationsButton',
   artifacts: 'showArtifactsButton',
   skills: 'showSkillsButton',
   plugins: 'showPluginsButton',
@@ -56,17 +56,6 @@ export function setRailDestinationShown(id: AppRailDestinationId, shown: boolean
   void useAppStore.getState().updateSettings({ [DESTINATION_SETTING[id]]: shown })
 }
 
-const DESTINATION_OPEN: Record<AppRailDestinationId, (state: AppState) => void> = {
-  agenda: (state) => state.openAgendaPage(),
-  tasks: (state) => state.openTaskPage(),
-  architecture: (state) => state.openArchitecturePage(),
-  automations: (state) => state.openAutomationsPage(),
-  artifacts: (state) => state.openArtifactsPage(),
-  skills: (state) => state.openSkillsPage(),
-  plugins: (state) => state.openPluginsPage(),
-  mobile: (state) => state.openMobilePage()
-}
-
 function isRailDestinationId(value: string): value is AppRailDestinationId {
   return APP_RAIL_DESTINATION_IDS.some((id) => id === value)
 }
@@ -76,13 +65,14 @@ export const selectShownRailDestinationsKey = (s: Pick<AppState, 'settings'>): s
   APP_RAIL_DESTINATION_IDS.filter((id) => DESTINATION_VISIBLE[id](s.settings)).join(',')
 
 export function getRailEntryLabel(id: RailEntry, t: Translate): string {
+  if (isWorkspacePanelView(id)) {
+    return getWorkspacePanelLabel(id, t)
+  }
   switch (id) {
     case 'workspaces':
       return t('appRail.workspaces', 'Workspaces')
     case 'chat':
       return t('appRail.chat', 'Chat')
-    case 'agents':
-      return t('dashboard.sidebar.dashboardLabel', 'Agent Dashboard')
     case 'workbench':
       return t('auto.components.sidebar.SidebarNav.workflow', 'Workflow')
     case 'architecture':
@@ -93,8 +83,6 @@ export function getRailEntryLabel(id: RailEntry, t: Translate): string {
       return t('agenda.title', 'Today & Todos')
     case 'tasks':
       return t('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')
-    case 'automations':
-      return t('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations')
     case 'artifacts':
       return t('auto.components.sidebar.SidebarNav.artifacts', 'Artifacts')
     case 'skills':
@@ -113,21 +101,3 @@ export function shownRailDestinationsFromKey(key: string): AppRailDestinationId[
 
 export const selectCurrentRailDestination = (s: AppState): AppRailDestinationId | null =>
   isRailDestinationId(s.activeView) ? s.activeView : null
-
-/**
- * Open a rail destination. From Settings this runs only after its discard check approves, and Settings closes first so
- * the destination's own Close returns to the view before Settings rather than into Settings. An already-current
- * destination is left as it is: re-opening would reset its page state.
- */
-export function activateRailDestination(id: AppRailDestinationId): void {
-  navigateFromRail(() => {
-    if (useAppStore.getState().activeView === 'settings') {
-      useAppStore.getState().closeSettingsPage()
-    }
-    const state = useAppStore.getState()
-    if (state.activeView === id) {
-      return
-    }
-    DESTINATION_OPEN[id](state)
-  })
-}

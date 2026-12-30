@@ -14,12 +14,14 @@ import {
   BotItemsOwnerSnooze,
   BotItemsOwnerStatus
 } from '../../../../shared/rpc-contract/bots-items-params'
+import { botItemCommentMail } from '../../../bots/bot-item-comment-mail'
 import { BotItemError } from '../../../bots/bot-item-error'
 import { readOwnerStatusCloseInputs } from '../../../bots/bot-item-passive-wake'
 import type { BotItemRecord } from '../../../bots/bot-items-schema'
 import type { BotItemsRemote } from '../../../bots/bot-items-ops'
 import { defineMethod } from '../core'
 import { botItemOwnerActor } from './bots-caller-gates'
+import { BOT_ITEM_OWNER_MARK_METHOD } from './bots-items-owner-mark'
 import { BOT_ITEM_OWNER_COMMENT_METHOD } from './bots-items-owner-comment'
 import { parseCursor, resolveItem } from './bots-items-write-support'
 import {
@@ -60,6 +62,7 @@ const LIST = defineMethod({
   handler: async (params, context) => {
     botItemOwnerActor(context)
     const { botItems } = context.runtime
+    const includeDescriptionSnippet = params.summary === true && context.clientKind !== 'mobile'
     const store = botItems.store()
     // An older client names one chat; a group's panel names its rooms' member sessions.
     const chatIds = params.chatIds ?? (params.chatId !== undefined ? [params.chatId] : undefined)
@@ -79,7 +82,10 @@ const LIST = defineMethod({
         limit: params.uids.length
       })
       return {
-        items: botItemsForClient(await botItems.views(named.items, params.summary), context),
+        items: botItemsForClient(
+          await botItems.views(named.items, params.summary, false, includeDescriptionSnippet),
+          context
+        ),
         counts: botItemCountsForClient(named.counts, context),
         seenEventId: seenEventId()
       }
@@ -103,7 +109,12 @@ const LIST = defineMethod({
     const stillOpen = open.filter((item) => !closedUids.has(item.uid))
     return {
       items: botItemsForClient(
-        await botItems.views([...stillOpen, ...closedRows], params.summary),
+        await botItems.views(
+          [...stillOpen, ...closedRows],
+          params.summary,
+          false,
+          includeDescriptionSnippet
+        ),
         context
       ),
       counts: botItemCountsForClient(closed.counts, context),
@@ -114,6 +125,9 @@ const LIST = defineMethod({
     }
   }
 })
+
+// Enough to find a comment just sent; one under more events shows no waiting card.
+const RECENT_EVENTS = 10
 
 const SHOW = defineMethod({
   name: 'bots.items.owner.show',
@@ -129,7 +143,15 @@ const SHOW = defineMethod({
       throw new BotItemError('invalid_argument', 'after and before take an event id such as e41.')
     }
     const limit = BOT_ITEM_LIMITS.eventsPage
-    const [item] = botItemsForClient(await botItems.views([record], false, true), context)
+    const [views, recent] = await Promise.all([
+      botItems.views([record], false, true),
+      botItems.eventsBefore(record.uid, 0, RECENT_EVENTS)
+    ])
+    const commentMail = botItemCommentMail(recent, context.runtime.getOrchestrationDb())
+    const [item] = botItemsForClient(views, context)
+    if (commentMail && item) {
+      item.commentMail = commentMail
+    }
     if (params.newest) {
       // The newest page; `earlierCursor` pages back from its oldest event.
       const events = await botItems.eventsBefore(record.uid, before, limit + 1)
@@ -238,6 +260,7 @@ export const BOT_ITEMS_OWNER_METHODS = [
   LIST,
   SHOW,
   BOT_ITEM_OWNER_COMMENT_METHOD,
+  BOT_ITEM_OWNER_MARK_METHOD,
   STATUS,
   SNOOZE,
   OPENED

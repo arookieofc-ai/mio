@@ -1,8 +1,17 @@
 import { generationOptionTokens, type GenerationArgument } from './generation-argument'
 import { findOptionOccurrence } from '../../../cli/command-option-occurrence'
+import { isTuiAgent } from '../../../agent-launch/catalog/tui-agent-config'
+import { withoutBlockedFullAccessWords } from '../../../agent-launch/permissions/agent-full-access-args'
 import { compactRecipeOptions, findRecipeOption } from './commit-message-generation-options'
 
-export function taskPolicyRecipeArgs(agent: string, args: string[]): string[] {
+export function taskPolicyRecipeArgs(
+  agent: string,
+  typed: string[],
+  options: { isPrefix?: boolean; binary?: string } = {}
+): string[] {
+  const args = isTuiAgent(agent)
+    ? withoutBlockedFullAccessWords(agent, typed, options.isPrefix ? options.binary : undefined)
+    : typed
   if (agent === 'jcode') {
     return compactRecipeOptions(args, ['--tool-profile', '--tools'])
   }

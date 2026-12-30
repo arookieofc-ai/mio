@@ -63,7 +63,9 @@ export class StructuredAgentSessionConversations extends Map<
   override set(sessionId: string, session: StructuredAgentSessionHostSession): this {
     session.workChanged = () => this.delivery.workChanged?.(sessionId)
     const { journal } = session
-    if (this.get(sessionId)?.journal === journal) {
+    const previous = this.get(sessionId)
+    if (previous?.journal === journal) {
+      session.lastPlanWrite = previous.lastPlanWrite
       this.touch(sessionId)
       this.delivery.observe?.(sessionId, journal)
       this.delivery.onOpened?.(sessionId)
@@ -86,6 +88,10 @@ export class StructuredAgentSessionConversations extends Map<
     const releaseCommit = journal.observeCommits((commit) => {
       if (!current()) {
         return
+      }
+      const live = this.get(sessionId)
+      if (commit.planWrite && live) {
+        live.lastPlanWrite = commit.planWrite
       }
       this.publish(sessionId, 'commit', commit)
       session.workChanged?.()

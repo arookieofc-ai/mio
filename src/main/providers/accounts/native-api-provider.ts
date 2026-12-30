@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { lstat, readdir, rm, writeFile } from 'node:fs/promises'
 import { join, parse, resolve } from 'node:path'
 import { readNodeFileWithinLimit } from '../../../shared/file-content/node-bounded-file-reader'
@@ -17,6 +17,8 @@ import {
   readCodexApiConfig
 } from '../../codex-accounts/codex-api-config'
 import { MAX_AGENT_STATE_FILE_BYTES } from '../../codex/configuration/agent-state-file-reader'
+import { getSystemCodexHomePath } from '../../codex/configuration/homes/codex-home-paths'
+import { rewriteRelativePathConfigValues } from '../../codex/configuration/settings/codex-config-path-reference-rewrite'
 import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
 import {
   readPrivateProviderFile,
@@ -69,15 +71,34 @@ async function readConfig(provider: Provider, home: string) {
   })
 }
 
+async function inspectConfig(provider: Provider, home: string, contents: string) {
+  const { managed, ...saved } =
+    provider === 'claude' ? readClaudeApiConfig(contents) : await readCodexApiConfig(home, contents)
+  const digest = createHash('sha256').update(JSON.stringify(managed)).digest('hex')
+  return { ...saved, digest }
+}
+
+function ownershipFile(provider: Provider, home: string): string {
+  return join(home, `${API_DIRECTORY}-${provider}.json`)
+}
+
 async function savedProvider(provider: Provider, home: string, contents: string | null) {
   try {
     if (!contents || !(await isNativeApiHome(home))) {
       throw new Error('Invalid API account files.')
     }
-    const saved =
-      provider === 'claude'
-        ? readClaudeApiConfig(contents)
-        : await readCodexApiConfig(home, contents)
+    const saved = await inspectConfig(provider, home, contents)
+    try {
+      const ownership = JSON.parse(await readPrivateProviderFile(ownershipFile(provider, home)))
+      if (ownership[saved.revision] !== saved.digest) {
+        throw new Error('The managed configuration was edited outside Mio.')
+      }
+    } catch (error) {
+      // Older profiles acquire an ownership record on their first edit.
+      if (!isDefinitiveAbsence(error)) {
+        throw error
+      }
+    }
     const keyPath = join(home, API_DIRECTORY, `${saved.revision}.key`)
     return { ...saved, keyPath }
   } catch {
@@ -150,6 +171,21 @@ async function referencedConfigText(home: string): Promise<string | null> {
   }
 }
 
+async function readSystemCodexBaseConfig(): Promise<string | null> {
+  const systemHome = getSystemCodexHomePath()
+  try {
+    const { buffer } = await readNodeFileWithinLimit(
+      join(systemHome, 'config.toml'),
+      MAX_AGENT_STATE_FILE_BYTES,
+      { regularFileOnly: true }
+    )
+    const raw = buffer.toString('utf8').replace(/^\uFEFF/, '')
+    return raw.trim() ? rewriteRelativePathConfigValues(raw, systemHome) : null
+  } catch {
+    return null
+  }
+}
+
 async function saveProvider(
   provider: Provider,
   home: string,
@@ -167,13 +203,25 @@ async function saveProvider(
   }
   const revision = randomUUID()
   let config: string
-  try {
-    config =
-      provider === 'claude'
-        ? claudeApiConfig(contents, revision, settings)
-        : codexApiConfig(home, contents, revision, settings)
-  } catch {
-    throw new Error('Invalid existing account configuration.')
+  if (provider === 'claude') {
+    try {
+      config = claudeApiConfig(contents, revision, settings)
+    } catch {
+      throw new Error('Invalid existing account configuration.')
+    }
+  } else if (contents !== null) {
+    try {
+      config = codexApiConfig(home, contents, revision, settings)
+    } catch {
+      throw new Error('Invalid existing account configuration.')
+    }
+  } else {
+    const systemBase = await readSystemCodexBaseConfig()
+    try {
+      config = codexApiConfig(home, systemBase, revision, settings)
+    } catch {
+      config = codexApiConfig(home, null, revision, settings)
+    }
   }
   const directory = await ensureApiDirectory(home)
   // Snapshot before staging so cleanup cannot race a writer that starts after our publication.
@@ -194,6 +242,15 @@ async function saveProvider(
         codexApiModelCatalog(settings.models)
       )
     }
+    const next = await inspectConfig(provider, home, config)
+    // Either revision can be live if publication is interrupted.
+    await writePrivateProviderFile(
+      ownershipFile(provider, home),
+      JSON.stringify({
+        ...(previous && { [previous.revision]: previous.digest }),
+        [revision]: next.digest
+      })
+    )
     await writeFile(staged, config, { flag: 'wx', mode: 0o600 })
     published = await publishManagedAgentConfig(path, staged, contents)
     if (!published) {

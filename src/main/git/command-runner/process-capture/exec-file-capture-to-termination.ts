@@ -101,7 +101,7 @@ export async function execFileCaptureToTermination(
     : (termination?.stripControlOutput(result.stderr) ?? result.stderr)
   const truncatedError = result.outputTruncated === true && !options.allowTruncatedOutput
   if (result.code === 0 && !result.timedOut && !truncatedError && !options.signal?.aborted) {
-    return { stdout, stderr, stdoutTruncated: result.stdoutTruncated === true }
+    return { stdout, stderr, stdoutTruncated: result.outputTruncated === true }
   }
   if (result.timedOut && !options.signal?.aborted) {
     options.onDeadlineKill?.()

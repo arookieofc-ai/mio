@@ -1,12 +1,9 @@
-import React, { Suspense, useRef, useState } from 'react'
-import { Ellipsis } from 'lucide-react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Suspense, useRef, useState } from 'react'
+import { DropdownMenu } from '@/components/ui/dropdown-menu'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
-import { APP_RAIL_ICON_SIZE, APP_RAIL_ICON_STROKE_WIDTH, AppRailButton } from './AppRailButton'
+import { AppRailMenuButton } from './AppRailMenuButton'
 import { useAppRailCustomizeLabel, type AppRailCustomizeRow } from './app-rail-menu-focus'
-import { AppRailPopupSide } from './app-rail-popup-side'
 
 export type { AppRailCustomizeRow }
 
@@ -26,35 +23,20 @@ export function AppRailCustomizeMenu({
   rows: readonly AppRailCustomizeRow[]
   tabStop: boolean
 }): React.JSX.Element {
-  const popupSide = React.useContext(AppRailPopupSide)
   const label = useAppRailCustomizeLabel()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const hasOpened = useLatchedOpen(open)
   return (
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <AppRailButton
-              ref={triggerRef}
-              itemId="customize"
-              label={label}
-              tabStop={tabStop}
-              icon={
-                <Ellipsis
-                  size={APP_RAIL_ICON_SIZE}
-                  strokeWidth={APP_RAIL_ICON_STROKE_WIDTH}
-                  aria-hidden
-                />
-              }
-            />
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent side={popupSide} sideOffset={6}>
-          {label}
-        </TooltipContent>
-      </Tooltip>
+      <AppRailMenuButton
+        ref={triggerRef}
+        itemId="customize"
+        label={label}
+        tabStop={tabStop}
+        open={open}
+        onOpenChange={setOpen}
+      />
       {hasOpened ? (
         <Suspense fallback={null}>
           <LazyAppRailCustomizeMenuContent open={open} rows={rows} triggerRef={triggerRef} />

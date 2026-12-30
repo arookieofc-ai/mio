@@ -35,6 +35,7 @@ import {
   type StructuredAgentCliSourceEvidence
 } from '../../../../../native-chat/conversation-adoption/structured-agent-cli-source'
 import type { StructuredAgentId } from '../../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import type { NamedAccountAttempt } from '../../../../agent-session/launch/structured-agent-account-route'
 import { resolveUncommittedStructuredCreate } from './structured-agent-session-precommit-refusal'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
 import { structuredAgentSessionClosedBeforeCreate } from './structured-agent-session-close-before-create'
@@ -64,6 +65,8 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   worktree: string
   agent: StructuredAgentId
   caller: StructuredAgentSessionCaller
+  /** The named account this create's chat pins; unsupported intents and homes refuse. */
+  account?: NamedAccountAttempt
   forkFrom?: { sessionId: string; throughItemId: string }
   resumeFrom?: StructuredAgentSessionResumeSource
   structuredAgentCliSourceEvidence?: StructuredAgentCliSourceEvidence
@@ -78,7 +81,10 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   beforeDelivery?: () => boolean
 }): Promise<PreparedStructuredAgentSessionCreate> {
   const fork = args.forkFrom
-  if (fork && (args.resumeFrom || args.options || args.optionsMode || args.atRest !== true)) {
+  if (
+    fork &&
+    (args.resumeFrom || args.options || args.optionsMode || args.atRest !== true || args.account)
+  ) {
     throw agentSessionRefusalError('agent_session_operation_invalid', {
       reason: 'requestMalformed'
     })
@@ -101,6 +107,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
     agent: args.agent,
     callerKey: args.caller.callerKey,
     structuredAgentCliSourceEvidence,
+    ...(args.account !== undefined ? { account: args.account } : {}),
     ...(args.resumeFrom ? { resumeFrom: args.resumeFrom } : {}),
     ...(args.forkFrom ? { forkFrom: args.forkFrom } : {})
   })

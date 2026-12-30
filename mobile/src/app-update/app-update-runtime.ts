@@ -1,5 +1,4 @@
 import Constants from 'expo-constants'
-import * as Linking from 'expo-linking'
 import { useSyncExternalStore } from 'react'
 import { AppState, Platform } from 'react-native'
 import { MioPlayStorePresence } from '../../modules/mio-play-store-presence/src'
@@ -12,10 +11,11 @@ import { appStoreUpdateSource } from './app-store-update-source'
 import { createAppUpdateChecker, type AppUpdateState } from './app-update-checker'
 import type { AppUpdateSource } from './app-update-source'
 import {
-  ANDROID_RELEASE_TAG_PREFIX,
   createGithubReleaseUpdateSource,
+  PLAY_ANDROID_RELEASE_TAG_PREFIX,
   RETIRED_ANDROID_RELEASE_TAG_PREFIX
 } from './github-release-update-source'
+import { openExternalLink } from '../platform/external-links/external-link'
 
 // expoConfig is embedded binary manifest because app does not use expo-updates; SDK 55 removed nativeAppVersion. Revisit version source if adopting OTA updates.
 export const installedAppVersion: string | null = Constants.expoConfig?.version ?? null
@@ -34,10 +34,14 @@ function resolveAppUpdateSource(): AppUpdateSource | null {
     if (isGooglePlayInstall) {
       return null
     }
-    return createGithubReleaseUpdateSource(
-      (input, init) => fetch(input, init),
-      isRetiredGithubAndroidApp ? RETIRED_ANDROID_RELEASE_TAG_PREFIX : ANDROID_RELEASE_TAG_PREFIX
-    )
+    const fetchRelease: typeof fetch = (input, init) => fetch(input, init)
+    if (isRetiredGithubAndroidApp) {
+      return createGithubReleaseUpdateSource(fetchRelease, RETIRED_ANDROID_RELEASE_TAG_PREFIX)
+    }
+    if (Constants.expoConfig?.extra?.androidReleaseChannel === 'play') {
+      return createGithubReleaseUpdateSource(fetchRelease, PLAY_ANDROID_RELEASE_TAG_PREFIX)
+    }
+    return createGithubReleaseUpdateSource(fetchRelease)
   }
   if (Platform.OS === 'ios') {
     return appStoreUpdateSource
@@ -74,6 +78,6 @@ export function useAppUpdateState(): AppUpdateState {
 }
 
 /** Opens the update the check found: the GitHub release (Android) or App Store (iOS). */
-export function openAppUpdate(url: string): void {
-  void Linking.openURL(url).catch(() => {})
+export function openAppUpdate(url: string): Promise<boolean> {
+  return openExternalLink(url)
 }

@@ -13,7 +13,7 @@ import { ProviderRelayEndedRetention } from './provider-relay-ended-retention'
 import type { ProviderRelayStream } from './provider-relay-attachment'
 import { waitAtMost } from './provider-relay-bounded-wait'
 import { readProviderRelayDetachPolicy } from './provider-relay-idle-stop'
-import { validProviderRelaySpawnSpec } from './provider-relay-spawn-spec'
+import { refuseBeforeProviderSpawn, validProviderRelaySpawnSpec } from './provider-relay-spawn-spec'
 import {
   prepareProviderRelayDirectory,
   type ProviderRelayDirectory as Prepared
@@ -85,8 +85,16 @@ export class ProviderRelayHost {
     agent?: unknown,
     keep?: unknown
   ): Promise<ProviderRelaySpawnResult> {
+    const unavailable = (): ProviderRelaySpawnResult =>
+      refuseBeforeProviderSpawn(
+        spec,
+        this.daemonInstance,
+        this.disposed ||
+          typeof chatKey !== 'string' ||
+          [...this.relays.values()].some((relay) => relay.chatKey === chatKey)
+      )
     if (!this.supported || this.disposed || !this.options.acceptsWork()) {
-      return { refused: 'unavailable' }
+      return unavailable()
     }
     if (
       !validProviderRelaySpawnSpec(spec) ||
@@ -97,7 +105,7 @@ export class ProviderRelayHost {
     }
     const { directory, spawn, reaper } = await this.prepare()
     if (this.disposed || !this.options.acceptsWork()) {
-      return { refused: 'unavailable' }
+      return unavailable()
     }
     const relayId = `r-${process.pid}-${randomUUID()}`
     const managed = spawn(

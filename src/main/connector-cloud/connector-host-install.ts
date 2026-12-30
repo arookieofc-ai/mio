@@ -1,3 +1,5 @@
+import { installLocalThreadMute } from '../local-connectors/admission'
+import { localLinkThreadMute } from './connector-thread-mute-saves'
 // The connector and what moves with it, on any host: the desktop app, Electron `mio serve` and miod.
 import { BotAvatarSync } from './bot-avatar-sync'
 import { withBotsCloudClient } from './bots-cloud-client'
@@ -15,6 +17,9 @@ import type { Store } from '../persistence/loading-store/store'
 import { splitBotsByOlderBuildSupport, withGitHubMembersTagged } from '../../shared/bot-types'
 import { MIO_CLOUD_TEAM_POLICY_FLAGS } from '../../shared/mio-profiles/mio-cloud-team-policy'
 import { onTeamFeatureBlockChanged } from '../mio-profiles/cloud-auth/active-team-capabilities'
+import { runtimeConversationHost } from '../external-conversations/external-conversation-runtime-host'
+import { installTelegramHost } from '../telegram/telegram-host-install'
+import { installLarkHost } from '../lark/lark-host-install'
 
 const LINEAR_LOGIN_REFRESH_DELAY_MS = 30_000
 
@@ -177,6 +182,60 @@ export function installConnectorHost({
   runtime.botAccessWatch = accessWatch
   runtime.connectorGitHubInstallations = gitHubInstallations
   stops.push(accessWatch.start())
+  for (const source of ['telegram', 'lark'] as const) {
+    installLocalThreadMute(source, localLinkThreadMute(store, source))
+    stops.push(() => installLocalThreadMute(source, null))
+  }
+  const telegramInstall = installTelegramHost({
+    deps: {
+      userDataPath,
+      getBots: () => store.getBots(),
+      seam: () => runtime.getExternalConversationSeam(),
+      host: () => runtimeConversationHost(runtime),
+      updateBot: (id, updater) => runtime.bots.update(id, updater),
+      onStateChanged: () => runtime.notifyBotsChanged({ kinds: ['settings'] })
+    },
+    onInstance: (service) => {
+      runtime.telegramHost = service
+    }
+  })
+  runtime.telegramHostLifecycle = telegramInstall
+  stops.push(() => {
+    runtime.telegramHostLifecycle = null
+    telegramInstall.stop()
+  })
+  const larkInstall = installLarkHost({
+    deps: {
+      userDataPath,
+      getBots: () => store.getBots(),
+      seam: () => runtime.getExternalConversationSeam(),
+      host: () => runtimeConversationHost(runtime),
+      onStateChanged: () => runtime.notifyBotsChanged({ kinds: ['settings'] }),
+      onOwnerPaired: async (botId, appId, ownerOpenId, metadata) => {
+        await runtime.bots
+          .update(botId, (saved) => ({
+            larkApps: (saved.larkApps ?? []).map((entry) =>
+              entry.appId === appId
+                ? {
+                    ...entry,
+                    ownerOpenId,
+                    ...(metadata?.botName ? { botName: metadata.botName } : {})
+                  }
+                : entry
+            )
+          }))
+          .catch(() => undefined)
+      }
+    },
+    onInstance: (service) => {
+      runtime.larkHost = service
+    }
+  })
+  runtime.larkHostLifecycle = larkInstall
+  stops.push(() => {
+    runtime.larkHostLifecycle = null
+    larkInstall.stop()
+  })
   // Connect Linear's login lasts a day: refresh it after startup's rush, and on wake where the host says.
   const refreshLinearLogins = () => {
     void import('../linear/accounts/linear-login-refresh')

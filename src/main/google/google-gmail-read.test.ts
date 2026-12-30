@@ -81,3 +81,23 @@ describe('readGmail', () => {
     expect(bodies.get('gmail:msg:end') ?? '').toBe(suffix)
   })
 })
+
+it('preserves the actual address of HTML-only mail while decoding link attributes once', async () => {
+  const html = [
+    '<a title="href=ignored" HREF="https&colon;//example.com/r?a=1&amp;b=2&amp;copy;" href="https://other.example">Read</a>',
+    '<a href="https://example.com/a&#x202e;b">Next</a>',
+    '<a href="javascript:alert(1)">Ignore</a>',
+    '<a href="mailto:me@example.com">me@example.com</a>'
+  ].join(' ')
+  const api = threadApi([
+    {
+      id: 'abc',
+      threadId,
+      payload: { mimeType: 'text/html', body: { data: Buffer.from(html).toString('base64url') } }
+    }
+  ])
+  const result = await readGmail(api, { ref: 'gmail:thread:abc123' })
+  expect(result.messages[0]?.body).toBe(
+    'Read (https://example.com/r?a=1&b=2&copy;) Next (https://example.com/a%E2%80%AEb) Ignore me@example.com'
+  )
+})

@@ -31,7 +31,7 @@ export type UnconfirmedDraftChange = {
 
 export const records = new Map<string, DraftRecord>()
 export type NativeChatDraftPosition = (
-  | { at: 'start' | 'end' }
+  | { at: 'loaded' | 'end' }
   | { at: 'selection'; from: number; to: number }
 ) & { target?: string; pending: boolean }
 export const nativeChatDraftPositions = new WeakMap<
@@ -128,6 +128,7 @@ export const scopeListeners = new Map<string, Set<() => void>>()
 
 export const load: LoadBookkeeping = {
   hydrated: false,
+  gaveUp: false,
   appendSequence: 0,
   editedBeforeLoad: new Set(),
   appendsBeforeLoad: new Map(),
@@ -194,6 +195,7 @@ export function clearDraftMemoryForTests(): void {
   restoredImageChecks.clear()
   lastSavedAt = 0
   load.hydrated = false
+  load.gaveUp = false
   load.appendSequence = 0
   load.editedBeforeLoad.clear()
   load.appendsBeforeLoad.clear()

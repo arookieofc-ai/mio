@@ -162,6 +162,7 @@ export const UiUpdateFields = lazyZodSchema(() =>
       agentsHideAutomationGeneratedWorkspaces: z.boolean().optional(),
       agentsHideCliCreatedWorkspaces: z.boolean().optional(),
       hideBotCreatedWorkspaces: z.boolean().optional(),
+      botSidebarFolders: z.unknown().optional(),
       botSidebarView: z
         .object({
           sortBy: z.enum(['manual', 'smart', 'recent', 'name']),

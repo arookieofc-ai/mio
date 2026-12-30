@@ -30,6 +30,7 @@ type JournalDomainQueueSelection = {
   steer: boolean
   /** Manual sends pass edit holds; automatic delivery waits behind them. */
   automatic: boolean
+  releasedMailTurn?: string
   mail?: JournalMailCustody
   /** Only other agents' mail may join a turn that has not taken in earlier mail yet. */
   mailOnly?: boolean
@@ -83,6 +84,7 @@ export function nextJournalDomainQueueCard(
       target,
       selection.reopenFloor,
       rows.map((row) => String(row.message_id)),
+      selection.releasedMailTurn,
       pauseHead
         ? {
             head: pauseHead,

@@ -1,5 +1,8 @@
 import { withFolderSetupSupportWarning } from './folder-setup-support-warning'
-import { withWorktreeSelectorRecovery } from './worktree-selector-recovery'
+import {
+  withWorktreeSelectorRecovery,
+  worktreeSetSelectorNextSteps
+} from './worktree-selector-recovery'
 import { cliCaller } from '../automations/automation-caller-chat'
 import type {
   RuntimeWorktreeListResult,
@@ -153,9 +156,10 @@ export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
     const linearIssueLink = getOptionalLinearIssueLinkFlag(flags, 'linear-issue')
     const activate = flags.get('activate') === true || flags.get('run-hooks') === true
     const name = getRequiredStringFlag(flags, 'name')
-    const repoTarget: CliRepoTarget = cwdContext.repoId
-      ? { repo: `id:${cwdContext.repoId}` }
-      : await getCreateRepoTarget(flags, undefined, client, explicitParentWorkspace)
+    const repoTarget: CliRepoTarget =
+      cwdContext.repoId && !flags.has('member')
+        ? { repo: `id:${cwdContext.repoId}` }
+        : await getCreateRepoTarget(flags, undefined, client, explicitParentWorkspace)
     await assertGitLabLinkFlagProjectsMatch(flags, client, repoTarget)
     const linkedItems = referenceInputs
       ? await resolveReferenceInputs(context, referenceInputs)
@@ -244,11 +248,8 @@ export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
     })
     const result = await withWorktreeSelectorRecovery(
       pending,
-      parentSelector
-        ? [
-            `Mio could not find the worktree selector "${worktree}" or the parent selector "${parentSelector}". The server did not identify which selector failed.`,
-            'Check both selectors with mio worktree show --worktree <selector> --json.'
-          ]
+      parentSelector && !parentFields.crossStoreParent
+        ? worktreeSetSelectorNextSteps(worktree, parentSelector, flags)
         : []
     )
     if (!json) {
@@ -290,6 +291,8 @@ export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
         force: flags.get('force') === true,
         deleteBranch: flags.get('delete-branch') === true,
         runHooks: flags.get('run-hooks') === true,
+        // Only this explicit flag may destroy dirty/unpushed submodule work; --force never implies it.
+        discardSubmoduleWork: flags.get('allow-discard-submodule-work') === true,
         // Archive failure waivers protect user data separately from --force's PTY-stop waiver.
         allowFailedArchiveHook: flags.get('allow-failed-archive-hook') === true
       },

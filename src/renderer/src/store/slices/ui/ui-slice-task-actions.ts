@@ -41,6 +41,13 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
     architectureFocus: null,
     setActiveView: (view) => set({ activeView: view }),
     taskPageData: {},
+    taskWorkspaceBoardOpen: false,
+    setTaskWorkspaceBoardOpen: (open) => {
+      if (open && !get().taskWorkspaceBoardOpen) {
+        void get().recordFeatureInteraction('workspace-board')
+      }
+      set({ taskWorkspaceBoardOpen: open })
+    },
     taskResumeState: undefined,
     taskListPosition: null,
     githubTaskDrawerWorkItem: null,
@@ -119,6 +126,7 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
       }
       set((state) => ({
         activeView: 'tasks',
+        taskWorkspaceBoardOpen: false,
         previousViewBeforeTasks:
           state.activeView === 'tasks' ? state.previousViewBeforeTasks : state.activeView,
         taskPageData: data
@@ -225,6 +233,7 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
         return {
           activeView: state.previousViewBeforeTasks,
           taskPageData: {},
+          taskWorkspaceBoardOpen: false,
           githubTaskDrawerWorkItem: null,
           worktreeNavHistoryIndex: nextHistoryIndex
         }

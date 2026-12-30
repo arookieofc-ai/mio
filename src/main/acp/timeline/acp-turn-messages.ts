@@ -23,6 +23,7 @@ export type AcpTextDrop = {
 }
 
 export class AcpTurnMessages {
+  private readonly planSnapshots = new Map<string, number>()
   private readonly turns = new Map<string, MessagePosition>()
   /** Turns an earlier app began: its saved messages hold the first ordinals, so these never reuse them. */
   private readonly carried = new Map<string, string>()
@@ -136,6 +137,14 @@ export class AcpTurnMessages {
     return ended
   }
 
+  planSnapshotKey(turn: string | undefined, running?: string): string {
+    const scope = turn ?? (running !== undefined && running === this.prompt ? running : 'thread')
+    const ordinal = (this.planSnapshots.get(scope) ?? 0) + 1
+    this.planSnapshots.set(scope, ordinal)
+    const carried = turn === undefined ? undefined : this.carried.get(turn)
+    return `acp-plan-snapshot:${JSON.stringify(carried ? [scope, ordinal, carried] : [scope, ordinal])}`
+  }
+
   private position(turn: string, ordinal: number): string {
     const carried = this.carried.get(turn)
     return `turn-message:${JSON.stringify(carried ? [turn, ordinal, carried] : [turn, ordinal])}`
@@ -158,12 +167,14 @@ export class AcpTurnMessages {
 
   dispose(): void {
     this.turns.clear()
+    this.planSnapshots.clear()
     this.carried.clear()
     this.prompt = undefined
   }
 
   end(turn: string): void {
     this.turns.delete(turn)
+    this.planSnapshots.delete(turn)
     this.carried.delete(turn)
     if (this.prompt === turn) {
       this.prompt = undefined

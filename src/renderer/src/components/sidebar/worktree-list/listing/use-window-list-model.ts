@@ -4,7 +4,9 @@ import { useSidebarExternalWorktreeCards } from './use-external-worktree-cards'
 import { useSidebarHostVisibleScope } from './use-host-visible-scope'
 import { useSidebarSectionRows } from './use-section-rows'
 import { useSidebarWorktreeSortOrder } from './use-sort-order'
-import { useOrderHeldWhileEngaged } from './use-order-hold'
+import { useMemo } from 'react'
+import { indexWorktreesByIdentity, overlayWindowSectionRows } from './window-record-overlay'
+import { useOrderHeldWhileEngaged, useProjectRecencyHeldWhileEngaged } from './use-order-hold'
 import { useVisibleSidebarWorktrees } from './use-visible-worktrees'
 import { useSidebarTextSearch } from './use-sidebar-text-search'
 
@@ -50,7 +52,11 @@ export function useWindowSidebarListModel(args: SidebarListModelArgs): SidebarLi
     detectedWorktreesByRepo: selectDetectedWorktreesByRepo(args.catalog),
     filterRepoIds: filterState.filterRepoIds
   })
-  const rowModel = useSidebarSectionRows({
+  const { worktrees: worktreesForRows } = useProjectRecencyHeldWhileEngaged(
+    useMemo(() => ({ worktrees: visibleWorktrees }), [visibleWorktrees]),
+    args.projectOrderBy
+  )
+  const rawRowModel = useSidebarSectionRows({
     catalog: args.catalog,
     groupBy: args.groupBy,
     sortBy: args.sortBy,
@@ -58,7 +64,7 @@ export function useWindowSidebarListModel(args: SidebarListModelArgs): SidebarLi
     pinnedDisplayPolicy: args.pinnedDisplayPolicy,
     defaultHostId,
     allWorktrees: args.allWorktrees,
-    worktrees: visibleWorktrees,
+    worktrees: worktreesForRows,
     repos,
     repoMap,
     worktreeMap: args.worktreeMap,
@@ -78,6 +84,18 @@ export function useWindowSidebarListModel(args: SidebarListModelArgs): SidebarLi
     visibleWorkspaceHostIds: filterState.visibleWorkspaceHostIds,
     workspaceHostScope: filterState.workspaceHostScope
   })
+  const rowModel = useMemo(() => {
+    if (worktreesForRows === visibleWorktrees) {
+      return rawRowModel
+    }
+    return {
+      ...rawRowModel,
+      sectionRows: overlayWindowSectionRows(
+        rawRowModel.sectionRows,
+        indexWorktreesByIdentity(visibleWorktrees)
+      )
+    }
+  }, [rawRowModel, visibleWorktrees, worktreesForRows])
   return {
     visibleWorktrees,
     visibleScope,

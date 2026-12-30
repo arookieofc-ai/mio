@@ -1,8 +1,8 @@
 import { build } from 'esbuild'
-import { mkdirSync, existsSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, existsSync } from 'node:fs'
 import { currentTarget } from '../../config/scripts/miod-distribution/prebuilds/server-build-target.mjs'
 import { stageOpenIdeaServer } from '../../config/scripts/miod-distribution/prebuilds/stage-openidea-server.mjs'
-import { isAbsolute, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import {
   MIOD_CHILD_ENTRY_POINTS,
   MIOD_COMMONJS_MODULE_OPTIONS,
@@ -15,6 +15,7 @@ import {
 import { stageMiodWindowsSecurity } from '../../config/scripts/miod-distribution/server-bundle/miod-windows-security.mjs'
 import { stageMiodWindowsCliLauncher } from '../../config/scripts/miod-distribution/server-bundle/miod-windows-cli-launcher.mjs'
 import { probeWindowsSecurityAddon } from '../../config/scripts/native-build/windows/build-windows-security-addon.mjs'
+import { buildHostProcessQueryMacos } from '../../config/scripts/native-build/macos/build-process-query-macos.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 const output = join(root, '.cache', 'miod-dev')
@@ -36,6 +37,19 @@ if (process.platform === 'win32') {
   // Tauri's Node runtime has no Electron resources directory; stage the same native
   // launcher Electron ships so CLI registration and child-process PATH parity remain intact.
   stageMiodWindowsCliLauncher(root, output, `win32-${process.arch}`)
+}
+
+if (process.platform === 'darwin') {
+  const processQuerySource = buildHostProcessQueryMacos(root)
+  if (!processQuerySource) {
+    throw new Error(
+      'Unable to build the macOS process-query helper for the Tauri development runtime.'
+    )
+  }
+  const processQueryDestination = join(output, 'bin', 'mio-process-query')
+  mkdirSync(dirname(processQueryDestination), { recursive: true })
+  copyFileSync(processQuerySource, processQueryDestination)
+  chmodSync(processQueryDestination, 0o755)
 }
 
 for (const entry of Object.values(MIOD_CHILD_ENTRY_POINTS)) {

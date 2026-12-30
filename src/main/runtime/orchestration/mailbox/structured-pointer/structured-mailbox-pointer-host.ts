@@ -1,3 +1,4 @@
+import { usageLimitAsleep } from '../../../../native-chat/agent-session-wire/recovery/structured-agent-session-usage-limit-disposition'
 import { structuredAgentSessionSendBlock } from '../../../../native-chat/agent-session-wire/operations/structured-agent-session-send-preparation'
 import type {
   ChatMailAdmitFacts,
@@ -101,9 +102,9 @@ async function readFailedTurnHold(
     if (!cut) {
       return {}
     }
-    const state = host.usageLimitContinue.readState(sessionId, cut)
-    if (!state) {
-      return { usageLimit: { state: 'none' } }
+    const state = host.usageLimitContinue.readState(sessionId, cut) ?? { state: 'none' as const }
+    if (state.state === 'failed' && host.deps.usageLimitAutoContinue?.isEnabled() === false) {
+      return { usageLimit: { ...state, state: 'off', off: 'setting' } }
     }
     return state.state === 'off'
       ? { usageLimit: { ...state, off: usageLimitContinueOff(host, sessionId) } }
@@ -123,8 +124,7 @@ function usageLimitContinueOff(
   if (continues?.isEnabled() !== true) {
     return 'setting'
   }
-  const workspaceId = host.deps.store.getRecord(sessionId)?.location.workspaceId
-  return workspaceId !== undefined && continues.isWorkspaceAsleep(workspaceId) ? 'asleep' : 'other'
+  return usageLimitAsleep(continues, host.deps.store.getRecord(sessionId)) ? 'asleep' : 'other'
 }
 
 /** The host that admitted the send answers for it; this lane only acts on that answer. */

@@ -1,4 +1,7 @@
-import { blockedWslDistroForPath } from '../../wsl/filesystem/wsl-unc-access-gate'
+import {
+  blockedWslDistroForPath,
+  wslBlockedDistroError
+} from '../../wsl/filesystem/wsl-unc-access-gate'
 import { wslTranscriptFsDistroNotRunningError } from './wsl-transcript-fs-error'
 
 /**
@@ -15,6 +18,9 @@ export async function admitWslTranscriptPath(path: string): Promise<void> {
   const blocked = await blockedWslDistroForPath(path, null, {
     leaseMs: WSL_TRANSCRIPT_RUNNING_LEASE_MS
   })
+  if (blocked?.state === 'offline') {
+    throw wslBlockedDistroError(blocked)
+  }
   if (blocked) {
     throw wslTranscriptFsDistroNotRunningError(blocked.distro, blocked.state)
   }

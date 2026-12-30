@@ -10,10 +10,7 @@ import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-sc
 import type { LaunchOptionsStageTarget } from '../runtime/agent-session/records/agent-session-record-options'
 import type { MioRuntimeService } from '../runtime/mio-runtime'
 import { botHomeRootOf } from './bot-home-chat-name'
-import {
-  newChatPermissionMode,
-  newChatPermissionModeForSettings
-} from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { configuredChatPermissionMode } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { botEffectiveLaunchOptions } from './bot-start-options'
 import { requireStructuredHost } from './bot-chat-session'
 
@@ -104,9 +101,7 @@ export function syncBotLaunchOptions(
           nonHomeRootSet.add(root)
         }
       }
-      const permissionMode = bot.permissionMode
-        ? newChatPermissionMode(bot.agent, bot.permissionMode)
-        : newChatPermissionModeForSettings(bot.agent, settings)
+      const permissionMode = configuredChatPermissionMode(bot.agent, bot.permissionMode, settings)
       const defaultTarget = {
         agent: bot.agent,
         options,

@@ -33,6 +33,8 @@ export function handleSharedControlFrame(args: {
   sendAuth: (handshake: PairedE2EEClientHandshake) => void
   markReady: () => void
   replaySubscriptions: () => void
+  onReverseText?: (frame: Record<string, unknown>) => void
+  onReverseBinary?: (bytes: Uint8Array<ArrayBufferLike>) => void
 }): void {
   if (args.state === 'awaiting_ready') {
     const handshake = args.handshake
@@ -48,7 +50,9 @@ export function handleSharedControlFrame(args: {
     return
   }
 
-  const parsed = parseSharedControlFrame(args.frame, args.handshake, args.state)
+  const parsed = parseSharedControlFrame(args.frame, args.handshake, args.state, {
+    allowReverseFrames: Boolean(args.onReverseText || args.onReverseBinary)
+  })
   if (parsed.type === 'auth') {
     const error = args.handshake
       ? remoteRuntimeAuthReplyError(args.handshake.classifyAuthReply(parsed.plaintext))
@@ -66,6 +70,16 @@ export function handleSharedControlFrame(args: {
 
   if (parsed.type === 'error') {
     args.handleSocketClosed(parsed.error)
+    return
+  }
+
+  if (parsed.type === 'reverse') {
+    args.onReverseText?.(parsed.frame)
+    return
+  }
+
+  if (parsed.type === 'binary') {
+    args.onReverseBinary?.(parsed.bytes)
     return
   }
 

@@ -12,7 +12,10 @@ import { KIMI_VALUE_OPTIONS } from '../../../shared/source-control/ai/generation
 import type { CommitMessagePlan } from '../../../shared/source-control/ai/generation/commit-message-plan'
 import { isNamingOnlyTextAgent } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import { wslDistroForCommand } from '../../../shared/file-access/wsl-paths'
-import { CODEX_DISABLE_PLUGINS_ARGS } from '../../codex-cli/codex-read-only-app-server-args'
+import {
+  CODEX_DISABLE_PLUGINS_ARGS,
+  REPLY_ONLY_FEATURES_OFF
+} from '../../codex-cli/codex-read-only-app-server-args'
 import { runWslProcess } from '../../wsl/execution/wsl-runner'
 import { guestUncPath, wslGuestShellPaths } from '../../wsl/filesystem/wsl-guest-drive-path'
 import { TEXT_TASK_DIRECTORY } from '../prompts/source-control-prompt-files'
@@ -152,9 +155,18 @@ export function prepareSourceControlReadOnlyPlan(input: {
     if (input.agentId !== 'codex') {
       return plan
     }
+    const exclusions =
+      input.operation === 'editor-inline'
+        ? [
+            ...CODEX_DISABLE_PLUGINS_ARGS,
+            '-c',
+            'web_search="disabled"',
+            ...Object.keys(REPLY_ONLY_FEATURES_OFF).flatMap((key) => ['-c', `${key}=false`])
+          ]
+        : codexExclusions
     const raw = await probe([
       ...(plan.policyProbeArgs ?? []),
-      ...codexExclusions,
+      ...exclusions,
       'mcp',
       'list',
       '--json'
@@ -163,7 +175,7 @@ export function prepareSourceControlReadOnlyPlan(input: {
     const entries = servers.map((server) => `${JSON.stringify(server.name)}={enabled=false}`)
     return {
       ...plan,
-      args: [...plan.args, ...codexExclusions, '-c', `mcp_servers={${entries.join(',')}}`]
+      args: [...plan.args, ...exclusions, '-c', `mcp_servers={${entries.join(',')}}`]
     }
   }
 }

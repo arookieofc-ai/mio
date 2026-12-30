@@ -162,6 +162,8 @@ export class DirectRpcClient implements RpcClient {
 
   getLastConnectedAt = (): number | null => this.connectionState.getLastConnectedAt()
 
+  onInbound = (listener: () => void): (() => void) => this.liveness.onInbound(listener)
+
   getLastInboundAt = (): number | null => this.liveness.getLastInboundAt() || null
 
   onStateChange = (listener: (state: ConnectionState) => void): (() => void) =>

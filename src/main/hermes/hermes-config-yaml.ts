@@ -1,13 +1,15 @@
 import { isRecord } from '../../shared/validation/is-record'
 import { isDeepStrictEqual } from 'node:util'
-import { parse } from 'yaml'
+import { parse, YAMLParseError } from 'yaml'
 
 import { HERMES_CLIENT_ENV_PASSTHROUGH, HERMES_PLUGIN_NAME } from './hermes-managed-plugin-source'
 import { updateHermesPluginDocument } from './hermes-config-document'
 
 export type HermesConfig = Record<string, unknown>
 
-export type ConfigParseResult = { ok: true; config: HermesConfig } | { ok: false; detail: string }
+export type ConfigParseResult =
+  | { ok: true; config: HermesConfig }
+  | { ok: false; detail: string; failureKind: 'parse' | 'read' }
 
 function asStringArray(value: unknown): string[] | null {
   // Hermes reads a key with no value (YAML null) as unset, the same as a missing key.
@@ -30,12 +32,18 @@ export function parseHermesConfig(content: string | null): ConfigParseResult {
       return { ok: true, config: {} }
     }
     if (!isRecord(parsed)) {
-      return { ok: false, detail: 'Hermes config.yaml root must be a mapping' }
+      return { ok: false, failureKind: 'read', detail: 'Hermes config.yaml root must be a mapping' }
     }
     return { ok: true, config: { ...parsed } }
   } catch (error) {
+    // Several documents or too many aliases are valid YAML that Hermes config does not allow.
+    const isSyntax =
+      error instanceof YAMLParseError &&
+      error.code !== 'MULTIPLE_DOCS' &&
+      error.code !== 'RESOURCE_EXHAUSTION'
     return {
       ok: false,
+      failureKind: isSyntax ? 'parse' : 'read',
       detail: error instanceof Error ? error.message : String(error)
     }
   }

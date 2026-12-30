@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { applyEdits, modify, parse as parseJsonc, type ParseError } from 'jsonc-parser'
 import { isPlainObject } from '../agent-hooks/installation/configuration/hooks-json-read'
+import { stripByteOrderMark } from '../../shared/text/byte-order-mark'
 import {
   readCrashNulFilledHookConfigBackupAsync,
   toHookConfigSource
@@ -36,10 +37,10 @@ export type MuseSettingsSource = {
 
 export function parseMuseSettingsText(
   text: string,
-  diagnosticName: string
+  diagnosticName: string,
+  errors: ParseError[] = []
 ): Record<string, unknown> | null {
-  const errors: ParseError[] = []
-  const parsed = parseJsonc(text, errors)
+  const parsed = parseJsonc(stripByteOrderMark(text), errors)
   if (errors.length > 0) {
     console.warn(
       `Could not parse ${diagnosticName}: ${errors.map((e) => `offset ${e.offset} length ${e.length}`).join(', ')}`
@@ -53,7 +54,8 @@ export function parseMuseSettingsText(
 }
 
 export async function readMuseSettingsSource(
-  configPath: string
+  configPath: string,
+  errors?: ParseError[]
 ): Promise<MuseSettingsSource | null> {
   let text: string
   try {
@@ -64,7 +66,7 @@ export async function readMuseSettingsSource(
   return (
     (await readCrashNulFilledHookConfigBackupAsync(configPath, text, (backupText) =>
       parseMuseSettingsText(backupText, 'Muse settings.json.bak')
-    )) ?? toHookConfigSource(text, parseMuseSettingsText(text, 'Muse settings.json'))
+    )) ?? toHookConfigSource(text, parseMuseSettingsText(text, 'Muse settings.json', errors))
   )
 }
 

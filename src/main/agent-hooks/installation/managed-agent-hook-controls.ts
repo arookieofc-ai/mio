@@ -1,46 +1,31 @@
+import { readAgentHookAdmissionPhase } from '../../../shared/agent-hook-listener/configuration/agent-hook-consent'
 import type {
   AgentHookInstallStatus,
   AgentHookTarget
 } from '../../../shared/agent-hook-listener/configuration/agent-hook-types'
-import {
-  getManagedAgentHookTarget,
-  isManagedAgentHookTarget
-} from '../../../shared/agent-hook-listener/configuration/managed-agent-hook-targets'
+import { isManagedAgentHookTarget } from '../../../shared/agent-hook-listener/configuration/managed-agent-hook-targets'
 import { normalizeDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
-import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
-import { isAgentStatusHooksEnabled } from '../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
-import { probeClaudeCliVersion } from '../../claude/cli-capabilities/claude-hook-event-versions'
-import { detectLocalManagedAgentCliPresence } from './local-agent-cli-presence'
 import {
-  MANAGED_AGENT_HOOK_ASYNC_REMOVERS,
-  MANAGED_AGENT_HOOK_INSTALLERS,
-  MANAGED_AGENT_HOOK_REMOVERS,
-  MANAGED_AGENT_HOOK_SCRIPT_REFRESHERS,
-  MANAGED_AGENT_HOOK_STATUS_READERS,
-  type ManagedAgentHookInstaller,
-  type ManagedAgentHookInstallOptions
-} from './managed-agent-hook-registry'
+  isAgentStatusHooksEnabled,
+  isAgentStatusHooksEnabledForAgent
+} from '../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
+import { MANAGED_AGENT_HOOK_STATUS_READERS } from './managed-agent-hook-registry'
+import { errorStatus, managedAgentHookEvents } from './managed-agent-hook-status-report'
 
-type ManagedHookSettings = Partial<
-  Pick<GlobalSettings, 'agentCmdOverrides' | 'agentStatusHooksEnabled' | 'disabledTuiAgents'>
-> | null
-
-type InstallOptions = {
-  /** Set only for an explicit user action, never for startup reconciliation. */
-  userInitiated?: boolean
-  shouldHydrateShellPath?: boolean
-  onInstallError?: (agent: AgentHookTarget, error: unknown) => void
-  shouldContinue?: (agent: AgentHookTarget) => boolean
-  agents?: readonly AgentHookTarget[]
-}
+import { removeHooks, type RemoveOptions } from './managed-agent-hook-removal'
+export { removeManagedAgentHooksAsync } from './managed-agent-hook-removal'
+import {
+  installHooks,
+  refreshScripts,
+  type InstallOptions,
+  type ManagedHookSettings,
+  type RefreshOptions
+} from './managed-agent-hook-install'
 
 type ApplyOptions = InstallOptions & {
+  cleanupOnly?: boolean
   /** Off means skip, never remove: another Mio's panes run on these same user-global entries. */
-  keepSharedEntries?: boolean
-}
-
-type RemoveOptions = {
-  agents?: readonly AgentHookTarget[]
+  keepSharedEntries?: boolean | (() => Promise<boolean>)
 }
 
 export type StartupManagedHookAction = 'install' | 'skip'
@@ -52,181 +37,61 @@ export function resolveStartupManagedHookAction(
   return isAgentStatusHooksEnabled(settings) ? 'install' : 'skip'
 }
 
-function errorStatus(agent: AgentHookTarget, error: unknown): AgentHookInstallStatus {
-  return {
-    agent,
-    state: 'error',
-    configPath: '',
-    managedHooksPresent: false,
-    detail: error instanceof Error ? error.message : String(error)
-  }
+export function shouldContinueManagedHookStartup(
+  isQuitting: boolean,
+  settings: ManagedHookSettings,
+  agent: AgentHookTarget
+): boolean {
+  return !isQuitting && isAgentStatusHooksEnabledForAgent(settings, agent)
 }
 
-function skippedStatus(
-  agent: AgentHookTarget,
-  skipReason: NonNullable<AgentHookInstallStatus['skipReason']>,
-  detail: string
-): AgentHookInstallStatus {
-  return {
-    agent,
-    state: 'skipped',
-    configPath: '',
-    managedHooksPresent: false,
-    detail,
-    skipReason
-  }
-}
+let managedWork = Promise.resolve()
 
-function selectedInstallers(options: InstallOptions): readonly ManagedAgentHookInstaller[] {
-  if (!options.agents) {
-    return MANAGED_AGENT_HOOK_INSTALLERS
+// Queue only the outer command. Cleanup must drain earlier writes even if one failed.
+export function serializeManagedAgentHookWork<T>(
+  settings: ManagedHookSettings,
+  run: () => Promise<T>
+): Promise<T> {
+  if (readAgentHookAdmissionPhase(settings) === null) {
+    return run()
   }
-  const allowed = new Set(options.agents)
-  return MANAGED_AGENT_HOOK_INSTALLERS.filter(([agent]) => allowed.has(agent))
-}
-
-async function runInstaller(
-  entry: ManagedAgentHookInstaller,
-  onInstallError: InstallOptions['onInstallError'],
-  options: ManagedAgentHookInstallOptions
-): Promise<AgentHookInstallStatus> {
-  const [agent, install] = entry
-  try {
-    return await install(options)
-  } catch (error) {
-    console.error(`[agent-hooks] Failed to install ${agent} managed hooks:`, error)
-    try {
-      onInstallError?.(agent, error)
-    } catch (telemetryError) {
-      console.error('[agent-hooks] Failed to record install-failure telemetry:', telemetryError)
-    }
-    return errorStatus(agent, error)
-  }
+  const result = managedWork.then(run)
+  managedWork = Promise.allSettled([result]).then(() => undefined)
+  void managedWork.then(() => managedAgentHookEvents.emit('changed'))
+  return result
 }
 
 // Refresh owned scripts before CLI presence gating; user-wide configs may still invoke them.
-async function refreshExistingManagedScripts(options: InstallOptions): Promise<void> {
-  const allowed = options.agents ? new Set(options.agents) : null
-  for (const [agent, refresh] of MANAGED_AGENT_HOOK_SCRIPT_REFRESHERS) {
-    if (allowed !== null && !allowed.has(agent)) {
-      continue
-    }
-    try {
-      await refresh()
-    } catch (error) {
-      console.error(`[agent-hooks] Failed to refresh ${agent} managed script:`, error)
-    }
-  }
+export function refreshManagedAgentHookScripts(
+  options: RefreshOptions = {},
+  settings: ManagedHookSettings = null
+): Promise<void> {
+  return serializeManagedAgentHookWork(settings, () => refreshScripts(options, settings))
 }
 
-export async function installManagedAgentHooks(
+export function installManagedAgentHooks(
   settings: ManagedHookSettings = null,
   options: InstallOptions = {}
 ): Promise<AgentHookInstallStatus[]> {
-  await refreshExistingManagedScripts(options)
-  const installers = selectedInstallers(options)
-  const disabled = new Set(normalizeDisabledTuiAgents(settings?.disabledTuiAgents))
-  const enabledInstallers = installers.filter(([agent]) => !disabled.has(agent))
-  const targets = enabledInstallers.flatMap(([agent]) => {
-    const target = getManagedAgentHookTarget(agent)
-    return target ? [target] : []
-  })
-  let presenceByAgent
-  try {
-    presenceByAgent = await detectLocalManagedAgentCliPresence(targets, settings, {
-      shouldHydrateShellPath: options.shouldHydrateShellPath
-    })
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error)
-    return installers.map(([agent]) =>
-      disabled.has(agent)
-        ? skippedStatus(agent, 'agent_disabled', 'Agent is disabled in Settings.')
-        : skippedStatus(agent, 'cli_presence_unknown', detail)
-    )
-  }
-
-  const results: AgentHookInstallStatus[] = []
-  const shouldContinue = options.shouldContinue
-  for (const entry of installers) {
-    const [agent] = entry
-    if (disabled.has(agent)) {
-      results.push(skippedStatus(agent, 'agent_disabled', 'Agent is disabled in Settings.'))
-      continue
-    }
-    if (shouldContinue && !shouldContinue(agent)) {
-      results.push(
-        skippedStatus(
-          agent,
-          'hooks_disabled',
-          'Agent status hooks were disabled before install completed.'
-        )
-      )
-      continue
-    }
-    const presence = presenceByAgent[agent]
-    if (presence?.state !== 'found') {
-      results.push(
-        skippedStatus(
-          agent,
-          presence?.state === 'unknown' ? 'cli_presence_unknown' : 'cli_not_found',
-          'CLI not found; managed hook install skipped.'
-        )
-      )
-      continue
-    }
-    const cliVersion =
-      agent === 'claude' && presence.executablePath
-        ? await probeClaudeCliVersion(presence.executablePath)
-        : null
-    results.push(
-      await runInstaller(entry, options.onInstallError, {
-        ...(options.userInitiated !== undefined ? { userInitiated: options.userInitiated } : {}),
-        ...(cliVersion ? { cliVersion } : {}),
-        ...(shouldContinue ? { shouldContinue: () => shouldContinue(agent) } : {})
-      })
-    )
-  }
-  return results
+  return serializeManagedAgentHookWork(settings, () => installHooks(settings, options))
 }
 
-export async function removeManagedAgentHooks(
-  options: RemoveOptions = {}
+export function removeManagedAgentHooks(
+  options: RemoveOptions & { keepSharedEntries?: () => Promise<boolean> } = {}
 ): Promise<AgentHookInstallStatus[]> {
-  const allowed = options.agents ? new Set(options.agents) : null
-  const results: AgentHookInstallStatus[] = []
-  for (const [agent, remove] of MANAGED_AGENT_HOOK_REMOVERS) {
-    if (allowed !== null && !allowed.has(agent)) {
-      continue
-    }
-    try {
-      results.push(await remove())
-    } catch (error) {
-      results.push(errorStatus(agent, error))
-    }
-  }
-  return results
-}
-
-export async function removeManagedAgentHooksAsync(
-  options: RemoveOptions = {}
-): Promise<AgentHookInstallStatus[]> {
-  const allowed = options.agents ? new Set(options.agents) : null
-  return await Promise.all(
-    MANAGED_AGENT_HOOK_ASYNC_REMOVERS.filter(
-      ([agent]) => allowed === null || allowed.has(agent)
-    ).map(async ([agent, remove]) => {
-      try {
-        return await remove()
-      } catch (error) {
-        return errorStatus(agent, error)
-      }
-    })
+  return serializeManagedAgentHookWork(options.launchSettings ?? null, async () =>
+    options.keepSharedEntries && (await options.keepSharedEntries()) ? [] : removeHooks(options)
   )
 }
 
-export async function getManagedAgentHookStatuses(): Promise<AgentHookInstallStatus[]> {
+export async function getManagedAgentHookStatuses(
+  agents?: readonly string[]
+): Promise<AgentHookInstallStatus[]> {
+  const readers = agents
+    ? MANAGED_AGENT_HOOK_STATUS_READERS.filter(([agent]) => agents.includes(agent))
+    : MANAGED_AGENT_HOOK_STATUS_READERS
   return await Promise.all(
-    MANAGED_AGENT_HOOK_STATUS_READERS.map(async ([agent, getStatus]) => {
+    readers.map(async ([agent, getStatus]) => {
       try {
         return await getStatus()
       } catch (error) {
@@ -236,31 +101,41 @@ export async function getManagedAgentHookStatuses(): Promise<AgentHookInstallSta
   )
 }
 
-export async function applyAgentStatusHooksEnabled(
+export function applyAgentStatusHooksEnabled(
   enabled: boolean,
   settings: ManagedHookSettings = null,
   options: ApplyOptions = {}
 ): Promise<AgentHookInstallStatus[]> {
-  if (!enabled) {
-    return options.keepSharedEntries
+  return serializeManagedAgentHookWork(settings, () => applyHooks(enabled, settings, options))
+}
+
+async function applyHooks(
+  enabled: boolean,
+  settings: ManagedHookSettings,
+  options: ApplyOptions
+): Promise<AgentHookInstallStatus[]> {
+  const admission = settings?.agentHookAdmission
+  const waiting = admission?.version === 3 && admission.phase === 'waiting'
+  const automaticOff = admission?.version === 3 && admission.autoOff
+  const guard = options.keepSharedEntries
+  const keepSharedEntries = () => (typeof guard === 'function' ? guard() : guard)
+  const launchSettings = settings ?? undefined
+  if (!enabled && !waiting && !automaticOff) {
+    return (await keepSharedEntries())
       ? await getManagedAgentHookStatuses()
-      : await removeManagedAgentHooks()
+      : await removeHooks({ agents: options.agents, launchSettings })
   }
-  const disabled = normalizeDisabledTuiAgents(settings?.disabledTuiAgents).filter(
-    isManagedAgentHookTarget
-  )
-  const installed = await installManagedAgentHooks(settings, options)
+  const disabled = normalizeDisabledTuiAgents(settings?.disabledTuiAgents)
+    .filter(isManagedAgentHookTarget)
+    .filter((agent) => !options.agents || options.agents.includes(agent))
+  const installed = options.cleanupOnly || waiting ? [] : await installHooks(settings, options)
   const disabledToRemove = options.shouldContinue
     ? disabled.filter((agent) => !options.shouldContinue?.(agent))
     : disabled
-  if (disabledToRemove.length === 0 || options.keepSharedEntries) {
+  if (disabledToRemove.length === 0 || (await keepSharedEntries())) {
     return installed
   }
-  const removed = new Map(
-    (await removeManagedAgentHooks({ agents: disabledToRemove })).map((status) => [
-      status.agent,
-      status
-    ])
-  )
+  const statuses = await removeHooks({ agents: disabledToRemove, launchSettings })
+  const removed = new Map(statuses.map((status) => [status.agent, status]))
   return installed.map((status) => removed.get(status.agent) ?? status)
 }

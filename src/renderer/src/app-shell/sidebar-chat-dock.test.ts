@@ -80,7 +80,7 @@ describe('sidebar chat docking state machine', () => {
     })
   })
 
-  it('toggles chat sidebar via AppRail and moves focus back to center content on collapse or rail switch', () => {
+  it('keeps workspace visibility independent when the chat tool moves or closes and restores center focus', () => {
     const { store, worktreeId } = createRailWorkspaceStore()
     const chat = store.getState().createUnifiedTab(worktreeId, 'agent-session', {
       id: 'chat-1',
@@ -93,11 +93,14 @@ describe('sidebar chat docking state machine', () => {
     expect(selectChatRailPanel(store.getState())).toBe(true)
     expect(store.getState().sidebarOpen).toBe(true)
     expect(store.getState().activeGroupIdByWorktree[worktreeId]).toBe(chat.groupId)
-    expect(isWorkspacesRailItemActive(store.getState())).toBe(false)
+    expect(isWorkspacesRailItemActive(store.getState())).toBe(true)
+    expect(store.getState().rightSidebarOpenBySide).toEqual({ left: false, right: true })
 
-    // Re-clicking Chat collapses the sidebar and shifts focus back to the visible file group.
+    store.getState().setActivityBarSide('agent-tasks', 'left')
+    expect(store.getState().rightSidebarOpenBySide).toEqual({ left: true, right: false })
     activateChatRailItem(store)
-    expect(store.getState().sidebarOpen).toBe(false)
+    expect(store.getState().sidebarOpen).toBe(true)
+    expect(selectChatRailPanel(store.getState())).toBe(false)
     expect(store.getState().activeGroupIdByWorktree[worktreeId]).toBe(file.groupId)
 
     // Clicking Chat again re-opens the docked Chat panel and restores chat focus.
@@ -106,16 +109,15 @@ describe('sidebar chat docking state machine', () => {
     expect(selectChatRailPanel(store.getState())).toBe(true)
     expect(store.getState().activeGroupIdByWorktree[worktreeId]).toBe(chat.groupId)
 
-    // Switching to Workspaces leaves Chat and focuses the center file group.
+    // The workspace list takes the left slot back, leaving right-side tools alone.
+    store.getState().setRightSidebarSideTab('right', 'explorer')
     activateWorkspacesRailItem(store)
     expect(selectChatRailPanel(store.getState())).toBe(false)
-    expect(isWorkspacesRailItemActive(store.getState())).toBe(true)
-    expect(store.getState().sidebarOpen).toBe(true)
-    expect(store.getState().activeGroupIdByWorktree[worktreeId]).toBe(file.groupId)
-
-    // Explicit collapse helper also restores center focus.
+    expect(store.getState().rightSidebarOpenBySide).toEqual({ left: false, right: true })
+    store.getState().setSidebarOpen(false)
     activateChatRailItem(store)
     collapseDockedChatSidebar(store)
+    expect(selectChatRailPanel(store.getState())).toBe(false)
     expect(store.getState().sidebarOpen).toBe(false)
     expect(store.getState().activeGroupIdByWorktree[worktreeId]).toBe(file.groupId)
   })

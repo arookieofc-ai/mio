@@ -1,20 +1,11 @@
+import { generateWorkspaceText } from './generate-workspace-text'
 import type { z } from 'zod'
-import { isTuiAgentEnabled } from '../../../shared/agent-launch/catalog/tui-agent-selection'
 import {
   graphQuestionContext,
   parseGraphAnswer,
   type GraphAnswer
 } from '../../../shared/architecture/knowledge-graph-question'
-import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
-import { wslDistroForCommand } from '../../../shared/file-access/wsl-paths'
 import type { KnowledgeGraphAsk } from '../../../shared/rpc-contract/projects/project-runtime-params'
-import { mergeCommandEnvironment } from '../../../shared/shell/launch/command-environment'
-import { getCommitMessageAgentSpec } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
-import { runGenerationRequest } from '../../text-generation/agent-generation-request'
-import { prepareTextGenerationAccountEnv } from '../../text-generation/execution/commit-message-agent-environment'
-import { spawnSourceControlAgent } from '../../text-generation/execution/source-control-agent-launch'
-import { cancelLocalGeneration } from '../../text-generation/execution/source-control-generation-lanes'
-import { structuredAgentSettingsEnv } from '../agent-session/environment/structured-agent-launch-env'
 import { currentGraphVersion } from './architecture-knowledge-graph'
 import type { GenerationHost } from './understand-anything-generation'
 
@@ -49,9 +40,7 @@ export async function askKnowledgeGraph(
     : controller.signal
   try {
     const { graph, target } = await currentGraphVersion(host, params, signal)
-    const settings = host.requireStore().getSettings()
-    const spec = getCommitMessageAgentSpec(agent)
-    if (target.ssh || !spec || !isTuiAgentEnabled(agent, settings.disabledTuiAgents)) {
+    if (target.ssh) {
       throw new Error('Analysis agent unavailable')
     }
     const { prompt, references } = graphQuestionContext(
@@ -63,52 +52,16 @@ export async function askKnowledgeGraph(
     if (!references.length) {
       return { answer: '', sources: [] }
     }
-    const cwd = target.directory
-    const wslDistro = target.wslDistro ?? wslDistroForCommand(cwd) ?? undefined
-    const account = await waitForPromiseWithSignal(
-      prepareTextGenerationAccountEnv(
-        agent,
-        host.getCommitMessageAgentEnvironmentResolvers(),
-        wslDistro ? { runtime: 'wsl', wslDistro } : { runtime: 'host' }
-      ),
+    const output = await generateWorkspaceText(host, {
+      agent,
+      cwd: target.directory,
+      distro: target.wslDistro,
+      operation: 'architecture',
+      runId,
+      prompt,
       signal
-    )
-    if (!account.ok) {
-      throw new Error('Analysis agent account unavailable')
-    }
-    const env = wslDistro
-      ? account.env
-      : mergeCommandEnvironment(
-          account.env,
-          structuredAgentSettingsEnv(agent, settings),
-          process.platform
-        )
-    const cancel = () => cancelLocalGeneration('architecture', cwd, runId)
-    signal.throwIfAborted()
-    signal.addEventListener('abort', cancel, { once: true })
-    try {
-      const result = await runGenerationRequest({
-        params: {
-          agentId: agent,
-          model: spec.defaultModelId,
-          usesMioDefaultModel: true,
-          agentCommandOverride: settings.agentCmdOverrides?.[agent]
-        },
-        prompt,
-        toolFree: true,
-        target: { kind: 'local', cwd, laneId: runId, env, wslDistro },
-        operation: 'architecture',
-        spawnAgent: spawnSourceControlAgent,
-        shouldExecute: () => !signal.aborted
-      })
-      signal.throwIfAborted()
-      if (!result.success) {
-        throw new Error('Graph question failed')
-      }
-      return parseGraphAnswer(result.rawOutput, references)
-    } finally {
-      signal.removeEventListener('abort', cancel)
-    }
+    })
+    return parseGraphAnswer(output, references)
   } finally {
     questions.delete(runId)
   }

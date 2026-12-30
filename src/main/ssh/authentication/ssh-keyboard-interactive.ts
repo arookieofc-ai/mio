@@ -5,14 +5,55 @@ import type { SshConnectionCallbacks } from '../connection/ssh-connection-callba
 const PASSWORD_PROMPT = /password/i
 // Never auto-answer OTP with cached password: repeated reconnects can exhaust MFA attempts or lock accounts.
 const ONE_TIME_PROMPT = /one.?time|otp/i
-// Bound host-controlled prompt text before showing credential UI.
+const NEW_PASSWORD_PROMPT = /\bnew\s+(\S+\s+)?password/i
+// Login prompts use these words too ("Re-enter password:"), so they only count once a new password was typed.
+const CONFIRM_PASSWORD_PROMPT =
+  /\b(?:retype|re-?enter|repeat|confirm|verify)\b.*password|password\s*(?:\(\s*)?(?:again|confirm)/i
+// Listed words only: an unknown wording asks the user instead of sending the old password to a change prompt.
+const PLAIN_LOGIN_QUESTION =
+  /^(?:(?:please|enter|type|your|current|login|account|unix|\S+'s)\s+)*password(?:\s+for\s+\S+)?\s*:?$/i
+// Bound host-controlled text before password-change matching or showing credential UI.
 const PROMPT_DETAIL_MAX = 4_096
+
+type KeyboardInteractivePromptKind = 'login-password' | 'password-change' | 'other'
+
+function classifyKeyboardInteractivePrompt(
+  prompt: Prompt,
+  state: KeyboardInteractiveSession['state']
+): KeyboardInteractivePromptKind {
+  if (
+    prompt.echo === true ||
+    !PASSWORD_PROMPT.test(prompt.prompt) ||
+    ONE_TIME_PROMPT.test(prompt.prompt)
+  ) {
+    return 'other'
+  }
+  // sshd puts PAM notices above the question; "set a new password at ..." there is not a password change.
+  const text = prompt.prompt.trimEnd()
+  const start = text.lastIndexOf('\n') + 1
+  if (text.length - start > PROMPT_DETAIL_MAX) {
+    return 'other'
+  }
+  const question = text.slice(start).trimStart()
+  const newPasswordTyped = state.enteredNewPassword === true
+  if (newPasswordTyped && CONFIRM_PASSWORD_PROMPT.test(question)) {
+    return 'password-change'
+  }
+  const newPasswordMatch = NEW_PASSWORD_PROMPT.exec(question)
+  const finalSentence = question.split(/[.!?]\s+/).at(-1) ?? question
+  if (!newPasswordMatch) {
+    return PLAIN_LOGIN_QUESTION.test(finalSentence) ? 'login-password' : 'other'
+  }
+  // A change follows the login password, so wording seen after it is never a notice or a host label.
+  if (newPasswordTyped || state.passwordAutoAnswered) {
+    return 'password-change'
+  }
+  return PLAIN_LOGIN_QUESTION.test(finalSentence) ? 'login-password' : 'password-change'
+}
 
 export function isKeyboardInteractivePasswordPrompt(prompt: Prompt): boolean {
   return (
-    prompt.echo !== true &&
-    PASSWORD_PROMPT.test(prompt.prompt) &&
-    !ONE_TIME_PROMPT.test(prompt.prompt)
+    classifyKeyboardInteractivePrompt(prompt, { passwordAutoAnswered: false }) === 'login-password'
   )
 }
 
@@ -39,7 +80,7 @@ export type KeyboardInteractiveSession = {
   markCancelled: () => void
   isCancelled: () => boolean
   // Auto-answer cached password once per attempt; repeated challenge proves refusal and must prompt again.
-  state: { passwordAutoAnswered: boolean }
+  state: { passwordAutoAnswered: boolean; enteredNewPassword?: boolean }
 }
 
 // Null means no usable answers; send none so normal authentication failure handling resumes.
@@ -59,20 +100,26 @@ export async function collectKeyboardInteractiveResponses(
   const responses: string[] = []
   for (const prompt of prompts) {
     onPromptStart?.()
-    const value = isKeyboardInteractivePasswordPrompt(prompt)
-      ? await answerPasswordPrompt(session)
-      : await session.requestCredential(
-          session.targetId,
-          'keyboard-interactive',
-          formatKeyboardInteractivePromptDetail(instructions, prompt.prompt),
-          prompt.echo
-        )
+    const kind = classifyKeyboardInteractivePrompt(prompt, session.state)
+    const value =
+      kind === 'login-password'
+        ? await answerPasswordPrompt(session)
+        : await session.requestCredential(
+            session.targetId,
+            'keyboard-interactive',
+            formatKeyboardInteractivePromptDetail(instructions, prompt.prompt),
+            prompt.echo
+          )
     if (session.isCancelled()) {
       return null
     }
     if (value == null) {
       session.markCancelled()
       return null
+    }
+    if (kind === 'password-change') {
+      session.state.enteredNewPassword = true
+      session.state.passwordAutoAnswered = true
     }
     responses.push(value)
   }

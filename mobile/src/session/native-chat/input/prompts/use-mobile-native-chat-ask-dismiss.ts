@@ -12,6 +12,7 @@ export function useMobileNativeChatAskDismiss(args: {
   observing: boolean
   dismissAsync?: () => void
 }): {
+  askStartedAt: number | null
   askKey: string | null
   showAsk: boolean
   /** The collapsed ask, shown as a strip above the composer. */
@@ -25,6 +26,7 @@ export function useMobileNativeChatAskDismiss(args: {
   )
   const dismiss = useMobileNativeChatPromptDismiss({ ...args, kind: 'ask', card })
   return {
+    askStartedAt: args.startedAt,
     askKey: args.ask?.replyAsMessage
       ? JSON.stringify([args.scopeKey, args.sessionKey, dismiss.content])
       : dismiss.content,

@@ -1,9 +1,9 @@
 <h1 align="center">
-  <a href="https://github.com/arookieofc/mio"><img src="../../resources/build/icon.png" alt="" width="64" valign="middle" /></a> Mio (澪)
+  <a href="https://github.com/arookieofc-ai/mio"><img src="../../resources/build/icon.png" alt="" width="64" valign="middle" /></a> Mio (澪)
 </h1>
 
 <p align="center">
-  <a href="https://github.com/arookieofc/mio"><img src="https://img.shields.io/github/stars/arookieofc/mio?style=flat&amp;label=%E2%98%85&amp;color=08C" alt="GitHub 스타" /></a>
+  <a href="https://github.com/arookieofc-ai/mio"><img src="https://img.shields.io/github/stars/arookieofc-ai/mio?style=flat&amp;label=%E2%98%85&amp;color=08C" alt="GitHub 스타" /></a>
   <img src="https://img.shields.io/badge/license-MIT-08C?style=flat" alt="라이선스: MIT" />
   <a href="https://discord.gg/fzjDKHxv8Q"><img src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white" alt="Mio Discord 참여" /></a>
   <a href="https://x.com/orca_build"><img src="https://img.shields.io/badge/X-000000?logo=x&logoColor=white" alt="X에서 Mio 팔로우" /></a>
@@ -19,7 +19,7 @@
   Codex, Claude Code, OpenCode, Pi를 나란히 실행하세요. — 각 에이전트는 자체 worktree에서 실행되고 한곳에서 추적됩니다.
 </p>
 
-<h3 align="center"><a href="https://github.com/arookieofc/mio/releases"><ins>Mio 다운로드</ins></a></h3>
+<h3 align="center"><a href="https://github.com/arookieofc-ai/mio/releases"><ins>Mio 다운로드</ins></a></h3>
 
 <p align="center">
   <img src="../assets/readme-hero.jpg" alt="병렬 worktree에서 에이전트를 실행 중인 Mio 데스크톱 앱과 한쪽 모서리에 보이는 Mio 모바일 companion 앱" width="960" />
@@ -35,7 +35,7 @@
 
 휴대폰에서 에이전트를 모니터링하고 조종하세요 — 에이전트가 완료되면 알림을 받고 어디서든 후속 지시를 보낼 수 있습니다.
 
-[Mio Releases](https://github.com/arookieofc/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
+[Mio Releases](https://github.com/arookieofc-ai/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
 
 </td>
 <td width="50%">
@@ -163,7 +163,7 @@ diff의 어느 줄에든 코멘트를 남기고 에이전트에게 바로 보내
 - **[풍부한 리포지토리 미리보기](https://orca.dev/docs/editing/markdown)** — Markdown, 이미지, PDF, 리포지토리 문서를 워크스페이스에서 미리 볼 수 있습니다.
 - **[Computer Use](https://orca.dev/docs/cli/computer-use)** — 워크플로에 실제 상호작용이 필요할 때 에이전트가 데스크톱 앱과 화면에 보이는 UI를 직접 조작하게 하세요.
 - **[알림과 읽지 않음 상태](https://orca.dev/docs/notifications)** — 에이전트가 완료되거나 주의가 필요할 때 알림을 받고, 스레드를 읽지 않음으로 표시해 나중에 다시 확인하세요.
-- **그리고 훨씬 더 많은 기능** — 새로운 기능이 매일 출시되므로 이 목록은 늘 한 발 늦습니다. 진짜 기능은 [체인지로그](https://github.com/arookieofc/mio/releases)에서 확인하세요.
+- **그리고 훨씬 더 많은 기능** — 새로운 기능이 매일 출시되므로 이 목록은 늘 한 발 늦습니다. 진짜 기능은 [체인지로그](https://github.com/arookieofc-ai/mio/releases)에서 확인하세요.
 
 ---
 
@@ -214,13 +214,13 @@ diff의 어느 줄에든 코멘트를 남기고 에이전트에게 바로 보내
 
 ### 데스크톱 — macOS, Windows, Linux
 
-- **[Mio 데스크톱 다운로드](https://github.com/arookieofc/mio/releases)**
+- **[Mio 데스크톱 다운로드](https://github.com/arookieofc-ai/mio/releases)**
 
 ### Mio Mobile — iOS, Android
 
 Mio Mobile은 Mio 데스크톱과 원격 호스트에 연결할 수 있습니다. 이 저장소에서 앱을 빌드하거나 Mio Releases에서 공개 빌드를 확인하세요.
 
-[Mio Releases](https://github.com/arookieofc/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
+[Mio Releases](https://github.com/arookieofc-ai/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
 
 ---
 
@@ -232,9 +232,9 @@ Mio Mobile은 Mio 데스크톱과 원격 호스트에 연결할 수 있습니다
 
   <img src="../assets/wechat-qr.jpg" alt="Mio 커뮤니티 WeChat 그룹 QR 코드" width="160" />
 
-- **피드백과 아이디어:** 우리는 빠르게 출시합니다. 필요한 기능이 있나요? [새 기능을 요청](https://github.com/arookieofc/mio/issues)하세요.
+- **피드백과 아이디어:** 우리는 빠르게 출시합니다. 필요한 기능이 있나요? [새 기능을 요청](https://github.com/arookieofc-ai/mio/issues)하세요.
 - **개인정보 보호:** Mio가 수집하는 익명 사용 데이터와 수집 거부 방법은 [개인정보 및 텔레메트리 문서](https://orca.dev/docs/telemetry)를 참고하세요.
-- **응원하기:** 이 리포지토리에 [Star](https://github.com/arookieofc/mio)를 눌러 매일 공개되는 릴리스 소식을 확인해 주세요.
+- **응원하기:** 이 리포지토리에 [Star](https://github.com/arookieofc-ai/mio)를 눌러 매일 공개되는 릴리스 소식을 확인해 주세요.
 
 ---
 
@@ -242,7 +242,7 @@ Mio Mobile은 Mio 데스크톱과 원격 호스트에 연결할 수 있습니다
 
 기여하거나 로컬에서 실행하고 싶으신가요? [CONTRIBUTING.md](../../.github/CONTRIBUTING.md) 가이드를 확인하세요.
 
-<a href="https://github.com/arookieofc/mio/graphs/contributors">Mio 기여자</a>
+<a href="https://github.com/arookieofc-ai/mio/graphs/contributors">Mio 기여자</a>
 
 ## 서명된 빌드
 

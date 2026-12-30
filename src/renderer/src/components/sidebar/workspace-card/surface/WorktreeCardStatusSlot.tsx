@@ -55,6 +55,8 @@ type WorktreeCardStatusSlotProps = {
   branchIdentityLabel?: string
   /** The review status is the last known one (its WSL host is off). */
   reviewStale?: boolean
+  /** The title row owns a louder action signal for the card. */
+  suppressStatus?: boolean
   className?: string
 }
 
@@ -146,6 +148,7 @@ export function WorktreeCardStatusSlot({
   hasBranchIdentity = false,
   branchIdentityLabel,
   reviewStale = false,
+  suppressStatus = false,
   className
 }: WorktreeCardStatusSlotProps): React.JSX.Element | null {
   const t = useTranslate()
@@ -163,6 +166,9 @@ export function WorktreeCardStatusSlot({
   )
   const vmState = vmRuntime ? getEphemeralVmHostState(vmRuntime.status, vmWaking) : null
   const vmFailure = vmRuntime?.failure ?? null
+  if (newCardStyle && suppressStatus) {
+    return null
+  }
   const statusLabel = getWorktreeStatusLabel(status) || status
   // Sleeping remains distinct from quiet done/branch/review states; attention keeps its own glyph.
   const canShowSleepingStatus =

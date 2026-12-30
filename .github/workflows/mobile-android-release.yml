@@ -6,6 +6,7 @@ on:
   push:
     tags:
       - 'android-v*'
+      - '!android-v*github'
   workflow_dispatch:
     inputs:
       release_version:
@@ -21,6 +22,8 @@ on:
 jobs:
   android-build:
     runs-on: ubuntu-latest
+    env:
+      MIO_ANDROID_PLAY_BUILD: 'true'
     permissions:
       contents: read
 
@@ -321,7 +324,7 @@ jobs:
             # the 125000-character API cap; pin the comparison base and truncate.
             previous_tag="$(
               gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq '.[].tagName' \
-                | grep '^android-v' | grep -Fxv "$tag" | sort -V | tail -1 || true
+                | grep -E '^android-v[0-9]+\.[0-9]+\.[0-9]+$' | grep -Fxv "$tag" | sort -V | tail -1 || true
             )"
 
             if [ -n "$previous_tag" ]; then

@@ -1,6 +1,7 @@
 // Brand marks for Mio's own connectors, the MCP apps Add to <bot> lists and well-known tools, on the tile each brand
 // is drawn on (LOGO_TILES.brand; white otherwise). GitHub keeps its monochrome mark: the connector's own icon.
 import React, { useContext, type ComponentType } from 'react'
+import { Feather, Send } from 'lucide-react'
 import airtableLogo from '@/assets/connector-brands/airtable.svg'
 import atlassianLogo from '@/assets/connector-brands/atlassian.svg'
 import clickupLogo from '@/assets/connector-brands/clickup.svg'
@@ -71,7 +72,9 @@ const BRANDS: Readonly<Record<string, BotAppBrand>> = {
   zapier: { logo: zapierLogo },
   granola: { logo: granolaLogo, darkLogo: granolaDarkLogo },
   intercom: { logo: intercomLogo, whiteMark: true },
-  playwright: { logo: playwrightLogo }
+  playwright: { logo: playwrightLogo },
+  lark: { Icon: Feather },
+  telegram: { Icon: Send }
 }
 
 /** Whether `id` (a connector, BOT_MCP_APPS id or known tool) has a brand mark. */

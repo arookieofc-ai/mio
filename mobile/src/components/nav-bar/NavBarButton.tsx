@@ -13,6 +13,8 @@ import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
 export const NAV_BAR_BUTTON_SIZE = 36
+/** The icon grid Home headers align to. */
+export const NAV_BAR_ICON_SIZE = 18
 
 /** Set by a bar on light grey (a sheet's header, a grouped page): bgRaised is that grey, so its buttons take a fill that reads on it. */
 export const NavBarButtonOnSheetContext = createContext(false)
@@ -25,6 +27,7 @@ type NavBarButtonProps = {
   /** The screen or panel this button opens is showing. */
   active?: boolean
   disabled?: boolean
+  busy?: boolean
   /** The icon's colour while not active, e.g. a PR state's. */
   iconColor?: string
   /** A count on the button's corner, e.g. items that need you; nothing at 0. */
@@ -39,6 +42,7 @@ export function NavBarButton({
   onPress,
   active = false,
   disabled = false,
+  busy = false,
   iconColor,
   badge
 }: NavBarButtonProps) {
@@ -60,7 +64,7 @@ export function NavBarButton({
       hitSlop={4}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled, selected: active }}
+      accessibilityState={{ disabled, selected: active, busy }}
     >
       <Icon
         size={18}

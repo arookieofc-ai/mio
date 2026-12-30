@@ -36,6 +36,8 @@ export const BROWSER_EXPECT_URL_RUNTIME_CAPABILITY = 'browser.expect-url.v1' as 
 export const BROWSER_TAB_HISTORY_STATE_RUNTIME_CAPABILITY = 'browser.tab-history-state.v1' as const
 
 // Older hosts have no browser.stop and drop browser.reload's ignoreCache, so streamed panes offer only plain reload.
+export const BROWSER_FLOATING_WORKSPACE_RUNTIME_CAPABILITY =
+  'browser.floating-workspace.v1' as const
 export const BROWSER_STOP_HARD_RELOAD_RUNTIME_CAPABILITY = 'browser.stop-hard-reload.v1' as const
 // Older hosts refuse browser.stop from a phone, so the phone keeps Reload while a page loads.
 export const BROWSER_MOBILE_STOP_RUNTIME_CAPABILITY = 'browser.mobile-stop.v1' as const

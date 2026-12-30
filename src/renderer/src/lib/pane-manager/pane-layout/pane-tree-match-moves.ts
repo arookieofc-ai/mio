@@ -54,5 +54,6 @@ export function movePanesToMatchTree(
   callbacks.applyPaneOpacity()
   callbacks.applyDividerStyles()
   updateMultiPaneState(callbacks)
+  host.options.onHostPaneReorder?.()
   return true
 }

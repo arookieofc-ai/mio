@@ -8,9 +8,11 @@ import {
   findSlotProblems,
   isCompatSlot,
   readManifest,
-  slotNeedsProviderExec
+  slotNeedsProviderExec,
+  slotNeedsProcessQuery
 } from './miod-prebuild-slot-contents.mjs'
 import {
+  MIOD_PROCESS_QUERY_SLOT_FILE,
   MIOD_PROVIDER_EXEC_SLOT_FILE,
   MIOD_WORKTREE_COW_CLONE_SLOT_FILE
 } from '../../../../src/shared/remote-runtime/miod-distribution/miod-artifacts.ts'
@@ -78,6 +80,9 @@ export async function runMiodPrebuildSmoke({ slot, prebuildsDir }) {
       join(prebuildsDir, slot, ...MIOD_WORKTREE_COW_CLONE_SLOT_FILE.split('/'))
     )
   }
+  if (slotNeedsProcessQuery(slot)) {
+    smokeProcessQuery(slot, join(prebuildsDir, slot, ...MIOD_PROCESS_QUERY_SLOT_FILE.split('/')))
+  }
   console.log(
     `[miod-prebuilds] ${slot} loads and spawns under pinned Node ${NODE_RUNTIME_PIN.version}`
   )
@@ -101,6 +106,17 @@ function smokeWorktreeCowClone(slot, helper) {
   if (result.code !== 2) {
     throw new Error(
       `[miod-prebuilds] ${slot} worktree CoW helper did not run (exit ${result.code}${result.timedOut ? ', timed out' : ''})`
+    )
+  }
+}
+
+// `--version` proves the slot's loader started the process-query helper on this host.
+function smokeProcessQuery(slot, helper) {
+  chmodSync(helper, 0o755)
+  const result = runProcessSync({ program: helper, args: ['--version'], timeoutMs: 10_000 })
+  if (result.code !== 0 || result.stdout.trim() !== 'mio-process-query 1') {
+    throw new Error(
+      `[miod-prebuilds] ${slot} process query helper did not run (exit ${result.code}${result.timedOut ? ', timed out' : ''}): ${result.stdout.trim()} ${result.stderr.trim()}`
     )
   }
 }

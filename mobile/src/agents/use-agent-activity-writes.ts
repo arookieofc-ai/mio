@@ -1,5 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
-import { useLatestRef } from '../hooks/use-latest-ref'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as z from 'zod'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
@@ -71,7 +70,7 @@ export async function sendAgentActivity(
 function* activityBatches(rows: readonly AgentListRow[]): Generator<[number, string[]]> {
   const batches = new Map<number, string[]>()
   for (const row of rows) {
-    // A session boundary can postdate the last event, so it is part of the turn guard too.
+    // Match withFallbackActivity even when a session boundary postdates the last event.
     const cutoff = Math.max(row.timeAt, row.entry.agent.stateStartedAt)
     const keys = batches.get(cutoff) ?? []
     keys.push(row.entry.agent.paneKey)
@@ -98,7 +97,10 @@ export function useAgentActivityWrites(
   >({})
   const writes = useRef(new Map<string, Promise<void>>())
   const tokenRef = useRef(0)
-  const clientsRef = useLatestRef(clients)
+  const clientsRef = useRef(clients)
+  useEffect(() => {
+    clientsRef.current = clients
+  }, [clients])
 
   const apply = useCallback(
     async (

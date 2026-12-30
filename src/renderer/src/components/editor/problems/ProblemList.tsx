@@ -1,3 +1,4 @@
+import { MessageSquarePlus } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import {
@@ -21,6 +22,7 @@ export function ProblemList({
   setOffset,
   severity,
   setSeverity,
+  askAgent,
   open
 }: {
   page: { matching: number; items: Entry[] }
@@ -29,6 +31,7 @@ export function ProblemList({
   setOffset: (offset: number) => void
   severity?: WorkspaceProblem['severity']
   setSeverity: (severity?: WorkspaceProblem['severity']) => void
+  askAgent?: (entry: Entry) => void
   open: (entry: Entry) => void
 }) {
   const t = useTranslate()
@@ -66,11 +69,11 @@ export function ProblemList({
       )}
       <ul className="divide-y divide-border">
         {page.items.map((item) => (
-          <li key={JSON.stringify([item.runHandle, item.index])}>
+          <li key={JSON.stringify([item.runHandle, item.index])} className="flex items-center">
             <Button
               variant="ghost"
               size="sm"
-              className="h-auto w-full justify-start whitespace-normal text-left"
+              className="h-auto min-w-0 flex-1 justify-start whitespace-normal text-left"
               disabled={busy}
               onClick={() => open(item)}
             >
@@ -89,6 +92,18 @@ export function ProblemList({
                 )}
               </span>
             </Button>
+            {askAgent && (
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                disabled={busy}
+                title={t('editorAgent.problems', 'Ask agent to fix diagnostics')}
+                aria-label={t('editorAgent.problems', 'Ask agent to fix diagnostics')}
+                onClick={() => askAgent(item)}
+              >
+                <MessageSquarePlus />
+              </Button>
+            )}
           </li>
         ))}
       </ul>

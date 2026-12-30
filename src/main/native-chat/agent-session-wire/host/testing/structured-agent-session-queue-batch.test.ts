@@ -264,6 +264,31 @@ it('restores every source if the target finishes before the provider can enqueue
   )
 })
 
+it('keeps a held Codex card queued until its model can be applied to a new turn', async () => {
+  const finish = await seedQueue([hostTestMessage('follow-up')], () => ({
+    optionsAgent: 'codex',
+    options: { model: 'different-model', effort: 'high' },
+    holdReason: 'provider_switch'
+  }))
+  const id = (await snapshot()).messageIds[0]!
+  expect(await rig!.sendNow(id)).toMatchObject({
+    ok: false,
+    refusal: { code: 'agent_session_operation_invalid' }
+  })
+  expect(await journal().queuedMessages.get(id)).toMatchObject({
+    state: 'waiting',
+    deliveryMode: 'queue'
+  })
+  expect(await rig!.handoff(id)).toBeUndefined()
+  await finish('success')
+  await eventually(async () =>
+    expect(await rig!.handoff(id)).toMatchObject({
+      options: { model: 'different-model', effort: 'high' },
+      handedOverAt: expect.any(Number)
+    })
+  )
+})
+
 it('leaves the original cards and settings when the turn or order changes', async () => {
   const finish = await seedQueue(['one', 'two'].map(hostTestMessage), () => ({
     optionsAgent: 'codex',

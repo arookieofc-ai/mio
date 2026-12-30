@@ -20,6 +20,8 @@ export function runDialogForceDelete(args: {
   ) => Promise<({ ok: true } & RendererRemoveWorktreeResult) | { ok: false; error: string }>
   closeModal: () => void
   onDeleted: ((deleted: WorktreeRemovalTarget[]) => void) | null | undefined
+  /** Granted only when the classified refusal being confirmed is submodule work. */
+  discardSubmoduleWork?: boolean
   confirmedDiscards: ConfirmedUnsavedDiscards
 }): void {
   const { worktreeId, currentWorktrees, removeWorktree, closeModal, onDeleted } = args
@@ -34,6 +36,7 @@ export function runDialogForceDelete(args: {
   // Explicit Force Delete may waive PTY-stop proof, unlike ordinary confirmed deletion.
   const deletePromise = removeWorktree(toWorktreeRemovalTarget(forceTarget), true, {
     allowUnverifiedPtyStop: true,
+    ...(args.discardSubmoduleWork ? { discardSubmoduleWork: true } : {}),
     confirmedDiscards: args.confirmedDiscards
   })
   closeModal()

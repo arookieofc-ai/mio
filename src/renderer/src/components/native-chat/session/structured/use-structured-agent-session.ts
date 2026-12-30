@@ -143,6 +143,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
   const sends = useStructuredAgentSessionSends({
     sessionId,
     target,
+    agent,
     // Never held for an in-doubt rewind: the host recovers it on the next send.
     fence: transportState.fence,
     cursor: state.cursor,
@@ -320,7 +321,6 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     unavailable,
     threadGoal,
     contextUsage: usage,
-    /** Whether this session takes images, by its options report; undefined until it answers. */
     ...sessionSupport
   }
 }

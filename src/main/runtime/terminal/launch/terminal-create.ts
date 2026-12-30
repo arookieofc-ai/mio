@@ -30,6 +30,7 @@ import {
 import { agentLaunchTokenFor, withAgentLaunchToken } from '../../../agent-launch/agent-launch-token'
 import { seedPtyLaunchTitle } from './pty-launch-title'
 import { migratedPaneRestoreHint } from '../recovery/migrated-pane-restore-cwd'
+import { assertWslBridgePathOnline } from '../../../wsl/host-lifecycle/wsl-bridge-offline'
 import { paneSize, resolvePtyFirstSize } from '../../../ipc/pty/delivery/pty-first-size'
 import * as dependenciesOwner1 from '../../../../shared/workspace-layout/stable-pane-id'
 
@@ -58,6 +59,9 @@ export abstract class MioRuntimeWithCreateTerminal extends MioRuntimeWithTermina
         throw new Error('runtime_unavailable')
       }
       const workspace = await this.resolveTerminalCreateLaunchScope(selector, opts, ...evidence)
+      if (!workspace.connectionId) {
+        assertWslBridgePathOnline(workspace.path)
+      }
       const launchOpts = await this.resolveAgentTerminalCreateOptions(workspace, opts)
       const launchTitleAt = { sequence: this.nextTitleObservationSequence(), epochMs: Date.now() }
       let cwd = this.resolveWorkspaceTerminalStartupCwd(workspace, launchOpts.cwd) ?? workspace.path
@@ -181,6 +185,9 @@ export abstract class MioRuntimeWithCreateTerminal extends MioRuntimeWithTermina
       try {
         // A pane moved from another host reopens where it last was, until a spawn commits.
         cwd = (await hint.peekCwd(launchOpts.cwd)) ?? cwd
+        if (!workspace.connectionId) {
+          assertWslBridgePathOnline(cwd)
+        }
         if (launchOpts.signal?.aborted) {
           throw new Error('client_disconnected')
         }

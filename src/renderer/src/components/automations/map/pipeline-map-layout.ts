@@ -4,6 +4,7 @@ export type MapGraph = Pick<PipelineGraph, 'nodes' | 'edges' | 'entry'>
 export const CARD_WIDTH = 216
 export const CARD_HEIGHT = 112
 export const COLUMN_SPACING = CARD_WIDTH + 96
+export const MAP_FIT_OPTIONS = { minZoom: 0.05, maxZoom: 1, padding: 0.15 }
 
 // Ignore DFS back edges when ranking columns so repair routes can return to earlier steps.
 export function pipelineMapLayout(graph: {

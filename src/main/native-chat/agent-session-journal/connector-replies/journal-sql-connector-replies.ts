@@ -2,6 +2,7 @@ import type { ConnectorFailure } from '../../../../shared/connectors/connector-c
 import type {
   JournalConnectorReplyCut,
   JournalConnectorReplyCutRows,
+  JournalConnectorFilledReply,
   JournalConnectorReplyFill,
   JournalConnectorReplyKey,
   JournalConnectorReplyRetryRows,
@@ -18,6 +19,18 @@ export class JournalSqlConnectorReplies {
   constructor(
     private readonly db: Pick<JournalSqlDatabase, 'readers' | 'serialize' | 'readOnly'>
   ) {}
+
+  get readOnly(): boolean {
+    return this.db.readOnly
+  }
+
+  enqueueFilled(row: JournalConnectorFilledReply): Promise<boolean> {
+    return this.maintain({ kind: 'connector-replies-enqueue-filled', row })
+  }
+
+  discardAccount(account: string): Promise<boolean> {
+    return this.maintain({ kind: 'connector-replies-discard-account', account })
+  }
 
   /** Rows not yet accepted: one chat's, or all of them. */
   async read(sessionId?: string): Promise<JournalConnectorReplyRow[]> {

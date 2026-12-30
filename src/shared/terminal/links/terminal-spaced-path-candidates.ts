@@ -1,4 +1,5 @@
 import {
+  LOCAL_PATH_LOCATION,
   ROOTED_PATH_START_PATTERN,
   hasPathSeparator,
   trimTerminalPathBoundaryPunctuation,
@@ -11,7 +12,10 @@ const MAX_SPACED_PATH_WORDS = 10
 const PATH_WORD_CONTINUATION_REGEX = /[^\s()[\]{}'",;<>|`]*/y
 // A parenthesized folder is part of the word only when its closing paren is followed by a separator.
 const SPACED_PATH_WORD_REGEX = / ((?:[^\s()[\]{}'",;<>|`]|\([^()\s]*\)[\\/])+)/y
-const FILENAME_PATTERN = /\.[\p{L}\p{N}][\p{L}\p{N}\p{M}_+-]*(?::\d+)?(?::\d+)?[.,;:!?]*$/u
+const FILENAME_PATTERN = new RegExp(
+  String.raw`\.[\p{L}\p{N}][\p{L}\p{N}\p{M}_+-]*${LOCAL_PATH_LOCATION}[.,;:!?]*$`,
+  'u'
+)
 
 /** Rooted: one reading per following word, up to ten; relative: its first filename. `wordEndIndex` ends the path's own word. */
 export function growSpacedPathRanges(

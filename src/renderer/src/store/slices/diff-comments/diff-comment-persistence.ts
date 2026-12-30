@@ -172,7 +172,7 @@ export function enqueueDiffCommentPersist(
         : mutation.previous) ?? []
     ).map(normalizeDiffComment)
     let sent: DiffComment[] = []
-    let writeAttempted = false
+    let sentBase: DiffComment[] | undefined
     try {
       const scope = parseWorkspaceKey(worktreeId)
       if (scope?.type === 'folder' && mutation.owner.kind === 'folder') {
@@ -200,11 +200,9 @@ export function enqueueDiffCommentPersist(
         requested,
         normalize: normalizeDiffComment
       })
-      writeAttempted = true
-      await writeDiffCommentsToHost(mutation.owner, {
-        diffComments: requested,
-        diffCommentsBase: base instanceof Promise ? await base : base
-      })
+      const diffCommentsBase = base instanceof Promise ? await base : base
+      sentBase = diffCommentsBase
+      await writeDiffCommentsToHost(mutation.owner, { diffComments: requested, diffCommentsBase })
     } catch (err) {
       // Why: converge to what actually landed; rollback's identity guard no-ops when a later mutation owns the array.
       // Why: `has()`, not `get() ?? …` — an absent entry and a legitimately-`undefined` floor are different things.
@@ -216,8 +214,7 @@ export function enqueueDiffCommentPersist(
         state: get(),
         floorKey,
         owner: mutation.owner,
-        writeAttempted,
-        floor,
+        sentBase,
         sent
       })
       throw err

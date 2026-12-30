@@ -13,7 +13,7 @@ import {
 } from '../../drafts/native-chat-draft-views'
 import { subscribeToNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
 
-import { closeHistory } from '@tiptap/pm/history'
+import { closeHistory, isHistoryTransaction } from '@tiptap/pm/history'
 import { Slice } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -94,7 +94,7 @@ function NativePromptEditor({
   const claimSelection = () => {
     selection.claim()
     const position = adopted.current && nativeChatDraftPositions.get(adopted.current)
-    if (position && position.at !== 'start' && position.target === positionTarget) {
+    if (position && position.at !== 'loaded' && position.target === positionTarget) {
       position.pending = false
     }
   }
@@ -178,7 +178,8 @@ function NativePromptEditor({
           scopeKey,
           promptText(current.state.doc),
           withSideChatPillsAsText(current.getJSON()),
-          pastedTextFiles
+          pastedTextFiles,
+          isHistoryTransaction(transaction)
         )
       }
     },
@@ -201,12 +202,12 @@ function NativePromptEditor({
         !editor ||
         !position?.pending ||
         selection.hasApplied(position) ||
-        (position.at !== 'start' && position.target !== positionTarget)
+        (position.at !== 'loaded' && position.target !== positionTarget)
       ) {
         return
       }
       if (selection.isUserOwned()) {
-        if (position.at !== 'start') {
+        if (position.at !== 'loaded') {
           position.pending = false
         } else if (previousRange) {
           editor.commands.setTextSelection({
@@ -226,13 +227,11 @@ function NativePromptEditor({
                   promptTextPosition(editor.state.doc, position.from),
                   promptTextPosition(editor.state.doc, position.to)
                 )
-              : position.at === 'end'
-                ? TextSelection.atEnd(editor.state.doc)
-                : TextSelection.atStart(editor.state.doc)
+              : TextSelection.atEnd(editor.state.doc)
           )
           .setMeta('preventUpdate', true)
       )
-      if (position.at !== 'start') {
+      if (position.at !== 'loaded') {
         position.pending = false
       }
     },
@@ -385,10 +384,13 @@ function NativePromptEditor({
               )
               editor.view.dispatch(closeHistory(editor.state.tr))
             },
-            insertFileReferences: (paths) => {
+            insertFileReferences: (paths, staged) => {
               editor.commands.insertContentAt(
                 editor.state.selection.from,
-                paths.flatMap((path) => [fileReferenceContent(path), { type: 'text', text: ' ' }])
+                paths.flatMap((path) => [
+                  fileReferenceContent(path, staged),
+                  { type: 'text', text: ' ' }
+                ])
               )
             }
           }

@@ -9,6 +9,7 @@ import { foldCode, unfoldCode } from '@codemirror/language'
 import { openSearchPanel, gotoLine } from '@codemirror/search'
 import type { Command, EditorView, KeyBinding } from '@codemirror/view'
 import { translate } from '@/i18n/i18n'
+import { editorAgentCommands } from '../agent/editor-agent-actions'
 import type { EditorCommandEntry } from '@/store/code-intelligence/editor-command-request'
 import type { EditorNavigationSource } from '@/store/code-intelligence/code-intelligence-types'
 import { duplicateLineOrSelection, joinEditorLines, splitEditorLine } from './editor-line-commands'
@@ -39,7 +40,7 @@ export function editorCommandEntries(
   context: CodeNavigationContext,
   navigation: EditorNavigationSource
 ): EditorCommandEntry[] {
-  const entries: EditorCommandEntry[] = []
+  const entries: EditorCommandEntry[] = editorAgentCommands(navigation.viewId)
   const writable = !view.state.readOnly && !context.readOnly
   function add(
     id: string,

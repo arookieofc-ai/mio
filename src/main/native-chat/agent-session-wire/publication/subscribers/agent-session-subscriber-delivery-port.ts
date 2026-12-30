@@ -129,6 +129,7 @@ function frameQueueKey(
     journal.cursor(),
     journal.physicalCursor(),
     journal.queuedMessages.revision(),
+    journal.queuedMessages.releasedMailTurn,
     journal.reopenFloor()
   ])
 }

@@ -13,6 +13,7 @@ export type ChatWorkerUsageLimit = {
 
 /** What a report carries of a limit. `stalledSince`: Mio's promised continue never came; when it stopped. */
 export type UsageLimitFacts = Partial<ChatWorkerUsageLimit> & {
+  mayContinue?: true
   stalledSince?: number
   /** When the first escalation said Mio would continue it. */
   promisedAt?: number

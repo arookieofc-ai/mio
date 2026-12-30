@@ -28,11 +28,13 @@ import type { TerminalRecord as Terminal } from '../terminal/session/inventory/m
 import type { MobileSessionTab } from './tabs/mobile-session-tabs'
 import type { MobileSessionHeaderMenuTarget } from './mobile-header-menu-target'
 import { useMobileSessionTabActionTargets } from './tabs/use-mobile-session-tab-action-targets'
+import { createBotItemsPageSlot } from '../bots/bot-items-page-host'
 import type { MobileSessionFoundationModel } from './use-mobile-session-foundation'
 import type { MobileSessionTextSizeSheetKind } from './MobileSessionTextSizeSheet'
 
 export function useMobileSessionScreenState(scope: MobileSessionFoundationModel) {
   const { worktreeId, initialCreateWarning } = scope
+  const [botItemsPageSlot] = useState(createBotItemsPageSlot)
   const terminalSplitLayout = useTerminalSplitLayout()
   const [terminals, setTerminals] = useState<Terminal[]>([])
   const terminalsRef = useRef<Terminal[]>([])
@@ -214,7 +216,8 @@ export function useMobileSessionScreenState(scope: MobileSessionFoundationModel)
     setToastMessage,
     toastOpacityRef,
     toastHideTimerRef,
-    toastSeqRef
+    toastSeqRef,
+    botItemsPageSlot
   }
 }
 

@@ -24,6 +24,7 @@ export const ANTIGRAVITY_RUNNING_TERMINALS_RUNTIME_CAPABILITY =
   'accounts.antigravity-running-terminals.v1' as const
 export const DATA_ACCOUNT_RUNTIME_CAPABILITY = 'accounts.managed-data-profiles.v1' as const
 // Why separate: hosts with these accounts may still refuse a phone's switch between them.
+export const PHONE_NATIVE_ACCOUNTS_RUNTIME_CAPABILITY = 'accounts.phone-native-cli.v1' as const
 export const PHONE_PROVIDER_ACCOUNT_SWITCH_RUNTIME_CAPABILITY =
   'accounts.phone-provider-switch.v1' as const
 // Why: MiniMax and GLM Coding Plan keys saved on the host its usage poller reads.
@@ -55,6 +56,7 @@ export const ACCOUNT_RUNTIME_CAPABILITIES = [
   ANTIGRAVITY_RUNNING_TERMINALS_RUNTIME_CAPABILITY,
   DATA_ACCOUNT_RUNTIME_CAPABILITY,
   PHONE_PROVIDER_ACCOUNT_SWITCH_RUNTIME_CAPABILITY,
+  PHONE_NATIVE_ACCOUNTS_RUNTIME_CAPABILITY,
   CODEX_RESET_CREDIT_RUNTIME_CAPABILITY,
   USAGE_CREDENTIALS_RUNTIME_CAPABILITY,
   ...HOST_SIGN_IN_CAPABILITIES

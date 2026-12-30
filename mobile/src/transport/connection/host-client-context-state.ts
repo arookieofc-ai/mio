@@ -54,12 +54,6 @@ export function subscribeAllHostListener(
   return () => listeners.delete(listener)
 }
 
-export function listHostClients(
-  entries: ReadonlyMap<string, { client: RpcClient }>
-): { hostId: string; client: RpcClient }[] {
-  return [...entries].map(([hostId, entry]) => ({ hostId, client: entry.client }))
-}
-
 export function primeHostProfiles(cache: Map<string, HostProfile>, hosts: HostProfile[]): void {
   for (const host of hosts) {
     cache.set(host.id, host)
@@ -80,6 +74,7 @@ export function createHostClientSelectors(
   }
   return {
     getKnownState,
+    getExistingClient: (hostId: string): RpcClient | null => entries.get(hostId)?.client ?? null,
     getState: (hostId: string): ConnectionState => getKnownState(hostId) ?? 'disconnected',
     getClientId: (hostId: string): string | null => entries.get(hostId)?.clientId ?? null,
     getReconnectAttempt: (hostId: string): number =>

@@ -45,6 +45,7 @@ export function RuntimePairingUrlGenerator({
     []
   )
   const [selectedAddress, setSelectedAddress] = useState(runtimePairingLinkCache.selectedAddress)
+  const [bidirectional, setBidirectional] = useState(true)
   const [intent, setIntent] = useState<RuntimePairingIntent>(runtimePairingLinkCache.intent)
   const [generatedAddress, setGeneratedAddress] = useState<string | null>(
     runtimePairingLinkCache.generatedAddress
@@ -158,7 +159,8 @@ export function RuntimePairingUrlGenerator({
         address,
         rotate: true,
         // Send declared reach with the address; loopback alone cannot distinguish local-only intent from a tunnel frontend.
-        reach: runtimePairingReachForIntent(intent)
+        reach: runtimePairingReachForIntent(intent),
+        bidirectional: intent !== 'local' && bidirectional
       })
       if (!result.available) {
         clearGeneratedUrls()
@@ -358,6 +360,7 @@ export function RuntimePairingUrlGenerator({
           networkInterfaces={networkInterfaces}
           disconnectedInterface={disconnectedInterface}
           selectedAddress={selectedAddress}
+          bidirectional={bidirectional}
           refreshingNetworkInterfaces={refreshingNetworkInterfaces}
           isGeneratingPairing={isGeneratingPairing}
           webClientUrl={webClientUrl}
@@ -368,6 +371,7 @@ export function RuntimePairingUrlGenerator({
           linkExpiry={linkExpiry}
           onIntentChange={updateIntent}
           onSelectedAddressChange={updateSelectedAddress}
+          onBidirectionalChange={setBidirectional}
           onRefreshNetworkInterfaces={() => void loadNetworkInterfaces({ showToastOnError: true })}
           onGenerate={() => void generateRuntimePairingUrl()}
           onCopy={(target, value) => void copyGeneratedUrl(target, value)}

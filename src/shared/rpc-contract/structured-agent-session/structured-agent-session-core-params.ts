@@ -1,5 +1,8 @@
 import * as z from 'zod'
-import { AgentSessionSelectionSchema } from '../../agent-session/options/protocol/agent-session-execution-options'
+import {
+  AgentSessionAccountSelectionSchema,
+  AgentSessionSelectionSchema
+} from '../../agent-session/options/protocol/agent-session-execution-options'
 import {
   SendBody,
   MAX_OPTION_LABEL,
@@ -99,6 +102,8 @@ export const SendParams = lazyZodSchema(() =>
       /** Preserve composer options until dispatch; requires agent-session.send-options.v1. Operation fingerprint only. */
       options: AgentSessionOptions.optional(),
       selection: AgentSessionSelectionSchema.optional(),
+      // Strict payload: only hosts advertising `agent-session.send-account-selection.v1` accept this.
+      account: AgentSessionAccountSelectionSchema.optional(),
       // Strict payload: only hosts advertising the bound usage-limit send capability accept this.
       usageLimitContinuationOfTurnItemId: Identifier('Invalid source turn item id').optional(),
       body: SendBody
@@ -128,9 +133,19 @@ export const CreateIntentParams = lazyZodSchema(() =>
         .strict()
         .optional(),
       options: AgentSessionOptions.optional(),
-      optionsMode: z.literal('replace-model-selection').optional()
+      optionsMode: z.literal('replace-model-selection').optional(),
+      // Strict payload: only hosts advertising `agent-session.create-account-selection.v1` accept this.
+      account: AgentSessionAccountSelectionSchema.optional()
     })
     .strict()
+    .superRefine((value, ctx) => {
+      if (value.resumeFrom && value.account !== undefined) {
+        ctx.addIssue({ code: 'custom', message: 'A resumed session inherits its source account' })
+      }
+      if (value.forkFrom && value.account !== undefined) {
+        ctx.addIssue({ code: 'custom', message: 'A fork inherits its source account' })
+      }
+    })
 )
 
 export const CreateParams = lazyZodSchema(() => z.union([AttachParams, CreateIntentParams]))

@@ -1,13 +1,10 @@
-// Sign in to Claude or Codex on the paired computer, as bot import's numbered steps: open the page
-// in the phone's browser, then paste its code back (Claude) or enter the shown code there (Codex).
-// The desktop's HostAccountSignInPrompt.
+// The paired computer keeps the login while the phone opens the provider's sign-in page.
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import { ArrowUpRight, CircleAlert, Copy } from 'lucide-react-native'
-import {
-  isHostAccountSignInPage,
-  type HostAccountSignInProvider
-} from '../../../../src/shared/agent-accounts/host-account-sign-in-types'
+import { isHostAccountSignInPage } from '../../../../src/shared/agent-accounts/host-account-sign-in-types'
+import { isNativeCliAccountProvider } from '../../../../src/shared/agent-accounts/managed-account-types'
+import { isNativeCliPrompt } from '../../../../src/shared/agent-accounts/native-cli-sign-in'
 import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'
 import { TextField } from '../../components/composer-input/TextField'
 import { groupFieldStylesSheet } from '../../components/composer-input/composer-input-styles'
@@ -40,19 +37,27 @@ export function MobileHostAccountSignInSheet(props: {
 }) {
   const t = useMobileTranslation()
   const { target, view } = props
-  const shown: HostAccountSignInProvider = target?.provider ?? 'claude'
+  const shown = target?.provider ?? 'claude'
+  const cli =
+    shown === 'copilot' ? 'GitHub Copilot CLI' : shown === 'grok' ? 'Grok Build CLI' : null
   const status = view.kind === 'running' ? view.status : null
   const prompt =
     status?.phase === 'waiting' || status?.phase === 'verifying' ? status.prompt : undefined
   // Only the provider's own sign-in page is ever opened.
-  const url = prompt && isHostAccountSignInPage(shown, prompt.url) ? prompt.url : null
+  const allowed =
+    prompt &&
+    (isNativeCliAccountProvider(shown)
+      ? isNativeCliPrompt(shown, prompt)
+      : isHostAccountSignInPage(shown, prompt.url))
+  const url = allowed ? prompt.url : null
   return (
     <BottomDrawer visible={props.open} onClose={props.onCancel}>
       <SheetHeader
         title={
-          shown === 'claude'
+          cli ??
+          (shown === 'claude'
             ? t('accounts.hostSignIn.titleClaude', 'Sign in to Claude')
-            : t('accounts.hostSignIn.titleCodex', 'Sign in to Codex')
+            : t('accounts.hostSignIn.titleCodex', 'Sign in to Codex'))
         }
         subtitle={t('accounts.hostSignIn.savedOn', 'Saved on {{host}}', { host: props.hostName })}
         leading={{ label: t('common.cancel', 'Cancel'), onPress: props.onCancel }}
@@ -60,7 +65,16 @@ export function MobileHostAccountSignInSheet(props: {
       {view.kind === 'failed' ? (
         <MobileStateView
           icon={CircleAlert}
-          title={view.error}
+          title={
+            !cli
+              ? view.error
+              : view.error === 'identity'
+                ? t('accounts.nativeCli.identity', 'Sign in with the same account to renew it.')
+                : t('accounts.nativeCli.failed', 'Check {{cli}} on {{host}} and try again.', {
+                    cli,
+                    host: props.hostName
+                  })
+          }
           action={
             target
               ? {
@@ -80,7 +94,7 @@ export function MobileHostAccountSignInSheet(props: {
             host: props.hostName
           })}
         />
-      ) : prompt?.needsCode ? (
+      ) : prompt && 'needsCode' in prompt && prompt.needsCode ? (
         <PastedCodeSteps
           key={status.flowId}
           url={url}
@@ -206,7 +220,6 @@ function PastedCodeSteps(props: {
   )
 }
 
-/** Codex: the page takes the shown code, and the computer hears when it's done. */
 function DeviceCodeSteps(props: { url: string; userCode: string | null }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()

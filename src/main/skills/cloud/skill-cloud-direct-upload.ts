@@ -48,6 +48,8 @@ export async function uploadSkillPackageToSignedPolicy(input: {
   signal?: AbortSignal
   onProgress?: (bytesSent: number) => void
   fetcher?: typeof fetch
+  /** Runs once the network is ready, just before the request leaves; throwing stops it. */
+  beforeSend?: () => void
   timeoutMs?: number
 }): Promise<void> {
   const policyUrl = new URL(input.policy.url)
@@ -98,6 +100,7 @@ export async function uploadSkillPackageToSignedPolicy(input: {
     yield ending
   }
   try {
+    input.beforeSend?.()
     const response = await (input.fetcher ?? fetch)(policyUrl, {
       method: 'POST',
       headers: {

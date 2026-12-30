@@ -22,9 +22,11 @@ import {
 } from '../../project-groups/folder-workspace-path-status'
 import {
   blockedWslDistroForPath,
+  wslBlockedDistroError,
   runAsWslUserAct,
   wslDistroForPath
 } from '../../wsl/filesystem/wsl-unc-access-gate'
+import { assertWslBridgePathOnline } from '../../wsl/host-lifecycle/wsl-bridge-offline'
 import { wslDistroHoldMessage } from '../../../shared/remote-runtime/wsl-hosts/wsl-distro-stopped-hold'
 import type { TerminalWorkspaceLaunchScope } from '../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
 import {
@@ -202,15 +204,21 @@ export abstract class MioRuntimeWithTransitionGraphReloadToTerminalState extends
     }
     const connectionId = getRepoSshConnectionId(workspace)
     if (checkPath) {
-      const readStatus = () =>
-        getResolvedFolderWorkspacePathStatus(workspace, getRepoExecutionHostId(workspace))
-      if (options.wslUserAct) {
+      const host = getRepoExecutionHostId(workspace)
+      const readStatus = () => getResolvedFolderWorkspacePathStatus(workspace, host)
+      if (host !== 'local') {
+        assertFolderWorkspacePathUsable(await readStatus())
+      } else if (options.wslUserAct) {
+        assertWslBridgePathOnline(workspace.folderPath)
         assertFolderWorkspacePathUsable(
           await runAsWslUserAct(wslDistroForPath(workspace.folderPath), readStatus)
         )
       } else {
         // Background work holds with Start, before any physical folder check.
         const blocked = await blockedWslDistroForPath(workspace.folderPath)
+        if (blocked?.state === 'offline') {
+          throw wslBlockedDistroError(blocked)
+        }
         if (blocked) {
           throw new Error(wslDistroHoldMessage(blocked.distro, blocked.state))
         }

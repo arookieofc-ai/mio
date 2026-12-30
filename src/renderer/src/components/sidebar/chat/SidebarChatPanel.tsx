@@ -1,31 +1,42 @@
 import { Suspense, useCallback, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ChevronDown, MessageSquare, PanelRightClose, SquareTerminal } from 'lucide-react'
+import {
+  ChevronLeft,
+  EllipsisVertical,
+  Import,
+  Minus,
+  Plus,
+  Settings,
+  SquareTerminal
+} from 'lucide-react'
+import { resolveUnifiedTabLabel } from '../../../../../shared/workspace-layout/tab-groups/tab-title-resolution'
+import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
+import { openAgentSessionHistoryModal } from '@/components/right-sidebar/ai-vault/panel/agent-session-history-modal'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { selectWorkspaceChatDock } from '@/app-shell/sidebar-chat-dock'
-import { collapseDockedChatSidebar } from '@/components/app-rail/app-rail-navigation'
+import {
+  collapseDockedChatSidebar,
+  focusVisibleNonChatGroupIfDockedChatFocused
+} from '@/components/app-rail/app-rail-navigation'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import TabGroupPanel from '@/components/tab-group/TabGroupPanel'
 import { WorkspaceTabDragLayer } from '@/components/tab-group/WorkspaceTabDragLayer'
 import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
 import { launchAgentTabShortcut } from '@/components/terminal/keyboard-shortcuts/agent-tab-shortcut-launch'
-import {
-  readNewAgentTabDefault,
-  resolveTerminalAgentTabShortcut
-} from '@/components/terminal/keyboard-shortcuts/terminal-agent-tab-shortcut'
+import { resolveTerminalAgentTabShortcut } from '@/components/terminal/keyboard-shortcuts/terminal-agent-tab-shortcut'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { getDetectionTargetIdentityForWorktree } from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
 import { useAppStore } from '@/store/index'
-import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 
 const QuickLaunchAgentMenuItems = lazy(() =>
   import('@/components/agent/launch-menu/AgentMenuItems').then((module) => ({
@@ -33,46 +44,167 @@ const QuickLaunchAgentMenuItems = lazy(() =>
   }))
 )
 
-function SidebarChatCollapseButton({ onCollapse }: { onCollapse: () => void }): React.JSX.Element {
-  const t = useTranslate()
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={t('sidebarChat.collapse', 'Collapse chat')}
-          onClick={onCollapse}
-          className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-        >
-          <PanelRightClose className="size-3.5" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom">{t('sidebarChat.collapse', 'Collapse chat')}</TooltipContent>
-    </Tooltip>
-  )
-}
-
-function SidebarChatEmptyState({
+function AgentTasksHeader({
   worktreeId,
-  fallbackGroupId,
-  onCollapse
+  groupId,
+  activeTitle,
+  showTabs,
+  onShowTabsChange,
+  launchDefault,
+  importSession
 }: {
   worktreeId: string
-  fallbackGroupId: string
-  onCollapse: () => void
+  groupId: string
+  activeTitle: string | null
+  showTabs: boolean
+  onShowTabsChange: (show: boolean) => void
+  launchDefault: () => void
+  importSession: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [pickerOpen, setPickerOpen] = useState(false)
   const pickerMounted = useLatchedOpen(pickerOpen)
-  const defaultAgent = useAppStoreWithHostStatuses((state) =>
-    readNewAgentTabDefault(state, worktreeId)
+  const newTask = t('sidebarChat.newTask', 'New Task…')
+  const settings = t('auto.components.tab.bar.QuickLaunchButton.348a04c1ad', 'Agent settings…')
+  const more = t('sidebarChat.more', 'More actions')
+  const collapse = t('sidebarChat.collapse', 'Collapse agents')
+  const back = t('sidebarChat.back', 'Back to tasks')
+
+  function showTasks(): void {
+    const state = useAppStore.getState()
+    focusVisibleNonChatGroupIfDockedChatFocused(state)
+    state.setSidebarChatDetailOpen(false)
+  }
+
+  function openAgentSettings(): void {
+    const state = useAppStore.getState()
+    state.openSettingsTarget({ pane: 'agents', repoId: null })
+    state.openSettingsPage()
+  }
+
+  return (
+    <div className="flex h-(--workspace-tab-row-height) shrink-0 items-center pr-1.5 pl-3 text-foreground">
+      {activeTitle && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className="-ml-1.5"
+          title={back}
+          aria-label={back}
+          onClick={showTasks}
+        >
+          <ChevronLeft className="size-4" />
+        </Button>
+      )}
+      <span className="min-w-0 flex-1 truncate text-[length:var(--workbench-text,13px)] font-medium">
+        {activeTitle ?? t('sidebarChat.agents', 'Agents')}
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        title={newTask}
+        aria-label={newTask}
+        onClick={launchDefault}
+      >
+        <Plus className="size-4" strokeWidth={1.5} />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        title={settings}
+        aria-label={settings}
+        onClick={openAgentSettings}
+      >
+        <Settings className="size-3.5" strokeWidth={1.5} />
+      </Button>
+      <DropdownMenu open={pickerOpen} onOpenChange={setPickerOpen}>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-xs" title={more} aria-label={more}>
+            <EllipsisVertical className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        {pickerMounted && (
+          <DropdownMenuContent align="end" sideOffset={6} className="w-60">
+            {activeTitle && (
+              <DropdownMenuCheckboxItem checked={showTabs} onCheckedChange={onShowTabsChange}>
+                {t('sidebarChat.showTabs', 'Show session tabs')}
+              </DropdownMenuCheckboxItem>
+            )}
+            <DropdownMenuItem onSelect={importSession}>
+              <Import className="size-3.5" />
+              {t('sidebarChat.importSession', 'Import Sessions…')}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() =>
+                void useAppStore
+                  .getState()
+                  .openNewTerminalTabInActiveWorkspace(undefined, { chatPanelDocked: true })
+              }
+            >
+              <SquareTerminal className="size-3.5" />
+              {t('sidebarChat.newTerminal', 'New Terminal')}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <Suspense fallback={null}>
+              <QuickLaunchAgentMenuItems
+                worktreeId={worktreeId}
+                groupId={groupId}
+                dockTerminalInChatPanel
+                onFocusTerminal={focusTerminalTabSurface}
+              />
+            </Suspense>
+          </DropdownMenuContent>
+        )}
+      </DropdownMenu>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        title={collapse}
+        aria-label={collapse}
+        onClick={() => collapseDockedChatSidebar(useAppStore)}
+      >
+        <Minus className="size-4" strokeWidth={1.5} />
+      </Button>
+    </div>
   )
-  const agentLabel = defaultAgent
-    ? (getAgentCatalog().find((entry) => entry.id === defaultAgent)?.label ?? defaultAgent)
+}
+
+export function SidebarChatPanel(): React.JSX.Element | null {
+  const worktreeId = useAppStore((state) => state.activeWorktreeId)
+  return worktreeId ? <AgentTasks key={worktreeId} worktreeId={worktreeId} /> : null
+}
+
+function AgentTasks({ worktreeId }: { worktreeId: string }): React.JSX.Element {
+  const t = useTranslate()
+  const dock = useAppStore(useShallow((state) => selectWorkspaceChatDock(state, worktreeId)))
+  const focusedGroupId = useAppStore((state) => state.activeGroupIdByWorktree[worktreeId])
+  const detailOpen = useAppStore((state) => state.sidebarChatDetailOpen)
+  const [showTabs, setShowTabs] = useState(false)
+  const generatedTitles = useAppStore((state) => state.settings?.tabAutoGenerateTitle === true)
+  const tasks = useAppStore(
+    useShallow((state) =>
+      (state.unifiedTabsByWorktree[worktreeId] ?? []).filter(
+        (tab) => tab.groupId === dock.chatGroupId
+      )
+    )
+  )
+  const chatGroupId = dock.isDocked && detailOpen && tasks.length > 0 ? dock.chatGroupId : null
+  const activeId = useAppStore(
+    (state) =>
+      state.groupsByWorktree[worktreeId]?.find((group) => group.id === chatGroupId)?.activeTabId
+  )
+  const fallbackTitle = t('appRail.chat', 'Chat')
+  const activeTitle = chatGroupId
+    ? resolveUnifiedTabLabel(
+        tasks.find((tab) => tab.id === activeId),
+        generatedTitles,
+        fallbackTitle
+      )
     : null
-  const startLabel = agentLabel
-    ? t('sidebarChat.startNamedChat', 'Start {{agent}} chat', { agent: agentLabel })
-    : t('sidebarChat.startChat', 'New Chat')
 
   const launchDefault = useCallback(() => {
     const resolved = resolveTerminalAgentTabShortcut({
@@ -84,147 +216,124 @@ function SidebarChatEmptyState({
       useAppStore.getState(),
       worktreeId
     )
-    launchAgentTabShortcut(worktreeId, resolved, () => {
-      const latest = useAppStore.getState()
-      return (
-        latest.activeWorktreeId === worktreeId &&
-        getDetectionTargetIdentityForWorktree(latest, worktreeId) === detectionTarget
-      )
-    })
+    launchAgentTabShortcut(
+      worktreeId,
+      resolved,
+      () => {
+        const latest = useAppStore.getState()
+        return (
+          latest.activeWorktreeId === worktreeId &&
+          getDetectionTargetIdentityForWorktree(latest, worktreeId) === detectionTarget
+        )
+      },
+      { chatPanelDocked: true }
+    )
   }, [worktreeId])
 
-  const launchTerminal = useCallback(() => {
-    void useAppStore
-      .getState()
-      .openNewTerminalTabInActiveWorkspace(undefined, { chatPanelDocked: true })
-  }, [])
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col bg-background">
-      <div className="flex h-(--workspace-tab-row-height) shrink-0 items-center justify-between border-b border-border bg-tab-bar px-3">
-        <span className="min-w-0 truncate text-[12px] font-medium text-foreground">
-          {t('appRail.chat', 'Chat')}
-        </span>
-        <SidebarChatCollapseButton onCollapse={onCollapse} />
-      </div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-        <div className="flex size-9 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground">
-          <MessageSquare className="size-4" />
-        </div>
-        <div className="space-y-1">
-          <p className="text-[13px] font-medium text-foreground">
-            {t('sidebarChat.emptyTitle', 'Chat beside your workspace')}
-          </p>
-          <p className="text-[12px] text-muted-foreground">
-            {t(
-              'sidebarChat.emptyDescription',
-              'Start a chat or terminal here while files or links stay open in the center.'
-            )}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-          <div className="flex items-center gap-1">
-            <Button type="button" size="sm" onClick={launchDefault}>
-              {defaultAgent ? <AgentIcon agent={defaultAgent} size={14} /> : null}
-              <span>{startLabel}</span>
-            </Button>
-            <DropdownMenu open={pickerOpen} onOpenChange={setPickerOpen}>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label={t('components.tabGroup.splitPaneLanding.chooseAgent', 'Choose agent')}
-                >
-                  <ChevronDown className="size-3.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              {pickerMounted ? (
-                <DropdownMenuContent align="end" sideOffset={6} className="w-60">
-                  <Suspense fallback={null}>
-                    <QuickLaunchAgentMenuItems
-                      worktreeId={worktreeId}
-                      groupId={fallbackGroupId}
-                      dockTerminalInChatPanel={true}
-                      onFocusTerminal={focusTerminalTabSurface}
-                    />
-                  </Suspense>
-                </DropdownMenuContent>
-              ) : null}
-            </DropdownMenu>
-          </div>
-          <Button type="button" variant="outline" size="sm" onClick={launchTerminal}>
-            <SquareTerminal className="size-3.5" />
-            <span>{t('sidebarChat.newTerminal', 'New Terminal')}</span>
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export function SidebarChatPanel({ isVisible }: { isVisible: boolean }): React.JSX.Element | null {
-  const worktreeId = useAppStore((state) => state.activeWorktreeId)
-  const dock = useAppStore(
-    useShallow((state) => selectWorkspaceChatDock(state, state.activeWorktreeId))
-  )
-  const focusedGroupId = useAppStore((state) =>
-    worktreeId ? state.activeGroupIdByWorktree[worktreeId] : undefined
-  )
-  const handleCollapse = useCallback(() => collapseDockedChatSidebar(useAppStore), [])
-
-  if (!worktreeId || !dock.canShowChatInSidebar) {
-    return null
+  function importSession(): void {
+    const state = useAppStore.getState()
+    const groups = state.groupsByWorktree[worktreeId]
+    const group = groups?.find((item) => item.id === (dock.chatGroupId ?? focusedGroupId))
+    openAgentSessionHistoryModal({
+      workspace: { worktreeId, executionHostId: state.activeWorkspaceExecutionHostId ?? undefined },
+      chatTabId: group?.activeTabId ?? '',
+      initialQuery: '',
+      alongside: true
+    })
   }
 
-  if (!dock.chatGroupId) {
-    return (
-      <div
-        data-sidebar-chat-panel=""
-        className="flex min-h-0 flex-1 flex-col overflow-hidden"
-        hidden={!isVisible}
-      >
-        <SidebarChatEmptyState
-          worktreeId={worktreeId}
-          fallbackGroupId={dock.firstNonChatGroupId ?? ''}
-          onCollapse={handleCollapse}
-        />
-      </div>
-    )
+  function selectTask(tabId: string): void {
+    const state = useAppStore.getState()
+    state.activateTab(tabId, { worktreeId })
+    state.setSidebarChatDetailOpen(dock.isDocked)
   }
 
-  const chatGroupId = dock.chatGroupId
   return (
     <div
       data-sidebar-chat-panel=""
-      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
-      hidden={!isVisible}
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-sidebar"
     >
-      <WorkspaceTabDragLayer worktreeId={worktreeId} enabled={isVisible}>
-        {({ isTabDragActive, hoveredTabInsertion, setDragRootNode }) => (
-          <div ref={setDragRootNode} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <TabGroupPanel
-              groupId={chatGroupId}
-              worktreeId={worktreeId}
-              isVisible={isVisible}
-              isFocused={isVisible && focusedGroupId === chatGroupId}
-              hasSplitGroups={false}
-              sidebarDocked={true}
-              sidebarDockedAction={<SidebarChatCollapseButton onCollapse={handleCollapse} />}
-              touchesRightEdge={true}
-              touchesLeftEdge={true}
-              suppressLeftBorder={true}
-              suppressRightBorder={true}
-              reserveClosedExplorerToggleSpace={false}
-              reserveCollapsedSidebarHeaderSpace={false}
-              isTabDragActive={isTabDragActive}
-              hoveredTabInsertion={
-                hoveredTabInsertion?.groupId === chatGroupId ? hoveredTabInsertion : null
-              }
-            />
-          </div>
-        )}
-      </WorkspaceTabDragLayer>
+      <AgentTasksHeader
+        worktreeId={worktreeId}
+        groupId={dock.chatGroupId ?? dock.firstNonChatGroupId ?? ''}
+        activeTitle={activeTitle}
+        showTabs={showTabs}
+        onShowTabsChange={setShowTabs}
+        launchDefault={launchDefault}
+        importSession={importSession}
+      />
+      {chatGroupId ? (
+        <WorkspaceTabDragLayer worktreeId={worktreeId} enabled>
+          {({ isTabDragActive, hoveredTabInsertion, setDragRootNode }) => (
+            <div ref={setDragRootNode} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <TabGroupPanel
+                groupId={chatGroupId}
+                worktreeId={worktreeId}
+                isVisible
+                isFocused={focusedGroupId === chatGroupId}
+                hasSplitGroups={false}
+                sidebarDocked
+                tabStrip={showTabs ? 'attached' : 'external'}
+                touchesRightEdge={true}
+                touchesLeftEdge={true}
+                suppressLeftBorder={true}
+                suppressRightBorder={true}
+                reserveClosedExplorerToggleSpace={false}
+                reserveCollapsedSidebarHeaderSpace={false}
+                isTabDragActive={isTabDragActive}
+                hoveredTabInsertion={
+                  hoveredTabInsertion?.groupId === chatGroupId ? hoveredTabInsertion : null
+                }
+              />
+            </div>
+          )}
+        </WorkspaceTabDragLayer>
+      ) : tasks.length > 0 ? (
+        <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto px-1.5">
+          {tasks.map((tab) => {
+            const label = resolveUnifiedTabLabel(tab, generatedTitles, fallbackTitle)
+            return (
+              <Button
+                key={tab.id}
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="flex w-full justify-start"
+                onClick={() => selectTask(tab.id)}
+              >
+                {isTuiAgent(tab.agentSessionAgent) ? (
+                  <AgentIcon agent={tab.agentSessionAgent} />
+                ) : (
+                  <SquareTerminal className="size-3.5" />
+                )}
+                <span className="truncate">{label}</span>
+              </Button>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="flex flex-1 flex-col items-center justify-center text-[length:var(--workbench-text,13px)] leading-[22px]">
+          <span className="text-muted-foreground">
+            {t('sidebarChat.emptyTitle', 'No agent tasks yet')}
+          </span>
+          <Button
+            type="button"
+            variant="theme-accent-link"
+            size="inlineInherit"
+            onClick={launchDefault}
+          >
+            {t('sidebarChat.newTask', 'New Task…')}
+          </Button>
+          <Button
+            type="button"
+            variant="theme-accent-link"
+            size="inlineInherit"
+            onClick={importSession}
+          >
+            {t('sidebarChat.importSession', 'Import Sessions…')}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

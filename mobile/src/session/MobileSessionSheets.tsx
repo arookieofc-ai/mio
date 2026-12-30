@@ -16,7 +16,7 @@ import type { MobileSessionController } from './use-mobile-session-controller'
 import { MobileAgentSessionTabActionSheet } from './tabs/MobileAgentSessionTabActionSheet'
 import { MobileTerminalTabActionSheet } from './tabs/MobileTerminalTabActionSheet'
 import { mobileSessionTabMenuHeader } from './tabs/MobileSessionTabMark'
-import { MobileSessionBotSheet } from './MobileSessionBotSheet'
+import { MobileSessionBotItemsHost } from './MobileSessionBotItemsHost'
 import { MobileSessionLeaveDraftsSheet } from './MobileSessionLeaveDraftsSheet'
 import { MobileNewTabSheet } from './tabs/MobileNewTabSheet'
 import { MobileNewHomeChatConfirm } from './MobileNewHomeChatConfirm'
@@ -123,7 +123,7 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
   )
   return (
     <>
-      <MobileSessionBotSheet controller={controller} />
+      <MobileSessionBotItemsHost controller={controller} />
       <MobileSessionTerminalLayoutSheet
         controller={controller}
         visible={showTerminalLayout}

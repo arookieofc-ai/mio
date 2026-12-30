@@ -32,6 +32,8 @@ import type { StructuredAgentSessionAttachContext } from './structured-agent-ses
 
 import { reserveRequestFor, type AgentSessionAttachParams } from './structured-agent-session-attach'
 
+import { refuseUnsupportedNamedAccountCreate } from '../../../runtime/agent-session/launch/structured-agent-named-account-create'
+
 import { openStructuredAgentSessionConversationJournal } from '../host/structured-agent-session-conversation-open'
 
 import {
@@ -45,7 +47,7 @@ import {
 } from './structured-agent-session-launch-env'
 
 import {
-  adapterSupportsCreateIfDeclared,
+  attachFlowHostSupports,
   hostCanStartRecord
 } from '../providers/structured-agent-session-provider-support'
 
@@ -78,12 +80,17 @@ export async function foundConversation(
       )
     }
   }
-  if (
-    prior
-      ? !hostCanStartRecord(deps, prior)
-      : !deps.agents.definition(params.agent) ||
-        !adapterSupportsCreateIfDeclared(deps.adapter, params.location, params.agent)
-  ) {
+  // A named account is host-local Claude/Codex only; anything else cannot honor it, so the create refuses.
+  refuseUnsupportedNamedAccountCreate(
+    {
+      agent: params.agent,
+      account: params.account,
+      resumeFrom: params.adopt ?? params.providerHandle,
+      forkFrom: params.fork
+    },
+    params.location.wslDistro
+  )
+  if (!attachFlowHostSupports(deps, params, prior)) {
     return {
       ok: false,
       refusal: refuse(

@@ -9,12 +9,14 @@ export function UsageOverviewProvidersSection({
   overview,
   allProvidersKnown,
   fullScanProviderDetails,
+  fullScanCost,
   knownProviders,
   onEnableProvider
 }: {
   overview: UsageOverviewModel
   allProvidersKnown: boolean
   fullScanProviderDetails: boolean
+  fullScanCost: boolean
   knownProviders: Record<UsageProviderId, unknown>
   onEnableProvider: (providerId: UsageProviderId) => void
 }): React.JSX.Element {
@@ -38,7 +40,10 @@ export function UsageOverviewProvidersSection({
               : '—'}
           </p>
         </div>
-        <Badge variant="outline">
+        <Badge
+          variant="outline"
+          title={t('components.stats.usageMultiMetric.sessions', 'Active sessions')}
+        >
           <Activity className="size-3" />
           <span className="tabular-nums">
             {t('auto.components.stats.UsageOverviewPane.sessionCount', '{{formatted}} sessions', {
@@ -51,10 +56,15 @@ export function UsageOverviewProvidersSection({
       </div>
       {fullScanProviderDetails ? (
         <p className="text-xs text-muted-foreground">
-          {t(
-            'stats.usageDates.fullScanProviderDetails',
-            'Session and activity counts, top models and projects, and estimated costs cover the full scan.'
-          )}
+          {fullScanCost
+            ? t(
+                'stats.usageDates.fullScanProviderDetails',
+                'Session and activity counts, top models and projects, and estimated costs cover the full scan.'
+              )
+            : t(
+                'stats.usageDates.fullScanRankings',
+                'Session counts, model breakdowns and top projects cover the full scan.'
+              )}
         </p>
       ) : null}
       <div className="grid gap-3 xl:grid-cols-2">

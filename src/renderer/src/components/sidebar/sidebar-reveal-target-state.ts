@@ -22,6 +22,7 @@ import { readBotGroups, subscribeToBotGroupChanges } from '@/lib/bot-group-catal
 import { withKeptBotHomes } from '@/lib/bot-host-kept-homes'
 import { isBotHostDown } from '@/lib/bot-host-views'
 import { getHostKeyedBotSidebarEntries } from '@/components/bots/bot-sidebar-entry-keys'
+import { selectBotsListed, selectProjectsListed } from './sidebar-section-visibility'
 import { resolveSidebarWorktree } from '@/components/sidebar/worktree-list/navigation/folder-reveal'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
@@ -120,8 +121,9 @@ function ownerInputs(
   groups: readonly BotGroup[]
 ): SidebarWorkspaceOwnerInputs {
   const entries = ownerEntries(bots, groups, selectFolderWorkspaces(state) ?? [], readBotHostIds())
-  const botsEnabled = state.settings?.botsEnabled !== false
-  const hideBotCreatedWorkspaces = state.hideBotCreatedWorkspaces !== false
+  const botsEnabled = selectBotsListed(state)
+  const hideBotCreatedWorkspaces =
+    state.hideBotCreatedWorkspaces !== false || !selectProjectsListed(state)
   const hidePausedBots = state.botSidebarView?.hidePausedBots === true
   const owners: SidebarRevealOwner[] = entries.map((entry) => ({
     kind: entry.kind,
@@ -163,7 +165,7 @@ function targetFrom(
     state.activeWorkspaceKey,
     state.activeWorktreeId
   )
-  return resolveSidebarRevealTarget({
+  const target = resolveSidebarRevealTarget({
     ...ownerInputs(state, statuses, bots, groups),
     activeView: state.activeView,
     activeWorkspaceId,
@@ -171,6 +173,9 @@ function targetFrom(
     frontTab: selectFrontTab(state),
     activeIsArchived: activeWorkspaceId ? activeIsArchived(state, activeWorkspaceId) : false
   })
+  return target.section === 'projects' && !selectProjectsListed(state)
+    ? { section: 'none', reason: 'projects-hidden' }
+    : target
 }
 
 /** What "Reveal current" points at right now, for a click or a command. */

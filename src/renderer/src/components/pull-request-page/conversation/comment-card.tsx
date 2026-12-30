@@ -1,3 +1,4 @@
+import { gitHubEmojiMarkdown } from '@/components/github/github-emoji-shortcodes'
 import { githubCommentImageUploadAddress } from '@/components/github/github-comment-image-upload-address'
 import React from 'react'
 import { ExternalLink, MessageSquarePlus } from 'lucide-react'
@@ -228,6 +229,7 @@ export function ConversationCommentCard({
             source={segment.text}
             render={(markdown) => (
               <CommentMarkdown
+                extension={gitHubEmojiMarkdown}
                 content={markdown}
                 bodyImageUrls={comment.bodyImageUrls}
                 variant="document"

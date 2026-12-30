@@ -33,6 +33,8 @@ export function handleRuntimeControlFrame(args: {
   markReady: () => void
   replaySubscriptions: () => void
   publishDiagnostics: () => void
+  onReverseText?: (frame: Record<string, unknown>) => void
+  onReverseBinary?: (bytes: Uint8Array<ArrayBufferLike>) => void
 }): void {
   if (!args.isCurrent(args.socketGeneration)) {
     return
@@ -66,6 +68,8 @@ export function handleRuntimeControlFrame(args: {
         fail: (error) => args.handleSocketClosed(toRemoteRuntimeClientError(error))
       }),
     markReady: args.markReady,
-    replaySubscriptions: args.replaySubscriptions
+    replaySubscriptions: args.replaySubscriptions,
+    onReverseText: args.onReverseText,
+    onReverseBinary: args.onReverseBinary
   })
 }

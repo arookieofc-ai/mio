@@ -87,15 +87,14 @@ export function SidebarBotsSection({
     () => getHostKeyedBotSidebarEntries(bots, groups, folderWorkspaces),
     [bots, groups, folderWorkspaces]
   )
-  const entries = useBotSidebarArrangement(savedEntries)
+  const { entries, manualOrder, showOrder } = useBotSidebarArrangement(savedEntries)
   const listRef = useRef<HTMLDivElement>(null)
   // Search shows the list in place and nothing drags while it is open. Its toggle lives only in the
   // unfolded header, so a search always starts unfolded.
   const search = useBotSidebarSearch({ listRef, savedEntries, onOpenBot, standalone })
   const searchOpen = search.open
-  const manualOrder = useAppStore((s) => s.botSidebarView.sortBy === 'manual')
-  // Only the saved order can be dragged, as for workspaces.
-  const draggable = manualOrder && !searchOpen
+  // Any sort can be dragged: a positional drop outside Manual switches the sort to Manual.
+  const draggable = !searchOpen
   const {
     layout: folderLayout,
     grouped,
@@ -104,7 +103,7 @@ export function SidebarBotsSection({
     selection,
     folderAction,
     setFolderAction,
-    clearKeysSelection,
+    clearSelection,
     revealFolder,
     menu: folderMenu,
     drag: folderDrag
@@ -144,7 +143,15 @@ export function SidebarBotsSection({
   )
   const reviewFolder = useReviewFolder(onOpenBot)
   // Bots reorder through the project-group header drag: one root bucket, each bot's order saved on its host.
-  const drag = useBotSidebarReorder(entries, listRef, draggable, folderDrag, rowIds)
+  const drag = useBotSidebarReorder(
+    entries,
+    listRef,
+    draggable,
+    manualOrder,
+    showOrder,
+    folderDrag,
+    rowIds
+  )
   const listShown = !collapsed && rowEntries.length > 0
   const reveal = useBotsSidebarReveal(
     listRef,
@@ -180,6 +187,7 @@ export function SidebarBotsSection({
       >
         {/* Each folded face is a button of its own above the shared fold button. */}
         <SidebarSectionHeader
+          customizeSection={standalone ? undefined : 'bots'}
           title={t('bots.section.title', 'Bots')}
           sectionId="bots"
           reorderable={reorderable}
@@ -376,7 +384,7 @@ export function SidebarBotsSection({
             onClose={() => setFolderAction(null)}
             onSaved={(id) => {
               if (folderAction.kind === 'new') {
-                clearKeysSelection(folderAction.keys)
+                clearSelection()
               }
               revealFolder(id)
               setFolderAction(null)

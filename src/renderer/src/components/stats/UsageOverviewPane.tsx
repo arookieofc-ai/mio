@@ -1,11 +1,12 @@
 import { usageFailureMessage } from './usage-failure-message'
 import { useUsageObservation } from '../../store/slices/usage/use-usage-observation'
-import { useMemo, useState } from 'react'
-import { CalendarDays, Coins, DatabaseZap, RefreshCw, Sparkles } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
 import { useAppStore } from '../../store'
 import { Button } from '../ui/button'
+import { SegmentedControl } from '../ui/segmented-control'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
-import { StatCard } from './StatCard'
+import { UsageOverviewMetrics } from './UsageOverviewMetrics'
 import { UsageDateRangePicker } from './UsageDateRangePicker'
 import {
   ALL_USAGE_DATES,
@@ -13,23 +14,15 @@ import {
   clampUsageDateRange,
   getUsageDateBounds
 } from './usage-date-range-model'
-import { buildUsageOverview, formatUsageCost, formatUsageTokens } from './usage-overview-model'
+import { buildUsageOverview } from './usage-overview-model'
 import { DailyIntensityGrid, TokenMixBar } from './usage-overview-sections'
 import { UsageChangeSummarySection } from './UsageChangeSummarySection'
 import { UsageOverviewProvidersSection } from './UsageOverviewProvidersSection'
 import { UsageTokenBudgetSection } from './UsageTokenBudgetSection'
 import { UsageTokenFlowCard } from './UsageTokenFlowCard'
 import { UsageMultiMetricCompareCard } from './UsageMultiMetricCompareCard'
-import { buildUsageMultiMetricDays } from './usage-multi-metric-days'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { formatUpdatedAt } from './usage-formatters'
-
-function formatPercent(value: number | null): string {
-  if (value === null) {
-    return 'n/a'
-  }
-  return `${Math.round(value * 100)}%`
-}
 
 export function UsageOverviewPane(): React.JSX.Element {
   const t = useTranslate()
@@ -68,10 +61,11 @@ export function UsageOverviewPane(): React.JSX.Element {
   const enableMuseUsage = useAppStore((state) => state.enableMuseUsage)
   const recordFeatureInteraction = useAppStore((state) => state.recordFeatureInteraction)
 
-  useUsageObservation(observeClaudeUsage)
-  useUsageObservation(observeCodexUsage)
-  useUsageObservation(observeOpenCodeUsage)
-  useUsageObservation(observeMuseUsage)
+  const [scope, setScope] = useState<'mio' | 'all'>('mio')
+  useUsageObservation(observeClaudeUsage, scope)
+  useUsageObservation(observeCodexUsage, scope)
+  useUsageObservation(observeOpenCodeUsage, scope)
+  useUsageObservation(observeMuseUsage, scope)
 
   const input = useMemo(
     () => ({
@@ -122,7 +116,13 @@ export function UsageOverviewPane(): React.JSX.Element {
   const fullOverview = useMemo(() => buildUsageOverview(input, t), [input, t])
   // StatsHostScope keys the pane's parent to the selected host.
   const [rangeChoice, setRangeChoice] = useState(ALL_USAGE_DATES)
-  const [today] = useState(() => new Date())
+  const [today, setToday] = useState(() => new Date())
+  useEffect(() => {
+    const next = new Date(today)
+    next.setHours(24, 0, 0, 0)
+    const timer = window.setTimeout(() => setToday(new Date()), next.getTime() - Date.now() + 100)
+    return () => window.clearTimeout(timer)
+  }, [today])
   const bounds = getUsageDateBounds(fullOverview.daily, today)
   const range = clampUsageDateRange(rangeChoice, bounds)
   const { startDay, endDay } = range
@@ -130,10 +130,6 @@ export function UsageOverviewPane(): React.JSX.Element {
     () => buildUsageWindow(fullOverview, input, { startDay, endDay }, today),
     [fullOverview, input, startDay, endDay, today]
   )
-  const multiMetricDays = useMemo(
-    () => buildUsageMultiMetricDays(input, { startDay, endDay }),
-    [input, startDay, endDay]
-  ).days
   const budgetDays = useMemo(
     () => overview.daily.map((entry) => ({ day: entry.day, tokens: entry.totalTokens })),
     [overview.daily]
@@ -184,7 +180,7 @@ export function UsageOverviewPane(): React.JSX.Element {
   return (
     <div className="space-y-4" data-testid="usage-overview-pane">
       <section className="@container">
-        <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-start @2xl:justify-between">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-foreground">
               {t('auto.components.stats.UsageOverviewPane.c760c481c5', 'Usage Overview')}
@@ -192,10 +188,10 @@ export function UsageOverviewPane(): React.JSX.Element {
             <p className="mt-1 text-xs tabular-nums text-muted-foreground">
               {formatUpdatedAt(overview.lastUpdatedAt, t, intlLocale)}
               {overview.hasPartialCost
-                ? t(
+                ? ` ${t(
                     'auto.components.stats.UsageOverviewPane.55c910f4f1',
                     '- some model prices are unavailable'
-                  )
+                  )}`
                 : ''}
             </p>
             {[...failureGroups].map(([message, names]) => (
@@ -206,11 +202,22 @@ export function UsageOverviewPane(): React.JSX.Element {
           </div>
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             {overview.hasAnyEnabledProvider ? (
-              <UsageDateRangePicker
-                range={range}
-                bounds={bounds}
-                today={today}
-                onChange={setRangeChoice}
+              <SegmentedControl
+                size="xs"
+                value={scope}
+                options={[
+                  {
+                    value: 'mio',
+                    label: t('stats.usageDates.mioOnly', 'Mio only'),
+                    title: t(
+                      'auto.components.stats.CodexUsagePane.201766b754',
+                      'Mio worktrees only'
+                    )
+                  },
+                  { value: 'all', label: t('stats.usageDates.allOnHost', 'All on host') }
+                ]}
+                onValueChange={setScope}
+                ariaLabel={t('auto.components.stats.CodexUsagePane.6d68e8399a', 'Scope')}
               />
             ) : null}
             <Tooltip>
@@ -300,44 +307,43 @@ export function UsageOverviewPane(): React.JSX.Element {
           </div>
         ) : overview.hasAnyEnabledProvider ? (
           <>
-            <div className="mt-4 grid gap-3 @md:grid-cols-2 @4xl:grid-cols-4">
-              <StatCard
-                label={t('auto.components.stats.UsageOverviewPane.3887b94ce5', 'Total tokens')}
-                value={formatUsageTokens(overview.totalTokens, intlLocale)}
-                icon={<Sparkles className="size-4" />}
-              />
-              <StatCard
-                label={
-                  windowNote?.fullScanCost
-                    ? t('stats.usageDates.fullScanCost', 'Est. cost (full scan)')
-                    : t('auto.components.stats.UsageOverviewPane.0eaf937335', 'Est. cost')
-                }
-                value={formatUsageCost(overview.estimatedCostUsd)}
-                icon={<Coins className="size-4" />}
-              />
-              <StatCard
-                label={t('auto.components.stats.UsageOverviewPane.327603fe8b', 'Active days')}
-                value={overview.activeDays.toLocaleString(intlLocale)}
-                icon={<CalendarDays className="size-4" />}
-              />
-              <StatCard
-                label={t('auto.components.stats.UsageOverviewPane.70f36452d4', 'Cache share')}
-                value={formatPercent(overview.cacheShare)}
-                icon={<DatabaseZap className="size-4" />}
+            <div className="mt-3">
+              <UsageDateRangePicker
+                range={range}
+                bounds={bounds}
+                today={today}
+                onChange={setRangeChoice}
               />
             </div>
+            <UsageOverviewMetrics overview={overview} fullScanCost={!!windowNote?.fullScanCost} />
+            {overview.daily.length > 1 ? (
+              <UsageMultiMetricCompareCard className="mt-4" days={overview.daily} />
+            ) : null}
 
-            <UsageChangeSummarySection overview={fullOverview} />
-
-            {range.startDay || overview.hasAnyData ? (
-              <div className="mt-4 grid gap-4 @4xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-                <DailyIntensityGrid
-                  days={heatmapDays}
-                  bestDay={overview.bestDay}
-                  isWindowed={Boolean(range.startDay)}
-                />
+            {overview.hasAnyData ? (
+              <div
+                className={
+                  heatmapDays.length > 1
+                    ? 'mt-4 grid gap-4 @4xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]'
+                    : 'mt-4'
+                }
+              >
+                {heatmapDays.length > 1 ? (
+                  <DailyIntensityGrid
+                    days={heatmapDays}
+                    bestDay={overview.bestDay}
+                    isWindowed={Boolean(range.startDay)}
+                  />
+                ) : null}
                 <TokenMixBar overview={overview} />
               </div>
+            ) : range.startDay ? (
+              <p className="mt-4 text-xs text-muted-foreground">
+                {t(
+                  'components.stats.usageMultiMetric.empty',
+                  'No daily token activity in this range.'
+                )}
+              </p>
             ) : allProvidersKnown ? (
               <div className="mt-4 rounded-lg border border-dashed border-border/60 bg-card/30 px-4 py-5 text-sm text-muted-foreground">
                 {t(
@@ -347,10 +353,23 @@ export function UsageOverviewPane(): React.JSX.Element {
               </div>
             ) : null}
 
-            <div className="mt-4 grid gap-4">
-              <UsageTokenFlowCard providers={overview.providers} />
-              <UsageMultiMetricCompareCard days={multiMetricDays} />
-            </div>
+            <UsageChangeSummarySection overview={fullOverview} />
+            {overview.hasAnyData ? (
+              <div className="mt-4 space-y-2">
+                {windowNote?.fullScanProviderDetails ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t('stats.usageDates.fullScanFlow', 'The model flow shows the full scan.')}
+                  </p>
+                ) : null}
+                <UsageTokenFlowCard
+                  providers={
+                    windowNote?.fullScanProviderDetails
+                      ? fullOverview.providers
+                      : overview.providers
+                  }
+                />
+              </div>
+            ) : null}
           </>
         ) : null}
       </section>
@@ -361,6 +380,7 @@ export function UsageOverviewPane(): React.JSX.Element {
         overview={overview}
         allProvidersKnown={allProvidersKnown}
         fullScanProviderDetails={Boolean(windowNote?.fullScanProviderDetails)}
+        fullScanCost={Boolean(windowNote?.fullScanCost)}
         knownProviders={knownProviders}
         onEnableProvider={(providerId) => {
           recordFeatureInteraction('usage-tracking')

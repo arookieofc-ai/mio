@@ -5,6 +5,14 @@ import { readWindowsProcessIdentityTableFresh } from '../../../windows/windows-p
 import { windowsJobObjectApi, type WindowsJobObjectApi } from '../../../windows/windows-job-object'
 import { childrenByParent, descendants } from './codex-shared-host-process-reading'
 
+/** Set once a shared server's tree could not be held in its job; Windows chats then keep their
+ *  own server for the rest of the session, as with the setting off. */
+let sharingRefused = false
+/** When a check last found no native Codex to judge. One may be a crash; a second within this
+ *  window turns sharing off. */
+let lastInconclusiveAt: number | null = null
+const INCONCLUSIVE_WINDOW_MS = 10 * 60_000
+
 /** A shared Windows server whose tree isn't in its job; its chat falls back to its own server. */
 export class CodexSharedServerUncontainedError extends Error {
   constructor() {
@@ -25,11 +33,17 @@ export class CodexSharedServerWindowsJob {
   ) {}
 
   static create(
-    api: WindowsJobObjectApi | null = windowsJobObjectApi(),
+    api?: WindowsJobObjectApi | null,
     readTable = readWindowsProcessIdentityTableFresh
   ): CodexSharedServerWindowsJob | null {
-    const job = api?.createKillOnCloseJob() ?? null
-    return api && job !== null ? new CodexSharedServerWindowsJob(api, job, readTable) : null
+    if (api === undefined && sharingRefused) {
+      return null
+    }
+    const resolvedApi = api === undefined ? windowsJobObjectApi() : api
+    const job = resolvedApi?.createKillOnCloseJob() ?? null
+    return resolvedApi && job !== null
+      ? new CodexSharedServerWindowsJob(resolvedApi, job, readTable)
+      : null
   }
 
   /** Assigns the launcher the moment it exists, before it can start Codex; a launcher that wins
@@ -69,6 +83,17 @@ export class CodexSharedServerWindowsJob {
     }
     if (exited()) {
       throw new Error('codex shared app-server exited before it took chats')
+    }
+    // Native Codex crashing before its launcher's exit is seen looks like no chain at all.
+    // Monotonic, so a wall-clock change can't stretch or shrink the window.
+    const now = performance.now()
+    const repeated =
+      lastInconclusiveAt !== null && now - lastInconclusiveAt < INCONCLUSIVE_WINDOW_MS
+    if (verdict === 'inconclusive') {
+      lastInconclusiveAt = now
+    }
+    if (verdict === 'outside' || (verdict === 'inconclusive' && repeated)) {
+      sharingRefused = true
     }
     throw new CodexSharedServerUncontainedError()
   }

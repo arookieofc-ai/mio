@@ -1,8 +1,11 @@
+import { translate } from '../../i18n/mobile-i18n'
+import { triggerError } from '../../platform/haptics/haptics'
 import type { WorkspaceCreateActionsModel } from '../workspace-creation/use-mobile-tasks-workspace-create-actions'
 import { useCallback } from 'react'
 import type { DetailComment, GitHubWorkItem } from '../mobile-tasks-provider-detail-types'
 import type { GitHubProjectRow } from '../mobile-tasks-view-state-types'
 import {
+  englishStatusFallback,
   projectRowStatusLabel,
   projectRowType,
   splitRepositorySlug
@@ -13,36 +16,46 @@ import {
   githubProjectIssueUpdate,
   githubProjectPullRequestUpdate
 } from './mobile-task-project-board-operations'
+import { projectRowTaskItem, useProjectBoardTaskSync } from './use-project-board-task-sync'
 
 export function useMobileTasksProjectWorkspaceCommentActions(model: WorkspaceCreateActionsModel) {
   const {
     activeGitHubProjectHost,
     client,
     findProjectRowRepo,
+    isProjectRowOpen,
     openWorkspaceCreate,
+    patchOpenProjectRowDetail,
     projectCommentDraft,
     projectEditingCommentDraft,
     projectMutating,
+    reportProjectRowError,
     setError,
-    patchProjectRow,
+    setGithubProjectTable,
     setProjectCommentDraft,
     setProjectEditingCommentDraft,
     setProjectEditingCommentId,
     setProjectMutating,
     setProjectRepoNotInMio,
-    setProjectRowDetail,
     setProjectRowDetailError,
+    setProjectRowItem,
     tasksSupported
   } = model
+  const captureProjectBoardTaskSync = useProjectBoardTaskSync(model)
   const createWorkspaceFromProjectRow = useCallback(
-    async (row: GitHubProjectRow): Promise<void> => {
+    async (row: GitHubProjectRow, githubHost?: string): Promise<void> => {
       if (!tasksSupported) {
         return
       }
       const kind = projectRowType(row)
-      const repo = findProjectRowRepo(row)
+      const repo = findProjectRowRepo(row, githubHost)
       if (!kind || !row.content.number || !row.content.url) {
-        setError('Add the project item repository to Mio before creating a workspace.')
+        setError(
+          translate(
+            'tasks.projectBoard.addRepoBeforeCreateWorkspace',
+            'Add the project item repository to Mio before creating a workspace.'
+          )
+        )
         return
       }
       if (!repo) {
@@ -50,7 +63,8 @@ export function useMobileTasksProjectWorkspaceCommentActions(model: WorkspaceCre
         setProjectRepoNotInMio({
           owner: slug?.owner ?? 'Unknown',
           repo: slug?.repo ?? row.content.repository ?? 'repository',
-          url: row.content.url ?? null
+          url: row.content.url ?? null,
+          ...(slug ? { row, githubHost: githubHost ?? activeGitHubProjectHost } : {})
         })
         return
       }
@@ -80,7 +94,7 @@ export function useMobileTasksProjectWorkspaceCommentActions(model: WorkspaceCre
         provider: 'github',
         title: row.content.title,
         subtitle: `${repo.displayName} #${row.content.number}`,
-        status: projectRowStatusLabel(row),
+        status: projectRowStatusLabel(row, englishStatusFallback),
         updatedAt: row.updatedAt,
         source
       })
@@ -99,53 +113,124 @@ export function useMobileTasksProjectWorkspaceCommentActions(model: WorkspaceCre
       const type = projectRowType(row)
       const slug = splitRepositorySlug(row.content.repository)
       if (!type || !slug || !row.content.number) {
-        setProjectRowDetailError('This project item cannot be edited from mobile.')
+        setProjectRowDetailError(
+          translate(
+            'tasks.projectBoard.itemNotEditableOnMobile',
+            'This project item cannot be edited from mobile.'
+          )
+        )
         return
       }
+      const syncTaskLists = captureProjectBoardTaskSync()
       setProjectMutating(true)
       try {
         // Keep host selection on each typed provider send; source checks verify Project calls route to their owning host.
-        const operation =
-          type === 'issue' ? githubProjectIssueUpdate : githubProjectPullRequestUpdate
-        const result = operation.interpret(
-          await operation.request(
-            client,
-            {
-              owner: slug.owner,
-              repo: slug.repo,
-              host: activeGitHubProjectHost,
-              number: row.content.number,
-              updates
-            },
-            { timeoutMs: 30_000 }
-          )
-        )
+        const updated =
+          type === 'issue'
+            ? githubProjectIssueUpdate.interpret(
+                await githubProjectIssueUpdate.request(
+                  client,
+                  {
+                    owner: slug.owner,
+                    repo: slug.repo,
+                    host: activeGitHubProjectHost,
+                    number: row.content.number,
+                    updates
+                  },
+                  { timeoutMs: 30_000 }
+                )
+              )
+            : githubProjectPullRequestUpdate.interpret(
+                await githubProjectPullRequestUpdate.request(
+                  client,
+                  {
+                    owner: slug.owner,
+                    repo: slug.repo,
+                    host: activeGitHubProjectHost,
+                    number: row.content.number,
+                    updates
+                  },
+                  { timeoutMs: 30_000 }
+                )
+              )
+        const result = updated
         if (result.ok === false) {
-          throw new Error(result.error?.message ?? 'Failed to update GitHub item')
-        }
-        patchProjectRow(row.id, (candidate) => ({
-          ...candidate,
-          content: {
-            ...candidate.content,
-            ...(updates.title !== undefined ? { title: updates.title } : {}),
-            ...(updates.body !== undefined ? { body: updates.body } : {}),
-            ...(updates.state !== undefined
-              ? { state: updates.state === 'closed' ? 'CLOSED' : 'OPEN' }
-              : {})
-          }
-        }))
-        if (updates.body !== undefined) {
-          setProjectRowDetail((current) =>
-            current?.provider === 'github' ? { ...current, body: updates.body ?? '' } : current
+          throw new Error(
+            result.error?.message ??
+              translate('tasks.projectBoard.updateGitHubItemFailed', 'Failed to update GitHub item')
           )
+        }
+        const priorState = row.content.state?.toUpperCase()
+        const stateChanged =
+          (updates.state === 'closed' && priorState !== 'CLOSED' && priorState !== 'MERGED') ||
+          (updates.state === 'open' && priorState === 'CLOSED')
+        const task = projectRowTaskItem(
+          row,
+          findProjectRowRepo(row, activeGitHubProjectHost),
+          type,
+          activeGitHubProjectHost
+        )
+        syncTaskLists(stateChanged ? { removed: task, mutatedItem: task } : { mutatedItem: task })
+        setProjectRowItem((current) => {
+          if (!current || current.id !== row.id) {
+            return current
+          }
+          return {
+            ...current,
+            content: {
+              ...current.content,
+              ...(updates.title !== undefined ? { title: updates.title } : {}),
+              ...(updates.body !== undefined ? { body: updates.body } : {}),
+              ...(updates.state !== undefined
+                ? { state: updates.state === 'closed' ? 'CLOSED' : 'OPEN' }
+                : {})
+            }
+          }
+        })
+        setGithubProjectTable((table) =>
+          table
+            ? {
+                ...table,
+                rows: table.rows.map((candidate) =>
+                  candidate.id === row.id
+                    ? {
+                        ...candidate,
+                        content: {
+                          ...candidate.content,
+                          ...(updates.title !== undefined ? { title: updates.title } : {}),
+                          ...(updates.body !== undefined ? { body: updates.body } : {}),
+                          ...(updates.state !== undefined
+                            ? { state: updates.state === 'closed' ? 'CLOSED' : 'OPEN' }
+                            : {})
+                        }
+                      }
+                    : candidate
+                )
+              }
+            : table
+        )
+        if (updates.body !== undefined) {
+          patchOpenProjectRowDetail(row, (detail) => ({ ...detail, body: updates.body ?? '' }))
         }
       } catch (err) {
-        setProjectRowDetailError(err instanceof Error ? err.message : 'Failed to update item')
+        triggerError()
+        reportProjectRowError(
+          row,
+          err instanceof Error
+            ? err.message
+            : translate('tasks.projectBoard.updateItemFailed', 'Failed to update item')
+        )
       } finally {
         setProjectMutating(false)
       }
     },
-    [activeGitHubProjectHost, client, patchProjectRow, projectMutating]
+    [
+      activeGitHubProjectHost,
+      captureProjectBoardTaskSync,
+      client,
+      findProjectRowRepo,
+      projectMutating
+    ]
   )
 
   const addProjectRowComment = useCallback(
@@ -174,19 +259,27 @@ export function useMobileTasksProjectWorkspaceCommentActions(model: WorkspaceCre
         )
         const result = githubProjectCommentWrite.interpret(reply)
         if (!result.ok) {
-          throw new Error(result.error?.message ?? 'Failed to add comment')
+          throw new Error(
+            result.error?.message ??
+              translate('tasks.itemActions.addCommentFailed', 'Failed to add comment')
+          )
         }
         setProjectCommentDraft('')
         if (result.comment) {
-          setProjectRowDetail((current) =>
-            current?.provider === 'github'
-              ? // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the schema requires the comment's `id` and types its body/author/createdAt; the thread renderer owns the rest of the record, and the recorded reply carries `id` as a NUMBER, which DetailComment permits and a narrower requirement would refuse.
-                { ...current, comments: [...current.comments, result.comment as DetailComment] }
-              : current
-          )
+          patchOpenProjectRowDetail(row, (detail) => ({
+            ...detail,
+            // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the schema requires the comment's `id` and types its body/author/createdAt; the thread renderer owns the rest of the record, and the recorded reply carries `id` as a NUMBER, which DetailComment permits and a narrower requirement would refuse.
+            comments: [...detail.comments, result.comment as DetailComment]
+          }))
         }
       } catch (err) {
-        setProjectRowDetailError(err instanceof Error ? err.message : 'Failed to add comment')
+        triggerError()
+        reportProjectRowError(
+          row,
+          err instanceof Error
+            ? err.message
+            : translate('tasks.itemActions.addCommentFailed', 'Failed to add comment')
+        )
       } finally {
         setProjectMutating(false)
       }
@@ -203,7 +296,12 @@ export function useMobileTasksProjectWorkspaceCommentActions(model: WorkspaceCre
       const commentId = Number(comment.id)
       const body = projectEditingCommentDraft.trim()
       if (!slug || !Number.isInteger(commentId) || commentId <= 0 || !body) {
-        setProjectRowDetailError('This project comment cannot be edited from mobile.')
+        setProjectRowDetailError(
+          translate(
+            'tasks.projectBoard.commentNotEditableOnMobile',
+            'This project comment cannot be edited from mobile.'
+          )
+        )
         return
       }
       setProjectMutating(true)
@@ -225,23 +323,28 @@ export function useMobileTasksProjectWorkspaceCommentActions(model: WorkspaceCre
           throw new Error(
             typeof result.error === 'string'
               ? result.error
-              : (result.error?.message ?? 'Failed to edit comment')
+              : (result.error?.message ??
+                  translate('tasks.projectBoard.editCommentFailed', 'Failed to edit comment'))
           )
         }
-        setProjectRowDetail((current) =>
-          current?.provider === 'github'
-            ? {
-                ...current,
-                comments: current.comments.map((candidate) =>
-                  Number(candidate.id) === commentId ? { ...candidate, body } : candidate
-                )
-              }
-            : current
-        )
-        setProjectEditingCommentId(null)
-        setProjectEditingCommentDraft('')
+        patchOpenProjectRowDetail(row, (detail) => ({
+          ...detail,
+          comments: detail.comments.map((candidate) =>
+            Number(candidate.id) === commentId ? { ...candidate, body } : candidate
+          )
+        }))
+        if (isProjectRowOpen(row)) {
+          setProjectEditingCommentId(null)
+          setProjectEditingCommentDraft('')
+        }
       } catch (err) {
-        setProjectRowDetailError(err instanceof Error ? err.message : 'Failed to edit comment')
+        triggerError()
+        reportProjectRowError(
+          row,
+          err instanceof Error
+            ? err.message
+            : translate('tasks.projectBoard.editCommentFailed', 'Failed to edit comment')
+        )
       } finally {
         setProjectMutating(false)
       }

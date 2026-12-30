@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import * as path from 'node:path'
 import {
   resolveGitMetadataPath,
@@ -37,4 +37,22 @@ export async function resolveGitCommonDir(gitDir: string): Promise<string> {
     }
     throw error
   }
+}
+
+export async function isValidGitDirectory(dirPath: string): Promise<boolean> {
+  const headStat = await stat(path.join(dirPath, 'HEAD')).catch(() => null)
+  if (!headStat?.isFile()) {
+    return false
+  }
+  const [objectsStat, commonDirStat, refsStat, reftableStat] = await Promise.all([
+    stat(path.join(dirPath, 'objects')).catch(() => null),
+    stat(path.join(dirPath, 'commondir')).catch(() => null),
+    stat(path.join(dirPath, 'refs')).catch(() => null),
+    stat(path.join(dirPath, 'reftable')).catch(() => null)
+  ])
+  const hasObjects = Boolean(objectsStat?.isDirectory() || commonDirStat?.isFile())
+  const hasRefs = Boolean(
+    refsStat?.isDirectory() || reftableStat?.isDirectory() || commonDirStat?.isFile()
+  )
+  return hasObjects && hasRefs
 }

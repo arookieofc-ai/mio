@@ -20,7 +20,9 @@ const PROMPT: AskPrompt = {
 vi.mock('./use-native-chat-async-questions', () => ({
   useNativeChatAsyncQuestions: () => ({
     prompt: PROMPT,
+    announcement: { id: 0, text: '' },
     answerPending: false,
+    heldSteers: [],
     dismiss: () => {},
     ownerKey: 'owner'
   })

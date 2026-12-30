@@ -16,6 +16,6 @@ export function openMobileNativeChatFileTap<T extends FileTapSessionTab>(
   options: OpenMobileNativeChatFileTapOptions<T>
 ): void {
   const { pathText, ...rest } = options
-  const { path, line, column } = splitFilePathLineSuffix(pathText)
-  openMobileFileTap<T>({ ...rest, candidates: [{ pathText: path, line, column }] })
+  const { path, ...position } = splitFilePathLineSuffix(pathText)
+  openMobileFileTap<T>({ ...rest, candidates: [{ pathText: path, ...position }] })
 }

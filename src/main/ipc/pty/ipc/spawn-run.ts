@@ -18,12 +18,70 @@ import { triggerPtySpawnPushTargetMaterialization } from './spawn-push-target-ma
 import type { PtySpawnIpcArgs, PtySpawnIpcDeps } from './spawn-types'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { refuseClosedPaneSpawn } from './closed-pane-spawn-refusal'
+import { ptyIncarnationById } from '../provider/ownership-state'
 import { resolveStablePaneOwner } from '../pane/stable-owner'
 import { excludeReplacedPaneOwner } from '../pane/replaced-pane-owner'
+import {
+  prepareWindowsCodexAccountRestart,
+  rememberWindowsFallbackLockProvenPty
+} from '../host-env/codex-restart-runtime'
+import { normalizeAgentProviderSession } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
+import type { PreparedCodexResumeHome } from '../host-env/codex-resume'
+
+async function replacePty(
+  ctx: ReturnType<typeof createPtyIpcSpawnState>,
+  replacesPtyId: string,
+  validateAttach: (id: string) => void
+): Promise<{ prepared: PreparedCodexResumeHome | null } | null> {
+  const { deps, args } = ctx
+  const resumesAgent =
+    !args.connectionId && normalizeAgentProviderSession(args.resumeProviderSession) !== null
+  const stop = async () => {
+    ctx.replacedPaneOwner = await stopReplacedPaneOwner(deps, {
+      replacesPtyId,
+      validateAttach,
+      paneKey: resolveEarlyPaneKey(args),
+      worktreeId: args.worktreeId,
+      connectionId: args.connectionId,
+      resumesAgent
+    })
+  }
+  if (args.launchAgent !== 'codex' || args.connectionId) {
+    await stop()
+    return null
+  }
+  return prepareWindowsCodexAccountRestart({
+    replacesPtyId,
+    resumeProviderSession: args.resumeProviderSession,
+    command: args.command,
+    launchEnv: args.env,
+    shareHistoryAcrossAccounts: deps.getSettings?.()?.codexShareHistoryAcrossAccounts !== false,
+    prepareCodexResumeHome: deps.prepareCodexResumeHome,
+    stop,
+    hasStopResult: () => Boolean(ctx.replacedPaneOwner)
+  })
+}
 
 export async function runPtyIpcSpawn(deps: PtySpawnIpcDeps, request: PtySpawnIpcArgs) {
   const args = { ...request, sessionId: normalizePtySpawnSessionId(request.sessionId) }
   const ctx = createPtyIpcSpawnState(deps, args)
+  const paneKey = resolveEarlyPaneKey(args)
+  const replacingIncarnation = args.replacesPtyId && ptyIncarnationById.get(args.replacesPtyId)
+  const validateAttach = (ptyId: string): void => {
+    if (ptyId !== args.replacesPtyId || ptyIncarnationById.get(ptyId) !== replacingIncarnation) {
+      throw new Error('terminal_pane_owner_changed')
+    }
+    const owner = resolveStablePaneOwner(
+      deps.runtime,
+      deps.store,
+      paneKey,
+      args.worktreeId,
+      args.connectionId
+    )
+    if (owner && owner.ptyId !== ptyId) {
+      throw new Error('terminal_pane_owner_changed')
+    }
+  }
   const admit = () => {
     triggerPtySpawnPushTargetMaterialization(deps, args)
     return checkPtyIpcLaunchPane(ctx)
@@ -112,17 +170,18 @@ export async function runPtyIpcSpawn(deps: PtySpawnIpcDeps, request: PtySpawnIpc
     ...(args.replacesPtyId !== undefined
       ? {
           replace: async () => {
-            ctx.replacedPaneOwner = await stopReplacedPaneOwner(deps, {
-              replacesPtyId: args.replacesPtyId!,
-              paneKey: resolveEarlyPaneKey(args),
-              worktreeId: args.worktreeId,
-              connectionId: args.connectionId
-            })
+            const prepared = await replacePty(ctx, args.replacesPtyId!, validateAttach)
+            if (prepared) {
+              ctx.deps = { ...deps, prepareCodexResumeHome: () => prepared.prepared }
+            }
             await admit()
           }
         }
       : {})
   })
+  if (ctx.codexResumeLaunch.codexResumeHome?.windowsRestartKeptOldAccount && outcome.result.id) {
+    rememberWindowsFallbackLockProvenPty(outcome.result.id)
+  }
   return args.agentLaunch === undefined
     ? outcome.result
     : typeof args.agentLaunch === 'object' &&

@@ -1,9 +1,9 @@
 <h1 align="center">
-  <a href="https://github.com/arookieofc/mio"><img src="../../resources/build/icon.png" alt="" width="64" valign="middle" /></a> Mio (澪)
+  <a href="https://github.com/arookieofc-ai/mio"><img src="../../resources/build/icon.png" alt="" width="64" valign="middle" /></a> Mio (澪)
 </h1>
 
 <p align="center">
-  <a href="https://github.com/arookieofc/mio"><img src="https://img.shields.io/github/stars/arookieofc/mio?style=flat&amp;label=%E2%98%85&amp;color=08C" alt="GitHub yıldızları" /></a>
+  <a href="https://github.com/arookieofc-ai/mio"><img src="https://img.shields.io/github/stars/arookieofc-ai/mio?style=flat&amp;label=%E2%98%85&amp;color=08C" alt="GitHub yıldızları" /></a>
   <img src="https://img.shields.io/badge/license-MIT-08C?style=flat" alt="Lisans: MIT" />
   <a href="https://discord.gg/fzjDKHxv8Q"><img src="https://img.shields.io/badge/Discord-5865F2?logo=discord&logoColor=white" alt="Mio Discord'una katılın" /></a>
   <a href="https://x.com/orca_build"><img src="https://img.shields.io/badge/X-000000?logo=x&logoColor=white" alt="Mio'yı X'te takip edin" /></a>
@@ -19,7 +19,7 @@
   Codex, Claude Code, OpenCode veya Pi'yi yan yana çalıştırın - her biri kendi worktree'sinde, hepsi tek yerden takip edilir.
 </p>
 
-<h3 align="center"><a href="https://github.com/arookieofc/mio/releases"><ins>Mio'yı indirin</ins></a></h3>
+<h3 align="center"><a href="https://github.com/arookieofc-ai/mio/releases"><ins>Mio'yı indirin</ins></a></h3>
 
 <p align="center">
   <img src="../assets/readme-hero.jpg" alt="Paralel worktree'lerde ajan çalıştıran Mio masaüstü uygulaması, köşede Mio mobil yardımcı uygulaması" width="960" />
@@ -35,7 +35,7 @@
 
 Ajanlarınızı telefonunuzdan izleyin ve yönlendirin - bir ajan işini bitirdiğinde bildirim alın, nerede olursanız olun takip talimatı gönderin.
 
-[Mio Releases](https://github.com/arookieofc/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
+[Mio Releases](https://github.com/arookieofc-ai/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
 
 </td>
 <td width="50%">
@@ -163,7 +163,7 @@ Mio'yı ajanlar da kullanır - her akışı `mio worktree create`, `snapshot`, `
 - **[Zengin repo önizlemeleri](https://orca.dev/docs/editing/markdown)** - Çalışma alanında Markdown, görsel, PDF ve repo dokümanlarını önizleyin.
 - **[Bilgisayar Kullanımı](https://orca.dev/docs/cli/computer-use)** - Bir akış gerçek etkileşim gerektirdiğinde ajanların masaüstü uygulamalarını ve görünür arayüzü kullanmasına izin verin.
 - **[Bildirimler ve okunmadı durumu](https://orca.dev/docs/notifications)** - Bir ajan bittiğinde ya da ilginizi istediğinde haberiniz olsun; sonra dönmek için konuşmaları okunmadı olarak işaretleyin.
-- **Ve çok daha fazlası** - her gün sürüm çıkarıyoruz, bu liste sürekli geride kalıyor. Asıl özellik listesi [changelog](https://github.com/arookieofc/mio/releases).
+- **Ve çok daha fazlası** - her gün sürüm çıkarıyoruz, bu liste sürekli geride kalıyor. Asıl özellik listesi [changelog](https://github.com/arookieofc-ai/mio/releases).
 
 ---
 
@@ -215,13 +215,13 @@ Mio'yı ajanlar da kullanır - her akışı `mio worktree create`, `snapshot`, `
 
 ### Masaüstü - macOS, Windows, Linux
 
-- **[Mio masaüstü sürümünü indirin](https://github.com/arookieofc/mio/releases)**
+- **[Mio masaüstü sürümünü indirin](https://github.com/arookieofc-ai/mio/releases)**
 
 ### Mio Mobile — iOS, Android
 
 Mio Mobile, masaüstündeki Mio'ya ve uzak ana makinelere bağlanır. Uygulamayı bu depodan derleyin veya yayımlanan sürümleri Mio Releases'te arayın.
 
-[Mio Releases](https://github.com/arookieofc/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
+[Mio Releases](https://github.com/arookieofc-ai/mio/releases) · [Mio Mobile](../site/content/docs/mobile.mdx)
 
 ---
 
@@ -233,9 +233,9 @@ Mio Mobile, masaüstündeki Mio'ya ve uzak ana makinelere bağlanır. Uygulamay�
 
   <img src="../assets/wechat-qr.jpg" alt="Mio topluluğunun WeChat grubu karekodu" width="160" />
 
-- **Geri bildirim ve fikirler:** Hızlı sürüm çıkarıyoruz. Eksik bulduğunuz bir şey mi var? [Yeni bir özellik isteyin](https://github.com/arookieofc/mio/issues).
+- **Geri bildirim ve fikirler:** Hızlı sürüm çıkarıyoruz. Eksik bulduğunuz bir şey mi var? [Yeni bir özellik isteyin](https://github.com/arookieofc-ai/mio/issues).
 - **Gizlilik:** Mio'nın hangi anonim kullanım verisini topladığını ve bunu nasıl kapatacağınızı [gizlilik ve telemetri dokümanlarında](https://orca.dev/docs/telemetry) bulabilirsiniz.
-- **Destek olun:** Günlük sürümleri takip etmek için bu repoyu [yıldızlayın](https://github.com/arookieofc/mio).
+- **Destek olun:** Günlük sürümleri takip etmek için bu repoyu [yıldızlayın](https://github.com/arookieofc-ai/mio).
 
 ---
 
@@ -246,7 +246,7 @@ Katkıda bulunmak veya yerelde çalıştırmak ister misiniz? [CONTRIBUTING.md](
 Mobil uygulamayı bir masaüstü sunucusuyla eşleştiren relay de bu repoda,
 [`cloud/`](../../cloud/README.md) altında yer alıyor; ayrı bir pnpm workspace'i ve kurulum rehberi var.
 
-<a href="https://github.com/arookieofc/mio/graphs/contributors">Mio katkıda bulunanlar</a>
+<a href="https://github.com/arookieofc-ai/mio/graphs/contributors">Mio katkıda bulunanlar</a>
 
 ## İmzalı Derlemeler
 

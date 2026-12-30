@@ -33,6 +33,7 @@ import {
   waitForPendingWorktreeRemoval
 } from '../../workspaces/removal/worktree-background-removal'
 import { interruptedLocalWorktreeRemovalJob } from './removal/runtime-interrupted-local-worktree-removal'
+import { interruptedRemovalStoppedDistro } from './removal/interrupted-removal-stopped-distro'
 import { retryFailedRemovalUnlessRegistered } from '../../workspaces/removal/worktree-removal-leftover'
 import type { GitWorktreeInfo } from '../../../shared/worktree/types'
 import {
@@ -71,8 +72,9 @@ export abstract class MioRuntimeWithResolveWorktreeRemovalTarget extends Runtime
     if (!store) {
       return
     }
-    resumeInterruptedWorktreeRemovals((record) =>
-      interruptedLocalWorktreeRemovalJob(record, this.localRemovalJobHost(store))
+    resumeInterruptedWorktreeRemovals(
+      (record) => interruptedLocalWorktreeRemovalJob(record, this.localRemovalJobHost(store)),
+      (record) => interruptedRemovalStoppedDistro(store, record)
     )
   }
 
@@ -97,6 +99,7 @@ export abstract class MioRuntimeWithResolveWorktreeRemovalTarget extends Runtime
     }
     const hostId = parseExecutionHostId(options.hostId)?.id
     const allowUnverifiedPtyStop = options.allowUnverifiedPtyStop === true
+    const force = options.force === true
     return retryFailedRemovalUnlessRegistered(
       target.id,
       target.path,
@@ -109,12 +112,14 @@ export abstract class MioRuntimeWithResolveWorktreeRemovalTarget extends Runtime
           (record) =>
             interruptedLocalWorktreeRemovalJob(record, {
               ...this.localRemovalJobHost(store),
+              // Only an explicit retry confirmation may discard submodule work.
+              discardSubmoduleWork: force && options.discardSubmoduleWork === true,
               stopPtys: () =>
                 this.stopPtysForDestructiveWorktreeRemoval(record.worktreeId, {
                   allowUnverifiedStop: allowUnverifiedPtyStop
                 })
             }),
-          options.force === true,
+          force,
           options.deleteBranch
         )
     )

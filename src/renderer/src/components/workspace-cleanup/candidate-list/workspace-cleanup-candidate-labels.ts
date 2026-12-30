@@ -14,6 +14,8 @@ export function getWorkspaceCleanupBlockerLabel(blocker: WorkspaceCleanupBlocker
         'auto.components.workspace.cleanup.candidateRow.mainWorkspaceBlocker',
         'Main workspace'
       )
+    case 'locked-by-git':
+      return translate('workspaceCleanup.removal.toast.reason.lockedByGit', 'Locked by Git')
     case 'folder-repo':
       return translate(
         'auto.components.workspace.cleanup.candidateRow.folderProjectBlocker',
@@ -60,6 +62,11 @@ export function getWorkspaceCleanupBlockerLabel(blocker: WorkspaceCleanupBlocker
       return translate(
         'auto.components.workspace.cleanup.candidateRow.sshDisconnectedBlocker',
         'Remote unavailable'
+      )
+    case 'wsl-stopped':
+      return translate(
+        'components.workspace.cleanup.candidateRow.wslStoppedBlocker',
+        'WSL distro unavailable'
       )
     case 'git-status-error':
       return translate(

@@ -1,11 +1,15 @@
 import { NativeChatWorkflowReference, type WorkflowMention } from './native-chat-workflow-reference'
 import type { OrchestrationAgentReference } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import { NativeChatFileReferencePill } from './NativeChatFileReferencePill'
+import { NativeChatEditorReference } from './NativeChatEditorReference'
 import { NativeChatSkillPill, skillLabel } from './NativeChatSkillPill'
 import { NativeChatImageReferencePill } from './NativeChatImageReferencePill'
 import { NativeChatBotMentionPill } from './NativeChatBotMentionPill'
 import { NativeChatPromptPillKeys } from './native-chat-prompt-pill-keys'
-import { formatNativeChatFileReference } from '../../../../../../shared/native-chat/input/composer/agent-image-paste'
+import {
+  formatNativeChatFileReference,
+  quoteNativeChatFileReference
+} from '../../../../../../shared/native-chat/input/composer/agent-image-paste'
 import { imageReferenceToken } from '../../../../../../shared/native-chat/attachments/native-chat-image-reference'
 import {
   BOT_MENTION_NODE,
@@ -102,6 +106,7 @@ export const NativeChatBotMention = Node.create({
 export const nativeChatPromptPills = [
   NativeChatSkill,
   NativeChatFileReference,
+  NativeChatEditorReference,
   NativeChatImageReference,
   NativeChatBotMention,
   NativeChatWorkflowReference,
@@ -184,10 +189,13 @@ export function promptHasInteractionModeSkill(
   )
 }
 
-export function fileReferenceContent(path: string): JSONContent {
+export function fileReferenceContent(path: string, staged = false): JSONContent {
   return {
     type: NativeChatFileReference.name,
-    attrs: { token: formatNativeChatFileReference(path), path }
+    attrs: {
+      token: staged ? quoteNativeChatFileReference(path) : formatNativeChatFileReference(path),
+      path
+    }
   }
 }
 

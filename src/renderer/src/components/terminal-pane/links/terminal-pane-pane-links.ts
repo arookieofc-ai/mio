@@ -1,3 +1,4 @@
+import { useAppStore } from '@/store/index'
 import type {
   HttpLinkActionDestinations as TerminalHttpLinkActionDestinations,
   HttpLinkRoutingPreferenceRequester as TerminalLinkRoutingPreferenceRequester
@@ -17,6 +18,7 @@ import {
 import { createTerminalHandleLinkProvider } from './handles/terminal-handle-links'
 import { installTerminalLinkifierClickPriming } from './gestures/terminal-linkifier-click-priming'
 import { installTerminalLinkPointerGesture } from './gestures/terminal-link-pointer-gesture'
+import { terminalUrlHovers } from './http/terminal-url-hover'
 import { installHttpLinkClickFallback } from './http/terminal-url-link-hit-testing'
 import { handleOscLink } from './terminal-osc-link-routing'
 import { copyTerminalSelection } from '../clipboard/terminal-selection-copy'
@@ -32,6 +34,7 @@ import { terminalSelectionExceedsPrimaryLimit } from '../input/selection/termina
 import { seedStartupSessionRestoredBanner } from '../session-restore/session-restored-banner-pane-state'
 
 type PaneLinkContext = {
+  paneKey: string
   pane: ManagedPane
   managerRef: React.RefObject<PaneManager | null>
   settingsRef: React.RefObject<GlobalSettings | null | undefined>
@@ -66,6 +69,7 @@ type PaneLinkContext = {
 export function installTerminalPaneLinkHandling(context: PaneLinkContext): void {
   const {
     pane,
+    paneKey,
     managerRef,
     settingsRef,
     refs,
@@ -191,13 +195,17 @@ export function installTerminalPaneLinkHandling(context: PaneLinkContext): void 
         sourceOwner: getHttpLinkSourceOwnerForPane(pane.id),
         requestOpenLinksInAppPreference,
         linkActionContext: getLinkActionContext(pane.id),
-        actionDestinations: getHttpLinkActionDestinations(pane.id, text)
+        actionDestinations: getHttpLinkActionDestinations(pane.id, text),
+        fileLinksNamePaneHost:
+          pane.terminal.buffer.active.type === 'alternate' &&
+          useAppStore.getState().agentStatusByPaneKey.get(paneKey)?.agentType === 'codex'
       })
       if (handled) {
         pane.terminal.clearSelection()
       }
     },
-    hover: (_event, text) => {
+    hover: (event, text, range) => {
+      terminalUrlHovers.get(pane.terminal)?.hover(event, text, range)
       oscTooltipHoverToken += 1
       const hoverToken = oscTooltipHoverToken
       const hint = getUrlOpenLinkHint(pane.id)
@@ -212,6 +220,7 @@ export function installTerminalPaneLinkHandling(context: PaneLinkContext): void 
       )
     },
     leave: () => {
+      terminalUrlHovers.get(pane.terminal)?.leave()
       oscTooltipHoverToken += 1
       pane.linkTooltip.style.display = 'none'
     }

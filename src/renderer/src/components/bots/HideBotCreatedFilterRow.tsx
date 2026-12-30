@@ -2,7 +2,8 @@ import React from 'react'
 import { Bot } from 'lucide-react'
 import { FilterToggleRow } from '@/components/sidebar/worktree-list/controls/FilterToggleRow'
 import { useTranslate } from '@/i18n/use-translate'
-import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
+import { useBots } from '@/lib/bot-catalog'
+import { selectBotsListed } from '@/components/sidebar/sidebar-section-visibility'
 import { useAppStore } from '@/store'
 
 /** Workspace options › Filters row for a bot's workspaces; only bots on this computer have them. */
@@ -10,10 +11,9 @@ export function HideBotCreatedFilterRow(): React.JSX.Element | null {
   const t = useTranslate()
   const hide = useAppStore((s) => s.hideBotCreatedWorkspaces)
   const setHide = useAppStore((s) => s.setHideBotCreatedWorkspaces)
-  const botsEnabled = useBotsEnabled()
-  const hasBots = useBots(botsEnabled).length > 0
-  // Kept while off so the change stays reachable to undo.
-  if (!hasBots && hide) {
+  const botsListed = useAppStore(selectBotsListed)
+  const hasBots = useBots(botsListed).length > 0
+  if (!botsListed || (!hasBots && hide)) {
     return null
   }
   return (

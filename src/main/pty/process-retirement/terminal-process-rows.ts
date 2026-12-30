@@ -16,13 +16,18 @@ export async function readTerminalPs(
 ): Promise<string | null> {
   try {
     const env = psLocaleEnvironment()
+    const inProcess = await runPsInProcess(args, {
+      env,
+      freshArgv: true,
+      timeoutMs,
+      maxOutputBytes: PS_MAX_OUTPUT_BYTES
+    })
+    // Helper stalled on a hung mount: raw /bin/ps would hang in uninterruptible U state too.
+    if (inProcess?.stalled) {
+      return null
+    }
     const result =
-      (await runPsInProcess(args, {
-        env,
-        freshArgv: true,
-        timeoutMs,
-        maxOutputBytes: PS_MAX_OUTPUT_BYTES
-      })) ??
+      inProcess ??
       (await runProcess({
         program: 'ps',
         args,

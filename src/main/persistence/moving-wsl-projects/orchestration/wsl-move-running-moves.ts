@@ -19,6 +19,28 @@ const runningMoves = new Map<string, RunningWslMove>()
 // Undo runs by distro key; counted, as Restore may run beside a project's own undo.
 const undoRuns = new Map<string, number>()
 
+export function isWslMoveRunning(distro?: string): boolean {
+  return distro === undefined ? runningMoves.size > 0 : runningMoves.has(wslMoveJournalKey(distro))
+}
+
+export function cancelWslMove(distro: string): boolean {
+  const run = runningMoves.get(wslMoveJournalKey(distro))
+  if (!run || run.commitRequested || run.controller.signal.aborted) {
+    return false
+  }
+  run.controller.abort()
+  return true
+}
+
+export function claimWslMoveUndo(distro: string): (() => void) | null {
+  const key = wslMoveJournalKey(distro)
+  if (runningMoves.has(key) || undoRuns.has(key)) {
+    return null
+  }
+  undoRuns.set(key, 1)
+  return () => undoRuns.delete(key)
+}
+
 /** Null when a move of the distro already runs here, or the distro's move is being undone. */
 export function claimWslMoveRun(distro: string): RunningWslMove | null {
   const key = wslMoveJournalKey(distro)

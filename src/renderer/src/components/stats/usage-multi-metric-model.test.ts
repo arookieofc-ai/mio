@@ -17,21 +17,21 @@ const days: UsageMultiMetricDayInput[] = [
     day: '2026-03-02',
     totalTokens: 100,
     cachedTokens: 40,
-    activeSessions: 2,
+    activityCount: 2,
     estimatedCostUsd: 1
   },
   {
     day: '2026-03-01',
     totalTokens: 300,
     cachedTokens: 120,
-    activeSessions: 4,
+    activityCount: 4,
     estimatedCostUsd: 3
   },
   {
     day: '2026-03-03',
     totalTokens: 200,
     cachedTokens: null,
-    activeSessions: null,
+    activityCount: null,
     estimatedCostUsd: null
   }
 ]
@@ -67,14 +67,14 @@ describe('buildUsageMultiMetricProjection', () => {
         day: '2026-03-01',
         totalTokens: 500,
         cachedTokens: 5,
-        activeSessions: 1,
+        activityCount: 1,
         estimatedCostUsd: 2
       },
       {
         day: '2026-03-02',
         totalTokens: 500,
         cachedTokens: 5,
-        activeSessions: 1,
+        activityCount: 1,
         estimatedCostUsd: 2
       }
     ])
@@ -92,7 +92,7 @@ describe('buildUsageMultiMetricProjection', () => {
         day: '2026-03-01',
         totalTokens: 10,
         cachedTokens: null,
-        activeSessions: null,
+        activityCount: null,
         estimatedCostUsd: null
       }
     ])
@@ -108,9 +108,9 @@ describe('buildUsageMultiMetricProjection', () => {
   })
 
   it('does not hide a series when the requested visibility narrows to one real metric', () => {
-    const projection = buildUsageMultiMetricProjection(days, ['sessions'])
+    const projection = buildUsageMultiMetricProjection(days, ['activity'])
 
-    expect(projection.visibleKeys).toEqual(['sessions'])
+    expect(projection.visibleKeys).toEqual(['activity'])
   })
 })
 

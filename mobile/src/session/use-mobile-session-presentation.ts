@@ -1,3 +1,4 @@
+import { useHostRequestStalled } from '../query/host-request-stall'
 import { useMemo } from 'react'
 import type { MobileAnimatedInterpolation } from '../platform/animated-handles'
 import { useRelayRecoveryStatus } from '../transport/connection/client-context-connection-metrics'
@@ -85,6 +86,7 @@ export function useMobileSessionPresentation(scope: MobileSessionBulkCloseModel)
     t
   )
   // Errors, refused pairings included, keep the title block visible beside side-rail tabs.
+  const hostRequestStalled = useHostRequestStalled(client, connState)
   const connectionEscalated = isSessionErrorVerdict(connectionVerdict)
   const showConnectionRetry = sessionRetryAvailable(connectionVerdict, forceReconnectHost !== null)
 
@@ -141,6 +143,8 @@ export function useMobileSessionPresentation(scope: MobileSessionBulkCloseModel)
     connectionEscalated,
     statusDot,
     terminalSummary,
+    hostRequestStalled,
+    connectionStatusLabel: statusLine?.label ?? null,
     dockBottomInset,
     toastRise
   }

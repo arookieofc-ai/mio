@@ -1,3 +1,4 @@
+import { settleAllOrThrowFirst } from '../../../../../../shared/concurrency/map-with-concurrency'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
@@ -15,11 +16,7 @@ import {
   getCyclicProjectedWorktreeLineageIds,
   getSidebarLineageParentsByIdentity
 } from '../../../../../../shared/sidebar-list/lineage/worktree-lineage-projection'
-import {
-  getReorderedWorktreeIdsToUnnest,
-  getReorderUnnestRows,
-  type WorktreeReorderDropPoint
-} from './worktree-lineage-drag-drop'
+import { getReorderUnnestRows, type WorktreeReorderDropPoint } from './worktree-lineage-drag-drop'
 import { unnestWorktrees } from '../../workspace-actions/parenting/worktree-unnest'
 import {
   getWorktreeHostIdentity,
@@ -31,7 +28,6 @@ import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/w
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { getDropFolderParentsInState } from '../../workspace-actions/parenting/use-eligible-folder-parents'
 
-const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
 const rowsByIdentityCache = new WeakMap<readonly Worktree[], Map<string, Worktree>>()
 
 function getCachedRowsByIdentity(worktrees: readonly Worktree[]): Map<string, Worktree> {
@@ -117,8 +113,6 @@ export function useWorktreeLineageDropCommit(args: {
     },
     [captureGeometry, folderParentOf, getWorktreeDragGroups, workspaceParentOf]
   )
-  const { assignWorktreeParent, assignCrossStoreWorktreeParent, updateWorktreeLineage } =
-    getAppStoreState()
 
   /** The picked rows and the parent row, when the picker would offer that parent to every one. */
   const resolveLineageDrop = useCallback(
@@ -194,19 +188,19 @@ export function useWorktreeLineageDropCommit(args: {
       const { children, parent } = drop
       const crossStore = children.filter((child) => isCrossStoreParent(child, parent))
       const sameStore = children.filter((child) => !isCrossStoreParent(child, parent))
-      void (async () => {
+      void useAppStore.getState().withPendingSidebarParent(children, parent, async () => {
+        const state = useAppStore.getState()
         try {
-          // Cross-machine refs are all validated before any write, so a refusal changes nothing.
           if (crossStore.length > 0) {
-            await assignCrossStoreWorktreeParent(crossStore, parent)
+            await state.assignCrossStoreWorktreeParent(crossStore, parent)
           }
         } catch (error) {
           showCrossStoreParentError(error)
           return
         }
-        await Promise.all(
+        await settleAllOrThrowFirst(
           sameStore.map((child) =>
-            assignWorktreeParent(child.id, {
+            state.assignWorktreeParent(child.id, {
               parentWorktreeId: parent.id,
               ...(child.hostId ? { executionHostId: child.hostId } : {})
             })
@@ -220,10 +214,10 @@ export function useWorktreeLineageDropCommit(args: {
             )
           )
         })
-      })()
+      })
       return true
     },
-    [assignCrossStoreWorktreeParent, assignWorktreeParent, resolveLineageDrop]
+    [resolveLineageDrop]
   )
 
   const clearReorderedWorktreeParents = useCallback(
@@ -239,37 +233,23 @@ export function useWorktreeLineageDropCommit(args: {
       if (!sourceGroup) {
         return
       }
-      const legacyIds = getReorderedWorktreeIdsToUnnest({
-        draggedIds: unnestArgs.draggedIds,
-        // Lineage is keyed by worktree id; drag groups key members by host identity.
-        sourceGroupIds: sourceGroup.worktreeIds.map(getWorktreeIdFromHostIdentity),
-        lineageById: worktreeLineageById,
-        worktreeMap,
-        cyclicLineageIds: getCyclicProjectedWorktreeLineageIds(worktreeLineageById, worktreeMap)
-      })
+      const rowsByIdentity = getCachedRowsByIdentity(worktrees)
       const rows = getReorderUnnestRows({
-        legacyIds,
         pickedCopies: unnestArgs.pickedCopies ?? [],
         sourceGroupIdentities: sourceGroup.worktreeIds,
         folderParentOf,
         workspaceParentOf,
         keepsParent: (parent) => keepsParent(parent, unnestArgs.dropPoint)
-      })
-      if (rows.length === 0) {
-        return
+      }).flatMap((copy) => rowsByIdentity.get(getWorktreeHostIdentity(copy)) ?? [])
+      if (rows.length > 0) {
+        void useAppStore
+          .getState()
+          .withPendingSidebarParent(rows, null, () =>
+            unnestWorktrees(rows, useAppStore.getState().updateWorktreeLineage)
+          )
       }
-      // Why: dropping a nested card on a reorder line outside its parent is the un-nest escape hatch; clear only the dragged children.
-      void unnestWorktrees(rows, updateWorktreeLineage)
     },
-    [
-      keepsParent,
-      folderParentOf,
-      workspaceParentOf,
-      updateWorktreeLineage,
-      getWorktreeDragGroups,
-      worktreeLineageById,
-      worktreeMap
-    ]
+    [keepsParent, folderParentOf, workspaceParentOf, getWorktreeDragGroups, worktrees]
   )
 
   return {

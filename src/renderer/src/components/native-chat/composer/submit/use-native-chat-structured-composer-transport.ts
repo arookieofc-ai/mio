@@ -23,6 +23,8 @@ import type { Translate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useAppStore } from '@/store'
 import { nativeChatShowsPromptSuggestions } from '../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
+import { useNativeChatAccountPicker } from '../../session/options/controls/use-native-chat-account-picker'
+import type { StructuredAgentSessionLaunchView } from '../../host-access/use-native-chat-provisional-launch'
 
 function nativeChatSessionAttachmentNotReadyNotice(
   agent: AgentType,
@@ -107,9 +109,12 @@ export function useNativeChatStructuredComposerTransport(args: {
   reveal: { revealLatest: () => void; captureRevealLatest: () => () => void }
   /** Host reason for refusing turns and holding Send. */
   sendBlockedReason?: string | null
+  /** The launching chat's provisional view, before the host has named the session. */
+  launch?: StructuredAgentSessionLaunchView
 }): NativeChatStructuredComposerTransport {
   const { props, controller, forks, sendThroughLaunch, starting, worktreeId, optionPickerRequest } =
     args
+  const { launch } = args
   const { setOptionPickerRequest, onError } = args
   const { revealLatest: onSubmitted, captureRevealLatest: captureAdmittedReveal } = args.reveal
   const { transportEnabled } = args
@@ -146,6 +151,15 @@ export function useNativeChatStructuredComposerTransport(args: {
   const showsPromptSuggestions = useAppStore((state) =>
     nativeChatShowsPromptSuggestions(state.settings)
   )
+  const accountPicker = useNativeChatAccountPicker({
+    sessionId: props.sessionId,
+    target: props.target,
+    agent: props.agent,
+    creating: starting,
+    sessionAccount: controller.sessionAccount,
+    enabled: transportEnabled,
+    ...(launch ? { launch } : {})
+  })
   return useMemo((): NativeChatStructuredComposerTransport => {
     const threadGoal = controller.threadGoal
     const mcpPanel = managesMcp
@@ -171,6 +185,7 @@ export function useNativeChatStructuredComposerTransport(args: {
                 })
             }
           : undefined,
+      ...(accountPicker && transportEnabled ? { accountPicker } : {}),
       mcpPanel,
       sessionLoops,
       fork: nativeChatForkCommand({ fork, sideChat }, controller.isWorking, props.agent),
@@ -261,6 +276,7 @@ export function useNativeChatStructuredComposerTransport(args: {
     }
   }, [
     acceptsImages,
+    accountPicker,
     controller,
     managesMcp,
     mcpTray,

@@ -38,13 +38,17 @@ import type { WorkspaceCleanupPolicySettings } from '../workspace-cleanup/worksp
 import type { PRAutoRefreshSettings } from '../source-control/hosted-review/review-refresh-policy'
 import type { ManagedAccountNameSettings } from '../agent-accounts/managed-account-display-names'
 import type { NewTabMenuSettings } from '../new-tab-menu/new-tab-menu-layout'
+import type { SettingsFileState } from './settings-file/settings-file-types'
 import type { UiLanguageSettings } from '../i18n/ui-language-settings'
 import type { ChatDeleteSettings } from '../agent-session/chat-deletion/mio-chat-delete'
 import type { MobilePairingRelaySettings } from '../remote-runtime/pairing/mobile-pairing-relay-settings'
 import type { StatusBarMemorySettings } from '../diagnostics/status-bar-memory-settings'
 import type { ProviderAccountOrder } from '../agent-accounts/provider-account-order'
+import type { SidebarSectionsIntro } from './sidebar-sections-intro'
 import type { UncHostGlobalSettings } from '../file-access/unc-host'
 import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
+import type { AgentHookConsentGlobalSettings } from '../agent-hook-listener/configuration/agent-hook-consent'
+import type { AgentResourceLimitSettings } from '../agent-launch/agent-resource-limits'
 
 type DesktopWindowSettings = {
   /** Windows-only: close (X) hides to tray instead of quitting; the tray icon is always present regardless. */
@@ -57,6 +61,7 @@ type DesktopWindowSettings = {
 
 /** Settings groups owned by their feature modules and composed into GlobalSettings. */
 export type GlobalSettingsBase = AntigravityChatAuthSettings &
+  AgentResourceLimitSettings &
   UpdateGlobalSettings &
   UncHostGlobalSettings &
   EmulatorOpeningSettings &
@@ -94,6 +99,7 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   NestedWorkerDepthSettings &
   AgentWorkspaceTrustSettings &
   KeybindingGlobalSettings &
+  AgentHookConsentGlobalSettings &
   WorkspaceCleanupPolicySettings &
   PRAutoRefreshSettings &
   ManagedAccountNameSettings &
@@ -103,8 +109,16 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   MobilePairingRelaySettings &
   StatusBarMemorySettings &
   FloatingWorkspaceRolloutSettings & {
+    showProjectsSection?: boolean
+    showBotsSection?: boolean
+    showThreadsSection?: boolean
+    sidebarSectionsIntro?: SidebarSectionsIntro
     providerAccountOrder?: ProviderAccountOrder
     automaticAccountSwitching?: boolean
+    /** Last person-driven host account switch for each provider that can switch accounts. */
+    manualAccountSwitchAt?: Partial<Record<'claude' | 'codex' | 'antigravity', number>>
     /** Off by default: prepare context summaries while an agent works where supported. */
     nativeChatBackgroundCompaction?: boolean
+    /** Main-owned: which settings settings.json decides and which changes it still lacks. */
+    settingsFileState?: SettingsFileState
   }

@@ -142,13 +142,6 @@ export function NativeChatTextPreview({ fontScale: chatScale }: { fontScale: num
             </View>
           </View>
           <View style={markdownStyles.codeBody}>
-            <Text
-              selectable={false}
-              aria-hidden
-              style={[codeMetrics, markdownStyles.codeLineNumbers]}
-            >
-              {'1\n2'}
-            </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <Text selectable style={[codeMetrics, markdownStyles.codeLines]}>
                 <MobileSyntaxSegments segments={PREVIEW_CODE_SEGMENTS} />

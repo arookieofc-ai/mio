@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { languageServiceModes } from '../../editor/language-service-mode'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { FileOpen } from '../filesystem/files-target-params'
 import type { OpenIdeaCompletion, OpenIdeaMarkup, OpenIdeaRange } from './openidea-params'
@@ -38,6 +39,7 @@ export const OpenIdeaDocumentParams = lazyZodSchema(() => {
   const resourcePreview = z.union([z.literal(true), z.literal('directories')]).optional()
   const historyRestore = { handle, ticket: z.uuid(), drafts: z.array(handle).max(4096) }
   return FileOpen.extend({
+    mode: z.enum(languageServiceModes).optional(),
     operation: z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('open'), text: z.string().max(1_000_000) }),
       z.object({ kind: z.literal('openDisk') }),

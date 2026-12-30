@@ -37,6 +37,8 @@ import {
   computeAgentSessionPayloadFingerprint
 } from '../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
+import { validAccountId } from '../../../runtime/agent-session/records/agent-session-account-move'
+import type { NamedAccountAttempt } from '../../../runtime/agent-session/launch/structured-agent-account-route'
 import type { SqlAgentSessionJournal as AgentSessionJournal } from '../../agent-session-journal/journal-sql-store'
 import type { AdoptedTranscriptSource } from '../../agent-session-journal/history-import/adopted-transcript-source'
 import { structuredAgentSessionRefusalMessage } from '../operations/structured-agent-session-refusal-message'
@@ -48,10 +50,13 @@ export type AgentSessionAttachParams = {
   provider: StructuredAgentId
   agent: StructuredAgentId
   accountHome: AgentSessionAccountHome
+  /** The named account this create/send/attach asks for; the launch honors it or refuses. */
+  account?: NamedAccountAttempt
   /** Retain native in params because fingerprints include it. */
   runtimeKind: 'native'
   /** Host-only create defaults; remote schemas reject these. */
   fork?: {
+    selectedAccountId?: string | null
     sessionId: string
     itemId: string
     revalidate: () => Promise<void>
@@ -93,6 +98,7 @@ export function attachFingerprintFields(params: AgentSessionAttachParams): Recor
     provider: params.provider,
     agent: params.agent,
     accountHome: params.accountHome,
+    ...(params.account !== undefined ? { account: params.account } : {}),
     runtimeKind: params.runtimeKind,
     providerHandle: params.providerHandle,
     // Adoption changes identity; transcript location is transient and excluded.
@@ -128,6 +134,16 @@ export function admitAttachOrRefuse(
         'agent_session_operation_invalid',
         { reason: 'requestMalformed' },
         `A ${params.provider} session requires a ${params.provider} provider handle.`
+      )
+    }
+  }
+  if (params.account !== undefined && !validAccountId(params.account.accountId)) {
+    return {
+      ok: false,
+      refusal: refuse(
+        'agent_session_operation_invalid',
+        { reason: 'requestMalformed' },
+        'The requested account is malformed.'
       )
     }
   }
@@ -208,11 +224,13 @@ export function reserveRequestFor(input: {
   models?: Parameters<AgentSessionRecordStore['reserveOwner']>[0]['models']
 }): Parameters<AgentSessionRecordStore['reserveOwner']>[0] {
   const { params, authority } = input
+  const selectedAccountId = params.fork ? params.fork.selectedAccountId : params.account?.accountId
   return {
     sessionId: input.sessionId,
     location: params.location,
     provider: params.provider,
     accountHome: params.accountHome,
+    ...(selectedAccountId !== undefined ? { selectedAccountId } : {}),
     ...(params.options ? { options: params.options, models: input.models } : {}),
     ...(params.envelope.expectedRuntimeFence === null && params.surfaceTabId
       ? { surfaceTabId: params.surfaceTabId }

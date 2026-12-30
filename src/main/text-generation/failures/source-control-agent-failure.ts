@@ -39,12 +39,13 @@ export function agentHostFailure(label: string): TextGenerationFailureFields {
 const OPERATIONS_WITHOUT_STDOUT_DETAIL: ReadonlySet<TextGenerationOperation> = new Set([
   'branch-name',
   'conversation-name',
-  'dictation-cleanup'
+  'dictation-cleanup',
+  'editor-inline'
 ])
 
 /** The agent's answer without CLI framing; structured output is parsed by the request. */
 export function cleanAgentAnswer(raw: string, operation: TextGenerationOperation): string {
-  if (operation === 'github-reading-translation') {
+  if (operation === 'github-reading-translation' || operation === 'editor-inline') {
     return raw.trim()
   }
   return cleanGeneratedText(raw, operation === 'dictation-cleanup' ? 'prose' : 'git')
@@ -122,6 +123,7 @@ export function emptyResultFailure(
   }
   if (
     operation === 'architecture' ||
+    operation === 'editor-inline' ||
     operation === 'understand-anything' ||
     operation === 'code-review'
   ) {

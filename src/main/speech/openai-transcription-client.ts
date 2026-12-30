@@ -1,6 +1,7 @@
 import { getMainHttpClient } from '../network/http-client'
 import { resampleToRate } from './stt-audio-resample'
 import type { CloudTranscriptionTarget } from './cloud-transcription-target'
+import { assertTeamAllowsCloudVoice } from './voice-team-policy'
 import {
   CLOUD_TRANSCRIPTION_SAMPLE_RATE,
   MAX_CLOUD_TRANSCRIPTION_SECONDS,
@@ -73,6 +74,8 @@ export function postOpenAiTranscription(
   form: FormData,
   signal: AbortSignal
 ): Promise<Response> {
+  // Mio's host client starts dispatch synchronously, so this is the last team-rule check before audio leaves.
+  assertTeamAllowsCloudVoice()
   return getMainHttpClient().fetch(url, {
     method: 'POST',
     // Bearer auth only: keep the provider's cookies out of the shared desktop session.

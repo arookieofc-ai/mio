@@ -5,7 +5,13 @@ import type {
 import { formatPlanLabel } from '@/components/status-bar/usage/usage-roster-formatting'
 import { isCodexPlanWorkspaceLabel } from '../../../../shared/agent-accounts/codex/codex-plan-workspace-label'
 
-type PlanReading = { label: string; runtime: 'host' | 'wsl'; wslDistro: string | null }
+type PlanReading = {
+  label: string | null
+  limits: ProviderRateLimits
+  fetching: boolean
+  runtime: 'host' | 'wsl'
+  wslDistro: string | null
+}
 
 export type ObservedAccountPlans = ReadonlyMap<string, PlanReading>
 
@@ -15,40 +21,46 @@ export function indexObservedAccountPlans(
   active: ProviderRateLimits | null | undefined,
   inactive: readonly InactiveAccountUsage[] | null | undefined
 ): ObservedAccountPlans {
-  const plans = new Map<string, PlanReading & { updatedAt: number }>()
-  const add = (reading: ProviderRateLimits | null | undefined, cacheId?: string): void => {
+  const plans = new Map<string, PlanReading>()
+  const add = (
+    reading: ProviderRateLimits | null | undefined,
+    cache?: InactiveAccountUsage
+  ): void => {
     const account = reading?.usageMetadata?.readingAccount
     const label = formatPlanLabel(reading?.planType, reading?.provider)
     if (
       !reading ||
       !account ||
-      !label ||
-      (cacheId !== undefined && cacheId !== account.accountId)
+      account.apiAccount ||
+      reading.usageMetadata?.unverifiableOwner ||
+      reading.usageMetadata?.ownerNotSetUp ||
+      (cache && cache.accountId !== account.accountId)
     ) {
       return
     }
     const current = plans.get(account.accountId)
-    if (!current || current.updatedAt < reading.updatedAt) {
+    if (!current || current.limits.updatedAt < reading.updatedAt) {
       plans.set(account.accountId, {
-        label,
+        label: label || null,
+        limits: reading,
+        fetching: Boolean(cache?.isFetching || reading.status === 'fetching'),
         runtime: account.runtime,
-        wslDistro: account.wslDistro,
-        updatedAt: reading.updatedAt
+        wslDistro: account.wslDistro
       })
     }
   }
   add(active)
   for (const entry of inactive ?? []) {
-    add(entry.rateLimits, entry.accountId)
+    add(entry.rateLimits, entry)
   }
   return plans
 }
 
-export function getObservedAccountPlan(
+export function getAccountReading(
   plans: ObservedAccountPlans,
   accountId: string,
   slot: { runtime: 'host' | 'wsl'; wslDistro: string | null }
-): string | null {
+): PlanReading | null {
   const reading = plans.get(accountId)
   if (!reading || reading.runtime !== slot.runtime) {
     return null
@@ -57,8 +69,16 @@ export function getObservedAccountPlan(
   return slot.runtime === 'host' ||
     (reading.wslDistro !== null &&
       reading.wslDistro.toLowerCase() === slot.wslDistro?.toLowerCase())
-    ? reading.label
+    ? reading
     : null
+}
+
+export function getObservedAccountPlan(
+  plans: ObservedAccountPlans,
+  accountId: string,
+  slot: { runtime: 'host' | 'wsl'; wslDistro: string | null }
+): string | null {
+  return getAccountReading(plans, accountId, slot)?.label ?? null
 }
 
 /** A saved label like "Personal (Plus)" may already name a plan; never add a second, different one. */

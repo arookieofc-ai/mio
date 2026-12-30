@@ -1,3 +1,4 @@
+import type { JSONContent } from '@tiptap/react'
 import type { StructuredAgentLaunchReceipt } from './structured-agent-session-launch-recovery'
 import type { StructuredLaunchSurfaceAddress } from './structured-agent-session-launch-record'
 import { settleStructuredAgentLaunchPrompt } from './structured-agent-session-launch-prompt'
@@ -14,6 +15,7 @@ import type { ExecutionHostId } from '../../../../../shared/execution-host/execu
 import type { StructuredLaunchAttempt } from './structured-agent-session-launch-request'
 
 import type { StructuredAgentSessionCreateGate } from './structured-agent-session-launch-errors'
+import type { AgentSessionAccountSelection } from '../../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 
 export type StructuredAgentLaunchOptions = StructuredLaunchPromptOptions & {
   /** The user action this start serves; only a re-delivery of it joins its chat. */
@@ -24,6 +26,7 @@ export type StructuredAgentLaunchOptions = StructuredLaunchPromptOptions & {
   promptKeptByCaller?: true
   /** An unsent composer draft that moves into this chat once its session exists. */
   draftFromScope?: string
+  draftDocument?: JSONContent
   // Conversation adoption is launch identity, not a preference; see launchIdentity.
   resumeFrom?: StructuredAgentSessionResumeSource
   forkFrom?: StructuredAgentSessionForkSource
@@ -35,6 +38,8 @@ export type StructuredAgentLaunchOptions = StructuredLaunchPromptOptions & {
   hostSeedOptions?: Readonly<Record<string, string>>
   /** Explicit encoded action input, captured durably before any asynchronous preparation. */
   launchOptions?: Readonly<Record<string, string>>
+  /** Explicit per-chat account choice for the new chat, never a host default. */
+  account?: AgentSessionAccountSelection
   /** Final admission of a source-bound action, immediately before its first create is sent. */
   beforeCreate?: () => boolean
   /** The create waits for this (a source that must stop before the chat writes). */

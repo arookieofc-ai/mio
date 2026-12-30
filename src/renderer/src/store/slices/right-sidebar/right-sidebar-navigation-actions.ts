@@ -1,6 +1,7 @@
 import { DEFAULT_TOOLS_PANEL_SIDE, resolveActivityBarItemSide } from '@/app-shell/workspace-docking'
 import { defaultFileSearchState } from '../editor/search/file-search-state'
-import type { EditorSet } from '../editor/types/editor-set-get'
+import { PROJECTS_SECTION_GROUP_KEY } from '../../../../../shared/sidebar-list/sections/group-keys'
+import type { EditorGet, EditorSet } from '../editor/types/editor-set-get'
 import type { RightSidebarState } from './right-sidebar-state'
 
 type RightSidebarNavigationActions = Pick<
@@ -8,10 +9,14 @@ type RightSidebarNavigationActions = Pick<
   | 'showRightSidebarFiles'
   | 'showRightSidebarSearch'
   | 'showAiVaultSearch'
+  | 'showSessionHistory'
   | 'clearAiVaultSearchFocusRequest'
 >
 
-export function createRightSidebarNavigationActions(set: EditorSet): RightSidebarNavigationActions {
+export function createRightSidebarNavigationActions(
+  set: EditorSet,
+  get: EditorGet
+): RightSidebarNavigationActions {
   return {
     showRightSidebarFiles: () =>
       set((s) => ({
@@ -113,32 +118,33 @@ export function createRightSidebarNavigationActions(set: EditorSet): RightSideba
           }
         }
       }),
-    // Settings sends the user here. The panel owns scope, so this asks rather than writes.
-    showAiVaultSearch: () =>
-      set((s) => ({
-        rightSidebarOpen: true,
-        rightSidebarOpenBySide: {
-          ...s.rightSidebarOpenBySide,
-          [resolveActivityBarItemSide(
-            'vault',
-            s.activityBarSideById,
-            DEFAULT_TOOLS_PANEL_SIDE,
-            s.rightSidebarIsBotSurface
-          )]: true
-        },
-        rightSidebarTab: 'vault' as const,
-        rightSidebarTabBySide: {
-          ...s.rightSidebarTabBySide,
-          [resolveActivityBarItemSide(
-            'vault',
-            s.activityBarSideById,
-            DEFAULT_TOOLS_PANEL_SIDE,
-            s.rightSidebarIsBotSurface
-          )]: 'vault' as const
-        },
-        rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
-        aiVaultSearchFocusRequested: true
-      })),
+    showSessionHistory: () => {
+      const state = get()
+      const { rightSidebarTabBySide: tabs, rightSidebarOpenBySide: open } = state
+      if (tabs.left === 'vault' || tabs.right === 'vault' || state.rightSidebarTab === 'vault') {
+        const left = open.left && tabs.left !== 'vault'
+        const right = open.right && tabs.right !== 'vault'
+        set({
+          rightSidebarTabBySide: {
+            left: tabs.left === 'vault' ? 'explorer' : tabs.left,
+            right: tabs.right === 'vault' ? 'explorer' : tabs.right
+          },
+          rightSidebarOpenBySide: { left, right },
+          rightSidebarOpen: left || right,
+          rightSidebarRouteRequestId: state.rightSidebarRouteRequestId + 1,
+          rightSidebarTab: left ? tabs.left : right ? tabs.right : 'explorer'
+        })
+      }
+      state.setSidebarBody('history')
+      if (state.collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY)) {
+        state.toggleCollapsedGroup(PROJECTS_SECTION_GROUP_KEY)
+      }
+      state.setSidebarOpen(true)
+    },
+    showAiVaultSearch: () => {
+      get().showSessionHistory()
+      set({ aiVaultSearchFocusRequested: true })
+    },
     clearAiVaultSearchFocusRequest: () => set({ aiVaultSearchFocusRequested: false })
   }
 }

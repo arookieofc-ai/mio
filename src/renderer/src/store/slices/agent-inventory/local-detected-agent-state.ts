@@ -66,8 +66,10 @@ export const createLocalDetectedAgentState: LocalDetectedAgentStateCreator = (se
       nativeInventoryRequested = true
       return refreshLocalAgentInventory(set, get, lifecycle, undefined, false, {}, true)
     },
-    ensureAllDetectedAgents: (worktreeId?: string | null): Promise<TuiAgent[]> =>
-      actions.ensureDetectedAgents(worktreeId, false, true),
+    ensureAllDetectedAgents: (
+      worktreeId?: string | null,
+      nativeHost = false
+    ): Promise<TuiAgent[]> => actions.ensureDetectedAgents(worktreeId, nativeHost, true),
     isLocalAgentInventoryRefused: (worktreeId?: string | null): boolean =>
       lifecycle.refusedContextKeys.has(
         localAgentInventoryContextKey(

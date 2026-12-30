@@ -1,5 +1,4 @@
 import type { JSX, ReactNode } from 'react'
-import { Files, GitBranch, ListChecks, PanelRight } from 'lucide-react'
 import {
   AI_VAULT_AGENT_LABELS,
   AI_VAULT_AGENTS
@@ -8,7 +7,7 @@ import {
   getLocalExecutionHostLabel,
   LOCAL_EXECUTION_HOST_ID
 } from '../../../../shared/execution-host/execution-host'
-import { AgentSessionHistoryIcon } from '@/components/right-sidebar/activity-bar/agent-session-history-icon'
+import { SidebarSessionTabs } from '@/components/sidebar/SidebarSessionViews'
 import { AiVaultPanelHeader } from '@/components/right-sidebar/ai-vault/panel/AiVaultPanelHeader'
 import { highlightedSearchSnippet } from '@/components/right-sidebar/ai-vault/search/AiVaultSearchEvidence'
 import { DEFAULT_AI_VAULT_SESSION_LIMIT } from '@/components/right-sidebar/ai-vault/session-list/ai-vault-session-limit'
@@ -48,46 +47,6 @@ const DEMO_HEADER_PROPS = {
   onRefresh: noop
 } as const
 
-function DemoActivityTab({
-  active = false,
-  children
-}: {
-  active?: boolean
-  children: ReactNode
-}): JSX.Element {
-  return (
-    <span
-      data-active={active}
-      className="flex size-7 items-center justify-center rounded-md text-muted-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-foreground"
-    >
-      {children}
-    </span>
-  )
-}
-
-function DemoActivityStrip(): JSX.Element {
-  return (
-    <div className="flex h-10 items-center gap-1 border-b border-sidebar-border px-2">
-      <DemoActivityTab>
-        <Files className="size-4" />
-      </DemoActivityTab>
-      <DemoActivityTab active>
-        <AgentSessionHistoryIcon size={16} />
-      </DemoActivityTab>
-      <DemoActivityTab>
-        <GitBranch className="size-4" />
-      </DemoActivityTab>
-      <DemoActivityTab>
-        <ListChecks className="size-4" />
-      </DemoActivityTab>
-      <span className="flex-1" />
-      <DemoActivityTab>
-        <PanelRight className="size-4" />
-      </DemoActivityTab>
-    </div>
-  )
-}
-
 export function DemoSessionPanel({
   query = '',
   searching = false,
@@ -109,7 +68,7 @@ export function DemoSessionPanel({
         inert
         className="@container/ai-vault relative flex h-[22rem] w-full max-w-[22rem] flex-col overflow-hidden rounded-xl border border-border/80 bg-sidebar text-left shadow-xs"
       >
-        <DemoActivityStrip />
+        <SidebarSessionTabs view="history" onChange={noop} />
         <AiVaultPanelHeader
           {...DEMO_HEADER_PROPS}
           query={query}

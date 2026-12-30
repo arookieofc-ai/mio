@@ -7,6 +7,7 @@ import { botTarget, callBotRpc } from '@/lib/bot-hosts'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { BOTS_GROUP_ATTACHMENTS_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
+import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup, BotGroupMessage } from '../../../../shared/bots/bot-group'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
@@ -14,6 +15,7 @@ import type { NativeChatStructuredComposerTransport } from '../native-chat/compo
 import { useNativeChatHostOutageTexts } from '../native-chat/host-access/use-native-chat-host-send-gate'
 import type { BotGroupSession } from './BotGroupSessionReader'
 import { useBotHostLabel } from './use-bot-host-label'
+import { useBotGroupCommands } from './use-bot-group-commands'
 
 const NO_OPTIONS: NativeChatStructuredComposerTransport['optionsSurface'] = {
   getSnapshot: () => [],
@@ -38,7 +40,7 @@ async function sendBotGroupPost({
   setSending: (sending: boolean) => void
   onSent: (message: BotGroupMessage) => void
   onError: (error: string | null) => void
-}): Promise<boolean> {
+}): Promise<BotGroupMessage | null> {
   setSending(true)
   try {
     const { message } = await callBotRpc<{ message: BotGroupMessage }>(group, 'bots.groups.send', {
@@ -51,10 +53,10 @@ async function sendBotGroupPost({
     })
     onSent(message)
     onError(null)
-    return true
+    return message
   } catch (error) {
     onError(botErrorText(error))
-    return false
+    return null
   } finally {
     setSending(false)
   }
@@ -64,6 +66,7 @@ export function useBotGroupComposerTransport({
   roomId,
   threadId,
   group,
+  bots,
   chosen,
   onSent,
   onError
@@ -71,10 +74,15 @@ export function useBotGroupComposerTransport({
   roomId: string
   threadId: string | undefined
   group: BotGroup | undefined
+  bots: readonly Bot[] | undefined
   chosen: BotGroupSession | undefined
   onSent: (message: BotGroupMessage) => void
   onError: (error: string | null) => void
-}): NativeChatStructuredComposerTransport {
+}): {
+  transport: NativeChatStructuredComposerTransport
+  post: (text: string) => Promise<BotGroupMessage | null>
+  posting: boolean
+} {
   const t = useTranslate()
   const [sending, setSending] = useState(false)
   const sendingRef = useRef(false)
@@ -119,7 +127,22 @@ export function useBotGroupComposerTransport({
         )
       : null)
 
-  return {
+  const post = async (text: string): Promise<BotGroupMessage | null> =>
+    group
+      ? sendBotGroupPost({
+          group,
+          threadId,
+          text,
+          images: [],
+          setSending: setSendingState,
+          onSent,
+          onError
+        })
+      : null
+
+  const commands = useBotGroupCommands(group, bots ?? [])
+
+  const transport: NativeChatStructuredComposerTransport = {
     runtime: runtimeEnvironmentId ? 'remote' : 'local',
     sessionId: uploadSessionId ?? `bot-group:${roomId}`,
     runtimeEnvironmentId,
@@ -131,6 +154,7 @@ export function useBotGroupComposerTransport({
     worktreeId: group && folderWorkspaceKey(group.folderWorkspaceId),
     optionsSurface: chosen?.optionSurface ?? NO_OPTIONS,
     optionSnapshot: chosen?.optionSnapshot ?? [],
+    contextUsage: chosen?.contextUsage,
     sendOut: sending,
     ...(sendBlockedReason !== null ? { sendBlockedReason } : {}),
     send: async (text, attachments) => {
@@ -141,27 +165,20 @@ export function useBotGroupComposerTransport({
         onError(attachmentBlockedNotice)
         return false
       }
-      return sendBotGroupPost({
-        group,
-        threadId,
-        text,
-        images: attachments.map(({ path }) => path),
-        setSending: setSendingState,
-        onSent,
-        onError
-      })
+      return (
+        (await sendBotGroupPost({
+          group,
+          threadId,
+          text,
+          images: attachments.map(({ path }) => path),
+          setSending: setSendingState,
+          onSent,
+          onError
+        })) !== null
+      )
     },
-    dispatchCommand: async (text) =>
-      text.startsWith('/')
-        ? {
-            handled: true,
-            accepted: false,
-            error: t(
-              'bots.groups.useEachBotSNativeSessionForCommands',
-              'Use each bot’s native session for commands.'
-            )
-          }
-        : { handled: false, accepted: false, error: null },
+    ...commands,
     onError
   }
+  return { transport, post, posting: sending }
 }

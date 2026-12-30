@@ -1,3 +1,4 @@
+import { refreshUsageLimitAccountSwitch } from '@/lib/provider-accounts/usage-limit-account-switch'
 import type { AntigravityChatAuthConfig } from '../../../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import {
   ANTIGRAVITY_ACCOUNT_ACTION_TIMEOUT_MS,
@@ -23,6 +24,7 @@ import type {
   AntigravityChatAuthDetection
 } from '../../../../../shared/rpc-contract/accounts/antigravity-accounts-params'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { useAppStore } from '@/store/index'
 import {
   assertRuntimeEnvironmentCapability,
   runtimeEnvironmentSupportsCapability
@@ -75,7 +77,8 @@ export async function selectAntigravityAccount(
     owner.kind === 'local' && !isWebClientLocation()
       ? { movesRunningSessions: true as const }
       : { runningSessions }
-  return callRuntimeRpc(
+  const previousSwitch = useAppStore.getState().settings?.manualAccountSwitchAt?.antigravity ?? 0
+  const result = await callRuntimeRpc<AntigravityAccountSelectResult>(
     owner,
     'accounts.antigravitySelect',
     { target, accountId, ...terminals },
@@ -89,6 +92,17 @@ export async function selectAntigravityAccount(
           : { target, accountId }
     }
   )
+  if (owner.kind === 'local' && target.runtime === 'host') {
+    const change = result.runningTerminals
+    void refreshUsageLimitAccountSwitch(
+      'antigravity',
+      previousSwitch,
+      change?.previousAccountId ?? null,
+      change?.accountId ?? accountId,
+      change?.accountEmails
+    )
+  }
+  return result
 }
 
 async function assertChatSignInHost(owner: RuntimeClientTarget): Promise<void> {

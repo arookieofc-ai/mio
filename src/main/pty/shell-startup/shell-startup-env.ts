@@ -3,14 +3,14 @@ import { posix } from 'node:path'
 import { trimBoundedCollection } from '../../../shared/collections/bounded-collection'
 
 // Scan only the active shell family; mixing files lets unused config override the real startup value.
-const ZSH_ENV_FILE = '.zshenv'
-const ZSH_AFTER_ENV_FILES = ['.zprofile', '.zshrc', '.zlogin']
+export const ZSH_ENV_FILE = '.zshenv'
+export const ZSH_AFTER_ENV_FILES = ['.zprofile', '.zshrc', '.zlogin']
 // Mio login Bash sources the first available login file and does not force .bashrc.
-const BASH_LOGIN_FILES = ['.bash_profile', '.bash_login', '.profile']
+export const BASH_LOGIN_FILES = ['.bash_profile', '.bash_login', '.profile']
 // fish reads sorted conf.d snippets before config.fish for login and non-login shells.
-const FISH_SNIPPET_DIR = 'conf.d'
-const FISH_SNIPPET_SUFFIX = '.fish'
-const FISH_CONFIG_FILE = 'config.fish'
+export const FISH_SNIPPET_DIR = 'conf.d'
+export const FISH_SNIPPET_SUFFIX = '.fish'
+export const FISH_CONFIG_FILE = 'config.fish'
 
 // `parameter` also reads unexported assignments, which zsh still uses for its own startup (ZDOTDIR).
 type StartupFileSyntax = 'export' | 'parameter' | 'fish-set'

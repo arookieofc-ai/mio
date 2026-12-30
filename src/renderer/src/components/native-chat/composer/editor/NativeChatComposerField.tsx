@@ -1,4 +1,5 @@
 import { NativeChatPromptEditor } from './NativeChatPromptEditor'
+import { readNativeChatDraftSnapshot } from '../../drafts/native-chat-draft-views'
 import { notifyNativeChatComposerState } from '../focus/native-chat-composer-mount'
 import type { NativeChatComposerInput } from './native-chat-composer-input'
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
@@ -203,10 +204,32 @@ export function NativeChatComposerField({
     }
     droppedDraftClearRef.current = false
     if (draft !== editorDraftRef.current && textarea.value !== draft) {
+      const stored = readNativeChatDraftSnapshot(draftScopeKey, draft)
+      if (stored?.document) {
+        // Tiptap mounts React pills with flushSync, which cannot run inside a layout effect.
+        let active = true
+        const before = textarea.value
+        queueMicrotask(() => {
+          if (
+            active &&
+            textareaRef.current === textarea &&
+            textarea.value === before &&
+            !imeEnterGesture.isComposing() &&
+            readNativeChatDraftSnapshot(draftScopeKey, draft)?.document === stored.document
+          ) {
+            textarea.value = draft
+            editorDraftRef.current = draft
+          }
+        })
+        return () => {
+          active = false
+        }
+      }
       textarea.value = draft
     }
     editorDraftRef.current = draft
-  }, [draft, imeEnterGesture, textareaRef])
+    return undefined
+  }, [draft, draftScopeKey, imeEnterGesture, textareaRef])
 
   // Stable so the memoized option pickers keep their identity.
   const focusComposer = useCallback(() => textareaRef.current?.focus(), [textareaRef])

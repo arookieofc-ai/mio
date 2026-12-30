@@ -111,6 +111,11 @@ export const BotGroupMessageSchema = lazyZodSchema(() =>
     ]),
     text: z.string(),
     images: z.array(BotGroupMessageImageSchema).optional(),
+    /** The post is this command, which each turn runs instead of reading the room. */
+    command: z
+      .object({ name: z.string().min(1), instructions: z.string().min(1).optional() })
+      .optional()
+      .catch(undefined),
     createdAt: z.number(),
     rootRequestId: z.string().optional(),
     rootSequence: z.number().optional(),

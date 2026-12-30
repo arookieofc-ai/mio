@@ -34,6 +34,7 @@ import {
   useOpenWeb
 } from './BotItemLinks'
 import { useBotItemPrWorkspacesVisible } from './use-bot-item-live-pr'
+import { useBotItemOffline } from './bot-item-offline-context'
 
 export function BotItemLinkChips({
   bot,
@@ -59,6 +60,11 @@ function LinkChips({
   chat: string
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const offline = useBotItemOffline()
+  const [overflowOpen, setOverflowOpen] = useState(false)
+  if (offline && overflowOpen) {
+    setOverflowOpen(false)
+  }
   // Chips for the newest page only: an item holds up to 1,000 links, and two lines show far fewer.
   const rows = useMemo(
     () => botItemLinkChipOrder(botItemLinkPage(links, BOT_ITEM_LINK_ROWS).rows),
@@ -90,16 +96,20 @@ function LinkChips({
             aria-hidden={index >= shown || undefined}
             className="flex min-w-0 max-w-full"
           >
-            <Chip bot={bot} chat={chat} row={row} fileContext={fileContext} />
+            <Chip bot={bot} chat={chat} row={row} fileContext={fileContext} offline={offline} />
           </li>
         ))}
       </ul>
       {rest > 0 ? (
-        <Popover>
+        <Popover
+          open={!offline && overflowOpen}
+          onOpenChange={(next) => setOverflowOpen(!offline && next)}
+        >
           <PopoverTrigger asChild>
             <Button
               variant="outline"
               size="xs"
+              disabled={offline}
               aria-label={t('bots.items.view.moreLinks', '{{count}} more links', {
                 count: rest
               })}
@@ -118,13 +128,15 @@ function LinkChips({
               overflow.current?.focus()
             }}
           >
-            <div
-              ref={overflow}
-              tabIndex={-1}
-              className="scrollbar-sleek max-h-60 overflow-y-auto p-1 outline-none"
-            >
-              <BotItemLinkRowList bot={bot} links={links} chat={chat} />
-            </div>
+            <fieldset disabled={offline} className="contents">
+              <div
+                ref={overflow}
+                tabIndex={-1}
+                className="scrollbar-sleek max-h-60 overflow-y-auto p-1 outline-none"
+              >
+                <BotItemLinkRowList bot={bot} links={links} chat={chat} />
+              </div>
+            </fieldset>
           </PopoverContent>
         </Popover>
       ) : null}
@@ -191,11 +203,13 @@ function useChipsThatFit(
 function WorkerChip({
   bot,
   chat,
-  link
+  link,
+  offline
 }: {
   bot: Bot
   chat: string
   link: Extract<BotItemLinkRow, { kind: 'worker' }>['link']
+  offline: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const worker = botItemWorkerRow(link)
@@ -226,8 +240,8 @@ function WorkerChip({
                 aria-label={t('bots.activity.stopWorker', 'Stop {{value0}}', {
                   value0: worker.title
                 })}
-                disabled={stopping}
-                onClick={stop}
+                disabled={stopping || offline}
+                onClick={offline ? undefined : stop}
                 className="mr-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
               >
                 <Square className="size-2.5 fill-current" />
@@ -254,17 +268,19 @@ function Chip({
   bot,
   chat,
   row,
-  fileContext
+  fileContext,
+  offline
 }: {
   bot: Bot
   chat: string
   row: BotItemLinkRow
   fileContext: BotItemFileContext | undefined
+  offline: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   switch (row.kind) {
     case 'worker':
-      return <WorkerChip bot={bot} chat={chat} link={row.link} />
+      return <WorkerChip bot={bot} chat={chat} link={row.link} offline={offline} />
     case 'github':
       return <GitHubChip row={row} />
     case 'server-pr':

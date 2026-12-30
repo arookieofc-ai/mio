@@ -1,3 +1,5 @@
+import type { ParseError } from 'jsonc-parser'
+import { hooksJsonErrorStatus } from '../agent-hooks/installation/configuration/hooks-json-read'
 import { basename } from 'node:path'
 import type { SFTPWrapper } from 'ssh2'
 import type { AgentHookInstallStatus } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
@@ -68,7 +70,12 @@ function buildStatus(
 }
 
 /** Null source means the file exists but could not be read or parsed. */
-type ZCodeHookFile = { path: string; source: ZCodeConfigSource | null; readError?: string }
+type ZCodeHookFile = {
+  path: string
+  source: ZCodeConfigSource | null
+  readError?: string
+  unparsable?: boolean
+}
 
 // zcode-app-cli creates setting.json on first launch and migrates config.json into it; a stub would pre-empt that.
 function withExistingSettingsFile(config: ZCodeHookFile, settings: ZCodeHookFile): ZCodeHookFile[] {
@@ -78,10 +85,11 @@ function withExistingSettingsFile(config: ZCodeHookFile, settings: ZCodeHookFile
 }
 
 async function readLocalHookFiles(): Promise<ZCodeHookFile[]> {
-  const read = async (path: string): Promise<ZCodeHookFile> => ({
-    path,
-    source: await readZCodeConfigSource(path)
-  })
+  const read = async (path: string): Promise<ZCodeHookFile> => {
+    const errors: ParseError[] = []
+    const source = await readZCodeConfigSource(path, errors)
+    return { path, source, unparsable: errors.length > 0 }
+  }
   const [config, settings] = await Promise.all([
     read(getZCodeConfigPath()),
     read(getZCodeAppCliSettingsPath())
@@ -90,12 +98,12 @@ async function readLocalHookFiles(): Promise<ZCodeHookFile[]> {
 }
 
 function readHookFileStatus(
-  { path, source }: ZCodeHookFile,
+  { path, source, unparsable }: ZCodeHookFile,
   scriptFileName: string
 ): AgentHookInstallStatus {
   return source
     ? buildStatus(source.config, path, scriptFileName)
-    : zcodeHookError(path, `Could not read ZCode ${basename(path)}`)
+    : hooksJsonErrorStatus('zcode', path, `Could not read ZCode ${basename(path)}`, unparsable)
 }
 
 // Upstream ZCode and zcode-app-cli each read only their own file, so both must carry the hooks.

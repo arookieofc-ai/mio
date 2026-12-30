@@ -251,6 +251,7 @@ export function movePaneToNewTab(
     panes: { ...tab.panes, root: removeLayoutLeaf(tab.panes.root, leafId) }
   }
   if (source.panes.chatLeafId === leafId) {
+    source.viewMode = 'terminal'
     delete source.panes.chatLeafId
   }
   const sourceGroup = workspace.groups.find((group) => group.tabOrder.includes(tab.id))

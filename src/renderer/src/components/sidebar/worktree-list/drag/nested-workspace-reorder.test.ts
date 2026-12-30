@@ -11,7 +11,6 @@ it('un-nests only the same-id copy dropped outside its own parent', () => {
     [getWorktreeHostIdentity(left), 'parent-b']
   ])
   const rows = getReorderUnnestRows({
-    legacyIds: ['C'],
     pickedCopies: [kept, left],
     sourceGroupIdentities: [...parentOf.keys()],
     folderParentOf: () => undefined,

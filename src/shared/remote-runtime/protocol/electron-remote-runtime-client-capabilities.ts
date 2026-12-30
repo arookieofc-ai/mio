@@ -9,6 +9,7 @@ import {
   STRUCTURED_CHAT_PROMPT_TELEMETRY_CLIENT_CAPABILITY
 } from '../../agent-session/requests/structured-chat-dispatch-telemetry'
 import { NATIVE_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from './protocol-version'
+import { FULL_DUPLEX_PEER_RUNTIME_CAPABILITY } from './full-duplex-peer-capability'
 import { GOOGLE_SETUP_CARDS_CLIENT_CAPABILITY } from '../../google/google-connect-types'
 import {
   AGENT_STATUS_RESTORED_UNCONFIRMED_RUNTIME_CAPABILITY,
@@ -53,5 +54,7 @@ export const ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES = [
   // The renderer draws an agent's Google setup cards, Connect included.
   GOOGLE_SETUP_CARDS_CLIENT_CAPABILITY,
   // History's Show more counts the rows a host hid, so a chat may list once.
-  AI_VAULT_CHAT_ROWS_CLIENT_CAPABILITY
+  AI_VAULT_CHAT_ROWS_CLIENT_CAPABILITY,
+  // Single-connection full-duplex peer RPC and multiplexed binary streams.
+  FULL_DUPLEX_PEER_RUNTIME_CAPABILITY
 ] as const

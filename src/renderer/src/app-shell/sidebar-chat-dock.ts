@@ -7,6 +7,7 @@ import { collectTabGroupLayoutGroupIds } from '../../../shared/workspace-layout/
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
 import { selectAppRailVisible } from '@/components/app-rail/app-rail-layout'
 import type { AppState } from '@/store/types'
+import { DEFAULT_TOOLS_PANEL_SIDE, resolveActivityBarItemSide } from './workspace-docking'
 
 export type WorkspaceChatDockState = {
   chatGroupId: string | null
@@ -16,11 +17,11 @@ export type WorkspaceChatDockState = {
   canShowChatInSidebar: boolean
 }
 
-export const SIDEBAR_CHAT_DEFAULT_WIDTH = 420
+export const SIDEBAR_CHAT_DEFAULT_WIDTH = 300
 export const SIDEBAR_CHAT_MIN_WIDTH = 300
 export const SIDEBAR_CHAT_MAX_WIDTH = 760
 
-/** Shared flex-row-reverse container so chat overlays anchor across both center and right sidebar without remounting. */
+/** Common ancestor of the center and both tool docks, so retained panes can follow their anchors. */
 export const ChatOverlayHostContext = createContext<HTMLElement | null>(null)
 
 export function resolveWorkspaceChatDock(
@@ -66,48 +67,65 @@ export function resolveWorkspaceChatDock(
   }
 }
 
-type DockSelectorState = Pick<
-  AppState,
-  | 'settings'
-  | 'activeView'
-  | 'activeWorktreeId'
-  | 'sidebarOpen'
-  | 'sidebarChatSelected'
-  | 'groupsByWorktree'
-  | 'layoutByWorktree'
->
-
 export function selectWorkspaceChatDock(
-  state: Pick<AppState, 'settings' | 'groupsByWorktree' | 'layoutByWorktree'>,
+  state: Pick<
+    AppState,
+    'settings' | 'groupsByWorktree' | 'layoutByWorktree' | 'rightSidebarIsBotSurface'
+  >,
   worktreeId: string | null | undefined
 ): WorkspaceChatDockState {
   return resolveWorkspaceChatDock(
     worktreeId,
     worktreeId ? state.groupsByWorktree[worktreeId] : undefined,
     worktreeId ? state.layoutByWorktree[worktreeId] : undefined,
-    selectAppRailVisible(state)
+    selectAppRailVisible(state) && !state.rightSidebarIsBotSurface
   )
 }
 
 export function selectDockedChatGroupId(
-  state: Pick<AppState, 'settings' | 'groupsByWorktree' | 'layoutByWorktree'>,
+  state: Pick<
+    AppState,
+    'settings' | 'groupsByWorktree' | 'layoutByWorktree' | 'rightSidebarIsBotSurface'
+  >,
   worktreeId: string | null | undefined
 ): string | null {
   const dock = selectWorkspaceChatDock(state, worktreeId)
   return dock.isDocked ? dock.chatGroupId : null
 }
 
-/** True when the right sidebar slot is owned by the docked Chat panel (only while non-chat content is open). */
-export function selectChatRailPanel(state: DockSelectorState): boolean {
-  if (!state.sidebarChatSelected || state.activeView !== 'terminal') {
-    return false
-  }
-  return selectWorkspaceChatDock(state, state.activeWorktreeId).canShowChatInSidebar
+export function selectAgentTasksAvailable(state: AppState): boolean {
+  return (
+    selectAppRailVisible(state) &&
+    state.activeView === 'terminal' &&
+    Boolean(state.activeWorktreeId) &&
+    state.activeWorktreeId !== FLOATING_TERMINAL_WORKTREE_ID &&
+    !state.rightSidebarIsBotSurface
+  )
 }
 
-/** True when the docked Chat panel is actually visible on screen in the right sidebar. */
-export function selectDockedChatSidebarVisible(state: DockSelectorState): boolean {
-  return state.sidebarOpen && selectChatRailPanel(state)
+export function selectAgentTasksSide(state: AppState): 'left' | 'right' {
+  return state.activityBarPosition === 'side'
+    ? resolveActivityBarItemSide('agent-tasks', state.activityBarSideById)
+    : DEFAULT_TOOLS_PANEL_SIDE
+}
+
+export function selectChatRailPanel(state: AppState): boolean {
+  if (!state.rightSidebarOpen || !selectAgentTasksAvailable(state)) {
+    return false
+  }
+  if (state.activityBarPosition === 'top') {
+    return state.rightSidebarTab === 'agent-tasks'
+  }
+  const side = selectAgentTasksSide(state)
+  return state.rightSidebarOpenBySide[side] && state.rightSidebarTabBySide[side] === 'agent-tasks'
+}
+
+export function selectDockedChatSidebarVisible(state: AppState): boolean {
+  return (
+    state.sidebarChatDetailOpen &&
+    selectChatRailPanel(state) &&
+    selectWorkspaceChatDock(state, state.activeWorktreeId).isDocked
+  )
 }
 
 export function hasVisibleLayoutGroup(

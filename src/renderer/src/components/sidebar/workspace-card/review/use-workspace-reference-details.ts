@@ -6,12 +6,11 @@ import type { Worktree } from '../../../../../../shared/worktree/types'
 import { getWorkspaceAttachmentKey } from '../../../../../../shared/workspace-attachments/workspace-attachment-normalization'
 import { getReadonlyWorkspaceAttachments } from '../../../../../../shared/workspace-attachments/workspace-attachments'
 import type { WorktreeCardPrDisplay } from './worktree-card-pr-display'
-import { canReadWorkspaceReferenceReview } from './workspace-reference-review-source'
+import { findReviewReferenceRequest } from './worktree-card-current-review'
 import { useWslHostOffForRepo } from './use-wsl-host-off-review'
 import {
   getWorkspaceReferenceRequest,
   getWorkspaceReferenceRuntimeVersion,
-  matchWorkspaceReferenceReview,
   type WorkspaceReferenceDetailsMap
 } from './workspace-reference-details'
 import {
@@ -76,35 +75,20 @@ export function useWorkspaceReferenceDetails(
   if (requests.length === 0) {
     return EMPTY_REFERENCE_DETAILS
   }
-  let singleMatch: ReferenceRequest | undefined
-  if (review?.url && review.state) {
-    let matchCount = 0
-    for (const request of requests) {
-      if (
-        matchWorkspaceReferenceReview(request.item, review) &&
-        canReadWorkspaceReferenceReview(request, review.provider)
-      ) {
-        matchCount += 1
-        singleMatch = matchCount === 1 ? request : undefined
-        if (matchCount > 1) {
-          break
-        }
-      }
-    }
-  }
+  const reviewRequest = findReviewReferenceRequest(requests, review)
   const state = getAppStoreState()
   const result: Record<string, WorkspaceReferenceDetailsMap[string]> = {}
   for (const request of requests) {
     const entry = getWorkspaceReferenceLookup(request, state)?.getEntry()
-    const primary =
-      singleMatch === request && review?.url && review.state
-        ? { title: review.title, url: review.url, review, stale: true }
+    const current =
+      reviewRequest === request && review?.url
+        ? { title: review.title, url: review.url, review }
         : undefined
     result[getWorkspaceAttachmentKey(request.item)] = entry
       ? entry.data
-        ? { ...entry.data, stale: entry.stale || hostOff }
+        ? { ...(current ?? entry.data), stale: entry.stale || hostOff }
         : undefined
-      : primary
+      : current && { ...current, stale: true }
   }
   return result
 }

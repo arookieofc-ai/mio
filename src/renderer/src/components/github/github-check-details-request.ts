@@ -51,7 +51,8 @@ export function requestGitHubCheckRunDetails(
             workflowRunId: check.workflowRunId,
             checkName: check.name,
             url: check.url,
-            prRepo: ctx.prRepo
+            prRepo: ctx.prRepo,
+            wakeWslDistro: true
           },
           { timeoutMs: 30_000, signal }
         )
@@ -63,7 +64,8 @@ export function requestGitHubCheckRunDetails(
           workflowRunId: check.workflowRunId,
           checkName: check.name,
           url: check.url,
-          prRepo: ctx.prRepo
+          prRepo: ctx.prRepo,
+          wakeWslDistro: true
         })
   )
   void detailsRequest

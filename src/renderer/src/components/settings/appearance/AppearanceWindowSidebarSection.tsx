@@ -25,6 +25,7 @@ import {
 } from './appearance-usage-percentage-search'
 
 import { LeftSidebarAppearanceSetting } from './LeftSidebarAppearanceSetting'
+import { SidebarSectionsSetting } from './SidebarSectionsSetting'
 import { getStatusBarUsageFormatEntry } from './appearance-status-bar-usage-format-search'
 import { getStatusBarMemoryEntry } from './appearance-status-bar-memory-search'
 import { StatusBarMemorySetting } from './StatusBarMemorySetting'
@@ -129,6 +130,12 @@ export function AppearanceWindowSidebarSection({
       >
         <LeftSidebarAppearanceSetting settings={settings} updateSettings={updateSettings} />
       </SearchableSetting>
+
+      <SidebarSectionsSetting
+        settings={settings}
+        updateSettings={updateSettings}
+        forceVisible={forceVisiblePrimary}
+      />
 
       <SearchableSetting
         title={statusBarTitle}

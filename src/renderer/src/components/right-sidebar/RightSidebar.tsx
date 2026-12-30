@@ -1,14 +1,11 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ActivityBarSide } from '../../../../shared/ui-chrome/ui-chrome-types'
 import { useAppStore } from '@/store/index'
 import { useShallow } from 'zustand/react/shallow'
 import { getTopActivityBarLayout } from './activity-bar/activity-bar-overflow'
 import { measureTabTitle } from './right-sidebar-tab-title-width'
-import {
-  RightSidebarSideActivityBar,
-  useDockedLeftBotsRailEntry
-} from './activity-bar/RightSidebarSideActivityBar'
+import { RightSidebarSideActivityBar } from './activity-bar/RightSidebarSideActivityBar'
 import { activityBarSideFor } from './activity-bar/activity-bar-docking'
 import { finishActivityBarDrag, SideActivityDragOverlay } from './activity-bar/activity-bar-drag'
 import { activityOrderForPage, arrangeActivityItems } from './activity-bar/activity-bar-arrangement'
@@ -19,6 +16,7 @@ import {
 } from './layout/right-sidebar-width'
 import { getRightSidebarActivityBarWidth } from './layout/right-sidebar-activity-bar-width'
 import { RightSidebarRailDndHost } from '@/app-shell/WorkspaceRailDndContext'
+import { activityBarItemId, DEFAULT_TOOLS_PANEL_SIDE } from '@/app-shell/workspace-docking'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { useMeasuredWidth } from './layout/right-sidebar-measured-width'
 import { RightSidebarPanelSurface } from './right-sidebar-panel-surface'
@@ -42,22 +40,23 @@ import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/wor
 import { normalizeRightSidebarRoute } from '@/store/slices/right-sidebar/right-sidebar-route'
 
 function RightSidebarInner({
-  defaultSide,
+  chatPanelRef,
   leftDock,
   leftRailDock,
   panelToolsRef,
   rightDock,
   rightRailDock
 }: {
-  defaultSide: ActivityBarSide
+  chatPanelRef?: React.Ref<HTMLDivElement>
   leftDock: HTMLElement | null
   /** Defined when the left activity rail is hosted inside AppRail. */
   leftRailDock?: HTMLElement | null
   panelToolsRef?: React.Ref<HTMLDivElement>
   rightDock: HTMLElement | null
-  /** Defined (`null` while AppRail mounts, then its tools dock element) when AppRail hosts right-docked tools. */
+  /** Defined when AppRail hosts right-docked tools. Null while the rail is empty or mounting. */
   rightRailDock?: HTMLElement | null
 }): React.JSX.Element {
+  const defaultSide = DEFAULT_TOOLS_PANEL_SIDE
   useUiLanguageRevision()
   useBotPanelMemory()
   const islands = useAppStore((s) => s.settings?.workbenchLayout !== 'classic')
@@ -71,11 +70,6 @@ function RightSidebarInner({
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
   const rightSidebarOpenBySide = useAppStore((s) => s.rightSidebarOpenBySide)
   const rightSidebarTabBySide = useAppStore((s) => s.rightSidebarTabBySide)
-  const routeRequestId = useAppStore((s) => s.rightSidebarRouteRequestId)
-  const routeFocusesVaultSearch = useAppStore((s) => s.rightSidebarRouteFocusesVaultSearch)
-  const settingsFocusRequested = useAppStore((s) => s.aiVaultSearchFocusRequested)
-  const lastRouteRequestId = useRef(routeRequestId)
-  const [focusVaultSearch, setFocusVaultSearch] = useState(false)
   const userRightSidebarWidth = useAppStore((s) => s.rightSidebarWidth)
   const captureWidth = usePluginViewCaptureStore((s) => s.panelWidth)
   const rightSidebarWidth = captureWidth ?? userRightSidebarWidth
@@ -105,7 +99,6 @@ function RightSidebarInner({
     setRightSidebarIsBotSurface(isBotSurface)
     return () => setRightSidebarIsBotSurface(false)
   }, [isBotSurface, setRightSidebarIsBotSurface])
-  const dockedLeftBots = useDockedLeftBotsRailEntry(vertical)
   const { effectiveTab: routedEffectiveTab, selectActivityTab: selectRoutedActivityTab } =
     useRightSidebarTabRouting({
       visibleItems: availableItems,
@@ -151,7 +144,7 @@ function RightSidebarInner({
         state.showRightSidebarFiles()
         return
       }
-      setRightSidebarSideTab(targetSide, tab, { focusVaultSearch: fromKeyboard })
+      setRightSidebarSideTab(targetSide, tab)
     },
     [defaultSide, selectRoutedActivityTab, setRightSidebarSideTab, vertical]
   )
@@ -193,9 +186,15 @@ function RightSidebarInner({
     rightTab,
     availableItems
   ])
+  const checksItem = availableItems.find((item) => item.id === 'checks' || item.id === 'pr-checks')
   const orderedItems = useMemo(
     () =>
-      arrangeActivityItems(availableItems, activityOrderForPage({ order, botOrder }, isBotPage)),
+      arrangeActivityItems(
+        availableItems.filter(
+          (item) => item.id !== 'vault' && activityBarItemId(item.id) === item.id
+        ),
+        activityOrderForPage({ order, botOrder }, isBotPage)
+      ),
     [availableItems, order, botOrder, isBotPage]
   )
   const visibleItems = useMemo(
@@ -214,45 +213,16 @@ function RightSidebarInner({
     [effectiveTabBySide.left, effectiveTabBySide.right, hidden, orderedItems]
   )
   useEffect(() => cancelActivityBarFocusHandoff, [])
-  useEffect(() => {
-    if (lastRouteRequestId.current === routeRequestId) {
-      if (!rightSidebarOpen || creatingWorktree || routedEffectiveTab !== 'vault') {
-        setFocusVaultSearch(false)
-      }
-      return
+  const historyOpen = vertical
+    ? (openBySide.left && leftTab === 'vault') || (openBySide.right && rightTab === 'vault')
+    : rightSidebarOpen && routedEffectiveTab === 'vault'
+  useLayoutEffect(() => {
+    if (historyOpen) {
+      useAppStore.getState().showSessionHistory()
     }
-    lastRouteRequestId.current = routeRequestId
-    setFocusVaultSearch(
-      routeFocusesVaultSearch &&
-        rightSidebarOpen &&
-        !creatingWorktree &&
-        rightSidebarTab === 'vault' &&
-        routedEffectiveTab === 'vault' &&
-        !settingsFocusRequested
-    )
-  }, [
-    routeRequestId,
-    rightSidebarOpen,
-    rightSidebarTab,
-    routedEffectiveTab,
-    creatingWorktree,
-    settingsFocusRequested,
-    routeFocusesVaultSearch
-  ])
-  useEffect(() => {
-    if (!focusVaultSearch) {
-      return
-    }
-    const cancel = (): void => setFocusVaultSearch(false)
-    document.addEventListener('pointerdown', cancel, true)
-    document.addEventListener('keydown', cancel, true)
-    return () => {
-      document.removeEventListener('pointerdown', cancel, true)
-      document.removeEventListener('keydown', cancel, true)
-    }
-  }, [focusVaultSearch])
-  const rightInAppRail = rightRailDock !== undefined
+  }, [historyOpen])
   const leftInAppRail = leftRailDock !== undefined
+  const rightInAppRail = rightRailDock !== undefined
   const itemsForSide = (side: ActivityBarSide) =>
     visibleItems.filter(
       (item) => activityBarSideFor(item.id, sideById, defaultSide, isBotSurface) === side
@@ -261,13 +231,12 @@ function RightSidebarInner({
   const rightItems = itemsForSide('right')
   const activityBarSideWidth = getRightSidebarActivityBarWidth({
     vertical,
-    leftInAppRail,
-    rightInAppRail,
+    leftAppRailVisible: leftInAppRail ? leftRailDock !== null : undefined,
+    rightAppRailVisible: rightInAppRail ? rightRailDock !== null : undefined,
     panelToolsOnLeft: panelToolsRef !== undefined && activePanelSide === 'left',
     panelToolsOnRight: panelToolsRef !== undefined && activePanelSide === 'right',
     leftItemCount: leftItems.length,
     rightItemCount: rightItems.length,
-    hasDockedLeftBots: dockedLeftBots !== undefined,
     hasHiddenActiveLeftItem: hiddenActiveItemBySide.left !== undefined,
     hasHiddenActiveRightItem: hiddenActiveItemBySide.right !== undefined
   })
@@ -284,7 +253,7 @@ function RightSidebarInner({
       getTopActivityBarLayout(
         visibleItems,
         topActivityStripWidth,
-        routedEffectiveTab,
+        activityBarItemId(routedEffectiveTab),
         hasDesktopWindowChrome && activePanelSide === 'right'
           ? RIGHT_SIDEBAR_WINDOWS_TOP_ACTIVITY_STRIP_PADDING
           : RIGHT_SIDEBAR_TOP_ACTIVITY_STRIP_PADDING,
@@ -307,7 +276,7 @@ function RightSidebarInner({
     atWindowEdge: !islands && activePanelSide === 'right',
     topActivityStripRef,
     topActivityLayout,
-    effectiveTab: routedEffectiveTab,
+    effectiveTab: activityBarItemId(routedEffectiveTab),
     onSelectTab: selectActivityTab,
     checksStatus,
     closeButton: null,
@@ -331,14 +300,16 @@ function RightSidebarInner({
         panelToolsRef={railSide === activePanelSide ? panelToolsRef : undefined}
         items={railSide === 'left' ? leftItems : rightItems}
         allItems={orderedItems}
-        effectiveTab={openBySide[railSide] ? effectiveTabBySide[railSide] : null}
+        effectiveTab={openBySide[railSide] ? activityBarItemId(effectiveTabBySide[railSide]) : null}
         hiddenActiveItem={openBySide[railSide] ? hiddenActiveItemBySide[railSide] : undefined}
         isBotPage={isBotPage}
         isBotSurface={isBotSurface}
         checksStatus={checksStatus}
         inAppRail={inAppRail}
-        dockedBots={railSide === 'left' ? dockedLeftBots : undefined}
-        onSelect={selectActivityTab}
+        onSelect={(tab, keyboard) => {
+          const panel = effectiveTabBySide[railSide]
+          selectActivityTab(tab === activityBarItemId(panel) ? panel : tab, keyboard)
+        }}
         onUseTop={() => setActivityBarPosition('top')}
         onMoveItem={handleMoveItem}
       />
@@ -352,6 +323,7 @@ function RightSidebarInner({
       islands && vertical && panelEffectiveTab === 'explorer' && !creatingWorktree
     return (
       <RightSidebarPanelSurface
+        chatPanelRef={chatPanelRef}
         side={panelSide}
         open={panelOpen}
         effectiveTab={panelEffectiveTab}
@@ -368,13 +340,12 @@ function RightSidebarInner({
                 ...panelHeaderProps,
                 hasDesktopWindowChrome: hasDesktopWindowChrome && panelSide === 'right',
                 atWindowEdge: !islands && panelSide === 'right',
-                effectiveTab: panelEffectiveTab,
+                effectiveTab: activityBarItemId(panelEffectiveTab),
                 hiddenActiveItem: hiddenActiveItemBySide[panelSide]
               }
             : panelHeaderProps
         }
-        focusVaultSearch={focusVaultSearch && panelEffectiveTab === routedEffectiveTab}
-        onVaultSearchFocusHandled={() => setFocusVaultSearch(false)}
+        checksItem={checksItem}
         onToggle={() => setRightSidebarSideOpen(panelSide, false)}
       />
     )

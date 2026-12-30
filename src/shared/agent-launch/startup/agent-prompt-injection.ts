@@ -1,4 +1,8 @@
 import { countAgentTuiInputLines } from './agent-tui-input-clear'
+import {
+  isClaudePastedTextChipDraft,
+  PASTED_TEXT_LINES_PLACEHOLDER
+} from './claude-pasted-text-chip'
 import { AGENT_PROMPT_EFFECT_TIMEOUT_MS } from '../../orchestration/orchestration-timing-budgets'
 import type { TerminalAgent } from '../../agent-status/identity/terminal-agent'
 import { isTuiAgent, TUI_AGENT_CONFIG } from '../catalog/tui-agent-config'
@@ -99,11 +103,10 @@ const HELD_PROMPT_TEXT_MIN_CHARS = 32
 // OpenCode collapses a paste of 3+ lines or more than 150 chars to its trimmed text's line count,
 // unless its `prompt.paste` config is 'full'.
 const OPENCODE_PASTED_LINES_PLACEHOLDER = /^\[Pasted ~(\d+) lines\]$/
-// Antigravity collapses >=20-line pastes into `[Pasted text #1 +N lines]` and long single-line pastes into `[Pasted text #1 N chars]`.
-const ANTIGRAVITY_PASTED_LINES_PLACEHOLDER = /^\[Pasted text #\d+ \+(\d+) lines?\]$/
 const ANTIGRAVITY_PASTED_CHARS_PLACEHOLDER = /^\[Pasted text #\d+ (\d+) chars?\]$/
 const OPENCODE_PASTE_COLLAPSE_MIN_LINES = 3
 const OPENCODE_PASTE_COLLAPSE_OVER_CHARS = 150
+const CURSOR_PASTE_COLLAPSE_OVER_CHARS = 800
 
 /** The text OpenCode measures a paste of `prompt` by. */
 function openCodePasteText(prompt: string): string {
@@ -116,6 +119,17 @@ export function openCodeCollapsesPaste(prompt: string): boolean {
   return (
     pasted.length > OPENCODE_PASTE_COLLAPSE_OVER_CHARS ||
     countAgentTuiInputLines(pasted) >= OPENCODE_PASTE_COLLAPSE_MIN_LINES
+  )
+}
+
+/** Whether Cursor Agent shows `prompt` as `[Pasted text #N +M lines]`: it measures a paste with LF
+ *  line endings and each tab as 2 spaces. */
+export function cursorCollapsesPaste(prompt: string): boolean {
+  // Why a prefix: CRLF at most halves the length, so this much of a huge prompt decides it.
+  const measured = prompt.slice(0, 2 * (CURSOR_PASTE_COLLAPSE_OVER_CHARS + 1))
+  return (
+    sanitizeAgentPromptText(measured).replace(/\r\n?/g, '\n').replace(/\t/g, '  ').length >
+    CURSOR_PASTE_COLLAPSE_OVER_CHARS
   )
 }
 
@@ -144,10 +158,13 @@ export function isHeldAgentPromptDraft(
   if (openCodeLines !== undefined) {
     return Number(openCodeLines) === countAgentTuiInputLines(openCodePasteText(prompt))
   }
+  if (isClaudePastedTextChipDraft(trimmedDraft, prompt)) {
+    return true
+  }
   const expected = sanitizeAgentPromptText(prompt).replace(/\r\n?/g, '\n')
-  const antigravityLines = ANTIGRAVITY_PASTED_LINES_PLACEHOLDER.exec(trimmedDraft)?.[1]
-  if (antigravityLines !== undefined) {
-    const shownLines = Number(antigravityLines)
+  const pastedLines = PASTED_TEXT_LINES_PLACEHOLDER.exec(trimmedDraft)?.[1]
+  if (pastedLines !== undefined) {
+    const shownLines = Number(pastedLines)
     const rawLines = countAgentTuiInputLines(expected)
     const trimmedLines = countAgentTuiInputLines(expected.replace(/\n+$/, ''))
     return shownLines >= trimmedLines && shownLines <= rawLines

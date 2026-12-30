@@ -23,6 +23,8 @@ on:
       - 'config/scripts/native-build/linux/build-wayland-clipboard.mjs'
       - 'native/provider-exec/**'
       - 'config/scripts/native-build/posix/build-provider-exec.mjs'
+      - 'native/process-query-macos/**'
+      - 'config/scripts/native-build/macos/build-process-query-macos.mjs'
       - 'native/journal-file-lock/**'
       - 'config/scripts/native-build/build-journal-file-lock.mjs'
       - 'config/docker/headless-serve-shutdown/**'

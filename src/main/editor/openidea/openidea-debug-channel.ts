@@ -7,11 +7,11 @@ import {
   type OpenIdeaDebugOperation
 } from '../../../shared/rpc-contract/editor/openidea-debug'
 import { acquireOpenIdeaProject } from './openidea-project'
+import { sameOpenIdeaProjectOwner, type OpenIdeaProjectOwner } from './openidea-project-owner'
 import { DebugWorkspaceTasks } from './openidea-debug-tasks'
 import { runDebugCommand, startDebugAdapter } from './openidea-debug-command'
 
 type Project = Awaited<ReturnType<typeof acquireOpenIdeaProject>>
-type DebugOwner = { caller: string; worktreeId: string; root: string }
 type Emit = (frame: OpenIdeaDebugFrame) => void
 type PausedThread = { threadId: number; reason: string; sequence: number; restartSent?: boolean }
 const channels = new Map<string, OpenIdeaDebugChannel>()
@@ -34,7 +34,7 @@ export class OpenIdeaDebugChannel {
 
   private constructor(
     private readonly held: Project,
-    private readonly owner: DebugOwner,
+    private readonly owner: OpenIdeaProjectOwner,
     binary: string
   ) {
     this.tasks = new DebugWorkspaceTasks(binary, owner)
@@ -83,22 +83,16 @@ export class OpenIdeaDebugChannel {
     })
   }
 
-  static find(handle: string, owner: DebugOwner) {
+  static find(handle: string, owner: OpenIdeaProjectOwner) {
     const channel = channels.get(handle)
-    if (
-      !channel ||
-      channel.closing ||
-      channel.owner.caller !== owner.caller ||
-      channel.owner.worktreeId !== owner.worktreeId ||
-      channel.owner.root !== owner.root
-    ) {
+    if (!channel || channel.closing || !sameOpenIdeaProjectOwner(channel.owner, owner)) {
       throw new Error('Debug session has expired')
     }
     return channel
   }
 
-  static async open(binary: string, owner: DebugOwner) {
-    const held = await acquireOpenIdeaProject(binary, owner.root, owner.caller, 'debugger')
+  static async open(binary: string, owner: OpenIdeaProjectOwner) {
+    const held = await acquireOpenIdeaProject(binary, owner, 'debugger')
     if (projectChannels.has(held.server)) {
       held.release()
       throw new Error('A debugger is already connected to this project')

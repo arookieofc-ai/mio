@@ -21,6 +21,8 @@ export type WslHostDistro = {
   /** WSL 1 runs no Linux kernel, so it cannot host miod; null when the registry did not say. */
   version: 1 | 2 | null
   environmentId: string | null
+  /** The desktop checked the rollout and this distro's saved move choices. */
+  autoMoveAfterAdd?: boolean
 }
 
 export type WslHostConnectionState =
@@ -86,6 +88,9 @@ export type WslHostCapability = {
   serverFiles: boolean
   /** False in serve-only or after a live policy block: saved hosts work, but nothing is added or moved. Absent from older mains. */
   acceptsNewWork?: boolean
+  /** Report the desktop's resolved policy, including whether it owns a working move driver. */
+  autoMovesBridgeProjects?: boolean
+  bridgeOffline?: boolean
 }
 
 /**

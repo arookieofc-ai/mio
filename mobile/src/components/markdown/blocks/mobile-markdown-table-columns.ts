@@ -1,6 +1,7 @@
 import { spacing } from '../../../theme/mobile-theme'
 
 // Measured 12px advances: 6.4 regular, 6.9 bold, up to 8.7 per bold glyph. Estimation affects wrapping, never column alignment.
+export const TABLE_MEASURED_TEXT_SIZE = 12
 const AVERAGE_GLYPH_WIDTH = 7
 const WIDEST_GLYPH_WIDTH = 9
 // Horizontal padding plus the right border of `styles.tableCell`.
@@ -24,18 +25,16 @@ function cellContentWidth(text: string): number {
   return Math.max(columns * AVERAGE_GLYPH_WIDTH, longestWord * WIDEST_GLYPH_WIDTH)
 }
 
-/** One width per header column, using a pure projection of each cell's drawn text.
- *  The reader's zoom scales the text, not the cell padding. */
-export function mobileMarkdownTableColumnWidths<Cell>(
-  rows: readonly (readonly Cell[])[],
-  textScale: number,
-  cellText: (cell: Cell) => string
+/** One width per header column, sized to the column's widest cell. `rows` holds each cell's
+ *  drawn text, header row first. The reader's zoom scales the text, not the cell padding. */
+export function mobileMarkdownTableColumnWidths(
+  rows: readonly string[][],
+  textScale: number
 ): number[] {
   return (rows[0] ?? []).map((_, column) => {
     let widest = 0
     for (const row of rows) {
-      const text = column in row ? cellText(row[column]!) : ''
-      widest = Math.max(widest, cellContentWidth(text ?? ''))
+      widest = Math.max(widest, cellContentWidth(row[column] ?? ''))
     }
     return Math.min(
       MAX_COLUMN_WIDTH * textScale,

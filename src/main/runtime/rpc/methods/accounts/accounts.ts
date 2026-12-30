@@ -1,18 +1,18 @@
-import { defineMethod, type RpcContext } from '../../core'
+import { defineMethod } from '../../core'
 import { ACCOUNT_SUBSCRIPTION_METHOD } from './account-subscription-method'
 import { ACCOUNT_RENAME_METHODS } from './account-rename-methods'
 import { API_PROVIDER_METHODS } from './api-provider-methods'
-import { manageWslDataAccount } from '../../../../providers/accounts/magpie-wsl-accounts'
-import { OPENCODE_PROVIDER_METHODS } from './opencode-provider-methods'
+import {
+  expireAccountModels,
+  OPENCODE_PROVIDER_METHODS,
+  WSL_DATA_ACCOUNT_METHOD
+} from './opencode-provider-methods'
+import { getGrokAccountStatus } from '../../../../rate-limits/providers/grok/grok-auth'
 import { ACCOUNT_LOGIN_METHODS } from './account-login-methods'
 import type { MiodFeature } from '../../startup/miod-readiness'
-import { rpcCallerOperationKey } from '../../callers/rpc-caller-identity'
-import { HostAccountSignInFlows } from '../../../agent-session/environment/host-account-sign-in-flows'
-import type { MioRuntimeService } from '../../../mio-runtime'
 import {
   AddDataAccountParams,
   MagpieAccountImportParams,
-  WslDataAccountParams,
   SelectDataAccountParams,
   RemoveDataAccountParams,
   AccountsUnsubscribeParams,
@@ -26,37 +26,13 @@ import {
   SelectAccountParams,
   SelectClaudeAccountParams,
   SelectClaudeAccountForTargetParams,
-  SelectCodexAccountForTargetParams,
-  HostAccountSignInStartParams,
-  HostAccountSignInWaitParams,
-  HostAccountSignInFlowParams,
-  HostAccountSignInCodeParams
+  SelectCodexAccountForTargetParams
 } from '../../../../../shared/rpc-contract/accounts/accounts-params'
 import { HostAccountLaunchEnvParams } from '../../../../../shared/agent-launch/startup/host-account-launch-env'
 import { withTimeout } from '../../../../../shared/concurrency/promise-timeout-fallback'
 
 // Why 10s: well under the CLI's 60s request timeout even when several Codex homes probe slowly.
 const STALE_USAGE_WAIT_MS = 10_000
-
-const hostSignIns = new WeakMap<MioRuntimeService, HostAccountSignInFlows>()
-function hostSignInFlows(runtime: MioRuntimeService): HostAccountSignInFlows {
-  let flows = hostSignIns.get(runtime)
-  if (!flows) {
-    flows = new HostAccountSignInFlows((provider, channel, accountId) =>
-      runtime.runHostAccountSignIn(provider, channel, accountId)
-    )
-    hostSignIns.set(runtime, flows)
-  }
-  return flows
-}
-
-/** The caller a sign-in belongs to, as its transport proved it; one it can't name gets none. */
-function signInOwner({ caller }: Pick<RpcContext, 'caller'>): string {
-  if (!caller) {
-    throw new Error('This client cannot add accounts on this host.')
-  }
-  return rpcCallerOperationKey(caller)
-}
 
 const ACCOUNT_METHOD_DEFINITIONS = [
   // Only the owning desktop pushes this host's account launch environment, including WSL.
@@ -113,6 +89,12 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     params: null,
     handler: async (_, { runtime }) => runtime.getDataAccountsSnapshot()
   }),
+  defineMethod({
+    name: 'accounts.grokStatus',
+    permission: 'workspace',
+    params: null,
+    handler: async () => getGrokAccountStatus()
+  }),
   ...OPENCODE_PROVIDER_METHODS,
   ...API_PROVIDER_METHODS,
   defineMethod({
@@ -121,12 +103,7 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     params: MagpieAccountImportParams,
     handler: async (params, { runtime }) => runtime.importMagpieAccounts(params)
   }),
-  defineMethod({
-    name: 'accounts.wslData',
-    permission: 'accounts-admin',
-    params: WslDataAccountParams,
-    handler: async (params) => manageWslDataAccount(params)
-  }),
+  WSL_DATA_ACCOUNT_METHOD,
   defineMethod({
     name: 'accounts.addDataFromHome',
     permission: 'accounts-admin',
@@ -135,22 +112,35 @@ const ACCOUNT_METHOD_DEFINITIONS = [
       if (clientKind !== undefined) {
         throw new Error('Adding accounts is only available on the Mio host runtime.')
       }
-      return runtime.addDataAccountFromHome(params.provider, params.sourceDataHome, params.label)
+      const state = await runtime.addDataAccountFromHome(
+        params.provider,
+        params.sourceDataHome,
+        params.label,
+        params.accountId
+      )
+      expireAccountModels(params.provider, runtime)
+      return state
     }
   }),
   defineMethod({
     name: 'accounts.selectData',
     permission: 'accounts-admin',
     params: SelectDataAccountParams,
-    handler: async (params, { runtime }) =>
-      runtime.selectDataAccount(params.provider, params.accountId)
+    handler: async (params, { runtime }) => {
+      const state = await runtime.selectDataAccount(params.provider, params.accountId)
+      expireAccountModels(params.provider, runtime)
+      return state
+    }
   }),
   defineMethod({
     name: 'accounts.removeData',
     permission: 'accounts-admin',
     params: RemoveDataAccountParams,
-    handler: async (params, { runtime }) =>
-      runtime.removeDataAccount(params.provider, params.accountId)
+    handler: async (params, { runtime }) => {
+      const state = await runtime.removeDataAccount(params.provider, params.accountId)
+      expireAccountModels(params.provider, runtime)
+      return state
+    }
   }),
   defineMethod({
     name: 'accounts.list',
@@ -244,35 +234,6 @@ const ACCOUNT_METHOD_DEFINITIONS = [
         wslDistro: params.wslDistro ?? null
       })
     }
-  }),
-  // Credentials stay on this host; the caller opens the page and relays its code (#20009).
-  defineMethod({
-    name: 'accounts.hostSignInStart',
-    permission: 'accounts-admin',
-    params: HostAccountSignInStartParams,
-    handler: async ({ provider, accountId }, ctx) =>
-      hostSignInFlows(ctx.runtime).start(signInOwner(ctx), provider, accountId)
-  }),
-  defineMethod({
-    name: 'accounts.hostSignInWait',
-    permission: 'accounts-admin',
-    params: HostAccountSignInWaitParams,
-    handler: async ({ flowId, afterRevision }, ctx) =>
-      hostSignInFlows(ctx.runtime).wait(signInOwner(ctx), flowId, afterRevision, ctx.signal)
-  }),
-  defineMethod({
-    name: 'accounts.hostSignInSubmitCode',
-    permission: 'accounts-admin',
-    params: HostAccountSignInCodeParams,
-    handler: async ({ flowId, code }, ctx) =>
-      hostSignInFlows(ctx.runtime).submitCode(signInOwner(ctx), flowId, code)
-  }),
-  defineMethod({
-    name: 'accounts.hostSignInCancel',
-    permission: 'accounts-admin',
-    params: HostAccountSignInFlowParams,
-    handler: async ({ flowId }, ctx) =>
-      hostSignInFlows(ctx.runtime).cancel(signInOwner(ctx), flowId)
   }),
   ACCOUNT_SUBSCRIPTION_METHOD,
   defineMethod({

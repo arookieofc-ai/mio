@@ -28,13 +28,13 @@ export function SortableActivityButton({
   const { setNodeRef, setActivatorNodeRef, listeners, transform, transition, isDragging } =
     useSortable({
       id: item.id,
-      data: { inAppRail: Boolean(inAppRail) }
+      data: { appRailSide: inAppRail ? side : undefined }
     })
   const { active: dndActive, over } = useDndContext()
   const isExternalDropTarget =
     Boolean(inAppRail) &&
     dndActive !== null &&
-    dndActive.data.current?.inAppRail !== true &&
+    dndActive.data.current?.appRailSide !== side &&
     over?.id === item.id
   return (
     <ActivityBarButton
@@ -50,6 +50,7 @@ export function SortableActivityButton({
         ...listeners,
         tabIndex,
         className: cn(
+          inAppRail && 'touch-none',
           inAppRail && isDragging && 'opacity-40',
           isExternalDropTarget && 'ring-2 ring-ring'
         ),

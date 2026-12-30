@@ -20,24 +20,36 @@ export async function getPluginDir(home?: string): Promise<string> {
   return join(home ?? (await getHermesHomeAsync()), 'plugins', HERMES_PLUGIN_NAME)
 }
 
-/** The active profile is eligible only when it has no plugin or a Mio-managed copy. */
-export async function listManagedProfileHomes(active: string | null = null): Promise<string[]> {
-  const profilesDir = join(await getHermesHomeAsync(), 'profiles')
-  let names: string[]
-  try {
-    names = await readdir(profilesDir)
-  } catch {
-    return []
+/** Each root and its named profiles (`hermes -p <name>`) that carry a Mio-managed copy of the
+ *  plugin, plus the existing `wanted` homes while they carry no copy of their own. */
+export async function listManagedProfileHomes(
+  roots: readonly string[],
+  wanted: ReadonlySet<string>
+): Promise<string[]> {
+  const candidates = new Set<string>()
+  for (const root of roots) {
+    candidates.add(root)
+    try {
+      for (const name of await readdir(join(root, 'profiles'))) {
+        candidates.add(join(root, 'profiles', name))
+      }
+    } catch {}
   }
-  const homes = names.map((name) => join(profilesDir, name))
+  for (const home of wanted) {
+    candidates.add(home)
+  }
+  // A HERMES_HOME pinned to a missing folder must not get a Hermes home created there.
   const states = await Promise.all(
-    homes.map(async (home) => ({
+    [...candidates].map(async (home) => ({
       home,
-      files: await getPluginFilesState(await getPluginDir(home))
+      files: await getPluginFilesState(await getPluginDir(home)),
+      exists: (await lstat(home).catch(() => null))?.isDirectory() === true
     }))
   )
   return states
-    .filter(({ home, files }) => files.managed || (home === active && !files.present))
+    .filter(
+      ({ home, files, exists }) => files.managed || (wanted.has(home) && !files.present && exists)
+    )
     .map(({ home }) => home)
 }
 

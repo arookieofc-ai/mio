@@ -13,6 +13,8 @@ export type RemoveWorktreeOptions = {
   // Why (#11960): only an explicit Force Delete waives the proof that every
   // PTY stopped; `force` alone is set by the ordinary delete confirmation.
   allowUnverifiedPtyStop?: boolean
+  // Destroying dirty/unpushed submodule work needs its own explicit confirmation; `force`/`allowUnverifiedPtyStop` never imply it.
+  discardSubmoduleWork?: boolean
   // Only explicit Delete anyway after archive-hook refusal waives it; ordinary confirmation/force never does (#19334).
   allowFailedArchiveHook?: boolean
   snapshotPruneBatchId?: string

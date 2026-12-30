@@ -24,7 +24,7 @@ export const OPENIDEA_DEBUG_METHODS = [
         throw new Error('OpenIDEA server is not configured')
       }
       const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
-      const held = await acquireOpenIdeaProject(binary, owner.root, owner.caller)
+      const held = await acquireOpenIdeaProject(binary, owner)
       try {
         return await held.server.invoke('debug_attachable_processes', {})
       } finally {

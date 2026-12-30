@@ -58,6 +58,7 @@ export type TextGenerationOperation =
   | 'github-reading-translation'
   | 'code-review'
   | 'architecture'
+  | 'editor-inline'
   | 'understand-anything'
 
 export type CommitMessageGenerationTarget =

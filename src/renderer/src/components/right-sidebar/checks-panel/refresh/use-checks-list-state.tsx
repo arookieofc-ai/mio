@@ -28,7 +28,10 @@ export type ChecksListProps = {
   checksError?: string | null
   checksLoading: boolean
   checkDetailsContextKey: string
-  onLoadCheckDetails?: (check: PRCheckDetail) => Promise<PRCheckRunDetails | null>
+  onLoadCheckDetails?: (
+    check: PRCheckDetail,
+    wakeWslDistro: boolean
+  ) => Promise<PRCheckRunDetails | null>
   worktreeId?: string
   detailsStickySurface?: CheckDetailsStickySurface
   getGitLabProjectRef?: () => GitLabProjectRef | null
@@ -99,8 +102,9 @@ export function useChecksListState({
   }
 
   const requestCheckDetails = useCallback(
-    (row: { check: PRCheckDetail; key: string }) => {
-      if (detailsByCheckKey[row.key]?.loading || detailsByCheckKey[row.key]?.details) {
+    (row: { check: PRCheckDetail; key: string }, wakeWslDistro = false) => {
+      const existing = detailsByCheckKey[row.key]
+      if (existing?.details || (existing?.loading && (existing.wakeWslDistro || !wakeWslDistro))) {
         return
       }
       if (
@@ -141,7 +145,7 @@ export function useChecksListState({
       const retryError = detailsByCheckKey[row.key]?.error ?? null
       setDetailsByCheckKey((current) => ({
         ...current,
-        [row.key]: { requestId, loading: true, details: null, error: retryError }
+        [row.key]: { requestId, loading: true, wakeWslDistro, details: null, error: retryError }
       }))
       if (resolvedWorktreeId) {
         patchOpenCheckRunDetails(resolvedWorktreeId, requestContextKey, row.check, {
@@ -153,7 +157,7 @@ export function useChecksListState({
           gitlabProjectRef: getGitLabProjectRef?.() ?? null
         })
       }
-      const request = Promise.resolve().then(() => onLoadCheckDetails(row.check))
+      const request = Promise.resolve().then(() => onLoadCheckDetails(row.check, wakeWslDistro))
       void request
         .then((details) => {
           if (resolvedWorktreeId) {
@@ -293,7 +297,7 @@ export function useChecksListState({
         return toggleSetValue(current, row.key)
       })
       if (willExpand) {
-        requestCheckDetails(row)
+        requestCheckDetails(row, true)
       }
     },
     [expandedCheckKeys, requestCheckDetails]

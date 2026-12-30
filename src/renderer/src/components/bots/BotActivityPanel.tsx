@@ -14,7 +14,11 @@ import { useBotNeedsYouCount, useBotNow } from './use-bot-now'
 import { updateBotReporting } from './bot-update-reporting'
 import { useBotPictureSetting } from '../settings/bots/use-bot-picture-setting'
 import { BotPanelHeader } from './BotPanelHeader'
-import { BOT_PANEL_STICKY_HEADER_CLEARANCE, BotPanelStickyHeader } from './BotPanelStickyHeader'
+import {
+  BOT_PANEL_STICKY_HEADER_CLEARANCE,
+  BOT_PANEL_STICKY_HEADER_SEARCH_CLEARANCE,
+  BotPanelStickyHeader
+} from './BotPanelStickyHeader'
 import {
   botAutomationCardRows,
   botNextRun,
@@ -34,6 +38,7 @@ import {
   type BotItemFilter
 } from '../../../../shared/bots/bot-item-groups'
 import { BotItemsFilterButton, BotItemsFilterChips } from './items/BotItemsFilter'
+import { BotItemsSearchBar, BotItemsSearchButton, useBotItemsSearch } from './items/BotItemsSearch'
 import { BotItemsSection } from './items/BotItemsSection'
 import { BotItemsReadFailed } from './items/BotItemsReadFailed'
 import { BotItemPane } from './items/BotItemPane'
@@ -127,7 +132,28 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
   const clock = useNow(60_000)
   // Read above the list/item switch: an open item walks this list, and Back finds its row in it.
   const list = useBotItemsShownList(bot, read, filter, clock, seenAtOpen ?? '')
-  const walk = useBotItemWalk(list, botRefKey(bot))
+  const scroll = React.useRef<HTMLDivElement | null>(null)
+  const canSearch = Boolean(list.read && list.items.length > 0)
+  const search = useBotItemsSearch({
+    groups: list.groups,
+    panelRef: scroll,
+    enabled: canSearch,
+    onOpen: offline ? undefined : (item) => openItem(item.uid)
+  })
+  const walkList = useMemo(
+    () =>
+      search.result
+        ? {
+            ...list,
+            groups: search.result.groups,
+            closedTotal: search.result.groups.closed.length,
+            loadMoreClosed: null,
+            closedEnded: true
+          }
+        : list,
+    [list, search.result]
+  )
+  const walk = useBotItemWalk(walkList, botRefKey(bot))
   const openItem = (uid: string): void => {
     setReturnTo(null)
     walk.open(uid)
@@ -136,10 +162,9 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
   useBotItemOpenRequest(bot, openItem)
   const back = (): void => {
     const left = walk.close()
-    const listed = BOT_ITEM_GROUP_IDS.flatMap((id) => list.groups[id].map((item) => item.uid))
+    const listed = BOT_ITEM_GROUP_IDS.flatMap((id) => walkList.groups[id].map((item) => item.uid))
     setReturnTo(left ? botItemWalkReturnRow(left.walk, left.uid, listed) : null)
   }
-  const scroll = React.useRef<HTMLDivElement | null>(null)
   const gutterResize = useRightSidebarGutterResize(scroll)
   useBotItemBackFocus(walk.uid !== null, scroll)
   const automationRows = useMemo(
@@ -199,6 +224,7 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
       // The wider left padding is the sidebar's resize grab area, 4 px clear of every row.
       // `relative`: the pinned header's sentinel sits at the scroller's top.
       className="@container scrollbar-sleek relative flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pl-3.5 pr-2 py-3 outline-none"
+      onKeyDown={search.onPanelKeyDown}
       {...gutterResize}
     >
       {/* Outside the fieldset, so its settings open offline too and say what's unavailable. */}
@@ -209,14 +235,19 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
           quiet={quiet}
           picture={picture}
           offline={offline}
+          search={canSearch || search.open ? <BotItemsSearchButton search={search} /> : null}
           filter={
             read && read.items.length > 0 ? (
               <BotItemsFilterButton items={read.items} filter={filter} onFilter={setFilter} />
             ) : null
           }
         />
+        {search.open ? <BotItemsSearchBar search={search} /> : null}
       </BotPanelStickyHeader>
-      <fieldset disabled={offline} className={`contents ${BOT_PANEL_STICKY_HEADER_CLEARANCE}`}>
+      <fieldset
+        disabled={offline}
+        className={`contents ${search.open ? BOT_PANEL_STICKY_HEADER_SEARCH_CLEARANCE : BOT_PANEL_STICKY_HEADER_CLEARANCE}`}
+      >
         {read ? <BotItemsFilterChips filter={filter} onFilter={setFilter} /> : null}
         {read && items.refreshFailed ? <BotItemsReadFailed stale onRetry={items.retry} /> : null}
         {/* Asks lead Needs you in every item-read state: loading, failed or empty. */}
@@ -234,20 +265,30 @@ function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {
           offline={offline}
           focusFallback={scroll}
           scroller={scroll}
+          search={{
+            query: search.query,
+            result: search.result,
+            enterTargetUid: search.firstMatch?.uid ?? null,
+            onClear: () => search.dismiss(true)
+          }}
         />
-        <BotUpcomingSection
-          bot={bot}
-          rows={automationRows}
-          hiddenKeys={hiddenCardKeys}
-          deletion={deletion}
-          panelFallback={scroll}
-          upNext={activity.upNext?.state}
-          hasAutomations={activity.automations.length + activity.waits.length > 0}
-          hasConnectorNeed={hasConnectorNeed}
-          now={clock}
-        />
-        {activity.upNext ? (
-          <BotUpNextSection key={bot.id} bot={bot} upNext={activity.upNext} />
+        {!search.searching ? (
+          <>
+            <BotUpcomingSection
+              bot={bot}
+              rows={automationRows}
+              hiddenKeys={hiddenCardKeys}
+              deletion={deletion}
+              panelFallback={scroll}
+              upNext={activity.upNext?.state}
+              hasAutomations={activity.automations.length + activity.waits.length > 0}
+              hasConnectorNeed={hasConnectorNeed}
+              now={clock}
+            />
+            {activity.upNext ? (
+              <BotUpNextSection key={bot.id} bot={bot} upNext={activity.upNext} />
+            ) : null}
+          </>
         ) : null}
       </fieldset>
     </div>

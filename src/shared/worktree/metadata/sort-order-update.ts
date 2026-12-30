@@ -20,12 +20,31 @@ export function planWorktreeSortOrderUpdates(
   now: number,
   options: { rerankAll?: boolean } = {}
 ): WorktreeSortOrderUpdate[] {
-  const uniqueIds = [...new Set(orderedIds)]
-  const existing: RankedEntry[] = uniqueIds.flatMap((worktreeId) => {
+  const seenIds = new Set<string>()
+  const existing: RankedEntry[] = []
+  let isStrictlyDescending = true
+  let previousRank: number | undefined
+  for (const worktreeId of orderedIds) {
+    if (seenIds.has(worktreeId)) {
+      continue
+    }
+    seenIds.add(worktreeId)
     const meta = getMeta(worktreeId)
-    return meta ? [{ worktreeId, sortOrder: meta.sortOrder }] : []
-  })
-  if (descendsStrictly(existing.map((entry) => entry.sortOrder))) {
+    if (!meta) {
+      continue
+    }
+    const sortOrder = meta.sortOrder
+    existing.push({ worktreeId, sortOrder })
+    if (
+      typeof sortOrder !== 'number' ||
+      !Number.isFinite(sortOrder) ||
+      (previousRank !== undefined && previousRank <= sortOrder)
+    ) {
+      isStrictlyDescending = false
+    }
+    previousRank = sortOrder
+  }
+  if (isStrictlyDescending) {
     return []
   }
   if (options.rerankAll) {

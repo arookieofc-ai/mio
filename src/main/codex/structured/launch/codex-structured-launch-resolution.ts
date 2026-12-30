@@ -1,3 +1,5 @@
+import { allowedAgentPermission } from '../../../../shared/agent-launch/permissions/agent-full-access-policy'
+import { withoutBlockedFullAccessWords } from '../../../../shared/agent-launch/permissions/agent-full-access-args'
 import { deliverHostMcpServers } from '../../../mcp-servers/session-host-mcp-delivery'
 import { agentOwnMcpServerNames } from '../../../mcp-servers/agent-own-mcp-server-names'
 import { withSessionMcpToolsEnv } from '../../../mcp-servers/session-mcp-tools'
@@ -19,12 +21,11 @@ import {
 
 import {
   agentSessionAccountHome,
-  agentSessionAccountHomesEqual,
-  requireLegacyAgentSessionAccountHome,
   type AgentSessionAccountHome
 } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import { moveCodexThreadIntoAccountHome } from '../../history/resume/codex-thread-account-move'
+import type { StructuredAgentSessionRuntimeDeps } from '../../../runtime/agent-session/installation/structured-agent-session-runtime-contract'
+import { launchAccountFencedError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
+import { prepareCodexChatAccount } from './codex-structured-launch-account'
 import { agentSessionProviderHandleChainHead } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { resolveCodexCommand } from '../../../codex-cli/command'
 import { withBundledNiubashCodex } from '../../managed-runtime/codex-niubash-launch'
@@ -52,10 +53,7 @@ export type CodexStructuredLaunchPartDeps = {
   resolveLaunchArgs: () => Promise<string[]> | string[]
   savedSession: SavedProviderTurnReads
   /** The selected account's home, prepared for this start in `launchDirectory`; null keeps the record's. */
-  prepareLaunchAccountHome?: (
-    record: AgentSessionRecord,
-    launchDirectory: string
-  ) => Promise<AgentSessionAccountHome | null>
+  prepareLaunchAccountHome?: StructuredAgentSessionRuntimeDeps['prepareLaunchAccountHome']
   resolveCommand?: (options?: {
     pathEnv?: string | null
     homePath?: string
@@ -141,14 +139,26 @@ export function codexStructuredLaunchPart(
   deps: CodexStructuredLaunchPartDeps
 ): StructuredAgentLaunchPartResolver<CodexStructuredLaunch> {
   return async (basis) => {
-    const { record } = basis
+    const { record, targetAccount } = basis
+    if (
+      (targetAccount || basis.accountFence) &&
+      (basis.remoteAgent ||
+        record.location.wslDistro !== null ||
+        (targetAccount && !targetAccount.current()))
+    ) {
+      throw launchAccountFencedError()
+    }
     const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
     const resumeThreadId = head?.handle.nativeId ?? null
     const model = record.options?.model
-    const permission =
+    const permission = () =>
       basis.permissionMode === 'own'
         ? {}
-        : { permissionPolicy: codexStructuredPermissionPolicy(basis.permissionMode ?? 'ask') }
+        : {
+            permissionPolicy: codexStructuredPermissionPolicy(
+              allowedAgentPermission(basis.permissionMode ?? 'ask')
+            )
+          }
     const threadIdentity = async () => {
       // Codex saves a thread at its first turn; one that exchanged a turn lost its history, not nothing.
       // Turns written since this thread's creation fence ran on it, even before Codex echoed the send.
@@ -180,7 +190,7 @@ export function codexStructuredLaunchPart(
           remoteAgent: { ...remoteAgent, localShell },
           ...(await threadIdentity()),
           ...(model ? { model } : {}),
-          ...permission,
+          ...permission(),
           ...(basis.readOnly
             ? { readOnly: basis.readOnly, threadConfig: codexReadOnlyThreadConfig(basis.readOnly) }
             : {}),
@@ -200,7 +210,6 @@ export function codexStructuredLaunchPart(
         inheritedEnvToDelete: []
       }
     }
-    const recordHome = requireLegacyAgentSessionAccountHome(record.accountHome)
     const { command, prefixArgs, configuredProgram, niubashEnv } =
       await resolveCodexStructuredInvocation({
         ...(deps.resolveCommand ? { resolveCommand: deps.resolveCommand } : {}),
@@ -216,21 +225,12 @@ export function codexStructuredLaunchPart(
     const args = codexStructuredLaunchArgs(await deps.resolveLaunchArgs())
     const visuals = await basis.visuals()
     const launchDirectory = await basis.launchDirectory()
-    const selectedHome = await deps.prepareLaunchAccountHome?.(record, launchDirectory)
-    const accountHome = selectedHome
-      ? requireLegacyAgentSessionAccountHome(selectedHome)
-      : recordHome
-    if (
-      resumeThreadId &&
-      selectedHome &&
-      !agentSessionAccountHomesEqual(selectedHome, record.accountHome)
-    ) {
-      await moveCodexThreadIntoAccountHome({
-        threadId: resumeThreadId,
-        fromHome: recordHome.path,
-        toHome: accountHome.path
-      })
-    }
+    const { accountHome, verifyAccount } = await prepareCodexChatAccount(
+      basis,
+      deps.prepareLaunchAccountHome,
+      launchDirectory,
+      resumeThreadId
+    )
     const linkedSkills = await basis.linkedSkills()
     const developerInstructions = await basis.instructions(
       linkedSkillsSection(linkedSkills.projects, [])
@@ -267,21 +267,24 @@ export function codexStructuredLaunchPart(
       }
       threadConfig['mcp_servers.mio_ssh.required'] = true
     }
+    // Again after the waits: a team rule can arrive while the launch resolves.
+    const allowedPrefixArgs = withoutBlockedFullAccessWords('codex', prefixArgs, configuredProgram)
     return {
       launch: {
         command,
-        prefixArgs,
+        prefixArgs: allowedPrefixArgs,
         // A custom command may be a wrapper that depends on its folder; it never shares a server.
         ...(configuredProgram ? { customCommand: true } : {}),
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
         ...(tools.appBound ? { appBoundGrants: true as const } : {}),
         // Before the user's args: a later -c table replaces this one, so their hooks.state wins.
-        args: [...prefixArgs, ...codexMioHooksOffArgs(codexHome), ...args, 'app-server'],
+        args: [...allowedPrefixArgs, ...codexMioHooksOffArgs(codexHome), ...args, 'app-server'],
         codexHome: accountHome.path,
+        ...(verifyAccount ? { verifyAccount } : {}),
         ...(await threadIdentity()),
         // Own settings leaves a new thread to config and a resumed thread to its saved policy.
         ...(tools.directSsh ? { directSsh: true } : {}),
-        ...permission,
+        ...permission(),
         ...(model ? { model } : {}),
         ...(developerInstructions ? { developerInstructions } : {}),
         ...(visuals ? { visuals } : {}),
@@ -303,7 +306,11 @@ export function codexStructuredLaunchPart(
       },
       env: withNativeChatVisualsEnv(
         withSessionMcpToolsEnv(
-          { ...environment, ...(accountHome.path ? { CODEX_HOME: accountHome.path } : {}) },
+          overlayEnvironmentVariables(
+            environment,
+            accountHome.path ? { CODEX_HOME: accountHome.path } : {},
+            process.platform
+          ),
           tools
         ),
         visuals

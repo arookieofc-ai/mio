@@ -118,6 +118,7 @@ type RetiredGlobalSettings = {
   antigravityManagedAgyEnabled?: unknown
   workspaceMode?: unknown
   toolsSidebarPosition?: unknown
+  experimentalThreadsView?: unknown
 }
 
 // Mio's own agy and its retired ACP server lived here; users install agy themselves now.
@@ -167,6 +168,7 @@ export function stripRetiredGlobalSettings(
     antigravityManagedAgyEnabled: _retiredManagedAgySwitch,
     workspaceMode: _retiredWorkspaceMode,
     toolsSidebarPosition: _retiredToolsSidebarPosition,
+    experimentalThreadsView,
     ...rest
   } = (settings ?? {}) as Partial<GlobalSettings> & RetiredGlobalSettings
   void _retiredChatPermissionCopies
@@ -187,6 +189,11 @@ export function stripRetiredGlobalSettings(
   void _retiredManagedAgySwitch
   void _retiredWorkspaceMode
   void _retiredToolsSidebarPosition
+  if (experimentalThreadsView === true) {
+    rest.showThreadsSection ??= true
+  } else if (experimentalThreadsView === false && rest.showThreadsSection === true) {
+    rest.showThreadsSection = false
+  }
   const agentCmdOverrides = withoutRetiredAgyCommand(rest.agentCmdOverrides)
   return agentCmdOverrides === rest.agentCmdOverrides ? rest : { ...rest, agentCmdOverrides }
 }

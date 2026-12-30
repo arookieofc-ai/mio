@@ -7,6 +7,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -346,4 +347,23 @@ describe('instance lock heartbeat', () => {
       expect(readMiodInstanceLockRecord(lock.path)?.nonce).toBe(successor.record.nonce)
       successor.release()
     }))
+})
+
+it.skipIf(process.platform === 'win32')('refuses to follow dangling and live lock symlinks', () => {
+  const root = makeRoot()
+  const target = join(root, 'other.lock')
+  symlinkSync(target, join(root, MIOD_LOCK_FILE_NAME))
+  const unreadable = expect.objectContaining({ code: 'miod_instance_lock_unreadable' })
+  expect(() => acquireMiodInstanceLock(root, hooks())).toThrow(unreadable)
+  writeFileSync(
+    target,
+    JSON.stringify({
+      pid: process.pid,
+      identity: 'alice',
+      version: '1.0.0',
+      acquiredAt: new Date().toISOString(),
+      nonce: 'symlink'
+    })
+  )
+  expect(() => acquireMiodInstanceLock(root, hooks())).toThrow(unreadable)
 })

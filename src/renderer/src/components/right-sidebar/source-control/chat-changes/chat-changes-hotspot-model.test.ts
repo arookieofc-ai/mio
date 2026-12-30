@@ -14,6 +14,7 @@ function fileOf(seed: Seed): NativeChatTurnDiffFile {
     added: seed.added,
     removed: seed.removed,
     truncated: false,
+    deleted: false,
     target: { messageId: seed.path, editKey: 'edit', fileIndex: 0 },
     edits: []
   }

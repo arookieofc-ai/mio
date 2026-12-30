@@ -148,7 +148,7 @@ export function ProviderExtraUsageSection({
         className={`h-[6px] w-full overflow-hidden rounded-full ${emptyBarClass}`}
       >
         <div
-          className={`h-full rounded-full ${tone === 'plain' ? PLAIN_USAGE_BAR_CLASS : usageBarClass(spentPct)} transition-all duration-300`}
+          className={`h-full rounded-full ${tone === 'plain' ? PLAIN_USAGE_BAR_CLASS : usageBarClass(spentPct)} transition-all duration-300 motion-reduce:transition-none`}
           style={{ width: `${getDisplayedUsagePercentage(spentPct, usagePercentageDisplay)}%` }}
         />
       </div>

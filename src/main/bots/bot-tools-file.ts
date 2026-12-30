@@ -3,7 +3,7 @@
 import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { writeFileAtomicallyIfUnchanged } from '../filesystem/atomic-file-publication'
-import { botToolDetail, type BotOwnTool, type BotToolServer } from '../../shared/bot-tools'
+import type { BotOwnTool, BotToolServer } from '../../shared/bot-tools'
 import {
   advanceBotToolsEpoch,
   botToolsEpoch,
@@ -12,6 +12,7 @@ import {
 } from './bot-tools-revision'
 import { botToolsPath } from './bot-tools-path'
 import { botToolEntryExtras, type BotToolEntry } from './bot-tool-entry-extras'
+import { redactedBotToolDetail } from './bot-tool-redaction'
 import {
   botToolEntries,
   credentialsOf,
@@ -298,7 +299,7 @@ function ownTool(
     : null
   return {
     name: server.name,
-    detail: botToolDetail(server),
+    detail: redactedBotToolDetail(server),
     // A tool with saved values or Mio's own sign-in goes through Mio's relay; its CLI never signs in.
     remote: 'url' in server && !server.credential,
     ...(signIn ? { signIn } : {}),

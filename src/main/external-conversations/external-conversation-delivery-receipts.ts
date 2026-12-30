@@ -13,7 +13,11 @@ export type DeliveryReceiptDb = OrchestrationDb
 
 const RecordedDelivery = lazyZodSchema(() =>
   z.discriminatedUnion('outcome', [
-    z.object({ outcome: z.literal('accepted') }),
+    z.object({
+      outcome: z.literal('accepted'),
+      inTurn: z.literal(true).optional(),
+      muted: z.literal(true).optional()
+    }),
     z.object({
       outcome: z.literal('unknown'),
       reason: z.enum(['writer_failed', 'replayed_after_restart'])
@@ -129,7 +133,11 @@ export class DeliveryReceipts {
       const result = await done
       // Only an accepted turn leaves a receipt; any other outcome is the carrying delivery's to say.
       return result.outcome === 'accepted'
-        ? { outcome: 'accepted' }
+        ? {
+            outcome: 'accepted',
+            ...('inTurn' in result && result.inTurn ? { inTurn: true as const } : {}),
+            ...('muted' in result && result.muted ? { muted: true as const } : {})
+          }
         : refused('conversation_cancelled')
     })
     return await done

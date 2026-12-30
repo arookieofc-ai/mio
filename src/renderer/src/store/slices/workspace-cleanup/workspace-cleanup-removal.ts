@@ -26,6 +26,7 @@ export type WorkspaceCleanupFailure = {
   executionHostId?: ExecutionHostId
   displayName: string
   message: string
+  reasonCode?: 'paired-server-update-required'
   canDeleteAnyway?: boolean
   /** A timed-out or blocked delete whose real outcome is still pending; not a final failure. */
   provisional?: boolean
@@ -162,6 +163,7 @@ export async function removeWorkspaceCleanupCandidates(
         worktreeId: candidate.worktreeId,
         ...(target.executionHostId ? { executionHostId: target.executionHostId } : {}),
         displayName: candidate.displayName,
+        ...(result.reasonCode ? { reasonCode: result.reasonCode, canDeleteAnyway: false } : {}),
         message: result.error
       })
     }

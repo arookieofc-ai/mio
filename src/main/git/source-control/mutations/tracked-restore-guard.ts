@@ -43,11 +43,23 @@ function parentGitPaths(gitPath: string): string[] {
   return parents
 }
 
-function ignoreAbsence(error: unknown): undefined {
+export function ignoreAbsence(error: unknown): undefined {
   if (!isDefinitiveAbsence(error)) {
     throw error
   }
   return undefined
+}
+
+export function worktreeHostPaths(
+  worktreePath: string,
+  options: GitRuntimeOptions
+): { hostWorktree: string; toHostPath: (gitPath: string) => string } {
+  const hostWorktree = resolveWorktreeHostPath(worktreePath, options) ?? worktreePath
+  return {
+    hostWorktree,
+    toHostPath: (gitPath) =>
+      joinWslUncGitPath(hostWorktree, gitPath) ?? path.resolve(hostWorktree, gitPath)
+  }
 }
 
 /** Git restore force-removes whatever occupies a tracked path or its parent folders, including ignored files, so refuse unless this discard removes all of it anyway. */
@@ -57,9 +69,7 @@ export function guardTrackedRestore(
   discard: RestoreDiscardRequest,
   options: GitRuntimeOptions
 ): () => Promise<boolean> {
-  const hostWorktree = resolveWorktreeHostPath(worktreePath, options) ?? worktreePath
-  const toHostPath = (gitPath: string): string =>
-    joinWslUncGitPath(hostWorktree, gitPath) ?? path.resolve(hostWorktree, gitPath)
+  const { hostWorktree, toHostPath } = worktreeHostPaths(worktreePath, options)
   const toGitName = isWslUncPath(hostWorktree)
     ? fromWindowsWslNameChars
     : (name: string): string => name

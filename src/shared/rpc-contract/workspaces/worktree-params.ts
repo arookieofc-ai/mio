@@ -110,6 +110,8 @@ export const WorktreeRemove = lazyZodSchema(() =>
     force: OptionalBoolean,
     // Desktop force also means ordinary confirmed delete; PTY-stop waivers need their own field (#11960).
     allowUnverifiedPtyStop: OptionalBoolean,
+    // Destroying dirty/unpushed submodule work needs its own explicit waiver; never implied by force or the PTY waiver.
+    discardSubmoduleWork: OptionalBoolean,
     runHooks: OptionalBoolean,
     // Waive failed-hook refusal explicitly and record it; independent of force and whether hooks run (#19334).
     allowFailedArchiveHook: OptionalBoolean,
@@ -125,6 +127,20 @@ export const WorktreeRemove = lazyZodSchema(() =>
     // Absent: today's removal, which leaves that environment running. Older hosts strip it.
     destroyHost: z.literal(true).optional()
   })
+)
+
+// An older host can strip unknown fields, but it cannot remove a non-string selector.
+export const WorktreeRemoveRequest = lazyZodSchema(() =>
+  WorktreeRemove.or(
+    WorktreeRemove.extend({
+      hostId: OptionalExecutionHostId.unwrap(),
+      worktree: z.object({
+        selector: z.string().startsWith('id:').min(4),
+        receiptId: z.uuid().optional(),
+        runtimeId: z.string().min(1)
+      })
+    })
+  )
 )
 
 /** Archive: delete the checkout, keep the branch and the workspace. Not exposed to users yet. */

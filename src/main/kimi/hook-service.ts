@@ -1,3 +1,4 @@
+import { rethrowFileWriteError } from '../filesystem/file-write-error'
 import { chmod, copyFile, mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, posix as pathPosix } from 'node:path'
@@ -26,7 +27,7 @@ import { writeManagedScriptRemote } from '../agent-hooks/installation/scripts/ma
 import {
   applyManagedKimiHooks,
   KIMI_HOOK_EVENTS,
-  readManagedKimiHookEvents,
+  inspectManagedKimiHooks,
   removeManagedKimiHooks
 } from './kimi-hook-config-toml'
 
@@ -72,6 +73,31 @@ async function readConfigToml(configPath: string): Promise<string | null> {
   }
 }
 
+// An open value can hide an older block or swallow a new one until the file is repaired.
+function checkedKimiConfig(
+  configPath: string,
+  text: string | null,
+  location: 'local' | 'remote'
+): { text: string; events: Set<string> } | AgentHookInstallStatus {
+  const hooks = text === null ? null : inspectManagedKimiHooks(text, isManagedKimiCommand)
+  if (text !== null && hooks?.complete && !hooks.unsafe) {
+    return { text, events: hooks.events }
+  }
+  return {
+    agent: 'kimi',
+    state: 'error',
+    configPath,
+    managedHooksPresent: hooks?.present ?? false,
+    ...(location === 'local' && !hooks?.unsafe ? { failureKind: hooks ? 'parse' : 'read' } : {}),
+    detail:
+      text === null
+        ? 'Could not read Kimi config.toml'
+        : hooks?.unsafe
+          ? 'Could not safely update a hand-edited Mio hook. Check its [[hooks]] table in config.toml.'
+          : 'Could not verify Kimi hooks. Close the unfinished string or array in config.toml and try again.'
+  }
+}
+
 // Atomic replacement protects interrupted writes; a rolling backup permits recovery.
 async function writeConfigToml(configPath: string, text: string): Promise<void> {
   const dir = dirname(configPath)
@@ -103,6 +129,8 @@ async function writeConfigToml(configPath: string, text: string): Promise<void> 
       }
     }
     await rename(tmpPath, configPath)
+  } catch (error) {
+    rethrowFileWriteError(error, configPath)
   } finally {
     try {
       await unlink(tmpPath)
@@ -136,33 +164,25 @@ export class KimiHookService {
 
   async getStatus(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
-    const text = await readConfigToml(configPath)
-    if (text === null) {
-      return {
-        agent: 'kimi',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not read Kimi config.toml'
-      }
+    const config = checkedKimiConfig(configPath, await readConfigToml(configPath), 'local')
+    if (!('text' in config)) {
+      return config
     }
-    return buildStatus(readManagedKimiHookEvents(text, isManagedKimiCommand), configPath)
+    return buildStatus(config.events, configPath)
   }
 
   async install(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
-    const text = await readConfigToml(configPath)
-    if (text === null) {
-      return {
-        agent: 'kimi',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not read Kimi config.toml'
-      }
+    const config = checkedKimiConfig(configPath, await readConfigToml(configPath), 'local')
+    if (!('text' in config)) {
+      return config
     }
     const scriptPath = getManagedScriptPath()
-    const next = applyManagedKimiHooks(text, getManagedCommand(scriptPath), isManagedKimiCommand)
+    const next = applyManagedKimiHooks(
+      config.text,
+      getManagedCommand(scriptPath),
+      isManagedKimiCommand
+    )
     if (next?.installed) {
       // Write the script first so config.toml never points at a missing script.
       await restoreManagedScript(scriptPath, getManagedScript())
@@ -197,9 +217,16 @@ export class KimiHookService {
     )
     try {
       // Kimi creates config lazily; a missing remote file starts empty.
-      const text = (await readTextFileRemote(sftp, remoteConfigPath)) ?? ''
+      const config = checkedKimiConfig(
+        remoteConfigPath,
+        (await readTextFileRemote(sftp, remoteConfigPath)) ?? '',
+        'remote'
+      )
+      if (!('text' in config)) {
+        return config
+      }
       const next = applyManagedKimiHooks(
-        text,
+        config.text,
         wrapPosixHookCommand(remoteScriptPath),
         isManagedKimiCommand
       )
@@ -232,17 +259,11 @@ export class KimiHookService {
 
   async remove(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
-    const text = await readConfigToml(configPath)
-    if (text === null) {
-      return {
-        agent: 'kimi',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not read Kimi config.toml'
-      }
+    const config = checkedKimiConfig(configPath, await readConfigToml(configPath), 'local')
+    if (!('text' in config)) {
+      return config
     }
-    const { text: nextText, changed } = removeManagedKimiHooks(text, isManagedKimiCommand)
+    const { text: nextText, changed } = removeManagedKimiHooks(config.text, isManagedKimiCommand)
     if (changed) {
       await writeConfigToml(configPath, nextText)
     }

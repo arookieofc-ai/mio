@@ -25,8 +25,8 @@ import { liveTitleUpdates } from './workspace-layout-frame-changes'
 import { terminalLayoutsWithFramePaneTrees } from './workspace-layout-frame-pane-trees'
 import { framePaneFactsShown, showFramePaneStarts } from './workspace-layout-frame-pane-starts'
 import {
+  frameBuildHolds,
   layoutFrameFlushPatch,
-  type LayoutFrameBuildHolds,
   type LayoutFrameBuildPatch
 } from './workspace-layout-frame-builds'
 import { eitherHeld } from '@/store/workspace-layout/frames/workspace-layout-frame-held-tabs'
@@ -43,8 +43,8 @@ import {
   provideLayoutFrameTerminalPanes,
   type LayoutFrameTerminalQueries
 } from './layout-frame-terminal-panes'
-import { isTabPaneTreeHeld, onTabPaneTreeRedraw } from '../intents/layout-owner-pane-tree-holds'
-import { takeTabRowFields } from '../intents/layout-owner-pane-intents'
+import { onTabPaneTreeRedraw } from '../intents/layout-owner-pane-tree-holds'
+import { followFramePaneMoves } from './frame-moved-terminal-panes'
 import {
   isDrawnGroupLayoutHeld,
   isDrawnTabHeld,
@@ -137,17 +137,10 @@ export function openWorkspaceLayoutFrameSync(
     const state = store.getState()
     const drawn = source.draws(state)
     const rowFieldsTaken = new Map<string, Partial<TerminalTab>>()
-    const holds: LayoutFrameBuildHolds = {
-      ...FRAME_BUILD_HOLDS,
-      held: eitherHeld(FRAME_BUILD_HOLDS.held, source.heldTabs),
-      newRowFields: (tabId) => {
-        const fields = takeTabRowFields(tabId)
-        if (fields) {
-          rowFieldsTaken.set(tabId, fields)
-        }
-        return fields
-      }
-    }
+    const holds = frameBuildHolds(
+      eitherHeld(FRAME_BUILD_HOLDS.held, source.heldTabs),
+      rowFieldsTaken
+    )
     const changed: string[] = []
     const fullBuilt: string[] = []
     const workspaceBuilt: string[] = []
@@ -229,6 +222,7 @@ export function openWorkspaceLayoutFrameSync(
       selectTakenMovedTabs: (state) => withFramePatchSelections(state, selectionsTaken)
     })
     followHeldTabs()
+    followFramePaneMoves(base, store.getState())
   }
 
   const scheduleFlush = (): void => {
@@ -331,8 +325,7 @@ export function openWorkspaceLayoutFrameSync(
   }
 }
 
-const FRAME_BUILD_HOLDS: Omit<LayoutFrameBuildHolds, 'newRowFields'> = {
-  keepsTerminalLayout: isTabPaneTreeHeld,
+const FRAME_BUILD_HOLDS = {
   held: { isTabHeld: isDrawnTabHeld, isGroupLayoutHeld: isDrawnGroupLayoutHeld }
 }
 

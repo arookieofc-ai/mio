@@ -50,14 +50,8 @@ const MOBILE_BOT_CARDS: NativeChatPhoneBotCardRenderers<
   importDone: (done, { fontScale }) => (
     <MobileBotImportDoneCard done={done} fontScale={fontScale} />
   ),
-  botRequest: (card, { cardId, timestamp, fallback, fontScale }) => (
-    <MobileBotRequestCard
-      card={card}
-      cardId={cardId}
-      timestamp={timestamp}
-      fallback={fallback}
-      fontScale={fontScale}
-    />
+  botRequest: (card, { cardId, timestamp, fontScale }) => (
+    <MobileBotRequestCard card={card} cardId={cardId} timestamp={timestamp} fontScale={fontScale} />
   ),
   googleSetup: (card, { fallback, fontScale }) => (
     <MobileGoogleSetupCard card={card} fallback={fallback} fontScale={fontScale} />
@@ -73,8 +67,8 @@ const MOBILE_BOT_CARDS: NativeChatPhoneBotCardRenderers<
       fontScale={fontScale}
     />
   ),
-  toolAdded: (added, { timestamp, fontScale }) => (
-    <MobileBotToolAddedCard added={added} timestamp={timestamp} fontScale={fontScale} />
+  toolAdded: (added, { fontScale, timestamp }) => (
+    <MobileBotToolAddedCard timestamp={timestamp} added={added} fontScale={fontScale} />
   ),
   webhook: (directive, { fontScale }) => (
     <MobileBotWebhookCard directive={directive} fontScale={fontScale} />

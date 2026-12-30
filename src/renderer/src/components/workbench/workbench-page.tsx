@@ -1,7 +1,8 @@
 import { useWorkflowTarget } from './use-workflow-target'
-import { useCallback, useRef, useState } from 'react'
-import { toast } from 'sonner'
-import { ArrowUp, FileCode2, FolderOpen, Plus, RotateCcw, Square, Workflow } from 'lucide-react'
+import { useCallback, useState, type ReactNode } from 'react'
+import { FileCode2, Play, Plus, Workflow } from 'lucide-react'
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
+import { Textarea } from '../ui/textarea'
 import { Button } from '../ui/button'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
@@ -11,15 +12,9 @@ import {
   readNativeChatDraftCache,
   writeNativeChatDraftCache
 } from '../native-chat/drafts/native-chat-draft-views'
-import { NativeChatPromptEditor } from '../native-chat/composer/editor/NativeChatPromptEditor'
-import type { NativeChatComposerInput } from '../native-chat/composer/editor/native-chat-composer-input'
-import { NativeChatComposerPrimaryButton } from '../native-chat/composer/controls/NativeChatComposerPrimaryButton'
 import { AgentLaunchPicker } from '../agent/AgentLaunchPicker'
 import { useAgentMenuObservation } from '../agent/launch-menu/use-new-tab-agent-menu-rows'
-import type {
-  AgentPickerDraft,
-  AgentPickerEntry
-} from '../../../../shared/agent-launch/picker/agent-launch-picker'
+import type { WorkflowAgentSelection } from './workflow-agent-turn'
 import { WorkbenchWorkflowMap } from './WorkbenchWorkflowMap'
 import { WorkflowEmptyState } from './WorkflowEmptyState'
 import { WorkflowNodeConfigStrip } from './workflow-node-config-strip'
@@ -42,7 +37,86 @@ import {
   type WorkflowPreset
 } from './workflow-presets'
 
-const NO_IMAGES: readonly string[] = []
+function WorkflowStartPopover({
+  draftKey,
+  starting,
+  error,
+  onStart,
+  children
+}: {
+  draftKey: string
+  starting: boolean
+  error: string
+  onStart: (requirement: string) => Promise<boolean>
+  children: ReactNode
+}) {
+  const t = useTranslate()
+  const [open, setOpen] = useState(false)
+  const [requirement, setRequirement] = useState(() => readNativeChatDraftCache(draftKey))
+  const startLabel = t('auto.components.workbench.flow.start', 'Start Workflow')
+  const placeholder = t(
+    'auto.components.workbench.flow.requirementPlaceholder',
+    'Describe your requirement or task (Enter to start)...'
+  )
+
+  function updateRequirement(value: string) {
+    setRequirement(value)
+    writeNativeChatDraftCache(draftKey, value)
+  }
+
+  async function submit() {
+    const text = requirement.trim()
+    if (!starting && text && (await onStart(text))) {
+      updateRequirement('')
+      setOpen(false)
+    }
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" size="xs">
+          <Play className="size-3" />
+          {startLabel}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-96 max-w-[calc(100vw-2rem)]">
+        <div className="grid gap-3 p-3">
+          <Textarea
+            aria-label={placeholder}
+            placeholder={placeholder}
+            rows={3}
+            value={requirement}
+            disabled={starting}
+            onChange={(event) => updateRequirement(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault()
+                void submit()
+              }
+            }}
+          />
+          {error && (
+            <p role="alert" className="break-words text-xs text-status-warning">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {children}
+            <Button
+              type="button"
+              size="sm"
+              disabled={starting || !requirement.trim()}
+              onClick={() => void submit()}
+            >
+              {startLabel}
+            </Button>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 export default function WorkbenchPage(): React.JSX.Element {
   const target = useWorkflowTarget()
@@ -60,13 +134,7 @@ function WorkflowProjectPage({
   host
 }: ReturnType<typeof useWorkflowTarget>): React.JSX.Element {
   const t = useTranslate()
-  const [selectedAgent, setSelectedAgent] = useState<AgentPickerEntry['agent'] | null>('claude')
-  const [agentDraft, setAgentDraft] = useState<AgentPickerDraft | undefined>(undefined)
-  const draftKey = `workbench-workflow-prompt:${scopeKey}`
-  const [requirement, setRequirement] = useState(() => readNativeChatDraftCache(draftKey))
-  const [composerResetKey, setComposerResetKey] = useState(0)
-  const composerInputRef = useRef<NativeChatComposerInput | null>(null)
-  const composingRef = useRef(false)
+  const [selection, setSelection] = useState<WorkflowAgentSelection>({ agent: 'claude' })
 
   const getPresetLabel = useCallback((p: WorkflowPreset) => resolvePresetLabel(p, t), [t])
   const getNodeLabel = useCallback((n: WorkflowNodeDef) => resolveNodeLabel(n, t), [t])
@@ -113,38 +181,15 @@ function WorkflowProjectPage({
     nameOf: getPresetLabel,
     startFolderWorkflow: runner.start
   })
-  const noWorkflowHint = rootPath
-    ? t(
-        'auto.components.workbench.flow.emptyDescription',
-        'Create a YAML workflow under .mio/workflows/ to customize your own steps, checks, and agents.'
-      )
-    : t(
-        'auto.components.workbench.flow.emptyNoWorkspace',
-        'Select a repository or folder below, then create a YAML workflow tailored to your project.'
-      )
 
-  async function submitRequirement() {
-    const trimmed = requirement.trim()
-    if (!trimmed || activeRun?.running || workflow.starting) {
-      return
-    }
-    if (!selectedPreset) {
-      toast.info(noWorkflowHint)
-      return
-    }
-    if (
-      !(await workflow.start(selectedPreset, trimmed, {
-        agent: selectedAgent ?? 'claude',
-        draft: agentDraft
-      }))
-    ) {
-      return
-    }
-    writeNativeChatDraftCache(draftKey, '')
-    setRequirement('')
-    setComposerResetKey((k) => k + 1)
-  }
-
+  const targetPicker = (
+    <WorkflowTargetFolderPicker
+      currentPath={rootPath}
+      currentLabel={selectedRepo?.displayName ?? null}
+      scopeKey={scopeKey}
+      onSelectTarget={setTarget}
+    />
+  )
   const isRunning = Boolean(activeRun?.running)
   const openWorktreeInTerminal = useCallback(
     (worktreeId: string) => {
@@ -155,100 +200,120 @@ function WorkflowProjectPage({
   )
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-chat-pane">
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 scrollbar-sleek">
-        <div className="mx-auto flex w-full max-w-(--chat-content-max-width) items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-foreground">
-            <Workflow className="size-3.5 shrink-0 text-primary" />
-            <span className="truncate">
-              {selectedPreset
-                ? getPresetLabel(selectedPreset)
-                : t('auto.components.workbench.flow.emptyHeading', 'Custom Workflows')}
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-chat-pane scrollbar-sleek">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-3 py-2">
+        {rootPath && targetPicker}
+        <div className="mr-auto flex min-w-0 items-center gap-2 text-xs font-medium text-foreground">
+          <Workflow className="size-3.5 shrink-0 text-primary" />
+          <span className="truncate">
+            {selectedPreset
+              ? getPresetLabel(selectedPreset)
+              : t('auto.components.workbench.flow.emptyHeading', 'Custom Workflows')}
+          </span>
+          {selectedPreset?.filePath && rootPath ? (
+            <span className="hidden truncate font-mono text-[11px] text-muted-foreground sm:inline">
+              {selectedPreset.filePath.slice(rootPath.length).replace(/^[\\/]+/, '')}
             </span>
-            {selectedPreset?.filePath && rootPath ? (
-              <span className="hidden truncate font-mono text-[11px] text-muted-foreground sm:inline">
-                {selectedPreset.filePath.slice(rootPath.length).replace(/^[\\/]+/, '')}
-              </span>
-            ) : null}
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <WorkbenchIssueWorkflow host={host} />
-            <HarnessPolicyPopover
-              policy={harness.harnessPolicy}
-              hasRepo={Boolean(rootPath)}
-              detectedProfile={harness.detectedProfile}
-              onChangePolicy={harness.handleChangePolicy}
-              onEditYaml={() => void harness.handleEditHarnessYaml()}
-            />
-            <IntentLedgerPopover
-              rootPath={rootPath}
-              host={host}
-              connectionId={connectionId}
-              activeWorktreeId={activeWorktree?.id}
-            />
-            <FactoryHealthPopover rootPath={rootPath} host={host} connectionId={connectionId} />
-            {rootPath ? (
-              <>
-                {selectedPreset?.filePath ? (
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="ghost"
-                    disabled={isRunning}
-                    onClick={() => void catalog.handleOpenOrCreateYaml(false)}
-                  >
-                    <FileCode2 className="size-3.5" />
-                    {t('auto.components.workbench.flow.editYaml', 'Edit YAML')}
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  disabled={isRunning}
-                  onClick={() => void catalog.handleOpenOrCreateYaml(true)}
-                >
-                  <Plus className="size-3.5" />
-                  {t('auto.components.workbench.flow.newYaml', 'New YAML')}
-                </Button>
-                <WorkflowYamlGuidePopover
-                  hasRepo={Boolean(rootPath)}
-                  onOpenGuideDoc={() => openWorkbenchYamlGuide(rootPath, activeWorktree?.id)}
-                />
-              </>
-            ) : null}
-          </div>
+          ) : null}
         </div>
 
-        <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-1 flex-col justify-center gap-3">
-          {activeRun ? (
-            <WorkflowRunProgressCard
-              activeRun={activeRun}
-              runStore={runner.runStore}
-              onStop={runner.stop}
-              onRetry={runner.retryFailed}
-              onOpenWorktree={
-                activeRun.worktreeId
-                  ? () => openWorktreeInTerminal(activeRun.worktreeId!)
-                  : undefined
-              }
-              onClose={runner.clearRun}
+        {selectedPreset && !isRunning ? (
+          <WorkflowStartPopover
+            key={selectedPreset.id}
+            draftKey={`workbench-workflow-prompt:${scopeKey}`}
+            starting={workflow.starting}
+            error={workflow.error}
+            onStart={(text) => workflow.start(selectedPreset, text, selection)}
+          >
+            <AgentLaunchPicker
+              model={agentObservation.model}
+              worktreeId={activeWorktree?.id}
+              agent={selection.agent}
+              value={selection.draft}
+              disabled={workflow.starting}
+              onPick={(agent, draft) => setSelection({ agent, draft })}
             />
-          ) : selectedPreset ? (
-            <>
-              <WorkbenchWorkflowMap
-                key={selectedPreset.id}
-                preset={selectedPreset}
-                defaultAgent={selectedAgent ?? 'claude'}
-                labelOf={getNodeLabel}
-                selected={catalog.editingNodeId ?? undefined}
-                onSelect={(id) => catalog.setEditingNodeId((prev) => (prev === id ? null : id))}
-                onInsertNode={catalog.handleInsertNode}
-                onDeleteNode={catalog.handleDeleteNode}
-              />
+          </WorkflowStartPopover>
+        ) : null}
+        <WorkbenchIssueWorkflow host={host} />
+        <HarnessPolicyPopover
+          policy={harness.harnessPolicy}
+          hasRepo={Boolean(rootPath)}
+          detectedProfile={harness.detectedProfile}
+          onChangePolicy={harness.handleChangePolicy}
+          onEditYaml={() => void harness.handleEditHarnessYaml()}
+        />
+        <IntentLedgerPopover
+          rootPath={rootPath}
+          host={host}
+          connectionId={connectionId}
+          activeWorktreeId={activeWorktree?.id}
+        />
+        <FactoryHealthPopover rootPath={rootPath} host={host} connectionId={connectionId} />
+        {rootPath ? (
+          <>
+            {selectedPreset?.filePath ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                disabled={isRunning}
+                onClick={() => void catalog.handleOpenOrCreateYaml(false)}
+              >
+                <FileCode2 className="size-3.5" />
+                {t('auto.components.workbench.flow.editYaml', 'Edit YAML')}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              disabled={isRunning}
+              onClick={() => void catalog.handleOpenOrCreateYaml(true)}
+            >
+              <Plus className="size-3.5" />
+              {t('auto.components.workbench.flow.newYaml', 'New YAML')}
+            </Button>
+            <WorkflowYamlGuidePopover
+              hasRepo={Boolean(rootPath)}
+              onOpenGuideDoc={() => openWorkbenchYamlGuide(rootPath, activeWorktree?.id)}
+            />
+          </>
+        ) : null}
+      </div>
 
-              {editingNode ? (
+      <div
+        className={cn(
+          'flex flex-1 flex-col justify-center gap-3',
+          (activeRun || !selectedPreset) && 'mx-auto w-full max-w-(--chat-content-max-width) p-4'
+        )}
+      >
+        {activeRun ? (
+          <WorkflowRunProgressCard
+            activeRun={activeRun}
+            runStore={runner.runStore}
+            onStop={runner.stop}
+            onRetry={runner.retryFailed}
+            onOpenWorktree={
+              activeRun.worktreeId ? () => openWorktreeInTerminal(activeRun.worktreeId!) : undefined
+            }
+            onClose={runner.clearRun}
+          />
+        ) : selectedPreset ? (
+          <>
+            <WorkbenchWorkflowMap
+              key={selectedPreset.id}
+              preset={selectedPreset}
+              defaultAgent={selection.agent}
+              labelOf={getNodeLabel}
+              selected={catalog.editingNodeId ?? undefined}
+              onSelect={(id) => catalog.setEditingNodeId((prev) => (prev === id ? null : id))}
+              onInsertNode={catalog.handleInsertNode}
+              onDeleteNode={catalog.handleDeleteNode}
+            />
+
+            {editingNode ? (
+              <div className="px-3 pb-3">
                 <WorkflowNodeConfigStrip
                   key={`${selectedPreset.id}:${editingNode.id}`}
                   node={editingNode}
@@ -267,137 +332,19 @@ function WorkflowProjectPage({
                   onDelete={() => catalog.handleDeleteNode(editingNode.id)}
                   onClose={() => catalog.setEditingNodeId(null)}
                 />
-              ) : null}
-            </>
-          ) : (
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <>
             <WorkflowEmptyState
               hasRootPath={Boolean(rootPath)}
               disabled={isRunning}
               onCreateWorkflow={() => void catalog.handleOpenOrCreateYaml(true)}
             />
-          )}
-        </div>
-      </div>
-
-      <div className="@container/composer-field shrink-0 bg-chat-pane">
-        <div className="native-chat-composer-gutter pt-2 pb-4">
-          <div className="relative mx-auto w-full max-w-(--chat-content-max-width)">
-            {workflow.error && (
-              <p role="alert" className="mb-2 text-xs text-status-warning">
-                {workflow.error}
-              </p>
-            )}
-            <div
-              className={cn(
-                'group/composer native-chat-composer-card rounded-xl border border-chat-composer-border bg-chat-composer-surface p-1.5 shadow-xs [contain:paint]'
-              )}
-            >
-              <NativeChatPromptEditor
-                key={`workflow-prompt-${composerResetKey}`}
-                scopeKey={draftKey}
-                imageRow={NO_IMAGES}
-                inputRef={composerInputRef}
-                isComposing={() => composingRef.current}
-                initialValue={requirement}
-                disabled={isRunning}
-                onChange={(input) => setRequirement(input.value)}
-                onSelect={() => {}}
-                onCompositionStart={() => {
-                  composingRef.current = true
-                }}
-                onCompositionEnd={() => {
-                  composingRef.current = false
-                }}
-                onKeyDownCapture={(event) => {
-                  if (
-                    event.key === 'Enter' &&
-                    !event.shiftKey &&
-                    !composingRef.current &&
-                    !event.nativeEvent.isComposing
-                  ) {
-                    event.preventDefault()
-                    submitRequirement()
-                  }
-                }}
-                placeholder={
-                  selectedPreset
-                    ? t(
-                        'auto.components.workbench.flow.requirementPlaceholder',
-                        'Describe your requirement or task (Enter to start)...'
-                      )
-                    : noWorkflowHint
-                }
-                className={cn(
-                  'w-full bg-transparent px-2 py-1 text-sm outline-none',
-                  'min-h-12 max-h-[calc(8lh+0.5rem)] text-chat-foreground-strong placeholder:text-chat-foreground-faint',
-                  'overflow-y-auto scrollbar-sleek',
-                  '[&[contenteditable=false]]:cursor-not-allowed [&[contenteditable=false]]:opacity-50'
-                )}
-              />
-              <div className="mt-1 flex items-center justify-between gap-2 px-1.5 pb-0.5">
-                <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                  <AgentLaunchPicker
-                    model={agentObservation.model}
-                    worktreeId={activeWorktree?.id}
-                    agent={selectedAgent}
-                    value={agentDraft}
-                    disabled={isRunning}
-                    onPick={(agent, draft) => {
-                      setSelectedAgent(agent)
-                      setAgentDraft(draft)
-                    }}
-                  />
-                  <WorkflowTargetFolderPicker
-                    currentPath={rootPath}
-                    currentLabel={selectedRepo?.displayName ?? null}
-                    scopeKey={scopeKey}
-                    onSelectTarget={setTarget}
-                  />
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {activeRun?.worktreeId ? (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      onClick={() =>
-                        void activateAndRevealWorktree(activeRun.worktreeId!, {
-                          executionHostId: host
-                        })
-                      }
-                    >
-                      <FolderOpen className="size-3.5" />
-                      {t('auto.components.workbench.flow.openWorktree', 'Open Worktree')}
-                    </Button>
-                  ) : null}
-                  {activeRun?.error && !isRunning ? (
-                    <Button type="button" size="xs" variant="outline" onClick={runner.retryFailed}>
-                      <RotateCcw className="size-3.5" />
-                      {t('auto.components.workbench.flow.retryNode', 'Retry Node')}
-                    </Button>
-                  ) : null}
-                  {isRunning ? (
-                    <NativeChatComposerPrimaryButton
-                      variant="destructive"
-                      aria-label={t('auto.components.workbench.flow.stop', 'Stop')}
-                      onClick={runner.stop}
-                    >
-                      <Square className="size-3.5 fill-current" />
-                    </NativeChatComposerPrimaryButton>
-                  ) : (
-                    <NativeChatComposerPrimaryButton
-                      disabled={workflow.starting || !selectedPreset || !requirement.trim()}
-                      aria-label={t('auto.components.workbench.flow.start', 'Start Workflow')}
-                      onClick={submitRequirement}
-                    >
-                      <ArrowUp className="size-4" />
-                    </NativeChatComposerPrimaryButton>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+            {!rootPath && <div className="self-center">{targetPicker}</div>}
+          </>
+        )}
       </div>
     </div>
   )

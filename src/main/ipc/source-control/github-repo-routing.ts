@@ -18,11 +18,22 @@ export async function readGitHubRepoUnlessWslStopped<T>(
   read: () => Promise<T>,
   options: { wake?: boolean; retryStartsIt?: boolean } = {}
 ): Promise<T> {
+  return readGitHubRepoPathUnlessWslStopped(
+    repo.path,
+    getLocalProjectGhExecOptions(store, repo).wslDistro,
+    read,
+    options
+  )
+}
+
+export async function readGitHubRepoPathUnlessWslStopped<T>(
+  repoPath: string,
+  wslDistro: string | undefined,
+  read: () => Promise<T>,
+  options: { wake?: boolean; retryStartsIt?: boolean } = {}
+): Promise<T> {
   try {
-    return await guardWslUncPathAccess(repo.path, read, {
-      wake: options.wake,
-      wslDistro: getLocalProjectGhExecOptions(store, repo).wslDistro
-    })
+    return await guardWslUncPathAccess(repoPath, read, { wake: options.wake, wslDistro })
   } catch (error) {
     if (options.retryStartsIt === false && error instanceof WslDistroStoppedError) {
       throw new WslDistroStoppedError(error.distro, { retryStartsIt: false })

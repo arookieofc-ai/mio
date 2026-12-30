@@ -47,6 +47,8 @@ export type TerminalWorkerTurnStopsDeps = WorkerTurnStopReportDeps & {
   takeOpenApproval: (paneKey: string, dispatchId: string) => Promise<WorkerApprovalPayload | null>
   /** Called only once the approval's escalation went out. */
   markApprovalReported: (approvalId: string) => void
+  /** A usage-limit switch saw this pane but could not run; a later adoption may still continue it. */
+  mayContinueSwitch?: (paneKey: string) => boolean
 }
 
 /** Report a terminal worker whose turn ended (or stopped at a prompt) while its Dispatch is open. */
@@ -149,6 +151,13 @@ export class TerminalWorkerTurnStops {
           : 'finished'
     // A failure the agent typed is worded as chat workers word it; the screen adds nothing.
     const requestError = reason === 'errored' ? terminalRequestError(stop.row) : null
+    if (
+      requestError &&
+      stopped.target.kind === 'local' &&
+      this.deps.mayContinueSwitch?.(stop.paneKey)
+    ) {
+      requestError.usageLimit = { ...requestError.usageLimit, mayContinue: true }
+    }
     // A clean finish has the agent's own last words; an error or prompt is on the screen.
     const lastOutput = requestError
       ? undefined

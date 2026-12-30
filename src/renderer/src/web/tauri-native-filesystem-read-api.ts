@@ -12,6 +12,7 @@ import { extractUncShareHost, isDeviceNamespaceUncPath } from '../../../shared/f
 import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { mayAccessLocalPathWithoutUncPrompt } from '@/lib/files/access/unc-host-local-path-gate'
 import { invokeNative, listenNative } from './tauri-native-host'
+import { checkNativeWslPath } from './tauri-native-wsl-path'
 
 /** User-named files may ask for approval; every other read of an external share is simply denied. */
 function assertLocalReadAllowed(filePath: string, access?: LocalFileAccess): void {
@@ -61,6 +62,7 @@ export function createTauriNativeFilesystemReadApi(
       ) {
         return fallback.readFile(args)
       }
+      await checkNativeWslPath(args.filePath)
       return invokeNative('mio_read_file', {
         args: { filePath: args.filePath }
       })
@@ -73,6 +75,7 @@ export function createTauriNativeFilesystemReadApi(
       if (args.wakeWslDistro && fallback && !isNativeUserFile(args)) {
         return fallback.readFileChunk(args)
       }
+      await checkNativeWslPath(args.filePath)
       return invokeNative<RuntimeFileReadChunkResult>('mio_read_file_chunk', {
         args: {
           filePath: args.filePath,
@@ -89,6 +92,7 @@ export function createTauriNativeFilesystemReadApi(
       if (args.wakeWslDistro && fallback && !isNativeUserFile(args)) {
         return fallback.stat(args)
       }
+      await checkNativeWslPath(args.filePath)
       return invokeNative('mio_stat', {
         args: { filePath: args.filePath, includeFileIdentity: args.includeFileIdentity }
       })
@@ -100,6 +104,7 @@ export function createTauriNativeFilesystemReadApi(
       if (!mayAccessLocalPathWithoutUncPrompt(args.filePath)) {
         return false
       }
+      await checkNativeWslPath(args.filePath)
       return invokeNative<boolean>('mio_path_exists', { path: args.filePath })
     },
     watchWorktree: async (args) => {
@@ -107,6 +112,7 @@ export function createTauriNativeFilesystemReadApi(
         return fallback.watchWorktree(args)
       }
       assertLocalReadAllowed(args.worktreePath)
+      await checkNativeWslPath(args.worktreePath)
       await invokeNative('mio_watch_worktree', { worktreePath: args.worktreePath })
       return undefined
     },
@@ -126,6 +132,7 @@ export function createTauriNativeFilesystemReadApi(
       if (args.wakeWslDistro && fallback) {
         return fallback.readDir(args)
       }
+      await checkNativeWslPath(args.dirPath)
       return invokeNative<DirEntry[]>('mio_read_dir', {
         args: {
           dirPath: args.dirPath,
@@ -139,6 +146,7 @@ export function createTauriNativeFilesystemReadApi(
         return fallback.listFiles(args)
       }
       assertLocalReadAllowed(args.rootPath)
+      await checkNativeWslPath(args.rootPath)
       return invokeNative<string[]>('mio_list_files', {
         args: {
           rootPath: args.rootPath,
@@ -157,6 +165,7 @@ export function createTauriNativeFilesystemReadApi(
         return fallback.search(args)
       }
       assertLocalReadAllowed(args.rootPath)
+      await checkNativeWslPath(args.rootPath)
       return invokeNative<SearchResult>('mio_search_files', {
         args: {
           query: args.query,

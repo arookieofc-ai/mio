@@ -130,7 +130,6 @@ export function promoteCodexRuntimeSettingsToSystem(
 }
 
 const PUBLISH_ATTEMPTS = 3
-export const ISOLATED_CODEX_LOGIN = '.mio-isolated-login'
 
 /** Null when the user saved the source config after Mio read it; the caller redoes the pass. */
 function promoteCodexRuntimeSettingsToSystemUnsafe(
@@ -143,14 +142,12 @@ function promoteCodexRuntimeSettingsToSystemUnsafe(
     return emptyPromotionPlan()
   }
   // Background workers can mirror homes while their config is missing or being repaired.
-  for (const name of [API_DIRECTORY, ISOLATED_CODEX_LOGIN]) {
-    const marker = observeResolvedPathEntry(join(runtimeHomePath, name))
-    if (marker.kind === 'indeterminate') {
-      throw marker.error
-    }
-    if (marker.kind === 'present') {
-      return { ...emptyPromotionPlan(), isolatedConfig: true }
-    }
+  const apiMarker = observeResolvedPathEntry(join(runtimeHomePath, API_DIRECTORY))
+  if (apiMarker.kind === 'indeterminate') {
+    throw apiMarker.error
+  }
+  if (apiMarker.kind === 'present') {
+    return { ...emptyPromotionPlan(), isolatedConfig: true }
   }
   const runtimeTomlObservation = observeAgentStateFile(runtimeTomlPath)
   if (runtimeTomlObservation.kind === 'indeterminate') {

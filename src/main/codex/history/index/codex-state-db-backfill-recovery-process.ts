@@ -14,6 +14,10 @@ import type { CodexAppServerSpawn } from '../../app-server/codex-app-server-proc
 import { stopSupervisedChildProcess } from '../../../provider-process/supervised-child-process-stop'
 import { spawnProviderProcess } from '../../../provider-process/provider-process-spawn'
 import { resolveWslInteropSpawnCwd } from '../../../wsl/execution/wsl-interop-spawn-directory'
+import {
+  enforceAgentProcessLimit,
+  ensureAgentResourceLimitsAvailable
+} from '../../../agent-resource-governor/agent-resource-governor'
 
 const BACKFILL_RECOVERY_KILL_SITE = 'codex-state-db-backfill-recovery'
 // Keep owner-death and explicit shutdown on the same stdin-drain policy.
@@ -37,6 +41,7 @@ export function spawnCodexBackfillRecoveryProcess(
 ): CodexBackfillRecoveryProcess {
   const wslHome = process.platform === 'win32' ? parseWslUncPath(codexHomePath) : null
   if (wslHome) {
+    ensureAgentResourceLimitsAvailable()
     const child = spawnProcess(
       windowsSystem32Binary('wsl.exe'),
       buildWslCodexAppServerArgs(
@@ -51,6 +56,7 @@ export function spawnCodexBackfillRecoveryProcess(
         cwd: resolveWslInteropSpawnCwd()
       }
     )
+    enforceAgentProcessLimit(child)
     return { child, supervised: false }
   }
   const command = resolveCommand()

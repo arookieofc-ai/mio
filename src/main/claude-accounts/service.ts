@@ -1,13 +1,17 @@
 import type {
   ClaudeAccountSignIn,
   ClaudeRateLimitAccountsState,
-  ClaudeSignInRequest
+  ClaudeSignInRequest,
+  HostAccountPickCause
 } from '../../shared/agent-accounts/managed-account-types'
 import type {
   OpenCodeProviderSave,
   OpenCodeProviderSettings
 } from '../../shared/rpc-contract/accounts/opencode-provider-params'
-import { managedApiProvider } from '../providers/accounts/managed-api-provider'
+import {
+  managedApiProvider,
+  type ApiProviderSource
+} from '../providers/accounts/managed-api-provider'
 import { ClaudeAccountRegistration } from './sign-in/claude-account-registration'
 import {
   importMagpieClaudeAccount,
@@ -103,8 +107,14 @@ export class ClaudeAccountService {
 
   saveApiProvider(
     input: OpenCodeProviderSave,
-    target?: ClaudeAccountSelectionTarget
+    target?: ClaudeAccountSelectionTarget,
+    importSource?: ApiProviderSource
   ): Promise<ClaudeRateLimitAccountsState> {
+    if (importSource || ('label' in input && input.preserveSelection)) {
+      return this.serializeMutation(() =>
+        this.registration.saveApiProvider(input, target, importSource)
+      )
+    }
     this.supersedePendingLogin()
     return this.serializeMutation(() =>
       this.trackSelection(() => this.registration.saveApiProvider(input, target))
@@ -199,9 +209,14 @@ export class ClaudeAccountService {
     }
   }
 
-  selectAccount(accountId: string | null): Promise<ClaudeRateLimitAccountsState> {
+  selectAccount(
+    accountId: string | null,
+    by: HostAccountPickCause = 'person'
+  ): Promise<ClaudeRateLimitAccountsState> {
     this.supersedePendingLogin()
-    return this.serializeMutation(() => this.trackSelection(() => this.selection.select(accountId)))
+    return this.serializeMutation(() =>
+      this.trackSelection(() => this.selection.select(accountId, undefined, undefined, by))
+    )
   }
 
   async selectForTerminal(accountId: string, current: () => boolean): Promise<void> {
@@ -216,11 +231,12 @@ export class ClaudeAccountService {
 
   selectAccountForTarget(
     accountId: string | null,
-    target?: ClaudeAccountSelectionTarget
+    target?: ClaudeAccountSelectionTarget,
+    by: HostAccountPickCause = 'person'
   ): Promise<ClaudeRateLimitAccountsState> {
     this.supersedePendingLogin()
     return this.serializeMutation(() =>
-      this.trackSelection(() => this.selection.select(accountId, target))
+      this.trackSelection(() => this.selection.select(accountId, target, undefined, by))
     )
   }
 

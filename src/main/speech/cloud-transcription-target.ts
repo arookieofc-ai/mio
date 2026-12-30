@@ -11,6 +11,7 @@ import {
   readOpenAiCompatibleSpeechProvider
 } from './openai-compatible-speech-provider-store'
 import { openAiCompatibleTranscriptionUrl } from '../../shared/speech/openai-compatible-endpoint'
+import { assertTeamAllowsCloudVoice } from './voice-team-policy'
 
 export const OPENAI_TRANSCRIPTION_URL = 'https://api.openai.com/v1/audio/transcriptions'
 
@@ -46,6 +47,8 @@ export async function canReadCloudSpeechCredentials(
 export async function resolveCloudTranscriptionTarget(
   modelId: string
 ): Promise<CloudTranscriptionTarget> {
+  // The team can turn cloud voice off mid-recording; nothing uploads after that.
+  assertTeamAllowsCloudVoice()
   if (getCatalogModel(modelId)?.provider === 'openai-compatible') {
     const provider = await readOpenAiCompatibleSpeechProvider()
     if (!provider) {

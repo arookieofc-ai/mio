@@ -5,6 +5,7 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
+import type { TerminalLeafMoveRequest } from '../../../../shared/workspace-layout/terminal-topology/terminal-leaf-move'
 import type {
   LayoutApplyOutcome,
   LayoutCommand,
@@ -67,7 +68,8 @@ export function commitWindowPaneDetach(
   if (!resolved || !committed.value.ok || committed.persist === false) {
     return committed
   }
-  const restores = writeMovedLeafProfileRecords(
+  return withMovedPaneRecords(
+    committed,
     {
       worktreeId: command.workspace,
       sourceTabId: resolved.sourceEntityId,
@@ -77,8 +79,16 @@ export function commitWindowPaneDetach(
     },
     context
   )
+}
+
+function withMovedPaneRecords(
+  committed: DurableProfileStateMutation<LayoutApplyOutcome>,
+  move: TerminalLeafMoveRequest,
+  context: TerminalTopologyCommitContext
+): DurableProfileStateMutation<LayoutApplyOutcome> {
+  const restores = writeMovedLeafProfileRecords(move, context)
   return {
-    value: committed.value,
+    ...committed,
     rollback: () => {
       restores.forEach((restore) => restore())
       committed.rollback?.()
@@ -97,6 +107,31 @@ export function commitLayoutCommand(
   if (!routed) {
     return { value: { ok: false, code: 'workspace_not_found' }, persist: false }
   }
+  if (!routed.ok) {
+    return { value: routed, persist: false }
+  }
+  let move: TerminalLeafMoveRequest | undefined
+  if (command.type === 'movePaneToTab') {
+    const targetTabId = routed.result.tabId
+    const { workspace, tabId, leafId, expectedPtyId } = command
+    const sourceId = (hostId: ExecutionHostId) =>
+      context.getSession(hostId).unifiedTabs?.[workspace]?.find((tab) => tab.id === tabId)
+        ?.entityId ?? tabId
+    const sourceTabId = sourceId(hostIds[0]!)
+    if (
+      !targetTabId ||
+      changes.some(
+        ({ hostId, change }) =>
+          !change.value.ok ||
+          !change.session ||
+          change.value.result.tabId !== targetTabId ||
+          sourceId(hostId) !== sourceTabId
+      )
+    ) {
+      return { value: { ok: false, code: 'pane_structure_changed' }, persist: false }
+    }
+    move = { worktreeId: workspace, sourceTabId, targetTabId, leafId, ptyId: expectedPtyId }
+  }
   const effects = routed.ok ? changes[0]!.change.effects : undefined
   // Stop first so refusal retains the pane; failed writes restore bindings for the next spawn to replace.
   if (effects?.stopPtyIds.length && run.stopBeforeWrite?.(effects.stopPtyIds) === false) {
@@ -105,7 +140,12 @@ export function commitLayoutCommand(
   if (effects) {
     run.noteEffects?.(effects)
   }
-  return written(routed, routed.ok ? changes.filter(({ change }) => change.value.ok) : [], context)
+  const committed = written(
+    routed,
+    routed.ok ? changes.filter(({ change }) => change.value.ok) : [],
+    context
+  )
+  return move ? withMovedPaneRecords(committed, move, context) : committed
 }
 
 /** Any partition refusal prevents the whole write. */

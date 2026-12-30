@@ -1,5 +1,8 @@
-// The phone's reach to the paired computer's accounts.hostSignIn* methods, for the shared run.
+// The paired host owns the login. The phone interprets its status after the transport replies.
 import * as z from 'zod'
+import type { NativeCliSignInRequest } from '../../../../src/shared/agent-accounts/native-cli-sign-in-run'
+import { nativeCliAccountProviders } from '../../../../src/shared/agent-accounts/managed-account-types'
+import type { NativeCliSignInStatus } from '../../../../src/shared/agent-accounts/native-cli-sign-in'
 import {
   HOST_ACCOUNT_SIGN_IN_FAILURE_COPY as FAILURE_EN,
   type HostAccountSignInFailureCode,
@@ -76,6 +79,52 @@ async function answered<T>(
     throw new LostAnswer(error instanceof Error ? error.message : String(error))
   })
   return interpret(reply)
+}
+
+const NativeStatusSchema = StatusSchema.pick({
+  flowId: true,
+  revision: true,
+  phase: true,
+  errorCode: true
+}).extend({
+  provider: z.enum(nativeCliAccountProviders),
+  label: z.string().optional(),
+  prompt: z.object({ url: z.string(), userCode: z.string().nullable() }).optional()
+})
+
+function nativeOperation<Method extends NativeCliSignInRequest[0]>(method: Method) {
+  return bindDeferredRpcOperation(
+    defineRpcOperation({
+      name: method,
+      method,
+      acceptance: 'require-result-or-throw-message',
+      barrier: 'after-caller-barrier',
+      read: rpcResultVariant('native-cli-sign-in-status', NativeStatusSchema)
+    })
+  )
+}
+
+const nativeStart = nativeOperation('accounts.nativeCliSignInStart')
+const nativeWait = nativeOperation('accounts.nativeCliSignInWait')
+const nativeCancel = nativeOperation('accounts.nativeCliSignInCancel')
+
+export function phoneNativeCliTransport(client: RpcClient) {
+  return {
+    isLostAnswer: (error: unknown) => error instanceof LostAnswer,
+    call(...request: NativeCliSignInRequest): Promise<NativeCliSignInStatus> {
+      const [method, params, timeoutMs] = request
+      if (method === 'accounts.nativeCliSignInStart') {
+        return answered(nativeStart.request(client, params, { timeoutMs }), nativeStart.interpret)
+      }
+      if (method === 'accounts.nativeCliSignInWait') {
+        return answered(nativeWait.request(client, params, { timeoutMs }), nativeWait.interpret)
+      }
+      if (method === 'accounts.nativeCliSignInCancel') {
+        return answered(nativeCancel.request(client, params, { timeoutMs }), nativeCancel.interpret)
+      }
+      throw new Error('Invalid native sign-in operation.')
+    }
+  }
 }
 
 const FAILURE_COPY: Record<HostAccountSignInFailureCode, () => string> = {

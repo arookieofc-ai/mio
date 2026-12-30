@@ -1,3 +1,4 @@
+import type { WorkspaceSleepPlatform } from './workspace-sleep-platform'
 import { isRecord } from '../../../../shared/validation/is-record'
 import type { RuntimeWorktreeTerminalSleepResult } from '../../../../shared/terminal/runtime/runtime-terminal-contracts'
 
@@ -7,6 +8,27 @@ export type RemoteWorkspaceCall = (
   params: unknown,
   timeoutMs: number
 ) => Promise<unknown>
+
+/** The paired server's answer, as a call that throws its refusal with the code kept. */
+export function workspaceSleepEnvironmentCall(
+  platform: WorkspaceSleepPlatform | null,
+  environmentId: string
+) {
+  const call: RemoteWorkspaceCall = async (method, params, timeoutMs) => {
+    if (!platform) {
+      throw Object.assign(new Error('This host has no paired servers.'), {
+        code: 'runtime_environment_unavailable'
+      })
+    }
+    const response = await platform.callEnvironment(environmentId, method, params, timeoutMs)
+    if (response.ok) {
+      return response.result
+    }
+    // The code survives, so an older server's method_not_found takes the legacy sleep.
+    throw Object.assign(new Error(response.error.message), { code: response.error.code })
+  }
+  return call
+}
 
 type RemoteTerminalListResult = {
   terminals: {

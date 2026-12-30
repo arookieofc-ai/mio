@@ -276,7 +276,8 @@ export function AddRemoteHostDialog({
           const result = await window.api.runtimeEnvironments.verifyAndAddFromPairingCode({
             name: trimmedName,
             pairingCode: trimmedPairingCode,
-            allowLoopback
+            allowLoopback,
+            ...(parsedServerLink.value.pairing.bidirectional ? { allowReversePeer: true } : {})
           })
           if (!result.ok) {
             toast.error(

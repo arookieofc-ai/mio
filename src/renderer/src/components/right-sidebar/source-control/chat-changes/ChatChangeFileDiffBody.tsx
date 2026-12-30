@@ -14,7 +14,6 @@ import {
 import {
   nativeChatTurnDiffEditFile,
   type NativeChatDiffTarget,
-  type NativeChatTurnDiffEdit,
   type NativeChatTurnDiffFile
 } from '../../../../../../shared/native-chat/tools/native-chat-turn-diffs'
 import type { NativeChatFileLinkContext } from '@/components/native-chat/links/actions/native-chat-file-link-context'
@@ -92,21 +91,17 @@ function CompactDiffLine({
 }
 
 function EditPatchBlock({
-  edit,
   patch,
   index,
   total,
-  canOpenFile,
   onOpenFile,
   onReveal
 }: {
-  edit: NativeChatTurnDiffEdit
   patch: NativeChatEditFile
   index: number
   total: number
-  canOpenFile: boolean
-  onOpenFile: (path: string) => void
-  onReveal: (target: NativeChatDiffTarget) => void
+  onOpenFile?: (path: string) => void
+  onReveal?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [scrollRow, setScrollRow] = useState(0)
@@ -147,12 +142,14 @@ function EditPatchBlock({
               onClick={handleCopy}
             />
           ) : null}
-          <ActionButton
-            icon={CornerDownLeft}
-            title={t('components.rightSidebar.chatChanges.revealInChat', 'Reveal in chat')}
-            onClick={() => onReveal(edit.target)}
-          />
-          {canOpenFile && patch.changeKind !== 'deleted' ? (
+          {onReveal && (
+            <ActionButton
+              icon={CornerDownLeft}
+              title={t('components.rightSidebar.chatChanges.revealInChat', 'Reveal in chat')}
+              onClick={onReveal}
+            />
+          )}
+          {onOpenFile && patch.changeKind !== 'deleted' ? (
             <ActionButton
               icon={ExternalLink}
               title={t('components.rightSidebar.chatChanges.openFile', 'Open file')}
@@ -192,33 +189,42 @@ function EditPatchBlock({
   )
 }
 
-export const ChatChangeFileDiffBody = memo(function ChatChangeFileDiffBody({
-  file,
-  fileLinkContext,
-  onOpenFile,
-  onReveal
-}: {
+type ChatChangeProps = {
   file: NativeChatTurnDiffFile
   fileLinkContext: NativeChatFileLinkContext | null
-  onOpenFile: (path: string) => void
+  onOpenFile?: (path: string) => void
   onReveal: (target: NativeChatDiffTarget) => void
-}): React.JSX.Element {
+}
+
+export const ChatChangeFileDiffBody = memo(function ChatChangeFileDiffBody(
+  props: ChatChangeProps | { patches: NativeChatEditFile[] }
+): React.JSX.Element {
   const t = useTranslate()
   useUiLanguageRevision()
-  const [index, setIndex] = useState(0)
-  const edit = file.edits[Math.min(index, file.edits.length - 1)]
-  const patch = useMemo(() => edit && nativeChatTurnDiffEditFile(edit), [edit])
-  if (!patch || !edit) {
+  const [selected, setIndex] = useState(0)
+  const total = 'file' in props ? props.file.edits.length : props.patches.length
+  const index = Math.min(selected, total - 1)
+  const edit = 'file' in props ? props.file.edits[index] : undefined
+  const live = useMemo(() => edit && nativeChatTurnDiffEditFile(edit), [edit])
+  const patch = 'patches' in props ? props.patches[index] : live
+  if (!patch) {
     return (
-      <div className="ml-5 mr-3 mb-1.5 rounded-md border border-border bg-muted/30 px-2 py-1.5 text-2xs text-muted-foreground">
+      <div className="ml-5 mr-3 mb-1.5 flex items-center justify-between gap-1 rounded-md border border-border bg-muted/30 px-2 py-1.5 text-2xs text-muted-foreground">
         {t('components.rightSidebar.chatChanges.noInlinePatch', 'No inline patch preview')}
+        {'file' in props && edit && (
+          <ActionButton
+            icon={CornerDownLeft}
+            title={t('components.rightSidebar.chatChanges.revealInChat', 'Reveal in chat')}
+            onClick={() => props.onReveal(edit.target)}
+          />
+        )}
       </div>
     )
   }
 
   return (
     <div className="ml-5 mr-3 mb-1.5 mt-0.5 space-y-2 border-l border-border pl-2">
-      {file.edits.length > 1 && (
+      {total > 1 && (
         <div className="flex items-center justify-between">
           <Button
             size="icon-xs"
@@ -230,12 +236,12 @@ export const ChatChangeFileDiffBody = memo(function ChatChangeFileDiffBody({
             <ChevronLeft />
           </Button>
           <span className="text-2xs text-muted-foreground">
-            {index + 1}/{file.edits.length}
+            {index + 1}/{total}
           </span>
           <Button
             size="icon-xs"
             variant="ghost"
-            disabled={index >= file.edits.length - 1}
+            disabled={index >= total - 1}
             aria-label={t('components.rightSidebar.chatChanges.nextEdit', 'Next edit')}
             onClick={() => setIndex(index + 1)}
           >
@@ -244,14 +250,12 @@ export const ChatChangeFileDiffBody = memo(function ChatChangeFileDiffBody({
         </div>
       )}
       <EditPatchBlock
-        key={edit.target.messageId + edit.target.editKey}
-        edit={edit}
+        key={edit ? edit.target.messageId + edit.target.editKey : index}
         patch={patch}
         index={index}
-        total={file.edits.length}
-        canOpenFile={fileLinkContext !== null}
-        onOpenFile={onOpenFile}
-        onReveal={onReveal}
+        total={total}
+        onOpenFile={'file' in props && props.fileLinkContext ? props.onOpenFile : undefined}
+        onReveal={'file' in props && edit ? () => props.onReveal(edit.target) : undefined}
       />
     </div>
   )

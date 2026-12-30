@@ -77,7 +77,11 @@ export const structuredSessionOpenFeedback: StructuredSessionOpenFeedback = {
 export async function activateAiVaultStructuredSession(
   session: Pick<AiVaultSession, 'structuredSession'> & { agent?: string },
   /** `retry`: what Retry repeats, so a caller with a prerequisite step repeats it too. */
-  options?: { deps?: StructuredSessionActivationDeps; retry: () => Promise<unknown> },
+  options?: {
+    deps?: StructuredSessionActivationDeps
+    feedback?: StructuredSessionOpenFeedback
+    retry: () => Promise<unknown>
+  },
   target?: RuntimeClientTarget
 ): Promise<boolean> {
   if (!session.structuredSession) {
@@ -97,6 +101,7 @@ export async function activateAiVaultStructuredSession(
     {
       target,
       deps: options?.deps,
+      feedback: options?.feedback,
       retry: options?.retry ?? (() => activateAiVaultStructuredSession(session, undefined, target))
     }
   )

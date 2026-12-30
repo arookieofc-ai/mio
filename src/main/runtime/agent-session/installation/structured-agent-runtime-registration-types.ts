@@ -1,3 +1,4 @@
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { AgentSessionExecutionLocation } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { applyStructuredCodexWorkspaceTrust } from '../../../agent-launch/trust/agent-workspace-trust-spawn'
@@ -20,6 +21,7 @@ import type {
   StructuredClaudeAccountHomeDeps,
   StructuredCodexAccountHomeDeps
 } from '../environment/structured-agent-account-home'
+import type { NamedAccountAttempt } from '../launch/structured-agent-account-route'
 
 /** What an agent's adapter is built from: the open store and the runtime around it. */
 export type StructuredAgentAdapterContext = {
@@ -53,6 +55,10 @@ export type StructuredAgentAccountHomeRequest = {
   workspacePath: (() => Promise<string>) | null
   /** The permission mode a new chat starts in, when it names one. */
   permissionMode?: string
+  /** A named account resolves its own home rather than the current selection's. */
+  account?: NamedAccountAttempt
+  /** A replayed start's pinned home; the resolved home must equal it or the launch refuses. */
+  accountFence?: AgentSessionAccountHome
 }
 
 /** What resolving an account may ask of the runtime around it. */
@@ -71,7 +77,7 @@ export type StructuredAgentAccountHomeServices = {
   /** The environment a chat start of `agent` on this host would launch from. */
   hostLaunchEnvironment: (agent: string) => Promise<Record<string, string>>
   /** This host's saved settings, read per launch. */
-  hostSettings: () => AcpHostBackendSettings
+  hostSettings: () => AcpHostBackendSettings & Partial<Pick<GlobalSettings, 'codexManagedAccounts'>>
 }
 
 /** What a catalog probe is built from: the same runtime resolvers its sessions launch through. */

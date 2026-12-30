@@ -39,7 +39,8 @@ export const GITLAB_METHODS = [
         params.page,
         params.perPage,
         params.query,
-        params.involvement
+        params.involvement,
+        params.wakeWslDistro === true
       )
   }),
   defineMethod({
@@ -52,7 +53,8 @@ export const GITLAB_METHODS = [
         params.state,
         params.page,
         params.perPage,
-        params.query
+        params.query,
+        params.wakeWslDistro === true
       )
   }),
   defineMethod({
@@ -66,7 +68,8 @@ export const GITLAB_METHODS = [
         normalized.state,
         normalized.assignee,
         normalized.limit,
-        normalized.page
+        normalized.page,
+        params.wakeWslDistro === true
       )
     }
   }),
@@ -75,7 +78,12 @@ export const GITLAB_METHODS = [
     permission: 'workspace',
     params: TodosList,
     handler: async (params, { runtime }) =>
-      runtime.listGitLabRepoTodos(params.repo, params.state, params.action)
+      runtime.listGitLabRepoTodos(
+        params.repo,
+        params.state,
+        params.action,
+        params.wakeWslDistro === true
+      )
   }),
   defineMethod({
     name: 'gitlab.markTodoAsDone',
@@ -226,7 +234,8 @@ export const GITLAB_METHODS = [
         params.type,
         params.projectRef,
         params.includeReviewDetails,
-        params.markViewerComments
+        params.markViewerComments,
+        params.wakeWslDistro === true
       )
   }),
   defineMethod({

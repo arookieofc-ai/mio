@@ -2,6 +2,7 @@
 // connect this session; no runtime call or focus does. A host that reached Ready behaves as before.
 import type { WslHostDeploymentRecord } from '../../../shared/remote-runtime/host-store/wsl-host-deployment-store'
 import { wslDistroHolderKey } from '../discovery/wsl-distro-holder-record'
+import { wslBridgeOffline } from './wsl-bridge-offline-policy'
 
 /** `readyGeneration`: how often the host reached Ready this session (0: never). */
 export function wslHostFirstConnectRefused(
@@ -11,10 +12,14 @@ export function wslHostFirstConnectRefused(
   return readyGeneration === 0 && !gate.isEnabled()
 }
 
+/** An offline bridge also blocks focus reconnects for previously ready hosts. */
 export function wslHostFocusRefused(
   gate: { deps: { isEnabled: () => boolean }; ready: ReadonlyMap<string, number> },
   record: WslHostDeploymentRecord
 ): boolean {
+  if (wslBridgeOffline() && !gate.deps.isEnabled()) {
+    return true
+  }
   return wslHostFirstConnectRefused(
     gate.deps,
     gate.ready.get(wslDistroHolderKey(record.distro)) ?? 0

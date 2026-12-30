@@ -63,10 +63,11 @@ function relink(
   owner: SessionOwnerState,
   profileId: string,
   userDataPath: string,
-  cloud: MioProfileCloudSummary
+  cloud: MioProfileCloudSummary,
+  capabilities: MioCloudCapabilities
 ): MioProfileListState {
   const orgChanged = !isSameOrgAsLink(profileId, userDataPath, cloud)
-  const list = linkMioProfileToCloud(profileId, cloud, userDataPath)
+  const list = linkMioProfileToCloud(profileId, cloud, userDataPath, capabilities)
   if (orgChanged) {
     owner.linkVersion++
   }
@@ -162,7 +163,9 @@ export function signOutRevokedCloudSession(
   }
   try {
     // Persist the unexpected sign-out event id without clearing the profile's cloud link.
-    linkMioProfileToCloud(profileId, undefined, userDataPath, { recordUnexpectedSignout: true })
+    linkMioProfileToCloud(profileId, undefined, userDataPath, undefined, {
+      recordUnexpectedSignout: true
+    })
   } catch {
     // Still clear the revoked token when the index is unwritable.
   }
@@ -205,7 +208,7 @@ export function commitCloudSessionRotation(
   saveMioCloudSession(profileId, userDataPath, next, { spentOnFailure: true })
   if (linkUnmoved) {
     try {
-      relink(owner, profileId, userDataPath, rotated.cloud)
+      relink(owner, profileId, userDataPath, rotated.cloud, rotated.capabilities)
     } catch {
       // The tokens are saved; the link is retried by the next refresh or org change.
     }
@@ -243,7 +246,7 @@ function commitServerReply(
     capabilities: reply.capabilities
   })
   return reply.cloud
-    ? relink(owner, profileId, userDataPath, reply.cloud)
+    ? relink(owner, profileId, userDataPath, reply.cloud, reply.capabilities)
     : getMioProfileListState(userDataPath)
 }
 

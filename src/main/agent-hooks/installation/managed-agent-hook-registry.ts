@@ -2,6 +2,7 @@ import { codebuddyHookService } from '../../codebuddy/hook-service'
 import { qwenCodeHookService } from '../../qwen-code/hook-service'
 import { qoderCnHookService, qoderHookService } from '../../qoder/hook-service'
 import type { AgentHookInstallStatus } from '../../../shared/agent-hook-listener/configuration/agent-hook-types'
+import type { AgentLaunchProfileSettings } from '../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import type { HookInstallAgent } from '../../../shared/telemetry/schemas/telemetry-daemon-event-schemas'
 import { ampHookService } from '../../amp/hook-service'
 import { antigravityHookService } from '../../antigravity/hook-service'
@@ -25,7 +26,10 @@ import { zcodeHookService } from '../../zcode/hook-service'
 export type ManagedAgentHookInstallOptions = {
   userInitiated?: boolean
   cliVersion?: string
+  /** Re-checked by installers that await before writing, so a mid-install disable wins. */
   shouldContinue?: () => boolean
+  /** The agents' launch settings, for an agent whose Arguments pick where it runs. */
+  launchSettings?: AgentLaunchProfileSettings
 }
 export type ManagedAgentHookInstaller = readonly [
   HookInstallAgent,
@@ -33,14 +37,23 @@ export type ManagedAgentHookInstaller = readonly [
     options?: ManagedAgentHookInstallOptions
   ) => AgentHookInstallStatus | Promise<AgentHookInstallStatus>
 ]
+export type ManagedAgentHookScriptRefreshOptions = {
+  /** Whether to resolve the relocated Windows daemon host path when refreshing scripts; defaults to true. */
+  resolveWindowsRuntimePath?: boolean
+}
+
 type HookStatusService = {
-  remove(): AgentHookInstallStatus | Promise<AgentHookInstallStatus>
+  remove(
+    options?: Pick<ManagedAgentHookInstallOptions, 'launchSettings'>
+  ): AgentHookInstallStatus | Promise<AgentHookInstallStatus>
   getStatus(): AgentHookInstallStatus | Promise<AgentHookInstallStatus>
 }
 
 type HookService =
   | HookStatusService
-  | (HookStatusService & { refreshManagedScripts(): Promise<void> })
+  | (HookStatusService & {
+      refreshManagedScripts(options?: ManagedAgentHookScriptRefreshOptions): Promise<void>
+    })
 
 type HookProvider =
   | readonly [
@@ -75,7 +88,7 @@ const providersBeforeCommandCodeAndGrok: readonly HookProvider[] = [
 ]
 const providersAfterCommandCodeAndGrok: readonly HookProvider[] = [
   ['copilot', copilotHookService],
-  ['hermes', hermesHookService],
+  ['hermes', hermesHookService, (options) => hermesHookService.install(options)],
   ['devin', devinHookService],
   ['kimi', kimiHookService],
   ['muse', museHookService],
@@ -98,14 +111,16 @@ export const MANAGED_AGENT_HOOK_INSTALLERS = providers.map<ManagedAgentHookInsta
 
 // Refresh shared launchers even after CLI removal; Amp/Hermes manage provider-native plugins separately.
 export const MANAGED_AGENT_HOOK_SCRIPT_REFRESHERS = providers.flatMap<
-  readonly [HookInstallAgent, () => Promise<void>]
+  readonly [HookInstallAgent, (options?: ManagedAgentHookScriptRefreshOptions) => Promise<void>]
 >(([agent, service]) =>
-  'refreshManagedScripts' in service ? [[agent, () => service.refreshManagedScripts()]] : []
+  'refreshManagedScripts' in service
+    ? [[agent, (options) => service.refreshManagedScripts(options)]]
+    : []
 )
 
 export const MANAGED_AGENT_HOOK_REMOVERS = providers.map<
   readonly [HookInstallAgent, HookStatusService['remove']]
->(([agent, service]) => [agent, () => service.remove()])
+>(([agent, service]) => [agent, (options) => service.remove(options)])
 
 export const MANAGED_AGENT_HOOK_ASYNC_REMOVERS: readonly [
   HookInstallAgent,

@@ -18,6 +18,8 @@ import { runtimePathExists } from '../catalog/runtime-worktree-filesystem'
 import { WorktreeCreateCollisionError } from '../../../../shared/new-workspace/worktree-create-collision'
 import { WorktreeCreate } from '../../../../shared/rpc-contract/workspaces/worktree-create-params'
 import { buildManagedWorktreeCreateArgs } from '../../rpc/methods/workspaces/worktree-create-args'
+import { createWorktreeCreateTimingRecorder } from '../../../workspaces/creation/worktree-create-timing'
+import { resolveRuntimeLocalWorktreeCreateBase } from './runtime-local-worktree-create-base'
 import { RuntimeRemoteFetchController } from '../../repositories/runtime-remote-fetch-controller'
 import { resolveRuntimeLocalWorktreeCreateCandidate } from './runtime-local-worktree-create-candidate'
 
@@ -532,5 +534,67 @@ describe('derived branch namespace conflicts with real Git', () => {
     expect((await f.candidate({ ...request, name: 'feature/nested' })).branchName).toBe(
       'feature/nested-2'
     )
+  })
+})
+
+describe('bare base name with real Git', () => {
+  async function createFromBareBase(f: Awaited<ReturnType<typeof fixture>>, name: string) {
+    const fetches = new RuntimeRemoteFetchController()
+    const { baseBranch, remoteTrackingBase, verifiedBase } =
+      await resolveRuntimeLocalWorktreeCreateBase({
+        repoPath: f.repoPath,
+        baseBranch: name,
+        localWorktreeGitOptions: {},
+        allowLocalBaseFallback: false,
+        resolveRemoteTrackingBase: (...args) => fetches.resolveRemoteTrackingBase(...args),
+        hasRemoteTrackingRef: (...args) => fetches.hasRemoteTrackingRef(...args),
+        fetchRemote: (...args) => fetches.fetchRemoteWithCache(...args),
+        refreshRemoteTrackingBase: (...args) =>
+          fetches.getOrStartRemoteTrackingBaseRefresh(...args),
+        timing: createWorktreeCreateTimingRecorder()
+      })
+    const worktreePath = join(f.root, 'created')
+    await addWorktree(f.repoPath, worktreePath, 'me/fix', baseBranch, false, false, {
+      ...(remoteTrackingBase ? { remoteTrackingBase } : {}),
+      ...(verifiedBase ? { verifiedBase } : {})
+    })
+    return worktreePath
+  }
+
+  // Git 2.55 and older check out the remote's branch itself and ignore `-b`.
+  it.each(['develop', 'feature/nested'])(
+    'starts the requested branch from remote-only %s',
+    async (name) => {
+      const f = await fixture()
+      await git(f.repoPath, 'update-ref', `refs/remotes/origin/${name}`, f.initialTip)
+      await git(f.repoPath, 'commit', '--quiet', '--allow-empty', '-m', 'main only')
+      const worktreePath = await createFromBareBase(f, name)
+      expect(await git(worktreePath, 'symbolic-ref', 'HEAD')).toBe('refs/heads/me/fix')
+      expect(await git(worktreePath, 'rev-parse', 'HEAD')).toBe(f.initialTip)
+      expect(await git(f.repoPath, 'config', 'branch.me/fix.base')).toBe(
+        `refs/remotes/origin/${name}`
+      )
+    }
+  )
+
+  it('requires a remote name when multiple remotes exist without origin', async () => {
+    const f = await fixture('fork')
+    await git(f.repoPath, 'remote', 'add', 'upstream', f.repoPath)
+    await expect(createFromBareBase(f, 'develop')).rejects.toThrow(
+      'Choose a remote for base branch "develop"'
+    )
+  })
+
+  it('keeps a newly fetched tag ahead of a same-name tracking branch', async () => {
+    const f = await fixture()
+    const upstream = await fixture()
+    await git(upstream.repoPath, 'tag', 'develop')
+    await git(upstream.repoPath, 'commit', '--quiet', '--allow-empty', '-m', 'branch tip')
+    await git(upstream.repoPath, 'branch', 'develop')
+    await git(f.repoPath, 'remote', 'set-url', 'origin', upstream.repoPath)
+    await git(f.repoPath, 'fetch', '--no-tags', 'origin')
+
+    const worktreePath = await createFromBareBase(f, 'develop')
+    expect(await git(worktreePath, 'rev-parse', 'HEAD')).toBe(upstream.initialTip)
   })
 })

@@ -1,3 +1,20 @@
+/** A reply-only run's tools and configured hooks, off for its thread. */
+export const REPLY_ONLY_FEATURES_OFF = Object.fromEntries(
+  [
+    'hooks',
+    'shell_tool',
+    'unified_exec',
+    'view_image',
+    'image_generation',
+    'apps',
+    'browser_use',
+    'in_app_browser',
+    'computer_use',
+    'multi_agent',
+    'memories'
+  ].map((feature) => [`features.${feature}`, false])
+)
+
 // The config override replaces legacy values before Codex validates config.toml.
 export const CODEX_DISABLE_PLUGINS_ARGS = ['-c', 'features.plugins=false'] as const
 

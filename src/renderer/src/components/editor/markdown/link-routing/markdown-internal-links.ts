@@ -3,7 +3,12 @@ import {
   filesystemPathToFileUri,
   fileUriToFilesystemPath
 } from '../../../../../../shared/file-links/file-uri-path'
-import { parseLineHashFragment } from '../../../../../../shared/file-links/file-link-location'
+import {
+  BARE_FILE_LOCATION_PATTERN,
+  parseFileHrefLocation,
+  parseLineHashFragment,
+  type FileRangeEnd
+} from '../../../../../../shared/file-links/file-link-location'
 import {
   isWindowsAbsolutePathLike,
   relativePathInsideRoot
@@ -20,6 +25,7 @@ export type MarkdownLinkTarget =
       relativePath: string
       line?: number
       column?: number
+      rangeEnd?: FileRangeEnd
     }
   | {
       kind: 'file'
@@ -28,6 +34,7 @@ export type MarkdownLinkTarget =
       relativePath?: string
       line?: number
       column?: number
+      rangeEnd?: FileRangeEnd
     }
 
 const MARKDOWN_EXTENSIONS = new Set(['.md', '.mdx', '.markdown'])
@@ -60,26 +67,14 @@ export function hasMarkdownExtension(p: string): boolean {
   return MARKDOWN_EXTENSIONS.has(p.slice(lastDot).toLowerCase())
 }
 
-// Require trailing numeric line/column syntax so filenames containing colons are not truncated.
-function extractTrailingLineCol(path: string): { path: string; line?: number; column?: number } {
-  const match = /:(\d+)(?::(\d+))?$/.exec(path)
-  if (!match) {
-    return { path }
-  }
-  return {
-    path: path.slice(0, match.index),
-    line: Number(match[1]),
-    column: match[2] ? Number(match[2]) : undefined
-  }
-}
-
 function resolveRelativeToSource(rawHref: string, sourceFilePath: string): URL | null {
   try {
     if (isWindowsAbsolutePathLike(rawHref)) {
       // Convert Windows drive paths to file URLs before URL mistakes the drive letter for a scheme.
       return new URL(filesystemPathHrefToFileUri(rawHref))
     }
-    return new URL(rawHref, toFileUrl(sourceFilePath))
+    const relative = BARE_FILE_LOCATION_PATTERN.test(rawHref.split(/[?#]/, 1)[0])
+    return new URL(relative ? `./${rawHref}` : rawHref, toFileUrl(sourceFilePath))
   } catch {
     return null
   }
@@ -119,12 +114,15 @@ export function resolveMarkdownLinkTarget(
     return null
   }
 
-  // Leave non-line fragments such as heading anchors available to normal link handling.
-  const hashParsed = parseLineHashFragment(resolved.hash)
-  // Why: a #L fragment wins for line/column, but a trailing :line suffix must still leave the path.
-  const { path: pathForClassification, ...trailing } = extractTrailingLineCol(rawAbsolutePath)
-  const line = hashParsed?.line ?? trailing.line
-  const column = hashParsed ? (hashParsed.column ?? undefined) : trailing.column
+  const rawPath = rawHref.split(/[?#]/, 1)[0]
+  const { pathText: pathForClassification, ...trailing } = parseFileHrefLocation(
+    rawPath,
+    rawAbsolutePath
+  )
+  const position = parseLineHashFragment(resolved.hash) ?? trailing
+  const line = position.line ?? undefined
+  const column = position.column ?? undefined
+  const range = position.rangeEnd ? { rangeEnd: position.rangeEnd } : {}
 
   if (
     worktreeRoot !== null &&
@@ -136,6 +134,7 @@ export function resolveMarkdownLinkTarget(
       kind: 'markdown',
       absolutePath: pathForClassification,
       relativePath,
+      ...range,
       line,
       column
     }
@@ -153,6 +152,7 @@ export function resolveMarkdownLinkTarget(
     uri: cleanUri,
     absolutePath: pathForClassification,
     relativePath,
+    ...range,
     line,
     column
   }

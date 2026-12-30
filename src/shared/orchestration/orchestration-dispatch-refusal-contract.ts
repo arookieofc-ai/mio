@@ -54,7 +54,7 @@ function taskNotStartableNextSteps(detail: TaskNotStartableDetail): string[] {
   }
   if (detail.retryOf) {
     return [
-      `--retry-of must name the latest settled Dispatch of a failed or blocked Task; check mio orchestration dispatch-show --task ${detail.taskId} --json and mio orchestration worker-show --dispatch ${detail.retryOf} --json.`
+      `--retry-of must name the latest settled Dispatch (whose worker ended failed, stopped, or abandoned; a failed context-only Dispatch with no worker; or a remote attempt abandoned locally) of a failed, blocked, or (when retrying a local attempt) ready Task; run \`mio orchestration dispatch-show --task ${detail.taskId} --json\` and \`mio orchestration worker-show --dispatch ${detail.retryOf} --json\`.`
     ]
   }
   if (detail.unmetDependencies.length > 0) {

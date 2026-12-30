@@ -4,7 +4,7 @@ import {
   wslDistroForPath
 } from '../../../wsl/filesystem/wsl-unc-access-gate'
 
-export type BackfillDistroState = 'running' | 'stopped' | 'unverifiable'
+export type BackfillDistroState = 'running' | 'stopped' | 'unverifiable' | 'offline'
 
 /** Recovery's wsl.exe spawns and UNC reads start a stopped distro (E9); host homes always run. */
 export async function readBackfillDistroState(codexHomePath: string): Promise<BackfillDistroState> {

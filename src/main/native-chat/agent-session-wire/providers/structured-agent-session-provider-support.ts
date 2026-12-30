@@ -2,6 +2,7 @@ import type {
   AgentSessionExecutionLocation,
   AgentSessionRecord
 } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionAttachParams } from '../acquisition/structured-agent-session-attach'
 import type { StructuredAgentSessionAdapter } from './structured-agent-session-adapter'
 import type { StructuredAgentRegistry } from './structured-agent-registry'
 import { agentPinsAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
@@ -58,6 +59,21 @@ export function hostCanStartRecord(
     adapterSupportsCreateIfDeclared(deps.adapter, record.location, record.provider) &&
     agentDrivesSession(deps.agents, record)
   )
+}
+
+/** All starts validate agent storage identity; unsupported records remain readable. */
+export function attachFlowHostSupports(
+  deps: {
+    adapter: StructuredAgentSessionAdapter
+    agents: Pick<StructuredAgentRegistry, 'definition'>
+  },
+  params: Pick<AgentSessionAttachParams, 'agent' | 'location'>,
+  record: AgentSessionRecord | null
+): boolean {
+  return record === null
+    ? deps.agents.definition(params.agent) !== null &&
+        adapterSupportsCreateIfDeclared(deps.adapter, params.location, params.agent)
+    : hostCanStartRecord(deps, record)
 }
 
 /** Include saved chats whose agents are no longer registered when bounding client audiences. */

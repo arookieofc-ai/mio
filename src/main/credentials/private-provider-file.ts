@@ -4,15 +4,18 @@ import { readPrivateWindowsCredentialFile } from '../../shared/secure-storage/wi
 import { readLocalFileBounded } from '../filesystem/local-file-io/local-regular-file-read'
 import { stageCredentialFile } from './credential-file-io'
 
-const MAX_CONFIG_BYTES = 128 * 1024
+const MAX_CONFIG_BYTES = 4 * 1024 * 1024
 
-export async function readPrivateProviderFile(path: string): Promise<string> {
+export async function readPrivateProviderFile(
+  path: string,
+  limit = MAX_CONFIG_BYTES
+): Promise<string> {
   const before = await lstat(path)
-  if (!before.isFile() || before.nlink !== 1 || before.size > MAX_CONFIG_BYTES) {
+  if (!before.isFile() || before.nlink !== 1 || before.size > limit) {
     throw new Error('Invalid provider file.')
   }
   if (process.platform === 'win32') {
-    const bytes = await readPrivateWindowsCredentialFile(path, MAX_CONFIG_BYTES)
+    const bytes = await readPrivateWindowsCredentialFile(path, limit)
     if (!bytes) {
       throw new Error('Missing provider file.')
     }
@@ -34,17 +37,29 @@ export async function readPrivateProviderFile(path: string): Promise<string> {
     ) {
       throw new Error('Invalid provider file permissions.')
     }
-    return (await readLocalFileBounded(handle, MAX_CONFIG_BYTES, file.size)).toString('utf8')
+    return (await readLocalFileBounded(handle, limit, file.size)).toString('utf8')
   } finally {
     await handle.close()
   }
 }
 
-export async function writePrivateProviderFile(path: string, data: string): Promise<void> {
+export async function writePrivateProviderFile(
+  path: string,
+  data: string,
+  limit = MAX_CONFIG_BYTES,
+  expected?: string
+): Promise<void> {
+  if (Buffer.byteLength(data) > limit) {
+    throw new Error('Provider configuration exceeds the size limit.')
+  }
   if (
     !(await stageCredentialFile(path, data, {
       durable: true,
-      requirePrivateWindowsFile: true
+      requirePrivateWindowsFile: true,
+      shouldPublish:
+        expected === undefined
+          ? undefined
+          : async () => (await readPrivateProviderFile(path, limit)) === expected
     }))
   ) {
     throw new Error('Could not restrict provider file permissions.')

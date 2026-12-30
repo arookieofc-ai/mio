@@ -11,6 +11,8 @@ export type ServerLayoutApplyRoute = {
   desktopTabId: (serverTabId: string) => string
   /** Draws the workspace from the server's frames again, over whatever the window drew. */
   redraw: () => void
+  /** The server's main takes pane moves between existing tabs (LAYOUT_MOVE_PANE_TO_TAB_CAPABILITY). */
+  movesPanesToTabs?: boolean
   /** The server's latest layout for this workspace, under the server's ids. */
   serverLayout?: () => PublishedWorkspaceLayout | undefined
 }

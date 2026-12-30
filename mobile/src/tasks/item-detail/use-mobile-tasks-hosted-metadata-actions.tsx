@@ -1,16 +1,15 @@
-import {
-  projectMobileTaskMetadata,
-  type MobileTaskMetadataUpdate
-} from './mobile-task-metadata-projection'
+import { translate } from '../../i18n/mobile-i18n'
+import { triggerError } from '../../platform/haptics/haptics'
 import { githubTaskKey, sameGitHubTask, requireGitHubTaskTarget } from './github-task-identity'
 import type { GitlabGithubStatusActionsModel } from './use-mobile-tasks-gitlab-github-status-actions'
-import { useCallback } from 'react'
+import { useCallback, type Dispatch, type SetStateAction } from 'react'
 import type { TaskItem } from '../mobile-tasks-project-workspace-types'
 import {
   githubPullRequestUpdate,
   gitlabIssueUpdate,
   gitlabMergeRequestUpdate
 } from './mobile-task-item-state-operations'
+import { splitCommaList } from './mobile-tasks-reviewer-linear'
 
 export type useMobileTasksHostedMetadataActionsInput = Pick<
   GitlabGithubStatusActionsModel,
@@ -18,6 +17,7 @@ export type useMobileTasksHostedMetadataActionsInput = Pick<
   | 'actionItem'
   | 'detailPayload'
   | 'client'
+  | 'isOtherItemOpen'
   | 'captureTaskListRefresh'
   | 'mutatingStatus'
   | 'setActionItem'
@@ -38,6 +38,7 @@ export function useMobileTasksHostedMetadataActions<
     claimPublication,
     client,
     detailPayload,
+    isOtherItemOpen,
     captureTaskListRefresh,
     tryBeginMutation,
     setActionItem,
@@ -84,9 +85,15 @@ export function useMobileTasksHostedMetadataActions<
         )
         const result = githubPullRequestUpdate.interpret(reply)
         if (result.ok === false) {
-          throw new Error(result.error ?? 'Failed to update GitHub pull request')
+          throw new Error(
+            result.error ??
+              translate(
+                'tasks.itemActions.updateGitHubPullRequestFailed',
+                'Failed to update GitHub pull request'
+              )
+          )
         }
-        refreshList()
+        refreshList(undefined, 'github', item)
         if (!isCurrent()) {
           return
         }
@@ -123,7 +130,15 @@ export function useMobileTasksHostedMetadataActions<
         if (!isCurrent()) {
           return
         }
-        setError(err instanceof Error ? err.message : 'Failed to update GitHub pull request')
+        triggerError()
+        setError(
+          err instanceof Error
+            ? err.message
+            : translate(
+                'tasks.itemActions.updateGitHubPullRequestFailed',
+                'Failed to update GitHub pull request'
+              )
+        )
       } finally {
         finish()
       }
@@ -134,7 +149,14 @@ export function useMobileTasksHostedMetadataActions<
   const updateGitLabIssueMetadata = useCallback(
     async (
       item: Extract<TaskItem, { provider: 'gitlab' }>,
-      updates: MobileTaskMetadataUpdate
+      updates: {
+        title?: string
+        body?: string
+        addLabels?: string[]
+        removeLabels?: string[]
+        addAssignees?: string[]
+        removeAssignees?: string[]
+      }
     ): Promise<void> => {
       if (!client) {
         return
@@ -144,6 +166,7 @@ export function useMobileTasksHostedMetadataActions<
         return
       }
       const refreshList = captureTaskListRefresh()
+      const isCurrent = claimPublication(item)
       setError('')
       try {
         const updated =
@@ -178,28 +201,120 @@ export function useMobileTasksHostedMetadataActions<
                 )
               )
         if (updated.ok === false) {
-          throw new Error(updated.error ?? 'Failed to update GitLab item')
+          throw new Error(
+            updated.error ??
+              translate('tasks.itemActions.updateGitLabItemFailed', 'Failed to update GitLab item')
+          )
         }
-        const { updateItem, updateDetail } = projectMobileTaskMetadata(item, updates, detailPayload)
-        setActionItem(updateItem)
-        setItems((current) => current.map(updateItem))
-        setDetailPayload(updateDetail)
-        setItemAddLabelsDraft('')
-        setItemRemoveLabelsDraft('')
+        const nextLabels = [
+          ...new Set([
+            ...(detailPayload?.provider === 'gitlab'
+              ? detailPayload.labels.filter(
+                  (label) => !(updates.removeLabels ?? []).includes(label)
+                )
+              : item.source.labels.filter(
+                  (label) => !(updates.removeLabels ?? []).includes(label)
+                )),
+            ...(updates.addLabels ?? [])
+          ])
+        ]
+        const nextAssignees =
+          detailPayload?.provider === 'gitlab'
+            ? [
+                ...new Set([
+                  ...detailPayload.assignees.filter(
+                    (login) => !(updates.removeAssignees ?? []).includes(login)
+                  ),
+                  ...(updates.addAssignees ?? [])
+                ])
+              ]
+            : undefined
+        const nextTitle = updates.title?.trim()
+        setActionItem((current) =>
+          current?.provider === 'gitlab' && current.source.id === item.source.id
+            ? {
+                ...current,
+                ...(nextTitle ? { title: nextTitle } : {}),
+                source: {
+                  ...current.source,
+                  ...(nextTitle ? { title: nextTitle } : {}),
+                  labels: nextLabels
+                }
+              }
+            : current
+        )
+        setItems((current) =>
+          current.map((candidate) =>
+            candidate.provider === 'gitlab' && candidate.source.id === item.source.id
+              ? {
+                  ...candidate,
+                  ...(nextTitle ? { title: nextTitle } : {}),
+                  source: {
+                    ...candidate.source,
+                    ...(nextTitle ? { title: nextTitle } : {}),
+                    labels: nextLabels
+                  }
+                }
+              : candidate
+          )
+        )
+        refreshList(undefined, 'gitlab')
+        if (!isCurrent()) {
+          return
+        }
+        setDetailPayload((current) =>
+          current?.provider === 'gitlab'
+            ? {
+                ...current,
+                labels: nextLabels,
+                ...(updates.body !== undefined ? { body: updates.body } : {}),
+                ...(nextAssignees ? { assignees: nextAssignees } : {})
+              }
+            : current
+        )
+        clearSentDraft(setItemAddLabelsDraft, updates.addLabels)
+        clearSentDraft(setItemRemoveLabelsDraft, updates.removeLabels)
         if (item.source.type === 'issue') {
-          setItemAddAssigneesDraft('')
-          setItemRemoveAssigneesDraft('')
+          clearSentDraft(setItemAddAssigneesDraft, updates.addAssignees)
+          clearSentDraft(setItemRemoveAssigneesDraft, updates.removeAssignees)
         }
-        refreshList()
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to update GitLab item')
+        if (isOtherItemOpen(item)) {
+          return
+        }
+        triggerError()
+        setError(
+          err instanceof Error
+            ? err.message
+            : translate('tasks.itemActions.updateGitLabItemFailed', 'Failed to update GitLab item')
+        )
       } finally {
         finish()
       }
     },
-    [client, detailPayload, captureTaskListRefresh, tryBeginMutation]
+    [
+      claimPublication,
+      client,
+      detailPayload,
+      captureTaskListRefresh,
+      isOtherItemOpen,
+      tryBeginMutation
+    ]
   )
   return { ...model, updateGitHubPullRequestMetadata, updateGitLabIssueMetadata }
+}
+
+// Keeps text typed while the request was in flight.
+function clearSentDraft(setDraft: Dispatch<SetStateAction<string>>, sent: string[] | undefined) {
+  if (!sent) {
+    return
+  }
+  setDraft((current) => {
+    const draft = splitCommaList(current)
+    return draft.length === sent.length && draft.every((entry, index) => entry === sent[index])
+      ? ''
+      : current
+  })
 }
 
 export type HostedMetadataActionsModel = GitlabGithubStatusActionsModel &

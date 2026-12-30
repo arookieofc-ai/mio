@@ -2,6 +2,7 @@ import {
   hasSleptAgentToWake,
   type SleepingAgentSessionRecord
 } from '../../agent-session/lifecycle/agent-session-resume'
+import type { AgentSessionMovePauseRefusal } from '../../agent-session/lifecycle/stopping/agent-session-workspace-sleep'
 import type { ExecutionHostId } from '../../execution-host/execution-host'
 
 /** A host that runs part of a workspace: this desktop's main, or a paired server. */
@@ -26,6 +27,8 @@ export type WorkspaceSleepRequest = {
 export type WorkspaceChatStopReceipt = {
   executionHostId: ExecutionHostId
   stoppedSessionIds: string[]
+  /** For a project move: the stopped ones whose agent nothing proved gone. */
+  unprovenSessionIds?: string[]
 }
 
 export type WorkspaceSleepOutcome = {
@@ -36,6 +39,8 @@ export type WorkspaceSleepOutcome = {
   vmSuspendFailure?: string
   /** A host could not confirm a chat stopped; stopped terminals stay stopped. */
   chatFailed: boolean
+  /** For a project move: why each chat it could not pause was refused. */
+  chatMoveRefusals?: AgentSessionMovePauseRefusal[]
   receipts: WorkspaceChatStopReceipt[]
 }
 

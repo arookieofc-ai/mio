@@ -2,7 +2,6 @@ import React from 'react'
 import {
   BookOpen,
   CalendarCheck2,
-  CalendarClock,
   EyeOff,
   Files,
   Network,
@@ -25,18 +24,16 @@ import { useTranslate } from '@/i18n/use-translate'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useBotsEnabled } from '@/lib/bot-catalog'
-import { selectAppRailVisible } from '../../app-rail/app-rail-layout'
+import { selectAppRailVisible, selectWorkflowPage } from '../../app-rail/app-rail-layout'
+import {
+  activateRailDestination,
+  activateWorkbenchRailItem
+} from '../../app-rail/app-rail-navigation'
 
 export function shouldShowMobileButton(
   settings: Partial<Pick<GlobalSettings, 'showMobileButton'>> | null | undefined
 ): boolean {
   return settings?.showMobileButton !== false
-}
-
-export function shouldShowAutomationsButton(
-  settings: Partial<Pick<GlobalSettings, 'showAutomationsButton'>> | null | undefined
-): boolean {
-  return settings?.showAutomationsButton !== false
 }
 
 export function shouldShowArtifactsButton(
@@ -51,15 +48,6 @@ export function shouldShowSkillsButton(
   return settings?.showSkillsButton === true
 }
 
-export function shouldShowAgentDashboardButton(
-  settings: Partial<Pick<GlobalSettings, 'experimentalAgentDashboardPopout'>> | null | undefined
-): boolean {
-  return settings?.experimentalAgentDashboardPopout === true
-}
-
-const AgentDashboardSidebarEntry = lazyWithRetry(
-  () => import('../../dashboard/sidebar/AgentDashboardSidebarEntry')
-)
 const LazySidebarTaskNavButton = lazyWithRetry(
   () =>
     import('./SidebarTaskNavButton').then((module) => ({
@@ -73,48 +61,39 @@ const SIDEBAR_NAV_FOCUS_CLASS_NAME =
 
 const SidebarNav = React.memo(function SidebarNav({
   onOpenWorkflow,
-  workflowButtonRef
+  workflowButtonRef,
+  searchAccessory
 }: {
   onOpenWorkflow?: () => void
   workflowButtonRef?: React.Ref<HTMLButtonElement>
+  searchAccessory?: React.ReactNode
 }) {
   const t = useTranslate()
   const botsEnabled = useBotsEnabled()
   // Subscribe across this memo boundary; translate still handles pseudo-localization.
   useTranslation()
   const worktreePaletteShortcutCombos = useShortcutKeyComboDetails('worktree.palette')
-  const openAgendaPage = useAppStore((s) => s.openAgendaPage)
   const showAgendaButton = useAppStore((s) => s.settings?.showAgendaButton !== false)
-  const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
-  const openWorkbenchPage = useAppStore((s) => s.openWorkbenchPage)
-  const openArchitecture = useAppStore((s) => s.openArchitecturePage)
   const showArchitecture = useAppStore((s) => s.settings?.showArchitectureButton !== false)
-  const openMobilePage = useAppStore((s) => s.openMobilePage)
-  const openArtifactsPage = useAppStore((s) => s.openArtifactsPage)
-  const openSkillsPage = useAppStore((s) => s.openSkillsPage)
   const openModal = useAppStore((s) => s.openModal)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const activeView = useAppStore((s) => s.activeView)
-  const showAgentDashboardButton = useAppStore((s) => shouldShowAgentDashboardButton(s.settings))
-  const showAutomationsButton = useAppStore((s) => shouldShowAutomationsButton(s.settings))
   const showMobileButton = useAppStore((s) => shouldShowMobileButton(s.settings))
   const showArtifactsButton = useAppStore((s) => shouldShowArtifactsButton(s.settings))
   const showSkillsButton = useAppStore((s) => shouldShowSkillsButton(s.settings))
   const agendaActive = activeView === 'agenda'
-  const automationsActive = activeView === 'automations'
-  // With the experimental rail on, Tasks, Automations, Artifacts, Skills and Mio Mobile live on the rail instead.
   const appRailVisible = useAppStore(selectAppRailVisible)
   const mobileActive = activeView === 'mobile'
   const artifactsActive = activeView === 'artifacts'
   const skillsActive = activeView === 'skills'
-  const workflowActive = activeView === 'workbench'
+  const workflowActive = useAppStore(selectWorkflowPage)
+  const openWorkflow = React.useCallback(() => {
+    activateWorkbenchRailItem(useAppStore)
+  }, [])
   // The badge's paired-device lookup runs only while the list shows the Mobile row.
   const mobileOnboardingBadge = useMobileSidebarOnboardingBadge(showMobileButton && !appRailVisible)
   const hideAgendaButton = React.useCallback(() => {
     void updateSettings({ showAgendaButton: false })
-  }, [updateSettings])
-  const hideAutomationsButton = React.useCallback(() => {
-    void updateSettings({ showAutomationsButton: false })
   }, [updateSettings])
   const hideMobileButton = React.useCallback(() => {
     void updateSettings({ showMobileButton: false })
@@ -133,44 +112,47 @@ const SidebarNav = React.memo(function SidebarNav({
       className="flex flex-col gap-0.5 px-2 pt-2 pb-1"
       data-contextual-tour-target="sidebar-navigation"
     >
-      <button
-        type="button"
-        onClick={() => openModal('worktree-palette')}
-        aria-label={
-          botsEnabled
-            ? t('bots.palette.sidebarSearchLabel', 'Search bots, workspaces, and browser tabs')
-            : t(
-                'auto.components.sidebar.SidebarNav.0c3395fd32',
-                'Search worktrees and browser tabs'
-              )
-        }
-        className={`group flex w-full items-center gap-2 rounded-md bg-worktree-sidebar-foreground/5 px-2 py-1.5 text-left text-[13px] font-medium tracking-tight text-worktree-sidebar-foreground/60 transition-colors hover:bg-worktree-sidebar-foreground/8 ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`}
-      >
-        <Search
-          className={`size-4 shrink-0 ${SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME}`}
-          strokeWidth={1.75}
-        />
-        <span className="flex-1">
-          {t('auto.components.sidebar.SidebarNav.80611a8b10', 'Search')}
-        </span>
-        <span className="pointer-events-none hidden shrink-0 items-center gap-1 group-hover:flex group-focus-within:flex">
-          {worktreePaletteShortcutCombos.map((combo) => (
-            <ShortcutKeyCombo
-              key={combo.keys.join('-')}
-              keys={combo.keys}
-              doubleTap={combo.doubleTap}
-              className="inline-flex gap-0.5"
-              keyCapClassName="min-w-4 border-worktree-sidebar-border/80 bg-worktree-sidebar-foreground/8 px-1 py-px text-[9px] text-worktree-sidebar-foreground/55 shadow-none"
-              separatorClassName="text-[9px] text-worktree-sidebar-foreground/45"
-            />
-          ))}
-        </span>
-      </button>
+      <div className="flex min-w-0 items-center gap-1">
+        <button
+          type="button"
+          onClick={() => openModal('worktree-palette')}
+          aria-label={
+            botsEnabled
+              ? t('bots.palette.sidebarSearchLabel', 'Search bots, workspaces, and browser tabs')
+              : t(
+                  'auto.components.sidebar.SidebarNav.0c3395fd32',
+                  'Search worktrees and browser tabs'
+                )
+          }
+          className={`group flex min-w-0 flex-1 items-center gap-2 rounded-md bg-worktree-sidebar-foreground/5 px-2 py-1.5 text-left text-[13px] font-medium tracking-tight text-worktree-sidebar-foreground/60 transition-colors hover:bg-worktree-sidebar-foreground/8 ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`}
+        >
+          <Search
+            className={`size-4 shrink-0 ${SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME}`}
+            strokeWidth={1.75}
+          />
+          <span className="min-w-0 flex-1 truncate">
+            {t('auto.components.sidebar.SidebarNav.80611a8b10', 'Search')}
+          </span>
+          <span className="pointer-events-none hidden shrink-0 items-center gap-1 group-hover:flex group-focus-within:flex">
+            {worktreePaletteShortcutCombos.map((combo) => (
+              <ShortcutKeyCombo
+                key={combo.keys.join('-')}
+                keys={combo.keys}
+                doubleTap={combo.doubleTap}
+                className="inline-flex gap-0.5"
+                keyCapClassName="min-w-4 border-worktree-sidebar-border/80 bg-worktree-sidebar-foreground/8 px-1 py-px text-[9px] text-worktree-sidebar-foreground/55 shadow-none"
+                separatorClassName="text-[9px] text-worktree-sidebar-foreground/45"
+              />
+            ))}
+          </span>
+        </button>
+        {searchAccessory}
+      </div>
       {appRailVisible ? null : (
         <button
           ref={workflowButtonRef}
           type="button"
-          onClick={onOpenWorkflow ?? openWorkbenchPage}
+          onClick={onOpenWorkflow ?? openWorkflow}
           aria-current={workflowActive ? 'page' : undefined}
           className={cn(
             `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
@@ -189,7 +171,7 @@ const SidebarNav = React.memo(function SidebarNav({
       {showArchitecture && !appRailVisible ? (
         <button
           type="button"
-          onClick={() => openArchitecture()}
+          onClick={() => activateRailDestination('architecture')}
           aria-current={activeView === 'architecture' ? 'page' : undefined}
           className={cn(
             `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
@@ -208,7 +190,7 @@ const SidebarNav = React.memo(function SidebarNav({
           <ContextMenuTrigger asChild>
             <button
               type="button"
-              onClick={openAgendaPage}
+              onClick={() => activateRailDestination('agenda')}
               aria-current={agendaActive ? 'page' : undefined}
               className={cn(
                 `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight transition-colors ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
@@ -240,7 +222,7 @@ const SidebarNav = React.memo(function SidebarNav({
           <ContextMenuTrigger asChild>
             <button
               type="button"
-              onClick={openArtifactsPage}
+              onClick={() => activateRailDestination('artifacts')}
               aria-current={artifactsActive ? 'page' : undefined}
               className={cn(
                 `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight transition-colors ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
@@ -269,7 +251,7 @@ const SidebarNav = React.memo(function SidebarNav({
           <ContextMenuTrigger asChild>
             <button
               type="button"
-              onClick={openSkillsPage}
+              onClick={() => activateRailDestination('skills')}
               aria-current={skillsActive ? 'page' : undefined}
               className={cn(
                 `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight transition-colors ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
@@ -293,40 +275,6 @@ const SidebarNav = React.memo(function SidebarNav({
           <HideSidebarMenu onHide={hideSkillsButton} />
         </ContextMenu>
       ) : null}
-      {showAutomationsButton && !appRailVisible ? (
-        <ContextMenu>
-          <ContextMenuTrigger asChild>
-            <button
-              type="button"
-              onClick={openAutomationsPage}
-              aria-current={automationsActive ? 'page' : undefined}
-              className={cn(
-                `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight transition-colors ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
-                automationsActive
-                  ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
-                  : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
-              )}
-            >
-              <CalendarClock
-                className={cn(
-                  'size-4 shrink-0',
-                  !automationsActive && SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME
-                )}
-                strokeWidth={automationsActive ? 2.25 : 1.75}
-              />
-              <span className="flex-1">
-                {t('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations')}
-              </span>
-            </button>
-          </ContextMenuTrigger>
-          <HideSidebarMenu onHide={hideAutomationsButton} />
-        </ContextMenu>
-      ) : null}
-      {showAgentDashboardButton && !appRailVisible ? (
-        <React.Suspense fallback={null}>
-          <AgentDashboardSidebarEntry />
-        </React.Suspense>
-      ) : null}
       {showMobileButton && !appRailVisible ? (
         <ContextMenu>
           <ContextMenuTrigger asChild>
@@ -342,7 +290,7 @@ const SidebarNav = React.memo(function SidebarNav({
                 type="button"
                 onClick={() => {
                   mobileOnboardingBadge.dismiss()
-                  openMobilePage()
+                  activateRailDestination('mobile')
                 }}
                 aria-current={mobileActive ? 'page' : undefined}
                 className={`flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`}

@@ -4,7 +4,10 @@ import type { SFTPWrapper } from 'ssh2'
 import type { AgentHookInstallStatus } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
 import { getManagedHooksStatus } from '../agent-hooks/installation/configuration/managed-hooks-status'
 import { resolveGrokHomeDir } from '../../shared/agent-hook-listener/providers/grok/grok-session-paths'
-import { readHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-read'
+import {
+  hooksJsonErrorStatus,
+  readHooksJsonWithRawAsync
+} from '../agent-hooks/installation/configuration/hooks-json-read'
 import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import {
   refreshManagedScriptIfPresent,
@@ -68,6 +71,8 @@ function notInstalledStatus(
   }
 }
 
+const PARSE_ERROR_DETAIL = 'Could not parse Grok hook config'
+
 export class GrokHookService {
   async refreshManagedScripts(): Promise<void> {
     await refreshManagedScriptIfPresent(getGrokManagedScriptPath(), getGrokManagedScript())
@@ -76,15 +81,9 @@ export class GrokHookService {
   async getStatus(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
     const scriptPath = getGrokManagedScriptPath()
-    const config = await readHooksJsonAsync(configPath)
+    const { config, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return {
-        agent: 'grok',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse Grok hook config'
-      }
+      return hooksJsonErrorStatus('grok', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
     return getManagedHooksStatus(
@@ -100,15 +99,9 @@ export class GrokHookService {
     const configPath = getConfigPath()
     const scriptPath = getGrokManagedScriptPath()
     const snapshot = await readGrokHookConfigSnapshot(configPath)
-    const config = snapshot.config
+    const { config, unparsable } = snapshot
     if (!config) {
-      return {
-        agent: 'grok',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse Grok hook config'
-      }
+      return hooksJsonErrorStatus('grok', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
     // Empty configs mean user opt-out unless explicitly re-enabled or matched to Mio's own symlink-cleanup marker.
@@ -176,7 +169,7 @@ export class GrokHookService {
     const snapshot = await readGrokHookConfigSnapshot(configPath)
     const config = snapshot.config
     if (!config) {
-      return notInstalledStatus(configPath, 'Could not parse Grok hook config')
+      return hooksJsonErrorStatus('grok', configPath, PARSE_ERROR_DETAIL, snapshot.unparsable)
     }
     if (snapshot.raw === null) {
       return notInstalledStatus(configPath)
@@ -215,7 +208,7 @@ export class GrokHookService {
       if (ownsWindowsHook) {
         await releaseOwner()
       }
-      return notInstalledStatus(configPath, 'Could not parse Grok hook config')
+      return hooksJsonErrorStatus('grok', configPath, PARSE_ERROR_DETAIL, snapshot.unparsable)
     }
     if (snapshot.raw === null) {
       if (ownsWindowsHook) {

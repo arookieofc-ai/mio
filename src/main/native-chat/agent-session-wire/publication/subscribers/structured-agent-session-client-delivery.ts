@@ -32,7 +32,6 @@ import { readHostStructuredAgentSessionWork } from '../../observations/structure
 import { structuredAgentSessionConversationFence } from '../../host/structured-agent-session-provider-child'
 import type { StructuredAgentSessionStatusFeed } from '../../observations/structured-agent-session-status-feed'
 import type { StructuredAgentSessionStatusSubscriber as StatusSubscriber } from '../../observations/structured-agent-session-status-feed-deps'
-import type { CapturedChildWorkStops } from '../../observations/structured-agent-session-status-ownership'
 import { createStructuredAgentSessionHostStatusFeed } from '../../observations/structured-agent-session-host-status-feed'
 import type { StructuredAgentSessionChildWorkProducer } from '../../observations/structured-agent-session-subagent-rows'
 import {
@@ -46,6 +45,8 @@ export class StructuredAgentSessionClientDelivery {
   private stopAtRestCommandUpdates: () => void = () => undefined
   private readonly savedStatus
   private readonly statusFeed
+  readonly childWorkOpen
+  readonly captureChildWorkStops
   private readonly turnCompletionFeed
   readonly requestFailures
   private readonly sendSettlement
@@ -88,6 +89,7 @@ export class StructuredAgentSessionClientDelivery {
       onPublished: this.savedStatus.observe,
       sessions,
       starting,
+      compacting: (id) => this.subscribers?.compacting(id) === true,
       now,
       currentWork: (sessionId, journal) => this.currentWork(sessionId, journal),
       deps,
@@ -95,6 +97,8 @@ export class StructuredAgentSessionClientDelivery {
       onChildWorkChanged,
       readUsageLimitContinue
     })
+    this.childWorkOpen = this.statusFeed.childWorkOpen
+    this.captureChildWorkStops = this.statusFeed.captureChildWorkStops
     this.turnCompletionFeed = new StructuredAgentSessionTurnCompletionFeed({
       sessions,
       now,
@@ -189,13 +193,6 @@ export class StructuredAgentSessionClientDelivery {
 
   readChildWork = (sessionId: string): AgentChildWorkView[] | undefined =>
     this.statusFeed.readChildWork(sessionId)
-
-  childWorkOpen = (id: string, filter?: 'non-agent') => this.statusFeed.childWorkOpen(id, filter)
-
-  captureChildWorkStops = (
-    sessionId: string,
-    handleIds: readonly string[]
-  ): CapturedChildWorkStops => this.statusFeed.captureChildWorkStops(sessionId, handleIds)
 
   childWorkIncomplete = (sessionId: string): boolean =>
     this.statusFeed.childWorkIncomplete(sessionId)

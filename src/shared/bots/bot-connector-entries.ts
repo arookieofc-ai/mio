@@ -1,12 +1,19 @@
-// A bot's connectors as one list: each Slack workspace, Linear workspace and GitHub org it is in,
-// Google, Webhooks, the apps it signed in to through Composio, and the apps it has as tools. The
-// desktop and the phone both list these rows, each from what its own reads say of every service.
+// A bot's connectors as one list: each Slack workspace, Feishu/Lark app, Telegram bot, Linear
+// workspace and GitHub org it is in, Google, Webhooks, the apps it signed in to through Composio,
+// and the apps it has as tools. The desktop and the phone both list these rows, each from what its
+// own reads say of every service.
 import {
+  botLarkApps,
+  botLarkServiceName,
   botLinearWorkspaces,
   botMembersFrom,
   botSlackApps,
+  botTelegramBots,
+  botTelegramHandle,
   type Bot,
-  type BotLinear
+  type BotLarkLink,
+  type BotLinear,
+  type BotTelegramLink
 } from '../bot-types'
 import type { BotOwnTool, BotToolProblem } from '../bot-tools'
 import { COMPOSIO_SESSION_MCP_URL, type ComposioConnection } from '../composio/composio-apps'
@@ -50,6 +57,8 @@ type UntitledEntry<Connection, Tool extends AppTool> = { key: string; needsOwner
       /** Its app is installed but needs Slack's update, not a sign-in. */ updateNeeded?: true
     }
   | { kind: 'linear'; linear: BotLinear }
+  | { kind: 'lark'; app: BotLarkLink }
+  | { kind: 'telegram'; telegramBot: BotTelegramLink }
   | {
       kind: 'github'
       /** None: GitHub as a whole, until it is linked and installed. */ installation?: ConnectorGitHubInstallation
@@ -77,6 +86,9 @@ export type BotConnectorFacts<Connection extends ComposioSignIn, Tool extends Ap
     updateNeeded: boolean
   }
   linearNeedsOwner: (workspace: BotLinear) => boolean
+  /** Null until the host's read answers (the phone doesn't read them): links list with needsOwner false. */
+  larkNeedsOwner: ((app: BotLarkLink) => boolean) | null
+  telegramNeedsOwner: ((telegramBot: BotTelegramLink) => boolean) | null
   github: {
     /** The orgs Mio is installed in where the host is linked; none until read. */
     installations: readonly ConnectorGitHubInstallation[]
@@ -101,7 +113,15 @@ export type BotConnectorFacts<Connection extends ComposioSignIn, Tool extends Ap
 
 type ConnectorBot = Pick<
   Bot,
-  'slack' | 'slackApps' | 'linear' | 'linearWorkspaces' | 'members' | 'github' | 'google'
+  | 'slack'
+  | 'slackApps'
+  | 'linear'
+  | 'linearWorkspaces'
+  | 'members'
+  | 'github'
+  | 'google'
+  | 'larkApps'
+  | 'telegramBots'
 >
 
 /** URL servers other than Composio's own, which is drawn as its apps. */
@@ -179,6 +199,28 @@ export function botConnectorEntries<Connection extends ComposioSignIn, Tool exte
         needsOwner: facts.linearNeedsOwner(workspace)
       },
       { service: 'Linear', place: workspace.workspaceName }
+    )
+  }
+  for (const app of botLarkApps(bot)) {
+    add(
+      {
+        kind: 'lark',
+        key: `lark:${app.appId}`,
+        app,
+        needsOwner: facts.larkNeedsOwner?.(app) ?? false
+      },
+      { service: botLarkServiceName(app), place: app.tenantName ?? app.botName }
+    )
+  }
+  for (const telegramBot of botTelegramBots(bot)) {
+    add(
+      {
+        kind: 'telegram',
+        key: `telegram:${telegramBot.telegramBotId}`,
+        telegramBot,
+        needsOwner: facts.telegramNeedsOwner?.(telegramBot) ?? false
+      },
+      { service: 'Telegram', place: botTelegramHandle(telegramBot) }
     )
   }
   if (bot.github) {

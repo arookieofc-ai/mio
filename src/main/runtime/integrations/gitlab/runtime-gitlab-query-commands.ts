@@ -27,6 +27,7 @@ import {
 } from '../../../gitlab/requests/gitlab-preload-args'
 import { getWorkItemDetails } from '../../../gitlab/work-items/work-item-details'
 import { getRepoRoutingConnectionId } from '../../../../shared/execution-host/execution-host'
+import { guardWslUncPathAccess } from '../../../wsl/filesystem/wsl-unc-access-gate'
 
 type LocalGitArgs = [] | [{ wslDistro?: string }]
 
@@ -39,23 +40,39 @@ export type RuntimeGitLabQueryCommandsDeps = {
 export class RuntimeGitLabQueryCommands {
   constructor(private readonly deps: RuntimeGitLabQueryCommandsDeps) {}
 
+  // Web and phones reload lists on their own; glab in WSL would boot it, so only an explicit wake may (E9).
+  private readUnlessWslStopped<T>(
+    repo: Repo,
+    wakeWslDistro: boolean,
+    read: (localGitOptions: { wslDistro?: string }) => Promise<T>
+  ): Promise<T> {
+    const localGitOptions = this.deps.getLocalGitArgs(repo)[0] ?? {}
+    return guardWslUncPathAccess(repo.path, () => read(localGitOptions), {
+      wake: wakeWslDistro,
+      wslDistro: localGitOptions.wslDistro
+    })
+  }
+
   async listGitLabRepoWorkItems(
     repoSelector: string,
     state?: MRListState,
     page?: number,
     perPage?: number,
-    query?: string
+    query?: string,
+    wakeWslDistro = false
   ): Promise<Awaited<ReturnType<typeof listWorkItems>>> {
     const repo = await this.deps.resolveRepo(repoSelector)
-    return listWorkItems(
-      repo.path,
-      state ?? 'opened',
-      page ?? 1,
-      perPage ?? 20,
-      repo.issueSourcePreference,
-      query,
-      getRepoRoutingConnectionId(repo),
-      ...this.deps.getLocalGitArgs(repo)
+    return this.readUnlessWslStopped(repo, wakeWslDistro, (localGitOptions) =>
+      listWorkItems(
+        repo.path,
+        state ?? 'opened',
+        page ?? 1,
+        perPage ?? 20,
+        repo.issueSourcePreference,
+        query,
+        getRepoRoutingConnectionId(repo),
+        localGitOptions
+      )
     )
   }
 
@@ -65,19 +82,22 @@ export class RuntimeGitLabQueryCommands {
     page?: number,
     perPage?: number,
     query?: string,
-    involvement?: GitLabMRInvolvement
+    involvement?: GitLabMRInvolvement,
+    wakeWslDistro = false
   ): Promise<Awaited<ReturnType<typeof listMergeRequests>>> {
     const repo = await this.deps.resolveRepo(repoSelector)
-    return listMergeRequests(
-      repo.path,
-      normalizeGitLabMRListState(state),
-      normalizeGitLabPositiveInteger(page, 1, 10_000),
-      normalizeGitLabPositiveInteger(perPage, 20, 100),
-      repo.issueSourcePreference,
-      query,
-      getRepoRoutingConnectionId(repo),
-      this.deps.getLocalGitArgs(repo)[0] ?? {},
-      { involvement }
+    return this.readUnlessWslStopped(repo, wakeWslDistro, (localGitOptions) =>
+      listMergeRequests(
+        repo.path,
+        normalizeGitLabMRListState(state),
+        normalizeGitLabPositiveInteger(page, 1, 10_000),
+        normalizeGitLabPositiveInteger(perPage, 20, 100),
+        repo.issueSourcePreference,
+        query,
+        getRepoRoutingConnectionId(repo),
+        localGitOptions,
+        { involvement }
+      )
     )
   }
 
@@ -86,7 +106,8 @@ export class RuntimeGitLabQueryCommands {
     state?: GitLabIssueListState,
     assignee?: string,
     limit?: number,
-    page?: number
+    page?: number,
+    wakeWslDistro = false
   ): Promise<{
     items: GitLabWorkItem[]
     totalPages: number
@@ -95,15 +116,17 @@ export class RuntimeGitLabQueryCommands {
     const repo = await this.deps.resolveRepo(repoSelector)
     const normalized = normalizeGitLabIssueListArgs({ state, assignee, limit, page })
     // Keep page after localGitOptions; spreading optional args before it shifts positions (#13538).
-    const result = await listIssues(
-      repo.path,
-      normalized.limit,
-      repo.issueSourcePreference,
-      normalized.state,
-      normalized.assignee,
-      getRepoRoutingConnectionId(repo),
-      this.deps.getLocalGitArgs(repo)[0] ?? {},
-      normalized.page
+    const result = await this.readUnlessWslStopped(repo, wakeWslDistro, (localGitOptions) =>
+      listIssues(
+        repo.path,
+        normalized.limit,
+        repo.issueSourcePreference,
+        normalized.state,
+        normalized.assignee,
+        getRepoRoutingConnectionId(repo),
+        localGitOptions,
+        normalized.page
+      )
     )
     // Match TaskPage's desktop preload contract on web runtime.
     const items: GitLabWorkItem[] = result.items.map((issue) => ({
@@ -130,18 +153,16 @@ export class RuntimeGitLabQueryCommands {
   async listGitLabRepoTodos(
     repoSelector: string,
     state?: GitLabTodoState,
-    action?: GitLabTodoAction
+    action?: GitLabTodoAction,
+    wakeWslDistro = false
   ): Promise<Awaited<ReturnType<typeof listTodos>>> {
     const repo = await this.deps.resolveRepo(repoSelector)
-    return listTodos(
-      repo.path,
-      getRepoRoutingConnectionId(repo),
-      this.deps.getLocalGitArgs(repo)[0] ?? {},
-      {
+    return this.readUnlessWslStopped(repo, wakeWslDistro, (localGitOptions) =>
+      listTodos(repo.path, getRepoRoutingConnectionId(repo), localGitOptions, {
         state,
         action,
         throwOnError: true
-      }
+      })
     )
   }
 
@@ -186,18 +207,21 @@ export class RuntimeGitLabQueryCommands {
     type: 'issue' | 'mr',
     projectRef?: GitLabProjectRef | null,
     includeReviewDetails?: boolean,
-    markViewerComments?: boolean
+    markViewerComments?: boolean,
+    wakeWslDistro = false
   ): Promise<Awaited<ReturnType<typeof getWorkItemDetails>>> {
     const repo = await this.deps.resolveRepo(repoSelector)
-    return getWorkItemDetails(
-      repo.path,
-      iid,
-      type,
-      repo.issueSourcePreference,
-      getRepoRoutingConnectionId(repo),
-      projectRef,
-      this.deps.getLocalGitArgs(repo)[0] ?? {},
-      { includeReviewDetails, markViewerComments }
+    return this.readUnlessWslStopped(repo, wakeWslDistro, (localGitOptions) =>
+      getWorkItemDetails(
+        repo.path,
+        iid,
+        type,
+        repo.issueSourcePreference,
+        getRepoRoutingConnectionId(repo),
+        projectRef,
+        localGitOptions,
+        { includeReviewDetails, markViewerComments }
+      )
     )
   }
 

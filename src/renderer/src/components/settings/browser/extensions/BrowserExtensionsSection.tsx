@@ -8,6 +8,8 @@ import type {
   BrowserExtensionListResult
 } from '../../../../../../shared/browser/extensions/browser-extension-types'
 import { useTranslate } from '@/i18n/use-translate'
+import { useMioTeamFeatureBlocked } from '@/lib/mio-team-policy'
+import { MIO_CLOUD_TEAM_POLICY_FLAGS } from '../../../../../../shared/mio-profiles/mio-cloud-team-policy'
 import { browserExtensionFailureMessage } from './browser-extension-failure-message'
 import { Button } from '../../../ui/button'
 import { Label } from '../../../ui/label'
@@ -146,7 +148,8 @@ export function BrowserExtensionsSection({
   updateSettings
 }: BrowserExtensionsSectionProps): React.JSX.Element {
   const t = useTranslate()
-  const enabled = settings.browserExtensionsEnabled !== false
+  const blocked = useMioTeamFeatureBlocked(MIO_CLOUD_TEAM_POLICY_FLAGS.browserExtensions)
+  const enabled = !blocked && settings.browserExtensionsEnabled !== false
   const confirm = useConfirmationDialog()
   const entry = getBrowserExtensionsSearchEntry()
   const [listing, setListing] = useState<{
@@ -231,11 +234,16 @@ export function BrowserExtensionsSection({
         <div className="min-w-0 space-y-0.5">
           <Label>{entry.title}</Label>
           <p className="text-xs text-muted-foreground">
-            {t(
-              'settings.browser.extensions.profileDescription',
-              'Extensions turned on here run in tabs that use the {{profile}} profile.',
-              { profile: profileLabel }
-            )}
+            {blocked
+              ? t(
+                  'settings.browser.extensions.teamDisabled',
+                  'Browser extensions are turned off by your team.'
+                )
+              : t(
+                  'settings.browser.extensions.profileDescription',
+                  'Extensions turned on here run in tabs that use the {{profile}} profile.',
+                  { profile: profileLabel }
+                )}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -252,6 +260,7 @@ export function BrowserExtensionsSection({
           ) : null}
           <Switch
             checked={enabled}
+            disabled={blocked}
             aria-label={t(
               'settings.browser.extensions.enabledToggleLabel',
               'Turn browser extensions on or off'

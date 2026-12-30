@@ -46,6 +46,7 @@ export type BotTurnAddress = {
 }
 
 export type BotWorkRecordDeps = {
+  sessionCliCommand?: (sessionId: string) => Promise<string>
   /** This profile's store, answered by the bots DB worker. */
   store: () => BotWorkRemote
   /** Each Dispatch's worker, read in one batch; null when orchestration has no such Task or

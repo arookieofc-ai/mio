@@ -16,7 +16,7 @@ import {
 } from './client/settings/runtime-workspace-view-change-events'
 import { syncPRAutoRefreshCadence } from '../github/pull-requests/refresh/pr-auto-refresh-cadence-sync'
 import { sidebarFactsRuntime } from './sidebar-inputs/mio-runtime-sidebar-temporal'
-import { MioRuntimeWithRelayHostNotices } from './construction/mio-runtime-relay-host-notices'
+import { MioRuntimeWithSettingsFile } from './construction/mio-runtime-settings-file'
 import { MIO_SIDEBAR_INPUTS_IS_MAIN } from '../../shared/sidebar-list/feed/sidebar-inputs-switch'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
 import type { RuntimeCommandSurfaceHost } from './construction/runtime-installed-command-surfaces'
@@ -65,9 +65,11 @@ import type { PeerServerAnswerStatus } from './orchestration/federation/peer-mai
 import { LazyPeerMailRelay } from './orchestration/federation/peer-mail/lazy-peer-mail-relay'
 import { structuredAgentSessionHostTabId } from '../../shared/agent-session/view/structured-agent-session-host-tab-id'
 import { runtimeBotChatTreeIndex } from '../bots/bot-chat-tree-host'
+import { installRuntimeAttentionCommandSurface } from './attention/runtime-attention-command-surface'
+import type { RuntimeAttentionCommandSurface } from './attention/runtime-attention-command-surface'
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- SAFETY: The existing Linear installer supplies the canonical prototype surface.
-class MioRuntimeService extends MioRuntimeWithRelayHostNotices {
+class MioRuntimeService extends MioRuntimeWithSettingsFile {
   protected override assertStructuredQueuedMessageAllowed(sessionId: string, messageId: string) {
     botGroups.assertBotGroupQueuedMessageAllowed(this, sessionId, messageId)
   }
@@ -192,8 +194,9 @@ class MioRuntimeService extends MioRuntimeWithRelayHostNotices {
     return this.references.find(params)
   }
 
-  constructor(...args: ConstructorParameters<typeof MioRuntimeWithRelayHostNotices>) {
+  constructor(...args: ConstructorParameters<typeof MioRuntimeWithSettingsFile>) {
     super(...args)
+    installRuntimeAttentionCommandSurface(this, this.store, this.emitClientEvent.bind(this))
     // Headless hosts must register both invalidators themselves; they never load desktop IPC.
     registerDetectedWorktreeScanInvalidation()
     registerWorktreeChangeInvalidator((repoId) => this.invalidateWorktreeCatalog(repoId))
@@ -323,7 +326,11 @@ class MioRuntimeService extends MioRuntimeWithRelayHostNotices {
             ? this.getWorkspaceSessionHostIdsForTab(worktreeId, tabId)
             : [this.tryGetWorkspaceSessionHostIdForWorktree(worktreeId) ?? []].flat(),
         command,
-        (move) => rekeyMovedPaneOwners(this, move),
+        {
+          isPaneReplacing: (...args) => this.isPaneReplacing(...args),
+          pendingPaneMove: (...args) => this.pendingPaneMove(...args),
+          onPaneMoved: (move) => rekeyMovedPaneOwners(this, move)
+        },
         { ...this.layoutCommandRun(command), ...run }
       )
     // Order sleep/wake after previously accepted hook statuses.
@@ -346,9 +353,8 @@ class MioRuntimeService extends MioRuntimeWithRelayHostNotices {
     return peekOpenedAgentSessionRecordStore()
   }
 }
-// Linear installs these methods on the final runtime prototype below.
 // oxlint-disable-next-line typescript/consistent-type-definitions -- SAFETY: This merge models the installed Linear API.
-interface MioRuntimeService extends RuntimeLinearCommandSurface {}
+interface MioRuntimeService extends RuntimeLinearCommandSurface, RuntimeAttentionCommandSurface {}
 
 type MioRuntimeServiceExport = RuntimeCommandSurfaceHost<MioRuntimeService>
 const MioRuntimeServiceExport: {

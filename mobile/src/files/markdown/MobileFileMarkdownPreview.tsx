@@ -1,4 +1,5 @@
 import { MobileMarkdownPreviewImage } from './MobileMarkdownPreviewImage'
+import type { MobileFilePreviewLineColumn } from '../preview/mobile-file-preview-line-column'
 import type { MobileFilePreviewRpcSender } from '../preview/mobile-file-preview-operations'
 import { ScrollView } from 'react-native'
 import { MobileMarkdown } from '../../components/markdown/MobileMarkdown'
@@ -16,7 +17,7 @@ type Props = MarkdownPreviewDocumentProps & {
   client?: MobileFilePreviewRpcSender | null
   connected: boolean
   worktreeId?: string
-  initialLine?: number
+  lineColumn?: MobileFilePreviewLineColumn | null
   onOpenFile?: (pathText: string) => void
 }
 
@@ -26,7 +27,7 @@ export function MobileFileMarkdownPreview({
   content,
   truncated,
   byteLength,
-  initialLine,
+  lineColumn,
   client,
   connected,
   worktreeId,
@@ -63,7 +64,7 @@ export function MobileFileMarkdownPreview({
       content={content}
       truncated={truncated}
       byteLength={byteLength}
-      initialLine={initialLine}
+      lineColumn={lineColumn}
     />
   )
 }

@@ -39,6 +39,16 @@ export async function readCodexApiConfig(home: string, contents: string) {
   }
   return {
     revision,
+    managed: [
+      config.model,
+      provider.base_url,
+      provider.wire_api,
+      provider.supports_websockets,
+      provider.env_key,
+      provider.experimental_bearer_token,
+      provider.requires_openai_auth,
+      catalog.models
+    ],
     settings: OpenCodeProviderSettings.parse({
       baseUrl: provider.base_url,
       models: catalog.models.map((model: unknown) => isRecord(model) && model.slug)
@@ -53,15 +63,22 @@ export function codexApiConfig(
   { baseUrl, models }: OpenCodeProviderSettings
 ): string {
   const config = parse(current ?? '')
+  const providers = isRecord(config.model_providers) ? config.model_providers : {}
+  const existingProvider = isRecord(providers[PROVIDER]) ? providers[PROVIDER] : {}
+  const name =
+    typeof existingProvider.name === 'string' && existingProvider.name.trim()
+      ? existingProvider.name
+      : 'Mio API'
   return stringify({
     ...config,
     model_provider: PROVIDER,
     model: models[0],
     model_catalog_json: join(home, API_DIRECTORY, `${revision}.json`),
     model_providers: {
-      ...(isRecord(config.model_providers) ? config.model_providers : {}),
+      ...providers,
       [PROVIDER]: {
-        name: 'Mio API',
+        ...existingProvider,
+        name,
         base_url: baseUrl,
         wire_api: 'responses',
         supports_websockets: false,
@@ -77,6 +94,7 @@ export function codexApiModelCatalog(models: string[]): string {
     models: models.map((slug, priority) => ({
       slug,
       display_name: slug,
+      description: slug,
       priority,
       visibility: 'list',
       supported_in_api: true,
@@ -84,11 +102,16 @@ export function codexApiModelCatalog(models: string[]): string {
       shell_type: 'shell_command',
       input_modalities: ['text'],
       supported_reasoning_levels: [],
+      default_reasoning_level: null,
       supports_reasoning_summaries: false,
       support_verbosity: false,
+      default_verbosity: null,
       apply_patch_tool_type: 'freeform',
       truncation_policy: { mode: 'tokens', limit: 10000 },
       supports_parallel_tool_calls: false,
+      supports_search_tool: false,
+      effective_context_window_percent: 95,
+      service_tiers: [],
       experimental_supported_tools: []
     }))
   })

@@ -4,6 +4,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import {
+  MIOD_PROCESS_QUERY_FILENAME,
+  MIOD_PROCESS_QUERY_SLOT_FILE,
   MIOD_PROVIDER_EXEC_FILENAME,
   MIOD_PROVIDER_EXEC_SLOT_FILE,
   MIOD_WORKTREE_COW_CLONE_FILENAME,
@@ -36,6 +38,7 @@ export function findCompatAddonGaps(targetFilenames, compatSources) {
     (file) =>
       (file.endsWith('.node') ||
         file === MIOD_PROVIDER_EXEC_FILENAME ||
+        file === MIOD_PROCESS_QUERY_FILENAME ||
         file === MIOD_WORKTREE_COW_CLONE_FILENAME) &&
       !compatSources.has(file)
   )
@@ -44,6 +47,11 @@ export function findCompatAddonGaps(targetFilenames, compatSources) {
 /** Every POSIX slot carries native executables compiled by its own toolchain at its libc floor. */
 export function slotNeedsProviderExec(slot) {
   return !slot.startsWith('win32-')
+}
+
+/** Only darwin slots carry the process-query helper. */
+export function slotNeedsProcessQuery(slot) {
+  return slot.startsWith('darwin-')
 }
 
 export function isCompatSlot(slot) {
@@ -217,7 +225,8 @@ export function findSlotProblems(manifest, prebuildsDir, requiredSlots) {
       ...(isCompatSlot(slot) ? Object.keys(COMPAT_SLOT_ADDONS) : []),
       ...(slotNeedsProviderExec(slot)
         ? [MIOD_PROVIDER_EXEC_SLOT_FILE, MIOD_WORKTREE_COW_CLONE_SLOT_FILE]
-        : [])
+        : []),
+      ...(slotNeedsProcessQuery(slot) ? [MIOD_PROCESS_QUERY_SLOT_FILE] : [])
     ]
     for (const file of required) {
       if (!Object.hasOwn(entry.files ?? {}, file)) {

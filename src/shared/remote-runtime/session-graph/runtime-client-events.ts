@@ -16,6 +16,8 @@ import type { WorkspaceMetadataSet } from '../../worktree/metadata/workspace-met
 import type { SidebarInputsChangedEvent } from '../../sidebar-list/feed/sidebar-inputs-feed-contract'
 import type { BrowserClientHostRequestEvent } from '../../browser/client-hosting/browser-client-host-request-protocol'
 import type { WorkspaceCleanupRunFinishedEvent } from '../../workspace-cleanup/workspace-cleanup-run'
+import type { AgentHookNotice } from '../../agent-hook-listener/configuration/agent-hook-notice'
+import type { SettingsFileStatus } from '../../settings/settings-file/settings-file-types'
 
 export type RuntimeClientEvent =
   | {
@@ -31,6 +33,12 @@ export type RuntimeClientEvent =
   | { type: 'gitStatusChanged'; repoId: string; worktreeIds?: string[] }
   /** Top-level settings whose values changed; a phone re-reads only the settings it shows. */
   | { type: 'settingsChanged'; keys: string[] }
+  /** This desktop's settings.json row; only the local desktop subscribes, so paired clients never see it. */
+  | { type: 'settingsFileStatusChanged'; status: SettingsFileStatus }
+  /** A managed agent hook write settled; open Settings rows re-read the disk. Data-free on purpose. */
+  | { type: 'agentHooksChanged' }
+  /** The CLI hooks notice; `ptyId` scopes a first-launch notice to the window showing that terminal. */
+  | { type: 'agentHookNotice'; ptyId?: string; notice: AgentHookNotice }
   /** The desktop Agents list's verdicts changed; worktree.ps carries them. */
   | { type: 'agentListChanged' }
   | {
@@ -107,6 +115,8 @@ export type RuntimeClientEvent =
   | { type: 'peerMailReturned' }
   /** This host's MCP server list changed; clients showing it re-read. Old clients drop it. */
   | { type: 'mcpServersChanged' }
+  /** The host's durable Attention Inbox ledger changed; clients re-read its snapshot. */
+  | { type: 'attentionChanged' }
   // Old clients drop the unknown type; the report RPC has the same run.
   | WorkspaceCleanupRunFinishedEvent
   | {

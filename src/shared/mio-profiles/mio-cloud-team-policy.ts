@@ -15,7 +15,15 @@ export const MIO_CLOUD_TEAM_POLICY_FLAGS = {
   bots: 'desktop.bots',
   computerUse: 'desktop.computerUse',
   browserUse: 'desktop.browserUse',
+  browserCookieImport: 'browser.cookieImport',
+  browserPasswordImport: 'browser.passwordImport',
+  browserAgentCookieAccess: 'browser.agentCookieAccess',
+  browserExtensions: 'browser.extensions',
+  cloudVoice: 'voice.cloud',
+  keepAwake: 'desktop.keepAwake',
   artifactSharing: 'artifacts.share',
+  skillSharing: 'skills.share',
+  agentFullAccess: 'agents.fullAccess',
   plugins: 'desktop.plugins',
   officialPlugins: 'plugins.official',
   communityPlugins: 'plugins.community',
@@ -59,6 +67,22 @@ export function getMioCloudTeamCapabilities(
     : undefined
 }
 
+export function managesUpdates(
+  policy:
+    | Pick<
+        MioCloudTeamPolicy,
+        'updateChannel' | 'updateDelayDays' | 'minimumVersion' | 'forceUpdates'
+      >
+    | undefined
+): boolean {
+  return (
+    policy?.updateChannel !== undefined ||
+    policy?.updateDelayDays !== undefined ||
+    policy?.minimumVersion !== undefined ||
+    policy?.forceUpdates === true
+  )
+}
+
 const requiredPluginRuleSchema = lazyZodSchema(() =>
   z.object({
     pluginKey: z.string().refine(isQualifiedPluginKey),
@@ -70,6 +94,10 @@ const requiredPluginRuleSchema = lazyZodSchema(() =>
   })
 )
 export type RequiredPluginRule = z.infer<typeof requiredPluginRuleSchema>
+
+export const agentCliPolicyModeSchema = lazyZodSchema(() =>
+  z.enum(['member', 'off', 'remind', 'auto', 'unknown']).catch('unknown')
+)
 
 export const mioCloudTeamPolicySchema = lazyZodSchema(() =>
   z.object({
@@ -84,6 +112,7 @@ export const mioCloudTeamPolicySchema = lazyZodSchema(() =>
     requiredPlugins: z.array(z.string().refine(isQualifiedPluginKey)).optional(),
     requiredPluginRules: z.array(requiredPluginRuleSchema).optional(),
     blockedPlugins: z.array(z.string().refine(isQualifiedPluginKey)).optional(),
+    agentCliUpdateMode: agentCliPolicyModeSchema.optional(),
     updateChannel: z.enum(['stable', 'rc']).optional(),
     updateDelayDays: z.number().int().min(0).max(90).optional(),
     minimumVersion: z.string().max(64).refine(isValidAppVersion).optional(),

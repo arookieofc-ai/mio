@@ -54,6 +54,7 @@ export class RpcSessionLivenessWatchdog {
   private activeDecisiveMissedLimit = 1
   private missedProbes = 0
   private lastInboundAt = 0
+  private readonly inboundListeners = new Set<() => void>()
   private lastVoluntaryProbeAt: number | null = null
   private lastDecisiveProbeAt: number | null = null
   private readonly idleProbeMs: number | null
@@ -88,9 +89,15 @@ export class RpcSessionLivenessWatchdog {
   // Wall-clock evidence survives JS suspension; initialized at start and refreshed only by authenticated frames.
   getLastInboundAt = (): number => this.lastInboundAt
 
+  onInbound = (listener: () => void): (() => void) => {
+    this.inboundListeners.add(listener)
+    return () => this.inboundListeners.delete(listener)
+  }
+
   noteAuthenticatedInbound(identity: RpcSessionIdentity): void {
     if (this.identity === identity) {
       this.lastInboundAt = this.now()
+      this.inboundListeners.forEach((listener) => listener())
     }
   }
 
@@ -307,18 +314,15 @@ export class RpcSessionLivenessWatchdog {
     this.clearActiveTimer()
     this.identity = null
     this.probeId = null
-    console.log('[net] activity-probe TIMEOUT — forcing reconnect', {
-      transport: this.options.transport,
-      missedProbes: this.missedProbes,
-      missedProbeLimit
-    })
-    this.options.onTimeout?.({
+    const evidence = {
       transport: this.options.transport,
       reason,
       missedProbes: this.missedProbes,
       missedProbeLimit,
       lastInboundAgeMs: Math.max(0, this.now() - this.lastInboundAt)
-    })
+    }
+    console.log('[net] activity-probe TIMEOUT — forcing reconnect', evidence)
+    this.options.onTimeout?.(evidence)
     this.options.terminate(identity)
   }
 

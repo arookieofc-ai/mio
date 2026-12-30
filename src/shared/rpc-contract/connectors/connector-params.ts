@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { ConnectorReview } from '../../connector-review-contract'
+import { CONNECTOR_SOURCES } from '../../connectors/external-conversation-link'
 import { CONNECTOR_ACTION_VERBS, ConnectorActionArgs } from '../../connector-action-contract'
 
 /** Why `connector.reply` refused; connector_unavailable comes after the host's own retries. */
@@ -46,6 +47,7 @@ export const ConnectorReply = lazyZodSchema(() =>
 export const ConnectorAct = lazyZodSchema(() =>
   z.object({
     sessionId: z.string().min(1, 'Missing session id'),
+    source: z.enum(CONNECTOR_SOURCES).optional(),
     verb: z.enum([...CONNECTOR_ACTION_VERBS, 'capabilities', 'places', 'reply']),
     ref: z.string().min(1).max(2048).optional(),
     args: ConnectorActionArgs.default({})

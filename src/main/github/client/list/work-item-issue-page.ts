@@ -9,8 +9,8 @@ import { fetchIssueWorkItem } from '../fetch/work-item-fetch'
 import { mapIssueWorkItem } from '../map/work-item'
 import { restIssueActor } from '../map/issue-actor'
 import type { MainWorkItem } from '../map/work-item-field-coercion'
-import { buildWorkItemListRequest } from './work-item-list-request'
-import { buildSearchQueryString } from './work-item-search-query'
+import { buildWorkItemListRequest, type WorkItemRestGate } from './work-item-list-request'
+import { buildWorkItemSearch } from './work-item-search-query'
 import { searchWorkItemPage, usesGraphqlWorkItemSearch } from './work-item-search-page'
 
 type Actor = { __typename?: string; login: string; avatarUrl?: string }
@@ -47,6 +47,7 @@ export async function listIssueWorkItemPage(args: {
   connectionId?: string | null
   localGitOptions?: LocalGitExecOptions
   noCache?: boolean
+  runRest?: WorkItemRestGate
 }): Promise<MainWorkItem[]> {
   const preferGraphql = usesGraphqlWorkItemSearch(args.ownerRepo, args.options)
   const options = preferGraphql
@@ -54,8 +55,13 @@ export async function listIssueWorkItemPage(args: {
     : args.options
   if (preferGraphql) {
     try {
+      const { search, advanced } = buildWorkItemSearch(args.ownerRepo, {
+        ...args.query,
+        scope: 'issue'
+      })
       const nodes = await searchWorkItemPage<IssueNode>({
-        search: buildSearchQueryString(args.ownerRepo, { ...args.query, scope: 'issue' }),
+        search,
+        searchType: advanced ? 'ISSUE_ADVANCED' : 'ISSUE',
         nodeSelection: ISSUE_NODE_SELECTION,
         limit: args.limit,
         page: args.page,
@@ -81,14 +87,16 @@ export async function listIssueWorkItemPage(args: {
           throw new Error('GitHub issue search response missing association completeness')
         }
         if (node.labels.pageInfo.hasNextPage || node.assignees.pageInfo.hasNextPage) {
-          const complete = await fetchIssueWorkItem(
-            args.repoPath,
-            args.ownerRepo,
-            node.number,
-            args.connectionId,
-            args.localGitOptions,
-            options.env
-          )
+          const fetchComplete = () =>
+            fetchIssueWorkItem(
+              args.repoPath,
+              args.ownerRepo,
+              node.number,
+              args.connectionId,
+              args.localGitOptions,
+              options.env
+            )
+          const complete = await (args.runRest ? args.runRest(fetchComplete) : fetchComplete())
           if (!complete) {
             throw new Error('GitHub issue detail response missing issue')
           }
@@ -120,7 +128,8 @@ export async function listIssueWorkItemPage(args: {
   if (args.noCache) {
     request.args.splice(1, 2)
   }
-  const { stdout } = await ghExecFileAsync(request.args, options)
+  const runRest = () => ghExecFileAsync(request.args, options)
+  const { stdout } = await (args.runRest ? args.runRest(runRest) : runRest())
   noteRepositoryRateLimitSpend(args.ownerRepo, 'search', 1, options)
   return z
     .array(z.record(z.string(), z.unknown()))

@@ -1,3 +1,4 @@
+import type { ManagedDataAccountStateFile } from './managed-data-account-state-file'
 import {
   readPrivateProviderFile,
   writePrivateProviderFile
@@ -20,7 +21,7 @@ const nativeConfig = lazyZodSchema(() =>
       z.string(),
       z.strictObject({
         name: z.string(),
-        npm: z.literal('@ai-sdk/openai-compatible'),
+        npm: z.enum(['@ai-sdk/openai-compatible', '@ai-sdk/google', '@ai-sdk/anthropic']),
         options: z.strictObject({ baseURL: z.string(), apiKey: z.string() }),
         models: z.record(z.string(), z.strictObject({ name: z.string() }))
       })
@@ -68,18 +69,65 @@ export async function writeOpenCodeProvider(
   if (!settings.apiKey && saved.baseUrl !== settings.baseUrl) {
     throw new Error('Enter a new API key when changing the base URL.')
   }
+  await writePrivateProviderFile(
+    openCodeProviderPath(directory),
+    openCodeConfig(
+      id,
+      {
+        label: saved.label,
+        baseUrl: settings.baseUrl,
+        apiKey: settings.apiKey ?? saved.apiKey,
+        models: settings.models
+      },
+      '@ai-sdk/openai-compatible'
+    )
+  )
+}
+
+export function openCodeConfig(
+  id: string,
+  settings: z.infer<typeof NewOpenCodeProvider>,
+  npm: '@ai-sdk/openai-compatible' | '@ai-sdk/anthropic' | '@ai-sdk/google'
+): string {
   const providerId = openCodeProviderId(id)
   const config = {
     $schema: OPENCODE_SCHEMA,
     model: `${providerId}/${settings.models[0]}`,
     provider: {
       [providerId]: {
-        name: saved.label,
-        npm: '@ai-sdk/openai-compatible',
-        options: { baseURL: settings.baseUrl, apiKey: settings.apiKey ?? saved.apiKey },
+        name: settings.label,
+        npm,
+        options: { baseURL: settings.baseUrl, apiKey: settings.apiKey },
         models: Object.fromEntries(settings.models.map((name) => [name, { name }]))
       }
     }
   }
-  await writePrivateProviderFile(openCodeProviderPath(directory), JSON.stringify(config, null, 2))
+  return JSON.stringify(config, null, 2)
+}
+
+export async function saveOpenCodeProvider(
+  stateFile: ManagedDataAccountStateFile,
+  settings: OpenCodeProviderSave,
+  notifyChanged: () => void
+) {
+  if ('label' in settings) {
+    return stateFile.register(
+      'opencode',
+      settings.label,
+      async (directory, id) => {
+        await writeOpenCodeProvider(directory, id, settings)
+        return { integrations: [openCodeProviderId(id)], openCodeProvider: true }
+      },
+      settings.preserveSelection
+    )
+  }
+  const state = stateFile.read('opencode')
+  const { account, directory } = stateFile.requireOpenCodeProvider(settings.accountId, state)
+  if (account.apiServiceId) {
+    throw new Error('Edit this configuration in API services.')
+  }
+  const saved = await readOpenCodeProvider(directory, account.id)
+  await writeOpenCodeProvider(directory, account.id, saved, settings)
+  notifyChanged()
+  return state
 }

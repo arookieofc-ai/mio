@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { botItemMarkUid } from '../bots/bot-item-activity-marks'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
   BOT_ITEM_COMMENT_FILE_MAX_COUNT,
@@ -218,6 +219,17 @@ export const BotItemsOwnerSnooze = lazyZodSchema(() =>
       .max(200),
     until: z.number().int().positive().nullable()
   })
+)
+
+export const BotItemsOwnerMark = lazyZodSchema(() =>
+  z
+    .object({
+      botId: requiredString('Missing bot'),
+      marks: z
+        .record(botItemMarkUid, z.object({ cleared: z.number().int().positive() }).strict())
+        .refine((marks) => Object.keys(marks).length === 1, 'mobile_item_clear_required')
+    })
+    .strict()
 )
 
 export const BotItemsOwnerOpened = lazyZodSchema(() =>

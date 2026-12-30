@@ -97,6 +97,7 @@ async function setupSeededHomes(overrides: Partial<GlobalSettings> = {}) {
   let selectedHome: string | null = homeB
   const runtimeHome = {
     getHostCodexHomePathsForSessionDiscovery: () => [homeA, homeB, homeC],
+    getRetainedHostCodexHookHomePaths: () => [homeA],
     isHostSystemDefaultRealHomeSelected: () => selectedHome === null,
     prepareAccountHistoryForPinnedHome: async () => {},
     resolveSelectedHostAccountCodexHomePathForResume: () => selectedHome

@@ -1,7 +1,12 @@
+import { translate } from '../../i18n/mobile-i18n'
+import { triggerError, triggerSuccess } from '../../platform/haptics/haptics'
 import { githubTaskKey, requireGitHubTaskTarget } from './github-task-identity'
 import type { GithubCheckFileActionsModel } from './use-mobile-tasks-github-check-file-actions'
 import { useCallback } from 'react'
-import { prepareGitHubTaskReply } from './github-task-comment-reply'
+import {
+  githubIssueCommentWrite,
+  githubReviewCommentReplyWrite
+} from './mobile-task-item-comment-operations'
 import {
   githubPullRequestMerge,
   gitlabMergeRequestMerge,
@@ -9,13 +14,14 @@ import {
 } from './mobile-task-item-state-operations'
 import type { DetailComment, LinearState } from '../mobile-tasks-provider-detail-types'
 import type { HostedReviewMergeMethod, TaskItem } from '../mobile-tasks-project-workspace-types'
-import { isGitHubPrMergeBlocked } from './mobile-tasks-item-comments'
+import { commentAuthor, isGitHubPrMergeBlocked } from './mobile-tasks-item-comments'
 import { createLinearTask } from './mobile-tasks-item-mapping'
 import {
   type CommentDraftSlot,
   isCommentSendUnconfirmed,
   useMobileTaskCommentSendOutcome
 } from './use-mobile-task-comment-send-outcome'
+import { deleteDraftIfUnchanged } from './task-draft-rows'
 
 export type useMobileTasksGithubReplyMergeActionsInput = Pick<
   GithubCheckFileActionsModel,
@@ -52,8 +58,13 @@ export function useMobileTasksGithubReplyMergeActions<
     tryBeginMutation,
     taskUiReady
   } = model
-  const { commentSendNotice, beginCommentSend, holdUnconfirmedCommentSend, noteCommentNotSent } =
-    useMobileTaskCommentSendOutcome(model)
+  const {
+    commentSendNotice,
+    beginCommentSend,
+    holdUnconfirmedCommentSend,
+    refreshIfReopened,
+    noteCommentNotSent
+  } = useMobileTaskCommentSendOutcome(model)
   const replyToGitHubComment = useCallback(
     async (
       item: Extract<TaskItem, { provider: 'github' }>,
@@ -76,27 +87,66 @@ export function useMobileTasksGithubReplyMergeActions<
       const isCurrent = claimPublication(item)
       const slot: CommentDraftSlot = `reply:${key}`
       const clearDraft = () =>
-        setItemReplyDrafts((current) => {
-          if ((current[key] ?? '').trim() !== body) {
-            return current
-          }
-          const next = { ...current }
-          delete next[key]
-          return next
-        })
-      const draft = prepareGitHubTaskReply(item.source.type, comment, body)
+        setItemReplyDrafts((current) => deleteDraftIfUnchanged(current, key, body))
+      const reviewAnchor =
+        item.source.type === 'pr' &&
+        comment.path &&
+        typeof comment.line === 'number' &&
+        typeof comment.id === 'number'
+          ? { path: comment.path, line: comment.line, commentId: comment.id }
+          : null
+      // Without a review anchor the reply posts as an issue comment that mentions the author.
+      const postedBody = reviewAnchor ? body : `@${commentAuthor(comment)} ${body}`
       try {
-        const request = draft.start(client, {
-          repo: `id:${item.source.repoId}`,
-          number: item.source.number,
-          prRepo: requireGitHubTaskTarget(item.source).repository
-        })
-        const written = request.read(await request.pending)
+        const replyResult = reviewAnchor
+          ? githubReviewCommentReplyWrite.interpret(
+              await githubReviewCommentReplyWrite.request(
+                client,
+                {
+                  repo: `id:${item.source.repoId}`,
+                  prNumber: item.source.number,
+                  prRepo: requireGitHubTaskTarget(item.source).repository,
+                  commentId: reviewAnchor.commentId,
+                  body,
+                  threadId: comment.threadId,
+                  path: reviewAnchor.path,
+                  line: reviewAnchor.line
+                },
+                { timeoutMs: 30_000 }
+              )
+            )
+          : githubIssueCommentWrite.interpret(
+              await githubIssueCommentWrite.request(
+                client,
+                {
+                  repo: `id:${item.source.repoId}`,
+                  number: item.source.number,
+                  body: postedBody,
+                  type: item.source.type,
+                  prRepo: requireGitHubTaskTarget(item.source).repository
+                },
+                { timeoutMs: 30_000 }
+              )
+            )
+        if (replyResult.ok === false) {
+          throw new Error(
+            replyResult.error ?? translate('tasks.itemActions.replyFailed', 'Failed to reply')
+          )
+        }
         clearDraft()
         if (!isCurrent()) {
+          refreshIfReopened(send)
           return
         }
-        const reply = written ?? draft.localEcho()
+        const reply: DetailComment = replyResult.comment ?? {
+          id: `local-${Date.now()}`,
+          body,
+          createdAt: new Date().toISOString(),
+          author: 'You',
+          path: comment.path,
+          line: comment.line,
+          threadId: comment.threadId
+        }
         setDetailPayload((current) =>
           current?.provider === 'github' && current.targetKey === githubTaskKey(item.source)
             ? { ...current, comments: [...current.comments, reply] }
@@ -104,14 +154,19 @@ export function useMobileTasksGithubReplyMergeActions<
         )
       } catch (err) {
         if (isCommentSendUnconfirmed(err)) {
-          holdUnconfirmedCommentSend(send, slot, draft.postedBody, clearDraft)
+          holdUnconfirmedCommentSend(send, slot, postedBody, clearDraft)
         } else if (!isCurrent()) {
           noteCommentNotSent(send, slot)
         }
         if (!isCurrent()) {
           return
         }
-        setError(err instanceof Error ? err.message : 'Failed to reply')
+        triggerError()
+        setError(
+          err instanceof Error
+            ? err.message
+            : translate('tasks.itemActions.replyFailed', 'Failed to reply')
+        )
       } finally {
         finish()
       }
@@ -134,7 +189,12 @@ export function useMobileTasksGithubReplyMergeActions<
         return
       }
       if (item.provider === 'github' && isGitHubPrMergeBlocked(item)) {
-        setError('GitHub reports merge conflicts. Open in GitHub to continue.')
+        setError(
+          translate(
+            'tasks.itemActions.githubMergeConflicts',
+            'GitHub reports merge conflicts. Open in GitHub to continue.'
+          )
+        )
         return
       }
       const finish = tryBeginMutation()
@@ -177,9 +237,17 @@ export function useMobileTasksGithubReplyMergeActions<
                 )
               )
         if (merged.ok === false) {
-          throw new Error(merged.error ?? 'Failed to merge')
+          throw new Error(
+            merged.error ?? translate('tasks.itemActions.mergeFailed', 'Failed to merge')
+          )
         }
-        refreshList()
+        triggerSuccess()
+        // A merge queue keeps it open until its turn.
+        const queued =
+          item.provider === 'github' &&
+          (item.source.mergeQueueRequired === true ||
+            ('queued' in merged && merged.queued === true))
+        refreshList(queued ? undefined : item, item.provider, item)
         if (!isCurrent()) {
           return
         }
@@ -188,7 +256,12 @@ export function useMobileTasksGithubReplyMergeActions<
         if (!isCurrent()) {
           return
         }
-        setError(err instanceof Error ? err.message : 'Failed to merge')
+        triggerError()
+        setError(
+          err instanceof Error
+            ? err.message
+            : translate('tasks.itemActions.mergeFailed', 'Failed to merge')
+        )
       } finally {
         finish()
       }
@@ -242,9 +315,17 @@ export function useMobileTasksGithubReplyMergeActions<
             state: nextState
           }) as Extract<TaskItem, { provider: 'linear' }>
         })
-        refreshList()
+        refreshList(undefined, 'linear')
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to update Linear issue')
+        triggerError()
+        setError(
+          err instanceof Error
+            ? err.message
+            : translate(
+                'tasks.itemActions.updateLinearIssueFailed',
+                'Failed to update Linear issue'
+              )
+        )
       } finally {
         finish()
       }

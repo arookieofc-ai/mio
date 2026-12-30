@@ -1,4 +1,8 @@
 import { dirname } from 'node:path'
+import {
+  throwIfSignalAborted,
+  waitForPromiseWithSignal
+} from '../../../../shared/concurrency/abort-signal-reason'
 import { runWithGitReadCacheInvalidation } from '../../source-control/git-read-cache-invalidation'
 import { resolveCreatePathAlias } from '../../../workspaces/creation/worktree-create-in-flight'
 import { getClonePathComparisonKey } from './repo-clone-path'
@@ -29,20 +33,26 @@ async function resolveCloneLockTarget(clonePath: string): Promise<ResolvedCloneL
 /** Acquires the canonical path lock and re-acquires if an ancestor symlink target changed while waiting. */
 export async function runWithResolvedClonePathLock<T>(
   clonePath: string,
-  task: (target: ResolvedCloneLockTarget) => Promise<T>
+  task: (target: ResolvedCloneLockTarget) => Promise<T>,
+  signal?: AbortSignal
 ): Promise<T> {
   for (let attempt = 0; attempt < MAX_LOCK_REACQUIRE_ATTEMPTS; attempt += 1) {
+    throwIfSignalAborted(signal)
     const initial = await resolveCloneLockTarget(clonePath)
     let matched = false
     let output!: T
-    await runWithClonePathLock(initial.lockKey, async () => {
-      const current = await resolveCloneLockTarget(clonePath)
-      if (current.lockKey !== initial.lockKey) {
-        return
-      }
-      matched = true
-      output = await task(current)
-    })
+    await runWithClonePathLock(
+      initial.lockKey,
+      async () => {
+        const current = await resolveCloneLockTarget(clonePath)
+        if (current.lockKey !== initial.lockKey) {
+          return
+        }
+        matched = true
+        output = await task(current)
+      },
+      signal
+    )
     if (matched) {
       return output
     }
@@ -50,7 +60,12 @@ export async function runWithResolvedClonePathLock<T>(
   throw new Error('Clone destination changed repeatedly while waiting for its lock.')
 }
 
-async function runWithClonePathLock<T>(clonePathKey: string, task: () => Promise<T>): Promise<T> {
+async function runWithClonePathLock<T>(
+  clonePathKey: string,
+  task: () => Promise<T>,
+  signal?: AbortSignal
+): Promise<T> {
+  throwIfSignalAborted(signal)
   const previous = cloneInFlightByPath.get(clonePathKey) ?? Promise.resolve()
   const { promise: current, resolve: release } = Promise.withResolvers<void>()
   const tail = previous.then(
@@ -59,10 +74,12 @@ async function runWithClonePathLock<T>(clonePathKey: string, task: () => Promise
   )
   cloneInFlightByPath.set(clonePathKey, tail)
   try {
-    await previous
+    await waitForPromiseWithSignal(previous, signal)
+    throwIfSignalAborted(signal)
     return await runWithGitReadCacheInvalidation(task)
   } finally {
     release()
+    // A cancelled waiter can finish before the preceding clone releases the path.
     void tail.then(() => {
       if (cloneInFlightByPath.get(clonePathKey) === tail) {
         cloneInFlightByPath.delete(clonePathKey)

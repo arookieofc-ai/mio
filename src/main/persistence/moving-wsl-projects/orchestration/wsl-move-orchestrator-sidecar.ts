@@ -3,6 +3,7 @@ import { errnoCodeOrUnknown } from '../../../../shared/errors/errno-code'
 import { wslMoveJournalKey } from '../../../../shared/wsl-move/wsl-move-cutover'
 import type { WslMoveOrchestratorRecord } from '../../../../shared/wsl-move/wsl-move-orchestrator-types'
 import type { WslMoveOrchestratorPorts } from './wsl-move-orchestrator-ports'
+import { settleWslMoveOrchestratorRecord } from './wsl-move-orchestrator-external-transitions'
 import { readWslMoveFinishedMove } from './wsl-move-orchestrator-step'
 import {
   newWslMoveOrchestratorRecord,
@@ -23,6 +24,7 @@ function isTransientSaveError(error: unknown): boolean {
 
 export class WslMoveOrchestratorSidecar {
   private loaded = false
+  private loading?: Promise<void>
   /** After an unparseable file was set aside, every distro waits until the installed ones are listed. */
   private awaitingList = false
   /** Distros whose record only a newer build can parse: automatic steps leave them alone. */
@@ -32,6 +34,9 @@ export class WslMoveOrchestratorSidecar {
   private readonly replays = new Map<string, Replay[]>()
   private listing = false
   private saveRetries = 0
+  private writes = Promise.resolve()
+  private revision = 0
+  private disposed = false
   private cancelRetry: (() => void) | null = null
 
   constructor(
@@ -48,16 +53,24 @@ export class WslMoveOrchestratorSidecar {
     >
   ) {}
 
-  get isLoaded(): boolean {
-    return this.loaded
+  load(records: Records, onAdopt: () => void): Promise<void> {
+    if (this.loaded || this.disposed) {
+      return Promise.resolve()
+    }
+    this.loading ??= this.tryAdopt(records)
+      .then((adopted) => {
+        if (adopted && !this.disposed) {
+          onAdopt()
+        }
+      })
+      .finally(() => {
+        this.loading = undefined
+      })
+    return this.loading
   }
 
-  /** Merges the file into `records` once readable; false while it is not (or already was). */
-  tryAdopt(records: Records, settle: Replay): boolean {
-    if (this.loaded) {
-      return false
-    }
-    const result = this.ports.load()
+  private async tryAdopt(records: Records): Promise<boolean> {
+    const result = await this.ports.load()
     if (result.kind === 'unreadable') {
       return false
     }
@@ -71,11 +84,13 @@ export class WslMoveOrchestratorSidecar {
         this.unknown.add(key)
       }
     }
+    const now = this.ports.now()
     for (const [key, record] of result.records) {
+      const finished = readWslMoveFinishedMove(this.ports, record.distro) !== null
       // Not the user's fresh record: their acts land on the file's, keeping what they did not decide.
       const merged = (this.replays.get(key) ?? []).reduce(
         (next, replay) => replay(next),
-        settle(record)
+        settleWslMoveOrchestratorRecord(record, now, finished)
       )
       const current = records.get(key)
       // Same content keeps the object, so a user step under way does not read it as changed under it.
@@ -175,12 +190,27 @@ export class WslMoveOrchestratorSidecar {
       return
     }
     this.cancelRetryNow()
+    const revision = ++this.revision
+    const snapshot = new Map(records)
+    const hold = this.awaitingList
+    this.writes = this.writes.then(() => this.persist(snapshot, hold, revision))
+  }
+
+  async flush(): Promise<void> {
+    await this.loading
+    await this.writes
+  }
+
+  private async persist(records: Records, hold: boolean, revision: number): Promise<void> {
     try {
-      this.ports.save(records, this.awaitingList)
+      await this.ports.save(records, hold)
       this.saveRetries = 0
     } catch (error) {
       const delay = WSL_MOVE_SIDECAR_SAVE_RETRY_MS[this.saveRetries]
-      if (isTransientSaveError(error) && delay !== undefined) {
+      if (revision !== this.revision) {
+        return
+      }
+      if (!this.disposed && isTransientSaveError(error) && delay !== undefined) {
         this.saveRetries++
         this.cancelRetry = this.ports.schedule(delay, () => {
           this.cancelRetry = null
@@ -194,8 +224,12 @@ export class WslMoveOrchestratorSidecar {
     }
   }
 
-  /** Cancels a pending save retry, so it cannot overwrite a later orchestrator's file. */
-  cancelRetryNow(): void {
+  dispose(): void {
+    this.disposed = true
+    this.cancelRetryNow()
+  }
+
+  private cancelRetryNow(): void {
     this.cancelRetry?.()
     this.cancelRetry = null
   }

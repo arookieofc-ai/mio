@@ -4,10 +4,14 @@ import {
   BotSchema,
   type Bot,
   type BotAgent,
+  type BotDiscordLink,
+  type BotLarkLink,
   type BotLinearLink,
   type BotMember,
-  type BotSlackLink
+  type BotSlackLink,
+  type BotTelegramLink
 } from './bots/bot-record-schemas'
+import { normalizeTelegramUsername } from './connector-bot-telegram-contract'
 
 export {
   BOT_HELD_BACK_AGENTS,
@@ -24,7 +28,11 @@ export {
   BotSlackAppSchema,
   BotLinearSchema,
   BotGitHubSchema,
+  BotDiscordServerSchema,
+  BotTelegramBotSchema,
+  BotLarkAppSchema,
   BOT_MAX_CONNECTOR_WORKSPACES,
+  BOT_MAX_DISCORD_SERVERS,
   BOT_MAX_SKILL_PROJECTS,
   BotItemsStaleSchema,
   BOT_ITEMS_STALE_CHOICES,
@@ -36,9 +44,15 @@ export {
   type BotSlackApp,
   type BotLinear,
   type BotGitHub,
+  type BotDiscordServer,
+  type BotTelegramBot,
+  type BotLarkApp,
   type Bot,
   type BotSlackLink,
-  type BotLinearLink
+  type BotLinearLink,
+  type BotDiscordLink,
+  type BotTelegramLink,
+  type BotLarkLink
 } from './bots/bot-record-schemas'
 
 /** Agents the previous release's bot schema reads; it drops bots on any other agent when it loads. */
@@ -102,11 +116,81 @@ export function botLinearWorkspaces(
   return bot.linearWorkspaces ?? (bot.linear ? [bot.linear] : [])
 }
 
-/** Whether the cloud can bring the bot work: a Slack app, a Linear workspace or a GitHub link. */
+/** Connected Discord servers, in saved order. */
+export function botDiscordServers(bot: Pick<Bot, 'discordServers'>): BotDiscordLink[] {
+  return bot.discordServers ?? []
+}
+
+/** Connected local Telegram bots, in saved order. */
+export function botTelegramBots(bot: Pick<Bot, 'telegramBots'>): BotTelegramLink[] {
+  return bot.telegramBots ?? []
+}
+
+/** Connected local Feishu/Lark apps, in saved order. */
+export function botLarkApps(bot: Pick<Bot, 'larkApps'>): BotLarkLink[] {
+  return bot.larkApps ?? []
+}
+
+/** "@name" for a linked Telegram bot. */
+export function botTelegramHandle(tg: Pick<BotTelegramLink, 'botUsername'>): string {
+  return `@${normalizeTelegramUsername(tg.botUsername)}`
+}
+
+/** The service a Feishu/Lark app belongs to, by its region. */
+export function botLarkServiceName(app: Pick<BotLarkLink, 'region'>): 'Feishu' | 'Lark' {
+  return app.region === 'feishu' ? 'Feishu' : 'Lark'
+}
+
+/** Whether any cloud connector is attached: Slack, Linear, GitHub, or Discord. */
 export function botHasConnector(
-  bot: Pick<Bot, 'slack' | 'slackApps' | 'linear' | 'linearWorkspaces' | 'github'>
+  bot: Pick<
+    Bot,
+    | 'slack'
+    | 'slackApps'
+    | 'linear'
+    | 'linearWorkspaces'
+    | 'github'
+    | 'discordServers'
+    | 'telegramBots'
+    | 'larkApps'
+  >
 ): boolean {
-  return botSlackApps(bot).length > 0 || botLinearWorkspaces(bot).length > 0 || bot.github !== null
+  return (
+    botSlackApps(bot).length > 0 ||
+    botLinearWorkspaces(bot).length > 0 ||
+    bot.github !== null ||
+    botDiscordServers(bot).length > 0 ||
+    botTelegramBots(bot).length > 0 ||
+    botLarkApps(bot).length > 0
+  )
+}
+
+/** Every Bot field that connects an app able to wake the bot from outside Mio. */
+export const BOT_WAKE_CONNECTION_FIELDS = [
+  'slack',
+  'slackApps',
+  'linear',
+  'linearWorkspaces',
+  'github',
+  'discordServers',
+  'telegramBots',
+  'larkApps'
+] as const satisfies readonly (keyof Bot)[]
+
+export type BotWakeConnectionField = (typeof BOT_WAKE_CONNECTION_FIELDS)[number]
+export type BotWakeConnectionOwner = Partial<Pick<Bot, BotWakeConnectionField>>
+
+/** Whether the bot has any app connection (cloud or local) that can wake it from outside Mio. */
+export function botHasWakeConnection(bot: BotWakeConnectionOwner): boolean {
+  return (
+    botSlackApps({ slack: bot.slack ?? null, slackApps: bot.slackApps }).length > 0 ||
+    botLinearWorkspaces({ linear: bot.linear ?? null, linearWorkspaces: bot.linearWorkspaces })
+      .length > 0 ||
+    (bot.github ?? null) !== null ||
+    botDiscordServers({ discordServers: bot.discordServers }).length > 0 ||
+    botTelegramBots({ telegramBots: bot.telegramBots }).length > 0 ||
+    botLarkApps({ larkApps: bot.larkApps }).length > 0
+  )
 }
 
 /**
@@ -166,6 +250,16 @@ export function withoutBotMember(members: readonly BotMember[], key: BotMemberKe
 /** The Linear people allowed to ask the bot in one Linear workspace. */
 export function linearMembersOf(members: readonly BotMember[], workspaceId: string): BotMember[] {
   return botMembersFrom(members, 'linear').filter((member) => member.workspaceId === workspaceId)
+}
+
+/** Discord people and roles allowed in one Discord server. */
+export function discordMembersOf(members: readonly BotMember[], guildId: string): BotMember[] {
+  return botMembersFrom(members, 'discord').filter((member) => member.workspaceId === guildId)
+}
+
+/** Feishu/Lark people allowed in one connected app. */
+export function larkMembersOf(members: readonly BotMember[], appId: string): BotMember[] {
+  return botMembersFrom(members, 'lark').filter((member) => member.workspaceId === appId)
 }
 
 /**

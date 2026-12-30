@@ -31,6 +31,7 @@ import {
   type SidebarChildPosition,
   type SidebarChildren
 } from './cross-store-lineage-records'
+import { overlayPendingSidebarParents } from './pending-sidebar-parents'
 
 function buildView(
   state: CrossStoreLineageInputs,
@@ -62,6 +63,7 @@ export function selectLineageStoreInstallationId(
 type WorktreesByRepoMap = Record<string, Worktree[]>
 
 type LineageCoreSnapshot = {
+  pendingSidebarParents: CrossStoreLineageInputs['pendingSidebarParents']
   worktreeMap: WorktreesByRepoMap
   worktreeLineageById: AppState['worktreeLineageById']
   crossStoreLineageByStoreKey: AppState['crossStoreLineageByStoreKey']
@@ -86,6 +88,7 @@ function matchesCore(
   folders: readonly FolderWorkspace[] | undefined
 ): boolean {
   return (
+    prev.pendingSidebarParents === state.pendingSidebarParents &&
     prev.worktreeMap === worktreeMap &&
     prev.worktreeLineageById === state.worktreeLineageById &&
     prev.crossStoreLineageByStoreKey === state.crossStoreLineageByStoreKey &&
@@ -94,9 +97,7 @@ function matchesCore(
   )
 }
 
-/** Sidebar parents over every visible store, folder workspaces included, or undefined while no store
- * holds a cross-store record or a folder workspace parent (the sidebar then resolves same-store
- * parents exactly as before). */
+/** Sidebar parents over every visible store, folder workspaces included, or undefined when only confirmed same-store worktree edges exist. */
 export function selectSidebarLineageParentIdentities(
   state: CrossStoreLineageInputs,
   statuses: RuntimeStatuses
@@ -124,6 +125,7 @@ export function selectSidebarLineageParentIdentities(
   lastCall = {
     identityKey,
     worktreeMap,
+    pendingSidebarParents: state.pendingSidebarParents,
     worktreeLineageById: state.worktreeLineageById,
     crossStoreLineageByStoreKey: state.crossStoreLineageByStoreKey,
     ownLineageInstallationId: state.ownLineageInstallationId,
@@ -143,12 +145,12 @@ function resolveSidebarParents(
   folders: readonly FolderWorkspace[] | undefined
 ): SidebarLineageParentIdentities | undefined {
   const folderParents = hasFolderParentRecords(state, worktreeMap, folders)
-  if (!view && !folderParents) {
+  if (!view && !folderParents && !state.pendingSidebarParents?.size) {
     return undefined
   }
   const rows = buildRowsByHostIdentity(worktreeMap, folders)
   const workspaceLineage = state.workspaceLineageByChildKey ?? {}
-  return resolveSidebarLineageParentIdentities(
+  const confirmed = resolveSidebarLineageParentIdentities(
     state.worktreeLineageById,
     rows,
     view,
@@ -156,6 +158,7 @@ function resolveSidebarParents(
       ? (row) => pickFolderLineageRecord(workspaceLineage[workspaceKeyOfRow(row)], row)
       : undefined
   )
+  return overlayPendingSidebarParents(confirmed, rows, state.pendingSidebarParents)
 }
 
 type FolderChildrenInputs = CrossStoreLineageInputs & Pick<AppState, 'folderWorkspaces'>

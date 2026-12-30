@@ -3,6 +3,7 @@ import { replaceImageReferences } from '../native-chat/attachments/native-chat-i
 import { NATIVE_CHAT_QUOTED_FILE_REFERENCE } from '../native-chat/input/composer/agent-image-paste'
 import type { BotGroup, BotGroupRemoteMember } from './bot-group-schema'
 import { BotFailureError } from './bot-failure-copy'
+import { botGroupCompactCommand } from './bot-group-compact-command'
 
 type Room = Pick<BotGroup, 'members' | 'replyMode'> & {
   remoteMembers?: readonly Pick<BotGroupRemoteMember, 'environmentId' | 'botId' | 'name'>[]
@@ -21,7 +22,11 @@ export type BotGroupMention = {
 const EVERYONE = '@everyone'
 const MENTION_START = /(^|[^\p{L}\p{N}_.@])@/gu
 const MENTION_END = /^(?:$|[\s,:;!?)]|\.(?:\s|$))/u
-const LEADING_GAP = /^[\s,:!?]*$/u
+// Full-width `，、：！？`, escaped: the orcad bundle must stay ASCII.
+const LEADING_GAP = /^[\s,:!?\uFF0C\u3001\uFF1A\uFF01\uFF1F]*$/u
+// CJK runs the next word, or full-width punctuation (`，、。：；！？）`), straight onto a name.
+const GLUED_END =
+  /^[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\uFF0C\u3001\u3002\uFF1A\uFF1B\uFF01\uFF1F\uFF09]/u
 // A member's reply addresses `@Name` wherever the name is not run into more word characters.
 const REPLY_MENTION_END = /^(?![\p{L}\p{N}_])/u
 const QUOTED_ROOM_HISTORY = /<quoted_room_history>[\s\S]*?(?:<\/quoted_room_history>|(?![\s\S]))/gu
@@ -59,14 +64,26 @@ export function botGroupMentions(
     }
     const rest = text.slice(start)
     const leading: boolean = leadingEnd !== null && LEADING_GAP.test(text.slice(leadingEnd, start))
-    const named = members.filter(
+    // A separator (`nameEnd`) ends any name spelled here; a glued end only the longest (`@Sage봇x`).
+    const spelled = members.filter(
       (bot) =>
-        rest.slice(1, 1 + bot.name.length).toLocaleLowerCase() === bot.name.toLocaleLowerCase() &&
-        nameEnd.test(rest.slice(1 + bot.name.length))
+        rest.slice(1, 1 + bot.name.length).toLocaleLowerCase() === bot.name.toLocaleLowerCase()
     )
-    const longest = Math.max(0, ...named.map((bot) => bot.name.length))
-    const best = named.filter((bot) => bot.name.length === longest)
-    const broadcast = /^@everyone/iu.test(rest) && nameEnd.test(rest.slice(EVERYONE.length))
+    const longestSpelled = Math.max(0, ...spelled.map((bot) => bot.name.length))
+    const named = spelled.filter((bot) => nameEnd.test(rest.slice(1 + bot.name.length)))
+    const strongLongest = Math.max(0, ...named.map((bot) => bot.name.length))
+    const glued = spelled.filter(
+      (bot) => bot.name.length === longestSpelled && GLUED_END.test(rest.slice(1 + bot.name.length))
+    )
+    const best =
+      glued.length > 0 && longestSpelled >= strongLongest
+        ? glued
+        : named.filter((bot) => bot.name.length === strongLongest)
+    const longest = best.length > 0 ? best[0].name.length : 0
+    const broadcast =
+      /^@everyone/iu.test(rest) &&
+      (nameEnd.test(rest.slice(EVERYONE.length)) ||
+        (EVERYONE.length - 1 >= longestSpelled && GLUED_END.test(rest.slice(EVERYONE.length))))
     // A member name spelled here (`Everyone Helper`) wins; one named exactly `Everyone` is ambiguous.
     const clash = broadcast && longest === EVERYONE.length - 1
     const mention: BotGroupMention =
@@ -120,7 +137,8 @@ function roomMemberIds(group: RoomRoster): string[] {
   ]
 }
 
-function roomMentions(
+/** Every mention in `text` that could address the room; code, quotes and file paths address no one. */
+export function roomMentions(
   text: string,
   group: RoomRoster,
   bots: readonly Named[],
@@ -216,15 +234,20 @@ export function botGroupAudience(text: string, group: Room, bots: readonly Named
 }
 
 /** Who a draft reaches; `addressed` once it mentions someone. A mention still being typed at the
- *  end reaches no one yet. */
+ *  end reaches no one yet. `noCommand`: it carries images the text doesn't show, or its host is too
+ *  old to run one. */
 export function botGroupDraftAudience(
   draft: string,
   group: Room,
-  bots: readonly Named[]
+  bots: readonly Named[],
+  noCommand = false
 ): { ids: string[]; addressed: boolean } | 'invalid' {
   const prose = replaceImageReferences(draft, () => '')
-  const mentions = roomMentions(prose, group, bots).filter(
-    (mention) => !(mention.match === 'none' && mention.end === prose.length)
+  const all = roomMentions(prose, group, bots)
+  const compact = noCommand || prose !== draft ? null : botGroupCompactCommand(prose, all)
+  const mentions = all.filter(
+    ({ match, start, end }) =>
+      start < (compact?.at ?? Infinity) && !(match === 'none' && end === prose.length)
   )
   if (
     mentions.some(
@@ -283,32 +306,4 @@ export function botGroupSingleRecipient(
 ): string | null {
   const audience = botGroupDraftAudience(draft, group, bots)
   return audience !== 'invalid' && audience.ids.length === 1 ? audience.ids[0] : null
-}
-
-export type BotGroupMentionSegment = { text: string; mention: boolean }
-
-/** Splits text at the `@Name` / `@everyone` mentions sending would read, quoted prose included;
- *  outside a group (`everyone` false) only the names. */
-export function botGroupMentionSegments(
-  text: string,
-  names: readonly string[],
-  everyone = true
-): BotGroupMentionSegment[] {
-  const named = names.filter((name) => name.length > 0).map((name) => ({ id: name, name }))
-  const segments: BotGroupMentionSegment[] = []
-  let cursor = 0
-  for (const { start, end, match } of botGroupMentions(text, named, [])) {
-    if (match === 'none' || (match === 'everyone' && !everyone)) {
-      continue
-    }
-    if (start > cursor) {
-      segments.push({ text: text.slice(cursor, start), mention: false })
-    }
-    segments.push({ text: text.slice(start, end), mention: true })
-    cursor = end
-  }
-  if (cursor < text.length) {
-    segments.push({ text: text.slice(cursor), mention: false })
-  }
-  return segments
 }

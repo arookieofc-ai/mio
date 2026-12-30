@@ -25,6 +25,7 @@ import type {
   PluginMarketplaceListing,
   PluginMarketplaceService
 } from './plugin-marketplace-service'
+import { isSamePluginSource } from '../../../shared/plugins/catalog/plugin-marketplace'
 import { installedCatalogSource } from '../../../shared/plugins/catalog/plugin-installed-catalog'
 import { installedCatalogMissingError } from '../installation/plugin-catalog-install-guard'
 import {
@@ -42,23 +43,18 @@ import {
   trackPluginInstalled,
   type PluginInstallTrigger
 } from '../../telemetry/plugin-install-telemetry'
+import type { PluginMarketplacePreviewIdentity } from './plugin-marketplace-install-preview-identity'
 
 export type PluginMarketplaceInstallPreview = Omit<
   PluginMarketplaceHostInstallPreview,
-  'accessGrowth' | 'source'
+  'accessGrowth'
 > & {
-  source: PluginMarketplaceListing['source']
   /** What each recipe file can run, read before the staging tree is deleted; null if unreadable. */
   vmRecipeIdentities?: PluginVmRecipeIdentities
 }
 
 /** `repositoryMoved`: this replaced an install that came from a different repository. */
 export type PluginMarketplaceInstallResult = PluginInstallResult & { repositoryMoved?: true }
-
-export type PluginMarketplacePreviewIdentity = Pick<
-  PluginMarketplaceInstallPreview,
-  'marketplaceSourceId' | 'marketplaceCommit' | 'pluginKey' | 'resolvedCommit'
->
 
 export class PluginMarketplaceInstaller {
   private readonly marketplace: PluginMarketplaceService
@@ -173,7 +169,12 @@ export class PluginMarketplaceInstaller {
     if (incompatible) {
       return { ok: false, error: incompatible }
     }
-    if (listing.marketplaceCommit !== preview.marketplaceCommit) {
+    // A newer catalog commit that still pins the previewed release did not change this plugin.
+    if (
+      listing.marketplaceCommit !== preview.marketplaceCommit &&
+      (listing.release?.commit !== preview.resolvedCommit ||
+        !isSamePluginSource(listing.source, preview.source))
+    ) {
       return { ok: false, error: 'marketplace changed after preview; review the plugin again' }
     }
     const registeredCatalogs = await this.marketplace.listSources()
@@ -195,7 +196,7 @@ export class PluginMarketplaceInstaller {
         marketplace: {
           url: source.url,
           ref: source.ref,
-          resolvedCommit: preview.marketplaceCommit
+          resolvedCommit: listing.marketplaceCommit
         },
         registeredCatalogs,
         plugin: {
@@ -310,9 +311,8 @@ export class PluginMarketplaceInstaller {
   }
 
   private releaseCompatibilityError(listing: PluginMarketplaceListing): string | null {
-    return listing.release
-      ? pluginCatalogReleaseCompatibilityError(listing.release, this.hostVersion)
-      : null
+    const release = listing.release
+    return release ? pluginCatalogReleaseCompatibilityError(release, this.hostVersion) : null
   }
 
   private async requireListing(

@@ -1,7 +1,13 @@
 import { formatLocalDay } from '../../../../shared/text/format-local-day'
 
 import type { ClaudeUsageDailyPoint } from '../../../../shared/agent-usage/analytics/claude-usage-types'
-import type { UsageOverviewDailyPoint, UsageOverviewInput } from './usage-overview-types'
+import type { UsageDailyMetrics } from '../../../../shared/agent-usage/analytics/usage-analytics-types'
+import type {
+  UsageOverviewDailyPoint,
+  UsageOverviewInput,
+  UsageOverviewMetricDay
+} from './usage-overview-types'
+import { sumFullyReported } from './usage-multi-metric-model'
 
 export function getClaudeDailyTotal(entry: ClaudeUsageDailyPoint): number {
   return entry.inputTokens + entry.outputTokens + entry.cacheReadTokens + entry.cacheWriteTokens
@@ -39,36 +45,46 @@ function emptyDailyTotals(day: string): Omit<UsageOverviewDailyPoint, 'intensity
   }
 }
 
-export function buildDailyOverview(input: UsageOverviewInput): UsageOverviewDailyPoint[] {
-  const byDay = new Map<string, Omit<UsageOverviewDailyPoint, 'intensity'>>()
-
+export function buildDailyOverview(input: UsageOverviewInput): UsageOverviewMetricDay[] {
+  const byDay = new Map<string, Omit<UsageOverviewMetricDay, 'intensity'>>()
+  function add(
+    entry: UsageDailyMetrics,
+    provider: 'claudeTokens' | 'codexTokens' | 'openCodeTokens' | 'museTokens',
+    tokens: number,
+    cached: number
+  ): void {
+    const current = byDay.get(entry.day) ?? {
+      ...emptyDailyTotals(entry.day),
+      cachedTokens: 0,
+      activityCount: 0,
+      estimatedCostUsd: 0
+    }
+    current.totalTokens += tokens
+    current[provider] += tokens
+    current.cachedTokens = sumFullyReported([current.cachedTokens, cached])
+    current.activityCount = sumFullyReported([current.activityCount, entry.activityCount ?? null])
+    current.estimatedCostUsd = sumFullyReported([
+      current.estimatedCostUsd,
+      entry.hasUnpricedModels ? null : (entry.estimatedCostUsd ?? null)
+    ])
+    byDay.set(entry.day, current)
+  }
   for (const entry of input.claude.daily) {
-    const current = byDay.get(entry.day) ?? emptyDailyTotals(entry.day)
-    const total = getClaudeDailyTotal(entry)
-    current.totalTokens += total
-    current.claudeTokens += total
-    byDay.set(entry.day, current)
+    add(
+      entry,
+      'claudeTokens',
+      getClaudeDailyTotal(entry),
+      entry.cacheReadTokens + entry.cacheWriteTokens
+    )
   }
-
   for (const entry of input.codex.daily) {
-    const current = byDay.get(entry.day) ?? emptyDailyTotals(entry.day)
-    current.totalTokens += entry.totalTokens
-    current.codexTokens += entry.totalTokens
-    byDay.set(entry.day, current)
+    add(entry, 'codexTokens', entry.totalTokens, entry.cachedInputTokens)
   }
-
   for (const entry of input.opencode.daily) {
-    const current = byDay.get(entry.day) ?? emptyDailyTotals(entry.day)
-    current.totalTokens += entry.totalTokens
-    current.openCodeTokens += entry.totalTokens
-    byDay.set(entry.day, current)
+    add(entry, 'openCodeTokens', entry.totalTokens, entry.cachedInputTokens)
   }
-
   for (const entry of input.muse.daily) {
-    const current = byDay.get(entry.day) ?? emptyDailyTotals(entry.day)
-    current.totalTokens += entry.totalTokens
-    current.museTokens += entry.totalTokens
-    byDay.set(entry.day, current)
+    add(entry, 'museTokens', entry.totalTokens, entry.cachedInputTokens)
   }
 
   let maxTokens = 0

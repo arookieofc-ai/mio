@@ -83,6 +83,7 @@ export function useMobileStructuredAgentOptions(args: {
     activeOptionRecordRef,
     providerStarting,
     updateOptionState,
+    sessionAccount,
     conversationSupport,
     imageSupport,
     threadGoalSupport,
@@ -260,6 +261,7 @@ export function useMobileStructuredAgentOptions(args: {
 
   return {
     optionPickerRequest,
+    sessionAccount,
     conversationCommands:
       conversationSupport?.sessionId === sessionId ? conversationSupport.commands : undefined,
     compactInstructions:

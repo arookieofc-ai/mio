@@ -3,6 +3,7 @@
 export class TerminalHandleTouches {
   private readonly listeners = new Set<(handle: string | null) => void>()
   private readonly leafListeners = new Set<(leafId: string) => void>()
+  private readonly ptyListeners = new Set<(ptyId: string | null) => void>()
 
   listen(
     listener: (handle: string | null) => void,
@@ -13,6 +14,34 @@ export class TerminalHandleTouches {
     return () => {
       this.listeners.delete(listener)
       this.leafListeners.delete(onLeafDropped)
+    }
+  }
+
+  listenPty(listener: (ptyId: string | null) => void): () => void {
+    this.ptyListeners.add(listener)
+    return () => void this.ptyListeners.delete(listener)
+  }
+
+  /** A PTY's liveness or handle binding changed. Null invalidates every PTY. */
+  touchPty(ptyId: string | null | undefined): void {
+    if (ptyId === undefined) {
+      return
+    }
+    for (const listener of this.ptyListeners) {
+      try {
+        listener(ptyId)
+      } catch {
+        /* Bookkeeping must not refuse a terminal action. */
+      }
+    }
+  }
+
+  touchHandlePtys(previous: string | null | undefined, next: string | null): void {
+    if (previous && previous !== next) {
+      this.touchPty(previous)
+    }
+    if (next) {
+      this.touchPty(next)
     }
   }
 

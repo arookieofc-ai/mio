@@ -1,5 +1,6 @@
 // The card a bot shows with `mio bot create --offer`: a new bot it proposes. Nothing is made until
 // the owner presses Create bot (or creates from Edit); the card then reads Created, from the bots there are.
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import { Check, ChevronDown, ChevronUp } from 'lucide-react-native'
@@ -96,6 +97,7 @@ export function MobileBotCreateOfferCard({
   const t = useMobileTranslation()
   const say = mobileBotCreateOfferSay(t)
   const host = useMobileBotCardHost()
+  const queryClient = useQueryClient()
   const client = host?.client ?? null
   const proposer = useHostBotById(offer.botId)
   const bots = useHostBotsEntry(host?.hostKey ?? null)?.bots ?? NO_BOTS
@@ -145,7 +147,9 @@ export function MobileBotCreateOfferCard({
         client,
         proposalCreateParams(proposal, agent, { templatePackages: takesTemplates, fromOffer })
       )
-      .then((response) => publishHostBot(host.hostKey, botCreate.interpret(response).bot))
+      .then((response) =>
+        publishHostBot(host.hostKey, botCreate.interpret(response).bot, queryClient)
+      )
       .catch(fail)
       .finally(() => setBusy(false))
   }

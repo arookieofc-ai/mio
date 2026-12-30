@@ -1,5 +1,10 @@
 import type { OpenCodeProviderSave } from '../../../shared/rpc-contract/accounts/opencode-provider-params'
-import { managedApiProvider } from '../../providers/accounts/managed-api-provider'
+import {
+  managedApiProvider,
+  apiAccountUpdater,
+  newApiAccountMetadata,
+  type ApiProviderSource
+} from '../../providers/accounts/managed-api-provider'
 import { randomUUID } from 'node:crypto'
 import type {
   ClaudeAccountSignIn,
@@ -54,21 +59,20 @@ export class ClaudeAccountRegistration {
 
   async saveApiProvider(
     input: OpenCodeProviderSave,
-    requested: ClaudeAccountSelectionTarget = { runtime: 'host' }
+    requested: ClaudeAccountSelectionTarget = { runtime: 'host' },
+    importSource?: ApiProviderSource
   ): Promise<ClaudeRateLimitAccountsState> {
     const { store, selection, runtimeAuth } = this.deps
     if ('accountId' in input) {
+      const account = selection.requireAccount(input.accountId)
+      const update = apiAccountUpdater(account, importSource)
       const home = selection.apiHome(input.accountId)
-      if (selection.requireAccount(input.accountId).managedAuthRuntime === 'host') {
+      if (account.managedAuthRuntime === 'host') {
         await runtimeAuth.prepareAccountFolder(input.accountId, { runtime: 'host' })
       }
       await managedApiProvider('claude', home, input.accountId).save(input)
       selection.saveSettings({
-        claudeManagedAccounts: store
-          .getSettings()
-          .claudeManagedAccounts.map((account) =>
-            account.id === input.accountId ? { ...account, updatedAt: Date.now() } : account
-          )
+        claudeManagedAccounts: store.getSettings().claudeManagedAccounts.map(update)
       })
       return selection.list()
     }
@@ -79,26 +83,23 @@ export class ClaudeAccountRegistration {
     try {
       const folder = await runtimeAuth.prepareAccountFolder(id, target, 'api-key')
       await managedApiProvider('claude', folder.readPath, id).save(input)
-      const now = Date.now()
       selection.saveSettings({
         claudeManagedAccounts: [
           ...previous,
           {
             id,
-            email: input.label,
-            apiAccount: true,
+            ...newApiAccountMetadata(input.label, importSource),
             authMethod: 'api-key',
             managedAuthPath: folder.readPath,
             managedAuthRuntime: target.runtime,
             wslDistro: target.wslDistro ?? null,
-            wslLinuxAuthPath: target.runtime === 'wsl' ? folder.configDir : null,
-            createdAt: now,
-            updatedAt: now,
-            lastAuthenticatedAt: now
+            wslLinuxAuthPath: target.runtime === 'wsl' ? folder.configDir : null
           }
         ]
       })
-      return await selection.select(id, target)
+      return importSource || input.preserveSelection
+        ? selection.list()
+        : await selection.select(id, target)
     } catch (error) {
       if (selection.findAccount(id)) {
         selection.saveSettings({ claudeManagedAccounts: previous })

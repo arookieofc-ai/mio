@@ -329,7 +329,7 @@ export function selectMobileTasksGitHubProjectView(
     model.setGithubProjectError(
       model.t(
         'tasks.githubProjectPickers.unsupportedLayout',
-        "Mio doesn't support this GitHub Project layout yet."
+        'Mio doesn’t support this GitHub Project layout yet.'
       )
     )
     return

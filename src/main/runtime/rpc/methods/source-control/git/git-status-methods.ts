@@ -46,6 +46,7 @@ export const GIT_STATUS_METHODS = [
         params.reuseLineStats === undefined &&
         params.branchLineTotalMergeBase === undefined &&
         params.admissionTier === undefined &&
+        params.wakeWslDistro !== true &&
         signal === undefined
           ? undefined
           : {
@@ -63,6 +64,7 @@ export const GIT_STATUS_METHODS = [
                 ? {}
                 : { branchLineTotalMergeBase: params.branchLineTotalMergeBase }),
               admissionTier: params.admissionTier ?? 'status',
+              ...(params.wakeWslDistro === true ? { wakeWslDistro: true } : {}),
               ...(signal ? { signal } : {})
             }
       const status = await (options === undefined

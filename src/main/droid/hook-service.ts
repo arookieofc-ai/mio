@@ -10,6 +10,7 @@ import { buildPosixFormAgentHookPostCommand } from '../agent-hooks/installation/
 import { getSharedManagedScriptPath } from '../agent-hooks/installation/scripts/managed-hook-script-path'
 import {
   isPlainObject,
+  hooksJsonErrorStatus,
   readHooksJsonWithRawAsync
 } from '../agent-hooks/installation/configuration/hooks-json-read'
 import { isCrashBlankedFileContent } from '../../shared/file-content/blank-file-content'
@@ -67,16 +68,24 @@ type DroidConfigFiles = {
 
 async function readDroidConfigFiles(): Promise<DroidConfigFiles | AgentHookInstallStatus> {
   const settingsPath = join(droidFactoryDir(), 'settings.json')
-  const { raw: settingsRaw, config: settings } = await readHooksJsonWithRawAsync(settingsPath)
+  const {
+    raw: settingsRaw,
+    config: settings,
+    unparsable
+  } = await readHooksJsonWithRawAsync(settingsPath)
+  const hooksFile = await readDroidHooksFile(droidFactoryDir())
   if (!settings) {
-    return droidHookError(settingsPath, 'Could not parse Factory settings.json')
+    const detail = 'Could not parse Factory settings.json'
+    const managedHooksPresent =
+      !isCrashBlankedFileContent(hooksFile.raw) &&
+      hasManagedDroidHooks(hooksFile.events, getManagedScriptFileName())
+    return {
+      ...hooksJsonErrorStatus('droid', settingsPath, detail, unparsable),
+      managedHooksPresent,
+      ...(managedHooksPresent ? { additionalConfigPaths: [hooksFile.path] } : {})
+    }
   }
-  return {
-    hooksFile: await readDroidHooksFile(droidFactoryDir()),
-    settingsPath,
-    settings,
-    settingsRaw
-  }
+  return { hooksFile, settingsPath, settings, settingsRaw }
 }
 
 type DroidConfigUpdate = {

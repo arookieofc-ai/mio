@@ -24,6 +24,7 @@ import {
 } from '../../orchestration/mailbox/routing/structured-session-mail-address'
 import { refuseUndeliverableSessionRecipientWith } from './orchestration/messaging/session-recipient'
 import { namedMiollerBot } from './bots-caller-bot'
+import { BOT_CHATS_CLOSE_METHOD } from './bots-chats-close'
 import { defineMethod } from '../core'
 import type { MioRuntimeService } from '../../mio-runtime'
 import {
@@ -66,7 +67,12 @@ const BOT_CHATS_SEEN_METHOD = defineMethod({
   }
 })
 
-export const BOT_CHATS_METHODS = [BOT_CHATS_METHOD, BOT_CHATS_UNSEEN_METHOD, BOT_CHATS_SEEN_METHOD]
+export const BOT_CHATS_METHODS = [
+  BOT_CHATS_METHOD,
+  BOT_CHATS_CLOSE_METHOD,
+  BOT_CHATS_UNSEEN_METHOD,
+  BOT_CHATS_SEEN_METHOD
+]
 
 /** A bot's chats on this host; with `all`, its closed ones (earlier Home Chats) too. */
 export async function readBotChats(

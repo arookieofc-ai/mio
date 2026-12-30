@@ -1,4 +1,4 @@
-import { Text } from '@codemirror/state'
+import { Text, type ChangeSet } from '@codemirror/state'
 import { translate as t } from '@/i18n/i18n'
 import {
   toLf,
@@ -8,6 +8,19 @@ import {
 import type { OpenIdeaPosition } from '../../../../../shared/rpc-contract/editor/openidea-params'
 import type { OpenIdeaTextEdit } from '../../../../../shared/rpc-contract/editor/openidea-document'
 import { openIdeaOffset } from './openidea-text-position'
+
+export type DraftChange = { before: Text; after: Text; changes: ChangeSet }
+
+export function draftChanges(before: Text, after: Text, pending?: DraftChange) {
+  if (pending?.before !== before || pending.after !== after) {
+    return [{ from: 0, to: before.length, insert: after.toString() }]
+  }
+  const changes: { from: number; to: number; insert: string }[] = []
+  pending.changes.iterChanges((from, to, _fromB, _toB, insert) =>
+    changes.push({ from, to, insert: insert.toString() })
+  )
+  return changes
+}
 
 export function documentEditOffset(doc: Text, pos: OpenIdeaPosition): number {
   const offset = openIdeaOffset(doc, pos)

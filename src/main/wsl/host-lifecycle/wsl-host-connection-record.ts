@@ -7,7 +7,10 @@ import {
   type WslHostCopyParams,
   type WslHostStatusDetailCode
 } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-failure-copy'
-import type { WslHostStatus } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
+import type {
+  WslHostAddProgress,
+  WslHostStatus
+} from '../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
 import type { WslMiodConnection } from '../miod/wsl-miod-connection-types'
 import type { WslMiodConnectionStatus } from '../miod/wsl-miod-connection-status'
 import type { WslLivenessUnverifiableReason } from '../miod/wsl-miod-liveness-verdict'
@@ -122,6 +125,24 @@ function wslHostStatusDetail(
   }
   const stop = record.pendingStop
   return stop ? codedDetail(stop.reason, stop.reasonCode, stop.reasonParams) : { detail: null }
+}
+
+/** Only a connecting change names what an Add waits for; null for every other state. */
+export function wslHostAddProgress(
+  distro: string,
+  status: WslMiodConnectionStatus
+): WslHostAddProgress | null {
+  if (status.state !== 'connecting') {
+    return null
+  }
+  const coded = status.installLockWait ? wslHostInstallLockWaitText(status.installLockWait) : null
+  return {
+    distro,
+    ...(status.addStage ? { stage: status.addStage } : {}),
+    detail: coded?.text ?? null,
+    ...(coded ? { detailCode: coded.code } : {}),
+    ...(coded?.params ? { detailParams: coded.params } : {})
+  }
 }
 
 /** The registered WSL hosts; an unreadable store reads as none rather than failing the caller. */

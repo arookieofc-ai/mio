@@ -11,7 +11,7 @@ import type {
 } from '../../../../src/shared/rpc-contract/editor/openidea-run'
 
 export async function verifyProjectRuns(binary: string, root: string) {
-  const owner = { root, worktreeId: 'folder:run-probe', caller: 'run-probe' }
+  const owner = { root, worktreeId: 'folder:run-probe', caller: 'run-probe', inheritTrust: true }
   const call = (op: OpenIdeaRunOperation) => runProjectOperation(binary, owner, op)
   const file = 'tide.test.cjs'
   await mkdir(join(root, 'target/surefire-reports'), { recursive: true })
@@ -37,7 +37,7 @@ export async function verifyProjectRuns(binary: string, root: string) {
     ),
     writeFile(join(root, 'wait.cjs'), "console.log('runner-is-live'); setInterval(() => {}, 1000)")
   ])
-  const held = await acquireOpenIdeaProject(binary, root, owner.caller)
+  const held = await acquireOpenIdeaProject(binary, owner)
   try {
     const catalog = await call({ kind: 'catalog' })
     assert.ok(catalog.kind === 'catalog')

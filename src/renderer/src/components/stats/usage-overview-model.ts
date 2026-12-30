@@ -2,7 +2,8 @@ import { buildDailyOverview, countActiveDays } from './usage-overview-daily-seri
 import type {
   UsageOverviewDailyPoint,
   UsageOverviewInput,
-  UsageOverviewModel
+  UsageOverviewModel,
+  UsageProviderOverview
 } from './usage-overview-types'
 import {
   createClaudeProvider,
@@ -15,6 +16,21 @@ import type { Translate } from '@/i18n/use-translate'
 import { formatTokens } from './usage-formatters'
 
 export { formatCost as formatUsageCost } from './usage-formatters'
+
+export function usageCostTotals(providers: readonly UsageProviderOverview[]) {
+  const priced = providers.filter((provider) => provider.estimatedCostUsd !== null)
+  return {
+    estimatedCostUsd: priced.length
+      ? priced.reduce((sum, provider) => sum + (provider.estimatedCostUsd ?? 0), 0)
+      : null,
+    hasPartialCost:
+      priced.length > 0 &&
+      providers.some(
+        (provider) =>
+          provider.hasPartialCost || (provider.hasData && provider.estimatedCostUsd === null)
+      )
+  }
+}
 
 export function buildUsageOverview(input: UsageOverviewInput, t?: Translate): UsageOverviewModel {
   const providers = [
@@ -38,15 +54,6 @@ export function buildUsageOverview(input: UsageOverviewInput, t?: Translate): Us
   const reasoningTokens = providers.reduce((sum, provider) => sum + provider.reasoningTokens, 0)
   const sessions = providers.reduce((sum, provider) => sum + provider.sessions, 0)
   const activityCount = providers.reduce((sum, provider) => sum + provider.activityCount, 0)
-  const knownCost = providers.reduce((sum, provider) => sum + (provider.estimatedCostUsd ?? 0), 0)
-  const hasKnownCost = providers.some((provider) => provider.estimatedCostUsd !== null)
-  // Why: with no priced provider the total already reads n/a; "some prices unavailable" would mislead.
-  const hasPartialCost =
-    hasKnownCost &&
-    providers.some(
-      (provider) =>
-        provider.hasPartialCost || (provider.hasData && provider.estimatedCostUsd === null)
-    )
   const lastUpdatedAt =
     providers.reduce<number | null>(
       (latest, provider) =>
@@ -72,8 +79,13 @@ export function buildUsageOverview(input: UsageOverviewInput, t?: Translate): Us
     activeDays: countActiveDays(
       daily.filter((entry) => entry.totalTokens > 0).map((entry) => entry.day)
     ),
-    estimatedCostUsd: hasKnownCost ? knownCost : null,
-    hasPartialCost,
+    ...usageCostTotals(providers),
+    cacheWriteTokens:
+      input.opencode.summary?.cachedInputTokens &&
+      input.opencode.summary.cacheWriteInputTokens === undefined
+        ? null
+        : (input.claude.summary?.cacheWriteTokens ?? 0) +
+          (input.opencode.summary?.cacheWriteInputTokens ?? 0),
     cacheShare:
       newInputTokens + cacheTokens > 0 ? cacheTokens / (newInputTokens + cacheTokens) : null,
     daily,

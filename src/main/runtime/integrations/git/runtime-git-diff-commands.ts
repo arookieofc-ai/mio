@@ -1,3 +1,4 @@
+import { readFolderAwareDiff } from '../../../source-control/original-folder-diff'
 import type {
   GitBranchCompareResult,
   GitCommitCompareResult,
@@ -15,6 +16,7 @@ import {
   requireRuntimeGitProvider,
   type RuntimeGitCommandHost
 } from './runtime-git-command-target'
+import { runRuntimeReadWslDistro } from './runtime-wsl-background-read-gate'
 
 export class RuntimeGitDiffCommands {
   constructor(private readonly host: RuntimeGitCommandHost) {}
@@ -26,18 +28,39 @@ export class RuntimeGitDiffCommands {
     staged: boolean,
     compareAgainstHead?: boolean,
     maxContentBytes?: number,
-    oldPath?: string
+    oldPath?: string,
+    wakeWslDistro = false
   ): Promise<GitDiffResult> {
     const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
     const relativePath = normalizeRuntimeGitRelativePath(filePath)
     const oldRelativePath = oldPath ? normalizeRuntimeGitRelativePath(oldPath) : undefined
     return assertGitDiffWithinTransportBudget(
-      await requireRuntimeGitProvider(target).getDiff(
-        target.worktree.path,
-        relativePath,
-        staged,
-        compareAgainstHead,
-        oldRelativePath
+      await runRuntimeReadWslDistro(
+        target,
+        wakeWslDistro,
+        localGitOptionsForTarget(target).wslDistro,
+        () => {
+          const provider = requireRuntimeGitProvider(target)
+          return readFolderAwareDiff(
+            this.host.getFolderDiffCatalog?.(),
+            target.repo,
+            {
+              worktreePath: target.worktree.path,
+              filePath: relativePath,
+              oldPath: oldRelativePath,
+              staged,
+              gitOptions: localGitOptionsForTarget(target)
+            },
+            (paths) =>
+              provider.getDiff(
+                paths.worktreePath,
+                paths.filePath,
+                staged,
+                compareAgainstHead,
+                paths.oldPath
+              )
+          )
+        }
       ),
       maxContentBytes
     )
@@ -67,25 +90,32 @@ export class RuntimeGitDiffCommands {
     compare: { mergeBase: string; headOid: string },
     filePath: string,
     oldPath?: string,
-    maxContentBytes?: number
+    maxContentBytes?: number,
+    wakeWslDistro = false
   ): Promise<GitDiffResult> {
     const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
     const relativePath = normalizeRuntimeGitRelativePath(filePath)
     const oldRelativePath = oldPath ? normalizeRuntimeGitRelativePath(oldPath) : undefined
     requireLocalRuntimeGitRoute(target)
     return assertGitDiffWithinTransportBudget(
-      await getBranchDiff(
-        target.worktree.path,
-        {
-          mergeBase: compare.mergeBase,
-          headOid: compare.headOid,
-          filePath: relativePath,
-          oldPath: oldRelativePath
-        },
-        {
-          ...localGitOptionsForTarget(target),
-          admissionTier: 'interactive'
-        }
+      await runRuntimeReadWslDistro(
+        target,
+        wakeWslDistro,
+        localGitOptionsForTarget(target).wslDistro,
+        () =>
+          getBranchDiff(
+            target.worktree.path,
+            {
+              mergeBase: compare.mergeBase,
+              headOid: compare.headOid,
+              filePath: relativePath,
+              oldPath: oldRelativePath
+            },
+            {
+              ...localGitOptionsForTarget(target),
+              admissionTier: 'interactive'
+            }
+          )
       ),
       maxContentBytes
     )
@@ -94,18 +124,25 @@ export class RuntimeGitDiffCommands {
   async getRuntimeGitCommitDiff(
     worktreeSelector: string,
     args: { commitOid: string; parentOid?: string | null; filePath: string; oldPath?: string },
-    maxContentBytes?: number
+    maxContentBytes?: number,
+    wakeWslDistro = false
   ): Promise<GitDiffResult> {
     const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
     const relativePath = normalizeRuntimeRelativePath(args.filePath)
     const oldRelativePath = args.oldPath ? normalizeRuntimeRelativePath(args.oldPath) : undefined
     return assertGitDiffWithinTransportBudget(
-      await requireRuntimeGitProvider(target).getCommitDiff(target.worktree.path, {
-        commitOid: args.commitOid,
-        parentOid: args.parentOid,
-        filePath: relativePath,
-        oldPath: oldRelativePath
-      }),
+      await runRuntimeReadWslDistro(
+        target,
+        wakeWslDistro,
+        localGitOptionsForTarget(target).wslDistro,
+        () =>
+          requireRuntimeGitProvider(target).getCommitDiff(target.worktree.path, {
+            commitOid: args.commitOid,
+            parentOid: args.parentOid,
+            filePath: relativePath,
+            oldPath: oldRelativePath
+          })
+      ),
       maxContentBytes
     )
   }

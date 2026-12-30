@@ -46,7 +46,10 @@ export class MuseUsageStore extends UsageReportingStore<
             filterUsageSessions(state.sessions, scope, range)
           ),
         daily: (state, scope, range) =>
-          buildMuseUsageDailyPoints(filterUsageDaily(state.dailyAggregates, scope, range)),
+          buildMuseUsageDailyPoints(
+            filterUsageDaily(state.dailyAggregates, scope, range),
+            filterUsageSessions(state.sessions, scope, range)
+          ),
         breakdown: (state, scope, range, kind) =>
           buildMuseUsageBreakdownRows(
             kind,
@@ -70,7 +73,7 @@ export class MuseUsageStore extends UsageReportingStore<
     return {
       scanState: this.getScanState(),
       summary: buildMuseUsageSummary(scope, range, daily, sessions),
-      daily: buildMuseUsageDailyPoints(daily),
+      daily: buildMuseUsageDailyPoints(daily, sessions),
       modelBreakdown: buildMuseUsageBreakdownRows('model', scope, daily, sessions),
       projectBreakdown: buildMuseUsageBreakdownRows('project', scope, daily, sessions),
       recentSessions: buildMuseUsageRecentSessions(sessions, recentSessionLimit)

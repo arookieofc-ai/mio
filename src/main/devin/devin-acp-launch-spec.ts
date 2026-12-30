@@ -1,6 +1,12 @@
 import { join } from 'node:path'
 import type { AcpLaunchSpec } from '../acp/launch/acp-launch-contract'
 import { DEVIN_ACP_DIALECT } from '../acp/acp-dialects/devin-dialect'
+import { nativeCliOverrides } from '../../shared/agent-launch/environment/native-cli-account-environment'
+import { hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { overlayEnvironmentVariables } from '../../shared/shell/launch/environment-overlay'
+import { getManagedDataAccountService } from '../managed-data-accounts/service'
+import { windowsDevinLaunchEnvironment } from '../managed-data-accounts/devin-profile'
+import { deleteEnvKeys } from '../provider-process/provider-process-launch'
 import { directoryAccountBinding } from '../acp/launch/acp-account-binding'
 import { deliverDevinInstructions } from '../acp/launch/acp-instructions'
 import { agentSessionSetupFor } from '../../shared/agent-session/lifecycle/launch/agent-session-setup-commands'
@@ -21,6 +27,11 @@ const DEVIN_SESSION_HISTORY: StructuredAgentSessionHistory = {
     })
 }
 
+const homeVariable = process.platform === 'win32' ? 'APPDATA' : 'XDG_DATA_HOME'
+const systemAccount = directoryAccountBinding(homeVariable, (home) =>
+  process.platform === 'win32' ? join(home, 'AppData', 'Roaming') : join(home, '.local', 'share')
+)
+
 export const DEVIN_LAUNCH_SPEC: AcpLaunchSpec = {
   agent: 'devin',
   command: 'devin',
@@ -29,11 +40,44 @@ export const DEVIN_LAUNCH_SPEC: AcpLaunchSpec = {
   env: {},
   dialect: DEVIN_ACP_DIALECT,
   loginCommand: agentSessionSetupFor('devin')?.loginCommand ?? [],
-  // `<root>/devin/cli` holds the sign-in and sessions; on Windows the CLI reads %APPDATA%, not XDG.
-  account:
-    process.platform === 'win32'
-      ? directoryAccountBinding('APPDATA', (homePath) => join(homePath, 'AppData', 'Roaming'))
-      : directoryAccountBinding('XDG_DATA_HOME', (homePath) => join(homePath, '.local', 'share')),
+  account: {
+    pin: systemAccount.pin,
+    resolve: async (input) => {
+      const selected = hasAppEnvironment()
+        ? await getManagedDataAccountService().launchEnvironment('devin')
+        : undefined
+      const path = selected?.XDG_DATA_HOME
+      return path ? { variable: homeVariable, path } : systemAccount.resolve(input)
+    },
+    environment: async (home, env) => {
+      const pinned = systemAccount.environment(home, env)
+      const path = pinned[homeVariable]
+      if (
+        process.platform !== 'win32' ||
+        !hasAppEnvironment() ||
+        !getManagedDataAccountService().isManagedCliHome('devin', path)
+      ) {
+        return pinned
+      }
+      return overlayEnvironmentVariables(
+        env,
+        await windowsDevinLaunchEnvironment(path),
+        process.platform
+      )
+    }
+  },
+  scrubEnvironment: (env) => {
+    if (
+      process.platform === 'win32' ||
+      !hasAppEnvironment() ||
+      !env.XDG_DATA_HOME ||
+      !getManagedDataAccountService().isManagedCliHome('devin', env.XDG_DATA_HOME)
+    ) {
+      return []
+    }
+    deleteEnvKeys(env, nativeCliOverrides.devin)
+    return nativeCliOverrides.devin
+  },
   // The installers' default locations.
   installDirectories: ({ env, homePath }) =>
     process.platform === 'win32'

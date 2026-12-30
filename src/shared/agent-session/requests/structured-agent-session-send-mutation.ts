@@ -1,4 +1,5 @@
 import type { StructuredAgentId } from '../lifecycle/provider-handles/agent-session-provider-handle'
+import type { AgentSessionAccountSelection } from '../options/protocol/agent-session-execution-options'
 import type {
   AgentJournalItemBody,
   AgentJournalMessageItem,
@@ -17,6 +18,7 @@ export type StructuredAgentSessionSendControl = {
   delivery?: 'queue-if-active'
   options?: Readonly<Record<string, string>>
   selection?: Readonly<Record<string, string>>
+  account?: AgentSessionAccountSelection
   usageLimitContinuationOfTurnItemId?: string
 }
 
@@ -38,6 +40,7 @@ export function agentSessionSendControlFields(
     ...(send.delivery ? { delivery: send.delivery } : {}),
     ...(send.options ? { options: send.options } : {}),
     ...(send.selection !== undefined ? { selection: send.selection } : {}),
+    ...(send.account !== undefined ? { account: send.account } : {}),
     ...(send.usageLimitContinuationOfTurnItemId
       ? { usageLimitContinuationOfTurnItemId: send.usageLimitContinuationOfTurnItemId }
       : {})

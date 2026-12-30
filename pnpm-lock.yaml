@@ -179,7 +179,7 @@ patchedDependencies:
   '@radix-ui/react-menu@2.1.24': 3eb89272bef1849473fffc1770ca84b5c7238bdf3f62dda67ccc4962a65c85b1
   '@tiptap/extension-list@3.31.3': a2f9d558e35cca9bda04e16f737e54fd917a2e84d1cfa8d7fffeb8ad1ee09776
   '@tiptap/markdown@3.31.3': 4fe6aebb0d868ea9e8977f371bd088e96d5018ea8cf83a7ae3f3f924b87ee7cf
-  '@vscode/windows-process-tree@0.8.0': 8084d6cfba333a009247d3c210d05ad36c21649617f1cff8510adcd8977354b1
+  '@vscode/windows-process-tree@0.8.0': a4c0ca943ae0eb4f53f819f396cc79866cae35cac31061e9675b18b6b4f2d560
   '@xterm/addon-image@0.10.0-beta.331': f088c9207dac42844a542b9da8078be52351cee60585725ef189b9fd30f33f34
   '@xterm/addon-ligatures@0.11.0-beta.330': 47405b9994b5acf1b4e90b49250358c1ca03649854d59560e7732b72fe336920
   '@xterm/addon-search@0.17.0-beta.330': eee5338dd2621ece46e79c61ec06766cd7fadaf79ffdb24e2a8ab68e97ef31f0
@@ -754,6 +754,18 @@ importers:
       '@mio/windows-security':
         specifier: workspace:*
         version: link:native/windows-security
+      '@oven/bun-darwin-aarch64':
+        specifier: 1.5.0
+        version: 1.5.0
+      '@oven/bun-darwin-x64':
+        specifier: 1.5.0
+        version: 1.5.0
+      '@oven/bun-linux-aarch64':
+        specifier: 1.5.0
+        version: 1.5.0
+      '@oven/bun-linux-x64':
+        specifier: 1.5.0
+        version: 1.5.0
       '@transcribe-cpp/darwin-arm64-metal':
         specifier: 0.4.1
         version: 0.4.1
@@ -771,7 +783,7 @@ importers:
         version: 0.4.1
       '@vscode/windows-process-tree':
         specifier: 0.8.0
-        version: 0.8.0(patch_hash=8084d6cfba333a009247d3c210d05ad36c21649617f1cff8510adcd8977354b1)
+        version: 0.8.0(patch_hash=a4c0ca943ae0eb4f53f819f396cc79866cae35cac31061e9675b18b6b4f2d560)
       transcribe-cpp:
         specifier: 0.4.1
         version: 0.4.1
@@ -1796,8 +1808,18 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
+  '@oven/bun-darwin-aarch64@1.5.0':
+    resolution: {integrity: sha512-4TxAYZCfVYcbjWLSCJQHnSHy6MO+XcVeyntguKYiUZfuYsQAVb3M0urLb4e6GkUosL6r3hfbZUwvjKTiG3uNNQ==}
+    cpu: [arm64]
+    os: [darwin]
+
   '@oven/bun-darwin-x64@1.4.4':
     resolution: {integrity: sha512-oKGcxLsvh4oHjAo28nPm8c/xN0o/OmGyj1IHYc94vprkWsW2hNg2keEZt5f40cI5Hvu4jDlSRTR0UNpv1UIAxw==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@oven/bun-darwin-x64@1.5.0':
+    resolution: {integrity: sha512-89GflEv5byPV6J6z+Zxu0l6HOxoNp69bY1gDezNp9Cxjb1Oy+ZHf8+9XrOfEdPxgAItKGsQBzaJTGtHdFYEJRg==}
     cpu: [x64]
     os: [darwin]
 
@@ -1828,6 +1850,12 @@ packages:
     os: [linux]
     libc: [glibc]
 
+  '@oven/bun-linux-aarch64@1.5.0':
+    resolution: {integrity: sha512-2wuCl4uzDRyEcce91YcO/znzgCJPHNQ4tWp8tA24hreFW0jVlOwochNZ4ikPQ7rLFuh13ZpnWj766m3JcrVYhQ==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
   '@oven/bun-linux-x64-android@1.4.4':
     resolution: {integrity: sha512-3dMicj9C1DhaIfDkwt/9GtpU0W+q+GazbG9OIlEyL3Q1BBEz2e6ZRz/JiO8D/ECC0caXAqvnpFudehcLlgIwWQ==}
     cpu: [x64]
@@ -1841,6 +1869,12 @@ packages:
 
   '@oven/bun-linux-x64@1.4.4':
     resolution: {integrity: sha512-CHbbkmHVM28T1GFq+6GL4Ao4ujwwYwj1CxFFwEFzLanPfNsId9AhbIP0Q4reWuWBkGimUkoQygrK7Rgjtj3vog==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@oven/bun-linux-x64@1.5.0':
+    resolution: {integrity: sha512-D42dKQKqEJGGJ7ECSHkF8BV2M/nTP6ZJPr1p1ph3LHo79R4WPicLRDewd9O7yLRnExExNmr033YebWE8INHAPg==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
@@ -8729,7 +8763,13 @@ snapshots:
   '@oven/bun-darwin-aarch64@1.4.4':
     optional: true
 
+  '@oven/bun-darwin-aarch64@1.5.0':
+    optional: true
+
   '@oven/bun-darwin-x64@1.4.4':
+    optional: true
+
+  '@oven/bun-darwin-x64@1.5.0':
     optional: true
 
   '@oven/bun-freebsd-aarch64@1.4.4':
@@ -8747,6 +8787,9 @@ snapshots:
   '@oven/bun-linux-aarch64@1.4.4':
     optional: true
 
+  '@oven/bun-linux-aarch64@1.5.0':
+    optional: true
+
   '@oven/bun-linux-x64-android@1.4.4':
     optional: true
 
@@ -8754,6 +8797,9 @@ snapshots:
     optional: true
 
   '@oven/bun-linux-x64@1.4.4':
+    optional: true
+
+  '@oven/bun-linux-x64@1.5.0':
     optional: true
 
   '@oven/bun-windows-aarch64@1.4.4':
@@ -10928,7 +10974,7 @@ snapshots:
 
   '@vscode/ripgrep-universal@1.18.0': {}
 
-  '@vscode/windows-process-tree@0.8.0(patch_hash=8084d6cfba333a009247d3c210d05ad36c21649617f1cff8510adcd8977354b1)':
+  '@vscode/windows-process-tree@0.8.0(patch_hash=a4c0ca943ae0eb4f53f819f396cc79866cae35cac31061e9675b18b6b4f2d560)':
     dependencies:
       node-addon-api: 7.1.0
     optional: true

@@ -1,7 +1,7 @@
 import { ArrowUpFromLine, X } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { radii, spacing } from '../theme/mobile-theme'
+import { radii, spacing, type } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 
@@ -9,6 +9,7 @@ export function AppUpdateCard(props: {
   version: string
   onPress: () => void
   onDismiss: () => void
+  error?: string | null
 }) {
   const t = useMobileTranslation()
   const colors = useMobileColors()
@@ -17,38 +18,45 @@ export function AppUpdateCard(props: {
     version: props.version
   })
   return (
-    <View style={styles.card}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t(
-          'home.appUpdateCard.updateAccessibilityLabel',
-          'Mio {{version}} is available, tap to update',
-          { version: props.version }
-        )}
-        style={({ pressed }) => [styles.cardMain, pressed && styles.cardPressed]}
-        onPress={props.onPress}
-      >
-        <ArrowUpFromLine size={20} color={colors.accentBlue} />
-        <Text style={styles.title} numberOfLines={1}>
-          {title}
+    <View>
+      <View style={styles.card}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t(
+            'home.appUpdateCard.updateAccessibilityLabel',
+            'Mio {{version}} is available, tap to update',
+            { version: props.version }
+          )}
+          style={({ pressed }) => [styles.cardMain, pressed && styles.cardPressed]}
+          onPress={props.onPress}
+        >
+          <ArrowUpFromLine size={20} color={colors.accentBlue} />
+          <Text style={styles.title} numberOfLines={1}>
+            {title}
+          </Text>
+          <View style={styles.updateButton}>
+            <Text style={styles.updateLabel}>{t('home.appUpdateCard.update', 'Update')}</Text>
+          </View>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t(
+            'home.appUpdateCard.dismissAccessibilityLabel',
+            'Dismiss Mio {{version}} update',
+            { version: props.version }
+          )}
+          hitSlop={8}
+          style={({ pressed }) => [styles.dismissButton, pressed && styles.dismissPressed]}
+          onPress={props.onDismiss}
+        >
+          <X size={17} color={colors.textMuted} />
+        </Pressable>
+      </View>
+      {props.error ? (
+        <Text style={styles.error} accessibilityRole="alert">
+          {props.error}
         </Text>
-        <View style={styles.updateButton}>
-          <Text style={styles.updateLabel}>{t('home.appUpdateCard.update', 'Update')}</Text>
-        </View>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t(
-          'home.appUpdateCard.dismissAccessibilityLabel',
-          'Dismiss Mio {{version}} update',
-          { version: props.version }
-        )}
-        hitSlop={8}
-        style={({ pressed }) => [styles.dismissButton, pressed && styles.dismissPressed]}
-        onPress={props.onDismiss}
-      >
-        <X size={17} color={colors.textMuted} />
-      </Pressable>
+      ) : null}
     </View>
   )
 }
@@ -89,5 +97,11 @@ const stylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  dismissPressed: { backgroundColor: colors.bgRaised }
+  dismissPressed: { backgroundColor: colors.bgRaised },
+  error: {
+    ...type.meta,
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    color: colors.statusRed
+  }
 }))

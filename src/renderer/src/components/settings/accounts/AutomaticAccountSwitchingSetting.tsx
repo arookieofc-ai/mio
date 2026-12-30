@@ -27,11 +27,15 @@ export function AutomaticAccountSwitchingSetting({
     return null
   }
   const [{ title, description }] = getAutomaticSwitchSearchEntries()
+  const orderHint = t(
+    'accounts.directory.order',
+    'If you save two or more Claude accounts or two or more Codex accounts, drag them within that service to set their priority.'
+  )
   return (
     <SearchableSetting title={title} forceVisible>
       <SettingsSwitchRow
         label={title}
-        description={description}
+        description={`${description} ${orderHint}`}
         checked={setting.value}
         disabled={saving || model.accountRuntimeUnavailable}
         onChange={() => startTransition(() => update(!setting.value))}

@@ -1,6 +1,7 @@
 import { isRecord as isObject } from '../../shared/validation/is-record'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
 import { writeRollingFileBackup } from '../filesystem/rolling-file-backup'
@@ -30,6 +31,10 @@ import {
 import { copyLegacyStateToProfile } from './storage/profile-legacy-state-import'
 import { supersedeCloudConnectAttempts } from './cloud-auth/profile-cloud-connect-attempts'
 import { observeActiveTeamProfile } from './cloud-auth/active-team-capabilities'
+import {
+  restoreAgentCliLocks,
+  clearPendingAgentCliLocks
+} from './cloud-auth/profile-agent-cli-lock'
 import { profileStateJsonExportPaths } from '../persistence/profile-state/legacy-json/profile-state-export-path'
 import { hasProfileStateAuthorityMarker } from '../persistence/profile-state/database/profile-state-authority-marker'
 import { profileStateDatabaseBackups } from '../persistence/profile-state/backup/profile-state-backup-path'
@@ -101,7 +106,9 @@ function readProfileIndexFile(indexPath: string): MioProfileIndex | null {
 
 export function readProfileIndex(indexPath: string): MioProfileIndex | null {
   // Recover from backup rather than orphan other profiles by resetting a corrupt index.
-  return readProfileIndexFile(indexPath) ?? readProfileIndexFile(`${indexPath}.bak`)
+  const index = readProfileIndexFile(indexPath) ?? readProfileIndexFile(`${indexPath}.bak`)
+  restoreAgentCliLocks(indexPath, index)
+  return index
 }
 
 function readExistingProfileIndex(indexPath: string): MioProfileIndex | null {
@@ -126,6 +133,7 @@ export function writeProfileIndex(indexPath: string, index: MioProfileIndex): vo
   writeFileSync(tmpPath, JSON.stringify(index, null, 2), 'utf-8')
   fsyncFileSync(tmpPath)
   renameSync(tmpPath, indexPath)
+  clearPendingAgentCliLocks(indexPath)
   const active = index.profiles.find((profile) => profile.id === index.activeProfileId)
   if (active) {
     observeActiveTeamProfile(dirname(indexPath), active)
@@ -212,6 +220,35 @@ export function ensureActiveMioProfile(
     stateDatabaseFile: profileDatabaseFile,
     profileDirectory
   }
+}
+
+// Desktop IPC only needs a snapshot. Startup owns profile creation and migration.
+export async function readMioProfileListState(
+  userDataPath = getProfileUserDataPath()
+): Promise<MioProfileListState> {
+  const indexPath = getMioProfileIndexPath(userDataPath)
+  let missing = true
+  for (const path of [indexPath, `${indexPath}.bak`]) {
+    let index: MioProfileIndex | null
+    try {
+      const raw = await readFile(path, 'utf8')
+      missing = false
+      index = normalizeProfileIndex(JSON.parse(raw))
+    } catch (error) {
+      if (!isObject(error) || error.code !== 'ENOENT') {
+        missing = false
+      }
+      continue
+    }
+    if (index) {
+      restoreAgentCliLocks(indexPath, index)
+      return { activeProfileId: index.activeProfileId, profiles: index.profiles }
+    }
+  }
+  if (missing) {
+    return createInitialProfileIndex(0)
+  }
+  throw new Error(`Could not read active profile index ${indexPath}`)
 }
 
 export function getMioProfileListState(

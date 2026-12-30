@@ -1,4 +1,5 @@
 import { isGooglePlayInstall, useWallAppUpdate } from '../../app-update/use-wall-app-update'
+import { GITHUB_RELEASES_URL, GOOGLE_PLAY_URL } from '../../app-update/release-links'
 import { openExternalLink } from '../../platform/external-links/external-link'
 import { leaveHostRoute } from '../../host-route-exit'
 import { useRouteHandoff } from '../../navigation/route-handoff'
@@ -11,9 +12,6 @@ import type { CompatVerdict } from '../../transport/connection/protocol-compat'
 import type { MobileWebBundleCompatVerdict } from '../../transport/web-bundle/mobile-web-bundle-compat'
 import type { PageRouteRefusalVerdict } from '../../mobile-web-shell/routing/page-route-policy'
 import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
-
-const RELEASES_URL = 'https://github.com/arookieofc/mio/releases'
-const GOOGLE_PLAY_URL = 'https://play.google.com/store/apps/details?id=com.arookieofc.mio.app'
 
 // Protocol/bundle/page-route walls are terminal: no native workspace fallback; update the relevant app or bundle.
 export type BlockedVerdict =
@@ -58,7 +56,7 @@ function mobileUpdateChannelTarget(t: Translate): { label: string; url: string }
     case 'github-releases':
       return {
         label: t('components.protocolBlockScreen.openGitHubReleases', 'Open GitHub Releases'),
-        url: RELEASES_URL
+        url: GITHUB_RELEASES_URL
       }
   }
 }

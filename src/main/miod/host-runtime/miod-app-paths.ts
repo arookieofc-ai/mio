@@ -1,5 +1,6 @@
 // Return real Node-host paths or throw: plausible catch-all directories can be forked as executables.
 import { realpathSync } from 'node:fs'
+import { realpath } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
@@ -49,6 +50,12 @@ export function resolveMiodInstallRoot(scriptPath = process.argv[1]): string {
   } catch {
     // Missing scripts still establish a directory; sibling lookups diagnose missing resources.
   }
+  return dirname(script)
+}
+
+export async function resolveMiodInstallRootAsync(scriptPath = process.argv[1]): Promise<string> {
+  const absolute = resolveMiodEntryScript(scriptPath)
+  const script = await realpath(absolute).catch(() => absolute)
   return dirname(script)
 }
 

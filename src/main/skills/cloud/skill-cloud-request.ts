@@ -11,6 +11,8 @@ export async function skillCloudRequest<T>(input: {
   signal?: AbortSignal
   idempotencyKey?: string
   fetcher?: typeof fetch
+  /** Runs once the network is ready, just before the request leaves; throwing stops it. */
+  beforeSend?: () => void
   timeoutMs?: number
 }): Promise<T> {
   const apiUrl = resolveArtifactCloudApiUrl(input.apiUrl)
@@ -24,6 +26,7 @@ export async function skillCloudRequest<T>(input: {
     timeoutMessage: 'skill-cloud-request-timeout'
   })
   try {
+    input.beforeSend?.()
     const response = await (input.fetcher ?? fetch)(url, {
       method: input.method ?? 'GET',
       headers: {

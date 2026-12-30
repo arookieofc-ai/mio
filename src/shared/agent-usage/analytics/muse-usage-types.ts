@@ -4,7 +4,8 @@ import type {
   AgentUsageSessionRow,
   AgentUsageSnapshot,
   AgentUsageSummary,
-  AgentUsageTokenTotals
+  AgentUsageTokenTotals,
+  UsageDailyMetrics
 } from './usage-analytics-types'
 
 export type MuseUsageScope = 'mio' | 'all'
@@ -15,7 +16,7 @@ export type MuseUsageScanState = AgentUsageScanState<'hasAnyMuseData'>
 
 export type MuseUsageSummary = AgentUsageSummary<'hasAnyMuseData'>
 
-export type MuseUsageDailyPoint = AgentUsageTokenTotals & { day: string }
+export type MuseUsageDailyPoint = AgentUsageTokenTotals & UsageDailyMetrics
 
 export type MuseUsageBreakdownRow = AgentUsageBreakdownRow
 

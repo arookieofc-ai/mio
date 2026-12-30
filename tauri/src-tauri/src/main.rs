@@ -1331,6 +1331,7 @@ fn main() {
             browser_webview::mio_browser_focus,
             browser_webview::mio_browser_guest_edit,
             browser_webview::mio_browser_set_zoom,
+            browser_webview::mio_browser_reset_pinch,
             browser_webview::mio_browser_set_handled_shortcuts,
             browser_webview::mio_browser_agent_input_begin,
             browser_webview::mio_browser_agent_input_end,
@@ -1488,6 +1489,10 @@ fn main() {
             app.manage(browser_upload_staging::BrowserUploadStagingState::default());
             app.manage(system_tray::SystemTrayState::default());
             app.manage(crash_reports::CrashReportState::default());
+            crash_reports::install_native_panic_hook(
+                app.handle(),
+                crash_reports::feedback_metadata(app.handle()),
+            );
             app.manage(diagnostics::DiagnosticsState::default());
             app.manage(local_log_tail::LocalLogTailState::default());
             // Browser identity is still registered: webview.rs needs the

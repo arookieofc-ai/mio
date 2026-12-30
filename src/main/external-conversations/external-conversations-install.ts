@@ -1,14 +1,17 @@
+import { wakeReplyDrainers, type ReplyDrainers } from './connector-replies-filled'
+import { localLeaveLineJournalDeps } from './local-connector-replies'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import {
   installLeaveLines,
+  leaveLineReplyId,
   leaveLines,
   type LeaveLinesCloud
 } from './external-conversation-leave-lines'
 import type { AgentTransitionDetector } from '../agent-hooks/observations/agent-transition-detector'
 import type { RuntimeWorktreeLifecycleEvent } from '../runtime/workspaces/lifecycle/worktree-lifecycle-event'
-import { isRefOf } from '../../shared/connector-place-names'
 import type { ConnectorRefResolver } from '../connector-cloud/connector-ref-resolution'
 import type { Bot } from '../../shared/bot-types'
+import { createRuntimePlaceNamer, type LarkPlaceNameResolver } from './external-conversation-place'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { SlackMirror } from './slack-mirror'
 import { startThreadStatus } from './thread-status/thread-status-start'
@@ -44,7 +47,7 @@ export function installExternalConversations(
         flushPendingOrThrowAsync?: RuntimeStore['flushPendingOrThrowAsync']
       })
     | null,
-  runtime: {
+  runtime: Omit<ReplyDrainers, 'getConnectorCloud'> & {
     getOrchestrationDb: () => DeliveryReceiptDb & OrchestrationDb
     listAutomationRuns: BotConversationActsForSources['listAutomationRuns']
     showAutomation: BotConversationActsForSources['showAutomation']
@@ -52,6 +55,7 @@ export function installExternalConversations(
     agentTransitions: Pick<AgentTransitionDetector, 'latestRow' | 'subscribe'>
     onConversationLinked?: () => void
     ensureStructuredAgentSessionHost?: () => Promise<unknown>
+    larkHost?: { placeNames?: { resolve: LarkPlaceNameResolver } } | null
     /** Settles once this start continued what the last run cut, naming what it did not. */
     structuredAgentSessionLaunchContinuation?: {
       continued: Promise<{ cutByLastRun: ReadonlySet<string> }>
@@ -104,15 +108,12 @@ export function installExternalConversations(
       ...(store.flushPendingOrThrowAsync
         ? { flush: () => store.flushPendingOrThrowAsync!({ drainToStableGeneration: false }) }
         : {}),
-      answerPending: (link, turnId) =>
-        // At startup the chat host may not be in yet: read the outbox only once it is. A read that
-        // fails rejects, so the line tries again rather than going before an answer.
-        Promise.resolve(runtime.ensureStructuredAgentSessionHost?.()).then(
-          async () =>
-            (await getStructuredAgentSessionHost()
-              ?.deps.store.connectorReplies()
-              ?.unsentAnswer(link.sessionId, link, turnId)) === true
-        )
+      ...localLeaveLineJournalDeps(
+        () => Promise.resolve(runtime.ensureStructuredAgentSessionHost?.()),
+        () => getStructuredAgentSessionHost()?.deps.store.connectorReplies() ?? null,
+        () => wakeReplyDrainers(runtime),
+        leaveLineReplyId
+      )
     }
     const lines = installLeaveLines(leaveLines(lineDeps))
     startThreadStatus({ ...lineDeps, store }, () => seam)
@@ -167,12 +168,7 @@ export function installExternalConversations(
           return await attachments.storeFile(name, bytes)
         }
       }),
-      // An older cloud without refs names no channel; the row then shows Slack's name.
-      nameChannel: async (botId, channelId) => {
-        const resolve = runtime.getConnectorCloud?.()?.refResolver()
-        const label = resolve ? (await resolve(botId, 'slack', 'place', channelId)).label : null
-        return label && !isRefOf('slack', label) ? label : null
-      },
+      namePlace: createRuntimePlaceNamer(runtime),
       // Keyed by the chat's /clear root, as it was recorded.
       actsForOf: (sessionId) => {
         const recorded = readBotConversationActsFor(

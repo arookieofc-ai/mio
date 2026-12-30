@@ -214,6 +214,7 @@ export class MobileRelayHostCatalog {
           stoppedOnDesktop,
           unavailableOnDesktop,
           installationId,
+          runtimeId,
           rowChanges,
           wsl
         }) => ({
@@ -224,6 +225,7 @@ export class MobileRelayHostCatalog {
           ...(stoppedOnDesktop ? { stoppedOnDesktop } : {}),
           ...(unavailableOnDesktop ? { unavailableOnDesktop } : {}),
           ...(installationId ? { installationId } : {}),
+          ...(runtimeId ? { runtimeId } : {}),
           ...(rowChanges ? { rowChanges } : {}),
           ...(wsl ? { wsl } : {})
         })

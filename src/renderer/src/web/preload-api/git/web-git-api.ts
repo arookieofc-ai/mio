@@ -1,4 +1,9 @@
-import type { DiscardStagedReceipt } from '../../../../../shared/source-control/listing/source-control-discard-all-sequence'
+import type { GitDiffResult } from '../../../../../shared/git/diff/git-diff-compare-types'
+import { fromRemoteGitDiffReply } from '../../../../../shared/git/diff/git-diff-symlink-reply'
+import type {
+  BulkDiscardReply,
+  DiscardStagedReceipt
+} from '../../../../../shared/source-control/listing/source-control-discard-all-sequence'
 import { createGitCommitActionsApi } from './web-git-commit-actions-api'
 import { callGitWriteRpc } from './web-git-write-rpc'
 import { createGitHistoryApi } from './web-git-history-api'
@@ -60,7 +65,8 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
       bypassEffectiveUpstreamNegativeCache,
       reuseLineStats,
       branchLineTotalMergeBase,
-      requestToken
+      requestToken,
+      wakeWslDistro
     }) => {
       const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
       const params = {
@@ -69,7 +75,8 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
         includeLineStats,
         bypassEffectiveUpstreamNegativeCache,
         reuseLineStats,
-        ...(branchLineTotalMergeBase ? { branchLineTotalMergeBase } : {})
+        ...(branchLineTotalMergeBase ? { branchLineTotalMergeBase } : {}),
+        ...(wakeWslDistro ? { wakeWslDistro: true } : {})
       }
       // Why: no token = nothing to cancel (pooled); a token routes via the subscription bridge so cancelStatus can abort.
       if (!requestToken) {
@@ -126,15 +133,23 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
       })
     },
     ...createGitRebaseActionsApi(),
-    diff: async ({ worktreePath, filePath, staged, compareAgainstHead, oldPath }) => {
+    diff: async ({
+      worktreePath,
+      filePath,
+      staged,
+      compareAgainstHead,
+      oldPath,
+      wakeWslDistro
+    }) => {
       const file = await resolveRuntimeFilePath(filePath, worktreePath)
-      return callRuntimeResult('git.diff', {
+      return callRuntimeResult<GitDiffResult>('git.diff', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id),
         filePath: file.relativePath,
         staged,
         compareAgainstHead,
-        ...(oldPath ? { oldPath } : {})
-      })
+        ...(oldPath ? { oldPath } : {}),
+        ...(wakeWslDistro ? { wakeWslDistro: true } : {})
+      }).then(fromRemoteGitDiffReply)
     },
     branchCompare: async ({ worktreePath, baseRef, admissionTier }) => {
       const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
@@ -178,23 +193,32 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
       callGitWriteRpc('git.pull', worktreePath, { pushTarget }),
     fastForward: ({ worktreePath, pushTarget }) =>
       callGitWriteRpc('git.fastForward', worktreePath, { pushTarget }),
-    branchDiff: async ({ worktreePath, filePath, compare, oldPath }) => {
+    branchDiff: async ({ worktreePath, filePath, compare, oldPath, wakeWslDistro }) => {
       const file = await resolveRuntimeFilePath(filePath, worktreePath)
       return callRuntimeResult('git.branchDiff', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id),
         filePath: file.relativePath,
         compare,
-        oldPath
+        oldPath,
+        ...(wakeWslDistro ? { wakeWslDistro: true } : {})
       })
     },
-    commitDiff: async ({ worktreePath, filePath, commitOid, parentOid, oldPath }) => {
+    commitDiff: async ({
+      worktreePath,
+      filePath,
+      commitOid,
+      parentOid,
+      oldPath,
+      wakeWslDistro
+    }) => {
       const file = await resolveRuntimeFilePath(filePath, worktreePath)
       return callRuntimeResult('git.commitDiff', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id),
         filePath: file.relativePath,
         commitOid,
         parentOid,
-        oldPath
+        oldPath,
+        ...(wakeWslDistro ? { wakeWslDistro: true } : {})
       })
     },
     commit: ({ worktreePath, message }) => callGitWriteRpc('git.commit', worktreePath, { message }),
@@ -232,10 +256,11 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
           stagedPaths
         })
       }
-      for (const filePath of filePaths) {
-        await mutateGitPath('git.discard', worktreePath, filePath)
-      }
-      return undefined
+      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
+      return callRuntimeResult<BulkDiscardReply>('git.bulkDiscard', {
+        worktree: toRuntimeWorktreeSelector(worktree.id),
+        filePaths
+      })
     },
     remoteFileUrl: async ({ worktreePath, relativePath, line, endLine }) => {
       const worktree = await resolveRuntimeWorktreeByPath(worktreePath)

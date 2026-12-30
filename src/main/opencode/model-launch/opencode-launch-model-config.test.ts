@@ -21,7 +21,7 @@ describe('resolveOpenCodeLaunchModelConfig', () => {
         model: 'openai/gpt-6.3-astra',
         effort: 'default'
       })
-    ).toBe('{"model":"openai/gpt-6.3-astra"}')
+    ).toBe('{"model":"openai/gpt-6.3-astra","agents":{"build":{"model":"openai/gpt-6.3-astra"}}}')
 
     // Non-default effort without primaryAgent would be stripped on fresh 2.x sessions.
     expect(
@@ -49,5 +49,33 @@ describe('resolveOpenCodeLaunchModelConfig', () => {
         effort: 'default'
       })
     ).toBeNull()
+  })
+
+  it('keeps legacy build permissions when the primary agent is unknown', () => {
+    const config = resolveOpenCodeLaunchModelConfig({
+      configContent: JSON.stringify({
+        agent: { build: { permission: { edit: 'deny' } } },
+        agents: { build: { model: 'other/model', permissions: ['keep'] } }
+      }),
+      model: 'openai/gpt-6.3-astra'
+    })
+    expect(JSON.parse(config ?? 'null')).toEqual({
+      model: 'openai/gpt-6.3-astra',
+      agent: { build: { permission: { edit: 'deny' } } },
+      agents: { build: { model: 'other/model', permissions: ['keep'] } }
+    })
+  })
+
+  it('applies the chosen model to native build while preserving its permissions', () => {
+    const config = resolveOpenCodeLaunchModelConfig({
+      configContent: JSON.stringify({
+        agents: { build: { model: 'other/model', permissions: ['keep'] } }
+      }),
+      model: 'openai/gpt-6.3-astra'
+    })
+    expect(JSON.parse(config ?? 'null')).toEqual({
+      model: 'openai/gpt-6.3-astra',
+      agents: { build: { model: 'openai/gpt-6.3-astra', permissions: ['keep'] } }
+    })
   })
 })

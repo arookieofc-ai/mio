@@ -22,6 +22,7 @@ import {
   isTauriLocalRuntimeEnvironmentId
 } from '../../tauri-runtime-startup'
 import { webSshEventFanout } from '../host-capabilities/web-ssh-events'
+import { createTauriWslHostsApi } from '../wsl/tauri-wsl-hosts-api'
 import {
   createWebRuntimeSubscriptionApiControl,
   type WebRuntimeSubscriptionRegistration
@@ -67,7 +68,10 @@ export function createTauriRuntimeEnvironmentsApi(
   localTransport: LocalRuntimeEnvironmentDelegation,
   pendingSubscriptions: Map<string, WebRuntimeSubscriptionRegistration>
 ): PreloadApi['runtimeEnvironments'] {
+  const wslHosts = createTauriWslHostsApi()
   return {
+    // Absent where no local Windows miod exists; consumers check for it.
+    ...(wslHosts ? { wslHosts } : {}),
     onStatusChanged: (callback) =>
       webSshEventFanout.onRuntimeEnvironmentStatusChanged((snapshot) => {
         if (!isTauriLocalRuntimeEnvironmentId(snapshot.environmentId)) {
@@ -93,11 +97,21 @@ export function createTauriRuntimeEnvironmentsApi(
         'runtimeEnvironments.addFromPairingCode',
         { name, pairingCode }
       ),
-    verifyAndAddFromPairingCode: async ({ name, pairingCode, allowLoopback }) =>
+    verifyAndAddFromPairingCode: async ({ name, pairingCode, allowLoopback, allowReversePeer }) =>
       callRuntimeResult<VerifyAndAddRuntimeEnvironmentResult>(
         'runtimeEnvironments.verifyAndAddFromPairingCode',
-        { name, pairingCode, ...(allowLoopback !== undefined ? { allowLoopback } : {}) },
+        {
+          name,
+          pairingCode,
+          ...(allowLoopback !== undefined ? { allowLoopback } : {}),
+          ...(allowReversePeer !== undefined ? { allowReversePeer } : {})
+        },
         REMOTE_PAIRING_TIMEOUT_MS
+      ),
+    setReverseAccess: async ({ selector, allowReversePeer }) =>
+      callRuntimeResult<{ environment: PublicKnownRuntimeEnvironment }>(
+        'runtimeEnvironments.setReverseAccess',
+        { selector, allowReversePeer }
       ),
     repairFromPairingCode: async ({ selector, pairingCode }) => {
       if (isLocalTauriRuntimeSelector(selector)) {
@@ -223,7 +237,8 @@ export function createTauriRuntimeEnvironmentsApi(
               ? { expectedEnvironmentRuntimeId: args.expectedEnvironmentRuntimeId }
               : {}),
             ...(args.background !== undefined ? { background: args.background } : {}),
-            ...(args.wake !== undefined ? { wake: args.wake } : {})
+            ...(args.wake !== undefined ? { wake: args.wake } : {}),
+            ...(args.personAsked ? { personAsked: true } : {})
           },
           {
             onResponse: (envelope) => {

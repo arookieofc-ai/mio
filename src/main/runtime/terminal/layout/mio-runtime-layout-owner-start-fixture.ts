@@ -9,6 +9,9 @@ import {
   withDurableRuntimeStore,
   withRuntimePaneAdmission
 } from '../../construction/test-context/runtime-durable-store-fixture'
+import type { PersistPtyBindingArgs } from '../../../persistence/loading-store/terminal-bindings/pty-binding-persistence'
+import { ptyBindingIsRefused } from '../../../persistence/loading-store/terminal-bindings/pty-binding-refusals'
+import { applyPtyBinding } from '../../../persistence/loading-store/terminal-bindings/pty-binding-session-update'
 import { MioRuntimeService } from '../../mio-runtime'
 import { committingSpawn } from './bind-first-pane.test-fixture'
 import type { RuntimeNotifier } from '../../client/events/runtime-notifier-contract'
@@ -51,7 +54,28 @@ export function setupLayoutOwnerRuntime() {
         return change.value
       },
       getSettings: () => ({}),
-      persistPtyBinding: () => true,
+      // The Store's binding commit, minus the durable flush: refuse what it would, apply the rest.
+      persistPtyBinding: async (
+        input: PersistPtyBindingArgs | (() => PersistPtyBindingArgs | null),
+        hostId?: string | null
+      ) => {
+        const args = typeof input === 'function' ? input() : input
+        if (!args) {
+          return false
+        }
+        const resolved = resolveHostId(hostId)
+        const bindingWorktreeId = args.expectedSourceBinding?.worktreeId ?? args.worktreeId
+        const paneKey = `${args.tabId}:${args.leafId}`
+        if (
+          ptyBindingIsRefused(args, session, bindingWorktreeId, paneKey, [
+            { hostId: resolved, session }
+          ])
+        ) {
+          return false
+        }
+        session = applyPtyBinding(args, session, bindingWorktreeId, paneKey).session
+        return true
+      },
       flushOrThrow: () => undefined
     })
   )

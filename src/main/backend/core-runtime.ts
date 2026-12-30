@@ -6,6 +6,7 @@ import { BackendCoreProfileShutdown } from './core-profile-shutdown'
 
 export type BackendCoreHost = {
   userDataPath: string
+  localDesktop: boolean
   supervised: boolean
   options: MiodOptions
   prepareCliLauncher(): Promise<void>

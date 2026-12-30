@@ -15,6 +15,7 @@ import type { HostTerminalStop } from '@/store/terminals/terminal-actions'
 import type { WorkspaceSleepNotice } from '../../../../../../shared/workspace/lifecycle/workspace-sleep'
 
 type FollowedSleep = {
+  projectMovePauseId?: string
   settle: (stop: HostTerminalStop) => void
   stopWatchingReopen: () => void
   teardown: Promise<Error | null>
@@ -23,6 +24,20 @@ type FollowedSleep = {
 }
 
 const followed = new Map<string, FollowedSleep>()
+
+/** A lost move stream can no longer deliver the end of the sleep it started. */
+export function interruptProjectMoveSleep(worktreeId: string, requestId: string): void {
+  if (followed.get(worktreeId)?.projectMovePauseId === requestId) {
+    void followWorkspaceSleep({
+      phase: 'ended',
+      worktreeId,
+      projectMovePauseId: requestId,
+      slept: false,
+      stoppedPtyIds: null,
+      records: null
+    })
+  }
+}
 
 /** Tells main once if the user opens the workspace before its sleep ends: its VM then keeps running. */
 function watchReopenDuringSleep(worktreeId: string): () => void {
@@ -80,6 +95,7 @@ export function followWorkspaceSleep(
       }
     )
     followed.set(worktreeId, {
+      projectMovePauseId: notice.projectMovePauseId,
       settle,
       teardown,
       selectionBeforeSleep,

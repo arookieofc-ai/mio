@@ -5,6 +5,7 @@ import { resolveFolderWorkspaceHost } from '../../../../shared/folder-workspaces
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import type { Repo } from '../../../../shared/repository/repo-types'
+import type { WslMovePathConflict } from '../../../../shared/wsl-move/wsl-move-host-path-conflicts'
 import {
   isDrvfsLinuxPath,
   resolveWslRepoWorktreeBasePath
@@ -28,6 +29,7 @@ export type WslMoveScopeRefusal =
   | 'git-unreadable'
   /** Windows didn't say where its drive letter points just now. */
   | 'mapped-drive-unverifiable'
+  | WslMovePathConflict
 
 /** What the move learned about mapped drives before scoping. */
 export type WslMoveScopeDrives = {

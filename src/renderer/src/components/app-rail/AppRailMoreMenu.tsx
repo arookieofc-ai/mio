@@ -1,16 +1,13 @@
-import React, { Suspense, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { useLatestLayoutRefEffectAlways } from '@/hooks/useLatestRef'
-import { Ellipsis } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu } from '@/components/ui/dropdown-menu'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
-import { APP_RAIL_ICON_SIZE, APP_RAIL_ICON_STROKE_WIDTH, AppRailButton } from './AppRailButton'
+import { AppRailMenuButton } from './AppRailMenuButton'
 import { appRailSlotCapacity } from './app-rail-overflow'
 import type { AppRailCustomizeRow } from './app-rail-menu-focus'
 import type { AppRailMoreDestination } from './AppRailMoreMenuContent'
-import { AppRailPopupSide } from './app-rail-popup-side'
 
 const LazyAppRailMoreMenuContent = lazyWithRetry(
   () =>
@@ -27,14 +24,15 @@ const LazyAppRailMoreMenuContent = lazyWithRetry(
 export function AppRailMoreMenu({
   tabStop,
   destinations,
+  draggable = false,
   customizeRows
 }: {
   tabStop: boolean
+  draggable?: boolean
   /** Folded destinations, in rail order: plain rows that open their page. */
   destinations: readonly AppRailMoreDestination[]
   customizeRows: readonly AppRailCustomizeRow[]
 }): React.JSX.Element {
-  const popupSide = React.useContext(AppRailPopupSide)
   const t = useTranslate()
   const label = t('appRail.more', 'More')
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -43,29 +41,17 @@ export function AppRailMoreMenu({
   const current = destinations.find((destination) => destination.current)?.label
   return (
     <DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <AppRailButton
-              ref={triggerRef}
-              itemId="more"
-              label={current ? `${label}, ${current}` : label}
-              active={current !== undefined}
-              tabStop={tabStop}
-              icon={
-                <Ellipsis
-                  size={APP_RAIL_ICON_SIZE}
-                  strokeWidth={APP_RAIL_ICON_STROKE_WIDTH}
-                  aria-hidden
-                />
-              }
-            />
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent side={popupSide} sideOffset={6}>
-          {current ? `${label} · ${current}` : label}
-        </TooltipContent>
-      </Tooltip>
+      <AppRailMenuButton
+        ref={triggerRef}
+        itemId="more"
+        label={current ? `${label}, ${current}` : label}
+        tooltip={current ? `${label} · ${current}` : label}
+        active={current !== undefined}
+        tabStop={tabStop}
+        draggable={draggable}
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+      />
       {hasOpenedMenu ? (
         <Suspense fallback={null}>
           <LazyAppRailMoreMenuContent
@@ -85,8 +71,7 @@ export function AppRailMoreMenu({
  */
 export function useAppRailSlotCapacity(
   toolbar: HTMLElement | null,
-  onWillChange?: () => void,
-  toolsDock?: HTMLElement | null
+  onWillChange?: () => void
 ): number {
   const [capacity, setCapacity] = useState(Number.POSITIVE_INFINITY)
   const lastRef = useRef(Number.POSITIVE_INFINITY)
@@ -105,11 +90,8 @@ export function useAppRailSlotCapacity(
       const style = getComputedStyle(toolbar)
       const padding =
         (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0)
-      // Reserve height for bottom-panel tools portaled into toolsDock so they never squeeze Account.
-      const dockedHeight = toolsDock && toolsDock.childElementCount > 0 ? toolsDock.scrollHeight : 0
-      const next = appRailSlotCapacity(
-        toolbar.getBoundingClientRect().height - padding - dockedHeight
-      )
+      const size = Number.parseFloat(style.getPropertyValue('--workbench-button'))
+      const next = appRailSlotCapacity(toolbar.getBoundingClientRect().height - padding, size)
       if (next === lastRef.current) {
         return
       }
@@ -123,17 +105,10 @@ export function useAppRailSlotCapacity(
     measure()
     const resizeObserver = new ResizeObserver(measure)
     resizeObserver.observe(toolbar)
-    let mutationObserver: MutationObserver | null = null
-    if (toolsDock) {
-      resizeObserver.observe(toolsDock)
-      mutationObserver = new MutationObserver(measure)
-      mutationObserver.observe(toolsDock, { childList: true, subtree: true })
-    }
     return () => {
       retired = true
       resizeObserver.disconnect()
-      mutationObserver?.disconnect()
     }
-  }, [toolbar, toolsDock])
+  }, [toolbar])
   return capacity
 }

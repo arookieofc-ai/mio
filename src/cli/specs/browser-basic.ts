@@ -199,13 +199,13 @@ export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget(
     path: ['tab', 'show'],
     summary: 'Show one browser tab by page id',
     usage: 'mio tab show --page <id> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'page', 'worktree']
+    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
   },
   {
     path: ['tab', 'annotations'],
     summary: "Show the notes the user left on a browser tab and hasn't sent yet",
     usage: 'mio tab annotations [--page <id>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'page', 'worktree']
+    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
   },
   {
     path: ['tab', 'current'],
@@ -217,7 +217,7 @@ export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget(
     path: ['tab', 'switch'],
     summary: 'Switch the active browser tab',
     usage: 'mio tab switch (--index <n> | --page <id>) [--worktree <selector>] [--focus] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'index', 'page', 'worktree', 'focus']
+    allowedFlags: [...GLOBAL_FLAGS, 'index', 'worktree', 'focus']
   },
   {
     path: ['tab', 'create'],
@@ -259,25 +259,25 @@ export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget(
     path: ['tab', 'profile', 'set'],
     summary: 'Switch a browser tab to a different browser profile',
     usage: 'mio tab profile set (--page <id> | --worktree <selector>) --profile <id> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'profile', 'page', 'worktree']
+    allowedFlags: [...GLOBAL_FLAGS, 'profile', 'worktree']
   },
   {
     path: ['tab', 'profile', 'show'],
     summary: 'Show the browser profile bound to a tab',
     usage: 'mio tab profile show --page <id> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'page', 'worktree']
+    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
   },
   {
     path: ['tab', 'profile', 'use-default'],
     summary: 'Switch a browser tab back to the default browser profile',
     usage: 'mio tab profile use-default --page <id> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'page', 'worktree']
+    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
   },
   {
     path: ['tab', 'profile', 'clone'],
     summary: 'Clone a browser tab into a different browser profile',
     usage: 'mio tab profile clone --profile <id> [--page <id>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'profile', 'page', 'worktree']
+    allowedFlags: [...GLOBAL_FLAGS, 'profile', 'worktree']
   },
   {
     path: ['tab', 'close'],

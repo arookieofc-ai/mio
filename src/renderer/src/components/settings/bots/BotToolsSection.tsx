@@ -31,11 +31,11 @@ function OwnToolRow(props: {
   bot: Bot
   tool: BotOwnTool
   problem: BotToolProblem | undefined
+  onEdit: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const { bot, tool, problem } = props
   const [busy, setBusy] = useState(false)
-  const [editing, setEditing] = useState(false)
   const signIn = useBotToolSignInAction(bot, tool, problem)
   const run = (action: () => Promise<void>) => {
     setBusy(true)
@@ -89,10 +89,9 @@ function OwnToolRow(props: {
             {t('settings.bots.tools.details.checkAgain', 'Check again')}
           </Button>
         ) : null}
-        <Button variant="ghost" size="xs" disabled={busy} onClick={() => setEditing(true)}>
+        <Button variant="ghost" size="xs" disabled={busy} onClick={props.onEdit}>
           {t('settings.bots.edit', 'Edit')}
         </Button>
-        <AddBotToolDialog bot={bot} name={tool.name} open={editing} onOpenChange={setEditing} />
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -223,7 +222,8 @@ export function BotToolsSection({ bot }: { bot: Bot }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const { view } = useBotTools(bot)
-  const [adding, setAdding] = useState(false)
+  // Held here, not in the tool's row: a rename or removal elsewhere drops the row mid-edit.
+  const [editor, setEditor] = useState<{ name?: string; open: boolean }>({ open: false })
   const tools = view.status === 'ready' ? view.tools : null
   return (
     <section className="space-y-3">
@@ -250,6 +250,7 @@ export function BotToolsSection({ bot }: { bot: Bot }): React.JSX.Element {
                   key={tool.name}
                   bot={bot}
                   tool={tool}
+                  onEdit={() => setEditor({ name: tool.name, open: true })}
                   problem={view.status === 'ready' ? view.problems[tool.name] : undefined}
                 />
               ))
@@ -260,9 +261,14 @@ export function BotToolsSection({ bot }: { bot: Bot }): React.JSX.Element {
         {view.status === 'error' ? (
           <p className="px-4 py-3 text-xs text-muted-foreground">{view.message}</p>
         ) : null}
-        <AddToolRow onOpen={() => setAdding(true)} />
+        <AddToolRow onOpen={() => setEditor({ open: true })} />
       </div>
-      <AddBotToolDialog bot={bot} open={adding} onOpenChange={setAdding} />
+      <AddBotToolDialog
+        bot={bot}
+        name={editor.name}
+        open={editor.open}
+        onOpenChange={(open) => setEditor((current) => ({ ...current, open }))}
+      />
     </section>
   )
 }

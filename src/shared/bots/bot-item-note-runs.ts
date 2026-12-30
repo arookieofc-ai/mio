@@ -3,6 +3,8 @@
 // the owner's quick changes to one item, with nothing shown between them, fold into the first, and the
 // bot's notes in one turn, with only tool work between them, fold into the first (its row stays put
 // while a live turn adds to it, and shows the latest note's time).
+import type { AgentJournalItemBody } from '../agent-session/journal/agent-session-journal-types'
+import { orchestrationMailNotice } from '../agent-session/journal/agent-session-message-source'
 import type { NativeChatMessage } from '../native-chat/native-chat-types'
 import { isNativeChatMioCard } from '../native-chat/native-chat-mio-card'
 import { nativeChatRowRendersContent } from '../native-chat/transcript/row-content/native-chat-row-content'
@@ -159,6 +161,16 @@ function linkedItems(note: BotItemNoteView, ref: string): BotItemNoteItem[] {
     }
   }
   return [...items.values()]
+}
+
+/** The item events (`e41`) a chat message brought as item mail. */
+export function botItemMailEvents(body: AgentJournalItemBody | undefined): string[] {
+  const notice = body?.kind === 'message' ? orchestrationMailNotice(body.from) : null
+  return (notice?.messages ?? []).flatMap(({ messageId }) =>
+    messageId?.startsWith(BOT_ITEM_MAIL_ID_PREFIX)
+      ? [messageId.slice(BOT_ITEM_MAIL_ID_PREFIX.length)]
+      : []
+  )
 }
 
 function foldOwnerMoves(messages: readonly NativeChatMessage[], out: NativeChatMessage[]): void {

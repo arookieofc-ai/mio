@@ -273,8 +273,7 @@ export function NativeChatMessageList({
     readerAtEnd,
     scrollToBottom
   })
-  const { beginNavigation, jumpToLatest } = navigation
-  const railRef = useRef<HTMLDivElement | null>(null)
+  const { beginNavigation } = navigation
   const onReaderScroll = useCallback(() => {
     beginNavigation()
     recordReaderScroll()
@@ -335,7 +334,7 @@ export function NativeChatMessageList({
             toolRunScroll={toolRunScroll}
             forwardedGesture={readerInput.forwardedGesture}
             showJump={showJump}
-            onJump={jumpToLatest}
+            onJump={navigation.jumpToLatest}
             label={scope.regionLabel}
             memoryKey={transcriptKey}
             overlays={
@@ -343,10 +342,7 @@ export function NativeChatMessageList({
                 <NativeChatMessageRail
                   key={session.transcriptIdentity ?? session.sessionId}
                   rail={rail}
-                  railRef={railRef}
-                  scrollRef={scrollRef}
                   onSelect={navigation.selectRailItem}
-                  onReaderScroll={readerInput.railWheel}
                   pendingId={navigation.pendingRailId}
                   listEnabled={isVisible}
                 />

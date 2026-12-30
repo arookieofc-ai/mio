@@ -28,6 +28,8 @@ export function createUiSettingsActions(set: UISliceSet, get: UISliceGet): Parti
       set({ settingsNavigationTarget: target })
     },
     clearSettingsTarget: () => set({ settingsNavigationTarget: null }),
+    lastSettingsSectionId: 'general',
+    setLastSettingsSectionId: (sectionId) => set({ lastSettingsSectionId: sectionId }),
     settingsProjectHostSelection: {},
     settingsProjectSetupSelection: {},
     // Keep project host selection renderer-only; neither direct nor debounced persistence includes it.

@@ -117,7 +117,8 @@ export abstract class MioRuntimeWithAgentTransitions extends MioRuntimeWithAgent
     readScreen: (handle) => this.readTerminal(handle, { screen: true, limit: 15 }),
     takeOpenApproval: (paneKey, dispatchId) =>
       this.terminalWorkerApprovals.takeOpenApproval(paneKey, dispatchId),
-    markApprovalReported: (approvalId) => this.terminalWorkerApprovals.markReported(approvalId)
+    markApprovalReported: (approvalId) => this.terminalWorkerApprovals.markReported(approvalId),
+    mayContinueSwitch: (paneKey) => this.terminalLimitMayContinue?.(paneKey) ?? false
   })
 
   private readonly externalConversations = installExternalConversations(this.store, this)
@@ -187,6 +188,11 @@ export abstract class MioRuntimeWithAgentTransitions extends MioRuntimeWithAgent
         cloud?.cloudFeatures()?.has('triggers.ci_finished' satisfies ConnectorCloudFeature) ?? false
     })
   }
+
+  /** Installed by the usage-limit watcher: a pane's adoption retries a still-live limit. */
+  reconcileHydratedTerminalLimit?: (paneKey: string, worktreeId: string) => void
+  /** Installed by the usage-limit watcher: a limit a failed capture left may still switch this pane. */
+  terminalLimitMayContinue?: (paneKey: string) => boolean
 
   constructor(...args: ConstructorParameters<typeof MioRuntimeWithAgentAwake>) {
     super(...args)

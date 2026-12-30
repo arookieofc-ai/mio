@@ -3,6 +3,7 @@ import { View, Text } from 'react-native'
 import { Globe } from 'lucide-react-native'
 import Svg, { Path } from 'react-native-svg'
 import { MioLogo } from '../components/icons/MioLogo'
+import { GITHUB_PROJECT_URL, GITHUB_RELEASES_URL } from '../app-update/release-links'
 import { LIST_LEADING_INSET, ListRow } from '../components/list/ListGroup'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { PRODUCT_NAME } from '../../../src/shared/app-lifecycle/identity/product-name'
@@ -56,13 +57,13 @@ export default function AboutScreen({
           key="website"
           title={t('settings.aboutScreen.website', 'Mio releases')}
           leading={<Globe size={18} color={colors.textSecondary} />}
-          onPress={() => openLink('https://github.com/arookieofc/mio/releases')}
+          onPress={() => openLink(GITHUB_RELEASES_URL)}
         />
         <ListRow
           key="source"
           title={t('settings.aboutScreen.sourceCode', 'Mio source code')}
           leading={<GithubIcon size={18} />}
-          onPress={() => openLink('https://github.com/arookieofc/mio')}
+          onPress={() => openLink(GITHUB_PROJECT_URL)}
         />
       </SettingsSection>
 

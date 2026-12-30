@@ -1,3 +1,5 @@
+import type { ParseError } from 'jsonc-parser'
+import { hooksJsonErrorStatus } from '../agent-hooks/installation/configuration/hooks-json-read'
 import type { SFTPWrapper } from 'ssh2'
 import type { AgentHookInstallStatus } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
 import { getManagedHooksStatus } from '../agent-hooks/installation/configuration/managed-hooks-status'
@@ -40,6 +42,15 @@ function getManagedScript(target: 'local' | 'posix' = 'local'): string {
   })
 }
 
+function configError(configPath: string, errors: ParseError[]): AgentHookInstallStatus {
+  return hooksJsonErrorStatus(
+    'devin',
+    configPath,
+    'Could not parse Devin config.json',
+    errors.length > 0
+  )
+}
+
 export class DevinHookService {
   async refreshManagedScripts(): Promise<void> {
     await refreshManagedScriptIfPresent(getDevinManagedScriptPath(), getManagedScript())
@@ -48,15 +59,10 @@ export class DevinHookService {
   async getStatus(): Promise<AgentHookInstallStatus> {
     const configPath = getDevinConfigPath()
     const scriptPath = getDevinManagedScriptPath()
-    const config = await readDevinHooksConfig(configPath)
+    const errors: ParseError[] = []
+    const config = await readDevinHooksConfig(configPath, errors)
     if (!config) {
-      return {
-        agent: 'devin',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse Devin config.json'
-      }
+      return configError(configPath, errors)
     }
 
     const status = getManagedHooksStatus(
@@ -75,15 +81,10 @@ export class DevinHookService {
   async install(): Promise<AgentHookInstallStatus> {
     const configPath = getDevinConfigPath()
     const scriptPath = getDevinManagedScriptPath()
-    const source = await readDevinHooksSource(configPath)
+    const errors: ParseError[] = []
+    const source = await readDevinHooksSource(configPath, errors)
     if (!source) {
-      return {
-        agent: 'devin',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse Devin config.json'
-      }
+      return configError(configPath, errors)
     }
 
     const command = getDevinManagedCommand(scriptPath)
@@ -147,15 +148,10 @@ export class DevinHookService {
 
   async remove(): Promise<AgentHookInstallStatus> {
     const configPath = getDevinConfigPath()
-    const source = await readDevinHooksSource(configPath)
+    const errors: ParseError[] = []
+    const source = await readDevinHooksSource(configPath, errors)
     if (!source) {
-      return {
-        agent: 'devin',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse Devin config.json'
-      }
+      return configError(configPath, errors)
     }
     const { config: nextConfig, changed } = removeDevinManagedHooks(
       source.config,

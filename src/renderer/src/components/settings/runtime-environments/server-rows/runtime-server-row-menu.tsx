@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   ArrowUpCircle,
   Info,
   RefreshCw,
@@ -23,6 +24,8 @@ type RuntimeServerRowMenuProps = {
   showMakeDefault: boolean
   /** null hides the item; otherwise whether the route is already linked. */
   sshAccessLinked: boolean | null
+  /** null hides the item; otherwise whether this computer allows reverse RPCs from this server. */
+  reverseAccessEnabled?: boolean | null
   detailsExpanded: boolean
   actionBusy: boolean
   isBusy: boolean
@@ -35,6 +38,7 @@ type RuntimeServerRowMenuProps = {
   onMakeDefault: () => void
   onCheckForUpdates?: (options: UpdateCheckOptions) => void
   onSshAccess: () => void
+  onToggleReverseAccess?: () => void
   onToggleDetails: () => void
   onRemove: () => void
 }
@@ -45,6 +49,7 @@ export function RuntimeServerRowMenuItems({
   showDisconnect,
   showMakeDefault,
   sshAccessLinked,
+  reverseAccessEnabled = null,
   detailsExpanded,
   actionBusy,
   isBusy,
@@ -56,6 +61,7 @@ export function RuntimeServerRowMenuItems({
   onMakeDefault,
   onCheckForUpdates,
   onSshAccess,
+  onToggleReverseAccess,
   onToggleDetails,
   onRemove
 }: RuntimeServerRowMenuProps): React.JSX.Element {
@@ -93,6 +99,17 @@ export function RuntimeServerRowMenuItems({
           {sshAccessLinked
             ? t('auto.components.settings.serverList.sshAccessLinked', 'SSH route…')
             : t('auto.components.settings.serverList.sshAccess', 'Connect through SSH…')}
+        </DropdownMenuItem>
+      ) : null}
+      {reverseAccessEnabled !== null && onToggleReverseAccess ? (
+        <DropdownMenuItem disabled={actionBusy} onSelect={onToggleReverseAccess}>
+          <ArrowLeftRight />
+          {reverseAccessEnabled
+            ? t(
+                'auto.components.settings.serverList.disableReverseAccess',
+                'Disable reverse access'
+              )
+            : t('auto.components.settings.serverList.enableReverseAccess', 'Allow reverse access')}
         </DropdownMenuItem>
       ) : null}
       {onCheckForUpdates ? (

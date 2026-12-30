@@ -1,6 +1,7 @@
 import {
   rateLimitShowsRoom,
-  rateLimitSpentUntil
+  rateLimitSpentUntil,
+  spentWindowResetSinceReading
 } from '../../../../shared/agent-usage/rate-limits/rate-limit-spent-windows'
 import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { NATIVE_CHAT_USAGE_LIMIT_MAX_OVERDUE_MS } from '../../../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
@@ -48,6 +49,7 @@ export function accountHoldVerdict({
 }): UsageLimitAccountVerdict {
   const account = scope?.account
   const reading = account?.read()
+  const awaitingResetReading = movedCut && !!reading && spentWindowResetSinceReading(reading, now)
   const fresh = (since: number) =>
     reading?.status === 'ok' &&
     reading.usageMetadata?.source !== 'live-session' &&
@@ -135,6 +137,7 @@ export function accountHoldVerdict({
   return {
     resetsAt,
     unknownReset: hold.unknownReset === true,
+    awaitingResetReading,
     awaitingReading:
       (account ? !fresh(resetsAt) : scope?.bootstrap !== undefined) &&
       now >= waitFrom &&

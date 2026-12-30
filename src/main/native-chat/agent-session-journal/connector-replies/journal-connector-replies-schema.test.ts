@@ -3,8 +3,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import Database from '../../../sqlite/sync-database'
-import { recordJournalConnectorReplies } from './journal-connector-replies'
-import { readJournalConnectorReplies } from './journal-connector-replies-read'
+import {
+  enqueueFilledJournalConnectorReply,
+  recordJournalConnectorReplies
+} from './journal-connector-replies'
+import {
+  discardJournalConnectorReplies,
+  readOwedJournalConnectorReplies,
+  readJournalConnectorReplies
+} from './journal-connector-replies-read'
 import { ensureJournalConnectorRepliesSchema } from './journal-connector-replies-schema'
 
 let dir = ''
@@ -38,4 +45,43 @@ it('reads a row an older build left as the older quiet rule, and records new row
   )
   db.close()
   expect(rules).toEqual({ old: null, new: 'trailing' })
+})
+
+it('keeps local replies bound to their original installation across retries and disconnects', () => {
+  dir = mkdtempSync(join(tmpdir(), 'mio-reply-schema-'))
+  const db = new Database(join(dir, 'journal.db'))
+  try {
+    ensureJournalConnectorRepliesSchema(db)
+    recordJournalConnectorReplies(db, { sessionId: 'chat-1', epoch: 'e' }, 'm1', false, {
+      kind: 'message',
+      role: 'user',
+      blocks: [{ type: 'text', text: 'hello' }],
+      connectorDelivery: {
+        account: 'lark:app',
+        conversation: { source: 'lark', externalId: 'lark:app:1' },
+        deliveryId: 'd1',
+        bindingId: 'first'
+      }
+    })
+    const row = {
+      account: 'telegram:20',
+      conversation: { source: 'telegram', externalId: 'telegram:20:1' },
+      deliveryId: 'd1',
+      bindingId: 'old',
+      prose: 'first reply',
+      sessionId: 'chat-2',
+      filledAt: 10
+    }
+    enqueueFilledJournalConnectorReply(db, row)
+    enqueueFilledJournalConnectorReply(db, { ...row, bindingId: 'new', prose: 'duplicate' })
+    expect(readOwedJournalConnectorReplies(db, 'telegram:20', null, 10)).toMatchObject([
+      { bindingId: 'old', fill: { prose: 'first reply' } }
+    ])
+    expect(discardJournalConnectorReplies(db, 'telegram:20')).toBe(1)
+    expect(readJournalConnectorReplies(db)).toMatchObject([
+      { account: 'lark:app', bindingId: 'first' }
+    ])
+  } finally {
+    db.close()
+  }
 })

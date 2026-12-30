@@ -1,4 +1,9 @@
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type {
+  AgentSessionAttachResult,
+  AgentSessionMutationResult
+} from '../../../../shared/agent-session/agent-session-wire'
+import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { AttachFlowInput } from './structured-agent-session-attach-flow'
 import '../providers/structured-agent-session-adapter'
 import {
@@ -120,5 +125,17 @@ export async function settleUnsupportedReservation(
     })
   } catch (error) {
     throw new AggregateError([error], 'agent session unsupported reservation settlement failed')
+  }
+}
+
+/** The host-cannot-start refusal attaches report for unsupported records and undeclared agents. */
+export function attachFlowUnsupported(): AgentSessionMutationResult<AgentSessionAttachResult> {
+  return {
+    ok: false,
+    refusal: refuse(
+      'structured_agent_session_unsupported',
+      { reason: 'hostUnsupported' },
+      'This execution host cannot create the requested structured agent session.'
+    )
   }
 }

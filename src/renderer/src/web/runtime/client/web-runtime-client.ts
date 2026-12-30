@@ -28,8 +28,6 @@ import {
   type WebRuntimeTransportSubscriptionHandle
 } from './web-runtime-subscription-contract'
 
-const SHARED_CONNECTION_SUBSCRIPTION_METHODS = new Set(['files.watch'])
-
 export class WebRuntimeClient {
   private readonly transport: WebRuntimeConnectionTransport
   private readonly fileWatchTeardownRetries = new Map<string, Set<() => Promise<void>>>()
@@ -119,20 +117,20 @@ export class WebRuntimeClient {
       : this.transport.call(method, params, options)
   }
 
-  subscribe(
+  async subscribe(
     method: string,
     params: unknown,
     callbacks: WebRuntimeSubscriptionCallbacks,
     options?: WebRuntimeSubscribeOptions
   ): Promise<WebRuntimeTransportSubscriptionHandle> {
-    try {
-      throwIfSignalAborted(options?.signal)
-      return SHARED_CONNECTION_SUBSCRIPTION_METHODS.has(method)
-        ? this.subscribeFileWatch(params, callbacks, options)
-        : this.subscribeDedicated(method, params, callbacks, options)
-    } catch (error) {
-      return Promise.reject(error)
+    throwIfSignalAborted(options?.signal)
+    // Move replies and UI saves must come from the same window as the subscription.
+    if (method === 'wslMove.subscribe') {
+      return this.subscribeOnCurrentConnection(method, params, callbacks, options)
     }
+    return method === 'files.watch'
+      ? this.subscribeFileWatch(params, callbacks, options)
+      : this.subscribeDedicated(method, params, callbacks, options)
   }
 
   private async subscribeFileWatch(

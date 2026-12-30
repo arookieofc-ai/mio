@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { uncRouteKey } from './wsl-paths'
+import { wslDistroWindowsPathAccess } from './windows-path-access'
 
 const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')
 
@@ -22,5 +23,18 @@ describe('uncRouteKey', () => {
 
     setPlatform('linux')
     expect(uncRouteKey('//nas/share/repo')).toBeNull()
+  })
+})
+
+describe('wslDistroWindowsPathAccess', () => {
+  it('maps only the owning distro and rejects unsafe Linux path spellings', () => {
+    const access = wslDistroWindowsPathAccess('Ubuntu')
+
+    expect(access.fromWindows('\\\\wsl.localhost\\ubuntu\\home\\dev\\file.ts')).toBe(
+      '/home/dev/file.ts'
+    )
+    expect(access.fromWindows('\\\\wsl.localhost\\Debian\\home\\dev\\file.ts')).toBeNull()
+    expect(access.fromWindows('\\\\wsl.localhost\\Ubuntu\\home\\..\\etc\\passwd')).toBeNull()
+    expect(access.fromWindows('C:\\work\\file.ts')).toBeNull()
   })
 })

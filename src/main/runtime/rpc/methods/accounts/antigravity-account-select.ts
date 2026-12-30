@@ -8,6 +8,7 @@ import { AGY_HOST_SELECTION } from '../../../../antigravity/agy-account-selectio
 import { withAntigravityChatBackend } from './antigravity-chat-backend'
 import { forgetAgyLogin } from './agy-login-change'
 import { answerAntigravityTerminalsAsk } from './antigravity-terminals-ask-answer'
+import { markManualAccountSwitch } from '../../../../../shared/settings/host-owned-settings'
 
 /** Selects a saved Antigravity account: agy's login now, chats at their next send, and the host's
  *  agy terminals per the running-sessions setting. */
@@ -52,6 +53,12 @@ export async function selectAntigravityAccount(
   // Chats and terminals here run only on the host's agy; a WSL distro's run their own.
   if (target.runtime !== 'host' || switched.previous === undefined) {
     return withAntigravityChatBackend(runtime, target, state)
+  }
+  if (switched.previous !== accountId) {
+    const store = runtime.requireStore()
+    store.updateSettings?.(markManualAccountSwitch(store.getSettings(), 'antigravity'), {
+      notifyListeners: true
+    })
   }
   // What chats listed belongs to the previous account.
   forgetAgyLogin(runtime)

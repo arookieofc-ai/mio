@@ -1,3 +1,4 @@
+import { PROVIDER_COMPACTING_ACTIVITY } from '../../providers/provider-frame-activity'
 import { subscriberDeliveryPort } from './agent-session-subscriber-delivery-port'
 import type { QueuePublication } from '../../delivery/structured-agent-session-queued-publication'
 import { ForkMarkerSubscriptions } from './agent-session-fork-marker-delivery'
@@ -74,9 +75,7 @@ export class AgentSessionSubscribers {
     return this.lanes.retention(this.bySession, this.now(), counted)
   }
 
-  subscriberCount(sessionId: string): number {
-    return this.bySession.get(sessionId)?.size ?? 0
-  }
+  subscriberCount = (sessionId: string): number => this.bySession.get(sessionId)?.size ?? 0
 
   open(
     input: AgentSessionSubscribeInput & { journal: AgentSessionJournal; fence: number }
@@ -135,14 +134,19 @@ export class AgentSessionSubscribers {
     }
   }
 
+  compacting = (sessionId: string): boolean =>
+    this.activityBySession.get(sessionId)?.text === PROVIDER_COMPACTING_ACTIVITY
+
   publish(
     sessionId: string,
     journal: AgentSessionJournal,
     activity?: AgentSessionTurnActivity | null
   ): void {
+    const wasCompacting = this.compacting(sessionId)
     rememberLatestPerSession(this.activityBySession, sessionId, activity)
     this.deliverFrames(sessionId, journal, activity)
-    if (activity === undefined) {
+    if (activity === undefined || this.compacting(sessionId) !== wasCompacting) {
+      // The shared status says it too.
       this.hooks.onJournalPublished?.(sessionId, journal)
     }
   }
@@ -169,9 +173,8 @@ export class AgentSessionSubscribers {
   frameHooks = (sessionId: string, journal: AgentSessionJournal) =>
     this.deliveryPort(sessionId, journal).hooks
 
-  async readQueuePublication(sessionId: string): Promise<QueuePublication | undefined> {
-    return (await this.hooks.readQueuePublication?.(sessionId)) ?? undefined
-  }
+  readQueuePublication = async (sessionId: string): Promise<QueuePublication | undefined> =>
+    (await this.hooks.readQueuePublication?.(sessionId)) ?? undefined
 
   deliverFrames(
     sessionId: string,

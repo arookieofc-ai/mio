@@ -45,6 +45,7 @@ export type CallerOwnedSignInPolicy<
   startKey?: (input: TInput | undefined) => string | undefined
   /** The host publishes this prompt to another device, so it is checked before it is shown. */
   acceptsPrompt: (provider: TProvider, prompt: TPrompt) => boolean
+  canUpdatePrompt?: (previous: TPrompt, next: TPrompt) => boolean
   acceptsCode: (prompt: TPrompt | undefined) => boolean
   /** Checks what was sent against the prompt it answers and returns what the run gets; throwing
    * refuses it without spending the flow's one answer. */

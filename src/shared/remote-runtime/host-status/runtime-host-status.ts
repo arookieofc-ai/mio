@@ -23,6 +23,7 @@ export type RuntimeHostStatusSnapshot = {
   transport: 'unknown' | 'connecting' | 'ready' | 'disconnected'
   remoteControl?: RemoteRuntimeSharedConnectionDiagnostics | null
   retired?: true
+  unanswered?: true
 }
 
 /** Share projected status and its snapshot evidence; optional fields let structural copies silently miss new semantics. */

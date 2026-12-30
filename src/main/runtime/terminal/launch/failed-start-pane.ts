@@ -16,11 +16,7 @@ import {
 } from '../surface/pane-start-statuses'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import type { LayoutCommandRunOptions, WindowLayoutCommand } from '../layout/runtime-layout-apply'
-import {
-  runLayoutPaneStarts,
-  startsPanes,
-  stopReplacedTerminals
-} from '../recovery/layout-command-pane-starts'
+import { runLayoutPaneStarts, startsPanes } from '../recovery/layout-command-pane-starts'
 import { allocateTerminalPaneIdentity } from '../identity/runtime-terminal-pane-identity'
 import { MioRuntimeWithCreateTerminal } from './terminal-create'
 import { mainOwnsTabLayout } from './main-owned-tab-layout'
@@ -61,6 +57,11 @@ export abstract class MioRuntimeWithFailedStartPanes extends MioRuntimeWithCreat
     ? new PaneResumeOutcomes((paneKey) => this.markPaneLiveTitlesDirty(paneKey))
     : null
 
+  /** The same terminal moved to another tab: its start facts follow the pane key. */
+  movePaneLaunchFacts(from: string, to: string, ptyId: string | null): void {
+    this.paneResumeOutcomes?.move(from, to, ptyId)
+  }
+
   /**
    * Layout-owner build: main's side of a client's startPane, wake or restartPane, its live start
    * statuses in and its effects out. Undefined for any other command, and with the switch off.
@@ -76,6 +77,7 @@ export abstract class MioRuntimeWithFailedStartPanes extends MioRuntimeWithCreat
         isBindingLive: (paneKey: string, ptyId: string) =>
           (this.ptysById.get(ptyId)?.connected === true ||
             this.ptyLivenessVerdictByPtyId.get(ptyId)?.verdict.status === 'unverifiable') &&
+          !this.isPtyStopRequested(ptyId) &&
           !this.paneStartStatuses?.peek(paneKey),
         // Why local only: a remote or SSH terminal may hold output this host never saw.
         retiresBinding: (paneKey: string, ptyId: string) => {
@@ -85,26 +87,23 @@ export abstract class MioRuntimeWithFailedStartPanes extends MioRuntimeWithCreat
               paneKey
             ]
           return (
-            pty?.connected === true &&
-            pty.connectionId === null &&
-            !isRemoteRuntimePtyId(ptyId) &&
-            pty.lastOutputAt == null &&
-            record !== undefined &&
-            isHibernationDoneRecord(record)
+            (this.isPtyStopRequested(ptyId) &&
+              !this.paneStarter().replacement(command.workspace, paneKey)) ||
+            (pty?.connected === true &&
+              pty.connectionId === null &&
+              !isRemoteRuntimePtyId(ptyId) &&
+              pty.lastOutputAt == null &&
+              record !== undefined &&
+              isHibernationDoneRecord(record))
           )
         }
       },
-      stopBeforeWrite: (ptyIds) =>
-        stopReplacedTerminals(ptyIds, (ptyId) => {
-          this.forgetRestoredPaneStart(ptyId)
-          return this.ptyController?.kill(ptyId) ?? false
-        }),
+      stopBeforeWrite: (ptyIds) => this.stopLayoutCommandTerminals(command, ptyIds),
       onEffects: (effects) =>
         runLayoutPaneStarts(
           command,
           effects,
-          (pane) =>
-            this.ensureRestoredPaneStarted(pane, { restart: command.type === 'restartPane' }),
+          (pane) => this.startLayoutCommandPane(command, pane),
           this.paneStartStatuses
         )
     }
@@ -188,6 +187,12 @@ export abstract class MioRuntimeWithFailedStartPanes extends MioRuntimeWithCreat
       // The window's own new tab: a user act, as New Terminal is for a window spawn.
       wslUserAct: true
     })
+  }
+
+  protected override endRestoredPaneStarting(paneKey: string): void {
+    if (this.paneStartStatuses?.peek(paneKey)?.status === 'starting') {
+      this.paneStartStatuses.clear(paneKey)
+    }
   }
 
   protected notePaneSleeping(paneKey: string): void {

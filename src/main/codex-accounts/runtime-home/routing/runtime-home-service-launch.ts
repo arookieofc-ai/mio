@@ -69,7 +69,7 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
       this.reconcileLegacySharedHomeForRetainedPanes()
       return null
     }
-    this.invalidateBackfillAfterManagedSystemDefaultLaunch(launchEnv)
+    await this.invalidateBackfillAfterManagedSystemDefaultLaunch(launchEnv)
     this.syncForCurrentSelection({ runtime: 'host' }, launchEnv)
     syncSystemCodexResourcesIntoManagedHome()
     if (options?.deferConfigSync) {
@@ -168,10 +168,10 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
     return homePath
   }
 
-  beginHostSystemDefaultSessionMigrationLaunch(
+  async beginHostSystemDefaultSessionMigrationLaunch(
     codexHomePath: string | null,
     options: { reattached?: boolean; launchEnv?: NodeJS.ProcessEnv } = {}
-  ): boolean | null {
+  ): Promise<boolean | null> {
     // A WSL source still reaches invalidation, which records the full scan its launch will owe.
     if (
       !this.isHostSystemDefaultSessionMigrationRouteSelected() ||
@@ -201,10 +201,10 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
     )
   }
 
-  prepareHostSystemDefaultSessionMigrationPass(
+  async prepareHostSystemDefaultSessionMigrationPass(
     fullScanRequired = false,
     newFullScanRequest = false
-  ): boolean {
+  ): Promise<boolean> {
     if (this.isHostHistorySourceInWsl()) {
       return false
     }
@@ -221,10 +221,10 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
     }
     this.pendingHostSystemDefaultSessionMigrationNeedsFullScan ||= fullScanRequired
     if (this.pendingHostSystemDefaultSessionMigrationNeedsFullScan) {
-      markCodexSessionBackfillMarkerNeedsFullScan(paths.markerPath, newFullScanRequest)
+      await markCodexSessionBackfillMarkerNeedsFullScan(paths.markerPath, newFullScanRequest)
     }
     // Persist launch debt so force-quit recovery resumes the bounded walk.
-    const markerOwesFullScan = markCodexSessionBackfillMarkerPending(
+    const markerOwesFullScan = await markCodexSessionBackfillMarkerPending(
       paths.markerPath,
       paths.systemSessionsRoot
     )

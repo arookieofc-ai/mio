@@ -40,6 +40,7 @@ import { botSkillProjectViews, relinkBotSkills } from '../../../bots/bot-skill-p
 import { botOwnSkillsView, linkBotOwnSkills } from '../../../bots/bot-own-skills'
 import { botHomeFolder } from '../../../bots/bot-home'
 import { listedBotsFacts } from './bots-list-facts'
+import { normalizeBotFolderMirror } from '../../../../shared/bots/bot-folder-mirror'
 import { normalizeBotSidebarView } from '../../../../shared/bots/bot-sidebar-view'
 import { OWNER_ACTS_FOR } from '../../../../shared/bots/bot-acts-for'
 import { mioSignInServer } from '../../../bots/mio-sign-in-server'
@@ -124,10 +125,12 @@ export const BOT_METHODS = [
       const webhooks = runtime.getWebhooks()
       const listing = runtime.bots.listing()
       const signInServer = mioSignInServer(runtime)
+      const ui = runtime.getUIState()
       return {
         ...listing,
         // The host's Bot options, so a phone lists its bots as this sidebar does.
-        botSidebarView: normalizeBotSidebarView(runtime.getUIState().botSidebarView),
+        botSidebarView: normalizeBotSidebarView(ui.botSidebarView),
+        botSidebarFolders: normalizeBotFolderMirror(ui.botSidebarFolders),
         ...(listing.bots.length > 0 ? await listedBotsFacts(runtime) : {}),
         ...(webhooks ? { webhooks: webhooks.advertised() } : {}),
         ...(runtime.getConnectorCloud()?.botListFacts() ?? {

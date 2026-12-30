@@ -156,7 +156,7 @@ async function listRunsPageFenced(
   authority: AutomationAuthorityRef,
   automationId: string,
   expectedOwner: AutomationOwnerPrecondition,
-  options: { limit?: number; cursor?: string } = {}
+  options: { limit?: number; cursor?: string; omitOutput?: boolean } = {}
 ): Promise<AutomationRunsPage> {
   const result = await callAuthority<AutomationRunsPage | { runs: AutomationRun[] }>(
     authority,
@@ -213,7 +213,7 @@ export async function listAutomationRunsForOwner(
 export async function listAutomationRunsPageForOwner(
   owner: AutomationOwnerRef,
   automationId: string,
-  options: { limit?: number; cursor?: string } = {}
+  options: { limit?: number; cursor?: string; omitOutput?: boolean } = {}
 ): Promise<AutomationRunsPage> {
   return await listRunsPageFenced(owner.authority, automationId, ownerPrecondition(owner), options)
 }
@@ -290,7 +290,7 @@ export async function listOrphanAutomationRuns(
 export async function listOrphanAutomationRunsPage(
   authority: AutomationAuthorityRef,
   automationId: string,
-  options: { limit?: number; cursor?: string } = {}
+  options: { limit?: number; cursor?: string; omitOutput?: boolean } = {}
 ): Promise<AutomationRunsPage> {
   return await listRunsPageFenced(authority, automationId, ORPHAN_OWNER_PRECONDITION, options)
 }

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { resolveMarkdownLinkTarget } from './markdown-internal-links'
 
-it('opens a link with a line-range fragment at its first line', () => {
+it('keeps line ranges for source and Markdown links', () => {
   expect(resolveMarkdownLinkTarget('src/a.ts#L10-L20', '/repo/README.md', '/repo')).toEqual({
     kind: 'file',
     uri: 'file:///repo/src/a.ts',
     absolutePath: '/repo/src/a.ts',
     relativePath: 'src/a.ts',
     line: 10,
+    rangeEnd: { line: 20 },
     column: undefined
   })
   expect(resolveMarkdownLinkTarget('docs/b.md#L5C3-9', '/repo/README.md', '/repo')).toEqual({
@@ -15,6 +16,7 @@ it('opens a link with a line-range fragment at its first line', () => {
     absolutePath: '/repo/docs/b.md',
     relativePath: 'docs/b.md',
     line: 5,
+    rangeEnd: { line: 9 },
     column: 3
   })
   expect(resolveMarkdownLinkTarget('docs/b.md#L10-install', '/repo/README.md', '/repo')).toEqual({
@@ -33,6 +35,7 @@ describe('strips a trailing :line when the fragment carries a line', () => {
     absolutePath: '/repo/src/a.ts',
     relativePath: 'src/a.ts',
     line: 10,
+    rangeEnd: { line: 20 },
     column: undefined
   }
   it.each([
@@ -47,6 +50,7 @@ describe('strips a trailing :line when the fragment carries a line', () => {
         absolutePath: '/repo/docs/b.md',
         relativePath: 'docs/b.md',
         line: 5,
+        rangeEnd: { line: 9 },
         column: 3
       }
     ],
@@ -59,6 +63,7 @@ describe('strips a trailing :line when the fragment carries a line', () => {
         uri: 'file:///C:/repo/src/a.ts',
         absolutePath: 'C:/repo/src/a.ts',
         line: 10,
+        rangeEnd: { line: 20 },
         column: undefined
       }
     ]

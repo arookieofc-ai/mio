@@ -1,3 +1,4 @@
+import type { FolderDiffCatalog } from '../../../source-control/original-folder-diff'
 import { directGitProvider } from '../../../ssh/direct/direct-ssh-git'
 import type { SourceControlAiSettingsInput } from '../../../../shared/source-control/ai/source-control-ai-operation-resolution'
 import {
@@ -35,6 +36,7 @@ export type RuntimeGitTarget = {
 
 export type RuntimeGitCommandHost = {
   resolveRuntimeGitTarget(selector: string): Promise<RuntimeGitTarget>
+  getFolderDiffCatalog?(): FolderDiffCatalog
   getRuntimeSettings(): SourceControlAiSettingsInput
   getCommitMessageAgentEnvironment?(): CommitMessageAgentEnvironmentResolvers | undefined
   /** `undefined` keeps cached metadata; `null` is the authoritative unlinked answer. */

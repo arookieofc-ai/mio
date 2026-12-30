@@ -1,6 +1,9 @@
+import { AgentSessionAcquisitionRefusal } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { AgentSessionAcquisition } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { claudeChatConnectionOpener } from '../../relay/claude-kept-agent-connection'
+import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { claudeLaunchPermissions } from '../permissions/claude-structured-inbound-control'
+import { allowedClaudeOpenChatArgs } from '../launch/claude-structured-permission-options'
 import * as replay from '../turns/claude-replay-turn-resolution'
 import { claudeFrameSendFacts } from '../turns/claude-command-lifecycle'
 import { claudeSessionStateEndsTurn } from '../turns/claude-session-state-turn-over'
@@ -12,8 +15,8 @@ import { ClaudePromptRegistry } from '../permissions/claude-prompt-registry'
 import { adoptClaudeStructuredSpawnOptions } from '../launch/claude-structured-spawn-options'
 import { observeClaudeFrameModels } from '../turns/claude-structured-execution-observations'
 import { observeClaudeFastModeFacts } from '../launch/claude-structured-session-options'
-import { reportClaudeOptions } from '../startup/claude-structured-session-publication'
 import * as publication from '../startup/claude-structured-session-publication'
+import { reportClaudeOptions } from '../startup/claude-structured-session-publication'
 import type * as sessionState from '../claude-structured-session-state'
 import { resolveClaudeAcquisitionError } from './claude-structured-session-close'
 import * as startupExit from '../startup/claude-structured-session-startup-exit'
@@ -28,18 +31,10 @@ import { claudeStartupResultError } from '../../sdk-transport/claude-stream-json
 import * as ui from './claude-structured-plugin-ui-recovery'
 import { observeClaudeRootInit } from '../permissions/claude-permission-mode-ladder'
 
-export async function acquireClaudeSession({
-  input,
-  deps,
-  sessions,
-  acquisitions,
-  exits,
-  naming,
-  callbacks
-}: Omit<
-  Parameters<typeof resolveClaudeAcquisitionLaunch>[0],
-  'previous' | 'attempt'
->): Promise<AgentSessionAcquisition> {
+export async function acquireClaudeSession(
+  args: Omit<Parameters<typeof resolveClaudeAcquisitionLaunch>[0], 'previous' | 'attempt'>
+): Promise<AgentSessionAcquisition> {
+  const { input, deps, sessions, acquisitions, exits, naming, callbacks } = args
   const sessionId = input.identity.sessionId
   const prompts = new ClaudePromptRegistry()
   const { previous, attempt } = acquisitions.start(sessionId, prompts)
@@ -170,16 +165,8 @@ export async function acquireClaudeSession({
     deliver(event, () => callbacks.emit(liveSession, input.events, event))
 
   try {
-    const launch = await resolveClaudeAcquisitionLaunch({
-      input,
-      deps,
-      sessions,
-      acquisitions,
-      exits,
-      callbacks,
-      previous,
-      attempt
-    })
+    const router = input.targetAccount ? getClaudeProfileRouter() : undefined
+    const launch = await resolveClaudeAcquisitionLaunch({ ...args, previous, attempt })
     launched = launch
     // Granted from this final launch before the connection can deliver a request.
     const permissions = claudeLaunchPermissions({ sessionId, prompts, emit }, launch)
@@ -191,8 +178,8 @@ export async function acquireClaudeSession({
       openChat(
         {
           pathToClaudeCodeExecutable: launch.pathToClaudeCodeExecutable,
-          prefixArgs: launch.prefixArgs,
-          options: launch.options,
+          // Again after the waits: a team rule can arrive while the launch resolves.
+          ...allowedClaudeOpenChatArgs(launch),
           cwd: launch.cwd,
           env: {
             ...launch.env,
@@ -243,6 +230,12 @@ export async function acquireClaudeSession({
       throw childEnded ?? error
     })
     acquisitions.assertCurrent(sessionId, attempt)
+    if (input.targetAccount && !input.targetAccount.current()) {
+      throw new AgentSessionAcquisitionRefusal(
+        'Claude account changed during startup',
+        'accountSwitchInProgress'
+      )
+    }
     if (connection.closed) {
       throw (
         childEnded ??
@@ -253,6 +246,8 @@ export async function acquireClaudeSession({
       connection,
       launch,
       request: input,
+      router,
+      isCurrent: () => sessions.get(sessionId) === liveSession && !childEnded,
       deps,
       leafUuid: observedLeafUuid,
       prompts,

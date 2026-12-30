@@ -20,13 +20,29 @@ export type AccountSwitchPromptSessions = {
   cantMove: (AccountSwitchSessionCandidate & { reason: string })[]
 }
 
+export type UsageLimitPromptMeta = {
+  provider: 'claude' | 'codex' | 'antigravity'
+  switchedAt: number
+}
+
 export type AccountSwitchPrompt = {
   id: number
+  usageLimit?: UsageLimitPromptMeta
   sessions: AccountSwitchPromptSessions
   /** Opened from the restart toast: the outgoing account's sessions are already restarting. */
   review?: true
   previousAccountLabel: string
   nextAccountLabel: string
+  /** Chats on the selected account Mio can resume by hand. */
+  continuations?: AccountSwitchContinuation[]
+}
+
+export type AccountSwitchContinuation = {
+  id: string
+  cutId: string
+  title?: string
+  model?: string
+  eligible: boolean
 }
 
 export type AccountSwitchPromptAnswer = (
@@ -35,6 +51,7 @@ export type AccountSwitchPromptAnswer = (
     /** The sessions the user ticked; every listed session when absent. */
     ptyIds?: readonly string[]
     dontAskAgain?: boolean
+    continuations?: readonly AccountSwitchContinuation[]
   }
 ) => void
 

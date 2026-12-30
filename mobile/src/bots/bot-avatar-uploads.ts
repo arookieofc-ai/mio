@@ -1,5 +1,4 @@
-import { createListenerSubscription } from '../../../src/shared/events/listener-set'
-import { useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { readHostMethodReply } from '../host-screen/sidebar-feed/host-sidebar-feed-operations'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { botAvatarRead, type ListedBot } from './host-bots-operations'
@@ -19,7 +18,7 @@ const waiting = new Map<string, string>()
 const uploads = new Map<string, { uri: string | null; asked: Set<string> }>()
 // How many mounted avatars draw each bot: a drawn picture is never dropped.
 const drawn = new Map<string, number>()
-const listeners = new Set<() => void>()
+const listeners = new Map<string, Set<() => void>>()
 let trimQueued = false
 let readsInTurn: Promise<void> = Promise.resolve()
 
@@ -29,7 +28,17 @@ function uploadId(hostKey: string, botId: string): string {
 
 const subscribeToNothing = (): (() => void) => () => {}
 
-const subscribe = createListenerSubscription(listeners)
+function subscribeKey(id: string, listener: () => void): () => void {
+  const keyed = listeners.get(id) ?? new Set<() => void>()
+  keyed.add(listener)
+  listeners.set(id, keyed)
+  return () => {
+    keyed.delete(listener)
+    if (keyed.size === 0) {
+      listeners.delete(id)
+    }
+  }
+}
 
 /** Notes which host listed these bots under `key`, its whole list; nothing is read until a screen draws one. */
 export function noteListedBots(
@@ -136,9 +145,11 @@ function readUpload(id: string, botId: string, avatar: string): void {
         return
       }
       upload.uri = read.value.png ? `data:image/png;base64,${read.value.png}` : null
-      // Its avatar may have gone while it was read.
-      dropUndrawnPastBudgetSoon()
-      listeners.forEach((listener) => listener())
+      // Only undrawn pictures count against the budget.
+      if (!drawn.has(id)) {
+        dropUndrawnPastBudgetSoon()
+      }
+      listeners.get(id)?.forEach((listener) => listener())
     })
 }
 
@@ -157,6 +168,10 @@ export function useBotAvatarUpload(
       readUpload(id, botId, avatar)
     }
   }, [id, botId, avatar])
+  const subscribe = useCallback(
+    (listener: () => void) => (id ? subscribeKey(id, listener) : subscribeToNothing()),
+    [id]
+  )
   const read = () => (id ? (uploads.get(id)?.uri ?? null) : null)
-  return useSyncExternalStore(id ? subscribe : subscribeToNothing, read, read)
+  return useSyncExternalStore(subscribe, read, read)
 }

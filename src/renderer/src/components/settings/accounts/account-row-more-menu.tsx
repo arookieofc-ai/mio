@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { KeyRound, Link, Loader2, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { Link, Loader2, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import type { Translate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
 import {
@@ -18,8 +18,6 @@ export function AccountRowMoreMenu({
   renaming,
   signInAgainLabel,
   onSignInAgain,
-  onEdit,
-  editLabel,
   editing = false,
   onCopySignInLink,
   signingIn,
@@ -33,8 +31,6 @@ export function AccountRowMoreMenu({
   renaming: boolean
   signInAgainLabel?: string
   onSignInAgain?: () => void
-  onEdit?: () => void
-  editLabel?: string
   editing?: boolean
   onCopySignInLink?: () => void
   signingIn: boolean
@@ -101,12 +97,7 @@ export function AccountRowMoreMenu({
           <Pencil />
           {t('accounts.rename.action', 'Rename')}
         </DropdownMenuItem>
-        {onEdit ? (
-          <DropdownMenuItem disabled={actionsDisabled} onSelect={onEdit}>
-            <KeyRound />
-            {editLabel ?? t('accounts.openCodeApi.edit', 'Edit')}
-          </DropdownMenuItem>
-        ) : null}
+
         {onSignInAgain ? (
           <DropdownMenuItem disabled={actionsDisabled} onSelect={onSignInAgain}>
             <RefreshCw />

@@ -28,6 +28,17 @@ import { noteRuntimeEnvironmentSharedControlContact } from '../status/runtime-en
 import { declareWslHostClient } from '../../../wsl/host-lifecycle/wsl-host-client-declaration'
 import { onWslHostIdleStopCleared } from '../../../wsl/host-lifecycle/wsl-host-idle-stop'
 import { declarePairedDesktopAccount } from './paired-desktop-account-declaration'
+import { ClientReversePeerController } from '../full-duplex/client-reverse-peer-dispatcher'
+import {
+  bindReversePeerConnectionHooks,
+  isReversePeerAllowedForEnvironment,
+  isStandingReversePeerEnvironment,
+  registerReversePeerIfEnabled
+} from '../full-duplex/reverse-peer-connection-lifecycle'
+export {
+  startStandingReversePeerConnections,
+  syncReversePeerAccessState
+} from '../full-duplex/reverse-peer-connection-lifecycle'
 
 type CachedRuntimeConnection = {
   pairingKey: string
@@ -37,11 +48,30 @@ type CachedRuntimeConnection = {
 type CachedSharedControlConnection = {
   pairingKey: string
   connection: RemoteRuntimeSharedControlConnection
+  reverseController: ClientReversePeerController
   answeredAt: () => number | null
 }
 
 const requestConnections = new Map<string, CachedRuntimeConnection>()
 const sharedControlConnections = new Map<string, CachedSharedControlConnection>()
+
+bindReversePeerConnectionHooks({
+  ensureConnection: (id, paired) => getSharedControlConnection(id, paired),
+  ensureStandingConnection: ensureRemoteRuntimeSharedControlConnection,
+  getOwnedStatusOwner: (id) => getOwnedRuntimeEnvironmentStatusOwner(id),
+  primeStatusOwner: (userDataPath, id) => getRuntimeEnvironmentStatusOwner(userDataPath, id),
+  getActiveConnection: (id) => {
+    const cached = sharedControlConnections.get(id)
+    return cached
+      ? {
+          abortReverse: () => cached.reverseController.abortAll(),
+          isReady: () => cached.connection.isReady(),
+          request: (method, params, timeoutMs) =>
+            cached.connection.request(method, params, timeoutMs)
+        }
+      : undefined
+  }
+})
 
 export const {
   getRuntimeEnvironmentStatusOwner,
@@ -182,6 +212,7 @@ export function closeRemoteRuntimeSharedControlConnection(environmentId: string)
   const cached = sharedControlConnections.get(environmentId)
   sharedControlConnections.delete(environmentId)
   clearSharedControlAnswerSource(environmentId)
+  cached?.reverseController.abortAll()
   cached?.connection.close()
 }
 
@@ -227,15 +258,27 @@ function getSharedControlConnection(
   let cached = sharedControlConnections.get(environmentId)
   if (!cached || cached.pairingKey !== pairingKey) {
     advanceRuntimeEnvironmentTransportGeneration(environmentId)
+    cached?.reverseController.abortAll()
     cached?.connection.close()
     const transportGeneration = getRuntimeEnvironmentTransportGeneration(environmentId)
     let answeredAt: number | null = null
+    let connectionRef: RemoteRuntimeSharedControlConnection | null = null
+    const reverseController = new ClientReversePeerController({
+      environmentId,
+      isReverseAllowed: () => isReversePeerAllowedForEnvironment(environmentId),
+      sendPayload: (payload) => connectionRef?.sendReversePayload(payload) ?? false,
+      sendBinary: (bytes) => connectionRef?.sendReverseBinary(bytes) ?? false
+    })
     const connection: RemoteRuntimeSharedControlConnection =
       new RemoteRuntimeSharedControlConnection(pairedConnection, {
         environmentId,
         ...sharedControlEnvironmentPolicy(environmentId, pairingKey),
         // Ws pongs can come from a relay hop or a runtime whose request path is stuck (#39785).
         appHeartbeat: {},
+        keepAliveStanding: () => isStandingReversePeerEnvironment(environmentId),
+        onReverseText: (frame) => reverseController.handleReverseText(frame),
+        onReverseBinary: (bytes) => reverseController.handleReverseBinary(bytes),
+        onSocketReset: () => reverseController.abortAll(),
         // R39: every ready socket, including after a reconnect, re-declares this installation, and
         // the Mio account it is signed in to.
         onReady: async () => {
@@ -243,6 +286,7 @@ function getSharedControlConnection(
             connection.request(method, params, timeoutMs)
           declarePairedDesktopAccount(request)
           await declareWslHostClient(environmentId, request)
+          await registerReversePeerIfEnabled(environmentId, request)
         },
         // Wall-clock time includes suspend, expiring pre-sleep answers.
         onAnswered: () => {
@@ -268,7 +312,8 @@ function getSharedControlConnection(
           )
         }
       })
-    cached = { pairingKey, answeredAt: () => answeredAt, connection }
+    connectionRef = connection
+    cached = { pairingKey, answeredAt: () => answeredAt, connection, reverseController }
     sharedControlConnections.set(environmentId, cached)
     const entry = cached
     // Ready requires this socket's own server frame, which stamps its answer time.

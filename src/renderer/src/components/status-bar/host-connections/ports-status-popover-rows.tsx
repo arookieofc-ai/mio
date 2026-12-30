@@ -97,6 +97,10 @@ export function PortRow({
         'Copied {{value0}}',
         { value0: address }
       ),
+      copyFailure: t(
+        'auto.components.status.bar.ports.status.popover.rows.copyFailure',
+        'Could not copy the address. Try again.'
+      ),
       stopped: t(
         'auto.components.status.bar.ports.status.popover.rows.acdb6df590',
         'Stopped process on {{value0}}',

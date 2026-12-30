@@ -5,9 +5,7 @@ import * as permission from '../turns/codex-structured-turn-permission'
 import { projectCodexSessionOptions } from '../catalog/codex-structured-service-tier'
 import type { AgentSessionBackgroundTaskState } from '../../../../shared/agent-session/background-tasks/agent-session-background-task-wire'
 import type {
-  AgentSessionAcquisition,
   AgentSessionDispatchOutcome,
-  StructuredAgentSessionAcquireInput,
   StructuredAgentSessionAdapter as SessionAdapter,
   StructuredAgentSessionSetOptionInput
 } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
@@ -57,6 +55,7 @@ import { codexHoldsLiveProviderProcess } from './codex-live-provider-process'
 import * as cliFreshness from '../launch/codex-launched-cli-freshness'
 
 export class CodexStructuredSessionAdapter implements SessionAdapter {
+  supportsTargetAccount = (agent: string) => agent === 'codex'
   private readonly sessions = new Map<string, CodexSession>()
   private readonly acquisitions = new CodexAcquisitionRegistry()
   private readonly notificationRetries: ReturnType<typeof createCodexStructuredNotificationRetry>
@@ -114,7 +113,7 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
 
   settlePermissionTransition = permission.createCodexPermissionTransition(this.sessions, this)
 
-  acquire = (input: StructuredAgentSessionAcquireInput): Promise<AgentSessionAcquisition> =>
+  acquire: SessionAdapter['acquire'] = (input) =>
     acquireCodexStructuredSession({
       input,
       deps: this.deps,

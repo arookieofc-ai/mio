@@ -2,6 +2,11 @@ import type { WorkspaceSpaceItem, WorkspaceTopLevelItems } from './workspace-spa
 
 export const WORKSPACE_SPACE_MAX_TOP_LEVEL_ITEMS = 48
 
+// Compaction adds exactly one empty-path aggregate row; persisted scan stripping must not count it as a real child.
+export function isSyntheticOtherWorkspaceSpaceItem(item: WorkspaceSpaceItem): boolean {
+  return item.path === '' && item.kind === 'other'
+}
+
 export function compactWorkspaceSpaceItems(items: WorkspaceSpaceItem[]): WorkspaceTopLevelItems {
   const sorted = [...items].sort(
     (a, b) => b.sizeBytes - a.sizeBytes || a.name.localeCompare(b.name)

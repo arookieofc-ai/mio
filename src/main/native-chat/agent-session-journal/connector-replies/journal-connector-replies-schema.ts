@@ -51,7 +51,8 @@ const ADDED_COLUMNS = [
   ['quiet_rule', 'TEXT'],
   ['tools_ran', 'INTEGER'],
   ['empty_retried', 'INTEGER'],
-  ['stop_covers_at', 'INTEGER']
+  ['stop_covers_at', 'INTEGER'],
+  ['binding_id', 'TEXT']
 ] as const
 
 /** Creates the table, and adds the columns a table an earlier build made lacks. */

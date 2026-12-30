@@ -314,8 +314,10 @@ export function MobileBotItemCommentBox({
             <MobileNativeChatComposerField
               ref={input}
               value={displayedText}
+              mentionDisplay={menu.display}
               skillToken={menu.skillToken}
               dictationPreview={dictationPreview}
+              imageCount={photos.images.length}
               onChangeText={menu.onFieldChange}
               onFocus={() => {
                 setFocused(true)

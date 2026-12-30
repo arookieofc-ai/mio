@@ -162,6 +162,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
       return
     }
     const previousState = this.state
+    const grokGeneration = this.grokFetchGeneration
     const grokAuthReadResult = readGrokAuthSession()
     this.grokAuthConfigured = grokAuthReadResult.status === 'ok'
 
@@ -175,7 +176,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
       authReadResult: grokAuthReadResult
     }).catch((err) => providerFetchError('grok', err))
 
-    if (signal.aborted) {
+    if (signal.aborted || grokGeneration !== this.grokFetchGeneration) {
       return
     }
 

@@ -72,7 +72,9 @@ export function pendingWslMoveDesktopRewriteStores(
   return stores.filter((entry) => !recorded.has(entry.id))
 }
 
-export function resetWslMoveDesktopRewriteStoresForTests(): void {
+export function clearWslMoveDesktopRewriteStores(): void {
   stores.length = 0
   registryComplete = WSL_MOVE_DESKTOP_REWRITE_REGISTRY_COMPLETE
 }
+
+export const resetWslMoveDesktopRewriteStoresForTests = clearWslMoveDesktopRewriteStores

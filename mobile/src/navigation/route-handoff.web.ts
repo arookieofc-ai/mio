@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { usePathname, useRouter } from 'expo-router'
+import { useCallback, useMemo } from 'react'
+import { useNavigation, usePathname, useRouter } from 'expo-router'
 import {
   BRIDGE_MAX_ROUTE_HREF_CHARS,
   BRIDGE_ROUTE_HREF_PATTERN
@@ -199,4 +199,18 @@ export function useShellSessionHandoff(): ShellSessionHandoff {
       }
     }
   }, [client])
+}
+
+// When the session is the document root, only the shell can go back past it.
+export function useBackPastBeneath(): () => void {
+  const client = usePageBridgeClient()
+  const router = useRouter()
+  const navigation = useNavigation()
+  return useCallback(() => {
+    if ((navigation.getState()?.index ?? 0) >= 2) {
+      router.dismiss(2)
+    } else if (!client.notifyNavigateBack()) {
+      router.back()
+    }
+  }, [client, navigation, router])
 }

@@ -25,6 +25,9 @@ export type MobileNativeChatInFlightSend = {
   baselineTailMessageId: string | null
   queuedDuringWork?: boolean
   command?: boolean
+  // Set only for a queued send, so either one sends it back to the queue.
+  alternate?: true
+  goal?: true
 }
 
 // A message queued while the desktop was out; it comes back paused, never sent by itself.
@@ -77,6 +80,15 @@ const parseFile = (file: Record<string, unknown>): MobileNativeChatSavedFile | n
     ? { name: file.name, mime: file.mime, byteLength: file.byteLength, path: file.path }
     : null
 
+function parseSendMode(
+  send: Record<string, unknown>
+): Pick<MobileNativeChatSavedQueuedSend, 'alternate' | 'goal'> {
+  return {
+    ...(send.alternate === true ? { alternate: true } : {}),
+    ...(send.goal === true ? { goal: true } : {})
+  }
+}
+
 function parseInFlight(send: Record<string, unknown>): MobileNativeChatInFlightSend | null {
   if (
     typeof send.id !== 'string' ||
@@ -99,7 +111,8 @@ function parseInFlight(send: Record<string, unknown>): MobileNativeChatInFlightS
     baselineTailMessageId:
       typeof send.baselineTailMessageId === 'string' ? send.baselineTailMessageId : null,
     ...(send.queuedDuringWork === true ? { queuedDuringWork: true } : {}),
-    ...(send.command === true ? { command: true } : {})
+    ...(send.command === true ? { command: true } : {}),
+    ...parseSendMode(send)
   }
 }
 
@@ -109,8 +122,7 @@ function parseQueued(send: Record<string, unknown>): MobileNativeChatSavedQueued
   }
   return {
     text: send.text,
-    ...(send.alternate === true ? { alternate: true } : {}),
-    ...(send.goal === true ? { goal: true } : {}),
+    ...parseSendMode(send),
     skills: parseList(send.skills, parseSkill),
     skillOrigin: typeof send.skillOrigin === 'string' ? send.skillOrigin : null,
     images: parseList(send.images, parseImage),
@@ -162,8 +174,10 @@ export function savedDraftsValue(drafts: ReadonlyMap<string, MobileNativeChatSav
 export function fitSavedDrafts<Encoded>(
   value: unknown,
   encode: (value: unknown) => Encoded,
-  fits: (encoded: Encoded) => boolean
+  fits: (encoded: Encoded) => boolean,
+  omittedText: Set<string>
 ): Encoded {
+  omittedText.clear()
   const drafts = parseSavedDrafts(value)
   const whole = encode(savedDraftsValue(drafts))
   if (drafts.size === 0 || fits(whole)) {
@@ -174,6 +188,9 @@ export function fitSavedDrafts<Encoded>(
     kept.set(tabId, draft)
     if (!fits(encode(savedDraftsValue(kept)))) {
       kept.delete(tabId)
+      if (draft.text) {
+        omittedText.add(tabId)
+      }
     }
   }
   return encode(savedDraftsValue(kept))

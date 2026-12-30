@@ -1,4 +1,8 @@
-import { createNativeChatFileHref, routeNativeChatHref } from './native-chat-href-routing'
+import {
+  createNativeChatFileHref,
+  createNativeChatLocationHref,
+  routeNativeChatHref
+} from './native-chat-href-routing'
 import { formatFileLinkLocation, parseFileLinkLocation } from '../../file-links/file-link-location'
 import {
   extractTerminalFileLinkReadings,
@@ -126,7 +130,7 @@ function hasPartialPathBoundary(value: string, link: ParsedTerminalFileLink): bo
 function createFileLinkNode(link: ParsedTerminalFileLink, child: MarkdownNode): MarkdownNode {
   return {
     type: 'link',
-    url: createNativeChatFileHref(formatFileLinkLocation(link)),
+    url: createNativeChatLocationHref({ ...link, column: link.column ?? undefined }),
     data: { nativeChatDetectedPath: true },
     children: [child]
   }
@@ -288,7 +292,10 @@ function transformFileLinks(node: MarkdownNode, find: FindFileLink, windowsHost:
         nativeChatAuthoredUrl: authoredNativeChatLinkUrl(node) ?? node.url
       }
       // Resolve URL syntax once before wrapping literal location text.
-      node.url = createNativeChatFileHref(formatFileLinkLocation(route))
+      node.url =
+        route.pathKind === 'literal'
+          ? createNativeChatLocationHref(route)
+          : createNativeChatFileHref(formatFileLinkLocation(route))
     }
     return
   }

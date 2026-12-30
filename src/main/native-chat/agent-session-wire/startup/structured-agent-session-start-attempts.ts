@@ -30,6 +30,8 @@ import {
 import { structuredAgentSessionStartFailure } from './structured-agent-session-failure-text'
 import { structuredAgentSessionFailureWordsContext } from '../operations/structured-agent-session-send-preparation'
 import { sameProviderChild } from '../host/structured-agent-session-provider-child'
+import { structuredAgentSessionStartReplay } from './structured-agent-session-start-replay'
+import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 
 export function registerStructuredAgentSessionStart(
   context: StructuredAgentSessionAttachContext,
@@ -37,7 +39,8 @@ export function registerStructuredAgentSessionStart(
   startedFor: string | undefined,
   run: (
     lock: StructuredAgentSessionAttachLock,
-    attemptId: string
+    attemptId: string,
+    accountFence: AgentSessionAccountHome | undefined
   ) => Promise<StructuredAgentSessionResumeOutcome>
 ): Promise<StructuredAgentSessionResumeOutcome> {
   const { startFlights: flights, startupAttempts: attempts, acquireAborts } = context.runtimeState
@@ -45,6 +48,7 @@ export function registerStructuredAgentSessionStart(
   let attemptId = randomUUID()
   let handle = attempts.begin(sessionId, attemptId)
   const registeredAt = handle.registeredAt
+  const replay = structuredAgentSessionStartReplay(startedFor)
   const children: NonNullable<ReturnType<typeof flights.get>>['children'] = []
   const register = () =>
     flights.register(sessionId, {
@@ -76,7 +80,7 @@ export function registerStructuredAgentSessionStart(
         if (!stillQueued) {
           return { ...failedStructuredAgentSessionStart(), aborted: true }
         }
-        result = await run(lock, attemptId)
+        result = await run(lock, attemptId, replay.accountFence())
         if (result.ok) {
           // The child's open owns its outcome; readiness ends once that open gave it.
           const ready = await lock.wait(handle.ended)
@@ -95,6 +99,10 @@ export function registerStructuredAgentSessionStart(
                   structuredAgentSessionOpenFailure(context.sessions.get(sessionId), owned)
                 )
         }
+        result = replay.admit(
+          result,
+          number === 4 || acquire.signal.aborted || attempts.pastCeiling(registeredAt)
+        )
         if (result.ok || result.aborted || result.expired || !result.retry || number === 4) {
           break
         }

@@ -54,12 +54,10 @@ export type MagpieClaudeLogin = {
   profile: Record<string, unknown>
 }
 
-export async function importMagpieClaudeAccount(
-  store: ClaudeAccountStore,
-  runtime: ClaudeAccountRuntime,
+export function parseMagpieClaudeLogin(
   candidate: MagpieClaudeLogin,
   requested: ClaudeAccountSelectionTarget = { runtime: 'host' }
-): Promise<'imported' | 'skipped'> {
+) {
   const target = getClaudeSignInTarget(requested)
   const parsed = loginSchema.safeParse(candidate)
   if (
@@ -81,6 +79,16 @@ export async function importMagpieClaudeAccount(
     wslDistro: target.wslDistro ?? null
   }
   const key = claudeAccountIdentityKey(identity)
+  return { auth, profile, identity, key, target }
+}
+
+export async function importMagpieClaudeAccount(
+  store: ClaudeAccountStore,
+  runtime: ClaudeAccountRuntime,
+  candidate: MagpieClaudeLogin,
+  requested: ClaudeAccountSelectionTarget = { runtime: 'host' }
+): Promise<'imported' | 'skipped'> {
+  const { auth, profile, identity, key, target } = parseMagpieClaudeLogin(candidate, requested)
   const accounts = () => store.getSettings().claudeManagedAccounts
   if (accounts().some((account) => claudeAccountIdentityKey(account) === key)) {
     return 'skipped'

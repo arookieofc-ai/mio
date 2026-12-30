@@ -27,7 +27,7 @@ export function connectDevMioCloudProfile(
 ): MioProfileListState {
   const session = createDevMioCloudSession({ localProfileId: active.profile.id })
   signInCloudSession(active.profile.id, userDataPath, session)
-  return linkMioProfileToCloud(active.profile.id, session.cloud, userDataPath)
+  return linkMioProfileToCloud(active.profile.id, session.cloud, userDataPath, session.capabilities)
 }
 
 export async function createDevCloudLinkedMioProfile(
@@ -42,7 +42,7 @@ export async function createDevCloudLinkedMioProfile(
   const session = createDevMioCloudSession({ orgId: args.orgId })
   const list = await createCloudLinkedMioProfileRecord(
     session.cloud,
-    { name: args.name },
+    { name: args.name, capabilities: session.capabilities },
     userDataPath,
     (profileId) => signInCloudSession(profileId, userDataPath, session),
     initialize
@@ -68,7 +68,12 @@ export function refreshDevMioCloudProfile(
   signInCloudSession(active.profile.id, userDataPath, session)
   return {
     status: 'updated',
-    list: linkMioProfileToCloud(active.profile.id, session.cloud, userDataPath)
+    list: linkMioProfileToCloud(
+      active.profile.id,
+      session.cloud,
+      userDataPath,
+      session.capabilities
+    )
   }
 }
 
@@ -91,6 +96,11 @@ export function selectDevMioCloudOrg(
   signInCloudSession(active.profile.id, userDataPath, session)
   return {
     status: 'updated',
-    list: linkMioProfileToCloud(active.profile.id, session.cloud, userDataPath)
+    list: linkMioProfileToCloud(
+      active.profile.id,
+      session.cloud,
+      userDataPath,
+      session.capabilities
+    )
   }
 }

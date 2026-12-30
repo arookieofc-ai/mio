@@ -42,6 +42,18 @@ export function getMioCloudAuthConfig(
 ): { configured: true; config: MioCloudAuthConfig } | { configured: false; setupMessage: string } {
   // Plain HTTP token endpoints are development-only.
   const allowLoopbackHttp = !packaged
+  if (env.MIO_SELF_HOSTED_URL !== undefined) {
+    const origin = cleanOrigin(env.MIO_SELF_HOSTED_URL, false)
+    if (!origin || origin !== env.MIO_SELF_HOSTED_URL.trim().replace(/\/$/, '')) {
+      return { configured: false, setupMessage: 'Invalid self-hosted relay HTTPS origin.' }
+    }
+    // A private installation has one authority. Ignore unrelated per-endpoint overrides.
+    env = {
+      MIO_CLOUD_API_URL: origin,
+      MIO_RELAY_URL: origin,
+      MIO_CLOUD_CLIENT_ID: PRODUCTION_CLIENT_ID
+    }
+  }
   const cleanEndpointUrl = (value: string | undefined): string | null =>
     cleanUrl(value, allowLoopbackHttp)
   const configuredApiBaseUrl = env.MIO_CLOUD_API_URL?.trim()
@@ -117,5 +129,10 @@ export function isMioCloudDevAuthEnabled(
   env: NodeJS.ProcessEnv = process.env,
   packaged: boolean = isPackagedMioBuild()
 ): boolean {
-  return env.MIO_CLOUD_DEV_AUTH === '1' && env.NODE_ENV !== 'production' && !packaged
+  return (
+    env.MIO_SELF_HOSTED_URL === undefined &&
+    env.MIO_CLOUD_DEV_AUTH === '1' &&
+    env.NODE_ENV !== 'production' &&
+    !packaged
+  )
 }

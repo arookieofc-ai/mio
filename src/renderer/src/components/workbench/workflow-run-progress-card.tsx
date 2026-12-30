@@ -6,6 +6,7 @@ import { installWindowVisibilityInterval } from '@/lib/window-activity/window-vi
 import { useTranslate } from '@/i18n/use-translate'
 import type { NodeRunLog, WorkflowRunRecord, WorkflowRunStore } from './workflow-run-store'
 import { WorkflowReturnSummary } from './workflow-return-summary'
+import { Button } from '@/components/ui/button'
 import { TextTooltip } from '@/components/ui/tooltip'
 
 function formatClock(ms: number): string {
@@ -98,6 +99,7 @@ export function WorkflowRunProgressCard({
       : Math.min(completedCount + (activeRun.finished ? 0 : 1), totalSteps)
   const runCode = activeRun.id.slice(-4)
   const elapsedMs = (activeRun.finishedAt ?? now) - activeRun.startedAt
+  const hasNodeError = activeRun.nodes.some((node) => node.error)
 
   const statusMeta = activeRun.error
     ? {
@@ -152,6 +154,7 @@ export function WorkflowRunProgressCard({
             <TextTooltip text={t('auto.components.workbench.flow.stop', 'Stop')}>
               <button
                 type="button"
+                aria-label={t('auto.components.workbench.flow.stop', 'Stop')}
                 onClick={onStop}
                 className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
@@ -370,11 +373,23 @@ export function WorkflowRunProgressCard({
         })}
       </div>
 
-      {activeRun.error && !activeRun.nodes.some((n) => n.error) ? (
-        <p className="whitespace-pre-wrap text-xs text-status-warning">{activeRun.error}</p>
+      {activeRun.error && !hasNodeError ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="whitespace-pre-wrap text-xs text-status-warning">{activeRun.error}</p>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={activeRun.running}
+            onClick={onRetry}
+          >
+            <RotateCcw className="size-3.5" />
+            {t('auto.components.workbench.flow.retryNode', 'Retry Node')}
+          </Button>
+        </div>
       ) : null}
 
-      {activeRun.finished && onOpenWorktree && activeRun.worktreeId ? (
+      {!hasNodeError && onOpenWorktree && activeRun.worktreeId ? (
         <div className="flex items-center justify-end gap-2 border-t border-border/60 pt-3">
           <button
             type="button"

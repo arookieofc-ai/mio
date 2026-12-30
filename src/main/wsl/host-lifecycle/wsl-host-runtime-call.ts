@@ -51,6 +51,8 @@ export type WslHostRuntimeCallPort = {
   wake?: boolean
   /** A poll: refused while idle-stopped, never waiting on a wake. */
   background?: boolean
+  personAsked?: boolean
+  reconnectRequested?: () => Promise<boolean>
 }
 
 /**
@@ -98,7 +100,17 @@ export async function ensureWslHostForRuntimeCall(
   }
   // Unconfirmed (running list unreadable, or possibly stale right after an exit) or not
   // visible: refuse rather than risk a boot; liveness publishes the verdict.
-  if (reachability !== 'unreachable' || !port.isVisible()) {
+  const nothingOpen = !port.isVisible()
+  if (
+    reachability === 'unreachable' &&
+    nothingOpen &&
+    port.personAsked &&
+    !port.background &&
+    (await port.reconnectRequested?.())
+  ) {
+    return
+  }
+  if (reachability !== 'unreachable' || nothingOpen) {
     throw wslHostRuntimeCallGuard(wslHostNotConnectedMessage(record.distro), 'unavailable')
   }
   if (connector.isSettling(record.distro)) {

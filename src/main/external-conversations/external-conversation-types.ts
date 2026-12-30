@@ -1,5 +1,8 @@
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
+import type { AgentTurnOutcome } from '../../shared/agent-status/lifecycle/agent-turn-outcome'
 import type { ConnectorMessageTiming } from '../../shared/connector-asker-prompt'
+import type { ConnectorWorkLink } from '../../shared/connector-work-link-contract'
+import type { ActivityEvent } from './external-conversation-turn-activity'
 import {
   conversationPlaceText,
   type ConnectorSource,
@@ -7,8 +10,12 @@ import {
   type ExternalConversationLink
 } from '../../shared/connectors/external-conversation-link'
 import type {
+  ConnectorActsFor,
   ConnectorAsker,
-  ConnectorFailure
+  ConnectorFailure,
+  ConnectorPrompt,
+  ConnectorTurnFor,
+  ConnectorTurnOrigin
 } from '../../shared/connectors/connector-cloud-contract'
 
 export type ConversationKey = { source: ConnectorSource; externalId: string }
@@ -96,7 +103,7 @@ export type ConnectorRefusal = (typeof CONNECTOR_REFUSALS)[number]
 
 /** accepted confirms the chat took the message, not that the agent acted on it. */
 export type Delivery =
-  | { outcome: 'accepted' }
+  | { outcome: 'accepted'; inTurn?: true; muted?: true }
   | { outcome: 'refused'; reason: ConnectorRefusal; failure?: ConnectorFailure }
   | {
       outcome: 'unknown'
@@ -116,9 +123,11 @@ export type ConnectorMessage = {
   /** The same person's later messages that waited with it, read in the same turn. */
   later?: ConnectorLaterText[]
   /** Admitted through the account's reply outbox, with the later deliveries it carries. */
-  reply?: { account: string; carried?: string[] }
+  reply?: { account: string; carried?: string[]; bindingId?: string }
   /** Resume on a failed turn's status: delivered only while the chat it reaches still awaits it. */
   resume?: true
+  /** Inline images already saved in this host attachment store for the turn to see. */
+  images?: readonly string[]
 }
 
 /** A later message as the turn takes it: its words as an older Mio reads them, and its asker. */
@@ -131,7 +140,7 @@ export type ConnectorLaterText = {
 /** What a connector start carries: the bot's home and its agent, checked by the seam, and who asked. */
 export type ConnectorStartInput = Pick<
   ConnectorMessage,
-  'asker' | 'note' | 'sent' | 'later' | 'reply'
+  'asker' | 'note' | 'sent' | 'later' | 'reply' | 'images'
 > & {
   agent: string
   target: ExternalConversationBot
@@ -148,3 +157,53 @@ export function refused(reason: ConnectorRefusal, failure?: ConnectorFailure): D
 export function conversationId(key: ConversationKey): string {
   return JSON.stringify([key.source, key.externalId])
 }
+
+export type ConversationEvent =
+  // actsFor: whom the linked chat acts for, once Mio recorded it.
+  | (ConversationPane & {
+      kind: 'linked'
+      agent: ExternalConversationLink['agent']
+      actsFor?: ConnectorActsFor
+    })
+  // The linked chat was deleted, so its thread is free.
+  | (ConversationPane & { kind: 'unlinked' })
+  // answered: the agent worked past this prompt, so someone answered it in Mio.
+  | (ConversationPane & {
+      kind: 'prompt'
+      prompt: ConnectorPrompt
+      answered?: true
+      answeredWith?: string
+    })
+  // deliveryId: the delivery the turn answers, when exactly one started it.
+  | (ConversationPane & { kind: 'turn-started'; at: number; deliveryId?: string; adopted?: true })
+  | (ConversationPane & {
+      kind: 'turn-ended'
+      /** The ended turn's turn-started `at`; null when its start predates this watch. The cloud ends
+       *  its open turn when that is no newer, so a restart's end can name this start as a fence. */
+      turnId: number | null
+      /** Host verdict; null means none was recorded. */
+      stopReason: AgentTurnOutcome | null
+      lastAssistantMessage?: string
+      at: number
+      /** Whether a connector delivery or someone in Mio asked for the turn. */
+      origin?: ConnectorTurnOrigin
+      /** Why a failed turn failed. */
+      failure?: ConnectorFailure
+      /** Pull requests the conversation's bot work opened. */
+      links?: ConnectorWorkLink[]
+      /** An Mio-typed turn whose owner's words posted to the Slack thread: its reply posts too. */
+      mirror?: true
+      /** Whom a turn no delivery started acts for, so its final post counts as them on Slack. */
+      turnFor?: ConnectorTurnFor
+      answerDeliveryId?: string
+      /** The thread's turn state only: its answer goes through the reply outbox. */
+      stateOnly?: true
+      /** Paused at a usage limit with a known reset: an automatic continue picks it up then. */
+      resumes?: true
+      /** Of a turn its conversation did not ask for, shown for its prompt. */
+      adopted?: true
+    })
+  // Whether orchestration workers the chat started still run, told on each change.
+  | (ConversationPane & { kind: 'workers'; running: boolean })
+  // What a heard turn is doing now (the tool it is inside), a few seconds apart at most.
+  | ActivityEvent

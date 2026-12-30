@@ -1,5 +1,11 @@
+import {
+  takeNewAsyncQuestions,
+  type SeenAsyncQuestions
+} from '../../../../../shared/native-chat/input/questions/native-chat-new-async-questions'
 import { useNativeChatPaneLifetimeEffect } from '../pane/ownership/native-chat-pane-lifetime'
 import {
+  useEffect,
+  useState,
   useCallback,
   useContext,
   useLayoutEffect,
@@ -21,8 +27,10 @@ import { nativeChatPromptDismissals as dismissals } from './native-chat-prompt-d
 import { shownStructuredAgentSessionAsyncQuestions } from '../../../../../shared/agent-session/view/structured-agent-session-async-questions'
 import type { StructuredAgentSessionAsyncQuestionSkip } from './use-structured-agent-session-async-question-skip'
 import { projectionBesideStreamedText } from '../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
+import { heldSteerQueuedCards } from '../../../../../shared/native-chat/input/questions/native-chat-ask-answer'
 
 // Skips a released view left behind, by tab, so closing the tab sweeps them; a rewind leaves old scopes, so few are kept.
+const NO_ANNOUNCEMENT = { id: 0, text: '' }
 const KEPT_ASYNC_SCOPES_PER_TAB = 8
 const keptAsyncScopesByTab = new Map<string, Set<string>>()
 
@@ -96,6 +104,7 @@ export function useNativeChatAsyncQuestions({
   const hidden = useSyncExternalStore(dismissals.subscribe, () => dismissals.readAsync(scopeKey))
   // Asks are tool calls and answers are sends, so a streamed reply's text revision keeps the scan.
   const structure = projectionBesideStreamedText(messages)
+  const heldSteers = useMemo(() => heldSteerQueuedCards(structure), [structure])
   const scan = useMemo(() => (settled ? scanPendingAsks(structure) : null), [structure, settled])
   const skippedThrough = skip?.skippedThrough
   const awaiting = skip?.awaiting
@@ -115,6 +124,14 @@ export function useNativeChatAsyncQuestions({
     () => aggregateAsyncQuestions(contributors, sourceScope, hidden, queuedTexts),
     [contributors, sourceScope, hidden, queuedTexts]
   )
+  const seen = useRef<SeenAsyncQuestions | null>(null)
+  const [announcement, setAnnouncement] = useState(NO_ANNOUNCEMENT)
+  useEffect(() => {
+    const text = scan ? takeNewAsyncQuestions(seen, sourceKey, scan.contributors, structure) : ''
+    if (text || (scan && !prompt)) {
+      setAnnouncement((current) => (text ? { id: current.id + 1, text } : NO_ANNOUNCEMENT))
+    }
+  }, [scan, structure, sourceKey, prompt])
   const save = skip?.save
   const dismiss = useCallback(() => {
     if (active.current !== owner) {
@@ -129,9 +146,11 @@ export function useNativeChatAsyncQuestions({
     }
   }, [owner, scopeKey, prompt, contributors, sourceScope, save])
   return {
+    announcement,
     prompt,
     answerPending: scan?.answerPending === true,
     blocking: scan?.blocking ?? null,
+    heldSteers,
     dismiss,
     ownerKey: JSON.stringify([scopeKey, viewKey])
   }

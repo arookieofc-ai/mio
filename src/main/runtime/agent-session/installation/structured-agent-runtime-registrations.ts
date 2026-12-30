@@ -186,6 +186,7 @@ function createAcpAdapter(
     const definition = acpStructuredAgentDefinition(spec)
     const sources = structuredAgentLaunchSources(context)
     const part = acpStructuredLaunchPart(spec, {
+      resolveLaunchArgs: () => deps.resolveLaunchArgs(spec.agent),
       savedSession,
       ...deps.acpLaunchCommand,
       dataDirectory: deps.stateDirectory,

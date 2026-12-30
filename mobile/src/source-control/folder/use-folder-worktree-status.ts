@@ -3,7 +3,9 @@ import type { ExecutionHostId } from '../../../../src/shared/execution-host/exec
 import { useHostQuery } from '../../query/host-query'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { scopeRpcClientToExecutionHost } from '../../worktree/execution-hosts/execution-host-scoped-rpc-client'
+import { noteUserOpen } from '../../query/user-open-intent'
 import {
+  folderStatusRefreshKey,
   gitStatusSummaryQuery,
   serverGitStatusSummaryQuery
 } from '../changes/mobile-git-status-query'
@@ -31,11 +33,15 @@ export function useFolderWorktreeStatus(args: {
   )
   const refetch = status.refetch
   useEffect(() => {
-    const refresh = () => void refetch()
+    // The folder's explicit Refresh is a user act, so this row's read may wake a stopped distro.
+    const refresh = () => {
+      noteUserOpen(folderStatusRefreshKey(hostId, worktreeId))
+      void refetch()
+    }
     refreshers.add(refresh)
     return () => {
       refreshers.delete(refresh)
     }
-  }, [refetch, refreshers])
+  }, [hostId, worktreeId, refetch, refreshers])
   return status
 }

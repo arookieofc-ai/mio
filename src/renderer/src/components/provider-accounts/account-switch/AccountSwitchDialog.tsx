@@ -13,45 +13,59 @@ import {
 } from '@/lib/provider-accounts/antigravity-account-switch-sessions'
 import {
   antigravityAccountSwitchCopy,
-  claudeAccountSwitchCopy,
-  type AccountSwitchAgent
+  claudeAccountSwitchCopy
 } from '@/lib/provider-accounts/account-switch-copy'
+import {
+  answerUsageLimitAccountSwitchPrompt,
+  getUsageLimitSwitchPrompt,
+  subscribeUsageLimitSwitchPrompt
+} from '@/lib/provider-accounts/usage-limit-account-switch'
 
 const AccountSwitchPromptDialog = lazy(() => import('./AccountSwitchPromptDialog'))
 
-const PROMPTS = {
-  claude: {
-    get: getClaudeAccountSwitchPrompt,
-    subscribe: subscribeClaudeAccountSwitchPrompt,
-    answer: answerClaudeAccountSwitchPrompt,
-    copy: claudeAccountSwitchCopy
-  },
-  antigravity: {
-    get: getAntigravityAccountSwitchPrompt,
-    subscribe: subscribeAntigravityAccountSwitchPrompt,
-    answer: answerAntigravityAccountSwitchPrompt,
-    copy: antigravityAccountSwitchCopy
-  }
-} satisfies Record<AccountSwitchAgent, unknown>
-
-/** The question an account switch asks about the agent's terminals still on the old account. */
-export default function AccountSwitchDialog({
-  agent
-}: {
-  agent: AccountSwitchAgent
-}): React.JSX.Element | null {
+export default function AccountSwitchDialog(): React.JSX.Element | null {
   const t = useTranslate()
-  const source = PROMPTS[agent]
-  const prompt = useSyncExternalStore(source.subscribe, source.get, source.get)
-  // Reset selections and the preference checkbox for each new switch prompt.
-  return prompt ? (
+  const usageLimitPrompt = useSyncExternalStore(
+    subscribeUsageLimitSwitchPrompt,
+    getUsageLimitSwitchPrompt,
+    getUsageLimitSwitchPrompt
+  )
+  const claude = useSyncExternalStore(
+    subscribeClaudeAccountSwitchPrompt,
+    getClaudeAccountSwitchPrompt,
+    getClaudeAccountSwitchPrompt
+  )
+  const antigravity = useSyncExternalStore(
+    subscribeAntigravityAccountSwitchPrompt,
+    getAntigravityAccountSwitchPrompt,
+    getAntigravityAccountSwitchPrompt
+  )
+  const prompt = usageLimitPrompt ?? claude ?? antigravity
+  if (!prompt) {
+    return null
+  }
+  const provider = prompt.usageLimit?.provider ?? (claude ? 'claude' : 'antigravity')
+  const answer = claude ? answerClaudeAccountSwitchPrompt : answerAntigravityAccountSwitchPrompt
+  return (
     <Suspense fallback={null}>
       <AccountSwitchPromptDialog
-        key={prompt.id}
+        key={`${usageLimitPrompt ? 'limit' : provider}:${prompt.id}`}
         prompt={prompt}
-        copy={source.copy(t)}
-        onAnswer={source.answer}
+        copy={
+          provider === 'antigravity' ? antigravityAccountSwitchCopy(t) : claudeAccountSwitchCopy(t)
+        }
+        onAnswer={
+          usageLimitPrompt
+            ? (action, options) => {
+                void answerUsageLimitAccountSwitchPrompt(
+                  usageLimitPrompt,
+                  action,
+                  options?.continuations
+                )
+              }
+            : answer
+        }
       />
     </Suspense>
-  ) : null
+  )
 }

@@ -70,7 +70,8 @@ export async function refreshGitHubChecks(
             prNumber: ctx.itemNumber ?? ctx.item.number,
             headSha: observation.owner?.headSha ?? ctx.headSha,
             prRepo: ctx.prRepo,
-            noCache: true
+            noCache: true,
+            wakeWslDistro: true
           },
           { timeoutMs: 30_000, ...observation.rpcOptions }
         )

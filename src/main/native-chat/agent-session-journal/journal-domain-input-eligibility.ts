@@ -112,6 +112,7 @@ export function selectJournalEligibleQueueCard(
     scope,
     {
       reopenFloor: facts.reopenFloor,
+      releasedMailTurn: facts.releasedMailTurn,
       now,
       steer,
       automatic: true,

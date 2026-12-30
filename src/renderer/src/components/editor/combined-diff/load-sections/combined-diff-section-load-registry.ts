@@ -24,6 +24,8 @@ export type CombinedDiffSectionLoadRegistry = {
   loadedIndicesRef: React.RefObject<Set<number>>
   loadingIndicesRef: React.RefObject<Set<number>>
   pendingIndexOidReloadsRef: React.RefObject<Map<number, string>>
+  // Sections whose next load is a user act (member select, deferred open, Retry) that may wake WSL.
+  pendingWakeIndicesRef: React.RefObject<Set<number>>
   reloadTimersRef: React.RefObject<Map<number, number>>
   renderedIndicesRef: React.RefObject<Set<number>>
   requestSectionReloadRef: React.RefObject<(index: number, pinnedIndexOid?: string) => void>
@@ -41,6 +43,7 @@ export function useCombinedDiffSectionLoadRegistry(
   const deferredLoadRequestsRef = useRef<Set<number>>(new Set())
   // Status-triggered reloads target the index oid that triggered them; explicit reloads carry none.
   const pendingIndexOidReloadsRef = useRef<Map<number, string>>(new Map())
+  const pendingWakeIndicesRef = useRef<Set<number>>(new Set())
   const sectionsRef = useRef<DiffSection[]>([])
   const generationRef = useRef(0)
   // Per-section tokens keep sibling reloads from discarding unrelated in-flight loads.
@@ -79,6 +82,7 @@ export function useCombinedDiffSectionLoadRegistry(
     loadedIndicesRef,
     loadingIndicesRef,
     pendingIndexOidReloadsRef,
+    pendingWakeIndicesRef,
     reloadTimersRef,
     renderedIndicesRef,
     requestSectionReloadRef,

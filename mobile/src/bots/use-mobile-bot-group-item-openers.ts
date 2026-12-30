@@ -1,3 +1,6 @@
+import { useRouteHandoff } from '../navigation/route-handoff'
+import { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
+import { botGroupRouteHref } from './bot-group-room-host'
 // Where a group's Items rows lead: a member's chat (this group's room in place, its Home, or that chat
 // once its host has the tab ready, else Home, as a card's link does) and a worker where its host finds it.
 import { useEffect } from 'react'
@@ -26,12 +29,14 @@ export function useMobileBotGroupItemOpeners({
   onOpenRoom: (threadId: string | undefined) => void
   showToast: (message: string) => void
 }) {
+  const router = useRouteHandoff()
+  const executionHost = useWorkspaceExecutionHost()
   const openMobileSession = useOpenMobileSession()
   const openBotHome = useOpenBotHome()
   const chatOpener = useMobileBotChatOpener(
     client,
     hostId,
-    undefined,
+    executionHost,
     openMobileSession,
     openBotHome
   )
@@ -56,6 +61,14 @@ export function useMobileBotGroupItemOpeners({
       openBotItemWorker(worker, {
         client,
         loaded: [],
+        room: ({ groupId, threadId }) => {
+          onClose()
+          if (groupId === group?.id) {
+            onOpenRoom(threadId)
+          } else {
+            router.push(botGroupRouteHref(hostId, groupId, executionHost, threadId))
+          }
+        },
         open: (target) => {
           if (target.worktreeId) {
             onClose()

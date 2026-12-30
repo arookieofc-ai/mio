@@ -56,6 +56,7 @@ export type MobileApi = {
     address?: string
     rotate?: boolean
     reach?: RuntimePairingReach
+    bidirectional?: boolean
   }) => Promise<
     | {
         available: false

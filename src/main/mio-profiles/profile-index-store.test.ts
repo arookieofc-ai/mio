@@ -248,6 +248,8 @@ describe('profile index store', () => {
     const indexPath = (await import('./profile-storage-paths')).getMioProfileIndexPath()
     renameSync(indexPath, `${indexPath}.bak`)
 
+    expect((await store.readMioProfileListState()).activeProfileId).toBe(created.profile.id)
+    expect(existsSync(indexPath)).toBe(false)
     expect(store.loadOrCreateProfileIndex(testState.dir).activeProfileId).toBe(created.profile.id)
     expect(store.ensureActiveMioProfile().profile.id).toBe(created.profile.id)
     expect(readJson(indexPath)).toMatchObject({ activeProfileId: created.profile.id })
@@ -274,6 +276,9 @@ describe('profile index store', () => {
     mkdirSync(testState.dir, { recursive: true })
     writeFileSync(indexPath, JSON.stringify(index), 'utf-8')
 
+    await expect(store.readMioProfileListState()).rejects.toThrow(
+      'Could not read active profile index'
+    )
     expect(() => store.ensureActiveMioProfile()).toThrow('Could not read active profile index')
     expect(readJson(indexPath)).toEqual(index)
   })

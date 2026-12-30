@@ -32,6 +32,32 @@ export const PairedServerDisallowParams = lazyZodSchema(() =>
   z.object({ botId: ID, serverKey: ID })
 )
 
+export const PairedServerServersParams = lazyZodSchema(() => z.object({}))
+
+/** A server this computer is paired to, and whether its agents may message agents here. */
+export const PairedServerListItem = lazyZodSchema(() =>
+  z.object({
+    environmentId: z.string(),
+    serverName: z.string(),
+    /** The server's host key fingerprint; null while its pairing can't be read. */
+    serverKey: z.string().nullable(),
+    /** The platform its status named (`process.platform`); null until read, absent from older hosts. */
+    platform: z.string().nullish(),
+    /** No choice yet: its first ask asks a person once. */
+    access: z.enum(['allowed', 'dismissed']).nullable(),
+    /** Whether its Mio can send asks; null until its status was read. */
+    supported: z.boolean().nullable(),
+    /** A shared agent's host: that agent's name, shown with the host; absent for a paired server. */
+    sharedAgentName: z.string().optional()
+  })
+)
+export type PairedServerListItem = z.infer<typeof PairedServerListItem>
+
+export const PairedServerServersResult = lazyZodSchema(() =>
+  z.object({ servers: z.array(PairedServerListItem) })
+)
+export type PairedServerServersResult = z.infer<typeof PairedServerServersResult>
+
 /** A waiting card: an agent on a paired server asked an agent here, and a person answers it. */
 export const PairedServerAskCard = lazyZodSchema(() =>
   z.object({

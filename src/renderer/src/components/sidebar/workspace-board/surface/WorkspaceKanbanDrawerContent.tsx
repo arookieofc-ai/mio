@@ -34,6 +34,7 @@ import type { WorkspaceKanbanDrawerProps } from './WorkspaceKanbanDrawer'
 
 export default function WorkspaceKanbanDrawerContent({
   leftSidebarStyle,
+  navigation,
   open,
   statusBarVisible,
   dragPreview,
@@ -221,7 +222,12 @@ export default function WorkspaceKanbanDrawerContent({
   })
 
   useWorkspaceKanbanShiftWheelScroll(boardRef, laneScrollerRef, open, isPointerDragActiveRef)
-  useWorkspaceKanbanOutsideDismiss({ open, boardRef, preserveOpenForMenu, onOpenChange })
+  useWorkspaceKanbanOutsideDismiss({
+    open: open && !navigation,
+    boardRef,
+    preserveOpenForMenu,
+    onOpenChange
+  })
   useContextualTour('workspace-board', open && !dragPreview, 'workspace_board_visible')
 
   return (
@@ -242,6 +248,7 @@ export default function WorkspaceKanbanDrawerContent({
       sidebarWidth={sidebarWidth}
       statusBarVisible={statusBarVisible}
       headerProps={{
+        navigation,
         selectedCount: renderedSelectedWorktrees.length,
         query,
         isFiltering: hasQuery,

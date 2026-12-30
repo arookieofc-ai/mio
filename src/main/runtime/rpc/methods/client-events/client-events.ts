@@ -38,9 +38,15 @@ export const CLIENT_EVENT_METHODS = [
             if (
               (event.type === 'agentCliUpdateFinished' ||
                 event.type === 'selectLaunchedChatInPlace' ||
-                event.type === 'agentOrchestrationChanged') &&
+                event.type === 'agentOrchestrationChanged' ||
+                event.type === 'agentHooksChanged' ||
+                event.type === 'agentHookNotice') &&
               clientKind === 'mobile'
             ) {
+              return
+            }
+            // settings.json is this computer's file; a paired client has no row for it.
+            if (event.type === 'settingsFileStatusChanged' && ctx.localDesktop !== true) {
               return
             }
             emit(event)

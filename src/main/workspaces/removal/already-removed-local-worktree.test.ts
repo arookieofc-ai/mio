@@ -103,6 +103,7 @@ function deleteThroughRuntime(
     runHooks: true,
     allowFailedArchiveHook: false,
     allowUnverifiedPtyStop: false,
+    discardSubmoduleWork: false,
     deleteBranch: true,
     isArchive: false,
     acquireWatcherRemoval: gate,

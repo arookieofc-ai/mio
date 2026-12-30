@@ -26,6 +26,8 @@ import type {
 } from './journal-work-read'
 import { journalInputAttemptEndedFromFacts } from './input-order/journal-input-attempt-ended'
 import { readJournalSqlInput } from './journal-sql-input-reads'
+import { readJournalDomainTurnMessages } from './journal-domain-turn-attribution'
+import { botItemMailEvents } from '../../../shared/bots/bot-item-note-runs'
 
 /** The same finished work state serves observers and action readers. */
 export function readJournalSqlWorkState(
@@ -84,6 +86,11 @@ export function readJournalSqlWorkState(
     owedEnteredSubmissions: owedPhaseSubmissions(context, work, 'entered-submissions'),
     owedSendingSubmissions: owedPhaseSubmissions(context, work, 'sending-submissions'),
     activeTurn,
+    activeTurnItemEvents: activeTurn
+      ? readJournalDomainTurnMessages(context.scope, activeTurn.turnId).flatMap(({ body }) =>
+          botItemMailEvents(body)
+        )
+      : [],
     activeTurnOpener,
     ...(activeTurn &&
     carriesDelivery &&

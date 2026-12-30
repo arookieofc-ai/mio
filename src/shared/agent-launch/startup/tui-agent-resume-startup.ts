@@ -1,3 +1,8 @@
+import {
+  withoutBlockedFullAccess,
+  withoutBlockedFullAccessSpawn
+} from '../permissions/agent-full-access-args'
+import { isAgentFullAccessBlocked } from '../permissions/agent-full-access-policy'
 import { getAgentForkArgv, getAgentResumeArgv } from './agent-resume-argv'
 import type {
   AgentProviderSessionMetadata,
@@ -21,7 +26,7 @@ import { normalizeRuntimePathForComparison } from '../../file-access/cross-platf
 import { parseWslUncPath } from '../../file-access/wsl-paths'
 import { dropRecordedAgentPermissionArgs } from '../permissions/tui-agent-permission-lift'
 
-export function buildAgentResumeStartupPlan(args: {
+export function buildAgentResumeStartupPlan(requested: {
   agent: ResumableTuiAgent
   providerSession: AgentProviderSessionMetadata
   cmdOverrides: Partial<Record<TuiAgent, string>>
@@ -45,6 +50,12 @@ export function buildAgentResumeStartupPlan(args: {
   /** OS that runs the agent when `platform` only picks quoting; null when unreported. */
   agentHostPlatform?: NodeJS.Platform | null
 }): AgentStartupPlan | null {
+  const shell = resolveStartupShell(requested.platform, requested.shell)
+  const args = withoutBlockedFullAccess(requested, {
+    agent: requested.agent,
+    platform: requested.platform,
+    shell
+  })
   const resumeArgv = args.fork
     ? getAgentForkArgv(args.agent, args.providerSession)
     : getAgentResumeArgv(args.agent, args.providerSession, args.ompResumeFilePath)
@@ -56,11 +67,11 @@ export function buildAgentResumeStartupPlan(args: {
     args.agent === 'codex' && args.resumeInLaunchCwd
       ? [resumeArgv[0], '-c', 'tui.resume_cwd=current', ...resumeArgv.slice(1)]
       : resumeArgv
-  const shell = resolveStartupShell(args.platform, args.shell)
   // Why: Codex restores a resumed thread's saved permissions unless the launch passes one, so
-  // replaying Mio's launch-time flag would undo a change made inside the session (#10886).
+  // replaying Mio's launch-time flag would undo a change made inside the session (#10886). While
+  // the team blocks full access that change could be to it, so the recorded choice stays.
   const recorded =
-    args.agent === 'codex' && !args.fork
+    args.agent === 'codex' && !args.fork && !isAgentFullAccessBlocked()
       ? dropRecordedAgentPermissionArgs(args.agent, args, shell)
       : args
   const resolvedAgentCommand = recorded.agentCommand?.trim()
@@ -102,7 +113,10 @@ export function buildAgentResumeStartupPlan(args: {
   const suppressedCommand = suppression.args.length
     ? `${baseCommand.command} ${suppression.args.map((arg) => quoteStartupArg(arg, shell)).join(' ')}`
     : baseCommand.command
-  const resumeCommand = buildAgentResumeLaunchCommand(args.agent, suppressedCommand, argv, shell)
+  const resumeCommand = withoutBlockedFullAccessSpawn(
+    { command: buildAgentResumeLaunchCommand(args.agent, suppressedCommand, argv, shell) },
+    { agent: args.agent, platform: args.platform, shell }
+  ).command
   const env = suppression.env ? { ...args.agentEnv, ...suppression.env } : args.agentEnv
   const agentCwd = args.providerSession.cwd
   const launchCommand =

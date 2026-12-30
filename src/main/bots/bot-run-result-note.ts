@@ -1,5 +1,11 @@
 // An automation run's result as a note in its bot's Chat: the person sees it, the bot reads it later.
 
+import { cloudConversation } from '../../shared/connectors/connector-cloud-schemas'
+import { localReplyAccount } from '../external-conversations/local-connector-replies'
+import { enqueueLocalConversationPost } from '../local-connectors/post-to-owner'
+import type { ConnectorTurnFor } from '../../shared/connectors/connector-cloud-contract'
+import type { ConnectorResult } from '../connector-cloud/connector-cloud-request'
+import type { ConversationKey } from '../external-conversations/external-conversation-types'
 import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
 import {
   formatMioSessionAddress,
@@ -83,6 +89,36 @@ export function runtimeNoteToChat(
       automationResultNoteClientMessageId(note.runId),
       automationResultNoteBody(note)
     )
+}
+
+/** The run's conversation as the Chat shows the sender of its result. */
+export function runtimeReplyInThread(
+  runtime: MioRuntimeService
+): (
+  conversation: ConversationKey,
+  replyId: string,
+  text: string,
+  turnFor: ConnectorTurnFor
+) => Promise<ConnectorResult<{ notices?: string[] }>> | null {
+  return (conversation, replyId, text, turnFor) => {
+    if (localReplyAccount(conversation)) {
+      return enqueueLocalConversationPost(runtime, {
+        conversation,
+        postId: replyId,
+        text
+      }).then((saved) =>
+        saved
+          ? { ok: true, value: {} }
+          : { ok: false, status: 503, error: 'local_delivery_failed', retryAfterMs: null }
+      )
+    }
+    const cloud = cloudConversation(conversation)
+    return cloud
+      ? (runtime
+          .getConnectorCloud()
+          ?.reply({ replyId, conversation: cloud, turnId: Date.now(), text, turnFor }) ?? null)
+      : null
+  }
 }
 
 /** The run's conversation as the Chat shows the sender of its result. */

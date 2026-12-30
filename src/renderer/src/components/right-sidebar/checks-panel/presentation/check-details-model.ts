@@ -8,6 +8,7 @@ export { formatCheckTimestamp } from '@/components/github/pr-check-presentation'
 
 export type CheckDetailsLoadState = {
   requestId?: number
+  wakeWslDistro?: boolean
   loading: boolean
   details: PRCheckRunDetails | null
   error: string | null

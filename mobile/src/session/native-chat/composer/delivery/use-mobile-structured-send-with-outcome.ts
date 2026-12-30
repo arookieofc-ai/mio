@@ -19,6 +19,7 @@ import type { StructuredAgentSessionComposerOptions } from '../../../../../../sr
 import { structuredAgentSessionGoalObjective } from '../../../../../../src/shared/agent-session/view/structured-agent-session-goal-mode'
 import { translate } from '../../../../i18n/mobile-i18n'
 import type { AgentSessionSlashCommand } from '../../../../../../src/shared/agent-session/agent-session-wire'
+import { getMobileNativeChatAccountSelection } from '../../agent-session/mobile-native-chat-account-selection-store'
 import type { StructuredAgentSessionState } from '../../../../../../src/shared/agent-session/view/live-read/structured-agent-session-reducer'
 import { mobileStructuredSendQueues } from './mobile-structured-send-queue-rule'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
@@ -79,6 +80,7 @@ export function useMobileStructuredSendWithOutcome(args: {
   // Older hosts accept neither per-chat model nor effort.
   /** The chat's own model and effort each send carries; absent for an older host, which takes neither. */
   sendSelection?: () => Pick<StructuredAgentSessionSendControl, 'options' | 'selection'>
+  accountSessionKey?: string
   sendOptions?: () => Readonly<Record<string, string>> | undefined
   // An older host refuses a send body carrying `skills`; there the `$name` text stands alone.
   takesSkills?: boolean
@@ -110,6 +112,7 @@ export function useMobileStructuredSendWithOutcome(args: {
     sendsOut,
     sessionCommands,
     sendSelection,
+    accountSessionKey,
     sessionId,
     stateRef,
     stopping,
@@ -139,6 +142,10 @@ export function useMobileStructuredSendWithOutcome(args: {
         return 'rejected'
       }
       const captured = sendSelection?.() ?? { options: sendOptions?.() }
+      const account =
+        accountSessionKey !== undefined
+          ? getMobileNativeChatAccountSelection(accountSessionKey)
+          : undefined
       const sendAttachments = attachments ?? []
       const hasAttachments = Boolean(sendAttachments.length || images?.length)
       // Goal mode: the host sets the objective, or an agent-owned goal takes it as its own /goal.
@@ -231,6 +238,7 @@ export function useMobileStructuredSendWithOutcome(args: {
         body,
         queuedAt: Date.now(),
         ...captured,
+        ...(account !== undefined ? { account } : {}),
         afterSequence: stateRef.current.cursor?.sequence,
         ...(stopping ? { sentWhileStopping: true as const } : {})
       }
@@ -252,6 +260,7 @@ export function useMobileStructuredSendWithOutcome(args: {
           ? { delivery: 'queue-if-active' as const }
           : {}),
         ...captured,
+        ...(account !== undefined ? { account } : {}),
         ...(intent?.usageLimitContinuationOfTurnItemId
           ? { usageLimitContinuationOfTurnItemId: intent.usageLimitContinuationOfTurnItemId }
           : {}),
@@ -288,6 +297,7 @@ export function useMobileStructuredSendWithOutcome(args: {
       sendsOut,
       sessionCommands,
       sendSelection,
+      accountSessionKey,
       sessionId,
       stateRef,
       stopping,

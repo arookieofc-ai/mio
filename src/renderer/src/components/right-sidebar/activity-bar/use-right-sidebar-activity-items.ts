@@ -1,6 +1,7 @@
 import { useWorktreeHasChatTurnDiffs } from '@/store/native-chat/chat-turn-diffs-store'
 import { useMemo } from 'react'
 import { Bug } from 'lucide-react'
+import { selectAgentTasksAvailable } from '@/app-shell/sidebar-chat-dock'
 import { useAppStore } from '@/store'
 import { useRepoById } from '@/store/repos/use-repository-catalog'
 import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
@@ -55,6 +56,7 @@ export function useRightSidebarActivityItems({
 }): RightSidebarActivityItems {
   const t = useTranslate()
   const languageRevision = useUiLanguageRevision()
+  const agentTasksAvailable = useAppStore(selectAgentTasksAvailable)
   const explorerShortcut = useShortcutLabel('sidebar.explorer.toggle')
   const sourceControlShortcut = useShortcutLabel('sidebar.sourceControl.toggle')
   const checksShortcut = useShortcutLabel('sidebar.checks.toggle')
@@ -117,6 +119,7 @@ export function useRightSidebarActivityItems({
     const builtInItems: ActivityBarItem[] = [
       ...getDefaultRightSidebarActivityItems({
         t,
+        agentTasksAvailable,
         explorerShortcut,
         sourceControlShortcut,
         checksShortcut,
@@ -150,6 +153,7 @@ export function useRightSidebarActivityItems({
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- translate() reads the UI language implicitly.
   }, [
     checksShortcut,
+    agentTasksAvailable,
     explorerShortcut,
     pluginPanelErrors,
     visiblePluginPanels,

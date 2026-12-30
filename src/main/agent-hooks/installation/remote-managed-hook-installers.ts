@@ -43,7 +43,7 @@ export type RemoteManagedHookInstallOptions = {
 }
 
 type RemoteManagedHookInstaller = readonly [
-  AgentHookInstallStatus['agent'],
+  AgentHookTarget,
   (
     sftp: SFTPWrapper,
     remoteHome: string,

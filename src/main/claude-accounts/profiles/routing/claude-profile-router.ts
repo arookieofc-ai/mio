@@ -129,6 +129,10 @@ export class ClaudeProfileRouter {
     return findClaudeAccount(this.args.getSettings(), accountId)
   }
 
+  savedAccounts(): readonly ClaudeManagedAccount[] {
+    return this.args.getSettings().claudeManagedAccounts
+  }
+
   systemDefaultHome(): string {
     return resolveClaudeDefaultHome(this.userHome, this.userConfigDir())
   }
@@ -145,33 +149,28 @@ export class ClaudeProfileRouter {
 
   /** Publish the pointer before starting background setup. */
   publish(): void {
-    if (!this.writePointer()) {
-      return
-    }
     // Create missing or covered folders without a login so they can sign in separately.
-    const profile = this.selectedProfile()
+    const profile = this.writePointer() ? this.selectedProfile() : null
     if (profile) {
       this.setUpInBackground(profile)
     }
   }
 
   private writePointer(): boolean {
-    if (this.args.getSettings().claudeManagedAccounts.length === 0) {
+    if (this.savedAccounts().length === 0) {
       rmSync(this.pointerPath, { force: true })
       return false
     }
     const home = this.routedProfile()?.home ?? ''
-    // Avoid rewriting the pointer on every launch.
-    let currentHome: string | null = null
     try {
-      currentHome = readFileSync(this.pointerPath, 'utf8')
+      if (readFileSync(this.pointerPath, 'utf8') === home) {
+        return true
+      }
     } catch {
-      currentHome = null
+      // A missing or unreadable pointer needs publishing.
     }
-    if (currentHome !== home) {
-      mkdirSync(dirname(this.pointerPath), { recursive: true, mode: 0o700 })
-      writeFileAtomically(this.pointerPath, home, { mode: 0o600 })
-    }
+    mkdirSync(dirname(this.pointerPath), { recursive: true, mode: 0o700 })
+    writeFileAtomically(this.pointerPath, home, { mode: 0o600 })
     return true
   }
 

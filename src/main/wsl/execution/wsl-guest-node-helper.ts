@@ -57,6 +57,9 @@ export async function runWslGuestNodeHelper(args: {
   helperLabel: string
   helperArgs: readonly string[]
   input?: string
+  signal?: AbortSignal
+  onStderr?: WslSpec['onStderr']
+  loginPath?: WslSpec['loginPath']
   timeoutMs: number
   maxOutputBytes?: number
   /** Throws once the distro stopped; `wsl -d` would boot it again. */
@@ -68,11 +71,13 @@ export async function runWslGuestNodeHelper(args: {
   }
   const requireRunning = args.requireRunning ?? (async () => {})
   const run = async (spec: WslSpec, timeoutMs?: number) => {
+    args.signal?.throwIfAborted()
     await requireRunning()
     return runGuest(args.distro, spec, timeoutMs)
   }
   const key = args.distro.toLowerCase()
   const runHelper = async (node: string, guestHelper: string): Promise<string> => {
+    args.signal?.throwIfAborted()
     await requireRunning()
     return runGuest(
       args.distro,
@@ -80,7 +85,9 @@ export async function runWslGuestNodeHelper(args: {
         program: '/usr/bin/env',
         args: ['-u', 'NODE_OPTIONS', node, guestHelper, ...args.helperArgs],
         input: args.input,
-        loginPath: 'none'
+        signal: args.signal,
+        onStderr: args.onStderr,
+        loginPath: args.loginPath ?? 'none'
       },
       args.timeoutMs,
       args.maxOutputBytes

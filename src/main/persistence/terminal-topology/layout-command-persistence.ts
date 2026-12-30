@@ -16,7 +16,14 @@ import type {
   DurableProfileStateMutation,
   StoreRuntimeState
 } from '../loading-store/store-runtime-state'
-import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../shared/execution-host/execution-host'
+import {
+  prepareWslMoveSessionRewrite,
+  type WslMoveSessionRewrite
+} from '../moving-wsl-projects/desktop-state/wsl-move-session-seed'
 import {
   applyLayout,
   applyEditorFileRenamesInPartitions,
@@ -135,6 +142,31 @@ export class LayoutCommandPersistence {
   }
 
   /** Atomically rename across partitions; no panes change, so binding generations/fences stay put. */
+  applyWslMoveSessionRewrite(command: WslMoveSessionRewrite): Promise<string[]> {
+    const context = this[layoutCommandPersistenceContext]
+    const commit = topologyCommitContext(context)
+    const hostId =
+      command.kind === 'seed' ? command.scope.destinationHostId : LOCAL_EXECUTION_HOST_ID
+    return context.runtime.runDurableMutation(
+      writingOnly<string[]>([hostId], () => {
+        const prepared = prepareWslMoveSessionRewrite(
+          command,
+          commit.getSession(LOCAL_EXECUTION_HOST_ID),
+          commit.getSession(hostId)
+        )
+        if (!prepared) {
+          return { value: [], persist: false }
+        }
+        const rollback = writeRestorable(
+          () => commit.getSession(hostId),
+          (value) => commit.markDirty(assignWorkspaceSessionPartition(commit.state, hostId, value)),
+          keepFrozen(hostId, prepared.session, commit)
+        )
+        return { value: prepared.workspaceIds, rollback }
+      })
+    )
+  }
+
   applyEditorFileRenamesAcrossPartitions(
     batches: readonly { hostId: string; command: CommandOf<'renameEditorFiles'> }[]
   ): Promise<LayoutApplyOutcome> {

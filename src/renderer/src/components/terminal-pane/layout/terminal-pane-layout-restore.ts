@@ -12,6 +12,7 @@ import { resolveParkRevealLiveTuiLeafIds } from '../parking/lifecycle/park-revea
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
 import { mapRestoredPaneTitlesByPaneId } from '../titles/restored-pane-titles'
 import { replayLayoutWithOneShotParkIntent } from '../parking/one-shot-park-replay'
+import { takeRestoredPaneFocus } from '@/runtime/workspace-layout/intents/layout-owner-pane-intents'
 
 export function restoreTerminalPaneLayout(args: {
   manager: PaneManager
@@ -88,6 +89,7 @@ export function restoreTerminalPaneLayout(args: {
     deps.paneTitlesRef.current = { ...deps.paneTitlesRef.current, ...restoredTitles }
   }
   const restoredActivePaneId =
+    takeRestoredPaneFocus(deps.tabId, restoredPaneByLeafId) ??
     (initialLayoutRef.current.activeLeafId
       ? restoredPaneByLeafId.get(initialLayoutRef.current.activeLeafId)
       : null) ??

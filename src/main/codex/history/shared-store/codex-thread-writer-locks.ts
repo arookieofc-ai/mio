@@ -43,7 +43,7 @@ type ProbeSpec = { program: string; args: string[]; env?: NodeJS.ProcessEnv; std
 
 // null when a helper started but gave no usable answer (a timeout, a crash, a spawn error that
 // may pass); `unavailable` only when no helper program exists here.
-async function startProbe(
+export async function startCodexThreadLockProbe(
   dirs: string[],
   hold: boolean,
   threadIds: readonly string[] = [],
@@ -54,6 +54,7 @@ async function startProbe(
     signal?: AbortSignal
     perlPath?: string
     sweepViaStdin?: boolean
+    windowsWriterProbe?: 'check' | 'wait'
   } = {}
 ): Promise<LockHold | null> {
   options.signal?.throwIfAborted()
@@ -71,7 +72,11 @@ async function startProbe(
     return run({
       program: windowsPowerShellPath(),
       args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', POWERSHELL_PROBE],
-      env: { ...env, MIO_CODEX_THREAD_LOCKS: dirs.join('|'), MIO_CODEX_HOLD: hold ? '1' : '0' },
+      env: {
+        ...env,
+        MIO_CODEX_THREAD_LOCKS: dirs.join('|'),
+        MIO_CODEX_HOLD: options.windowsWriterProbe ?? (hold ? '1' : '0')
+      },
       stdin
     })
   }
@@ -192,10 +197,9 @@ async function runProbe(
   if ((answer === null && failedToStart) || answer === 'no-flock') {
     return { answer: 'unavailable' }
   }
-  if (answer === 'ready' || timedOut) {
-    return null
-  }
-  return answer === 'held' || answer === 'idle' || answer === 'unknown' ? { answer } : null
+  return !timedOut && (answer === 'held' || answer === 'idle' || answer === 'unknown')
+    ? { answer }
+    : null
 }
 
 export type ThreadLockSweepResult = 'swept' | 'unavailable' | 'unknown'
@@ -209,7 +213,7 @@ export async function sweepCodexThreadLockFolder(
   if (sweepIds.length === 0) {
     return 'swept'
   }
-  const probe = await startProbe([locksDir], false, [], undefined, sweepIds, {
+  const probe = await startCodexThreadLockProbe([locksDir], false, [], undefined, sweepIds, {
     allowShellFallback: false,
     sweepViaStdin: true,
     ...options
@@ -228,10 +232,9 @@ export async function sweepCodexThreadLockFolder(
  * and any lock file left in the folder counts, as before.
  */
 async function sweepCodexThreadLocks(locksDir: string): Promise<boolean> {
-  const probe = await startProbe([locksDir], false)
-  return probe && probe.answer !== 'unavailable'
-    ? probe.answer !== 'idle'
-    : keepsThreadLock(locksDir)
+  const probe = await startCodexThreadLockProbe([locksDir], false)
+  const answer = probe?.answer
+  return answer && answer !== 'unavailable' ? answer !== 'idle' : keepsThreadLock(locksDir)
 }
 
 // `no-helper`: busy because no helper can run here to hold coordination.
@@ -253,7 +256,7 @@ export async function moveIdleThreadLockFolder(
   const accountLocks = join(accountHome, WRITER_LOCKS)
   // A coordination file a Codex created mid-move would go unheld.
   await mkdir(accountLocks, { recursive: true })
-  const hold = await startProbe([accountLocks, join(storeHome, WRITER_LOCKS)], true)
+  const hold = await startCodexThreadLockProbe([accountLocks, join(storeHome, WRITER_LOCKS)], true)
   if (hold?.answer === 'held') {
     return 'held'
   }
@@ -298,17 +301,18 @@ const NO_THREAD = '-'
 
 /**
  * Holds Codex's coordination in every folder, after deleting free thread locks there as Codex does.
- * No Codex can take a thread lock while it lasts, so any thread lock file left in a folder is held,
- * or was let go since; callers check each thread's file themselves. Null when it can't be taken.
+ * No Codex can take a thread lock while it lasts. Callers can require idle threads up front
+ * or check individual files under the hold. Null when the requested hold can't be taken.
  */
 export async function holdThreadLockFolders(
   locksDirs: string[],
   /** Gets the helper's PID: killing it lets go of everything it holds. */
   onSpawn?: (pid: number) => void,
   /** Only these threads' locks are swept (all when empty), so other threads' are never tried. */
-  sweepIds: readonly string[] = []
+  sweepIds: readonly string[] = [],
+  requireIdleIds: readonly string[] = [NO_THREAD]
 ): Promise<ThreadLockFoldersHold | null> {
-  const hold = await startProbe(locksDirs, true, [NO_THREAD], onSpawn, sweepIds)
+  const hold = await startCodexThreadLockProbe(locksDirs, true, requireIdleIds, onSpawn, sweepIds)
   return hold && 'release' in hold && hold.stillHeld() ? hold : null
 }
 

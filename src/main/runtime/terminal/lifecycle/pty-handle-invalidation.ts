@@ -8,6 +8,12 @@ import {
 import type { RuntimePtyWorktreeRecord } from '../records/runtime-terminal-state-records'
 
 export abstract class MioRuntimeWithInvalidateAllHandlesForPty extends MioRuntimeWithResolveKnownWorkspaceFileTarget {
+  protected clearPtyLivenessVerdict(ptyId: string): void {
+    if (this.ptyLivenessVerdictByPtyId.delete(ptyId)) {
+      this.terminalIdentity.handleTouches.touchPty(ptyId)
+    }
+  }
+
   protected abstract getOrCreatePtyWorktreeRecord(ptyId: string): RuntimePtyWorktreeRecord | null
 
   protected retirePredecessorPtyExitEvidence(pty: RuntimePtyWorktreeRecord): void {
@@ -169,7 +175,7 @@ export abstract class MioRuntimeWithInvalidateAllHandlesForPty extends MioRuntim
         this.retirePredecessorPtyExitEvidence(existingPty)
       }
     }
-    this.ptyLivenessVerdictByPtyId.delete(ptyId)
+    this.clearPtyLivenessVerdict(ptyId)
     this.stopRequestedPtyIds.delete(ptyId)
     if (options.awaitsRegistration !== false) {
       // Why: surface absence cannot distinguish an in-flight admission from a completed headless lifecycle.

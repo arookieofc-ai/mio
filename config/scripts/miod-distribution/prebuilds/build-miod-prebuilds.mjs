@@ -10,11 +10,13 @@ import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { NODE_RUNTIME_PIN } from '../../../../src/shared/node-runtime/node-runtime-pin.ts'
 import {
+  MIOD_PROCESS_QUERY_SLOT_FILE,
   MIOD_PROVIDER_EXEC_SLOT_FILE,
   MIOD_WORKTREE_COW_CLONE_SLOT_FILE
 } from '../../../../src/shared/remote-runtime/miod-distribution/miod-artifacts.ts'
 import { buildProviderExec } from '../../native-build/posix/build-provider-exec.mjs'
 import { buildWorktreeCowClone } from '../../native-build/build-worktree-cow-clone.mjs'
+import { buildProcessQueryMacos } from '../../native-build/macos/build-process-query-macos.mjs'
 import {
   assertCompatSlotHost,
   findPostBaselineNodeApiNames,
@@ -27,6 +29,7 @@ import {
   sha256Of,
   slotGlibcFloor,
   slotNeedsProviderExec,
+  slotNeedsProcessQuery,
   slotSourceFiles,
   SLOT_NAPI_VERSION
 } from './miod-prebuild-slot-contents.mjs'
@@ -268,7 +271,10 @@ async function build() {
         [
           MIOD_WORKTREE_COW_CLONE_SLOT_FILE,
           buildWorktreeCowClone(join(buildDir, 'mio-worktree-cow-clone'), slot.split('-')[1])
-        ]
+        ],
+        ...(slotNeedsProcessQuery(slot)
+          ? [[MIOD_PROCESS_QUERY_SLOT_FILE, buildProcessQueryMacos({ target: slot })]]
+          : [])
       ]
     : []
 

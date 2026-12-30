@@ -67,6 +67,56 @@ export function triggerCodeAction(
   dispatchCodeAction(view, ctx, action, captureEditorNavigation(view), pos, coords)
 }
 
+export function runEditorNavigationAction(
+  view: EditorView | null,
+  ctx: CodeNavigationContext,
+  action: 'definition' | 'references'
+): void {
+  if (view) {
+    triggerCodeAction(view, ctx, action)
+  }
+}
+
+export function openEditorOutline(view: EditorView | null, ctx: CodeNavigationContext): void {
+  if (view) {
+    triggerCodeAction(view, ctx, 'outline')
+  }
+}
+
+export function openEditorFileHistory(view: EditorView | null): void {
+  const request = view ? captureEditorNavigation(view)?.fileHistory?.() : undefined
+  if (request) {
+    useCodeIntelligenceStore.setState({ fileHistoryRequest: request })
+  }
+}
+
+export function openEditorRecentLocations(view: EditorView | null): void {
+  if (view) {
+    captureEditorNavigation(view)?.recentLocations?.show()
+  }
+}
+
+export type EditorNavigationActions = {
+  onOpenOutline: () => void
+  onGoToDefinition: () => void
+  onFindReferences: () => void
+  onOpenFileHistory: () => void
+  onOpenRecentLocations: () => void
+}
+
+export function createEditorNavigationActions(
+  viewRef: { readonly current: EditorView | null },
+  ctx: CodeNavigationContext
+): EditorNavigationActions {
+  return {
+    onOpenOutline: () => openEditorOutline(viewRef.current, ctx),
+    onGoToDefinition: () => runEditorNavigationAction(viewRef.current, ctx, 'definition'),
+    onFindReferences: () => runEditorNavigationAction(viewRef.current, ctx, 'references'),
+    onOpenFileHistory: () => openEditorFileHistory(viewRef.current),
+    onOpenRecentLocations: () => openEditorRecentLocations(viewRef.current)
+  }
+}
+
 export function runCodeEditorClipboardCommand(
   view: EditorView | null,
   readOnly: boolean,

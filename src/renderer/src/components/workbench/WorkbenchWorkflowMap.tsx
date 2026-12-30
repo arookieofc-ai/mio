@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { List, Network } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import { Button } from '../ui/button'
 import { PipelineTopology } from '../automations/PipelineTopology'
 import type { MapNodeKind } from '../automations/map/PipelineMapNode'
@@ -9,6 +10,8 @@ import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent
 import type { WorkflowNodeDef, WorkflowNodeKind, WorkflowPreset } from './workflow-presets'
 import { WorkbenchAutomationBar, idleWorkflowStages } from './workbench-automation-bar'
 import { workflowStepGroups } from './workflow-step-groups'
+
+const detailsClassName = 'mx-auto w-full max-w-(--chat-content-max-width) px-4'
 
 const stepKind: Record<WorkflowNodeKind, MapNodeKind> = {
   analyze: 'review',
@@ -41,14 +44,14 @@ export function WorkbenchWorkflowMap({
   const { nodes, regression, configurationError } = preset
   if (configurationError) {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <p role="alert" className={cn(detailsClassName, 'text-sm text-destructive')}>
         {configurationError}
       </p>
     )
   }
   if (preset.id === 'bugfix' || preset.projectVerify) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className={cn(detailsClassName, 'text-sm text-muted-foreground')}>
         {t(
           'automations.regression.runPlan',
           'Mio investigates the reported defect, reproduces it, and checks the fix against the acceptance criterion for this Run.'
@@ -58,7 +61,7 @@ export function WorkbenchWorkflowMap({
   }
   if (regression) {
     return (
-      <div className="flex flex-col gap-2 text-sm">
+      <div className={cn(detailsClassName, 'flex flex-col gap-2 text-sm')}>
         <p>{regression.criterion}</p>
         <code className="break-all text-xs">{regression.command}</code>
         <code className="break-all text-xs">{regression.verify}</code>
@@ -68,16 +71,48 @@ export function WorkbenchWorkflowMap({
   const { primary, repairFor, duplicateRepair } = workflowStepGroups(nodes)
   const stages = idleWorkflowStages(nodes, labelOf, defaultAgent)
   const steps = (
-    <WorkbenchAutomationBar
-      stages={stages}
-      selectedNodeId={selected}
-      onSelectNode={onSelect}
-      onInsertNode={onInsertNode}
-      onDeleteNode={onDeleteNode}
-    />
+    <div className="p-4">
+      <WorkbenchAutomationBar
+        stages={stages}
+        selectedNodeId={selected}
+        onSelectNode={onSelect}
+        onInsertNode={onInsertNode}
+        onDeleteNode={onDeleteNode}
+      />
+    </div>
   )
   if (duplicateRepair || new Set(nodes.map((node) => node.id)).size !== nodes.length) {
     return steps
+  }
+  const viewSwitcher = (
+    <div className="flex items-center gap-1">
+      <Button
+        size="sm"
+        variant={showMap ? 'secondary' : 'ghost'}
+        aria-pressed={showMap}
+        onClick={() => setShowMap(true)}
+      >
+        <Network />
+        {t('automations.map.title', 'Workflow map')}
+      </Button>
+      <Button
+        size="sm"
+        variant={showMap ? 'ghost' : 'secondary'}
+        aria-pressed={!showMap}
+        onClick={() => setShowMap(false)}
+      >
+        <List />
+        {t('automations.map.steps', 'Steps')}
+      </Button>
+    </div>
+  )
+  if (!showMap) {
+    return (
+      <div className="flex flex-1 flex-col">
+        <div className="border-y bg-card px-2 py-1">{viewSwitcher}</div>
+        {steps}
+      </div>
+    )
   }
   const edges: PipelineEdge[] = []
   primary.forEach((node, index) => {
@@ -91,50 +126,24 @@ export function WorkbenchWorkflowMap({
     }
   })
   return (
-    <div className="grid min-w-0 gap-2">
-      <div className="flex items-center gap-1">
-        <Button
-          size="sm"
-          variant={showMap ? 'secondary' : 'ghost'}
-          aria-pressed={showMap}
-          onClick={() => setShowMap(true)}
-        >
-          <Network />
-          {t('automations.map.title', 'Workflow map')}
-        </Button>
-        <Button
-          size="sm"
-          variant={showMap ? 'ghost' : 'secondary'}
-          aria-pressed={!showMap}
-          onClick={() => setShowMap(false)}
-        >
-          <List />
-          {t('automations.map.steps', 'Steps')}
-        </Button>
-      </div>
-      {showMap ? (
-        <PipelineTopology
-          graph={{
-            nodes: nodes.map((node) => ({
-              id: node.id,
-              name: labelOf(node),
-              prompt: node.instruction || node.defaultDescription
-            })),
-            entry: primary[0] ? [primary[0].id] : [],
-            edges
-          }}
-          kinds={new Map(nodes.map((node) => [node.id, stepKind[node.kind]]))}
-          agents={
-            new Map(
-              stages.flatMap((stage) => (stage.agent ? [[stage.id, stage.agent] as const] : []))
-            )
-          }
-          selected={selected}
-          onSelect={onSelect}
-        />
-      ) : (
-        steps
-      )}
-    </div>
+    <PipelineTopology
+      fill
+      toolbarStart={viewSwitcher}
+      graph={{
+        nodes: nodes.map((node) => ({
+          id: node.id,
+          name: labelOf(node),
+          prompt: node.instruction || node.defaultDescription
+        })),
+        entry: primary[0] ? [primary[0].id] : [],
+        edges
+      }}
+      kinds={new Map(nodes.map((node) => [node.id, stepKind[node.kind]]))}
+      agents={
+        new Map(stages.flatMap((stage) => (stage.agent ? [[stage.id, stage.agent] as const] : [])))
+      }
+      selected={selected}
+      onSelect={onSelect}
+    />
   )
 }

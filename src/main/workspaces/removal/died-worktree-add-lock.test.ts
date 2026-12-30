@@ -12,6 +12,9 @@ import { areWorktreePathsEqual } from '../../git/worktrees/catalog/worktree-path
 import { removeWorktree } from '../../git/worktrees/removal/worktree-removal'
 import { findRegisteredWorktreeReleasingDiedAddLock } from './died-worktree-add-lock'
 import { CLIENT_REMOVAL_HOME } from './worktree-removal-home-guard'
+import { partialRuntimeStore } from '../../runtime/construction/test-context/runtime-store-partial-fixture'
+import { scanWorkspaceCleanup } from '../../ipc/workspace-cleanup/workspace-cleanup-scan'
+import { canQueueWorkspaceCleanupCandidate } from '../../../shared/workspace-cleanup/workspace-cleanup'
 
 const execFileAsync = promisify(execFile)
 installRealWorkerThreadChildProcesses()
@@ -55,6 +58,25 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await removeTree(scratchDir)
+})
+
+it('respects a live Git lock through cleanup discovery and a fresh removal check', async () => {
+  const repo = { id: 'repo', path: repoPath, displayName: 'repo', badgeColor: '#000', addedAt: 0 }
+  const store = partialRuntimeStore({ getRepos: () => [repo] })
+  await git(['worktree', 'lock', '--reason', 'portable volume', worktreePath], repoPath)
+  const scan = await scanWorkspaceCleanup(store, { includeAllWorkspaces: true })
+  expect(scan.errors).toEqual([])
+  const locked = scan.candidates.find((row) => areWorktreePathsEqual(row.path, worktreePath))
+  if (!locked) {
+    throw new Error('Locked worktree missing from cleanup scan')
+  }
+  expect(locked.blockers).toContain('locked-by-git')
+  expect(canQueueWorkspaceCleanupCandidate(locked)).toBe(false)
+
+  await git(['worktree', 'unlock', worktreePath], repoPath)
+  const fresh = await scanWorkspaceCleanup(store, { worktreeIds: [locked.worktreeId] })
+  expect(fresh.candidates).toHaveLength(1)
+  expect(canQueueWorkspaceCleanupCandidate(fresh.candidates[0])).toBe(true)
 })
 
 it('releases a died add lock on a missing checkout so removal completes', async () => {

@@ -1,6 +1,7 @@
 import type {
   ClaudeRateLimitAccountsState,
-  CodexRateLimitAccountsState
+  CodexRateLimitAccountsState,
+  ManagedDataRoster
 } from '../../../../../shared/agent-accounts/managed-account-types'
 import type { RateLimitState } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { RuntimeRpcResponse } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
@@ -10,7 +11,7 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 import { translate } from '@/i18n/i18n'
 
 // Mirrors MioRuntime.getAccountsSnapshot() / the accounts.subscribe payload.
-export type ProviderAccountsSnapshot = {
+export type ProviderAccountsSnapshot = ManagedDataRoster & {
   claude: ClaudeRateLimitAccountsState
   codex: CodexRateLimitAccountsState
   rateLimits: RateLimitState | null

@@ -8,7 +8,7 @@ import { useAppStore } from '@/store'
 import { buildWorkspaceSessionPayload } from '@/lib/workspace/persistence/workspace-session'
 import { persistWorkspaceSessionByHost } from '@/lib/workspace/persistence/workspace-session-host-persistence'
 import { workspaceSleepTarget } from './workspace-sleep-target'
-import { followWorkspaceSleep } from './workspace-sleep-follower'
+import { followWorkspaceSleep, interruptProjectMoveSleep } from './workspace-sleep-follower'
 
 type Pause = {
   worktreeIds: Set<string>
@@ -23,9 +23,22 @@ export function createProjectMovePauseFollower(
 ): {
   request: (request: ProjectMovePauseRequest) => Promise<void>
   follow: (notice: WorkspaceSleepNotice) => void
+  disconnect: () => void
 } {
   const pauses = new Map<string, Pause>()
+  function release(requestId: string): void {
+    const pause = pauses.get(requestId)
+    pauses.delete(requestId)
+    for (const worktreeId of pause?.started ?? []) {
+      interruptProjectMoveSleep(worktreeId, requestId)
+    }
+  }
   return {
+    disconnect: () => {
+      for (const requestId of pauses.keys()) {
+        release(requestId)
+      }
+    },
     request: async (request) => {
       const envelope = {
         requestId: request.requestId,
@@ -36,7 +49,7 @@ export function createProjectMovePauseFollower(
           throw new Error('project_move_pause_unsupported_protocol')
         }
         if (request.phase === 'release') {
-          pauses.delete(request.requestId)
+          release(request.requestId)
           return
         }
         if (request.phase === 'prepare') {

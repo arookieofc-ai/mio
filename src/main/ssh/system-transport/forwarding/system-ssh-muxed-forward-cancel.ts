@@ -19,6 +19,10 @@ export function parseControlPath(stdout: string): string | null {
   return path && path.toLowerCase() !== 'none' ? path : null
 }
 
+export function formatOpenSshForwardHost(host: string): string {
+  return host.includes(':') && !host.startsWith('[') ? `[${host}]` : host
+}
+
 /** Read no config: -O cancel also cancels its configured forwards, which may belong to the user. */
 export function buildMuxedLocalForwardCancelArgs(
   controlPath: string,
@@ -35,7 +39,7 @@ export function buildMuxedLocalForwardCancelArgs(
     '-O',
     'cancel',
     '-L',
-    `127.0.0.1:${localPort}:${remoteHost}:${remotePort}`,
+    `127.0.0.1:${localPort}:${formatOpenSshForwardHost(remoteHost)}:${remotePort}`,
     '--',
     'mio-muxed-forward-cancel'
   ]

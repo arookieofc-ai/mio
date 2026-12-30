@@ -8,6 +8,7 @@ import { assertAgentPromptRequestActive, waitForAgentPromptPromise } from './age
 import { MioRuntimeWithResubmitHeldAgentPrompt } from './terminal-agent-prompt-resubmit'
 import { detectTerminalWaitBlockedReason } from '../wait/terminal-wait-detection'
 import {
+  projectedComposerDraft,
   projectTerminalVisibleLines,
   restoreProjectedComposerDraft
 } from '../../../daemon/emulation/terminal-screen-projection'
@@ -23,13 +24,14 @@ const SUBMIT_HOLD_SCREEN_RETRIES = 2
 /** A dialog on a screen, read with the composer's draft put back, unless that draft is exactly the
  *  brief: its own text may read like a dialog. Any other draft may be a dialog's selected row. */
 function readSubmitHoldOnScreen(
-  screen: { lines: string[]; draft?: string },
+  screen: Pick<RuntimeVisibleTerminalState, 'lines' | 'draft' | 'composerDraft'>,
   briefDrafts: readonly string[]
 ): RuntimeTerminalWaitBlockedReason | null {
-  const holdsBrief = briefDrafts.some((brief) => isHeldAgentPromptDraft(screen.draft, brief, 0))
+  const composerDraft = projectedComposerDraft(screen)
+  const holdsBrief = briefDrafts.some((brief) => isHeldAgentPromptDraft(composerDraft, brief, 0))
   const lines = holdsBrief
     ? screen.lines
-    : restoreProjectedComposerDraft(screen.lines, screen.draft)
+    : restoreProjectedComposerDraft(screen.lines, composerDraft)
   return detectTerminalWaitBlockedReason(lines.join('\n'))
 }
 
@@ -46,12 +48,17 @@ function isAntigravityEmptyComposerRows(lines: readonly string[]): boolean {
 }
 
 function isAntigravityProviderComposerEmpty(
-  screen: Pick<RuntimeVisibleTerminalState, 'lines' | 'draft' | 'isAlternateScreen'> | null
+  screen: Pick<
+    RuntimeVisibleTerminalState,
+    'lines' | 'draft' | 'composerDraft' | 'isAlternateScreen'
+  > | null
 ): boolean {
   if (!screen || screen.isAlternateScreen || !screen.lines.some((line) => line.trim() !== '')) {
     return false
   }
-  return isAntigravityEmptyComposerRows(restoreProjectedComposerDraft(screen.lines, screen.draft))
+  return isAntigravityEmptyComposerRows(
+    restoreProjectedComposerDraft(screen.lines, projectedComposerDraft(screen))
+  )
 }
 
 function isAntigravityEmulatorComposerEmpty(emulator: HeadlessEmulator): boolean {

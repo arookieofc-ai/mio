@@ -12,9 +12,11 @@ import {
 } from '../../../../../shared/bots/bot-item-activity'
 import { BotItemActivityRow } from './BotItemActivityRow'
 import { BotItemCommentCard } from './BotItemCommentCard'
+import { BotItemCommentWaitCard } from './BotItemCommentWaitCard'
 import { BotItemWaitCard } from './BotItemWaitCard'
 import { botItemCommentDraftScope } from './bot-item-comment-draft'
 import { revealBotItemComment } from './bot-item-comment-reveal'
+import { useBotItemOffline } from './bot-item-offline-context'
 import type { BotItemQuickReplyActions } from './use-bot-item-question-steps'
 import type { BotItemPendingComments } from '../../../../../shared/bots/bot-item-pending-comments'
 import { botItemPendingWordsBesideAnswers } from '../../../../../shared/bots/bot-item-sent-answers'
@@ -24,6 +26,10 @@ import {
   filterBotCollaboration,
   type BotCollaborationFilter
 } from '../bot-collaboration-filter-model'
+import {
+  botItemAnswerTo,
+  botItemUnansweredComment
+} from '../../../../../shared/bots/bot-item-comment-wait'
 
 export type BotItemActivityHandle = {
   reveal: (eventId: string, mark: 'focus' | 'flash') => void
@@ -47,11 +53,17 @@ export function BotItemActivityList({
   ref?: Ref<BotItemActivityHandle>
 }): React.JSX.Element {
   const t = useTranslate()
+  const offline = useBotItemOffline()
   const entries = botItemActivity(item, events)
   const waitKey = botItemWaitEntryKey(item, entries)
   const liveAskId = botItemLiveAskKey(entries)
   const list = useRef<HTMLDivElement | null>(null)
   const [filter, setFilter] = useState<BotCollaborationFilter>('all')
+  const unanswered = pending?.shown.at(-1)?.event ?? botItemUnansweredComment(events)
+  const [openedOn] = useState(unanswered?.id)
+  // The comment a waiting card last stood under: its answer opens out of that card.
+  const [waitedOn, setWaitedOn] = useState<string | null>(null)
+  const grownId = waitedOn === null ? undefined : botItemAnswerTo(events, waitedOn)?.id
   const { rows, counts } = filterBotCollaboration(entries, filter, waitKey)
   const reveal: BotItemActivityHandle['reveal'] = (eventId, mark) => {
     if (filter !== 'all' && !rows.some((entry) => entry.key === eventId)) {
@@ -93,7 +105,9 @@ export function BotItemActivityList({
                 }
                 onJump={(eventId) => reveal(eventId, 'focus')}
                 liveAskId={liveAskId}
+                offline={offline}
                 quickReplies={quickReplies}
+                grows={entry.event.id === grownId}
               />
             )
           }
@@ -101,6 +115,16 @@ export function BotItemActivityList({
         })}
         {item.status === 'waiting' && item.wait ? (
           <BotItemWaitCard text={item.wait.text} at={item.wait.at} />
+        ) : null}
+        {unanswered ? (
+          <BotItemCommentWaitCard
+            key={unanswered.id}
+            bot={bot}
+            item={item}
+            comment={unanswered}
+            held={unanswered.id !== openedOn}
+            onShown={setWaitedOn}
+          />
         ) : null}
         {/* Last, as sent: never placed by this machine's clock among the host's events. */}
         {pending?.shown.map((sending) => {
@@ -137,6 +161,7 @@ export function BotItemActivityList({
                     }
                   : undefined
               }
+              offline={offline}
             />
           )
         })}

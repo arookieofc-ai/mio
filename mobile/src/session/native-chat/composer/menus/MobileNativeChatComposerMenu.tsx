@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type HostInstance } from
 import { AtSign, FileText, Folder, Package, Terminal } from 'lucide-react-native'
 import type { NativeChatPickerItem } from '../../../../../../src/shared/native-chat/input/composer/native-chat-picker-items'
 import { isFolderPath } from '../../../../../../src/shared/quick-open/quick-open-folder-paths'
-import { radii, spacing, typography } from '../../../../theme/mobile-theme'
+import { radii, spacing, type, typography } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { COMPOSER_MENU_MAX_HEIGHT } from './mobile-native-chat-composer-menu-size'
@@ -236,7 +236,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   code: {
     fontFamily: typography.monoFamily,
-    fontSize: 13.5
+    fontSize: type.codeDense.fontSize
   },
   memberName: {
     fontSize: 14
@@ -249,7 +249,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   description: {
     color: colors.textMuted,
-    fontSize: 12.5,
-    lineHeight: 17
+    fontSize: type.meta.fontSize,
+    lineHeight: type.meta.lineHeight
   }
 }))

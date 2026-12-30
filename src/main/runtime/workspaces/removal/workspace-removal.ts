@@ -106,7 +106,6 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
       path: removalTarget.path,
       ...worktreeHostIdentity(store, removalTarget.id, fenceHostId)
     }
-    const emitRemoved = (): void => this.emitWorktreeLifecycle(removed)
     const cleanupScopeKey = preservedBranchCleanupScopeKey({
       worktreeId: removalTarget.id,
       hostId: cleanupHostId
@@ -213,22 +212,22 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
             }
           })
         }
-        const canonicalWorktreePath = registeredWorktree.path
         const deleteBranch = options.deleteBranch ?? removedMeta?.preserveBranchOnDelete !== true
-        if (
-          await isStaleLocalWorktreeRegistration(
-            registeredWorktree,
-            force,
-            removedMeta,
-            localWorktreeGitOptions
-          )
-        ) {
+        const stale = await isStaleLocalWorktreeRegistration(
+          registeredWorktree,
+          force,
+          removedMeta,
+          localWorktreeGitOptions
+        )
+        if (stale) {
           const removalResult = await removeStaleLocalWorktreeRegistration({
-            canonicalWorktreePath,
+            canonicalWorktreePath: registeredWorktree.path,
             repoPath: repo!.path,
             localWorktreeGitOptions,
             registeredWorktree,
-            deleteBranch
+            deleteBranch,
+            force,
+            discardSubmoduleWork: options.discardSubmoduleWork
           })
           await cleanupUnusedWorktreePushTargetRemote(
             repo!.path,
@@ -261,6 +260,7 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
           runHooks,
           allowFailedArchiveHook,
           allowUnverifiedPtyStop,
+          discardSubmoduleWork: options.discardSubmoduleWork === true,
           deleteBranch,
           isArchive: Boolean(options.archive),
           requestedDeleteBranch: options.deleteBranch,
@@ -284,7 +284,7 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
             }
             await purgeRemovedWorktree()
           },
-          onRemoved: emitRemoved,
+          onRemoved: () => this.emitWorktreeLifecycle(removed),
           publish: () => this.publishWorktreeRemovalChange(repo!.id)
         })
       })
@@ -294,7 +294,7 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
       const accepted = await removal
       // A background removal emits this when Git finishes instead.
       if (!accepted.removing) {
-        emitRemoved()
+        this.emitWorktreeLifecycle(removed)
       }
       if (!options.waitForBackgroundRemoval) {
         return accepted

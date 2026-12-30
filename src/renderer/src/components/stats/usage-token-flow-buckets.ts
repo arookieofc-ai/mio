@@ -51,10 +51,14 @@ export function buildTokenFlowBucket(
   }
   categories.set('new-input', newInput)
   categories.set('cache', cache)
-  categories.set('output', output)
   const gap = value - (newInput + cache + output)
+  const reasoning = safeTokenFlowValue(provider.reasoningTokens)
+  const includedReasoning = gap <= 0.5 ? Math.min(output, reasoning) : 0
+  categories.set('output', output - includedReasoning)
+  if (includedReasoning > 0) {
+    categories.set('reasoning', includedReasoning)
+  }
   if (gap > 0.5) {
-    const reasoning = safeTokenFlowValue(provider.reasoningTokens)
     // Why: name a gap "reasoning" only when the provider reports it; otherwise leave it unattributed.
     categories.set(Math.abs(gap - reasoning) <= 1 ? 'reasoning' : 'other', gap)
   }

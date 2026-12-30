@@ -14,6 +14,7 @@ export type RpcDispatchStreamingOptions = Partial<
     | 'clientId'
     | 'pairedDeviceId'
     | 'pairedDeviceParentId'
+    | 'localDesktop'
     | 'caller'
     | 'plugin'
     | 'clientKind'
@@ -26,6 +27,7 @@ export type RpcDispatchStreamingOptions = Partial<
     | 'deviceSelf'
     | 'mobileRelayHosts'
     | 'peerDesktops'
+    | 'reversePeer'
     | 'delegatedMobileDevices'
     | 'delegatedPhoneServerOffers'
     | 'sendBinary'
@@ -72,6 +74,7 @@ export function rpcContextFromTransport(
     clientId: options?.clientId,
     pairedDeviceId: options?.pairedDeviceId,
     pairedDeviceParentId: options?.pairedDeviceParentId,
+    localDesktop: options?.localDesktop,
     caller: resolveRpcCallerIdentity(options),
     plugin: options?.plugin,
     clientKind: options?.clientKind,
@@ -86,6 +89,7 @@ export function rpcContextFromTransport(
     deviceSelf: options?.deviceSelf,
     mobileRelayHosts: options?.mobileRelayHosts,
     peerDesktops: options?.peerDesktops,
+    reversePeer: options?.reversePeer,
     delegatedMobileDevices: options?.delegatedMobileDevices,
     delegatedPhoneServerOffers: options?.delegatedPhoneServerOffers,
     sendBinary: options?.sendBinary,

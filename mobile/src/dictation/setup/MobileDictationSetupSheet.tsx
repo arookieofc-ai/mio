@@ -16,6 +16,7 @@ import { useDictationSetupPoller } from '../use-dictation-setup-poller'
 import {
   cloudModelNeedsKey,
   dictationModelRowAction,
+  dictationSetupErrorMessage,
   downloadDictationModel,
   DictationHostUpdateError,
   fetchDictationSetup,
@@ -46,7 +47,7 @@ function setupErrorMessage(
   t: Translate
 ): string {
   if ('message' in error) {
-    return error.message
+    return dictationSetupErrorMessage(error.message, t)
   }
   switch (error.kind) {
     case 'load':

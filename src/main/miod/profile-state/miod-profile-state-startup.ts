@@ -33,7 +33,7 @@ type MiodProfileStateStartup = {
 
 export async function createMiodProfileStateStartup(
   userDataPath: string,
-  desktopLauncher: boolean
+  { desktopLauncher, localDesktop }: { desktopLauncher: boolean; localDesktop: boolean }
 ): Promise<MiodProfileStateStartup> {
   await migratePreviousProfileFiles(userDataPath)
   initMioProfilePaths()
@@ -52,6 +52,7 @@ export async function createMiodProfileStateStartup(
     profileId: profile.profile.id,
     runtime: 'miod',
     storageAuthority: 'runtime',
+    initializeHomeWorkspace: localDesktop,
     writerIdleStopMs: miodProfileWriterIdleStopMs()
   })
   const authority = {
@@ -62,6 +63,11 @@ export async function createMiodProfileStateStartup(
     migrated: result.migrated
   }
   try {
+    if (process.platform === 'win32') {
+      const { loadWslHostLaunchState } =
+        await import('../../wsl/host-lifecycle/wsl-host-launch-state')
+      await loadWslHostLaunchState(userDataPath)
+    }
     // Before any scan, sweep or restore reads a project's drive: only a known WSL letter is gated.
     await classifyProjectDrives(result.store)
     if (process.platform === 'win32' && desktopLauncher) {
@@ -75,6 +81,13 @@ export async function createMiodProfileStateStartup(
     initMiodHeldFenceTokenFile(profile.dataFile)
     emitMiodProfileStateAuthoritySelected(authority)
     recordMiodServedProfile(profile.profile.id)
+    if (localDesktop) {
+      await import('../../settings-file/settings-file-startup')
+        .then(({ startSettingsFile }) =>
+          startSettingsFile(result.store, userDataPath, profile.profile.id)
+        )
+        .catch((error: unknown) => console.error('[settings-file] startup failed:', error))
+    }
     return { store: result.store, authority }
   } catch (error) {
     try {

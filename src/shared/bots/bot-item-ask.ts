@@ -276,13 +276,15 @@ function labelRun(
  *  page: its words, its body's first line as a gist, and its question lines with their quick replies. */
 export function botItemQuestionView(
   eventId: string,
-  data: Record<string, unknown>
+  data: Record<string, unknown>,
+  partiallyAnswered = false
 ): NonNullable<BotItem['question']> {
   const shape = botItemQuestionShape(data)
   return {
     eventId,
     text: typeof data.text === 'string' ? data.text : '',
     gist: botItemQuestionLine(shape.body),
-    ...(shape.decisions.length > 0 ? { decisions: shape.decisions } : {})
+    ...(shape.decisions.length > 0 ? { decisions: shape.decisions } : {}),
+    ...(partiallyAnswered ? { partiallyAnswered: true as const } : {})
   }
 }

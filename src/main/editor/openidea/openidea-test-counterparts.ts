@@ -6,6 +6,7 @@ import {
 } from '../../../shared/editor/test-counterpart-names'
 import type { OpenIdeaTestCounterparts } from '../../../shared/rpc-contract/editor/openidea-test-navigation'
 import { acquireOpenIdeaProject } from './openidea-project'
+import type { OpenIdeaProjectOwner } from './openidea-project-owner'
 import { canonicalProjectPath } from './openidea-project-path'
 import { proposeOpenIdeaTest } from './openidea-test-creation'
 import type { TestProjectRoot } from './openidea-test-scaffold'
@@ -71,17 +72,16 @@ function rankCounterpart(
 
 export async function searchOpenIdeaTestCounterparts(
   binary: string,
-  root: string,
+  owner: OpenIdeaProjectOwner,
   file: string,
-  owner: string,
-  className?: string,
-  workspaceId?: string
+  className?: string
 ): Promise<OpenIdeaTestCounterparts> {
   const name = parseTestCounterpartName(basename(file))
   if (!name) {
     return { direction: 'test', files: [], indexing: false, truncated: false }
   }
-  const { server, release } = await acquireOpenIdeaProject(binary, root, owner)
+  const { root } = owner
+  const { server, release } = await acquireOpenIdeaProject(binary, owner)
   try {
     const [{ indexing }, { roots }] = await Promise.all([
       server.invoke<{ indexing: boolean }>('index_status', {}),
@@ -132,7 +132,7 @@ export async function searchOpenIdeaTestCounterparts(
     }
     const truncated = files.size > MAX_TEST_COUNTERPART_RESULTS || ranked.length > validated.length
     const creation =
-      workspaceId && direction === 'test' && !indexing && !truncated && !ranked.length
+      owner.worktreeId && direction === 'test' && !indexing && !truncated && !ranked.length
         ? await proposeOpenIdeaTest({
             server,
             root,
@@ -141,8 +141,8 @@ export async function searchOpenIdeaTestCounterparts(
             name,
             sourceScope: ownScope,
             roots,
-            caller: owner,
-            workspaceId
+            caller: owner.caller,
+            workspaceId: owner.worktreeId
           }).catch(() => undefined)
         : undefined
     return {

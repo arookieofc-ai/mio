@@ -2,7 +2,10 @@
 // answers, until someone @mentions it. Mio decides which bot, which thread and whether this turn
 // may, from its own records; the agent names nothing. The thread is then owed Mio's own
 // confirmation, saved with the mute, which the turn's end posts.
-import type { ConnectorConversation } from '../../../../shared/connectors/connector-cloud-contract'
+import {
+  cloudConversation,
+  type ConnectorConversation
+} from '../../../../shared/connectors/connector-cloud-contract'
 import { ConnectorLeaveThread } from '../../../../shared/rpc-contract/connectors/connector-params'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { sameSession } from '../../../bots/bot-turn-for'
@@ -57,7 +60,7 @@ export const CONNECTOR_LEAVE_THREAD_METHOD = defineMethod({
     }
     const seam = runtime.getExternalConversationSeam()
     const target = seam?.replyTarget(chatPaneKey(sessionId)) ?? null
-    const key = target?.key
+    const key = target?.key && cloudConversation(target.key)
     if (!seam || !key || key.source !== 'slack' || !slackThreadBotUser(key.externalId)) {
       throw new ConnectorActError('not_a_thread', NOT_A_THREAD)
     }

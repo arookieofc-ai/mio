@@ -1,3 +1,4 @@
+import type { RuntimeReplacedPaneStop } from '../lifecycle/replaced-pane-stop'
 import {
   parseExecutionHostId,
   type ExecutionHostId
@@ -13,6 +14,7 @@ import type { TerminalLeafMoveRequest } from '../../../../shared/workspace-layou
 import { renameTabCommandsOf } from '../../../../shared/workspace-layout/workspace-layout-commands'
 import { markAgentLaunchesClosedByUser } from '../../../agent-launch/agent-launch-pane-attachment'
 import { isWslMoveWorkspaceSessionFrozen } from '../../../persistence/moving-wsl-projects/quiescence/wsl-move-scope-guard'
+import { applyWindowPaneMove } from './runtime-layout-pane-move'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 
 /** Route tab commands to their holding partitions; group trees and browser records use the workspace partition. */
@@ -35,14 +37,23 @@ export type LayoutCommandRunOptions = NonNullable<
   Parameters<NonNullable<RuntimeStore['applyLayoutCommand']>>[2]
 >
 
+/** Main's records that follow a committed command. */
+export type WindowLayoutCommandFollowUps = {
+  /** True while the pane's terminal is replaced in place: a queued move must refuse. */
+  isPaneReplacing?: RuntimeReplacedPaneStop['isPaneReplacing']
+  /** The replacement a pane move raced; waits for its new terminal id, null means the move lost it. */
+  pendingPaneMove?: RuntimeReplacedPaneStop['pendingPaneMove']
+  /** Agent status and orchestration records follow a pane moved to another tab. */
+  onPaneMoved?: (move: TerminalLeafMoveRequest) => void
+}
+
 /** Apply to tab holders, routed partition first; workspace commands use its partition. Only main records user closes.
  * Preserve desktop pane-move rules and refuse WSL-move-paused workspaces whose writes would be dropped. */
 export async function applyWindowLayoutCommand(
   store: RuntimeStore,
   hostIdsFor: (worktreeId: string, tabId: string | null) => ExecutionHostId[],
   command: WindowLayoutCommand,
-  /** Agent status and orchestration records follow a pane moved into a new tab. */
-  onPaneMoved: (move: TerminalLeafMoveRequest) => void = () => {},
+  followUps: WindowLayoutCommandFollowUps = {},
   /** Layout-owner build: main's live facts in, the command's effects out (never in the reply). */
   run?: LayoutCommandRunOptions
 ): Promise<LayoutApplyReply> {
@@ -100,38 +111,22 @@ export async function applyWindowLayoutCommand(
       ? { ok: false, code: 'workspace_not_found' }
       : reply
   }
-  if (command.type === 'movePaneToNewTab') {
-    const sourceTabId = terminalIdOf(store, hostIds[0], command.workspace, command.tabId)
-    const reply = await store.applyLayoutCommand(
-      {
-        ...command,
-        // Main mints destination tab ids; discard the window's proposed id.
-        windowDetach: {
-          ptyId: command.windowDetach?.ptyId ?? null,
-          ...(command.windowDetach?.startupCwd
-            ? { startupCwd: command.windowDetach.startupCwd }
-            : {})
-        }
-      },
-      holders,
-      run
-    )
-    if (reply.ok && reply.result.tabId) {
-      const move = {
-        worktreeId: command.workspace,
-        sourceTabId,
-        targetTabId: reply.result.tabId,
-        leafId: command.leafId,
-        ptyId: reply.result.ptyId ?? null
-      }
-      // Move already committed; throwing would make the window repeat it through the legacy path.
-      try {
-        onPaneMoved(move)
-      } catch (error) {
-        console.warn('[layout] moved pane kept some of its old keys:', error)
+  if (command.type === 'movePaneToNewTab' || command.type === 'movePaneToTab') {
+    if (command.type === 'movePaneToTab') {
+      const targets = hostIdsFor(command.workspace, command.targetTabId)
+      if (targets.length !== holders.length || targets.some((id) => !holders.includes(id))) {
+        return { ok: false, code: 'other_partition' }
       }
     }
-    return reply
+    const sourceTabId = terminalIdOf(store, hostIds[0], command.workspace, command.tabId)
+    return applyWindowPaneMove(
+      store.applyLayoutCommand.bind(store),
+      holders,
+      sourceTabId,
+      command,
+      followUps,
+      run
+    )
   }
   if (command.type !== 'closePane') {
     // Move sleeping records with panes in every holding partition.

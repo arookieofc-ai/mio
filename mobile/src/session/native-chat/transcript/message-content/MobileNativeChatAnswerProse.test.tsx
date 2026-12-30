@@ -9,6 +9,7 @@ import {
 import { MobileNativeChatAnswerProse } from './MobileNativeChatAnswerProse'
 
 vi.mock('react-native', () => ({
+  Platform: { OS: 'android' },
   Text: 'Text',
   StyleSheet: { create: (x: unknown) => x }
 }))

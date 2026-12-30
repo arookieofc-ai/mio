@@ -1,3 +1,5 @@
+import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
+import { botMioCliCommand } from './bot-mio-cli-command'
 // Starts each bot's looks: on its Look around hours, and on Look now (Settings, or a bot's onboarding).
 // A look is a new conversation in the bot's home whose session the store records before it starts,
 // which is how its launch, its tool calls and Mio's own commands know it may only read.
@@ -255,6 +257,7 @@ export class BotLookAroundRunner {
   private async runRegistered(bot: Bot, sessionId: string, slot?: number): Promise<boolean> {
     const startedAt = this.deps.now()
     const text = lookAroundPrompt({
+      cliCommand: await botMioCliCommand(bot.agent, { executionHostId: LOCAL_EXECUTION_HOST_ID }),
       focus: botLookAround(bot).focus,
       history: lookHistory(this.deps.store.get(bot.id), startedAt)
     })

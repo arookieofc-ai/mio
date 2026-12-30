@@ -49,6 +49,13 @@ export const WSL_HOSTS_GATE_STATE_ENV = 'MIO_WSL_HOSTS_GATE_STATE'
 // True once this process resolved the gate itself; an inherited value is then a parent's, so stale.
 let resolvedHere = false
 
+export function publishWslHostsGateState(state: WslHostsGateState): void {
+  resolvedHere = true
+  serveOnlyNoted = state === 'serve-only'
+  policyBlockNoted = state === 'closed'
+  process.env[WSL_HOSTS_GATE_STATE_ENV] = state
+}
+
 function inheritedGateState(
   env: Readonly<Record<string, string | undefined>>
 ): WslHostsGateState | null {

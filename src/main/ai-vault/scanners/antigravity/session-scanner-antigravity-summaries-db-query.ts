@@ -71,7 +71,7 @@ export function openAntigravitySummaryDb(dbPath: string): OpenedAntigravitySumma
 
 /**
  * Look up workspaces by primary key (plus bounded ancestor hops) against an open read-only DB.
- * Uses `octet_length` in SQL so embedded NUL bytes cannot bypass field size bounds, and caches
+ * Counts bytes as a BLOB even on older SQLite so embedded NUL bytes cannot bypass field size bounds, and caches
  * resolved ancestors on the open handle so shared parents are read once across chunked batches.
  */
 export function queryAntigravitySummaryWorkspaces(
@@ -118,10 +118,10 @@ export function queryAntigravitySummaryWorkspaces(
       const placeholders = chunk.map(() => '?').join(', ')
       const query = [
         'SELECT conversation_id,',
-        `CASE WHEN typeof(workspace_uris) = 'text' AND octet_length(workspace_uris) <= ${MAX_WORKSPACE_URIS_JSON_BYTES} THEN workspace_uris ELSE NULL END AS workspace_uris,`,
-        `CASE WHEN typeof(workspace_uris) NOT IN ('null', 'text') OR (typeof(workspace_uris) = 'text' AND octet_length(workspace_uris) > ${MAX_WORKSPACE_URIS_JSON_BYTES}) THEN 1 ELSE 0 END AS workspace_uris_invalid`,
+        `CASE WHEN typeof(workspace_uris) = 'text' AND length(CAST(workspace_uris AS BLOB)) <= ${MAX_WORKSPACE_URIS_JSON_BYTES} THEN workspace_uris ELSE NULL END AS workspace_uris,`,
+        `CASE WHEN typeof(workspace_uris) NOT IN ('null', 'text') OR (typeof(workspace_uris) = 'text' AND length(CAST(workspace_uris AS BLOB)) > ${MAX_WORKSPACE_URIS_JSON_BYTES}) THEN 1 ELSE 0 END AS workspace_uris_invalid`,
         hasParent
-          ? `, CASE WHEN typeof(parent_conversation_id) = 'text' AND octet_length(parent_conversation_id) <= ${MAX_ID_LENGTH} THEN parent_conversation_id ELSE NULL END AS parent_conversation_id`
+          ? `, CASE WHEN typeof(parent_conversation_id) = 'text' AND length(CAST(parent_conversation_id AS BLOB)) <= ${MAX_ID_LENGTH} THEN parent_conversation_id ELSE NULL END AS parent_conversation_id`
           : '',
         `FROM ${SUMMARY_TABLE}`,
         `WHERE conversation_id IN (${placeholders})`

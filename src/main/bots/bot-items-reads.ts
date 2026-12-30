@@ -18,8 +18,9 @@ import {
 } from './bot-items-rows'
 import type { BotRequestAsker } from '../../shared/bots/bot-acts-for'
 import { BotItemError } from './bot-item-error'
+import { BotItemsPartiallyAnsweredReads } from './bot-items-partially-answered-questions'
 import type { BotItemEventRecord, BotItemLinkRecord, BotItemRecord } from './bot-items-schema'
-import { BotItemsTables } from './bot-items-tables'
+import { botItemStatusEventSelect, botItemStatusEvents } from './bot-item-status-event-select'
 
 export type BotItemOwnerStatusTarget = {
   uid: string
@@ -43,11 +44,13 @@ export type BotItemListQuery = {
   limit: number
   /** The last row of the previous page. */
   cursor?: { at: number; number: number }
+  /** Also read each listed item's newest status event. */
+  withStatusEvents?: boolean
 }
 
 export type BotItemClose = { actor: BotItemActor; actsFor: readonly BotRequestAsker[] | null }
 
-export class BotItemsReads extends BotItemsTables {
+export class BotItemsReads extends BotItemsPartiallyAnsweredReads {
   /** Links of a kind to any of these refs, across items. */
   linksTo(kind: BotItemLinkKind, refs: readonly string[]): BotItemLinkRecord[] {
     if (refs.length === 0) {
@@ -103,6 +106,7 @@ export class BotItemsReads extends BotItemsTables {
   list(query: BotItemListQuery): {
     items: BotItemRecord[]
     counts: Partial<Record<BotItemStatus, number>>
+    statusEvents?: Record<string, number>
   } {
     const chat = query.chatIds ? ' AND chat_id IN (SELECT value FROM json_each(?))' : ''
     const link = query.link
@@ -127,9 +131,10 @@ export class BotItemsReads extends BotItemsTables {
     const cursor = query.cursor
       ? ' AND (last_activity_at < ? OR (last_activity_at = ? AND number < ?))'
       : ''
-    const items = this.db
+    const statusEventColumn = query.withStatusEvents ? `, ${botItemStatusEventSelect}` : ''
+    const rows = this.db
       .prepare(
-        `SELECT items.* FROM ${from} ${scope}
+        `SELECT items.*${statusEventColumn} FROM ${from} ${scope}
            AND status IN (SELECT value FROM json_each(?))${cursor}
          ORDER BY last_activity_at DESC, number DESC LIMIT ?`
       )
@@ -140,8 +145,12 @@ export class BotItemsReads extends BotItemsTables {
         ...(query.cursor ? [query.cursor.at, query.cursor.at, query.cursor.number] : []),
         query.limit
       )
-      .map(itemRecordOf)
-    return { items, counts }
+    const statusEvents = query.withStatusEvents ? botItemStatusEvents(rows) : undefined
+    return {
+      items: rows.map(itemRecordOf),
+      counts,
+      ...(statusEvents ? { statusEvents } : {})
+    }
   }
 
   /** Every Needs you item's bot, last activity and snooze, so the bot list counts what needs the owner. */
@@ -239,11 +248,14 @@ export class BotItemsReads extends BotItemsTables {
   viewRows(
     uids: readonly string[],
     /** Also each open item's waiting ask, which reads its events: for its own view only. */
-    withWaitingAsks = false
+    withWaitingAsks = false,
+    includePartiallyAnswered = true
   ): {
     items: BotItemRecord[]
     links: Record<string, BotItemLinkRecord[]>
     questions: Record<string, BotItemEventRecord>
+    /** Multi-question Needs you items where an earlier owner comment already answered at least one line. */
+    partiallyAnsweredQuestions?: Record<string, boolean>
     /** Waiting items' status events, whose note says what each waits on. */
     waits: Record<string, BotItemEventRecord>
     othersLast: Record<string, number>
@@ -285,6 +297,9 @@ export class BotItemsReads extends BotItemsTables {
       const event = eventRecordOf(row)
       ;(questionIds.has(event.id) ? questions : waits)[event.itemUid] = event
     }
+    const partiallyAnsweredQuestions = includePartiallyAnswered
+      ? this.readPartiallyAnsweredQuestions(items, questions)
+      : {}
     const waitingAsks: Record<string, string> = {}
     for (const item of withWaitingAsks ? items : []) {
       const ask = isOpenBotItemStatus(item.status) ? this.waitingAsk(item) : null
@@ -292,7 +307,15 @@ export class BotItemsReads extends BotItemsTables {
         waitingAsks[item.uid] = botItemEventId(ask)
       }
     }
-    return { items, links, questions, waits, othersLast, waitingAsks }
+    return {
+      items,
+      links,
+      questions,
+      partiallyAnsweredQuestions,
+      waits,
+      othersLast,
+      waitingAsks
+    }
   }
 
   showRows(

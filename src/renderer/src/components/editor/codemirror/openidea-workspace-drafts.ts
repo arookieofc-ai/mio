@@ -106,8 +106,11 @@ export async function pinWorkspaceDrafts(
   const drafts = captureDrafts(workspace)
   const pins: { route: OpenIdeaRoute; handle: string; key: string }[] = []
   const release = () => {
+    target.renewal.updatePins(
+      pins.map((pin) => pin.handle),
+      false
+    )
     for (const { route, handle } of pins.splice(0)) {
-      target.pins.delete(handle)
       void send(route, { kind: 'close', handle }).catch(() => {})
     }
   }
@@ -144,9 +147,10 @@ export async function pinWorkspaceDrafts(
     const { version, route } = target
     const { handle } = sourcePin
     assertDraftsCurrent(workspace, drafts)
-    for (const pin of pins) {
-      target.pins.add(pin.handle)
-    }
+    target.renewal.updatePins(
+      pins.map((pin) => pin.handle),
+      true
+    )
     return { pins, drafts, handle, route, version, workspace, target, release }
   } catch (error) {
     release()

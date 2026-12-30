@@ -9,18 +9,21 @@ import type {
   ClaudeRateLimitAccountsState,
   ClaudeSignInRequest,
   CodexRateLimitAccountsState,
-  ManagedDataAccountProvider,
-  ManagedDataAccountsState
+  ManagedDataRoster
 } from '../../../../shared/agent-accounts/managed-account-types'
 import type {
   ApiProvider,
   ApiProviderSaveParams,
+  ApiServiceParams,
   MagpieApiProviderImportParams,
   MagpieAccountImportParams,
   MagpieCodexAccountImportParams,
   OpenCodeProviderSettings
 } from '../../../../shared/rpc-contract/accounts/accounts-params'
-import { getManagedDataAccountService } from '../../../managed-data-accounts/service'
+import {
+  getManagedDataAccountService,
+  type ManagedDataAccountService
+} from '../../../managed-data-accounts/service'
 import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
 import type {
   HostAccountSignInChannel,
@@ -36,17 +39,19 @@ import {
 } from '../../../../shared/agent-launch/startup/host-account-launch-env'
 import type { HostClaudeProfileRefresh } from './host-claude-profile-refresh'
 import { HostAccountLaunchEnvState } from './host-account-launch-env-state'
-import { subscribeRuntimeAccountChanges } from './runtime-account-change-subscription'
-import { readRuntimeAccountsSnapshot } from './runtime-account-snapshot'
-import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { ManagedAccountNameProvider } from '../../../../shared/agent-accounts/managed-account-display-names'
-import {
-  readDataAccountsSnapshot,
-  readStreamDataAccountsSnapshot,
-  type AccountsSnapshot,
-  type CodexRateLimitResetRpcResult,
-  type RuntimeAccountServices
+import type {
+  AccountsSnapshot,
+  CodexRateLimitResetRpcResult,
+  RuntimeAccountServices
 } from './runtime-account-snapshots'
+import {
+  readRuntimeAccountSnapshot,
+  readRuntimeAccountStreamSnapshot,
+  readRuntimeDataAccountsSnapshot
+} from './runtime-account-controller-snapshots'
+import { subscribeRuntimeAccountControllerChanges } from './runtime-account-controller-subscription'
+import { manageApiServices } from '../../../providers/accounts/api-service-runtime'
 import { importMagpieApiProviders } from '../../../providers/accounts/magpie-api-provider-import-service'
 import { importMagpieCodexAccounts } from '../../../providers/accounts/magpie-codex-account-import-service'
 import { importMagpieAccounts } from '../../../providers/accounts/magpie-account-import'
@@ -60,12 +65,17 @@ import {
   refreshRuntimeAccountsForMobileSubscriber
 } from './runtime-account-controller-mobile-refresh'
 import type { RateLimitService } from '../../../rate-limits/service/rate-limit-service'
+import {
+  selectCodexForController,
+  selectClaudeForController,
+  type AccountSwitchStore
+} from './runtime-manual-account-selection'
+import {
+  selectRuntimeAutomaticAccountForController,
+  type AutomaticAccountTarget
+} from './runtime-automatic-account-selection'
 
-export type {
-  AccountsSnapshot,
-  CodexRateLimitResetRpcResult,
-  RuntimeAccountServices
-} from './runtime-account-snapshots'
+export type { AccountsSnapshot, CodexRateLimitResetRpcResult, RuntimeAccountServices }
 
 export class RuntimeAccountController {
   private services: RuntimeAccountServices | null = null
@@ -74,16 +84,13 @@ export class RuntimeAccountController {
 
   constructor(
     private readonly onClaudeAccountSelected: ClaudeAccountSelectedHandler = async () => undefined,
-    private readonly getStore?: () => Pick<RuntimeStore, 'onSettingsChanged'> | null
+    private readonly getStore?: () => AccountSwitchStore | null
   ) {}
 
-  setServices(services: RuntimeAccountServices): void {
-    this.services = services
-  }
+  setServices = (services: RuntimeAccountServices) => (this.services = services)
 
-  setCommitMessageAgentEnvironment(resolvers: CommitMessageAgentEnvironmentResolvers): void {
-    this.commitMessageAgentEnvironment = resolvers
-  }
+  setCommitMessageAgentEnvironment = (resolvers: CommitMessageAgentEnvironmentResolvers) =>
+    (this.commitMessageAgentEnvironment = resolvers)
 
   getCommitMessageAgentEnvironment(): CommitMessageAgentEnvironmentResolvers | undefined {
     return this.commitMessageAgentEnvironment ?? this.hostAccounts.commitMessageAgentEnvironment()
@@ -144,17 +151,15 @@ export class RuntimeAccountController {
   }
 
   async getSnapshot(): Promise<AccountsSnapshot> {
-    return readRuntimeAccountsSnapshot(this.requireServices(), () => this.dataAccountsSnapshot())
+    return readRuntimeAccountSnapshot(this.requireServices())
   }
 
   async getStreamSnapshot(): Promise<AccountsSnapshot> {
-    return readRuntimeAccountsSnapshot(this.requireServices(), () =>
-      readStreamDataAccountsSnapshot()
-    )
+    return readRuntimeAccountStreamSnapshot(this.requireServices())
   }
 
-  dataAccountsSnapshot(): Pick<AccountsSnapshot, 'opencode' | 'devin'> {
-    return readDataAccountsSnapshot()
+  dataAccountsSnapshot(): ManagedDataRoster {
+    return readRuntimeDataAccountsSnapshot()
   }
 
   getApiProvider(provider: ApiProvider, accountId: string): Promise<OpenCodeProviderSettings> {
@@ -169,6 +174,10 @@ export class RuntimeAccountController {
       : selectRuntimeClaudeAccount(claudeAccounts, this.onClaudeAccountSelected, params)
   }
 
+  manageApiServices(params: ApiServiceParams) {
+    return manageApiServices(this.requireServices(), params)
+  }
+
   async importMagpieApiProviders(params: MagpieApiProviderImportParams) {
     return importMagpieApiProviders(this.requireServices(), params)
   }
@@ -181,26 +190,16 @@ export class RuntimeAccountController {
     return importMagpieAccounts(this.requireServices(), params)
   }
 
-  addDataFromHome(
-    provider: ManagedDataAccountProvider,
-    sourceDataHome: string,
-    label: string
-  ): Promise<ManagedDataAccountsState> {
-    return getManagedDataAccountService().add(provider, sourceDataHome, label)
+  addDataFromHome(...args: Parameters<ManagedDataAccountService['add']>) {
+    return getManagedDataAccountService().add(...args)
   }
 
-  selectData(
-    provider: ManagedDataAccountProvider,
-    accountId: string | null
-  ): Promise<ManagedDataAccountsState> {
-    return getManagedDataAccountService().select(provider, accountId)
+  selectData(...args: Parameters<ManagedDataAccountService['select']>) {
+    return getManagedDataAccountService().select(...args)
   }
 
-  removeData(
-    provider: ManagedDataAccountProvider,
-    accountId: string
-  ): Promise<ManagedDataAccountsState> {
-    return getManagedDataAccountService().remove(provider, accountId)
+  removeData(...args: Parameters<ManagedDataAccountService['remove']>) {
+    return getManagedDataAccountService().remove(...args)
   }
 
   addClaude(
@@ -231,27 +230,38 @@ export class RuntimeAccountController {
   }
 
   /** Desktop switches go through IPC and handle their own sessions; this path moves the others. */
-  selectClaude(
+  async selectClaude(
     accountId: string | null,
     options: ClaudeSelectionOptions = {}
   ): Promise<ClaudeAccountSelectResult> {
-    const { claudeAccounts } = this.requireServices()
-    return selectRuntimeClaudeAccount(claudeAccounts, this.onClaudeAccountSelected, {
-      ...options,
-      accountId
-    })
+    return selectClaudeForController(
+      this.requireServices(),
+      this.onClaudeAccountSelected,
+      this.getStore,
+      accountId,
+      options
+    )
   }
 
   selectCodex(accountId: string | null): Promise<CodexRateLimitAccountsState> {
-    return this.requireServices().codexAccounts.selectAccount(accountId)
+    return selectCodexForController(this.requireServices(), this.getStore, accountId)
   }
 
   selectCodexForTarget(
     accountId: string | null,
     target: CodexAccountSelectionTarget
   ): Promise<CodexRateLimitAccountsState> {
-    return this.requireServices().codexAccounts.selectAccountForTarget(accountId, target)
+    return selectCodexForController(this.requireServices(), this.getStore, accountId, target)
   }
+
+  selectAutomaticAccount = (provider: 'claude' | 'codex', target: AutomaticAccountTarget) =>
+    selectRuntimeAutomaticAccountForController(
+      this.requireServices(),
+      provider,
+      target,
+      this.onClaudeAccountSelected,
+      this.getStore
+    )
 
   async consumeCodexResetCredit(
     idempotencyKey: string,
@@ -329,18 +339,10 @@ export class RuntimeAccountController {
   }
 
   onChanged(listener: (snapshot: AccountsSnapshot) => void): () => void {
-    return subscribeRuntimeAccountChanges(
+    return subscribeRuntimeAccountControllerChanges(
       this.requireServices(),
-      {
-        stream: () => this.getStreamSnapshot(),
-        dataAccounts: () => readStreamDataAccountsSnapshot(),
-        watchOrder: (changed) =>
-          this.getStore?.()?.onSettingsChanged?.((updates) => {
-            if (updates.providerAccountOrder !== undefined) {
-              changed()
-            }
-          })
-      },
+      () => this.getStreamSnapshot(),
+      this.getStore,
       listener
     )
   }

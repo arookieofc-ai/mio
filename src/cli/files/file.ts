@@ -18,7 +18,11 @@ import {
   resolveCurrentWorktreeSelector
 } from '../workspace-selection/workspace-selector'
 
-async function getFileWorktreeSelector({ flags, cwd, client }: HandlerContext): Promise<string> {
+export async function getFileWorktreeSelector({
+  flags,
+  cwd,
+  client
+}: HandlerContext): Promise<string> {
   const worktree = flags.get('worktree')
   if (flags.has('worktree') && (typeof worktree !== 'string' || worktree.length === 0)) {
     throw new RuntimeClientError('invalid_argument', 'Missing value for --worktree.')
@@ -136,6 +140,15 @@ function formatFileDiff(result: RuntimeFileOpenResult): string {
 }
 
 export const FILE_HANDLERS: Record<string, CommandHandler> = {
+  'file context': async (ctx) => {
+    const scope = getRequiredStringFlag(ctx.flags, 'scope')
+    if (scope !== 'files' && scope !== 'diagnostics' && scope !== 'selection') {
+      throw new RuntimeClientError('invalid_argument', 'Choose selection, files or diagnostics.')
+    }
+    const { requestEditorContext } = await import('./editor-context.js')
+    const response = await requestEditorContext(ctx, await getFileWorktreeSelector(ctx), scope)
+    printResult(response, ctx.json, (value) => JSON.stringify(value, null, 2))
+  },
   'file semantic': async (ctx) => {
     const { searchSemanticFiles } = await import('./semantic-file-search.js')
     await searchSemanticFiles(ctx, getFileWorktreeSelector)

@@ -16,6 +16,9 @@ export async function runConversationCommandForClient(
   ctx: RpcContext
 ) {
   requireStructuredCapability(ctx)
+  if (params.command === 'compact' && params.envelope.sessionId.startsWith('bot-group-')) {
+    throw new Error('Send through the group conversation to preserve its audience and provenance.')
+  }
   await ensureStructuredHostInstalled(ctx)
   const host = requireStructuredSessionHost(ctx, params.envelope.sessionId)
   if (params.command === 'clear') {

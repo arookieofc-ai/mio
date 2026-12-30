@@ -13,12 +13,18 @@ import {
   type SshExecOptions
 } from '../../ssh/connection/ssh-exec-options'
 import { writeStringViaExecStdin } from '../../ssh/file-transfer/ssh-exec-stdin-file-transfer'
-import { resolveWslInteropSpawnCwd } from '../execution/wsl-interop-spawn-directory'
+import {
+  resolveWslInteropSpawnCwd,
+  resolveWslInteropSpawnCwdAsync
+} from '../execution/wsl-interop-spawn-directory'
 import { wrapWslCommandProcess } from '../execution/wsl-command-channel'
 import { WSL_COMMAND_LOOP_ARGV0, WSL_COMMAND_LOOP_SCRIPT } from '../execution/wsl-command-loop'
 import { createWslCommandLoopPool } from '../execution/wsl-command-loop-pool'
 import { uploadDirectoryIntoWsl, wslGuestSourcePath } from '../filesystem/wsl-directory-upload'
-import { resolveWslExecutablePath } from '../execution/wsl-executable-path'
+import {
+  resolveWslExecutablePath,
+  resolveWslExecutablePathAsync
+} from '../execution/wsl-executable-path'
 import {
   noteWslDistroLaunched,
   noteWslDistroMayHaveStopped
@@ -61,6 +67,27 @@ type WslMiodHostTransportOptions = {
 export function createWslMiodHostTransport(
   options: WslMiodHostTransportOptions
 ): WslMiodHostTransport {
+  return buildWslMiodHostTransport(options, () => ({
+    program: resolveWslExecutablePath(),
+    cwd: resolveWslInteropSpawnCwd()
+  }))
+}
+
+/** Pre-resolves wsl.exe and spawn cwd off the event loop at an existing async boundary. */
+export async function createWslMiodHostTransportAsync(
+  options: WslMiodHostTransportOptions
+): Promise<WslMiodHostTransport> {
+  const [program, cwd] = await Promise.all([
+    resolveWslExecutablePathAsync(),
+    resolveWslInteropSpawnCwdAsync()
+  ])
+  return buildWslMiodHostTransport(options, () => ({ program, cwd }))
+}
+
+function buildWslMiodHostTransport(
+  options: WslMiodHostTransportOptions,
+  resolveLaunch: () => { program: string; cwd: string | undefined }
+): WslMiodHostTransport {
   const spawn = options.spawn ?? spawnProcess
   const { target } = options
   const spawnChecks = new Set<() => void>()
@@ -77,7 +104,7 @@ export function createWslMiodHostTransport(
   }
   const spawnWsl = (shellArgs: string[]) => {
     checkSpawnGates()
-    const program = resolveWslExecutablePath()
+    const { program, cwd } = resolveLaunch()
     const args = buildWslExecArgs(target.distro, shellArgs, {
       user:
         options.user === null ? undefined : (options.user ?? pinnedWslHostLinuxUser(target.distro))
@@ -88,7 +115,7 @@ export function createWslMiodHostTransport(
     const child = spawn({
       program,
       args,
-      cwd: resolveWslInteropSpawnCwd(),
+      cwd,
       // Request UTF-8 for wsl.exe's own errors; default is UTF-16LE.
       env: { ...process.env, WSL_UTF8: '1' }
     })

@@ -1,46 +1,31 @@
-import { MioRuntimeWithResumeAgentSessionInWorkspace } from './resume-agent-session-in-workspace'
+import { MioRuntimeWithAgentPaneRestartPreflight } from './pane-restart-preflight'
+import { stopAgentPaneWithOptionalCodexAccountPrep } from '../../../ipc/pty/host-env/codex-restart-runtime'
 import { retireReplacedPaneBinding } from '../../../ipc/pty/pane/pane-owner-replacement'
 import { makePaneKey, parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { paneStartKey } from '../../terminal/recovery/restored-pane-start'
+import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fallback'
+import { SPLIT_PANE_START_TIMEOUT_MS } from '../../terminal/launch/terminal-split-wait-timeout'
+import { TERMINAL_LIMIT_FOLLOWUP_TIMEOUT_MS } from '../../terminal/recovery/terminal-usage-limit'
+import { isHostShuttingDown } from '../../../startup/quit/host-shutdown-state'
 import { isRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
-import { replacedPaneBindingState } from '../../../persistence/loading-store/terminal-bindings/replaced-pane-binding'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
-import type { WorktreeSleepResumeRecorder } from '../../terminal/stop/worktree-sleep-resume-records'
 import type { AgentProviderSessionMetadata } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { AgentSessionResumeClaim } from './agent-session-resume-claims'
-import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-terminal-state-records'
-import type { PtyHistorySeed } from '../../../providers/pty/provider-contract'
+import type {
+  PaneRestartTerminalPane,
+  PaneRestartWorker
+} from '../../terminal/lifecycle/pane-restart-worker'
 import type { RuntimeTerminalCreate } from '../../../../shared/terminal/runtime/runtime-terminal-create-contract'
-import { isResumableTuiAgent } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
-import { dropAgentResumeArgvFromCommand } from '../../../../shared/agent-launch/startup/agent-resume-argv-drop'
-import { forgetStoppedPaneTerminal } from './restart-agent-pane-in-place-state'
+import type {
+  AgentPaneRestartAutomatic,
+  AgentPaneRestartRefusal,
+  AgentPaneRestartResult
+} from './restart-agent-pane-types'
 
-export type AgentPaneRestartRefusal =
-  /** Not a live terminal of this host's own (an SSH relay or another server's pane). */
-  | 'not_local'
-  /** A client viewing the pane would be left on a dead pane by an older Mio. */
-  | 'viewer_cannot_follow'
-  | 'no_resume_command'
-  | 'busy'
-  /** The saved layout gives the pane to another terminal or lacks its tab: the binding retire after
-   *  the stop would refuse, leaving no replacement. */
-  | 'saved_layout_differs'
-  /** The stop was sent but its exit unconfirmed: the terminal may still end, with no replacement. */
-  | 'stop_failed'
-  /** Stopped, but no new terminal took the pane: it is left as a slept pane, so its next view
-   *  starts it afresh and resumes the conversation. */
-  | 'create_failed'
+export type { AgentPaneRestartRefusal, AgentPaneRestartResult }
 
-export type AgentPaneRestartResult =
-  | { ok: true; ptyId: string; terminal?: RuntimeTerminalCreate }
-  | { ok: false; reason: AgentPaneRestartRefusal }
-
-export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWithResumeAgentSessionInWorkspace {
-  private readonly agentPaneRestartsByPaneKey = new Set<string>()
-  protected abstract readonly sleepResumeRecords: WorktreeSleepResumeRecorder
-  protected abstract captureAgentRestartHistorySeed(
-    ptyId: string
-  ): Promise<{ busy: true } | { busy: false; historySeed?: PtyHistorySeed }>
+export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWithAgentPaneRestartPreflight {
+  abstract capturePaneRestartWorker(pane: PaneRestartTerminalPane): PaneRestartWorker
 
   /** Restarts a pane's agent conversation in a new terminal in the same tab and leaf; the spawn
    *  applies whatever account is selected now. Refusals other than `stop_failed` and
@@ -50,11 +35,7 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
     ptyId: string,
     session: { agent: TuiAgent; providerSession: AgentProviderSessionMetadata | null },
     stillCurrent: () => boolean | Promise<boolean> = () => true,
-    automatic?: {
-      beforeStop: () => boolean
-      afterStop: (paneKey: string) => void
-      beforeLaunch: () => boolean
-    }
+    automatic?: AgentPaneRestartAutomatic
   ): Promise<AgentPaneRestartResult> {
     const pty = this.ptysById.get(ptyId)
     const recorded = this.paneOfPty(pty)
@@ -72,46 +53,47 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
     if (!this.terminalViewSubscribers.everyRemoteViewFollowsHostRespawn(ptyId)) {
       return { ok: false, reason: 'viewer_cannot_follow' }
     }
-    const paneKey = `${pty.worktreeId}\0${tabId}\0${pane.leafId}`
-    if (this.agentPaneRestartsByPaneKey.has(paneKey) || !this.ptyController?.stopAndWait) {
+    const { leafId } = pane
+    const paneRef = { worktreeId: pty.worktreeId, tabId, leafId }
+    const key = paneStartKey(paneRef)
+    const ptyController = this.ptyController
+    if (!ptyController?.stopAndWait || this.agentPaneRestartsByPaneKey.has(key)) {
       return { ok: false, reason: 'busy' }
     }
-    this.agentPaneRestartsByPaneKey.add(paneKey)
+    this.agentPaneRestartsByPaneKey.add(key)
+    let finishReplacement: ((id?: string) => void) | undefined
+    let replacement: string | undefined
+    let stopped = false
     let held: AgentSessionResumeClaim | null = null
     let dispatched = false
     try {
+      // An earlier start into this leaf may still be admitting its terminal (a remote viewer's
+      // pane-select request in flight, or a retry of the move this host already stopped): it must
+      // own the pane first. Gated on the admitted terminal being this one; a still-creating
+      // sibling replaces nothing.
+      const starter = this.paneStarter()
+      const opening = starter.pending(paneRef)
+      const waitMs = automatic ? TERMINAL_LIMIT_FOLLOWUP_TIMEOUT_MS : SPLIT_PANE_START_TIMEOUT_MS
+      if (opening && (await withTimeout(opening, waitMs, null))?.id !== ptyId) {
+        return { ok: false, reason: 'busy' }
+      }
+      const incarnation = this.ptysById.get(ptyId)?.incarnationId
       // Resolved before the stop, so nothing after it can leave the pane without its agent.
       const { providerSession } = session
-      const resume = await this.resolveTerminalWorkspaceLaunchScope(`id:${pty.worktreeId}`)
-        .then((workspace) =>
-          providerSession
-            ? this.resolveMobileSessionResumeCommand(workspace, {
-                ...session,
-                providerSession,
-                launchConfig: pty.launchConfig ?? undefined
-              })
-            : this.resolveMobileSessionTerminalCommand(workspace, { agent: session.agent })
-        )
-        .catch(() => null)
+      const ownPaneKey = makePaneKey(tabId, leafId)
+      const worker = automatic
+        ? (automatic.worker ??
+          this.capturePaneRestartWorker({
+            pty,
+            paneKey: ownPaneKey,
+            agent: session.agent,
+            session: providerSession
+          }))
+        : undefined
+      const resume = await this.resolveAgentPaneRestart(pty, session, automatic)
       if (!resume) {
         return { ok: false, reason: 'no_resume_command' }
       }
-      if (
-        automatic &&
-        (!providerSession ||
-          !resume.command ||
-          resume.launchRuntime?.platform !== process.platform ||
-          resume.launchAgent !== session.agent ||
-          !isResumableTuiAgent(session.agent) ||
-          dropAgentResumeArgvFromCommand({
-            command: resume.command,
-            agent: session.agent,
-            providerSession
-          }).status !== 'dropped')
-      ) {
-        return { ok: false, reason: 'no_resume_command' }
-      }
-      const ownPaneKey = makePaneKey(tabId, pane.leafId)
       const resumed = providerSession ? { agent: session.agent, providerSession } : null
       // Held from before the live-pane check, so no other resume can start this conversation
       // while it runs or in the gap after the stop. A fresh start has no conversation to hold.
@@ -140,7 +122,7 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
             (tab) =>
               tab.type === 'terminal' &&
               tab.parentTabId === tabId &&
-              tab.leafId === pane.leafId &&
+              tab.leafId === leafId &&
               tab.isActive
           ) === true
       // Before stillCurrent (the last awaited check) and the stop, whose exit clears the hook rows:
@@ -166,29 +148,31 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
       }
       // The awaits above let the pane move, change process or gain a viewer: checked again with no
       // await before the stop.
-      const current = this.ptysById.get(ptyId)
-      if (
-        !current?.connected ||
-        (current.incarnationId ?? null) !== (pty.incarnationId ?? null) ||
-        this.paneOfPty(current).paneKey !== recorded.paneKey
-      ) {
-        return refuse('not_local')
+      const checkBeforeStop = (): AgentPaneRestartRefusal | null => {
+        if (isHostShuttingDown() || this.ptyController !== ptyController) {
+          return 'busy'
+        }
+        const current = this.ptysById.get(ptyId)
+        if (
+          !current?.connected ||
+          this.isPtyStopRequested(ptyId) ||
+          (current.incarnationId ?? null) !== (incarnation ?? null) ||
+          this.paneOfPty(current).paneKey !== ownPaneKey
+        ) {
+          return 'not_local'
+        }
+        return (
+          this.restartRefusalBeforeStop(current) ??
+          (automatic && !automatic.beforeStop() ? 'busy' : null)
+        )
       }
-      const refusalBeforeStop = this.restartRefusalBeforeStop(current)
-      if (refusalBeforeStop) {
-        return refuse(refusalBeforeStop)
-      }
-      if (automatic && !automatic.beforeStop()) {
-        return refuse('busy')
-      }
-      let stopped = false
       // Left as a slept pane is: its next view starts it afresh and resumes the conversation.
       const failedStart = async (): Promise<AgentPaneRestartResult> => {
         // A closed tab or a successor terminal owns the pane now: its saved state stays theirs.
         const bound = this.storedPaneBinding({
           worktreeId: pty.worktreeId,
           tabId,
-          leafId: pane.leafId
+          leafId
         })
         if (bound === null || (bound !== undefined && bound !== ptyId)) {
           return { ok: false, reason: 'create_failed' }
@@ -196,34 +180,46 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
         if (resumeRecord) {
           await this.sleepResumeRecords.persist(pty.worktreeId, resumeRecord, [ptyId])
         }
-        this.forgetStoppedPaneTerminal(pty.worktreeId, tabId, pane.leafId, ptyId)
+        this.forgetStoppedPaneTerminal(pty.worktreeId, tabId, leafId, ptyId)
         return { ok: false, reason: 'create_failed' }
       }
+      let releaseRestart: (() => void) | undefined
       try {
-        // 'replaced' keeps the pane's surface through the exit for the new terminal to take.
-        const settleStop = this.intentionalPtyStops.mark(
-          ptyId,
-          'replaced',
-          pty.incarnationId ?? null
-        )
-        try {
-          stopped = await this.ptyController.stopAndWait(ptyId)
-        } finally {
-          settleStop(stopped)
-        }
-        if (!stopped) {
-          return refuse('stop_failed')
+        const stopResult = await stopAgentPaneWithOptionalCodexAccountPrep({
+          ptyController,
+          useCodexAccountPrep: Boolean(automatic && session.agent === 'codex'),
+          intentionalPtyStops: this.intentionalPtyStops,
+          pty,
+          tabId,
+          leafId,
+          paneKey: ownPaneKey,
+          providerSession,
+          command: resume.command,
+          launchEnv: resume.env,
+          worker,
+          checkBeforeStop,
+          claimReplacement: () => {
+            finishReplacement = starter.claimReplacement(paneRef, ptyId)
+            return !!finishReplacement
+          }
+        })
+        releaseRestart = stopResult.release
+        stopped = stopResult.stopped
+        if (!stopResult.ok) {
+          claim.settleFailure(false)
+          return stopped ? await failedStart() : { ok: false, reason: stopResult.refusal }
         }
         automatic?.afterStop(ownPaneKey)
         // The saved binding still names the stopped terminal, which the create would try to reattach.
         const released = await retireReplacedPaneBinding(this.store, {
           ptyId,
-          pane: { worktreeId: pty.worktreeId, tabId, leafId: pane.leafId, hostId: undefined }
+          pane: { worktreeId: pty.worktreeId, tabId, leafId, hostId: undefined }
         })
         if (!released) {
           // Another terminal or a close took the pane meanwhile: nothing is left to resume.
           return refuse('create_failed')
         }
+        worker?.assertCreate()
         let terminal: RuntimeTerminalCreate | undefined
         const created = await this.createRuntimeOwnedMobileSessionTerminal(
           pty.worktreeId,
@@ -243,20 +239,33 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
             spawnIntent: 'user-resume',
             // A desktop window that didn't hold the pane isn't shown or focused to the new terminal.
             presentation: 'background',
-            identity: { tabId, leafId: pane.leafId },
+            identity: { tabId, leafId },
             ...(historySeed ? { historySeed } : {}),
             reopensPane: true,
             onPtySpawnDispatched: () => {
+              if (automatic?.sameAccount?.() === false) {
+                throw new Error('pane_restart_account_changed')
+              }
+              worker?.assertCreate()
               dispatched = true
             },
             onPtyCreated: (id, result) => {
               claim.bind(id)
+              worker?.noteCreated(id, result)
               terminal = result
             }
           }
         )
-        if (created.tab.status === 'ready' && created.tab.ptyId) {
-          return { ok: true, ptyId: created.tab.ptyId, ...(automatic ? { terminal } : {}) }
+        const { status, ptyId: id } = created.tab
+        const live = id && this.ptysById.get(id)?.connected && !this.isPtyStopRequested(id)
+        if (status === 'ready' && live) {
+          replacement = id
+          return {
+            ok: true,
+            ptyId: id,
+            ...(automatic ? { terminal } : {}),
+            ...(stopResult.keptOldAccount ? { keptOldAccount: true } : {})
+          }
         }
         // A dispatched spawn may still run an agent: its share stays held, as resume's does.
         claim.settleFailure(dispatched)
@@ -269,6 +278,12 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
         claim.settleFailure(dispatched && !refusedBeforeSpawn, error)
         console.warn('[runtime] could not restart an agent pane in place', { ptyId, error })
         return stopped ? await failedStart() : { ok: false, reason: 'stop_failed' }
+      } finally {
+        try {
+          worker?.finish(stopped, replacement, automatic?.sameAccount)
+        } finally {
+          releaseRestart?.()
+        }
       }
     } catch (error) {
       // A throw outside the stop and create must not leave the conversation held with no terminal.
@@ -276,48 +291,8 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
       console.warn('[runtime] could not restart an agent pane in place', { ptyId, error })
       return { ok: false, reason: 'create_failed' }
     } finally {
-      this.agentPaneRestartsByPaneKey.delete(paneKey)
-    }
-  }
-
-  /** What a restart refuses last, with no await before its stop: a viewer an older Mio would
-   *  leave on a dead pane, or a saved layout that gives the pane to another terminal or lacks its
-   *  tab, so the binding retire after the stop would refuse. Reads the partition the retire reads. */
-  protected restartRefusalBeforeStop(
-    pty: RuntimePtyWorktreeRecord
-  ): 'viewer_cannot_follow' | 'saved_layout_differs' | null {
-    if (!this.terminalViewSubscribers.everyRemoteViewFollowsHostRespawn(pty.ptyId)) {
-      return 'viewer_cannot_follow'
-    }
-    const recorded = this.paneOfPty(pty)
-    const leafId = parsePaneKey(recorded.paneKey ?? '')?.leafId
-    const saved = this.store?.getWorkspaceSession?.(LOCAL_EXECUTION_HOST_ID)
-    const taken =
-      saved !== undefined &&
-      recorded.tabId !== null &&
-      leafId !== undefined &&
-      replacedPaneBindingState(saved, {
-        worktreeId: pty.worktreeId,
-        tabId: recorded.tabId,
-        leafId,
-        ptyId: pty.ptyId
-      }) === 'taken'
-    return taken ? 'saved_layout_differs' : null
-  }
-
-  /** The terminal service refuses to reattach a terminal it was told to kill, so the pane's row
-   *  stops naming it, as the saved layout already does. */
-  private forgetStoppedPaneTerminal(
-    worktreeId: string,
-    tabId: string,
-    leafId: string,
-    ptyId: string
-  ): void {
-    const snapshot = this.mobileSessionTabsByWorktree.get(worktreeId)
-    const updated = forgetStoppedPaneTerminal(snapshot, tabId, leafId, ptyId)
-    if (updated) {
-      this.storeMobileSessionSnapshot(worktreeId, updated)
-      this.scheduleMobileSessionTabsChanged(worktreeId)
+      this.agentPaneRestartsByPaneKey.delete(key)
+      finishReplacement?.(replacement ?? (!stopped && pty.connected ? ptyId : undefined))
     }
   }
 }

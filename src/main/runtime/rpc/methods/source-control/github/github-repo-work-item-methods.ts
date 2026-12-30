@@ -1,5 +1,7 @@
+import { hostQualifiedRepoSelector } from '../../../../workspaces/catalog/runtime-repo-selector'
 import { defineMethod } from '../../../core'
 import {
+  GitHubRepoIssueSource,
   RepoLabelsParams,
   RepoSelector,
   RepoWithGitHubAccountExpectation
@@ -11,7 +13,8 @@ import {
   WorkItemByOwnerRepo,
   WorkItemDetails,
   WorkItemsCount,
-  WorkItemsList
+  WorkItemsList,
+  WorkItemsListBatch
 } from '../../../../../../shared/rpc-contract/github/github-repo-work-item-params'
 
 export const GITHUB_REPO_WORK_ITEM_METHODS = [
@@ -26,6 +29,16 @@ export const GITHUB_REPO_WORK_ITEM_METHODS = [
     permission: 'workspace',
     params: RepoSelector,
     handler: async (params, { runtime }) => runtime.getRepoUpstream(params.repo)
+  }),
+  defineMethod({
+    name: 'github.repoIssueSource',
+    permission: 'workspace',
+    params: GitHubRepoIssueSource,
+    handler: async (params, { runtime }) =>
+      runtime.getRepoIssueSource(
+        hostQualifiedRepoSelector(params.repo, params.repoHostId),
+        params.preference
+      )
   }),
   defineMethod({
     name: 'github.rateLimit',
@@ -43,7 +56,22 @@ export const GITHUB_REPO_WORK_ITEM_METHODS = [
         params.limit,
         params.query,
         params.page,
-        params.noCache
+        params.noCache,
+        { wakeWslDistro: params.wakeWslDistro }
+      )
+  }),
+  defineMethod({
+    name: 'github.listWorkItemsBatch',
+    permission: 'workspace',
+    params: WorkItemsListBatch,
+    handler: async (params, { runtime }) =>
+      runtime.listRepoWorkItemsBatch(
+        params.repo,
+        params.queries,
+        params.limit,
+        params.page,
+        params.noCache,
+        { wakeWslDistro: params.wakeWslDistro }
       )
   }),
   defineMethod({
@@ -56,7 +84,8 @@ export const GITHUB_REPO_WORK_ITEM_METHODS = [
     name: 'github.countWorkItems',
     permission: 'workspace',
     params: WorkItemsCount,
-    handler: async (params, { runtime }) => runtime.countRepoWorkItems(params.repo, params.query)
+    handler: async (params, { runtime }) =>
+      runtime.countRepoWorkItems(params.repo, params.query, { wakeWslDistro: params.wakeWslDistro })
   }),
   defineMethod({
     name: 'github.listLabels',

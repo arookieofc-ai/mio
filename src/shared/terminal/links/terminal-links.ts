@@ -1,3 +1,4 @@
+import type { FileRangeEnd } from '../../file-links/file-link-location'
 import { normalizeAbsolutePath } from '../../file-links/file-link-path-normalization'
 import { resolveExplicitFileLinkTarget } from '../../file-links/explicit-file-link-target'
 import { detectBareFilenameLinks } from './terminal-bare-file-link-detection'
@@ -31,6 +32,7 @@ import { readGrepContextLineLinks } from './terminal-grep-context-line-link'
 import { detectGitBraceRenameLinks } from './terminal-git-brace-rename-links'
 
 export type ParsedTerminalFileLink = {
+  rangeEnd?: FileRangeEnd
   pathText: string
   line: number | null
   column: number | null
@@ -39,7 +41,10 @@ export type ParsedTerminalFileLink = {
   displayText: string
 }
 
-export type ResolvedTerminalFileLink = Pick<ParsedTerminalFileLink, 'line' | 'column'> & {
+export type ResolvedTerminalFileLink = Pick<
+  ParsedTerminalFileLink,
+  'line' | 'column' | 'rangeEnd'
+> & {
   absolutePath: string
 }
 

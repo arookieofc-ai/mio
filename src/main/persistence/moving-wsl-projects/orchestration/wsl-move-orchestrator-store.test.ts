@@ -57,15 +57,16 @@ describe('WSL move orchestrator sidecar', () => {
     path = wslMoveOrchestratorStorePath(userDataPath)
     vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
-  afterEach(() => {
+  afterEach(async () => {
     orchestrator?.dispose()
+    await orchestrator?.whenIdle()
     orchestrator = undefined
     vi.restoreAllMocks()
     rmSync(userDataPath, { recursive: true, force: true })
   })
 
   it('moves nothing on its own while the sidecar is unreadable, then merges it once read', async () => {
-    createWslMoveOrchestratorStore(userDataPath).save(records('Ubuntu-A', 'Ubuntu-B'))
+    await createWslMoveOrchestratorStore(userDataPath).save(records('Ubuntu-A', 'Ubuntu-B'))
     // A directory in the file's place fails the read the way a held file does (not ENOENT).
     renameSync(path, `${path}.held`)
     mkdirSync(path)
@@ -120,15 +121,15 @@ describe('WSL move orchestrator sidecar', () => {
   })
 
   it('takes back a decline read after the outage when the user added the host during it', async () => {
-    createWslMoveOrchestratorStore(userDataPath).save(records('Ubuntu-A'))
+    await createWslMoveOrchestratorStore(userDataPath).save(records('Ubuntu-A'))
     renameSync(path, `${path}.held`)
     mkdirSync(path)
 
     const orchestrator = start()
-    orchestrator.hostAddedByUser('Ubuntu-A')
+    await orchestrator.hostAddedByUser('Ubuntu-A')
     rmSync(path, { recursive: true })
     renameSync(`${path}.held`, path)
-    orchestrator.hostAddedByUser('Ubuntu-B')
+    await orchestrator.hostAddedByUser('Ubuntu-B')
     await orchestrator.whenIdle()
 
     expect(stateOf(orchestrator, 'Ubuntu-A')).toEqual({ kind: 'pending' })
@@ -168,11 +169,26 @@ describe('WSL move orchestrator sidecar', () => {
     expect(distrosOnDisk(path)[wslMoveJournalKey('Ubuntu-B')]).toEqual(future)
   })
 
+  it('preserves concurrent declines on disk across restarts', async () => {
+    const moves = start()
+    await moves.ready
+    await Promise.all([
+      moves.userAction('Ubuntu-A', 'not-now'),
+      moves.userAction('Ubuntu-B', 'not-now')
+    ])
+    moves.dispose()
+    await moves.whenIdle()
+    const restored = start()
+    await restored.ready
+    expect(stateOf(restored, 'Ubuntu-A')).toMatchObject({ kind: 'parked', reason: 'not-now' })
+    expect(stateOf(restored, 'Ubuntu-B')).toMatchObject({ kind: 'parked', reason: 'not-now' })
+  })
+
   it('retries a save a sharing violation refused', async () => {
     const saved: string[][] = []
     let busy = true
     ports = fakePorts({
-      save: (current) => {
+      save: async (current) => {
         if (busy) {
           busy = false
           throw Object.assign(new Error('busy'), { code: 'EBUSY' })
@@ -185,6 +201,7 @@ describe('WSL move orchestrator sidecar', () => {
     expect(saved).toEqual([])
 
     await ports.advance(50)
+    await orchestrator.whenIdle()
     expect(saved).toEqual([['Ubuntu-A']])
   })
 })

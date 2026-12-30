@@ -44,6 +44,26 @@ pub struct LspServerSpec {
 
 pub static LSP_SERVERS: &[LspServerSpec] = &[
     LspServerSpec {
+        id: "typescript-native",
+        display_name: "TypeScript 7 / JS",
+        command: "tsc",
+        args: &["--lsp", "--stdio"],
+        languages: &[
+            "typescript",
+            "typescriptreact",
+            "javascript",
+            "javascriptreact",
+        ],
+        root_markers: &["tsconfig.json", "jsconfig.json", "package.json"],
+        fallback: false,
+        install_strategy: InstallStrategy::Npm {
+            packages: &["typescript@7"],
+        },
+        install_method: "npm (private)",
+        install_hint: "npm install typescript@7",
+        homepage: "https://github.com/microsoft/typescript-go",
+    },
+    LspServerSpec {
         id: "vtsls",
         display_name: "TypeScript / JS (vtsls)",
         command: "vtsls",
@@ -80,7 +100,7 @@ pub static LSP_SERVERS: &[LspServerSpec] = &[
             packages: &["typescript-language-server", "typescript@6"],
         },
         install_method: "npm (private)",
-        install_hint: "npm install typescript-language-server typescript",
+        install_hint: "npm install typescript-language-server typescript@6",
         homepage: "https://github.com/typescript-language-server/typescript-language-server",
     },
     LspServerSpec {
@@ -112,6 +132,32 @@ pub static LSP_SERVERS: &[LspServerSpec] = &[
         install_method: "go install",
         install_hint: "go install golang.org/x/tools/gopls@latest",
         homepage: "https://pkg.go.dev/golang.org/x/tools/gopls",
+    },
+    LspServerSpec {
+        id: "ty",
+        display_name: "Python (ty)",
+        command: "ty",
+        args: &["server"],
+        languages: &["python"],
+        root_markers: &["ty.toml", "pyproject.toml", "setup.py", "requirements.txt"],
+        fallback: false,
+        install_strategy: InstallStrategy::PythonVenv { package: "ty" },
+        install_method: "pip (private venv)",
+        install_hint: "pip install ty",
+        homepage: "https://docs.astral.sh/ty/",
+    },
+    LspServerSpec {
+        id: "ruff",
+        display_name: "Python (Ruff)",
+        command: "ruff",
+        args: &["server"],
+        languages: &["python"],
+        root_markers: &["ruff.toml", ".ruff.toml", "pyproject.toml"],
+        fallback: false,
+        install_strategy: InstallStrategy::PythonVenv { package: "ruff" },
+        install_method: "pip (private venv)",
+        install_hint: "pip install ruff",
+        homepage: "https://docs.astral.sh/ruff/",
     },
     LspServerSpec {
         id: "basedpyright",
@@ -164,6 +210,7 @@ pub static LSP_SERVERS: &[LspServerSpec] = &[
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LspServerStatusDto {
+    pub usage: Vec<super::code_lsp::resources::ServiceUsage>,
     pub id: String,
     pub display_name: String,
     pub command: String,
@@ -229,11 +276,51 @@ fn host_search_path() -> OsString {
         .unwrap_or_default()
 }
 
+fn native_typescript(modules: &Path) -> Option<PathBuf> {
+    let package = modules.join("typescript");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(package.join("package.json")).ok()?).ok()?;
+    if !manifest["version"].as_str()?.starts_with("7.") {
+        return None;
+    }
+    let platform = match std::env::consts::OS {
+        "windows" => "win32",
+        "macos" => "darwin",
+        other => other,
+    };
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => other,
+    };
+    let binary = format!(
+        "@typescript/typescript-{platform}-{arch}/lib/tsc{}",
+        std::env::consts::EXE_SUFFIX
+    );
+    let installed = std::fs::canonicalize(package).ok()?;
+    [installed.parent()?.join(&binary), modules.join(&binary)]
+        .into_iter()
+        .find(|path| path.is_file())
+}
+
 pub fn resolve_server_binary(
     spec: &LspServerSpec,
     workspace_root: Option<&Path>,
 ) -> Option<(PathBuf, &'static str)> {
+    if spec.id == "typescript-native" {
+        let project = workspace_root.and_then(|root| native_typescript(&root.join("node_modules")));
+        let private = || native_typescript(&lsp_tools_root()?.join(spec.id).join("node_modules"));
+        return project.or_else(private).map(|path| (path, "installed"));
+    }
     if let Some(root) = workspace_root {
+        if matches!(spec.id, "ty" | "ruff") {
+            let dir = root
+                .join(".venv")
+                .join(if cfg!(windows) { "Scripts" } else { "bin" });
+            if let Some(found) = find_in_dir(&dir, spec.command) {
+                return Some((found, "installed"));
+            }
+        }
         let local_bin = root.join("node_modules").join(".bin");
         if let Some(found) = find_in_dir(&local_bin, spec.command) {
             return Some((found, "installed"));
@@ -266,10 +353,16 @@ pub fn resolve_server_binary(
 pub fn select_server_for_language(
     language_id: &str,
     workspace_root: Option<&Path>,
+    preferred_id: Option<&str>,
 ) -> Option<(&'static LspServerSpec, PathBuf)> {
+    if let Some(preferred_id) = preferred_id {
+        let spec = spec_by_id(preferred_id).filter(|spec| spec.languages.contains(&language_id))?;
+        return resolve_server_binary(spec, workspace_root).map(|(path, _)| (spec, path));
+    }
+
     let mut matching: Vec<&'static LspServerSpec> = LSP_SERVERS
         .iter()
-        .filter(|spec| spec.languages.contains(&language_id))
+        .filter(|spec| spec.id != "ruff" && spec.languages.contains(&language_id))
         .collect();
     matching.sort_by_key(|spec| spec.fallback);
     for spec in matching {
@@ -327,6 +420,7 @@ pub fn collect_server_statuses(
                 "missing"
             };
             LspServerStatusDto {
+                usage: Vec::new(),
                 id: spec.id.to_string(),
                 display_name: spec.display_name.to_string(),
                 command: spec.command.to_string(),
@@ -369,8 +463,8 @@ pub async fn install_server(
     server_id: &str,
     workspace_root: Option<&Path>,
 ) -> Result<LspServerStatusDto, String> {
-    let spec = spec_by_id(server_id)
-        .ok_or_else(|| format!("Unknown language server id: {server_id}"))?;
+    let spec =
+        spec_by_id(server_id).ok_or_else(|| format!("Unknown language server id: {server_id}"))?;
     let tools_root = lsp_tools_root()
         .cloned()
         .ok_or_else(|| "LSP tools storage directory is unavailable".to_string())?;
@@ -383,7 +477,11 @@ pub async fn install_server(
         InstallStrategy::Npm { packages } => {
             let npm = find_executable("npm", &search)
                 .ok_or_else(|| "npm is required on PATH to install this server.".to_string())?;
-            let prefix = tools_root.join("npm");
+            let prefix = tools_root.join(if spec.id == "typescript-native" {
+                spec.id
+            } else {
+                "npm"
+            });
             tokio::fs::create_dir_all(&prefix)
                 .await
                 .map_err(|e| format!("Failed to create npm prefix: {e}"))?;
@@ -398,8 +496,9 @@ pub async fn install_server(
             run_install_command(cmd, spec.display_name).await?;
         }
         InstallStrategy::Rustup { component } => {
-            let rustup = find_executable("rustup", &search)
-                .ok_or_else(|| "rustup is required on PATH to install rust-analyzer.".to_string())?;
+            let rustup = find_executable("rustup", &search).ok_or_else(|| {
+                "rustup is required on PATH to install rust-analyzer.".to_string()
+            })?;
             let mut cmd = Command::new(rustup);
             prepare(cmd.as_std_mut());
             cmd.args(["component", "add", component]);
@@ -421,7 +520,7 @@ pub async fn install_server(
             let python = ["python", "python3", "py"]
                 .iter()
                 .find_map(|c| find_executable(c, &search))
-                .ok_or_else(|| "Python 3 is required on PATH to install basedpyright.".to_string())?;
+                .ok_or_else(|| format!("Python 3 is required on PATH to install {package}."))?;
             let venv_dir = tools_root.join(spec.id).join("venv");
             let mut venv_cmd = Command::new(&python);
             prepare(venv_cmd.as_std_mut());
@@ -445,7 +544,10 @@ pub async fn install_server(
             run_install_command(pip_cmd, spec.display_name).await?;
         }
         InstallStrategy::Manual => {
-            return Err(format!("Automatic installation is unavailable: {}", spec.install_hint));
+            return Err(format!(
+                "Automatic installation is unavailable: {}",
+                spec.install_hint
+            ));
         }
     }
 
@@ -470,7 +572,14 @@ async fn run_install_command(mut cmd: Command, label: &str) -> Result<(), String
     } else {
         stdout.trim()
     };
-    let tail: String = detail.chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect();
+    let tail: String = detail
+        .chars()
+        .rev()
+        .take(400)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
     Err(format!("Failed to install {label}: {tail}"))
 }
 

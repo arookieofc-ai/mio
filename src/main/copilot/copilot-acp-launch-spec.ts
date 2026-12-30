@@ -1,7 +1,11 @@
+import { copilotUserHome, resolveCopilotUserLaunchArgs } from './copilot-acp-user-launch-args'
 import { join } from 'node:path'
 import type { AcpLaunchSpec } from '../acp/launch/acp-launch-contract'
 import { COPILOT_ACP_DIALECT } from '../acp/acp-dialects/copilot-dialect'
-import { directoryAccountBinding } from '../acp/launch/acp-account-binding'
+import {
+  nativeCliAccountBinding,
+  scrubNativeCliEnvironment
+} from '../acp/launch/acp-account-binding'
 import { deliverCopilotInstructions } from '../acp/launch/acp-instructions'
 import { loadCopilotSkillRoots } from '../acp/launch/acp-skill-roots'
 import { agentSessionSetupFor } from '../../shared/agent-session/lifecycle/launch/agent-session-setup-commands'
@@ -28,20 +32,22 @@ const COPILOT_SESSION_HISTORY: StructuredAgentSessionHistory = {
 // Allow-all bypasses Ask, and assisted approval prevents Copilot ACP from starting.
 const COPILOT_PERMISSION_ENV = ['COPILOT_ALLOW_ALL', 'COPILOT_ASSISTED_APPROVAL'] as const
 
-// Copilot uses its own sign-in (or gh's), so GH_HOST and enterprise policy carry over unchanged.
 export const COPILOT_LAUNCH_SPEC: AcpLaunchSpec = {
   agent: 'copilot',
   command: 'copilot',
   // No bypass flag; full access approves permission requests individually.
   args: () => ['--acp'],
+  userLaunchArgs: (tokens, env) => resolveCopilotUserLaunchArgs(tokens, copilotUserHome(env)),
   env: {},
   scrubEnvironment: (env) => {
     deleteEnvKeys(env, COPILOT_PERMISSION_ENV)
-    return [...COPILOT_PERMISSION_ENV]
+    return [...COPILOT_PERMISSION_ENV, ...scrubNativeCliEnvironment('copilot', env)]
   },
   dialect: COPILOT_ACP_DIALECT,
   loginCommand: agentSessionSetupFor('copilot')?.loginCommand ?? [],
-  account: directoryAccountBinding('COPILOT_HOME', (homePath) => join(homePath, '.copilot')),
+  account: nativeCliAccountBinding('copilot'),
+  modelConfigFiles: ({ env }) =>
+    env.COPILOT_HOME ? [join(env.COPILOT_HOME, 'providers.json')] : [],
   // The install script's default prefix for a non-root user.
   installDirectories: ({ homePath }) => [join(homePath, '.local', 'bin')],
   // Earlier ACP sessions ran without the enterprise's managed settings (policy, MCP, permissions).

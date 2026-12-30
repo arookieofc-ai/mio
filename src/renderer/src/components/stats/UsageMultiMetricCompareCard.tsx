@@ -54,13 +54,23 @@ export function UsageMultiMetricCompareCard({
   const overlayCandidates = projection.series.filter(
     (series) => series.available && series.key !== primaryKey
   )
-  const unavailable = projection.series.filter((series) => !series.available)
+  const unavailable = projection.series.filter((series) => series.points.includes(null))
   const activePoint = focusedIndex === null ? null : (projection.points[focusedIndex] ?? null)
   const labelFor = (key: UsageMultiMetricKey): string => usageMultiMetricLabel(key, t)
-  const description = t(
-    'components.stats.usageMultiMetric.description',
-    'Each metric is scaled to its own range; focus the chart and use arrow keys to read a day.'
-  )
+  const description = [
+    t(
+      'components.stats.usageMultiMetric.description',
+      'Each metric is scaled to its own range; focus the chart and use arrow keys to read a day.'
+    ),
+    t(
+      'components.stats.usageMultiMetric.activityDescription',
+      'Activity counts Claude turns and other providers’ usage events.'
+    )
+  ].join(' ')
+  const legacyTotals =
+    unavailable.every(
+      (series) => !series.available && (series.key === 'activity' || series.key === 'cost')
+    ) && days.every((day) => day.activityCount === null && day.estimatedCostUsd === null)
 
   const focusIndex = (index: number): void => {
     if (projection.points.length === 0) {
@@ -234,11 +244,17 @@ export function UsageMultiMetricCompareCard({
 
           {unavailable.length > 0 ? (
             <p className="mt-2 text-3xs text-muted-foreground">
-              {t(
-                'components.stats.usageMultiMetric.unavailable',
-                'Not plotted per day: {{metrics}}. The scanners report these totals for the whole scan range only.',
-                { metrics: unavailable.map((series) => labelFor(series.key)).join(', ') }
-              )}
+              {legacyTotals
+                ? t(
+                    'components.stats.usageMultiMetric.unavailable',
+                    'Not plotted per day: {{metrics}}. The scanners report these totals for the whole scan range only.',
+                    { metrics: unavailable.map((series) => labelFor(series.key)).join(', ') }
+                  )
+                : t(
+                    'components.stats.usageMultiMetric.incomplete',
+                    'Missing daily data for {{metrics}}. Gaps and dashes indicate incomplete figures.',
+                    { metrics: unavailable.map((series) => labelFor(series.key)).join(', ') }
+                  )}
             </p>
           ) : null}
         </>

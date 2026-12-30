@@ -91,6 +91,7 @@ export class RuntimeRpcState {
   protected deviceRegistry: DeviceRegistry | null = null
   protected e2eeKeypair: E2EEKeypair | null = null
   protected hostDescriptor: RuntimeHostDescriptor | null = null
+  protected localDesktopDeviceId: string | null = null
   protected pairingInitializationFailure: PairingOfferUnavailable | null = null
   protected activeTransports: RpcTransport[] = []
   protected transports: RuntimeTransportMetadata[] = []
@@ -188,6 +189,11 @@ export class RuntimeRpcState {
     this.pushUnregisterOutbox = new PushUnregisterOutbox(userDataPath)
     this.authenticatedSourceRecorder = new AuthenticatedSourceRecorder(userDataPath)
     this.runtime.configureNotificationDismissalStore(userDataPath)
+  }
+
+  /** The desktop launcher's own runtime row; set once readiness has created its offer. */
+  setLocalDesktopDeviceId(deviceId: string | null): void {
+    this.localDesktopDeviceId = deviceId
   }
 
   /** A passive watcher's requests are not use either, or opening one would reset the idle clock.

@@ -123,7 +123,7 @@ export function useChecksPanelReviewData(model: ChecksPanelReviewDataInput) {
   )
 
   const handleLoadCheckDetails = useCallback(
-    (check: PRCheckDetail) => {
+    (check: PRCheckDetail, wakeWslDistro = false) => {
       if (!repo) {
         return Promise.resolve(null)
       }
@@ -145,7 +145,7 @@ export function useChecksPanelReviewData(model: ChecksPanelReviewDataInput) {
           url: check.url,
           prRepo: pr?.prRepo ?? null
         },
-        { repoId: repo.id, repoOwnerExecutionHostId: getRepoExecutionHostId(repo) }
+        { repoId: repo.id, repoOwnerExecutionHostId: getRepoExecutionHostId(repo), wakeWslDistro }
       )
     },
     [fetchPRCheckDetails, pr?.prRepo, repo, activeWorktree, gitLabProjectRefRef]

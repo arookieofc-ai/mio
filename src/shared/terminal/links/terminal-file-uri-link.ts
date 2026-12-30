@@ -63,6 +63,7 @@ function toFileUriLink(uriText: string, startIndex: number): ParsedTerminalFileL
   }
   return {
     pathText: target.filePath,
+    ...(target.rangeEnd ? { rangeEnd: target.rangeEnd } : {}),
     line: target.line,
     column: target.column,
     startIndex,

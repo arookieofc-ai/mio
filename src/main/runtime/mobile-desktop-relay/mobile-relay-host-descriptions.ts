@@ -54,7 +54,9 @@ export function describeRelayHostListing(
     if (!identity) {
       return []
     }
-    const answer = lastVerifiedRuntimeStatus(listing.statusByEnvironmentId.get(host.environmentId))
+    const statusEntry = listing.statusByEnvironmentId.get(host.environmentId)
+    const answer = lastVerifiedRuntimeStatus(statusEntry)
+    const liveRuntimeId = statusEntry?.status?.runtimeId
     const distro = wslDistroOf(identity)
     return [
       {
@@ -65,6 +67,7 @@ export function describeRelayHostListing(
         health: host.health,
         relay: relayVerdict(host.health, answer),
         ...(host.installationId ? { installationId: host.installationId } : {}),
+        ...(liveRuntimeId ? { runtimeId: liveRuntimeId } : {}),
         ...(identity.stoppedOnDesktop ? { stoppedOnDesktop: true as const } : {}),
         ...(identity.unavailableOnDesktop ? { unavailableOnDesktop: true as const } : {}),
         ...(publishesRowChanges(answer) ? { rowChanges: true as const } : {}),
