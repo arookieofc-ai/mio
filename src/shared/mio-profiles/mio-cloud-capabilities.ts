@@ -227,7 +227,7 @@ export function hasMioCapability(
 }
 
 function isEnterpriseMioCapability(key: string): boolean {
-  return (MIO_ENTERPRISE_CAPABILITY_KEYS as readonly string[]).includes(key)
+  return MIO_ENTERPRISE_CAPABILITY_KEYS.some((capability) => capability === key)
 }
 
 function capabilityContractSnapshot(capabilities: MioCloudCapabilities | undefined): string {

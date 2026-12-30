@@ -34,7 +34,7 @@ export function mioCapabilityDenialReason(
   }
   if (
     document.edition !== 'enterprise' &&
-    (MIO_ENTERPRISE_CAPABILITY_KEYS as readonly string[]).includes(key)
+    MIO_ENTERPRISE_CAPABILITY_KEYS.some((capability) => capability === key)
   ) {
     return 'edition'
   }
