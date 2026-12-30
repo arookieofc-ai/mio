@@ -7,6 +7,11 @@ import type {
   SelectMioProfileOrgResult,
   SignOutCurrentMioProfileResult
 } from '../../shared/mio-profiles/mio-profiles'
+import { assertMioCapability } from '../../shared/mio-profiles/mio-capability-admission'
+import {
+  hasMioCapabilityContract,
+  MIO_CAPABILITY_KEYS
+} from '../../shared/mio-profiles/mio-cloud-capabilities'
 import { getProfileUserDataPath } from './profile-storage-paths'
 import {
   connectCurrentMioProfile,
@@ -163,6 +168,10 @@ export class MioAccountService {
   }
 
   async selectOrg(orgId: string): Promise<SelectMioProfileOrgResult> {
+    const auth = this.getAuthStatus()
+    if (auth.state === 'connected' && hasMioCapabilityContract(auth.capabilities)) {
+      assertMioCapability(auth.capabilities, MIO_CAPABILITY_KEYS.organization)
+    }
     const result = await selectCurrentMioProfileOrg(this.userDataPath(), orgId)
     if (result.status === 'selected') {
       this.hooks.onAuthMutation?.()
