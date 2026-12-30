@@ -1,5 +1,5 @@
 import type { MioAccountService } from '../../mio-profiles/mio-account-service'
-import { readMioProfileListState } from '../../mio-profiles/profile-index-store'
+import { getMioProfileListState } from '../../mio-profiles/profile-index-store'
 import {
   cancelMioCloudSignIn,
   getMioCloudSignInProgress,
@@ -27,7 +27,7 @@ export function handleDesktopAccountAction(
   }
   switch (action) {
     case 'profile-list':
-      return readMioProfileListState().then((state) => ({ ...state, multiProfileUi: false }))
+      return { ...getMioProfileListState(), multiProfileUi: false }
     case 'auth-status':
       return account.getAuthStatus()
     case 'auth-connect':

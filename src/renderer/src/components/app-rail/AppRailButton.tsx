@@ -41,7 +41,7 @@ export const AppRailButton = React.forwardRef<HTMLButtonElement, AppRailButtonPr
         aria-label={label}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'flex size-7 shrink-0 touch-none items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-workbench-focus focus-visible:ring-offset-1 focus-visible:ring-offset-worktree-sidebar [&>svg]:transition-opacity',
+          'flex size-7 shrink-0 touch-none items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-muted-foreground focus-visible:ring-offset-1 focus-visible:ring-offset-worktree-sidebar [&>svg]:transition-opacity',
           // Why svg opacity, not an alpha color: per-stroke alpha brightens where strokes overlap.
           active
             ? 'text-foreground'

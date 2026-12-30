@@ -40,36 +40,26 @@ import type { ConnectorRefResolver } from '../../../connector-cloud/connector-re
 import { assertBotPlacesUnchanged } from '../../../automations/bot-automation-place-refs'
 import type { Bot } from '../../../../shared/bot-types'
 import type { TriggerPeopleSearch } from '../../../automations/bot-trigger-people'
-import { botAutomationCreateRules, patchBotAutomationUpdate } from './runtime-automation-bot-update'
+import { patchBotAutomationUpdate } from './runtime-automation-bot-update'
+import { RuntimeAutomationQaController } from './runtime-automation-qa'
+import { createRuntimeAutomation } from './runtime-automation-create'
 import {
   assertAutomationBotAtWrite,
-  botAutomationAgent,
-  botAutomationTarget,
-  requireCreatableAutomationBot,
   assertThreadReplies,
   resolveRuntimeAutomationTarget,
   type BotChatLookup,
   type RuntimeAutomationTargetResolvers
 } from './runtime-automation-target'
-import { RuntimeAutomationQaController } from './runtime-automation-qa'
-
-const runtimeUnavailable = () => Promise.reject(new Error('runtime_unavailable'))
 
 export class RuntimeAutomationController {
   private service: AutomationService | null = null
   readonly qa: RuntimeAutomationQaController
-  /** Set once this host can make webhooks. */
   readonly webhooks = new AutomationWebhookSaves()
 
-  /** Whether this host's Mio Cloud binds an event run to its thread; set with the connector. */
   takesThreadReplies: () => boolean = () => false
-  /** Looks places up as refs where this host's Mio Cloud takes them; set with the connector. */
   placeRefs: () => ConnectorRefResolver | null = () => null
-  /** Who a rule's from= names, where this host's Mio Cloud takes it; set with the connector. */
   triggerPeople: (bot: Bot) => TriggerPeopleSearch | null = () => null
-  /** Which rules this host's Mio Cloud takes (CloudTriggers); set with the connector. */
   cloudTriggers = () => ({ own: false, github2: false, workflows: false, ciFinished: false })
-  /** A bot's chat a run may continue; set with the runtime, which reads its chats. */
   botChat: BotChatLookup = async () => null
 
   constructor(
@@ -88,7 +78,6 @@ export class RuntimeAutomationController {
     return this.service?.runTerminalRetention?.drain() ?? Promise.resolve(0)
   }
 
-  /** Keep runtime-owned automation work ahead of queued external probes. */
   withExternalProbePriority<T>(run: () => T): T {
     const wrap = this.service?.externalProbePriority
     return wrap ? wrap(run) : run()
@@ -116,10 +105,10 @@ export class RuntimeAutomationController {
   }
 
   listRunsPage(automationId?: string, limit?: number, cursor?: string) {
-    return (
-      this.store?.listAutomationRunsPage?.(automationId, limit, cursor) ??
-      paginateAutomationRuns(this.listRuns(automationId), limit, cursor)
-    )
+    if (this.store?.listAutomationRunsPage) {
+      return this.store.listAutomationRunsPage(automationId, limit, cursor)
+    }
+    return paginateAutomationRuns(this.listRuns(automationId), limit, cursor)
   }
 
   listForScope(params: AutomationListParams = {}): AutomationListResult {
@@ -148,60 +137,21 @@ export class RuntimeAutomationController {
      *  creator that lost its approval meanwhile). */
     beforeWrite?: () => void
   ): Promise<Automation> {
-    const store = this.store
-    if (!store?.createAutomation) {
-      throw new Error('runtime_unavailable')
-    }
-    const createAutomation = store.createAutomation.bind(store)
-    const bot = requireCreatableAutomationBot(store, input, this.webhooks)
-    assertThreadReplies(this.takesThreadReplies, input.bot)
-    const target = bot
-      ? botAutomationTarget(bot)
-      : await resolveRuntimeAutomationTarget(this.resolvers, input)
-    beforeWrite?.()
-    assertAutomationRunContextMatchesTarget(input.runContext, target.repo)
-    if (input.reuseSession && target.workspaceMode !== 'existing') {
-      throw new Error('Session reuse requires an existing workspace target.')
-    }
-    const { on: rules, bot: botTarget } = await botAutomationCreateRules(this, bot, input)
-    const chosen = destination ?? input.destination
-    return await this.webhooks.save(bot && { botId: bot.id }, rules, async (on, id) => {
-      assertAutomationBotAtWrite(store, botTarget)
-      const automation = createAutomation(
-        {
-          creationKey: input.creationKey,
-          name: input.name,
-          prompt: input.prompt,
-          precheck: input.precheck,
-          agentId: bot ? botAutomationAgent(botTarget, bot) : input.agentId,
-          extraAgentArgs: input.extraAgentArgs,
-          launchSetupPatch: input.launchSetupPatch,
-          runContext: input.runContext,
-          sourceContext: input.sourceContext,
-          ...(botTarget ? { bot: botTarget } : {}),
-          ...(input.pipeline ? { pipeline: input.pipeline } : {}),
-          ...(on ? { on } : {}),
-          ...(input.once ? { once: input.once } : {}),
-          projectId: target.projectId,
-          workspaceMode: target.workspaceMode,
-          workspaceId: target.workspaceId,
-          baseBranch: input.baseBranch,
-          setupDecision: input.setupDecision,
-          setupTrustHash: input.setupTrustHash,
-          reuseSession: input.reuseSession,
-          timezone: input.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-          timezoneExplicit: input.timezoneExplicit,
-          rrule: input.rrule,
-          dtstart: input.dtstart,
-          enabled: input.enabled,
-          missedRunGraceMinutes: input.missedRunGraceMinutes,
-          createdBy: input.createdBy
-        },
-        { destination: chosen, id, resolvedRepo: target.repo ?? undefined }
-      )
-      await store.flushPendingOrThrowAsync?.({ drainToStableGeneration: false })
-      return automation
-    })
+    return createRuntimeAutomation(
+      {
+        store: this.store,
+        resolvers: this.resolvers,
+        webhooks: this.webhooks,
+        takesThreadReplies: this.takesThreadReplies,
+        triggerPeople: this.triggerPeople,
+        placeRefs: this.placeRefs,
+        cloudTriggers: this.cloudTriggers,
+        botChat: this.botChat
+      },
+      input,
+      destination,
+      beforeWrite
+    )
   }
 
   async update(
@@ -313,8 +263,11 @@ export class RuntimeAutomationController {
     })
   }
 
-  runForEvent(id: string, event: AutomationRunEvent, gate?: EventRunOptions) {
-    return this.service?.runForEvent(id, event, gate) ?? runtimeUnavailable()
+  async runForEvent(id: string, event: AutomationRunEvent, gate?: EventRunOptions) {
+    if (!this.service) {
+      throw new Error('runtime_unavailable')
+    }
+    return await this.service.runForEvent(id, event, gate)
   }
 
   assertOwner(

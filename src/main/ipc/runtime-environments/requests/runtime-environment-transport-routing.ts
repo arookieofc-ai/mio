@@ -18,6 +18,7 @@ import { resolveEnvironment } from '../../../../shared/remote-runtime/host-store
 import { prepareFencedRuntimeRequest } from './runtime-environment-request-preparation'
 import {
   requireWslHostWithoutStart,
+  wakeIdleStoppedWslHost,
   type ManagedRuntimeCallPreparation
 } from '../managed-miod/runtime-environment-managed-tunnel'
 import type * as Rpc from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
@@ -29,7 +30,6 @@ import {
   sendRemoteRuntimeRequestAbortable
 } from './runtime-environment-abortable-requests'
 import { runtimeEnvironmentRevisionFailure } from './runtime-environment-revision-guard'
-import { resolveRequestedWslHost } from './runtime-environment-requested-wsl-host'
 import {
   executeSupportRoutedCall,
   shouldRouteCallBySupport
@@ -60,7 +60,6 @@ export async function callRuntimeEnvironment(
     background?: boolean
     /** The user asked for it: it may wake a WSL host Mio stopped idle (#46567). */
     wake?: boolean
-    personAsked?: boolean
   }
 ): Promise<Rpc.RuntimeRpcResponse<unknown>> {
   if (method === 'status.get') {
@@ -71,24 +70,20 @@ export async function callRuntimeEnvironment(
       await requireWslHostWithoutStart(userDataPath, selector, preparation)
       statusOptions = rest
     }
-    const { failure, environment } = await resolveRequestedWslHost(
-      userDataPath,
-      selector,
-      method,
-      {
-        expectedEnvironmentPairingRevision,
-        expectedEnvironmentRuntimeId: options?.expectedEnvironmentRuntimeId,
-        wake: options?.preparation?.wslStart !== 'never' && options?.wake,
-        personAsked: options?.personAsked,
-        background: options?.background
-      },
-      options?.signal
+    const environment = await resolveEnvironment(userDataPath, selector)
+    if (options?.wake) {
+      await wakeIdleStoppedWslHost(environment.id)
+    }
+    const failure = runtimeEnvironmentRevisionFailure(
+      environment,
+      expectedEnvironmentPairingRevision,
+      method
     )
     return (
       failure ??
       getRuntimeEnvironmentStatus(
         userDataPath,
-        environment.id,
+        selector,
         timeoutMs,
         statusOptions,
         expectedEnvironmentPairingRevision === undefined
@@ -100,8 +95,7 @@ export async function callRuntimeEnvironment(
     const failure = runtimeEnvironmentRevisionFailure(
       environment,
       expectedEnvironmentPairingRevision,
-      method,
-      options?.expectedEnvironmentRuntimeId
+      method
     )
     if (failure) {
       return failure
@@ -144,13 +138,8 @@ export async function callRuntimeEnvironment(
             userDataPath,
             environment.id,
             method,
-            options?.background || options?.wake || options?.personAsked
-              ? {
-                  ...options.preparation,
-                  background: options.background,
-                  wake: options.wake,
-                  personAsked: options.personAsked
-                }
+            options?.background || options?.wake
+              ? { ...options.preparation, background: options.background, wake: options.wake }
               : options?.preparation,
             {
               pairingRevision: expectedEnvironmentPairingRevision,

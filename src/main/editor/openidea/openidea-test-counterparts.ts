@@ -5,8 +5,7 @@ import {
   testSubjectStems
 } from '../../../shared/editor/test-counterpart-names'
 import type { OpenIdeaTestCounterparts } from '../../../shared/rpc-contract/editor/openidea-test-navigation'
-import { acquireOpenIdeaProject } from './openidea-project'
-import type { OpenIdeaProjectOwner } from './openidea-project-owner'
+import { acquireOpenIdeaProject, type OpenIdeaProjectOwner } from './openidea-project'
 import { canonicalProjectPath } from './openidea-project-path'
 import { proposeOpenIdeaTest } from './openidea-test-creation'
 import type { TestProjectRoot } from './openidea-test-scaffold'

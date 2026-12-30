@@ -1,5 +1,5 @@
 import React from 'react'
-import { Bug, Files, GitBranch, House, MessagesSquare, Plug } from 'lucide-react'
+import { Bug, Files, GitBranch, House, ListChecks, MessagesSquare, Plug } from 'lucide-react'
 import { dragRailItem } from '../../component-fixtures/drag-rail-item'
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import { useAppStore } from '@/store'
@@ -26,7 +26,8 @@ const HEIGHT_PX = 600
 
 const WORKSPACE_ITEMS: ActivityBarItem[] = [
   { id: 'explorer', icon: Files, title: 'Explorer', shortcut: '' },
-  { id: 'source-control', icon: GitBranch, title: 'Git', shortcut: '' },
+  { id: 'source-control', icon: GitBranch, title: 'Source Control', shortcut: '' },
+  { id: 'checks', icon: ListChecks, title: 'Checks', shortcut: '' },
   { id: 'debug', icon: Bug, title: 'Debug', shortcut: '' }
 ]
 

@@ -3,8 +3,7 @@ import type {
   OpenIdeaFileHistoryResult,
   OpenIdeaFileRevision
 } from '../../../shared/rpc-contract/editor/openidea-file-history'
-import { acquireOpenIdeaProject } from './openidea-project'
-import type { OpenIdeaProjectOwner } from './openidea-project-owner'
+import { acquireOpenIdeaProject, type OpenIdeaProjectOwner } from './openidea-project'
 
 type Entry = OpenIdeaFileRevision & { size: number; kind: 'snapshot' | 'label' }
 

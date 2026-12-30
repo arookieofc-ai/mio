@@ -31,6 +31,7 @@ import {
 } from './automation-selector-params'
 
 export * from './automation-selector-params'
+export { AutomationQa } from './automation-qa-params'
 
 // Why strict: null or a non-string must fail rather than fall back to "omitted", which preserves.
 const ExtraAgentArgs = lazyZodSchema(() =>

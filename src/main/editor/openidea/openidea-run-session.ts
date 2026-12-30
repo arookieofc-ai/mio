@@ -7,8 +7,7 @@ import type {
   ProjectRunSummary,
   ProjectTestCase
 } from '../../../shared/rpc-contract/editor/openidea-run'
-import { acquireOpenIdeaProject } from './openidea-project'
-import type { OpenIdeaProjectOwner } from './openidea-project-owner'
+import { acquireOpenIdeaProject, type OpenIdeaProjectOwner } from './openidea-project'
 import { runTestSource } from './openidea-run-reports'
 import type { RunConfig } from './openidea-run-configs'
 import {

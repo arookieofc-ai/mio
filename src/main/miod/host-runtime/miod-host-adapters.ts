@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import process from 'node:process'
 import { MIOD_CLI_PACKAGE_FILENAME } from '../../../shared/remote-runtime/miod-distribution/miod-artifacts'
@@ -60,15 +59,17 @@ export function stampMiodAppVersion(installRoot: () => string = resolveMiodInsta
   }
 }
 
-export async function installMiodHostAdapters(): Promise<void> {
+export function installMiodHostAdapters(): void {
   stampMiodAppVersion()
   setAppEnvironment(createNodeAppEnvironment())
   if (process.env.MIO_SELF_HOSTED_URL === undefined && !process.env.MIO_CLOUD_API_URL) {
     try {
-      const path = join(resolveMiodPath('userData'), 'mobile-relay-origin')
-      process.env.MIO_SELF_HOSTED_URL = (await readFile(path, 'utf8')).trim()
+      process.env.MIO_SELF_HOSTED_URL = readFileSync(
+        join(resolveMiodPath('userData'), 'mobile-relay-origin'),
+        'utf8'
+      ).trim()
     } catch (error) {
-      if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
         process.env.MIO_SELF_HOSTED_URL = ''
       }
     }

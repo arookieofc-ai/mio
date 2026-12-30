@@ -9,14 +9,11 @@ import type {
 import { openIdeaPrebuildSource } from './openidea-service-prebuild'
 import { installOpenIdeaService } from './openidea-service-install'
 import { installedOpenIdeaPath } from './openidea-server'
-import { readLanguageOptions, updateLanguageOption } from './openidea-language-options'
 import {
-  readLanguageServers,
-  removeLanguageServer,
-  updateLanguageServer
-} from './openidea-language-servers'
-import { acquireOpenIdeaProject } from './openidea-project'
-import { sameOpenIdeaProjectOwner, type OpenIdeaProjectOwner } from './openidea-project-owner'
+  acquireOpenIdeaProject,
+  sameOpenIdeaProjectOwner,
+  type OpenIdeaProjectOwner
+} from './openidea-project'
 
 type Server = Awaited<ReturnType<typeof acquireOpenIdeaProject>>['server']
 type ToolInfo = Omit<ProjectTool, 'reason'> & {
@@ -241,13 +238,6 @@ export async function readProjectTools(
       kind: 'catalog',
       root: owner.root,
       tools,
-      options: await readLanguageOptions(held.server),
-      languageServers: await readLanguageServers(
-        held.server,
-        tools
-          .filter(({ kind }) => kind === 'languageServer')
-          .map(({ name, displayName }) => ({ name, displayName }))
-      ),
       latest
     }
   } finally {
@@ -262,30 +252,6 @@ export async function manageToolInstall(
 ) {
   if (op.kind !== 'cancel' && op.expectedRoot !== owner.root) {
     throw new Error('The workspace path changed. Refresh the tool list.')
-  }
-  if (op.kind === 'languageOption') {
-    if (!binary) {
-      throw new Error('The workspace IDE service is unavailable.')
-    }
-    const held = await acquireOpenIdeaProject(binary, owner)
-    try {
-      return await updateLanguageOption(held.server, op)
-    } finally {
-      held.release()
-    }
-  }
-  if (op.kind === 'languageServer' || op.kind === 'removeLanguageServer') {
-    if (!binary) {
-      throw new Error('The workspace IDE service is unavailable.')
-    }
-    const held = await acquireOpenIdeaProject(binary, owner)
-    try {
-      return op.kind === 'languageServer'
-        ? await updateLanguageServer(held.server, op)
-        : await removeLanguageServer(held.server, op)
-    } finally {
-      held.release()
-    }
   }
   const name = op.kind === 'install' ? op.name : 'OpenIDEA'
   const service = op.kind === 'installService' ? (op.method ?? 'source') : null

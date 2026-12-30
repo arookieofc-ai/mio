@@ -8,27 +8,32 @@ import type {
 } from '../../../shared/rpc-contract/editor/openidea-document'
 import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { OpenIdeaDocuments } from './openidea-documents'
-import {
-  languageServiceLimits,
-  type LanguageServiceMode
-} from '../../../shared/editor/language-service-mode'
-import {
-  processTreeBytes,
-  readServiceUsage,
-  sampleEditorProcesses,
-  trackServiceStartup
-} from './openidea-resources'
 import { openIdeaErrorDetails, startOpenIdeaServer } from './openidea-server'
 import { OpenIdeaLibrarySources } from './openidea-library-sources'
 import type { OpenIdeaLibrarySourceResult } from '../../../shared/rpc-contract/editor/openidea-library-source'
 import type { OpenIdeaLibraryTreeOperation } from '../../../shared/rpc-contract/editor/openidea-library-tree'
-import type { OpenIdeaProjectOwner } from './openidea-project-owner'
 
-type ProjectPurpose = 'editor' | 'debugger' | 'snapshot'
+export type OpenIdeaProjectOwner = {
+  root: string
+  caller: string
+  worktreeId: string
+  inheritTrust: boolean
+}
+
+export function openIdeaProjectKey(owner: OpenIdeaProjectOwner): string {
+  return JSON.stringify([owner.root, owner.caller, owner.worktreeId, owner.inheritTrust])
+}
+
+export function sameOpenIdeaProjectOwner(
+  a: OpenIdeaProjectOwner,
+  b: OpenIdeaProjectOwner
+): boolean {
+  return openIdeaProjectKey(a) === openIdeaProjectKey(b)
+}
 
 // Same-directory sessions share draft conflict detection only within the same trust boundary.
-function serverKey(owner: OpenIdeaProjectOwner, purpose: ProjectPurpose = 'editor'): string {
-  return JSON.stringify([owner.root, owner.caller, owner.inheritTrust, purpose])
+function serverKey(owner: OpenIdeaProjectOwner, dedicatedDebugger = false): string {
+  return JSON.stringify([owner.root, owner.caller, owner.inheritTrust, dedicatedDebugger])
 }
 
 async function openProject(
@@ -36,13 +41,11 @@ async function openProject(
   { root, inheritTrust }: OpenIdeaProjectOwner,
   dedicatedDebugger: boolean
 ) {
-  const start = performance.now()
   const server = startOpenIdeaServer(binary, inheritTrust ? root : undefined, dedicatedDebugger)
-  const durations = trackServiceStartup(server)
   try {
     await server.initialize()
     await server.invoke('open_project', { path: root })
-    return Object.assign(server, { durations, startupMs: Math.round(performance.now() - start) })
+    return server
   } catch (error) {
     server.close()
     throw error
@@ -52,10 +55,6 @@ async function openProject(
 type Project = {
   server: ReturnType<typeof openProject>
   users: number
-  owner: string
-  mode: LanguageServiceMode
-  lastUsed: number
-  pid?: number
   idle?: NodeJS.Timeout
   documents: OpenIdeaDocuments
   libraries: OpenIdeaLibrarySources
@@ -63,77 +62,8 @@ type Project = {
 }
 const projects = new Map<string, Project>()
 let registeredShutdown = false
-let pressureCheck: NodeJS.Timeout | undefined
-
-function evictIdle(key: string, project: Project) {
-  if (
-    projects.get(key) !== project ||
-    project.users ||
-    project.documents.protectedUntil > Date.now()
-  ) {
-    return false
-  }
-  clearTimeout(project.idle)
-  projects.delete(key)
-  void project.server.then(
-    (server) => server.close(),
-    () => {}
-  )
-  return true
-}
-
-async function enforceBudgets() {
-  const index = await sampleEditorProcesses()
-  if (!index) {
-    return
-  }
-  const totals = new Map<string, number>()
-  const oldest = [...projects.entries()].sort(([, a], [, b]) => a.lastUsed - b.lastUsed)
-  for (const [, project] of oldest) {
-    const bytes = processTreeBytes(index, project.pid) ?? 0
-    totals.set(project.owner, (totals.get(project.owner) ?? 0) + bytes)
-  }
-  for (const [key, project] of oldest) {
-    const total = totals.get(project.owner) ?? 0
-    if (
-      total <= languageServiceLimits[project.mode].budgetMiB * 1024 ** 2 ||
-      Date.now() - project.lastUsed < 10_000
-    ) {
-      continue
-    }
-    if (evictIdle(key, project)) {
-      totals.set(project.owner, total - (processTreeBytes(index, project.pid) ?? 0))
-    }
-  }
-}
-
-function schedulePressureCheck() {
-  if (pressureCheck || !projects.size) {
-    return
-  }
-  pressureCheck = setTimeout(() => {
-    pressureCheck = undefined
-    if (projects.size) {
-      void enforceBudgets().finally(schedulePressureCheck)
-    }
-  }, 15_000)
-  pressureCheck.unref()
-}
-
-export async function openIdeaProjectUsage(owner: OpenIdeaProjectOwner) {
-  const keys = [serverKey(owner), serverKey(owner, 'snapshot')]
-  const usage = await Promise.all(
-    keys.map(async (key) => {
-      const server = await projects.get(key)?.server
-      return server ? readServiceUsage(server, server.startupMs, server.durations) : []
-    })
-  )
-  return usage.flat()
-}
 
 function closeProjects(): void {
-  clearTimeout(pressureCheck)
-  pressureCheck = undefined
   for (const project of projects.values()) {
     clearTimeout(project.idle)
     void project.server.then(
@@ -148,11 +78,10 @@ function closeProjects(): void {
 export async function acquireOpenIdeaProject(
   binary: string,
   owner: OpenIdeaProjectOwner,
-  purpose: ProjectPurpose = 'editor'
+  purpose: 'editor' | 'debugger' = 'editor'
 ) {
   const dedicatedDebugger = purpose === 'debugger' && process.platform === 'win32'
-  const isolated = dedicatedDebugger || purpose === 'snapshot'
-  const key = serverKey(owner, isolated ? purpose : 'editor')
+  const key = serverKey(owner, dedicatedDebugger)
   let project = projects.get(key)
   if (!project) {
     if (!registeredShutdown && hasAppEnvironment()) {
@@ -162,15 +91,11 @@ export async function acquireOpenIdeaProject(
     project = {
       server: openProject(binary, owner, dedicatedDebugger),
       users: 0,
-      owner: owner.caller,
-      mode: 'smart',
-      lastUsed: Date.now(),
       nextRequest: 1,
       documents: new OpenIdeaDocuments(owner.root),
       libraries: new OpenIdeaLibrarySources(owner.root)
     }
     projects.set(key, project)
-    schedulePressureCheck()
   }
   clearTimeout(project.idle)
   project.users++
@@ -182,7 +107,6 @@ export async function acquireOpenIdeaProject(
     }
     throw error
   })
-  retained.pid = server.pid
   let released = false
   const release = () => {
     if (released) {
@@ -197,12 +121,11 @@ export async function acquireOpenIdeaProject(
       projects.delete(key)
       server.close()
     } else if (retained.users === 0) {
-      retained.lastUsed = Date.now()
-      const delay = Math.max(
-        languageServiceLimits[retained.mode].idleMs,
-        retained.documents.protectedUntil - retained.lastUsed
-      )
-      retained.idle = setTimeout(() => evictIdle(key, retained), delay)
+      const delay = Math.max(120_000, retained.documents.editHistory.expiresAt - Date.now())
+      retained.idle = setTimeout(() => {
+        projects.delete(key)
+        server.close()
+      }, delay)
       retained.idle.unref()
     }
   }
@@ -212,10 +135,9 @@ export async function acquireOpenIdeaProject(
 async function withProject<T>(
   binary: string,
   owner: OpenIdeaProjectOwner,
-  run: (project: Project, server: Awaited<Project['server']>) => Promise<T>,
-  purpose: 'editor' | 'snapshot' = 'editor'
+  run: (project: Project, server: Awaited<Project['server']>) => Promise<T>
 ): Promise<T> {
-  const held = await acquireOpenIdeaProject(binary, owner, purpose)
+  const held = await acquireOpenIdeaProject(binary, owner)
   try {
     return await run(held.project, held.server)
   } catch (error) {
@@ -234,22 +156,16 @@ export function completeOpenIdeaSnapshot(
   owner: OpenIdeaProjectOwner,
   path: string,
   text: string,
-  pos: OpenIdeaPosition,
-  mode: LanguageServiceMode = 'smart'
+  pos: OpenIdeaPosition
 ): Promise<OpenIdeaCompletion[]> {
-  return withProject(
-    binary,
-    owner,
-    (project, server) => {
-      project.mode = mode
-      return server.invoke<OpenIdeaCompletion[]>('lsp_snapshot_completion', {
-        path,
-        text,
-        pos,
-        request: project.nextRequest++
-      })
-    },
-    'snapshot'
+  const snapshot = { ...owner, caller: JSON.stringify(['snapshot', owner.caller]) }
+  return withProject(binary, snapshot, (project, server) =>
+    server.invoke<OpenIdeaCompletion[]>('lsp_snapshot_completion', {
+      path,
+      text,
+      pos,
+      request: project.nextRequest++
+    })
   )
 }
 
@@ -257,8 +173,7 @@ export async function runOpenIdeaDocumentOperation(
   binary: string,
   owner: OpenIdeaProjectOwner,
   path: string,
-  operation: OpenIdeaDocumentOperation,
-  mode?: LanguageServiceMode
+  operation: OpenIdeaDocumentOperation
 ): Promise<OpenIdeaDocumentResult> {
   if (
     operation.kind !== 'open' &&
@@ -268,9 +183,6 @@ export async function runOpenIdeaDocumentOperation(
     return { kind: 'expired' }
   }
   return withProject(binary, owner, async (project, server) => {
-    if (mode) {
-      project.mode = mode
-    }
     const result = await project.documents.run(server, path, operation, owner.worktreeId)
     if (
       operation.kind !== 'navigate' ||

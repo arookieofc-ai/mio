@@ -1,8 +1,6 @@
-import { join } from 'node:path'
 import type { BackendCoreHost } from './core-runtime'
 import type { MiodHandle } from '../miod/serve-startup/miod-start-contract'
 import type { BackendCoreProfileShutdown } from './core-profile-shutdown'
-import { applyMiodSessionScannerIdleTimeout } from '../miod/host-runtime/miod-session-scanner-idle'
 import { prepareBackendDaemon } from './core-daemon-startup'
 import { prepareWorktreeRemovalsForStore } from '../workspaces/removal/worktree-removal-records-load'
 import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-lifetime'
@@ -26,8 +24,8 @@ import {
 import { adoptWslHostLoginEnvironmentLogged } from '../miod/host-runtime/miod-wsl-host-login-environment'
 import { createMiodStartupTiming } from '../miod/diagnostics/miod-startup-timing'
 import { restoreMiodTerminalAuthority } from '../miod/host-runtime/miod-restored-terminal-authority'
-import { scheduleRebootRecovery } from '../startup/pty-startup/reboot-recovery'
 import { installMiodFeatureReadiness } from '../runtime/rpc/startup/miod-readiness'
+import { isAgentStatusHooksEnabled } from '../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { installMiodConnectorHost } from '../miod/miod-mio-account'
 import {
   attachMiodRuntimeServices,
@@ -46,6 +44,7 @@ export async function activateBackendRuntime(
 ): Promise<Pick<MiodHandle, 'readiness'>> {
   const { options } = host
   const { time: timed, report: reportStartupTiming } = createMiodStartupTiming()
+  // Overlap login-shell probing with imports and store startup.
   const loginEnvironment = adoptWslHostLoginEnvironmentLogged()
   const { ready: daemonStartup } = await prepareBackendDaemon(
     loginEnvironment,
@@ -65,8 +64,7 @@ export async function activateBackendRuntime(
   const { buildMiodServeReadiness } = await import('../miod/serve-startup/miod-serve-readiness')
   const { createMiodProfileStateStartup } =
     await import('../miod/profile-state/miod-profile-state-startup')
-  const { startCoreProfileRuntime } = await import('./core-profile-runtime')
-  const { daemonOwnsFreshPersistentPtys, getDaemonProvider } =
+  const { daemonOwnsFreshPersistentPtys } =
     await import('../daemon/providers/lifecycle/daemon-provider-state')
   const { resolveDaemonSessionScrollbackRows } =
     await import('../daemon/sessions/daemon-session-scrollback-window')
@@ -86,7 +84,8 @@ export async function activateBackendRuntime(
 
   let uninstallHookStatusRepublish = (): void => {}
   let uninstallObservedStatusIdentity = (): void => {}
-  // Cleanups run in reverse, with RPC first and daemon disconnect last.
+  // Cleanups run in reverse: RPC, then recovery and watchers, then the final flush; the daemon
+  // disconnect, registered above, runs last.
   registerCleanup(() => stopMiodAgentListeners(agentHookServer))
   registerCleanup(() => uninstallHookStatusRepublish())
   registerCleanup(() => uninstallObservedStatusIdentity())
@@ -102,18 +101,19 @@ export async function activateBackendRuntime(
     console.warn('[miod] Could not prepare the profile CLI launcher', error)
   })
   const idleExitStartup = beginMiodIdleExit(runtimeUserDataPath)
+  const { applyMiodSessionScannerIdleTimeout } =
+    await import('../miod/host-runtime/miod-session-scanner-idle')
   await applyMiodSessionScannerIdleTimeout()
   // Initialize sealing before Store load unseals protected settings.
   await timed('secret-store', () => host.prepareSecrets(runtimeUserDataPath))
-  const { store: profileStore, authority: profileStateAuthority } = await startCoreProfileRuntime({
-    runtimeUserDataPath,
-    desktopLauncher: desktopLauncherChannel,
-    localDesktop: host.localDesktop,
-    timed,
-    profileShutdown,
-    registerCleanup,
-    createProfileStateStartup: createMiodProfileStateStartup
-  })
+  const { store: profileStore, authority: profileStateAuthority } = await timed('profile', () =>
+    createMiodProfileStateStartup(runtimeUserDataPath, desktopLauncherChannel)
+  )
+  profileShutdown.store = profileStore
+  const { setNetworkProxySettingsSource } =
+    await import('../browser/network/execution-routes/browser-network-proxy-settings-source')
+  setNetworkProxySettingsSource(() => profileStore.getSettings())
+  registerCleanup(() => setNetworkProxySettingsSource(null))
   const { miodSchedulersKeepHostBusy, startMiodSchedulers } =
     await import('../miod/host-runtime/miod-schedulers')
   const { MioRuntimeService } = await import('../runtime/mio-runtime')
@@ -131,17 +131,19 @@ export async function activateBackendRuntime(
   // Subscribe before hooks start so early turns are counted.
   const { startMiodStats } = await import('../miod/host-runtime/miod-stats')
   const stats = startMiodStats(runtimeUserDataPath, agentHookServer, registerCleanup)
-  let hookRuntime: InstanceType<typeof MioRuntimeService> | undefined
   await startMiodAgentHookServer(agentHookServer, {
-    store: profileStore,
-    localDesktop: host.localDesktop,
+    env: 'production',
     userDataPath: runtimeUserDataPath,
-    getRuntime: () => hookRuntime,
-    registerCleanup
+    statusHooksEnabled: isAgentStatusHooksEnabled(profileStore.getSettings())
   })
 
   // Reconcile, daemon and runtime all consume this environment.
   await timed('login-env-wait', () => loginEnvironment)
+  const managedAgentHooks = startMiodManagedAgentHooks(
+    profileStore,
+    (enabled) => agentHookServer.setStatusHooksEnabled(enabled),
+    registerCleanup
+  )
 
   // Boots the chat writer during the daemon wait, after login env; restoration consumes this attempt.
   const chatJournal = await startMiodAgentSessionRecordStoreOpen(profileStore)
@@ -164,20 +166,12 @@ export async function activateBackendRuntime(
     registerCleanup,
     clientCodexHomes: codexAccountHomes
   })
-  const managedAgentHooks = startMiodManagedAgentHooks(
-    profileStore,
-    host.localDesktop ? accountLaunch?.hookHomes : undefined,
-    registerCleanup
-  )
   const { loadAgentSessionClaimSigner } =
     await import('../runtime/agent-session/ownership/agent-session-claim-identity')
   const { createMiodPairedEnvironmentOptions } =
     await import('../miod/host-runtime/miod-paired-environment-options')
   const pairedEnvironments = createMiodPairedEnvironmentOptions()
-  const { recoverPendingSkillTransactionsLazy } =
-    await import('../skills/transaction-state/lazy-skill-transaction-startup-recovery')
   const runtime = new MioRuntimeService(profileStore, stats, {
-    localDesktop: host.localDesktop,
     legacyStructuredSessionTabIds: chatJournal.open.legacySessionTabIds,
     // Persistent signatures let restarted runtimes adopt PTYs owned before restart.
     agentSessionClaimSigner: loadAgentSessionClaimSigner(runtimeUserDataPath, runtimeUserDataPath),
@@ -195,10 +189,6 @@ export async function activateBackendRuntime(
     ...pairedEnvironments.runtimeOptions,
     // Read current daemon ownership; failed/degraded launch cannot claim fresh PTY persistence.
     canRecoverPersistentLocalPtys: () => daemonOwnsFreshPersistentPtys(),
-    // Skill journals (install, removal, placement, delete) live under `<userData>/skill-installs`.
-    skillTransactionRecovery: recoverPendingSkillTransactionsLazy(
-      join(runtimeUserDataPath, 'skill-installs')
-    ),
     // Node hosts cannot promote into desktop windows; override the constructor’s openable default.
     getDesktopWindowStatus: () => 'blocked',
     // No renderer reveals from this model; it keeps the daemon's live window, which deeper snapshot reads ask first.
@@ -211,14 +201,9 @@ export async function activateBackendRuntime(
       }
     }
   })
-  hookRuntime = runtime
   profileShutdown.paneGrids = runtime
   profileShutdown.paintLedger = runtime
   runtime.beginStructuredAgentSessionStartupOpen(chatJournal.maintenanceAfter, chatJournal.open)
-  // The CLI hooks notice reaches whichever paired window shows the terminal.
-  const { bindFirstCliLaunch } =
-    await import('../agent-hooks/installation/first-cli-launch-hook-notice')
-  bindFirstCliLaunch({ store: profileStore, sendToPty: runtime.sendAgentHookNotice })
   const { relay, account } = await attachMiodRuntimeServices({
     runtime,
     store: profileStore,
@@ -267,7 +252,9 @@ export async function activateBackendRuntime(
   // Recover browser/orchestration authority before clients attach to the runtime graph.
   runtime.rehydrateClientHostedBrowserPages()
 
-  await restoreMiodTerminalAuthority(runtime, timed, featureReadiness, getLocalPtyProvider)
+  await restoreMiodTerminalAuthority(runtime, timed, featureReadiness)
+  runtime.agentTransitions.seedRestoredRows()
+  void runtime.sidebarFacts?.reconcileSortStampTiers(getLocalPtyProvider())
 
   registerMiodRuntimeShutdownSteps(runtime, registerCleanup)
 
@@ -287,10 +274,19 @@ export async function activateBackendRuntime(
   // Stop RPC before cleanup can tear down writers and runtime state.
   registerCleanup(() => rpc.stop())
   await timed('rpc', () => rpc.start())
-  void scheduleRebootRecovery(runtime, profileStore, agentHookServer, getDaemonProvider())
-  const { activateReversePeerHost } =
-    await import('../ipc/runtime-environments/full-duplex/reverse-peer-connection-lifecycle')
-  activateReversePeerHost({ rpc, runtime, userDataPath: runtimeUserDataPath, registerCleanup })
+  const { setLocalReversePeerHost } =
+    await import('../ipc/runtime-environments/full-duplex/client-reverse-peer-dispatcher')
+  const { startStandingReversePeerConnections } =
+    await import('../ipc/runtime-environments/connections/runtime-environment-request-connections')
+  setLocalReversePeerHost({
+    dispatcher: rpc.getDispatcher(),
+    runtime,
+    userDataPath: runtimeUserDataPath,
+    readMachineName: () => runtime.readMachineName(),
+    getPublicKeyB64: () => rpc.getE2EEPublicKey()
+  })
+  registerCleanup(() => setLocalReversePeerHost(null))
+  void startStandingReversePeerConnections(runtimeUserDataPath)
   let localDesktopDeviceId: string | null = null
   if (desktopLauncherChannel) {
     const { installMiodDesktopMobilePairing } =
@@ -323,7 +319,6 @@ export async function activateBackendRuntime(
   })
   if (desktopLauncherChannel && readiness.pairing.available) {
     localDesktopDeviceId = readiness.pairing.deviceId
-    rpc.setLocalDesktopDeviceId(localDesktopDeviceId)
   }
 
   await new ServeReadinessPublisher().publish(readiness, await servePublishMode(options))

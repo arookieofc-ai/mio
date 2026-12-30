@@ -11,8 +11,11 @@ import {
   type WorkspaceProblem
 } from '../../../shared/rpc-contract/editor/openidea-problems'
 import { relativePathInsideRoot } from '../../../shared/file-access/cross-platform-path'
-import { acquireOpenIdeaProject } from './openidea-project'
-import { openIdeaProjectKey, type OpenIdeaProjectOwner } from './openidea-project-owner'
+import {
+  acquireOpenIdeaProject,
+  openIdeaProjectKey,
+  type OpenIdeaProjectOwner
+} from './openidea-project'
 import { openIdeaErrorDetails } from './openidea-server'
 
 type InspectionEvent =

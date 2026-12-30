@@ -1,5 +1,4 @@
 import * as z from 'zod'
-import { isNonNullObject as isRecord } from '../../validation/is-record'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { RuntimeRpcEnvelopeSchema, type RuntimeRpcResponse } from '../rpc/runtime-rpc-envelope'
 
@@ -58,7 +57,12 @@ export const PeerUnregisterReverseParamsSchema = lazyZodSchema(() =>
 export type PeerUnregisterReverseParams = z.infer<typeof PeerUnregisterReverseParamsSchema>
 
 export function isReversePeerFrame(value: unknown): value is Record<string, unknown> {
-  return isRecord(value) && value._peerDir === PEER_REVERSE_DIRECTION
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    '_peerDir' in value &&
+    (value as { _peerDir: unknown })._peerDir === PEER_REVERSE_DIRECTION
+  )
 }
 
 export function isReversePeerAbortFrame(value: unknown): value is PeerReverseAbortFrame {
@@ -101,21 +105,8 @@ export function parseReversePeerResponseFrame(
     value._muxChannel >= 1
       ? value._muxChannel
       : undefined
-  const response: RuntimeRpcResponse<unknown> = parsed.data.ok
-    ? {
-        id: parsed.data.id,
-        ok: true,
-        result: parsed.data.result,
-        _meta: parsed.data._meta
-      }
-    : {
-        id: parsed.data.id,
-        ok: false,
-        error: parsed.data.error,
-        ...(parsed.data._meta !== undefined ? { _meta: parsed.data._meta } : {})
-      }
   return {
-    ...response,
+    ...(parsed.data as RuntimeRpcResponse<unknown>),
     _peerDir: PEER_REVERSE_DIRECTION,
     ...(muxChannel !== undefined ? { _muxChannel: muxChannel } : {})
   }

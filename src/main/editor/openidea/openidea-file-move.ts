@@ -7,8 +7,11 @@ import type {
   FileMoveResult
 } from '../../../shared/rpc-contract/editor/openidea-file-move'
 import { normalizeRuntimeRelativePath } from '../../runtime/files/paths/runtime-relative-paths'
-import { acquireOpenIdeaProject } from './openidea-project'
-import { openIdeaProjectKey, type OpenIdeaProjectOwner } from './openidea-project-owner'
+import {
+  acquireOpenIdeaProject,
+  openIdeaProjectKey,
+  type OpenIdeaProjectOwner
+} from './openidea-project'
 import { OpenIdeaWorkspaceEdit, type WorkspaceEdit } from './openidea-workspace-edit'
 import { openIdeaErrorDetails, type startOpenIdeaServer } from './openidea-server'
 

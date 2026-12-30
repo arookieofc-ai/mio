@@ -127,7 +127,7 @@ export function AppRailSide({
               ref={attachToolbar}
               role="toolbar"
               aria-orientation="vertical"
-              aria-label={t('appRail.toolsLabel', 'App tools')}
+              aria-label={sideLabel}
               className="flex min-h-0 flex-1 flex-col items-center justify-between overflow-hidden pt-2 pb-1"
               onKeyDownCapture={(event) => handleAppRailKeyDown(event, toolbarRef.current)}
               onFocus={(event) => {
@@ -188,6 +188,7 @@ export function AppRailSide({
                         label: destinationLabel(item.id),
                         icon: renderRailEntryIcon(item.id, 14),
                         current: isCurrent(item),
+                        ownsFocusOnOpen: item.id === 'automations',
                         onSelect: () => activateEntry(item.id)
                       }
                     })}

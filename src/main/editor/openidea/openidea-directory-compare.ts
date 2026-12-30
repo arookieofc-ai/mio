@@ -12,8 +12,7 @@ import type {
 } from '../../../shared/rpc-contract/editor/openidea-directory-compare'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { normalizeRuntimeRelativePath } from '../../runtime/files/paths/runtime-relative-paths'
-import { acquireOpenIdeaProject } from './openidea-project'
-import type { OpenIdeaProjectOwner } from './openidea-project-owner'
+import { acquireOpenIdeaProject, type OpenIdeaProjectOwner } from './openidea-project'
 import { inspectWorkspaceResourcePath } from './openidea-resource-path'
 
 const MAX_ROWS = 6_000

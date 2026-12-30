@@ -8,8 +8,7 @@ import {
   type OpenIdeaStructuralOperation,
   type OpenIdeaStructuralResult
 } from '../../../shared/rpc-contract/editor/openidea-structural'
-import { acquireOpenIdeaProject } from './openidea-project'
-import type { OpenIdeaProjectOwner } from './openidea-project-owner'
+import { acquireOpenIdeaProject, type OpenIdeaProjectOwner } from './openidea-project'
 import { resolveStructuralPath } from './openidea-structural-path'
 import {
   searchOpenIdeaStructure,

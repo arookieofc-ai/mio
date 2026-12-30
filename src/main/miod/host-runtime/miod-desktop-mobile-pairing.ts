@@ -14,8 +14,8 @@ import {
 import { encodeMobilePairingQr } from '../../runtime/rpc/server/pairing/mobile-pairing-qr'
 import {
   isExpiredPairingOffer,
-  isLocalDesktopRuntimeDevice,
-  isPairedMobileDevice
+  isPairedMobileDevice,
+  type DeviceEntry
 } from '../../runtime/rpc/server/pairing/device-entry'
 import { usesLegacyE2EE } from '../../runtime/rpc/server/pairing/device-sighting'
 import {
@@ -73,6 +73,16 @@ const requestSchema = lazyZodSchema(() => {
 })
 
 type Request = z.infer<typeof requestSchema>
+
+function isLocalDesktopSession(
+  device: Pick<DeviceEntry, 'deviceId' | 'forkedFrom'>,
+  localDesktopDeviceId: string | null
+): boolean {
+  return (
+    localDesktopDeviceId !== null &&
+    (device.deviceId === localDesktopDeviceId || device.forkedFrom === localDesktopDeviceId)
+  )
+}
 
 async function createMobileQr(
   rpc: MioRuntimeRpcServer,
@@ -144,7 +154,7 @@ function listRuntimeAccessGrants(
         (device) =>
           device.scope === 'runtime' &&
           device.parentDeviceId === undefined &&
-          !isLocalDesktopRuntimeDevice(device, localDesktopDeviceId) &&
+          !isLocalDesktopSession(device, localDesktopDeviceId) &&
           !isExpiredPairingOffer(device, now)
       )
       .sort((a, b) => b.pairedAt - a.pairedAt)
@@ -168,7 +178,7 @@ function revokeRuntimeAccess(
       return { revoked: false }
     }
     const target = rpc.getDeviceRegistry()?.getDevice(deviceId)
-    if (target && isLocalDesktopRuntimeDevice(target, localDesktopDeviceId)) {
+    if (target && isLocalDesktopSession(target, localDesktopDeviceId)) {
       return { revoked: false }
     }
   }
@@ -229,13 +239,7 @@ async function handleRequest(
         getWebSocketPort(rpc.getWebSocketEndpoint()),
         firewallEnvironment
       )
-    case 'profile-list':
-    case 'auth-status':
-    case 'auth-connect':
-    case 'auth-progress':
-    case 'auth-cancel':
-    case 'auth-refresh':
-    case 'auth-sign-out':
+    default:
       return handleDesktopAccountAction(request.action, options.account)
   }
 }

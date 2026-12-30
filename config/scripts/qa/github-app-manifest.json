@@ -1,0 +1,18 @@
+{
+  "name": "Mio QA",
+  "url": "https://qa.arookieofc.site",
+  "hook_attributes": {
+    "url": "https://qa.arookieofc.site/github/app/webhook",
+    "active": true
+  },
+  "redirect_url": "https://qa.arookieofc.site/github/app/installed",
+  "setup_url": "https://qa.arookieofc.site/github/app/installed",
+  "setup_on_update": true,
+  "request_oauth_on_install": false,
+  "public": false,
+  "default_permissions": {
+    "issues": "write",
+    "metadata": "read"
+  },
+  "default_events": ["issue_comment", "installation", "installation_repositories"]
+}

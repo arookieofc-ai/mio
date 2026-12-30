@@ -3,8 +3,7 @@ import type {
   OpenIdeaSaveTextAction,
   OpenIdeaSaveTextResult
 } from '../../../shared/rpc-contract/editor/openidea-save-text'
-import { acquireOpenIdeaProject } from './openidea-project'
-import type { OpenIdeaProjectOwner } from './openidea-project-owner'
+import { acquireOpenIdeaProject, type OpenIdeaProjectOwner } from './openidea-project'
 
 async function organizeSaveImports(
   held: Awaited<ReturnType<typeof acquireOpenIdeaProject>>,

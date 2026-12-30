@@ -6,8 +6,11 @@ import {
   type OpenIdeaDebugFrame,
   type OpenIdeaDebugOperation
 } from '../../../shared/rpc-contract/editor/openidea-debug'
-import { acquireOpenIdeaProject } from './openidea-project'
-import { sameOpenIdeaProjectOwner, type OpenIdeaProjectOwner } from './openidea-project-owner'
+import {
+  acquireOpenIdeaProject,
+  sameOpenIdeaProjectOwner,
+  type OpenIdeaProjectOwner
+} from './openidea-project'
 import { DebugWorkspaceTasks } from './openidea-debug-tasks'
 import { runDebugCommand, startDebugAdapter } from './openidea-debug-command'
 

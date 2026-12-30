@@ -18,9 +18,7 @@ import { isRuntimeEnvironmentManuallyDisconnected } from '../connectivity/runtim
 import { publishRuntimeEnvironmentDiagnostics } from '../status/runtime-environment-diagnostics-broadcast'
 import { getRuntimeEnvironmentTransportGeneration } from '../connections/runtime-environment-transport-generation'
 import { pairedDesktopInstanceId } from '../connections/paired-desktop-instance-id'
-import type { MioRuntimeService } from '../../../runtime/mio-runtime'
-import type { MioRuntimeRpcServer } from '../../../runtime/rpc/server/runtime-rpc'
-import { getLocalReversePeerHost, setLocalReversePeerHost } from './client-reverse-peer-dispatcher'
+import { getLocalReversePeerHost } from './client-reverse-peer-dispatcher'
 import type { PairedRuntimeConnection } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 
 const REVERSE_REGISTER_TIMEOUT_MS = 15_000
@@ -149,23 +147,6 @@ export function syncReversePeerAccessState(
     ensureConnection: connectionHooks.ensureConnection,
     getActiveConnection: connectionHooks.getActiveConnection
   })
-}
-
-export function activateReversePeerHost(args: {
-  rpc: MioRuntimeRpcServer
-  runtime: MioRuntimeService
-  userDataPath: string
-  registerCleanup: (cleanup: () => void) => void
-}): void {
-  setLocalReversePeerHost({
-    dispatcher: args.rpc.getDispatcher(),
-    runtime: args.runtime,
-    userDataPath: args.userDataPath,
-    readMachineName: () => args.runtime.readMachineName(),
-    getPublicKeyB64: () => args.rpc.getE2EEPublicKey()
-  })
-  args.registerCleanup(() => setLocalReversePeerHost(null))
-  void startStandingReversePeerConnections(args.userDataPath)
 }
 
 export function startStandingReversePeerConnections(userDataPath: string): Promise<void> {

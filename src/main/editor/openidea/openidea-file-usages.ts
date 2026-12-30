@@ -14,8 +14,7 @@ import type {
   OpenIdeaFileUsagesResult
 } from '../../../shared/rpc-contract/editor/openidea-file-usages'
 import { normalizeRuntimeRelativePath } from '../../runtime/files/paths/runtime-relative-paths'
-import { acquireOpenIdeaProject } from './openidea-project'
-import type { OpenIdeaProjectOwner } from './openidea-project-owner'
+import { acquireOpenIdeaProject, type OpenIdeaProjectOwner } from './openidea-project'
 import { canonicalProjectPath } from './openidea-project-path'
 
 type Project = Awaited<ReturnType<typeof acquireOpenIdeaProject>>
