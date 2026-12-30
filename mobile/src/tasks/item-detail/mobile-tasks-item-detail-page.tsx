@@ -15,10 +15,6 @@ import {
   CircleX
 } from 'lucide-react-native'
 import type { ConnectionPresentationModel } from '../screen-state/use-mobile-tasks-connection-presentation'
-import { SendToBotMenuButton } from '../../bots/send-to-bot/SendToBotMenuButton'
-import { taskItemSendTarget } from '../../bots/send-to-bot/send-task-target'
-import type { SendTaskToBot } from '../../bots/send-to-bot/use-send-task-to-bot'
-import type { StartWorkspaceActions } from '../workspace-creation/use-workspace-creation'
 import type { ActionableTaskItem } from '../mobile-tasks-project-workspace-types'
 import type { GitHubDetailCheck } from '../mobile-tasks-provider-detail-types'
 import type { Translate } from '../../i18n/mobile-i18n'
@@ -77,14 +73,10 @@ function authorOf(item: ActionableTaskItem): string | null {
 /** One issue or PR as a page pushed over the list: facts, description, discussion, and Start workspace at the foot. */
 export function MobileTasksItemDetailPage({
   model,
-  workspaceCreation,
-  sendToBot,
   item,
   onBack
 }: {
   model: ConnectionPresentationModel
-  workspaceCreation: StartWorkspaceActions
-  sendToBot: SendTaskToBot
   item: ActionableTaskItem
   onBack: () => void
 }) {
@@ -123,14 +115,7 @@ export function MobileTasksItemDetailPage({
         <DetailHeading item={item} />
         <MobileTasksItemDetailContent model={model} openSubpage={pager.open} />
       </ScrollView>
-      {keyboard > 0 ? null : (
-        <StartWorkspaceBar
-          model={model}
-          workspaceCreation={workspaceCreation}
-          item={item}
-          sendToBot={sendToBot}
-        />
-      )}
+      {keyboard > 0 ? null : <StartWorkspaceBar model={model} item={item} />}
       <TransientToast
         message={model.copiedLinkKey === copyKey ? t('common.copied', 'Copied') : null}
         bottomInset={
@@ -290,24 +275,18 @@ function DetailHeading({ item }: { item: ActionableTaskItem }) {
 
 function StartWorkspaceBar({
   model,
-  workspaceCreation,
-  item,
-  sendToBot
+  item
 }: {
   model: ConnectionPresentationModel
-  workspaceCreation: StartWorkspaceActions
   item: ActionableTaskItem
-  sendToBot: SendTaskToBot
 }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const { insets } = model
-  const { creatingKey, startWorkspaceFor } = workspaceCreation
+  const { creatingKey, insets, openWorkspaceCreate, setWorkspaceRepoPickerItem, workspaceRepos } =
+    model
   const workspace = model.workspaceFor(item)
-  const inset = { paddingBottom: Math.max(insets.bottom, spacing.md) }
-  const send = () => sendToBot.open(taskItemSendTarget(item))
   return (
-    <View style={[styles.bar, inset, sendToBot.offered && styles.split]}>
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
       <SheetPrimaryButton
         label={
           workspace
@@ -318,10 +297,22 @@ function StartWorkspaceBar({
         busy={creatingKey === item.key}
         disabled={!workspace && !model.workspacesRead}
         testID="mobile-tasks-start-workspace"
-        attachedEnd={sendToBot.offered}
-        onPress={() => (workspace ? model.openTaskWorkspace(workspace) : startWorkspaceFor(item))}
+        onPress={() => {
+          if (workspace) {
+            model.openTaskWorkspace(workspace)
+            return
+          }
+          // Jira and Linear are not repo-scoped; ask for the target repo instead of choosing the first.
+          if (
+            (item.provider === 'linear' || item.provider === 'jira') &&
+            workspaceRepos.length > 1
+          ) {
+            setWorkspaceRepoPickerItem(item)
+            return
+          }
+          openWorkspaceCreate(item)
+        }}
       />
-      {sendToBot.offered ? <SendToBotMenuButton attachedTo="button" onSend={send} /> : null}
     </View>
   )
 }
@@ -429,6 +420,5 @@ const stylesSheet = themedStyleSheet((colors) => ({
   metaText: { flexShrink: 1, fontSize: 13, color: colors.textSecondary },
   stateWord: { fontWeight: '600' },
   group: { backgroundColor: colors.bgPanel, marginTop: spacing.lg },
-  bar: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, backgroundColor: colors.bgBase },
-  split: { flexDirection: 'row' }
+  bar: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, backgroundColor: colors.bgBase }
 }))

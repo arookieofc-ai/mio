@@ -41,30 +41,35 @@ import { renderMobileTasksLinearStatusPicker } from './providers/linear/mobile-t
 import {
   renderMobileTasksCreateDrawer,
   renderMobileTasksCreateTargetPicker,
-  renderMobileTasksLinearConnectDrawer
+  renderMobileTasksLinearConnectDrawer,
+  renderMobileTasksWorkspaceCreateTargetPicker
 } from './workspace-creation/mobile-tasks-create-drawers'
-import type { WorkspaceCreation } from './workspace-creation/use-workspace-creation'
-import { WorkspaceCreationSheets } from './workspace-creation/workspace-creation-sheets'
+import {
+  renderMobileTasksWorkspaceCreateDrawer,
+  renderMobileTasksWorkspaceCreateRepoPicker,
+  renderMobileTasksWorkspaceAgentPicker
+} from './workspace-creation/mobile-tasks-workspace-create-drawer'
+import {
+  renderMobileTasksWorkspaceBaseBranchPicker,
+  renderMobileTasksWorkspaceSparsePicker
+} from './workspace-creation/mobile-tasks-workspace-option-pickers'
+import {
+  renderMobileTasksWorkspaceSparseDrawer,
+  renderMobileTasksSetupTrustDrawer,
+  renderMobileTasksMioYamlTrustDrawer
+} from './workspace-creation/mobile-tasks-workspace-trust-drawers'
 import { renderMobileTasksProjectDetailDrawer } from './project-board/mobile-tasks-project-detail-drawer'
 import { renderMobileTasksProjectMissingRepoDrawer } from './project-board/mobile-tasks-missing-repo-drawer'
-import { MobileTasksItemDetailPush } from './item-detail/mobile-tasks-item-detail-push'
-import { useSendTaskToBot } from '../bots/send-to-bot/use-send-task-to-bot'
 import { useMobileTasksAddProject } from './project-board/use-mobile-tasks-add-project'
+import { MobileTasksItemDetailPush } from './item-detail/mobile-tasks-item-detail-push'
 
-export function MobileTasksLegacySurface({
-  model,
-  workspaceCreation
-}: {
-  model: ConnectionPresentationModel
-  workspaceCreation: WorkspaceCreation
-}) {
+export function MobileTasksLegacySurface({ model }: { model: ConnectionPresentationModel }) {
   const colorScheme = useMobileColorScheme()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const [bottomBarHeight, setBottomBarHeight] = useState(0)
-  const addProject = useMobileTasksAddProject(model, workspaceCreation.form.target)
-  const sendToBot = useSendTaskToBot(model)
+  const addProject = useMobileTasksAddProject(model)
   const {
     error,
     githubMode,
@@ -96,11 +101,7 @@ export function MobileTasksLegacySurface({
   } = model
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <MobileTasksItemDetailPush
-        model={model}
-        workspaceCreation={workspaceCreation}
-        sendToBot={sendToBot}
-      >
+      <MobileTasksItemDetailPush model={model}>
         <View style={styles.container}>
           {renderMobileTasksChrome(model)}
 
@@ -217,17 +218,27 @@ export function MobileTasksLegacySurface({
 
         {renderMobileTasksJiraConnectDrawer(model)}
 
-        <WorkspaceCreationSheets
-          screen={model}
-          workspaceCreation={workspaceCreation}
-          colorScheme={colorScheme}
-        />
+        {renderMobileTasksWorkspaceCreateTargetPicker(model)}
+
+        {renderMobileTasksWorkspaceCreateDrawer(model, colorScheme)}
+
+        {renderMobileTasksWorkspaceCreateRepoPicker(model)}
+
+        {renderMobileTasksWorkspaceAgentPicker(model)}
+
+        {renderMobileTasksWorkspaceBaseBranchPicker(model)}
+
+        {renderMobileTasksWorkspaceSparsePicker(model)}
+
+        {renderMobileTasksWorkspaceSparseDrawer(model)}
+
+        {renderMobileTasksSetupTrustDrawer(model)}
+
+        {renderMobileTasksMioYamlTrustDrawer(model)}
 
         {renderMobileTasksProjectMissingRepoDrawer(model, addProject)}
 
-        {renderMobileTasksProjectDetailDrawer(model, workspaceCreation.creatingKey, sendToBot)}
-
-        {sendToBot.drawer}
+        {renderMobileTasksProjectDetailDrawer(model)}
 
         <ActionSheetModal
           visible={taskUiReady && mergeMethodProjectRow != null}
