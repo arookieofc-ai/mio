@@ -133,6 +133,8 @@ type MioCapabilityDocument = {
 | `org.selfHosted`                                  | Enterprise | 已纳入契约解析，等待自托管控制面服务接入                 |
 | `remote.runtime`、`mobile.relay`、`bots.personal` | Core       | 已纳入契约键目录，继续由现有运行状态和团队策略控制       |
 
+Core 边界回归会遍历全部 Enterprise capability key，确保伪造的 Enterprise grant 仍被 `edition` admission 拒绝。
+
 新契约会优先使用 `edition` 与 `grants`。没有契约字段的旧会话继续读取现有 flag，便于滚动升级。新契约一旦存在，Enterprise 能力不会因为旧 flag 而被放行。
 
 服务器端 `mioAccount.status` 和订阅事件会附带可选的 `capabilitySummary`。它只包含 edition、有效的 grant 名称、有效期和组织绑定信息，不会暴露访问令牌。旧客户端可以忽略这个字段，旧会话会标记为 `contract: 'legacy'`，不会凭摘要获得新的 Enterprise 权限。
