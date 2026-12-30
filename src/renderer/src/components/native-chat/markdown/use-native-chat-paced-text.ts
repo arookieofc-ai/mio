@@ -5,7 +5,6 @@ import {
   watchDocumentRange
 } from '@/components/comment-markdown/CommentMarkdownWords'
 import type { MarkdownFadeHold } from '@/components/comment-markdown/comment-markdown-word-fade'
-import { useNativeChatTextAppearing } from '../conversation/turns/NativeChatLiveClock'
 import { usePrefersReducedMotion } from '@/hooks/theme/usePrefersReducedMotion'
 import {
   NativeChatHeldTextSessionContext,
@@ -301,17 +300,16 @@ export function useNativeChatPacedText(
     pacesSaves
   ])
   const revealing = !reducedMotion && ((streaming && grew) || behind)
-  // `held`: its words have faded in, but more may come, or a selection needs their elements.
-  const [lingering, setLingering] = useState<false | 'fading' | 'held'>(false)
+  const [lingering, setLingering] = useState(false)
   useEffect(() => {
-    if (behind) {
-      setLingering('fading')
+    if (revealing) {
+      setLingering(true)
       return
     }
     let due = false
     // Dropping the word spans while text is selected would take the selection's nodes with them.
     const settle = (): void => {
-      if (due && !revealing && selectedFadingWords(root.current) === undefined) {
+      if (due && selectedFadingWords(root.current) === undefined) {
         document.removeEventListener('selectionchange', settle)
         setLingering(false)
       }
@@ -319,20 +317,16 @@ export function useNativeChatPacedText(
     document.addEventListener('selectionchange', settle)
     const timer = setTimeout(() => {
       due = true
-      setLingering((shown) => shown && 'held')
       settle()
     }, WORD_FADE_MS)
     return () => {
       clearTimeout(timer)
       document.removeEventListener('selectionchange', settle)
     }
-  }, [behind, revealing, root])
-  // Without a fade the words take the same moment, so an ending turn shows nothing below them.
-  useNativeChatTextAppearing(behind || lingering === 'fading')
+  }, [revealing, root])
 
   // Plain after the switch, except that selected words keep their elements until deselected.
-  const fading =
-    !reducedMotion && (revealing || lingering !== false) && (!drawsWhole || hold !== undefined)
+  const fading = !reducedMotion && (revealing || lingering) && (!drawsWhole || hold !== undefined)
   useEffect(() => (fading ? watchDocumentRange() : undefined), [fading])
   return {
     text: source.slice(0, Math.min(shown, source.length)),
