@@ -1,4 +1,4 @@
-import { findTextMatchRanges, isTextSearchQueryTooLarge } from './text-match-ranges'
+import { createTextMatchFinder, type TextMatchFinder } from './text-match-ranges'
 
 // Paint CSS Highlight Ranges without splitting React-owned text nodes, which would leave stale child pointers and cause commit-time NotFoundError.
 
@@ -116,32 +116,45 @@ export type DomTextSearchScope = {
   rejectElement?: (element: HTMLElement) => boolean
   /** Selector for elements whose text matches as one string (e.g. highlighted code split into spans). */
   joinedTextSelector?: string
-  /** Move previous ranges rather than allocating: live Ranges slow DOM writes until collection, which per-frame search outpaces. */
+  /** Popped in document order so stable matches keep their live ranges during streaming. */
   reuse?: Range[]
 }
 
 function appendTextSearchRanges(
   nodes: Text[],
-  query: string,
+  findMatches: TextMatchFinder,
   ranges: Range[],
   reuse: Range[] | undefined
 ): void {
-  const text = nodes.map((node) => node.data).join('')
+  const text = nodes.length === 1 ? nodes[0]!.data : nodes.map((node) => node.data).join('')
   if (!text.trim()) {
     return
   }
   let nodeIndex = 0
   let offset = 0
-  for (const { start, end } of findTextMatchRanges(text, query)) {
+  for (const { start, end } of findMatches(text)) {
     while (nodeIndex < nodes.length - 1 && offset + nodes[nodeIndex].length <= start) {
       offset += nodes[nodeIndex++].length
     }
-    const range = reuse?.pop() ?? document.createRange()
-    range.setStart(nodes[nodeIndex], start - offset)
+    const previous = reuse?.pop()
+    const range = previous ?? document.createRange()
+    if (
+      !previous ||
+      previous.startContainer !== nodes[nodeIndex] ||
+      previous.startOffset !== start - offset
+    ) {
+      range.setStart(nodes[nodeIndex], start - offset)
+    }
     while (nodeIndex < nodes.length - 1 && offset + nodes[nodeIndex].length < end) {
       offset += nodes[nodeIndex++].length
     }
-    range.setEnd(nodes[nodeIndex], end - offset)
+    if (
+      !previous ||
+      previous.endContainer !== nodes[nodeIndex] ||
+      previous.endOffset !== end - offset
+    ) {
+      range.setEnd(nodes[nodeIndex], end - offset)
+    }
     ranges.push(range)
   }
 }
@@ -152,7 +165,8 @@ export function findDomTextSearchRanges(
   scope: DomTextSearchScope = {}
 ): Range[] {
   const ranges: Range[] = []
-  if (!query || isTextSearchQueryTooLarge(query)) {
+  const findMatches = createTextMatchFinder(query)
+  if (!findMatches) {
     return ranges
   }
   const { rejectElement, joinedTextSelector, reuse } = scope
@@ -192,7 +206,7 @@ export function findDomTextSearchRanges(
       nodes.push(next)
       next = walker.nextNode()
     }
-    appendTextSearchRanges(nodes, query, ranges, reuse)
+    appendTextSearchRanges(nodes, findMatches, ranges, reuse)
     currentNode = next
   }
   return ranges

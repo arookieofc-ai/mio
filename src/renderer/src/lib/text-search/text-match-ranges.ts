@@ -15,26 +15,39 @@ export type TextMatchOptions = {
   wholeWord?: boolean
 }
 
+// Lowercasing can introduce combining marks. Lone surrogates need the original pair's full range.
+const CASE_OR_OFFSET_SENSITIVE = /[\p{Cased}\p{M}\p{Cs}]/u
+
+export type TextMatchFinder = (text: string) => { start: number; end: number }[]
+
 export function findTextMatchRanges(
   text: string,
   query: string,
   options: TextMatchOptions = {}
 ): { start: number; end: number }[] {
-  if (!query) {
-    return []
-  }
-  if (isTextSearchQueryTooLarge(query)) {
-    return []
+  return createTextMatchFinder(query, options)?.(text) ?? []
+}
+
+export function createTextMatchFinder(
+  query: string,
+  options: TextMatchOptions = {}
+): TextMatchFinder | undefined {
+  if (!query || isTextSearchQueryTooLarge(query)) {
+    return undefined
   }
 
-  const ranges = options.matchCase
-    ? findCaseSensitiveMatchRanges(text, query)
-    : findCaseInsensitiveMatchRanges(text, query)
+  const literal = options.matchCase || !CASE_OR_OFFSET_SENSITIVE.test(query)
+  const needle = literal ? query : buildLocaleLowercaseIndex(query).text
+  return (text) => {
+    const ranges = literal
+      ? findCaseSensitiveMatchRanges(text, needle)
+      : findCaseInsensitiveMatchRanges(text, needle)
 
-  if (!options.wholeWord) {
-    return ranges
+    if (!options.wholeWord) {
+      return ranges
+    }
+    return ranges.filter((range) => isWholeWordMatch(text, range.start, range.end))
   }
-  return ranges.filter((range) => isWholeWordMatch(text, range.start, range.end))
 }
 
 export function scanTextMatches(
@@ -74,10 +87,9 @@ function findCaseSensitiveMatchRanges(
 
 function findCaseInsensitiveMatchRanges(
   text: string,
-  query: string
+  normalizedQuery: string
 ): { start: number; end: number }[] {
-  const normalizedText = buildLocaleLowercaseIndex(text)
-  const normalizedQuery = buildLocaleLowercaseIndex(query).text
+  const normalizedText = buildLocaleLowercaseIndex(text, normalizedQuery)
   const matches: { start: number; end: number }[] = []
   scanTextMatches(normalizedText.text, normalizedQuery, (matchStart, matchEnd) => {
     matches.push({

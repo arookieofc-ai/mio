@@ -164,7 +164,7 @@ export function useNativeChatFindMatches({
     const column = root?.querySelector<HTMLElement>(TRANSCRIPT_COLUMN_SELECTOR)
     const scroller = root?.querySelector(TRANSCRIPT_SCROLL_SELECTOR) ?? null
     const found = column
-      ? findDomTextSearchRanges(column, query, visibleTextScope([...matchesRef.current]))
+      ? findDomTextSearchRanges(column, query, visibleTextScope(matchesRef.current.toReversed()))
       : []
     const geometry = scroller ? nativeChatFindGeometry(scroller) : null
     const matches = geometry ? found.filter((match) => !geometry.clippedAway(match)) : found

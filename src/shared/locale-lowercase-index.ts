@@ -40,32 +40,42 @@ export function buildContextualLocaleLowercaseIndex(original: string): LocaleLow
   return { text, originalStartByNormalizedOffset: starts, originalEndByNormalizedOffset: ends }
 }
 
-export function buildLocaleLowercaseIndex(text: string): LocaleLowercaseIndex {
+export function buildLocaleLowercaseIndex(text: string, query?: string): LocaleLowercaseIndex {
+  // A well-formed query cannot match only half a surrogate pair.
+  const needsPairOffsets =
+    /[\ud800-\udbff][\udc00-\udfff]/.test(text) && (query === undefined || /\p{Cs}/u.test(query))
+  if (!needsPairOffsets && !text.includes('\u0307')) {
+    // Preserve per-character sigma casing even at word endings.
+    const source = text.includes('Σ') ? text.replaceAll('Σ', 'σ') : text
+    const folded = source.toLocaleLowerCase()
+    if (folded.length === text.length) {
+      return {
+        text: folded,
+        originalStartByNormalizedOffset: null,
+        originalEndByNormalizedOffset: null
+      }
+    }
+  }
+
   let normalized = ''
   let starts: number[] | null = null
   let ends: number[] | null = null
+  let originalOffset = 0
 
-  // ASCII has no contextual casing or multi-unit characters, so every offset stays identical.
-  if (!/[\u0080-\uffff]/.test(text)) {
-    normalized = text.toLocaleLowerCase()
-  } else {
-    let originalOffset = 0
-
-    for (const char of text) {
-      const normalizedChar = char.toLocaleLowerCase()
-      const originalEnd = originalOffset + char.length
-      if (!starts && (char.length !== 1 || normalizedChar.length !== 1)) {
-        starts = Array.from({ length: originalOffset }, (_, index) => index)
-        ends = Array.from({ length: originalOffset }, (_, index) => index + 1)
-      }
-      // Locale folding can expand UTF-16 (İ → i + combining dot); map normalized matches back to original DOM offsets.
-      for (let i = 0; i < normalizedChar.length; i += 1) {
-        starts?.push(originalOffset)
-        ends?.push(originalEnd)
-      }
-      normalized += normalizedChar
-      originalOffset = originalEnd
+  for (const char of text) {
+    const normalizedChar = char.toLocaleLowerCase()
+    const originalEnd = originalOffset + char.length
+    if (!starts && (char.length !== 1 || normalizedChar.length !== 1)) {
+      starts = Array.from({ length: originalOffset }, (_, index) => index)
+      ends = Array.from({ length: originalOffset }, (_, index) => index + 1)
     }
+    // Locale folding can expand UTF-16 (İ → i + combining dot); map normalized matches back to original DOM offsets.
+    for (let i = 0; i < normalizedChar.length; i += 1) {
+      starts?.push(originalOffset)
+      ends?.push(originalEnd)
+    }
+    normalized += normalizedChar
+    originalOffset = originalEnd
   }
 
   return {
