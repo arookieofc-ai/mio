@@ -134,6 +134,8 @@ type MioCapabilityDocument = {
 
 新契约会优先使用 `edition` 与 `grants`。没有契约字段的旧会话继续读取现有 flag，便于滚动升级。新契约一旦存在，Enterprise 能力不会因为旧 flag 而被放行。
 
+服务器端 `mioAccount.status` 和订阅事件会附带可选的 `capabilitySummary`。它只包含 edition、有效的 grant 名称、有效期和组织绑定信息，不会暴露访问令牌。旧客户端可以忽略这个字段，旧会话会标记为 `contract: 'legacy'`，不会凭摘要获得新的 Enterprise 权限。
+
 ### 三层校验
 
 1. **界面层** 负责导航、设置项和入口展示。

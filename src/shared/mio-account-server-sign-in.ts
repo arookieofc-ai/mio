@@ -1,5 +1,6 @@
 import type { HostAccountSignInPhase } from './agent-accounts/host-account-sign-in-types'
 import type { MioCloudOrgSummary } from './mio-profiles/mio-profiles'
+import type { MioCapabilitySummary } from './mio-profiles/mio-cloud-capabilities'
 
 /** Where the host saves its sign-in; sign-in is refused unless it is sealed. */
 export type MioAccountStorage =
@@ -18,6 +19,8 @@ export type MioAccountServerStatus = {
   organizations?: MioCloudOrgSummary[]
   /** When Mio Cloud last confirmed the session (capability refresh), epoch ms. */
   lastConfirmedAt?: number
+  /** Compact capability contract view for remote clients and CLI status output. */
+  capabilitySummary?: MioCapabilitySummary
   /** Why the host signed out on its own, when it knows. */
   reason?: string
   storage: MioAccountStorage
