@@ -127,6 +127,8 @@ type MioCapabilityDocument = {
 | ------------------------------------------------- | ---------- | -------------------------------------------------------- |
 | `bots.shared`                                     | Enterprise | `src/main/bots/bot-team-policy.ts` 在 Bot 分享动作前校验 |
 | `org.management`                                  | Enterprise | `MioAccountService.selectOrg` 和云控制台 ticket 入口     |
+| `org.deviceReporting`                             | Enterprise | 设备报告入口要求组织管理与设备报告 grant                 |
+| `org.pluginPolicy`                                | Enterprise | 内部插件目录、必装插件和组织禁用规则入口                 |
 | `org.sso`、`org.scim`、`org.audit`                | Enterprise | 已纳入契约解析与稳定拒绝语义，等待对应服务接入           |
 | `remote.runtime`、`mobile.relay`、`bots.personal` | Core       | 已纳入契约键目录，继续由现有运行状态和团队策略控制       |
 
