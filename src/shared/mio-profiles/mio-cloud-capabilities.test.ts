@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { hasMioCloudConsoleCapability } from '../mio-cloud-console'
 import {
   MIO_CAPABILITY_KEYS,
   MIO_ENTERPRISE_CAPABILITY_KEYS,
@@ -127,6 +128,35 @@ it('rejects every Enterprise grant from a Core document', () => {
     expect(hasMioCapability(capabilities, key)).toBe(false)
     expect(mioCapabilityDenialReason(capabilities, key, 100)).toBe('edition')
   }
+})
+
+it('keeps cloud console admission aligned with the capability contract and organization', () => {
+  expect(hasMioCloudConsoleCapability({ flags: { billing: true }, refreshedAt: 100 }, 'acme')).toBe(
+    true
+  )
+  expect(
+    hasMioCloudConsoleCapability(
+      {
+        flags: { billing: true },
+        refreshedAt: 100,
+        edition: MIO_PRODUCT_EDITION_CORE,
+        grants: { [MIO_CAPABILITY_KEYS.organization]: true }
+      },
+      'acme'
+    )
+  ).toBe(false)
+  expect(
+    hasMioCloudConsoleCapability(
+      {
+        flags: {},
+        refreshedAt: 100,
+        edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+        grants: { [MIO_CAPABILITY_KEYS.organization]: true },
+        orgId: 'acme'
+      },
+      'other'
+    )
+  ).toBe(false)
 })
 
 it('intersects the capability contract with team policy while keeping legacy policy readable', () => {
