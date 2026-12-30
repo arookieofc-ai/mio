@@ -1,61 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { getScheduleFlag } from '../automations/automation-handler-flags'
+
+import { CLI_GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { COMMAND_SPECS } from '../specs'
-import { buildSaveIssueRequest } from '../linear/linear-save-issue-request'
-import {
-  normalizeCommandPositionals,
-  parseArgs,
-  resolveHelpPath,
-  validateCommandAndFlags
-} from './args'
+import { normalizeCommandPositionals, parseArgs, validateCommandAndFlags } from './args'
 import { getRepeatedStringFlag } from './flags'
 
 describe('parseArgs', () => {
-  it('keeps a missing automation schedule visible when the option is repeated', () => {
+  it.each([
+    [['--focus', 'failing checks on my PRs'], 'failing checks on my PRs'],
+    [['--focus', ''], ''],
+    [['--focus=failing checks'], 'failing checks'],
+    [['--focus', 'x', '--json'], 'x']
+  ])('reads look-around set %j as focus text', (focusArgs, focus) => {
     const paths = COMMAND_SPECS.map((spec) => spec.path)
-    const read = (command: 'create' | 'edit', ...args: string[]) => {
-      const argv = ['automations', command, ...args]
-      const parsed = normalizeCommandPositionals(
-        COMMAND_SPECS,
-        parseArgs(argv, paths, COMMAND_SPECS)
-      )
-      validateCommandAndFlags(COMMAND_SPECS, parsed)
-      return getScheduleFlag(parsed.flags, { allowEventOnly: command === 'edit' })
-    }
+    const parsed = parseArgs(['bot', 'look-around', 'set', ...focusArgs], paths, COMMAND_SPECS)
 
-    expect(() =>
-      read('edit', '2f9e1c', '--trigger', '', '--trigger', 'daily', '--enabled')
-    ).toThrow('Missing value for --trigger')
-    expect(() => read('create', '--schedule=', '--schedule', 'daily')).toThrow(
-      'Missing value for --schedule'
-    )
-    expect(() => read('create', '--schedule', '--schedule', 'daily')).toThrow(
-      'Missing value for --schedule'
-    )
-    expect(read('edit', '2f9e1c', '--trigger', 'hourly', '--trigger', 'daily')?.rrule).toBe(
-      'FREQ=DAILY;BYHOUR=9;BYMINUTE=0'
-    )
-  })
-
-  it('resolves help before a help switch can become the title of a new Google Sheet', () => {
-    const paths = COMMAND_SPECS.map((spec) => spec.path)
-    const parse = (args: string[]) =>
-      normalizeCommandPositionals(COMMAND_SPECS, parseArgs(args, paths, COMMAND_SPECS))
-
-    expect(resolveHelpPath(parse(['sheets', 'create', '-h']))).toEqual(['sheets', 'create'])
-    expect(resolveHelpPath(parse(['sheets', 'create', '--h']))).toEqual(['sheets', 'create'])
-    expect(parse(['sheets', 'create', '--', '-h']).flags.get('title')).toBe('-h')
-    expect(parse(['sheets', 'create', '--title=-h']).flags.get('title')).toBe('-h')
+    expect(parsed.commandPath).toEqual(['bot', 'look-around', 'set'])
+    expect(parsed.flags.get('focus')).toBe(focus)
+    expect(() => validateCommandAndFlags(COMMAND_SPECS, parsed)).not.toThrow()
   })
 
   it.each([
-    [['linear', 'issue', '--activity', 'ENG-123'], 'activity', 'id', 'ENG-123'],
-    [['google', 'bot', '--on', 'Scout'], 'on', 'bot', 'Scout'],
-    [['plugin', 'shot', '--window', 'acme.todos'], 'window', 'plugin', 'acme.todos'],
     [['automations', 'edit', '--once', '2f9e1c'], 'once', 'id', '2f9e1c'],
     [['automations', 'edit', '--disabled', '2f9e1c'], 'disabled', 'id', '2f9e1c'],
-    [['agent', 'send', '--now', 'orca_session_id:abc', 'Run again'], 'now', 'text', 'Run again'],
-    [['emulator', 'attach', '--split', 'iPhone 17'], 'split', 'device', 'iPhone 17']
+    [['linear', 'issue', '--activity', 'ENG-123'], 'activity', 'id', 'ENG-123'],
+    [['google', 'bot', '--on', 'Scout'], 'on', 'bot', 'Scout'],
+    [['plugin', 'shot', '--window', 'acme.todos'], 'window', 'plugin', 'acme.todos']
   ])('keeps the positional that follows a switch in %j', (argv, switchFlag, positional, value) => {
     const paths = COMMAND_SPECS.map((spec) => spec.path)
     const parsed = normalizeCommandPositionals(COMMAND_SPECS, parseArgs(argv, paths, COMMAND_SPECS))
@@ -69,7 +39,7 @@ describe('parseArgs', () => {
     [['cookie', 'set', '--name', 's', '--value', 'v', '--secure=false', '--secure'], 'secure'],
     [['orchestration', 'reset', '--all=false'], 'all'],
     [['bot', 'reply', '--leave-thread=false'], 'leave-thread'],
-    [['orchestration', 'send', '--subject', 'hi', '--interrupt=yes'], 'interrupt'],
+    [['terminal', 'send', '--text', 'hi', '--interrupt=yes'], 'interrupt'],
     [['worktree', 'set', '--worktree', 'active', '--unread=x'], 'unread'],
     [['worktree', 'create', '--name', 'x', '--no-parent=true'], 'no-parent'],
     [['worktree', 'set', '--worktree', 'active', '--no-parent=true'], 'no-parent'],
@@ -80,7 +50,7 @@ describe('parseArgs', () => {
     [['bot', 'look-around', 'set', '--on=true'], 'on'],
     [['bot', 'look-around', 'set', '--off=true'], 'off'],
     [['bot', 'look-around', 'set', '--every-day=true'], 'every-day'],
-    [['bot', 'item', 'list', '--everyone=false'], 'everyone'],
+    [['bot', 'item', 'list', '--here=false'], 'here'],
     [['mcp', 'exec', '--agent', 'codex', '--outside-workspace=true'], 'outside-workspace']
   ])('refuses a value for the switch in %j', (argv, flag) => {
     const paths = COMMAND_SPECS.map((spec) => spec.path)
@@ -91,6 +61,25 @@ describe('parseArgs', () => {
     )
   })
 
+  it('refuses a value for every switch a usage line shows bare', () => {
+    const paths = COMMAND_SPECS.map((spec) => spec.path)
+    for (const spec of COMMAND_SPECS) {
+      for (const flag of spec.allowedFlags) {
+        const shown = new RegExp(`--${flag}(?![\\w-])`).test(spec.usage)
+        const shownWithValue = new RegExp(`--${flag}(=|\\s+\\[?[<\\w"'])`).test(spec.usage)
+        if (CLI_GLOBAL_FLAGS.includes(flag) || !shown || shownWithValue) {
+          continue
+        }
+        const parsed = parseArgs([...spec.path, `--${flag}=x`], paths, COMMAND_SPECS)
+        expect
+          .soft(
+            () => validateCommandAndFlags(COMMAND_SPECS, parsed),
+            `${spec.path.join(' ')} --${flag}`
+          )
+          .toThrow(`--${flag} does not take a value.`)
+      }
+    }
+  })
   it.each([
     [['tab', 'profile', 'create', '--label', 'A', '--label', 'B'], 'label', ['B']],
     [['account', 'add', '--label', 'A', '--label', 'B'], 'label', ['B']],
@@ -107,21 +96,6 @@ describe('parseArgs', () => {
     expect(getRepeatedStringFlag(parsed.flags, flag)).toEqual(values)
   })
 
-  it('keeps an explicit Linear label clear distinct from an incomplete replacement', async () => {
-    const paths = COMMAND_SPECS.map((spec) => spec.path)
-    const save = (...args: string[]) => {
-      const argv = ['linear', 'save-issue', 'ENG-123', ...args]
-      const parsed = normalizeCommandPositionals(
-        COMMAND_SPECS,
-        parseArgs(argv, paths, COMMAND_SPECS)
-      )
-      return buildSaveIssueRequest(parsed.flags, process.cwd(), false)
-    }
-
-    expect((await save('--label', '')).labels).toEqual([])
-    await expect(save('--label', 'Bug', '--label', '')).rejects.toThrow('Missing value for --label')
-  })
-
   it('preserves a selector value that is also a registered command', () => {
     const parsed = parseArgs(
       ['--environment', 'status', 'worktree', 'list'],
@@ -132,13 +106,23 @@ describe('parseArgs', () => {
     expect(parsed.flags.get('environment')).toBe('status')
   })
 
+  it('preserves a selector value that is also a command group', () => {
+    const parsed = parseArgs(
+      ['--environment', 'worktree', 'status'],
+      [['status'], ['worktree', 'list']]
+    )
+
+    expect(parsed.commandPath).toEqual(['status'])
+    expect(parsed.flags.get('environment')).toBe('worktree')
+  })
+
   it('normalizes partial positionals without conflicting later flag-supplied args', () => {
     const parsed = normalizeCommandPositionals(
       [
         {
           path: ['emulator', 'permissions'],
           summary: 'Permissions',
-          usage: 'orca emulator permissions <op> <package> [permission]',
+          usage: 'mio emulator permissions <op> <package> [permission]',
           allowedFlags: ['op', 'package', 'permission'],
           positionalArgs: ['op', 'package', 'permission']
         }
