@@ -42,6 +42,20 @@ describe('CSV text mutations', () => {
     expect(parseCsv(result).rows[2]).toEqual(['B,ob', 'two\r\nlines'])
   })
 
+  it('quotes tabs in edited comma-delimited cells', () => {
+    const source = 'Name,Price\nTea,10'
+    const path = 'orders.csv'
+    const result = mutateCsvTextDocument(
+      parseCsvTextDocument(source, detectCsvDelimiter(path, source), path),
+      { kind: 'cells', edits: [{ row: 0, column: 0, value: 'Name\tType\tGroup' }] }
+    )
+    expect(result).toBe('"Name\tType\tGroup",Price\nTea,10')
+    expect(parseCsvTextDocument(result, detectCsvDelimiter(path, result), path).rows).toEqual([
+      ['Name\tType\tGroup', 'Price'],
+      ['Tea', '10']
+    ])
+  })
+
   it('keeps an empty retained record when deleting the unterminated last row', () => {
     const document = parseCsvTextDocument('\nbody', ',')
     const result = mutateCsvTextDocument(document, { kind: 'delete-rows', rows: [1] })

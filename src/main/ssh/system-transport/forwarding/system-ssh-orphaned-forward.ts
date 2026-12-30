@@ -55,9 +55,10 @@ function executableName(command: string): string {
   return splitExecutable(command).name
 }
 
-// Mio's own options that older builds omitted: LogLevel=INFO (pre #24863), `-S none`, and forward keepalives.
+// Older Mio builds omitted some of these leading options.
 const LATER_ADDED_FORWARD_ARG_PAIRS: readonly (readonly [string, string])[] = [
   ['-o', 'LogLevel=INFO'],
+  ['-o', 'RemoteCommand=none'],
   ['-S', 'none'],
   ['-o', 'ServerAliveInterval=15'],
   ['-o', 'ServerAliveCountMax=3']

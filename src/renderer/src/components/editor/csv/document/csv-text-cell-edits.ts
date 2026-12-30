@@ -58,7 +58,9 @@ export function editCsvTextCells(
       values,
       document.delimiter,
       original,
-      csvRecordTokens(document, index)
+      csvRecordTokens(document, index),
+      false,
+      [',', ';', '\t'].filter((delimiter) => delimiter !== document.delimiter)
     )
     cells += values.length - original.length
     bytes += measureUtf8ByteLength(record).byteLength

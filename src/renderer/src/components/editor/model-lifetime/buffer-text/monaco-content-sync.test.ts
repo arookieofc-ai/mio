@@ -94,3 +94,14 @@ it('keeps auto-indented whitespace that typing left pending a trim', () => {
 
   expect(model.getValue()).toBe('    a\n    \nb\nc\nD')
 })
+
+it('keeps appended text outside a selection that ends at the old end of the file', () => {
+  const { model, editorInstance } = createEditor('requests\npytest\n')
+  editorInstance.setSelection(new monaco.Selection(2, 1, 3, 1))
+
+  syncContentUpdate(editorInstance, 'requests\npytest\nruff\n')
+  expect(editorInstance.getSelection()?.toString()).toBe('[2,1 -> 3,1]')
+
+  editorInstance.trigger('keyboard', 'deleteLeft', {})
+  expect(model.getValue()).toBe('requests\nruff\n')
+})

@@ -82,4 +82,10 @@ describe('quick-open filename prefix ranking', () => {
       'b/foo--bar.ts'
     ])
   })
+
+  it('puts an exact path with spaces before a more recent fuzzy match', () => {
+    expect(
+      rankedPaths('src/my file/readme.md', ['src/my-file/readme.md', 'src/my file/readme.md'])
+    ).toEqual(['src/my file/readme.md', 'src/my-file/readme.md'])
+  })
 })

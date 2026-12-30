@@ -13,30 +13,27 @@ import {
   type QuickOpenRanking
 } from './quick-open-file-index'
 import {
-  rankQuickOpenLetter,
   scoreQuickOpenTerm,
   selectQuickOpenRanker,
   type QuickOpenIndexedFile
 } from './quick-open-path-score'
 import {
   composeQuickOpenText,
-  createQuickOpenStreamQuery,
-  lowerQuickOpenPath,
-  lowerUnicodePath,
   narrowsQuickOpenQuery,
-  NON_LATIN1,
   normalizeQuickOpenQuery,
   quickOpenCharacterMask,
   type QuickOpenQueryTerm
 } from './quick-open-path-text'
 import { QuickOpenRankedResults } from './quick-open-ranked-results'
+import { QUICK_OPEN_QUERY_MAX_BYTES } from './quick-open-path-ranker'
+export { QuickOpenPathRanker, QUICK_OPEN_QUERY_MAX_BYTES } from './quick-open-path-ranker'
+import { promoteExactQuickOpenPath } from './quick-open-exact-path'
 
 export { composeQuickOpenText, NON_ASCII, type QuickOpenIndexedFile }
 export { prepareQuickOpenFiles } from './quick-open-file-index'
 
 export const QUICK_OPEN_RESULT_LIMIT = 50
 export const QUICK_OPEN_RECENT_QUERY_LIMIT = 12
-export const QUICK_OPEN_QUERY_MAX_BYTES = 2 * 1024
 export const QUICK_OPEN_REMOTE_QUERY_MAX_CODE_UNITS = 256
 export const QUICK_OPEN_SEARCH_VERSION = 3
 
@@ -89,7 +86,11 @@ export function rankQuickOpenFiles(
   files: readonly QuickOpenIndexedFile[],
   limit = QUICK_OPEN_RESULT_LIMIT
 ): QuickOpenSearchResult[] {
-  return rankListing(query, files, limit).results.map(({ path, score }) => ({ path, score }))
+  const ranked = rankListing(query, files, limit).results.map(({ path, score }) => ({
+    path,
+    score
+  }))
+  return promoteExactQuickOpenPath(query, files, ranked)
 }
 
 export function createQuickOpenInventoryRanker() {
@@ -241,82 +242,5 @@ function rankCandidates(
     totalCount: matched.matches.length,
     candidates:
       matched.matches.length * QUICK_OPEN_RECENT_QUERY_LIMIT <= files.length ? matched : undefined
-  }
-}
-
-export class QuickOpenPathRanker {
-  private readonly normalizedQuery: readonly QuickOpenQueryTerm[] | null
-  private readonly rankMatch: ReturnType<typeof selectQuickOpenRanker>
-  private readonly stream
-  private readonly retained: QuickOpenRankedResults
-  private inputIndex = 0
-  private matchCount = 0
-
-  constructor(query: string, limit: number) {
-    this.retained = new QuickOpenRankedResults(limit)
-    this.normalizedQuery =
-      limit <= 0 || isQuickOpenQueryTooLarge(query) ? null : normalizeQuickOpenQuery(query)
-    this.rankMatch = selectQuickOpenRanker(this.normalizedQuery, 'stream')
-    this.stream = createQuickOpenStreamQuery(this.normalizedQuery)
-  }
-
-  narrows(previous: string): boolean {
-    return (
-      this.normalizedQuery !== null &&
-      narrowsQuickOpenQuery(normalizeQuickOpenQuery(previous), this.normalizedQuery)
-    )
-  }
-
-  consider(path: string): boolean {
-    if (!this.normalizedQuery?.length) {
-      return this.considerPrepared(path, path)
-    }
-    const { letter, requiredLetters, patterns, directory } = this.stream
-    if (letter && !NON_LATIN1.test(path)) {
-      if (!rankQuickOpenLetter(letter, path, this.inputIndex++, this.retained)) {
-        return false
-      }
-      this.matchCount++
-      return true
-    }
-    if (
-      patterns[0] &&
-      this.matchCount * 3 <= this.inputIndex &&
-      (!patterns[0].test(path) ||
-        (patterns[1] && !patterns[1].test(path)) ||
-        (patterns[2] && !patterns[2].test(path)))
-    ) {
-      this.inputIndex++
-      return false
-    }
-    const lowerPath = letter
-      ? lowerUnicodePath(path, directory)
-      : lowerQuickOpenPath(path, requiredLetters, directory)
-    return this.considerPrepared(path, lowerPath)
-  }
-
-  considerPrepared(path: string, lowerPath: string | null): boolean {
-    const terms = this.normalizedQuery
-    if (!terms) {
-      return false
-    }
-    const inputIndex = this.inputIndex++
-    if (!terms.length) {
-      this.retained.add(path, 0, inputIndex)
-    } else if (
-      lowerPath === null ||
-      !this.rankMatch(terms, { path, lowerPath }, inputIndex, this.retained)
-    ) {
-      return false
-    }
-    this.matchCount++
-    return true
-  }
-
-  result(): { paths: string[]; totalCount: number } {
-    return {
-      paths: this.retained.sorted().map((result) => result.path),
-      totalCount: this.matchCount
-    }
   }
 }

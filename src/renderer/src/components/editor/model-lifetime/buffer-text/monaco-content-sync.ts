@@ -167,6 +167,31 @@ function lineRange(startLine: number, startColumn: number, endLine: number, endC
   return { startLineNumber: startLine, startColumn, endLineNumber: endLine, endColumn }
 }
 
+function captureAppendSelections(
+  editorInstance: editor.ICodeEditor,
+  model: editor.ITextModel
+): () => void {
+  const { endLineNumber, endColumn } = model.getFullModelRange()
+  const selections = editorInstance.getSelections() ?? []
+  const endsAtAppend = (selection: editor.ISelection): boolean =>
+    !(
+      selection.startLineNumber === selection.endLineNumber &&
+      selection.startColumn === selection.endColumn
+    ) &&
+    selection.endLineNumber === endLineNumber &&
+    selection.endColumn === endColumn
+
+  return () => {
+    const current = editorInstance.getSelections()
+    if (editorInstance.getModel() !== model || !current || current.length !== selections.length) {
+      return
+    }
+    editorInstance.setSelections(
+      selections.map((selection, index) => (endsAtAppend(selection) ? selection : current[index]!))
+    )
+  }
+}
+
 /**
  * Monaco reports a replacement as one changed event per rewritten line, and a wrapped model
  * re-sums row counts to the end of the file for each (quadratic). So a hunk becomes an in-place
@@ -254,8 +279,15 @@ export function syncContentOnMount(
   if (modelContent === normalizedContent) {
     return false
   }
+  const restoreAppendSelections =
+    mode === 'undoable' &&
+    normalizedContent.length > modelContent.length &&
+    normalizedContent.startsWith(modelContent)
+      ? captureAppendSelections(editorInstance, model)
+      : undefined
   // Avoid an undo stop on mount that would let Undo restore pre-remount text.
   replaceModelContent(editorInstance, model, modelContent, normalizedContent, mode, false)
+  restoreAppendSelections?.()
   return true
 }
 
@@ -282,6 +314,8 @@ export function syncContentUpdate(
   ) {
     // Append in place to preserve viewport, selection, find and tokenization state above the new text.
     const fullRange = model.getFullModelRange()
+    const restoreAppendSelections =
+      mode === 'undoable' ? captureAppendSelections(editorInstance, model) : undefined
     applyModelEdits(
       editorInstance,
       model,
@@ -299,6 +333,7 @@ export function syncContentUpdate(
       mode,
       true
     )
+    restoreAppendSelections?.()
     return
   }
   replaceModelContent(editorInstance, model, currentContent, normalizedContent, mode, true)

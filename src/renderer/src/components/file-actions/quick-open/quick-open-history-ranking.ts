@@ -4,6 +4,7 @@ import {
   rankQuickOpenFiles,
   QUICK_OPEN_RESULT_LIMIT
 } from '../../../../../shared/quick-open/quick-open-path-search'
+import { QUICK_OPEN_EXACT_PATH_SCORE } from '../../../../../shared/quick-open/quick-open-exact-path'
 
 type ListedPaths = {
   recent?: ListedHistory
@@ -88,14 +89,18 @@ export function rankQuickOpenFilesWithHistory(
   if (query) {
     recent.sort((left, right) => (recency.get(left.path) ?? 0) - (recency.get(right.path) ?? 0))
   }
-  if (recent.length >= QUICK_OPEN_RESULT_LIMIT) {
-    return recent.slice(0, QUICK_OPEN_RESULT_LIMIT)
+  const ranked = rankQuickOpenFiles(query, getPreparedQuickOpenFiles(files))
+  const first = ranked[0]
+  const promoted =
+    /[\\/]/.test(query) && first?.score === QUICK_OPEN_EXACT_PATH_SCORE
+      ? [first, ...recent.filter((item) => item.path !== first.path)]
+      : recent
+  if (promoted.length >= QUICK_OPEN_RESULT_LIMIT) {
+    return promoted.slice(0, QUICK_OPEN_RESULT_LIMIT)
   }
-  const recentPaths = new Set(recent.map((item) => item.path))
-  return [
-    ...recent,
-    ...rankQuickOpenFiles(query, getPreparedQuickOpenFiles(files)).filter(
-      (item) => !recentPaths.has(item.path)
-    )
-  ].slice(0, QUICK_OPEN_RESULT_LIMIT)
+  const promotedPaths = new Set(promoted.map((item) => item.path))
+  return [...promoted, ...ranked.filter((item) => !promotedPaths.has(item.path))].slice(
+    0,
+    QUICK_OPEN_RESULT_LIMIT
+  )
 }
