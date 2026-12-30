@@ -1,18 +1,10 @@
-import { cleanCloudServiceOrigin } from '../../../shared/network/cloud-service-url'
+import { normalizeCapabilities } from './profile-cloud-capabilities'
 import { collectAuthorizedDesktopReport } from './desktop-client-report'
 import type {
   MioCloudCapabilities,
   MioCloudOrgSummary,
   MioProfileCloudSummary
 } from '../../../shared/mio-profiles/mio-profiles'
-import {
-  hasMioCapabilityContractFields,
-  normalizeMioCapabilityDocument
-} from '../../../shared/mio-profiles/mio-cloud-capabilities'
-import {
-  MIO_CLOUD_TEAM_SETTINGS,
-  parseMioCloudTeamPolicy
-} from '../../../shared/mio-profiles/mio-cloud-team-policy'
 import type { MioCloudAuthConfig } from './profile-cloud-auth-config'
 import type { MioCloudSession } from '../cloud-session/profile-cloud-session-store'
 import type { MioCloudSessionExchangeResponse } from '../cloud-session/profile-cloud-session-exchange'
@@ -81,40 +73,6 @@ function assertNumber(value: unknown, field: string): number {
   return value
 }
 
-function normalizeCapabilities(value: unknown): MioCloudCapabilities {
-  const fallbackRefreshedAt = Date.now()
-  const record =
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {}
-  const refreshedAt =
-    typeof record.refreshedAt === 'number' && Number.isFinite(record.refreshedAt)
-      ? record.refreshedAt
-      : fallbackRefreshedAt
-  const capabilityDocument = normalizeMioCapabilityDocument(record, refreshedAt)
-  const flags: Record<string, boolean> = {}
-  if (record.flags && typeof record.flags === 'object' && !Array.isArray(record.flags)) {
-    for (const [key, flag] of Object.entries(record.flags)) {
-      if (typeof flag === 'boolean') {
-        flags[key] = flag
-      }
-    }
-  }
-  const consoleOrigin =
-    typeof record.consoleOrigin === 'string'
-      ? cleanCloudServiceOrigin(record.consoleOrigin, false)
-      : null
-  const teamPolicy =
-    flags[MIO_CLOUD_TEAM_SETTINGS] === true ? parseMioCloudTeamPolicy(record.teamPolicy) : undefined
-  return {
-    flags,
-    refreshedAt,
-    ...(hasMioCapabilityContractFields(record) ? capabilityDocument : {}),
-    ...(consoleOrigin ? { consoleOrigin } : {}),
-    ...(teamPolicy ? { teamPolicy } : {})
-  }
-}
-
 function normalizeOrganizations(value: unknown): MioCloudOrgSummary[] | undefined {
   if (!Array.isArray(value)) {
     return undefined
@@ -161,7 +119,10 @@ function normalizeCloudSummary(value: unknown): MioProfileCloudSummary {
   }
 }
 
-function normalizeSessionResponse(value: unknown): MioCloudSessionExchangeResponse {
+function normalizeSessionResponse(
+  value: unknown,
+  previous?: MioCloudCapabilities
+): MioCloudSessionExchangeResponse {
   if (!value || typeof value !== 'object') {
     throw new Error('invalid_mio_cloud_session')
   }
@@ -172,7 +133,7 @@ function normalizeSessionResponse(value: unknown): MioCloudSessionExchangeRespon
     expiresAt: assertNumber(record.expiresAt, 'expires_at'),
     cloud: normalizeCloudSummary(record.cloud),
     organizations: normalizeOrganizations(record.organizations),
-    capabilities: normalizeCapabilities(record.capabilities)
+    capabilities: normalizeCapabilities(record.capabilities, previous)
   }
 }
 
@@ -283,7 +244,8 @@ export async function refreshMioCloudSession(
       config.refreshEndpoint,
       { refreshToken: session.refreshToken },
       { timeoutMs: CLOUD_REFRESH_TIMEOUT_MS }
-    )
+    ),
+    session.capabilities
   )
 }
 
