@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
+import { preventOutsideDismissWhenDirty } from '@/lib/overlay-interaction/outside-dismiss-guard'
 import type {
   BrowserPasswordEntryEditResult,
   BrowserPasswordEntryInput
@@ -64,15 +65,28 @@ export function BrowserPasswordEntryDialog({
   start: BrowserPasswordEntryFormStart | null
   onDone: (saved: boolean) => void
 }): React.JSX.Element {
+  const [isDirty, setIsDirty] = useState(false)
+  const guardOutsideDismiss = preventOutsideDismissWhenDirty(() => isDirty)
+  const finish = (saved: boolean): void => {
+    setIsDirty(false)
+    onDone(saved)
+  }
+
   return (
-    <Dialog open={start !== null} onOpenChange={(open) => !open && onDone(false)}>
-      <DialogContent surface="security" className="sm:max-w-md">
+    <Dialog open={start !== null} onOpenChange={(open) => !open && finish(false)}>
+      <DialogContent
+        surface="security"
+        className="sm:max-w-md"
+        onPointerDownOutside={guardOutsideDismiss}
+        onInteractOutside={guardOutsideDismiss}
+      >
         {start ? (
           <BrowserPasswordEntryForm
             key={start.mode === 'edit' ? start.entryId : 'add'}
             browserProfileId={browserProfileId}
             start={start}
-            onDone={onDone}
+            onDone={finish}
+            onDirtyChange={setIsDirty}
           />
         ) : null}
       </DialogContent>
@@ -83,11 +97,13 @@ export function BrowserPasswordEntryDialog({
 function BrowserPasswordEntryForm({
   browserProfileId,
   start,
-  onDone
+  onDone,
+  onDirtyChange
 }: {
   browserProfileId: string
   start: BrowserPasswordEntryFormStart
   onDone: (saved: boolean) => void
+  onDirtyChange: (dirty: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [draft, setDraft] = useState<BrowserPasswordEntryInput>(
@@ -100,8 +116,18 @@ function BrowserPasswordEntryForm({
   const [showNote, setShowNote] = useState(startsWithNote)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const set = (field: keyof BrowserPasswordEntryInput) => (value: string) =>
-    setDraft((current) => ({ ...current, [field]: value }))
+  const set = (field: keyof BrowserPasswordEntryInput) => (value: string) => {
+    const next = { ...draft, [field]: value }
+    setDraft(next)
+    onDirtyChange(
+      start.mode === 'edit'
+        ? next.site !== start.site ||
+            next.username !== start.username ||
+            next.password !== start.password ||
+            next.note !== start.note
+        : Object.values(next).some((entry) => entry !== '')
+    )
+  }
   const canSave = !saving && draft.password !== '' && (start.mode === 'edit' || !!draft.site.trim())
 
   const save = async (): Promise<void> => {
