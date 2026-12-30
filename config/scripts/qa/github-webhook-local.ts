@@ -23,8 +23,14 @@ const webhookPort = Number(process.env.QA_WEBHOOK_PORT)
 const webhookHost = process.env.QA_WEBHOOK_HOST
 
 try {
-  const saved = JSON.parse(await readFile(appConfigFile, 'utf8')) as { webhookSecret?: unknown }
-  if (!process.env.QA_GITHUB_APP_WEBHOOK_SECRET && typeof saved.webhookSecret === 'string') {
+  const saved: unknown = JSON.parse(await readFile(appConfigFile, 'utf8'))
+  if (
+    !process.env.QA_GITHUB_APP_WEBHOOK_SECRET &&
+    typeof saved === 'object' &&
+    saved !== null &&
+    'webhookSecret' in saved &&
+    typeof saved.webhookSecret === 'string'
+  ) {
     appSecret = saved.webhookSecret
   }
 } catch {

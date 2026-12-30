@@ -66,7 +66,7 @@ function fixture(registration = false) {
     code_challenge: digest(verifier)
   })
   async function authorize(username = email, pass = password) {
-    const response = await app.request('/v1/desktop/auth/authorize?' + query.toString(), {
+    const response = await app.request(`/v1/desktop/auth/authorize?${query.toString()}`, {
       method: 'POST',
       headers: { origin },
       body: new URLSearchParams({ email: username, password: pass })
@@ -120,7 +120,7 @@ it('keeps registered principals distinct through rotation and refuses another ac
     const host = Buffer.alloc(32, 7)
     return app.request('/v1/desktop/auth/relay-token', {
       method: 'POST',
-      headers: { authorization: 'Bearer ' + accessToken },
+      headers: { authorization: `Bearer ${accessToken}` },
       body: JSON.stringify({
         relayHostId: createHash('sha256').update(host).digest('base64url').slice(0, 16),
         hostPublicKeyB64: host.toString('base64')

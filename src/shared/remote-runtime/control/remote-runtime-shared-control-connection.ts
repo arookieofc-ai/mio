@@ -79,10 +79,14 @@ export class RemoteRuntimeSharedControlConnection {
   request<TResult>(...args: Parameters<SharedControlRequests['request']>) {
     return this.requests.request<TResult>(...args)
   }
-  subscribe<TResult>(...args: Parameters<SharedControlRequests['subscribe']>) {
-    return this.requests.subscribe<TResult>(
-      ...(args as Parameters<SharedControlRequests['subscribe']>)
-    )
+  subscribe<TResult>(
+    method: string,
+    params: unknown,
+    timeoutMs: number,
+    callbacks: SharedControlTypes.SharedControlSubscriptionCallbacks<TResult>,
+    signal?: AbortSignal
+  ) {
+    return this.requests.subscribe<TResult>(method, params, timeoutMs, callbacks, signal)
   }
   close(error?: Error): void {
     this.intentionallyClosed = true

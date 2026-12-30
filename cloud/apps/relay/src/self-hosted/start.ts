@@ -45,7 +45,9 @@ if (process.argv[2] === 'init') {
         'INSERT INTO relay_host_owners(host,user_id) VALUES (?,?) ON CONFLICT(host) DO NOTHING'
       )
       for (const row of hosts.iterate(account.userId, account.userId, account.userId)) {
-        if (typeof row.relay_host_id === 'string') save.run(row.relay_host_id, account.userId)
+        if (typeof row.relay_host_id === 'string') {
+          save.run(row.relay_host_id, account.userId)
+        }
       }
     } finally {
       relay.close()

@@ -29,7 +29,7 @@ function identity(row: z.infer<typeof rowSchema>): RelayIdentity {
     userId: row.id,
     cloudProfileId: row.profile,
     displayName: row.username,
-    email: row.username + '@users.invalid'
+    email: `${row.username}@users.invalid`
   }
 }
 
@@ -66,7 +66,9 @@ export function relayAccounts(db: DatabaseSync, owner: Owner) {
 
   // Bound scrypt allocations independently of the reverse proxy and libuv pool size.
   async function limited<T>(run: () => Promise<T>): Promise<T | 'busy'> {
-    if (running >= 2) return 'busy'
+    if (running >= 2) {
+      return 'busy'
+    }
     running++
     try {
       return await run()
@@ -77,16 +79,26 @@ export function relayAccounts(db: DatabaseSync, owner: Owner) {
 
   return {
     find(id: unknown): RelayIdentity | null {
-      if (id === owner.userId) return founder
-      if (typeof id !== 'string') return null
+      if (id === owner.userId) {
+        return founder
+      }
+      if (typeof id !== 'string') {
+        return null
+      }
       const row = byId.get(id)
       return row ? identity(rowSchema.parse(row)) : null
     },
     register(name: string, password: string, confirmation: string) {
       const parsed = usernameSchema.safeParse(name)
-      if (!parsed.success || reserved.has(parsed.data)) return 'username'
-      if (password.length < 12 || password.length > 128 || !password.trim()) return 'password'
-      if (password !== confirmation) return 'confirmation'
+      if (!parsed.success || reserved.has(parsed.data)) {
+        return 'username'
+      }
+      if (password.length < 12 || password.length > 128 || !password.trim()) {
+        return 'password'
+      }
+      if (password !== confirmation) {
+        return 'confirmation'
+      }
       return limited(async () => {
         const salt = randomBytes(16).toString('base64url')
         const hash = await derive(password, salt)
@@ -107,7 +119,9 @@ export function relayAccounts(db: DatabaseSync, owner: Owner) {
         const hash = createHash('sha256').update(password).digest('base64url')
         return timingSafeEqual(Buffer.from(hash), Buffer.from(owner.passwordHash)) ? founder : null
       }
-      if (password.length > 128) return null
+      if (password.length > 128) {
+        return null
+      }
       return limited(async () => {
         const raw = byName.get(username)
         const row = raw ? rowSchema.parse(raw) : null
@@ -118,7 +132,9 @@ export function relayAccounts(db: DatabaseSync, owner: Owner) {
       })
     },
     claimHost(host: string, userId: string) {
-      if (owns.get(host, userId)) return true
+      if (owns.get(host, userId)) {
+        return true
+      }
       return Boolean(bind.run(host, userId, userId === owner.userId ? 1 : 0, userId).changes)
     }
   }
