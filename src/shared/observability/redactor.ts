@@ -17,6 +17,8 @@ const GITLAB_PAT_RE =
   /(?<![A-Za-z0-9])glpat-([A-Za-z0-9_-]{20,}(?:\.[0-9a-zA-Z]{2}\.[0-9a-zA-Z]{7,})?)/g
 // xAI (Grok) API keys (`xai-` followed by 40+ alphanumeric chars).
 const XAI_API_KEY_RE = /(?<![A-Za-z0-9_-])xai-([A-Za-z0-9]{40,})(?![A-Za-z0-9_-])/g
+// Linear personal API keys.
+const LINEAR_API_KEY_RE = /(?<![A-Za-z0-9_-])lin_api_([A-Za-z0-9]{40,})(?![A-Za-z0-9_-])/g
 
 // Require mixed case or letters with digits so worded/repeated placeholders stay readable.
 function hasMixedTokenChars(body: string): boolean {
@@ -40,6 +42,7 @@ const PROVIDER_PATTERNS: ProviderPattern[] = [
   { tag: 'anthropic-key', re: /sk-ant-[a-zA-Z0-9_-]{40,}/g },
   { tag: 'openai-key', re: /sk-(?:proj-)?[a-zA-Z0-9_-]{32,}/g },
   { tag: 'xai-api-key', replace: replaceMixedToken(XAI_API_KEY_RE) },
+  { tag: 'linear-api-key', replace: replaceMixedToken(LINEAR_API_KEY_RE) },
   { tag: 'github-token', re: /gh[pousr]_[A-Za-z0-9]{36,}/g },
   { tag: 'github-token', re: /github_pat_[A-Za-z0-9_]{22,}/g },
   { tag: 'gitlab-token', replace: replaceMixedToken(GITLAB_PAT_RE) },
