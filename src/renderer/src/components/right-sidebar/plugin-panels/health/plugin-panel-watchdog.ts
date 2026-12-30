@@ -15,7 +15,7 @@ const LATE_DEADLINE_GRACE_MS = 1_000
 
 export type PanelWatchdogOptions = {
   /** A guest's promise settles once main has relayed the ping, so a stalled main leaves it pending. */
-  sendPing: (pingId: number) => Promise<void> | void
+  sendPing: (pingId: number) => unknown
   onUnresponsive: () => void
   pingIntervalMs?: number
   pongTimeoutMs?: number
@@ -44,9 +44,20 @@ export function createPanelWatchdog(options: PanelWatchdogOptions): PanelWatchdo
     }
   }
 
-  const relayPing = async (pingId: number): Promise<void> => {
+  const relayPing = (pingId: number): Promise<void> | undefined => {
     try {
-      await options.sendPing(pingId)
+      const sent = options.sendPing(pingId)
+      if (
+        typeof sent === 'object' &&
+        sent !== null &&
+        'then' in sent &&
+        typeof sent.then === 'function'
+      ) {
+        return Promise.resolve(sent).then(
+          () => undefined,
+          () => undefined
+        )
+      }
     } catch {
       // Main answered that the guest is gone, so no pong will come.
     }
@@ -58,7 +69,7 @@ export function createPanelWatchdog(options: PanelWatchdogOptions): PanelWatchdo
     deadlineTimer = setTimeout(() => void onDeadline(pingId, armedAt), pongTimeoutMs)
   }
 
-  const ping = async (): Promise<void> => {
+  const ping = (): void => {
     if (!active || awaitedPingId !== null) {
       // A ping is already outstanding; its deadline will fire first.
       return
@@ -69,35 +80,55 @@ export function createPanelWatchdog(options: PanelWatchdogOptions): PanelWatchdo
     }
     const pingId = nextPingId++
     awaitedPingId = pingId
-    await relayPing(pingId)
-    if (awaitedPingId === pingId) {
-      armDeadline(pingId)
+    const relayed = relayPing(pingId)
+    const arm = (): void => {
+      if (awaitedPingId === pingId) {
+        armDeadline(pingId)
+      }
+    }
+    if (relayed) {
+      void relayed.then(arm)
+    } else {
+      arm()
     }
   }
 
-  const onDeadline = async (pingId: number, armedAt: number): Promise<void> => {
+  const onDeadline = (pingId: number, armedAt: number): void => {
     deadlineTimer = null
     // Why re-arm: a throttled or asleep host fires timers late, so the guest never got a full window to answer.
     if (Date.now() - armedAt > pongTimeoutMs + LATE_DEADLINE_GRACE_MS) {
-      await relayPing(pingId)
-      if (active && awaitedPingId === pingId) {
-        armDeadline(pingId)
+      const rearm = (): void => {
+        if (active && awaitedPingId === pingId) {
+          armDeadline(pingId)
+        }
+      }
+      const relayed = relayPing(pingId)
+      if (relayed) {
+        void relayed.then(rearm)
+      } else {
+        rearm()
       }
       return
     }
     // Why resend: main relays in order, so a pong held up by a stall there or here lands before this settles.
-    await relayPing(pingId)
-    await yieldToEventLoop()
-    if (awaitedPingId !== pingId) {
-      return
+    const finish = (): void => {
+      if (awaitedPingId !== pingId) {
+        return
+      }
+      active = false
+      awaitedPingId = null
+      if (pingTimer) {
+        clearInterval(pingTimer)
+        pingTimer = null
+      }
+      options.onUnresponsive()
     }
-    active = false
-    awaitedPingId = null
-    if (pingTimer) {
-      clearInterval(pingTimer)
-      pingTimer = null
+    const relayed = relayPing(pingId)
+    if (relayed) {
+      void relayed.then(() => yieldToEventLoop()).then(finish)
+    } else {
+      finish()
     }
-    options.onUnresponsive()
   }
 
   return {

@@ -67,6 +67,12 @@ const PATH_PATTERNS = [
   /%(?:USERPROFILE|APPDATA|LOCALAPPDATA|HOMEDRIVE|HOMEPATH)%[^\s"'`<>)]*/gi
 ]
 
+export function redactCrashReportFileUrls(value: string): string {
+  return value
+    .replace(/(["'`])file:\/\/(?:(?!\1)[^<>\n\r])+\1/gi, '[redacted-path]')
+    .replace(/\bfile:\/\/[^\s"'`<>)]+/gi, '[redacted-path]')
+}
+
 // `C:/` and `~` paths, also when a rule above already took the part after `C:` or `~`.
 // A dot folder such as `~/.codex` names no user, and failure messages point to it.
 const HOME_OR_DRIVE = String.raw`(?:(?<![A-Za-z0-9._/+~-])~(?:[\\/](?!\.)|\[redacted-path)|(?<![A-Za-z0-9])[A-Z]:(?:\/|\[redacted-path))`

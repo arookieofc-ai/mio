@@ -46,11 +46,11 @@ describe('CSV text mutations', () => {
     const source = 'Name,Price\nTea,10'
     const path = 'orders.csv'
     const result = mutateCsvTextDocument(
-      parseCsvTextDocument(source, detectCsvDelimiter(path, source), path),
+      parseCsvTextDocument(source, detectCsvDelimiter(path, source)),
       { kind: 'cells', edits: [{ row: 0, column: 0, value: 'Name\tType\tGroup' }] }
     )
     expect(result).toBe('"Name\tType\tGroup",Price\nTea,10')
-    expect(parseCsvTextDocument(result, detectCsvDelimiter(path, result), path).rows).toEqual([
+    expect(parseCsvTextDocument(result, detectCsvDelimiter(path, result)).rows).toEqual([
       ['Name\tType\tGroup', 'Price'],
       ['Tea', '10']
     ])

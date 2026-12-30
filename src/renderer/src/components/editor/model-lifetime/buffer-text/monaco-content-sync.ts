@@ -173,7 +173,7 @@ function captureAppendSelections(
 ): () => void {
   const { endLineNumber, endColumn } = model.getFullModelRange()
   const selections = editorInstance.getSelections() ?? []
-  const endsAtAppend = (selection: editor.ISelection): boolean =>
+  const endsAtAppend = (selection: (typeof selections)[number]): boolean =>
     !(
       selection.startLineNumber === selection.endLineNumber &&
       selection.startColumn === selection.endColumn

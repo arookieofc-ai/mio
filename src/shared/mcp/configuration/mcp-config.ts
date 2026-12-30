@@ -21,6 +21,14 @@ export type McpConfigDirectoryEntry = {
 
 export type McpServerTransport = 'stdio' | 'http' | 'unknown'
 export type McpServerStatus = 'enabled' | 'disabled' | 'invalid'
+export type McpServerIssueCode =
+  | 'entry-not-object'
+  | 'command-too-long'
+  | 'url-too-long'
+  | 'env-too-large'
+  | 'missing-command-or-url'
+  | 'missing-url'
+  | 'missing-command'
 
 export type McpServerSummary = {
   name: string
@@ -30,6 +38,7 @@ export type McpServerSummary = {
   url?: string
   env?: Record<string, string>
   issue?: string
+  issueCode?: McpServerIssueCode
 }
 
 export type McpConfigInspection = {

@@ -3,18 +3,20 @@ import {
   filesystemPathHrefToFileUri,
   filesystemPathToFileUri,
   fileUriToFilesystemPath
-} from '../../../../../shared/file-links/file-uri-path'
+} from '../../../../../../shared/file-links/file-uri-path'
 import {
   encodeLocalPathHashes,
+  fileRangeEnd,
   LINE_SUFFIX_SOURCE,
   parseLineColumn,
   parseLineHashFragment,
-  toSameFolderFileLinkHref
-} from '../../../../../shared/file-links/file-link-location'
+  toSameFolderFileLinkHref,
+  type FileRangeEnd
+} from '../../../../../../shared/file-links/file-link-location'
 import {
   isWindowsAbsolutePathLike,
   relativePathInsideRoot
-} from '../../../../../shared/file-access/cross-platform-path'
+} from '../../../../../../shared/file-access/cross-platform-path'
 
 const LINE_SUFFIX_REGEX = new RegExp(`${LINE_SUFFIX_SOURCE}$`)
 
@@ -29,7 +31,7 @@ export type MarkdownLinkTarget =
       relativePath: string
       line?: number
       column?: number
-      anchor?: string
+      rangeEnd?: FileRangeEnd
     }
   | {
       kind: 'file'
@@ -38,7 +40,7 @@ export type MarkdownLinkTarget =
       relativePath?: string
       line?: number
       column?: number
-      anchor?: string
+      rangeEnd?: FileRangeEnd
     }
 
 const MARKDOWN_EXTENSIONS = new Set(['.md', '.mdx', '.markdown'])
@@ -158,11 +160,22 @@ export function resolveMarkdownLinkTarget(
     return null
   }
   // Why: a #L fragment wins, but one without a valid line (#L0) must not hide a :line:col suffix.
-  const location = hashParsed?.line != null ? hashParsed : parseLineColumn(suffix?.[1], suffix?.[2])
+  const suffixLocation = parseLineColumn(suffix?.[1], suffix?.[2])
+  const location =
+    hashParsed?.line != null
+      ? hashParsed
+      : {
+          ...suffixLocation,
+          rangeEnd: fileRangeEnd(
+            suffixLocation,
+            Number(suffix?.[3]),
+            suffix?.[4] === undefined ? undefined : Number(suffix[4])
+          )
+        }
   const line = location.line ?? undefined
   const column = location.column ?? undefined
-  // Why: a heading fragment such as #install; a #L line fragment is already in line/column.
-  const anchor = hashParsed || resolved.hash.length < 2 ? undefined : resolved.hash.slice(1)
+  const rangeEnd = location.rangeEnd
+  const range = rangeEnd ? { rangeEnd } : {}
 
   if (
     worktreeRoot !== null &&
@@ -176,7 +189,7 @@ export function resolveMarkdownLinkTarget(
       relativePath,
       line,
       column,
-      anchor
+      ...range
     }
   }
 
@@ -196,7 +209,7 @@ export function resolveMarkdownLinkTarget(
     relativePath,
     line,
     column,
-    anchor
+    ...range
   }
 }
 

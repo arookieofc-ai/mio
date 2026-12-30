@@ -1,6 +1,8 @@
 import { isWindowsAbsolutePathLike } from '../file-access/cross-platform-path'
 import { escapeLiteralPercent } from '../terminal/output/osc7-path-text'
 
+export { escapeLiteralPercent }
+
 export const WINDOWS_DRIVE_PATH_PREFIX = /^\/[A-Za-z]:\//
 
 /** URL-style /C:/… names drive C: on any Windows host, including UNC and Git Bash /c/ cwds; `:` cannot be in a Windows file name. */

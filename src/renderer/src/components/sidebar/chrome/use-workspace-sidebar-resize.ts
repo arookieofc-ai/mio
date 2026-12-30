@@ -18,8 +18,7 @@ export function useWorkspaceSidebarResize(
     maxWidth: MAX_WIDTH,
     deltaSign: 1,
     setWidth: setSidebarWidth,
-    measureStartSize: (shell) => Math.round(shell.getBoundingClientRect().width),
-    resolveFinalWidth: (draft, start) => (draft < start ? Math.min(draft, sidebarWidth) : draft)
+    measureStartSize: (shell) => Math.round(shell.getBoundingClientRect().width)
   })
   const { containerRef } = resize
   useLayoutEffect(
