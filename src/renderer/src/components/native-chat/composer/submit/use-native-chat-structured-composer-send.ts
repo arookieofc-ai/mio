@@ -15,7 +15,8 @@ import {
   promptSkillRefs
 } from '../editor/native-chat-prompt-document'
 import type { StructuredAgentSessionAttachmentPreparation } from '../../session/structured/delivery/structured-agent-session-send-slot'
-import { useCallback } from 'react'
+import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
+import type { ImeDeferredSubmission } from '../editor/use-deferred-ime-clear'
 import { useNativeChatViewGuard } from '../../pane/ownership/native-chat-view-memory'
 import { completeNativeChatStructuredUserAction } from './native-chat-structured-user-action'
 import {
@@ -55,6 +56,7 @@ export type UseNativeChatStructuredComposerSendArgs = {
   imageAttachments: readonly NativeChatComposerImageAttachment[]
   structuredTransport?: NativeChatStructuredComposerTransport
   isComposing: () => boolean
+  composingSubmissionRef?: RefObject<ImeDeferredSubmission | null>
   clearSkillOrigin: () => void
   setDraft: (value: string) => void
   setCaret: (caret: number) => void
@@ -74,10 +76,15 @@ export function useNativeChatStructuredComposerSend({
   imageAttachments,
   structuredTransport,
   isComposing,
+  composingSubmissionRef,
   clearSkillOrigin,
   setDraft,
   setCaret
 }: UseNativeChatStructuredComposerSendArgs): NativeChatStructuredComposerSend {
+  const shownScopeRef = useRef(draftScopeKey)
+  useLayoutEffect(() => {
+    shownScopeRef.current = draftScopeKey
+  }, [draftScopeKey])
   const [, setSubmitting, readSubmitting] = useNativeChatViewGuard(
     `structured-composer-send:${draftScopeKey}`,
     false
@@ -205,7 +212,10 @@ export function useNativeChatStructuredComposerSend({
         }
         updateNativeChatComposerDraft(draftScopeKey, { images: left.images }, 'immediate')
         // A live composition owns the field, which keeps only what it composed once cleared.
-        const composing = isComposing()
+        const composing = shownScopeRef.current === draftScopeKey && isComposing()
+        if (composing && composingSubmissionRef) {
+          composingSubmissionRef.current = { scopeKey: draftScopeKey, text: submitted.text }
+        }
         setDraft(composing ? '' : left.text)
         setCaret(composing ? 0 : left.text.length)
         clearSkillOrigin()
@@ -287,6 +297,7 @@ export function useNativeChatStructuredComposerSend({
       draftScopeKey,
       imageAttachments,
       isComposing,
+      composingSubmissionRef,
       readSubmitting,
       setCaret,
       setDraft,

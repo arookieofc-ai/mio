@@ -13,7 +13,6 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import { findHostProgram, resolveAcpLaunchCommand } from '../../../../acp/launch/acp-launch-command'
 import type { ManagedRuntimeProgram } from '../../../../../shared/agent-launch/installation/managed-runtime-install'
 import { ManagedRuntimeInstallation } from '../../../../node-runtime/managed-runtime-installation'
-import { onManagedServerUse } from '../../../../node-runtime/managed-runtime-release'
 import '../../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { isAgentSessionPreSpawnError } from '../../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import { getProfileUserDataPath } from '../../../../mio-profiles/profile-storage-paths'
@@ -30,10 +29,10 @@ import {
   isManagedAgentCli,
   MANAGED_AGENT_CLI_IDS,
   managedAgentCli,
-  onManagedAgentUse,
   rememberManagedAgentRelease,
   type ManagedAgentCliId
 } from '../../../../managed-agent-cli/managed-agent-cli-registry'
+import { startManagedRuntimeAutoUpdates as startAutoUpdates } from './managed-runtime-auto-updates'
 import { createRevisionClock, type RevisionClock } from '../../../events/revisioned-state'
 import { streamManagedRuntimeInstall } from './managed-runtime-install-stream'
 import { noteManagedReleasesRead, provideManagedAgentDetection } from './managed-copy-detection'
@@ -237,20 +236,6 @@ async function removeRetiredAgyCopies(dataDirectory: string): Promise<void> {
   }
 }
 
-const AUTO_UPDATE_FIRST_CHECK_MS = 2 * 60_000
-const AUTO_UPDATE_USE_THROTTLE_MS = 10 * 60_000
-let autoUpdatesStarted = false
-const lastUseCheck = new Map<string, number>()
-
-/** Use is the signal a copy matters; the installation's own backoff decides whether it downloads. */
-function checkForUpdateOnUse(key: string): void {
-  const now = Date.now()
-  if (now - (lastUseCheck.get(key) ?? 0) >= AUTO_UPDATE_USE_THROTTLE_MS) {
-    lastUseCheck.set(key, now)
-    checkForUpdate(key)
-  }
-}
-
 function checkForUpdate(key: string): void {
   installations
     .get(key)
@@ -260,23 +245,9 @@ function checkForUpdate(key: string): void {
     })
 }
 
-/** Keep Mio's own copies current without a client ever prompting: once after launch, then as they're used.
- *  Installs only add a release folder, so chats on the older one keep running it. */
+/** Keep Mio's own copies current without a client ever prompting: once after launch, then as they're used. */
 export function startManagedRuntimeAutoUpdates(): void {
-  if (autoUpdatesStarted) {
-    return
-  }
-  autoUpdatesStarted = true
-  // Wait out startup so the first check never competes with launching the app.
-  setTimeout(() => {
-    for (const key of installations.keys()) {
-      checkForUpdate(key)
-    }
-    // A server's download is large, so a chat started during startup never begins it early.
-    onManagedServerUse((agent) => checkForUpdateOnUse(`server:${agent}`))
-  }, AUTO_UPDATE_FIRST_CHECK_MS).unref()
-  // The release lookup itself is cached for an hour.
-  onManagedAgentUse((agent) => checkForUpdateOnUse(`cli:${agent}`))
+  startAutoUpdates(() => installations.keys(), checkForUpdate)
 }
 
 export const MANAGED_RUNTIME_INSTALL_METHODS = [

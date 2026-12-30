@@ -3,91 +3,68 @@ import type {
   CrashReportBreadcrumbInput,
   CrashReportDetailValue
 } from './crash-reporting'
+import {
+  QUOTED_FORWARD_SLASH_WSL_PATH_SOURCE,
+  redactStackFramePaths,
+  UNQUOTED_FORWARD_SLASH_WSL_PATH_SOURCE
+} from '../observability/server-path-redaction'
 import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
+import { redactPrivateKeyBlocks, redactSecretLike } from './secret-like-redaction'
+export { containsSecretLike, redactSecretLike } from './secret-like-redaction'
 
 const MAX_STRING_DETAIL_LENGTH = 240
 const MAX_STACK_DETAIL_LENGTH = 4_000
 const MAX_BREADCRUMB_NAME_LENGTH = 80
 const MAX_BREADCRUMBS = 30
 
-const SECRET_PATTERNS = [
-  /\bgh[pousr]_[A-Za-z0-9_]{20,}\b/g,
-  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
-  /\bglpat-[A-Za-z0-9_-]{20,}\b/g,
-  /\bsk-[A-Za-z0-9_-]{20,}\b/g,
-  /\bxox[baprse]-[A-Za-z0-9-]{10,}/g,
-  /\bAKIA[0-9A-Z]{16}\b/g,
-  /\bBearer\s+[A-Za-z0-9._~+/-]{20,}/gi,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g
-]
-const CREDENTIAL_URL_PATTERN = /\b[A-Za-z0-9._%+-]+:[A-Za-z0-9._%+-]+@(?=[^/\s]+)/g
-// An env-style prefix such as NOTION_ in NOTION_TOKEN, where \b alone never matches the key word.
-const SECRET_KEY = String.raw`(?:[A-Za-z0-9_]+_)?(?:token|access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|secret|password|account[_-]?key|access[_-]?key|private[_-]?key)`
-const SECRET_KEY_END = String.raw`(?:\\?["'])?\s*[:=]`
-// An escaped quote never carries a value past the next assignment, which keeps its own redaction.
-const NEXT_SECRET = String.raw`[\s,;&{]{0,8}\\?["']?\b${SECRET_KEY}${SECRET_KEY_END}`
-const BEFORE_NEXT_SECRET = String.raw`(?!${NEXT_SECRET})`
-const BEFORE_NEXT_QUOTED_SECRET = String.raw`(?!${NEXT_SECRET}[ \t]*")`
-// Unclosed quotes cut at EOL/EOF still redact through line end without eating the newline.
-const QUOTED_VALUE_END = String.raw`(?=\r|\n|$)`
-const SECRET_ASSIGNMENT_PATTERN = new RegExp(
-  String.raw`\b(${SECRET_KEY})${SECRET_KEY_END}\s*(?:\\"(?:${BEFORE_NEXT_SECRET}(?:\\[^"\r\n]|[^"\\\r\n]))*(?:\\"|\\?${QUOTED_VALUE_END}|(?=${NEXT_SECRET}))|"(?:${BEFORE_NEXT_QUOTED_SECRET}(?:\\.|[^"\\\r\n]))*"|"(?:${BEFORE_NEXT_SECRET}(?:\\.|[^"\\\r\n]))*(?:\\?${QUOTED_VALUE_END}|(?=${NEXT_SECRET}))|'[^'\r\n]*(?:'|${QUOTED_VALUE_END})|(?:Bearer[ \t]+)?[^&\s,;]+)`,
-  'gi'
-)
-
-const QUOTED_FILE_URL = /(["'`])file:\/\/(?:(?!\1)[^<>\n\r])+\1/gi
-const FILE_URL = /\bfile:\/\/[^\s"'`<>)]+/gi
-
-export function redactCrashReportFileUrls(value: string): string {
-  return value.replace(QUOTED_FILE_URL, '[redacted-path]').replace(FILE_URL, '[redacted-path]')
-}
-
-// Quoted paths retain spaces; unquoted paths stop at whitespace to preserve prose.
+// Quoted paths retain spaces; unquoted paths outside stack frames stop at whitespace to preserve prose.
 const PATH_PATTERNS = [
+  // Redact file:// URLs before generic path rules; quoted first so spaces stay intact.
+  /(["'`])file:\/\/(?:(?!\1)[^<>\n\r])+\1/gi,
+  /\bfile:\/\/[^\s"'`<>)]+/gi,
+  new RegExp(QUOTED_FORWARD_SLASH_WSL_PATH_SOURCE, 'gi'),
+  new RegExp(UNQUOTED_FORWARD_SLASH_WSL_PATH_SOURCE, 'gi'),
   /(["'`])\/[A-Za-z0-9._-]+\/(?:(?!\1)[^<>\n\r])+\1/g,
   /(["'`])[A-Za-z]:\\(?:(?!\1)[^<>\n\r])+\1/gi,
   /(["'`])\\\\[^\\\s"'`<>\n\r)]+\\(?:(?!\1)[^<>\n\r])+\1/gi,
-  /(?<![A-Za-z0-9./])\/[A-Za-z0-9._-]+\/(?:\\ |[^\s"'`<>)]*)/g,
+  // A path cut at an escaped space keeps that backslash, which marks its rest for the later rules.
+  /(?<![A-Za-z0-9./])\/[A-Za-z0-9._-]+\/(?:\\ |[^\s"'`<>)]*(?<!\\(?= )))/g,
   /(?<![A-Za-z0-9])[A-Za-z]:\\(?:\\ |[^\s"'`<>\n\r)]*)/gi,
   /\\\\[^\\\s"'`<>\n\r)]+\\(?:\\ |[^\s"'`<>\n\r)]*)/gi,
   /%(?:USERPROFILE|APPDATA|LOCALAPPDATA|HOMEDRIVE|HOMEPATH)%[^\s"'`<>)]*/gi
 ]
 
-/** Whether text holds a token, key or credentialed URL these patterns would redact. */
-export function containsSecretLike(value: string): boolean {
-  return [...SECRET_PATTERNS, CREDENTIAL_URL_PATTERN].some((pattern) =>
-    new RegExp(pattern.source, pattern.flags.replace('g', '')).test(value)
-  )
+export function redactCrashReportFileUrls(value: string): string {
+  return value
+    .replace(/(["'`])file:\/\/(?:(?!\1)[^<>\n\r])+\1/gi, '[redacted-path]')
+    .replace(/\bfile:\/\/[^\s"'`<>)]+/gi, '[redacted-path]')
 }
 
+// `C:/` and `~` paths, also when a rule above already took the part after `C:` or `~`.
+// A dot folder such as `~/.codex` names no user, and failure messages point to it.
+const HOME_OR_DRIVE = String.raw`(?:(?<![A-Za-z0-9._/+~-])~(?:[\\/](?!\.)|\[redacted-path)|(?<![A-Za-z0-9])[A-Z]:(?:\/|\[redacted-path))`
+// Run last: a path that took a secret's key first would leave its value in plain text.
+const LATE_PATH_PATTERNS = [
+  new RegExp(String.raw`(["'\x60])${HOME_OR_DRIVE}(?:(?!\1)[^<>\n\r])+\1`, 'gi'),
+  new RegExp(String.raw`${HOME_OR_DRIVE}(?:\\ |[^\s"'\x60<>)])+`, 'gi'),
+  /\[redacted-path\](?:\\ [^\s"'`<>)]*)+/g
+]
+
+/** Whether text holds a token, key or credentialed URL these patterns would redact. */
 /** `value` with tokens, keys, credentialed URLs and `password=`-style assignments redacted, and
  *  nothing else touched. */
-export function redactSecretLike(value: string): string {
-  let redacted = value.replace(CREDENTIAL_URL_PATTERN, '[redacted-credential]@')
-  redacted = redacted.replace(
-    SECRET_ASSIGNMENT_PATTERN,
-    (_match, key: string) => `${key}=[redacted]`
-  )
-  for (const pattern of SECRET_PATTERNS) {
-    redacted = redacted.replace(pattern, '[redacted-secret]')
-  }
-  return redacted
-}
-
 export function sanitizeCrashReportString(
   value: string,
   maxLength = MAX_STRING_DETAIL_LENGTH
 ): string {
-  let sanitized = redactCrashReportFileUrls(value)
+  let sanitized = redactPrivateKeyBlocks(value)
+  sanitized = redactStackFramePaths(sanitized, '[redacted-path]')
   for (const pattern of PATH_PATTERNS) {
     sanitized = sanitized.replace(pattern, '[redacted-path]')
   }
-  sanitized = sanitized.replace(CREDENTIAL_URL_PATTERN, '[redacted-credential]@')
-  sanitized = sanitized.replace(SECRET_ASSIGNMENT_PATTERN, (_match, key: string) => {
-    return `${key}=[redacted]`
-  })
-  for (const pattern of SECRET_PATTERNS) {
-    sanitized = sanitized.replace(pattern, '[redacted-secret]')
+  sanitized = redactSecretLike(sanitized)
+  for (const pattern of LATE_PATH_PATTERNS) {
+    sanitized = sanitized.replace(pattern, '[redacted-path]')
   }
   return sanitized.length > maxLength
     ? `${sliceAtCodeUnitLimit(sanitized, maxLength)}...`

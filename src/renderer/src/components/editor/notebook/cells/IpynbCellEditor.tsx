@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Components } from 'react-markdown'
 import type { editor } from 'monaco-editor'
 import { monaco } from '@/lib/editor/monaco/monaco-setup'
@@ -63,9 +63,16 @@ type IpynbCellSourceProps = {
 type CellPress = { x: number; y: number; previewScrollsX: boolean; replayMousePress: boolean }
 
 export function IpynbCellSource(props: IpynbCellSourceProps): React.JSX.Element {
-  const { cell, source, active, onActivate } = props
+  const { cell, source, active, onActivate, onDeactivate } = props
   const [press, setPress] = useState<CellPress | null>(null)
   const pressedByTouchRef = useRef(false)
+  const leftByEscapeRef = useRef(false)
+  const takeFocusAfterEscape = useCallback((preview: HTMLDivElement | null): void => {
+    if (preview && leftByEscapeRef.current) {
+      leftByEscapeRef.current = false
+      preview.focus({ preventScroll: true })
+    }
+  }, [])
   const activate = (nextPress: CellPress | null): void => {
     setPress(nextPress)
     onActivate()
@@ -80,6 +87,7 @@ export function IpynbCellSource(props: IpynbCellSourceProps): React.JSX.Element 
   if (!active && cell.kind === 'markdown') {
     return (
       <div
+        ref={takeFocusAfterEscape}
         role="button"
         tabIndex={0}
         className="min-h-8 cursor-text rounded-md px-3 py-1 outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -96,9 +104,17 @@ export function IpynbCellSource(props: IpynbCellSourceProps): React.JSX.Element 
   return (
     <div className="ipynb-code-surface code-editor-colors overflow-hidden rounded-md border border-border bg-muted/60 focus-within:border-ring">
       {active ? (
-        <IpynbSourceEditor {...props} press={press} />
+        <IpynbSourceEditor
+          {...props}
+          press={press}
+          onEscape={() => {
+            leftByEscapeRef.current = true
+            onDeactivate()
+          }}
+        />
       ) : (
         <div
+          ref={takeFocusAfterEscape}
           role="button"
           tabIndex={0}
           className="cursor-text outline-none"
@@ -187,8 +203,9 @@ function IpynbSourceEditor({
   source,
   press,
   onDeactivate,
+  onEscape,
   onChange
-}: IpynbCellSourceProps & { press: CellPress | null }): React.JSX.Element {
+}: IpynbCellSourceProps & { press: CellPress | null; onEscape: () => void }): React.JSX.Element {
   const monacoTheme = useMonacoTheme()
   const typography = useEditorTypography()
   // Monaco gets the CSS stack so cells match their DOM previews.
@@ -202,15 +219,15 @@ function IpynbSourceEditor({
   )
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null)
-  const callbacksRef = useRef({ onChange, onDeactivate })
+  const callbacksRef = useRef({ onChange, onDeactivate, onEscape })
   const syncingSourceRef = useRef(false)
   const fitHeightRef = useRef<(() => void) | null>(null)
   // The mount-once fit closure must cap height with the live line height, which typography can change.
   const lineHeightRef = useRef(typographyOptions.lineHeight)
 
   useLayoutEffect(() => {
-    callbacksRef.current = { onChange, onDeactivate }
-  }, [onChange, onDeactivate])
+    callbacksRef.current = { onChange, onDeactivate, onEscape }
+  }, [onChange, onDeactivate, onEscape])
 
   useLayoutEffect(() => {
     monaco.editor.setTheme(monacoTheme)
@@ -330,8 +347,8 @@ function IpynbSourceEditor({
     // Escape closes an open widget first; only a bare Escape leaves the cell.
     editorInstance.addCommand(
       monaco.KeyCode.Escape,
-      () => callbacksRef.current.onDeactivate(),
-      '!suggestWidgetVisible && !findWidgetVisible && !parameterHintsVisible'
+      () => callbacksRef.current.onEscape(),
+      `editorId == '${editorInstance.getId()}' && !suggestWidgetVisible && !findWidgetVisible && !parameterHintsVisible`
     )
     const cleanupFindShortcut = installMonacoEditorFindShortcut(editorInstance)
     return () => {

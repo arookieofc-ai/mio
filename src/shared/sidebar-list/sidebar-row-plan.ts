@@ -150,6 +150,31 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
         projectGroupPaths
       })
   })
+  const mixedWorktreeHostContextLabels = getMixedWorktreeHostContextLabels(
+    worktrees,
+    renderableFolderWorkspaces,
+    repoOf,
+    hostLabelById,
+    defaultHostId
+  )
+  // Project ambiguity is independent of section/host filters; repoMap decides it, candidate maps gate notice eligibility.
+  let noticeHostContextLabelByRepoId: ReturnType<typeof getNoticeHostContextLabels>
+  if (importedWorktreesByRepo.size > 0 || newExternalWorktreesInboxByRepo.size > 0) {
+    const noticeRepoIds = new Set<string>()
+    for (const repoId of importedWorktreesByRepo.keys()) {
+      noticeRepoIds.add(repoId)
+    }
+    for (const repoId of newExternalWorktreesInboxByRepo.keys()) {
+      noticeRepoIds.add(repoId)
+    }
+    noticeHostContextLabelByRepoId = getNoticeHostContextLabels(
+      noticeRepoIds,
+      repoMap.keys(),
+      repoMap,
+      projectIndex,
+      hostLabelById
+    )
+  }
   const render = (collapsedGroups: Set<string>, occurrencePlan = initialOccurrences): Row[] => {
     const pinnedSectionWorktrees =
       occurrencePlan.sections.find((section) => section.key === PINNED_GROUP_KEY)?.group.items ?? []
@@ -166,31 +191,6 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
       }
     }
     // Include pinned-only rows when testing mixed hosts or pinned remotes lose host labels.
-    const mixedWorktreeHostContextLabels = getMixedWorktreeHostContextLabels(
-      worktrees,
-      renderableFolderWorkspaces,
-      repoOf,
-      hostLabelById,
-      defaultHostId
-    )
-    // Project ambiguity is independent of section/host filters; repoMap decides it, candidate maps gate notice eligibility.
-    let noticeHostContextLabelByRepoId: ReturnType<typeof getNoticeHostContextLabels>
-    if (importedWorktreesByRepo.size > 0 || newExternalWorktreesInboxByRepo.size > 0) {
-      const noticeRepoIds = new Set<string>()
-      for (const repoId of importedWorktreesByRepo.keys()) {
-        noticeRepoIds.add(repoId)
-      }
-      for (const repoId of newExternalWorktreesInboxByRepo.keys()) {
-        noticeRepoIds.add(repoId)
-      }
-      noticeHostContextLabelByRepoId = getNoticeHostContextLabels(
-        noticeRepoIds,
-        repoMap.keys(),
-        repoMap,
-        projectIndex,
-        hostLabelById
-      )
-    }
     emitPinnedGroup(
       pinnedSectionWorktrees,
       repoOf,

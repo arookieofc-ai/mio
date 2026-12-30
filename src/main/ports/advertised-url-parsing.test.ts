@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest'
-import { classifyHost, extractUrlCandidates, stripTerminalControls } from './advertised-url-parsing'
+import {
+  classifyHost,
+  extractUrlCandidates,
+  PtyBuffer,
+  stripTerminalControls
+} from './advertised-url-parsing'
 
 it('keeps the closing bracket of IPv6 hosts while trimming trailing punctuation', () => {
   expect(
@@ -37,4 +42,19 @@ it('matches IPv6 ULA (fc00::/7) by 16-bit first hextet instead of string prefix'
   for (const host of ['[fc::1]', '[fd1::1]', '[fec0::1]']) {
     expect(classifyHost(host)).toBe('public-ip')
   }
+})
+
+it('keeps a split origin when a large PTY chunk finishes its line', () => {
+  const buffer = new PtyBuffer()
+  expect(buffer.ingest('Local: https://localhost:')).toBe('')
+  expect(buffer.ingest(`3000\n${'x'.repeat(4096)}`)).toContain('https://localhost:3000')
+})
+
+it('does not treat a URL inside a terminal title as advertised output', () => {
+  const buffer = new PtyBuffer()
+  expect(buffer.ingest(`${'x'.repeat(4090)}\x1b]0;`)).toBe('')
+  expect(extractUrlCandidates(buffer.ingest('\nhttps://localhost:3000\x07\n'))).toEqual([])
+  expect(buffer.ingest('\x1b]0;title\n\x07https://localhost:3000\n')).toContain(
+    'https://localhost:3000'
+  )
 })

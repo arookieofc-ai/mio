@@ -34,6 +34,10 @@ const TASK_SCOPE_QUALIFIERS = new Map<string, 'issue' | 'pr'>([
 const isTaskScopeToken = ({ value, raw }: SearchQueryToken): boolean =>
   !/^["']/.test(raw) && TASK_SCOPE_QUALIFIERS.has(value.toLowerCase())
 
+// GitHub reads these filters verbatim, but only pull requests can match them.
+const PR_REVIEW_FILTER =
+  /^(?:review:(?:none|required|approved|changes_requested)|(?:review-involves|user-review-requested|team-review-requested(?:-user)?):\S+)$/
+
 export function hasExplicitTaskScope(rawQuery: string): boolean {
   return tokenizeTaskSearchQuery(rawQuery).some(isTaskScopeToken)
 }
@@ -60,6 +64,7 @@ export function parseTaskQuery(rawQuery: string): ParsedTaskQuery {
   const freeTextTokens: string[] = []
   let sawIssueScope = false
   let sawPRScope = false
+  let sawReviewFilter = false
   for (const { value: token, raw, grouped } of tokenizeTaskSearchQuery(rawQuery.trim())) {
     if (grouped || raw.startsWith('"') || raw.startsWith("'")) {
       freeTextTokens.push(raw)
@@ -134,6 +139,7 @@ export function parseTaskQuery(rawQuery: string): ParsedTaskQuery {
       continue
     }
 
+    sawReviewFilter ||= PR_REVIEW_FILTER.test(normalized)
     // Preserve unknown qualifiers/exact-phrase quoting for GitHub search semantics.
     freeTextTokens.push(raw)
   }
@@ -144,7 +150,12 @@ export function parseTaskQuery(rawQuery: string): ParsedTaskQuery {
   } else if (
     query.state === 'merged' ||
     query.reviewRequested !== null ||
-    query.reviewedBy !== null
+    query.reviewedBy !== null ||
+    // An explicit issue scope, or an alternative or negation that can match issues, still owns the search.
+    (sawReviewFilter &&
+      !sawIssueScope &&
+      !freeTextTokens.includes('OR') &&
+      !freeTextTokens.includes('NOT'))
   ) {
     query.scope = 'pr'
   }

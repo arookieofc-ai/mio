@@ -54,20 +54,30 @@ function AnsiText({ text }: { text: string }): React.JSX.Element {
     typeof color === 'number' ? palette[color] : color
   return (
     <>
-      {parseAnsiSegments(text).map((segment, index) => (
-        <span
-          key={index}
-          style={{
-            color: resolve(segment.fg),
-            backgroundColor: resolve(segment.bg),
-            fontWeight: segment.bold ? 600 : undefined,
-            fontStyle: segment.italic ? 'italic' : undefined,
-            textDecoration: segment.underline ? 'underline' : undefined
-          }}
-        >
-          {segment.text}
-        </span>
-      ))}
+      {parseAnsiSegments(text).map((segment, index) => {
+        let color = resolve(segment.fg)
+        const backgroundColor =
+          typeof segment.bg === 'number' ? ANSI_PALETTES.dark[segment.bg] : segment.bg
+        if (typeof segment.bg === 'number') {
+          if (color == null) {
+            color = ANSI_PALETTES.dark[segment.bg % 8 === 0 ? 15 : 0]
+          }
+        }
+        return (
+          <span
+            key={index}
+            style={{
+              color,
+              backgroundColor,
+              fontWeight: segment.bold ? 600 : undefined,
+              fontStyle: segment.italic ? 'italic' : undefined,
+              textDecoration: segment.underline ? 'underline' : undefined
+            }}
+          >
+            {segment.text}
+          </span>
+        )
+      })}
     </>
   )
 }

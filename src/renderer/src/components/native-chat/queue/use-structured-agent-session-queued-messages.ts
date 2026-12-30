@@ -9,7 +9,6 @@ import { useLatestRefEffect } from '@/hooks/useLatestRef'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import type { AgentJournalSubmission } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
-import { mapSettledWithConcurrency } from '../../../../../shared/concurrency/map-with-concurrency'
 import type {
   AgentSessionQueuedMessage,
   AgentSessionQueuedMessageDeleteResult,
@@ -49,7 +48,8 @@ import type {
   CaptureStructuredAgentSessionPresentation,
   StructuredAgentSessionMutate
 } from '../session/structured/writes/use-structured-agent-session-mutate'
-
+import { useNativeChatQueuedComposerControls } from './use-native-chat-queued-composer-controls'
+import { useClearQueuedMessages } from './clear-queued-messages'
 export type StructuredAgentSessionQueuedMessagesController = {
   cards: QueuedMessageCard[]
   reorder?: QueuedMessageReorder
@@ -77,6 +77,8 @@ export type StructuredAgentSessionQueuedMessagesController = {
   edit: (messageId: string) => Promise<void>
   /** Cmd/Ctrl+Shift+Enter: steer the head card; absent while there is no head card to steer. */
   steerHead: (() => boolean) | undefined
+  /** Up in an empty composer edits the newest editable queued card. */
+  editNewestQueued?: (() => boolean) | undefined
   isWorking: boolean
   steerInterrupts?: boolean
   mailSteerInterrupts?: boolean
@@ -95,8 +97,6 @@ export type StructuredAgentSessionQueuedMessagesController = {
 export type QueuedMessagesPendingAction = 'send' | 'delete' | 'resume' | 'clear' | 'sendAll'
 
 const NO_SENDS: readonly StructuredAgentSessionPendingSend[] = []
-const CLEAR_DELETE_CONCURRENCY = 8
-
 function alreadySentNotice(): void {
   toast.error(
     translate('components.native-chat.queuedMessages.alreadySent', 'This message was already sent.')
@@ -135,7 +135,6 @@ export function useStructuredAgentSessionQueuedMessages(args: {
   const queuedMessageIds = useQueuedMessageIds(queuedMessages)
   const queuePaused = queuePause !== null
   const sending = args.sending ?? NO_SENDS
-
   const allCards = useMemo(
     () => [
       ...projectQueuedMessageCards(queuedMessages, submissions, {
@@ -180,7 +179,6 @@ export function useStructuredAgentSessionQueuedMessages(args: {
   // Clear all takes every message the host holds, waiting agent mail included, as it did as cards.
   const heldRef = useRef(allCards)
   useLatestRefEffect(heldRef, allCards)
-
   const { inFlight, readInFlight, run, edit, runBatch } = useQueuedMessageActions(editing)
   const steer = useCallback(
     async (messageId: string): Promise<void> => {
@@ -211,7 +209,6 @@ export function useStructuredAgentSessionQueuedMessages(args: {
     },
     [capturePresentation, mutate, run]
   )
-
   // The host's whole queue, in the order a pending drag will leave it: its head is what the shortcut sends.
   const steerOrder = reordered.held
   const mailLeads = steerOrder[0] !== undefined && mail.waitingIds.has(steerOrder[0].messageId)
@@ -225,9 +222,16 @@ export function useStructuredAgentSessionQueuedMessages(args: {
     void steer(head.messageId)
     return true
   }, [editingMessageId, head, readInFlight, steer])
-  const headSteers =
-    head !== null && editingMessageId !== head.messageId && !inFlight.has(head.messageId)
-
+  const composerControls = useNativeChatQueuedComposerControls({
+    head,
+    editingMessageId,
+    inFlight,
+    steerHead,
+    editing,
+    cards: reordered.cards,
+    readBusy: readInFlight,
+    edit
+  })
   const resume = useCallback(
     (): Promise<boolean> =>
       run([QUEUE_KEY], 'resume', async () => {
@@ -245,7 +249,6 @@ export function useStructuredAgentSessionQueuedMessages(args: {
     (messageId: string): QueuedMessagesPendingAction | null => inFlight.get(messageId) ?? null,
     [inFlight]
   )
-
   const clearCapable = !allCards.some(
     (card) => card.hold === 'sending' || inFlight.has(card.messageId)
   )
@@ -258,52 +261,14 @@ export function useStructuredAgentSessionQueuedMessages(args: {
     stableMessages: queuedMessages,
     run: runBatch
   })
-  const clear = useCallback(async (): Promise<boolean> => {
-    const messageIds = heldRef.current
-      .filter((card) => card.hold !== 'sending')
-      .map((card) => card.messageId)
-    if (!clearCapable || messageIds.length === 0) {
-      return false
-    }
-    const isCurrent = capturePresentation()
-    // Refused while any of these cards is in flight; each shows busy until the whole Clear settles.
-    return run([QUEUE_KEY, ...messageIds], 'clear', async () => {
-      const action = admit()
-      if (!action) {
-        return false
-      }
-      const results = await mapSettledWithConcurrency(
-        messageIds,
-        CLEAR_DELETE_CONCURRENCY,
-        (messageId) =>
-          action.write<AgentSessionQueuedMessageDeleteResult>(
-            'agentSession.queuedMessageDelete',
-            'agentSession.queuedMessageDelete',
-            { messageId }
-          )
-      )
-      const dispatched = results.some(
-        (result) =>
-          result.status === 'fulfilled' &&
-          result.value.kind === 'done' &&
-          !result.value.value.deleted &&
-          result.value.value.disposition === 'dispatched'
-      )
-      const failure = results.find(
-        (result) => result.status === 'fulfilled' && result.value.kind === 'not-done'
-      )
-      if (isCurrent() && failure?.status === 'fulfilled' && failure.value.kind === 'not-done') {
-        toast.error(failure.value.notice)
-      }
-      if (isCurrent() && dispatched) {
-        alreadySentNotice()
-      }
-      return (
-        !dispatched &&
-        results.every((result) => result.status === 'fulfilled' && result.value.kind === 'done')
-      )
-    })
-  }, [admit, capturePresentation, clearCapable, run])
+  const clear = useClearQueuedMessages({
+    held: heldRef,
+    clearCapable,
+    capturePresentation,
+    admit,
+    run,
+    alreadySentNotice
+  })
 
   return {
     cards: reordered.cards,
@@ -321,7 +286,7 @@ export function useStructuredAgentSessionQueuedMessages(args: {
     edit,
     editCapable: editing.capable,
     editor: editing.editor,
-    steerHead: headSteers ? steerHead : undefined,
+    ...composerControls,
     isWorking,
     steerInterrupts,
     mailSteerInterrupts: steerInterrupts || args.chatAgent === 'hermes',

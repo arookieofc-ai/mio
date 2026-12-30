@@ -3,7 +3,7 @@
 import type { BotFailure } from './bot-failure-copy'
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
-import { containsSecretLike } from '../crash-reporting/crash-report-redaction'
+import { containsSecretLike } from '../crash-reporting/secret-like-redaction'
 import type { BotAgent } from '../bot-types'
 import { startOfLocalDay } from '../automations/scheduling/automation-cron-occurrence'
 

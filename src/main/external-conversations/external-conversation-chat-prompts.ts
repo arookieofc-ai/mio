@@ -20,6 +20,7 @@ import {
   currentChat
 } from './external-conversation-chat'
 import { refused, type Delivery } from './external-conversation-types'
+import { redactPostStrings } from '../../shared/connectors/connector-post-redaction'
 
 /** The first pending prompt as of the chat's last status publish. */
 function pendingItem(
@@ -88,7 +89,8 @@ export function pendingChatPrompt(
   chat: ConversationChat | null,
   link: ExternalConversationLink
 ): PendingPrompt | null {
-  const item = pendingItem(chat, link)
+  // Before any of its text is cut; an answer is read from the item itself.
+  const item = redactPostStrings(pendingItem(chat, link))
   if (!item) {
     return null
   }

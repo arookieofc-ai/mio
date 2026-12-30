@@ -1,5 +1,7 @@
 import type { FileRangeEnd } from '../../file-links/file-link-location'
 import { normalizeAbsolutePath } from '../../file-links/file-link-path-normalization'
+import { sliceCandidatePastRootSegments } from '../../file-access/cross-platform-path'
+import type { NormalizeAbsolutePathOptions } from '../../file-links/file-link-path-normalization'
 import { resolveExplicitFileLinkTarget } from '../../file-links/explicit-file-link-target'
 import { detectBareFilenameLinks } from './terminal-bare-file-link-detection'
 import { readDollarNameRanges } from './terminal-dollar-name-path'
@@ -12,6 +14,7 @@ import {
 import {
   hasPathSeparator,
   LOCAL_PATH_CHAR,
+  LOCAL_PATH_FOLDER_MARK,
   LOCAL_PATH_LOCATION,
   mergeTerminalFileLinkRanges,
   readParenthesizedTerminalPathRange,
@@ -55,7 +58,9 @@ export type ResolvedTerminalFileLink = Pick<
 
 // Match separator paths with optional :line:col; preserve route punctuation (app/(shop)/[id]), Japanese middle dots and tildes without swallowing prose.
 // Why: Go's module cache spells a capital as `!` + lowercase (`github.com/!burnt!sushi/toml`); a drive (`cjs.js!c:\a.css`) is never escaped.
-const LOCAL_PATH_BODY = String.raw`${LOCAL_PATH_CHAR}*(?:!(?![a-z]:[\\/])[a-z]${LOCAL_PATH_CHAR}*)*${LOCAL_PATH_LOCATION}`
+// Also keep ISO-8601 timestamp tails (including fractional seconds and offsets like `:30:00.123-05:00`) intact before any `:line:col` suffix.
+const LOCAL_PATH_TIMESTAMP_TAIL = String.raw`(?<=\d{4}-\d\d-\d\d[Tt_]\d\d):\d\d(?::\d\d(?:\.\d+)?)?[+-]\d\d:?\d\d`
+const LOCAL_PATH_BODY = String.raw`${LOCAL_PATH_CHAR}*(?:(?:!(?![a-z]:[\\/])[a-z]|${LOCAL_PATH_FOLDER_MARK}|${LOCAL_PATH_TIMESTAMP_TAIL})${LOCAL_PATH_CHAR}*)*${LOCAL_PATH_LOCATION}`
 // Why: only a Windows host reads URL-style `/E:/…` (rendered Markdown) as one drive path; POSIX keeps `/a:/b` as a `:` list.
 const WINDOWS_ROOTED_DRIVE_ROOT = String.raw`\/[A-Za-z]:\/`
 // Why: a UNC host or share may end in `$` (`\\wsl$`, `\\server\C$`); elsewhere `$` stays shell text (`$HOME`, `$Recycle.Bin`).
@@ -236,7 +241,7 @@ export function extractTerminalFileLinkReadings(
   const bare = detectBareFilenameLinks(markdown.remainingText, claimed)
   return {
     links: [...claimingLinks, ...bare.links].map(withLine).sort(byStart),
-    guesses: [...spacedPaths, ...bare.guesses].map(withLine),
+    guesses: [...markdown.guesses, ...spacedPaths, ...bare.guesses].map(withLine),
     repoRootGuesses: [...repoRootPaths, ...detectGitBraceRenameLinks(markdown.remainingText)].map(
       withLine
     )
@@ -267,9 +272,13 @@ function descendantPrefix(normalizedPath: string): string {
   return normalizedPath.endsWith('/') ? normalizedPath : `${normalizedPath}/`
 }
 
-export function isPathInsideWorktree(filePath: string, worktreePath: string): boolean {
-  const normalizedFile = normalizeAbsolutePath(filePath)
-  const normalizedWorktree = normalizeAbsolutePath(worktreePath)
+export function isPathInsideWorktree(
+  filePath: string,
+  worktreePath: string,
+  options?: NormalizeAbsolutePathOptions
+): boolean {
+  const normalizedFile = normalizeAbsolutePath(filePath, options)
+  const normalizedWorktree = normalizeAbsolutePath(worktreePath, options)
   if (
     !normalizedFile ||
     !normalizedWorktree ||
@@ -283,9 +292,13 @@ export function isPathInsideWorktree(filePath: string, worktreePath: string): bo
   return normalizedFile.comparisonKey.startsWith(descendantPrefix(normalizedWorktree.comparisonKey))
 }
 
-export function toWorktreeRelativePath(filePath: string, worktreePath: string): string | null {
-  const normalizedFile = normalizeAbsolutePath(filePath)
-  const normalizedWorktree = normalizeAbsolutePath(worktreePath)
+export function toWorktreeRelativePath(
+  filePath: string,
+  worktreePath: string,
+  options?: NormalizeAbsolutePathOptions
+): string | null {
+  const normalizedFile = normalizeAbsolutePath(filePath, options)
+  const normalizedWorktree = normalizeAbsolutePath(worktreePath, options)
   if (
     !normalizedFile ||
     !normalizedWorktree ||
@@ -301,5 +314,5 @@ export function toWorktreeRelativePath(filePath: string, worktreePath: string): 
   ) {
     return null
   }
-  return normalizedFile.normalized.slice(descendantPrefix(normalizedWorktree.normalized).length)
+  return sliceCandidatePastRootSegments(normalizedWorktree.comparisonKey, normalizedFile.normalized)
 }

@@ -55,7 +55,8 @@ function buildSshArgsWithControlPath(
     args.push('-o', 'GSSAPIAuthentication=yes')
     args.push('-o', 'PreferredAuthentications=gssapi-with-mic')
   }
-  args.push('-T')
+  // OpenSSH rejects Mio's command if ssh_config also supplies a RemoteCommand.
+  args.push('-T', '-o', 'RemoteCommand=none')
 
   // Reuse one SSH connection across execs to avoid a fresh handshake per command.
   const forceDisableControlMaster =

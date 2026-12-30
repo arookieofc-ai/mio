@@ -72,6 +72,7 @@ desktop.ini
 /.cache/tauri-jar-check-latest.json
 /.cache/check-changed.json
 /.cache/fixtures/
+/.cache/typecheck/
 
 *.log
 *.log.*

@@ -10,9 +10,10 @@ const MARKDOWN_ESCAPE = /\\([!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~])/g
 const NON_ESCAPE_BACKSLASH = /\\(?![!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~])/
 
 // Same relative roots chat reads as Windows paths (`windows-path-text.ts`): `\\.\\`, `..\\`, `~\\`, `%VAR%\\`, `$VAR\\`.
+const PARENTHESIZED_WINDOWS_FOLDER = /^\([^()<>/\\\s]+\)(?=[/\\])/
 const WINDOWS_RELATIVE_ROOT = /^(?:\.{1,2}|~|%\w+(?:\([Xx]86\))?%|\$(?:env:)?[A-Za-z_]\w*)\\/
 
-type MarkdownDestination = { start: number; end: number; closingIndex: number }
+type MarkdownDestination = { start: number; end: number; closingIndex: number; angle: boolean }
 
 function skipWhitespace(text: string, index: number, limit: number): number {
   while (index < limit && /\s/.test(text[index])) {
@@ -54,18 +55,38 @@ function readDestination(text: string, openingIndex: number): MarkdownDestinatio
     start += 1
   }
   let depth = 0
+  let fallbackEnd: number | undefined
   for (let cursor = start; cursor < limit; cursor += 1) {
     const char = text[cursor]
     if (char === '\\' && ESCAPABLE_PUNCTUATION.test(text[cursor + 1] ?? '')) {
+      if (
+        !angle &&
+        depth === 0 &&
+        text[cursor + 1] === '(' &&
+        isWindowsAbsolutePathLike(text.slice(start, start + 3))
+      ) {
+        const folder = PARENTHESIZED_WINDOWS_FOLDER.exec(text.slice(cursor + 1, limit))
+        if (folder) {
+          cursor += folder[0].length
+          fallbackEnd ??= cursor
+          continue
+        }
+      }
       cursor += 1
       continue
     }
     if (char === '\n' || char === '\r' || char === '<') {
-      return null
+      break
+    }
+    if (fallbackEnd !== undefined && text.startsWith('](', cursor)) {
+      break
     }
     if (angle ? char === '>' : depth === 0 && (char === ')' || /\s/.test(char))) {
       const closingIndex = findClosingIndex(text, angle ? cursor + 1 : cursor, limit)
-      return closingIndex !== null && cursor > start ? { start, end: cursor, closingIndex } : null
+      if (closingIndex !== null && cursor > start) {
+        return { start, end: cursor, closingIndex, angle }
+      }
+      break
     }
     if (!angle) {
       if (char === '(') {
@@ -76,7 +97,9 @@ function readDestination(text: string, openingIndex: number): MarkdownDestinatio
       }
     }
   }
-  return null
+  return fallbackEnd === undefined
+    ? null
+    : { start, end: fallbackEnd, closingIndex: fallbackEnd, angle }
 }
 
 // Why: Windows destinations use backslash as a separator, so `C:\me\.config` is not an escape.
@@ -99,7 +122,7 @@ function toMarkdownFileLink(
   const displayText = text.slice(destination.start, destination.end)
   const href = unescapeMarkdownDestination(displayText)
   if (/^file:/i.test(href)) {
-    const link = parseTerminalFileUriDestination(href)
+    const link = parseTerminalFileUriDestination(href, { allowUnencodedSpaces: destination.angle })
     return link
       ? { ...link, startIndex: destination.start, endIndex: destination.end, displayText }
       : null
@@ -128,29 +151,35 @@ function toMarkdownFileLink(
 
 export function detectTerminalMarkdownFileLinks(text: string): {
   links: ParsedTerminalFileLink[]
+  guesses: ParsedTerminalFileLink[]
   remainingText: string
 } {
   const links: ParsedTerminalFileLink[] = []
+  const guesses: ParsedTerminalFileLink[] = []
   if (!text.includes('](')) {
-    return { links, remainingText: text }
+    return { links, guesses, remainingText: text }
   }
-  const openings: number[] = []
-  const parts: string[] = []
-  let unclaimedStart = 0
+  const openings: { start: number; isImage: boolean }[] = []
+  const maskedRanges: [start: number, end: number][] = []
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index]
     if (char === '\\' && ESCAPABLE_PUNCTUATION.test(text[index + 1] ?? '')) {
       index += 1
       continue
     }
-    if (char === '[') {
-      openings.push(index)
+    if (char === '[' || (char === '!' && text[index + 1] === '[')) {
+      const isImage = char === '!'
+      if (isImage) {
+        index += 1
+      }
+      openings.push({ start: index, isImage })
+      continue
     }
     if (char !== ']') {
       continue
     }
     const opening = openings.pop()
-    if (opening === undefined || text[index + 1] !== '(' || /[\\/]/.test(text[opening - 1] ?? '')) {
+    if (!opening || text[index + 1] !== '(' || /[\\/]/.test(text[opening.start - 1] ?? '')) {
       continue
     }
     const destination = readDestination(text, index + 1)
@@ -160,16 +189,43 @@ export function detectTerminalMarkdownFileLinks(text: string): {
     const link = toMarkdownFileLink(text, destination)
     if (link) {
       links.push(link)
+      if (!/^file:/i.test(link.displayText) && link.displayText.includes('\\')) {
+        const rawTarget = parseExplicitFileLinkTarget(link.displayText, {
+          allowRelativeDirectoryPath: true
+        })
+        if (
+          rawTarget &&
+          (rawTarget.pathText !== link.pathText ||
+            rawTarget.line !== link.line ||
+            rawTarget.column !== link.column)
+        ) {
+          guesses.push({
+            ...rawTarget,
+            startIndex: destination.start,
+            endIndex: destination.end,
+            displayText: link.displayText
+          })
+        }
+      }
     }
-    // Keep offsets while preventing path-like labels and syntax from becoming other file targets.
-    parts.push(
-      text.slice(unclaimedStart, opening),
-      ' '.repeat(destination.closingIndex + 1 - opening)
-    )
-    unclaimedStart = destination.closingIndex + 1
+    // An enclosing link already covers the image ranges it contains.
+    // oxlint-disable-next-line unicorn/prefer-at -- the phone's terminal WebView has no Array#at
+    while (maskedRanges.length > 0 && maskedRanges[maskedRanges.length - 1][0] >= opening.start) {
+      maskedRanges.pop()
+    }
+    maskedRanges.push([opening.start, destination.closingIndex + 1])
     index = destination.closingIndex
-    openings.length = 0
+    if (!opening.isImage) {
+      openings.length = 0
+    }
+  }
+  // Keep offsets while preventing path-like labels and syntax from becoming other file targets.
+  const parts: string[] = []
+  let unclaimedStart = 0
+  for (const [start, end] of maskedRanges) {
+    parts.push(text.slice(unclaimedStart, start), ' '.repeat(end - start))
+    unclaimedStart = end
   }
   parts.push(text.slice(unclaimedStart))
-  return { links, remainingText: parts.join('') }
+  return { links, guesses, remainingText: parts.join('') }
 }

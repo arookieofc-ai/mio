@@ -54,12 +54,22 @@ export function editCsvTextCells(
   const parts: string[] = []
   for (const [index, values] of entries) {
     const original = document.rows[index]!
-    const record = serializeCsvRecord(
-      values,
-      document.delimiter,
-      original,
-      csvRecordTokens(document, index)
-    )
+    const serialize = (quoteIfContains: readonly string[]): string =>
+      serializeCsvRecord(
+        values,
+        document.delimiter,
+        original,
+        csvRecordTokens(document, index),
+        false,
+        quoteIfContains
+      )
+    let record = serialize([',', ';', '\t'].filter((delimiter) => delimiter !== document.delimiter))
+    if (
+      !preservePendingDraft &&
+      measureUtf8ByteLength(record, { stopAfterBytes: CSV_RECORD_BYTES }).exceededLimit
+    ) {
+      record = serialize([])
+    }
     cells += values.length - original.length
     bytes += measureUtf8ByteLength(record).byteLength
     if (!preservePendingDraft) {

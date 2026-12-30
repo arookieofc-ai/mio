@@ -20,6 +20,7 @@ import { chatPaneKey } from '../../../external-conversations/external-conversati
 import { getLocalChatActions } from '../../../local-connectors/chat-actions'
 import type { RpcContext } from '../core'
 import { ConnectorActError } from './connector-act-error'
+import { redactPostText } from '../../../../shared/connectors/connector-post-redaction'
 import { noteBotRequestPost } from './orchestration/messaging/bot-request-outcome'
 
 /** Refuses any ref or explicit cross-app --workspace before dispatching; never guesses on bare workspace names. */
@@ -113,8 +114,10 @@ export async function dispatchLocalConnectorAction(
   const { runtime } = context
   const target =
     runtime.getExternalConversationSeam()?.replyTarget(chatPaneKey(input.sessionId)) ?? null
+  const { text } = input.args
+  const args = text ? { ...input.args, text: redactPostText(text) } : input.args
   const answer = await adapter.act(
-    { verb: input.verb, ref: input.ref, args: input.args },
+    { verb: input.verb, ref: input.ref, args },
     {
       bot: input.bot,
       runtime,

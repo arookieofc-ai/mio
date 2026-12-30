@@ -13,6 +13,7 @@ const WORD_TOKEN_REGEX = /[^\s()[\]{}'",;<>|`]+/g
 
 const BARE_FILENAME_PATTERN = /^[A-Za-z0-9_$][A-Za-z0-9._+$-]*$/
 const BARE_LOCATION_BEFORE_CONTENT = /^([^:]+:\d+(?::\d+)?(?:-\d+(?::\d+)?)?):/
+const BARE_R_SOURCE_REFERENCE_FILE = /^([^:#]+\.[Rr])#\d+(?![\p{L}\p{N}_#])/u
 const MAX_BARE_FILENAME_TOKEN_LENGTH = 120
 
 function looksLikeFilename(token: string): boolean {
@@ -40,9 +41,9 @@ function readBareFilenameLink(range: DetectedTerminalFileLinkRange): ParsedTermi
 function readBareLocationPrefix(
   range: DetectedTerminalFileLinkRange
 ): DetectedTerminalFileLinkRange | null {
-  const location = BARE_LOCATION_BEFORE_CONTENT.exec(
-    range.text.slice(0, MAX_BARE_FILENAME_TOKEN_LENGTH + 1)
-  )?.[1]
+  const token = range.text.slice(0, MAX_BARE_FILENAME_TOKEN_LENGTH + 1)
+  const location =
+    BARE_LOCATION_BEFORE_CONTENT.exec(token)?.[1] ?? BARE_R_SOURCE_REFERENCE_FILE.exec(token)?.[1]
   return location
     ? { text: location, startIndex: range.startIndex, endIndex: range.startIndex + location.length }
     : null
@@ -81,7 +82,7 @@ export function detectBareFilenameLinks(
       continue
     }
     const link = readBareFilenameLink(prefix)
-    if (link && link.line !== null) {
+    if (link && (link.line !== null || link.displayText === link.pathText)) {
       const readings = link.pathText.includes('$') ? guesses : links
       readings.push(link)
     }

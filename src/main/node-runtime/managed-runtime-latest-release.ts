@@ -15,8 +15,9 @@ export type HourlyLookup<T> = {
   latestWithFreshness: () => { value: T | undefined; fresh: boolean }
   /** Look up again after an hour; cancel the shared lookup only when its last caller leaves. */
   refresh: (signal?: AbortSignal) => Promise<void>
-  /** Marks the cached answer stale so the next refresh looks up again, keeping the last value until it answers. */
-  invalidate: () => void
+  /** Marks the cached answer stale so the next refresh looks up again, keeping the last value until it answers.
+   *  False, and nothing marked, when a lookup (running or failed too) began within `unlessAskedWithinMs`. */
+  invalidate: (unlessAskedWithinMs?: number) => boolean
 }
 
 /** A failed lookup keeps the last known value and is retried on the next refresh. */
@@ -30,6 +31,7 @@ export function hourlyLookup<T>(
     generation: number
   } | null = null
   let generation = 0
+  let askedAt = 0
   const isFresh = () => {
     if (!latest || latest.invalidated) {
       return false
@@ -40,11 +42,16 @@ export function hourlyLookup<T>(
   const api: HourlyLookup<T> = {
     latestWithFreshness: () => ({ value: latest?.value, fresh: isFresh() }),
     latest: () => latest?.value,
-    invalidate: () => {
+    invalidate: (unlessAskedWithinMs = 0) => {
+      const age = Date.now() - askedAt
+      if (age >= 0 && age < unlessAskedWithinMs) {
+        return false
+      }
       generation += 1
       if (latest) {
         latest.invalidated = true
       }
+      return true
     },
     refresh: async (signal) => {
       throwIfSignalAborted(signal)
@@ -71,6 +78,7 @@ export function hourlyLookup<T>(
   return api
 
   function lookUp() {
+    askedAt = Date.now()
     const controller = new AbortController()
     const deadline = AbortSignal.timeout(LOOKUP_DEADLINE_MS)
     const signal = AbortSignal.any([controller.signal, deadline])

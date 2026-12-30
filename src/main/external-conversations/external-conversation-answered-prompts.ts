@@ -1,6 +1,7 @@
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { agentSessionPromptQuestions } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { ConversationEvent, ConversationSnapshot } from './external-conversation-events'
+import { redactPostText } from '../../shared/connectors/connector-post-redaction'
 
 type ShownPrompt = Extract<ConversationEvent, { kind: 'prompt' }>
 
@@ -33,7 +34,7 @@ function answeredWith(item: AgentJournalRenderItem | null): string | undefined {
           .map((option) => option.label) ?? []
     )
   }
-  return labels.join(', ').slice(0, 80) || undefined
+  return redactPostText(labels.join(', ')).slice(0, 80) || undefined
 }
 
 /** Prompts told to the cloud, by pane, until the agent works past one: someone answered it in Mio. */

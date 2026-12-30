@@ -27,6 +27,10 @@ import type {
   ToolCallUpdate
 } from '../generated/acp-protocol.generated'
 
+export type AcpClientCapabilities = Pick<ClientCapabilities, 'elicitation' | '_meta'> & {
+  subagents?: { _meta?: Record<string, unknown> | null } | null
+}
+
 export const pendingAcpResolution = {
   state: 'pending',
   selectedOptionId: null,
@@ -223,7 +227,7 @@ export type AcpDialect = {
   /** Native thinking choices remain valid across models; the agent clamps unsupported levels. */
   clampsUnlistedEffort?: true
   /** Opt-in because advertising forms changes agent behaviour; requests use the generic handlers. */
-  clientCapabilities?: Pick<ClientCapabilities, 'elicitation' | '_meta'>
+  clientCapabilities?: AcpClientCapabilities
   /** Requests that name no session; they belong to the chat's own. */
   sessionlessRequests?: readonly string[]
   /** Claimed permission requests are never auto-approved. */

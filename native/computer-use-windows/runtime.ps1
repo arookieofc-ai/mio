@@ -217,6 +217,9 @@ public static class MioDesktopWin32 {
     public static extern void mouse_event(uint dwFlags, uint dx, uint dy, int dwData, UIntPtr dwExtraInfo);
 
     [DllImport("user32.dll")]
+    public static extern int GetSystemMetrics(int index);
+
+    [DllImport("user32.dll")]
     public static extern uint SendInput(uint count, INPUT[] inputs, int size);
 
     [DllImport("user32.dll")]
@@ -2470,15 +2473,23 @@ function Get-MioElementScreenPoint($Element) {
     $null
 }
 
-function Send-MioMouseClick([int]$ScreenX, [int]$ScreenY, [string]$Button, [int]$Count, [string]$Modifiers) {
-    [void][MioDesktopWin32]::SetCursorPos($ScreenX, $ScreenY)
+function Get-MioMouseButtonEvents([string]$Button) {
     $buttonName = if ([string]::IsNullOrWhiteSpace($Button)) { "left" } else { $Button.ToLowerInvariant() }
+    # Windows also swaps injected buttons when SM_SWAPBUTTON (23) is set, and that can change while -Serve runs.
+    if ([MioDesktopWin32]::GetSystemMetrics(23) -ne 0) {
+        if ($buttonName -eq "left") { $buttonName = "right" } elseif ($buttonName -eq "right") { $buttonName = "left" }
+    }
     switch ($buttonName) {
-        "left" { $down = $MouseEvents.LeftDown; $up = $MouseEvents.LeftUp }
-        "right" { $down = $MouseEvents.RightDown; $up = $MouseEvents.RightUp }
-        "middle" { $down = $MouseEvents.MiddleDown; $up = $MouseEvents.MiddleUp }
+        "left" { $MouseEvents.LeftDown, $MouseEvents.LeftUp }
+        "right" { $MouseEvents.RightDown, $MouseEvents.RightUp }
+        "middle" { $MouseEvents.MiddleDown, $MouseEvents.MiddleUp }
         default { throw "unsupported mouse button: $Button" }
     }
+}
+
+function Send-MioMouseClick([int]$ScreenX, [int]$ScreenY, [string]$Button, [int]$Count, [string]$Modifiers) {
+    [void][MioDesktopWin32]::SetCursorPos($ScreenX, $ScreenY)
+    $down, $up = Get-MioMouseButtonEvents $Button
 
     $modifierKeys = @(Get-MioClickModifierVirtualKeys $Modifiers)
     $clickCount = Get-MioPositiveInteger $Count "click_count"
@@ -2505,15 +2516,16 @@ function Send-MioDrag($From, $To) {
     $startY = [int]$From.y
     $endX = [int]$To.x
     $endY = [int]$To.y
+    $down, $up = Get-MioMouseButtonEvents "left"
     [void][MioDesktopWin32]::SetCursorPos($startX, $startY)
-    [MioDesktopWin32]::mouse_event($MouseEvents.LeftDown, 0, 0, 0, [UIntPtr]::Zero)
+    [MioDesktopWin32]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero)
     for ($step = 1; $step -le 12; $step++) {
         $x = [int][Math]::Round($startX + (($endX - $startX) * $step / 12))
         $y = [int][Math]::Round($startY + (($endY - $startY) * $step / 12))
         [void][MioDesktopWin32]::SetCursorPos($x, $y)
         Start-Sleep -Milliseconds 20
     }
-    [MioDesktopWin32]::mouse_event($MouseEvents.LeftUp, 0, 0, 0, [UIntPtr]::Zero)
+    [MioDesktopWin32]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero)
 }
 
 function Send-MioText([IntPtr]$WindowHandle, [string]$Text) {

@@ -57,6 +57,17 @@ describe('Quick Open recent files saved with another Unicode spelling', () => {
     expect(rank(true)).toEqual([onDisk, 'a.md'])
   })
 
+  it('puts an exact typed path before a recent lookalike', () => {
+    expect(
+      rankQuickOpenFilesWithHistory(
+        'src/my folder/readme.md',
+        ['src/my folder/readme.md.bak', 'src/my folder/readme.md'],
+        ['src/my folder/readme.md.bak'],
+        () => false
+      ).map((item) => item.path)
+    ).toEqual(['src/my folder/readme.md', 'src/my folder/readme.md.bak'])
+  })
+
   it("accepts the host's other spelling and keeps a listed file the host does not return", async () => {
     await expect(mergeRecent(() => [onDisk], ['a.md'])).resolves.toEqual({
       files: ['a.md', onDisk],

@@ -6,6 +6,7 @@ import {
   type ConnectorEvent,
   type ConnectorPrompt
 } from '../../shared/connectors/connector-cloud-contract'
+import { redactPostText } from '../../shared/connectors/connector-post-redaction'
 import type { ConversationSnapshot } from '../external-conversations/external-conversation-events'
 
 type Snapshot = Extract<ConnectorEvent, { kind: 'snapshot' }>
@@ -140,7 +141,9 @@ function openFence(text: string): string {
  * An answer within the cloud's byte limit that says so when it was cut: ended at a line break where
  * one is near, an open code block closed, then the note. A reader otherwise takes the cut for the end.
  */
-export function capAnswer(text: string, maxBytes: number): string {
+export function capAnswer(answer: string, maxBytes: number): string {
+  // A cut through a token would hide it from the masking of the post.
+  const text = Buffer.byteLength(answer) <= maxBytes ? answer : redactPostText(answer)
   if (Buffer.byteLength(text) <= maxBytes) {
     return text
   }

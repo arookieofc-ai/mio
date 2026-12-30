@@ -15,7 +15,6 @@ import {
   type AcpRequestPresentation
 } from '../acp-dialects/acp-dialect'
 import { AcpRpcError } from '../transport/acp-errors'
-import type { ClientCapabilities } from '../generated/acp-protocol.generated'
 
 // Longer than any sign-in link; a URL the card cannot show whole is refused.
 const MAX_URL_LENGTH = 8 * 1024
@@ -34,7 +33,7 @@ export function isAcpUrlElicitation(params: unknown): boolean {
   return z.object({ mode: z.literal('url') }).safeParse(params).success
 }
 
-type AcpChatCapabilities = Pick<ClientCapabilities, 'elicitation' | '_meta'>
+type AcpChatCapabilities = AcpDialect['clientCapabilities']
 
 export function withAcpUrlElicitation(capabilities?: AcpChatCapabilities): AcpChatCapabilities {
   return { ...capabilities, elicitation: { ...capabilities?.elicitation, url: {} } }

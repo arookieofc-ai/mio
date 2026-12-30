@@ -17,7 +17,7 @@ import { createRepoRemovalActions } from './repo-removal'
 import { createProjectUpdateActions } from '../projects/project-update'
 import { createRepoUpdateActions } from './repo-update'
 import { createRepoOrderingActions } from './repo-ordering'
-import { fetchWslMovedProjects } from './wsl-moved-projects'
+import { fetchWslMovedProjects } from './wsl-moved-projects-fetch'
 import { seedReposFromHostCatalogSnapshots } from './host-repo-catalog-seed'
 
 export const createRepoSlice: StateCreator<AppState, [], [], RepoSlice> = (set, get) => {
@@ -44,7 +44,7 @@ export const createRepoSlice: StateCreator<AppState, [], [], RepoSlice> = (set, 
     folderWorkspaces: [],
     folderWorkspaceCatalogByHost: {},
     wslMovedProjects: [],
-    fetchWslMovedProjects: () => fetchWslMovedProjects(set, get),
+    fetchWslMovedProjects: (options) => fetchWslMovedProjects(set, get, options),
     seedReposFromHostCatalogSnapshots: () => seedReposFromHostCatalogSnapshots(set, get),
     folderWorkspacePathStatuses: {},
     floatingWorkspacePath: null,

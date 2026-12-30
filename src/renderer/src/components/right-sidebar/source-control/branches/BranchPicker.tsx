@@ -89,6 +89,7 @@ export function BranchPicker({
                 openedAt={picker.openedAt}
                 pending={picker.pending}
                 disabled={disabled}
+                exactCurrentMatch={picker.query !== '' && picker.query === fallbackCurrentRow.label}
                 onSelect={picker.select}
                 onCopy={onCopyBranch}
               />
@@ -101,6 +102,9 @@ export function BranchPicker({
                 openedAt={picker.openedAt}
                 pending={picker.pending}
                 disabled={row.target.kind === 'new' && dirtyOnlyBlocker ? picker.pending : disabled}
+                exactCurrentMatch={
+                  row.current === true && picker.query !== '' && picker.query === row.label
+                }
                 onSelect={picker.select}
                 onCopy={row.current ? onCopyBranch : undefined}
               />
@@ -118,6 +122,7 @@ const BranchRow = memo(function BranchRow({
   openedAt,
   pending,
   disabled,
+  exactCurrentMatch,
   onSelect,
   onCopy
 }: {
@@ -126,6 +131,7 @@ const BranchRow = memo(function BranchRow({
   openedAt: number
   pending: boolean
   disabled: boolean
+  exactCurrentMatch: boolean
   onSelect: (row: BranchPickerRow) => Promise<void>
   onCopy?: () => void
 }) {
@@ -139,7 +145,7 @@ const BranchRow = memo(function BranchRow({
       selection="palette"
       // A disabled item swallows pointer events, so a row carrying the copy button stays enabled; select ignores it.
       disabled={
-        (row.current && !onCopy) ||
+        (row.current && !onCopy && !exactCurrentMatch) ||
         (!row.current && (row.workspace ? pending : disabled || Boolean(row.occupiedPath)))
       }
       onSelect={() => void onSelect(row)}

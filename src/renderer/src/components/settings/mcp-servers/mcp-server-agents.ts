@@ -17,7 +17,8 @@ const MCP_SERVER_AGENTS: readonly TuiAgent[] = [
   'amp',
   'grok',
   'cursor',
-  'droid'
+  'droid',
+  'muse'
 ]
 
 /** The host's installed agents a server can be on for; null until the host has listed them. */

@@ -24,17 +24,40 @@ const listSchema = lazyZodSchema(() =>
         agent: z.string(),
         id: z.string().min(1),
         name: z.string().min(1),
-        minVersion: z.string().regex(/^\d+\.\d+\.\d+$/)
+        minVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+        runsFrom: z
+          .string()
+          .regex(/^\d+\.\d+\.\d+$/)
+          .nullable()
+          .optional()
       })
     )
   })
 )
-export type AgentCliModelRequirementList = z.infer<typeof listSchema>
+type ParsedList = z.infer<typeof listSchema>
+export type AgentCliModelRequirementList = ParsedList & {
+  /** The highest version any listed model needs. */
+  needs: Record<'claude' | 'codex', string>
+}
 
-const BUNDLED_LIST = listSchema.parse(bundled)
+function parseList(value: unknown): AgentCliModelRequirementList {
+  const parsed = listSchema.parse(value)
+  const highest = (agent: 'claude' | 'codex'): string =>
+    parsed.models
+      .filter((model) => model.agent === agent)
+      .map((model) => model.runsFrom ?? model.minVersion)
+      .reduce((a, b) => (compareAppVersions(a, b) < 0 ? b : a), '0.0.0')
+  return {
+    ...parsed,
+    needs: { claude: highest('claude'), codex: highest('codex') }
+  }
+}
+
+const BUNDLED_LIST = parseList(bundled)
 
 let fetched: { list: AgentCliModelRequirementList | null; at: number } | null = null
 let lookup: Promise<void> | null = null
+let reading: Promise<void> = Promise.resolve()
 
 async function fetchList(): Promise<AgentCliModelRequirementList> {
   const response = await getMainHttpClient().fetch(LIST_URL, {
@@ -44,7 +67,24 @@ async function fetchList(): Promise<AgentCliModelRequirementList> {
     await response.body?.cancel().catch(() => undefined)
     throw new Error(`model list lookup failed (${response.status})`)
   }
-  return listSchema.parse(await response.json())
+  return parseList(await response.json())
+}
+
+/** The list as last read, without asking for it. */
+export const knownModelRequirements = (): AgentCliModelRequirementList =>
+  fetched?.list ?? BUNDLED_LIST
+
+/** The list once a background read under way has ended; starts none. */
+export const settledModelRequirements = async (): Promise<AgentCliModelRequirementList> => {
+  await reading
+  return knownModelRequirements()
+}
+
+/** Reads a stale published list without blocking the caller. */
+export function refreshModelRequirementsInBackground(): void {
+  if (!fetched || Date.now() - fetched.at >= REFRESH_MS) {
+    void currentList()
+  }
 }
 
 /** The published list, else the one this build shipped with. */
@@ -62,6 +102,7 @@ async function currentList(): Promise<AgentCliModelRequirementList> {
       .finally(() => {
         lookup = null
       })
+    reading = lookup
     await lookup
   }
   return fetched?.list ?? BUNDLED_LIST

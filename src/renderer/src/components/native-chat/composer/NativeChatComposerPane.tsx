@@ -28,6 +28,7 @@ import { useNativeChatComposerDelivery } from './submit/use-native-chat-composer
 import { useImeEnterGestureOwnership } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { useNativeChatComposerAppMenuSelection } from './focus/use-native-chat-composer-app-menu-selection'
 import { useNativeChatComposerSubmit } from './submit/use-native-chat-composer-submit'
+import type { ImeDeferredSubmission } from './editor/use-deferred-ime-clear'
 import type * as C from './native-chat-composer-types'
 
 type ComposerHandle = C.NativeChatComposerHandle
@@ -60,6 +61,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       launchSeed,
       structuredTransport,
       steerHead,
+      editNewestQueued,
       recallSource,
       inputOwnedByCard = false,
       notices: chatNotices,
@@ -70,6 +72,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
   ): React.JSX.Element {
     // Own drafts and attachments by pane/conversation so reconnect PTY replacement and UI mode changes cannot discard unsent input.
     const imeEnterGesture = useImeEnterGestureOwnership()
+    const composingSubmissionRef = useRef<ImeDeferredSubmission | null>(null)
     const draftState = useNativeChatDraft(draftScopeKey, imeEnterGesture.isComposing)
     const { draft, setDraft, flushDraftAppends } = draftState
     const [caret, setCaret] = useState(draft.length)
@@ -239,6 +242,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       draftScopeKey,
       structuredTransport,
       isComposing: imeEnterGesture.isComposing,
+      composingSubmissionRef,
       canFollow:
         !room &&
         !editSession &&
@@ -339,6 +343,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       send,
       hasAttachments: imageAttachments.length > 0,
       ...(!editSession && steerHead ? { steerHead } : {}),
+      ...(!editSession && editNewestQueued ? { editNewestQueued } : {}),
       ...steerChord.keyBindings,
       setActiveSuggestion: picker.navigateSuggestion,
       setDraft,
@@ -386,6 +391,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             attachDisabled={attachDisabled}
             {...nativeChatDictationFieldProps(dictation)}
             imeEnterGesture={imeEnterGesture}
+            composingSubmissionRef={composingSubmissionRef}
             {...draftEvents}
             onKeyDown={handleKeyDown}
             onPaste={handlePasteEvent}
