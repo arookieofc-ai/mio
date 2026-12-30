@@ -60,7 +60,6 @@ export const markdownImages = defineFixture({
         fileId={NOTEBOOK_PATH}
         filePath={NOTEBOOK_PATH}
         worktreeId="fixture-worktree"
-        viewStateId="fixture"
         scrollCacheKey="fixture"
         onContentChange={() => {}}
         onDirtyStateHint={() => {}}
