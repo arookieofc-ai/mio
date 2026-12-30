@@ -10,14 +10,12 @@ import { useWorkspacePanelControls } from '@/components/editor/workspace-panel/w
 import { isWorkspacePanelView } from '@/components/editor/workspace-panel/workspace-panel-views'
 import { renderRailEntryIcon, type RailEntry } from './app-rail-entry-icons'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
-import { shouldShowAgentDashboardButton } from '@/components/sidebar/chrome/SidebarNav'
 import { appRailItemSide } from '@/app-shell/workspace-docking'
 import { AppRailDndHost, useAppRailHostedTools } from '@/app-shell/WorkspaceRailDndContext'
 import { activityBarDockId } from '@/components/right-sidebar/activity-bar/activity-bar-docking'
 import { activityBarDragName } from '@/components/right-sidebar/activity-bar/activity-bar-drag-announcements'
 import {
   activateBotsRailItem,
-  activateAgentDashboardRailItem,
   activateChatRailItem,
   activateWorkbenchRailItem,
   activateWorkspacesRailItem,
@@ -25,7 +23,7 @@ import {
   navigateFromRail
 } from './app-rail-navigation'
 import { selectSidebarSurface } from './sidebar-surface'
-import { selectChatRailPanel } from '@/app-shell/sidebar-chat-dock'
+import { selectAgentTasksAvailable, selectChatRailPanel } from '@/app-shell/sidebar-chat-dock'
 import type { AppRailCustomizeRow } from './AppRailCustomizeMenu'
 import { useWorkspaceListRegionPresent } from './workspace-list-region-presence'
 import {
@@ -70,30 +68,29 @@ export function AppRail({
   const shownDestinationsKey = useAppStore(selectShownRailDestinationsKey)
   const appRailOrder = useAppStore((s) => s.appRailOrder)
   const botsEnabled = useAppStore(selectBotsEnabled)
-  const agentDashboardEnabled = useAppStore((s) => shouldShowAgentDashboardButton(s.settings))
-  const agentDashboardOpen = useAppStore((s) => s.agentDashboardDrawerOpen)
   const sideById = useAppStore((s) => s.activityBarSideById)
   const panel = useWorkspacePanelControls()
   const leftTools = useAppRailHostedTools('left')
   const rightTools = useAppRailHostedTools('right')
   const sidebarSurface = useAppStore(selectSidebarSurface)
   const chatRailPanelActive = useAppStore(selectChatRailPanel)
+  const chatInTools = useAppStore(
+    (state) => state.activityBarPosition === 'side' && selectAgentTasksAvailable(state)
+  )
   const listShowsBots = sidebarSurface === 'bots'
   const listShowsChat = sidebarSurface === 'chat'
-  const workbenchActive = useAppStore((s) => s.activeView === 'workbench')
+  const workbenchActive = sidebarSurface === 'workflow'
   const currentPage = useAppStore(selectCurrentRailDestination)
   const currentDestination: RailEntry | null = workspacesActive
     ? 'workspaces'
     : workbenchActive
       ? 'workbench'
-      : chatRailPanelActive
+      : chatRailPanelActive && !chatInTools
         ? 'chat'
         : sidebarSurface === 'bots'
           ? 'bots'
-          : agentDashboardOpen
-            ? 'agents'
-            : currentPage
-  const listShowsWorkspaces = sidebarSurface === 'workspaces' && !workbenchActive
+          : currentPage
+  const listShowsWorkspaces = sidebarSurface === 'workspaces'
   const listRegionPresent = useWorkspaceListRegionPresent()
   const setupProgress = useSetupGuideProgressSnapshot()
   // The account menu's Milestones row and ring read the app-wide setup reading; the rail runs no setup checks itself.
@@ -109,12 +106,11 @@ export function AppRail({
   const help = useHelpMenuController(null, 'grouped')
 
   const shownDestinations = shownRailDestinationsFromKey(shownDestinationsKey)
-  const unsortedEntries: RailEntry[] = ['workspaces', 'chat', 'workbench']
+  const unsortedEntries: RailEntry[] = chatInTools
+    ? ['workspaces', 'workbench']
+    : ['workspaces', 'chat', 'workbench']
   if (botsEnabled) {
     unsortedEntries.push('bots')
-  }
-  if (agentDashboardEnabled) {
-    unsortedEntries.push('agents')
   }
   unsortedEntries.push(...shownDestinations)
   if (workspaceChromeActive) {
@@ -169,10 +165,6 @@ export function AppRail({
     }
     if (id === 'bots') {
       navigateFromRail(() => activateBotsRailItem(useAppStore))
-      return
-    }
-    if (id === 'agents') {
-      navigateFromRail(() => activateAgentDashboardRailItem(useAppStore))
       return
     }
     if (isWorkspacePanelView(id)) {

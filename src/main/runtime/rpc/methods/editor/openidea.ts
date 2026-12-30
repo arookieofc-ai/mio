@@ -21,6 +21,8 @@ import {
 } from '../../../../editor/openidea/openidea-project-tools'
 import { realpath } from 'node:fs/promises'
 import { OPENIDEA_DEBUG_METHODS } from './openidea-debug'
+import { EDITOR_INLINE_EDIT_METHODS } from './editor-inline-edit'
+import { EDITOR_CONTEXT_METHODS } from './editor-context'
 import { OPENIDEA_DIRECTORY_COMPARE_METHODS } from './openidea-directory-compare'
 import { OpenIdeaDocumentParams } from '../../../../../shared/rpc-contract/editor/openidea-document'
 import { runProjectOperation } from '../../../../editor/openidea/openidea-project-run'
@@ -37,6 +39,7 @@ import {
 import { configuredOpenIdeaServer } from '../../../../editor/openidea/openidea-server'
 import {
   acquireOpenIdeaProject,
+  openIdeaProjectUsage,
   completeOpenIdeaSnapshot,
   runOpenIdeaDocumentOperation
 } from '../../../../editor/openidea/openidea-project'
@@ -44,6 +47,8 @@ import { defineMethod } from '../../core'
 
 export const OPENIDEA_METHODS = [
   ...OPENIDEA_DEBUG_METHODS,
+  ...EDITOR_INLINE_EDIT_METHODS,
+  ...EDITOR_CONTEXT_METHODS,
   ...OPENIDEA_DIRECTORY_COMPARE_METHODS,
   ...OPENIDEA_TEST_NAVIGATION_METHODS,
   ...OPENIDEA_SAVE_TEXT_METHODS,
@@ -133,8 +138,11 @@ export const OPENIDEA_METHODS = [
     name: 'editor.projectTools',
     permission: 'workspace',
     params: OpenIdeaToolReadParams,
-    handler: async ({ worktree, handle }, ctx) => {
+    handler: async ({ worktree, handle, usage }, ctx) => {
       const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
+      if (usage) {
+        return openIdeaProjectUsage(owner)
+      }
       if (handle) {
         return readToolInstall(owner, handle)
       }
@@ -196,7 +204,7 @@ export const OPENIDEA_METHODS = [
     params: OpenIdeaCompletionParams,
     handler: async (params, ctx) => {
       const { binary, owner, file } = await resolveEditorFile(ctx, params)
-      return completeOpenIdeaSnapshot(binary, owner, file, params.text, params.pos)
+      return completeOpenIdeaSnapshot(binary, owner, file, params.text, params.pos, params.mode)
     }
   }),
   defineMethod({
@@ -222,7 +230,7 @@ export const OPENIDEA_METHODS = [
             ? 'ticket'
             : 'existing'
       )
-      return runOpenIdeaDocumentOperation(binary, owner, file, params.operation)
+      return runOpenIdeaDocumentOperation(binary, owner, file, params.operation, params.mode)
     }
   })
 ]

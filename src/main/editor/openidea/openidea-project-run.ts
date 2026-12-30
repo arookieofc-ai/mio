@@ -11,7 +11,8 @@ import type {
   OpenIdeaRunResult,
   ProjectRunConfig
 } from '../../../shared/rpc-contract/editor/openidea-run'
-import { acquireOpenIdeaProject, sameOpenIdeaProjectOwner as sameOwner } from './openidea-project'
+import { acquireOpenIdeaProject } from './openidea-project'
+import { sameOpenIdeaProjectOwner as sameOwner } from './openidea-project-owner'
 import { readWorkspaceDebugPresets } from './openidea-debug-presets'
 import { loadRunConfigs } from './openidea-run-configs'
 import { canCollectProjectCoverage } from './openidea-project-coverage'

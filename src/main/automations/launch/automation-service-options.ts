@@ -6,7 +6,6 @@ import type * as Launch from './automation-launch'
 import type { AutomationRunTerminalObserver } from '../observation/run-completion-watcher'
 import type { RunTerminalRetention } from '../terminal-retention/run-terminal-retention'
 import type { AutomationService } from '../automation-service'
-import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 
 export type AutomationServiceOptions = {
   tickMs?: number
@@ -21,7 +20,5 @@ export type AutomationServiceOptions = {
   terminalObserver?: AutomationRunTerminalObserver
   isHostQuitting?: () => boolean
   onAutomationsChanged?: PublishAutomationsChanged
-  /** Called once after a run completes successfully and usage has been persisted. */
-  onRunCompleted?: (run: AutomationRun) => void | Promise<void>
   runTerminalRetention?: (service: AutomationService) => RunTerminalRetention
 }

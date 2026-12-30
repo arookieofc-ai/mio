@@ -12,6 +12,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { useRegisterAppRailHostedTools } from '@/app-shell/WorkspaceRailDndContext'
 import { TopActivityOverflowMenu, type ActivityBarItem } from './activity-bar-buttons'
+import { activityItemStatus } from './activity-bar-item-names'
 import { SortableActivityButton } from './sortable-activity-button'
 import { ActivityBarPositionMenuHost } from './lazy-activity-bar-position-menu'
 import { useActivityBarContextPlugin } from './use-activity-bar-context-plugin'
@@ -105,7 +106,7 @@ function StandaloneSideActivityBar({
             side={side}
             active={effectiveTab === item.id}
             onClick={(fromKeyboard) => onSelect(item.id, fromKeyboard)}
-            statusIndicator={item.id === 'checks' ? checksStatus : null}
+            statusIndicator={activityItemStatus(item, checksStatus)}
           />
         ))}
       </SortableContext>

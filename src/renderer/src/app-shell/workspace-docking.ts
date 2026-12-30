@@ -4,9 +4,8 @@ import type {
   ActivityBarSide,
   ActivityBarSideById
 } from '../../../shared/ui-chrome/ui-chrome-types'
-import { selectBotsRailPanel } from '@/components/app-rail/app-rail-layout'
+import { selectBotsRailPanel, selectWorkflowPage } from '@/components/app-rail/app-rail-layout'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
-import { selectChatRailPanel } from './sidebar-chat-dock'
 import type { AppState } from '@/store/types'
 
 export const WORKSPACE_SIDEBAR_SIDE = 'right'
@@ -16,10 +15,14 @@ export const APP_RAIL_BOTS_DOCK_ID = 'app-rail:bots'
 const BOT_PAGE_SIDE_KEY_PREFIX = 'bot:'
 const BOT_PAGE_TAB_IDS = new Set<string>(['bot-activity', 'bot-connectors', 'bot-chats'])
 
+export function activityBarItemId<T extends string>(tab: T): T | 'source-control' {
+  return tab === 'checks' || tab === 'pr-checks' ? 'source-control' : tab
+}
+
 /** Bot pages store shared-tab sides (e.g. Files) separately so workspace Explorer stays independent. */
 export function activityBarSideStorageKey(itemId: string, isBotSurface: boolean): string {
   if (!isBotSurface || BOT_PAGE_TAB_IDS.has(itemId)) {
-    return itemId
+    return activityBarItemId(itemId)
   }
   return `${BOT_PAGE_SIDE_KEY_PREFIX}${itemId}`
 }
@@ -80,9 +83,8 @@ export function selectToolsPanelOpenOnSide(
 }
 
 export function selectWorkspaceSidebarSide(
-  state: Parameters<typeof selectChatRailPanel>[0] &
-    Parameters<typeof selectBotsRailPanel>[0] &
-    Pick<AppState, 'activityBarSideById' | 'activityBarPosition'>
+  state: Parameters<typeof selectBotsRailPanel>[0] &
+    Pick<AppState, 'activityBarSideById' | 'activityBarPosition' | 'activeView'>
 ): ActivityBarSide {
   if (
     state.settings?.workbenchLayout === 'islands' ||
@@ -95,8 +97,7 @@ export function selectWorkspaceSidebarSide(
     state.activityBarPosition === 'side' &&
     canShowRightSidebarForView(state.activeView) &&
     selectBotsRailPanel(state) &&
-    !selectChatRailPanel(state) &&
-    state.activeView !== 'workbench'
+    !selectWorkflowPage(state)
     ? 'left'
     : WORKSPACE_SIDEBAR_SIDE
 }

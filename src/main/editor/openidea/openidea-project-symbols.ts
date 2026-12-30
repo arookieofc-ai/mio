@@ -1,6 +1,7 @@
 import { relative, sep } from 'node:path'
 import { canonicalProjectPath } from './openidea-project-path'
-import { acquireOpenIdeaProject, type OpenIdeaProjectOwner } from './openidea-project'
+import { acquireOpenIdeaProject } from './openidea-project'
+import type { OpenIdeaProjectOwner } from './openidea-project-owner'
 import type {
   OpenIdeaRange,
   OpenIdeaSymbolSearchResult
