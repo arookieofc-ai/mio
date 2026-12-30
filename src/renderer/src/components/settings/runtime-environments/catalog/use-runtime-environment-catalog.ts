@@ -19,7 +19,7 @@ import {
 } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { RuntimeStatus } from '../../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { isTauriLocalRuntimeEnvironmentId } from '@/web/tauri-runtime-startup'
-import { hasRuntimeRpcErrorCode } from '../../../../../../shared/remote-runtime/rpc/runtime-rpc-error-code'
+import { hasRuntimeRpcErrorCode } from '#shared/remote-runtime/rpc/runtime-rpc-error-code'
 import { evaluateHostDetails, type RuntimeHostDetails } from './runtime-environment-host-details'
 
 type RuntimeEnvironmentCatalog = {

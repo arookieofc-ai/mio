@@ -1,17 +1,38 @@
+import { useCallback, useState } from 'react'
+import { useRouter } from 'expo-router'
 import { HostProtocolGate } from '../components/host-connection/HostProtocolGate'
-import { MobileDictationHostProvider } from '../dictation/mobile-dictation-host'
-import { MobileDictationPillLayer } from '../dictation/MobileDictationPill'
-import { NewWorkspaceLauncher } from './NewWorkspacePageScreen'
+import { MobileWebShellScreen } from '../mobile-web-shell/MobileWebShellScreen'
+import type { ShellOverlayLoad } from '../mobile-web-shell/presentation/shell-overlay-load'
+import { shellScreenRoute } from '../mobile-web-shell/routing/shell-screen-route'
+import { NewWorkspaceLoadingDrawer } from './NewWorkspaceLoadingDrawer'
 import { OpenHostListInstead } from './open-host-list-instead'
 
-// Home owns this launcher even when a paired desktop serves an older workspace page.
+const LOADING: ShellOverlayLoad = { kind: 'loading', download: null }
+
 export function NewWorkspaceOverlay({ hostId }: { hostId: string }) {
+  const router = useRouter()
+  const [load, setLoad] = useState(LOADING)
+  // Keep the drag handler stable across download rerenders.
+  const cancel = useCallback(() => router.back(), [router])
+  const route = shellScreenRoute({ pathname: `/h/${encodeURIComponent(hostId)}/new-workspace` })
+  if (route === null || load.kind === 'unavailable') {
+    return <OpenHostListInstead hostId={hostId} />
+  }
   return (
-    <HostProtocolGate hostId={hostId} blocked={<OpenHostListInstead hostId={hostId} />}>
-      <MobileDictationHostProvider>
-        <NewWorkspaceLauncher hostId={hostId} />
-        <MobileDictationPillLayer />
-      </MobileDictationHostProvider>
-    </HostProtocolGate>
+    <>
+      {/* Recreate the host gate supplied by /h layout because this overlay lives over Home. */}
+      <HostProtocolGate
+        hostId={hostId}
+        transparentWhilePending
+        blocked={<OpenHostListInstead hostId={hostId} />}
+      >
+        <MobileWebShellScreen hostId={hostId} route={route} onOverlayLoad={setLoad} />
+      </HostProtocolGate>
+      <NewWorkspaceLoadingDrawer
+        visible={load.kind === 'loading'}
+        download={load.kind === 'loading' ? load.download : null}
+        onCancel={cancel}
+      />
+    </>
   )
 }
