@@ -61,13 +61,13 @@ export function allowsTeamCatalogSource(
   source: CatalogSource,
   capabilities: MioCloudCapabilities | undefined
 ): boolean {
+  if (!hasMioCloudPluginPolicy(capabilities)) {
+    return !findInternalCatalog(source, capabilities)
+  }
   if (capabilities?.flags[flags.plugins] === false) {
     return false
   }
   if (findInternalCatalog(source, capabilities)) {
-    return hasMioCloudPluginPolicy(capabilities)
-  }
-  if (!hasMioCloudPluginPolicy(capabilities)) {
     return true
   }
   if (isOfficialPluginChannel(source)) {

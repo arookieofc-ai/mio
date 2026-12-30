@@ -158,7 +158,7 @@ it('does not apply organization plugin policy without its Enterprise grant', () 
     ref: 'main'
   } as const
   const capabilities: MioCloudCapabilities = {
-    flags: { team_settings: true },
+    flags: { team_settings: true, plugins: false, 'plugins.official': false },
     refreshedAt: 1,
     edition: MIO_PRODUCT_EDITION_ENTERPRISE,
     grants: { [MIO_CAPABILITY_KEYS.organization]: true },
