@@ -42,7 +42,7 @@ export function useFileSharer(): FileSharer | null {
             ),
             translate(
               'files.fileExplorerRowActions.shareHostOutdated',
-              'Update Mio where this workspace runs to share files'
+              'Update Orca where this workspace runs to share files'
             )
           )
         }
@@ -71,7 +71,7 @@ export function useFileSharer(): FileSharer | null {
                 throw new FileShareRefusedError(
                   translate(
                     'chat.nativeChatImageViewer.photosAccessDenied',
-                    'Allow Mio to add photos in Settings'
+                    'Allow Orca to add photos in Settings'
                   )
                 )
               }
@@ -83,7 +83,7 @@ export function useFileSharer(): FileSharer | null {
                 ),
                 translate(
                   'files.filePreviewShare.videoHostOutdated',
-                  'Update Mio where this workspace runs to save videos'
+                  'Update Orca where this workspace runs to save videos'
                 )
               )
             }

@@ -1,7 +1,7 @@
 import { getMediaLibraryPermissionsAsync, PermissionStatus } from 'expo-image-picker'
 import { useMemo } from 'react'
 import { Platform } from 'react-native'
-import { saveImageToPhotos, shareFile } from '../../../modules/mio-mobile-web-shell/src/index'
+import { saveImageToPhotos, shareFile } from '../../../modules/orca-mobile-web-shell/src/index'
 import { mobileFileMediaMime } from '../../files/media/mobile-file-media'
 import { fileShareParamsSchema } from '../../mobile-web-shell/bridge/native-capabilities/bridge-native-verbs'
 import { videoSaveParamsSchema } from '../../mobile-web-shell/bridge/native-capabilities/bridge-video-save-verb'
@@ -18,7 +18,7 @@ export function createNativeFileSharer(
   isFocused: () => boolean
 ) {
   const handoff = createNativeHostFileHandoff({
-    folder: 'mio-file-share',
+    folder: 'orca-file-share',
     noun: 'file',
     outdatedHostCode: 'native_file_host_outdated',
     allowEmpty: true,
@@ -41,7 +41,7 @@ export function createNativeFileSharer(
   }
 }
 
-// iOS asks for add-only access. From Android 10 the gallery takes a video without storage access, which Mio does not ask for.
+// iOS asks for add-only access. From Android 10 the gallery takes a video without storage access, which Orca does not ask for.
 function phoneSavesVideos(): boolean {
   return Platform.OS === 'ios' || (Platform.OS === 'android' && Number(Platform.Version) >= 29)
 }
@@ -52,7 +52,7 @@ async function refuseDeniedPhotosAccess(): Promise<void> {
   if (status === PermissionStatus.DENIED) {
     throw new BridgeNativeVerbRefusedError(
       'native_image_permission_denied',
-      'Mio is not allowed to add to Photos'
+      'Orca is not allowed to add to Photos'
     )
   }
 }
@@ -94,7 +94,7 @@ export function createNativeVideoSaver(
   isFocused: () => boolean
 ) {
   const handoff = createNativeHostFileHandoff({
-    folder: 'mio-video-save',
+    folder: 'orca-video-save',
     noun: 'video',
     outdatedHostCode: 'native_file_host_outdated',
     allowEmpty: false,

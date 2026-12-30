@@ -20,14 +20,14 @@ import {
   type HostQueryPersistence
 } from '../../query/host-query-persistence'
 import { keepNativeHostQueries } from '../../query/native-query-persistence'
-import { createMioQueryClient, getActiveNativeQueryClient } from '../../query/mio-query-client'
+import { createOrcaQueryClient, getActiveNativeQueryClient } from '../../query/orca-query-client'
 import { sessionTabsFamily, sessionTabsKey } from '../../session/tabs/mobile-session-last-tabs'
 import { sessionTabsListRead } from '../../session/tabs/mobile-session-tab-read-operations'
 import { prepareMobileDeviceKeyAuthSession } from '../../transport/encryption/mobile-device-key-auth-session'
 import { connectMobileRelayRpcSession } from '../../transport/relay/mobile-relay-rpc-session'
 import { waitForAuthenticated } from '../../transport/relay/replacement-session-authentication'
 import { homeWorktreeCountsQuery } from '../../worktree/catalog/home-host-worktree-fetch'
-import type { MioPushPayload } from '../payload-identity/push-payload'
+import type { OrcaPushPayload } from '../payload-identity/push-payload'
 import { resolveHostIdForFingerprint } from '../payload-identity/push-host-fingerprint'
 
 // Stay comfortably under iOS's ~30 s background remote-notification execution budget.
@@ -63,7 +63,7 @@ function recordSyncAttempt(fingerprint: string, now: number): void {
  * mounted native QueryClient (when warm) and encrypted DeviceStore so opening the app paints
  * up-to-date data on frame 1 without waiting for a cold connect.
  */
-export async function syncPushNotificationInBackground(payload: MioPushPayload): Promise<void> {
+export async function syncPushNotificationInBackground(payload: OrcaPushPayload): Promise<void> {
   if (Platform.OS === 'web' || AppState.currentState === 'active') {
     return
   }
@@ -110,7 +110,7 @@ export async function syncPushNotificationInBackground(payload: MioPushPayload):
   })
 
   let ephemeralPersistence: HostQueryPersistence | null = null
-  let ephemeralQueryClient: ReturnType<typeof createMioQueryClient> | null = null
+  let ephemeralQueryClient: ReturnType<typeof createOrcaQueryClient> | null = null
 
   try {
     const store = processDeviceStore()
@@ -163,13 +163,13 @@ export async function syncPushNotificationInBackground(payload: MioPushPayload):
     // Write directly into the mounted native QueryClient when warm so Home updates immediately,
     // falling back to an ephemeral client that flushes to DeviceStore on headless launches.
     const mountedClient = getActiveNativeQueryClient()
-    let targetQueryClient: ReturnType<typeof createMioQueryClient>
+    let targetQueryClient: ReturnType<typeof createOrcaQueryClient>
     let targetPersistence: HostQueryPersistence | null
     if (mountedClient) {
       targetQueryClient = mountedClient
       targetPersistence = keepNativeHostQueries(mountedClient, host.id)
     } else {
-      ephemeralQueryClient = createMioQueryClient()
+      ephemeralQueryClient = createOrcaQueryClient()
       ephemeralPersistence = createHostQueryPersistence(ephemeralQueryClient, {
         hostId: host.id,
         read: (keys) => store.read(host.id, 'cache', keys),

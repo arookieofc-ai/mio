@@ -211,7 +211,7 @@ export const BOT_PURPOSES_FAMILY = 'bots.purposes'
 /** Takes a host's reply to an edit, so every screen shows it before the next read. */
 export function publishHostBot(key: string, bot: PhoneBot, queryClient: QueryClient): void {
   const [hostId, exec = LOCAL_EXECUTION_HOST_ID] = key.split('\n')
-  const filter = { queryKey: ['mio', hostId, BOT_PURPOSES_FAMILY, { exec }] }
+  const filter = { queryKey: ['orca', hostId, BOT_PURPOSES_FAMILY, { exec }] }
   // A first read in flight would otherwise absorb the invalidation and publish pre-edit purposes.
   void queryClient.cancelQueries(filter)
   void queryClient.invalidateQueries(filter)

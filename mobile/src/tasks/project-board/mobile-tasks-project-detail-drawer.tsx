@@ -303,7 +303,7 @@ export function renderMobileTasksProjectDetailDrawer(
                     ? undefined
                     : t(
                         'tasks.projectDetailDrawer.mergeRepositoryRequirement',
-                        'Merge requires this repository in Mio.'
+                        'Merge requires this repository in Orca.'
                       )
                 }
                 leading={<GitBranch size={16} color={colors.textPrimary} />}
