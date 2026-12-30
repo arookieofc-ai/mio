@@ -33,7 +33,9 @@ function nativeAccount(): Partial<MioProfileApi> {
             void call<MioCloudSignInProgress | null>('auth-progress')
               .then(async (current) => {
                 if (current?.link && current.link === progress.link) {
-                  await window.api.shell.openUrl(current.link)
+                  const { openAppHttpLink } =
+                    await import('../../../lib/browser/navigation/app-http-link-open')
+                  openAppHttpLink(current.link, { destination: 'system' })
                 }
               })
               .catch(() => {})

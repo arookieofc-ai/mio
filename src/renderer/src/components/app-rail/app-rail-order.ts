@@ -14,7 +14,6 @@ export const DEFAULT_APP_RAIL_ORDER = [
   'chat',
   'workbench',
   'bots',
-  'agents',
   ...APP_RAIL_DESTINATION_IDS,
   ...WORKSPACE_PANEL_VIEW_IDS
 ] as const
