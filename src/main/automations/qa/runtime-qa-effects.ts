@@ -53,6 +53,15 @@ function commandOutput(result: { stdout: string; stderr: string; error?: string 
     .slice(-8000)
 }
 
+function summaryMarker(run: QaRun): string {
+  const feedback = run.feedback.map((note) => [note.id, note.author, note.body]).join('\n')
+  const fingerprint = createHash('sha256')
+    .update(`${run.id}\n${feedback}`)
+    .digest('hex')
+    .slice(0, 24)
+  return `<!-- orca-qa-summary:${fingerprint} -->`
+}
+
 export function createRuntimeQaEffects(options: RuntimeQaEffectsOptions): RuntimeQaEffects {
   const gh = options.gh ?? ghExecFileAsync
   const testTimeoutSeconds = Math.max(1, options.testTimeoutSeconds ?? DEFAULT_TEST_TIMEOUT_SECONDS)
@@ -199,6 +208,55 @@ export function createRuntimeQaEffects(options: RuntimeQaEffectsOptions): Runtim
       return Array.from(new Set(feedback.map((note) => note.body.trim()).filter(Boolean)))
         .map((body) => `• ${body}`)
         .join('\n')
+    },
+
+    async publishSummary(run, summary) {
+      const project = run.rule.project
+      if (!project || project.provider !== 'github' || !run.ticket) {
+        return
+      }
+      const repo = projectRepo(project)
+      const ticketNumber = run.ticket.number
+      const marker = summaryMarker(run)
+      await withGitHubOperationSlot(async () => {
+        const commentsResponse = await gh(
+          [
+            'api',
+            '--paginate',
+            '--slurp',
+            `repos/${repo}/issues/${ticketNumber}/comments?per_page=100`
+          ],
+          { host: project.host, idempotent: true }
+        )
+        const commentPages: {
+          body?: unknown
+        }[][] = JSON.parse(commentsResponse.stdout)
+        if (commentPages.flat().some((comment) => String(comment.body ?? '').includes(marker))) {
+          return
+        }
+        const sources = run.feedback
+          .map((note) => {
+            const source = note.url ? ` · ${note.url}` : ''
+            return `- ${note.author}${source}`
+          })
+          .join('\n')
+        const body = [
+          'Mio QA 反馈汇总',
+          '',
+          summary.trim(),
+          ...(sources ? ['', '原始反馈', sources] : []),
+          '',
+          marker
+        ].join('\n')
+        await gh(
+          ['api', '-X', 'POST', `repos/${repo}/issues/${ticketNumber}/comments`, '--input', '-'],
+          {
+            host: project.host,
+            stdin: JSON.stringify({ body }),
+            idempotent: false
+          }
+        )
+      })
     },
 
     marker(run) {
