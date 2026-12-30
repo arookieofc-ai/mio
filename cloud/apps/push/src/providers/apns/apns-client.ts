@@ -41,9 +41,7 @@ export function apnsBody(delivery: PushDelivery): string {
             alert: { title: delivery.title, body: delivery.body },
             ...(delivery.badge === undefined ? {} : { badge: delivery.badge }),
             ...(delivery.sound === false ? {} : { sound: 'default' }),
-            'thread-id': delivery.hostFingerprint,
-            // Wake suspended iOS clients on alert arrival so fresh state is cached before the user taps (#86942).
-            'content-available': 1
+            'thread-id': delivery.hostFingerprint
           },
     mio: delivery.mio
   })
