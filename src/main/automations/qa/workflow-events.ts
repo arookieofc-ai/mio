@@ -1,5 +1,6 @@
-import { DatabaseSync } from 'node:sqlite'
 import type { QaRule, QaRun } from '../../../shared/automations/qa-workflow'
+import SyncDatabase from '../../sqlite/sync-database'
+import type { QaDatabase } from './qa-sqlite'
 
 export type WorkflowEvent = {
   id: string
@@ -32,10 +33,10 @@ export class LocalWorkflowBus implements WorkflowEventBus {
 }
 
 export class WorkflowStore {
-  private readonly db: DatabaseSync
+  private readonly db: QaDatabase
 
   constructor(file: string) {
-    this.db = new DatabaseSync(file)
+    this.db = new SyncDatabase(file)
     this.ensureRuleSchema()
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS qa_runs (id TEXT PRIMARY KEY, revision INTEGER, data TEXT);

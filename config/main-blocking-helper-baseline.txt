@@ -2,7 +2,6 @@
 # function, per file, in event-loop code (Electron main, miod, daemon, preload; worker-only modules excluded).
 # This is a RATCHET: counts may only go DOWN.
 # Prune: node config/scripts/static-analysis/ratchets/runtime-lifecycle/check-main-blocking-helper-ratchet.mjs --prune
-2 src/main/automations/qa/github-webhook-receiver.ts # webhook handler calls the transactional delivery and run registries
 1 src/main/acp/launch/acp-launch-command.ts
 2 src/main/acp/launch/acp-private-temp.ts
 1 src/main/acp/launch/acp-structured-launch-preparation.ts # moved from acp-structured-acquire.ts with the private-temp connect call

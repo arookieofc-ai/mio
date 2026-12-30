@@ -1,6 +1,6 @@
-import type { DatabaseSync } from 'node:sqlite'
 import type { ServerResponse } from 'node:http'
 import type { QaWebhookFeedback } from './github-webhook-receiver'
+import type { QaDatabase } from './qa-sqlite'
 
 export type ParsedQaComment = {
   deliveryId: string
@@ -8,7 +8,7 @@ export type ParsedQaComment = {
 }
 
 export async function persistQaComment(
-  db: DatabaseSync,
+  db: QaDatabase,
   sink: (feedback: QaWebhookFeedback) => Promise<void>,
   parsed: ParsedQaComment,
   respond: (res: ServerResponse, status: number, body: Record<string, unknown>) => void,

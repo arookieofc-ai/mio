@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { DatabaseSync } from 'node:sqlite'
+import type { QaDatabase } from './qa-sqlite'
 
 const DEFAULT_TTL_MS = 10 * 60_000
 
@@ -8,7 +8,7 @@ export class GitHubAppCallbackStateStore {
 
   constructor(
     private readonly ttlMs = DEFAULT_TTL_MS,
-    private readonly db?: DatabaseSync
+    private readonly db?: QaDatabase
   ) {
     db?.exec(`
       CREATE TABLE IF NOT EXISTS qa_github_app_callback_states (

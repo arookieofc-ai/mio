@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite'
+import type { QaDatabase } from './qa-sqlite'
 
 export type QaGitHubInstallation = {
   installationId: string
@@ -9,7 +9,7 @@ export type QaGitHubInstallation = {
 }
 
 export class GitHubAppInstallationRegistry {
-  constructor(private readonly db: DatabaseSync) {
+  constructor(private readonly db: QaDatabase) {
     db.exec(`
       CREATE TABLE IF NOT EXISTS qa_github_installations (
         installation_id TEXT PRIMARY KEY,

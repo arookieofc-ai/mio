@@ -1,7 +1,7 @@
-import type { DatabaseSync } from 'node:sqlite'
 import type { QaWebhookRun } from './github-webhook-receiver'
+import type { QaDatabase } from './qa-sqlite'
 
-export function qaWebhookRunRegistered(db: DatabaseSync, run: QaWebhookRun): boolean {
+export function qaWebhookRunRegistered(db: QaDatabase, run: QaWebhookRun): boolean {
   const row = db
     .prepare(`SELECT owner,repo,issue_number,marker FROM qa_webhook_runs WHERE run_id=?`)
     .get(run.runId)

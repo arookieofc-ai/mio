@@ -1,5 +1,5 @@
-import { DatabaseSync } from 'node:sqlite'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import SyncDatabase from '../../sqlite/sync-database'
 import type { QaEngine } from './qa-engine'
 import { GitHubAppInstallationRegistry } from './github-app-installations'
 import { persistQaComment } from './github-webhook-comment'
@@ -13,6 +13,7 @@ import {
   respondGitHubWebhook,
   verifyGitHubWebhookSignature
 } from './github-webhook-http'
+import type { QaDatabase } from './qa-sqlite'
 const QA_MARKER = /^<!--\s*orca-qa:([^:\s]+):([0-9a-f]{7,64})\s*-->$/i
 export type QaWebhookRun = {
   runId: string
@@ -121,7 +122,7 @@ function parseComment(body: Buffer, deliveryId: string): ParsedComment | null {
 }
 
 export class GitHubQaWebhookReceiver {
-  private readonly db: DatabaseSync
+  private readonly db: QaDatabase
   private readonly installations: GitHubAppInstallationRegistry
   private appSecret: string
   private server: Server | null = null
@@ -132,7 +133,7 @@ export class GitHubQaWebhookReceiver {
       throw new Error('Webhook secret is required')
     }
     this.appSecret = options.appSecret ?? options.secret
-    this.db = new DatabaseSync(options.stateFile)
+    this.db = new SyncDatabase(options.stateFile)
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS qa_webhook_runs (
         run_id TEXT PRIMARY KEY, owner TEXT NOT NULL, repo TEXT NOT NULL,
