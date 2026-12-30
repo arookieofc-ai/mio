@@ -61,7 +61,6 @@ export class AutomationService {
   private readonly terminalLauncher: Launch.AutomationTerminalLauncher | null
   private readonly botDispatcher: Launch.AutomationBotLauncher | null
   private readonly chatDispatcher: Launch.AutomationChatLauncher | null
-  private readonly onRunCompleted: AutomationServiceOptions['onRunCompleted'] | null
   /** Shares this service's lanes and tick; `drain` closes unused completed run terminals. */
   readonly runTerminalRetention: RunTerminalRetention | null
   once: AutomationOnceEffects | null = null
@@ -70,6 +69,7 @@ export class AutomationService {
   private readonly runs: AutomationRunWriter
   private readonly completionWatcher: AutomationRunCompletionWatcher | null
   private readonly dispatchQueue: ReturnType<typeof createAutomationDispatchQueue>
+  private readonly onRunCompleted: AutomationServiceOptions['onRunCompleted']
   /** Desktop automation traffic holds this lease to defer queued external probes. */
   externalProbePriority: (<T>(run: () => T) => T) | null = null
   readonly wakeGate = new AutomationWakeGate()
@@ -85,8 +85,8 @@ export class AutomationService {
     this.terminalLauncher = opts.terminalLauncher ?? null
     this.botDispatcher = opts.botDispatcher ?? null
     this.chatDispatcher = opts.chatDispatcher ?? null
-    this.onRunCompleted = opts.onRunCompleted ?? null
     this.publish = opts.onAutomationsChanged ?? null
+    this.onRunCompleted = opts.onRunCompleted
     this.runs = createAutomationRunWriter(store, this.publish)
     this.dispatchQueue = createAutomationDispatchQueue({
       store,
@@ -218,10 +218,12 @@ export class AutomationService {
       claudeUsage: this.claudeUsage,
       codexUsage: this.codexUsage
     })
-    if (this.onRunCompleted) {
-      void Promise.resolve(this.onRunCompleted(completed)).catch((error: unknown) => {
-        console.warn('[automations] run completion callback failed:', error)
-      })
+    if (this.onRunCompleted && completed.status === 'completed') {
+      try {
+        await this.onRunCompleted(completed)
+      } catch (error) {
+        console.error('[automations] completed-run hook failed', error)
+      }
     }
     return completed
   }
