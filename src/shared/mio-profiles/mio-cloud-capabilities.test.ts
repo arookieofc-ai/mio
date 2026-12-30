@@ -8,6 +8,12 @@ import {
   isMioCapabilityDocumentExpired,
   normalizeMioCapabilityDocument
 } from './mio-cloud-capabilities'
+import {
+  MIO_CAPABILITY_DENIED_CODE,
+  MioCapabilityDeniedError,
+  assertMioCapability,
+  mioCapabilityDenialReason
+} from './mio-capability-admission'
 
 it('normalizes a legacy response to Core without granting enterprise capabilities', () => {
   const document = normalizeMioCapabilityDocument({ flags: { 'relay.use': true } }, 100)
@@ -81,4 +87,42 @@ it('does not grant capabilities after the document expires', () => {
   expect(
     hasMioCapability({ ...document, flags: {}, refreshedAt: 100 }, MIO_CAPABILITY_KEYS.audit)
   ).toBe(false)
+})
+
+it('does not let a Core document grant an Enterprise capability', () => {
+  const capabilities = {
+    flags: {},
+    refreshedAt: 100,
+    edition: MIO_PRODUCT_EDITION_CORE,
+    grants: { [MIO_CAPABILITY_KEYS.organization]: true }
+  }
+
+  expect(hasMioCapability(capabilities, MIO_CAPABILITY_KEYS.organization)).toBe(false)
+  expect(mioCapabilityDenialReason(capabilities, MIO_CAPABILITY_KEYS.organization, 100)).toBe(
+    'edition'
+  )
+})
+
+it('throws a stable admission error for a missing grant', () => {
+  const capabilities = {
+    flags: {},
+    refreshedAt: 100,
+    edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+    grants: {}
+  }
+
+  expect(() => assertMioCapability(capabilities, MIO_CAPABILITY_KEYS.audit, 100)).toThrow(
+    `${MIO_CAPABILITY_DENIED_CODE}:${MIO_CAPABILITY_KEYS.audit}:missing`
+  )
+
+  try {
+    assertMioCapability(capabilities, MIO_CAPABILITY_KEYS.audit, 100)
+  } catch (error) {
+    expect(error).toBeInstanceOf(MioCapabilityDeniedError)
+    expect(error).toMatchObject({
+      code: MIO_CAPABILITY_DENIED_CODE,
+      capability: MIO_CAPABILITY_KEYS.audit,
+      reason: 'missing'
+    })
+  }
 })
