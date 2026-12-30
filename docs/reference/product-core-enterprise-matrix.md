@@ -139,7 +139,7 @@ Core 边界回归会遍历全部 Enterprise capability key，确保伪造的 Ent
 
 Cloud 返回没有契约字段时会保留 legacy 形态。已安装的显式契约会在滚动发布期间保留，旧服务响应不能把 Enterprise contract 降级成 legacy 状态。
 
-服务器端 `mioAccount.status` 和订阅事件会附带可选的 `capabilitySummary`。它只包含 edition、有效的 grant 名称、有效期和组织绑定信息，不会暴露访问令牌。旧客户端可以忽略这个字段，旧会话会标记为 `contract: 'legacy'`，不会凭摘要获得新的 Enterprise 权限。
+服务器端 `mioAccount.status` 和订阅事件会附带可选的 `capabilitySummary`。它只包含 edition、声明的 grant 名称、有效期和组织绑定信息，不会暴露访问令牌。过期或组织错配状态会单独标记，声明的 grant 不代表当前可用权限。旧客户端可以忽略这个字段，旧会话会标记为 `contract: 'legacy'`，不会凭摘要获得新的 Enterprise 权限。
 
 服务器设置页会显示 Core 或 Enterprise edition，并在契约过期或组织错配时显示停用提示。
 
