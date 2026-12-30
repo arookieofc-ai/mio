@@ -17,7 +17,12 @@ import {
   assertMioCapabilityForOrg,
   mioCapabilityDenialReason
 } from './mio-capability-admission'
-import { getGoverningTeamCapabilities, MIO_CLOUD_TEAM_SETTINGS } from './mio-cloud-team-policy'
+import {
+  getDesktopReportingOrgIds,
+  getGoverningTeamCapabilities,
+  MIO_CLOUD_DESKTOP_REPORTING,
+  MIO_CLOUD_TEAM_SETTINGS
+} from './mio-cloud-team-policy'
 
 it('normalizes a legacy response to Core without granting enterprise capabilities', () => {
   const document = normalizeMioCapabilityDocument({ flags: { 'relay.use': true } }, 100)
@@ -158,6 +163,33 @@ it('reports an organization mismatch through the admission contract', () => {
   expect(() =>
     assertMioCapabilityForOrg(capabilities, MIO_CAPABILITY_KEYS.organization, 'other', 100)
   ).toThrow('mio_capability_denied:org.management:org')
+})
+
+it('requires the device reporting grant for new capability sessions', () => {
+  const policy = { orgIds: ['acme'], reportingOrgIds: ['acme'] }
+  const base = {
+    flags: { [MIO_CLOUD_TEAM_SETTINGS]: true, [MIO_CLOUD_DESKTOP_REPORTING]: true },
+    teamPolicy: policy,
+    refreshedAt: 100
+  }
+
+  expect(
+    getDesktopReportingOrgIds({
+      ...base,
+      edition: MIO_PRODUCT_EDITION_CORE,
+      grants: {}
+    })
+  ).toEqual([])
+  expect(
+    getDesktopReportingOrgIds({
+      ...base,
+      edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+      grants: {
+        [MIO_CAPABILITY_KEYS.organization]: true,
+        [MIO_CAPABILITY_KEYS.deviceReporting]: true
+      }
+    })
+  ).toEqual(['acme'])
 })
 
 it('throws a stable admission error for a missing grant', () => {

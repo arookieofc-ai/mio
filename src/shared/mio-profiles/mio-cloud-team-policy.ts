@@ -63,6 +63,12 @@ export function getDesktopReportingOrgIds(
   if (capabilities?.flags[MIO_CLOUD_DESKTOP_REPORTING] !== true) {
     return []
   }
+  if (
+    hasMioCapabilityContract(capabilities) &&
+    !hasMioCapability(capabilities, MIO_CAPABILITY_KEYS.deviceReporting)
+  ) {
+    return []
+  }
   const policy = getGoverningTeamCapabilities(capabilities)?.teamPolicy
   return policy?.reportingOrgIds?.filter((id) => policy.orgIds.includes(id)) ?? []
 }

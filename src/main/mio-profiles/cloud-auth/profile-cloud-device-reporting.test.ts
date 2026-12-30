@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { MioCloudCapabilities } from '../../../shared/mio-profiles/mio-cloud-capabilities'
+import {
+  MIO_CAPABILITY_KEYS,
+  MIO_PRODUCT_EDITION_ENTERPRISE
+} from '../../../shared/mio-profiles/mio-cloud-capabilities'
 import type { MioCloudSession } from '../cloud-session/profile-cloud-session-store'
 import { getMioCloudAuthConfig } from './profile-cloud-auth-config'
 import {
@@ -26,6 +30,11 @@ it('keeps device data off authorization requests and only uploads after fresh op
   const optedIn: MioCloudCapabilities = {
     flags: { team_settings: true, 'desktop.deviceReporting': true },
     refreshedAt: 1,
+    edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+    grants: {
+      [MIO_CAPABILITY_KEYS.organization]: true,
+      [MIO_CAPABILITY_KEYS.deviceReporting]: true
+    },
     teamPolicy: { orgIds: ['org_team'], reportingOrgIds: ['org_team'] }
   }
   const session: MioCloudSession = {
