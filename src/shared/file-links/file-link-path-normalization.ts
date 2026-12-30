@@ -4,6 +4,11 @@ type NormalizedAbsolutePath = {
   rootKind: 'posix' | 'windows' | 'unc'
 }
 
+export type NormalizeAbsolutePathOptions = {
+  /** Compare POSIX paths by NFC spelling on filesystems that treat canonical Unicode spellings as one name. */
+  foldUnicode?: boolean
+}
+
 function normalizeSegments(pathValue: string): string[] {
   const segments = pathValue.split(/[\\/]+/)
   const stack: string[] = []
@@ -23,7 +28,10 @@ function normalizeSegments(pathValue: string): string[] {
   return stack
 }
 
-export function normalizeAbsolutePath(pathValue: string): NormalizedAbsolutePath | null {
+export function normalizeAbsolutePath(
+  pathValue: string,
+  options?: NormalizeAbsolutePathOptions
+): NormalizedAbsolutePath | null {
   const windowsDriveMatch = /^([A-Za-z]):[\\/]*(.*)$/.exec(pathValue)
   if (windowsDriveMatch) {
     const driveLetter = windowsDriveMatch[1].toUpperCase()
@@ -54,7 +62,7 @@ export function normalizeAbsolutePath(pathValue: string): NormalizedAbsolutePath
     const normalized = `/${normalizeSegments(pathValue).join('/')}`.replace(/\/+$/, '') || '/'
     return {
       normalized,
-      comparisonKey: normalized,
+      comparisonKey: options?.foldUnicode ? normalized.normalize('NFC') : normalized,
       rootKind: 'posix'
     }
   }

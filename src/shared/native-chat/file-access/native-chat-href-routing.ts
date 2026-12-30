@@ -1,7 +1,9 @@
 import { isWindowsAbsolutePathLike } from '../../file-access/cross-platform-path'
 import {
   BARE_FILE_LOCATION_PATTERN,
+  encodeLocalPathHashes,
   formatFileLinkLocation,
+  fileLinkFragmentIndex,
   parseFileHrefLocation,
   parseFileLinkLocation,
   splitPathLineHash,
@@ -74,7 +76,7 @@ function parseLineFragment(hash: string): ChatFileLocation {
 }
 
 function stripQueryAndHash(value: string): { pathText: string } & ChatFileLocation {
-  const hashIndex = value.indexOf('#')
+  const hashIndex = fileLinkFragmentIndex(value)
   const queryIndex = value.indexOf('?')
   const suffixIndex =
     hashIndex === -1 ? queryIndex : queryIndex === -1 ? hashIndex : Math.min(hashIndex, queryIndex)
@@ -167,7 +169,7 @@ export function routeNativeChatHref(href: string | null | undefined): NativeChat
   if (/^file:/i.test(trimmed)) {
     let url: URL
     try {
-      url = new URL(trimmed)
+      url = new URL(encodeLocalPathHashes(trimmed))
     } catch {
       return { kind: 'none' }
     }

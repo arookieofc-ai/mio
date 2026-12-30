@@ -9,6 +9,7 @@ import { parseWslUncPath } from '../../file-access/wsl-paths'
 import { extractUncShareHost, isSameUncHost } from '../../file-access/unc-host'
 
 export type TerminalFileUrlTarget = {
+  rangeEnd?: LineHashLocation['rangeEnd']
   filePath: string
   line: number | null
   column: number | null
@@ -43,8 +44,13 @@ function parseUrlPathLineSuffix(
   if (!location || location.pathText === pathname) {
     return null
   }
-  const { pathText, line, column } = location
-  return { suffixLength: pathname.length - pathText.length, line, column }
+  const { pathText, line, column, rangeEnd } = location
+  return {
+    suffixLength: pathname.length - pathText.length,
+    line,
+    column,
+    ...(rangeEnd ? { rangeEnd } : {})
+  }
 }
 
 export function resolveTerminalFileUrlTarget(
@@ -76,7 +82,12 @@ export function resolveTerminalFileUrlTarget(
   const suffixPath = suffix ? filePath.slice(0, -suffix.suffixLength) : ''
   const pathTarget =
     suffix && !suffixPath.endsWith('/') && !suffixPath.endsWith('\\')
-      ? { filePath: suffixPath, line: suffix.line, column: suffix.column }
+      ? {
+          filePath: suffixPath,
+          line: suffix.line,
+          column: suffix.column,
+          ...(suffix.rangeEnd ? { rangeEnd: suffix.rangeEnd } : {})
+        }
       : { filePath, line: null, column: null }
   const hashTarget = parseLineHashFragment(parsed.hash)
   // Why: a line-less fragment (`#L0`, overflow) must not hide a valid `:line(:col)` suffix.
@@ -88,6 +99,11 @@ export function resolveTerminalFileUrlTarget(
       ? parseUrlPathLineSuffix(parsed.search)
       : null
   return querySuffix
-    ? { filePath: pathTarget.filePath, line: querySuffix.line, column: querySuffix.column }
+    ? {
+        filePath: pathTarget.filePath,
+        line: querySuffix.line,
+        column: querySuffix.column,
+        ...(querySuffix.rangeEnd ? { rangeEnd: querySuffix.rangeEnd } : {})
+      }
     : pathTarget
 }

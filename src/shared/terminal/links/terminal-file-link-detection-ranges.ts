@@ -1,4 +1,5 @@
 import { parseExplicitFileLinkTarget } from '../../file-links/explicit-file-link-target'
+import { PROSE_LINE_RANGE_END } from '../../file-links/file-link-location'
 import { splitPathLineHash, TERMINAL_LINE_HASH_FRAGMENT } from './terminal-file-url-target'
 import type { ParsedTerminalFileLink } from './terminal-links'
 
@@ -13,8 +14,7 @@ export const LOCAL_PATH_CHAR = String.raw`[\p{L}\p{N}\p{M}._~\-/%+@\\()[\]\u30FB
 // SvelteKit `[id=integer]`, TanStack `{-$locale}` and language folders (`C#`) keep them.
 export const LOCAL_PATH_FOLDER_MARK = String.raw`(?:(?<=[\\/]\[{1,2}\w+)=(?=\w+\]{1,2}[\\/])|(?<=[\\/])\{-\$\w+\}(?=[\\/.])|(?<=[\\/][CFJQ])#(?=[\\/]))`
 // Why the lookahead: in `app.log:2026-12-29` and `a.ts:12-3rd` the text after `:number` is content, not a range.
-const LINE_RANGE_END = String.raw`-\d+(?::\d+)?(?![\p{L}\p{N}_\\/-]|:\d|\.[\p{L}\p{N}])`
-export const LOCAL_PATH_LOCATION = String.raw`(?::\d+(?::\d+)?(?:${LINE_RANGE_END})?)?(?:${TERMINAL_LINE_HASH_FRAGMENT})?`
+export const LOCAL_PATH_LOCATION = String.raw`(?::\d+(?::\d+)?(?:${PROSE_LINE_RANGE_END})?)?(?:${TERMINAL_LINE_HASH_FRAGMENT})?`
 
 export type DetectedTerminalFileLinkRange = {
   startIndex: number
@@ -156,9 +156,9 @@ export function terminalFileLinkRangesOverlap(
 }
 
 export function toParsedTerminalFileLink(
-  range: DetectedTerminalFileLinkRange
+  range: DetectedTerminalFileLinkRange,
+  lineHash = splitPathLineHash(range.text)
 ): ParsedTerminalFileLink | null {
-  const lineHash = splitPathLineHash(range.text)
   const parsed = parseExplicitFileLinkTarget(lineHash?.pathText ?? range.text)
   if (!parsed) {
     return null
@@ -169,6 +169,7 @@ export function toParsedTerminalFileLink(
     pathText: parsed.pathText,
     line: location.line,
     column: location.column,
+    ...(location.rangeEnd ? { rangeEnd: location.rangeEnd } : {}),
     startIndex: range.startIndex,
     endIndex: range.endIndex,
     displayText: range.text

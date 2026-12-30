@@ -2,12 +2,22 @@ import { isPositiveSafeInteger } from '../validation/positive-safe-integer'
 import { isKnownExtensionlessFilename } from './extensionless-filenames'
 
 export type ParsedFileLinkLocation = {
+  rangeEnd?: FileRangeEnd
   pathText: string
   line: number | null
   column: number | null
 }
 
-export type LineHashLocation = { line: number | null; column: number | null }
+/** One-based exclusive column. Without a column the entire last line is included. */
+export type FileRangeEnd = { line: number; column?: number }
+
+export type LineHashLocation = {
+  line: number | null
+  column: number | null
+  rangeEnd?: FileRangeEnd
+}
+
+export type LineColumnLocation = Pick<LineHashLocation, 'line' | 'column'>
 
 function parsePosition(digits: string | undefined): number | null {
   const position = Number(digits)
@@ -21,6 +31,32 @@ export function parseLineColumn(
 ): LineHashLocation {
   const line = parsePosition(lineDigits)
   return { line, column: line === null ? null : parsePosition(columnDigits) }
+}
+
+export function fileRangeEnd(
+  start: LineColumnLocation,
+  line: unknown,
+  column?: unknown
+): FileRangeEnd | undefined {
+  if (!isPositiveSafeInteger(line) || !start.line || line < start.line) {
+    return
+  }
+  if (column === undefined) {
+    return { line }
+  }
+  if (isPositiveSafeInteger(column) && (line > start.line || column > (start.column ?? 1))) {
+    return { line, column }
+  }
+  return undefined
+}
+
+function rangeEndFor(start: LineColumnLocation, endLine?: string, endColumn?: string) {
+  const rangeEnd = fileRangeEnd(
+    start,
+    Number(endLine),
+    endColumn === undefined ? undefined : Number(endColumn)
+  )
+  return rangeEnd ? { rangeEnd } : {}
 }
 
 /**
@@ -63,7 +99,7 @@ export function encodeLocalPathHashes(href: string): string {
 }
 
 /** The text after `#` in `#L10`, `#L10C5`, or a `#L10-L20` / `#L10-20` / `#L10C5-L20C2` range; captures the first line and column. */
-export const LINE_HASH_FRAGMENT_SOURCE = String.raw`[Ll](\d+)(?:[Cc](\d+))?(?:-[Ll]?\d+(?:[Cc]\d+)?)?`
+export const LINE_HASH_FRAGMENT_SOURCE = String.raw`[Ll](\d+)(?:[Cc](\d+))?(?:-[Ll]?(\d+)(?:[Cc](\d+))?)?`
 const LINE_HASH_FRAGMENT_REGEX = new RegExp(`^#?${LINE_HASH_FRAGMENT_SOURCE}$`)
 
 /** Parses a line hash fragment, with or without its `#`, opening a range at its first line. */
@@ -72,7 +108,8 @@ export function parseLineHashFragment(hash: string): LineHashLocation | null {
   if (!match) {
     return null
   }
-  return parseLineColumn(match[1], match[2])
+  const start = parseLineColumn(match[1], match[2])
+  return start.line === null ? null : { ...start, ...rangeEndFor(start, match[3], match[4]) }
 }
 
 /** Splits a trailing `#L<line>` fragment off a plain path. */
@@ -87,7 +124,9 @@ export function splitPathLineHash(
 /** The `:10`, `:10:5` or `:10-20` / `:10:5-20:2` range after a path; captures the first line and column. */
 // The offset in a timestamp filename like 2026-12-28T10:30:00-0500 or 2026-12-28T10:30:00.123-05:00 is part of the name.
 const TIMESTAMP = String.raw`\d{4}-\d\d-\d\d(?:[Tt_ ]|%20)\d\d:\d\d(?::\d\d(?:\.\d+)?)?[+-]\d\d:?\d\d`
-export const LINE_SUFFIX_SOURCE = String.raw`:(\d+)(?::(\d+))?(?:-\d+(?::\d+)?)?`
+export const LINE_SUFFIX_SOURCE = String.raw`:(\d+)(?::(\d+))?(?:-(\d+)(?::(\d+))?)?`
+// With the Unicode flag, keep dates and partial ranges out of terminal path matches.
+export const PROSE_LINE_RANGE_END = String.raw`-\d+(?::\d+)?(?![\p{L}\p{N}\p{M}_\\/-]|:\d|\.[\p{L}\p{N}_])`
 const FILE_LINK_LOCATION_REGEX = new RegExp(
   `^(.*?(?:${TIMESTAMP})?)(?:${LINE_SUFFIX_SOURCE})?$`,
   's'
@@ -100,7 +139,22 @@ export function parseFileLinkLocation(value: string): ParsedFileLinkLocation | n
     return null
   }
   // Why: pylint prints 0-based columns (`mod.py:1:0`); a 0 position must not hide the path.
-  return { pathText, ...parseLineColumn(match[2], match[3]) }
+  const location = parseLineColumn(match[2], match[3])
+  return { pathText, ...location, ...rangeEndFor(location, match[4], match[5]) }
+}
+
+/** Parse location punctuation before decoding, so a percent-encoded colon remains part of the filename. */
+export function parseFileHrefLocation(
+  rawPath: string,
+  decodedPath: string
+): ParsedFileLinkLocation {
+  const parsed = parseFileLinkLocation(rawPath)
+  const length = parsed ? rawPath.length - parsed.pathText.length : 0
+  const pathText = length ? decodedPath.slice(0, -length) : ''
+  if (!parsed || !pathText || pathText.endsWith('/') || pathText.endsWith('\\')) {
+    return { pathText: decodedPath, line: null, column: null }
+  }
+  return { ...parsed, pathText }
 }
 
 export const BARE_FILE_LOCATION_PATTERN = new RegExp(
@@ -127,10 +181,13 @@ export function formatFileLinkLocation(location: {
   pathText: string
   line: number | null
   column?: number | null
+  rangeEnd?: FileRangeEnd
 }): string {
   if (location.line === null) {
     return location.pathText
   }
   const column = location.column == null ? '' : `:${location.column}`
-  return `${location.pathText}:${location.line}${column}`
+  const end = location.rangeEnd
+  const suffix = end ? `-${end.line}${end.column ? `:${end.column}` : ''}` : ''
+  return `${location.pathText}:${location.line}${column}${suffix}`
 }

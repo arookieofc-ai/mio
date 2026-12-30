@@ -1,5 +1,7 @@
 import type { FileRangeEnd } from '../../file-links/file-link-location'
 import { normalizeAbsolutePath } from '../../file-links/file-link-path-normalization'
+import { sliceCandidatePastRootSegments } from '../../file-access/cross-platform-path'
+import type { NormalizeAbsolutePathOptions } from '../../file-links/file-link-path-normalization'
 import { resolveExplicitFileLinkTarget } from '../../file-links/explicit-file-link-target'
 import { detectBareFilenameLinks } from './terminal-bare-file-link-detection'
 import { readDollarNameRanges } from './terminal-dollar-name-path'
@@ -239,7 +241,7 @@ export function extractTerminalFileLinkReadings(
   const bare = detectBareFilenameLinks(markdown.remainingText, claimed)
   return {
     links: [...claimingLinks, ...bare.links].map(withLine).sort(byStart),
-    guesses: [...spacedPaths, ...bare.guesses].map(withLine),
+    guesses: [...markdown.guesses, ...spacedPaths, ...bare.guesses].map(withLine),
     repoRootGuesses: [...repoRootPaths, ...detectGitBraceRenameLinks(markdown.remainingText)].map(
       withLine
     )
@@ -270,9 +272,13 @@ function descendantPrefix(normalizedPath: string): string {
   return normalizedPath.endsWith('/') ? normalizedPath : `${normalizedPath}/`
 }
 
-export function isPathInsideWorktree(filePath: string, worktreePath: string): boolean {
-  const normalizedFile = normalizeAbsolutePath(filePath)
-  const normalizedWorktree = normalizeAbsolutePath(worktreePath)
+export function isPathInsideWorktree(
+  filePath: string,
+  worktreePath: string,
+  options?: NormalizeAbsolutePathOptions
+): boolean {
+  const normalizedFile = normalizeAbsolutePath(filePath, options)
+  const normalizedWorktree = normalizeAbsolutePath(worktreePath, options)
   if (
     !normalizedFile ||
     !normalizedWorktree ||
@@ -286,9 +292,13 @@ export function isPathInsideWorktree(filePath: string, worktreePath: string): bo
   return normalizedFile.comparisonKey.startsWith(descendantPrefix(normalizedWorktree.comparisonKey))
 }
 
-export function toWorktreeRelativePath(filePath: string, worktreePath: string): string | null {
-  const normalizedFile = normalizeAbsolutePath(filePath)
-  const normalizedWorktree = normalizeAbsolutePath(worktreePath)
+export function toWorktreeRelativePath(
+  filePath: string,
+  worktreePath: string,
+  options?: NormalizeAbsolutePathOptions
+): string | null {
+  const normalizedFile = normalizeAbsolutePath(filePath, options)
+  const normalizedWorktree = normalizeAbsolutePath(worktreePath, options)
   if (
     !normalizedFile ||
     !normalizedWorktree ||
@@ -304,5 +314,5 @@ export function toWorktreeRelativePath(filePath: string, worktreePath: string): 
   ) {
     return null
   }
-  return normalizedFile.normalized.slice(descendantPrefix(normalizedWorktree.normalized).length)
+  return sliceCandidatePastRootSegments(normalizedWorktree.comparisonKey, normalizedFile.normalized)
 }
