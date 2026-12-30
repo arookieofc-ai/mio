@@ -12,24 +12,51 @@ export type CanonicalPtyOwners = {
   tabIdByPtyId: Map<string, string>
 }
 
+function canonicalTerminalTabIds(
+  session: WorkspaceSessionState,
+  workspaceKey: string
+): Set<string> {
+  const tabIds = new Set<string>()
+  for (const tab of session.unifiedTabs?.[workspaceKey] ?? []) {
+    if (tab.contentType === 'terminal') {
+      tabIds.add(tab.entityId)
+    }
+  }
+  return tabIds
+}
+
+/** Only rows missing from the tab bar can lose bindings to another row. */
+export function readOwnersForLegacyRows(
+  session: WorkspaceSessionState,
+  workspaceKey: string,
+  rows: readonly TerminalTab[]
+): CanonicalPtyOwners | undefined {
+  const tabIds = canonicalTerminalTabIds(session, workspaceKey)
+  return rows.every((row) => tabIds.has(row.id)) ? undefined : indexPtyOwners(session, rows, tabIds)
+}
+
 export function readCanonicalPtyOwners(
   session: WorkspaceSessionState,
   workspaceKey: string,
   rows: readonly TerminalTab[]
 ): CanonicalPtyOwners {
-  const tabIds = new Set(
-    (session.unifiedTabs?.[workspaceKey] ?? [])
-      .filter((tab) => tab.contentType === 'terminal')
-      .map((tab) => tab.entityId)
-  )
+  return indexPtyOwners(session, rows, canonicalTerminalTabIds(session, workspaceKey))
+}
+
+function indexPtyOwners(
+  session: WorkspaceSessionState,
+  rows: readonly TerminalTab[],
+  tabIds: Set<string>
+): CanonicalPtyOwners {
   // Only valid surviving rows can claim PTYs; invalid mirrors must not evict valid owners.
-  const tabIdByPtyId = new Map(
-    rows
-      .filter((row) => tabIds.has(row.id) && isValidTerminalTabId(row.id))
-      .flatMap((row) =>
-        readPersistedTerminalPtyIds(session, row).claimable.map((ptyId) => [ptyId, row.id] as const)
-      )
-  )
+  const tabIdByPtyId = new Map<string, string>()
+  for (const row of rows) {
+    if (tabIds.has(row.id) && isValidTerminalTabId(row.id)) {
+      for (const ptyId of readPersistedTerminalPtyIds(session, row).claimable) {
+        tabIdByPtyId.set(ptyId, row.id)
+      }
+    }
+  }
   return { tabIds, tabIdByPtyId }
 }
 

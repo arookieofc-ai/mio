@@ -3,7 +3,7 @@
 import type { TerminalTab } from '../terminal-tab-types'
 import type { WorkspaceSessionState } from '../../workspace-session/workspace-session-state-types'
 import {
-  readCanonicalPtyOwners,
+  readOwnersForLegacyRows,
   readPersistedTerminalPtyIds,
   resolveCanonicalPtyClaim
 } from '../terminal-topology/legacy-terminal-row-claims'
@@ -14,15 +14,34 @@ export function adoptTouchedFoldedRows(
   stored: WorkspaceSessionState,
   patched: WorkspaceSessionState,
   loaded: WorkspaceSessionState,
-  workspaces: readonly string[] = Object.keys(stored.tabsByWorktree ?? {})
+  workspaces?: readonly string[]
 ): WorkspaceSessionState {
   let adopted = stored
-  for (const key of workspaces) {
+  const sameBindings =
+    stored.terminalLayoutsByTabId === patched.terminalLayoutsByTabId &&
+    stored.remoteSessionIdsByTabId === patched.remoteSessionIdsByTabId
+  if (
+    sameBindings &&
+    stored.tabsByWorktree === patched.tabsByWorktree &&
+    stored.unifiedTabs === patched.unifiedTabs
+  ) {
+    return stored
+  }
+  for (const key of workspaces ?? Object.keys(stored.tabsByWorktree ?? {})) {
     const rows = stored.tabsByWorktree?.[key]
-    if (!rows) {
+    // Only the rows, tab bar and local or remote bindings contribute to claimOf.
+    if (
+      !rows?.length ||
+      (sameBindings &&
+        rows === patched.tabsByWorktree?.[key] &&
+        stored.unifiedTabs?.[key] === patched.unifiedTabs?.[key])
+    ) {
       continue
     }
-    const canonical = readCanonicalPtyOwners(stored, key, rows)
+    const canonical = readOwnersForLegacyRows(stored, key, rows)
+    if (!canonical) {
+      continue
+    }
     for (const row of rows) {
       if (canonical.tabIds.has(row.id)) {
         continue

@@ -3,13 +3,13 @@
 import { isValidTerminalTabId } from '../terminal-surfaces/terminal-tab-id'
 import type { TerminalTab } from '../terminal-tab-types'
 import type { WorkspaceSessionState } from '../../workspace-session/workspace-session-state-types'
-import { readCanonicalPtyOwners, resolveCanonicalPtyClaim } from './legacy-terminal-row-claims'
+import { readOwnersForLegacyRows, resolveCanonicalPtyClaim } from './legacy-terminal-row-claims'
 
 /** Apply shutdown-list/fallback-terminal evidence per host partition; each partition lists only its own workspaces. */
 export function liveAtShutdown(session: WorkspaceSessionState): (key: string) => boolean {
-  const listed = session.activeWorktreeIdsOnShutdown
+  const listed = session.activeWorktreeIdsOnShutdown && new Set(session.activeWorktreeIdsOnShutdown)
   return listed
-    ? (key) => listed.includes(key)
+    ? (key) => listed.has(key)
     : (key) => (session.tabsByWorktree[key] ?? []).some((row) => row.ptyId)
 }
 
@@ -25,8 +25,11 @@ function sweepRows(
   key: string,
   rows: readonly TerminalTab[],
   live: boolean
-): RowSweep {
-  const canonical = readCanonicalPtyOwners(session, key, rows)
+): RowSweep | undefined {
+  const canonical = readOwnersForLegacyRows(session, key, rows)
+  if (!canonical) {
+    return undefined
+  }
   const unattached = new Set<string>()
   const hydrated: TerminalTab[] = []
   for (const row of rows) {
@@ -60,10 +63,11 @@ export function sweepUnattachedTerminalRows(
 ): WorkspaceSessionState {
   let next: WorkspaceSessionState | null = null
   for (const [key, rows] of Object.entries(session.tabsByWorktree ?? {})) {
-    const { unattached, hydrated } = sweepRows(session, key, rows, live(key))
-    if (unattached.size === 0) {
+    const sweep = sweepRows(session, key, rows, live(key))
+    if (!sweep || sweep.unattached.size === 0) {
       continue
     }
+    const { unattached, hydrated } = sweep
     next ??= {
       ...session,
       tabsByWorktree: { ...session.tabsByWorktree },

@@ -6,7 +6,7 @@ import type { WorkspaceSessionState } from '../../../../../shared/workspace-sess
 import type { AiVaultSessionTitle } from '../../../../../shared/ai-vault/contracts/ai-vault-session-title'
 import { isValidTerminalTabId } from '../../../../../shared/workspace-layout/terminal-surfaces/terminal-tab-id'
 import {
-  readCanonicalPtyOwners,
+  readOwnersForLegacyRows,
   resolveCanonicalPtyClaim,
   type CanonicalPtyOwners
 } from '../../../../../shared/workspace-layout/terminal-topology/legacy-terminal-row-claims'
@@ -14,7 +14,8 @@ import { clearTransientTerminalState } from './terminal-transient-state'
 
 /** Canonical/unified and legacy rows may share PTYs: retain uniquely owned panes, drop fully subsumed rows and strip shared PTYs from partial overlaps. */
 
-type CanonicalTerminals = CanonicalPtyOwners & {
+type CanonicalTerminals = {
+  owners: CanonicalPtyOwners | undefined
   quickCommandLabelByTabId: Map<string, string>
   aiVaultTitleByTabId: Map<string, AiVaultSessionTitle>
 }
@@ -52,7 +53,11 @@ export function hydrateWorkspaceTerminalRows(
       invalidTabIds.push(row.id)
       continue
     }
-    const claim = resolveCanonicalPtyClaim(session, row, canonical)
+    if (!canonical.owners) {
+      retained.push(row)
+      continue
+    }
+    const claim = resolveCanonicalPtyClaim(session, row, canonical.owners)
     if (claim.kind === 'subsumed') {
       subsumedTabIds.push(row.id)
       canonicalTabIdBySubsumedTabId.set(row.id, claim.canonicalTabId)
@@ -115,7 +120,7 @@ function readCanonicalTerminals(
     (tab) => tab.contentType === 'terminal'
   )
   return {
-    ...readCanonicalPtyOwners(session, worktreeId, rows),
+    owners: readOwnersForLegacyRows(session, worktreeId, rows),
     quickCommandLabelByTabId: new Map(
       canonicalTabs.flatMap((tab) =>
         tab.quickCommandLabel?.trim() ? [[tab.entityId, tab.quickCommandLabel.trim()]] : []

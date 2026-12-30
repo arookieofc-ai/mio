@@ -7,6 +7,7 @@ import type { TerminalLayoutSnapshot, TerminalTab } from '../terminal-tab-types'
 import type { WorkspaceSessionState } from '../../workspace-session/workspace-session-state-types'
 import { childRecord, pickStoredFields } from './stored-record-fields'
 import {
+  type CanonicalPtyOwners,
   readCanonicalPtyOwners,
   resolveCanonicalPtyClaim
 } from '../terminal-topology/legacy-terminal-row-claims'
@@ -194,11 +195,12 @@ function loadTabs(args: WorkspaceReadArgs): {
     }
   }
   // A row outside the tab bar whose every terminal a tab-bar tab holds is a stale copy of it.
-  const canonical = readCanonicalPtyOwners(session, key, rows)
+  let canonical: CanonicalPtyOwners | undefined
   for (const row of rows) {
     if (merged.has(row.id)) {
       continue
     }
+    canonical ??= readCanonicalPtyOwners(session, key, rows)
     const claim = resolveCanonicalPtyClaim(session, row, canonical)
     if (claim.kind === 'subsumed') {
       args.canonicalTabIdBySubsumedTabId.set(row.id, claim.canonicalTabId)

@@ -3,7 +3,7 @@ import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-t
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
 import { resolveTerminalTabTitle } from '../../../../shared/workspace-layout/tab-groups/tab-title-resolution'
 import {
-  readCanonicalPtyOwners,
+  readOwnersForLegacyRows,
   resolveCanonicalPtyClaim
 } from '../../../../shared/workspace-layout/terminal-topology/legacy-terminal-row-claims'
 import {
@@ -19,7 +19,10 @@ function withoutAbsorbedLegacyRows(
   persistedTabs: readonly TerminalTab[],
   session: WorkspaceSessionState
 ): { rows: TerminalTab[]; selection: WorkspaceSessionState } {
-  const canonical = readCanonicalPtyOwners(session, worktreeId, persistedTabs)
+  const canonical = readOwnersForLegacyRows(session, worktreeId, persistedTabs)
+  if (!canonical) {
+    return { rows: [...persistedTabs], selection: session }
+  }
   const canonicalTabIdByAbsorbedTabId = new Map<string, string>()
   const rows = persistedTabs.filter((row) => {
     const claim = resolveCanonicalPtyClaim(session, row, canonical)
