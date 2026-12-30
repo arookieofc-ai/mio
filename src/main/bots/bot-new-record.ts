@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { randomMascotAvatar } from '../../shared/bot-avatar'
 import type { Bot } from '../../shared/bot-types'
 import type { BotImportedFrom } from '../../shared/bots/bot-import'
+import { LOOK_AROUND_DEFAULTS } from '../../shared/bots/bot-look-around'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import type { BotCreateParams } from '../../shared/rpc-contract/bots-params'
 
@@ -31,6 +32,8 @@ export function newBotRecord(
     paused: false,
     notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
     members: [],
+    lookAround: { ...LOOK_AROUND_DEFAULTS, on: false },
+    tidyUp: { on: false, every: 'night' },
     slack: null,
     chatSessionId: null,
     firstRun: true,

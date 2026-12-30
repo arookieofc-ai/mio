@@ -13,6 +13,7 @@ import {
   createWindowsCredentialStage,
   hardenWindowsCredentialPath
 } from '../../shared/secure-storage/windows-credential-file-io'
+import { assertGuiIsolationMode, isGuiIsolationMode } from '../miod/host-runtime/miod-gui-isolation'
 
 const operations = new Map<string, Promise<unknown>>()
 
@@ -44,7 +45,14 @@ export async function credentialFileExists(path: string): Promise<boolean> {
   }
 }
 
-export function getMioDir(): string {
+export function getMioDir(env: NodeJS.ProcessEnv = process.env): string {
+  if (isGuiIsolationMode(env)) {
+    const roots = assertGuiIsolationMode(env)
+    if (!roots) {
+      throw new Error('gui_isolation_credential_root_missing')
+    }
+    return roots.credentialRoot
+  }
   return join(homedir(), '.mio')
 }
 

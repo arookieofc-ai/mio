@@ -94,7 +94,8 @@ export function AgendaTodoRow({
   isSnoozed,
   onSnooze,
   onUnsnooze,
-  onRemoteRemoved
+  onRemoteRemoved,
+  onOpenLocalTodoDetails
 }: {
   item: AgendaItem
   repos: readonly Repo[]
@@ -103,6 +104,7 @@ export function AgendaTodoRow({
   onSnooze: (item: AgendaItem, preset: AgendaSnoozePreset) => void
   onUnsnooze: (item: AgendaItem) => void
   onRemoteRemoved: (itemId: string, source: 'github' | 'gitlab') => void
+  onOpenLocalTodoDetails: (item: AgendaItem, trigger: HTMLButtonElement) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [busy, setBusy] = useState(false)
@@ -164,7 +166,9 @@ export function AgendaTodoRow({
           <button
             type="button"
             onClick={(event) => {
-              if (hasTasksDetail) {
+              if (item.meta.provider === 'local') {
+                onOpenLocalTodoDetails(item, event.currentTarget)
+              } else if (hasTasksDetail) {
                 openAgendaItemInTasks(item, repos)
               } else if (item.url) {
                 openAgendaItemInBrowser(item, event)
@@ -173,7 +177,7 @@ export function AgendaTodoRow({
               }
             }}
             className={cn(
-              'min-w-0 truncate text-left text-[13px] font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:underline',
+              'min-w-0 truncate rounded-sm text-left text-[13px] font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               item.completed && 'line-through text-muted-foreground'
             )}
           >
@@ -224,15 +228,16 @@ export function AgendaTodoRow({
             <Button
               type="button"
               variant="ghost-inset"
-              size="icon-xs"
+              size="xs-compact"
               onClick={() => openAgendaItemInWorkspace(item, repos)}
-              aria-label={t('agenda.action.startWorkspace', 'Open in workspace / hand to agent')}
+              aria-label={t('agenda.action.createWorkspace', 'Create workspace')}
             >
               <FolderGit2 className="size-3.5" />
+              <span>{t('agenda.action.createWorkspace', 'Create workspace')}</span>
             </Button>
           </TooltipTrigger>
           <TooltipContent side="top" sideOffset={4}>
-            {t('agenda.action.startWorkspace', 'Open in workspace / hand to agent')}
+            {t('agenda.action.createWorkspace', 'Create workspace')}
           </TooltipContent>
         </Tooltip>
 

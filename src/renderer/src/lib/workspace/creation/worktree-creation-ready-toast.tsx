@@ -12,6 +12,7 @@ import type { ExecutionHostId } from '../../../../../shared/execution-host/execu
 import { worktreeIdsEqual } from '../../../../../shared/worktree/id'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import type { Translate } from '@/i18n/use-translate'
 
 /** Announces a create that finished after the user left its creation surface, instead of pulling them to it. */
 export function showWorktreeCreationReadyToast(
@@ -26,7 +27,8 @@ export function showWorktreeCreationReadyToast(
 
 function createWorktreeCreationReadyToast(
   worktree: Pick<Worktree, 'id' | 'repoId' | 'displayName' | 'branch' | 'path' | 'hostId'>,
-  creationHostId?: ExecutionHostId
+  creationHostId?: ExecutionHostId,
+  detailsInput?: { setupScriptPath?: string }
 ): void {
   const owner = resolveIndexedWorktreeOwner(
     selectWorktreesByRepo(useAppStore.getState()),
@@ -69,6 +71,7 @@ function createWorktreeCreationReadyToast(
     : translate('components.workspace.creation.worktreeReadyToast', 'Worktree {{name}} is ready', {
         name
       })
+  const details = getWorktreeCreationReadyToastDetails(worktree, detailsInput)
   let retired = false
   const retire = (): void => {
     retired = true
@@ -86,6 +89,7 @@ function createWorktreeCreationReadyToast(
     }
   })
   const toastId = toast.success(title, {
+    description: details.length > 0 ? details.join(' · ') : undefined,
     // Keep the way back until the user opens the workspace or dismisses the toast.
     duration: Infinity,
     onDismiss: retire,
@@ -97,4 +101,29 @@ function createWorktreeCreationReadyToast(
       onNavigate: retire
     })
   })
+}
+
+export function getWorktreeCreationReadyToastDetails(
+  worktree: Pick<Worktree, 'branch' | 'path'>,
+  detailsInput?: { setupScriptPath?: string },
+  t: Translate = translate
+): string[] {
+  return [
+    worktree.branch
+      ? t('components.workspace.creation.worktreeReadyBranch', 'Branch: {{branch}}', {
+          branch: worktree.branch
+        })
+      : null,
+    worktree.path
+      ? t('components.workspace.creation.worktreeReadyPath', 'Path: {{path}}', {
+          path: worktree.path
+        })
+      : null,
+    detailsInput?.setupScriptPath
+      ? t('components.workspace.creation.worktreeReadySetup', 'Setup: {{path}}', {
+          path: detailsInput.setupScriptPath
+        })
+      : null,
+    t('components.workspace.creation.worktreeReadyStatus', 'Status: Ready to switch')
+  ].filter((value): value is string => value !== null)
 }

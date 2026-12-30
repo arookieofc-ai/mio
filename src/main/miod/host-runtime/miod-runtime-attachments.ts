@@ -7,6 +7,9 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/executio
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../shared/workspace-layout/layout-owner-switch'
 import { installMiodRelayAndAccount } from '../miod-mio-account'
+import { isGuiIsolationMode } from './miod-gui-isolation'
+import { MioAccountService } from '../../mio-profiles/mio-account-service'
+import type { MiodRelay } from '../miod-relay'
 import { desktopLauncherChannel } from '../host-lifecycle/miod-lifecycle'
 
 /** Wires store-backed runtime services that miod owns once the runtime is constructed. */
@@ -17,6 +20,9 @@ export async function attachMiodRuntimeServices(args: {
   attachAccounts: () => void
 }): ReturnType<typeof installMiodRelayAndAccount> {
   const { runtime, store, registerCleanup } = args
+  if (isGuiIsolationMode()) {
+    return createGuiIsolationExternalServices(getAppEnvironment().getPath('userData'))
+  }
   // Open existing assignments before attaching the status store can restart a limited worker.
   runtime.getExistingOrchestrationDb()
   // Agent detection answers RPC before release reclaim, and must count Mio's copies then too.
@@ -95,11 +101,37 @@ export async function attachMiodRuntimeServices(args: {
   return services
 }
 
+function createGuiIsolationExternalServices(userDataPath: string): {
+  relay: MiodRelay
+  account: MioAccountService
+} {
+  const account = new MioAccountService({
+    userDataPath: () => userDataPath,
+    openBrowser: async () => {
+      throw new Error('gui_isolation_external_connection_blocked')
+    },
+    networkDisabled: () => true
+  })
+  const relay: MiodRelay = {
+    status: () => ({ status: 'offline' }),
+    onStatus: () => () => {},
+    accountChanged: () => {},
+    signOutStarted: () => {},
+    start: () => {
+      throw new Error('gui_isolation_external_connection_blocked')
+    }
+  }
+  return { relay, account }
+}
+
 /** Starts session search plus the rule and speech services paired clients read through this host. */
 export async function startMiodHostSearchAndModels(
   store: Store,
   userDataPath: string
 ): Promise<{ apply(settings: AiVaultSearchSettings): void; dispose(): void } | null> {
+  if (isGuiIsolationMode()) {
+    return null
+  }
   const { installMiodSessionSearchService } = await import('./miod-session-search')
   const { sessionSearchScopeCatalogFromStore } =
     await import('../../ai-vault-search/scope/session-search-store-scope-catalog')
@@ -126,6 +158,9 @@ export async function repairMiodDuplicatePtyPanes(
   store: Store,
   runtime: MioRuntimeService
 ): Promise<void> {
+  if (isGuiIsolationMode()) {
+    return
+  }
   if (!MIO_LAYOUT_OWNER_IS_MAIN) {
     return
   }
@@ -137,6 +172,9 @@ export async function repairMiodDuplicatePtyPanes(
 
 /** First RPC clients must see a fully published graph. */
 export async function publishMiodRuntimeGraph(runtime: MioRuntimeService): Promise<void> {
+  if (isGuiIsolationMode()) {
+    return
+  }
   const { publishHeadlessRuntimeGraph } =
     await import('../../runtime/session-graph/headless-runtime-graph')
   publishHeadlessRuntimeGraph(runtime)
@@ -147,6 +185,9 @@ export async function publishMiodRuntimeGraph(runtime: MioRuntimeService): Promi
 }
 
 export async function startMiodManagedRuntimeReleases(runtime: MioRuntimeService): Promise<void> {
+  if (isGuiIsolationMode()) {
+    return
+  }
   const { reclaimManagedRuntimeReleasesAtLaunch, startManagedRuntimeAutoUpdates } =
     await import('../../runtime/rpc/methods/host-management/managed-runtime-install')
   reclaimManagedRuntimeReleasesAtLaunch(runtime)

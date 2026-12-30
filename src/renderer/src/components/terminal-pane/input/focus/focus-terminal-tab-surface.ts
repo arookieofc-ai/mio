@@ -1,6 +1,7 @@
 import { refreshTerminalImeInputContext } from '@/components/terminal-pane/input/ime/terminal-ime-input-context-refresh'
 import { UNCOVERED_TERMINAL_LEAF_SELECTOR } from '@/components/terminal-pane/chat/native-chat-covered-pane'
 import { requestNativeChatComposerFocus } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
+import { TERMINAL_FOCUS_CLAIMED_EVENT } from '@/constants/terminal'
 
 /** Wait two frames for a fresh tab’s xterm textarea to mount so focus cannot land on the menu/body/previous tab. */
 function cssAttributeString(value: string): string {
@@ -8,6 +9,7 @@ function cssAttributeString(value: string): string {
 }
 
 let pendingFocusFrameIds: number[] = []
+let focusRequestGeneration = 0
 
 type FocusTerminalTabSurfaceOptions = {
   onlyIfFocusUnclaimed?: boolean
@@ -25,8 +27,13 @@ function focusTerminalHelper(helper: HTMLElement, options: FocusTerminalTabSurfa
       return
     }
   }
+  const activeBefore = helper.ownerDocument.activeElement
   helper.focus()
-  if (options.refreshImeContext) {
+  const activeAfter = helper.ownerDocument.activeElement
+  if (typeof window !== 'undefined' && activeAfter === helper && activeAfter !== activeBefore) {
+    window.dispatchEvent(new Event(TERMINAL_FOCUS_CLAIMED_EVENT))
+  }
+  if (options.refreshImeContext && activeAfter === helper) {
     // Blur/refocus refreshes stale macOS text-input context retained by long-hidden xterms.
     refreshTerminalImeInputContext(helper, {
       onRefocusSkipped: options.onImeRefocusSkipped
@@ -35,12 +42,18 @@ function focusTerminalHelper(helper: HTMLElement, options: FocusTerminalTabSurfa
 }
 
 function cancelPendingFocusFrames(): void {
+  focusRequestGeneration += 1
   if (typeof cancelAnimationFrame === 'function') {
     for (const frameId of pendingFocusFrameIds) {
       cancelAnimationFrame(frameId)
     }
   }
   pendingFocusFrameIds = []
+}
+
+/** A different surface claimed focus before a deferred terminal reveal ran. */
+export function cancelPendingTerminalTabSurfaceFocus(): void {
+  cancelPendingFocusFrames()
 }
 
 function canUseSinglePaneStaleLeafFallback(tabId: string, leafId: string): boolean {
@@ -58,9 +71,16 @@ export function focusTerminalTabSurface(
   options: FocusTerminalTabSurfaceOptions = {}
 ): void {
   cancelPendingFocusFrames()
+  const requestGeneration = focusRequestGeneration
   const firstFrameId = requestAnimationFrame(() => {
+    if (requestGeneration !== focusRequestGeneration) {
+      return
+    }
     pendingFocusFrameIds = pendingFocusFrameIds.filter((frameId) => frameId !== firstFrameId)
     const secondFrameId = requestAnimationFrame(() => {
+      if (requestGeneration !== focusRequestGeneration) {
+        return
+      }
       pendingFocusFrameIds = pendingFocusFrameIds.filter((frameId) => frameId !== secondFrameId)
       // A queued focus may run after inline rename mounts; do not blur and prematurely commit its input.
       if (

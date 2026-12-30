@@ -124,6 +124,14 @@ export async function runFindReferencesFlow(
       return
     }
     if (!result) {
+      cb.showStatusHint({
+        text: translate(
+          'ideReferences.noLanguageServer',
+          'Find References needs a language server for this workspace. Install or configure one, then retry.'
+        ),
+        tone: 'warning',
+        language: params.language
+      })
       return
     }
     if (result.incomplete) {

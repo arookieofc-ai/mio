@@ -4,6 +4,10 @@ import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import type * as SidebarFeedbackDialogModule from '../sidebar-feedback/SidebarFeedbackDialog'
+import { ConfirmationDialogContext } from '@/components/dismiss/confirmation/confirmation-dialog-context'
+import { useAppStore } from '@/store/index'
+import { HelpMenuItems, MilestonesMenuItemContent } from './HelpMenuItems'
+import { restartMioWithAgentGuard } from './help-menu-restart'
 
 // Keep feedback off the boot graph; menu warming and selection share the same lazy module entry.
 const loadSidebarFeedbackDialog = (): Promise<typeof SidebarFeedbackDialogModule> =>
@@ -12,16 +16,6 @@ const loadSidebarFeedbackDialog = (): Promise<typeof SidebarFeedbackDialogModule
 const SidebarFeedbackDialog = lazyWithRetry(
   () => loadSidebarFeedbackDialog().then((module) => ({ default: module.SidebarFeedbackDialog })),
   { reloadKey: 'sidebar-feedback-dialog' }
-)
-
-const LazyHelpMenuItems = lazyWithRetry(
-  () => import('./HelpMenuItems').then((module) => ({ default: module.HelpMenuItems })),
-  { reloadKey: 'help-menu-items' }
-)
-
-const LazyMilestonesMenuItem = lazyWithRetry(
-  () => import('./HelpMenuItems').then((module) => ({ default: module.MilestonesMenuItemContent })),
-  { reloadKey: 'milestones-menu-item' }
 )
 
 export type SetupMilestones = { done: number; total: number }
@@ -34,11 +28,7 @@ export function MilestonesMenuItem({
   milestones: SetupMilestones
   progress?: 'ring' | 'badge'
 }): React.JSX.Element {
-  return (
-    <React.Suspense fallback={null}>
-      <LazyMilestonesMenuItem milestones={milestones} progress={progress} />
-    </React.Suspense>
-  )
+  return <MilestonesMenuItemContent milestones={milestones} progress={progress} />
 }
 
 /** Help's menu rows and feedback dialog, so the same Help can open from its own button or as a More submenu. */
@@ -62,13 +52,9 @@ export function useHelpMenuController(
   const [isRestartingMio, setIsRestartingMio] = useState(false)
   const lastShowOnboardingAtRef = React.useRef(0)
   const mountedRef = useMountedRef()
+  const confirm = React.useContext(ConfirmationDialogContext)
 
-  // Owned here, not by the menu items: selecting Restart closes the menu and unmounts the items,
-  // so a failure handled there would never clear isRestartingMio or show the error.
-  const handleRestartMio = (): void => {
-    if (isRestartingMio) {
-      return
-    }
+  const restartMio = (): void => {
     setIsRestartingMio(true)
     toast.info(t('auto.components.sidebar.SidebarSettingsHelpMenu.5161eef55d', 'Restarting Mio…'))
     void window.api.app.restart().catch((error) => {
@@ -77,6 +63,50 @@ export function useHelpMenuController(
         toast.error(
           t('auto.components.sidebar.SidebarSettingsHelpMenu.4e8f5710d3', "Couldn't restart Mio."),
           { description: error instanceof Error ? error.message : undefined }
+        )
+      }
+    })
+  }
+
+  // Owned here, not by the menu items: selecting Restart closes the menu and unmounts the items,
+  // so a failure handled there would never clear isRestartingMio or show the error.
+  const handleRestartMio = (): void => {
+    if (isRestartingMio) {
+      return
+    }
+    const hasActiveAgents = useAppStore.getState().agentStatusByPaneKey.projection.hasActiveAgents()
+    void restartMioWithAgentGuard({
+      hasActiveAgents,
+      confirm,
+      confirmation: {
+        title: t(
+          'auto.components.sidebar.SidebarSettingsHelpMenu.restartWhileAgentsRunningTitle',
+          'Restart Mio while agents are running?'
+        ),
+        description: t(
+          'auto.components.sidebar.SidebarSettingsHelpMenu.restartWhileAgentsRunningDescription',
+          'Running agents will be interrupted when Mio restarts. Resume them after Mio opens again.'
+        ),
+        confirmLabel: t(
+          'auto.components.sidebar.SidebarSettingsHelpMenu.restartConfirm',
+          'Restart Mio'
+        ),
+        cancelLabel: t('common.cancel', 'Cancel'),
+        confirmVariant: 'destructive',
+        initialFocus: 'cancel'
+      },
+      restart: () => {
+        if (mountedRef.current) {
+          restartMio()
+        }
+      }
+    }).then((result) => {
+      if (result === 'confirmation-unavailable' && mountedRef.current) {
+        toast.error(
+          t(
+            'auto.components.sidebar.SidebarSettingsHelpMenu.restartConfirmationUnavailable',
+            'Restart confirmation is unavailable while agents are running.'
+          )
         )
       }
     })
@@ -96,16 +126,14 @@ export function useHelpMenuController(
 
   return {
     items: (
-      <React.Suspense fallback={null}>
-        <LazyHelpMenuItems
-          milestones={milestones}
-          dividers={dividers}
-          isRestartingMio={isRestartingMio}
-          onRestartMio={handleRestartMio}
-          onOpenFeedback={handleOpenFeedback}
-          lastShowOnboardingAtRef={lastShowOnboardingAtRef}
-        />
-      </React.Suspense>
+      <HelpMenuItems
+        milestones={milestones}
+        dividers={dividers}
+        isRestartingMio={isRestartingMio}
+        onRestartMio={handleRestartMio}
+        onOpenFeedback={handleOpenFeedback}
+        lastShowOnboardingAtRef={lastShowOnboardingAtRef}
+      />
     ),
     dialog: (
       <>

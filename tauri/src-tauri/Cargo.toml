@@ -5,7 +5,7 @@ default-members = ["."]
 
 [package]
 name = "mio"
-version = "1.4.258"
+version = "1.4.259"
 description = "Mio desktop shell"
 authors = ["Mio contributors"]
 edition = "2021"
@@ -110,3 +110,4 @@ webkit2gtk = { version = "=2.0.2", features = ["v2_40"] }
 [features]
 custom-protocol = ["tauri/custom-protocol"]
 devtools = ["tauri/devtools"]
+gui-isolation = []

@@ -169,6 +169,7 @@ export class MioAccountService {
   }
 
   async selectOrg(orgId: string): Promise<SelectMioProfileOrgResult> {
+    this.assertNetworkEnabled()
     const auth = this.getAuthStatus()
     if (auth.state === 'connected' && hasMioCapabilityContract(auth.capabilities)) {
       assertMioCapabilityForOrg(
@@ -193,6 +194,7 @@ export class MioAccountService {
   }
 
   async signOut(): Promise<SignOutCurrentMioProfileResult> {
+    this.assertNetworkEnabled()
     for (const listener of this.signOutListeners) {
       listener()
     }

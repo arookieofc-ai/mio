@@ -3734,7 +3734,7 @@ dependencies = [
 
 [[package]]
 name = "mio"
-version = "1.4.258"
+version = "1.4.259"
 dependencies = [
  "aes",
  "aes-gcm",

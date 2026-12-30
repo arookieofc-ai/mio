@@ -2,6 +2,9 @@ import type { RendererTerminalSplitRequest } from '../../../shared/workspace-lay
 import type { TerminalTabCloseIntent } from '@/components/terminal/tab-lifecycle/terminal-tab-close-intent'
 
 export const TOGGLE_TERMINAL_PANE_EXPAND_EVENT = 'mio-toggle-terminal-pane-expand'
+export const TERMINAL_FOCUS_CLAIMED_EVENT = 'mio-terminal-focus-claimed'
+export const NATIVE_CHAT_FOCUS_CLAIMED_EVENT = 'mio-native-chat-focus-claimed'
+export const BROWSER_ADDRESS_BAR_FOCUS_REQUESTED_EVENT = 'mio-browser-address-bar-focus-requested'
 export const FOCUS_TERMINAL_PANE_EVENT = 'mio-focus-terminal-pane'
 export const PASTE_TERMINAL_TEXT_EVENT = 'mio-paste-terminal-text'
 export const SPLIT_TERMINAL_PANE_EVENT = 'mio-split-terminal-pane'

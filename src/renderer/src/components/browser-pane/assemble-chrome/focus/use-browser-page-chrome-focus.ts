@@ -20,6 +20,9 @@ import type { BrowserPageGuestFocus } from './browser-page-guest-focus'
 import { useBrowserHistoryShortcut } from '../../history/use-browser-history-shortcut'
 import { useBrowserAddressBarShortcut } from '../address-bar/use-browser-address-bar-shortcut'
 import { useWebviewDragPassthroughActive } from '../../host-guest/drag/use-webview-drag-passthrough-active'
+import { cancelPendingTerminalTabSurfaceFocus } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
+import { BROWSER_ADDRESS_BAR_FOCUS_REQUESTED_EVENT } from '@/constants/terminal'
+import { useBrowserFocusClaimCancellation } from './use-browser-focus-claim-cancellation'
 
 /** Frames an address-bar grab keeps retrying before it lets the guest have focus back. */
 const ADDRESS_BAR_FOCUS_FRAMES = 6
@@ -30,6 +33,7 @@ const GUEST_ATTACH_WAIT_FRAMES = 120
 export function useBrowserPageChromeFocus({
   browserTabId,
   workspaceId,
+  focusScopeId,
   isActive,
   chromeShortcutScope,
   addressBarInputRef,
@@ -38,6 +42,8 @@ export function useBrowserPageChromeFocus({
 }: {
   browserTabId: string
   workspaceId: string
+  /** Worktree scope used to keep renderer-global focus intent from crossing retained worktrees. */
+  focusScopeId?: string
   isActive: boolean
   chromeShortcutScope: BrowserChromeShortcutScope
   addressBarInputRef: RefObject<HTMLInputElement | null>
@@ -70,6 +76,7 @@ export function useBrowserPageChromeFocus({
       if (!input) {
         return false
       }
+      cancelPendingTerminalTabSurfaceFocus()
       guestFocus.blur()
       input.focus()
       if (selection) {
@@ -78,9 +85,17 @@ export function useBrowserPageChromeFocus({
       } else {
         input.select()
       }
-      return document.activeElement === input
+      const focused = document.activeElement === input
+      if (focused && typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent(BROWSER_ADDRESS_BAR_FOCUS_REQUESTED_EVENT, {
+            detail: { scopeId: focusScopeId }
+          })
+        )
+      }
+      return focused
     },
-    [addressBarInputRef, guestFocus]
+    [addressBarInputRef, focusScopeId, guestFocus]
   )
 
   const focusGuestNow = useCallback(() => {
@@ -155,6 +170,8 @@ export function useBrowserPageChromeFocus({
       }
     })
   }, [browserTabId, focusAddressBarNow, isActive])
+
+  useBrowserFocusClaimCancellation(isActive, cancelAddressBarFocusGrab)
 
   useBrowserAddressBarShortcut({ workspaceId, chromeShortcutScope, focusAddressBarNow })
 

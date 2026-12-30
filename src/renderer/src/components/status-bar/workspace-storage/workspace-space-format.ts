@@ -1,6 +1,7 @@
 import type {
   WorkspaceSpaceScanProgress,
   WorkspaceSpaceScanStatus,
+  WorkspaceSpaceAnalysis,
   WorkspaceSpaceWorktree
 } from '../../../../../shared/workspace-disk-space/workspace-space-types'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
@@ -84,6 +85,24 @@ export function getWorkspaceSpaceScanningFallbackLabel(t: Translate = translate)
     'auto.components.status.bar.workspaceSpaceFormat.scanningSizes',
     'Scanning workspace sizes'
   )
+}
+
+export function getWorkspaceSpaceCountLabel(
+  analysis: Pick<
+    WorkspaceSpaceAnalysis,
+    'scannedWorktreeCount' | 'worktreeCount' | 'unavailableWorktreeCount'
+  > | null,
+  t: Translate = translate
+): string {
+  if (!analysis) {
+    return '—'
+  }
+  if (analysis.unavailableWorktreeCount > 0) {
+    return analysis.worktreeCount > 0
+      ? `${analysis.scannedWorktreeCount}/${analysis.worktreeCount}`
+      : t('workspaceSpace.metric.unavailable', 'Unavailable')
+  }
+  return String(analysis.scannedWorktreeCount)
 }
 
 export function getWorkspaceSpaceStatusLabel(

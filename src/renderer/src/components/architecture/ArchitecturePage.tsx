@@ -305,6 +305,11 @@ function ArchitectureWorkspacePanel({
       )
       return
     }
+    toast.info(
+      t('architecture.openingSource', 'Opening {{path}} in the workbench.', {
+        path: source.path
+      })
+    )
     useAppStore.getState().setActiveView('terminal')
     void openEditorSource(file, source.line, 1, context)
   }

@@ -15,6 +15,15 @@ export type MiodUsageClients = {
   codexUsage: AutomationUsageClient
 }
 
+export function createGuiIsolationUsageClients(): MiodUsageClients {
+  const blocked: AutomationUsageClient = {
+    getAutomationRunUsage: async () => {
+      throw new Error('gui_isolation_usage_blocked')
+    }
+  }
+  return { claudeUsage: blocked, codexUsage: blocked }
+}
+
 /** This host computes usage for its own transcripts; the service starts on first use, so idle hosts pay nothing. */
 export function installMiodUsageService(
   store: Store,

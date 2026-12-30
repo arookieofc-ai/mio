@@ -44,15 +44,10 @@ function SpaceWindowRoot(): React.JSX.Element {
         return
       }
       const currentAnalysis = useAppStore.getState().workspaceSpaceAnalysis
-      const currentScanning = useAppStore.getState().workspaceSpaceScanning
       const incomingAnalysis = value.workspaceSpaceAnalysis
       useAppStore.setState({
         ...value,
-        workspaceSpaceAnalysis: selectSpaceWindowAnalysis(currentAnalysis, incomingAnalysis),
-        workspaceSpaceScanning: currentScanning || value.workspaceSpaceScanning,
-        workspaceSpaceScanProgress: currentScanning
-          ? useAppStore.getState().workspaceSpaceScanProgress
-          : value.workspaceSpaceScanProgress
+        workspaceSpaceAnalysis: selectSpaceWindowAnalysis(currentAnalysis, incomingAnalysis)
       })
     })
     const offProgress = api.onProgress((progress) => {

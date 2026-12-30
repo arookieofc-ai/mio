@@ -482,6 +482,9 @@ pub fn mio_browser_session_resolve_partition(
 
 #[tauri::command]
 pub fn mio_browser_session_detect_browsers() -> Vec<DetectedBrowser> {
+    if crate::gui_isolation::compiled_isolation() {
+        return Vec::new();
+    }
     detect_installed_browsers()
 }
 
@@ -491,6 +494,7 @@ pub async fn mio_browser_session_import_cookies(
     state: State<'_, BrowserSessionState>,
     args: BrowserSessionImportArgs,
 ) -> Result<serde_json::Value, String> {
+    crate::gui_isolation::reject_browser_cookie_access()?;
     let Some(partition) = state.profile_partition(&args.profile_id) else {
         return Ok(serde_json::json!({
             "ok": false,
@@ -535,6 +539,7 @@ pub async fn mio_browser_session_import_from_browser(
     state: State<'_, BrowserSessionState>,
     args: BrowserSessionImportFromBrowserArgs,
 ) -> Result<serde_json::Value, String> {
+    crate::gui_isolation::reject_browser_cookie_access()?;
     let Some(partition) = state.profile_partition(&args.profile_id) else {
         return Ok(serde_json::json!({
             "ok": false,
@@ -590,6 +595,7 @@ pub async fn mio_browser_session_import_from_browser(
 
 #[tauri::command]
 pub async fn mio_browser_session_clear_default_cookies(app: AppHandle) -> Result<bool, String> {
+    crate::gui_isolation::reject_browser_cookie_access()?;
     clear_default_cookies(&app, DEFAULT_PARTITION).await
 }
 

@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { superviseDevelopmentApp } from './dev-app-supervisor.mjs'
+import { validateGuiIsolationEnvironment } from './gui-isolation-environment.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 const runtimeEntry = resolve(root, '.cache/miod-dev/miod-server.js')
@@ -17,6 +18,7 @@ const manifest = resolve(root, 'tauri/src-tauri/Cargo.toml')
 const viteEntry = resolve(root, 'node_modules/vite/bin/vite.js')
 const cargo = process.env.CARGO ?? 'cargo'
 const inheritedEnv = { ...process.env }
+const isolationEnvPresent = validateGuiIsolationEnvironment(inheritedEnv)
 if (!inheritedEnv.MIO_TAURI_RUNTIME_PROFILE) {
   delete inheritedEnv.MIO_USER_DATA_PATH
   delete inheritedEnv.MIO_USER_DATA
@@ -96,7 +98,12 @@ appSupervisor = superviseDevelopmentApp({
   launch: () =>
     spawnProcess({
       program: cargo,
-      args: ['run', '--manifest-path', manifest],
+      args: [
+        'run',
+        ...(isolationEnvPresent ? ['--features', 'gui-isolation'] : []),
+        '--manifest-path',
+        manifest
+      ],
       cwd: root,
       env: environment,
       stdio: 'inherit'

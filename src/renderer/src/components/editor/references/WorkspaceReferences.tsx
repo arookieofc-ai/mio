@@ -54,7 +54,8 @@ function Results({
       <p role="status" className="break-words px-3 py-2 text-xs text-muted-foreground">
         {result.state === 'failed'
           ? result.message
-          : t('ideReferences.unavailable', 'The reference search was interrupted.')}
+          : (result.message ??
+            t('ideReferences.unavailable', 'The reference search was interrupted.'))}
       </p>
     )
   }

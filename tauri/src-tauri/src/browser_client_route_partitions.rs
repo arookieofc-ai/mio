@@ -354,6 +354,7 @@ pub async fn mio_browser_client_route_import_from_browser(
     profiles: State<'_, BrowserSessionState>,
     args: ClientRoutePartitionImportArgs,
 ) -> Result<Value, String> {
+    crate::gui_isolation::reject_browser_cookie_access()?;
     // Host-owned lease authority wins over the per-request renderer identity;
     // without a noted lease the request identity is the fallback, mirroring
     // the renderer-registry behavior.

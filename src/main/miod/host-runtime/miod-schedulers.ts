@@ -5,6 +5,11 @@ import { getWorkspaceCleanupRunner } from '../../workspaces/cleanup/workspace-cl
 import { miodAutomationsKeepHostBusy, startMiodAutomations } from './miod-automations'
 import type { MiodUsageClients } from './miod-usage-service'
 import type { BackendServiceCleanup } from '../../backend/service-composition'
+import {
+  agentCliAutoUpdateService,
+  disposeAgentCliAutoUpdate
+} from '../../runtime/construction/runtime-agent-cli-auto-update'
+import { assertGuiIsolationMode, isGuiIsolationMode } from './miod-gui-isolation'
 
 /** The host's own background jobs: automation schedules and workspace cleanup rules. */
 export function startMiodSchedulers(
@@ -13,9 +18,17 @@ export function startMiodSchedulers(
   usage: MiodUsageClients,
   registerCleanup: (cleanup: BackendServiceCleanup) => void
 ): void {
+  if (isGuiIsolationMode()) {
+    assertGuiIsolationMode()
+    return
+  }
   startMiodAutomations(runtime, store, usage, registerCleanup)
   const cleanupRunner = startWorkspaceCleanupRunner(runtime, store)
   registerCleanup(() => cleanupRunner?.stop())
+  void agentCliAutoUpdateService(runtime)
+    .activate()
+    .catch((error) => console.warn('[agent-cli-update] Startup failed', error))
+  registerCleanup(() => disposeAgentCliAutoUpdate(runtime))
   void store.gcStaleWorktreeMeta().catch((error) => {
     console.warn('[worktrees] Failed to collect stale worktree metadata:', error)
   })

@@ -15,6 +15,11 @@ const subscribe = createListenerSubscription(listeners)
 
 let cachedTodos: LocalTodoRecord[] | null = null
 
+export type LocalTodoMutationResult = {
+  todo: LocalTodoRecord
+  persisted: boolean
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -63,16 +68,27 @@ function readFromStorage(): LocalTodoRecord[] {
   }
 }
 
-function writeToStorage(todos: LocalTodoRecord[]): void {
+function writeToStorage(todos: LocalTodoRecord[]): boolean {
   cachedTodos = todos
+  let persisted = true
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(todos))
     } catch {
-      // Storage quota or private mode: keep in-memory state intact.
+      persisted = false
     }
   }
   notify()
+  return persisted
+}
+
+function writeWithRollback(previous: LocalTodoRecord[], next: LocalTodoRecord[]): boolean {
+  const persisted = writeToStorage(next)
+  if (!persisted) {
+    cachedTodos = previous
+    notify()
+  }
+  return persisted
 }
 
 export function getLocalTodosSnapshot(): LocalTodoRecord[] {
@@ -95,7 +111,7 @@ export function addLocalTodo(input: {
   notes?: string
   dueDate?: string | null
   priority?: AgendaLocalPriority
-}): LocalTodoRecord {
+}): LocalTodoMutationResult {
   const nowIso = new Date().toISOString()
   const next: LocalTodoRecord = {
     id: createTodoId(),
@@ -108,11 +124,14 @@ export function addLocalTodo(input: {
     createdAt: nowIso,
     updatedAt: nowIso
   }
-  writeToStorage([next, ...getLocalTodosSnapshot()])
-  return next
+  const current = getLocalTodosSnapshot()
+  return {
+    todo: next,
+    persisted: writeWithRollback(current, [next, ...current])
+  }
 }
 
-export function toggleLocalTodoCompleted(id: string): LocalTodoRecord | null {
+export function toggleLocalTodoCompleted(id: string): LocalTodoMutationResult | null {
   const current = getLocalTodosSnapshot()
   let updatedRecord: LocalTodoRecord | null = null
   const nowIso = new Date().toISOString()
@@ -130,17 +149,54 @@ export function toggleLocalTodoCompleted(id: string): LocalTodoRecord | null {
     return updatedRecord
   })
   if (updatedRecord) {
-    writeToStorage(next)
+    return {
+      todo: updatedRecord,
+      persisted: writeWithRollback(current, next)
+    }
   }
-  return updatedRecord
+  return null
+}
+
+export function setLocalTodoCompleted(
+  id: string,
+  completed: boolean,
+  expectedTodo?: LocalTodoRecord
+): LocalTodoMutationResult | null {
+  const current = getLocalTodosSnapshot()
+  const currentTodo = current.find((todo) => todo.id === id)
+  if (!currentTodo || (expectedTodo && currentTodo !== expectedTodo)) {
+    return null
+  }
+  if (currentTodo.completed === completed) {
+    return { todo: currentTodo, persisted: true }
+  }
+
+  const nowIso = new Date().toISOString()
+  const updatedTodo: LocalTodoRecord = {
+    ...currentTodo,
+    completed,
+    completedAt: completed ? nowIso : null,
+    updatedAt: nowIso
+  }
+  return {
+    todo: updatedTodo,
+    persisted: writeWithRollback(
+      current,
+      current.map((todo) => (todo.id === id ? updatedTodo : todo))
+    )
+  }
 }
 
 export function updateLocalTodo(
   id: string,
   patch: Partial<Pick<LocalTodoRecord, 'title' | 'notes' | 'dueDate' | 'priority'>>
-): void {
+): boolean {
   const nowIso = new Date().toISOString()
-  const next = getLocalTodosSnapshot().map((todo) =>
+  const current = getLocalTodosSnapshot()
+  if (!current.some((todo) => todo.id === id)) {
+    return false
+  }
+  const next = current.map((todo) =>
     todo.id === id
       ? {
           ...todo,
@@ -152,25 +208,30 @@ export function updateLocalTodo(
         }
       : todo
   )
-  writeToStorage(next)
+  return writeWithRollback(current, next)
 }
 
-export function deleteLocalTodo(id: string): LocalTodoRecord | null {
+export function deleteLocalTodo(id: string): LocalTodoMutationResult | null {
   const current = getLocalTodosSnapshot()
   const target = current.find((todo) => todo.id === id) ?? null
   if (!target) {
     return null
   }
-  writeToStorage(current.filter((todo) => todo.id !== id))
-  return target
+  return {
+    todo: target,
+    persisted: writeWithRollback(
+      current,
+      current.filter((todo) => todo.id !== id)
+    )
+  }
 }
 
-export function restoreLocalTodo(record: LocalTodoRecord): void {
+export function restoreLocalTodo(record: LocalTodoRecord): boolean {
   const current = getLocalTodosSnapshot()
   if (current.some((todo) => todo.id === record.id)) {
-    return
+    return true
   }
-  writeToStorage([record, ...current])
+  return writeWithRollback(current, [record, ...current])
 }
 
 export function localTodosToAgendaItems(todos: readonly LocalTodoRecord[]): AgendaItem[] {

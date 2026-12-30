@@ -2238,6 +2238,9 @@ fn link_chord_open_target(
 }
 
 fn take_system_browser_link(app: &AppHandle, page_id: &str, token: &str) {
+    if crate::gui_isolation::compiled_isolation() {
+        return;
+    }
     if grant_id_for_page(&app.state::<DocPreviewState>(), page_id).is_some() {
         return;
     }
@@ -3506,6 +3509,9 @@ pub async fn mio_browser_create(
     cdp_state: State<'_, BrowserCdpEventState>,
     args: BrowserPageCreateArgs,
 ) -> Result<BrowserPageState, String> {
+    if crate::gui_isolation::compiled_isolation() {
+        return Err("gui_isolation_browser_disabled".to_string());
+    }
     let main_window = app
         .get_window("main")
         .ok_or_else(|| "main window is unavailable".to_string())?;

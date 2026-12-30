@@ -22,7 +22,8 @@ function BucketSection({
   tone,
   onSnooze,
   onUnsnooze,
-  onRemoteRemoved
+  onRemoteRemoved,
+  onOpenLocalTodoDetails
 }: {
   sectionKey: SectionKey
   title: string
@@ -33,6 +34,7 @@ function BucketSection({
   onSnooze: (item: AgendaItem, preset: AgendaSnoozePreset) => void
   onUnsnooze: (item: AgendaItem) => void
   onRemoteRemoved: (itemId: string, source: 'github' | 'gitlab') => void
+  onOpenLocalTodoDetails: (item: AgendaItem, trigger: HTMLButtonElement) => void
 }): React.JSX.Element | null {
   const [open, setOpen] = useState(defaultOpen)
   if (items.length === 0) {
@@ -83,6 +85,7 @@ function BucketSection({
               onSnooze={onSnooze}
               onUnsnooze={onUnsnooze}
               onRemoteRemoved={onRemoteRemoved}
+              onOpenLocalTodoDetails={onOpenLocalTodoDetails}
             />
           ))}
         </div>
@@ -99,7 +102,8 @@ export function AgendaTodoSections({
   hasSearch,
   onSnooze,
   onUnsnooze,
-  onRemoteRemoved
+  onRemoteRemoved,
+  onOpenLocalTodoDetails
 }: {
   buckets: AgendaBucketedTodos
   timeRange: AgendaTimeRange
@@ -109,6 +113,7 @@ export function AgendaTodoSections({
   onSnooze: (item: AgendaItem, preset: AgendaSnoozePreset) => void
   onUnsnooze: (item: AgendaItem) => void
   onRemoteRemoved: (itemId: string, source: 'github' | 'gitlab') => void
+  onOpenLocalTodoDetails: (item: AgendaItem, trigger: HTMLButtonElement) => void
 }): React.JSX.Element {
   const t = useTranslate()
 
@@ -159,6 +164,7 @@ export function AgendaTodoSections({
         onSnooze={onSnooze}
         onUnsnooze={onUnsnooze}
         onRemoteRemoved={onRemoteRemoved}
+        onOpenLocalTodoDetails={onOpenLocalTodoDetails}
       />
       <BucketSection
         sectionKey="today"
@@ -169,6 +175,7 @@ export function AgendaTodoSections({
         onSnooze={onSnooze}
         onUnsnooze={onUnsnooze}
         onRemoteRemoved={onRemoteRemoved}
+        onOpenLocalTodoDetails={onOpenLocalTodoDetails}
       />
       {showThisWeek ? (
         <BucketSection
@@ -180,6 +187,7 @@ export function AgendaTodoSections({
           onSnooze={onSnooze}
           onUnsnooze={onUnsnooze}
           onRemoteRemoved={onRemoteRemoved}
+          onOpenLocalTodoDetails={onOpenLocalTodoDetails}
         />
       ) : null}
       {showLater ? (
@@ -192,6 +200,7 @@ export function AgendaTodoSections({
           onSnooze={onSnooze}
           onUnsnooze={onUnsnooze}
           onRemoteRemoved={onRemoteRemoved}
+          onOpenLocalTodoDetails={onOpenLocalTodoDetails}
         />
       ) : null}
       {showNoDate ? (
@@ -205,6 +214,7 @@ export function AgendaTodoSections({
           onSnooze={onSnooze}
           onUnsnooze={onUnsnooze}
           onRemoteRemoved={onRemoteRemoved}
+          onOpenLocalTodoDetails={onOpenLocalTodoDetails}
         />
       ) : null}
       <BucketSection
@@ -216,6 +226,7 @@ export function AgendaTodoSections({
         onSnooze={onSnooze}
         onUnsnooze={onUnsnooze}
         onRemoteRemoved={onRemoteRemoved}
+        onOpenLocalTodoDetails={onOpenLocalTodoDetails}
       />
       <BucketSection
         sectionKey="completed"
@@ -226,6 +237,7 @@ export function AgendaTodoSections({
         onSnooze={onSnooze}
         onUnsnooze={onUnsnooze}
         onRemoteRemoved={onRemoteRemoved}
+        onOpenLocalTodoDetails={onOpenLocalTodoDetails}
       />
     </div>
   )

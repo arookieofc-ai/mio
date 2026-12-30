@@ -2,15 +2,23 @@ import { spawnProcess } from '@mio/process-host'
 import { realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
+import { validateGuiIsolationEnvironment } from './gui-isolation-environment.mjs'
 
 // Reuse miod's launcher-disconnect contract; never terminate the persistent PTY daemon.
-export function superviseRuntime({ entry, input, owner = process, spawn = spawnProcess }) {
+export function superviseRuntime({
+  entry,
+  input,
+  owner = process,
+  spawn = spawnProcess,
+  environment = process.env
+}) {
+  validateGuiIsolationEnvironment(environment)
   // Desktop starts locally and widens after pairing. An explicit bind stays pinned.
-  const bindHost = process.env.MIO_RUNTIME_BIND_HOST
+  const bindHost = environment.MIO_RUNTIME_BIND_HOST
   const child = spawn({
     program: process.execPath,
     args: [entry, ...(bindHost ? ['--bind', bindHost] : []), '--json'],
-    env: { ...process.env, MIO_BUNDLED_LAUNCHER_CHANNEL: '1', MIO_TAURI_DESKTOP_LAUNCHER: '1' },
+    env: { ...environment, MIO_BUNDLED_LAUNCHER_CHANNEL: '1', MIO_TAURI_DESKTOP_LAUNCHER: '1' },
     detached: true,
     stdio: ['ignore', 'inherit', 'inherit', 'ipc']
   })

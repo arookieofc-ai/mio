@@ -72,6 +72,7 @@ export function RemoteBrowserPagePane({
   const { startAddressBarFocusGrab } = useBrowserPageChromeFocus({
     browserTabId: browserTab.id,
     workspaceId,
+    focusScopeId: worktreeId,
     isActive,
     chromeShortcutScope,
     addressBarInputRef,

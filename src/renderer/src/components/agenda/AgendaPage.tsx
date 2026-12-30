@@ -27,8 +27,10 @@ import type {
   AgendaTimeRange
 } from '../../../../shared/agenda/agenda-types'
 import { AgendaQuickAddBar } from './AgendaQuickAddBar'
+import { AgendaLocalTodoDetailDialog } from './AgendaLocalTodoDetailDialog'
 import { AgendaScheduleTimeline } from './AgendaScheduleTimeline'
 import { AgendaTodoSections } from './AgendaTodoSections'
+import { useAgendaLocalTodoDetails } from './useAgendaLocalTodoDetails'
 import { localTodosToAgendaItems, useLocalTodos } from './storage/agenda-local-todo-store'
 import {
   snoozeAgendaItem,
@@ -36,7 +38,6 @@ import {
   useAgendaSnoozedMap
 } from './storage/agenda-snooze-store'
 import { useAgendaSync } from './sync/use-agenda-sync'
-
 type SourceTab = 'all' | 'github' | 'gitlab' | 'local'
 type NarrowPane = 'todos' | 'schedule'
 
@@ -70,8 +71,8 @@ export default function AgendaPage(): React.JSX.Element {
   const [narrowPane, setNarrowPane] = useState<NarrowPane>('todos')
   const [searchQuery, setSearchQuery] = useState('')
   const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const localTodoDetails = useAgendaLocalTodoDetails()
   const [nowDate] = useState(() => new Date())
-
   const allTodoItems = useMemo(() => {
     const localItems = localTodosToAgendaItems(localTodos)
     return dedupeAgendaItems([
@@ -225,6 +226,8 @@ export default function AgendaPage(): React.JSX.Element {
         time: formatUiRelativeTimeFromDate(new Date(snapshot.lastSyncedAt).toISOString())
       })
     : undefined
+  const fallbackFocusRef =
+    narrowPane === 'schedule' ? localTodoDetails.scheduleFallbackRef : localTodoDetails.fallbackRef
 
   return (
     <RailPage data-agenda-page="">
@@ -366,7 +369,7 @@ export default function AgendaPage(): React.JSX.Element {
             narrowPane === 'schedule' && '@max-[56rem]/rail-page:hidden'
           )}
         >
-          <AgendaQuickAddBar />
+          <AgendaQuickAddBar inputRef={localTodoDetails.fallbackRef} />
           <RailPageScroll className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto">
             <AgendaTodoSections
               buckets={buckets}
@@ -377,6 +380,7 @@ export default function AgendaPage(): React.JSX.Element {
               onSnooze={handleSnooze}
               onUnsnooze={handleUnsnooze}
               onRemoteRemoved={removeRemoteItem}
+              onOpenLocalTodoDetails={localTodoDetails.open}
             />
           </RailPageScroll>
         </div>
@@ -395,9 +399,18 @@ export default function AgendaPage(): React.JSX.Element {
             status={snapshot.statusBySource.calendar}
             nowMs={nowDate.getTime()}
             onRefresh={() => refreshSource('calendar')}
+            onOpenLocalTodoDetails={localTodoDetails.open}
+            focusFallbackRef={localTodoDetails.scheduleFallbackRef}
           />
         </div>
       </RailPageBody>
+      <AgendaLocalTodoDetailDialog
+        item={localTodoDetails.item}
+        repos={repos}
+        onClose={localTodoDetails.close}
+        returnFocusRef={localTodoDetails.triggerRef}
+        fallbackFocusRef={fallbackFocusRef}
+      />
     </RailPage>
   )
 }

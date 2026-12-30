@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { translate } from '@/i18n/i18n'
 import {
   showWorkspacePanel,
   workspacePanelRegistration,
@@ -27,7 +28,7 @@ type SearchResult =
       incomplete: boolean
       source: CodeNavigationResult['source']
     }
-  | { state: 'unavailable' }
+  | { state: 'unavailable'; message?: string }
   | { state: 'failed'; message: string }
 
 export type WorkspaceReferenceSearch = {
@@ -147,7 +148,13 @@ export function beginWorkspaceReferenceSearch(
   return {
     complete(result) {
       if (!result) {
-        setResult(search, { state: 'unavailable' })
+        setResult(search, {
+          state: 'unavailable',
+          message: translate(
+            'ideReferences.noLanguageServer',
+            'Find References needs a language server for this workspace. Install or configure one, then retry.'
+          )
+        })
         return
       }
       const scoped = result.locations.filter(

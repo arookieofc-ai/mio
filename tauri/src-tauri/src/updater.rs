@@ -5,6 +5,13 @@ use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::UpdaterExt;
 
+fn reject_gui_isolation_update() -> Result<(), String> {
+    if crate::gui_isolation::compiled_isolation() {
+        return Err("gui_isolation_updates_disabled".to_string());
+    }
+    Ok(())
+}
+
 const RELEASE_REPOSITORY: &str = "arookieofc-ai/mio";
 
 const GITHUB_RELEASES_PER_PAGE: u32 = 100;
@@ -560,6 +567,7 @@ pub async fn mio_updater_check(
     state: State<'_, UpdaterState>,
     args: Option<UpdaterCheckArgs>,
 ) -> Result<NativeUpdaterStatus, String> {
+    reject_gui_isolation_update()?;
     let _operation = state.operation.lock().await;
     let args = args.unwrap_or_default();
     let user_initiated = args.user_initiated.unwrap_or(true);
@@ -708,6 +716,7 @@ pub async fn mio_updater_list_builds(
     state: State<'_, UpdaterState>,
     args: UpdaterBuildListArgs,
 ) -> Result<NativeReleaseBuildListResult, String> {
+    reject_gui_isolation_update()?;
     let channel = args.channel;
     let force = args.force.unwrap_or(false);
     let result = state
@@ -1367,6 +1376,7 @@ pub async fn mio_updater_download(
     expected_version: Option<String>,
     state: State<'_, UpdaterState>,
 ) -> Result<NativeUpdaterStatus, String> {
+    reject_gui_isolation_update()?;
     let _operation = state.operation.lock().await;
     let update = state
         .pending_update
@@ -1444,6 +1454,7 @@ pub async fn mio_updater_quit_and_install(
     expected_version: Option<String>,
     state: State<'_, UpdaterState>,
 ) -> Result<(), String> {
+    reject_gui_isolation_update()?;
     let _operation = state.operation.lock().await;
     let update = state
         .pending_update

@@ -50,9 +50,13 @@ export function prepareCreatedWorktreeActivation({
     options: {
       sidebarRevealBehavior: 'auto',
       ...onCreationHost,
+      // The created worktree is the intended destination even while its pending-create record still exists.
+      // Without this correlation, activation deliberately keeps showing the old pending surface until completion
+      // removes the record, leaving the new sidebar label over the previous worktree context.
+      worktreeCreationId: creationId,
       ...(windowStartup.agent !== null ? { agent: windowStartup.agent } : {}),
       ...(primaryTabId
-        ? { worktreeCreationId: creationId, providesInitialSurface: true }
+        ? { providesInitialSurface: true }
         : {
             // Seeding above owns setup delivery; passing it again opens a second Setup tab.
             ...(result.setup && !instantFolder ? { setup: result.setup } : {}),

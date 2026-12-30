@@ -7,7 +7,10 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import type { AutomationSchedulePreset } from '../../../../../shared/automations/automation-definition'
-import { buildAutomationCronSchedule } from '../../../../../shared/automations/scheduling/automation-schedule-occurrences'
+import {
+  buildAutomationCronSchedule,
+  nextAutomationOccurrenceAfter
+} from '../../../../../shared/automations/scheduling/automation-schedule-occurrences'
 import { isValidAutomationSchedule } from '../../../../../shared/automations/scheduling/automation-schedule-parsing'
 import type { AutomationDraft } from './AutomationEditorDialog'
 import { AutomationCustomCronPanel } from './AutomationCustomCronPanel'
@@ -17,6 +20,7 @@ import { Field } from '../automation-page-parts'
 import { translate } from '@/i18n/i18n'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { getUiWeekdayNames } from '@/i18n/weekday-names'
+import { useNow } from '@/lib/window-activity/use-now'
 
 const FIELD_CONTROL_CLASS = 'border-input bg-input/30 shadow-xs dark:bg-input/30'
 const AUTOMATION_WEEKDAY_VALUES = ['0', '1', '2', '3', '4', '5', '6'] as const
@@ -82,6 +86,7 @@ export function AutomationSchedulePicker({
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
+  const now = useNow(60_000)
   const customSchedule = draft.customSchedule.trim()
   const hasEvents = Boolean(draft.savedBotAutomation?.on.length)
   const weekdayNames = getUiWeekdayNames(intlLocale)
@@ -94,6 +99,33 @@ export function AutomationSchedulePicker({
     })
   const customScheduleInvalid =
     draft.preset === 'custom' && customSchedule.length > 0 && !acceptsSchedule(customSchedule)
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  const nextRunLabel = (() => {
+    if (draft.eventsOnly) {
+      return t('automations.schedule.onlyOnEvents', 'Only when an event occurs')
+    }
+    const rrule =
+      draft.preset === 'custom'
+        ? customSchedule
+        : buildAutomationCronSchedule({
+            preset: draft.preset,
+            ...parseAutomationTime(draft.time),
+            dayOfWeek: Number(draft.dayOfWeek)
+          })
+    if (!rrule || (draft.preset === 'custom' && customScheduleInvalid)) {
+      return t('automations.schedule.nextRunUnavailable', 'Enter a valid schedule to preview it')
+    }
+    try {
+      const next = nextAutomationOccurrenceAfter(rrule, now, now, timezone)
+      return new Intl.DateTimeFormat(intlLocale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: timezone
+      }).format(next)
+    } catch {
+      return t('automations.schedule.nextRunUnavailable', 'Enter a valid schedule to preview it')
+    }
+  })()
 
   const setTime = (time: string): void => {
     onDraftChange((current) => ({
@@ -201,6 +233,21 @@ export function AutomationSchedulePicker({
           )}
         </>
       )}
+      <div className="rounded-md border border-border/70 bg-background/60 px-3 py-2 text-xs">
+        <div className="font-medium text-foreground">
+          {t('automations.schedule.summary', 'Schedule summary')}
+        </div>
+        <div className="mt-1 grid gap-1 text-muted-foreground">
+          <div>
+            {t('automations.schedule.timezone', 'Time zone')}:{' '}
+            <span className="text-foreground">{timezone}</span>
+          </div>
+          <div>
+            {t('automations.schedule.nextRun', 'Next run')}:{' '}
+            <span className="text-foreground">{nextRunLabel}</span>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

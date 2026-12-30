@@ -24,6 +24,7 @@ import type { AgentHookServer } from '../../agent-hooks/server/agent-hook-server
 import { installLocalHookRootEvidence } from '../../agent-hooks/observations/local-hook-root-evidence'
 import { botToolRelay } from '../../bots/tool-relay/bot-tool-relay'
 import { startMcpAgentFileSync } from '../../mcp-servers/agent-files/mcp-agent-file-sync'
+import { isGuiIsolationMode } from './miod-gui-isolation'
 
 /** SSH and WSL-host panes run beside this host, so it proves which agent owns each pane, from the
  *  first record its startup replay reads. */
@@ -84,6 +85,9 @@ export function startMiodManagedAgentHooks(
     | undefined,
   registerCleanup: (cleanup: BackendServiceCleanup) => void
 ): { readinessPublished: () => void } {
+  if (isGuiIsolationMode()) {
+    return { readinessPublished: () => {} }
+  }
   const published = Promise.withResolvers<void>()
   let stopping = false
   void afterAgentHookDecision(store, (settings) => {
@@ -97,9 +101,11 @@ export function startMiodManagedAgentHooks(
         void agentView.reconcile(next)
       })
     )
-    void refreshInstalledOpenCodeStatusPlugins(settings).catch((error) => {
-      console.warn('[miod] could not refresh OpenCode status plugins:', error)
-    })
+    if (!isGuiIsolationMode()) {
+      void refreshInstalledOpenCodeStatusPlugins(settings).catch((error) => {
+        console.warn('[miod] could not refresh OpenCode status plugins:', error)
+      })
+    }
   })
   registerCleanup(() => {
     stopping = true
@@ -134,7 +140,9 @@ export function startMiodManagedAgentHooks(
   // Grok's, Cursor's and Droid's own MCP files follow this host's list; off with its switch.
   void published.promise.then(() => {
     if (!stopping) {
-      registerCleanup(startMcpAgentFileSync())
+      if (!isGuiIsolationMode()) {
+        registerCleanup(startMcpAgentFileSync())
+      }
     }
   })
   return { readinessPublished: () => published.resolve() }

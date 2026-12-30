@@ -410,7 +410,7 @@ fn analyze_workspace_space(app: AppHandle, input: ScanInput, token: Arc<AtomicBo
             "updatedAt": scanned_at,
             "totalRepoCount": total_repo_count,
             "scannedRepoCount": 0,
-            "totalWorktreeCount": 0,
+            "totalWorktreeCount": input.worktrees.len(),
             "scannedWorktreeCount": 0,
             "currentRepoDisplayName": Value::Null,
             "currentWorktreeDisplayName": Value::Null,

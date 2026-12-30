@@ -378,6 +378,12 @@ export function NewBotDialog({
               onAddHost={hosts ? undefined : setAddHostMode}
               showSubmitFeedback={submitted}
             />
+            <div className="rounded-md border border-border/70 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+              {t(
+                'bots.new.backgroundSchedulesOff',
+                'Background schedules start off. Look around and Memory upkeep only run after you enable them in this bot’s settings.'
+              )}
+            </div>
             {template ? <NewBotTakesOver worktrees={proposal?.worktrees} /> : null}
             {template ? (
               <NewBotTemplateParts

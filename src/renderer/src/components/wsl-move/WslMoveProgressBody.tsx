@@ -43,6 +43,16 @@ export function WslMoveProgressBody({
   const current = progress ? stepIndex(progress.step) : 0
   const cancellable = wslMoveCancellable(progress) && cancel !== 'too-late'
   const bytesTotal = progress?.bytesTotal
+  const copyingProgress =
+    progress?.step === 'copying' && bytesTotal
+      ? {
+          value: Math.min(100, ((progress.bytesSent ?? 0) / bytesTotal) * 100),
+          valueText: t('wslMove.progress.bytes', '{{sent}} of {{total}}', {
+            sent: formatWslMoveBytes(progress.bytesSent ?? 0),
+            total: formatWslMoveBytes(bytesTotal)
+          })
+        }
+      : null
   return (
     <>
       <ol className="space-y-2 text-sm" data-testid="wsl-move-progress">
@@ -72,15 +82,14 @@ export function WslMoveProgressBody({
           )
         })}
       </ol>
-      {progress?.step === 'copying' && bytesTotal ? (
+      {copyingProgress ? (
         <div className="space-y-1">
-          <Progress value={Math.min(100, ((progress.bytesSent ?? 0) / bytesTotal) * 100)} />
-          <div className="text-xs text-muted-foreground">
-            {t('wslMove.progress.bytes', '{{sent}} of {{total}}', {
-              sent: formatWslMoveBytes(progress.bytesSent ?? 0),
-              total: formatWslMoveBytes(bytesTotal)
-            })}
-          </div>
+          <Progress
+            value={copyingProgress.value}
+            aria-label={wslMoveStepLabel('copying', t)}
+            aria-valuetext={copyingProgress.valueText}
+          />
+          <div className="text-xs text-muted-foreground">{copyingProgress.valueText}</div>
         </div>
       ) : null}
       <p className="text-xs text-muted-foreground">

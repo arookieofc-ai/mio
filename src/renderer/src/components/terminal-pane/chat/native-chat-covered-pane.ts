@@ -1,5 +1,6 @@
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import { focusNativeChatPromptCard } from '../../native-chat/prompts/use-native-chat-prompt-card-focus'
+import { NATIVE_CHAT_FOCUS_CLAIMED_EVENT } from '@/constants/terminal'
 
 const NATIVE_CHAT_COVER_SELECTOR = '.native-chat-pane-shell'
 
@@ -20,8 +21,17 @@ export function focusNativeChatCover(pane: { container: Pick<Element, 'querySele
   }
   const active = cover.ownerDocument.activeElement
   if (active === cover || !cover.contains(active)) {
+    const activeBefore = active
     if (!focusNativeChatPromptCard(cover, null)) {
       cover.focus({ preventScroll: true })
+    }
+    const activeAfter = cover.ownerDocument.activeElement
+    if (
+      typeof window !== 'undefined' &&
+      activeAfter !== activeBefore &&
+      cover.contains(activeAfter)
+    ) {
+      window.dispatchEvent(new Event(NATIVE_CHAT_FOCUS_CLAIMED_EVENT))
     }
   }
   return true

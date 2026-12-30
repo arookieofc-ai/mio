@@ -27,6 +27,11 @@ import { miniMaxApiKeyEnvelopeFile } from '../../minimax/minimax-api-key-store'
 import { openCodeGoApiKeyEnvelopeFile } from '../../opencode/accounts/opencode-go-api-key-store'
 import { composioKeyEnvelopeFile } from '../../composio/composio-key-store'
 import { openAiCompatibleSpeechProviderEnvelopeFile } from '../../speech/openai-compatible-speech-provider-store'
+import {
+  assertGuiIsolationMode,
+  isGuiIsolationMode,
+  MIO_GUI_CREDENTIAL_ROOT
+} from '../host-runtime/miod-gui-isolation'
 
 type PlaintextCredentialTarget = {
   path: string
@@ -47,8 +52,15 @@ async function encFilesIn(dir: string): Promise<string[]> {
   }
 }
 
-/** Keep credentials outside disposable MIO_USER_DATA roots. */
-export function miodCredentialRoot(): string {
+/** Keep production credentials outside disposable MIO_USER_DATA roots. */
+export function miodCredentialRoot(env: NodeJS.ProcessEnv = process.env): string {
+  if (isGuiIsolationMode(env)) {
+    const roots = assertGuiIsolationMode(env)
+    if (!roots || !env[MIO_GUI_CREDENTIAL_ROOT]) {
+      throw new Error('gui_isolation_credential_root_missing')
+    }
+    return roots.credentialRoot
+  }
   return join(homedir(), '.mio')
 }
 

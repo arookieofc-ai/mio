@@ -26,6 +26,9 @@ async fn validate_target(target: &str) -> Result<(), String> {
 }
 
 pub async fn open_path(app: &AppHandle, target: &str) -> Result<(), String> {
+    if crate::gui_isolation::compiled_isolation() {
+        return Err("gui_isolation_external_open_disabled".to_string());
+    }
     validate_target(target).await?;
     #[cfg(target_os = "linux")]
     {

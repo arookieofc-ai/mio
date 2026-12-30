@@ -81,6 +81,10 @@ export function PluginNoneInstalled({ onBrowse }: { onBrowse: () => void }): Rea
     <PluginCatalogEmptyState
       icon={Blocks}
       title={t('auto.components.settings.PluginManager.noneInstalledTitle', 'No plugins installed')}
+      description={t(
+        'auto.components.settings.PluginManager.noneInstalledDescription',
+        'Browse the catalog to install a plugin, or use Add plugin for a local folder or Git URL.'
+      )}
       action={
         <Button variant="outline" size="sm" onClick={onBrowse}>
           {t('auto.components.settings.PluginManager.browseAll', 'Browse all plugins')}

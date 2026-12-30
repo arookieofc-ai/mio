@@ -487,6 +487,11 @@ fn default_packaged_profile() -> PathBuf {
 
 /// Use one profile path for runtime startup and native readers.
 pub fn user_data_dir() -> PathBuf {
+    if cfg!(feature = "gui-isolation") {
+        return std::env::var_os("MIO_USER_DATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| panic!("gui-isolation runtime requires MIO_USER_DATA"));
+    }
     if cfg!(debug_assertions) {
         if let Some(path) = std::env::var_os("MIO_TAURI_RUNTIME_PROFILE")
             .or_else(|| std::env::var_os("MIO_USER_DATA"))
@@ -528,6 +533,9 @@ pub async fn mio_mobile_pairing(
 ) -> Result<serde_json::Value, String> {
     let action = request.get("action").and_then(serde_json::Value::as_str);
     if action == Some("open-network-settings") {
+        if crate::gui_isolation::compiled_isolation() {
+            return Ok(serde_json::Value::Bool(false));
+        }
         return Ok(serde_json::Value::Bool(
             cfg!(windows)
                 && app

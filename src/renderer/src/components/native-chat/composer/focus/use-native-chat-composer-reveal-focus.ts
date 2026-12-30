@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
+import { NATIVE_CHAT_FOCUS_CLAIMED_EVENT } from '@/constants/terminal'
 import { focusNativeChatPromptCard } from '../../prompts/use-native-chat-prompt-card-focus'
 import { shouldPreserveEditableFocus } from '@/lib/text-input/focus/editable-focus-preservation'
 import { scheduleNextFrame } from '@/components/terminal-pane/input/ime/terminal-ime-input-context-refresh'
@@ -15,6 +16,24 @@ import {
 /** Focus attempts per reveal, including recovery from delayed programmatic restoration. */
 const REVEAL_FOCUS_FRAMES = 6
 const mountedComposers = new Set<RefObject<NativeChatComposerHandle | null>>()
+
+function focusNativeChatComposer(
+  composer: NativeChatComposerHandle | null,
+  root: HTMLElement | null,
+  options?: { caretAtEnd?: boolean; glow?: boolean }
+): boolean {
+  if (!composer || !root) {
+    return false
+  }
+  const activeBefore = root.ownerDocument.activeElement
+  const focused = composer.focus(options)
+  const activeAfter = root.ownerDocument.activeElement
+  const focusSucceeded = focused && activeAfter !== activeBefore && root.contains(activeAfter)
+  if (focusSucceeded && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(NATIVE_CHAT_FOCUS_CLAIMED_EVENT))
+  }
+  return focusSucceeded
+}
 
 export type NativeChatComposerRevealFocusArgs = {
   /** The tab whose activation re-runs the claim (the terminal tab for a chat view over a TUI). */
@@ -86,7 +105,10 @@ export function useNativeChatComposerRevealFocus({
       if (text && 'append' in text) {
         composerRef.current?.appendText(text.append, { glow: true })
       } else if (text?.revealDraft) {
-        composerRef.current?.focus({ caretAtEnd: true, glow: true })
+        focusNativeChatComposer(composerRef.current, rootRef.current, {
+          caretAtEnd: true,
+          glow: true
+        })
       }
       if (getOverlayFocusOwners(rootRef.current ?? undefined).length > 0) {
         claimedRef.current = true
@@ -102,8 +124,17 @@ export function useNativeChatComposerRevealFocus({
           (!onlyIfFocusUnclaimed || active === root.ownerDocument.body) &&
           !shouldPreserveEditableFocus(active)
         ) {
+          const activeBefore = active
           if (!focusNativeChatPromptCard(root, null)) {
             root.focus({ preventScroll: true })
+          }
+          const activeAfter = root.ownerDocument.activeElement
+          if (
+            typeof window !== 'undefined' &&
+            activeAfter !== activeBefore &&
+            root.contains(activeAfter)
+          ) {
+            window.dispatchEvent(new Event(NATIVE_CHAT_FOCUS_CLAIMED_EVENT))
           }
         }
         return
@@ -112,7 +143,7 @@ export function useNativeChatComposerRevealFocus({
         const root = rootRef.current
         const active = root?.ownerDocument.activeElement
         if (root && (active === null || active === root.ownerDocument.body)) {
-          composerRef.current?.focus()
+          focusNativeChatComposer(composerRef.current, root)
         }
         return
       }
@@ -127,7 +158,7 @@ export function useNativeChatComposerRevealFocus({
         (!shouldPreserveEditableFocus(active) ||
           siblingComposer ||
           sourceOverlays.some((overlay) => overlay.contains(active))) &&
-        composerRef.current?.focus()
+        focusNativeChatComposer(composerRef.current, rootRef.current)
       ) {
         explicitRef.current = false
       }
@@ -204,7 +235,7 @@ export function useNativeChatComposerRevealFocus({
         finish()
         return
       }
-      composerRef.current?.focus()
+      focusNativeChatComposer(composerRef.current, rootRef.current)
       attempts += 1
       if (attempts < REVEAL_FOCUS_FRAMES) {
         scheduleFrame(claim)

@@ -17,6 +17,7 @@ import { markAgendaGitLabTodoDone } from './sync/agenda-gitlab-sync'
 import {
   deleteLocalTodo,
   restoreLocalTodo,
+  setLocalTodoCompleted,
   toggleLocalTodoCompleted
 } from './storage/agenda-local-todo-store'
 
@@ -153,22 +154,34 @@ export async function completeAgendaItem(options: {
   item: AgendaItem
   repos: readonly Repo[]
   onRemoteRemoved: (itemId: string, source: 'github' | 'gitlab') => void
-}): Promise<void> {
+}): Promise<boolean> {
   const { item, repos, onRemoteRemoved } = options
 
   if (item.meta.provider === 'local') {
     const updated = toggleLocalTodoCompleted(item.meta.localId)
-    if (updated?.completed) {
+    if (!updated || !updated.persisted) {
+      toast.error(translate('agenda.toast.todoSaveFailed', 'Could not save this todo. Try again.'))
+      return false
+    }
+    if (updated.todo.completed) {
       toast.success(translate('agenda.toast.todoCompleted', 'Todo completed'), {
         action: {
           label: translate('agenda.action.undo', 'Undo'),
           onClick: () => {
-            toggleLocalTodoCompleted(updated.id)
+            const undone = setLocalTodoCompleted(updated.todo.id, false, updated.todo)
+            if (!undone?.persisted) {
+              if (!undone) {
+                return
+              }
+              toast.error(
+                translate('agenda.toast.todoSaveFailed', 'Could not save this todo. Try again.')
+              )
+            }
           }
         }
       })
     }
-    return
+    return true
   }
 
   if (item.meta.provider === 'gitlab' && item.meta.todo) {
@@ -178,38 +191,52 @@ export async function completeAgendaItem(options: {
       toast.error(
         translate('agenda.toast.gitlabDoneFailed', 'Failed to mark GitLab to-do as done.')
       )
-      return
+      return false
     }
     const result = await markAgendaGitLabTodoDone(repo, item.meta.todo.id)
     if (!result.ok) {
       toast.error(result.error)
-      return
+      return false
     }
     onRemoteRemoved(item.id, 'gitlab')
     toast.success(translate('agenda.toast.gitlabDone', 'GitLab to-do marked as done'))
-    return
+    return true
   }
 
   if (item.meta.provider === 'github' && item.meta.notification) {
     const result = await markAgendaGitHubNotificationDone(item.meta.notification)
     if (!result.ok) {
       toast.error(result.error)
-      return
+      return false
     }
     onRemoteRemoved(item.id, 'github')
     toast.success(translate('agenda.toast.githubDone', 'GitHub notification marked as done'))
+    return true
   }
+
+  return false
 }
 
-export function removeLocalAgendaTodo(localId: string): void {
+export function removeLocalAgendaTodo(localId: string): boolean {
   const removed = deleteLocalTodo(localId)
   if (!removed) {
-    return
+    return false
+  }
+  if (!removed.persisted) {
+    toast.error(translate('agenda.toast.todoSaveFailed', 'Could not save this todo. Try again.'))
+    return false
   }
   toast.success(translate('agenda.toast.todoDeleted', 'Todo deleted'), {
     action: {
       label: translate('agenda.action.undo', 'Undo'),
-      onClick: () => restoreLocalTodo(removed)
+      onClick: () => {
+        if (!restoreLocalTodo(removed.todo)) {
+          toast.error(
+            translate('agenda.toast.todoSaveFailed', 'Could not save this todo. Try again.')
+          )
+        }
+      }
     }
   })
+  return true
 }

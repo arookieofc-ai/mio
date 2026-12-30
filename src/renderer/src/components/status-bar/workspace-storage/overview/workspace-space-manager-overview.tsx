@@ -1,7 +1,10 @@
 import { AlertTriangle, HardDrive, Loader2, RefreshCw, X } from 'lucide-react'
 import { Button } from '../../../ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/popover'
-import { getWorkspaceSpaceScanningFallbackLabel } from '../workspace-space-format'
+import {
+  getWorkspaceSpaceCountLabel,
+  getWorkspaceSpaceScanningFallbackLabel
+} from '../workspace-space-format'
 import { formatBytes } from '../../../../../../shared/text/format-bytes'
 import { useTranslate } from '@/i18n/use-translate'
 import { Metric, UpdatedMetric } from './workspace-space-metrics'
@@ -77,13 +80,7 @@ export function WorkspaceSpaceManagerOverview({
               'auto.components.status.bar.WorkspaceSpaceManagerPanel.43171f3e60',
               'Workspaces'
             )}
-            value={
-              analysis
-                ? analysis.unavailableWorktreeCount > 0
-                  ? `${analysis.scannedWorktreeCount}/${analysis.worktreeCount}`
-                  : String(analysis.scannedWorktreeCount)
-                : '—'
-            }
+            value={getWorkspaceSpaceCountLabel(analysis, t)}
           />
           <UpdatedMetric scannedAt={analysis?.scannedAt ?? null} isScanning={isScanning} />
         </div>

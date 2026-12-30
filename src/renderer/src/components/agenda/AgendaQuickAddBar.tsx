@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { Calendar, Flag, Plus } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -14,7 +15,11 @@ import { addLocalTodo } from './storage/agenda-local-todo-store'
 
 type DuePreset = 'today' | 'tomorrow' | 'none' | 'custom'
 
-export function AgendaQuickAddBar(): React.JSX.Element {
+export function AgendaQuickAddBar({
+  inputRef
+}: {
+  inputRef?: React.RefObject<HTMLInputElement | null>
+}): React.JSX.Element {
   const t = useTranslate()
   const [title, setTitle] = useState('')
   const [duePreset, setDuePreset] = useState<DuePreset>('today')
@@ -36,11 +41,15 @@ export function AgendaQuickAddBar(): React.JSX.Element {
           : duePreset === 'custom'
             ? customDate || null
             : null
-    addLocalTodo({
+    const result = addLocalTodo({
       title: trimmed,
       dueDate: resolvedDueDate,
       priority
     })
+    if (!result.persisted) {
+      toast.error(t('agenda.toast.todoSaveFailed', 'Could not save this todo. Try again.'))
+      return
+    }
     setTitle('')
   }
 
@@ -68,6 +77,7 @@ export function AgendaQuickAddBar(): React.JSX.Element {
       <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-border bg-input/40 px-2.5 py-1 focus-within:ring-1 focus-within:ring-ring">
         <Plus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         <input
+          ref={inputRef}
           type="text"
           value={title}
           onChange={(event) => setTitle(event.target.value)}

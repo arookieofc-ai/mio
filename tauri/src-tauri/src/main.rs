@@ -53,6 +53,7 @@ mod filesystem_io;
 mod filesystem_search;
 mod filesystem_upload;
 mod git_inspection;
+mod gui_isolation;
 // mod keybindings_file;
 mod linked_file_inspection;
 mod local_log_tail;
@@ -1194,21 +1195,30 @@ fn append_menu_entry<'a>(
 }
 
 fn main() {
-    let app = tauri::Builder::default()
+    let mut context = tauri::generate_context!();
+    gui_isolation::prepare_config(context.config_mut()).expect("invalid GUI isolation startup contract");
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage(updater::UpdaterState::default())
-        .plugin(
-            tauri_plugin_opener::Builder::new()
-                .open_js_links_on_click(false)
-                .build(),
-        )
-        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+        .manage(updater::UpdaterState::default());
+    #[cfg(not(feature = "gui-isolation"))]
+    {
+        builder = builder
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .plugin(
+                tauri_plugin_opener::Builder::new()
+                    .open_js_links_on_click(false)
+                    .build(),
+            );
+    }
+    #[cfg(not(feature = "gui-isolation"))]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             handle_second_instance_launch(app, &argv, &cwd);
-        }))
-        .on_menu_event(|app, event| {
+        }));
+    }
+    let app = builder.on_menu_event(|app, event| {
             handle_menu_event(app, &event);
         })
         .on_tray_icon_event(|app, event| {
@@ -1478,6 +1488,7 @@ fn main() {
             workspace_space::mio_workspace_space_get_cached_analysis
         ])
         .setup(|app| {
+            gui_isolation::validate_app(app).map_err(tauri::Error::AssetNotFound)?;
             app.manage(agent_awake::AgentAwakeState::default());
             app.manage(browser_webview::BrowserWebviewState::default());
             app.manage(doc_preview::DocPreviewState::default());
@@ -1557,7 +1568,7 @@ fn main() {
             apply_background_launch_visibility(app.handle())?;
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building Mio");
     let runtime = Arc::new(MiodRuntime::new(app.path().resource_dir().ok()));
     app.manage(Arc::clone(&runtime));

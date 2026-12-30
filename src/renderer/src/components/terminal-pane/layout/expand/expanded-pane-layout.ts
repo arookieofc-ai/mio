@@ -132,7 +132,7 @@ export function createExpandCollapseActions(state: ExpandCollapseState) {
       if (focusActive) {
         const active = manager.getActivePane() ?? panes[0]
         // A chat covering the pane keeps its focus; its xterm underneath must not take keystrokes.
-        if (active) {
+        if (active && !document.activeElement?.matches('[data-mio-browser-address-bar="true"]')) {
           focusPanePreservingOverlays(active)
         }
       }

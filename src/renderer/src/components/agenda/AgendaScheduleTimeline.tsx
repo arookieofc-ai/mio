@@ -9,7 +9,6 @@ import {
   MapPin,
   Milestone,
   RefreshCw,
-  Settings,
   Users,
   Video
 } from 'lucide-react'
@@ -28,18 +27,14 @@ import type {
   AgendaTimeRange
 } from '../../../../shared/agenda/agenda-types'
 import type { Repo } from '../../../../shared/repository/repo-types'
+import { AgendaLocalTodoTimelineCard } from './AgendaLocalTodoTimelineCard'
+import { AgendaScheduleUnconfigured } from './AgendaScheduleUnconfigured'
 import {
   openAgendaItemInBrowser,
   openAgendaItemInTasks,
   openAgendaItemInWorkspace
 } from './agenda-item-actions'
-
 const EVENT_TIME_FORMAT: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }
-const DAY_HEADING_FORMAT: Intl.DateTimeFormatOptions = {
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric'
-}
 
 function formatEventTimeRange(event: AgendaItem, allDayLabel: string): string {
   if (event.allDay) {
@@ -74,7 +69,9 @@ function formatDayHeading(
   if (group.isOverdue) {
     return labels.overdue
   }
-  const dateLabel = uiDateTimeFormat(DAY_HEADING_FORMAT).format(new Date(group.dateMs))
+  const dateLabel = uiDateTimeFormat({ weekday: 'short', month: 'short', day: 'numeric' }).format(
+    new Date(group.dateMs)
+  )
   if (group.isToday) {
     return `${labels.today} · ${dateLabel}`
   }
@@ -98,12 +95,14 @@ function TimelineItemCard({
   item,
   repos,
   nowMs,
-  isOverdue
+  isOverdue,
+  onOpenLocalTodoDetails
 }: {
   item: AgendaItem
   repos: readonly Repo[]
   nowMs: number
   isOverdue: boolean
+  onOpenLocalTodoDetails: (item: AgendaItem, trigger: HTMLButtonElement) => void
 }): React.JSX.Element {
   const t = useTranslate()
 
@@ -179,6 +178,17 @@ function TimelineItemCard({
     (item.meta.provider === 'github' && Boolean(item.meta.workItem)) ||
     (item.meta.provider === 'gitlab' && Boolean(item.meta.workItem))
 
+  if (item.meta.provider === 'local') {
+    return (
+      <AgendaLocalTodoTimelineCard
+        item={item}
+        repos={repos}
+        isOverdue={isOverdue}
+        onOpenDetails={onOpenLocalTodoDetails}
+      />
+    )
+  }
+
   return (
     <button
       type="button"
@@ -226,7 +236,9 @@ export function AgendaScheduleTimeline({
   repos,
   status,
   nowMs,
-  onRefresh
+  onRefresh,
+  onOpenLocalTodoDetails,
+  focusFallbackRef
 }: {
   dayGroups: readonly AgendaDayGroup[]
   timeRange: AgendaTimeRange
@@ -234,6 +246,8 @@ export function AgendaScheduleTimeline({
   status: AgendaSourceStatus
   nowMs: number
   onRefresh: () => void
+  onOpenLocalTodoDetails: (item: AgendaItem, trigger: HTMLButtonElement) => void
+  focusFallbackRef?: React.RefObject<HTMLButtonElement | null>
 }): React.JSX.Element {
   const t = useTranslate()
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
@@ -266,11 +280,16 @@ export function AgendaScheduleTimeline({
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
+              ref={focusFallbackRef}
               type="button"
               variant="ghost"
               size="icon-xs"
-              disabled={status.status === 'syncing'}
-              onClick={onRefresh}
+              aria-disabled={status.status === 'syncing' || undefined}
+              onClick={() => {
+                if (status.status !== 'syncing') {
+                  onRefresh()
+                }
+              }}
               aria-label={t('agenda.schedule.refresh', 'Refresh calendar')}
             >
               {status.status === 'syncing' ? (
@@ -351,6 +370,7 @@ export function AgendaScheduleTimeline({
                       repos={repos}
                       nowMs={nowMs}
                       isOverdue={Boolean(group.isOverdue)}
+                      onOpenLocalTodoDetails={onOpenLocalTodoDetails}
                     />
                   ))}
                 </div>
@@ -369,32 +389,11 @@ export function AgendaScheduleTimeline({
         ) : null}
 
         {status.status === 'unconfigured' ? (
-          <div
-            className={cn(
-              'rounded-lg border border-border bg-background p-3.5',
-              dayGroups.length > 0 && 'mt-4'
-            )}
-          >
-            <p className="text-[13px] font-medium text-foreground">
-              {t('agenda.schedule.notConnectedTitle', 'Google Calendar not connected')}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t(
-                'agenda.schedule.notConnectedBody',
-                'Connect a Google account in Mio Settings to also include your meetings alongside milestone deadlines.'
-              )}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              className="mt-3"
-              onClick={handleConnectGoogle}
-            >
-              <Settings className="size-3.5" />
-              {t('agenda.schedule.connectGoogle', 'Open Google Settings')}
-            </Button>
-          </div>
+          <AgendaScheduleUnconfigured
+            t={t}
+            hasEvents={dayGroups.length > 0}
+            onConnect={handleConnectGoogle}
+          />
         ) : null}
       </div>
     </aside>

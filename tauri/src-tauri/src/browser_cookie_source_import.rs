@@ -57,6 +57,7 @@ pub async fn import_cookies_from_browser(
     browser: &DetectedBrowser,
     profile_directory: Option<&str>,
 ) -> Result<Value, String> {
+    crate::gui_isolation::reject_browser_cookie_access()?;
     if browser.family == "safari" {
         return Ok(json!({
             "ok": false,
@@ -642,6 +643,7 @@ fn create_hidden_import_webview(
     app: &AppHandle,
     partition: &str,
 ) -> Result<tauri::Webview<tauri::Wry>, String> {
+    crate::gui_isolation::reject_browser_cookie_access()?;
     use std::sync::atomic::{AtomicU64, Ordering};
     use tauri::webview::WebviewBuilder;
     use tauri::{Manager, Url, WebviewUrl};

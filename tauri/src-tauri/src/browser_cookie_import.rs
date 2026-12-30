@@ -29,6 +29,7 @@ pub async fn import_cookies_from_file(
     partition: &str,
     path: &Path,
 ) -> Result<Value, String> {
+    crate::gui_isolation::reject_browser_cookie_access()?;
     let metadata =
         fs::metadata(path).map_err(|_| "Could not read the selected file.".to_owned())?;
     if metadata.len() > MAX_FILE_BYTES {
@@ -81,6 +82,7 @@ pub async fn import_cookies_from_file(
 }
 
 pub async fn clear_default_cookies(app: &AppHandle, partition: &str) -> Result<bool, String> {
+    crate::gui_isolation::reject_browser_cookie_access()?;
     let webview = create_hidden_import_webview(app, partition)?;
     let result = call_browser_devtools_protocol(
         webview.clone(),
@@ -100,6 +102,7 @@ fn create_hidden_import_webview(
     app: &AppHandle,
     partition: &str,
 ) -> Result<tauri::Webview<tauri::Wry>, String> {
+    crate::gui_isolation::reject_browser_cookie_access()?;
     let main_window = app
         .get_window("main")
         .ok_or_else(|| "main window is unavailable".to_owned())?;

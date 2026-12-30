@@ -24,7 +24,7 @@ export function architectureViewPadding({ boxes, edges }: RoutingScene) {
       0,
       ...turns.map((point) => Math.max(start - point[axis], point[axis] - end))
     )
-    return Math.max(0.15, (2 * (overflow + 12)) / (end - start))
+    return Math.max(0.08, (2 * (overflow + 12)) / (end - start))
   }
   return {
     x: padding(
