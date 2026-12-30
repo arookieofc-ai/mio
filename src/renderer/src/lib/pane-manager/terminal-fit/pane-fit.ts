@@ -38,7 +38,7 @@ import {
 } from './pane-fit-continuation-registry'
 import type { PendingSafeFitContinuation } from './pane-fit-continuation-registry'
 import { notifyPaneFitSucceeded } from './pane-fit-webgl-attach-signal'
-import { recordPaneFit } from './pane-fit-client-size'
+import { recordPaneFitClientSize } from './pane-fit-client-size'
 import { repairPaneWebglCanvasDpr } from '../terminal-rendering/terminal-canvas-dpr-repair'
 
 export type SafeFitContinuationHandle = {
@@ -67,9 +67,10 @@ export function readProposedPaneFitDimensions(
 }
 
 function canPreserveScrollIntentForFit(pane: ManagedPane): boolean {
-  // Split/reparent owns a delayed scroll restore; restoring here would fight it.
-  const internal = pane as ManagedPaneInternal
-  return !internal.pendingSplitScrollState && !internal.pendingReparentScrollRestore
+  // Split reparent owns a delayed scroll restore; restoring here would fight it.
+  return !(
+    'pendingSplitScrollState' in pane && (pane as ManagedPaneInternal).pendingSplitScrollState
+  )
 }
 
 function performSafeFit(pane: ManagedPane): boolean {
@@ -162,8 +163,7 @@ export function safeFit(pane: ManagedPane): boolean {
   if (completed) {
     // Successful fit is a recovery opportunity for DOM-stuck panes.
     notifyPaneFitSucceeded(pane)
-    // Record last: a fit that lets WebGL attach was already measured with its cells.
-    recordPaneFit(pane)
+    recordPaneFitClientSize(pane)
     // A successful ordinary fit makes renderer dimensions authoritative for waiting replay transactions.
     flushPendingSafeFitContinuations(pane)
     clearPaneFitContinuationRetry(pane)
@@ -221,16 +221,14 @@ export function safeFitAndThen(
       pane.terminal,
       `safe-fit-and-then:${operationKey}`,
       () => {
-        if (
-          isPendingSafeFitContinuationCurrent(pane, operationKey, pending) &&
-          !safeFit(pane) &&
-          options.retryIfUnmeasurable
-        ) {
-          if (isManagedPaneDisplayNone(pane)) {
-            // Zero-box panes can stay hidden indefinitely; wait for reveal instead of exhausting frame retries.
-            releaseSafeFitContinuationUntilMeasurable(pane, operationKey, pending)
-          } else {
-            armSafeFitContinuationRetry(pane)
+        if (isPendingSafeFitContinuationCurrent(pane, operationKey, pending)) {
+          if (!safeFit(pane) && options.retryIfUnmeasurable) {
+            if (isManagedPaneDisplayNone(pane)) {
+              // Zero-box panes can stay hidden indefinitely; wait for reveal instead of exhausting frame retries.
+              releaseSafeFitContinuationUntilMeasurable(pane, operationKey, pending)
+            } else {
+              armSafeFitContinuationRetry(pane)
+            }
           }
         }
       }
