@@ -1,11 +1,10 @@
-import type { MioCloudCapabilities } from './mio-cloud-capabilities'
 import {
   getMioCapabilityDocument,
   hasMioCapability,
   isMioCapabilityDocumentExpired,
   mioCapabilityDocumentMatchesOrg,
   MIO_ENTERPRISE_CAPABILITY_KEYS,
-  type MioCapabilityKey
+  type MioCloudCapabilities
 } from './mio-cloud-capabilities'
 
 export const MIO_CAPABILITY_DENIED_CODE = 'mio_capability_denied'
@@ -16,7 +15,7 @@ export class MioCapabilityDeniedError extends Error {
   readonly code = MIO_CAPABILITY_DENIED_CODE
 
   constructor(
-    readonly capability: MioCapabilityKey | string,
+    readonly capability: string,
     readonly reason: MioCapabilityDenialReason
   ) {
     super(`${MIO_CAPABILITY_DENIED_CODE}:${capability}:${reason}`)
@@ -26,7 +25,7 @@ export class MioCapabilityDeniedError extends Error {
 
 export function mioCapabilityDenialReason(
   capabilities: MioCloudCapabilities | undefined,
-  key: MioCapabilityKey | string,
+  key: string,
   now = Date.now()
 ): MioCapabilityDenialReason | undefined {
   const document = getMioCapabilityDocument(capabilities)
@@ -44,7 +43,7 @@ export function mioCapabilityDenialReason(
 
 export function assertMioCapability(
   capabilities: MioCloudCapabilities | undefined,
-  key: MioCapabilityKey | string,
+  key: string,
   now = Date.now()
 ): void {
   const reason = mioCapabilityDenialReason(capabilities, key, now)
@@ -55,7 +54,7 @@ export function assertMioCapability(
 
 export function assertMioCapabilityForOrg(
   capabilities: MioCloudCapabilities | undefined,
-  key: MioCapabilityKey | string,
+  key: string,
   orgId: string | undefined,
   now = Date.now()
 ): void {

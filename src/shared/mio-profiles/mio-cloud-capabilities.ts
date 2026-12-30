@@ -215,7 +215,7 @@ export function mioCapabilityDocumentMatchesOrg(
 
 export function hasMioCapability(
   capabilities: MioCloudCapabilities | undefined,
-  key: MioCapabilityKey | string,
+  key: string,
   now = Date.now()
 ): boolean {
   const document = getMioCapabilityDocument(capabilities)

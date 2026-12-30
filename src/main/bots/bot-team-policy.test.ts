@@ -8,6 +8,8 @@ import { createDefaultLocalMioProfile } from '../../shared/mio-profiles/mio-prof
 import { initializeActiveTeamProfile } from '../mio-profiles/cloud-auth/active-team-capabilities'
 import { assertTeamAllowsBots } from './bot-team-policy'
 
+const FIXED_NOW = 1_700_000_000_000
+
 function installSession(edition: 'core' | 'enterprise', grants: Record<string, boolean>): void {
   const cloud = {
     userId: 'bot-user',
@@ -20,7 +22,7 @@ function installSession(edition: 'core' | 'enterprise', grants: Record<string, b
   finish({
     accessToken: 'access',
     refreshToken: 'refresh',
-    expiresAt: Date.now() + 60_000,
+    expiresAt: FIXED_NOW + 60_000,
     identity: cloud,
     capabilities: { flags: {}, refreshedAt: 1, edition, grants }
   })
