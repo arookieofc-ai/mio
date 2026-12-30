@@ -1,4 +1,4 @@
-import { sanitizeCrashReportString } from '../../crash-reporting/crash-report-redaction'
+import { redactSecretLike } from '../../crash-reporting/secret-like-redaction'
 
 type AutomationRunContentSource = {
   outputSnapshot?: { content: string } | null
@@ -50,8 +50,7 @@ export function providerDetailShown(
     const haystack = text?.replace(HTML_COMMENT_PATTERN, ' ').replace(/\s+/g, ' ') ?? ''
     return (
       haystack.includes(needle) ||
-      (needle.includes('[redacted') &&
-        sanitizeCrashReportString(haystack, haystack.length).includes(needle))
+      (needle.includes('[redacted') && redactSecretLike(haystack).includes(needle))
     )
   })
 }

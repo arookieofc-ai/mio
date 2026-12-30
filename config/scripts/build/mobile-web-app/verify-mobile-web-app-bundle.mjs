@@ -54,7 +54,8 @@ export const MOBILE_WEB_APP_HOST_CATALOG_MAX_BYTES = 1024 * 1024
 // +240 KiB of room at 12,700,609 while the compiler's memo-cache cost is trimmed (2026-11-28).
 // +224 KiB for Tasks, project setup and bot Items after merging shared chunks (13,180,982 bytes).
 // +16 KiB for the mobile reliability and standalone-web fallback work (13,194,571 bytes, 2026-12-27).
-export const MOBILE_WEB_APP_BUNDLE_MAX_EAGER_BYTES = 12 * 1024 * 1024 + 608 * 1024
+// +4 KiB for shared file-link and redaction contracts after their mobile-only imports were split (2026-12-30).
+export const MOBILE_WEB_APP_BUNDLE_MAX_EAGER_BYTES = 12 * 1024 * 1024 + 612 * 1024
 export const MOBILE_WEB_APP_BUNDLE_MAX_ON_DEMAND_BYTES = 1024 * 1024
 export const MOBILE_WEB_APP_BUNDLE_MAX_ON_DEMAND_FILE_BYTES = 128 * 1024
 
