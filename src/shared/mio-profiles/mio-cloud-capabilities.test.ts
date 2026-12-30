@@ -146,12 +146,14 @@ it('does not apply an organization-bound document to another active organization
 })
 
 it('reports an organization mismatch through the admission contract', () => {
-  const capabilities = normalizeMioCapabilityDocument({
+  const capabilities = {
+    flags: {},
+    refreshedAt: 100,
     edition: MIO_PRODUCT_EDITION_ENTERPRISE,
     grants: { [MIO_CAPABILITY_KEYS.organization]: true },
     orgId: 'acme',
     issuedAt: 100
-  })
+  }
 
   expect(() =>
     assertMioCapabilityForOrg(capabilities, MIO_CAPABILITY_KEYS.organization, 'other', 100)
