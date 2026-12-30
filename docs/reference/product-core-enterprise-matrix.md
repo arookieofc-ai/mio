@@ -121,6 +121,17 @@ type MioCapabilityDocument = {
 
 能力键使用稳定的域名，例如 `remote.runtime`、`mobile.relay`、`bots.personal`、`bots.shared`、`org.audit` 和 `org.sso`。缺失能力应当解释为未授权，避免继续使用“缺失即允许”的模糊语义。
 
+### 首批契约落点
+
+| 能力键                                            | 层级       | 当前 admission 入口                                      |
+| ------------------------------------------------- | ---------- | -------------------------------------------------------- |
+| `bots.shared`                                     | Enterprise | `src/main/bots/bot-team-policy.ts` 在 Bot 分享动作前校验 |
+| `org.management`                                  | Enterprise | `MioAccountService.selectOrg` 和云控制台 ticket 入口     |
+| `org.sso`、`org.scim`、`org.audit`                | Enterprise | 已纳入契约解析与稳定拒绝语义，等待对应服务接入           |
+| `remote.runtime`、`mobile.relay`、`bots.personal` | Core       | 已纳入契约键目录，继续由现有运行状态和团队策略控制       |
+
+新契约会优先使用 `edition` 与 `grants`。没有契约字段的旧会话继续读取现有 flag，便于滚动升级。新契约一旦存在，Enterprise 能力不会因为旧 flag 而被放行。
+
 ### 三层校验
 
 1. **界面层** 负责导航、设置项和入口展示。
