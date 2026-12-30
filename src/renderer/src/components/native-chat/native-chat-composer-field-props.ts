@@ -1,4 +1,5 @@
 import type { NativeChatComposerInput } from './composer/editor/native-chat-composer-input'
+import type { ImeDeferredSubmission } from './composer/editor/use-deferred-ime-clear'
 import type { useImeEnterGestureOwnership } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import type { ComposerAutocomplete } from '../../../../shared/native-chat/input/composer/native-chat-composer-autocomplete'
 import type { NativeChatPickerItem } from '../../../../shared/native-chat/input/composer/native-chat-picker-items'
@@ -79,6 +80,7 @@ export type NativeChatComposerFieldProps = NativeChatComposerControlProps & {
   /** After Stop, describe whether the host queues the next message as a card or holds the send. */
   afterStop?: NativeChatAfterStopSend
   imeEnterGesture: ReturnType<typeof useImeEnterGestureOwnership>
+  composingSubmissionRef?: React.RefObject<ImeDeferredSubmission | null>
   onDraftChange: (value: string, element: NativeChatComposerInput) => void
   onTextareaSelect: (element: NativeChatComposerInput) => void
   onKeyDown: React.KeyboardEventHandler<HTMLElement>
