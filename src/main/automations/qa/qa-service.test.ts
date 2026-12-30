@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createQaService } from './qa-service'
 
 const effects = {
@@ -91,11 +91,13 @@ describe('QA service', () => {
 
   it('passes an App comment through the receiver and QaEngine', async () => {
     const userDataPath = mkdtempSync(join(tmpdir(), 'mio-qa-service-'))
+    const publishSummary = vi.fn(async () => {})
     const integrationEffects = {
       ...effects,
       async submit() {
         return { number: 1, url: 'https://github.com/arookieofc/orca/issues/1' }
-      }
+      },
+      publishSummary
     }
     const service = await createQaService({
       userDataPath,
@@ -178,6 +180,10 @@ describe('QA service', () => {
       expect(summarized?.feedback).toHaveLength(1)
       expect(summarized?.summary).toContain('请修复登录失败')
       expect(summarized?.pipeline.stages.decision).toBe('active')
+      expect(publishSummary).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'run-1' }),
+        expect.stringContaining('请修复登录失败')
+      )
     } finally {
       await service.stop()
       rmSync(userDataPath, { recursive: true, force: true })
