@@ -1,6 +1,13 @@
 import { textLeftAfterSubmission } from '#shared/native-chat/input/drafts/submitted-draft-text'
+import { isHighSurrogate, isLowSurrogate } from '#shared/text/surrogate-safe-text-slice'
 
 export type ImeCompositionBase = { text: string; start: number; end: number }
+
+function codePointWidthAt(text: string, index: number): number {
+  return isHighSurrogate(text.charCodeAt(index)) && isLowSurrogate(text.charCodeAt(index + 1))
+    ? 2
+    : 1
+}
 
 function untouchedEnds(
   { text, start, end }: ImeCompositionBase,
@@ -19,12 +26,21 @@ function untouchedEnds(
   while (prefix < limit && text[prefix] === settled[prefix]) {
     prefix += 1
   }
+  if (codePointWidthAt(text, prefix - 1) === 2 || codePointWidthAt(settled, prefix - 1) === 2) {
+    prefix -= 1
+  }
   let suffix = 0
   while (
     suffix < limit - prefix &&
     text[text.length - 1 - suffix] === settled[settled.length - 1 - suffix]
   ) {
     suffix += 1
+  }
+  if (
+    codePointWidthAt(text, text.length - suffix - 1) === 2 ||
+    codePointWidthAt(settled, settled.length - suffix - 1) === 2
+  ) {
+    suffix -= 1
   }
   return { prefix, suffix }
 }
@@ -44,21 +60,4 @@ export function textLeftAfterImeClear(
     value: typed + text.slice(Math.max(from, text.length - suffix), to),
     caret: typed.length
   }
-}
-
-/** After a clear suppressed by IME, preserve only the composed segment; compare both ends because the caret need not be at the end. */
-export function imeComposedSegment(base: string, settled: string): string {
-  const limit = Math.min(base.length, settled.length)
-  let prefix = 0
-  while (prefix < limit && base[prefix] === settled[prefix]) {
-    prefix += 1
-  }
-  let suffix = 0
-  while (
-    suffix < limit - prefix &&
-    base[base.length - 1 - suffix] === settled[settled.length - 1 - suffix]
-  ) {
-    suffix += 1
-  }
-  return settled.slice(prefix, settled.length - suffix)
 }
