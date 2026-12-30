@@ -8,9 +8,9 @@ import {
   isLarkAuthError,
   isLarkTokenExpiredError,
   isLarkTransientError,
-  LarkApiError
+  LarkApiError,
+  type LarkRawRecord
 } from './lark-http-transport'
-import type { LarkRestClient } from './lark-rest-client'
 
 // Per Feishu send-message docs, any one of these three tenant scopes allows sending as an app.
 const SEND_AS_BOT_SCOPES = new Set(['im:message:send_as_bot', 'im:message', 'im:message:send'])
@@ -49,7 +49,7 @@ export function isLarkPermanentSendFailure(error: unknown): boolean {
   )
 }
 
-type ScopeClient = Pick<LarkRestClient, 'authedGet'>
+type ScopeClient = { authedGet: (path: string) => Promise<LarkRawRecord> }
 
 export const checkLarkSendAsBotPermission = (client: ScopeClient): Promise<boolean | undefined> =>
   holdsLarkScope(client, SEND_AS_BOT_SCOPES)
@@ -58,36 +58,23 @@ export const checkLarkSendAsBotPermission = (client: ScopeClient): Promise<boole
 export const checkLarkHearsApps = (client: ScopeClient): Promise<boolean | undefined> =>
   holdsLarkScope(client, HEAR_APPS_SCOPES).catch(() => undefined)
 
-const holdsLarkScope = async (
+/** Side-effect-free check via GET /open-apis/application/v6/scopes (requires no extra scopes). */
+async function holdsLarkScope(
   client: ScopeClient,
   wanted: ReadonlySet<string>
-): Promise<boolean | undefined> => {
-  const granted = await grantedLarkScopes(client)
-  return granted && [...wanted].some((scope) => granted.has(scope))
-}
-
-/** Side-effect-free check via GET /open-apis/application/v6/scopes (requires no extra scopes);
- *  undefined when Feishu/Lark didn't say. */
-export async function grantedLarkScopes(
-  client: ScopeClient,
-  options?: { maxRateLimitRetries?: number }
-): Promise<ReadonlySet<string> | undefined> {
+): Promise<boolean | undefined> {
   try {
     const scopes = asLarkRecord(
-      (await client.authedGet('/open-apis/application/v6/scopes', options)).data
+      (await client.authedGet('/open-apis/application/v6/scopes')).data
     )?.scopes
     if (!Array.isArray(scopes)) {
       return undefined
     }
-    return new Set(
-      scopes.flatMap((entry) => {
-        const rec = asLarkRecord(entry)
-        const name = asLarkString(rec?.scope_name)
-        // One granted for signed-in users only is no use to the app's own calls.
-        const forApp = rec?.scope_type !== 'user'
-        return name !== undefined && forApp && asLarkNumber(rec?.grant_status) === 1 ? [name] : []
-      })
-    )
+    return scopes.some((entry) => {
+      const rec = asLarkRecord(entry)
+      const name = asLarkString(rec?.scope_name)
+      return name !== undefined && wanted.has(name) && asLarkNumber(rec?.grant_status) === 1
+    })
   } catch (error) {
     if (isLarkAuthError(error)) {
       throw error

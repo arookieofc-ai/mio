@@ -69,12 +69,6 @@ export const LARK_BASE_TENANT_SCOPES = [
 
 export const LARK_SETUP_TENANT_SCOPES = [...LARK_BASE_TENANT_SCOPES, LARK_GROUP_MSG_SCOPE] as const
 
-/** Optional, and never asked for in setup: a company admin may have to approve them. */
-export const LARK_FIND_COLLEAGUES_SCOPES = [
-  'directory:employee:search',
-  'directory:employee.base.name.name:read'
-] as const
-
 export const LARK_TENANT_EVENTS = [
   'im.message.receive_v1',
   'im.chat.member.bot.added_v1',
@@ -161,9 +155,5 @@ export type ConnectorLarkPeopleResult = {
   people: ConnectorLarkPerson[]
   groups?: ConnectorLarkGroup[]
   complete?: boolean
-  /** Whether a typed name searches the company; absent when Feishu/Lark didn't say, or an older host. */
-  findsColleagues?: boolean
-  /** The company search didn't answer: only people the bot knows are here. */
-  searchFailed?: true
 }
 export type ConnectorLarkDiagnosticsResult = { json: string }
