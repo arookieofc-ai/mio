@@ -50,6 +50,7 @@ export type MioAccountServicePorts = {
   /** Hosts without a browser (miod) never start the loopback flow, so they pass a refusing opener. */
   openBrowser: (url: string) => Promise<void>
   userDataPath?: () => string
+  networkDisabled?: () => boolean
   hooks?: MioAccountLifecycleHooks
   /** Links other features made under an account; while they exist, only that account may be
    * signed in (D5). */
@@ -72,6 +73,7 @@ export class MioAccountService {
   private readonly userDataPath: () => string
   private readonly hooks: MioAccountLifecycleHooks
   private readonly accountBoundLinks: AccountBoundLinks | undefined
+  private readonly networkDisabled: () => boolean
   private readonly signOutListeners = new Set<() => void>()
 
   constructor(ports: MioAccountServicePorts) {
@@ -79,6 +81,13 @@ export class MioAccountService {
     this.userDataPath = ports.userDataPath ?? getProfileUserDataPath
     this.hooks = ports.hooks ?? {}
     this.accountBoundLinks = ports.accountBoundLinks
+    this.networkDisabled = ports.networkDisabled ?? (() => false)
+  }
+
+  private assertNetworkEnabled(): void {
+    if (this.networkDisabled()) {
+      throw new Error('mio_account_network_disabled')
+    }
   }
 
   /** Checked against the exchanged identity right before an account is committed. */

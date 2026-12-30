@@ -574,3 +574,4 @@
 1 src/renderer/src/store/plugins/appearance/plugin-icon-themes.ts
 5 src/renderer/src/store/retained-views/app-state-view.ts
 2 src/renderer/src/web/pairing/WebConnect.tsx
+1 src/renderer/src/components/tab-bar/create-menu/tab-bar-create-menu-focus-handoff.ts # ref callback reads current focus target during browser address-bar handoff

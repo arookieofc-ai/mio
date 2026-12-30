@@ -256,3 +256,4 @@
 2 src/shared/speech/native-recognizer/speech-recognizer-package.ts
 1 src/shared/terminal/pty/native-process/pty-process-ceiling-state.ts
 1 src/shared/web-client/bundled-web-client-manifest.ts
+4 src/main/miod/host-runtime/miod-gui-isolation.ts # startup preflight probes isolated roots once
