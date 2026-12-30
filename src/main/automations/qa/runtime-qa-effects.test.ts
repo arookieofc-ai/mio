@@ -86,7 +86,8 @@ describe('RuntimeQaEffects', () => {
     expect(effects.publishSummary).toBeDefined()
     await effects.publishSummary!(withTicket, '• 登录失败')
     expect(gh).toHaveBeenCalledTimes(2)
-    const postedBody = JSON.parse(String(gh.mock.calls[1]?.[1]?.stdin)).body as string
+    const postedComment: { body?: unknown } = JSON.parse(String(gh.mock.calls[1]?.[1]?.stdin))
+    const postedBody = String(postedComment.body ?? '')
     expect(postedBody).toContain('Mio QA 反馈汇总')
     expect(postedBody).toContain('https://example.test/1')
 

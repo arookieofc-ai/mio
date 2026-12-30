@@ -216,6 +216,7 @@ export function createRuntimeQaEffects(options: RuntimeQaEffectsOptions): Runtim
         return
       }
       const repo = projectRepo(project)
+      const ticketNumber = run.ticket.number
       const marker = summaryMarker(run)
       await withGitHubOperationSlot(async () => {
         const commentsResponse = await gh(
@@ -223,13 +224,13 @@ export function createRuntimeQaEffects(options: RuntimeQaEffectsOptions): Runtim
             'api',
             '--paginate',
             '--slurp',
-            `repos/${repo}/issues/${run.ticket!.number}/comments?per_page=100`
+            `repos/${repo}/issues/${ticketNumber}/comments?per_page=100`
           ],
           { host: project.host, idempotent: true }
         )
-        const commentPages = JSON.parse(commentsResponse.stdout) as {
+        const commentPages: {
           body?: unknown
-        }[][]
+        }[][] = JSON.parse(commentsResponse.stdout)
         if (commentPages.flat().some((comment) => String(comment.body ?? '').includes(marker))) {
           return
         }
@@ -248,14 +249,7 @@ export function createRuntimeQaEffects(options: RuntimeQaEffectsOptions): Runtim
           marker
         ].join('\n')
         await gh(
-          [
-            'api',
-            '-X',
-            'POST',
-            `repos/${repo}/issues/${run.ticket.number}/comments`,
-            '--input',
-            '-'
-          ],
+          ['api', '-X', 'POST', `repos/${repo}/issues/${ticketNumber}/comments`, '--input', '-'],
           {
             host: project.host,
             stdin: JSON.stringify({ body }),
