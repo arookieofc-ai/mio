@@ -1,4 +1,7 @@
-import { MIO_CLOUD_TEAM_POLICY_FLAGS as flags } from '../../../shared/mio-profiles/mio-cloud-team-policy'
+import {
+  hasMioCloudPluginPolicy,
+  MIO_CLOUD_TEAM_POLICY_FLAGS as flags
+} from '../../../shared/mio-profiles/mio-cloud-team-policy'
 import { allowsTeamCatalogSource } from '../catalog/plugin-marketplace-team-policy'
 import type {
   PluginBlockNotice,
@@ -13,6 +16,9 @@ import { requiredPluginInstallError } from './required-plugin-release-policy'
 
 export function teamAllowsMemberPluginSource(): boolean {
   const capabilities = getActiveTeamCapabilities()
+  if (!hasMioCloudPluginPolicy(capabilities)) {
+    return true
+  }
   return (
     capabilities?.flags[flags.plugins] !== false &&
     capabilities?.flags[flags.allowMemberSources] !== false
@@ -40,14 +46,16 @@ export function teamAllowsPluginInstallSource(source: PluginInstallSource): bool
 export function findTeamPluginBlock(
   pluginKey: string
 ): (PluginKillListEntry & PluginBlockNotice) | null {
-  return getActiveTeamCapabilities()?.teamPolicy?.blockedPlugins?.includes(pluginKey)
+  const capabilities = getActiveTeamCapabilities()
+  return hasMioCloudPluginPolicy(capabilities) &&
+    capabilities?.teamPolicy?.blockedPlugins?.includes(pluginKey)
     ? { pluginKey, team: true, reason: 'Blocked by your team.' }
     : null
 }
 
 export function getRequiredTeamPlugins(): readonly string[] | undefined {
   const capabilities = getActiveTeamCapabilities()
-  return capabilities?.flags[flags.plugins] !== false
+  return hasMioCloudPluginPolicy(capabilities) && capabilities?.flags[flags.plugins] !== false
     ? capabilities?.teamPolicy?.requiredPlugins
     : undefined
 }

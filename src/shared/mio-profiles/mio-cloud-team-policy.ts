@@ -73,6 +73,13 @@ export function getDesktopReportingOrgIds(
   return policy?.reportingOrgIds?.filter((id) => policy.orgIds.includes(id)) ?? []
 }
 
+export function hasMioCloudPluginPolicy(capabilities: MioCloudCapabilities | undefined): boolean {
+  return (
+    !hasMioCapabilityContract(capabilities) ||
+    hasMioCapability(capabilities, MIO_CAPABILITY_KEYS.pluginPolicy)
+  )
+}
+
 export function isMioCloudTeamFeatureBlocked(
   auth: MioProfileAuthStatus | null,
   flag: MioCloudTeamFeatureFlag

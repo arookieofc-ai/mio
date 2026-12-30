@@ -4,6 +4,11 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import type { MioCloudCapabilities } from '../../../shared/mio-profiles/mio-cloud-capabilities'
 import {
+  MIO_CAPABILITY_KEYS,
+  MIO_PRODUCT_EDITION_ENTERPRISE
+} from '../../../shared/mio-profiles/mio-cloud-capabilities'
+import { allowsTeamCatalogSource, teamPluginPolicyRules } from './plugin-marketplace-team-policy'
+import {
   OFFICIAL_MARKETPLACE_GIT_SOURCE,
   pluginMarketplaceListingSchema
 } from '../../../shared/plugins/catalog/plugin-marketplace'
@@ -144,4 +149,27 @@ it('keeps discovery and install lookups within every governing version range and
   } finally {
     await rm(pluginsDataDir, { recursive: true, force: true })
   }
+})
+
+it('does not apply organization plugin policy without its Enterprise grant', () => {
+  const internal = {
+    kind: 'git',
+    url: 'https://git.example.com/acme/catalog.git',
+    ref: 'main'
+  } as const
+  const capabilities: MioCloudCapabilities = {
+    flags: { team_settings: true },
+    refreshedAt: 1,
+    edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+    grants: { [MIO_CAPABILITY_KEYS.organization]: true },
+    teamPolicy: {
+      orgIds: ['org_a'],
+      internalCatalogs: [internal],
+      requiredPlugins: ['acme.theme']
+    }
+  }
+
+  expect(allowsTeamCatalogSource(internal, capabilities)).toBe(false)
+  expect(allowsTeamCatalogSource(OFFICIAL_MARKETPLACE_GIT_SOURCE, capabilities)).toBe(true)
+  expect(teamPluginPolicyRules(capabilities)).toBeUndefined()
 })
