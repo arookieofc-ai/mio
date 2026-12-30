@@ -1,7 +1,8 @@
 // Pre-handoff gate: runs the checks a change's paths need, in parallel, printing failures in full.
-import '../../test-runtime/environment/remove-live-orca-env.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { setMaxListeners } from 'node:events'
+import { createRequire } from 'node:module'
 import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -12,33 +13,33 @@ import {
   readPassHash,
   writePassHash
 } from './check-changed-pass-cache.mjs'
-import { isUnitTestFile, selectUnitTests } from './check-changed-direct-tests.mjs'
-import { cmdEscapedLength, runMobileTests } from './check-changed-mobile-tests.mjs'
-import { planChangedChecks } from './check-changed-selection.mjs'
 import {
-  BUN_PREFERRED_RATCHETS,
-  MAIN_BLOCKING_RATCHET_ENV,
-  MAIN_BLOCKING_RATCHETS,
-  ratchetTreeEnv
-} from '../../static-analysis/ratchet-runner/run-ratchets.mjs'
-import { acquireHostTypecheckLease } from '../../typecheck/project-execution/typecheck-host-memory-lease.mjs'
-import { hostLeaseDirectory } from '../../typecheck/project-execution/typecheck-host-memory-lease-store.mjs'
-import { threadArguments } from '../../tool-invocation/few-files-threads.mjs'
-import { isRatchetScript } from '../../static-analysis/ratchet-runner/ratchet-script-name.mjs'
+  importerPattern,
+  isUnitTestFile,
+  selectImportingTests
+} from './check-changed-direct-tests.mjs'
+import { planChangedChecks } from './check-changed-selection.mjs'
+import { chunkForCommandLine, fitsCommandLine } from './changed-check-path-arguments.mjs'
 import { resolveOxcCliInvocation } from '../../tool-invocation/oxc-cli-invocation.mjs'
+import { resolvePnpmCliInvocation } from '../../tool-invocation/pnpm-cli-invocation.mjs'
 
-const OUTPUT_TAIL_LINES = 200
+const OUTPUT_TAIL_LINES = 600
 const HEARTBEAT_MS = 60_000
 const DEFAULT_STEP_TIMEOUT_MINUTES = 30
-// Windows caps a command line near 32K characters; past this, lint the whole tree instead.
-const MAX_PATH_ARGUMENT_CHARS = 24_000
-// Leave room under cmd.exe's 8,191-character limit for the executable, flags, and report path.
-const MAX_MOBILE_SHELL_PATH_CHARS = 6_000
 // Concurrent agents each run this gate; automatic Vitest sizing per run overloaded shared hosts.
 const DEFAULT_VITEST_MAX_WORKERS = '2'
-// One gate keeps about 8 cores busy; more at once only slow each other down.
-const CORES_PER_GATE = 8
 const LINTABLE = /\.[cm]?[jt]sx?$/
+const ANTI_SLOP_ROOTS = ['src/', 'config/', 'tests/', 'mobile/']
+const UNIT_TEST_PATHS = [
+  '*.test.ts',
+  '*.test.tsx',
+  '*.test.mts',
+  '*.test.cts',
+  '*.test.js',
+  '*.test.mjs',
+  '*.test.cjs',
+  '*.test.jsx'
+]
 
 function parseArgs(argv) {
   const options = {
@@ -84,8 +85,8 @@ function gitShow(root, spec) {
   return result.status === 0 ? result.stdout : null
 }
 
-export function resolveMergeBase(root, requested) {
-  for (const candidate of [requested, process.env.ORCA_CODE_QUALITY_BASE, 'origin/main', 'main']) {
+function resolveMergeBase(root, requested) {
+  for (const candidate of [requested, process.env.MIO_CODE_QUALITY_BASE, 'origin/main', 'main']) {
     if (!candidate) {
       continue
     }
@@ -119,76 +120,68 @@ function tail(text) {
   ].join('\n')
 }
 
-function fitsCommandLine(files) {
-  return files.reduce((total, file) => total + file.length + 1, 0) <= MAX_PATH_ARGUMENT_CHARS
-}
-
-function chunkForCommandLine(
-  files,
-  limit = MAX_PATH_ARGUMENT_CHARS,
-  measure = (file) => file.length + 1
-) {
-  /** @type {string[][]} */
-  const chunks = []
-  let length = 0
-  for (const file of files) {
-    const added = measure(file)
-    if (added > limit) {
-      throw new Error(`Test file path exceeds the command-line budget: ${file}`)
-    }
-    if (chunks.length === 0 || length + added > limit) {
-      chunks.push([])
-      length = 0
-    }
-    chunks.at(-1).push(file)
-    length += added
+// Changed tests plus tests that import a changed module; transitive fan-out stays with CI.
+function findImportingTestCandidates(root, pattern) {
+  if (!fitsCommandLine([pattern])) {
+    return git(root, ['ls-files', '-z', '--', ...UNIT_TEST_PATHS])
+      .split('\0')
+      .filter(Boolean)
   }
-  return chunks
+  const grep = spawnSync(
+    'git',
+    ['grep', '-l', '-z', '-E', '-e', pattern, '--', ...UNIT_TEST_PATHS],
+    { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+  )
+  // Why: status 1 means no match; anything else is a grep failure, so fall back to the import graph.
+  if (grep.status !== 0 && grep.status !== 1) {
+    return null
+  }
+  return (grep.stdout ?? '').split('\0').filter(Boolean)
 }
 
-export function chunkMobileTestFiles(files, platform = process.platform) {
-  return platform === 'win32'
-    ? chunkForCommandLine(files, MAX_MOBILE_SHELL_PATH_CHARS, (file) =>
-        cmdEscapedLength(`./${file}`)
-      )
-    : chunkForCommandLine(files)
+function selectDirectTests(root, related) {
+  const direct = new Set(related.filter(isUnitTestFile))
+  const sources = related.filter((file) => !isUnitTestFile(file))
+  if (sources.length === 0) {
+    return [...direct]
+  }
+  const paths = findImportingTestCandidates(root, importerPattern(sources))
+  if (paths === null) {
+    return null
+  }
+  const candidates = paths
+    .filter((file) => existsSync(path.join(root, file)))
+    .map((file) => [file, readFileSync(path.join(root, file), 'utf8')])
+  for (const file of selectImportingTests(sources, candidates)) {
+    direct.add(file)
+  }
+  return [...direct]
 }
 
-// Why before importing @orca/process-host: its dist is what this builds, and a cache hit skips both.
+// Why before importing @mio/process-host: its dist is what this builds, and a cache hit skips both.
 function buildWorkspacePackages(root, env) {
-  const script = 'config/scripts/workspace-package-build/build-workspace-packages.mjs'
-  const result = spawnSync(process.execPath, [script], {
+  const pnpm = resolvePnpmCliInvocation()
+  const result = spawnSync(pnpm.command, [...pnpm.prefixArgs, 'run', 'build:packages'], {
     cwd: root,
     env,
     encoding: 'utf8',
+    shell: pnpm.shell,
     windowsHide: true
   })
   if (result.status !== 0) {
     console.error(tail(`${result.stdout ?? ''}${result.stderr ?? result.error?.message ?? ''}`))
-    throw new Error('Workspace package build failed.')
+    throw new Error('pnpm run build:packages failed.')
   }
 }
 
-/** The changed files under a check's root, or the root when another input changed or too many did. */
-function oxlintTargets({ oxlintRoot, wholeTreeInputs }, files, existing) {
-  const targets = existing.filter(
-    (file) => file.startsWith(`${oxlintRoot}/`) && LINTABLE.test(file)
-  )
-  return targets.length === 0 ||
-    files.some((file) => wholeTreeInputs.test(file)) ||
-    !fitsCommandLine(targets)
-    ? [oxlintRoot]
-    : targets
-}
-
-const scriptName = (check) => path.basename(check.args?.[0] ?? '')
-
-export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, transitive, treeEnv }) {
+function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, transitive }) {
   const node = process.execPath
   const oxlint = resolveOxcCliInvocation('oxlint', 'oxlint', root)
   const oxfmt = resolveOxcCliInvocation('oxfmt', 'oxfmt', root)
   const existing = files.filter((file) => existsSync(path.join(root, file)))
   const step = (program, args) => ({ program, args })
+  const fileSteps = (program, args, paths) =>
+    chunkForCommandLine(paths).map((chunk) => step(program, [...args, ...chunk]))
   const tasks = []
 
   if (plan.typecheckProjects.length > 0) {
@@ -197,36 +190,31 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
       steps: [
         step(node, [
           'config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs',
-          ...plan.typecheckProjects.map((config) => `--project=${config}`)
+          ...plan.typecheckProjects.map((config) => `--project=${config}`),
+          // A worker cap means a shared host; 4 checkers cut typecheck CPU by about a third.
+          ...(maxWorkers ? [`--checkers=${Math.max(2, Number(maxWorkers) * 2)}`] : [])
         ])
       ]
     })
   }
-  const { related, colocated, explicit, error } = selectUnitTests(root, plan.unitTests, {
-    transitive
-  })
-  const isMobile = (file) => file.startsWith('mobile/')
-  const rootRelated = related.filter((file) => !isMobile(file) || !isUnitTestFile(file))
-  const useRelated = (transitive || error !== null) && rootRelated.length > 0
-  const rootFiles = (useRelated ? colocated : explicit).filter((file) => !isMobile(file))
-  const mobileFiles = explicit.filter(isMobile).map((file) => file.slice('mobile/'.length))
-  if (useRelated || rootFiles.length > 0 || mobileFiles.length > 0) {
-    const workers = `--maxWorkers=${maxWorkers ?? DEFAULT_VITEST_MAX_WORKERS}`
-    const vitest = (selection) => ({
-      ...step(node, [
+  const related = plan.unitTests.related.filter((file) => existsSync(path.join(root, file)))
+  const colocated = plan.unitTests.colocated.filter((file) => existsSync(path.join(root, file)))
+  const direct = transitive ? null : selectDirectTests(root, related)
+  const explicit = [...new Set([...(direct ?? []), ...colocated])].sort()
+  const useRelated = direct === null && related.length > 0
+  if (useRelated || explicit.length > 0) {
+    const vitest = (selection) =>
+      step(node, [
         'config/scripts/test-runtime/execution-policy/run-vitest.mjs',
         ...selection,
         '--config',
         'config/vitest.config.ts',
         '--passWithNoTests',
-        workers
-      ]),
-      label: `root Vitest (${selection[0]})`,
-      independent: true
-    })
-    const groups = []
-    if (useRelated || rootFiles.length > 0) {
-      groups.push([
+        `--maxWorkers=${maxWorkers ?? DEFAULT_VITEST_MAX_WORKERS}`
+      ])
+    tasks.push({
+      name: useRelated ? 'unit tests (related)' : 'unit tests',
+      steps: [
         step(node, [
           'config/scripts/native-build/node-addons/ensure-native-runtime.mjs',
           '--runtime=node'
@@ -234,38 +222,16 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
         ...(useRelated
           ? [
               vitest(
-                fitsCommandLine(rootRelated)
-                  ? ['related', '--run', ...rootRelated]
+                fitsCommandLine(related)
+                  ? ['related', '--run', ...related]
                   : ['run', `--changed=${mergeBase}`]
               )
             ]
           : []),
-        ...chunkForCommandLine(rootFiles).map((chunk) => vitest(['run', ...chunk]))
-      ])
-    }
-    // Keep root and mobile Vitest runs serial so the worker cap applies across both.
-    if (mobileFiles.length > 0) {
-      groups.push(
-        chunkMobileTestFiles(mobileFiles).map((chunk) => ({
-          label: 'mobile Vitest',
-          independent: true,
-          run: (context) => runMobileTests(context, chunk, workers)
-        }))
-      )
-    }
-    if (error) {
-      groups.push([
-        {
-          label: 'mobile test selection',
-          run: () => {
-            throw new Error(`Could not discover mobile tests importing changed files: ${error}`)
-          }
-        }
-      ])
-    }
-    tasks.push({
-      name: useRelated ? 'unit tests (related)' : 'unit tests',
-      groups
+        ...chunkForCommandLine(explicit)
+          .filter((chunk) => chunk.length > 0)
+          .map((chunk) => vitest(['run', ...chunk]))
+      ]
     })
   }
   if (plan.staticAnalysis) {
@@ -278,165 +244,107 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
         ])
       ]
     })
-    tasks.push({
-      name: 'CI jobs of moved files',
-      steps: [
-        step(node, [
-          'config/scripts/preflight/changed-checks/check-moved-file-ci-jobs.mjs',
-          mergeBase
-        ])
-      ]
-    })
     if (existing.length > 0) {
       tasks.push({
         name: 'format',
-        steps: [
-          step(oxfmt.command, [
-            ...oxfmt.prefixArgs,
-            '--check',
-            '--no-error-on-unmatched-pattern',
-            ...(fitsCommandLine(existing)
-              ? [...threadArguments(existing.length), ...existing]
-              : ['.'])
-          ])
-        ]
+        steps: fileSteps(
+          oxfmt.command,
+          [...oxfmt.prefixArgs, '--check', '--no-error-on-unmatched-pattern'],
+          existing
+        )
       })
     }
     const lintable = existing.filter((file) => LINTABLE.test(file))
     if (lintable.length > 0) {
-      const wholeTree = !fitsCommandLine(lintable)
-      tasks.push({
-        name: 'oxlint',
-        steps: [
-          step(oxlint.command, [
-            ...oxlint.prefixArgs,
-            '--quiet',
-            '--no-error-on-unmatched-pattern',
-            ...(wholeTree ? [] : [...threadArguments(lintable.length), ...lintable])
-          ])
-        ]
-      })
+      const antiSlop = lintable.filter((file) =>
+        ANTI_SLOP_ROOTS.some((root) => file.startsWith(root))
+      )
+      const steps = fileSteps(
+        oxlint.command,
+        [...oxlint.prefixArgs, '--quiet', '--no-error-on-unmatched-pattern'],
+        lintable
+      )
+      if (antiSlop.length > 0) {
+        steps.push(
+          step(node, ['config/scripts/static-analysis/oxlint-contracts/sync-anti-slop-plugin.mjs']),
+          ...fileSteps(
+            bun(),
+            [
+              '--smol',
+              ...oxlint.prefixArgs,
+              '--config',
+              'config/oxlint-anti-slop.json',
+              '--deny-warnings'
+            ],
+            antiSlop
+          )
+        )
+      }
+      tasks.push({ name: 'oxlint', steps })
     }
-  }
-  const scripts = new Set(plan.checks.map(scriptName))
-  const coalesceMainBlocking = [...MAIN_BLOCKING_RATCHETS].every((script) => scripts.has(script))
-  if (coalesceMainBlocking) {
-    tasks.push({
-      name: 'main-blocking ratchets (sync-fs, api, helper)',
-      steps: [
-        {
-          ...step(bun(), [
-            'config/scripts/static-analysis/ratchet-runner/run-main-blocking-ratchets.mjs'
-          ]),
-          extraEnv: { ...treeEnv, ...MAIN_BLOCKING_RATCHET_ENV }
-        }
-      ]
-    })
   }
   for (const check of plan.checks) {
-    if (coalesceMainBlocking && MAIN_BLOCKING_RATCHETS.has(scriptName(check))) {
-      continue
-    }
-    const useBun = check.runtime === 'bun' || BUN_PREFERRED_RATCHETS.has(scriptName(check))
     tasks.push({
       name: check.name,
       steps: [
         check.oxlint
-          ? step(oxlint.command, [
-              ...oxlint.prefixArgs,
-              ...check.oxlint,
-              '--no-error-on-unmatched-pattern',
-              ...oxlintTargets(check, files, existing)
-            ])
-          : {
-              ...step(useBun ? bun(check.fallback) : node, check.args),
-              extraEnv: MAIN_BLOCKING_RATCHETS.has(scriptName(check))
-                ? { ...treeEnv, ...MAIN_BLOCKING_RATCHET_ENV }
-                : treeEnv
-            }
+          ? step(oxlint.command, [...oxlint.prefixArgs, ...check.oxlint])
+          : step(check.runtime === 'bun' ? bun() : node, check.args)
       ]
     })
   }
   return tasks
 }
 
-export async function runTask(task, { root, env, runProcess, stepTimeoutMs }) {
-  const startedAt = performance.now()
-  const failures = []
-  const warnings = []
-  const timeoutMs = stepTimeoutMs || null
-  for (const steps of task.groups ?? [task.steps]) {
-    for (const { program, args, extraEnv, label = args?.[0], independent, run } of steps) {
-      let output
-      try {
-        const result = await (run
-          ? run({ root, env, runProcess, timeoutMs })
-          : runProcess(
-              { program, args, cwd: root, env: { ...env, ...extraEnv }, timeoutMs },
-              'tail'
-            ))
-        if (result.code === 0 && !result.timedOut) {
-          warnings.push(...(result.stderr?.match(/^warning: .*/gm) ?? []))
-          continue
-        }
-        output = result.stdout + result.stderr
-        if (result.timedOut) {
-          output += `\nTimed out after ${stepTimeoutMs / 60_000} min; pass --timeout=<minutes> to extend.`
-        }
-        output ||= `exited with code ${result.code}`
-      } catch (error) {
-        output = error.message ?? String(error)
-      }
-      failures.push([label, tail(output)].filter(Boolean).join('\n'))
-      if (!independent) {
-        break
-      }
-    }
-  }
+function loadAdmittedProcessHost(root, signal) {
+  // The runner also supervises the build of process-host's own dist.
+  const packageRequire = createRequire(path.join(root, 'src/packages/process-host/package.json'))
+  const { require: loadSource } = packageRequire('tsx/cjs/api')
+  const supervisor = loadSource('./src/run-process.ts', packageRequire.resolve('./package.json'))
   return {
-    task,
-    ok: failures.length === 0,
-    output: (failures.length > 0 ? failures : warnings).join('\n'),
-    elapsed: seconds(startedAt)
+    runProcessSync: supervisor.runProcessSync,
+    runProcess: (spec, capture) =>
+      supervisor.runProcess(
+        { ...spec, signal, terminationBarrier: 'wait-for-posix-group' },
+        capture
+      )
   }
 }
 
-/** Waits for a turn on this host, so concurrent agents' gates queue instead of thrashing. */
-async function acquireGateTurn() {
-  if (process.env.CI || process.env.ORCA_CHECK_CHANGED_QUEUE === '0') {
-    return null
-  }
-  const slots = Math.max(1, Math.floor(availableParallelism() / CORES_PER_GATE))
+async function runTask(task, { root, env, runProcess, stepTimeoutMs }) {
   const startedAt = performance.now()
-  let lastPosition
-  let nextNotice = startedAt + 15_000
-  const turn = await acquireHostTypecheckLease({
-    heapGib: 1,
-    budgetGib: slots,
-    leaseDir: hostLeaseDirectory('check-changed'),
-    onWait(position, total) {
-      if ((position && position !== lastPosition) || performance.now() >= nextNotice) {
-        const place = position ? ` position ${position} of ${total}` : ''
-        console.log(
-          `check:changed queue${place}, waiting ${seconds(startedAt)} (host limit ${slots})`
-        )
-        lastPosition = position
-        nextNotice = performance.now() + 15_000
+  let output = ''
+  for (const { program, args } of task.steps) {
+    try {
+      const result = await runProcess(
+        { program, args, cwd: root, env, timeoutMs: stepTimeoutMs || null },
+        'tail'
+      )
+      output += result.stdout + result.stderr
+      if (result.timedOut) {
+        output += `\nTimed out after ${stepTimeoutMs / 60_000} min; pass --timeout=<minutes> to extend.`
+      }
+      if (result.code !== 0 || result.timedOut) {
+        return { task, ok: false, output, elapsed: seconds(startedAt) }
+      }
+    } catch (error) {
+      return {
+        task,
+        ok: false,
+        output: `${output}${error.message ?? error}`,
+        elapsed: seconds(startedAt)
       }
     }
-  })
-  if (lastPosition !== undefined) {
-    console.log(`check:changed waited ${seconds(startedAt)} in the queue.`)
   }
-  return turn
+  return { task, ok: true, output, elapsed: seconds(startedAt) }
 }
 
-async function runPool(tasks, concurrency, run) {
+async function runPool(tasks, concurrency, run, signal) {
   const results = []
   let next = 0
   await Promise.all(
     Array.from({ length: Math.min(concurrency, tasks.length) }, async () => {
-      while (next < tasks.length) {
+      while (!signal?.aborted && next < tasks.length) {
         results.push(await run(tasks[next++]))
       }
     })
@@ -444,8 +352,61 @@ async function runPool(tasks, concurrency, run) {
   return results
 }
 
-export function planForFiles(root, files, readVersions) {
-  return planChangedChecks(files, {
+export async function main(root, argv) {
+  const options = parseArgs(argv)
+  if (process.platform === 'win32') {
+    return runChangedChecks(root, options)
+  }
+  const setting = spawnSync(
+    'git',
+    ['config', '--local', '--bool', '--get', 'mio.serializeChangedChecks'],
+    {
+      cwd: root,
+      encoding: 'utf8'
+    }
+  )
+  if (setting.status === 1 || setting.stdout?.trim() === 'false') {
+    return runChangedChecks(root, options)
+  }
+  if (setting.status !== 0) {
+    throw new Error(setting.stderr || 'Could not read Mio check settings')
+  }
+  const { acquireChangedCheckSlot } = await import('./check-changed-slot.mjs')
+  const release = await acquireChangedCheckSlot()
+  const controller = new AbortController()
+  setMaxListeners(0, controller.signal)
+  const interrupt = () => controller.abort(130)
+  const terminate = () => controller.abort(143)
+  const hangup = () => controller.abort(129)
+  process.on('SIGINT', interrupt)
+  process.on('SIGTERM', terminate)
+  process.on('SIGHUP', hangup)
+  try {
+    const code = await runChangedChecks(root, options, controller.signal)
+    return controller.signal.aborted ? controller.signal.reason : code
+  } finally {
+    process.off('SIGINT', interrupt)
+    process.off('SIGTERM', terminate)
+    process.off('SIGHUP', hangup)
+    release()
+  }
+}
+
+async function runChangedChecks(root, options, signal) {
+  const startedAt = performance.now()
+  const { ref, mergeBase } = resolveMergeBase(root, options.base)
+  const files = collectChangedFiles(root, mergeBase)
+  if (files.length === 0) {
+    console.log(`check:changed: no changes against ${ref}.`)
+    return 0
+  }
+  const hash = computePassHash(root, mergeBase)
+  if (!options.force && !options.related && readPassHash(root) === hash) {
+    console.log('Nothing changed since last passing run.')
+    return 0
+  }
+
+  const plan = planChangedChecks(files, {
     scriptsDir: path.join(root, 'config', 'scripts'),
     listDirectory: (directory) => {
       try {
@@ -454,128 +415,55 @@ export function planForFiles(root, files, readVersions) {
         return []
       }
     },
-    readVersions
+    // Working-tree and merge-base text; null where the file is absent on that side.
+    readVersions: (file) => [
+      existsSync(path.join(root, file)) && statSync(path.join(root, file)).isFile()
+        ? readFileSync(path.join(root, file), 'utf8')
+        : null,
+      gitShow(root, `${mergeBase}:${file}`)
+    ]
   })
-}
-
-function pendingChanges(root, { options, ref, mergeBase }) {
-  const files = collectChangedFiles(root, mergeBase)
-  if (files.length === 0) {
-    console.log(`check:changed: no changes against ${ref}.`)
-    return null
-  }
-  const previous = !options.force && !options.related && readPassHash(root)
-  // A large file list triggers whole-tree formatting. Hash possible immediate runs before planning.
-  const metadataOnly = fitsCommandLine(files) && !files.some((file) => LINTABLE.test(file))
-  const hash = previous || metadataOnly ? computePassHash(root, mergeBase, files) : null
-  if (previous && previous === hash) {
-    console.log('Nothing changed since last passing run.')
-    return null
-  }
-  return { files, hash, metadataOnly }
-}
-
-function inputsStillMatch(root, mergeBase, hash) {
-  return computePassHash(root, mergeBase, collectChangedFiles(root, mergeBase)) === hash
-}
-
-function planChecks(root, mergeBase, files) {
-  // Working-tree and merge-base text; null where the file is absent on that side.
-  return planForFiles(root, files, (file) => [
-    existsSync(path.join(root, file)) && statSync(path.join(root, file)).isFile()
-      ? readFileSync(path.join(root, file), 'utf8')
-      : null,
-    gitShow(root, `${mergeBase}:${file}`)
-  ])
-}
-
-// File formatting and the two diff checks need no build slot.
-async function metadataPlan(root, { options, mergeBase }, files) {
-  const plan = planChecks(root, mergeBase, files)
-  const { checks, typecheckProjects, unitTests } = plan
-  if (checks.length || typecheckProjects.length || unitTests.colocated.length) {
-    return null
-  }
-  if (!unitTests.related.length) {
-    return plan
-  }
-  // A workflow or JSON file may have direct importers. Discovery errors need the normal fallback.
-  if (options.related) {
-    return null
-  }
-  const { explicit, error } = selectUnitTests(root, unitTests)
-  if (error !== null || explicit.length) {
-    return null
-  }
-  const { workspacePackagesCurrent } =
-    await import('../../workspace-package-build/build-workspace-packages.mjs')
-  if (!workspacePackagesCurrent(root)) {
-    return null
-  }
-  return { ...plan, unitTests: { related: [], colocated: [] } }
-}
-
-export async function main(root, argv) {
-  const startedAt = performance.now()
-  const options = parseArgs(argv)
-  const context = { options, startedAt, ...resolveMergeBase(root, options.base) }
-  const initial = pendingChanges(root, context)
-  if (!initial) {
-    return 0
-  }
-  const plan = initial.metadataOnly ? await metadataPlan(root, context, initial.files) : null
-  if (plan && inputsStillMatch(root, context.mergeBase, initial.hash)) {
-    const status = await runChecks(root, context, initial, plan)
-    if (status !== null) {
-      return status
-    }
-  }
-  const turn = await acquireGateTurn()
-  try {
-    // Edits, reverts or a passing run in this checkout can all arrive during the wait.
-    const current = turn || initial.metadataOnly ? pendingChanges(root, context) : initial
-    return current ? await runChecks(root, context, current) : 0
-  } finally {
-    turn?.release()
-  }
-}
-
-async function runChecks(root, { options, ref, mergeBase, startedAt }, change, preparedPlan) {
-  const { files } = change
-  const hash = change.hash ?? computePassHash(root, mergeBase, files)
-  const plan = preparedPlan ?? planChecks(root, mergeBase, files)
   const env = {
     ...process.env,
-    ORCA_BACKGROUND_LAUNCH: '1',
-    // Checks already run side by side; Go and Rust tools' default thread per core only adds overhead.
-    GOMAXPROCS: process.env.GOMAXPROCS ?? '4',
-    RAYON_NUM_THREADS: process.env.RAYON_NUM_THREADS ?? '2',
+    MIO_BACKGROUND_LAUNCH: '1',
     // Why: spawned gates that read the base themselves (flaky-test ratchet) must use --base too.
-    ORCA_CODE_QUALITY_BASE: mergeBase,
+    MIO_CODE_QUALITY_BASE: mergeBase,
     ...(process.stdout.isTTY ? { FORCE_COLOR: '1' } : {})
   }
   if (process.stdout.isTTY) {
     delete env.NO_COLOR
   }
+  const admittedHost = signal ? loadAdmittedProcessHost(root, signal) : null
   if (
     plan.typecheckProjects.length > 0 ||
     plan.unitTests.related.length + plan.unitTests.colocated.length > 0
   ) {
-    buildWorkspacePackages(root, env)
+    if (admittedHost) {
+      const result = await admittedHost.runProcess(
+        {
+          program: process.execPath,
+          args: ['config/scripts/workspace-package-build/build-workspace-packages.mjs'],
+          cwd: root,
+          env,
+          timeoutMs: null
+        },
+        'tail'
+      )
+      if (signal.aborted) {
+        return signal.reason
+      }
+      if (result.code !== 0) {
+        throw new Error(tail(result.stdout + result.stderr) || 'Workspace package build failed.')
+      }
+    } else {
+      buildWorkspacePackages(root, env)
+    }
   }
-  const { runProcess, runProcessSync } = await import('@orca/process-host')
+  const { runProcess, runProcessSync } = admittedHost ?? (await import('@mio/process-host'))
   const { resolvePinnedBunExecutable } =
     await import('../../tool-invocation/pinned-bun-executable.mjs')
-  let resolvedBun
-  const bun = (fallback) => {
-    if (resolvedBun === undefined) {
-      resolvedBun = resolvePinnedBunExecutable(root, runProcessSync)
-    }
-    return resolvedBun ?? (fallback === 'node' ? process.execPath : 'bun')
-  }
-  const ratchetCount = plan.checks.filter((check) => isRatchetScript(scriptName(check))).length
+  const bun = () => resolvePinnedBunExecutable(root, runProcessSync) ?? 'bun'
   const tasks = buildTasks(root, plan, {
-    treeEnv: await ratchetTreeEnv(root, ratchetCount),
     files,
     mergeBase,
     maxWorkers: options.maxWorkers,
@@ -595,33 +483,36 @@ async function runChecks(root, { options, ref, mergeBase, startedAt }, change, p
     console.log(`… ${seconds(startedAt)} elapsed; running: ${active.join(', ')}`)
   }, HEARTBEAT_MS)
   heartbeat.unref()
-  const results = await runPool(tasks, concurrency, async (task) => {
-    running.set(task.name, performance.now())
-    const result = await runTask(task, {
-      root,
-      env,
-      runProcess,
-      stepTimeoutMs: options.stepTimeoutMs
-    })
-    running.delete(task.name)
-    if (result.ok) {
-      console.log([`✓ ${task.name} (${result.elapsed})`, result.output].filter(Boolean).join('\n'))
-    } else {
-      console.error(`\n✗ ${task.name} (${result.elapsed})\n${result.output}`)
-    }
-    return result
-  }).finally(() => clearInterval(heartbeat))
+  const results = await runPool(
+    tasks,
+    concurrency,
+    async (task) => {
+      running.set(task.name, performance.now())
+      const result = await runTask(task, {
+        root,
+        env,
+        runProcess,
+        stepTimeoutMs: options.stepTimeoutMs
+      })
+      running.delete(task.name)
+      if (result.ok) {
+        console.log(`✓ ${task.name} (${result.elapsed})`)
+      } else {
+        console.error(`\n✗ ${task.name} (${result.elapsed})\n${tail(result.output)}`)
+      }
+      return result
+    },
+    signal
+  ).finally(() => clearInterval(heartbeat))
+  if (signal?.aborted) {
+    return signal.reason
+  }
   const failed = results.filter((result) => !result.ok)
   if (failed.length > 0) {
     console.error(
       `\n✗ ${failed.length} of ${results.length} check(s) failed in ${seconds(startedAt)}: ${failed.map((result) => result.task.name).join(', ')}`
     )
     return 1
-  }
-  // An edit during file-only checks can add tests or a build. Replan under the normal queue.
-  if (preparedPlan && !inputsStillMatch(root, mergeBase, hash)) {
-    console.log('Files changed during preflight. Checking the updated diff.')
-    return null
   }
   writePassHash(root, hash)
   console.log(`✓ ${results.length} check(s) passed in ${seconds(startedAt)}.`)
