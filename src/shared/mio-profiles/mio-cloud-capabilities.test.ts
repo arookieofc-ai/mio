@@ -9,7 +9,8 @@ import {
   isMioCapabilityDocumentExpired,
   mioCapabilityContractChanged,
   mioCapabilityDocumentMatchesOrg,
-  normalizeMioCapabilityDocument
+  normalizeMioCapabilityDocument,
+  retainMioCapabilityContract
 } from './mio-cloud-capabilities'
 import {
   MIO_CAPABILITY_DENIED_CODE,
@@ -250,4 +251,24 @@ it('detects contract changes without treating grant order or refresh time as pol
   expect(mioCapabilityContractChanged(previous, { ...samePolicy, flags: { legacy: false } })).toBe(
     false
   )
+})
+
+it('retains a newer contract when a legacy payload arrives during rollout', () => {
+  const previous = {
+    flags: { team_settings: true },
+    refreshedAt: 100,
+    edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+    grants: { [MIO_CAPABILITY_KEYS.audit]: true },
+    issuedAt: 90,
+    orgId: 'acme'
+  }
+  const incoming = { flags: { team_settings: false }, refreshedAt: 200 }
+
+  expect(retainMioCapabilityContract(previous, incoming)).toEqual({
+    ...incoming,
+    edition: MIO_PRODUCT_EDITION_ENTERPRISE,
+    grants: { [MIO_CAPABILITY_KEYS.audit]: true },
+    issuedAt: 90,
+    orgId: 'acme'
+  })
 })

@@ -155,3 +155,8 @@ export const mioCloudTeamPolicySchema = lazyZodSchema(() =>
 )
 
 export type MioCloudTeamPolicy = z.infer<typeof mioCloudTeamPolicySchema>
+
+export function parseMioCloudTeamPolicy(value: unknown): MioCloudTeamPolicy | undefined {
+  const parsed = mioCloudTeamPolicySchema.safeParse(value)
+  return parsed.success ? parsed.data : undefined
+}

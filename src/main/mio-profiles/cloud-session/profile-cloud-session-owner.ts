@@ -7,6 +7,7 @@ import type {
 import { linkMioProfileToCloud } from '../cloud-auth/profile-cloud-index'
 import { getMioProfileListState, loadOrCreateProfileIndex } from '../profile-index-store'
 import type { MioCloudSessionExchangeResponse } from './profile-cloud-session-exchange'
+import { retainMioCapabilityContract } from '../../../shared/mio-profiles/mio-cloud-capabilities'
 import {
   clearMioCloudSession,
   flushUnsavedMioCloudSessions,
@@ -201,7 +202,10 @@ export function commitCloudSessionRotation(
     ? {
         ...tokens,
         organizations: rotated.organizations,
-        capabilities: rotated.capabilities,
+        capabilities: retainMioCapabilityContract(
+          current.session.capabilities,
+          rotated.capabilities
+        ),
         identity: current.session.identity
       }
     : { ...current.session, ...tokens }
@@ -243,7 +247,7 @@ function commitServerReply(
   saveMioCloudSession(profileId, userDataPath, {
     ...current.session,
     organizations: reply.organizations ?? current.session.organizations,
-    capabilities: reply.capabilities
+    capabilities: retainMioCapabilityContract(current.session.capabilities, reply.capabilities)
   })
   return reply.cloud
     ? relink(owner, profileId, userDataPath, reply.cloud, reply.capabilities)
