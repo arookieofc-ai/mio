@@ -1,6 +1,9 @@
 // Return terminal process effects separately from bindings/sleeping records; the runtime runs them after replying.
 
-import { isPaneSleepRecord } from '../../agent-session/lifecycle/agent-session-resume'
+import {
+  isPaneSleepRecord,
+  type SleepingAgentSessionRecord
+} from '../../agent-session/lifecycle/agent-session-resume'
 import { omitStoredFields } from '../persistence/stored-record-fields'
 import {
   applied,
@@ -8,6 +11,7 @@ import {
   locatePane,
   refuse,
   setLeaf,
+  writeLeaf,
   type Applied
 } from './workspace-layout-command-steps'
 import type { CommandOf, LayoutContext } from '../workspace-layout-command-types'
@@ -19,12 +23,21 @@ import {
 } from '../workspace-layout-model'
 import { withWorkspace } from './workspace-layout-removal'
 
-function workspacePanes(workspace: WorkspaceLayout): { paneKey: string; leafId: string }[] {
-  return workspace.tabs.flatMap((tab) =>
-    tab.kind === 'terminal'
-      ? leafIdsOf(tab).map((leafId) => ({ paneKey: paneKeyOf(tab.entityId, leafId), leafId }))
-      : []
-  )
+function workspacePanes(workspace: WorkspaceLayout, paneKeys?: readonly string[]) {
+  const selected = paneKeys && new Set(paneKeys)
+  const panes: { paneKey: string; leafId: string }[] = []
+  for (const tab of workspace.tabs) {
+    if (tab.kind !== 'terminal') {
+      continue
+    }
+    for (const leafId of leafIdsOf(tab)) {
+      const paneKey = paneKeyOf(tab.entityId, leafId)
+      if (!selected || selected.has(paneKey)) {
+        panes.push({ paneKey, leafId })
+      }
+    }
+  }
+  return panes
 }
 
 function hasResumeRecord(leaf: LayoutLeaf | undefined): boolean {
@@ -79,26 +92,31 @@ export function restartPane(
 
 /** Stops the terminals (unless `recordOnly`) and records how to resume each agent; panes and bindings stay. */
 export function sleep(model: WorkspaceLayoutModel, command: CommandOf<'sleep'>): Applied {
-  let workspace = model.workspaces[command.workspace]!
-  const panes = workspacePanes(workspace)
-  const targets = command.paneKeys
-    ? panes.filter((pane) => command.paneKeys!.includes(pane.paneKey))
-    : panes
+  const workspace = model.workspaces[command.workspace]!
+  const targets = workspacePanes(workspace, command.paneKeys)
   const stopPtyIds = command.recordOnly
     ? []
     : targets.flatMap((pane) => workspace.leaves?.[pane.leafId]?.ptyId ?? [])
+  const records = new Map<string, SleepingAgentSessionRecord>()
+  for (const record of command.records) {
+    if (!records.has(record.paneKey)) {
+      records.set(record.paneKey, record)
+    }
+  }
+  let leaves: Record<string, LayoutLeaf> | undefined
   for (const { paneKey, leafId } of targets) {
-    const record = command.records.find((entry) => entry.paneKey === paneKey)
+    const record = records.get(paneKey)
     if (record) {
-      const kept = omitStoredFields(workspace.leaves?.[leafId] ?? {}, ['sleeping', 'resume'])
+      leaves ??= { ...workspace.leaves }
+      const kept = omitStoredFields(leaves[leafId] ?? {}, ['sleeping', 'resume'])
       const stored = omitStoredFields(record, ['paneKey', 'tabId', 'worktreeId'])
       // A recordOnly capture of a running agent ('live'/'quit') is a resume record, not a sleep.
       const next = isPaneSleepRecord(stored) ? { sleeping: stored } : { resume: stored }
-      workspace = setLeaf(workspace, leafId, { ...kept, ...next })
+      writeLeaf(leaves, leafId, { ...kept, ...next })
     }
   }
   return applied(
-    withWorkspace(model, command.workspace, workspace),
+    withWorkspace(model, command.workspace, leaves ? { ...workspace, leaves } : workspace),
     { slept: targets.map((pane) => pane.paneKey) },
     { stopPtyIds }
   )
@@ -106,25 +124,21 @@ export function sleep(model: WorkspaceLayoutModel, command: CommandOf<'sleep'>):
 
 /** Start slept panes unless recordOnly; retain resume records so failed starts or host crashes can retry. */
 export function wake(model: WorkspaceLayoutModel, command: CommandOf<'wake'>): Applied {
-  let workspace = model.workspaces[command.workspace]!
+  const workspace = model.workspaces[command.workspace]!
   // A recordOnly wake drops either record (how a live one is cleared); a start wakes only slept panes.
-  const woken = workspacePanes(workspace).filter((pane) => {
+  const woken = workspacePanes(workspace, command.paneKeys).filter((pane) => {
     const leaf = workspace.leaves?.[pane.leafId]
-    return (
-      (!command.paneKeys || command.paneKeys.includes(pane.paneKey)) &&
-      (command.recordOnly ? hasResumeRecord(leaf) : leaf?.sleeping !== undefined)
-    )
+    return command.recordOnly ? hasResumeRecord(leaf) : leaf?.sleeping !== undefined
   })
   const paneKeys = woken.map((pane) => pane.paneKey)
   if (!command.recordOnly) {
     return applied(model, { woken: paneKeys }, { startPaneKeys: paneKeys })
   }
+  let leaves: Record<string, LayoutLeaf> | undefined
   for (const { leafId } of woken) {
-    workspace = setLeaf(
-      workspace,
-      leafId,
-      omitStoredFields(workspace.leaves![leafId]!, ['sleeping', 'resume'])
-    )
+    leaves ??= { ...workspace.leaves }
+    writeLeaf(leaves, leafId, omitStoredFields(leaves[leafId]!, ['sleeping', 'resume']))
   }
-  return applied(withWorkspace(model, command.workspace, workspace), { woken: paneKeys })
+  const next = leaves ? { ...workspace, leaves } : workspace
+  return applied(withWorkspace(model, command.workspace, next), { woken: paneKeys })
 }

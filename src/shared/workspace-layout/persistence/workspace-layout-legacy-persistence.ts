@@ -27,10 +27,12 @@ export function updateLegacyPersistence(
   const left = new Map<string, string>()
   const arrived = new Map<string, string>()
   const departed = new Set<string>()
-  for (const key of new Set([
-    ...Object.keys(before.workspaces),
-    ...Object.keys(after.workspaces)
-  ])) {
+  const nextKeys = Object.keys(after.workspaces)
+  // Binding and resume edits keep the tab trees, so every remaining pane key is already paired.
+  const comparePanes = nextKeys.some(
+    (key) => before.workspaces[key]?.tabs !== after.workspaces[key]!.tabs
+  )
+  for (const key of new Set([...Object.keys(before.workspaces), ...nextKeys])) {
     const old = before.workspaces[key]
     const next = after.workspaces[key]
     if (old === next) {
@@ -43,6 +45,9 @@ export function updateLegacyPersistence(
     }
     if (next.tabs.some((tab) => tab.kind === 'terminal')) {
       terminalRowOwners[key] = true
+    }
+    if (!comparePanes) {
+      continue
     }
     if (old) {
       paneKeys(old).forEach((paneKey) => left.set(paneKey, old.worktreeId))

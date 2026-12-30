@@ -1,3 +1,17 @@
+/** Legacy IDs must create own data properties just like Object.fromEntries. */
+export function setStoredField<T>(record: Record<string, T>, key: string, value: T): void {
+  if (key === '__proto__') {
+    Object.defineProperty(record, key, {
+      value,
+      enumerable: true,
+      configurable: true,
+      writable: true
+    })
+  } else {
+    record[key] = value
+  }
+}
+
 /** Undefined fields are omitted on JSON disk writes. */
 export function pickStoredFields<T extends object, K extends keyof T>(
   record: T,

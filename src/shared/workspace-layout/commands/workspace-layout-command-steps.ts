@@ -21,6 +21,7 @@ import {
   type WorkspaceLayoutModel
 } from '../workspace-layout-model'
 import { workspaceRootGroupId } from '../persistence/workspace-layout-minted-ids'
+import { setStoredField } from '../persistence/stored-record-fields'
 import type { PaneOutcomeChanges } from './workspace-layout-pane-outcomes'
 import { withWorkspace } from './workspace-layout-removal'
 
@@ -88,11 +89,21 @@ export function setLeaf(
   leafId: string,
   leaf: LayoutLeaf
 ): WorkspaceLayout {
-  const leaves = { ...workspace.leaves, [leafId]: leaf }
+  const leaves = { ...workspace.leaves }
+  writeLeaf(leaves, leafId, leaf)
+  return { ...workspace, leaves }
+}
+
+export function writeLeaf(
+  leaves: Record<string, LayoutLeaf>,
+  leafId: string,
+  leaf: LayoutLeaf
+): void {
   if (Object.keys(leaf).length === 0) {
     delete leaves[leafId]
+  } else {
+    setStoredField(leaves, leafId, leaf)
   }
-  return { ...workspace, leaves }
 }
 
 export function locatePane(
