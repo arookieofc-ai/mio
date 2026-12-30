@@ -68,40 +68,41 @@ export function NativeChatToolCallsInspector({
     return sortNativeChatToolCallsInspectorEntries(filtered, sort, direction)
   }, [activityEntries, direction, filter, query, sort])
   // Resolve the stored selection against the current rows; a filtered-out row never stays open.
-  const selectedIdInView = resolveNativeChatToolCallsInspectorSelection(selectedId, visible)
-  const selected = visible.find((entry) => entry.id === selectedIdInView) ?? null
+  const selected =
+    selectedId === null ? null : (visible.find((entry) => entry.id === selectedId) ?? null)
 
-  const updateFilter = (next: NativeChatToolCallsInspectorFilter): void => {
-    setFilter(next)
-    setSelectedId(
-      resolveNativeChatToolCallsInspectorSelection(
-        selectedId,
-        filterNativeChatToolCallsInspectorEntries(activityEntries, next, query)
-      )
-    )
-  }
-  const updateQuery = (next: string): void => {
-    setQuery(next)
-    setSelectedId(
-      resolveNativeChatToolCallsInspectorSelection(
-        selectedId,
-        filterNativeChatToolCallsInspectorEntries(activityEntries, filter, next)
-      )
-    )
-  }
-  const updateActivityFilter = (next: NativeChatToolActivityFilter | null): void => {
-    const resolved = next?.kind === null && next.outcome === null ? null : next
-    setActivityFilter(resolved)
+  const retainSelection = (
+    nextFilter: NativeChatToolCallsInspectorFilter,
+    nextQuery: string,
+    nextActivity: NativeChatToolActivityFilter | null
+  ): void => {
+    if (selectedId === null) {
+      return
+    }
+    const candidates = entries.filter((entry) => entry.id === selectedId)
     setSelectedId(
       resolveNativeChatToolCallsInspectorSelection(
         selectedId,
         filterNativeChatToolCallsInspectorEntries(
-          filterNativeChatToolActivityEntries(entries, resolved),
-          filter,
-          query
+          filterNativeChatToolActivityEntries(candidates, nextActivity),
+          nextFilter,
+          nextQuery
         )
       )
     )
+  }
+  const updateFilter = (next: NativeChatToolCallsInspectorFilter): void => {
+    setFilter(next)
+    retainSelection(next, query, activityFilter)
+  }
+  const updateQuery = (next: string): void => {
+    setQuery(next)
+    retainSelection(filter, next, activityFilter)
+  }
+  const updateActivityFilter = (next: NativeChatToolActivityFilter | null): void => {
+    const resolved = next?.kind === null && next.outcome === null ? null : next
+    setActivityFilter(resolved)
+    retainSelection(filter, query, resolved)
   }
   const sortBy = (column: NativeChatToolCallsInspectorSort): void => {
     if (sort === column) {

@@ -5,6 +5,7 @@ import {
   type NativeChatToolResultBlock
 } from '../../../../../../shared/native-chat/native-chat-types'
 import { agentJournalToolCallLifecycle } from '../../../../../../shared/agent-session/journal/agent-journal-tool-call-lifecycle'
+import { compareBaseSensitivityLocaleText } from '../../../../../../shared/i18n/locale-text-collators'
 import { pairNativeChatToolResults } from '../../../../../../shared/native-chat/tools/native-chat-tool-pairing'
 import { nativeChatToolLineIdentity } from '../../../../../../shared/native-chat/tools/native-chat-tool-line-identity'
 import {
@@ -230,7 +231,7 @@ function compareEntries(
   }
   let compared = 0
   if (sort === 'name') {
-    compared = a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' })
+    compared = compareBaseSensitivityLocaleText(a.displayName, b.displayName)
   } else if (sort === 'status') {
     compared = STATUS_RANK[a.status] - STATUS_RANK[b.status]
   } else if (sort === 'duration') {
