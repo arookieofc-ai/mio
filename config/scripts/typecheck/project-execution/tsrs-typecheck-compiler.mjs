@@ -1,13 +1,35 @@
-import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { basename, dirname, join, relative, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
+import { resolveTypecheckBuildInfoFile } from './typecheck-build-info-file.mjs'
 
 export function supportsTsrs(platform = process.platform, arch = process.arch) {
   return (
     (platform === 'darwin' && arch === 'arm64') ||
-    (platform === 'linux' && (arch === 'arm64' || arch === 'x64'))
+    (platform === 'linux' && (arch === 'arm64' || arch === 'x64')) ||
+    // tsrs ships @tsrs/win32-x64; verified on win32/x64 with tsconfig.tc.cli.json.
+    (platform === 'win32' && arch === 'x64')
   )
+}
+
+export function resolveTsrsTypecheckCommand(config, root) {
+  const { launcher, version } = resolveTsrsLauncher(root)
+  return {
+    program: process.execPath,
+    args: [
+      launcher,
+      '--noEmit',
+      '-p',
+      config,
+      '--composite',
+      'false',
+      '--incremental',
+      'true',
+      '--tsBuildInfoFile',
+      resolveTypecheckBuildInfoFile(config, root, 'tsrs', version)
+    ],
+    cwd: root
+  }
 }
 
 export function resolveTsrsLauncher(root) {
@@ -21,28 +43,4 @@ export function resolveTsrsLauncher(root) {
   }
   const { bin, version } = JSON.parse(readFileSync(manifestPath, 'utf8'))
   return { launcher: join(dirname(manifestPath), bin.tsrs), version }
-}
-
-export function resolveTsrsTypecheckCommand(config, root) {
-  const { launcher, version } = resolveTsrsLauncher(root)
-  const project = relative(root, resolve(root, config))
-  const identity = createHash('sha256').update(project).digest('hex').slice(0, 12)
-  const cacheDirectory = join(root, '.cache', 'typecheck', 'tsrs', version)
-  mkdirSync(cacheDirectory, { recursive: true })
-  return {
-    program: process.execPath,
-    args: [
-      launcher,
-      '--noEmit',
-      '-p',
-      config,
-      '--composite',
-      'false',
-      '--incremental',
-      'true',
-      '--tsBuildInfoFile',
-      join(cacheDirectory, `${basename(config, '.json')}-${identity}.tsbuildinfo`)
-    ],
-    cwd: root
-  }
 }

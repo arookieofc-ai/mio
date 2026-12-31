@@ -8,6 +8,7 @@ import {
   readPinnedBunVersion,
   resolvePinnedBunExecutable
 } from '../../tool-invocation/pinned-bun-executable.mjs'
+import { resolveTypecheckBuildInfoFile } from './typecheck-build-info-file.mjs'
 import { resolveTsrsTypecheckCommand, supportsTsrs } from './tsrs-typecheck-compiler.mjs'
 
 const BYTES_PER_GIB = 1024 ** 3
@@ -192,18 +193,43 @@ export function typecheckBatches(projects, { compiler, bunConcurrency, memoryByt
 
 // Uncapped tsrs runs ~40 threads on 24 cores; 8 checkers matched its wall time with 16% less CPU under load.
 export const TSRS_DEFAULT_CHECKERS = 8
+// TS 7 copies type state per checker: 4 native checkers peak the 7 GiB node project near 22 GB (vs 16 GB for one)
+// and page a 16 GB Windows host, while tsrs is far lighter (4 checkers was its fastest CLI-project run at 1.0 GB).
+export const TSRS_WINDOWS_CHECKERS = 4
+export const NATIVE_WINDOWS_CHECKERS = 1
+const WINDOWS_CHECKER_CAP_MEMORY_BYTES = 24 * BYTES_PER_GIB
 
 const checkerArgs = (checkers) => (checkers ? ['--checkers', String(checkers)] : [])
 
+export function defaultCheckers(
+  compiler,
+  { platform = process.platform, memoryBytes = totalmem() } = {}
+) {
+  const capped = platform === 'win32' && memoryBytes < WINDOWS_CHECKER_CAP_MEMORY_BYTES
+  if (compiler === 'tsrs') {
+    return capped ? TSRS_WINDOWS_CHECKERS : TSRS_DEFAULT_CHECKERS
+  }
+  return capped && compiler === 'native' ? NATIVE_WINDOWS_CHECKERS : null
+}
+
 export function resolveTypecheckCommand(
   config,
-  { compiler, bunExecutable, bunThreads, checkers = null, root }
+  {
+    compiler,
+    bunExecutable,
+    bunThreads,
+    checkers = null,
+    root,
+    platform = process.platform,
+    memoryBytes = totalmem()
+  }
 ) {
+  const effectiveCheckers = checkers ?? defaultCheckers(compiler, { platform, memoryBytes })
   if (compiler === 'tsrs') {
     const command = resolveTsrsTypecheckCommand(config, root)
     return {
       ...command,
-      args: [...command.args, ...checkerArgs(checkers ?? TSRS_DEFAULT_CHECKERS)]
+      args: [...command.args, ...checkerArgs(effectiveCheckers)]
     }
   }
   const installedCompiler = resolveProjectCompilerInfo(config, root)
@@ -221,18 +247,34 @@ export function resolveTypecheckCommand(
   }
   return {
     program: process.execPath,
-    args: [installedCompiler.program, '--noEmit', '-p', config, ...checkerArgs(checkers)],
+    args: [
+      installedCompiler.program,
+      '--noEmit',
+      '-p',
+      config,
+      '--incremental',
+      '--tsBuildInfoFile',
+      resolveTypecheckBuildInfoFile(config, root, 'native', installedCompiler.version),
+      ...checkerArgs(effectiveCheckers)
+    ],
     cwd: root
   }
 }
 
 function checkProject(
   config,
-  { compiler, bunExecutable, bunThreads, checkers, root, spawnCompiler }
+  { compiler, bunExecutable, bunThreads, checkers, root, spawnCompiler, memoryBytes }
 ) {
   return new Promise((resolve, reject) => {
     const child = spawnCompiler({
-      ...resolveTypecheckCommand(config, { compiler, bunExecutable, bunThreads, checkers, root }),
+      ...resolveTypecheckCommand(config, {
+        compiler,
+        bunExecutable,
+        bunThreads,
+        checkers,
+        root,
+        memoryBytes
+      }),
       stdio: 'inherit'
     })
     child.on('error', reject)
@@ -277,7 +319,8 @@ export async function runTypecheckProjects({
               bunThreads,
               checkers,
               root,
-              spawnCompiler
+              spawnCompiler,
+              memoryBytes
             })
           } catch (reason) {
             failures.push({ index, reason })
@@ -298,7 +341,8 @@ export async function runTypecheckProjects({
           bunThreads,
           checkers,
           root,
-          spawnCompiler
+          spawnCompiler,
+          memoryBytes
         })
       )
     )
