@@ -11,7 +11,8 @@ import type {
 } from '../../../workspaces/catalog/repo-worktree-catalog-observation'
 import {
   WORKTREE_SCAN_ADMIN_FINGERPRINT_TIMEOUT_MS,
-  WORKTREE_SCAN_ADMIN_RECONCILE_INTERVAL_MS
+  WORKTREE_SCAN_ADMIN_RECONCILE_INTERVAL_MS,
+  WORKTREE_SCAN_ADMIN_RECONCILE_MAX_INTERVAL_MS
 } from './worktree-scan-admin-budget'
 
 // NUL can appear in neither a path nor a Git ref, so field boundaries stay unambiguous.
@@ -62,6 +63,7 @@ export function createLocalAdminFingerprintVerifier(
 ): WorktreeCatalogVerifier {
   return {
     ceilingMs: WORKTREE_SCAN_ADMIN_RECONCILE_INTERVAL_MS,
+    maxCeilingMs: WORKTREE_SCAN_ADMIN_RECONCILE_MAX_INTERVAL_MS,
     probe: () => startSharedRepoWorktreeAdminFingerprintProbe(repo.id, repo.path),
     onUnknown: (reason) => warnWorktreeAdminFingerprintUnknownOnce(repo.id, reason)
   }

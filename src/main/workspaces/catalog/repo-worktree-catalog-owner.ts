@@ -151,7 +151,8 @@ function startFlight(
           startedBy: requirement.kind,
           witness,
           // A pre-scan fingerprint can only vouch from scan start; the first verifier read after it probes once.
-          confirmedAt: adminFingerprint ? startedAt : completedAt
+          confirmedAt: adminFingerprint ? startedAt : completedAt,
+          ceilingMs: requirement.verifier?.ceilingMs ?? 0
         }
         entryByObservation.set(observation, entry)
         if (entry.flight === flight) {
@@ -216,8 +217,7 @@ function acceptable(
       ? observation.confirmedAt
       : Math.max(observation.completedAt, observation.confirmedAt)
   // A completion-timed reuse must not outlive the verifier's full-list ceiling, which runs from scan start.
-  const withinCeiling =
-    !requirement.verifier || now - observation.startedAt < requirement.verifier.ceilingMs
+  const withinCeiling = !requirement.verifier || now - observation.startedAt < observation.ceilingMs
   return withinCeiling && now - basis <= requirement.maxAgeMs
 }
 
@@ -249,15 +249,26 @@ export async function readWorktreeCatalog(
     }
     const success = entry.success
     let pendingProbe: Promise<WorktreeAdminProbeResult> | null = null
-    if (success && isCurrent(entry, success)) {
-      if (acceptable(success, requirement, now)) {
+    if (success && isLive(entry)) {
+      const current = isCurrent(entry, success)
+      if (current && acceptable(success, requirement, now)) {
         return { observation: success, superseded: false }
       }
       if (requirement.verifier && !requirement.needsHygieneClaim?.()) {
+        const verifiedRevision = entry.revision
         const verification = await verify(success, requirement.verifier, now)
-        if (verification.reuse && entry.success === success && isCurrent(entry, success)) {
-          success.confirmedAt = Math.max(success.confirmedAt, Date.now())
-          return { observation: success, superseded: false }
+        if (verification.reuse && entry.success === success && isLive(entry)) {
+          if (isCurrent(entry, success)) {
+            success.confirmedAt = Math.max(success.confirmedAt, Date.now())
+            return { observation: success, superseded: false }
+          }
+          // A proven fingerprint also survives invalidations that never touched Git admin state.
+          if (verification.proof && entry.revision === verifiedRevision) {
+            success.revision = entry.revision
+            success.generation = getLocalWorktreeScanGeneration(entry.repoId)
+            success.confirmedAt = Math.max(success.confirmedAt, Date.now())
+            return { observation: success, superseded: false }
+          }
         }
         pendingProbe = verification.reuse ? null : verification.probe
       }
