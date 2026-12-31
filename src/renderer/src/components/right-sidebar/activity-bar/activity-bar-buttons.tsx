@@ -4,8 +4,6 @@ import type {
   ActivityBarPosition,
   ActiveRightSidebarTab
 } from '../../../../../shared/ui-chrome/ui-chrome-types'
-import type { CheckStatus as CoarseCheckStatus } from '../../../../../shared/github/pull-requests/pull-request-types'
-type CheckStatus = CoarseCheckStatus | 'cancelled'
 import { cn } from '@/lib/class-names'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { RIGHT_SIDEBAR_HEADER_NO_DRAG_CLASS_NAME } from '../layout/right-sidebar-titlebar-drag-regions'
@@ -15,6 +13,18 @@ import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { activityItemAriaLabel, activityItemTooltip } from './activity-bar-item-names'
+import {
+  ACTIVITY_BAR_STATUS_DOT_COLOR,
+  openKeyboardContextMenu,
+  type ActivityBarCheckStatus as CheckStatus,
+  type ActivityBarItem
+} from './activity-bar-item-model'
+
+export {
+  ACTIVITY_BAR_STATUS_DOT_COLOR,
+  openKeyboardContextMenu,
+  type ActivityBarItem
+} from './activity-bar-item-model'
 
 const LazyTopActivityOverflowMenuContent = lazyWithRetry(
   () =>
@@ -23,59 +33,6 @@ const LazyTopActivityOverflowMenuContent = lazyWithRetry(
     })),
   { reloadKey: 'top-activity-overflow-menu-content' }
 )
-
-export type ActivityBarItem = {
-  id: ActiveRightSidebarTab
-  pluginKey?: string
-  icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>
-  title: string
-  accessibleTitle?: string
-  shortcut: string
-  /** When true, hidden for non-git (folder-mode) repos. */
-  gitOnly?: boolean
-  /** When true, shown only for folder workspaces. */
-  folderOnly?: boolean
-  /** When true, shown only for workspaces on an SSH host or a paired server. */
-  remoteHostOnly?: boolean
-  /** When true, shown on a bot's page, and for a chat whose workers it lists. */
-  botOnly?: boolean
-  /** When true, shown only on a bot's page. */
-  botPageOnly?: boolean
-  /** When true, also shown on a bot's page, which hides every other panel. */
-  onBotPage?: boolean
-  /** Host-owned health indicator; plugin content cannot style this chrome. */
-  statusIndicator?: CheckStatus
-  /** Something new inside, such as a bot's new Up next suggestions; shown while the tab isn't open. */
-  count?: number
-  /** What the count means, for its label; "{{count}} new" when absent. */
-  countLabel?: string
-  /** In the top bar, a pill with its icon, title and count (shown even while open), as on a bot's page. */
-  labeledTab?: boolean
-}
-
-export const ACTIVITY_BAR_STATUS_DOT_COLOR: Record<CheckStatus, string> = {
-  success: 'bg-emerald-500',
-  failure: 'bg-rose-500',
-  pending: 'bg-amber-500',
-  neutral: 'bg-muted-foreground',
-  cancelled: 'bg-muted-foreground'
-}
-
-export function openKeyboardContextMenu(event: React.KeyboardEvent<HTMLElement>): void {
-  if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) {
-    return
-  }
-  event.preventDefault()
-  const rect = event.currentTarget.getBoundingClientRect()
-  event.currentTarget.dispatchEvent(
-    new MouseEvent('contextmenu', {
-      bubbles: true,
-      cancelable: true,
-      clientX: rect.left,
-      clientY: rect.bottom
-    })
-  )
-}
 
 export function TopActivityOverflowMenu({
   items,

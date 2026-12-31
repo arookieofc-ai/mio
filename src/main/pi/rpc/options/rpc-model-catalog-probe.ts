@@ -28,6 +28,7 @@ import type { AgentModelCatalogSuccess } from '../../../native-chat/agent-model-
 import { runAgentModelCatalogSession } from '../../../native-chat/agent-model-catalog/agent-model-catalog-probe-runner'
 import { AgentModelCatalogUnavailableError } from '../../../native-chat/agent-model-catalog/agent-model-catalog-unavailable'
 import type { ProviderProcessLaunch } from '../../../provider-process/provider-process-launch'
+import { acpProbeProgramMissing } from '../../../acp/discovery/acp-probe-missing-program'
 import {
   buildPiRpcLaunch,
   piRpcSessionlessEnvironment,
@@ -118,6 +119,7 @@ export function createPiModelCatalogProbe(deps: PiModelCatalogProbeDeps): AgentM
     assertStructuredAgentResolutionCurrent(operation)
     return {
       identity: { command, prefixArgs, cwd },
+      missing: await acpProbeProgramMissing(command, env, cwd),
       inputStamp: JSON.stringify(
         await Promise.all([
           agentModelCatalogInputStamp({

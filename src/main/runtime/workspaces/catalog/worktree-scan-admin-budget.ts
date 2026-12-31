@@ -2,6 +2,8 @@ import { RESOLVED_WORKTREE_REPO_TIMEOUT_MS } from './repo-worktree-row-resolutio
 
 // Sparse patterns and packed-ref/reftable tip edits can evade admin stamps; periodically force a real scan.
 export const WORKTREE_SCAN_ADMIN_RECONCILE_INTERVAL_MS = 5 * 60_000
+// Probes that keep confirming an unchanged fingerprint back the reconcile ceiling off to this bound.
+export const WORKTREE_SCAN_ADMIN_RECONCILE_MAX_INTERVAL_MS = 30 * 60_000
 
 // Reserve fallback git worktree list time inside the caller's budget, even after probe timeout.
 const WORKTREE_SCAN_FALLBACK_ALLOWANCE_MS = 1500

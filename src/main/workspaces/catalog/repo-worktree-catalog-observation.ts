@@ -24,14 +24,16 @@ export type WorktreeCatalogObservation = {
   readonly startedAt: number
   /** Scan end: freshness windows run from here, so a scan slower than the window still yields usable rows. */
   readonly completedAt: number
-  readonly generation: number
-  readonly revision: number
+  generation: number
+  revision: number
   /** Settled before the scan started; without one the rows cannot be verified. */
   readonly adminFingerprint: string | null
   readonly startedBy: WorktreeCatalogReaderKind
   witness: WorktreeCatalogWitness | undefined
   /** Scan end (scan start when fingerprinted before the scan), or the latest verifier answer that let a reader reuse these rows. */
   confirmedAt: number
+  /** Full-list ceiling from `startedAt`; matching probes may grow it up to `maxCeilingMs`. */
+  ceilingMs: number
 }
 
 export type WorktreeCatalogFlightPlan = {
@@ -46,6 +48,8 @@ export type WorktreeAdminProbeResult = { fingerprint: string | null } | 'timeout
 export type WorktreeCatalogVerifier = {
   /** Full-list ceiling measured from scan start. */
   ceilingMs: number
+  /** Bound for idle backoff: a matching probe may double `observation.ceilingMs` up to this cap. */
+  maxCeilingMs?: number
   /** One outstanding probe per repo, shared by concurrent callers and bounded by its own budget;
    * 'timeout' reuses rows without proving them (#19312). */
   probe: () => Promise<WorktreeAdminProbeResult>

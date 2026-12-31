@@ -161,4 +161,78 @@ describe('worktree catalog freshness', () => {
     expect(pending).toHaveLength(0)
     expect(reused.observation?.outcome).toMatchObject({ worktrees: [{ path: 'v2' }] })
   })
+
+  it('reuses verified rows across a metadata invalidation when the admin fingerprint holds', async () => {
+    const scans = controlledScans()
+    const target = repoFor('fingerprint-hold')
+    let fingerprint = 'fp-1'
+    const requirement = {
+      kind: 'runtime' as const,
+      maxAgeMs: 5_000,
+      verifier: { ceilingMs: 60_000, probe: () => Promise.resolve({ fingerprint }) }
+    }
+    const first = readWorktreeCatalog(target, 'local:default', requirement, scans.plan)
+    await vi.waitFor(() => expect(scans.pending).toHaveLength(1))
+    await scans.finish('/repos/fingerprint-hold/v1', 100)
+    const published = (await first).observation
+
+    // A metadata/settings write bumps the owner revision without touching Git admin state.
+    invalidateWorktreeCatalogForRepo(target.id)
+    vi.setSystemTime(500)
+    const reused = await readWorktreeCatalog(target, 'local:default', requirement, scans.plan)
+    expect(scans.pending).toHaveLength(0)
+    expect(reused.superseded).toBe(false)
+    expect(reused.observation).toBe(published)
+    expect(reused.observation?.revision).toBe(1)
+    expect(reused.observation?.outcome).toMatchObject({
+      worktrees: [{ path: '/repos/fingerprint-hold/v1' }]
+    })
+
+    // A real admin change still mismatches the fingerprint and rescans.
+    fingerprint = 'fp-2'
+    invalidateWorktreeCatalogForRepo(target.id)
+    const rescanned = readWorktreeCatalog(target, 'local:default', requirement, scans.plan)
+    await vi.waitFor(() => expect(scans.pending).toHaveLength(1))
+    await scans.finish('/repos/fingerprint-hold/v2', 900)
+    expect((await rescanned).observation?.outcome).toMatchObject({
+      worktrees: [{ path: '/repos/fingerprint-hold/v2' }]
+    })
+  })
+
+  it('backs the reconcile ceiling off while probes keep confirming an unchanged fingerprint', async () => {
+    const scans = controlledScans()
+    const target = repoFor('idle-backoff')
+    const requirement = {
+      kind: 'runtime' as const,
+      maxAgeMs: 500,
+      verifier: {
+        ceilingMs: 5_000,
+        maxCeilingMs: 40_000,
+        probe: () => Promise.resolve({ fingerprint: 'fp' })
+      }
+    }
+    const first = readWorktreeCatalog(target, 'local:default', requirement, scans.plan)
+    await vi.waitFor(() => expect(scans.pending).toHaveLength(1))
+    await scans.finish('/repos/idle-backoff/v1', 0)
+    await first
+
+    // Each matching probe doubles the ceiling: 5s -> 10s -> 20s -> 40s.
+    for (const at of [600, 6_000, 12_000]) {
+      vi.setSystemTime(at)
+      const read = await readWorktreeCatalog(target, 'local:default', requirement, scans.plan)
+      expect(read.observation?.outcome).toMatchObject({
+        worktrees: [{ path: '/repos/idle-backoff/v1' }]
+      })
+    }
+    expect(scans.pending).toHaveLength(0)
+
+    // Past the grown ceiling the periodic full scan is due again.
+    vi.setSystemTime(41_000)
+    const rescan = readWorktreeCatalog(target, 'local:default', requirement, scans.plan)
+    await vi.waitFor(() => expect(scans.pending).toHaveLength(1))
+    await scans.finish('/repos/idle-backoff/v2', 41_100)
+    expect((await rescan).observation?.outcome).toMatchObject({
+      worktrees: [{ path: '/repos/idle-backoff/v2' }]
+    })
+  })
 })

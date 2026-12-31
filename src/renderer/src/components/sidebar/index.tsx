@@ -17,7 +17,6 @@ import { WorkspaceListResizeHandle } from './chrome/WorkspaceListResizeHandle'
 import { useWorkspaceSidebarResize } from './chrome/use-workspace-sidebar-resize'
 import { SidebarWorkspaceDialogs } from './SidebarWorkspaceDialogs'
 import SidebarNav from './chrome/SidebarNav'
-import { SidebarWorkflowPanel } from './chrome/SidebarWorkflowPanel'
 import { useSidebarWorkflowNavigation } from './chrome/use-sidebar-workflow-navigation'
 import SetupScriptPromptCard from './setup-script-prompts/SetupScriptPromptCard'
 import SidebarToolbar from './chrome/SidebarToolbar'
@@ -54,6 +53,11 @@ import { SidebarProjectsBody } from './SidebarProjectsBody'
 const SidebarBotsSection = lazyWithRetry(() =>
   import('@/components/bots/SidebarBotsSection').then((module) => ({
     default: module.SidebarBotsSection
+  }))
+)
+const SidebarWorkflowPanel = lazyWithRetry(() =>
+  import('./chrome/SidebarWorkflowPanel').then((module) => ({
+    default: module.SidebarWorkflowPanel
   }))
 )
 
@@ -307,10 +311,12 @@ function Sidebar({
                     : [botsSection, projectsSection, threadsSection]}
                 </SidebarContentViewport>
                 {workflowsSelected ? (
-                  <SidebarWorkflowPanel
-                    onBack={appRailVisible ? undefined : workflowNav.back}
-                    backRef={workflowNav.backRef}
-                  />
+                  <React.Suspense fallback={null}>
+                    <SidebarWorkflowPanel
+                      onBack={appRailVisible ? undefined : workflowNav.back}
+                      backRef={workflowNav.backRef}
+                    />
+                  </React.Suspense>
                 ) : null}
                 {standaloneBots ? (
                   <React.Suspense fallback={null}>

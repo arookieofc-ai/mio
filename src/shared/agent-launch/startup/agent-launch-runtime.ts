@@ -2,7 +2,7 @@ import type { ProjectExecutionRuntimeResolution } from '../../execution-host/pro
 import { isWindowsAbsolutePathLike } from '../../file-access/cross-platform-path'
 import type { LocalWindowsTerminalRuntimeOptions } from '../../shell/launch/local-windows-terminal-runtime'
 import { resolveStartupShell, type AgentStartupShell } from './tui-agent-startup-shell'
-import { resolveLocalWindowsAgentStartupShell } from '../../shell/launch/windows-terminal-shell'
+import { resolveWindowsShellStartupFamily } from '../../shell/launch/windows-terminal-shell'
 import { isWslUncPath } from '../../file-access/wsl-paths'
 
 /** Resolve command platform and actual PTY shell once on the execution host; in-memory only. */
@@ -14,14 +14,13 @@ export type AgentLaunchRuntime = {
 }
 
 export function agentLaunchQuotingShell(runtime: AgentLaunchRuntime): AgentStartupShell {
+  if (runtime.platform !== 'win32') {
+    return resolveStartupShell(runtime.platform)
+  }
+  // Local Windows PTYs fall back to %COMSPEC% when no shell is configured.
   return resolveStartupShell(
     runtime.platform,
-    resolveLocalWindowsAgentStartupShell({
-      platform: runtime.platform,
-      // A remote fact names no shell, which quotes for its platform's default.
-      isRemote: false,
-      terminalWindowsShell: runtime.pty.shellOverride
-    })
+    resolveWindowsShellStartupFamily(runtime.pty.shellOverride?.trim() || process.env.COMSPEC)
   )
 }
 

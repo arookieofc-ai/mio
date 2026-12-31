@@ -9,12 +9,48 @@ import { findGitSubcommandIndex } from '../../../../shared/git/commands/git-comm
 import { execFileCapture } from '../process-capture/exec-file-capture'
 import { resolveGitCommand } from '../host-routing/git-command-resolution'
 import { DEFAULT_GIT_MAX_BUFFER, type GitExecOptions } from '../git-exec-options'
-import { promptGuardGitEnv } from './git-process-env'
+import {
+  GIT_SSH_CONNECT_TIMEOUT_SECONDS,
+  GIT_SSH_SERVER_ALIVE_COUNT_MAX,
+  GIT_SSH_SERVER_ALIVE_INTERVAL_SECONDS,
+  promptGuardGitEnv
+} from './git-process-env'
 import { acquireGitAdmission } from '../admission/git-subprocess-admission'
 
 const CORE_SSH_COMMAND_PROBE_TIMEOUT_MS = 2500
 // Windows process creation (cold WSL, AV hooks) can eat the deadline; a timeout must not drop core.sshCommand.
 const WINDOWS_CORE_SSH_COMMAND_PROBE_TIMEOUT_MS = 10_000
+
+/** OpenSSH keeps the first value per option, so appending leaves any user-configured timeouts intact. */
+function withOpenSshConnectionTimeouts(policy: {
+  env: NodeJS.ProcessEnv
+  mode: GitSshPolicyMode
+}): { env: NodeJS.ProcessEnv; mode: GitSshPolicyMode } {
+  if (policy.mode !== 'fallback' && policy.mode !== 'configured-openssh') {
+    return policy
+  }
+  const command = policy.env.GIT_SSH_COMMAND
+  if (!command) {
+    return policy
+  }
+  const additions: string[] = []
+  if (!/\bConnectTimeout\b/i.test(command)) {
+    additions.push(`-o ConnectTimeout=${GIT_SSH_CONNECT_TIMEOUT_SECONDS}`)
+  }
+  if (!/\bServerAliveInterval\b/i.test(command)) {
+    additions.push(`-o ServerAliveInterval=${GIT_SSH_SERVER_ALIVE_INTERVAL_SECONDS}`)
+  }
+  if (!/\bServerAliveCountMax\b/i.test(command)) {
+    additions.push(`-o ServerAliveCountMax=${GIT_SSH_SERVER_ALIVE_COUNT_MAX}`)
+  }
+  if (additions.length === 0) {
+    return policy
+  }
+  return {
+    ...policy,
+    env: { ...policy.env, GIT_SSH_COMMAND: `${command} ${additions.join(' ')}` }
+  }
+}
 
 export async function buildNetworkSshPolicyEnv(
   options: GitExecOptions,
@@ -73,7 +109,9 @@ export async function buildNetworkSshPolicyEnv(
     void terminated.then(grant.release)
   }
 
-  const policy = buildGitSshPolicyEnv(promptEnv, configured.command, configured.variant)
+  const policy = withOpenSshConnectionTimeouts(
+    buildGitSshPolicyEnv(promptEnv, configured.command, configured.variant)
+  )
   if (resolved.wsl && policy.env.GIT_SSH_COMMAND && policy.env !== promptEnv) {
     addWslEnvKeys(policy.env, ['GIT_SSH_COMMAND'])
   }

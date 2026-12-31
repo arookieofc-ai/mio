@@ -61,7 +61,11 @@ export function resolveAgentStartupPlanInputs(args: {
     resolveLocalWindowsAgentStartupShell({
       platform,
       isRemote,
-      terminalWindowsShell: settings.terminalWindowsShell
+      // Local Windows PTYs fall back to %COMSPEC% when no shell is configured.
+      terminalWindowsShell:
+        platform === 'win32' && !isRemote
+          ? settings.terminalWindowsShell?.trim() || process.env.COMSPEC
+          : settings.terminalWindowsShell
     })
   const options = terminalSessionOptionInputs({
     agent,

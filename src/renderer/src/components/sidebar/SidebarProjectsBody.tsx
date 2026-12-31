@@ -1,4 +1,5 @@
-import React from 'react'
+import React, { Suspense } from 'react'
+import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import {
   SidebarActivity,
   SidebarSessions,
@@ -11,11 +12,20 @@ import { StalledTerminalDaemonBanner } from '../maintenance/terminal-daemon/Stal
 import { SidebarProjectsListSlot } from './SidebarBotsSplit'
 import HiddenProjectsSection from './hidden-projects/HiddenProjectsSection'
 import WslMovedProjectsSection from '../wsl-move/WslMovedProjectsSection'
-import WorktreeList from './worktree-list/listing/WorktreeList'
 import { StartupWorktreeRefreshStatus } from './worktree-list/listing/StartupWorktreeRefreshStatus'
-import { WorktreeCardsIntroNotice } from './workspace-card/template/WorktreeCardsIntroNotice'
-import { WorktreeCardsUpdateNotice } from './workspace-card/template/WorktreeCardsUpdateNotice'
 import type { VirtualizedScrollAnchor } from '@/lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
+
+const WorktreeList = lazy(() => import('./worktree-list/listing/WorktreeList'))
+const WorktreeCardsUpdateNotice = lazy(() =>
+  import('./workspace-card/template/WorktreeCardsUpdateNotice').then((module) => ({
+    default: module.WorktreeCardsUpdateNotice
+  }))
+)
+const WorktreeCardsIntroNotice = lazy(() =>
+  import('./workspace-card/template/WorktreeCardsIntroNotice').then((module) => ({
+    default: module.WorktreeCardsIntroNotice
+  }))
+)
 
 type ProjectsBodyProps = {
   header: React.ReactNode
@@ -83,10 +93,10 @@ export function SidebarProjectsBody(props: ProjectsBodyProps): React.JSX.Element
               <LocalGitToolchainScanBanner />
               <StartupWorktreeRefreshStatus />
               {projectsShowSessions ? null : (
-                <>
+                <Suspense fallback={null}>
                   <WorktreeCardsUpdateNotice />
                   <WorktreeCardsIntroNotice />
-                </>
+                </Suspense>
               )}
             </>
           )}
@@ -102,16 +112,18 @@ export function SidebarProjectsBody(props: ProjectsBodyProps): React.JSX.Element
                 onOpenSession={closeWorkspaceBoard}
               />
             ) : (
-              <WorktreeList
-                scrollOffsetRef={worktreeScrollOffsetRef}
-                scrollAnchorRef={worktreeScrollAnchorRef}
-                workspaceBoardOpen={workspaceBoardOpen}
-                onWorktreeCardClick={closeWorkspaceBoard}
-                onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
-                onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
-                onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
-                projectsCollapseTarget={projectsCollapseTarget}
-              />
+              <Suspense fallback={<div className="min-h-0 flex-1" />}>
+                <WorktreeList
+                  scrollOffsetRef={worktreeScrollOffsetRef}
+                  scrollAnchorRef={worktreeScrollAnchorRef}
+                  workspaceBoardOpen={workspaceBoardOpen}
+                  onWorktreeCardClick={closeWorkspaceBoard}
+                  onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
+                  onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
+                  onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
+                  projectsCollapseTarget={projectsCollapseTarget}
+                />
+              </Suspense>
             )}
           </SidebarProjectsListSlot>
           {projectsCollapsed ? null : <WslMovedProjectsSection />}
