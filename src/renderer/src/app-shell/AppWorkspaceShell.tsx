@@ -1,5 +1,4 @@
 import { memo, Suspense, useCallback, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
@@ -21,7 +20,7 @@ import { useRailPageFocusRecovery } from './chrome/use-rail-page-focus-recovery'
 import { WorkspaceRailDndProvider } from './WorkspaceRailDndContext'
 import { ChatOverlayHostContext } from './sidebar-chat-dock'
 import { useSidebarChatDockSync } from './use-sidebar-chat-dock-sync'
-import { SidebarChatPanel } from '../components/sidebar/chat/SidebarChatPanel'
+import { SidebarChatPanelPortal } from './workspace-shell-lazy-views'
 import { SharedWorkspaceTabDragProvider } from '../components/tab-group/WorkspaceTabDragLayer'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
 import { EditorDebugLaunchTarget } from '../components/editor/debug/EditorDebugLaunchSlot'
@@ -388,7 +387,7 @@ export function AppWorkspaceShell(props: {
                     </Suspense>
                   )}
                 </div>
-                {chatPanelHost && createPortal(<SidebarChatPanel />, chatPanelHost)}
+                <SidebarChatPanelPortal host={chatPanelHost} />
               </SharedWorkspaceTabDragProvider>
             </ChatOverlayHostContext.Provider>
           </div>

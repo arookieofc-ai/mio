@@ -9,7 +9,7 @@ import { isImeCompositionKeyDown } from '@/lib/text-input/ime/ime-composition-ke
 import { useBlurSaveOnUnmount } from '@/lib/text-input/focus/use-blur-save-on-unmount'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import { getWorktreeTitleRenameCommit } from './WorktreeTitleInlineRename'
+import { getWorktreeTitleRenameCommit } from './worktree-title-rename-commit'
 
 export type WorktreeTitleInlineRenameEditorProps = {
   displayName: string

@@ -17,7 +17,7 @@ import {
   ACTIVITY_BAR_STATUS_DOT_COLOR,
   openKeyboardContextMenu,
   type ActivityBarItem
-} from './activity-bar-buttons'
+} from './activity-bar-item-model'
 import { activityItemAriaLabel, activityItemStatus } from './activity-bar-item-names'
 
 type CheckStatus = CoarseCheckStatus | 'cancelled'

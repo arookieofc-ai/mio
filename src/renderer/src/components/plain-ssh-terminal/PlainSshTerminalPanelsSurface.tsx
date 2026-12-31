@@ -12,7 +12,7 @@ import {
   type PlainSshPanel
 } from '@/ssh/plain-ssh-terminal-panels'
 import { PlainSshTerminalView, type PlainSshTerminalPhase } from './PlainSshTerminalView'
-import { plainSshUnmanagedNotice } from './PlainSshTerminalPanels'
+import { plainSshUnmanagedNotice } from './plain-ssh-unmanaged-notice'
 
 function phaseText(phase: PlainSshTerminalPhase, t: Translate = translate): string | null {
   switch (phase.kind) {
