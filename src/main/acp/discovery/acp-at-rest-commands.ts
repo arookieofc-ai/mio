@@ -33,6 +33,7 @@ import {
   resolveAcpLaunchInvocation,
   type AcpLaunchInvocationDeps
 } from '../launch/acp-structured-launch-resolution'
+import { acpProbeProgramMissing } from './acp-probe-missing-program'
 import {
   awaitAcpDiscovery,
   readAcpSessionCommands,
@@ -90,6 +91,19 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
         }
         const run = async () => {
           check()
+          // A chat before its first message starts on the sign-in method picked since.
+          const accountHome = await awaitAcpDiscovery(acpChatHomeNow(spec, record, deps), signal)
+          const invocation = await awaitAcpDiscovery(
+            resolveAcpLaunchInvocation(spec, accountHome, {
+              ...deps,
+              resolveWorkingDirectory: () => cwd
+            }),
+            signal
+          )
+          check()
+          if (acpProbeProgramMissing(invocation.command, invocation.env, cwd)) {
+            return answer({ commands: undefined, fromAgent: false })
+          }
           if (!demand.independent && admitted >= 34) {
             throw new Error('ACP command discovery busy')
           }
@@ -112,9 +126,7 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
           }
           const releasePermit = release
           release = () => {
-            if (countedLegacy) {
-              admitted--
-            }
+            admitted -= countedLegacy ? 1 : 0
             releasePermit()
           }
           let folder: Awaited<ReturnType<typeof acpRunFolder>> | undefined
@@ -128,16 +140,6 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
             await folder?.remove()
           }
           try {
-            check()
-            // A chat before its first message starts on the sign-in method picked since.
-            const accountHome = await awaitAcpDiscovery(acpChatHomeNow(spec, record, deps), signal)
-            const invocation = await awaitAcpDiscovery(
-              resolveAcpLaunchInvocation(spec, accountHome, {
-                ...deps,
-                resolveWorkingDirectory: () => cwd
-              }),
-              signal
-            )
             check()
             // The account picks the spec: agy on a home Mio owns needs that home's own args.
             const launchSpec = invocation.spec

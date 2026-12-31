@@ -1,11 +1,46 @@
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { agentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { ProviderProcessLaunch } from '../../../provider-process/provider-process-launch'
 import { PI_RPC_AGENT } from '../../rpc-agent-definition'
 import { createPiModelCatalogProbe } from './rpc-model-catalog-probe'
+
+it('marks an absent Pi CLI missing until a later lookup finds it installed', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mio-pi-catalog-missing-'))
+  try {
+    const bin = join(root, 'bin')
+    await mkdir(bin)
+    const executable = join(bin, process.platform === 'win32' ? 'pi.cmd' : 'pi')
+    const probeVersion = vi.fn(async () => {
+      throw new Error('a missing Pi CLI must not be probed')
+    })
+    const connect = vi.fn(() => {
+      throw new Error('a missing Pi CLI must not be started')
+    })
+    const probe = createPiModelCatalogProbe({
+      resolveEnvironment: async () => ({ PATH: bin, HOME: root, USERPROFILE: root }),
+      resolveCommand: () => (existsSync(executable) ? executable : 'pi'),
+      probeVersion,
+      connect,
+      homePath: root
+    })
+    const accountHome = agentSessionAccountHome(PI_RPC_AGENT, join(root, 'agent'))
+
+    const missing = await probe.resolve?.(accountHome, '', 'snapshot')
+    expect(missing?.missing).toBe(true)
+    expect(probeVersion).not.toHaveBeenCalled()
+    expect(connect).not.toHaveBeenCalled()
+
+    await writeFile(executable, '', { mode: 0o755 })
+    const refreshed = await probe.resolve?.(accountHome, '', 'recover')
+    expect(refreshed?.missing).toBe(false)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
 
 it('re-stamps the Pi catalog when models, settings, or signed-in providers change', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mio-pi-catalog-stamp-'))
