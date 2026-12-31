@@ -49,6 +49,7 @@ import { signedOutAsUnavailable } from './acp-listing-signed-out'
 import { cleanupAcpListingSession } from './acp-listing-session-discard'
 import { sealSharedToolProcessChild } from '../../runtime/agent-session/environment/structured-session-child-env'
 import { usesModelSpecificAcpEfforts } from '../../../shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
+import { acpProbeProgramMissing } from './acp-probe-missing-program'
 
 type AcpListingConnect<C> = (
   launch: ProviderProcessLaunch,
@@ -106,6 +107,7 @@ export function createAcpModelCatalogProbe(
     return {
       answerSignIn: spec.signIn?.answered,
       identity: { command, prefixArgs, cwd, workspace },
+      missing: acpProbeProgramMissing(command, env, cwd),
       inputStamp: JSON.stringify(
         await Promise.all(
           [

@@ -14,6 +14,8 @@ export type AgentModelCatalogProgress = ((
 export type AgentModelCatalogResolvedProbe = {
   identity: unknown
   inputStamp?: string
+  /** The resolved program is known absent on this host, so no listing can run until it is installed. */
+  missing?: boolean
   /** `operation` owns the run; it defaults to the one the invocation was resolved under. */
   run: (
     signal?: AbortSignal,

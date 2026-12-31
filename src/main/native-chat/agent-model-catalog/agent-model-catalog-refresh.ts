@@ -1,6 +1,8 @@
 import { resolveAgentModelCatalogAccount } from './agent-model-catalog-account-resolution'
 import type { AgentModelCatalogAdmission } from './agent-model-catalog-admission'
 import { agentModelCatalogFingerprint } from './agent-model-catalog-fingerprint'
+import { noteAgentModelCatalogCliMissing } from './agent-model-catalog-missing-cli'
+import { relistAgentModelCatalogScope } from './agent-model-catalog-relist'
 import { independentAgentModelCatalog } from '../../../shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
 import type {
   AgentModelCatalogReadParams,
@@ -184,6 +186,10 @@ export function createAgentModelCatalogRefreshes(context: {
           if (holder.aborted || !current()) {
             return
           }
+          if (resolved?.missing) {
+            noteAgentModelCatalogCliMissing(deps.store, fingerprint, agent)
+            return
+          }
           completion = deps.store.refresh(
             fingerprint,
             agent,
@@ -274,10 +280,7 @@ export function createAgentModelCatalogRefreshes(context: {
       },
       relist: () => {
         relisting = true
-        if (resolvedFingerprint !== undefined && current()) {
-          deps.store.relistScope(resolvedFingerprint)
-          register?.()
-        }
+        relistAgentModelCatalogScope(deps.store, resolvedFingerprint, current, register)
       },
       workspaceId: launch.records.record?.location.workspaceId,
       end
