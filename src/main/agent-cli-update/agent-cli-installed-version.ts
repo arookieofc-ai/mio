@@ -3,7 +3,10 @@ import type { AgentCliUpdateAgent } from '../../shared/agent-launch/installation
 import { PrioritySemaphore } from '../../shared/concurrency/priority-semaphore'
 import { agentCliUpdateDefinition } from './agent-cli-update-agents'
 import type { OwnAgentCli } from './agent-cli-own-install'
-import { readAgentCliVersion } from '../agent-launch/preflight/agent-cli-version-probe'
+import {
+  invalidateAgentCliVersionCache,
+  readAgentCliVersion
+} from '../agent-launch/preflight/agent-cli-version-probe'
 import { BACKGROUND_PROBE_NO_INSTALL_ENV } from '../lib/background-probe-no-install-env'
 import { agentModelCatalogInputStamp } from '../native-chat/agent-model-catalog/agent-model-catalog-input-stamp'
 
@@ -15,6 +18,7 @@ const versions = new Map<string, { stamp: string; version: string | null; at: nu
 
 export function forgetInstalledVersion(program: string): void {
   versions.delete(program)
+  invalidateAgentCliVersionCache()
 }
 
 /**

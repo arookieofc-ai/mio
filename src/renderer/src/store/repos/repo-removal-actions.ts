@@ -37,6 +37,10 @@ import { replayPendingRuntimeRepoRemovalsIfReady } from './pending-runtime-repo-
 import { isRuntimeEnvironmentRegistered } from './runtime-environment-registration'
 import { removeRepoOnOwner } from './repo-owner-removal'
 import { getKnownRepoWorktreeIds } from './repo-removal-targets'
+import {
+  selectDetectedWorktreesByRepo,
+  selectWorktreesByRepo
+} from '../workspaces/catalog/workspace-record-fields'
 
 export function createRepoRemovalActions(
   set: Parameters<StateCreator<AppState>>[0],
@@ -151,7 +155,7 @@ export function createRepoRemovalActions(
           ownerHostId === LOCAL_EXECUTION_HOST_ID
             ? [
                 projectId,
-                ...(get().worktreesByRepo[projectId] ?? [])
+                ...(selectWorktreesByRepo(get())[projectId] ?? [])
                   .filter((worktree) => worktreeBelongsToHost(worktree, ownerHostId))
                   .flatMap((worktree) => (worktree.projectId ? [worktree.projectId] : []))
               ]
@@ -183,7 +187,7 @@ export function createRepoRemovalActions(
         get().clearLocalDetectedAgentContextsForProjects(localAgentContextProjectIds)
 
         set((s) => {
-          const nextWorktrees = { ...s.worktreesByRepo }
+          const nextWorktrees = { ...selectWorktreesByRepo(s) }
           const remainingWorktrees = (nextWorktrees[projectId] ?? []).filter(
             (worktree) => !worktreeBelongsToHost(worktree, ownerHostId)
           )
@@ -192,7 +196,7 @@ export function createRepoRemovalActions(
           } else {
             delete nextWorktrees[projectId]
           }
-          const nextDetectedWorktrees = { ...s.detectedWorktreesByRepo }
+          const nextDetectedWorktrees = { ...selectDetectedWorktreesByRepo(s) }
           const detected = nextDetectedWorktrees[projectId]
           if (detected) {
             const remainingDetected = detected.worktrees.filter(

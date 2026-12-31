@@ -173,16 +173,17 @@ function isBackoffWorthyFetchFailure(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
     return false
   }
-  const name = (error as { name?: unknown }).name
+  const name = 'name' in error ? error.name : undefined
   if (name === 'GitFetchBackoffError' || name === 'AbortError') {
     return false
   }
+  const code = 'code' in error ? error.code : undefined
   if (
     error instanceof GitCommandTimeoutError ||
     isExecKilledError(error) ||
     name === 'GitCommandTimeoutError' ||
     name === 'TimeoutError' ||
-    (error as { code?: unknown }).code === 'ETIMEDOUT'
+    code === 'ETIMEDOUT'
   ) {
     return true
   }

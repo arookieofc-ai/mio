@@ -11,7 +11,10 @@ const { findOwnAgentCli, latestAgentCliRelease, readAgentCliVersion, runProcess 
 
 vi.mock('@mio/process-host', () => ({ runProcess }))
 vi.mock('./agent-cli-own-install', () => ({ findOwnAgentCli }))
-vi.mock('../agent-launch/preflight/agent-cli-version-probe', () => ({ readAgentCliVersion }))
+vi.mock('../agent-launch/preflight/agent-cli-version-probe', () => ({
+  invalidateAgentCliVersionCache: () => {},
+  readAgentCliVersion
+}))
 // The launcher file stays put while the version behind it changes.
 vi.mock('../native-chat/agent-model-catalog/agent-model-catalog-input-stamp', () => ({
   agentModelCatalogInputStamp: async () => 'launcher'
