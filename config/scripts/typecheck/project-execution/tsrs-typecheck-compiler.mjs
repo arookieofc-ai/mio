@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
@@ -12,7 +13,11 @@ export function supportsTsrs(platform = process.platform, arch = process.arch) {
   )
 }
 
-export function resolveTsrsTypecheckCommand(config, root) {
+export function resolveTsrsTypecheckCommand(
+  config,
+  root,
+  { platform = process.platform, env = process.env, availableParallelism: parallelism } = {}
+) {
   const { launcher, version } = resolveTsrsLauncher(root)
   return {
     program: process.execPath,
@@ -28,7 +33,24 @@ export function resolveTsrsTypecheckCommand(config, root) {
       '--tsBuildInfoFile',
       resolveTypecheckBuildInfoFile(config, root, 'tsrs', version)
     ],
-    cwd: root
+    cwd: root,
+    env: withTsrsParseThreadLimit(env, platform, parallelism)
+  }
+}
+
+const TSRS_WINDOWS_PARSE_THREADS = '8'
+
+export function withTsrsParseThreadLimit(
+  env,
+  platform = process.platform,
+  parallelism = availableParallelism()
+) {
+  if (platform !== 'win32' || parallelism <= Number(TSRS_WINDOWS_PARSE_THREADS)) {
+    return env
+  }
+  return {
+    ...env,
+    RAYON_NUM_THREADS: env.RAYON_NUM_THREADS ?? TSRS_WINDOWS_PARSE_THREADS
   }
 }
 

@@ -1,8 +1,10 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { defaultCheckers, resolveTypecheckCommand } from './run-typecheck-projects-in-parallel.mjs'
-import { supportsTsrs } from './tsrs-typecheck-compiler.mjs'
+import { resolveTsrsTypecheckCommand, supportsTsrs } from './tsrs-typecheck-compiler.mjs'
 
 const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url))
 
@@ -40,5 +42,36 @@ describe('typecheck command selection', () => {
     )
     expect(tsrsInfo.startsWith(join(repoRoot, '.cache', 'typecheck', 'tsrs'))).toBe(true)
     expect(nativeInfo).not.toBe(tsrsInfo)
+  })
+
+  it('caps Windows tsrs parse threads without overriding an explicit choice', () => {
+    const root = mkdtempSync(join(tmpdir(), 'mio-tsrs-command-'))
+    try {
+      mkdirSync(join(root, 'node_modules', 'tsrs', 'bin'), { recursive: true })
+      writeFileSync(
+        join(root, 'node_modules', 'tsrs', 'package.json'),
+        JSON.stringify({ version: '0.0.0-test', bin: { tsrs: './bin/tsrs' } })
+      )
+      const command = resolveTsrsTypecheckCommand('config/tsconfig.node.json', root, {
+        platform: 'win32',
+        env: { PATH: 'test' },
+        availableParallelism: 24
+      })
+      expect(command.env.RAYON_NUM_THREADS).toBe('8')
+      const explicit = resolveTsrsTypecheckCommand('config/tsconfig.node.json', root, {
+        platform: 'win32',
+        env: { PATH: 'test', RAYON_NUM_THREADS: '2' },
+        availableParallelism: 24
+      })
+      expect(explicit.env.RAYON_NUM_THREADS).toBe('2')
+      const linux = resolveTsrsTypecheckCommand('config/tsconfig.node.json', root, {
+        platform: 'linux',
+        env: { PATH: 'test' },
+        availableParallelism: 24
+      })
+      expect(linux.env.RAYON_NUM_THREADS).toBeUndefined()
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })
