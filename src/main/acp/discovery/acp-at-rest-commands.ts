@@ -101,7 +101,7 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
             signal
           )
           check()
-          if (acpProbeProgramMissing(invocation.command, invocation.env, cwd)) {
+          if (await acpProbeProgramMissing(invocation.command, invocation.env, cwd)) {
             return answer({ commands: undefined, fromAgent: false })
           }
           if (!demand.independent && admitted >= 34) {

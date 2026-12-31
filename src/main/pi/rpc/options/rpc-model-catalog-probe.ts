@@ -119,7 +119,7 @@ export function createPiModelCatalogProbe(deps: PiModelCatalogProbeDeps): AgentM
     assertStructuredAgentResolutionCurrent(operation)
     return {
       identity: { command, prefixArgs, cwd },
-      missing: acpProbeProgramMissing(command, env, cwd),
+      missing: await acpProbeProgramMissing(command, env, cwd),
       inputStamp: JSON.stringify(
         await Promise.all([
           agentModelCatalogInputStamp({

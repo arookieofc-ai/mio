@@ -1,16 +1,17 @@
 import { delimiter, isAbsolute } from 'node:path'
+import { runCliFsReadsAsync } from '../../../shared/shell/command-resolution/cli-fs-reads'
 import {
-  pathEnvRelativeTo,
-  resolveExecutableCommand
+  executableCommandLookup,
+  pathEnvRelativeTo
 } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
 import { isWindowsOnlyAgentCommand } from '../../codex-cli/windows-only-agent-cli'
 
 /** An ACP probe can list only when its resolved program exists on this host. */
-export function acpProbeProgramMissing(
+export async function acpProbeProgramMissing(
   command: string,
   env: Record<string, string>,
   cwd: string
-): boolean {
+): Promise<boolean> {
   if (isWindowsOnlyAgentCommand(command)) {
     return true
   }
@@ -26,9 +27,11 @@ export function acpProbeProgramMissing(
     return true
   }
   return (
-    resolveExecutableCommand(command, {
-      pathEnv: pathEnvRelativeTo(pathValue, cwd),
-      homePath: env.HOME ?? env.USERPROFILE ?? cwd
-    }) === null
+    (await runCliFsReadsAsync(
+      executableCommandLookup(command, {
+        pathEnv: pathEnvRelativeTo(pathValue, cwd),
+        homePath: env.HOME ?? env.USERPROFILE ?? cwd
+      })
+    )) === null
   )
 }

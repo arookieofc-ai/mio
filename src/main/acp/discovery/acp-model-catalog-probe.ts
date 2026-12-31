@@ -107,7 +107,7 @@ export function createAcpModelCatalogProbe(
     return {
       answerSignIn: spec.signIn?.answered,
       identity: { command, prefixArgs, cwd, workspace },
-      missing: acpProbeProgramMissing(command, env, cwd),
+      missing: await acpProbeProgramMissing(command, env, cwd),
       inputStamp: JSON.stringify(
         await Promise.all(
           [
