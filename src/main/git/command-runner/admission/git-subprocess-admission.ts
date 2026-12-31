@@ -3,7 +3,7 @@ import type {
   GitAdmissionGrant,
   GitAdmissionRequest
 } from '../../../../shared/git/admission/git-admission-state'
-import { resolveGitAdmissionTier } from './git-operation-executor'
+import { resolveGitCommandAdmissionTier } from './git-operation-executor'
 
 let scheduler = new GitAdmissionScheduler()
 
@@ -11,7 +11,10 @@ export function acquireGitAdmission(request: GitAdmissionRequest): Promise<GitAd
   if (process.env.MIO_GIT_ADMISSION_DISABLED === '1') {
     return Promise.resolve({ queueWaitMs: 0, release: () => {} })
   }
-  return scheduler.acquire({ ...request, tier: resolveGitAdmissionTier(request.tier) })
+  return scheduler.acquire({
+    ...request,
+    tier: resolveGitCommandAdmissionTier(request.args, request.tier)
+  })
 }
 
 /** A timed-out caller can settle before its child exits; the slot frees when the child does. */

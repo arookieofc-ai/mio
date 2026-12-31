@@ -15,6 +15,21 @@ export function gitOptionalLocksDisabledEnv(
  * so an older Git's lazy fetch child is refused before it connects or scans alternates. */
 export const OFFLINE_GIT_ENV = { GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '' }
 
+/** Fail a stalled HTTP(S) transfer instead of waiting for the command deadline. */
+export const GIT_HTTP_STALL_GUARD_ENV = {
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000',
+  GIT_HTTP_LOW_SPEED_TIME: '15'
+} as const
+
+export const GIT_SSH_CONNECT_TIMEOUT_SECONDS = 15
+export const GIT_SSH_SERVER_ALIVE_INTERVAL_SECONDS = 15
+export const GIT_SSH_SERVER_ALIVE_COUNT_MAX = 3
+
+const NONINTERACTIVE_SSH_COMMAND =
+  `ssh -o BatchMode=yes -o ConnectTimeout=${GIT_SSH_CONNECT_TIMEOUT_SECONDS} ` +
+  `-o ServerAliveInterval=${GIT_SSH_SERVER_ALIVE_INTERVAL_SECONDS} ` +
+  `-o ServerAliveCountMax=${GIT_SSH_SERVER_ALIVE_COUNT_MAX}`
+
 /** For reads that must never reach a remote. */
 export function offlineGitEnv(
   env: NodeJS.ProcessEnv = process.env,
@@ -36,7 +51,14 @@ export function promptGuardGitEnv(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform
 ): NodeJS.ProcessEnv {
-  return gitCredentialPromptGuardEnv(untranslatedGitOutputEnv(env), platform)
+  const next = gitCredentialPromptGuardEnv(untranslatedGitOutputEnv(env), platform)
+  for (const [key, value] of Object.entries(GIT_HTTP_STALL_GUARD_ENV)) {
+    next[key] ??= value
+  }
+  if (platform === 'win32') {
+    addWslEnvKeys(next, Object.keys(GIT_HTTP_STALL_GUARD_ENV))
+  }
+  return next
 }
 
 /** Guard PTYs/hooks without locale pins, which would affect every shell child. */
@@ -58,7 +80,7 @@ export function nonInteractiveGitEnv(
     next.WSL_UTF8 = '1'
   }
   if (!next.GIT_SSH_COMMAND && !next.GIT_SSH) {
-    next.GIT_SSH_COMMAND = 'ssh -o BatchMode=yes'
+    next.GIT_SSH_COMMAND = NONINTERACTIVE_SSH_COMMAND
     if (platform === 'win32') {
       // Forward only our SSH override; caller values may be Windows-specific.
       addWslEnvKeys(next, ['GIT_SSH_COMMAND'])

@@ -7,8 +7,10 @@ import {
   resolveGitCommand
 } from './host-routing/git-command-resolution'
 import { prepareWindowsHostGitEnvironment } from './host-routing/windows-host-git-environment'
-import { untranslatedGitOutputEnv } from './git-environment/git-process-env'
+import { nonInteractiveGitEnv } from './git-environment/git-process-env'
 import { acquireGitAdmission, releaseGitAdmissionAfter } from './admission/git-subprocess-admission'
+import { resolveGitCommandAdmissionTier } from './admission/git-operation-executor'
+import { isGitFetchArgs, resolveGitFetchTimeoutMs } from './git-fetch-policy'
 import {
   GitCommandTimeoutError,
   gitCommandTimeoutMs
@@ -24,20 +26,28 @@ async function gitExecFileAsyncBufferInSpan(
   args: string[],
   options: GitBufferExecOptions
 ): Promise<{ stdout: Buffer }> {
-  const meta = { args, cwd: options.cwd, admissionTier: options.admissionTier }
+  const effectiveTier = resolveGitCommandAdmissionTier(args, options.admissionTier)
+  const timeoutMs = isGitFetchArgs(args)
+    ? resolveGitFetchTimeoutMs(options, effectiveTier)
+    : gitCommandTimeoutMs(args, options.timeout, options.timeoutMsForTest)
+  const commandOptions =
+    timeoutMs !== undefined && options.timeout !== timeoutMs
+      ? { ...options, timeout: timeoutMs }
+      : options
+  const meta = { args, cwd: options.cwd, admissionTier: effectiveTier }
   return withGitSpan(meta, async (span) => {
-    const checkoutRoutingReady = pendingWslDriveCheckoutGitRouting(args, options)
+    const checkoutRoutingReady = pendingWslDriveCheckoutGitRouting(args, commandOptions)
     if (checkoutRoutingReady) {
       await checkoutRoutingReady
     }
-    const readEnvironmentReady = pendingWslDirectGitReadEnvironment(args, options)
+    const readEnvironmentReady = pendingWslDirectGitReadEnvironment(args, commandOptions)
     if (readEnvironmentReady) {
       await readEnvironmentReady
     }
     // Fence fallback login-shell output so rc banners cannot become raw blob content.
     const hostPathBeforeEnvReady =
       process.platform === 'win32' ? (process.env.Path ?? process.env.PATH) : undefined
-    let resolved = resolveGitCommand(args, options, false, true)
+    let resolved = resolveGitCommand(args, commandOptions, false, true)
     const environmentReady = prepareWindowsHostGitEnvironment(resolved, undefined, options.signal)
     if (environmentReady) {
       await environmentReady
@@ -45,19 +55,18 @@ async function gitExecFileAsyncBufferInSpan(
         process.platform === 'win32' &&
         (process.env.Path ?? process.env.PATH) !== hostPathBeforeEnvReady
       ) {
-        resolved = resolveGitCommand(args, options, false, true)
+        resolved = resolveGitCommand(args, commandOptions, false, true)
       }
     }
     const grant = await acquireGitAdmission({
       args,
       cwd: options.cwd,
       wslDistro: options.wslDistro,
-      tier: options.admissionTier,
+      tier: effectiveTier,
       signal: options.signal
     })
     span?.setAttribute('git.queue_wait_ms', grant.queueWaitMs)
     span?.setAttribute('git.runs_in', gitRunsIn(resolved))
-    const timeoutMs = gitCommandTimeoutMs(args, options.timeout, options.timeoutMsForTest)
     let termination: Promise<void> | null = null
     try {
       // Before `termination` exists: a refused exec starts no child, so the grant frees now.
@@ -72,8 +81,8 @@ async function gitExecFileAsyncBufferInSpan(
         stdin: options.stdin,
         maxBuffer: options.maxBuffer,
         timeout: timeoutMs,
-        env: untranslatedGitOutputEnv(options.env),
-        admissionTier: options.admissionTier,
+        env: nonInteractiveGitEnv(options.env),
+        admissionTier: effectiveTier,
         onChildTerminated: reportTerminated,
         // A buffered read holds only admission, so a lost worker ends it.
         workerLossEndsLifetime: true,
@@ -97,7 +106,12 @@ export function gitExecFileAsyncBuffer(
   callerOptions: GitBufferExecOptions
 ): Promise<{ stdout: Buffer }> {
   const options = routeLocalGitOptions(callerOptions)
-  return runAdmittedWslGit(options, () =>
-    runUnlessGitCwdKnownMissing(options, () => gitExecFileAsyncBufferInSpan(args, options))
+  const effectiveTier = resolveGitCommandAdmissionTier(args, options.admissionTier)
+  const routedOptions =
+    options.admissionTier === effectiveTier ? options : { ...options, admissionTier: effectiveTier }
+  return runAdmittedWslGit(routedOptions, () =>
+    runUnlessGitCwdKnownMissing(routedOptions, () =>
+      gitExecFileAsyncBufferInSpan(args, routedOptions)
+    )
   )
 }
