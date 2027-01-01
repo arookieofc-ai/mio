@@ -45,6 +45,7 @@ import { withMcpAgentProblems } from '../../../mcp-servers/mcp-agent-problems'
 import { mcpServerConnection } from '../../../mcp-servers/mcp-server-connection'
 import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
 import { sharedMcpProcesses } from '../../../mcp-servers/shared-process/shared-mcp-processes'
+import { workspaceMethod } from './method-by-permission'
 import { defineMethod, type RpcContext } from '../core'
 import { toolsHomeFor } from './bots-tools'
 import { mcpServersOfPaste } from '../../../mcp-servers/mcp-server-paste'
@@ -101,213 +102,149 @@ function problemsClient(context: RpcContext, requestId?: string): string {
 }
 
 export const MCP_SERVER_METHODS = [
-  defineMethod({
-    name: 'mcpServers.list',
-    permission: 'workspace',
-    params: McpServersList,
-    handler: (_params, context) =>
-      onHost(context, async () => withMcpAgentProblems(await readMcpHostList()))
-  }),
-  defineMethod({
-    name: 'mcpServers.add',
-    permission: 'workspace',
-    params: McpServerAdd,
-    handler: (params, context) =>
-      onHost(
-        context,
-        async () => {
-          const given =
-            'config' in params
-              ? [resolveBotToolInput(params.config)]
-              : mcpServersOfPaste(params.source, params.name)
-          // A name the user gave is refused when taken; a paste's own names move to a free one.
-          const nameGiven = 'config' in params || (params.name !== undefined && given.length === 1)
-          const servers = await addMcpServers(given, {
-            nameGiven,
-            signal: context.signal,
-            workspaces: params.workspaces
-          })
-          return { ...changed(servers[0]), servers }
-        },
-        'written'
-      )
-  }),
-  defineMethod({
-    name: 'mcpServers.details',
-    permission: 'workspace',
-    params: McpServerTarget,
-    handler: (params, context) => onHost(context, () => mcpServerDetails(params.id))
-  }),
-  defineMethod({
-    name: 'mcpServers.update',
-    permission: 'workspace',
-    params: McpServerUpdate,
-    handler: (params, context) =>
-      onHost(
-        context,
-        async () =>
-          changed(
-            await updateMcpServer(params.id, params.version, params.config, {
-              signal: context.signal
-            })
-          ),
-        'written'
-      )
-  }),
-  defineMethod({
-    name: 'mcpServers.remove',
-    permission: 'workspace',
-    params: McpServerTarget,
-    handler: (params, context) =>
-      onHost(
-        context,
-        async () => {
-          await removeMcpServer(params.id)
-          return { removed: params.id }
-        },
-        'written'
-      )
-  }),
-  defineMethod({
-    name: 'mcpServers.problems',
-    permission: 'workspace',
-    params: McpServerProblems,
-    handler: (params, context) =>
-      onHost(context, async () => {
-        const agent = params.agent ?? 'claude'
-        const remote = params.scope === 'remote'
-        const folder = mcpHostListFolder()
-        // A chat's tray checks only its own servers, so it starts none it doesn't list.
-        const only = params.ids ? new Set(params.ids) : null
-        // The bots' check, run by that agent's CLI over the host's list: one per agent, scope and list
-        // write (epoch) at a time, so a request after an edit never joins a check of the old list. Read
-        // without waiting, so the request joins before a cancel sent right after it can arrive.
-        // Ids come from the checked run's own read, so a request that joins it gets that run's.
-        const problems = await joinHostListHealthCheck(
-          `${agent}\0${remote ? 'remote' : 'all'}\0${only ? [...only].sort().join(',') : '*'}\0${botToolsEpoch(folder)}`,
-          problemsClient(context, params.requestId),
-          context.signal,
-          async (signal) => {
-            const ids = await mcpServerIdsByName(folder)
-            const names = only
-              ? new Set([...ids].flatMap(([name, id]) => (only.has(id) ? [name] : [])))
-              : undefined
-            const home = await toolsHomeFor(context.runtime, agent, {
-              botId: MCP_HOST_LIST_RELAY_OWNER,
-              folder,
-              signInFolder: join(folder, '.mio', 'sign-in'),
-              otherBotFolders: []
-            })
-            const byName = await botToolProblems(home, { remote, signal, only: names })
-            return Object.fromEntries(
-              Object.entries(byName).flatMap(([name, problem]) => {
-                const id = ids.get(name)
-                return id ? [[id, problem] as const] : []
-              })
-            )
-          }
-        )
-        return { problems }
-      })
-  }),
-  defineMethod({
-    // The asking window let go; the check's CLI and servers close once no other client waits on it.
-    name: 'mcpServers.cancelProblems',
-    permission: 'workspace',
-    params: McpServerProblemsCancel,
-    handler: (params, context) =>
-      onHost(context, async () => {
-        cancelHostListHealthChecks(problemsClient(context, params.requestId))
-        return { cancelled: true }
-      })
-  }),
-  defineMethod({
-    name: 'mcpServers.setAgentEnabled',
-    permission: 'workspace',
-    params: McpServerSetAgentEnabled,
-    handler: (params, context) =>
-      onHost(
-        context,
-        async () =>
-          changed(await setMcpServerAgentEnabled(params.id, params.agent, params.enabled)),
-        'written'
-      )
-  }),
-  defineMethod({
-    name: 'mcpServers.setWorkspaces',
-    permission: 'workspace',
-    params: McpServerSetWorkspaces,
-    handler: (params, context) =>
-      onHost(
-        context,
-        async () =>
-          changed(
-            await setMcpServerWorkspaces(params.id, params.workspaces, { base: params.base })
-          ),
-        'written'
-      )
-  }),
-  defineMethod({
-    name: 'mcpServers.setSharedProcess',
-    permission: 'workspace',
-    params: McpServerSetSharedProcess,
-    handler: (params, context) =>
-      onHost(
-        context,
-        async () => changed(await setMcpServerSharedProcess(params.id, params.enabled)),
-        'written'
-      )
-  }),
-  defineMethod({
-    name: 'mcpServers.discover',
-    permission: 'workspace',
-    params: McpServerDiscover,
-    handler: (_params, context) =>
-      onHost(context, async () => ({
-        servers: await listAgentMcpServers(agentMcpImportHost(context.runtime))
-      }))
-  }),
-  defineMethod({
-    name: 'mcpServers.move',
-    permission: 'workspace',
-    params: McpServerMove,
-    handler: (params, context) =>
-      onHost(context, () => importAgentMcpServer(context, params, moveAgentMcpServer), true)
-  }),
-  defineMethod({
-    name: 'mcpServers.copy',
-    permission: 'workspace',
-    params: McpServerImport,
-    handler: (params, context) =>
-      onHost(context, () => importAgentMcpServer(context, params, copyAgentMcpServer), 'written')
-  }),
-  defineMethod({
-    name: 'mcpServers.agentFiles.allow',
-    permission: 'workspace',
-    params: McpServerAgentFilesAllow,
-    handler: (params, context) =>
-      onHost(
-        context,
-        async () => ({ agentFiles: await setMcpAgentFileAllowed(params.agent, params.allowed) }),
-        'written'
-      )
-  }),
-  defineMethod({
-    // `mio mcp connect` in Grok's, Cursor's and Droid's own MCP files. The answer carries the
-    // relay token or a command's secret env, so this host's own CLI is the only caller it serves.
-    name: 'mcpServers.connect',
-    permission: 'workspace',
-    params: McpServerConnect,
-    handler: (params, context) =>
-      onHost(context, () =>
-        mcpServerConnection(context.runtime, {
-          ...params,
-          ...(context.pairedDeviceId !== undefined
-            ? { pairedDeviceId: context.pairedDeviceId }
-            : {})
+  workspaceMethod('mcpServers.list', McpServersList, (_params, context) =>
+    onHost(context, async () => withMcpAgentProblems(await readMcpHostList()))
+  ),
+  workspaceMethod('mcpServers.add', McpServerAdd, (params, context) =>
+    onHost(
+      context,
+      async () => {
+        const given =
+          'config' in params
+            ? [resolveBotToolInput(params.config)]
+            : mcpServersOfPaste(params.source, params.name)
+        // A name the user gave is refused when taken; a paste's own names move to a free one.
+        const nameGiven = 'config' in params || (params.name !== undefined && given.length === 1)
+        const servers = await addMcpServers(given, {
+          nameGiven,
+          signal: context.signal,
+          workspaces: params.workspaces
         })
+        return { ...changed(servers[0]), servers }
+      },
+      'written'
+    )
+  ),
+  workspaceMethod('mcpServers.details', McpServerTarget, (params, context) =>
+    onHost(context, () => mcpServerDetails(params.id))
+  ),
+  workspaceMethod('mcpServers.update', McpServerUpdate, (params, context) =>
+    onHost(
+      context,
+      async () =>
+        changed(
+          await updateMcpServer(params.id, params.version, params.config, {
+            signal: context.signal
+          })
+        ),
+      'written'
+    )
+  ),
+  workspaceMethod('mcpServers.remove', McpServerTarget, (params, context) =>
+    onHost(
+      context,
+      async () => {
+        await removeMcpServer(params.id)
+        return { removed: params.id }
+      },
+      'written'
+    )
+  ),
+  workspaceMethod('mcpServers.problems', McpServerProblems, (params, context) =>
+    onHost(context, async () => {
+      const agent = params.agent ?? 'claude'
+      const remote = params.scope === 'remote'
+      const folder = mcpHostListFolder()
+      // A chat's tray checks only its own servers, so it starts none it doesn't list.
+      const only = params.ids ? new Set(params.ids) : null
+      // The bots' check, run by that agent's CLI over the host's list: one per agent, scope and list
+      // write (epoch) at a time, so a request after an edit never joins a check of the old list. Read
+      // without waiting, so the request joins before a cancel sent right after it can arrive.
+      // Ids come from the checked run's own read, so a request that joins it gets that run's.
+      const problems = await joinHostListHealthCheck(
+        `${agent}\0${remote ? 'remote' : 'all'}\0${only ? [...only].sort().join(',') : '*'}\0${botToolsEpoch(folder)}`,
+        problemsClient(context, params.requestId),
+        context.signal,
+        async (signal) => {
+          const ids = await mcpServerIdsByName(folder)
+          const names = only
+            ? new Set([...ids].flatMap(([name, id]) => (only.has(id) ? [name] : [])))
+            : undefined
+          const home = await toolsHomeFor(context.runtime, agent, {
+            botId: MCP_HOST_LIST_RELAY_OWNER,
+            folder,
+            signInFolder: join(folder, '.mio', 'sign-in'),
+            otherBotFolders: []
+          })
+          const byName = await botToolProblems(home, { remote, signal, only: names })
+          return Object.fromEntries(
+            Object.entries(byName).flatMap(([name, problem]) => {
+              const id = ids.get(name)
+              return id ? [[id, problem] as const] : []
+            })
+          )
+        }
       )
-  }),
+      return { problems }
+    })
+  ),
+  // The asking window let go; the check's CLI and servers close once no other client waits on it.
+  workspaceMethod('mcpServers.cancelProblems', McpServerProblemsCancel, (params, context) =>
+    onHost(context, async () => {
+      cancelHostListHealthChecks(problemsClient(context, params.requestId))
+      return { cancelled: true }
+    })
+  ),
+  workspaceMethod('mcpServers.setAgentEnabled', McpServerSetAgentEnabled, (params, context) =>
+    onHost(
+      context,
+      async () => changed(await setMcpServerAgentEnabled(params.id, params.agent, params.enabled)),
+      'written'
+    )
+  ),
+  workspaceMethod('mcpServers.setWorkspaces', McpServerSetWorkspaces, (params, context) =>
+    onHost(
+      context,
+      async () =>
+        changed(await setMcpServerWorkspaces(params.id, params.workspaces, { base: params.base })),
+      'written'
+    )
+  ),
+  workspaceMethod('mcpServers.setSharedProcess', McpServerSetSharedProcess, (params, context) =>
+    onHost(
+      context,
+      async () => changed(await setMcpServerSharedProcess(params.id, params.enabled)),
+      'written'
+    )
+  ),
+  workspaceMethod('mcpServers.discover', McpServerDiscover, (_params, context) =>
+    onHost(context, async () => ({
+      servers: await listAgentMcpServers(agentMcpImportHost(context.runtime))
+    }))
+  ),
+  workspaceMethod('mcpServers.move', McpServerMove, (params, context) =>
+    onHost(context, () => importAgentMcpServer(context, params, moveAgentMcpServer), true)
+  ),
+  workspaceMethod('mcpServers.copy', McpServerImport, (params, context) =>
+    onHost(context, () => importAgentMcpServer(context, params, copyAgentMcpServer), 'written')
+  ),
+  workspaceMethod('mcpServers.agentFiles.allow', McpServerAgentFilesAllow, (params, context) =>
+    onHost(
+      context,
+      async () => ({ agentFiles: await setMcpAgentFileAllowed(params.agent, params.allowed) }),
+      'written'
+    )
+  ),
+  // `mio mcp connect` in Grok's, Cursor's and Droid's own MCP files. The answer carries the
+  // relay token or a command's secret env, so this host's own CLI is the only caller it serves.
+  workspaceMethod('mcpServers.connect', McpServerConnect, (params, context) =>
+    onHost(context, () =>
+      mcpServerConnection(context.runtime, {
+        ...params,
+        ...(context.pairedDeviceId !== undefined ? { pairedDeviceId: context.pairedDeviceId } : {})
+      })
+    )
+  ),
   defineMethod({
     name: 'mcpServers.sessions.stale',
     // Terminals that outlived the host's restart count only once it has taken them back.

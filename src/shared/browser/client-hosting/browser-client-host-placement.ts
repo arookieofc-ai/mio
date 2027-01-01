@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 // 'client' is the person moving one page here: it skips the global setting, never the server's capabilities.
 export const BrowserClientHostPlacementPreference = lazyZodSchema(() =>
@@ -9,13 +9,11 @@ export type BrowserClientHostPlacementPreference = z.infer<
   typeof BrowserClientHostPlacementPreference
 >
 
-export const BrowserClientHostPlacementPreparationRequest = lazyZodSchema(() =>
-  z.object({
-    selector: z.string().min(1),
-    expectedPairingRevision: z.number().finite().optional(),
-    preference: BrowserClientHostPlacementPreference.default('auto')
-  })
-)
+export const BrowserClientHostPlacementPreparationRequest = lazyZodObject(() => ({
+  selector: z.string().min(1),
+  expectedPairingRevision: z.number().finite().optional(),
+  preference: BrowserClientHostPlacementPreference.default('auto')
+}))
 
 export type BrowserClientHostPlacementPreparationRequest = z.input<
   typeof BrowserClientHostPlacementPreparationRequest

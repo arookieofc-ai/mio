@@ -1,7 +1,6 @@
 import { abbreviateOrchestrationText } from '../../../shared/orchestration/orchestration-task-summary'
 import type { CommandHandler } from '../../dispatch/dispatch'
-import { printResult } from '../../output/command-result-output'
-import { printOrchestrationResult } from '../agent-view'
+import { printOrchestrationCommand } from '../agent-view'
 import { getPresentStringFlag, getRequiredStringFlag } from '../../arguments/flags'
 import { getOptionalPositiveIntegerValueFlag } from '../numeric-flags'
 import { ORCHESTRATION_RUN_PAGE_LIMIT } from '../../../shared/orchestration/orchestration-run-pagination'
@@ -32,14 +31,11 @@ export const ORCHESTRATION_RUN_HANDLERS: Record<string, CommandHandler> = {
     if (unboundRunId && unboundRunId !== result.result.run.id) {
       result.result.next = olderRuntimeUnboundRunNext(unboundRunId)
     }
-    if (!flags.has('full')) {
-      printOrchestrationResult(result, json, {
-        fields: (r) => ({ ...runFields(r.run), next: r.next })
-      })
-      return
-    }
-    printResult(result, json, (r) =>
-      withReceiptNext(`Run ${r.run.id} created and bound: ${r.run.objective}`, r)
+    printOrchestrationCommand(
+      result,
+      { flags, json },
+      { fields: (r) => ({ ...runFields(r.run), next: r.next }) },
+      (r) => withReceiptNext(`Run ${r.run.id} created and bound: ${r.run.objective}`, r)
     )
   },
 
@@ -52,11 +48,12 @@ export const ORCHESTRATION_RUN_HANDLERS: Record<string, CommandHandler> = {
       from,
       ...(flags.has('takeover-legacy') ? { takeoverLegacy: true } : {})
     })
-    if (!flags.has('full')) {
-      printOrchestrationResult(result, json, { fields: (r) => runFields(r.run) })
-      return
-    }
-    printResult(result, json, (r) => `Using Run ${r.run.id}: ${r.run.objective}`)
+    printOrchestrationCommand(
+      result,
+      { flags, json },
+      { fields: (r) => runFields(r.run) },
+      (r) => `Using Run ${r.run.id}: ${r.run.objective}`
+    )
   },
 
   'orchestration run-current': async ({ flags, client, cwd, json }) => {
@@ -65,16 +62,14 @@ export const ORCHESTRATION_RUN_HANDLERS: Record<string, CommandHandler> = {
       run: { id: string; objective: string } | null
       next?: string
     }>('orchestration.runCurrent', { from })
-    if (!flags.has('full')) {
-      printOrchestrationResult(result, json, {
-        fields: (r) => (r.run ? { ...runFields(r.run), next: r.next } : { runId: null })
-      })
-      return
-    }
-    printResult(result, json, (r) =>
-      r.run
-        ? withReceiptNext(`${r.run.id} ${r.run.objective}`, r)
-        : `No Run is bound to this ${from === undefined ? 'session' : 'terminal'}.`
+    printOrchestrationCommand(
+      result,
+      { flags, json },
+      { fields: (r) => (r.run ? { ...runFields(r.run), next: r.next } : { runId: null }) },
+      (r) =>
+        r.run
+          ? withReceiptNext(`${r.run.id} ${r.run.objective}`, r)
+          : `No Run is bound to this ${from === undefined ? 'session' : 'terminal'}.`
     )
   },
 
@@ -89,8 +84,10 @@ export const ORCHESTRATION_RUN_HANDLERS: Record<string, CommandHandler> = {
         (flags.has('full') ? ORCHESTRATION_RUN_PAGE_LIMIT : RUN_LIST_DEFAULT_LIMIT),
       cursor: getPresentStringFlag(flags, 'cursor')
     })
-    if (!flags.has('full')) {
-      printOrchestrationResult(result, json, {
+    printOrchestrationCommand(
+      result,
+      { flags, json },
+      {
         fields: (r) => ({
           runs: r.runs.map((run) => {
             const { runId, ...rest } = runFields(run)
@@ -99,20 +96,20 @@ export const ORCHESTRATION_RUN_HANDLERS: Record<string, CommandHandler> = {
           }),
           nextCursor: r.nextCursor ?? undefined
         })
-      })
-      return
-    }
-    printResult(result, json, (r) => {
-      const rows =
-        r.runs.length === 0
-          ? 'No Runs found.'
-          : r.runs
-              .map(
-                (run) => `${run.id}${run.legacy ? ' [legacy, inspect only]' : ''} ${run.objective}`
-              )
-              .join('\n')
-      return r.nextCursor ? `${rows}\nMore Runs: --cursor ${r.nextCursor}` : rows
-    })
+      },
+      (r) => {
+        const rows =
+          r.runs.length === 0
+            ? 'No Runs found.'
+            : r.runs
+                .map(
+                  (run) =>
+                    `${run.id}${run.legacy ? ' [legacy, inspect only]' : ''} ${run.objective}`
+                )
+                .join('\n')
+        return r.nextCursor ? `${rows}\nMore Runs: --cursor ${r.nextCursor}` : rows
+      }
+    )
   },
 
   'orchestration run-show': async ({ flags, client, json }) => {
@@ -133,22 +130,22 @@ export const ORCHESTRATION_RUN_HANDLERS: Record<string, CommandHandler> = {
       ...(cursor ? { cursor } : {})
     })
     const serverFlag = followUpServerFlag(flags)
-    if (!flags.has('full')) {
-      printOrchestrationResult(result, json, {
+    printOrchestrationCommand(
+      result,
+      { flags, json },
+      {
         fields: (r) => ({ ...runFields(r.run), removedWork: r.removedWork }),
         text: (_, r) =>
           removed
             ? formatRemovedWorkListing(r.run.id, r.removedWork, cursor, serverFlag)
             : `${r.run.id}${r.run.legacy ? ' [legacy, inspect only]' : ''} ${r.run.objective}${formatRunRemovedWorkLine(r.run.id, r.removedWork, serverFlag)}`
-      })
-      return
-    }
-    printResult(result, json, (r) =>
-      removed
-        ? formatRemovedWorkListing(r.run.id, r.removedWork, cursor, serverFlag)
-        : `${r.run.id}${r.run.legacy ? ' [legacy, inspect only]' : ''} ${r.run.objective}\n` +
-          `consumer generation ${r.run.consumer_generation}; created ${r.run.created_at}` +
-          `${formatRunRemovedWorkLine(r.run.id, r.removedWork, serverFlag)}`
+      },
+      (r) =>
+        removed
+          ? formatRemovedWorkListing(r.run.id, r.removedWork, cursor, serverFlag)
+          : `${r.run.id}${r.run.legacy ? ' [legacy, inspect only]' : ''} ${r.run.objective}\n` +
+            `consumer generation ${r.run.consumer_generation}; created ${r.run.created_at}` +
+            `${formatRunRemovedWorkLine(r.run.id, r.removedWork, serverFlag)}`
     )
   }
 }

@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import { MOBILE_PROJECT_SECTIONS_METHOD } from '../../../../../shared/sidebar-list/catalog/mobile-project-sections-contract'
 import { MIO_SIDEBAR_INPUTS_IS_MAIN } from '../../../../../shared/sidebar-list/feed/sidebar-inputs-switch'
 import { readMobileProjectSections } from '../../../sidebar-inputs/catalog/mobile-project-sections-snapshot'
@@ -9,27 +9,22 @@ import {
 } from '../../../sidebar-inputs/catalog/sidebar-project-catalog'
 
 export const MOBILE_PROJECT_SECTIONS_METHODS = [
-  defineMethod({
-    name: MOBILE_PROJECT_SECTIONS_METHOD,
-    permission: 'workspace',
-    params: null,
-    // Switch point: for a page that predates the feed's projectCatalog domain, main's own catalog.
-    handler: (_params, { runtime }) => {
-      if (MIO_SIDEBAR_INPUTS_IS_MAIN) {
-        return {
-          catalog: readSidebarProjectCatalog(
-            runtime.requireStore(),
-            requireSwitchedOn(runtime.pairedServerRows).catalogs()
-          )
-        }
+  // Switch point: for a page that predates the feed's projectCatalog domain, main's own catalog.
+  workspaceMethod(MOBILE_PROJECT_SECTIONS_METHOD, null, (_params, { runtime }) => {
+    if (MIO_SIDEBAR_INPUTS_IS_MAIN) {
+      return {
+        catalog: readSidebarProjectCatalog(
+          runtime.requireStore(),
+          requireSwitchedOn(runtime.pairedServerRows).catalogs()
+        )
       }
-      const snapshot = readMobileProjectSections()
-      if (snapshot.catalog !== null) {
-        return snapshot
-      }
-      // Before a renderer publishes a snapshot (always on headless serve), serve this host's own store.
-      const store = runtime.peekStore()
-      return store ? { catalog: readOwnSidebarProjectCatalog(store) } : snapshot
     }
+    const snapshot = readMobileProjectSections()
+    if (snapshot.catalog !== null) {
+      return snapshot
+    }
+    // Before a renderer publishes a snapshot (always on headless serve), serve this host's own store.
+    const store = runtime.peekStore()
+    return store ? { catalog: readOwnSidebarProjectCatalog(store) } : snapshot
   })
 ]

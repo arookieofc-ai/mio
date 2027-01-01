@@ -23,7 +23,7 @@ import { slackCall, slackRemove } from './bot-slack-operations'
 import { slackErrorMessage, slackRowFace } from './mobile-slack-copy'
 import { slackTeamState } from '../../../../src/shared/connector-bot-slack-contract'
 import type { PhoneSlackView } from './use-phone-bot-slack'
-import { useConnectorPeople } from './MobileConnectorAccountParts'
+import { ConnectorRemoveRow, useConnectorPeople } from './MobileConnectorAccountParts'
 import { MobileSlackPostAsPage, slackPosterNames } from './MobileSlackPostAsPage'
 
 export function MobileBotSlackPage(props: {
@@ -254,15 +254,11 @@ export function MobileBotSlackPage(props: {
         </SettingsSection>
       ) : null}
       {removable && teamId !== undefined ? (
-        <SettingsSection>
-          <ListRow
-            title={t('bots.connector.removeFrom', 'Remove from {{place}}…', { place })}
-            destructive
-            disabled={!props.online || busy}
-            accessibilityRole="button"
-            onPress={() => setConfirmRemove(true)}
-          />
-        </SettingsSection>
+        <ConnectorRemoveRow
+          place={place}
+          disabled={!props.online || busy}
+          onPress={() => setConfirmRemove(true)}
+        />
       ) : null}
       <PullDownMenu
         visible={menuOpen}

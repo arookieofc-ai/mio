@@ -21,7 +21,6 @@ import { resolveWorktreeHostRouting } from '../../workspaces/catalog/worktree-la
 import type { RuntimeWorkspaceFileTargets } from '../../workspaces/workspace-file-session-targets'
 import type { MioRuntimeWithTransitionGraphReloadToTerminalState } from '../../session-graph/session-graph-authority'
 import type { RuntimeWorkspaceCatalog } from '../../workspaces/catalog/workspace-catalog'
-import type { RuntimeWorkspaceSelectors } from '../../workspaces/workspace-selectors'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { NotificationAttentionAcknowledgement } from '../../../../shared/notifications/notification-settings-types'
@@ -34,14 +33,6 @@ export abstract class StructuredSessionWorkspaceScope extends MioRuntimeWithStru
   ): ReturnType<
     MioRuntimeWithTransitionGraphReloadToTerminalState['resolveFolderWorkspaceSelector']
   >
-
-  protected abstract buildResolvedWorktreeFromId(
-    ...args: Parameters<RuntimeWorkspaceSelectors['buildResolvedWorktreeFromId']>
-  ): ReturnType<RuntimeWorkspaceSelectors['buildResolvedWorktreeFromId']>
-
-  protected abstract selectReposBySelector(
-    ...args: Parameters<RuntimeWorkspaceSelectors['selectReposBySelector']>
-  ): ReturnType<RuntimeWorkspaceSelectors['selectReposBySelector']>
 
   protected abstract listRepoWorktreesForResolution(
     ...args: Parameters<RuntimeWorkspaceCatalog['listRepoWorktreesForResolution']>

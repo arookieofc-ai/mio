@@ -1,3 +1,4 @@
+import { requestWorktreeGit } from './runtime-git-worktree-request'
 import type {
   GitHistoryItemRef,
   GitHistoryOptions,
@@ -29,28 +30,24 @@ export async function getRuntimeGitStatus(
   }
 ): Promise<GitStatusResult> {
   const target = context.target
-  const includeIgnoredArgs = options?.includeIgnored ? { includeIgnored: true } : {}
-  const admissionTierArgs = options?.admissionTier ? { admissionTier: options.admissionTier } : {}
-  const includeLineStatsArgs =
-    options?.includeLineStats === false ? { includeLineStats: false } : {}
-  const upstreamCacheBypassArgs = options?.bypassEffectiveUpstreamNegativeCache
-    ? { bypassEffectiveUpstreamNegativeCache: true }
-    : {}
-  const lineStatsReuseArgs = options?.reuseLineStats ? { reuseLineStats: true } : {}
-  const branchLineTotalArgs = options?.branchLineTotalMergeBase
-    ? { branchLineTotalMergeBase: options.branchLineTotalMergeBase }
-    : {}
+  const params = {
+    ...(options?.admissionTier ? { admissionTier: options.admissionTier } : {}),
+    ...(options?.includeIgnored ? { includeIgnored: true } : {}),
+    ...(options?.includeLineStats === false ? { includeLineStats: false } : {}),
+    ...(options?.bypassEffectiveUpstreamNegativeCache
+      ? { bypassEffectiveUpstreamNegativeCache: true }
+      : {}),
+    ...(options?.reuseLineStats ? { reuseLineStats: true } : {}),
+    ...(options?.branchLineTotalMergeBase
+      ? { branchLineTotalMergeBase: options.branchLineTotalMergeBase }
+      : {})
+  }
   if (target.kind === 'local' || !context.worktreeId) {
     return callLocalGitStatus(
       {
         worktreePath: resolveLocalWorktreePath(context),
         connectionId: context.connectionId,
-        ...admissionTierArgs,
-        ...includeIgnoredArgs,
-        ...includeLineStatsArgs,
-        ...upstreamCacheBypassArgs,
-        ...lineStatsReuseArgs,
-        ...branchLineTotalArgs,
+        ...params,
         ...(options?.wakeWslDistro && !context.connectionId ? { wakeWslDistro: true } : {})
       },
       options?.signal
@@ -61,12 +58,7 @@ export async function getRuntimeGitStatus(
     'git.status',
     {
       worktree: toRuntimeWorktreeSelector(context.worktreeId),
-      ...admissionTierArgs,
-      ...includeIgnoredArgs,
-      ...includeLineStatsArgs,
-      ...upstreamCacheBypassArgs,
-      ...lineStatsReuseArgs,
-      ...branchLineTotalArgs,
+      ...params,
       ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
     },
     {
@@ -135,20 +127,8 @@ export async function getRuntimeGitSubmoduleStatus(
   submodulePath: string,
   area: GitStagingArea = 'unstaged'
 ): Promise<GitStatusResult> {
-  const target = context.target
-  if (target.kind === 'local' || !context.worktreeId) {
-    return window.api.git.submoduleStatus({
-      worktreePath: resolveLocalWorktreePath(context),
-      submodulePath,
-      connectionId: context.connectionId,
-      area
-    })
-  }
-  return callRuntimeRpc<GitStatusResult>(
-    target,
-    'git.submoduleStatus',
-    { worktree: toRuntimeWorktreeSelector(context.worktreeId), submodulePath, area },
-    { timeoutMs: 15_000 }
+  return requestWorktreeGit(context, 'git.submoduleStatus', { submodulePath, area }, (args) =>
+    window.api.git.submoduleStatus(args)
   )
 }
 
@@ -203,19 +183,7 @@ export async function getRuntimeGitRefs(
   context: RuntimeGitContext,
   query?: string
 ): Promise<GitHistoryItemRef[]> {
-  if (context.target.kind === 'local' || !context.worktreeId) {
-    return window.api.git.refs({
-      worktreePath: resolveLocalWorktreePath(context),
-      connectionId: context.connectionId,
-      query
-    })
-  }
-  return callRuntimeRpc(
-    context.target,
-    'git.refs',
-    { worktree: toRuntimeWorktreeSelector(context.worktreeId), query },
-    { timeoutMs: 15_000 }
-  )
+  return requestWorktreeGit(context, 'git.refs', { query }, (args) => window.api.git.refs(args))
 }
 
 export async function getRuntimeGitHistory(
@@ -252,17 +220,11 @@ export async function getRuntimeGitConflictOperation(
   context: RuntimeGitContext,
   options?: { background?: boolean }
 ): Promise<GitConflictOperation> {
-  const target = context.target
-  if (target.kind === 'local' || !context.worktreeId) {
-    return window.api.git.conflictOperation({
-      worktreePath: resolveLocalWorktreePath(context),
-      connectionId: context.connectionId
-    })
-  }
-  return callRuntimeRpc<GitConflictOperation>(
-    target,
+  return requestWorktreeGit(
+    context,
     'git.conflictOperation',
-    { worktree: toRuntimeWorktreeSelector(context.worktreeId) },
+    {},
+    (args) => window.api.git.conflictOperation(args),
     { timeoutMs: 15_000, background: options?.background }
   )
 }
@@ -270,17 +232,7 @@ export async function getRuntimeGitConflictOperation(
 export async function getRuntimeGitMutationInFlight(
   context: RuntimeGitContext
 ): Promise<GitMutationInFlight> {
-  const target = context.target
-  if (target.kind === 'local' || !context.worktreeId) {
-    return window.api.git.mutationInFlight({
-      worktreePath: resolveLocalWorktreePath(context),
-      connectionId: context.connectionId
-    })
-  }
-  return callRuntimeRpc<GitMutationInFlight>(
-    target,
-    'git.mutationInFlight',
-    { worktree: toRuntimeWorktreeSelector(context.worktreeId) },
-    { timeoutMs: 15_000 }
+  return requestWorktreeGit(context, 'git.mutationInFlight', {}, (args) =>
+    window.api.git.mutationInFlight(args)
   )
 }

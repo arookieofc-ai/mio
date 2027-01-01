@@ -56,14 +56,11 @@ export function insertRunRow(
   }
 }
 
-export type RunCreateMethods = {
-  createRun: typeof createRun
-  insertRunRow: typeof insertRunRow
-}
-
-export function attachRunCreate(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
+export function runCreateMethods() {
+  return {
     createRun,
     insertRunRow
-  })
+  }
 }
+
+export type RunCreateMethods = ReturnType<typeof runCreateMethods>

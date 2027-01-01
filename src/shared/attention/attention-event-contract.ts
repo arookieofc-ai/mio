@@ -43,19 +43,3 @@ export function attentionEventId(
 export function createAttentionEvent(draft: AttentionEventDraft): AttentionEvent {
   return { ...draft, eventId: attentionEventId(draft) }
 }
-
-/** Keep one current event per workstream identity while allowing source revisions to advance. */
-export function mergeAttentionEvents(events: readonly AttentionEvent[]): AttentionEvent[] {
-  const byDedupeKey = new Map<string, AttentionEvent>()
-  for (const event of events) {
-    const existing = byDedupeKey.get(event.dedupeKey)
-    if (
-      existing === undefined ||
-      event.updatedAt > existing.updatedAt ||
-      (event.updatedAt === existing.updatedAt && event.sourceRevision > existing.sourceRevision)
-    ) {
-      byDedupeKey.set(event.dedupeKey, event)
-    }
-  }
-  return [...byDedupeKey.values()]
-}

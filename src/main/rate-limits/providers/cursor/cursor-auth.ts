@@ -1,4 +1,4 @@
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { access, readFile } from 'node:fs/promises'
 import { z } from 'zod'
 import { readKeychainPassword } from '../../../macos-keychain/generic-password'
@@ -45,11 +45,9 @@ function nonEmpty(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
 }
 
-const cliConfigSchema = lazyZodSchema(() =>
-  z.object({
-    authInfo: z.object({ email: z.unknown(), displayName: z.unknown() }).partial().optional()
-  })
-)
+const cliConfigSchema = lazyZodObject(() => ({
+  authInfo: z.object({ email: z.unknown(), displayName: z.unknown() }).partial().optional()
+}))
 
 const cliAuthFileSchema = lazyZodSchema(() => z.object({ accessToken: z.unknown() }).partial())
 

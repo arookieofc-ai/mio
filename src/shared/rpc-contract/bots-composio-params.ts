@@ -1,6 +1,6 @@
 // `bots.composio.*`: a bot's Composio apps, read and connected by Mio with the owner's key.
 import * as z from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import { ComposioSetupAppSchema } from '../composio/composio-setup-card'
 
 const Text = (max: number) => z.string().trim().min(1).max(max)
@@ -10,23 +10,19 @@ const AppSlug = lazyZodSchema(() =>
   z.string().regex(/^[a-z0-9][a-z0-9_-]{0,99}$/, 'Name an app by its Composio slug')
 )
 
-export const ComposioBot = lazyZodSchema(() => z.object({ botId: BotId }))
+export const ComposioBot = lazyZodObject(() => ({ botId: BotId }))
 /** The key from the owner's dialog; a setup card's dialog names its bot and app, so the chat moves on. */
-export const ComposioSetKey = lazyZodSchema(() =>
-  z.object({
-    key: Text(512),
-    botId: BotId.optional(),
-    app: ComposioSetupAppSchema.optional()
-  })
-)
-export const ComposioApps = lazyZodSchema(() =>
-  z.object({
-    botId: BotId,
-    search: z.string().trim().max(100).optional(),
-    cursor: z.string().max(200).optional()
-  })
-)
-export const ComposioApp = lazyZodSchema(() => z.object({ botId: BotId, app: AppSlug }))
+export const ComposioSetKey = lazyZodObject(() => ({
+  key: Text(512),
+  botId: BotId.optional(),
+  app: ComposioSetupAppSchema.optional()
+}))
+export const ComposioApps = lazyZodObject(() => ({
+  botId: BotId,
+  search: z.string().trim().max(100).optional(),
+  cursor: z.string().max(200).optional()
+}))
+export const ComposioApp = lazyZodObject(() => ({ botId: BotId, app: AppSlug }))
 /** `card`: a chat setup card's Connect, whose end the chat shows and, unless the card was an
  *  expiry's, the bot hears. */
 export const ComposioConnect = lazyZodSchema(() =>
@@ -34,29 +30,23 @@ export const ComposioConnect = lazyZodSchema(() =>
     card: z.object({ name: Text(100), reason: z.literal('expired').optional() }).optional()
   })
 )
-export const ComposioDisconnect = lazyZodSchema(() =>
-  z.object({ botId: BotId, accountId: Text(200) })
-)
+export const ComposioDisconnect = lazyZodObject(() => ({ botId: BotId, accountId: Text(200) }))
 
 /** Where the owner started a setup from, for the chat's first line. */
 export const COMPOSIO_SETUP_STARTED_FROM = ['add-connector', 'tools'] as const
-export const ComposioStartSetup = lazyZodSchema(() =>
-  z.object({
-    botId: BotId,
-    from: z.enum(COMPOSIO_SETUP_STARTED_FROM),
-    app: ComposioSetupAppSchema.optional()
-  })
-)
+export const ComposioStartSetup = lazyZodObject(() => ({
+  botId: BotId,
+  from: z.enum(COMPOSIO_SETUP_STARTED_FROM),
+  app: ComposioSetupAppSchema.optional()
+}))
 /** A bot asks for its next setup card from its chat. */
-export const ComposioSetupCard = lazyZodSchema(() =>
-  z.object({
-    callerSessionId: Text(200).optional(),
-    botId: BotId.optional(),
-    app: AppSlug.optional(),
-    name: Text(100).optional()
-  })
-)
-export const ComposioKeyDeclined = lazyZodSchema(() => z.object({ botId: BotId }))
+export const ComposioSetupCard = lazyZodObject(() => ({
+  callerSessionId: Text(200).optional(),
+  botId: BotId.optional(),
+  app: AppSlug.optional(),
+  name: Text(100).optional()
+}))
+export const ComposioKeyDeclined = lazyZodObject(() => ({ botId: BotId }))
 
 const HookId = Text(200)
 const TriggerSlug = lazyZodSchema(() =>
@@ -68,19 +58,19 @@ export const ComposioRemoveKey = lazyZodSchema(() =>
   z.object({ alsoEvents: z.boolean().optional() }).nullish()
 )
 
-export const ComposioEventsCard = lazyZodSchema(() =>
-  z.object({
-    callerSessionId: Text(200).optional(),
-    botId: BotId.optional(),
-    hookId: HookId,
-    trigger: TriggerSlug,
-    /** The trigger's settings, as JSON. */
-    config: z.string().max(2000).optional()
-  })
-)
-export const ComposioEventsStatus = lazyZodSchema(() =>
-  z.object({ botId: BotId, hookId: HookId, trigger: TriggerSlug })
-)
+export const ComposioEventsCard = lazyZodObject(() => ({
+  callerSessionId: Text(200).optional(),
+  botId: BotId.optional(),
+  hookId: HookId,
+  trigger: TriggerSlug,
+  /** The trigger's settings, as JSON. */
+  config: z.string().max(2000).optional()
+}))
+export const ComposioEventsStatus = lazyZodObject(() => ({
+  botId: BotId,
+  hookId: HookId,
+  trigger: TriggerSlug
+}))
 export const ComposioEventsSetUp = lazyZodSchema(() =>
   ComposioEventsStatus.extend({
     config: z.string().max(2000).optional(),
@@ -89,4 +79,4 @@ export const ComposioEventsSetUp = lazyZodSchema(() =>
     byHand: HookId.optional()
   })
 )
-export const ComposioEventsByHand = lazyZodSchema(() => z.object({ botId: BotId, hookId: HookId }))
+export const ComposioEventsByHand = lazyZodObject(() => ({ botId: BotId, hookId: HookId }))

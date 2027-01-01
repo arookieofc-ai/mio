@@ -1,47 +1,36 @@
-import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 
 export const ORCHESTRATION_RUN_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['orchestration', 'run-create'],
-    summary: 'Create and bind a lightweight orchestration Run',
-    usage:
-      'mio orchestration run-create --objective <text> [--from <handle>] [--retry-request <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'objective', 'from', 'retry-request'],
-    identityFlagRoles: { from: 'caller' },
-    notes: [
-      'A Run is a namespace and home inbox. It never schedules or places workers. worker-start --spec creates one when none is bound; use run-create for Task graphs or a new goal.',
-      '--retry-request is only for exact recovery after an unknown mutation result.'
-    ]
-  },
-  {
-    path: ['orchestration', 'run-use'],
-    summary: 'Resume coordinating a Run',
-    usage:
-      'mio orchestration run-use --id <run_id> [--from <handle>] [--takeover-legacy] [--retry-request <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id', 'from', 'takeover-legacy', 'retry-request'],
-    identityFlagRoles: { from: 'caller' },
-    notes: [
-      'A worker cannot bind its own or ancestor Run or use --takeover-legacy. --takeover-legacy must run in the live coordinator agent terminal it binds; it preserves existing worker assignments.'
-    ]
-  },
-  {
-    path: ['orchestration', 'run-current'],
+  commandSpec(
+    'orchestration run-create --objective <text> [--from <handle>] [--retry-request <id>]',
+    {
+      summary: 'Create and bind a lightweight orchestration Run',
+      identityFlagRoles: { from: 'caller' },
+      notes: [
+        'A Run is a namespace and home inbox. It never schedules or places workers. worker-start --spec creates one when none is bound; use run-create for Task graphs or a new goal.',
+        '--retry-request is only for exact recovery after an unknown mutation result.'
+      ]
+    }
+  ),
+  commandSpec(
+    'orchestration run-use --id <run_id> [--from <handle>] [--takeover-legacy] [--retry-request <id>]',
+    {
+      summary: 'Resume coordinating a Run',
+      identityFlagRoles: { from: 'caller' },
+      notes: [
+        'A worker cannot bind its own or ancestor Run or use --takeover-legacy. --takeover-legacy must run in the live coordinator agent terminal it binds; it preserves existing worker assignments.'
+      ]
+    }
+  ),
+  commandSpec('orchestration run-current [--from <handle>]', {
     summary: 'Show the Run bound to this coordinator',
-    usage: 'mio orchestration run-current [--from <handle>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'from'],
     identityFlagRoles: { from: 'caller' }
-  },
-  {
-    path: ['orchestration', 'run-list'],
-    summary: 'List lightweight orchestration Runs',
-    usage: 'mio orchestration run-list [--limit <n>] [--cursor <cursor>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'limit', 'cursor']
-  },
-  {
-    path: ['orchestration', 'run-show'],
-    summary: 'Show one lightweight orchestration Run',
-    usage: 'mio orchestration run-show --id <run_id> [--removed] [--cursor <cursor>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id', 'removed', 'cursor']
-  }
+  }),
+  commandSpec('orchestration run-list [--limit <n>] [--cursor <cursor>]', {
+    summary: 'List lightweight orchestration Runs'
+  }),
+  commandSpec('orchestration run-show --id <run_id> [--removed] [--cursor <cursor>]', {
+    summary: 'Show one lightweight orchestration Run'
+  })
 ]

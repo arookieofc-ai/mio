@@ -1,12 +1,9 @@
 import type { CommandSpec } from '../discovery/command-spec'
-import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { commandSpec } from './command-options'
 
 export const PORTS_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['ports'],
+  commandSpec('ports [--worktree <selector>] [--all]', {
     summary: 'List the listening ports Mio detected for a workspace',
-    usage: 'mio ports [--worktree <selector>] [--all] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree', 'all'],
     notes: [
       'Defaults to the Mio workspace that contains the current directory.',
       'Scans the host the workspace runs on and lists the ports Mio tied to it, by process working directory (match=cwd) or command line (match=command).',
@@ -19,5 +16,5 @@ export const PORTS_COMMAND_SPECS: CommandSpec[] = [
       'mio ports --all',
       "mio ports --json | jq -r '.result.ports[0].advertisedUrl'"
     ]
-  }
+  })
 ]

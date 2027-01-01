@@ -1,5 +1,5 @@
 import { Trans } from 'react-i18next'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { Label } from '../../ui/label'
 import { Switch } from '../../ui/switch'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
@@ -39,10 +39,8 @@ export function KeepLocalMainUpToDateSetting({
   hostScope,
   settings,
   updateSettings
-}: {
+}: SettingsBinding<void | Promise<void>> & {
   hostScope: SettingsHostScope
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
   const title = getKeepLocalMainUpToDateTitle(t)

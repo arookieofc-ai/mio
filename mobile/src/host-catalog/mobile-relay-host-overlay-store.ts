@@ -62,15 +62,6 @@ export async function waitForMobileRelayOverlayMutations(): Promise<void> {
   await overlayMutation
 }
 
-export async function loadMobileRelayHostOverlays(): Promise<MobileRelayHostOverlay[]> {
-  await overlayMutation
-  return (
-    parseMobileRelayHostOverlays(
-      await AsyncStorage.getItem(MOBILE_RELAY_HOST_OVERLAY_STORAGE_KEY)
-    ) ?? []
-  )
-}
-
 export function partitionMobileRelayHostRoutingState(
   overlays: readonly MobileRelayHostOverlay[],
   existingHostIds: ReadonlySet<string>

@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import { TerminalHandle } from '../../../../../shared/rpc-contract/terminal/terminal-unary-params'
 import {
   TerminalSetAutoRestoreFit,
@@ -12,11 +12,10 @@ import { TerminalAckOutput } from '../../../../../shared/rpc-contract/terminal/t
 import { acknowledgeTerminalStreamOutput } from './terminal-stream-tokens'
 
 export const TERMINAL_VIEWPORT_METHODS_BEFORE_STREAMS = [
-  defineMethod({
-    name: 'terminal.setDisplayMode',
-    permission: 'workspace',
-    params: TerminalSetDisplayMode,
-    handler: async (params, { runtime }) => {
+  workspaceMethod(
+    'terminal.setDisplayMode',
+    TerminalSetDisplayMode,
+    async (params, { runtime }) => {
       // Reject stale handles before changing the wrong PTY's display mode or viewport (#7718).
       const leaf = runtime.resolveLiveLeafForHandle(params.terminal)
       if (!leaf?.ptyId) {
@@ -33,36 +32,25 @@ export const TERMINAL_VIEWPORT_METHODS_BEFORE_STREAMS = [
       await runtime.applyMobileDisplayMode(leaf.ptyId)
       return { mode: params.mode, seq: runtime.getLayout(leaf.ptyId)?.seq }
     }
-  }),
-  defineMethod({
-    name: 'terminal.restoreFit',
-    permission: 'workspace',
-    params: TerminalHandle,
-    handler: async (params, { runtime }) => {
-      // Reject stale handles before reclaiming the wrong PTY to desktop size (#7718).
-      const leaf = runtime.resolveLiveLeafForHandle(params.terminal)
-      if (!leaf?.ptyId) {
-        throw new Error('no_connected_pty')
-      }
-      return { restored: await runtime.reclaimTerminalForDesktop(leaf.ptyId) }
+  ),
+  workspaceMethod('terminal.restoreFit', TerminalHandle, async (params, { runtime }) => {
+    // Reject stale handles before reclaiming the wrong PTY to desktop size (#7718).
+    const leaf = runtime.resolveLiveLeafForHandle(params.terminal)
+    if (!leaf?.ptyId) {
+      throw new Error('no_connected_pty')
     }
+    return { restored: await runtime.reclaimTerminalForDesktop(leaf.ptyId) }
   }),
-  defineMethod({
-    name: 'terminal.getDisplayMode',
-    permission: 'workspace',
-    params: TerminalHandle,
-    handler: async (params, { runtime }) => {
-      const leaf = runtime.resolveLeafForHandle(params.terminal)
-      const mode = leaf?.ptyId ? runtime.getMobileDisplayMode(leaf.ptyId) : 'auto'
-      const isPhoneFitted = leaf?.ptyId ? runtime.isMobileSubscriberActive(leaf.ptyId) : false
-      return { mode, isPhoneFitted }
-    }
+  workspaceMethod('terminal.getDisplayMode', TerminalHandle, async (params, { runtime }) => {
+    const leaf = runtime.resolveLeafForHandle(params.terminal)
+    const mode = leaf?.ptyId ? runtime.getMobileDisplayMode(leaf.ptyId) : 'auto'
+    const isPhoneFitted = leaf?.ptyId ? runtime.isMobileSubscriberActive(leaf.ptyId) : false
+    return { mode, isPhoneFitted }
   }),
-  defineMethod({
-    name: 'terminal.updateViewport',
-    permission: 'workspace',
-    params: TerminalUpdateViewport,
-    handler: async (params, { runtime }) => {
+  workspaceMethod(
+    'terminal.updateViewport',
+    TerminalUpdateViewport,
+    async (params, { runtime }) => {
       // Reject stale handles before writing the wrong PTY's viewport (#7718).
       const leaf = runtime.resolveLiveLeafForHandle(params.terminal)
       if (!leaf?.ptyId) {
@@ -81,15 +69,14 @@ export const TERMINAL_VIEWPORT_METHODS_BEFORE_STREAMS = [
       )
       return { ...viewportUpdate, seq: runtime.getLayout(leaf.ptyId)?.seq }
     }
-  })
+  )
 ]
 
 export const TERMINAL_VIEWPORT_METHODS_AFTER_STREAMS = [
-  defineMethod({
-    name: 'terminal.unsubscribe',
-    permission: 'workspace',
-    params: TerminalUnsubscribe,
-    handler: async (params, { runtime, connectionId, subscriptionRegistrationVersion }) => {
+  workspaceMethod(
+    'terminal.unsubscribe',
+    TerminalUnsubscribe,
+    async (params, { runtime, connectionId, subscriptionRegistrationVersion }) => {
       if (params.requestId !== undefined) {
         // Unknown requests cannot fall back to a slot that may hold a newer stream.
         runtime.releaseSubscriptionByRequest(connectionId, params.requestId)
@@ -113,30 +100,23 @@ export const TERMINAL_VIEWPORT_METHODS_AFTER_STREAMS = [
       }
       return { unsubscribed }
     }
-  }),
-  defineMethod({
-    name: 'terminal.getAutoRestoreFit',
-    permission: 'workspace',
-    params: TerminalGetAutoRestoreFitParams,
-    handler: async (_params, { runtime }) => ({
+  ),
+  workspaceMethod(
+    'terminal.getAutoRestoreFit',
+    TerminalGetAutoRestoreFitParams,
+    async (_params, { runtime }) => ({
       ms: runtime.getMobileAutoRestoreFitMs()
     })
-  }),
-  defineMethod({
-    name: 'terminal.setAutoRestoreFit',
-    permission: 'workspace',
-    params: TerminalSetAutoRestoreFit,
-    handler: async (params, { runtime }) => ({
+  ),
+  workspaceMethod(
+    'terminal.setAutoRestoreFit',
+    TerminalSetAutoRestoreFit,
+    async (params, { runtime }) => ({
       ms: runtime.setMobileAutoRestoreFitMs(params.ms)
     })
-  }),
-  defineMethod({
-    name: 'terminal.ackOutput',
-    permission: 'workspace',
-    params: TerminalAckOutput,
-    // Late acks for an ended stream are normal; report them instead of failing the request.
-    handler: async (params, { pairedDeviceId }) => ({
-      credited: acknowledgeTerminalStreamOutput(params.streamToken, pairedDeviceId, params.units)
-    })
-  })
+  ),
+  // Late acks for an ended stream are normal; report them instead of failing the request.
+  workspaceMethod('terminal.ackOutput', TerminalAckOutput, async (params, { pairedDeviceId }) => ({
+    credited: acknowledgeTerminalStreamOutput(params.streamToken, pairedDeviceId, params.units)
+  }))
 ]

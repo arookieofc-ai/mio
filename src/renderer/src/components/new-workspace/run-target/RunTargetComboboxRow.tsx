@@ -5,23 +5,7 @@ import { ProjectOptionDetail } from '../project-selection/ProjectComboboxRow'
 import { TextTooltip } from '@/components/ui/tooltip'
 
 /** Match the project picker with details below each target name. */
-export function RunTargetRow({
-  icon,
-  label,
-  detail,
-  description,
-  armed,
-  current,
-  optionId,
-  dimmed = false,
-  disabled = false,
-  keyboardFocusable = false,
-  submenu = false,
-  stacked = true,
-  onArm,
-  onCommit,
-  trailing
-}: {
+export function RunTargetRow(props: {
   icon: React.ReactNode
   label: string
   detail: string
@@ -41,22 +25,33 @@ export function RunTargetRow({
   onCommit: () => void
   trailing?: React.ReactNode
 }): React.JSX.Element {
+  const {
+    detail,
+    armed,
+    current,
+    dimmed = false,
+    disabled = false,
+    keyboardFocusable = false,
+    submenu = false,
+    stacked = true,
+    onCommit
+  } = props
   return (
-    <TextTooltip text={description}>
+    <TextTooltip text={props.description}>
       <div
         role="option"
-        id={optionId}
+        id={props.optionId}
         aria-selected={armed}
         aria-disabled={disabled || undefined}
-        aria-description={description}
+        aria-description={props.description}
         tabIndex={keyboardFocusable ? -1 : undefined}
         // option supports aria-haspopup but not aria-expanded.
         aria-haspopup={submenu ? 'menu' : undefined}
         data-armed={armed || undefined}
         data-current={current ? 'true' : undefined}
         onMouseDown={(event) => event.preventDefault()}
-        onMouseMove={onArm}
-        onFocus={keyboardFocusable ? onArm : undefined}
+        onMouseMove={props.onArm}
+        onFocus={keyboardFocusable ? props.onArm : undefined}
         onKeyDown={
           keyboardFocusable
             ? (event) => {
@@ -84,11 +79,11 @@ export function RunTargetRow({
             dimmed && 'opacity-60'
           )}
         >
-          {icon}
+          {props.icon}
         </span>
         {stacked ? (
           <span className={cn('flex min-w-0 flex-1 flex-col', dimmed && 'opacity-60')}>
-            <span className={cn('truncate', current && 'font-medium')}>{label}</span>
+            <span className={cn('truncate', current && 'font-medium')}>{props.label}</span>
             {detail ? (
               <ProjectOptionDetail detail={detail} className="text-xs text-muted-foreground" />
             ) : null}
@@ -102,7 +97,7 @@ export function RunTargetRow({
                 dimmed && 'opacity-60'
               )}
             >
-              {label}
+              {props.label}
             </span>
             <ProjectOptionDetail
               detail={detail}
@@ -113,7 +108,7 @@ export function RunTargetRow({
             />
           </>
         )}
-        {trailing}
+        {props.trailing}
         {submenu ? (
           <span
             className={cn('flex shrink-0 items-center pl-1.5', stacked ? 'self-center' : 'h-8')}

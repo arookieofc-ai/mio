@@ -9,7 +9,7 @@ import {
 import { insertJournalDomainQueueRow, journalDomainQueueRow } from './journal-domain-queue-rows'
 import { isQueuedAgentJournalSubmission } from '../../../shared/agent-session/requests/agent-session-queued-submission'
 import { agentSessionSendBodyFingerprint } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import { appendJournalSqlEvent } from './journal-sql-event-tail'
+import { appendJournalActivity } from './journal-sql-event-tail'
 
 /** A failed start returns only the person's direct text; dispatch still owns its rejection. */
 export function applyJournalDomainLifecycleDispatches(
@@ -84,14 +84,9 @@ export function applyJournalDomainLifecycleDispatches(
         }
         insertJournalDomainQueueRow(db, target, card)
         const sequence = result.cursor.sequence + 1
-        appendJournalSqlEvent(
-          db,
-          target,
-          sequence,
-          savedAt,
-          { items: [], submissions: [], cards: [card.messageId] },
-          { fence: input.fence, observedAt: savedAt }
-        )
+        appendJournalActivity(db, target, sequence, savedAt, input.fence, {
+          cards: [card.messageId]
+        })
         result.cursor = { ...result.cursor, sequence }
         result.cards.push(card)
         result.inputChanged = true

@@ -3,16 +3,7 @@ import type { Editor } from '@tiptap/react'
 import { useRichMarkdownWidthToggle } from '../viewport/use-rich-markdown-width-toggle'
 
 /** Owns the review rail's lagged width state, so applying it re-renders only this shell. */
-export function RichMarkdownEditorShell({
-  editor,
-  editorFontZoomLevel,
-  rootRef,
-  onFocusLeave,
-  scrollContainerRef,
-  reviewRailExpanded,
-  annotationPopoverFrom,
-  children
-}: {
+export function RichMarkdownEditorShell(props: {
   editor: Editor | null
   editorFontZoomLevel: number
   rootRef: (node: HTMLDivElement | null) => void
@@ -22,26 +13,27 @@ export function RichMarkdownEditorShell({
   annotationPopoverFrom: number | undefined
   children: React.ReactNode
 }): React.JSX.Element {
+  const { rootRef, scrollContainerRef } = props
   // Why: a new draft holds its selection instead, beside the popover that keeps its opening top.
   const railExpanded = useRichMarkdownWidthToggle(
-    reviewRailExpanded,
-    editor,
+    props.reviewRailExpanded,
+    props.editor,
     scrollContainerRef,
-    annotationPopoverFrom
+    props.annotationPopoverFrom
   )
   const style: React.CSSProperties & { '--editor-font-zoom-level': number } = {
-    '--editor-font-zoom-level': editorFontZoomLevel
+    '--editor-font-zoom-level': props.editorFontZoomLevel
   }
   return (
     <div
       ref={rootRef}
-      onBlur={onFocusLeave}
+      onBlur={props.onFocusLeave}
       className={`rich-markdown-editor-shell ${
         railExpanded ? 'has-rich-markdown-review-notes' : ''
       }`.trim()}
       style={style}
     >
-      {children}
+      {props.children}
     </div>
   )
 }

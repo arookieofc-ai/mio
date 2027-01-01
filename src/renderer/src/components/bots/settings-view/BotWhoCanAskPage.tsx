@@ -1,7 +1,6 @@
 // Who can ask the bot, every connector at once: each Slack workspace, Linear workspace and GitHub org's own whole list.
-import type { Bot, BotLinear } from '../../../../../shared/bot-types'
+import type { Bot } from '../../../../../shared/bot-types'
 import { botLarkApps, botMembersFrom, botTelegramBots } from '../../../../../shared/bot-types'
-import type { ConnectorGitHubInstallation } from '../../../../../shared/connector-bot-github-contract'
 import { BotNoConnectors } from '../../settings/bots/BotConnectorsSection'
 import { type BotConnectorEntry, useBotConnectorEntries } from '../bot-connector-entries'
 import { botConnectorTitleText } from '../bot-connector-titles'
@@ -46,93 +45,38 @@ function ConnectorPeople({
   )
 }
 
-function SlackPeople({
-  bot,
-  entry
-}: {
-  bot: Bot
-  entry: PeopleEntry & { kind: 'slack' }
-}): React.JSX.Element {
-  return (
-    <ConnectorPeople
-      bot={bot}
-      kind="slack"
-      title={botConnectorTitleText(entry.title)}
-      people={useSlackWhoCanAsk(bot, entry.teamId)}
-    />
-  )
+function connectorPeopleProps(bot: Bot, entry: PeopleEntry) {
+  return { bot, kind: entry.kind, title: botConnectorTitleText(entry.title) }
 }
 
-function LinearPeople({
-  bot,
-  entry,
-  linear
-}: {
+type PeopleProps<Kind extends PeopleEntry['kind']> = {
   bot: Bot
-  entry: PeopleEntry
-  linear: BotLinear
-}): React.JSX.Element {
-  return (
-    <ConnectorPeople
-      bot={bot}
-      kind="linear"
-      title={botConnectorTitleText(entry.title)}
-      people={useLinearCard(bot, linear).people}
-    />
-  )
+  entry: Extract<PeopleEntry, { kind: Kind }>
 }
 
-function GitHubPeople({
-  bot,
-  entry,
-  installation
-}: {
-  bot: Bot
-  entry: PeopleEntry
-  installation: ConnectorGitHubInstallation | undefined
-}): React.JSX.Element {
-  return (
-    <ConnectorPeople
-      bot={bot}
-      kind="github"
-      title={botConnectorTitleText(entry.title)}
-      people={useGitHubCard(bot, installation).people}
-    />
-  )
+function SlackPeople({ bot, entry }: PeopleProps<'slack'>): React.JSX.Element {
+  const props = connectorPeopleProps(bot, entry)
+  return <ConnectorPeople {...props} people={useSlackWhoCanAsk(bot, entry.teamId)} />
 }
 
-function LarkPeople({
-  bot,
-  entry
-}: {
-  bot: Bot
-  entry: PeopleEntry & { kind: 'lark' }
-}): React.JSX.Element {
-  return (
-    <ConnectorPeople
-      bot={bot}
-      kind="lark"
-      title={botConnectorTitleText(entry.title)}
-      people={useLarkWhoCanAsk(bot, entry.app)}
-    />
-  )
+function LinearPeople({ bot, entry }: PeopleProps<'linear'>): React.JSX.Element {
+  const props = connectorPeopleProps(bot, entry)
+  return <ConnectorPeople {...props} people={useLinearCard(bot, entry.linear).people} />
 }
 
-function TelegramPeople({
-  bot,
-  entry
-}: {
-  bot: Bot
-  entry: PeopleEntry & { kind: 'telegram' }
-}): React.JSX.Element {
-  return (
-    <ConnectorPeople
-      bot={bot}
-      kind="telegram"
-      title={botConnectorTitleText(entry.title)}
-      people={useTelegramWhoCanAsk(bot, entry.telegramBot)}
-    />
-  )
+function GitHubPeople({ bot, entry }: PeopleProps<'github'>): React.JSX.Element {
+  const props = connectorPeopleProps(bot, entry)
+  return <ConnectorPeople {...props} people={useGitHubCard(bot, entry.installation).people} />
+}
+
+function LarkPeople({ bot, entry }: PeopleProps<'lark'>): React.JSX.Element {
+  const props = connectorPeopleProps(bot, entry)
+  return <ConnectorPeople {...props} people={useLarkWhoCanAsk(bot, entry.app)} />
+}
+
+function TelegramPeople({ bot, entry }: PeopleProps<'telegram'>): React.JSX.Element {
+  const props = connectorPeopleProps(bot, entry)
+  return <ConnectorPeople {...props} people={useTelegramWhoCanAsk(bot, entry.telegramBot)} />
 }
 
 /** Feishu/Lark people kept after their app was removed, so they can be removed too. */
@@ -183,20 +127,13 @@ export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
           case 'slack':
             return <SlackPeople key={entry.key} bot={bot} entry={entry} />
           case 'linear':
-            return <LinearPeople key={entry.key} bot={bot} entry={entry} linear={entry.linear} />
+            return <LinearPeople key={entry.key} bot={bot} entry={entry} />
           case 'lark':
             return <LarkPeople key={entry.key} bot={bot} entry={entry} />
           case 'telegram':
             return <TelegramPeople key={entry.key} bot={bot} entry={entry} />
           case 'github':
-            return (
-              <GitHubPeople
-                key={entry.key}
-                bot={bot}
-                entry={entry}
-                installation={entry.installation}
-              />
-            )
+            return <GitHubPeople key={entry.key} bot={bot} entry={entry} />
         }
       })}
       {larkOrphans ? <LarkOrphanedPeople key="lark-orphans" bot={bot} /> : null}

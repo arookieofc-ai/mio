@@ -37,14 +37,11 @@ export function acknowledgeFederationRelay(
   }
 }
 
-export type FederationRelayAckMethods = {
-  listPendingFederationRelay: typeof listPendingFederationRelay
-  acknowledgeFederationRelay: typeof acknowledgeFederationRelay
-}
-
-export function attachFederationRelayAck(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
+export function federationRelayAckMethods() {
+  return {
     listPendingFederationRelay,
     acknowledgeFederationRelay
-  })
+  }
 }
+
+export type FederationRelayAckMethods = ReturnType<typeof federationRelayAckMethods>

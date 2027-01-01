@@ -201,7 +201,7 @@ export function getWorkerDispatch(
   return row as WorkerDispatchRow | undefined
 }
 
-const workerDispatchOutcomeMethods = {
+export const workerDispatchOutcomeMethods = {
   retainWorkerLaunchObservation,
   markWorkerDispatchReady,
   failWorkerStart,
@@ -210,7 +210,3 @@ const workerDispatchOutcomeMethods = {
 }
 
 export type WorkerDispatchOutcomeMethods = typeof workerDispatchOutcomeMethods
-
-export function attachWorkerDispatchOutcome(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, workerDispatchOutcomeMethods)
-}

@@ -1,14 +1,10 @@
 import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
-import { foldSessionTranscriptFile } from '../../parsing/session-transcript-file-fold'
+import { sessionFileParser } from '../../parsing/session-transcript-file-fold'
 import { isKnownHarnessInjectedUserTurnText } from '../../../../shared/agent-session/journal/harness-injected-user-turns'
-import type {
-  FileWithMtime,
-  ResumableSessionParseState,
-  SessionParseHostOptions
-} from '../../session-scanner-types'
+import type { FileWithMtime, SessionParseHostOptions } from '../../session-scanner-types'
 import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
 import {
-  accumulatorSessionIdentity,
+  sessionStateFactory,
   createAccumulator,
   finalizeSession,
   sessionIdFromFileName,
@@ -149,33 +145,11 @@ export function finalizeCodebuddySessionParseState(
   return finalizeSession(snapshot.accumulator, platform, options)
 }
 
-function codebuddyResumeStateFromParseState(
-  state: CodebuddySessionParseState
-): ResumableSessionParseState {
-  return {
-    consumeLine: (line) => consumeCodebuddySessionLine(state, line),
-    identity: () => accumulatorSessionIdentity(state.accumulator),
-    clone: () => codebuddyResumeStateFromParseState(cloneCodebuddySessionParseState(state)),
-    touchFile: (file) => {
-      state.accumulator.modifiedAt = file.modifiedAt
-    },
-    finalize: (platform, options) => finalizeCodebuddySessionParseState(state, platform, options)
-  }
-}
+export const createCodebuddySessionResumeState = sessionStateFactory({
+  create: createCodebuddySessionParseState,
+  consume: consumeCodebuddySessionLine,
+  clone: cloneCodebuddySessionParseState,
+  finalize: finalizeCodebuddySessionParseState
+})
 
-export function createCodebuddySessionResumeState(
-  file: FileWithMtime,
-  messages?: TranscriptMessageSink
-): ResumableSessionParseState {
-  return codebuddyResumeStateFromParseState(createCodebuddySessionParseState(file, messages))
-}
-
-export async function parseCodebuddySessionFile(
-  file: FileWithMtime,
-  platform: NodeJS.Platform = process.platform,
-  messages?: TranscriptMessageSink
-): Promise<AiVaultSession | null> {
-  return foldSessionTranscriptFile(file.path, platform, () =>
-    createCodebuddySessionResumeState(file, messages)
-  )
-}
+export const parseCodebuddySessionFile = sessionFileParser(createCodebuddySessionResumeState)

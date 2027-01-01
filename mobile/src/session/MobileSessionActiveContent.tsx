@@ -48,40 +48,21 @@ export function MobileSessionActiveContent(props: {
     hostId,
     worktreeId,
     client,
-    diffComments,
-    diffCommentBusy,
-    createError,
-    dictationMode,
-    dictationEnabled,
-    toastMessage,
-    browserScreencastSupported,
     showToast,
     nativeChatSendError,
     dictation,
-    chatDictationPreview,
-    handleDictationToggle,
-    handleDictationPressIn,
-    handleDictationPressOut,
     readMarkdownTab,
-    addDiffCommentForFile,
-    deleteDiffCommentForFile,
-    copyDiffCommentsToClipboard,
-    sendDiffCommentsToAgent,
-    sendingDiffCommentIds,
     updateMarkdownLocalContent,
     copyMarkdownText,
     discardMarkdownLocalContent,
     saveMarkdownTab,
     notifyTerminalFrame,
-    handleNativeChatFileTap,
     activeMarkdownTab,
     activeFileTab,
     activeBrowserTab,
     activePendingTerminalTab,
-    isPendingTerminalRecoveryParked,
     retryPendingTerminalRecovery,
-    showLoadingState,
-    showEmptyState
+    showLoadingState
   } = controller
   const { keyboardLift, activeTerminalKeyboardLift, toastAnimatedStyle } =
     useMobileSessionContentKeyboardLift(controller)
@@ -108,16 +89,16 @@ export function MobileSessionActiveContent(props: {
   // Review notes are for working-tree diffs only.
   const fileTabTakesNotes =
     activeFileTab?.diffSource === 'staged' || activeFileTab?.diffSource === 'unstaged'
-  const toast = renderAnimatedToast(toastMessage, toastAnimatedStyle)
+  const toast = renderAnimatedToast(controller.toastMessage, toastAnimatedStyle)
   const content =
-    showLoadingState || showEmptyState || showOfflineState ? (
+    showLoadingState || controller.showEmptyState || showOfflineState ? (
       <MobileSessionContentState
         connState={presentedConnState}
         hostName={hostTitle}
         lastTabs={controller.visibleTabs.length > 0 ? { hostId, worktreeId } : null}
         loading={showLoadingState}
         creating={controller.createTabBusy}
-        createError={createError}
+        createError={controller.createError}
         onReconnect={forceReconnectHost ? () => void forceReconnectHost(hostId) : null}
         onRetryTabs={() => void retryPendingTerminalRecovery()}
         onNewTab={controller.handleOpenNewTab}
@@ -164,13 +145,13 @@ export function MobileSessionActiveContent(props: {
           diffCommentActions={
             fileTabTakesNotes
               ? {
-                  comments: diffComments,
-                  sendingCommentIds: sendingDiffCommentIds,
-                  busy: diffCommentBusy,
-                  onAdd: addDiffCommentForFile,
-                  onDelete: deleteDiffCommentForFile,
-                  onCopyAll: copyDiffCommentsToClipboard,
-                  onSendAll: sendDiffCommentsToAgent
+                  comments: controller.diffComments,
+                  sendingCommentIds: controller.sendingDiffCommentIds,
+                  busy: controller.diffCommentBusy,
+                  onAdd: controller.addDiffCommentForFile,
+                  onDelete: controller.deleteDiffCommentForFile,
+                  onCopyAll: controller.copyDiffCommentsToClipboard,
+                  onSendAll: controller.sendDiffCommentsToAgent
                 }
               : undefined
           }
@@ -185,7 +166,7 @@ export function MobileSessionActiveContent(props: {
           client={client}
           worktreeId={worktreeId}
           tab={activeBrowserTab}
-          screencastSupported={browserScreencastSupported}
+          screencastSupported={controller.browserScreencastSupported}
           hostSupport={controller.browserHostSupport}
           keyboardLift={keyboardLift}
           bottomInset={controller.insets.bottom}
@@ -194,7 +175,7 @@ export function MobileSessionActiveContent(props: {
         {toast}
       </View>
     ) : activePendingTerminalTab ? (
-      isPendingTerminalRecoveryParked ? (
+      controller.isPendingTerminalRecoveryParked ? (
         <MobileStateView
           icon={CircleAlert}
           title={t(
@@ -224,7 +205,7 @@ export function MobileSessionActiveContent(props: {
           activeTerminalKeyboardLift={activeTerminalKeyboardLift}
           onOpenUrl={terminalLinks.handleTerminalOpenUrl}
         />
-        <MobileNativeChatDictationPreviewContext.Provider value={chatDictationPreview}>
+        <MobileNativeChatDictationPreviewContext.Provider value={controller.chatDictationPreview}>
           <MobileAgentMessageProvider
             key={JSON.stringify([hostId, executionHost, worktreeId])}
             tabs={controller.sessionTabs}
@@ -243,16 +224,18 @@ export function MobileSessionActiveContent(props: {
                     worktreePath={controller.worktreePath}
                     connState={controller.connState}
                     activeSessionTabId={controller.activeSessionTab?.id}
-                    onOpenFile={handleNativeChatFileTap}
+                    onOpenFile={controller.handleNativeChatFileTap}
                     images={controller.nativeChatImages}
                     structuredComposer={controller.nativeChatStructuredComposer}
-                    onMicPress={dictationEnabled ? handleDictationToggle : undefined}
+                    onMicPress={
+                      controller.dictationEnabled ? controller.handleDictationToggle : undefined
+                    }
                     micActive={dictation.isStarting || dictation.isRecording}
                     micStarting={dictation.isStarting}
                     micProcessing={dictation.isProcessing}
-                    dictationMode={dictationMode}
-                    onMicPressIn={handleDictationPressIn}
-                    onMicPressOut={handleDictationPressOut}
+                    dictationMode={controller.dictationMode}
+                    onMicPressIn={controller.handleDictationPressIn}
+                    onMicPressOut={controller.handleDictationPressOut}
                     inputLockReason={controller.nativeChatOverlayInputLockReason}
                     sendErrorMessage={nativeChatSendError.message}
                     onClearSendError={nativeChatSendError.clear}

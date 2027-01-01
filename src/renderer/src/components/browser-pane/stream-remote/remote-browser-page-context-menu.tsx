@@ -8,13 +8,10 @@ import {
   type BrowserPageContextMenuActions
 } from '../assemble-chrome/context-menu/browser-page-context-menu-items'
 import { isRemoteBrowserPageMissingError } from './remote-browser-stream-errors'
-import type { RemoteBrowserStreamLifecycle } from './remote-browser-stream-lifecycle'
-import type { RemoteBrowserOperationToken } from './remote-browser-stream-tokens'
+import type { RemoteBrowserPageOperations } from './remote-browser-page-operations'
 import {
   buildRemoteContextMenuExpression,
-  readRemoteContextMenuResult,
-  type RemoteBrowserPaneNotice,
-  type RemoteBrowserRuntimeTarget
+  readRemoteContextMenuResult
 } from './remote-browser-page-input-model'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 
@@ -32,23 +29,16 @@ export function useRemoteBrowserPageContextMenu({
   closeMissingRemotePage,
   mountedRef,
   setPaneNotice
-}: {
+}: RemoteBrowserPageOperations & {
   busy: boolean
   browserTabUrl: string
   imageRef: React.RefObject<HTMLImageElement | null>
-  runtimeTarget: () => RemoteBrowserRuntimeTarget | null
-  lifecycle: RemoteBrowserStreamLifecycle
-  runtimeWorktree: string
   getRemoteImagePoint: (event: {
     clientX: number
     clientY: number
   }) => { x: number; y: number } | null
   enqueueRemoteInput: (operation: () => Promise<void>) => Promise<void>
-  createRemoteOperationToken: (remotePageId?: string | null) => RemoteBrowserOperationToken | null
-  isCurrentRemoteOperationToken: (token: RemoteBrowserOperationToken) => boolean
-  closeMissingRemotePage: (remotePageId?: string | null) => void
   mountedRef: React.RefObject<boolean>
-  setPaneNotice: (notice: RemoteBrowserPaneNotice | null) => void
 }): {
   contextMenu: BrowserPageContextMenuState | null
   setContextMenu: React.Dispatch<React.SetStateAction<BrowserPageContextMenuState | null>>

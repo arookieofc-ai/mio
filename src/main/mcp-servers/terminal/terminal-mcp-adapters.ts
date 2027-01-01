@@ -1,6 +1,8 @@
 // How each terminal agent's CLI takes servers for one run without Mio editing its own config: a
 // config file passed by path, `-c` overrides, an inline config variable, or a Pi extension.
 // Nothing here puts a saved value or the relay token on the command line.
+import { isRecord } from '../../../shared/validation/is-record'
+import type { BotToolServer } from '../../../shared/bot-tools'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import {
   findAgentExecutableIndex,
@@ -35,78 +37,52 @@ export type {
   TerminalMcpLaunch
 } from './terminal-mcp-delivery'
 
-const copilot: TerminalMcpAdapter = {
-  agent: 'copilot',
-  executables: ['copilot'],
-  wsl: true,
-  async deliver(launch, executable) {
-    const refused = await cliRefusal(
-      launch,
-      executable,
-      { help: '--additional-mcp-config' },
-      'Update GitHub Copilot to use Mio’s servers in its terminal'
-    )
-    if (refused) {
-      return refused
-    }
-    const platform = platformOf(launch)
-    const mcpServers = Object.fromEntries(
-      launch.servers.map((given) => {
-        const server = shimmed(withLiteralToken(given, launch.token), platform)
-        return [
-          server.name,
-          'url' in server
-            ? { type: 'http', url: server.url, headers: server.headers ?? {}, tools: ['*'] }
-            : {
-                type: 'local',
-                command: server.command,
-                args: server.args,
-                ...(server.env ? { env: server.env } : {}),
-                tools: ['*']
-              }
-        ]
-      })
-    )
-    const path = await launchFilePath(launch, 'copilot', { mcpServers })
-    const command =
-      path && withArgs(launch, this.executables, ['--additional-mcp-config', `@${path}`])
-    return command ? { delivered: true, command, tokenInEnv: false } : skip(NOT_PLAIN)
+type FileConfigAgent = 'copilot' | 'amp'
+
+function fileServerConfig(agent: FileConfigAgent, server: BotToolServer) {
+  if ('url' in server) {
+    return agent === 'copilot'
+      ? { type: 'http', url: server.url, headers: server.headers ?? {}, tools: ['*'] }
+      : { url: server.url, ...(server.headers ? { headers: server.headers } : {}) }
   }
+  const local = {
+    command: server.command,
+    args: server.args,
+    ...(server.env ? { env: server.env } : {})
+  }
+  return agent === 'copilot' ? { type: 'local', ...local, tools: ['*'] } : local
 }
 
-const amp: TerminalMcpAdapter = {
-  agent: 'amp',
-  executables: ['amp'],
-  wsl: true,
-  async deliver(launch, executable) {
-    const refused = await cliRefusal(
-      launch,
-      executable,
-      { help: '--mcp-config' },
-      'Update Amp to use Mio’s servers in its terminal'
-    )
-    if (refused) {
-      return refused
+function fileConfigAdapter(agent: FileConfigAgent): TerminalMcpAdapter {
+  const copilot = agent === 'copilot'
+  const flag = copilot ? '--additional-mcp-config' : '--mcp-config'
+  const name = copilot ? 'GitHub Copilot' : 'Amp'
+  return {
+    agent,
+    executables: [agent],
+    wsl: true,
+    async deliver(launch, executable) {
+      const refused = await cliRefusal(
+        launch,
+        executable,
+        { help: flag },
+        `Update ${name} to use Mio’s servers in its terminal`
+      )
+      if (refused) {
+        return refused
+      }
+      const platform = platformOf(launch)
+      const servers = Object.fromEntries(
+        launch.servers.map((given) => {
+          const server = shimmed(withLiteralToken(given, launch.token), platform)
+          return [server.name, fileServerConfig(agent, server)]
+        })
+      )
+      const path = await launchFilePath(launch, agent, copilot ? { mcpServers: servers } : servers)
+      const command =
+        path && withArgs(launch, this.executables, [flag, copilot ? `@${path}` : path])
+      return command ? { delivered: true, command, tokenInEnv: false } : skip(NOT_PLAIN)
     }
-    const platform = platformOf(launch)
-    const servers = Object.fromEntries(
-      launch.servers.map((given) => {
-        const server = shimmed(withLiteralToken(given, launch.token), platform)
-        return [
-          server.name,
-          'url' in server
-            ? { url: server.url, ...(server.headers ? { headers: server.headers } : {}) }
-            : {
-                command: server.command,
-                args: server.args,
-                ...(server.env ? { env: server.env } : {})
-              }
-        ]
-      })
-    )
-    const path = await launchFilePath(launch, 'amp', servers)
-    const command = path && withArgs(launch, this.executables, ['--mcp-config', path])
-    return command ? { delivered: true, command, tokenInEnv: false } : skip(NOT_PLAIN)
   }
 }
 
@@ -179,9 +155,6 @@ const codex: TerminalMcpAdapter = {
   }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 const opencode: TerminalMcpAdapter = {
   agent: 'opencode',
   executables: ['opencode'],
@@ -250,8 +223,8 @@ const ADAPTERS: Partial<Record<TuiAgent, TerminalMcpAdapter>> = {
   claude,
   'claude-agent-teams': claudeAgentTeams,
   codex,
-  copilot,
-  amp,
+  copilot: fileConfigAdapter('copilot'),
+  amp: fileConfigAdapter('amp'),
   opencode,
   pi,
   muse

@@ -1,15 +1,5 @@
+import type { ComposerTargetState } from '../composer-target-state-contract'
 import type { ComposerModel } from '../composer-model'
-import type { ComposerLinkedWorkItemSelectionField } from './composer-linked-work-item-selection-fields'
-
-type GitLabProviderSelectionInput = Pick<
-  ComposerModel,
-  | ComposerLinkedWorkItemSelectionField
-  | 'applyLinkedGitLabWorkItem'
-  | 'eligibleRepos'
-  | 'handleBaseBranchMrSelect'
-  | 'selectedRepo'
->
-
 import { useCallback } from 'react'
 import type { GitLabWorkItem } from '../../../../../shared/gitlab/gitlab-types'
 import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-repos'
@@ -25,17 +15,18 @@ import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { reviewStartPointErrorText } from '@/lib/source-control/remote/code-host-error-copy'
 
-export function useGitLabProviderSelection(input: GitLabProviderSelectionInput) {
-  const {
+export function useGitLabProviderSelection(
+  targetState: ComposerTargetState,
+  {
     applyLinkedGitLabWorkItem,
-    branchAutoNameRef,
-    eligibleRepos,
-    handleBaseBranchMrSelect,
-    isProjectGroupTarget,
-    lastAutoNameRef,
-    linkedWorkItem,
-    name,
-    selectedRepo,
+    handleBaseBranchMrSelect
+  }: Pick<ComposerModel, 'applyLinkedGitLabWorkItem' | 'handleBaseBranchMrSelect'>
+) {
+  const { eligibleRepos } = targetState.composerTargetStore
+  const { isProjectGroupTarget, selectedRepo } = targetState.runtimeTargetSelection
+  const { linkedWorkItem, name, setLinkedTaskSourceContext, setLinkedWorkItem, setName } =
+    targetState.sourceContextState
+  const {
     setBaseBranch,
     setBranchNameOverride,
     setBranchNameOverridePreservesNameEdits,
@@ -45,13 +36,11 @@ export function useGitLabProviderSelection(input: GitLabProviderSelectionInput) 
     setLinkedGitLabMR,
     setLinkedIssue,
     setLinkedPR,
-    setLinkedTaskSourceContext,
-    setLinkedWorkItem,
-    setName,
     setPushTarget,
-    setStartFromResetHint,
-    smartSourceSelectionRef
-  } = input
+    setStartFromResetHint
+  } = targetState.workspaceIdentityState
+  const { branchAutoNameRef, lastAutoNameRef, smartSourceSelectionRef } =
+    targetState.asyncComposerState
 
   // Resolve MR bases through refs/merge-requests/<iid>/head; issues need no base lookup.
   const handleSmartGitLabItemSelect = useCallback(

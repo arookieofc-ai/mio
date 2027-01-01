@@ -1,5 +1,5 @@
 import { markRuntimeOwnedHiddenRendererPty } from '../delivery/pty-hidden-delivery-gate'
-import { attachingRendererViewPtys, isRendererViewShowingPty } from '../delivery/visibility-state'
+import { isRendererViewShowingPty } from '../delivery/visibility-state'
 import { closeStartupQueryAuthorityForPty } from '../provider/registry'
 import type { RuntimePtySpawnState } from './spawn-state'
 import type { PtyRuntimeControllerDeps } from './controller-deps'
@@ -13,11 +13,6 @@ export function markRuntimeSpawnHiddenBeforeSpawn(ctx: RuntimePtySpawnState): vo
     !ctx.ownsNewIncarnation ||
     ctx.effectiveSessionAppId === undefined
   ) {
-    return
-  }
-  const attaching = attachingRendererViewPtys.get(ctx.effectiveSessionAppId)
-  if (attaching) {
-    attaching.skippedHide = true
     return
   }
   ctx.preSpawnHiddenMarkId = ctx.effectiveSessionAppId
@@ -39,10 +34,6 @@ export function commitRuntimeSpawnHiddenDelivery(ctx: RuntimePtySpawnState): voi
     return
   }
   // A visible view arriving during spawn already owns delivery; re-hiding would drop output and force another restore.
-  const attaching = attachingRendererViewPtys.get(id)
-  if (attaching) {
-    attaching.skippedHide = true
-  }
   if (isRendererViewShowingPty(id)) {
     releaseRuntimeSpawnPreSpawnHiddenMark(ctx)
     ctx.deps.syncPtyBackgroundedDelivery?.(id, 'spawn')

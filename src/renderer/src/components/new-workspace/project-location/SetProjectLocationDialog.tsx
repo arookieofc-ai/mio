@@ -33,14 +33,8 @@ type SetProjectLocationDialogProps = {
   onReady: (setupId: string) => void
 }
 
-export function SetProjectLocationDialog({
-  option,
-  projectName,
-  projectKind,
-  defaultCloneUrl,
-  onClose,
-  onReady
-}: SetProjectLocationDialogProps): React.JSX.Element {
+export function SetProjectLocationDialog(props: SetProjectLocationDialogProps): React.JSX.Element {
+  const { option, onClose } = props
   const open = option !== null
   // Keep the last body through the close animation to avoid blanking it mid-exit.
   const [renderOption, setRenderOption] = useState(option)
@@ -74,11 +68,11 @@ export function SetProjectLocationDialog({
           <SetProjectLocationDialogBody
             key={activeOption.id}
             option={activeOption}
-            projectName={projectName}
-            projectKind={projectKind}
-            defaultCloneUrl={defaultCloneUrl}
+            projectName={props.projectName}
+            projectKind={props.projectKind}
+            defaultCloneUrl={props.defaultCloneUrl}
             exitHostBrowser={exitHostBrowser}
-            onReady={onReady}
+            onReady={props.onReady}
           />
         ) : null}
       </DialogContent>

@@ -1,20 +1,14 @@
+import { runPullRequestUpdate } from '../update/run-pr-update'
 import { githubBodyMediaHeaders } from '../../attachments/body-image-urls'
-import { invalidateReviewLookupsAfterPRMutation } from '../../pull-requests/refresh/pr-mutation-review-invalidation'
 import { ghExecFileAsync } from '../../../git/command-runner/hosted-cli/gh-exec-file'
-import { acquire, release } from '../../execution/github-operation-slots'
-import { classifyPullRequestUpdateError } from '../../api/gh-error-classification'
 import type { LocalGitExecOptions } from '../../repositories/github-repository-identity'
-import { resolveGitHubRepoExecution } from '../../repositories/github-api-repository'
 import type { GitHubRepositoryIdentity as GitHubApiRepository } from '../../../../shared/github/repositories/repository-identity'
 import type {
   GitHubPRReviewDraftComment,
   GitHubPRReviewEvent
 } from '../../../../shared/github/pull-requests/pull-request-types'
 import { FullGitObjectId } from '../../../../shared/rpc-contract/source-control/git-core-params'
-import {
-  codeHostFailure,
-  classifiedFailure
-} from '../../../../shared/source-control/code-host-failure-copy'
+import { codeHostFailure } from '../../../../shared/source-control/code-host-failure-copy'
 
 function isValidReviewComment(comment: GitHubPRReviewDraftComment): boolean {
   return (
@@ -85,44 +79,32 @@ export async function submitPRReview(
       })
     : undefined
 
-  const { ownerRepo, ghOptions } = await resolveGitHubRepoExecution(
+  return runPullRequestUpdate(
     repoPath,
     prRepo,
     connectionId,
-    localGitOptions
+    localGitOptions,
+    (ownerRepo, ghOptions) => {
+      const reviewFields =
+        inlineReview === undefined
+          ? [
+              '--raw-field',
+              `event=${event}`,
+              ...(trimmedBody ? ['--raw-field', `body=${trimmedBody}`] : []),
+              ...(reviewCommit ? ['--raw-field', `commit_id=${reviewCommit}`] : [])
+            ]
+          : ['--input', '-']
+      return ghExecFileAsync(
+        [
+          'api',
+          ...githubBodyMediaHeaders(trimmedBody),
+          '-X',
+          'POST',
+          `repos/${ownerRepo.owner}/${ownerRepo.repo}/pulls/${prNumber}/reviews`,
+          ...reviewFields
+        ],
+        inlineReview === undefined ? ghOptions : { ...ghOptions, stdin: inlineReview }
+      )
+    }
   )
-  if (!ownerRepo) {
-    return codeHostFailure('github.repoUnresolved')
-  }
-  const reviewFields =
-    inlineReview === undefined
-      ? [
-          '--raw-field',
-          `event=${event}`,
-          ...(trimmedBody ? ['--raw-field', `body=${trimmedBody}`] : []),
-          ...(reviewCommit ? ['--raw-field', `commit_id=${reviewCommit}`] : [])
-        ]
-      : ['--input', '-']
-  await acquire()
-  try {
-    await ghExecFileAsync(
-      [
-        'api',
-        ...githubBodyMediaHeaders(trimmedBody),
-        '-X',
-        'POST',
-        `repos/${ownerRepo.owner}/${ownerRepo.repo}/pulls/${prNumber}/reviews`,
-        ...reviewFields
-      ],
-      inlineReview === undefined ? ghOptions : { ...ghOptions, stdin: inlineReview }
-    )
-    return { ok: true }
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : typeof err === 'string' ? err : 'Unknown error'
-    return classifiedFailure(classifyPullRequestUpdateError(message))
-  } finally {
-    invalidateReviewLookupsAfterPRMutation(repoPath, connectionId)
-    release()
-  }
 }

@@ -33,37 +33,23 @@ import type {
 import type { CodexResetCreditExpectedScope } from '../../../../shared/agent-accounts/codex/codex-reset-credit-scope'
 import type { CommitMessageAgentEnvironmentResolvers } from '../../../text-generation/execution/commit-message-agent-environment'
 import type { ClaudeAccountSelectionTarget } from '../../../claude-accounts/selection/runtime-selection'
-import {
-  hostAccountsManagedByDesktopMessage,
-  type HostAccountLaunchEnv
-} from '../../../../shared/agent-launch/startup/host-account-launch-env'
-import type { HostClaudeProfileRefresh } from './host-claude-profile-refresh'
+import { hostAccountsManagedByDesktopMessage } from '../../../../shared/agent-launch/startup/host-account-launch-env'
 import { HostAccountLaunchEnvState } from './host-account-launch-env-state'
 import type { ManagedAccountNameProvider } from '../../../../shared/agent-accounts/managed-account-display-names'
-import type {
-  AccountsSnapshot,
-  CodexRateLimitResetRpcResult,
-  RuntimeAccountServices
-} from './runtime-account-snapshots'
 import {
-  readRuntimeAccountSnapshot,
-  readRuntimeAccountStreamSnapshot,
-  readRuntimeDataAccountsSnapshot
-} from './runtime-account-controller-snapshots'
-import { subscribeRuntimeAccountControllerChanges } from './runtime-account-controller-subscription'
+  readDataAccountsSnapshot,
+  readStreamDataAccountsSnapshot,
+  type AccountsSnapshot,
+  type CodexRateLimitResetRpcResult,
+  type RuntimeAccountServices
+} from './runtime-account-snapshots'
+import { readRuntimeAccountsSnapshot } from './runtime-account-snapshot'
+import { subscribeRuntimeAccountChanges } from './runtime-account-change-subscription'
 import { manageApiServices } from '../../../providers/accounts/api-service-runtime'
 import { importMagpieApiProviders } from '../../../providers/accounts/magpie-api-provider-import-service'
 import { importMagpieCodexAccounts } from '../../../providers/accounts/magpie-codex-account-import-service'
 import { importMagpieAccounts } from '../../../providers/accounts/magpie-account-import'
-import {
-  getCodexTerminalSwitchAccounts,
-  selectRuntimeAccountForTerminal
-} from './runtime-account-controller-terminal-selection'
 import { consumeRuntimeCodexResetCredit } from './runtime-account-controller-codex-reset-credit'
-import {
-  refreshRuntimeAccountsForMobile,
-  refreshRuntimeAccountsForMobileSubscriber
-} from './runtime-account-controller-mobile-refresh'
 import type { RateLimitService } from '../../../rate-limits/service/rate-limit-service'
 import {
   selectCodexForController,
@@ -97,70 +83,48 @@ export class RuntimeAccountController {
   }
 
   /** Refused where this host has account services of its own: they already decide every launch. */
-  setHostLaunchEnv(launchEnv: HostAccountLaunchEnv): void {
-    this.hostAccounts.setHostLaunchEnv(launchEnv)
-  }
-
+  setHostLaunchEnv = this.hostAccounts.setHostLaunchEnv.bind(this.hostAccounts)
   /** miod's store: starts from the last pushed env, so launches before a reconnect keep it. */
-  restoreHostLaunchEnv(
-    saved: HostAccountLaunchEnv | null,
-    persist: (launchEnv: HostAccountLaunchEnv) => void | Promise<void>,
-    options: { expectDesktopPush?: boolean; refreshClaudeProfile?: HostClaudeProfileRefresh } = {}
-  ): void {
-    this.hostAccounts.restoreHostLaunchEnv(saved, persist, options)
-  }
-
+  restoreHostLaunchEnv = this.hostAccounts.restoreHostLaunchEnv.bind(this.hostAccounts)
   /** Before a launch for `agent` this host starts: the first account push, then a Claude refresh. */
-  prepareHostAgentLaunch(agent: string | null | undefined): Promise<void> {
-    return this.hostAccounts.prepareHostAgentLaunch(agent)
-  }
-
+  prepareHostAgentLaunch = this.hostAccounts.prepareHostAgentLaunch.bind(this.hostAccounts)
   /** The desktop-selected account env for a process `agent` starts here; empty when none. */
-  hostLaunchEnvFor(agent: string | null | undefined): Readonly<Record<string, string>> {
-    return this.hostAccounts.hostLaunchEnvFor(agent)
-  }
+  hostLaunchEnvFor = this.hostAccounts.hostLaunchEnvFor.bind(this.hostAccounts)
 
   /** Null where the desktop that owns this host's accounts polls usage instead (a WSL host). */
-  usageRateLimits(): RateLimitService | null {
-    return this.services?.rateLimits ?? null
-  }
-
+  usageRateLimits = (): RateLimitService | null => this.services?.rateLimits ?? null
   /** Refuses where no poller would read a saved key, so a save is never reported for nothing. */
-  requireUsageRateLimits(): RateLimitService {
-    return this.requireServices().rateLimits
-  }
+  requireUsageRateLimits = (): RateLimitService => this.requireServices().rateLimits
 
-  getClaudeConfigDirectory(target: ClaudeAccountSelectionTarget): string | null {
-    return this.services?.claudeAccounts.getRuntimeConfigDir(target) ?? null
-  }
+  getClaudeConfigDirectory = (target: ClaudeAccountSelectionTarget): string | null =>
+    this.services?.claudeAccounts.getRuntimeConfigDir(target) ?? null
 
   getClaudeAccountsSnapshot(): ClaudeRateLimitAccountsState {
     return this.requireServices().claudeAccounts.listAccounts()
   }
 
-  getCodexTerminalSwitchAccounts(): Promise<CodexRateLimitAccountsState> {
-    return getCodexTerminalSwitchAccounts(this.requireServices())
-  }
+  getCodexTerminalSwitchAccounts = (): Promise<CodexRateLimitAccountsState> =>
+    this.requireServices().codexAccounts.terminalSwitchAccounts()
 
   selectForTerminal(
     provider: 'claude' | 'codex',
     accountId: string,
     current: () => boolean
   ): Promise<void> {
-    return selectRuntimeAccountForTerminal(this.requireServices(), provider, accountId, current)
+    const { claudeAccounts, codexAccounts } = this.requireServices()
+    return (provider === 'claude' ? claudeAccounts : codexAccounts).selectForTerminal(
+      accountId,
+      current
+    )
   }
 
-  async getSnapshot(): Promise<AccountsSnapshot> {
-    return readRuntimeAccountSnapshot(this.requireServices())
-  }
+  getSnapshot = (): Promise<AccountsSnapshot> =>
+    readRuntimeAccountsSnapshot(this.requireServices(), () => readDataAccountsSnapshot())
 
-  async getStreamSnapshot(): Promise<AccountsSnapshot> {
-    return readRuntimeAccountStreamSnapshot(this.requireServices())
-  }
+  getStreamSnapshot = (): Promise<AccountsSnapshot> =>
+    readRuntimeAccountsSnapshot(this.requireServices(), readStreamDataAccountsSnapshot)
 
-  dataAccountsSnapshot(): ManagedDataRoster {
-    return readRuntimeDataAccountsSnapshot()
-  }
+  dataAccountsSnapshot = (): ManagedDataRoster => readDataAccountsSnapshot()
 
   getApiProvider(provider: ApiProvider, accountId: string): Promise<OpenCodeProviderSettings> {
     const { claudeAccounts, codexAccounts } = this.requireServices()
@@ -174,85 +138,72 @@ export class RuntimeAccountController {
       : selectRuntimeClaudeAccount(claudeAccounts, this.onClaudeAccountSelected, params)
   }
 
-  manageApiServices(params: ApiServiceParams) {
-    return manageApiServices(this.requireServices(), params)
+  manageApiServices = (params: ApiServiceParams) =>
+    manageApiServices(this.requireServices(), params)
+
+  importMagpieApiProviders = (params: MagpieApiProviderImportParams) =>
+    importMagpieApiProviders(this.requireServices(), params)
+
+  importMagpieCodexAccounts = (params: MagpieCodexAccountImportParams) =>
+    importMagpieCodexAccounts(this.requireServices(), params)
+
+  importMagpieAccounts = (params: MagpieAccountImportParams) =>
+    importMagpieAccounts(this.requireServices(), params)
+
+  addDataFromHome = (...args: Parameters<ManagedDataAccountService['add']>) =>
+    getManagedDataAccountService().add(...args)
+
+  selectData = (...args: Parameters<ManagedDataAccountService['select']>) =>
+    getManagedDataAccountService().select(...args)
+
+  removeData = (...args: Parameters<ManagedDataAccountService['remove']>) =>
+    getManagedDataAccountService().remove(...args)
+
+  addClaude = (target?: ClaudeAccountSelectionTarget, copyLink = false) =>
+    this.requireServices().claudeAccounts.addAccount(target, copyLink)
+
+  reauthenticateClaude = (accountId: string, copyLink = false) =>
+    this.requireServices().claudeAccounts.reauthenticateAccount(accountId, copyLink)
+
+  cancelClaudePendingLogin = (): boolean =>
+    this.requireServices().claudeAccounts.cancelPendingLogin()
+
+  waitForClaudeSignInLink = (): Promise<string | null> =>
+    this.requireServices().claudeAccounts.waitForSignInLink()
+
+  private async refreshMobileAccounts(staleOnly: boolean): Promise<void> {
+    const { rateLimits } = this.requireServices()
+    await Promise.allSettled([
+      staleOnly ? rateLimits.refreshIfStale() : rateLimits.refresh(),
+      rateLimits.fetchInactiveClaudeAccountsOnOpen(),
+      rateLimits.fetchInactiveCodexAccountsOnOpen()
+    ])
   }
 
-  async importMagpieApiProviders(params: MagpieApiProviderImportParams) {
-    return importMagpieApiProviders(this.requireServices(), params)
-  }
-
-  async importMagpieCodexAccounts(params: MagpieCodexAccountImportParams) {
-    return importMagpieCodexAccounts(this.requireServices(), params)
-  }
-
-  async importMagpieAccounts(params: MagpieAccountImportParams) {
-    return importMagpieAccounts(this.requireServices(), params)
-  }
-
-  addDataFromHome(...args: Parameters<ManagedDataAccountService['add']>) {
-    return getManagedDataAccountService().add(...args)
-  }
-
-  selectData(...args: Parameters<ManagedDataAccountService['select']>) {
-    return getManagedDataAccountService().select(...args)
-  }
-
-  removeData(...args: Parameters<ManagedDataAccountService['remove']>) {
-    return getManagedDataAccountService().remove(...args)
-  }
-
-  addClaude(
-    target?: ClaudeAccountSelectionTarget,
-    copyLink = false
-  ): Promise<ClaudeRateLimitAccountsState> {
-    return this.requireServices().claudeAccounts.addAccount(target, copyLink)
-  }
-
-  reauthenticateClaude(accountId: string, copyLink = false): Promise<ClaudeRateLimitAccountsState> {
-    return this.requireServices().claudeAccounts.reauthenticateAccount(accountId, copyLink)
-  }
-
-  cancelClaudePendingLogin(): boolean {
-    return this.requireServices().claudeAccounts.cancelPendingLogin()
-  }
-
-  waitForClaudeSignInLink(): Promise<string | null> {
-    return this.requireServices().claudeAccounts.waitForSignInLink()
-  }
-
-  async refreshForMobile(): Promise<void> {
-    return refreshRuntimeAccountsForMobile(this.requireServices())
-  }
-
-  async refreshForMobileSubscriber(): Promise<void> {
-    return refreshRuntimeAccountsForMobileSubscriber(this.requireServices())
-  }
+  refreshForMobile = (): Promise<void> => this.refreshMobileAccounts(false)
+  refreshForMobileSubscriber = (): Promise<void> => this.refreshMobileAccounts(true)
 
   /** Desktop switches go through IPC and handle their own sessions; this path moves the others. */
-  async selectClaude(
+  selectClaude = (
     accountId: string | null,
     options: ClaudeSelectionOptions = {}
-  ): Promise<ClaudeAccountSelectResult> {
-    return selectClaudeForController(
+  ): Promise<ClaudeAccountSelectResult> =>
+    selectClaudeForController(
       this.requireServices(),
       this.onClaudeAccountSelected,
       this.getStore,
       accountId,
       options
     )
-  }
 
-  selectCodex(accountId: string | null): Promise<CodexRateLimitAccountsState> {
-    return selectCodexForController(this.requireServices(), this.getStore, accountId)
-  }
+  selectCodex = (accountId: string | null): Promise<CodexRateLimitAccountsState> =>
+    selectCodexForController(this.requireServices(), this.getStore, accountId)
 
-  selectCodexForTarget(
+  selectCodexForTarget = (
     accountId: string | null,
     target: CodexAccountSelectionTarget
-  ): Promise<CodexRateLimitAccountsState> {
-    return selectCodexForController(this.requireServices(), this.getStore, accountId, target)
-  }
+  ): Promise<CodexRateLimitAccountsState> =>
+    selectCodexForController(this.requireServices(), this.getStore, accountId, target)
 
   selectAutomaticAccount = (provider: 'claude' | 'codex', target: AutomaticAccountTarget) =>
     selectRuntimeAutomaticAccountForController(
@@ -263,30 +214,23 @@ export class RuntimeAccountController {
       this.getStore
     )
 
-  async consumeCodexResetCredit(
+  consumeCodexResetCredit = (
     idempotencyKey: string,
     expectedScope: CodexResetCreditExpectedScope
-  ): Promise<CodexRateLimitResetRpcResult> {
-    return consumeRuntimeCodexResetCredit(this.requireServices(), idempotencyKey, expectedScope)
-  }
+  ): Promise<CodexRateLimitResetRpcResult> =>
+    consumeRuntimeCodexResetCredit(this.requireServices(), idempotencyKey, expectedScope)
 
-  removeClaude(accountId: string): Promise<ClaudeRateLimitAccountsState> {
-    return this.requireServices().claudeAccounts.removeAccount(accountId)
-  }
+  removeClaude = (accountId: string) =>
+    this.requireServices().claudeAccounts.removeAccount(accountId)
 
-  beginClaudeSignIn(request: ClaudeSignInRequest): Promise<ClaudeAccountSignIn> {
-    return this.requireServices().claudeAccounts.beginSignIn(request)
-  }
+  beginClaudeSignIn = (request: ClaudeSignInRequest): Promise<ClaudeAccountSignIn> =>
+    this.requireServices().claudeAccounts.beginSignIn(request)
 
-  finishClaudeSignIn(
-    signIn: Omit<ClaudeAccountSignIn, 'configDir'>
-  ): Promise<ClaudeRateLimitAccountsState> {
-    return this.requireServices().claudeAccounts.finishSignIn(signIn)
-  }
+  finishClaudeSignIn = (signIn: Omit<ClaudeAccountSignIn, 'configDir'>) =>
+    this.requireServices().claudeAccounts.finishSignIn(signIn)
 
-  cancelClaudeSignIn(signIn: Omit<ClaudeAccountSignIn, 'configDir'>): Promise<void> {
-    return this.requireServices().claudeAccounts.cancelSignIn(signIn)
-  }
+  cancelClaudeSignIn = (signIn: Omit<ClaudeAccountSignIn, 'configDir'>) =>
+    this.requireServices().claudeAccounts.cancelSignIn(signIn)
 
   /** Adds, or re-authenticates `accountId`, a host account whose login a client on another device finishes. */
   async runHostSignIn(
@@ -300,49 +244,43 @@ export class RuntimeAccountController {
       : { codex: await codexAccounts.signInWithDeviceCode(channel, accountId) }
   }
 
-  removeCodex(accountId: string): Promise<CodexRateLimitAccountsState> {
-    return this.requireServices().codexAccounts.removeAccount(accountId)
-  }
+  removeCodex = (accountId: string) => this.requireServices().codexAccounts.removeAccount(accountId)
 
   renameAccount(provider: ManagedAccountNameProvider, id: string, name: string | null) {
     const { claudeAccounts, codexAccounts } = this.requireServices()
     return (provider === 'claude' ? claudeAccounts : codexAccounts).renameAccount(id, name)
   }
 
-  addCodexFromHome(
+  addCodexFromHome = (
     sourceHome: string,
     target?: { runtime?: 'host' | 'wsl'; wslDistro?: string | null }
-  ): Promise<CodexRateLimitAccountsState> {
-    return this.requireServices().codexAccounts.addAccountFromHome(sourceHome, target)
-  }
+  ) => this.requireServices().codexAccounts.addAccountFromHome(sourceHome, target)
 
-  addCodex(target?: {
-    runtime?: 'host' | 'wsl'
-    wslDistro?: string | null
-  }): Promise<CodexRateLimitAccountsState> {
-    return this.requireServices().codexAccounts.addAccount(target)
-  }
+  addCodex = (target?: { runtime?: 'host' | 'wsl'; wslDistro?: string | null }) =>
+    this.requireServices().codexAccounts.addAccount(target)
 
-  reauthenticateCodex(
-    accountId: string,
-    options?: { activateIfSelectionWasEmpty?: boolean }
-  ): Promise<CodexRateLimitAccountsState> {
-    return this.requireServices().codexAccounts.reauthenticateAccount(accountId, options)
-  }
+  reauthenticateCodex = (accountId: string, options?: { activateIfSelectionWasEmpty?: boolean }) =>
+    this.requireServices().codexAccounts.reauthenticateAccount(accountId, options)
 
-  cancelCodexPendingLogin(): Promise<boolean> {
-    return this.requireServices().codexAccounts.cancelPendingLogin()
-  }
+  cancelCodexPendingLogin = (): Promise<boolean> =>
+    this.requireServices().codexAccounts.cancelPendingLogin()
 
-  getCodexPendingLoginUrl(): string | null {
-    return this.requireServices().codexAccounts.getPendingLoginUrl()
-  }
+  getCodexPendingLoginUrl = (): string | null =>
+    this.requireServices().codexAccounts.getPendingLoginUrl()
 
   onChanged(listener: (snapshot: AccountsSnapshot) => void): () => void {
-    return subscribeRuntimeAccountControllerChanges(
+    return subscribeRuntimeAccountChanges(
       this.requireServices(),
-      () => this.getStreamSnapshot(),
-      this.getStore,
+      {
+        stream: () => this.getStreamSnapshot(),
+        dataAccounts: () => readStreamDataAccountsSnapshot(),
+        watchOrder: (changed) =>
+          this.getStore?.()?.onSettingsChanged?.((updates) => {
+            if (updates.providerAccountOrder !== undefined) {
+              changed()
+            }
+          })
+      },
       listener
     )
   }

@@ -10,7 +10,7 @@ import { WorkspaceLiveContentProducer } from './workspace-live-content-producer'
 export abstract class MioRuntimeWithDetectedCheckoutsAndLiveContent extends MioRuntimeWithWorkspaceReviewFacts {
   readonly detectedCheckouts = new DetectedCheckoutsProducer({
     repos: () => runtimeVisibleRepos(this.store).filter((repo) => !isFolderRepo(repo)),
-    listDetected: (repo) => this.listDetectedWorktreesForResolvedRepo(repo),
+    listDetected: (repo) => this.managedWorktreeQueries.listDetected(repo),
     onClientEvent: (listener, options) => this.onClientEvent(listener, options)
   })
   readonly workspaceLiveContent = new WorkspaceLiveContentProducer((worktreeId) =>

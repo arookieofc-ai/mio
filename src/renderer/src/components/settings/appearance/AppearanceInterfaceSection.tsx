@@ -1,6 +1,6 @@
 import type React from 'react'
 
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { UIZoomControl } from './UIZoomControl'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { ReduceVisualEffectsSetting } from './ReduceVisualEffectsSetting'
@@ -34,9 +34,7 @@ import {
 import { useIconThemePickerLabels } from './use-appearance-picker-labels'
 import { AppearanceLanguageSetting } from './AppearanceLanguageSetting'
 
-type AppearanceInterfaceSectionProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type AppearanceInterfaceSectionProps = SettingsBinding & {
   applyTheme: (theme: 'system' | 'dark' | 'light') => void
   fontSuggestions: string[]
   isDesktopMac: boolean

@@ -1,5 +1,5 @@
 import type Database from '../../sqlite/sync-database'
-import type { JournalWriterOperation } from './journal-writer-command'
+import type { JournalOperationFor } from './journal-writer-command'
 import type { JournalStopSettleFact } from './journal-writer-host-facts'
 import type { JournalLifecycleBatchInput } from './journal-store-contracts'
 import { planStaleStructuredAgentSessionState } from '../agent-session-wire/termination/structured-agent-session-stale-state-settlement'
@@ -20,11 +20,8 @@ import {
 import { readJournalDomainGeneration } from './journal-domain-generation-reads'
 import { journalDomainTimelineReads } from './journal-domain-timeline-reads'
 
-type Operation = Extract<
-  JournalWriterOperation,
-  {
-    kind: 'stale-settle' | 'dead-generation-settle' | 'unheld-turns-settle' | 'start-failure-settle'
-  }
+type Operation = JournalOperationFor<
+  'stale-settle' | 'dead-generation-settle' | 'unheld-turns-settle' | 'start-failure-settle'
 >
 
 /** No producer snapshot decides recovery: evidence is applied to the current lifecycle rows. */

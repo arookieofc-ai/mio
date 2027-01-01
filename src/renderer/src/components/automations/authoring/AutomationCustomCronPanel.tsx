@@ -5,7 +5,7 @@ import { cn } from '@/lib/class-names'
 import { describeAutomationSchedule } from '../../../../../shared/automations/scheduling/automation-schedules'
 import { getAutomationCronExpressionFields } from '../../../../../shared/automations/scheduling/automation-schedule-parsing'
 import { formatUiAutomationScheduleDescriptor } from '../details/automation-schedule-label'
-import type { AutomationDraft } from './AutomationEditorDialog'
+import type { AutomationDraftBinding } from './AutomationEditorDialog'
 import { Field } from '../automation-page-parts'
 import { translate } from '@/i18n/i18n'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
@@ -76,11 +76,9 @@ export function AutomationCustomCronPanel({
   customScheduleInvalid,
   validateAdvancedSchedule,
   onDraftChange
-}: {
-  draft: AutomationDraft
+}: AutomationDraftBinding & {
   customScheduleInvalid: boolean
   validateAdvancedSchedule: (schedule: string) => boolean
-  onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()

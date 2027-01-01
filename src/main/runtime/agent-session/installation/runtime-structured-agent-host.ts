@@ -28,7 +28,6 @@ import {
   hostShellEnvironmentRevision
 } from '../environment/structured-agent-shell-environment'
 import { usageLimitAccountSources } from './usage-limit-account-usage'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { manualAccountSwitchAt } from '../../../../shared/settings/host-owned-settings'
 
 /** agy's saved accounts share one home, so a hold also reads which one a start would use. */
@@ -120,15 +119,7 @@ export abstract class RuntimeStructuredAgentHost extends MioRuntimeWithStartTuiI
     MioRuntimeWithRefreshPtyWorktreeRecordsFromController['refreshPtyWorktreeRecordsFromController']
   >
 
-  protected abstract isWorktreeTerminalSleepHeld(
-    workspaceId: string,
-    host?: ExecutionHostId,
-    awake?: boolean
-  ): boolean
-
   abstract notifyFolderWorkspaceChanged(): void
-
-  abstract notifyBranchRenamed(repoId: string): void
 
   abstract notifyWorktreeFolderRenamed(
     repoId: string,

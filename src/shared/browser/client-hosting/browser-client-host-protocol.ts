@@ -3,7 +3,7 @@ import {
   BrowserClientProfileSwitchCommand
 } from './browser-client-profile-switch-protocol'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { BrowserNetworkExecutionHost } from './browser-network-execution-host'
 import {
   BROWSER_CLIENT_AUTOMATION_RESULT_CHUNK_MAX_BYTES,
@@ -54,53 +54,43 @@ const BrowserClientPageCommandAuthority = lazyZodSchema(() =>
   })
 )
 
-const BrowserClientHostCreatePageCommand = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('createPage'),
-    initialUrl: z.string().min(1).optional(),
-    browserProfileId: Identity,
-    // Sent only to profile-switch-v1 desktops, for host-owned profiles the desktop does not know.
-    profile: BrowserClientProfileMetadata.optional(),
-    executionHostKey: Identity,
-    // Echo opaque workspace metadata in page inventory so restarted runtimes can rebuild otherwise lost associations.
-    workspaceId: Identity.optional()
-  })
-)
+const BrowserClientHostCreatePageCommand = lazyZodObject(() => ({
+  type: z.literal('createPage'),
+  initialUrl: z.string().min(1).optional(),
+  browserProfileId: Identity,
+  // Sent only to profile-switch-v1 desktops, for host-owned profiles the desktop does not know.
+  profile: BrowserClientProfileMetadata.optional(),
+  executionHostKey: Identity,
+  // Echo opaque workspace metadata in page inventory so restarted runtimes can rebuild otherwise lost associations.
+  workspaceId: Identity.optional()
+}))
 
-const BrowserClientHostNavigateCommand = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('navigate'),
-    url: z.string().min(1)
-  })
-)
+const BrowserClientHostNavigateCommand = lazyZodObject(() => ({
+  type: z.literal('navigate'),
+  url: z.string().min(1)
+}))
 
-const BrowserClientHostReclaimPageCommand = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('reclaimPage'),
-    previousAuthority: BrowserClientHostedPageAuthority,
-    browserProfileId: Identity,
-    executionHostKey: Identity,
-    workspaceId: Identity.optional()
-  })
-)
+const BrowserClientHostReclaimPageCommand = lazyZodObject(() => ({
+  type: z.literal('reclaimPage'),
+  previousAuthority: BrowserClientHostedPageAuthority,
+  browserProfileId: Identity,
+  executionHostKey: Identity,
+  workspaceId: Identity.optional()
+}))
 
-const BrowserClientHostClosePageCommand = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('closePage'),
-    targetAuthority: BrowserClientHostedPageAuthority
-  })
-)
+const BrowserClientHostClosePageCommand = lazyZodObject(() => ({
+  type: z.literal('closePage'),
+  targetAuthority: BrowserClientHostedPageAuthority
+}))
 
-const BrowserClientHostRestorePageCommand = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('restorePage'),
-    browserProfileId: Identity,
-    profile: BrowserClientProfileMetadata.optional(),
-    executionHostKey: Identity,
-    url: z.string().min(1).max(8192).optional(),
-    workspaceId: Identity.optional()
-  })
-)
+const BrowserClientHostRestorePageCommand = lazyZodObject(() => ({
+  type: z.literal('restorePage'),
+  browserProfileId: Identity,
+  profile: BrowserClientProfileMetadata.optional(),
+  executionHostKey: Identity,
+  url: z.string().min(1).max(8192).optional(),
+  workspaceId: Identity.optional()
+}))
 
 export const BrowserClientHostPageCommand = lazyZodSchema(() =>
   z.discriminatedUnion('type', [
@@ -158,14 +148,16 @@ export const BrowserClientHostCommandEvent = lazyZodSchema(() =>
 
 export type BrowserClientHostCommandEvent = z.infer<typeof BrowserClientHostCommandEvent>
 
-export const BrowserClientHostCommandResultParams = lazyZodSchema(() =>
-  BrowserClientPageCommandAuthority.extend({
-    result: BrowserClientHostCommandResult
-  })
+const extendBrowserClientPageCommandAuthority = lazyZodExtender(
+  () => BrowserClientPageCommandAuthority
 )
 
-export const BrowserClientHostCommandResultChunkParams = lazyZodSchema(() =>
-  BrowserClientPageCommandAuthority.extend({
+export const BrowserClientHostCommandResultParams = extendBrowserClientPageCommandAuthority(() => ({
+  result: BrowserClientHostCommandResult
+}))
+
+export const BrowserClientHostCommandResultChunkParams = extendBrowserClientPageCommandAuthority(
+  () => ({
     offset: z.number().int().nonnegative().max(BROWSER_CLIENT_AUTOMATION_STAGED_RESULT_MAX_BYTES),
     contentBase64: z
       .string()

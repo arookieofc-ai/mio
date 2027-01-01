@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { Button } from '../../ui/button'
 import { BellRing, Bot, EyeOff, Gitlab, MessageCircleQuestion, Siren } from 'lucide-react'
@@ -36,15 +37,10 @@ function resolveNotificationVolumeDraftState(
     : createNotificationVolumeDraftState(sourceVolume)
 }
 
-type NotificationsPaneProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}
-
 export function NotificationsPane({
   settings,
   updateSettings
-}: NotificationsPaneProps): React.JSX.Element {
+}: SettingsBinding<void | Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const notificationSettings = settings.notifications
   const notificationSettingsRef = useRef(notificationSettings)

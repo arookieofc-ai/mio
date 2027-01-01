@@ -91,7 +91,7 @@ export function listMailWakeAttempts(this: OrchestrationDb): SleptMailRecord[] {
   return attempts
 }
 
-const mailWakeAttemptStoreMethods = {
+export const mailWakeAttemptStoreMethods = {
   claimMailWake,
   recordMailWakeLaunch,
   settleMailWake,
@@ -99,10 +99,6 @@ const mailWakeAttemptStoreMethods = {
 }
 
 export type MailWakeAttemptStoreMethods = typeof mailWakeAttemptStoreMethods
-
-export function attachMailWakeAttemptStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, mailWakeAttemptStoreMethods)
-}
 
 function parseStoredRecord(record: string): unknown {
   try {

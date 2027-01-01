@@ -7,89 +7,57 @@ import {
   claudeKnowsStatusLine,
   claudeRunsAsyncPromptHook,
   claudeVersionReaches,
-  parseClaudeCliVersion
+  parseClaudeCliVersion,
+  type ClaudeHookEventName
 } from '../cli-capabilities/claude-hook-event-versions'
+
+function commandHooks() {
+  return [{ type: 'command', command: '' }] as const
+}
+
+function commandEvent<Name extends ClaudeHookEventName>(eventName: Name) {
+  return { eventName, definition: { hooks: commandHooks() } } as const
+}
+
+function matchedEvent<Name extends ClaudeHookEventName>(eventName: Name) {
+  return { eventName, definition: { matcher: '*', hooks: commandHooks() } } as const
+}
 
 export const CLAUDE_EVENTS = [
   // SessionStart creates sidebar rows for resumed or idle sessions before the first prompt.
-  {
-    eventName: 'SessionStart',
-    definition: { hooks: [{ type: 'command', command: '' }] }
-  },
-  {
-    eventName: 'UserPromptSubmit',
-    definition: { hooks: [{ type: 'command', command: '' }] }
-  },
-  {
-    eventName: 'Stop',
-    definition: { hooks: [{ type: 'command', command: '' }] }
-  },
+  commandEvent('SessionStart'),
+  commandEvent('UserPromptSubmit'),
+  commandEvent('Stop'),
   // OpenClaude emits StopFailure instead of Stop after API or model errors.
-  {
-    eventName: 'StopFailure',
-    definition: { hooks: [{ type: 'command', command: '' }] }
-  },
+  commandEvent('StopFailure'),
   // Child lifecycles track background work; TeammateIdle parks teammates whose rosters stay running.
-  {
-    eventName: 'SubagentStart',
-    definition: { hooks: [{ type: 'command', command: '' }] }
-  },
-  {
-    eventName: 'SubagentStop',
-    definition: { hooks: [{ type: 'command', command: '' }] }
-  },
-  {
-    eventName: 'TeammateIdle',
-    definition: { hooks: [{ type: 'command', command: '' }] }
-  },
-  {
-    eventName: 'PreToolUse',
-    definition: { matcher: '*', hooks: [{ type: 'command', command: '' }] }
-  },
-  {
-    eventName: 'PostToolUse',
-    definition: { matcher: '*', hooks: [{ type: 'command', command: '' }] }
-  },
-  {
-    eventName: 'PostToolUseFailure',
-    definition: { matcher: '*', hooks: [{ type: 'command', command: '' }] }
-  },
-  {
-    eventName: 'PermissionRequest',
-    definition: { matcher: '*', hooks: [{ type: 'command', command: '' }] }
-  },
+  commandEvent('SubagentStart'),
+  commandEvent('SubagentStop'),
+  commandEvent('TeammateIdle'),
+  matchedEvent('PreToolUse'),
+  matchedEvent('PostToolUse'),
+  matchedEvent('PostToolUseFailure'),
+  matchedEvent('PermissionRequest'),
   // Manual /compact may omit Stop; PostCompact clears the pane after completion.
   // PreCompact can fire on abort, so treating it as working would leave the pane stuck.
-  {
-    eventName: 'PostCompact',
-    definition: { hooks: [{ type: 'command', command: '' }] }
-  }
+  commandEvent('PostCompact')
 ] as const
 
 const CLAUDE_SESSION_END_EVENT = {
   eventName: 'SessionEnd',
   // Gate SessionEnd on measured delivery in 2.1.261, despite schema support since 1.0.85.
   installFrom: '2.1.261',
-  definition: { hooks: [{ type: 'command', command: '' }] }
+  definition: { hooks: commandHooks() }
 } as const
 
 // MCP elicitation dialogs block on the person (#25020); matcher is the MCP server name.
 const CLAUDE_ELICITATION_EVENTS = [
-  {
-    eventName: 'Elicitation',
-    definition: { matcher: '*', hooks: [{ type: 'command', command: '' }] }
-  },
-  {
-    eventName: 'ElicitationResult',
-    definition: { matcher: '*', hooks: [{ type: 'command', command: '' }] }
-  }
+  matchedEvent('Elicitation'),
+  matchedEvent('ElicitationResult')
 ] as const
 
 // A batch end releases a permission wait Claude denied itself, which fires no Post* hook.
-const CLAUDE_POST_TOOL_BATCH_EVENT = {
-  eventName: 'PostToolBatch',
-  definition: { hooks: [{ type: 'command', command: '' }] }
-} as const
+const CLAUDE_POST_TOOL_BATCH_EVENT = commandEvent('PostToolBatch')
 
 export const CLAUDE_MANAGED_EVENTS = [
   ...CLAUDE_EVENTS,

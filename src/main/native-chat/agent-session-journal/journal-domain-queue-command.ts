@@ -1,3 +1,4 @@
+import { journalWriterCursor } from './journal-writer-head'
 import type Database from '../../sqlite/sync-database'
 import { recordSystemMailWithdrawal } from './writing/mail-withdrawal-receipts'
 import type { AgentJournalCursor } from '../../../shared/agent-session/journal/agent-session-journal-identity'
@@ -85,16 +86,7 @@ export function applyJournalDomainQueueCommand(
   operation: JournalDomainQueueOperation,
   savedAt: number
 ): JournalDomainQueueCommit {
-  if (!db.isTransaction) {
-    throw new Error('journal queue command requires its writer transaction')
-  }
-  const head = db
-    .prepare('SELECT last_sequence FROM journal_chat_state WHERE session_id=? AND epoch=?')
-    .get(target.sessionId, target.epoch)
-  if (!head) {
-    throw new Error('journal queue command targets a retired chat epoch')
-  }
-  const cursor = { epoch: target.epoch, sequence: Number(head.last_sequence) }
+  const cursor = journalWriterCursor(db, target, 'queue command')
   const current = (messageId: string) => journalDomainQueueRow(db, target, messageId)
   const claim = (
     body: AgentJournalMessageItem,

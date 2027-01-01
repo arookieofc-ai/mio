@@ -2,15 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 /** One link chip: an icon and a short name, cut to fit; the whole name and what a row says is on hover. */
-export function BotItemChipButton({
-  icon,
-  label,
-  suffix,
-  tip,
-  disabled,
-  onClick,
-  tooltip = true
-}: {
+export function BotItemChipButton(props: {
   icon: ReactNode
   label: string
   suffix?: string | null
@@ -21,20 +13,21 @@ export function BotItemChipButton({
    *  hear the tip as the chip's description. */
   tooltip?: boolean
 }): React.JSX.Element {
+  const { label, tip, tooltip = true } = props
   const descriptionId = useId()
   const described = !tooltip && Boolean(tip)
   const chip = (
     <button
       type="button"
-      disabled={disabled}
-      onClick={onClick}
+      disabled={props.disabled}
+      onClick={props.onClick}
       aria-describedby={described ? descriptionId : undefined}
       className="flex h-6 min-w-0 max-w-60 items-center gap-1.5 rounded-md border border-border bg-background px-1.5 text-xs text-foreground outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:text-muted-foreground disabled:hover:bg-background"
     >
-      <span className="flex size-3.5 shrink-0 items-center justify-center">{icon}</span>
+      <span className="flex size-3.5 shrink-0 items-center justify-center">{props.icon}</span>
       <span className="min-w-0 truncate">{label}</span>
-      {suffix ? (
-        <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">{suffix}</span>
+      {props.suffix ? (
+        <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">{props.suffix}</span>
       ) : null}
     </button>
   )

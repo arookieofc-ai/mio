@@ -15,9 +15,11 @@ import {
   githubPullRequestStateUpdate
 } from '../item-detail/mobile-task-item-state-operations'
 import { githubReviewCommentWrite } from '../item-detail/mobile-task-item-comment-operations'
+import { runProjectBoardMutation } from '../item-detail/mobile-task-github-actions'
 import { deleteDraftIfUnchanged } from '../item-detail/task-draft-rows'
 import {
   type ProjectBoardTaskSyncModel,
+  patchProjectRow,
   projectRowTaskItem,
   useProjectBoardTaskSync
 } from './use-project-board-task-sync'
@@ -68,7 +70,6 @@ export function useMobileTasksProjectFileMergeActions<Model extends ProjectFileM
     prFileContents,
     projectMutating,
     projectRowDetail,
-    reportProjectRowError,
     setActionItem,
     setError,
     setExpandedPrFilePath,
@@ -77,7 +78,6 @@ export function useMobileTasksProjectFileMergeActions<Model extends ProjectFileM
     setPrFileCommentDrafts,
     setPrFileContents,
     beginFileLoad,
-    setProjectMutating,
     setProjectRowDetailError,
     setProjectRowItem
   } = model
@@ -191,18 +191,16 @@ export function useMobileTasksProjectFileMergeActions<Model extends ProjectFileM
       if (!body) {
         return
       }
-      setProjectMutating(true)
-      setProjectRowDetailError('')
       const commentFailedCopy = () =>
         translate('tasks.itemActions.addReviewCommentFailed', 'Failed to add review comment')
-      try {
+      await runProjectBoardMutation(model, row, commentFailedCopy, async () => {
         const reply = await githubReviewCommentWrite.request(
           client,
           {
             repo: `id:${repo.id}`,
-            prNumber: row.content.number,
+            prNumber: row.content.number!,
             prRepo: projectRowGitHubRepository(row, activeGitHubProjectHost),
-            commitId: projectRowDetail.headSha,
+            commitId: projectRowDetail.headSha!,
             path: file.path,
             line,
             body
@@ -228,12 +226,7 @@ export function useMobileTasksProjectFileMergeActions<Model extends ProjectFileM
           ...detail,
           comments: [...detail.comments, comment]
         }))
-      } catch (err) {
-        triggerError()
-        reportProjectRowError(row, err instanceof Error ? err.message : commentFailedCopy())
-      } finally {
-        setProjectMutating(false)
-      }
+      })
     },
     [
       activeGitHubProjectHost,
@@ -260,16 +253,14 @@ export function useMobileTasksProjectFileMergeActions<Model extends ProjectFileM
         return
       }
       const syncTaskLists = captureProjectBoardTaskSync()
-      setProjectMutating(true)
-      setProjectRowDetailError('')
       const mergeFailedCopy = () =>
         translate('tasks.projectBoard.mergePullRequestFailed', 'Failed to merge pull request')
-      try {
+      await runProjectBoardMutation(model, row, mergeFailedCopy, async () => {
         const reply = await githubPullRequestMerge.request(
           client,
           {
             repo: `id:${repo.id}`,
-            prNumber: row.content.number,
+            prNumber: row.content.number!,
             prRepo: projectRowGitHubRepository(row, activeGitHubProjectHost),
             method,
             expectedHeadSha:
@@ -288,20 +279,11 @@ export function useMobileTasksProjectFileMergeActions<Model extends ProjectFileM
         if (queued) {
           return
         }
-        const markMerged = (candidate: GitHubProjectRow): GitHubProjectRow =>
-          candidate.id === row.id
-            ? { ...candidate, content: { ...candidate.content, state: 'MERGED' } }
-            : candidate
-        setProjectRowItem((current) => (current ? markMerged(current) : current))
-        setGithubProjectTable((table) =>
-          table ? { ...table, rows: table.rows.map(markMerged) } : table
-        )
-      } catch (err) {
-        triggerError()
-        reportProjectRowError(row, err instanceof Error ? err.message : mergeFailedCopy())
-      } finally {
-        setProjectMutating(false)
-      }
+        patchProjectRow(row, setProjectRowItem, setGithubProjectTable, (candidate) => ({
+          ...candidate,
+          content: { ...candidate.content, state: 'MERGED' }
+        }))
+      })
     },
     [
       activeGitHubProjectHost,

@@ -103,12 +103,10 @@ export function abandonWorkerDispatch(
   }
 }
 
-export type WorkerDispatchAbandonMethods = {
-  abandonWorkerDispatch: typeof abandonWorkerDispatch
+export function workerDispatchAbandonMethods() {
+  return {
+    abandonWorkerDispatch
+  }
 }
 
-export function attachWorkerDispatchAbandon(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    abandonWorkerDispatch
-  })
-}
+export type WorkerDispatchAbandonMethods = ReturnType<typeof workerDispatchAbandonMethods>

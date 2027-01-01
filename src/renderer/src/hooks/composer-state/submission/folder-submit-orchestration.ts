@@ -1,3 +1,5 @@
+import type { ComposerTargetState } from '../composer-target-state-contract'
+import type { ComposerModel } from '../composer-model'
 import { projectGroupHookOwner } from '../../../../../shared/workspace-setup/hooks/workspace-hook-owner'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { PROJECT_GROUP_FOLDER_SETUP_RUNTIME_CAPABILITY } from '../../../../../shared/remote-runtime/protocol/worktree-runtime-capabilities'
@@ -8,35 +10,6 @@ import { getSetupConfig } from '../../../../../shared/workspace-setup/hooks/mio-
 import { confirmWorkspaceSetupDecision } from '@/lib/workspace/creation/setup/workspace-setup-trust'
 import { useAppStore } from '@/store/index'
 import type { QuickSubmitOptions } from './quick-creation-request'
-import type { ComposerModel } from '../composer-model'
-
-type FolderSubmitOrchestrationInput = Pick<
-  ComposerModel,
-  | 'groupSetup'
-  | 'revealSetupChoice'
-  | 'clearNewWorkspaceDraft'
-  | 'createFolderWorkspace'
-  | 'decisions'
-  | 'disabledTuiAgents'
-  | 'folderCreateDisabled'
-  | 'folderSourceRepos'
-  | 'folderTargetIsRemote'
-  | 'folderTargetRuntimeEnvironmentId'
-  | 'isSubmissionCancelled'
-  | 'lastAutoNameRef'
-  | 'linkedWorkItem'
-  | 'name'
-  | 'note'
-  | 'onCreated'
-  | 'persistDraft'
-  | 'resolvePendingSmartGitHubSubmit'
-  | 'selectedProjectGroup'
-  | 'setCreateError'
-  | 'setCreating'
-  | 'settings'
-  | 'taskSourceContext'
-  | 'telemetrySource'
->
 
 import { useCallback } from 'react'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
@@ -50,33 +23,31 @@ import {
 } from '@/lib/workspace/creation/workspace-create-error-format'
 import { toast } from 'sonner'
 
-export function useFolderSubmitOrchestration(input: FolderSubmitOrchestrationInput) {
+export function useFolderSubmitOrchestration(
+  targetState: ComposerTargetState,
+  {
+    folderCreateDisabled,
+    resolvePendingSmartGitHubSubmit
+  }: Pick<ComposerModel, 'folderCreateDisabled' | 'resolvePendingSmartGitHubSubmit'>
+) {
   const {
-    groupSetup,
-    revealSetupChoice,
     clearNewWorkspaceDraft,
     createFolderWorkspace,
     decisions,
-    disabledTuiAgents,
-    folderCreateDisabled,
-    folderSourceRepos,
-    folderTargetIsRemote,
-    folderTargetRuntimeEnvironmentId,
     isSubmissionCancelled,
-    lastAutoNameRef,
-    linkedWorkItem,
-    name,
-    note,
     onCreated,
     persistDraft,
-    resolvePendingSmartGitHubSubmit,
-    selectedProjectGroup,
-    setCreateError,
-    setCreating,
     settings,
-    taskSourceContext,
     telemetrySource
-  } = input
+  } = targetState.composerTargetStore
+  const { selectedProjectGroup } = targetState.initialTargetState
+  const { folderSourceRepos, folderTargetIsRemote, folderTargetRuntimeEnvironmentId } =
+    targetState.runtimeTargetSelection
+  const { linkedWorkItem, name, note, taskSourceContext } = targetState.sourceContextState
+  const { disabledTuiAgents } = targetState.workspaceIdentityState
+  const { revealSetupChoice, lastAutoNameRef, setCreateError, setCreating } =
+    targetState.asyncComposerState
+  const { groupSetup } = targetState.derivedComposerState
   const { canResolveFolderSmartGitHubSubmit } = decisions
 
   const submitFolderTarget = useCallback(

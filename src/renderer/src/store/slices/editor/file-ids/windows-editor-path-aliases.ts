@@ -53,18 +53,20 @@ export function matchesWindowsPathSpelling(
   return false
 }
 
+export type EditorFileIdentity = Pick<
+  OpenFile,
+  | 'filePath'
+  | 'worktreeId'
+  | 'runtimeEnvironmentId'
+  | 'externalSshTargetId'
+  | 'terminalArtifactGrantId'
+  | 'operationProvenance'
+>
+
 export function canReuseLocalWslAlias(
   state: AppState,
   existing: OpenFile,
-  file: Pick<
-    OpenFile,
-    | 'filePath'
-    | 'worktreeId'
-    | 'runtimeEnvironmentId'
-    | 'externalSshTargetId'
-    | 'terminalArtifactGrantId'
-    | 'operationProvenance'
-  >,
+  file: EditorFileIdentity,
   runtimeEnvironmentId: string | null | undefined,
   executionHostId?: string
 ): boolean {
@@ -93,15 +95,7 @@ export function canReuseLocalWslAlias(
 export function canReuseWindowsPathSpellingAlias(
   state: AppState,
   existing: OpenFile,
-  file: Pick<
-    OpenFile,
-    | 'filePath'
-    | 'worktreeId'
-    | 'runtimeEnvironmentId'
-    | 'externalSshTargetId'
-    | 'terminalArtifactGrantId'
-    | 'operationProvenance'
-  >,
+  file: EditorFileIdentity,
   runtimeEnvironmentId: string | null | undefined,
   executionHostId?: string,
   precomputedFileWindowsKey?: string

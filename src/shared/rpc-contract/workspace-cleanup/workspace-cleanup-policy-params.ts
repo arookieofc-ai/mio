@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   WORKSPACE_CLEANUP_INACTIVE_ACTIONS,
   WORKSPACE_CLEANUP_KEEP_WHEN_VALUES,
@@ -12,24 +12,20 @@ const CleanupDays = lazyZodSchema(() =>
 )
 
 // Whole rule sets only: a client writes back every rule it read.
-export const WorkspaceCleanupRulesParam = lazyZodSchema(() =>
-  z
+export const WorkspaceCleanupRulesParam = lazyStrictZodObject(() => ({
+  merged: z.object({ enabled: z.boolean() }).strict(),
+  unchanged: z.object({ enabled: z.boolean(), afterDays: CleanupDays }).strict(),
+  inactive: z
     .object({
-      merged: z.object({ enabled: z.boolean() }).strict(),
-      unchanged: z.object({ enabled: z.boolean(), afterDays: CleanupDays }).strict(),
-      inactive: z
-        .object({
-          enabled: z.boolean(),
-          afterDays: CleanupDays,
-          action: z.enum(WORKSPACE_CLEANUP_INACTIVE_ACTIONS)
-        })
-        .strict(),
-      automationRuns: z.object({ enabled: z.boolean() }).strict(),
-      orchestrationWorkers: z.object({ enabled: z.boolean() }).strict(),
-      keepWhen: z.enum(WORKSPACE_CLEANUP_KEEP_WHEN_VALUES)
+      enabled: z.boolean(),
+      afterDays: CleanupDays,
+      action: z.enum(WORKSPACE_CLEANUP_INACTIVE_ACTIONS)
     })
-    .strict()
-)
+    .strict(),
+  automationRuns: z.object({ enabled: z.boolean() }).strict(),
+  orchestrationWorkers: z.object({ enabled: z.boolean() }).strict(),
+  keepWhen: z.enum(WORKSPACE_CLEANUP_KEEP_WHEN_VALUES)
+}))
 
 /** Null clears the project override so it inherits the host's rules again. */
 export const RepoWorkspaceCleanupPolicyParam = lazyZodSchema(() =>

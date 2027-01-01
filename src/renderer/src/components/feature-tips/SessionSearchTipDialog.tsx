@@ -10,7 +10,11 @@ import { translate } from '@/i18n/i18n'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { FeatureTipActions } from './FeatureTipActions'
 import { getLocalizedFeatureTipCopy } from './feature-tip-localized-copy'
-import { FeatureTipDialogFrame, FeatureTipSettingsLine } from './FeatureTipDialogFrame'
+import {
+  type FeatureTipPromptProps,
+  FeatureTipDialogFrame,
+  FeatureTipSettingsLine
+} from './FeatureTipDialogFrame'
 import { SessionSearchFeatureTipVisual } from './SessionSearchFeatureTipVisual'
 import type { SessionSearchTipStage } from './use-session-search-tip-setup'
 
@@ -95,12 +99,7 @@ export function SessionSearchTipDialog({
   onSettingsClick,
   stage,
   status
-}: {
-  open: boolean
-  tip: FeatureTip
-  primaryBusy: boolean
-  onOpenChange: (open: boolean) => void
-  onPrimaryAction: () => void
+}: Omit<FeatureTipPromptProps, 'onSkip'> & {
   onSettingsClick: () => void
   stage: SessionSearchTipStage
   status: AiVaultSearchStatus | null

@@ -185,7 +185,7 @@ export function getGate(this: OrchestrationDb, id: string): DecisionGateRow | un
     | undefined
 }
 
-const decisionGateStoreMethods = {
+export const decisionGateStoreMethods = {
   createGate,
   resolveGate,
   timeoutGate,
@@ -194,7 +194,3 @@ const decisionGateStoreMethods = {
 }
 
 export type DecisionGateStoreMethods = typeof decisionGateStoreMethods
-
-export function attachDecisionGateStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, decisionGateStoreMethods)
-}

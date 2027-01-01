@@ -142,16 +142,7 @@ const unframed = (body: React.JSX.Element): React.ReactNode => body
  * A setup dialog that needs Mio Cloud: signed out it asks first, and once signed in shows `children`,
  * which start their setup then. `resume` re-reads what the sign-in changed before they show.
  */
-export function MioCloudSignInGate({
-  hostId,
-  title,
-  reason,
-  onCancel,
-  resume,
-  frame = unframed,
-  corner,
-  children
-}: {
+export function MioCloudSignInGate(props: {
   hostId?: ExecutionHostId
   title: string
   reason: string
@@ -163,20 +154,21 @@ export function MioCloudSignInGate({
   frame?: (body: React.JSX.Element) => React.ReactNode
   children: React.ReactNode
 }): React.JSX.Element {
-  const needsSignIn = useMioCloudSignedOut(hostId)
+  const { resume, frame = unframed } = props
+  const needsSignIn = useMioCloudSignedOut(props.hostId)
   const [resuming, setResuming] = useState(false)
   if (!needsSignIn && !resuming) {
-    return <>{children}</>
+    return <>{props.children}</>
   }
   return (
     <>
       {frame(
         <MioCloudSignInDialogBody
-          title={title}
-          reason={reason}
-          onCancel={onCancel}
+          title={props.title}
+          reason={props.reason}
+          onCancel={props.onCancel}
           onSignedIn={() => whileBusy(setResuming, async () => resume?.())}
-          corner={corner}
+          corner={props.corner}
         />
       )}
     </>

@@ -1,3 +1,7 @@
+import {
+  isCombinedDiffTab,
+  isReloadableSingleFileDiffTab
+} from '../loading/editor-panel-diff-reload'
 import { detectLanguage } from '../../../../../shared/editor-language/editor-language-detect'
 import { canPreviewLanguage } from '@/lib/browser/documents/file-preview'
 import type { useAppStore } from '@/store/index'
@@ -64,19 +68,8 @@ export function getEditorPanelRenderModel({
   customEditors = [],
   customEditorChoice
 }: EditorPanelRenderModelParams) {
-  const isSingleDiff =
-    activeFile.mode === 'diff' &&
-    activeFile.diffSource !== undefined &&
-    activeFile.diffSource !== 'combined-all' &&
-    activeFile.diffSource !== 'combined-uncommitted' &&
-    activeFile.diffSource !== 'combined-branch' &&
-    activeFile.diffSource !== 'combined-commit'
-  const isCombinedDiff =
-    activeFile.mode === 'diff' &&
-    (activeFile.diffSource === 'combined-all' ||
-      activeFile.diffSource === 'combined-uncommitted' ||
-      activeFile.diffSource === 'combined-branch' ||
-      activeFile.diffSource === 'combined-commit')
+  const isSingleDiff = isReloadableSingleFileDiffTab(activeFile)
+  const isCombinedDiff = isCombinedDiffTab(activeFile)
   // Why: diff drafts vanish on save, so shebang detection there would flicker; diffs stay name-based.
   const resolvedLanguage =
     activeFile.mode === 'diff'

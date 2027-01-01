@@ -11,6 +11,7 @@ import {
   type BotMember
 } from '../../../../../shared/bot-types'
 import type { BotWhoCanAskService } from '../BotWhoCanAskList'
+import { workspaceWhoCanAskCopy } from '../who-can-ask-workspace-copy'
 import { botSlackErrorMessage } from './bot-slack-copy'
 
 /**
@@ -45,23 +46,15 @@ export function useSlackWhoCanAsk(bot: Bot, rowTeamId?: string): BotWhoCanAskSer
           teamId: rowTeamId
         }),
       errorMessage: (code) => botSlackErrorMessage(code, hostName),
-      searchPlaceholder: t('bots.whoCanAsk.searchIn', 'Search people in {{workspace}}', {
-        workspace: place
-      }),
-      peopleHeading: t('bots.whoCanAsk.peopleIn', 'People in {{workspace}}', {
-        workspace: place
-      }),
-      noMatch: (query) => ({
-        title: t('bots.whoCanAsk.noOneNamed', 'No one named “{{query}}” in {{workspace}}', {
-          query,
-          workspace: place
-        }),
-        detail: t(
+      ...workspaceWhoCanAskCopy(
+        t,
+        place,
+        t(
           'bots.whoCanAsk.noMatchDetail',
           'Members, guests and people from other organizations in {{workspace}}’s Slack can be added. Anyone else gets a private note to ask you.',
           { workspace: place }
         )
-      }),
+      ),
       ownerId,
       ownerName,
       kind: 'slack',

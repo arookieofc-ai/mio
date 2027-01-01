@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FolderOpen, Puzzle, RotateCw, Settings2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import type {
   BrowserExtensionActionResult,
   BrowserExtensionListing,
@@ -22,11 +22,9 @@ import { Switch } from '@/components/ui/switch'
 import { getBrowserExtensionsSearchEntry } from './browser-extensions-search'
 import { BrowserExtensionsWebStoreInstall } from './BrowserExtensionsWebStoreInstall'
 
-type BrowserExtensionsSectionProps = {
+type BrowserExtensionsSectionProps = SettingsBinding & {
   profileId: string
   profileLabel: string
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
 }
 
 function ExtensionRow({

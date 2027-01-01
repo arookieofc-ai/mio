@@ -16,6 +16,7 @@ import {
 import { classifyThrownUsageRequestError } from '../usage-request-failure-kind'
 import { mapKimiUsageResponse } from './kimi-usage-mapping'
 import { isDefinitiveAbsence as isMissingPathError } from '../../../../shared/errors/definitive-filesystem-absence'
+import { emptyUsageResult } from '../empty-usage-result'
 
 const API_TIMEOUT_MS = 10_000
 const CREDENTIALS_READ_TIMEOUT_MS = 5_000
@@ -59,7 +60,10 @@ const textReadByPath = new Map<string, SharedAuthFilesystemOperation<TextReadRes
 
 function readErrorMessage(err: unknown): string {
   // Timeout rejection may expose message without an Error prototype.
-  const message = (err as { message?: unknown } | null)?.message
+  const message =
+    err != null && (typeof err === 'object' || typeof err === 'function') && 'message' in err
+      ? err.message
+      : undefined
   return typeof message === 'string' ? message : 'Unable to read Kimi credentials'
 }
 
@@ -139,15 +143,7 @@ function result(
   error: string | null,
   usageMetadata?: UsageRateLimitMetadata
 ): ProviderRateLimits {
-  return {
-    provider: 'kimi',
-    session: null,
-    weekly: null,
-    updatedAt: Date.now(),
-    error,
-    status,
-    ...(usageMetadata ? { usageMetadata } : {})
-  }
+  return emptyUsageResult('kimi', Date.now(), status, error, usageMetadata)
 }
 
 /** Read usage from host/WSL credentials selected by home (#12370); config chooses credential slot and usage URL.

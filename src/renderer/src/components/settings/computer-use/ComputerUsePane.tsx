@@ -15,6 +15,7 @@ import { ComputerUseSkillSetupPanel } from './ComputerUseSkillSetupPanel'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { COMPUTER_USE_SETTINGS_TARGET_ID } from './computer-use-search'
+import { MacOsPermissionRowInfo, useWindowFocusRefresh } from '../permissions/macos-permission-row'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 
@@ -198,18 +199,7 @@ function ComputerUseSetup(): React.JSX.Element {
     }
   }, [])
 
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
-
-  // Refresh after returning from System Settings instead of polling an idle pane.
-  useEffect(() => {
-    const onFocus = (): void => {
-      void refresh()
-    }
-    window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
-  }, [refresh])
+  useWindowFocusRefresh(refresh)
 
   const openPermission = async (id: ComputerUsePermissionId): Promise<void> => {
     useAppStore.getState().recordFeatureInteraction('computer-use-setup')
@@ -351,26 +341,13 @@ function ComputerUseSetup(): React.JSX.Element {
                 data-settings-row=""
                 className="flex items-center justify-between gap-4 py-3"
               >
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="mt-0.5 text-muted-foreground">{permission.icon}</div>
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium">
-                        {t(permission.labelKey, permission.labelDefault)}
-                      </span>
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${statusClass(
-                          status
-                        )}`}
-                      >
-                        {statusLabel(status, t)}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {t(permission.descriptionKey, permission.descriptionDefault)}
-                    </p>
-                  </div>
-                </div>
+                <MacOsPermissionRowInfo
+                  icon={permission.icon}
+                  label={t(permission.labelKey, permission.labelDefault)}
+                  statusClassName={statusClass(status)}
+                  statusContent={statusLabel(status, t)}
+                  description={t(permission.descriptionKey, permission.descriptionDefault)}
+                />
                 <div className="flex w-28 shrink-0 justify-end">
                   <Button
                     variant="outline"

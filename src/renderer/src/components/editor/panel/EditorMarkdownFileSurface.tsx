@@ -15,51 +15,52 @@ import type { MarkdownRenderState } from '../markdown/render-mode/markdown-rende
 import { RichMarkdownErrorBoundary } from '../rich-markdown/instance/RichMarkdownErrorBoundary'
 import type { useMarkdownDocuments } from '../markdown/documents/useMarkdownDocuments'
 
-type MarkdownDocumentsController = ReturnType<typeof useMarkdownDocuments>
-
-export function EditorMarkdownFileSurface({
-  activeFile,
-  viewStateScopeId,
-  editorViewStateKey,
-  currentContent,
-  mdViewMode,
-  inlineMarkdownRenderState,
-  showMarkdownTableOfContents,
-  showMarkdownFrontmatter,
-  onCloseMarkdownTableOfContents,
-  markdownAnnotationsEnabled,
-  markdownDocuments,
-  getMarkdownSourceLineOffset,
-  handleContentChange,
-  handleDirtyStateHint,
-  monacoEditor
-}: {
+export type MarkdownViewProps = {
   activeFile: OpenFile
   viewStateScopeId: string
-  editorViewStateKey: string
-  currentContent: string
   mdViewMode: MarkdownViewMode
-  inlineMarkdownRenderState: MarkdownRenderState | null
   showMarkdownTableOfContents: boolean
-  showMarkdownFrontmatter: boolean
   onCloseMarkdownTableOfContents: () => void
   markdownAnnotationsEnabled: boolean
-  markdownDocuments: MarkdownDocumentsController
+  markdownDocuments: ReturnType<typeof useMarkdownDocuments>
+}
+
+export type MarkdownEditProps = MarkdownViewProps & {
+  editorViewStateKey: string
+  inlineMarkdownRenderState: MarkdownRenderState | null
+  showMarkdownFrontmatter: boolean
   getMarkdownSourceLineOffset: (frontMatterRaw: string) => number
   handleContentChange: (content: string) => void
   handleDirtyStateHint: (dirty: boolean) => void
-  monacoEditor: React.JSX.Element
-}): React.JSX.Element {
+}
+
+export function EditorMarkdownFileSurface(
+  props: MarkdownEditProps & {
+    currentContent: string
+    monacoEditor: React.JSX.Element
+  }
+): React.JSX.Element {
+  const {
+    activeFile,
+    viewStateScopeId,
+    editorViewStateKey,
+    currentContent,
+    mdViewMode,
+    markdownDocuments,
+    getMarkdownSourceLineOffset,
+    handleContentChange,
+    monacoEditor
+  } = props
   const t = useTranslate()
   const setSizeOverride = useAppStore((s) => s.setMarkdownRichModeSizeOverride)
 
   if (activeFile.conflict?.conflictStatus === 'unresolved') {
     return <div className="h-full min-h-0">{monacoEditor}</div>
   }
-  if (!inlineMarkdownRenderState) {
+  if (!props.inlineMarkdownRenderState) {
     return <div className="h-full min-h-0">{monacoEditor}</div>
   }
-  const { renderMode, richModeUnsupportedMessage } = inlineMarkdownRenderState
+  const { renderMode, richModeUnsupportedMessage } = props.inlineMarkdownRenderState
   if (renderMode === 'source' && mdViewMode === 'rich') {
     // Only size fallbacks allow override; unsupported syntax cannot safely round-trip.
     const isSizeFallback = richModeUnsupportedMessage === null
@@ -119,13 +120,13 @@ export function EditorMarkdownFileSurface({
               operationProvenance={activeFile.operationProvenance}
               scrollCacheKey={`${editorViewStateKey}:rich`}
               onContentChange={onContentChange}
-              onDirtyStateHint={handleDirtyStateHint}
+              onDirtyStateHint={props.handleDirtyStateHint}
               onSave={onSave}
               onOpenDocLink={markdownDocuments.onOpenDocLink}
               markdownDocuments={markdownDocuments.markdownDocuments}
-              showTableOfContents={showMarkdownTableOfContents}
-              onCloseTableOfContents={onCloseMarkdownTableOfContents}
-              markdownAnnotationsEnabled={markdownAnnotationsEnabled}
+              showTableOfContents={props.showMarkdownTableOfContents}
+              onCloseTableOfContents={props.onCloseMarkdownTableOfContents}
+              markdownAnnotationsEnabled={props.markdownAnnotationsEnabled}
               markdownAnnotationFilePath={activeFile.relativePath}
               markdownSourceLineOffset={
                 frontMatter ? getMarkdownSourceLineOffset(frontMatter.raw) : 0
@@ -133,7 +134,7 @@ export function EditorMarkdownFileSurface({
               markdownReviewContent={currentContent}
               // Place frontmatter below the toolbar to keep formatting controls at the top.
               headerSlot={
-                frontMatter && showMarkdownFrontmatter ? (
+                frontMatter && props.showMarkdownFrontmatter ? (
                   <FrontMatterBanner inner={markdownFrontMatterInner(frontMatter)} />
                 ) : null
               }
@@ -163,9 +164,9 @@ export function EditorMarkdownFileSurface({
             sourceRelativePath={activeFile.relativePath}
             sourceRuntimeEnvironmentId={activeFile.runtimeEnvironmentId}
             scrollCacheKey={`${editorViewStateKey}:preview`}
-            showTableOfContents={showMarkdownTableOfContents}
-            onCloseTableOfContents={onCloseMarkdownTableOfContents}
-            markdownAnnotationsEnabled={markdownAnnotationsEnabled}
+            showTableOfContents={props.showMarkdownTableOfContents}
+            onCloseTableOfContents={props.onCloseMarkdownTableOfContents}
+            markdownAnnotationsEnabled={props.markdownAnnotationsEnabled}
             {...markdownDocuments.previewProps}
           />
         </div>

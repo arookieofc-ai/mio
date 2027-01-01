@@ -2,6 +2,7 @@ import { GENERAL_SETTING_ANCHORS } from './general-setting-anchors'
 import { getGeneralSubPageTitle, type GeneralSubPage } from './general-sub-pages'
 import type React from 'react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { OpenInMenuEditor, type useOpenInMenuDraft } from './OpenInMenuSetting'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
@@ -19,11 +20,9 @@ import {
   useSettingsHostLabel
 } from '../host-scope/use-host-setting'
 
-type GeneralWorkspaceSettingsSectionProps = {
+type GeneralWorkspaceSettingsSectionProps = SettingsBinding & {
   openInDraft: ReturnType<typeof useOpenInMenuDraft>
   page: GeneralSubPage
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
   updateSettingsOrThrow?: (updates: Partial<GlobalSettings>) => void | Promise<void>
   defaultsSupported?: boolean
   sourceDefaultsSupported?: boolean

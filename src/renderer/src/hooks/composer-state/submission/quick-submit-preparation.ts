@@ -1,5 +1,5 @@
-import type { QuickSubmitPreparationInput } from './quick-submit-input-contract'
-
+import type { ComposerTargetState } from '../composer-target-state-contract'
+import type { ComposerModel } from '../composer-model'
 import { useCallback } from 'react'
 import { settleComposerSubmit } from '@/lib/workspace/creation/composer-submit-cancellation'
 import { getWorkspaceSourceProvider } from '../../../../../shared/new-workspace/workspace-source'
@@ -19,33 +19,26 @@ import { resolveWorktreeCreateBaseBranch } from '@/runtime/source-control/worktr
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { PendingSmartGitHubSubmitResolution } from '../linked-work-items/source-selection-decisions'
 
-export function useQuickSubmitPreparation(input: QuickSubmitPreparationInput) {
+export function useQuickSubmitPreparation(
+  targetState: ComposerTargetState,
+  prepareQuickSubmitSource: ComposerModel['prepareQuickSubmitSource']
+) {
+  const { enableIssueAutomation, isSubmissionCancelled, settings } = targetState.composerTargetStore
+  const { repoId } = targetState.initialTargetState
   const {
-    branchAutoNameRef,
-    branchIntent,
-    branchNameOverridePreservesNameEdits,
-    checkedHooksContextKey,
-    commitHookCheckIfCurrent,
-    enableIssueAutomation,
-    isSubmissionCancelled,
-    loadHookCheckForRepo,
-    name,
-    note,
-    prepareQuickSubmitSource,
-    repoId,
-    resolvedSetupDecision,
     selectedRepo,
     selectedRepoExecutionHostId,
     selectedRepoHookContextKey,
-    selectedRepoIsGit,
-    revealSetupChoice,
-    settings,
-    setupConfig,
-    setupSupport,
-    setupDecision,
-    setupPolicy,
-    smartNameMode
-  } = input
+    selectedRepoIsGit
+  } = targetState.runtimeTargetSelection
+  const { name, note } = targetState.sourceContextState
+  const { branchIntent, branchNameOverridePreservesNameEdits, smartNameMode } =
+    targetState.workspaceIdentityState
+  const { branchAutoNameRef, checkedHooksContextKey, revealSetupChoice, setupDecision } =
+    targetState.asyncComposerState
+  const { commitHookCheckIfCurrent, loadHookCheckForRepo } = targetState.providerRuntimeSync
+  const { resolvedSetupDecision, setupConfig, setupSupport, setupPolicy } =
+    targetState.derivedComposerState
 
   const prepareQuickSubmit = useCallback(
     async (

@@ -1,10 +1,10 @@
 // On-demand file download handler for `mio lark read <messageRef> --download <fileKey>`.
 import type { ConnectorActionResponse } from '../../shared/connector-action-contract'
 import {
-  classifyDownloadedAttachment,
-  MAX_INBOUND_FILE_BYTES
+  MAX_INBOUND_FILE_BYTES,
+  saveDownloadedLocalAttachment
 } from '../external-conversations/connector-inbound-attachments'
-import { abortedLocalAction, type LocalActionContext } from '../local-connectors/chat-actions'
+import type { LocalActionContext } from '../local-connectors/chat-actions'
 import { getAgentSessionAttachmentStore } from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 import { mapLarkActionError, type ParsedLarkRef } from './lark-action-refs'
 import {
@@ -91,19 +91,13 @@ export async function handleLarkReadDownload(
     return mapLarkActionError(error, { verb: 'read', label })
   }
   const { bytes, contentType } = downloaded
-  if (bytes.byteLength === 0) {
-    return refuse('failed', 'That Feishu / Lark file is empty.')
-  }
-  const aborted = abortedLocalAction(context.signal, 'Nothing downloaded.')
-  if (aborted) {
-    return aborted
-  }
-  const { fileName: name, mimeType: type } = classifyDownloadedAttachment(item, bytes, contentType)
-  const filePath = await store.storeFile(name, bytes)
-  return {
-    ok: true,
-    result: {
-      download: { id: item.key, name, ...(type ? { type } : {}), size: bytes.byteLength, filePath }
-    }
-  }
+  return saveDownloadedLocalAttachment({
+    store,
+    id: item.key,
+    item,
+    bytes,
+    contentType,
+    emptyLabel: 'Feishu / Lark',
+    signal: context.signal
+  })
 }

@@ -6,7 +6,6 @@ import {
   OPENCODE_STARTUP_PROMPT_PLUGIN_DIRECTORY
 } from '../../../shared/agent-launch/plugins/opencode/opencode-startup-prompt-install'
 import { resolveOpenCodeConfigDirectory } from '../../../shared/agent-launch/plugins/opencode/opencode-config-directory'
-import { materializeOmpFreshConfig } from '../../../shared/agent-launch/startup/omp-fresh-config'
 // Install remotely because host paths and Electron services are unavailable to the relay.
 // Receive plugin source at session-ready: relay and desktop update independently, so bundled copies could stay stale.
 import { createHash } from 'node:crypto'
@@ -17,23 +16,12 @@ import { join } from 'node:path'
 import { safeRemoveOverlay } from '../../../main/pty/scrollback/overlay-mirror'
 import type { PiAgentKind } from '../../../shared/agent-launch/catalog/pi-agent-kind'
 import {
-  installOpenCodePluginInCanonicalConfig,
-  isRelayOpenCodeOverlayPath,
-  type OpenCodeAgent
-} from '../opencode/opencode-canonical-config'
-import { writeRelayOmpStatusExtension } from './omp-status-extension'
-import {
   openCodeTuiPluginDirName,
   writeOpenCodeTuiPlugin
 } from '../../../shared/agent-launch/plugins/opencode/opencode-tui-plugin-install'
-type LegacyOverlayAgentKind = Exclude<PiAgentKind, 'prime-agent'>
 const RELAY_HOOKS_DIR = '.mio-relay'
 const OPENCODE_OVERLAY_SUBDIR = 'opencode-overlays'
 const OPENCODE2_OVERLAY_SUBDIR = 'opencode2-overlays'
-const PI_OVERLAY_SUBDIR_BY_KIND: Record<LegacyOverlayAgentKind, string> = {
-  pi: 'pi-overlays',
-  omp: 'omp-overlays'
-}
 const OPENCODE_PLUGIN_FILE = 'mio-opencode-status.js'
 const OPENCODE2_PLUGIN_FILE = 'mio-opencode2-status.js'
 // Mio's own entries (either major, file and TUI copy) are never mirrored from user config.
@@ -43,8 +31,6 @@ const MIO_OPENCODE_PLUGIN_ENTRIES = new Set([
 ])
 const PI_EXTENSION_FILE = 'mio-agent-status.ts'
 const PI_AGENT_SUBDIR = 'agent'
-const OMP_MANAGED_STATUS_EXTENSION_DIR = 'omp-managed-status-extension'
-// Bare OMP uses relay-managed status without creating ~/.omp; match the local installer.
 const MIO_MANAGED_EXTENSION_MARKER = '@mio-managed-pi-extension'
 function withMioManagedPiExtensionMarker(source: string): string {
   return source.includes(MIO_MANAGED_EXTENSION_MARKER)
@@ -88,17 +74,12 @@ export class PluginOverlayManager {
   private homeDir: string
   private opencodeRoot: string
   private opencode2Root: string
-  private piRoots: Record<LegacyOverlayAgentKind, string>
   constructor(opts?: { homeDir?: string }) {
     const home = opts?.homeDir ?? homedir()
     this.homeDir = home
     this.claudeAgentView = new RelayClaudeAgentViewPlugin(home)
     this.opencodeRoot = join(home, RELAY_HOOKS_DIR, OPENCODE_OVERLAY_SUBDIR)
     this.opencode2Root = join(home, RELAY_HOOKS_DIR, OPENCODE2_OVERLAY_SUBDIR)
-    this.piRoots = {
-      pi: join(home, RELAY_HOOKS_DIR, PI_OVERLAY_SUBDIR_BY_KIND.pi),
-      omp: join(home, RELAY_HOOKS_DIR, PI_OVERLAY_SUBDIR_BY_KIND.omp)
-    }
   }
   // Refresh cached source for future PTYs; running agents retain the source they loaded at startup.
   setSources(sources: PluginSources): void {
@@ -127,11 +108,8 @@ export class PluginOverlayManager {
   hasOpenCodeSource(agent: 'opencode' | 'opencode2' = 'opencode'): boolean {
     return Boolean(agent === 'opencode2' ? this.opencode2PluginSource : this.opencodePluginSource)
   }
-  hasPiSource(kind?: PiAgentKind): boolean {
-    if (kind) {
-      return this.getPiExtensionSource(kind) !== null
-    }
-    return Object.values(this.piExtensionSources).some((source) => source !== null)
+  hasPiSource(kind: PiAgentKind): boolean {
+    return this.getPiExtensionSource(kind) !== null
   }
   private getPiExtensionSource(kind: PiAgentKind): string | null {
     const source = this.piExtensionSources[kind]
@@ -206,35 +184,6 @@ export class PluginOverlayManager {
     }
   }
 
-  hasOpenCode2Source(): boolean {
-    return this.hasOpenCodeSource('opencode2')
-  }
-
-  /** Install into OpenCode's normal global config root without changing its environment. */
-  installOpenCodePlugin(
-    agent: OpenCodeAgent,
-    environment: NodeJS.ProcessEnv | Record<string, string>
-  ): boolean {
-    const source = agent === 'opencode2' ? this.opencode2PluginSource : this.opencodePluginSource
-    return source
-      ? installOpenCodePluginInCanonicalConfig(source, agent, environment, this.homeDir)
-      : false
-  }
-
-  isRelayOverlayPath(path: string): boolean {
-    return isRelayOpenCodeOverlayPath(path, this.homeDir)
-  }
-
-  materializeOpenCode2(id: string, existingConfigDir?: string): string | null {
-    return this.materializeOpenCode(id, existingConfigDir, 'opencode2')
-  }
-
-  private getDefaultPiAgentDir(kind: PiAgentKind, configDirName?: string): string {
-    const root =
-      kind === 'omp' ? configDirName || PI_AGENT_HOME_DIR_NAME.omp : PI_AGENT_HOME_DIR_NAME[kind]
-    return join(this.homeDir, root, PI_AGENT_SUBDIR)
-  }
-
   private canOverwritePiExtension(path: string): boolean {
     try {
       return readFileSync(path, 'utf8').includes(MIO_MANAGED_EXTENSION_MARKER)
@@ -243,39 +192,14 @@ export class PluginOverlayManager {
     }
   }
 
-  materializeOmpFreshConfig(): string {
-    return materializeOmpFreshConfig(
-      join(this.homeDir, RELAY_HOOKS_DIR, OMP_MANAGED_STATUS_EXTENSION_DIR)
-    )
-  }
-
   /** Install status into the selected Pi-compatible agent home. */
-  materializePi(
-    id: string,
-    existingAgentDir?: string,
-    kind: PiAgentKind = 'pi',
-    options?: { materializeDefaultHome?: boolean; configDirName?: string }
-  ): MaterializePiResult | null {
+  materializePi(kind: 'pi' | 'omp'): MaterializePiResult | null {
     const extensionSource = this.getPiExtensionSource(kind)
-    if (!extensionSource || !isUsableId(id)) {
+    if (!extensionSource) {
       return null
     }
     try {
-      const sourceAgentDir =
-        existingAgentDir ?? this.getDefaultPiAgentDir(kind, options?.configDirName)
-      if (existingAgentDir && !existsSync(existingAgentDir)) {
-        return null
-      }
-      const materializeDefaultHome = options?.materializeDefaultHome !== false
-      if (!existingAgentDir && !existsSync(sourceAgentDir) && !materializeDefaultHome) {
-        // Why: match local titlebar-extension-service bare-shell OMP policy —
-        // status wrapper only, never mkdir ~/.omp for unused agents.
-        if (kind === 'omp') {
-          const statusExtensionPath = writeRelayOmpStatusExtension(this.homeDir, extensionSource)
-          return statusExtensionPath ? { statusExtensionPath } : null
-        }
-        return null
-      }
+      const sourceAgentDir = join(this.homeDir, PI_AGENT_HOME_DIR_NAME[kind], PI_AGENT_SUBDIR)
       const extensionsDir = join(sourceAgentDir, 'extensions')
       mkdirSync(extensionsDir, { recursive: true })
       const extensionPath = join(extensionsDir, PI_EXTENSION_FILE)
@@ -292,22 +216,6 @@ export class PluginOverlayManager {
         `[plugin-overlay] failed to install ${kind} extension: ${err instanceof Error ? err.message : String(err)}\n`
       )
       return null
-    }
-  }
-
-  clearOverlay(id: string): void {
-    if (!isUsableId(id)) {
-      return
-    }
-    const safe = safeDirName(id)
-    for (const root of [this.opencodeRoot, this.opencode2Root, ...Object.values(this.piRoots)]) {
-      try {
-        safeRemoveOverlay(join(root, safe), root)
-      } catch (err) {
-        process.stderr.write(
-          `[plugin-overlay] failed to remove overlay dir ${join(root, safe)}: ${err instanceof Error ? err.message : String(err)}\n`
-        )
-      }
     }
   }
 }

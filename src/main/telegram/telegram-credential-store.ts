@@ -1,6 +1,5 @@
 // Per-bot encrypted credential store for local Telegram bots.
 import { randomUUID } from 'node:crypto'
-import { readFile, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as z from 'zod'
 import {
@@ -8,14 +7,9 @@ import {
   TELEGRAM_BOT_TOKEN_PATTERN,
   TELEGRAM_NUMERIC_ID_PATTERN
 } from '../../shared/connector-bot-telegram-contract'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { connectorStateFolder } from '../bots/profile-state-root'
-import { writeSealedConnectorCredentials } from '../connector-cloud/local-connector-host-lifecycle'
-import { credentialFileExists, inCredentialFileOrder } from '../credentials/credential-file-io'
-import {
-  CredentialDecryptionError,
-  readStoredCredentialToken
-} from '../credentials/integration-credential-file'
+import { EncryptedConnectorCredentialStore } from '../local-connectors/encrypted-credential-store'
 
 const TelegramBotCredentialSchema = lazyZodSchema(() =>
   z
@@ -39,12 +33,10 @@ const TelegramBotCredentialSchema = lazyZodSchema(() =>
     })
 )
 
-const TelegramBotsFileSchema = lazyZodSchema(() =>
-  z.object({
-    version: z.literal(1),
-    bots: z.record(z.string().min(1), TelegramBotCredentialSchema)
-  })
-)
+const TelegramBotsFileSchema = lazyZodObject(() => ({
+  version: z.literal(1),
+  bots: z.record(z.string().min(1), TelegramBotCredentialSchema)
+}))
 
 export type TelegramBotCredential = {
   telegramBotId: string
@@ -78,68 +70,48 @@ export function defaultTelegramCredentialStorePath(userDataPath?: string): strin
   return join(connectorStateFolder('telegram', userDataPath), 'bots.enc')
 }
 
-function isEnoentError(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
-}
-
 export class TelegramCredentialStore {
-  private readonly filePath: string
+  private readonly store: EncryptedConnectorCredentialStore<TelegramBotCredential, 'bots'>
 
   constructor(filePath: string = defaultTelegramCredentialStorePath()) {
-    this.filePath = filePath
+    this.store = new EncryptedConnectorCredentialStore({
+      service: 'Telegram',
+      collectionKey: 'bots',
+      filePath,
+      parseRecord: (raw) => TelegramBotCredentialSchema.parse(raw),
+      parseCollection: (raw) => {
+        const parsed = TelegramBotsFileSchema.safeParse(raw)
+        return parsed.success ? parsed.data.bots : null
+      }
+    })
   }
 
   get path(): string {
-    return this.filePath
+    return this.store.path
   }
 
-  listBots(): Promise<TelegramBotCredential[]> {
-    return this.serialized(async () => Object.values(await this.readMap()))
-  }
-
-  getBot(telegramBotId: string): Promise<TelegramBotCredential | null> {
-    return this.serialized(async () => (await this.readMap())[telegramBotId] ?? null)
-  }
-
-  getBotsForBot(botId: string): Promise<TelegramBotCredential[]> {
-    return this.serialized(async () =>
-      Object.values(await this.readMap()).filter((entry) => entry.botId === botId)
-    )
-  }
+  listBots = (): Promise<TelegramBotCredential[]> => this.store.list()
+  getBot = (telegramBotId: string): Promise<TelegramBotCredential | null> =>
+    this.store.get(telegramBotId)
+  getBotsForBot = (botId: string): Promise<TelegramBotCredential[]> => this.store.listForBot(botId)
 
   saveBot(input: TelegramBotCredentialInput): Promise<TelegramBotCredential> {
-    return this.serialized(async () => {
-      const map = await this.readMap()
-      const current = map[input.telegramBotId]
-      const installationId =
+    return this.store.save(input.telegramBotId, (current) => ({
+      ...input,
+      installationId:
         input.installationId ??
         (current?.botId === input.botId ? current.installationId : undefined) ??
-        randomUUID()
-      const saved: TelegramBotCredential = TelegramBotCredentialSchema.parse({
-        ...input,
-        installationId,
-        updatedAt: input.updatedAt ?? new Date().toISOString()
-      })
-      map[saved.telegramBotId] = saved
-      await this.writeMap(map)
-      return saved
-    })
+        randomUUID(),
+      updatedAt: input.updatedAt ?? new Date().toISOString()
+    }))
   }
 
   /** Atomically overwrites an unreadable store with a single validated bot entry. */
   overwriteWithBot(input: TelegramBotCredentialInput): Promise<TelegramBotCredential> {
-    return this.serialized(async () => {
-      const saved: TelegramBotCredential = TelegramBotCredentialSchema.parse({
-        ...input,
-        installationId: input.installationId ?? randomUUID(),
-        updatedAt: input.updatedAt ?? new Date().toISOString()
-      })
-      await writeSealedConnectorCredentials(
-        'Telegram',
-        this.filePath,
-        JSON.stringify({ version: 1, bots: { [saved.telegramBotId]: saved } })
-      )
-      return saved
+    return this.store.overwriteWith(input.telegramBotId, {
+      ...input,
+      installationId: input.installationId ?? randomUUID(),
+      updatedAt: input.updatedAt ?? new Date().toISOString()
     })
   }
 
@@ -147,92 +119,15 @@ export class TelegramCredentialStore {
     telegramBotId: string,
     patch: TelegramBotCredentialPatch
   ): Promise<TelegramBotCredential | null> {
-    return this.serialized(async () => {
-      const map = await this.readMap()
-      const existing = map[telegramBotId]
-      if (!existing) {
-        return null
-      }
-      const next: TelegramBotCredential = TelegramBotCredentialSchema.parse({
-        ...existing,
-        ...patch,
-        telegramBotId,
-        installationId: existing.installationId,
-        updatedAt: patch.updatedAt ?? new Date().toISOString()
-      })
-      map[telegramBotId] = next
-      await this.writeMap(map)
-      return next
-    })
+    return this.store.update(telegramBotId, (existing) => ({
+      ...existing,
+      ...patch,
+      telegramBotId,
+      installationId: existing.installationId,
+      updatedAt: patch.updatedAt ?? new Date().toISOString()
+    }))
   }
 
-  deleteBot(telegramBotId: string): Promise<boolean> {
-    return this.serialized(async () => {
-      const map = await this.readMap()
-      if (!(telegramBotId in map)) {
-        return false
-      }
-      delete map[telegramBotId]
-      await this.writeMap(map)
-      return true
-    })
-  }
-
-  deleteBotsForBot(botId: string): Promise<string[]> {
-    return this.serialized(async () => {
-      const map = await this.readMap()
-      const removed: string[] = []
-      for (const [telegramBotId, entry] of Object.entries(map)) {
-        if (entry.botId === botId) {
-          removed.push(telegramBotId)
-          delete map[telegramBotId]
-        }
-      }
-      if (removed.length > 0) {
-        await this.writeMap(map)
-      }
-      return removed
-    })
-  }
-
-  private serialized<T>(operation: () => Promise<T>): Promise<T> {
-    return inCredentialFileOrder(`${this.filePath}.mutation`, operation)
-  }
-
-  private async readMap(): Promise<Record<string, TelegramBotCredential>> {
-    if (!(await credentialFileExists(this.filePath))) {
-      return {}
-    }
-    const raw = await readFile(this.filePath)
-    const token = readStoredCredentialToken('Telegram', raw)
-    if (!token) {
-      return {}
-    }
-    let parsedJson: unknown
-    try {
-      parsedJson = JSON.parse(token)
-    } catch {
-      throw new CredentialDecryptionError('Telegram')
-    }
-    const parsed = TelegramBotsFileSchema.safeParse(parsedJson)
-    if (!parsed.success) {
-      throw new CredentialDecryptionError('Telegram')
-    }
-    return { ...parsed.data.bots }
-  }
-
-  private async writeMap(bots: Record<string, TelegramBotCredential>): Promise<void> {
-    if (Object.keys(bots).length === 0) {
-      try {
-        await unlink(this.filePath)
-      } catch (error) {
-        if (!isEnoentError(error)) {
-          throw error
-        }
-      }
-      return
-    }
-    const payload = JSON.stringify({ version: 1, bots })
-    await writeSealedConnectorCredentials('Telegram', this.filePath, payload)
-  }
+  deleteBot = (telegramBotId: string): Promise<boolean> => this.store.delete(telegramBotId)
+  deleteBotsForBot = (botId: string): Promise<string[]> => this.store.deleteForBot(botId)
 }

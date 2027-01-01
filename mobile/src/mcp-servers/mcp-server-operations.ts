@@ -2,7 +2,7 @@
 // screen names. Every one is refused while the host's switch is off, which the screen never reaches.
 import * as z from 'zod'
 import type { McpFileAgent } from '../../../src/shared/mcp-servers/mcp-servers'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import {
   rpcResultVariant,
   type NamedRpcResultReader
@@ -76,15 +76,10 @@ function operation<Method extends RpcMethodName, Variant extends string, Value>(
   method: Method,
   read: NamedRpcResultReader<Variant, Value>
 ) {
-  return bindDeferredRpcOperation(
-    defineRpcOperation({
-      name: method,
-      method,
-      acceptance: 'require-result-or-throw-message',
-      barrier: 'after-caller-barrier',
-      read
-    })
-  )
+  return deferredRpc.requireResultOrThrowMessage({
+    method,
+    read
+  })
 }
 
 export const mcpServersListRead = operation(

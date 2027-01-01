@@ -1,7 +1,7 @@
 import { useContext } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { EditorCommandOwnerContext } from '../commands/editor-command-owner-context'
-import type { MarkdownViewMode, OpenFile } from '@/store/slices/editor/types/open-file'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { PendingEditorReveal } from '@/store/slices/editor/types/pending-editor-reveal'
 import { matchesPendingEditorReveal } from '@/lib/editor/editor-view-reveal-match'
 import type { GitDiffResult } from '../../../../../shared/git/diff/git-diff-compare-types'
@@ -29,9 +29,7 @@ import {
 import { CustomEditorExternalChangeBanner } from '../external-changes/CustomEditorExternalChangeBanner'
 import { PluginFileTypeSuggestion } from '../plugin-editors/PluginFileTypeSuggestion'
 import { BinaryFileDefaultAppButton } from '../document-media/BinaryFileDefaultAppButton'
-import type { useMarkdownDocuments } from '../markdown/documents/useMarkdownDocuments'
-import { EditorMarkdownFileSurface } from './EditorMarkdownFileSurface'
-import type { MarkdownRenderState } from '../markdown/render-mode/markdown-render-mode'
+import { EditorMarkdownFileSurface, type MarkdownEditProps } from './EditorMarkdownFileSurface'
 import type { ActivePluginCustomEditor } from '@/store/plugins/file-editors/plugin-custom-editors'
 import { PluginEditorSourceFallbackNotice } from '../plugin-editors/PluginEditorNeedsDesktopNotice'
 import PluginCustomEditorFrame from '../plugin-editors/PluginCustomEditorFrame'
@@ -44,81 +42,57 @@ import { isEditorWritableView } from '../save/queue/editor-save-writer-view'
 const noopEditorContentChange = (_content: string): void => {}
 const noopEditorSave = async (_content: string): Promise<boolean> => false
 
-type MarkdownDocumentsController = ReturnType<typeof useMarkdownDocuments>
-
-export function EditorEditFileSurface({
-  activeFile,
-  viewStateScopeId,
-  editorViewStateKey,
-  diffViewStateKey,
-  pdfViewStateKey,
-  pdfPreferenceKey,
-  fileContent,
-  diffContent,
-  editBuffer,
-  activeConflictEntry,
-  monacoLanguage,
-  isMarkdown,
-  isMermaid,
-  isSvg = false,
-  isCsv,
-  isNotebook,
-  customEditor,
-  mdViewMode,
-  inlineMarkdownRenderState,
-  isChangesMode,
-  sideBySide,
-  showMarkdownTableOfContents,
-  showMarkdownFrontmatter,
-  onCloseMarkdownTableOfContents,
-  markdownAnnotationsEnabled,
-  pendingEditorReveal,
-  markdownDocuments,
-  getConflictNavigation,
-  getMarkdownSourceLineOffset,
-  handleContentChange,
-  handleDirtyStateHint,
-  handleSave,
-  reloadContent
-}: {
-  activeFile: OpenFile
-  viewStateScopeId: string
-  editorViewStateKey: string
-  diffViewStateKey: string
-  pdfViewStateKey: string
-  pdfPreferenceKey: string
-  fileContent: FileContent | undefined
-  diffContent: GitDiffResult | undefined
-  editBuffer: string | undefined
-  activeConflictEntry: GitStatusEntry | null
-  monacoLanguage: string
-  isMarkdown: boolean
-  isMermaid: boolean
-  isSvg?: boolean
-  isCsv: boolean
-  isNotebook: boolean
-  customEditor?: ActivePluginCustomEditor | null
-  mdViewMode: MarkdownViewMode
-  inlineMarkdownRenderState: MarkdownRenderState | null
-  isChangesMode: boolean
-  sideBySide: boolean
-  showMarkdownTableOfContents: boolean
-  showMarkdownFrontmatter: boolean
-  onCloseMarkdownTableOfContents: () => void
-  markdownAnnotationsEnabled: boolean
-  pendingEditorReveal: PendingEditorReveal | null
-  markdownDocuments: MarkdownDocumentsController
-  getConflictNavigation: (
-    file: OpenFile,
-    content: string,
-    viewStateId: string
-  ) => EditorConflictNavigation | undefined
-  getMarkdownSourceLineOffset: (frontMatterRaw: string) => number
-  handleContentChange: (content: string) => void
-  handleDirtyStateHint: (dirty: boolean) => void
-  handleSave: (content: string) => Promise<boolean>
-  reloadContent: (file: OpenFile, options?: ReloadContentOptions) => void
-}): React.JSX.Element {
+export function EditorEditFileSurface(
+  props: MarkdownEditProps & {
+    diffViewStateKey: string
+    pdfViewStateKey: string
+    pdfPreferenceKey: string
+    fileContent: FileContent | undefined
+    diffContent: GitDiffResult | undefined
+    editBuffer: string | undefined
+    activeConflictEntry: GitStatusEntry | null
+    monacoLanguage: string
+    isMarkdown: boolean
+    isMermaid: boolean
+    isSvg?: boolean
+    isCsv: boolean
+    isNotebook: boolean
+    customEditor?: ActivePluginCustomEditor | null
+    isChangesMode: boolean
+    sideBySide: boolean
+    pendingEditorReveal: PendingEditorReveal | null
+    getConflictNavigation: (
+      file: OpenFile,
+      content: string,
+      viewStateId: string
+    ) => EditorConflictNavigation | undefined
+    handleSave: (content: string) => Promise<boolean>
+    reloadContent: (file: OpenFile, options?: ReloadContentOptions) => void
+  }
+): React.JSX.Element {
+  const {
+    activeFile,
+    viewStateScopeId,
+    editorViewStateKey,
+    pdfPreferenceKey,
+    fileContent,
+    editBuffer,
+    monacoLanguage,
+    isMarkdown,
+    isMermaid,
+    isSvg = false,
+    isCsv,
+    isNotebook,
+    customEditor,
+    mdViewMode,
+    markdownAnnotationsEnabled,
+    markdownDocuments,
+    getConflictNavigation,
+    handleContentChange,
+    handleDirtyStateHint,
+    handleSave,
+    reloadContent
+  } = props
   const t = useTranslate()
   const isCommandOwner = useContext(EditorCommandOwnerContext)
   if (activeFile.conflict?.kind === 'conflict-placeholder') {
@@ -173,7 +147,7 @@ export function EditorEditFileSurface({
           src={fileContent.mediaUrl}
           mimeType={fileContent.mimeType ?? 'video/mp4'}
           filePath={activeFile.filePath}
-          playbackCacheKey={pdfViewStateKey}
+          playbackCacheKey={props.pdfViewStateKey}
           source={fileContent.byteSource}
         />
       )
@@ -197,7 +171,7 @@ export function EditorEditFileSurface({
               filePath={activeFile.filePath}
               mimeType={fileContent.mimeType}
               preferenceKey={pdfPreferenceKey}
-              scrollCacheKey={pdfViewStateKey}
+              scrollCacheKey={props.pdfViewStateKey}
               focusPane={{ file: activeFile, viewStateId: viewStateScopeId }}
               editFileId={isEditorWritableView(activeFile) ? activeFile.id : null}
             />
@@ -229,17 +203,17 @@ export function EditorEditFileSurface({
       />
     ) : null
 
-  if (isChangesMode) {
+  if (props.isChangesMode) {
     const changesView = (
       <ChangesModeView
         activeFile={activeFile}
-        dc={diffContent}
+        dc={props.diffContent}
         modifiedContent={currentContent}
-        activeConflictEntry={activeConflictEntry}
+        activeConflictEntry={props.activeConflictEntry}
         resolvedLanguage={monacoLanguage}
-        sideBySide={sideBySide}
+        sideBySide={props.sideBySide}
         viewStateScopeId={viewStateScopeId}
-        diffViewStateKey={diffViewStateKey}
+        diffViewStateKey={props.diffViewStateKey}
         onContentChange={handleContentChange}
         onSave={isMarkdown ? markdownDocuments.mdSave : handleSave}
       />
@@ -256,8 +230,8 @@ export function EditorEditFileSurface({
     )
   }
 
-  const reveal = matchesPendingEditorReveal(pendingEditorReveal, activeFile, viewStateScopeId)
-    ? pendingEditorReveal
+  const reveal = matchesPendingEditorReveal(props.pendingEditorReveal, activeFile, viewStateScopeId)
+    ? props.pendingEditorReveal
     : null
   // Remount per pane/path so cleanup snapshots scroll instead of reusing an instance across files.
   const monacoRemountKey = `${viewStateScopeId}\u0000${activeFile.filePath}`
@@ -321,13 +295,13 @@ export function EditorEditFileSurface({
       editorViewStateKey={editorViewStateKey}
       currentContent={currentContent}
       mdViewMode={mdViewMode}
-      inlineMarkdownRenderState={inlineMarkdownRenderState}
-      showMarkdownTableOfContents={showMarkdownTableOfContents}
-      showMarkdownFrontmatter={showMarkdownFrontmatter}
-      onCloseMarkdownTableOfContents={onCloseMarkdownTableOfContents}
+      inlineMarkdownRenderState={props.inlineMarkdownRenderState}
+      showMarkdownTableOfContents={props.showMarkdownTableOfContents}
+      showMarkdownFrontmatter={props.showMarkdownFrontmatter}
+      onCloseMarkdownTableOfContents={props.onCloseMarkdownTableOfContents}
       markdownAnnotationsEnabled={markdownAnnotationsEnabled}
       markdownDocuments={markdownDocuments}
-      getMarkdownSourceLineOffset={getMarkdownSourceLineOffset}
+      getMarkdownSourceLineOffset={props.getMarkdownSourceLineOffset}
       handleContentChange={handleContentChange}
       handleDirtyStateHint={handleDirtyStateHint}
       monacoEditor={monacoEditor}
@@ -393,7 +367,7 @@ export function EditorEditFileSurface({
       {activeFile.conflict && (
         <ConflictBanner
           file={activeFile}
-          entry={activeConflictEntry}
+          entry={props.activeConflictEntry}
           conflictNavigation={getConflictNavigation(activeFile, currentContent, viewStateScopeId)}
         />
       )}

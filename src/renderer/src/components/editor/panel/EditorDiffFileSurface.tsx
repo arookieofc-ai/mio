@@ -6,45 +6,23 @@ import { getDiffContentSignature } from '../diff/sections/diff-content-signature
 import { DiffViewer, ImageDiffViewer, MarkdownPreview } from '../editor-lazy-views'
 import { ExternalFileChangeBanner } from '../external-changes/ExternalFileChangeBanner'
 import { MarkdownPreviewSizeGate } from '../markdown-preview/render-tree/MarkdownPreviewSizeGate'
-import type { useMarkdownDocuments } from '../markdown/documents/useMarkdownDocuments'
+import type { MarkdownViewProps } from './EditorMarkdownFileSurface'
 
-type MarkdownDocumentsController = ReturnType<typeof useMarkdownDocuments>
-
-export function EditorDiffFileSurface({
-  activeFile,
-  diffContent,
-  editBuffer,
-  resolvedLanguage,
-  sideBySide,
-  viewStateScopeId,
-  diffViewStateKey,
-  mdViewMode,
-  isMarkdown,
-  showMarkdownTableOfContents,
-  onCloseMarkdownTableOfContents,
-  markdownAnnotationsEnabled,
-  markdownDocuments,
-  onContentChange,
-  onSave,
-  reloadContent
-}: {
-  activeFile: OpenFile
-  diffContent: GitDiffResult | undefined
-  editBuffer: string | undefined
-  resolvedLanguage: string
-  sideBySide: boolean
-  viewStateScopeId: string
-  diffViewStateKey: string
-  mdViewMode: 'source' | 'preview' | 'rich'
-  isMarkdown: boolean
-  showMarkdownTableOfContents: boolean
-  onCloseMarkdownTableOfContents: () => void
-  markdownAnnotationsEnabled: boolean
-  markdownDocuments: MarkdownDocumentsController
-  onContentChange: (content: string) => void
-  onSave: (content: string) => Promise<boolean>
-  reloadContent: (file: OpenFile) => void
-}): React.JSX.Element {
+export function EditorDiffFileSurface(
+  props: MarkdownViewProps & {
+    diffContent: GitDiffResult | undefined
+    editBuffer: string | undefined
+    resolvedLanguage: string
+    sideBySide: boolean
+    diffViewStateKey: string
+    isMarkdown: boolean
+    onContentChange: (content: string) => void
+    onSave: (content: string) => Promise<boolean>
+    reloadContent: (file: OpenFile) => void
+  }
+): React.JSX.Element {
+  const { activeFile, diffContent, editBuffer, diffViewStateKey, mdViewMode, isMarkdown } = props
+  const { markdownDocuments, onContentChange, onSave } = props
   const t = useTranslate()
   if (!diffContent) {
     return (
@@ -68,7 +46,7 @@ export function EditorDiffFileSurface({
           modifiedContent={diffContent.modifiedContent}
           filePath={activeFile.relativePath}
           mimeType={diffContent.mimeType}
-          sideBySide={sideBySide}
+          sideBySide={props.sideBySide}
         />
       )
     }
@@ -105,7 +83,7 @@ export function EditorDiffFileSurface({
       <ExternalFileChangeBanner
         file={activeFile}
         currentContent={modifiedDiffContent}
-        reloadContent={reloadContent}
+        reloadContent={props.reloadContent}
         readOnly={!isEditable}
       />
     ) : null
@@ -128,7 +106,7 @@ export function EditorDiffFileSurface({
         <div className="min-h-0 flex-1">
           <MarkdownPreviewSizeGate content={modifiedDiffContent} isDiff>
             <MarkdownPreview
-              key={`${viewStateScopeId}:${diffViewStateKey}`}
+              key={`${props.viewStateScopeId}:${diffViewStateKey}`}
               content={modifiedDiffContent}
               filePath={activeFile.filePath}
               sourceFileId={activeFile.id}
@@ -136,9 +114,9 @@ export function EditorDiffFileSurface({
               sourceRelativePath={activeFile.relativePath}
               sourceRuntimeEnvironmentId={activeFile.runtimeEnvironmentId}
               scrollCacheKey={`${diffViewStateKey}:preview`}
-              showTableOfContents={showMarkdownTableOfContents}
-              onCloseTableOfContents={onCloseMarkdownTableOfContents}
-              markdownAnnotationsEnabled={markdownAnnotationsEnabled}
+              showTableOfContents={props.showMarkdownTableOfContents}
+              onCloseTableOfContents={props.onCloseMarkdownTableOfContents}
+              markdownAnnotationsEnabled={props.markdownAnnotationsEnabled}
               {...markdownDocuments.previewProps}
             />
           </MarkdownPreviewSizeGate>
@@ -154,7 +132,7 @@ export function EditorDiffFileSurface({
     <DiffViewer
       // Refresh through modifiedModelKey; keying the widget by content would remount and flash on save.
       // DiffViewer wires edit tracking and save only at mount, so a file/symlink swap must remount it.
-      key={`${viewStateScopeId}:${diffReloadNonce}:${isEditable}`}
+      key={`${props.viewStateScopeId}:${diffReloadNonce}:${isEditable}`}
       modelKey={diffViewStateKey}
       modelOwnerKey={activeFile.id}
       originalModelKey={originalModelKey}
@@ -163,10 +141,10 @@ export function EditorDiffFileSurface({
       modifiedContent={modifiedDiffContent}
       largeDiffRenderLimit={diffContent.largeDiffRenderLimit}
       largeDiffSaveContentAvailable={largeDiffSaveContentAvailable}
-      language={resolvedLanguage}
+      language={props.resolvedLanguage}
       filePath={activeFile.filePath}
       relativePath={activeFile.relativePath}
-      sideBySide={sideBySide}
+      sideBySide={props.sideBySide}
       editable={isEditable}
       worktreeId={activeFile.worktreeId}
       noteSource={activeFile}

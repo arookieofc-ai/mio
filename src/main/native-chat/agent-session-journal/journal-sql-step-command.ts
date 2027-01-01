@@ -1,5 +1,5 @@
 import type Database from '../../sqlite/sync-database'
-import type { JournalWriterCommand } from './journal-writer-command'
+import type { JournalCommandFor } from './journal-writer-command'
 import { finishJournalSqlCommand } from './journal-sql-command-result'
 import { runJournalSqlSteps, journalSqlTextSteps } from './journal-sql-steps'
 import { applyJournalSqlMessageSteps } from './journal-sql-message-commit'
@@ -8,9 +8,7 @@ import { applyJournalSqlMessageSteps } from './journal-sql-message-commit'
 export function applyJournalSqlStepCommand(
   db: Database.Database,
   stateDirectory: string,
-  command: JournalWriterCommand & {
-    operation: Extract<JournalWriterCommand['operation'], { kind: 'steps' }>
-  },
+  command: JournalCommandFor<'steps'>,
   savedAt: number
 ) {
   if (command.effects) {

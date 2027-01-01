@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import type { AutomationBotResultsTo } from '../automations/automation-definition'
 import {
   WEBHOOK_ADAPTERS,
@@ -27,74 +27,64 @@ export const WEBHOOK_ERROR_CODES = [
 const HookId = lazyZodSchema(() => z.string().regex(WEBHOOK_HOOK_ID_PATTERN, 'Missing hook id'))
 
 /** webhooks.card → WebhookSummary. */
-export const WebhookCard = lazyZodSchema(() => z.object({ hookId: HookId }))
+export const WebhookCard = lazyZodObject(() => ({ hookId: HookId }))
 /** webhooks.list → { hooks: WebhookSummary[] }: the bot's hooks, for the Webhooks row. */
-export const WebhooksList = lazyZodSchema(() =>
-  z.object({ botId: requiredString('Missing bot id') })
-)
+export const WebhooksList = lazyZodObject(() => ({ botId: requiredString('Missing bot id') }))
 /** webhooks.calls → { calls: WebhookCallRow[] }: the hook's recent calls, newest first. */
-export const WebhookCalls = lazyZodSchema(() => z.object({ hookId: HookId }))
+export const WebhookCalls = lazyZodObject(() => ({ hookId: HookId }))
 /** webhooks.reveal → WebhookKey, on the owner's click. */
-export const WebhookReveal = lazyZodSchema(() => z.object({ hookId: HookId }))
+export const WebhookReveal = lazyZodObject(() => ({ hookId: HookId }))
 
 const CallId = lazyZodSchema(() => z.string().regex(WEBHOOK_CALL_ID_PATTERN, 'Missing call id'))
 const OperationId = requiredString('Missing operation id')
 const Filter = lazyZodSchema(() => z.string().min(1))
 
 /** webhooks.call → WebhookCallText: one call, fenced as the caller's words. */
-export const WebhookCallShow = lazyZodSchema(() => z.object({ hookId: HookId, callId: CallId }))
+export const WebhookCallShow = lazyZodObject(() => ({ hookId: HookId, callId: CallId }))
 /** webhooks.check → WebhookCheckResult: how many recent calls the filters, or the hook's own, match. */
-export const WebhookCheck = lazyZodSchema(() =>
-  z.object({
-    hookId: HookId,
-    filters: z
-      .object({
-        where: z
-          .array(
-            z
-              .object({
-                path: Filter,
-                op: z.enum(WEBHOOK_WHERE_OPS),
-                values: z.array(z.string()).optional()
-              })
-              .strict()
-          )
-          .optional(),
-        textContains: Filter.optional(),
-        pick: z.array(Filter).optional(),
-        subjectFrom: Filter.optional(),
-        subject: Filter.optional()
-      })
-      .strict()
-      .optional()
-  })
-)
+export const WebhookCheck = lazyZodObject(() => ({
+  hookId: HookId,
+  filters: z
+    .object({
+      where: z
+        .array(
+          z
+            .object({
+              path: Filter,
+              op: z.enum(WEBHOOK_WHERE_OPS),
+              values: z.array(z.string()).optional()
+            })
+            .strict()
+        )
+        .optional(),
+      textContains: Filter.optional(),
+      pick: z.array(Filter).optional(),
+      subjectFrom: Filter.optional(),
+      subject: Filter.optional()
+    })
+    .strict()
+    .optional()
+}))
 /** webhooks.sample → { callId }: a real run, flagged as a sample, that skips the sender's checks. One per click's operationId. */
-export const WebhookSample = lazyZodSchema(() =>
-  z.object({ hookId: HookId, operationId: OperationId })
-)
+export const WebhookSample = lazyZodObject(() => ({ hookId: HookId, operationId: OperationId }))
 /** webhooks.pause: pauses or resumes the hook's automation, and so the hook. */
-export const WebhookPause = lazyZodSchema(() => z.object({ hookId: HookId, paused: z.boolean() }))
+export const WebhookPause = lazyZodObject(() => ({ hookId: HookId, paused: z.boolean() }))
 /** webhooks.delete: deletes the hook; its automation goes too when nothing else starts it. */
-export const WebhookDelete = lazyZodSchema(() => z.object({ hookId: HookId }))
+export const WebhookDelete = lazyZodObject(() => ({ hookId: HookId }))
 /** webhooks.rotate → { cancelledCalls }: a new key; stopNow fails the old one at once. */
-export const WebhookRotate = lazyZodSchema(() =>
-  z.object({
-    hookId: HookId,
-    operationId: OperationId,
-    stopNow: z.boolean()
-  })
-)
+export const WebhookRotate = lazyZodObject(() => ({
+  hookId: HookId,
+  operationId: OperationId,
+  stopNow: z.boolean()
+}))
 /** webhooks.secret → { secret? }: a pasted provider secret, or one Mio generates and shows once here. */
-export const WebhookSecret = lazyZodSchema(() =>
-  z.object({
-    hookId: HookId,
-    operationId: OperationId,
-    adapter: z.enum(WEBHOOK_ADAPTERS),
-    secret: z.string().min(1).optional(),
-    generate: z.literal(true).optional()
-  })
-)
+export const WebhookSecret = lazyZodObject(() => ({
+  hookId: HookId,
+  operationId: OperationId,
+  adapter: z.enum(WEBHOOK_ADAPTERS),
+  secret: z.string().min(1).optional(),
+  generate: z.literal(true).optional()
+}))
 
 /** Recent calls the filters match, don't match, or can't be told (body cut short or no longer kept).
  *  ignored: those of the unknown the hook's filters ignored, whose body was never kept; absent from

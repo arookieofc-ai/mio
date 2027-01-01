@@ -60,10 +60,7 @@ export async function withHooksJsonPathLock<T>(
     return await run()
   }
   const previous = pathWriteQueues.get(lockKey) ?? Promise.resolve()
-  let release!: () => void
-  const current = new Promise<void>((resolve) => {
-    release = resolve
-  })
+  const { promise: current, resolve: release } = Promise.withResolvers<void>()
   const tail = previous.then(() => current)
   pathWriteQueues.set(lockKey, tail)
   await previous

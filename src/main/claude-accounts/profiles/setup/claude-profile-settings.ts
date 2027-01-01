@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
+import { isRecord } from '../../../../shared/validation/is-record'
 import { isNativeApiHome } from '../../../providers/accounts/native-api-home'
 import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
 import { readClaudeProfileObject, type ClaudeProfileRead } from '../claude-profile-paths'
@@ -23,10 +24,6 @@ const PRIVATE_SETTINGS_KEYS = new Set([
 
 const PRIVATE_ENV_KEYS: ReadonlySet<string> = new Set(CLAUDE_AUTH_ENV_VARS)
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 function isPrivateEnvEntry(name: string, value: unknown): boolean {
   const normalized = name.toUpperCase()
   if (PRIVATE_ENV_KEYS.has(normalized)) {
@@ -45,7 +42,7 @@ function selectSharedSettings(source: Record<string, unknown>): Record<string, u
     if (PRIVATE_SETTINGS_KEYS.has(key)) {
       continue
     }
-    if (key === 'env' && isPlainRecord(value)) {
+    if (key === 'env' && isRecord(value)) {
       const sharedEnv = Object.fromEntries(
         Object.entries(value).filter(([name, entry]) => !isPrivateEnvEntry(name, entry))
       )
@@ -60,7 +57,7 @@ function selectSharedSettings(source: Record<string, unknown>): Record<string, u
 }
 
 function selectPrivateEnv(value: unknown): Record<string, unknown> {
-  if (!isPlainRecord(value)) {
+  if (!isRecord(value)) {
     return {}
   }
   return Object.fromEntries(
@@ -94,7 +91,7 @@ function mergeSettings(
     if (key === 'env') {
       const privateEnv = selectPrivateEnv(current.value.env)
       const hasPrivateEnv = Object.keys(privateEnv).length > 0
-      if (Object.hasOwn(defaults, 'env') && isPlainRecord(defaults.env)) {
+      if (Object.hasOwn(defaults, 'env') && isRecord(defaults.env)) {
         if (hasPrivateEnv) {
           const privateNames = new Set(Object.keys(privateEnv).map((name) => name.toUpperCase()))
           const sharedEnv = Object.fromEntries(

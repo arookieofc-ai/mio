@@ -37,17 +37,6 @@ export function repoBelongsToAnyMiodSource(repo: Repo, targetIds: ReadonlySet<st
   return repoMatchesMiodTargets(repo, targetIds)
 }
 
-export function projectGroupBelongsToMiodSource(
-  group: Pick<ProjectGroup, 'connectionId' | 'executionHostId'>,
-  targetId: string
-): boolean {
-  if (group.connectionId === targetId) {
-    return true
-  }
-  const host = parseExecutionHostId(group.executionHostId)
-  return host?.kind === 'ssh' && host.targetId === targetId
-}
-
 export function projectGroupBelongsToAnyMiodSource(
   group: Pick<ProjectGroup, 'connectionId' | 'executionHostId'>,
   targetIds: ReadonlySet<string>

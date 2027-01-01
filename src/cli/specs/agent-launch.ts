@@ -1,54 +1,37 @@
 import type { CommandSpec } from '../discovery/command-spec'
-import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { commandSpec } from './command-options'
 
 export const AGENT_LAUNCH_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['agent', 'launch'],
-    summary: 'Start an agent in an existing workspace, as a chat or a terminal',
-    usage:
-      'mio agent launch --agent <id> [--worktree <selector>] [--prompt <text>] [--model <id>] [--effort <level>] [--surface chat|terminal] [--focus] [--retry-launch <operationId>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'agent',
-      'worktree',
-      'prompt',
-      'model',
-      'effort',
-      'surface',
-      'focus',
-      'retry-launch'
-    ],
-    notes: [
-      'Starts the agent the way a new agent tab does: as a chat when your Chat | CLI choice for the agent is Chat and the agent and host support it, otherwise as a terminal. The result says which (`outcome.kind`) and why (`receipt.detail`).',
-      '--surface chat|terminal picks for this launch instead of your setting. --surface terminal always runs the agent CLI; --surface chat is refused when Mio can establish before starting anything that this agent cannot open as a chat there. If support cannot be checked, the launch can fall back to a terminal. If chat becomes unavailable after creating a workspace, Mio keeps the workspace, setup and default tabs, then opens a terminal; the receipt explains the fallback.',
-      '--worktree defaults to the native folder workspace or worktree containing the current directory. For a new checkout with its agent, use `mio worktree create --agent`.',
-      '--model takes a provider model id (OMP also takes its model roles and selectors) and --effort a reasoning effort for that model; --effort requires --model. Pi takes a `provider/id` model and maps --effort to `--thinking` (off, minimal, low, medium, high, xhigh, max). They apply to either surface.',
-      'The tab opens without switching focus; pass --focus to switch to it.',
-      'If the launch reply is lost, re-issue the same command from the same directory on the same host with --retry-launch <operationId> from the error. Never retry as a fresh launch; older hosts require inspecting the workspace first.'
-    ],
-    examples: [
-      'mio agent launch --agent codex --json',
-      'mio agent launch --agent codex --model gpt-6-astra --effort high --prompt "Write the design doc" --json',
-      'mio agent launch --agent claude --worktree path:/projects/myapp --focus'
-    ]
-  },
-  {
-    path: ['agent', 'installed'],
+  commandSpec(
+    'agent launch --agent <id> [--worktree <selector>] [--prompt <text>] [--model <id>] [--effort <level>] [--surface chat|terminal] [--focus] [--retry-launch <operationId>]',
+    {
+      summary: 'Start an agent in an existing workspace, as a chat or a terminal',
+      notes: [
+        'Starts the agent the way a new agent tab does: as a chat when your Chat | CLI choice for the agent is Chat and the agent and host support it, otherwise as a terminal. The result says which (`outcome.kind`) and why (`receipt.detail`).',
+        '--surface chat|terminal picks for this launch instead of your setting. --surface terminal always runs the agent CLI; --surface chat is refused when Mio can establish before starting anything that this agent cannot open as a chat there. If support cannot be checked, the launch can fall back to a terminal. If chat becomes unavailable after creating a workspace, Mio keeps the workspace, setup and default tabs, then opens a terminal; the receipt explains the fallback.',
+        '--worktree defaults to the native folder workspace or worktree containing the current directory. For a new checkout with its agent, use `mio worktree create --agent`.',
+        '--model takes a provider model id (OMP also takes its model roles and selectors) and --effort a reasoning effort for that model; --effort requires --model. Pi takes a `provider/id` model and maps --effort to `--thinking` (off, minimal, low, medium, high, xhigh, max). They apply to either surface.',
+        'The tab opens without switching focus; pass --focus to switch to it.',
+        'If the launch reply is lost, re-issue the same command from the same directory on the same host with --retry-launch <operationId> from the error. Never retry as a fresh launch; older hosts require inspecting the workspace first.'
+      ],
+      examples: [
+        'mio agent launch --agent codex --json',
+        'mio agent launch --agent codex --model gpt-6-astra --effort high --prompt "Write the design doc" --json',
+        'mio agent launch --agent claude --worktree path:/projects/myapp --focus'
+      ]
+    }
+  ),
+  commandSpec('agent installed [--worktree <selector>]', {
     summary: 'List the agent CLIs installed on this host, with the IDs --agent takes',
-    usage: 'mio agent installed [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree'],
     notes: [
       "Lists the agents Mio detects on the host that can start: ones turned off in Settings → Agents are left out, and ones set up there with a custom command are included. Each `id` is what `mio agent launch --agent` and `mio worktree create --agent` take; `default` marks the user's default agent.",
       'This lists installed agent CLIs, not running agents; use `mio agent list` for those.',
       '--worktree checks where that workspace runs agents, such as its SSH host or WSL distro. A stopped WSL distro is not started to check.'
     ],
     examples: ['mio agent installed --json', 'mio agent installed --worktree active']
-  },
-  {
-    path: ['agent', 'models'],
+  }),
+  commandSpec('agent models [--agent <id>] [--worktree <selector>]', {
     summary: 'List the provider model IDs installed agents can use at launch',
-    usage: 'mio agent models [--agent <id>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'agent', 'worktree'],
     notes: [
       'Omit --agent to list models across every installed agent that supports model listing, grouped by agent. Pass --agent <id> to query one agent (find IDs with `mio agent installed`).',
       'Use a listed model ID with --model in `mio agent launch` or `mio orchestration worker-start`.',
@@ -60,5 +43,5 @@ export const AGENT_LAUNCH_COMMAND_SPECS: CommandSpec[] = [
       'mio agent models --agent antigravity --json',
       'mio agent models --agent pi --worktree current'
     ]
-  }
+  })
 ]

@@ -84,22 +84,7 @@ export function RegionField({
   )
 }
 
-export function LarkSetupSteps({
-  bot,
-  step,
-  actions,
-  region,
-  setRegion,
-  manualRegion,
-  setManualRegion,
-  appId,
-  setAppId,
-  appSecret,
-  setAppSecret,
-  busy,
-  error,
-  reconnectAppId
-}: {
+export function LarkSetupSteps(props: {
   bot: Bot
   step: LarkSetupStep
   actions: LarkSetupActions
@@ -115,6 +100,7 @@ export function LarkSetupSteps({
   error: string | null
   reconnectAppId?: string
 }): React.JSX.Element | null {
+  const { bot, step, actions, setAppId, setAppSecret, busy, error, reconnectAppId } = props
   const t = useTranslate()
   const appIdInputId = useId()
   const appSecretInputId = useId()
@@ -260,8 +246,8 @@ export function LarkSetupSteps({
           </p>
         </div>
         <RegionField
-          value={manualRegion}
-          onChange={setManualRegion}
+          value={props.manualRegion}
+          onChange={props.setManualRegion}
           disabled={busy || Boolean(reconnectAppId)}
         />
         <div className="space-y-1.5">
@@ -270,7 +256,7 @@ export function LarkSetupSteps({
             id={appIdInputId}
             autoComplete="off"
             spellCheck={false}
-            value={appId}
+            value={props.appId}
             disabled={busy || Boolean(reconnectAppId)}
             aria-invalid={error !== null}
             onChange={(event) => setAppId(event.target.value)}
@@ -283,7 +269,7 @@ export function LarkSetupSteps({
             type="password"
             autoComplete="off"
             spellCheck={false}
-            value={appSecret}
+            value={props.appSecret}
             disabled={busy}
             aria-invalid={error !== null}
             onChange={(event) => setAppSecret(event.target.value)}
@@ -303,7 +289,7 @@ export function LarkSetupSteps({
           >
             {t('bots.lark.setup.back', 'Back')}
           </Button>
-          <Button type="submit" disabled={busy || !appId.trim() || !appSecret.trim()}>
+          <Button type="submit" disabled={busy || !props.appId.trim() || !props.appSecret.trim()}>
             {busy ? <Loader2 className="animate-spin" /> : null}
             {t('bots.lark.setup.connect', 'Connect')}
           </Button>
@@ -313,7 +299,7 @@ export function LarkSetupSteps({
   }
   return (
     <div className="space-y-4">
-      <RegionField value={region} onChange={setRegion} disabled={busy} />
+      <RegionField value={props.region} onChange={props.setRegion} disabled={busy} />
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}

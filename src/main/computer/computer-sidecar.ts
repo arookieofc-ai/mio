@@ -1,3 +1,4 @@
+import { isNonNullObject } from '../../shared/validation/is-record'
 import { computerProviderUnavailableMessage } from './computer-provider-unavailable-message'
 import { currentComputerProvider, shutdownComputerProviders } from './computer-provider-lifecycle'
 import { RuntimeClientError } from './runtime-client-error'
@@ -12,16 +13,16 @@ type SidecarRequest = {
 }
 
 // Handle IPC disconnect too: Windows SIGTERM does not run JavaScript signal handlers.
-process.once('disconnect', shutdownProviders)
+process.once('disconnect', shutdownComputerProviders)
 process.once('SIGTERM', () => {
-  shutdownProviders()
+  shutdownComputerProviders()
   process.exit(0)
 })
 process.once('SIGINT', () => {
-  shutdownProviders()
+  shutdownComputerProviders()
   process.exit(130)
 })
-process.once('beforeExit', shutdownProviders)
+process.once('beforeExit', shutdownComputerProviders)
 
 const treeBaselines = new ComputerTreeBaselines()
 
@@ -68,38 +69,22 @@ async function dispatch(method: string, params: Record<string, unknown>): Promis
     case 'getAppState': {
       return treeBaselines.apply(params, await provider.snapshot(params))
     }
-    case 'click': {
-      return treeBaselines.apply(params, await provider.action('click', params))
-    }
-    case 'performSecondaryAction': {
-      return treeBaselines.apply(params, await provider.action('performSecondaryAction', params))
-    }
-    case 'scroll': {
-      return treeBaselines.apply(params, await provider.action('scroll', params))
-    }
-    case 'drag': {
-      return treeBaselines.apply(params, await provider.action('drag', params))
-    }
-    case 'typeText': {
-      if (params.elementIndex !== undefined) {
+    case 'click':
+    case 'performSecondaryAction':
+    case 'scroll':
+    case 'drag':
+    case 'typeText':
+    case 'pressKey':
+    case 'hotkey':
+    case 'pasteText':
+    case 'setValue': {
+      if (method === 'typeText' && params.elementIndex !== undefined) {
         const unsupported = computerTypeTextTargetUnsupportedMessage(await provider.capabilities())
         if (unsupported) {
           throw new RuntimeClientError('unsupported_capability', unsupported)
         }
       }
-      return treeBaselines.apply(params, await provider.action('typeText', params))
-    }
-    case 'pressKey': {
-      return treeBaselines.apply(params, await provider.action('pressKey', params))
-    }
-    case 'hotkey': {
-      return treeBaselines.apply(params, await provider.action('hotkey', params))
-    }
-    case 'pasteText': {
-      return treeBaselines.apply(params, await provider.action('pasteText', params))
-    }
-    case 'setValue': {
-      return treeBaselines.apply(params, await provider.action('setValue', params))
+      return treeBaselines.apply(params, await provider.action(method, params))
     }
     default:
       throw new RuntimeClientError(
@@ -120,31 +105,20 @@ function withTreeDiffCapability(
 }
 
 function isRequest(message: unknown): message is SidecarRequest {
-  if (!message || typeof message !== 'object') {
-    return false
-  }
-  const record = message as Record<string, unknown>
   return (
-    typeof record.id === 'number' &&
-    typeof record.method === 'string' &&
-    (record.params === undefined || (typeof record.params === 'object' && record.params !== null))
+    isNonNullObject(message) &&
+    typeof message.id === 'number' &&
+    typeof message.method === 'string' &&
+    (message.params === undefined || isNonNullObject(message.params))
   )
 }
 
 function errorToResponse(error: unknown): { code: string; message: string } {
-  if (
-    error instanceof Error &&
-    'code' in error &&
-    typeof (error as { code: unknown }).code === 'string'
-  ) {
-    return { code: (error as { code: string }).code, message: error.message }
+  if (error instanceof Error && 'code' in error && typeof error.code === 'string') {
+    return { code: error.code, message: error.message }
   }
   return {
     code: 'accessibility_error',
     message: error instanceof Error ? error.message : String(error)
   }
-}
-
-function shutdownProviders(): void {
-  shutdownComputerProviders()
 }

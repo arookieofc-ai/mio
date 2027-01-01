@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import {
   ArtifactsDeleteParams,
   ListOptions,
@@ -7,46 +7,25 @@ import {
 } from '../../../../../shared/rpc-contract/artifacts/artifacts-params'
 
 export const ARTIFACT_METHODS = [
-  defineMethod({
-    name: 'artifacts.list',
-    permission: 'workspace',
-    params: ListOptions,
-    handler: (params, { runtime }) => runtime.listArtifacts(params)
-  }),
-  defineMethod({
-    name: 'artifacts.getPublishedLink',
-    permission: 'workspace',
-    params: SourceRequest,
-    handler: (params, { runtime }) => runtime.getPublishedArtifactLink(params)
-  }),
-  defineMethod({
-    name: 'artifacts.share',
-    permission: 'workspace',
-    params: WriteRequest,
-    handler: (params, { runtime }) => runtime.shareArtifact(params)
-  }),
-  defineMethod({
-    name: 'artifacts.publish',
-    permission: 'workspace',
-    params: WriteRequest,
-    handler: (params, { runtime }) => runtime.publishArtifact(params)
-  }),
-  defineMethod({
-    name: 'artifacts.update',
-    permission: 'workspace',
-    params: WriteRequest,
-    handler: (params, { runtime }) => runtime.updateArtifact(params)
-  }),
-  defineMethod({
-    name: 'artifacts.unshare',
-    permission: 'workspace',
-    params: SourceRequest,
-    handler: (params, { runtime }) => runtime.unshareArtifact(params)
-  }),
-  defineMethod({
-    name: 'artifacts.delete',
-    permission: 'workspace',
-    params: ArtifactsDeleteParams,
-    handler: (params, { runtime }) => runtime.deleteArtifact(params.id, params)
-  })
+  workspaceMethod('artifacts.list', ListOptions, (params, { runtime }) =>
+    runtime.listArtifacts(params)
+  ),
+  workspaceMethod('artifacts.getPublishedLink', SourceRequest, (params, { runtime }) =>
+    runtime.getPublishedArtifactLink(params)
+  ),
+  workspaceMethod('artifacts.share', WriteRequest, (params, { runtime }) =>
+    runtime.shareArtifact(params)
+  ),
+  workspaceMethod('artifacts.publish', WriteRequest, (params, { runtime }) =>
+    runtime.publishArtifact(params)
+  ),
+  workspaceMethod('artifacts.update', WriteRequest, (params, { runtime }) =>
+    runtime.updateArtifact(params)
+  ),
+  workspaceMethod('artifacts.unshare', SourceRequest, (params, { runtime }) =>
+    runtime.unshareArtifact(params)
+  ),
+  workspaceMethod('artifacts.delete', ArtifactsDeleteParams, (params, { runtime }) =>
+    runtime.deleteArtifact(params.id, params)
+  )
 ]

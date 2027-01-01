@@ -8,7 +8,12 @@ import { asRecord } from '../../ai-vault/parsing/session-record-fields'
 import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { nullableTimestampMs as parseTimestamp } from '../../ai-vault/parsing/session-record-time'
-import { claudeContentBlocks, toolResultOutput } from './transcript-record-blocks'
+import {
+  claudeContentBlocks,
+  toolCallBlock,
+  toolResultBlock,
+  transcriptMessage
+} from './transcript-record-blocks'
 import { CODEX_EVENT_TURN_ABORTED } from './transcript-turn-markers'
 import { codexRolloutItem } from '../../codex/history/rollouts/codex-rollout-item-projection'
 import { codexImageItemBody } from '../../codex/structured/items/codex-image-item-translation'
@@ -42,7 +47,7 @@ export function decodeCodexTranscriptLine(
   const payload = asRecord(record.payload)
   if (!payload) {
     const id = extractString(record.id) ?? fallbackId
-    return codexUnwrappedResponseItem(record, id, parseTimestamp(record.timestamp))
+    return codexResponseItem(record, id, parseTimestamp(record.timestamp), codexTurnItemBlocks)
   }
   const timestamp = parseTimestamp(record.timestamp)
   const baseId = extractString(payload.id) ?? fallbackId
@@ -60,25 +65,11 @@ export function decodeCodexTranscriptLine(
   return null
 }
 
-function codexUnwrappedResponseItem(
-  record: Record<string, unknown>,
-  id: string,
-  timestamp: number | null
-): NativeChatMessage | null {
-  if (record.type !== 'message') {
-    return codexResponseItem(record, id, timestamp)
-  }
-  const role = record.role === 'assistant' ? 'assistant' : record.role === 'user' ? 'user' : null
-  const decodedBlocks = codexTurnItemBlocks(record.content)
-  const blocks =
-    role === 'user' ? decodedBlocks.filter((block) => !isSkillContext(block)) : decodedBlocks
-  return role && blocks.length > 0 ? { id, role, blocks, timestamp, source: 'transcript' } : null
-}
-
 function codexResponseItem(
   payload: Record<string, unknown>,
   id: string,
-  timestamp: number | null
+  timestamp: number | null,
+  decodeBlocks = claudeContentBlocks
 ): NativeChatMessage | null {
   if (payload.type === 'message') {
     const role =
@@ -86,55 +77,29 @@ function codexResponseItem(
     if (!role) {
       return null
     }
-    const decodedBlocks = claudeContentBlocks(payload.content)
+    const decodedBlocks = decodeBlocks(payload.content)
     const blocks =
       role === 'user' ? decodedBlocks.filter((block) => !isSkillContext(block)) : decodedBlocks
-    if (blocks.length === 0) {
-      return null
-    }
-    return { id, role, blocks, timestamp, source: 'transcript' }
+    return blocks.length ? transcriptMessage(id, role, blocks, timestamp) : null
   }
   if (payload.type === 'reasoning') {
     const text = extractString(payload.text) ?? codexSummaryText(payload.summary)
-    if (!text) {
-      return null
-    }
-    return {
-      id,
-      role: 'reasoning',
-      blocks: [{ type: 'text', text }],
-      timestamp,
-      source: 'transcript'
-    }
+    return text ? transcriptMessage(id, 'reasoning', text, timestamp) : null
   }
   if (
     payload.type === 'function_call' ||
     payload.type === 'local_shell_call' ||
     payload.type === 'custom_tool_call'
   ) {
-    const name = extractString(payload.name) ?? 'tool'
-    const callId = extractString(payload.call_id)
-    return {
-      id,
-      role: 'assistant',
-      blocks: [
-        { type: 'tool-call', name, input: codexCallInput(payload), ...(callId ? { callId } : {}) }
-      ],
-      timestamp,
-      source: 'transcript'
-    }
+    const call = toolCallBlock(payload.name, codexCallInput(payload), payload.call_id)
+    return transcriptMessage(id, 'assistant', [call], timestamp)
   }
   if (payload.type === 'image_generation_call') {
     return codexGeneratedImage({ ...payload, type: 'ImageGeneration' }, id, timestamp)
   }
   if (payload.type === 'function_call_output' || payload.type === 'custom_tool_call_output') {
-    return {
-      id,
-      role: 'tool',
-      blocks: [codexToolResult(payload.output, extractString(payload.call_id))],
-      timestamp,
-      source: 'transcript'
-    }
+    const result = codexToolResult(payload.output, extractString(payload.call_id))
+    return transcriptMessage(id, 'tool', [result], timestamp)
   }
   return null
 }
@@ -151,13 +116,7 @@ function codexEventMessage(
   historyImport: boolean
 ): NativeChatMessage | null {
   if (payload.type === CODEX_EVENT_TURN_ABORTED) {
-    return {
-      id,
-      role: 'system',
-      blocks: [{ type: 'text', text: NATIVE_CHAT_INTERRUPTED_STATUS_TEXT }],
-      timestamp,
-      source: 'transcript'
-    }
+    return transcriptMessage(id, 'system', NATIVE_CHAT_INTERRUPTED_STATUS_TEXT, timestamp)
   }
   // Legacy rollouts persist this event; paginated rollouts persist a ContextCompaction item instead.
   if (payload.type === 'context_compacted') {
@@ -166,17 +125,10 @@ function codexEventMessage(
   if (payload.type === 'item_completed') {
     return codexCompletedTurnItem(payload, id, timestamp, historyImport)
   }
-  if (payload.type === 'user_message') {
+  if (payload.type === 'user_message' || payload.type === 'agent_message') {
+    const role = payload.type === 'user_message' ? 'user' : 'assistant'
     const text = extractString(payload.message)
-    return text
-      ? { id, role: 'user', blocks: [{ type: 'text', text }], timestamp, source: 'transcript' }
-      : null
-  }
-  if (payload.type === 'agent_message') {
-    const text = extractString(payload.message)
-    return text
-      ? { id, role: 'assistant', blocks: [{ type: 'text', text }], timestamp, source: 'transcript' }
-      : null
+    return text ? transcriptMessage(id, role, text, timestamp) : null
   }
   return null
 }
@@ -213,10 +165,10 @@ function codexCompletedTurnItem(
     return null
   }
   if (item.type === 'UserMessage' || item.type === 'user_message') {
-    return { id, role: 'user', blocks, timestamp, source: 'transcript' }
+    return transcriptMessage(id, 'user', blocks, timestamp)
   }
   if (item.type === 'AgentMessage' || item.type === 'agent_message') {
-    return { id, role: 'assistant', blocks, timestamp, source: 'transcript' }
+    return transcriptMessage(id, 'assistant', blocks, timestamp)
   }
   return null
 }
@@ -224,21 +176,16 @@ function codexCompletedTurnItem(
 function codexGeneratedImage(raw: Record<string, unknown>, id: string, timestamp: number | null) {
   const item = typeof raw.status === 'string' ? codexRolloutItem(raw) : null
   const blocks = item?.type === 'imageGeneration' ? codexImageItemBody(item).blocks : null
-  return blocks
-    ? ({ id, role: 'assistant', blocks, timestamp, source: 'transcript' } as const)
-    : null
+  return blocks ? transcriptMessage(id, 'assistant', blocks, timestamp) : null
 }
 
 function codexCompactionMarker(id: string, timestamp: number | null): NativeChatMessage {
-  return {
+  return transcriptMessage(
     id,
-    role: 'system',
-    blocks: [
-      { type: 'text', text: NATIVE_CHAT_NOTICE_COPY.compaction, presentation: 'compaction' }
-    ],
-    timestamp,
-    source: 'transcript'
-  }
+    'system',
+    [{ type: 'text', text: NATIVE_CHAT_NOTICE_COPY.compaction, presentation: 'compaction' }],
+    timestamp
+  )
 }
 
 function codexTurnItemBlocks(content: unknown): NativeChatBlock[] {
@@ -291,12 +238,7 @@ function codexCallInput(payload: Record<string, unknown>): unknown {
 function codexToolResult(output: unknown, callId: string | null): NativeChatBlock {
   const record = asRecord(output)
   const isError = record?.success === false || record?.is_error === true
-  return {
-    type: 'tool-result',
-    output: toolResultOutput(record?.content ?? record?.output ?? output),
-    ...(callId ? { callId } : {}),
-    ...(isError ? { isError: true } : {})
-  }
+  return toolResultBlock(record?.content ?? record?.output ?? output, callId, isError)
 }
 
 function codexSummaryText(summary: unknown): string | null {

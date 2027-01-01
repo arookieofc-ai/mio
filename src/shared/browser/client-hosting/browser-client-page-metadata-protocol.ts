@@ -1,28 +1,26 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { MAX_REMOTE_TAB_FAVICON_URL_LENGTH } from '../browser-favicon-url'
 
 const Identity = lazyZodSchema(() => z.string().min(1).max(256))
 const Generation = lazyZodSchema(() => z.number().int().min(1).max(0xffff_ffff))
 
-export const BrowserClientPageMetadataParams = lazyZodSchema(() =>
-  z.object({
-    browserHostClientId: Identity,
-    browserHostGeneration: Generation,
-    browserPageId: Identity,
-    pageHostGeneration: Generation,
-    revision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-    url: z.string().max(8192),
-    title: z.string().max(4096),
-    /** Older desktops omit it; null clears a stale status. */
-    httpStatus: z.number().int().min(0).max(999).nullable().optional(),
-    loading: z.boolean(),
-    canGoBack: z.boolean(),
-    canGoForward: z.boolean(),
-    /** From `remoteTabFaviconUrl`; older desktops omit it. */
-    faviconUrl: z.string().max(MAX_REMOTE_TAB_FAVICON_URL_LENGTH).nullable().optional()
-  })
-)
+export const BrowserClientPageMetadataParams = lazyZodObject(() => ({
+  browserHostClientId: Identity,
+  browserHostGeneration: Generation,
+  browserPageId: Identity,
+  pageHostGeneration: Generation,
+  revision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+  url: z.string().max(8192),
+  title: z.string().max(4096),
+  /** Older desktops omit it; null clears a stale status. */
+  httpStatus: z.number().int().min(0).max(999).nullable().optional(),
+  loading: z.boolean(),
+  canGoBack: z.boolean(),
+  canGoForward: z.boolean(),
+  /** From `remoteTabFaviconUrl`; older desktops omit it. */
+  faviconUrl: z.string().max(MAX_REMOTE_TAB_FAVICON_URL_LENGTH).nullable().optional()
+}))
 
 export type BrowserClientPageMetadataParams = z.infer<typeof BrowserClientPageMetadataParams>
 

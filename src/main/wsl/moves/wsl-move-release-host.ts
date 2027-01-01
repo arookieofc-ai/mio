@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { hostScopeCensusIsComplete } from '../../../shared/execution-host/runtime-listing-host-scope'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../shared/schema/lazy-zod-schema'
 import { executionHostIdSchema } from '../../../shared/workspace-session/workspace-session-tab-schemas'
 import type { WslMoveCutover } from '../../../shared/wsl-move/wsl-move-cutover'
 import type { WslMoveRewriteScope } from '../../persistence/moving-wsl-projects/desktop-state/wsl-move-rewrite-scope'
@@ -14,19 +14,17 @@ import type { HostRequest } from './wsl-move-destination'
 import { connectWslMoveHost } from './wsl-move-host'
 import { wslMoveHostRunsStopped } from './wsl-move-release-automations'
 
-const terminalList = lazyZodSchema(() =>
-  z.object({
-    terminals: z.array(z.object({ worktreeId: z.string().min(1) })),
-    totalCount: z.number().int().nonnegative(),
-    truncated: z.boolean(),
-    hostScope: z
-      .object({
-        hostIds: z.array(executionHostIdSchema),
-        omittedHostIds: z.array(executionHostIdSchema)
-      })
-      .optional()
-  })
-)
+const terminalList = lazyZodObject(() => ({
+  terminals: z.array(z.object({ worktreeId: z.string().min(1) })),
+  totalCount: z.number().int().nonnegative(),
+  truncated: z.boolean(),
+  hostScope: z
+    .object({
+      hostIds: z.array(executionHostIdSchema),
+      omittedHostIds: z.array(executionHostIdSchema)
+    })
+    .optional()
+}))
 
 export class WslMoveHostUnavailableError extends Error {
   constructor(

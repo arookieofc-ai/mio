@@ -1,12 +1,14 @@
+import {
+  metadataOptions,
+  renderMetadataChoices
+} from '../hosted-review/mobile-task-metadata-choices'
 import type { ConnectionPresentationModel } from '../screen-state/use-mobile-tasks-connection-presentation'
 import { SHOW_MOBILE_DETAIL_METADATA_EDITORS } from '../task-list/mobile-tasks-options'
 import { splitCommaList } from './mobile-tasks-reviewer-linear'
-import { View, Text, Pressable, ActivityIndicator } from 'react-native'
+import { View, Text, Pressable } from 'react-native'
 import { TextField } from '../../components/composer-input/TextField'
 import { pressedStyle } from '../../theme/mobile-theme'
-import { Check } from 'lucide-react-native'
 import { SectionHeader } from '../../components/list/ListGroup'
-import { TasksErrorText } from './mobile-tasks-error-text'
 
 export function renderMobileTasksItemFieldEditors(model: ConnectionPresentationModel) {
   const {
@@ -32,7 +34,6 @@ export function renderMobileTasksItemFieldEditors(model: ConnectionPresentationM
     updateGitHubIssueMetadata,
     updateGitHubPullRequestMetadata,
     updateGitLabIssueMetadata,
-    colors,
     styles,
     t
   } = model
@@ -93,48 +94,20 @@ export function renderMobileTasksItemFieldEditors(model: ConnectionPresentationM
       />
       <View style={styles.itemSectionBody}>
         {actionItem.provider === 'github' ? (
-          itemLabelsLoading ? (
-            <View style={styles.detailLoadingInline}>
-              <ActivityIndicator size="small" color={colors.textSecondary} />
-              <Text style={styles.detailMuted}>
-                {t('tasks.itemFieldEditors.loadingLabels', 'Loading labels...')}
-              </Text>
-            </View>
-          ) : itemLabelsError ? (
-            <TasksErrorText model={model} style={styles.detailError} message={itemLabelsError} />
-          ) : itemAvailableLabels.length === 0 ? (
-            <Text style={styles.detailMuted}>
-              {t('tasks.itemFieldEditors.noLabels', 'No labels in this repository.')}
-            </Text>
-          ) : (
-            <View style={styles.chipRow}>
-              {[...new Set([...itemAvailableLabels, ...detailPayload.labels])].map((label) => {
-                const selected = detailPayload.labels.includes(label)
-                return (
-                  <Pressable
-                    key={label}
-                    style={({ pressed }) => [
-                      styles.detailChip,
-                      selected ? styles.detailChipSelected : undefined,
-                      pressed && pressedStyle
-                    ]}
-                    disabled={mutatingStatus}
-                    onPress={() =>
-                      void updateGitHubIssueMetadata(
-                        actionItem,
-                        selected ? { removeLabels: [label] } : { addLabels: [label] }
-                      )
-                    }
-                  >
-                    <View style={styles.issueTypeChipContent}>
-                      {selected ? <Check size={12} color={colors.accentBlue} /> : null}
-                      <Text style={styles.detailChipText}>{label}</Text>
-                    </View>
-                  </Pressable>
-                )
-              })}
-            </View>
-          )
+          renderMetadataChoices(model, {
+            scope: 'item',
+            loading: itemLabelsLoading,
+            error: itemLabelsError,
+            loadingText: () => t('tasks.itemFieldEditors.loadingLabels', 'Loading labels...'),
+            emptyText: () => t('tasks.itemFieldEditors.noLabels', 'No labels in this repository.'),
+            values: () => metadataOptions(itemAvailableLabels, detailPayload.labels),
+            selected: (label) => detailPayload.labels.includes(label),
+            onPress: (label, selected) =>
+              void updateGitHubIssueMetadata(
+                actionItem,
+                selected ? { removeLabels: [label] } : { addLabels: [label] }
+              )
+          })
         ) : (
           <>
             <TextField
@@ -183,68 +156,28 @@ export function renderMobileTasksItemFieldEditors(model: ConnectionPresentationM
       />
       <View style={styles.itemSectionBody}>
         {actionItem.provider === 'github' ? (
-          itemAssignableUsersLoading ? (
-            <View style={styles.detailLoadingInline}>
-              <ActivityIndicator size="small" color={colors.textSecondary} />
-              <Text style={styles.detailMuted}>
-                {t('tasks.itemFieldEditors.loadingAssignees', 'Loading assignees...')}
-              </Text>
-            </View>
-          ) : itemAssignableUsersError ? (
-            <TasksErrorText
-              model={model}
-              style={styles.detailError}
-              message={itemAssignableUsersError}
-            />
-          ) : itemAssignableUsers.length === 0 ? (
-            <Text style={styles.detailMuted}>
-              {t(
+          renderMetadataChoices(model, {
+            scope: 'item',
+            loading: itemAssignableUsersLoading,
+            error: itemAssignableUsersError,
+            loadingText: () => t('tasks.itemFieldEditors.loadingAssignees', 'Loading assignees...'),
+            emptyText: () =>
+              t(
                 'tasks.itemFieldEditors.noAssignableUsers',
                 'No assignable users found for this repository.'
-              )}
-            </Text>
-          ) : (
-            <View style={styles.chipRow}>
-              {[
-                ...new Map(
-                  [
-                    ...itemAssignableUsers,
-                    ...detailPayload.assignees.map((login) => ({
-                      login,
-                      name: null,
-                      avatarUrl: null
-                    }))
-                  ].map((user) => [user.login, user])
-                ).values()
-              ].map((user) => {
-                const selected = detailPayload.assignees.includes(user.login)
-                return (
-                  <Pressable
-                    key={user.login}
-                    style={({ pressed }) => [
-                      styles.detailChip,
-                      selected ? styles.detailChipSelected : undefined,
-                      pressed && pressedStyle
-                    ]}
-                    disabled={mutatingStatus}
-                    onPress={() =>
-                      void updateGitHubIssueMetadata(
-                        actionItem,
-                        selected
-                          ? { removeAssignees: [user.login] }
-                          : { addAssignees: [user.login] }
-                      )
-                    }
-                  >
-                    <View style={styles.issueTypeChipContent}>
-                      {selected ? <Check size={12} color={colors.accentBlue} /> : null}
-                      <Text style={styles.detailChipText}>{user.login}</Text>
-                    </View>
-                  </Pressable>
-                )
-              })}
-            </View>
-          )
+              ),
+            values: () =>
+              metadataOptions(
+                itemAssignableUsers.map((user) => user.login),
+                detailPayload.assignees
+              ),
+            selected: (login) => detailPayload.assignees.includes(login),
+            onPress: (login, selected) =>
+              void updateGitHubIssueMetadata(
+                actionItem,
+                selected ? { removeAssignees: [login] } : { addAssignees: [login] }
+              )
+          })
         ) : actionItem.source.type === 'issue' ? (
           <>
             <TextField

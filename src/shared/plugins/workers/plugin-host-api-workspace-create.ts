@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { RESUMABLE_TUI_AGENTS } from '../../agent-session/lifecycle/agent-session-resume'
 import { pluginAgentSessionIdSchema } from './plugin-host-api-panel-methods'
 import { pluginResumeKey } from './plugin-agent-resume-key'
@@ -50,35 +50,29 @@ const workspaceCreateParams = lazyZodSchema(() =>
       path: ['prompt']
     })
 )
-const workspaceCreateResult = lazyZodSchema(() =>
-  z.object({
-    /** The id `workspace.list` gives the new workspace. */
-    workspaceId: pluginWorkspaceIdSchema,
-    /** The agent's terminal, when `agent` was given. */
-    terminalId: pluginTerminalIdSchema.optional()
-  })
-)
+const workspaceCreateResult = lazyZodObject(() => ({
+  /** The id `workspace.list` gives the new workspace. */
+  workspaceId: pluginWorkspaceIdSchema,
+  /** The agent's terminal, when `agent` was given. */
+  terminalId: pluginTerminalIdSchema.optional()
+}))
 
-const agentResumeParams = lazyZodSchema(() =>
-  z.strictObject({
-    workspaceId: pluginWorkspaceIdSchema,
-    /** The agent that ran the session; agents that resume from a transcript file are refused. */
-    agent: z
-      .enum(RESUMABLE_TUI_AGENTS)
-      .refine((agent) => pluginResumeKey(agent) !== null, 'this agent cannot resume by session id'),
-    /** The session, as `agents.list`, `agent.status.changed` and `agent.listSessions` give its
-     *  `sessionId`. */
-    sessionId: pluginAgentSessionIdSchema
-  })
-)
-const agentResumeResult = lazyZodSchema(() =>
-  z.object({
-    /** The terminal the session runs in, as `terminal.read` and `terminal.sendText` take it. */
-    terminalId: pluginTerminalIdSchema,
-    /** False when an Mio terminal already ran this session; `terminalId` is that terminal. */
-    started: z.boolean()
-  })
-)
+const agentResumeParams = lazyStrictZodObject(() => ({
+  workspaceId: pluginWorkspaceIdSchema,
+  /** The agent that ran the session; agents that resume from a transcript file are refused. */
+  agent: z
+    .enum(RESUMABLE_TUI_AGENTS)
+    .refine((agent) => pluginResumeKey(agent) !== null, 'this agent cannot resume by session id'),
+  /** The session, as `agents.list`, `agent.status.changed` and `agent.listSessions` give its
+   *  `sessionId`. */
+  sessionId: pluginAgentSessionIdSchema
+}))
+const agentResumeResult = lazyZodObject(() => ({
+  /** The terminal the session runs in, as `terminal.read` and `terminal.sendText` take it. */
+  terminalId: pluginTerminalIdSchema,
+  /** False when an Mio terminal already ran this session; `terminalId` is that terminal. */
+  started: z.boolean()
+}))
 
 export const PLUGIN_WORKSPACE_CREATE_API = {
   'workspace.create': spec({

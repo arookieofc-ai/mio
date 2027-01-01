@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useId } from 'react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import {
   NATIVE_CHAT_IDLE_STOP_MINUTE_CHOICES,
   NATIVE_CHAT_IDLE_STOP_NEVER
@@ -29,9 +29,7 @@ function formatIdleStopMinutes(
   return formatMinutesDuration(minutes, intlLocale)
 }
 
-type NativeChatIdleStopSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type NativeChatIdleStopSettingProps = SettingsBinding & {
   /** The host whose idle sweep stops its chats' agents. */
   hostScope: SettingsHostScope
   title: string

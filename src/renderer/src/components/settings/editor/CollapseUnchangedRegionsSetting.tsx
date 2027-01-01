@@ -1,5 +1,5 @@
 import { GENERAL_SETTING_ANCHORS } from '../general/general-setting-anchors'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { EditorOnOffSetting } from './EditorSegmentedSetting'
@@ -31,10 +31,7 @@ function getDescription(t: Translate = translate): string {
 export function CollapseUnchangedRegionsSetting({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}): React.JSX.Element {
+}: SettingsBinding<void | Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const title = getTitle(t)
   const description = getDescription(t)

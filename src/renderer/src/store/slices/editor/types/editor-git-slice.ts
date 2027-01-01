@@ -19,6 +19,14 @@ import type { PendingEditorFocusRequest, PendingEditorReveal } from './pending-e
 import type { FileSearchWorktreeState } from './file-search-worktree-state'
 import type { GitRuntimeOperationOptions } from './git-runtime-operation'
 
+type GitBranchAction = (
+  worktreeId: string,
+  worktreePath: string,
+  connectionId?: string,
+  pushTarget?: GitPushTarget,
+  options?: GitRuntimeOperationOptions
+) => Promise<void>
+
 export type EditorGitSlice = {
   editorCursorLine: Record<string, number>
   setEditorCursorLine: (fileId: string, line: number) => void
@@ -61,27 +69,9 @@ export type EditorGitSlice = {
     pushTarget?: GitPushTarget,
     options?: GitRuntimeOperationOptions & { forceWithLease?: boolean }
   ) => Promise<void>
-  pullBranch: (
-    worktreeId: string,
-    worktreePath: string,
-    connectionId?: string,
-    pushTarget?: GitPushTarget,
-    options?: GitRuntimeOperationOptions
-  ) => Promise<void>
-  fastForwardBranch: (
-    worktreeId: string,
-    worktreePath: string,
-    connectionId?: string,
-    pushTarget?: GitPushTarget,
-    options?: GitRuntimeOperationOptions
-  ) => Promise<void>
-  syncBranch: (
-    worktreeId: string,
-    worktreePath: string,
-    connectionId?: string,
-    pushTarget?: GitPushTarget,
-    options?: GitRuntimeOperationOptions
-  ) => Promise<void>
+  pullBranch: GitBranchAction
+  fastForwardBranch: GitBranchAction
+  syncBranch: GitBranchAction
   rebaseFromBase: (
     worktreeId: string,
     worktreePath: string,
@@ -90,13 +80,7 @@ export type EditorGitSlice = {
     pushTarget?: GitPushTarget,
     options?: GitRuntimeOperationOptions
   ) => Promise<RebaseFromBaseResult>
-  fetchBranch: (
-    worktreeId: string,
-    worktreePath: string,
-    connectionId?: string,
-    pushTarget?: GitPushTarget,
-    options?: GitRuntimeOperationOptions
-  ) => Promise<void>
+  fetchBranch: GitBranchAction
   gitBranchChangesByWorktree: Record<string, GitBranchChangeEntry[]>
   gitBranchCompareSummaryByWorktree: Record<string, GitBranchCompareSummary | null>
   gitBranchCompareRequestKeyByWorktree: Record<string, string>

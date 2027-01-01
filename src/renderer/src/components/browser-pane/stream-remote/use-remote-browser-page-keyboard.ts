@@ -20,18 +20,13 @@ import {
   isRemoteBrowserInputOpenedDialogError,
   isRemoteBrowserPageMissingError
 } from './remote-browser-stream-errors'
-import type { RemoteBrowserStreamLifecycle } from './remote-browser-stream-lifecycle'
-import type { RemoteBrowserOperationToken } from './remote-browser-stream-tokens'
+import type { RemoteBrowserInputOperations } from './remote-browser-page-operations'
 import type {
   RemoteBrowserClipboardChord,
   RemoteBrowserClipboardCommand
 } from './remote-browser-clipboard-command'
 import { runRemoteClipboardCommand } from './run-remote-browser-clipboard-command'
 import { useRemoteBrowserProxyBeforeInput } from './use-remote-browser-proxy-before-input'
-import type {
-  RemoteBrowserPaneNotice,
-  RemoteBrowserRuntimeTarget
-} from './remote-browser-page-input-model'
 import type { BrowserPageEditCommand } from '../assemble-chrome/context-menu/browser-page-context-menu-items'
 
 type CopyWrite = { text: string }
@@ -74,17 +69,8 @@ export function useRemoteBrowserPageKeyboard({
   closeMissingRemotePage,
   scheduleRemoteTabInfoRefresh,
   setPaneNotice
-}: {
-  runtimeTarget: () => RemoteBrowserRuntimeTarget | null
-  lifecycle: RemoteBrowserStreamLifecycle
-  runtimeWorktree: string
+}: RemoteBrowserInputOperations & {
   keyboardProxyRef?: React.RefObject<HTMLTextAreaElement | null>
-  enqueueRemoteInput: (operation: () => Promise<void>) => Promise<void>
-  createRemoteOperationToken: (remotePageId?: string | null) => RemoteBrowserOperationToken | null
-  isCurrentRemoteOperationToken: (token: RemoteBrowserOperationToken) => boolean
-  closeMissingRemotePage: (remotePageId?: string | null) => void
-  scheduleRemoteTabInfoRefresh: (token: RemoteBrowserOperationToken, delayMs?: number) => void
-  setPaneNotice: (notice: RemoteBrowserPaneNotice | null) => void
 }): {
   attachKeyboardProxy: (node: HTMLTextAreaElement | null) => void
   keyboardProxyHandlers: RemoteBrowserKeyboardProxyHandlers

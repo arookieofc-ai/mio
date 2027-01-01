@@ -6,7 +6,7 @@ import {
 } from '../../../../src/shared/file-write/staged-file-save'
 import { BRIDGE_MEDIA_READ_MAX_BYTES } from '../../mobile-web-shell/bridge/native-capabilities/bridge-media-verbs'
 import type { StagedMobileFile } from '../../platform/media-picking/media-picker-contract'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { isRpcDeliveryUnknown } from '../../transport/rpc/rpc-delivery-ambiguity'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
@@ -26,46 +26,30 @@ const COMMIT_TIMEOUT_MS = 60_000
 // One shell read is one host chunk, so its base64 goes on unchanged.
 const UPLOAD_CHUNK_BYTES = Math.min(BRIDGE_MEDIA_READ_MAX_BYTES, STAGED_FILE_SAVE_CHUNK_BYTES)
 
-const uploadBegin = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'files.explorer-upload-begin',
-    method: STAGED_FILE_UPLOAD_METHODS.begin,
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('explorer-upload-begun', z.looseObject({ saveId: z.string() }))
-  })
-)
+const uploadBegin = deferredRpc.requireResultOrThrowMessage({
+  name: 'files.explorer-upload-begin',
+  method: STAGED_FILE_UPLOAD_METHODS.begin,
+  read: rpcResultVariant('explorer-upload-begun', z.looseObject({ saveId: z.string() }))
+})
 
-const uploadChunk = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'files.explorer-upload-chunk',
-    method: STAGED_FILE_UPLOAD_METHODS.chunk,
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('explorer-upload-chunk-staged', z.unknown())
-  })
-)
+const uploadChunk = deferredRpc.requireResultOrThrowMessage({
+  name: 'files.explorer-upload-chunk',
+  method: STAGED_FILE_UPLOAD_METHODS.chunk,
+  read: rpcResultVariant('explorer-upload-chunk-staged', z.unknown())
+})
 
-const uploadCommit = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'files.explorer-upload-commit',
-    method: STAGED_FILE_UPLOAD_METHODS.commit,
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('explorer-upload-committed', z.unknown())
-  })
-)
+const uploadCommit = deferredRpc.requireResultOrThrowMessage({
+  name: 'files.explorer-upload-commit',
+  method: STAGED_FILE_UPLOAD_METHODS.commit,
+  read: rpcResultVariant('explorer-upload-committed', z.unknown())
+})
 
 /** Its own outcome is discarded: the failure that brought the caller here is the one to report. */
-const uploadAbort = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'files.explorer-upload-abort-or-skip',
-    method: STAGED_FILE_UPLOAD_METHODS.abort,
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('explorer-upload-aborted', z.unknown())
-  })
-)
+const uploadAbort = deferredRpc.successOrSkip({
+  name: 'files.explorer-upload-abort-or-skip',
+  method: STAGED_FILE_UPLOAD_METHODS.abort,
+  read: rpcResultVariant('explorer-upload-aborted', z.unknown())
+})
 
 export type UploadEvents = {
   progress: (sentBytes: number) => void

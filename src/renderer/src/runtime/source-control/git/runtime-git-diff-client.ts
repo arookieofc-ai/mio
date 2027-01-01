@@ -1,3 +1,4 @@
+import { requestWorktreeGit } from './runtime-git-worktree-request'
 import type {
   GitBranchCompareResult,
   GitCommitCompareResult,
@@ -13,11 +14,37 @@ import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-se
 /** Showing a diff tab or its Retry: a user act that may start a stopped WSL distro (E9). */
 type GitDiffWakeOptions = { wakeWslDistro?: boolean }
 
-function localWakeArgs(
+function requestGitDiff(
   context: RuntimeGitContext,
-  options: GitDiffWakeOptions | undefined
-): { wakeWslDistro?: true } {
-  return options?.wakeWslDistro && !context.connectionId ? { wakeWslDistro: true } : {}
+  method: 'git.diff' | 'git.branchDiff' | 'git.commitDiff',
+  args: { filePath: string },
+  options: GitDiffWakeOptions | undefined,
+  local: (owner: {
+    worktreePath: string
+    connectionId?: string
+    wakeWslDistro?: true
+  }) => Promise<GitDiffResult>
+): Promise<GitDiffResult> {
+  if (context.target.kind === 'local' || !context.worktreeId) {
+    return orTooLargeForConnection(
+      local({
+        worktreePath: resolveLocalWorktreePath(context),
+        connectionId: context.connectionId,
+        ...(options?.wakeWslDistro && !context.connectionId ? { wakeWslDistro: true } : {})
+      })
+    )
+  }
+  const reply = callRuntimeRpc<GitDiffResult>(
+    context.target,
+    method,
+    {
+      worktree: toRuntimeWorktreeSelector(context.worktreeId),
+      ...args,
+      ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
+    },
+    { timeoutMs: 15_000 }
+  )
+  return orTooLargeForConnection(method === 'git.diff' ? reply.then(fromRemoteGitDiffReply) : reply)
 }
 
 const TOO_LARGE_FOR_CONNECTION: GitDiffResult = {
@@ -47,31 +74,14 @@ export async function getRuntimeGitDiff(
   args: { filePath: string; staged: boolean; compareAgainstHead?: boolean; oldPath?: string },
   options?: GitDiffWakeOptions
 ): Promise<GitDiffResult> {
-  const target = context.target
-  if (target.kind === 'local' || !context.worktreeId) {
-    return orTooLargeForConnection(
-      window.api.git.diff({
-        worktreePath: resolveLocalWorktreePath(context),
-        filePath: args.filePath,
-        staged: args.staged,
-        compareAgainstHead: args.compareAgainstHead,
-        ...(args.oldPath ? { oldPath: args.oldPath } : {}),
-        connectionId: context.connectionId,
-        ...localWakeArgs(context, options)
-      })
-    )
-  }
-  return orTooLargeForConnection(
-    callRuntimeRpc<GitDiffResult>(
-      target,
-      'git.diff',
-      {
-        worktree: toRuntimeWorktreeSelector(context.worktreeId),
-        ...args,
-        ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
-      },
-      { timeoutMs: 15_000 }
-    ).then(fromRemoteGitDiffReply)
+  return requestGitDiff(context, 'git.diff', args, options, (owner) =>
+    window.api.git.diff({
+      ...owner,
+      filePath: args.filePath,
+      staged: args.staged,
+      compareAgainstHead: args.compareAgainstHead,
+      ...(args.oldPath ? { oldPath: args.oldPath } : {})
+    })
   )
 }
 
@@ -80,24 +90,8 @@ export async function getRuntimeGitBranchCompare(
   baseRef: string,
   admissionTier: 'interactive' | 'background' = 'interactive'
 ): Promise<GitBranchCompareResult> {
-  const target = context.target
-  if (target.kind === 'local' || !context.worktreeId) {
-    return window.api.git.branchCompare({
-      worktreePath: resolveLocalWorktreePath(context),
-      baseRef,
-      connectionId: context.connectionId,
-      admissionTier
-    })
-  }
-  return callRuntimeRpc<GitBranchCompareResult>(
-    target,
-    'git.branchCompare',
-    {
-      worktree: toRuntimeWorktreeSelector(context.worktreeId),
-      baseRef,
-      admissionTier
-    },
-    { timeoutMs: 15_000 }
+  return requestWorktreeGit(context, 'git.branchCompare', { baseRef, admissionTier }, (args) =>
+    window.api.git.branchCompare(args)
   )
 }
 
@@ -105,19 +99,8 @@ export async function getRuntimeGitCommitCompare(
   context: RuntimeGitContext,
   commitId: string
 ): Promise<GitCommitCompareResult> {
-  const target = context.target
-  if (target.kind === 'local' || !context.worktreeId) {
-    return window.api.git.commitCompare({
-      worktreePath: resolveLocalWorktreePath(context),
-      commitId,
-      connectionId: context.connectionId
-    })
-  }
-  return callRuntimeRpc<GitCommitCompareResult>(
-    target,
-    'git.commitCompare',
-    { worktree: toRuntimeWorktreeSelector(context.worktreeId), commitId },
-    { timeoutMs: 15_000 }
+  return requestWorktreeGit(context, 'git.commitCompare', { commitId }, (args) =>
+    window.api.git.commitCompare(args)
   )
 }
 
@@ -130,30 +113,13 @@ export async function getRuntimeGitBranchDiff(
   },
   options?: GitDiffWakeOptions
 ): Promise<GitDiffResult> {
-  const target = context.target
-  if (target.kind === 'local' || !context.worktreeId) {
-    return orTooLargeForConnection(
-      window.api.git.branchDiff({
-        worktreePath: resolveLocalWorktreePath(context),
-        compare: args.compare,
-        filePath: args.filePath,
-        oldPath: args.oldPath,
-        connectionId: context.connectionId,
-        ...localWakeArgs(context, options)
-      })
-    )
-  }
-  return orTooLargeForConnection(
-    callRuntimeRpc<GitDiffResult>(
-      target,
-      'git.branchDiff',
-      {
-        worktree: toRuntimeWorktreeSelector(context.worktreeId),
-        ...args,
-        ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
-      },
-      { timeoutMs: 15_000 }
-    )
+  return requestGitDiff(context, 'git.branchDiff', args, options, (owner) =>
+    window.api.git.branchDiff({
+      ...owner,
+      compare: args.compare,
+      filePath: args.filePath,
+      oldPath: args.oldPath
+    })
   )
 }
 
@@ -167,30 +133,13 @@ export async function getRuntimeGitCommitDiff(
   },
   options?: GitDiffWakeOptions
 ): Promise<GitDiffResult> {
-  const target = context.target
-  if (target.kind === 'local' || !context.worktreeId) {
-    return orTooLargeForConnection(
-      window.api.git.commitDiff({
-        worktreePath: resolveLocalWorktreePath(context),
-        commitOid: args.commitOid,
-        parentOid: args.parentOid,
-        filePath: args.filePath,
-        oldPath: args.oldPath,
-        connectionId: context.connectionId,
-        ...localWakeArgs(context, options)
-      })
-    )
-  }
-  return orTooLargeForConnection(
-    callRuntimeRpc<GitDiffResult>(
-      target,
-      'git.commitDiff',
-      {
-        worktree: toRuntimeWorktreeSelector(context.worktreeId),
-        ...args,
-        ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
-      },
-      { timeoutMs: 15_000 }
-    )
+  return requestGitDiff(context, 'git.commitDiff', args, options, (owner) =>
+    window.api.git.commitDiff({
+      ...owner,
+      commitOid: args.commitOid,
+      parentOid: args.parentOid,
+      filePath: args.filePath,
+      oldPath: args.oldPath
+    })
   )
 }

@@ -11,28 +11,7 @@ import { WslHostStoppedNotice } from '../../../wsl-host-stopped/WslHostStoppedNo
 import { useSourceControlScope } from '../panel/worktree-scope'
 import { shortRefLabel } from '../../../../../../shared/source-control/short-ref-label'
 
-export function SourceControlContentStatus({
-  unresolvedConflictCount,
-  conflictOperation,
-  sourceControlAiActionsVisible,
-  isRecoveryBusy,
-  onResolveWithAi,
-  onReviewConflicts,
-  repositoryHuge,
-  statusReadError,
-  worktreeId,
-  onRetryStatus,
-  onStageAllChanges,
-  isExecutingBulk,
-  showGenericEmptyState,
-  normalizedFilter,
-  branchBaseRef,
-  filterTooLarge,
-  hasFilteredUncommittedEntries,
-  hasFilteredBranchEntries,
-  filterQuery,
-  filterFeedbackInline = true
-}: {
+export function SourceControlContentStatus(props: {
   unresolvedConflictCount: number
   conflictOperation: GitConflictOperation
   sourceControlAiActionsVisible: boolean
@@ -55,6 +34,15 @@ export function SourceControlContentStatus({
   /** False when the file-list header renders the filter feedback under itself. */
   filterFeedbackInline?: boolean
 }): React.JSX.Element {
+  const {
+    unresolvedConflictCount,
+    conflictOperation,
+    repositoryHuge,
+    statusReadError,
+    worktreeId,
+    showGenericEmptyState,
+    filterFeedbackInline = true
+  } = props
   const t = useTranslate()
   // Why: a stopped or still-connecting host can't answer git, so its read error or "clean" result is not the workspace's.
   const stoppedWslHost = useWslHostReadOutage(worktreeId)
@@ -75,10 +63,10 @@ export function SourceControlContentStatus({
         <div className="px-3 pb-2">
           <ConflictSummaryCard
             unresolvedCount={unresolvedConflictCount}
-            sourceControlAiActionsVisible={sourceControlAiActionsVisible}
-            isRecoveryBusy={isRecoveryBusy}
-            onResolveWithAI={onResolveWithAi}
-            onReview={onReviewConflicts}
+            sourceControlAiActionsVisible={props.sourceControlAiActionsVisible}
+            isRecoveryBusy={props.isRecoveryBusy}
+            onResolveWithAI={props.onResolveWithAi}
+            onReview={props.onReviewConflicts}
           />
         </div>
       )}
@@ -88,9 +76,9 @@ export function SourceControlContentStatus({
           <TooManyChangesBanner
             key={worktreeId}
             limit={repositoryHuge.limit}
-            onRetry={onRetryStatus}
-            onStageAll={onStageAllChanges}
-            isStageAllDisabled={isExecutingBulk}
+            onRetry={props.onRetryStatus}
+            onStageAll={props.onStageAllChanges}
+            isStageAllDisabled={props.isExecutingBulk}
           />
         </div>
       )}
@@ -112,12 +100,12 @@ export function SourceControlContentStatus({
               </pre>
             )}
             <div className="flex justify-end">
-              <StatusRetryButton key={worktreeId} onRetry={onRetryStatus} />
+              <StatusRetryButton key={worktreeId} onRetry={props.onRetryStatus} />
             </div>
           </div>
         </div>
       )}
-      {showGenericEmptyState && !normalizedFilter && !stoppedWslHost ? (
+      {showGenericEmptyState && !props.normalizedFilter && !stoppedWslHost ? (
         <EmptyState
           heading={t(
             'auto.components.right.sidebar.source.control.content.status.3f425c239c',
@@ -127,8 +115,8 @@ export function SourceControlContentStatus({
             'auto.components.right.sidebar.source.control.content.status.640f6fdb36',
             'Nothing ahead of {{value0}}',
             {
-              value0: branchBaseRef
-                ? shortRefLabel(branchBaseRef)
+              value0: props.branchBaseRef
+                ? shortRefLabel(props.branchBaseRef)
                 : t(
                     'auto.components.right.sidebar.source.control.content.status.8deb86bbec',
                     'base'
@@ -139,11 +127,11 @@ export function SourceControlContentStatus({
       ) : null}
       {filterFeedbackInline ? (
         <SourceControlFilterFeedback
-          normalizedFilter={normalizedFilter}
-          filterTooLarge={filterTooLarge}
-          hasFilteredUncommittedEntries={hasFilteredUncommittedEntries}
-          hasFilteredBranchEntries={hasFilteredBranchEntries}
-          filterQuery={filterQuery}
+          normalizedFilter={props.normalizedFilter}
+          filterTooLarge={props.filterTooLarge}
+          hasFilteredUncommittedEntries={props.hasFilteredUncommittedEntries}
+          hasFilteredBranchEntries={props.hasFilteredBranchEntries}
+          filterQuery={props.filterQuery}
         />
       ) : null}
     </>

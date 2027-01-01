@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject } from '../../schema/lazy-zod-schema'
 import { toRuntimeExecutionHostId } from '../../execution-host/execution-host'
 import {
   adoptEndpointProjectCatalog,
@@ -20,22 +20,18 @@ function rowWith<T>(...keys: string[]) {
   return z.custom<T>((value) => identity.safeParse(value).success)
 }
 
-const RepoListReplySchema = lazyZodSchema(() =>
-  z.object({
-    repos: salvagingArray(rowWith<Repo>('id', 'path', 'displayName'))
-  })
-)
-const ProjectGroupListReplySchema = lazyZodSchema(() =>
-  z.object({ groups: salvagingArray(ProjectGroupSchema) })
-)
-const ProjectListReplySchema = lazyZodSchema(() =>
-  z.object({ projects: salvagingArray(rowWith<Project>('id')) })
-)
-const ProjectHostSetupListReplySchema = lazyZodSchema(() =>
-  z.object({
-    setups: salvagingArray(rowWith<ProjectHostSetup>('id', 'projectId', 'repoId'))
-  })
-)
+const RepoListReplySchema = lazyZodObject(() => ({
+  repos: salvagingArray(rowWith<Repo>('id', 'path', 'displayName'))
+}))
+const ProjectGroupListReplySchema = lazyZodObject(() => ({
+  groups: salvagingArray(ProjectGroupSchema)
+}))
+const ProjectListReplySchema = lazyZodObject(() => ({
+  projects: salvagingArray(rowWith<Project>('id'))
+}))
+const ProjectHostSetupListReplySchema = lazyZodObject(() => ({
+  setups: salvagingArray(rowWith<ProjectHostSetup>('id', 'projectId', 'repoId'))
+}))
 
 function answer<Schema extends z.ZodType>(
   response: PromiseSettledResult<RuntimeRpcResponse<unknown>>,

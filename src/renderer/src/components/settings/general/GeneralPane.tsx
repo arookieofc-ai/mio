@@ -1,6 +1,8 @@
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
 import type React from 'react'
 import { useEffect, useRef } from 'react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { useAppStore } from '../../../store/index'
 import { CliSection } from '../cli/install/CliSection'
 import { GeneralEditorSettingsSection } from '../editor/GeneralEditorSettingsSection'
@@ -23,8 +25,6 @@ import { getGeneralSupportSearchEntries } from './general-support-search'
 import { getGeneralProjectRuntimeSearchEntries } from './project-runtime/general-project-runtime-search'
 import { RecentTabOrderControl } from '../appearance/RecentTabOrderControl'
 import { matchesSettingsSearch, type SettingsSearchEntry } from '../search/settings-search'
-import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsNavigationRow } from '../form-controls/SettingsNavigationRow'
 import { useTranslate } from '@/i18n/use-translate'
 import { DefaultWindowsProjectRuntimeSetting } from './project-runtime/DefaultWindowsProjectRuntimeSetting'
@@ -67,9 +67,7 @@ export function getTabOrderControlSearchKeywords(
 
 const EMPTY_WSL_DISTROS: string[] = []
 
-type GeneralPaneProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type GeneralPaneProps = SettingsBinding & {
   updateSettingsOrThrow?: (updates: Partial<GlobalSettings>) => void | Promise<void>
   fontSuggestions: string[]
   onRequestFontSuggestions?: () => void
@@ -188,7 +186,7 @@ function GeneralRootSettings({
             keywords={getTabOrderControlSearchKeywords(tabsEntries)}
             updateSettings={updateSettings}
           />
-          <SearchableSetting
+          <SearchableSwitch
             title={t('settings.general.previewTabs.title', 'Preview tabs')}
             description={t(
               'settings.general.previewTabs.description',
@@ -207,21 +205,13 @@ function GeneralRootSettings({
                 'Reuse a preview tab when browsing files'
               )
             ]}
-          >
-            <SettingsSwitchRow
-              label={t('settings.general.previewTabs.title', 'Preview tabs')}
-              description={t(
-                'settings.general.previewTabs.description',
-                'Single-clicking a file reuses one preview tab until you edit or pin it.'
-              )}
-              checked={settings.editorPreviewTabsEnabled ?? true}
-              onChange={() =>
-                updateSettings({
-                  editorPreviewTabsEnabled: !(settings.editorPreviewTabsEnabled ?? true)
-                })
-              }
-            />
-          </SearchableSetting>
+            checked={settings.editorPreviewTabsEnabled ?? true}
+            onChange={() =>
+              updateSettings({
+                editorPreviewTabsEnabled: !(settings.editorPreviewTabsEnabled ?? true)
+              })
+            }
+          />
         </SettingsGroup>
       ) : null}
       {showNavigation || showRuntime ? (

@@ -119,12 +119,12 @@ export function backfillLegacyQuestionThreads(this: OrchestrationDb): void {
   }
 }
 
-export type BackfillLegacyQuestionThreadsMethods = {
-  backfillLegacyQuestionThreads: typeof backfillLegacyQuestionThreads
+export function backfillLegacyQuestionThreadsMethods() {
+  return {
+    backfillLegacyQuestionThreads
+  }
 }
 
-export function attachBackfillLegacyQuestionThreads(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    backfillLegacyQuestionThreads
-  })
-}
+export type BackfillLegacyQuestionThreadsMethods = ReturnType<
+  typeof backfillLegacyQuestionThreadsMethods
+>

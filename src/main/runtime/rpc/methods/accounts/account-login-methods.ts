@@ -1,4 +1,5 @@
-import { defineMethod, type RpcContext } from '../../core'
+import { accountsAdminMethod } from '../method-by-permission'
+import type { RpcContext } from '../../core'
 import { nativeCliSignInFlows } from './native-cli-sign-in-flows'
 import { rpcCallerOperationKey } from '../../callers/rpc-caller-identity'
 import { HostAccountSignInFlows } from '../../../agent-session/environment/host-account-sign-in-flows'
@@ -44,115 +45,100 @@ function signInOwner({ caller }: Pick<RpcContext, 'caller'>): string {
 }
 
 export const ACCOUNT_LOGIN_METHODS = [
-  defineMethod({
-    name: 'accounts.nativeCliSignInStart',
-    permission: 'accounts-admin',
-    params: NativeCliSignInParams,
-    handler: async ({ provider, target, accountId }, ctx) =>
+  accountsAdminMethod(
+    'accounts.nativeCliSignInStart',
+    NativeCliSignInParams,
+    async ({ provider, target, accountId }, ctx) =>
       nativeCliSignInFlows(ctx.runtime).start(signInOwner(ctx), provider, {
         distro: target?.wslDistro,
         accountId
       })
-  }),
-  defineMethod({
-    name: 'accounts.nativeCliSignInWait',
-    permission: 'accounts-admin',
-    params: HostAccountSignInWaitParams,
-    handler: async ({ flowId, afterRevision }, ctx) =>
+  ),
+  accountsAdminMethod(
+    'accounts.nativeCliSignInWait',
+    HostAccountSignInWaitParams,
+    async ({ flowId, afterRevision }, ctx) =>
       nativeCliSignInFlows(ctx.runtime).wait(signInOwner(ctx), flowId, afterRevision, ctx.signal)
-  }),
-  defineMethod({
-    name: 'accounts.nativeCliSignInCancel',
-    permission: 'accounts-admin',
-    params: HostAccountSignInFlowParams,
-    handler: async ({ flowId }, ctx) =>
-      nativeCliSignInFlows(ctx.runtime).cancel(signInOwner(ctx), flowId)
-  }),
+  ),
+  accountsAdminMethod(
+    'accounts.nativeCliSignInCancel',
+    HostAccountSignInFlowParams,
+    async ({ flowId }, ctx) => nativeCliSignInFlows(ctx.runtime).cancel(signInOwner(ctx), flowId)
+  ),
   // Credentials stay on this host; the caller opens the page and relays its code (#20009).
-  defineMethod({
-    name: 'accounts.hostSignInStart',
-    permission: 'accounts-admin',
-    params: HostAccountSignInStartParams,
-    handler: async ({ provider, accountId }, ctx) =>
+  accountsAdminMethod(
+    'accounts.hostSignInStart',
+    HostAccountSignInStartParams,
+    async ({ provider, accountId }, ctx) =>
       hostSignInFlows(ctx.runtime).start(signInOwner(ctx), provider, accountId)
-  }),
-  defineMethod({
-    name: 'accounts.hostSignInWait',
-    permission: 'accounts-admin',
-    params: HostAccountSignInWaitParams,
-    handler: async ({ flowId, afterRevision }, ctx) =>
+  ),
+  accountsAdminMethod(
+    'accounts.hostSignInWait',
+    HostAccountSignInWaitParams,
+    async ({ flowId, afterRevision }, ctx) =>
       hostSignInFlows(ctx.runtime).wait(signInOwner(ctx), flowId, afterRevision, ctx.signal)
-  }),
-  defineMethod({
-    name: 'accounts.hostSignInSubmitCode',
-    permission: 'accounts-admin',
-    params: HostAccountSignInCodeParams,
-    handler: async ({ flowId, code }, ctx) =>
+  ),
+  accountsAdminMethod(
+    'accounts.hostSignInSubmitCode',
+    HostAccountSignInCodeParams,
+    async ({ flowId, code }, ctx) =>
       hostSignInFlows(ctx.runtime).submitCode(signInOwner(ctx), flowId, code)
-  }),
-  defineMethod({
-    name: 'accounts.hostSignInCancel',
-    permission: 'accounts-admin',
-    params: HostAccountSignInFlowParams,
-    handler: async ({ flowId }, ctx) =>
-      hostSignInFlows(ctx.runtime).cancel(signInOwner(ctx), flowId)
-  }),
-  defineMethod({
-    name: 'accounts.addClaude',
-    permission: 'accounts-admin',
-    params: AddClaudeAccountParams,
-    handler: async (params, { runtime, clientKind }) => {
+  ),
+  accountsAdminMethod(
+    'accounts.hostSignInCancel',
+    HostAccountSignInFlowParams,
+    async ({ flowId }, ctx) => hostSignInFlows(ctx.runtime).cancel(signInOwner(ctx), flowId)
+  ),
+  accountsAdminMethod(
+    'accounts.addClaude',
+    AddClaudeAccountParams,
+    async (params, { runtime, clientKind }) => {
       assertInteractiveHostClient(clientKind)
       const target = params.runtime
         ? { runtime: params.runtime, wslDistro: params.wslDistro ?? null }
         : undefined
       return runtime.addClaudeAccount(target, params.copyLink ?? false)
     }
-  }),
-  defineMethod({
-    name: 'accounts.reauthenticateClaude',
-    permission: 'accounts-admin',
-    params: ReauthenticateClaudeAccountParams,
-    handler: async (params, { runtime, clientKind }) => {
+  ),
+  accountsAdminMethod(
+    'accounts.reauthenticateClaude',
+    ReauthenticateClaudeAccountParams,
+    async (params, { runtime, clientKind }) => {
       assertInteractiveHostClient(clientKind)
       return runtime.reauthenticateClaudeAccount(params.accountId, params.copyLink ?? false)
     }
-  }),
-  defineMethod({
-    name: 'accounts.cancelClaudePendingLogin',
-    permission: 'accounts-admin',
-    params: null,
-    handler: async (_, { runtime, clientKind }) => {
+  ),
+  accountsAdminMethod(
+    'accounts.cancelClaudePendingLogin',
+    null,
+    async (_, { runtime, clientKind }) => {
       assertInteractiveHostClient(clientKind)
       return { canceled: runtime.cancelClaudePendingLogin() }
     }
-  }),
-  defineMethod({
-    name: 'accounts.waitForClaudeSignInLink',
-    permission: 'accounts-admin',
-    params: null,
-    handler: async (_, { runtime, clientKind }) => {
+  ),
+  accountsAdminMethod(
+    'accounts.waitForClaudeSignInLink',
+    null,
+    async (_, { runtime, clientKind }) => {
       assertInteractiveHostClient(clientKind)
       return { url: await runtime.waitForClaudeSignInLink() }
     }
-  }),
-  defineMethod({
-    name: 'accounts.addCodex',
-    permission: 'accounts-admin',
-    params: AddCodexAccountParams,
-    handler: async (params, { runtime, clientKind }) => {
+  ),
+  accountsAdminMethod(
+    'accounts.addCodex',
+    AddCodexAccountParams,
+    async (params, { runtime, clientKind }) => {
       assertInteractiveHostClient(clientKind)
       const target = params.runtime
         ? { runtime: params.runtime, wslDistro: params.wslDistro ?? null }
         : undefined
       return runtime.addCodexAccount(target)
     }
-  }),
-  defineMethod({
-    name: 'accounts.reauthenticateCodex',
-    permission: 'accounts-admin',
-    params: ReauthenticateCodexAccountParams,
-    handler: async (params, { runtime, clientKind }) => {
+  ),
+  accountsAdminMethod(
+    'accounts.reauthenticateCodex',
+    ReauthenticateCodexAccountParams,
+    async (params, { runtime, clientKind }) => {
       assertInteractiveHostClient(clientKind)
       const options =
         params.activateIfSelectionWasEmpty === undefined
@@ -160,23 +146,21 @@ export const ACCOUNT_LOGIN_METHODS = [
           : { activateIfSelectionWasEmpty: params.activateIfSelectionWasEmpty }
       return runtime.reauthenticateCodexAccount(params.accountId, options)
     }
-  }),
-  defineMethod({
-    name: 'accounts.cancelCodexPendingLogin',
-    permission: 'accounts-admin',
-    params: null,
-    handler: async (_, { runtime, clientKind }) => {
+  ),
+  accountsAdminMethod(
+    'accounts.cancelCodexPendingLogin',
+    null,
+    async (_, { runtime, clientKind }) => {
       assertInteractiveHostClient(clientKind)
       return { canceled: await runtime.cancelCodexPendingLogin() }
     }
-  }),
-  defineMethod({
-    name: 'accounts.getCodexPendingLoginUrl',
-    permission: 'accounts-admin',
-    params: null,
-    handler: async (_, { runtime, clientKind }) => {
+  ),
+  accountsAdminMethod(
+    'accounts.getCodexPendingLoginUrl',
+    null,
+    async (_, { runtime, clientKind }) => {
       assertInteractiveHostClient(clientKind)
       return { url: runtime.getCodexPendingLoginUrl() }
     }
-  })
+  )
 ]

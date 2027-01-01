@@ -1,28 +1,12 @@
 import type {
   ComputerActionMetadata,
-  ComputerProviderCapabilities
+  ComputerProviderCapabilities,
+  ComputerWindowInfo
 } from '../../../shared/computer/computer-use-runtime-types'
+import type { ComputerProviderResults } from '../computer-provider-requests'
 
-export type NativeMethod =
-  | 'handshake'
-  | 'listApps'
-  | 'launchApp'
-  | 'listWindows'
-  | 'getAppState'
-  | 'click'
-  | 'performSecondaryAction'
-  | 'scroll'
-  | 'drag'
-  | 'typeText'
-  | 'pressKey'
-  | 'hotkey'
-  | 'pasteText'
-  | 'setValue'
-
-export type NativeActionMethod = Exclude<
-  NativeMethod,
-  'handshake' | 'listApps' | 'launchApp' | 'listWindows' | 'getAppState'
->
+export type { ComputerActionCapabilityMethod as NativeActionMethod } from '../../../shared/computer/computer-action-capability'
+export type NativeMethod = 'handshake' | keyof ComputerProviderResults
 
 export type BridgeFrame = {
   x: number
@@ -90,24 +74,16 @@ export type BridgeSnapshot = {
   nextElementIndex?: number
 }
 
-export type BridgeWindow = {
+type BridgeApp = {
+  name: string
+  bundleIdentifier?: string | null
+  bundleId?: string | null
+  pid: number
+}
+
+export type BridgeWindow = ComputerWindowInfo & {
   index: number
-  app: {
-    name: string
-    bundleIdentifier?: string | null
-    bundleId?: string | null
-    pid: number
-  }
-  id?: number | null
-  title: string
-  x?: number | null
-  y?: number | null
-  width: number
-  height: number
-  isMinimized?: boolean | null
-  isOffscreen?: boolean | null
-  screenIndex?: number | null
-  platform?: Record<string, unknown>
+  app: BridgeApp
 }
 
 export type BridgeResponse = {
@@ -116,18 +92,8 @@ export type BridgeResponse = {
   requestId?: number
   error?: string
   capabilities?: ComputerProviderCapabilities
-  apps?: {
-    name: string
-    bundleIdentifier?: string | null
-    bundleId?: string | null
-    pid: number
-  }[]
-  app?: {
-    name: string
-    bundleIdentifier?: string | null
-    bundleId?: string | null
-    pid: number
-  }
+  apps?: BridgeApp[]
+  app?: BridgeApp
   windows?: BridgeWindow[]
   /** launch_app: false when the app was already running. */
   launched?: boolean

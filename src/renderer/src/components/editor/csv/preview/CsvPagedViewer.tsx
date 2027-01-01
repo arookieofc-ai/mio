@@ -89,15 +89,7 @@ export default function CsvPagedViewer({
   )
 }
 
-function CsvPagedTable({
-  file,
-  preferenceKey,
-  delimiter,
-  choice,
-  detected,
-  onChange,
-  onReload
-}: {
+function CsvPagedTable(props: {
   file: CsvFilePreview
   preferenceKey?: string
   delimiter: string
@@ -106,6 +98,7 @@ function CsvPagedTable({
   onChange: (choice: CsvDelimiterChoice) => void
   onReload: () => void
 }): React.JSX.Element {
+  const { file, preferenceKey } = props
   const t = useTranslate()
   const storedKey = JSON.stringify([
     preferenceKey ??
@@ -115,17 +108,17 @@ function CsvPagedTable({
         externalSshTargetId: file.readArgs.connectionId,
         filePath: file.readArgs.filePath
       }),
-    delimiter
+    props.delimiter
   ])
   const { widths, changeWidths } = useCsvColumnWidths(storedKey)
-  const preview = useCsvPagedPreview(file, delimiter)
+  const preview = useCsvPagedPreview(file, props.delimiter)
   const rowCount = Math.max(0, (preview.index?.rowCount ?? 0) - 1)
   return (
     <>
       {preview.error !== null ? (
         <EditorFileLoadErrorView
           message={formatCsvPreviewError(preview.error, t)}
-          onRetry={onReload}
+          onRetry={props.onReload}
         />
       ) : preview.index ? (
         <CsvGrid
@@ -159,9 +152,9 @@ function CsvPagedTable({
       <CsvFooter
         rowCount={rowCount}
         columnCount={preview.index?.columnCount ?? 0}
-        delimiterChoice={choice}
-        detectedDelimiter={detected}
-        onDelimiterChange={onChange}
+        delimiterChoice={props.choice}
+        detectedDelimiter={props.detected}
+        onDelimiterChange={props.onChange}
       />
     </>
   )

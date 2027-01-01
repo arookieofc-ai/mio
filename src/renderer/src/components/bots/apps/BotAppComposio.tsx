@@ -232,14 +232,7 @@ export function ComposioCatalogList({
 }
 
 /** Search's With Composio group: the curated matches, and Composio's whole catalog once the key works. */
-export function ComposioSearchGroup({
-  bot,
-  query,
-  view,
-  actions,
-  divided,
-  empty
-}: {
+export function ComposioSearchGroup(props: {
   bot: BotRef
   query: string
   view: ComposioBotView
@@ -249,6 +242,7 @@ export function ComposioSearchGroup({
   /** Shown when nothing matches here and nothing came before. */
   empty: React.ReactNode
 }): React.JSX.Element | null {
+  const { query, view } = props
   const t = useTranslate()
   const curated = curatedPicks(COMPOSIO_CURATED_APPS, t).filter((app) =>
     matchesAppQuery(query, app.name, app.line)
@@ -256,32 +250,24 @@ export function ComposioSearchGroup({
   if (view.status?.key === 'ok') {
     return (
       <ComposioSearchWithCatalog
-        bot={bot}
+        bot={props.bot}
         query={query}
         view={view}
-        actions={actions}
+        actions={props.actions}
         curated={curated}
-        divided={divided}
-        empty={empty}
+        divided={props.divided}
+        empty={props.empty}
       />
     )
   }
   return curated.length > 0 ? (
-    <ComposioGroup apps={curated} view={view} actions={actions} />
-  ) : divided ? null : (
-    <>{empty}</>
+    <ComposioGroup apps={curated} view={view} actions={props.actions} />
+  ) : props.divided ? null : (
+    <>{props.empty}</>
   )
 }
 
-function ComposioSearchWithCatalog({
-  bot,
-  query,
-  view,
-  actions,
-  curated,
-  divided,
-  empty
-}: {
+function ComposioSearchWithCatalog(props: {
   bot: BotRef
   query: string
   view: ComposioBotView
@@ -291,14 +277,14 @@ function ComposioSearchWithCatalog({
   empty: React.ReactNode
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const { listing } = useComposioApps(bot, query.trim(), 0)
+  const { listing } = useComposioApps(props.bot, props.query.trim(), 0)
   const found = listing.status === 'ready' ? listing.page.apps.map(fromCatalog(t)) : []
-  const seen = new Set(curated.map((app) => app.slug))
-  const apps = [...curated, ...found.filter((app) => !seen.has(app.slug))]
+  const seen = new Set(props.curated.map((app) => app.slug))
+  const apps = [...props.curated, ...found.filter((app) => !seen.has(app.slug))]
   if (apps.length > 0) {
-    return <ComposioGroup apps={apps} view={view} actions={actions} />
+    return <ComposioGroup apps={apps} view={props.view} actions={props.actions} />
   }
-  if (divided) {
+  if (props.divided) {
     return null
   }
   return listing.status === 'loading' ? (
@@ -306,7 +292,7 @@ function ComposioSearchWithCatalog({
       {t('bots.composio.loading', 'Reading Composio’s apps…')}
     </p>
   ) : (
-    <>{empty}</>
+    <>{props.empty}</>
   )
 }
 

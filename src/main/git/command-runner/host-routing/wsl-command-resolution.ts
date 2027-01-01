@@ -112,16 +112,14 @@ export type ResolvedCommand = {
   termination?: WslProcessGroupTermination
 }
 
-let defaultWslDistroOverride: string | null = null
-
 /** The distro a cwd-less gh/glab call falls back to when the host CLI is missing. */
 export function defaultWslCliDistro(): string | null {
-  return defaultWslDistroOverride ?? getDefaultWslDistro()
+  return getDefaultWslDistro()
 }
 
 /** `defaultWslCliDistro` without a synchronous wsl.exe list on the main thread. */
 export async function defaultWslCliDistroAsync(): Promise<string | null> {
-  return defaultWslDistroOverride ?? (await listWslDistrosAsync())[0] ?? null
+  return (await listWslDistrosAsync())[0] ?? null
 }
 
 /** Use shell cd for WSL cwd: wsl.exe --cd can fail with ERROR_PATH_NOT_FOUND under Node spawning. */

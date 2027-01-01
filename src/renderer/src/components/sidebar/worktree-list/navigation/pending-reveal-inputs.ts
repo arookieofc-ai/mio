@@ -1,3 +1,4 @@
+import type { SidebarCollapseInputs } from '../listing/sidebar-list-model'
 import { supersedeVirtualizedScrollAnchorRestore } from '@/lib/list-interaction/virtualized-scrolling/requestVirtualizedScrollAnchorRecord'
 import { getSidebarRowRevealAncestorKeys } from './reveal-ancestors'
 import type { WorktreeOccurrencePlan } from '../../../../../../shared/sidebar-list/lineage/worktree-occurrence-plan'
@@ -9,19 +10,12 @@ import type {
   PendingSidebarRowReveal,
   PendingSidebarWorktreeReveal
 } from '@/store/slices/ui/ui-slice-contract-core'
-import type { FolderWorkspace } from '../../../../../../shared/folder-workspaces/folder-workspace-types'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
-import type { Repo } from '../../../../../../shared/repository/repo-types'
-import type { WorkspaceStatusDefinition, Worktree } from '../../../../../../shared/worktree/types'
-import type { WorktreeLineage } from '../../../../../../shared/worktree/lineage-types'
+import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { SidebarLineageParentIdentities } from '../../../../../../shared/sidebar-list/lineage/worktree-lineage-projection'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { RenderRow } from '../listing/render-row'
 import type { ProjectGroupingModel } from '../../../../../../shared/sidebar-list/sections/project-section-grouping'
-import type {
-  PinnedWorktreeDisplayPolicy,
-  WorktreeGroupBy
-} from '../../../../../../shared/sidebar-list/row-types'
 import { getFolderWorkspaceRevealGroupKeys, sidebarWorkspaceStillExists } from './folder-reveal'
 import {
   findPreferredRenderRowIndexForWorktree,
@@ -37,32 +31,24 @@ import { getActiveSidebarWorkspaceId } from '../../../../../../shared/workspace/
 
 export const MAX_REVEAL_RETRIES = 8
 
-export type PendingSidebarRevealArgs = {
+export type SidebarRevealProps = SidebarCollapseInputs & {
   occurrencePlan?: WorktreeOccurrencePlan<Worktree>
   pendingRevealWorktree: PendingSidebarWorktreeReveal | null
   pendingRevealSidebarRow: PendingSidebarRowReveal | null
   clearPendingRevealWorktreeId: (expected?: PendingSidebarWorktreeReveal | null) => void
   clearPendingRevealSidebarRow: (expected?: PendingSidebarRowReveal | null) => void
-  agentSendTargetWorktreeId: string | null
+  worktrees: Worktree[]
+  toggleGroup: (key: string) => void
+  projectGrouping?: ProjectGroupingModel
+}
+
+export type PendingSidebarRevealArgs = SidebarRevealProps & {
   renderRows: RenderRow[]
   virtualizer: Virtualizer<HTMLDivElement, HTMLDivElement>
   scrollRef: React.RefObject<HTMLDivElement | null>
-  worktrees: Worktree[]
-  folderWorkspaces: readonly FolderWorkspace[]
-  repoMap: Map<string, Repo>
-  worktreeMap: ReadonlyMap<string, Worktree>
-  worktreeLineageById: Record<string, WorktreeLineage>
   lineageParentIdentities?: SidebarLineageParentIdentities
-  collapsedGroups: Set<string>
-  toggleGroup: (key: string) => void
-  groupBy: WorktreeGroupBy
-  pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy
-  defaultHostId: ExecutionHostId
-  prCache: AppState['prCache'] | null
-  workspaceStatuses: readonly WorkspaceStatusDefinition[]
   settings: AppState['settings']
   projectGroups: readonly ProjectGroup[]
-  projectGrouping?: ProjectGroupingModel
   flashRevealedRow: (rowKey: string) => void
   markRevealScroll: (targetTop: number) => void
   schedulePendingRevealFrame: (callback: FrameRequestCallback) => void

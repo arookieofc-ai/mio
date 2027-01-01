@@ -2,7 +2,7 @@ import {
   languageServiceMode,
   type LanguageServiceMode
 } from '../../../../../shared/editor/language-service-mode'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { GENERAL_SETTING_ANCHORS } from '../general/general-setting-anchors'
@@ -25,13 +25,7 @@ export function getLanguageServiceModeEntry(t: Translate = translate) {
   }
 }
 
-export function EditorLanguageServiceSetting({
-  settings,
-  updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}) {
+export function EditorLanguageServiceSetting({ settings, updateSettings }: SettingsBinding) {
   const t = useTranslate()
   const mode = languageServiceMode(settings.editorLanguageServiceMode)
   const descriptions = {

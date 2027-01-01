@@ -1,3 +1,4 @@
+import type { Merged, OnDesktopEvent } from '../../desktop-contracts'
 import type { GhAccountBinding } from '../../../github/accounts/account-binding'
 import type {
   GetProjectViewTableResult,
@@ -54,6 +55,23 @@ export type GitHubRepoSelectorArgs = {
   sourceContext?: TaskSourceContext | null
 }
 
+type WorkItemMutation = {
+  repoPath: string
+  repoId?: string
+  type: 'issue' | 'pr'
+  number: number
+}
+
+type IssueMetadataArgs = {
+  expectedGhAccount?: GhAccountBinding | null
+  repoPath: string
+  repoId?: string
+  sourceContext?: TaskSourceContext | null
+  ownerRepo?: GitHubOwnerRepo
+}
+
+type ProjectMutation<Args> = (args: Args) => Promise<GitHubProjectMutationResult>
+
 export type GithubWorkItemApi = {
   issue: (args: {
     repoPath: string
@@ -88,12 +106,7 @@ export type GithubWorkItemApi = {
       canonical?: boolean
     }
   ) => Promise<GitHubWorkItemDetails | null>
-  notifyWorkItemMutated: (args: {
-    repoPath: string
-    repoId?: string
-    type: 'issue' | 'pr'
-    number: number
-  }) => Promise<boolean>
+  notifyWorkItemMutated: (args: WorkItemMutation) => Promise<boolean>
   listIssues: (args: { repoPath: string; repoId?: string; limit?: number }) => Promise<IssueInfo[]>
   createIssue: (args: {
     repoPath: string
@@ -135,30 +148,12 @@ export type GithubWorkItemApi = {
       prRepo?: GitHubOwnerRepo | null
     }
   ) => Promise<GitHubCommentResult>
-  listLabels: (args: {
-    expectedGhAccount?: GhAccountBinding | null
-    repoPath: string
-    repoId?: string
-    sourceContext?: TaskSourceContext | null
-    ownerRepo?: GitHubOwnerRepo
-    includeColors?: boolean
-  }) => Promise<GitHubLabelListItem[]>
-  listAssignableUsers: (args: {
-    expectedGhAccount?: GhAccountBinding | null
-    repoPath: string
-    repoId?: string
-    sourceContext?: TaskSourceContext | null
-    ownerRepo?: GitHubOwnerRepo
-  }) => Promise<GitHubAssignableUser[]>
+  listLabels: (
+    args: Merged<IssueMetadataArgs & { includeColors?: boolean }>
+  ) => Promise<GitHubLabelListItem[]>
+  listAssignableUsers: (args: IssueMetadataArgs) => Promise<GitHubAssignableUser[]>
   /** Invalidate work-item caches across windows after local mutations. */
-  onWorkItemMutated: (
-    callback: (payload: {
-      repoPath: string
-      repoId?: string
-      type: 'issue' | 'pr'
-      number: number
-    }) => void
-  ) => () => void
+  onWorkItemMutated: OnDesktopEvent<WorkItemMutation>
   listAccessibleProjects: (
     args?: ListAccessibleProjectsArgs
   ) => Promise<ListAccessibleProjectsResult>
@@ -168,25 +163,19 @@ export type GithubWorkItemApi = {
   projectWorkItemDetailsBySlug: (
     args: ProjectWorkItemDetailsBySlugArgs
   ) => Promise<ProjectWorkItemDetailsBySlugResult>
-  updateProjectItemField: (args: UpdateProjectItemFieldArgs) => Promise<GitHubProjectMutationResult>
-  clearProjectItemField: (args: ClearProjectItemFieldArgs) => Promise<GitHubProjectMutationResult>
-  updateIssueBySlug: (args: UpdateIssueBySlugArgs) => Promise<GitHubProjectMutationResult>
-  updatePullRequestBySlug: (
-    args: UpdatePullRequestBySlugArgs
-  ) => Promise<GitHubProjectMutationResult>
+  updateProjectItemField: ProjectMutation<UpdateProjectItemFieldArgs>
+  clearProjectItemField: ProjectMutation<ClearProjectItemFieldArgs>
+  updateIssueBySlug: ProjectMutation<UpdateIssueBySlugArgs>
+  updatePullRequestBySlug: ProjectMutation<UpdatePullRequestBySlugArgs>
   addIssueCommentBySlug: (
     args: AddIssueCommentBySlugArgs
   ) => Promise<GitHubProjectCommentMutationResult>
-  updateIssueCommentBySlug: (
-    args: UpdateIssueCommentBySlugArgs
-  ) => Promise<GitHubProjectMutationResult>
-  deleteIssueCommentBySlug: (
-    args: DeleteIssueCommentBySlugArgs
-  ) => Promise<GitHubProjectMutationResult>
+  updateIssueCommentBySlug: ProjectMutation<UpdateIssueCommentBySlugArgs>
+  deleteIssueCommentBySlug: ProjectMutation<DeleteIssueCommentBySlugArgs>
   listLabelsBySlug: (args: ListLabelsBySlugArgs) => Promise<ListLabelsBySlugResult>
   listAssignableUsersBySlug: (
     args: ListAssignableUsersBySlugArgs
   ) => Promise<ListAssignableUsersBySlugResult>
   listIssueTypesBySlug: (args: ListIssueTypesBySlugArgs) => Promise<ListIssueTypesBySlugResult>
-  updateIssueTypeBySlug: (args: UpdateIssueTypeBySlugArgs) => Promise<GitHubProjectMutationResult>
+  updateIssueTypeBySlug: ProjectMutation<UpdateIssueTypeBySlugArgs>
 }

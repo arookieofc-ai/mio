@@ -1,7 +1,7 @@
 // Params/result schemas of the interactive host methods: terminal writes, notifications,
 // shell.openExternal and files.saveAs, which a frame's click or key press activates.
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { PLUGIN_TERMINAL_ID_MAX_LENGTH } from './plugin-host-api-workspace-context'
 export const PANEL_ACTION_TEXT_MAX_LENGTH = 4096
 export const PLUGIN_EXTERNAL_URL_MAX_LENGTH = 8192
@@ -18,40 +18,32 @@ export function isPluginExternalUrl(url: string): boolean {
 
 export const workspaceReadContextParams = lazyZodSchema(() => z.strictObject({}).optional())
 
-export const terminalSendTextParams = lazyZodSchema(() =>
-  z.strictObject({
-    /** Explicit target prevents delayed writes following focus changes into another pane. */
-    terminalId: z.string().min(1).max(PLUGIN_TERMINAL_ID_MAX_LENGTH),
-    text: z.string().min(1).max(PANEL_ACTION_TEXT_MAX_LENGTH),
-    enter: z.boolean().default(false)
-  })
-)
-export const terminalSendTextResult = lazyZodSchema(() => z.object({ accepted: z.boolean() }))
+export const terminalSendTextParams = lazyStrictZodObject(() => ({
+  /** Explicit target prevents delayed writes following focus changes into another pane. */
+  terminalId: z.string().min(1).max(PLUGIN_TERMINAL_ID_MAX_LENGTH),
+  text: z.string().min(1).max(PANEL_ACTION_TEXT_MAX_LENGTH),
+  enter: z.boolean().default(false)
+}))
+export const terminalSendTextResult = lazyZodObject(() => ({ accepted: z.boolean() }))
 
-export const notificationsShowParams = lazyZodSchema(() =>
-  z.strictObject({
-    title: z.string().min(1).max(120),
-    body: z.string().max(1000).optional()
-  })
-)
-export const notificationsShowResult = lazyZodSchema(() => z.object({ delivered: z.boolean() }))
+export const notificationsShowParams = lazyStrictZodObject(() => ({
+  title: z.string().min(1).max(120),
+  body: z.string().max(1000).optional()
+}))
+export const notificationsShowResult = lazyZodObject(() => ({ delivered: z.boolean() }))
 
-export const shellOpenExternalParams = lazyZodSchema(() =>
-  z.strictObject({
-    url: z
-      .string()
-      .min(1)
-      .max(PLUGIN_EXTERNAL_URL_MAX_LENGTH)
-      .refine(isPluginExternalUrl, 'url must be an http:, https: or mailto: URL')
-  })
-)
+export const shellOpenExternalParams = lazyStrictZodObject(() => ({
+  url: z
+    .string()
+    .min(1)
+    .max(PLUGIN_EXTERNAL_URL_MAX_LENGTH)
+    .refine(isPluginExternalUrl, 'url must be an http:, https: or mailto: URL')
+}))
 /** `reason`, when not opened: the person said no, or nobody could be asked (Mio's window hidden). */
-export const shellOpenExternalResult = lazyZodSchema(() =>
-  z.object({
-    opened: z.boolean(),
-    reason: z.enum(['cancelled', 'consent-unavailable']).optional()
-  })
-)
+export const shellOpenExternalResult = lazyZodObject(() => ({
+  opened: z.boolean(),
+  reason: z.enum(['cancelled', 'consent-unavailable']).optional()
+}))
 
 const saveAsDataSchema = lazyZodSchema(() =>
   z.union([
@@ -67,14 +59,10 @@ const saveAsDataSchema = lazyZodSchema(() =>
       .meta({ type: 'ArrayBuffer' })
   ])
 )
-export const filesSaveAsParams = lazyZodSchema(() =>
-  z.strictObject({
-    suggestedName: z.string().min(1).max(255).optional(),
-    mimeType: z.string().min(1).max(255).optional(),
-    data: saveAsDataSchema
-  })
-)
+export const filesSaveAsParams = lazyStrictZodObject(() => ({
+  suggestedName: z.string().min(1).max(255).optional(),
+  mimeType: z.string().min(1).max(255).optional(),
+  data: saveAsDataSchema
+}))
 /** The chosen path never reaches the plugin; a cancelled dialog is a result, not an error. */
-export const filesSaveAsResult = lazyZodSchema(() =>
-  z.object({ status: z.enum(['saved', 'cancelled']) })
-)
+export const filesSaveAsResult = lazyZodObject(() => ({ status: z.enum(['saved', 'cancelled']) }))

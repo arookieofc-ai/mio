@@ -27,16 +27,7 @@ import type { LinearIssue } from '../../../../../../shared/linear/issue-types'
 import { copyLinearIssueText } from './linear-issue-clipboard'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
-export function LinearIssueWorkspaceHeader({
-  issue,
-  issueLoading,
-  attachedWorkspace,
-  variant,
-  backLabel,
-  onClose,
-  onOpenOrUseIssue,
-  onUseIssue
-}: {
+export function LinearIssueWorkspaceHeader(props: {
   issue: LinearIssue
   issueLoading: boolean
   attachedWorkspace: boolean
@@ -46,6 +37,7 @@ export function LinearIssueWorkspaceHeader({
   onOpenOrUseIssue: () => void
   onUseIssue: () => void
 }): React.JSX.Element {
+  const { issue, variant } = props
   const t = useTranslate()
   return (
     <header className="flex h-[61px] flex-none items-center justify-between gap-4 border-b border-border/60 px-5">
@@ -55,12 +47,12 @@ export function LinearIssueWorkspaceHeader({
             type="button"
             variant="ghost"
             size="sm"
-            onClick={onClose}
+            onClick={props.onClose}
             className="-ml-2 shrink-0 gap-1.5"
-            aria-label={backLabel}
+            aria-label={props.backLabel}
           >
             <ChevronLeft className="size-4" />
-            {backLabel}
+            {props.backLabel}
           </Button>
         ) : null}
         <LinearIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -74,7 +66,7 @@ export function LinearIssueWorkspaceHeader({
         <ChevronRight className="size-3.5 shrink-0" />
         <span className="shrink-0 font-mono">{issue.identifier}</span>
         <span className="min-w-0 truncate font-medium text-foreground">{issue.title}</span>
-        {issueLoading ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" /> : null}
+        {props.issueLoading ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" /> : null}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <span className="hidden px-2 text-sm text-muted-foreground md:inline">2 / 17</span>
@@ -110,13 +102,13 @@ export function LinearIssueWorkspaceHeader({
             {t('auto.components.LinearIssueWorkspace.openOnLinear', 'Open on Linear')}
           </TooltipContent>
         </Tooltip>
-        {attachedWorkspace ? (
+        {props.attachedWorkspace ? (
           <DropdownMenu modal={false}>
             <ButtonGroup>
               <Button
                 type="button"
                 size="sm"
-                onClick={onOpenOrUseIssue}
+                onClick={props.onOpenOrUseIssue}
                 className="gap-1.5 whitespace-nowrap"
                 aria-label={t(
                   'auto.components.LinearIssueWorkspace.openAttachedWorkspace',
@@ -140,7 +132,7 @@ export function LinearIssueWorkspaceHeader({
               </DropdownMenuTrigger>
             </ButtonGroup>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={onUseIssue}>
+              <DropdownMenuItem onSelect={props.onUseIssue}>
                 <Plus className="size-4" />
                 {t('auto.components.LinearIssueWorkspace.startNewWorkspace', 'Start new workspace')}
               </DropdownMenuItem>
@@ -150,7 +142,7 @@ export function LinearIssueWorkspaceHeader({
           <Button
             type="button"
             size="sm"
-            onClick={onOpenOrUseIssue}
+            onClick={props.onOpenOrUseIssue}
             className="gap-1.5 whitespace-nowrap"
             aria-label={t(
               'auto.components.LinearIssueWorkspace.30a7f56c0a',
@@ -167,7 +159,7 @@ export function LinearIssueWorkspaceHeader({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                onClick={onClose}
+                onClick={props.onClose}
                 aria-label={t(
                   'auto.components.LinearIssueWorkspace.7a4997d8bb',
                   'Close Linear issue preview'

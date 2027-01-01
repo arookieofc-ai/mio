@@ -1,12 +1,9 @@
 import type { CommandSpec } from '../discovery/command-spec'
-import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
+import { localCommand } from './local-command'
 
 export const VM_ENV_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['vm', 'env', 'doctor'],
+  localCommand('vm env doctor [--path <worktree>] [--run-setup]', {
     summary: 'Check that this environment can run agents on the workspace',
-    usage: 'mio vm env doctor [--path <worktree>] [--run-setup] [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path', 'run-setup'],
     notes: [
       'Runs on the machine you call it from, against the checkout at --path (default: the current directory).',
       'Checks required CLIs (git plus what the repo manifests imply), coding-agent CLIs and their sign-in, that the Git remote is reachable and a dry-run push is authorized, the mio.yaml setup script, and free disk space.',
@@ -18,5 +15,5 @@ export const VM_ENV_COMMAND_SPECS: CommandSpec[] = [
       'mio vm env doctor --json',
       'mio vm env doctor --path /workspace/repo --run-setup --json'
     ]
-  }
+  })
 ]

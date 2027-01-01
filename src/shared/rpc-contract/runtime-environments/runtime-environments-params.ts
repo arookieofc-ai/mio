@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject } from '../../schema/lazy-zod-schema'
 import {
   OptionalBoolean,
   OptionalFiniteNumber,
@@ -11,86 +11,68 @@ import type { RuntimeRpcResponse } from '../../remote-runtime/rpc/runtime-rpc-en
 
 const Selector = requiredString('selector')
 
-export const RuntimeEnvironmentsSelectorParams = lazyZodSchema(() =>
-  z.object({
-    selector: Selector
-  })
-)
+export const RuntimeEnvironmentsSelectorParams = lazyZodObject(() => ({
+  selector: Selector
+}))
 
-export const RuntimeEnvironmentsAddFromPairingCodeParams = lazyZodSchema(() =>
-  z.object({
-    name: requiredString('name'),
-    pairingCode: requiredString('pairingCode')
-  })
-)
+export const RuntimeEnvironmentsAddFromPairingCodeParams = lazyZodObject(() => ({
+  name: requiredString('name'),
+  pairingCode: requiredString('pairingCode')
+}))
 
-export const RuntimeEnvironmentsVerifyAndAddParams = lazyZodSchema(() =>
-  z.object({
-    name: requiredString('name'),
-    pairingCode: requiredString('pairingCode'),
-    allowLoopback: OptionalBoolean,
-    allowReversePeer: OptionalBoolean
-  })
-)
+export const RuntimeEnvironmentsVerifyAndAddParams = lazyZodObject(() => ({
+  name: requiredString('name'),
+  pairingCode: requiredString('pairingCode'),
+  allowLoopback: OptionalBoolean,
+  allowReversePeer: OptionalBoolean
+}))
 
-export const RuntimeEnvironmentsSetReverseAccessParams = lazyZodSchema(() =>
-  z.object({
-    selector: Selector,
-    allowReversePeer: z.boolean()
-  })
-)
+export const RuntimeEnvironmentsSetReverseAccessParams = lazyZodObject(() => ({
+  selector: Selector,
+  allowReversePeer: z.boolean()
+}))
 
-export const RuntimeEnvironmentsRepairFromPairingCodeParams = lazyZodSchema(() =>
-  z.object({
-    selector: Selector,
-    pairingCode: requiredString('pairingCode')
-  })
-)
+export const RuntimeEnvironmentsRepairFromPairingCodeParams = lazyZodObject(() => ({
+  selector: Selector,
+  pairingCode: requiredString('pairingCode')
+}))
 
-export const RuntimeEnvironmentsConnectParams = lazyZodSchema(() =>
-  z.object({
-    selector: Selector,
-    timeoutMs: OptionalPositiveInt
-  })
-)
+export const RuntimeEnvironmentsConnectParams = lazyZodObject(() => ({
+  selector: Selector,
+  timeoutMs: OptionalPositiveInt
+}))
 
-export const RuntimeEnvironmentsGetStatusParams = lazyZodSchema(() =>
-  z.object({
-    selector: Selector,
-    timeoutMs: OptionalPositiveInt,
-    observeOnly: z.literal(true).optional(),
-    force: z.literal(true).optional()
-  })
-)
+export const RuntimeEnvironmentsGetStatusParams = lazyZodObject(() => ({
+  selector: Selector,
+  timeoutMs: OptionalPositiveInt,
+  observeOnly: z.literal(true).optional(),
+  force: z.literal(true).optional()
+}))
 
-export const RuntimeEnvironmentsCallParams = lazyZodSchema(() =>
-  z.object({
-    selector: Selector,
-    method: requiredString('method'),
-    params: z.unknown().optional(),
-    timeoutMs: OptionalPositiveInt,
-    responseTimeoutMs: OptionalPositiveInt,
-    expectedEnvironmentPairingRevision: OptionalFiniteNumber,
-    expectedEnvironmentRuntimeId: OptionalString,
-    background: OptionalBoolean,
-    wake: OptionalBoolean,
-    personAsked: OptionalBoolean
-  })
-)
+export const RuntimeEnvironmentsCallParams = lazyZodObject(() => ({
+  selector: Selector,
+  method: requiredString('method'),
+  params: z.unknown().optional(),
+  timeoutMs: OptionalPositiveInt,
+  responseTimeoutMs: OptionalPositiveInt,
+  expectedEnvironmentPairingRevision: OptionalFiniteNumber,
+  expectedEnvironmentRuntimeId: OptionalString,
+  background: OptionalBoolean,
+  wake: OptionalBoolean,
+  personAsked: OptionalBoolean
+}))
 
-export const RuntimeEnvironmentsSubscribeParams = lazyZodSchema(() =>
-  z.object({
-    selector: Selector,
-    method: requiredString('method'),
-    params: z.unknown().optional(),
-    timeoutMs: OptionalPositiveInt,
-    expectedEnvironmentPairingRevision: OptionalFiniteNumber,
-    expectedEnvironmentRuntimeId: OptionalString,
-    background: OptionalBoolean,
-    wake: OptionalBoolean,
-    personAsked: OptionalBoolean
-  })
-)
+export const RuntimeEnvironmentsSubscribeParams = lazyZodObject(() => ({
+  selector: Selector,
+  method: requiredString('method'),
+  params: z.unknown().optional(),
+  timeoutMs: OptionalPositiveInt,
+  expectedEnvironmentPairingRevision: OptionalFiniteNumber,
+  expectedEnvironmentRuntimeId: OptionalString,
+  background: OptionalBoolean,
+  wake: OptionalBoolean,
+  personAsked: OptionalBoolean
+}))
 
 export type RuntimeEnvironmentsSubscribeEvent =
   | { kind: 'ready' }

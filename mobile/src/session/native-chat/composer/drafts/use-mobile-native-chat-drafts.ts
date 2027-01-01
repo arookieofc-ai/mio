@@ -45,6 +45,25 @@ const NO_PENDING_MESSAGES: MobileNativeChatPendingMessage[] = []
 const NO_IMAGE_PREVIEWS: Record<string, string[]> = {}
 const NO_SEND_ERROR = (): void => {}
 
+export type MobileNativeChatDraftSendActions = {
+  captureSendOrigin: (text: string, sentAt?: number) => MobileNativeChatSendOrigin | null
+  // Retain parked TUI text for sizing pre-clear: one Ctrl+U removes only one logical line.
+  readSeededLaunchDraftSeed: () => MobileNativeChatLaunchDraftSeed | null
+  clearDraftForSend: (origin: MobileNativeChatSendOrigin, text: string) => void
+  restoreRejectedDraft: (
+    origin: MobileNativeChatSendOrigin,
+    text: string,
+    options?: { preserveConversationCommands?: boolean }
+  ) => void
+  acceptSend: (origin: MobileNativeChatSendOrigin, text: string, images?: string[]) => void
+  holdUnconfirmedSend: (
+    origin: MobileNativeChatSendOrigin,
+    text: string,
+    onUnconfirmed: () => void,
+    inFlightId?: string | null
+  ) => void
+}
+
 export function useMobileNativeChatDrafts(args: {
   hostId: string
   worktreeId: string
@@ -61,7 +80,7 @@ export function useMobileNativeChatDrafts(args: {
   transcriptSettled: boolean
   connected?: boolean
   onSendError?: (message: string) => void
-}): {
+}): MobileNativeChatDraftSendActions & {
   // Subscribe where the text is drawn; a subscriber here redraws the session screen per keystroke.
   draftKey: string | null
   setComposerText: Dispatch<SetStateAction<string>>
@@ -69,23 +88,7 @@ export function useMobileNativeChatDrafts(args: {
   getComposerEditGeneration: () => number
   pending: MobileNativeChatPendingMessage[]
   imagePreviewsByMessageId: Record<string, string[]>
-  captureSendOrigin: (text: string, sentAt?: number) => MobileNativeChatSendOrigin | null
-  // Retain parked TUI text for sizing pre-clear: one Ctrl+U removes only one logical line.
   readSeededLaunchDraft: () => string | null
-  readSeededLaunchDraftSeed: () => MobileNativeChatLaunchDraftSeed | null
-  clearDraftForSend: (origin: MobileNativeChatSendOrigin, text: string) => void
-  restoreRejectedDraft: (
-    origin: MobileNativeChatSendOrigin,
-    text: string,
-    options?: { preserveConversationCommands?: boolean }
-  ) => void
-  acceptSend: (origin: MobileNativeChatSendOrigin, text: string, images?: string[]) => void
-  holdUnconfirmedSend: (
-    origin: MobileNativeChatSendOrigin,
-    text: string,
-    onUnconfirmed: () => void,
-    inFlightId?: string | null
-  ) => void
 } {
   const {
     hostId,

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   OptionalBoolean,
   OptionalFiniteNumber,
@@ -17,13 +17,11 @@ export const OptionalNonNegativeInt = lazyZodSchema(() => z.number().int().nonne
 
 export const OptionalPositiveInt = lazyZodSchema(() => z.number().int().positive().optional())
 
-export const ComputerTarget = lazyZodSchema(() =>
-  z.object({
-    app: requiredString('Missing app'),
-    session: OptionalString,
-    worktree: OptionalString
-  })
-)
+export const ComputerTarget = lazyZodObject(() => ({
+  app: requiredString('Missing app'),
+  session: OptionalString,
+  worktree: OptionalString
+}))
 
 export const ComputerObserveTargetBase = lazyZodSchema(() =>
   ComputerTarget.extend({
@@ -74,23 +72,15 @@ export const ComputerObserveTarget = lazyZodSchema(() =>
 
 export const ListApps = lazyZodSchema(() => z.object({}).strict())
 
-export const LaunchApp = lazyZodSchema(() =>
-  z
-    .object({
-      app: requiredString('Missing app'),
-      // Only with the user's OK: the app comes to the front and takes the keyboard.
-      activate: z.boolean().optional()
-    })
-    .strict()
-)
+export const LaunchApp = lazyStrictZodObject(() => ({
+  app: requiredString('Missing app'),
+  // Only with the user's OK: the app comes to the front and takes the keyboard.
+  activate: z.boolean().optional()
+}))
 
-export const ListWindows = lazyZodSchema(() =>
-  z
-    .object({
-      app: requiredString('Missing app')
-    })
-    .strict()
-)
+export const ListWindows = lazyStrictZodObject(() => ({
+  app: requiredString('Missing app')
+}))
 
 export const Click = lazyZodSchema(() =>
   ComputerObserveTargetBase.extend({
@@ -255,13 +245,11 @@ export const Hotkey = lazyZodSchema(() =>
   })
 )
 
-export const ComputerPermissions = lazyZodSchema(() =>
-  z.object({
-    id: z.enum(['accessibility', 'screenshots']).optional(),
-    // Older hosts drop it and open as before; Settings buttons leave it off so a click always opens.
-    skipGranted: z.boolean().optional()
-  })
-)
+export const ComputerPermissions = lazyZodObject(() => ({
+  id: z.enum(['accessibility', 'screenshots']).optional(),
+  // Older hosts drop it and open as before; Settings buttons leave it off so a click always opens.
+  skipGranted: z.boolean().optional()
+}))
 
 export const PasteText = lazyZodSchema(() =>
   ComputerObserveTargetBase.extend({

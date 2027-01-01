@@ -1,18 +1,13 @@
-import * as z from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject } from '../schema/lazy-zod-schema'
 import { OptionalString, requiredString } from './rpc-param-primitives'
 
 /** `mio bot work list`: the work a bot started; from its chat when no bot is named. */
-export const BotWorkList = lazyZodSchema(() =>
-  z.object({
-    botId: OptionalString,
-    callerSessionId: OptionalString
-  })
-)
+export const BotWorkList = lazyZodObject(() => ({
+  botId: OptionalString,
+  callerSessionId: OptionalString
+}))
 
 /** `mio bot work forget`: the owner said to drop this conversation's work and start fresh. */
-export const BotWorkForget = lazyZodSchema(() =>
-  z.object({
-    callerSessionId: requiredString('Run this from the conversation whose work to forget.')
-  })
-)
+export const BotWorkForget = lazyZodObject(() => ({
+  callerSessionId: requiredString('Run this from the conversation whose work to forget.')
+}))

@@ -1,3 +1,4 @@
+import { readJournalItemAlias } from './journal-domain-item-keys'
 import type { NativeChatTaskList } from '../../../shared/native-chat/input/task-lists/native-chat-task-list'
 import { readJournalDomainLatestTaskList } from './journal-domain-latest-task-list'
 import type {
@@ -249,10 +250,7 @@ function namingPrompt(scope: JournalSqlScope, floor: number, hostStartedAt?: num
         return ''
       }
       const first = items[0]
-      const alias = scope.db
-        .prepare(`SELECT item_id FROM journal_item_aliases
-        WHERE session_id=? AND epoch=? AND provider_item_id=?`)
-        .get(...scope.prefix, first.itemId)
+      const alias = readJournalItemAlias(scope.db, scope, first.itemId)
       const input = journalDomainInputForItem(
         scope,
         alias ? String(scope.examined(alias).item_id) : first.itemId

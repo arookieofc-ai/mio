@@ -1,12 +1,9 @@
 import {
   DEFAULT_PRODUCER_QUEUE_MAX_BYTES,
   DispatcherWriterAdmission,
-  onceDispatcherWriterSettlement,
-  type DispatcherWriterEntry,
-  type DispatcherWriterLane
+  type DispatcherWriterEntry
 } from './dispatcher-writer-admission'
 import { DispatcherWriterDrainArm } from './dispatcher-writer-drain-arm'
-import { DispatcherWriterLaneScheduler } from './dispatcher-writer-lane-scheduler'
 import {
   DispatcherWriterSink,
   type RelayClientSinkOptions,
@@ -17,47 +14,29 @@ import {
 export class DispatcherClientWriter {
   private readonly admission: DispatcherWriterAdmission
   private readonly sink: DispatcherWriterSink
-  private readonly laneScheduler = new DispatcherWriterLaneScheduler()
   private readonly inFlight = new Set<DispatcherWriterEntry>()
-  private readonly settleOnDrain = new Set<DispatcherWriterEntry>()
   private readonly capacityListeners = new Set<() => void>()
-  private readonly idleWaiters = new Set<() => void>()
   private readonly drain = new DispatcherWriterDrainArm()
   private saturated = false
   private livenessBypassOutstanding = false
   private pumping = false
-  private retiredCapacity = false
   private closed = false
-  private closeNotified = false
 
   constructor(
     write: RelayClientWrite,
-    sinkOptions: RelayClientSinkOptions = {},
-    private readonly onClosed: (error: Error) => void = () => {},
-    producerQueueMaxBytes = DEFAULT_PRODUCER_QUEUE_MAX_BYTES
+    sinkOptions: RelayClientSinkOptions,
+    private readonly onClosed: (error: Error) => void
   ) {
-    this.admission = new DispatcherWriterAdmission(producerQueueMaxBytes)
+    this.admission = new DispatcherWriterAdmission(DEFAULT_PRODUCER_QUEUE_MAX_BYTES)
     this.sink = new DispatcherWriterSink(write, sinkOptions)
   }
 
-  get retainedProducerBytes(): number {
-    return this.admission.retainedProducerBytes
+  get retainedNotificationBytes(): number {
+    return this.admission.retainedNotificationBytes
   }
 
   get producerFrameCapacity(): number {
     return this.sink.producerFrameCapacity
-  }
-
-  canEnqueueControl(bytes: number): boolean {
-    return !this.closed && this.admission.canAdmitControl(bytes)
-  }
-
-  get fixedFrameCapacity(): number {
-    return this.sink.frameCapacity('fixed-bulk', this.saturated)
-  }
-
-  canEnqueueProducer(bytes: number): boolean {
-    return !this.closed && this.admission.canAdmitProducer(bytes, this.producerFrameCapacity)
   }
 
   onCapacity(listener: () => void): () => void {
@@ -65,35 +44,25 @@ export class DispatcherClientWriter {
     return () => this.capacityListeners.delete(listener)
   }
 
-  waitForIdle(): Promise<void> {
-    if (this.isIdle()) {
-      return Promise.resolve()
-    }
-    return new Promise((resolve) => this.idleWaiters.add(resolve))
-  }
-
   enqueue(
-    lane: DispatcherWriterLane,
+    lane: 'liveness' | 'control' | 'legacy-response' | 'ordinary',
     encode: () => Buffer,
     estimatedBytes: number,
     onSettled: (result: SinkWriteSettlement) => void = () => {},
-    overflowIsNonFatal = false,
-    isStillAdmitted?: () => boolean
+    overflowIsNonFatal = false
   ): boolean {
     if (this.closed) {
-      onSettled({ ok: false, error: new Error('Relay writer is closed') })
       return false
     }
     const entry: DispatcherWriterEntry = {
       lane,
       encode,
-      isStillAdmitted,
       estimatedBytes,
-      onSettled: onceDispatcherWriterSettlement(onSettled),
+      onSettled,
       settled: false,
       overflowIsNonFatal
     }
-    const admission = this.admission.admit(entry, this.sink.frameCapacity(lane, this.saturated))
+    const admission = this.admission.admit(entry, this.producerFrameCapacity)
     if (!admission.accepted) {
       if (admission.error) {
         entry.onSettled({ ok: false, error: admission.error })
@@ -124,16 +93,8 @@ export class DispatcherClientWriter {
     for (const entry of Array.from(this.inFlight)) {
       this.releaseEntry(entry, { ok: false, error })
     }
-    this.settleOnDrain.clear()
     this.capacityListeners.clear()
-    this.notifyIdle()
-    try {
-      this.sink.close()
-    } catch {}
-    if (!this.closeNotified) {
-      this.closeNotified = true
-      this.onClosed(error)
-    }
+    this.onClosed(error)
   }
 
   private pump(): void {
@@ -155,11 +116,6 @@ export class DispatcherClientWriter {
     } finally {
       this.pumping = false
     }
-    // Coalesce retirement notifications: a deep queue changes capacity once, not once per dropped entry.
-    if (this.retiredCapacity && !this.closed) {
-      this.retiredCapacity = false
-      this.notifyCapacity()
-    }
   }
 
   private selectNext(): DispatcherWriterEntry | undefined {
@@ -173,11 +129,23 @@ export class DispatcherClientWriter {
       }
       return bypass
     }
-    return this.laneScheduler.select(
-      this.admission,
-      (entry) => this.canWrite(entry, this.sink.highWaterMark),
-      (entry) => this.canWrite(entry, this.sink.producerFrameCapacity)
-    )
+    const liveness = this.admission.shift('liveness')
+    if (liveness) {
+      return liveness
+    }
+    for (const lane of ['control', 'legacy-response', 'ordinary'] as const) {
+      const entry = this.admission.peek(lane)
+      if (
+        entry &&
+        this.canWrite(
+          entry,
+          lane === 'ordinary' ? this.producerFrameCapacity : this.sink.highWaterMark
+        )
+      ) {
+        return this.admission.shift(lane)
+      }
+    }
+    return undefined
   }
 
   // Why: a zero-length writable always takes one frame, else a single oversized frame could never drain.
@@ -190,12 +158,6 @@ export class DispatcherClientWriter {
   }
 
   private writeEntry(entry: DispatcherWriterEntry): void {
-    if (entry.isStillAdmitted && !entry.isStillAdmitted()) {
-      this.releaseEntry(entry, { ok: false, error: new Error('PTY publication retired') })
-      this.retiredCapacity = true
-      return
-    }
-    this.laneScheduler.recordWrite(entry.lane)
     this.inFlight.add(entry)
     let callbackResult: SinkWriteSettlement | undefined
     let writeReturned = false
@@ -211,12 +173,7 @@ export class DispatcherClientWriter {
       writeReturned = true
       if (accepted === false) {
         this.saturated = true
-        if (!this.sink.supportsWriteCallback) {
-          this.settleOnDrain.add(entry)
-        }
         this.armDrain()
-      } else if (!this.sink.supportsWriteCallback) {
-        this.handleWriteSettlement(entry, { ok: true })
       }
       if (callbackResult) {
         this.handleWriteSettlement(entry, callbackResult)
@@ -262,10 +219,6 @@ export class DispatcherClientWriter {
     this.drain.disarm()
     this.saturated = false
     this.livenessBypassOutstanding = false
-    for (const entry of Array.from(this.settleOnDrain)) {
-      this.settleOnDrain.delete(entry)
-      this.releaseEntry(entry, { ok: true })
-    }
     this.notifyCapacity()
     this.pump()
   }
@@ -276,27 +229,13 @@ export class DispatcherClientWriter {
     }
     entry.settled = true
     this.inFlight.delete(entry)
-    this.settleOnDrain.delete(entry)
     this.admission.release(entry)
     entry.onSettled(result)
-    this.notifyIdle()
   }
 
   private notifyCapacity(): void {
     for (const listener of this.capacityListeners) {
       listener()
-    }
-  }
-
-  private isIdle = (): boolean => this.inFlight.size === 0 && this.admission.queuedEntries === 0
-
-  private notifyIdle(): void {
-    if (!this.isIdle()) {
-      return
-    }
-    for (const resolve of Array.from(this.idleWaiters)) {
-      this.idleWaiters.delete(resolve)
-      resolve()
     }
   }
 }

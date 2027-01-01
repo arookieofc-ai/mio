@@ -80,161 +80,80 @@ export class LazyRuntimeSkillCommands implements RuntimeSkillCommandOwner {
     assertAgentSkillSharingAllowed(() => isAgentSkillSharingEnabled(state.host.getSettings()))
   }
 
-  async publishDiscoveredSkillsFromAgent(
-    ...args: Parameters<RuntimeSkillCommandOwner['publishDiscoveredSkillsFromAgent']>
-  ) {
-    return (await loadSkillCommands(this)).publishDiscoveredSkillsFromAgent(...args)
-  }
+  declare publishDiscoveredSkillsFromAgent: RuntimeSkillCommands['publishDiscoveredSkillsFromAgent']
+  declare publishSkillPackage: RuntimeSkillCommands['publishSkillPackage']
+  declare publishSkillPackageVersion: RuntimeSkillCommands['publishSkillPackageVersion']
+  declare findOwnedSkillPackageId: RuntimeSkillCommands['findOwnedSkillPackageId']
+  declare createSkillPackageShare: RuntimeSkillCommands['createSkillPackageShare']
+  declare resolveSkillShare: RuntimeSkillCommands['resolveSkillShare']
+  declare createSkillDownloadGrant: RuntimeSkillCommands['createSkillDownloadGrant']
+  declare createSkillPackageVersionDownloadGrant: RuntimeSkillCommands['createSkillPackageVersionDownloadGrant']
+  declare getSkillPackage: RuntimeSkillCommands['getSkillPackage']
+  declare listOwnedSkillShares: RuntimeSkillCommands['listOwnedSkillShares']
+  declare revokeSkillShare: RuntimeSkillCommands['revokeSkillShare']
+  declare deleteSkillPackage: RuntimeSkillCommands['deleteSkillPackage']
+  declare installSharedSkillRequest: RuntimeSkillCommands['installSharedSkillRequest']
+  declare installSharedSkillBundleRequest: RuntimeSkillCommands['installSharedSkillBundleRequest']
+  declare planLocalBundledSkills: RuntimeSkillCommands['planLocalBundledSkills']
+  declare executeLocalBundledSkills: RuntimeSkillCommands['executeLocalBundledSkills']
+  declare autoUpdateLocalBundledSkills: RuntimeSkillCommands['autoUpdateLocalBundledSkills']
+  declare getSharedSkillInstallProgress: RuntimeSkillCommands['getSharedSkillInstallProgress']
+  declare cancelSharedSkillInstall: RuntimeSkillCommands['cancelSharedSkillInstall']
+  declare previewSharedSkillInstallRequest: RuntimeSkillCommands['previewSharedSkillInstallRequest']
+  declare previewSharedSkillBundleInstallRequest: RuntimeSkillCommands['previewSharedSkillBundleInstallRequest']
+  declare removeSharedSkillInstallRequest: RuntimeSkillCommands['removeSharedSkillInstallRequest']
+  declare listManagedSkillInstalls: RuntimeSkillCommands['listManagedSkillInstalls']
+  declare skillInstallDestinationUsesSsh: RuntimeSkillCommands['skillInstallDestinationUsesSsh']
+  declare resolveSkillDiscoveryProviderRoots: RuntimeSkillCommands['resolveSkillDiscoveryProviderRoots']
+  declare beginSkillUpload: RuntimeSkillCommands['beginSkillUpload']
+  declare appendSkillUploadChunk: RuntimeSkillCommands['appendSkillUploadChunk']
+  declare commitSkillUpload: RuntimeSkillCommands['commitSkillUpload']
+  declare cancelSkillUpload: RuntimeSkillCommands['cancelSkillUpload']
+  declare disposeSkillUploadSessions: RuntimeSkillCommands['disposeSkillUploadSessions']
+}
 
-  async publishSkillPackage(...args: Parameters<RuntimeSkillCommandOwner['publishSkillPackage']>) {
-    return (await loadSkillCommands(this)).publishSkillPackage(...args)
-  }
+type DeferredCommands = Omit<
+  RuntimeSkillCommandOwner,
+  'setSkillCloudService' | 'hasSkillCloudService' | 'assertAgentSkillSharingAllowed'
+>
 
-  async publishSkillPackageVersion(
-    ...args: Parameters<RuntimeSkillCommandOwner['publishSkillPackageVersion']>
-  ) {
-    return (await loadSkillCommands(this)).publishSkillPackageVersion(...args)
-  }
-
-  async findOwnedSkillPackageId(
-    ...args: Parameters<RuntimeSkillCommandOwner['findOwnedSkillPackageId']>
-  ) {
-    return (await loadSkillCommands(this)).findOwnedSkillPackageId(...args)
-  }
-
-  async createSkillPackageShare(
-    ...args: Parameters<RuntimeSkillCommandOwner['createSkillPackageShare']>
-  ) {
-    return (await loadSkillCommands(this)).createSkillPackageShare(...args)
-  }
-
-  async resolveSkillShare(...args: Parameters<RuntimeSkillCommandOwner['resolveSkillShare']>) {
-    return (await loadSkillCommands(this)).resolveSkillShare(...args)
-  }
-
-  async createSkillDownloadGrant(
-    ...args: Parameters<RuntimeSkillCommandOwner['createSkillDownloadGrant']>
-  ) {
-    return (await loadSkillCommands(this)).createSkillDownloadGrant(...args)
-  }
-
-  async createSkillPackageVersionDownloadGrant(
-    ...args: Parameters<RuntimeSkillCommandOwner['createSkillPackageVersionDownloadGrant']>
-  ) {
-    return (await loadSkillCommands(this)).createSkillPackageVersionDownloadGrant(...args)
-  }
-
-  async getSkillPackage(...args: Parameters<RuntimeSkillCommandOwner['getSkillPackage']>) {
-    return (await loadSkillCommands(this)).getSkillPackage(...args)
-  }
-
-  async listOwnedSkillShares(
-    ...args: Parameters<RuntimeSkillCommandOwner['listOwnedSkillShares']>
-  ) {
-    return (await loadSkillCommands(this)).listOwnedSkillShares(...args)
-  }
-
-  async revokeSkillShare(...args: Parameters<RuntimeSkillCommandOwner['revokeSkillShare']>) {
-    return (await loadSkillCommands(this)).revokeSkillShare(...args)
-  }
-
-  async deleteSkillPackage(...args: Parameters<RuntimeSkillCommandOwner['deleteSkillPackage']>) {
-    return (await loadSkillCommands(this)).deleteSkillPackage(...args)
-  }
-
-  async installSharedSkillRequest(
-    ...args: Parameters<RuntimeSkillCommandOwner['installSharedSkillRequest']>
-  ) {
-    return (await loadSkillCommands(this)).installSharedSkillRequest(...args)
-  }
-
-  async installSharedSkillBundleRequest(
-    ...args: Parameters<RuntimeSkillCommandOwner['installSharedSkillBundleRequest']>
-  ) {
-    return (await loadSkillCommands(this)).installSharedSkillBundleRequest(...args)
-  }
-
-  async planLocalBundledSkills(
-    ...args: Parameters<RuntimeSkillCommandOwner['planLocalBundledSkills']>
-  ) {
-    return (await loadSkillCommands(this)).planLocalBundledSkills(...args)
-  }
-
-  async executeLocalBundledSkills(
-    ...args: Parameters<RuntimeSkillCommandOwner['executeLocalBundledSkills']>
-  ) {
-    return (await loadSkillCommands(this)).executeLocalBundledSkills(...args)
-  }
-
-  async autoUpdateLocalBundledSkills(
-    ...args: Parameters<RuntimeSkillCommandOwner['autoUpdateLocalBundledSkills']>
-  ) {
-    return (await loadSkillCommands(this)).autoUpdateLocalBundledSkills(...args)
-  }
-
-  getSharedSkillInstallProgress(operationId: string) {
+// The runtime binds these in prototype order. Progress, cancellation and disposal never start a load.
+const methods = {
+  publishDiscoveredSkillsFromAgent: 'load',
+  publishSkillPackage: 'load',
+  publishSkillPackageVersion: 'load',
+  findOwnedSkillPackageId: 'load',
+  createSkillPackageShare: 'load',
+  resolveSkillShare: 'load',
+  createSkillDownloadGrant: 'load',
+  createSkillPackageVersionDownloadGrant: 'load',
+  getSkillPackage: 'load',
+  listOwnedSkillShares: 'load',
+  revokeSkillShare: 'load',
+  deleteSkillPackage: 'load',
+  installSharedSkillRequest: 'load',
+  installSharedSkillBundleRequest: 'load',
+  planLocalBundledSkills: 'load',
+  executeLocalBundledSkills: 'load',
+  autoUpdateLocalBundledSkills: 'load',
+  getSharedSkillInstallProgress(this: LazyRuntimeSkillCommands, operationId: string) {
     return getState(this).loaded?.getSharedSkillInstallProgress(operationId) ?? null
-  }
+  },
 
-  cancelSharedSkillInstall(operationId: string) {
+  cancelSharedSkillInstall(this: LazyRuntimeSkillCommands, operationId: string) {
     return getState(this).loaded?.cancelSharedSkillInstall(operationId) ?? false
-  }
-
-  async previewSharedSkillInstallRequest(
-    ...args: Parameters<RuntimeSkillCommandOwner['previewSharedSkillInstallRequest']>
-  ) {
-    return (await loadSkillCommands(this)).previewSharedSkillInstallRequest(...args)
-  }
-
-  async previewSharedSkillBundleInstallRequest(
-    ...args: Parameters<RuntimeSkillCommandOwner['previewSharedSkillBundleInstallRequest']>
-  ) {
-    return (await loadSkillCommands(this)).previewSharedSkillBundleInstallRequest(...args)
-  }
-
-  async removeSharedSkillInstallRequest(
-    ...args: Parameters<RuntimeSkillCommandOwner['removeSharedSkillInstallRequest']>
-  ) {
-    return (await loadSkillCommands(this)).removeSharedSkillInstallRequest(...args)
-  }
-
-  async listManagedSkillInstalls(
-    ...args: Parameters<RuntimeSkillCommandOwner['listManagedSkillInstalls']>
-  ) {
-    return (await loadSkillCommands(this)).listManagedSkillInstalls(...args)
-  }
-
-  async skillInstallDestinationUsesSsh(
-    ...args: Parameters<RuntimeSkillCommandOwner['skillInstallDestinationUsesSsh']>
-  ) {
-    return (await loadSkillCommands(this)).skillInstallDestinationUsesSsh(...args)
-  }
-
-  async resolveSkillDiscoveryProviderRoots(
-    ...args: Parameters<RuntimeSkillCommandOwner['resolveSkillDiscoveryProviderRoots']>
-  ) {
-    return (await loadSkillCommands(this)).resolveSkillDiscoveryProviderRoots(...args)
-  }
-
-  async beginSkillUpload(...args: Parameters<RuntimeSkillCommandOwner['beginSkillUpload']>) {
-    return (await loadSkillCommands(this)).beginSkillUpload(...args)
-  }
-
-  async appendSkillUploadChunk(
-    ...args: Parameters<RuntimeSkillCommandOwner['appendSkillUploadChunk']>
-  ) {
-    return (await loadSkillCommands(this)).appendSkillUploadChunk(...args)
-  }
-
-  async commitSkillUpload(...args: Parameters<RuntimeSkillCommandOwner['commitSkillUpload']>) {
-    return (await loadSkillCommands(this)).commitSkillUpload(...args)
-  }
-
-  async cancelSkillUpload(...args: Parameters<RuntimeSkillCommandOwner['cancelSkillUpload']>) {
-    return (await loadSkillCommands(this)).cancelSkillUpload(...args)
-  }
-
-  async disposeSkillUploadSessions(): Promise<void> {
+  },
+  previewSharedSkillInstallRequest: 'load',
+  previewSharedSkillBundleInstallRequest: 'load',
+  removeSharedSkillInstallRequest: 'load',
+  listManagedSkillInstalls: 'load',
+  skillInstallDestinationUsesSsh: 'load',
+  resolveSkillDiscoveryProviderRoots: 'load',
+  beginSkillUpload: 'load',
+  appendSkillUploadChunk: 'load',
+  commitSkillUpload: 'load',
+  cancelSkillUpload: 'load',
+  async disposeSkillUploadSessions(this: LazyRuntimeSkillCommands): Promise<void> {
     const state = getState(this)
     if (state.loaded) {
       return state.loaded.disposeSkillUploadSessions()
@@ -246,4 +165,23 @@ export class LazyRuntimeSkillCommands implements RuntimeSkillCommandOwner {
       }
     }
   }
+} satisfies {
+  [K in keyof DeferredCommands]:
+    | DeferredCommands[K]
+    | (ReturnType<DeferredCommands[K]> extends Promise<unknown> ? 'load' : never)
+}
+
+for (const [name, method] of Object.entries(methods)) {
+  const delegate = {
+    async [name](this: LazyRuntimeSkillCommands, ...args: never[]) {
+      const owner: RuntimeSkillCommandOwner = await loadSkillCommands(this)
+      const commands: Record<string, (...args: never[]) => unknown> = owner
+      return commands[name](...args)
+    }
+  }
+  Object.defineProperty(LazyRuntimeSkillCommands.prototype, name, {
+    configurable: true,
+    writable: true,
+    value: method === 'load' ? delegate[name] : method
+  })
 }

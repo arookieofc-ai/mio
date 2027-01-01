@@ -23,10 +23,15 @@ export function useActivityThreadSelection({
   getContextMenuTargets: (thread: AgentPaneThread) => readonly AgentPaneThread[]
 } {
   // Collapsed groups contribute no thread items, so their rows drop out of the selection.
-  const renderedThreads = useMemo(
-    () => virtualItems.flatMap((item) => (item.type === 'thread' ? [item.thread] : [])),
-    [virtualItems]
-  )
+  const renderedThreads = useMemo(() => {
+    const threads: AgentPaneThread[] = []
+    for (const item of virtualItems) {
+      if (item.type === 'thread') {
+        threads.push(item.thread)
+      }
+    }
+    return threads
+  }, [virtualItems])
   const getScope = useCallback(() => scrollContainerRef.current, [scrollContainerRef])
   const selection = useListMultiSelection({
     items: renderedThreads,

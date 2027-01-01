@@ -29,6 +29,7 @@ import {
 import { showDeveloperPermissionRequestNotice } from './developer-permission-request-notice'
 import { TerminalTccAttributionNotice } from './TerminalTccAttributionNotice'
 import { SETTINGS_GROUP_ROW_BLEED_CLASS, SettingsGroup } from '../section-layout/SettingsGroup'
+import { MacOsPermissionRowInfo, useWindowFocusRefresh } from '../permissions/macos-permission-row'
 import { cn } from '@/lib/class-names'
 import {
   DEVELOPER_PERMISSIONS_OVERVIEW_ID,
@@ -269,18 +270,7 @@ export function DeveloperPermissionsPane(): React.JSX.Element {
     }
   }, [])
 
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
-
-  // Refresh after returning from System Settings so permission chips update without idle systemPreferences polling.
-  useEffect(() => {
-    const onFocus = (): void => {
-      void refresh()
-    }
-    window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
-  }, [refresh])
+  useWindowFocusRefresh(refresh)
 
   const request = async (id: DeveloperPermissionId): Promise<void> => {
     setPendingId(id)
@@ -352,42 +342,38 @@ export function DeveloperPermissionsPane(): React.JSX.Element {
                   'flex items-center justify-between gap-4 py-3'
                 )}
               >
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="mt-0.5 text-muted-foreground">{permission.icon}</div>
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium">{permission.label}</span>
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${developerPermissionStatusClass(
-                          status
-                        )}`}
-                      >
-                        {permission.id === 'full-disk-access' &&
-                          t('auto.components.settings.DeveloperPermissionsPane.appStatus', 'App: ')}
-                        {developerPermissionStatusLabel(permission.id, status, t)}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{permission.description}</p>
-                    {permission.id === 'full-disk-access' && state?.terminalHostStatus && (
-                      <p className="text-xs text-muted-foreground">
-                        {t(
-                          'auto.components.settings.DeveloperPermissionsPane.terminalHostStatus',
-                          'Terminal hosts: '
-                        )}
-                        {developerPermissionStatusLabel(permission.id, state.terminalHostStatus, t)}
-                        {state.terminalHostStatus !== 'granted' && (
-                          <>
-                            {' '}
-                            {t(
-                              'auto.components.settings.DeveloperPermissionsPane.terminalHostRecovery',
-                              'If a terminal cannot read protected files, save its work and close it in Terminal → Manage Sessions. Restart the daemon if new terminals are also affected; restarting closes its current terminals.'
-                            )}
-                          </>
-                        )}
-                      </p>
-                    )}
-                  </div>
-                </div>
+                <MacOsPermissionRowInfo
+                  icon={permission.icon}
+                  label={permission.label}
+                  statusClassName={developerPermissionStatusClass(status)}
+                  statusContent={
+                    <>
+                      {permission.id === 'full-disk-access' &&
+                        t('auto.components.settings.DeveloperPermissionsPane.appStatus', 'App: ')}
+                      {developerPermissionStatusLabel(permission.id, status, t)}
+                    </>
+                  }
+                  description={permission.description}
+                >
+                  {permission.id === 'full-disk-access' && state?.terminalHostStatus && (
+                    <p className="text-xs text-muted-foreground">
+                      {t(
+                        'auto.components.settings.DeveloperPermissionsPane.terminalHostStatus',
+                        'Terminal hosts: '
+                      )}
+                      {developerPermissionStatusLabel(permission.id, state.terminalHostStatus, t)}
+                      {state.terminalHostStatus !== 'granted' && (
+                        <>
+                          {' '}
+                          {t(
+                            'auto.components.settings.DeveloperPermissionsPane.terminalHostRecovery',
+                            'If a terminal cannot read protected files, save its work and close it in Terminal → Manage Sessions. Restart the daemon if new terminals are also affected; restarting closes its current terminals.'
+                          )}
+                        </>
+                      )}
+                    </p>
+                  )}
+                </MacOsPermissionRowInfo>
                 <DeveloperPermissionActions
                   id={permission.id}
                   actionLabel={permission.actionLabel}

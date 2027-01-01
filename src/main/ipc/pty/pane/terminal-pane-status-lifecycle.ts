@@ -9,8 +9,6 @@ import { ptyIncarnationById } from '../provider/ownership-state'
 import { getRegisteredPtyPid } from '../../../memory/pty-registry'
 import { isLocalHookConnectionId } from '../../../../shared/agent-hook-listener/transport/wsl-hook-relay-contract'
 import { getProviderForPty } from '../provider/registry'
-import { inspectPtyProviderProcess } from '../../../providers/pty/process-inspection'
-import { isShellProcess } from '../../../../shared/agent-status/process/shell-process-detection'
 import { isRemoteExecutionHostPtyId } from '../../../../shared/execution-host/remote-execution-host-pty-id'
 import {
   confirmRootShellAloneFromProcessTable,
@@ -26,23 +24,6 @@ export function bindTerminalPaneStatusLifecycle(
     agentExited: (paneKey) => runtime?.observeWorkerAgentExit(paneKey),
     modelWaitElapsed: async (paneKey, wait) =>
       (await runtime?.observeWorkerModelWait(paneKey, wait)) ?? false,
-    confirmProcessExit: async (paneKey, agent) => {
-      if (!runtime) {
-        return false
-      }
-      try {
-        const launchOf = () => {
-          const { ptyId } = resolvePanePty(runtime, paneKey)
-          return ptyId ? runtime.getLaunchStatementForPty(ptyId, agent) : null
-        }
-        // A typed agent holds no launch, and a shell without command marks (cmd.exe) says nothing
-        // when it quits, so the proof stands on its own; a launch replaced meanwhile voids it.
-        const launch = launchOf()
-        return await paneShellAlone(runtime, paneKey, agent, () => launchOf() === launch)
-      } catch {
-        return false
-      }
-    },
     // Windows gives a command mark no proof against a nested shell, so the mark stands, as on main.
     confirmShellAlone: async (paneKey, agent) =>
       process.platform === 'win32' ? null : paneShellAlone(runtime, paneKey, agent),
@@ -115,8 +96,6 @@ export function bindTerminalPaneStatusLifecycle(
   agentHookServer.pruneUnplacedPanes()
 }
 
-/** A local pane's shell alone holds its PTY, and the pane still runs that PTY afterwards; null on
- *  a remote host, which reports no process tree to main. */
 /** The pane's PTY from the spawn-time index, else the runtime's pane search. */
 function resolvePanePty(
   runtime: MioRuntimeService,
@@ -133,8 +112,7 @@ function resolvePanePty(
 async function paneShellAlone(
   runtime: MioRuntimeService | undefined,
   paneKey: string,
-  agent: string | undefined,
-  stillCurrent: () => boolean = () => true
+  agent: string | undefined
 ): Promise<boolean | null> {
   if (!runtime) {
     return false
@@ -152,49 +130,24 @@ async function paneShellAlone(
     const inputStamp = (ptyId: string): number | null =>
       runtime.terminalRunFacts.readLastInputAt(ptyId)
     const inputBefore = inputStamp(pane.ptyId)
-    const shellAlone = await confirmShellAlone(pane.ptyId, pane.incarnationId ?? undefined, agent)
+    const shellAlone = await confirmShellAlone(pane.ptyId, agent)
     const current = resolvePanePty(runtime, paneKey)
     return (
       shellAlone &&
       inputStamp(pane.ptyId) === inputBefore &&
       current.ptyId === pane.ptyId &&
-      current.incarnationId === pane.incarnationId &&
-      stillCurrent()
+      current.incarnationId === pane.incarnationId
     )
   } catch {
     return false
   }
 }
 
-/** The shell alone holds the PTY, with no stopped job behind it. A daemon answers
- *  shell ownership from prompt marks, so POSIX reads the PTY's root shell from a fresh process
- *  table instead, local or daemon alike. Windows shells stop no jobs, so the host's job census
- *  finding no child beside a shell foreground suffices there. Never fall back to a foreground
- *  name, which a live unrecognized agent shares. */
-async function confirmShellAlone(
-  ptyId: string,
-  incarnationId?: string,
-  agent?: string
-): Promise<boolean | null> {
-  const provider = getProviderForPty(ptyId)
-  if (process.platform !== 'win32') {
-    // Spawn and adoption publish the shell's PID; a host that published none (an older daemon)
-    // gives no proof, so the mark stands there, as on main.
-    const rootPid = getRegisteredPtyPid(ptyId)
-    return rootPid
-      ? confirmRootShellAloneFromProcessTable(rootPid, { paneAgent: paneAgentProcess(agent) })
-      : null
-  }
-  if ((await provider.confirmShellForeground?.(ptyId)) === true) {
-    return true
-  }
-  const inspection = await inspectPtyProviderProcess(provider, ptyId, {
-    scanChildProcesses: true,
-    ...(incarnationId ? { expectedIncarnationId: incarnationId } : {})
-  })
-  return (
-    inspection.childProcessEvidence === 'no-children' &&
-    typeof inspection.foregroundProcess === 'string' &&
-    isShellProcess(inspection.foregroundProcess)
-  )
+async function confirmShellAlone(ptyId: string, agent?: string): Promise<boolean | null> {
+  // Reject a foreign PTY before looking up its local shell PID.
+  getProviderForPty(ptyId)
+  const rootPid = getRegisteredPtyPid(ptyId)
+  return rootPid
+    ? confirmRootShellAloneFromProcessTable(rootPid, { paneAgent: paneAgentProcess(agent) })
+    : null
 }

@@ -22,7 +22,6 @@ import {
 import type { MioSessionId } from '../../../shared/agent-session/identity/mio-session-address'
 
 import type { EnrichedAgentHookEventPayload } from './server-types'
-import type { AgentStatusIpcPayload } from '../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import {
   AgentIdentityWorkerClient,
   type AgentIdentityClient
@@ -71,12 +70,9 @@ export abstract class AgentHookServerAgentIdentities extends AgentHookServerStat
     return new AgentIdentityWorkerClient()
   }
 
-  /** Tab snapshot rows copy ids, so a settled id clears them. */
-  protected providerRowsByTab: Map<string, AgentStatusIpcPayload[]> | null = null
-
   /** Window readers and session.tabs see a row's new id with no hook event attached, so no
    *  transition effect or enriched subscriber runs again. */
-  protected abstract publishAgentIdentityProjection(row: EnrichedAgentHookEventPayload): void
+  protected abstract publishStatusProjection(row: EnrichedAgentHookEventPayload): void
 
   protected abstract replaceTranscriptPollRow(
     previous: EnrichedAgentHookEventPayload,
@@ -123,10 +119,8 @@ export abstract class AgentHookServerAgentIdentities extends AgentHookServerStat
         projections.push(next)
       }
     }
-    // Readers of the projection must not see the cached ids it replaces.
-    this.providerRowsByTab = null
     for (const projection of projections) {
-      this.publishAgentIdentityProjection(projection)
+      this.publishStatusProjection(projection)
     }
   }
 

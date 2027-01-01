@@ -1,3 +1,9 @@
+import { commandKeys } from '../discovery/command-spec'
+import { BOT_GOOGLE_SETUP_COMMAND_SPECS } from '../specs/bot-google-setup'
+import { GOOGLE_FILES_COMMAND_SPECS } from '../specs/google-files'
+import { GOOGLE_WRITE_COMMAND_SPECS } from '../specs/google-write'
+import { SLACK_COMMAND_SPECS } from '../specs/slack'
+import { LARK_COMMAND_SPECS } from '../specs/lark'
 import type { HandlerGroup } from '../dispatch/handler-group-manifest'
 
 export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
@@ -68,16 +74,7 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
   },
   {
     name: 'bot-google-setup',
-    keys: [
-      'bot google-setup show',
-      'bot google-setup start',
-      'bot google-setup step',
-      'bot google-setup need-user',
-      'bot google-setup set',
-      'bot google-setup answer',
-      'bot google-setup done',
-      'bot google-setup fail'
-    ],
+    keys: commandKeys(BOT_GOOGLE_SETUP_COMMAND_SPECS),
     load: async () => (await import('./bot-google-setup.js')).BOT_GOOGLE_SETUP_HANDLERS
   },
   {
@@ -109,72 +106,22 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
   },
   {
     name: 'google-files',
-    keys: [
-      'drive search',
-      'drive list',
-      'drive read',
-      'drive upload',
-      'drive mkdir',
-      'drive move',
-      'drive share',
-      'docs read',
-      'docs create',
-      'docs append',
-      'docs replace',
-      'docs comment',
-      'sheets create',
-      'sheets read',
-      'sheets write',
-      'sheets append',
-      'sheets upsert'
-    ],
+    keys: commandKeys(GOOGLE_FILES_COMMAND_SPECS),
     load: async () => (await import('../google/google-files.js')).GOOGLE_FILES_HANDLERS
   },
   {
     name: 'google-write',
-    keys: [
-      'gmail draft',
-      'gmail send',
-      'gmail archive',
-      'gmail label',
-      'gmail mark-read',
-      'calendar create',
-      'calendar update',
-      'calendar delete',
-      'calendar respond',
-      'calendar suggest-time'
-    ],
+    keys: commandKeys(GOOGLE_WRITE_COMMAND_SPECS),
     load: async () => (await import('../google/google-write.js')).GOOGLE_WRITE_HANDLERS
   },
   {
     name: 'slack',
-    keys: [
-      'slack find',
-      'slack check',
-      'slack read',
-      'slack post',
-      'slack react',
-      'slack edit',
-      'slack delete',
-      'slack pin',
-      'slack canvas',
-      'slack list',
-      'slack scheduled',
-      'slack attach'
-    ],
+    keys: commandKeys(SLACK_COMMAND_SPECS),
     load: async () => (await import('../slack/slack.js')).SLACK_HANDLERS
   },
   {
     name: 'lark',
-    keys: [
-      'lark find',
-      'lark read',
-      'lark post',
-      'lark attach',
-      'lark react',
-      'lark edit',
-      'lark delete'
-    ],
+    keys: commandKeys(LARK_COMMAND_SPECS),
     load: async () => (await import('../lark/lark.js')).LARK_HANDLERS
   },
   {

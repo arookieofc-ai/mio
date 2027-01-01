@@ -1,5 +1,5 @@
 import { useChatPermissionSettings } from './use-chat-permission-settings'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import {
   AGENT_CHAT_PERMISSION_MODES,
   newChatPermissionModeForSettings
@@ -21,9 +21,7 @@ export function ChatPermissionSetting({
   settings,
   updateSettings,
   forceVisible
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+}: SettingsBinding & {
   forceVisible: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()

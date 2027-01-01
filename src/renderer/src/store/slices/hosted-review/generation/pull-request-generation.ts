@@ -1,12 +1,12 @@
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../../types'
+import { createGenerationActions, generationWorktreeKey } from './generation-records'
 import { resolveGeneratedFields } from './pull-request-generation-auto-submit'
 import type {
   PullRequestFieldRevisions,
   PullRequestGenerationContext,
   PullRequestGenerationFields,
   PullRequestGenerationRecord,
-  PullRequestGenerationRecords,
   PullRequestGenerationSlice
 } from './pull-request-generation-state'
 
@@ -14,10 +14,7 @@ export function getPullRequestGenerationWorktreeKey(
   worktreeId: string | null | undefined,
   worktreePath: string | null | undefined
 ): string | null {
-  if (worktreeId) {
-    return worktreeId
-  }
-  return worktreePath?.trim() ? worktreePath : null
+  return generationWorktreeKey(worktreeId, worktreePath)
 }
 
 export function getPullRequestGenerationRecordKey({
@@ -229,54 +226,19 @@ export const createPullRequestGenerationSlice: StateCreator<
   [],
   [],
   PullRequestGenerationSlice
-> = (set) => ({
-  pullRequestGenerationRequestSeq: 0,
-  pullRequestGenerationRecords: {},
-  allocatePullRequestGenerationRequestId: () => {
-    let nextRequestId = 0
-    set((state) => {
-      nextRequestId = state.pullRequestGenerationRequestSeq + 1
-      return {
-        pullRequestGenerationRequestSeq: nextRequestId
-      }
-    })
-    return nextRequestId
-  },
-  setPullRequestGenerationRecord: (key, record) =>
-    set((state) => ({
-      pullRequestGenerationRecords: {
-        ...state.pullRequestGenerationRecords,
-        [key]: record
-      }
-    })),
-  updatePullRequestGenerationRecord: (key, updater) =>
-    set((state) => {
-      const nextRecord = updater(state.pullRequestGenerationRecords[key] ?? null)
-      if (!nextRecord) {
-        return state
-      }
-      return {
-        pullRequestGenerationRecords: {
-          ...state.pullRequestGenerationRecords,
-          [key]: nextRecord
-        }
-      }
-    }),
-  prunePullRequestGenerationRecords: (liveWorktreeKeys) =>
-    set((state) => {
-      let changed = false
-      const nextRecords: PullRequestGenerationRecords = {}
-      for (const [key, record] of Object.entries(state.pullRequestGenerationRecords)) {
-        const worktreeKey = getPullRequestGenerationWorktreeKey(
-          record.context.worktreeId,
-          record.context.worktreePath
-        )
-        if (worktreeKey && liveWorktreeKeys.has(worktreeKey)) {
-          nextRecords[key] = record
-        } else {
-          changed = true
-        }
-      }
-      return changed ? { pullRequestGenerationRecords: nextRecords } : state
-    })
-})
+> = (set) => {
+  const actions = createGenerationActions(
+    set,
+    'pullRequestGenerationRequestSeq',
+    (state) => state.pullRequestGenerationRecords,
+    (records) => ({ pullRequestGenerationRecords: records })
+  )
+  return {
+    pullRequestGenerationRequestSeq: 0,
+    pullRequestGenerationRecords: {},
+    allocatePullRequestGenerationRequestId: actions.allocateRequestId,
+    setPullRequestGenerationRecord: actions.setRecord,
+    updatePullRequestGenerationRecord: actions.updateRecord,
+    prunePullRequestGenerationRecords: actions.pruneRecords
+  }
+}

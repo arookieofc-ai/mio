@@ -1,15 +1,13 @@
 import * as z from 'zod'
 import type { ExecutionHostId } from '../../execution-host/execution-host'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject } from '../../schema/lazy-zod-schema'
 import { OptionalBoolean } from '../rpc-param-primitives'
 
-export const EnvironmentPruneParams = lazyZodSchema(() =>
-  z.object({
-    dryRun: OptionalBoolean,
-    /** Clean just this environment, right after `environment rm` removed it. */
-    environmentId: z.string().min(1).optional()
-  })
-)
+export const EnvironmentPruneParams = lazyZodObject(() => ({
+  dryRun: OptionalBoolean,
+  /** Clean just this environment, right after `environment rm` removed it. */
+  environmentId: z.string().min(1).optional()
+}))
 
 export type PrunedRuntimeEnvironment = {
   hostId: ExecutionHostId

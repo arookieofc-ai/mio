@@ -34,8 +34,6 @@ export abstract class MioRuntimeWithRegisterPty extends MioRuntimeWithDaemonLaun
     pty: RuntimePtyWorktreeRecord
   ): OrchestrationCompatibilityTerminalAuthority['hostScope'] | null
 
-  protected abstract watchLaunchComposer(ptyId: string, agent: TuiAgent | null): void
-
   registerPty(
     ptyId: string,
     worktreeId: string,
@@ -278,14 +276,6 @@ export abstract class MioRuntimeWithRegisterPty extends MioRuntimeWithDaemonLaun
     }
     claim.incarnationId = incarnationId ?? null
     return true
-  }
-
-  acceptPtyIncarnationForExit(ptyId: string, incarnationId: PtyIncarnationId): void {
-    const pty = this.ptysById.get(ptyId)
-    if (pty) {
-      // Why: a reconnect attach reply can prove the exit generation after stale local proof was cleared.
-      this.terminalIdentity.setPtyIncarnationId(pty, incarnationId)
-    }
   }
 
   cancelPendingPtyRegistration(

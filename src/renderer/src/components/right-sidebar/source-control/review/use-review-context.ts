@@ -9,126 +9,24 @@ import { useSourceControlLinkedReviews } from './use-linked-reviews'
 import { resolveSourceControlSuppressedGitHubPRState } from './suppressed-github-pr'
 
 export function useSourceControlReviewContext(panelState: SourceControlPanelState) {
-  const {
-    activeGitStatusHead,
-    activePrFromQueue,
-    activeRepo,
-    activeRepoConnectionId,
-    activeRepoExecutionHostId,
-    activeRepoId,
-    activeRepoTarget,
-    activeWorktree,
-    activeWorktreeId,
-    branchName,
-    ensureHostedReviewPushTarget,
-    hostedReviewCacheKey,
-    hostedReviewEntry,
-    hostedReviewEntryData,
-    isGitBranchVisible,
-    isFolder,
-    operationStore,
-    remoteStatus,
-    settings,
-    worktreePath
-  } = panelState
-
-  const hostedReviewState = useSourceControlHostedReviewState({
-    activePrFromQueue,
-    activeRepoId,
-    activeWorktreeId,
-    branchName,
-    hostedReviewCacheKey,
-    hostedReviewEntryData,
-    currentHeadOid: activeWorktree?.head,
-    linkedPR: activeWorktree?.linkedPR ?? null,
-    suppressedGitHubPR: activeWorktree?.suppressedGitHubPR ?? null
-  })
-  const {
-    currentPrFromQueue,
-    hasSuppressedGitHubPR,
-    hostedReview,
-    hostedReviewCreation,
-    hostedReviewCreationProviderHintRef
-  } = hostedReviewState
-  const baseRefs = useSourceControlBaseRefs({
-    activeRepoConnectionId,
-    activeRepoExecutionHostId,
-    activeRepoId,
-    activeRepoWorktreeBaseRef: activeRepo?.worktreeBaseRef,
-    activeWorktreeBaseRef: activeWorktree?.baseRef,
-    hostedReview,
-    isBranchVisible: isGitBranchVisible,
-    isFolder,
-    remoteStatus,
-    settings
-  })
-  const { compareBaseRef, effectiveBaseRef } = baseRefs
-  const branchCompare = useSourceControlBranchCompare({
-    activeRepoTarget,
-    activeWorktreeId,
-    worktreePath,
-    compareBaseRef,
-    isFolder,
-    branchName,
-    isBranchVisible: isGitBranchVisible,
-    activeGitStatusHead,
-    remoteStatus
-  })
-  const createPrIntentTarget = useSourceControlCreatePrIntentTarget({
-    activeRepoId,
-    activeWorktreeId,
-    branchName,
-    effectiveBaseRef,
-    operationStore,
-    worktreePath
-  })
-  const linkedReviews = useSourceControlLinkedReviews({
-    activePrFromQueue: hasSuppressedGitHubPR ? null : currentPrFromQueue,
-    activeRepo,
-    activeWorktree,
-    branchName,
-    hostedReview,
-    hostedReviewEntry,
-    remoteStatus
-  })
-  const {
-    fallbackGitHubPRNumber,
-    hasResolvableReviewPushTargetLink,
-    linkedAzureDevOpsPR,
-    linkedBitbucketPR,
-    linkedGitHubPR,
-    linkedGitLabMR,
-    linkedGiteaPR
-  } = linkedReviews
-  const providerHint = useSourceControlHostedReviewProviderHint({
-    activeRepo,
-    activeRepoId,
-    activeWorktreeId,
-    branchName,
-    fallbackGitHubPRNumber,
-    hostedReview,
-    hostedReviewCreation,
-    hostedReviewCreationProviderHintRef,
-    hostedReviewCreationRequestState: hostedReviewState.hostedReviewCreationRequestState,
-    isBranchVisible: isGitBranchVisible,
-    isFolder,
-    linkedAzureDevOpsPR,
-    linkedBitbucketPR,
-    linkedGitHubPR,
-    linkedGitLabMR,
-    linkedGiteaPR
-  })
-  useSourceControlReviewPushTarget({
-    activeWorktree,
-    activeWorktreeId,
-    ensureHostedReviewPushTarget,
-    hasResolvableReviewPushTargetLink,
-    isBranchVisible: isGitBranchVisible,
-    isFolder
-  })
+  const hostedReviewState = useSourceControlHostedReviewState(panelState)
+  const { hostedReview, hostedReviewCreation, hasSuppressedGitHubPR } = hostedReviewState
+  const baseRefs = useSourceControlBaseRefs(panelState, hostedReview)
+  const branchCompare = useSourceControlBranchCompare(panelState, baseRefs.compareBaseRef)
+  const createPrIntentTarget = useSourceControlCreatePrIntentTarget(
+    panelState,
+    baseRefs.effectiveBaseRef
+  )
+  const linkedReviews = useSourceControlLinkedReviews(panelState, hostedReviewState)
+  const providerHint = useSourceControlHostedReviewProviderHint(
+    panelState,
+    hostedReviewState,
+    linkedReviews
+  )
+  useSourceControlReviewPushTarget(panelState, linkedReviews)
   const suppressedGitHubPRState = resolveSourceControlSuppressedGitHubPRState({
-    worktree: activeWorktree ?? null,
-    isFolder,
+    worktree: panelState.activeWorktree ?? null,
+    isFolder: panelState.isFolder,
     provider: providerHint.provisionalHostedReviewProvider,
     hasMatchingSuppressedPR: hasSuppressedGitHubPR,
     hostedReview,

@@ -1,10 +1,6 @@
 import type { SFTPWrapper } from 'ssh2'
 import type { AgentHookInstallStatus } from '../../../../shared/agent-hook-listener/configuration/agent-hook-types'
-import {
-  createManagedCommandMatcher,
-  removeManagedCommands
-} from '../../../agent-hooks/installation/commands/managed-hook-command-matching'
-import type { HookDefinition } from '../../../agent-hooks/installation/configuration/hook-config-schema'
+import { createManagedCommandMatcher } from '../../../agent-hooks/installation/commands/managed-hook-command-matching'
 import { wrapPosixHookCommand } from '../../../agent-hooks/installation/commands/posix-hook-command'
 import {
   readHooksJsonRemote,
@@ -15,18 +11,12 @@ import {
   writeTextFileRemoteAtomic
 } from '../../../agent-hooks/installation/remote/hook-text-files-remote'
 import { writeManagedScriptRemote } from '../../../agent-hooks/installation/scripts/managed-script-write-remote'
-import {
-  assertLoadableHookTrustConfig,
-  type CodexTrustEntry
-} from '../../trust/toml/config-toml-trust'
+import { assertLoadableHookTrustConfig } from '../../trust/toml/config-toml-trust'
 import { upsertHookTrustContent as upsertHookTrustEntriesInContent } from '../../trust/toml/config-toml-hook-trust-edit'
-import {
-  CODEX_EVENTS,
-  CODEX_EVENT_LABEL,
-  buildCodexManagedHook,
-  wrapReadablePosixHookCommand
-} from '../definitions/codex-hook-definition'
+import { wrapReadablePosixHookCommand } from '../definitions/codex-hook-definition'
 import { getManagedScript } from '../definitions/codex-hook-script'
+import { codexHookStatus } from '../definitions/codex-hook-install-status'
+import { installCodexHookEvents, stripRetiredCodexHookEvents } from './codex-managed-hook-events'
 
 export async function installCodexHooksRemote(
   sftp: SFTPWrapper,
@@ -45,55 +35,30 @@ export async function installCodexHooksRemote(
   try {
     const config = await readHooksJsonRemote(sftp, remoteConfigPath)
     if (!config) {
-      return {
-        agent: 'codex',
-        state: 'error',
-        configPath: remoteConfigPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse remote Codex hooks.json'
-      }
+      return codexHookStatus(
+        remoteConfigPath,
+        'error',
+        false,
+        'Could not parse remote Codex hooks.json'
+      )
     }
 
     const command = redirectedCodexHome
       ? wrapReadablePosixHookCommand(remoteScriptPath)
       : wrapPosixHookCommand(remoteScriptPath)
     const nextHooks = { ...config.hooks }
-    const managedEvents = new Set<string>(CODEX_EVENTS)
     const isManagedCommand = createManagedCommandMatcher('codex-hook.sh')
-
-    for (const [eventName, definitions] of Object.entries(nextHooks)) {
-      if (managedEvents.has(eventName) || !Array.isArray(definitions)) {
-        continue
+    stripRetiredCodexHookEvents(nextHooks, isManagedCommand)
+    const trustEntries = installCodexHookEvents(
+      nextHooks,
+      isManagedCommand,
+      command,
+      remoteConfigPath,
+      {
+        kind: 'remote',
+        redirected: Boolean(redirectedCodexHome)
       }
-      const cleaned = removeManagedCommands(definitions, isManagedCommand)
-      if (cleaned.length === 0) {
-        delete nextHooks[eventName]
-      } else {
-        nextHooks[eventName] = cleaned
-      }
-    }
-
-    const trustEntries: CodexTrustEntry[] = []
-    for (const eventName of CODEX_EVENTS) {
-      const current = Array.isArray(nextHooks[eventName]) ? nextHooks[eventName] : []
-      const cleaned = removeManagedCommands(current, isManagedCommand)
-      const hook = buildCodexManagedHook(command, eventName)
-      const definition: HookDefinition = { hooks: [hook] }
-      nextHooks[eventName] = redirectedCodexHome
-        ? [definition, ...cleaned]
-        : [...cleaned, definition]
-      trustEntries.push({
-        sourcePath: remoteConfigPath,
-        eventLabel: CODEX_EVENT_LABEL[eventName],
-        groupIndex: redirectedCodexHome ? 0 : cleaned.length,
-        handlerIndex: 0,
-        command,
-        timeoutSec: hook.timeout,
-        statusMessage: hook.statusMessage,
-        // Mio's setting overrides Codex's /hooks off switch for this hook, as local installs do.
-        enabled: true
-      })
-    }
+    )
 
     config.hooks = nextHooks
     // Write scripts/settings before trust so partial writes cannot approve a missing script.
@@ -105,13 +70,12 @@ export async function installCodexHooksRemote(
       for (let attempt = 0; ; attempt++) {
         const existingTomlRaw = await readTextFileRemote(sftp, remoteTomlPath)
         if (existingTomlRaw === null && options?.deferTrustUntilConfigToml === true) {
-          return {
-            agent: 'codex',
-            state: 'installed',
-            configPath: remoteConfigPath,
-            managedHooksPresent: true,
-            detail: 'Trust entries deferred until config.toml is seeded by the launch path'
-          }
+          return codexHookStatus(
+            remoteConfigPath,
+            'installed',
+            true,
+            'Trust entries deferred until config.toml is seeded by the launch path'
+          )
         }
         const existingToml = existingTomlRaw ?? ''
         const updatedToml = upsertHookTrustEntriesInContent(existingToml, trustEntries)
@@ -132,31 +96,23 @@ export async function installCodexHooksRemote(
         }
       }
     } catch (error) {
-      return {
-        agent: 'codex',
-        state: 'error',
-        configPath: remoteConfigPath,
-        managedHooksPresent: true,
-        detail: `Hooks installed but trust entries could not be written: ${
+      return codexHookStatus(
+        remoteConfigPath,
+        'error',
+        true,
+        `Hooks installed but trust entries could not be written: ${
           error instanceof Error ? error.message : String(error)
         }. Run /hooks in Codex on the remote host to approve.`
-      }
+      )
     }
 
-    return {
-      agent: 'codex',
-      state: 'installed',
-      configPath: remoteConfigPath,
-      managedHooksPresent: true,
-      detail: null
-    }
+    return codexHookStatus(remoteConfigPath, 'installed', true)
   } catch (err) {
-    return {
-      agent: 'codex',
-      state: 'error',
-      configPath: remoteConfigPath,
-      managedHooksPresent: false,
-      detail: err instanceof Error ? err.message : String(err)
-    }
+    return codexHookStatus(
+      remoteConfigPath,
+      'error',
+      false,
+      err instanceof Error ? err.message : String(err)
+    )
   }
 }

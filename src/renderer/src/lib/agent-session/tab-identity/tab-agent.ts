@@ -9,94 +9,48 @@ import {
   selectLiveTabAgentPanes
 } from './tab-agent-status-index'
 import type { AcceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
-import type { AgentStatusEntry } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import type { TerminalLayoutSnapshot } from '../../../../../shared/workspace-layout/terminal-tab-types'
 import type { TerminalAgent } from '../../../../../shared/agent-status/identity/terminal-agent'
 
-/** Hook status is primary tab-icon identity, matching sidebar rows and OSC 133 exit cleanup. Resolve focused leaf first, then sibling split panes. */
-export function resolveFocusedTabAgent(
-  agentStatusByPaneKey: AcceptedAgentStatuses,
-  layout: TerminalLayoutSnapshot | undefined,
-  tabId: string
-): TerminalAgent | null {
-  const activeLeafId = layout?.activeLeafId
-  if (activeLeafId && isTerminalLeafId(activeLeafId)) {
-    return agentFromStatusEntry(agentStatusByPaneKey.get(makePaneKey(tabId, activeLeafId)))
+function tabAgentResolvers(mode: 'live' | 'completed') {
+  const completed = mode === 'completed'
+  const selectPanes = completed ? selectCompletedTabAgentPanes : selectLiveTabAgentPanes
+
+  function focused(
+    statuses: AcceptedAgentStatuses,
+    layout: TerminalLayoutSnapshot | undefined,
+    tabId: string
+  ): TerminalAgent | null {
+    const leaf = layout?.activeLeafId
+    if (leaf && isTerminalLeafId(leaf)) {
+      const entry = statuses.get(makePaneKey(tabId, leaf))
+      return entry && (entry.state === 'done') === completed
+        ? agentTypeToIconAgent(entry.agentType)
+        : null
+    }
+    // Hook events can arrive while layout unmounts; fall back to any same-tab leaf.
+    return firstTabAgentExcludingLeaf(selectPanes(statuses, tabId), undefined)
   }
-  // Hook events can arrive while layout unmounts; without a focused leaf, same-tab hook status remains primary.
-  return resolveAnyTabAgent(agentStatusByPaneKey, tabId)
-}
 
-export function resolveSiblingTabAgent(
-  agentStatusByPaneKey: AcceptedAgentStatuses,
-  layout: TerminalLayoutSnapshot | undefined,
-  tabId: string
-): TerminalAgent | null {
-  const activeLeafId =
-    layout?.activeLeafId && isTerminalLeafId(layout.activeLeafId) ? layout.activeLeafId : null
-  if (!activeLeafId) {
-    return null
+  function sibling(
+    statuses: AcceptedAgentStatuses,
+    layout: TerminalLayoutSnapshot | undefined,
+    tabId: string
+  ): TerminalAgent | null {
+    const leaf = layout?.activeLeafId
+    return leaf && isTerminalLeafId(leaf)
+      ? firstTabAgentExcludingLeaf(selectPanes(statuses, tabId), leaf)
+      : null
   }
-  return resolveAnyTabAgent(agentStatusByPaneKey, tabId, activeLeafId)
+
+  return { focused, sibling }
 }
 
-function resolveAnyTabAgent(
-  agentStatusByPaneKey: AcceptedAgentStatuses,
-  tabId: string,
-  excludedLeafId?: string
-): TerminalAgent | null {
-  return firstTabAgentExcludingLeaf(
-    selectLiveTabAgentPanes(agentStatusByPaneKey, tabId),
-    excludedLeafId
-  )
-}
+/** Hook status is primary tab-icon identity, matching sidebar rows and OSC 133 exit cleanup. */
+export const { focused: resolveFocusedTabAgent, sibling: resolveSiblingTabAgent } =
+  tabAgentResolvers('live')
 
-function agentFromStatusEntry(entry: AgentStatusEntry | undefined): TerminalAgent | null {
-  if (!entry || entry.state === 'done') {
-    return null
-  }
-  return agentTypeToIconAgent(entry.agentType)
-}
-
-export function resolveFocusedCompletedTabAgent(
-  agentStatusByPaneKey: AcceptedAgentStatuses,
-  layout: TerminalLayoutSnapshot | undefined,
-  tabId: string
-): TerminalAgent | null {
-  const activeLeafId = layout?.activeLeafId
-  if (activeLeafId && isTerminalLeafId(activeLeafId)) {
-    return completedAgentFromStatusEntry(agentStatusByPaneKey.get(makePaneKey(tabId, activeLeafId)))
-  }
-  return resolveAnyCompletedTabAgent(agentStatusByPaneKey, tabId)
-}
-
-export function resolveSiblingCompletedTabAgent(
-  agentStatusByPaneKey: AcceptedAgentStatuses,
-  layout: TerminalLayoutSnapshot | undefined,
-  tabId: string
-): TerminalAgent | null {
-  const activeLeafId =
-    layout?.activeLeafId && isTerminalLeafId(layout.activeLeafId) ? layout.activeLeafId : null
-  if (!activeLeafId) {
-    return null
-  }
-  return resolveAnyCompletedTabAgent(agentStatusByPaneKey, tabId, activeLeafId)
-}
-
-function resolveAnyCompletedTabAgent(
-  agentStatusByPaneKey: AcceptedAgentStatuses,
-  tabId: string,
-  excludedLeafId?: string
-): TerminalAgent | null {
-  return firstTabAgentExcludingLeaf(
-    selectCompletedTabAgentPanes(agentStatusByPaneKey, tabId),
-    excludedLeafId
-  )
-}
-
-function completedAgentFromStatusEntry(entry: AgentStatusEntry | undefined): TerminalAgent | null {
-  if (!entry || entry.state !== 'done') {
-    return null
-  }
-  return agentTypeToIconAgent(entry.agentType)
-}
+export const {
+  focused: resolveFocusedCompletedTabAgent,
+  sibling: resolveSiblingCompletedTabAgent
+} = tabAgentResolvers('completed')

@@ -1,7 +1,7 @@
+import { pathExists as defaultFileExists } from '../filesystem/path-exists'
 import { quotePosixShellUnlessPlain } from '../../shared/shell/launch/shell-argument-quoting'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { spawnProcess } from '@mio/process-host'
-import { access } from 'node:fs/promises'
 import { posix, win32 } from 'node:path'
 import { parseWslUncPath } from '../../shared/file-access/wsl-paths'
 import { isVsCodeLauncherExecutable } from '../../shared/editor/launch/remote-ssh-editor-launcher'
@@ -58,15 +58,6 @@ function escapePathForShell(pathValue: string, platform: NodeJS.Platform): strin
 
 function isWindowsExecutablePath(command: string): boolean {
   return win32.isAbsolute(command) && /\.(?:cmd|exe|bat|com)$/i.test(command)
-}
-
-async function defaultFileExists(filePath: string): Promise<boolean> {
-  try {
-    await access(filePath)
-    return true
-  } catch {
-    return false
-  }
 }
 
 async function isDirectExecutablePath(

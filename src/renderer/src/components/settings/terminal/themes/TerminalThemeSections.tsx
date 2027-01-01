@@ -16,16 +16,10 @@ import {
   TERMINAL_COLOR_OVERRIDES_SETTING
 } from '../../../../../../shared/terminal-themes/terminal-color-overrides'
 import type { TerminalThemeSlot } from '../../../../../../shared/terminal-themes/terminal-color-overrides'
-import {
-  SettingsSegmentedControl,
-  SettingsSwitchRow
-} from '../../form-controls/SettingsFormControls'
 import { ColorField } from '../../form-controls/SettingsColorField'
-import { ThemePicker } from './TerminalThemePicker'
+import { TerminalThemeControls } from './TerminalThemeControls'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { SettingsGroupSubsection } from '../../section-layout/SettingsGroup'
-import { TERMINAL_THEME_MODE_SETTING_ID } from './terminal-theme-search'
-import { TerminalSettingsPreview } from '../appearance/TerminalSettingsPreview'
 import { WarpThemeImportButton } from './WarpThemeImportButton'
 import { YamlThemeImportButton } from './YamlThemeImportButton'
 import {
@@ -34,8 +28,8 @@ import {
 } from '@/lib/terminal/appearance/terminal-theme'
 import type { TerminalThemeOption } from '@/lib/terminal/appearance/terminal-theme'
 import { useTranslate } from '@/i18n/use-translate'
-import { cn } from '@/lib/class-names'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import type { UseWarpThemeImportReturn } from './useWarpThemeImport'
 
 let lastEditedTerminalThemeTarget: TerminalThemeSlot | null = null
@@ -83,10 +77,8 @@ function getInitialTerminalThemeTarget(
   return resolveEffectiveTerminalAppearance(settings, systemPrefersDark).mode
 }
 
-type TerminalThemeCatalogSectionProps = {
-  settings: GlobalSettings
+type TerminalThemeCatalogSectionProps = SettingsBinding & {
   systemPrefersDark: boolean
-  updateSettings: (updates: Partial<GlobalSettings>) => void
   previewFontFamily: string | null
   importedHighlightSignal: number
   warpThemes: UseWarpThemeImportReturn
@@ -119,7 +111,6 @@ export function TerminalThemeCatalogSection({
   const isLightTarget = target === 'light'
   const matchDarkMode = !settings.terminalUseSeparateLightTheme
   const lightModeMatchesDark = isLightTarget && matchDarkMode
-  const showCustomControls = !lightModeMatchesDark
   // Light mode that matches dark paints the dark slot, so its overrides are the ones the preview shows.
   const advancedContent = renderAdvancedContent?.(lightModeMatchesDark ? 'dark' : target)
   const selectedTheme = isLightTarget ? settings.terminalThemeLight : settings.terminalThemeDark
@@ -148,18 +139,6 @@ export function TerminalThemeCatalogSection({
     )
   }
 
-  const pickerTitle = isLightTarget
-    ? t('auto.components.settings.TerminalThemeSections.3d91303d0d', 'Light theme')
-    : t('auto.components.settings.TerminalThemeSections.44a006ab99', 'Dark theme')
-  const pickerDescription = isLightTarget
-    ? t(
-        'auto.components.settings.TerminalThemeSections.d56af60e6f',
-        'Choose the theme used when Mio is in light mode.'
-      )
-    : t(
-        'auto.components.settings.TerminalThemeSections.7add204bd5',
-        'Choose the terminal theme used in dark mode.'
-      )
   const dividerTitle = isLightTarget
     ? t('auto.components.settings.TerminalThemeSections.43afde3df7', 'Light divider color')
     : t('auto.components.settings.TerminalThemeSections.3a05b51211', 'Dark divider color')
@@ -185,168 +164,59 @@ export function TerminalThemeCatalogSection({
         ) : null
       }
     >
-      <SearchableSetting
-        id={TERMINAL_THEME_MODE_SETTING_ID}
-        title={t('auto.components.settings.TerminalThemeSections.2318e07c68', 'Theme mode')}
-        keywords={['terminal', 'theme', 'dark', 'light']}
-        forceVisible
-      >
-        <div className="space-y-2">
-          <p className="text-xs font-medium text-muted-foreground">
-            {t('auto.components.settings.TerminalThemeSections.2318e07c68', 'Theme mode')}
-          </p>
-          <SettingsSegmentedControl
-            value={target}
-            onChange={setTarget}
-            ariaLabel={t(
-              'auto.components.settings.TerminalThemeSections.target_aria',
-              'Terminal theme mode'
-            )}
-            equalWidth
-            options={[
+      <TerminalThemeControls
+        target={target}
+        setTarget={setTarget}
+        matchDarkMode={matchDarkMode}
+        onToggleMatch={() => updateSettings({ terminalUseSeparateLightTheme: matchDarkMode })}
+        previewSettings={settings}
+        systemPrefersDark={systemPrefersDark}
+        previewFontFamily={previewFontFamily}
+        advancedContent={advancedContent}
+        selectedTheme={selectedTheme}
+        themeOptions={themeOptions}
+        onSelectTheme={(theme) => {
+          rememberTerminalThemeTarget(target)
+          // A selected theme must replace its slot's overrides or they mask the picker.
+          updateSettings(
+            withTerminalPluginPalettes(
+              settings,
               {
-                value: 'dark',
-                label: t('auto.components.settings.TerminalThemeSections.target_dark', 'Dark')
+                [isLightTarget ? 'terminalThemeLight' : 'terminalThemeDark']: theme,
+                ...(hasTerminalColorOverrides(settings, target)
+                  ? { [TERMINAL_COLOR_OVERRIDES_SETTING[target]]: undefined }
+                  : {})
               },
-              {
-                value: 'light',
-                label: t('auto.components.settings.TerminalThemeSections.target_light', 'Light')
-              }
-            ]}
-          />
-        </div>
-      </SearchableSetting>
-
-      {isLightTarget ? (
+              pluginTerminalThemes
+            )
+          )
+        }}
+        onDeleteImportedTheme={deleteImportedTheme}
+        importedHighlightSignal={importedHighlightSignal}
+      >
         <SearchableSetting
-          title={t(
-            'auto.components.settings.TerminalThemeSections.match_dark_mode',
-            'Match dark mode'
-          )}
-          keywords={['terminal', 'light mode', 'theme', 'match dark']}
+          title={dividerTitle}
+          description={dividerDescription}
+          keywords={['terminal', 'divider', 'dark', 'light', 'color']}
           forceVisible
         >
-          <SettingsSwitchRow
-            label={t(
-              'auto.components.settings.TerminalThemeSections.match_dark_mode',
-              'Match dark mode'
-            )}
-            description={t(
-              'auto.components.settings.TerminalThemeSections.match_dark_mode_description',
-              'Share the dark terminal theme and divider color in light mode.'
-            )}
-            checked={matchDarkMode}
-            onChange={() =>
-              // The legacy setting stores the inverse; the UI exposes the matching concept.
-              updateSettings({
-                terminalUseSeparateLightTheme: !settings.terminalUseSeparateLightTheme
-              })
+          <ColorField
+            label={dividerTitle}
+            description={dividerDescription}
+            value={
+              isLightTarget ? settings.terminalDividerColorLight : settings.terminalDividerColorDark
+            }
+            fallback={isLightTarget ? '#d4d4d8' : '#3f3f46'}
+            onChange={(value) =>
+              updateSettings(
+                isLightTarget
+                  ? { terminalDividerColorLight: value }
+                  : { terminalDividerColorDark: value }
+              )
             }
           />
         </SearchableSetting>
-      ) : null}
-
-      <div
-        className={cn(
-          'grid overflow-hidden transition-[grid-template-rows] duration-200 ease-out',
-          showCustomControls ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
-        )}
-        aria-hidden={!showCustomControls}
-        inert={!showCustomControls}
-      >
-        <div
-          className={cn(
-            'min-h-0 transition-[opacity,transform] duration-150 ease-out',
-            showCustomControls
-              ? 'translate-y-0 opacity-100'
-              : 'pointer-events-none -translate-y-1 opacity-0'
-          )}
-        >
-          <SearchableSetting
-            title={pickerTitle}
-            description={pickerDescription}
-            keywords={['terminal', 'theme', 'dark', 'light', 'preview']}
-            forceVisible
-          >
-            <ThemePicker
-              label={pickerTitle}
-              description={pickerDescription}
-              selectedTheme={selectedTheme}
-              themeOptions={themeOptions}
-              onSelectTheme={(theme) => {
-                rememberTerminalThemeTarget(target)
-                // A selected theme must replace its slot's overrides or they mask the picker.
-                updateSettings(
-                  withTerminalPluginPalettes(
-                    settings,
-                    {
-                      [isLightTarget ? 'terminalThemeLight' : 'terminalThemeDark']: theme,
-                      ...(hasTerminalColorOverrides(settings, target)
-                        ? { [TERMINAL_COLOR_OVERRIDES_SETTING[target]]: undefined }
-                        : {})
-                    },
-                    pluginTerminalThemes
-                  )
-                )
-              }}
-              onDeleteImportedTheme={deleteImportedTheme}
-              importedHighlightSignal={showCustomControls ? importedHighlightSignal : undefined}
-            />
-          </SearchableSetting>
-
-          <SearchableSetting
-            title={dividerTitle}
-            description={dividerDescription}
-            keywords={['terminal', 'divider', 'dark', 'light', 'color']}
-            forceVisible
-          >
-            <ColorField
-              label={dividerTitle}
-              description={dividerDescription}
-              value={
-                isLightTarget
-                  ? settings.terminalDividerColorLight
-                  : settings.terminalDividerColorDark
-              }
-              fallback={isLightTarget ? '#d4d4d8' : '#3f3f46'}
-              onChange={(value) =>
-                updateSettings(
-                  isLightTarget
-                    ? { terminalDividerColorLight: value }
-                    : { terminalDividerColorDark: value }
-                )
-              }
-            />
-          </SearchableSetting>
-        </div>
-      </div>
-
-      {advancedContent}
-
-      <div className="border-t border-border py-4">
-        <TerminalSettingsPreview
-          title={
-            isLightTarget
-              ? t('auto.components.settings.TerminalThemeSections.2a11e028ff', 'Light mode preview')
-              : t('auto.components.settings.TerminalThemeSections.3ebb499929', 'Dark mode preview')
-          }
-          description={
-            isLightTarget
-              ? t(
-                  'auto.components.settings.TerminalThemeSections.light_preview_description',
-                  'Shows the effective light terminal appearance.'
-                )
-              : t(
-                  'auto.components.settings.TerminalThemeSections.dark_preview_description',
-                  'Shows the effective dark terminal appearance.'
-                )
-          }
-          settings={settings}
-          systemPrefersDark={systemPrefersDark}
-          previewFontFamily={previewFontFamily}
-          modeOverride={target}
-        />
-      </div>
+      </TerminalThemeControls>
     </SettingsGroupSubsection>
   )
 }

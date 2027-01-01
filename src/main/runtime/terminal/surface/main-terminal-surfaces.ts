@@ -161,17 +161,6 @@ class MainSurfacePublisher {
     })
   }
 
-  /** Whether the window shows or parks the tab: what a reader of "the renderer lists it" asks. */
-  windowListsTab(tabId: string): boolean {
-    const windowId = this.host.readyGraphPublisher()
-    const last = this.lastWindowGraph?.windowId === windowId ? this.lastWindowGraph.graph : null
-    return (
-      !!last &&
-      (last.tabs.some((tab) => tab.tabId === tabId) ||
-        (last.mountedLeaves ?? []).some((leaf) => leaf.tabId === tabId))
-    )
-  }
-
   /** Whether a graph was installed; before that the index only answers queries. */
   get started(): boolean {
     return this.lastWindowGraph !== null

@@ -61,24 +61,16 @@ export default function NewWorkspaceComposerCard(
   useTranslation()
   const {
     contextualTourSource,
-    containerClassName,
-    contentClassName,
     composerRef,
     onComposerNodeChange,
     nameInputRef,
-    eligibleRepos,
     repoId,
-    selectedRepoIsGit,
     onProjectHostSetupChange,
     selectedRepoSshStatus,
     setupConfig,
     setupControlsEnabled = true,
     selectedProjectId = null,
-    parentWorktreeId,
-    onParentWorktreeIdChange,
     selectedRepoExecutionHostId,
-    selectedRepoProjectId,
-    activeFolderWorkspaceId,
     onAddProjectOverride,
     onAddProjectEntryRequest,
     onNestedDialogOpenChange
@@ -125,7 +117,7 @@ export default function NewWorkspaceComposerCard(
   // Retain the dialog while its cleared option drives the close animation.
   const [setLocationDialogMounted, setSetLocationDialogMounted] = React.useState(false)
 
-  const selectedRepo = eligibleRepos.find((candidate) => candidate.id === repoId)
+  const selectedRepo = props.eligibleRepos.find((candidate) => candidate.id === repoId)
   const selectedRepoName = selectedRepo?.displayName ?? selectedRepo?.path ?? 'This project'
   const selectedProjectName =
     projectOptions.find((candidate) => candidate.id === selectedProjectId)?.displayName ??
@@ -310,10 +302,10 @@ export default function NewWorkspaceComposerCard(
           selectedRepoExecutionHostId &&
           props.onNativeFileDrop &&
           'ring-2 ring-ring/30',
-        containerClassName
+        props.containerClassName
       )}
     >
-      <div className={cn('min-h-0 min-w-0 space-y-4 pt-3', contentClassName)}>
+      <div className={cn('min-h-0 min-w-0 space-y-4 pt-3', props.contentClassName)}>
         <NewWorkspaceComposerProjectSection
           {...props}
           disabled={sparseEditing}
@@ -354,11 +346,11 @@ export default function NewWorkspaceComposerCard(
           sparseEditing={sparseEditing}
           branchNameInputId={branchNameInputId}
           showSetupAgentStartupPolicy={showSetupAgentStartupPolicy}
-          parentWorktreeId={parentWorktreeId}
-          onParentWorktreeIdChange={onParentWorktreeIdChange}
+          parentWorktreeId={props.parentWorktreeId}
+          onParentWorktreeIdChange={props.onParentWorktreeIdChange}
           selectedRepoExecutionHostId={selectedRepoExecutionHostId}
-          selectedRepoProjectId={selectedRepoProjectId}
-          activeFolderWorkspaceId={activeFolderWorkspaceId}
+          selectedRepoProjectId={props.selectedRepoProjectId}
+          activeFolderWorkspaceId={props.activeFolderWorkspaceId}
         />
       </div>
       {!sparseEditing ? (
@@ -379,7 +371,7 @@ export default function NewWorkspaceComposerCard(
           <SetProjectLocationDialog
             option={setLocationOption}
             projectName={selectedProjectName}
-            projectKind={selectedRepoIsGit ? 'git' : 'folder'}
+            projectKind={props.selectedRepoIsGit ? 'git' : 'folder'}
             defaultCloneUrl={defaultCloneUrl}
             onClose={handleSetLocationClose}
             onReady={handleSetLocationReady}

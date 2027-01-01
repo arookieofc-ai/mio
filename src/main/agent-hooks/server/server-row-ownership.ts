@@ -179,25 +179,10 @@ export abstract class AgentHookServerRowOwnership extends AgentHookServerListene
     if (!row || row.providerSessionOnly === true) {
       return
     }
-    this.onAgentStatus?.({ ...this.programStatusFacets.stitch(row), programStatusOnly: true })
-    const identity = toMutationIdentity(row)
-    this.notifyStatusRowMutationListeners({ before: identity, after: identity })
+    this.publishStatusProjection(row)
   }
 
-  protected publishAgentIdentityProjection(row: EnrichedAgentHookEventPayload): void {
-    // An id is no provider event: drop the row's last hook signals so no reader re-acts on them.
-    const {
-      hookEventName: _hookEventName,
-      hasExplicitPrompt: _hasExplicitPrompt,
-      promptInteractionKey: _promptInteractionKey,
-      authorityRestartId: _authorityRestartId,
-      ...projection
-    } = row
-    this.onAgentStatus?.({
-      ...this.programStatusFacets.stitch(projection),
-      isReplay: true,
-      identityOnly: true
-    })
+  protected publishStatusProjection(row: EnrichedAgentHookEventPayload): void {
     const identity = toMutationIdentity(row)
     this.notifyStatusRowMutationListeners({ before: identity, after: identity })
   }

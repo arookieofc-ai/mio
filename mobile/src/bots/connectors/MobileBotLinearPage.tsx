@@ -22,6 +22,8 @@ import { linearSetDefaultBot, linearUnlink } from './bot-connector-account-opera
 import { slackCall } from './bot-slack-operations'
 import {
   ConnectorDefaultBotPage,
+  ConnectorRemoveRow,
+  connectorDefaultBotLabel,
   useConnectorPeople,
   type ConnectorAccountScope
 } from './MobileConnectorAccountParts'
@@ -182,10 +184,7 @@ export function MobileBotLinearPage(
         : !linked.installed
           ? t('settings.bots.linearStatus.notInstalled', 'Mio not installed')
           : null
-  const defaultBot = linked?.defaultBotId
-    ? (props.hostBots.find((other) => other.id === linked.defaultBotId)?.name ??
-      t('bots.connect.otherComputer', 'A bot on another computer'))
-    : t('bots.connect.askEachTime', 'Ask which bot')
+  const defaultBot = connectorDefaultBotLabel(props.hostBots, linked?.defaultBotId, t)
   return (
     <>
       <SheetHeader
@@ -243,15 +242,11 @@ export function MobileBotLinearPage(
         </SettingsSection>
       ) : null}
       {people.section}
-      <SettingsSection>
-        <ListRow
-          title={t('bots.connector.removeFrom', 'Remove from {{place}}…', { place })}
-          destructive
-          disabled={!props.online || busy}
-          accessibilityRole="button"
-          onPress={() => setConfirmRemove(true)}
-        />
-      </SettingsSection>
+      <ConnectorRemoveRow
+        place={place}
+        disabled={!props.online || busy}
+        onPress={() => setConfirmRemove(true)}
+      />
       <PullDownMenu
         visible={menuOpen}
         anchorRef={menuAnchor}

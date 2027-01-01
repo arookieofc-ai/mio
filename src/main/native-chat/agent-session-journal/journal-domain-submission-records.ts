@@ -96,12 +96,15 @@ export type JournalDomainSubmissionCoordinate = {
   clientMessageId?: string
 }
 
-export type JournalDomainSubmissionCommit<Value = AgentJournalCursor | null | undefined> = {
+export type JournalDomainSubmissionCommit<Value = AgentJournalCursor | null | undefined> =
+  JournalDomainCommit<Value, JournalDomainSubmissionCoordinate>
+
+export type JournalDomainCommit<Value, Coordinate> = {
   promptDispatches?: JournalPromptDispatch[]
   cursor: AgentJournalCursor
   value: Value
   /** Empty means the legacy no-op would not invoke its row-bound receipt. */
-  coordinates: JournalDomainSubmissionCoordinate[]
+  coordinates: Coordinate[]
   items: AgentJournalRenderItem[]
   insertedItemIds?: string[]
   removedItemIds: string[]
@@ -111,6 +114,23 @@ export type JournalDomainSubmissionCommit<Value = AgentJournalCursor | null | un
   acceptedInputs?: JournalSqlAcceptedInputs
   editDeadline?: number | null
   referencedUploads?: string[]
+}
+
+export function journalDomainCommit<Value, Coordinate>(
+  cursor: AgentJournalCursor,
+  value: Value,
+  inputChanged = false
+): JournalDomainCommit<Value, Coordinate> {
+  return {
+    cursor,
+    value,
+    coordinates: [],
+    items: [],
+    removedItemIds: [],
+    receipts: [],
+    cards: [],
+    inputChanged
+  }
 }
 
 export type JournalDomainSubmissionStoredFacts = Pick<

@@ -7,15 +7,7 @@ import { CARD_OFFSET, sideWithRoom, WINDOW_MARGIN, type PeekSide } from './link-
 import { LinkPeekRetryContext, type LinkPeekRetryState } from './link-peek-retry-context'
 
 /** Hover or focus a link to preview it: PRs and issues on its repo's GitHub host, or what a web page says about itself. */
-export function NativeChatLinkPeek({
-  href,
-  githubFallback,
-  githubFailedFallback,
-  retryKey,
-  overPopover = false,
-  side = 'top',
-  children
-}: {
+export function NativeChatLinkPeek(props: {
   href: string | undefined
   /** Where the card opens; it flips when there is no room. 'left' means beside the link: left, else
    *  right, else below, whichever has room. */
@@ -34,13 +26,14 @@ export function NativeChatLinkPeek({
   overPopover?: boolean
   children: ReactNode
 }): ReactNode {
-  const body = useUrlPeekBody(href, githubFallback, githubFailedFallback)
+  const { overPopover = false, side = 'top' } = props
+  const body = useUrlPeekBody(props.href, props.githubFallback, props.githubFailedFallback)
   if (!body) {
-    return children
+    return props.children
   }
   return (
-    <LinkPeekCard body={body} side={side} retryKey={retryKey} overPopover={overPopover}>
-      {children}
+    <LinkPeekCard body={body} side={side} retryKey={props.retryKey} overPopover={overPopover}>
+      {props.children}
     </LinkPeekCard>
   )
 }

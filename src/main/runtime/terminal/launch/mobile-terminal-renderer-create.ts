@@ -1,7 +1,5 @@
 import { applyRemoteViewerLaunchEnv } from './remote-viewer-launch-env'
-import type { MobileTerminalCommandOptions, MobileTerminalCommand } from './mobile-terminal-startup'
 import type { RuntimePtyWorktreeRecord } from '../records/runtime-terminal-state-records'
-import type { TerminalWorkspaceLaunchScope } from '../../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
 import { MioRuntimeWithMobileChatForkCreate } from './mobile-terminal-chat-fork-create'
 import type { RuntimeMobileSessionCreateTerminalResult } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import {
@@ -21,16 +19,6 @@ import { noteCallerOpenedTerminal } from '../../rpc/server/pairing/paired-termin
 import { requestMobileTerminalRendererTabCreate } from './mobile-terminal-renderer-tab-request'
 
 export abstract class MioRuntimeWithRunCreateMobileSessionTerminal extends MioRuntimeWithMobileChatForkCreate {
-  protected abstract resolveMobileSessionTerminalCommand(
-    workspace: TerminalWorkspaceLaunchScope,
-    opts: MobileTerminalCommandOptions
-  ): Promise<MobileTerminalCommand>
-
-  protected abstract ensurePtyBackedMobileSurfaceForRendererTab(
-    worktreeId: string,
-    tabId: string
-  ): RuntimeMobileSessionCreateTerminalResult | null
-
   protected abstract waitForMobileTerminalSurface(
     worktreeId: string,
     parentTabId: string,

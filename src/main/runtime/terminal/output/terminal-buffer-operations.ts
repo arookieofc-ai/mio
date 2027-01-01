@@ -1,4 +1,3 @@
-import type { PtyProviderBufferSnapshot } from '../../../providers/pty/provider-contract'
 import type {
   HeadlessSeedMetadata,
   ProviderTerminalBufferWait,
@@ -22,11 +21,9 @@ import {
   hasTerminalCommandPainted,
   spendReattachedRepaintRequest
 } from '../input/terminal-command-paint-record'
-import type { RuledScreen } from '../wait/screen-input-veto'
 import type { AgentStatus } from '../../../../shared/agent-status/title/agent-title-core'
 
 export abstract class MioRuntimeWithSerializeMainTerminalBuffer extends MioRuntimeWithNotifyRemoteTerminalViewPresenceChanged {
-  protected abstract readCaughtUpRuledScreen(ptyId: string): RuledScreen | null
   protected abstract serializePreferredRestoredTerminalBuffer(
     ptyId: string,
     opts?: { scrollbackRows?: number }
@@ -41,11 +38,6 @@ export abstract class MioRuntimeWithSerializeMainTerminalBuffer extends MioRunti
     ptyId: string,
     opts?: { scrollbackRows?: number }
   ): Promise<SerializedTerminalBufferSnapshot | null>
-  protected abstract serializeProviderTerminalBuffer(
-    ptyId: string,
-    opts?: { scrollbackRows?: number },
-    wait?: { timeoutMs?: number; retireOnTimeout?: boolean }
-  ): Promise<PtyProviderBufferSnapshot | null>
   protected abstract awaitProviderTerminalBuffer(
     ptyId: string,
     opts?: { scrollbackRows?: number },
@@ -125,19 +117,6 @@ export abstract class MioRuntimeWithSerializeMainTerminalBuffer extends MioRunti
     }
     await this.ptyController.signal(leaf.ptyId, signal)
     return { handle, signaled: true }
-  }
-
-  async confirmTerminalForegroundProcess(
-    handle: string
-  ): Promise<{ handle: string; process: string | null }> {
-    const leaf = this.resolveLeafForHandle(handle)
-    if (!leaf?.ptyId) {
-      throw new Error('terminal_not_found')
-    }
-    // Why null-tolerant: a provider without confirm support answers null, which
-    // callers read as "no new evidence", never as a shell confirmation.
-    const processName = await this.ptyController?.confirmForegroundProcess?.(leaf.ptyId)
-    return { handle, process: processName ?? null }
   }
 
   getTerminalSize(ptyId: string): { cols: number; rows: number } | null {

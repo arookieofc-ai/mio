@@ -175,7 +175,7 @@ export function isRemoteAttachmentProcessCurrent(
   )
 }
 
-const remoteDispatchAttachmentAuthorityMethods = {
+export const remoteDispatchAttachmentAuthorityMethods = {
   prepareRemoteAttachmentAuthority,
   markRemoteAttachmentReady,
   failRemoteAttachment,
@@ -184,7 +184,3 @@ const remoteDispatchAttachmentAuthorityMethods = {
 
 export type RemoteDispatchAttachmentAuthorityMethods =
   typeof remoteDispatchAttachmentAuthorityMethods
-
-export function attachRemoteDispatchAttachmentAuthority(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, remoteDispatchAttachmentAuthorityMethods)
-}

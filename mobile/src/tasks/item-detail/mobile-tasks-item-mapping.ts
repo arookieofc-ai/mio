@@ -1,6 +1,4 @@
 import { translate, type Translate } from '../../i18n/mobile-i18n'
-
-import type { RpcSuccess } from '../../transport/rpc/rpc-wire-types'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../../src/shared/github/repositories/repository-identity'
 import type { GitHubProjectRow, LinearFilter } from '../mobile-tasks-view-state-types'
 import type { TaskItem } from '../mobile-tasks-project-workspace-types'
@@ -13,10 +11,6 @@ import type {
   RepoSummary
 } from '../mobile-tasks-provider-detail-types'
 import type { LinearMobileIssue as LinearIssue } from '../providers/linear/linear-mobile-issue-read'
-
-export function isSuccess(response: unknown): response is RpcSuccess {
-  return Boolean(response && typeof response === 'object' && (response as RpcSuccess).ok)
-}
 
 export function taskTime(value: string): number {
   const time = Date.parse(value)

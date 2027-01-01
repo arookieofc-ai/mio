@@ -1,4 +1,4 @@
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import type { RpcCompatibleReader } from '../../transport/rpc/rpc-operation-contract'
 import { normalizeSourceControlGroupOrder } from '../../../../src/shared/source-control/listing/source-control-group-order'
 import type { SourceControlGroupOrder } from '../../../../src/shared/ui-chrome/ui-chrome-types'
@@ -50,12 +50,8 @@ const sourceControlSettingsReader: RpcCompatibleReader<
   })
 }
 
-export const sourceControlSettingsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'settings.source-control-settings-or-skip',
-    method: 'settings.get',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: sourceControlSettingsReader
-  })
-)
+export const sourceControlSettingsRead = deferredRpc.successOrSkip({
+  name: 'settings.source-control-settings-or-skip',
+  method: 'settings.get',
+  read: sourceControlSettingsReader
+})

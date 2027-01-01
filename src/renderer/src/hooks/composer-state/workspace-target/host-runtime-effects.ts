@@ -1,30 +1,4 @@
-import type { ComposerModel } from '../composer-model'
-
-type HostRuntimeEffectsInput = Pick<
-  ComposerModel,
-  | 'commitHookCheckIfCurrent'
-  | 'connectionId'
-  | 'disabledTuiAgents'
-  | 'ensureDetectedAgents'
-  | 'ensureRemoteDetectedAgents'
-  | 'ensureRuntimeDetectedAgents'
-  | 'fallbackDefaultAgent'
-  | 'folderTargetConnectionId'
-  | 'isRemote'
-  | 'loadHookCheckForRepo'
-  | 'newWorkspaceDraft'
-  | 'repoId'
-  | 'repoIdRef'
-  | 'runtimeEnvironmentId'
-  | 'selectedRepoConnectionIdRef'
-  | 'selectedRepoExecutionHostId'
-  | 'selectedRepoHookContextKey'
-  | 'selectedRepoSshStatus'
-  | 'setTuiAgent'
-  | 'settings'
-  | 'tuiAgent'
->
-
+import type { ComposerTargetState } from '../composer-target-state-contract'
 import { useEffect, useCallback } from 'react'
 import {
   readWorkspaceSetupInspection,
@@ -47,30 +21,30 @@ import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 
-export function useHostRuntimeEffects(input: HostRuntimeEffectsInput) {
+export function useHostRuntimeEffects(targetState: ComposerTargetState) {
+  const { newWorkspaceDraft, settings } = targetState.composerTargetStore
+  const { repoId } = targetState.initialTargetState
   const {
-    commitHookCheckIfCurrent,
+    folderTargetConnectionId,
+    repoIdRef,
+    selectedRepoExecutionHostId,
+    selectedRepoHookContextKey,
+    selectedRepoSshStatus
+  } = targetState.runtimeTargetSelection
+  const {
     connectionId,
     disabledTuiAgents,
     ensureDetectedAgents,
     ensureRemoteDetectedAgents,
     ensureRuntimeDetectedAgents,
     fallbackDefaultAgent,
-    folderTargetConnectionId,
     isRemote,
-    loadHookCheckForRepo,
-    newWorkspaceDraft,
-    repoId,
-    repoIdRef,
     runtimeEnvironmentId,
-    selectedRepoConnectionIdRef,
-    selectedRepoExecutionHostId,
-    selectedRepoHookContextKey,
-    selectedRepoSshStatus,
     setTuiAgent,
-    settings,
     tuiAgent
-  } = input
+  } = targetState.workspaceIdentityState
+  const { selectedRepoConnectionIdRef } = targetState.asyncComposerState
+  const { commitHookCheckIfCurrent, loadHookCheckForRepo } = targetState.providerRuntimeSync
 
   // Detect agents on the selected repo’s host when it changes; local inventory is store-deduplicated.
   useEffect(() => {

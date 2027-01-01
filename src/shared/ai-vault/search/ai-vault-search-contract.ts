@@ -1,6 +1,6 @@
 import { resolveSessionSearchLimit, SESSION_SEARCH_LIMIT_MAX } from './ai-vault-search-limit'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { AiVaultSessionAccountHomeSchema } from '../contracts/ai-vault-session-account-home'
 import {
   AI_VAULT_AGENTS,
@@ -17,14 +17,12 @@ function sinceAsStoredInstant(since: string): string {
   return new Date(cutoffMs).toISOString()
 }
 
-export const AiVaultSearchFiltersSchema = lazyZodSchema(() =>
-  z.object({
-    agents: z.array(z.enum(AI_VAULT_AGENTS)).optional(),
-    scopePaths: z.array(z.string().min(1).max(4096)).max(AI_VAULT_SCOPE_PATHS_MAX_COUNT).optional(),
-    since: z.string().datetime({ offset: true }).transform(sinceAsStoredInstant).optional(),
-    sort: z.enum(AI_VAULT_SEARCH_SORTS).optional()
-  })
-)
+export const AiVaultSearchFiltersSchema = lazyZodObject(() => ({
+  agents: z.array(z.enum(AI_VAULT_AGENTS)).optional(),
+  scopePaths: z.array(z.string().min(1).max(4096)).max(AI_VAULT_SCOPE_PATHS_MAX_COUNT).optional(),
+  since: z.string().datetime({ offset: true }).transform(sinceAsStoredInstant).optional(),
+  sort: z.enum(AI_VAULT_SEARCH_SORTS).optional()
+}))
 
 // Strip unknown fields so legacy tier/refresh are accepted without affecting the query.
 export const AiVaultSearchRequestSchema = lazyZodSchema(() =>
@@ -50,20 +48,16 @@ export const AiVaultSearchRequestSchema = lazyZodSchema(() =>
     )
 )
 
-export const AiVaultSearchSourceSchema = lazyZodSchema(() =>
-  z.object({
-    presence: z.enum(['present', 'unverifiable', 'missing']),
-    filePath: z.string().optional(),
-    codexHome: z.string().optional()
-  })
-)
-export const AiVaultSearchEvidenceSchema = lazyZodSchema(() =>
-  z.object({
-    snippet: z.string(),
-    role: z.enum(['user', 'assistant', 'tool', 'system', 'unknown']),
-    timestamp: z.string().nullable()
-  })
-)
+export const AiVaultSearchSourceSchema = lazyZodObject(() => ({
+  presence: z.enum(['present', 'unverifiable', 'missing']),
+  filePath: z.string().optional(),
+  codexHome: z.string().optional()
+}))
+export const AiVaultSearchEvidenceSchema = lazyZodObject(() => ({
+  snippet: z.string(),
+  role: z.enum(['user', 'assistant', 'tool', 'system', 'unknown']),
+  timestamp: z.string().nullable()
+}))
 // Older hosts may omit attribution; the desktop stamps remote answers.
 const executionHostIdSchema = lazyZodSchema(() => z.string().min(1))
 
@@ -93,54 +87,44 @@ export const AiVaultSearchHitSchema = lazyZodSchema(() =>
       message: 'Only present sources may have a resume command'
     })
 )
-export const AiVaultSearchPageSchema = lazyZodSchema(() =>
-  z.object({
-    cursor: z.string().nullable(),
-    hasMore: z.boolean()
-  })
-)
-export const AiVaultSearchTruncationSchema = lazyZodSchema(() =>
-  z.object({
-    candidates: z.boolean(),
-    snippets: z.number().int().nonnegative(),
-    query: z.boolean(),
-    freshness: z.boolean()
-  })
-)
+export const AiVaultSearchPageSchema = lazyZodObject(() => ({
+  cursor: z.string().nullable(),
+  hasMore: z.boolean()
+}))
+export const AiVaultSearchTruncationSchema = lazyZodObject(() => ({
+  candidates: z.boolean(),
+  snippets: z.number().int().nonnegative(),
+  query: z.boolean(),
+  freshness: z.boolean()
+}))
 /** Desktop-only additive per-host results for all-computers merges; hosts never publish this and older readers drop it. */
-export const AiVaultSearchHostOutcomeSchema = lazyZodSchema(() =>
-  z.object({
-    executionHostId: executionHostIdSchema,
-    outcome: z.enum([
-      'searched',
-      'stale',
-      'disabled',
-      'not-ready',
-      'no-service',
-      'unreachable',
-      // This host does not know the workspace or project the scope named.
-      'scope-unknown',
-      'unsupported-agent'
-    ])
-  })
-)
+export const AiVaultSearchHostOutcomeSchema = lazyZodObject(() => ({
+  executionHostId: executionHostIdSchema,
+  outcome: z.enum([
+    'searched',
+    'stale',
+    'disabled',
+    'not-ready',
+    'no-service',
+    'unreachable',
+    // This host does not know the workspace or project the scope named.
+    'scope-unknown',
+    'unsupported-agent'
+  ])
+}))
 const routeSchema = lazyZodSchema(() =>
   z.enum(['phrase', 'and', 'or', 'typo+phrase', 'typo+and', 'typo+or'])
 )
-export const AiVaultSearchPlannerReportSchema = lazyZodSchema(() =>
-  z.object({
-    route: routeSchema,
-    repairedTerms: z.array(z.string()).optional(),
-    scope: z.enum(['conversation', 'all'])
-  })
-)
-export const AiVaultSearchDebugSchema = lazyZodSchema(() =>
-  z.object({
-    route: routeSchema,
-    repairedTerms: z.array(z.string()).optional(),
-    plannerReport: AiVaultSearchPlannerReportSchema
-  })
-)
+export const AiVaultSearchPlannerReportSchema = lazyZodObject(() => ({
+  route: routeSchema,
+  repairedTerms: z.array(z.string()).optional(),
+  scope: z.enum(['conversation', 'all'])
+}))
+export const AiVaultSearchDebugSchema = lazyZodObject(() => ({
+  route: routeSchema,
+  repairedTerms: z.array(z.string()).optional(),
+  plannerReport: AiVaultSearchPlannerReportSchema
+}))
 export const AiVaultSearchResponseSchema = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [
     z.object({
@@ -166,30 +150,26 @@ export const AiVaultSearchResponseSchema = lazyZodSchema(() =>
     })
   ])
 )
-export const AiVaultSearchStatusRequestSchema = lazyZodSchema(() => z.object({}))
+export const AiVaultSearchStatusRequestSchema = lazyZodObject(() => ({}))
 /** Consent flip for one host's index. Answered with that host's status after the change is applied. */
-export const AiVaultSetSearchEnabledParamsSchema = lazyZodSchema(() =>
-  z.object({ enabled: z.boolean() })
-)
-export const AiVaultSearchStatusSchema = lazyZodSchema(() =>
-  z.object({
-    // Strings keep a future host's larger catalog readable by this client.
-    supportedAgents: z.array(z.string()).optional(),
-    supportsQoderHistory: z.boolean().optional(),
-    supportsJcodeHistory: z.boolean().optional(),
-    enabled: z.boolean(),
-    phase: z.enum(['idle', 'indexing', 'current', 'degraded', 'closed']),
-    filesIndexed: z.number().int().nonnegative(),
-    filesDue: z.number().int().nonnegative(),
-    filesFailed: z.number().int().nonnegative(),
-    // Optional: a host that predates this field degrades to a session count only.
-    messagesIndexed: z.number().int().nonnegative().optional(),
-    // `root` is a host path, withheld over the relay; the array length is the count.
-    degradedRoots: z.array(z.object({ root: z.string().optional(), reason: z.string() })),
-    lastReconcileAt: z.number().nullable(),
-    lastSweepCompletedAt: z.number().nullable(),
-    // Older hosts omit breakdowns; missing means no breakdown, never zero counts.
-    sessionsByAgent: z.record(z.string(), z.number().int().nonnegative()).optional(),
-    generation: z.number().int().nonnegative()
-  })
-)
+export const AiVaultSetSearchEnabledParamsSchema = lazyZodObject(() => ({ enabled: z.boolean() }))
+export const AiVaultSearchStatusSchema = lazyZodObject(() => ({
+  // Strings keep a future host's larger catalog readable by this client.
+  supportedAgents: z.array(z.string()).optional(),
+  supportsQoderHistory: z.boolean().optional(),
+  supportsJcodeHistory: z.boolean().optional(),
+  enabled: z.boolean(),
+  phase: z.enum(['idle', 'indexing', 'current', 'degraded', 'closed']),
+  filesIndexed: z.number().int().nonnegative(),
+  filesDue: z.number().int().nonnegative(),
+  filesFailed: z.number().int().nonnegative(),
+  // Optional: a host that predates this field degrades to a session count only.
+  messagesIndexed: z.number().int().nonnegative().optional(),
+  // `root` is a host path, withheld over the relay; the array length is the count.
+  degradedRoots: z.array(z.object({ root: z.string().optional(), reason: z.string() })),
+  lastReconcileAt: z.number().nullable(),
+  lastSweepCompletedAt: z.number().nullable(),
+  // Older hosts omit breakdowns; missing means no breakdown, never zero counts.
+  sessionsByAgent: z.record(z.string(), z.number().int().nonnegative()).optional(),
+  generation: z.number().int().nonnegative()
+}))

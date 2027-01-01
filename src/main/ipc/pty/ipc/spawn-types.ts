@@ -8,21 +8,9 @@ import type {
 } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { ProjectExecutionRuntimeResolution } from '../../../../shared/execution-host/project-execution-runtime'
 import type { StartupCommandDelivery } from '../../../../shared/agent-launch/startup/codex-startup-delivery'
-import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
-import type { TerminalStartupCwdMissingDirFallback } from '../../../../shared/shell/launch/terminal-startup-cwd'
-import type { MioRuntimeService } from '../../../runtime/mio-runtime'
-import type { Store } from '../../../persistence/loading-store/store'
 import type { PtySpawnResult } from '../../../providers/pty/spawn-result'
-import type {
-  CodexHomePtySpawnedLifecycleArgs,
-  GetSelectedCodexHomePath,
-  PrepareClaudeAuth,
-  PrepareCodexSessionResume
-} from '../host-env/types'
 import type { StablePaneOwner } from '../pane/stable-owner'
 import type { ReplacedPaneOwner } from '../pane/replaced-pane-owner'
-import type { ResolvedPtyHost } from '../provider/registry'
-import type { PtySpawnCodexResumeDeps } from '../host-env/spawn-host-env'
 
 export type PtySpawnIpcArgs = {
   cols: number
@@ -106,39 +94,4 @@ export type AdoptStablePaneResult = {
   outcome?: PtySpawnOutcome
   owner: StablePaneOwner
   materialized?: true
-}
-
-export type PtySpawnIpcDeps = PtySpawnCodexResumeDeps & {
-  runtime?: MioRuntimeService
-  store?: Store
-  getSettings?: () => GlobalSettings
-  getSelectedCodexHomePath?: GetSelectedCodexHomePath
-  prepareClaudeAuth?: PrepareClaudeAuth
-  options?: {
-    prepareCodexSessionResume?: PrepareCodexSessionResume
-    onCodexHomePtySpawned?: (args: CodexHomePtySpawnedLifecycleArgs) => void
-  }
-  getLocalPtyStartupPromise: (hostId?: ResolvedPtyHost) => Promise<void> | undefined
-  adoptStablePane: (args: AdoptStablePaneArgs) => Promise<AdoptStablePaneResult | null>
-  assertWorkspaceAcceptsNewPty: (
-    worktreeId: string | undefined,
-    sessionId?: string,
-    cwd?: string,
-    passiveWslRestore?: boolean,
-    connectionId?: string | null
-  ) => Promise<void> | void
-  resolvePtySpawnStartupCwd: (
-    worktreeId: string | undefined,
-    cwd: string | undefined,
-    missingDirFallback?: TerminalStartupCwdMissingDirFallback,
-    connectionId?: string | null
-  ) => string | undefined
-  transitionSpawnHiddenRendererPtyDeliveryState: (id: string, hidden: boolean) => void
-  trustedTerminalHandleEnv: Set<string>
-  sendPtySpawnedToRenderer: (id: string) => void
-  syncPtyBackgroundedDelivery: (id: string, caller: string) => void
-  stopReplacedPty: (
-    id: string,
-    options?: { resumesAgent?: boolean; validateOwner?: () => void }
-  ) => Promise<void>
 }

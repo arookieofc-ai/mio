@@ -1,6 +1,6 @@
 import { normalizeSourceControlAiActionDefaults } from '../../source-control/ai/recipes/source-control-ai-actions'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { OptionalTuiAgent } from '../workspaces/worktree-params'
 import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
 import {
@@ -13,31 +13,27 @@ import { requiredString } from '../rpc-param-primitives'
 
 export * from './git-core-params'
 
-export const CommitMessageModelCapability = lazyZodSchema(() =>
-  z.object({
-    id: z.string(),
-    label: z.string(),
-    thinkingLevels: z.array(z.object({ id: z.string(), label: z.string() })).optional(),
-    defaultThinkingLevel: z.string().optional(),
-    isDefault: z.boolean().optional()
-  })
-)
+export const CommitMessageModelCapability = lazyZodObject(() => ({
+  id: z.string(),
+  label: z.string(),
+  thinkingLevels: z.array(z.object({ id: z.string(), label: z.string() })).optional(),
+  defaultThinkingLevel: z.string().optional(),
+  isDefault: z.boolean().optional()
+}))
 
-export const CommitMessageAiSettings = lazyZodSchema(() =>
-  z.object({
-    enabled: z.boolean(),
-    agentId: z.string().nullable(),
-    selectedModelByAgent: z.record(z.string(), z.string()),
-    selectedModelByAgentByHost: z.record(z.string(), z.record(z.string(), z.string())).optional(),
-    discoveredModelsByAgent: z.record(z.string(), z.array(CommitMessageModelCapability)).optional(),
-    discoveredModelsByAgentByHost: z
-      .record(z.string(), z.record(z.string(), z.array(CommitMessageModelCapability)))
-      .optional(),
-    selectedThinkingByModel: z.record(z.string(), z.string()),
-    customPrompt: z.string(),
-    customAgentCommand: z.string()
-  })
-)
+export const CommitMessageAiSettings = lazyZodObject(() => ({
+  enabled: z.boolean(),
+  agentId: z.string().nullable(),
+  selectedModelByAgent: z.record(z.string(), z.string()),
+  selectedModelByAgentByHost: z.record(z.string(), z.record(z.string(), z.string())).optional(),
+  discoveredModelsByAgent: z.record(z.string(), z.array(CommitMessageModelCapability)).optional(),
+  discoveredModelsByAgentByHost: z
+    .record(z.string(), z.record(z.string(), z.array(CommitMessageModelCapability)))
+    .optional(),
+  selectedThinkingByModel: z.record(z.string(), z.string()),
+  customPrompt: z.string(),
+  customAgentCommand: z.string()
+}))
 
 export const SourceControlAiSettings = lazyZodSchema(() =>
   CommitMessageAiSettings.omit({ customPrompt: true }).extend({
@@ -68,42 +64,38 @@ export const SourceControlAiSettings = lazyZodSchema(() =>
   })
 )
 
-export const ResolvedSourceControlAiGenerationParams = lazyZodSchema(() =>
-  z.object({
-    agentId: z.string(),
-    model: z.string(),
-    usesMioDefaultModel: z.boolean().optional(),
-    thinkingLevel: z.string().optional(),
-    customPrompt: z.string().optional(),
-    commandInputTemplate: z.string().optional(),
-    agentArgs: z.string().optional(),
-    customAgentCommand: z.string().optional(),
-    agentCommandOverride: z.string().optional()
-  })
-)
+export const ResolvedSourceControlAiGenerationParams = lazyZodObject(() => ({
+  agentId: z.string(),
+  model: z.string(),
+  usesMioDefaultModel: z.boolean().optional(),
+  thinkingLevel: z.string().optional(),
+  customPrompt: z.string().optional(),
+  commandInputTemplate: z.string().optional(),
+  agentArgs: z.string().optional(),
+  customAgentCommand: z.string().optional(),
+  agentCommandOverride: z.string().optional()
+}))
 
-export const GitGenerateCommitMessage = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    commitMessageAi: CommitMessageAiSettings.optional(),
-    sourceControlAi: SourceControlAiSettings.optional(),
-    sourceControlAiResolvedParams: ResolvedSourceControlAiGenerationParams.optional(),
-    agentCmdOverrides: z.record(z.string(), z.string()).optional(),
-    // Why: 'blank' (Blank terminal) and a removed agent (an older client's saved Gemini CLI) pick the same fallback as null.
-    defaultTuiAgent: z.preprocess(
-      (value) =>
-        value === 'blank' || (typeof value === 'string' && !isTuiAgent(value)) ? null : value,
-      OptionalTuiAgent.nullable()
-    ),
-    commitMessageDiscoveryHostKey: z.string().optional()
-  })
-)
+const extendWorktreeSelector = lazyZodExtender(() => WorktreeSelector)
 
-export const GitDiscoverCommitMessageModels = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    agentId: z.string().min(1, 'Missing agent id'),
-    agentCmdOverrides: z.record(z.string(), z.string()).optional()
-  })
-)
+export const GitGenerateCommitMessage = extendWorktreeSelector(() => ({
+  commitMessageAi: CommitMessageAiSettings.optional(),
+  sourceControlAi: SourceControlAiSettings.optional(),
+  sourceControlAiResolvedParams: ResolvedSourceControlAiGenerationParams.optional(),
+  agentCmdOverrides: z.record(z.string(), z.string()).optional(),
+  // Why: 'blank' (Blank terminal) and a removed agent (an older client's saved Gemini CLI) pick the same fallback as null.
+  defaultTuiAgent: z.preprocess(
+    (value) =>
+      value === 'blank' || (typeof value === 'string' && !isTuiAgent(value)) ? null : value,
+    OptionalTuiAgent.nullable()
+  ),
+  commitMessageDiscoveryHostKey: z.string().optional()
+}))
+
+export const GitDiscoverCommitMessageModels = extendWorktreeSelector(() => ({
+  agentId: z.string().min(1, 'Missing agent id'),
+  agentCmdOverrides: z.record(z.string(), z.string()).optional()
+}))
 
 export const GitGeneratePullRequestFields = lazyZodSchema(() =>
   GitGenerateCommitMessage.extend({
@@ -118,47 +110,37 @@ export const GitGeneratePullRequestFields = lazyZodSchema(() =>
   })
 )
 
-export const GitBulkPaths = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    filePaths: z.array(z.string().min(1, 'Missing file path'))
-  })
-)
+export const GitBulkPaths = extendWorktreeSelector(() => ({
+  filePaths: z.array(z.string().min(1, 'Missing file path'))
+}))
+
+const extendGitBulkPaths = lazyZodExtender(() => GitBulkPaths)
 
 // Why: optional so older hosts strip it and stage the listed `filePaths` instead.
-export const GitBulkStage = lazyZodSchema(() =>
-  GitBulkPaths.extend({
-    scope: z.enum(['all', 'tracked']).optional()
-  })
-)
+export const GitBulkStage = extendGitBulkPaths(() => ({
+  scope: z.enum(['all', 'tracked']).optional()
+}))
 
-export const GitBulkDiscard = lazyZodSchema(() =>
-  GitBulkPaths.extend({
-    stagedPaths: z.array(z.string().min(1, 'Missing file path')).optional()
-  })
-)
+export const GitBulkDiscard = extendGitBulkPaths(() => ({
+  stagedPaths: z.array(z.string().min(1, 'Missing file path')).optional()
+}))
 
-export const GitPushTargetParam = lazyZodSchema(() =>
-  z.object({
-    remoteName: z.string(),
-    branchName: z.string(),
-    remoteUrl: z.string().optional(),
-    remoteCreated: z.boolean().optional()
-  })
-)
+export const GitPushTargetParam = lazyZodObject(() => ({
+  remoteName: z.string(),
+  branchName: z.string(),
+  remoteUrl: z.string().optional(),
+  remoteCreated: z.boolean().optional()
+}))
 
-export const GitPush = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    publish: z.boolean().optional(),
-    forceWithLease: z.boolean().optional(),
-    pushTarget: GitPushTargetParam.optional()
-  })
-)
+export const GitPush = extendWorktreeSelector(() => ({
+  publish: z.boolean().optional(),
+  forceWithLease: z.boolean().optional(),
+  pushTarget: GitPushTargetParam.optional()
+}))
 
-export const GitTargetedRemote = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    pushTarget: GitPushTargetParam.optional()
-  })
-)
+export const GitTargetedRemote = extendWorktreeSelector(() => ({
+  pushTarget: GitPushTargetParam.optional()
+}))
 
 export const GitUpstreamStatusParams = lazyZodSchema(() =>
   GitTargetedRemote.extend({
@@ -170,38 +152,30 @@ export const GitUpstreamStatusParams = lazyZodSchema(() =>
   })
 )
 
-export const GitForkSync = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    expectedUpstream: z.object({
-      owner: z.string().trim().min(1),
-      repo: z.string().trim().min(1)
+export const GitForkSync = extendWorktreeSelector(() => ({
+  expectedUpstream: z.object({
+    owner: z.string().trim().min(1),
+    repo: z.string().trim().min(1)
+  })
+}))
+
+export const GitContinueRebase = extendWorktreeSelector(() => ({
+  action: z.enum(['continue', 'inspect']).optional(),
+  // Continue refuses unless the rebase is still at the stop the user was shown.
+  expected: z
+    .object({
+      head: z.string().nullable(),
+      step: z.string().nullable(),
+      incarnation: z.string().nullable()
     })
-  })
-)
+    .optional()
+}))
 
-export const GitContinueRebase = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    action: z.enum(['continue', 'inspect']).optional(),
-    // Continue refuses unless the rebase is still at the stop the user was shown.
-    expected: z
-      .object({
-        head: z.string().nullable(),
-        step: z.string().nullable(),
-        incarnation: z.string().nullable()
-      })
-      .optional()
-  })
-)
+export const GitRebaseFromBase = extendWorktreeSelector(() => ({ baseRef: GitBaseRefParam }))
 
-export const GitRebaseFromBase = lazyZodSchema(() =>
-  WorktreeSelector.extend({ baseRef: GitBaseRefParam })
-)
-
-export const GitSwitchBranch = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    target: z.object({ kind: z.enum(['local', 'remote', 'new']), name: z.string().min(1) })
-  })
-)
+export const GitSwitchBranch = extendWorktreeSelector(() => ({
+  target: z.object({ kind: z.enum(['local', 'remote', 'new']), name: z.string().min(1) })
+}))
 
 export const GitCheckout = lazyZodSchema(() =>
   WorktreeSelector.extend({
@@ -217,14 +191,10 @@ export const GitCheckout = lazyZodSchema(() =>
   )
 )
 
-export const GitRemoteFileUrl = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    relativePath: requiredString('Missing relative path'),
-    line: z.number().int().min(1),
-    endLine: z.number().int().min(1).optional()
-  })
-)
+export const GitRemoteFileUrl = extendWorktreeSelector(() => ({
+  relativePath: requiredString('Missing relative path'),
+  line: z.number().int().min(1),
+  endLine: z.number().int().min(1).optional()
+}))
 
-export const GitRemoteCommitUrl = lazyZodSchema(() =>
-  WorktreeSelector.extend({ sha: GitObjectIdParam })
-)
+export const GitRemoteCommitUrl = extendWorktreeSelector(() => ({ sha: GitObjectIdParam }))

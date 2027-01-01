@@ -19,30 +19,43 @@ import type { useSidebarExternalWorktreeCards } from './use-external-worktree-ca
 import type { useSidebarHostVisibleScope } from './use-host-visible-scope'
 import type { useSidebarSectionRows } from './use-section-rows'
 
-export type SidebarListModelArgs = {
-  filterState: SidebarWorktreeFilters['filterState']
-  sortBy: SortBy
+export type SidebarGroupingInputs = {
   groupBy: WorktreeGroupBy
-  projectOrderBy: ProjectOrderBy
   pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy
   defaultHostId: ExecutionHostId
   workspaceStatuses: readonly WorkspaceStatusDefinition[]
-  settings: AppState['settings']
-  collapsedGroups: Set<string>
-  repos: readonly Repo[]
   repoMap: Map<string, Repo>
-  allWorktrees: readonly Worktree[]
+  prCache: AppState['prCache'] | null
+}
+
+type SidebarWorktreeInputs = SidebarGroupingInputs & {
   worktreeMap: ReadonlyMap<string, Worktree>
   worktreeLineageById: Record<string, WorktreeLineage>
-  projectGroups: readonly ProjectGroup[]
+}
+
+export type SidebarCollapseInputs = SidebarWorktreeInputs & {
+  collapsedGroups: Set<string>
   folderWorkspaces: readonly FolderWorkspace[]
+  agentSendTargetWorktreeId: string | null
+}
+
+type SidebarRowInputs = SidebarWorktreeInputs & {
+  sortBy: SortBy
+  projectOrderBy: ProjectOrderBy
+  settings: AppState['settings']
+  repos: readonly Repo[]
+  allWorktrees: readonly Worktree[]
   projectGrouping: ProjectGroupingModel
   catalog: Pick<AppState, 'worktreesByRepo' | 'detectedWorktreesByRepo'>
-  prCache: AppState['prCache'] | null
-  agentSendTargetWorktreeId: string | null
-  /** Session-local text query; blank means no filtering. */
-  textQuery?: string
 }
+
+export type SidebarListModelArgs = SidebarCollapseInputs &
+  SidebarRowInputs & {
+    filterState: SidebarWorktreeFilters['filterState']
+    projectGroups: readonly ProjectGroup[]
+    /** Session-local text query; blank means no filtering. */
+    textQuery?: string
+  }
 
 export type SidebarListModel = {
   visibleWorktrees: Worktree[]
@@ -53,25 +66,10 @@ export type SidebarListModel = {
   textSearchHitLimit: boolean
 }
 
-export type SectionRowsArgs = {
-  catalog: SidebarListModelArgs['catalog']
+export type SectionRowsArgs = SidebarRowInputs & {
   agentSendTargetWorktreeId?: string | null
-  groupBy: WorktreeGroupBy
-  sortBy: SortBy
-  projectOrderBy: ProjectOrderBy
-  pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy
-  defaultHostId: ExecutionHostId
-  allWorktrees: readonly Worktree[]
   worktrees: Worktree[]
-  repos: readonly Repo[]
-  repoMap: Map<string, Repo>
-  worktreeMap: ReadonlyMap<string, Worktree>
-  worktreeLineageById: Record<string, WorktreeLineage>
-  prCache: AppState['prCache'] | null
-  settings: AppState['settings']
-  workspaceStatuses: readonly WorkspaceStatusDefinition[]
   effectiveCollapsedGroups: Set<string>
-  projectGrouping: ProjectGroupingModel
   visibleReposForRows: readonly Repo[]
   visibleProjectGroupsForRows: readonly ProjectGroup[]
   visibleFolderWorkspacesForRows: readonly FolderWorkspace[]

@@ -1,3 +1,4 @@
+import { journalWriterCursor } from './journal-writer-head'
 import { checkpointJournalRequestEvents } from './journal-writer-request-events'
 import type Database from '../../sqlite/sync-database'
 import type { AgentJournalCursor } from '../../../shared/agent-session/journal/agent-session-journal-identity'
@@ -6,7 +7,7 @@ import { agentSessionFailureFact } from '../../../shared/agent-session/failures/
 import { agentSessionFailureWords } from '../../../shared/agent-session/failures/agent-session-failure-words'
 import { isQueuedAgentJournalSubmission } from '../../../shared/agent-session/requests/agent-session-queued-submission'
 import { agentSessionSendBodyFingerprint } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import type { JournalWriterOperation } from './journal-writer-command'
+import type { JournalOperationFor } from './journal-writer-command'
 import type { ResolveDispatchInput } from './journal-store-contracts'
 import { journalSubmissionSelected } from './journal-submission-selector'
 import { journalPendingSubmissionResolutions } from './submissions/journal-pending-submission-recovery'
@@ -27,12 +28,11 @@ import {
   appendJournalDomainInputCommit,
   type JournalDomainInputCommit
 } from './journal-domain-input-commit'
-import { appendJournalSqlEvent } from './journal-sql-event-tail'
+import { appendJournalActivity } from './journal-sql-event-tail'
 import { journalSqlFailure } from './journal-sql-failure'
 
-export type JournalDomainInputRecoveryOperation = Extract<
-  JournalWriterOperation,
-  { kind: 'pending-unknown' | 'pending-reject' | 'queued-reject' | 'hold-unsent' }
+export type JournalDomainInputRecoveryOperation = JournalOperationFor<
+  'pending-unknown' | 'pending-reject' | 'queued-reject' | 'hold-unsent'
 >
 
 export type JournalDomainInputRecoveryFacts = {
@@ -79,16 +79,7 @@ export function applyJournalDomainInputRecovery(
   facts: JournalDomainInputRecoveryFacts,
   savedAt: number
 ): JournalDomainInputCommit<string[] | number | null> {
-  if (!db.isTransaction) {
-    throw new Error('journal input recovery requires its writer transaction')
-  }
-  const head = db
-    .prepare('SELECT last_sequence FROM journal_chat_state WHERE session_id=? AND epoch=?')
-    .get(target.sessionId, target.epoch)
-  if (!head) {
-    throw new Error('journal input recovery targets a retired chat epoch')
-  }
-  const cursor = { epoch: target.epoch, sequence: Number(head.last_sequence) }
+  const cursor = journalWriterCursor(db, target, 'input recovery')
   const result = journalDomainInputCommit<string[] | number | null>(
     cursor,
     operation.kind === 'hold-unsent' ? null : []
@@ -225,18 +216,9 @@ function holdUnsent(
         }
         insertJournalDomainQueueRow(db, target, card)
         const sequence = step.cursor.sequence + 1
-        appendJournalSqlEvent(
-          db,
-          target,
-          sequence,
-          savedAt,
-          {
-            items: [],
-            submissions: [],
-            cards: [card.messageId]
-          },
-          { fence: operation.fence, observedAt: savedAt }
-        )
+        appendJournalActivity(db, target, sequence, savedAt, operation.fence, {
+          cards: [card.messageId]
+        })
         step.cursor = { epoch: target.epoch, sequence }
         step.cards.push(card)
         step.inputChanged = true

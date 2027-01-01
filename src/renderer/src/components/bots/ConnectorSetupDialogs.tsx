@@ -109,53 +109,23 @@ export function useConnectorSetup(bot: Bot | null): {
     setSlackTeamId(connector === 'slack' ? options.teamId : undefined)
     setSetupOpen(connector)
   }
+  const dialogProps = bot && {
+    bot,
+    open: true,
+    onOpenChange: (next: boolean) => setSetupOpen(next ? setupOpen : null)
+  }
   const dialogs = (
     <Suspense fallback={null}>
-      {bot ? (
+      {dialogProps ? (
         <>
           {setupOpen === 'slack' ? (
-            <BotSlackSetupDialog
-              bot={bot}
-              teamId={slackTeamId}
-              open
-              onOpenChange={(next) => setSetupOpen(next ? 'slack' : null)}
-            />
+            <BotSlackSetupDialog {...dialogProps} teamId={slackTeamId} />
           ) : null}
-          {setupOpen === 'lark' ? (
-            <BotLarkSetupDialog
-              bot={bot}
-              open
-              onOpenChange={(next) => setSetupOpen(next ? 'lark' : null)}
-            />
-          ) : null}
-          {setupOpen === 'telegram' ? (
-            <BotTelegramSetupDialog
-              bot={bot}
-              open
-              onOpenChange={(next) => setSetupOpen(next ? 'telegram' : null)}
-            />
-          ) : null}
-          {setupOpen === 'linear' ? (
-            <BotLinearSetupDialog
-              bot={bot}
-              open
-              onOpenChange={(next) => setSetupOpen(next ? 'linear' : null)}
-            />
-          ) : null}
-          {setupOpen === 'google-accounts' ? (
-            <GoogleAccountsDialog
-              bot={bot}
-              open
-              onOpenChange={(next) => setSetupOpen(next ? 'google-accounts' : null)}
-            />
-          ) : null}
-          {setupOpen === 'google' ? (
-            <GoogleHostChoiceDialog
-              bot={bot}
-              open
-              onOpenChange={(next) => setSetupOpen(next ? 'google' : null)}
-            />
-          ) : null}
+          {setupOpen === 'lark' ? <BotLarkSetupDialog {...dialogProps} /> : null}
+          {setupOpen === 'telegram' ? <BotTelegramSetupDialog {...dialogProps} /> : null}
+          {setupOpen === 'linear' ? <BotLinearSetupDialog {...dialogProps} /> : null}
+          {setupOpen === 'google-accounts' ? <GoogleAccountsDialog {...dialogProps} /> : null}
+          {setupOpen === 'google' ? <GoogleHostChoiceDialog {...dialogProps} /> : null}
         </>
       ) : null}
     </Suspense>

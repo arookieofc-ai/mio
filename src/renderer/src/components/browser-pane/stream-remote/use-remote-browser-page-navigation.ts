@@ -9,16 +9,12 @@ import { routeWorkspaceDocAddressSubmission } from '../navigate/workspace-doc-ad
 import type { BrowserTabInfo } from '../../../../../shared/browser/runtime/runtime-browser-contracts'
 import type { BrowserPage as BrowserPageState } from '../../../../../shared/browser/workspaces/browser-workspace-types'
 import type { RemoteBrowserOperationToken } from './remote-browser-stream-tokens'
-import type { RemoteBrowserStreamLifecycle } from './remote-browser-stream-lifecycle'
+import type { RemoteBrowserPageOperations } from './remote-browser-page-operations'
 import type {
   BrowserPageUrlSetter,
   BrowserPageStateWriter
 } from '../describe-page/browser-page-types'
 import { getBrowserDisplayTitle, toDisplayUrl } from '../describe-page/browser-page-url-display'
-import type {
-  RemoteBrowserPaneNotice,
-  RemoteBrowserRuntimeTarget
-} from './remote-browser-page-input-model'
 
 export function useRemoteBrowserPageNavigation({
   browserTab,
@@ -35,21 +31,14 @@ export function useRemoteBrowserPageNavigation({
   onUpdatePageState,
   setPaneNotice,
   setPaneBusy
-}: {
+}: RemoteBrowserPageOperations & {
   browserTab: BrowserPageState
   /** The host has not minted this page yet, so nothing here may be sent to the runtime. */
   stagedPage: boolean
   addressBarValue: string
   setAddressBarValueFromPage: (value: string) => void
-  lifecycle: RemoteBrowserStreamLifecycle
-  runtimeWorktree: string
-  runtimeTarget: () => RemoteBrowserRuntimeTarget | null
-  createRemoteOperationToken: (remotePageId?: string | null) => RemoteBrowserOperationToken | null
-  isCurrentRemoteOperationToken: (token: RemoteBrowserOperationToken) => boolean
-  closeMissingRemotePage: (remotePageId?: string | null) => void
   onSetUrl: BrowserPageUrlSetter
   onUpdatePageState: BrowserPageStateWriter
-  setPaneNotice: (notice: RemoteBrowserPaneNotice | null) => void
   setPaneBusy: (busy: boolean) => void
 }): {
   applyRemoteTabInfo: (tab: BrowserTabInfo) => void

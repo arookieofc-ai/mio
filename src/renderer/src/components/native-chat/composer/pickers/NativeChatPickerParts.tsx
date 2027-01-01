@@ -100,17 +100,7 @@ export function PickerListbox({
   )
 }
 
-export function PickerOptionButton({
-  id,
-  selected,
-  activeItemRef,
-  onChoose,
-  onHover,
-  title,
-  onPointerEnter,
-  className,
-  children
-}: {
+export function PickerOptionButton(props: {
   id: string
   selected: boolean
   activeItemRef: React.MutableRefObject<HTMLButtonElement | null>
@@ -123,12 +113,13 @@ export function PickerOptionButton({
   className?: string
   children: React.ReactNode
 }): React.JSX.Element {
+  const { selected, onChoose, onHover } = props
   return (
-    <TextTooltip text={title}>
+    <TextTooltip text={props.title}>
       <button
-        id={id}
-        onPointerEnter={onPointerEnter}
-        ref={selected ? activeItemRef : null}
+        id={props.id}
+        onPointerEnter={props.onPointerEnter}
+        ref={selected ? props.activeItemRef : null}
         role="option"
         aria-selected={selected}
         type="button"
@@ -153,17 +144,17 @@ export function PickerOptionButton({
                 // A tint alone vanishes under forced colors, so High Contrast gets an outline.
                 selected &&
                   'bg-foreground/10 dark:bg-foreground/12 forced-colors:outline forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]',
-                className
+                props.className
               )
             : cn(
                 'flex w-full items-start gap-2 rounded-md border border-transparent px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground hover:[--muted-foreground:var(--accent-foreground)]',
                 selected &&
                   'border-border bg-accent text-accent-foreground [--muted-foreground:var(--accent-foreground)]',
-                className
+                props.className
               )
         }
       >
-        {children}
+        {props.children}
       </button>
     </TextTooltip>
   )

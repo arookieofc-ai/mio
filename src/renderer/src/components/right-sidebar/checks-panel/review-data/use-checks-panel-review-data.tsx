@@ -11,24 +11,9 @@ import type { ChecksPanelContextState } from '../review-state/use-checks-panel-c
 import type { ChecksPanelControllerState } from '../panel/use-checks-panel-controller-state'
 import type { ChecksPanelComposerState } from '../review-actions/use-checks-panel-composer-state'
 
-type ChecksPanelReviewDataInput = Pick<
-  ChecksPanelContextState,
-  'activeGitLabReview' | 'pr' | 'prCacheKey' | 'prNumber'
-> &
-  Pick<
-    ChecksPanelControllerState,
-    | 'branch'
-    | 'fetchPRCheckDetails'
-    | 'fetchPRComments'
-    | 'gitLabProjectRefRef'
-    | 'isPanelVisible'
-    | 'repo'
-    | 'activeWorktree'
-    | 'setComments'
-    | 'setCommentsError'
-    | 'setCommentsLoading'
-  > &
-  Pick<ChecksPanelComposerState, 'isCurrentAsyncResult'>
+type ChecksPanelReviewDataInput = ChecksPanelContextState &
+  ChecksPanelControllerState &
+  ChecksPanelComposerState
 
 export function useChecksPanelReviewData(model: ChecksPanelReviewDataInput) {
   const {

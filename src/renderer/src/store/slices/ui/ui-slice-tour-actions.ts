@@ -59,7 +59,36 @@ export function isContextualTourStartBlockedByProgress(
   )
 }
 
+function closedTour(lastCompletedContextualTourId: ContextualTourId | null) {
+  return {
+    activeContextualTourId: null,
+    activeContextualTourStepIndex: 0,
+    activeContextualTourSource: null,
+    activeContextualTourSourceDetached: false,
+    activeContextualTourWasFeaturePreviouslyInteracted: false,
+    activeContextualTourSuppressed: false,
+    lastCompletedContextualTourId
+  }
+}
+
 export function createUiTourActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
+  function finishTour(id: ContextualTourId | undefined, outcome: 'dismiss' | 'complete'): void {
+    const activeTourId = get().activeContextualTourId
+    if (id && activeTourId !== id) {
+      return
+    }
+    const tourId = id ?? activeTourId
+    if (tourId) {
+      get().markContextualToursSeen([tourId])
+    }
+    set((s) => {
+      if (id && s.activeContextualTourId !== id) {
+        return s
+      }
+      return closedTour(outcome === 'complete' ? (tourId ?? null) : null)
+    })
+  }
+
   return {
     contextualToursSeenIds: [],
     contextualToursAutoEligible: null,
@@ -214,54 +243,8 @@ export function createUiTourActions(set: UISliceSet, get: UISliceGet): Partial<U
         }
         return { activeContextualTourStepIndex: previousStepIndex }
       }),
-    dismissContextualTour: (id) => {
-      const activeTourId = get().activeContextualTourId
-      if (id && activeTourId !== id) {
-        return
-      }
-      const tourId = id ?? activeTourId
-      if (tourId) {
-        get().markContextualToursSeen([tourId])
-      }
-      set((s) => {
-        if (id && s.activeContextualTourId !== id) {
-          return s
-        }
-        return {
-          activeContextualTourId: null,
-          activeContextualTourStepIndex: 0,
-          activeContextualTourSource: null,
-          activeContextualTourSourceDetached: false,
-          activeContextualTourWasFeaturePreviouslyInteracted: false,
-          activeContextualTourSuppressed: false,
-          lastCompletedContextualTourId: null
-        }
-      })
-    },
-    completeContextualTour: (id) => {
-      const activeTourId = get().activeContextualTourId
-      if (id && activeTourId !== id) {
-        return
-      }
-      const tourId = id ?? activeTourId
-      if (tourId) {
-        get().markContextualToursSeen([tourId])
-      }
-      set((s) => {
-        if (id && s.activeContextualTourId !== id) {
-          return s
-        }
-        return {
-          activeContextualTourId: null,
-          activeContextualTourStepIndex: 0,
-          activeContextualTourSource: null,
-          activeContextualTourSourceDetached: false,
-          activeContextualTourWasFeaturePreviouslyInteracted: false,
-          activeContextualTourSuppressed: false,
-          lastCompletedContextualTourId: tourId ?? null
-        }
-      })
-    },
+    dismissContextualTour: (id) => finishTour(id, 'dismiss'),
+    completeContextualTour: (id) => finishTour(id, 'complete'),
     cancelContextualTour: (id) =>
       set((s) => {
         const activeTourId = s.activeContextualTourId
@@ -273,13 +256,7 @@ export function createUiTourActions(set: UISliceSet, get: UISliceGet): Partial<U
         const freesSession =
           !s.contextualToursSeenIds.includes(tourId) && isInformationalTour(tourId)
         return {
-          activeContextualTourId: null,
-          activeContextualTourStepIndex: 0,
-          activeContextualTourSource: null,
-          activeContextualTourSourceDetached: false,
-          activeContextualTourWasFeaturePreviouslyInteracted: false,
-          activeContextualTourSuppressed: false,
-          lastCompletedContextualTourId: null,
+          ...closedTour(null),
           contextualToursStartedThisSession: freesSession
             ? s.contextualToursStartedThisSession.filter((started) => started !== tourId)
             : s.contextualToursStartedThisSession

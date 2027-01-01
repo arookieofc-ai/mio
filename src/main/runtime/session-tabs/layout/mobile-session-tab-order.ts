@@ -1,17 +1,9 @@
-import type { MioRuntimeWithStoredMobileSnapshotHasStalePreservedTab as BrowserOwnership } from '../restoration/mobile-session-publication-preservation'
-import type { BrowserTabInfo } from '../../../../shared/browser/runtime/runtime-browser-contracts'
 import type {
   RuntimeMobileSessionTabGroup,
   RuntimeMobileSessionTabsSnapshot
 } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { RuntimeHeadlessTerminalTabTitles } from '../publication/headless-terminal-tab-titles'
 export abstract class RuntimeMobileSessionTabOrder extends RuntimeHeadlessTerminalTabTitles {
-  protected abstract isRendererOwnedMobileBrowserTab(
-    ...args: Parameters<BrowserOwnership['isRendererOwnedMobileBrowserTab']>
-  ): ReturnType<BrowserOwnership['isRendererOwnedMobileBrowserTab']>
-
-  protected abstract getListedBrowserTabsByPageId(worktreeId: string): Map<string, BrowserTabInfo>
-
   protected normalizeMobileSessionTabOrder(
     snapshot: RuntimeMobileSessionTabsSnapshot | undefined,
     targetGroup: RuntimeMobileSessionTabGroup,

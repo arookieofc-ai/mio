@@ -27,35 +27,8 @@ type AiVaultPanelHeaderProps = ComponentProps<typeof VaultViewMenu> & {
   onRefresh: () => void
 }
 
-export function AiVaultPanelHeader({
-  query,
-  searching = false,
-  loading,
-  hasScanResult,
-  activeWorktreePath,
-  activeProjectKey,
-  scope,
-  executionHostScope,
-  hostScopeOptions,
-  agents,
-  group,
-  hideEmptySessions,
-  sessionLimit,
-  adjustmentCount,
-  searchInputRef,
-  headerAction,
-  onSearchKeyDown,
-  onQueryChange,
-  onScopeChange,
-  onExecutionHostScopeChange,
-  onAgentEnabledChange,
-  onAllAgentsEnabledChange,
-  onGroupChange,
-  onHideEmptySessionsChange,
-  onSessionLimitChange,
-  onReset,
-  onRefresh
-}: AiVaultPanelHeaderProps): React.JSX.Element {
+export function AiVaultPanelHeader(props: AiVaultPanelHeaderProps): React.JSX.Element {
+  const { searching = false, loading, searchInputRef, onSearchKeyDown, onQueryChange } = props
   const t = useTranslate()
   return (
     <div className="shrink-0 border-b border-sidebar-border px-2.5 py-2">
@@ -74,7 +47,7 @@ export function AiVaultPanelHeader({
             </span>
           </div>
           <div className="truncate text-[11px] text-muted-foreground">
-            {searching || hasScanResult
+            {searching || props.hasScanResult
               ? t('sessionSearch.panel.indexedHistory', 'Indexed history')
               : t(
                   'auto.components.right.sidebar.AiVaultPanel.resumePastSessions',
@@ -84,23 +57,23 @@ export function AiVaultPanelHeader({
         </div>
         <div className="flex shrink-0 items-center gap-1 @max-[300px]/ai-vault:gap-0.5">
           <VaultHostScopeMenu
-            executionHostScope={executionHostScope}
-            hostOptions={hostScopeOptions}
-            onExecutionHostScopeChange={onExecutionHostScopeChange}
+            executionHostScope={props.executionHostScope}
+            hostOptions={props.hostScopeOptions}
+            onExecutionHostScopeChange={props.onExecutionHostScopeChange}
           />
           <VaultViewMenu
             searching={searching}
-            agents={agents}
-            group={group}
-            hideEmptySessions={hideEmptySessions}
-            sessionLimit={sessionLimit}
-            adjustmentCount={adjustmentCount}
-            onAgentEnabledChange={onAgentEnabledChange}
-            onAllAgentsEnabledChange={onAllAgentsEnabledChange}
-            onGroupChange={onGroupChange}
-            onHideEmptySessionsChange={onHideEmptySessionsChange}
-            onSessionLimitChange={onSessionLimitChange}
-            onReset={onReset}
+            agents={props.agents}
+            group={props.group}
+            hideEmptySessions={props.hideEmptySessions}
+            sessionLimit={props.sessionLimit}
+            adjustmentCount={props.adjustmentCount}
+            onAgentEnabledChange={props.onAgentEnabledChange}
+            onAllAgentsEnabledChange={props.onAllAgentsEnabledChange}
+            onGroupChange={props.onGroupChange}
+            onHideEmptySessionsChange={props.onHideEmptySessionsChange}
+            onSessionLimitChange={props.onSessionLimitChange}
+            onReset={props.onReset}
           />
           <Button
             type="button"
@@ -110,7 +83,7 @@ export function AiVaultPanelHeader({
               'auto.components.right.sidebar.AiVaultPanel.refreshSessionHistory',
               'Refresh Session History'
             )}
-            onClick={onRefresh}
+            onClick={props.onRefresh}
             disabled={searching && loading}
             aria-busy={loading}
             className="size-6"
@@ -121,16 +94,16 @@ export function AiVaultPanelHeader({
               <RefreshCw className="size-3" />
             )}
           </Button>
-          {headerAction}
+          {props.headerAction}
         </div>
       </div>
 
       <div className="mt-2">
         <VaultScopeSwitch
-          scope={scope}
-          workspaceAvailable={Boolean(activeWorktreePath)}
-          projectAvailable={Boolean(activeProjectKey)}
-          onScopeChange={onScopeChange}
+          scope={props.scope}
+          workspaceAvailable={Boolean(props.activeWorktreePath)}
+          projectAvailable={Boolean(props.activeProjectKey)}
+          onScopeChange={props.onScopeChange}
         />
       </div>
 
@@ -138,7 +111,7 @@ export function AiVaultPanelHeader({
         <Search className="size-3.5 shrink-0 text-muted-foreground" />
         <ImeInput
           ref={searchInputRef}
-          value={query}
+          value={props.query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder={t(
             'auto.components.right.sidebar.AiVaultPanel.searchSessions',
@@ -160,7 +133,7 @@ export function AiVaultPanelHeader({
           spellCheck={false}
         />
         {loading ? <LoaderCircle className="size-3 animate-spin text-muted-foreground" /> : null}
-        {query ? (
+        {props.query ? (
           <Button
             type="button"
             variant="ghost"

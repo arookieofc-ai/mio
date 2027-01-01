@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import {
   getCoordinatorApprovalsDescription,
@@ -6,15 +6,10 @@ import {
 } from './coordinator-approvals-copy'
 import { useTranslate } from '../../../i18n/use-translate'
 
-type OrchestrationCoordinatorApprovalsSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}
-
 export function OrchestrationCoordinatorApprovalsSetting({
   settings,
   updateSettings
-}: OrchestrationCoordinatorApprovalsSettingProps): React.JSX.Element {
+}: SettingsBinding<void | Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const enabled = settings.orchestrationCoordinatorApprovalsEnabled === true
   return (

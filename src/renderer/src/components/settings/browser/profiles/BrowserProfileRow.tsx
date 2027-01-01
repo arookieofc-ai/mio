@@ -1,42 +1,27 @@
 import { Import, Loader2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { emitBrowserCookieImportToast } from '@/lib/browser/cookies/browser-cookie-import-toast'
 import type {
   BrowserCookieImportSummary,
   BrowserSessionProfile
 } from '../../../../../../shared/browser/workspaces/browser-workspace-types'
 import { Button } from '../../../ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../../../ui/dropdown-menu'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuPortal,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger
-} from '../../../ui/dropdown-menu'
-import { BrowserCookieImportDisclosure } from './BrowserCookieImportDisclosure'
-import { BrowserCookieImportMachineNotice } from './BrowserCookieImportMachineNotice'
+  BrowserCookieImportMenuItems,
+  importBrowserCookiesWithToast,
+  importFileCookiesWithToast,
+  type DetectedBrowserImportOption
+} from './BrowserCookieImportMenuItems'
 import type { BrowserSshPageCookieImportRoute } from '@/store/slices/browser/browser-slice-contract'
 import { useAppStore } from '../../../../store/index'
 import '../../../../../../shared/mio-profiles/constants'
 import { BROWSER_FAMILY_LABELS } from '../../../../../../shared/browser/browser-family-labels'
 import { useTranslate } from '@/i18n/use-translate'
-import { browserCookieImportFailureText } from '@/lib/browser/cookies/browser-cookie-import-error-copy'
 import { translateBrowserSessionProfileLabel } from '@/lib/browser/profiles/browser-session-profile-label'
-
-type DetectedBrowser = {
-  family: string
-  label: string
-  profiles: { name: string; directory: string }[]
-  selectedProfile: string
-}
 
 export type BrowserProfileRowProps = {
   profile: BrowserSessionProfile
-  detectedBrowsers: DetectedBrowser[]
+  detectedBrowsers: DetectedBrowserImportOption[]
   importState: {
     profileId: string
     status: 'idle' | 'importing' | 'success' | 'error'
@@ -64,22 +49,21 @@ export function BrowserProfileRow({
   const handleImportFromBrowser = async (
     browserFamily: string,
     browserProfile?: string
-  ): Promise<void> => {
-    const result = await useAppStore
-      .getState()
-      .importCookiesFromBrowser(profile.id, browserFamily, browserProfile)
-    if (result.ok) {
-      const browser = detectedBrowsers.find((b) => b.family === browserFamily)
-      emitBrowserCookieImportToast(
-        result.summary,
-        browserProfile
+  ): Promise<void> =>
+    importBrowserCookiesWithToast({
+      profileId: profile.id,
+      browserFamily,
+      browserProfile,
+      detectedBrowsers,
+      formatSuccess: ({ importedCookies, browserLabel, browserProfile: importedProfile }) =>
+        importedProfile
           ? t(
               'auto.components.settings.BrowserProfileRow.a3f8c2d1e0b4',
               'Imported {{value0}} cookies from {{value1}} ({{value2}}) into {{value3}}.',
               {
-                value0: result.summary.importedCookies,
-                value1: browser?.label ?? browserFamily,
-                value2: browserProfile,
+                value0: importedCookies,
+                value1: browserLabel,
+                value2: importedProfile,
                 value3: translateBrowserSessionProfileLabel(profile.label, profile.id)
               }
             )
@@ -87,37 +71,26 @@ export function BrowserProfileRow({
               'auto.components.settings.BrowserProfileRow.b4e9d3f2a1c5',
               'Imported {{value0}} cookies from {{value1}} into {{value2}}.',
               {
-                value0: result.summary.importedCookies,
-                value1: browser?.label ?? browserFamily,
+                value0: importedCookies,
+                value1: browserLabel,
                 value2: translateBrowserSessionProfileLabel(profile.label, profile.id)
               }
-            ),
-        result
-      )
-    } else {
-      toast.error(browserCookieImportFailureText(result))
-    }
-  }
+            )
+    })
 
-  const handleImportFromFile = async (): Promise<void> => {
-    const result = await useAppStore.getState().importCookiesToProfile(profile.id)
-    if (result.ok) {
-      emitBrowserCookieImportToast(
-        result.summary,
+  const handleImportFromFile = async (): Promise<void> =>
+    importFileCookiesWithToast({
+      profileId: profile.id,
+      formatSuccess: (importedCookies) =>
         t(
           'auto.components.settings.BrowserProfileRow.b4c167764d',
           'Imported {{value0}} cookies from file into {{value1}}.',
           {
-            value0: result.summary.importedCookies,
+            value0: importedCookies,
             value1: translateBrowserSessionProfileLabel(profile.label, profile.id)
           }
-        ),
-        result
-      )
-    } else if (result.reason !== 'canceled') {
-      toast.error(browserCookieImportFailureText(result))
-    }
-  }
+        )
+    })
 
   const sourceLabel = profile.source
     ? `${BROWSER_FAMILY_LABELS[profile.source.browserFamily] ?? profile.source.browserFamily}${profile.source.profileName ? ` (${profile.source.profileName})` : ''}`
@@ -179,46 +152,21 @@ export function BrowserProfileRow({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <BrowserCookieImportMachineNotice settingsSshRoute={sshRoute} />
-            {detectedBrowsers.map((browser) =>
-              browser.profiles.length > 1 ? (
-                <DropdownMenuSub key={browser.family}>
-                  <DropdownMenuSubTrigger>
-                    {t('auto.components.settings.BrowserProfileRow.c5a273a809', 'From {{value0}}', {
-                      value0: browser.label
-                    })}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuPortal>
-                    <DropdownMenuSubContent>
-                      {browser.profiles.map((bp) => (
-                        <DropdownMenuItem
-                          key={bp.directory}
-                          onSelect={() =>
-                            void handleImportFromBrowser(browser.family, bp.directory)
-                          }
-                        >
-                          {bp.name}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuPortal>
-                </DropdownMenuSub>
-              ) : (
-                <DropdownMenuItem
-                  key={browser.family}
-                  onSelect={() => void handleImportFromBrowser(browser.family)}
-                >
-                  {t('auto.components.settings.BrowserProfileRow.c5a273a809', 'From {{value0}}', {
-                    value0: browser.label
-                  })}
-                </DropdownMenuItem>
-              )
-            )}
-            {detectedBrowsers.length > 0 && <DropdownMenuSeparator />}
-            <DropdownMenuItem onSelect={() => void handleImportFromFile()}>
-              {t('auto.components.settings.BrowserProfileRow.bd7d68f138', 'From file…')}
-            </DropdownMenuItem>
-            <BrowserCookieImportDisclosure />
+            <BrowserCookieImportMenuItems
+              detectedBrowsers={detectedBrowsers}
+              settingsSshRoute={sshRoute}
+              fromBrowserLabel={(label) =>
+                t('auto.components.settings.BrowserProfileRow.c5a273a809', 'From {{value0}}', {
+                  value0: label
+                })
+              }
+              fromFileLabel={t(
+                'auto.components.settings.BrowserProfileRow.bd7d68f138',
+                'From file…'
+              )}
+              onImportFromBrowser={(family, dir) => void handleImportFromBrowser(family, dir)}
+              onImportFromFile={() => void handleImportFromFile()}
+            />
           </DropdownMenuContent>
         </DropdownMenu>
         {/* An SSH host shows this computer's profiles; removing one there would delete it everywhere. */}

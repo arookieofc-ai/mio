@@ -14,29 +14,13 @@ import { getSelectedNewWorkspaceProjectOptionId } from '@/lib/workspace/creation
 import { resolveComposerAddProjectDefaultHostId } from '../project-selection/composer-add-project-default-host'
 import type { EphemeralVmRecipeOption } from '../run-target/run-target-options'
 import type { NeedsSetupProjectHostOption } from '../../../lib/workspace/creation/project-host-setup-options'
-import type { NewWorkspaceComposerCardProps } from './new-workspace-composer-card-props'
+import type {
+  ComposerProjectProps,
+  NewWorkspaceComposerCardProps
+} from './new-workspace-composer-card-props'
 import { EMPTY_PROJECT_OPTIONS } from './new-workspace-composer-card-props'
 
-type NewWorkspaceComposerProjectSectionProps = Pick<
-  NewWorkspaceComposerCardProps,
-  | 'projectOptions'
-  | 'selectedProjectId'
-  | 'onProjectChange'
-  | 'projectError'
-  | 'showAddProjectButton'
-  | 'projectLabel'
-  | 'projectPlaceholder'
-  | 'emptyProjectMessage'
-  | 'selectedRepoConnectionId'
-  | 'selectedRepoRequiresConnection'
-  | 'selectedRepoConnectInProgress'
-  | 'onConnectSelectedRepo'
-  | 'selectedProjectHostSetupId'
-  | 'selectedRepoExecutionHostId'
-  | 'onEphemeralVmRecipeChange'
-  | 'selectedEphemeralVmRecipeId'
-  | 'ephemeralVmRecipeError'
-> & {
+type NewWorkspaceComposerProjectSectionProps = ComposerProjectProps & {
   disabled?: boolean
   projectDescriptionId: string
   onAddProject: () => void
@@ -58,43 +42,32 @@ type NewWorkspaceComposerProjectSectionProps = Pick<
   selectedProjectName: string
 }
 
-export function NewWorkspaceComposerProjectSection({
-  disabled = false,
-  projectOptions = EMPTY_PROJECT_OPTIONS,
-  selectedProjectId = null,
-  onProjectChange,
-  projectError,
-  showAddProjectButton = true,
-  projectLabel,
-  projectPlaceholder,
-  emptyProjectMessage,
-  projectDescriptionId,
-  onAddProject,
-  onAddProjectEntryRequest,
-  handleOpenRemoteHostDialog,
-  focusNameInput,
-  shouldShowRunTargetPicker,
-  projectHostSetupOptions,
-  selectedProjectHostSetupId,
-  selectedRepoExecutionHostId,
-  handleProjectHostSetupChange,
-  ephemeralVmRecipes,
-  selectedEphemeralVmRecipeId = null,
-  onEphemeralVmRecipeChange,
-  handleAddSshHost,
-  handleAddRemoteServer,
-  handleAddWslDistro,
-  handleConnectRunTargetHost,
-  handleSetLocation,
-  ephemeralVmRecipeError,
-  selectedRepoRequiresConnection,
-  selectedRepoConnectionId,
-  selectedRepoConnectInProgress,
-  onConnectSelectedRepo,
-  sshStatusLabel,
-  connectButtonLabel,
-  selectedProjectName
-}: NewWorkspaceComposerProjectSectionProps): React.JSX.Element {
+export function NewWorkspaceComposerProjectSection(
+  props: NewWorkspaceComposerProjectSectionProps
+): React.JSX.Element {
+  const {
+    disabled = false,
+    projectOptions = EMPTY_PROJECT_OPTIONS,
+    selectedProjectId = null,
+    projectError,
+    showAddProjectButton = true,
+    projectLabel,
+    projectPlaceholder,
+    emptyProjectMessage,
+    projectDescriptionId,
+    onAddProjectEntryRequest,
+    handleOpenRemoteHostDialog,
+    shouldShowRunTargetPicker,
+    projectHostSetupOptions,
+    selectedProjectHostSetupId,
+    selectedRepoExecutionHostId,
+    selectedEphemeralVmRecipeId = null,
+    handleAddWslDistro,
+    ephemeralVmRecipeError,
+    selectedRepoRequiresConnection,
+    selectedRepoConnectInProgress,
+    onConnectSelectedRepo
+  } = props
   const t = useTranslate()
   const addProjectLabel = t('auto.components.NewWorkspaceComposerCard.d6b0a96f32', 'Add project')
   const defaultAddProjectHostId = useMemo(
@@ -161,7 +134,7 @@ export function NewWorkspaceComposerProjectSection({
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      onClick={onAddProject}
+                      onClick={props.onAddProject}
                       className="size-5 shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
                       aria-label={addProjectLabel}
                     >
@@ -184,9 +157,9 @@ export function NewWorkspaceComposerProjectSection({
                 selectedProjectHostSetupId,
                 selectedRepoExecutionHostId
               )}
-              onValueChange={onProjectChange}
-              onValueSelected={focusNameInput}
-              onAddProject={comboboxAddProjectMenu ? undefined : onAddProject}
+              onValueChange={props.onProjectChange}
+              onValueSelected={props.focusNameInput}
+              onAddProject={comboboxAddProjectMenu ? undefined : props.onAddProject}
               addProjectMenu={comboboxAddProjectMenu}
               placeholder={
                 projectPlaceholder ??
@@ -220,17 +193,17 @@ export function NewWorkspaceComposerProjectSection({
               hostOptions={projectHostSetupOptions ?? []}
               hostValue={selectedProjectHostSetupId ?? null}
               hostExecutionHostId={selectedRepoExecutionHostId}
-              onHostChange={handleProjectHostSetupChange}
-              recipes={ephemeralVmRecipes}
+              onHostChange={props.handleProjectHostSetupChange}
+              recipes={props.ephemeralVmRecipes}
               recipeValue={selectedEphemeralVmRecipeId}
-              onRecipeChange={onEphemeralVmRecipeChange}
-              onAddSshHost={handleAddSshHost}
-              onAddRemoteServer={handleAddRemoteServer}
+              onRecipeChange={props.onEphemeralVmRecipeChange}
+              onAddSshHost={props.handleAddSshHost}
+              onAddRemoteServer={props.handleAddRemoteServer}
               onAddWslDistro={
                 handleAddWslDistro ? (distro) => handleAddWslDistro(distro.name) : undefined
               }
-              onConnectHost={handleConnectRunTargetHost}
-              onSetLocation={handleSetLocation}
+              onConnectHost={props.handleConnectRunTargetHost}
+              onSetLocation={props.handleSetLocation}
             />
             {ephemeralVmRecipeError ? (
               <p className="whitespace-pre-line text-[11px] text-destructive">
@@ -243,7 +216,7 @@ export function NewWorkspaceComposerProjectSection({
       {!shouldShowRunTargetPicker && ephemeralVmRecipeError ? (
         <p className="whitespace-pre-line text-2xs text-destructive">{ephemeralVmRecipeError}</p>
       ) : null}
-      {selectedRepoRequiresConnection && selectedRepoConnectionId ? (
+      {selectedRepoRequiresConnection && props.selectedRepoConnectionId ? (
         <div
           role="status"
           aria-live="polite"
@@ -252,10 +225,10 @@ export function NewWorkspaceComposerProjectSection({
           <div className="min-w-0">
             <div className="truncate text-xs font-medium text-foreground">
               {t('auto.components.NewWorkspaceComposerCard.connectProject', 'Connect {{name}}', {
-                name: selectedProjectName
+                name: props.selectedProjectName
               })}
             </div>
-            <div className="mt-0.5 text-[11px] text-muted-foreground">{sshStatusLabel}</div>
+            <div className="mt-0.5 text-[11px] text-muted-foreground">{props.sshStatusLabel}</div>
           </div>
           <Button
             type="button"
@@ -272,7 +245,7 @@ export function NewWorkspaceComposerProjectSection({
             )}
             {selectedRepoConnectInProgress
               ? t('auto.components.NewWorkspaceComposerCard.f660aa1454', 'Connecting')
-              : connectButtonLabel}
+              : props.connectButtonLabel}
           </Button>
         </div>
       ) : null}

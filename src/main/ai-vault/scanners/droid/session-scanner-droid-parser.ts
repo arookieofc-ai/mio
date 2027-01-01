@@ -1,12 +1,6 @@
-import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
-import type {
-  FileWithMtime,
-  ResumableSessionParseState,
-  SessionAccumulator
-} from '../../session-scanner-types'
-import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
+import type { SessionAccumulator } from '../../session-scanner-types'
 import {
-  filenameSessionResumeState,
+  filenameSessionStateFactory,
   updateTimeline
 } from '../../parsing/session-scanner-accumulator'
 import { addSessionContent } from '../../parsing/session-scanner-messages'
@@ -18,20 +12,15 @@ import {
 import { extractString } from '../../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../parsing/session-json-object'
 
-import { foldSessionTranscriptFile } from '../../parsing/session-transcript-file-fold'
+import { sessionFileParser } from '../../parsing/session-transcript-file-fold'
 
-export async function parseDroidSessionFile(
-  file: FileWithMtime,
-  platform: NodeJS.Platform = process.platform,
-  messages?: TranscriptMessageSink
-): Promise<AiVaultSession | null> {
-  return foldSessionTranscriptFile(
-    file.path,
-    platform,
-    () => createDroidSessionResumeState(file, messages),
-    { closeInput: true }
-  )
-}
+export const createDroidSessionResumeState = filenameSessionStateFactory(
+  'droid',
+  consumeDroidRecordLine
+)
+export const parseDroidSessionFile = sessionFileParser(createDroidSessionResumeState, {
+  closeInput: true
+})
 
 function consumeDroidRecordLine(accumulator: SessionAccumulator, line: string): void {
   const record = parseJsonObject(line)
@@ -53,13 +42,6 @@ function consumeDroidRecordLine(accumulator: SessionAccumulator, line: string): 
   if (record.type === 'message') {
     consumeDroidMessage(accumulator, record)
   }
-}
-
-export function createDroidSessionResumeState(
-  file: FileWithMtime,
-  messages?: TranscriptMessageSink
-): ResumableSessionParseState {
-  return filenameSessionResumeState('droid', file, consumeDroidRecordLine, messages)
 }
 
 function consumeDroidMessage(

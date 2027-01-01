@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 /** How a `RelativeTime` (or a relative Table cell) reads: `long` "5 minutes ago", `short`
  *  "5m ago", `duration` "5m" (time since `at`, for "running for" columns). */
@@ -10,15 +10,11 @@ export const pluginRelativeTimeAt = lazyZodSchema(() =>
   z.number().refine(Number.isFinite, 'must be a finite time in milliseconds')
 )
 /** A Table cell Mio keeps current: `{ type: 'relative', at }`. */
-export const pluginRelativeTimeCellSchema = lazyZodSchema(() =>
-  z
-    .object({
-      type: z.literal('relative'),
-      at: pluginRelativeTimeAt,
-      format: z.enum(PLUGIN_RELATIVE_TIME_FORMATS).optional()
-    })
-    .strict()
-)
+export const pluginRelativeTimeCellSchema = lazyStrictZodObject(() => ({
+  type: z.literal('relative'),
+  at: pluginRelativeTimeAt,
+  format: z.enum(PLUGIN_RELATIVE_TIME_FORMATS).optional()
+}))
 
 export type PluginRelativeTimeUnit = 'second' | 'minute' | 'hour' | 'day'
 const UNIT_MS: [PluginRelativeTimeUnit, number][] = [

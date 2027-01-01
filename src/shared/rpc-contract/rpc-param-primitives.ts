@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import { isAbsoluteBrowserUrl } from '../browser/client-hosting/browser-expected-url'
 import { memoizeStringResult } from '../collections/string-result-cache'
 
@@ -8,39 +8,30 @@ const MAX_CACHED_VALIDATION_MESSAGES = 256
 
 // Preserve legacy nonnumeric/nonfinite limits as absent. Zod v4 needs outer optional(): one hidden by pipe
 // still makes object keys required.
-export const OptionalFiniteNumber = lazyZodSchema(() =>
-  z
-    .unknown()
-    .transform((value) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined))
-    .pipe(z.union([z.number(), z.undefined()]))
-    .optional()
-)
+const optionalFiniteNumberMatching = (predicate: (value: number) => boolean) =>
+  lazyZodSchema(() =>
+    z
+      .unknown()
+      .transform((value) =>
+        typeof value === 'number' && Number.isFinite(value) && predicate(value) ? value : undefined
+      )
+      .pipe(z.union([z.number(), z.undefined()]))
+      .optional()
+  )
 
-export const OptionalPositiveInt = lazyZodSchema(() =>
-  z
-    .unknown()
-    .transform((value) =>
-      typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
-    )
-    .pipe(z.union([z.number(), z.undefined()]))
-    .optional()
-)
+const optionalStringMatching = (predicate: (value: string) => boolean) =>
+  lazyZodSchema(() =>
+    z
+      .unknown()
+      .transform((value) => (typeof value === 'string' && predicate(value) ? value : undefined))
+      .pipe(z.union([z.string(), z.undefined()]))
+      .optional()
+  )
 
-export const OptionalString = lazyZodSchema(() =>
-  z
-    .unknown()
-    .transform((value) => (typeof value === 'string' && value.length > 0 ? value : undefined))
-    .pipe(z.union([z.string(), z.undefined()]))
-    .optional()
-)
-
-export const OptionalPlainString = lazyZodSchema(() =>
-  z
-    .unknown()
-    .transform((value) => (typeof value === 'string' ? value : undefined))
-    .pipe(z.union([z.string(), z.undefined()]))
-    .optional()
-)
+export const OptionalFiniteNumber = optionalFiniteNumberMatching(() => true)
+export const OptionalPositiveInt = optionalFiniteNumberMatching((value) => value >= 0)
+export const OptionalString = optionalStringMatching((value) => value.length > 0)
+export const OptionalPlainString = optionalStringMatching(() => true)
 
 export const OptionalBoolean = lazyZodSchema(() =>
   z
@@ -68,12 +59,10 @@ export const TriStateLinkedIssue = lazyZodSchema(() =>
 )
 
 // Legacy browser targeting permits empty worktree (“any worktree”) but requires a nonempty page; preserve that asymmetry.
-export const BrowserTarget = lazyZodSchema(() =>
-  z.object({
-    worktree: OptionalPlainString,
-    page: OptionalString
-  })
-)
+export const BrowserTarget = lazyZodObject(() => ({
+  worktree: OptionalPlainString,
+  page: OptionalString
+}))
 
 /** The target of a command that acts on the page, which may name the URL it was meant for. */
 export const ExpectUrlBrowserTarget = lazyZodSchema(() =>
@@ -94,6 +83,13 @@ export const requiredString = memoizeStringResult(
       .pipe(z.string().min(1, message)),
   MAX_CACHED_VALIDATION_MESSAGES
 )
+
+// The RPC catalog indexes methods by schema identity, so each selector needs its own instance.
+export function worktreeSelectorParams() {
+  return lazyZodObject(() => ({
+    worktree: requiredString('Missing worktree selector')
+  }))
+}
 
 export const requiredStringAllowingEmpty = memoizeStringResult(
   (message: string) =>

@@ -1,5 +1,6 @@
-import { access, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join, win32 as winPath } from 'node:path'
+import { pathExists } from '../../../filesystem/path-exists'
 import { isRecord } from '../../../../shared/validation/is-record'
 
 export { isRecord }
@@ -83,13 +84,6 @@ function inventoryPlan(sources: DaemonHostSources): InventoryPlan {
       destRel: toPosixRelative(sources.appDir, sourcePath)
     }))
   }
-}
-
-function pathExists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false
-  )
 }
 
 async function allExist(paths: readonly string[]): Promise<boolean> {

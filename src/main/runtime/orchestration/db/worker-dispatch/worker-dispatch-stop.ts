@@ -290,7 +290,7 @@ export function markWorkerStopUnknown(
   }
 }
 
-const workerDispatchStopMethods = {
+export const workerDispatchStopMethods = {
   isDispatchProcessCurrent,
   isWorkerStopRequested,
   listHelperDispatchIds,
@@ -302,7 +302,3 @@ const workerDispatchStopMethods = {
 }
 
 export type WorkerDispatchStopMethods = typeof workerDispatchStopMethods
-
-export function attachWorkerDispatchStop(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, workerDispatchStopMethods)
-}

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type {
   CodexStateDbBackfillPendingState,
   CodexStateDbBackfillStatus
@@ -39,12 +39,10 @@ const statusSchema = lazyZodSchema(() =>
     })
   ])
 )
-const readSchema = lazyZodSchema(() =>
-  z.object({
-    status: statusSchema,
-    pending: z.enum(['pending', 'not-pending', 'unreadable']).nullable()
-  })
-)
+const readSchema = lazyZodObject(() => ({
+  status: statusSchema,
+  pending: z.enum(['pending', 'not-pending', 'unreadable']).nullable()
+}))
 
 // Validate structured-clone replies at the worker boundary.
 export function parseCodexStateDbBackfillRead(value: unknown): CodexStateDbBackfillRead | null {

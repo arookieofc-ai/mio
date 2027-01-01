@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import type { Translate } from '../../../i18n/mobile-i18n'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import type { SendRequestOptions } from '../../../transport/rpc/unvalidated-rpc-request-port'
@@ -41,15 +41,11 @@ const authorityStatusSchema = z.looseObject({
   hostDescriptor: z.looseObject({ installationId: z.string() }).optional(),
   capabilities: z.array(z.string()).optional()
 })
-const statusRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'status.github-target-authority',
-    method: 'status.get',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('github-authority', authorityStatusSchema)
-  })
-)
+const statusRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'status.github-target-authority',
+  method: 'status.get',
+  read: rpcResultVariant('github-authority', authorityStatusSchema)
+})
 
 export function captureGitHubInvocation(client: RpcClient, isCurrent: () => boolean = () => true) {
   const generation = client.getGeneration?.()

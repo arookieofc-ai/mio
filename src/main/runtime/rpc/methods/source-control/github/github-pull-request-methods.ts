@@ -1,4 +1,4 @@
-import { defineMethod } from '../../../core'
+import { workspaceMethod } from '../../method-by-permission'
 import {
   PRCommentReaction,
   PrForBranch,
@@ -13,11 +13,10 @@ import {
 } from '../../../../../../shared/rpc-contract/github/github-pull-request-params'
 
 export const GITHUB_PULL_REQUEST_METHODS = [
-  defineMethod({
-    name: 'github.prForBranch',
-    permission: 'workspace',
-    params: PrForBranch,
-    handler: async (params, { runtime, clientKind, signal }) =>
+  workspaceMethod(
+    'github.prForBranch',
+    PrForBranch,
+    async (params, { runtime, clientKind, signal }) =>
       runtime.getRepoPRForBranch(
         params.repo,
         params.branch,
@@ -33,24 +32,19 @@ export const GITHUB_PULL_REQUEST_METHODS = [
         params.selected,
         params.linkedPRUrl
       )
-  }),
-  defineMethod({
-    name: 'github.prChecks',
-    permission: 'workspace',
-    params: PullRequestChecks,
-    handler: async (params, { runtime }) =>
-      runtime.getRepoPRChecks(params.repo, params.prNumber, params.headSha, params.prRepo ?? null, {
-        noCache: params.noCache,
-        ...(params.userRefresh === true ? { userRefresh: true } : {}),
-        ...(params.reason !== undefined ? { reason: params.reason } : {}),
-        ...(params.wakeWslDistro === true ? { wakeWslDistro: true } : {})
-      })
-  }),
-  defineMethod({
-    name: 'github.prCheckDetails',
-    permission: 'workspace',
-    params: PullRequestCheckDetails,
-    handler: async (params, { runtime, signal }) =>
+  ),
+  workspaceMethod('github.prChecks', PullRequestChecks, async (params, { runtime }) =>
+    runtime.getRepoPRChecks(params.repo, params.prNumber, params.headSha, params.prRepo ?? null, {
+      noCache: params.noCache,
+      ...(params.userRefresh === true ? { userRefresh: true } : {}),
+      ...(params.reason !== undefined ? { reason: params.reason } : {}),
+      ...(params.wakeWslDistro === true ? { wakeWslDistro: true } : {})
+    })
+  ),
+  workspaceMethod(
+    'github.prCheckDetails',
+    PullRequestCheckDetails,
+    async (params, { runtime, signal }) =>
       runtime.getRepoPRCheckDetails(
         params.repo,
         {
@@ -63,87 +57,62 @@ export const GITHUB_PULL_REQUEST_METHODS = [
         signal,
         { wakeWslDistro: params.wakeWslDistro }
       )
-  }),
-  defineMethod({
-    name: 'github.rerunPRChecks',
-    permission: 'workspace',
-    params: RerunPullRequestChecks,
-    handler: async (params, { runtime }) =>
-      runtime.rerunRepoPRChecks(params.repo, params.prNumber, {
-        headSha: params.headSha,
-        failedOnly: params.failedOnly,
-        prRepo: params.prRepo ?? null
-      })
-  }),
-  defineMethod({
-    name: 'github.prComments',
-    permission: 'workspace',
-    params: PullRequest,
-    handler: async (params, { runtime }) =>
-      runtime.getRepoPRComments(params.repo, params.prNumber, params.prRepo ?? null, {
-        noCache: params.noCache
-      })
-  }),
-  defineMethod({
-    name: 'github.setPRCommentReaction',
-    permission: 'workspace',
-    params: PRCommentReaction,
-    handler: async (params, { runtime }) =>
-      runtime.setRepoPRCommentReaction(
-        params.repo,
-        params.reactionSubjectId,
-        params.content,
-        params.reacted,
-        params.prRepo ?? null
-      )
-  }),
-  defineMethod({
-    name: 'github.prCommitFiles',
-    permission: 'workspace',
-    params: PullRequestCommitFiles,
-    handler: async ({ repo, prRepo, prNumber, commitOid }, { runtime, signal }) =>
+  ),
+  workspaceMethod('github.rerunPRChecks', RerunPullRequestChecks, async (params, { runtime }) =>
+    runtime.rerunRepoPRChecks(params.repo, params.prNumber, {
+      headSha: params.headSha,
+      failedOnly: params.failedOnly,
+      prRepo: params.prRepo ?? null
+    })
+  ),
+  workspaceMethod('github.prComments', PullRequest, async (params, { runtime }) =>
+    runtime.getRepoPRComments(params.repo, params.prNumber, params.prRepo ?? null, {
+      noCache: params.noCache
+    })
+  ),
+  workspaceMethod('github.setPRCommentReaction', PRCommentReaction, async (params, { runtime }) =>
+    runtime.setRepoPRCommentReaction(
+      params.repo,
+      params.reactionSubjectId,
+      params.content,
+      params.reacted,
+      params.prRepo ?? null
+    )
+  ),
+  workspaceMethod(
+    'github.prCommitFiles',
+    PullRequestCommitFiles,
+    async ({ repo, prRepo, prNumber, commitOid }, { runtime, signal }) =>
       runtime.getRepoPRCommitFiles(repo, prRepo, prNumber, commitOid, signal)
-  }),
-  defineMethod({
-    name: 'github.prFileContents',
-    permission: 'workspace',
-    params: PullRequestFileContents,
-    handler: async (params, { runtime }) =>
-      runtime.getRepoPRFileContents(params.repo, {
-        prNumber: params.prNumber,
-        prRepo: params.prRepo ?? null,
-        path: params.path,
-        oldPath: params.oldPath,
-        status: params.status,
-        headSha: params.headSha,
-        baseSha: params.baseSha
-      })
-  }),
-  defineMethod({
-    name: 'github.resolveReviewThread',
-    permission: 'workspace',
-    params: ReviewThread,
-    handler: async (params, { runtime }) =>
-      runtime.resolveRepoReviewThread(
-        params.repo,
-        params.threadId,
-        params.resolve,
-        params.prRepo ?? null
-      )
-  }),
-  defineMethod({
-    name: 'github.setPRFileViewed',
-    permission: 'workspace',
-    params: PullRequestFileViewed,
-    handler: async (params, { runtime }) =>
-      runtime.setRepoPRFileViewed(params.repo, {
-        prRepo: params.prRepo ?? null,
-        pullRequestId: params.pullRequestId,
-        path: params.path,
-        viewed: params.viewed,
-        ...(params.expectedGhAccount !== undefined
-          ? { expectedGhAccount: params.expectedGhAccount }
-          : {})
-      })
-  })
+  ),
+  workspaceMethod('github.prFileContents', PullRequestFileContents, async (params, { runtime }) =>
+    runtime.getRepoPRFileContents(params.repo, {
+      prNumber: params.prNumber,
+      prRepo: params.prRepo ?? null,
+      path: params.path,
+      oldPath: params.oldPath,
+      status: params.status,
+      headSha: params.headSha,
+      baseSha: params.baseSha
+    })
+  ),
+  workspaceMethod('github.resolveReviewThread', ReviewThread, async (params, { runtime }) =>
+    runtime.resolveRepoReviewThread(
+      params.repo,
+      params.threadId,
+      params.resolve,
+      params.prRepo ?? null
+    )
+  ),
+  workspaceMethod('github.setPRFileViewed', PullRequestFileViewed, async (params, { runtime }) =>
+    runtime.setRepoPRFileViewed(params.repo, {
+      prRepo: params.prRepo ?? null,
+      pullRequestId: params.pullRequestId,
+      path: params.path,
+      viewed: params.viewed,
+      ...(params.expectedGhAccount !== undefined
+        ? { expectedGhAccount: params.expectedGhAccount }
+        : {})
+    })
+  )
 ]

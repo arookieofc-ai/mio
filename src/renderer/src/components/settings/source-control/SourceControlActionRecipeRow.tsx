@@ -90,51 +90,45 @@ function getActionLabel(actionId: AiActionId, t: Translate = translate): string 
     : SOURCE_CONTROL_ACTION_LABELS[actionId]
 }
 
-export function SourceControlActionRecipeRow<ActionId extends AiActionId>({
-  actionId,
-  sectionId,
-  source,
-  onTextModelChoiceChange,
-  writeSourceControlAiSettings,
-  setupDiscardSignal,
-  selectedAgent,
-  draftValue,
-  baseValue,
-  isSavingTemplate,
-  hasUnsavedChanges,
-  defaultAgentLabel,
-  defaultAgentSupportText,
-  defaultAgentArgsPlaceholder,
-  repoOverrideNote,
-  onAgentChange,
-  surface,
-  launchPreferences,
-  onLaunchPreferencesChange,
-  onTemplateChange,
-  onAgentArgsChange,
-  onAppendVariable,
-  onDiscard,
-  onSave
-}: SourceControlActionRecipeRowProps<ActionId>): React.JSX.Element {
+export function SourceControlActionRecipeRow<ActionId extends AiActionId>(
+  props: SourceControlActionRecipeRowProps<ActionId>
+): React.JSX.Element {
+  const {
+    actionId,
+    onTextModelChoiceChange,
+    selectedAgent,
+    draftValue,
+    isSavingTemplate,
+    hasUnsavedChanges,
+    onAgentChange,
+    surface,
+    launchPreferences,
+    onLaunchPreferencesChange,
+    onTemplateChange,
+    onAgentArgsChange,
+    onAppendVariable,
+    onDiscard,
+    onSave
+  } = props
   const t = useTranslate()
   const fieldIdPrefix = useId()
-  const draftScope = useAgentPickerDraftScope(setupDiscardSignal)
+  const draftScope = useAgentPickerDraftScope(props.setupDiscardSignal)
   const isLaunchAction = !AI_TEXT_ACTION_ID_SET.has(actionId)
   // The picker's Permissions and Arguments need the card's full width, under its header row.
   const [launchFields, setLaunchFields] = useState<HTMLDivElement | null>(null)
   const templateDirty =
-    hasUnsavedChanges ?? JSON.stringify(draftValue) !== JSON.stringify(baseValue)
+    hasUnsavedChanges ?? JSON.stringify(draftValue) !== JSON.stringify(props.baseValue)
   const agentArgsPlaceholder =
-    (!selectedAgent && defaultAgentArgsPlaceholder) || SOURCE_CONTROL_AGENT_ARGS_PLACEHOLDER
+    (!selectedAgent && props.defaultAgentArgsPlaceholder) || SOURCE_CONTROL_AGENT_ARGS_PLACEHOLDER
   const agentWarningText = getSourceControlActionAgentWarningText(actionId, selectedAgent, t)
   const agentSupportText =
-    (!selectedAgent && defaultAgentSupportText) ||
+    (!selectedAgent && props.defaultAgentSupportText) ||
     getSourceControlActionAgentSupportText(actionId, t)
 
   return (
     <div
-      id={sectionId}
-      data-settings-section={sectionId}
+      id={props.sectionId}
+      data-settings-section={props.sectionId}
       className="scroll-mt-8 rounded-md border border-border px-3 py-3"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -185,16 +179,16 @@ export function SourceControlActionRecipeRow<ActionId extends AiActionId>({
             <SourceControlTextActionAgentPicker
               actionId={actionId}
               agent={selectedAgent}
-              source={source}
+              source={props.source}
               draft={draftValue}
               draftScope={draftScope}
               disabled={isSavingTemplate}
-              defaultAgentLabel={defaultAgentLabel}
+              defaultAgentLabel={props.defaultAgentLabel}
               onAgentChange={(value) => onAgentChange(actionId, value)}
               onChange={(choice, agentArgs, edits) =>
                 onTextModelChoiceChange?.(actionId, choice, agentArgs, edits)
               }
-              writeSourceControlAiSettings={writeSourceControlAiSettings}
+              writeSourceControlAiSettings={props.writeSourceControlAiSettings}
             />
           )}
           {agentWarningText ? (
@@ -244,7 +238,7 @@ export function SourceControlActionRecipeRow<ActionId extends AiActionId>({
         </div>
       </div>
       <div className="mt-3 space-y-2">
-        {repoOverrideNote}
+        {props.repoOverrideNote}
         <div className="flex items-center justify-between gap-3">
           <p className="text-[11px] text-muted-foreground">
             {templateDirty

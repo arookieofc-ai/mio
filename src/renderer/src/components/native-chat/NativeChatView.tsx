@@ -3,7 +3,7 @@ import { NativeChatSessionGate } from './host-access/NativeChatSessionGate'
 import { NativeChatStructuredSession } from './NativeChatStructuredSession'
 import { NativeChatResolvedView } from './NativeChatResolvedView'
 import { useNativeChatStatusEntry } from './session/status/use-native-chat-status-entry'
-import type { NativeChatViewProps } from './native-chat-view-types'
+import type { NativeChatBridgeViewProps, NativeChatViewProps } from './native-chat-view-types'
 import { NativeChatPaneFileDropSurface } from './attachments/intake/NativeChatPaneFileDropSurface'
 import { NativeChatTabTranscriptScope } from './native-chat-transcript-scope'
 import { NativeChatWorkersProvider } from './native-chat-workers-context'
@@ -38,28 +38,17 @@ export default function NativeChatView(props: NativeChatViewProps): React.JSX.El
   )
 }
 
-function NativeChatBridgeView({
-  terminalTabId,
-  isVisible,
-  isFocusedGroup,
-  paneKey: preferredPaneKey,
-  targetPtyId = null,
-  launchAgent,
-  resolvedAgent,
-  ownsTabWideLaunchDraft,
-  onSwitchToTerminal,
-  readTerminalDraft,
-  contextMenuActions
-}: Exclude<NativeChatViewProps, { mode: 'structured' }>): React.JSX.Element {
+function NativeChatBridgeView(props: NativeChatBridgeViewProps): React.JSX.Element {
+  const { terminalTabId, targetPtyId = null } = props
   const { entry: agentStatusEntry, paneKey } = useNativeChatStatusEntry(
     terminalTabId,
-    preferredPaneKey
+    props.paneKey
   )
   return (
     <NativeChatSessionGate
       paneKey={paneKey}
-      launchAgent={launchAgent}
-      resolvedAgent={resolvedAgent}
+      launchAgent={props.launchAgent}
+      resolvedAgent={props.resolvedAgent}
       agentStatusEntry={agentStatusEntry}
       ptyId={targetPtyId}
     >
@@ -67,21 +56,21 @@ function NativeChatBridgeView({
         <NativeChatTabTranscriptScope
           sessionId={resolution.sessionId}
           tabId={terminalTabId}
-          isVisible={isVisible}
+          isVisible={props.isVisible}
         >
           <NativeChatResolvedView
             paneKey={resolution.paneKey}
             agent={resolution.agent}
             sessionId={resolution.sessionId}
             transcriptPath={resolution.transcriptPath}
-            isVisible={isVisible}
-            isFocusedGroup={isFocusedGroup}
+            isVisible={props.isVisible}
+            isFocusedGroup={props.isFocusedGroup}
             targetPtyId={targetPtyId}
             terminalTabId={terminalTabId}
-            ownsTabWideLaunchDraft={ownsTabWideLaunchDraft}
-            onSwitchToTerminal={onSwitchToTerminal}
-            readTerminalDraft={readTerminalDraft}
-            contextMenuActions={contextMenuActions}
+            ownsTabWideLaunchDraft={props.ownsTabWideLaunchDraft}
+            onSwitchToTerminal={props.onSwitchToTerminal}
+            readTerminalDraft={props.readTerminalDraft}
+            contextMenuActions={props.contextMenuActions}
           />
         </NativeChatTabTranscriptScope>
       )}

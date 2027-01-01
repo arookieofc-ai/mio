@@ -44,11 +44,6 @@ type LocalAiVaultScanRoots = Required<
     | 'folderWorkspacePathsById'
   >
 
-/** Resolve fresh WSL roots for both listing and indexing; distros can start or stop between scans. */
-export async function localAiVaultScanRoots(): Promise<LocalAiVaultScanRoots> {
-  return (await resolveLocalAiVaultScanRoots()).roots
-}
-
 /** Search always indexes Antigravity IDE/Hub roots too, so prepare WSL summary readers for all of them. */
 export async function localSessionSearchScanRoots(): Promise<LocalAiVaultScanRoots> {
   return (

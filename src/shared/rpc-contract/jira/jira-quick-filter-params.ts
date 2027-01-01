@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { MAX_JIRA_STATUS_FILTERS, MAX_JIRA_STATUS_NAME_LENGTH } from '../../jira/jira-quick-filters'
 
 const JiraStatuses = lazyZodSchema(() =>
@@ -14,12 +14,8 @@ const JiraStatuses = lazyZodSchema(() =>
     .max(MAX_JIRA_STATUS_FILTERS)
 )
 
-export const JiraQuickFilterStateParam = lazyZodSchema(() =>
-  z.strictObject({ statuses: JiraStatuses })
-)
-export const JiraIssueListFiltersParam = lazyZodSchema(() =>
-  z.strictObject({
-    currentSprint: z.boolean().optional(),
-    statuses: JiraStatuses.optional()
-  })
-)
+export const JiraQuickFilterStateParam = lazyStrictZodObject(() => ({ statuses: JiraStatuses }))
+export const JiraIssueListFiltersParam = lazyStrictZodObject(() => ({
+  currentSprint: z.boolean().optional(),
+  statuses: JiraStatuses.optional()
+}))

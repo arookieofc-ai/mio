@@ -5,7 +5,6 @@ type NodeLaneName = LinkedLaneName | 'none' | 'selected'
 
 type PendingNode = {
   id: string
-  allocationId: number
   pending: Contract.PendingPtyData
   previous: PendingNode | null
   next: PendingNode | null
@@ -30,10 +29,6 @@ export class PtyPendingDataDrainQueue {
   private openRound: Contract.PtyPendingDataDrainRound | null = null
   private selectedNode: PendingNode | null = null
   private relinkPending = false
-  private createdNodeCount = 0
-  private peakNodeCount = 0
-  private selectionVisitCount = 0
-  private laneRebuildCount = 0
   private pendingChars = 0
   private lastPolicyToken: unknown
 
@@ -71,7 +66,6 @@ export class PtyPendingDataDrainQueue {
     if (!existing) {
       const node: PendingNode = {
         id,
-        allocationId: this.createdNodeCount + 1,
         pending,
         previous: null,
         next: null,
@@ -81,8 +75,6 @@ export class PtyPendingDataDrainQueue {
       }
       this.nodes.set(id, node)
       this.pendingChars += pending.data.length
-      this.createdNodeCount += 1
-      this.peakNodeCount = Math.max(this.peakNodeCount, this.nodes.size)
       this.appendToLane(node, this.classify(id))
       return
     }
@@ -185,7 +177,6 @@ export class PtyPendingDataDrainQueue {
       this.unlink(node)
       node.lane = 'selected'
       this.selectedNode = node
-      this.selectionVisitCount += 1
       return node
     }
     return null
@@ -233,35 +224,9 @@ export class PtyPendingDataDrainQueue {
     this.openRound = null
   }
 
-  getDebugSnapshot() {
-    return {
-      pendingSize: this.nodes.size,
-      totalPendingChars: this.pendingChars,
-      activeRunnableSize: this.active.size,
-      backgroundRunnableSize: this.background.size,
-      blockedSize: this.blocked.size,
-      activeHeadId: this.active.head?.id ?? null,
-      activeTailId: this.active.tail?.id ?? null,
-      backgroundHeadId: this.background.head?.id ?? null,
-      backgroundTailId: this.background.tail?.id ?? null,
-      blockedHeadId: this.blocked.head?.id ?? null,
-      blockedTailId: this.blocked.tail?.id ?? null,
-      openRound: this.openRound?.round ?? null,
-      activeFrontier: this.openRound?.activeFrontier ?? 0,
-      backgroundFrontier: this.openRound?.backgroundFrontier ?? 0,
-      createdNodeCount: this.createdNodeCount,
-      peakNodeCount: this.peakNodeCount,
-      selectionVisitCount: this.selectionVisitCount,
-      laneRebuildCount: this.laneRebuildCount,
-      allocationIdsByPty: Object.fromEntries(
-        Array.from(this.nodes, ([id, node]) => [id, node.allocationId])
-      )
-    }
-  }
-
   private requireSelectedNode(selection: Contract.PtyPendingDataDrainSelection): PendingNode {
-    const node = selection as PendingNode
-    if (this.selectedNode !== node || this.nodes.get(node.id) !== node) {
+    const node = this.selectedNode
+    if (node !== selection || this.nodes.get(node.id) !== node) {
       throw new Error('Stale PTY pending-data drain selection')
     }
     return node
@@ -273,7 +238,6 @@ export class PtyPendingDataDrainQueue {
   }
 
   private rebuildLanes(): void {
-    this.laneRebuildCount += 1
     this.resetLane(this.active)
     this.resetLane(this.background)
     this.resetLane(this.blocked)

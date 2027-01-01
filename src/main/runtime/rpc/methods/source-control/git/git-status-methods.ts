@@ -6,7 +6,7 @@ import {
   GitUpstreamStatusParams,
   WorktreeSelector
 } from '../../../../../../shared/rpc-contract/source-control/git-params'
-import { defineMethod } from '../../../core'
+import { workspaceMethod } from '../../method-by-permission'
 
 function projectConflictOperation(
   operation: GitConflictOperation,
@@ -18,11 +18,10 @@ function projectConflictOperation(
 }
 
 export const GIT_STATUS_METHODS = [
-  defineMethod({
-    name: 'git.submoduleStatus',
-    permission: 'workspace',
-    params: GitSubmoduleStatus,
-    handler: async (params, { runtime, clientCapabilities }) => {
+  workspaceMethod(
+    'git.submoduleStatus',
+    GitSubmoduleStatus,
+    async (params, { runtime, clientCapabilities }) => {
       const status = await runtime.getRuntimeGitSubmoduleStatus(
         params.worktree,
         params.submodulePath,
@@ -33,12 +32,11 @@ export const GIT_STATUS_METHODS = [
         conflictOperation: projectConflictOperation(status.conflictOperation, clientCapabilities)
       }
     }
-  }),
-  defineMethod({
-    name: 'git.status',
-    permission: 'workspace',
-    params: GitStatusParams,
-    handler: async (params, { runtime, signal, clientCapabilities }) => {
+  ),
+  workspaceMethod(
+    'git.status',
+    GitStatusParams,
+    async (params, { runtime, signal, clientCapabilities }) => {
       const options =
         params.includeIgnored === undefined &&
         params.includeLineStats === undefined &&
@@ -75,33 +73,24 @@ export const GIT_STATUS_METHODS = [
         conflictOperation: projectConflictOperation(status.conflictOperation, clientCapabilities)
       }
     }
-  }),
-  defineMethod({
-    name: 'git.atRiskLocalFiles',
-    permission: 'workspace',
-    params: WorktreeSelector,
-    handler: async (params, { runtime, signal }) =>
-      runtime.readRuntimeWorktreeAtRiskLocalFiles(params.worktree, signal)
-  }),
-  defineMethod({
-    name: 'git.conflictOperation',
-    permission: 'workspace',
-    params: WorktreeSelector,
-    handler: async (params, { runtime, clientCapabilities }) =>
+  ),
+  workspaceMethod('git.atRiskLocalFiles', WorktreeSelector, async (params, { runtime, signal }) =>
+    runtime.readRuntimeWorktreeAtRiskLocalFiles(params.worktree, signal)
+  ),
+  workspaceMethod(
+    'git.conflictOperation',
+    WorktreeSelector,
+    async (params, { runtime, clientCapabilities }) =>
       projectConflictOperation(
         await runtime.getRuntimeGitConflictOperation(params.worktree),
         clientCapabilities
       )
-  }),
-  defineMethod({
-    name: 'git.upstreamStatus',
-    permission: 'workspace',
-    params: GitUpstreamStatusParams,
-    handler: async (params, { runtime }) =>
-      runtime.getRuntimeGitUpstreamStatus(
-        params.worktree,
-        params.pushTarget,
-        params.divergedProbeMode ? { divergedProbeMode: params.divergedProbeMode } : undefined
-      )
-  })
+  ),
+  workspaceMethod('git.upstreamStatus', GitUpstreamStatusParams, async (params, { runtime }) =>
+    runtime.getRuntimeGitUpstreamStatus(
+      params.worktree,
+      params.pushTarget,
+      params.divergedProbeMode ? { divergedProbeMode: params.divergedProbeMode } : undefined
+    )
+  )
 ]

@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   requiredString,
   OptionalBoolean,
@@ -102,32 +102,32 @@ export const WorktreeSet = lazyZodSchema(() =>
   })
 )
 
-export const WorktreeRemove = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    // Omission retains legacy/UI metadata policy; explicit CLI intent overrides it.
-    deleteBranch: OptionalBoolean,
-    hostId: OptionalExecutionHostId,
-    force: OptionalBoolean,
-    // Desktop force also means ordinary confirmed delete; PTY-stop waivers need their own field (#11960).
-    allowUnverifiedPtyStop: OptionalBoolean,
-    // Destroying dirty/unpushed submodule work needs its own explicit waiver; never implied by force or the PTY waiver.
-    discardSubmoduleWork: OptionalBoolean,
-    runHooks: OptionalBoolean,
-    // Waive failed-hook refusal explicitly and record it; independent of force and whether hooks run (#19334).
-    allowFailedArchiveHook: OptionalBoolean,
-    // Reply with Git's outcome instead of on acceptance; older hosts strip it and answer `removing: true` (#35135).
-    waitForBackgroundRemoval: OptionalBoolean,
-    // The reviewed nested-delete plan; the host re-lists and refuses if it no longer matches.
-    approvedNestedWorktrees: z
-      .array(z.object({ path: z.string().min(1), head: z.string(), branch: z.string() }))
-      .min(1)
-      .max(1_000)
-      .optional(),
-    // The caller showed that this also destroys the recipe environment Mio created for the workspace.
-    // Absent: today's removal, which leaves that environment running. Older hosts strip it.
-    destroyHost: z.literal(true).optional()
-  })
-)
+const extendWorktreeSelector = lazyZodExtender(() => WorktreeSelector)
+
+export const WorktreeRemove = extendWorktreeSelector(() => ({
+  // Omission retains legacy/UI metadata policy; explicit CLI intent overrides it.
+  deleteBranch: OptionalBoolean,
+  hostId: OptionalExecutionHostId,
+  force: OptionalBoolean,
+  // Desktop force also means ordinary confirmed delete; PTY-stop waivers need their own field (#11960).
+  allowUnverifiedPtyStop: OptionalBoolean,
+  // Destroying dirty/unpushed submodule work needs its own explicit waiver; never implied by force or the PTY waiver.
+  discardSubmoduleWork: OptionalBoolean,
+  runHooks: OptionalBoolean,
+  // Waive failed-hook refusal explicitly and record it; independent of force and whether hooks run (#19334).
+  allowFailedArchiveHook: OptionalBoolean,
+  // Reply with Git's outcome instead of on acceptance; older hosts strip it and answer `removing: true` (#35135).
+  waitForBackgroundRemoval: OptionalBoolean,
+  // The reviewed nested-delete plan; the host re-lists and refuses if it no longer matches.
+  approvedNestedWorktrees: z
+    .array(z.object({ path: z.string().min(1), head: z.string(), branch: z.string() }))
+    .min(1)
+    .max(1_000)
+    .optional(),
+  // The caller showed that this also destroys the recipe environment Mio created for the workspace.
+  // Absent: today's removal, which leaves that environment running. Older hosts strip it.
+  destroyHost: z.literal(true).optional()
+}))
 
 // An older host can strip unknown fields, but it cannot remove a non-string selector.
 export const WorktreeRemoveRequest = lazyZodSchema(() =>
@@ -144,60 +144,48 @@ export const WorktreeRemoveRequest = lazyZodSchema(() =>
 )
 
 /** Archive: delete the checkout, keep the branch and the workspace. Not exposed to users yet. */
-export const WorktreeArchive = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    hostId: OptionalExecutionHostId
-  })
-)
+export const WorktreeArchive = extendWorktreeSelector(() => ({
+  hostId: OptionalExecutionHostId
+}))
 
 /** Restore an archived workspace; `worktree` is its `id:` selector, since Git no longer lists it. */
-export const WorktreeRestore = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    hostId: OptionalExecutionHostId,
-    setupDecision: z.enum(['run', 'skip', 'inherit']).optional()
-  })
-)
+export const WorktreeRestore = extendWorktreeSelector(() => ({
+  hostId: OptionalExecutionHostId,
+  setupDecision: z.enum(['run', 'skip', 'inherit']).optional()
+}))
 
-export const WorktreePreviewNestedRemoval = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    hostId: OptionalExecutionHostId
-  })
-)
+export const WorktreePreviewNestedRemoval = extendWorktreeSelector(() => ({
+  hostId: OptionalExecutionHostId
+}))
 
-export const WorktreeForceDeleteBranch = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    hostId: OptionalExecutionHostId,
-    branchName: requiredString('Missing branch name'),
-    expectedHead: requiredString('Missing expected branch head')
-  })
-)
+export const WorktreeForceDeleteBranch = extendWorktreeSelector(() => ({
+  hostId: OptionalExecutionHostId,
+  branchName: requiredString('Missing branch name'),
+  expectedHead: requiredString('Missing expected branch head')
+}))
 
-export const WorktreeResolvePrBase = lazyZodSchema(() =>
-  z.object({
-    repo: requiredString('Missing repo selector'),
-    prNumber: z
-      .unknown()
-      .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0))
-      .pipe(z.number().int().positive('Missing PR number')),
-    headRefName: OptionalString,
-    baseRefName: OptionalString,
-    isCrossRepository: OptionalBoolean,
-    /** The user creating or launching from the PR; older hosts drop it. */
-    wakeWslDistro: OptionalBoolean
-  })
-)
+export const WorktreeResolvePrBase = lazyZodObject(() => ({
+  repo: requiredString('Missing repo selector'),
+  prNumber: z
+    .unknown()
+    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0))
+    .pipe(z.number().int().positive('Missing PR number')),
+  headRefName: OptionalString,
+  baseRefName: OptionalString,
+  isCrossRepository: OptionalBoolean,
+  /** The user creating or launching from the PR; older hosts drop it. */
+  wakeWslDistro: OptionalBoolean
+}))
 
-export const WorktreeResolveMrBase = lazyZodSchema(() =>
-  z.object({
-    repo: requiredString('Missing repo selector'),
-    mrIid: z
-      .unknown()
-      .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0))
-      .pipe(z.number().int().positive('Missing MR number')),
-    sourceBranch: OptionalString,
-    targetBranch: OptionalString,
-    isCrossRepository: OptionalBoolean,
-    /** The user creating from the MR; older hosts drop it. */
-    wakeWslDistro: OptionalBoolean
-  })
-)
+export const WorktreeResolveMrBase = lazyZodObject(() => ({
+  repo: requiredString('Missing repo selector'),
+  mrIid: z
+    .unknown()
+    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0))
+    .pipe(z.number().int().positive('Missing MR number')),
+  sourceBranch: OptionalString,
+  targetBranch: OptionalString,
+  isCrossRepository: OptionalBoolean,
+  /** The user creating from the MR; older hosts drop it. */
+  wakeWslDistro: OptionalBoolean
+}))

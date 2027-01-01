@@ -71,10 +71,6 @@ export function beginBotPictureOp(key: string): { end: () => void } {
   }
 }
 
-export function botPictureOpsOpen(key: string): boolean {
-  return (entries.get(key)?.open ?? 0) > 0
-}
-
 /** A save of the bot's picture, color or outfit was acknowledged at this revision (absent on an older host: 0). */
 export function noteBotPictureAck(key: string, revision: number | undefined): void {
   emit({ kind: 'ack', key, revision: revision ?? 0 })

@@ -1,4 +1,5 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
 export const LINEAR_MCP_COMMAND_SPECS: CommandSpec[] = [
@@ -40,46 +41,25 @@ export const LINEAR_MCP_COMMAND_SPECS: CommandSpec[] = [
       'Use the literal null to clear assignee, estimate, due date, project, or parent.'
     ]
   },
-  {
-    path: ['linear', 'list-issues'],
-    summary: 'List Linear issues with MCP-compatible filters',
-    usage:
-      'mio linear list-issues [--team <team>] [--cycle <cycle>] [--label <label>] [--limit <n>] [--query <text>] [--state <state>] [--cursor <cursor>] [--order-by createdAt|updatedAt] [--project <project>] [--release <release>] [--assignee <user|me|null>] [--delegate <user|me|null>] [--parent-id <issue|null>] [--priority <0-4>] [--created-at <datetime|duration>] [--updated-at <datetime|duration>] [--include-archived] [--workspace <id>|all] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'team',
-      'cycle',
-      'label',
-      'limit',
-      'query',
-      'state',
-      'cursor',
-      'order-by',
-      'project',
-      'release',
-      'assignee',
-      'delegate',
-      'parent-id',
-      'priority',
-      'created-at',
-      'updated-at',
-      'include-archived',
-      'workspace'
-    ],
-    examples: [
-      'mio linear list-issues --team ENG --state started --assignee me --json',
-      'mio linear list-issues --query auth --updated-at -P7D --json',
-      'mio linear list-issues --assignee me --priority 1 --limit 100 --json',
-      'mio linear list-issues --cursor <cursor> --json'
-    ],
-    notes: [
-      'Omitting --limit returns every match (result.meta.limit is null); --limit <n> caps the read.',
-      '--state takes a state name or type, or open for any state not done or canceled.',
-      'JSON sets result.truncated when a cap held results back; text prints truncated: showing N.',
-      'Reuse --cursor from the previous page. Issued cursors bind the workspace; raw Linear cursors still need --workspace.',
-      '--priority is 0=none, 1=urgent, 2=high, 3=medium, 4=low. JSON includes priorityLabel on each issue.'
-    ]
-  },
+  commandSpec(
+    'linear list-issues [--team <team>] [--cycle <cycle>] [--label <label>] [--limit <n>] [--query <text>] [--state <state>] [--cursor <cursor>] [--order-by createdAt|updatedAt] [--project <project>] [--release <release>] [--assignee <user|me|null>] [--delegate <user|me|null>] [--parent-id <issue|null>] [--priority <0-4>] [--created-at <datetime|duration>] [--updated-at <datetime|duration>] [--include-archived] [--workspace <id>|all]',
+    {
+      summary: 'List Linear issues with MCP-compatible filters',
+      examples: [
+        'mio linear list-issues --team ENG --state started --assignee me --json',
+        'mio linear list-issues --query auth --updated-at -P7D --json',
+        'mio linear list-issues --assignee me --priority 1 --limit 100 --json',
+        'mio linear list-issues --cursor <cursor> --json'
+      ],
+      notes: [
+        'Omitting --limit returns every match (result.meta.limit is null); --limit <n> caps the read.',
+        '--state takes a state name or type, or open for any state not done or canceled.',
+        'JSON sets result.truncated when a cap held results back; text prints truncated: showing N.',
+        'Reuse --cursor from the previous page. Issued cursors bind the workspace; raw Linear cursors still need --workspace.',
+        '--priority is 0=none, 1=urgent, 2=high, 3=medium, 4=low. JSON includes priorityLabel on each issue.'
+      ]
+    }
+  ),
   {
     path: ['linear', 'relation', 'add'],
     summary: 'Add a Linear issue relation',

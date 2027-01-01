@@ -12,7 +12,7 @@ import {
   salvagedOptional,
   salvagingArray
 } from '../../validation/zod-salvage'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 /** Resolve senders through the storing host's orchestration mailbox address (dispatch:<id> for federation), never a pane key. */
 export type AgentMessageSender = Readonly<{
@@ -110,70 +110,60 @@ const mioSessionIdSchema = lazyZodSchema(() =>
 const contentRangeSchema = lazyZodSchema(() =>
   z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()])
 )
-const mailContentSchema = lazyZodSchema(() =>
-  z.object({
-    subject: contentRangeSchema,
-    body: contentRangeSchema.optional(),
-    payload: contentRangeSchema.optional()
-  })
-)
+const mailContentSchema = lazyZodObject(() => ({
+  subject: contentRangeSchema,
+  body: contentRangeSchema.optional(),
+  payload: contentRangeSchema.optional()
+}))
 
-const mailNoticeSchema = lazyZodSchema(() =>
-  z.object({
-    message: z.literal('mail-notice'),
-    mailbox: z.string(),
-    dispatchId: z.string().nullable(),
-    messages: z.array(
-      z.object({
-        messageId: z.string(),
-        runId: z.string(),
-        from: z.string(),
-        content: salvagedOptional('content', mailContentSchema),
-        ownerSourced: salvagedOptional('ownerSourced', z.literal(true))
-      })
-    )
-  })
-)
+const mailNoticeSchema = lazyZodObject(() => ({
+  message: z.literal('mail-notice'),
+  mailbox: z.string(),
+  dispatchId: z.string().nullable(),
+  messages: z.array(
+    z.object({
+      messageId: z.string(),
+      runId: z.string(),
+      from: z.string(),
+      content: salvagedOptional('content', mailContentSchema),
+      ownerSourced: salvagedOptional('ownerSourced', z.literal(true))
+    })
+  )
+}))
 
-const taskSchema = lazyZodSchema(() =>
-  z.object({
-    message: z.literal('task'),
-    runId: z.string(),
-    taskId: z.string(),
-    dispatchId: z.string()
-  })
-)
+const taskSchema = lazyZodObject(() => ({
+  message: z.literal('task'),
+  runId: z.string(),
+  taskId: z.string(),
+  dispatchId: z.string()
+}))
 
-const senderSchema = lazyZodSchema(() =>
-  z.object({
-    party: z.object({
-      address: z.string().min(1),
-      terminalHandle: z.string().nullable(),
-      mioSessionId: mioSessionIdSchema.nullable()
-    }),
-    // Any bounded string: a kind a newer build knows still draws as its first letter.
-    agent: salvagedOptional('agent', z.string().min(1).max(AGENT_TYPE_MAX_LENGTH)),
-    relation: salvagedOptional('relation', z.enum(['worker', 'coordinator', 'none'])),
-    toConversation: salvagedOptional('toConversation', z.literal(true)),
-    answerDeliveryId: salvagedOptional('answerDeliveryId', z.string().min(1)),
-    bot: salvagedOptional('bot', z.literal(true)),
-    host: salvagedOptional('host', z.string().transform(agentMessageSenderName).pipe(z.string())),
-    botAvatar: salvagedOptional('botAvatar', z.string().min(1).max(200)),
-    name: z.unknown().transform(agentMessageSenderName)
-  })
-)
+const senderSchema = lazyZodObject(() => ({
+  party: z.object({
+    address: z.string().min(1),
+    terminalHandle: z.string().nullable(),
+    mioSessionId: mioSessionIdSchema.nullable()
+  }),
+  // Any bounded string: a kind a newer build knows still draws as its first letter.
+  agent: salvagedOptional('agent', z.string().min(1).max(AGENT_TYPE_MAX_LENGTH)),
+  relation: salvagedOptional('relation', z.enum(['worker', 'coordinator', 'none'])),
+  toConversation: salvagedOptional('toConversation', z.literal(true)),
+  answerDeliveryId: salvagedOptional('answerDeliveryId', z.string().min(1)),
+  bot: salvagedOptional('bot', z.literal(true)),
+  host: salvagedOptional('host', z.string().transform(agentMessageSenderName).pipe(z.string())),
+  botAvatar: salvagedOptional('botAvatar', z.string().min(1).max(200)),
+  name: z.unknown().transform(agentMessageSenderName)
+}))
 
 // Parse separately so malformed senders or newer orchestration kinds never turn an agent message into a human message.
-const sourceSchema = lazyZodSchema(() =>
-  z.object({
-    kind: openEnum(['agent'], 'agent'),
-    senders: salvagedField('senders', salvagingArray(senderSchema), () => []),
-    orchestration: salvagedOptional(
-      'orchestration',
-      z.discriminatedUnion('message', [mailNoticeSchema, taskSchema])
-    ).transform((orchestration) => orchestration ?? null)
-  })
-)
+const sourceSchema = lazyZodObject(() => ({
+  kind: openEnum(['agent'], 'agent'),
+  senders: salvagedField('senders', salvagingArray(senderSchema), () => []),
+  orchestration: salvagedOptional(
+    'orchestration',
+    z.discriminatedUnion('message', [mailNoticeSchema, taskSchema])
+  ).transform((orchestration) => orchestration ?? null)
+}))
 
 /** The one reader of a stored or published `from`: undefined (the person's) when it is absent
  *  or not an agent's at all. */

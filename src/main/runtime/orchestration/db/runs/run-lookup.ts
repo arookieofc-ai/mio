@@ -263,7 +263,7 @@ export function requireRun(this: Pick<OrchestrationDb, 'db' | 'getRunRaw'>, runI
   }
 }
 
-const runLookupMethods = {
+export const runLookupMethods = {
   getRun,
   getLegacyAdoptedRunMailboxOwner,
   getRunMailboxOwnerIdsForHandle,
@@ -281,7 +281,3 @@ const runLookupMethods = {
 }
 
 export type RunLookupMethods = typeof runLookupMethods
-
-export function attachRunLookup(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, runLookupMethods)
-}

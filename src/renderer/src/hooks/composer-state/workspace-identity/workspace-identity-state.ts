@@ -1,21 +1,5 @@
-import type { ComposerModel } from '../composer-model'
+import type { ComposerTargetContext } from '../composer-target-state-contract'
 import type { ComposerAgentRows } from '../card-projection/composer-agent-rows-target'
-
-type WorkspaceIdentityStateInput = Pick<
-  ComposerModel,
-  | 'initialBaseBranch'
-  | 'initialParentWorktreeId'
-  | 'initialLinearBranchName'
-  | 'initialLinkedWorkItem'
-  | 'linkedWorkItem'
-  | 'linkedWorkItemSeedIdentity'
-  | 'name'
-  | 'newWorkspaceDraft'
-  | 'persistDraft'
-  | 'selectedRepoConnectionId'
-  | 'selectedRepoRuntimeEnvironmentId'
-  | 'settings'
-> & { agentLaunchWorkspace: ComposerAgentRows['target']['workspace'] | undefined }
 
 import { useState, useMemo, useCallback, type SetStateAction } from 'react'
 import type { CreateWorktreeArgs } from '../../../../../shared/worktree/create-types'
@@ -46,22 +30,22 @@ export function resolveDraftBaseBranchNamesWorkspace(args: {
   return args.persistDraft ? (args.draftValue ?? true) : true
 }
 
-export function useWorkspaceIdentityState(input: WorkspaceIdentityStateInput) {
+export function useWorkspaceIdentityState(
+  targetState: ComposerTargetContext,
+  agentLaunchWorkspace: ComposerAgentRows['target']['workspace'] | undefined
+) {
   const {
-    agentLaunchWorkspace,
     initialBaseBranch,
     initialParentWorktreeId,
-    initialLinearBranchName,
     initialLinkedWorkItem,
-    linkedWorkItem,
-    linkedWorkItemSeedIdentity,
-    name,
     newWorkspaceDraft,
     persistDraft,
-    selectedRepoConnectionId,
-    selectedRepoRuntimeEnvironmentId,
     settings
-  } = input
+  } = targetState.composerTargetStore
+  const { initialLinearBranchName, linkedWorkItem, linkedWorkItemSeedIdentity, name } =
+    targetState.sourceContextState
+  const { selectedRepoConnectionId, selectedRepoRuntimeEnvironmentId } =
+    targetState.runtimeTargetSelection
 
   const [linkedIssue, setLinkedIssue] = useState<string>(() => {
     if (linkedWorkItemSeedIdentity?.type === 'issue') {

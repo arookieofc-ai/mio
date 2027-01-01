@@ -1,13 +1,17 @@
 import type { CommandSpec } from '../discovery/command-spec'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
-import { withBrowserPageTarget } from './browser-page-target'
+import { command, optional, required, commandSpec } from './command-options'
+import { browserCommand, elementRef, withBrowserPageTarget } from './browser-page-target'
+
+const mouseButton = optional('button', '<left|right|middle|back|forward>')
 
 export const BROWSER_ADVANCED_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget([
   {
-    path: ['extension', 'list'],
-    summary: 'List installed browser extensions and their enabled state',
-    usage: 'mio extension list [--profile <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'profile'],
+    ...command(
+      'extension list',
+      'List installed browser extensions and their enabled state',
+      optional('profile', '<id>')
+    ),
     notes: ['Desktop only. Defaults to the default browser profile on this Mio host.']
   },
   {
@@ -22,268 +26,135 @@ export const BROWSER_ADVANCED_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarg
       'Like the Settings reload button, this restarts the extension in every profile where it is enabled.'
     ]
   },
+  browserCommand(
+    'cookie get',
+    'Get cookies for the active tab (optionally filter by URL)',
+    optional('url', '<url>')
+  ),
   {
-    path: ['cookie', 'get'],
-    summary: 'Get cookies for the active tab (optionally filter by URL)',
-    usage: 'mio cookie get [--url <url>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'url', 'worktree']
-  },
-  {
-    path: ['cookie', 'set'],
-    summary: 'Set a cookie',
-    usage:
-      'mio cookie set --name <n> --value <v> [--domain <d>] [--path <p>] [--secure] [--httpOnly] [--sameSite <s>] [--expires <epoch>] [--worktree <selector>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'name',
-      'value',
-      'domain',
-      'path',
-      'secure',
-      'httpOnly',
-      'sameSite',
-      'expires',
-      'worktree'
-    ],
+    ...browserCommand(
+      'cookie set',
+      'Set a cookie',
+      required('name', '<n>'),
+      required('value', '<v>'),
+      optional('domain', '<d>'),
+      optional('path', '<p>'),
+      optional('secure'),
+      optional('httpOnly'),
+      optional('sameSite', '<s>'),
+      optional('expires', '<epoch>')
+    ),
     booleanFlags: ['secure', 'httpOnly']
   },
-  {
-    path: ['cookie', 'delete'],
+  commandSpec('cookie delete --name <n> [--domain <d>] [--url <u>] [--worktree <selector>]', {
     destructive: true,
-    summary: 'Delete a cookie by name',
-    usage:
-      'mio cookie delete --name <n> [--domain <d>] [--url <u>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'name', 'domain', 'url', 'worktree']
-  },
-  {
-    path: ['viewport'],
-    summary: 'Set browser viewport size',
-    usage:
-      'mio viewport --width <w> --height <h> [--scale <n>] [--mobile] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'width', 'height', 'scale', 'mobile', 'worktree']
-  },
-  {
-    path: ['geolocation'],
-    summary: 'Override browser geolocation',
-    usage:
-      'mio geolocation --latitude <lat> --longitude <lon> [--accuracy <n>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'latitude', 'longitude', 'accuracy', 'worktree']
-  },
-  {
-    path: ['intercept', 'enable'],
-    summary: 'Enable request interception (pause matching requests)',
-    usage: 'mio intercept enable [--patterns <glob,...>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'patterns', 'worktree']
-  },
-  {
-    path: ['intercept', 'disable'],
-    summary: 'Disable request interception',
-    usage: 'mio intercept disable [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['intercept', 'list'],
-    summary: 'List paused (intercepted) requests',
-    usage: 'mio intercept list [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['capture', 'start'],
-    summary: 'Start capturing console and network events',
-    usage: 'mio capture start [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['capture', 'stop'],
-    summary: 'Stop capturing console and network events',
-    usage: 'mio capture stop [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['console'],
-    summary: 'Show captured console log entries',
-    usage: 'mio console [--limit <n>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'limit', 'worktree']
-  },
-  {
-    path: ['network'],
-    summary: 'Show captured network requests',
-    usage: 'mio network [--limit <n>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'limit', 'worktree']
-  },
-  {
-    path: ['dblclick'],
-    summary: 'Double-click element by ref',
-    usage: 'mio dblclick --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'worktree']
-  },
-  {
-    path: ['forward'],
-    summary: 'Navigate forward in browser history',
-    usage: 'mio forward [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['scrollintoview'],
-    summary: 'Scroll element into view',
-    usage: 'mio scrollintoview --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'worktree']
-  },
-  {
-    path: ['get'],
-    summary: 'Get element property (text, html, value, url, title, count, box)',
-    usage: 'mio get --what <property> [--element <ref>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'what', 'element', 'worktree']
-  },
-  {
-    path: ['is'],
-    summary: 'Check element state (visible, enabled, checked)',
-    usage: 'mio is --what <state> --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'what', 'element', 'worktree']
-  },
-  {
-    path: ['inserttext'],
-    summary: 'Insert text without key events',
-    usage: 'mio inserttext --text <text> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'text', 'worktree']
-  },
-  {
-    path: ['mouse', 'move'],
-    summary: 'Move mouse to x,y coordinates',
-    usage: 'mio mouse move --x <n> --y <n> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'x', 'y', 'worktree']
-  },
-  {
-    path: ['mouse', 'down'],
-    summary: 'Press mouse button',
-    usage:
-      'mio mouse down [--button <left|right|middle|back|forward>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'button', 'worktree']
-  },
-  {
-    path: ['mouse', 'up'],
-    summary: 'Release mouse button',
-    usage:
-      'mio mouse up [--button <left|right|middle|back|forward>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'button', 'worktree']
-  },
-  {
-    path: ['mouse', 'wheel'],
-    summary: 'Scroll wheel',
-    usage: 'mio mouse wheel --dy <n> [--dx <n>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'dy', 'dx', 'worktree']
-  },
-  {
-    path: ['find'],
-    summary: 'Find element by semantic locator and perform action',
-    usage:
-      'mio find --locator <type> --value <text> --action <action> [--text <text>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'locator', 'value', 'action', 'text', 'worktree']
-  },
-  {
-    path: ['set', 'device'],
-    summary: 'Emulate a device',
-    usage: 'mio set device --name <device> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'name', 'worktree']
-  },
-  {
-    path: ['set', 'offline'],
-    summary: 'Toggle offline mode',
-    usage: 'mio set offline [--state <on|off>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'state', 'worktree']
-  },
-  {
-    path: ['set', 'headers'],
-    summary: 'Set extra HTTP headers',
-    usage: 'mio set headers --headers <json> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'headers', 'worktree']
-  },
-  {
-    path: ['set', 'credentials'],
-    summary: 'Set HTTP auth credentials',
-    usage: 'mio set credentials --user <user> --pass <pass> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'user', 'pass', 'worktree']
-  },
-  {
-    path: ['set', 'media'],
-    summary:
-      'Set color scheme and reduced motion preferences (omitted ones reset to no preference)',
-    usage:
-      'mio set media [--color-scheme <dark|light>] [--reduced-motion <reduce|no-preference>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'color-scheme', 'reduced-motion', 'worktree']
-  },
-  {
-    path: ['clipboard', 'read'],
-    summary: 'Read clipboard contents',
-    usage: 'mio clipboard read [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['clipboard', 'write'],
-    summary: 'Write text to clipboard',
-    usage: 'mio clipboard write --text <text> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'text', 'worktree']
-  },
-  {
-    path: ['dialog', 'accept'],
-    summary: 'Accept a browser dialog',
-    usage: 'mio dialog accept [--text <text>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'text', 'worktree']
-  },
-  {
-    path: ['dialog', 'dismiss'],
-    summary: 'Dismiss a browser dialog',
-    usage: 'mio dialog dismiss [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['storage', 'local', 'get'],
-    summary: 'Get a localStorage value by key',
-    usage: 'mio storage local get --key <key> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'key', 'worktree']
-  },
-  {
-    path: ['storage', 'local', 'set'],
-    summary: 'Set a localStorage value',
-    usage: 'mio storage local set --key <key> --value <value> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'key', 'value', 'worktree']
-  },
-  {
-    path: ['storage', 'local', 'clear'],
+    summary: 'Delete a cookie by name'
+  }),
+  browserCommand(
+    'viewport',
+    'Set browser viewport size',
+    required('width', '<w>'),
+    required('height', '<h>'),
+    optional('scale', '<n>'),
+    optional('mobile')
+  ),
+  browserCommand(
+    'geolocation',
+    'Override browser geolocation',
+    required('latitude', '<lat>'),
+    required('longitude', '<lon>'),
+    optional('accuracy', '<n>')
+  ),
+  browserCommand(
+    'intercept enable',
+    'Enable request interception (pause matching requests)',
+    optional('patterns', '<glob,...>')
+  ),
+  browserCommand('intercept disable', 'Disable request interception'),
+  browserCommand('intercept list', 'List paused (intercepted) requests'),
+  browserCommand('capture start', 'Start capturing console and network events'),
+  browserCommand('capture stop', 'Stop capturing console and network events'),
+  browserCommand('console', 'Show captured console log entries', optional('limit', '<n>')),
+  browserCommand('network', 'Show captured network requests', optional('limit', '<n>')),
+  browserCommand('dblclick', 'Double-click element by ref', elementRef),
+  browserCommand('forward', 'Navigate forward in browser history'),
+  browserCommand('scrollintoview', 'Scroll element into view', elementRef),
+  browserCommand(
+    'get',
+    'Get element property (text, html, value, url, title, count, box)',
+    required('what', '<property>'),
+    optional('element', '<ref>')
+  ),
+  browserCommand(
+    'is',
+    'Check element state (visible, enabled, checked)',
+    required('what', '<state>'),
+    elementRef
+  ),
+  browserCommand('inserttext', 'Insert text without key events', required('text')),
+  browserCommand(
+    'mouse move',
+    'Move mouse to x,y coordinates',
+    required('x', '<n>'),
+    required('y', '<n>')
+  ),
+  browserCommand('mouse down', 'Press mouse button', mouseButton),
+  browserCommand('mouse up', 'Release mouse button', mouseButton),
+  browserCommand('mouse wheel', 'Scroll wheel', required('dy', '<n>'), optional('dx', '<n>')),
+  browserCommand(
+    'find',
+    'Find element by semantic locator and perform action',
+    required('locator', '<type>'),
+    required('value', '<text>'),
+    required('action'),
+    optional('text', '<text>')
+  ),
+  browserCommand('set device', 'Emulate a device', required('name', '<device>')),
+  browserCommand('set offline', 'Toggle offline mode', optional('state', '<on|off>')),
+  browserCommand('set headers', 'Set extra HTTP headers', required('headers', '<json>')),
+  browserCommand(
+    'set credentials',
+    'Set HTTP auth credentials',
+    required('user'),
+    required('pass')
+  ),
+  browserCommand(
+    'set media',
+    'Set color scheme and reduced motion preferences (omitted ones reset to no preference)',
+    optional('color-scheme', '<dark|light>'),
+    optional('reduced-motion', '<reduce|no-preference>')
+  ),
+  browserCommand('clipboard read', 'Read clipboard contents'),
+  browserCommand('clipboard write', 'Write text to clipboard', required('text')),
+  browserCommand('dialog accept', 'Accept a browser dialog', optional('text', '<text>')),
+  browserCommand('dialog dismiss', 'Dismiss a browser dialog'),
+  browserCommand('storage local get', 'Get a localStorage value by key', required('key')),
+  browserCommand(
+    'storage local set',
+    'Set a localStorage value',
+    required('key'),
+    required('value')
+  ),
+  commandSpec('storage local clear [--worktree <selector>]', {
     destructive: true,
-    summary: 'Clear all localStorage',
-    usage: 'mio storage local clear [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['storage', 'session', 'get'],
-    summary: 'Get a sessionStorage value by key',
-    usage: 'mio storage session get --key <key> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'key', 'worktree']
-  },
-  {
-    path: ['storage', 'session', 'set'],
-    summary: 'Set a sessionStorage value',
-    usage: 'mio storage session set --key <key> --value <value> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'key', 'value', 'worktree']
-  },
-  {
-    path: ['storage', 'session', 'clear'],
+    summary: 'Clear all localStorage'
+  }),
+  browserCommand('storage session get', 'Get a sessionStorage value by key', required('key')),
+  browserCommand(
+    'storage session set',
+    'Set a sessionStorage value',
+    required('key'),
+    required('value')
+  ),
+  commandSpec('storage session clear [--worktree <selector>]', {
     destructive: true,
-    summary: 'Clear all sessionStorage',
-    usage: 'mio storage session clear [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['download'],
-    summary: 'Download a file by clicking a selector',
-    usage: 'mio download --selector <ref> --path <path> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'selector', 'path', 'worktree']
-  },
-  {
-    path: ['highlight'],
-    summary: 'Highlight an element by selector',
-    usage: 'mio highlight --selector <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'selector', 'worktree']
-  }
+    summary: 'Clear all sessionStorage'
+  }),
+  browserCommand(
+    'download',
+    'Download a file by clicking a selector',
+    required('selector', '<ref>'),
+    required('path')
+  ),
+  browserCommand('highlight', 'Highlight an element by selector', required('selector', '<ref>'))
 ])

@@ -1,3 +1,4 @@
+import { readJournalSequenceRow } from './journal-writer-head'
 import { orchestrationMailNotice } from '../../../shared/agent-session/journal/agent-session-message-source'
 import type Database from '../../sqlite/sync-database'
 import { pendingPromptsAllUnanswerableHere } from '../../../shared/agent-session/requests/prompts/agent-session-approval-subject'
@@ -21,16 +22,14 @@ import {
   queuedMessagePublishedBytesRefusal,
   publishedQueuedBodyBytes
 } from './queued-messages/queued-message-published-bytes'
-import type { JournalWriterCommand } from './journal-writer-command'
+import type { JournalCommandFor } from './journal-writer-command'
 import type { JournalSendAdmissionResult } from './journal-send-admission'
 
 /** Replay, queue eligibility, byte budget and acceptance share this writer position. */
 export function applyJournalSqlSendAdmission(
   db: Database.Database,
   stateDirectory: string,
-  command: JournalWriterCommand & {
-    operation: Extract<JournalWriterCommand['operation'], { kind: 'send-admission' }>
-  },
+  command: JournalCommandFor<'send-admission'>,
   savedAt: number
 ) {
   const { operation, facts, target } = command
@@ -38,9 +37,7 @@ export function applyJournalSqlSendAdmission(
     throw new Error('send admission requires captured live authority')
   }
   const scope = new JournalSqlScope(db, target.sessionId, target.epoch)
-  const head = db
-    .prepare('SELECT last_sequence FROM journal_chat_state WHERE session_id=? AND epoch=?')
-    .get(...scope.prefix)!
+  const head = readJournalSequenceRow(db, scope)!
   const empty = (value: JournalSendAdmissionResult) =>
     finishJournalSqlCommand(
       db,

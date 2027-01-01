@@ -3,7 +3,7 @@ import { salvagedOptional } from '../../../src/shared/validation/zod-salvage'
 import { HOST_LIST_TARGET, NO_HOST_LIST_INPUT } from '../host-screen/catalog/host-list-queries'
 import { defineHostQuery } from '../query/host-query'
 import { hostQueryKey } from '../query/host-query-key'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 import type { HomeStatsRow } from './home-stats-total'
 
@@ -17,15 +17,11 @@ const homeStatsSummarySchema = z
   .nullish()
   .catch(undefined)
 
-const homeStatsSummaryRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'stats.home-summary-or-skip',
-    method: 'stats.summary',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('home-stats-summary', homeStatsSummarySchema)
-  })
-)
+const homeStatsSummaryRead = deferredRpc.successOrSkip({
+  name: 'stats.home-summary-or-skip',
+  method: 'stats.summary',
+  read: rpcResultVariant('home-stats-summary', homeStatsSummarySchema)
+})
 
 type HomeStats = Exclude<HomeStatsRow, undefined>
 

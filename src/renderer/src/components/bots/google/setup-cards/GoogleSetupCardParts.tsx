@@ -66,14 +66,7 @@ export function GoogleSetupReceipt({
 }
 
 /** One option on a choice card. Once answered, the chosen row stays and the others dim. */
-export function GoogleSetupChoiceRow({
-  title,
-  note,
-  leading,
-  chosen,
-  locked,
-  onChoose
-}: {
+export function GoogleSetupChoiceRow(props: {
   title: string
   note?: string
   leading?: React.ReactNode
@@ -84,17 +77,17 @@ export function GoogleSetupChoiceRow({
   return (
     <button
       type="button"
-      disabled={locked}
-      data-chosen={chosen}
-      onClick={onChoose}
+      disabled={props.locked}
+      data-chosen={props.chosen}
+      onClick={props.onChoose}
       className="flex w-full items-center gap-3 rounded-md border border-border p-3 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent data-[chosen=true]:border-input data-[chosen=true]:disabled:opacity-100"
     >
-      {leading}
+      {props.leading}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-medium text-foreground">{title}</span>
-        {note ? <span className="text-xs text-muted-foreground">{note}</span> : null}
+        <span className="text-sm font-medium text-foreground">{props.title}</span>
+        {props.note ? <span className="text-xs text-muted-foreground">{props.note}</span> : null}
       </span>
-      {chosen ? (
+      {props.chosen ? (
         <Check className="size-4 shrink-0 text-foreground" aria-hidden />
       ) : (
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />

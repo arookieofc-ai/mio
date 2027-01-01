@@ -1,4 +1,8 @@
 import { open } from 'node:fs/promises'
+import {
+  COMPRESSED_ROLLOUT_SUFFIX,
+  rolloutTwinPath
+} from '../rollouts/codex-rollout-compressed-twin'
 import { asRecord } from '../../../ai-vault/parsing/session-record-fields'
 import { parseJsonObject } from '../../../ai-vault/parsing/session-json-object'
 import { extractString } from '../../../../shared/text/trimmed-string'
@@ -24,82 +28,84 @@ export type RolloutHeader =
 
 const REQUIRED_META_FIELDS = ['session_id', 'id', 'timestamp', 'cwd', 'originator', 'cli_version']
 
-type SettledMeta = {
-  base: string | null
-  attachedTo: string | null
-  historyMode: RolloutHistoryMode
-  cwd?: string | null
-}
+class RolloutHeaderScan {
+  private completeLines = false
+  private trailingComplete = true
+  private fallbackMode: RolloutHistoryMode = null
+  private fallbackCwd: string | null = null
 
-function parseHistoryMode(value: unknown): RolloutHistoryMode {
-  return value === 'legacy' || value === 'paginated' ? value : null
-}
+  readLine(line: string, terminated: boolean): RolloutHeader | undefined {
+    const trimmed = line.trim()
+    this.completeLines ||= terminated
+    this.trailingComplete = terminated || !trimmed
+    const record = parseJsonObject(trimmed)
+    const payload = asRecord(record?.payload)
+    if (!payload) {
+      return undefined
+    }
+    if (record?.type === 'response_item' && typeof payload.type === 'string') {
+      return {
+        kind: 'settled',
+        base: null,
+        attachedTo: null,
+        historyMode: null,
+        cwd: this.fallbackCwd
+      }
+    }
+    if (record?.type !== 'session_meta') {
+      return undefined
+    }
 
-function settleLine(line: string): SettledMeta | undefined {
-  const record = parseJsonObject(line)
-  const payload = asRecord(record?.payload)
-  if (!payload) {
-    return undefined
-  }
-  if (record?.type === 'session_meta') {
     const base = extractString(asRecord(payload.history_base)?.thread_id)?.toLowerCase() ?? null
     const attachedTo =
       payload.attached_thread === true
         ? (extractString(payload.forked_from_id)?.toLowerCase() ?? null)
         : null
-    const historyMode = parseHistoryMode(payload.history_mode)
+    const mode = payload.history_mode
+    const historyMode = mode === 'legacy' || mode === 'paginated' ? mode : null
     const cwd = typeof payload.cwd === 'string' ? payload.cwd : null
-    if (base || attachedTo) {
-      return { base, attachedTo, historyMode, cwd }
+    if (
+      base ||
+      attachedTo ||
+      REQUIRED_META_FIELDS.every((field) => typeof payload[field] === 'string')
+    ) {
+      return { kind: 'settled', base, attachedTo, historyMode, cwd: cwd ?? this.fallbackCwd }
     }
-    const complete = REQUIRED_META_FIELDS.every((field) => typeof payload[field] === 'string')
-    return complete ? { base: null, attachedTo: null, historyMode, cwd } : undefined
+    // Only a complete file can settle on the mode from partial metadata.
+    this.fallbackMode ??= historyMode
+    this.fallbackCwd ??= cwd
+    return undefined
   }
-  return record?.type === 'response_item' && typeof payload.type === 'string'
-    ? { base: null, attachedTo: null, historyMode: null }
-    : undefined
+
+  finish(): RolloutHeader {
+    return this.completeLines && this.trailingComplete
+      ? {
+          kind: 'settled',
+          base: null,
+          attachedTo: null,
+          historyMode: this.fallbackMode,
+          cwd: this.fallbackCwd
+        }
+      : { kind: 'unfinished' }
+  }
 }
 
 async function streamRolloutHeader(path: string): Promise<RolloutHeader> {
-  let completeLines = false
-  let trailingComplete = true
-  let fallbackMode: RolloutHistoryMode = null
-  let fallbackCwd: string | null = null
+  const scan = new RolloutHeaderScan()
   for await (const { line, terminated } of splitTranscriptStreamLines(
     readCodexRolloutBytes(path),
     SESSION_META_MAX_BYTES
   )) {
-    const trimmed = line.trim()
-    if (trimmed) {
-      const settled = settleLine(trimmed)
-      if (settled) {
-        return { kind: 'settled', ...settled, cwd: settled.cwd ?? fallbackCwd }
-      }
-      if (fallbackMode === null || fallbackCwd === null) {
-        const record = parseJsonObject(trimmed)
-        if (record?.type === 'session_meta') {
-          const payload = asRecord(record.payload)
-          fallbackMode ??= parseHistoryMode(payload?.history_mode)
-          fallbackCwd ??= typeof payload?.cwd === 'string' ? payload.cwd : null
-        }
-      }
+    const header = scan.readLine(line, terminated)
+    if (header) {
+      return header
     }
-    completeLines ||= terminated
-    trailingComplete = terminated || !trimmed
   }
-  return completeLines && trailingComplete
-    ? {
-        kind: 'settled',
-        base: null,
-        attachedTo: null,
-        historyMode: fallbackMode,
-        cwd: fallbackCwd
-      }
-    : { kind: 'unfinished' }
+  return scan.finish()
 }
 
 async function readOnce(path: string): Promise<RolloutHeader> {
-  if (!path.endsWith('.zst')) {
+  if (!path.endsWith(COMPRESSED_ROLLOUT_SUFFIX)) {
     const handle = await open(path, 'r')
     const head = Buffer.allocUnsafe(HEAD_BYTES)
     const { bytesRead } = await handle.read(head, 0, HEAD_BYTES, 0).finally(() => handle.close())
@@ -107,49 +113,18 @@ async function readOnce(path: string): Promise<RolloutHeader> {
     const lines = text.split('\n')
     const readWholeFile = bytesRead < HEAD_BYTES
     const checkCount = readWholeFile ? lines.length : lines.length - 1
-    let completeLines = false
-    let trailingComplete = true
-    let fallbackMode: RolloutHistoryMode = null
-    let fallbackCwd: string | null = null
+    const scan = new RolloutHeaderScan()
     for (let i = 0; i < checkCount; i++) {
-      const terminated = i < lines.length - 1
-      const trimmed = lines[i].trim()
-      if (trimmed) {
-        const settled = settleLine(trimmed)
-        if (settled) {
-          return { kind: 'settled', ...settled, cwd: settled.cwd ?? fallbackCwd }
-        }
-        if (fallbackMode === null || fallbackCwd === null) {
-          const record = parseJsonObject(trimmed)
-          if (record?.type === 'session_meta') {
-            const payload = asRecord(record.payload)
-            if (readWholeFile) {
-              fallbackMode ??= parseHistoryMode(payload?.history_mode)
-            }
-            fallbackCwd ??= typeof payload?.cwd === 'string' ? payload.cwd : null
-          }
-        }
+      const header = scan.readLine(lines[i], i < lines.length - 1)
+      if (header) {
+        return header
       }
-      completeLines ||= terminated
-      trailingComplete = terminated || !trimmed
     }
     if (readWholeFile) {
-      return completeLines && trailingComplete
-        ? {
-            kind: 'settled',
-            base: null,
-            attachedTo: null,
-            historyMode: fallbackMode,
-            cwd: fallbackCwd
-          }
-        : { kind: 'unfinished' }
+      return scan.finish()
     }
   }
   return streamRolloutHeader(path)
-}
-
-function siblingRepresentationPath(path: string): string {
-  return path.endsWith('.zst') ? path.slice(0, -'.zst'.length) : `${path}.zst`
 }
 
 /**
@@ -163,7 +138,7 @@ export async function readRolloutHeader(
   signal?: AbortSignal
 ): Promise<RolloutHeader> {
   signal?.throwIfAborted()
-  const sibling = siblingRepresentationPath(path)
+  const sibling = rolloutTwinPath(path)
   for (const candidate of [path, sibling]) {
     try {
       return await readOnce(candidate)

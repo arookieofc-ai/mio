@@ -30,14 +30,6 @@ export class UnprovenAgentExits {
     this.panes.delete(paneKey)
   }
 
-  forgetWhere(matches: (paneKey: string) => boolean): void {
-    for (const paneKey of this.panes.keys()) {
-      if (matches(paneKey)) {
-        this.panes.delete(paneKey)
-      }
-    }
-  }
-
   /** `unseen`: arm a pane no earlier retirement armed, whose agent may still end unseen. */
   onCommandFinished(paneKey: string, unseen = false): void {
     if (unseen && !this.panes.has(paneKey)) {

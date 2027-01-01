@@ -1,5 +1,5 @@
 import { CalendarClock } from 'lucide-react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SettingsUsageGuide } from '../section-layout/SettingsUsageGuide'
@@ -9,10 +9,7 @@ import { useTranslate } from '@/i18n/use-translate'
 export function AutomationsSettingsPane({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => Promise<void>
-}): React.JSX.Element {
+}: SettingsBinding<Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const openAutomationsPage = useAppStore((state) => state.openAutomationsPage)
 

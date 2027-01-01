@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { Input } from '../../ui/input'
 import { Label } from '../../ui/label'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
@@ -19,10 +19,8 @@ export function BranchPrefixSetting({
   settings,
   updateSettings,
   displayedGitUsername
-}: {
+}: SettingsBinding<void | Promise<void>> & {
   hostScope: SettingsHostScope
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
   /** This computer's Git username; a server resolves its own at create time. */
   displayedGitUsername: string
 }): React.JSX.Element {

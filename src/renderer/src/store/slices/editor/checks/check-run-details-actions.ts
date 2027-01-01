@@ -23,6 +23,11 @@ import {
   resolveCheckRunDetailsOwnership
 } from './check-run-details-owner'
 
+type AcceptedCheckDetails = {
+  previous: OpenCheckRunDetailsState | undefined
+  next: OpenCheckRunDetailsState
+}
+
 export function createCheckRunDetailsActions(
   set: EditorSet,
   get: EditorGet
@@ -32,13 +37,25 @@ export function createCheckRunDetailsActions(
 > {
   // Restored numeric request IDs belong to a previous renderer lifetime.
   const requests = new WeakSet<OpenCheckRunDetailsState>()
+  function recordAcceptedDetails(id: string, accepted: AcceptedCheckDetails | undefined): void {
+    if (!accepted) {
+      return
+    }
+    const { previous, next } = accepted
+    requests.add(next)
+    reconcileCheckDetailsReadingCache(id, previous, next, () => {
+      const live = get().openFiles.find((file) => file.id === id)
+      return live?.mode === 'check-details' && live.checkRunDetails === next
+    })
+  }
+
   const patchCheckRunDetailsTab = (
     id: string,
     contextKey: string,
     check: OpenCheckRunDetailsState['check'],
     state: CheckRunDetailsTabPatch
   ): void => {
-    let accepted: { previous: OpenCheckRunDetailsState; next: OpenCheckRunDetailsState } | undefined
+    let accepted: AcceptedCheckDetails | undefined
     set((s) => {
       const existing = s.openFiles.find((f) => f.id === id)
       if (existing?.mode !== 'check-details' || !existing.checkRunDetails) {
@@ -88,14 +105,7 @@ export function createCheckRunDetailsActions(
         )
       }
     })
-    if (accepted) {
-      const { previous, next } = accepted
-      requests.add(next)
-      reconcileCheckDetailsReadingCache(id, previous, next, () => {
-        const live = get().openFiles.find((file) => file.id === id)
-        return live?.mode === 'check-details' && live.checkRunDetails === next
-      })
-    }
+    recordAcceptedDetails(id, accepted)
   }
 
   return {
@@ -117,12 +127,7 @@ export function createCheckRunDetailsActions(
         githubRepository: state.githubRepository ?? null,
         gitlabProjectRef: state.gitlabProjectRef ?? null
       }
-      let accepted:
-        | {
-            previous: OpenCheckRunDetailsState | undefined
-            next: OpenCheckRunDetailsState
-          }
-        | undefined
+      let accepted: AcceptedCheckDetails | undefined
       set((s) => {
         const existing = s.openFiles.find((f) => f.id === id)
         // Why: an open whose owner cannot be resolved must not leave the tab reloading through its old owner.
@@ -133,6 +138,7 @@ export function createCheckRunDetailsActions(
                 runtimeEnvironmentId: undefined,
                 operationProvenance: undefined
               })
+        let openFiles: OpenFile[]
         if (existing) {
           const existingDetails = existing.checkRunDetails
           const incomingIsStale =
@@ -146,47 +152,36 @@ export function createCheckRunDetailsActions(
               next: checkRunDetails
             }
           }
-          return {
-            openFiles: s.openFiles.map((f) =>
-              f.id === id
-                ? {
-                    ...f,
-                    ...ownership,
-                    mode: 'check-details' as const,
-                    relativePath: label,
-                    language: 'plaintext',
-                    checkRunDetails: incomingIsStale ? existingDetails : checkRunDetails
-                  }
-                : f
-            ),
-            activeFileId: id,
-            activeTabType: 'editor',
-            activeFileIdByWorktree: {
-              ...s.activeFileIdByWorktree,
-              [worktreeId]: id
-            },
-            activeTabTypeByWorktree: {
-              ...s.activeTabTypeByWorktree,
-              [worktreeId]: 'editor'
-            }
+          openFiles = s.openFiles.map((f) =>
+            f.id === id
+              ? {
+                  ...f,
+                  ...ownership,
+                  mode: 'check-details' as const,
+                  relativePath: label,
+                  language: 'plaintext',
+                  checkRunDetails: incomingIsStale ? existingDetails : checkRunDetails
+                }
+              : f
+          )
+        } else {
+          accepted = { previous: undefined, next: checkRunDetails }
+          const newFile: OpenFile = {
+            id,
+            filePath: id,
+            relativePath: label,
+            worktreeId,
+            ...ownership,
+            language: 'plaintext',
+            isDirty: false,
+            mode: 'check-details',
+            checkRunDetails
           }
-        }
 
-        accepted = { previous: undefined, next: checkRunDetails }
-        const newFile: OpenFile = {
-          id,
-          filePath: id,
-          relativePath: label,
-          worktreeId,
-          ...ownership,
-          language: 'plaintext',
-          isDirty: false,
-          mode: 'check-details',
-          checkRunDetails
+          openFiles = [...s.openFiles, newFile]
         }
-
         return {
-          openFiles: [...s.openFiles, newFile],
+          openFiles,
           activeFileId: id,
           activeTabType: 'editor',
           activeFileIdByWorktree: {
@@ -199,14 +194,7 @@ export function createCheckRunDetailsActions(
           }
         }
       })
-      if (accepted) {
-        const { previous, next } = accepted
-        requests.add(next)
-        reconcileCheckDetailsReadingCache(id, previous, next, () => {
-          const live = get().openFiles.find((file) => file.id === id)
-          return live?.mode === 'check-details' && live.checkRunDetails === next
-        })
-      }
+      recordAcceptedDetails(id, accepted)
       void openWorkspaceEditorItem(get(), id, worktreeId, label, 'check-details')
     },
 

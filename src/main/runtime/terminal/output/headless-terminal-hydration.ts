@@ -11,8 +11,6 @@ import {
   observeCodexReconnectFailure
 } from './codex-notice-terminal-status'
 import { TrustDialogStatusObserver } from './trust-dialog-status-observer'
-import type { LaunchedAgentForeground } from '../wait/launched-agent-foreground'
-import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import {
   detectAgentStatusFromTitle,
   normalizeTerminalTitle
@@ -22,13 +20,7 @@ import { advancePartialEscapeTail } from '../../../../shared/terminal/protocol/e
 
 export abstract class MioRuntimeWithMaybeHydrateHeadlessFromRenderer extends MioRuntimeWithSerializeMainTerminalBuffer {
   protected abstract getOrCreateHeadlessTerminal(ptyId: string): RuntimeHeadlessTerminal
-  /** `ref` is the terminal whose title changed or the pane key whose start facts did. */
-  protected abstract markPaneLiveTitlesDirty(ref: string): void
   protected abstract settleLostAgentSession(ptyId: string): void
-  abstract readLaunchedAgentForeground(
-    ptyId: string,
-    agent: TuiAgent
-  ): Promise<LaunchedAgentForeground>
 
   protected readonly trustDialogStatus = new TrustDialogStatusObserver({
     getPaneAgent: (ptyId) => this.getPaneAgentForTuiIdle(ptyId),

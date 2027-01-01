@@ -4,7 +4,7 @@ import type {
   ConnectorActionArgs,
   ConnectorActionResponse
 } from '../../shared/connector-action-contract'
-import { classifyDownloadedAttachment } from '../external-conversations/connector-inbound-attachments'
+import { saveDownloadedLocalAttachment } from '../external-conversations/connector-inbound-attachments'
 import { canIncludeLocalGroupAttachments } from '../local-connectors/admission'
 import { abortedLocalAction, type LocalActionContext } from '../local-connectors/chat-actions'
 import { getAgentSessionAttachmentStore } from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
@@ -95,19 +95,12 @@ export async function handleTelegramRead(
           ))
     )
   }
-  if (bytes.byteLength === 0) {
-    return refuse('failed', 'That Telegram file is empty.')
-  }
-  const aborted = abortedLocalAction(context.signal, 'Nothing downloaded.')
-  if (aborted) {
-    return aborted
-  }
-  const { fileName: name, mimeType: type } = classifyDownloadedAttachment(item, bytes)
-  const filePath = await store.storeFile(name, bytes)
-  return {
-    ok: true,
-    result: {
-      download: { id: item.id, name, ...(type ? { type } : {}), size: bytes.byteLength, filePath }
-    }
-  }
+  return saveDownloadedLocalAttachment({
+    store,
+    id: item.id,
+    item,
+    bytes,
+    emptyLabel: 'Telegram',
+    signal: context.signal
+  })
 }

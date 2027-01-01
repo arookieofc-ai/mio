@@ -280,7 +280,7 @@ export function getThreadMessagesFor(
   )
 }
 
-const messageInboxMethods = {
+export const messageInboxMethods = {
   getUnreadMessages,
   convertLifecycleMessageToRejection,
   getUndeliveredUnreadSequence,
@@ -299,7 +299,3 @@ const messageInboxMethods = {
 }
 
 export type MessageInboxMethods = typeof messageInboxMethods
-
-export function attachMessageInbox(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, messageInboxMethods)
-}

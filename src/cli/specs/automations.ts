@@ -1,4 +1,5 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { TRIGGER_REPEATS_NOTE } from './automation-trigger-hints'
 
@@ -19,21 +20,15 @@ const AUTOMATION_STATE_SWITCHES = ['enabled', 'disabled', 'reuse-session', 'fres
 const AUTOMATION_STATE_FLAGS = [...AUTOMATION_STATE_SWITCHES, 'missed-run-grace-minutes']
 
 export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['automations', 'list'],
+  commandSpec('automations list', {
     summary: 'List scheduled Mio automations',
-    usage: 'mio automations list [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     examples: ['mio automations list', 'mio automations list --json']
-  },
-  {
-    path: ['automations', 'show'],
+  }),
+  commandSpec('automations show <id>', {
     summary: 'Show one Mio automation',
-    usage: 'mio automations show <id> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id'],
     positionalArgs: ['id'],
     examples: ['mio automations show 2f9e...', 'mio automations show --id 2f9e... --json']
-  },
+  }),
   {
     path: ['automations', 'create'],
     summary: 'Create a scheduled Mio automation',
@@ -185,41 +180,34 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
       'mio automations trigger-options --source github'
     ]
   },
-  {
-    path: ['automations', 'remove'],
+  commandSpec('automations remove <id>', {
     aliases: [['automations', 'delete']],
     destructive: true,
     summary: 'Remove a Mio automation and its run history',
-    usage: 'mio automations remove <id> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id'],
     positionalArgs: ['id'],
     examples: ['mio automations remove 2f9e...', 'mio automations remove --id 2f9e... --json']
-  },
-  {
-    path: ['automations', 'run'],
-    summary: 'Run a Mio automation now',
-    usage:
-      'mio automations run <id> [--node-override "<nodeId> [agent=<agent|default>] [model=<id|none>] [effort=<level|none>]"|"<nodeId> clear"]... [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id', 'node-override'],
-    positionalArgs: ['id'],
-    repeatableFlags: ['node-override'],
-    notes: [
-      'Use the full automation UUID from mio automations list; shortened prefixes are not accepted.',
-      'Like Run now in Mio, this manually starts a run without executing the precheck; prechecks gate scheduled runs only.',
-      'Use --node-override "<nodeId> [agent=<agent|default>] [model=<id|none>] [effort=<level|none>]" (repeatable, pipelines only) to dynamically override per-node worker execution for this run without mutating the saved pipeline definition.',
-      'A queued or dispatching run has been accepted but may not have a workspace or terminal yet. Use mio automations runs --id <automation-id> to follow its progress.'
-    ],
-    examples: [
-      'mio automations run 497bafa9-5a97-4f85-9e48-2b211b8f31fa',
-      'mio automations run --id 497bafa9-5a97-4f85-9e48-2b211b8f31fa --json',
-      'mio automations run 497bafa9-5a97-4f85-9e48-2b211b8f31fa --node-override "review agent=claude model=opus effort=high" --json'
-    ]
-  },
-  {
-    path: ['automations', 'runs'],
+  }),
+  commandSpec(
+    'automations run <id> [--node-override "<nodeId> [agent=<agent|default>] [model=<id|none>] [effort=<level|none>]"|"<nodeId> clear"]...',
+    {
+      summary: 'Run a Mio automation now',
+      positionalArgs: ['id'],
+      repeatableFlags: ['node-override'],
+      notes: [
+        'Use the full automation UUID from mio automations list; shortened prefixes are not accepted.',
+        'Like Run now in Mio, this manually starts a run without executing the precheck; prechecks gate scheduled runs only.',
+        'Use --node-override "<nodeId> [agent=<agent|default>] [model=<id|none>] [effort=<level|none>]" (repeatable, pipelines only) to dynamically override per-node worker execution for this run without mutating the saved pipeline definition.',
+        'A queued or dispatching run has been accepted but may not have a workspace or terminal yet. Use mio automations runs --id <automation-id> to follow its progress.'
+      ],
+      examples: [
+        'mio automations run 497bafa9-5a97-4f85-9e48-2b211b8f31fa',
+        'mio automations run --id 497bafa9-5a97-4f85-9e48-2b211b8f31fa --json',
+        'mio automations run 497bafa9-5a97-4f85-9e48-2b211b8f31fa --node-override "review agent=claude model=opus effort=high" --json'
+      ]
+    }
+  ),
+  commandSpec('automations runs [--id <automation-id>] [--limit <n>] [--cursor <cursor>]', {
     summary: 'List automation run history',
-    usage: 'mio automations runs [--id <automation-id>] [--limit <n>] [--cursor <cursor>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id', 'limit', 'cursor'],
     notes: [
       'Without --limit or --cursor, reads the whole history in pages, so a large history from a paired server still fits in its replies.',
       'With --limit or --cursor, prints one page (newest first, at most 100 runs) and its nextCursor; pass that as --cursor for the next page.'
@@ -229,5 +217,5 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
       'mio automations runs --id 2f9e... --json',
       'mio automations runs --limit 20 --json'
     ]
-  }
+  })
 ]

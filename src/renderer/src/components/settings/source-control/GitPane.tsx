@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import type { SourceControlGroupOrder } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import type { SourceControlAiSettingsPatch } from '../../../../../shared/source-control/ai/settings/source-control-ai-settings-types'
 import { normalizeSourceControlGroupOrder } from '../../../../../shared/source-control/listing/source-control-group-order'
@@ -50,9 +50,7 @@ export function shouldShowAutoRenameBranchSetting(
   )
 }
 
-type GitPaneProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
+type GitPaneProps = SettingsBinding<void | Promise<void>> & {
   writeSourceControlAiSettings: (patch: SourceControlAiSettingsPatch) => Promise<void>
   displayedGitUsername: string
   /** The host whose workspace creates read the branch rows. */
@@ -66,10 +64,7 @@ type GitPaneProps = {
 export function SourceControlGroupOrderSetting({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}): React.JSX.Element {
+}: SettingsBinding<void | Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const value = normalizeSourceControlGroupOrder(settings.sourceControlGroupOrder)
   const title = t('auto.components.settings.GitPane.53a0daed73', 'Source control group order')
@@ -127,6 +122,7 @@ export function GitPane({
   branchPromptDiscardSignal,
   settingsSearchQuery
 }: GitPaneProps): React.JSX.Element | null {
+  const binding = { settings, updateSettings }
   const t = useTranslate()
   const storeSearchQuery = useAppStore((s) => s.settingsSearchQuery)
   const searchQuery = settingsSearchQuery ?? storeSearchQuery
@@ -149,8 +145,7 @@ export function GitPane({
         // A fresh row per host, so one host's unsaved draft never shows on another.
         key={`branch-prefix:${runtimeTargetEnvironmentId(hostScope.target) ?? 'local'}`}
         hostScope={hostScope}
-        settings={settings}
-        updateSettings={updateSettings}
+        {...binding}
         displayedGitUsername={displayedGitUsername}
       />
     ) : null,
@@ -159,11 +154,7 @@ export function GitPane({
       description: getJiraIssueKeyCasingDescription(t),
       keywords: JIRA_ISSUE_KEY_CASING_KEYWORDS
     }) ? (
-      <JiraIssueKeyCasingSetting
-        key="jira-issue-key-casing"
-        settings={settings}
-        updateSettings={updateSettings}
-      />
+      <JiraIssueKeyCasingSetting key="jira-issue-key-casing" {...binding} />
     ) : null,
     matchesSettingsSearch(searchQuery, {
       title: keepLocalMainUpToDateTitle,
@@ -173,8 +164,7 @@ export function GitPane({
       <KeepLocalMainUpToDateSetting
         key={`refresh-base-ref:${runtimeTargetEnvironmentId(hostScope.target) ?? 'local'}`}
         hostScope={hostScope}
-        settings={settings}
-        updateSettings={updateSettings}
+        {...binding}
       />
     ) : null,
     matchesSettingsSearch(searchQuery, {
@@ -185,24 +175,15 @@ export function GitPane({
       ),
       keywords: SOURCE_CONTROL_GROUP_ORDER_KEYWORDS
     }) ? (
-      <SourceControlGroupOrderSetting
-        key="source-control-group-order"
-        settings={settings}
-        updateSettings={updateSettings}
-      />
+      <SourceControlGroupOrderSetting key="source-control-group-order" {...binding} />
     ) : null,
     compareAgainstUpstreamMatchesSearch(searchQuery, t) ? (
-      <CompareAgainstUpstreamSetting
-        key="compare-against-upstream"
-        settings={settings}
-        updateSettings={updateSettings}
-      />
+      <CompareAgainstUpstreamSetting key="compare-against-upstream" {...binding} />
     ) : null,
     shouldShowAutoRenameBranchSetting(searchQuery, hasUnsavedBranchPromptChanges) ? (
       <AutoRenameBranchFromWorkSetting
         key="auto-rename-branch-from-work"
-        settings={settings}
-        updateSettings={updateSettings}
+        {...binding}
         writeSourceControlAiSettings={writeSourceControlAiSettings}
         forceVisible={hasUnsavedBranchPromptChanges}
         onBranchPromptDirtyChange={onBranchPromptDirtyChange}

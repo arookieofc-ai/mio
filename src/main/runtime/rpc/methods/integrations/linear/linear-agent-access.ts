@@ -1,4 +1,4 @@
-import { defineMethod } from '../../../core'
+import { workspaceCall, workspaceMethod } from '../../method-by-permission'
 import { linearError } from '../../../../../linear/issues/context/linear-access-errors'
 import { isLinearUuid } from '../../../../../../shared/linear/uuid'
 import {
@@ -38,96 +38,49 @@ function parseLinearWriteId(writeId: string | undefined): string | undefined {
 }
 
 export const LINEAR_AGENT_ACCESS_METHODS = [
-  defineMethod({
-    name: 'linear.saveIssue',
-    permission: 'workspace',
-    params: LinearSaveIssue,
-    handler: async (params, { runtime, signal }) =>
-      runtime.linearSaveIssue({ ...params, writeId: parseLinearWriteId(params.writeId) }, signal)
-  }),
-  defineMethod({
-    name: 'linear.agentSearchIssues',
-    permission: 'workspace',
-    params: AgentSearchIssues,
-    handler: async (params, { runtime }) =>
-      runtime.linearSearchForAgents({
-        query: params.query,
-        limit: params.limit,
-        workspaceId: params.workspaceId
-      })
-  }),
-  defineMethod({
-    name: 'linear.issueContext',
-    permission: 'workspace',
-    params: AgentIssueContext,
-    handler: async (params, { runtime }) => runtime.linearIssueContext(params)
-  }),
-  defineMethod({
-    name: 'linear.agentTeamList',
-    permission: 'workspace',
-    params: LinearWorkspaceRead,
-    handler: async (params, { runtime }) => runtime.linearTeamListForAgents(params)
-  }),
-  defineMethod({
-    name: 'linear.agentTeamMembers',
-    permission: 'workspace',
-    params: LinearTeamLookup,
-    handler: async (params, { runtime }) => runtime.linearTeamMembersForAgents(params)
-  }),
-  defineMethod({
-    name: 'linear.agentTeamStates',
-    permission: 'workspace',
-    params: LinearTeamLookup,
-    handler: async (params, { runtime }) => runtime.linearTeamStatesForAgents(params)
-  }),
-  defineMethod({
-    name: 'linear.agentTeamLabels',
-    permission: 'workspace',
-    params: LinearTeamLookup,
-    handler: async (params, { runtime }) => runtime.linearTeamLabelsForAgents(params)
-  }),
-  defineMethod({
-    name: 'linear.agentIssueList',
-    permission: 'workspace',
-    params: LinearIssueList,
-    handler: async (params, { runtime, signal }) => runtime.linearIssueListForAgents(params, signal)
-  }),
-  defineMethod({
-    name: 'linear.agentProjectList',
-    permission: 'workspace',
-    params: LinearProjectList,
-    handler: async (params, { runtime, signal }) =>
-      runtime.linearProjectListForAgents(params, signal)
-  }),
-  defineMethod({
-    name: 'linear.resolveCurrentIssue',
-    permission: 'workspace',
-    params: LinearCurrentContext,
-    handler: async (params, { runtime }) => runtime.linearResolveCurrentIssue(params)
-  }),
-  defineMethod({
-    name: 'linear.issueSetState',
-    permission: 'workspace',
-    params: LinearIssueSetState,
-    handler: async (params, { runtime, signal }) => runtime.linearIssueSetState(params, signal)
-  }),
-  defineMethod({
-    name: 'linear.issueUpdateTask',
-    permission: 'workspace',
-    params: LinearIssueUpdateTask,
-    handler: async (params, { runtime, signal }) => runtime.linearIssueUpdateTask(params, signal)
-  }),
-  defineMethod({
-    name: 'linear.issueRelationWrite',
-    permission: 'workspace',
-    params: LinearIssueRelationWrite,
-    handler: async (params, { runtime, signal }) => runtime.linearIssueRelationWrite(params, signal)
-  }),
-  defineMethod({
-    name: 'linear.issueAddComment',
-    permission: 'workspace',
-    params: LinearIssueAddComment,
-    handler: async ({ callerSessionId, ...params }, { runtime, signal, pairedDeviceId }) => {
+  workspaceMethod('linear.saveIssue', LinearSaveIssue, async (params, { runtime, signal }) =>
+    runtime.linearSaveIssue({ ...params, writeId: parseLinearWriteId(params.writeId) }, signal)
+  ),
+  workspaceMethod('linear.agentSearchIssues', AgentSearchIssues, async (params, { runtime }) =>
+    runtime.linearSearchForAgents({
+      query: params.query,
+      limit: params.limit,
+      workspaceId: params.workspaceId
+    })
+  ),
+  workspaceCall('linear.issueContext', AgentIssueContext, 'linearIssueContext'),
+  workspaceCall('linear.agentTeamList', LinearWorkspaceRead, 'linearTeamListForAgents'),
+  workspaceCall('linear.agentTeamMembers', LinearTeamLookup, 'linearTeamMembersForAgents'),
+  workspaceCall('linear.agentTeamStates', LinearTeamLookup, 'linearTeamStatesForAgents'),
+  workspaceCall('linear.agentTeamLabels', LinearTeamLookup, 'linearTeamLabelsForAgents'),
+  workspaceMethod('linear.agentIssueList', LinearIssueList, async (params, { runtime, signal }) =>
+    runtime.linearIssueListForAgents(params, signal)
+  ),
+  workspaceMethod(
+    'linear.agentProjectList',
+    LinearProjectList,
+    async (params, { runtime, signal }) => runtime.linearProjectListForAgents(params, signal)
+  ),
+  workspaceCall('linear.resolveCurrentIssue', LinearCurrentContext, 'linearResolveCurrentIssue'),
+  workspaceMethod(
+    'linear.issueSetState',
+    LinearIssueSetState,
+    async (params, { runtime, signal }) => runtime.linearIssueSetState(params, signal)
+  ),
+  workspaceMethod(
+    'linear.issueUpdateTask',
+    LinearIssueUpdateTask,
+    async (params, { runtime, signal }) => runtime.linearIssueUpdateTask(params, signal)
+  ),
+  workspaceMethod(
+    'linear.issueRelationWrite',
+    LinearIssueRelationWrite,
+    async (params, { runtime, signal }) => runtime.linearIssueRelationWrite(params, signal)
+  ),
+  workspaceMethod(
+    'linear.issueAddComment',
+    LinearIssueAddComment,
+    async ({ callerSessionId, ...params }, { runtime, signal, pairedDeviceId }) => {
       const write = await readBotWriteTurn(runtime, callerSessionId, pairedDeviceId).catch(
         (error: unknown) => {
           console.warn('[bots] could not read the turn for a Linear comment', error)
@@ -151,34 +104,25 @@ export const LINEAR_AGENT_ACCESS_METHODS = [
         signal
       )
     }
-  }),
-  defineMethod({
-    name: 'linear.commentEdit',
-    permission: 'workspace',
-    params: LinearCommentEdit,
-    handler: async (params, { runtime, signal }) => runtime.linearCommentEdit(params, signal)
-  }),
-  defineMethod({
-    name: 'linear.commentDelete',
-    permission: 'workspace',
-    params: LinearCommentDelete,
-    handler: async (params, { runtime, signal }) => runtime.linearCommentDelete(params, signal)
-  }),
-  defineMethod({
-    name: 'linear.issueAttachLink',
-    permission: 'workspace',
-    params: LinearIssueAttachLink,
-    handler: async (params, { runtime, signal }) =>
+  ),
+  workspaceMethod('linear.commentEdit', LinearCommentEdit, async (params, { runtime, signal }) =>
+    runtime.linearCommentEdit(params, signal)
+  ),
+  workspaceMethod(
+    'linear.commentDelete',
+    LinearCommentDelete,
+    async (params, { runtime, signal }) => runtime.linearCommentDelete(params, signal)
+  ),
+  workspaceMethod(
+    'linear.issueAttachLink',
+    LinearIssueAttachLink,
+    async (params, { runtime, signal }) =>
       runtime.linearIssueAttachLink(
         { ...params, writeId: parseLinearWriteId(params.writeId) },
         signal
       )
-  }),
-  defineMethod({
-    name: 'linear.issueCreate',
-    permission: 'workspace',
-    params: LinearIssueCreate,
-    handler: async (params, { runtime, signal }) =>
-      runtime.linearIssueCreate({ ...params, writeId: parseLinearWriteId(params.writeId) }, signal)
-  })
+  ),
+  workspaceMethod('linear.issueCreate', LinearIssueCreate, async (params, { runtime, signal }) =>
+    runtime.linearIssueCreate({ ...params, writeId: parseLinearWriteId(params.writeId) }, signal)
+  )
 ]

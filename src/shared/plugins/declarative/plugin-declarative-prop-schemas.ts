@@ -1,22 +1,14 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { PLUGIN_DECLARATIVE_LIMITS as LIMITS } from './plugin-declarative-limits'
 import { PLUGIN_DECLARATIVE_EDIT_PROP } from './plugin-declarative-message-names'
 
 /** Building blocks every catalog component's props are made of. */
 
 export const PLUGIN_DECLARATIVE_CALLBACK_ID = /^[A-Za-z0-9_.:-]+$/
-export const pluginDeclarativeCallbackSchema = lazyZodSchema(() =>
-  z
-    .object({
-      $callback: z
-        .string()
-        .min(1)
-        .max(LIMITS.maxCallbackIdLength)
-        .regex(PLUGIN_DECLARATIVE_CALLBACK_ID)
-    })
-    .strict()
-)
+export const pluginDeclarativeCallbackSchema = lazyStrictZodObject(() => ({
+  $callback: z.string().min(1).max(LIMITS.maxCallbackIdLength).regex(PLUGIN_DECLARATIVE_CALLBACK_ID)
+}))
 export type PluginDeclarativeCallback = z.infer<typeof pluginDeclarativeCallbackSchema>
 
 /** The one colour vocabulary every component shares. */

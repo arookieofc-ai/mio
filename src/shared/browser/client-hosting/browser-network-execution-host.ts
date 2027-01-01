@@ -1,33 +1,27 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 const Identity = lazyZodSchema(() => z.string().min(1).max(256))
 
-const BrowserNetworkNativeExecutionHost = lazyZodSchema(() =>
-  z.object({
-    kind: z.literal('native'),
-    runtimeId: Identity,
-    revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-  })
-)
+const BrowserNetworkNativeExecutionHost = lazyZodObject(() => ({
+  kind: z.literal('native'),
+  runtimeId: Identity,
+  revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+}))
 
-const BrowserNetworkSshExecutionHost = lazyZodSchema(() =>
-  z.object({
-    kind: z.literal('ssh'),
-    targetId: Identity,
-    providerEpoch: Identity,
-    connectionGeneration: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-  })
-)
+const BrowserNetworkSshExecutionHost = lazyZodObject(() => ({
+  kind: z.literal('ssh'),
+  targetId: Identity,
+  providerEpoch: Identity,
+  connectionGeneration: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+}))
 
-const BrowserNetworkWslExecutionHost = lazyZodSchema(() =>
-  z.object({
-    kind: z.literal('wsl'),
-    runtimeId: Identity,
-    revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-    distro: Identity
-  })
-)
+const BrowserNetworkWslExecutionHost = lazyZodObject(() => ({
+  kind: z.literal('wsl'),
+  runtimeId: Identity,
+  revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  distro: Identity
+}))
 
 export const BrowserNetworkExecutionHost = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [

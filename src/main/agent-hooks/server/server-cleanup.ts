@@ -6,7 +6,6 @@ import {
   deleteLegacyAgentStatus
 } from '../../../shared/agent-hook-listener/listener-state'
 import { AGENT_STATUS_2A_CURRENT_PRODUCER_MODE } from '../../../shared/agent-status/transport/agent-status-legacy-adapter'
-import type { AgentStatusCacheIdentity } from '../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import {
   ALL_EXECUTION_HOSTS_SCOPE,
   parseExecutionHostId,
@@ -14,7 +13,6 @@ import {
 } from '../../../shared/execution-host/execution-host'
 import { worktreeIdsEqual } from '../../../shared/worktree/id'
 import { isLocalHookConnectionId } from '../../../shared/agent-hook-listener/transport/wsl-hook-relay-contract'
-import { discardCodexPaneOwner } from '../../../shared/agent-hook-listener/providers/codex/codex-pane-transcript-retirement'
 import type { EnrichedAgentHookEventPayload } from './server-types'
 
 import { endedPresenceOf } from './agent-exit-evidence'
@@ -69,51 +67,6 @@ export abstract class AgentHookServerCleanup extends AgentHookServerPaneSleep {
     this.commitStatusRowMutation(deleted, retained)
     this.scheduleStatusPersist()
     this.notifyStatusChangeListeners()
-    this.emitStatusDropped(deleted.paneKey)
-  }
-
-  /** Persist and notify once for the evicted batch. */
-  dropPersistedStatusEntries(identities: readonly AgentStatusCacheIdentity[]): string[] {
-    const evicted: string[] = []
-    for (const identity of identities) {
-      const resolvedPaneKey = this.resolvePaneKeyAlias(identity.paneKey)
-      const existing = this.state.lastStatusByPaneKey.get(resolvedPaneKey) as
-        | EnrichedAgentHookEventPayload
-        | undefined
-      const canonical = existing ?? this.getTmuxSelectedStatus(resolvedPaneKey)
-      // The turn clock pins identity; renderer updatedAt is at least receivedAt, so protect only newer rows.
-      if (
-        !canonical ||
-        canonical.stateStartedAt !== identity.stateStartedAt ||
-        canonical.receivedAt > identity.receivedAt
-      ) {
-        continue
-      }
-      const deleted = this.deleteStatusEntry(resolvedPaneKey, { preserveAuthority: true })
-      if (!deleted) {
-        continue
-      }
-      const retained = this.toRetainedProviderSessionRow(deleted)
-      if (retained) {
-        admitLegacyAgentStatus(
-          this.state,
-          'main-status-cleanup',
-          retained,
-          AGENT_STATUS_2A_CURRENT_PRODUCER_MODE
-        )
-      }
-      this.commitStatusRowMutation(deleted, retained)
-      evicted.push(deleted.paneKey)
-    }
-    if (evicted.length === 0) {
-      return evicted
-    }
-    this.scheduleStatusPersist()
-    this.notifyStatusChangeListeners()
-    for (const paneKey of evicted) {
-      this.emitStatusDropped(paneKey)
-    }
-    return evicted
   }
 
   /** Reconcile dead panes whose restored PTYs may never rebuild the spawn-time ptyPaneKey mapping. */
@@ -189,12 +142,6 @@ export abstract class AgentHookServerCleanup extends AgentHookServerPaneSleep {
         (parsed.kind === 'ssh'
           ? claim.connectionId === parsed.targetId
           : isLocalHookConnectionId(claim.connectionId)))
-    // The startup snapshot may outlive its replaced map entry; revoke only the removed owner.
-    for (const commitment of this.hydratedAuthorityCommitments) {
-      if (ownedByRemoved(commitment)) {
-        this.revokedHydratedAuthorityCommitments.add(commitment)
-      }
-    }
     const paneKeys = new Set<string>()
     for (const claim of [
       ...this.state.lastStatusByPaneKey.values(),
@@ -209,12 +156,8 @@ export abstract class AgentHookServerCleanup extends AgentHookServerPaneSleep {
       const commitment = this.persistedAuthorityCommitmentsByPaneKey.get(paneKey)
       if (row && ownedByRemoved(row) && commitment && !ownedByRemoved(commitment)) {
         // A tokenless repaint cannot prove a foreign launch exited; retain it behind its token fence.
-        const observation = this.currentAuthorityObservations.get(paneKey)
         const deleted = this.deleteStatusEntry(paneKey, { preserveAuthority: true })
         clearPaneCacheState(this.state, paneKey)
-        if (observation && !ownedByRemoved(observation)) {
-          this.currentAuthorityObservations.set(paneKey, observation)
-        }
         this.restartedStatusLaunchTokenHashByPaneKey.set(paneKey, {
           hash: commitment.launchTokenHash,
           allowRetainedOwner: true
@@ -233,10 +176,6 @@ export abstract class AgentHookServerCleanup extends AgentHookServerPaneSleep {
           this.hydratedLaunchTokenHashByPaneKey.delete(paneKey)
           this.scheduleStatusPersist()
         }
-        const observation = this.currentAuthorityObservations.get(paneKey)
-        if (observation && ownedByRemoved(observation)) {
-          this.currentAuthorityObservations.delete(paneKey)
-        }
         continue
       }
       // Fence the pane; another host may still own the same tab ID.
@@ -245,56 +184,6 @@ export abstract class AgentHookServerCleanup extends AgentHookServerPaneSleep {
         this.emitPaneStatusCleared({ paneKey })
       }
     }
-  }
-
-  clearStatusEntriesForConnection(connectionId: string): void {
-    const normalizedConnectionId = connectionId.trim()
-    if (normalizedConnectionId.length === 0) {
-      return
-    }
-    const clearedAt = Math.max(
-      Date.now(),
-      (this.connectionTimestampWatermarkById.get(normalizedConnectionId) ?? -1) + 1
-    )
-    this.connectionTimestampWatermarkById.set(normalizedConnectionId, clearedAt)
-    let statusChanged = false
-    for (const [paneKey, rawEntry] of this.state.lastStatusByPaneKey) {
-      const entry = rawEntry as EnrichedAgentHookEventPayload
-      // Why: unstamped rows can't be attributed to one host; leave them for normal pane teardown.
-      if (entry.paneSleep || entry.connectionId !== normalizedConnectionId) {
-        continue
-      }
-      const deleted = this.deleteStatusEntry(paneKey, { preserveAuthority: true })
-      if (deleted) {
-        statusChanged = true
-        this.commitStatusRowMutation(deleted, undefined)
-        if (deleted.payload.agentType === 'codex') {
-          discardCodexPaneOwner(this.state, paneKey)
-        } else if (deleted.payload.agentType === 'claude') {
-          this.state.claudeSubagentRosterByPaneKey.delete(paneKey)
-          this.state.claudeLeadStateByPaneKey.delete(paneKey)
-          this.state.claudeRunningNonAgentTasksByPaneKey.delete(paneKey)
-          this.state.claudeActiveSessionCronPaneKeys.delete(paneKey)
-          this.state.claudeLaunchedBackgroundTasksByPaneKey.delete(paneKey)
-          this.state.claudeSessionOwnerByPaneKey.delete(paneKey)
-        }
-      }
-    }
-    for (const [paneKey, evidence] of this.currentAuthorityObservations) {
-      if (evidence.connectionId === normalizedConnectionId) {
-        this.currentAuthorityObservations.delete(paneKey)
-      }
-    }
-    if (statusChanged) {
-      this.scheduleStatusPersist()
-      this.notifyStatusChangeListeners()
-    }
-    // Send the cutoff even with no matched row; another host may have overwritten it.
-    this.emitPaneStatusCleared({
-      transient: true,
-      connectionId: normalizedConnectionId,
-      clearedAt
-    })
   }
 
   protected deleteStatusEntry(
@@ -317,7 +206,6 @@ export abstract class AgentHookServerCleanup extends AgentHookServerPaneSleep {
     this.clearAssistantMessageRetry(resolvedPaneKey)
     this.clearTranscriptPoll(resolvedPaneKey)
     this.runtimeObservedStatusPaneKeys.delete(resolvedPaneKey)
-    this.currentAuthorityObservations.delete(resolvedPaneKey)
     if (existing.payload.state === 'done') {
       this.promptSentDedupeByPaneKey.delete(resolvedPaneKey)
     }

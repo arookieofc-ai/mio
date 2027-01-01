@@ -18,6 +18,7 @@ import {
   mapCodexRateLimitWindow
 } from './codex-rate-limit-window-mapper'
 import { mapBackendRateLimitResetCredits } from './codex-reset-credit-client'
+import { emptyUsageResult } from '../empty-usage-result'
 
 const CODEX_USAGE_URL = 'https://chatgpt.com/backend-api/wham/usage'
 
@@ -87,19 +88,17 @@ export async function requestCodexBackendUsage(
   if (!response.ok) {
     await cancelUnreadResponseBody(response)
     if (response.status === 401) {
-      return {
-        provider: 'codex',
-        session: null,
-        weekly: null,
-        updatedAt: Date.now(),
-        error: `GET ${CODEX_USAGE_URL} failed: 401 Unauthorized`,
-        status: 'error',
-        usageMetadata: { source: 'web', failureKind: 'stale-token' }
-      }
+      return emptyUsageResult(
+        'codex',
+        Date.now(),
+        'error',
+        `GET ${CODEX_USAGE_URL} failed: 401 Unauthorized`,
+        { source: 'web', failureKind: 'stale-token' }
+      )
     }
     return null
   }
-  const payload = (await response.json()) as BackendUsageResponse
+  const payload: BackendUsageResponse = await response.json()
   if (typeof payload.plan_type !== 'string') {
     return null
   }

@@ -1,3 +1,4 @@
+import { QueuedMessageRowTool } from './NativeChatQueuedMessageRowTools'
 import { createContext, useContext, useRef, useSyncExternalStore } from 'react'
 import {
   createMembershipStore,
@@ -92,45 +93,23 @@ export function NativeChatWaitingAgentMailActions({
         </TooltipContent>
       </Tooltip>
       {editable ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="min-h-[24px] min-w-[24px]"
-              aria-label={editLabel}
-              disabled={busy}
-              onClick={() => void actions.edit(queuedMessageId)}
-            >
-              <Pencil className="size-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" sideOffset={4}>
-            {editLabel}
-          </TooltipContent>
-        </Tooltip>
+        <QueuedMessageRowTool
+          label={editLabel}
+          disabled={busy}
+          onClick={() => void actions.edit(queuedMessageId)}
+        >
+          <Pencil className="size-3.5" />
+        </QueuedMessageRowTool>
       ) : null}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="min-h-[24px] min-w-[24px]"
-            aria-label={deleteLabel}
-            disabled={busy}
-            onClick={() => refocusAfter(actions.remove(queuedMessageId))}
-          >
-            <NativeChatPendingIcon pending={pending === 'delete'} className="size-3.5">
-              <Trash2 className="size-3.5" />
-            </NativeChatPendingIcon>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="top" sideOffset={4}>
-          {deleteLabel}
-        </TooltipContent>
-      </Tooltip>
+      <QueuedMessageRowTool
+        label={deleteLabel}
+        disabled={busy}
+        onClick={() => refocusAfter(actions.remove(queuedMessageId))}
+      >
+        <NativeChatPendingIcon pending={pending === 'delete'} className="size-3.5">
+          <Trash2 className="size-3.5" />
+        </NativeChatPendingIcon>
+      </QueuedMessageRowTool>
     </span>
   )
 }

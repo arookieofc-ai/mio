@@ -1,4 +1,5 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { command, optional, required, commandSpec, commandWithFlags } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import {
   COMPUTER_WAIT_DEFAULT_TIMEOUT_MS,
@@ -18,43 +19,30 @@ const COMPUTER_OBSERVE_FLAGS = [
 ]
 const COMPUTER_ACTION_FLAGS = [...COMPUTER_OBSERVE_FLAGS, 'full-tree']
 
+const actionCommand = commandWithFlags(COMPUTER_ACTION_FLAGS)
+
 export const COMPUTER_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['computer', 'capabilities'],
-    summary: 'Show computer-use provider capabilities',
-    usage: 'mio computer capabilities [--json]',
-    allowedFlags: [...GLOBAL_FLAGS]
-  },
-  {
-    path: ['computer', 'list-apps'],
-    summary: 'List running apps available to computer-use',
-    usage: 'mio computer list-apps [--json]',
-    allowedFlags: [...GLOBAL_FLAGS]
-  },
-  {
-    path: ['computer', 'permissions'],
-    summary: 'Open computer-use permission setup',
-    usage: 'mio computer permissions [--id <accessibility|screenshots>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id']
-  },
-  {
-    path: ['computer', 'launch-app'],
+  command('computer capabilities', 'Show computer-use provider capabilities'),
+  command('computer list-apps', 'List running apps available to computer-use'),
+  command(
+    'computer permissions',
+    'Open computer-use permission setup',
+    optional('id', '<accessibility|screenshots>')
+  ),
+  commandSpec('computer launch-app <name|bundle|path> [--activate]', {
     summary: 'Start a closed app without taking the foreground',
-    usage: 'mio computer launch-app <name|bundle|path> [--activate] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'app', 'activate'],
     positionalArgs: ['app'],
     notes: [
       'Leaves an app that is already running as it is. Use this instead of `open -a` or Start-Process, which bring the app to the front.',
       'Use --activate only when the user asked for the app to come forward: it takes the keyboard from whatever they are doing. It applies only when launch-app starts the app.',
       'macOS and Windows only.'
     ]
-  },
-  {
-    path: ['computer', 'list-windows'],
-    summary: 'List windows for an app available to computer-use',
-    usage: 'mio computer list-windows --app <name|bundle|pid:N> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'app']
-  },
+  }),
+  command(
+    'computer list-windows',
+    'List windows for an app available to computer-use',
+    required('app', '<name|bundle|pid:N>')
+  ),
   {
     path: ['computer', 'get-app-state'],
     summary: 'Capture a compact accessibility snapshot of an app',
@@ -81,50 +69,22 @@ export const COMPUTER_COMMAND_SPECS: CommandSpec[] = [
       `--timeout defaults to ${COMPUTER_WAIT_DEFAULT_TIMEOUT_MS} ms (at most ${COMPUTER_WAIT_MAX_TIMEOUT_MS}); on timeout the command fails with wait_timeout.`
     ]
   },
-  {
-    path: ['computer', 'click'],
-    summary: 'Click an app element or window coordinate, optionally with modifiers',
-    usage:
-      'mio computer click --app <app> (--element-index <n> | --x <x> --y <y>) [--window-id <id> | --window-index <n>] [--click-count <n>] [--mouse-button <left|right|middle>] [--modifiers <modifier-chord>] [--restore-window] [--no-screenshot] [--full-tree] [--json]',
-    allowedFlags: [
-      ...COMPUTER_ACTION_FLAGS,
-      'element-index',
-      'x',
-      'y',
-      'click-count',
-      'mouse-button',
-      'modifiers'
-    ]
-  },
-  {
-    path: ['computer', 'perform-secondary-action'],
-    summary: 'Perform an advertised secondary accessibility action',
-    usage:
-      'mio computer perform-secondary-action --app <app> --element-index <n> --action <name> [--window-id <id> | --window-index <n>] [--restore-window] [--no-screenshot] [--full-tree] [--json]',
-    allowedFlags: [...COMPUTER_ACTION_FLAGS, 'element-index', 'action']
-  },
-  {
-    path: ['computer', 'scroll'],
-    summary: 'Scroll an app element or window coordinate',
-    usage:
-      'mio computer scroll --app <app> (--element-index <n> | --x <x> --y <y>) --direction <up|down|left|right> [--window-id <id> | --window-index <n>] [--pages <n>] [--restore-window] [--no-screenshot] [--full-tree] [--json]',
-    allowedFlags: [...COMPUTER_ACTION_FLAGS, 'element-index', 'x', 'y', 'direction', 'pages']
-  },
-  {
-    path: ['computer', 'drag'],
-    summary: 'Drag between app elements or window coordinates',
-    usage:
-      'mio computer drag --app <app> (--from-element-index <n> --to-element-index <n> | --from-x <x> --from-y <y> --to-x <x> --to-y <y>) [--window-id <id> | --window-index <n>] [--restore-window] [--no-screenshot] [--full-tree] [--json]',
-    allowedFlags: [
-      ...COMPUTER_ACTION_FLAGS,
-      'from-element-index',
-      'to-element-index',
-      'from-x',
-      'from-y',
-      'to-x',
-      'to-y'
-    ]
-  },
+  actionCommand(
+    'computer click --app <app> (--element-index <n> | --x <x> --y <y>) [--window-id <id> | --window-index <n>] [--click-count <n>] [--mouse-button <left|right|middle>] [--modifiers <modifier-chord>] [--restore-window] [--no-screenshot] [--full-tree]',
+    { summary: 'Click an app element or window coordinate, optionally with modifiers' }
+  ),
+  actionCommand(
+    'computer perform-secondary-action --app <app> --element-index <n> --action <name> [--window-id <id> | --window-index <n>] [--restore-window] [--no-screenshot] [--full-tree]',
+    { summary: 'Perform an advertised secondary accessibility action' }
+  ),
+  actionCommand(
+    'computer scroll --app <app> (--element-index <n> | --x <x> --y <y>) --direction <up|down|left|right> [--window-id <id> | --window-index <n>] [--pages <n>] [--restore-window] [--no-screenshot] [--full-tree]',
+    { summary: 'Scroll an app element or window coordinate' }
+  ),
+  actionCommand(
+    'computer drag --app <app> (--from-element-index <n> --to-element-index <n> | --from-x <x> --from-y <y> --to-x <x> --to-y <y>) [--window-id <id> | --window-index <n>] [--restore-window] [--no-screenshot] [--full-tree]',
+    { summary: 'Drag between app elements or window coordinates' }
+  ),
   {
     path: ['computer', 'type-text'],
     summary: 'Type literal text at the current app focus or into an element',
@@ -132,32 +92,20 @@ export const COMPUTER_COMMAND_SPECS: CommandSpec[] = [
       'mio computer type-text --app <app> (--text <text> | --text-stdin) [--element-index <n>] [--window-id <id> | --window-index <n>] [--restore-window] [--no-screenshot] [--full-tree] [--json]',
     allowedFlags: [...COMPUTER_ACTION_FLAGS, 'element-index', 'text', 'text-stdin']
   },
-  {
-    path: ['computer', 'press-key'],
-    summary: 'Press a single key such as Return or Escape',
-    usage:
-      'mio computer press-key --app <app> --key <key> [--window-id <id> | --window-index <n>] [--allow-system-shortcut] [--restore-window] [--no-screenshot] [--full-tree] [--json]',
-    allowedFlags: [...COMPUTER_ACTION_FLAGS, 'key', 'allow-system-shortcut']
-  },
-  {
-    path: ['computer', 'hotkey'],
-    summary: 'Press a platform-aware key combination',
-    usage:
-      'mio computer hotkey --app <app> --key <key-combo> [--window-id <id> | --window-index <n>] [--allow-system-shortcut] [--restore-window] [--no-screenshot] [--full-tree] [--json]',
-    allowedFlags: [...COMPUTER_ACTION_FLAGS, 'key', 'allow-system-shortcut']
-  },
-  {
-    path: ['computer', 'paste-text'],
-    summary: 'Paste exact text at the current app focus',
-    usage:
-      'mio computer paste-text --app <app> (--text <text> | --text-stdin) [--window-id <id> | --window-index <n>] [--restore-window] [--no-screenshot] [--full-tree] [--json]',
-    allowedFlags: [...COMPUTER_ACTION_FLAGS, 'text', 'text-stdin']
-  },
-  {
-    path: ['computer', 'set-value'],
-    summary: 'Set the value of a settable app element',
-    usage:
-      'mio computer set-value --app <app> --element-index <n> (--value <text> | --value-stdin) [--window-id <id> | --window-index <n>] [--restore-window] [--no-screenshot] [--full-tree] [--json]',
-    allowedFlags: [...COMPUTER_ACTION_FLAGS, 'element-index', 'value', 'value-stdin']
-  }
+  actionCommand(
+    'computer press-key --app <app> --key <key> [--window-id <id> | --window-index <n>] [--allow-system-shortcut] [--restore-window] [--no-screenshot] [--full-tree]',
+    { summary: 'Press a single key such as Return or Escape' }
+  ),
+  actionCommand(
+    'computer hotkey --app <app> --key <key-combo> [--window-id <id> | --window-index <n>] [--allow-system-shortcut] [--restore-window] [--no-screenshot] [--full-tree]',
+    { summary: 'Press a platform-aware key combination' }
+  ),
+  actionCommand(
+    'computer paste-text --app <app> (--text <text> | --text-stdin) [--window-id <id> | --window-index <n>] [--restore-window] [--no-screenshot] [--full-tree]',
+    { summary: 'Paste exact text at the current app focus' }
+  ),
+  actionCommand(
+    'computer set-value --app <app> --element-index <n> (--value <text> | --value-stdin) [--window-id <id> | --window-index <n>] [--restore-window] [--no-screenshot] [--full-tree]',
+    { summary: 'Set the value of a settable app element' }
+  )
 ]

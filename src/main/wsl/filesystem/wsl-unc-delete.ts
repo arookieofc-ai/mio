@@ -20,31 +20,6 @@ export class WslDeleteValidationError extends Error {
   }
 }
 
-/** WSL has no Recycle Bin: delete inside the distro; return false for other paths so normal trash behavior survives. */
-export async function tryDeleteWslUncPath(
-  targetPath: string,
-  options: { recursive?: boolean; approvedRoots?: readonly string[] } = {}
-): Promise<boolean> {
-  if (options.approvedRoots) {
-    return tryDeleteWslUncPaths([
-      {
-        path: targetPath,
-        recursive: options.recursive === true,
-        approvedRoots: options.approvedRoots
-      }
-    ])
-  }
-  const info = parseWslPath(targetPath)
-  if (!info) {
-    return false
-  }
-  // A user's delete may start a stopped distro; as a user act, background reads stop trusting "stopped".
-  await runAsWslUserAct(info.distro, () =>
-    runWslDelete(info.distro, ['rm', options.recursive ? '-rf' : '-f', '--', info.linuxPath])
-  )
-  return true
-}
-
 /** Validate and delete a same-distro batch in one wsl.exe call; returns false only when no path is WSL. */
 export async function tryDeleteWslUncPaths(
   items: readonly {

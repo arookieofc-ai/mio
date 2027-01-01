@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { salvagedOptional, salvagingArray } from '../../../../src/shared/validation/zod-salvage'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 
 const matchSchema = z.looseObject({
@@ -29,12 +29,8 @@ const fileContentSearchSchema = z.looseObject({
 export type FileContentSearchAnswer = z.output<typeof fileContentSearchSchema>
 
 // Skip refusals: an unreadable workspace or a bad pattern shows no content hits, never an error over the name results.
-export const fileContentSearchRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'files.search-or-skip',
-    method: 'files.search',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('file-content-search', fileContentSearchSchema)
-  })
-)
+export const fileContentSearchRead = deferredRpc.successOrSkip({
+  name: 'files.search-or-skip',
+  method: 'files.search',
+  read: rpcResultVariant('file-content-search', fileContentSearchSchema)
+})

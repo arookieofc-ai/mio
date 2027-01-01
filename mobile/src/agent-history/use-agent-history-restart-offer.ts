@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import * as z from 'zod'
 import { AGENT_SESSION_PHONE_RESTART_RESUME_RUNTIME_CAPABILITY } from '../../../src/shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { salvagingArray } from '../../../src/shared/validation/zod-salvage'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { useRouteRelaysCapability } from '../worktree/execution-hosts/workspace-server-context'
@@ -16,26 +16,18 @@ const restartOfferSchema = z.looseObject({
   failed: salvagingArray(z.unknown()).optional()
 })
 
-const restartOfferRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'agentSession.restart-offer',
-    method: 'agentSession.restartResumable',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('agent-history-restart-offer', restartOfferSchema)
-  })
-)
+const restartOfferRead = deferredRpc.successOrSkip({
+  name: 'agentSession.restart-offer',
+  method: 'agentSession.restartResumable',
+  read: rpcResultVariant('agent-history-restart-offer', restartOfferSchema)
+})
 
 // No ids: the host continues every chat it still offers this client, rechecking each one.
-const restartContinueRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'agentSession.restart-continue-all',
-    method: 'agentSession.restartContinue',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('agent-history-restart-continue', restartOfferSchema)
-  })
-)
+const restartContinueRun = deferredRpc.successOrSkip({
+  name: 'agentSession.restart-continue-all',
+  method: 'agentSession.restartContinue',
+  read: rpcResultVariant('agent-history-restart-continue', restartOfferSchema)
+})
 
 export type AgentHistoryRestartOffer = {
   /** Interrupted chats the host offers to resume; 0 hides the banner unless some failed. */

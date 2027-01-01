@@ -1,27 +1,25 @@
 // Zod schemas for the bot-cloud API responses: versions, shares, and shared versions.
 import * as z from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
 export const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 
 export const Id = lazyZodSchema(() => z.string().regex(ID_PATTERN))
 
-export const BotCloudVersionSchema = lazyZodSchema(() =>
-  z.object({
-    packageId: Id,
-    versionId: Id,
-    /** The package name, `bot-<id>`. */
-    name: z.string(),
-    description: z.string(),
-    /** The transport manifest's botDigest. */
-    packageDigest: z.string(),
-    archiveSha256: z.string(),
-    compressedBytes: z.number(),
-    createdAt: z.string(),
-    /** The transport manifest; `displayName` is the bot's own name. */
-    manifest: z.looseObject({ displayName: z.string() })
-  })
-)
+export const BotCloudVersionSchema = lazyZodObject(() => ({
+  packageId: Id,
+  versionId: Id,
+  /** The package name, `bot-<id>`. */
+  name: z.string(),
+  description: z.string(),
+  /** The transport manifest's botDigest. */
+  packageDigest: z.string(),
+  archiveSha256: z.string(),
+  compressedBytes: z.number(),
+  createdAt: z.string(),
+  /** The transport manifest; `displayName` is the bot's own name. */
+  manifest: z.looseObject({ displayName: z.string() })
+}))
 
 export type BotCloudVersion = z.infer<typeof BotCloudVersionSchema>
 
@@ -35,13 +33,11 @@ export const BotSharedVersionSchema = lazyZodSchema(() =>
 
 export type BotSharedVersion = z.infer<typeof BotSharedVersionSchema>
 
-export const BotCloudShareSchema = lazyZodSchema(() =>
-  z.object({
-    id: Id,
-    url: z.string(),
-    pinnedVersionId: Id
-  })
-)
+export const BotCloudShareSchema = lazyZodObject(() => ({
+  id: Id,
+  url: z.string(),
+  pinnedVersionId: Id
+}))
 
 export type BotCloudShare = z.infer<typeof BotCloudShareSchema>
 

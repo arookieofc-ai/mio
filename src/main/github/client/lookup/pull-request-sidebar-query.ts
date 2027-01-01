@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import type { GitHubRepositoryIdentity as GitHubApiRepository } from '../../../../shared/github/repositories/repository-identity'
 import type { GhExecOptions } from '../github-exec-scope'
 import type { PullRequestLookupData } from './pull-request-lookup-data'
@@ -45,56 +45,46 @@ const errorsSchema = lazyZodSchema(() =>
     .optional()
 )
 
-const pullRequestSchema = lazyZodSchema(() =>
-  z.object({
-    number: z.number().int().positive(),
-    title: z.string(),
-    state: z.enum(['OPEN', 'CLOSED', 'MERGED']),
-    url: z.string(),
-    updatedAt: z.string(),
-    isDraft: z.boolean(),
-    mergeable: z.enum(['UNKNOWN', 'MERGEABLE', 'CONFLICTING']),
-    reviewDecision: z.enum(['APPROVED', 'CHANGES_REQUESTED', 'REVIEW_REQUIRED']).nullable(),
-    mergeStateStatus: z.string().nullable(),
-    autoMergeRequest: z.object({ enabledAt: z.string() }).nullable(),
-    baseRefName: z.string(),
-    headRefName: z.string(),
-    baseRefOid: z.string().nullable(),
-    headRefOid: z.string().nullable(),
-    isCrossRepository: z.boolean().optional(),
-    headRepositoryOwner: z.object({ login: z.string() }).nullable(),
-    headRepository: z.object({ name: z.string() }).nullable(),
-    commits: z.unknown(),
-    stack: z.unknown().optional(),
-    stackEntry: z.unknown().optional()
-  })
-)
-const stackSchema = lazyZodSchema(() =>
-  z.object({
-    number: z.number().int().positive(),
-    size: z.number().int().positive(),
-    baseRefName: z.string().trim().min(1)
-  })
-)
-const stackEntrySchema = lazyZodSchema(() => z.object({ position: z.number().int().positive() }))
-const envelopeSchema = lazyZodSchema(() =>
-  z.object({
-    data: z.object({ repository: z.object({ pullRequest: pullRequestSchema }) }),
-    errors: errorsSchema
-  })
-)
-const missingEnvelopeSchema = lazyZodSchema(() =>
-  z.object({
-    data: z.object({ repository: z.object({ pullRequest: z.null() }) }),
-    errors: errorsSchema
-  })
-)
-const batchEnvelopeSchema = lazyZodSchema(() =>
-  z.object({
-    data: z.object({ repository: z.record(z.string(), z.unknown()) }),
-    errors: errorsSchema
-  })
-)
+const pullRequestSchema = lazyZodObject(() => ({
+  number: z.number().int().positive(),
+  title: z.string(),
+  state: z.enum(['OPEN', 'CLOSED', 'MERGED']),
+  url: z.string(),
+  updatedAt: z.string(),
+  isDraft: z.boolean(),
+  mergeable: z.enum(['UNKNOWN', 'MERGEABLE', 'CONFLICTING']),
+  reviewDecision: z.enum(['APPROVED', 'CHANGES_REQUESTED', 'REVIEW_REQUIRED']).nullable(),
+  mergeStateStatus: z.string().nullable(),
+  autoMergeRequest: z.object({ enabledAt: z.string() }).nullable(),
+  baseRefName: z.string(),
+  headRefName: z.string(),
+  baseRefOid: z.string().nullable(),
+  headRefOid: z.string().nullable(),
+  isCrossRepository: z.boolean().optional(),
+  headRepositoryOwner: z.object({ login: z.string() }).nullable(),
+  headRepository: z.object({ name: z.string() }).nullable(),
+  commits: z.unknown(),
+  stack: z.unknown().optional(),
+  stackEntry: z.unknown().optional()
+}))
+const stackSchema = lazyZodObject(() => ({
+  number: z.number().int().positive(),
+  size: z.number().int().positive(),
+  baseRefName: z.string().trim().min(1)
+}))
+const stackEntrySchema = lazyZodObject(() => ({ position: z.number().int().positive() }))
+const envelopeSchema = lazyZodObject(() => ({
+  data: z.object({ repository: z.object({ pullRequest: pullRequestSchema }) }),
+  errors: errorsSchema
+}))
+const missingEnvelopeSchema = lazyZodObject(() => ({
+  data: z.object({ repository: z.object({ pullRequest: z.null() }) }),
+  errors: errorsSchema
+}))
+const batchEnvelopeSchema = lazyZodObject(() => ({
+  data: z.object({ repository: z.record(z.string(), z.unknown()) }),
+  errors: errorsSchema
+}))
 
 export type PullRequestSidebarResponse = GitHubGraphQLResponse
 

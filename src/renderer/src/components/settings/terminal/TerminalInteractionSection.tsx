@@ -1,4 +1,5 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { RotateCcw } from 'lucide-react'
 import { Button } from '../../ui/button'
 import { Label } from '../../ui/label'
@@ -24,9 +25,7 @@ import {
 } from '@/lib/pane-manager/terminal-input/pane-terminal-tui-wheel-reports'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 
-type TerminalInteractionSectionProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type TerminalInteractionSectionProps = SettingsBinding & {
   searchQuery: string
 }
 
@@ -211,30 +210,22 @@ export function TerminalInteractionSection({
         </SearchableSetting>
       ) : null}
 
-      <SearchableSetting
+      <SearchableSwitch
         title={t('auto.components.settings.TerminalPane.8c07bc4d7a', 'Focus follows mouse')}
         description={t(
           'auto.components.settings.TerminalPane.9129b7e805',
           'Hovering a terminal pane activates it without needing to click.'
         )}
         keywords={['focus', 'follows', 'mouse', 'hover', 'pane', 'ghostty', 'active']}
-      >
-        <SettingsSwitchRow
-          label={t('auto.components.settings.TerminalPane.8c07bc4d7a', 'Focus follows mouse')}
-          description={t(
-            'auto.components.settings.TerminalPane.9129b7e805',
-            'Hovering a terminal pane activates it without needing to click.'
-          )}
-          checked={settings.terminalFocusFollowsMouse}
-          onChange={() =>
-            updateSettings({
-              terminalFocusFollowsMouse: !settings.terminalFocusFollowsMouse
-            })
-          }
-        />
-      </SearchableSetting>
+        checked={settings.terminalFocusFollowsMouse}
+        onChange={() =>
+          updateSettings({
+            terminalFocusFollowsMouse: !settings.terminalFocusFollowsMouse
+          })
+        }
+      />
 
-      <SearchableSetting
+      <SearchableSwitch
         title={t('auto.components.settings.TerminalPane.8f3e7bc91f', 'Copy on select')}
         description={t(
           'components.settings.TerminalInteraction.copyOnSelectDescription',
@@ -254,23 +245,15 @@ export function TerminalInteractionSection({
           'gnome',
           'paste'
         ]}
-      >
-        <SettingsSwitchRow
-          label={t('auto.components.settings.TerminalPane.8f3e7bc91f', 'Copy on select')}
-          description={t(
-            'components.settings.TerminalInteraction.copyOnSelectDescription',
-            'Automatically copy text you select in a terminal or chat to the clipboard.'
-          )}
-          checked={settings.terminalClipboardOnSelect}
-          onChange={() =>
-            updateSettings({
-              terminalClipboardOnSelect: !settings.terminalClipboardOnSelect
-            })
-          }
-        />
-      </SearchableSetting>
+        checked={settings.terminalClipboardOnSelect}
+        onChange={() =>
+          updateSettings({
+            terminalClipboardOnSelect: !settings.terminalClipboardOnSelect
+          })
+        }
+      />
 
-      <SearchableSetting
+      <SearchableSwitch
         title={t('components.settings.TerminalInteraction.4ed43d5060', 'Trim gutter on copy')}
         description={t(
           'components.settings.TerminalInteraction.copyTrimsGutterDescription',
@@ -288,21 +271,13 @@ export function TerminalInteractionSection({
           'selection',
           'paste'
         ]}
-      >
-        <SettingsSwitchRow
-          label={t('components.settings.TerminalInteraction.4ed43d5060', 'Trim gutter on copy')}
-          description={t(
-            'components.settings.TerminalInteraction.copyTrimsGutterDescription',
-            'Drop the left gutter agent output is painted behind, so copied text is not indented. Only the indent every selected line shares is removed.'
-          )}
-          checked={settings.terminalCopyTrimsGutter}
-          onChange={() =>
-            updateSettings({
-              terminalCopyTrimsGutter: !settings.terminalCopyTrimsGutter
-            })
-          }
-        />
-      </SearchableSetting>
+        checked={settings.terminalCopyTrimsGutter}
+        onChange={() =>
+          updateSettings({
+            terminalCopyTrimsGutter: !settings.terminalCopyTrimsGutter
+          })
+        }
+      />
 
       <SearchableSetting
         id={OSC52_CLIPBOARD_SETTING_ID}

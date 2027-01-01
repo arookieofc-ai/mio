@@ -52,21 +52,6 @@ function withoutLifecycle(data: unknown): unknown {
   return rest
 }
 
-/** Every snapshot form (plain, --full, --delta) answers with `snapshot`; annotated screenshots with `annotations`. */
-export function agentBrowserResultMintsRefs(data: unknown): boolean {
-  if (Array.isArray(data)) {
-    // An `exec batch` reply mints refs through any snapshot step that ran.
-    return data.some(
-      (step: AgentBrowserBatchEntry & { success?: boolean }) =>
-        step?.success === true && agentBrowserResultMintsRefs(step.result)
-    )
-  }
-  if (!data || typeof data !== 'object') {
-    return false
-  }
-  return 'snapshot' in data || ('annotations' in data && Array.isArray(data.annotations))
-}
-
 /** "Unknown ref" for a ref never issued; 0.39+ says "Stale ref for role=…" or "Could not locate element with role=…" once its element is gone. */
 export function isAgentBrowserStaleRefError(message: string): boolean {
   return /unknown ref|stale ref|ref not found|element not found: @e|could not locate element with role=/i.test(

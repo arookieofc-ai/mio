@@ -9,14 +9,12 @@ import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { AUTOMATION_EDITOR_SECTION_LABEL_CLASS, Field } from '../automation-page-parts'
 import { WorkspaceCombobox } from './WorkspaceCombobox'
-import type { AutomationDraft } from './AutomationEditorDialog'
+import type { AutomationDraftBinding } from './AutomationEditorDialog'
 
-type AutomationWorkspaceFieldProps = {
-  draft: AutomationDraft
+type AutomationWorkspaceFieldProps = AutomationDraftBinding & {
   worktrees: Worktree[]
   repoMap: Map<string, Repo>
   pickerTriggerClassName: string
-  onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
 }
 
 export function AutomationWorkspaceField({

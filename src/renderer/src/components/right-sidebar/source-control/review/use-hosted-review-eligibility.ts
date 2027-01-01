@@ -1,72 +1,44 @@
+import type { SourceControlPanelFoundation } from '../panel/use-panel-foundation'
+import type { SourceControlCreateReviewComposer } from './use-create-review-composer'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import {
   buildLocalBlockerHostedReviewCreationEligibility,
   resolveHostedReviewCreationProviderForTarget
 } from './hosted-review-creation-eligibility-snapshot'
 import type { HostedReviewProvider } from '../../../../../../shared/source-control/hosted-review/hosted-review-contracts'
-import type { SourceControlStoreActions } from '../listing/use-store-actions'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
-import type { SourceControlHostedReviewState } from './use-hosted-review-state'
-import type { SourceControlLinkedReviews } from './use-linked-reviews'
-import type { SourceControlHostedReviewProviderHint } from './use-hosted-review-provider-hint'
 
-export function useSourceControlHostedReviewEligibility({
-  activeRepoConnectionId,
-  activeRepoExecutionHostId,
-  activeRepoId,
-  activeRepoPath,
-  activeWorktreeId,
-  branchName,
-  currentHeadOid,
-  effectiveBaseRef,
-  fallbackGitHubPRNumber,
-  getHostedReviewCreationEligibility,
-  hasUncommittedEntries,
-  isBranchVisible,
-  isCreatePrIntentInFlight,
-  isCreatingPr,
-  isFolder,
-  linkedAzureDevOpsPR,
-  linkedBitbucketPR,
-  linkedGitHubPR,
-  linkedGitLabMR,
-  linkedGiteaPR,
-  prGenerating,
-  provisionalHostedReviewProvider,
-  remoteStatus,
-  hostedReviewCreationProviderHintRef,
-  setHostedReviewCreationRequestState,
-  setHostedReviewCreationState,
-  worktreePath
-}: {
-  activeRepoConnectionId: SourceControlWorktreeContext['activeRepoConnectionId']
-  activeRepoExecutionHostId: SourceControlWorktreeContext['activeRepoExecutionHostId']
-  activeRepoId: SourceControlWorktreeContext['activeRepoId']
-  activeRepoPath: SourceControlWorktreeContext['activeRepoPath']
-  activeWorktreeId: string | null
-  branchName: string
-  currentHeadOid: string | null
-  effectiveBaseRef: string | null
-  fallbackGitHubPRNumber: SourceControlLinkedReviews['fallbackGitHubPRNumber']
-  getHostedReviewCreationEligibility: SourceControlStoreActions['getHostedReviewCreationEligibility']
-  hasUncommittedEntries: boolean
-  isBranchVisible: boolean
-  isCreatePrIntentInFlight: boolean
-  isCreatingPr: boolean
-  isFolder: boolean
-  linkedAzureDevOpsPR: SourceControlLinkedReviews['linkedAzureDevOpsPR']
-  linkedBitbucketPR: SourceControlLinkedReviews['linkedBitbucketPR']
-  linkedGitHubPR: SourceControlLinkedReviews['linkedGitHubPR']
-  linkedGitLabMR: SourceControlLinkedReviews['linkedGitLabMR']
-  linkedGiteaPR: SourceControlLinkedReviews['linkedGiteaPR']
-  prGenerating: boolean
-  provisionalHostedReviewProvider: SourceControlHostedReviewProviderHint['provisionalHostedReviewProvider']
-  remoteStatus: SourceControlWorktreeContext['remoteStatus']
-  hostedReviewCreationProviderHintRef: SourceControlHostedReviewState['hostedReviewCreationProviderHintRef']
-  setHostedReviewCreationRequestState: SourceControlHostedReviewState['setHostedReviewCreationRequestState']
-  setHostedReviewCreationState: SourceControlHostedReviewState['setHostedReviewCreationState']
-  worktreePath: string | null
-}): void {
+export function useSourceControlHostedReviewEligibility(
+  {
+    activeRepoConnectionId,
+    activeRepoExecutionHostId,
+    activeRepoId,
+    activeRepoPath,
+    activeWorktreeId,
+    branchName,
+    activeWorktree,
+    effectiveBaseRef,
+    fallbackGitHubPRNumber,
+    getHostedReviewCreationEligibility,
+    hasUncommittedEntries,
+    isBranchVisible,
+    isCreatePrIntentInFlight,
+    isCreatingPr,
+    isFolder,
+    linkedAzureDevOpsPR,
+    linkedBitbucketPR,
+    linkedGitHubPR,
+    linkedGitLabMR,
+    linkedGiteaPR,
+    provisionalHostedReviewProvider,
+    remoteStatus,
+    hostedReviewCreationProviderHintRef,
+    setHostedReviewCreationRequestState,
+    setHostedReviewCreationState,
+    worktreePath
+  }: SourceControlPanelFoundation,
+  { prGenerating }: SourceControlCreateReviewComposer
+): void {
+  const currentHeadOid = activeWorktree?.head ?? null
   const resolveProvider = (): HostedReviewProvider =>
     resolveHostedReviewCreationProviderForTarget(
       hostedReviewCreationProviderHintRef.current,

@@ -25,29 +25,9 @@ import { codeHostErrorText } from '@/lib/source-control/remote/code-host-error-c
 import { errorMessage } from '../../../../../../shared/errors/error-message'
 import type { GitLabDiscussionResolveResult } from '../../../../../../shared/gitlab/gitlab-types'
 
-type ChecksPanelCommentResolutionInput = Pick<
-  ChecksPanelControllerState,
-  | 'activeWorktree'
-  | 'activeWorktreeId'
-  | 'asyncResultKeyRef'
-  | 'branch'
-  | 'claimedCommentResolutionRef'
-  | 'commentResolutionAckBusy'
-  | 'commentsLoading'
-  | 'detectedAgentIds'
-  | 'pendingCommentResolutionRef'
-  | 'repo'
-  | 'resolveReviewThread'
-  | 'setAgentComposerState'
-  | 'setComments'
-  | 'settings'
-  | 'commentResolutionLaunchAcceptedRef'
-> &
-  Pick<
-    ChecksPanelContextState,
-    'activeGitLabReview' | 'activeReview' | 'pr' | 'prCacheKey' | 'prNumber'
-  > &
-  Pick<ChecksPanelReviewState, 'sourceControlAiActionsVisible'>
+type ChecksPanelCommentResolutionInput = ChecksPanelControllerState &
+  ChecksPanelContextState &
+  ChecksPanelReviewState
 
 export function useChecksPanelCommentResolution(model: ChecksPanelCommentResolutionInput) {
   const t = useTranslate()

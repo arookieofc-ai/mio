@@ -1,5 +1,5 @@
 import type { CommandSpec } from '../discovery/command-spec'
-import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { commandSpec } from './command-options'
 
 const EXIT_CODES_NOTE =
   'Exit codes: 0 ok, 1 error, 3 approval is needed (approval_required or approval_stale).'
@@ -14,34 +14,30 @@ const APPROVE_NOTE =
   'Content-only plugins (themes, icons, syntaxes, translations) install and enable without approval. Anything that runs code or acts in Mio fails with approval_required before anything is written; it lists what it would be granted, why, the publisher and repository, and the exact command to re-run with --approve <fingerprint>, which is bound to that plugin, version, files and access.'
 
 export const PLUGIN_INSTALL_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['plugin', 'install'],
-    summary: 'Install a plugin from a catalog, a Git repository or a folder',
-    usage:
-      'mio plugin install <publisher.id|owner/repo[@ref]|git-url|page-url|dir> [--ref <ref>] [--catalog <official|community|id|url>] [--approve <fingerprint>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'source', 'ref', 'catalog', 'approve'],
-    positionalArgs: ['source'],
-    notes: [
-      SOURCE_NOTE,
-      PRIVATE_NOTE,
-      APPROVE_NOTE,
-      'Plugins not from Mio’s official catalog also show their publisher (the repository owner) and source repository, so your user can decide whether to trust them.',
-      '--catalog picks the catalog when more than one lists the id. A folder path is on the Mio host; with --environment pass it absolute.',
-      EXIT_CODES_NOTE
-    ],
-    examples: [
-      'mio plugin install acme.dusk-theme',
-      'mio plugin install acme/mio-dusk-theme',
-      'mio plugin install acme/notes-panel@v1.4.0 --json',
-      'mio plugin install https://github.com/acme/notes-panel/releases/tag/v1.4.0',
-      'mio plugin install git@github.com:acme/private-panel.git --approve ap1-…'
-    ]
-  },
-  {
-    path: ['plugin', 'update'],
+  commandSpec(
+    'plugin install <publisher.id|owner/repo[@ref]|git-url|page-url|dir> [--ref <ref>] [--catalog <official|community|id|url>] [--approve <fingerprint>]',
+    {
+      summary: 'Install a plugin from a catalog, a Git repository or a folder',
+      positionalArgs: ['source'],
+      notes: [
+        SOURCE_NOTE,
+        PRIVATE_NOTE,
+        APPROVE_NOTE,
+        'Plugins not from Mio’s official catalog also show their publisher (the repository owner) and source repository, so your user can decide whether to trust them.',
+        '--catalog picks the catalog when more than one lists the id. A folder path is on the Mio host; with --environment pass it absolute.',
+        EXIT_CODES_NOTE
+      ],
+      examples: [
+        'mio plugin install acme.dusk-theme',
+        'mio plugin install acme/mio-dusk-theme',
+        'mio plugin install acme/notes-panel@v1.4.0 --json',
+        'mio plugin install https://github.com/acme/notes-panel/releases/tag/v1.4.0',
+        'mio plugin install git@github.com:acme/private-panel.git --approve ap1-…'
+      ]
+    }
+  ),
+  commandSpec('plugin update <plugin-key|--all> [--approve <fingerprint>]', {
     summary: 'Update one installed plugin, or all of them',
-    usage: 'mio plugin update <plugin-key|--all> [--approve <fingerprint>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'plugin', 'all', 'approve'],
     positionalArgs: ['plugin'],
     notes: [
       'Catalog installs move to the release their catalog offers now; Git installs from a version tag move to the newest version tag, from a branch to its newest commit; commit pins stay put; folder installs re-copy the folder.',
@@ -55,54 +51,44 @@ export const PLUGIN_INSTALL_COMMAND_SPECS: CommandSpec[] = [
       'mio plugin update --all --json',
       'mio plugin update acme.notes-panel --approve ap1-…'
     ]
-  },
-  {
-    path: ['plugin', 'uninstall'],
+  }),
+  commandSpec('plugin uninstall <plugin-key>', {
     summary: 'Remove an installed plugin',
-    usage: 'mio plugin uninstall <plugin-key> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'plugin'],
     positionalArgs: ['plugin'],
     notes: [
       'Never needs approval. Removes its files, approval and theme choices. Bundled plugins can only be disabled; development folders use `mio plugin dev unload`.'
     ],
     examples: ['mio plugin uninstall acme.notes-panel']
-  },
-  {
-    path: ['plugin', 'catalog', 'list'],
+  }),
+  commandSpec('plugin catalog list', {
     summary: 'List the plugin catalogs on the Mio host',
-    usage: 'mio plugin catalog list [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: ['Mio’s official catalog is always present; the community catalog is added by default.'],
     examples: ['mio plugin catalog list --json']
-  },
-  {
-    path: ['plugin', 'catalog', 'add'],
-    summary: 'Add a plugin catalog; needs --approve',
-    usage:
-      'mio plugin catalog add <owner/repo|git-url> [--ref <branch>] [--approve <fingerprint>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'source', 'ref', 'approve'],
-    positionalArgs: ['source'],
-    notes: [
-      'A catalog decides which repositories Mio installs and auto-updates plugins from, so adding one fails with approval_required until re-run with --approve <fingerprint> for that exact URL and branch. Adding one that is already there only refreshes it.',
-      '--ref defaults to main. Private catalogs use the Mio host’s Git credentials like installs do.',
-      EXIT_CODES_NOTE
-    ],
-    examples: [
-      'mio plugin catalog add acme/mio-catalog',
-      'mio plugin catalog add git@gitlab.com:acme/catalog.git --approve cat1-…'
-    ]
-  },
-  {
-    path: ['plugin', 'catalog', 'rm'],
+  }),
+  commandSpec(
+    'plugin catalog add <owner/repo|git-url> [--ref <branch>] [--approve <fingerprint>]',
+    {
+      summary: 'Add a plugin catalog; needs --approve',
+      positionalArgs: ['source'],
+      notes: [
+        'A catalog decides which repositories Mio installs and auto-updates plugins from, so adding one fails with approval_required until re-run with --approve <fingerprint> for that exact URL and branch. Adding one that is already there only refreshes it.',
+        '--ref defaults to main. Private catalogs use the Mio host’s Git credentials like installs do.',
+        EXIT_CODES_NOTE
+      ],
+      examples: [
+        'mio plugin catalog add acme/mio-catalog',
+        'mio plugin catalog add git@gitlab.com:acme/catalog.git --approve cat1-…'
+      ]
+    }
+  ),
+  commandSpec('plugin catalog rm <id|name|url>', {
     aliases: [['plugin', 'catalog', 'remove']],
     destructive: true,
     summary: 'Remove a plugin catalog',
-    usage: 'mio plugin catalog rm <id|name|url> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'catalog'],
     positionalArgs: ['catalog'],
     notes: [
       'Never needs approval. Plugins installed from it stay installed but no longer update. Mio’s official catalog cannot be removed.'
     ],
     examples: ['mio plugin catalog rm community']
-  }
+  })
 ]

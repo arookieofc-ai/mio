@@ -2,12 +2,12 @@
 
 `COMPAT(legacy-relay-bridge)` · revisit **2027-01-15**, decided by telemetry.
 
-Mio 1.4.224 kept SSH terminals alive inside a `relay.js --detached` process on the host.
-1.4.225 runs every SSH host on miod and has no relay client, so this folder keeps those
-terminals working in their old tabs until each one exits. New terminals open on miod, and
-nobody is prompted.
+The runtime keeps the seven host-admin RPCs for relay-era clients. The registry has had
+no host installer since `b8904baf5af`. It lists no panes, replies `not-bridged` to attach
+and close requests, and supplies no exit proof. A client can still reach older servers
+that serve bridged panes. Managed-server install checks still use `relay-install-artifacts.ts`.
 
-**How it works**
+**Historical bridge behavior for Mio 1.4.224 terminals**
 
 - The host converts to miod even while relay terminals run. Converting stops nothing; the
   journal records those leases as `bridgedPtyIds`.
@@ -26,13 +26,13 @@ nobody is prompted.
 - Sleeping a bridged pane is refused (the pane stays live): its stop would be durable, so it would
   outlive the sleep. A stop-and-wait caller succeeds only on the relay's exit proof.
 
-**Touches** `ipc/ssh.ts`, `ipc/ssh-connect-flow.ts`, `ipc/ssh-host-server-on-connect-wiring.ts`,
+**Historical integration points** `ipc/ssh.ts`, `ipc/ssh-connect-flow.ts`, `ipc/ssh-host-server-on-connect-wiring.ts`,
 `ipc/ssh-session-teardown.ts`, the conversion gate's `bridged` verdict
 (`miod-migration-terminal-gate.ts`, `-source-fence.ts`, `-source-assertions.ts`,
 `shared/miod-migration/miod-migration-source-cutover.ts`), the preload
 `legacy-relay-bridge-api.ts`, and the renderer's `pty-input-recovery.ts` and
 `deferred-session-attach.ts`.
 
-**Removal** Watch `ssh_host_server_legacy_relay_bridge` (`connected` with a `terminals` bucket,
+**Original retirement plan** Watch `ssh_host_server_legacy_relay_bridge` (`connected` with a `terminals` bucket,
 and `terminal_exited`). Once `connected` rows stop, delete this folder, every
 `COMPAT(legacy-relay-bridge)` seam and the `bridged` verdict.

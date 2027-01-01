@@ -1,21 +1,31 @@
-import {
-  normalizeAgentStatusPayload,
-  type ParsedAgentStatusPayload
-} from '../../../agent-status/contracts/agent-status-types'
+import { normalizeAgentStatusPayload } from '../../../agent-status/contracts/agent-status-types'
 import { readFirstString } from '../../interactive-tool'
 import { readBoundedString } from '../../grok-result-discovery'
 import { clearPaneTurnCacheState, type HookListenerState } from '../../listener-state'
 import { resolvePrompt, resolveToolState } from '../../prompt-fields'
-import { extractToolFields, isNewTurnEvent } from '../../provider-event-routing'
+import {
+  extractToolFields,
+  isNewTurnEvent,
+  type HookNormalizer
+} from '../../provider-event-routing'
 import { AMP_MAX_SCOPED_THREAD_CACHE_KEYS, AMP_THREAD_ID_MAX_LENGTH } from '../../listener-limits'
 
-export function normalizeAmpEvent(
-  state: HookListenerState,
-  eventName: unknown,
-  promptText: string,
-  paneKey: string,
-  hookPayload: Record<string, unknown>
-): ParsedAgentStatusPayload | null {
+const AMP_PROMPT_FIELDS = [
+  'prompt',
+  'user_prompt',
+  'userPrompt',
+  'initial_prompt',
+  'initialPrompt',
+  'user_message'
+] as const
+
+export const normalizeAmpEvent: HookNormalizer = function (
+  state,
+  eventName,
+  promptText,
+  paneKey,
+  hookPayload
+) {
   const ampCacheKey = getAmpCacheKey(paneKey, hookPayload)
   if (eventName === 'session.start') {
     clearPaneTurnCacheState(state, ampCacheKey)
@@ -54,14 +64,7 @@ export function normalizeAmpEvent(
 
   const interrupted =
     eventName === 'agent.end' && hookPayload.status === 'cancelled' ? true : undefined
-  const explicitPrompt = readFirstString(hookPayload, [
-    'prompt',
-    'user_prompt',
-    'userPrompt',
-    'initial_prompt',
-    'initialPrompt',
-    'user_message'
-  ])
+  const explicitPrompt = readFirstString(hookPayload, AMP_PROMPT_FIELDS)
   const canUseMessageAsPrompt =
     eventName === 'agent.start' ||
     (eventName === 'agent.end' && !state.lastPromptByPaneKey.has(ampCacheKey))
@@ -107,19 +110,15 @@ export function pruneAmpThreadCacheKeys(
   }
 
   const scopedKeys = new Set<string>()
-  for (const key of state.lastPromptByPaneKey.keys()) {
-    if (key.startsWith(scopedPrefix)) {
-      scopedKeys.add(key)
-    }
-  }
-  for (const key of state.lastToolByPaneKey.keys()) {
-    if (key.startsWith(scopedPrefix)) {
-      scopedKeys.add(key)
-    }
-  }
-  for (const key of state.ampCompletedCacheKeys) {
-    if (key.startsWith(scopedPrefix)) {
-      scopedKeys.add(key)
+  for (const cache of [
+    state.lastPromptByPaneKey,
+    state.lastToolByPaneKey,
+    state.ampCompletedCacheKeys
+  ]) {
+    for (const key of cache.keys()) {
+      if (key.startsWith(scopedPrefix)) {
+        scopedKeys.add(key)
+      }
     }
   }
 
@@ -148,16 +147,7 @@ export function hasExplicitAmpPrompt(
   promptText: string,
   hookPayload: Record<string, unknown>
 ): boolean {
-  if (
-    readFirstString(hookPayload, [
-      'prompt',
-      'user_prompt',
-      'userPrompt',
-      'initial_prompt',
-      'initialPrompt',
-      'user_message'
-    ])
-  ) {
+  if (readFirstString(hookPayload, AMP_PROMPT_FIELDS)) {
     return true
   }
   // Amp tool/result `message` is output text, not a user prompt.

@@ -1,11 +1,11 @@
 import { useRef, type JSX } from 'react'
-import type { FeatureTip } from '../../../../shared/feature-education/feature-tips'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
 import { ChatUiHereFeatureTipVisual } from './ChatUiHereFeatureTipVisual'
 import { getChatUiHereVariantCopy, type ShownChatUiLaunchTipVariant } from './chat-ui-here-copy'
 import { FeatureTipActions } from './FeatureTipActions'
 import {
+  type FeatureTipDialogProps,
   FEATURE_TIP_BUTTONS_ON_CARD_EDGE,
   FeatureTipDialogFrame,
   FeatureTipSettingsLine
@@ -20,13 +20,9 @@ export function ChatUiHereTipDialog({
   onPrimaryAction,
   onSkip,
   onSettingsClick
-}: {
-  open: boolean
-  tip: FeatureTip
+}: FeatureTipDialogProps & {
   variant: ShownChatUiLaunchTipVariant
   swapButtons?: boolean
-  onOpenChange: (open: boolean) => void
-  onPrimaryAction: () => void
   onSkip: () => void
   onSettingsClick: () => void
 }): JSX.Element {

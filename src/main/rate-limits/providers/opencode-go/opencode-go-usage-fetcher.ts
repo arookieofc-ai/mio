@@ -19,6 +19,7 @@ import {
 } from './opencode-go-status-parsing'
 import { classifyThrownUsageRequestError } from '../usage-request-failure-kind'
 import { abortSignalWithTimeout } from '../../../lib/abort-signal-with-timeout'
+import { emptyUsageResult } from '../empty-usage-result'
 
 const OPENCODE_SERVER_URL = 'https://opencode.ai/_server'
 const OPENCODE_GO_STATUS_URL = `${OPENCODE_BASE_URL}/console/api/go/status`
@@ -95,15 +96,12 @@ export async function fetchOpenCodeGoRateLimits(
   // Exclude unrelated session data from requests.
   const authCookies = parseAuthCookies(normalizedCookie)
   if (authCookies.length === 0) {
-    return {
-      provider: 'opencode-go',
-      session: null,
-      weekly: null,
-      monthly: null,
-      updatedAt: Date.now(),
-      error: 'No auth cookie found — paste the full Cookie header from opencode.ai DevTools',
-      status: 'error'
-    }
+    return emptyUsageResult(
+      'opencode-go',
+      Date.now(),
+      'error',
+      'No auth cookie found — paste the full Cookie header from opencode.ai DevTools'
+    )
   }
 
   // Chromium may reject manual Cookie headers on Windows; use an isolated jar for normal auth attachment.
@@ -124,15 +122,7 @@ export async function fetchOpenCodeGoRateLimits(
 }
 
 function makeOpenCodeUnavailable(error: string): ProviderRateLimits {
-  return {
-    provider: 'opencode-go',
-    session: null,
-    weekly: null,
-    monthly: null,
-    updatedAt: Date.now(),
-    error,
-    status: 'unavailable'
-  }
+  return emptyUsageResult('opencode-go', Date.now(), 'unavailable', error)
 }
 
 function startOptionalBillingFetch(
@@ -176,16 +166,13 @@ function makeOpenCodeError(
   error: string,
   failureKind?: UsageRateLimitFailureKind
 ): ProviderRateLimits {
-  return {
-    provider: 'opencode-go',
-    session: null,
-    weekly: null,
-    monthly: null,
-    updatedAt: Date.now(),
+  return emptyUsageResult(
+    'opencode-go',
+    Date.now(),
+    'error',
     error,
-    status: 'error',
-    ...(failureKind ? { usageMetadata: { failureKind } } : {})
-  }
+    failureKind ? { failureKind } : undefined
+  )
 }
 
 async function fetchOpenCodeGoRateLimitsWithSession(

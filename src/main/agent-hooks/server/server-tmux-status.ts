@@ -228,15 +228,6 @@ export abstract class AgentHookServerTmuxStatus extends AgentHookServerOpenCodeB
     this.clearTmuxSelectedStatus(paneKey)
   }
 
-  protected clearTmuxTabSubjects(tabId: string): void {
-    this.tmuxOwner?.clearTab(tabId)
-    for (const paneKey of this.canonicalSubjectsByPane.keys()) {
-      if (paneKey.startsWith(`${tabId}:`)) {
-        this.clearTmuxSelectedStatus(paneKey)
-      }
-    }
-  }
-
   protected getTmuxSelectedStatus(paneKey: string) {
     for (const [key, subject] of this.canonicalSubjectsByPane.get(paneKey) ?? []) {
       if (subject.kind !== 'pty') {

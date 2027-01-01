@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { GITHUB_WORK_ITEMS_BATCH_MAX } from '../../github/work-items/work-item-types'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { OptionalGhAccountExpectation, RepoSelector, SlugRepo } from './github-repo-target-params'
 import {
   OptionalBoolean,
@@ -9,52 +9,44 @@ import {
   requiredString
 } from '../rpc-param-primitives'
 
-export const WorkItemsList = lazyZodSchema(() =>
-  RepoSelector.extend({
-    limit: OptionalFiniteNumber,
-    query: OptionalString,
-    page: z.number().int().positive().optional(),
-    noCache: z.boolean().optional(),
-    wakeWslDistro: OptionalBoolean
-  })
-)
+const extendRepoSelector = lazyZodExtender(() => RepoSelector)
 
-export const WorkItemsListBatch = lazyZodSchema(() =>
-  RepoSelector.extend({
-    limit: OptionalFiniteNumber,
-    queries: z.array(z.string()).min(1).max(GITHUB_WORK_ITEMS_BATCH_MAX),
-    page: z.number().int().positive().optional(),
-    noCache: z.boolean().optional(),
-    /** A Tasks Refresh, search or single-repo open, which may start a stopped WSL distro; older hosts drop it. */
-    wakeWslDistro: OptionalBoolean
-  })
-)
+export const WorkItemsList = extendRepoSelector(() => ({
+  limit: OptionalFiniteNumber,
+  query: OptionalString,
+  page: z.number().int().positive().optional(),
+  noCache: z.boolean().optional(),
+  wakeWslDistro: OptionalBoolean
+}))
 
-export const IssuesList = lazyZodSchema(() =>
-  RepoSelector.extend({
-    limit: OptionalFiniteNumber
-  })
-)
+export const WorkItemsListBatch = extendRepoSelector(() => ({
+  limit: OptionalFiniteNumber,
+  queries: z.array(z.string()).min(1).max(GITHUB_WORK_ITEMS_BATCH_MAX),
+  page: z.number().int().positive().optional(),
+  noCache: z.boolean().optional(),
+  /** A Tasks Refresh, search or single-repo open, which may start a stopped WSL distro; older hosts drop it. */
+  wakeWslDistro: OptionalBoolean
+}))
 
-export const WorkItem = lazyZodSchema(() =>
-  RepoSelector.extend({
-    number: z.number().int().positive(),
-    type: z.enum(['issue', 'pr']).optional()
-  })
-)
+export const IssuesList = extendRepoSelector(() => ({
+  limit: OptionalFiniteNumber
+}))
 
-export const WorkItemByOwnerRepo = lazyZodSchema(() =>
-  RepoSelector.extend({
-    owner: requiredString('Missing owner'),
-    ownerRepo: requiredString('Missing repo'),
-    // Preserve Enterprise host through parsing for host-qualified gh requests.
-    host: OptionalString,
-    number: z.number().int().positive(),
-    type: z.enum(['issue', 'pr']),
-    // Older hosts strip it and answer with the full lookup.
-    preview: z.boolean().optional()
-  })
-)
+export const WorkItem = extendRepoSelector(() => ({
+  number: z.number().int().positive(),
+  type: z.enum(['issue', 'pr']).optional()
+}))
+
+export const WorkItemByOwnerRepo = extendRepoSelector(() => ({
+  owner: requiredString('Missing owner'),
+  ownerRepo: requiredString('Missing repo'),
+  // Preserve Enterprise host through parsing for host-qualified gh requests.
+  host: OptionalString,
+  number: z.number().int().positive(),
+  type: z.enum(['issue', 'pr']),
+  // Older hosts strip it and answer with the full lookup.
+  preview: z.boolean().optional()
+}))
 
 export const WorkItemDetails = lazyZodSchema(() =>
   WorkItem.extend({
@@ -64,15 +56,11 @@ export const WorkItemDetails = lazyZodSchema(() =>
   })
 )
 
-export const WorkItemsCount = lazyZodSchema(() =>
-  RepoSelector.extend({
-    query: OptionalString,
-    wakeWslDistro: OptionalBoolean
-  })
-)
+export const WorkItemsCount = extendRepoSelector(() => ({
+  query: OptionalString,
+  wakeWslDistro: OptionalBoolean
+}))
 
-export const RateLimit = lazyZodSchema(() =>
-  z.object({
-    force: z.boolean().optional()
-  })
-)
+export const RateLimit = lazyZodObject(() => ({
+  force: z.boolean().optional()
+}))

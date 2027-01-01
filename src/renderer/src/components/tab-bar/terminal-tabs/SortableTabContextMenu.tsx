@@ -25,7 +25,7 @@ import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { TerminalTabSplitMenuSection } from '../pane-actions/TerminalTabSplitMenuSection'
 import { TabSessionSurfaceSwitchMenuItems } from '../session-actions/TabSessionSurfaceSwitchMenuItems'
-import type { NativeChatTabSession } from '../session-actions/tab-session-history-switch'
+import type { SortableTabMenuActions } from './sortable-tab-props'
 import { CopyTabIdMenuItem } from '../pane-actions/CopyTabIdMenuItem'
 import { useAllowAutoClose } from './use-allow-auto-close'
 import { CloseSplitPaneMenuItem } from '../pane-actions/CloseSplitPaneMenuItem'
@@ -93,68 +93,34 @@ const TAB_COLORS = [
   }
 ] as const
 
-type SortableTabContextMenuProps = {
+type SortableTabContextMenuProps = SortableTabMenuActions & {
   tab: Pick<TerminalTab, 'id' | 'worktreeId' | 'color'>
-  unifiedTabId: string
-  groupId: string
-  isActive: boolean
   open: boolean
-  tabCount: number
-  hasTabsToRight: boolean
-  hasTabsToLeft: boolean
-  isPinned: boolean
-  /** See `SortableTabProps.closable`. */
-  closable?: boolean
-  /** See `SortableTabProps.canPin`. */
-  canPin?: boolean
-  /** See `SortableTabProps.canContinueInTerminal`. */
-  canContinueInTerminal?: boolean
   onSessionSwitchComplete?: () => void
   sessionSwitchOpening?: number | null
-  onActivate: (tabId: string) => void
-  onClose: (tabId: string) => void
-  onCloseOthers: (tabId: string) => void
-  onCloseToRight: (tabId: string) => void
-  onCloseToLeft: (tabId: string) => void
-  onCloseSplitPane?: () => void
   onRenameOpen: () => void
-  onSetTabColor: (tabId: string, color: string | null) => void
-  onTogglePin: () => void
-  /** Only terminal-backed agent tabs can switch view; structured chats have no terminal beneath them. */
-  canToggleViewMode?: boolean
-  /** Select the destination label/icon from the tab’s current chat/terminal view. */
-  isChatView?: boolean
-  onToggleViewMode?: () => void
-  canSplitTerminal?: boolean
-  nativeChat?: NativeChatTabSession
 }
 
-export function SortableTabContextMenu({
-  tab,
-  unifiedTabId,
-  groupId,
-  isActive,
-  open,
-  tabCount,
-  isPinned,
-  closable = true,
-  canPin = true,
-  canContinueInTerminal = true,
-  onSessionSwitchComplete,
-  sessionSwitchOpening,
-  onActivate,
-  onClose,
-  onCloseOthers,
-  onCloseSplitPane,
-  onRenameOpen,
-  onSetTabColor,
-  onTogglePin,
-  canToggleViewMode = false,
-  isChatView = false,
-  onToggleViewMode,
-  canSplitTerminal = true,
-  nativeChat
-}: SortableTabContextMenuProps): React.JSX.Element {
+export function SortableTabContextMenu(props: SortableTabContextMenuProps): React.JSX.Element {
+  const {
+    tab,
+    unifiedTabId,
+    groupId,
+    open,
+    tabCount,
+    isPinned,
+    closable = true,
+    canPin = true,
+    canContinueInTerminal = true,
+    onClose,
+    onCloseOthers,
+    onSetTabColor,
+    canToggleViewMode = false,
+    isChatView = false,
+    onToggleViewMode,
+    canSplitTerminal = true,
+    nativeChat
+  } = props
   const t = useTranslate()
   const keybindings = useAppStore((state) => state.keybindings)
   const canDockTerminalInChatSidebar =
@@ -192,8 +158,8 @@ export function SortableTabContextMenu({
         unifiedTabId={unifiedTabId}
         groupId={groupId}
         tabId={tab.id}
-        isActive={isActive}
-        onActivate={onActivate}
+        isActive={props.isActive}
+        onActivate={props.onActivate}
         splitRightShortcut={splitRightShortcut}
         splitDownShortcut={splitDownShortcut}
         showTerminalSplit={canSplitTerminal}
@@ -237,16 +203,16 @@ export function SortableTabContextMenu({
       {/* Moving a chat to the terminal retires its tab, so a tab that stays open cannot move. */}
       {closable && canContinueInTerminal ? (
         <TabSessionSurfaceSwitchMenuItems
-          key={sessionSwitchOpening}
+          key={props.sessionSwitchOpening}
           tab={tab}
           nativeChat={nativeChat}
           leadingSeparator={!showTerminalViewSwitch}
-          onComplete={onSessionSwitchComplete}
+          onComplete={props.onSessionSwitchComplete}
         />
       ) : null}
       <ContextMenuSeparator />
       {closable && (canPin || isPinned) ? (
-        <ContextMenuItem onSelect={onTogglePin}>
+        <ContextMenuItem onSelect={props.onTogglePin}>
           {isPinned ? (
             <PinOff className="size-3.5 shrink-0" />
           ) : (
@@ -274,10 +240,10 @@ export function SortableTabContextMenu({
         <CopyX className="size-3.5" />
         {t('auto.components.tab.bar.SortableTabContextMenu.8d16f9cd30', 'Close Others')}
       </ContextMenuItem>
-      <CloseSplitPaneMenuItem menuKind="context" onCloseSplitPane={onCloseSplitPane} />
+      <CloseSplitPaneMenuItem menuKind="context" onCloseSplitPane={props.onCloseSplitPane} />
       <ContextMenuSeparator />
       {closable ? (
-        <ContextMenuItem onSelect={onRenameOpen}>
+        <ContextMenuItem onSelect={props.onRenameOpen}>
           <Pencil className="size-3.5" />
           {t('auto.components.tab.bar.SortableTabContextMenu.2f697b3c31', 'Change Title')}
           {renameShortcut ? <ContextMenuShortcut>{renameShortcut}</ContextMenuShortcut> : null}

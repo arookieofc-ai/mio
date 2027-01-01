@@ -1,7 +1,6 @@
 import { getRepoHostIdentityForParts } from '../../../shared/repository/repo-host-identity'
 import { createRepoRowExecutionHostLookup } from '../../../shared/execution-host/worktree-execution-host-resolution'
 import type { RuntimeWorkspaceCatalog } from './catalog/workspace-catalog'
-import type { MioRuntimeWithListManagedWorktrees } from './managed-workspace-operations'
 import type { MioRuntimeWithTransitionGraphReloadToTerminalState } from '../session-graph/session-graph-authority'
 import {
   getConnectionExecutionHostId,
@@ -19,16 +18,6 @@ export abstract class MioRuntimeWithResolveKnownWorkspaceFileTarget extends Runt
   protected abstract listResolvedWorktrees(
     ...args: Parameters<RuntimeWorkspaceCatalog['listResolvedWorktrees']>
   ): ReturnType<RuntimeWorkspaceCatalog['listResolvedWorktrees']>
-
-  protected abstract buildRuntimeVisibilitySourceMatchersByRepoId(
-    ...args: Parameters<
-      MioRuntimeWithListManagedWorktrees['buildRuntimeVisibilitySourceMatchersByRepoId']
-    >
-  ): ReturnType<MioRuntimeWithListManagedWorktrees['buildRuntimeVisibilitySourceMatchersByRepoId']>
-
-  protected abstract isRuntimeWorktreeVisible(
-    ...args: Parameters<MioRuntimeWithListManagedWorktrees['isRuntimeWorktreeVisible']>
-  ): ReturnType<MioRuntimeWithListManagedWorktrees['isRuntimeWorktreeVisible']>
 
   protected abstract resolveFolderWorkspaceConnectionId(
     ...args: Parameters<
@@ -62,14 +51,14 @@ export abstract class MioRuntimeWithResolveKnownWorkspaceFileTarget extends Runt
     const resolvedWorktrees = await this.listResolvedWorktrees()
     const visibilityOwners = createRepoRowExecutionHostLookup(this.store?.getRepos() ?? [])
     const visibilitySourceMatchersByRepoId =
-      this.buildRuntimeVisibilitySourceMatchersByRepoId(resolvedWorktrees)
+      this.managedWorktreeQueries.buildVisibilityMatchers(resolvedWorktrees)
     for (const worktree of resolvedWorktrees) {
       const routing = resolveWorktreeHostRouting(repos, worktree, repoOwners)
       if (routing.kind === 'ambiguous') {
         continue
       }
       if (
-        !this.isRuntimeWorktreeVisible(
+        !this.managedWorktreeQueries.isVisible(
           worktree,
           routing.kind === 'resolved'
             ? visibilitySourceMatchersByRepoId.get(

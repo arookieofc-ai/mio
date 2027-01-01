@@ -15,31 +15,22 @@ export function TaskPageGitHubList({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const {
-    selectedRepos,
-    githubEmptyState,
     githubListPending,
     tasksError,
     failedCount,
     githubUnavailable,
     githubResumeContextKey,
     pages,
-    currentPage,
     setCurrentPage,
     currentPageRef,
     githubListScrollRef,
     githubListScrollTopRef,
     pendingGithubScrollRestoreRef,
     githubListRestoreWriteRef,
-    loadingTargetPage,
-    githubListRevalidating,
     taskListPositionRef,
-    perRepoSourceState,
-    unresolvedSourceRepos,
     retryingSourceKeys,
     handleRetryIssuesFetch,
     activeGithubTaskKind,
-    appliedTaskQuery,
-    filteredWorkItems,
     softHiddenVisibleCount,
     showGitHubTaskSkeletons,
     totalPages,
@@ -50,14 +41,14 @@ export function TaskPageGitHubList({
   const listKind = isPullRequestList
     ? t('auto.components.TaskPage.backToPullRequests', 'Pull requests')
     : t('auto.components.TaskPage.dfc0c79bd8', 'Issues')
-  const { draft, state } = appliedTaskQuery
+  const { draft, state } = model.appliedTaskQuery
   const stateLabel =
     isPullRequestList && draft
       ? filterDraftLabel(t)
       : state && state !== 'all'
         ? filterStateLabel(state, t)
         : null
-  const visibleCount = filteredWorkItems.length
+  const visibleCount = model.filteredWorkItems.length
   const showPagination =
     !showGitHubTaskSkeletons && totalPages > 1 && (visibleCount > 0 || softHiddenVisibleCount > 0)
   const resultsLabel = showGitHubTaskSkeletons
@@ -147,14 +138,14 @@ export function TaskPageGitHubList({
               '{{failed}} of {{count}} projects failed to load',
               {
                 failed: failedCount,
-                count: selectedRepos.length,
+                count: model.selectedRepos.length,
                 defaultValue_one: '{{failed}} of {{count}} project failed to load'
               }
             )}
           </div>
         ) : null}
 
-        {perRepoSourceState
+        {model.perRepoSourceState
           .filter((s) => s.error)
           .map((s) => {
             const err = s.error!
@@ -194,7 +185,7 @@ export function TaskPageGitHubList({
             )
           })}
 
-        {unresolvedSourceRepos.map((r) => (
+        {model.unresolvedSourceRepos.map((r) => (
           // Why: null-source repos (#9660) render empty like genuine zero — name the repo and offer Retry so a transient resolve blip is recoverable.
           <div
             key={`source-unresolved-${r.repoId}`}
@@ -272,11 +263,13 @@ export function TaskPageGitHubList({
         !tasksError &&
         !githubUnavailable &&
         failedCount === 0 &&
-        unresolvedSourceRepos.length === 0 &&
-        perRepoSourceState.every((s) => !s.error) ? (
+        model.unresolvedSourceRepos.length === 0 &&
+        model.perRepoSourceState.every((s) => !s.error) ? (
           <div className="px-4 py-10 text-center">
-            <p className="text-base font-medium text-foreground">{githubEmptyState.title}</p>
-            <p className="mt-2 text-sm text-muted-foreground">{githubEmptyState.description}</p>
+            <p className="text-base font-medium text-foreground">{model.githubEmptyState.title}</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {model.githubEmptyState.description}
+            </p>
           </div>
         ) : null}
 
@@ -289,10 +282,10 @@ export function TaskPageGitHubList({
       {showPagination ? (
         <div className="flex-none">
           <PaginationBar
-            currentPage={currentPage}
+            currentPage={model.currentPage}
             totalPages={totalPages}
-            loadingTarget={loadingTargetPage}
-            disabled={githubListRevalidating}
+            loadingTarget={model.loadingTargetPage}
+            disabled={model.githubListRevalidating}
             onPageChange={(page) => {
               pendingGithubScrollRestoreRef.current = null
               githubListScrollTopRef.current = 0

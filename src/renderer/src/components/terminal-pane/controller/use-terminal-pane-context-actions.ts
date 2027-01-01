@@ -6,51 +6,29 @@ import { useTerminalQuickCommandHosts } from '@/lib/terminal/quick-commands/use-
 import { useVisibleTerminalQuickCommandHosts } from '@/lib/terminal/quick-commands/use-visible-terminal-quick-command-hosts'
 
 export function useTerminalPaneContextActions(controller: TerminalPaneMountedController) {
-  const {
-    clearPaneScrollback,
-    containerRef,
-    cwd,
-    expandedPaneIdRef,
-    forceBracketedMultilineTextPaste,
-    handleClearPaneTitleShortcut,
-    handleRequestClosePane,
-    handleStartRename,
-    managerRef,
-    paneCwdRef,
-    paneTransportsRef,
-    quickCommandGroupId,
-    quickCommandRepoId,
-    rightClickToPaste,
-    setAgentSessionContinuation,
-    setAgentSessionFork,
-    setTerminalError,
-    tabId,
-    toggleExpandPane,
-    worktreeId
-  } = controller
-  const { handleRenameSubmit, handleRenameCancel, handleRenameBlur, handleRemoveTitle } =
-    usePaneTitleRenameActions(controller)
+  const { managerRef, quickCommandRepoId, worktreeId } = controller
+  const rename = usePaneTitleRenameActions(controller)
 
   const contextMenu = useTerminalPaneContextMenu({
-    tabId,
+    tabId: controller.tabId,
     managerRef,
-    paneTransportsRef,
-    paneCwdRef,
-    containerRef,
+    paneTransportsRef: controller.paneTransportsRef,
+    paneCwdRef: controller.paneCwdRef,
+    containerRef: controller.containerRef,
     worktreeId,
-    groupId: quickCommandGroupId,
-    fallbackCwd: cwd ?? '',
-    toggleExpandPane,
-    expandedPaneIdRef,
-    onRequestClosePane: handleRequestClosePane,
-    onClearPaneScrollback: clearPaneScrollback,
-    onSetTitle: handleStartRename,
-    onClearPaneTitle: handleClearPaneTitleShortcut,
-    onPasteError: setTerminalError,
-    onAgentSessionForkReady: setAgentSessionFork,
-    onAgentSessionContinuationReady: setAgentSessionContinuation,
-    forceBracketedMultilineTextPaste,
-    rightClickToPaste
+    groupId: controller.quickCommandGroupId,
+    fallbackCwd: controller.cwd ?? '',
+    toggleExpandPane: controller.toggleExpandPane,
+    expandedPaneIdRef: controller.expandedPaneIdRef,
+    onRequestClosePane: controller.handleRequestClosePane,
+    onClearPaneScrollback: controller.clearPaneScrollback,
+    onSetTitle: controller.handleStartRename,
+    onClearPaneTitle: controller.handleClearPaneTitleShortcut,
+    onPasteError: controller.setTerminalError,
+    onAgentSessionForkReady: controller.setAgentSessionFork,
+    onAgentSessionContinuationReady: controller.setAgentSessionContinuation,
+    forceBracketedMultilineTextPaste: controller.forceBracketedMultilineTextPaste,
+    rightClickToPaste: controller.rightClickToPaste
   })
   const {
     executionHostId: quickCommandExecutionHostId,
@@ -83,10 +61,7 @@ export function useTerminalPaneContextActions(controller: TerminalPaneMountedCon
   const contextMenuLeafId = getContextMenuLeafId()
 
   return {
-    handleRenameSubmit,
-    handleRenameCancel,
-    handleRenameBlur,
-    handleRemoveTitle,
+    ...rename,
     contextMenu,
     refreshQuickCommandRemoteHost,
     quickCommandHostLoadFailed,

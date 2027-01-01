@@ -11,15 +11,7 @@ import { AutomationsListPanel } from './listing/AutomationsListPanel'
 import { AutomationsPageSkeleton } from './AutomationsPageSkeleton'
 import { nextAutomationListSort } from './listing/automation-list-view'
 
-export function AutomationsPageListPanel({
-  loadingList,
-  title,
-  count,
-  tabs,
-  notice,
-  controller,
-  onOpenDetail
-}: {
+export function AutomationsPageListPanel(props: {
   loadingList: boolean
   title: string
   count: number | null
@@ -44,7 +36,7 @@ export function AutomationsPageListPanel({
     managementActions,
     externalActions,
     presentation
-  } = controller
+  } = props.controller
   const {
     projectHostSetups,
     repoMap,
@@ -80,10 +72,10 @@ export function AutomationsPageListPanel({
   return (
     <>
       <RailPageHeader
-        title={title}
-        count={count}
+        title={props.title}
+        count={props.count}
         actions={
-          loadingList ? undefined : (
+          props.loadingList ? undefined : (
             <>
               <RailPageRefreshButton
                 label={t(
@@ -108,12 +100,12 @@ export function AutomationsPageListPanel({
           )
         }
       />
-      {loadingList ? (
-        <AutomationsPageSkeleton tabs={tabs} notice={notice} />
+      {props.loadingList ? (
+        <AutomationsPageSkeleton tabs={props.tabs} notice={props.notice} />
       ) : (
         <AutomationsListPanel
-          tabs={tabs}
-          notice={notice}
+          tabs={props.tabs}
+          notice={props.notice}
           hasListItems={hasListItems}
           hasFilteredListItems={hasFilteredListItems}
           listSearchQuery={listSearchQuery}
@@ -162,7 +154,7 @@ export function AutomationsPageListPanel({
           requestDeleteAutomation={managementActions.requestDeleteAutomation}
           requestExternalAction={externalActions.requestExternalAction}
           openCreateDialog={editorActions.openCreateDialog}
-          onOpenDetail={onOpenDetail}
+          onOpenDetail={props.onOpenDetail}
         />
       )}
     </>

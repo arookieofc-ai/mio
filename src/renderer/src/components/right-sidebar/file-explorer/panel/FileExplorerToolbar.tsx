@@ -98,27 +98,9 @@ function formatOpenInAppLabel(appName: string): string {
   )
 }
 
-export function FileExplorerToolbar({
-  repoName,
-  projectMenu,
-  closeButton,
-  onExpand,
-  worktreePath,
-  connectionId,
-  runtimeEnvironmentId,
-  ownerUnresolved,
-  workspaceId,
-  activeEditorFilePath,
-  refresh,
-  canRefresh,
-  canCollapseAll,
-  onCollapseAll,
-  showGitIgnoredFilesToggle,
-  showGitIgnoredFiles,
-  onToggleGitIgnoredFiles,
-  showDotfiles,
-  onToggleDotfiles
-}: FileExplorerToolbarProps): React.JSX.Element {
+export function FileExplorerToolbar(props: FileExplorerToolbarProps): React.JSX.Element {
+  const { projectMenu, ownerUnresolved, workspaceId, activeEditorFilePath, refresh, canRefresh } =
+    props
   const t = useTranslate()
   const toggleDotfilesShortcut = useOptionalShortcutLabel('fileExplorer.toggleDotfiles')
   const revealInExplorer = useAppStore((s) => s.revealInExplorer)
@@ -126,9 +108,13 @@ export function FileExplorerToolbar({
   const compactFolders = useAppStore((s) => s.settings?.fileExplorerCompactFolders ?? false)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const historyScope =
-    ownerUnresolved || connectionId
+    ownerUnresolved || props.connectionId
       ? null
-      : currentWorkspaceEditHistoryScope(workspaceId, worktreePath, runtimeEnvironmentId)
+      : currentWorkspaceEditHistoryScope(
+          workspaceId,
+          props.worktreePath,
+          props.runtimeEnvironmentId
+        )
   const { hasUndo, hasRedo } = useWorkspaceEditHistoryActions(historyScope)
   const selectOpenedFileLabel = t('fileExplorer.selectOpenedFile', 'Select Opened File')
   const collapseLabel = t(
@@ -157,9 +143,9 @@ export function FileExplorerToolbar({
       {projectMenu ? (
         <div className="flex min-w-0 flex-1">{projectMenu}</div>
       ) : (
-        <TextTooltip text={repoName}>
+        <TextTooltip text={props.repoName}>
           <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-            {repoName}
+            {props.repoName}
           </span>
         </TextTooltip>
       )}
@@ -185,8 +171,8 @@ export function FileExplorerToolbar({
             variant="ghost-muted"
             size={size}
             aria-label={expandLabel}
-            aria-disabled={!onExpand}
-            onClick={onExpand}
+            aria-disabled={!props.onExpand}
+            onClick={props.onExpand}
           >
             <ChevronsUpDown />
           </Button>
@@ -197,8 +183,8 @@ export function FileExplorerToolbar({
           variant="ghost-muted"
           size={size}
           aria-label={collapseLabel}
-          aria-disabled={!canCollapseAll}
-          onClick={canCollapseAll ? onCollapseAll : undefined}
+          aria-disabled={!props.canCollapseAll}
+          onClick={props.canCollapseAll ? props.onCollapseAll : undefined}
         >
           {projectMenu ? <ChevronsDownUp /> : <ListCollapse />}
         </Button>
@@ -277,7 +263,10 @@ export function FileExplorerToolbar({
           >
             {t('fileExplorer.followActiveFile', 'Always Select Opened File')}
           </DropdownMenuCheckboxItem>
-          <DropdownMenuCheckboxItem checked={showDotfiles} onCheckedChange={onToggleDotfiles}>
+          <DropdownMenuCheckboxItem
+            checked={props.showDotfiles}
+            onCheckedChange={props.onToggleDotfiles}
+          >
             {t('auto.components.right.sidebar.FileExplorerToolbar.78f133232c', 'Show Dotfiles')}
             {toggleDotfilesShortcut ? (
               <DropdownMenuShortcut>{toggleDotfilesShortcut}</DropdownMenuShortcut>
@@ -292,10 +281,10 @@ export function FileExplorerToolbar({
             {t('fileExplorer.compactFolders', 'Compact Folders')}
           </DropdownMenuCheckboxItem>
           <FileExplorerSortMenu />
-          {showGitIgnoredFilesToggle ? (
+          {props.showGitIgnoredFilesToggle ? (
             <DropdownMenuCheckboxItem
-              checked={showGitIgnoredFiles}
-              onCheckedChange={onToggleGitIgnoredFiles}
+              checked={props.showGitIgnoredFiles}
+              onCheckedChange={props.onToggleGitIgnoredFiles}
             >
               {t(
                 'auto.components.right.sidebar.FileExplorerToolbar.d238264654',
@@ -305,16 +294,16 @@ export function FileExplorerToolbar({
           ) : null}
           <DropdownMenuSeparator />
           <WorktreeOpenInMenuItems
-            worktreePath={worktreePath}
-            connectionId={connectionId}
-            runtimeEnvironmentId={runtimeEnvironmentId}
+            worktreePath={props.worktreePath}
+            connectionId={props.connectionId}
+            runtimeEnvironmentId={props.runtimeEnvironmentId}
             ownerUnresolved={ownerUnresolved}
             workspace={workspaceId ? { workspaceId } : null}
             formatLabel={formatOpenInAppLabel}
           />
         </DropdownMenuContent>
       </DropdownMenu>
-      {closeButton}
+      {props.closeButton}
     </div>
   )
 }

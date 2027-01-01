@@ -3,7 +3,7 @@ import * as z from 'zod'
 import { Timer } from 'lucide-react-native'
 import type { ActionSheetAction } from '../../components/sheets/ActionSheetModal'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { ConnectionState } from '../../transport/connection/connection-state'
@@ -32,25 +32,17 @@ export function workerSubjectOf(tab: MobileSessionTab | undefined): MobileWorker
 
 const autoCloseReplySchema = z.unknown().transform(readWorkerAutoCloseReply)
 
-const workerAutoCloseRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'orchestration.worker-auto-close',
-    method: 'orchestration.workerAutoClose',
-    acceptance: 'object-result-or-null',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('worker-auto-close', autoCloseReplySchema)
-  })
-)
+const workerAutoCloseRead = deferredRpc.objectOrNull({
+  name: 'orchestration.worker-auto-close',
+  method: 'orchestration.workerAutoClose',
+  read: rpcResultVariant('worker-auto-close', autoCloseReplySchema)
+})
 
-const workerKeepOpenSet = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'orchestration.worker-keep-open',
-    method: 'orchestration.workerKeepOpen',
-    acceptance: 'object-result-or-null',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('worker-keep-open', autoCloseReplySchema)
-  })
-)
+const workerKeepOpenSet = deferredRpc.objectOrNull({
+  name: 'orchestration.worker-keep-open',
+  method: 'orchestration.workerKeepOpen',
+  read: rpcResultVariant('worker-keep-open', autoCloseReplySchema)
+})
 
 const REQUEST_OPTIONS = { timeoutMs: 5_000, budgetSpansConnect: true }
 

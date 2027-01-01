@@ -1,5 +1,4 @@
 import type { TerminalIdentityReadContext } from '../query/terminal-identity-read-context'
-import type { AgentStatusOrchestrationContext } from '../../../../shared/agent-status/contracts/agent-status-types'
 import { MioRuntimeWithVerifyOrchestrationCompatibilityCaller } from '../../orchestration/terminal-authority/verify-orchestration-compatibility-caller'
 import type { OrchestrationCompatibilityTerminalAuthority } from '../../orchestration/terminal-authority/orchestration-compatibility-authority'
 import { createHash } from 'node:crypto'
@@ -25,7 +24,6 @@ import { matchesProcessIncarnation } from '../../orchestration/terminal-authorit
 import { claimIdleShellPrompt } from '../input/idle-shell-prompt-claim'
 
 export abstract class MioRuntimeWithGetOrchestrationDispatchAuthority extends MioRuntimeWithVerifyOrchestrationCompatibilityCaller {
-  protected abstract getExistingTerminalHandlesForPtyId(ptyId: string): string[]
   getTerminalProcessIncarnation(
     handle: string,
     context?: TerminalIdentityReadContext
@@ -53,9 +51,6 @@ export abstract class MioRuntimeWithGetOrchestrationDispatchAuthority extends Mi
     // Legacy providers retain the runtime/PTY/generation fence.
     return `${this.runtimeId}:${record.ptyId}:${record.ptyGeneration}`
   }
-  abstract getAgentStatusOrchestrationContextForPaneKey(
-    paneKey: string
-  ): AgentStatusOrchestrationContext | undefined
 
   /** Every pane key this PTY could be addressed by, including restored receipts. */
   protected collectPaneKeysForPty(ptyId: string): Set<string> {

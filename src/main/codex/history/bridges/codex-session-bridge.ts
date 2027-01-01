@@ -1,5 +1,6 @@
-import { access, lstat, mkdir, readFile, readlink, rename, rm } from 'node:fs/promises'
+import { lstat, mkdir, readFile, readlink, rename, rm } from 'node:fs/promises'
 import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path'
+import { pathExists } from '../../../filesystem/path-exists'
 import {
   getMioManagedCodexHomePath,
   getSystemCodexHomePath
@@ -55,15 +56,6 @@ export function startSystemCodexSessionBridgeInBackground(
     }
   })
   return task
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path)
-    return true
-  } catch {
-    return false
-  }
 }
 
 export async function syncSystemCodexSessionsIntoManagedHomeIncrementally(

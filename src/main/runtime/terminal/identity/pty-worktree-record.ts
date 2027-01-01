@@ -45,16 +45,6 @@ export abstract class MioRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceRe
     }
   }
 
-  protected abstract nextTitleObservationSequence(): number
-
-  protected abstract setPtyManagementTitleFromObservedTitle(
-    pty: RuntimePtyWorktreeRecord,
-    title: string | null | undefined,
-    observedAt: number
-  ): void
-
-  protected abstract invalidatePtyIncarnationHandle(ptyId: string): void
-
   /** Date changed inventory titles once so reconciliation cannot masquerade as new shell evidence. */
   protected recordPtyWorktree(
     ptyId: string,

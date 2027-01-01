@@ -12,7 +12,7 @@ const PAGE_ID = `e2e-guest-suppress-${Date.now().toString(36)}`
 // default key handling to suppress; a bare button proves nothing.
 const guestHtml = `<!doctype html><html><body><div id="ed" contenteditable="true">hello</div><input id="f" value="world"><script>document.getElementById("f").focus();</script></body></html>`
 
-const { serve, prepareGuest, childEvaluate, childKey, closeGuest } = createHiddenGuestProbe({
+const { serve, prepareGuest, childEvaluate, pressCtrlChord, closeGuest } = createHiddenGuestProbe({
   html: guestHtml,
   port: PORT,
   pageId: PAGE_ID
@@ -75,37 +75,6 @@ try {
   })
   step('main-window observers installed')
 
-  async function pressCtrlLetter(letter) {
-    const lower = letter.toLowerCase()
-    const upper = letter.toUpperCase()
-    await childKey(page, {
-      type: 'keyDown',
-      key: 'Control',
-      code: 'ControlLeft',
-      windowsVirtualKeyCode: 17
-    })
-    await childKey(page, {
-      type: 'keyDown',
-      modifiers: 2,
-      key: lower,
-      code: `Key${upper}`,
-      windowsVirtualKeyCode: upper.charCodeAt(0)
-    })
-    await childKey(page, {
-      type: 'keyUp',
-      modifiers: 2,
-      key: lower,
-      code: `Key${upper}`,
-      windowsVirtualKeyCode: upper.charCodeAt(0)
-    })
-    await childKey(page, {
-      type: 'keyUp',
-      key: 'Control',
-      code: 'ControlLeft',
-      windowsVirtualKeyCode: 17
-    })
-  }
-
   async function bridgeCount() {
     const native = await page.evaluate(() => window.__guestSuppressNative ?? [])
     return native.length
@@ -113,7 +82,7 @@ try {
 
   async function pressAndWaitLetter(letter) {
     const before = await childEvaluate(page, 'window.__suppressSeen.length')
-    await pressCtrlLetter(letter)
+    await pressCtrlChord(page, letter)
     let record
     for (let attempt = 0; attempt < 100; attempt++) {
       const seen = await childEvaluate(page, 'window.__suppressSeen')

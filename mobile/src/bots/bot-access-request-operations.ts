@@ -4,40 +4,31 @@ import type { BotAccessDecision } from '../../../src/shared/connector-bot-access
 import { salvagingArray } from '../../../src/shared/validation/zod-salvage'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { readHostMethodReply } from '../host-screen/sidebar-feed/host-sidebar-feed-operations'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 
 // The host answers as BotSlackResult; a request it can't read is dropped, not the whole list.
 const hostRefusal = z.looseObject({ ok: z.literal(false), error: z.string() })
 
-export const botAccessRequestsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.access.list-or-skip',
-    method: 'bots.access.list',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'bot-access-requests',
-      z.union([
-        z.looseObject({ ok: z.literal(true), value: salvagingArray(ConnectorAccessRequest) }),
-        hostRefusal
-      ])
-    )
-  })
-)
+export const botAccessRequestsRead = deferredRpc.successOrSkip({
+  name: 'bots.access.list-or-skip',
+  method: 'bots.access.list',
+  read: rpcResultVariant(
+    'bot-access-requests',
+    z.union([
+      z.looseObject({ ok: z.literal(true), value: salvagingArray(ConnectorAccessRequest) }),
+      hostRefusal
+    ])
+  )
+})
 
-const accessRequestDecide = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.access.decide',
-    method: 'bots.access.decide',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'bot-access-decided',
-      z.union([z.looseObject({ ok: z.literal(true) }), hostRefusal])
-    )
-  })
-)
+const accessRequestDecide = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.access.decide',
+  read: rpcResultVariant(
+    'bot-access-decided',
+    z.union([z.looseObject({ ok: z.literal(true) }), hostRefusal])
+  )
+})
 
 const DECIDE_FAILED_CODE = 'failed'
 

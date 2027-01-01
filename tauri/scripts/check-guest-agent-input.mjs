@@ -9,7 +9,7 @@ const PORT = 19235
 const PAGE_ID = `e2e-guest-agent-${Date.now().toString(36)}`
 const guestHtml = `<!doctype html><html><body><input id="f" value=""><script>document.getElementById("f").focus();</script></body></html>`
 
-const { serve, prepareGuest, childEvaluate, childKey, closeGuest } = createHiddenGuestProbe({
+const { serve, prepareGuest, childEvaluate, pressCtrlChord, closeGuest } = createHiddenGuestProbe({
   html: guestHtml,
   port: PORT,
   pageId: PAGE_ID,
@@ -50,37 +50,7 @@ try {
   const boundMatch = chords.find((chord) => /^c:1000:Key[A-Z]$/.test(chord))
   assert.ok(boundMatch, 'No Ctrl+letter chord in the live set to test against.')
   const letter = boundMatch.slice('c:1000:Key'.length)
-  const upper = letter.toUpperCase()
   step(`agent chord=Ctrl+${letter}`)
-
-  async function pressLetter() {
-    await childKey(page, {
-      type: 'keyDown',
-      key: 'Control',
-      code: 'ControlLeft',
-      windowsVirtualKeyCode: 17
-    })
-    await childKey(page, {
-      type: 'keyDown',
-      modifiers: 2,
-      key: letter.toLowerCase(),
-      code: `Key${upper}`,
-      windowsVirtualKeyCode: upper.charCodeAt(0)
-    })
-    await childKey(page, {
-      type: 'keyUp',
-      modifiers: 2,
-      key: letter.toLowerCase(),
-      code: `Key${upper}`,
-      windowsVirtualKeyCode: upper.charCodeAt(0)
-    })
-    await childKey(page, {
-      type: 'keyUp',
-      key: 'Control',
-      code: 'ControlLeft',
-      windowsVirtualKeyCode: 17
-    })
-  }
 
   async function guestCount() {
     const seen = await childEvaluate(page, 'window.__agentSeen')
@@ -96,7 +66,7 @@ try {
   await invoke(page, 'mio_browser_agent_input_begin', { browserPageId: PAGE_ID })
   const seenBefore = await guestCount()
   const bridgedBefore = await bridgeCount()
-  await pressLetter()
+  await pressCtrlChord(page, letter)
   let agentSeen = -1
   for (let attempt = 0; attempt < 100; attempt++) {
     agentSeen = await guestCount()
@@ -118,7 +88,7 @@ try {
   // Unmarked again: the same chord bridges (grace expiry is covered by unit test timing).
   await delay(800)
   const bridgedAfterEnd = await bridgeCount()
-  await pressLetter()
+  await pressCtrlChord(page, letter)
   let bridged = bridgedAfterEnd
   for (let attempt = 0; attempt < 100; attempt++) {
     bridged = await bridgeCount()

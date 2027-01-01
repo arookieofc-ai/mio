@@ -5,15 +5,7 @@ import type {
   WorkspaceProblem
 } from '../../../../../shared/rpc-contract/editor/openidea-problems'
 type Severity = WorkspaceProblem['severity']
-export function ProblemResults({
-  page,
-  busy,
-  offset,
-  setOffset,
-  severity,
-  setSeverity,
-  open
-}: {
+export function ProblemResults(props: {
   page: ProblemsPage
   busy: boolean
   offset: number
@@ -22,6 +14,7 @@ export function ProblemResults({
   setSeverity: (value?: Severity) => void
   open: (index: number) => void
 }) {
+  const { page, open } = props
   const t = useTranslate()
   const status =
     page.state === 'cancelled'
@@ -73,11 +66,11 @@ export function ProblemResults({
       {page.stored > 0 && (
         <ProblemList
           page={page}
-          busy={busy}
-          offset={offset}
-          setOffset={setOffset}
-          severity={severity}
-          setSeverity={setSeverity}
+          busy={props.busy}
+          offset={props.offset}
+          setOffset={props.setOffset}
+          severity={props.severity}
+          setSeverity={props.setSeverity}
           open={(item) => open(item.index)}
         />
       )}

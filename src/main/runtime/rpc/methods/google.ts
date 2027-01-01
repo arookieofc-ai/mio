@@ -26,7 +26,8 @@ import {
 import type { MioRuntimeService } from '../../mio-runtime'
 import type { Bot } from '../../../../shared/bot-types'
 import { BotFailureError } from '../../../../shared/bots/bot-failure-copy'
-import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import { InvalidArgumentError, type RpcContext } from '../core'
 import { isAgentRpcCaller, rpcCallerOperationKey } from '../callers/rpc-caller-identity'
 import { googleCallerAccount } from '../google-caller-api'
 import { readGoogleDefaultAccount } from '../../../google/google-credential-store'
@@ -132,14 +133,10 @@ function sameGoogleAccess(
 }
 
 export const GOOGLE_METHODS = [
-  defineMethod({
-    name: 'google.status',
-    permission: 'workspace',
-    params: GoogleStatusParams,
-    handler: async (
-      { check, botToken },
-      { runtime, pairedDeviceId }
-    ): Promise<GoogleStatusView> => {
+  workspaceMethod(
+    'google.status',
+    GoogleStatusParams,
+    async ({ check, botToken }, { runtime, pairedDeviceId }): Promise<GoogleStatusView> => {
       const connect = await google()
       // A bot without every account sees (and a check reads tokens of) only its own accounts, none
       // while Google is off for it, and the default its own calls use; the owner sees them all.
@@ -158,30 +155,23 @@ export const GOOGLE_METHODS = [
         ...(clientKey ? { clientKey } : {})
       }
     }
-  }),
-  defineMethod({
-    name: 'google.client.import',
-    permission: 'workspace',
-    params: GoogleClientImportParams,
-    handler: async ({ botToken, file }, ctx) => {
+  ),
+  workspaceMethod(
+    'google.client.import',
+    GoogleClientImportParams,
+    async ({ botToken, file }, ctx) => {
       refuseFromBot(botToken, ctx)
       return { client: await (await google()).importClient(file) }
     }
+  ),
+  workspaceMethod('google.client.export', GoogleClientExportParams, async ({ botToken }, ctx) => {
+    refuseFromBot(botToken, ctx)
+    return { file: await (await google()).exportClient() }
   }),
-  defineMethod({
-    name: 'google.client.export',
-    permission: 'workspace',
-    params: GoogleClientExportParams,
-    handler: async ({ botToken }, ctx) => {
-      refuseFromBot(botToken, ctx)
-      return { file: await (await google()).exportClient() }
-    }
-  }),
-  defineMethod({
-    name: 'google.signIn.start',
-    permission: 'workspace',
-    params: GoogleSignInStartParams,
-    handler: async ({ botToken, callerLoopbackPort, account, services, currentApp }, ctx) => {
+  workspaceMethod(
+    'google.signIn.start',
+    GoogleSignInStartParams,
+    async ({ botToken, callerLoopbackPort, account, services, currentApp }, ctx) => {
       refuseFromBot(botToken, ctx)
       // Only a person at this host sees a browser opened here; a paired device opens its own.
       const here = ctx.caller?.kind === 'local-cli' || ctx.caller?.kind === 'desktop'
@@ -193,43 +183,36 @@ export const GOOGLE_METHODS = [
         openBrowser: here && callerLoopbackPort === undefined
       })
     }
-  }),
-  defineMethod({
-    name: 'google.signIn.wait',
-    permission: 'workspace',
-    params: GoogleSignInWaitParams,
-    handler: async ({ flowId, afterRevision }, ctx) =>
+  ),
+  workspaceMethod(
+    'google.signIn.wait',
+    GoogleSignInWaitParams,
+    async ({ flowId, afterRevision }, ctx) =>
       (await google()).waitSignIn(flowOwner(ctx), flowId, afterRevision, ctx.signal)
-  }),
-  defineMethod({
-    name: 'google.finishSignIn',
-    permission: 'workspace',
-    params: GoogleFinishSignInParams,
-    handler: async ({ flowId, address }, ctx) =>
+  ),
+  workspaceMethod(
+    'google.finishSignIn',
+    GoogleFinishSignInParams,
+    async ({ flowId, address }, ctx) =>
       (await google()).finishSignIn(flowOwner(ctx), flowId, address)
-  }),
-  defineMethod({
-    name: 'google.signIn.cancel',
-    permission: 'workspace',
-    params: GoogleSignInFlowParams,
-    handler: async ({ flowId }, ctx) => (await google()).cancelSignIn(flowOwner(ctx), flowId)
-  }),
-  defineMethod({
-    name: 'google.disconnect',
-    permission: 'workspace',
-    params: GoogleDisconnectParams,
-    handler: async ({ botToken, account, revoke }, ctx) => {
+  ),
+  workspaceMethod('google.signIn.cancel', GoogleSignInFlowParams, async ({ flowId }, ctx) =>
+    (await google()).cancelSignIn(flowOwner(ctx), flowId)
+  ),
+  workspaceMethod(
+    'google.disconnect',
+    GoogleDisconnectParams,
+    async ({ botToken, account, revoke }, ctx) => {
       refuseFromBot(botToken, ctx)
       const connect = await google()
       return connect.disconnect(await pickAccount(connect, account), revoke === true)
     }
-  }),
-  defineMethod({
-    name: 'google.default.set',
-    permission: 'workspace',
-    params: GoogleDefaultSetParams,
-    // A bot with Google on may switch the default when its owner asks; it only picks among connected accounts.
-    handler: async ({ botToken, account }, ctx) => {
+  ),
+  // A bot with Google on may switch the default when its owner asks; it only picks among connected accounts.
+  workspaceMethod(
+    'google.default.set',
+    GoogleDefaultSetParams,
+    async ({ botToken, account }, ctx) => {
       const refusal = readGoogleRefusal(ctx.runtime, botToken, ctx.pairedDeviceId)
       if (refusal) {
         throw new InvalidArgumentError(refusal)
@@ -238,15 +221,11 @@ export const GOOGLE_METHODS = [
       await googleCallerAccount({ botToken, account }, ctx)
       return { defaultAccount: await (await google()).setDefaultAccount(account) }
     }
-  }),
-  defineMethod({
-    name: 'google.bot.set',
-    permission: 'workspace',
-    params: GoogleBotAccessSetParams,
-    handler: async (
-      { botToken, botId, on, accounts, allAccounts, basedOn, confirmedAskers },
-      ctx
-    ) => {
+  ),
+  workspaceMethod(
+    'google.bot.set',
+    GoogleBotAccessSetParams,
+    async ({ botToken, botId, on, accounts, allAccounts, basedOn, confirmedAskers }, ctx) => {
       refuseFromBot(botToken, ctx)
       ctx.runtime.bots.assertEnabled()
       const bot = await ctx.runtime.bots.update(botId, (current) => {
@@ -278,12 +257,11 @@ export const GOOGLE_METHODS = [
         ...(warning ? { warning } : {})
       }
     }
-  }),
-  defineMethod({
-    name: 'google.bot.connected',
-    permission: 'workspace',
-    params: GoogleBotConnectedParams,
-    handler: async ({ botToken, botId, account, sessionId }, ctx) => {
+  ),
+  workspaceMethod(
+    'google.bot.connected',
+    GoogleBotConnectedParams,
+    async ({ botToken, botId, account, sessionId }, ctx) => {
       refuseFromBot(botToken, ctx)
       // The card runs in the owner's Mio; an agent's CLI never answers for it.
       if (isAgentRpcCaller(ctx.caller)) {
@@ -298,5 +276,5 @@ export const GOOGLE_METHODS = [
       const line = googleConnectedLine(account, await connect.defaultAccount())
       return tellBotCardAnswer(ctx.runtime, botId, sessionId, line)
     }
-  })
+  )
 ] as const

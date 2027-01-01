@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isTerminalLeafId } from '../stable-pane-id'
 import { terminalTabSchema } from '../../workspace-session/workspace-session-schema'
 import { terminalPaneLayoutNodeSchema } from './terminal-layout-snapshot-schema'
@@ -23,29 +23,25 @@ const NewTabRow = lazyZodSchema(() =>
 )
 
 // Optional fields degrade alone: a malformed one is dropped, not the whole placement.
-const NewTabPlacement = lazyZodSchema(() =>
-  z.object({
-    kind: z.literal('new-tab'),
-    row: NewTabRow.optional().catch(undefined)
-  })
-)
+const NewTabPlacement = lazyZodObject(() => ({
+  kind: z.literal('new-tab'),
+  row: NewTabRow.optional().catch(undefined)
+}))
 
-const SplitPlacement = lazyZodSchema(() =>
-  z.object({
-    kind: z.literal('split'),
-    parentLeafId: z
-      .string()
-      .max(128)
-      .refine((value): boolean => isTerminalLeafId(value)),
-    direction: z.enum(['horizontal', 'vertical']),
-    ratio: z.number().optional().catch(undefined),
-    /** The tab's tree after the split, which `parentLeafId` alone can't express (subtrees, before/after). */
-    proposedRoot: terminalPaneLayoutNodeSchema.optional().catch(undefined)
-  })
-)
+const SplitPlacement = lazyZodObject(() => ({
+  kind: z.literal('split'),
+  parentLeafId: z
+    .string()
+    .max(128)
+    .refine((value): boolean => isTerminalLeafId(value)),
+  direction: z.enum(['horizontal', 'vertical']),
+  ratio: z.number().optional().catch(undefined),
+  /** The tab's tree after the split, which `parentLeafId` alone can't express (subtrees, before/after). */
+  proposedRoot: terminalPaneLayoutNodeSchema.optional().catch(undefined)
+}))
 
 // An existing tab whose layout is still empty.
-const RootPlacement = lazyZodSchema(() => z.object({ kind: z.literal('root') }))
+const RootPlacement = lazyZodObject(() => ({ kind: z.literal('root') }))
 
 const TerminalPanePlacementSchema = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [NewTabPlacement, SplitPlacement, RootPlacement])

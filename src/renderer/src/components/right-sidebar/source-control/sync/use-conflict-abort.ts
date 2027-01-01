@@ -1,3 +1,4 @@
+import type { SourceControlPanelFoundation } from '../panel/use-panel-foundation'
 import { useCallback } from 'react'
 import { requireGitOwnerTarget } from './worktree-git-owner-target'
 import { toast } from 'sonner'
@@ -8,17 +9,11 @@ import {
   abortRuntimeGitMerge,
   abortRuntimeGitRebase
 } from '@/runtime/source-control/git/runtime-git-sync-client'
-import type {
-  GitAbortOperationRequest,
-  GitConflictOperation
-} from '../../../../../../shared/git/status/git-status-types'
+import type { GitAbortOperationRequest } from '../../../../../../shared/git/status/git-status-types'
 import type { AbortConflictOperation } from '../listing/operation-target'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
-import type { SourceControlWorktreeOperationState } from '../panel/use-worktree-operation-state'
 import { refreshSourceControlAfterRemoteAction } from './remote-refresh'
 import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { toastIfOperationRunChanged } from './operation-run-changed-toast'
-import type { SourceControlStatusRefresh } from './use-status-refresh'
 import { runWithFinally } from '@/lib/run-with-finally'
 
 /** `confirmed`: the caller already confirmed in place, so skip the dialog. `expectedRunIdentity`:
@@ -34,16 +29,7 @@ export function useSourceControlConflictAbort({
   refreshBranchCompareRef,
   refreshGitHistoryRef,
   worktreePath
-}: {
-  activeRepoTarget: SourceControlWorktreeContext['activeRepoTarget']
-  activeWorktreeId: string | null
-  conflictOperation: GitConflictOperation
-  operationStore: SourceControlWorktreeOperationState['operationStore']
-  refreshActiveGitStatusAfterMutation: SourceControlStatusRefresh['refreshActiveGitStatusAfterMutation']
-  refreshBranchCompareRef: React.RefObject<() => Promise<void>>
-  refreshGitHistoryRef: React.RefObject<() => Promise<void>>
-  worktreePath: string | null
-}) {
+}: SourceControlPanelFoundation) {
   const scope = useSourceControlScope()
   const confirmAction = useConfirmationDialog()
 

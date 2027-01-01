@@ -19,38 +19,3 @@ export function fingerprintString(value: string): string {
   }
   return `${value.length}:${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`
 }
-
-export type StringListFingerprinter = {
-  push: (item: string) => void
-  digest: () => string
-}
-
-/** Incremental string-list fingerprinting without an intermediate string array. */
-export function createStringListFingerprinter(): StringListFingerprinter {
-  // Store 32-bit unsigned hashes in a typed array and mix in locals so V8 never boxes HeapNumbers into closure slots.
-  const hashes = new Uint32Array(2)
-  hashes[0] = FNV_OFFSET_A
-  hashes[1] = FNV_OFFSET_B
-  let count = 0
-  let totalChars = 0
-  return {
-    push(item: string): void {
-      const i = count
-      count += 1
-      totalChars += item.length
-      let h1 = mixCodeUnit(hashes[0], item.length, FNV_PRIME_A)
-      let h2 = mixCodeUnit(hashes[1], item.length ^ i, FNV_PRIME_B)
-      for (let j = 0; j < item.length; j += 1) {
-        const unit = item.charCodeAt(j)
-        h1 = mixCodeUnit(h1, unit, FNV_PRIME_A)
-        h2 = mixCodeUnit(h2, unit ^ (j & 0xff), FNV_PRIME_B)
-      }
-      // Delimiter sentinel prevents ["ab","c"] colliding with ["a","bc"].
-      hashes[0] = mixCodeUnit(h1, 0xfffe, FNV_PRIME_A)
-      hashes[1] = mixCodeUnit(h2, 0xffff, FNV_PRIME_B)
-    },
-    digest(): string {
-      return `${count}:${totalChars}:${hashes[0].toString(16).padStart(8, '0')}${hashes[1].toString(16).padStart(8, '0')}`
-    }
-  }
-}

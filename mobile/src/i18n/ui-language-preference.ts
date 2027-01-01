@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../src/shared/events/void-listeners'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useSyncExternalStore } from 'react'
 import { SUPPORTED_UI_LOCALES, type SupportedUiLocale } from '../../../src/shared/i18n/ui-locale'
@@ -14,7 +15,7 @@ let preference: MobileUiLanguagePreference = UI_LANGUAGE_SYSTEM
 // A choice made while the saved one is still loading wins over the stale read.
 let chosenThisLaunch = false
 let started: Promise<void> | null = null
-const preferenceListeners = new Set<() => void>()
+const { notify, subscribe: subscribePreference } = createVoidListeners()
 
 export function isMobileUiLanguagePreference(value: unknown): value is MobileUiLanguagePreference {
   return value === UI_LANGUAGE_SYSTEM || SUPPORTED_UI_LOCALES.some((locale) => locale === value)
@@ -29,9 +30,7 @@ export function resolveMobileUiLocale(
 
 function adoptPreference(next: MobileUiLanguagePreference): Promise<void> {
   preference = next
-  for (const listener of preferenceListeners) {
-    listener()
-  }
+  notify()
   return activateMobileUiLocale(resolveMobileUiLocale(next))
 }
 
@@ -63,13 +62,6 @@ export function followDeviceUiLocale(deviceTags: readonly string[]): Promise<voi
   return preference === UI_LANGUAGE_SYSTEM
     ? activateMobileUiLocale(resolveUiLocaleFromTags(deviceTags))
     : Promise.resolve()
-}
-
-function subscribePreference(listener: () => void): () => void {
-  preferenceListeners.add(listener)
-  return () => {
-    preferenceListeners.delete(listener)
-  }
 }
 
 export function useMobileUiLanguagePreference(): MobileUiLanguagePreference {

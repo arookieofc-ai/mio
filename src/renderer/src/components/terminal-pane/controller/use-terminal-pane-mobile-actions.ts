@@ -4,60 +4,10 @@ import { useTerminalPaneHeaderActions } from '../titles/use-terminal-pane-header
 import type { TerminalPaneContextController } from './use-terminal-pane-context-actions'
 
 export function useTerminalPaneMobileActions(controller: TerminalPaneContextController) {
-  const {
-    cwd,
-    expandedPaneIdRef,
-    isVisibleRef,
-    managerRef,
-    paneCwdRef,
-    paneTransportsRef,
-    refreshMobileOverlays,
-    setTerminalError,
-    settingsRef,
-    tabId,
-    toggleExpandPane,
-    worktreeId
-  } = controller
-  const { restorePaneTerminalFit, restoreAllTerminalFits } = useMobileTerminalFitActions({
-    isVisibleRef,
-    managerRef,
-    paneTransportsRef,
-    refreshMobileOverlays,
-    settingsRef
-  })
-  const {
-    terminalShouldHandleMiddleClick,
-    handlePrimarySelectionMiddleMouseDown,
-    handlePrimarySelectionAuxClick
-  } = useTerminalPrimarySelectionActions({
-    managerRef,
-    paneTransportsRef,
-    setTerminalError,
-    settingsRef,
-    tabId
-  })
-  const { activatePaneTitleInteraction, splitTerminalPaneFromHeader, beginPaneDragFromHeader } =
-    useTerminalPaneHeaderActions({
-      managerRef,
-      paneTransportsRef,
-      paneCwdRef,
-      cwd,
-      worktreeId,
-      tabId,
-      expandedPaneIdRef,
-      toggleExpandPane
-    })
-
-  return {
-    restorePaneTerminalFit,
-    restoreAllTerminalFits,
-    terminalShouldHandleMiddleClick,
-    handlePrimarySelectionMiddleMouseDown,
-    handlePrimarySelectionAuxClick,
-    activatePaneTitleInteraction,
-    splitTerminalPaneFromHeader,
-    beginPaneDragFromHeader
-  }
+  const fit = useMobileTerminalFitActions(controller)
+  const selection = useTerminalPrimarySelectionActions(controller)
+  const header = useTerminalPaneHeaderActions(controller)
+  return { ...fit, ...selection, ...header }
 }
 
 export type TerminalPaneMobileController = TerminalPaneContextController &

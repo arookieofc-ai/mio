@@ -1,13 +1,7 @@
-import { useRef, type Dispatch, type SetStateAction } from 'react'
+import { useRef } from 'react'
 import { useMountedEffect } from '../../../hooks/use-mounted-ref'
 import { translate } from '../../../i18n/mobile-i18n'
-import type { ConnectionState } from '../../../transport/connection/connection-state'
-import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import type { MobileDiffReviewQueueItem } from '../diff-state/mobile-diff-review-queue'
-import type {
-  ComposerState,
-  ReviewScreenState
-} from '../diff-state/mobile-diff-review-screen-model'
 import type { ReviewSheet, ReviewSheetIntents } from './mobile-diff-review-sheets'
 import type { MobileReviewTerminalTab } from '../terminal-delivery/review-terminal-reply-schema'
 import type { MobileDiffReviewNoteDraft } from '../review-notes/use-mobile-diff-review-note-draft'
@@ -20,54 +14,33 @@ import { useMobileDiffReviewSendActions } from './use-mobile-diff-review-send-ac
 import { useMobileDiffReviewRangeNote } from '../review-notes/use-mobile-diff-review-range-note'
 import { connectionRetryAction } from '../../../transport/connection/connection-retry-action'
 
-type InteractionInput = {
-  client: RpcClient | null
-  connState: ConnectionState
-  hostCapabilities: readonly string[]
-  hostId: string
-  worktreeId: string
-  screenState: ReviewScreenState
-  currentItem: MobileDiffReviewQueueItem | null
-  queue: MobileDiffReviewQueueItem[]
-  filteredQueue: MobileDiffReviewQueueItem[]
-  currentIndex: number
-  composer: ComposerState | null
-  composerBody: string
-  setScreenState: Dispatch<SetStateAction<ReviewScreenState>>
-  selectIndex: (index: number) => void
-  /** Keeps a file open by key, through the reload that follows a mutation. */
-  selectKey: (key: string) => void
-  moveSelection: (direction: 'next' | 'previous') => void
-  remoteViewed: (item: MobileDiffReviewQueueItem, viewed: boolean) => Promise<boolean> | null
-  noteDraft: MobileDiffReviewNoteDraft
-  setActionError: Dispatch<SetStateAction<string | null>>
-  setBusyAction: Dispatch<SetStateAction<string | null>>
-  sheets: ReviewSheetIntents
-  loadReviewData: () => Promise<void>
-  onOpenSession: () => void
-  onReconnect: ((hostId: string) => void | Promise<void>) | null
-}
+type InteractionInput = Omit<
+  Parameters<typeof useMobileDiffReviewCommentActions>[0],
+  'navigationRef' | 'noteDraft' | 'sheets'
+> &
+  Parameters<typeof useMobileDiffReviewGitActions>[0] & {
+    hostCapabilities: readonly string[]
+    hostId: string
+    /** Keeps a file open by key, through the reload that follows a mutation. */
+    selectKey: (key: string) => void
+    moveSelection: (direction: 'next' | 'previous') => void
+    noteDraft: MobileDiffReviewNoteDraft
+    sheets: ReviewSheetIntents
+    onOpenSession: () => void
+    onReconnect: ((hostId: string) => void | Promise<void>) | null
+  }
 
 export function useMobileDiffReviewInteractions(input: InteractionInput) {
   const {
     client,
     connState,
-    hostCapabilities,
     hostId,
     worktreeId,
-    screenState,
     currentItem,
-    queue,
     filteredQueue,
     currentIndex,
-    composer,
-    composerBody,
-    setScreenState,
-    selectIndex,
     selectKey,
     moveSelection,
-    remoteViewed,
-    noteDraft,
     setActionError,
     setBusyAction,
     sheets,
@@ -93,43 +66,11 @@ export function useMobileDiffReviewInteractions(input: InteractionInput) {
     saveCommentsAndReviewState,
     saveComposer,
     toggleItemViewed
-  } = useMobileDiffReviewCommentActions({
-    client,
-    connState,
-    worktreeId,
-    screenState,
-    currentItem,
-    queue,
-    filteredQueue,
-    currentIndex,
-    composer,
-    composerBody,
-    setScreenState,
-    selectIndex,
-    navigationRef,
-    remoteViewed,
-    noteDraft,
-    setActionError,
-    sheets
-  })
+  } = useMobileDiffReviewCommentActions({ ...input, navigationRef })
 
-  const saveRangeNote = useMobileDiffReviewRangeNote({
-    worktreeId,
-    screenState,
-    currentItem,
-    composerBody,
-    saveCommentsAndReviewState
-  })
-
-  const { runGitMutation } = useMobileDiffReviewGitActions({
-    client,
-    connState,
-    worktreeId,
-    setActionError,
-    setBusyAction,
-    loadReviewData
-  })
-
+  const noteActions = { ...input, saveCommentsAndReviewState }
+  const saveRangeNote = useMobileDiffReviewRangeNote(noteActions)
+  const { runGitMutation } = useMobileDiffReviewGitActions(input)
   const {
     clearSentNotes,
     copyNotes,
@@ -138,16 +79,7 @@ export function useMobileDiffReviewInteractions(input: InteractionInput) {
     openSendSheet,
     sendNoteNow,
     sendPromptToTerminal
-  } = useMobileDiffReviewSendActions({
-    client,
-    connState,
-    hostCapabilities,
-    worktreeId,
-    screenState,
-    setActionError,
-    sheets,
-    saveCommentsAndReviewState
-  })
+  } = useMobileDiffReviewSendActions(noteActions)
 
   return {
     clearSavedNote,

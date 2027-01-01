@@ -44,27 +44,19 @@ type EditorFileTabContextMenuProps = EditorFileTabActions & {
   ) => void
 }
 
-export function EditorFileTabContextMenu({
-  file,
-  unifiedTabId,
-  groupId,
-  isPinned,
-  isRenaming,
-  tabCount,
-  canRename,
-  canShowMarkdownPreview,
-  resolvedLanguage,
-  repoConnectionId,
-  skipMenuFocusRestoreRef,
-  onActivate,
-  onOpenRenameInput,
-  onTogglePin,
-  onClose,
-  onCloseOthers,
-  onCloseAll,
-  onCloseSplitPane,
-  onOpenMarkdownPreview
-}: EditorFileTabContextMenuProps): React.JSX.Element {
+export function EditorFileTabContextMenu(props: EditorFileTabContextMenuProps): React.JSX.Element {
+  const {
+    file,
+    isPinned,
+    tabCount,
+    resolvedLanguage,
+    repoConnectionId,
+    skipMenuFocusRestoreRef,
+    onActivate,
+    onOpenRenameInput,
+    onClose,
+    onOpenMarkdownPreview
+  } = props
   const t = useTranslate()
   const renameShortcut = useOptionalShortcutLabel('tab.rename')
   const closeShortcut = useOptionalShortcutLabel('tab.close')
@@ -93,12 +85,12 @@ export function EditorFileTabContextMenu({
       }}
     >
       <TabWorkspaceLayoutMenuSection
-        unifiedTabId={unifiedTabId}
-        groupId={groupId}
+        unifiedTabId={props.unifiedTabId}
+        groupId={props.groupId}
         trailingSeparator
       />
       <ContextMenuItem
-        disabled={!canRename || isRenaming}
+        disabled={!props.canRename || props.isRenaming}
         onSelect={() => {
           skipMenuFocusRestoreRef.current = true
         }}
@@ -108,31 +100,31 @@ export function EditorFileTabContextMenu({
         {renameShortcut ? <ContextMenuShortcut>{renameShortcut}</ContextMenuShortcut> : null}
       </ContextMenuItem>
       <ContextMenuSeparator />
-      <ContextMenuItem onSelect={onTogglePin}>
+      <ContextMenuItem onSelect={props.onTogglePin}>
         {isPinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
         {isPinned
           ? t('auto.components.tab.bar.EditorFileTabContextMenu.8e9d603a09', 'Unpin Tab')
           : t('auto.components.tab.bar.EditorFileTabContextMenu.fdd29eb669', 'Pin Tab')}
       </ContextMenuItem>
-      <CopyTabIdMenuItem menuKind="context" unifiedTabId={unifiedTabId} />
+      <CopyTabIdMenuItem menuKind="context" unifiedTabId={props.unifiedTabId} />
       <ContextMenuSeparator />
       <ContextMenuItem onSelect={() => !isPinned && onClose()} disabled={isPinned}>
         <X className="size-3.5" />
         {t('auto.components.tab.bar.EditorFileTabContextMenu.1ba8492c5b', 'Close')}
         {closeShortcut ? <ContextMenuShortcut>{closeShortcut}</ContextMenuShortcut> : null}
       </ContextMenuItem>
-      <ContextMenuItem onSelect={onCloseOthers} disabled={tabCount <= 1}>
+      <ContextMenuItem onSelect={props.onCloseOthers} disabled={tabCount <= 1}>
         <CopyX className="size-3.5" />
         {t('components.tab.bar.EditorFileTabContextMenu.closeOthers', 'Close Others')}
       </ContextMenuItem>
-      <ContextMenuItem onSelect={onCloseAll}>
+      <ContextMenuItem onSelect={props.onCloseAll}>
         <ListX className="size-3.5" />
         {t('auto.components.tab.bar.EditorFileTabContextMenu.ba1369dd24', 'Close All Editor Tabs')}
         {closeAllShortcut ? <ContextMenuShortcut>{closeAllShortcut}</ContextMenuShortcut> : null}
       </ContextMenuItem>
-      <CloseSplitPaneMenuItem menuKind="context" onCloseSplitPane={onCloseSplitPane} />
+      <CloseSplitPaneMenuItem menuKind="context" onCloseSplitPane={props.onCloseSplitPane} />
       {isVirtualEditorFile(file) ? null : <ContextMenuSeparator />}
-      {canShowMarkdownPreview ? (
+      {props.canShowMarkdownPreview ? (
         <>
           <ContextMenuItem
             onSelect={() => {

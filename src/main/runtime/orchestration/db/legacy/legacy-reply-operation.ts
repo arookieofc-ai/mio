@@ -177,14 +177,10 @@ export function insertLegacyOperationReceipt(
   ) as LegacyOperationReceiptRow
 }
 
-const legacyReplyOperationMethods = {
+export const legacyReplyOperationMethods = {
   commitLegacyReplyOperation,
   requireMatchingLegacyOperationReceipt,
   insertLegacyOperationReceipt
 }
 
 export type LegacyReplyOperationMethods = typeof legacyReplyOperationMethods
-
-export function attachLegacyReplyOperation(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, legacyReplyOperationMethods)
-}

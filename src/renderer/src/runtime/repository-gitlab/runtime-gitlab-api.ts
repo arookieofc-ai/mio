@@ -10,6 +10,7 @@ import {
 import type { RuntimeCapability } from '../../../../shared/remote-runtime/protocol/protocol-version'
 import {
   GITLAB_WEB_RPC_METHODS,
+  type WebGitLabRouteKey,
   type WebGitLabRuntimeMethod
 } from '@/web/preload-api/gitlab/web-gitlab-routes'
 import { mapRepoPathArg } from '../source-control/forge/runtime-repo-selector-params'
@@ -37,11 +38,15 @@ export function createRuntimeGitLabApi(transport: RuntimeGitLabTransport): GitLa
   const route = <Result>(method: WebGitLabRuntimeMethod, args?: unknown): Promise<Result> =>
     transport.call<Result>(method, mapRepoPathArg(args))
 
+  const forward =
+    <K extends WebGitLabRouteKey>(key: K) =>
+    (args?: Parameters<GitLabApi[K]>[0]) =>
+      route<GitLabApiResult<K>>(GITLAB_WEB_RPC_METHODS[key], args)
+
   return {
     viewer: () => Promise.resolve(null),
     diagnoseAuth: () => route<GitLabApiResult<'diagnoseAuth'>>(GITLAB_WEB_RPC_METHODS.diagnoseAuth),
-    rateLimit: (args) =>
-      route<GitLabApiResult<'rateLimit'>>(GITLAB_WEB_RPC_METHODS.rateLimit, args),
+    rateLimit: forward('rateLimit'),
     projectSlug: () => Promise.resolve(null),
     mrForBranch: () => Promise.resolve(null),
     mr: () => Promise.resolve(null),
@@ -69,19 +74,13 @@ export function createRuntimeGitLabApi(transport: RuntimeGitLabTransport): GitLa
         }
       }
     },
-    listWorkItems: (args) =>
-      route<GitLabApiResult<'listWorkItems'>>(GITLAB_WEB_RPC_METHODS.listWorkItems, args),
+    listWorkItems: forward('listWorkItems'),
     issue: () => Promise.resolve(null),
-    listIssues: (args) =>
-      route<GitLabApiResult<'listIssues'>>(GITLAB_WEB_RPC_METHODS.listIssues, args),
-    createIssue: (args) =>
-      route<GitLabApiResult<'createIssue'>>(GITLAB_WEB_RPC_METHODS.createIssue, args),
-    updateIssue: (args) =>
-      route<GitLabApiResult<'updateIssue'>>(GITLAB_WEB_RPC_METHODS.updateIssue, args),
-    addIssueComment: (args) =>
-      route<GitLabApiResult<'addIssueComment'>>(GITLAB_WEB_RPC_METHODS.addIssueComment, args),
-    listLabels: (args) =>
-      route<GitLabApiResult<'listLabels'>>(GITLAB_WEB_RPC_METHODS.listLabels, args),
+    listIssues: forward('listIssues'),
+    createIssue: forward('createIssue'),
+    updateIssue: forward('updateIssue'),
+    addIssueComment: forward('addIssueComment'),
+    listLabels: forward('listLabels'),
     // Why empty on method_not_found: a host older than this RPC simply offers no reviewers.
     listAssignableUsers: (args) =>
       route<GitLabApiResult<'listAssignableUsers'>>(
@@ -157,7 +156,7 @@ export function createRuntimeGitLabApi(transport: RuntimeGitLabTransport): GitLa
         ...args,
         state: 'opened'
       }),
-    mergeMR: (args) => route<GitLabApiResult<'mergeMR'>>(GITLAB_WEB_RPC_METHODS.mergeMR, args),
+    mergeMR: forward('mergeMR'),
     updateMR: async (args) => {
       if (
         args.updates.readyForReview &&
@@ -167,20 +166,12 @@ export function createRuntimeGitLabApi(transport: RuntimeGitLabTransport): GitLa
       }
       return route<GitLabApiResult<'updateMR'>>(GITLAB_WEB_RPC_METHODS.updateMR, args)
     },
-    updateMRReviewers: (args) =>
-      route<GitLabApiResult<'updateMRReviewers'>>(GITLAB_WEB_RPC_METHODS.updateMRReviewers, args),
-    addMRComment: (args) =>
-      route<GitLabApiResult<'addMRComment'>>(GITLAB_WEB_RPC_METHODS.addMRComment, args),
-    addMRInlineComment: (args) =>
-      route<GitLabApiResult<'addMRInlineComment'>>(GITLAB_WEB_RPC_METHODS.addMRInlineComment, args),
-    resolveMRDiscussion: (args) =>
-      route<GitLabApiResult<'resolveMRDiscussion'>>(
-        GITLAB_WEB_RPC_METHODS.resolveMRDiscussion,
-        args
-      ),
-    jobTrace: (args) => route<GitLabApiResult<'jobTrace'>>(GITLAB_WEB_RPC_METHODS.jobTrace, args),
-    retryJob: (args) => route<GitLabApiResult<'retryJob'>>(GITLAB_WEB_RPC_METHODS.retryJob, args),
-    workItemByPath: (args) =>
-      route<GitLabApiResult<'workItemByPath'>>(GITLAB_WEB_RPC_METHODS.workItemByPath, args)
+    updateMRReviewers: forward('updateMRReviewers'),
+    addMRComment: forward('addMRComment'),
+    addMRInlineComment: forward('addMRInlineComment'),
+    resolveMRDiscussion: forward('resolveMRDiscussion'),
+    jobTrace: forward('jobTrace'),
+    retryJob: forward('retryJob'),
+    workItemByPath: forward('workItemByPath')
   } satisfies GitLabApi
 }

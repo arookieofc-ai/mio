@@ -4,20 +4,18 @@ import type {
   TelegramPairingPollResponse,
   TelegramPairingStartResponse
 } from '../../shared/connector-bot-telegram-contract'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { ConnectorCloud } from '../connector-cloud/connector-cloud'
 
 const PAIRINGS_PATH = '/v1/telegram/pairings'
 const TIMEOUT_MS = 15_000
 
-const StartSchema = lazyZodSchema(() =>
-  z.object({
-    pairingId: z.string().min(1),
-    suggestedUsername: z.string().min(1),
-    deepLink: z.string().url(),
-    expiresAt: z.number().int().positive()
-  })
-)
+const StartSchema = lazyZodObject(() => ({
+  pairingId: z.string().min(1),
+  suggestedUsername: z.string().min(1),
+  deepLink: z.string().url(),
+  expiresAt: z.number().int().positive()
+}))
 
 const PollSchema = lazyZodSchema(() =>
   z.discriminatedUnion('status', [

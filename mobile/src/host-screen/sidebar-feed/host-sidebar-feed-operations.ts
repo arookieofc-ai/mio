@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { SidebarInputsReadResultSchema } from '../../../../src/shared/sidebar-list/feed/sidebar-inputs-feed-contract'
 import type { SidebarFeedTransport } from '../../../../src/shared/sidebar-feed-client/sidebar-feed-reader'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import { isMobileMethodUnavailableError } from '../../transport/rpc/mobile-method-unavailable'
 import type { RpcResponse } from '../../transport/rpc/rpc-wire-types'
@@ -10,41 +10,29 @@ import { hostReplyErrorTextOrFallback } from '../../transport/rpc/rpc-refusal-me
 
 // Only MIO_SIDEBAR_INPUTS=main pages read this feed; method_not_found or an older allowlist’s forbidden means the page is newer than the host.
 
-export const sidebarInputsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'sidebarInputs.read-or-skip',
-    method: 'sidebarInputs.read',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('sidebar-inputs', SidebarInputsReadResultSchema)
-  })
-)
+export const sidebarInputsRead = deferredRpc.successOrSkip({
+  name: 'sidebarInputs.read-or-skip',
+  method: 'sidebarInputs.read',
+  read: rpcResultVariant('sidebar-inputs', SidebarInputsReadResultSchema)
+})
 
-export const sidebarRepoIconsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'sidebarInputs.repoIcons-or-skip',
-    method: 'sidebarInputs.repoIcons',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'repo-icons',
-      z.object({ icons: z.array(z.object({ id: z.string(), dataUrl: z.string().nullable() })) })
-    )
-  })
-)
+export const sidebarRepoIconsRead = deferredRpc.successOrSkip({
+  name: 'sidebarInputs.repoIcons-or-skip',
+  method: 'sidebarInputs.repoIcons',
+  read: rpcResultVariant(
+    'repo-icons',
+    z.object({ icons: z.array(z.object({ id: z.string(), dataUrl: z.string().nullable() })) })
+  )
+})
 
-export const setCollapsedWrite = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'ui.setCollapsed-or-skip',
-    method: 'ui.setCollapsed',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'collapse-written',
-      z.object({ collapsed: z.boolean(), applied: z.boolean() })
-    )
-  })
-)
+export const setCollapsedWrite = deferredRpc.successOrSkip({
+  name: 'ui.setCollapsed-or-skip',
+  method: 'ui.setCollapsed',
+  read: rpcResultVariant(
+    'collapse-written',
+    z.object({ collapsed: z.boolean(), applied: z.boolean() })
+  )
+})
 
 export type HostMethodReply<Value> =
   | { kind: 'answered'; value: Value }

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { Stats } from 'node:fs'
-import { access, chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
+import { pathExists } from '../../filesystem/path-exists'
 import {
   hasAppImagePathEnvironment,
   resolveAppImageRuntimeIdentityAsync
@@ -205,14 +206,5 @@ async function readShim(shimPath: string): Promise<string | null> {
     return await readFile(shimPath, 'utf8')
   } catch {
     return null
-  }
-}
-
-async function pathExists(filePath: string): Promise<boolean> {
-  try {
-    await access(filePath)
-    return true
-  } catch {
-    return false
   }
 }

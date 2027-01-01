@@ -1,19 +1,12 @@
 import { taskProviderFailure } from '../../../shared/work-items/task-provider-failure'
+import { runLinearMutation } from '../requests/linear-mutation'
 import type { LinearClient } from '@linear/sdk'
 import type { LinearIssueUpdate } from '../../../shared/work-items/issue-mutation-types'
-import { acquire, release } from '../requests/linear-request-concurrency'
-import { clearToken } from '../accounts/linear-token-store'
-import { getClients, isAuthError } from '../accounts/linear-account-client'
-import {
-  ISSUE_BY_UUID_QUERY,
-  type LinearIssueByUuidResponse,
-  type LinearRawVariables
-} from './linear-issue-query-documents'
 import {
   LinearWriteFailure,
   confirmCreatedLinearWrite,
   confirmLinearWrite,
-  mapRawIssueWriteRecord,
+  readIssueWriteRecord,
   requireLinearWriteEntry,
   runLinearWrite,
   type LinearIssueWriteRecord
@@ -39,13 +32,7 @@ export async function createIssue(
   | { ok: true; id: string; identifier: string; title: string; url: string }
   | { ok: false; error: string }
 > {
-  const entry = (await getClients(workspaceId))[0]
-  if (!entry) {
-    return taskProviderFailure('linear.notConnected', 'Not connected to Linear')
-  }
-
-  await acquire()
-  try {
+  return runLinearMutation(workspaceId, async (entry) => {
     const result = await entry.client.createIssue({
       ...(options?.id ? { id: options.id } : {}),
       teamId,
@@ -77,16 +64,7 @@ export async function createIssue(
       title: issue.title,
       url: issue.url
     }
-  } catch (error) {
-    if (isAuthError(error)) {
-      await clearToken(entry.workspace.id)
-      throw error
-    }
-    const message = error instanceof Error ? error.message : String(error)
-    return { ok: false, error: message }
-  } finally {
-    release()
-  }
+  })
 }
 
 export async function createIssueForAgent(
@@ -147,16 +125,37 @@ async function getCreatedIssueRecord(
   client: LinearClient,
   signal?: AbortSignal
 ): Promise<LinearIssueWriteRecord> {
-  signal?.throwIfAborted()
-  const result = await client.client.rawRequest<LinearIssueByUuidResponse, LinearRawVariables>(
-    ISSUE_BY_UUID_QUERY,
-    { id: issueId }
-  )
-  const record = result.data?.issue ?? null
+  const record = await readIssueWriteRecord(client, issueId, signal)
   if (!record) {
     throw new LinearWriteFailure('unconfirmed', 'Issue was created but could not be retrieved')
   }
-  return mapRawIssueWriteRecord(record)
+  return record
+}
+
+// Preserve each caller's field order when serializing the update.
+function updatePayload(
+  updates: LinearIssueUpdate,
+  numericFields: ['estimate', 'priority'] | ['priority', 'estimate']
+): Record<string, unknown> {
+  // labelIds replaces the full set; concurrent label edits between caller read and write can be lost.
+  const fields = [
+    'stateId',
+    'title',
+    'description',
+    'assigneeId',
+    ...numericFields,
+    'dueDate',
+    'labelIds',
+    'projectId',
+    'parentId'
+  ] as const
+  const payload: Record<string, unknown> = {}
+  for (const field of fields) {
+    if (updates[field] !== undefined) {
+      payload[field] = updates[field]
+    }
+  }
+  return payload
 }
 
 export async function updateIssue(
@@ -164,63 +163,16 @@ export async function updateIssue(
   updates: LinearIssueUpdate,
   workspaceId?: string | null
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const entry = (await getClients(workspaceId))[0]
-  if (!entry) {
-    return taskProviderFailure('linear.notConnected', 'Not connected to Linear')
-  }
-
-  await acquire()
-  try {
-    // labelIds replaces the full set; concurrent label edits between caller read and write can be lost.
-    const resolvedLabelIds = updates.labelIds
-
-    const payload: Record<string, unknown> = {}
-    if (updates.stateId !== undefined) {
-      payload.stateId = updates.stateId
-    }
-    if (updates.title !== undefined) {
-      payload.title = updates.title
-    }
-    if (updates.description !== undefined) {
-      payload.description = updates.description
-    }
-    if (updates.assigneeId !== undefined) {
-      payload.assigneeId = updates.assigneeId
-    }
-    if (updates.estimate !== undefined) {
-      payload.estimate = updates.estimate
-    }
-    if (updates.priority !== undefined) {
-      payload.priority = updates.priority
-    }
-    if (updates.dueDate !== undefined) {
-      payload.dueDate = updates.dueDate
-    }
-    if (resolvedLabelIds !== undefined) {
-      payload.labelIds = resolvedLabelIds
-    }
-    if (updates.projectId !== undefined) {
-      payload.projectId = updates.projectId
-    }
-    if (updates.parentId !== undefined) {
-      payload.parentId = updates.parentId
-    }
-
-    const result = await entry.client.updateIssue(id, payload)
+  return runLinearMutation(workspaceId, async (entry) => {
+    const result = await entry.client.updateIssue(
+      id,
+      updatePayload(updates, ['estimate', 'priority'])
+    )
     if (!result.success) {
       return taskProviderFailure('linear.updateFailed', 'Linear update failed')
     }
     return { ok: true }
-  } catch (error) {
-    if (isAuthError(error)) {
-      await clearToken(entry.workspace.id)
-      throw error
-    }
-    const message = error instanceof Error ? error.message : String(error)
-    return { ok: false, error: message }
-  } finally {
-    release()
-  }
+  })
 }
 
 export async function updateIssueForAgent(
@@ -235,38 +187,7 @@ export async function updateIssueForAgent(
     entry,
     options.signal,
     async (client) => {
-      const payload: Record<string, unknown> = {}
-      if (updates.stateId !== undefined) {
-        payload.stateId = updates.stateId
-      }
-      if (updates.title !== undefined) {
-        payload.title = updates.title
-      }
-      if (updates.description !== undefined) {
-        payload.description = updates.description
-      }
-      if (updates.assigneeId !== undefined) {
-        payload.assigneeId = updates.assigneeId
-      }
-      if (updates.priority !== undefined) {
-        payload.priority = updates.priority
-      }
-      if (updates.estimate !== undefined) {
-        payload.estimate = updates.estimate
-      }
-      if (updates.dueDate !== undefined) {
-        payload.dueDate = updates.dueDate
-      }
-      if (updates.labelIds !== undefined) {
-        payload.labelIds = updates.labelIds
-      }
-      if (updates.projectId !== undefined) {
-        payload.projectId = updates.projectId
-      }
-      if (updates.parentId !== undefined) {
-        payload.parentId = updates.parentId
-      }
-      const result = await client.updateIssue(id, payload)
+      const result = await client.updateIssue(id, updatePayload(updates, ['priority', 'estimate']))
       if (!result.success) {
         throw new LinearWriteFailure('failed', 'Linear update failed')
       }

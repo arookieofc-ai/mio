@@ -64,16 +64,7 @@ function stepLabel(step: VmBuildStep, t: Translate): string {
 }
 
 /** The VM create sheet: a named-phase checklist, a failure card with recovery actions, and the recipe log. */
-export function VmBuildSheet({
-  creationId,
-  entry,
-  elapsedLabel,
-  error,
-  onCancel,
-  onRetry,
-  onDismiss,
-  onEditRecipe
-}: {
+export function VmBuildSheet(props: {
   creationId: string
   entry: PendingWorktreeCreation
   elapsedLabel: string
@@ -83,6 +74,7 @@ export function VmBuildSheet({
   onDismiss: () => void
   onEditRecipe: () => void
 }): React.JSX.Element {
+  const { creationId, entry, error } = props
   const t = useTranslate()
   const steps = deriveVmBuildSteps(entry)
   const checkStatus = entry.environmentCheck?.status
@@ -137,13 +129,13 @@ export function VmBuildSheet({
               {t('auto.components.worktree.creation.VmBuildSheet.title', 'Building your VM')}
             </span>
             <span className="text-xs font-normal tabular-nums text-muted-foreground">
-              {elapsedLabel}
+              {props.elapsedLabel}
             </span>
           </div>
           {/* Reserve the slot so the header never shifts when Cancel gives way to the card's actions. */}
           <button
             type="button"
-            onClick={onCancel}
+            onClick={props.onCancel}
             tabIndex={building ? undefined : -1}
             aria-hidden={!building}
             className={cn(
@@ -181,11 +173,13 @@ export function VmBuildSheet({
             canFixWithAgent={Boolean(recipe)}
             onFixWithAgent={fixWithAgent}
             onRetry={
-              checksFailed ? () => resolveVmEnvironmentCheckDecision(creationId, 'retry') : onRetry
+              checksFailed
+                ? () => resolveVmEnvironmentCheckDecision(creationId, 'retry')
+                : props.onRetry
             }
-            onEditRecipe={onEditRecipe}
+            onEditRecipe={props.onEditRecipe}
             onOpenAnyway={() => resolveVmEnvironmentCheckDecision(creationId, 'open-anyway')}
-            onDismiss={onDismiss}
+            onDismiss={props.onDismiss}
           />
         </div>
 

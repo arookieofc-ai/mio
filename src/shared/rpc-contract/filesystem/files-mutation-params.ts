@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { FileOpen, WorktreeSelector } from './files-target-params'
 import { requiredString } from '../rpc-param-primitives'
 
@@ -22,30 +22,26 @@ export const FileMutationOpen = lazyZodSchema(() =>
   })
 )
 
-// Reject missing/non-string content instead of coercing to empty and truncating the file; explicit empty remains valid.
-export const FileWrite = lazyZodSchema(() =>
-  FileMutationOpen.extend({
-    content: z
-      .unknown()
-      .refine((v): v is string => typeof v === 'string', { message: 'Missing file content' })
-  })
-)
+const extendFileMutationOpen = lazyZodExtender(() => FileMutationOpen)
 
-export const FileFormatText = lazyZodSchema(() =>
-  FileMutationOpen.extend({
-    content: z.string().max(2 * 1024 * 1024)
-  })
-)
+// Reject missing/non-string content instead of coercing to empty and truncating the file; explicit empty remains valid.
+export const FileWrite = extendFileMutationOpen(() => ({
+  content: z
+    .unknown()
+    .refine((v): v is string => typeof v === 'string', { message: 'Missing file content' })
+}))
+
+export const FileFormatText = extendFileMutationOpen(() => ({
+  content: z.string().max(2 * 1024 * 1024)
+}))
 
 // Why a separate method: a host too old to honor the precondition answers method_not_found
 // instead of silently dropping the field and writing over newer disk content.
-export const FileWriteDiskPreconditionParam = lazyZodSchema(() =>
-  z.object({
-    expectedSignature: z.string().min(1).max(64),
-    allowMissing: z.boolean().optional(),
-    requireLosslessUtf8: z.boolean().optional()
-  })
-)
+export const FileWriteDiskPreconditionParam = lazyZodObject(() => ({
+  expectedSignature: z.string().min(1).max(64),
+  allowMissing: z.boolean().optional(),
+  requireLosslessUtf8: z.boolean().optional()
+}))
 
 export const FileWriteIfUnchanged = lazyZodSchema(() =>
   FileWrite.extend({
@@ -53,15 +49,13 @@ export const FileWriteIfUnchanged = lazyZodSchema(() =>
   })
 )
 
-export const FileWriteBase64 = lazyZodSchema(() =>
-  FileMutationOpen.extend({
-    contentBase64: z
-      .unknown()
-      .refine((v): v is string => typeof v === 'string', { message: 'Missing file content' })
-      // Buffer.from tolerates malformed base64 and may silently create empty or corrupt files.
-      .refine(isValidRuntimeFileBase64, 'File content must be base64')
-  })
-)
+export const FileWriteBase64 = extendFileMutationOpen(() => ({
+  contentBase64: z
+    .unknown()
+    .refine((v): v is string => typeof v === 'string', { message: 'Missing file content' })
+    // Buffer.from tolerates malformed base64 and may silently create empty or corrupt files.
+    .refine(isValidRuntimeFileBase64, 'File content must be base64')
+}))
 
 export const FileWriteBase64Chunk = lazyZodSchema(() =>
   FileWriteBase64.extend({
@@ -69,35 +63,31 @@ export const FileWriteBase64Chunk = lazyZodSchema(() =>
   })
 )
 
-export const FileRename = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    expectedExecutionHostId: z.string().min(1).optional(),
-    expectedSshTargetId: z.string().min(1).optional(),
-    expectedSshConnectionGeneration: z.number().int().nonnegative().optional(),
-    oldRelativePath: requiredString('Missing source path'),
-    newRelativePath: requiredString('Missing destination path')
-  })
-)
+const extendWorktreeSelector = lazyZodExtender(() => WorktreeSelector)
 
-export const FileCopy = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    expectedExecutionHostId: z.string().min(1).optional(),
-    expectedSshTargetId: z.string().min(1).optional(),
-    expectedSshConnectionGeneration: z.number().int().nonnegative().optional(),
-    sourceRelativePath: requiredString('Missing source path'),
-    destinationRelativePath: requiredString('Missing destination path')
-  })
-)
+export const FileRename = extendWorktreeSelector(() => ({
+  expectedExecutionHostId: z.string().min(1).optional(),
+  expectedSshTargetId: z.string().min(1).optional(),
+  expectedSshConnectionGeneration: z.number().int().nonnegative().optional(),
+  oldRelativePath: requiredString('Missing source path'),
+  newRelativePath: requiredString('Missing destination path')
+}))
 
-export const FileCommitUpload = lazyZodSchema(() =>
-  WorktreeSelector.extend({
-    expectedExecutionHostId: z.string().min(1).optional(),
-    expectedSshTargetId: z.string().min(1).optional(),
-    expectedSshConnectionGeneration: z.number().int().nonnegative().optional(),
-    tempRelativePath: requiredString('Missing temporary path'),
-    finalRelativePath: requiredString('Missing final path')
-  })
-)
+export const FileCopy = extendWorktreeSelector(() => ({
+  expectedExecutionHostId: z.string().min(1).optional(),
+  expectedSshTargetId: z.string().min(1).optional(),
+  expectedSshConnectionGeneration: z.number().int().nonnegative().optional(),
+  sourceRelativePath: requiredString('Missing source path'),
+  destinationRelativePath: requiredString('Missing destination path')
+}))
+
+export const FileCommitUpload = extendWorktreeSelector(() => ({
+  expectedExecutionHostId: z.string().min(1).optional(),
+  expectedSshTargetId: z.string().min(1).optional(),
+  expectedSshConnectionGeneration: z.number().int().nonnegative().optional(),
+  tempRelativePath: requiredString('Missing temporary path'),
+  finalRelativePath: requiredString('Missing final path')
+}))
 
 export const FileReplaceWithUpload = lazyZodSchema(() =>
   FileCommitUpload.extend({
@@ -119,8 +109,6 @@ export const FileCopyEntry = lazyZodSchema(() =>
   })
 )
 
-export const FileDelete = lazyZodSchema(() =>
-  FileMutationOpen.extend({
-    recursive: z.boolean().optional()
-  })
-)
+export const FileDelete = extendFileMutationOpen(() => ({
+  recursive: z.boolean().optional()
+}))

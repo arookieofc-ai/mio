@@ -24,7 +24,6 @@ import {
   resolveGitCommand,
   resolveGitCommandWithoutProbe
 } from './host-routing/git-command-resolution'
-import { prepareWindowsHostGitEnvironment } from './host-routing/windows-host-git-environment'
 import { nonInteractiveGitEnv } from './git-environment/git-process-env'
 import { spawnGitStreamChild } from './git-stream-child-spawn'
 import { isAbandonedWorkerChildError } from '../../worker-thread-child-process/worker-thread-child-process'
@@ -74,16 +73,9 @@ function streamInSpan(
     if (readEnvironmentReady) {
       await readEnvironmentReady
     }
+    // The first resolution can start a WSL environment probe before the stream selects its route.
+    resolveGitCommand(args, gitOptions)
     let resolved = resolveGitCommand(args, gitOptions)
-    const environmentReady = prepareWindowsHostGitEnvironment(
-      resolved,
-      gitOptions.env,
-      options.signal
-    )
-    if (environmentReady) {
-      gitOptions.env = await environmentReady
-    }
-    resolved = resolveGitCommand(args, gitOptions)
     const grant = await acquireGitAdmission({
       args,
       cwd: options.cwd,

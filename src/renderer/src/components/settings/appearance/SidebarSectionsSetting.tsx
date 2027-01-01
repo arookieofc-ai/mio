@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroupNestedRows } from '../section-layout/SettingsGroup'
 import { SettingsRow, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
@@ -10,9 +10,7 @@ export function SidebarSectionsSetting({
   settings,
   updateSettings,
   forceVisible
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+}: SettingsBinding & {
   forceVisible: boolean
 }): React.JSX.Element {
   const sectionsEntry = getSidebarSectionsEntry()

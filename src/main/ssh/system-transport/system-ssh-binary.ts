@@ -1,5 +1,6 @@
 import { constants } from 'node:fs'
 import { access, stat } from 'node:fs/promises'
+import { pathExists } from '../../filesystem/path-exists'
 import { posix, win32 } from 'node:path'
 
 function systemSshPaths(platform: NodeJS.Platform): string[] {
@@ -24,34 +25,6 @@ function* sshPathCandidates(platform: NodeJS.Platform): Generator<string> {
     }
     yield pathApi.join(directory, executable)
   }
-}
-
-async function pathExists(candidate: string): Promise<boolean> {
-  try {
-    await access(candidate)
-    return true
-  } catch {
-    return false
-  }
-}
-
-export async function findSystemSshAsync(): Promise<string | null> {
-  for (const candidate of [
-    ...systemSshPaths(process.platform),
-    ...sshPathCandidates(process.platform)
-  ]) {
-    try {
-      if ((await stat(candidate)).isFile()) {
-        if (process.platform !== 'win32') {
-          await access(candidate, constants.X_OK)
-        }
-        return candidate
-      }
-    } catch {
-      continue
-    }
-  }
-  return null
 }
 
 async function findSshOnPath(platform: NodeJS.Platform): Promise<string | null> {

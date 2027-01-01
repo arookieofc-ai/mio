@@ -11,7 +11,8 @@ import {
   getCodexHistoryDiskUsage,
   releaseCodexHistoryDiskUsage
 } from '../../../../codex/history/disk-usage/codex-history-disk-usage'
-import { defineMethod, type RpcContext } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
+import type { RpcContext } from '../../core'
 
 // Ids come from clients, so one socket can't release another's read.
 function codexHistoryConsumer(connectionId: string | undefined, consumerId: string): string {
@@ -55,46 +56,38 @@ async function readCodexHistoryDiskUsage(
 
 /** The cleanup runner of the host that owns the repos; clients merge hosts themselves. */
 export const WORKSPACE_CLEANUP_RUNNER_METHODS = [
-  defineMethod({
-    name: 'workspaceCleanup.preview',
-    permission: 'workspace',
-    params: WorkspaceCleanupPreviewParams,
-    handler: async (params, { runtime }) =>
+  workspaceMethod(
+    'workspaceCleanup.preview',
+    WorkspaceCleanupPreviewParams,
+    async (params, { runtime }) =>
       (await ensureWorkspaceCleanupRunner(runtime)).preview(params.rules)
-  }),
-  defineMethod({
-    name: 'workspaceCleanup.runNow',
-    permission: 'workspace',
-    params: WorkspaceCleanupRunNowParams,
-    handler: async (params, { runtime }) =>
+  ),
+  workspaceMethod(
+    'workspaceCleanup.runNow',
+    WorkspaceCleanupRunNowParams,
+    async (params, { runtime }) =>
       (await ensureWorkspaceCleanupRunner(runtime)).runNow(params.trigger ?? 'run-now')
-  }),
-  defineMethod({
-    name: 'workspaceCleanup.report',
-    permission: 'workspace',
-    params: null,
-    handler: async (_params, { runtime }) => (await ensureWorkspaceCleanupRunner(runtime)).report()
-  }),
-  defineMethod({
-    name: 'workspaceCleanup.codexHistoryDiskUsage',
-    permission: 'workspace',
-    params: WorkspaceCleanupCodexHistoryDiskUsageParams,
-    handler: (params, ctx) => readCodexHistoryDiskUsage(params.consumerId, ctx)
-  }),
-  defineMethod({
-    name: 'workspaceCleanup.releaseCodexHistoryDiskUsage',
-    permission: 'workspace',
-    params: WorkspaceCleanupReleaseCodexHistoryDiskUsageParams,
-    handler: (params, { connectionId }) => {
+  ),
+  workspaceMethod('workspaceCleanup.report', null, async (_params, { runtime }) =>
+    (await ensureWorkspaceCleanupRunner(runtime)).report()
+  ),
+  workspaceMethod(
+    'workspaceCleanup.codexHistoryDiskUsage',
+    WorkspaceCleanupCodexHistoryDiskUsageParams,
+    (params, ctx) => readCodexHistoryDiskUsage(params.consumerId, ctx)
+  ),
+  workspaceMethod(
+    'workspaceCleanup.releaseCodexHistoryDiskUsage',
+    WorkspaceCleanupReleaseCodexHistoryDiskUsageParams,
+    (params, { connectionId }) => {
       releaseCodexHistoryDiskUsage(codexHistoryConsumer(connectionId, params.consumerId))
       return { released: true }
     }
-  }),
-  defineMethod({
-    name: 'workspaceCleanup.reportUnsavedEditors',
-    permission: 'workspace',
-    params: WorkspaceCleanupReportUnsavedEditorsParams,
-    handler: (params, { runtime, connectionId, signal }) => {
+  ),
+  workspaceMethod(
+    'workspaceCleanup.reportUnsavedEditors',
+    WorkspaceCleanupReportUnsavedEditorsParams,
+    (params, { runtime, connectionId, signal }) => {
       // Socket-scoped: without a live connection nothing would clear the report.
       if (!connectionId || signal?.aborted) {
         return { recorded: false }
@@ -102,5 +95,5 @@ export const WORKSPACE_CLEANUP_RUNNER_METHODS = [
       reportClientUnsavedEditors(runtime, connectionId, params.reporterId ?? '', params.worktreeIds)
       return { recorded: true }
     }
-  })
+  )
 ]

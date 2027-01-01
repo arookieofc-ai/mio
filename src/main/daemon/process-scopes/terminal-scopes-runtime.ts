@@ -1,4 +1,4 @@
-import { access } from 'node:fs/promises'
+import { pathExists as defaultSliceExists } from '../../filesystem/path-exists'
 import { userManagerEnv } from './daemon-cgroup-scope'
 import { warnWhenRealtimeTimeoutIsZero } from './daemon-rttime-limit'
 import { setPtyActiveProcessLimit } from '../../windows/windows-pty-job'
@@ -47,13 +47,6 @@ export function isTerminalScopeWrapper(processName: string): boolean {
 }
 
 const SESSION_KEYS = ['DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR'] as const
-
-function defaultSliceExists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false
-  )
-}
 
 /** Reach the verified user manager, then restore the shell’s session variables inside its terminal scope. */
 export async function wrapPtySpawnInTerminalScope(

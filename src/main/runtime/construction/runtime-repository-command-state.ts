@@ -1,4 +1,5 @@
 import type { Repo } from '../../../shared/repository/repo-types'
+import type { RuntimeRepoSelector } from '../workspaces/catalog/runtime-repo-selector'
 import type { Worktree } from '../../../shared/worktree/types'
 import type { RuntimeTerminalAgentStatus } from '../../../shared/terminal/runtime/runtime-terminal-contracts'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
@@ -6,7 +7,7 @@ import { splitWorktreeId } from '../../../shared/worktree/id'
 import { runtimeVisibleRepos } from '../workspaces/catalog/runtime-visible-catalog'
 import { createScopedWorktreeReads } from '../workspaces/catalog/scoped-worktree-row-resolution'
 import type { RuntimeWorkspaceCatalog } from '../workspaces/catalog/workspace-catalog'
-import { RuntimeGitCommands } from '../integrations/git/mio-runtime-git'
+import { createRuntimeGitCommands } from '../integrations/git/mio-runtime-git'
 import { RuntimeHostedReviewCommands } from '../integrations/reviews/runtime-hosted-review-commands'
 import { RuntimeGitHubRepositoryQueryCommands } from '../integrations/github/runtime-github-repository-query-commands'
 import { RuntimeGitLabQueryCommands } from '../integrations/gitlab/runtime-gitlab-query-commands'
@@ -35,7 +36,7 @@ import { readCreateSourceSetupHooks } from '../../workspace-hooks/create-source-
 import { getWorktreeCreatePrefetchGitOptions } from '../../workspaces/execution-host/project-runtime-git-options'
 
 export abstract class MioRuntimeWithRepositoryCommands extends MioRuntimeWithFileCommands {
-  protected readonly gitCommands = new RuntimeGitCommands({
+  protected readonly gitCommands = createRuntimeGitCommands({
     resolveRuntimeGitTarget: (selector) => this.resolveRuntimeGitTarget(selector),
     getFolderDiffCatalog: () => this.requireStore(),
     getRuntimeSettings: () => this.requireStore().getSettings(),
@@ -121,14 +122,17 @@ export abstract class MioRuntimeWithRepositoryCommands extends MioRuntimeWithFil
     }
   })
 
-  protected readonly gitHubRepositoryQueries = new RuntimeGitHubRepositoryQueryCommands({
-    resolveRepo: (selector) => this.resolveRepoSelector(selector),
-    getLocalGitArgs: (repo) => this.getLocalGitExecutionOptionArgs(repo)
-  })
+  private readonly repoGitCommandDeps = {
+    resolveRepo: (selector: RuntimeRepoSelector) => this.resolveRepoSelector(selector),
+    getLocalGitArgs: (repo: Repo) => this.getLocalGitExecutionOptionArgs(repo)
+  }
+
+  protected readonly gitHubRepositoryQueries = new RuntimeGitHubRepositoryQueryCommands(
+    this.repoGitCommandDeps
+  )
 
   protected readonly gitLabQueryCommands = new RuntimeGitLabQueryCommands({
-    resolveRepo: (selector) => this.resolveRepoSelector(selector),
-    getLocalGitArgs: (repo) => this.getLocalGitExecutionOptionArgs(repo),
+    ...this.repoGitCommandDeps,
     recordProjectRecent: (projectRef) => {
       if (!this.store?.updateSettings) {
         return
@@ -145,31 +149,27 @@ export abstract class MioRuntimeWithRepositoryCommands extends MioRuntimeWithFil
     }
   })
 
-  protected readonly gitLabMutationCommands = new RuntimeGitLabMutationCommands({
-    resolveRepo: (selector) => this.resolveRepoSelector(selector),
-    getLocalGitArgs: (repo) => this.getLocalGitExecutionOptionArgs(repo)
-  })
+  protected readonly gitLabMutationCommands = new RuntimeGitLabMutationCommands(
+    this.repoGitCommandDeps
+  )
 
-  protected readonly gitHubReviewQueries = new RuntimeGitHubReviewQueryCommands({
-    resolveRepo: (selector) => this.resolveRepoSelector(selector),
-    getLocalGitArgs: (repo) => this.getLocalGitExecutionOptionArgs(repo)
-  })
+  protected readonly gitHubReviewQueries = new RuntimeGitHubReviewQueryCommands(
+    this.repoGitCommandDeps
+  )
 
-  protected readonly gitHubReviewMutations = new RuntimeGitHubReviewMutationCommands({
-    resolveRepo: (selector) => this.resolveRepoSelector(selector),
-    getLocalGitArgs: (repo) => this.getLocalGitExecutionOptionArgs(repo)
-  })
+  protected readonly gitHubReviewMutations = new RuntimeGitHubReviewMutationCommands(
+    this.repoGitCommandDeps
+  )
 
   protected readonly gitHubIssueComments = new RuntimeGitHubIssueCommentCommands({
-    resolveTarget: (args) => this.resolveHostedReviewTarget(args),
-    resolveRepo: (selector) => this.resolveRepoSelector(selector),
-    getLocalGitArgs: (repo) => this.getLocalGitExecutionOptionArgs(repo)
+    ...this.repoGitCommandDeps,
+    resolveTarget: (args) => this.resolveHostedReviewTarget(args)
   })
 
   protected readonly gitHubProjectCommands = new RuntimeGitHubProjectCommands()
 
   protected readonly repositoryHooks = new RuntimeRepositoryHooksCommands({
-    resolveRepo: (selector) => this.resolveRepoSelector(selector),
+    resolveRepo: this.repoGitCommandDeps.resolveRepo,
     readCreateSourceHooks: (repo, source) =>
       readCreateSourceSetupHooks({
         repo,
@@ -180,8 +180,7 @@ export abstract class MioRuntimeWithRepositoryCommands extends MioRuntimeWithFil
   })
 
   protected readonly repositoryIssueCommand = new RuntimeRepositoryIssueCommand({
-    resolveRepo: (selector) => this.resolveRepoSelector(selector),
-    getLocalGitArgs: (repo) => this.getLocalGitExecutionOptionArgs(repo),
+    ...this.repoGitCommandDeps,
     getStore: () => this.store
   })
 

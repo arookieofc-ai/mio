@@ -63,64 +63,46 @@ export class RuntimeEmulatorCommands {
   // RPC must serialize result; undefined would omit it and fail CLI schema validation.
   private static readonly OK = { ok: true as const }
 
-  async emulatorTap(
-    params: EmulatorTargetParams & { x: number; y: number }
+  private async runTarget<T>(
+    params: EmulatorTargetParams,
+    run: (bridge: EmulatorBridge, target: { device?: string; worktreeId?: string }) => Promise<T>
+  ): Promise<T> {
+    const bridge = this.requireEmulatorBridge()
+    const worktreeId = await this.resolveWorktreeId(params.worktree)
+    return run(bridge, { device: params.device ?? params.emulator, worktreeId })
+  }
+
+  private async runTargetOk(
+    params: EmulatorTargetParams,
+    run: (
+      bridge: EmulatorBridge,
+      target: { device?: string; worktreeId?: string }
+    ) => Promise<unknown>
   ): Promise<{ ok: true }> {
-    const bridge = this.requireEmulatorBridge()
-    const worktreeId = await this.resolveWorktreeId(params.worktree)
-    await bridge.tap(params.x, params.y, { device: params.device ?? params.emulator, worktreeId })
+    await this.runTarget(params, run)
     return RuntimeEmulatorCommands.OK
   }
 
-  async emulatorGesture(params: {
-    points: EmulatorGesturePoint[]
-    device?: string
-    emulator?: string
-    worktree?: string
-  }): Promise<{ ok: true }> {
-    const bridge = this.requireEmulatorBridge()
-    const worktreeId = await this.resolveWorktreeId(params.worktree)
-    await bridge.gesture(params.points, { device: params.device ?? params.emulator, worktreeId })
-    return RuntimeEmulatorCommands.OK
+  emulatorTap(params: EmulatorTargetParams & { x: number; y: number }): Promise<{ ok: true }> {
+    return this.runTargetOk(params, (bridge, target) => bridge.tap(params.x, params.y, target))
   }
 
-  async emulatorType(params: {
-    text: string
-    device?: string
-    emulator?: string
-    worktree?: string
-  }): Promise<{ ok: true }> {
-    const bridge = this.requireEmulatorBridge()
-    const worktreeId = await this.resolveWorktreeId(params.worktree)
-    await bridge.type(params.text, { device: params.device ?? params.emulator, worktreeId })
-    return RuntimeEmulatorCommands.OK
+  emulatorGesture(
+    params: EmulatorTargetParams & { points: EmulatorGesturePoint[] }
+  ): Promise<{ ok: true }> {
+    return this.runTargetOk(params, (bridge, target) => bridge.gesture(params.points, target))
   }
 
-  async emulatorButton(params: {
-    name: string
-    device?: string
-    emulator?: string
-    worktree?: string
-  }): Promise<{ ok: true }> {
-    const bridge = this.requireEmulatorBridge()
-    const worktreeId = await this.resolveWorktreeId(params.worktree)
-    await bridge.button(params.name, { device: params.device ?? params.emulator, worktreeId })
-    return RuntimeEmulatorCommands.OK
+  emulatorType(params: EmulatorTargetParams & { text: string }): Promise<{ ok: true }> {
+    return this.runTargetOk(params, (bridge, target) => bridge.type(params.text, target))
   }
 
-  async emulatorRotate(params: {
-    orientation: string
-    device?: string
-    emulator?: string
-    worktree?: string
-  }): Promise<{ ok: true }> {
-    const bridge = this.requireEmulatorBridge()
-    const worktreeId = await this.resolveWorktreeId(params.worktree)
-    await bridge.rotate(params.orientation, {
-      device: params.device ?? params.emulator,
-      worktreeId
-    })
-    return RuntimeEmulatorCommands.OK
+  emulatorButton(params: EmulatorTargetParams & { name: string }): Promise<{ ok: true }> {
+    return this.runTargetOk(params, (bridge, target) => bridge.button(params.name, target))
+  }
+
+  emulatorRotate(params: EmulatorTargetParams & { orientation: string }): Promise<{ ok: true }> {
+    return this.runTargetOk(params, (bridge, target) => bridge.rotate(params.orientation, target))
   }
 
   // Pane touches skip main, so the pane asks whether the active simulator still accepts input.
@@ -201,63 +183,51 @@ export class RuntimeEmulatorCommands {
     return worktree ? await this.host.resolveEmulatorCleanupWorkspaceId(worktree) : undefined
   }
 
-  async emulatorInstall(
+  emulatorInstall(
     params: EmulatorTargetParams & { path: string; reinstall?: boolean }
   ): Promise<{ ok: true }> {
-    const worktreeId = await this.resolveWorktreeId(params.worktree)
-    await this.requireEmulatorBridge().runCapability(
-      'install',
-      { device: params.device ?? params.emulator, worktreeId },
-      (backend, device) => backend.installApp!(device, params.path, { reinstall: params.reinstall })
+    return this.runTargetOk(params, (bridge, target) =>
+      bridge.runCapability('install', target, (backend, device) =>
+        backend.installApp!(device, params.path, { reinstall: params.reinstall })
+      )
     )
-    return RuntimeEmulatorCommands.OK
   }
 
-  async emulatorLaunch(
+  emulatorLaunch(
     params: EmulatorTargetParams & { package: string; activity?: string }
   ): Promise<{ ok: true }> {
-    const worktreeId = await this.resolveWorktreeId(params.worktree)
-    await this.requireEmulatorBridge().runCapability(
-      'launch',
-      { device: params.device ?? params.emulator, worktreeId },
-      (backend, device) => backend.launchApp!(device, params.package, params.activity)
+    return this.runTargetOk(params, (bridge, target) =>
+      bridge.runCapability('launch', target, (backend, device) =>
+        backend.launchApp!(device, params.package, params.activity)
+      )
     )
-    return RuntimeEmulatorCommands.OK
   }
 
-  async emulatorPermissions(
+  emulatorPermissions(
     params: EmulatorTargetParams & {
       op: 'grant' | 'revoke' | 'reset'
       package?: string
       permission?: string
     }
   ): Promise<{ ok: true }> {
-    const worktreeId = await this.resolveWorktreeId(params.worktree)
-    await this.requireEmulatorBridge().runCapability(
-      'permissions',
-      { device: params.device ?? params.emulator, worktreeId },
-      (backend, device) =>
+    return this.runTargetOk(params, (bridge, target) =>
+      bridge.runCapability('permissions', target, (backend, device) =>
         backend.setPermission!(device, params.op, params.package ?? '', params.permission)
+      )
     )
-    return RuntimeEmulatorCommands.OK
   }
 
-  async emulatorAx(params: EmulatorTargetParams): Promise<unknown> {
-    const worktreeId = await this.resolveWorktreeId(params.worktree)
-    return this.requireEmulatorBridge().accessibilityTree({
-      device: params.device ?? params.emulator,
-      worktreeId
-    })
+  emulatorAx(params: EmulatorTargetParams): Promise<unknown> {
+    return this.runTarget(params, (bridge, target) => bridge.accessibilityTree(target))
   }
 
-  async emulatorLogcat(
+  emulatorLogcat(
     params: EmulatorTargetParams & { lines?: number; filters?: string[] }
   ): Promise<unknown> {
-    const worktreeId = await this.resolveWorktreeId(params.worktree)
-    return this.requireEmulatorBridge().runCapability(
-      'logcat',
-      { device: params.device ?? params.emulator, worktreeId },
-      (backend, device) => backend.logcat!(device, { lines: params.lines, filters: params.filters })
+    return this.runTarget(params, (bridge, target) =>
+      bridge.runCapability('logcat', target, (backend, device) =>
+        backend.logcat!(device, { lines: params.lines, filters: params.filters })
+      )
     )
   }
 

@@ -67,7 +67,7 @@ export function getIdleTerminals(this: OrchestrationDb, excludeHandles: string[]
   return [...new Set(allHandles.map((r) => r.handle))].filter((h) => !busyHandles.has(h))
 }
 
-const coordinatorRunStoreMethods = {
+export const coordinatorRunStoreMethods = {
   createCoordinatorRun,
   getCoordinatorRun,
   updateCoordinatorRun,
@@ -76,7 +76,3 @@ const coordinatorRunStoreMethods = {
 }
 
 export type CoordinatorRunStoreMethods = typeof coordinatorRunStoreMethods
-
-export function attachCoordinatorRunStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, coordinatorRunStoreMethods)
-}

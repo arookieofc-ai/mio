@@ -84,14 +84,16 @@ export function activateCyclableTab(store: AppStoreState, next: TypeCyclableTab)
   activateCycledTabOnOwner(worktreeId, next)
 }
 
-/** Cycle the current type. Fresh installs use Cmd/Ctrl+Alt+[ / ]; migrated bindings may retain the inverse and remain rebindable. */
-export function handleSwitchTab(direction: number): boolean {
+function cycleVisibleTabs(
+  direction: number,
+  selectNext: typeof getNextTabWithinActiveType
+): boolean {
   const ctx = resolveCycleContext()
   if (!ctx) {
     return false
   }
   const { store, allTabIds, groupTabIdInNav } = ctx
-  const next = getNextTabWithinActiveType({
+  const next = selectNext({
     tabs: allTabIds,
     activeTabType: store.activeTabType,
     activeTabId: store.activeTabId,
@@ -107,27 +109,14 @@ export function handleSwitchTab(direction: number): boolean {
   return true
 }
 
+/** Cycle the current type. Fresh installs use Cmd/Ctrl+Alt+[ / ]; migrated bindings may retain the inverse and remain rebindable. */
+export function handleSwitchTab(direction: number): boolean {
+  return cycleVisibleTabs(direction, getNextTabWithinActiveType)
+}
+
 /** Cycle all visible types. Fresh installs use Cmd/Ctrl+Shift+[ / ]; migrated bindings may retain the inverse and remain rebindable. */
 export function handleSwitchTabAcrossAllTypes(direction: number): boolean {
-  const ctx = resolveCycleContext()
-  if (!ctx) {
-    return false
-  }
-  const { store, allTabIds, groupTabIdInNav } = ctx
-  const next = getNextTabAcrossAllTypes({
-    tabs: allTabIds,
-    activeTabType: store.activeTabType,
-    activeTabId: store.activeTabId,
-    activeFileId: store.activeFileId,
-    activeBrowserTabId: store.activeBrowserTabId,
-    activeGroupTabId: groupTabIdInNav,
-    direction
-  })
-  if (!next) {
-    return false
-  }
-  activateCyclableTab(store, next)
-  return true
+  return cycleVisibleTabs(direction, getNextTabAcrossAllTypes)
 }
 
 /** Build a stable worktree-wide terminal order for a temporarily incomplete group projection. */

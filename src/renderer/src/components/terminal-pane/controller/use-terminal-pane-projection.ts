@@ -15,31 +15,13 @@ export function useTerminalPaneProjection(controller: TerminalPaneMobileControll
     terminalManager,
     paneTitles,
     paneTransportsRef,
-    setTerminalError,
-    setTerminalErrorsByPaneId,
-    settings,
-    shouldMeasureHiddenStartup,
     sshReconnectOwnsTerminalErrors,
-    systemPrefersDark,
     terminalError,
     terminalErrorsByPaneId,
     terminalTab
   } = controller
 
-  const {
-    effectiveAppearance,
-    terminalBackground,
-    titleUsesLightSurface,
-    paneTitleBackground,
-    terminalContentVisible,
-    hiddenStartupStyle,
-    terminalContainerStyle
-  } = resolveTerminalPaneAppearance({
-    isVisible,
-    settings,
-    shouldMeasureHiddenStartup,
-    systemPrefersDark
-  })
+  const appearance = resolveTerminalPaneAppearance(controller)
   const activePane = terminalManager?.getActivePane()
   const managedPanes = terminalManager?.getPanes() ?? []
   const activePaneRuntimeEnvironmentId = activePane
@@ -47,11 +29,7 @@ export function useTerminalPaneProjection(controller: TerminalPaneMobileControll
     : undefined
   const showSshReconnectOverlay = isActive && isVisible && sshReconnectOwnsTerminalErrors
 
-  useSshReconnectErrorOwnership({
-    setTerminalError,
-    setTerminalErrorsByPaneId,
-    sshReconnectOwnsTerminalErrors
-  })
+  useSshReconnectErrorOwnership(controller)
   const visibleTerminalError = terminalErrorForPane(
     terminalError,
     terminalErrorsByPaneId,
@@ -61,35 +39,13 @@ export function useTerminalPaneProjection(controller: TerminalPaneMobileControll
   const menuPaneHasCustomTitle =
     contextMenu.menuPaneId !== null && Boolean(paneTitles[contextMenu.menuPaneId])
 
-  const {
-    menuAgentSessionId,
-    menuAgentIdAvailable,
-    chatLeafStillMounted,
-    chatPane,
-    chatPanePtyId,
-    chatPaneResolvedAgent,
-    chatPaneLaunchAgent,
-    chatPaneOwnsTabWideLaunchDraft,
-    activePaneIsChatLeaf,
-    activeAgentId,
-    resolveAgentForLeaf,
-    activePaneCanContinueInNewSession,
-    contextMenuCanContinueInNewSession,
-    activePaneCanResumeInChat,
-    contextMenuCanToggleChat,
-    contextMenuIsChatView,
-    handleContextMenuToggleNativeChat,
-    contextMenuCanResumeInChat,
-    handleContextMenuResumeInChat
-  } = useTerminalPaneChatProjection(controller, activePane, managedPanes)
+  const { menuAgentSessionId, menuAgentIdAvailable, ...chat } = useTerminalPaneChatProjection(
+    controller,
+    activePane,
+    managedPanes
+  )
   return {
-    effectiveAppearance,
-    terminalBackground,
-    titleUsesLightSurface,
-    paneTitleBackground,
-    terminalContentVisible,
-    hiddenStartupStyle,
-    terminalContainerStyle,
+    ...appearance,
     activePane,
     activePaneRuntimeEnvironmentId,
     managedPanes,
@@ -98,22 +54,6 @@ export function useTerminalPaneProjection(controller: TerminalPaneMobileControll
     visibleTerminalError,
     menuPaneHasCustomTitle,
     menuAgentIds: { sessionId: menuAgentSessionId, agentIdAvailable: menuAgentIdAvailable },
-    chatLeafStillMounted,
-    chatPane,
-    chatPanePtyId,
-    chatPaneResolvedAgent,
-    chatPaneLaunchAgent,
-    chatPaneOwnsTabWideLaunchDraft,
-    activePaneIsChatLeaf,
-    activeAgentId,
-    resolveAgentForLeaf,
-    activePaneCanContinueInNewSession,
-    contextMenuCanContinueInNewSession,
-    activePaneCanResumeInChat,
-    contextMenuCanToggleChat,
-    contextMenuIsChatView,
-    handleContextMenuToggleNativeChat,
-    contextMenuCanResumeInChat,
-    handleContextMenuResumeInChat
+    ...chat
   }
 }

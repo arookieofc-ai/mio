@@ -16,6 +16,7 @@ import {
 } from './browser-format'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
+import { pageAction } from './browser-page-action'
 import { getBrowserCommandTarget } from './browser-command-target'
 
 function parseScopeFlag(flags: Map<string, string | boolean>): 'isolated' | 'imported' {
@@ -96,11 +97,10 @@ export const BROWSER_PROFILE_HANDLERS: Record<string, CommandHandler> = {
         `Switched ${value.browserPageId} to ${value.profileLabel ?? value.profileId ?? 'default'}`
     )
   },
-  'tab profile show': async ({ flags, client, cwd, json }) => {
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserTabProfileShowResult>('browser.tabProfileShow', target)
-    printResult(result, json, formatTabProfileShow)
-  },
+  'tab profile show': pageAction<BrowserTabProfileShowResult>(
+    'browser.tabProfileShow',
+    formatTabProfileShow
+  ),
   'tab profile use-default': async ({ flags, client, cwd, json }) => {
     const target = await getBrowserCommandTarget(flags, cwd, client)
     let profileId = 'default'

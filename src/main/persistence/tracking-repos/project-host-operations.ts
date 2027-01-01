@@ -81,7 +81,7 @@ export class ProjectHostPersistenceOperations {
   private readHydratedRepo(repo: Repo): Repo {
     let hydrated = this.hydratedRows.get(repo)
     if (!hydrated) {
-      hydrated = this.hydrateRepo(repo)
+      hydrated = this.operations.hydrateRepo(repo)
       this.hydratedRows.set(repo, hydrated)
     }
     return hydrated
@@ -89,37 +89,6 @@ export class ProjectHostPersistenceOperations {
 
   private get state(): PersistedState {
     return this.operations.state
-  }
-
-  private get gitUsernameCache(): Map<string, string> {
-    return this.operations.gitUsernameCache
-  }
-
-  private hydrateRepo(repo: Repo): Repo {
-    return this.operations.hydrateRepo(repo)
-  }
-
-  private updateRepoBackedProjectHostSetup(
-    setup: ProjectHostSetup,
-    repo: Repo,
-    updates: ProjectHostSetupUpdateArgs['updates']
-  ): { setup: ProjectHostSetup; repo: Repo } | null {
-    return this.operations.updateRepoBackedProjectHostSetup(setup, repo, updates)
-  }
-
-  private updateIndependentProjectHostSetup(
-    setup: ProjectHostSetup,
-    updates: ProjectHostSetupUpdateArgs['updates']
-  ): ProjectHostSetup {
-    return this.operations.updateIndependentProjectHostSetup(setup, updates)
-  }
-
-  private removeProjectForHost(target: RepoHostTarget): void {
-    this.operations.removeProjectForHost(target)
-  }
-
-  private scheduleSave(domains: ProfileSaveDomains): void {
-    this.operations.scheduleSave(domains)
   }
 
   getRepos(): Repo[] {
@@ -155,7 +124,7 @@ export class ProjectHostPersistenceOperations {
       }
     }
     project.updatedAt = Date.now()
-    this.scheduleSave(['projects'])
+    this.operations.scheduleSave(['projects'])
     return { ...project }
   }
 
@@ -197,26 +166,34 @@ export class ProjectHostPersistenceOperations {
     }
     // Independent setup persistence survives future repo projection sync.
     this.state.projectHostSetups.push(setup)
-    this.scheduleSave(['projectHostSetups'])
+    this.operations.scheduleSave(['projectHostSetups'])
     return { project, setup }
   }
 
-  updateProjectHostSetup(args: ProjectHostSetupUpdateArgs): ProjectHostSetupUpdateResult | null {
+  private findSetupProject(
+    args: ProjectHostSetupUpdateArgs | ProjectHostSetupDeleteArgs
+  ): { project: Project; setup: ProjectHostSetup } | null {
     const setup = findProjectHostSetup(this.state.projectHostSetups, args)
     if (!setup) {
       return null
     }
     const project = this.state.projects.find((entry) => entry.id === setup.projectId)
-    if (!project) {
+    return project ? { project, setup } : null
+  }
+
+  updateProjectHostSetup(args: ProjectHostSetupUpdateArgs): ProjectHostSetupUpdateResult | null {
+    const target = this.findSetupProject(args)
+    if (!target) {
       return null
     }
+    const { project, setup } = target
     const repo = this.findSetupRepo(setup)
     if (setup.repoId && !repo) {
       // A stale repo-backed setup; editing it would write a sibling host's row.
       return null
     }
     if (repo) {
-      const updated = this.updateRepoBackedProjectHostSetup(setup, repo, args.updates)
+      const updated = this.operations.updateRepoBackedProjectHostSetup(setup, repo, args.updates)
       const updatedProject = updated
         ? this.state.projects.find((entry) => entry.id === updated.setup.projectId)
         : undefined
@@ -224,7 +201,7 @@ export class ProjectHostPersistenceOperations {
         ? { project: updatedProject, setup: updated.setup, repo: updated.repo }
         : null
     }
-    const updatedSetup = this.updateIndependentProjectHostSetup(setup, args.updates)
+    const updatedSetup = this.operations.updateIndependentProjectHostSetup(setup, args.updates)
     return { project, setup: updatedSetup }
   }
 
@@ -238,21 +215,18 @@ export class ProjectHostPersistenceOperations {
   }
 
   deleteProjectHostSetup(args: ProjectHostSetupDeleteArgs): ProjectHostSetupDeleteResult | null {
-    const setup = findProjectHostSetup(this.state.projectHostSetups, args)
-    if (!setup) {
+    const target = this.findSetupProject(args)
+    if (!target) {
       return null
     }
-    const project = this.state.projects.find((entry) => entry.id === setup.projectId)
-    if (!project) {
-      return null
-    }
+    const { project, setup } = target
     const repo = this.findSetupRepo(setup)
     if (repo) {
-      this.removeProjectForHost(repo)
-      return { project, setup, repo: this.hydrateRepo(repo) }
+      this.operations.removeProjectForHost(repo)
+      return { project, setup, repo: this.operations.hydrateRepo(repo) }
     }
     this.state.projectHostSetups = this.state.projectHostSetups.filter((entry) => entry !== setup)
-    this.scheduleSave(['projectHostSetups'])
+    this.operations.scheduleSave(['projectHostSetups'])
     return { project, setup }
   }
 
@@ -284,8 +258,8 @@ export class ProjectHostPersistenceOperations {
       return false
     }
     const cacheKey = repoGitUsernameCacheKey(repo)
-    const previous = this.gitUsernameCache.get(cacheKey) ?? repo.gitUsername ?? ''
-    this.gitUsernameCache.set(cacheKey, username)
+    const previous = this.operations.gitUsernameCache.get(cacheKey) ?? repo.gitUsername ?? ''
+    this.operations.gitUsernameCache.set(cacheKey, username)
     if (previous === username) {
       return false
     }
@@ -295,7 +269,7 @@ export class ProjectHostPersistenceOperations {
     } else {
       delete repo.gitUsername
     }
-    this.scheduleSave(['repos'])
+    this.operations.scheduleSave(['repos'])
     return true
   }
 }

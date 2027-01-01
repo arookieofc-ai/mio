@@ -20,23 +20,10 @@ export function renderSmartWorkspaceNameField(
   const {
     mode,
     localInputRef,
-    disabled,
     selectedSource,
-    open,
-    handleSourcePopoverOpenChange,
-    resolvedCommandValue,
     isQueryStale,
     setCommandValue,
     jiraSource,
-    jiraStatusId,
-    linearStatusId,
-    unresolvedLinearUrlIntent,
-    onOpenJiraSettings,
-    emojiMenuOpen,
-    resolvedEmojiCommandValue,
-    emojiSuggestions,
-    setEmojiCommandValue,
-    handleEmojiSelect,
     setEmojiCursor
   } = controller
 
@@ -51,11 +38,11 @@ export function renderSmartWorkspaceNameField(
         />
       )}
       <Popover
-        open={!disabled && open && mode !== 'text' && selectedSource === null}
-        onOpenChange={handleSourcePopoverOpenChange}
+        open={!controller.disabled && controller.open && mode !== 'text' && selectedSource === null}
+        onOpenChange={controller.handleSourcePopoverOpenChange}
       >
         <Command
-          value={resolvedCommandValue}
+          value={controller.resolvedCommandValue}
           onValueChange={(next) => {
             // cmdk re-emits on row reshapes; freeze selection while debounce trails the input.
             if (isQueryStale) {
@@ -74,7 +61,7 @@ export function renderSmartWorkspaceNameField(
       </Popover>
       {jiraSource.intent ? (
         <div
-          id={jiraStatusId}
+          id={controller.jiraStatusId}
           role="status"
           aria-live="polite"
           className={cn(
@@ -86,8 +73,8 @@ export function renderSmartWorkspaceNameField(
           )}
         >
           <span>{getJiraSourceStatusMessage(jiraSource, t)}</span>
-          {jiraSource.errorKind === 'disconnected' && onOpenJiraSettings ? (
-            <Button type="button" variant="link" size="xs" onClick={onOpenJiraSettings}>
+          {jiraSource.errorKind === 'disconnected' && controller.onOpenJiraSettings ? (
+            <Button type="button" variant="link" size="xs" onClick={controller.onOpenJiraSettings}>
               {t('auto.components.new.workspace.SmartWorkspaceNameField.openSettings', 'Settings')}
             </Button>
           ) : jiraSource.errorKind === 'read-failed' ? (
@@ -97,8 +84,8 @@ export function renderSmartWorkspaceNameField(
           ) : null}
         </div>
       ) : null}
-      {unresolvedLinearUrlIntent ? (
-        <div id={linearStatusId} role="status" aria-live="polite" className="sr-only">
+      {controller.unresolvedLinearUrlIntent ? (
+        <div id={controller.linearStatusId} role="status" aria-live="polite" className="sr-only">
           {t(
             'auto.components.new.workspace.SmartWorkspaceNameField.loadingLinearIssue',
             'Loading Linear issue…'
@@ -107,12 +94,12 @@ export function renderSmartWorkspaceNameField(
       ) : null}
       <WorkspaceEmojiSuggestionPopover
         anchorRef={localInputRef}
-        open={emojiMenuOpen}
-        commandValue={resolvedEmojiCommandValue}
+        open={controller.emojiMenuOpen}
+        commandValue={controller.resolvedEmojiCommandValue}
         heading={t('auto.components.new.workspace.SmartWorkspaceNameField.emoji', 'Emoji')}
-        suggestions={emojiSuggestions}
-        onCommandValueChange={setEmojiCommandValue}
-        onSelect={handleEmojiSelect}
+        suggestions={controller.emojiSuggestions}
+        onCommandValueChange={controller.setEmojiCommandValue}
+        onSelect={controller.handleEmojiSelect}
         onOpenChange={(next) => {
           if (!next) {
             setEmojiCursor(null)

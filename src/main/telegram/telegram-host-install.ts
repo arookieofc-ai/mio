@@ -1,13 +1,7 @@
 // Lazy host installer for Telegram: loads zero modules and opens zero files until configured or setup starts.
 import { botTelegramBots } from '../../shared/bot-types'
-import {
-  installLocalConnectorHost,
-  type InstalledLocalConnectorHost
-} from '../connector-cloud/local-connector-host-lifecycle'
-import {
-  createLazyLocalChatActions,
-  registerLocalChatActions
-} from '../local-connectors/chat-actions'
+import type { InstalledLocalConnectorHost } from '../connector-cloud/local-connector-host-lifecycle'
+import { installManagedLocalConnectorHost } from '../local-connectors/local-connector-host-install'
 import { defaultTelegramCredentialStorePath } from './telegram-credential-store'
 import type { TelegramHostService } from './telegram-host-service'
 import type { TelegramHostServiceDeps } from './telegram-host-service-types'
@@ -26,40 +20,20 @@ export type InstallTelegramHostOptions = {
 export type InstalledTelegramHost = InstalledLocalConnectorHost<TelegramHostService>
 
 export function installTelegramHost(options: InstallTelegramHostOptions): InstalledTelegramHost {
-  const isEnabled = options.isEnabled ?? options.deps.isEnabled ?? telegramConnectorOn
   const load = options.loadService ?? (() => import('./telegram-host-service'))
-  const credentialFilePath = () =>
-    options.deps.credentialStore?.path ??
-    defaultTelegramCredentialStorePath(options.deps.userDataPath)
-
-  const unregisterActions = registerLocalChatActions(
-    createLazyLocalChatActions(
-      'telegram',
-      (bot) => botTelegramBots(bot).length > 0,
-      () => import('./telegram-actions').then((m) => m.telegramChatActions)
-    )
-  )
-  const installed = installLocalConnectorHost({
-    tag: 'telegram',
-    isEnabled,
-    hasConfiguredRecords: () =>
-      options.deps.getBots().some((b) => (b.telegramBots?.length ?? 0) > 0),
-    credentialFilePath,
+  return installManagedLocalConnectorHost({
+    source: 'telegram',
+    deps: options.deps,
+    defaultEnabled: telegramConnectorOn,
+    isEnabled: options.isEnabled,
+    defaultCredentialPath: defaultTelegramCredentialStorePath,
     endpointOverride: options.deps.apiBaseUrl,
-    createService: async () => {
-      const { TelegramHostService: ServiceCtor } = await load()
-      return new ServiceCtor({ ...options.deps, isEnabled })
-    },
+    hasBotRecords: (bot) => botTelegramBots(bot).length > 0,
+    loadActions: () => import('./telegram-actions').then((m) => m.telegramChatActions),
+    createService: async (deps) => new (await load()).TelegramHostService(deps),
     onInstance: options.onInstance,
-    onStateChanged: options.deps.onStateChanged,
     // The off switch: pollers close when it flips off and come back when it flips on.
-    watchEnabled: isEnabled === telegramConnectorOn ? onTelegramConnectorSwitched : undefined
+    watchEnabled: (isEnabled) =>
+      isEnabled === telegramConnectorOn ? onTelegramConnectorSwitched : undefined
   })
-  return {
-    ...installed,
-    stop: () => {
-      unregisterActions()
-      installed.stop()
-    }
-  }
 }

@@ -36,47 +36,35 @@ export function useChatDiffTimelineState({
   }>({ turnKey: null, focusSection: false, request: 0 })
 
   const setTurnOpen = useCallback(
-    (turnKey: string, open: boolean) => {
+    (turnKey: string, open?: boolean) => {
       setFoldOverridesState((current) => {
         const base = current.tabId === tabId ? current.map : EMPTY_FOLD_OVERRIDES.map
         const next = new Map(base)
-        next.set(turnKey, open)
-        return { tabId, map: next }
-      })
-    },
-    [tabId]
-  )
-
-  const selectTurn = useCallback(
-    (turnKey: string, focusSection: boolean) => {
-      setSelection((current) => ({
-        turnKey,
-        focusSection,
-        request: current.request + 1
-      }))
-      setTurnOpen(turnKey, true)
-    },
-    [setTurnOpen]
-  )
-
-  const toggleTurnSection = useCallback(
-    (turnKey: string) => {
-      setSelection((current) => ({ ...current, turnKey, focusSection: false }))
-      setFoldOverridesState((current) => {
-        const base = current.tabId === tabId ? current.map : EMPTY_FOLD_OVERRIDES.map
-        const next = new Map(base)
-        next.set(turnKey, !(base.get(turnKey) ?? turnKey === defaultOpenTurnKey))
+        next.set(turnKey, open ?? !(base.get(turnKey) ?? turnKey === defaultOpenTurnKey))
         return { tabId, map: next }
       })
     },
     [defaultOpenTurnKey, tabId]
   )
 
+  const toggleTurnSection = useCallback(
+    (turnKey: string) => {
+      setSelection((current) => ({ ...current, turnKey, focusSection: false }))
+      setTurnOpen(turnKey)
+    },
+    [setTurnOpen]
+  )
+
   const handleTimelineSelect = useCallback(
     (turnKey: string) => {
-      selectTurn(turnKey, true)
+      setSelection((current) => ({
+        turnKey,
+        focusSection: true,
+        request: current.request + 1
+      }))
+      setTurnOpen(turnKey, true)
     },
-    [selectTurn]
+    [setTurnOpen]
   )
 
   const timeline = useMemo(

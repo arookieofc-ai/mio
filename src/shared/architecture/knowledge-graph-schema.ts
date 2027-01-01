@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import { isArchitecturePath } from './project-graph'
 
 const graphHeader = lazyZodSchema(() => {
@@ -53,34 +53,28 @@ const graphNode = lazyZodSchema(() => {
   })
 })
 
-const graphEdge = lazyZodSchema(() =>
-  z.object({
-    source: z.string().min(1).max(1024),
-    target: z.string().min(1).max(1024),
-    type: z.string().min(1).max(80),
-    direction: z.enum(['forward', 'backward', 'bidirectional']).default('forward'),
-    description: z.string().max(16_384).nullish(),
-    weight: z.number().min(0).max(1).default(0.5)
-  })
-)
+const graphEdge = lazyZodObject(() => ({
+  source: z.string().min(1).max(1024),
+  target: z.string().min(1).max(1024),
+  type: z.string().min(1).max(80),
+  direction: z.enum(['forward', 'backward', 'bidirectional']).default('forward'),
+  description: z.string().max(16_384).nullish(),
+  weight: z.number().min(0).max(1).default(0.5)
+}))
 
-const layerSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string().min(1).max(1024),
-    name: z.string().max(512).optional(),
-    description: z.string().max(16_384).nullish(),
-    nodeIds: z.array(z.string().max(1024)).max(50_000)
-  })
-)
-const tourSchema = lazyZodSchema(() =>
-  z.object({
-    order: z.number().int().nonnegative(),
-    title: z.string().max(512),
-    description: z.string().max(16_384).nullish(),
-    languageLesson: z.string().max(16_384).nullish(),
-    nodeIds: z.array(z.string().max(1024)).max(50_000)
-  })
-)
+const layerSchema = lazyZodObject(() => ({
+  id: z.string().min(1).max(1024),
+  name: z.string().max(512).optional(),
+  description: z.string().max(16_384).nullish(),
+  nodeIds: z.array(z.string().max(1024)).max(50_000)
+}))
+const tourSchema = lazyZodObject(() => ({
+  order: z.number().int().nonnegative(),
+  title: z.string().max(512),
+  description: z.string().max(16_384).nullish(),
+  languageLesson: z.string().max(16_384).nullish(),
+  nodeIds: z.array(z.string().max(1024)).max(50_000)
+}))
 
 export type GraphNode = z.infer<typeof graphNode>
 export type GraphEdge = z.infer<typeof graphEdge>

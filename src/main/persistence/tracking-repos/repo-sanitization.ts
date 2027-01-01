@@ -63,73 +63,54 @@ export function sanitizeForkSyncMode(value: unknown): Repo['forkSyncMode'] | und
   return value === 'ask' || value === 'safe-auto' || value === 'off' ? value : undefined
 }
 
-export function sanitizeRepoUpdatesForPersistence<
-  T extends Partial<
-    Pick<
-      Repo,
-      | 'badgeColor'
-      | 'editorFormatter'
-      | 'repoIcon'
-      | 'upstream'
-      | 'gitRemoteIdentity'
-      | 'worktreeBasePath'
-      | 'projectHostSetupMethod'
-      | 'forkSyncMode'
-      | 'agentWorkspaceTrust'
-      | 'defaultJiraProject'
-      | 'customWorktreeVisibilitySources'
-      | 'worktreeVisibilitySourcePreferences'
-    >
-  > & {
-    ghAccount?: GhAccountBinding | null
-    browserProfileId?: string | null
+type SanitizableRepoUpdates = Partial<
+  Pick<
+    Repo,
+    | 'badgeColor'
+    | 'editorFormatter'
+    | 'repoIcon'
+    | 'upstream'
+    | 'gitRemoteIdentity'
+    | 'worktreeBasePath'
+    | 'projectHostSetupMethod'
+    | 'forkSyncMode'
+    | 'agentWorkspaceTrust'
+    | 'defaultJiraProject'
+    | 'customWorktreeVisibilitySources'
+    | 'worktreeVisibilitySourcePreferences'
+  >
+> & {
+  ghAccount?: GhAccountBinding | null
+  browserProfileId?: string | null
+}
+
+function normalizeField<K extends keyof SanitizableRepoUpdates>(
+  updates: SanitizableRepoUpdates,
+  key: K,
+  normalize: (value: SanitizableRepoUpdates[K]) => SanitizableRepoUpdates[K]
+): void {
+  if (!(key in updates)) {
+    return
   }
->(updates: T): T {
+  const value = normalize(updates[key])
+  if (value === undefined) {
+    delete updates[key]
+  } else {
+    updates[key] = value
+  }
+}
+
+export function sanitizeRepoUpdatesForPersistence<T extends SanitizableRepoUpdates>(updates: T): T {
   const sanitized = { ...updates }
   if ('editorFormatter' in sanitized && sanitized.editorFormatter !== undefined) {
     sanitized.editorFormatter = editorFormatterSchema.parse(sanitized.editorFormatter)
   }
-  if ('defaultJiraProject' in sanitized) {
-    const reference = normalizeJiraProjectReference(sanitized.defaultJiraProject)
-    if (reference === undefined) {
-      delete sanitized.defaultJiraProject
-    } else {
-      sanitized.defaultJiraProject = reference
-    }
-  }
-  if ('badgeColor' in sanitized) {
-    const badgeColor = normalizeRepoBadgeColor(sanitized.badgeColor)
-    if (!badgeColor) {
-      delete sanitized.badgeColor
-    } else {
-      sanitized.badgeColor = badgeColor
-    }
-  }
-  if ('repoIcon' in sanitized) {
-    const repoIcon = sanitizeRepoIcon(sanitized.repoIcon)
-    if (repoIcon === undefined) {
-      delete sanitized.repoIcon
-    } else {
-      sanitized.repoIcon = repoIcon
-    }
-  }
+  normalizeField(sanitized, 'defaultJiraProject', normalizeJiraProjectReference)
+  normalizeField(sanitized, 'badgeColor', (value) => normalizeRepoBadgeColor(value) || undefined)
+  normalizeField(sanitized, 'repoIcon', sanitizeRepoIcon)
   // Preserve explicit null markers; discard only malformed values.
-  if ('upstream' in sanitized) {
-    const upstream = sanitizeRepoUpstream(sanitized.upstream)
-    if (upstream === undefined) {
-      delete sanitized.upstream
-    } else {
-      sanitized.upstream = upstream
-    }
-  }
-  if ('gitRemoteIdentity' in sanitized) {
-    const gitRemoteIdentity = sanitizeGitRemoteIdentity(sanitized.gitRemoteIdentity)
-    if (gitRemoteIdentity === undefined) {
-      delete sanitized.gitRemoteIdentity
-    } else {
-      sanitized.gitRemoteIdentity = gitRemoteIdentity
-    }
-  }
+  normalizeField(sanitized, 'upstream', sanitizeRepoUpstream)
+  normalizeField(sanitized, 'gitRemoteIdentity', sanitizeGitRemoteIdentity)
   if ('worktreeBasePath' in sanitized && sanitized.worktreeBasePath !== undefined) {
     if (typeof sanitized.worktreeBasePath === 'string') {
       sanitized.worktreeBasePath = sanitized.worktreeBasePath.trim() || undefined
@@ -137,30 +118,9 @@ export function sanitizeRepoUpdatesForPersistence<
       delete sanitized.worktreeBasePath
     }
   }
-  if ('projectHostSetupMethod' in sanitized) {
-    const setupMethod = sanitizeRepoProjectHostSetupMethod(sanitized.projectHostSetupMethod)
-    if (setupMethod === undefined) {
-      delete sanitized.projectHostSetupMethod
-    } else {
-      sanitized.projectHostSetupMethod = setupMethod
-    }
-  }
-  if ('forkSyncMode' in sanitized) {
-    const forkSyncMode = sanitizeForkSyncMode(sanitized.forkSyncMode)
-    if (forkSyncMode === undefined) {
-      delete sanitized.forkSyncMode
-    } else {
-      sanitized.forkSyncMode = forkSyncMode
-    }
-  }
-  if ('agentWorkspaceTrust' in sanitized) {
-    const agentWorkspaceTrust = sanitizeAgentWorkspaceTrustDecision(sanitized.agentWorkspaceTrust)
-    if (agentWorkspaceTrust === undefined) {
-      delete sanitized.agentWorkspaceTrust
-    } else {
-      sanitized.agentWorkspaceTrust = agentWorkspaceTrust
-    }
-  }
+  normalizeField(sanitized, 'projectHostSetupMethod', sanitizeRepoProjectHostSetupMethod)
+  normalizeField(sanitized, 'forkSyncMode', sanitizeForkSyncMode)
+  normalizeField(sanitized, 'agentWorkspaceTrust', sanitizeAgentWorkspaceTrustDecision)
   if (
     'browserProfileId' in sanitized &&
     sanitized.browserProfileId != null &&

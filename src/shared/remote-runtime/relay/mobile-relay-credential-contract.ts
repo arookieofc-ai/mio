@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 const OpaqueIdSchema = lazyZodSchema(() => z.string().min(1).max(128))
 const Base64Url32ByteSchema = lazyZodSchema(() => z.string().regex(/^[A-Za-z0-9_-]{43}$/))
@@ -17,89 +17,64 @@ function isCanonicalHttpsOrigin(value: string): boolean {
   }
 }
 
-export const PairingProvisionRelayParamsSchema = lazyZodSchema(() =>
-  z
-    .object({
-      reqId: OpaqueIdSchema,
-      newResumeTokenHash: Base64Url32ByteSchema,
-      expectedCurrentHash: Base64Url32ByteSchema.optional()
-    })
-    .strict()
-)
+const HttpsOriginSchema = lazyZodSchema(() => z.string().refine(isCanonicalHttpsOrigin))
+const v1ReqFields = () => ({ v: z.literal(1), reqId: OpaqueIdSchema })
+const credentialExpiryFields = () => ({
+  currentVersion: z.number().int().positive(),
+  resumeExpiresAt: EpochMsSchema,
+  graceExpiresAt: EpochMsSchema.optional()
+})
 
-export const PairingGetEndpointsParamsSchema = lazyZodSchema(() =>
-  z
-    .object({
-      installReqId: OpaqueIdSchema.optional(),
-      resumeConfirmReqId: OpaqueIdSchema.optional()
-    })
-    .strict()
-)
+export const PairingProvisionRelayParamsSchema = lazyStrictZodObject(() => ({
+  reqId: OpaqueIdSchema,
+  newResumeTokenHash: Base64Url32ByteSchema,
+  expectedCurrentHash: Base64Url32ByteSchema.optional()
+}))
 
-export const DeviceCredentialInstalledSchema = lazyZodSchema(() =>
-  z
-    .object({
-      v: z.literal(1),
-      reqId: OpaqueIdSchema,
-      authorizationMode: z.enum(['relay-basis', 'authenticated-direct']),
-      currentVersion: z.number().int().positive(),
-      resumeExpiresAt: EpochMsSchema,
-      graceExpiresAt: EpochMsSchema.optional()
-    })
-    .strict()
-)
+export const PairingGetEndpointsParamsSchema = lazyStrictZodObject(() => ({
+  installReqId: OpaqueIdSchema.optional(),
+  resumeConfirmReqId: OpaqueIdSchema.optional()
+}))
+
+export const DeviceCredentialInstalledSchema = lazyStrictZodObject(() => ({
+  ...v1ReqFields(),
+  authorizationMode: z.enum(['relay-basis', 'authenticated-direct']),
+  ...credentialExpiryFields()
+}))
 
 export const DeviceCredentialInstallStatusResultSchema = lazyZodSchema(() =>
   z.union([
-    z.object({ v: z.literal(1), reqId: OpaqueIdSchema, state: z.literal('not-found') }).strict(),
-    z
-      .object({
-        v: z.literal(1),
-        reqId: OpaqueIdSchema,
-        state: z.literal('committed'),
-        result: DeviceCredentialInstalledSchema
-      })
-      .strict()
+    z.strictObject({ ...v1ReqFields(), state: z.literal('not-found') }),
+    z.strictObject({
+      ...v1ReqFields(),
+      state: z.literal('committed'),
+      result: DeviceCredentialInstalledSchema
+    })
   ])
 )
 
-export const DeviceResumeConfirmedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      v: z.literal(1),
-      reqId: OpaqueIdSchema,
-      currentVersion: z.number().int().positive(),
-      acceptedAs: z.enum(['current', 'grace']),
-      renewed: z.boolean(),
-      resumeExpiresAt: EpochMsSchema,
-      graceExpiresAt: EpochMsSchema.optional()
-    })
-    .strict()
-)
+export const DeviceResumeConfirmedSchema = lazyStrictZodObject(() => ({
+  ...v1ReqFields(),
+  ...credentialExpiryFields(),
+  acceptedAs: z.enum(['current', 'grace']),
+  renewed: z.boolean()
+}))
 
-export const MobileRelayEndpointSchema = lazyZodSchema(() =>
-  z
-    .object({
-      v: z.literal(1),
-      directorUrl: z.string().refine(isCanonicalHttpsOrigin),
-      cellUrl: z.string().refine(isCanonicalHttpsOrigin),
-      assignmentEpoch: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-      relayHostId: RelayHostIdSchema,
-      e2eeFraming: z.literal(2)
-    })
-    .strict()
-)
+export const MobileRelayEndpointSchema = lazyStrictZodObject(() => ({
+  v: z.literal(1),
+  directorUrl: HttpsOriginSchema,
+  cellUrl: HttpsOriginSchema,
+  assignmentEpoch: EpochMsSchema,
+  relayHostId: RelayHostIdSchema,
+  e2eeFraming: z.literal(2)
+}))
 
-export const PairingGetEndpointsResultSchema = lazyZodSchema(() =>
-  z
-    .object({
-      v: z.literal(1),
-      relay: MobileRelayEndpointSchema.nullable(),
-      installStatus: DeviceCredentialInstallStatusResultSchema.optional(),
-      resumeConfirmation: DeviceResumeConfirmedSchema.optional()
-    })
-    .strict()
-)
+export const PairingGetEndpointsResultSchema = lazyStrictZodObject(() => ({
+  v: z.literal(1),
+  relay: MobileRelayEndpointSchema.nullable(),
+  installStatus: DeviceCredentialInstallStatusResultSchema.optional(),
+  resumeConfirmation: DeviceResumeConfirmedSchema.optional()
+}))
 
 export type PairingProvisionRelayParams = z.infer<typeof PairingProvisionRelayParamsSchema>
 export type PairingGetEndpointsParams = z.infer<typeof PairingGetEndpointsParamsSchema>

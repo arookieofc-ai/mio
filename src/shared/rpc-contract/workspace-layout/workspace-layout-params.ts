@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { SleepCommand, StartPaneCommand, WakeCommand } from './workspace-layout-sleep-wake-params'
 import { RenameTabsCommand } from './workspace-layout-rename-tabs-params'
 import { EditorFileRecord, EditorViewRecord } from './workspace-layout-editor-file-params'
@@ -24,20 +24,16 @@ export const LayoutSubscribeParams = lazyZodSchema(() =>
     .nullish()
 )
 
-export const LayoutUnsubscribeParams = lazyZodSchema(() =>
-  z.object({
-    subscriptionId: z.string().min(1, 'Missing subscriptionId')
-  })
-)
+export const LayoutUnsubscribeParams = lazyZodObject(() => ({
+  subscriptionId: z.string().min(1, 'Missing subscriptionId')
+}))
 
 /** A paired desktop's view of the server's workspaces: each one's shown group, null for none. */
-export const LayoutReportViewParams = lazyZodSchema(() =>
-  z.object({
-    activeGroupByWorkspace: z.record(z.string().min(1), z.string().min(1).nullable()),
-    /** A re-send after a reconnect, not a change the user made: it never outranks a live report. */
-    refresh: z.literal(true).optional()
-  })
-)
+export const LayoutReportViewParams = lazyZodObject(() => ({
+  activeGroupByWorkspace: z.record(z.string().min(1), z.string().min(1).nullable()),
+  /** A re-send after a reconnect, not a change the user made: it never outranks a live report. */
+  refresh: z.literal(true).optional()
+}))
 
 function buildWorkspaceLayoutApplySchema() {
   const workspace = z.string().min(1)

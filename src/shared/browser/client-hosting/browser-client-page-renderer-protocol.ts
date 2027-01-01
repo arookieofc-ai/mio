@@ -1,26 +1,22 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 const Identity = lazyZodSchema(() => z.string().min(1).max(256))
 const Partition = lazyZodSchema(() => z.string().min(1).max(512))
 const Generation = lazyZodSchema(() => z.number().int().min(1).max(0xffff_ffff))
 const WebContentsId = lazyZodSchema(() => z.number().int().positive())
 
-export const BrowserClientPageRendererIdentity = lazyZodSchema(() =>
-  z.object({
-    partition: Partition,
-    browserPageId: Identity,
-    pageHostGeneration: Generation
-  })
-)
+export const BrowserClientPageRendererIdentity = lazyZodObject(() => ({
+  partition: Partition,
+  browserPageId: Identity,
+  pageHostGeneration: Generation
+}))
 export type BrowserClientPageRendererIdentity = z.infer<typeof BrowserClientPageRendererIdentity>
 
-const RendererRequestBase = lazyZodSchema(() =>
-  z.object({
-    requestId: Identity,
-    page: BrowserClientPageRendererIdentity
-  })
-)
+const RendererRequestBase = lazyZodObject(() => ({
+  requestId: Identity,
+  page: BrowserClientPageRendererIdentity
+}))
 
 export const BrowserClientPageRendererRequest = lazyZodSchema(() =>
   z.discriminatedUnion('type', [

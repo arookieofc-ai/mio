@@ -12,10 +12,7 @@ export type PluginSources = {
   /** Source body of Prime Agent's `mio-agent-status.ts` to install in its real agent dir. */
   primeAgentExtensionSource?: string
 }
-/** Result of installing Pi-compatible status into a real agent home or OMP fallback path. */
 export type MaterializePiResult = {
-  /** Real agent dir when extensions were installed there. Absent for OMP status-only fallback. */
-  sourceAgentDir?: string
-  /** Absolute path to mio-agent-status.ts (real home or relay-managed fallback). */
-  statusExtensionPath?: string
+  sourceAgentDir: string
+  statusExtensionPath: string
 }

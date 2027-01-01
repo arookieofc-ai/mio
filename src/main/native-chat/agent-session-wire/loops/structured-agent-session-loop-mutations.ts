@@ -39,6 +39,15 @@ export function applySessionLoopOperation(args: {
 }): SessionLoopMutationOutput {
   const { sessionId, existing, seq, operation, now } = args
 
+  function failure(error: string): SessionLoopMutationOutput {
+    return {
+      changed: false,
+      nextLoops: [...existing],
+      nextSeq: seq,
+      result: { ok: false, error, loops: cloneLoops(existing) }
+    }
+  }
+
   switch (operation.action) {
     case 'list':
       return {
@@ -52,26 +61,12 @@ export function applySessionLoopOperation(args: {
     case 'create': {
       const prompt = operation.prompt.trim()
       if (!prompt) {
-        return {
-          changed: false,
-          nextLoops: [...existing],
-          nextSeq: seq,
-          result: { ok: false, error: 'Prompt cannot be empty.', loops: cloneLoops(existing) }
-        }
+        return failure('Prompt cannot be empty.')
       }
       if (operation.action === 'edit') {
         const target = existing.find((loop) => loop.id === operation.loopId)
         if (!target) {
-          return {
-            changed: false,
-            nextLoops: [...existing],
-            nextSeq: seq,
-            result: {
-              ok: false,
-              error: `No loop found with id "${operation.loopId}".`,
-              loops: cloneLoops(existing)
-            }
-          }
+          return failure(`No loop found with id "${operation.loopId}".`)
         }
         const edited = { ...target, prompt }
         const nextLoops = existing.map((loop) => (loop === target ? edited : loop))
@@ -86,28 +81,12 @@ export function applySessionLoopOperation(args: {
         operation.intervalMs < AGENT_SESSION_LOOP_MIN_INTERVAL_MS ||
         operation.intervalMs > AGENT_SESSION_LOOP_MAX_INTERVAL_MS
       ) {
-        return {
-          changed: false,
-          nextLoops: [...existing],
-          nextSeq: seq,
-          result: {
-            ok: false,
-            error: 'Loop interval must be between 1s and 7d.',
-            loops: cloneLoops(existing)
-          }
-        }
+        return failure('Loop interval must be between 1s and 7d.')
       }
       if (existing.length >= AGENT_SESSION_LOOP_MAX_PER_SESSION) {
-        return {
-          changed: false,
-          nextLoops: [...existing],
-          nextSeq: seq,
-          result: {
-            ok: false,
-            error: `At most ${AGENT_SESSION_LOOP_MAX_PER_SESSION} concurrent loops are allowed per chat.`,
-            loops: cloneLoops(existing)
-          }
-        }
+        return failure(
+          `At most ${AGENT_SESSION_LOOP_MAX_PER_SESSION} concurrent loops are allowed per chat.`
+        )
       }
       const nextSeq = seq + 1
       const created: AgentSessionLoopDescriptor = {
@@ -132,102 +111,49 @@ export function applySessionLoopOperation(args: {
       }
     }
 
-    case 'pause': {
-      const targets = selectTargetLoops(existing, operation.loopId)
-      if (targets.length === 0) {
-        return {
-          changed: false,
-          nextLoops: [...existing],
-          nextSeq: seq,
-          result: {
-            ok: false,
-            error: operation.loopId
-              ? `No loop found with id "${operation.loopId}".`
-              : 'No active loops in this chat.',
-            loops: cloneLoops(existing)
-          }
-        }
-      }
-      const targetIds = new Set(targets.map((item) => item.id))
-      const nextLoops = existing.map((item) =>
-        targetIds.has(item.id)
-          ? { ...item, status: 'paused' as const, nextRunAt: null, pendingWhileBusy: false }
-          : item
-      )
-      return {
-        changed: true,
-        nextLoops,
-        nextSeq: seq,
-        result: {
-          ok: true,
-          loops: cloneLoops(nextLoops),
-          affected: cloneLoops(nextLoops.filter((item) => targetIds.has(item.id)))
-        }
-      }
-    }
-
-    case 'resume': {
-      const targets = selectTargetLoops(existing, operation.loopId)
-      if (targets.length === 0) {
-        return {
-          changed: false,
-          nextLoops: [...existing],
-          nextSeq: seq,
-          result: {
-            ok: false,
-            error: operation.loopId
-              ? `No loop found with id "${operation.loopId}".`
-              : 'No loops in this chat.',
-            loops: cloneLoops(existing)
-          }
-        }
-      }
-      const targetIds = new Set(targets.map((item) => item.id))
-      const nextLoops = existing.map((item) =>
-        targetIds.has(item.id)
-          ? {
-              ...item,
-              status: 'active' as const,
-              nextRunAt: now + item.intervalMs,
-              pendingWhileBusy: false
-            }
-          : item
-      )
-      return {
-        changed: true,
-        nextLoops,
-        nextSeq: seq,
-        result: {
-          ok: true,
-          loops: cloneLoops(nextLoops),
-          affected: cloneLoops(nextLoops.filter((item) => targetIds.has(item.id)))
-        }
-      }
-    }
-
+    case 'pause':
+    case 'resume':
     case 'stop': {
-      const targets = selectTargetLoops(existing, operation.loopId)
+      const { action, loopId } = operation
+      const targets = selectTargetLoops(existing, loopId)
       if (targets.length === 0) {
-        return {
-          changed: false,
-          nextLoops: [...existing],
-          nextSeq: seq,
-          result: {
-            ok: false,
-            error: operation.loopId
-              ? `No loop found with id "${operation.loopId}".`
-              : 'No active loops in this chat.',
-            loops: cloneLoops(existing)
-          }
+        if (loopId) {
+          return failure(`No loop found with id "${loopId}".`)
         }
+        return failure(
+          action === 'resume' ? 'No loops in this chat.' : 'No active loops in this chat.'
+        )
       }
       const targetIds = new Set(targets.map((item) => item.id))
-      const nextLoops = existing.filter((item) => !targetIds.has(item.id))
+      if (action === 'stop') {
+        const nextLoops = existing.filter((item) => !targetIds.has(item.id))
+        return {
+          changed: true,
+          nextLoops,
+          nextSeq: seq,
+          result: { ok: true, loops: cloneLoops(nextLoops), affected: cloneLoops(targets) }
+        }
+      }
+      const nextLoops = existing.map((item): AgentSessionLoopDescriptor => {
+        if (!targetIds.has(item.id)) {
+          return item
+        }
+        return {
+          ...item,
+          status: action === 'pause' ? 'paused' : 'active',
+          nextRunAt: action === 'pause' ? null : now + item.intervalMs,
+          pendingWhileBusy: false
+        }
+      })
       return {
         changed: true,
         nextLoops,
         nextSeq: seq,
-        result: { ok: true, loops: cloneLoops(nextLoops), affected: cloneLoops(targets) }
+        result: {
+          ok: true,
+          loops: cloneLoops(nextLoops),
+          affected: cloneLoops(nextLoops.filter((item) => targetIds.has(item.id)))
+        }
       }
     }
   }

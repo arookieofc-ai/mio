@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import {
   MAX_BROWSER_MEMORY_SAVER_HOURS,
   MIN_BROWSER_MEMORY_SAVER_HOURS,
@@ -10,15 +10,10 @@ import { SettingsGroupNestedRows } from '../section-layout/SettingsGroup'
 import { useTranslate } from '@/i18n/use-translate'
 import { getBrowserMemorySaverSearchEntry } from './browser-memory-saver-search'
 
-type BrowserMemorySaverSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
-
 export function BrowserMemorySaverSetting({
   settings,
   updateSettings
-}: BrowserMemorySaverSettingProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const entry = getBrowserMemorySaverSearchEntry()
   // The switch keeps its original kill-switch key so existing opt-outs carry over.

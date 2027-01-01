@@ -43,7 +43,7 @@ import {
   completeOpenIdeaSnapshot,
   runOpenIdeaDocumentOperation
 } from '../../../../editor/openidea/openidea-project'
-import { defineMethod } from '../../core'
+import { hostAdminMethod, workspaceMethod } from '../method-by-permission'
 
 export const OPENIDEA_METHODS = [
   ...OPENIDEA_DEBUG_METHODS,
@@ -54,39 +54,33 @@ export const OPENIDEA_METHODS = [
   ...OPENIDEA_SAVE_TEXT_METHODS,
   ...OPENIDEA_LIBRARY_SOURCE_METHODS,
   ...OPENIDEA_STRUCTURAL_METHODS,
-  defineMethod({
-    name: 'editor.openIdeaStatus',
-    permission: 'workspace',
-    params: null,
-    handler: async () => ({
-      configured: Boolean(await configuredOpenIdeaServer()),
-      documentProtocol: 1,
-      navigationProtocol: 1,
-      testNavigationProtocol: 2,
-      semanticViewsProtocol: 7,
-      renameProtocol: 1,
-      quickFixProtocol: 3,
-      changeSignatureProtocol: 1,
-      fileHistoryProtocol: 1,
-      documentActionsProtocol: 1,
-      fileMoveProtocol: 1,
-      fileUsagesProtocol: 1,
-      workspaceReplaceProtocol: 1,
-      structuralSearchProtocol: 1,
-      directoryCompareProtocol: 1,
-      toolsProtocol: 1,
-      serviceInstallProtocol: 1,
-      dataBreakpointsProtocol: 1,
-      restartFrameProtocol: 1,
-      debugPresetsProtocol: 1,
-      debugProtocol: 1
-    })
-  }),
-  defineMethod({
-    name: 'editor.fileUsages',
-    permission: 'workspace',
-    params: OpenIdeaFileUsagesParams,
-    handler: async ({ worktree, expectedRoot, relativePath }, ctx) => {
+  workspaceMethod('editor.openIdeaStatus', null, async () => ({
+    configured: Boolean(await configuredOpenIdeaServer()),
+    documentProtocol: 1,
+    navigationProtocol: 1,
+    testNavigationProtocol: 2,
+    semanticViewsProtocol: 7,
+    renameProtocol: 1,
+    quickFixProtocol: 3,
+    changeSignatureProtocol: 1,
+    fileHistoryProtocol: 1,
+    documentActionsProtocol: 1,
+    fileMoveProtocol: 1,
+    fileUsagesProtocol: 1,
+    workspaceReplaceProtocol: 1,
+    structuralSearchProtocol: 1,
+    directoryCompareProtocol: 1,
+    toolsProtocol: 1,
+    serviceInstallProtocol: 1,
+    dataBreakpointsProtocol: 1,
+    restartFrameProtocol: 1,
+    debugPresetsProtocol: 1,
+    debugProtocol: 1
+  })),
+  workspaceMethod(
+    'editor.fileUsages',
+    OpenIdeaFileUsagesParams,
+    async ({ worktree, expectedRoot, relativePath }, ctx) => {
       const binary = await configuredOpenIdeaServer()
       const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
       if (!binary || owner.root !== (await realpath(expectedRoot))) {
@@ -94,12 +88,11 @@ export const OPENIDEA_METHODS = [
       }
       return readOpenIdeaFileUsages(binary, owner, relativePath, ctx.signal)
     }
-  }),
-  defineMethod({
-    name: 'editor.refactorFileMove',
-    permission: 'workspace',
-    params: OpenIdeaFileMoveParams,
-    handler: async ({ worktree, expectedRoot, operation }, ctx) => {
+  ),
+  workspaceMethod(
+    'editor.refactorFileMove',
+    OpenIdeaFileMoveParams,
+    async ({ worktree, expectedRoot, operation }, ctx) => {
       const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
       if (owner.root !== (await realpath(expectedRoot))) {
         throw new Error('The workspace directory changed.')
@@ -110,12 +103,11 @@ export const OPENIDEA_METHODS = [
       }
       return runFileMove(binary, owner, operation)
     }
-  }),
-  defineMethod({
-    name: 'editor.trustRunProject',
-    permission: 'host-admin',
-    params: OpenIdeaTrustRunProject,
-    handler: async ({ worktree, expectedRoot }, ctx) => {
+  ),
+  hostAdminMethod(
+    'editor.trustRunProject',
+    OpenIdeaTrustRunProject,
+    async ({ worktree, expectedRoot }, ctx) => {
       const binary = await configuredOpenIdeaServer()
       const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
       if (!binary || owner.root !== expectedRoot) {
@@ -133,12 +125,11 @@ export const OPENIDEA_METHODS = [
         held.release()
       }
     }
-  }),
-  defineMethod({
-    name: 'editor.projectTools',
-    permission: 'workspace',
-    params: OpenIdeaToolReadParams,
-    handler: async ({ worktree, handle, usage }, ctx) => {
+  ),
+  workspaceMethod(
+    'editor.projectTools',
+    OpenIdeaToolReadParams,
+    async ({ worktree, handle, usage }, ctx) => {
       const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
       if (usage) {
         return openIdeaProjectUsage(owner)
@@ -149,22 +140,20 @@ export const OPENIDEA_METHODS = [
       const binary = await configuredOpenIdeaServer()
       return readProjectTools(binary, owner)
     }
-  }),
-  defineMethod({
-    name: 'editor.installProjectTool',
-    permission: 'host-admin',
-    params: OpenIdeaToolInstallParams,
-    handler: async ({ worktree, operation }, ctx) => {
+  ),
+  hostAdminMethod(
+    'editor.installProjectTool',
+    OpenIdeaToolInstallParams,
+    async ({ worktree, operation }, ctx) => {
       const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
       const binary = await configuredOpenIdeaServer()
       return manageToolInstall(binary, owner, operation)
     }
-  }),
-  defineMethod({
-    name: 'editor.projectProblems',
-    permission: 'workspace',
-    params: OpenIdeaProblemsParams,
-    handler: async ({ worktree, operation }, ctx) => {
+  ),
+  workspaceMethod(
+    'editor.projectProblems',
+    OpenIdeaProblemsParams,
+    async ({ worktree, operation }, ctx) => {
       const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
       const binary = await configuredOpenIdeaServer()
       if (!binary) {
@@ -172,24 +161,18 @@ export const OPENIDEA_METHODS = [
       }
       return inspectProjectProblems(binary, owner, operation)
     }
-  }),
-  defineMethod({
-    name: 'editor.projectRun',
-    permission: 'workspace',
-    params: OpenIdeaRunParams,
-    handler: async ({ worktree, operation }, ctx) => {
-      const binary = await configuredOpenIdeaServer()
-      if (!binary) {
-        throw new Error('Configure OpenIDEA on the workspace host to run projects.')
-      }
-      return runProjectOperation(binary, await resolveOpenIdeaWorkspace(ctx, worktree), operation)
+  ),
+  workspaceMethod('editor.projectRun', OpenIdeaRunParams, async ({ worktree, operation }, ctx) => {
+    const binary = await configuredOpenIdeaServer()
+    if (!binary) {
+      throw new Error('Configure OpenIDEA on the workspace host to run projects.')
     }
+    return runProjectOperation(binary, await resolveOpenIdeaWorkspace(ctx, worktree), operation)
   }),
-  defineMethod({
-    name: 'editor.projectSymbols',
-    permission: 'workspace',
-    params: OpenIdeaSymbolSearchParams,
-    handler: async ({ worktree, query }, ctx) => {
+  workspaceMethod(
+    'editor.projectSymbols',
+    OpenIdeaSymbolSearchParams,
+    async ({ worktree, query }, ctx) => {
       const binary = await configuredOpenIdeaServer()
       if (!binary) {
         throw new Error('OpenIDEA server is not configured on this host')
@@ -197,40 +180,25 @@ export const OPENIDEA_METHODS = [
       const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
       return searchOpenIdeaSymbols(binary, owner, query)
     }
+  ),
+  workspaceMethod('editor.complete', OpenIdeaCompletionParams, async (params, ctx) => {
+    const { binary, owner, file } = await resolveEditorFile(ctx, params)
+    return completeOpenIdeaSnapshot(binary, owner, file, params.text, params.pos, params.mode)
   }),
-  defineMethod({
-    name: 'editor.complete',
-    permission: 'workspace',
-    params: OpenIdeaCompletionParams,
-    handler: async (params, ctx) => {
-      const { binary, owner, file } = await resolveEditorFile(ctx, params)
-      return completeOpenIdeaSnapshot(binary, owner, file, params.text, params.pos, params.mode)
-    }
+  workspaceMethod('editor.fileHistory', OpenIdeaFileHistoryParams, async (params, ctx) => {
+    const { binary, owner, file } = await resolveEditorFile(ctx, params)
+    return readOpenIdeaFileHistory(binary, owner, file, params.operation)
   }),
-  defineMethod({
-    name: 'editor.fileHistory',
-    permission: 'workspace',
-    params: OpenIdeaFileHistoryParams,
-    handler: async (params, ctx) => {
-      const { binary, owner, file } = await resolveEditorFile(ctx, params)
-      return readOpenIdeaFileHistory(binary, owner, file, params.operation)
-    }
-  }),
-  defineMethod({
-    name: 'editor.document',
-    permission: 'workspace',
-    params: OpenIdeaDocumentParams,
-    handler: async (params, ctx) => {
-      const { binary, owner, file } = await resolveEditorFile(
-        ctx,
-        params,
-        params.operation.kind === 'close'
-          ? 'closing'
-          : 'ticket' in params.operation
-            ? 'ticket'
-            : 'existing'
-      )
-      return runOpenIdeaDocumentOperation(binary, owner, file, params.operation, params.mode)
-    }
+  workspaceMethod('editor.document', OpenIdeaDocumentParams, async (params, ctx) => {
+    const { binary, owner, file } = await resolveEditorFile(
+      ctx,
+      params,
+      params.operation.kind === 'close'
+        ? 'closing'
+        : 'ticket' in params.operation
+          ? 'ticket'
+          : 'existing'
+    )
+    return runOpenIdeaDocumentOperation(binary, owner, file, params.operation, params.mode)
   })
 ]

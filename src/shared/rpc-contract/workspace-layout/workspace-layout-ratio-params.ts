@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { TerminalPaneLayoutNodeSchema } from '../session-tabs/session-tabs-schemas-params'
 import { TerminalOrphanGroupLayout } from '../terminal/terminal-orphan-params'
 
@@ -49,10 +49,8 @@ export const SetGroupRatiosCommand = lazyZodSchema(() =>
 )
 
 /** A workspace's chat column side; the owner swaps horizontal splits so the chat sits on `side`. */
-export const SetChatPanelSideCommand = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('setChatPanelSide'),
-    workspace: z.string().min(1),
-    side: z.enum(['first', 'second'])
-  })
-)
+export const SetChatPanelSideCommand = lazyZodObject(() => ({
+  type: z.literal('setChatPanelSide'),
+  workspace: z.string().min(1),
+  side: z.enum(['first', 'second'])
+}))

@@ -1,5 +1,5 @@
 import type { JSX, ReactNode } from 'react'
-import type { FeatureTip } from '../../../../shared/feature-education/feature-tips'
+import type { FeatureTipPromptProps } from './FeatureTipDialogFrame'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -33,14 +33,8 @@ export function CliSetupTipDialog({
   onOpenChange,
   onPrimaryAction,
   onSkip
-}: {
-  open: boolean
-  tip: FeatureTip
-  primaryBusy: boolean
+}: FeatureTipPromptProps & {
   skillTerminalOpen: boolean
-  onOpenChange: (open: boolean) => void
-  onPrimaryAction: () => void
-  onSkip: () => void
 }): JSX.Element {
   const t = useTranslate()
   const copy = getLocalizedFeatureTipCopy(tip)

@@ -22,10 +22,6 @@ export abstract class MioRuntimeWithHasLiveOrPersistedServeOrSshOwnedPtyBinding 
     ...args: Parameters<SessionGraphAuthority['captureReadyGraphEpoch']>
   ): ReturnType<SessionGraphAuthority['captureReadyGraphEpoch']>
 
-  protected abstract assertStableReadyGraph(
-    ...args: Parameters<SessionGraphAuthority['assertStableReadyGraph']>
-  ): ReturnType<SessionGraphAuthority['assertStableReadyGraph']>
-
   protected abstract captureRendererGraphFence(
     ...args: Parameters<SessionGraphAuthority['captureRendererGraphFence']>
   ): ReturnType<SessionGraphAuthority['captureRendererGraphFence']>

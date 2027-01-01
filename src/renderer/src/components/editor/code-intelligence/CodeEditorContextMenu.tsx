@@ -11,7 +11,8 @@ import {
   Navigation,
   Pencil,
   Scissors,
-  ClipboardPaste
+  ClipboardPaste,
+  type LucideIcon
 } from 'lucide-react'
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
@@ -102,6 +103,47 @@ export function CodeEditorContextMenu({
     anchor: { x: menu.x, y: menu.y }
   }
 
+  function commandItem(
+    shortcut: keyof typeof MENU_SHORTCUTS | React.JSX.Element,
+    Icon: LucideIcon | null,
+    label: string,
+    run: () => void,
+    disabled?: boolean
+  ): React.JSX.Element {
+    return (
+      <button
+        type="button"
+        role="menuitem"
+        disabled={disabled}
+        onClick={() => {
+          onClose()
+          run()
+        }}
+        className={disabled === undefined ? MENU_ITEM_CLASS : MENU_ITEM_WITH_DISABLED_STYLE}
+      >
+        {Icon ? (
+          <span className="flex items-center gap-2">
+            <Icon
+              className={
+                shortcut === 'definition'
+                  ? 'size-3.5 text-primary'
+                  : 'size-3.5 text-muted-foreground'
+              }
+            />
+            {label}
+          </span>
+        ) : (
+          <span className="pl-5">{label}</span>
+        )}
+        {typeof shortcut === 'string' ? (
+          <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS[shortcut])}</span>
+        ) : (
+          shortcut
+        )}
+      </button>
+    )
+  }
+
   return (
     <div
       ref={panelRef}
@@ -133,108 +175,52 @@ export function CodeEditorContextMenu({
               {command.key && <span className={SHORTCUT_CLASS}>{command.key}</span>}
             </button>
           ))}
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          onClose()
-          void runGoto({ ...navPayload, kind: 'definition' })
-        }}
-        className={MENU_ITEM_CLASS}
-      >
-        <span className="flex items-center gap-2">
-          <Navigation className="size-3.5 text-primary" />
-          {t('auto.components.editor.codeIntelligence.goToDefinition', 'Go to Definition')}
-        </span>
-        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.definition)}</span>
-      </button>
-
-      {menu.navigation?.showDocumentation && (
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            onClose()
-            menu.navigation?.showDocumentation?.({ line: menu.line, column: menu.column })
-          }}
-          className={MENU_ITEM_CLASS}
-        >
-          <span className="flex items-center gap-2">
-            <BookOpenText className="size-3.5 text-muted-foreground" />
-            {t('ideQuickDocumentation.title', 'Quick Documentation')}
-          </span>
-          <ShortcutKeyCombo keys={['F1']} size="compact" />
-        </button>
+      {commandItem(
+        'definition',
+        Navigation,
+        t('auto.components.editor.codeIntelligence.goToDefinition', 'Go to Definition'),
+        () => void runGoto({ ...navPayload, kind: 'definition' })
       )}
 
-      {menu.navigation?.definitionPreview && (
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            onClose()
-            void previewDefinition(navPayload)
-          }}
-          className={MENU_ITEM_CLASS}
-        >
-          <span className="flex items-center gap-2">
-            <PanelTop className="size-3.5 text-muted-foreground" />
-            {t('ideDefinitionPreview.title', 'Quick Definition')}
-          </span>
+      {menu.navigation?.showDocumentation &&
+        commandItem(
+          <ShortcutKeyCombo keys={['F1']} size="compact" />,
+          BookOpenText,
+          t('ideQuickDocumentation.title', 'Quick Documentation'),
+          () => menu.navigation?.showDocumentation?.({ line: menu.line, column: menu.column })
+        )}
+
+      {menu.navigation?.definitionPreview &&
+        commandItem(
           <ShortcutKeyCombo
             keys={getShortcutPlatform() === 'darwin' ? ['⌥', 'Space'] : ['Alt', 'F12']}
             size="compact"
-          />
-        </button>
+          />,
+          PanelTop,
+          t('ideDefinitionPreview.title', 'Quick Definition'),
+          () => void previewDefinition(navPayload)
+        )}
+
+      {commandItem(
+        'typeDefinition',
+        Braces,
+        t('auto.components.editor.codeIntelligence.goToTypeDefinition', 'Go to Type Definition'),
+        () => void runGoto({ ...navPayload, kind: 'typeDefinition' })
       )}
 
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          onClose()
-          void runGoto({ ...navPayload, kind: 'typeDefinition' })
-        }}
-        className={MENU_ITEM_CLASS}
-      >
-        <span className="flex items-center gap-2">
-          <Braces className="size-3.5 text-muted-foreground" />
-          {t('auto.components.editor.codeIntelligence.goToTypeDefinition', 'Go to Type Definition')}
-        </span>
-        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.typeDefinition)}</span>
-      </button>
+      {commandItem(
+        'implementation',
+        Braces,
+        t('auto.components.editor.codeIntelligence.goToImplementation', 'Go to Implementation'),
+        () => void runGoto({ ...navPayload, kind: 'implementation' })
+      )}
 
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          onClose()
-          void runGoto({ ...navPayload, kind: 'implementation' })
-        }}
-        className={MENU_ITEM_CLASS}
-      >
-        <span className="flex items-center gap-2">
-          <Braces className="size-3.5 text-muted-foreground" />
-          {t('auto.components.editor.codeIntelligence.goToImplementation', 'Go to Implementation')}
-        </span>
-        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.implementation)}</span>
-      </button>
-
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          onClose()
-          void runFindReferences(navPayload)
-        }}
-        className={MENU_ITEM_CLASS}
-      >
-        <span className="flex items-center gap-2">
-          <FileSearch className="size-3.5 text-muted-foreground" />
-          {t('auto.components.editor.codeIntelligence.findReferences', 'Find References')}
-        </span>
-        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.references)}</span>
-      </button>
+      {commandItem(
+        'references',
+        FileSearch,
+        t('auto.components.editor.codeIntelligence.findReferences', 'Find References'),
+        () => void runFindReferences(navPayload)
+      )}
 
       {menu.navigation?.fileHistory && (
         <button
@@ -257,28 +243,19 @@ export function CodeEditorContextMenu({
       )}
 
       <DocumentActionMenuItems menu={menu} onClose={onClose} />
-      <button
-        type="button"
-        role="menuitem"
-        disabled={menu.readOnly}
-        onClick={() => {
-          onClose()
-          void beginRename(navPayload)
-        }}
-        className={MENU_ITEM_WITH_DISABLED_STYLE}
-      >
-        <span className="flex items-center gap-2">
-          <Pencil className="size-3.5 text-muted-foreground" />
-          {t('auto.components.editor.codeIntelligence.renameSymbol', 'Rename Symbol')}
-        </span>
-        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.rename)}</span>
-      </button>
+      {commandItem(
+        'rename',
+        Pencil,
+        t('auto.components.editor.codeIntelligence.renameSymbol', 'Rename Symbol'),
+        () => void beginRename(navPayload),
+        menu.readOnly
+      )}
 
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          onClose()
+      {commandItem(
+        'outline',
+        ListTree,
+        t('auto.components.editor.codeIntelligence.fileStructure', 'File Structure'),
+        () =>
           void openOutline({
             navigation: menu.navigation,
             filePath: menu.filePath,
@@ -286,83 +263,40 @@ export function CodeEditorContextMenu({
             language: menu.language,
             text: menu.text
           })
-        }}
-        className={MENU_ITEM_CLASS}
-      >
-        <span className="flex items-center gap-2">
-          <ListTree className="size-3.5 text-muted-foreground" />
-          {t('auto.components.editor.codeIntelligence.fileStructure', 'File Structure')}
-        </span>
-        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.outline)}</span>
-      </button>
+      )}
 
       <div className="my-1 border-t border-border/70" />
 
-      <button
-        type="button"
-        role="menuitem"
-        disabled={menu.readOnly || !menu.hasSelection}
-        onClick={() => {
-          onClose()
-          onRunCommand('cut')
-        }}
-        className={MENU_ITEM_WITH_DISABLED_STYLE}
-      >
-        <span className="flex items-center gap-2">
-          <Scissors className="size-3.5 text-muted-foreground" />
-          {t('auto.components.editor.codeIntelligence.cut', 'Cut')}
-        </span>
-        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.cut)}</span>
-      </button>
+      {commandItem(
+        'cut',
+        Scissors,
+        t('auto.components.editor.codeIntelligence.cut', 'Cut'),
+        () => onRunCommand('cut'),
+        menu.readOnly || !menu.hasSelection
+      )}
 
-      <button
-        type="button"
-        role="menuitem"
-        disabled={!menu.hasSelection}
-        onClick={() => {
-          onClose()
-          onRunCommand('copy')
-        }}
-        className={MENU_ITEM_WITH_DISABLED_STYLE}
-      >
-        <span className="flex items-center gap-2">
-          <Copy className="size-3.5 text-muted-foreground" />
-          {t('auto.components.editor.codeIntelligence.copy', 'Copy')}
-        </span>
-        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.copy)}</span>
-      </button>
+      {commandItem(
+        'copy',
+        Copy,
+        t('auto.components.editor.codeIntelligence.copy', 'Copy'),
+        () => onRunCommand('copy'),
+        !menu.hasSelection
+      )}
 
-      <button
-        type="button"
-        role="menuitem"
-        disabled={menu.readOnly}
-        onClick={() => {
-          onClose()
-          onRunCommand('paste')
-        }}
-        className={MENU_ITEM_WITH_DISABLED_STYLE}
-      >
-        <span className="flex items-center gap-2">
-          <ClipboardPaste className="size-3.5 text-muted-foreground" />
-          {t('auto.components.editor.codeIntelligence.paste', 'Paste')}
-        </span>
-        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.paste)}</span>
-      </button>
+      {commandItem(
+        'paste',
+        ClipboardPaste,
+        t('auto.components.editor.codeIntelligence.paste', 'Paste'),
+        () => onRunCommand('paste'),
+        menu.readOnly
+      )}
 
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          onClose()
-          onRunCommand('select-all')
-        }}
-        className={MENU_ITEM_CLASS}
-      >
-        <span className="pl-5">
-          {t('auto.components.editor.codeIntelligence.selectAll', 'Select All')}
-        </span>
-        <span className={SHORTCUT_CLASS}>{shortcutText(MENU_SHORTCUTS.selectAll)}</span>
-      </button>
+      {commandItem(
+        'selectAll',
+        null,
+        t('auto.components.editor.codeIntelligence.selectAll', 'Select All'),
+        () => onRunCommand('select-all')
+      )}
     </div>
   )
 }

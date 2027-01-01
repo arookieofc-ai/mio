@@ -1,3 +1,4 @@
+import type { OnDesktopEvent, OnDesktopSignal } from '../../desktop-contracts'
 import type {
   AgentStatusCacheIdentity,
   AgentStatusClearIpcPayload,
@@ -11,9 +12,9 @@ import type { AgentListVerdictUpdate } from '../../../agent-status/presentation/
 
 export type AgentStatusApi = {
   /** Listen for agent status updates forwarded from native hook receivers. */
-  onSet: (callback: (data: AgentStatusIpcPayload) => void) => () => void
+  onSet: OnDesktopEvent<AgentStatusIpcPayload>
   /** Listen for main-process cleanup that evicted cached hook status. */
-  onClear: (callback: (data: AgentStatusClearIpcPayload) => void) => () => void
+  onClear: OnDesktopEvent<AgentStatusClearIpcPayload>
   /** Read after hydration so startup hook replays can attach to restored tabs. */
   getSnapshot: () => Promise<AgentStatusIpcPayload[]>
   inferInterrupt: (request: AgentInterruptInferenceRequest) => Promise<boolean>
@@ -22,17 +23,15 @@ export type AgentStatusApi = {
   /** Without host process verification, retain the existing silence-based cleanup. */
   hasVerifiableAgentProcess?: (paneKey: string) => Promise<boolean>
   /** Listen for PTYs on a legacy numeric pane key that have registry-backed UUID pane proof. */
-  onMigrationUnsupported: (callback: (entry: MigrationUnsupportedPtyEntry) => void) => () => void
-  onMigrationUnsupportedClear: (callback: (data: { ptyId: string }) => void) => () => void
-  onLegacyWorkerTerminalRecovery: (
-    callback: (data: {
-      paneKey: string
-      resolution: 'adopted' | 'exited' | 'rolled_back'
-      ptyId?: string
-    }) => void
-  ) => () => void
+  onMigrationUnsupported: OnDesktopEvent<MigrationUnsupportedPtyEntry>
+  onMigrationUnsupportedClear: OnDesktopEvent<{ ptyId: string }>
+  onLegacyWorkerTerminalRecovery: OnDesktopEvent<{
+    paneKey: string
+    resolution: 'adopted' | 'exited' | 'rolled_back'
+    ptyId?: string
+  }>
   /** A terminal worker's restart resume now waits on a person beside the cut chats. */
-  onRestartOffersChanged?: (callback: () => void) => () => void
+  onRestartOffersChanged?: OnDesktopSignal
   /** Whether a terminal worker's restart resume waits on a person now. */
   hasRestartOffers?: () => Promise<boolean>
   getMigrationUnsupportedSnapshot: () => Promise<MigrationUnsupportedPtyEntry[]>
@@ -56,5 +55,5 @@ export type AgentStatusApi = {
 
 export type AgentAwakeApi = {
   getStatus: () => Promise<ComputerAwakeStatus>
-  onChanged: (callback: (status: ComputerAwakeStatus) => void) => () => void
+  onChanged: OnDesktopEvent<ComputerAwakeStatus>
 }

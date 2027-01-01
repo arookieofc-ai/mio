@@ -35,21 +35,26 @@ export type NativeChatComposerGoalMode = {
   ) => (item: TItem) => void
 }
 
-/** Goal-mode state, picker interception, and objective submission for the chat composer. */
-export function useNativeChatComposerGoalMode(args: {
+export type NativeChatComposerSubmissionInput = {
   agent?: AgentType
   caret: number
   draft: string
   draftScopeKey: string
   imageAttachments: readonly NativeChatComposerImageAttachment[]
-  readSubmitting: () => boolean
   sendStructured: NativeChatStructuredComposerSend
   setCaret: (caret: number) => void
   setDraft: (value: string) => void
   structuredTransport?: NativeChatStructuredComposerTransport
   textareaRef: RefObject<NativeChatComposerInput | null>
-  trackSubmit: (promise: Promise<unknown>) => void
-}): {
+}
+
+/** Goal-mode state, picker interception, and objective submission for the chat composer. */
+export function useNativeChatComposerGoalMode(
+  args: NativeChatComposerSubmissionInput & {
+    readSubmitting: () => boolean
+    trackSubmit: (promise: Promise<unknown>) => void
+  }
+): {
   goalMode: NativeChatComposerGoalMode
   enterGoalMode: () => void
   setGoal: (intent?: NativeChatComposerSendIntent) => void

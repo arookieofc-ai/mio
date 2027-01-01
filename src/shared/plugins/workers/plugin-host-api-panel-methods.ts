@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { PLUGIN_EVENT_NAMES } from '../contributions/plugin-event-contribution'
 import { ALL_SURFACES, FRAMES_ONLY, spec } from './plugin-host-method-spec'
 import { pluginWorkspaceIdSchema } from './plugin-host-api-workspace-methods'
@@ -22,14 +22,12 @@ export const pluginAgentSessionIdSchema = lazyZodSchema(() =>
     )
 )
 
-const pluginRequestParams = lazyZodSchema(() =>
-  z.strictObject({
-    name: pluginBridgeNameSchema,
-    input: z.json().optional(),
-    /** How long the worker may take; it sees an aborted `signal` past it. */
-    timeoutMs: z.number().int().min(1).max(PLUGIN_PANEL_REQUEST_MAX_TIMEOUT_MS).optional()
-  })
-)
+const pluginRequestParams = lazyStrictZodObject(() => ({
+  name: pluginBridgeNameSchema,
+  input: z.json().optional(),
+  /** How long the worker may take; it sees an aborted `signal` past it. */
+  timeoutMs: z.number().int().min(1).max(PLUGIN_PANEL_REQUEST_MAX_TIMEOUT_MS).optional()
+}))
 const pluginRequestResult = lazyZodSchema(() => z.object({ output: z.json() }))
 
 export const PLUGIN_AGENT_LIST_LIMIT = 50
@@ -43,39 +41,35 @@ const agentsListParams = lazyZodSchema(() =>
     })
     .optional()
 )
-const agentsListResult = lazyZodSchema(() =>
-  z.object({
-    agents: z
-      .array(
-        z.object({
-          /** Its terminal, as `workspace.readContext` and `terminal.sendText` name it; null when
-           *  Mio cannot tie the agent's pane to a terminal it lists. */
-          terminalId: z.string().min(1).max(1024).nullable(),
-          title: z.string().max(512).nullable(),
-          /** Which agent runs there (`claude`, `codex`, ...), when Mio knows. */
-          agent: z.string().max(128).nullable(),
-          state: z.enum(AGENT_STATUS_STATES),
-          /** When it entered `state`, in ms since the epoch. */
-          stateStartedAt: z.number().finite(),
-          /** The agent's own session id, which `agent.resume` takes; null when Mio has none.
-           *  Absent before host API 1.8. */
-          sessionId: pluginAgentSessionIdSchema.nullable().optional(),
-          /** The orchestration task Mio dispatched to this agent and that is still open, with its
-           *  title (`''` when the task has none); null when it runs none, including once its task
-           *  completed or failed. Absent before host API 1.9. */
-          task: z
-            .object({ title: z.string().max(PLUGIN_AGENT_TASK_TITLE_MAX) })
-            .nullable()
-            .optional()
-        })
-      )
-      .max(PLUGIN_AGENT_LIST_LIMIT)
-  })
-)
+const agentsListResult = lazyZodObject(() => ({
+  agents: z
+    .array(
+      z.object({
+        /** Its terminal, as `workspace.readContext` and `terminal.sendText` name it; null when
+         *  Mio cannot tie the agent's pane to a terminal it lists. */
+        terminalId: z.string().min(1).max(1024).nullable(),
+        title: z.string().max(512).nullable(),
+        /** Which agent runs there (`claude`, `codex`, ...), when Mio knows. */
+        agent: z.string().max(128).nullable(),
+        state: z.enum(AGENT_STATUS_STATES),
+        /** When it entered `state`, in ms since the epoch. */
+        stateStartedAt: z.number().finite(),
+        /** The agent's own session id, which `agent.resume` takes; null when Mio has none.
+         *  Absent before host API 1.8. */
+        sessionId: pluginAgentSessionIdSchema.nullable().optional(),
+        /** The orchestration task Mio dispatched to this agent and that is still open, with its
+         *  title (`''` when the task has none); null when it runs none, including once its task
+         *  completed or failed. Absent before host API 1.9. */
+        task: z
+          .object({ title: z.string().max(PLUGIN_AGENT_TASK_TITLE_MAX) })
+          .nullable()
+          .optional()
+      })
+    )
+    .max(PLUGIN_AGENT_LIST_LIMIT)
+}))
 
-const eventsSubscribeParams = lazyZodSchema(() =>
-  z.strictObject({ event: z.enum(PLUGIN_EVENT_NAMES) })
-)
+const eventsSubscribeParams = lazyStrictZodObject(() => ({ event: z.enum(PLUGIN_EVENT_NAMES) }))
 const eventsSubscribeResult = lazyZodSchema(() => z.object({ ok: z.literal(true) }))
 
 /** Panels and their own worker; spread into PLUGIN_HOST_API. */

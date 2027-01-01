@@ -6,91 +6,27 @@ import { useTranslate } from '@/i18n/use-translate'
 import { shouldShowComposerBaseRefPicker } from '../branch-selection/base-ref-picker-visibility'
 import { ComposerBaseRefPicker } from '../branch-selection/ComposerBaseRefPicker'
 import { ComposerBranchChoice } from '../branch-selection/ComposerBranchChoice'
-import type { NewWorkspaceComposerCardProps } from './new-workspace-composer-card-props'
+import type { ComposerNameProps } from './new-workspace-composer-card-props'
 
-type NewWorkspaceComposerNameSectionProps = Pick<
-  NewWorkspaceComposerCardProps,
-  | 'nameInputRef'
-  | 'eligibleRepos'
-  | 'selectedRepo'
-  | 'repoId'
-  | 'onRepoChange'
-  | 'name'
-  | 'onNameValueChange'
-  | 'onSmartGitHubItemSelect'
-  | 'onSmartGitLabItemSelect'
-  | 'onSmartBranchSelect'
-  | 'onSmartLinearIssueSelect'
-  | 'onSmartJiraIssueSelect'
-  | 'onOpenJiraSettings'
-  | 'smartNameSelection'
-  | 'onClearSmartNameSelection'
-  | 'smartNameGitHubSourceContext'
-  | 'smartNameJiraSourceContext'
-  | 'selectedRepoRequiresConnection'
-  | 'selectedRepoIsGit'
-  | 'branchesEnabled'
-  | 'repoBackedSourcesDisabled'
-  | 'repoBackedSearchRepos'
-  | 'allowSmartNameAddProject'
-  | 'smartNameRepoSwitchTarget'
-  | 'onSmartNameModeChange'
-  | 'smartNameMode'
-  | 'forkPushWarning'
-  | 'canReuseSelectedBranch'
-  | 'reuseSelectedBranch'
-  | 'reuseEligibleBranch'
-  | 'branchNameOverride'
-  | 'onBranchNameOverrideChange'
-  | 'onReuseSelectedBranchChange'
-  | 'onOpenSelectedBranchWorkspace'
-  | 'baseBranch'
-  | 'onBaseBranchChange'
-  | 'startFromResetHint'
-> & {
+type NewWorkspaceComposerNameSectionProps = ComposerNameProps & {
   onNamePlainEnter: () => void
 }
 
-export function NewWorkspaceComposerNameSection({
-  nameInputRef,
-  eligibleRepos,
-  selectedRepo,
-  repoId,
-  onRepoChange,
-  name,
-  onNameValueChange,
-  onSmartGitHubItemSelect,
-  onSmartGitLabItemSelect,
-  onSmartBranchSelect,
-  onSmartLinearIssueSelect,
-  onSmartJiraIssueSelect,
-  onOpenJiraSettings,
-  smartNameSelection,
-  onClearSmartNameSelection,
-  smartNameGitHubSourceContext,
-  smartNameJiraSourceContext,
-  selectedRepoRequiresConnection,
-  selectedRepoIsGit,
-  branchesEnabled = true,
-  repoBackedSourcesDisabled = false,
-  repoBackedSearchRepos,
-  allowSmartNameAddProject = true,
-  smartNameRepoSwitchTarget = 'project',
-  onSmartNameModeChange,
-  smartNameMode,
-  onNamePlainEnter,
-  forkPushWarning,
-  canReuseSelectedBranch,
-  reuseSelectedBranch,
-  reuseEligibleBranch,
-  branchNameOverride,
-  onBranchNameOverrideChange,
-  onReuseSelectedBranchChange,
-  onOpenSelectedBranchWorkspace,
-  baseBranch,
-  onBaseBranchChange,
-  startFromResetHint
-}: NewWorkspaceComposerNameSectionProps): React.JSX.Element {
+export function NewWorkspaceComposerNameSection(
+  props: NewWorkspaceComposerNameSectionProps
+): React.JSX.Element {
+  const {
+    smartNameSelection,
+    selectedRepoIsGit,
+    branchesEnabled = true,
+    repoBackedSourcesDisabled = false,
+    allowSmartNameAddProject = true,
+    smartNameRepoSwitchTarget = 'project',
+    smartNameMode,
+    canReuseSelectedBranch,
+    reuseEligibleBranch,
+    onBaseBranchChange
+  } = props
   const t = useTranslate()
   const showBaseRefPicker =
     Boolean(onBaseBranchChange) &&
@@ -113,33 +49,33 @@ export function NewWorkspaceComposerNameSection({
         </label>
         {showBaseRefPicker && onBaseBranchChange ? (
           <ComposerBaseRefPicker
-            repoId={repoId}
-            baseBranch={baseBranch}
+            repoId={props.repoId}
+            baseBranch={props.baseBranch}
             onBaseBranchChange={onBaseBranchChange}
-            resetHint={startFromResetHint}
-            readOnly={selectedRepoRequiresConnection}
+            resetHint={props.startFromResetHint}
+            readOnly={props.selectedRepoRequiresConnection}
           />
         ) : null}
       </div>
       <SmartWorkspaceNameField
-        inputRef={nameInputRef}
-        repos={eligibleRepos}
-        selectedRepo={selectedRepo}
-        repoId={repoId}
-        onRepoChange={onRepoChange}
-        value={name}
-        onValueChange={onNameValueChange}
-        onGitHubItemSelect={onSmartGitHubItemSelect}
-        onGitLabItemSelect={onSmartGitLabItemSelect}
-        onBranchSelect={onSmartBranchSelect}
-        onLinearIssueSelect={onSmartLinearIssueSelect}
-        onJiraIssueSelect={onSmartJiraIssueSelect}
-        onOpenJiraSettings={onOpenJiraSettings}
+        inputRef={props.nameInputRef}
+        repos={props.eligibleRepos}
+        selectedRepo={props.selectedRepo}
+        repoId={props.repoId}
+        onRepoChange={props.onRepoChange}
+        value={props.name}
+        onValueChange={props.onNameValueChange}
+        onGitHubItemSelect={props.onSmartGitHubItemSelect}
+        onGitLabItemSelect={props.onSmartGitLabItemSelect}
+        onBranchSelect={props.onSmartBranchSelect}
+        onLinearIssueSelect={props.onSmartLinearIssueSelect}
+        onJiraIssueSelect={props.onSmartJiraIssueSelect}
+        onOpenJiraSettings={props.onOpenJiraSettings}
         selectedSource={smartNameSelection}
-        onClearSelectedSource={onClearSmartNameSelection}
-        githubSourceContext={smartNameGitHubSourceContext}
-        jiraSourceContext={smartNameJiraSourceContext}
-        disabled={selectedRepoRequiresConnection}
+        onClearSelectedSource={props.onClearSmartNameSelection}
+        githubSourceContext={props.smartNameGitHubSourceContext}
+        jiraSourceContext={props.smartNameJiraSourceContext}
+        disabled={props.selectedRepoRequiresConnection}
         disabledPlaceholder={t(
           'auto.components.NewWorkspaceComposerCard.connectProjectFirst',
           'Connect this project first'
@@ -147,16 +83,16 @@ export function NewWorkspaceComposerNameSection({
         textOnly={!selectedRepoIsGit}
         branchesEnabled={branchesEnabled}
         repoBackedSourcesDisabled={repoBackedSourcesDisabled}
-        repoBackedSearchRepos={repoBackedSearchRepos}
+        repoBackedSearchRepos={props.repoBackedSearchRepos}
         allowCrossRepoProjectAdd={allowSmartNameAddProject}
         crossRepoSwitchTarget={smartNameRepoSwitchTarget}
-        onActiveSourceModeChange={onSmartNameModeChange}
-        onPlainEnter={onNamePlainEnter}
+        onActiveSourceModeChange={props.onSmartNameModeChange}
+        onPlainEnter={props.onNamePlainEnter}
       />
-      {forkPushWarning ? (
+      {props.forkPushWarning ? (
         <p className="flex items-start gap-1.5 text-[11px] text-yellow-600 dark:text-yellow-500">
           <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
-          <span>{forkPushWarning}</span>
+          <span>{props.forkPushWarning}</span>
         </p>
       ) : null}
       <div
@@ -171,11 +107,11 @@ export function NewWorkspaceComposerNameSection({
           <div className="pt-3">
             <ComposerBranchChoice
               existingBranchName={reuseEligibleBranch ?? smartNameSelection?.label}
-              reuseSelectedBranch={reuseSelectedBranch}
-              onReuseSelectedBranchChange={onReuseSelectedBranchChange}
-              branchNameOverride={branchNameOverride}
-              onBranchNameOverrideChange={onBranchNameOverrideChange}
-              onOpenSelectedBranchWorkspace={onOpenSelectedBranchWorkspace}
+              reuseSelectedBranch={props.reuseSelectedBranch}
+              onReuseSelectedBranchChange={props.onReuseSelectedBranchChange}
+              branchNameOverride={props.branchNameOverride}
+              onBranchNameOverrideChange={props.onBranchNameOverrideChange}
+              onOpenSelectedBranchWorkspace={props.onOpenSelectedBranchWorkspace}
               disabled={!canReuseSelectedBranch}
             />
           </div>

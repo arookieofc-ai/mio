@@ -1,13 +1,5 @@
 export const BOT_FOLDER_KEY = 'mio.botSidebarFolders.v1'
 
-export function hasBotFolderPreference(): boolean {
-  try {
-    return localStorage.getItem(BOT_FOLDER_KEY) !== null
-  } catch {
-    return false
-  }
-}
-
 const listeners = new Set<() => void>()
 export function notifyBotFolders(): void {
   listeners.forEach((fn) => fn())

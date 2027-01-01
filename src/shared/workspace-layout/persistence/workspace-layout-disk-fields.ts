@@ -1,4 +1,4 @@
-// Map every disk field to one source; Loader diffs through these tables and fact-location tests mutate each source to verify ownership.
+// Check that each persisted field maps to a layout source as the types evolve.
 
 import type { SleepingAgentSessionRecord } from '../../agent-session/lifecycle/agent-session-resume'
 import type { BrowserWorkspace } from '../../browser/workspaces/browser-workspace-types'
@@ -321,5 +321,3 @@ export const DISK_TABLES = {
   closedTab: CLOSED_TAB,
   session: sessionFields()
 } as const
-
-export type DiskTable = keyof typeof DISK_TABLES

@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { skillsAdminMethod, workspaceMethod } from '../method-by-permission'
 import type { z } from 'zod'
 import { getAppEnvironment } from '../../../../../shared/app-lifecycle/app-environment'
 import { SkillDeleteRequestSchema } from '../../../../../shared/skills/deletion/skill-delete-contract'
@@ -99,71 +99,53 @@ function skillDeleteDependencies(
 }
 
 export const SKILL_METHODS = [
-  defineMethod({
-    name: 'skills.discover',
-    permission: 'workspace',
-    params: SkillsDiscoverParams,
-    handler: async (params, { runtime }) =>
-      unavailableWhileWslDistroStopped(async () => {
-        // Resolve WSL preferences on the executing host; remote clients provide workspace identity, not trusted runtime absence.
-        const resolvedTarget = withBotLinkedSkills(
-          await resolveDiscoveryTarget(await withWorkspaceCwd(params, runtime), runtime, {
-            refuseStoppedWslDistro: true
-          }),
-          runtime.botLinkedSkillsFolderOfHome(params.worktreeId)
-        )
-        return discoverSkillsOnTarget(resolvedTarget, runtime.listRepos(), {
-          providerRootOverrides: await runtime.resolveSkillDiscoveryProviderRoots(resolvedTarget),
-          refresh: params.refresh === true
-        })
-      }, params.sourceKinds)
-  }),
-  defineMethod({
-    name: 'skills.previewDelete',
-    permission: 'workspace',
-    params: SkillDeleteRequestSchema,
-    handler: async (params, { runtime }) =>
-      previewSkillDeleteRequest(
-        params,
-        await resolveDiscoveryTarget(params.target ?? {}, runtime),
-        skillDeleteDependencies(runtime)
+  workspaceMethod('skills.discover', SkillsDiscoverParams, async (params, { runtime }) =>
+    unavailableWhileWslDistroStopped(async () => {
+      // Resolve WSL preferences on the executing host; remote clients provide workspace identity, not trusted runtime absence.
+      const resolvedTarget = withBotLinkedSkills(
+        await resolveDiscoveryTarget(await withWorkspaceCwd(params, runtime), runtime, {
+          refuseStoppedWslDistro: true
+        }),
+        runtime.botLinkedSkillsFolderOfHome(params.worktreeId)
       )
-  }),
-  defineMethod({
-    name: 'skills.delete',
-    permission: 'skills-admin',
-    params: SkillDeleteRequestSchema,
-    handler: async (params, { runtime }) =>
-      runSkillDeleteRequest(
-        params,
-        await resolveDiscoveryTarget(params.target ?? {}, runtime),
-        skillDeleteDependencies(runtime)
-      )
-  }),
+      return discoverSkillsOnTarget(resolvedTarget, runtime.listRepos(), {
+        providerRootOverrides: await runtime.resolveSkillDiscoveryProviderRoots(resolvedTarget),
+        refresh: params.refresh === true
+      })
+    }, params.sourceKinds)
+  ),
+  workspaceMethod('skills.previewDelete', SkillDeleteRequestSchema, async (params, { runtime }) =>
+    previewSkillDeleteRequest(
+      params,
+      await resolveDiscoveryTarget(params.target ?? {}, runtime),
+      skillDeleteDependencies(runtime)
+    )
+  ),
+  skillsAdminMethod('skills.delete', SkillDeleteRequestSchema, async (params, { runtime }) =>
+    runSkillDeleteRequest(
+      params,
+      await resolveDiscoveryTarget(params.target ?? {}, runtime),
+      skillDeleteDependencies(runtime)
+    )
+  ),
   // The host plans Mio's skills on its own disk; a paired client never sends a WSL target.
-  defineMethod({
-    name: 'skills.planBundledMio',
-    permission: 'workspace',
-    params: BundledSkillPlanRequestSchema,
-    handler: (params, { runtime }) => runtime.planLocalBundledSkills(params)
-  }),
-  defineMethod({
-    name: 'skills.executeBundledMio',
-    permission: 'skills-admin',
-    params: BundledSkillExecuteRequestSchema,
-    handler: (params, { runtime }) => runtime.executeLocalBundledSkills(params)
-  }),
-  defineMethod({
-    name: 'skills.autoUpdateBundledMio',
-    permission: 'skills-admin',
-    params: BundledSkillAutoUpdateRequestSchema,
-    handler: (params, { runtime }) => runtime.autoUpdateLocalBundledSkills(params)
-  }),
-  defineMethod({
-    name: 'skills.share',
-    permission: 'skills-admin',
-    params: AgentSkillShareRequestSchema,
-    handler: async (params, { runtime, signal, clientKind }) => {
+  workspaceMethod('skills.planBundledMio', BundledSkillPlanRequestSchema, (params, { runtime }) =>
+    runtime.planLocalBundledSkills(params)
+  ),
+  skillsAdminMethod(
+    'skills.executeBundledMio',
+    BundledSkillExecuteRequestSchema,
+    (params, { runtime }) => runtime.executeLocalBundledSkills(params)
+  ),
+  skillsAdminMethod(
+    'skills.autoUpdateBundledMio',
+    BundledSkillAutoUpdateRequestSchema,
+    (params, { runtime }) => runtime.autoUpdateLocalBundledSkills(params)
+  ),
+  skillsAdminMethod(
+    'skills.share',
+    AgentSkillShareRequestSchema,
+    async (params, { runtime, signal, clientKind }) => {
       runtime.assertAgentSkillSharingAllowed()
       if (clientKind !== undefined) {
         throw new AgentSkillSharingError(
@@ -209,12 +191,11 @@ export const SKILL_METHODS = [
       }
       return runtime.publishDiscoveredSkillsFromAgent(params, discovered.skills, signal)
     }
-  }),
-  defineMethod({
-    name: 'skills.install',
-    permission: 'skills-admin',
-    params: SkillInstallRequestSchema,
-    handler: async (params, { runtime, signal, clientCapabilities }) => {
+  ),
+  skillsAdminMethod(
+    'skills.install',
+    SkillInstallRequestSchema,
+    async (params, { runtime, signal, clientCapabilities }) => {
       const result = await runtime.installSharedSkillRequest(params, signal)
       if (
         result.status === 'cancelled' &&
@@ -229,71 +210,44 @@ export const SKILL_METHODS = [
       }
       return result
     }
-  }),
-  defineMethod({
-    name: 'skills.installBundle',
-    permission: 'skills-admin',
-    params: SkillBundleInstallRequestSchema,
-    handler: (params, { runtime, signal }) =>
-      runtime.installSharedSkillBundleRequest(params, signal)
-  }),
-  defineMethod({
-    name: 'skills.cancelInstall',
-    permission: 'skills-admin',
-    params: SkillsCancelInstallParams,
-    handler: (params, { runtime }) => ({
-      cancelled: runtime.cancelSharedSkillInstall(params.operationId)
-    })
-  }),
-  defineMethod({
-    name: 'skills.getInstallProgress',
-    permission: 'workspace',
-    params: SkillsGetInstallProgressParams,
-    handler: (params, { runtime }) => {
+  ),
+  skillsAdminMethod(
+    'skills.installBundle',
+    SkillBundleInstallRequestSchema,
+    (params, { runtime, signal }) => runtime.installSharedSkillBundleRequest(params, signal)
+  ),
+  skillsAdminMethod('skills.cancelInstall', SkillsCancelInstallParams, (params, { runtime }) => ({
+    cancelled: runtime.cancelSharedSkillInstall(params.operationId)
+  })),
+  workspaceMethod(
+    'skills.getInstallProgress',
+    SkillsGetInstallProgressParams,
+    (params, { runtime }) => {
       const progress = runtime.getSharedSkillInstallProgress(params.operationId)
       return progress ? SkillBundleInstallProgressSchema.parse(progress) : null
     }
-  }),
-  defineMethod({
-    name: 'skills.previewInstall',
-    permission: 'workspace',
-    params: SkillInstallPreviewRequestSchema,
-    handler: (params, { runtime }) => runtime.previewSharedSkillInstallRequest(params)
-  }),
-  defineMethod({
-    name: 'skills.removeInstall',
-    permission: 'skills-admin',
-    params: SkillRemoveRequestSchema,
-    handler: (params, { runtime }) => runtime.removeSharedSkillInstallRequest(params)
-  }),
-  defineMethod({
-    name: 'skills.listManagedInstalls',
-    permission: 'workspace',
-    params: null,
-    handler: (_params, { runtime }) => runtime.listManagedSkillInstalls()
-  }),
-  defineMethod({
-    name: 'skills.beginUpload',
-    permission: 'skills-admin',
-    params: SkillUploadBeginRequestSchema,
-    handler: (params, { runtime }) => runtime.beginSkillUpload(params)
-  }),
-  defineMethod({
-    name: 'skills.uploadChunk',
-    permission: 'skills-admin',
-    params: SkillUploadChunkRequestSchema,
-    handler: (params, { runtime }) => runtime.appendSkillUploadChunk(params)
-  }),
-  defineMethod({
-    name: 'skills.commitUpload',
-    permission: 'skills-admin',
-    params: SkillUploadCommitRequestSchema,
-    handler: (params, { runtime }) => runtime.commitSkillUpload(params.uploadId)
-  }),
-  defineMethod({
-    name: 'skills.cancelUpload',
-    permission: 'skills-admin',
-    params: SkillUploadCommitRequestSchema,
-    handler: (params, { runtime }) => runtime.cancelSkillUpload(params.uploadId)
-  })
+  ),
+  workspaceMethod(
+    'skills.previewInstall',
+    SkillInstallPreviewRequestSchema,
+    (params, { runtime }) => runtime.previewSharedSkillInstallRequest(params)
+  ),
+  skillsAdminMethod('skills.removeInstall', SkillRemoveRequestSchema, (params, { runtime }) =>
+    runtime.removeSharedSkillInstallRequest(params)
+  ),
+  workspaceMethod('skills.listManagedInstalls', null, (_params, { runtime }) =>
+    runtime.listManagedSkillInstalls()
+  ),
+  skillsAdminMethod('skills.beginUpload', SkillUploadBeginRequestSchema, (params, { runtime }) =>
+    runtime.beginSkillUpload(params)
+  ),
+  skillsAdminMethod('skills.uploadChunk', SkillUploadChunkRequestSchema, (params, { runtime }) =>
+    runtime.appendSkillUploadChunk(params)
+  ),
+  skillsAdminMethod('skills.commitUpload', SkillUploadCommitRequestSchema, (params, { runtime }) =>
+    runtime.commitSkillUpload(params.uploadId)
+  ),
+  skillsAdminMethod('skills.cancelUpload', SkillUploadCommitRequestSchema, (params, { runtime }) =>
+    runtime.cancelSkillUpload(params.uploadId)
+  )
 ]

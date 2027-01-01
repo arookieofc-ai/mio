@@ -106,14 +106,6 @@ export function getPtySshConnectionId(ptyId: string): string | null {
   return hostId === 'foreign' ? null : getSshTargetIdForExecutionHost(hostId)
 }
 
-/** This machine, or an SSH host whose PTYs read as retryable rather than definitively foreign. */
-export function isDispatchablePtyHost(hostId: ResolvedPtyHost): boolean {
-  return (
-    hostId === LOCAL_EXECUTION_HOST_ID ||
-    (hostId !== 'foreign' && getSshTargetIdForExecutionHost(hostId) !== null)
-  )
-}
-
 export function getProviderForPty(ptyId: string): IPtyProvider {
   const hostId = resolvePtyExecutionHost(ptyId)
   if (hostId === 'foreign') {

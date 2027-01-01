@@ -86,27 +86,18 @@ type RepositoryPaneProps = {
   writeSourceControlAiSettings?: (patch: SourceControlAiSettingsPatch) => Promise<void>
 }
 
-export function RepositoryPane({
-  repo,
-  yamlHooks,
-  hasHooksFile,
-  hooksInspectionReady,
-  mayNeedUpdate,
-  updateRepo,
-  removeProject,
-  project = null,
-  selectedProjectSetupId,
-  settingsSelectionKey,
-  settingsEntryRepoIds,
-  removalScope = 'project',
-  removalSetups = EMPTY_REMOVAL_SETUPS,
-  isLocalWindowsProject = false,
-  wslAvailable = false,
-  wslDistros = EMPTY_WSL_DISTROS,
-  wslCapabilitiesLoading = false,
-  updateProject,
-  writeSourceControlAiSettings
-}: RepositoryPaneProps): React.JSX.Element {
+export function RepositoryPane(props: RepositoryPaneProps): React.JSX.Element {
+  const {
+    repo,
+    updateRepo,
+    project = null,
+    removalScope = 'project',
+    removalSetups = EMPTY_REMOVAL_SETUPS,
+    isLocalWindowsProject = false,
+    wslAvailable = false,
+    wslDistros = EMPTY_WSL_DISTROS,
+    wslCapabilitiesLoading = false
+  } = props
   const t = useTranslate()
   const isFolder = isFolderRepo(repo)
   const hooksSupported = useFolderSetupSupport(repo) === 'supported'
@@ -180,10 +171,10 @@ export function RepositoryPane({
         key="hooks"
         repo={repo}
         gitRepo={repo}
-        yamlHooks={yamlHooks}
-        hasHooksFile={hasHooksFile}
-        hooksInspectionReady={hooksInspectionReady}
-        mayNeedUpdate={mayNeedUpdate}
+        yamlHooks={props.yamlHooks}
+        hasHooksFile={props.hasHooksFile}
+        hooksInspectionReady={props.hooksInspectionReady}
+        mayNeedUpdate={props.mayNeedUpdate}
         copiedTemplate={copiedTemplate}
         forceVisible={forceFullPaneForRepoMatch}
         onCopyTemplate={() => void handleCopyTemplate()}
@@ -286,9 +277,9 @@ export function RepositoryPane({
           <>
             <RepositoryHostSetupsSection
               repo={repo}
-              selectedProjectSetupId={selectedProjectSetupId}
-              settingsSelectionKey={settingsSelectionKey}
-              settingsEntryRepoIds={settingsEntryRepoIds}
+              selectedProjectSetupId={props.selectedProjectSetupId}
+              settingsSelectionKey={props.settingsSelectionKey}
+              settingsEntryRepoIds={props.settingsEntryRepoIds}
               forceVisible={forceFullPaneForRepoMatch}
               searchQuery={searchQuery}
               searchEntries={hostSetupEntries}
@@ -304,7 +295,7 @@ export function RepositoryPane({
               wslDistros={wslDistros}
               wslCapabilitiesLoading={wslCapabilitiesLoading}
               runtimeSessionSummary={runtimeSessionSummary}
-              updateProject={updateProject}
+              updateProject={props.updateProject}
               forceVisible={forceFullPaneForRepoMatch}
               searchQuery={searchQuery}
               searchEntries={projectRuntimeEntries}
@@ -360,7 +351,7 @@ export function RepositoryPane({
         key="source-control-ai"
         repo={repo}
         updateRepo={updateSelectedRepo}
-        writeSourceControlAiSettings={writeSourceControlAiSettings}
+        writeSourceControlAiSettings={props.writeSourceControlAiSettings}
       />
     ) : null,
     !isFolder &&
@@ -392,7 +383,7 @@ export function RepositoryPane({
         removalScope={removalScope}
         searchEntry={removeProjectEntry}
         forceVisible={forceFullPaneForRepoMatch}
-        removeProject={removeProject}
+        removeProject={props.removeProject}
       />
     ) : null
   ].filter(Boolean)

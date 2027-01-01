@@ -1,15 +1,11 @@
 import { taskProviderFailure } from '../../../shared/work-items/task-provider-failure'
-import type { LinearClient } from '@linear/sdk'
+import { runLinearMutation } from '../requests/linear-mutation'
 import type { LinearComment } from '../../../shared/linear/issue-types'
 import { acquire, release } from '../requests/linear-request-concurrency'
 import { clearToken } from '../accounts/linear-token-store'
 import { getClients, getPublicFileUrlClient, isAuthError } from '../accounts/linear-account-client'
 import {
-  ATTACHMENT_BY_UUID_QUERY,
-  COMMENT_BY_UUID_QUERY,
   ISSUE_COMMENTS_QUERY,
-  type LinearAttachmentByUuidResponse,
-  type LinearCommentByUuidResponse,
   type LinearIssueCommentsResponse,
   type LinearRawVariables
 } from './linear-issue-query-documents'
@@ -17,8 +13,8 @@ import {
   LinearWriteFailure,
   confirmCreatedLinearWrite,
   confirmPresentLinearWrite,
-  mapRawAttachmentWriteRecord,
-  mapRawCommentWriteRecord,
+  readAttachmentWriteRecord,
+  readCommentWriteRecord,
   requireLinearWriteEntry,
   runLinearWrite,
   type LinearAttachmentWriteRecord,
@@ -34,13 +30,7 @@ export async function addIssueComment(
   | { ok: true; id: string; url?: string | null; parentId?: string | null }
   | { ok: false; error: string }
 > {
-  const entry = (await getClients(workspaceId))[0]
-  if (!entry) {
-    return taskProviderFailure('linear.notConnected', 'Not connected to Linear')
-  }
-
-  await acquire()
-  try {
+  return runLinearMutation(workspaceId, async (entry) => {
     const result = await entry.client.createComment({
       ...(options?.id ? { id: options.id } : {}),
       issueId,
@@ -57,16 +47,7 @@ export async function addIssueComment(
       url: comment?.url ?? null,
       parentId: options?.parentId ?? null
     }
-  } catch (error) {
-    if (isAuthError(error)) {
-      await clearToken(entry.workspace.id)
-      throw error
-    }
-    const message = error instanceof Error ? error.message : String(error)
-    return { ok: false, error: message }
-  } finally {
-    release()
-  }
+  })
 }
 
 export async function addIssueCommentForAgent(
@@ -175,34 +156,6 @@ export async function createIssueAttachment(
     },
     options.beforeInvoke
   )
-}
-
-async function readCommentWriteRecord(
-  client: LinearClient,
-  id: string,
-  signal?: AbortSignal
-): Promise<LinearCommentWriteRecord | null> {
-  signal?.throwIfAborted()
-  const result = await client.client.rawRequest<LinearCommentByUuidResponse, LinearRawVariables>(
-    COMMENT_BY_UUID_QUERY,
-    { id }
-  )
-  const comment = result.data?.comment
-  return comment ? mapRawCommentWriteRecord(comment) : null
-}
-
-async function readAttachmentWriteRecord(
-  client: LinearClient,
-  id: string,
-  signal?: AbortSignal
-): Promise<LinearAttachmentWriteRecord | null> {
-  signal?.throwIfAborted()
-  const result = await client.client.rawRequest<LinearAttachmentByUuidResponse, LinearRawVariables>(
-    ATTACHMENT_BY_UUID_QUERY,
-    { id }
-  )
-  const attachment = result.data?.attachment
-  return attachment ? mapRawAttachmentWriteRecord(attachment) : null
 }
 
 export async function getIssueComments(

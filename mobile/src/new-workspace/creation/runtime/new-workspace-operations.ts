@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../transport/rpc/rpc-operation-result-reader'
 import {
   newWorkspaceRepoHooksSchema,
@@ -10,34 +10,22 @@ import {
 
 // Drawer repo.hooks only decorates defaults, so refusal skips; Tasks setup path must throw before deciding whether to run.
 // Incompatible replies raise RpcIncompatibleReplyError, caught into same default details as prior property-read failure.
-export const newWorkspaceSetupHooksRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.drawer-setup-hooks-or-skip',
-    method: 'repo.hooks',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('repo-hooks', newWorkspaceRepoHooksSchema)
-  })
-)
+export const newWorkspaceSetupHooksRead = deferredRpc.successOrSkip({
+  name: 'repo.drawer-setup-hooks-or-skip',
+  method: 'repo.hooks',
+  read: rpcResultVariant('repo-hooks', newWorkspaceRepoHooksSchema)
+})
 
 /** Saves the repo's hook settings; the create reads its setup startup policy from them. */
-export const newWorkspaceRepoHookSettingsWrite = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.update-hook-settings',
-    method: 'repo.update',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('repo-updated', z.unknown())
-  })
-)
+export const newWorkspaceRepoHookSettingsWrite = deferredRpc.requireResultOrThrowMessage({
+  name: 'repo.update-hook-settings',
+  method: 'repo.update',
+  read: rpcResultVariant('repo-updated', z.unknown())
+})
 
 /** Persisted UI state, read for the trusted-hooks record only. A refused read trusts nothing. */
-export const newWorkspaceUiStateRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'ui.new-workspace-trust-or-skip',
-    method: 'ui.get',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('optional-ui-member', newWorkspaceUiTrustSchema)
-  })
-)
+export const newWorkspaceUiStateRead = deferredRpc.successOrSkip({
+  name: 'ui.new-workspace-trust-or-skip',
+  method: 'ui.get',
+  read: rpcResultVariant('optional-ui-member', newWorkspaceUiTrustSchema)
+})

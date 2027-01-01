@@ -33,6 +33,8 @@ import { gitHubSetDefaultBot, gitHubUnlink } from './bot-connector-account-opera
 import { slackCall } from './bot-slack-operations'
 import {
   ConnectorDefaultBotPage,
+  ConnectorRemoveRow,
+  connectorDefaultBotLabel,
   useConnectorPeople,
   useFollowHost,
   type ConnectorAccountScope
@@ -182,10 +184,7 @@ export function MobileBotGitHubPage(
   }
 
   const ready = account !== null && (state?.installations.length ?? 0) > 0
-  const defaultBot = account?.defaultBotId
-    ? (props.hostBots.find((other) => other.id === account.defaultBotId)?.name ??
-      t('bots.connect.otherComputer', 'A bot on another computer'))
-    : t('bots.connect.askEachTime', 'Ask which bot')
+  const defaultBot = connectorDefaultBotLabel(props.hostBots, account?.defaultBotId, t)
   const repositories = installation
     ? installation.repositories === null
       ? [
@@ -348,15 +347,11 @@ export function MobileBotGitHubPage(
       ) : null}
       {people.section}
       {bot.github ? (
-        <SettingsSection>
-          <ListRow
-            title={t('bots.connector.removeFrom', 'Remove from {{place}}…', { place })}
-            destructive
-            disabled={!props.online || busy}
-            accessibilityRole="button"
-            onPress={() => setConfirmRemove(true)}
-          />
-        </SettingsSection>
+        <ConnectorRemoveRow
+          place={place}
+          disabled={!props.online || busy}
+          onPress={() => setConfirmRemove(true)}
+        />
       ) : null}
       <PullDownMenu
         visible={menuOpen}

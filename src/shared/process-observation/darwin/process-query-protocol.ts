@@ -42,10 +42,6 @@ export class ProcessQueryError extends Error {
   }
 }
 
-export function isProcessQueryError(error: unknown): error is ProcessQueryError {
-  return error instanceof ProcessQueryError
-}
-
 export function isProcessQueryStalledError(error: unknown): boolean {
   return error instanceof ProcessQueryError && error.kind === 'stalled'
 }

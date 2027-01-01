@@ -24,7 +24,6 @@ import {
 import { failPtySpawnExecute } from './spawn-execute-failure'
 import type { PtySpawnOperationState, PtySpawnExecutionFacts } from './spawn-operation-state'
 import { excludeReplacedPaneOwner } from '../pane/replaced-pane-owner'
-import { attachViewWithoutOwner } from '../pane/attach-only-view'
 import { noteLocalWslTerminalSpawn } from './spawn-wsl-distro-notes'
 
 export async function executePtySpawn(
@@ -75,7 +74,6 @@ export async function executePtySpawn(
     const sequenceBeforeProviderSpawn = expectedPtyId
       ? (ctx.deps.runtime?.getPtyOutputSequence?.(expectedPtyId) ?? 0)
       : 0
-    ctx.spawnTiming?.mark('options')
     const validateDispatch = (): void => {
       facts.validateDispatch?.()
       if (ctx.paneSpawnOperation?.mustExist && args.worktreeId && args.tabId && args.leafId) {
@@ -91,7 +89,7 @@ export async function executePtySpawn(
       if (args.signal?.aborted) {
         throw new Error('client_disconnected')
       }
-      if (!facts.attachOnlyView && ctx.spawnOptions.attachOnly !== true) {
+      if (ctx.spawnOptions.attachOnly !== true) {
         ctx.validateCodexResumeDispatch?.()
       }
       facts.beforeProviderSpawn?.()
@@ -186,13 +184,9 @@ export async function executePtySpawn(
         ctx.result.agentSessionEnsure = ensured
       }
     } else {
-      if (!facts.attachOnlyView) {
-        await chooseFresh()
-      }
+      await chooseFresh()
       validateDispatch()
-      ctx.result = facts.attachOnlyView
-        ? await attachViewWithoutOwner(ctx.provider, ctx.spawnOptions)
-        : await ctx.provider.spawn(ctx.spawnOptions)
+      ctx.result = await ctx.provider.spawn(ctx.spawnOptions)
       facts.reportPtySpawnCommitted?.()
       ctx.stablePaneOwner = null
       ctx.rejectedRegistrationCandidate = ctx.result
@@ -259,7 +253,6 @@ export async function executePtySpawn(
       cwd: ctx.spawnOptions.cwd
     })
     ctx.deps.runtime?.preparePtyExecutionContext?.(ctx.result.id, spawnedWslDistro)
-    ctx.spawnTiming?.mark('provider_spawn')
   } catch (err) {
     throw failPtySpawnExecute(ctx, err, {
       sessionId: facts.sessionId,

@@ -1,15 +1,16 @@
 import { isAskUserQuestionTool } from '../../../agent-status/lifecycle/agent-question-answered-intent'
-import {
-  normalizeAgentStatusPayload,
-  type ParsedAgentStatusPayload
-} from '../../../agent-status/contracts/agent-status-types'
+import { normalizeAgentStatusPayload } from '../../../agent-status/contracts/agent-status-types'
 import type { HookListenerState } from '../../listener-state'
 import {
   resolvePrompt,
   resolveToolState,
   shouldIgnoreCompactContinuationUserPromptSubmit
 } from '../../prompt-fields'
-import { extractToolFields, isNewTurnEvent } from '../../provider-event-routing'
+import {
+  extractToolFields,
+  isNewTurnEvent,
+  type HookNormalizer
+} from '../../provider-event-routing'
 import { readString } from '../../tool-input-preview'
 
 /** The session that owns the pane's open DSH row; undefined once its turn or process ended. */
@@ -64,13 +65,13 @@ function rememberChildSession(
 }
 
 /** DSH's Claude-shaped bridge lacks Notification/PermissionRequest. ask_user_question blocks between Pre/PostToolUse; unobservable approval pauses remain working. */
-export function normalizeDshEvent(
-  state: HookListenerState,
-  eventName: unknown,
-  promptText: string,
-  paneKey: string,
-  hookPayload: Record<string, unknown>
-): ParsedAgentStatusPayload | null {
+export const normalizeDshEvent: HookNormalizer = function (
+  state,
+  eventName,
+  promptText,
+  paneKey,
+  hookPayload
+) {
   if (shouldIgnoreCompactContinuationUserPromptSubmit(eventName, promptText)) {
     return null
   }

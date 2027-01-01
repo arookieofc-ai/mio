@@ -21,10 +21,10 @@ import { createRuntimeEditorFileOpener } from '../files/editor-open-through-layo
 import { resolveNativeChatMediaPath } from '../../native-chat/conversation-files/native-chat-media-path'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import {
-  LazyRuntimeFileAccess,
-  LazyRuntimeFileMutations,
-  LazyRuntimeFileReads,
-  LazyRuntimeFileSearch
+  createLazyRuntimeFileAccess,
+  createLazyRuntimeFileMutations,
+  createLazyRuntimeFileReads,
+  createLazyRuntimeFileSearch
 } from '../files/lazy-runtime-file-commands'
 import { RuntimeTerminalArtifacts } from '../terminal/artifacts/terminal-artifacts'
 import { RuntimeStagedFileSaves } from '../files/staged-file-save-commands'
@@ -144,15 +144,15 @@ export abstract class MioRuntimeWithFileCommands extends MioRuntimeWithPreserved
     }
   }
 
-  protected readonly fileSearch = new LazyRuntimeFileSearch(this.runtimeFileCommandHost)
+  protected readonly fileSearch = createLazyRuntimeFileSearch(this.runtimeFileCommandHost)
 
   protected readonly terminalArtifacts = new RuntimeTerminalArtifacts(this.runtimeFileCommandHost)
 
-  protected readonly fileAccess = new LazyRuntimeFileAccess(this.runtimeFileCommandHost)
+  protected readonly fileAccess = createLazyRuntimeFileAccess(this.runtimeFileCommandHost)
 
-  protected readonly fileReads = new LazyRuntimeFileReads(this.runtimeFileCommandHost)
+  protected readonly fileReads = createLazyRuntimeFileReads(this.runtimeFileCommandHost)
 
-  protected readonly fileMutations = new LazyRuntimeFileMutations(this.runtimeFileCommandHost)
+  protected readonly fileMutations = createLazyRuntimeFileMutations(this.runtimeFileCommandHost)
 
   protected readonly stagedFileSaveCommands = new RuntimeStagedFileSaves(
     this.runtimeFileCommandHost

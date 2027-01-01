@@ -8,32 +8,15 @@ import {
   captureWorktreeSleepResumeRecords,
   type WorktreeSleepResumeRecorder
 } from './worktree-sleep-resume-records'
-import {
-  hookStatusResumeCommand,
-  quitResumeRecords,
-  resumeStatusFromHookRow,
-  type PaneLaunchConfigOf
-} from './hook-status-resume-records'
-import type { ResumeRecordStatus } from '../../../../shared/agent-session/lifecycle/resume/agent-resume-record-from-status'
-import { applyWindowLayoutCommand } from '../layout/runtime-layout-apply'
-import type {
-  AgentStatusClearIpcPayload,
-  AgentStatusIpcPayload,
-  RefusedPaneResume
-} from '../../../../shared/agent-status/contracts/agent-status-ipc-payload'
+import type { PaneLaunchConfigOf } from './hook-status-resume-records'
+import type { RefusedPaneResume } from '../../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { agentProviderSessionsEqual } from '../../../../shared/agent-session/lifecycle/resume/agent-provider-session-equality'
 
-import {
-  type ExecutionHostId,
-  parseExecutionHostId
-} from '../../../../shared/execution-host/execution-host'
-import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
-import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
 
 export abstract class MioRuntimeWithWorktreeSleepResumeRecording extends MioRuntimeWithStopTerminalsForWorktree {
-  /** Capture after earlier status writes so their saved copy participates in exact cleanup. */
+  /** Capture after earlier resume writes so cleanup sees the saved copy. */
   readSavedResumeSource(
     worktreeId: string,
     paneKey: string,
@@ -52,7 +35,6 @@ export abstract class MioRuntimeWithWorktreeSleepResumeRecording extends MioRunt
     paneKey: string,
     exitedAt: number
   ): SleepingAgentSessionRecord | undefined {
-    this.previousHookStatusByPaneKey.delete(paneKey)
     const worktreeId = this.getTerminalWorktreeIdForPaneKey(paneKey)
     if (!worktreeId) {
       return undefined
@@ -105,17 +87,6 @@ export abstract class MioRuntimeWithWorktreeSleepResumeRecording extends MioRunt
         }
       )
     )
-    const previous = this.previousHookStatusByPaneKey.get(paneKey)
-    if (
-      previous &&
-      refused.expectedStatus &&
-      previous.updatedAt <= refused.expectedStatus.receivedAt &&
-      previous.stateStartedAt === refused.expectedStatus.stateStartedAt &&
-      previous.agentType === refused.agent &&
-      agentProviderSessionsEqual(refused.agent, previous.providerSession, refused.providerSession)
-    ) {
-      this.previousHookStatusByPaneKey.delete(paneKey)
-    }
   }
 
   protected readonly sleepResumeRecords: WorktreeSleepResumeRecorder = {
@@ -149,7 +120,6 @@ export abstract class MioRuntimeWithWorktreeSleepResumeRecording extends MioRunt
           (session) => applyWorktreeSleepResumeRecords(session, capture, stoppedPtyIds)
         )
       try {
-        // Switch point: a status accepted before the sleep is saved is written before it, as in the window.
         await (MIO_LAYOUT_OWNER_IS_MAIN ? this.inResumeRecordOrder(commit) : commit())
       } catch (error) {
         // Why: the PTYs already stopped; a lost record costs the resume, not the sleep.
@@ -157,13 +127,7 @@ export abstract class MioRuntimeWithWorktreeSleepResumeRecording extends MioRunt
       }
     }
   }
-
-  /** Each pane's last hook status, which a status without a provider session inherits it from. */
-  private readonly previousHookStatusByPaneKey = new Map<
-    string,
-    ResumeRecordStatus & { stateStartedAt?: number }
-  >()
-  private hookStatusResumeWrites: Promise<void> = Promise.resolve()
+  private resumeRecordWrites: Promise<void> = Promise.resolve()
 
   protected abstract getPtyRecordForPaneKey(
     paneKey: string,
@@ -174,125 +138,13 @@ export abstract class MioRuntimeWithWorktreeSleepResumeRecording extends MioRunt
   getLaunchStatementForPaneKey: PaneLaunchConfigOf = (paneKey, agent) =>
     launchStatement(this.getPtyRecordForPaneKey(paneKey), agent)
 
-  /** The same word for a pane whose PTY the caller already resolved. */
-  getLaunchStatementForPty(ptyId: string, agent: string | null | undefined) {
-    return launchStatement(this.ptysById.get(ptyId), agent)
-  }
-
-  // Main records accepted status for its panes even without windows, preserving window resume rules; serialize writes so statuses read prior records.
-  recordHookStatusResume(row: AgentStatusIpcPayload): void {
-    const status = resumeStatusFromHookRow(row, this.previousHookStatusByPaneKey.get(row.paneKey))
-    if (!status) {
-      return
-    }
-    this.previousHookStatusByPaneKey.set(row.paneKey, {
-      ...status,
-      stateStartedAt: row.stateStartedAt
-    })
-    this.inResumeRecordOrder(() => this.writeHookStatusResume(status)).catch((error) =>
-      console.warn('[runtime] could not record an agent resume record', error)
-    )
-  }
-
   /** Runs `write` after every resume record write queued before it. */
   protected inResumeRecordOrder<T>(write: () => Promise<T>): Promise<T> {
-    const written = this.hookStatusResumeWrites.then(write)
-    this.hookStatusResumeWrites = written.then(
+    const written = this.resumeRecordWrites.then(write)
+    this.resumeRecordWrites = written.then(
       () => {},
       () => {}
     )
     return written
-  }
-
-  /** A cleared status leaves the record alone (lost contact is no evidence), as in the window. */
-  forgetHookStatusResume(clear: AgentStatusClearIpcPayload): void {
-    if (!('paneKey' in clear)) {
-      for (const [paneKey, status] of this.previousHookStatusByPaneKey) {
-        if (status.connectionId === clear.connectionId) {
-          this.previousHookStatusByPaneKey.delete(paneKey)
-        }
-      }
-      return
-    }
-    const status = this.previousHookStatusByPaneKey.get(clear.paneKey)
-    const refused = clear.refusedResume
-    if (
-      status &&
-      (!refused ||
-        (!!refused.expectedStatus &&
-          status.updatedAt <= refused.expectedStatus.receivedAt &&
-          status.stateStartedAt === refused.expectedStatus.stateStartedAt &&
-          status.agentType === refused.agent &&
-          agentProviderSessionsEqual(
-            status.agentType,
-            status.providerSession,
-            refused.providerSession
-          )))
-    ) {
-      this.previousHookStatusByPaneKey.delete(clear.paneKey)
-    }
-  }
-
-  private async writeHookStatusResume(status: ResumeRecordStatus): Promise<void> {
-    const tabId = parsePaneKey(status.paneKey)?.tabId
-    const worktreeId = status.worktreeId ?? this.getTerminalWorktreeIdForPaneKey(status.paneKey)
-    if (!tabId || !worktreeId || !this.store?.getWorkspaceSession) {
-      return
-    }
-    const hostIdsFor = (workspace: string): ExecutionHostId[] =>
-      this.getWorkspaceSessionHostIdsForTab(workspace, tabId)
-    // Why: a paired server's panes are that server's; its own main records them.
-    const hostId = hostIdsFor(worktreeId)[0]
-    if (!hostId || parseExecutionHostId(hostId)?.kind === 'runtime') {
-      return
-    }
-    const command = hookStatusResumeCommand({
-      status,
-      session: this.store.getWorkspaceSession(hostId),
-      worktreeId,
-      launchConfigOf: this.getLaunchStatementForPaneKey
-    })
-    if (command) {
-      // Not this.applyLayoutCommand: this runs inside the resume-record queue, which that would await.
-      await applyWindowLayoutCommand(this.store, hostIdsFor, command)
-    }
-  }
-
-  /** A layout-owner build's quit capture of the agents of the panes one partition holds. */
-  quitResumeRecordsFor(session: WorkspaceSessionState): SleepingAgentSessionRecord[] {
-    // A saved-only pane quits only while its terminal runs; an asleep pane keeps its sleep record
-    // and a live checkpoint stays as saved, as main leaves both. One identity read for every pane.
-    const context = this.createTerminalIdentityReadContext()
-    const paneKeys = new Set([
-      ...(this.getAgentProviderSessionSnapshotFn?.() ?? []).map((row) => row.paneKey),
-      ...Object.values(session.sleepingAgentSessionsByPaneKey ?? {})
-        .filter(
-          (saved) =>
-            saved.origin !== 'live' && this.hasLiveTerminalForPaneKey(saved.paneKey, context)
-        )
-        .map((saved) => saved.paneKey)
-    ])
-    const statuses = [...paneKeys].flatMap((paneKey) => {
-      const identity = this.readPaneAgentIdentity(
-        paneKey,
-        session.sleepingAgentSessionsByPaneKey?.[paneKey]
-      )
-      if (!identity || identity.ended || identity.executionHost === 'shared') {
-        return []
-      }
-      const status = resumeStatusFromHookRow(
-        identity.status,
-        this.previousHookStatusByPaneKey.get(paneKey)
-      )
-      return status ? [status] : []
-    })
-    return quitResumeRecords({
-      statuses,
-      session,
-      worktreeIdOf: (paneKey) => this.getTerminalWorktreeIdForPaneKey(paneKey),
-      launchConfigOf: (paneKey, agent) =>
-        launchStatement(this.getPtyRecordForPaneKey(paneKey, context), agent),
-      capturedAt: Date.now()
-    })
   }
 }

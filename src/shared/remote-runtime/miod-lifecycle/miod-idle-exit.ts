@@ -1,6 +1,6 @@
 /** Managed SSH miod stops after 15 unused minutes like the relay; the next connect restarts it. */
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject } from '../../schema/lazy-zod-schema'
 
 /** Test-only quiet period; a client forwards it to the servers it launches. */
 export const MIOD_E2E_IDLE_TIMEOUT_ENV = 'MIO_E2E_MIOD_IDLE_TIMEOUT_MS'
@@ -35,17 +35,15 @@ export function readMiodIdleTimeoutMs(env: NodeJS.ProcessEnv): number | null {
 /** Written to the data root just before an idle stop; the next start reports and clears it. */
 export const MIOD_IDLE_STOP_RECORD_FILENAME = 'miod-idle-stop.json'
 
-export const MiodIdleStopRecordSchema = lazyZodSchema(() =>
-  z.object({
-    schemaVersion: z.literal(1),
-    kind: z.literal('miod_idle_stop'),
-    pid: z.number().int().positive(),
-    version: z.string().max(255),
-    quietSince: z.iso.datetime({ offset: true }),
-    stoppedAt: z.iso.datetime({ offset: true }),
-    idleTimeoutMs: z.number().int().positive()
-  })
-)
+export const MiodIdleStopRecordSchema = lazyZodObject(() => ({
+  schemaVersion: z.literal(1),
+  kind: z.literal('miod_idle_stop'),
+  pid: z.number().int().positive(),
+  version: z.string().max(255),
+  quietSince: z.iso.datetime({ offset: true }),
+  stoppedAt: z.iso.datetime({ offset: true }),
+  idleTimeoutMs: z.number().int().positive()
+}))
 
 export type MiodIdleStopRecord = z.infer<typeof MiodIdleStopRecordSchema>
 

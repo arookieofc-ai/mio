@@ -1,12 +1,9 @@
 import type { CommandSpec } from '../discovery/command-spec'
-import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
+import { localCommand } from './local-command'
 
 export const VM_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['vm', 'recipe', 'doctor'],
+  localCommand('vm recipe doctor <recipe-id> [--repo-path <path>] [--provision|--connect]', {
     summary: 'Validate a per-workspace environment recipe without provisioning by default',
-    usage: 'mio vm recipe doctor <recipe-id> [--repo-path <path>] [--provision|--connect] [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'recipe-id', 'repo-path', 'provision', 'connect'],
     positionalArgs: ['recipe-id'],
     notes: [
       'Reads environmentRecipes from mio.yaml in the repo path, validates the selected recipe, and reports agent-friendly checks.',
@@ -18,5 +15,5 @@ export const VM_COMMAND_SPECS: CommandSpec[] = [
       'mio vm recipe doctor cloud-sandbox --repo-path /path/to/repo --json',
       'mio vm recipe doctor cloud-sandbox --provision --json'
     ]
-  }
+  })
 ]

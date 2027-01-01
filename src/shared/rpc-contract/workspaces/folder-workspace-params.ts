@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { WorkspaceLinkedItemSchema } from '../../workspace-attachments/workspace-linked-item-schema'
 import { WorkspaceAttachmentsSchema } from '../../workspace-attachments/workspace-attachment-schema'
 import { TaskSourceContextSchema } from '../../work-items/task-source-context-schema'
@@ -85,43 +85,39 @@ export const FolderWorkspaceCreate = lazyZodSchema(() =>
 // Hosts advertising the unique-id mutation capability refuse a shared folder id when this is set.
 const RequireUniqueId = lazyZodSchema(() => z.boolean().optional())
 
-export const FolderWorkspaceUpdate = lazyZodSchema(() =>
-  z.object({
-    folderWorkspaceId: requiredString('Missing folder workspace id'),
-    requireUniqueId: RequireUniqueId,
-    updates: z
-      .object({
-        name: OptionalString,
-        folderPath: OptionalString,
-        linkedTask: FolderWorkspaceLinkedTask.optional(),
-        linkedItems: WorkspaceAttachmentsSchema.optional(),
-        linkedItemsBase: WorkspaceAttachmentsSchema.optional(),
-        linkedItemsSelectionChanged: z.boolean().optional(),
-        linkedTaskSourceContext: TaskSourceContextSchema.nullable().optional(),
-        comment: z.string().optional(),
-        isArchived: z.boolean().optional(),
-        isUnread: z.boolean().optional(),
-        isPinned: z.boolean().optional(),
-        sortOrder: OptionalFiniteNumber,
-        manualOrder: OptionalFiniteNumber,
-        workspaceStatus: OptionalString,
-        createdWithAgent: z.string().refine(isTuiAgent).optional(),
-        pendingFirstAgentMessageRename: z.boolean().optional(),
-        firstAgentMessageRenameError: z.string().nullable().optional(),
-        lastActivityAt: OptionalFiniteNumber,
-        diffComments: z.array(DiffCommentSchema).optional(),
-        diffCommentsBase: z.array(DiffCommentSchema).optional(),
-        deliveredDiffCommentSnapshots: z.array(DiffCommentDeliverySnapshotSchema).optional()
-      })
-      .superRefine(assertLinkedTaskSourceContextMatch)
-  })
-)
+export const FolderWorkspaceUpdate = lazyZodObject(() => ({
+  folderWorkspaceId: requiredString('Missing folder workspace id'),
+  requireUniqueId: RequireUniqueId,
+  updates: z
+    .object({
+      name: OptionalString,
+      folderPath: OptionalString,
+      linkedTask: FolderWorkspaceLinkedTask.optional(),
+      linkedItems: WorkspaceAttachmentsSchema.optional(),
+      linkedItemsBase: WorkspaceAttachmentsSchema.optional(),
+      linkedItemsSelectionChanged: z.boolean().optional(),
+      linkedTaskSourceContext: TaskSourceContextSchema.nullable().optional(),
+      comment: z.string().optional(),
+      isArchived: z.boolean().optional(),
+      isUnread: z.boolean().optional(),
+      isPinned: z.boolean().optional(),
+      sortOrder: OptionalFiniteNumber,
+      manualOrder: OptionalFiniteNumber,
+      workspaceStatus: OptionalString,
+      createdWithAgent: z.string().refine(isTuiAgent).optional(),
+      pendingFirstAgentMessageRename: z.boolean().optional(),
+      firstAgentMessageRenameError: z.string().nullable().optional(),
+      lastActivityAt: OptionalFiniteNumber,
+      diffComments: z.array(DiffCommentSchema).optional(),
+      diffCommentsBase: z.array(DiffCommentSchema).optional(),
+      deliveredDiffCommentSnapshots: z.array(DiffCommentDeliverySnapshotSchema).optional()
+    })
+    .superRefine(assertLinkedTaskSourceContextMatch)
+}))
 
-export const FolderWorkspaceSelector = lazyZodSchema(() =>
-  z.object({
-    folderWorkspaceId: requiredString('Missing folder workspace id')
-  })
-)
+export const FolderWorkspaceSelector = lazyZodObject(() => ({
+  folderWorkspaceId: requiredString('Missing folder workspace id')
+}))
 
 export const FolderWorkspaceDelete = lazyZodSchema(() =>
   FolderWorkspaceSelector.extend({

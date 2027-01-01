@@ -2,10 +2,7 @@ import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent
 import type { PtyIncarnationId } from '../../../../shared/terminal/pty/lifecycle/pty-incarnation'
 import type { DaemonLaunchNote } from '../../../daemon/protocol/daemon-launch-note-protocol'
 import type { LaunchedAgentForeground } from '../wait/launched-agent-foreground'
-import type {
-  RuntimeLeafRecord,
-  RuntimePtyWorktreeRecord
-} from '../records/runtime-terminal-state-records'
+import type { RuntimePtyWorktreeRecord } from '../records/runtime-terminal-state-records'
 import {
   isTerminalLeafId,
   makePaneKey,
@@ -44,8 +41,6 @@ export abstract class MioRuntimeWithDaemonLaunchNote extends MioRuntimeWithInval
       })
     }
   }
-
-  protected abstract getLeavesForPty(ptyId: string): readonly RuntimeLeafRecord[]
 
   /** A command finished with no launch held; an earlier mark (a nested shell's) or an agent typed
    *  at the prompt may have left an agent's exit unproven. Runs per mark, so indexed reads only. */

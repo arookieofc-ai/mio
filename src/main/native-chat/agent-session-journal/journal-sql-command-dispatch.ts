@@ -1,3 +1,4 @@
+import { readJournalSequenceRow } from './journal-writer-head'
 import { applyJournalSqlSendAdmission } from './journal-sql-send-admission'
 
 import { applyJournalSqlOpenCommand } from './journal-sql-open-command'
@@ -8,7 +9,8 @@ import type Database from '../../sqlite/sync-database'
 
 import type { JournalWriterCommand } from './journal-writer-command'
 
-import type { JournalWriterCommit } from './journal-writer-changes'
+import type { JournalWriterCoordinate } from './journal-writer-effects'
+import type { JournalWriterCommit, JournalWriterPublication } from './journal-writer-changes'
 
 import { finishJournalSqlCommand, journalSqlInputCoordinates } from './journal-sql-command-result'
 
@@ -52,11 +54,22 @@ export async function runJournalSqlCommand(
   const savedAt = command.savedAt ?? now
   command = { ...command, savedAt }
   const { operation, target } = command
+
+  function finish(
+    result: JournalWriterPublication &
+      Pick<JournalWriterCommit, 'cursor' | 'inputChanged'> & { value: unknown },
+    coordinates: readonly JournalWriterCoordinate[],
+    removedItemIds: string[] = []
+  ) {
+    return finishJournalSqlCommand(db, stateDirectory, command, result, result.value, coordinates, [
+      ...result.items.map((item) => item.itemId),
+      ...removedItemIds
+    ])
+  }
+
   switch (operation.kind) {
     case 'fork-install': {
-      const head = db
-        .prepare('SELECT last_sequence FROM journal_chat_state WHERE session_id=? AND epoch=?')
-        .get(target.sessionId, target.epoch)!
+      const head = readJournalSequenceRow(db, target)!
       return finishJournalSqlCommand(
         db,
         stateDirectory,
@@ -108,29 +121,17 @@ export async function runJournalSqlCommand(
         savedAt,
         batch?.rows
       )
-      return finishJournalSqlCommand(
-        db,
-        stateDirectory,
-        command,
-        result,
-        result.value,
-        journalSqlInputCoordinates(target.epoch, result.coordinates),
-        result.items.map((item) => item.itemId)
-      )
+      return finish(result, journalSqlInputCoordinates(target.epoch, result.coordinates))
     }
     case 'handover':
     case 'dispatch':
     case 'accept-late':
     case 'late-dispatch': {
       const result = applyJournalDomainDispatchCommand(db, target, operation, savedAt)
-      return finishJournalSqlCommand(
-        db,
-        stateDirectory,
-        command,
+      return finish(
         result,
-        result.value,
         journalSqlInputCoordinates(target.epoch, result.coordinates),
-        [...result.items.map((item) => item.itemId), ...result.removedItemIds]
+        result.removedItemIds
       )
     }
     case 'pending-unknown':
@@ -143,23 +144,10 @@ export async function runJournalSqlCommand(
         operation.kind === 'command-open' || operation.kind === 'command-settle'
           ? applyJournalDomainCommandTurn(db, target, operation, savedAt, command.facts?.stopSettle)
           : applyJournalDomainInputRecovery(db, target, operation, command.facts ?? {}, savedAt)
-      return finishJournalSqlCommand(
-        db,
-        stateDirectory,
-        command,
+      return finish(
         result,
-        result.value,
-        result.coordinates.map((position) => ({
-          kind:
-            position.kind === 'queue-reopen'
-              ? 'tombstone'
-              : position.kind === 'command-settle'
-                ? 'lifecycle-batch'
-                : position.kind,
-          epoch: target.epoch,
-          seq: position.cursor.sequence
-        })),
-        [...result.items.map((item) => item.itemId), ...result.removedItemIds]
+        journalSqlInputCoordinates(target.epoch, result.coordinates),
+        result.removedItemIds
       )
     }
     case 'context-clear':
@@ -224,15 +212,7 @@ export async function runJournalSqlCommand(
               savedAt,
               command.facts?.stopSettle
             )
-      return finishJournalSqlCommand(
-        db,
-        stateDirectory,
-        command,
-        result,
-        result.value,
-        result.coordinates,
-        [...result.items.map((item) => item.itemId), ...result.removedItemIds]
-      )
+      return finish(result, result.coordinates, result.removedItemIds)
     }
     case 'prompt-mutate': {
       const result = applyJournalDomainPromptMutation(
@@ -242,15 +222,7 @@ export async function runJournalSqlCommand(
         savedAt,
         command.facts?.stopSettle
       )
-      return finishJournalSqlCommand(
-        db,
-        stateDirectory,
-        command,
-        result,
-        result.value,
-        result.coordinates,
-        result.items.map((item) => item.itemId)
-      )
+      return finish(result, result.coordinates)
     }
     case 'stop':
     case 'stop-accept':
@@ -265,15 +237,7 @@ export async function runJournalSqlCommand(
         command.facts ?? {},
         savedAt
       )
-      return finishJournalSqlCommand(
-        db,
-        stateDirectory,
-        command,
-        result,
-        result.value,
-        result.coordinates,
-        [...result.items.map((item) => item.itemId), ...result.removedItemIds]
-      )
+      return finish(result, result.coordinates, result.removedItemIds)
     }
     case 'steps':
       return applyJournalSqlStepCommand(db, stateDirectory, { ...command, operation }, savedAt)

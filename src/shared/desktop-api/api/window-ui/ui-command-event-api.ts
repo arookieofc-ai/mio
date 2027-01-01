@@ -1,3 +1,4 @@
+import type { OnDesktopEvent, OnDesktopSignal } from '../../desktop-contracts'
 import type { UiTerminalSessionCommandEventApi } from './ui-terminal-session-command-event-api'
 import type { JiraQuickFilterState } from '../../../jira/jira-quick-filters'
 import type {
@@ -13,11 +14,7 @@ import type {
   ProjectMovePauseResponse
 } from '../../../project/move/project-move-pause'
 import type { TerminalSurfaceCloseTarget } from '../../../workspace-layout/terminal-surfaces/terminal-surface-close-target'
-import type {
-  WorktreeDefaultTabsLaunch,
-  WorktreeSetupLaunch,
-  WorktreeStartupLaunch
-} from '../../../worktree/creation/launch-types'
+import type { RuntimeActivateWorktreeEvent } from '../../../remote-runtime/session-graph/runtime-client-events'
 import type { FeatureInteractionId } from '../../../feature-education/interactions/feature-interaction-catalog'
 import type { KeybindingActionId } from '../../../keybindings/types'
 import type { BrowserFindSource } from '../../../browser/guest-lifecycle/browser-find-source'
@@ -50,11 +47,11 @@ export type UiCommandEventApi = UiTerminalSessionCommandEventApi & {
   /** Unlike web set, rejects transport failures so the diff writer retries unacknowledged patches. */
   setWithAck?: (args: Partial<PersistedUIState>) => Promise<void>
   recordFeatureInteraction: (id: FeatureInteractionId, count?: number) => Promise<PersistedUIState>
-  onStateChanged: (callback: (ui: PersistedUIState) => void) => () => void
-  onOpenSettings: (callback: () => void) => () => void
+  onStateChanged: OnDesktopEvent<PersistedUIState>
+  onOpenSettings: OnDesktopSignal
   consumePendingOpenSettings: () => Promise<boolean>
   /** Main confirmed Quit Completely; consume the request before acting. */
-  onQuitAndStopAllSessions: (callback: () => void) => () => void
+  onQuitAndStopAllSessions: OnDesktopSignal
   /** Consumes the one-shot Quit Completely request; true at most once per request. */
   consumePendingQuitAndStopAllSessions: () => Promise<boolean>
   /** Tells main every session stopped; false when main still lists one and stays open. The web client never gets a request. */
@@ -65,121 +62,100 @@ export type UiCommandEventApi = UiTerminalSessionCommandEventApi & {
   onOpenPluginInstallLink: (callback: (link: string) => void) => () => void
   consumePendingPluginInstallLink: () => Promise<string | null>
   /** OS "Open With" Markdown/CSV/TSV documents; the local IPC name is retained. */
-  onOpenMarkdownFiles: (callback: (documents: MarkdownDocument[]) => void) => () => void
+  onOpenMarkdownFiles: OnDesktopEvent<MarkdownDocument[]>
   consumePendingMarkdownFileOpens: () => Promise<MarkdownDocument[]>
-  onOpenSetupGuide: (callback: () => void) => () => void
-  onOpenFeatureTour: (callback: () => void) => () => void
-  onOpenCrashReport: (callback: () => void) => () => void
-  onToggleAppearance?: (
-    callback: (
-      key: 'showTasksButton' | 'showAutomationsButton' | 'showMobileButton' | 'showTitlebarAppName'
-    ) => void
-  ) => () => void
-  onToggleLeftSidebar: (callback: () => void) => () => void
-  onToggleRightSidebar: (callback: () => void) => () => void
+  onOpenSetupGuide: OnDesktopSignal
+  onOpenFeatureTour: OnDesktopSignal
+  onOpenCrashReport: OnDesktopSignal
+  onToggleAppearance?: OnDesktopEvent<
+    'showTasksButton' | 'showAutomationsButton' | 'showMobileButton' | 'showTitlebarAppName'
+  >
+  onToggleLeftSidebar: OnDesktopSignal
+  onToggleRightSidebar: OnDesktopSignal
   /** `openOnly` comes from the View menu item, which opens but never closes the palette. */
   onToggleWorktreePalette: (callback: (options?: { openOnly?: boolean }) => void) => () => void
-  onToggleFloatingTerminal: (callback: () => void) => () => void
-  onTerminalShortcutCaptured: (
-    callback: (data: { actionId: KeybindingActionId }) => void
-  ) => () => void
-  onOpenQuickOpen: (callback: () => void) => () => void
-  onToggleQuickCommandsMenu: (callback: () => void) => () => void
-  onOpenNewWorkspace: (callback: () => void) => () => void
-  onOpenWorkspaceBoard: (callback: () => void) => () => void
+  onToggleFloatingTerminal: OnDesktopSignal
+  onTerminalShortcutCaptured: OnDesktopEvent<{ actionId: KeybindingActionId }>
+  onOpenQuickOpen: OnDesktopSignal
+  onToggleQuickCommandsMenu: OnDesktopSignal
+  onOpenNewWorkspace: OnDesktopSignal
+  onOpenWorkspaceBoard: OnDesktopSignal
   onOpenTasks: (callback: (data?: OpenTasksEventPayload) => void) => () => void
-  onToggleAgentDashboard: (callback: () => void) => () => void
+  onToggleAgentDashboard: OnDesktopSignal
   onJumpToWorktreeIndex: (callback: (index: number) => void) => () => void
   onJumpToTabIndex: (callback: (index: number) => void) => () => void
-  onWorktreeHistoryNavigate: (callback: (direction: 'back' | 'forward') => void) => () => void
-  onRequestTabCreate: (callback: (data: BrowserTabCreateRequest) => void) => () => void
+  onWorktreeHistoryNavigate: OnDesktopEvent<'back' | 'forward'>
+  onRequestTabCreate: OnDesktopEvent<BrowserTabCreateRequest>
   replyTabCreate: (reply: { requestId: string; browserPageId?: string; error?: string }) => void
   /** Tells main this window can take browser tab requests: listening, with its workspaces restored. */
   browserTabRequestsReady: () => void
   /** Main asks whether a paired environment owns a workspace before running that host's CLI command. */
-  onRequestRemoteCliBrowserScope: (
-    callback: (data: RemoteCliBrowserScopeQuery) => void
-  ) => () => void
+  onRequestRemoteCliBrowserScope: OnDesktopEvent<RemoteCliBrowserScopeQuery>
   replyRemoteCliBrowserScope: (reply: RemoteCliBrowserScopeReply) => void
-  onRequestTabSetProfile: (
-    callback: (data: {
-      requestId: string
-      browserPageId: string
-      profileId: string
-      sessionPartition?: string
-    }) => void
-  ) => () => void
+  onRequestTabSetProfile: OnDesktopEvent<{
+    requestId: string
+    browserPageId: string
+    profileId: string
+    sessionPartition?: string
+  }>
   replyTabSetProfile: (reply: { requestId: string; error?: string }) => void
-  onRequestTabClose: (
-    callback: (data: { requestId: string; tabId: string | null; worktreeId?: string }) => void
-  ) => () => void
+  onRequestTabClose: OnDesktopEvent<{
+    requestId: string
+    tabId: string | null
+    worktreeId?: string
+  }>
   replyTabClose: (reply: {
     requestId: string
     error?: string
     code?: 'browser_tab_not_found'
   }) => void
-  onBrowserPageTabShortcut: (callback: (input: BrowserPageTabShortcut) => void) => () => void
-  onToggleProjectsCollapse: (callback: () => void) => () => void
-  onFocusBrowserAddressBar: (callback: (target: BrowserPageCommandTarget) => void) => () => void
-  onShowBrowserHistory: (callback: (target: BrowserPageCommandTarget) => void) => () => void
+  onBrowserPageTabShortcut: OnDesktopEvent<BrowserPageTabShortcut>
+  onToggleProjectsCollapse: OnDesktopSignal
+  onFocusBrowserAddressBar: OnDesktopEvent<BrowserPageCommandTarget>
+  onShowBrowserHistory: OnDesktopEvent<BrowserPageCommandTarget>
   onFindInBrowserPage: (source: BrowserFindSource, callback: () => void) => () => void
-  onReloadBrowserPage: (callback: (target: BrowserPageCommandTarget) => void) => () => void
-  onBrowserHistoryNavigate: (
-    callback: (command: BrowserHistoryNavigateCommand) => void
-  ) => () => void
-  onBrowserPagePointerDown: (callback: (target: BrowserPageCommandTarget) => void) => () => void
-  onZoomBrowserPage: (callback: (command: BrowserPageZoomCommand) => void) => () => void
-  onScrollBrowserPage?: (
-    callback: (event: { browserPageId: string; deltaX: number; deltaY: number }) => void
-  ) => () => void
-  onHardReloadBrowserPage: (callback: (target: BrowserPageCommandTarget) => void) => () => void
+  onReloadBrowserPage: OnDesktopEvent<BrowserPageCommandTarget>
+  onBrowserHistoryNavigate: OnDesktopEvent<BrowserHistoryNavigateCommand>
+  onBrowserPagePointerDown: OnDesktopEvent<BrowserPageCommandTarget>
+  onZoomBrowserPage: OnDesktopEvent<BrowserPageZoomCommand>
+  onScrollBrowserPage?: OnDesktopEvent<{ browserPageId: string; deltaX: number; deltaY: number }>
+  onHardReloadBrowserPage: OnDesktopEvent<BrowserPageCommandTarget>
   onCloseActiveTab: (callback: (payload?: CloseActiveTabPayload) => void) => () => void
-  onCloseFloatingItem: (callback: (payload: { sourceId: string }) => void) => () => void
-  onSelectFloatingIndex: (callback: (payload: { index: number }) => void) => () => void
-  onSwitchRecentTab: (callback: () => void) => () => void
-  onCtrlTabKeyDown: (callback: (data: { shiftKey: boolean }) => void) => () => void
-  onCtrlTabKeyUp: (callback: () => void) => () => void
-  onToggleStatusBar: (callback: () => void) => () => void
-  onDictationKeyDown: (callback: () => void) => () => void
-  onExportPdfRequested: (callback: () => void) => () => void
-  onAppMenuPaste: (callback: () => void) => () => void
-  onAppMenuSelectionAction: (callback: (action: 'copy' | 'select-all') => void) => () => void
-  onAppMenuEditAction: (callback: (action: 'undo' | 'redo') => void) => () => void
+  onCloseFloatingItem: OnDesktopEvent<{ sourceId: string }>
+  onSelectFloatingIndex: OnDesktopEvent<{ index: number }>
+  onSwitchRecentTab: OnDesktopSignal
+  onCtrlTabKeyDown: OnDesktopEvent<{ shiftKey: boolean }>
+  onCtrlTabKeyUp: OnDesktopSignal
+  onToggleStatusBar: OnDesktopSignal
+  onDictationKeyDown: OnDesktopSignal
+  onExportPdfRequested: OnDesktopSignal
+  onAppMenuPaste: OnDesktopSignal
+  onAppMenuSelectionAction: OnDesktopEvent<'copy' | 'select-all'>
+  onAppMenuEditAction: OnDesktopEvent<'undo' | 'redo'>
   performNativeEditAction: (action: 'undo' | 'redo') => void
-  onEditableContextPaste: (callback: (data: { plainTextOnly: boolean }) => void) => () => void
-  onActivateWorktree: (
-    callback: (data: {
-      repoId: string
-      worktreeId: string
-      setup?: WorktreeSetupLaunch
-      startup?: WorktreeStartupLaunch
-      defaultTabs?: WorktreeDefaultTabsLaunch
-      providesInitialSurface?: boolean
-    }) => void
-  ) => () => void
-  onOpenDiffFromMobile: (
-    callback: (data: {
-      worktreeId: string
-      filePath: string
-      relativePath: string
-      staged: boolean
-      oldPath?: string
-      runtimeEnvironmentId?: string | null
-      navigation?: RuntimeNavigationTarget
-    }) => void
-  ) => () => void
-  onCloseTerminal: (callback: (target: TerminalSurfaceCloseTarget) => void) => () => void
-  onTerminalTabCloseRequest: (callback: (request: TerminalTabCloseRequest) => void) => () => void
+  onEditableContextPaste: OnDesktopEvent<{ plainTextOnly: boolean }>
+  onActivateWorktree: OnDesktopEvent<Omit<RuntimeActivateWorktreeEvent, 'type' | 'navigation'>>
+  onOpenDiffFromMobile: OnDesktopEvent<{
+    worktreeId: string
+    filePath: string
+    relativePath: string
+    staged: boolean
+    oldPath?: string
+    runtimeEnvironmentId?: string | null
+    navigation?: RuntimeNavigationTarget
+  }>
+  onCloseTerminal: OnDesktopEvent<TerminalSurfaceCloseTarget>
+  onTerminalTabCloseRequest: OnDesktopEvent<TerminalTabCloseRequest>
   respondTerminalTabClose: (response: TerminalTabCloseResponse) => void
   /** Follow main's workspace sleep even when another client requested it. */
-  onWorkspaceSleep: (callback: (notice: WorkspaceSleepNotice) => void) => () => void
+  onWorkspaceSleep: OnDesktopEvent<WorkspaceSleepNotice>
   onProjectMovePause?: (
     callback: (request: ProjectMovePauseRequest) => void,
     onDisconnect?: () => void
   ) => () => void
   respondProjectMovePause?: (response: ProjectMovePauseResponse) => void
   /** Resumes the agents a workspace sleep parked, once the person wakes them here. */
-  onResumeSleepingAgents: (callback: (data: { worktreeId: string }) => void) => () => void
-  onTerminalZoom: (callback: (direction: 'in' | 'out' | 'reset') => void) => () => void
-  onSystemResumed: (callback: () => void) => () => void
+  onResumeSleepingAgents: OnDesktopEvent<{ worktreeId: string }>
+  onTerminalZoom: OnDesktopEvent<'in' | 'out' | 'reset'>
+  onSystemResumed: OnDesktopSignal
 }

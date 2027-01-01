@@ -34,7 +34,8 @@ import {
   type BundledMobileWebBundle
 } from './bundled-mobile-web-bundle'
 import { isClientDisconnectedError } from '../../../client/runtime-client-disconnect'
-import { defineMethod, InvalidArgumentError, type RpcContext } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
+import { InvalidArgumentError, type RpcContext } from '../../core'
 import {
   readMobileWebBundleAssetWindow,
   verifyMobileWebBundleAsset
@@ -207,29 +208,26 @@ async function rawWindowReply(window: VerifiedWindow): Promise<MobileWebBundleCh
 }
 
 export const MOBILE_WEB_BUNDLE_METHODS = [
-  defineMethod({
-    name: MOBILE_WEB_BUNDLE_MANIFEST_METHOD,
-    permission: 'workspace',
-    params: null,
-    handler: async (): Promise<MobileWebBundleManifestResult> => ({
+  workspaceMethod(
+    MOBILE_WEB_BUNDLE_MANIFEST_METHOD,
+    null,
+    async (): Promise<MobileWebBundleManifestResult> => ({
       manifest: (await requireBundle()).manifest,
       chunkBytes: MOBILE_WEB_BUNDLE_CHUNK_BYTES,
       // Complete replies must arrive within the phone's stall budget even on slow relays.
       rangeBytes: MOBILE_WEB_BUNDLE_CHUNK_BYTES
     })
-  }),
-  defineMethod({
-    name: MOBILE_WEB_BUNDLE_CHUNK_METHOD,
-    permission: 'workspace',
-    params: MobileWebBundleChunkParamsSchema,
-    handler: (params, ctx): Promise<MobileWebBundleChunkResult> =>
+  ),
+  workspaceMethod(
+    MOBILE_WEB_BUNDLE_CHUNK_METHOD,
+    MobileWebBundleChunkParamsSchema,
+    (params, ctx): Promise<MobileWebBundleChunkResult> =>
       readVerifiedWindow(ctx, params, MOBILE_WEB_BUNDLE_CHUNK_BYTES, rawWindowReply)
-  }),
-  defineMethod({
-    name: MOBILE_WEB_BUNDLE_RANGE_METHOD,
-    permission: 'workspace',
-    params: MobileWebBundleRangeParamsSchema,
-    handler: (params, ctx): Promise<MobileWebBundleRangeResult> =>
+  ),
+  workspaceMethod(
+    MOBILE_WEB_BUNDLE_RANGE_METHOD,
+    MobileWebBundleRangeParamsSchema,
+    (params, ctx): Promise<MobileWebBundleRangeResult> =>
       readVerifiedWindow(ctx, params, MOBILE_WEB_BUNDLE_CHUNK_BYTES, async (window) => {
         const encoded = await encodeMobileWebBundleRange(window.data)
         return {
@@ -238,19 +236,17 @@ export const MOBILE_WEB_BUNDLE_METHODS = [
           dataBase64: encoded.bytes.toString('base64')
         }
       })
-  }),
-  defineMethod({
-    name: MOBILE_WEB_BUNDLE_BROTLI_RANGE_METHOD,
-    permission: 'workspace',
-    params: MobileWebBundleRangeParamsSchema,
-    handler: (params, ctx): Promise<MobileWebBundleBrotliRangeResult> =>
+  ),
+  workspaceMethod(
+    MOBILE_WEB_BUNDLE_BROTLI_RANGE_METHOD,
+    MobileWebBundleRangeParamsSchema,
+    (params, ctx): Promise<MobileWebBundleBrotliRangeResult> =>
       // The raw asset's hash still gates every window of its copy.
       readVerifiedWindow(ctx, params, MOBILE_WEB_BUNDLE_CHUNK_BYTES, rawWindowReply, brotliCopyOf)
-  }),
-  defineMethod({
-    name: MOBILE_WEB_BUNDLE_LOCALE_CATALOG_METHOD,
-    permission: 'workspace',
-    params: MobileWebBundleLocaleCatalogParamsSchema,
-    handler: readLocaleCatalog
-  })
+  ),
+  workspaceMethod(
+    MOBILE_WEB_BUNDLE_LOCALE_CATALOG_METHOD,
+    MobileWebBundleLocaleCatalogParamsSchema,
+    readLocaleCatalog
+  )
 ]

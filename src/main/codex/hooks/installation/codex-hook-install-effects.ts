@@ -1,23 +1,15 @@
 import { mkdirSync } from 'node:fs'
 import { fileErrorPath } from '../../../filesystem/file-write-error'
 import type { AgentHookInstallStatus } from '../../../../shared/agent-hook-listener/configuration/agent-hook-types'
-import {
-  createManagedCommandMatcher,
-  removeManagedCommands
-} from '../../../agent-hooks/installation/commands/managed-hook-command-matching'
+import { createManagedCommandMatcher } from '../../../agent-hooks/installation/commands/managed-hook-command-matching'
 import { writeManagedScript } from '../../../agent-hooks/installation/scripts/managed-hook-script-write'
-import type { HookDefinition } from '../../../agent-hooks/installation/configuration/hook-config-schema'
-import {
-  hooksJsonErrorStatus,
-  readHooksJsonWithRaw
-} from '../../../agent-hooks/installation/configuration/hooks-json-read'
+import { readHooksJsonWithRaw } from '../../../agent-hooks/installation/configuration/hooks-json-read'
 import { syncSystemConfigIntoManagedCodexHome } from '../../configuration/settings/codex-config-mirror'
 import { upsertHookTrustEntries, type CodexTrustEntry } from '../../trust/toml/config-toml-trust'
 import { getExplicitHomeCodexHookSourcePath as getCodexExplicitHomeHookSourcePath } from '../../trust/identity/codex-trust-identity'
 import {
   CODEX_EVENTS,
   CODEX_EVENT_LABEL,
-  buildCodexManagedHook,
   getCodexConfigTomlPath,
   getConfigPath,
   getManagedScriptPath,
@@ -38,6 +30,8 @@ import {
   moveMirroredRuntimeUserTrustAfterManagedStatusHook
 } from '../../trust/hooks/codex-hook-user-mirroring'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
+import { codexHookStatus, codexHooksReadError } from '../definitions/codex-hook-install-status'
+import { installCodexHookEvents, stripRetiredCodexHookEvents } from './codex-managed-hook-events'
 
 export type CodexHookPassEffects =
   | { kind: 'status'; status: AgentHookInstallStatus; cleanupFirst?: boolean }
@@ -56,12 +50,7 @@ export function writeCodexHookInstallEffects(
   if (!config) {
     return {
       kind: 'status',
-      status: hooksJsonErrorStatus(
-        'codex',
-        configPath,
-        'Could not parse Codex hooks.json',
-        unparsable
-      )
+      status: codexHooksReadError(configPath, unparsable)
     }
   }
 
@@ -72,33 +61,11 @@ export function writeCodexHookInstallEffects(
   if (!hookPlan) {
     return {
       kind: 'status',
-      status: {
-        agent: 'codex',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not read system Codex hooks.json'
-      }
+      status: codexHookStatus(configPath, 'error', false, 'Could not read system Codex hooks.json')
     }
   }
   const nextHooks = hookPlan.hooks
-  const managedEvents = new Set<string>(CODEX_EVENTS)
-
-  // Remove subscriptions to retired events so stale hooks stop firing after upgrades.
-  for (const [eventName, definitions] of Object.entries(nextHooks)) {
-    if (managedEvents.has(eventName)) {
-      continue
-    }
-    if (!Array.isArray(definitions)) {
-      continue
-    }
-    const cleaned = removeManagedCommands(definitions, isManagedCommand)
-    if (cleaned.length === 0) {
-      delete nextHooks[eventName]
-    } else {
-      nextHooks[eventName] = cleaned
-    }
-  }
+  stripRetiredCodexHookEvents(nextHooks, isManagedCommand)
 
   const listedLabels = new Set(
     CODEX_EVENTS.map((eventName) => CODEX_EVENT_LABEL[eventName]).filter(
@@ -113,42 +80,13 @@ export function writeCodexHookInstallEffects(
   const mirroredTrustEntries: CodexTrustEntry[] = mirroredUserTrustEntries.map(
     ({ entry, enabled }) => ({ ...entry, enabled })
   )
-  const managedTrustEntries: CodexTrustEntry[] = []
-  const trustSourcePath = getCodexExplicitHomeHookSourcePath(configPath)
-  for (const eventName of CODEX_EVENTS) {
-    const current = Array.isArray(nextHooks[eventName]) ? nextHooks[eventName] : []
-    const cleaned = removeManagedCommands(current, isManagedCommand)
-    const trustedHash = hashes[CODEX_EVENT_LABEL[eventName]]
-    if (trustedHash === undefined) {
-      // Unlisted events cannot run Mio's hook without review, if at all.
-      if (cleaned.length > 0) {
-        nextHooks[eventName] = cleaned
-      } else {
-        delete nextHooks[eventName]
-      }
-      continue
-    }
-    const hook = buildCodexManagedHook(command, eventName)
-    const definition: HookDefinition = { hooks: [hook] }
-    // Report status before slow user hooks can leave the sidebar displaying the previous state.
-    nextHooks[eventName] = [definition, ...cleaned]
-    if (trustedHash === null) {
-      // Listed entries without hashes need no approval.
-      continue
-    }
-    managedTrustEntries.push({
-      sourcePath: trustSourcePath,
-      eventLabel: CODEX_EVENT_LABEL[eventName],
-      groupIndex: 0,
-      handlerIndex: 0,
-      command,
-      timeoutSec: hook.timeout,
-      statusMessage: hook.statusMessage,
-      trustedHash,
-      // Mio's setting overrides Codex's /hooks off switch for this hook.
-      enabled: true
-    })
-  }
+  const managedTrustEntries = installCodexHookEvents(
+    nextHooks,
+    isManagedCommand,
+    command,
+    getCodexExplicitHomeHookSourcePath(configPath),
+    { kind: 'local', hashes }
+  )
   const trustEntries: CodexTrustEntry[] = [...mirroredTrustEntries, ...managedTrustEntries]
   const tomlPath = getCodexConfigTomlPath(runtimeHomePath)
 

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Download, RefreshCw } from 'lucide-react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { canonicalLanguageServerLanguage } from '../../../../../shared/editor/language-server-selection'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { translate } from '@/i18n/i18n'
@@ -89,10 +89,7 @@ function serversForLanguage(statuses: LspServerStatus[], language: string): LspS
 export function EditorLanguageServerSettings({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}): React.JSX.Element {
+}: SettingsBinding<void | Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const statuses = useCodeIntelligenceStore((state) => state.serverStatuses)
   const refreshServerStatuses = useCodeIntelligenceStore((state) => state.refreshServerStatuses)

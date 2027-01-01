@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { useTranslate } from '@/i18n/use-translate'
 import { Label } from '../../../ui/label'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
@@ -10,10 +10,7 @@ import { getWslHostServerFilesMissingLabel } from '../../../sidebar/host-admissi
 export function WslHostsExperimentalSetting({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const entry = getWslHostsExperimentalSearchEntry()
   const enabled = settings.experimentalWslHosts === true

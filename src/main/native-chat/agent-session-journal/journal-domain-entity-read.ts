@@ -1,3 +1,4 @@
+import { canonicalItemId } from './journal-domain-item-keys'
 import type {
   AgentJournalRenderItem,
   AgentJournalSubmission,
@@ -45,13 +46,7 @@ export function readJournalDomainEntity(
   operation: JournalDomainEntityRead
 ): JournalSqlPointReadResult {
   const { db, prefix } = scope
-  const canonical = (itemId: string): string => {
-    const alias = db
-      .prepare(`SELECT item_id FROM journal_item_aliases
-      WHERE session_id=? AND epoch=? AND provider_item_id=?`)
-      .get(...prefix, itemId)
-    return alias ? String(alias.item_id) : itemId
-  }
+  const canonical = (itemId: string) => canonicalItemId(db, scope, itemId)
   switch (operation.kind) {
     case 'provider-turn-in-namespace': {
       const prefixKey = `p:${providerTimelineKeyPart(operation.namespace)}:`

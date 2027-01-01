@@ -141,7 +141,7 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
     const visibilitySettings = this.store?.getSettings()
     const sourceMatchersByRepoId = includeSidebarHidden
       ? undefined
-      : this.buildRuntimeVisibilitySourceMatchersByRepoId(
+      : this.managedWorktreeQueries.buildVisibilityMatchers(
           snapshot.worktrees,
           sourceDefaultsSupported,
           visibilitySettings
@@ -159,7 +159,7 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
         if (includeSidebarHidden) {
           return true
         }
-        return this.isRuntimeWorktreeVisible(
+        return this.managedWorktreeQueries.isVisible(
           worktree,
           owner.kind === 'resolved'
             ? sourceMatchersByRepoId?.get(

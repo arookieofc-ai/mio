@@ -7,12 +7,8 @@ import type {
   ClaudeRateLimitAccountsState,
   CodexRateLimitAccountsState
 } from '../../../../shared/agent-accounts/managed-account-types'
-import {
-  getSelectedClaudeAccountIdInState,
-  type ClaudeAccountSelectionTarget
-} from '../../../claude-accounts/selection/runtime-selection'
+import { getSelectedClaudeAccountIdInState } from '../../../claude-accounts/selection/runtime-selection'
 import { getSelectedCodexAccountIdForTarget } from '../../../codex-accounts/account-management/runtime-selection'
-import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
 import type {
   ProviderRateLimits,
   RateLimitState
@@ -255,13 +251,4 @@ export async function selectAutomaticAccountForFreshLocalSession(
     runtime: location.wslDistro ? 'wsl' : 'host',
     wslDistro: location.wslDistro
   })
-}
-
-export function automaticAccountTarget(
-  target: ClaudeAccountSelectionTarget | CodexAccountSelectionTarget
-): AutomaticAccountTarget {
-  return {
-    runtime: target.runtime === 'wsl' ? 'wsl' : 'host',
-    wslDistro: target.runtime === 'wsl' ? target.wslDistro?.trim() || null : null
-  }
 }

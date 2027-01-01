@@ -1,7 +1,7 @@
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
 import { useTranslate } from '@/i18n/use-translate'
-import { SettingsRow, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
+import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
-import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { getWorkspaceCleanupSettingsSearchParts } from './workspace-cleanup-settings-search'
 
 /** What cleanup never removes, and whether ignored files also keep a workspace. */
@@ -26,15 +26,12 @@ export function WorkspaceCleanupProtectionSection({
         )}
         control={null}
       />
-      <SearchableSetting {...search.keepIgnoredFiles}>
-        <SettingsSwitchRow
-          label={search.keepIgnoredFiles.title}
-          description={search.keepIgnoredFiles.description}
-          checked={keepIgnoredFiles}
-          disabled={disabled}
-          onChange={onToggleKeepIgnoredFiles}
-        />
-      </SearchableSetting>
+      <SearchableSwitch
+        {...search.keepIgnoredFiles}
+        checked={keepIgnoredFiles}
+        disabled={disabled}
+        onChange={onToggleKeepIgnoredFiles}
+      />
     </SettingsGroup>
   )
 }

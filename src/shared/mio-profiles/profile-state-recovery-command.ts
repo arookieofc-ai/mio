@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 
 export const PROFILE_STATE_RECOVERY_FLAG = '--profile-state-recovery'
 export const PROFILE_STATE_RECOVERY_RESULT_PREFIX = '[profile-state-recovery] '
@@ -7,12 +7,14 @@ export const PROFILE_STATE_RECOVERY_RESULT_PREFIX = '[profile-state-recovery] '
 const positiveInteger = lazyZodSchema(() =>
   z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 )
-const backupRepairSectionSchema = lazyZodSchema(() =>
-  z.object({ domain: z.string(), backupId: z.string().min(1).nullable() }).strict()
-)
-const currentRepairSectionSchema = lazyZodSchema(() =>
-  z.object({ domain: z.literal('automationRuns'), source: z.literal('current') }).strict()
-)
+const backupRepairSectionSchema = lazyStrictZodObject(() => ({
+  domain: z.string(),
+  backupId: z.string().min(1).nullable()
+}))
+const currentRepairSectionSchema = lazyStrictZodObject(() => ({
+  domain: z.literal('automationRuns'),
+  source: z.literal('current')
+}))
 const repairSectionSchema = lazyZodSchema(() =>
   z.union([backupRepairSectionSchema, currentRepairSectionSchema])
 )
@@ -30,30 +32,24 @@ const selectorSchema = lazyZodSchema(() =>
   ])
 )
 
-export const profileStateRecoveryRequestSchema = lazyZodSchema(() =>
-  z
-    .object({
-      userDataPath: z.string().min(1),
-      selector: selectorSchema,
-      profileId: z
-        .string()
-        .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)
-        .optional()
-    })
-    .strict()
-)
+export const profileStateRecoveryRequestSchema = lazyStrictZodObject(() => ({
+  userDataPath: z.string().min(1),
+  selector: selectorSchema,
+  profileId: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)
+    .optional()
+}))
 
-const exportsSchema = lazyZodSchema(() =>
-  z.object({
-    profileId: z.string(),
-    dataFile: z.string(),
-    databaseFile: z.string(),
-    exportPaths: z.array(z.string()).readonly(),
-    backups: z
-      .array(z.object({ id: z.string(), path: z.string(), createdAtMs: positiveInteger }))
-      .readonly()
-  })
-)
+const exportsSchema = lazyZodObject(() => ({
+  profileId: z.string(),
+  dataFile: z.string(),
+  databaseFile: z.string(),
+  exportPaths: z.array(z.string()).readonly(),
+  backups: z
+    .array(z.object({ id: z.string(), path: z.string(), createdAtMs: positiveInteger }))
+    .readonly()
+}))
 const rollbackSchema = lazyZodSchema(() =>
   exportsSchema.extend({
     // Canonical JSON edited outside SQLite has no database revision.

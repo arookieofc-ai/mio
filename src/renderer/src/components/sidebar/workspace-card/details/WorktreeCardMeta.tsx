@@ -24,39 +24,17 @@ const LazyWorktreeCardHoverContent = lazyWithRetry(
 )
 
 export function WorktreeCardDetailsHover({
-  workspace,
-  referenceDetails,
-  onManageLinks,
-  issue,
-  linearIssue,
-  jiraIssue,
-  review,
-  comment,
-  automationProvenance,
-  cliProvenance,
-  bot,
   children,
-  branchName,
-  workspaceTitle,
-  identityOrder = 'workspace-first',
-  workspaceTitleRenameDisabled = false,
-  autoNameFailure,
-  detailsAfter,
   openDelay = 250,
   closeDelay = 120,
-  onRenameWorkspaceTitle,
   onWorkspaceTitleEditingChange,
-  onEditIssue,
-  onEditComment,
-  onOpenGitHubIssueInMio,
-  onOpenIssueInBrowser,
-  onOpenLinearIssueInMio,
-  onOpenReviewInMio,
-  onUnlinkReview,
-  onOpenAutomation,
-  onOpenAutomationRun,
-  hoverControl
+  hoverControl,
+  linkedItemCount: _linkedItemCount,
+  referenceItems: _referenceItems,
+  onOpenReviewInBrowser: _onOpenReviewInBrowser,
+  ...details
 }: WorktreeCardDetailsHoverProps): React.JSX.Element {
+  const { workspace, issue, linearIssue, jiraIssue, review, comment } = details
   const internalHoverControl = useWorktreeCardDetailsHoverControl()
   const detailsHoverControl = hoverControl ?? internalHoverControl
   const {
@@ -97,7 +75,7 @@ export function WorktreeCardDetailsHover({
     openDelay,
     enabled: !referencePeekOpen
   })
-  const showIdentityHeader = Boolean(branchName || workspaceTitle)
+  const showIdentityHeader = Boolean(details.branchName || details.workspaceTitle)
   const attachments = getWorkspaceAttachments(workspace ?? {})
   const showAttachmentCollection =
     attachments.length > 1 ||
@@ -108,19 +86,10 @@ export function WorktreeCardDetailsHover({
   if (
     !showIdentityHeader &&
     attachments.length === 0 &&
-    !onManageLinks &&
-    !hasWorktreeCardDetails({
-      issue,
-      linearIssue,
-      jiraIssue,
-      review,
-      comment,
-      automationProvenance,
-      cliProvenance,
-      bot
-    }) &&
-    !autoNameFailure &&
-    !detailsAfter
+    !details.onManageLinks &&
+    !hasWorktreeCardDetails(details) &&
+    !details.autoNameFailure &&
+    !details.detailsAfter
   ) {
     return children
   }
@@ -150,34 +119,8 @@ export function WorktreeCardDetailsHover({
       {hasOpenedHover ? (
         <React.Suspense fallback={null}>
           <LazyWorktreeCardHoverContent
-            workspace={workspace}
-            referenceDetails={referenceDetails}
-            onManageLinks={onManageLinks}
-            issue={issue}
-            linearIssue={linearIssue}
-            jiraIssue={jiraIssue}
-            review={review}
-            comment={comment}
-            automationProvenance={automationProvenance}
-            cliProvenance={cliProvenance}
-            bot={bot}
-            branchName={branchName}
-            workspaceTitle={workspaceTitle}
-            identityOrder={identityOrder}
-            workspaceTitleRenameDisabled={workspaceTitleRenameDisabled}
-            autoNameFailure={autoNameFailure}
-            detailsAfter={detailsAfter}
-            onRenameWorkspaceTitle={onRenameWorkspaceTitle}
+            {...details}
             onWorkspaceTitleEditingChange={handleWorkspaceTitleEditingChange}
-            onEditIssue={onEditIssue}
-            onEditComment={onEditComment}
-            onOpenGitHubIssueInMio={onOpenGitHubIssueInMio}
-            onOpenIssueInBrowser={onOpenIssueInBrowser}
-            onOpenLinearIssueInMio={onOpenLinearIssueInMio}
-            onOpenReviewInMio={onOpenReviewInMio}
-            onUnlinkReview={onUnlinkReview}
-            onOpenAutomation={onOpenAutomation}
-            onOpenAutomationRun={onOpenAutomationRun}
             detailsHoverControl={detailsHoverControl}
             showIdentityHeader={showIdentityHeader}
             showAttachmentCollection={showAttachmentCollection}

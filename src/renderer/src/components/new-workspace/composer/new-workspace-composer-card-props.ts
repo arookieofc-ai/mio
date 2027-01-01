@@ -32,118 +32,142 @@ export const EMPTY_PROJECT_OPTIONS: NewWorkspaceProjectOption[] = []
 export const EMPTY_PROJECT_HOST_SETUP_OPTIONS: ProjectHostSetupOption[] = []
 export const EMPTY_EPHEMERAL_VM_RECIPES: EphemeralVmRecipeOption[] = []
 
-export type NewWorkspaceComposerCardProps = {
-  contextualTourSource?: string
-  containerClassName?: string
-  contentClassName?: string
-  selectedRepoPath?: string | null
-  onNativeFileDrop?: (paths: string[], isCurrent: () => boolean) => Promise<void>
-  composerRef?: React.RefObject<HTMLDivElement | null>
-  onComposerNodeChange?: (node: HTMLDivElement | null) => void
-  nameInputRef?: React.RefObject<HTMLInputElement | null>
-  quickAgent: TuiAgent | null
-  agentSurfaceRows?: AgentComboboxSurfaceRows
-  agentPickerDraft?: AgentPickerDraft
-  agentSetupDisabled?: boolean
-  onQuickAgentChange: (
-    agent: TuiAgent | null,
-    surface?: AgentComboboxSurfaceRows['surface'],
-    draft?: AgentPickerDraft,
-    entry?: AgentPickerEntry
-  ) => void
-  /** Where the quick agent would start; null keeps the picker's plain agent list. */
-  agentRows?: ComposerAgentRows | null
-  eligibleRepos: readonly RepoOption[]
-  selectedRepo?: RepoOption | null
+type ComposerBranchProps = {
   repoId: string
-  projectOptions?: NewWorkspaceProjectOption[]
-  selectedProjectId?: string | null
-  selectedRepoIsGit: boolean
-  onRepoChange: (value: string) => void
-  onProjectChange: (value: string) => void
-  projectHostSetupOptions?: ProjectHostSetupOption[]
-  selectedProjectHostSetupId?: string | null
-  onProjectHostSetupChange?: (setupId: string) => void
-  ephemeralVmRecipes?: EphemeralVmRecipeOption[]
-  selectedEphemeralVmRecipeId?: string | null
-  onEphemeralVmRecipeChange?: (recipeId: string | null) => void
-  ephemeralVmRecipeError?: string | null
-  repoBackedSearchRepos?: readonly RepoOption[]
-  repoBackedSourcesDisabled?: boolean
-  allowSmartNameAddProject?: boolean
-  smartNameRepoSwitchTarget?: 'project' | 'task-source'
-  primaryActionLabel: string
-  projectLabel?: string
-  projectPlaceholder?: string
-  emptyProjectMessage?: string
-  showAddProjectButton?: boolean
   name: string
   onNameValueChange: (value: string) => void
+  smartNameSelection: SmartWorkspaceNameSelection | null
+  selectedRepoIsGit: boolean
+  branchesEnabled?: boolean
+  canReuseSelectedBranch: boolean
   branchNameOverride: string | undefined
   onBranchNameOverrideChange: (value: string | undefined) => void
+}
+
+export type ComposerNameProps = ComposerBranchProps & {
+  nameInputRef?: React.RefObject<HTMLInputElement | null>
+  eligibleRepos: readonly RepoOption[]
+  selectedRepo?: RepoOption | null
+  onRepoChange: (value: string) => void
+  onSmartGitHubItemSelect: (item: GitHubWorkItem) => void
+  onSmartGitLabItemSelect: (item: GitLabWorkItem) => void
+  onSmartBranchSelect: (refName: string, localBranchName: string) => void
+  onSmartLinearIssueSelect: (issue: LinearIssue) => void
+  onSmartJiraIssueSelect?: (issue: JiraIssue, sourceContext: TaskSourceContext) => void
+  onOpenJiraSettings?: () => void
+  onClearSmartNameSelection: () => void
+  smartNameGitHubSourceContext?: TaskSourceContext | null
+  smartNameJiraSourceContext?: TaskSourceContext | null
+  selectedRepoRequiresConnection: boolean
+  repoBackedSourcesDisabled?: boolean
+  repoBackedSearchRepos?: readonly RepoOption[]
+  allowSmartNameAddProject?: boolean
+  smartNameRepoSwitchTarget?: 'project' | 'task-source'
+  onSmartNameModeChange?: (mode: SmartNameMode) => void
+  smartNameMode?: SmartNameMode
+  forkPushWarning: string | null
+  reuseSelectedBranch: boolean
+  reuseEligibleBranch?: string | null
+  onReuseSelectedBranchChange: (next: boolean) => void
+  onOpenSelectedBranchWorkspace?: () => void
   baseBranch?: string
   onBaseBranchChange?: (value: string | undefined) => void
   startFromResetHint?: string | null
+}
+
+export type ComposerAdvancedProps = ComposerBranchProps & {
+  advancedOpen: boolean
+  setupChoiceRevealRequest: number
+  onSetupChoiceRevealed: () => void
   parentWorktreeId?: string | null
   onParentWorktreeIdChange?: (value: string | null) => void
   selectedRepoExecutionHostId?: ExecutionHostId | null
   selectedRepoProjectId?: string | null
   activeFolderWorkspaceId?: string | null
-  onSmartGitHubItemSelect: (item: GitHubWorkItem) => void
-  onSmartGitLabItemSelect: (item: GitLabWorkItem) => void
-  onSmartBranchSelect: (refName: string, localBranchName: string) => void
-  onSmartNameModeChange?: (mode: SmartNameMode) => void
-  smartNameMode?: SmartNameMode
-  onSmartLinearIssueSelect: (issue: LinearIssue) => void
-  onSmartJiraIssueSelect?: (issue: JiraIssue, sourceContext: TaskSourceContext) => void
-  onOpenJiraSettings?: () => void
-  smartNameSelection: SmartWorkspaceNameSelection | null
-  onClearSmartNameSelection: () => void
-  reuseEligibleBranch?: string | null
-  canReuseSelectedBranch: boolean
-  reuseSelectedBranch: boolean
-  onReuseSelectedBranchChange: (next: boolean) => void
-  onOpenSelectedBranchWorkspace?: () => void
-  showCreateMultiple?: boolean
-  createMultiple?: boolean
-  onCreateMultipleChange?: (next: boolean) => void
-  smartNameGitHubSourceContext?: TaskSourceContext | null
-  smartNameJiraSourceContext?: TaskSourceContext | null
-  forkPushWarning: string | null
-  detectedAgentIds: Set<TuiAgent> | null
-  onOpenAgentSettings: (invoker: HTMLButtonElement) => void
-  advancedOpen: boolean
-  setupChoiceRevealRequest: number
-  onSetupChoiceRevealed: () => void
-  onToggleAdvanced: () => void
-  createDisabled: boolean
-  projectError: string | null
-  creating: boolean
-  onCreate: () => void
   note: string
   onNoteChange: (value: string) => void
+  setupControlsEnabled?: boolean
   setupConfig: SetupConfig | null
   requiresExplicitSetupChoice: boolean
-  setupDecision: 'run' | 'skip' | null
+  resolvedSetupDecision: 'run' | 'skip' | null
   onSetupDecisionChange: (value: 'run' | 'skip') => void
   setupAgentStartupPolicy: SetupAgentStartupPolicy
   onSetupAgentStartupPolicyChange: (value: SetupAgentStartupPolicy) => void
+  setupDecision: 'run' | 'skip' | null
   shouldWaitForSetupCheck: boolean
-  resolvedSetupDecision: 'run' | 'skip' | null
-  createError: WorkspaceCreateErrorDisplay | null
-  selectedRepoConnectionId: string | null
-  selectedRepoSshStatus: SshConnectionStatus | null
-  selectedRepoRequiresConnection: boolean
-  selectedRepoConnectInProgress: boolean
-  onConnectSelectedRepo: () => Promise<void>
-  branchesEnabled?: boolean
-  setupControlsEnabled?: boolean
-  canUseSparseCheckout: boolean
+  sparseControlsEnabled?: boolean
   sparsePresets: SparsePreset[]
   sparseSelectedPresetId: string | null
   onSparseSelectPreset: (preset: SparsePreset | null) => void
-  sparseControlsEnabled?: boolean
-  onAddProjectOverride?: () => void
-  onAddProjectEntryRequest?: (request: AddRepoDialogEntryRequest) => void
-  onNestedDialogOpenChange?: (open: boolean) => void
+  canUseSparseCheckout: boolean
 }
+
+export type ComposerProjectProps = Pick<ComposerNameProps, 'selectedRepoRequiresConnection'> &
+  Pick<ComposerAdvancedProps, 'selectedRepoExecutionHostId'> & {
+    projectOptions?: NewWorkspaceProjectOption[]
+    selectedProjectId?: string | null
+    onProjectChange: (value: string) => void
+    projectError: string | null
+    showAddProjectButton?: boolean
+    projectLabel?: string
+    projectPlaceholder?: string
+    emptyProjectMessage?: string
+    selectedRepoConnectionId: string | null
+    selectedRepoConnectInProgress: boolean
+    onConnectSelectedRepo: () => Promise<void>
+    selectedProjectHostSetupId?: string | null
+    onEphemeralVmRecipeChange?: (recipeId: string | null) => void
+    selectedEphemeralVmRecipeId?: string | null
+    ephemeralVmRecipeError?: string | null
+  }
+
+export type ComposerFooterProps = {
+  createError: WorkspaceCreateErrorDisplay | null
+  showCreateMultiple?: boolean
+  createMultiple?: boolean
+  onCreateMultipleChange?: (next: boolean) => void
+  onCreate: () => void
+  createDisabled: boolean
+  creating: boolean
+  primaryActionLabel: string
+}
+
+export type ComposerAgentProps = Pick<ComposerAdvancedProps, 'advancedOpen'> &
+  Pick<ComposerFooterProps, 'createDisabled' | 'onCreate'> & {
+    quickAgent: TuiAgent | null
+    agentSurfaceRows?: AgentComboboxSurfaceRows
+    agentPickerDraft?: AgentPickerDraft
+    agentSetupDisabled?: boolean
+    onQuickAgentChange: (
+      agent: TuiAgent | null,
+      surface?: AgentComboboxSurfaceRows['surface'],
+      draft?: AgentPickerDraft,
+      entry?: AgentPickerEntry
+    ) => void
+    /** Where the quick agent would start; null keeps the picker's plain agent list. */
+    agentRows?: ComposerAgentRows | null
+    onOpenAgentSettings: (invoker: HTMLButtonElement) => void
+    onToggleAdvanced: () => void
+  }
+
+export type NewWorkspaceComposerCardProps = ComposerNameProps &
+  ComposerAdvancedProps &
+  ComposerProjectProps &
+  ComposerFooterProps &
+  ComposerAgentProps & {
+    contextualTourSource?: string
+    containerClassName?: string
+    contentClassName?: string
+    selectedRepoPath?: string | null
+    onNativeFileDrop?: (paths: string[], isCurrent: () => boolean) => Promise<void>
+    composerRef?: React.RefObject<HTMLDivElement | null>
+    onComposerNodeChange?: (node: HTMLDivElement | null) => void
+    projectHostSetupOptions?: ProjectHostSetupOption[]
+    onProjectHostSetupChange?: (setupId: string) => void
+    ephemeralVmRecipes?: EphemeralVmRecipeOption[]
+    detectedAgentIds: Set<TuiAgent> | null
+    selectedRepoSshStatus: SshConnectionStatus | null
+    onAddProjectOverride?: () => void
+    onAddProjectEntryRequest?: (request: AddRepoDialogEntryRequest) => void
+    onNestedDialogOpenChange?: (open: boolean) => void
+  }

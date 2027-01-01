@@ -15,6 +15,8 @@ import {
   type PluginWorkspaceTerminal
 } from './plugin-workspace-projection'
 import type { PluginHostCallScope } from './plugin-host-call-scope'
+import type { PluginKvWriteResult } from '../../storage/plugin-storage-store'
+import type { PluginSecretsResult } from '../../storage/plugin-secrets-store'
 import {
   PLUGIN_PANEL_BRIDGE_HANDLERS,
   type PluginPanelBridgeServices
@@ -74,6 +76,9 @@ export type PluginDesktopFrameServices = {
   ): Promise<boolean>
 }
 
+type ServiceResult<T> = T | Promise<T>
+type WriteResult = ServiceResult<PluginKvWriteResult>
+
 export type PluginHostServices = {
   appearance?: PluginAppearanceService | null
   /** This Mio's own editor settings; absent where no profile is loaded (relay conformance). */
@@ -94,38 +99,15 @@ export type PluginHostServices = {
     body?: string
   }): Promise<{ delivered: boolean }>
   storage: {
-    get(
-      pluginId: string,
-      key: string
-    ): PluginJsonValue | undefined | Promise<PluginJsonValue | undefined>
-    set(
-      pluginId: string,
-      key: string,
-      value: PluginJsonValue
-    ):
-      | { ok: true }
-      | { ok: false; error: string }
-      | Promise<{ ok: true } | { ok: false; error: string }>
-    delete(pluginId: string, key: string): void | Promise<void>
-    keys(pluginId: string): string[] | Promise<string[]>
+    get(pluginId: string, key: string): ServiceResult<PluginJsonValue | undefined>
+    set(pluginId: string, key: string, value: PluginJsonValue): WriteResult
+    delete(pluginId: string, key: string): ServiceResult<void>
+    keys(pluginId: string): ServiceResult<string[]>
   }
   secrets: {
-    get(
-      pluginId: string,
-      key: string
-    ):
-      | { ok: true; value: string | null }
-      | { ok: false; error: string }
-      | Promise<{ ok: true; value: string | null } | { ok: false; error: string }>
-    set(
-      pluginId: string,
-      key: string,
-      value: string
-    ):
-      | { ok: true }
-      | { ok: false; error: string }
-      | Promise<{ ok: true } | { ok: false; error: string }>
-    delete(pluginId: string, key: string): void | Promise<void>
+    get(pluginId: string, key: string): ServiceResult<PluginSecretsResult<string | null>>
+    set(pluginId: string, key: string, value: string): WriteResult
+    delete(pluginId: string, key: string): ServiceResult<void>
     protection(): 'os-keyring' | 'unavailable'
   }
   desktop?: PluginDesktopFrameServices | null
@@ -141,17 +123,8 @@ export type PluginHostServices = {
    *  Re-checks the plugin's approval once the person answers. */
   confirm?: PluginDesktopFrameServices['confirm'] | null
   settings: {
-    getAll(
-      pluginId: string
-    ): Record<string, PluginJsonValue> | Promise<Record<string, PluginJsonValue>>
-    set(
-      pluginId: string,
-      key: string,
-      value: PluginJsonValue
-    ):
-      | { ok: true }
-      | { ok: false; error: string }
-      | Promise<{ ok: true } | { ok: false; error: string }>
+    getAll(pluginId: string): ServiceResult<Record<string, PluginJsonValue>>
+    set(pluginId: string, key: string, value: PluginJsonValue): WriteResult
   }
 }
 

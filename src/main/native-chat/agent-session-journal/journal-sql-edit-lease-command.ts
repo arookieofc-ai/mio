@@ -1,6 +1,7 @@
+import { readJournalSequenceRow } from './journal-writer-head'
 import type Database from '../../sqlite/sync-database'
 import { applyJournalDomainEditLease } from './journal-domain-edit-leases'
-import type { JournalWriterCommand } from './journal-writer-command'
+import type { JournalCommandFor } from './journal-writer-command'
 import type { JournalWriterCommit } from './journal-writer-changes'
 import { appendJournalSqlEvent } from './journal-sql-event-tail'
 import { finishJournalSqlCommand } from './journal-sql-command-result'
@@ -9,18 +10,14 @@ import { invalidateJournalDomainQueue } from './journal-domain-queue-revision'
 export function applyJournalSqlEditLeaseCommand(
   db: Database.Database,
   stateDirectory: string,
-  command: JournalWriterCommand & {
-    operation: Extract<JournalWriterCommand['operation'], { kind: 'edit-lease' | 'open' }>
-  },
+  command: JournalCommandFor<'edit-lease' | 'open'>,
   savedAt: number
 ): JournalWriterCommit {
   if (command.effects?.length) {
     throw new Error('edit holds carry no operation receipt')
   }
   const { target, operation } = command
-  const head = db
-    .prepare('SELECT last_sequence FROM journal_chat_state WHERE session_id=? AND epoch=?')
-    .get(target.sessionId, target.epoch)
+  const head = readJournalSequenceRow(db, target)
   if (!head) {
     throw new Error('edit hold targets a retired chat epoch')
   }

@@ -7,7 +7,7 @@ import { isTuiAgentEnabled } from '../../shared/agent-launch/catalog/tui-agent-s
 import { hasExplicitTuiLaunchCommand } from '../../shared/agent-launch/startup/tui-agent-launch-command-override'
 import { compareAppVersions } from '../../shared/app-lifecycle/identity/app-version'
 import { supportsAgentCliAutoUpdate } from '../runtime/host-runtime-capabilities'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import {
   hasNativeExecutableMagic,
@@ -41,13 +41,11 @@ function disablesUpdates(env: NodeJS.ProcessEnv, includesStartupDefaults = false
   ].some((value) => value && !/^(0|false)$/i.test(value))
 }
 
-const policySchema = lazyZodSchema(() =>
-  z.object({
-    env: z.record(z.string(), z.string()).optional(),
-    minimumVersion: z.string().optional(),
-    autoUpdates: z.boolean().optional()
-  })
-)
+const policySchema = lazyZodObject(() => ({
+  env: z.record(z.string(), z.string()).optional(),
+  minimumVersion: z.string().optional(),
+  autoUpdates: z.boolean().optional()
+}))
 
 async function permitsUpdates(file: string): Promise<boolean> {
   try {

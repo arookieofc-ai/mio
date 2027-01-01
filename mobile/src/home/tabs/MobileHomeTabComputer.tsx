@@ -1,12 +1,18 @@
 import { ChevronDown } from 'lucide-react-native'
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet } from 'react-native'
 import { NavBarSubtitleText } from '../../components/nav-bar/NavBar'
 import { StatusDot } from '../../components/feedback/StatusDot'
 import { PickerModal, type PickerOption } from '../../components/sheets/PickerModal'
+import { hostPickerOptions } from '../../host-catalog/selection/use-connected-host-picker'
+import { useHostDisplay } from '../../host-descriptors/use-host-display'
+import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { pressedStyle, spacing } from '../../theme/mobile-theme'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { ConnectionState } from '../../transport/connection/connection-state'
+import type { MobileHomeData } from '../use-mobile-home-data'
+
+const ALL_COMPUTERS = ''
 
 /** The computer a Home tab shows, named under its title; `choose` is absent with nothing to choose from. */
 export type HomeTabComputer = {
@@ -48,6 +54,48 @@ export function useHomeTabComputer(props: {
       />
     ) : null
   }
+}
+
+/** Resolves a Home tab's host filter, computer picker, and whether any filtered computer is still loading. */
+export function useHomeTabHostFilter(
+  data: MobileHomeData,
+  pickedHost: string | null,
+  onPickHost: (hostId: string | null) => void
+): {
+  hostFilter: string | null
+  awaitingDesktop: boolean
+  computer: HomeTabComputer
+  picker: ReactNode
+} {
+  const t = useMobileTranslation()
+  const hosts = data.sortedHosts
+  const hostFilter = hosts.some((host) => host.id === pickedHost) ? pickedHost : null
+  const awaitingDesktop = hosts
+    .filter((host) => hostFilter === null || host.id === hostFilter)
+    .some((host) =>
+      data.hostStates[host.id] === 'connected'
+        ? !data.worktreeInfo[host.id]?.catalogUnavailable
+        : !data.unreachableHosts.has(host.id)
+    )
+  const allComputers = t('agents.filterSheet.allComputers', 'All computers')
+  const filteredTitle = useHostDisplay(hosts.find((host) => host.id === hostFilter) ?? null).title
+  const label = hostFilter === null ? allComputers : filteredTitle
+  const computerOptions = useMemo(
+    () => [{ value: ALL_COMPUTERS, label: allComputers }, ...hostPickerOptions(t, [...hosts])],
+    [allComputers, hosts, t]
+  )
+  const { computer, picker } = useHomeTabComputer({
+    label,
+    state: hostFilter === null ? null : (data.hostStates[hostFilter] ?? 'disconnected'),
+    pickerTitle: t('agents.filterSheet.computer', 'Computer'),
+    options: computerOptions,
+    selected: hostFilter ?? ALL_COMPUTERS,
+    onPick: (value) => onPickHost(value === ALL_COMPUTERS ? null : value),
+    chooseLabel: t('home.tabs.chooseComputer', '{{desktop}}, choose another computer', {
+      desktop: label
+    })
+  })
+  return { hostFilter, awaitingDesktop, computer, picker }
 }
 
 // Grows the 16 pt line into PageTitle's own room around it: the 3 pt gap above (never into the

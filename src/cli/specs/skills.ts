@@ -1,4 +1,5 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
 
@@ -11,17 +12,14 @@ const SKILL_REPLACE_NOTE =
   'and prints where each one went.'
 
 export const SKILL_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['skills', 'installed'],
+  commandSpec('skills installed', {
     summary: 'List installed skill selectors',
-    usage: 'mio skills installed [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       'Lists discovery IDs and names without reading skill contents into the CLI.',
       'Package metadata is validated when the selected skills are shared.',
       'Use an exact ID or an unambiguous name with `mio skills share --skill <selector>`.'
     ]
-  },
+  }),
   {
     path: ['skills', 'share'],
     summary: 'Publish explicitly selected installed skills behind one unlisted link',
@@ -42,17 +40,14 @@ export const SKILL_COMMAND_SPECS: CommandSpec[] = [
       'mio skills share --skill frontend --skill testing --bundle-name "Team Toolkit" --json'
     ]
   },
-  {
-    path: ['skills', 'list'],
+  commandSpec('skills list', {
     summary: 'List version-matched skill guides bundled with this Mio CLI',
-    usage: 'mio skills list [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       'Reads bundled guide metadata locally without contacting the Mio runtime.',
       'With --json, prints a topics array of canonical names and one-line descriptions.',
       'Use `mio skills get <name>` for the compact guide, `--full` for its full reference package, or `mio skills install` to install skills.'
     ]
-  },
+  }),
   {
     path: ['skills', 'get'],
     aliases: [['skills', 'show']],

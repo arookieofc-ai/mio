@@ -17,27 +17,25 @@ import {
 } from '@/lib/files/drop/workspace-file-drag'
 import type { GitFileStatus } from '../../../../../../shared/git/status/git-status-types'
 import { STATUS_LABELS } from '../../../../../../shared/git/status/git-status-labels'
-import type { TreeNode } from '../tree/file-explorer-types'
 import { useFileExplorerRowDrag } from '../mutations/useFileExplorerRowDrag'
 import { useTranslate } from '@/i18n/use-translate'
 import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-all-context-menus'
-import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import { createMultiSelectDragGhost } from '../mutations/file-explorer-multi-drag-image'
 import { canDragOutFile, writeFileExplorerDragOut } from '../mutations/file-explorer-drag-out'
-import { FileExplorerRowContextMenu } from './file-explorer-row-context-menu'
+import {
+  FileExplorerRowContextMenu,
+  type FileExplorerRowContextMenuProps
+} from './file-explorer-row-context-menu'
 import { TextTooltip } from '@/components/ui/tooltip'
 import { getFileExplorerRowDepth } from '../tree/file-explorer-row-projection'
 import { useAppStore } from '@/store/index'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { keybindingMatchesAction } from '../../../../../../shared/keybindings/matching'
-import type { FileExplorerComparisonKind } from '../comparison/file-explorer-comparison-request'
 
-export type FileExplorerRowProps = {
+export type FileExplorerRowProps = FileExplorerRowContextMenuProps & {
   layout: FileExplorerRowLayout
-  node: TreeNode
   displayDepthOffset?: number
   highlightedGuideLevel?: number
-  isExpanded: boolean
   isLoading: boolean
   /** Distinguish failed reads from empty folders. */
   loadError?: string | null
@@ -49,42 +47,13 @@ export type FileExplorerRowProps = {
   nodeStatus: GitFileStatus | null
   statusColor: string | null
   isIgnored: boolean
-  deleteShortcutLabel: string
-  connectionId?: string | null
-  sourceWorkspaceId?: string | null
   /** Resolved at dragstart so the virtualized list pays nothing per render. */
   resolveDragSourceOwner?: (
     paths: readonly string[]
   ) => Omit<WorkspaceFileDragSource, 'workspaceId'> | null
-  runtimeDownloadContext?: RuntimeFileOperationArgs | null
-  canOpenInMioBrowser: boolean
-  canCollapseFolderSubtree: boolean
-  targetDir: string
-  targetDepth: number
-  selectionSize: number
   onClick: (event: React.MouseEvent<HTMLButtonElement>) => void
   onDoubleClick: () => void
-  onViewFile: () => void
   onContextMenuSelect: () => void
-  comparison?: { kind: FileExplorerComparisonKind; open: () => void }
-  onCopyPaths: (pathKind: 'absolute' | 'relative') => void
-  onCopyFiles?: () => void
-  onCutFiles?: () => void
-  onPasteFiles?: () => void
-  onStartNew: (type: 'file' | 'folder', dir: string, depth: number) => void
-  onStartRename: (node: TreeNode) => void
-  onMoveToFolder?: () => void
-  onDuplicate: (node: TreeNode) => void
-  onAddFolderAsProject: () => void
-  canAddAsProject: boolean
-  onOpenInTerminal: () => void
-  onRequestDelete: () => void
-  onRequestSafeDelete?: () => void
-  onCollapseFolderSubtree: () => void
-  onFocusFolder?: () => void
-  onExpandSubfolders?: () => void
-  onFindInFolder: () => void
-  fileOutline?: { open: boolean; toggle: () => void }
   onMoveDrop: (sourcePath: string, destDir: string) => void
   onDragTargetChange: (dir: string | null) => void
   onDragSourceChange: (path: string | null) => void
@@ -96,10 +65,8 @@ export type FileExplorerRowProps = {
 /** Offsets visual indentation for a scoped tree without changing the node paths passed to file actions. */
 export function FileExplorerRow({
   layout,
-  node,
   displayDepthOffset = 0,
   highlightedGuideLevel,
-  isExpanded,
   isLoading,
   loadError = null,
   isSelected,
@@ -110,46 +77,19 @@ export function FileExplorerRow({
   nodeStatus,
   statusColor,
   isIgnored,
-  deleteShortcutLabel,
-  connectionId,
-  sourceWorkspaceId,
   resolveDragSourceOwner,
-  runtimeDownloadContext,
-  canOpenInMioBrowser,
-  canCollapseFolderSubtree,
-  targetDir,
-  targetDepth,
-  selectionSize,
   onClick,
   onDoubleClick,
-  onViewFile,
   onContextMenuSelect,
-  comparison,
-  onCopyPaths,
-  onCopyFiles,
-  onCutFiles,
-  onPasteFiles,
-  onStartNew,
-  onStartRename,
-  onMoveToFolder,
-  onDuplicate,
-  onAddFolderAsProject,
-  canAddAsProject,
-  onOpenInTerminal,
-  onRequestDelete,
-  onRequestSafeDelete,
-  onCollapseFolderSubtree,
-  onFocusFolder,
-  onExpandSubfolders,
-  onFindInFolder,
-  fileOutline,
   onMoveDrop,
   onDragTargetChange,
   onDragSourceChange,
   onDragExpandDir,
   onNativeDragTargetChange,
-  onNativeDragExpandDir
+  onNativeDragExpandDir,
+  ...menu
 }: FileExplorerRowProps): React.JSX.Element {
+  const { node, isExpanded, sourceWorkspaceId, targetDir, onMoveToFolder } = menu
   const t = useTranslate()
   const showLoadError = node.isDirectory && isExpanded && !isLoading && loadError !== null
   const rowDropDir = node.isDirectory ? node.path : targetDir
@@ -341,39 +281,7 @@ export function FileExplorerRow({
           ) : null}
         </button>
       </ContextMenuTrigger>
-      <FileExplorerRowContextMenu
-        node={node}
-        sourceWorkspaceId={sourceWorkspaceId}
-        isExpanded={isExpanded}
-        deleteShortcutLabel={deleteShortcutLabel}
-        connectionId={connectionId}
-        runtimeDownloadContext={runtimeDownloadContext}
-        canOpenInMioBrowser={canOpenInMioBrowser}
-        canCollapseFolderSubtree={canCollapseFolderSubtree}
-        targetDir={targetDir}
-        targetDepth={targetDepth}
-        selectionSize={selectionSize}
-        onViewFile={onViewFile}
-        comparison={comparison}
-        onCopyPaths={onCopyPaths}
-        onCopyFiles={onCopyFiles}
-        onCutFiles={onCutFiles}
-        onPasteFiles={onPasteFiles}
-        onStartNew={onStartNew}
-        onStartRename={onStartRename}
-        onMoveToFolder={onMoveToFolder}
-        onDuplicate={onDuplicate}
-        onAddFolderAsProject={onAddFolderAsProject}
-        canAddAsProject={canAddAsProject}
-        onOpenInTerminal={onOpenInTerminal}
-        onRequestDelete={onRequestDelete}
-        onRequestSafeDelete={onRequestSafeDelete}
-        onCollapseFolderSubtree={onCollapseFolderSubtree}
-        onFocusFolder={onFocusFolder}
-        onExpandSubfolders={onExpandSubfolders}
-        onFindInFolder={onFindInFolder}
-        fileOutline={fileOutline}
-      />
+      <FileExplorerRowContextMenu {...menu} />
     </ContextMenu>
   )
 }

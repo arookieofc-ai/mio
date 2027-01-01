@@ -5,21 +5,9 @@
  * the runs it can't place in the scope (a run with no workspace, or one of an automation that
  * targets the project another way), which would otherwise park the distro for good.
  */
-import type { WslMoveGateBlocker, WslMoveGateInputs } from './wsl-move-terminal-gate'
+import type { WslMoveGateBlocker } from './wsl-move-terminal-gate'
 
 type InFlight = { inFlightAutomationRunIds: readonly string[] }
-
-export function withWslMoveInFlightAutomationRuns(
-  inputs: WslMoveGateInputs,
-  exported: InFlight
-): WslMoveGateInputs {
-  const extra = exported.inFlightAutomationRunIds.filter(
-    (id) => !inputs.runningAutomationRunIds.includes(id)
-  )
-  return extra.length > 0
-    ? { ...inputs, runningAutomationRunIds: [...inputs.runningAutomationRunIds, ...extra] }
-    : inputs
-}
 
 export function wslMoveInFlightAutomationBlockers(exported: InFlight): WslMoveGateBlocker[] {
   return exported.inFlightAutomationRunIds.length > 0

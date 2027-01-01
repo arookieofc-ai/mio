@@ -1,6 +1,7 @@
 import type React from 'react'
 import { Loader2, Store, Zap } from 'lucide-react'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import type { PluginThemeRegistration } from '../../../../../../shared/plugins/artifacts/plugin-theme-artifact'
 import {
   editorThemeSlotUpdate,
@@ -116,10 +117,8 @@ export function AppearanceThemeControl({
   settings,
   updateSettings,
   applyTheme
-}: {
+}: SettingsBinding & {
   label: string
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
   applyTheme: (theme: BuiltInTheme) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -165,11 +164,9 @@ export function AppearanceThemeSlotSelect({
   label,
   settings,
   updateSettings
-}: {
+}: SettingsBinding & {
   base: 'light' | 'dark'
   label: string
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const allThemes = usePluginThemes()
@@ -304,11 +301,9 @@ export function CodeEditorThemeSelect({
   label,
   settings,
   updateSettings
-}: {
+}: SettingsBinding & {
   base: 'light' | 'dark'
   label: string
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const themes = usePluginThemes()

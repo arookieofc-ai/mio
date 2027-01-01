@@ -99,8 +99,7 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
   const pendingTerminalActivationAttemptRef = useRef<string | null>(null)
   const handleCreateBrowserRef = useRef<((rawUrl?: string) => Promise<boolean>) | null>(null)
   const terminalInventoryRecoveryScope = JSON.stringify([hostId, worktreeId])
-  const { registerTerminalInventoryRecoveryAction, signalTerminalInventoryRecovery } =
-    useMobileTerminalInventoryRecoveryBridge(terminalInventoryRecoveryScope)
+  const inventoryRecovery = useMobileTerminalInventoryRecoveryBridge(terminalInventoryRecoveryScope)
 
   const initialSessionAutoCreateRef = useRef(createInitialSessionAutoCreateState())
   const markdownSaveSeqRef = useRef<Map<string, number>>(new Map())
@@ -116,17 +115,7 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
     (handle: string): boolean => ptyModesRef.current.get(handle)?.bracketedPasteMode === true,
     []
   )
-  const {
-    clearPendingLiveInputCommit,
-    flushPendingLiveInputBeforeExternalSend,
-    getLiveInputInteractionGeneration,
-    handleLiveInputAccessoryBytes,
-    handleLiveInputChange,
-    handleLiveInputCompositionEnd,
-    handleLiveInputKeyPress,
-    handleLiveInputSubmit,
-    sendLiveInputClick
-  } = useTerminalLiveInputCommit({
+  const { getLiveInputInteractionGeneration, ...liveInput } = useTerminalLiveInputCommit({
     activeHandle,
     activeHandleRef,
     activeSessionTabType: activeSessionTab?.type,
@@ -212,21 +201,13 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
     layoutSeqRef,
     terminalFrameRef,
     activeSessionTab,
-    clearPendingLiveInputCommit,
-    flushPendingLiveInputBeforeExternalSend,
-    handleLiveInputAccessoryBytes,
-    handleLiveInputChange,
-    handleLiveInputCompositionEnd,
-    handleLiveInputKeyPress,
-    handleLiveInputSubmit,
-    sendLiveInputClick,
+    ...liveInput,
     canCompose,
     canSend,
     handleTerminalTap,
     resetLiveInputFocus,
     terminalInventoryRecoveryScope,
-    registerTerminalInventoryRecoveryAction,
-    signalTerminalInventoryRecovery,
+    ...inventoryRecovery,
     getLiveInteractionGeneration: getLiveInputInteractionGeneration
   }
 }

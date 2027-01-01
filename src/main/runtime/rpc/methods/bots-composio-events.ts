@@ -11,7 +11,8 @@ import { automationWebhookTrigger } from '../../../../shared/automation-event-tr
 import type { Automation } from '../../../../shared/automations/automation-definition'
 import type { WebhookWhere } from '../../../../shared/connector-webhook-contract'
 import type { MioRuntimeService } from '../../mio-runtime'
-import { defineMethod, InvalidArgumentError } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import { InvalidArgumentError } from '../core'
 import { composio, instanceOf, setupBot, webhooksOf } from './bots-composio'
 import { ownerOnly } from './bots-caller-gates'
 
@@ -19,48 +20,41 @@ import { ownerOnly } from './bots-caller-gates'
 const USER_PATH = 'body.metadata.user_id'
 
 export const BOT_COMPOSIO_EVENTS_METHODS = [
-  defineMethod({
-    name: 'bots.composio.events',
-    permission: 'workspace',
-    params: ComposioEventsCard,
-    handler: async (params, context) => {
-      const bot = setupBot(params, context)
-      const { bots, setup } = instanceOf(context.runtime)
-      const config = parseConfig(params.config)
-      const automation = webhooksOf(context.runtime).automationOf(params.hookId)
-      if (automation.bot?.botId !== bot.id) {
-        throw new InvalidArgumentError(
-          'That webhook isn’t one of yours. `mio webhooks list` lists them.'
-        )
-      }
-      const type = await bots.withKey((api) => api.triggerType(params.trigger))
-      const added = await keepToBotsOwnEvents(context.runtime, automation, bot.id)
-      return setup.eventsCard(
-        bot.id,
-        params.hookId,
-        {
-          slug: params.trigger,
-          name: type.name,
-          ...(config ? { config: JSON.stringify(config) } : {})
-        },
-        added
+  workspaceMethod('bots.composio.events', ComposioEventsCard, async (params, context) => {
+    const bot = setupBot(params, context)
+    const { bots, setup } = instanceOf(context.runtime)
+    const config = parseConfig(params.config)
+    const automation = webhooksOf(context.runtime).automationOf(params.hookId)
+    if (automation.bot?.botId !== bot.id) {
+      throw new InvalidArgumentError(
+        'That webhook isn’t one of yours. `mio webhooks list` lists them.'
       )
     }
+    const type = await bots.withKey((api) => api.triggerType(params.trigger))
+    const added = await keepToBotsOwnEvents(context.runtime, automation, bot.id)
+    return setup.eventsCard(
+      bot.id,
+      params.hookId,
+      {
+        slug: params.trigger,
+        name: type.name,
+        ...(config ? { config: JSON.stringify(config) } : {})
+      },
+      added
+    )
   }),
-  defineMethod({
-    name: 'bots.composio.eventsStatus',
-    permission: 'workspace',
-    params: ComposioEventsStatus,
-    handler: ({ botId, hookId, trigger }, context) => {
+  workspaceMethod(
+    'bots.composio.eventsStatus',
+    ComposioEventsStatus,
+    ({ botId, hookId, trigger }, context) => {
       composio(context, botId)
       return instanceOf(context.runtime).events.status(botId, hookId, trigger)
     }
-  }),
-  defineMethod({
-    name: 'bots.composio.setUpEvents',
-    permission: 'workspace',
-    params: ComposioEventsSetUp,
-    handler: async ({ botId, hookId, trigger, config, replace, byHand }, context) => {
+  ),
+  workspaceMethod(
+    'bots.composio.setUpEvents',
+    ComposioEventsSetUp,
+    async ({ botId, hookId, trigger, config, replace, byHand }, context) => {
       ownerOnly(context, 'Only your owner answers setup cards, in Mio.')
       composio(context, botId)
       const { bots, events, setup } = instanceOf(context.runtime)
@@ -78,12 +72,11 @@ export const BOT_COMPOSIO_EVENTS_METHODS = [
       await setup.eventsSetUp(botId, hookId, name)
       return { done: true }
     }
-  }),
-  defineMethod({
-    name: 'bots.composio.eventsByHand',
-    permission: 'workspace',
-    params: ComposioEventsByHand,
-    handler: async ({ botId, hookId }, context) => {
+  ),
+  workspaceMethod(
+    'bots.composio.eventsByHand',
+    ComposioEventsByHand,
+    async ({ botId, hookId }, context) => {
       ownerOnly(context, 'Only your owner answers setup cards, in Mio.')
       composio(context, botId)
       const { events, setup } = instanceOf(context.runtime)
@@ -92,7 +85,7 @@ export const BOT_COMPOSIO_EVENTS_METHODS = [
       await setup.eventsByHand(botId, ingress)
       return { hookId: ingress }
     }
-  })
+  )
 ]
 
 /**

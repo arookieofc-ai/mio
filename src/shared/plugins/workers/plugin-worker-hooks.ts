@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { PLUGIN_HOOK_NAMES } from '../contributions/plugin-hook-contribution'
 
 /** What `next(event)` returns: the handler returns it to let the chain go on. */
@@ -10,12 +10,10 @@ class PluginHookContinue {
 export type PluginHookNext = (event?: unknown) => PluginHookContinue
 export type PluginHookHandler = (event: unknown, next: PluginHookNext) => unknown
 
-export const pluginWorkerHookParamsSchema = lazyZodSchema(() =>
-  z.object({
-    event: z.enum(PLUGIN_HOOK_NAMES),
-    payload: z.unknown()
-  })
-)
+export const pluginWorkerHookParamsSchema = lazyZodObject(() => ({
+  event: z.enum(PLUGIN_HOOK_NAMES),
+  payload: z.unknown()
+}))
 
 /** One worker's verdict: go on with (possibly changed) `payload`, or stop with `result`. */
 export const pluginWorkerHookDecisionSchema = lazyZodSchema(() =>

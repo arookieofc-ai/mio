@@ -1,5 +1,6 @@
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 
 // Hidden until the bot preamble teaches them; the owner's panel comes with it.
 const ITEM_NOTES = [
@@ -125,37 +126,23 @@ export const BOT_ITEM_COMMAND_SPECS: CommandSpec[] = [
       '<ref> is dispatch:<ctx_id>, automation:<id>, pr:<owner/repo#n> (or the PR URL), a URL or a file path. Workers started with `worker-start --item` link themselves. Items of other bots take your own workers, PRs, URLs and files too; their status stays with their bot.'
     ]
   },
-  {
-    path: ['bot', 'item', 'list'],
-    hidden: true,
-    summary: "List a bot's items, newest change first",
-    usage:
-      'mio bot item list [--bot <name>] [--status <s>[,<s>]] [--all] [--chat <id>|--here] [--link <ref>] [--limit <n>] [--cursor <c>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'bot',
-      'status',
-      'all',
-      'chat',
-      'here',
-      'link',
-      'limit',
-      'cursor'
-    ],
-    booleanFlags: ['here'],
-    notes: [
-      'Open items (Needs you, In progress, Waiting, Planned) by default; --all adds closed ones; --status picks exact statuses and wins over --all.',
-      '--link <ref> lists only items linking that PR, URL or file; a PR URL and pr:<owner/repo#n> match.',
-      '50 a page (at most 100 with --limit); pass the printed --cursor for the next page.'
-    ]
-  },
-  {
-    path: ['bot', 'item', 'show'],
+  commandSpec(
+    'bot item list [--bot <name>] [--status <s>[,<s>]] [--all] [--chat <id>|--here] [--link <ref>] [--limit <n>] [--cursor <c>]',
+    {
+      hidden: true,
+      summary: "List a bot's items, newest change first",
+      booleanFlags: ['here'],
+      notes: [
+        'Open items (Needs you, In progress, Waiting, Planned) by default; --all adds closed ones; --status picks exact statuses and wins over --all.',
+        '--link <ref> lists only items linking that PR, URL or file; a PR URL and pr:<owner/repo#n> match.',
+        '50 a page (at most 100 with --limit); pass the printed --cursor for the next page.'
+      ]
+    }
+  ),
+  commandSpec('bot item show <id> [--after <eventId>]', {
     hidden: true,
     summary: 'Show one item and its activity',
-    usage: 'mio bot item show <id> [--after <eventId>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id', 'after'],
     positionalArgs: ['id'],
     notes: ['--after e41 prints only the events after e41; each update you get names its event.']
-  }
+  })
 ]

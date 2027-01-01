@@ -191,7 +191,7 @@ export function updateRemoteAttachmentSetupEvidence(
   }
 }
 
-const remoteDispatchAttachmentCreateMethods = {
+export const remoteDispatchAttachmentCreateMethods = {
   createRemoteDispatchAttachment,
   getRemoteDispatchAttachment,
   findRemoteAttachmentForHomeRun,
@@ -200,7 +200,3 @@ const remoteDispatchAttachmentCreateMethods = {
 }
 
 export type RemoteDispatchAttachmentCreateMethods = typeof remoteDispatchAttachmentCreateMethods
-
-export function attachRemoteDispatchAttachmentCreate(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, remoteDispatchAttachmentCreateMethods)
-}

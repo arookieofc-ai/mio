@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../../../src/shared/events/void-listeners'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useEffect, useSyncExternalStore } from 'react'
 import { Dimensions } from 'react-native'
@@ -7,7 +8,6 @@ import { persistMirrored, subscribeMirroredKey } from '../../../storage/mirrored
 import { typography } from '../../../theme/mobile-theme'
 import { serifFontFamily } from '../../../theme/mobile-serif-font'
 import { CHAT_PROSE_SCALE } from '../transcript/messages/mobile-native-chat-message-styles'
-import { createVoidListenerSubscription } from '../../../../../src/shared/events/listener-set'
 
 export const NATIVE_CHAT_TEXT_KEY = 'mio:nativeChatText'
 // Builds from the serif-default change honor a saved `font: 'system'` only with this mark, so saves keep it.
@@ -103,7 +103,7 @@ let snapshot: Snapshot = {
 let changeCount = 0
 let writes: Promise<void> = Promise.resolve()
 let watchingScreen = false
-const listeners = new Set<() => void>()
+const { notify, subscribe } = createVoidListeners()
 
 function adopt(settings: NativeChatTextSettings | null): void {
   const next = settings ?? defaultNativeChatTextSettings()
@@ -118,9 +118,7 @@ function adopt(settings: NativeChatTextSettings | null): void {
     return
   }
   snapshot = { settings: next, stored }
-  for (const listener of listeners) {
-    listener()
-  }
+  notify()
 }
 
 // A foldable's default follows the screen it is on, until a size is saved.
@@ -211,8 +209,6 @@ export function updateNativeChatTextSettings(
 export function resetNativeChatTextSettings(): Promise<void> {
   return persist(null, null)
 }
-
-const subscribe = createVoidListenerSubscription(listeners)
 
 /** The settings, and whether any are saved (Reset has nothing to do otherwise). */
 export function useNativeChatTextSettingsSnapshot(): Snapshot {

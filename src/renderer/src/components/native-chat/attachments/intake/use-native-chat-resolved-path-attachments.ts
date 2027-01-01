@@ -6,7 +6,7 @@ import {
   formatNativeChatFileReference,
   quoteNativeChatFileReference
 } from '../../../../../../shared/native-chat/input/composer/agent-image-paste'
-import type { NativeChatComposerInput } from '../../composer/editor/native-chat-composer-input'
+import type { NativeChatAttachmentEditor } from '../chips/native-chat-composer-attachment-contract'
 import { isAgentInlineImagePath } from '../../../../../../shared/native-chat/input/composer/agent-inline-image-types'
 import { nativeChatAttachmentOwnerChangedNotice } from './native-chat-attachment-notices'
 import {
@@ -25,20 +25,11 @@ type ResolvedAttachmentBatch = {
   operation?: NativeChatResolvedPathOperation
 }
 
-type Args = {
-  /** False when the agent takes no image input: an image is then referenced by path like any file. */
-  acceptsImages?: boolean
+type Args = NativeChatAttachmentEditor & {
   appendImageAttachments: (paths: { path: string; connectionId?: string | null }[]) => void
   attachmentTargetBlocked: (targetOwned?: boolean) => boolean
-  caret: number
-  disabled: boolean
-  isComposing: () => boolean
   mountedRef: RefObject<boolean>
   noteAttachmentTargetBlocked: () => void
-  setCaret: (caret: number) => void
-  setDraft: (updater: (previous: string) => string) => void
-  setNotice: (notice: string | null) => void
-  textareaRef: RefObject<NativeChatComposerInput | null>
 }
 
 export function useNativeChatResolvedPathAttachments({

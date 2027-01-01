@@ -1,6 +1,5 @@
+import { NativeChatIconAction } from '@/components/native-chat/NativeChatIconAction'
 import { ChevronDown, ChevronUp, Pause, Play, Repeat, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { useNow } from '@/lib/window-activity/use-now'
 import { cn } from '@/lib/class-names'
@@ -12,33 +11,6 @@ import {
   formatAgentSessionLoopCountdown,
   formatAgentSessionLoopInterval
 } from '../../../../../../shared/agent-session/session-loops/agent-session-loop-parser'
-
-function LoopAction(props: {
-  label: string
-  onClick: () => void
-  children: React.ReactNode
-  expanded?: boolean
-}): React.JSX.Element {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={props.label}
-          aria-expanded={props.expanded}
-          onClick={props.onClick}
-        >
-          {props.children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4}>
-        {props.label}
-      </TooltipContent>
-    </Tooltip>
-  )
-}
 
 function LoopRow(props: {
   loop: AgentSessionLoopDescriptor
@@ -90,26 +62,26 @@ function LoopRow(props: {
       <div className="flex shrink-0 items-center">
         {props.canEdit ? <NativeChatSessionLoopEditor loop={loop} onAction={onAction} /> : null}
         {loop.status === 'active' ? (
-          <LoopAction
+          <NativeChatIconAction
             label={t('components.native-chat.loop.pause', 'Pause loop')}
             onClick={() => onAction({ action: 'pause', loopId: loop.id })}
           >
             <Pause className="size-3.5" />
-          </LoopAction>
+          </NativeChatIconAction>
         ) : (
-          <LoopAction
+          <NativeChatIconAction
             label={t('components.native-chat.loop.resume', 'Resume loop')}
             onClick={() => onAction({ action: 'resume', loopId: loop.id })}
           >
             <Play className="size-3.5" />
-          </LoopAction>
+          </NativeChatIconAction>
         )}
-        <LoopAction
+        <NativeChatIconAction
           label={t('components.native-chat.loop.stop', 'Stop loop')}
           onClick={() => onAction({ action: 'stop', loopId: loop.id })}
         >
           <Trash2 className="size-3.5" />
-        </LoopAction>
+        </NativeChatIconAction>
       </div>
     </div>
   )
@@ -149,17 +121,17 @@ export function NativeChatSessionLoopsBanner(props: {
             />
           </div>
           <div className="flex shrink-0 items-center py-1 pr-1">
-            <LoopAction
+            <NativeChatIconAction
               label={
                 expanded
                   ? t('components.native-chat.loop.collapse', 'Collapse loop details')
                   : t('components.native-chat.loop.expand', 'Show loop details')
               }
-              expanded={expanded}
+              aria-expanded={expanded}
               onClick={() => onExpandedChange(!expanded)}
             >
               {expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-            </LoopAction>
+            </NativeChatIconAction>
           </div>
         </div>
       </NativeChatComposerTabStrip>
@@ -203,37 +175,37 @@ export function NativeChatSessionLoopsBanner(props: {
         </p>
         <div className="flex shrink-0 items-center">
           {activeLoops.length > 0 ? (
-            <LoopAction
+            <NativeChatIconAction
               label={t('components.native-chat.loop.pauseAll', 'Pause all loops')}
               onClick={() => onAction({ action: 'pause' })}
             >
               <Pause className="size-3.5" />
-            </LoopAction>
+            </NativeChatIconAction>
           ) : (
-            <LoopAction
+            <NativeChatIconAction
               label={t('components.native-chat.loop.resumeAll', 'Resume all loops')}
               onClick={() => onAction({ action: 'resume' })}
             >
               <Play className="size-3.5" />
-            </LoopAction>
+            </NativeChatIconAction>
           )}
-          <LoopAction
+          <NativeChatIconAction
             label={t('components.native-chat.loop.stopAll', 'Stop all loops')}
             onClick={() => onAction({ action: 'stop' })}
           >
             <Trash2 className="size-3.5" />
-          </LoopAction>
-          <LoopAction
+          </NativeChatIconAction>
+          <NativeChatIconAction
             label={
               expanded
                 ? t('components.native-chat.loop.collapse', 'Collapse loop details')
                 : t('components.native-chat.loop.expand', 'Show loop details')
             }
-            expanded={expanded}
+            aria-expanded={expanded}
             onClick={() => onExpandedChange(!expanded)}
           >
             {expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-          </LoopAction>
+          </NativeChatIconAction>
         </div>
       </div>
       {expanded ? (

@@ -139,14 +139,13 @@ export function getUniqueLegacyCoordinatorHandle(
   return candidates.size === 1 ? ([...candidates][0] ?? null) : null
 }
 
-export type LegacyCoordinatorMailTakeoverMethods = {
-  promoteLegacyCoordinatorMailForTakeover: typeof promoteLegacyCoordinatorMailForTakeover
-  getUniqueLegacyCoordinatorHandle: typeof getUniqueLegacyCoordinatorHandle
-}
-
-export function attachLegacyCoordinatorMailTakeover(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
+export function legacyCoordinatorMailTakeoverMethods() {
+  return {
     promoteLegacyCoordinatorMailForTakeover,
     getUniqueLegacyCoordinatorHandle
-  })
+  }
 }
+
+export type LegacyCoordinatorMailTakeoverMethods = ReturnType<
+  typeof legacyCoordinatorMailTakeoverMethods
+>

@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { useTranslate } from '@/i18n/use-translate'
 import { Label } from '../../../ui/label'
 import { EphemeralVmsPane } from './EphemeralVmsPane'
@@ -6,15 +6,10 @@ import { getExperimentalSearchEntry } from '../../advanced/experimental-search'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { Switch } from '@/components/ui/switch'
 
-type EphemeralVmsExperimentalSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
-
 export function EphemeralVmsExperimentalSetting({
   settings,
   updateSettings
-}: EphemeralVmsExperimentalSettingProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const entry = getExperimentalSearchEntry().ephemeralVms
   const enabled = settings.experimentalEphemeralVms === true

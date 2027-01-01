@@ -23,7 +23,7 @@ import {
 import {
   closeTranscriptHandle,
   openTranscriptFile,
-  readTranscriptFile,
+  readTranscriptChunk,
   transcriptFileStat
 } from './transcript-filesystem/wsl-transcript-fs-access'
 import { wslTranscriptFsRefusal } from './transcript-filesystem/wsl-transcript-fs-error'
@@ -116,15 +116,11 @@ export async function readNativeChatTranscriptTailFile<L = NativeChatTurnLifecyc
     while (cursor > 0 && newestFirst.length <= limit) {
       signal?.throwIfAborted()
       const start = Math.max(0, cursor - TAIL_CHUNK_BYTES)
-      const buffer = Buffer.allocUnsafe(cursor - start)
-      const { bytesRead } = await readTranscriptFile(
+      const { bytesRead, buffer } = await readTranscriptChunk(
         handle,
         filePath,
-        buffer,
-        0,
-        buffer.length,
         start,
-        'exact',
+        cursor - start,
         signal
       )
       signal?.throwIfAborted()

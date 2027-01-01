@@ -124,20 +124,10 @@ function savedRecipeMessage(
   }
 }
 
-export function SourceControlTextGenerationDialog({
-  actionId,
-  title,
-  description,
-  generateLabel,
-  open,
-  onOpenChange,
-  settings,
-  repo,
-  discoveryHostKey,
-  linkedIssue,
-  onGenerate,
-  onSaveDefaults
-}: SourceControlTextGenerationDialogProps): React.JSX.Element {
+export function SourceControlTextGenerationDialog(
+  props: SourceControlTextGenerationDialogProps
+): React.JSX.Element {
+  const { actionId, title, description, settings, repo, discoveryHostKey } = props
   const t = useTranslate()
   const languageRevision = useUiLanguageRevision()
   const resolved = useMemo(
@@ -189,7 +179,7 @@ export function SourceControlTextGenerationDialog({
           successMessage: savedRecipeMessage(actionId, 'global', t)
         }
       ]
-  const formKey = open
+  const formKey = props.open
     ? JSON.stringify([
         actionId,
         baseParams?.agentId ?? '',
@@ -200,7 +190,7 @@ export function SourceControlTextGenerationDialog({
     : 'closed'
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="min-w-0 overflow-x-hidden sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="text-sm">{title}</DialogTitle>
@@ -217,16 +207,16 @@ export function SourceControlTextGenerationDialog({
         <SourceControlTextGenerationDialogForm
           key={formKey}
           actionId={actionId}
-          generateLabel={generateLabel}
+          generateLabel={props.generateLabel}
           settings={settings}
           repo={repo ?? null}
           baseParams={baseParams}
           basePromptPreview={buildBasePromptPreview(actionId)}
-          linkedIssue={linkedIssue}
+          linkedIssue={props.linkedIssue}
           saveTargets={saveTargets}
-          onGenerate={onGenerate}
-          onOpenChange={onOpenChange}
-          onSaveDefaults={onSaveDefaults}
+          onGenerate={props.onGenerate}
+          onOpenChange={props.onOpenChange}
+          onSaveDefaults={props.onSaveDefaults}
         />
       </DialogContent>
     </Dialog>

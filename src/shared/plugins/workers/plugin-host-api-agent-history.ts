@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { pluginAgentSessionIdSchema } from './plugin-host-api-panel-methods'
 import {
   PLUGIN_HOST_ID_MAX_LENGTH,
@@ -23,41 +23,39 @@ const agentListSessionsParams = lazyZodSchema(() =>
     })
     .optional()
 )
-const agentListSessionsResult = lazyZodSchema(() =>
-  z.object({
-    sessions: z
-      .array(
-        z.object({
-          /** What `agent.resume` takes. */
-          sessionId: pluginAgentSessionIdSchema,
-          /** Which agent ran it (`claude`, `codex`, ...). */
-          agent: z.string().max(128),
-          /** The session's name, or a stand-in such as the start of its first message. */
-          title: z.string().max(PLUGIN_AGENT_SESSION_TITLE_MAX),
-          /** The workspace it ran in, as `workspace.list` gives its id; null when none of this
-           *  computer's workspaces holds the folder it ran in. Workspaces on SSH hosts, and on WSL
-           *  or paired hosts Mio reaches through its runtime (`runtime:` hosts), never match. */
-          workspaceId: pluginWorkspaceIdSchema.nullable(),
-          /** The host whose history lists it; always `local` (this computer) for now: paired
-           *  runtime hosts' history is not listed. */
-          hostId: z.string().max(PLUGIN_HOST_ID_MAX_LENGTH),
-          branch: z.string().max(512).nullable(),
-          /** Milliseconds since the epoch; null when the session does not record it. */
-          createdAt: z.number().finite().nullable(),
-          /** Milliseconds since the epoch: its last activity. */
-          updatedAt: z.number().finite(),
-          messageCount: z.number().int().nonnegative(),
-          totalTokens: z.number().int().nonnegative(),
-          /** An Mio terminal runs it now. */
-          running: z.boolean()
-        })
-      )
-      .max(PLUGIN_AGENT_SESSION_LIST_LIMIT),
-    /** More sessions may match than were returned: past `limit`, or the history read stopped at
-     *  its budget (the newest 200 overall, or about 200 per agent for one workspace). */
-    truncated: z.boolean()
-  })
-)
+const agentListSessionsResult = lazyZodObject(() => ({
+  sessions: z
+    .array(
+      z.object({
+        /** What `agent.resume` takes. */
+        sessionId: pluginAgentSessionIdSchema,
+        /** Which agent ran it (`claude`, `codex`, ...). */
+        agent: z.string().max(128),
+        /** The session's name, or a stand-in such as the start of its first message. */
+        title: z.string().max(PLUGIN_AGENT_SESSION_TITLE_MAX),
+        /** The workspace it ran in, as `workspace.list` gives its id; null when none of this
+         *  computer's workspaces holds the folder it ran in. Workspaces on SSH hosts, and on WSL
+         *  or paired hosts Mio reaches through its runtime (`runtime:` hosts), never match. */
+        workspaceId: pluginWorkspaceIdSchema.nullable(),
+        /** The host whose history lists it; always `local` (this computer) for now: paired
+         *  runtime hosts' history is not listed. */
+        hostId: z.string().max(PLUGIN_HOST_ID_MAX_LENGTH),
+        branch: z.string().max(512).nullable(),
+        /** Milliseconds since the epoch; null when the session does not record it. */
+        createdAt: z.number().finite().nullable(),
+        /** Milliseconds since the epoch: its last activity. */
+        updatedAt: z.number().finite(),
+        messageCount: z.number().int().nonnegative(),
+        totalTokens: z.number().int().nonnegative(),
+        /** An Mio terminal runs it now. */
+        running: z.boolean()
+      })
+    )
+    .max(PLUGIN_AGENT_SESSION_LIST_LIMIT),
+  /** More sessions may match than were returned: past `limit`, or the history read stopped at
+   *  its budget (the newest 200 overall, or about 200 per agent for one workspace). */
+  truncated: z.boolean()
+}))
 
 export const PLUGIN_AGENT_HISTORY_API = {
   'agent.listSessions': spec({

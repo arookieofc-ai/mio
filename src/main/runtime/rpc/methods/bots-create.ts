@@ -8,16 +8,13 @@ import { ownerOnly } from './bots-caller-gates'
 import { createBotFromShare } from '../../../bots/sharing/bot-share-create'
 import { botTemplateCreation, createBotFromTemplate } from '../../../bots/bot-template-create'
 import { botShareCreateDeps } from './bots-share-create-deps'
-import { defineMethod, InvalidArgumentError } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import { InvalidArgumentError } from '../core'
 
-export const BOT_CREATE_METHOD = defineMethod({
-  name: 'bots.create',
-  permission: 'workspace',
-  params: BotCreate,
-  handler: async (
-    { handOff, takingOver, fromOffer, fromShare, fromTemplate, ...params },
-    context
-  ) => {
+export const BOT_CREATE_METHOD = workspaceMethod(
+  'bots.create',
+  BotCreate,
+  async ({ handOff, takingOver, fromOffer, fromShare, fromTemplate, ...params }, context) => {
     const { runtime } = context
     runtime.bots.assertEnabled()
     // A bot proposes new bots (`bot create --offer`); only its owner creates one, in Mio.
@@ -70,4 +67,4 @@ export const BOT_CREATE_METHOD = defineMethod({
     first.catch((error: unknown) => console.warn('[bots] first-run kickoff failed:', error))
     return { bot }
   }
-})
+)

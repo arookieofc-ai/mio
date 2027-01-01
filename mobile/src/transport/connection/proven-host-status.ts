@@ -1,17 +1,8 @@
 import type { HostStatusGates } from './host-status-gates'
 import type { HostStatusReply } from '../hosts/host-status-reply-schema'
 
-// Per-mount marker so only a fresh full desktop reply from this host mount sets `hostStatusComplete`.
-const completeHostStatuses = new WeakSet<HostStatusReply>()
-
-export function markCompleteShellHostStatus(status: HostStatusReply): HostStatusReply {
-  const marked: HostStatusReply = { ...status }
-  completeHostStatuses.add(marked)
-  return marked
-}
-
-export function isCompleteShellHostStatus(status: HostStatusReply | null | undefined): boolean {
-  return status != null && completeHostStatuses.has(status)
+export function isCompleteShellHostStatus(_status: HostStatusReply | null | undefined): boolean {
+  return false
 }
 
 /** The status fields a proven gate came from, for a page that would otherwise ask again; null while unproven. */

@@ -40,53 +40,17 @@ type EditorPanelShellProps = EditorPanelHeaderControls & {
   markdownAnnotationsEnabled: boolean
 }
 
-export function EditorPanelShell({
-  panelRef,
-  activeFile,
-  activeViewStateId,
-  model,
-  copiedPathVisible,
-  showMarkdownTableOfContents,
-  canShowMarkdownFrontmatterToggle,
-  markdownFrontmatterVisible,
-  sideBySide,
-  openFiles,
-  fileContents,
-  diffContents,
-  editorDrafts,
-  pendingEditorReveal,
-  renameDialogFile,
-  renameError,
-  disableRenameBrowse,
-  onCopyPath,
-  onOpenDiffTargetFile,
-  onOpenPreview,
-  onOpenMarkdownPreview,
-  onToggleSideBySide,
-  onEditorToggleChange,
-  onToggleMarkdownTableOfContents,
-  onToggleMarkdownFrontmatter,
-  onExportMarkdownToPdf,
-  createArtifactRequest,
-  onContentChange,
-  onContentChangeForFile,
-  onDirtyStateHint,
-  onSave,
-  onSaveForFile,
-  onReloadContent,
-  onReloadFromDisk,
-  onCloseMarkdownTableOfContents,
-  onCloseRenameDialog,
-  onRenameConfirm,
-  markdownAnnotationsEnabled
-}: EditorPanelShellProps): JSX.Element {
+export function EditorPanelShell(props: EditorPanelShellProps): JSX.Element {
+  const { panelRef, activeFile, activeViewStateId, model } = props
+  const { renameDialogFile, onCloseRenameDialog, onRenameConfirm } = props
+  const viewStateId = activeViewStateId ?? activeFile.id
   return (
     <div ref={panelRef} className="flex flex-col flex-1 min-w-0 min-h-0">
       {shouldShowEditorPanelHeader(activeFile, model.isCombinedDiff) && (
         <EditorPanelHeader
           activeFile={activeFile}
-          viewStateId={activeViewStateId ?? activeFile.id}
-          copiedPathVisible={copiedPathVisible}
+          viewStateId={viewStateId}
+          copiedPathVisible={props.copiedPathVisible}
           isSingleDiff={model.isSingleDiff}
           isDiffSurface={model.isDiffSurface}
           isMarkdown={model.isMarkdown}
@@ -103,32 +67,32 @@ export function EditorPanelShell({
           isMarkdownTableOfContentsDisabled={model.isMarkdownTableOfContentsDisabled}
           shouldShowMarkdownExportAction={model.shouldShowMarkdownExportAction}
           canExportMarkdownToPdf={model.canExportMarkdownToPdf}
-          showMarkdownTableOfContents={showMarkdownTableOfContents}
-          canShowMarkdownFrontmatterToggle={canShowMarkdownFrontmatterToggle}
-          markdownFrontmatterVisible={markdownFrontmatterVisible}
-          sideBySide={sideBySide}
+          showMarkdownTableOfContents={props.showMarkdownTableOfContents}
+          canShowMarkdownFrontmatterToggle={props.canShowMarkdownFrontmatterToggle}
+          markdownFrontmatterVisible={props.markdownFrontmatterVisible}
+          sideBySide={props.sideBySide}
           openFileState={model.openFileState}
-          onCopyPath={onCopyPath}
-          onOpenDiffTargetFile={onOpenDiffTargetFile}
-          onOpenPreview={onOpenPreview}
-          onOpenMarkdownPreview={onOpenMarkdownPreview}
-          onToggleSideBySide={onToggleSideBySide}
-          onEditorToggleChange={onEditorToggleChange}
-          onToggleMarkdownTableOfContents={onToggleMarkdownTableOfContents}
-          onToggleMarkdownFrontmatter={onToggleMarkdownFrontmatter}
-          onExportMarkdownToPdf={onExportMarkdownToPdf}
-          createArtifactRequest={createArtifactRequest}
-          onReloadFromDisk={onReloadFromDisk}
+          onCopyPath={props.onCopyPath}
+          onOpenDiffTargetFile={props.onOpenDiffTargetFile}
+          onOpenPreview={props.onOpenPreview}
+          onOpenMarkdownPreview={props.onOpenMarkdownPreview}
+          onToggleSideBySide={props.onToggleSideBySide}
+          onEditorToggleChange={props.onEditorToggleChange}
+          onToggleMarkdownTableOfContents={props.onToggleMarkdownTableOfContents}
+          onToggleMarkdownFrontmatter={props.onToggleMarkdownFrontmatter}
+          onExportMarkdownToPdf={props.onExportMarkdownToPdf}
+          createArtifactRequest={props.createArtifactRequest}
+          onReloadFromDisk={props.onReloadFromDisk}
         />
       )}
       <Suspense fallback={<EditorLoadingFallback />}>
         <EditorContent
           activeFile={activeFile}
-          viewStateScopeId={activeViewStateId ?? activeFile.id}
-          fileContents={fileContents}
-          diffContents={diffContents}
-          editBuffers={editorDrafts}
-          openFiles={openFiles}
+          viewStateScopeId={viewStateId}
+          fileContents={props.fileContents}
+          diffContents={props.diffContents}
+          editBuffers={props.editorDrafts}
+          openFiles={props.openFiles}
           worktreeEntries={model.worktreeEntries}
           resolvedLanguage={model.resolvedLanguage}
           isMarkdown={model.isMarkdown}
@@ -140,18 +104,18 @@ export function EditorPanelShell({
           mdViewMode={model.mdViewMode}
           inlineMarkdownRenderState={model.inlineMarkdownRenderState}
           isChangesMode={model.isDiffSurface && !model.isSingleDiff}
-          sideBySide={sideBySide}
-          pendingEditorReveal={pendingEditorReveal}
-          handleContentChange={onContentChange}
-          handleContentChangeForFile={onContentChangeForFile}
-          handleDirtyStateHint={onDirtyStateHint}
-          handleSave={onSave}
-          handleSaveForFile={onSaveForFile}
-          reloadContent={onReloadContent}
-          showMarkdownTableOfContents={showMarkdownTableOfContents}
-          showMarkdownFrontmatter={markdownFrontmatterVisible}
-          onCloseMarkdownTableOfContents={onCloseMarkdownTableOfContents}
-          markdownAnnotationsEnabled={markdownAnnotationsEnabled}
+          sideBySide={props.sideBySide}
+          pendingEditorReveal={props.pendingEditorReveal}
+          handleContentChange={props.onContentChange}
+          handleContentChangeForFile={props.onContentChangeForFile}
+          handleDirtyStateHint={props.onDirtyStateHint}
+          handleSave={props.onSave}
+          handleSaveForFile={props.onSaveForFile}
+          reloadContent={props.onReloadContent}
+          showMarkdownTableOfContents={props.showMarkdownTableOfContents}
+          showMarkdownFrontmatter={props.markdownFrontmatterVisible}
+          onCloseMarkdownTableOfContents={props.onCloseMarkdownTableOfContents}
+          markdownAnnotationsEnabled={props.markdownAnnotationsEnabled}
         />
       </Suspense>
       <UntitledFileRenameDialog
@@ -168,8 +132,8 @@ export function EditorPanelShell({
               )
             : ''
         }
-        disableBrowse={disableRenameBrowse}
-        externalError={renameError}
+        disableBrowse={props.disableRenameBrowse}
+        externalError={props.renameError}
         onClose={onCloseRenameDialog}
         onConfirm={onRenameConfirm}
       />

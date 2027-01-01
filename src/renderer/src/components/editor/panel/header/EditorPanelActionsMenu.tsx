@@ -33,26 +33,11 @@ type EditorPanelActionsMenuProps = {
   onExportMarkdownToPdf: () => void
 }
 
-export function EditorPanelActionsMenu({
-  fileLocationActions,
-  reloadAction,
-  isDiffSurface,
-  diffWordWrap,
-  diffShowWhitespace,
-  editorWordWrap,
-  shouldShowMarkdownExportAction,
-  canExportMarkdownToPdf,
-  canShowMarkdownFrontmatterToggle,
-  markdownFrontmatterVisible,
-  onToggleDiffWordWrap,
-  onToggleDiffWhitespace,
-  onToggleEditorWordWrap,
-  onToggleMarkdownFrontmatter,
-  onExportMarkdownToPdf
-}: EditorPanelActionsMenuProps): React.JSX.Element {
+export function EditorPanelActionsMenu(props: EditorPanelActionsMenuProps): React.JSX.Element {
+  const { fileLocationActions, isDiffSurface } = props
   const t = useTranslate()
-  const wordWrapChecked = isDiffSurface ? diffWordWrap : editorWordWrap
-  const onToggleWordWrap = isDiffSurface ? onToggleDiffWordWrap : onToggleEditorWordWrap
+  const wordWrapChecked = isDiffSurface ? props.diffWordWrap : props.editorWordWrap
+  const onToggleWordWrap = isDiffSurface ? props.onToggleDiffWordWrap : props.onToggleEditorWordWrap
   const menuLabel = fileLocationActions
     ? t('auto.components.editor.EditorPanelActionsMenu.fileActions', 'File actions')
     : t('auto.components.editor.EditorPanelMarkdownActionsMenu.561251019a', 'More actions')
@@ -83,9 +68,9 @@ export function EditorPanelActionsMenu({
             <DropdownMenuSeparator />
           </>
         ) : null}
-        {reloadAction ? (
+        {props.reloadAction ? (
           <>
-            {reloadAction}
+            {props.reloadAction}
             <DropdownMenuSeparator />
           </>
         ) : null}
@@ -94,8 +79,8 @@ export function EditorPanelActionsMenu({
         </DropdownMenuCheckboxItem>
         {isDiffSurface ? (
           <DropdownMenuCheckboxItem
-            checked={diffShowWhitespace}
-            onCheckedChange={onToggleDiffWhitespace}
+            checked={props.diffShowWhitespace}
+            onCheckedChange={props.onToggleDiffWhitespace}
           >
             {t(
               'auto.components.editor.EditorPanelMarkdownActionsMenu.4dedd55efa',
@@ -103,20 +88,20 @@ export function EditorPanelActionsMenu({
             )}
           </DropdownMenuCheckboxItem>
         ) : null}
-        {canShowMarkdownFrontmatterToggle ? (
+        {props.canShowMarkdownFrontmatterToggle ? (
           <DropdownMenuCheckboxItem
-            checked={markdownFrontmatterVisible}
-            onCheckedChange={onToggleMarkdownFrontmatter}
+            checked={props.markdownFrontmatterVisible}
+            onCheckedChange={props.onToggleMarkdownFrontmatter}
           >
             {t('auto.components.editor.EditorContent.e4b074749d', 'Front Matter')}
           </DropdownMenuCheckboxItem>
         ) : null}
-        {shouldShowMarkdownExportAction ? <DropdownMenuSeparator /> : null}
-        {shouldShowMarkdownExportAction ? (
+        {props.shouldShowMarkdownExportAction ? <DropdownMenuSeparator /> : null}
+        {props.shouldShowMarkdownExportAction ? (
           <DropdownMenuItem
             // Source/Monaco fallbacks have no rendered document DOM to export.
-            disabled={!canExportMarkdownToPdf}
-            onSelect={onExportMarkdownToPdf}
+            disabled={!props.canExportMarkdownToPdf}
+            onSelect={props.onExportMarkdownToPdf}
           >
             <FileDown />
             {t('auto.components.editor.EditorPanelMarkdownActionsMenu.3e0ce48c24', 'Export as PDF')}

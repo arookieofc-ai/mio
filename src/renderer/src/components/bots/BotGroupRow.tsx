@@ -31,19 +31,7 @@ const createBotGroupStatusSelector = () =>
   )
 
 /** A group in the Bots section: its members' faces, then the room's newest post. */
-export function BotGroupRow({
-  group,
-  home,
-  members,
-  isActive,
-  onOpen,
-  onManageMembers,
-  onDelete,
-  dragHandle = false,
-  beginRename = false,
-  onBeginRenameConsumed,
-  selection
-}: {
+export function BotGroupRow(props: {
   group: BotGroup
   home: FolderWorkspace
   /** Its members' bots, as loaded. */
@@ -57,6 +45,7 @@ export function BotGroupRow({
   onBeginRenameConsumed?: () => void
   selection?: BotSidebarRowSelection
 }): React.JSX.Element {
+  const { group, home, members, onOpen, dragHandle = false, beginRename = false } = props
   const t = useTranslate()
   const workspaceId = folderWorkspaceKey(home.id)
   const now = useNow(60_000)
@@ -83,10 +72,10 @@ export function BotGroupRow({
       hostId={LOCAL_EXECUTION_HOST_ID}
       status={status}
       isUnread={home.isUnread}
-      isActive={isActive}
+      isActive={props.isActive}
       dragHandle={dragHandle}
       beginRename={beginRename}
-      onBeginRenameConsumed={onBeginRenameConsumed}
+      onBeginRenameConsumed={props.onBeginRenameConsumed}
       onOpen={() => {
         void openBotGroup(group)
           .then(onOpen)
@@ -113,7 +102,7 @@ export function BotGroupRow({
         />
       )}
       menuItems={
-        <ContextMenuItem onSelect={onManageMembers}>
+        <ContextMenuItem onSelect={props.onManageMembers}>
           <Users className="size-3.5" />
           {t('bots.groups.manageMembersMenu', 'Manage members…')}
         </ContextMenuItem>
@@ -121,13 +110,13 @@ export function BotGroupRow({
       menuFooter={
         <>
           <ContextMenuSeparator />
-          <ContextMenuItem variant="destructive" onSelect={onDelete}>
+          <ContextMenuItem variant="destructive" onSelect={props.onDelete}>
             <Trash2 className="size-3.5" />
             {t('bots.groups.deleteGroupMenu', 'Delete group…')}
           </ContextMenuItem>
         </>
       }
-      selection={selection}
+      selection={props.selection}
     />
   )
 }

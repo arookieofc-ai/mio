@@ -43,14 +43,7 @@ export function StepIcon({ state }: { state: WorktreeSetupStep['state'] }): Reac
 }
 
 /** The worktree's setup checklist under a pending chat's first message, with Retry/Dismiss once it fails. */
-export function WorktreeSetupSteps({
-  steps,
-  agentLabel,
-  error,
-  onRetry,
-  onRepair,
-  onDismiss
-}: {
+export function WorktreeSetupSteps(props: {
   steps: readonly WorktreeSetupStep[]
   agentLabel: string
   /** Set once creation failed; the card then says why and offers Retry. */
@@ -60,12 +53,13 @@ export function WorktreeSetupSteps({
   onRepair?: () => void
   onDismiss: () => void
 }): React.JSX.Element {
+  const { agentLabel, error } = props
   const t = useTranslate()
   const progressId = React.useId()
   return (
     <div className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground">
       <ol className="flex flex-col">
-        {steps.map((step) => (
+        {props.steps.map((step) => (
           <li key={step.id} className="flex flex-col gap-1 py-1">
             <div className="flex items-center gap-2">
               <StepIcon state={step.state} />
@@ -104,18 +98,18 @@ export function WorktreeSetupSteps({
             {error}
           </p>
           <div className="flex items-center gap-1.5">
-            {onRepair ? (
-              <Button type="button" variant="outline" size="xs" onClick={onRepair}>
+            {props.onRepair ? (
+              <Button type="button" variant="outline" size="xs" onClick={props.onRepair}>
                 <Link2 />
                 {t('auto.components.sidebar.HostSectionHeaderMenu.repair', 'Re-pair…')}
               </Button>
             ) : (
-              <Button type="button" variant="outline" size="xs" onClick={onRetry}>
+              <Button type="button" variant="outline" size="xs" onClick={props.onRetry}>
                 <RotateCcw />
                 {t('auto.components.worktree.creation.WorktreeCreationPanel.34dd5ee38b', 'Retry')}
               </Button>
             )}
-            <Button type="button" variant="ghost" size="xs" onClick={onDismiss}>
+            <Button type="button" variant="ghost" size="xs" onClick={props.onDismiss}>
               {t('auto.components.worktree.creation.WorktreeCreationPanel.dabd226118', 'Dismiss')}
             </Button>
           </div>

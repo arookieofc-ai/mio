@@ -6,8 +6,7 @@ import type {
   GitHubPRReviewDraftComment,
   GitHubPRReviewEvent
 } from '../../../../shared/github/pull-requests/pull-request-types'
-import type { Repo } from '../../../../shared/repository/repo-types'
-import type { LocalProjectGhExecOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
+import type { RuntimeGitHubCommandDeps, LocalGitArgs } from './runtime-github-command-deps'
 import { mergePR } from '../../../github/client/merge/merge-pr'
 import { markPRDraft, markPRReadyForReview } from '../../../github/client/update/pr-ready'
 import { removePRReviewers, requestPRReviewers } from '../../../github/client/update/pr-reviewers'
@@ -21,15 +20,8 @@ import { updatePRDetails, updatePRTitle } from '../../../github/client/update/pr
 import { updatePRState } from '../../../github/client/update/pr-state'
 import { getRepoRoutingConnectionId } from '../../../../shared/execution-host/execution-host'
 
-type LocalGitArgs = [] | [LocalProjectGhExecOptions]
-
-type RuntimeGitHubReviewMutationCommandsDeps = {
-  resolveRepo: (selector: string) => Promise<Repo>
-  getLocalGitArgs: (repo: Repo) => LocalGitArgs
-}
-
 export class RuntimeGitHubReviewMutationCommands {
-  constructor(private readonly deps: RuntimeGitHubReviewMutationCommandsDeps) {}
+  constructor(private readonly deps: RuntimeGitHubCommandDeps) {}
 
   private async runForRepo<T>(
     repoSelector: string,
@@ -41,6 +33,21 @@ export class RuntimeGitHubReviewMutationCommands {
   ): Promise<T> {
     const repo = await this.deps.resolveRepo(repoSelector)
     return operation(repo.path, getRepoRoutingConnectionId(repo), this.deps.getLocalGitArgs(repo))
+  }
+
+  private runForPullRequest<T>(
+    repoSelector: string,
+    prRepo: GitHubOwnerRepo | null | undefined,
+    operation: (
+      repoPath: string,
+      connectionId: ReturnType<typeof getRepoRoutingConnectionId>,
+      prRepo: GitHubOwnerRepo | null,
+      localGitOptions?: LocalGitArgs[0]
+    ) => Promise<T>
+  ): Promise<T> {
+    return this.runForRepo(repoSelector, (repoPath, connectionId, localGitArgs) =>
+      operation(repoPath, connectionId, prRepo ?? null, ...localGitArgs)
+    )
   }
 
   async rerunRepoPRChecks(
@@ -60,16 +67,8 @@ export class RuntimeGitHubReviewMutationCommands {
     reacted: boolean,
     prRepo?: GitHubOwnerRepo | null
   ): Promise<Awaited<ReturnType<typeof setPRCommentReaction>>> {
-    return this.runForRepo(repoSelector, (repoPath, connectionId, localGitArgs) =>
-      setPRCommentReaction(
-        repoPath,
-        reactionSubjectId,
-        content,
-        reacted,
-        connectionId,
-        prRepo ?? null,
-        ...localGitArgs
-      )
+    return this.runForPullRequest(repoSelector, prRepo, (repoPath, ...target) =>
+      setPRCommentReaction(repoPath, reactionSubjectId, content, reacted, ...target)
     )
   }
 
@@ -79,15 +78,8 @@ export class RuntimeGitHubReviewMutationCommands {
     resolve: boolean,
     prRepo?: GitHubOwnerRepo | null
   ): Promise<Awaited<ReturnType<typeof resolveReviewThread>>> {
-    return this.runForRepo(repoSelector, (repoPath, connectionId, localGitArgs) =>
-      resolveReviewThread(
-        repoPath,
-        threadId,
-        resolve,
-        connectionId,
-        prRepo ?? null,
-        ...localGitArgs
-      )
+    return this.runForPullRequest(repoSelector, prRepo, (repoPath, ...target) =>
+      resolveReviewThread(repoPath, threadId, resolve, ...target)
     )
   }
 
@@ -112,8 +104,8 @@ export class RuntimeGitHubReviewMutationCommands {
     title: string,
     prRepo?: GitHubOwnerRepo | null
   ): Promise<Awaited<ReturnType<typeof updatePRTitle>>> {
-    return this.runForRepo(repoSelector, (repoPath, connectionId, localGitArgs) =>
-      updatePRTitle(repoPath, prNumber, title, connectionId, prRepo ?? null, ...localGitArgs)
+    return this.runForPullRequest(repoSelector, prRepo, (repoPath, ...target) =>
+      updatePRTitle(repoPath, prNumber, title, ...target)
     )
   }
 
@@ -123,8 +115,8 @@ export class RuntimeGitHubReviewMutationCommands {
     updates: { title?: string; body?: string },
     prRepo?: GitHubOwnerRepo | null
   ): Promise<Awaited<ReturnType<typeof updatePRDetails>>> {
-    return this.runForRepo(repoSelector, (repoPath, connectionId, localGitArgs) =>
-      updatePRDetails(repoPath, prNumber, updates, connectionId, prRepo ?? null, ...localGitArgs)
+    return this.runForPullRequest(repoSelector, prRepo, (repoPath, ...target) =>
+      updatePRDetails(repoPath, prNumber, updates, ...target)
     )
   }
 
@@ -155,16 +147,8 @@ export class RuntimeGitHubReviewMutationCommands {
     method?: 'merge' | 'squash' | 'rebase',
     prRepo?: GitHubOwnerRepo | null
   ): Promise<Awaited<ReturnType<typeof setPRAutoMerge>>> {
-    return this.runForRepo(repoSelector, (repoPath, connectionId, localGitArgs) =>
-      setPRAutoMerge(
-        repoPath,
-        prNumber,
-        enabled,
-        method,
-        connectionId,
-        prRepo ?? null,
-        ...localGitArgs
-      )
+    return this.runForPullRequest(repoSelector, prRepo, (repoPath, ...target) =>
+      setPRAutoMerge(repoPath, prNumber, enabled, method, ...target)
     )
   }
 
@@ -173,8 +157,8 @@ export class RuntimeGitHubReviewMutationCommands {
     prNumber: number,
     prRepo?: GitHubOwnerRepo | null
   ): Promise<Awaited<ReturnType<typeof markPRReadyForReview>>> {
-    return this.runForRepo(repoSelector, (repoPath, connectionId, localGitArgs) =>
-      markPRReadyForReview(repoPath, prNumber, connectionId, prRepo ?? null, ...localGitArgs)
+    return this.runForPullRequest(repoSelector, prRepo, (repoPath, ...target) =>
+      markPRReadyForReview(repoPath, prNumber, ...target)
     )
   }
 
@@ -183,8 +167,8 @@ export class RuntimeGitHubReviewMutationCommands {
     prNumber: number,
     prRepo?: GitHubOwnerRepo | null
   ): Promise<Awaited<ReturnType<typeof markPRDraft>>> {
-    return this.runForRepo(repoSelector, (repoPath, connectionId, localGitArgs) =>
-      markPRDraft(repoPath, prNumber, connectionId, prRepo ?? null, ...localGitArgs)
+    return this.runForPullRequest(repoSelector, prRepo, (repoPath, ...target) =>
+      markPRDraft(repoPath, prNumber, ...target)
     )
   }
 
@@ -216,8 +200,8 @@ export class RuntimeGitHubReviewMutationCommands {
     updates: GitHubPullRequestStateUpdate,
     prRepo?: GitHubOwnerRepo | null
   ): Promise<Awaited<ReturnType<typeof updatePRState>>> {
-    return this.runForRepo(repoSelector, (repoPath, connectionId, localGitArgs) =>
-      updatePRState(repoPath, prNumber, updates, connectionId, prRepo ?? null, ...localGitArgs)
+    return this.runForPullRequest(repoSelector, prRepo, (repoPath, ...target) =>
+      updatePRState(repoPath, prNumber, updates, ...target)
     )
   }
 
@@ -227,15 +211,8 @@ export class RuntimeGitHubReviewMutationCommands {
     reviewers: string[],
     prRepo?: GitHubOwnerRepo | null
   ): Promise<Awaited<ReturnType<typeof requestPRReviewers>>> {
-    return this.runForRepo(repoSelector, (repoPath, connectionId, localGitArgs) =>
-      requestPRReviewers(
-        repoPath,
-        prNumber,
-        reviewers,
-        connectionId,
-        prRepo ?? null,
-        ...localGitArgs
-      )
+    return this.runForPullRequest(repoSelector, prRepo, (repoPath, ...target) =>
+      requestPRReviewers(repoPath, prNumber, reviewers, ...target)
     )
   }
 
@@ -245,15 +222,8 @@ export class RuntimeGitHubReviewMutationCommands {
     reviewers: string[],
     prRepo?: GitHubOwnerRepo | null
   ): Promise<Awaited<ReturnType<typeof removePRReviewers>>> {
-    return this.runForRepo(repoSelector, (repoPath, connectionId, localGitArgs) =>
-      removePRReviewers(
-        repoPath,
-        prNumber,
-        reviewers,
-        connectionId,
-        prRepo ?? null,
-        ...localGitArgs
-      )
+    return this.runForPullRequest(repoSelector, prRepo, (repoPath, ...target) =>
+      removePRReviewers(repoPath, prNumber, reviewers, ...target)
     )
   }
 }

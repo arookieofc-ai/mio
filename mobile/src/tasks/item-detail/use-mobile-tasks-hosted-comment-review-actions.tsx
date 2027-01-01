@@ -6,9 +6,10 @@ import { useClipboardWriter } from '../../platform/clipboard/clipboard'
 import type { HostedMetadataActionsModel } from './use-mobile-tasks-hosted-metadata-actions'
 import { scheduleMobileTaskCopyFeedbackReset } from '../screen/mobile-task-copy-feedback-timer'
 import { useCallback } from 'react'
-import type { DetailComment, GitHubAssignableUser } from '../mobile-tasks-provider-detail-types'
+import type { DetailComment } from '../mobile-tasks-provider-detail-types'
 import type { TaskItem } from '../mobile-tasks-project-workspace-types'
 import { splitReviewerList } from './mobile-tasks-reviewer-linear'
+import { mergeGitHubReviewRequests, taskErrorMessage } from './mobile-task-github-actions'
 import {
   githubIssueCommentWrite,
   gitlabIssueCommentWrite,
@@ -177,40 +178,34 @@ export function useMobileTasksHostedCommentReviewActions<
     [claimPublication, client, itemCommentDraft, setItemCommentDraft, tryBeginMutation]
   )
 
-  const copyTaskLink = useCallback(
-    async (key: string, url: string): Promise<void> => {
-      try {
-        await clipboard.writeText(url)
-        setCopiedLinkKey(key)
-        scheduleMobileTaskCopyFeedbackReset(copiedLinkResetTimerRef, key, setCopiedLinkKey)
-      } catch (err) {
-        triggerError()
-        setError(
-          err instanceof Error
-            ? err.message
-            : translate('tasks.itemActions.copyLinkFailed', 'Failed to copy link')
-        )
-      }
-    },
-    [clipboard]
-  )
-
-  const copyTextToClipboard = useCallback(
-    async (key: string, value: string): Promise<void> => {
+  const copyToClipboard = useCallback(
+    async (key: string, value: string, fallbackError: () => string): Promise<void> => {
       try {
         await clipboard.writeText(value)
         setCopiedLinkKey(key)
         scheduleMobileTaskCopyFeedbackReset(copiedLinkResetTimerRef, key, setCopiedLinkKey)
       } catch (err) {
         triggerError()
-        setError(
-          err instanceof Error
-            ? err.message
-            : translate('tasks.itemActions.copyTextFailed', 'Failed to copy text')
-        )
+        setError(taskErrorMessage(err, fallbackError))
       }
     },
     [clipboard]
+  )
+
+  const copyTaskLink = useCallback(
+    (key: string, url: string): Promise<void> =>
+      copyToClipboard(key, url, () =>
+        translate('tasks.itemActions.copyLinkFailed', 'Failed to copy link')
+      ),
+    [copyToClipboard]
+  )
+
+  const copyTextToClipboard = useCallback(
+    (key: string, value: string): Promise<void> =>
+      copyToClipboard(key, value, () =>
+        translate('tasks.itemActions.copyTextFailed', 'Failed to copy text')
+      ),
+    [copyToClipboard]
   )
 
   const requestGitHubReviewers = useCallback(
@@ -249,28 +244,12 @@ export function useMobileTasksHostedCommentReviewActions<
         if (!isCurrent()) {
           return
         }
-        const nextReviewRequests = (() => {
-          const byLogin = new Map<string, GitHubAssignableUser>()
-          for (const reviewer of detailPayload?.provider === 'github'
+        const nextReviewRequests = mergeGitHubReviewRequests(
+          detailPayload?.provider === 'github'
             ? detailPayload.reviewRequests
-            : (item.source.reviewRequests ?? [])) {
-            const login = reviewer.login.trim()
-            if (login) {
-              byLogin.set(login.toLowerCase(), reviewer)
-            }
-          }
-          for (const login of reviewers) {
-            const normalized = login.trim().replace(/^@/, '')
-            if (normalized && !byLogin.has(normalized.toLowerCase())) {
-              byLogin.set(normalized.toLowerCase(), {
-                login: normalized,
-                name: null,
-                avatarUrl: null
-              })
-            }
-          }
-          return Array.from(byLogin.values())
-        })()
+            : (item.source.reviewRequests ?? []),
+          reviewers
+        )
         setActionItem((current) =>
           sameGitHubTask(current, item)
             ? {

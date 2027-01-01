@@ -1,7 +1,8 @@
+import { pathExists } from '../../filesystem/path-exists'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { join } from 'node:path'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
-import { access, lstat, mkdir, readFile, readdir, realpath, stat } from 'node:fs/promises'
+import { lstat, mkdir, readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { isSafeDescendCandidate, mirrorEntry } from '../../pty/scrollback/overlay-mirror'
 import {
   getOpenCode2PluginSource,
@@ -47,15 +48,6 @@ type OpenCodeHookVariant = {
 // IDs are hashed downstream, so separators are valid; cap pathological input.
 function isUsableId(id: string): boolean {
   return typeof id === 'string' && id.length > 0 && id.length <= 1024
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path)
-    return true
-  } catch {
-    return false
-  }
 }
 
 export class OpenCodeHookService {

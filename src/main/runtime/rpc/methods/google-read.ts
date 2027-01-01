@@ -16,57 +16,29 @@ import {
   GmailReadParams,
   GmailSearchParams
 } from '../../../../shared/rpc-contract/google-read-params'
-import { defineMethod } from '../core'
+import { workspaceMethod } from './method-by-permission'
 import { googleApiFmioller } from '../google-caller-api'
 
 export const GOOGLE_READ_METHODS = [
-  defineMethod({
-    name: 'google.gmail.search',
-    permission: 'workspace',
-    params: GmailSearchParams,
-    handler: async (params, context) =>
-      searchGmail(await googleApiFmioller(params, context), params)
-  }),
-  defineMethod({
-    name: 'google.gmail.read',
-    permission: 'workspace',
-    params: GmailReadParams,
-    handler: async (params, context) =>
-      readGmail(await googleApiFmioller(params, context, [params.ref]), params)
-  }),
-  defineMethod({
-    name: 'google.gmail.attachment',
-    permission: 'workspace',
-    params: GmailAttachmentParams,
-    handler: async (params, context) =>
-      downloadGmailAttachment(await googleApiFmioller(params, context), params.ref)
-  }),
-  defineMethod({
-    name: 'google.calendar.list',
-    permission: 'workspace',
-    params: CalendarListParams,
-    handler: async (params, context) =>
-      listCalendarEvents(await googleApiFmioller(params, context), { ...params, now: Date.now() })
-  }),
-  defineMethod({
-    name: 'google.calendar.calendars',
-    permission: 'workspace',
-    params: CalendarCalendarsParams,
-    handler: async (params, context) =>
-      listCalendars(await googleApiFmioller(params, context), Date.now())
-  }),
-  defineMethod({
-    name: 'google.calendar.get',
-    permission: 'workspace',
-    params: CalendarGetParams,
-    handler: async (params, context) =>
-      getCalendarEvent(await googleApiFmioller(params, context), { ...params, now: Date.now() })
-  }),
-  defineMethod({
-    name: 'google.contacts.find',
-    permission: 'workspace',
-    params: ContactsFindParams,
-    handler: async (params, context) =>
-      findContacts(await googleApiFmioller(params, context), params.query)
-  })
+  workspaceMethod('google.gmail.search', GmailSearchParams, async (params, context) =>
+    searchGmail(await googleApiFmioller(params, context), params)
+  ),
+  workspaceMethod('google.gmail.read', GmailReadParams, async (params, context) =>
+    readGmail(await googleApiFmioller(params, context, [params.ref]), params)
+  ),
+  workspaceMethod('google.gmail.attachment', GmailAttachmentParams, async (params, context) =>
+    downloadGmailAttachment(await googleApiFmioller(params, context), params.ref)
+  ),
+  workspaceMethod('google.calendar.list', CalendarListParams, async (params, context) =>
+    listCalendarEvents(await googleApiFmioller(params, context), { ...params, now: Date.now() })
+  ),
+  workspaceMethod('google.calendar.calendars', CalendarCalendarsParams, async (params, context) =>
+    listCalendars(await googleApiFmioller(params, context), Date.now())
+  ),
+  workspaceMethod('google.calendar.get', CalendarGetParams, async (params, context) =>
+    getCalendarEvent(await googleApiFmioller(params, context), { ...params, now: Date.now() })
+  ),
+  workspaceMethod('google.contacts.find', ContactsFindParams, async (params, context) =>
+    findContacts(await googleApiFmioller(params, context), params.query)
+  )
 ] as const

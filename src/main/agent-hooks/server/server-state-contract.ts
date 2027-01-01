@@ -17,8 +17,6 @@ import type { SpoolRecord } from '../../../shared/agent-hook-listener/transport/
 
 import type {
   AgentHookAuthorityEvidence,
-  AgentHookProviderSessionIdentity,
-  AgentHookStatusChangeEntry,
   AgentHookStatusFreshnessObservation,
   AgentStatusDispositionEvent,
   EnrichedAgentHookEventPayload,
@@ -47,16 +45,9 @@ export abstract class AgentHookServerStateContract {
 
   protected abstract clearTmuxInnerSubjects(paneKey: string): void
 
-  protected abstract clearTmuxTabSubjects(tabId: string): void
-
   protected abstract ingestSpoolRecord(record: SpoolRecord, answerBy?: number): Promise<void> | void
 
   protected abstract emitPaneStatusCleared(clear: AgentStatusClearIpcPayload): void
-
-  protected abstract buildStatusChangeNotification(): {
-    statuses: AgentHookStatusChangeEntry[]
-    providerSessions: AgentHookProviderSessionIdentity[]
-  }
 
   protected abstract notifyStatusChangeListeners(): void
 
@@ -64,14 +55,10 @@ export abstract class AgentHookServerStateContract {
     status: AgentHookStatusFreshnessObservation
   ): void
 
-  protected abstract markTabClosedForAgentStatus(tabId: string): void
-
   protected abstract getAgentStatusDisposition(
     paneKey: string,
     event?: AgentStatusDispositionEvent
   ): 'accept' | 'restart' | 'suppress'
-
-  protected abstract isClosedAgentStatusTabForPaneKey(paneKey: string): boolean
 
   protected abstract takeRetiredPaneRestartId(paneKey: string): string | undefined
 

@@ -7,13 +7,8 @@ import {
   detectTerminalWaitBlockedReason
 } from './terminal-wait-detection'
 import { isOpenCodeNativeTitle } from '../../../../shared/agent-status/title/providers/opencode-terminal-title'
-import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
 import type { AgentStatusIpcPayload } from '../../../../shared/agent-status/contracts/agent-status-ipc-payload'
-import type {
-  RuntimePtyWorktreeRecord,
-  RuntimeVisibleTerminalState
-} from '../records/runtime-terminal-state-records'
-import { renewRuntimeMobileAgentStatusFromPtyTitle } from '../../session-lifecycle/projection/runtime-mobile-agent-status-projection'
+import type { RuntimeVisibleTerminalState } from '../records/runtime-terminal-state-records'
 import { getDisplayPromptLifecycle } from '../../workspaces/process-listing/runtime-worktree-status-projection'
 import { createTerminalInputReservation } from '../input/terminal-input-admission'
 import type { RuntimeTerminalWriteOptions } from '../input/runtime-terminal-writer'
@@ -31,8 +26,6 @@ import {
 import { selectFreshExplicitAgentStatusRow } from '../../workspaces/process-listing/runtime-hook-agent-row-selection'
 import { isClaudeDialogHoldingPane } from './claude-open-dialog-hold'
 
-import type { MioRuntimeWithStopExactTerminalsForWorktree } from '../stop/worktree-terminal-stop-targets'
-
 export type TerminalWaitPermissionInputs = ReturnType<
   MioRuntimeWithResolveAuthoritativeTerminalWaitPermission['getTerminalWaitPermissionInputs']
 >
@@ -49,12 +42,6 @@ export type TerminalInteractiveWaitEvidence = {
 }
 
 export abstract class MioRuntimeWithResolveAuthoritativeTerminalWaitPermission extends MioRuntimeWithAgentPromptRequestCorrelation {
-  protected abstract getExistingTerminalHandlesForPtyId(
-    ...args: Parameters<
-      MioRuntimeWithStopExactTerminalsForWorktree['getExistingTerminalHandlesForPtyId']
-    >
-  ): ReturnType<MioRuntimeWithStopExactTerminalsForWorktree['getExistingTerminalHandlesForPtyId']>
-
   readOpenCodeStartupPromptOwner(ptyId: string, incarnationId: string, launchToken: string) {
     const pty = this.ptysById.get(ptyId)
     if (!pty || pty.incarnationId !== incarnationId) {
@@ -264,14 +251,6 @@ export abstract class MioRuntimeWithResolveAuthoritativeTerminalWaitPermission e
     }
   }
 
-  renewMobileAgentStatusFromPtyTitle(
-    status: AgentStatusEntry | null,
-    pty: RuntimePtyWorktreeRecord | null,
-    options: { preserveQuestionUnderShellTitle?: boolean } = {}
-  ): AgentStatusEntry | null {
-    return renewRuntimeMobileAgentStatusFromPtyTitle(status, pty, options)
-  }
-
   protected writeTerminalAction(
     ptyId: string,
     action: { text?: string; enter?: boolean; interrupt?: boolean },
@@ -279,17 +258,6 @@ export abstract class MioRuntimeWithResolveAuthoritativeTerminalWaitPermission e
     options: RuntimeTerminalWriteOptions
   ): Promise<WriteSettlement | undefined> {
     return this.terminalWriter.writeAction(ptyId, action, payload, {
-      ...options,
-      reserveWrite: createTerminalInputReservation(this, options.inputSource, options.reserveWrite)
-    })
-  }
-
-  protected writeTerminalInputChunks(
-    ptyId: string,
-    text: string,
-    options: RuntimeTerminalWriteOptions
-  ): Promise<WriteSettlement | undefined> {
-    return this.terminalWriter.writeChunks(ptyId, text, {
       ...options,
       reserveWrite: createTerminalInputReservation(this, options.inputSource, options.reserveWrite)
     })

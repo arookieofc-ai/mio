@@ -1,5 +1,5 @@
 import type { MioRuntimeWithResolveExitWaiters as ResolveExitWaitersMethods } from '../terminal/wait/terminal-wait-settlements'
-import type { MioRuntimeWithHasTerminalsForWorktree as HasTerminalsForWorktreeMethods } from './session-graph-reload-lifecycle'
+import type { RuntimeSessionGraphReload } from './session-graph-reload-lifecycle'
 import type { MioRuntimeWithBindPtyIncarnationHandle as BindPtyIncarnationHandleMethods } from '../terminal/identity/terminal-handle-bindings'
 import type { MioRuntimeWithCollectMobileVisibleGraphChangedWorktrees as CollectMobileVisibleGraphChangedWorktreesMethods } from '../session-tabs/inventory/session-tabs-inventory'
 import type { MioRuntimeWithGetPtyRecordForPaneKey as GetPtyRecordForPaneKeyMethods } from '../orchestration/mailbox/routing/terminal-pane-mail-routing'
@@ -83,8 +83,8 @@ export abstract class MioRuntimeWithAttachWindow extends MioRuntimeWithNotifySsh
   }
 
   protected abstract beginGraphReload(
-    ...args: Parameters<HasTerminalsForWorktreeMethods['beginGraphReload']>
-  ): ReturnType<HasTerminalsForWorktreeMethods['beginGraphReload']>
+    ...args: Parameters<RuntimeSessionGraphReload['beginGraphReload']>
+  ): ReturnType<RuntimeSessionGraphReload['beginGraphReload']>
 
   protected abstract adoptFirstPtyForLeafHandle(
     ...args: Parameters<BindPtyIncarnationHandleMethods['adoptFirstPtyForLeafHandle']>
@@ -119,8 +119,8 @@ export abstract class MioRuntimeWithAttachWindow extends MioRuntimeWithNotifySsh
   ): ReturnType<RecordPtyWorktreeMethods['makeRuntimePaneKey']>
 
   abstract markGraphReady(
-    ...args: Parameters<HasTerminalsForWorktreeMethods['markGraphReady']>
-  ): ReturnType<HasTerminalsForWorktreeMethods['markGraphReady']>
+    ...args: Parameters<RuntimeSessionGraphReload['markGraphReady']>
+  ): ReturnType<RuntimeSessionGraphReload['markGraphReady']>
 
   protected abstract markSessionTabsInventoryPublished(
     ...args: Parameters<SessionTabsInventoryPublicationMethods['markSessionTabsInventoryPublished']>

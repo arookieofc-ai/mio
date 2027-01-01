@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { isNativeChatShellEnvironmentName } from '../../../../../shared/native-chat/settings/native-chat-shell-environment'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
@@ -17,9 +17,7 @@ import {
 } from '../host-scope/use-host-setting'
 import { TextTooltip } from '@/components/ui/tooltip'
 
-type NativeChatShellEnvironmentSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type NativeChatShellEnvironmentSettingProps = SettingsBinding & {
   /** The host whose chat agents inherit its login-shell environment. */
   hostScope: SettingsHostScope
 }

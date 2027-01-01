@@ -1,3 +1,4 @@
+import type { ComposerTargetSeed } from '../composer-target-state-contract'
 import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useEffect, useMemo, useRef } from 'react'
 import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-repos'
@@ -22,12 +23,11 @@ import { buildNewWorkspaceCreateTargetOptions } from '@/lib/workspace/creation/n
 import { getRuntimeEnvironmentIdForRepo } from '@/lib/workspace/ownership/repo-runtime-owner'
 import { useEphemeralVmRecipeOptions } from '@/hooks/composer-state/workspace-target/useEphemeralVmRecipeOptions'
 import { selectProjectFirstReason } from './runtime-target-selection-copy'
-import type { ComposerRuntimeTargetSelectionInput } from '../composer-target-input-contracts'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { ExecutionHostPlatformFact } from '@/runtime/hosts/platform/execution-host-platform-fact'
 import { pickerRepos } from '../../../../../shared/project/catalog/hidden-projects'
 
-export function useComposerRuntimeTargetSelection(input: ComposerRuntimeTargetSelectionInput) {
+export function useComposerRuntimeTargetSelection(input: ComposerTargetSeed) {
   const {
     actionableHostIds,
     activeRepoId,

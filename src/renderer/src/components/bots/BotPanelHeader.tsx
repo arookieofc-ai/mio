@@ -85,6 +85,85 @@ export function botQuietLine(
   }
 }
 
+export function BotQuietLineText({
+  line,
+  compact
+}: {
+  line: { text: string; short: string | null }
+  compact: boolean
+}): React.JSX.Element {
+  if (line.short === null || compact) {
+    return <>{line.short ?? line.text}</>
+  }
+  return (
+    <>
+      <span className="@max-[284px]:hidden">{line.text}</span>
+      <span className="hidden @max-[284px]:inline">{line.short}</span>
+    </>
+  )
+}
+
+export function BotPanelHeaderActions({
+  settingsLabel,
+  onOpenSettings,
+  settingsButtonDataAttr,
+  moreDisabled = false,
+  moreItems
+}: {
+  settingsLabel: string
+  onOpenSettings: () => void
+  settingsButtonDataAttr?: boolean
+  moreDisabled?: boolean
+  moreItems: React.ReactNode
+}): React.JSX.Element {
+  const t = useTranslate()
+  const moreLabel = t('bots.panel.more', 'More')
+  const moreMenu = (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label={moreLabel}>
+              <MoreHorizontal />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={4}>
+          {moreLabel}
+        </TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end">{moreItems}</DropdownMenuContent>
+    </DropdownMenu>
+  )
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={settingsLabel}
+            {...(settingsButtonDataAttr ? { 'data-bot-panel-gear': '' } : {})}
+            onClick={onOpenSettings}
+          >
+            <Settings />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={4}>
+          {settingsLabel}
+        </TooltipContent>
+      </Tooltip>
+      {moreDisabled ? (
+        <fieldset disabled className="contents">
+          {moreMenu}
+        </fieldset>
+      ) : (
+        moreMenu
+      )}
+    </>
+  )
+}
+
 /** The bot's row line, as its sidebar row and the phone say it; else its automations' line. */
 function BotNowLine({
   bot,
@@ -111,20 +190,11 @@ function BotNowLine({
       </BotPanelHostLine>
     )
   }
-  const { text, short } = botQuietLine(quiet, now)
+  const quietLine = botQuietLine(quiet, now)
   // A server's name leaves room for only the short form; hovering shows the whole line.
   return (
-    <BotPanelHostLine hostId={bot.hostId} offline={offline} title={text}>
-      {(compact) =>
-        short === null || compact ? (
-          (short ?? text)
-        ) : (
-          <>
-            <span className="@max-[284px]:hidden">{text}</span>
-            <span className="hidden @max-[284px]:inline">{short}</span>
-          </>
-        )
-      }
+    <BotPanelHostLine hostId={bot.hostId} offline={offline} title={quietLine.text}>
+      {(compact) => <BotQuietLineText line={quietLine} compact={compact} />}
     </BotPanelHostLine>
   )
 }
@@ -174,7 +244,6 @@ export function BotPanelHeader({
   )
   const folderPath = home?.folderPath ?? null
   const settingsLabel = t('bots.row.settings', 'Bot settings…')
-  const moreLabel = t('bots.panel.more', 'More')
   const setRightSidebarTab = useAppStore((state) => state.setRightSidebarTab)
   // Settings open in Activity's place, so the gear works from any tab showing this header.
   const openSettings = (): void => {
@@ -223,37 +292,13 @@ export function BotPanelHeader({
       </div>
       {search}
       {filter}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={settingsLabel}
-            data-bot-panel-gear=""
-            onClick={openSettings}
-          >
-            <Settings />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={4}>
-          {settingsLabel}
-        </TooltipContent>
-      </Tooltip>
-      <fieldset disabled={offline} className="contents">
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label={moreLabel}>
-                  <MoreHorizontal />
-                </Button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={4}>
-              {moreLabel}
-            </TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent align="end">
+      <BotPanelHeaderActions
+        settingsLabel={settingsLabel}
+        onOpenSettings={openSettings}
+        settingsButtonDataAttr
+        moreDisabled={offline}
+        moreItems={
+          <>
             <DropdownMenuItem
               onSelect={() =>
                 void updateBot(bot, { paused: !bot.paused }).catch((error: unknown) =>
@@ -277,9 +322,9 @@ export function BotPanelHeader({
                 </DropdownMenuItem>
               </>
             ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </fieldset>
+          </>
+        }
+      />
       {sharing ? <BotShareFlow bot={bot} onClose={() => setSharing(false)} /> : null}
     </div>
   )

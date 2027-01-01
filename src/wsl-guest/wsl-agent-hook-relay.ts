@@ -46,7 +46,6 @@ async function main(): Promise<void> {
       })
     },
     {
-      supportsWriteCallback: true,
       writableLength: () => process.stdout.writableLength,
       writableHighWaterMark: () => process.stdout.writableHighWaterMark,
       waitWriteDrain: (callback) => {

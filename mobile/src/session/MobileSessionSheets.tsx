@@ -39,43 +39,28 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
     setPendingDiffNotesDelivery,
     showCreateTabDrawer,
     setShowCreateTabDrawer,
-    showQuickCommands,
     setShowQuickCommands,
-    showTerminalLayout,
     setShowTerminalLayout,
     markdownActionTarget,
     setMarkdownActionTarget,
     fileActionTarget,
     setFileActionTarget,
     browserActionTarget,
-    discardMarkdownTarget,
     setDiscardMarkdownTarget,
-    setCustomKeys,
-    showCustomKeyModal,
     setShowCustomKeyModal,
     deleteKeyTarget,
     setDeleteKeyTarget,
-    showDictationSetup,
     closeDictationSetup,
-    browserScreencastSupported,
-    quickCommandsSupported,
     showToast,
     readFileTab,
     discardMarkdownLocalContent,
     copyMarkdownText,
     markdownDocs,
-    confirmDiscardMarkdown,
     handleDeleteCustomKey,
     handleCreateTerminal,
-    launchQuickCommand,
     handleCreateMarkdownNote,
     handleCreateBrowser,
-    bulkCloseConfirm,
-    closeWithBulkActions,
-    createTabAgentStatusRow,
-    createTabAgentOptions,
-    createTabAgentSurfaceChoice,
-    sendDiffNotesAgentActions
+    closeWithBulkActions
   } = controller
   const clipboard = useClipboardWriter()
   const copyTabPathAction = (
@@ -118,7 +103,9 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
   })
   const browserProfile = useMobileNewBrowserProfile(
     client,
-    (showCreateTabDrawer && !isFloatingWorkspaceRoute && browserScreencastSupported === true) ||
+    (showCreateTabDrawer &&
+      !isFloatingWorkspaceRoute &&
+      controller.browserScreencastSupported === true) ||
       browserActionTarget != null
   )
   return (
@@ -126,12 +113,12 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
       <MobileSessionBotItemsHost controller={controller} />
       <MobileSessionTerminalLayoutSheet
         controller={controller}
-        visible={showTerminalLayout}
+        visible={controller.showTerminalLayout}
         onClose={() => setShowTerminalLayout(false)}
       />
       <MobileSessionTextSizeSheet controller={controller} />
       <QuickCommandsSheet
-        visible={showQuickCommands && quickCommandsSupported === true}
+        visible={controller.showQuickCommands && controller.quickCommandsSupported === true}
         onClose={() => setShowQuickCommands(false)}
         client={client}
         repoId={
@@ -141,15 +128,15 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
         }
         repoName={worktreeName || null}
         agentPromptMaxLength={controller.quickCommandAgentPromptMaxLength}
-        onLaunch={launchQuickCommand}
+        onLaunch={controller.launchQuickCommand}
       />
       <MobileNewHomeChatConfirm controller={controller} />
       <MobileNewTabSheet
         visible={showCreateTabDrawer}
         workspaceName={worktreeName}
-        agentOptions={createTabAgentOptions}
-        surfaceChoice={createTabAgentSurfaceChoice}
-        agentStatusRow={createTabAgentStatusRow}
+        agentOptions={controller.createTabAgentOptions}
+        surfaceChoice={controller.createTabAgentSurfaceChoice}
+        agentStatusRow={controller.createTabAgentStatusRow}
         bot={controller.botNewTabActions}
         // Why: browser/markdown creation resolve a real worktree on the host
         // (browser.tabCreate, files.createFile); the floating sentinel is
@@ -177,7 +164,7 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
         title={t('session.sheets.sendReviewNotes', 'Send Review Notes')}
         message={t('session.sheets.notesHint', 'Choose an agent session for the current notes.')}
         actions={[
-          ...sendDiffNotesAgentActions,
+          ...controller.sendDiffNotesAgentActions,
           {
             id: 'copyNotes',
             label: t('session.sheets.copyNotes', 'Copy Notes'),
@@ -280,7 +267,7 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
       />
       <MobileSessionLeaveDraftsSheet controller={controller} />
       <ConfirmModal
-        visible={discardMarkdownTarget != null}
+        visible={controller.discardMarkdownTarget != null}
         title={t('session.sheets.discardChanges', 'Discard Changes')}
         message={t(
           'session.sheets.discardMessage',
@@ -288,18 +275,18 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
         )}
         confirmLabel={t('session.sheets.discard', 'Discard')}
         destructive
-        onConfirm={confirmDiscardMarkdown}
+        onConfirm={controller.confirmDiscardMarkdown}
         onCancel={() => setDiscardMarkdownTarget(null)}
       />
-      <ConfirmModal {...bulkCloseConfirm} />
+      <ConfirmModal {...controller.bulkCloseConfirm} />
       <MobileTerminalRenameModal controller={controller} />
       <CustomKeyModal
-        visible={showCustomKeyModal}
+        visible={controller.showCustomKeyModal}
         onClose={() => setShowCustomKeyModal(false)}
-        onKeysChanged={setCustomKeys}
+        onKeysChanged={controller.setCustomKeys}
       />
       <MobileDictationSetupSheet
-        visible={showDictationSetup}
+        visible={controller.showDictationSetup}
         client={client}
         onClose={closeDictationSetup}
         onReady={closeDictationSetup}

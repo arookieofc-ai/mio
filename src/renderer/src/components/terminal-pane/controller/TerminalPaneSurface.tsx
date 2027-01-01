@@ -39,75 +39,38 @@ export function TerminalPaneSurface({
 }): React.JSX.Element {
   const t = useTranslate()
   const {
-    activeAgentId,
     activePane,
     activePaneRuntimeEnvironmentId,
-    activePaneCanContinueInNewSession,
-    activePaneCanResumeInChat,
     activePaneIsChatLeaf,
-    activatePaneTitleInteraction,
-    beginPaneDragFromHeader,
     chatPane,
     contextMenu,
-    contextMenuCanContinueInNewSession,
-    contextMenuCanResumeInChat,
-    contextMenuCanToggleChat,
-    contextMenuIsChatView,
     cwd,
     daemonActions,
     expectedLayoutLeafIdsAttr,
     expandedPaneId,
     effectiveChatViewMode,
-    handleCancelClose,
-    handleConfirmClose,
-    handleContextMenuToggleNativeChat,
-    handleContextMenuResumeInChat,
-    handlePrimarySelectionAuxClick,
     handlePrimarySelectionMiddleMouseDown,
-    handleRemoveTitle,
-    handleRenameBlur,
-    handleRenameCancel,
-    handleRenameSubmit,
-    handleRequestClosePane,
-    handleStartRename,
-    handleToggleNativeChat,
-    hiddenStartupStyle,
     isActive,
     isVisible,
     isTabPinned,
-    keybindings,
     managedPanes,
     managerRef,
     menuAgentIds,
-    menuPaneHasCustomTitle,
     openQuickCommandEditor,
     paneCount,
-    paneTitleBackground,
-    paneTitleOverlayRects,
-    paneTitles,
     paneTransportsRef,
     pendingCloseConfirmation,
-    quickCommandHostLoadFailed,
-    quickCommandHostOwnershipPending,
     quickCommandRepoId,
-    quickCommandRepoLabel,
-    renameInputRef,
-    renameValue,
-    renamingPaneId,
     searchOpen,
     sessionRestoredBannerPaneIds,
     setContainerRef,
-    setRenameValue,
     showSplitButton,
-    splitTerminalPaneFromHeader,
     tabId,
     terminalMountPhase,
     terminalManager,
     terminalContainerStyle,
     terminalContentVisible,
     titleUsesLightSurface,
-    visibleQuickCommandHosts,
-    visibleLaunchRefusal,
     worktreeId
   } = controller
   // Why: an SSH, runtime, or not-yet-known host must not be described with this client's OS/shell.
@@ -148,7 +111,7 @@ export function TerminalPaneSurface({
           contextMenu.onMouseDownCapture(event)
           handlePrimarySelectionMiddleMouseDown(event)
         }}
-        onAuxClickCapture={handlePrimarySelectionAuxClick}
+        onAuxClickCapture={controller.handlePrimarySelectionAuxClick}
         onDragOver={(event) => {
           if (hasWorkspaceFileDragType(event.dataTransfer)) {
             event.preventDefault()
@@ -181,8 +144,8 @@ export function TerminalPaneSurface({
       <TerminalCrewPortals controller={controller} />
       <TerminalPaneCodexRestartPortals controller={controller} />
       <AgentLaunchPaneNoticePortal
-        refusal={visibleLaunchRefusal}
-        agentId={activeAgentId}
+        refusal={controller.visibleLaunchRefusal}
+        agentId={controller.activeAgentId}
         isActive={isActive}
         pane={activePane}
         tabId={tabId}
@@ -239,24 +202,24 @@ export function TerminalPaneSurface({
             onPaste={() => void contextMenu.onPaste()}
             onSplitRight={contextMenu.onSplitRight}
             onSplitDown={contextMenu.onSplitDown}
-            keybindings={keybindings}
+            keybindings={controller.keybindings}
             onEqualizePaneSizes={contextMenu.onEqualizePaneSizes}
             onClosePane={contextMenu.onClosePane}
             onClearScreen={contextMenu.onClearScreen}
             onResetTerminal={contextMenu.onResetTerminal}
-            canContinueAgentSessionInNewSession={contextMenuCanContinueInNewSession}
+            canContinueAgentSessionInNewSession={controller.contextMenuCanContinueInNewSession}
             onContinueAgentSessionInNewSession={contextMenu.onContinueAgentSessionInNewSession}
             onForkAgentSession={() => void contextMenu.onForkAgentSession()}
-            canToggleNativeChat={contextMenuCanToggleChat}
-            isNativeChatView={contextMenuIsChatView}
-            onToggleNativeChat={handleContextMenuToggleNativeChat}
-            canResumeInNewNativeChat={contextMenuCanResumeInChat}
-            onResumeInNewNativeChat={handleContextMenuResumeInChat}
+            canToggleNativeChat={controller.contextMenuCanToggleChat}
+            isNativeChatView={controller.contextMenuIsChatView}
+            onToggleNativeChat={controller.handleContextMenuToggleNativeChat}
+            canResumeInNewNativeChat={controller.contextMenuCanResumeInChat}
+            onResumeInNewNativeChat={controller.handleContextMenuResumeInChat}
             onCopyAgentSessionContext={() => void contextMenu.onCopyAgentSessionContext()}
-            quickCommandHosts={visibleQuickCommandHosts}
-            quickCommandHostLoadFailed={quickCommandHostLoadFailed}
-            quickCommandHostOwnershipPending={quickCommandHostOwnershipPending}
-            quickCommandRepoLabel={quickCommandRepoLabel}
+            quickCommandHosts={controller.visibleQuickCommandHosts}
+            quickCommandHostLoadFailed={controller.quickCommandHostLoadFailed}
+            quickCommandHostOwnershipPending={controller.quickCommandHostOwnershipPending}
+            quickCommandRepoLabel={controller.quickCommandRepoLabel}
             onQuickCommand={contextMenu.onQuickCommand}
             onAddQuickCommand={(hostId) =>
               quickCommandRepoId
@@ -266,7 +229,7 @@ export function TerminalPaneSurface({
             onToggleExpand={contextMenu.onToggleExpand}
             onSetTitle={contextMenu.onSetTitle}
             onClearPaneTitle={contextMenu.onClearPaneTitle}
-            canClearPaneTitle={menuPaneHasCustomTitle}
+            canClearPaneTitle={controller.menuPaneHasCustomTitle}
             onCopyTerminalId={() => void contextMenu.onCopyTerminalId()}
             onCopyPaneId={contextMenu.onCopyPaneId}
             {...terminalPaneMenuAgentIdProps(contextMenu, menuAgentIds)}
@@ -284,35 +247,35 @@ export function TerminalPaneSurface({
           paneCount={paneCount}
           activePaneId={activePane?.id}
           panes={managedPanes}
-          paneTitles={paneTitles}
-          paneTitleOverlayRects={paneTitleOverlayRects}
-          renamingPaneId={renamingPaneId}
-          renameValue={renameValue}
-          renameInputRef={renameInputRef}
+          paneTitles={controller.paneTitles}
+          paneTitleOverlayRects={controller.paneTitleOverlayRects}
+          renamingPaneId={controller.renamingPaneId}
+          renameValue={controller.renameValue}
+          renameInputRef={controller.renameInputRef}
           titleUsesLightSurface={titleUsesLightSurface}
-          paneTitleBackground={paneTitleBackground}
+          paneTitleBackground={controller.paneTitleBackground}
           terminalContentVisible={terminalContentVisible}
-          hiddenStartupStyle={hiddenStartupStyle}
+          hiddenStartupStyle={controller.hiddenStartupStyle}
           managerRef={managerRef}
           paneTransportsRef={paneTransportsRef}
           canShowTerminal={activePaneIsChatLeaf}
-          onShowTerminal={handleToggleNativeChat}
-          canResumeInNewNativeChat={activePaneCanResumeInChat}
-          canContinueAgentSessionInNewSession={activePaneCanContinueInNewSession}
+          onShowTerminal={controller.handleToggleNativeChat}
+          canResumeInNewNativeChat={controller.activePaneCanResumeInChat}
+          canContinueAgentSessionInNewSession={controller.activePaneCanContinueInNewSession}
           onContinueAgentSessionInNewSession={(pane) =>
             contextMenu.runForPane(pane.id, contextMenu.onContinueAgentSessionInNewSession)
           }
-          onSplitPane={splitTerminalPaneFromHeader}
-          onBeginPaneDrag={beginPaneDragFromHeader}
-          onActivatePaneTitleInteraction={activatePaneTitleInteraction}
+          onSplitPane={controller.splitTerminalPaneFromHeader}
+          onBeginPaneDrag={controller.beginPaneDragFromHeader}
+          onActivatePaneTitleInteraction={controller.activatePaneTitleInteraction}
           onPaneTitleContextMenu={contextMenu.onPaneTitleContextMenu}
-          onStartRename={handleStartRename}
-          onRemoveTitle={handleRemoveTitle}
-          onClosePane={handleRequestClosePane}
-          onRenameValueChange={setRenameValue}
-          onRenameSubmit={handleRenameSubmit}
-          onRenameCancel={handleRenameCancel}
-          onRenameBlur={handleRenameBlur}
+          onStartRename={controller.handleStartRename}
+          onRemoveTitle={controller.handleRemoveTitle}
+          onClosePane={controller.handleRequestClosePane}
+          onRenameValueChange={controller.setRenameValue}
+          onRenameSubmit={controller.handleRenameSubmit}
+          onRenameCancel={controller.handleRenameCancel}
+          onRenameBlur={controller.handleRenameBlur}
         />
       )}
       <TerminalPaneRecoveryPortals controller={controller} />
@@ -321,8 +284,8 @@ export function TerminalPaneSurface({
       <CloseTerminalDialog
         open={pendingCloseConfirmation !== null}
         copyKind={pendingCloseConfirmation?.copyKind}
-        onCancel={handleCancelClose}
-        onConfirm={handleConfirmClose}
+        onCancel={controller.handleCancelClose}
+        onConfirm={controller.handleConfirmClose}
       />
     </>
   )

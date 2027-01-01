@@ -30,10 +30,6 @@ export class RuntimeTerminalDriverController {
     return this.current.get(ptyId) ?? { kind: 'idle' }
   }
 
-  getAll(): Map<string, RuntimeTerminalDriverState> {
-    return new Map(this.current)
-  }
-
   set(ptyId: string, next: RuntimeTerminalDriverState): void {
     // A desktop reclaim or disconnect supersedes unfinished mobile input.
     if (next.kind !== 'mobile') {

@@ -1,35 +1,20 @@
-import type { ComposerModel } from '../composer-model'
-
-type ComposerNavigationActionsInput = Pick<
-  ComposerModel,
-  | 'closeModal'
-  | 'creating'
-  | 'folderPathStatusBlocksCreate'
-  | 'folderTargetRequiresConnection'
-  | 'openSettingsPage'
-  | 'openSettingsTarget'
-  | 'selectedProjectGroup'
-  | 'setActiveRuntimeEnvironmentPreference'
-  | 'smartNameJiraSourceContext'
-  | 'sourceIntentBlocksCreate'
->
-
+import type { ComposerTargetState } from '../composer-target-state-contract'
 import { useCallback } from 'react'
 import { getTaskSourceRuntimeSettings } from '../../../../../shared/work-items/task-source-context'
 
-export function useComposerNavigationActions(input: ComposerNavigationActionsInput) {
+export function useComposerNavigationActions(targetState: ComposerTargetState) {
   const {
     closeModal,
-    creating,
-    folderPathStatusBlocksCreate,
-    folderTargetRequiresConnection,
     openSettingsPage,
     openSettingsTarget,
-    selectedProjectGroup,
-    setActiveRuntimeEnvironmentPreference,
-    smartNameJiraSourceContext,
-    sourceIntentBlocksCreate
-  } = input
+    setActiveRuntimeEnvironmentPreference
+  } = targetState.composerTargetStore
+  const { selectedProjectGroup } = targetState.initialTargetState
+  const { folderPathStatusBlocksCreate, folderTargetRequiresConnection } =
+    targetState.runtimeTargetSelection
+  const { smartNameJiraSourceContext } = targetState.sourceContextState
+  const { sourceIntentBlocksCreate } = targetState.workspaceIdentityState
+  const { creating } = targetState.asyncComposerState
 
   const handleOpenAgentSettings = useCallback((): void => {
     openSettingsTarget({ pane: 'agents', repoId: null })

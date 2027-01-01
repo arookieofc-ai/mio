@@ -144,14 +144,7 @@ export function BotItemStepper({
   )
 }
 
-function BotItemStepArrow({
-  direction,
-  disabled,
-  spinner,
-  place,
-  onOpenTip,
-  onClick
-}: {
+function BotItemStepArrow(props: {
   direction: BotItemStepDirection
   disabled: boolean
   /** A spinner in place of the chevron. */
@@ -160,6 +153,7 @@ function BotItemStepArrow({
   onOpenTip: () => void
   onClick: () => void
 }): React.JSX.Element {
+  const { direction, onOpenTip } = props
   const t = useTranslate()
   const shortcut = useShortcutKeyComboDetails(
     direction === 'next' ? 'botItem.next' : 'botItem.previous'
@@ -178,15 +172,15 @@ function BotItemStepArrow({
           aria-label={label}
           data-bot-item-step={direction}
           className="pointer-coarse:@max-[260px]/item-pane:size-6"
-          disabled={disabled}
-          onClick={onClick}
+          disabled={props.disabled}
+          onClick={props.onClick}
         >
-          {spinner ? <LoadingSpinner className="size-4" /> : <Icon />}
+          {props.spinner ? <LoadingSpinner className="size-4" /> : <Icon />}
         </Button>
       </TooltipTrigger>
       <TooltipContent side="top" sideOffset={4}>
         <span className="flex items-center gap-2">
-          {place ? `${label} · ${place}` : label}
+          {props.place ? `${label} · ${props.place}` : label}
           {shortcut ? <ShortcutKeyCombo {...shortcut} size="compact" /> : null}
         </span>
       </TooltipContent>

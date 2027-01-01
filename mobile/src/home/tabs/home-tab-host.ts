@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../../src/shared/events/void-listeners'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import type { HostCatalogEntry, HostProfile } from '../../host-catalog/host-profile'
@@ -56,7 +57,7 @@ let snapshot: Record<HomeTabHostId, HomeTabHostEntry> = {
   automations: INITIAL_ENTRY
 }
 
-const listeners = new Set<() => void>()
+const { notify, subscribe: subscribeHomeTabHosts } = createVoidListeners()
 const writeRevision: Record<HomeTabHostId, number> = { usage: 0, automations: 0 }
 // Last value confirmed on disk per tab; stays stale after a rejected write so re-picking retries.
 const persistedId: Record<HomeTabHostId, string | null | undefined> = {
@@ -82,16 +83,7 @@ function setTabEntry(tab: HomeTabHostId, next: HomeTabHostEntry): void {
     return
   }
   snapshot = { ...snapshot, [tab]: next }
-  for (const listener of listeners) {
-    listener()
-  }
-}
-
-function subscribeHomeTabHosts(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+  notify()
 }
 
 function enqueueTabWrite(tab: HomeTabHostId, task: () => Promise<void>): Promise<void> {

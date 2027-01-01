@@ -2,8 +2,7 @@
 // faces) opening its member list, its name, a counts-only line, then the filter, gear and more.
 import { Suspense, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
-import { MoreHorizontal, Settings, Trash2, Users } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Trash2, Users } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,7 +21,7 @@ import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { BOT_GROUP_FACE_SLOT, botGroupFaces } from '../../../../shared/bots/bot-group-face-layout'
 import { BotAvatar } from './BotAvatar'
 import { BotGroupFaces } from './BotGroupFaces'
-import { botQuietLine } from './BotPanelHeader'
+import { BotPanelHeaderActions, BotQuietLineText, botQuietLine } from './BotPanelHeader'
 
 const LazyBotGroupMembersDialog = lazy(() =>
   import('./BotGroupMembersDialog').then((module) => ({ default: module.BotGroupMembersDialog }))
@@ -100,7 +99,6 @@ export function BotGroupPanelHeader({
         })
       : t('bots.groups.panel.membersNamed', 'Members: {{names}}', { names: names.join(', ') })
   const settingsLabel = t('bots.groups.panel.settings', 'Group settings…')
-  const moreLabel = t('bots.panel.more', 'More')
   const needs = t('bots.connectors.needYou', '{{count}} need you', {
     count: needsYou,
     defaultValue_one: '{{count}} needs you'
@@ -123,13 +121,8 @@ export function BotGroupPanelHeader({
           workingText
         ) : null}
       </>
-    ) : idle.short === null || compact ? (
-      (idle.short ?? idle.text)
     ) : (
-      <>
-        <span className="@max-[284px]:hidden">{idle.text}</span>
-        <span className="hidden @max-[284px]:inline">{idle.short}</span>
-      </>
+      <BotQuietLineText line={idle} compact={compact} />
     )
   const fullLine =
     needsYou > 0 && working > 0
@@ -192,45 +185,22 @@ export function BotGroupPanelHeader({
         </BotPanelHostLine>
       </div>
       {filter}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={settingsLabel}
-            onClick={() => setManaging(true)}
-          >
-            <Settings />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={4}>
-          {settingsLabel}
-        </TooltipContent>
-      </Tooltip>
-      <DropdownMenu>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label={moreLabel}>
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={4}>
-            {moreLabel}
-          </TooltipContent>
-        </Tooltip>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setManaging(true)}>
-            <Users />
-            {t('bots.groups.manageMembersMenu', 'Manage members…')}
-          </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onSelect={() => void deleteGroup(group)}>
-            <Trash2 />
-            {t('bots.groups.deleteGroupMenu', 'Delete group…')}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <BotPanelHeaderActions
+        settingsLabel={settingsLabel}
+        onOpenSettings={() => setManaging(true)}
+        moreItems={
+          <>
+            <DropdownMenuItem onSelect={() => setManaging(true)}>
+              <Users />
+              {t('bots.groups.manageMembersMenu', 'Manage members…')}
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={() => void deleteGroup(group)}>
+              <Trash2 />
+              {t('bots.groups.deleteGroupMenu', 'Delete group…')}
+            </DropdownMenuItem>
+          </>
+        }
+      />
       {managing ? (
         <Suspense fallback={null}>
           <LazyBotGroupMembersDialog group={group} onClose={() => setManaging(false)} />

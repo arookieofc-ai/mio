@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { GitPushTarget } from '../../../../src/shared/worktree/types'
 import { worktreeSummaryReplySchema } from './worktree-metadata-reply-schema'
@@ -36,22 +36,14 @@ const worktreeSummarySchema: z.ZodType<MobileWorktreeSummary | null, unknown> =
     .catch(null)
 
 // Refused metadata is a missing hint; callers try another source.
-export const worktreeSummaryRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'worktree.summary-or-skip',
-    method: 'worktree.show',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('worktree-summary', worktreeSummarySchema)
-  })
-)
+export const worktreeSummaryRead = deferredRpc.successOrSkip({
+  name: 'worktree.summary-or-skip',
+  method: 'worktree.show',
+  read: rpcResultVariant('worktree-summary', worktreeSummarySchema)
+})
 
-export const worktreeLinkSet = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'worktree.set-review-link',
-    method: 'worktree.set',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('link-accepted', z.unknown())
-  })
-)
+export const worktreeLinkSet = deferredRpc.requireResultOrThrowMessage({
+  name: 'worktree.set-review-link',
+  method: 'worktree.set',
+  read: rpcResultVariant('link-accepted', z.unknown())
+})

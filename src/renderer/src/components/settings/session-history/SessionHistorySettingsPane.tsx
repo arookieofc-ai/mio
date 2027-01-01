@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import {
   AiVaultSearchSettingsSchema,
   resolveAiVaultSearchSettings
@@ -43,10 +43,7 @@ import { useRuntimeEnvironmentCatalog } from '../runtime-environments/catalog/us
 export function SessionHistorySettingsPane({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => Promise<void>
-}): React.JSX.Element {
+}: SettingsBinding<Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const policy = resolveAiVaultSearchSettings(settings)

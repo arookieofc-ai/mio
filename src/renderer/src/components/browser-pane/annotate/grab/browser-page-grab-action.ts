@@ -4,7 +4,7 @@ import type {
   BrowserGrabScreenshot,
   GrabIntent
 } from '../../../../../../shared/browser/element-grab/browser-grab-types'
-import { formatGrabPayloadAsText } from './GrabConfirmationSheet'
+import { formatGrabPayloadAsText } from './browser-grab-payload-format'
 import type { GrabModeHook } from './useGrabMode'
 import type { BrowserPageGrabToastState } from '../../describe-page/browser-page-types'
 

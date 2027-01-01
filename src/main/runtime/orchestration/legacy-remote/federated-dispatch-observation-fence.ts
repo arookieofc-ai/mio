@@ -93,7 +93,7 @@ function observationFenceMatches(
   )
 }
 
-const federatedDispatchObservationFenceMethods = {
+export const federatedDispatchObservationFenceMethods = {
   captureFederatedDispatchObservationFence,
   captureFederatedDispatchObservationFences,
   projectFederatedDispatchObservation
@@ -101,7 +101,3 @@ const federatedDispatchObservationFenceMethods = {
 
 export type FederatedDispatchObservationFenceMethods =
   typeof federatedDispatchObservationFenceMethods
-
-export function attachFederatedDispatchObservationFence(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, federatedDispatchObservationFenceMethods)
-}

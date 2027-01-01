@@ -7,11 +7,11 @@ import type { IssueSourcePreference } from '../../../shared/repository/repo-type
 import { mapMRToWorkItem } from '../requests/gitlab-response-mapping'
 import { glabApiWithHeaders, withGlabRequestSlot } from '../requests/glab-request-admission'
 import { classifyListFetchError, isRejectedGlabToken } from '../requests/glab-error-classification'
-import { getGlabKnownHosts, type LocalGitExecOptions } from '../projects/gitlab-known-host-probe'
+import type { LocalGitExecOptions } from '../projects/gitlab-known-host-probe'
 import { glabHostnameArgs, glabRepoExecOptions } from '../projects/gitlab-project-ref-resolution'
 import { glabExecFileAsync } from '../../git/command-runner/hosted-cli/glab-exec-file'
 import { parseGlabJsonList, parseGlabPagination } from '../requests/glab-api-response'
-import { resolveIssueSource } from '../issues/gitlab-issue-source-resolution'
+import { resolvePreferredProject } from '../issues/gitlab-issue-source-resolution'
 import { encodedProject } from '../projects/project-path-encoding'
 import { readGlabViewer } from '../requests/gitlab-auth-and-rate-limit'
 import { isTaskRepositoryIneligible } from '../../git/remotes/task-repository-eligibility'
@@ -69,27 +69,21 @@ export async function listMergeRequests(
   localGitOptions: LocalGitExecOptions = {},
   { involvement }: { involvement?: GitLabMRInvolvement } = {}
 ): Promise<ListMergeRequestsResult> {
-  const knownHosts = await getGlabKnownHosts(connectionId, localGitOptions)
-  // Resolve the same preference-selected project as issue listings.
-  const { source: projectRef } = await resolveIssueSource(
+  const empty: ListMergeRequestsResult = { items: [], page, perPage, totalCount: 0, totalPages: 0 }
+  const projectRef = await resolvePreferredProject(
     repoPath,
     preference,
-    knownHosts,
     connectionId,
     localGitOptions
   )
   if (!projectRef) {
     if (await isTaskRepositoryIneligible(repoPath, 'gitlab', connectionId, localGitOptions)) {
-      return { items: [], page, perPage, totalCount: 0, totalPages: 0 }
+      return empty
     }
     if (involvement) {
       // Before the SSH not_found: the task page hides that type, so the empty list would read as "none of yours".
       return {
-        items: [],
-        page,
-        perPage,
-        totalCount: 0,
-        totalPages: 0,
+        ...empty,
         error: {
           type: 'unknown',
           message:
@@ -100,11 +94,7 @@ export async function listMergeRequests(
     if (connectionId) {
       // Without local cwd, an unresolved SSH project could become an unrelated glab repository.
       return {
-        items: [],
-        page,
-        perPage,
-        totalCount: 0,
-        totalPages: 0,
+        ...empty,
         error: {
           type: 'not_found',
           message: 'No GitLab project found for this repository.'
@@ -146,11 +136,7 @@ export async function listMergeRequests(
         }
       },
       (err) => ({
-        items: [],
-        page,
-        perPage,
-        totalCount: 0,
-        totalPages: 0,
+        ...empty,
         error: classifyListFetchError(err, 'merge requests')
       })
     )
@@ -187,11 +173,7 @@ export async function listMergeRequests(
       }
     },
     (err) => ({
-      items: [],
-      page,
-      perPage,
-      totalCount: 0,
-      totalPages: 0,
+      ...empty,
       error:
         err instanceof GitLabSignInRequiredError
           ? { type: 'permission_denied', message: SIGN_IN_REQUIRED_MESSAGE }

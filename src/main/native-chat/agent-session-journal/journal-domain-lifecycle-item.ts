@@ -1,20 +1,15 @@
+import { readJournalTombstone, clearJournalTombstone } from './journal-domain-item-keys'
 import { capturePRPendingAction } from '../../github/pr-watch/pr-pending-actions'
 import type Database from '../../sqlite/sync-database'
-import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
-import type { AgentJournalSubmission } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { JournalStopSettleFact } from './journal-writer-host-facts'
 import type { JournalLifecycleMutationInput } from './writing/journal-lifecycle-mutation'
 import { journalLifecycleMutationItemId } from './writing/journal-lifecycle-mutation'
 import { readJournalDomainDispatchItem } from './journal-domain-dispatch-placement'
 import { writeJournalDomainCurrentItem } from './journal-domain-current-item'
-import { isProviderUserMessageEcho } from './projection/journal-item-echo'
 import { journalItemRevisionValue } from './projection/journal-item-fold'
 import { journalRenderItem } from './projection/journal-render-item'
 import { journalRowBase } from './writing/journal-row-builders'
-import {
-  matchJournalSqlMessageEcho,
-  acceptJournalSqlMessageEcho
-} from './journal-sql-message-effects'
+import { resolveJournalSqlMessageEcho } from './journal-sql-message-effects'
 import { readJournalSqlAcceptedInputs } from './journal-sql-accepted-inputs'
 import { isJournalProviderActivity } from './projection/journal-provider-activity'
 import type { JournalItemRow } from './durable-rows/journal-row-schema'
@@ -35,34 +30,15 @@ export function writeJournalDomainLifecycleItem(
 ) {
   const prefix = [target.sessionId, target.epoch] as const
   const rawId = journalLifecycleMutationItemId(mutation)
-  const alias = db
-    .prepare(
-      `SELECT item_id,echo_declared FROM journal_item_aliases WHERE session_id=? AND epoch=? AND provider_item_id=?`
-    )
-    .get(...prefix, rawId)
-  const declaration = Boolean(alias?.echo_declared) || Object.hasOwn(mutation, 'echoOf')
-  let itemId = alias ? String(alias.item_id) : rawId
-  let echo: AgentJournalSubmission | undefined
-  if (
-    !alias &&
-    !declaration &&
-    mutation.body.kind === 'message' &&
-    isProviderUserMessageEcho(rawId, mutation.body)
-  ) {
-    const head = db
-      .prepare(`SELECT context_boundary FROM journal_chat_state WHERE session_id=? AND epoch=?`)
-      .get(...prefix)!
-    echo = matchJournalSqlMessageEcho(db, prefix, mutation.body, Number(head.context_boundary))
-    if (echo) {
-      itemId = agentJournalSubmissionKey(echo.clientMessageId)
-    }
-  }
+  const { itemId, acceptEcho } = resolveJournalSqlMessageEcho(
+    db,
+    prefix,
+    rawId,
+    mutation.body,
+    mutation
+  )
   const previous = readJournalDomainDispatchItem(db, target, itemId)
-  const tombstone = db
-    .prepare(
-      `SELECT revision FROM journal_item_tombstones WHERE session_id=? AND epoch=? AND item_id=?`
-    )
-    .get(...prefix, itemId)
+  const tombstone = readJournalTombstone(db, target, itemId)
   const revision = Math.max(previous?.item.revision ?? 0, Number(tombstone?.revision ?? 0)) + 1
   const row: JournalItemRow = {
     kind: 'item',
@@ -110,24 +86,9 @@ export function writeJournalDomainLifecycleItem(
     }
   }
   if (tombstone) {
-    db.prepare(
-      `DELETE FROM journal_item_tombstones WHERE session_id=? AND epoch=? AND item_id=?`
-    ).run(...prefix, itemId)
+    clearJournalTombstone(db, target, itemId)
   }
-  if ((!alias && itemId !== rawId) || (!alias?.echo_declared && declaration)) {
-    db.prepare(`INSERT INTO journal_item_aliases(session_id,epoch,provider_item_id,item_id,echo_declared,echo_json) VALUES(?,?,?,?,?,?)
-      ON CONFLICT(session_id,epoch,provider_item_id) DO UPDATE SET echo_declared=excluded.echo_declared,echo_json=excluded.echo_json`).run(
-      ...prefix,
-      rawId,
-      itemId,
-      Number(declaration),
-      declaration ? JSON.stringify(mutation.echoOf ?? null) : null
-    )
-  }
-  const receipt =
-    !declaration && itemId !== rawId
-      ? acceptJournalSqlMessageEcho(db, prefix, rawId, itemId, row, echo)
-      : undefined
+  const receipt = acceptEcho(row)
   if (isJournalProviderActivity(row.recovered, rawId, row.body)) {
     db.prepare(`INSERT INTO journal_provider_activity(session_id,epoch,fence,last_activity_at) VALUES(?,?,?,?)
       ON CONFLICT(session_id,epoch,fence) DO UPDATE SET last_activity_at=MAX(last_activity_at,excluded.last_activity_at)`).run(

@@ -62,7 +62,6 @@ export abstract class AgentHookServerIngestLaunch extends AgentHookServerModelWa
         this.commitStatusRowMutation(undefined, recovered)
         this.scheduleStatusPersist()
         this.notifyStatusChangeListeners()
-        this.onAgentStatus?.({ ...recovered, isReplay: true })
       }
       return
     }

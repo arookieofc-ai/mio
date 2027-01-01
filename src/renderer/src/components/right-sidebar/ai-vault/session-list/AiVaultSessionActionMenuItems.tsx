@@ -15,29 +15,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { AiVaultSessionSurfaceSwitchMenuItems } from './AiVaultSessionSurfaceSwitchMenuItems'
 import { isAiVaultFolderWorkspaceId } from './ai-vault-session-worktree-affordances'
 
-export function SessionActionMenuItems({
-  menuKind = 'dropdown',
-  resumeDisabled,
-  resumeLabel,
-  resumeHidden = false,
-  onResume,
-  onContinueInNewSession,
-  onResumeInNewChat,
-  onResumeInNewCli,
-  onJumpToOriginalPane,
-  showJumpToWorktree,
-  jumpWorkspaceId,
-  onJumpToWorktree,
-  onCopyResume,
-  onCopyId,
-  onCopyPath,
-  onOpenLog,
-  onRevealLog,
-  onOpenCwd,
-  onRevealArtifacts,
-  deleteBlockedReason,
-  onDelete
-}: {
+export function SessionActionMenuItems(props: {
   menuKind?: 'dropdown' | 'context'
   resumeDisabled: boolean
   resumeLabel: string
@@ -63,6 +41,18 @@ export function SessionActionMenuItems({
   deleteBlockedReason: string | null
   onDelete?: () => void
 }) {
+  const {
+    menuKind = 'dropdown',
+    resumeHidden = false,
+    onJumpToOriginalPane,
+    onCopyResume,
+    onOpenLog,
+    onRevealLog,
+    onOpenCwd,
+    onRevealArtifacts,
+    deleteBlockedReason,
+    onDelete
+  } = props
   const t = useTranslate()
   const Item = menuKind === 'context' ? ContextMenuItem : DropdownMenuItem
   const Separator = menuKind === 'context' ? ContextMenuSeparator : DropdownMenuSeparator
@@ -70,10 +60,10 @@ export function SessionActionMenuItems({
   // Why: Jump/Resume items act on this conversation; the hand-off starts a new one, so it sits apart.
   const hasItemsAboveHandOff = Boolean(
     onJumpToOriginalPane ||
-    showJumpToWorktree ||
+    props.showJumpToWorktree ||
     !resumeHidden ||
-    onResumeInNewChat ||
-    onResumeInNewCli ||
+    props.onResumeInNewChat ||
+    props.onResumeInNewCli ||
     onCopyResume
   )
   const deleteLabel = t('auto.components.right.sidebar.AiVaultSessionRow.delete', 'Delete')
@@ -88,10 +78,10 @@ export function SessionActionMenuItems({
           )}
         </Item>
       ) : null}
-      {showJumpToWorktree ? (
-        <Item disabled={!onJumpToWorktree} onSelect={onJumpToWorktree}>
+      {props.showJumpToWorktree ? (
+        <Item disabled={!props.onJumpToWorktree} onSelect={props.onJumpToWorktree}>
           <PanelTopOpen className="size-3.5" />
-          {isAiVaultFolderWorkspaceId(jumpWorkspaceId)
+          {isAiVaultFolderWorkspaceId(props.jumpWorkspaceId)
             ? t(
                 'auto.components.right.sidebar.AiVaultSessionWorktree.jumpToFolder',
                 'Jump to Folder'
@@ -103,17 +93,17 @@ export function SessionActionMenuItems({
         </Item>
       ) : null}
       {!resumeHidden ? (
-        <Item disabled={resumeDisabled} onSelect={onResume}>
+        <Item disabled={props.resumeDisabled} onSelect={props.onResume}>
           <Play className="size-3.5" />
-          {resumeLabel}
+          {props.resumeLabel}
         </Item>
       ) : null}
       <AiVaultSessionSurfaceSwitchMenuItems
         action="resume"
         menuKind={menuKind}
         tooltipSide={menuKind === 'context' ? 'right' : 'left'}
-        onResumeInNewChat={onResumeInNewChat}
-        onResumeInNewCli={onResumeInNewCli}
+        onResumeInNewChat={props.onResumeInNewChat}
+        onResumeInNewCli={props.onResumeInNewCli}
       />
       {onCopyResume ? (
         <Item onSelect={onCopyResume}>
@@ -124,10 +114,10 @@ export function SessionActionMenuItems({
           )}
         </Item>
       ) : null}
-      {onContinueInNewSession ? (
+      {props.onContinueInNewSession ? (
         <>
           {hasItemsAboveHandOff ? <Separator /> : null}
-          <Item onSelect={onContinueInNewSession}>
+          <Item onSelect={props.onContinueInNewSession}>
             <MessageSquarePlus className="size-3.5" />
             {t('components.agentSessionContinuation.handOffToAnotherAgent', 'Hand off to agent')}
           </Item>
@@ -169,11 +159,11 @@ export function SessionActionMenuItems({
         </>
       ) : null}
       <Separator />
-      <Item onSelect={onCopyId}>
+      <Item onSelect={props.onCopyId}>
         {t('auto.components.right.sidebar.AiVaultSessionRow.copySessionId', 'Copy Session ID')}
       </Item>
-      {onCopyPath ? (
-        <Item onSelect={onCopyPath}>
+      {props.onCopyPath ? (
+        <Item onSelect={props.onCopyPath}>
           {t('auto.components.right.sidebar.AiVaultSessionRow.copyLogPath', 'Copy Log Path')}
         </Item>
       ) : null}

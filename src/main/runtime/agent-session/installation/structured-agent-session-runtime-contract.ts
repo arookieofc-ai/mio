@@ -1,5 +1,4 @@
-import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
-import type { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
+import type { StructuredAgentLaunchSources } from '../launch/structured-agent-launch-composition'
 import type { StructuredAgentSessionHostDeps } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import type { AgentSessionAccountKind } from '../../../../shared/agent-session/failures/agent-session-availability'
 import type { StructuredAgentSessionTransportOverrides } from './structured-agent-session-transport-overrides'
@@ -20,6 +19,11 @@ import type { AgentSessionStatusSummary } from '../../../../shared/agent-session
 import type { AgentSessionTurnCompletionEvent } from '../../../../shared/agent-session/view/agent-session-turn-completion-wire'
 import type { LinkedSkills } from '../../../native-chat/native-chat-skill-roots'
 
+type ResolveAgentCommand = (options?: {
+  pathEnv?: string | null
+  homePath?: string
+}) => StructuredAgentCommand
+
 export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportOverrides & {
   /** Host state root. The record store and the journal database both hang off it. */
   stateDirectory: string
@@ -35,14 +39,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   claimKeyId: string
   directWorkspace?: (workspaceId: string) => { id: string; root: string } | null
   resolveWorkspacePath: (workspaceId: string) => Promise<string>
-  resolveCodexCommand?: (options?: {
-    pathEnv?: string | null
-    homePath?: string
-  }) => StructuredAgentCommand
-  resolveClaudeCommand?: (options?: {
-    pathEnv?: string | null
-    homePath?: string
-  }) => StructuredAgentCommand
+  resolveCodexCommand?: ResolveAgentCommand
+  resolveClaudeCommand?: ResolveAgentCommand
   /** Which version-gated flags a Claude CLI takes; absent never passes one. */
   claudeCliFlags?: ClaudeCliFlagSupport
   /** Gives each chat a scratch folder and the visuals skill that teaches it, and sweeps folders
@@ -64,42 +62,21 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   resolveLaunchArgs: (provider: AgentSessionRecord['provider']) => Promise<string[]> | string[]
   /** Required, and asserted at install time — an absent policy must not degrade to a guess. */
   resolveClaudeAuthPolicy: () => Promise<ClaudeStructuredAuthPolicy> | ClaudeStructuredAuthPolicy
-  assertQueuedMessageAllowed?: StructuredAgentSessionHostDeps['assertQueuedMessageAllowed']
-  usageLimitAutoContinue?: StructuredAgentSessionHostDeps['usageLimitAutoContinue']
-  idleSweep?: StructuredAgentSessionHostDeps['idleSweep']
   /** What a chat saved before its agent had modes ran with; fills that chat's mode once. */
   resolveAgentFullAccess?: (agent: string) => boolean
   /** The user's per-agent environment overlay from settings, laid over every agent's base env. */
   resolveAgentLaunchEnv?: (agent: string) => Record<string, string>
   /** The settings a per-agent Command override is read from, for the same agents. */
   resolveAgentCommandSettings?: () => StructuredAgentCommandSettings
-  /** See `StructuredAgentLaunchSources.resolveInstructions`. */
-  resolveSessionInstructions?: (
-    record: AgentSessionRecord,
-    launchDirectory: string,
-    linkedSkills: string | null,
-    eachStart: boolean
-  ) => Promise<string | null>
-  /** See `StructuredAgentLaunchSources.readOnlySession`. */
-  readOnlySession?: (sessionId: string) => ReadOnlySessionMode | null
-  /** See `StructuredAgentLaunchSources.prepareLaunch`. */
-  prepareSessionLaunch?: (record: AgentSessionRecord, launchDirectory: string) => Promise<void>
-  /** See `StructuredAgentLaunchSources.resolveToolServers`. */
-  resolveSessionToolServers?: (
-    record: AgentSessionRecord,
-    launchDirectory: string
-  ) => Promise<SessionMcpTools>
-  /** See `StructuredAgentLaunchSources.resolveLinkedSkills`. */
-  resolveSessionLinkedSkills?: (record: AgentSessionRecord) => Promise<LinkedSkills>
+  resolveSessionInstructions?: StructuredAgentLaunchSources['resolveInstructions']
+  readOnlySession?: StructuredAgentLaunchSources['readOnlySession']
+  prepareSessionLaunch?: StructuredAgentLaunchSources['prepareLaunch']
+  resolveSessionToolServers?: StructuredAgentLaunchSources['resolveToolServers']
+  resolveSessionLinkedSkills?: StructuredAgentLaunchSources['resolveLinkedSkills']
   /** The chat's bot folder brought up to date, as a launch would load it, with no launch
    *  bookkeeping; rejects when it can't be. A resting chat's `/` probe loads the same root. */
   prepareSessionLinkedSkills?: (record: AgentSessionRecord) => Promise<LinkedSkills>
-  /** See `StructuredAgentLaunchSources.reportLinkedSkills`. */
-  reportSessionLinkedSkills?: (sessionId: string, linkedSkills: string | null) => void
-  /** See `StructuredAgentSessionHostDeps.quietTurnEnd`. */
-  quietTurnEnd?: StructuredAgentSessionHostDeps['quietTurnEnd']
-  /** See `StructuredAgentSessionHostDeps.isBotHome`. */
-  isBotHome?: StructuredAgentSessionHostDeps['isBotHome']
+  reportSessionLinkedSkills?: StructuredAgentLaunchSources['reportLinkedSkills']
   resolveEnvironment?: () => Promise<NodeJS.ProcessEnv>
   /** Which login-shell variables Codex and Claude children inherit; absent inherits all. */
   resolveShellEnvironmentPolicy?: () => NativeChatShellEnvironmentPolicy
@@ -109,22 +86,9 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   /** Every structured-session status projection, for host-side reactions such as the first-work
    *  workspace rename that CLI agents get from their hooks. */
   onSessionStatusChanged?: StructuredAgentSessionHostDeps['onSessionStatusChanged']
-  readWorkerDockPresence?: StructuredAgentSessionHostDeps['readWorkerDockPresence']
-  conversationNaming?: StructuredAgentSessionHostDeps['conversationNaming']
-  /** See `StructuredAgentSessionHostDeps.turnContext`. */
-  turnContext?: StructuredAgentSessionHostDeps['turnContext']
-  /** See `StructuredAgentSessionHostDeps.hasOpenDispatch`. */
-  hasOpenDispatch?: StructuredAgentSessionHostDeps['hasOpenDispatch']
-  /** See `StructuredAgentSessionHostDeps.queuedAgentMessageOwed`. */
-  queuedAgentMessageOwed?: StructuredAgentSessionHostDeps['queuedAgentMessageOwed']
   resolveCodexAccountKind?: (home: string) => AgentSessionAccountKind | undefined
   /** Launch prep's sync for a probed home; see `CodexModelCatalogProbeDeps.prepareHome`. */
   prepareCodexCatalogProbeHome?: (homePath: string) => void | Promise<void>
-  /** See `StructuredAgentSessionHostDeps.onMessageAdmitted`. */
-  onMessageAdmitted?: StructuredAgentSessionHostDeps['onMessageAdmitted']
-  /** See `StructuredAgentSessionHostDeps.onSessionTabHidden`. */
-  onSessionTabHidden?: StructuredAgentSessionHostDeps['onSessionTabHidden']
-  assertNoTerminalWriter?: StructuredAgentSessionHostDeps['assertNoTerminalWriter']
   /** Host-owned phone delivery and reconciliation from the current journal projection. */
   attentionDelivery?: StructuredAttentionMobileDelivery
   /** Every live turn completion and pending prompt, with the host's status at that edge. */
@@ -139,12 +103,6 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   /** The account home a structured launch would pin right now, for catalog
    *  reads with no session record. Absent disables the catalog surface. */
   resolveAgentAccountHome?: RuntimeAgentAccountHomeResolver
-  canSwitchAntigravityAccount?: StructuredAgentSessionHostDeps['canSwitchAntigravityAccount']
-  resolveSwitchAccountHome?: StructuredAgentSessionHostDeps['resolveSwitchAccountHome']
-  /** See `StructuredAgentSessionHostDeps.launchAccountHome`. */
-  launchAccountHome?: StructuredAgentSessionHostDeps['launchAccountHome']
-  /** See `StructuredAgentSessionHostDeps.launchTools`. */
-  launchTools?: StructuredAgentSessionHostDeps['launchTools']
   /** That account home, prepared for a start of `record` in `launchDirectory`. */
   prepareLaunchAccountHome?: (
     record: AgentSessionRecord,
@@ -154,5 +112,25 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   ) => Promise<AgentSessionAccountHome | null>
 } & Pick<
     StructuredAgentSessionHostDeps,
-    'onRequestFailure' | 'onIdleProviderDeath' | 'onUserClosedProvider' | 'statusSink'
+    | 'assertNoTerminalWriter'
+    | 'assertQueuedMessageAllowed'
+    | 'canSwitchAntigravityAccount'
+    | 'conversationNaming'
+    | 'hasOpenDispatch'
+    | 'idleSweep'
+    | 'isBotHome'
+    | 'launchAccountHome'
+    | 'launchTools'
+    | 'onIdleProviderDeath'
+    | 'onMessageAdmitted'
+    | 'onRequestFailure'
+    | 'onSessionTabHidden'
+    | 'onUserClosedProvider'
+    | 'queuedAgentMessageOwed'
+    | 'quietTurnEnd'
+    | 'readWorkerDockPresence'
+    | 'resolveSwitchAccountHome'
+    | 'statusSink'
+    | 'turnContext'
+    | 'usageLimitAutoContinue'
   >

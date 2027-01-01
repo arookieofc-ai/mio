@@ -9,7 +9,12 @@ export type GitLabRawUser = {
 }
 
 export function mapGitLabUser(raw: GitLabRawUser | null | undefined): GitLabAssignableUser | null {
-  if (!raw?.username) {
+  return raw === null || raw === undefined ? null : mapGitLabReviewer(raw)
+}
+
+// A malformed null reviewer in a mutation response must still fail the update.
+export function mapGitLabReviewer(raw: GitLabRawUser): GitLabAssignableUser | null {
+  if (!raw.username) {
     return null
   }
   return {

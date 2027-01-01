@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as z from 'zod'
-import {
-  bindDeferredRpcOperation,
-  defineRpcOperation
-} from '../../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import type { ConnectionState } from '../../../../transport/connection/connection-state'
@@ -49,15 +46,11 @@ const NONE: readonly MobileWorkerApproval[] = []
 // Why 5 s: a host ends a stream rarely; reopen without hammering it.
 const RETRY_MS = 5_000
 
-const approvalAnswer = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'orchestration.approval-answer',
-    method: 'orchestration.approvalAnswer',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('approval-answer', z.looseObject({ approvalId: z.string() }))
-  })
-)
+const approvalAnswer = deferredRpc.requireResultOrThrowMessage({
+  name: 'orchestration.approval-answer',
+  method: 'orchestration.approvalAnswer',
+  read: rpcResultVariant('approval-answer', z.looseObject({ approvalId: z.string() }))
+})
 
 const lapsed = ({ approval }: MobileWorkerApproval, now: number): boolean =>
   approval.expiresAt !== undefined && Date.parse(approval.expiresAt) + LAPSE_GRACE_MS <= now

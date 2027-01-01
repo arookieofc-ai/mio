@@ -1,16 +1,14 @@
 import { open, realpath } from 'node:fs/promises'
 import { normalize } from 'node:path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../../shared/schema/lazy-zod-schema'
 import type { AgentSessionProviderHandleChain } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 
-const headerSchema = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('session'),
-    cwd: z.string().min(1),
-    id: z.string().optional()
-  })
-)
+const headerSchema = lazyZodObject(() => ({
+  type: z.literal('session'),
+  cwd: z.string().min(1),
+  id: z.string().optional()
+}))
 
 export async function readPiSessionHeader(
   file: string

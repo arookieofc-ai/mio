@@ -16,19 +16,14 @@ export function providerSessionIndexKey(
 
 /** Key-only query dependencies; accepted records stay in their existing owner. */
 export class AgentStatusQueryIndex {
-  private readonly associations = new Map<
-    string,
-    { tabs: Set<string>; sessions: Set<string>; sessionIds: Set<string> }
-  >()
+  private readonly associations = new Map<string, { tabs: Set<string>; sessions: Set<string> }>()
   readonly byTab = new Map<string, Set<string>>()
-  readonly bySessionId = new Map<string, Set<string>>()
   readonly bySession = new Map<string, Set<string>>()
 
   update(paneKey: string, rows: readonly AgentStatusIpcPayload[]): void {
     const previous = this.associations.get(paneKey)
     const tabs = new Set<string>(),
-      sessions = new Set<string>(),
-      sessionIds = new Set<string>()
+      sessions = new Set<string>()
     for (const row of rows) {
       const tabId = row.tabId ?? parsePaneKey(row.paneKey)?.tabId
       if (tabId) {
@@ -36,7 +31,6 @@ export class AgentStatusQueryIndex {
       }
       if (row.providerSession) {
         sessions.add(providerSessionIndexKey(row.agentType, row.providerSession))
-        sessionIds.add(row.providerSession.id)
       }
     }
     const replace = (
@@ -61,10 +55,9 @@ export class AgentStatusQueryIndex {
       }
     }
     replace(this.byTab, previous?.tabs, tabs)
-    replace(this.bySessionId, previous?.sessionIds, sessionIds)
     replace(this.bySession, previous?.sessions, sessions)
     if (tabs.size || sessions.size) {
-      this.associations.set(paneKey, { tabs, sessions, sessionIds })
+      this.associations.set(paneKey, { tabs, sessions })
     } else {
       this.associations.delete(paneKey)
     }

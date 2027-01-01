@@ -10,84 +10,14 @@ import type { ChecksPanelAiQueueState } from '../review-actions/use-checks-panel
 import type { ChecksPanelReviewState } from '../review-state/use-checks-panel-review-state'
 import type { ChecksPanelComposerState } from '../review-actions/use-checks-panel-composer-state'
 
-export type ChecksPanelActiveContentModel = Pick<
-  ChecksPanelControllerState,
-  | 'activeConnectionId'
-  | 'activeSourceControlLaunchPlatform'
-  | 'activeWorktree'
-  | 'activeWorktreeId'
-  | 'agentComposerState'
-  | 'checks'
-  | 'checksError'
-  | 'checksLoaded'
-  | 'checksLoading'
-  | 'claimedCommentResolutionRef'
-  | 'commentResolutionLaunchAcceptedRef'
-  | 'comments'
-  | 'commentsLoaded'
-  | 'commentsLoading'
-  | 'commentsSelectionClearRequest'
-  | 'conflictDetailsRefreshing'
-  | 'detachedHeadDisplay'
-  | 'editingTitle'
-  | 'gitLabPipelineCheck'
-  | 'isFixingChecksWithAI'
-  | 'isRefreshing'
-  | 'isResolvingConflictsWithAI'
-  | 'pendingCommentResolutionRef'
-  | 'repo'
-  | 'saveLaunchActionDefault'
-  | 'setAgentComposerState'
-  | 'settings'
-  | 'titleDraft'
-  | 'titleInputRef'
-  | 'titleSaving'
-  | 'setTitleDraft'
-> &
-  Pick<
-    ChecksPanelContextState,
-    | 'activeConflictReview'
-    | 'activeGitLabReview'
-    | 'activeReview'
-    | 'pr'
-    | 'setChecksPanelContentRef'
-  > &
-  Pick<
-    ChecksPanelCommentResolutionState,
-    | 'aiActionDisabledReason'
-    | 'fixChecksDisabledReason'
-    | 'canTargetPRComments'
-    | 'commentsDisabledReason'
-    | 'handleResolve'
-    | 'resolveCommentsWithAIDisabledReason'
-  > &
-  Pick<ChecksPanelReviewDataState, 'getGitLabProjectRef' | 'handleLoadCheckDetails'> &
-  Pick<
-    ChecksPanelCommentMutationState,
-    | 'handleAddPRComment'
-    | 'handleDeleteComment'
-    | 'handleEditComment'
-    | 'handleReplyToComment'
-    | 'handleSetReaction'
-  > &
-  Pick<
-    ChecksPanelEntryRefreshAndTitleActionsState,
-    | 'handleCancelEdit'
-    | 'handleSaveTitle'
-    | 'handleStartEdit'
-    | 'handleTitleKeyDown'
-    | 'refreshHostedReviewAfterMutation'
-  > &
-  Pick<
-    ChecksPanelCheckAndReviewActionsState,
-    | 'canUnlinkReview'
-    | 'handleFixChecksWithAI'
-    | 'handleLinkAnotherReview'
-    | 'handleOpenPR'
-    | 'handleOpenStackPR'
-    | 'handleUnlinkReview'
-  > &
-  Pick<ChecksPanelRefreshState, 'handleRefresh' | 'manualRefreshError'> &
-  Pick<ChecksPanelAiQueueState, 'handleResolveCommentsWithAI' | 'handleResolveConflictsWithAI'> &
-  Pick<ChecksPanelReviewState, 'sourceControlAiActionsVisible'> &
-  Pick<ChecksPanelComposerState, 'stateRequestKey'>
+export type ChecksPanelActiveContentModel = ChecksPanelControllerState &
+  ChecksPanelContextState &
+  ChecksPanelCommentResolutionState &
+  ChecksPanelReviewDataState &
+  ChecksPanelCommentMutationState &
+  ChecksPanelEntryRefreshAndTitleActionsState &
+  ChecksPanelCheckAndReviewActionsState &
+  ChecksPanelRefreshState &
+  ChecksPanelAiQueueState &
+  ChecksPanelReviewState &
+  ChecksPanelComposerState

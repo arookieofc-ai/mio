@@ -7,7 +7,8 @@ import { inlineEditPrompt, parseInlineEdit } from '../../../../../shared/editor/
 import { generateWorkspaceText } from '../../../files/generate-workspace-text'
 import { normalizeRuntimeRelativePath } from '../../../files/paths/runtime-relative-paths'
 import { stripHiddenPromptCharacters } from '../../../../../shared/text/prompt-hidden-characters'
-import { defineMethod, type RpcContext } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
+import type { RpcContext } from '../../core'
 import { requireDesktopEditor, resolveOpenIdeaWorkspace } from './openidea-workspace'
 
 const byRuntime = new WeakMap<RpcContext['runtime'], Map<string, AbortController>>()
@@ -17,11 +18,10 @@ function editKey(ctx: RpcContext, worktree: string, runId: string) {
 }
 
 export const EDITOR_INLINE_EDIT_METHODS = [
-  defineMethod({
-    name: 'editor.inlineEdit',
-    permission: 'workspace',
-    params: EditorInlineEdit,
-    handler: async ({ worktree, runId, agent, expectedRoot, ...input }, ctx) => {
+  workspaceMethod(
+    'editor.inlineEdit',
+    EditorInlineEdit,
+    async ({ worktree, runId, agent, expectedRoot, ...input }, ctx) => {
       const key = editKey(ctx, worktree, runId)
       const running = byRuntime.get(ctx.runtime) ?? new Map<string, AbortController>()
       byRuntime.set(ctx.runtime, running)
@@ -63,19 +63,14 @@ export const EDITOR_INLINE_EDIT_METHODS = [
         running.delete(key)
       }
     }
-  }),
-  defineMethod({
-    name: 'editor.cancelInlineEdit',
-    permission: 'workspace',
-    params: CancelInlineEdit,
-    handler: async ({ worktree, runId }, ctx) => {
-      const key = editKey(ctx, worktree, runId)
-      const job = byRuntime.get(ctx.runtime)?.get(key)
-      if (!job) {
-        return { canceled: false }
-      }
-      job.abort()
-      return { canceled: true }
+  ),
+  workspaceMethod('editor.cancelInlineEdit', CancelInlineEdit, async ({ worktree, runId }, ctx) => {
+    const key = editKey(ctx, worktree, runId)
+    const job = byRuntime.get(ctx.runtime)?.get(key)
+    if (!job) {
+      return { canceled: false }
     }
+    job.abort()
+    return { canceled: true }
   })
 ]

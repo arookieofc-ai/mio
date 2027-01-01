@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { basename, join, posix } from 'node:path'
 import { z } from 'zod'
 import { claudeAccountIdentityKey } from '../../../shared/claude-account-identity'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../shared/schema/lazy-zod-schema'
 import { writePrivateProviderFile } from '../../credentials/private-provider-file'
 import { writeActiveClaudeKeychainCredentials } from '../runtime-auth/keychain'
 import type {
@@ -22,32 +22,30 @@ import { writeGuestSecretFile } from './claude-reauth-credentials'
 import { readClaudeStateObject } from './claude-reauth-staging'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
 
-const loginSchema = lazyZodSchema(() =>
-  z.object({
-    auth: z.object({
-      claudeAiOauth: z.object({
-        accessToken: z.string().trim().min(1),
-        refreshToken: z.string().trim().min(1),
-        expiresAt: z.number().nonnegative(),
-        refreshTokenExpiresAt: z.number().optional(),
-        scopes: z.array(z.string()).optional(),
-        subscriptionType: z.string().nullish(),
-        rateLimitTier: z.string().nullish()
-      })
-    }),
-    profile: z.object({
-      emailAddress: z.string().trim().min(1).max(320),
-      accountUuid: z.string().optional(),
-      organizationUuid: z.string().nullish(),
-      organizationName: z.string().nullish(),
-      displayName: z.string().nullish(),
-      organizationRole: z.string().nullish(),
-      workspaceRole: z.string().nullish(),
-      billingType: z.string().nullish(),
-      hasExtraUsageEnabled: z.boolean().optional()
+const loginSchema = lazyZodObject(() => ({
+  auth: z.object({
+    claudeAiOauth: z.object({
+      accessToken: z.string().trim().min(1),
+      refreshToken: z.string().trim().min(1),
+      expiresAt: z.number().nonnegative(),
+      refreshTokenExpiresAt: z.number().optional(),
+      scopes: z.array(z.string()).optional(),
+      subscriptionType: z.string().nullish(),
+      rateLimitTier: z.string().nullish()
     })
+  }),
+  profile: z.object({
+    emailAddress: z.string().trim().min(1).max(320),
+    accountUuid: z.string().optional(),
+    organizationUuid: z.string().nullish(),
+    organizationName: z.string().nullish(),
+    displayName: z.string().nullish(),
+    organizationRole: z.string().nullish(),
+    workspaceRole: z.string().nullish(),
+    billingType: z.string().nullish(),
+    hasExtraUsageEnabled: z.boolean().optional()
   })
-)
+}))
 
 export type MagpieClaudeLogin = {
   auth: Record<string, unknown>

@@ -42,143 +42,77 @@ import {
   SheetsUpsertParams,
   SheetsWriteParams
 } from '../../../../shared/rpc-contract/google-files-params'
-import { defineMethod } from '../core'
+import { workspaceMethod } from './method-by-permission'
 import { attributedGoogleText, googleApiFmioller, googleWriteAskedBy } from '../google-caller-api'
 
 export const GOOGLE_FILES_METHODS = [
-  defineMethod({
-    name: 'google.drive.search',
-    permission: 'workspace',
-    params: DriveSearchParams,
-    handler: async (params, context) =>
-      searchDrive(await googleApiFmioller(params, context), params)
-  }),
-  defineMethod({
-    name: 'google.drive.list',
-    permission: 'workspace',
-    params: DriveListParams,
-    handler: async (params, context) =>
-      searchDrive(await googleApiFmioller(params, context), { ...params, in: params.folder })
-  }),
-  defineMethod({
-    name: 'google.drive.read',
-    permission: 'workspace',
-    params: DriveReadParams,
-    handler: async (params, context) => readDrive(await googleApiFmioller(params, context), params)
-  }),
-  defineMethod({
-    name: 'google.drive.download',
-    permission: 'workspace',
-    params: DriveDownloadParams,
-    handler: async (params, context) =>
-      downloadDrive(await googleApiFmioller(params, context), params.ref)
-  }),
-  defineMethod({
-    name: 'google.drive.upload',
-    permission: 'workspace',
-    params: DriveUploadParams,
-    handler: async (params, context) =>
-      uploadDrive(await googleApiFmioller(params, context), {
-        ...params,
-        askedBy: await googleWriteAskedBy(params, context)
-      })
-  }),
-  defineMethod({
-    name: 'google.drive.mkdir',
-    permission: 'workspace',
-    params: DriveMkdirParams,
-    handler: async (params, context) =>
-      makeFolder(await googleApiFmioller(params, context), {
-        ...params,
-        askedBy: await googleWriteAskedBy(params, context)
-      })
-  }),
-  defineMethod({
-    name: 'google.drive.move',
-    permission: 'workspace',
-    params: DriveMoveParams,
-    handler: async (params, context) => moveDrive(await googleApiFmioller(params, context), params)
-  }),
-  defineMethod({
-    name: 'google.drive.share',
-    permission: 'workspace',
-    params: DriveShareParams,
-    handler: async (params, context) =>
-      shareDrive(await googleApiFmioller(params, context), {
-        ...params,
-        askedBy: await googleWriteAskedBy(params, context)
-      })
-  }),
-  defineMethod({
-    name: 'google.docs.read',
-    permission: 'workspace',
-    params: DocsReadParams,
-    handler: async (params, context) => readDoc(await googleApiFmioller(params, context), params)
-  }),
-  defineMethod({
-    name: 'google.docs.create',
-    permission: 'workspace',
-    params: DocsCreateParams,
-    handler: async (params, context) =>
-      createDoc(await googleApiFmioller(params, context), {
-        ...params,
-        askedBy: await googleWriteAskedBy(params, context)
-      })
-  }),
-  defineMethod({
-    name: 'google.docs.append',
-    permission: 'workspace',
-    params: DocsAppendParams,
-    handler: async (params, context) => appendDoc(await googleApiFmioller(params, context), params)
-  }),
-  defineMethod({
-    name: 'google.docs.replace',
-    permission: 'workspace',
-    params: DocsReplaceParams,
-    handler: async (params, context) =>
-      replaceInDoc(await googleApiFmioller(params, context), params)
-  }),
-  defineMethod({
-    name: 'google.docs.comment',
-    permission: 'workspace',
-    params: DocsCommentParams,
-    handler: async (params, context) =>
-      commentOnDoc(await googleApiFmioller(params, context), {
-        ...params,
-        text: (await attributedGoogleText(params.text, params, context)) ?? params.text
-      })
-  }),
-  defineMethod({
-    name: 'google.sheets.create',
-    permission: 'workspace',
-    params: SheetsCreateParams,
-    handler: async (params, context) =>
-      createSheet(await googleApiFmioller(params, context), params.title)
-  }),
-  defineMethod({
-    name: 'google.sheets.read',
-    permission: 'workspace',
-    params: SheetsReadParams,
-    handler: async (params, context) => readSheet(await googleApiFmioller(params, context), params)
-  }),
-  defineMethod({
-    name: 'google.sheets.write',
-    permission: 'workspace',
-    params: SheetsWriteParams,
-    handler: async (params, context) => writeSheet(await googleApiFmioller(params, context), params)
-  }),
-  defineMethod({
-    name: 'google.sheets.append',
-    permission: 'workspace',
-    params: SheetsAppendParams,
-    handler: async (params, context) =>
-      appendSheet(await googleApiFmioller(params, context), params)
-  }),
-  defineMethod({
-    name: 'google.sheets.upsert',
-    permission: 'workspace',
-    params: SheetsUpsertParams,
-    handler: async (params, context) =>
-      upsertSheet(await googleApiFmioller(params, context), params)
-  })
+  workspaceMethod('google.drive.search', DriveSearchParams, async (params, context) =>
+    searchDrive(await googleApiFmioller(params, context), params)
+  ),
+  workspaceMethod('google.drive.list', DriveListParams, async (params, context) =>
+    searchDrive(await googleApiFmioller(params, context), { ...params, in: params.folder })
+  ),
+  workspaceMethod('google.drive.read', DriveReadParams, async (params, context) =>
+    readDrive(await googleApiFmioller(params, context), params)
+  ),
+  workspaceMethod('google.drive.download', DriveDownloadParams, async (params, context) =>
+    downloadDrive(await googleApiFmioller(params, context), params.ref)
+  ),
+  workspaceMethod('google.drive.upload', DriveUploadParams, async (params, context) =>
+    uploadDrive(await googleApiFmioller(params, context), {
+      ...params,
+      askedBy: await googleWriteAskedBy(params, context)
+    })
+  ),
+  workspaceMethod('google.drive.mkdir', DriveMkdirParams, async (params, context) =>
+    makeFolder(await googleApiFmioller(params, context), {
+      ...params,
+      askedBy: await googleWriteAskedBy(params, context)
+    })
+  ),
+  workspaceMethod('google.drive.move', DriveMoveParams, async (params, context) =>
+    moveDrive(await googleApiFmioller(params, context), params)
+  ),
+  workspaceMethod('google.drive.share', DriveShareParams, async (params, context) =>
+    shareDrive(await googleApiFmioller(params, context), {
+      ...params,
+      askedBy: await googleWriteAskedBy(params, context)
+    })
+  ),
+  workspaceMethod('google.docs.read', DocsReadParams, async (params, context) =>
+    readDoc(await googleApiFmioller(params, context), params)
+  ),
+  workspaceMethod('google.docs.create', DocsCreateParams, async (params, context) =>
+    createDoc(await googleApiFmioller(params, context), {
+      ...params,
+      askedBy: await googleWriteAskedBy(params, context)
+    })
+  ),
+  workspaceMethod('google.docs.append', DocsAppendParams, async (params, context) =>
+    appendDoc(await googleApiFmioller(params, context), params)
+  ),
+  workspaceMethod('google.docs.replace', DocsReplaceParams, async (params, context) =>
+    replaceInDoc(await googleApiFmioller(params, context), params)
+  ),
+  workspaceMethod('google.docs.comment', DocsCommentParams, async (params, context) =>
+    commentOnDoc(await googleApiFmioller(params, context), {
+      ...params,
+      text: (await attributedGoogleText(params.text, params, context)) ?? params.text
+    })
+  ),
+  workspaceMethod('google.sheets.create', SheetsCreateParams, async (params, context) =>
+    createSheet(await googleApiFmioller(params, context), params.title)
+  ),
+  workspaceMethod('google.sheets.read', SheetsReadParams, async (params, context) =>
+    readSheet(await googleApiFmioller(params, context), params)
+  ),
+  workspaceMethod('google.sheets.write', SheetsWriteParams, async (params, context) =>
+    writeSheet(await googleApiFmioller(params, context), params)
+  ),
+  workspaceMethod('google.sheets.append', SheetsAppendParams, async (params, context) =>
+    appendSheet(await googleApiFmioller(params, context), params)
+  ),
+  workspaceMethod('google.sheets.upsert', SheetsUpsertParams, async (params, context) =>
+    upsertSheet(await googleApiFmioller(params, context), params)
+  )
 ] as const

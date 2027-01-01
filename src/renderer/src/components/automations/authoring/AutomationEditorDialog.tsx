@@ -93,7 +93,12 @@ function automationDraftKey(draft: AutomationDraft): string {
   return JSON.stringify(draft.preset === 'custom' ? draft : { ...draft, customSchedule: '' })
 }
 
-export type AutomationEditorSettingsProps = {
+export type AutomationDraftBinding = {
+  draft: AutomationDraft
+  onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
+}
+
+export type AutomationEditorSettingsProps = AutomationDraftBinding & {
   launchAuthority?: AutomationAuthorityRef
   isEditing: boolean
   repos: readonly Repo[]
@@ -103,13 +108,11 @@ export type AutomationEditorSettingsProps = {
   repoMap: Map<string, Repo>
   worktrees: Worktree[]
   settings: GlobalSettings | null
-  draft: AutomationDraft
   /** Bots this computer can run an automation as. */
   bots: readonly Bot[]
   onProjectChange: (projectId: string) => void
   getRepoHostLabel?: (repo: Repo) => string | null | undefined
   allowAddProject?: boolean
-  onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
   onSetupDecisionTouched: () => void
 }
 
@@ -130,39 +133,23 @@ type AutomationEditorDialogProps = AutomationEditorSettingsProps & {
   onSave: () => void
 }
 
-export function AutomationEditorDialog({
-  launchAuthority,
-  open,
-  isEditing,
-  isSaving,
-  canSave,
-  repos,
-  projectHostSetups,
-  automationYamlHooksByRepoKey,
-  getAutomationHooksCacheKey,
-  repoMap,
-  worktrees,
-  settings,
-  draft,
-  bots,
-  createDestination,
-  editDestination,
-  notice,
-  onNoticeRecover,
-  onNoticeDismiss,
-  onProjectChange,
-  getRepoHostLabel,
-  allowAddProject,
-  onOpenChange,
-  onDraftChange,
-  onSetupDecisionTouched,
-  onApplyTemplate,
-  onSave
-}: AutomationEditorDialogProps): React.JSX.Element {
+export function AutomationEditorDialog(props: AutomationEditorDialogProps): React.JSX.Element {
+  const {
+    open,
+    isEditing,
+    canSave,
+    settings,
+    draft,
+    notice,
+    onProjectChange,
+    onOpenChange,
+    onDraftChange,
+    onApplyTemplate
+  } = props
   const [templateOpen, setTemplateOpen] = React.useState(false)
   const dialogContentRef = React.useRef<HTMLDivElement>(null)
   const isCreateMode = !isEditing
-  const selectedDestination = isCreateMode ? createDestination : editDestination
+  const selectedDestination = isCreateMode ? props.createDestination : props.editDestination
   const hostKey =
     selectedDestination?.resolution.status === 'ready'
       ? selectedDestination.resolution.entry.stableKey
@@ -261,26 +248,26 @@ export function AutomationEditorDialog({
           />
           <AutomationEditorSettingsSidebar
             launchWorkspace={launchWorkspace}
-            launchAuthority={launchAuthority}
+            launchAuthority={props.launchAuthority}
             destination={destination}
             surface={surface}
             chatSupported={chatSupported}
-            repos={repos}
-            projectHostSetups={projectHostSetups}
-            automationYamlHooksByRepoKey={automationYamlHooksByRepoKey}
-            getAutomationHooksCacheKey={getAutomationHooksCacheKey}
-            repoMap={repoMap}
-            worktrees={worktrees}
+            repos={props.repos}
+            projectHostSetups={props.projectHostSetups}
+            automationYamlHooksByRepoKey={props.automationYamlHooksByRepoKey}
+            getAutomationHooksCacheKey={props.getAutomationHooksCacheKey}
+            repoMap={props.repoMap}
+            worktrees={props.worktrees}
             settings={settings}
             draft={draft}
             visibleAgents={visibleAgents}
             pickerTriggerClassName={AUTOMATION_EDITOR_PICKER_TRIGGER_CLASS}
             onProjectChange={handleProjectChange}
-            getRepoHostLabel={getRepoHostLabel}
-            allowAddProject={allowAddProject}
+            getRepoHostLabel={props.getRepoHostLabel}
+            allowAddProject={props.allowAddProject}
             onDraftChange={handleDraftChange}
-            onSetupDecisionTouched={onSetupDecisionTouched}
-            bots={bots}
+            onSetupDecisionTouched={props.onSetupDecisionTouched}
+            bots={props.bots}
             isEditing={isEditing}
             onClose={() => onOpenChange(false)}
           />
@@ -289,17 +276,17 @@ export function AutomationEditorDialog({
         <AutomationOwnerConflictNotice
           notice={notice ?? null}
           className="mx-5 mb-1"
-          onRecover={onNoticeRecover}
-          onDismiss={onNoticeDismiss}
+          onRecover={props.onNoticeRecover}
+          onDismiss={props.onNoticeDismiss}
         />
 
         <AutomationEditorDialogFooter
           isEditing={isEditing}
-          isSaving={isSaving}
+          isSaving={props.isSaving}
           canSave={canSave && (surface !== 'chat' || chatSupported === true)}
-          hasProjects={repos.length > 0 || draft.bot !== null}
+          hasProjects={props.repos.length > 0 || draft.bot !== null}
           onOpenChange={onOpenChange}
-          onSave={onSave}
+          onSave={props.onSave}
         />
       </DialogContent>
     </Dialog>

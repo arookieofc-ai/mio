@@ -20,7 +20,8 @@ import {
   signOutMcpServer
 } from '../../../mcp-servers/mcp-host-list-sign-in'
 import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
-import { defineMethod, type RpcContext } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import type { RpcContext } from '../core'
 import { inHostWords } from './bots-tools-owned-sign-in'
 import { changed, onHost } from './mcp-servers'
 
@@ -33,11 +34,10 @@ function signInOwner(context: RpcContext): string {
 }
 
 export const MCP_SERVER_SIGN_IN_METHODS = [
-  defineMethod({
-    name: 'mcpServers.signIn.start',
-    permission: 'workspace',
-    params: McpServerSignInStart,
-    handler: (params, context): Promise<BotToolSignInAttemptView> =>
+  workspaceMethod(
+    'mcpServers.signIn.start',
+    McpServerSignInStart,
+    (params, context): Promise<BotToolSignInAttemptView> =>
       onHost(context, async () => {
         const owner = signInOwner(context)
         return inHostWords(async () => {
@@ -48,43 +48,27 @@ export const MCP_SERVER_SIGN_IN_METHODS = [
           return startBotToolSignInAttempt(owner, key, params.mode)
         })
       })
-  }),
-  defineMethod({
-    name: 'mcpServers.signOut',
-    permission: 'workspace',
-    params: McpServerTarget,
-    handler: (params, context) =>
-      onHost(context, async () => changed(await signOutMcpServer(params.id)), true)
-  }),
-  defineMethod({
-    name: 'mcpServers.signIn.wait',
-    permission: 'workspace',
-    params: McpServerSignInWait,
-    handler: (params, context) =>
-      onHost(context, () =>
-        waitBotToolSignInAttempt(
-          signInOwner(context),
-          params.flowId,
-          params.afterRevision,
-          context.signal
-        )
+  ),
+  workspaceMethod('mcpServers.signOut', McpServerTarget, (params, context) =>
+    onHost(context, async () => changed(await signOutMcpServer(params.id)), true)
+  ),
+  workspaceMethod('mcpServers.signIn.wait', McpServerSignInWait, (params, context) =>
+    onHost(context, () =>
+      waitBotToolSignInAttempt(
+        signInOwner(context),
+        params.flowId,
+        params.afterRevision,
+        context.signal
       )
-  }),
-  defineMethod({
-    name: 'mcpServers.signIn.finish',
-    permission: 'workspace',
-    params: McpServerSignInFinish,
-    handler: (params, context) =>
-      onHost(context, async () => {
-        const owner = signInOwner(context)
-        return inHostWords(() => finishBotToolSignInAttempt(owner, params.flowId, params.query))
-      })
-  }),
-  defineMethod({
-    name: 'mcpServers.signIn.cancel',
-    permission: 'workspace',
-    params: McpServerSignInFlow,
-    handler: (params, context) =>
-      onHost(context, async () => cancelBotToolSignInAttempt(signInOwner(context), params.flowId))
-  })
+    )
+  ),
+  workspaceMethod('mcpServers.signIn.finish', McpServerSignInFinish, (params, context) =>
+    onHost(context, async () => {
+      const owner = signInOwner(context)
+      return inHostWords(() => finishBotToolSignInAttempt(owner, params.flowId, params.query))
+    })
+  ),
+  workspaceMethod('mcpServers.signIn.cancel', McpServerSignInFlow, (params, context) =>
+    onHost(context, async () => cancelBotToolSignInAttempt(signInOwner(context), params.flowId))
+  )
 ]

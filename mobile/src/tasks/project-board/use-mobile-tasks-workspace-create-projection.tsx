@@ -10,7 +10,7 @@ import {
 import { deriveWorkspaceSshGate } from '../../new-workspace/creation/workspace-ssh-gate'
 import { parseSparsePresetDirectories } from '../../new-workspace/creation/sparse-preset-draft'
 import { readSparsePresetNameProblem } from '../../../../src/shared/worktree/creation/sparse-preset-draft-rules'
-import { resolveComposerBranchSelection } from '../../new-workspace/source-selection/mobile-composer-branch-selection'
+import { resolveComposerBranchSelection } from '../../../../src/shared/new-workspace/composer-branch-selection'
 import { useCallback, useMemo } from 'react'
 import { listedAgentIds } from '../../../../src/shared/agent-launch/picker/agent-launch-picker-listing'
 import {
@@ -219,7 +219,8 @@ export function useMobileTasksWorkspaceCreateProjection(model: ProjectMetadataLo
         refName: branch.refName,
         localBranchName: branch.localBranchName,
         currentName: workspaceNameDraft,
-        lastAutoName: workspaceLastAutoName
+        lastAutoName: workspaceLastAutoName,
+        matchNamePrefix: false
       })
       setWorkspaceBaseBranch(branch)
       setWorkspaceBranchAutoName(selection.branchAutoName)

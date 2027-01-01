@@ -2,7 +2,11 @@ import type { GhAccountBinding } from '../../../github/accounts/account-binding'
 import type { AppStarSource } from '../../../github/repositories/gh-star-source'
 import type { GhAuthDiagnostic } from '../../../github/accounts/auth-types'
 import type { TaskSourceContext } from '../../../work-items/task-source-context'
-import type { PRCheckDetail, PRCheckRunDetails } from '../../../github/checks/check-types'
+import type {
+  PRCheckDetail,
+  PRCheckRunDetails,
+  GitHubRerunPRChecksResult
+} from '../../../github/checks/check-types'
 import type {
   GitHubCommentResult,
   GitHubPRReviewCommentInput,
@@ -29,29 +33,45 @@ import type {
 import type { GetRateLimitResult } from '../../../github/api/rate-limit-types'
 import type { GitHubRepoSelectorArgs } from './github-work-item-api'
 
+type RepoPathArgs = {
+  repoPath: string
+  repoId?: string
+}
+
+type PullRequestRepoArgs = RepoPathArgs & {
+  repoOwnerExecutionHostId?: string
+  sourceContext?: TaskSourceContext | null
+  prRepo?: GitHubOwnerRepo | null
+}
+
+type PullRequestArgs = GitHubRepoSelectorArgs & {
+  prNumber: number
+  prRepo?: GitHubOwnerRepo | null
+}
+
+type PullRequestReviewersArgs = PullRequestArgs & {
+  reviewers: string[]
+}
+
+type PullRequestMutationResult = { ok: true } | { ok: false; error: string }
+
 export type GithubPullRequestApi = {
   viewer: () => Promise<GitHubViewer | null>
-  repoSlug: (args: {
-    repoPath: string
-    repoId?: string
-  }) => Promise<{ owner: string; repo: string; host?: string } | null>
-  repoUpstream: (args: {
-    repoPath: string
-    repoId?: string
-  }) => Promise<{ owner: string; repo: string; host?: string } | null>
-  prForBranch: (args: {
-    repoPath: string
-    repoId?: string
-    repoOwnerExecutionHostId?: string
-    branch: string
-    linkedPRNumber?: number | null
-    linkedPRUrl?: string
-    fallbackPRNumber?: number | null
-    acceptMergedFallbackPR?: boolean
-    currentHeadOid?: string | null
-    wakeWslDistro?: boolean
-    userRefresh?: boolean
-  }) => Promise<PRInfo | null>
+  repoSlug: (args: RepoPathArgs) => Promise<GitHubOwnerRepo | null>
+  repoUpstream: (args: RepoPathArgs) => Promise<GitHubOwnerRepo | null>
+  prForBranch: (
+    args: RepoPathArgs & {
+      repoOwnerExecutionHostId?: string
+      branch: string
+      linkedPRNumber?: number | null
+      linkedPRUrl?: string
+      fallbackPRNumber?: number | null
+      acceptMergedFallbackPR?: boolean
+      currentHeadOid?: string | null
+      wakeWslDistro?: boolean
+      userRefresh?: boolean
+    }
+  ) => Promise<PRInfo | null>
   refreshPRNow: (args: {
     candidate: GitHubPRRefreshCandidate
     reason?: GitHubPRRefreshReason
@@ -75,9 +95,7 @@ export type GithubPullRequestApi = {
     }
   ) => Promise<GitHubPRCommitFiles>
   prFileContents: (
-    args: GitHubRepoSelectorArgs & {
-      prNumber: number
-      prRepo?: GitHubOwnerRepo | null
+    args: PullRequestArgs & {
       path: string
       oldPath?: string
       status: GitHubPRFile['status']
@@ -86,150 +104,100 @@ export type GithubPullRequestApi = {
     }
   ) => Promise<GitHubPRFileContents>
   prChecks: (
-    args: GitHubRepoSelectorArgs & {
-      prNumber: number
+    args: PullRequestArgs & {
       headSha?: string
-      prRepo?: GitHubOwnerRepo | null
       noCache?: boolean
       /** Refresh or a check action: a user act that may start a stopped WSL distro. */
       wakeWslDistro?: boolean
       userRefresh?: boolean
     }
   ) => Promise<PRCheckDetail[]>
-  prCheckDetails: (args: {
-    repoPath: string
-    repoId?: string
-    repoOwnerExecutionHostId?: string
-    sourceContext?: TaskSourceContext | null
-    checkRunId?: number
-    workflowRunId?: number
-    checkName?: string
-    url?: string | null
-    prRepo?: GitHubOwnerRepo | null
-    wakeWslDistro?: boolean
-  }) => Promise<PRCheckRunDetails | null>
+  prCheckDetails: (
+    args: PullRequestRepoArgs & {
+      checkRunId?: number
+      workflowRunId?: number
+      checkName?: string
+      url?: string | null
+      wakeWslDistro?: boolean
+    }
+  ) => Promise<PRCheckRunDetails | null>
   rerunPRChecks: (
-    args: GitHubRepoSelectorArgs & {
-      prNumber: number
+    args: PullRequestArgs & {
       headSha?: string
       failedOnly?: boolean
-      prRepo?: GitHubOwnerRepo | null
     }
-  ) => Promise<{ ok: true; count: number } | { ok: false; error: string }>
-  prComments: (args: {
-    repoPath: string
-    repoId?: string
-    repoOwnerExecutionHostId?: string
-    sourceContext?: TaskSourceContext | null
-    prNumber: number
-    prRepo?: GitHubOwnerRepo | null
-    noCache?: boolean
-  }) => Promise<PRComment[]>
-  setPRCommentReaction: (args: {
-    repoPath: string
-    repoId?: string
-    repoOwnerExecutionHostId?: string
-    sourceContext?: TaskSourceContext | null
-    reactionSubjectId: string
-    content: GitHubReactionContent
-    reacted: boolean
-    prRepo?: GitHubOwnerRepo | null
-  }) => Promise<boolean>
-  resolveReviewThread: (args: {
-    repoPath: string
-    repoId?: string
-    repoOwnerExecutionHostId?: string
-    sourceContext?: TaskSourceContext | null
-    threadId: string
-    resolve: boolean
-    prRepo?: GitHubOwnerRepo | null
-  }) => Promise<boolean>
-  setPRFileViewed: (
-    args: GitHubRepoSelectorArgs & {
-      expectedGhAccount?: GhAccountBinding | null
+  ) => Promise<GitHubRerunPRChecksResult>
+  prComments: (
+    args: PullRequestRepoArgs & {
       prNumber: number
-      prRepo?: GitHubOwnerRepo | null
+      noCache?: boolean
+    }
+  ) => Promise<PRComment[]>
+  setPRCommentReaction: (
+    args: PullRequestRepoArgs & {
+      reactionSubjectId: string
+      content: GitHubReactionContent
+      reacted: boolean
+    }
+  ) => Promise<boolean>
+  resolveReviewThread: (
+    args: PullRequestRepoArgs & {
+      threadId: string
+      resolve: boolean
+    }
+  ) => Promise<boolean>
+  setPRFileViewed: (
+    args: PullRequestArgs & {
+      expectedGhAccount?: GhAccountBinding | null
       pullRequestId: string
       path: string
       viewed: boolean
     }
   ) => Promise<boolean>
-  updatePRTitle: (args: {
-    repoPath: string
-    repoId?: string
-    prNumber: number
-    title: string
-    prRepo?: GitHubOwnerRepo | null
-  }) => Promise<boolean>
-  mergePR: (
-    args: GitHubRepoSelectorArgs & {
+  updatePRTitle: (
+    args: RepoPathArgs & {
       prNumber: number
-      method?: 'merge' | 'squash' | 'rebase'
+      title: string
       prRepo?: GitHubOwnerRepo | null
+    }
+  ) => Promise<boolean>
+  mergePR: (
+    args: PullRequestArgs & {
+      method?: 'merge' | 'squash' | 'rebase'
       /** The PR head the user reviewed; the merge is refused if GitHub's head moved past it. */
       expectedHeadSha?: string | null
     }
-  ) => Promise<{ ok: true } | { ok: false; error: string }>
+  ) => Promise<PullRequestMutationResult>
   setPRAutoMerge: (
-    args: GitHubRepoSelectorArgs & {
-      prNumber: number
+    args: PullRequestArgs & {
       enabled: boolean
       method?: 'merge' | 'squash' | 'rebase'
-      prRepo?: GitHubOwnerRepo | null
     }
-  ) => Promise<{ ok: true } | { ok: false; error: string }>
+  ) => Promise<PullRequestMutationResult>
   updatePRState: (
-    args: GitHubRepoSelectorArgs & {
-      prNumber: number
+    args: PullRequestArgs & {
       updates: { state: 'open' | 'closed' }
-      prRepo?: GitHubOwnerRepo | null
     }
-  ) => Promise<{ ok: true } | { ok: false; error: string }>
-  markPRReadyForReview: (
-    args: GitHubRepoSelectorArgs & {
-      prNumber: number
-      prRepo?: GitHubOwnerRepo | null
-    }
-  ) => Promise<{ ok: true } | { ok: false; error: string }>
-  markPRDraft: (
-    args: GitHubRepoSelectorArgs & {
-      prNumber: number
-      prRepo?: GitHubOwnerRepo | null
-    }
-  ) => Promise<{ ok: true } | { ok: false; error: string }>
+  ) => Promise<PullRequestMutationResult>
+  markPRReadyForReview: (args: PullRequestArgs) => Promise<PullRequestMutationResult>
+  markPRDraft: (args: PullRequestArgs) => Promise<PullRequestMutationResult>
   submitPRReview: (
-    args: GitHubRepoSelectorArgs & {
-      prNumber: number
+    args: PullRequestArgs & {
       event: GitHubPRReviewEvent
       body?: string
-      prRepo?: GitHubOwnerRepo | null
       commitId?: string
       comments?: GitHubPRReviewDraftComment[]
     }
-  ) => Promise<{ ok: true } | { ok: false; error: string }>
-  requestPRReviewers: (
-    args: GitHubRepoSelectorArgs & {
-      prNumber: number
-      reviewers: string[]
-      prRepo?: GitHubOwnerRepo | null
-    }
-  ) => Promise<{ ok: true } | { ok: false; error: string }>
-  removePRReviewers: (
-    args: GitHubRepoSelectorArgs & {
-      prNumber: number
-      reviewers: string[]
-      prRepo?: GitHubOwnerRepo | null
-    }
-  ) => Promise<{ ok: true } | { ok: false; error: string }>
+  ) => Promise<PullRequestMutationResult>
+  requestPRReviewers: (args: PullRequestReviewersArgs) => Promise<PullRequestMutationResult>
+  removePRReviewers: (args: PullRequestReviewersArgs) => Promise<PullRequestMutationResult>
   addPRReviewCommentReply: (
-    args: GitHubRepoSelectorArgs & {
-      prNumber: number
+    args: PullRequestArgs & {
       commentId: number
       body: string
       threadId?: string
       path?: string
       line?: number
-      prRepo?: GitHubOwnerRepo | null
     }
   ) => Promise<GitHubCommentResult>
   addPRReviewComment: (

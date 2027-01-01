@@ -13,7 +13,8 @@ import {
 } from '../../../../../shared/rpc-contract/workspace-layout/workspace-layout-params'
 import { LayoutReopenHeldPanesParams } from '../../../../../shared/rpc-contract/workspace-layout/workspace-layout-held-panes-params'
 import type { WorkspaceLayoutStreamFrame } from '../../../../../shared/workspace-layout/published-layout/workspace-layout-stream-frames'
-import { defineMethod, defineStreamingMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
+import { defineStreamingMethod } from '../../core'
 import { getAppEnvironment } from '../../../../../shared/app-lifecycle/app-environment'
 import { listEnvironments } from '../../../../../shared/remote-runtime/host-store/runtime-environment-store'
 
@@ -71,67 +72,57 @@ export const WORKSPACE_LAYOUT_METHODS = [
       })
     }
   }),
-  defineMethod({
-    name: 'layout.unsubscribe',
-    permission: 'workspace',
-    params: LayoutUnsubscribeParams,
-    handler: async (params, { runtime, connectionId }) => {
+  workspaceMethod(
+    'layout.unsubscribe',
+    LayoutUnsubscribeParams,
+    async (params, { runtime, connectionId }) => {
       runtime.cleanupSubscription(layoutCleanupKey(connectionId, params.subscriptionId))
       return { unsubscribed: true }
     }
-  }),
-  defineMethod({
-    name: 'layout.getRemoteSnapshots',
-    permission: 'workspace',
-    params: null,
-    handler: async (_params, { runtime }) => {
-      // Removed servers' saved snapshots must not seed views again.
-      const known = new Set(
-        (await listEnvironments(getAppEnvironment().getPath('userData'))).map(({ id }) => id)
-      )
-      return {
-        snapshots: runtime.getRemoteLayoutSnapshots(known)
-      }
+  ),
+  workspaceMethod('layout.getRemoteSnapshots', null, async (_params, { runtime }) => {
+    // Removed servers' saved snapshots must not seed views again.
+    const known = new Set(
+      (await listEnvironments(getAppEnvironment().getPath('userData'))).map(({ id }) => id)
+    )
+    return {
+      snapshots: runtime.getRemoteLayoutSnapshots(known)
     }
   })
 ]
 
 /** Layout-owner builds only: main mints ids except those already drawn by the window (tabs and startup-split panes). */
 export const LAYOUT_APPLY_METHODS = [
-  defineMethod({
-    name: 'layout.apply',
-    permission: 'workspace',
-    params: LayoutApplyParams,
-    handler: async (params, { runtime, clientCapabilities }) => {
+  workspaceMethod(
+    'layout.apply',
+    LayoutApplyParams,
+    async (params, { runtime, clientCapabilities }) => {
       return runtime.applyLayoutCommand(
         params.command,
         readsGitGraph(clientCapabilities) ? undefined : { visibility: withoutGitGraph }
       )
     }
-  }),
+  ),
   // Reopen held panes; main's frames, not the reply, show their start.
-  defineMethod({
-    name: 'layout.reopenHeldPanes',
-    permission: 'workspace',
-    params: LayoutReopenHeldPanesParams,
-    handler: async (params, { runtime }) => runtime.reopenHeldTerminalPanes(params.panes)
-  }),
+  workspaceMethod(
+    'layout.reopenHeldPanes',
+    LayoutReopenHeldPanesParams,
+    async (params, { runtime }) => runtime.reopenHeldTerminalPanes(params.panes)
+  ),
   // The user's Start on panes held for a stopped WSL distro; main's frames show their start.
-  defineMethod({
-    name: 'layout.startWslHeldPanes',
-    permission: 'workspace',
-    params: LayoutReopenHeldPanesParams,
-    handler: async (params, { runtime }) => runtime.startWslHeldTerminalPanes(params.panes)
-  })
+  workspaceMethod(
+    'layout.startWslHeldPanes',
+    LayoutReopenHeldPanesParams,
+    async (params, { runtime }) => runtime.startWslHeldTerminalPanes(params.panes)
+  )
 ]
 
 /** Layout-intents servers accept paired-desktop view reports to route CLI/phone file opens into the displayed group. */
 export const LAYOUT_VIEW_REPORT_METHODS = [
-  defineMethod({
-    name: 'layout.reportView',
-    permission: 'workspace',
-    params: LayoutReportViewParams,
-    handler: async (params, { runtime, connectionId, signal }) => {
+  workspaceMethod(
+    'layout.reportView',
+    LayoutReportViewParams,
+    async (params, { runtime, connectionId, signal }) => {
       // Reports outlive calls and require connection-close cleanup, as sidebarInputs.reportView does.
       if (connectionId === undefined || signal?.aborted) {
         throw new Error('client_disconnected')
@@ -139,5 +130,5 @@ export const LAYOUT_VIEW_REPORT_METHODS = [
       runtime.reportClientView(connectionId, params.activeGroupByWorkspace, params.refresh === true)
       return { ok: true }
     }
-  })
+  )
 ]

@@ -1,12 +1,9 @@
-import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { PLUGIN_HOST_API } from '../../../../shared/plugins/workers/plugin-host-api'
 import {
   PLUGIN_AGENT_SESSION_LIST_DEFAULT,
   PLUGIN_AGENT_SESSION_TITLE_MAX
 } from '../../../../shared/plugins/workers/plugin-host-api-agent-history'
 import { pluginAgentSessionIdSchema } from '../../../../shared/plugins/workers/plugin-host-api-panel-methods'
-import { pluginWorkspaceId } from '../../../../shared/plugins/workers/plugin-host-api-workspace-methods'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import {
   aiVaultHistoryAgents,
@@ -31,12 +28,7 @@ import {
   type PluginHistoryWorkspace
 } from './plugin-agent-history'
 import type { PluginAgentStatusRow } from './plugin-workspace-projection'
-
-const worktreeShowAnswer = lazyZodSchema(() =>
-  z.object({
-    worktree: z.object({ id: z.string(), identity: z.object({ key: z.string() }).optional() })
-  })
-)
+import { listedWorktreeId, worktreeIdentityAnswer } from './plugin-worktree-identity'
 
 /** One line, at most the public bound: a title can be the start of a multi-line first message. */
 function sessionTitle(title: string): string {
@@ -54,13 +46,13 @@ async function namedWorkspace(
     return listed
   }
   // A raw id of a workspace `workspace.list` names by its identity.
-  const { worktree } = worktreeShowAnswer.parse(
+  const { worktree } = worktreeIdentityAnswer.parse(
     await rpc(ctx.services)('worktree.show', {
       worktree: workspaceSelector(workspaceId),
       matchFolderWorkspaces: true
     })
   )
-  const id = pluginWorkspaceId({ id: worktree.id, identityKey: worktree.identity?.key })
+  const id = listedWorktreeId(worktree)
   const shown = workspaces.find((row) => row.id === id)
   if (!shown) {
     throw new PluginHostCallError('action_failed', 'no workspace has this id')

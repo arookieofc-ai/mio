@@ -166,7 +166,7 @@ export function isLegacyCoordinatorDeliveryTarget(
   return this.getLegacyCoordinatorPrincipal(runId)?.status !== 'committed'
 }
 
-const legacyCompatibilityCandidatesMethods = {
+export const legacyCompatibilityCandidatesMethods = {
   resolveLegacyCompatibilityPrincipalByIdentity,
   resolveLegacyWorkerCandidate,
   resolveLegacyCoordinatmiondidate,
@@ -175,7 +175,3 @@ const legacyCompatibilityCandidatesMethods = {
 }
 
 export type LegacyCompatibilityCandidatesMethods = typeof legacyCompatibilityCandidatesMethods
-
-export function attachLegacyCompatibilityCandidates(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, legacyCompatibilityCandidatesMethods)
-}

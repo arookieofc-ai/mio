@@ -1,3 +1,4 @@
+import type { Merged, OnDesktopEvent, OnDesktopSignal } from '../../desktop-contracts'
 import type {
   RendererStatusPublication,
   RendererStatusAck
@@ -12,6 +13,7 @@ import type { RuntimeEnvironmentPortForwardsApi } from '../../../remote-runtime/
 import type { WslHostsPreloadApi } from '../wsl/wsl-hosts-api'
 import type { RuntimeHostStatusSnapshot } from '../../../remote-runtime/host-status/runtime-host-status'
 import type {
+  RuntimeNativeChatLaunchDraftResolution,
   RuntimeRendererSyncWindowGraph,
   RuntimeSyncWindowGraphResult,
   RuntimeStatus,
@@ -37,6 +39,30 @@ export type RuntimeEnvironmentSubscriptionHandle = {
   sendBinary: (bytes: Uint8Array<ArrayBufferLike>) => void
 }
 
+type RuntimeEnvironmentRequest = {
+  selector: string
+  method: string
+  params?: unknown
+  timeoutMs?: number
+  expectedEnvironmentPairingRevision?: number
+  expectedEnvironmentRuntimeId?: string
+  /** A poll: no use of an idle WSL host, and never wakes one Mio stopped idle. */
+  background?: boolean
+  /** The user asked for it: it may wake a WSL host Mio stopped idle. */
+  wake?: boolean
+  personAsked?: boolean
+}
+
+type TerminalDriver = {
+  ptyId: string
+  driver: RuntimeTerminalDriverState
+}
+
+type BrowserDriver = {
+  browserPageId: string
+  driver: RuntimeTerminalDriverState
+}
+
 export type RuntimeApi = {
   runtime: {
     syncAgentStatus: (batch: RendererStatusPublication) => Promise<RendererStatusAck>
@@ -58,61 +84,40 @@ export type RuntimeApi = {
     getTerminalFitOverrides: () => Promise<
       { ptyId: string; mode: 'mobile-fit' | 'remote-desktop-fit'; cols: number; rows: number }[]
     >
-    getTerminalDrivers: () => Promise<
-      {
-        ptyId: string
-        driver: RuntimeTerminalDriverState
-      }[]
-    >
-    getBrowserDrivers: () => Promise<
-      {
-        browserPageId: string
-        driver: RuntimeTerminalDriverState
-      }[]
-    >
+    getTerminalDrivers: () => Promise<TerminalDriver[]>
+    getBrowserDrivers: () => Promise<BrowserDriver[]>
     getBrowserRemoteViewerPages?: () => Promise<string[]>
     getClientHostedBrowserRows: () => Promise<ClientHostedBrowserRowsEvent[]>
     restoreTerminalFit: (ptyId: string) => Promise<{ restored: boolean }>
     reclaimBrowserForDesktop: (browserPageId: string) => Promise<{ reclaimed: boolean }>
-    onTerminalFitOverrideChanged: (
-      callback: (event: {
-        ptyId: string
-        mode: 'mobile-fit' | 'remote-desktop-fit' | 'desktop-fit'
-        cols: number
-        rows: number
-      }) => void
-    ) => () => void
-    onTerminalDriverChanged: (
-      callback: (event: { ptyId: string; driver: RuntimeTerminalDriverState }) => void
-    ) => () => void
-    onNativeChatLaunchDraftResolved?: (
-      callback: (event: { tabId: string; text: string; createdAt: number }) => void
-    ) => () => void
-    onBrowserDriverChanged: (
-      callback: (event: { browserPageId: string; driver: RuntimeTerminalDriverState }) => void
-    ) => () => void
+    onTerminalFitOverrideChanged: OnDesktopEvent<{
+      ptyId: string
+      mode: 'mobile-fit' | 'remote-desktop-fit' | 'desktop-fit'
+      cols: number
+      rows: number
+    }>
+    onTerminalDriverChanged: OnDesktopEvent<TerminalDriver>
+    onNativeChatLaunchDraftResolved?: OnDesktopEvent<RuntimeNativeChatLaunchDraftResolution>
+    onBrowserDriverChanged: OnDesktopEvent<BrowserDriver>
     // Older preloads lack this signal.
-    onBrowserRemoteViewersChanged?: (
-      callback: (event: { browserPageId: string; hasRemoteViewers: boolean }) => void
-    ) => () => void
-    onClientHostedBrowserRowsChanged: (
-      callback: (event: ClientHostedBrowserRowsEvent) => void
-    ) => () => void
-    onSidebarInputsChanged: (callback: (event: SidebarInputsChangedEvent) => void) => () => void
-    onOrchestrationSessionWorkersChanged?: (
-      callback: (event: { sessionId: string }) => void
-    ) => () => void
-    onPeerMailReturned?: (callback: () => void) => () => void
-    onMcpServersChanged?: (callback: () => void) => () => void
+    onBrowserRemoteViewersChanged?: OnDesktopEvent<{
+      browserPageId: string
+      hasRemoteViewers: boolean
+    }>
+    onClientHostedBrowserRowsChanged: OnDesktopEvent<ClientHostedBrowserRowsEvent>
+    onSidebarInputsChanged: OnDesktopEvent<SidebarInputsChangedEvent>
+    onOrchestrationSessionWorkersChanged?: OnDesktopEvent<{ sessionId: string }>
+    onPeerMailReturned?: OnDesktopSignal
+    onMcpServersChanged?: OnDesktopSignal
   }
   runtimeEnvironments: {
     desktopCreatedChatIds?: () => Promise<string[]>
     getStatusSnapshots: () => Promise<RuntimeHostStatusSnapshot[]>
-    onStatusChanged: (callback: (snapshot: RuntimeHostStatusSnapshot) => void) => () => void
+    onStatusChanged: OnDesktopEvent<RuntimeHostStatusSnapshot>
     /** Absent in clients that cannot forward a paired server's ports; callers report the feature as unavailable. */
     portForwards?: RuntimeEnvironmentPortForwardsApi
     // Absent in the web client, whose catalog lives in the browser rather than a CLI-editable file.
-    onCatalogChanged?: (callback: () => void) => () => void
+    onCatalogChanged?: OnDesktopSignal
     list: () => Promise<PublicKnownRuntimeEnvironment[]>
     addFromPairingCode: (args: {
       name: string
@@ -149,55 +154,33 @@ export type RuntimeApi = {
       /** A user-requested check that probes now even while a recent failure is backing off. */
       force?: true
     }) => Promise<RuntimeRpcResponse<RuntimeStatus>>
-    onSharedControlDiagnostics?: (
-      callback: (event: {
-        environmentId: string
-        transportGeneration: number
-        diagnostics: RemoteRuntimeSharedConnectionDiagnostics
-      }) => void
-    ) => () => void
+    onSharedControlDiagnostics?: OnDesktopEvent<{
+      environmentId: string
+      transportGeneration: number
+      diagnostics: RemoteRuntimeSharedConnectionDiagnostics
+    }>
     // Absent in the web client, which has no desktop account shim.
-    onWslAccountNotApplied?: (
-      callback: (event: WslMiodAccountNotAppliedEvent) => void
-    ) => () => void
+    onWslAccountNotApplied?: OnDesktopEvent<WslMiodAccountNotAppliedEvent>
     prepareBrowserClientHostPlacement: (
       args: BrowserClientHostPlacementPreparationRequest
     ) => Promise<BrowserPageCreationPlacement>
     // Resume/online events advance only pending shared-control reconnect timers.
     retryConnectionsNow?: () => Promise<void>
-    call: (args: {
-      selector: string
-      method: string
-      params?: unknown
-      timeoutMs?: number
-      /** Reply budget once the host is reachable; timeoutMs still bounds connect. */
-      responseTimeoutMs?: number
-      expectedEnvironmentPairingRevision?: number
-      expectedEnvironmentRuntimeId?: string
-      /** A poll: no use of an idle WSL host, and never wakes one Mio stopped idle. */
-      background?: boolean
-      /** The user asked for it: it may wake a WSL host Mio stopped idle. */
-      wake?: boolean
-      personAsked?: boolean
-    }) => Promise<RuntimeRpcResponse<unknown>>
+    call: (
+      args: Merged<
+        RuntimeEnvironmentRequest & {
+          /** Reply budget once the host is reachable; timeoutMs still bounds connect. */
+          responseTimeoutMs?: number
+        }
+      >
+    ) => Promise<RuntimeRpcResponse<unknown>>
     subscribeCrewAttempt?: (
       args: CrewSubscriptionAttemptArgs,
       callbacks: CrewSubscriptionAttemptCallbacks
     ) => Promise<CrewSubscriptionSetupResult>
     cancelSubscription: (args: { subscriptionId: string }) => Promise<void>
     subscribe: (
-      args: {
-        subscriptionId?: string
-        selector: string
-        method: string
-        params?: unknown
-        timeoutMs?: number
-        expectedEnvironmentPairingRevision?: number
-        expectedEnvironmentRuntimeId?: string
-        background?: boolean
-        wake?: boolean
-        personAsked?: boolean
-      },
+      args: Merged<{ subscriptionId?: string } & RuntimeEnvironmentRequest>,
       callbacks: {
         onResponse: (response: RuntimeRpcResponse<unknown>) => void
         onBinary?: (bytes: Uint8Array<ArrayBufferLike>) => void

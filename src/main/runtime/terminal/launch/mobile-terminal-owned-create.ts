@@ -1,4 +1,3 @@
-import type { MioRuntimeWithScheduleMobileSessionTabsChanged as SessionTabsPublication } from '../../session-tabs/publication/session-tabs-change-publication'
 import { MioRuntimeWithResolveMobileSessionTerminalCommand } from './mobile-terminal-startup'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import type { SleepingAgentLaunchConfig } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
@@ -15,7 +14,6 @@ import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id
 import { mintServePtySessionId } from '../../../../shared/terminal/pty/lifecycle/pty-session-id-format'
 import { placeCreatedSessionTab } from '../../../../shared/workspace-layout/tab-groups/session-tab-placement'
 import { insertTabIdIntoOrder } from '../../../../shared/workspace-layout/tab-groups/tab-order'
-import type { MioRuntimeWithBuildPtyTerminalSummary as PtyTerminalSummaryMethods } from '../query/pty-terminal-summary'
 import {
   buildHeadlessMobileSessionTabGroups,
   buildMaterializedHeadlessParentLayout,
@@ -26,14 +24,6 @@ import {
 const OWNED_MOBILE_DISPATCH_RECIPE_TTL_MS = 15 * 60_000
 
 export abstract class MioRuntimeWithCreateRuntimeOwnedMobileSessionTerminal extends MioRuntimeWithResolveMobileSessionTerminalCommand {
-  protected abstract createMobileSessionTabsDelivery(): ReturnType<
-    SessionTabsPublication['createMobileSessionTabsDelivery']
-  >
-
-  protected abstract getPtyManualTitle(
-    ...args: Parameters<PtyTerminalSummaryMethods['getPtyManualTitle']>
-  ): ReturnType<PtyTerminalSummaryMethods['getPtyManualTitle']>
-
   private readonly ownedMobileDispatchRecipes = new Map<
     string,
     {

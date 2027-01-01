@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import type { JiraIssueKeyCasing } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
@@ -28,10 +28,7 @@ export function getJiraIssueKeyCasingDescription(t: Translate = translate): stri
 export function JiraIssueKeyCasingSetting({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}): React.JSX.Element {
+}: SettingsBinding<void | Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const value: JiraIssueKeyCasing =
     settings.jiraIssueKeyCasing === 'preserve' ? 'preserve' : 'lowercase'

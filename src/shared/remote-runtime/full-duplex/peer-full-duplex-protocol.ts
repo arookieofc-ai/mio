@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { isNonNullObject as isRecord } from '../../validation/is-record'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject } from '../../schema/lazy-zod-schema'
 import { RuntimeRpcEnvelopeSchema, type RuntimeRpcResponse } from '../rpc/runtime-rpc-envelope'
 
 export const PEER_REVERSE_DIRECTION = 'reverse' as const
@@ -31,15 +31,13 @@ export type PeerReverseWireFrame =
   | PeerReverseResponseFrame
   | PeerReverseAbortFrame
 
-export const PeerRegisterReverseParamsSchema = lazyZodSchema(() =>
-  z.object({
-    clientInstanceId: z.string().min(1).max(256),
-    machineName: z.string().min(1).max(256),
-    runtimeId: z.string().min(1).max(256),
-    peerPublicKeyB64: z.string().min(1).max(128).optional(),
-    capabilities: z.array(z.string().min(1).max(128)).max(256).optional()
-  })
-)
+export const PeerRegisterReverseParamsSchema = lazyZodObject(() => ({
+  clientInstanceId: z.string().min(1).max(256),
+  machineName: z.string().min(1).max(256),
+  runtimeId: z.string().min(1).max(256),
+  peerPublicKeyB64: z.string().min(1).max(128).optional(),
+  capabilities: z.array(z.string().min(1).max(128)).max(256).optional()
+}))
 
 export type PeerRegisterReverseParams = z.infer<typeof PeerRegisterReverseParamsSchema>
 
@@ -49,11 +47,9 @@ export type PeerRegisterReverseResult = {
   reason?: string
 }
 
-export const PeerUnregisterReverseParamsSchema = lazyZodSchema(() =>
-  z.object({
-    clientInstanceId: z.string().min(1).max(256).optional()
-  })
-)
+export const PeerUnregisterReverseParamsSchema = lazyZodObject(() => ({
+  clientInstanceId: z.string().min(1).max(256).optional()
+}))
 
 export type PeerUnregisterReverseParams = z.infer<typeof PeerUnregisterReverseParamsSchema>
 

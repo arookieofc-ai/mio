@@ -4,17 +4,11 @@ import { MioRuntimeWithRestoredHandlePaneStart } from '../surface/restored-handl
 import type {
   RuntimeTerminalRead,
   RuntimeTerminalResolvePane,
-  RuntimeTerminalShow,
-  RuntimeTerminalSummary
+  RuntimeTerminalShow
 } from '../../../../shared/terminal/runtime/runtime-terminal-contracts'
 import type { RuntimeTerminalCreate } from '../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 import type { RuntimeProviderSnapshotReadOptions } from '../output/provider-snapshot-read-options'
-import type { TerminalHandleRecord } from '../identity/terminal-handle-records'
-import type {
-  RuntimeLeafRecord,
-  RuntimePtyWorktreeRecord
-} from '../records/runtime-terminal-state-records'
-import type { ResolvedWorktree } from '../../workspaces/catalog/runtime-worktree-path-identity'
+import type { RuntimePtyWorktreeRecord } from '../records/runtime-terminal-state-records'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import {
   buildVisibleSnapshotReadFallback,
@@ -38,20 +32,6 @@ export abstract class MioRuntimeWithResolveTerminalPane extends MioRuntimeWithRe
     ptyId: string | null
   ): Pick<RuntimeTerminalCreate, 'executionHostId' | 'hostPlatform' | 'incarnationId'>
   protected abstract getPaneKeyForTerminalHandle(handle: string): string | null
-  protected abstract getResolvedWorktreeMap(): Promise<Map<string, ResolvedWorktree>>
-  protected abstract buildPtyTerminalSummary(
-    pty: RuntimePtyWorktreeRecord,
-    worktreesById: Map<string, ResolvedWorktree>
-  ): RuntimeTerminalSummary
-  protected abstract getLiveLeafForHandle(handle: string): {
-    record: TerminalHandleRecord
-    leaf: RuntimeLeafRecord
-  }
-  protected abstract buildTerminalSummary(
-    leaf: RuntimeLeafRecord,
-    worktreesById: Map<string, ResolvedWorktree>,
-    provenLivePtyIds?: ReadonlySet<string> | null
-  ): RuntimeTerminalSummary
   protected abstract readPtyTerminal(
     handle: string,
     pty: RuntimePtyWorktreeRecord,

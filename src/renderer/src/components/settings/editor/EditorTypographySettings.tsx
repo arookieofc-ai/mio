@@ -1,6 +1,6 @@
 import { GENERAL_SETTING_ANCHORS } from '../general/general-setting-anchors'
 import type React from 'react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import {
   TERMINAL_FONT_WEIGHT_MAX,
   TERMINAL_FONT_WEIGHT_MIN,
@@ -26,16 +26,11 @@ import {
 } from '../form-controls/SettingsFormControls'
 import { getEditorTypographySearchEntries } from './editor-typography-search'
 
-type EditorTypographySettingsProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
-
 /** Opt-in editor overrides; every empty field keeps today's rendering. */
 export function EditorTypographySettings({
   settings,
   updateSettings
-}: EditorTypographySettingsProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const entries = getEditorTypographySearchEntries()
   const editorFontFamily = resolveEditorFontFamily(settings)

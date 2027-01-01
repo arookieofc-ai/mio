@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 // Why: a WSL host's server is one per Linux login, so other Mio desktops may share it.
 export const MIOD_PEER_DESKTOPS_METHOD = 'host.peerDesktops'
@@ -8,20 +8,18 @@ export const MIOD_DECLARE_CLIENT_METHOD = 'host.declareClient'
 
 const ClientInstanceIdSchema = lazyZodSchema(() => z.string().regex(/^[A-Za-z0-9_-]{8,128}$/))
 
-export const MiodDeclareClientParamsSchema = lazyZodSchema(() =>
-  z.object({ clientInstanceId: ClientInstanceIdSchema }).strict()
-)
+export const MiodDeclareClientParamsSchema = lazyStrictZodObject(() => ({
+  clientInstanceId: ClientInstanceIdSchema
+}))
 
 /** The caller's own installation, so none of its sockets count as another desktop. */
-export const MiodPeerDesktopsParamsSchema = lazyZodSchema(() =>
-  z.object({ clientInstanceId: ClientInstanceIdSchema.optional() }).strict()
-)
+export const MiodPeerDesktopsParamsSchema = lazyStrictZodObject(() => ({
+  clientInstanceId: ClientInstanceIdSchema.optional()
+}))
 
 /** Other desktop installations with a declared control socket open on this server right now. */
-export const MiodPeerDesktopsResultSchema = lazyZodSchema(() =>
-  z.object({
-    peers: z.array(z.object({ name: z.string() }))
-  })
-)
+export const MiodPeerDesktopsResultSchema = lazyZodObject(() => ({
+  peers: z.array(z.object({ name: z.string() }))
+}))
 
 export type MiodPeerDesktopsResult = z.infer<typeof MiodPeerDesktopsResultSchema>

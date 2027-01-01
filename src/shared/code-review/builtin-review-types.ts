@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject } from '../schema/lazy-zod-schema'
 
 export type CodeReviewSeverity = 'critical' | 'high' | 'medium' | 'low'
 
@@ -62,21 +62,19 @@ export function capReviewNits(
   return { findings: kept, omittedNits }
 }
 
-const rawBatchResponseSchema = lazyZodSchema(() =>
-  z.object({
-    reviewedFiles: z.array(z.string().min(1)),
-    findings: z.array(
-      z.object({
-        path: z.string().min(1),
-        line: z.coerce.number().int().min(1),
-        severity: z.enum(['critical', 'high', 'medium', 'low']),
-        category: z.string().trim().min(1).max(60).default('correctness'),
-        message: z.string().trim().min(1).max(1000),
-        suggestion: z.string().trim().max(600).optional()
-      })
-    )
-  })
-)
+const rawBatchResponseSchema = lazyZodObject(() => ({
+  reviewedFiles: z.array(z.string().min(1)),
+  findings: z.array(
+    z.object({
+      path: z.string().min(1),
+      line: z.coerce.number().int().min(1),
+      severity: z.enum(['critical', 'high', 'medium', 'low']),
+      category: z.string().trim().min(1).max(60).default('correctness'),
+      message: z.string().trim().min(1).max(1000),
+      suggestion: z.string().trim().max(600).optional()
+    })
+  )
+}))
 
 function normalizePath(filePath: string): string {
   return filePath.trim().replace(/\\/g, '/').replace(/^\.\//, '')

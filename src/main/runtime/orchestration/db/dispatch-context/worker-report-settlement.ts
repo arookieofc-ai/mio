@@ -257,14 +257,10 @@ export function settleWorkerReportInTransaction(
   return { action: 'settled', outcome: params.outcome, duplicate: false }
 }
 
-const workerReportSettlementMethods = {
+export const workerReportSettlementMethods = {
   settleWorkerReport,
   settleWorkerReportInTransaction,
   settleRemoteAttemptResult
 }
 
 export type WorkerReportSettlementMethods = typeof workerReportSettlementMethods
-
-export function attachWorkerReportSettlement(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, workerReportSettlementMethods)
-}

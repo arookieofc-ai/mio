@@ -1,5 +1,6 @@
 import { GMAIL_DRAFT_ATTACH_MAX_BYTES } from '../../shared/google/gmail-draft-request-budget'
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
 const AS_OWNER =
@@ -46,95 +47,65 @@ export const GOOGLE_WRITE_COMMAND_SPECS: CommandSpec[] = [
       'mio gmail draft --draft gmail:draft:r-123 --body "Shorter version"'
     ]
   },
-  {
-    path: ['gmail', 'send'],
+  commandSpec('gmail send <gmail:draft:…> [--account <email>]', {
     summary: 'Send a saved draft',
-    usage: 'mio gmail send <gmail:draft:…> [--account <email>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'ref', 'account'],
     positionalArgs: ['ref'],
     notes: [
       AS_OWNER,
       'Sends from your owner’s address, as written. Send when the person asked you to send ("send it"); an automation drafts for your owner instead, unless its instructions say to send.'
     ],
     examples: ['mio gmail send gmail:draft:r-123']
-  },
-  {
-    path: ['gmail', 'archive'],
+  }),
+  commandSpec('gmail archive <gmail:thread:…|gmail:msg:…|Gmail link>... [--account <email>]', {
     summary: 'Archive mail (take it out of the inbox)',
-    usage:
-      'mio gmail archive <gmail:thread:…|gmail:msg:…|Gmail link>... [--account <email>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'ref', 'account'],
     positionalArgs: ['ref'],
     variadicPositional: true,
     repeatableFlags: ['ref'],
     notes: [AS_OWNER],
     examples: ['mio gmail archive gmail:thread:18c2f0a1b2c3d4e5 gmail:thread:18c2f0a1b2c3d4e6']
-  },
-  {
-    path: ['gmail', 'label'],
-    summary: 'Add or take off Gmail labels by name',
-    usage:
-      'mio gmail label <gmail:thread:…|gmail:msg:…|Gmail link>... [--add <label>] [--remove <label>] [--account <email>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'ref', 'add', 'remove', 'account'],
-    positionalArgs: ['ref'],
-    variadicPositional: true,
-    repeatableFlags: ['ref', 'add', 'remove'],
-    valueFlags: ['remove'],
-    notes: [
-      AS_OWNER,
-      'Labels by name; --add makes a label that doesn’t exist yet. Starred, Important, Unread and Inbox work too.'
-    ],
-    examples: ['mio gmail label gmail:thread:18c2f0a1b2c3d4e5 --add Receipts --remove "To do"']
-  },
-  {
-    path: ['gmail', 'mark-read'],
+  }),
+  commandSpec(
+    'gmail label <gmail:thread:…|gmail:msg:…|Gmail link>... [--add <label>] [--remove <label>] [--account <email>]',
+    {
+      summary: 'Add or take off Gmail labels by name',
+      positionalArgs: ['ref'],
+      variadicPositional: true,
+      repeatableFlags: ['ref', 'add', 'remove'],
+      valueFlags: ['remove'],
+      notes: [
+        AS_OWNER,
+        'Labels by name; --add makes a label that doesn’t exist yet. Starred, Important, Unread and Inbox work too.'
+      ],
+      examples: ['mio gmail label gmail:thread:18c2f0a1b2c3d4e5 --add Receipts --remove "To do"']
+    }
+  ),
+  commandSpec('gmail mark-read <gmail:thread:…|gmail:msg:…|Gmail link>... [--account <email>]', {
     summary: 'Mark mail as read',
-    usage:
-      'mio gmail mark-read <gmail:thread:…|gmail:msg:…|Gmail link>... [--account <email>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'ref', 'account'],
     positionalArgs: ['ref'],
     variadicPositional: true,
     repeatableFlags: ['ref'],
     notes: [AS_OWNER],
     examples: ['mio gmail mark-read gmail:thread:18c2f0a1b2c3d4e5']
-  },
-  {
-    path: ['calendar', 'create'],
-    summary: 'Create a calendar event, optionally with guests and a Meet link',
-    usage:
-      'mio calendar create --title <text> --start <time|day> [--end <time|day> | --duration <30m>] [--all-day] [--tz <zone>] [--with <email>] [--where <text>] [--body <text> | --body-file <path|->] [--repeat <RRULE>] [--meet] [--no-notify] [--calendar <id|name>] [--account <email>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'title',
-      'start',
-      'end',
-      'duration',
-      'all-day',
-      'tz',
-      'with',
-      'where',
-      'body',
-      'body-file',
-      'repeat',
-      'meet',
-      'no-notify',
-      'calendar',
-      'account'
-    ],
-    repeatableFlags: ['with'],
-    booleanFlags: ['all-day', 'meet', 'no-notify'],
-    notes: [
-      AS_OWNER,
-      'Times are 2026-11-04T10:00 in the calendar’s zone (or --tz America/New_York), or carry their offset. 30 minutes unless --end or --duration. --all-day takes days; --end is the last day.',
-      `${NOTIFY} Add --meet only when asked for a video call.`,
-      '--repeat takes an RRULE: FREQ=WEEKLY;BYDAY=TU;COUNT=6.',
-      ASKED_BY
-    ],
-    examples: [
-      'mio calendar create --title "Q3 review" --start 2026-11-05T14:00 --duration 45m --with sam@acme.dev --meet',
-      'mio calendar create --title Offsite --start 2026-11-12 --end 2026-11-13 --all-day'
-    ]
-  },
+  }),
+  commandSpec(
+    'calendar create --title <text> --start <time|day> [--end <time|day> | --duration <30m>] [--all-day] [--tz <zone>] [--with <email>] [--where <text>] [--body <text> | --body-file <path|->] [--repeat <RRULE>] [--meet] [--no-notify] [--calendar <id|name>] [--account <email>]',
+    {
+      summary: 'Create a calendar event, optionally with guests and a Meet link',
+      repeatableFlags: ['with'],
+      booleanFlags: ['all-day', 'meet', 'no-notify'],
+      notes: [
+        AS_OWNER,
+        'Times are 2026-11-04T10:00 in the calendar’s zone (or --tz America/New_York), or carry their offset. 30 minutes unless --end or --duration. --all-day takes days; --end is the last day.',
+        `${NOTIFY} Add --meet only when asked for a video call.`,
+        '--repeat takes an RRULE: FREQ=WEEKLY;BYDAY=TU;COUNT=6.',
+        ASKED_BY
+      ],
+      examples: [
+        'mio calendar create --title "Q3 review" --start 2026-11-05T14:00 --duration 45m --with sam@acme.dev --meet',
+        'mio calendar create --title Offsite --start 2026-11-12 --end 2026-11-13 --all-day'
+      ]
+    }
+  ),
   {
     path: ['calendar', 'update'],
     summary: 'Change a calendar event: time, title, place, guests, Meet link',
@@ -202,18 +173,17 @@ export const GOOGLE_WRITE_COMMAND_SPECS: CommandSpec[] = [
     notes: [AS_OWNER, ONE_OCCURRENCE],
     examples: ['mio calendar respond calendar:primary:event:7a1b2c_20261105T190000Z accept']
   },
-  {
-    path: ['calendar', 'suggest-time'],
-    summary: 'Find free times for you and other people',
-    usage:
-      'mio calendar suggest-time --with <email> --duration <30m> [--hours 09:00-17:00] [--from <day|time>] [--to <day|time>] [--account <email>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'with', 'duration', 'hours', 'from', 'to', 'account'],
-    repeatableFlags: ['with'],
-    notes: [
-      AS_OWNER,
-      'Ranked free slots on weekdays between --hours (09:00-17:00 by default) in your owner’s time zone, over the next week unless --from/--to (up to 14 days).',
-      'Takes emails (`mio contacts find <name>` looks them up). A calendar Google won’t show is listed as unknown, never counted as free: say so when you offer times.'
-    ],
-    examples: ['mio calendar suggest-time --with sam@acme.dev,ana@acme.dev --duration 30m']
-  }
+  commandSpec(
+    'calendar suggest-time --with <email> --duration <30m> [--hours 09:00-17:00] [--from <day|time>] [--to <day|time>] [--account <email>]',
+    {
+      summary: 'Find free times for you and other people',
+      repeatableFlags: ['with'],
+      notes: [
+        AS_OWNER,
+        'Ranked free slots on weekdays between --hours (09:00-17:00 by default) in your owner’s time zone, over the next week unless --from/--to (up to 14 days).',
+        'Takes emails (`mio contacts find <name>` looks them up). A calendar Google won’t show is listed as unknown, never counted as free: say so when you offer times.'
+      ],
+      examples: ['mio calendar suggest-time --with sam@acme.dev,ana@acme.dev --duration 30m']
+    }
+  )
 ]

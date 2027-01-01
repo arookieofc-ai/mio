@@ -1,55 +1,5 @@
-export type WebGitLabRouteKey =
-  | 'diagnoseAuth'
-  | 'rateLimit'
-  | 'listMRs'
-  | 'listWorkItems'
-  | 'listIssues'
-  | 'createIssue'
-  | 'updateIssue'
-  | 'addIssueComment'
-  | 'listLabels'
-  | 'listAssignableUsers'
-  | 'todos'
-  | 'markTodoAsDone'
-  | 'markAllTodosAsDone'
-  | 'workItemDetails'
-  | 'closeMR'
-  | 'reopenMR'
-  | 'mergeMR'
-  | 'updateMR'
-  | 'updateMRReviewers'
-  | 'addMRComment'
-  | 'addMRInlineComment'
-  | 'resolveMRDiscussion'
-  | 'jobTrace'
-  | 'retryJob'
-  | 'workItemByPath'
-
-export type WebGitLabRuntimeMethod =
-  | 'gitlab.diagnoseAuth'
-  | 'gitlab.rateLimit'
-  | 'gitlab.listMRs'
-  | 'gitlab.listWorkItems'
-  | 'gitlab.listIssues'
-  | 'gitlab.createIssue'
-  | 'gitlab.updateIssue'
-  | 'gitlab.addIssueComment'
-  | 'gitlab.listLabels'
-  | 'gitlab.listAssignableUsers'
-  | 'gitlab.todos'
-  | 'gitlab.markTodoAsDone'
-  | 'gitlab.markAllTodosAsDone'
-  | 'gitlab.workItemDetails'
-  | 'gitlab.updateMRState'
-  | 'gitlab.mergeMR'
-  | 'gitlab.updateMR'
-  | 'gitlab.updateMRReviewers'
-  | 'gitlab.addMRComment'
-  | 'gitlab.addMRInlineComment'
-  | 'gitlab.resolveMRDiscussion'
-  | 'gitlab.jobTrace'
-  | 'gitlab.retryJob'
-  | 'gitlab.workItemByPath'
+import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
+import type { RpcMethodName } from '../../../../../shared/rpc-contract/rpc-params-catalog.generated'
 
 export const GITLAB_WEB_RPC_METHODS = {
   diagnoseAuth: 'gitlab.diagnoseAuth',
@@ -77,4 +27,9 @@ export const GITLAB_WEB_RPC_METHODS = {
   jobTrace: 'gitlab.jobTrace',
   retryJob: 'gitlab.retryJob',
   workItemByPath: 'gitlab.workItemByPath'
-} as const satisfies Record<WebGitLabRouteKey, WebGitLabRuntimeMethod>
+} as const satisfies Partial<
+  Record<keyof NonNullable<PreloadApi['gl']>, Extract<RpcMethodName, `gitlab.${string}`>>
+>
+
+export type WebGitLabRouteKey = keyof typeof GITLAB_WEB_RPC_METHODS
+export type WebGitLabRuntimeMethod = (typeof GITLAB_WEB_RPC_METHODS)[WebGitLabRouteKey]

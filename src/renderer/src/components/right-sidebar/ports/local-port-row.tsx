@@ -15,6 +15,7 @@ import {
 import type { WorkspacePort } from '../../../../../shared/workspace/ports/workspace-ports'
 import { useTranslate } from '@/i18n/use-translate'
 import { copyPortText } from './copy-port-text'
+import { runPortRowButtonClick } from './ports-panel-chrome'
 
 const LOCAL_PORT_MENU_CONTENT_CLASS =
   '!rounded-md !border-border/60 !bg-popover !text-popover-foreground !shadow-[0_10px_24px_rgba(0,0,0,0.18)] !backdrop-blur-none'
@@ -47,47 +48,6 @@ export function LocalPortRow({
       void onOpenInBrowser?.(port, event)
     },
     [onOpenInBrowser, port]
-  )
-
-  const handleCopyButtonClick = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      handleCopy()
-      if (event.detail > 0) {
-        event.currentTarget.blur()
-      }
-    },
-    [handleCopy]
-  )
-
-  const handleOpenBrowserButtonClick = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      // Keyboard clicks have detail=0; only pointer clicks carry the system-browser modifier intent.
-      handleOpenBrowser(event.detail > 0 ? event : undefined)
-      if (event.detail > 0) {
-        event.currentTarget.blur()
-      }
-    },
-    [handleOpenBrowser]
-  )
-
-  const handleForwardButtonClick = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      onForward?.(port)
-      if (event.detail > 0) {
-        event.currentTarget.blur()
-      }
-    },
-    [onForward, port]
-  )
-
-  const handleStopButtonClick = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      onStop(port)
-      if (event.detail > 0) {
-        event.currentTarget.blur()
-      }
-    },
-    [onStop, port]
   )
 
   const processLabel =
@@ -158,7 +118,7 @@ export function LocalPortRow({
                     variant="ghost"
                     size="icon-xs"
                     className="text-muted-foreground hover:text-foreground"
-                    onClick={handleOpenBrowserButtonClick}
+                    onClick={(event) => runPortRowButtonClick(event, handleOpenBrowser)}
                     aria-label={openBrowserLabel}
                   >
                     <ExternalLink size={13} />
@@ -177,7 +137,7 @@ export function LocalPortRow({
                     variant="ghost"
                     size="icon-xs"
                     className="text-muted-foreground hover:text-foreground"
-                    onClick={handleForwardButtonClick}
+                    onClick={(event) => runPortRowButtonClick(event, () => onForward(port))}
                     aria-label={forwardLabel}
                   >
                     <Plug size={13} />
@@ -195,7 +155,7 @@ export function LocalPortRow({
                   variant="ghost"
                   size="icon-xs"
                   className="text-muted-foreground hover:text-foreground"
-                  onClick={handleCopyButtonClick}
+                  onClick={(event) => runPortRowButtonClick(event, handleCopy)}
                   aria-label={t(
                     'auto.components.right.sidebar.PortsPanel.fe2730d050',
                     'Copy {{value0}}',
@@ -219,7 +179,7 @@ export function LocalPortRow({
                     variant="ghost"
                     size="icon-xs"
                     className="text-muted-foreground hover:text-destructive"
-                    onClick={handleStopButtonClick}
+                    onClick={(event) => runPortRowButtonClick(event, () => onStop(port))}
                     aria-label={t(
                       'auto.components.right.sidebar.PortsPanel.f9528da632',
                       'Stop Process'

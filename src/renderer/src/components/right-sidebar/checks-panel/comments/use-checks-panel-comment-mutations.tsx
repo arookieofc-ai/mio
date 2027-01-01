@@ -28,21 +28,10 @@ import { codeHostErrorText } from '@/lib/source-control/remote/code-host-error-c
 import { gitHubSlugApiForWorkspace } from '@/runtime/repository-github/github-slug-owner-api'
 import { errorMessage } from '../../../../../../shared/errors/error-message'
 
-type ChecksPanelCommentMutationsInput = Pick<
-  ChecksPanelControllerState,
-  | 'activeWorktree'
-  | 'addPRConversationComment'
-  | 'addPRReviewCommentReply'
-  | 'branch'
-  | 'commentsRef'
-  | 'confirm'
-  | 'repo'
-  | 'setComments'
-  | 'setPRCommentReaction'
-> &
-  Pick<ChecksPanelCommentResolutionState, 'commentsDisabledReason'> &
-  Pick<ChecksPanelComposerState, 'isCurrentAsyncResult'> &
-  Pick<ChecksPanelContextState, 'pr' | 'prCacheKey' | 'prNumber'>
+type ChecksPanelCommentMutationsInput = ChecksPanelControllerState &
+  ChecksPanelCommentResolutionState &
+  ChecksPanelComposerState &
+  ChecksPanelContextState
 
 export function useChecksPanelCommentMutations(model: ChecksPanelCommentMutationsInput) {
   const {

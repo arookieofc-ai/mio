@@ -1,5 +1,5 @@
+import { createVoidListeners } from '../../../../../../src/shared/events/void-listeners'
 import { useSyncExternalStore, type SetStateAction } from 'react'
-import { createVoidListenerSubscription } from '../../../../../../src/shared/events/listener-set'
 import type { AgentJournalSkillRef } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-types'
 import { appendReturnedDraftText } from '../../../../../../src/shared/native-chat/input/drafts/returned-draft-text'
 import {
@@ -52,7 +52,7 @@ type Draft = {
 }
 
 const drafts = new Map<string, Draft>()
-const listeners = new Set<() => void>()
+const { notify: notifyDrafts, subscribe } = createVoidListeners()
 
 // Seeded launch-context text per scope; null marks a permanent decline so a
 // cleared composer never resurrects the prefill, even after leaving the screen.
@@ -111,8 +111,6 @@ export function readMobileNativeChatSkillOrigin(draftKey: string): string | null
 export function readMobileNativeChatPickedSkills(draftKey: string): AgentJournalSkillRef[] {
   return [...readMobileNativeChatDraftInputs(draftKey).skills]
 }
-
-const subscribe = createVoidListenerSubscription(listeners)
 
 export function setMobileNativeChatDraftText(
   target: string | MobileNativeChatDraftDestination,
@@ -215,12 +213,6 @@ export function returnMobileNativeChatInFlightSend(id: string): boolean {
   returnMobileNativeChatDraftAttachments(destination, restoredImages(images), restoredFiles(files))
   settleMobileNativeChatInFlightSend(id)
   return true
-}
-
-function notifyDrafts(): void {
-  for (const listener of listeners) {
-    listener()
-  }
 }
 
 export function closeMobileNativeChatTabDraft(scope: string): void {

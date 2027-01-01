@@ -52,8 +52,8 @@ export function readSessionPartyRows(
   }))
 }
 
-export type SessionPartyRowsMethods = { readSessionPartyRows: typeof readSessionPartyRows }
-
-export function attachSessionPartyRows(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, { readSessionPartyRows })
+export function sessionPartyRowsMethods() {
+  return { readSessionPartyRows }
 }
+
+export type SessionPartyRowsMethods = ReturnType<typeof sessionPartyRowsMethods>

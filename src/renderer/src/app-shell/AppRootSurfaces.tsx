@@ -25,6 +25,7 @@ import { AgentCliUpdateFailedDialogHost } from '../components/agent-cli-update/A
 import { AgentHookNotices } from '../components/agent-hooks/AgentHookNotices'
 import { MacosUpdateRequirementHost } from '../components/macos-update-requirement/MacosUpdateRequirementHost'
 import { shouldRenderPetOverlay } from '../components/pet/pet-overlay-visibility'
+import type { LazyModalId } from '../lazy-modal-mount-state'
 import { useAppStore } from '../store/index'
 import { shouldMountUpdateCardForStatus } from './root-surfaces/update-notification-visibility'
 import { useLazyModalMounts } from './root-surfaces/use-lazy-modal-mounts'
@@ -134,6 +135,19 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
   // Why: the dedicated Bots chat is already persona-led; the desktop pet is visual noise there.
   const renderPetOverlay = shouldRenderPetOverlay({ persistedUIReady, petEnabled, petVisible })
 
+  function renderModal(id: typeof activeModal, Dialog: React.ComponentType, mounted?: boolean) {
+    const active = activeModal === id
+    return (mounted ?? active) ? (
+      <ModalBoundary boundaryId={`modal.${id}`} resetKey={active}>
+        <Dialog />
+      </ModalBoundary>
+    ) : null
+  }
+
+  function renderRetainedModal(id: LazyModalId, Dialog: React.ComponentType) {
+    return renderModal(id, Dialog, mountedLazyModalIds.has(id))
+  }
+
   return (
     <>
       {floatingWorkspace.shouldMountPanel ? (
@@ -175,71 +189,28 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
         </Suspense>
       ) : null}
       {/* Keep Create in the entry bundle so a stale lazy chunk cannot strand users. */}
-      {activeModal === 'new-workspace-composer' ? (
-        <ModalBoundary boundaryId="modal.new-workspace-composer" resetKey>
-          <NewWorkspaceComposerModal />
-        </ModalBoundary>
-      ) : null}
+      {renderModal('new-workspace-composer', NewWorkspaceComposerModal)}
       <Suspense fallback={null}>
-        {shouldMountAddRepoDialog ? (
-          <ModalBoundary boundaryId="modal.add-repo" resetKey={activeModal === 'add-repo'}>
-            <AddRepoDialog />
-          </ModalBoundary>
-        ) : null}
+        {renderModal('add-repo', AddRepoDialog, shouldMountAddRepoDialog)}
         {/* Settings can add projects without Sidebar; host its handoff dialogs here too. */}
-        {activeModal === 'confirm-non-git-folder' ? (
-          <ModalBoundary boundaryId="modal.confirm-non-git-folder" resetKey>
-            <NonGitFolderDialog />
-          </ModalBoundary>
-        ) : null}
-        {activeModal === 'confirm-add-project-from-folder' ? (
-          <ModalBoundary boundaryId="modal.confirm-add-project-from-folder" resetKey>
-            <AddProjectFromFolderDialog />
-          </ModalBoundary>
-        ) : null}
-        {activeModal === 'project-added' ? (
-          <ModalBoundary boundaryId="modal.project-added" resetKey>
-            <ProjectAddedDialog />
-          </ModalBoundary>
-        ) : null}
+        {renderModal('confirm-non-git-folder', NonGitFolderDialog)}
+        {renderModal('confirm-add-project-from-folder', AddProjectFromFolderDialog)}
+        {renderModal('project-added', ProjectAddedDialog)}
         {/* Root hosting prevents chat capture handlers receiving /resume and /usage dialog events. */}
-        {activeModal === 'agent-session-history' ? (
-          <ModalBoundary boundaryId="modal.agent-session-history" resetKey>
-            <AiVaultSessionHistoryDialog />
-          </ModalBoundary>
-        ) : null}
-        {activeModal === 'chat-account-usage' ? (
-          <ModalBoundary boundaryId="modal.chat-account-usage" resetKey>
-            <NativeChatAccountUsageDialog />
-          </ModalBoundary>
-        ) : null}
+        {renderModal('agent-session-history', AiVaultSessionHistoryDialog)}
+        {renderModal('chat-account-usage', NativeChatAccountUsageDialog)}
         {/* Own store, not activeModal: another modal must never evict a running move. */}
         <WslMoveDialogHost />
         {/* Opened by toast, SSH host row and terminal pane. */}
-        {activeModal === 'node-dist-mirror' ? (
-          <ModalBoundary boundaryId="modal.node-dist-mirror" resetKey>
-            <NodeDistMirrorDialog />
-          </ModalBoundary>
-        ) : null}
+        {renderModal('node-dist-mirror', NodeDistMirrorDialog)}
         <AgentCliUpdateFailedDialogHost />
         <AgentHookNotices />
         {/* The viewer must outlive the virtualized chat row that opened it. */}
-        {activeModal === 'diagram-viewer' ? (
-          <ModalBoundary boundaryId="modal.diagram-viewer" resetKey>
-            <DiagramViewerModal />
-          </ModalBoundary>
-        ) : null}
+        {renderModal('diagram-viewer', DiagramViewerModal)}
       </Suspense>
       {/* Keep lazy root surfaces under the shared Radix Tooltip provider. */}
       <Suspense fallback={null}>
-        {mountedLazyModalIds.has('workspace-cleanup') ? (
-          <ModalBoundary
-            boundaryId="modal.workspace-cleanup"
-            resetKey={activeModal === 'workspace-cleanup'}
-          >
-            <WorkspaceCleanupDialog />
-          </ModalBoundary>
-        ) : null}
+        {renderRetainedModal('workspace-cleanup', WorkspaceCleanupDialog)}
       </Suspense>
       <Suspense fallback={null}>
         {EditorDialog && (
@@ -247,34 +218,11 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
             <EditorDialog />
           </ModalBoundary>
         )}
-        {mountedLazyModalIds.has('quick-open') ? (
-          <ModalBoundary boundaryId="modal.quick-open" resetKey={activeModal === 'quick-open'}>
-            <QuickOpen />
-          </ModalBoundary>
-        ) : null}
-        {mountedLazyModalIds.has('worktree-palette') ? (
-          <ModalBoundary
-            boundaryId="modal.worktree-palette"
-            resetKey={activeModal === 'worktree-palette'}
-          >
-            <WorktreeJumpPalette />
-          </ModalBoundary>
-        ) : null}
-        {mountedLazyModalIds.has('setup-guide') ? (
-          <ModalBoundary boundaryId="modal.setup-guide" resetKey={activeModal === 'setup-guide'}>
-            <SetupGuideModal />
-          </ModalBoundary>
-        ) : null}
-        {mountedLazyModalIds.has('feature-wall') ? (
-          <ModalBoundary boundaryId="modal.feature-wall" resetKey={activeModal === 'feature-wall'}>
-            <FeatureWallModal />
-          </ModalBoundary>
-        ) : null}
-        {mountedLazyModalIds.has('feature-tips') ? (
-          <ModalBoundary boundaryId="modal.feature-tips" resetKey={activeModal === 'feature-tips'}>
-            <FeatureTipsModal />
-          </ModalBoundary>
-        ) : null}
+        {renderRetainedModal('quick-open', QuickOpen)}
+        {renderRetainedModal('worktree-palette', WorktreeJumpPalette)}
+        {renderRetainedModal('setup-guide', SetupGuideModal)}
+        {renderRetainedModal('feature-wall', FeatureWallModal)}
+        {renderRetainedModal('feature-tips', FeatureTipsModal)}
       </Suspense>
       {persistedUIReady && (
         <Suspense fallback={null}>
@@ -322,16 +270,8 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
         <ZoomOverlay />
       </OverlayBoundary>
       <Suspense fallback={null}>
-        {activeModal === 'delete-worktree' ? (
-          <ModalBoundary boundaryId="modal.delete-worktree" resetKey>
-            <DeleteWorktreeDialog />
-          </ModalBoundary>
-        ) : null}
-        {activeModal === 'preserved-branch-review' ? (
-          <ModalBoundary boundaryId="modal.preserved-branch-review" resetKey>
-            <PreservedBranchBatchReviewModal />
-          </ModalBoundary>
-        ) : null}
+        {renderModal('delete-worktree', DeleteWorktreeDialog)}
+        {renderModal('preserved-branch-review', PreservedBranchBatchReviewModal)}
       </Suspense>
       {hasSshCredentialRequest ? (
         <Suspense fallback={null}>

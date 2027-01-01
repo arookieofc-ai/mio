@@ -1,6 +1,5 @@
 // Per-app encrypted credential store for local Feishu/Lark Custom Apps.
 import { randomUUID } from 'node:crypto'
-import { readFile, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as z from 'zod'
 import {
@@ -9,40 +8,31 @@ import {
   type LarkGroupMsgStatus,
   type LarkRegion
 } from '../../shared/connector-bot-lark-contract'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import { connectorStateFolder } from '../bots/profile-state-root'
-import { writeSealedConnectorCredentials } from '../connector-cloud/local-connector-host-lifecycle'
-import { credentialFileExists, inCredentialFileOrder } from '../credentials/credential-file-io'
-import {
-  CredentialDecryptionError,
-  readStoredCredentialToken
-} from '../credentials/integration-credential-file'
+import { EncryptedConnectorCredentialStore } from '../local-connectors/encrypted-credential-store'
 
-const LarkAppCredentialSchema = lazyZodSchema(() =>
-  z.object({
-    appId: z.string().min(1),
-    appSecret: z.string().min(1),
-    region: LarkRegionSchema,
-    botId: z.string().min(1),
-    ownerOpenId: z.string().min(1).optional(),
-    ownerName: z.string().optional(),
-    tenantName: z.string().optional(),
-    botOpenId: z.string().min(1).optional(),
-    botName: z.string().optional(),
-    groupMsgStatus: LarkGroupMsgStatusSchema.optional(),
-    appEnabled: z.boolean().optional(),
-    canSendReplies: z.boolean().optional(),
-    installationId: z.string().min(1).optional(),
-    updatedAt: z.string().min(1)
-  })
-)
+const LarkAppCredentialSchema = lazyZodObject(() => ({
+  appId: z.string().min(1),
+  appSecret: z.string().min(1),
+  region: LarkRegionSchema,
+  botId: z.string().min(1),
+  ownerOpenId: z.string().min(1).optional(),
+  ownerName: z.string().optional(),
+  tenantName: z.string().optional(),
+  botOpenId: z.string().min(1).optional(),
+  botName: z.string().optional(),
+  groupMsgStatus: LarkGroupMsgStatusSchema.optional(),
+  appEnabled: z.boolean().optional(),
+  canSendReplies: z.boolean().optional(),
+  installationId: z.string().min(1).optional(),
+  updatedAt: z.string().min(1)
+}))
 
-const LarkAppsFileSchema = lazyZodSchema(() =>
-  z.object({
-    version: z.literal(1),
-    apps: z.record(z.string().min(1), LarkAppCredentialSchema)
-  })
-)
+const LarkAppsFileSchema = lazyZodObject(() => ({
+  version: z.literal(1),
+  apps: z.record(z.string().min(1), LarkAppCredentialSchema)
+}))
 
 export type LarkAppCredential = {
   appId: string
@@ -72,39 +62,32 @@ export function defaultLarkCredentialStorePath(userDataPath?: string): string {
   return join(connectorStateFolder('lark', userDataPath), 'apps.enc')
 }
 
-function isEnoentError(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
-}
-
 export class LarkCredentialStore {
-  private readonly filePath: string
+  private readonly store: EncryptedConnectorCredentialStore<LarkAppCredential, 'apps'>
 
   constructor(filePath: string = defaultLarkCredentialStorePath()) {
-    this.filePath = filePath
+    this.store = new EncryptedConnectorCredentialStore({
+      service: 'Lark',
+      collectionKey: 'apps',
+      filePath,
+      parseRecord: (raw) => LarkAppCredentialSchema.parse(raw),
+      parseCollection: (raw) => {
+        const parsed = LarkAppsFileSchema.safeParse(raw)
+        return parsed.success ? parsed.data.apps : null
+      }
+    })
   }
 
   get path(): string {
-    return this.filePath
+    return this.store.path
   }
 
-  listApps(): Promise<LarkAppCredential[]> {
-    return this.serialized(async () => Object.values(await this.readMap()))
-  }
-
-  getApp(appId: string): Promise<LarkAppCredential | null> {
-    return this.serialized(async () => (await this.readMap())[appId] ?? null)
-  }
-
-  getAppsForBot(botId: string): Promise<LarkAppCredential[]> {
-    return this.serialized(async () =>
-      Object.values(await this.readMap()).filter((entry) => entry.botId === botId)
-    )
-  }
+  listApps = (): Promise<LarkAppCredential[]> => this.store.list()
+  getApp = (appId: string): Promise<LarkAppCredential | null> => this.store.get(appId)
+  getAppsForBot = (botId: string): Promise<LarkAppCredential[]> => this.store.listForBot(botId)
 
   saveApp(input: LarkAppCredentialInput): Promise<LarkAppCredential> {
-    return this.serialized(async () => {
-      const map = await this.readMap()
-      const current = map[input.appId]
+    return this.store.save(input.appId, (current) => {
       const preservedSend =
         input.canSendReplies === undefined &&
         current?.botId === input.botId &&
@@ -112,7 +95,7 @@ export class LarkCredentialStore {
         current.canSendReplies !== undefined
           ? { canSendReplies: current.canSendReplies }
           : {}
-      const saved: LarkAppCredential = LarkAppCredentialSchema.parse({
+      return {
         ...preservedSend,
         ...input,
         installationId:
@@ -120,27 +103,16 @@ export class LarkCredentialStore {
             ? input.installationId
             : randomUUID(),
         updatedAt: input.updatedAt ?? new Date().toISOString()
-      })
-      map[saved.appId] = saved
-      await this.writeMap(map)
-      return saved
+      }
     })
   }
 
   /** Atomically overwrites an unreadable store with a single validated app entry. */
   overwriteWithApp(input: LarkAppCredentialInput): Promise<LarkAppCredential> {
-    return this.serialized(async () => {
-      const saved: LarkAppCredential = LarkAppCredentialSchema.parse({
-        ...input,
-        installationId: input.installationId ?? randomUUID(),
-        updatedAt: input.updatedAt ?? new Date().toISOString()
-      })
-      await writeSealedConnectorCredentials(
-        'Lark',
-        this.filePath,
-        JSON.stringify({ version: 1, apps: { [saved.appId]: saved } })
-      )
-      return saved
+    return this.store.overwriteWith(input.appId, {
+      ...input,
+      installationId: input.installationId ?? randomUUID(),
+      updatedAt: input.updatedAt ?? new Date().toISOString()
     })
   }
 
@@ -149,92 +121,19 @@ export class LarkCredentialStore {
     patch: LarkAppCredentialPatch,
     expected?: (existing: LarkAppCredential) => boolean
   ): Promise<LarkAppCredential | null> {
-    return this.serialized(async () => {
-      const map = await this.readMap()
-      const existing = map[appId]
-      if (!existing || (expected && !expected(existing))) {
-        return null
-      }
-      const next: LarkAppCredential = LarkAppCredentialSchema.parse({
+    return this.store.update(
+      appId,
+      (existing) => ({
         ...existing,
         ...patch,
         appId,
         installationId: existing.installationId,
         updatedAt: patch.updatedAt ?? new Date().toISOString()
-      })
-      map[appId] = next
-      await this.writeMap(map)
-      return next
-    })
+      }),
+      expected
+    )
   }
 
-  deleteApp(appId: string): Promise<boolean> {
-    return this.serialized(async () => {
-      const map = await this.readMap()
-      if (!(appId in map)) {
-        return false
-      }
-      delete map[appId]
-      await this.writeMap(map)
-      return true
-    })
-  }
-
-  deleteAppsForBot(botId: string): Promise<string[]> {
-    return this.serialized(async () => {
-      const map = await this.readMap()
-      const removed: string[] = []
-      for (const [appId, entry] of Object.entries(map)) {
-        if (entry.botId === botId) {
-          removed.push(appId)
-          delete map[appId]
-        }
-      }
-      if (removed.length > 0) {
-        await this.writeMap(map)
-      }
-      return removed
-    })
-  }
-
-  private serialized<T>(operation: () => Promise<T>): Promise<T> {
-    return inCredentialFileOrder(`${this.filePath}.mutation`, operation)
-  }
-
-  private async readMap(): Promise<Record<string, LarkAppCredential>> {
-    if (!(await credentialFileExists(this.filePath))) {
-      return {}
-    }
-    const raw = await readFile(this.filePath)
-    const token = readStoredCredentialToken('Lark', raw)
-    if (!token) {
-      return {}
-    }
-    let parsedJson: unknown
-    try {
-      parsedJson = JSON.parse(token)
-    } catch {
-      throw new CredentialDecryptionError('Lark')
-    }
-    const parsed = LarkAppsFileSchema.safeParse(parsedJson)
-    if (!parsed.success) {
-      throw new CredentialDecryptionError('Lark')
-    }
-    return { ...parsed.data.apps }
-  }
-
-  private async writeMap(apps: Record<string, LarkAppCredential>): Promise<void> {
-    if (Object.keys(apps).length === 0) {
-      try {
-        await unlink(this.filePath)
-      } catch (error) {
-        if (!isEnoentError(error)) {
-          throw error
-        }
-      }
-      return
-    }
-    const payload = JSON.stringify({ version: 1, apps })
-    await writeSealedConnectorCredentials('Lark', this.filePath, payload)
-  }
+  deleteApp = (appId: string): Promise<boolean> => this.store.delete(appId)
+  deleteAppsForBot = (botId: string): Promise<string[]> => this.store.deleteForBot(botId)
 }

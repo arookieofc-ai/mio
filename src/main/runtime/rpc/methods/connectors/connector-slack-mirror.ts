@@ -5,7 +5,7 @@ import {
   ConnectorSlackMirrorSet,
   ConnectorSlackMirrorStatus
 } from '../../../../../shared/rpc-contract/connectors/connector-params'
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import { ownerOnly } from '../bots-caller-gates'
 import type { MioRuntimeService } from '../../../mio-runtime'
 import type { SlackMirror } from '../../../../external-conversations/slack-mirror'
@@ -21,20 +21,14 @@ function requireMirror(runtime: Pick<MioRuntimeService, 'getSlackMirror'>): Slac
 }
 
 export const CONNECTOR_SLACK_MIRROR_METHODS = [
-  defineMethod({
-    name: 'connector.slackMirror.set',
-    permission: 'workspace',
-    params: ConnectorSlackMirrorSet,
-    handler: (params, context) => {
-      ownerOnly(context, REFUSAL)
-      return { ok: requireMirror(context.runtime).setMirror(params.sessionId, params.on) }
-    }
+  workspaceMethod('connector.slackMirror.set', ConnectorSlackMirrorSet, (params, context) => {
+    ownerOnly(context, REFUSAL)
+    return { ok: requireMirror(context.runtime).setMirror(params.sessionId, params.on) }
   }),
-  defineMethod({
-    name: 'connector.slackMirror.post',
-    permission: 'workspace',
-    params: ConnectorSlackMirrorPost,
-    handler: async (params, context) => {
+  workspaceMethod(
+    'connector.slackMirror.post',
+    ConnectorSlackMirrorPost,
+    async (params, context) => {
       ownerOnly(context, REFUSAL)
       const mirror = requireMirror(context.runtime)
       const { sessionId, itemId } = params
@@ -46,14 +40,13 @@ export const CONNECTOR_SLACK_MIRROR_METHODS = [
             : await mirror.deleteFromSlack(sessionId, itemId)
       return { ok }
     }
-  }),
-  defineMethod({
-    name: 'connector.slackMirror.status',
-    permission: 'workspace',
-    params: ConnectorSlackMirrorStatus,
-    handler: async (params, context) => {
+  ),
+  workspaceMethod(
+    'connector.slackMirror.status',
+    ConnectorSlackMirrorStatus,
+    async (params, context) => {
       ownerOnly(context, REFUSAL)
       return { status: await requireMirror(context.runtime).status(params.sessionId) }
     }
-  })
+  )
 ]

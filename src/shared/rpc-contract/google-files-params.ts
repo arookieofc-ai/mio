@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
   PAIRED_REQUEST_PARAMS_MAX_BYTES,
   pairedRequestFileBudget
@@ -29,103 +29,86 @@ const A1 = lazyZodSchema(() =>
     .refine((range) => /[A-Za-z\d]/.test(range), 'Give the range as A1:F50.')
 )
 
-export const DriveSearchParams = lazyZodSchema(() =>
-  z.object({
-    ...Call,
-    query: z.string().trim().max(500).optional(),
-    in: Ref.optional(),
-    pageToken: PageToken,
-    limit: z.number().int().min(1).max(50).optional()
-  })
-)
-export const DriveListParams = lazyZodSchema(() =>
-  z.object({
-    ...Call,
-    folder: Ref,
-    pageToken: PageToken,
-    limit: z.number().int().min(1).max(50).optional()
-  })
-)
-export const DriveReadParams = lazyZodSchema(() => z.object({ ...Call, ref: Ref, offset: Offset }))
-export const DriveDownloadParams = lazyZodSchema(() => z.object({ ...Call, ref: Ref }))
-export const DriveUploadParams = lazyZodSchema(() =>
-  z.object({
-    ...Call,
-    name: Name,
-    data: z.string().max(PAIRED_REQUEST_PARAMS_MAX_BYTES),
-    folder: Ref.optional(),
-    convert: z.boolean().optional()
-  })
-)
-export const DriveMkdirParams = lazyZodSchema(() =>
-  z.object({ ...Call, name: Name, in: Ref.optional() })
-)
-export const DriveMoveParams = lazyZodSchema(() => z.object({ ...Call, ref: Ref, folder: Ref }))
-export const DriveShareParams = lazyZodSchema(() =>
-  z.object({
-    ...Call,
-    ref: Ref,
-    with: z.array(z.string().trim().toLowerCase().email().max(320)).min(1).max(50),
-    role: z.enum(['reader', 'commenter', 'writer']),
-    notify: z.boolean().optional()
-  })
-)
+export const DriveSearchParams = lazyZodObject(() => ({
+  ...Call,
+  query: z.string().trim().max(500).optional(),
+  in: Ref.optional(),
+  pageToken: PageToken,
+  limit: z.number().int().min(1).max(50).optional()
+}))
+export const DriveListParams = lazyZodObject(() => ({
+  ...Call,
+  folder: Ref,
+  pageToken: PageToken,
+  limit: z.number().int().min(1).max(50).optional()
+}))
+export const DriveReadParams = lazyZodObject(() => ({ ...Call, ref: Ref, offset: Offset }))
+export const DriveDownloadParams = lazyZodObject(() => ({ ...Call, ref: Ref }))
+export const DriveUploadParams = lazyZodObject(() => ({
+  ...Call,
+  name: Name,
+  data: z.string().max(PAIRED_REQUEST_PARAMS_MAX_BYTES),
+  folder: Ref.optional(),
+  convert: z.boolean().optional()
+}))
+export const DriveMkdirParams = lazyZodObject(() => ({ ...Call, name: Name, in: Ref.optional() }))
+export const DriveMoveParams = lazyZodObject(() => ({ ...Call, ref: Ref, folder: Ref }))
+export const DriveShareParams = lazyZodObject(() => ({
+  ...Call,
+  ref: Ref,
+  with: z.array(z.string().trim().toLowerCase().email().max(320)).min(1).max(50),
+  role: z.enum(['reader', 'commenter', 'writer']),
+  notify: z.boolean().optional()
+}))
 
-export const DocsReadParams = lazyZodSchema(() => z.object({ ...Call, ref: Ref, offset: Offset }))
-export const DocsCreateParams = lazyZodSchema(() =>
-  z.object({
-    ...Call,
-    title: Name,
-    markdown: Markdown,
-    folder: Ref.optional()
-  })
-)
-export const DocsAppendParams = lazyZodSchema(() =>
-  z.object({
-    ...Call,
-    ref: Ref,
-    markdown: Markdown.min(1, 'Give the text to add with --body or --body-file.')
-  })
-)
-export const DocsReplaceParams = lazyZodSchema(() =>
-  z.object({
-    ...Call,
-    ref: Ref,
-    pairs: z
-      .array(z.object({ old: z.string().min(1).max(10_000), new: z.string().max(10_000) }))
-      .min(1)
-      .max(500),
-    suggest: z.boolean().optional(),
-    all: z.boolean().optional(),
-    matchCase: z.boolean().optional()
-  })
-)
-export const DocsCommentParams = lazyZodSchema(() =>
-  z.object({
-    ...Call,
-    ref: Ref,
-    // Google keeps 2,048; the rest is room for an "asked by" line (at most 140, after a blank line).
-    text: z.string().trim().min(1, 'Give the comment with --body or --body-file.').max(1_900),
-    on: z.string().min(1).max(10_000).optional()
-  })
-)
+export const DocsReadParams = lazyZodObject(() => ({ ...Call, ref: Ref, offset: Offset }))
+export const DocsCreateParams = lazyZodObject(() => ({
+  ...Call,
+  title: Name,
+  markdown: Markdown,
+  folder: Ref.optional()
+}))
+export const DocsAppendParams = lazyZodObject(() => ({
+  ...Call,
+  ref: Ref,
+  markdown: Markdown.min(1, 'Give the text to add with --body or --body-file.')
+}))
+export const DocsReplaceParams = lazyZodObject(() => ({
+  ...Call,
+  ref: Ref,
+  pairs: z
+    .array(z.object({ old: z.string().min(1).max(10_000), new: z.string().max(10_000) }))
+    .min(1)
+    .max(500),
+  suggest: z.boolean().optional(),
+  all: z.boolean().optional(),
+  matchCase: z.boolean().optional()
+}))
+export const DocsCommentParams = lazyZodObject(() => ({
+  ...Call,
+  ref: Ref,
+  // Google keeps 2,048; the rest is room for an "asked by" line (at most 140, after a blank line).
+  text: z.string().trim().min(1, 'Give the comment with --body or --body-file.').max(1_900),
+  on: z.string().min(1).max(10_000).optional()
+}))
 
-export const SheetsCreateParams = lazyZodSchema(() => z.object({ ...Call, title: Name }))
-export const SheetsReadParams = lazyZodSchema(() =>
-  z.object({ ...Call, ref: Ref, tab: Tab, range: A1.optional() })
-)
+export const SheetsCreateParams = lazyZodObject(() => ({ ...Call, title: Name }))
+export const SheetsReadParams = lazyZodObject(() => ({
+  ...Call,
+  ref: Ref,
+  tab: Tab,
+  range: A1.optional()
+}))
 const Values = {
   ref: Ref,
   tab: Tab,
   values: Rows,
   formulas: lazyZodSchema(() => z.boolean().optional())
 }
-export const SheetsWriteParams = lazyZodSchema(() => z.object({ ...Call, ...Values, range: A1 }))
-export const SheetsAppendParams = lazyZodSchema(() => z.object({ ...Call, ...Values }))
-export const SheetsUpsertParams = lazyZodSchema(() =>
-  z.object({
-    ...Call,
-    ...Values,
-    key: z.string().trim().min(1).max(200)
-  })
-)
+export const SheetsWriteParams = lazyZodObject(() => ({ ...Call, ...Values, range: A1 }))
+export const SheetsAppendParams = lazyZodObject(() => ({ ...Call, ...Values }))
+export const SheetsUpsertParams = lazyZodObject(() => ({
+  ...Call,
+  ...Values,
+  key: z.string().trim().min(1).max(200)
+}))

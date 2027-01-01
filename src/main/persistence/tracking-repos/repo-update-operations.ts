@@ -67,26 +67,6 @@ function assertKindChangeKeepsFolderWorkspaces(
 export class RepoUpdatePersistenceOperations {
   constructor(private readonly operations: RepoUpdateMutationOperations) {}
 
-  private get state(): Pick<PersistedState, 'repos' | 'projectGroups' | 'worktreeMeta'> {
-    return this.operations.state
-  }
-
-  private bumpLocalWorktreeScanGeneration(repoId: string): void {
-    this.operations.bumpLocalWorktreeScanGeneration(repoId)
-  }
-
-  private syncProjectHostSetupCompatibilityState(): void {
-    this.operations.syncProjectHostSetupCompatibilityState()
-  }
-
-  private scheduleSave(): void {
-    this.operations.scheduleSave()
-  }
-
-  private hydrateRepo(repo: Repo): Repo {
-    return this.operations.hydrateRepo(repo)
-  }
-
   updateRepo(
     target: RepoHostTarget,
     updates: Partial<
@@ -132,14 +112,14 @@ export class RepoUpdatePersistenceOperations {
     }
   ): Repo | null {
     const repo = findRepoRowForHostScopedWrite(
-      this.state.repos,
+      this.operations.state.repos,
       target.id,
       getRepoExecutionHostId(target)
     )
     if (!repo) {
       return null
     }
-    assertKindChangeKeepsFolderWorkspaces(repo, updates.kind, this.state.worktreeMeta)
+    assertKindChangeKeepsFolderWorkspaces(repo, updates.kind, this.operations.state.worktreeMeta)
     const previousGhAccount = repo.ghAccount
     const sanitizedUpdates = sanitizeRepoUpdatesForPersistence(updates)
     if (
@@ -172,7 +152,7 @@ export class RepoUpdatePersistenceOperations {
       if (
         typeof nextGroupId !== 'string' ||
         nextGroupId.trim().length === 0 ||
-        !this.state.projectGroups.some((group) => group.id === nextGroupId)
+        !this.operations.state.projectGroups.some((group) => group.id === nextGroupId)
       ) {
         sanitizedUpdates.projectGroupId = null
       }
@@ -235,54 +215,35 @@ export class RepoUpdatePersistenceOperations {
       // Stamp legacy visibility safety once so later toggles retain it.
       repo.externalWorktreeVisibilityLegacy = externalWorktreeVisibilityLegacy
     }
-    if (
-      'externalWorktreeDiscoverySuppressedAt' in sanitizedUpdates &&
-      (sanitizedUpdates.externalWorktreeDiscoverySuppressedAt === undefined ||
-        sanitizedUpdates.externalWorktreeDiscoverySuppressedAt === null)
-    ) {
-      delete repo.externalWorktreeDiscoverySuppressedAt
-      delete sanitizedUpdates.externalWorktreeDiscoverySuppressedAt
-    }
-    if (
-      'hiddenAt' in sanitizedUpdates &&
-      (sanitizedUpdates.hiddenAt === undefined || sanitizedUpdates.hiddenAt === null)
-    ) {
-      delete repo.hiddenAt
-      delete sanitizedUpdates.hiddenAt
-    }
-    if (
-      'sourceControlAi' in sanitizedUpdates &&
-      (sanitizedUpdates.sourceControlAi === undefined || sanitizedUpdates.sourceControlAi === null)
-    ) {
-      delete repo.sourceControlAi
-      delete sanitizedUpdates.sourceControlAi
-    } else if ('sourceControlAi' in sanitizedUpdates) {
-      const normalizedSourceControlAi = normalizeRepoSourceControlAiOverrides(
-        sanitizedUpdates.sourceControlAi
-      )
-      if (normalizedSourceControlAi === undefined) {
-        delete sanitizedUpdates.sourceControlAi
-      } else {
-        sanitizedUpdates.sourceControlAi = normalizedSourceControlAi
+    for (const key of ['externalWorktreeDiscoverySuppressedAt', 'hiddenAt'] as const) {
+      if (key in sanitizedUpdates && sanitizedUpdates[key] == null) {
+        delete repo[key]
+        delete sanitizedUpdates[key]
       }
     }
-    if (
-      'workspaceCleanupPolicy' in sanitizedUpdates &&
-      (sanitizedUpdates.workspaceCleanupPolicy === undefined ||
-        sanitizedUpdates.workspaceCleanupPolicy === null)
-    ) {
-      delete repo.workspaceCleanupPolicy
-      delete sanitizedUpdates.workspaceCleanupPolicy
-    } else if ('workspaceCleanupPolicy' in sanitizedUpdates) {
-      const workspaceCleanupPolicy = normalizeRepoWorkspaceCleanupPolicy(
-        sanitizedUpdates.workspaceCleanupPolicy
-      )
-      if (workspaceCleanupPolicy === undefined) {
-        delete sanitizedUpdates.workspaceCleanupPolicy
+
+    const normalizeOverride = <K extends 'sourceControlAi' | 'workspaceCleanupPolicy'>(
+      key: K,
+      normalize: (value: unknown) => Repo[K]
+    ): void => {
+      if (!(key in sanitizedUpdates)) {
+        return
+      }
+      const value = sanitizedUpdates[key]
+      if (value == null) {
+        delete repo[key]
+        delete sanitizedUpdates[key]
+        return
+      }
+      const normalized = normalize(value)
+      if (normalized === undefined) {
+        delete sanitizedUpdates[key]
       } else {
-        sanitizedUpdates.workspaceCleanupPolicy = workspaceCleanupPolicy
+        sanitizedUpdates[key] = normalized
       }
     }
+    normalizeOverride('sourceControlAi', normalizeRepoSourceControlAiOverrides)
+    normalizeOverride('workspaceCleanupPolicy', normalizeRepoWorkspaceCleanupPolicy)
     if ('ghAccount' in updates) {
       // Rebind/unbind must invalidate credentials cached for the old account.
       invalidateGhAccountTokenCache(previousGhAccount)
@@ -291,9 +252,9 @@ export class RepoUpdatePersistenceOperations {
       }
     }
     Object.assign(repo, sanitizedUpdates)
-    this.bumpLocalWorktreeScanGeneration(repo.id)
-    this.syncProjectHostSetupCompatibilityState()
-    this.scheduleSave()
-    return this.hydrateRepo(repo)
+    this.operations.bumpLocalWorktreeScanGeneration(repo.id)
+    this.operations.syncProjectHostSetupCompatibilityState()
+    this.operations.scheduleSave()
+    return this.operations.hydrateRepo(repo)
   }
 }

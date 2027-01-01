@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { MAX_FILE_RANGE_READ_BYTES } from '../../file-content/file-range-read'
 import {
   AGENT_SESSION_ATTACHMENT_CHUNK_BASE64_CHARS,
@@ -26,26 +26,20 @@ export const AttachmentUploadStartParams = lazyZodSchema(() =>
   ])
 )
 
-export const AttachmentUploadAppendParams = lazyZodSchema(() =>
-  z
-    .object({
-      uploadId: UploadId,
-      offset: z.number().int().nonnegative(),
-      contentBase64: z
-        .string()
-        .max(AGENT_SESSION_ATTACHMENT_CHUNK_BASE64_CHARS, 'Attachment chunk is too large')
-        .refine(isValidBase64, 'Attachment chunk must be base64')
-    })
-    .strict()
-)
+export const AttachmentUploadAppendParams = lazyStrictZodObject(() => ({
+  uploadId: UploadId,
+  offset: z.number().int().nonnegative(),
+  contentBase64: z
+    .string()
+    .max(AGENT_SESSION_ATTACHMENT_CHUNK_BASE64_CHARS, 'Attachment chunk is too large')
+    .refine(isValidBase64, 'Attachment chunk must be base64')
+}))
 
-export const AttachmentUploadIdParams = lazyZodSchema(() =>
-  z.object({ uploadId: UploadId }).strict()
-)
+export const AttachmentUploadIdParams = lazyStrictZodObject(() => ({ uploadId: UploadId }))
 
-export const AttachmentReadParams = lazyZodSchema(() =>
-  z.object({ path: z.string().min(1).max(4096) }).strict()
-)
+export const AttachmentReadParams = lazyStrictZodObject(() => ({
+  path: z.string().min(1).max(4096)
+}))
 
 export const AttachmentTextReadParams = lazyZodSchema(() =>
   AttachmentReadParams.extend({

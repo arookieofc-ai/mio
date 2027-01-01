@@ -1,4 +1,5 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { createVoidListeners } from '../../../../../../src/shared/events/void-listeners'
+import { useSyncExternalStore } from 'react'
 import { createNonSecureContextUuid as createUuidV4 } from '../../../../../../src/shared/identifiers/non-secure-context-uuid'
 import type { AgentJournalSkillRef } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-types'
 import type { PendingNativeChatImage } from '../attachments/mobile-native-chat-image-attachment'
@@ -34,7 +35,7 @@ export type MobileNativeChatOfflineSend = {
 
 const NO_SENDS: readonly MobileNativeChatOfflineSend[] = []
 const queues = new Map<string, readonly MobileNativeChatOfflineSend[]>()
-const listeners = new Set<() => void>()
+const { notify, subscribe } = createVoidListeners()
 let nextSeq = 0
 
 function write(
@@ -53,7 +54,7 @@ function write(
   } else {
     queues.set(scope, next)
   }
-  listeners.forEach((listener) => listener())
+  notify()
   // Saved with the tab's chat draft, so a message queued before a kill comes back.
   saveMobileNativeChatDraft(scope, 'immediate')
 }
@@ -204,11 +205,5 @@ export function resumeMobileNativeChatOfflineSends(scope: string): void {
 export function useMobileNativeChatOfflineSends(
   scope: string | null
 ): readonly MobileNativeChatOfflineSend[] {
-  const subscribe = useCallback((listener: () => void) => {
-    listeners.add(listener)
-    return () => {
-      listeners.delete(listener)
-    }
-  }, [])
   return useSyncExternalStore(subscribe, () => readMobileNativeChatOfflineSends(scope))
 }

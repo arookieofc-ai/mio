@@ -1,5 +1,5 @@
 import type React from 'react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import type { LeftSidebarAppearanceMode } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import {
   DEFAULT_LEFT_SIDEBAR_TINT_COLOR,
@@ -14,15 +14,10 @@ import {
 } from '../form-controls/SettingsFormControls'
 import { ColorField } from '../form-controls/SettingsColorField'
 
-type LeftSidebarAppearanceSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
-
 export function LeftSidebarAppearanceSetting({
   settings,
   updateSettings
-}: LeftSidebarAppearanceSettingProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   return (
     <div className="space-y-2">

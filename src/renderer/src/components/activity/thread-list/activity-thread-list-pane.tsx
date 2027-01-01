@@ -237,7 +237,15 @@ export function ActivityThreadListPane({
           activeStickyIndex !== null
             ? getPreviousStickyHeaderIndex(headerItemIndexes, activeStickyIndex)
             : null
-        const indexSet = new Set(defaultRangeExtractor(range))
+        const indexes = defaultRangeExtractor(range)
+        if (
+          activeStickyIndex === null &&
+          previousStickyIndex === null &&
+          (selectedItemIndex === null || selectedItemIndex < 0)
+        ) {
+          return indexes
+        }
+        const indexSet = new Set(indexes)
         if (activeStickyIndex !== null) {
           indexSet.add(activeStickyIndex)
         }

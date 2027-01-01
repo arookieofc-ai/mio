@@ -15,7 +15,7 @@ import {
 } from '../../../../src/shared/connector-bot-lark-contract'
 import { ConnectorBotSlackMembersResponse } from '../../../../src/shared/connector-bot-slack-contract'
 import { TELEGRAM_POLL_STATES } from '../../../../src/shared/connector-bot-telegram-contract'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 
 function connectorRead<
@@ -31,21 +31,16 @@ function connectorRead<
     | 'bots.lark.people',
   Value extends z.ZodType
 >(method: Method, value: Value) {
-  return bindDeferredRpcOperation(
-    defineRpcOperation({
-      name: method,
+  return deferredRpc.requireResultOrThrowMessage({
+    method,
+    read: rpcResultVariant(
       method,
-      acceptance: 'require-result-or-throw-message',
-      barrier: 'after-caller-barrier',
-      read: rpcResultVariant(
-        method,
-        z.union([
-          z.looseObject({ ok: z.literal(true), value }),
-          z.looseObject({ ok: z.literal(false), error: z.string() })
-        ])
-      )
-    })
-  )
+      z.union([
+        z.looseObject({ ok: z.literal(true), value }),
+        z.looseObject({ ok: z.literal(false), error: z.string() })
+      ])
+    )
+  })
 }
 
 // The shared contracts ship these states as types only; the phone reads them through loose schemas

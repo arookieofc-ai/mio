@@ -145,10 +145,7 @@ export abstract class DaemonPtyDaemonRecovery extends DaemonPtyCheckpointPersist
       return await operation()
     }
     const previous = this.historySpawnLocks.get(sessionId) ?? Promise.resolve()
-    let release!: () => void
-    const current = new Promise<void>((resolve) => {
-      release = resolve
-    })
+    const { promise: current, resolve: release } = Promise.withResolvers<void>()
     const tail = previous.then(
       () => current,
       () => current

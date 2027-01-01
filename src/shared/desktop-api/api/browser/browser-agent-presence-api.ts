@@ -1,3 +1,4 @@
+import type { OnDesktopEvent } from '../../desktop-contracts'
 import type {
   BrowserAgentActivityEvent,
   BrowserAgentCursorEvent,
@@ -8,21 +9,17 @@ import type { DesktopBrowserBridgeHostNotice } from '../../../browser/client-hos
 /** window.api.browser members through which main shows an agent driving a page. */
 export type BrowserAgentPresenceApi = {
   /** Main asks the pane to keep the user's focus through an agent press; `ready` answers it. */
-  onAgentInputFocusGuard: (
-    callback: (data: { browserPageId: string; token: string; active: boolean }) => void
-  ) => () => void
+  onAgentInputFocusGuard: OnDesktopEvent<{ browserPageId: string; token: string; active: boolean }>
   agentInputFocusGuardReady: (token: string, composing: boolean) => void
   /** Main marks the pages an agent drives; the tab strip badges them. */
-  onAgentActivity: (callback: (data: BrowserAgentActivityEvent) => void) => () => void
+  onAgentActivity: OnDesktopEvent<BrowserAgentActivityEvent>
   /** Main shows the agent's pointer before its input; `agentCursorArrived` answers awaited moves. */
-  onAgentCursor: (callback: (data: BrowserAgentCursorEvent) => void) => () => void
+  onAgentCursor: OnDesktopEvent<BrowserAgentCursorEvent>
   agentCursorArrived: (sequence: number) => void
   /** The pane sizes its page box to an agent's viewport, as a preset does. */
-  onAgentViewportApplied?: (callback: (data: BrowserAgentViewportEvent) => void) => () => void
+  onAgentViewportApplied?: OnDesktopEvent<BrowserAgentViewportEvent>
   /** Main says, once per SSH host, that the host started controlling a browser tab. */
-  onRemoteHostControlNotice?: (
-    callback: (notice: DesktopBrowserBridgeHostNotice) => void
-  ) => () => void
+  onRemoteHostControlNotice?: OnDesktopEvent<DesktopBrowserBridgeHostNotice>
   /** Detaches the host from desktop browser tabs until Mio restarts or the host is re-enabled. */
   stopRemoteHostControl?: (targetId: string) => Promise<void>
   /** Turns the host's browser-control setting off; false when the host's settings are Mio's own. */

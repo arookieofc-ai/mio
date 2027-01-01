@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isPluginJsonObject } from '../manifest/plugin-json-object'
 
 /**
@@ -72,14 +72,12 @@ export function outcomeError(outcome: Extract<PluginHostCallOutcome, { ok: false
 const idSchema = lazyZodSchema(() => z.number().int().nonnegative())
 const nameSchema = lazyZodSchema(() => z.string().min(1).max(128))
 
-export const pluginErrorSchema = lazyZodSchema(() =>
-  z.object({
-    code: z.string().max(64),
-    message: z.string().max(8192),
-    retryable: z.boolean(),
-    retryAfterMs: z.number().int().nonnegative().optional()
-  })
-)
+export const pluginErrorSchema = lazyZodObject(() => ({
+  code: z.string().max(64),
+  message: z.string().max(8192),
+  retryable: z.boolean(),
+  retryAfterMs: z.number().int().nonnegative().optional()
+}))
 
 export const pluginEnvelopeSchema = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [

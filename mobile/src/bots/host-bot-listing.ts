@@ -95,32 +95,6 @@ export type HostBotListing =
   | (NamedHost & { kind: 'unreachable'; reason: HostBotUnreachableReason })
   | (NamedHost & { kind: 'read-failed'; keepFoldersInProjects?: true })
 
-/** Merges a fresh listing into the previous list, retaining groups/thread facts only for the same installation. */
-export function mergeHostBotListing(
-  last: HostBotListing | undefined,
-  listing: HostBotListing,
-  threads: boolean
-): HostBotListing {
-  const sameInstall =
-    listing.kind === 'listed' &&
-    last?.kind === 'listed' &&
-    last.installationId === listing.installationId
-  const kept = sameInstall ? last : null
-  const groups = kept && listing.kind === 'listed' && !listing.groups ? kept.groups : undefined
-  // A read without own work, or whose own-work read failed, keeps the last: a failed refresh
-  // never falls back to counting everyone's work.
-  const keepOwnWork = kept && listing.kind === 'listed' && !listing.ownChats
-  if (!groups && !keepOwnWork && (threads || !kept?.links)) {
-    return listing
-  }
-  const threadFacts = {
-    ...(kept && !threads && kept.links ? { links: kept.links } : {}),
-    ...(keepOwnWork && kept.ownChats ? { ownChats: kept.ownChats } : {}),
-    ...(keepOwnWork && kept.othersWork ? { othersWork: kept.othersWork } : {})
-  }
-  return { ...listing, ...threadFacts, ...(groups ? { groups } : {}) }
-}
-
 /** A down server's word, as its workspace pill says it; a computer that's simply away is "Offline",
  *  the one word bots use for it everywhere. */
 export function serverHostDownWord(host: MobileRelayHost, t: Translate): string | undefined {

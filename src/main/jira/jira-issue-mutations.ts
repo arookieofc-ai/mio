@@ -1,4 +1,7 @@
-import { taskProviderFailure } from '../../shared/work-items/task-provider-failure'
+import {
+  TASK_PROVIDER_FAILURE_COPY,
+  taskProviderFailure
+} from '../../shared/work-items/task-provider-failure'
 import type {
   JiraCreateIssueArgs,
   JiraCreateIssueResult,
@@ -7,7 +10,7 @@ import type {
   JiraSite
 } from '../../shared/jira/jira-types'
 import { acquire, release } from './request-queue'
-import { apiBasePath, jiraRequest } from './authenticated-request'
+import { apiBasePath, jiraRequest, type JiraClientForSite } from './authenticated-request'
 import { clearToken, getClients, isAuthError } from './client'
 import { issueUrl, toBodyText, toCustomFieldValue } from './jira-issue-mapping'
 import type { JiraRecord } from './jira-record-pages'
@@ -28,6 +31,27 @@ function toUserFieldValue(site: JiraSite, value: unknown): unknown {
   return value
 }
 
+async function runMutation<T extends { ok: true }>(
+  entry: JiraClientForSite,
+  failure: 'jira.createFailed' | 'jira.updateFailed' | 'jira.commentFailed',
+  write: () => Promise<T>
+): Promise<T | { ok: false; error: string }> {
+  await acquire()
+  try {
+    return await write()
+  } catch (error) {
+    if (isAuthError(error)) {
+      await clearToken(entry)
+      throw error
+    }
+    return error instanceof Error
+      ? { ok: false, error: error.message }
+      : taskProviderFailure(failure, TASK_PROVIDER_FAILURE_COPY[failure])
+  } finally {
+    release()
+  }
+}
+
 /** Shape customFields named by userFieldKeys into user references. */
 export async function createIssue(args: JiraCreateIssueArgs): Promise<JiraCreateIssueResult> {
   const entry = (await getClients(args.siteId))[0]
@@ -39,8 +63,7 @@ export async function createIssue(args: JiraCreateIssueArgs): Promise<JiraCreate
     return taskProviderFailure('jira.titleRequired', 'Title is required.')
   }
 
-  await acquire()
-  try {
+  return runMutation(entry, 'jira.createFailed', async () => {
     const fields: JiraRecord = {
       project: { id: args.projectId },
       issuetype: { id: args.issueTypeId },
@@ -67,17 +90,7 @@ export async function createIssue(args: JiraCreateIssueArgs): Promise<JiraCreate
       }
     )
     return { ok: true, id: created.id, key: created.key, url: issueUrl(entry.site, created.key) }
-  } catch (error) {
-    if (isAuthError(error)) {
-      await clearToken(entry)
-      throw error
-    }
-    return error instanceof Error
-      ? { ok: false, error: error.message }
-      : taskProviderFailure('jira.createFailed', 'Failed to create issue.')
-  } finally {
-    release()
-  }
+  })
 }
 
 export async function updateIssue(
@@ -92,8 +105,7 @@ export async function updateIssue(
   if (updates.labels && updates.labelOperations) {
     return taskProviderFailure('jira.labelsConflict', 'Pass labels or labelOperations, not both.')
   }
-  await acquire()
-  try {
+  return runMutation(entry, 'jira.updateFailed', async () => {
     const fields: JiraRecord = {}
     if (updates.title !== undefined) {
       fields.summary = updates.title
@@ -143,17 +155,7 @@ export async function updateIssue(
       })
     }
     return { ok: true }
-  } catch (error) {
-    if (isAuthError(error)) {
-      await clearToken(entry)
-      throw error
-    }
-    return error instanceof Error
-      ? { ok: false, error: error.message }
-      : taskProviderFailure('jira.updateFailed', 'Failed to update issue.')
-  } finally {
-    release()
-  }
+  })
 }
 
 export async function addIssueComment(
@@ -165,8 +167,7 @@ export async function addIssueComment(
   if (!entry) {
     return taskProviderFailure('jira.notConnected', 'Not connected to Jira.')
   }
-  await acquire()
-  try {
+  return runMutation(entry, 'jira.commentFailed', async () => {
     const comment = await jiraRequest<{ id: string }>(
       entry,
       `${apiBasePath(entry.site)}/issue/${encodeURIComponent(key)}/comment`,
@@ -176,15 +177,5 @@ export async function addIssueComment(
       }
     )
     return { ok: true, id: comment.id }
-  } catch (error) {
-    if (isAuthError(error)) {
-      await clearToken(entry)
-      throw error
-    }
-    return error instanceof Error
-      ? { ok: false, error: error.message }
-      : taskProviderFailure('jira.commentFailed', 'Failed to add comment.')
-  } finally {
-    release()
-  }
+  })
 }

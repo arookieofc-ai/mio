@@ -1,22 +1,7 @@
-import { access, chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import {
-  readVerifiedShebangInterpreter,
-  renderLegacyTerminalPosixTombstone,
-  resolvePosixTombstoneInterpreter
-} from './legacy-terminal-posix-tombstone'
-import {
-  renderLegacyTerminalWindowsCmdTombstone,
-  renderLegacyTerminalWindowsPowerShellTombstone
-} from './legacy-terminal-windows-tombstone'
-
 const LEGACY_TERMINAL_ATTRIBUTION_ENABLE_ENV_KEY = 'MIO_ENABLE_GIT_ATTRIBUTION'
 const LEGACY_TERMINAL_ATTRIBUTION_BYPASS_ENV_KEY = 'MIO_ATTRIBUTION_BYPASS'
 
 const LEGACY_SHIM_ROOT_DIR = 'mio-terminal-attribution'
-// Distinguish retired version 7 so rollback rewrites tombstones instead of treating them as active wrappers.
-const LEGACY_SHIM_VERSION = '7-neutralized'
-const NEUTRALIZATION_RETRY_DELAYS_MS = [1_000, 5_000, 15_000, 30_000]
 export const LEGACY_TERMINAL_SHIM_ENV_KEYS = [
   'MIO_ENABLE_GIT_ATTRIBUTION',
   'MIO_GIT_COMMIT_TRAILER',
@@ -30,126 +15,6 @@ export const LEGACY_TERMINAL_SHIM_ENV_KEYS = [
 export const LEGACY_TERMINAL_SHIM_REMOTE_ENV_KEYS = [
   LEGACY_TERMINAL_ATTRIBUTION_ENABLE_ENV_KEY
 ] as const
-
-let neutralized = false
-let neutralizationInFlight = false
-let neutralizationRetryTimer: ReturnType<typeof setTimeout> | null = null
-let neutralizationRetryAttempt = 0
-
-export function neutralizeLegacyTerminalShimDir(userDataPath: string): void {
-  if (neutralized || neutralizationInFlight) {
-    return
-  }
-  neutralizationInFlight = true
-  void runNeutralizeLegacyTerminalShimDir(userDataPath).finally(() => {
-    neutralizationInFlight = false
-  })
-}
-
-async function runNeutralizeLegacyTerminalShimDir(userDataPath: string): Promise<void> {
-  const rootDir = join(userDataPath, LEGACY_SHIM_ROOT_DIR)
-  // Only existing installs need tombstones to keep hashed wrapper paths alive.
-  const rootExists = await access(rootDir).then(
-    () => true,
-    () => false
-  )
-  if (!rootExists) {
-    neutralized = true
-    clearNeutralizationRetry()
-    return
-  }
-  try {
-    await writeNeutralWrappers(rootDir)
-    await writeFileAtomically(join(rootDir, 'VERSION'), `${LEGACY_SHIM_VERSION}\n`, 0o644)
-    neutralized = true
-    clearNeutralizationRetry()
-  } catch (error) {
-    // Running .cmd files may remain locked briefly on Windows.
-    console.warn(
-      `[legacy-terminal-shim] neutralization attempt ${neutralizationRetryAttempt + 1} failed:`,
-      error instanceof Error ? error.message : String(error)
-    )
-    scheduleNeutralizationRetry(userDataPath)
-  }
-}
-
-function scheduleNeutralizationRetry(userDataPath: string): void {
-  if (neutralizationRetryTimer) {
-    return
-  }
-  if (neutralizationRetryAttempt >= NEUTRALIZATION_RETRY_DELAYS_MS.length) {
-    // Report exhaustion; +1 includes the initial attempt before retries.
-    console.warn(
-      `[legacy-terminal-shim] gave up neutralizing after ${neutralizationRetryAttempt + 1} attempts; legacy git/gh wrappers may remain until the next launch`
-    )
-    return
-  }
-  const delayMs = NEUTRALIZATION_RETRY_DELAYS_MS[neutralizationRetryAttempt]
-  neutralizationRetryAttempt += 1
-  neutralizationRetryTimer = setTimeout(() => {
-    neutralizationRetryTimer = null
-    neutralizeLegacyTerminalShimDir(userDataPath)
-  }, delayMs)
-  neutralizationRetryTimer.unref?.()
-}
-
-function clearNeutralizationRetry(): void {
-  if (neutralizationRetryTimer) {
-    clearTimeout(neutralizationRetryTimer)
-    neutralizationRetryTimer = null
-  }
-  neutralizationRetryAttempt = 0
-}
-
-async function writeNeutralWrappers(rootDir: string): Promise<void> {
-  const posixDir = join(rootDir, 'posix')
-  const win32Dir = join(rootDir, 'win32')
-  await mkdir(posixDir, { recursive: true })
-  await mkdir(win32Dir, { recursive: true })
-  // Prefer a verified replacement shebang: deleting a hashed wrapper strands shells at 127; ambient lookup permits cwd hijacking.
-  const interpreter = await resolvePosixTombstoneInterpreter()
-  for (const command of ['git', 'gh'] as const) {
-    const posixPath = join(posixDir, command)
-    const resolved = interpreter ?? (await readVerifiedShebangInterpreter(posixPath))
-    await (resolved === null
-      ? rm(posixPath, { force: true })
-      : writeFileAtomically(
-          posixPath,
-          renderLegacyTerminalPosixTombstone(command, resolved),
-          0o755
-        ))
-    await writeFileAtomically(
-      join(win32Dir, `${command}.cmd`),
-      renderLegacyTerminalWindowsCmdTombstone(command),
-      0o755
-    )
-    await writeFileAtomically(
-      join(win32Dir, `${command}-wrapper.ps1`),
-      renderLegacyTerminalWindowsPowerShellTombstone(command),
-      0o755
-    )
-  }
-}
-
-async function writeFileAtomically(
-  filePath: string,
-  contents: string,
-  mode: number
-): Promise<void> {
-  const temporaryPath = `${filePath}.mio-neutralizing-${process.pid}`
-  try {
-    await rm(temporaryPath, { force: true, recursive: true })
-    await writeFile(temporaryPath, contents, { encoding: 'utf8', flag: 'wx', mode })
-    await chmod(temporaryPath, mode)
-    await rename(temporaryPath, filePath)
-  } finally {
-    try {
-      await rm(temporaryPath, { force: true, recursive: true })
-    } catch {
-      // Cleanup failure must not mask the original write error.
-    }
-  }
-}
 
 // Preserve literal removal for paths containing PATH delimiters; also account for slash style and trailing separators.
 function pathEntrySpellings(dir: string, windows: boolean): string[] {
@@ -165,7 +30,6 @@ function pathEntrySpellings(dir: string, windows: boolean): string[] {
 }
 
 // Keep .. lexical: collapsing through a symlink can erase a real PATH entry, and remote/WSL paths cannot be resolved locally.
-// Missed legacy spellings remain safe because tombstones exclude their directory by inode.
 export function isLegacyTerminalShimPathEntry(entry: string): boolean {
   // Remote Windows env can reach any host; recognize both slash styles in Mio's fixed layout.
   const normalized = stripTrailingSeparators(entry.replaceAll('\\', '/'), true).toLowerCase()

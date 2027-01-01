@@ -1,6 +1,6 @@
 // Shared schema, parsing, and view helpers for the sheets read/write modules.
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import type { SheetsWriteView } from '../../shared/google/google-files-types'
 import { GoogleToolError, parseGoogleJson, type GoogleApi } from './google-api-client'
 import { requireDriveId } from './google-drive-files'
@@ -8,34 +8,30 @@ export const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets'
 
 export type Cell = string | number | boolean | null
 
-export const SpreadsheetSchema = lazyZodSchema(() =>
-  z.object({
-    spreadsheetId: z.string(),
-    spreadsheetUrl: z.string().optional(),
-    properties: z.object({ title: z.string() }),
-    sheets: z
-      .array(
-        z.object({
-          properties: z.object({
-            title: z.string(),
-            gridProperties: z
-              .object({ rowCount: z.number().optional(), columnCount: z.number().optional() })
-              .optional()
-          })
+export const SpreadsheetSchema = lazyZodObject(() => ({
+  spreadsheetId: z.string(),
+  spreadsheetUrl: z.string().optional(),
+  properties: z.object({ title: z.string() }),
+  sheets: z
+    .array(
+      z.object({
+        properties: z.object({
+          title: z.string(),
+          gridProperties: z
+            .object({ rowCount: z.number().optional(), columnCount: z.number().optional() })
+            .optional()
         })
-      )
-      .default([])
-  })
-)
+      })
+    )
+    .default([])
+}))
 
 export type Spreadsheet = z.infer<typeof SpreadsheetSchema>
 
-export const ValuesSchema = lazyZodSchema(() =>
-  z.object({
-    range: z.string(),
-    values: z.array(z.array(z.unknown())).default([])
-  })
-)
+export const ValuesSchema = lazyZodObject(() => ({
+  range: z.string(),
+  values: z.array(z.array(z.unknown())).default([])
+}))
 
 export const linkOf = (sheet: Spreadsheet) =>
   sheet.spreadsheetUrl ?? `https://docs.google.com/spreadsheets/d/${sheet.spreadsheetId}/edit`

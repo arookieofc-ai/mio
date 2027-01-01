@@ -13,7 +13,6 @@ import {
 } from '../transport/connection/shared-client-events'
 import type { RuntimeClientEventStreamMessage } from '../../../src/shared/remote-runtime/session-graph/runtime-client-events'
 import { hostScopeKey, type HostQueryKey } from './host-query-key'
-import { invalidateHostSettingsCache } from './host-settings-query'
 
 export type HostSignalEvent = Exclude<RuntimeClientEventStreamMessage, { type: 'ready' | 'end' }>
 
@@ -189,7 +188,6 @@ function startHostEventRouter(
       if (!('joined' in event)) {
         same = ready && subscriptionId === event.subscriptionId
         subscriptionId = event.subscriptionId
-        invalidateHostSettingsCache(client)
       }
       if ('replayed' in event) {
         onReplayedReady(readyAt)
@@ -202,13 +200,9 @@ function startHostEventRouter(
       return
     }
     if (event.type === 'end' || event.type === 'error') {
-      invalidateHostSettingsCache(client)
       // The shared stream opens again by itself; its next ready re-reads what was missed.
       setReady(false)
       return
-    }
-    if (event.type === 'settingsChanged') {
-      invalidateHostSettingsCache(client)
     }
     const signalled: HostSignalEvent = event
     const named = (signal: HostQuerySignal, query: Query): boolean => {

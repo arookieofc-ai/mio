@@ -12,7 +12,12 @@ import type {
   GitUpstreamStatus
 } from '../../../git/status/git-status-types'
 import type { GitUpstreamDivergedProbeMode } from '../../../git/remotes/git-upstream-status'
-import type { GitPushTarget } from '../../../worktree/types'
+import type {
+  GitWorktreeArgs,
+  GitRemoteArgs,
+  GitCommitArgs,
+  GitFileArgs
+} from './git-worktree-args'
 import type { WorktreeAtRiskLocalFiles } from '../../../worktree/removal/at-risk-local-files'
 import type {
   GitHistoryItemRef,
@@ -24,117 +29,100 @@ import type {
   CommitMessageModelCapability
 } from '../../../source-control/ai/generation/commit-message-agent-spec'
 
+type GitDiffArgs = GitFileArgs & {
+  oldPath?: string
+  wakeWslDistro?: boolean
+}
+
 export type GitInspectionApi = {
-  status: (args: {
-    worktreePath: string
-    connectionId?: string
-    admissionTier?: 'interactive' | 'status' | 'background'
-    includeIgnored?: boolean
-    includeLineStats?: boolean
-    bypassEffectiveUpstreamNegativeCache?: boolean
-    reuseLineStats?: boolean
-    /** Merge-base OID to measure the branch line total against; omit to skip the work. */
-    branchLineTotalMergeBase?: string
-    requestToken?: string
-    /** The active workspace's first status: a user act that may start its WSL distro. */
-    wakeWslDistro?: boolean
-  }) => Promise<GitStatusResult>
+  status: (
+    args: GitWorktreeArgs & {
+      admissionTier?: 'interactive' | 'status' | 'background'
+      includeIgnored?: boolean
+      includeLineStats?: boolean
+      bypassEffectiveUpstreamNegativeCache?: boolean
+      reuseLineStats?: boolean
+      /** Merge-base OID to measure the branch line total against; omit to skip the work. */
+      branchLineTotalMergeBase?: string
+      requestToken?: string
+      /** The active workspace's first status: a user act that may start its WSL distro. */
+      wakeWslDistro?: boolean
+    }
+  ) => Promise<GitStatusResult>
   cancelStatus: (args: { requestToken: string }) => Promise<void>
-  setStatusUpstreamRefWatch: (args: {
-    worktreeId: string
-    worktreePath: string
-    executionHostId: string
-    connectionId?: string
-    branch?: string
-    upstreamName?: string
-  }) => Promise<void>
-  submoduleStatus: (args: {
-    worktreePath: string
-    submodulePath: string
-    connectionId?: string
-    area?: GitStagingArea
-  }) => Promise<GitStatusResult>
-  checkIgnored: (args: {
-    worktreePath: string
-    paths: string[]
-    connectionId?: string
-  }) => Promise<string[]>
-  atRiskLocalFiles: (args: {
-    worktreePath: string
-    connectionId?: string
-    /** Lets cancelAtRiskLocalFiles stop the scan once its preview closes. */
-    requestToken?: string
-  }) => Promise<WorktreeAtRiskLocalFiles>
+  setStatusUpstreamRefWatch: (
+    args: GitWorktreeArgs & {
+      worktreeId: string
+      executionHostId: string
+      branch?: string
+      upstreamName?: string
+    }
+  ) => Promise<void>
+  submoduleStatus: (
+    args: GitWorktreeArgs & {
+      submodulePath: string
+      area?: GitStagingArea
+    }
+  ) => Promise<GitStatusResult>
+  checkIgnored: (
+    args: GitWorktreeArgs & {
+      paths: string[]
+    }
+  ) => Promise<string[]>
+  atRiskLocalFiles: (
+    args: GitWorktreeArgs & {
+      /** Lets cancelAtRiskLocalFiles stop the scan once its preview closes. */
+      requestToken?: string
+    }
+  ) => Promise<WorktreeAtRiskLocalFiles>
   cancelAtRiskLocalFiles: (args: { requestToken: string }) => Promise<void>
   findHugeFoldersToIgnore: (args: { worktreePath: string }) => Promise<string[]>
-  refs: (args: {
-    worktreePath: string
-    connectionId?: string
-    query?: string
-  }) => Promise<GitHistoryItemRef[]>
+  refs: (
+    args: GitWorktreeArgs & {
+      query?: string
+    }
+  ) => Promise<GitHistoryItemRef[]>
   history: (
-    args: {
-      worktreePath: string
-      connectionId?: string
+    args: GitWorktreeArgs & {
       wakeWslDistro?: boolean
     } & GitHistoryOptions
   ) => Promise<GitHistoryResult>
-  conflictOperation: (args: {
-    worktreePath: string
-    connectionId?: string
-  }) => Promise<GitConflictOperation>
-  mutationInFlight: (args: {
-    worktreePath: string
-    connectionId?: string
-  }) => Promise<GitMutationInFlight>
-  diff: (args: {
-    worktreePath: string
-    filePath: string
-    staged: boolean
-    compareAgainstHead?: boolean
-    oldPath?: string
-    connectionId?: string
-    wakeWslDistro?: boolean
-  }) => Promise<GitDiffResult>
-  branchCompare: (args: {
-    worktreePath: string
-    baseRef: string
-    connectionId?: string
-    admissionTier?: 'interactive' | 'status' | 'background'
-  }) => Promise<GitBranchCompareResult>
-  commitCompare: (args: {
-    worktreePath: string
-    commitId: string
-    connectionId?: string
-  }) => Promise<GitCommitCompareResult>
-  upstreamStatus: (args: {
-    worktreePath: string
-    connectionId?: string
-    pushTarget?: GitPushTarget
-    divergedProbeMode?: GitUpstreamDivergedProbeMode
-  }) => Promise<GitUpstreamStatus>
-  branchDiff: (args: {
-    worktreePath: string
-    compare: {
-      baseRef: string
-      baseOid: string
-      headOid: string
-      mergeBase: string
+  conflictOperation: (args: GitWorktreeArgs) => Promise<GitConflictOperation>
+  mutationInFlight: (args: GitWorktreeArgs) => Promise<GitMutationInFlight>
+  diff: (
+    args: GitDiffArgs & {
+      staged: boolean
+      compareAgainstHead?: boolean
     }
-    filePath: string
-    oldPath?: string
-    connectionId?: string
-    wakeWslDistro?: boolean
-  }) => Promise<GitDiffResult>
-  commitDiff: (args: {
-    worktreePath: string
-    commitOid: string
-    parentOid?: string | null
-    filePath: string
-    oldPath?: string
-    connectionId?: string
-    wakeWslDistro?: boolean
-  }) => Promise<GitDiffResult>
+  ) => Promise<GitDiffResult>
+  branchCompare: (
+    args: GitWorktreeArgs & {
+      baseRef: string
+      admissionTier?: 'interactive' | 'status' | 'background'
+    }
+  ) => Promise<GitBranchCompareResult>
+  commitCompare: (args: GitCommitArgs) => Promise<GitCommitCompareResult>
+  upstreamStatus: (
+    args: GitRemoteArgs & {
+      divergedProbeMode?: GitUpstreamDivergedProbeMode
+    }
+  ) => Promise<GitUpstreamStatus>
+  branchDiff: (
+    args: GitDiffArgs & {
+      compare: {
+        baseRef: string
+        baseOid: string
+        headOid: string
+        mergeBase: string
+      }
+    }
+  ) => Promise<GitDiffResult>
+  commitDiff: (
+    args: GitDiffArgs & {
+      commitOid: string
+      parentOid?: string | null
+    }
+  ) => Promise<GitDiffResult>
   discoverCommitMessageModels: (args: {
     agentId: string
     worktreePath?: string
@@ -149,22 +137,21 @@ export type GitInspectionApi = {
       }
     | { success: false; error: string }
   >
-  remoteFileUrl: (args: {
-    worktreePath: string
-    relativePath: string
-    line: number
-    endLine?: number
-    connectionId?: string
-  }) => Promise<string | null>
-  remoteCommitUrl: (args: {
-    worktreePath: string
-    sha: string
-    connectionId?: string
-  }) => Promise<string | null>
-  blame: (args: {
-    worktreePath: string
-    filePath: string
-    knownHeadOid?: string
-    connectionId?: string
-  }) => Promise<GitBlameResult>
+  remoteFileUrl: (
+    args: GitWorktreeArgs & {
+      relativePath: string
+      line: number
+      endLine?: number
+    }
+  ) => Promise<string | null>
+  remoteCommitUrl: (
+    args: GitWorktreeArgs & {
+      sha: string
+    }
+  ) => Promise<string | null>
+  blame: (
+    args: GitFileArgs & {
+      knownHeadOid?: string
+    }
+  ) => Promise<GitBlameResult>
 }

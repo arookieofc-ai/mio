@@ -218,56 +218,53 @@ function StartError({
   )
 }
 
-/** The opened run: the recorded error, the saved instructions, the event, and what to do next. */
-export function NativeChatAutomationRunBody({
-  messageId,
-  run,
-  state,
-  instructions,
-  facts,
-  error,
-  refusal,
-  earlierFailures,
-  wording,
-  findQuery
-}: {
+export type NativeChatAutomationRunDetails = {
   messageId: string
   run: AutomationRunMessage
   state: AutomationRunRowState
-  instructions: string
-  facts: string
+  /** A run that couldn't start: the send's own error. */
   error?: string
+  /** Why its chat was refused, worded here in place of `error`. */
   refusal?: AgentSessionRefusalReference
   /** Earlier tries of this run that couldn't start, newest first. */
   earlierFailures?: readonly MergedRunFailure[]
-  wording: AutomationRunWording
-  /** The Find bar's query: instructions holding it show whole. */
-  findQuery: string
-}): React.JSX.Element {
+}
+
+/** The opened run: the recorded error, the saved instructions, the event, and what to do next. */
+export function NativeChatAutomationRunBody(
+  props: NativeChatAutomationRunDetails & {
+    instructions: string
+    facts: string
+    wording: AutomationRunWording
+    /** The Find bar's query: instructions holding it show whole. */
+    findQuery: string
+  }
+): React.JSX.Element {
+  const { run, instructions, wording } = props
   const { say } = wording
-  const copyEvent = run.event?.text ? automationRunEventCopyText(facts, run.event, say) : null
+  const copyEvent = run.event?.text ? automationRunEventCopyText(props.facts, run.event, say) : null
   return (
     <div>
-      {error ? (
+      {props.error ? (
         <>
           <h4 className={HEADING}>{say('startError')}</h4>
-          <StartError error={error} refusal={refusal} />
+          <StartError error={props.error} refusal={props.refusal} />
         </>
       ) : null}
       {instructions ? (
         <>
           <h4 className={HEADING}>{say('instructions')}</h4>
           <NativeChatAutomationRunInstructions
-            messageId={messageId}
+            messageId={props.messageId}
             instructions={instructions}
-            findQuery={findQuery}
+            findQuery={props.findQuery}
             showAll={say('showAll')}
             showLess={say('showLess')}
           />
         </>
       ) : null}
-      <RunEvent run={run} facts={facts} wording={wording} />
-      {earlierFailures?.map((failure) => (
+      <RunEvent run={run} facts={props.facts} wording={wording} />
+      {props.earlierFailures?.map((failure) => (
         <div key={failure.id}>
           <h4 className={cn(HEADING, 'flex items-center gap-1')}>
             {say('couldNotStart')}
@@ -278,7 +275,7 @@ export function NativeChatAutomationRunBody({
       ))}
       <RunActions
         run={run}
-        state={state}
+        state={props.state}
         instructions={instructions}
         copyEvent={copyEvent}
         wording={wording}

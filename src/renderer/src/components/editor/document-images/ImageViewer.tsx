@@ -181,23 +181,18 @@ type ImageLoadHandlers = {
 }
 
 /** The editor pane's viewer: fit, click to zoom to actual size, and Alt-drag to pan. */
-function FilledImage({
-  previewSrc,
-  filename,
-  imageSize,
-  isVector,
-  estimatedSize,
-  onLoad,
-  onError
-}: {
-  previewSrc: string
-  filename: string
-  imageSize: PanZoomSize | null
-  isVector: boolean
-  estimatedSize: string
-} & ImageLoadHandlers): JSX.Element {
+function FilledImage(
+  props: {
+    previewSrc: string
+    filename: string
+    imageSize: PanZoomSize | null
+    isVector: boolean
+    estimatedSize: string
+  } & ImageLoadHandlers
+): JSX.Element {
+  const { filename, imageSize } = props
   const t = useTranslate()
-  const panZoom = usePanZoomViewport({ content: imageSize, upscale: isVector, contain: true })
+  const panZoom = usePanZoomViewport({ content: imageSize, upscale: props.isVector, contain: true })
   useViewerZoomCommands(panZoom, 'pane')
   const zoomPercent = Math.round(panZoom.scale * 100)
 
@@ -206,12 +201,12 @@ function FilledImage({
       <div className="relative min-h-0 flex-1">
         <PanZoomImageSurface
           panZoom={panZoom}
-          src={previewSrc}
+          src={props.previewSrc}
           alt={filename}
           content={imageSize}
           className="absolute inset-0 bg-muted/20"
-          onLoad={onLoad}
-          onError={onError}
+          onLoad={props.onLoad}
+          onError={props.onError}
         />
       </div>
       <div className="flex items-center gap-4 border-t px-4 py-2 text-xs text-muted-foreground">
@@ -265,7 +260,7 @@ function FilledImage({
             {Math.round(imageSize.width)} x {Math.round(imageSize.height)}
           </span>
         )}
-        <span>{estimatedSize}</span>
+        <span>{props.estimatedSize}</span>
       </div>
     </div>
   )

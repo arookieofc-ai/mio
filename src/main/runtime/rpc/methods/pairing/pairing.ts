@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { deviceSelfMethod, pairingAdminMethod, workspaceMethod } from '../method-by-permission'
 import {
   DECLARE_MIO_ACCOUNT_METHOD,
   DeclareMioAccountParamsSchema
@@ -39,12 +39,11 @@ import {
 } from '../../../../../shared/remote-runtime/pairing/pairing-create-offer-contract'
 
 export const PAIRING_METHODS = [
-  defineMethod({
-    name: PAIRING_CREATE_OFFER_METHOD,
-    // Only this host's owner CLI gets the context; paired clients and phones never hold pairing-admin.
-    permission: 'pairing-admin',
-    params: PairingCreateOfferParamsSchema,
-    handler: async (params, ctx) => {
+  // Only this host's owner CLI gets the context; paired clients and phones never hold pairing-admin.
+  pairingAdminMethod(
+    PAIRING_CREATE_OFFER_METHOD,
+    PairingCreateOfferParamsSchema,
+    async (params, ctx) => {
       if (!ctx.pairingOffers) {
         throw new Error('pairing_context_unavailable')
       }
@@ -55,117 +54,91 @@ export const PAIRING_METHODS = [
         pairedCreatorInstanceOfTerminal(callerTerminalHandle)
       )
     }
-  }),
-  defineMethod({
-    name: 'pairing.getEndpoints',
-    permission: 'pairing-admin',
-    params: PairingGetEndpointsParamsSchema,
-    handler: async (params, ctx) => {
+  ),
+  pairingAdminMethod(
+    'pairing.getEndpoints',
+    PairingGetEndpointsParamsSchema,
+    async (params, ctx) => {
       if (!ctx.pairing) {
         throw new Error('pairing_context_unavailable')
       }
       return await ctx.pairing.getEndpoints(params)
     }
-  }),
-  defineMethod({
-    name: PAIRING_GET_DIRECT_ENDPOINTS_METHOD,
-    permission: 'pairing-admin',
-    params: PairingGetDirectEndpointsParamsSchema,
-    handler: async (_params, ctx) => {
+  ),
+  pairingAdminMethod(
+    PAIRING_GET_DIRECT_ENDPOINTS_METHOD,
+    PairingGetDirectEndpointsParamsSchema,
+    async (_params, ctx) => {
       if (!ctx.pairingDirectEndpoints) {
         throw new Error('pairing_context_unavailable')
       }
       return { v: 1, endpoints: await ctx.pairingDirectEndpoints() }
     }
-  }),
-  defineMethod({
-    name: 'pairing.provisionRelay',
-    permission: 'pairing-admin',
-    params: PairingProvisionRelayParamsSchema,
-    handler: async (params, ctx) => {
+  ),
+  pairingAdminMethod(
+    'pairing.provisionRelay',
+    PairingProvisionRelayParamsSchema,
+    async (params, ctx) => {
       if (!ctx.pairing) {
         throw new Error('pairing_context_unavailable')
       }
       return await ctx.pairing.provisionRelay(params)
     }
-  }),
-  defineMethod({
-    name: REGISTER_DEVICE_KEY_METHOD,
-    permission: 'device-self',
-    params: RegisterDeviceKeyParamsSchema,
-    handler: (params, ctx) => {
-      if (!ctx.deviceSelf) {
-        throw new Error('device_key_registration_unavailable')
-      }
-      return ctx.deviceSelf.registerDeviceKey(params)
+  ),
+  deviceSelfMethod(REGISTER_DEVICE_KEY_METHOD, RegisterDeviceKeyParamsSchema, (params, ctx) => {
+    if (!ctx.deviceSelf) {
+      throw new Error('device_key_registration_unavailable')
     }
+    return ctx.deviceSelf.registerDeviceKey(params)
   }),
-  defineMethod({
-    name: DECLARE_MIO_ACCOUNT_METHOD,
-    permission: 'device-self',
-    params: DeclareMioAccountParamsSchema,
-    handler: (params, ctx) => {
-      ctx.deviceSelf?.declareMioAccount(params.account, params.clientInstanceId)
-      return {}
-    }
+  deviceSelfMethod(DECLARE_MIO_ACCOUNT_METHOD, DeclareMioAccountParamsSchema, (params, ctx) => {
+    ctx.deviceSelf?.declareMioAccount(params.account, params.clientInstanceId)
+    return {}
   }),
-  defineMethod({
-    name: EXCHANGE_PAIRING_TICKET_METHOD,
-    permission: 'device-self',
-    params: ExchangePairingTicketParamsSchema,
-    handler: (params, ctx) => {
+  deviceSelfMethod(
+    EXCHANGE_PAIRING_TICKET_METHOD,
+    ExchangePairingTicketParamsSchema,
+    (params, ctx) => {
       if (!ctx.deviceSelf) {
         throw new Error('pairing_ticket_exchange_unavailable')
       }
       return ctx.deviceSelf.exchangePairingTicket(params)
     }
-  }),
-  defineMethod({
-    name: MIOD_PEER_DESKTOPS_METHOD,
-    // Paired desktops lack pairing-admin; they learn only other desktops' names, never credentials.
-    permission: 'workspace',
-    params: MiodPeerDesktopsParamsSchema,
-    handler: (params, ctx) => {
-      if (!ctx.peerDesktops) {
-        throw new Error('runtime_device_required')
-      }
-      return ctx.peerDesktops.list(params.clientInstanceId)
+  ),
+  // Paired desktops lack pairing-admin; they learn only other desktops' names, never credentials.
+  workspaceMethod(MIOD_PEER_DESKTOPS_METHOD, MiodPeerDesktopsParamsSchema, (params, ctx) => {
+    if (!ctx.peerDesktops) {
+      throw new Error('runtime_device_required')
     }
+    return ctx.peerDesktops.list(params.clientInstanceId)
   }),
-  defineMethod({
-    name: MIOD_DECLARE_CLIENT_METHOD,
-    permission: 'workspace',
-    params: MiodDeclareClientParamsSchema,
-    handler: (params, ctx) => {
-      if (!ctx.peerDesktops) {
-        throw new Error('runtime_device_required')
-      }
-      ctx.peerDesktops.declare(params.clientInstanceId)
-      return {}
+  workspaceMethod(MIOD_DECLARE_CLIENT_METHOD, MiodDeclareClientParamsSchema, (params, ctx) => {
+    if (!ctx.peerDesktops) {
+      throw new Error('runtime_device_required')
     }
+    ctx.peerDesktops.declare(params.clientInstanceId)
+    return {}
   }),
-  defineMethod({
-    name: DELEGATED_MOBILE_DEVICE_SYNC_METHOD,
-    // Paired desktops lack pairing-admin but must manage their children within rpc-caller-scope.
-    permission: 'workspace',
-    params: DelegatedMobileDeviceSyncParamsSchema,
-    handler: (params, ctx) => {
+  // Paired desktops lack pairing-admin but must manage their children within rpc-caller-scope.
+  workspaceMethod(
+    DELEGATED_MOBILE_DEVICE_SYNC_METHOD,
+    DelegatedMobileDeviceSyncParamsSchema,
+    (params, ctx) => {
       if (!ctx.delegatedMobileDevices) {
         throw new Error('runtime_device_required')
       }
       return ctx.delegatedMobileDevices.sync(params.phones, params.clientInstanceId)
     }
-  }),
-  defineMethod({
-    name: DELEGATED_PHONE_SERVER_OFFER_METHOD,
-    // A relayed phone can already run terminals here; this grants nothing new, and never pairing-admin.
-    permission: 'workspace',
-    params: DelegatedPhoneServerOfferParamsSchema,
-    handler: async (params, ctx) => {
+  ),
+  // A relayed phone can already run terminals here; this grants nothing new, and never pairing-admin.
+  workspaceMethod(
+    DELEGATED_PHONE_SERVER_OFFER_METHOD,
+    DelegatedPhoneServerOfferParamsSchema,
+    async (params, ctx) => {
       if (!ctx.delegatedPhoneServerOffers) {
         throw new Error('delegated_phone_required')
       }
       return await ctx.delegatedPhoneServerOffers.create(params)
     }
-  })
+  )
 ]

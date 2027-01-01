@@ -4,7 +4,11 @@ import { assertPositiveInt, validateRepoNumberArgs } from './project-argument-va
 import { extractExecError } from '../../git/command-runner/process-capture/exec-error'
 import { ghExecFileAsync } from '../../git/command-runner/hosted-cli/gh-exec-file'
 import { noteRepositoryRateLimitSpend, repositoryRateLimitGuard } from '../api/rate-limit'
-import { projectGhExecOptions, projectHostAuthenticationError } from './project-host-execution'
+import {
+  projectGhExecOptions,
+  projectHostAuthenticationError,
+  type ProjectGhExecOptions
+} from './project-host-execution'
 import { runRest } from './project-rest'
 import { classifyProjectError, rateLimitedError } from './project-error-classification'
 import type { GitHubProjectMutationResult } from '../../../shared/github/projects/project-result-types'
@@ -140,6 +144,21 @@ async function updateIssueState(args: UpdateIssueBySlugArgs): Promise<GitHubProj
   }
 }
 
+async function writeIssueCollection(
+  base: string,
+  collection: 'labels' | 'assignees',
+  method: 'POST' | 'PUT' | 'DELETE',
+  values: Iterable<string>,
+  options: ProjectGhExecOptions
+): Promise<GitHubProjectMutationResult> {
+  const args = ['-X', method, `${base}/${collection}`]
+  for (const value of values) {
+    args.push('--raw-field', `${collection}[]=${value}`)
+  }
+  const result = await runRest<unknown>(args, undefined, 'core', options)
+  return result.ok ? { ok: true } : { ok: false, error: result.error }
+}
+
 async function updateIssueLabels(
   args: UpdateIssueBySlugArgs,
   base: string
@@ -174,21 +193,12 @@ async function updateIssueLabels(
         ? { ok: true }
         : { ok: false, error: result.error }
     }
-    const putArgs = ['-X', 'PUT', `${base}/labels`]
-    for (const name of names) {
-      putArgs.push('--raw-field', `labels[]=${name}`)
-    }
-    const result = await runRest<unknown>(putArgs, undefined, 'core', options)
-    return result.ok ? { ok: true } : { ok: false, error: result.error }
+    return writeIssueCollection(base, 'labels', 'PUT', names, options)
   }
   if (addLabels.length > 0) {
-    const postArgs = ['-X', 'POST', `${base}/labels`]
-    for (const label of addLabels) {
-      postArgs.push('--raw-field', `labels[]=${label}`)
-    }
-    const result = await runRest<unknown>(postArgs, undefined, 'core', options)
+    const result = await writeIssueCollection(base, 'labels', 'POST', addLabels, options)
     if (!result.ok) {
-      return { ok: false, error: result.error }
+      return result
     }
   }
   if (removeLabels.length === 1) {
@@ -212,24 +222,12 @@ async function updateIssueAssignees(
   const { addAssignees = [], removeAssignees = [] } = args.updates
   const options = projectGhExecOptions(args.host)
   if (addAssignees.length > 0) {
-    const postArgs = ['-X', 'POST', `${base}/assignees`]
-    for (const login of addAssignees) {
-      postArgs.push('--raw-field', `assignees[]=${login}`)
-    }
-    const result = await runRest<unknown>(postArgs, undefined, 'core', options)
+    const result = await writeIssueCollection(base, 'assignees', 'POST', addAssignees, options)
     if (!result.ok) {
-      return { ok: false, error: result.error }
+      return result
     }
   }
-  if (removeAssignees.length > 0) {
-    const deleteArgs = ['-X', 'DELETE', `${base}/assignees`]
-    for (const login of removeAssignees) {
-      deleteArgs.push('--raw-field', `assignees[]=${login}`)
-    }
-    const result = await runRest<unknown>(deleteArgs, undefined, 'core', options)
-    if (!result.ok) {
-      return { ok: false, error: result.error }
-    }
-  }
-  return { ok: true }
+  return removeAssignees.length > 0
+    ? writeIssueCollection(base, 'assignees', 'DELETE', removeAssignees, options)
+    : { ok: true }
 }

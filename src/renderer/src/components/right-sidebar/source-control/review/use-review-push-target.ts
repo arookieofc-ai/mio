@@ -1,23 +1,18 @@
+import type { SourceControlLinkedReviews } from './use-linked-reviews'
+import type { SourceControlPanelState } from '../panel/use-panel-state'
 import { useEffect } from 'react'
 import { isWindowVisible } from '@/lib/window-activity/window-visibility-interval'
-import type { SourceControlStoreActions } from '../listing/use-store-actions'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
 
-export function useSourceControlReviewPushTarget({
-  activeWorktree,
-  activeWorktreeId,
-  ensureHostedReviewPushTarget,
-  hasResolvableReviewPushTargetLink,
-  isBranchVisible,
-  isFolder
-}: {
-  activeWorktree: SourceControlWorktreeContext['activeWorktree']
-  activeWorktreeId: string | null
-  ensureHostedReviewPushTarget: SourceControlStoreActions['ensureHostedReviewPushTarget']
-  hasResolvableReviewPushTargetLink: boolean
-  isBranchVisible: boolean
-  isFolder: boolean
-}): void {
+export function useSourceControlReviewPushTarget(
+  {
+    activeWorktree,
+    activeWorktreeId,
+    ensureHostedReviewPushTarget,
+    isGitBranchVisible: isBranchVisible,
+    isFolder
+  }: SourceControlPanelState,
+  { hasResolvableReviewPushTargetLink }: SourceControlLinkedReviews
+): void {
   useEffect(() => {
     if (
       !isWindowVisible() ||

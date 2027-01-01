@@ -12,7 +12,7 @@ import {
 import { BOT_JOURNAL_ITEM_BODIES } from './agent-session-journal-bot-item-schemas'
 import { BoundedPayload, ProviderFrame } from './agent-session-journal-bounded-payload-schema'
 import * as z from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { AgentSessionContextUsageSchema } from '../conversation-context/agent-session-context-usage-schema'
 import { AgentJournalThreadGoalStateSchema } from './agent-session-journal-thread-goal-schema'
 import { AgentSessionFailureFactSchema } from '../failures/agent-session-failure-fact-schema'
@@ -111,22 +111,20 @@ const Block = lazyZodSchema(() =>
   )
 )
 
-const MessageBody = lazyZodSchema(() =>
-  z.object({
-    kind: z.literal('message'),
-    role: z.string().min(1),
-    blocks: z.array(Block),
-    // Open like roles: a send mode a newer build writes must not turn the row malformed.
-    sentAs: z.string().min(1).optional(),
-    command: z
-      .object({ name: z.string().min(1), instructions: z.string().min(1).optional() })
-      .optional(),
-    skills: z.array(z.object({ name: z.string().min(1), path: z.string().min(1) })).optional(),
-    // Open like `sentAs`: a state a newer host writes reads as completed, never malformed.
-    state: z.string().min(1).optional(),
-    completedAt: z.number().finite().optional()
-  })
-)
+const MessageBody = lazyZodObject(() => ({
+  kind: z.literal('message'),
+  role: z.string().min(1),
+  blocks: z.array(Block),
+  // Open like roles: a send mode a newer build writes must not turn the row malformed.
+  sentAs: z.string().min(1).optional(),
+  command: z
+    .object({ name: z.string().min(1), instructions: z.string().min(1).optional() })
+    .optional(),
+  skills: z.array(z.object({ name: z.string().min(1), path: z.string().min(1) })).optional(),
+  // Open like `sentAs`: a state a newer host writes reads as completed, never malformed.
+  state: z.string().min(1).optional(),
+  completedAt: z.number().finite().optional()
+}))
 const MessageMetadata = lazyZodSchema(() => MessageBody.omit({ blocks: true }))
 
 /** A turn's lifecycle, as the turn item and the legacy status row both carry it. */
@@ -268,28 +266,24 @@ export const AgentJournalProducerLinkageFields = {
 } as const
 
 /** Preserve unknown scope kinds from newer hosts without claiming a turn boundary or rejecting their content. */
-export const AgentJournalTurnScopeSchema = lazyZodSchema(() =>
-  z.object({
-    kind: z.string().min(1),
-    turnItemId: z.string().min(1).optional()
-  })
-)
+export const AgentJournalTurnScopeSchema = lazyZodObject(() => ({
+  kind: z.string().min(1),
+  turnItemId: z.string().min(1).optional()
+}))
 
-export const AgentJournalRenderItemSchema = lazyZodSchema(() =>
-  z.object({
-    itemId: z.string().min(1),
-    revision: z.number().int(),
-    body: AgentJournalItemBodySchema,
-    sequence: z.number().int(),
-    sequenceIndex: z.number().int().nonnegative().optional(),
-    observedAt: z.number(),
-    recovered: z.literal(true).optional(),
-    recoveredAt: z.number().optional(),
-    turnScope: AgentJournalTurnScopeSchema.optional(),
-    shortened: z.literal(true).optional(),
-    ...AgentJournalProducerLinkageFields
-  })
-)
+export const AgentJournalRenderItemSchema = lazyZodObject(() => ({
+  itemId: z.string().min(1),
+  revision: z.number().int(),
+  body: AgentJournalItemBodySchema,
+  sequence: z.number().int(),
+  sequenceIndex: z.number().int().nonnegative().optional(),
+  observedAt: z.number(),
+  recovered: z.literal(true).optional(),
+  recoveredAt: z.number().optional(),
+  turnScope: AgentJournalTurnScopeSchema.optional(),
+  shortened: z.literal(true).optional(),
+  ...AgentJournalProducerLinkageFields
+}))
 
 export function isAgentJournalResolution(value: unknown): value is AgentJournalResolution {
   return AgentJournalResolutionSchema.safeParse(value).success

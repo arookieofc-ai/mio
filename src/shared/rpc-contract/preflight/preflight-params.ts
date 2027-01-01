@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../workspace/identity/floating-workspace-id'
 import { parseRoutableExecutionHostId } from '../../execution-host/execution-host'
 import { OptionalExecutionHostId } from '../workspaces/worktree-params'
@@ -9,23 +9,17 @@ import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
 import type { WorkspaceLaunchKind } from '../../agent-launch/contracts/workspace-launch-kind'
 import type { ProjectExecutionRuntimeResolution } from '../../execution-host/project-execution-runtime'
 
-export const PreflightCheck = lazyZodSchema(() =>
-  z.object({
-    force: z.boolean().optional()
-  })
-)
+export const PreflightCheck = lazyZodObject(() => ({
+  force: z.boolean().optional()
+}))
 
-export const PreflightDetectRemoteAgents = lazyZodSchema(() =>
-  z.object({
-    connectionId: z.string().min(1)
-  })
-)
+export const PreflightDetectRemoteAgents = lazyZodObject(() => ({
+  connectionId: z.string().min(1)
+}))
 
-export const PreflightDetectRemoteWindowsTerminalCapabilities = lazyZodSchema(() =>
-  z.object({
-    connectionId: z.string().min(1)
-  })
-)
+export const PreflightDetectRemoteWindowsTerminalCapabilities = lazyZodObject(() => ({
+  connectionId: z.string().min(1)
+}))
 
 /** Why optional: a client that predates it sends nothing and keeps the host-default probe. */
 export const PreflightAgentDetection = lazyZodSchema(() =>
@@ -59,18 +53,16 @@ export const PreflightAgentRefresh = lazyZodSchema(() =>
   })
 )
 
-export const PreflightAgentModels = lazyZodSchema(() =>
-  z.strictObject({
-    agent: z.enum(NATIVE_CHAT_AGENTS),
-    worktreeId: z
-      .string()
-      .min(1)
-      .refine((id) => id !== FLOATING_TERMINAL_WORKTREE_ID),
-    worktreeHostId: OptionalExecutionHostId.unwrap().refine(
-      (id) => parseRoutableExecutionHostId(id) !== null
-    )
-  })
-)
+export const PreflightAgentModels = lazyStrictZodObject(() => ({
+  agent: z.enum(NATIVE_CHAT_AGENTS),
+  worktreeId: z
+    .string()
+    .min(1)
+    .refine((id) => id !== FLOATING_TERMINAL_WORKTREE_ID),
+  worktreeHostId: OptionalExecutionHostId.unwrap().refine(
+    (id) => parseRoutableExecutionHostId(id) !== null
+  )
+}))
 
 export const PreflightProjectAgentDetection = lazyZodSchema(() =>
   PreflightAgentDetection.safeExtend({

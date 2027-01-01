@@ -1,3 +1,5 @@
+import { canonicalItemId, readJournalTombstone } from './journal-domain-item-keys'
+import { journalFencedWriterHead } from './journal-writer-head'
 import { beforeJournalRequestWrite } from './journal-writer-request-events'
 import { isQueuedAgentJournalSubmission } from '../../../shared/agent-session/requests/agent-session-queued-submission'
 import type Database from '../../sqlite/sync-database'
@@ -11,7 +13,7 @@ import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/re
 import { refreshJournalDomainStopNotes } from './journal-domain-stop-notes'
 import { refreshJournalDomainQueueFailureReports } from './journal-domain-queue-failures'
 import { observeJournalDomainTurnScope } from './journal-domain-turn-scope'
-import { appendJournalSqlEvent } from './journal-sql-event-tail'
+import { appendJournalActivity } from './journal-sql-event-tail'
 import { assertJournalFence } from './writing/journal-write-guards'
 import { invalidateJournalDomainQueue } from './journal-domain-queue-revision'
 import { readJournalStoredItem } from './journal-stored-output-rows'
@@ -41,11 +43,7 @@ export function removeJournalDomainItem(
     throw new Error('journal item removal requires its writer transaction')
   }
   const prefix = [target.sessionId, target.epoch] as const
-  const alias = db
-    .prepare(`SELECT item_id FROM journal_item_aliases
-    WHERE session_id=? AND epoch=? AND provider_item_id=?`)
-    .get(...prefix, key)
-  const itemId = alias ? String(alias.item_id) : key
+  const itemId = canonicalItemId(db, target, key)
   const row = db
     .prepare(`SELECT CASE WHEN ? OR turn_id IS NOT NULL THEN payload_json END AS payload_json,
       revision, sequence, sequence_index, turn_marker,prompt,command_entry,kind,
@@ -54,11 +52,7 @@ export function removeJournalDomainItem(
   if (row?.turn_marker) {
     beforeJournalRequestWrite(db, target, 'turn', itemId)
   }
-  const tombstone = db
-    .prepare(
-      'SELECT revision FROM journal_item_tombstones WHERE session_id=? AND epoch=? AND item_id=?'
-    )
-    .get(...prefix, itemId)
+  const tombstone = readJournalTombstone(db, target, itemId)
   const revision =
     (revisions?.get(itemId) ??
       Math.max(Number(row?.revision ?? 0), Number(tombstone?.revision ?? 0))) + 1
@@ -180,16 +174,7 @@ export function applyJournalDomainTombstone(
   operation: JournalDomainTombstoneOperation,
   savedAt: number
 ): JournalDomainTombstoneCommit {
-  if (!db.isTransaction) {
-    throw new Error('journal tombstone requires its writer transaction')
-  }
-  const head = db
-    .prepare(`SELECT last_sequence, highest_fence FROM journal_chat_state
-    WHERE session_id=? AND epoch=?`)
-    .get(target.sessionId, target.epoch)
-  if (!head) {
-    throw new Error('journal tombstone targets a retired chat epoch')
-  }
+  const head = journalFencedWriterHead(db, target, 'tombstone')
   assertJournalFence(operation.fence, Number(head.highest_fence))
   const sequence = Number(head.last_sequence) + 1
   const removal = removeJournalDomainItem(
@@ -205,19 +190,10 @@ export function applyJournalDomainTombstone(
   for (const uploadId of releasedUploads) {
     release.run(uploadId, target.sessionId)
   }
-  appendJournalSqlEvent(
-    db,
-    target,
-    sequence,
-    savedAt,
-    {
-      items: removal.items.map(journalDomainEventItem),
-      submissions: [],
-      cards: [],
-      removedItemIds: [removal.itemId]
-    },
-    { fence: operation.fence, observedAt: savedAt }
-  )
+  appendJournalActivity(db, target, sequence, savedAt, operation.fence, {
+    items: removal.items,
+    removedItemIds: [removal.itemId]
+  })
   return {
     cursor: { epoch: target.epoch, sequence },
     fence: operation.fence,
@@ -228,14 +204,7 @@ export function applyJournalDomainTombstone(
   }
 }
 
-export function journalDomainEventItem(item: AgentJournalRenderItem) {
-  return {
-    itemId: item.itemId,
-    revision: item.revision,
-    sequence: item.sequence,
-    sequenceIndex: item.sequenceIndex ?? 0
-  }
-}
+export { journalDomainEventItem } from './journal-domain-event-changes'
 
 /** Queued sends survive the rewind; their own handover still owns their placement. */
 export function queuedJournalDomainSubmission(

@@ -40,19 +40,10 @@ type CodeNavigationPickerProps<Item> = {
   ) => ReactNode
 }
 
-export function CodeNavigationPicker<Item>({
-  panel,
-  header,
-  filterClassName,
-  filterPlaceholder,
-  listClassName,
-  emptyMessage,
-  items,
-  matches,
-  onClose,
-  onPick,
-  renderItem
-}: CodeNavigationPickerProps<Item>): React.JSX.Element {
+export function CodeNavigationPicker<Item>(
+  props: CodeNavigationPickerProps<Item>
+): React.JSX.Element {
+  const { items, matches, onClose, onPick, renderItem } = props
   const t = useTranslate()
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
@@ -73,7 +64,7 @@ export function CodeNavigationPicker<Item>({
     <div
       ref={panelRef}
       role="dialog"
-      {...panel}
+      {...props.panel}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault()
@@ -91,7 +82,7 @@ export function CodeNavigationPicker<Item>({
       }}
     >
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5">
-        {header}
+        {props.header}
         <button
           type="button"
           onClick={onClose}
@@ -101,7 +92,7 @@ export function CodeNavigationPicker<Item>({
           <X className="size-3.5" />
         </button>
       </div>
-      <div className={filterClassName}>
+      <div className={props.filterClassName}>
         <input
           ref={inputRef}
           type="text"
@@ -110,13 +101,15 @@ export function CodeNavigationPicker<Item>({
             setQuery(event.target.value)
             setSelectedIndex(0)
           }}
-          placeholder={filterPlaceholder}
+          placeholder={props.filterPlaceholder}
           className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
       </div>
-      <div className={listClassName}>
+      <div className={props.listClassName}>
         {filtered.length === 0 ? (
-          <div className="px-3 py-4 text-center text-xs text-muted-foreground">{emptyMessage}</div>
+          <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+            {props.emptyMessage}
+          </div>
         ) : (
           filtered.map((item, index) =>
             renderItem(item, index === activeIndex, {

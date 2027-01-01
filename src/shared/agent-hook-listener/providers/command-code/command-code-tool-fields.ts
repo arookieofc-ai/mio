@@ -1,11 +1,6 @@
 import type { ToolSnapshot } from '../../listener-event'
 import {
-  deriveFallbackToolInputPreview,
-  deriveToolInputPreview,
-  hasOwnField,
-  toolUpdate
-} from '../../tool-input-preview'
-import {
+  toolUpdateFromFields,
   readFirstString,
   readStopAssistantMessage,
   setToolOutputFromHookResponse
@@ -18,13 +13,9 @@ export function extractCommandCodeToolFields(
 ): ToolSnapshot {
   if (eventName === 'PreToolUse' || eventName === 'PostToolUse') {
     const toolName = readFirstString(hookPayload, ['tool_name', 'toolName', 'tool_display_name'])
-    const toolInput =
-      deriveToolInputPreview(toolName, hookPayload.tool_input) ??
-      deriveFallbackToolInputPreview(hookPayload.tool_input)
-    const update: ToolSnapshot = toolUpdate(
-      { toolName, toolInput },
-      { hasToolInputField: hasOwnField(hookPayload, 'tool_input') }
-    )
+    const update = toolUpdateFromFields(toolName, hookPayload, ['tool_input'], {
+      allowFallback: true
+    })
     if (eventName === 'PostToolUse') {
       setToolOutputFromHookResponse(update, hookPayload)
     }

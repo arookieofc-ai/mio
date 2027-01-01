@@ -27,7 +27,7 @@ const LazyTabBarQuickCommandsMenuContent = lazyWithRetry(
   { reloadKey: 'tab-bar-quick-commands-menu-content' }
 )
 
-type TabBarQuickCommandsMenuProps = {
+export type QuickCommandMenuItemsProps = {
   isFocused: boolean
   repoCommands: readonly HostedTerminalQuickCommand[]
   globalCommands: readonly HostedTerminalQuickCommand[]
@@ -38,24 +38,19 @@ type TabBarQuickCommandsMenuProps = {
   onAddCommand: (hostId: TerminalQuickCommandHost['hostId']) => void
   onDeleteCommand: (entry: HostedTerminalQuickCommand) => void
   onEditCommand: (entry: HostedTerminalQuickCommand) => void
+}
+
+type TabBarQuickCommandsMenuProps = QuickCommandMenuItemsProps & {
   onMenuOpen: () => void
   onRunCommand: (entry: HostedTerminalQuickCommand) => void
 }
 
 export function TabBarQuickCommandsMenu({
-  isFocused,
-  repoCommands,
-  globalCommands,
-  mostRecent,
-  addHosts,
-  hostLoadFailed,
-  hostOwnershipPending,
-  onAddCommand,
-  onDeleteCommand,
-  onEditCommand,
   onMenuOpen,
-  onRunCommand
+  onRunCommand,
+  ...menuProps
 }: TabBarQuickCommandsMenuProps): React.JSX.Element {
+  const { isFocused, mostRecent } = menuProps
   const t = useTranslate()
   const openMenuShortcutCombos = useShortcutKeyComboDetails('tab.openQuickCommandsMenu')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -203,22 +198,13 @@ export function TabBarQuickCommandsMenu({
         {hasOpenedMenu ? (
           <React.Suspense fallback={null}>
             <LazyTabBarQuickCommandsMenuContent
-              isFocused={isFocused}
+              {...menuProps}
               menuOpen={menuOpen}
-              repoCommands={repoCommands}
-              globalCommands={globalCommands}
-              mostRecent={mostRecent}
-              addHosts={addHosts}
-              hostLoadFailed={hostLoadFailed}
-              hostOwnershipPending={hostOwnershipPending}
               triggerRef={triggerRef}
               focusBeforeOpenRef={focusBeforeOpenRef}
               interactedOutsideRef={interactedOutsideRef}
               onCloseMenu={closeMenu}
               onRunAndClose={runAndClose}
-              onAddCommand={onAddCommand}
-              onEditCommand={onEditCommand}
-              onDeleteCommand={onDeleteCommand}
             />
           </React.Suspense>
         ) : null}

@@ -1,3 +1,4 @@
+import type { ParsedAgentStatusPayload } from '../agent-status/contracts/agent-status-types'
 import type { AgentHookSource } from './transport/agent-hook-relay'
 import { isKnownHarnessInjectedUserTurnText } from '../agent-session/journal/harness-injected-user-turns'
 import type { ToolSnapshot } from './listener-event'
@@ -21,6 +22,14 @@ import { extractGrokToolFields } from './providers/grok/grok-tool-fields'
 import { extractHermesToolFields } from './providers/hermes/hermes-tool-fields'
 import { extractJcodeToolFields } from './providers/jcode/jcode-tool-fields'
 import { extractKiroToolFields } from './providers/kiro/kiro-tool-fields'
+
+export type HookNormalizer = (
+  state: HookListenerState,
+  eventName: unknown,
+  promptText: string,
+  paneKey: string,
+  hookPayload: Record<string, unknown>
+) => ParsedAgentStatusPayload | null
 
 /** Share provider boundaries with observation stamping; avoid a second event-name list. */
 export function isNewTurnEvent(source: AgentHookSource, eventName: unknown): boolean {

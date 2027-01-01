@@ -28,11 +28,6 @@ function inertWatch(signal: 'refused' | 'unverifiable'): WslMiodWatch {
   return { signal, onExit: () => {}, close: () => {}, proving: () => false }
 }
 
-/** No watch, and no verdict: what a liveness probe answers when it may not touch the distro. */
-export function unverifiableWslMiodWatch(): WslMiodWatch {
-  return inertWatch('unverifiable')
-}
-
 export async function openWslMiodWatch(
   transport: MiodHostTransport,
   port: number,

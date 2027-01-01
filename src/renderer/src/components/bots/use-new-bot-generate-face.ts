@@ -2,8 +2,7 @@
 // popover, so a run goes on with it closed and, after Create, follows the bot made.
 import { botRefKey } from '@/lib/bot-hosts'
 import { useGenerateFace, type GenerateFace } from './AvatarGenerateFace'
-import { readyForToast } from './avatar-generation-request-apply'
-import { setWaitingPicture } from './avatar-generation-requests'
+import { readyForToast, setWaitingPicture } from './avatar-generation-requests'
 import { noteBotPictureChoice } from './bot-picture-ops'
 import { useBotAvatarIntakeState, type BotAvatarIntake } from './use-bot-avatar-intake'
 import type { NewBotPicture } from './use-new-bot-picture'

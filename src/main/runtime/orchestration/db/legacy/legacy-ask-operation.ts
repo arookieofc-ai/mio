@@ -137,12 +137,10 @@ export function commitLegacyAskOperation(
   }
 }
 
-export type LegacyAskOperationMethods = {
-  commitLegacyAskOperation: typeof commitLegacyAskOperation
+export function legacyAskOperationMethods() {
+  return {
+    commitLegacyAskOperation
+  }
 }
 
-export function attachLegacyAskOperation(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    commitLegacyAskOperation
-  })
-}
+export type LegacyAskOperationMethods = ReturnType<typeof legacyAskOperationMethods>

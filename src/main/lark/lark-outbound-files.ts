@@ -2,10 +2,11 @@
 import { createHash } from 'node:crypto'
 import { openAsBlob } from 'node:fs'
 import { extname } from 'node:path'
-import type {
-  OutboundFileItem,
-  OutboundFileRefusalReason,
-  OutboundFileSendResult
+import {
+  deliverOutboundFiles,
+  type OutboundFileItem,
+  type OutboundFileRefusalReason,
+  type OutboundFileSendResult
 } from '../local-connectors/outbound-files'
 import { deliverLarkMessage, resolveLarkDeliveryTarget } from './lark-bridge-delivery'
 import {
@@ -88,13 +89,14 @@ export async function sendLarkFiles(input: {
   if (!parsed || !client || !target) {
     return { sent: 0, failed: 'unreachable' }
   }
-  await input.drainReplies(parsed.appId)
   const prefix = createHash('sha256').update(replyId).digest('hex').slice(0, 32)
-  for (const [index, file] of files.entries()) {
-    if (input.getClient(parsed.appId) !== client) {
-      return { sent: index, failed: 'unreachable' }
-    }
-    const sendAs = async (asImage: boolean): Promise<OutboundFileRefusalReason | null> => {
+  return deliverOutboundFiles({
+    files,
+    drainReplies: () => input.drainReplies(parsed.appId),
+    isCurrent: () => input.getClient(parsed.appId) === client,
+    tryImage: (file) => file.isImage,
+    shouldFallback: (reason) => reason === 'rejected',
+    sendFile: async (file, index, asImage) => {
       let phase: 'upload' | 'send' = 'upload'
       try {
         const key = await uploadLarkFileKey(client, file, asImage)
@@ -113,13 +115,5 @@ export async function sendLarkFiles(input: {
         return classify(err, phase)
       }
     }
-    let reason = await sendAs(file.isImage)
-    if (reason === 'rejected' && file.isImage) {
-      reason = await sendAs(false)
-    }
-    if (reason) {
-      return { sent: index, failed: reason }
-    }
-  }
-  return { sent: files.length }
+  })
 }

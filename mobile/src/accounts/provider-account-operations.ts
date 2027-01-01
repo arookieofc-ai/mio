@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 
 const AntigravityAccountStateSchema = z.looseObject({
@@ -24,42 +24,26 @@ export type AntigravityAccountState = z.infer<typeof AntigravityAccountStateSche
 
 export const ANTIGRAVITY_HOST_TARGET = { runtime: 'host' } as const
 
-export const selectDataAccount = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'accounts.select-data',
-    method: 'accounts.selectData',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('selected', z.unknown())
-  })
-)
+export const selectDataAccount = deferredRpc.requireResultOrThrowMessage({
+  name: 'accounts.select-data',
+  method: 'accounts.selectData',
+  read: rpcResultVariant('selected', z.unknown())
+})
 
-export const removeDataAccount = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'accounts.remove-data',
-    method: 'accounts.removeData',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('removed', z.unknown())
-  })
-)
+export const removeDataAccount = deferredRpc.requireResultOrThrowMessage({
+  name: 'accounts.remove-data',
+  method: 'accounts.removeData',
+  read: rpcResultVariant('removed', z.unknown())
+})
 
-export const listAntigravityAccounts = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'accounts.antigravity-list',
-    method: 'accounts.antigravityList',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('accounts', AntigravityAccountStateSchema)
-  })
-)
+export const listAntigravityAccounts = deferredRpc.requireResultOrThrowMessage({
+  name: 'accounts.antigravity-list',
+  method: 'accounts.antigravityList',
+  read: rpcResultVariant('accounts', AntigravityAccountStateSchema)
+})
 
-export const selectAntigravityAccount = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'accounts.antigravity-select',
-    method: 'accounts.antigravitySelect',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('selected', AntigravityAccountStateSchema)
-  })
-)
+export const selectAntigravityAccount = deferredRpc.requireResultOrThrowMessage({
+  name: 'accounts.antigravity-select',
+  method: 'accounts.antigravitySelect',
+  read: rpcResultVariant('selected', AntigravityAccountStateSchema)
+})

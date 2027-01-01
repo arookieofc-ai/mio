@@ -84,18 +84,7 @@ export function BotPanelSectionHeader({
   )
 }
 
-export function BotPanelSection({
-  title,
-  fold,
-  summary,
-  actions,
-  actionsShown,
-  live,
-  folded,
-  className,
-  ref,
-  children
-}: {
+export function BotPanelSection(props: {
   title: string
   fold?: BotPanelFold
   summary?: React.ReactNode
@@ -108,25 +97,26 @@ export function BotPanelSection({
   ref?: React.Ref<HTMLElement>
   children: React.ReactNode
 }): React.JSX.Element {
+  const { ref } = props
   const bodyId = useId()
-  const open = fold?.open ?? true
+  const open = props.fold?.open ?? true
   return (
-    <section ref={ref} className={cn('flex flex-col gap-0.5', className)}>
+    <section ref={ref} className={cn('flex flex-col gap-0.5', props.className)}>
       <BotPanelSectionHeader
-        title={title}
-        fold={fold}
+        title={props.title}
+        fold={props.fold}
         bodyId={bodyId}
-        summary={summary}
-        actions={actions}
-        actionsShown={actionsShown}
-        live={live}
+        summary={props.summary}
+        actions={props.actions}
+        actionsShown={props.actionsShown}
+        live={props.live}
       />
       {open ? (
         <div id={bodyId} className="flex flex-col">
-          {children}
+          {props.children}
         </div>
-      ) : folded ? (
-        <div className="flex flex-col">{folded}</div>
+      ) : props.folded ? (
+        <div className="flex flex-col">{props.folded}</div>
       ) : null}
     </section>
   )

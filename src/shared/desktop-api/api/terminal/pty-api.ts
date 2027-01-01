@@ -1,3 +1,4 @@
+import type { OnDesktopEvent } from '../../desktop-contracts'
 import type { RuntimeTerminalAttention } from '../../../terminal/runtime/runtime-terminal-contracts'
 import type { PaintedRestorePane } from '../../../terminal/replay/painted-restore-ack'
 import type { MainTerminalBufferSnapshot } from '../../../terminal/replay/terminal-buffer-snapshot'
@@ -108,7 +109,7 @@ export type PtyApi = {
     inputKind: TerminalInputKind,
     options?: { requireWriteSettlement?: true; requireStartupDialog?: string }
   ) => Promise<boolean>
-  onWriteUnavailable?: (callback: (payload: { id: string }) => void) => () => void
+  onWriteUnavailable?: OnDesktopEvent<{ id: string }>
   resize: (id: string, cols: number, rows: number) => void
   claimViewport: (id: string, cols: number, rows: number) => void
   /** Who besides this window is viewing or typing into these PTYs; empty for unknown ids. */
@@ -131,7 +132,7 @@ export type PtyApi = {
   /** Hidden-output recovery painted main's snapshot; retires the hidden-delivery drop latch. */
   ackHiddenOutputRestoreApplied: (id: string, hiddenDropEpisode?: number) => void
   ackData: (id: string, charCount: number, processedChars?: number) => void
-  onDeliveryResyncRequest: (callback: (payload: { requestId: number }) => void) => () => void
+  onDeliveryResyncRequest: OnDesktopEvent<{ requestId: number }>
   respondDeliveryResync: (payload: {
     requestId: number
     processedCharsByPty: Record<string, number>
@@ -203,51 +204,45 @@ export type PtyApi = {
   ) => Promise<MainTerminalBufferSnapshot | null>
   getRendererDeliveryDebugSnapshot: () => Promise<PtyRendererDeliveryDebugSnapshot>
   resetRendererDeliveryDebug: () => Promise<void>
-  onData: (
-    callback: (data: {
-      id: string
-      data: string
-      seq?: number
-      rawLength?: number
-      transformed?: boolean
-      background?: boolean
-      droppedOutput?: boolean
-      midEscape?: true | 'unknown'
-    }) => void
-  ) => () => void
-  onReplay: (callback: (data: { id: string; data: string }) => void) => () => void
+  onData: OnDesktopEvent<{
+    id: string
+    data: string
+    seq?: number
+    rawLength?: number
+    transformed?: boolean
+    background?: boolean
+    droppedOutput?: boolean
+    midEscape?: true | 'unknown'
+  }>
+  onReplay: OnDesktopEvent<{ id: string; data: string }>
   /** Out-of-band byte-drop signal; restore the model snapshot instead of waiting on pty:data. */
-  onModelRestoreNeeded: (callback: (event: PtyModelRestoreNeededEvent) => void) => () => void
+  onModelRestoreNeeded: OnDesktopEvent<PtyModelRestoreNeededEvent>
   /** Hidden PTYs that printed output main dropped (throttled, batched); bytes are not included. */
-  onHiddenOutputActivity: (callback: (event: { ids: string[] }) => void) => () => void
+  onHiddenOutputActivity: OnDesktopEvent<{ ids: string[] }>
   /** Covers only PTYs whose bytes transit local main. */
-  onSideEffect: (callback: (batch: TerminalSideEffectBatch) => void) => () => void
+  onSideEffect: OnDesktopEvent<TerminalSideEffectBatch>
   /** Title-only replay snapshot for (re)attach; attention facts never replay. */
   getSideEffectSnapshot: (id: string) => Promise<TerminalSideEffectBatch | null>
-  onExit: (
-    callback: (data: {
-      id: string
-      code: number
-      preserveRendererBinding?: boolean
-      /** Which lifetime of `id` died; absent when the execution host predates the field. */
-      incarnationId?: string
-      hostId?: string
-      /** Set only when the owning relay disowned this id; never a claim that the process died. */
-      ptySourceDisowned?: true
-      /** Main stopped this PTY so a new process could take its pane; the pane is not dying. */
-      replacedByRestart?: true
-    }) => void
-  ) => () => void
-  onSpawned: (callback: (data: PtySessionLifecycle) => void) => () => void
-  onSerializeBufferRequest: (
-    callback: (data: {
-      requestId: string
-      ptyId: string
-      opts?: { scrollbackRows?: number }
-    }) => void
-  ) => () => void
-  onClearBufferRequest: (callback: (data: { ptyId: string }) => void) => () => void
-  onResetInputModesRequest: (callback: (data: { ptyId: string }) => void) => () => void
+  onExit: OnDesktopEvent<{
+    id: string
+    code: number
+    preserveRendererBinding?: boolean
+    /** Which lifetime of `id` died; absent when the execution host predates the field. */
+    incarnationId?: string
+    hostId?: string
+    /** Set only when the owning relay disowned this id; never a claim that the process died. */
+    ptySourceDisowned?: true
+    /** Main stopped this PTY so a new process could take its pane; the pane is not dying. */
+    replacedByRestart?: true
+  }>
+  onSpawned: OnDesktopEvent<PtySessionLifecycle>
+  onSerializeBufferRequest: OnDesktopEvent<{
+    requestId: string
+    ptyId: string
+    opts?: { scrollbackRows?: number }
+  }>
+  onClearBufferRequest: OnDesktopEvent<{ ptyId: string }>
+  onResetInputModesRequest: OnDesktopEvent<{ ptyId: string }>
   sendSerializedBuffer: (
     requestId: string,
     snapshot: {

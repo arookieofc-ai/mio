@@ -8,19 +8,16 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger
 } from '@/components/ui/dropdown-menu'
-import { BrowserCookieImportDisclosure } from '@/components/settings/browser/profiles/BrowserCookieImportDisclosure'
-import { BrowserCookieImportMachineNotice } from '@/components/settings/browser/profiles/BrowserCookieImportMachineNotice'
+import {
+  BrowserCookieImportMenuItems,
+  type DetectedBrowserImportOption
+} from '@/components/settings/browser/profiles/BrowserCookieImportMenuItems'
 import { useTranslate } from '@/i18n/use-translate'
 import { translateBrowserSessionProfileLabel } from '@/lib/browser/profiles/browser-session-profile-label'
 import { BROWSER_FAMILY_LABELS } from '../../../../../../shared/browser/browser-family-labels'
 import type { BrowserSessionProfile } from '../../../../../../shared/browser/workspaces/browser-workspace-types'
 
-export type DetectedBrowserEntry = {
-  family: string
-  label: string
-  profiles: { name: string; directory: string }[]
-  selectedProfile: string
-}
+export type DetectedBrowserEntry = DetectedBrowserImportOption
 
 export type BrowserToolbarProfileSubProps = {
   browserPageId: string
@@ -120,42 +117,17 @@ export function BrowserToolbarProfileSub({
             </DropdownMenuSubTrigger>
             <DropdownMenuPortal>
               <DropdownMenuSubContent data-browser-page-menu-id={browserPageId}>
-                <BrowserCookieImportMachineNotice />
-                {detectedBrowsers.map((browser) =>
-                  browser.profiles.length > 1 ? (
-                    <DropdownMenuSub key={browser.family}>
-                      <DropdownMenuSubTrigger>
-                        {fromBrowserLabel(browser.label)}
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuPortal>
-                        <DropdownMenuSubContent data-browser-page-menu-id={browserPageId}>
-                          {browser.profiles.map((profile) => (
-                            <DropdownMenuItem
-                              key={profile.directory}
-                              onSelect={() =>
-                                onImportFromBrowser(browser.family, profile.directory)
-                              }
-                            >
-                              {profile.name}
-                            </DropdownMenuItem>
-                          ))}
-                        </DropdownMenuSubContent>
-                      </DropdownMenuPortal>
-                    </DropdownMenuSub>
-                  ) : (
-                    <DropdownMenuItem
-                      key={browser.family}
-                      onSelect={() => onImportFromBrowser(browser.family)}
-                    >
-                      {fromBrowserLabel(browser.label)}
-                    </DropdownMenuItem>
-                  )
-                )}
-                {detectedBrowsers.length > 0 && <DropdownMenuSeparator />}
-                <DropdownMenuItem onSelect={onImportFromFile}>
-                  {t('auto.components.browser.pane.BrowserToolbarMenu.56f94f4ffa', 'From File…')}
-                </DropdownMenuItem>
-                <BrowserCookieImportDisclosure />
+                <BrowserCookieImportMenuItems
+                  detectedBrowsers={detectedBrowsers}
+                  fromBrowserLabel={fromBrowserLabel}
+                  fromFileLabel={t(
+                    'auto.components.browser.pane.BrowserToolbarMenu.56f94f4ffa',
+                    'From File…'
+                  )}
+                  onImportFromBrowser={onImportFromBrowser}
+                  onImportFromFile={onImportFromFile}
+                  subContentMenuId={browserPageId}
+                />
               </DropdownMenuSubContent>
             </DropdownMenuPortal>
           </DropdownMenuSub>

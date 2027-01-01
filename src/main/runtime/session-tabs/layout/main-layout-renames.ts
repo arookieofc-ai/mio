@@ -1,5 +1,6 @@
 // Main-owned terminal names/props use layout commands for every view; null/false retains legacy routing for other workspaces.
 import type { RuntimeHeadlessTerminalTabTitles as PersistHeadlessTerminalTitleMethods } from '../publication/headless-terminal-tab-titles'
+import type { RuntimeMobileSessionTabOrder } from './mobile-session-tab-order'
 import { MioRuntimeWithMainLayoutAgentLaunchTabs } from './main-layout-agent-launch-tabs'
 import type {
   RuntimeTerminalRename,
@@ -33,8 +34,8 @@ export abstract class MioRuntimeWithMainLayoutRenames extends MioRuntimeWithMain
   ): ReturnType<PersistHeadlessTerminalTitleMethods['persistHeadlessTerminalTitle']>
 
   protected abstract resolveMobileSessionHostTabId(
-    ...args: Parameters<PersistHeadlessTerminalTitleMethods['resolveMobileSessionHostTabId']>
-  ): ReturnType<PersistHeadlessTerminalTitleMethods['resolveMobileSessionHostTabId']>
+    ...args: Parameters<RuntimeMobileSessionTabOrder['resolveMobileSessionHostTabId']>
+  ): ReturnType<RuntimeMobileSessionTabOrder['resolveMobileSessionHostTabId']>
 
   /** The pane a handle names in main's layout: its live terminal's pane, else the graph's. */
   private mainOwnedPaneOfHandle(handle: string): MainOwnedPane | null {

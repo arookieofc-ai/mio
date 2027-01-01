@@ -121,31 +121,13 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
     dirCache,
     runtimeDownloadContext,
     canOpenInMioBrowser = () => false,
-    onClick,
-    onDoubleClick,
-    onViewFile,
-    onContextMenuSelect,
-    onCopyPaths,
     pasteFiles,
-    onStartNew,
-    onStartRename,
     onDuplicate,
-    onAddFolderAsProject,
     canAddFolderAsProject,
-    onOpenInTerminal,
-    onRequestDelete,
     onRequestSafeDelete,
-    onCollapseFolderSubtree,
     onFocusFolder,
-    onFindInFolder,
-    onMoveDrop,
     transfer,
     onRestoreFocus,
-    onDragTargetChange,
-    onDragSourceChange,
-    onDragExpandDir,
-    onNativeDragTargetChange,
-    onNativeDragExpandDir,
     dropTargetDir,
     dragSourcePath,
     nativeDropTargetDir
@@ -183,52 +165,54 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
   const resolveSourceOwner = useLatestHandler((paths: readonly string[]) =>
     resolveFileExplorerDragSourceOwner(rowProjection, dirCache, paths)
   )
-  const rowClick = useLatestHandler(onClick)
-  const rowDoubleClick = useLatestHandler(onDoubleClick)
-  const rowViewFile = useLatestHandler(onViewFile)
-  const rowContextMenuSelect = useLatestHandler(onContextMenuSelect)
-  const rowCopyPaths = useLatestHandler(onCopyPaths)
-  const rowCopyFiles = useLatestHandler((node: TreeNode) => transfer.copyFiles(node))
-  const rowCutFiles = useLatestHandler((node: TreeNode) => transfer.cutFiles(node))
-  const rowPasteFiles = useLatestHandler((node: TreeNode) => pasteFiles?.(node) ?? false)
-  const rowMoveToFolder = useLatestHandler((node: TreeNode) => transfer.open(node))
-  const rowAddFolderAsProject = useLatestHandler(onAddFolderAsProject)
-  const rowOpenInTerminal = useLatestHandler(onOpenInTerminal)
-  const rowRequestDelete = useLatestHandler(onRequestDelete)
-  const rowRequestSafeDelete = useLatestHandler((node: TreeNode) => onRequestSafeDelete?.(node))
-  const rowCollapseFolderSubtree = useLatestHandler(onCollapseFolderSubtree)
-  const rowFocusFolder = useLatestHandler((node: TreeNode) => onFocusFolder?.(node))
-  const rowExpandSubfolders = useLatestHandler((node: TreeNode) => {
-    if (!sourceWorkspaceId) {
-      return
-    }
-    const nodeSubfolders = canCollapseFolderSubtree
-      ? getSubfolderExpansion(node, dirCache?.[node.path], rowProjection, expanded)
-      : []
-    if (nodeSubfolders.length > 0) {
-      expandFileExplorerSubfolders(sourceWorkspaceId, node, nodeSubfolders)
-    }
-  })
-  const rowFindInFolder = useLatestHandler(onFindInFolder)
-  const rowStartNew = useLatestHandler(onStartNew)
-  const rowStartRename = useLatestHandler(onStartRename)
-  const rowMoveDrop = useLatestHandler(onMoveDrop)
-  const rowDragTargetChange = useLatestHandler(onDragTargetChange)
-  const rowDragSourceChange = useLatestHandler(onDragSourceChange)
-  const rowDragExpandDir = useLatestHandler(onDragExpandDir)
-  const rowNativeDragTargetChange = useLatestHandler(onNativeDragTargetChange)
-  const rowNativeDragExpandDir = useLatestHandler(onNativeDragExpandDir)
-  const rowOpenComparison = useLatestHandler(
-    (nodes: readonly [TreeNode, TreeNode], kind: FileExplorerComparisonKind) => {
-      if (!sourceWorkspaceId || !workspaceRoot) {
+  const rowActions = {
+    onClick: useLatestHandler(props.onClick),
+    onDoubleClick: useLatestHandler(props.onDoubleClick),
+    onViewFile: useLatestHandler(props.onViewFile),
+    onContextMenuSelect: useLatestHandler(props.onContextMenuSelect),
+    onCopyPaths: useLatestHandler(props.onCopyPaths),
+    onCopyFiles: useLatestHandler((node: TreeNode) => transfer.copyFiles(node)),
+    onCutFiles: useLatestHandler((node: TreeNode) => transfer.cutFiles(node)),
+    onPasteFiles: useLatestHandler((node: TreeNode) => pasteFiles?.(node) ?? false),
+    onMoveToFolder: useLatestHandler((node: TreeNode) => transfer.open(node)),
+    onAddFolderAsProject: useLatestHandler(props.onAddFolderAsProject),
+    onOpenInTerminal: useLatestHandler(props.onOpenInTerminal),
+    onRequestDelete: useLatestHandler(props.onRequestDelete),
+    onRequestSafeDelete: useLatestHandler((node: TreeNode) => onRequestSafeDelete?.(node)),
+    onCollapseFolderSubtree: useLatestHandler(props.onCollapseFolderSubtree),
+    onFocusFolder: useLatestHandler((node: TreeNode) => onFocusFolder?.(node)),
+    onExpandSubfolders: useLatestHandler((node: TreeNode) => {
+      if (!sourceWorkspaceId) {
         return
       }
-      setComparison({ kind, nodes, worktreeId: sourceWorkspaceId, root: workspaceRoot })
-    }
-  )
-  const rowToggleOutline = useLatestHandler((key: string) =>
-    setOutlineKey((current) => (current === key ? null : key))
-  )
+      const nodeSubfolders = canCollapseFolderSubtree
+        ? getSubfolderExpansion(node, dirCache?.[node.path], rowProjection, expanded)
+        : []
+      if (nodeSubfolders.length > 0) {
+        expandFileExplorerSubfolders(sourceWorkspaceId, node, nodeSubfolders)
+      }
+    }),
+    onFindInFolder: useLatestHandler(props.onFindInFolder),
+    onStartNew: useLatestHandler(props.onStartNew),
+    onStartRename: useLatestHandler(props.onStartRename),
+    onMoveDrop: useLatestHandler(props.onMoveDrop),
+    onDragTargetChange: useLatestHandler(props.onDragTargetChange),
+    onDragSourceChange: useLatestHandler(props.onDragSourceChange),
+    onDragExpandDir: useLatestHandler(props.onDragExpandDir),
+    onNativeDragTargetChange: useLatestHandler(props.onNativeDragTargetChange),
+    onNativeDragExpandDir: useLatestHandler(props.onNativeDragExpandDir),
+    onOpenComparison: useLatestHandler(
+      (nodes: readonly [TreeNode, TreeNode], kind: FileExplorerComparisonKind) => {
+        if (!sourceWorkspaceId || !workspaceRoot) {
+          return
+        }
+        setComparison({ kind, nodes, worktreeId: sourceWorkspaceId, root: workspaceRoot })
+      }
+    ),
+    onToggleOutline: useLatestHandler((key: string) =>
+      setOutlineKey((current) => (current === key ? null : key))
+    )
+  }
 
   return (
     <div
@@ -241,7 +225,7 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
           <ComparisonDialog
             request={comparison}
             onClose={() => setComparison(null)}
-            onOpenFile={onViewFile}
+            onOpenFile={props.onViewFile}
             onRestoreFocus={onRestoreFocus}
           />
         )}
@@ -352,35 +336,9 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
               targetDir={n.isDirectory ? n.path : dirname(n.path)}
               targetDepth={getFileExplorerRowDepth(n) + (n.isDirectory ? 1 : 0)}
               selectionSize={isNodeSelected ? visibleSelectionCount : 1}
-              onClick={rowClick}
-              onDoubleClick={rowDoubleClick}
-              onViewFile={rowViewFile}
-              onContextMenuSelect={rowContextMenuSelect}
-              onCopyPaths={rowCopyPaths}
-              onCopyFiles={rowCopyFiles}
-              onCutFiles={rowCutFiles}
-              onPasteFiles={rowPasteFiles}
-              onMoveToFolder={rowMoveToFolder}
-              onStartNew={rowStartNew}
-              onStartRename={rowStartRename}
+              {...rowActions}
               onDuplicate={onDuplicate}
-              onAddFolderAsProject={rowAddFolderAsProject}
               canAddAsProject={canAddFolderAsProject(n)}
-              onOpenInTerminal={rowOpenInTerminal}
-              onRequestDelete={rowRequestDelete}
-              onRequestSafeDelete={rowRequestSafeDelete}
-              onCollapseFolderSubtree={rowCollapseFolderSubtree}
-              onFocusFolder={rowFocusFolder}
-              onExpandSubfolders={rowExpandSubfolders}
-              onFindInFolder={rowFindInFolder}
-              onOpenComparison={rowOpenComparison}
-              onToggleOutline={rowToggleOutline}
-              onMoveDrop={rowMoveDrop}
-              onDragTargetChange={rowDragTargetChange}
-              onDragSourceChange={rowDragSourceChange}
-              onDragExpandDir={rowDragExpandDir}
-              onNativeDragTargetChange={rowNativeDragTargetChange}
-              onNativeDragExpandDir={rowNativeDragExpandDir}
               hasPasteFiles={!!pasteFiles}
               hasSafeDelete={!!onRequestSafeDelete}
               canFocusFolder={!!onFocusFolder}

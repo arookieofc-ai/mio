@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../src/shared/events/void-listeners'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import {
   CALM_STATUS_HEALTHY_HOLD_MS,
@@ -252,7 +253,7 @@ function createCalmHomeHostStore(
     presented: snapshot.presented
   }
   let timer: ReturnType<typeof setTimeout> | null = null
-  const listeners = new Set<() => void>()
+  const { notify, subscribe } = createVoidListeners()
 
   const clearTimer = () => {
     if (timer !== null) {
@@ -275,7 +276,7 @@ function createCalmHomeHostStore(
     snapshot = next
     if (!sameStates(latest.presented, next.presented)) {
       latest = { ...latest, presented: next.presented }
-      listeners.forEach((listener) => listener())
+      notify()
     }
     if (next.recheckAt !== null) {
       timer = setTimeout(step, Math.max(0, next.recheckAt - now))
@@ -284,12 +285,7 @@ function createCalmHomeHostStore(
 
   return {
     getSnapshot: () => snapshot,
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-      }
-    },
+    subscribe,
     step,
     sync: (inputs) => {
       latest = inputs

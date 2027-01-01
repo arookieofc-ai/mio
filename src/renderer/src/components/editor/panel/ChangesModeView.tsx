@@ -10,18 +10,7 @@ import { useTranslate } from '@/i18n/use-translate'
 const DiffViewer = lazy(() => import('../diff/monaco-view/DiffViewer'))
 
 // Render HEAD against the live edit draft so existing dirty tracking, autosave and close prompts keep working without a separate diff tab.
-export function ChangesModeView({
-  activeFile,
-  dc,
-  modifiedContent,
-  activeConflictEntry,
-  resolvedLanguage,
-  sideBySide,
-  viewStateScopeId,
-  diffViewStateKey,
-  onContentChange,
-  onSave
-}: {
+export function ChangesModeView(props: {
   activeFile: OpenFile
   dc: GitDiffResult | undefined
   modifiedContent: string
@@ -33,6 +22,7 @@ export function ChangesModeView({
   onContentChange: (content: string) => void
   onSave: (content: string) => Promise<boolean>
 }): React.JSX.Element {
+  const { activeFile, dc, onContentChange, onSave } = props
   const t = useTranslate()
   if (!dc) {
     return (
@@ -60,13 +50,15 @@ export function ChangesModeView({
   }
   // Matching sides render blank in Monaco; explain that Changes mode has no changes to show.
   const isDiffBodyPruned = dc.largeDiffRenderLimit?.limited === true
-  const isIdentical = !isDiffBodyPruned && dc.originalContent === modifiedContent
+  const isIdentical = !isDiffBodyPruned && dc.originalContent === props.modifiedContent
   // Rotate only the HEAD model after commit/pull/rebase to refresh Monaco’s retained snapshot while preserving modified-side undo.
   const headContentSignature = getDiffContentSignature(dc.originalContent)
-  const originalModelKey = `${diffViewStateKey}:original:${headContentSignature}`
+  const originalModelKey = `${props.diffViewStateKey}:original:${headContentSignature}`
   return (
     <div className="flex flex-1 min-h-0 flex-col">
-      {activeFile.conflict && <ConflictBanner file={activeFile} entry={activeConflictEntry} />}
+      {activeFile.conflict && (
+        <ConflictBanner file={activeFile} entry={props.activeConflictEntry} />
+      )}
       {isIdentical && (
         <div className="border-b border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
           {t('auto.components.editor.ChangesModeView.ef25ae2d09', 'No uncommitted changes.')}
@@ -74,17 +66,17 @@ export function ChangesModeView({
       )}
       <div className="flex min-h-0 flex-1 flex-col">
         <DiffViewer
-          key={viewStateScopeId}
-          modelKey={diffViewStateKey}
+          key={props.viewStateScopeId}
+          modelKey={props.diffViewStateKey}
           modelOwnerKey={activeFile.id}
           originalModelKey={originalModelKey}
           originalContent={dc.originalContent}
-          modifiedContent={modifiedContent}
+          modifiedContent={props.modifiedContent}
           largeDiffRenderLimit={dc.largeDiffRenderLimit}
-          language={resolvedLanguage}
+          language={props.resolvedLanguage}
           filePath={activeFile.filePath}
           relativePath={activeFile.relativePath}
-          sideBySide={sideBySide}
+          sideBySide={props.sideBySide}
           editable={true}
           worktreeId={activeFile.worktreeId}
           noteSource={activeFile}

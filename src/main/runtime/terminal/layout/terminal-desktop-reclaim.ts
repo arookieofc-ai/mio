@@ -7,7 +7,6 @@ const MOBILE_AUTO_RESTORE_FIT_MAX_MS = 60 * 60 * 1000
 
 export abstract class MioRuntimeWithReclaimTerminalForDesktop extends MioRuntimeWithMobileTookFloor {
   abstract isMobileSubscriberActive(ptyId: string): boolean
-  abstract setMobileDisplayMode(ptyId: string, mode: 'auto' | 'desktop'): void
 
   // Explicit take-back always releases locks/banners, even if resize fails; desktop refits later.
   // Keep desktop mode across automatic phone resubscribe; only a deliberate phone gesture reclaims it (#28487, docs/mobile-fit-hold.md).

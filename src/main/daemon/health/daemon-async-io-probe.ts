@@ -24,10 +24,7 @@ export class DaemonAsyncIoProbe {
     }
     const startedAt = this.now()
     let complete = false
-    let settle!: (health: DaemonAsyncIoHealth) => void
-    const pending = new Promise<DaemonAsyncIoHealth>((resolve) => {
-      settle = resolve
-    })
+    const { promise: pending, resolve: settle } = Promise.withResolvers<DaemonAsyncIoHealth>()
     this.pending = () => pending
     const timer = setTimeout(() => {
       // Polls share the original operation, but its age keeps growing after the first timeout.

@@ -26,20 +26,7 @@ import type { MarkdownPreviewFoundation } from './use-markdown-preview-foundatio
 import type { MarkdownPreviewReviewActions } from '../review/use-markdown-preview-review-actions'
 import type { MarkdownPreviewViewport } from '../viewport/use-markdown-preview-viewport'
 
-export function MarkdownPreviewSurface({
-  largePreview,
-  documentState,
-  documentSearch,
-  largeNavigationRef,
-  scrollCacheKey,
-  foundation,
-  viewport,
-  reviewActions,
-  components,
-  filePath,
-  showTableOfContents,
-  onCloseTableOfContents
-}: {
+export function MarkdownPreviewSurface(props: {
   largePreview: boolean
   documentState: ReturnType<typeof useMarkdownPreviewDocument>
   documentSearch: ReturnType<typeof useMarkdownPreviewDocumentSearch>
@@ -53,6 +40,7 @@ export function MarkdownPreviewSurface({
   showTableOfContents: boolean
   onCloseTableOfContents?: () => void
 }): React.JSX.Element {
+  const { largePreview, documentState, documentSearch, foundation, onCloseTableOfContents } = props
   const t = useTranslate()
   const {
     isSearchOpen,
@@ -111,11 +99,11 @@ export function MarkdownPreviewSurface({
   const frontMatter = useMemo(() => extractFrontMatter(displayedContent), [displayedContent])
   const frontMatterInner = useMemo(() => markdownFrontMatterInner(frontMatter), [frontMatter])
 
-  const { navigateToTableOfContentsItem, setRootRef } = viewport
+  const { navigateToTableOfContentsItem, setRootRef } = props.viewport
 
   return (
     <div className="markdown-preview-shell">
-      {showTableOfContents ? (
+      {props.showTableOfContents ? (
         <MarkdownTableOfContentsPanel
           virtualized={largePreview}
           items={
@@ -145,15 +133,15 @@ export function MarkdownPreviewSurface({
             searchPending={documentSearch.pending}
             searchTruncated={documentSearch.truncated}
             foundation={foundation}
-            viewport={viewport}
+            viewport={props.viewport}
           />
         ) : null}
         {canShowReviewTools ? (
           <div inert={documentState.refreshing || undefined}>
             <MarkdownPreviewReviewToolbar
               foundation={foundation}
-              reviewActions={reviewActions}
-              filePath={filePath}
+              reviewActions={props.reviewActions}
+              filePath={props.filePath}
             />
           </div>
         ) : null}
@@ -201,15 +189,15 @@ export function MarkdownPreviewSurface({
                   revision={documentState.revision}
                   document={documentState.document}
                   client={documentState.client}
-                  components={components}
+                  components={props.components}
                   rootRef={foundation.rootRef}
                   bodyRef={bodyRef}
-                  navigationRef={largeNavigationRef}
+                  navigationRef={props.largeNavigationRef}
                   query={foundation.query}
                   matches={documentSearch.matches}
                   activeMatchIndex={foundation.activeMatchIndex}
                   searchInstance={foundation.searchInstanceRef.current}
-                  scrollCacheKey={scrollCacheKey}
+                  scrollCacheKey={props.scrollCacheKey}
                   activeAnnotationBlockKey={foundation.activeAnnotationBlockKey}
                 />
               ) : documentState.status === 'error' ? (
@@ -227,7 +215,7 @@ export function MarkdownPreviewSurface({
               )}
             </>
           ) : (
-            <MarkdownPreviewBody content={renderedContent} components={components} />
+            <MarkdownPreviewBody content={renderedContent} components={props.components} />
           )}
         </div>
       </div>

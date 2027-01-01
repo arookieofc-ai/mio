@@ -30,8 +30,6 @@ import { MobileStateView } from '../../components/feedback/MobileStateView'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { PullDownMenu } from '../../components/nav-bar/PullDownMenu'
 import type { ActionSheetAction } from '../../components/sheets/ActionSheetModal'
-import { hostPickerOptions } from '../../host-catalog/selection/use-connected-host-picker'
-import { useHostDisplay } from '../../host-descriptors/use-host-display'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { spacing } from '../../theme/mobile-theme'
@@ -39,12 +37,10 @@ import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors, useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { MobileHomeTabEmpty } from './MobileHomeTabEmpty'
-import { useHomeTabComputer } from './MobileHomeTabComputer'
+import { useHomeTabHostFilter } from './MobileHomeTabComputer'
 import { MobileHomeTabHeader, useMobileHomeTabTitle } from './MobileHomeTabHeader'
 import { useWhileActive } from './use-while-active'
 
-// The picker's value for every computer at once; host ids are never empty.
-const ALL_COMPUTERS = ''
 // Revalidate on Activity open so a replaced same-count question updates without losing Feed/Bots caching.
 const ACTIVITY_BOT_ITEMS_OPTIONS = { staleTime: 0 } as const
 
@@ -71,7 +67,11 @@ export function MobileHomeActivityTab(props: {
   const [refreshing, setRefreshing] = useState(false)
   const moreRef = useRef<HostInstance>(null)
   const tabTitle = useMobileHomeTabTitle()
-  const hostFilter = hosts.some((host) => host.id === pickedHost) ? pickedHost : null
+  const { hostFilter, awaitingDesktop, computer, picker } = useHomeTabHostFilter(
+    data,
+    pickedHost,
+    onPickHost
+  )
 
   const {
     askingBots,
@@ -216,12 +216,6 @@ export function MobileHomeActivityTab(props: {
     [agentHandlers, clearItem, hostById, nameDesktop, openBotEntry, projectOf]
   )
 
-  const filteredHosts = hosts.filter((host) => hostFilter === null || host.id === hostFilter)
-  const awaitingDesktop = filteredHosts.some((host) =>
-    data.hostStates[host.id] === 'connected'
-      ? !data.worktreeInfo[host.id]?.catalogUnavailable
-      : !data.unreachableHosts.has(host.id)
-  )
   const itemStatus = failed ? (
     <MobileStateView
       title={t('activity.empty.itemsFailed', 'Couldn’t load some bot items')}
@@ -264,25 +258,6 @@ export function MobileHomeActivityTab(props: {
       />
     )
   }
-
-  const allComputers = t('agents.filterSheet.allComputers', 'All computers')
-  const filteredTitle = useHostDisplay(hosts.find((host) => host.id === hostFilter) ?? null).title
-  const label = hostFilter === null ? allComputers : filteredTitle
-  const computerOptions = useMemo(
-    () => [{ value: ALL_COMPUTERS, label: allComputers }, ...hostPickerOptions(t, [...hosts])],
-    [allComputers, hosts, t]
-  )
-  const { computer, picker } = useHomeTabComputer({
-    label,
-    state: hostFilter === null ? null : (data.hostStates[hostFilter] ?? 'disconnected'),
-    pickerTitle: t('agents.filterSheet.computer', 'Computer'),
-    options: computerOptions,
-    selected: hostFilter ?? ALL_COMPUTERS,
-    onPick: (value) => onPickHost(value === ALL_COMPUTERS ? null : value),
-    chooseLabel: t('home.tabs.chooseComputer', '{{desktop}}, choose another computer', {
-      desktop: label
-    })
-  })
 
   return (
     <>

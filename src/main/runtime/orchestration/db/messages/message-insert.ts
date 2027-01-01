@@ -114,14 +114,10 @@ export function commitWorkerDoneMessageMutation<T>(this: OrchestrationDb, mutati
   return runLifecycleWriteTransaction(this.db, WORKER_DONE_MESSAGE_SAVEPOINT, mutation)
 }
 
-const messageInsertMethods = {
+export const messageInsertMethods = {
   insertMessage,
   insertMessages,
   commitWorkerDoneMessageMutation
 }
 
 export type MessageInsertMethods = typeof messageInsertMethods
-
-export function attachMessageInsert(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, messageInsertMethods)
-}

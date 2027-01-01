@@ -36,11 +36,6 @@ type CreateHostedReviewComposerFieldsProps = Omit<
 
 export function CreateHostedReviewComposerFields({
   imageUpload,
-  copy,
-  isGitHub,
-  base,
-  setBase,
-  repoDefaultBase,
   title,
   setTitle,
   body,
@@ -51,21 +46,14 @@ export function CreateHostedReviewComposerFields({
   stacked,
   setStacked,
   stackParentReview,
-  baseQuery,
-  setBaseQuery,
-  baseResults,
-  setBaseResults,
-  baseSearchPending,
-  baseSearchError,
   generateError,
   createError,
-  fieldsLocked,
   generating,
   generateAction,
   normalizedBase,
-  headBranch,
-  baseSameAsBranch
+  ...picker
 }: CreateHostedReviewComposerFieldsProps): React.JSX.Element {
+  const { copy, isGitHub, fieldsLocked, headBranch } = picker
   const t = useTranslate()
   // Own editing state here so stack options step aside while base results would overlap them.
   const [baseEditing, setBaseEditing] = useState(false)
@@ -151,24 +139,7 @@ export function CreateHostedReviewComposerFields({
   return (
     <>
       {isGitHub ? null : details}
-      <CreateHostedReviewBasePicker
-        copy={copy}
-        isGitHub={isGitHub}
-        base={base}
-        setBase={setBase}
-        repoDefaultBase={repoDefaultBase}
-        editing={baseEditing}
-        setEditing={setBaseEditing}
-        baseQuery={baseQuery}
-        setBaseQuery={setBaseQuery}
-        baseResults={baseResults}
-        setBaseResults={setBaseResults}
-        baseSearchPending={baseSearchPending}
-        baseSearchError={baseSearchError}
-        fieldsLocked={fieldsLocked}
-        headBranch={headBranch}
-        baseSameAsBranch={baseSameAsBranch}
-      />
+      <CreateHostedReviewBasePicker {...picker} editing={baseEditing} setEditing={setBaseEditing} />
       {isGitHub ? details : null}
 
       <div className="space-y-2.5">

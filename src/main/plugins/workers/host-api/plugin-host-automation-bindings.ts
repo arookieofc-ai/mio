@@ -1,10 +1,8 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../../shared/schema/lazy-zod-schema'
 import { PLUGIN_HOST_API } from '../../../../shared/plugins/workers/plugin-host-api'
-import {
-  PLUGIN_WORKSPACE_LIST_LIMIT,
-  pluginWorkspaceId
-} from '../../../../shared/plugins/workers/plugin-host-api-workspace-methods'
+import { PLUGIN_WORKSPACE_LIST_LIMIT } from '../../../../shared/plugins/workers/plugin-host-api-workspace-methods'
+import { listedWorktreeId, worktreeRecord } from './plugin-worktree-identity'
 import {
   bind,
   type BoundPluginHostMethod,
@@ -28,33 +26,21 @@ import { pluginAutomationRefusal } from './plugin-automation-confirmation'
 
 const api = PLUGIN_HOST_API
 
-const automationListAnswer = lazyZodSchema(() =>
-  z.object({ automations: z.array(automationAnswer) })
-)
-const automationCreateAnswer = lazyZodSchema(() =>
-  z.object({ automation: z.object({ id: z.string() }) })
-)
-const projectHostSetupAnswer = lazyZodSchema(() =>
-  z.object({
-    setups: z.array(
-      z.object({
-        id: z.string(),
-        projectId: z.string(),
-        hostId: z.string(),
-        repoId: z.string(),
-        path: z.string(),
-        setupState: z.string()
-      })
-    )
-  })
-)
-const worktreeListAnswer = lazyZodSchema(() =>
-  z.object({
-    worktrees: z.array(
-      z.object({ id: z.string(), identity: z.object({ key: z.string() }).optional() })
-    )
-  })
-)
+const automationListAnswer = lazyZodObject(() => ({ automations: z.array(automationAnswer) }))
+const automationCreateAnswer = lazyZodObject(() => ({ automation: z.object({ id: z.string() }) }))
+const projectHostSetupAnswer = lazyZodObject(() => ({
+  setups: z.array(
+    z.object({
+      id: z.string(),
+      projectId: z.string(),
+      hostId: z.string(),
+      repoId: z.string(),
+      path: z.string(),
+      setupState: z.string()
+    })
+  )
+}))
+const worktreeListAnswer = lazyZodObject(() => ({ worktrees: z.array(worktreeRecord) }))
 
 /** The ids `workspace.list` gives the workspaces automations run in. */
 async function listedWorkspaceIds(
@@ -67,12 +53,7 @@ async function listedWorkspaceIds(
   const { worktrees } = worktreeListAnswer.parse(
     await rpc(ctx.services)('worktree.list', { limit: PLUGIN_WORKSPACE_LIST_LIMIT })
   )
-  return new Map(
-    worktrees.map((row) => [
-      row.id,
-      pluginWorkspaceId({ id: row.id, identityKey: row.identity?.key })
-    ])
-  )
+  return new Map(worktrees.map((row) => [row.id, listedWorktreeId(row)]))
 }
 
 /** Each run in one workspace, whose id also names its host; or in a new one of a project, on

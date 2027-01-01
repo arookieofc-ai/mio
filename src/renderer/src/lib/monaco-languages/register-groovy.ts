@@ -1,6 +1,6 @@
 import type * as Monaco from 'monaco-editor'
 import type { LanguageRegistration } from 'shiki/core'
-import { registerTextMateLanguage } from './textmate-language-registration'
+import { languagePairs, registerTextMateLanguage } from './textmate-language-registration'
 
 function mapGroovyTokenScope(scope: string): string | undefined {
   if (scope.startsWith('storage.type.annotation.')) {
@@ -52,18 +52,7 @@ export function registerGroovyLanguage(monaco: Pick<typeof Monaco, 'languages'>)
     },
     configuration: {
       comments: { lineComment: '//', blockComment: ['/*', '*/'] },
-      brackets: [
-        ['{', '}'],
-        ['[', ']'],
-        ['(', ')']
-      ],
-      autoClosingPairs: [
-        { open: '{', close: '}' },
-        { open: '[', close: ']' },
-        { open: '(', close: ')' },
-        { open: '"', close: '"', notIn: ['string', 'comment'] },
-        { open: "'", close: "'", notIn: ['string', 'comment'] }
-      ]
+      ...languagePairs(['"', "'"], 'codeOnly')
     },
     loadGrammar: loadGroovyTextMateGrammar,
     mapTokenScopes: mapGroovyTokenScopes

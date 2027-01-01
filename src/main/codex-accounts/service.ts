@@ -10,7 +10,6 @@ import type {
   CodexRateLimitAccountsState,
   HostAccountPickCause
 } from '../../shared/agent-accounts/managed-account-types'
-import type { CodexRateLimitResetResult } from '../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { CodexResetCreditExpectedScope } from '../../shared/agent-accounts/codex/codex-reset-credit-scope'
 import type { CodexRuntimeHomeService } from './runtime-home-service'
 import type { Store } from '../persistence/loading-store/store'
@@ -76,7 +75,6 @@ export class CodexAccountService {
     this.resetCredits = new CodexResetCreditCoordinator({
       store,
       rateLimits,
-      runtimeHome,
       managedHomePaths: this.managedHomePaths,
       serializeMutation: (operation) => this.serializeMutation(operation),
       getSnapshot: () => this.selection.snapshot(),
@@ -313,10 +311,6 @@ export class CodexAccountService {
     expectedScope: CodexResetCreditExpectedScope
   ): Promise<CodexResetCreditConsumeResult> {
     return this.resetCredits.consume(idempotencyKey, expectedScope)
-  }
-
-  async consumeCurrentRateLimitResetCredit(): Promise<CodexRateLimitResetResult> {
-    return this.resetCredits.consumeCurrent()
   }
 
   private async runCodexLogin(

@@ -5,9 +5,9 @@ import type {
   JiraPriority,
   JiraUser
 } from '../../shared/jira/jira-types'
-import { acquire, release } from './request-queue'
+import { readJiraList, runJiraListRequest } from './jira-list-request'
 import { apiBasePath, jiraRequest } from './authenticated-request'
-import { clearToken, getClients, isAuthError } from './client'
+import { getClients } from './client'
 import {
   getCreateFieldRecords,
   mapCreateField,
@@ -28,14 +28,7 @@ export async function listIssueTypes(
   siteId?: string | null,
   strict = false
 ): Promise<JiraIssueType[]> {
-  const entries = await getClients(siteId)
-  requireStrictJiraSite(entries, siteId, strict)
-  const entry = entries[0]
-  if (!entry) {
-    return []
-  }
-  await acquire()
-  try {
+  return readJiraList(siteId, strict, 'listIssueTypes', async (entry) => {
     const issueTypes = await fetchPagedRecords(entry, 'issueTypes', (startAt, maxResults) => {
       const params = new URLSearchParams({
         maxResults: String(maxResults),
@@ -47,19 +40,7 @@ export async function listIssueTypes(
       )}/issuetypes?${params.toString()}`
     })
     return issueTypes.map(mapIssueType)
-  } catch (error) {
-    if (isAuthError(error)) {
-      await clearToken(entry)
-      throw error
-    }
-    console.warn('[jira] listIssueTypes failed:', error)
-    if (strict) {
-      throw error
-    }
-    return []
-  } finally {
-    release()
-  }
+  })
 }
 
 export async function listCreateFields(
@@ -68,14 +49,7 @@ export async function listCreateFields(
   siteId?: string | null,
   strict = false
 ): Promise<JiraCreateField[]> {
-  const entries = await getClients(siteId)
-  requireStrictJiraSite(entries, siteId, strict)
-  const entry = entries[0]
-  if (!entry) {
-    return []
-  }
-  await acquire()
-  try {
+  return readJiraList(siteId, strict, 'listCreateFields', async (entry) => {
     const fields: JiraCreateField[] = []
     let startAt = 0
     const maxResults = 100
@@ -102,86 +76,24 @@ export async function listCreateFields(
       startAt += asFiniteNumber(response.maxResults) ?? maxResults
     }
     return fields
-  } catch (error) {
-    if (isAuthError(error)) {
-      await clearToken(entry)
-      throw error
-    }
-    console.warn('[jira] listCreateFields failed:', error)
-    if (strict) {
-      throw error
-    }
-    return []
-  } finally {
-    release()
-  }
+  })
 }
 
 export async function listPriorities(
   siteId?: string | null,
   strict = false
 ): Promise<JiraPriority[]> {
-  const entries = await getClients(siteId)
-  requireStrictJiraSite(entries, siteId, strict)
-  const entry = entries[0]
-  if (!entry) {
-    return []
-  }
-  await acquire()
-  try {
+  return readJiraList(siteId, strict, 'listPriorities', async (entry) => {
     const response = await jiraRequest<JiraRecord[]>(entry, `${apiBasePath(entry.site)}/priority`)
     return response.map(mapPriority).filter((priority): priority is JiraPriority => !!priority)
-  } catch (error) {
-    if (isAuthError(error)) {
-      await clearToken(entry)
-      throw error
-    }
-    console.warn('[jira] listPriorities failed:', error)
-    if (strict) {
-      throw error
-    }
-    return []
-  } finally {
-    release()
-  }
+  })
 }
 
-/** Create user-pickers need all users, not just assignable users; return [] if browse-users is denied. */
-export async function searchUsers(query?: string, siteId?: string | null): Promise<JiraUser[]> {
-  const entry = (await getClients(siteId))[0]
-  if (!entry) {
-    return []
-  }
-  const isServer = entry.site.authType === 'server'
-  const params = new URLSearchParams({ maxResults: '50' })
-  // Server/DC needs username and rejects an empty filter; Cloud uses query.
-  params.set(isServer ? 'username' : 'query', query?.trim() || (isServer ? '.' : ''))
-  await acquire()
-  try {
-    const response = await jiraRequest<JiraRecord[]>(
-      entry,
-      `${apiBasePath(entry.site)}/user/search?${params.toString()}`
-    )
-    return response.map(mapUser).filter((user): user is JiraUser => !!user)
-  } catch (error) {
-    if (isAuthError(error)) {
-      await clearToken(entry)
-      throw error
-    }
-    // Browse-users permission is optional; the dialog allows explicit known user IDs.
-    console.warn('[jira] searchUsers failed:', error)
-    return []
-  } finally {
-    release()
-  }
-}
-
-async function searchAssignableUsers(
-  scope: { issueKey: string } | { project: string },
+async function searchSiteUsers(
+  scope: { issueKey: string } | undefined,
   query: string | undefined,
   siteId: string | null | undefined,
-  label: string,
-  strict = false
+  strict: boolean
 ): Promise<JiraUser[]> {
   const entries = await getClients(siteId)
   requireStrictJiraSite(entries, siteId, strict)
@@ -191,27 +103,25 @@ async function searchAssignableUsers(
   }
   const isServer = entry.site.authType === 'server'
   const params = new URLSearchParams({ ...scope, maxResults: '50' })
-  if (query?.trim()) {
-    // Server/DC filters assignable users by `username`; `query` is Cloud-only.
-    params.set(isServer ? 'username' : 'query', query.trim())
+  const filter = query?.trim()
+  // Server/DC requires a nonempty username for general search; assignable search can omit it.
+  if (filter || !scope) {
+    params.set(isServer ? 'username' : 'query', filter || (isServer ? '.' : ''))
   }
-  await acquire()
-  try {
+  const path = scope ? 'user/assignable/search' : 'user/search'
+  const label = scope ? 'listAssignableUsers' : 'searchUsers'
+  return runJiraListRequest(entry, strict, label, async () => {
     const response = await jiraRequest<JiraRecord[]>(
       entry,
-      `${apiBasePath(entry.site)}/user/assignable/search?${params.toString()}`
+      `${apiBasePath(entry.site)}/${path}?${params.toString()}`
     )
     return response.map(mapUser).filter((user): user is JiraUser => !!user)
-  } catch (error) {
-    if (isAuthError(error)) {
-      await clearToken(entry)
-      throw error
-    }
-    console.warn(`[jira] ${label} failed:`, error)
-    throw error
-  } finally {
-    release()
-  }
+  })
+}
+
+/** Create user-pickers need all users, not just assignable users; return [] if browse-users is denied. */
+export async function searchUsers(query?: string, siteId?: string | null): Promise<JiraUser[]> {
+  return searchSiteUsers(undefined, query, siteId, false)
 }
 
 export async function listAssignableUsers(
@@ -220,5 +130,5 @@ export async function listAssignableUsers(
   siteId?: string | null,
   strict = false
 ): Promise<JiraUser[]> {
-  return searchAssignableUsers({ issueKey: key }, query, siteId, 'listAssignableUsers', strict)
+  return searchSiteUsers({ issueKey: key }, query, siteId, strict)
 }

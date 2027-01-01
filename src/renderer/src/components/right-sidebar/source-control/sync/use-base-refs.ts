@@ -1,5 +1,5 @@
+import type { SourceControlPanelState } from '../panel/use-panel-state'
 import type { HostedReviewInfo } from '../../../../../../shared/source-control/hosted-review/hosted-review-contracts'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
 import {
   resolveSourceControlBaseRef,
   resolveSourceControlCompareBaseRef,
@@ -7,29 +7,22 @@ import {
 } from '../../../../../../shared/source-control/decisions/source-control-base-ref-resolution'
 import { useSourceControlBaseRefDefault } from './use-base-ref-default'
 
-export function useSourceControlBaseRefs({
-  activeRepoConnectionId,
-  activeRepoExecutionHostId,
-  activeRepoId,
-  activeRepoWorktreeBaseRef,
-  activeWorktreeBaseRef,
-  hostedReview,
-  isBranchVisible,
-  isFolder,
-  remoteStatus,
-  settings
-}: {
-  activeRepoConnectionId: SourceControlWorktreeContext['activeRepoConnectionId']
-  activeRepoExecutionHostId: SourceControlWorktreeContext['activeRepoExecutionHostId']
-  activeRepoId: string | null
-  activeRepoWorktreeBaseRef: string | undefined
-  activeWorktreeBaseRef: string | undefined
+export function useSourceControlBaseRefs(
+  {
+    activeRepoConnectionId,
+    activeRepoExecutionHostId,
+    activeRepoId,
+    isGitBranchVisible: isBranchVisible,
+    isFolder,
+    remoteStatus,
+    settings,
+    activeRepo,
+    activeWorktree
+  }: SourceControlPanelState,
   hostedReview: HostedReviewInfo | null
-  isBranchVisible: boolean
-  isFolder: boolean
-  remoteStatus: SourceControlWorktreeContext['remoteStatus']
-  settings: SourceControlWorktreeContext['settings']
-}) {
+) {
+  const activeRepoWorktreeBaseRef = activeRepo?.worktreeBaseRef
+  const activeWorktreeBaseRef = activeWorktree?.baseRef
   const defaultBaseRef = useSourceControlBaseRefDefault({
     activeRepoConnectionId,
     activeRepoExecutionHostId,

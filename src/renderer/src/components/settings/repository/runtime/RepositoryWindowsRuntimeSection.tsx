@@ -34,21 +34,10 @@ type RepositoryWindowsRuntimeSectionProps = {
   searchEntries: SettingsSearchEntry[]
 }
 
-export function RepositoryWindowsRuntimeSection({
-  repo,
-  repoDisplayName,
-  project,
-  settings,
-  isLocalWindowsProject,
-  wslAvailable,
-  wslDistros,
-  wslCapabilitiesLoading,
-  runtimeSessionSummary,
-  updateProject,
-  forceVisible,
-  searchQuery,
-  searchEntries
-}: RepositoryWindowsRuntimeSectionProps): React.JSX.Element | null {
+export function RepositoryWindowsRuntimeSection(
+  props: RepositoryWindowsRuntimeSectionProps
+): React.JSX.Element | null {
+  const { repo, project, settings, wslAvailable, updateProject, forceVisible } = props
   const t = useTranslate()
   // Owner decision: for a WSL project with a host, the runtime toggle becomes "Move project".
   // A mapped-drive project keeps its runtime toggle; its move is on the project menu. Swapping the
@@ -58,7 +47,7 @@ export function RepositoryWindowsRuntimeSection({
   // D1c ships with WSL hosts; serve-only, a live block or the setting off hide its offers, as main
   // refuses them. A project already on Git for Windows still shows that state.
   const d1cAvailable = useWslHostsAcceptNewWork()
-  if (!settings || !project || !updateProject || !isLocalWindowsProject) {
+  if (!settings || !project || !updateProject || !props.isLocalWindowsProject) {
     return null
   }
 
@@ -70,7 +59,7 @@ export function RepositoryWindowsRuntimeSection({
         'Choose whether this project runs on Windows or WSL.'
       )}
       keywords={[
-        repoDisplayName,
+        props.repoDisplayName,
         'runtime',
         'execution',
         'windows host',
@@ -80,7 +69,7 @@ export function RepositoryWindowsRuntimeSection({
         'skill runtime'
       ]}
       className="space-y-3"
-      forceVisible={forceVisible || matchesSettingsSearch(searchQuery, searchEntries)}
+      forceVisible={forceVisible || matchesSettingsSearch(props.searchQuery, props.searchEntries)}
     >
       {wslMoveDistro && repo ? (
         <WslMoveRuntimeRow distro={wslMoveDistro} repoId={repo.id} />
@@ -88,15 +77,15 @@ export function RepositoryWindowsRuntimeSection({
         <ProjectWindowsRuntimeSetting
           project={project}
           settings={settings}
-          isLocalWindowsProject={isLocalWindowsProject}
+          isLocalWindowsProject={props.isLocalWindowsProject}
           wslAvailable={wslAvailable}
-          wslDistros={wslDistros}
-          wslCapabilitiesLoading={wslCapabilitiesLoading}
-          runtimeSessionSummary={runtimeSessionSummary}
+          wslDistros={props.wslDistros}
+          wslCapabilitiesLoading={props.wslCapabilitiesLoading}
+          runtimeSessionSummary={props.runtimeSessionSummary}
           updateProject={updateProject}
         />
       )}
-      {repo && isGitRepoKind(repo) && !wslCapabilitiesLoading ? (
+      {repo && isGitRepoKind(repo) && !props.wslCapabilitiesLoading ? (
         <WslDriveProjectGitRow
           projectId={project.id}
           repoPath={repo.path}
@@ -107,7 +96,7 @@ export function RepositoryWindowsRuntimeSection({
             projectRuntimePreference: project.localWindowsRuntimePreference,
             globalWindowsRuntimeDefault: settings.localWindowsRuntimeDefault,
             wslAvailable,
-            availableWslDistros: wslDistros
+            availableWslDistros: props.wslDistros
           })}
           updateProject={updateProject}
         />

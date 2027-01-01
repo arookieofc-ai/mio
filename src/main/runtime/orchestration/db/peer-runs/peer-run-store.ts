@@ -125,7 +125,7 @@ export function queueRemovedPeerRunDispatches(this: OrchestrationDb, reason: str
   }
 }
 
-const peerRunStoreMethods = {
+export const peerRunStoreMethods = {
   admitPeerRun,
   getPeerRun,
   getPeerRunForConversation,
@@ -135,7 +135,3 @@ const peerRunStoreMethods = {
 }
 
 export type PeerRunStoreMethods = typeof peerRunStoreMethods
-
-export function attachPeerRunStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, peerRunStoreMethods)
-}

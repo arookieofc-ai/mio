@@ -92,7 +92,6 @@
 1 src/main/ipc/filesystem/watcher-process/parcel-watcher-entry-path.ts
 1 src/main/ipc/filesystem/watcher-process/root-paths/watcher-event-root-path-rewrite.ts
 1 src/main/ipc/filesystem/watcher-process/supervision/parcel-watcher-supervisor-subscribe.ts
-1 src/main/ipc/pty/host-env/spawn-pane-env.ts
 3 src/main/lib/hidden-probe-cwd.ts
 5 src/main/managed-data-accounts/service.ts
 3 src/main/mio-profiles/catalog/other-profile-workspace-catalog.ts
@@ -111,6 +110,7 @@
 2 src/main/miod/host-lifecycle/managed-stop/miod-managed-stop-request.ts
 1 src/main/miod/host-lifecycle/managed-stop/miod-stop-request-listener.ts
 1 src/main/miod/host-runtime/miod-app-paths.ts
+4 src/main/miod/host-runtime/miod-gui-isolation.ts # startup preflight probes isolated roots once
 1 src/main/miod/host-runtime/miod-host-adapters.ts
 2 src/main/miod/instance-lock/miod-data-root-locality.ts
 3 src/main/miod/instance-lock/miod-data-root-privacy.ts
@@ -256,4 +256,3 @@
 2 src/shared/speech/native-recognizer/speech-recognizer-package.ts
 1 src/shared/terminal/pty/native-process/pty-process-ceiling-state.ts
 1 src/shared/web-client/bundled-web-client-manifest.ts
-4 src/main/miod/host-runtime/miod-gui-isolation.ts # startup preflight probes isolated roots once

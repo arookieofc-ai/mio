@@ -1,8 +1,6 @@
-import { invalidateReviewLookupsAfterPRMutation } from '../../pull-requests/refresh/pr-mutation-review-invalidation'
+import { runPullRequestUpdate } from './run-pr-update'
 import { ghExecFileAsync } from '../../../git/command-runner/hosted-cli/gh-exec-file'
-import { acquire, release } from '../../execution/github-operation-slots'
 import type { LocalGitExecOptions } from '../../repositories/github-repository-identity'
-import { resolveGitHubRepoExecution } from '../../repositories/github-api-repository'
 import type { GitHubRepositoryIdentity as GitHubApiRepository } from '../../../../shared/github/repositories/repository-identity'
 import { codeHostFailure } from '../../../../shared/source-control/code-host-failure-copy'
 
@@ -50,31 +48,20 @@ async function updatePRReviewers(
   if (logins.length === 0) {
     return codeHostFailure('github.reviewerRequired')
   }
-  const { ownerRepo, ghOptions } = await resolveGitHubRepoExecution(
+  return runPullRequestUpdate(
     repoPath,
     prRepo,
     connectionId,
-    localGitOptions
+    localGitOptions,
+    (ownerRepo, ghOptions) => {
+      const args = reviewerUpdateArgs(ownerRepo, prNumber, logins, operation)
+      return ghExecFileAsync(args, {
+        ...ghOptions,
+        env: { ...process.env, GH_PROMPT_DISABLED: '1' }
+      })
+    },
+    (message) => ({ ok: false, error: message })
   )
-  if (!ownerRepo) {
-    return codeHostFailure('github.repoUnresolved')
-  }
-  await acquire()
-  try {
-    const args = reviewerUpdateArgs(ownerRepo, prNumber, logins, operation)
-    await ghExecFileAsync(args, {
-      ...ghOptions,
-      env: { ...process.env, GH_PROMPT_DISABLED: '1' }
-    })
-    return { ok: true }
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : typeof err === 'string' ? err : 'Unknown error'
-    return { ok: false, error: message }
-  } finally {
-    invalidateReviewLookupsAfterPRMutation(repoPath, connectionId)
-    release()
-  }
 }
 
 export const requestPRReviewers: ReviewerUpdate = (...args) => updatePRReviewers('add', ...args)

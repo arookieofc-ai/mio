@@ -1,3 +1,4 @@
+import { isCombinedDiffTab } from './loading/editor-panel-diff-reload'
 import { GitGraphTab } from './git-graph/git-graph-tab'
 import { useAppStore } from '@/store'
 import type { ActivePluginCustomEditor } from '@/store/plugins/file-editors/plugin-custom-editors'
@@ -46,37 +47,7 @@ export function getMarkdownSourceLineOffset(frontMatterRaw: string): number {
   return offset
 }
 
-export function EditorContent({
-  activeFile,
-  viewStateScopeId,
-  fileContents,
-  diffContents,
-  editBuffers,
-  openFiles,
-  worktreeEntries,
-  resolvedLanguage,
-  isMarkdown,
-  isMermaid,
-  isSvg = false,
-  isCsv,
-  isNotebook,
-  customEditor = null,
-  mdViewMode,
-  inlineMarkdownRenderState,
-  isChangesMode,
-  sideBySide,
-  showMarkdownTableOfContents = false,
-  showMarkdownFrontmatter = false,
-  onCloseMarkdownTableOfContents = noopCloseMarkdownTableOfContents,
-  markdownAnnotationsEnabled = true,
-  pendingEditorReveal,
-  handleContentChange,
-  handleContentChangeForFile,
-  handleDirtyStateHint,
-  handleSave,
-  handleSaveForFile,
-  reloadContent
-}: {
+export function EditorContent(props: {
   activeFile: OpenFile
   viewStateScopeId: string
   fileContents: Record<string, FileContent>
@@ -107,6 +78,23 @@ export function EditorContent({
   handleSaveForFile: (file: OpenFile, content: string) => Promise<boolean>
   reloadContent: (file: OpenFile, options?: ReloadContentOptions) => void
 }): React.JSX.Element {
+  const {
+    activeFile,
+    viewStateScopeId,
+    fileContents,
+    editBuffers,
+    resolvedLanguage,
+    isMarkdown,
+    isSvg = false,
+    customEditor = null,
+    mdViewMode,
+    showMarkdownTableOfContents = false,
+    showMarkdownFrontmatter = false,
+    onCloseMarkdownTableOfContents = noopCloseMarkdownTableOfContents,
+    markdownAnnotationsEnabled = true,
+    handleSave,
+    reloadContent
+  } = props
   const t = useTranslate()
   const editorViewStateKey =
     viewStateScopeId === activeFile.id
@@ -114,15 +102,9 @@ export function EditorContent({
       : `${activeFile.filePath}::${viewStateScopeId}`
   const diffViewStateKey =
     viewStateScopeId === activeFile.id ? activeFile.id : `${activeFile.id}::${viewStateScopeId}`
-  const markdownPreviewViewStateKey =
-    viewStateScopeId === activeFile.id
-      ? `${activeFile.id}:preview`
-      : `${activeFile.id}::${viewStateScopeId}:preview`
+  const markdownPreviewViewStateKey = `${diffViewStateKey}:preview`
   // Why: only the single-pane edit path gets PDF scroll memory — diff and conflict review mount several viewers on one path.
-  const pdfViewStateKey =
-    viewStateScopeId === activeFile.id
-      ? `${activeFile.id}:pdf`
-      : `${activeFile.filePath}::${viewStateScopeId}:pdf`
+  const pdfViewStateKey = `${editorViewStateKey}:pdf`
   // Scope durable PDF zoom by owner: identical paths can belong to different worktrees or remote hosts.
   const pdfPreferenceKey = buildPdfScalePreferenceKey(activeFile)
   const monacoLanguage = resolvedLanguage === 'notebook' ? 'json' : resolvedLanguage
@@ -130,13 +112,7 @@ export function EditorContent({
   const markdownDocuments = useMarkdownDocuments(activeFile, isMarkdown, mdViewMode, handleSave)
   const getConflictNavigation = useEditorConflictNavigation()
   const activeConflictEntry =
-    worktreeEntries.find((entry) => entry.path === activeFile.relativePath) ?? null
-  const isCombinedDiff =
-    activeFile.mode === 'diff' &&
-    (activeFile.diffSource === 'combined-all' ||
-      activeFile.diffSource === 'combined-uncommitted' ||
-      activeFile.diffSource === 'combined-branch' ||
-      activeFile.diffSource === 'combined-commit')
+    props.worktreeEntries.find((entry) => entry.path === activeFile.relativePath) ?? null
 
   if (activeFile.mode === 'git-graph') {
     return (
@@ -184,18 +160,18 @@ export function EditorContent({
         viewStateScopeId={viewStateScopeId}
         fileContents={fileContents}
         editBuffers={editBuffers}
-        openFiles={openFiles}
-        worktreeEntries={worktreeEntries}
-        pendingEditorReveal={pendingEditorReveal}
+        openFiles={props.openFiles}
+        worktreeEntries={props.worktreeEntries}
+        pendingEditorReveal={props.pendingEditorReveal}
         getConflictNavigation={getConflictNavigation}
-        handleContentChangeForFile={handleContentChangeForFile}
-        handleSaveForFile={handleSaveForFile}
+        handleContentChangeForFile={props.handleContentChangeForFile}
+        handleSaveForFile={props.handleSaveForFile}
         reloadContent={reloadContent}
       />
     )
   }
 
-  if (isCombinedDiff) {
+  if (isCombinedDiffTab(activeFile)) {
     return (
       <CombinedDiffViewer
         key={viewStateScopeId}
@@ -261,64 +237,55 @@ export function EditorContent({
     )
   }
 
+  const fileView = {
+    activeFile,
+    viewStateScopeId,
+    diffViewStateKey,
+    diffContent: props.diffContents[activeFile.id],
+    editBuffer: editBuffers[activeFile.id],
+    isMarkdown,
+    mdViewMode,
+    sideBySide: props.sideBySide,
+    showMarkdownTableOfContents,
+    onCloseMarkdownTableOfContents,
+    markdownAnnotationsEnabled,
+    markdownDocuments,
+    reloadContent
+  }
   if (activeFile.mode === 'edit') {
     return (
       <EditorEditFileSurface
-        activeFile={activeFile}
-        viewStateScopeId={viewStateScopeId}
+        {...fileView}
         editorViewStateKey={editorViewStateKey}
-        diffViewStateKey={diffViewStateKey}
         pdfViewStateKey={pdfViewStateKey}
         pdfPreferenceKey={pdfPreferenceKey}
         fileContent={fileContents[activeFile.id]}
-        diffContent={diffContents[activeFile.id]}
-        editBuffer={editBuffers[activeFile.id]}
         activeConflictEntry={activeConflictEntry}
         monacoLanguage={monacoLanguage}
-        isMarkdown={isMarkdown}
-        isMermaid={isMermaid}
+        isMermaid={props.isMermaid}
         isSvg={isSvg}
-        isCsv={isCsv}
-        isNotebook={isNotebook}
+        isCsv={props.isCsv}
+        isNotebook={props.isNotebook}
         customEditor={customEditor}
-        mdViewMode={mdViewMode}
-        inlineMarkdownRenderState={inlineMarkdownRenderState}
-        isChangesMode={isChangesMode}
-        sideBySide={sideBySide}
-        showMarkdownTableOfContents={showMarkdownTableOfContents}
+        inlineMarkdownRenderState={props.inlineMarkdownRenderState}
+        isChangesMode={props.isChangesMode}
         showMarkdownFrontmatter={showMarkdownFrontmatter}
-        onCloseMarkdownTableOfContents={onCloseMarkdownTableOfContents}
-        markdownAnnotationsEnabled={markdownAnnotationsEnabled}
-        pendingEditorReveal={pendingEditorReveal}
-        markdownDocuments={markdownDocuments}
+        pendingEditorReveal={props.pendingEditorReveal}
         getConflictNavigation={getConflictNavigation}
         getMarkdownSourceLineOffset={getMarkdownSourceLineOffset}
-        handleContentChange={handleContentChange}
-        handleDirtyStateHint={handleDirtyStateHint}
+        handleContentChange={props.handleContentChange}
+        handleDirtyStateHint={props.handleDirtyStateHint}
         handleSave={handleSave}
-        reloadContent={reloadContent}
       />
     )
   }
 
   return (
     <EditorDiffFileSurface
-      activeFile={activeFile}
-      diffContent={diffContents[activeFile.id]}
-      editBuffer={editBuffers[activeFile.id]}
+      {...fileView}
       resolvedLanguage={monacoLanguage}
-      sideBySide={sideBySide}
-      viewStateScopeId={viewStateScopeId}
-      diffViewStateKey={diffViewStateKey}
-      mdViewMode={mdViewMode}
-      isMarkdown={isMarkdown}
-      showMarkdownTableOfContents={showMarkdownTableOfContents}
-      onCloseMarkdownTableOfContents={onCloseMarkdownTableOfContents}
-      markdownAnnotationsEnabled={markdownAnnotationsEnabled}
-      markdownDocuments={markdownDocuments}
-      onContentChange={handleContentChange}
+      onContentChange={props.handleContentChange}
       onSave={handleSave}
-      reloadContent={reloadContent}
     />
   )
 }

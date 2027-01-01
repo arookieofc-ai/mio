@@ -4,6 +4,7 @@ import { startRepeatingTimer } from '../../lib/repeating-timer'
 import {
   ACTIVE_FAILURE_REFETCH_MS,
   DEFERRED_STARTUP_ACTIVE_REFRESH_MS,
+  INDIVIDUAL_REFRESH_ORDER,
   INDIVIDUALLY_REFRESHABLE_PROVIDERS,
   MAX_ACTIVE_FAILURE_REFETCH_MS,
   MIN_REFETCH_MS,
@@ -23,14 +24,14 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
     this.activeFailureStreakByProvider.kimi = 0
     if (!enabled) {
       this.kimiUsageAbortController.abort()
-      this.missingKimiFetchQueued = false
+      this.queuedFetches.delete('kimi')
       this.updateState({ ...this.state, kimi: providerDisabledUsageSnapshot('kimi') })
       return
     }
     this.kimiUsageAbortController = new AbortController()
     this.updateState({ ...this.state, kimi: null })
     if (this.shouldBackgroundPoll()) {
-      void this.fetchKimiOnly().catch((error) =>
+      void this.requestFetch('kimi').catch((error) =>
         console.warn('[rate-limits] Failed to refresh Kimi usage after enabling polling:', error)
       )
     }
@@ -54,7 +55,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
       if (!this.shouldBackgroundPoll()) {
         return
       }
-      return this.fetchAll()
+      return this.requestFetch('full')
     }, this.pollInterval)
   }
 
@@ -186,7 +187,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
     }
     if (this.isFetching) {
       if (this.kimiUsageEnabled && this.state.kimi === null) {
-        await this.fetchKimiOnly()
+        await this.requestFetch('kimi')
       }
       return
     }
@@ -197,7 +198,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
           this.lastActiveFailureRetryAtByProvider[provider] = now
         }
       }
-      await this.fetchAll()
+      await this.requestFetch('full')
       return
     }
 
@@ -212,22 +213,15 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
       INDIVIDUALLY_REFRESHABLE_PROVIDERS.has(provider)
     )
     if (!canRefreshIndividually) {
-      await this.fetchAll()
+      await this.requestFetch('full')
       return
     }
 
     // Dedicated cycles retry failing providers without rereading healthy debounced siblings.
-    if (plan.providers.includes('claude')) {
-      await this.fetchClaudeOnly()
-    }
-    if (plan.providers.includes('codex')) {
-      await this.fetchCodexOnly()
-    }
-    if (plan.providers.includes('grok')) {
-      await this.fetchGrokOnly()
-    }
-    if (plan.providers.includes('kimi')) {
-      await this.fetchKimiOnly()
+    for (const provider of INDIVIDUAL_REFRESH_ORDER) {
+      if (plan.providers.includes(provider)) {
+        await this.requestFetch(provider)
+      }
     }
   }
 

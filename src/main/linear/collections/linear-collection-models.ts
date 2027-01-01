@@ -81,27 +81,17 @@ export function workspaceError(
         : undefined
   const name = record.name ?? ''
 
+  let type: LinearWorkspaceError['type'] = 'unknown'
   if (status === 429 || /rate/i.test(name)) {
-    return {
-      workspaceId: entry.workspace.id,
-      workspaceName: entry.workspace.organizationName,
-      type: 'rate_limited',
-      message
-    }
-  }
-  if ((typeof status === 'number' && status >= 500) || /network/i.test(name)) {
-    return {
-      workspaceId: entry.workspace.id,
-      workspaceName: entry.workspace.organizationName,
-      type: 'network',
-      message
-    }
+    type = 'rate_limited'
+  } else if ((typeof status === 'number' && status >= 500) || /network/i.test(name)) {
+    type = 'network'
   }
 
   return {
     workspaceId: entry.workspace.id,
     workspaceName: entry.workspace.organizationName,
-    type: 'unknown',
+    type,
     message
   }
 }

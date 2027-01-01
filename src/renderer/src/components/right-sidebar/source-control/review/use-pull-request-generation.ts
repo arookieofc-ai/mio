@@ -1,5 +1,5 @@
+import type { SourceControlPanelFoundation } from '../panel/use-panel-foundation'
 import { resolveSourceControlAiPrCreationDefaults } from '../../../../../../shared/source-control/ai/source-control-ai-operation-policy'
-import type { HostedReviewProvider } from '../../../../../../shared/source-control/hosted-review/hosted-review-contracts'
 import { usePullRequestGenerationActions } from '../../hosted-review/creation/use-pull-request-generation-actions'
 import {
   useSourceControlState,
@@ -11,9 +11,6 @@ import {
   getPullRequestGenerationRecordKey,
   getPullRequestGenerationSeedRestoreKey
 } from '@/store/slices/hosted-review/generation/pull-request-generation'
-import type { SourceControlStoreActions } from '../listing/use-store-actions'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
-import type { SourceControlStatusRefresh } from '../sync/use-status-refresh'
 
 /** Persist generation in a store record so the composer can resume after tab switches. */
 export function useSourceControlPullRequestGeneration({
@@ -27,18 +24,7 @@ export function useSourceControlPullRequestGeneration({
   setPullRequestGenerationRecord,
   updatePullRequestGenerationRecord,
   worktreePath
-}: {
-  activeRepo: SourceControlWorktreeContext['activeRepo']
-  activeRepoTarget: SourceControlWorktreeContext['activeRepoTarget']
-  activeWorktreeId: string | null
-  allocatePullRequestGenerationRequestId: SourceControlStoreActions['allocatePullRequestGenerationRequestId']
-  branchName: string
-  hostedReviewCreateProvider: HostedReviewProvider
-  refreshGitStatusAfterPullRequestGeneration: SourceControlStatusRefresh['refreshGitStatusAfterPullRequestGeneration']
-  setPullRequestGenerationRecord: SourceControlStoreActions['setPullRequestGenerationRecord']
-  updatePullRequestGenerationRecord: SourceControlStoreActions['updatePullRequestGenerationRecord']
-  worktreePath: string | null
-}) {
+}: SourceControlPanelFoundation) {
   const scope = useSourceControlScope()
   const activePullRequestGenerationKey = getPullRequestGenerationRecordKey({
     worktreeId: activeWorktreeId,

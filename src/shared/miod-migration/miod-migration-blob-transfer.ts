@@ -1,7 +1,7 @@
 /** Opaque migration blobs travel beside the signed catalog. Gate each kind by its destination capability:
  * older destinations drop unknown kinds, so clients must refuse before staging. */
 import { z } from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
   MIOD_MIGRATION_SCROLLBACK_CHUNK_BYTES,
   MiodMigrationChunkBase64Schema,
@@ -113,15 +113,13 @@ export const MiodMigrationBlobDescriptorSchema = lazyZodSchema(() =>
 )
 
 // Not strict: an older host must ignore optional fields a newer client adds.
-export const MiodMigrationBlobChunkRequestSchema = lazyZodSchema(() =>
-  z.object({
-    migrationId: MiodMigrationIdentitySchema,
-    manifestSha256: MiodMigrationDigestSchema,
-    blob: MiodMigrationBlobDescriptorSchema,
-    offset: z.number().int().nonnegative().max(MAX_MIOD_MIGRATION_BLOB_TOTAL_BYTES),
-    bytesBase64: MiodMigrationChunkBase64Schema
-  })
-)
+export const MiodMigrationBlobChunkRequestSchema = lazyZodObject(() => ({
+  migrationId: MiodMigrationIdentitySchema,
+  manifestSha256: MiodMigrationDigestSchema,
+  blob: MiodMigrationBlobDescriptorSchema,
+  offset: z.number().int().nonnegative().max(MAX_MIOD_MIGRATION_BLOB_TOTAL_BYTES),
+  bytesBase64: MiodMigrationChunkBase64Schema
+}))
 
 export type MiodMigrationBlobChunkRequest = z.infer<typeof MiodMigrationBlobChunkRequestSchema>
 

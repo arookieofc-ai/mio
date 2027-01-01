@@ -2,7 +2,7 @@
 // belongs to, so editing the credentials file can't re-point a value or move it to another tool or bot.
 import { resolve } from 'node:path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import { getSecretStore, hasSecretStore } from '../../shared/secure-storage/secret-store'
 
@@ -24,19 +24,15 @@ export const Entry = lazyZodSchema(() =>
 )
 export type Entry = z.infer<typeof Entry>
 /** What one envelope seals: the whole entry with the folder and id it belongs to. */
-const SealedEntry = lazyZodSchema(() =>
-  z.object({ folder: z.string(), id: z.string(), entry: Entry })
-)
+const SealedEntry = lazyZodObject(() => ({ folder: z.string(), id: z.string(), entry: Entry }))
 const OlderLayout = lazyZodSchema(() =>
   z.looseObject({ credentials: z.record(z.string(), z.unknown()) })
 )
-const CredentialsFile = lazyZodSchema(() =>
-  z.object({
-    version: z.literal(2),
-    credentials: z.record(z.string(), z.unknown()),
-    olderLayout: OlderLayout.optional()
-  })
-)
+const CredentialsFile = lazyZodObject(() => ({
+  version: z.literal(2),
+  credentials: z.record(z.string(), z.unknown()),
+  olderLayout: OlderLayout.optional()
+}))
 export type OlderCredentialsLayout = z.infer<typeof OlderLayout>
 /** An entry as read: its envelope, kept as written, and what it holds, null when it doesn't open here. */
 export type Slot = { envelope: string; entry: Entry | null }

@@ -1,6 +1,7 @@
+import type { OnDesktopEvent } from '../../desktop-contracts'
 import type {
   RuntimeEditorTabReveal,
-  RuntimeFileOpenPosition
+  RuntimeEditorFileOpen
 } from '../../../file-access/runtime-editor-file-open'
 import type {
   AgentLaunchTabPublishReply,
@@ -20,9 +21,8 @@ import type {
   AgentPaneActivityReply,
   AgentPaneActivityRequest
 } from '../../../agent-status/presentation/agent-list-status'
-import type { RuntimeNavigationTarget } from '../../../remote-runtime/session-graph/runtime-navigation'
 import type { AgentProviderSessionMetadata } from '../../../agent-session/lifecycle/agent-session-resume'
-import type { TerminalPaneSplitSource } from '../../../feature-education/feature-education-telemetry'
+import type { RendererTerminalSplitRequest } from '../../../workspace-layout/terminal-topology/renderer-terminal-split-request'
 import type { RuntimeMobileSessionTabMove } from '../../../remote-runtime/session-graph/runtime-session-contracts'
 import type {
   RuntimeTerminalAttachOptions,
@@ -35,92 +35,57 @@ import type {
 } from '../../../workspace-layout/client-views/session-tab-close'
 
 export type UiTerminalSessionCommandEventApi = {
-  onCreateTerminal: (
-    callback: (
-      data: RuntimeTerminalAttachOptions & {
-        requestId?: string
-        worktreeId: string
-        command?: string
-        env?: Record<string, string>
-        resumeProviderSession?: AgentProviderSessionMetadata
-        title?: string
-        ptyId?: string
-      }
-    ) => void
-  ) => () => void
-  onRequestTerminalCreate: (
-    callback: (data: RuntimeTerminalCreateRequestPayload) => void
-  ) => () => void
-  onRequestTerminalTabMount: (
-    callback: (data: { worktreeId: string; tabId?: string; ptyId?: string }) => void
-  ) => () => void
-  replyTerminalCreate: (reply: TerminalTabCreateReply) => void
-  onPublishAgentLaunchTab: (callback: (data: AgentLaunchTabPublishRequest) => void) => () => void
-  replyAgentLaunchTabPublish: (reply: AgentLaunchTabPublishReply) => void
-  onAgentLaunchPaneVerdict: (callback: (data: AgentLaunchPaneVerdictEvent) => void) => () => void
-  onLaunchRecipe: (callback: (data: PaneLaunchRecipe) => void) => () => void
-  onRevealTerminalPane: (callback: (data: TerminalPaneRevealRequest) => void) => () => void
-  replyTerminalPaneReveal: (reply: TerminalPaneRevealReply) => void
-  onApplyAgentPaneActivity: (callback: (data: AgentPaneActivityRequest) => void) => () => void
-  replyAgentPaneActivity: (reply: AgentPaneActivityReply) => void
-  onSplitTerminal: (
-    callback: (data: {
-      tabId: string
-      paneRuntimeId: number
-      direction: 'horizontal' | 'vertical'
+  onCreateTerminal: OnDesktopEvent<
+    RuntimeTerminalAttachOptions & {
+      requestId?: string
+      worktreeId: string
       command?: string
-      worktreeId?: string
-      sourceLeafId?: string
-      telemetrySource?: TerminalPaneSplitSource
-      newLeafId?: string
-      activate?: false
-    }) => void
-  ) => () => void
-  onRenameTerminal: (
-    callback: (data: { tabId: string; title: string | null; recordInteraction?: false }) => void
-  ) => () => void
-  onSetPaneTitle?: (
-    callback: (data: { tabId: string; leafId: string; title: string | null }) => void
-  ) => () => void
-  onFocusTerminal: (
-    callback: (data: {
-      tabId: string
-      worktreeId: string
-      leafId?: string | null
-      ackPaneKeyOnSuccess?: string
-      flashFocusedPane?: boolean
-      scrollToBottomIfOutputSinceLastView?: boolean
-    }) => void
-  ) => () => void
-  onFocusEditorTab: (
-    callback: (data: {
-      tabId: string
-      worktreeId: string
-      /** Chat pane the request names, when the host tracks chat tabs by pane rather than tab id. */
-      paneKey?: string
-      /** A notification click authorizes revealing the tab. */
-      userInitiated?: boolean
-    }) => void
-  ) => () => void
-  onCloseSessionTab: (callback: (data: { tabId: string; worktreeId: string }) => void) => () => void
-  onSessionTabCloseRequest: (callback: (request: SessionTabCloseRequest) => void) => () => void
+      env?: Record<string, string>
+      resumeProviderSession?: AgentProviderSessionMetadata
+      title?: string
+      ptyId?: string
+    }
+  >
+  onRequestTerminalCreate: OnDesktopEvent<RuntimeTerminalCreateRequestPayload>
+  onRequestTerminalTabMount: OnDesktopEvent<{ worktreeId: string; tabId?: string; ptyId?: string }>
+  replyTerminalCreate: (reply: TerminalTabCreateReply) => void
+  onPublishAgentLaunchTab: OnDesktopEvent<AgentLaunchTabPublishRequest>
+  replyAgentLaunchTabPublish: (reply: AgentLaunchTabPublishReply) => void
+  onAgentLaunchPaneVerdict: OnDesktopEvent<AgentLaunchPaneVerdictEvent>
+  onLaunchRecipe: OnDesktopEvent<PaneLaunchRecipe>
+  onRevealTerminalPane: OnDesktopEvent<TerminalPaneRevealRequest>
+  replyTerminalPaneReveal: (reply: TerminalPaneRevealReply) => void
+  onApplyAgentPaneActivity: OnDesktopEvent<AgentPaneActivityRequest>
+  replyAgentPaneActivity: (reply: AgentPaneActivityReply) => void
+  onSplitTerminal: OnDesktopEvent<Omit<RendererTerminalSplitRequest, 'env'>>
+  onRenameTerminal: OnDesktopEvent<{
+    tabId: string
+    title: string | null
+    recordInteraction?: false
+  }>
+  onSetPaneTitle?: OnDesktopEvent<{ tabId: string; leafId: string; title: string | null }>
+  onFocusTerminal: OnDesktopEvent<{
+    tabId: string
+    worktreeId: string
+    leafId?: string | null
+    ackPaneKeyOnSuccess?: string
+    flashFocusedPane?: boolean
+    scrollToBottomIfOutputSinceLastView?: boolean
+  }>
+  onFocusEditorTab: OnDesktopEvent<{
+    tabId: string
+    worktreeId: string
+    /** Chat pane the request names, when the host tracks chat tabs by pane rather than tab id. */
+    paneKey?: string
+    /** A notification click authorizes revealing the tab. */
+    userInitiated?: boolean
+  }>
+  onCloseSessionTab: OnDesktopEvent<{ tabId: string; worktreeId: string }>
+  onSessionTabCloseRequest: OnDesktopEvent<SessionTabCloseRequest>
   respondSessionTabClose: (response: SessionTabCloseResponse) => void
-  onMoveSessionTab: (
-    callback: (data: { worktreeId: string } & RuntimeMobileSessionTabMove) => void
-  ) => () => void
-  onTerminalPaneMoveToNewTabRequest?: (
-    callback: (request: TerminalPaneMoveToNewTabRequest) => void
-  ) => () => void
+  onMoveSessionTab: OnDesktopEvent<{ worktreeId: string } & RuntimeMobileSessionTabMove>
+  onTerminalPaneMoveToNewTabRequest?: OnDesktopEvent<TerminalPaneMoveToNewTabRequest>
   replyTerminalPaneMoveToNewTab?: (reply: TerminalPaneMoveToNewTabReply) => void
-  onOpenFileFromMobile: (
-    callback: (data: {
-      worktreeId: string
-      filePath: string
-      relativePath: string
-      runtimeEnvironmentId?: string | null
-      navigation?: RuntimeNavigationTarget
-      position?: RuntimeFileOpenPosition
-    }) => void
-  ) => () => void
-  onRevealEditorTabFromRuntime: (callback: (data: RuntimeEditorTabReveal) => void) => () => void
+  onOpenFileFromMobile: OnDesktopEvent<RuntimeEditorFileOpen>
+  onRevealEditorTabFromRuntime: OnDesktopEvent<RuntimeEditorTabReveal>
 }

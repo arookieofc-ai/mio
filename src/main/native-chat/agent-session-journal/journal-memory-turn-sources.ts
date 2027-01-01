@@ -10,10 +10,6 @@ export class MemoryJournalTurnSources implements JournalTurnSourceStorage {
   private root: TurnSourceNode | undefined
   private readonly sources = new Map<string, TurnSource>()
 
-  exportSources(): IterableIterator<[string, TurnSource]> {
-    return this.sources.entries()
-  }
-
   get(itemId: string): TurnSource | undefined {
     return this.sources.get(itemId)
   }
@@ -33,10 +29,6 @@ export class MemoryJournalTurnSources implements JournalTurnSourceStorage {
       this.sources.delete(itemId)
       this.root = putTurnSource(this.root, prior, true)
     }
-  }
-
-  latest(): TurnSource | undefined {
-    return this.root?.latest
   }
 
   anchor(): TurnSource | undefined {

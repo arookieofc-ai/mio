@@ -1,213 +1,188 @@
-import type { SinkWriteSettlement } from '../writer/dispatcher-writer-sink'
-import type { JsonRpcNotification } from '../wire/protocol'
+import { HEADER_LENGTH } from '../../../shared/remote-runtime/relay/relay-frame-decoder'
+import type { DecodedFrame } from '../../../shared/remote-runtime/relay/relay-frame-decoder-contract'
+import { RelayDispatcherRpcRouting } from '../connection/dispatcher-rpc-routing'
+import { DispatcherClientWriter } from '../writer/dispatcher-client-writer'
+import { DISPATCHER_CONTROL_QUEUE_MAX_BYTES } from '../writer/dispatcher-writer-admission'
+import type { RelayClientSinkOptions, RelayClientWrite } from '../writer/dispatcher-writer-sink'
+import { FrameDecoder } from '../wire/relay-frame-decoder'
 import {
-  DROPPED_NOTIFICATION_LOG_KEY_LIMIT,
-  type PreparedRelayFrame,
-  type RelayClient
-} from '../connection/dispatcher-contract'
-import { RelayDispatcherPtyPublication } from './dispatcher-pty-publication'
+  KEEPALIVE_SEND_MS,
+  MessageType,
+  encodeKeepAliveFrame,
+  encodePreparedJsonRpcFrame,
+  parseJsonRpcMessage,
+  prepareJsonRpcPayload,
+  type JsonRpcNotification,
+  type JsonRpcRequest,
+  type JsonRpcResponse,
+  type PreparedJsonRpcPayload
+} from '../wire/protocol'
 
-export abstract class RelayDispatcherNotificationPublication extends RelayDispatcherPtyPublication {
-  notify(method: string, params?: Record<string, unknown>): void {
-    if (this.disposed) {
-      return
-    }
-    const msg: JsonRpcNotification = {
-      jsonrpc: '2.0',
-      method,
-      ...(params !== undefined ? { params } : {})
-    }
-    this.runPublicationTransaction(() => {
-      let frame: PreparedRelayFrame | undefined
-      for (const client of this.clients.values()) {
-        if (client.closed) {
-          continue
-        }
-        if (method === 'pty.data' && !this.admitsPtyDataPublication(client.id, params ?? {})) {
-          continue
-        }
-        frame ??= this.prepareFrame(msg)
-        if (method === 'pty.replay') {
-          // Replay overflow stays fatal: reconnect reloads history, whereas silent loss strands a short buffer.
-          this.enqueuePreparedFrame(client, frame, 'control')
-          continue
-        }
-        // Do not close on oversized producer frames; regenerating the same frame after reattach causes a reconnect loop.
-        if (!this.publishPreparedToClient(client, frame, 'ordinary')) {
-          this.logDroppedProducerNotification(client, method, frame.frameBytes)
-        }
-      }
-    })
-  }
+const NOTIFICATION_LOW_WATER_BYTES = 1024 * 1024
 
-  // Use the producer lane for best-effort frames; rejection drops them without closing the client.
-  publishProducerNotification(
-    clientId: number,
-    method: string,
-    params?: Record<string, unknown>,
-    // Let self-recovering callers suppress drop logs when they will split and deliver the full batch.
-    options?: { logDrop?: boolean }
-  ): boolean {
-    if (this.disposed) {
-      return false
-    }
-    const client = this.clients.get(clientId)
-    if (!client || client.closed) {
-      return false
-    }
-    const msg: JsonRpcNotification = {
-      jsonrpc: '2.0',
-      method,
-      ...(params !== undefined ? { params } : {})
-    }
-    if (method === 'pty.data' && !this.admitsPtyDataPublication(client.id, params ?? {})) {
-      return false
-    }
-    const frame = this.prepareFrame(msg)
-    if (this.publishPreparedToClient(client, frame, 'ordinary')) {
-      return true
-    }
-    if (options?.logDrop !== false) {
-      this.logDroppedProducerNotification(client, method, frame.frameBytes)
-    }
-    return false
-  }
+// Each WSL hook relay serves one stdio connection. Reattach starts a new guest.
+export class RelayDispatcher extends RelayDispatcherRpcRouting {
+  private readonly decoder = new FrameDecoder(
+    (frame) => this.handleFrame(frame),
+    (error) => this.close(error)
+  )
+  private readonly writer: DispatcherClientWriter
+  private readonly keepaliveTimer: ReturnType<typeof setInterval>
+  private nextOutgoingSeq = 1
+  private highestReceivedSeq = 0
+  private readonly loggedDrops = new Set<string>()
+  private readonly capacityListeners = new Set<() => void>()
+  private readonly disposeListeners = new Set<() => void>()
 
-  notifyClient(clientId: number, method: string, params?: Record<string, unknown>): void {
-    this.tryNotifyClient(clientId, method, params)
-  }
-
-  tryNotifyClient(
-    clientId: number,
-    method: string,
-    params?: Record<string, unknown>,
-    onSettled: (result: SinkWriteSettlement) => void = () => {},
-    options: {
-      controlOverflow?: 'close-client' | 'reject'
-    } = {}
-  ): boolean {
-    if (this.disposed) {
-      onSettled({ ok: false, error: new Error('Relay dispatcher is disposed') })
-      return false
-    }
-    const client = this.clients.get(clientId)
-    if (!client || client.closed) {
-      onSettled({ ok: false, error: new Error('Relay client is not connected') })
-      return false
-    }
-    return this.enqueueFrame(
-      client,
-      {
-        jsonrpc: '2.0',
-        method,
-        ...(params !== undefined ? { params } : {})
-      },
-      'control',
-      onSettled,
-      options.controlOverflow
-    )
-  }
-
-  notifyControl(method: string, params?: Record<string, unknown>): void {
-    if (this.disposed) {
-      return
-    }
-    const msg: JsonRpcNotification = {
-      jsonrpc: '2.0',
-      method,
-      ...(params !== undefined ? { params } : {})
-    }
-    const clients = this.activeClients()
-    if (clients.length === 0) {
-      return
-    }
-    const frame = this.prepareFrame(msg)
-    for (const client of clients) {
-      if (!this.enqueuePreparedFrame(client, frame, 'control')) {
-        this.closeClient(
-          client,
-          new Error('Relay control publication capacity exceeded'),
-          client !== this.primaryClient
+  constructor(write: RelayClientWrite, sinkOptions: RelayClientSinkOptions) {
+    super()
+    this.writer = new DispatcherClientWriter(write, sinkOptions, (error) => this.close(error))
+    this.writer.onCapacity(() => this.notifyCapacity())
+    this.keepaliveTimer = setInterval(() => {
+      if (this.connected) {
+        this.writer.enqueue(
+          'liveness',
+          () => encodeKeepAliveFrame(this.nextOutgoingSeq++, this.highestReceivedSeq),
+          HEADER_LENGTH
         )
       }
-    }
+    }, KEEPALIVE_SEND_MS)
+    this.keepaliveTimer.unref()
   }
 
-  // Serialize bulk sends per client and await sink admission so producers cannot starve interactive traffic.
-  // Target clientId explicitly when one slow secondary must not block healthy clients.
-  notifyBulk(
-    method: string,
-    params?: Record<string, unknown>,
-    opts?: { clientId?: number }
-  ): Promise<void> {
+  get connected(): boolean {
+    return !this.disposed && !this.closed
+  }
+
+  onDisposed(listener: () => void): void {
+    this.disposeListeners.add(listener)
+  }
+
+  onProducerCapacity(listener: () => void): void {
+    this.capacityListeners.add(listener)
+  }
+
+  dispose(): void {
     if (this.disposed) {
-      return Promise.resolve()
-    }
-    const targets =
-      opts?.clientId !== undefined
-        ? [this.clients.get(opts.clientId)].filter((c): c is RelayClient => c !== undefined)
-        : Array.from(this.clients.values())
-    const activeTargets = targets.filter((client) => !client.closed)
-    if (activeTargets.length === 0) {
-      return Promise.resolve()
-    }
-    const msg: JsonRpcNotification = {
-      jsonrpc: '2.0',
-      method,
-      ...(params !== undefined ? { params: { ...params } } : {})
-    }
-    let prepared:
-      | { ok: true; frame: PreparedRelayFrame }
-      | { ok: false; error: unknown }
-      | undefined
-    const prepareOnce = (): PreparedRelayFrame => {
-      if (!prepared) {
-        try {
-          prepared = { ok: true, frame: this.prepareFrame(msg) }
-        } catch (error) {
-          prepared = { ok: false, error }
-        }
-      }
-      if (!prepared.ok) {
-        throw prepared.error
-      }
-      return prepared.frame
-    }
-    const lane = method === 'fs.streamChunk' ? 'fixed-bulk' : 'bulk'
-    const waits: Promise<void>[] = []
-    for (const client of activeTargets) {
-      const step = client.bulkChain.then(() => {
-        if (this.disposed || client.closed) {
-          return
-        }
-        return this.publishBulkWhenAvailable(client, prepareOnce(), lane)
-      })
-      client.bulkChain = step.catch(() => {})
-      waits.push(step)
-    }
-    return Promise.all(waits).then(() => {})
-  }
-
-  // Log once per generation/method/reason; queue-full retries must not suppress a later over-capacity diagnostic.
-  private logDroppedProducerNotification(client: RelayClient, method: string, bytes: number): void {
-    const capacity = client.writer.producerFrameCapacity
-    const overCapacity = bytes > capacity
-    const key = `${method}:${overCapacity ? 'over-capacity' : 'queue-full'}`
-    let log = client.droppedNotificationLog
-    if (!log || log.generation !== client.generation) {
-      log = { generation: client.generation, loggedKeys: new Set() }
-      client.droppedNotificationLog = log
-    }
-    if (log.loggedKeys.has(key) || log.loggedKeys.size >= DROPPED_NOTIFICATION_LOG_KEY_LIMIT) {
       return
     }
-    log.loggedKeys.add(key)
-    process.stderr.write(
-      overCapacity
-        ? `[relay] Dropped ${method} (${bytes}B > producer frame capacity ${capacity}B)\n`
-        : `[relay] Dropped ${method} (${bytes}B, producer queue full; frame capacity ${capacity}B)\n`
+    this.disposed = true
+    clearInterval(this.keepaliveTimer)
+    this.disposeRequests()
+    this.closed = true
+    this.writer.close(new Error('Relay dispatcher disposed'))
+    this.notifyCapacity()
+    this.capacityListeners.clear()
+    for (const listener of this.disposeListeners) {
+      listener()
+    }
+    this.disposeListeners.clear()
+  }
+
+  private close(error: Error): void {
+    if (this.closed) {
+      return
+    }
+    this.closed = true
+    this.abortRequests()
+    this.writer.close(error)
+    this.notifyCapacity()
+    process.stderr.write(`[relay] Client write closed: ${error.message}\n`)
+  }
+
+  feed(data: Buffer): void {
+    if (this.disposed) {
+      return
+    }
+    try {
+      this.decoder.feed(data)
+    } catch (err) {
+      process.stderr.write(
+        `[relay] Protocol error: ${err instanceof Error ? err.message : String(err)}\n`
+      )
+    }
+  }
+
+  private handleFrame(frame: DecodedFrame): void {
+    this.highestReceivedSeq = Math.max(this.highestReceivedSeq, frame.id)
+    if (frame.type !== MessageType.Regular) {
+      return
+    }
+    try {
+      this.handleMessage(parseJsonRpcMessage(frame.payload))
+    } catch (err) {
+      process.stderr.write(
+        `[relay] Parse error: ${err instanceof Error ? err.message : String(err)}\n`
+      )
+    }
+  }
+
+  writePrimaryBytes(data: Buffer): boolean {
+    return this.connected && this.writer.enqueue('control', () => data, data.length)
+  }
+
+  private encode(payload: PreparedJsonRpcPayload): Buffer {
+    return encodePreparedJsonRpcFrame(payload, this.nextOutgoingSeq++, this.highestReceivedSeq)
+  }
+
+  protected sendRpc(msg: JsonRpcRequest | JsonRpcResponse, onSettled?: () => void): boolean {
+    const payload = prepareJsonRpcPayload(msg)
+    const bytes = HEADER_LENGTH + payload.byteLength
+    const lane =
+      !('method' in msg) && bytes > DISPATCHER_CONTROL_QUEUE_MAX_BYTES
+        ? 'legacy-response'
+        : 'control'
+    return (
+      this.connected &&
+      this.writer.enqueue(lane, () => this.encode(payload), bytes, onSettled, true)
     )
   }
-}
 
-export class RelayDispatcher extends RelayDispatcherNotificationPublication {}
+  fitsNotification(msg: JsonRpcNotification): boolean {
+    return (
+      HEADER_LENGTH + prepareJsonRpcPayload(msg).byteLength <= this.writer.producerFrameCapacity
+    )
+  }
+
+  publishNotification(
+    msg: JsonRpcNotification,
+    logDrop = true
+  ): 'sent' | 'queue-full' | 'over-capacity' {
+    if (!this.connected) {
+      return 'queue-full'
+    }
+    const payload = prepareJsonRpcPayload(msg)
+    const bytes = HEADER_LENGTH + payload.byteLength
+    if (
+      this.writer.enqueue(
+        'ordinary',
+        () => this.encode(payload),
+        bytes,
+        () => this.notifyCapacity()
+      )
+    ) {
+      return 'sent'
+    }
+    const capacity = this.writer.producerFrameCapacity
+    const reason = bytes > capacity ? 'over-capacity' : 'queue-full'
+    const key = `${msg.method}:${reason}`
+    if (logDrop && !this.loggedDrops.has(key)) {
+      this.loggedDrops.add(key)
+      process.stderr.write(
+        reason === 'over-capacity'
+          ? `[relay] Dropped ${msg.method} (${bytes}B > producer frame capacity ${capacity}B)\n`
+          : `[relay] Dropped ${msg.method} (${bytes}B, producer queue full; frame capacity ${capacity}B)\n`
+      )
+    }
+    return reason
+  }
+
+  private notifyCapacity(): void {
+    if (this.connected && this.writer.retainedNotificationBytes > NOTIFICATION_LOW_WATER_BYTES) {
+      return
+    }
+    for (const listener of this.capacityListeners) {
+      listener()
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { defineMethod } from '../../../core'
+import { workspaceMethod } from '../../method-by-permission'
 import {
   remoteRpcContentBudget,
   remoteRpcResultExceedsContentBudget
@@ -20,29 +20,23 @@ function remoteDiffContentBudget(
 }
 
 export const GIT_DIFF_METHODS = [
-  defineMethod({
-    name: 'git.diff',
-    permission: 'workspace',
-    params: GitDiff,
-    handler: async (params, { runtime, clientKind, requestId }) => {
-      const diff = await runtime.getRuntimeGitDiff(
-        params.worktree,
-        params.filePath,
-        params.staged,
-        params.compareAgainstHead,
-        remoteDiffContentBudget(clientKind, requestId),
-        params.oldPath,
-        params.wakeWslDistro === true
-      )
-      // Mobile diffs are never editable, so they need no wrapping.
-      return clientKind === 'runtime' ? toRemoteGitDiffReply(diff) : diff
-    }
+  workspaceMethod('git.diff', GitDiff, async (params, { runtime, clientKind, requestId }) => {
+    const diff = await runtime.getRuntimeGitDiff(
+      params.worktree,
+      params.filePath,
+      params.staged,
+      params.compareAgainstHead,
+      remoteDiffContentBudget(clientKind, requestId),
+      params.oldPath,
+      params.wakeWslDistro === true
+    )
+    // Mobile diffs are never editable, so they need no wrapping.
+    return clientKind === 'runtime' ? toRemoteGitDiffReply(diff) : diff
   }),
-  defineMethod({
-    name: 'git.branchDiff',
-    permission: 'workspace',
-    params: GitBranchDiff,
-    handler: async (params, { runtime, clientKind, requestId }) =>
+  workspaceMethod(
+    'git.branchDiff',
+    GitBranchDiff,
+    async (params, { runtime, clientKind, requestId }) =>
       runtime.getRuntimeGitBranchDiff(
         params.worktree,
         params.compare,
@@ -51,12 +45,11 @@ export const GIT_DIFF_METHODS = [
         remoteDiffContentBudget(clientKind, requestId),
         params.wakeWslDistro === true
       )
-  }),
-  defineMethod({
-    name: 'git.commitDiff',
-    permission: 'workspace',
-    params: GitCommitDiff,
-    handler: async (params, { runtime, clientKind, requestId }) =>
+  ),
+  workspaceMethod(
+    'git.commitDiff',
+    GitCommitDiff,
+    async (params, { runtime, clientKind, requestId }) =>
       runtime.getRuntimeGitCommitDiff(
         params.worktree,
         {
@@ -68,24 +61,19 @@ export const GIT_DIFF_METHODS = [
         remoteDiffContentBudget(clientKind, requestId),
         params.wakeWslDistro === true
       )
-  }),
-  defineMethod({
-    name: 'git.blame',
-    permission: 'workspace',
-    params: GitBlame,
-    handler: async (params, { runtime, clientKind, requestId }) => {
-      const result = await runtime.getRuntimeGitBlame(
-        params.worktree,
-        params.filePath,
-        params.knownHeadOid
-      )
-      const budget = remoteDiffContentBudget(clientKind, requestId)
-      // The reply carries the HEAD text; past the remote reply budget it would be refused anyway.
-      return result.kind === 'ready' &&
-        budget !== undefined &&
-        remoteRpcResultExceedsContentBudget(result, budget, ['headText'])
-        ? { kind: 'too-large' as const }
-        : result
-    }
+  ),
+  workspaceMethod('git.blame', GitBlame, async (params, { runtime, clientKind, requestId }) => {
+    const result = await runtime.getRuntimeGitBlame(
+      params.worktree,
+      params.filePath,
+      params.knownHeadOid
+    )
+    const budget = remoteDiffContentBudget(clientKind, requestId)
+    // The reply carries the HEAD text; past the remote reply budget it would be refused anyway.
+    return result.kind === 'ready' &&
+      budget !== undefined &&
+      remoteRpcResultExceedsContentBudget(result, budget, ['headText'])
+      ? { kind: 'too-large' as const }
+      : result
   })
 ]

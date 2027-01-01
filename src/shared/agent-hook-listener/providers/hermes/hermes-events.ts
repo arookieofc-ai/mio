@@ -1,10 +1,7 @@
-import {
-  normalizeAgentStatusPayload,
-  type ParsedAgentStatusPayload
-} from '../../../agent-status/contracts/agent-status-types'
+import { normalizeAgentStatusPayload } from '../../../agent-status/contracts/agent-status-types'
 import type { HookListenerState } from '../../listener-state'
 import type { HermesPaneTurn } from './hermes-pane-turn'
-import { resolveProviderTurnFields } from '../../provider-event-routing'
+import { resolveProviderTurnFields, type HookNormalizer } from '../../provider-event-routing'
 
 /** Session open/switch/reset is idle, not a turn. done+sessionBoundary avoids phantom work and 30-minute tui-idle vetoes. */
 const HERMES_EVENT_STATES: Record<string, 'working' | 'waiting' | 'done'> = {
@@ -91,13 +88,13 @@ export function withHermesPaneSessionId(
     : hookPayload
 }
 
-export function normalizeHermesEvent(
-  state: HookListenerState,
-  eventName: unknown,
-  promptText: string,
-  paneKey: string,
-  hookPayload: Record<string, unknown>
-): ParsedAgentStatusPayload | null {
+export const normalizeHermesEvent: HookNormalizer = function (
+  state,
+  eventName,
+  promptText,
+  paneKey,
+  hookPayload
+) {
   const stateName = typeof eventName === 'string' ? HERMES_EVENT_STATES[eventName] : undefined
 
   // Why: smart approvals are decided by Hermes' guardian LLM; an escalation fires its own human-surface request.

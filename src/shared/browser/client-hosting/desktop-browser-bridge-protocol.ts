@@ -1,6 +1,6 @@
 /** An opted-in desktop serves a managed SSH host’s CLI browser requests. Both peers must advertise desktopBridge.v1; unsupported peers refuse with unavailable instead of hanging. */
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   BROWSER_CLIENT_AUTOMATION_RESULT_CHUNK_MAX_BYTES,
   BROWSER_CLIENT_AUTOMATION_STAGED_RESULT_MAX_BYTES
@@ -130,37 +130,33 @@ const Identity = lazyZodSchema(() => z.string().min(1).max(256))
 const MAX_FORWARDED_PARAMS_BYTES = 1024 * 1024
 const MAX_WORKSPACE_ID_LENGTH = 16 * 1024
 
-export const DesktopBrowserBridgeAttachParams = lazyZodSchema(() =>
-  z.object({
-    bridgeClientId: Identity
-  })
-)
+export const DesktopBrowserBridgeAttachParams = lazyZodObject(() => ({
+  bridgeClientId: Identity
+}))
 
-export const DesktopBrowserBridgeRequest = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('request'),
-    requestId: Identity,
-    method: z.string().refine(isDesktopBrowserBridgeMethod, 'method is not forwarded'),
-    /** How long miod waits for this answer; the desktop never starts the command after it. */
-    timeoutMs: z
-      .number()
-      .int()
-      .positive()
-      .max(60 * 60_000)
-      .optional(),
-    /** The workspace miod resolved the caller's selector to; absent when it named none. */
-    // Why longer than an identity: a worktree id embeds the repository's absolute path.
-    workspaceId: z.string().min(1).max(MAX_WORKSPACE_ID_LENGTH).optional(),
-    /** miod accepts desktopBrowserBridge.resultChunk; older ones omit it and older desktops ignore it. */
-    stagedResults: z.literal(true).optional(),
-    params: z
-      .record(z.string(), z.unknown())
-      .refine(
-        (value) => JSON.stringify(value).length <= MAX_FORWARDED_PARAMS_BYTES,
-        'params exceed the forwarded size budget'
-      )
-  })
-)
+export const DesktopBrowserBridgeRequest = lazyZodObject(() => ({
+  type: z.literal('request'),
+  requestId: Identity,
+  method: z.string().refine(isDesktopBrowserBridgeMethod, 'method is not forwarded'),
+  /** How long miod waits for this answer; the desktop never starts the command after it. */
+  timeoutMs: z
+    .number()
+    .int()
+    .positive()
+    .max(60 * 60_000)
+    .optional(),
+  /** The workspace miod resolved the caller's selector to; absent when it named none. */
+  // Why longer than an identity: a worktree id embeds the repository's absolute path.
+  workspaceId: z.string().min(1).max(MAX_WORKSPACE_ID_LENGTH).optional(),
+  /** miod accepts desktopBrowserBridge.resultChunk; older ones omit it and older desktops ignore it. */
+  stagedResults: z.literal(true).optional(),
+  params: z
+    .record(z.string(), z.unknown())
+    .refine(
+      (value) => JSON.stringify(value).length <= MAX_FORWARDED_PARAMS_BYTES,
+      'params exceed the forwarded size budget'
+    )
+}))
 export type DesktopBrowserBridgeRequest = z.infer<typeof DesktopBrowserBridgeRequest>
 
 export const DesktopBrowserBridgeEvent = lazyZodSchema(() =>
@@ -173,13 +169,11 @@ export const DesktopBrowserBridgeEvent = lazyZodSchema(() =>
 )
 export type DesktopBrowserBridgeEvent = z.infer<typeof DesktopBrowserBridgeEvent>
 
-const BridgeError = lazyZodSchema(() =>
-  z.object({
-    code: z.string().min(1).max(128),
-    message: z.string().max(4096),
-    data: z.unknown().optional()
-  })
-)
+const BridgeError = lazyZodObject(() => ({
+  code: z.string().min(1).max(128),
+  message: z.string().max(4096),
+  data: z.unknown().optional()
+}))
 
 export const DesktopBrowserBridgeResultParams = lazyZodSchema(() =>
   z.discriminatedUnion('ok', [
@@ -207,18 +201,16 @@ export const DesktopBrowserBridgeResultParams = lazyZodSchema(() =>
 export type DesktopBrowserBridgeResultParams = z.infer<typeof DesktopBrowserBridgeResultParams>
 
 /** One piece of a result too large for a single frame, sent in order before the result. */
-export const DesktopBrowserBridgeResultChunkParams = lazyZodSchema(() =>
-  z.object({
-    attachmentId: Identity,
-    requestId: Identity,
-    offset: z.number().int().nonnegative().max(BROWSER_CLIENT_AUTOMATION_STAGED_RESULT_MAX_BYTES),
-    contentBase64: z
-      .string()
-      .min(1)
-      .max(Math.ceil(BROWSER_CLIENT_AUTOMATION_RESULT_CHUNK_MAX_BYTES / 3) * 4)
-      .regex(/^[A-Za-z0-9+/]*={0,2}$/)
-  })
-)
+export const DesktopBrowserBridgeResultChunkParams = lazyZodObject(() => ({
+  attachmentId: Identity,
+  requestId: Identity,
+  offset: z.number().int().nonnegative().max(BROWSER_CLIENT_AUTOMATION_STAGED_RESULT_MAX_BYTES),
+  contentBase64: z
+    .string()
+    .min(1)
+    .max(Math.ceil(BROWSER_CLIENT_AUTOMATION_RESULT_CHUNK_MAX_BYTES / 3) * 4)
+    .regex(/^[A-Za-z0-9+/]*={0,2}$/)
+}))
 export type DesktopBrowserBridgeResultChunkParams = z.infer<
   typeof DesktopBrowserBridgeResultChunkParams
 >

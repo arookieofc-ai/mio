@@ -4,7 +4,7 @@ import { recomputeOn } from '../../hooks/recompute-on'
 import type { ConnectionState } from '../../transport/connection/connection-state'
 import { hostStatusProbe } from '../../transport/connection/host-status-probe-operations'
 import { readHostStatusReply } from '../../query/host-status-query'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import {
   attachmentTextChunkSchema,
@@ -16,15 +16,11 @@ import type { UnvalidatedRpcRequestPort } from '../../transport/rpc/unvalidated-
 // Match the shared wire identifier without importing the host capability aggregate into this route.
 const AGENT_SESSION_TEXT_ATTACHMENT_READ_CAPABILITY = 'native-chat.text-attachment-read.v1'
 
-const textRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'chat-attachment.text-chunk',
-    method: 'agentSessionAttachment.readTextChunk',
-    acceptance: 'object-result-or-null',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('attachment-text-chunk', attachmentTextChunkSchema)
-  })
-)
+const textRead = deferredRpc.objectOrNull({
+  name: 'chat-attachment.text-chunk',
+  method: 'agentSessionAttachment.readTextChunk',
+  read: rpcResultVariant('attachment-text-chunk', attachmentTextChunkSchema)
+})
 
 type AttachmentReaderClient = UnvalidatedRpcRequestPort &
   Pick<RpcClient, 'getState' | 'getLastConnectedAt' | 'getGeneration'>

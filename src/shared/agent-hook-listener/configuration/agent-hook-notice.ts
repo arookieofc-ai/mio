@@ -1,8 +1,6 @@
 import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
 import type { AgentHookInstallStatus } from './agent-hook-types'
 
-export const AGENT_HOOK_NOTICE_CHANNEL = 'agentHooks:notice'
-
 export type AgentHookEdit = {
   agents: TuiAgent[]
   enabled: boolean

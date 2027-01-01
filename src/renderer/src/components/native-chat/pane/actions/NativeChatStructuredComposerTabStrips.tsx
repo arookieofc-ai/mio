@@ -9,10 +9,7 @@ import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtim
 import { AGENT_SESSION_LOOP_EDIT_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/session-loops/agent-session-loop-types'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 
-/** The strips on the composer's top edge: the thread goal, then `/mcp`'s tray. */
-export function NativeChatStructuredComposerTabStrips(props: {
-  target: RuntimeClientTarget
-  focusComposer: () => void
+type GoalStripProps = {
   runtimeContext: NativeChatImageRuntimeContext
   threadGoal: StructuredAgentSessionThreadGoal | null | undefined
   transport: NativeChatStructuredComposerTransport
@@ -20,7 +17,15 @@ export function NativeChatStructuredComposerTabStrips(props: {
   isVisible: boolean
   turnId: string | null
   workingStartedAt: number | null | undefined
-}): React.JSX.Element {
+}
+
+/** The strips on the composer's top edge: the thread goal, then `/mcp`'s tray. */
+export function NativeChatStructuredComposerTabStrips(
+  props: GoalStripProps & {
+    target: RuntimeClientTarget
+    focusComposer: () => void
+  }
+): React.JSX.Element {
   const mcpPanel = props.transport.mcpPanel
   const sessionLoops = props.transport.sessionLoops
   const remoteEditsLoops = useStructuredAgentSessionHostCapabilityState(
@@ -58,16 +63,11 @@ export function NativeChatStructuredComposerTabStrips(props: {
   )
 }
 
-function NativeChatStructuredGoalStrip(props: {
-  sessionId: string
-  runtimeContext: NativeChatImageRuntimeContext
-  threadGoal: StructuredAgentSessionThreadGoal | null | undefined
-  transport: NativeChatStructuredComposerTransport
-  isWorking: boolean
-  isVisible: boolean
-  turnId: string | null
-  workingStartedAt: number | null | undefined
-}): React.JSX.Element | null {
+function NativeChatStructuredGoalStrip(
+  props: GoalStripProps & {
+    sessionId: string
+  }
+): React.JSX.Element | null {
   const { threadGoal, transport } = props
   if (!threadGoal?.goal) {
     return null

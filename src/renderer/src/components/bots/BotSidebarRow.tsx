@@ -63,32 +63,22 @@ export type BotSidebarRowProps = {
   selection?: BotSidebarRowSelection
 }
 
-export function BotSidebarRow({
-  avatar,
-  name,
-  entryKey,
-  workspaceId,
-  hostId,
-  status,
-  stopTip = null,
-  isUnread,
-  isActive,
-  expanded,
-  dimmed = false,
-  actionsDisabled = false,
-  dragHandle = false,
-  onOpen,
-  onRename,
-  beginRename = false,
-  onBeginRenameConsumed,
-  age,
-  line,
-  trailing = null,
-  hoverDetails,
-  menuItems,
-  menuFooter,
-  selection
-}: BotSidebarRowProps): React.JSX.Element {
+export function BotSidebarRow(props: BotSidebarRowProps): React.JSX.Element {
+  const {
+    workspaceId,
+    status,
+    stopTip = null,
+    isActive,
+    dimmed = false,
+    actionsDisabled = false,
+    dragHandle = false,
+    onOpen,
+    beginRename = false,
+    onBeginRenameConsumed,
+    trailing = null,
+    hoverDetails,
+    selection
+  } = props
   const [renameRequested, setRenameRequested] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [hoverOpen, setHoverOpen] = useState(false)
@@ -118,7 +108,7 @@ export function BotSidebarRow({
           data-worktree-card-active={isActive ? 'primary' : undefined}
           data-worktree-card-selected={(isMultiSelected && !isActive) || undefined}
           aria-selected={isMultiSelected || undefined}
-          aria-expanded={expanded}
+          aria-expanded={props.expanded}
           data-project-group-header-drag-handle={dragHandle ? '' : undefined}
           className={cn(
             WORKTREE_CARD_SURFACE_CLASS_NAME,
@@ -157,7 +147,7 @@ export function BotSidebarRow({
           {/* Exceptions sit on the picture's corner, the same in both card styles. */}
           <span className="relative mr-2 shrink-0">
             <span className="flex" style={botAvatarBadgeCutout(badge)}>
-              {avatar}
+              {props.avatar}
             </span>
             <BotAvatarStatusBadge {...badge} />
           </span>
@@ -178,8 +168,8 @@ export function BotSidebarRow({
                 <div className="flex min-w-0 flex-1 flex-col justify-center">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <WorktreeTitleInlineRename
-                      displayName={name}
-                      showUnreadEmphasis={isUnread}
+                      displayName={props.name}
+                      showUnreadEmphasis={props.isUnread}
                       dimReadTitle
                       className="text-[13px] leading-5"
                       editingClassName="flex-1"
@@ -189,7 +179,7 @@ export function BotSidebarRow({
                           setHoverOpen(false)
                         }
                       }}
-                      onRename={onRename}
+                      onRename={props.onRename}
                       // The hover card already shows the full name.
                       titleWrapper={(title) => title}
                       beginEditing={renameRequested || beginRename}
@@ -199,13 +189,13 @@ export function BotSidebarRow({
                       }}
                     />
                     <WorktreeCardNotificationsMutedBadge worktreeId={workspaceId} />
-                    {age ? (
+                    {props.age ? (
                       <span className="ml-auto shrink-0 text-3xs leading-none text-muted-foreground tabular-nums">
-                        {age}
+                        {props.age}
                       </span>
                     ) : null}
                   </div>
-                  {line}
+                  {props.line}
                 </div>
                 {trailing ?? (status === 'working' ? <BotRowWorkingMark /> : null)}
               </div>
@@ -228,14 +218,14 @@ export function BotSidebarRow({
         <BotBatchContextMenuContent entries={batchMenuEntries} />
       ) : (
         <BotSidebarRowMenuContent
-          entryKey={entryKey}
+          entryKey={props.entryKey}
           workspaceId={workspaceId}
-          hostId={hostId}
-          isUnread={isUnread}
+          hostId={props.hostId}
+          isUnread={props.isUnread}
           actionsDisabled={actionsDisabled}
           onRename={() => setRenameRequested(true)}
-          menuItems={menuItems}
-          menuFooter={menuFooter}
+          menuItems={props.menuItems}
+          menuFooter={props.menuFooter}
         />
       )}
     </ContextMenu>

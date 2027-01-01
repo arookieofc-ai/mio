@@ -4,10 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import * as z from 'zod'
 import type { AgentSessionSlashCommand } from '../../../../../../src/shared/agent-session/agent-session-wire'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
-import {
-  bindDeferredRpcOperation,
-  defineRpcOperation
-} from '../../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../../transport/rpc/rpc-operation-result-reader'
 import { defineHostQuery, useHostQuery } from '../../../../query/host-query'
 import { hostQueryKey } from '../../../../query/host-query-key'
@@ -37,15 +34,11 @@ const sessionCommandsSchema = z.looseObject({
 })
 
 // Older hosts refuse this read; retain their published commands on skip.
-const sessionCommandsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'agent-session.commands-or-skip',
-    method: 'agentSession.commands',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('agent-session-commands', sessionCommandsSchema)
-  })
-)
+const sessionCommandsRead = deferredRpc.successOrSkip({
+  name: 'agent-session.commands-or-skip',
+  method: 'agentSession.commands',
+  read: rpcResultVariant('agent-session-commands', sessionCommandsSchema)
+})
 
 // A chat's last reported commands, so a reopened composer's `/` menu has them at once.
 const sessionCommandsQuery = defineHostQuery({

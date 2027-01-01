@@ -60,14 +60,11 @@ export function settleRemoteAttachmentInRelayTransaction(
     .run(state, stage, dispatchId, attachment.state)
 }
 
-export type FederationRelayItemMethods = {
-  getFederationRelayItem: typeof getFederationRelayItem
-  settleRemoteAttachmentInRelayTransaction: typeof settleRemoteAttachmentInRelayTransaction
-}
-
-export function attachFederationRelayItem(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
+export function federationRelayItemMethods() {
+  return {
     getFederationRelayItem,
     settleRemoteAttachmentInRelayTransaction
-  })
+  }
 }
+
+export type FederationRelayItemMethods = ReturnType<typeof federationRelayItemMethods>

@@ -48,11 +48,6 @@ export class AgentGeneratedTabTitles {
       .catch((error) => console.warn('[layout] could not give agent tabs their titles', error))
   }
 
-  /** Resolves once every status noted so far has been written. */
-  settled(): Promise<void> {
-    return this.written
-  }
-
   private async flush(): Promise<void> {
     this.scheduled = false
     const rows = this.pending

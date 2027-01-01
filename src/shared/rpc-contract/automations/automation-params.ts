@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { AutomationPipelineSchema } from '../../automations/automation-pipeline'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { ChoicePatch, OptionKey } from '../agent-launch/agent-launch-settings-params'
 import { AGENT_PERMISSION_CHOICES } from '../../agent-launch/permissions/tui-agent-permission-choice'
 import {
@@ -37,20 +37,18 @@ const ExtraAgentArgs = lazyZodSchema(() =>
   z.string({ message: 'Extra agent arguments must be text.' }).optional()
 )
 
-export const AutomationCanonicalLaunchSetup = lazyZodSchema(() =>
-  z.strictObject({
-    surface: z.enum(['chat', 'terminal']).optional(),
-    extraAgentArgs: z.string().optional(),
-    launchPreferences: ChoicePatch.extend({
-      permissionMode: z.enum(AGENT_PERMISSION_CHOICES).optional()
-    }).optional(),
-    agentArgs: z
-      .string()
-      .refine((value) => !value.includes('\0'))
-      .nullable()
-      .optional()
-  })
-)
+export const AutomationCanonicalLaunchSetup = lazyStrictZodObject(() => ({
+  surface: z.enum(['chat', 'terminal']).optional(),
+  extraAgentArgs: z.string().optional(),
+  launchPreferences: ChoicePatch.extend({
+    permissionMode: z.enum(AGENT_PERMISSION_CHOICES).optional()
+  }).optional(),
+  agentArgs: z
+    .string()
+    .refine((value) => !value.includes('\0'))
+    .nullable()
+    .optional()
+}))
 
 export const AutomationLaunchSetupPatch = lazyZodSchema(() =>
   z
@@ -103,17 +101,15 @@ export const AutomationLaunchSetupPatch = lazyZodSchema(() =>
     })
 )
 
-export const AutomationStartProjectWorkflow = lazyZodSchema(() =>
-  z.strictObject({
-    requestId: z.uuid(),
-    name: z.string().trim().min(1).max(160),
-    prompt: z.string().trim().min(1).max(16_000),
-    agentId: TuiAgent,
-    launchSetupPatch: AutomationLaunchSetupPatch.optional(),
-    workspace: requiredString('Missing workspace'),
-    pipeline: AutomationPipelineSchema
-  })
-)
+export const AutomationStartProjectWorkflow = lazyStrictZodObject(() => ({
+  requestId: z.uuid(),
+  name: z.string().trim().min(1).max(160),
+  prompt: z.string().trim().min(1).max(16_000),
+  agentId: TuiAgent,
+  launchSetupPatch: AutomationLaunchSetupPatch.optional(),
+  workspace: requiredString('Missing workspace'),
+  pipeline: AutomationPipelineSchema
+}))
 
 export const AutomationCreate = lazyZodSchema(() =>
   z
@@ -188,17 +184,15 @@ export const AutomationUpdateFields = lazyZodSchema(() =>
     .superRefine(refuseUnknownNamedZone)
 )
 
-export const AutomationUpdate = lazyZodSchema(() =>
-  z.object({
-    id: requiredString('Missing automation id'),
-    updates: AutomationUpdateFields,
-    expectedOwner: ExpectedOwner,
-    destination: Destination,
-    callerSessionId: OptionalString,
-    // An edit relying on the current new-per-run mode is refused if the stored mode changed first.
-    expectedWorkspaceMode: z.literal('new_per_run').optional()
-  })
-)
+export const AutomationUpdate = lazyZodObject(() => ({
+  id: requiredString('Missing automation id'),
+  updates: AutomationUpdateFields,
+  expectedOwner: ExpectedOwner,
+  destination: Destination,
+  callerSessionId: OptionalString,
+  // An edit relying on the current new-per-run mode is refused if the stored mode changed first.
+  expectedWorkspaceMode: z.literal('new_per_run').optional()
+}))
 
 export const AutomationQa = lazyZodSchema(() =>
   z.strictObject({

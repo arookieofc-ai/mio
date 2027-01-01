@@ -31,29 +31,16 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef }: Props) {
   const {
     hostId,
     worktreeId,
-    isFolderWorkspaceRoute,
-    isFloatingWorkspaceRoute,
-    headerMoreActionsTarget,
     setHeaderMoreActionsTarget,
-    showAgentSessionHistoryAction,
-    openAgentSessionHistory,
-    canSplitTerminals,
-    terminalSplitActive,
     setShowTerminalLayout,
-    setTextSizeSheet,
-    showNativeChat,
-    activeSessionTabId,
-    sessionTabs,
-    connState,
-    createTabBusy,
-    handleOpenQuickCommands
+    setTextSizeSheet
   } = controller
   const scopeKey = mobileSessionHeaderMenuScopeKey(hostId, worktreeId)
   const menu = resolveMobileSessionHeaderMenu({
-    target: headerMoreActionsTarget,
+    target: controller.headerMoreActionsTarget,
     scopeKey,
-    activeSessionTabId,
-    sessionTabs
+    activeSessionTabId: controller.activeSessionTabId,
+    sessionTabs: controller.sessionTabs
   })
   useEffect(() => {
     if (menu.stale) {
@@ -67,10 +54,10 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef }: Props) {
   }
   const menuTab = menu.visible ? menu.tab : renderedTab
   const workspaceOnPairedHost = useWorkspaceOnPairedHost()
-  const tabActionsDisabled = createTabBusy || connState !== 'connected'
+  const tabActionsDisabled = controller.createTabBusy || controller.connState !== 'connected'
   // Files, Source control and Checks live in the tabs sidebar.
   const panels: ActionSheetAction[] = [
-    ...(showAgentSessionHistoryAction
+    ...(controller.showAgentSessionHistoryAction
       ? [
           {
             id: 'agentHistory',
@@ -82,12 +69,12 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef }: Props) {
             renderIcon: () => (
               <MobileAgentSessionHistoryIcon size={17} color={colors.textPrimary} strokeWidth={2} />
             ),
-            onPress: openAgentSessionHistory
+            onPress: controller.openAgentSessionHistory
           }
         ]
       : []),
     // Desktop hides quick commands where there is no repo to run them in.
-    ...(!isFolderWorkspaceRoute && !isFloatingWorkspaceRoute
+    ...(!controller.isFolderWorkspaceRoute && !controller.isFloatingWorkspaceRoute
       ? [
           {
             id: 'quickCommands',
@@ -95,14 +82,18 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef }: Props) {
             icon: SquareChevronRight,
             disabled: tabActionsDisabled,
             closeBeforePress: true,
-            onPress: handleOpenQuickCommands
+            onPress: controller.handleOpenQuickCommands
           }
         ]
       : [])
   ]
-  const textSizeSheet = showNativeChat ? 'chat' : menuTab?.type === 'terminal' ? 'terminal' : null
+  const textSizeSheet = controller.showNativeChat
+    ? 'chat'
+    : menuTab?.type === 'terminal'
+      ? 'terminal'
+      : null
   const view: ActionSheetAction[] = [
-    ...(canSplitTerminals || terminalSplitActive
+    ...(controller.canSplitTerminals || controller.terminalSplitActive
       ? [
           {
             id: 'terminalLayout',
@@ -125,30 +116,31 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef }: Props) {
         ]
       : [])
   ]
+  const dismiss = () => setHeaderMoreActionsTarget(null)
   const tabs: ActionSheetAction[] = [
     ...getMobileNativeChatCliForkActions({
       controller,
       tab: menuTab?.type === 'agent-session' ? menuTab : null,
       workspaceOnPairedHost,
-      onDismiss: () => setHeaderMoreActionsTarget(null),
+      onDismiss: dismiss,
       t
-    }).map((action) => ({ ...action, disabled: tabActionsDisabled })),
+    }),
     ...getMobileTerminalChatContinuationActions({
       continuation: resolveMobileTerminalChatContinuation({
         tab: menuTab,
         hostCapabilities: controller.hostCapabilities
       }),
-      onDismiss: () => setHeaderMoreActionsTarget(null),
+      onDismiss: dismiss,
       onContinue: (continuation) => void continueMobileTerminalInChat(controller, continuation),
       t
-    }).map((action) => ({ ...action, disabled: tabActionsDisabled }))
-  ]
+    })
+  ].map((action) => ({ ...action, disabled: tabActionsDisabled }))
   return (
     <PullDownMenu
       visible={menu.visible}
       anchorRef={anchorRef}
       groups={[panels, view, tabs]}
-      onClose={() => setHeaderMoreActionsTarget(null)}
+      onClose={dismiss}
     />
   )
 }

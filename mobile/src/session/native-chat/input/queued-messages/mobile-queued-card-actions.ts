@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../../../../src/shared/events/void-listeners'
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { triggerSelection } from '../../../../platform/haptics/haptics'
 
@@ -27,7 +28,7 @@ export type MobileQueuedCardActionStore = ReturnType<typeof createMobileQueuedCa
 export function createMobileQueuedCardActionStore() {
   const pending = new Map<string, Map<string, MobileQueuedCardControl>>()
   const shown = new Map<string, ReadonlyMap<string, MobileQueuedCardControl>>()
-  const listeners = new Set<() => void>()
+  const { notify, subscribe } = createVoidListeners()
   // Copies only the chat that changed, so other chats' pending actions cost nothing here.
   const publish = (chat: string): void => {
     const keys = pending.get(chat)
@@ -37,16 +38,11 @@ export function createMobileQueuedCardActionStore() {
       pending.delete(chat)
       shown.delete(chat)
     }
-    listeners.forEach((listener) => listener())
+    notify()
   }
   return {
     read: (chat: string): ReadonlyMap<string, MobileQueuedCardControl> => shown.get(chat) ?? NO_IDS,
-    subscribe: (listener: () => void) => {
-      listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-      }
-    },
+    subscribe,
     run: (
       chat: string,
       messageId: string,

@@ -1,20 +1,14 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import {
   ReferenceFind,
   ReferenceList
 } from '../../../../../shared/rpc-contract/references/reference-params'
 
 export const REFERENCE_METHODS = [
-  defineMethod({
-    name: 'reference.list',
-    permission: 'workspace',
-    params: ReferenceList,
-    handler: (params, { runtime }) => runtime.listWorkspaceReferences(params.worktree, params.cwd)
-  }),
-  defineMethod({
-    name: 'reference.find',
-    permission: 'workspace',
-    params: ReferenceFind,
-    handler: (params, { runtime }) => runtime.findWorkspaceReferences(params)
-  })
+  workspaceMethod('reference.list', ReferenceList, (params, { runtime }) =>
+    runtime.listWorkspaceReferences(params.worktree, params.cwd)
+  ),
+  workspaceMethod('reference.find', ReferenceFind, (params, { runtime }) =>
+    runtime.findWorkspaceReferences(params)
+  )
 ]

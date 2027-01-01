@@ -30,16 +30,6 @@ export function getNextTerminalCycleTab(
   return eligibleTabs[(startIndex + direction + eligibleTabs.length) % eligibleTabs.length]
 }
 
-type GetNextTabWithinActiveTypeParams = {
-  tabs: TypeCyclableTab[]
-  activeTabType: TabCycleType
-  activeTabId: string | null
-  activeFileId: string | null
-  activeBrowserTabId: string | null
-  activeGroupTabId?: string | null
-  direction: number
-}
-
 /** Use the matching entity-ID domain; single-type callers need activeAgentSessionEntityId to avoid selecting a background terminal under a structured tab. */
 export function getActiveEntityIdForTabType(
   activeTabType: TabCycleType,
@@ -64,7 +54,7 @@ export function getActiveEntityIdForTabType(
   return activeTabId
 }
 
-type GetNextTabAcrossAllTypesParams = {
+type TabCycleParams = {
   tabs: TypeCyclableTab[]
   activeTabType: TabCycleType
   activeTabId: string | null
@@ -83,7 +73,7 @@ export function getNextTabAcrossAllTypes({
   activeBrowserTabId,
   activeGroupTabId,
   direction
-}: GetNextTabAcrossAllTypesParams): TypeCyclableTab | null {
+}: TabCycleParams): TypeCyclableTab | null {
   if (tabs.length <= 1) {
     return null
   }
@@ -109,41 +99,11 @@ export function getNextTabAcrossAllTypes({
   return tabs[(currentIndex + direction + tabs.length) % tabs.length]
 }
 
-export function getNextTabWithinActiveType({
-  tabs,
-  activeTabType,
-  activeTabId,
-  activeFileId,
-  activeBrowserTabId,
-  activeGroupTabId,
-  direction
-}: GetNextTabWithinActiveTypeParams): TypeCyclableTab | null {
-  const tabsOfActiveType = tabs.filter((tab) => tab.type === activeTabType)
-  if (tabsOfActiveType.length <= 1) {
-    return null
-  }
-
-  const groupTabIdInNav =
-    activeGroupTabId && tabsOfActiveType.some((entry) => entry.tabId === activeGroupTabId)
-      ? activeGroupTabId
-      : null
-  const currentId = getActiveEntityIdForTabType(
-    activeTabType,
-    activeTabId,
-    activeFileId,
-    activeBrowserTabId
-  )
-  const currentIndex = groupTabIdInNav
-    ? tabsOfActiveType.findIndex((tab) => tab.tabId === groupTabIdInNav)
-    : tabsOfActiveType.findIndex((tab) => tab.id === currentId)
-
-  if (currentIndex === -1) {
-    return direction < 0 ? tabsOfActiveType.at(-1)! : tabsOfActiveType.at(0)!
-  }
-
-  return tabsOfActiveType[
-    (currentIndex + direction + tabsOfActiveType.length) % tabsOfActiveType.length
-  ]
+export function getNextTabWithinActiveType(params: TabCycleParams): TypeCyclableTab | null {
+  return getNextTabAcrossAllTypes({
+    ...params,
+    tabs: params.tabs.filter((tab) => tab.type === params.activeTabType)
+  })
 }
 
 /** Ctrl+Tab quick-toggle target: the visible tab used just before the active one. */

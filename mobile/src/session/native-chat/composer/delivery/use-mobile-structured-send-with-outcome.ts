@@ -45,6 +45,15 @@ export type StructuredMobileSendAttachment =
   | (StructuredAgentSessionAttachment & { kind?: 'image'; id?: string })
   | { kind: 'file'; id?: string; path: string }
 
+export type StructuredMobileSend = (
+  text: string,
+  images?: string[],
+  deadline?: number,
+  attachments?: readonly StructuredMobileSendAttachment[],
+  skills?: readonly AgentJournalSkillRef[],
+  intent?: MobileNativeChatSendIntent
+) => Promise<MobileNativeChatSendOutcome>
+
 export function useMobileStructuredSendWithOutcome(args: {
   agent: string | null
   client: RpcClient | null
@@ -84,14 +93,7 @@ export function useMobileStructuredSendWithOutcome(args: {
   sendOptions?: () => Readonly<Record<string, string>> | undefined
   // An older host refuses a send body carrying `skills`; there the `$name` text stands alone.
   takesSkills?: boolean
-}): (
-  text: string,
-  images?: string[],
-  deadline?: number,
-  attachments?: readonly StructuredMobileSendAttachment[],
-  skills?: readonly AgentJournalSkillRef[],
-  intent?: MobileNativeChatSendIntent
-) => Promise<MobileNativeChatSendOutcome> {
+}): StructuredMobileSend {
   const {
     accept,
     acknowledge,
@@ -118,15 +120,8 @@ export function useMobileStructuredSendWithOutcome(args: {
     stopping,
     takesSkills
   } = args
-  return useCallback(
-    async (
-      text: string,
-      images?: string[],
-      deadline?: number,
-      attachments?: readonly StructuredMobileSendAttachment[],
-      pickedSkills?: readonly AgentJournalSkillRef[],
-      intent?: MobileNativeChatSendIntent
-    ): Promise<MobileNativeChatSendOutcome> => {
+  return useCallback<StructuredMobileSend>(
+    async (text, images, deadline, attachments, pickedSkills, intent) => {
       const currentFence = stateRef.current.fence
       if (!client || !sessionId || !enabled || currentFence === null) {
         onSendError('Message not sent (disconnected)')

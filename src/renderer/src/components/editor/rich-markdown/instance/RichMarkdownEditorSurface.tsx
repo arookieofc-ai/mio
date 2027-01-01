@@ -3,6 +3,7 @@ import type React from 'react'
 import { EditorContent } from '@tiptap/react'
 import type { Editor } from '@tiptap/react'
 import { RichMarkdownToolbar } from '../commands/RichMarkdownToolbar'
+import type { useRichMarkdownSearch } from '../search/useRichMarkdownSearch'
 import { RichMarkdownSearchBar } from '../search/RichMarkdownSearchBar'
 import { RichMarkdownSlashMenu } from '../commands/RichMarkdownSlashMenu'
 import { RichMarkdownDocLinkMenu } from '../doc-links/RichMarkdownDocLinkMenu'
@@ -79,18 +80,7 @@ type RichMarkdownEditorSurfaceProps = {
   markdownSourceLineOffset: number
   tableOfContentsItems: MarkdownTocItem[]
   showTableOfContents: boolean
-  searchState: {
-    activeMatchIndex: number
-    isReplaceMode: boolean
-    isSearchOpen: boolean
-    matchCase: boolean
-    matchCount: number
-    replaceQuery: string
-    replaceDisabled: boolean
-    searchQuery: string
-    searchInputRef: React.RefObject<HTMLInputElement | null>
-    wholeWord: boolean
-  }
+  searchState: ReturnType<typeof useRichMarkdownSearch>['searchState']
   searchActions: {
     closeSearch: () => void
     moveToMatch: (direction: 1 | -1) => void
@@ -135,96 +125,51 @@ type RichMarkdownEditorSurfaceProps = {
   onCloseTableOfContents?: () => void
 }
 
-export function RichMarkdownEditorSurface({
-  editor,
-  editorFontZoomLevel,
-  rootElement,
-  rootRef,
-  onFocusLeave,
-  scrollContainerRef,
-  scrollContainerCallbackRef,
-  headerSlot,
-  reviewRailExpanded,
-  reviewRailVisible,
-  notePositions,
-  activeReviewCommentId,
-  attentionReviewCommentId,
-  copiedReviewNoteId,
-  markdownReviewContent,
-  commentOwner,
-  worktreeId,
-  filePath,
-  markdownComments,
-  reviewRailOpen,
-  unsentMarkdownReviewScope,
-  linkBubble,
-  isEditingLink,
-  slashMenu,
-  filteredSlashCommands,
-  selectedCommandIndex,
-  emojiMenu,
-  docLinkMenu,
-  docLinkRows,
-  docLinkTotalMatches,
-  selectedDocLinkIndex,
-  annotationTarget,
-  annotationPopover,
-  markdownSourceLineOffset,
-  tableOfContentsItems,
-  showTableOfContents,
-  searchState,
-  searchActions,
-  citationStatus,
-  linkBubbleOwnerId,
-  linkBubbleActions,
-  onToggleLink,
-  onImagePick,
-  onEmojiPick,
-  onCloseEmojiMenu,
-  onCloseSlashMenu,
-  onCloseDocLinkMenu,
-  onOpenAnnotationPopover,
-  onCancelAnnotationPopover,
-  onSubmitAnnotation,
-  onCopyReviewNotes,
-  onCopyReviewNote,
-  onToggleReviewRail,
-  onReviewNotesDelivered,
-  onReviewNoteSourceClick,
-  onDeleteReviewComment,
-  onSubmitReviewCommentEdit,
-  onReviewNoteContentResize,
-  onNavigateTableOfContentsItem,
-  onCloseTableOfContents
-}: RichMarkdownEditorSurfaceProps): React.JSX.Element {
+export function RichMarkdownEditorSurface(
+  props: RichMarkdownEditorSurfaceProps
+): React.JSX.Element {
+  const {
+    editor,
+    rootRef,
+    scrollContainerRef,
+    scrollContainerCallbackRef,
+    reviewRailVisible,
+    slashMenu,
+    emojiMenu,
+    searchState,
+    searchActions,
+    linkBubbleActions,
+    onEmojiPick,
+    onCloseTableOfContents
+  } = props
   return (
     <div className="rich-markdown-editor-layout">
       <RichMarkdownTableOfContentsCollapse
-        open={showTableOfContents}
+        open={props.showTableOfContents}
         editor={editor}
         scrollContainerRef={scrollContainerRef}
       >
         <MarkdownTableOfContentsPanel
-          items={tableOfContentsItems}
+          items={props.tableOfContentsItems}
           onClose={onCloseTableOfContents ?? (() => {})}
-          onNavigate={onNavigateTableOfContentsItem}
+          onNavigate={props.onNavigateTableOfContentsItem}
         />
       </RichMarkdownTableOfContentsCollapse>
       <RichMarkdownEditorShell
         editor={editor}
-        editorFontZoomLevel={editorFontZoomLevel}
+        editorFontZoomLevel={props.editorFontZoomLevel}
         rootRef={rootRef}
-        onFocusLeave={onFocusLeave}
+        onFocusLeave={props.onFocusLeave}
         scrollContainerRef={scrollContainerRef}
-        reviewRailExpanded={reviewRailExpanded}
-        annotationPopoverFrom={annotationPopover?.from}
+        reviewRailExpanded={props.reviewRailExpanded}
+        annotationPopoverFrom={props.annotationPopover?.from}
       >
         <RichMarkdownToolbar
           editor={editor}
-          onToggleLink={onToggleLink}
-          onImagePick={onImagePick}
+          onToggleLink={props.onToggleLink}
+          onImagePick={props.onImagePick}
         />
-        {headerSlot}
+        {props.headerSlot}
         <div className="relative min-h-0 flex-1">
           <div
             ref={scrollContainerCallbackRef}
@@ -242,22 +187,22 @@ export function RichMarkdownEditorSurface({
           >
             <EditorContent editor={editor} />
             <RichMarkdownTableControls editor={editor} scrollContainerRef={scrollContainerRef} />
-            {reviewRailVisible && notePositions.length > 0 ? (
+            {reviewRailVisible && props.notePositions.length > 0 ? (
               <RichMarkdownReviewNoteLayer
-                owner={commentOwner}
-                positions={notePositions}
-                activeCommentId={activeReviewCommentId}
-                attentionCommentId={attentionReviewCommentId}
-                copiedCommentId={copiedReviewNoteId}
-                markdownReviewContent={markdownReviewContent}
-                worktreeId={worktreeId}
-                filePath={filePath}
-                onCopyNote={onCopyReviewNote}
-                onScrollSourceIntoView={onReviewNoteSourceClick}
-                onDeleteComment={onDeleteReviewComment}
-                onSubmitEdit={onSubmitReviewCommentEdit}
-                onContentResize={onReviewNoteContentResize}
-                onDelivered={onReviewNotesDelivered}
+                owner={props.commentOwner}
+                positions={props.notePositions}
+                activeCommentId={props.activeReviewCommentId}
+                attentionCommentId={props.attentionReviewCommentId}
+                copiedCommentId={props.copiedReviewNoteId}
+                markdownReviewContent={props.markdownReviewContent}
+                worktreeId={props.worktreeId}
+                filePath={props.filePath}
+                onCopyNote={props.onCopyReviewNote}
+                onScrollSourceIntoView={props.onReviewNoteSourceClick}
+                onDeleteComment={props.onDeleteReviewComment}
+                onSubmitEdit={props.onSubmitReviewCommentEdit}
+                onContentResize={props.onReviewNoteContentResize}
+                onDelivered={props.onReviewNotesDelivered}
               />
             ) : null}
           </div>
@@ -283,11 +228,11 @@ export function RichMarkdownEditorSurface({
             onToggleWholeWord={searchActions.toggleWholeWord}
           />
         </div>
-        {linkBubble ? (
+        {props.linkBubble ? (
           <RichMarkdownLinkBubble
-            anchorElement={rootElement}
-            linkBubble={linkBubble}
-            isEditing={isEditingLink}
+            anchorElement={props.rootElement}
+            linkBubble={props.linkBubble}
+            isEditing={props.isEditingLink}
             onDismiss={linkBubbleActions.dismissLinkBubble}
             portalToDocument
             onSave={linkBubbleActions.handleLinkSave}
@@ -297,60 +242,60 @@ export function RichMarkdownEditorSurface({
             onCopy={linkBubbleActions.handleLinkCopy}
             onPointerEnter={linkBubbleActions.onBubblePointerEnter}
             onPointerLeave={linkBubbleActions.onBubblePointerLeave}
-            ownerId={linkBubbleOwnerId}
+            ownerId={props.linkBubbleOwnerId}
           />
         ) : null}
         <span className="sr-only" role="status" aria-live="polite">
-          {citationStatus}
+          {props.citationStatus}
         </span>
         {slashMenu ? (
           <RichMarkdownSlashMenu
             editor={editor}
             slashMenu={slashMenu}
-            filteredCommands={filteredSlashCommands}
-            selectedIndex={selectedCommandIndex}
-            onImagePick={onImagePick}
+            filteredCommands={props.filteredSlashCommands}
+            selectedIndex={props.selectedCommandIndex}
+            onImagePick={props.onImagePick}
             onEmojiPick={() => onEmojiPick(slashMenu)}
-            onClose={onCloseSlashMenu}
+            onClose={props.onCloseSlashMenu}
           />
         ) : null}
         {emojiMenu ? (
           <RichMarkdownEmojiMenu
             editor={editor}
-            anchorElement={rootElement}
+            anchorElement={props.rootElement}
             left={emojiMenu.left}
             top={emojiMenu.top}
-            onClose={onCloseEmojiMenu}
+            onClose={props.onCloseEmojiMenu}
           />
         ) : null}
-        {docLinkMenu ? (
+        {props.docLinkMenu ? (
           <RichMarkdownDocLinkMenu
             editor={editor}
-            menu={docLinkMenu}
-            rows={docLinkRows}
-            totalMatches={docLinkTotalMatches}
-            selectedIndex={selectedDocLinkIndex}
-            onClose={onCloseDocLinkMenu}
+            menu={props.docLinkMenu}
+            rows={props.docLinkRows}
+            totalMatches={props.docLinkTotalMatches}
+            selectedIndex={props.selectedDocLinkIndex}
+            onClose={props.onCloseDocLinkMenu}
           />
         ) : null}
         <RichMarkdownAnnotationOverlay
-          target={annotationTarget}
-          popover={annotationPopover}
-          markdownSourceLineOffset={markdownSourceLineOffset}
-          onOpenPopover={onOpenAnnotationPopover}
-          onCancelPopover={onCancelAnnotationPopover}
-          onSubmit={onSubmitAnnotation}
+          target={props.annotationTarget}
+          popover={props.annotationPopover}
+          markdownSourceLineOffset={props.markdownSourceLineOffset}
+          onOpenPopover={props.onOpenAnnotationPopover}
+          onCancelPopover={props.onCancelAnnotationPopover}
+          onSubmit={props.onSubmitAnnotation}
         />
         <RichMarkdownReviewRailActions
-          owner={commentOwner}
-          worktreeId={worktreeId}
-          filePath={filePath}
-          notes={markdownComments}
-          railOpen={reviewRailOpen}
-          unsentScope={unsentMarkdownReviewScope}
-          onToggleRail={onToggleReviewRail}
-          onCopyNotes={onCopyReviewNotes}
-          onDelivered={onReviewNotesDelivered}
+          owner={props.commentOwner}
+          worktreeId={props.worktreeId}
+          filePath={props.filePath}
+          notes={props.markdownComments}
+          railOpen={props.reviewRailOpen}
+          unsentScope={props.unsentMarkdownReviewScope}
+          onToggleRail={props.onToggleReviewRail}
+          onCopyNotes={props.onCopyReviewNotes}
+          onDelivered={props.onReviewNotesDelivered}
         />
       </RichMarkdownEditorShell>
     </div>

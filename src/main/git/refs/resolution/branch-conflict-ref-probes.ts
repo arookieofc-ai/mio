@@ -62,13 +62,6 @@ export async function readRemoteNames(
   }
 }
 
-export async function listRemoteNamesViaExec(
-  exec: ExactRefProbeExec,
-  options: ExactRefProbeExecOptions
-): Promise<string[]> {
-  return (await readRemoteNames(exec, options)) ?? []
-}
-
 export async function inspectBranchRefs(
   exec: ExactRefProbeExec,
   branchName: string,

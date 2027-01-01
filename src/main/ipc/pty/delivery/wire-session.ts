@@ -1,7 +1,4 @@
-import { resetHiddenRendererPtyDeliveryDebugCounters } from './pty-hidden-delivery-gate'
 import {
-  setReadPtyRendererDeliveryDebugSnapshot,
-  setResetPtyRendererDeliveryDebugSnapshot,
   setResetRendererDeliveryAccountingForLifecycleReset,
   setClearRendererDispatcherReadyWatchdog
 } from './debug'
@@ -11,20 +8,12 @@ import {
 } from './visibility-state'
 import { setClearBackgroundedDeliverySyncForPty } from '../provider/listener-lifecycle'
 import {
-  applyCumulativeAck,
   canSendPtyDataToRenderer,
   clearDeliveryResyncProbe,
   clearPendingPtyData,
-  deletePendingPtyData,
-  getRendererInFlightCharsForPty,
-  schedulePendingDataAfterCreditReport,
-  setPendingPtyData,
-  writeOffLostRendererDelivery
+  setPendingPtyData
 } from './accounting'
-import {
-  readCurrentPtyRendererDeliveryDebugSnapshot,
-  seedPtyRendererDeliveryPeaksFromCurrentState
-} from './debug-snapshot'
+import { readCurrentPtyRendererDeliveryDebugSnapshot } from './debug-snapshot'
 import {
   armDispatcherReadyWatchdog,
   clearDispatcherReadyWatchdog,
@@ -32,7 +21,7 @@ import {
   invalidatePendingPtyDrainClassification,
   schedulePendingDataFlush
 } from './flush'
-import { sendModelRestoreNeededMarker, sendPtyDataToRenderer } from './payload'
+import { sendModelRestoreNeededMarker } from './payload'
 import {
   resyncBackgroundedDeliveriesAfterGateReset,
   syncPtyBackgroundedDelivery,
@@ -46,10 +35,7 @@ import {
   sendPtyExitToRenderer,
   sendPtySpawnedToRenderer
 } from './exit'
-import {
-  transitionHiddenRendererPtyDeliveryState,
-  transitionSpawnHiddenRendererPtyDeliveryState
-} from './hidden-transition'
+import { transitionSpawnHiddenRendererPtyDeliveryState } from './hidden-transition'
 import { requestSerializedBuffer } from '../ipc/serialize-buffer'
 import { shutdownProviderAndDetectExit } from '../provider/shutdown-detect'
 import type { PtyIpcSession } from '../session'
@@ -58,17 +44,13 @@ export function wirePtyIpcSession(session: PtyIpcSession): void {
   session.canSendPtyDataToRenderer = (id, options) => canSendPtyDataToRenderer(session, id, options)
   session.schedulePendingDataFlush = (delayMs) => schedulePendingDataFlush(session, delayMs)
   session.flushPendingData = () => flushPendingData(session)
-  session.sendPtyDataToRenderer = (id, payload) => sendPtyDataToRenderer(session, id, payload)
   session.sendModelRestoreNeededMarker = (id, reason, markerSeq) =>
     sendModelRestoreNeededMarker(session, id, reason, markerSeq)
   session.updateProducerFlowControl = (id) => updateProducerFlowControl(session, id)
-  session.applyCumulativeAck = (id, processedChars) =>
-    applyCumulativeAck(session, id, processedChars)
   session.readCurrentPtyRendererDeliveryDebugSnapshot = () =>
     readCurrentPtyRendererDeliveryDebugSnapshot(session)
   session.clearDeliveryResyncProbe = () => clearDeliveryResyncProbe(session)
   session.clearPendingPtyData = () => clearPendingPtyData(session)
-  session.deletePendingPtyData = (id) => deletePendingPtyData(session, id)
   session.setPendingPtyData = (id, pending) => setPendingPtyData(session, id, pending)
   session.clearDispatcherReadyWatchdog = () => clearDispatcherReadyWatchdog(session)
   session.armDispatcherReadyWatchdog = () => armDispatcherReadyWatchdog(session)
@@ -88,15 +70,9 @@ export function wirePtyIpcSession(session: PtyIpcSession): void {
     syncPtyBackgroundedDelivery(session, id, caller)
   session.resyncBackgroundedDeliveriesAfterGateReset = () =>
     resyncBackgroundedDeliveriesAfterGateReset(session)
-  session.transitionHiddenRendererPtyDeliveryState = (id, hidden) =>
-    transitionHiddenRendererPtyDeliveryState(session, id, hidden)
   session.transitionSpawnHiddenRendererPtyDeliveryState = (id, hidden) =>
     transitionSpawnHiddenRendererPtyDeliveryState(session, id, hidden)
   session.rendererPtyIsKnownHidden = rendererPtyIsKnownHidden
-  session.schedulePendingDataAfterCreditReport = (creditedAny) =>
-    schedulePendingDataAfterCreditReport(session, creditedAny)
-  session.writeOffLostRendererDelivery = (report) => writeOffLostRendererDelivery(session, report)
-  session.getRendererInFlightCharsForPty = (id) => getRendererInFlightCharsForPty(session, id)
 
   setClearBackgroundedDeliverySyncForPty((id: string) => {
     session.backgroundedDeliverySyncByPty.delete(id)
@@ -106,17 +82,6 @@ export function wirePtyIpcSession(session: PtyIpcSession): void {
       session.syncPtyBackgroundedDelivery(id, 'remote-view')
   }
 
-  setReadPtyRendererDeliveryDebugSnapshot(session.readCurrentPtyRendererDeliveryDebugSnapshot)
-  setResetPtyRendererDeliveryDebugSnapshot(() => {
-    session.peakPendingChars = 0
-    session.peakMaxPendingCharsByPty = 0
-    session.peakRendererInFlightChars = 0
-    session.peakMaxRendererInFlightCharsByPty = 0
-    session.ackGatedFlushSkipCount = 0
-    session.pendingDroppedChars = 0
-    resetHiddenRendererPtyDeliveryDebugCounters()
-    seedPtyRendererDeliveryPeaksFromCurrentState(session)
-  })
   setResetRendererDeliveryAccountingForLifecycleReset(() => {
     // Replacement views restore from main's authoritative history, so dead-page pending delivery can be discarded.
     session.lastLifecycleResetClearedChars = session.rendererInFlightTotalChars

@@ -22,7 +22,8 @@ import {
   onWslHostAddProgress
 } from '../../../../wsl/host-lifecycle/wsl-host-service-instance'
 import { desktopWslMoves } from '../../../../wsl/moves/desktop-wsl-moves'
-import { defineMethod, defineStreamingMethod, type RpcContext } from '../../core'
+import { hostAdminMethod } from '../method-by-permission'
+import { defineStreamingMethod, type RpcContext } from '../../core'
 import { requireWslDesktop, subscribeWslDesktop } from './wsl-desktop'
 
 function service(context: RpcContext) {
@@ -46,92 +47,54 @@ function capability(context: RpcContext): WslHostCapability {
 }
 
 export const WSL_HOST_METHODS = [
-  defineMethod({
-    name: 'wslHosts.checkPath',
-    permission: 'host-admin',
-    params: WslDesktopPathParams,
-    handler: async ({ path }, context) => {
-      requireWslDesktop(context)
-      await reverifyWslMappedDrive(path)
-      await assertWslUncPathRunning(path)
-      return { allowed: true }
+  hostAdminMethod('wslHosts.checkPath', WslDesktopPathParams, async ({ path }, context) => {
+    requireWslDesktop(context)
+    await reverifyWslMappedDrive(path)
+    await assertWslUncPathRunning(path)
+    return { allowed: true }
+  }),
+  hostAdminMethod('wslHosts.getCapability', null, (_, context) => capability(context)),
+  hostAdminMethod('wslHosts.getStatuses', null, (_, context) => service(context).getStatuses()),
+  hostAdminMethod('wslHosts.listDistros', null, async (_, context) => {
+    const distros = await service(context).listDistros()
+    const moves = desktopWslMoves(context.runtime)
+    return distros.map((distro) => ({
+      ...distro,
+      autoMoveAfterAdd: moves?.orchestrator.canAutoMoveAfterAdd(distro.name) ?? false
+    }))
+  }),
+  hostAdminMethod('wslHosts.add', WslHostAddParams, async (params, context) => {
+    const result = await service(context).add(params)
+    if (result.ok) {
+      await desktopWslMoves(context.runtime)?.hostAddedByUser(params.distro)
     }
+    return result
   }),
-  defineMethod({
-    name: 'wslHosts.getCapability',
-    permission: 'host-admin',
-    params: null,
-    handler: (_, context) => capability(context)
-  }),
-  defineMethod({
-    name: 'wslHosts.getStatuses',
-    permission: 'host-admin',
-    params: null,
-    handler: (_, context) => service(context).getStatuses()
-  }),
-  defineMethod({
-    name: 'wslHosts.listDistros',
-    permission: 'host-admin',
-    params: null,
-    handler: async (_, context) => {
-      const distros = await service(context).listDistros()
-      const moves = desktopWslMoves(context.runtime)
-      return distros.map((distro) => ({
-        ...distro,
-        autoMoveAfterAdd: moves?.orchestrator.canAutoMoveAfterAdd(distro.name) ?? false
-      }))
+  hostAdminMethod('wslHosts.remove', WslHostIdParams, async ({ environmentId }, context) => {
+    const hosts = service(context)
+    const record = await hosts.recordForEnvironment(environmentId)
+    if (record) {
+      await desktopWslMoves(context.runtime)?.orchestrator.releasedByUser(record.distro, 'removed')
     }
+    return hosts.remove(environmentId)
   }),
-  defineMethod({
-    name: 'wslHosts.add',
-    permission: 'host-admin',
-    params: WslHostAddParams,
-    handler: async (params, context) => {
-      const result = await service(context).add(params)
-      if (result.ok) {
-        await desktopWslMoves(context.runtime)?.hostAddedByUser(params.distro)
-      }
-      return result
-    }
-  }),
-  defineMethod({
-    name: 'wslHosts.remove',
-    permission: 'host-admin',
-    params: WslHostIdParams,
-    handler: async ({ environmentId }, context) => {
-      const hosts = service(context)
-      const record = await hosts.recordForEnvironment(environmentId)
-      if (record) {
-        await desktopWslMoves(context.runtime)?.orchestrator.releasedByUser(
-          record.distro,
-          'removed'
-        )
-      }
-      return hosts.remove(environmentId)
-    }
-  }),
-  defineMethod({
-    name: 'wslHosts.connect',
-    permission: 'host-admin',
-    params: WslHostConnectParams,
-    handler: ({ environmentId, intent, withdrawPendingRemoval }, context) =>
+  hostAdminMethod(
+    'wslHosts.connect',
+    WslHostConnectParams,
+    ({ environmentId, intent, withdrawPendingRemoval }, context) =>
       service(context).connect(environmentId, {
         intent,
         withdrawPendingRemoval: withdrawPendingRemoval ?? true
       })
-  }),
-  defineMethod({
-    name: 'wslHosts.focusHost',
-    permission: 'host-admin',
-    params: WslHostFocusParams,
-    handler: ({ environmentId }, context) => service(context).focusHost(environmentId)
-  }),
-  defineMethod({
-    name: 'wslHosts.setVisibleWork',
-    permission: 'host-admin',
-    params: WslHostVisibleWorkParams,
-    handler: ({ environmentIds }, context) => service(context).setVisibleWork(environmentIds)
-  }),
+  ),
+  hostAdminMethod('wslHosts.focusHost', WslHostFocusParams, ({ environmentId }, context) =>
+    service(context).focusHost(environmentId)
+  ),
+  hostAdminMethod(
+    'wslHosts.setVisibleWork',
+    WslHostVisibleWorkParams,
+    ({ environmentIds }, context) => service(context).setVisibleWork(environmentIds)
+  ),
   defineStreamingMethod({
     name: 'wslHosts.subscribe',
     permission: 'host-admin',

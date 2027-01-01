@@ -190,12 +190,10 @@ export function enqueueFederationRelay(
   })
 }
 
-export type FederationRelayEnqueueMethods = {
-  enqueueFederationRelay: typeof enqueueFederationRelay
+export function federationRelayEnqueueMethods() {
+  return {
+    enqueueFederationRelay
+  }
 }
 
-export function attachFederationRelayEnqueue(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    enqueueFederationRelay
-  })
-}
+export type FederationRelayEnqueueMethods = ReturnType<typeof federationRelayEnqueueMethods>

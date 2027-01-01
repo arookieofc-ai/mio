@@ -41,39 +41,31 @@ export type NativeChatComposerActionsProps = NativeChatComposerControlProps & {
 }
 
 // Memoized: typing re-renders the composer per keystroke, and these controls rarely change with it.
-export const NativeChatComposerActions = memo(function NativeChatComposerActions({
-  editSession,
-  attachDisabled,
-  promptLibraryDisabled = false,
-  onInsertPromptTemplate,
-  dictationDisabled,
-  sendDisabled,
-  sendBlockedReason,
-  draftNotSaved,
-  isWorking,
-  hasDraft = false,
-  alternateSend,
-  isStopping = false,
-  isDictating,
-  isDictationHoldMode,
-  onAttach,
-  onDictationToggle,
-  onDictationHoldStart,
-  onDictationHoldEnd,
-  onSend,
-  steerPreview = null,
-  steerInterrupts = false,
-  onSteerPreview,
-  onStop,
-  sessionOptionsSurface,
-  sessionOptionsSnapshot,
-  sessionOptionsPickerRequest,
-  onExitGoalMode,
-  contextUsage,
-  focusComposer,
-  agent,
-  launchPrompt = false
-}: NativeChatComposerActionsProps): React.JSX.Element {
+export const NativeChatComposerActions = memo(function NativeChatComposerActions(
+  props: NativeChatComposerActionsProps
+): React.JSX.Element {
+  const {
+    editSession,
+    promptLibraryDisabled = false,
+    sendDisabled,
+    sendBlockedReason,
+    isWorking,
+    hasDraft = false,
+    alternateSend,
+    isStopping = false,
+    onSend,
+    steerPreview = null,
+    steerInterrupts = false,
+    onSteerPreview,
+    onStop,
+    sessionOptionsSurface,
+    sessionOptionsSnapshot,
+    onExitGoalMode,
+    contextUsage,
+    focusComposer,
+    agent,
+    launchPrompt = false
+  } = props
   const t = useTranslate()
   useUiLanguageRevision()
   const accountPicker = useNativeChatAccountPickerState()
@@ -170,22 +162,24 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
     </NativeChatComposerPrimaryButton>
   )
 
-  const attach = <NativeChatAttachButton disabled={attachDisabled} onAttach={onAttach} />
-  const promptLibrary = onInsertPromptTemplate ? (
+  const attach = (
+    <NativeChatAttachButton disabled={props.attachDisabled} onAttach={props.onAttach} />
+  )
+  const promptLibrary = props.onInsertPromptTemplate ? (
     <NativeChatPromptLibraryPopover
       disabled={promptLibraryDisabled}
-      onInsert={onInsertPromptTemplate}
+      onInsert={props.onInsertPromptTemplate}
       focusComposer={focusComposer}
     />
   ) : null
   const dictation = (
     <NativeChatDictationButton
-      disabled={dictationDisabled}
-      isDictating={isDictating}
-      isHoldMode={isDictationHoldMode}
-      onToggle={onDictationToggle}
-      onHoldStart={onDictationHoldStart}
-      onHoldEnd={onDictationHoldEnd}
+      disabled={props.dictationDisabled}
+      isDictating={props.isDictating}
+      isHoldMode={props.isDictationHoldMode}
+      onToggle={props.onDictationToggle}
+      onHoldStart={props.onDictationHoldStart}
+      onHoldEnd={props.onDictationHoldEnd}
     />
   )
   if (launchPrompt) {
@@ -254,7 +248,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
           surface={sessionOptionsSurface}
           snapshot={sessionOptionsSnapshot}
           isWorking={isWorking}
-          pickerRequest={sessionOptionsPickerRequest}
+          pickerRequest={props.sessionOptionsPickerRequest}
           focusComposer={focusComposer}
         />
       )
@@ -274,7 +268,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
         ]
       : []),
     { id: 'dictation', priority: 2, content: dictation },
-    ...(draftNotSaved
+    ...(props.draftNotSaved
       ? [{ id: 'draft', priority: 1, content: <NativeChatComposerDraftNotSavedIcon shown /> }]
       : []),
     ...(editSession

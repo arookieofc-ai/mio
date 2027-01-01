@@ -1,6 +1,6 @@
 // Return best-effort gateway outcomes instead of throwing through notification fan-out.
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../shared/schema/lazy-zod-schema'
 import { cancelUnreadResponseBody } from '../../lib/unread-response-body'
 import { getMainHttpClient } from '../../network/http-client'
 import type { E2EEKeypair } from '../rpc/server/pairing/e2ee-keypair'
@@ -19,22 +19,18 @@ import {
 } from './push-gateway-response'
 import { PushGatewaySession } from './push-gateway-session'
 
-const RegisterResponseSchema = lazyZodSchema(() =>
-  z.object({ registrationId: z.string().min(1).max(512) })
-)
+const RegisterResponseSchema = lazyZodObject(() => ({ registrationId: z.string().min(1).max(512) }))
 
-const SendResponseSchema = lazyZodSchema(() =>
-  z.object({
-    results: z
-      .array(
-        z.object({
-          registrationId: z.string().min(1).max(512),
-          status: z.enum(['queued', 'dead', 'rate_limited', 'error'])
-        })
-      )
-      .max(64)
-  })
-)
+const SendResponseSchema = lazyZodObject(() => ({
+  results: z
+    .array(
+      z.object({
+        registrationId: z.string().min(1).max(512),
+        status: z.enum(['queued', 'dead', 'rate_limited', 'error'])
+      })
+    )
+    .max(64)
+}))
 
 export type PushSendResult = z.infer<typeof SendResponseSchema>['results'][number]
 

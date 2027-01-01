@@ -63,6 +63,11 @@ function isPrimarySelectionPasteTargetCurrent(
 export function usePrimarySelectionPaste(enabled: boolean): void {
   useEffect(() => {
     setPrimarySelectionEnabled(enabled)
+    // Linux opt-out must still suppress Chromium's native primary paste.
+    if (!enabled && !isLinuxUserAgent()) {
+      return
+    }
+
     let pendingMiddleTarget: EditablePrimarySelectionPasteTarget | null = null
     let pendingMiddleUntil = 0
 
@@ -73,18 +78,16 @@ export function usePrimarySelectionPaste(enabled: boolean): void {
       return target === pendingMiddleTarget || pendingMiddleTarget.contains(target)
     }
 
-    const rememberPendingTarget = (event: MouseEvent): boolean => {
+    const onMouseDown = (event: MouseEvent): void => {
       if (event.button !== 1) {
-        return false
+        return
       }
       const target = findEditablePrimarySelectionPasteTarget(event.target)
-      if (!target) {
-        return false
+      if (target) {
+        pendingMiddleTarget = target
+        // Keep native middle-click follow-up ownership within the same gesture.
+        pendingMiddleUntil = Date.now() + PRIMARY_SELECTION_PENDING_TARGET_TTL_MS
       }
-      pendingMiddleTarget = target
-      // Keep native middle-click follow-up ownership within the same gesture.
-      pendingMiddleUntil = Date.now() + PRIMARY_SELECTION_PENDING_TARGET_TTL_MS
-      return true
     }
 
     const suppressPendingPasteInput = (event: InputEvent | ClipboardEvent): void => {
@@ -112,45 +115,6 @@ export function usePrimarySelectionPaste(enabled: boolean): void {
       }
     }
 
-    if (!enabled) {
-      if (!isLinuxUserAgent()) {
-        return
-      }
-
-      const onMouseDown = (event: MouseEvent): void => {
-        rememberPendingTarget(event)
-      }
-      const onMouseUp = (event: MouseEvent): void => {
-        if (event.button === 1) {
-          // Block disabled native primary paste without blocking TUI middle-click reports.
-          event.preventDefault()
-        }
-        pendingMiddleTarget = null
-      }
-      const onAuxClick = (event: MouseEvent): void => {
-        if (event.button === 1) {
-          // Why: match the mouseup preventer for browsers that surface auxclick.
-          event.preventDefault()
-        }
-      }
-
-      // Opt-out must stop Chromium’s native Linux primary-paste pipeline too.
-      document.addEventListener('mousedown', onMouseDown, true)
-      document.addEventListener('beforeinput', suppressPendingPasteInput, true)
-      document.addEventListener('paste', suppressPendingPasteInput, true)
-      document.addEventListener('mouseup', onMouseUp, true)
-      document.addEventListener('auxclick', onAuxClick, true)
-
-      return () => {
-        setPrimarySelectionEnabled(false)
-        document.removeEventListener('mousedown', onMouseDown, true)
-        document.removeEventListener('beforeinput', suppressPendingPasteInput, true)
-        document.removeEventListener('paste', suppressPendingPasteInput, true)
-        document.removeEventListener('mouseup', onMouseUp, true)
-        document.removeEventListener('auxclick', onAuxClick, true)
-      }
-    }
-
     let captureTimer: number | null = null
 
     const scheduleCapture = (): void => {
@@ -163,11 +127,15 @@ export function usePrimarySelectionPaste(enabled: boolean): void {
       }, 100)
     }
 
-    const onMouseDown = (event: MouseEvent): void => {
-      rememberPendingTarget(event)
-    }
-
     const onMouseUp = (event: MouseEvent): void => {
+      if (!enabled) {
+        // Prevent native paste without stopping TUI middle-click reports.
+        if (event.button === 1) {
+          event.preventDefault()
+        }
+        pendingMiddleTarget = null
+        return
+      }
       if (event.button !== 1 || !pendingMiddleTarget || Date.now() > pendingMiddleUntil) {
         pendingMiddleTarget = null
         return
@@ -193,16 +161,18 @@ export function usePrimarySelectionPaste(enabled: boolean): void {
       if (event.button !== 1) {
         return
       }
-      const target = findEditablePrimarySelectionPasteTarget(event.target)
-      if (!target) {
-        return
+      if (!enabled) {
+        event.preventDefault()
+      } else if (findEditablePrimarySelectionPasteTarget(event.target)) {
+        suppressEvent(event)
       }
-      suppressEvent(event)
     }
 
-    document.addEventListener('selectionchange', scheduleCapture)
-    document.addEventListener('mouseup', scheduleCapture, true)
-    document.addEventListener('keyup', scheduleCapture, true)
+    if (enabled) {
+      document.addEventListener('selectionchange', scheduleCapture)
+      document.addEventListener('mouseup', scheduleCapture, true)
+      document.addEventListener('keyup', scheduleCapture, true)
+    }
     document.addEventListener('mousedown', onMouseDown, true)
     document.addEventListener('beforeinput', suppressPendingPasteInput, true)
     document.addEventListener('paste', suppressPendingPasteInput, true)
@@ -214,9 +184,11 @@ export function usePrimarySelectionPaste(enabled: boolean): void {
       if (captureTimer !== null) {
         window.clearTimeout(captureTimer)
       }
-      document.removeEventListener('selectionchange', scheduleCapture)
-      document.removeEventListener('mouseup', scheduleCapture, true)
-      document.removeEventListener('keyup', scheduleCapture, true)
+      if (enabled) {
+        document.removeEventListener('selectionchange', scheduleCapture)
+        document.removeEventListener('mouseup', scheduleCapture, true)
+        document.removeEventListener('keyup', scheduleCapture, true)
+      }
       document.removeEventListener('mousedown', onMouseDown, true)
       document.removeEventListener('beforeinput', suppressPendingPasteInput, true)
       document.removeEventListener('paste', suppressPendingPasteInput, true)

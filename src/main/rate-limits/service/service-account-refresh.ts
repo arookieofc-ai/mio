@@ -47,7 +47,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       return false
     }
     this.lastAgyResetRead = { accountId, at: now }
-    void this.fetchAll().catch(() => {})
+    void this.requestFetch('full').catch(() => {})
     return true
   }
 
@@ -80,7 +80,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
 
   async refresh(): Promise<RateLimitState> {
     // User refresh must bypass recent poll/focus throttles.
-    await this.fetchAll({ force: true })
+    await this.requestFetch('full', { force: true })
     return this.getState()
   }
 
@@ -145,7 +145,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
     this.automaticReadingAt[provider] = { at: now, source: this.usageReadingAccounts[provider] }
     // Starts the failure clock as the poller's own retries do.
     this.lastActiveFailureRetryAtByProvider[provider] = now
-    void (provider === 'claude' ? this.fetchClaudeOnly() : this.fetchCodexOnly()).catch(() => {})
+    void this.requestFetch(provider).catch(() => {})
     return true
   }
 
@@ -156,7 +156,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
   }
 
   async refreshGrok(): Promise<RateLimitState> {
-    await this.fetchGrokOnly({ force: true })
+    await this.requestFetch('grok', { force: true })
     return this.getState()
   }
 
@@ -224,7 +224,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       ...this.state,
       codex: this.withFetchingStatus(null, 'codex')
     })
-    await this.fetchCodexOnly({ force: true })
+    await this.requestFetch('codex', { force: true })
     return this.getState()
   }
 
@@ -238,7 +238,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       ...this.state,
       codex: this.withFetchingStatus(targetChanged ? null : this.state.codex, 'codex')
     })
-    await this.fetchCodexOnly({ force: true })
+    await this.requestFetch('codex', { force: true })
     return this.getState()
   }
 
@@ -255,7 +255,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       : this.getMissingWslCodexHomeResult(codexTarget)
     if (missingWslCodexHome) {
       if (this.isSameCodexTarget(this.codexFetchTarget, codexTarget)) {
-        await this.fetchCodexOnly({ force: true })
+        await this.requestFetch('codex', { force: true })
       }
       throw new Error(missingWslCodexHome.error ?? 'Codex home unavailable')
     }
@@ -280,7 +280,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       return { outcome, state }
     } catch (error) {
       if (this.isSameCodexTarget(this.codexFetchTarget, codexTarget)) {
-        await this.fetchCodexOnly({ force: true })
+        await this.requestFetch('codex', { force: true })
       }
       throw error
     }
@@ -315,7 +315,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       ...this.state,
       claude: this.withFetchingStatus(null, 'claude')
     })
-    await this.fetchClaudeOnly({ force: true })
+    await this.requestFetch('claude', { force: true })
     return this.getState()
   }
 
@@ -336,7 +336,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       ...this.state,
       claude: this.withFetchingStatus(targetChanged ? null : this.state.claude, 'claude')
     })
-    await this.fetchClaudeOnly({ force: true })
+    await this.requestFetch('claude', { force: true })
     return this.getState()
   }
 }

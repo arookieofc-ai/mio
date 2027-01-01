@@ -7,7 +7,6 @@ import type {
   FactSessionField,
   LayoutContentFacts
 } from './workspace-layout-beside'
-import type { LayoutLoadChange } from './workspace-layout-load-report'
 import type { LayoutEditorView } from '../editor-tabs/layout-editor-view'
 import type { WorkspaceLayoutModel } from '../workspace-layout-model'
 
@@ -33,11 +32,6 @@ export type LoadedWorkspaceLayout = {
 export type LoadedWorkspaceLayoutRead = Pick<LoadedWorkspaceLayout, 'desktopView'> & {
   layout: Pick<WorkspaceLayoutModel, 'hostId' | 'workspaces'>
   facts: Omit<LayoutContentFacts, FactSessionField>
-}
-
-export type WorkspaceLayoutLoadResult = LoadedWorkspaceLayout & {
-  /** Every on-disk value the next save writes differently from what was loaded. */
-  changes: LayoutLoadChange[]
 }
 
 export type WorkspaceLoadArgs = {

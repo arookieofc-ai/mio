@@ -1,10 +1,6 @@
 import { ptyIncarnationById } from '../provider/ownership-state'
 import { resolvePtyExecutionHost } from '../provider/registry'
-import {
-  interactiveOutputCharsByPty,
-  lastInputAtByPty,
-  SYNTHETIC_KILL_EXIT_DUPLICATE_WINDOW_MS
-} from './visibility-state'
+import { SYNTHETIC_KILL_EXIT_DUPLICATE_WINDOW_MS } from './visibility-state'
 import { allocatePtyLifecycleSequence } from '../host-env/types'
 import { makePtyDataPayload, sendPtyDataToRenderer } from './payload'
 import { makeDroppedOutputPayload } from './pending'
@@ -127,8 +123,6 @@ function finalizePtyExitForRenderer(
   session.producerFlowControl.release(payload.id)
   session.pendingOverflowMarkedPtys.delete(payload.id)
   session.rendererDeliveryRestoreNeededPtys.delete(payload.id)
-  lastInputAtByPty.delete(payload.id)
-  interactiveOutputCharsByPty.delete(payload.id)
   const releasedRendererCredit = getRendererInFlightCharsForPty(session, payload.id)
   session.rendererInFlightTotalChars = Math.max(
     0,
@@ -142,7 +136,10 @@ function finalizePtyExitForRenderer(
       const reactivatedBlocked = session.pendingData.reactivateBlocked()
       session.pendingDataCreditReleasedDuringFlush ||= reactivatedBlocked
     } else {
-      session.schedulePendingDataAfterCreditReport(true)
+      session.pendingData.reactivateBlocked()
+      if (session.pendingData.size > 0 && !session.flushTimer) {
+        session.schedulePendingDataFlush(0)
+      }
     }
   }
   const intentionalStops =

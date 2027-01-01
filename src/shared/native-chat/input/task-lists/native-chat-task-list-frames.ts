@@ -21,13 +21,6 @@ const ANTIGRAVITY_PLAN_KINDS = new Set(['plan', 'plan_update', 'plan_removed'])
 const scopedId = (v: unknown): string | undefined =>
   typeof v === 'string' ? acpNamedPlanId(v) : undefined
 
-export const isTaskListProviderFrame = (frame: { provider: string; kind: string } | undefined) =>
-  Boolean(
-    frame &&
-    ((frame.provider === 'codex' && frame.kind === CODEX_PLAN_UPDATED_FRAME_KIND) ||
-      (frame.provider === 'antigravity' && ANTIGRAVITY_PLAN_KINDS.has(frame.kind)))
-  )
-
 function itemsFrame(planId: string, entries: readonly unknown[]): AntigravityPlanFrame {
   const steps = entries.flatMap((entry) => {
     const title = isRecord(entry) && typeof entry.content === 'string' ? entry.content.trim() : ''
@@ -93,9 +86,6 @@ export function removedTaskListPlanId(message: NativeChatMessage): string | null
   }
   return removedPlanIds.get(message) ?? null
 }
-
-export const isTaskListControlFrameMessage = (message: NativeChatMessage): boolean =>
-  removedTaskListPlanId(message) !== null
 
 const projectedFrames = new WeakMap<NativeChatMessage, NativeChatMessage>()
 

@@ -1,3 +1,4 @@
+import { NativeChatIconAction } from '@/components/native-chat/NativeChatIconAction'
 import { QueuedMessageImageCount } from '@/components/native-chat/queue/NativeChatQueuedMessageImageCount'
 import type { QueuedMessageDragPresentation } from '@/components/native-chat/queue/NativeChatQueuedMessageRows'
 import { useId, useState } from 'react'
@@ -45,24 +46,7 @@ import { queuedMessageCardCaption } from '@/components/native-chat/queue/native-
 
 export { queuedMessageCardCaption, queuedMessageCardSendNow }
 
-export function NativeChatQueuedMessageCard({
-  card,
-  chatWorktreeId,
-  agentName,
-  statedFailures,
-  showsSteerShortcut,
-  agentWorking,
-  steerInterrupts,
-  steerHeld = false,
-  pending = null,
-  onSteer,
-  onDelete,
-  onEdit,
-  editor,
-  editAttachTo,
-  editDisabled = false,
-  drag
-}: {
+export function NativeChatQueuedMessageCard(props: {
   card: QueuedMessageCard
   /** The chat's worktree, whose host its sender is found on; null shows the sender unlinked. */
   chatWorktreeId: string | null
@@ -88,13 +72,22 @@ export function NativeChatQueuedMessageCard({
   editDisabled?: boolean
   drag?: QueuedMessageDragPresentation
 }): React.JSX.Element {
+  const {
+    card,
+    showsSteerShortcut,
+    steerHeld = false,
+    pending = null,
+    onEdit,
+    editDisabled = false,
+    drag
+  } = props
   const t = useTranslate()
-  const caption = queuedMessageCardCaption(card, agentName, statedFailures, t)
+  const caption = queuedMessageCardCaption(card, props.agentName, props.statedFailures, t)
   const line = queuedMessageCardLine(card, nativeChatImageLabelCopy(t))
   const returned = card.state === 'returned'
   const attention = queuedMessageCardNeedsAttention(card)
   const failed = attention && caption !== null
-  const sendNow = queuedMessageCardSendNow(card, agentWorking, t, steerInterrupts)
+  const sendNow = queuedMessageCardSendNow(card, props.agentWorking, t, props.steerInterrupts)
   const busy = pending !== null
   const isMac = isMacPlatform()
   // Allow inspecting clipped text before acting; another agent may have authored the card.
@@ -102,17 +95,17 @@ export function NativeChatQueuedMessageCard({
   const [clipped, measureLine] = useNativeChatClippedLine(false)
   const textId = useId()
   const sender = card.from ? (
-    <NativeChatAgentMessageSenders from={card.from} chatWorktreeId={chatWorktreeId} queued />
+    <NativeChatAgentMessageSenders from={card.from} chatWorktreeId={props.chatWorktreeId} queued />
   ) : card.typedByOther ? (
     <NativeChatTypedByQueuedLine typist={card.typedByOther} />
   ) : null
-  if (editor) {
+  if (props.editor) {
     return (
       // The editor fills the row, so a drop anywhere on the card reaches it.
       <li data-queued-message-id={card.messageId} data-queued-message-state={card.state}>
         <NativeChatQueuedMessageComposer
-          editor={editor}
-          attachTo={editAttachTo}
+          editor={props.editor}
+          attachTo={props.editAttachTo}
           sender={sender}
           images={card.images ? <QueuedMessageImageCount images={card.images} /> : null}
         />
@@ -251,7 +244,7 @@ export function NativeChatQueuedMessageCard({
               <QueuedMessageRowTool
                 label={t('components.native-chat.queuedMessages.delete', 'Delete')}
                 disabled={busy}
-                onClick={onDelete}
+                onClick={props.onDelete}
               >
                 <NativeChatPendingIcon pending={pending === 'delete'} className="size-3.5">
                   <Trash2 className="size-3.5" />
@@ -287,7 +280,7 @@ export function NativeChatQueuedMessageCard({
                   size="xs"
                   className="min-h-[24px] min-w-[24px]"
                   data-queued-message-send
-                  onClick={onSteer}
+                  onClick={props.onSteer}
                   disabled={steerHeld || busy}
                 >
                   <NativeChatPendingIcon pending={pending === 'send'} className={STEER_GLYPH}>
@@ -337,30 +330,20 @@ function QueuedMessageExpandToggle({
     ? t('components.native-chat.queuedMessages.showLess', 'Show less')
     : t('components.native-chat.queuedMessages.showFullMessage', 'Show full message')
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          className="min-h-[24px] min-w-[24px]"
-          aria-label={label}
-          aria-expanded={expanded}
-          aria-controls={controls}
-          onClick={onToggle}
-        >
-          {/* The row's narrowest glyph: at size-4 its full 24px box leaves the same gaps as its neighbors'. */}
-          <ChevronDown
-            className={cn(
-              'size-4 transition-transform motion-reduce:transition-none',
-              expanded && 'rotate-180'
-            )}
-          />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
+    <NativeChatIconAction
+      className="min-h-[24px] min-w-[24px]"
+      label={label}
+      aria-expanded={expanded}
+      aria-controls={controls}
+      onClick={onToggle}
+    >
+      {/* The row's narrowest glyph: at size-4 its full 24px box leaves the same gaps as its neighbors'. */}
+      <ChevronDown
+        className={cn(
+          'size-4 transition-transform motion-reduce:transition-none',
+          expanded && 'rotate-180'
+        )}
+      />
+    </NativeChatIconAction>
   )
 }

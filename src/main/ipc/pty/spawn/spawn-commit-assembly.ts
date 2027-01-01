@@ -1,21 +1,9 @@
 import { readTerminalStartFailure } from '../../../../shared/terminal/pty/lifecycle/terminal-start-failure'
-import type { PtySpawnSizeSeed } from './spawn-options-assembly'
 import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { isValidTerminalTabId } from '../../../../shared/workspace-layout/terminal-surfaces/terminal-tab-id'
 import type { AgentSessionClaimedSpawnResult } from '../../../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
-import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
-import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import type { Store, PtyBindingSourceExpectation } from '../../../persistence/loading-store/store'
-import type { MioRuntimeService } from '../../../runtime/mio-runtime'
-import type { PtyRegistrationClaim } from '../../../runtime/terminal/records/runtime-terminal-state-records'
 import { markNativeWindowsConptyPty } from '../../../runtime/terminal/output/terminal-model-query-authority'
-import type { IPtyProvider } from '../../../providers/pty/provider-contract'
-import type { PtySpawnResult } from '../../../providers/pty/spawn-result'
-import type { CodexPaneHomeRoute } from '../../../codex/configuration/homes/codex-pane-account-registry-types'
-import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
-import type { PtySpawnTiming } from './pty-spawn-timing'
-import type { TerminalMcpPaneLaunch } from '../../../mcp-servers/terminal/terminal-mcp-launch'
-import type { CodexHomePtySpawnedLifecycleArgs } from '../host-env/types'
 import {
   codexReattachedHomeRouteField,
   shouldSkipCodexHomeEnvForWindowsShell
@@ -24,72 +12,19 @@ import { commitAttachedPtySize } from '../delivery/attached-pty-size'
 import { seedTerminalRestoreRecordsFromSpawnResult } from '../pane/agent-session-owners'
 import {
   admitProviderReattachLaunchIdentity,
-  reattachLaunchBinding,
-  type admitRendererAgentLaunchAuthority
+  reattachLaunchBinding
 } from '../pane/launch-authority'
-import type { ReplacedPaneOwner } from '../pane/replaced-pane-owner'
 import { admitPtySpawnOwnership, registerPersistedPtySpawn } from '../pane/spawn-registration'
 import type { PtySpawnOutcome } from './spawn-outcome'
-import type { StablePaneOwner } from '../pane/stable-owner'
 import { seedHeadlessTerminalFromSpawnResult } from '../pane/terminal-spawn-restore'
-import type { RuntimePtySpawnArgs } from '../runtime/spawn-state'
+import type { RuntimePtySpawnState } from '../runtime/spawn-state'
 import { reportRuntimeResumeOutcome } from '../runtime/spawn-commit-response'
 import { savePtySpawnPaneBinding, type PtySpawnPaneBinding } from './spawn-commit-binding'
-import { publishCommittedPtySpawn, type PtySpawnPaneKeyAliases } from './spawn-commit-publication'
+import { publishCommittedPtySpawn } from './spawn-commit-publication'
 
-export type PtySpawnCommitState = {
-  deps: {
-    runtime?: MioRuntimeService
-    getSettings?: () => GlobalSettings | undefined
-    options?: { onCodexHomePtySpawned?: (args: CodexHomePtySpawnedLifecycleArgs) => void }
-    sendPtySpawnedToRenderer: (id: string) => void
-    transitionSpawnHiddenRendererPtyDeliveryState?: (id: string, hidden: boolean) => void
-    syncPtyBackgroundedDelivery?: (id: string, caller: string) => void
-  }
-  args: Pick<
-    RuntimePtySpawnArgs,
-    | 'cols'
-    | 'rows'
-    | 'connectionId'
-    | 'worktreeId'
-    | 'tabId'
-    | 'launchAgent'
-    | 'resumeProviderSession'
-    | 'onResumeOutcome'
-    | 'telemetry'
-  >
-  result: PtySpawnResult
-  provider: IPtyProvider
-  cwd: string | undefined
-  metadataLeafId: string | null
-  pendingRegistrationClaim?: PtyRegistrationClaim
-  pendingRegistrationPtyId: string | null
-  effectiveSessionAppId: string | undefined
-  stablePaneOwner: StablePaneOwner | null
-  provisionalPtySize: PtySpawnSizeSeed | undefined
-  isDaemonHostSpawn: boolean
-  codexResumeHomeSelected: boolean
-  codexResumeUnavailable?: boolean
-  selectedCodexHomePath: string | null
-  codexSelectionTarget: CodexAccountSelectionTarget
-  codexHomeLaunchStartedAt: Date | undefined
-  codexHomeLaunchStartedSequence: number | undefined
-  /** Before the provider started anything, so no output of this spawn's process predates it. */
-  spawnRequestedAt?: number
-  reattachedCodexHomeRoutes: Map<string, CodexPaneHomeRoute | null>
-  launchCommand: string | undefined
-  terminalMcp?: TerminalMcpPaneLaunch | null
-  preSpawnHiddenMarkId: string | null
-  replacedPaneOwner?: ReplacedPaneOwner | null
-  agentTeamsLeaderHandle?: string | null
-}
-
-/** Process facts for the common commit; hidden delivery remains transport-owned. */
 export type PtySpawnCommitInput = {
-  state: PtySpawnCommitState
+  state: RuntimePtySpawnState
   nativeWindowsConptySpawn: boolean
-  /** Pane key the headless model seeds under. */
-  seedPaneKey: string | null
   paneBinding?: PtySpawnPaneBinding
   expectedSourceBinding?: PtyBindingSourceExpectation
   /** A live agent session the host claimed instead of starting one. */
@@ -98,23 +33,11 @@ export type PtySpawnCommitInput = {
     store: Store | undefined
     worktreeId: string | null | undefined
     shellOverride: string | undefined
-    rendererLaunchAuthority: ReturnType<typeof admitRendererAgentLaunchAuthority>
-    /** The agent a fresh spawn's launch command starts; null for reattaches, adoptions and shells. */
-    launchedAgent: TuiAgent | null
-    /** Neither a reattach nor an adoption of a live pane's process. */
-    freshSpawn: boolean
   }
   preAllocatedHandle: string | null | undefined
-  spawnTiming?: PtySpawnTiming
-  /** Validated pane key; serializer readiness, aliases and resume identity read it. */
   paneKey: string | null
-  paneKeyAliases?: PtySpawnPaneKeyAliases
   resumeArgvDropped: boolean
-  /** TEMPORARY (rows 14–18): window reports base env, host assembled env; launch-env follow-up. */
   codexLaunchEnv: Record<string, string> | undefined
-  initiallyHidden: boolean
-  /** TEMPORARY: renderer marks refresh here, host marks after commit; terminal-transport follow-up. */
-  hiddenDelivery: 'renderer-scoped' | 'runtime-owned'
   response: PtySpawnOutcome['result']
 }
 
@@ -128,7 +51,7 @@ export async function commitPtySpawn(input: PtySpawnCommitInput): Promise<PtySpa
     markNativeWindowsConptyPty(result.id)
   }
   // Seed before the first disk await so live output appends to the restored history.
-  seedHeadlessTerminalFromSpawnResult(runtime, result, input.seedPaneKey)
+  seedHeadlessTerminalFromSpawnResult(runtime, result)
   seedTerminalRestoreRecordsFromSpawnResult(runtime, result)
   const providerReattachLaunchIdentity = admitProviderReattachLaunchIdentity(result)
   if (input.adoptedAgentSession) {
@@ -168,12 +91,7 @@ export async function commitPtySpawn(input: PtySpawnCommitInput): Promise<PtySpa
             leafId: state.metadataLeafId,
             ...(input.preAllocatedHandle ? { terminalHandle: input.preAllocatedHandle } : {}),
             ...(result.incarnationId ? { incarnationId: result.incarnationId } : {}),
-            ...(registration.rendererLaunchAuthority
-              ? { agentLaunchAuthority: registration.rendererLaunchAuthority }
-              : {}),
-            ...(registration.launchedAgent ? { launchedAgent: registration.launchedAgent } : {}),
             ...(providerReattachLaunchIdentity ? { providerReattachLaunchIdentity } : {}),
-            ...(registration.freshSpawn ? { freshSpawn: true as const } : {}),
             ...reattachLaunchBinding(result)
           }
         : undefined,

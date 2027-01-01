@@ -142,13 +142,14 @@ export function resolveStructuredAgentCommand(
 export async function resolveStructuredAgentCommandAsync(
   agent: TuiAgent,
   settings: CommandSettings,
-  options: ResolveCommandOptions = {}
+  options: ResolveCommandOptions = {},
+  command: string = agent
 ): Promise<StructuredAgentCommand> {
   if (hasExplicitTuiLaunchCommand(settings, agent)) {
     const mounts = await readGuestWindowsDriveMountsAsync()
     return runCliFsReadsAsync(overrideCommandLookup(agent, settings, options, mounts))
   }
-  return stockAgentCommand(agent, agent, await resolveGuestNativeProgramAsync(agent, options))
+  return stockAgentCommand(agent, command, await resolveGuestNativeProgramAsync(command, options))
 }
 
 export type ProgramSearch<T> = {

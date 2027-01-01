@@ -13,6 +13,17 @@ function isMissing(error: unknown): boolean {
   )
 }
 
+let linuxBootId: Promise<string> | undefined
+
+function readLinuxBootId(): Promise<string> {
+  return (linuxBootId ??= readFile('/proc/sys/kernel/random/boot_id', 'utf8')
+    .then((value) => value.trim())
+    .catch(() => {
+      linuxBootId = undefined
+      return ''
+    }))
+}
+
 export async function readAgentProcess(pid: number): Promise<AgentProcessObservation> {
   try {
     if (process.platform === 'linux') {
@@ -29,9 +40,7 @@ export async function readAgentProcess(pid: number): Promise<AgentProcessObserva
         .slice(stat.lastIndexOf(')') + 2)
         .trim()
         .split(/\s+/)
-      const boot = (
-        await readFile('/proc/sys/kernel/random/boot_id', 'utf8').catch(() => '')
-      ).trim()
+      const boot = await readLinuxBootId()
       if (!/^\d+$/.test(fields[19] ?? '') || !boot) {
         return { verdict: 'unverifiable' }
       }

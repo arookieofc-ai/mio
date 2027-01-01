@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   PLUGIN_COMMAND_LIMIT,
   PLUGIN_EVENT_NAMES,
@@ -39,50 +39,38 @@ export const WORKER_METHODS = {
   runHook: 'hook.run'
 } as const
 
-export const pluginWorkerInitSchema = lazyZodSchema(() =>
-  z.object({
-    /** Qualified `<publisher>.<id>` key. */
-    pluginId: z.string().min(1),
-    pluginRoot: z.string().min(1),
-    mainEntry: z.string().min(1),
-    /** Worker-side early refusals only; host rechecks every call regardless of declared grants. */
-    grantedCapabilities: z.array(z.enum(PLUGIN_CAPABILITY_KINDS)),
-    /** A development plugin: `host.has` also answers for proposed methods. */
-    allowProposed: z.boolean().optional()
-  })
-)
+export const pluginWorkerInitSchema = lazyZodObject(() => ({
+  /** Qualified `<publisher>.<id>` key. */
+  pluginId: z.string().min(1),
+  pluginRoot: z.string().min(1),
+  mainEntry: z.string().min(1),
+  /** Worker-side early refusals only; host rechecks every call regardless of declared grants. */
+  grantedCapabilities: z.array(z.enum(PLUGIN_CAPABILITY_KINDS)),
+  /** A development plugin: `host.has` also answers for proposed methods. */
+  allowProposed: z.boolean().optional()
+}))
 
-export const pluginWorkerInvokeParamsSchema = lazyZodSchema(() =>
-  z.object({
-    commandId: z.string().min(1),
-    args: z.unknown().optional()
-  })
-)
+export const pluginWorkerInvokeParamsSchema = lazyZodObject(() => ({
+  commandId: z.string().min(1),
+  args: z.unknown().optional()
+}))
 
-export const pluginWorkerDeliverParamsSchema = lazyZodSchema(() =>
-  z.object({
-    event: z.enum(PLUGIN_EVENT_NAMES),
-    payload: z.unknown()
-  })
-)
+export const pluginWorkerDeliverParamsSchema = lazyZodObject(() => ({
+  event: z.enum(PLUGIN_EVENT_NAMES),
+  payload: z.unknown()
+}))
 
-export const pluginWorkerReadySchema = lazyZodSchema(() =>
-  z.object({
-    /** Command ids the worker registered handlers for (⊆ manifest commands). */
-    commands: z.array(pluginCommandIdSchema).max(PLUGIN_COMMAND_LIMIT)
-  })
-)
+export const pluginWorkerReadySchema = lazyZodObject(() => ({
+  /** Command ids the worker registered handlers for (⊆ manifest commands). */
+  commands: z.array(pluginCommandIdSchema).max(PLUGIN_COMMAND_LIMIT)
+}))
 
-export const pluginWorkerLogSchema = lazyZodSchema(() =>
-  z.object({
-    level: z.enum(['info', 'warn', 'error']),
-    message: z.string().max(8192)
-  })
-)
+export const pluginWorkerLogSchema = lazyZodObject(() => ({
+  level: z.enum(['info', 'warn', 'error']),
+  message: z.string().max(8192)
+}))
 
-export const pluginWorkerFatalSchema = lazyZodSchema(() =>
-  z.object({ error: z.string().max(8192) })
-)
+export const pluginWorkerFatalSchema = lazyZodObject(() => ({ error: z.string().max(8192) }))
 
 export type PluginWorkerInit = z.infer<typeof pluginWorkerInitSchema>
 

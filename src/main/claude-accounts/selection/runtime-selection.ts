@@ -1,8 +1,8 @@
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
+import type { LocalAccountRuntimeTarget } from '../../../shared/agent-accounts/local-account-runtime'
 import {
   accountDistroKey as getClaudeWslSelectionKey,
-  resolveAccountRuntimeSelection,
-  setAccountRuntimeSelection
+  resolveAccountRuntimeSelection
 } from '../../../shared/agent-accounts/runtime-selection'
 import {
   withMatchingHostPick,
@@ -11,18 +11,16 @@ import {
   type ClaudeRateLimitAccountsState,
   type HostAccountPickCause
 } from '../../../shared/agent-accounts/managed-account-types'
+import {
+  pruneInvalidRuntimeSelection,
+  removeAccountIdFromSelection,
+  setSelectedAccountIdForTarget
+} from '../../providers/accounts/managed-account-runtime-selection'
 
 export { getClaudeWslSelectionKey }
 
-export type ClaudeAccountSelectionTarget = {
-  runtime?: 'host' | 'wsl'
-  wslDistro?: string | null
-}
-
-export type NormalizedClaudeAccountSelectionTarget = {
-  runtime: 'host' | 'wsl'
-  wslDistro: string | null
-}
+export type ClaudeAccountSelectionTarget = Partial<LocalAccountRuntimeTarget>
+export type NormalizedClaudeAccountSelectionTarget = LocalAccountRuntimeTarget
 
 export function normalizeClaudeAccountSelectionTarget(
   target?: ClaudeAccountSelectionTarget | null
@@ -30,7 +28,7 @@ export function normalizeClaudeAccountSelectionTarget(
   if (target?.runtime === 'wsl') {
     return {
       runtime: 'wsl',
-      wslDistro: normalizeWslDistro(target.wslDistro)
+      wslDistro: target.wslDistro?.trim() || null
     }
   }
   return { runtime: 'host', wslDistro: null }
@@ -55,10 +53,12 @@ export function getClaudeSignInTarget(
     : { runtime: 'host' }
 }
 
+type ClaudeAccountSelectionSettings = Partial<
+  Pick<GlobalSettings, 'activeClaudeManagedAccountId' | 'activeClaudeManagedAccountIdsByRuntime'>
+>
+
 export function normalizeClaudeRuntimeSelection(
-  settings: Partial<
-    Pick<GlobalSettings, 'activeClaudeManagedAccountId' | 'activeClaudeManagedAccountIdsByRuntime'>
-  >
+  settings: ClaudeAccountSelectionSettings
 ): ClaudeManagedAccountRuntimeSelection {
   const host =
     settings.activeClaudeManagedAccountIdsByRuntime?.host ??
@@ -72,9 +72,7 @@ export function normalizeClaudeRuntimeSelection(
 }
 
 export function getSelectedClaudeAccountIdForTarget(
-  settings: Partial<
-    Pick<GlobalSettings, 'activeClaudeManagedAccountId' | 'activeClaudeManagedAccountIdsByRuntime'>
-  >,
+  settings: ClaudeAccountSelectionSettings,
   target?: ClaudeAccountSelectionTarget | null
 ): string | null {
   const result = resolveAccountRuntimeSelection(
@@ -90,53 +88,22 @@ export function setSelectedClaudeAccountIdForTarget(
   target?: ClaudeAccountSelectionTarget | null,
   by?: HostAccountPickCause
 ): ClaudeManagedAccountRuntimeSelection {
-  const normalizedTarget = normalizeClaudeAccountSelectionTarget(target)
-  if (normalizedTarget.runtime === 'host') {
-    const nextPick = by ? { id: accountId, by } : selection.hostPick
-    return withMatchingHostPick(accountId, { ...selection.wsl }, nextPick)
-  }
-  return withMatchingHostPick(
-    selection.host,
-    setAccountRuntimeSelection(selection, accountId, normalizedTarget).wsl,
-    selection.hostPick
-  )
+  const normalized = normalizeClaudeAccountSelectionTarget(target)
+  return setSelectedAccountIdForTarget(selection, accountId, normalized, by)
 }
 
 export function removeClaudeAccountIdFromSelection(
   selection: ClaudeManagedAccountRuntimeSelection,
   accountId: string
 ): ClaudeManagedAccountRuntimeSelection {
-  const nextWsl: Record<string, string | null> = {}
-  for (const [distro, selectedId] of Object.entries(selection.wsl)) {
-    nextWsl[distro] = selectedId === accountId ? null : selectedId
-  }
-  const host = selection.host === accountId ? null : selection.host
-  return withMatchingHostPick(host, nextWsl, selection.hostPick)
+  return removeAccountIdFromSelection(selection, accountId)
 }
 
 export function pruneInvalidClaudeRuntimeSelection(
   selection: ClaudeManagedAccountRuntimeSelection,
   accounts: ClaudeManagedAccount[]
 ): ClaudeManagedAccountRuntimeSelection {
-  const hostAccount = selection.host
-    ? accounts.find((account) => account.id === selection.host)
-    : null
-  const nextWsl: Record<string, string | null> = {}
-  for (const [distroKey, accountId] of Object.entries(selection.wsl)) {
-    if (!accountId) {
-      nextWsl[distroKey] = null
-      continue
-    }
-    const account = accounts.find((entry) => entry.id === accountId)
-    nextWsl[distroKey] =
-      account &&
-      account.managedAuthRuntime === 'wsl' &&
-      getClaudeWslSelectionKey(account.wslDistro) === getClaudeWslSelectionKey(distroKey)
-        ? accountId
-        : null
-  }
-  const host = hostAccount && hostAccount.managedAuthRuntime !== 'wsl' ? selection.host : null
-  return withMatchingHostPick(host, nextWsl, selection.hostPick)
+  return pruneInvalidRuntimeSelection(selection, accounts, getClaudeSelectionTargetForAccount)
 }
 
 export function getClaudeSelectionTargetForAccount(
@@ -156,11 +123,6 @@ export function getClaudeSelectionTargetForAccount(
     }
   }
   return runtime === 'wsl' ? { runtime, wslDistro: account.wslDistro ?? null } : { runtime }
-}
-
-function normalizeWslDistro(wslDistro: string | null | undefined): string | null {
-  const trimmed = wslDistro?.trim()
-  return trimmed ? trimmed : null
 }
 
 export function findClaudeAccount(

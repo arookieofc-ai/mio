@@ -1,4 +1,4 @@
-import { lazyZodSchema } from './schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from './schema/lazy-zod-schema'
 // Mirror of cloud/packages/connector-contract/src/slack-{grant,bot}-messages.ts for the desktop's reads.
 import * as z from 'zod'
 import { optionalConnectorAvatarUrl } from './connector-message-asker'
@@ -29,30 +29,24 @@ export type ConnectorBotAvatarRequest =
   | { v: 1; kind: 'mascot'; id: BotMascotId }
   | { v: 1; kind: 'upload'; version: string; png: string }
 
-export const ConnectorSlackGrantResponse = lazyZodSchema(() =>
-  z.object({
-    teamId: z.string().min(1)
-  })
-)
+export const ConnectorSlackGrantResponse = lazyZodObject(() => ({
+  teamId: z.string().min(1)
+}))
 
 // Slack's install link for the bot's app; each one supersedes the last. `expiresAt` (ms) is when it
 // stops working; an older cloud leaves it out.
-export const ConnectorBotSlackAppResponse = lazyZodSchema(() =>
-  z.object({
-    appId: z.string().min(1),
-    authorizeUrl: z.string().url(),
-    expiresAt: z.number().int().positive().optional()
-  })
-)
+export const ConnectorBotSlackAppResponse = lazyZodObject(() => ({
+  appId: z.string().min(1),
+  authorizeUrl: z.string().url(),
+  expiresAt: z.number().int().positive().optional()
+}))
 export type ConnectorBotSlackAppResponse = z.infer<typeof ConnectorBotSlackAppResponse>
 
 // A paired computer's one-time code that lets another signed-in Mio account create its bot's app.
-export const ConnectorBotSlackHandOffResponse = lazyZodSchema(() =>
-  z.object({
-    code: z.string().min(1),
-    expiresAt: z.number().int().positive()
-  })
-)
+export const ConnectorBotSlackHandOffResponse = lazyZodObject(() => ({
+  code: z.string().min(1),
+  expiresAt: z.number().int().positive()
+}))
 export type ConnectorBotSlackHandOffResponse = z.infer<typeof ConnectorBotSlackHandOffResponse>
 
 // created: waits for its Install click or an admin's approval. uncertain: Slack may hold an app Mio
@@ -138,21 +132,19 @@ export const ConnectorBotSlackPostAsResponse = lazyZodSchema(() =>
 export type ConnectorBotSlackPostAsResponse = z.infer<typeof ConnectorBotSlackPostAsResponse>
 
 // complete is false when the workspace is too large to read whole, so someone may be missing.
-export const ConnectorBotSlackMembersResponse = lazyZodSchema(() =>
-  z.object({
-    members: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        // Left out when they have none, or by a cloud that predates it.
-        avatarUrl: optionalConnectorAvatarUrl,
-        // Another Slack app's bot user, not a person; its name already says "(app)".
-        app: z.literal(true).optional().catch(undefined)
-      })
-    ),
-    complete: z.boolean()
-  })
-)
+export const ConnectorBotSlackMembersResponse = lazyZodObject(() => ({
+  members: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      // Left out when they have none, or by a cloud that predates it.
+      avatarUrl: optionalConnectorAvatarUrl,
+      // Another Slack app's bot user, not a person; its name already says "(app)".
+      app: z.literal(true).optional().catch(undefined)
+    })
+  ),
+  complete: z.boolean()
+}))
 export type ConnectorBotSlackMembersResponse = z.infer<typeof ConnectorBotSlackMembersResponse>
 
 /** A bot-Slack call's answer as the renderer sees it: the cloud's error code, or one of the desktop's. */

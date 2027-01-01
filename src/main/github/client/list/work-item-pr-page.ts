@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../../shared/schema/lazy-zod-schema'
 import type { ParsedTaskQuery } from '../../../../shared/work-items/task-query'
 import { ghExecFileAsync } from '../../../git/command-runner/hosted-cli/gh-exec-file'
 import type { GitHubRepositoryIdentity as OwnerRepo } from '../../../../shared/github/repositories/repository-identity'
@@ -26,58 +26,54 @@ const PR_NODE_SELECTION = `__typename ... on PullRequest {
     pageInfo { hasNextPage }
   }
 }`
-const actorSchema = lazyZodSchema(() =>
-  z.object({
-    __typename: z.string().optional(),
-    login: z.string(),
-    avatarUrl: z.string(),
-    name: z.string().nullish()
-  })
-)
-const prNodeSchema = lazyZodSchema(() =>
-  z.object({
-    __typename: z.literal('PullRequest'),
-    number: z.number().int().positive(),
-    title: z.string(),
-    state: z.enum(['OPEN', 'CLOSED', 'MERGED']),
-    url: z.string(),
-    createdAt: z.string(),
-    updatedAt: z.string(),
-    isDraft: z.boolean(),
-    headRefName: z.string(),
-    baseRefName: z.string(),
-    headRefOid: z.string(),
-    headRepositoryOwner: z.object({ login: z.string() }).nullable(),
-    milestone: z
-      .object({
-        title: z.string(),
-        dueOn: z.string().nullish(),
-        url: z.string().optional()
-      })
-      .nullish(),
-    author: actorSchema.nullable(),
-    labels: z.object({
-      nodes: z.array(z.object({ name: z.string(), color: z.string().nullish() })),
-      pageInfo: z.object({ hasNextPage: z.literal(false) })
-    }),
-    reviewRequests: z.object({
-      nodes: z.array(
-        z
-          .object({
-            requestedReviewer: z
-              .object({
-                login: z.string().optional(),
-                avatarUrl: z.string().optional(),
-                name: z.string().nullish()
-              })
-              .nullable()
-          })
-          .nullable()
-      ),
-      pageInfo: z.object({ hasNextPage: z.literal(false) })
+const actorSchema = lazyZodObject(() => ({
+  __typename: z.string().optional(),
+  login: z.string(),
+  avatarUrl: z.string(),
+  name: z.string().nullish()
+}))
+const prNodeSchema = lazyZodObject(() => ({
+  __typename: z.literal('PullRequest'),
+  number: z.number().int().positive(),
+  title: z.string(),
+  state: z.enum(['OPEN', 'CLOSED', 'MERGED']),
+  url: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  isDraft: z.boolean(),
+  headRefName: z.string(),
+  baseRefName: z.string(),
+  headRefOid: z.string(),
+  headRepositoryOwner: z.object({ login: z.string() }).nullable(),
+  milestone: z
+    .object({
+      title: z.string(),
+      dueOn: z.string().nullish(),
+      url: z.string().optional()
     })
+    .nullish(),
+  author: actorSchema.nullable(),
+  labels: z.object({
+    nodes: z.array(z.object({ name: z.string(), color: z.string().nullish() })),
+    pageInfo: z.object({ hasNextPage: z.literal(false) })
+  }),
+  reviewRequests: z.object({
+    nodes: z.array(
+      z
+        .object({
+          requestedReviewer: z
+            .object({
+              login: z.string().optional(),
+              avatarUrl: z.string().optional(),
+              name: z.string().nullish()
+            })
+            .nullable()
+        })
+        .nullable()
+    ),
+    pageInfo: z.object({ hasNextPage: z.literal(false) })
   })
-)
+}))
 
 export async function listPullRequestWorkItemPage(args: {
   ownerRepo: OwnerRepo

@@ -1,19 +1,15 @@
-import { bindDeferredRpcOperation, defineRpcOperation } from '../rpc/rpc-operation'
+import { deferredRpc } from '../rpc/rpc-operation'
 import { rpcResultVariant } from '../rpc/rpc-operation-result-reader'
 import { hostStatusSchema, type HostStatusReply } from '../hosts/host-status-reply-schema'
 import type { RpcResponse } from '../rpc/rpc-wire-types'
 
 // Transport callers share refusal-as-no-answer policy but differ in fallback/retry consequences; keep this boundary independent of tasks.
 // Readers below catch decode errors because throws in fulfillment callbacks would become detached rejections and strand probe/race state.
-export const hostStatusProbe = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'status.transport-probe-or-skip',
-    method: 'status.get',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('host-status', hostStatusSchema)
-  })
-)
+export const hostStatusProbe = deferredRpc.successOrSkip({
+  name: 'status.transport-probe-or-skip',
+  method: 'status.get',
+  read: rpcResultVariant('host-status', hostStatusSchema)
+})
 
 // Return null for refusal, but {status:null} for unreadable success to preserve the probe’s stop-versus-backoff behavior.
 export function readProbedHostStatus(

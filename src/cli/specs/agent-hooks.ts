@@ -1,4 +1,5 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { localCommand } from './local-command'
 import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
 
 export const AGENT_HOOK_COMMAND_SPECS: CommandSpec[] = [
@@ -8,25 +9,16 @@ export const AGENT_HOOK_COMMAND_SPECS: CommandSpec[] = [
     usage: 'mio agent hooks prepare-codex',
     allowedFlags: [...LOCAL_COMMAND_FLAGS]
   },
-  {
-    path: ['agent', 'hooks', 'status'],
+  localCommand('agent hooks status', {
     summary: 'Show whether Mio-managed agent status hooks are enabled',
-    usage: 'mio agent hooks status [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS],
     examples: ['mio agent hooks status', 'mio agent hooks status --json']
-  },
-  {
-    path: ['agent', 'hooks', 'off'],
+  }),
+  localCommand('agent hooks off', {
     summary: 'Disable Mio-managed agent status hooks and remove local hook entries',
-    usage: 'mio agent hooks off [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS],
     examples: ['mio agent hooks off']
-  },
-  {
-    path: ['agent', 'hooks', 'on'],
+  }),
+  localCommand('agent hooks on', {
     summary: 'Enable Mio-managed agent status hooks',
-    usage: 'mio agent hooks on [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS],
     examples: ['mio agent hooks on']
-  }
+  })
 ]

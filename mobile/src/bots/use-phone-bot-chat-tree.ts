@@ -14,28 +14,20 @@ import {
 import type { BotChatSearchAsk } from '../../../src/shared/bots/use-bot-chat-search'
 import { readHostMethodReply } from '../host-screen/sidebar-feed/host-sidebar-feed-operations'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 
-const botChatSearchRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.chat-search-or-skip',
-    method: 'bots.chats.search',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-chat-search', z.unknown().pipe(BotChatSearchResultSchema))
-  })
-)
+const botChatSearchRead = deferredRpc.successOrSkip({
+  name: 'bots.chat-search-or-skip',
+  method: 'bots.chats.search',
+  read: rpcResultVariant('bot-chat-search', z.unknown().pipe(BotChatSearchResultSchema))
+})
 
-export const botChatTreeRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.chat-tree-or-skip',
-    method: 'bots.chatTree',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-chat-tree', z.unknown().pipe(BotChatTreeReadSchema))
-  })
-)
+export const botChatTreeRead = deferredRpc.successOrSkip({
+  name: 'bots.chat-tree-or-skip',
+  method: 'bots.chatTree',
+  read: rpcResultVariant('bot-chat-tree', z.unknown().pipe(BotChatTreeReadSchema))
+})
 
 export type PhoneBotChatTree = {
   currentReads: number | null

@@ -1,3 +1,4 @@
+import type { SourceControlPanelFoundation } from '../panel/use-panel-foundation'
 import { GIT_GRAPH_REFRESH_EVENT } from '@/lib/source-control/graph/git-graph-refresh-event'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
@@ -9,10 +10,6 @@ import {
   completeRuntimeGitMerge
 } from '@/runtime/source-control/git/runtime-git-sync-client'
 import type { SourceControlOperationTarget } from '../listing/operation-target'
-import type { SourceControlStoreActions } from '../listing/use-store-actions'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
-import type { SourceControlWorktreeOperationState } from '../panel/use-worktree-operation-state'
-import type { SourceControlStatusRefresh } from '../sync/use-status-refresh'
 import { runWithFinally } from '@/lib/run-with-finally'
 
 /** Explicit targets keep Create PR commits on their starting worktree after navigation. */
@@ -27,26 +24,13 @@ export function useSourceControlCommitAction({
   refreshActiveGitStatusAfterMutation,
   refreshBranchCompareRef,
   refreshGitHistoryRef,
-  stagedCount,
-  unresolvedConflictCount,
+  grouped,
+  unresolvedConflicts,
   updateCommitDraft,
   worktreePath
-}: {
-  activeRepoTarget: SourceControlWorktreeContext['activeRepoTarget']
-  activeWorktree: SourceControlWorktreeContext['activeWorktree']
-  activeWorktreeId: string | null
-  beginGitBranchCompareRequest: SourceControlStoreActions['beginGitBranchCompareRequest']
-  commitMessage: string
-  compareBaseRef: string | null
-  operationStore: SourceControlWorktreeOperationState['operationStore']
-  refreshActiveGitStatusAfterMutation: SourceControlStatusRefresh['refreshActiveGitStatusAfterMutation']
-  refreshBranchCompareRef: React.RefObject<() => Promise<void>>
-  refreshGitHistoryRef: React.RefObject<() => Promise<void>>
-  stagedCount: number
-  unresolvedConflictCount: number
-  updateCommitDraft: SourceControlWorktreeOperationState['updateCommitDraft']
-  worktreePath: string | null
-}) {
+}: SourceControlPanelFoundation) {
+  const stagedCount = grouped.staged.length
+  const unresolvedConflictCount = unresolvedConflicts.length
   const scope = useSourceControlScope()
   const handleCommit = useCallback(
     async (

@@ -9,7 +9,7 @@ import {
   type RemoteBrowserKeyboardProxyHandlers
 } from './use-remote-browser-page-keyboard'
 import type { BrowserPageEditCommand } from '../assemble-chrome/context-menu/browser-page-context-menu-items'
-import type { RemoteBrowserStreamLifecycle } from './remote-browser-stream-lifecycle'
+import type { RemoteBrowserInputOperations } from './remote-browser-page-operations'
 import type {
   RemoteBrowserOperationToken,
   RemoteBrowserViewportSize
@@ -20,7 +20,7 @@ import {
   mapRemoteBrowserClientPoint,
   resolveRemoteBrowserCssViewport,
   type PendingRemoteBrowserWheel,
-  type RemoteBrowserPaneNotice,
+  type RemoteBrowserImagePoint,
   type RemoteBrowserRuntimeTarget
 } from './remote-browser-page-input-model'
 import {
@@ -72,41 +72,17 @@ export function useRemoteBrowserPageInputQueue(): {
   }
 }
 
-export function useRemoteBrowserPageInput({
-  busy,
-  imageRef,
-  keyboardProxyRef,
-  remoteViewportRef,
-  remoteCssViewportSizeRef,
-  remoteViewportSizeRef,
-  frameMetadata,
-  runtimeTarget,
-  lifecycle,
-  runtimeWorktree,
-  enqueueRemoteInput,
-  createRemoteOperationToken,
-  isCurrentRemoteOperationToken,
-  closeMissingRemotePage,
-  scheduleRemoteTabInfoRefresh,
-  setPaneNotice
-}: {
-  busy: boolean
-  imageRef: React.RefObject<HTMLImageElement | null>
-  keyboardProxyRef: React.RefObject<HTMLTextAreaElement | null>
-  remoteViewportRef: React.RefObject<HTMLDivElement | null>
-  remoteCssViewportSizeRef: React.MutableRefObject<RemoteBrowserViewportSize | null>
-  remoteViewportSizeRef: React.MutableRefObject<RemoteBrowserViewportSize | null>
-  frameMetadata: BrowserScreencastFrameMetadata | null
-  runtimeTarget: () => RemoteBrowserRuntimeTarget | null
-  lifecycle: RemoteBrowserStreamLifecycle
-  runtimeWorktree: string
-  enqueueRemoteInput: (operation: () => Promise<void>) => Promise<void>
-  createRemoteOperationToken: (remotePageId?: string | null) => RemoteBrowserOperationToken | null
-  isCurrentRemoteOperationToken: (token: RemoteBrowserOperationToken) => boolean
-  closeMissingRemotePage: (remotePageId?: string | null) => void
-  scheduleRemoteTabInfoRefresh: (token: RemoteBrowserOperationToken, delayMs?: number) => void
-  setPaneNotice: (notice: RemoteBrowserPaneNotice | null) => void
-}): {
+export function useRemoteBrowserPageInput(
+  input: RemoteBrowserInputOperations & {
+    busy: boolean
+    imageRef: React.RefObject<HTMLImageElement | null>
+    keyboardProxyRef: React.RefObject<HTMLTextAreaElement | null>
+    remoteViewportRef: React.RefObject<HTMLDivElement | null>
+    remoteCssViewportSizeRef: React.MutableRefObject<RemoteBrowserViewportSize | null>
+    remoteViewportSizeRef: React.MutableRefObject<RemoteBrowserViewportSize | null>
+    frameMetadata: BrowserScreencastFrameMetadata | null
+  }
+): {
   getRemoteImagePoint: (event: {
     clientX: number
     clientY: number
@@ -118,6 +94,24 @@ export function useRemoteBrowserPageInput({
   keyboardProxyHandlers: RemoteBrowserKeyboardProxyHandlers
   runRemoteEditCommand: (command: BrowserPageEditCommand) => void
 } {
+  const {
+    busy,
+    imageRef,
+    keyboardProxyRef,
+    remoteViewportRef,
+    remoteCssViewportSizeRef,
+    remoteViewportSizeRef,
+    frameMetadata,
+    runtimeTarget,
+    lifecycle,
+    runtimeWorktree,
+    enqueueRemoteInput,
+    createRemoteOperationToken,
+    isCurrentRemoteOperationToken,
+    closeMissingRemotePage,
+    scheduleRemoteTabInfoRefresh,
+    setPaneNotice
+  } = input
   const touchTapTracker = useRemoteBrowserTouchTapTracker(remoteViewportRef, imageRef)
   const getRemoteImagePoint = useCallback(
     (event: { clientX: number; clientY: number }): { x: number; y: number } | null => {
@@ -139,6 +133,54 @@ export function useRemoteBrowserPageInput({
     },
     [frameMetadata, imageRef, remoteCssViewportSizeRef, remoteViewportRef, remoteViewportSizeRef]
   )
+
+  function enqueuePointerButton(
+    method: 'browser.mouseDown' | 'browser.mouseUp',
+    target: RemoteBrowserRuntimeTarget,
+    pageId: string,
+    operationToken: RemoteBrowserOperationToken,
+    point: RemoteBrowserImagePoint,
+    button: 'left' | 'middle'
+  ): void {
+    setPaneNotice(null)
+    void enqueueRemoteInput(async () => {
+      if (!isCurrentRemoteOperationToken(operationToken)) {
+        return
+      }
+      try {
+        const params = { worktree: runtimeWorktree, page: pageId }
+        await callRuntimeRpc(
+          target,
+          'browser.mouseMove',
+          { ...params, x: point.x, y: point.y },
+          { timeoutMs: 15_000, suppressFeatureInteraction: true }
+        )
+        await callRuntimeRpc(
+          target,
+          method,
+          { ...params, button },
+          { timeoutMs: 15_000, suppressFeatureInteraction: true }
+        )
+        if (method === 'browser.mouseUp') {
+          scheduleRemoteTabInfoRefresh(operationToken, 250)
+        }
+      } catch (error) {
+        if (isCurrentRemoteOperationToken(operationToken)) {
+          if (isRemoteBrowserPageMissingError(error)) {
+            closeMissingRemotePage(pageId)
+            return
+          }
+          if (isRemoteBrowserInputOpenedDialogError(error)) {
+            return
+          }
+          setPaneNotice({
+            kind: 'consequence',
+            text: error instanceof Error ? error.message : 'Remote mouse input failed.'
+          })
+        }
+      }
+    })
+  }
 
   const handleRemotePointerDown = (event: React.PointerEvent<HTMLImageElement>): void => {
     if (busy) {
@@ -168,41 +210,7 @@ export function useRemoteBrowserPageInput({
         // The pointer is already gone; its release will not arrive anywhere to capture.
       }
     }
-    setPaneNotice(null)
-    enqueueRemoteInput(async () => {
-      if (!isCurrentRemoteOperationToken(operationToken)) {
-        return
-      }
-      try {
-        const params = { worktree: runtimeWorktree, page: pageId }
-        await callRuntimeRpc(
-          target,
-          'browser.mouseMove',
-          { ...params, x: point.x, y: point.y },
-          { timeoutMs: 15_000, suppressFeatureInteraction: true }
-        )
-        await callRuntimeRpc(
-          target,
-          'browser.mouseDown',
-          { ...params, button },
-          { timeoutMs: 15_000, suppressFeatureInteraction: true }
-        )
-      } catch (error) {
-        if (isCurrentRemoteOperationToken(operationToken)) {
-          if (isRemoteBrowserPageMissingError(error)) {
-            closeMissingRemotePage(pageId)
-            return
-          }
-          if (isRemoteBrowserInputOpenedDialogError(error)) {
-            return
-          }
-          setPaneNotice({
-            kind: 'consequence',
-            text: error instanceof Error ? error.message : 'Remote mouse input failed.'
-          })
-        }
-      }
-    })
+    enqueuePointerButton('browser.mouseDown', target, pageId, operationToken, point, button)
   }
 
   const handleRemotePointerUp = (event: React.PointerEvent<HTMLImageElement>): void => {
@@ -225,42 +233,7 @@ export function useRemoteBrowserPageInput({
     if (isTouchTap) {
       activateRemoteBrowserTouchKeyboard(keyboardProxyRef.current, imageRef.current)
     }
-    setPaneNotice(null)
-    enqueueRemoteInput(async () => {
-      if (!isCurrentRemoteOperationToken(operationToken)) {
-        return
-      }
-      try {
-        const params = { worktree: runtimeWorktree, page: pageId }
-        await callRuntimeRpc(
-          target,
-          'browser.mouseMove',
-          { ...params, x: point.x, y: point.y },
-          { timeoutMs: 15_000, suppressFeatureInteraction: true }
-        )
-        await callRuntimeRpc(
-          target,
-          'browser.mouseUp',
-          { ...params, button },
-          { timeoutMs: 15_000, suppressFeatureInteraction: true }
-        )
-        scheduleRemoteTabInfoRefresh(operationToken, 250)
-      } catch (error) {
-        if (isCurrentRemoteOperationToken(operationToken)) {
-          if (isRemoteBrowserPageMissingError(error)) {
-            closeMissingRemotePage(pageId)
-            return
-          }
-          if (isRemoteBrowserInputOpenedDialogError(error)) {
-            return
-          }
-          setPaneNotice({
-            kind: 'consequence',
-            text: error instanceof Error ? error.message : 'Remote mouse input failed.'
-          })
-        }
-      }
-    })
+    enqueuePointerButton('browser.mouseUp', target, pageId, operationToken, point, button)
   }
 
   const handleRemotePointerMove = (event: React.PointerEvent<HTMLImageElement>): void => {
@@ -268,18 +241,7 @@ export function useRemoteBrowserPageInput({
   }
 
   const { attachKeyboardProxy, keyboardProxyHandlers, runRemoteEditCommand } =
-    useRemoteBrowserPageKeyboard({
-      runtimeTarget,
-      lifecycle,
-      runtimeWorktree,
-      keyboardProxyRef,
-      enqueueRemoteInput,
-      createRemoteOperationToken,
-      isCurrentRemoteOperationToken,
-      closeMissingRemotePage,
-      scheduleRemoteTabInfoRefresh,
-      setPaneNotice
-    })
+    useRemoteBrowserPageKeyboard(input)
 
   return {
     getRemoteImagePoint,

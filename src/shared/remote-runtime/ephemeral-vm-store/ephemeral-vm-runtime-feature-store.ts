@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { z } from 'zod'
 import { isDefinitiveAbsence } from '../../errors/definitive-filesystem-absence'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject } from '../../schema/lazy-zod-schema'
 import { readNodeFileSyncWithinLimit } from '../../file-content/node-bounded-file-reader'
 import { writeSecureJsonFileWithinLimit } from '../../secure-storage/bounded-secure-json-file'
 import { hardenExistingSecureFile } from '../../secure-storage/secure-file'
@@ -13,28 +13,20 @@ import {
 const EPHEMERAL_VM_RUNTIME_FEATURES_FILE = 'mio-ephemeral-vm-runtime-features.json'
 export const MAX_EPHEMERAL_VM_RUNTIME_FEATURE_STORE_FILE_BYTES = 1024 * 1024
 
-const EphemeralVmRuntimeFeatureEntrySchema = lazyZodSchema(() =>
-  z
-    .object({
-      id: z.string().min(1),
-      recipeId: z.string().min(1),
-      createdAt: z.number().finite(),
-      recipeCheckoutMode: z.enum(['mio-worktree', 'provisioned-root']).optional(),
-      resultCheckoutMode: z.literal('provisioned-root').optional()
-    })
-    .strict()
-)
+const EphemeralVmRuntimeFeatureEntrySchema = lazyStrictZodObject(() => ({
+  id: z.string().min(1),
+  recipeId: z.string().min(1),
+  createdAt: z.number().finite(),
+  recipeCheckoutMode: z.enum(['mio-worktree', 'provisioned-root']).optional(),
+  resultCheckoutMode: z.literal('provisioned-root').optional()
+}))
 
 export type EphemeralVmRuntimeFeatureEntry = z.infer<typeof EphemeralVmRuntimeFeatureEntrySchema>
 
-const EphemeralVmRuntimeFeatureStoreSchema = lazyZodSchema(() =>
-  z
-    .object({
-      version: z.literal(1),
-      records: z.array(z.unknown())
-    })
-    .strict()
-)
+const EphemeralVmRuntimeFeatureStoreSchema = lazyStrictZodObject(() => ({
+  version: z.literal(1),
+  records: z.array(z.unknown())
+}))
 
 export type EphemeralVmRuntimeFeatureStoreSnapshot =
   | {

@@ -89,6 +89,16 @@ export type JournalWriterCommand = {
   urgent?: true
 }
 
+export type JournalOperationFor<Kind extends JournalWriterOperation['kind']> = Extract<
+  JournalWriterOperation,
+  { kind: Kind }
+>
+
+export type JournalCommandFor<Kind extends JournalWriterOperation['kind']> =
+  JournalWriterCommand & {
+    operation: JournalOperationFor<Kind>
+  }
+
 export type JournalWriterInputOperation =
   | ({ kind: 'send-admission' } & JournalSendAdmission)
   | { kind: 'automatic-submission'; clientMessageId: string; fence: number }

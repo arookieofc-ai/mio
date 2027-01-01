@@ -1,7 +1,8 @@
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
 import { Fragment } from 'react'
 import type React from 'react'
 
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroupDisclosure } from '../section-layout/SettingsGroupDisclosure'
 import { SettingsGroupNestedRows, SettingsGroupSubsection } from '../section-layout/SettingsGroup'
@@ -39,9 +40,7 @@ import {
   type SettingsSearchEntry
 } from '../search/settings-search'
 
-type AppearanceWindowSidebarSectionProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type AppearanceWindowSidebarSectionProps = SettingsBinding & {
   tilingWindowModeEntry?: SettingsSearchEntry
   /** Absent when the drawn cards ignore the layout. */
   workspaceCardLayoutEntry?: SettingsSearchEntry
@@ -110,16 +109,14 @@ export function AppearanceWindowSidebarSection({
   return (
     <>
       {tilingWindowModeEntry && (
-        <SearchableSetting {...tilingWindowModeEntry} forceVisible={forceVisiblePrimary}>
-          <SettingsSwitchRow
-            label={tilingWindowModeEntry.title}
-            description={tilingWindowModeEntry.description}
-            checked={settings.linuxTilingWindowMode === true}
-            onChange={() =>
-              updateSettings({ linuxTilingWindowMode: settings.linuxTilingWindowMode !== true })
-            }
-          />
-        </SearchableSetting>
+        <SearchableSwitch
+          {...tilingWindowModeEntry}
+          forceVisible={forceVisiblePrimary}
+          checked={settings.linuxTilingWindowMode === true}
+          onChange={() =>
+            updateSettings({ linuxTilingWindowMode: settings.linuxTilingWindowMode !== true })
+          }
+        />
       )}
       <SearchableSetting
         title={leftSidebarAppearanceEntry.title}
@@ -385,18 +382,15 @@ export function AppearanceWindowSidebarSection({
                   }
                 />
               </SearchableSetting>
-              <SearchableSetting {...followSymlinkEntry}>
-                <SettingsSwitchRow
-                  label={followSymlinkEntry.title}
-                  description={followSymlinkEntry.description}
-                  checked={settings.followSymlinkedDirectories ?? false}
-                  onChange={() =>
-                    updateSettings({
-                      followSymlinkedDirectories: !settings.followSymlinkedDirectories
-                    })
-                  }
-                />
-              </SearchableSetting>
+              <SearchableSwitch
+                {...followSymlinkEntry}
+                checked={settings.followSymlinkedDirectories ?? false}
+                onChange={() =>
+                  updateSettings({
+                    followSymlinkedDirectories: !settings.followSymlinkedDirectories
+                  })
+                }
+              />
             </SettingsGroupSubsection>
           ) : null}
         </SettingsGroupDisclosure>

@@ -5,19 +5,21 @@ import { hostEndpointLabel } from '../../transport/hosts/host-endpoint-label'
 import type { HostProfile } from '../host-profile'
 
 /** Picker rows for desktops, telling apart two that share a name and endpoint. */
-export function hostPickerOptions(t: Translate, hosts: HostProfile[]) {
-  const entries = hosts.map((host) => ({
-    host,
-    endpointLabel: hostEndpointLabel(host.endpoint, t)
-  }))
+export function hostPickerOptions(t: Translate, hosts: readonly HostProfile[]) {
+  const entries = hosts.map((host) => {
+    const endpointLabel = hostEndpointLabel(host.endpoint, t)
+    return {
+      host,
+      endpointLabel,
+      endpointKey: JSON.stringify([host.name, endpointLabel])
+    }
+  })
   const endpointCounts = new Map<string, number>()
   for (const entry of entries) {
-    const endpointKey = JSON.stringify([entry.host.name, entry.endpointLabel])
-    endpointCounts.set(endpointKey, (endpointCounts.get(endpointKey) ?? 0) + 1)
+    endpointCounts.set(entry.endpointKey, (endpointCounts.get(entry.endpointKey) ?? 0) + 1)
   }
   return entries.map((entry) => {
-    const endpointKey = JSON.stringify([entry.host.name, entry.endpointLabel])
-    const endpointCollides = (endpointCounts.get(endpointKey) ?? 0) > 1
+    const endpointCollides = (endpointCounts.get(entry.endpointKey) ?? 0) > 1
     const subtitle = endpointCollides
       ? `${entry.endpointLabel} · ${entry.host.id}`
       : entry.endpointLabel

@@ -40,31 +40,15 @@ export abstract class MioRuntimeWithOnClientDisconnected extends MioRuntimeWithH
         this.pendingRestoreTimers.delete(ptyId)
       }
 
-      const cur = this.layouts.get(ptyId)
-      // Indefinite hold retains phone dimensions until explicit Restore (docs/mobile-fit-hold.md).
-      if (this.remoteDesktopFloor.hasViewers(ptyId)) {
-        this.setDriver(ptyId, { kind: 'idle' })
-        void this.applyRemoteDesktopLayout(ptyId, this.getAutoRestoreFitMs() != null)
-        continue
-      } else if (cur?.kind === 'phone' && this.getAutoRestoreFitMs() != null) {
-        if (this.remoteDesktopFloor.hasHostReclaimTarget(ptyId)) {
-          this.setDriver(ptyId, { kind: 'idle' })
-          void this.applyRemoteDesktopLayout(ptyId)
-          continue
-        }
-        // Use the soft-leaver's snapshot baseline as a hint, falling
-        // through to resolveDesktopRestoreTarget for missing values.
-        const fallback = this.resolveDesktopRestoreTarget(ptyId)
-        const cols = soft.record.previousCols ?? fallback.cols
-        const rows = soft.record.previousRows ?? fallback.rows
-        void this.enqueueLayout(ptyId, { kind: 'desktop', cols, rows })
-      }
-      this.setDriver(ptyId, { kind: 'idle' })
+      this.restoreAfterDisconnect(ptyId, soft.record)
     }
 
     // Restore only after the last mobile subscriber leaves; surviving peers keep the floor.
     const ptysWithSurvivingPeers: string[] = []
-    const ptysToRestore: { ptyId: string; baseline: { cols: number; rows: number } | null }[] = []
+    const ptysToRestore: {
+      ptyId: string
+      baseline: { previousCols: number; previousRows: number } | null
+    }[] = []
     for (const [ptyId, inner] of this.mobileSubscribers) {
       const subscriber = inner.get(clientId)
       if (!subscriber) {
@@ -73,7 +57,7 @@ export abstract class MioRuntimeWithOnClientDisconnected extends MioRuntimeWithH
       // Capture the baseline before deleting its subscriber; restore lookup cannot recover it afterward.
       const baseline =
         subscriber.previousCols != null && subscriber.previousRows != null
-          ? { cols: subscriber.previousCols, rows: subscriber.previousRows }
+          ? { previousCols: subscriber.previousCols, previousRows: subscriber.previousRows }
           : null
       inner.delete(clientId)
       this.notifyRemoteTerminalViewPresenceChanged(ptyId)
@@ -85,24 +69,7 @@ export abstract class MioRuntimeWithOnClientDisconnected extends MioRuntimeWithH
       }
     }
     for (const { ptyId, baseline } of ptysToRestore) {
-      const cur = this.layouts.get(ptyId)
-      // Why: Indefinite hold gate — see soft-leaver branch above.
-      if (this.remoteDesktopFloor.hasViewers(ptyId)) {
-        this.setDriver(ptyId, { kind: 'idle' })
-        void this.applyRemoteDesktopLayout(ptyId, this.getAutoRestoreFitMs() != null)
-        continue
-      } else if (cur?.kind === 'phone' && this.getAutoRestoreFitMs() != null) {
-        if (this.remoteDesktopFloor.hasHostReclaimTarget(ptyId)) {
-          this.setDriver(ptyId, { kind: 'idle' })
-          void this.applyRemoteDesktopLayout(ptyId)
-          continue
-        }
-        const fallback = this.resolveDesktopRestoreTarget(ptyId)
-        const cols = baseline?.cols ?? fallback.cols
-        const rows = baseline?.rows ?? fallback.rows
-        void this.enqueueLayout(ptyId, { kind: 'desktop', cols, rows })
-      }
-      this.setDriver(ptyId, { kind: 'idle' })
+      this.restoreAfterDisconnect(ptyId, baseline)
     }
 
     // If the driver left, elect the most recent surviving actor.
@@ -162,5 +129,30 @@ export abstract class MioRuntimeWithOnClientDisconnected extends MioRuntimeWithH
     }
     // Last: the device's streams and phone presence are released above.
     this.reportFocusLostForDepartedDevice(clientId)
+  }
+
+  private restoreAfterDisconnect(
+    ptyId: string,
+    baseline: { previousCols: number | null; previousRows: number | null } | null
+  ): void {
+    const cur = this.layouts.get(ptyId)
+    // Indefinite hold retains phone dimensions until explicit Restore (docs/mobile-fit-hold.md).
+    if (this.remoteDesktopFloor.hasViewers(ptyId)) {
+      this.setDriver(ptyId, { kind: 'idle' })
+      void this.applyRemoteDesktopLayout(ptyId, this.getAutoRestoreFitMs() != null)
+      return
+    }
+    if (cur?.kind === 'phone' && this.getAutoRestoreFitMs() != null) {
+      if (this.remoteDesktopFloor.hasHostReclaimTarget(ptyId)) {
+        this.setDriver(ptyId, { kind: 'idle' })
+        void this.applyRemoteDesktopLayout(ptyId)
+        return
+      }
+      const fallback = this.resolveDesktopRestoreTarget(ptyId)
+      const cols = baseline?.previousCols ?? fallback.cols
+      const rows = baseline?.previousRows ?? fallback.rows
+      void this.enqueueLayout(ptyId, { kind: 'desktop', cols, rows })
+    }
+    this.setDriver(ptyId, { kind: 'idle' })
   }
 }

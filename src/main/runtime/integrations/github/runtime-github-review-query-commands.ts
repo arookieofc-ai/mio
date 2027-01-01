@@ -1,7 +1,6 @@
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../../shared/github/repositories/repository-identity'
 import type { GitHubPRFile } from '../../../../shared/github/pull-requests/pull-request-types'
-import type { Repo } from '../../../../shared/repository/repo-types'
-import type { LocalProjectGhExecOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
+import type { RuntimeGitHubCommandDeps } from './runtime-github-command-deps'
 import { getIssue } from '../../../github/issues/issues'
 import { getPRCheckDetails } from '../../../github/client/check/get-pr-check-details'
 import { readGitHubRepoPathUnlessWslStopped } from '../../../ipc/source-control/github-repo-routing'
@@ -12,15 +11,8 @@ import { getPRCommitFiles } from '../../../github/pull-requests/files/pull-reque
 import { getRepoRoutingConnectionId } from '../../../../shared/execution-host/execution-host'
 import type { GitHubPRRefreshReason } from '../../../../shared/github/pull-requests/refresh/pull-request-refresh-types'
 
-type LocalGitArgs = [] | [LocalProjectGhExecOptions]
-
-type RuntimeGitHubReviewQueryCommandsDeps = {
-  resolveRepo: (selector: string) => Promise<Repo>
-  getLocalGitArgs: (repo: Repo) => LocalGitArgs
-}
-
 export class RuntimeGitHubReviewQueryCommands {
-  constructor(private readonly deps: RuntimeGitHubReviewQueryCommandsDeps) {}
+  constructor(private readonly deps: RuntimeGitHubCommandDeps) {}
 
   async getRepoIssue(
     repoSelector: string,

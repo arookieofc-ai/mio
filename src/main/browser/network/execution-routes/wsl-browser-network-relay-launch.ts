@@ -1,6 +1,7 @@
 import { spawnProcess } from '@mio/process-host'
-import { access, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { pathExists } from '../../../filesystem/path-exists'
 import { relayBundleCandidates } from '../../../wsl/execution/relay-bundle-paths'
 import { withWslGuestLauncherRevision } from '../../../wsl/execution/wsl-guest-launcher-revision'
 import { miodPosixNodeRuntimeGlobs } from '../../../managed-server/install/miod-node-runtime-globs'
@@ -25,13 +26,6 @@ export type WslBrowserNetworkRelayChild = ReturnType<typeof spawnProcess> & {
 }
 
 type WslBrowserNetworkRelayBundle = { jsPath: string; version: string }
-
-async function pathExists(path: string): Promise<boolean> {
-  return await access(path).then(
-    () => true,
-    () => false
-  )
-}
 
 export async function resolveWslBrowserNetworkRelayBundle(): Promise<WslBrowserNetworkRelayBundle | null> {
   for (const dir of relayBundleCandidates('wsl')) {

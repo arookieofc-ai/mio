@@ -30,10 +30,6 @@ export class RemoteDesktopTerminalFloor {
 
   constructor(private readonly dependencies: RemoteDesktopTerminalFloorDependencies) {}
 
-  ownerPtyIds(): Iterable<string> {
-    return this.owners.keys()
-  }
-
   hasViewers(ptyId: string): boolean {
     return (this.viewers.get(ptyId)?.size ?? 0) > 0
   }
@@ -166,24 +162,6 @@ export class RemoteDesktopTerminalFloor {
       return this.applyLayout(ptyId, claim)
     }
     return true
-  }
-
-  claimViewer(ptyId: string, subscriptionKey: string): Promise<boolean> {
-    const viewer = this.viewers.get(ptyId)?.get(subscriptionKey)
-    if (!viewer) {
-      return Promise.resolve(false)
-    }
-    if (this.owners.get(ptyId) === subscriptionKey) {
-      const size = this.dependencies.getTerminalSize(ptyId)
-      return size?.cols === viewer.cols && size.rows === viewer.rows
-        ? Promise.resolve(true)
-        : this.applyLayout(ptyId, true)
-    }
-    this.ensureHostReclaimTarget(ptyId)
-    viewer.activity = ++this.activity
-    this.setOwner(ptyId, subscriptionKey)
-    this.bumpRevision(ptyId)
-    return this.applyLayout(ptyId, true)
   }
 
   claimHost(ptyId: string, cols: number, rows: number): Promise<boolean> {

@@ -1,18 +1,5 @@
+import type { ComposerTargetState } from '../composer-target-state-contract'
 import type { ComposerModel } from '../composer-model'
-import type { ComposerLinkedWorkItemSelectionField } from './composer-linked-work-item-selection-fields'
-
-type GitHubProviderSelectionInput = Pick<
-  ComposerModel,
-  | ComposerLinkedWorkItemSelectionField
-  | 'applyLinkedWorkItem'
-  | 'baseBranchNamesWorkspace'
-  | 'eligibleRepos'
-  | 'handleBaseBranchPrSelect'
-  | 'selectedRepo'
-  | 'selectedRepoGitHubSourceContext'
-  | 'settings'
->
-
 import { useCallback } from 'react'
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
 import { resolveGitHubWorkItemIdentity } from '../../../../../shared/new-workspace/github-work-item-identity'
@@ -30,19 +17,25 @@ import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import type { SmartGitHubPrStartPointSelection } from './source-selection-decisions'
 
-export function useGitHubProviderSelection(input: GitHubProviderSelectionInput) {
-  const {
+export function useGitHubProviderSelection(
+  targetState: ComposerTargetState,
+  {
     applyLinkedWorkItem,
-    baseBranchNamesWorkspace,
-    branchAutoNameRef,
-    eligibleRepos,
-    handleBaseBranchPrSelect,
-    isProjectGroupTarget,
-    lastAutoNameRef,
+    handleBaseBranchPrSelect
+  }: Pick<ComposerModel, 'applyLinkedWorkItem' | 'handleBaseBranchPrSelect'>
+) {
+  const { eligibleRepos } = targetState.composerTargetStore
+  const { isProjectGroupTarget, selectedRepo } = targetState.runtimeTargetSelection
+  const {
     linkedWorkItem,
     name,
-    selectedRepo,
     selectedRepoGitHubSourceContext,
+    setLinkedTaskSourceContext,
+    setLinkedWorkItem,
+    setName
+  } = targetState.sourceContextState
+  const {
+    baseBranchNamesWorkspace,
     setBaseBranch,
     setBranchNameOverride,
     setBranchNameOverridePreservesNameEdits,
@@ -52,13 +45,11 @@ export function useGitHubProviderSelection(input: GitHubProviderSelectionInput) 
     setLinkedGitLabMR,
     setLinkedIssue,
     setLinkedPR,
-    setLinkedTaskSourceContext,
-    setLinkedWorkItem,
-    setName,
     setPushTarget,
-    setStartFromResetHint,
-    smartSourceSelectionRef
-  } = input
+    setStartFromResetHint
+  } = targetState.workspaceIdentityState
+  const { branchAutoNameRef, lastAutoNameRef, smartSourceSelectionRef } =
+    targetState.asyncComposerState
 
   const handleSmartGitHubItemSelect = useCallback(
     (item: GitHubWorkItem): void => {

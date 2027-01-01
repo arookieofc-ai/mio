@@ -1,6 +1,7 @@
 // Do not gate queued-card actions on queued-messages.v2: hosts without it still publish unsent cards. Older pre-queue/edit hosts lack the methods.
 
-import { defineMethod, type RpcContext } from '../../../core'
+import { workspaceMethod } from '../../method-by-permission'
+import type { RpcContext } from '../../../core'
 import type { StructuredAgentSessionCaller } from '../../../../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import {
   requireStructuredSessionHost as requireSessionHost,
@@ -28,11 +29,10 @@ function sendCallerFor(ctx: RpcContext): StructuredAgentSessionCaller {
 }
 
 export const STRUCTURED_AGENT_SESSION_QUEUED_METHODS = [
-  defineMethod({
-    name: 'agentSession.queuedMessageUpdate',
-    permission: 'workspace',
-    params: QueuedMessageUpdateParams,
-    handler: async (params, ctx) => {
+  workspaceMethod(
+    'agentSession.queuedMessageUpdate',
+    QueuedMessageUpdateParams,
+    async (params, ctx) => {
       // A changed card is the editor's words now: it posts as whoever typed the edit.
       const typedBy = typedByOf(ctx)
       return requireSessionHost(ctx, params.envelope.sessionId).queuedMessageUpdate(
@@ -44,12 +44,11 @@ export const STRUCTURED_AGENT_SESSION_QUEUED_METHODS = [
         }
       )
     }
-  }),
-  defineMethod({
-    name: 'agentSession.queuedMessageEditHold',
-    permission: 'workspace',
-    params: QueuedMessageEditHoldParams,
-    handler: async (params, ctx) => {
+  ),
+  workspaceMethod(
+    'agentSession.queuedMessageEditHold',
+    QueuedMessageEditHoldParams,
+    async (params, ctx) => {
       // Releasing a lease is cleanup: no admission condition may strand it until its deadline.
       const host =
         params.action === 'release'
@@ -57,49 +56,41 @@ export const STRUCTURED_AGENT_SESSION_QUEUED_METHODS = [
           : requireSessionHost(ctx, params.sessionId)
       return host.queuedMessageEditHold(callerFor(ctx), params)
     }
-  }),
-  defineMethod({
-    name: 'agentSession.queuedMessageSend',
-    permission: 'workspace',
-    params: QueuedMessageActionParams,
-    handler: async (params, ctx) =>
+  ),
+  workspaceMethod(
+    'agentSession.queuedMessageSend',
+    QueuedMessageActionParams,
+    async (params, ctx) =>
       requireSessionHost(ctx, params.envelope.sessionId).queuedMessageSend(
         sendCallerFor(ctx),
         params
       )
-  }),
-  defineMethod({
-    name: 'agentSession.queuedMessagesSendAll',
-    permission: 'workspace',
-    params: QueuedMessagesSendAllParams,
-    handler: async (params, ctx) =>
+  ),
+  workspaceMethod(
+    'agentSession.queuedMessagesSendAll',
+    QueuedMessagesSendAllParams,
+    async (params, ctx) =>
       requireSessionHost(ctx, params.envelope.sessionId).queuedMessagesSendAll(
         sendCallerFor(ctx),
         params
       )
-  }),
-  defineMethod({
-    name: 'agentSession.queuedMessageDelete',
-    permission: 'workspace',
-    params: QueuedMessageActionParams,
-    handler: async (params, ctx) =>
+  ),
+  workspaceMethod(
+    'agentSession.queuedMessageDelete',
+    QueuedMessageActionParams,
+    async (params, ctx) =>
       requireSessionHost(ctx, params.envelope.sessionId).queuedMessageDelete(callerFor(ctx), params)
-  }),
-  defineMethod({
-    name: 'agentSession.queuedMessageMove',
-    permission: 'workspace',
-    params: QueuedMessageMoveParams,
-    handler: async (params, ctx) =>
-      requireSessionHost(ctx, params.envelope.sessionId).queuedMessageMove(callerFor(ctx), params)
-  }),
-  defineMethod({
-    name: 'agentSession.queuedMessagesResume',
-    permission: 'workspace',
-    params: QueuedMessagesResumeParams,
-    handler: async (params, ctx) =>
+  ),
+  workspaceMethod('agentSession.queuedMessageMove', QueuedMessageMoveParams, async (params, ctx) =>
+    requireSessionHost(ctx, params.envelope.sessionId).queuedMessageMove(callerFor(ctx), params)
+  ),
+  workspaceMethod(
+    'agentSession.queuedMessagesResume',
+    QueuedMessagesResumeParams,
+    async (params, ctx) =>
       requireSessionHost(ctx, params.envelope.sessionId).queuedMessagesResume(
         callerFor(ctx),
         params
       )
-  })
+  )
 ]

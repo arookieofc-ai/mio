@@ -5,7 +5,7 @@ import type {
   DiscardStagedReceipt
 } from '../../../../../shared/source-control/listing/source-control-discard-all-sequence'
 import { createGitCommitActionsApi } from './web-git-commit-actions-api'
-import { callGitWriteRpc } from './web-git-write-rpc'
+import { callGitWorktreeRpc, callGitWriteRpc } from './web-git-write-rpc'
 import { createGitHistoryApi } from './web-git-history-api'
 import { createGitRebaseActionsApi } from './web-git-rebase-actions-api'
 import { createWebGitGenerationApi } from './web-git-generation-api'
@@ -88,49 +88,24 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
       webGitStatusAbortControllers.get(requestToken)?.abort()
     },
     setStatusUpstreamRefWatch: async () => {},
-    submoduleStatus: async ({ worktreePath, submodulePath, area }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.submoduleStatus', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        submodulePath,
-        area
-      })
-    },
-    checkIgnored: async ({ worktreePath, paths }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.checkIgnored', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        paths
-      })
-    },
+    submoduleStatus: async ({ worktreePath, submodulePath, area }) =>
+      callGitWorktreeRpc('git.submoduleStatus', worktreePath, { submodulePath, area }),
+    checkIgnored: async ({ worktreePath, paths }) =>
+      callGitWorktreeRpc('git.checkIgnored', worktreePath, { paths }),
     ...createWebGitAtRiskLocalFilesApi(),
     // Why: the "add huge folder to .gitignore" flow is desktop-only; the web runtime makes no offer, so return no candidates.
     findHugeFoldersToIgnore: async () => [],
     appendGitignore: async () => false,
     ...createGitHistoryApi(),
-    mutationInFlight: async ({ worktreePath }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.mutationInFlight', {
-        worktree: toRuntimeWorktreeSelector(worktree.id)
-      })
-    },
-    conflictOperation: async ({ worktreePath }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.conflictOperation', {
-        worktree: toRuntimeWorktreeSelector(worktree.id)
-      })
-    },
+    mutationInFlight: async ({ worktreePath }) =>
+      callGitWorktreeRpc('git.mutationInFlight', worktreePath),
+    conflictOperation: async ({ worktreePath }) =>
+      callGitWorktreeRpc('git.conflictOperation', worktreePath),
     abortMerge: async ({ worktreePath }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      await callRuntimeResult('git.abortMerge', {
-        worktree: toRuntimeWorktreeSelector(worktree.id)
-      })
+      await callGitWorktreeRpc('git.abortMerge', worktreePath)
     },
     abortRebase: async ({ worktreePath }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      await callRuntimeResult('git.abortRebase', {
-        worktree: toRuntimeWorktreeSelector(worktree.id)
-      })
+      await callGitWorktreeRpc('git.abortRebase', worktreePath)
     },
     ...createGitRebaseActionsApi(),
     diff: async ({
@@ -151,42 +126,22 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
         ...(wakeWslDistro ? { wakeWslDistro: true } : {})
       }).then(fromRemoteGitDiffReply)
     },
-    branchCompare: async ({ worktreePath, baseRef, admissionTier }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.branchCompare', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
+    branchCompare: async ({ worktreePath, baseRef, admissionTier }) =>
+      callGitWorktreeRpc('git.branchCompare', worktreePath, {
         baseRef,
         ...(admissionTier ? { admissionTier } : {})
-      })
-    },
-    commitCompare: async ({ worktreePath, commitId }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.commitCompare', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        commitId
-      })
-    },
-    upstreamStatus: async ({ worktreePath, pushTarget, divergedProbeMode }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.upstreamStatus', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
+      }),
+    commitCompare: async ({ worktreePath, commitId }) =>
+      callGitWorktreeRpc('git.commitCompare', worktreePath, { commitId }),
+    upstreamStatus: async ({ worktreePath, pushTarget, divergedProbeMode }) =>
+      callGitWorktreeRpc('git.upstreamStatus', worktreePath, {
         pushTarget,
         ...(divergedProbeMode ? { divergedProbeMode } : {})
-      })
-    },
+      }),
     fetch: ({ worktreePath, pushTarget }) =>
       callGitWriteRpc('git.fetch', worktreePath, { pushTarget }),
-    syncFork: async ({ worktreePath, expectedUpstream }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult(
-        'git.forkSync',
-        {
-          worktree: toRuntimeWorktreeSelector(worktree.id),
-          expectedUpstream
-        },
-        60_000
-      )
-    },
+    syncFork: async ({ worktreePath, expectedUpstream }) =>
+      callGitWorktreeRpc('git.forkSync', worktreePath, { expectedUpstream }, 60_000),
     push: ({ worktreePath, publish, pushTarget }) =>
       callGitWriteRpc('git.push', worktreePath, { publish, pushTarget }),
     pull: ({ worktreePath, pushTarget }) =>
@@ -232,10 +187,8 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
       if (!scope) {
         return mutateGitPaths('git.bulkStage', worktreePath, filePaths)
       }
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
       // Why no paths: an older host strips `scope` and stages `filePaths`, so an empty list makes that a no-op.
-      const reply = await callRuntimeResult<unknown>('git.bulkStage', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
+      const reply = await callGitWorktreeRpc<unknown>('git.bulkStage', worktreePath, {
         filePaths: [],
         scope
       })
@@ -248,36 +201,17 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
     discard: async ({ worktreePath, filePath }) =>
       mutateGitPath('git.discard', worktreePath, filePath),
     bulkDiscard: async ({ worktreePath, filePaths, stagedPaths }) => {
-      if (stagedPaths) {
-        const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-        return callRuntimeResult<DiscardStagedReceipt>('git.bulkDiscard', {
-          worktree: toRuntimeWorktreeSelector(worktree.id),
-          filePaths: [],
-          stagedPaths
-        })
-      }
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult<BulkDiscardReply>('git.bulkDiscard', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        filePaths
-      })
+      return stagedPaths
+        ? callGitWorktreeRpc<DiscardStagedReceipt>('git.bulkDiscard', worktreePath, {
+            filePaths: [],
+            stagedPaths
+          })
+        : callGitWorktreeRpc<BulkDiscardReply>('git.bulkDiscard', worktreePath, { filePaths })
     },
-    remoteFileUrl: async ({ worktreePath, relativePath, line, endLine }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.remoteFileUrl', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        relativePath,
-        line,
-        endLine
-      })
-    },
-    remoteCommitUrl: async ({ worktreePath, sha }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.remoteCommitUrl', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        sha
-      })
-    }
+    remoteFileUrl: async ({ worktreePath, relativePath, line, endLine }) =>
+      callGitWorktreeRpc('git.remoteFileUrl', worktreePath, { relativePath, line, endLine }),
+    remoteCommitUrl: async ({ worktreePath, sha }) =>
+      callGitWorktreeRpc('git.remoteCommitUrl', worktreePath, { sha })
   }
   return { ...baseGit, ...createTauriNativeGitApi(baseGit) }
 }

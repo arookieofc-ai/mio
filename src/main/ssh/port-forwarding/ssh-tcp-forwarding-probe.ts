@@ -1,9 +1,8 @@
 /** Probe forwarding on each managed-tunnel start; sshd policy refusal selects the stdio bridge. */
 import { connect, type Socket } from 'node:net'
 import { startRepeatingTimer, type RepeatingTimerHandle } from '../../lib/repeating-timer'
-import type { ClientChannel } from 'ssh2'
 import type { SshConnection } from '../connection/ssh-connection'
-import type { StartedPortForward } from './ssh-port-forward-provider'
+import { closeForwardChannelQuietly, type StartedPortForward } from './ssh-port-forward-provider'
 
 export type TcpForwardingVerdict = 'allowed' | 'refused' | 'unverifiable'
 /** `not-listening`: no dial ever connected, so the forward never got as far as its listener. */
@@ -22,14 +21,6 @@ const FORWARD_CHANNEL_FAILURE_LOG_POLL_MS = 25
 const FORWARD_CHANNEL_REDIAL_MS = 100
 // Not HTTP: an HTTP server answers it with a 400 at once, proving bytes cross the channel.
 const FORWARD_CHANNEL_CHECK_BYTES = '\0\r\n\r\n'
-
-function closeQuietly(channel: ClientChannel | undefined): void {
-  try {
-    channel?.close()
-  } catch {
-    // A channel that already closed is the outcome we wanted.
-  }
-}
 
 /** Connection refusal proves forwarding is allowed; only administrative refusal proves policy denial. */
 export function probeTcpForwarding(
@@ -52,7 +43,7 @@ export function probeTcpForwarding(
     try {
       client.forwardOut('127.0.0.1', 0, host, port, (error, channel) => {
         if (!error) {
-          closeQuietly(channel)
+          closeForwardChannelQuietly(channel)
           settle('allowed')
           return
         }

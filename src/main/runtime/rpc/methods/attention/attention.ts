@@ -15,7 +15,7 @@ import {
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 
 const AttentionId = lazyZodSchema(() => z.string().min(1).max(2048))
 
@@ -114,33 +114,28 @@ const AttentionUnacknowledgeParams = lazyZodSchema(() =>
 )
 
 export const ATTENTION_METHODS = [
-  defineMethod({
-    name: 'attention.getSnapshot',
-    permission: 'workspace',
-    params: null,
-    handler: async (_params, { runtime }): Promise<AttentionEventLedgerSnapshot> =>
+  workspaceMethod(
+    'attention.getSnapshot',
+    null,
+    async (_params, { runtime }): Promise<AttentionEventLedgerSnapshot> =>
       runtime.getAttentionEventLedger()
-  }),
-  defineMethod({
-    name: 'attention.ingest',
-    permission: 'workspace',
-    params: AttentionIngestParams,
-    handler: async ({ event }, { runtime }): Promise<AttentionEvent> =>
-      runtime.ingestAttentionEvent(event)
-  }),
-  defineMethod({
-    name: 'attention.acknowledge',
-    permission: 'workspace',
-    params: AttentionAcknowledgeParams,
-    handler: async ({ dedupeKey, acknowledgedAt, sourceRevision }, { runtime }) =>
+  ),
+  workspaceMethod(
+    'attention.ingest',
+    AttentionIngestParams,
+    async ({ event }, { runtime }): Promise<AttentionEvent> => runtime.ingestAttentionEvent(event)
+  ),
+  workspaceMethod(
+    'attention.acknowledge',
+    AttentionAcknowledgeParams,
+    async ({ dedupeKey, acknowledgedAt, sourceRevision }, { runtime }) =>
       runtime.acknowledgeAttentionEvent(dedupeKey, acknowledgedAt, sourceRevision)
-  }),
-  defineMethod({
-    name: 'attention.unacknowledge',
-    permission: 'workspace',
-    params: AttentionUnacknowledgeParams,
-    handler: async ({ dedupeKey }, { runtime }) => runtime.unacknowledgeAttentionEvent(dedupeKey)
-  })
+  ),
+  workspaceMethod(
+    'attention.unacknowledge',
+    AttentionUnacknowledgeParams,
+    async ({ dedupeKey }, { runtime }) => runtime.unacknowledgeAttentionEvent(dedupeKey)
+  )
 ]
 
 function isExecutionHostId(value: unknown): value is ExecutionHostId {

@@ -108,14 +108,8 @@ export function RemoteBrowserPagePane({
     BROWSER_CERTIFICATE_TRUST_RUNTIME_CAPABILITY
   )
 
-  const {
-    enqueueRemoteInput,
-    clearPendingRemoteWheel,
-    resetRemoteInputQueue,
-    pendingRemoteWheelRef,
-    remoteWheelFrameRef,
-    remoteWheelInFlightRef
-  } = useRemoteBrowserPageInputQueue()
+  const { enqueueRemoteInput, clearPendingRemoteWheel, resetRemoteInputQueue, ...wheel } =
+    useRemoteBrowserPageInputQueue()
 
   const {
     lifecycle,
@@ -126,18 +120,11 @@ export function RemoteBrowserPagePane({
     runtimeTarget,
     createRemoteOperationToken,
     isCurrentRemoteOperationToken,
-    clearStreamFrame,
     closeMissingRemotePage,
     mountedRef,
-    isActiveRef,
-    streamBridgeRef,
-    streamFrameUrlRef,
-    pendingFrameDecodeRef,
     remoteViewportSizeRef,
     remoteCssViewportSizeRef,
-    remoteViewportTimerRef,
-    setFrameUrl,
-    setFrameMetadata
+    ...stream
   } = useRemoteBrowserPageLifecycle({
     browserTab,
     worktreeId,
@@ -159,6 +146,15 @@ export function RemoteBrowserPagePane({
   const remoteError =
     paneNotice?.kind === 'direct' ? paneNotice.text : (streamNotice ?? paneNotice?.text ?? null)
 
+  const operations = {
+    lifecycle,
+    runtimeWorktree,
+    runtimeTarget,
+    createRemoteOperationToken,
+    isCurrentRemoteOperationToken,
+    closeMissingRemotePage,
+    setPaneNotice
+  }
   const {
     applyRemoteTabInfo,
     prepareCertificateProceed,
@@ -167,19 +163,13 @@ export function RemoteBrowserPagePane({
     navigateToUrl,
     submitAddressBar
   } = useRemoteBrowserPageNavigation({
+    ...operations,
     browserTab,
     stagedPage,
     addressBarValue,
     setAddressBarValueFromPage,
-    lifecycle,
-    runtimeWorktree,
-    runtimeTarget,
-    createRemoteOperationToken,
-    isCurrentRemoteOperationToken,
-    closeMissingRemotePage,
     onSetUrl,
     onUpdatePageState,
-    setPaneNotice,
     setPaneBusy
   })
 
@@ -211,6 +201,7 @@ export function RemoteBrowserPagePane({
   }, [frameUrl])
 
   const { reconnectRemoteStream } = useRemoteBrowserPageStream({
+    ...stream,
     activeRuntimeEnvironmentId: runtimeEnvironmentId,
     browserPageId: browserTab.id,
     isActive,
@@ -221,21 +212,14 @@ export function RemoteBrowserPagePane({
     remoteViewportRef,
     remoteViewportSizeRef,
     remoteCssViewportSizeRef,
-    remoteViewportTimerRef,
-    streamFrameUrlRef,
-    pendingFrameDecodeRef,
-    streamBridgeRef,
-    isActiveRef,
     applyTabInfo: applyRemoteTabInfo,
-    clearStreamFrame,
     closeMissingRemotePage,
     clearPendingRemoteWheel,
     setPaneNotice,
-    setPaneBusy,
-    setFrameUrl,
-    setFrameMetadata
+    setPaneBusy
   })
 
+  const pointer = { ...operations, busy, imageRef, enqueueRemoteInput }
   const {
     getRemoteImagePoint,
     handleRemotePointerDown,
@@ -245,58 +229,29 @@ export function RemoteBrowserPagePane({
     keyboardProxyHandlers,
     runRemoteEditCommand
   } = useRemoteBrowserPageInput({
-    busy,
-    imageRef,
+    ...pointer,
     keyboardProxyRef,
     remoteViewportRef,
     remoteCssViewportSizeRef,
     remoteViewportSizeRef,
     frameMetadata,
-    runtimeTarget,
-    lifecycle,
-    runtimeWorktree,
-    enqueueRemoteInput,
-    createRemoteOperationToken,
-    isCurrentRemoteOperationToken,
-    closeMissingRemotePage,
-    scheduleRemoteTabInfoRefresh,
-    setPaneNotice
+    scheduleRemoteTabInfoRefresh
   })
 
   useRemoteBrowserPageWheel({
-    busy,
-    imageRef,
+    ...pointer,
     remoteViewportRef,
     frameUrl,
-    runtimeTarget,
-    lifecycle,
-    runtimeWorktree,
     getRemoteImagePoint,
-    enqueueRemoteInput,
-    createRemoteOperationToken,
-    isCurrentRemoteOperationToken,
-    closeMissingRemotePage,
     scheduleRemoteTabInfoRefresh,
-    setPaneNotice,
-    pendingRemoteWheelRef,
-    remoteWheelFrameRef,
-    remoteWheelInFlightRef
+    ...wheel
   })
 
   const { contextMenu, setContextMenu, handleRemoteContextMenu } = useRemoteBrowserPageContextMenu({
-    busy,
+    ...pointer,
     browserTabUrl: browserTab.url,
-    imageRef,
-    runtimeTarget,
-    lifecycle,
-    runtimeWorktree,
     getRemoteImagePoint,
-    enqueueRemoteInput,
-    createRemoteOperationToken,
-    isCurrentRemoteOperationToken,
-    closeMissingRemotePage,
-    mountedRef,
-    setPaneNotice
+    mountedRef
   })
 
   // Why: markup snapshots the displayed screencast <img> (no injection), so it works on remote panes even though element-grab doesn't.

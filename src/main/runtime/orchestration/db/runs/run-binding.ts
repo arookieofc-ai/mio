@@ -246,12 +246,10 @@ export function bindRun(
   return this.getRun(params.runId)
 }
 
-export type RunBindingMethods = {
-  bindRun: typeof bindRun
+export function runBindingMethods() {
+  return {
+    bindRun
+  }
 }
 
-export function attachRunBinding(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    bindRun
-  })
-}
+export type RunBindingMethods = ReturnType<typeof runBindingMethods>

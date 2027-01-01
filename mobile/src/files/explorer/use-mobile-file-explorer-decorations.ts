@@ -12,7 +12,7 @@ import {
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
 import { defineHostQuery, useHostQueries, useHostQuery } from '../../query/host-query'
 import type { HostQueryTarget } from '../../query/host-query-key'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import {
@@ -37,15 +37,11 @@ const MAX_IGNORED_QUERY_PATHS = 2000
 const NO_DECORATION: MobileFileDecoration = { status: null, ignored: false }
 
 // Desktops before mobile could ask refuse it; the tree then shows no ignored dimming.
-const gitCheckIgnoredRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.check-ignored-or-skip',
-    method: 'git.checkIgnored',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('ignored-paths', z.array(z.string()))
-  })
-)
+const gitCheckIgnoredRead = deferredRpc.successOrSkip({
+  name: 'git.check-ignored-or-skip',
+  method: 'git.checkIgnored',
+  read: rpcResultVariant('ignored-paths', z.array(z.string()))
+})
 
 // No file name holds a slash, so a folder's listed names travel as one key-safe string.
 const NAME_SEPARATOR = '/'

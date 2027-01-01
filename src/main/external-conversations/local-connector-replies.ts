@@ -13,7 +13,6 @@ import type { ConversationEvent } from './external-conversation-events'
 import { connectorFailureSentence } from '../../shared/connectors/connector-failure-copy'
 import { redactPostText } from '../../shared/connectors/connector-post-redaction'
 import { unwrapLocalLinks } from '../../shared/markdown/unwrap-local-links'
-import { connectorPostAttempts } from './connector-post-attempts'
 import {
   parseTelegramConversationExternalId,
   telegramReplyAccount
@@ -96,60 +95,10 @@ const LOCAL_REPLY_ACCOUNTS: Record<string, (externalId: string) => string | null
   imessage: (id) => (id.startsWith('imessage:') ? id : null)
 }
 
-// Replies being written, by pane and reply id.
-const queueing = new Map<string, Promise<void>>()
-
 export function localReplyAccount(key: ConversationKey): string | null {
   return Object.hasOwn(LOCAL_REPLY_ACCOUNTS, key.source)
     ? LOCAL_REPLY_ACCOUNTS[key.source](key.externalId)
     : null
-}
-
-/** `mio bot reply` in a local connector's chat: a report row its own drainer posts, once per reply id. */
-export async function queueLocalReply(
-  journal: ConnectorReplyJournal | null | undefined,
-  { paneKey, replyId, key, text, turnId }: LocalReply
-): Promise<void> {
-  const account = localReplyAccount(key)
-  if (!journal?.enqueueFilled || !account) {
-    throw new Error('connector_not_connected')
-  }
-  const queued = `${paneKey}\0${replyId}`
-  // A duplicate while the first is queueing shares its outcome, refusal included.
-  const running = queueing.get(queued)
-  if (running) {
-    return running
-  }
-  // Rows go once sent: this run's note keeps a retry after the post from posting it again.
-  if (connectorPostAttempts.tried(paneKey, replyId)) {
-    return
-  }
-  const run = enqueueLocalFilledReply(journal, {
-    account,
-    // Led by the turn's start: the same row across restarts, and before the turn's final report.
-    deliveryId: reportDeliveryId(turnId, paneKey, replyId),
-    conversation: key,
-    sessionId: chatPaneKeySessionId(paneKey) ?? paneKey,
-    prose: capAnswer(text, JOURNAL_CONNECTOR_REPLY_PROSE_BYTES),
-    filledAt: Date.now(),
-    turnStartedAt: turnId
-  })
-    .then((saved) => {
-      if (!saved) {
-        throw new Error('reply_not_saved')
-      }
-      connectorPostAttempts.attempted(paneKey, replyId, key.externalId)
-    })
-    .finally(() => queueing.delete(queued))
-  queueing.set(queued, run)
-  return run
-}
-type LocalReply = {
-  paneKey: string
-  replyId: string
-  key: ConversationKey
-  text: string
-  turnId: number
 }
 
 function rawOwnedTurnReplyProse(

@@ -5,7 +5,7 @@ import { journalMailSenderKey, type JournalMailCustody } from './journal-writer-
 import type { AgentMessageSource } from '../../../shared/agent-session/journal/agent-session-message-source'
 import type { QueuedMessageOwed } from './queued-messages/queued-message-consume-error'
 import { orchestrationMailNotice } from '../../../shared/agent-session/journal/agent-session-message-source'
-import type { JournalWriterOperation } from './journal-writer-command'
+import type { JournalOperationFor } from './journal-writer-command'
 import type {
   JournalDomainSubmissionFacts,
   JournalDomainSubmissionTarget
@@ -21,7 +21,7 @@ import { assertQueuedCardConsumable } from './queued-messages/journal-queue-mail
 import { QueuedMessageNotOwedError } from './queued-messages/queued-message-consume-error'
 import type { QueuedMessageRow } from './queued-messages/queued-message-table'
 
-type Submission = Extract<JournalWriterOperation, { kind: 'submission' }>
+type Submission = JournalOperationFor<'submission'>
 
 type JournalDomainQueueSelection = {
   reopenFloor: JournalReopenFloor | null

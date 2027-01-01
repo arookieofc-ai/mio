@@ -1,5 +1,4 @@
 // Move main-owned tabs through layout commands so every view follows main without a window relay.
-import type { MioRuntimeWithPruneMobileSessionTabGroupLayout } from '../../session-lifecycle/projection/prune-mobile-session-tab-group-layout'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import type {
   RuntimeMobileSessionTabMove,
@@ -17,10 +16,6 @@ import { isPaneColumnSplitDropNoOp } from '../../../../shared/workspace-layout/t
 import { selectMobileSessionTab } from './mobile-session-tab-selection'
 
 export abstract class MioRuntimeWithMainLayoutTabMoves extends MioRuntimeWithMainLayoutRenames {
-  protected abstract toMobileSessionTabsResult(
-    ...args: Parameters<MioRuntimeWithPruneMobileSessionTabGroupLayout['toMobileSessionTabsResult']>
-  ): ReturnType<MioRuntimeWithPruneMobileSessionTabGroupLayout['toMobileSessionTabsResult']>
-
   /** A closed tab's rows' live terminals, read before main's close drops their panes. */
   protected liveTerminalsOfClosedTab(
     worktreeId: string,

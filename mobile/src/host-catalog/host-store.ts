@@ -8,10 +8,7 @@ import { noteHostEndpointReplaced } from '../host-descriptors/direct-pairing-ins
 import * as hostListLoads from './host-list-load-sharing'
 import { loadHostListSnapshotData } from './host-list-snapshot-loader'
 import { writeHostDeviceToken } from '../host-credentials/host-device-token-store'
-import {
-  deleteHostDeviceKey,
-  evictHostDeviceKeyCache
-} from '../host-credentials/host-device-key-store'
+import { deleteHostDeviceKey } from '../host-credentials/host-device-key-store'
 import {
   cancelPendingHostCredentialCleanup,
   recordHostCredentialCleanupIntent,
@@ -83,7 +80,6 @@ const deleteUnpairedHostCredentials = createUnpairedHostCredentialDeletion({
     (await readStoredHostProfilesForMutation()).some(({ id }) => id === hostId),
   onDeleted: (hostId) => {
     tokenCache.delete(hostId)
-    evictHostDeviceKeyCache(hostId)
     hostListLoads.dropSharedHostListLoad()
   }
 })
@@ -251,7 +247,6 @@ export async function removeHost(hostId: string): Promise<void> {
     throw error
   }
   tokenCache.delete(hostId)
-  evictHostDeviceKeyCache(hostId)
   try {
     await removeMobileRelayHostRouting(hostId)
     hostListLoads.dropSharedHostListLoad()
@@ -310,10 +305,4 @@ export async function updateHostNameAndEndpoint(
   if (endpointChanged) {
     noteHostEndpointReplaced(hostId)
   }
-}
-
-/** Updates the in-memory token cache after post-auth token scrubbing. */
-export function replaceCachedHostDeviceToken(hostId: string, token: string): void {
-  tokenCache.set(hostId, token)
-  hostListLoads.dropSharedHostListLoad()
 }

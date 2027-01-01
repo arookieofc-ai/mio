@@ -1,24 +1,27 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { SlugRepo } from './github-repo-target-params'
 import { OptionalString, requiredString } from '../rpc-param-primitives'
 import { IssueUpdate } from './github-issue-update-params'
 
-export const SlugAssignableUsers = lazyZodSchema(() =>
-  SlugRepo.extend({
-    seedLogins: z.array(z.string()).optional()
-  })
-)
+const extendSlugRepo = lazyZodExtender(() => SlugRepo)
+
+export const SlugAssignableUsers = extendSlugRepo(() => ({
+  seedLogins: z.array(z.string()).optional()
+}))
 
 export const ProjectOwnerType = lazyZodSchema(() => z.enum(['organization', 'user']))
 
+export const ProjectViews = lazyZodObject(() => ({
+  owner: requiredString('Missing owner'),
+  // Preserve Enterprise host through Zod parsing so gh requests target the correct host.
+  host: OptionalString,
+  ownerType: ProjectOwnerType,
+  projectNumber: z.number().int().positive()
+}))
+
 export const ProjectViewTable = lazyZodSchema(() =>
-  z.object({
-    owner: requiredString('Missing owner'),
-    // Preserve Enterprise host through Zod parsing so gh requests target the correct host.
-    host: OptionalString,
-    ownerType: ProjectOwnerType,
-    projectNumber: z.number().int().positive(),
+  ProjectViews.extend({
     viewId: OptionalString,
     viewNumber: z.number().int().positive().optional(),
     viewName: OptionalString,
@@ -26,111 +29,62 @@ export const ProjectViewTable = lazyZodSchema(() =>
   })
 )
 
-export const ProjectWorkItemDetailsBySlug = lazyZodSchema(() =>
-  SlugRepo.extend({
-    number: z.number().int().positive(),
-    type: z.enum(['issue', 'pr'])
-  })
-)
+const SlugWorkItem = extendSlugRepo(() => ({
+  number: z.number().int().positive()
+}))
 
-export const ProjectRef = lazyZodSchema(() =>
-  z.object({
-    input: requiredString('Missing project reference'),
-    host: OptionalString
-  })
-)
+const extendSlugWorkItem = lazyZodExtender(() => SlugWorkItem)
 
-export const ProjectViews = lazyZodSchema(() =>
-  z.object({
-    owner: requiredString('Missing owner'),
-    host: OptionalString,
-    ownerType: ProjectOwnerType,
-    projectNumber: z.number().int().positive()
-  })
-)
+export const ProjectWorkItemDetailsBySlug = extendSlugWorkItem(() => ({
+  type: z.enum(['issue', 'pr'])
+}))
+
+export const ProjectRef = lazyZodObject(() => ({
+  input: requiredString('Missing project reference'),
+  host: OptionalString
+}))
+
+export const ClearProjectItemField = lazyZodObject(() => ({
+  projectId: requiredString('Missing project ID'),
+  host: OptionalString,
+  itemId: requiredString('Missing item ID'),
+  fieldId: requiredString('Missing field ID')
+}))
 
 export const ProjectItemField = lazyZodSchema(() =>
-  z.object({
-    projectId: requiredString('Missing project ID'),
-    host: OptionalString,
-    itemId: requiredString('Missing item ID'),
-    fieldId: requiredString('Missing field ID'),
+  ClearProjectItemField.extend({
     value: z.any()
   })
 )
 
-export const ClearProjectItemField = lazyZodSchema(() =>
-  z.object({
-    projectId: requiredString('Missing project ID'),
-    host: OptionalString,
-    itemId: requiredString('Missing item ID'),
-    fieldId: requiredString('Missing field ID')
-  })
-)
+export const SlugIssueUpdate = extendSlugWorkItem(() => ({
+  updates: IssueUpdate
+}))
 
-export const SlugIssueUpdate = lazyZodSchema(() =>
-  z.object({
-    owner: requiredString('Missing owner'),
-    repo: requiredString('Missing repo'),
-    host: OptionalString,
-    number: z.number().int().positive(),
-    updates: IssueUpdate
+export const SlugPullRequestUpdate = extendSlugWorkItem(() => ({
+  updates: z.object({
+    state: z.enum(['open', 'closed']).optional(),
+    title: OptionalString,
+    body: OptionalString
   })
-)
+}))
 
-export const SlugPullRequestUpdate = lazyZodSchema(() =>
-  z.object({
-    owner: requiredString('Missing owner'),
-    repo: requiredString('Missing repo'),
-    host: OptionalString,
-    number: z.number().int().positive(),
-    updates: z.object({
-      state: z.enum(['open', 'closed']).optional(),
-      title: OptionalString,
-      body: OptionalString
-    })
-  })
-)
+export const SlugIssueTypeUpdate = extendSlugWorkItem(() => ({
+  issueTypeId: z.string().nullable()
+}))
 
-export const SlugIssueTypeUpdate = lazyZodSchema(() =>
-  z.object({
-    owner: requiredString('Missing owner'),
-    repo: requiredString('Missing repo'),
-    host: OptionalString,
-    number: z.number().int().positive(),
-    issueTypeId: z.string().nullable()
-  })
-)
+export const SlugIssueComment = extendSlugWorkItem(() => ({
+  body: requiredString('Comment body required')
+}))
 
-export const SlugIssueComment = lazyZodSchema(() =>
-  z.object({
-    owner: requiredString('Missing owner'),
-    repo: requiredString('Missing repo'),
-    host: OptionalString,
-    number: z.number().int().positive(),
-    body: requiredString('Comment body required')
-  })
-)
+export const SlugIssueCommentDelete = extendSlugRepo(() => ({
+  commentId: z.number().int().positive()
+}))
 
 export const SlugIssueCommentEdit = lazyZodSchema(() =>
-  z.object({
-    owner: requiredString('Missing owner'),
-    repo: requiredString('Missing repo'),
-    host: OptionalString,
-    commentId: z.number().int().positive(),
+  SlugIssueCommentDelete.extend({
     body: requiredString('Comment body required')
   })
 )
 
-export const SlugIssueCommentDelete = lazyZodSchema(() =>
-  z.object({
-    owner: requiredString('Missing owner'),
-    repo: requiredString('Missing repo'),
-    host: OptionalString,
-    commentId: z.number().int().positive()
-  })
-)
-
-export const GithubProjectListAccessibleParams = lazyZodSchema(() =>
-  z.object({ host: OptionalString })
-)
+export const GithubProjectListAccessibleParams = lazyZodObject(() => ({ host: OptionalString }))

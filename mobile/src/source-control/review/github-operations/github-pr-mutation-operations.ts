@@ -1,4 +1,4 @@
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../transport/rpc/rpc-operation'
 import type { RpcMethodName } from '../../../../../src/shared/rpc-contract/rpc-params-catalog.generated'
 import {
   rpcResultVariant,
@@ -22,15 +22,11 @@ const mutationStatusReader = rpcResultVariants<
 ])
 
 function mutationStatusOperation<Method extends RpcMethodName>(name: string, method: Method) {
-  return bindDeferredRpcOperation(
-    defineRpcOperation({
-      name,
-      method,
-      acceptance: 'require-result-or-throw-message',
-      barrier: 'after-caller-barrier',
-      read: mutationStatusReader
-    })
-  )
+  return deferredRpc.requireResultOrThrowMessage({
+    name,
+    method,
+    read: mutationStatusReader
+  })
 }
 
 export const githubPrMergeRun = mutationStatusOperation('github.merge-pr', 'github.mergePR')
@@ -98,33 +94,21 @@ export const githubPrIssueCommentDelete = mutationStatusOperation(
 )
 
 // These two methods require explicit boolean confirmation; status-envelope void-success semantics would accept false.
-export const githubPrTitleSet = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'github.update-pr-title',
-    method: 'github.updatePRTitle',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('pr-mutation-confirmation', githubPrMutationConfirmationSchema)
-  })
-)
+export const githubPrTitleSet = deferredRpc.requireResultOrThrowMessage({
+  name: 'github.update-pr-title',
+  method: 'github.updatePRTitle',
+  read: rpcResultVariant('pr-mutation-confirmation', githubPrMutationConfirmationSchema)
+})
 
-export const githubPrReviewThreadResolve = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'github.resolve-review-thread',
-    method: 'github.resolveReviewThread',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('pr-mutation-confirmation', githubPrMutationConfirmationSchema)
-  })
-)
+export const githubPrReviewThreadResolve = deferredRpc.requireResultOrThrowMessage({
+  name: 'github.resolve-review-thread',
+  method: 'github.resolveReviewThread',
+  read: rpcResultVariant('pr-mutation-confirmation', githubPrMutationConfirmationSchema)
+})
 
 // GitHub's viewed mark answers a bare boolean; false means it was not applied.
-export const githubPrFileViewedSet = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'github.set-pr-file-viewed',
-    method: 'github.setPRFileViewed',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('pr-mutation-confirmation', githubPrMutationConfirmationSchema)
-  })
-)
+export const githubPrFileViewedSet = deferredRpc.requireResultOrThrowMessage({
+  name: 'github.set-pr-file-viewed',
+  method: 'github.setPRFileViewed',
+  read: rpcResultVariant('pr-mutation-confirmation', githubPrMutationConfirmationSchema)
+})

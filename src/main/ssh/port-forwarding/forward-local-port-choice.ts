@@ -58,16 +58,6 @@ async function waitForLoopbackListener(
   }
 }
 
-const portHolders = new Set<() => readonly number[]>()
-
-/** Taken without probing: connecting to a forward's own listener would open its remote stream. */
-function heldByForwardHere(port: number): boolean {
-  return (
-    (sshPortForwardManager?.heldLocalPorts().includes(port) ?? false) ||
-    [...portHolders].some((holder) => holder().includes(port))
-  )
-}
-
 type FreeLocalPortForward = {
   remotePort: number
   /** The local port to try first; the remote port number when absent; 0 lets the OS pick one. */
@@ -116,9 +106,10 @@ async function startOnFreeLocalPort(forward: FreeLocalPortForward): Promise<Port
   const firstCandidate = forward.preferredLocalPort ?? forward.remotePort
   const lastCandidate = Math.min(firstCandidate + NEXT_PORT_ATTEMPTS - 1, 65_535)
   for (let candidate = firstCandidate; candidate <= lastCandidate; candidate++) {
+    // Probing a forward's own listener would open its remote stream.
     if (
       reservedLocalPorts?.has(candidate) ||
-      heldByForwardHere(candidate) ||
+      sshPortForwardManager?.heldLocalPorts().includes(candidate) ||
       (await loopbackPortAnswers(candidate))
     ) {
       continue

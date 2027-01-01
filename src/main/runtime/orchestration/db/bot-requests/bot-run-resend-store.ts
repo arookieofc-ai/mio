@@ -24,10 +24,8 @@ export function claimBotRunResend(
   )
 }
 
-export type BotRunResendMethods = {
-  claimBotRunResend: typeof claimBotRunResend
+export function botRunResendMethods() {
+  return { claimBotRunResend }
 }
 
-export function attachBotRunResendStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, { claimBotRunResend })
-}
+export type BotRunResendMethods = ReturnType<typeof botRunResendMethods>

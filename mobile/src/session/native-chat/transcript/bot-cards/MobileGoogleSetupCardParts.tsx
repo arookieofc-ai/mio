@@ -30,18 +30,14 @@ export type MobileGoogleSetupScope = {
   fontScale: number
 }
 
-/** Records an answer, with the card's busy state and the host's refusal to show. A choice card
- *  reopened with Change folds back once its new answer lands. */
-export function useMobileGoogleSetupAnswer(scope: MobileGoogleSetupScope): {
+/** Runs one host call with the card's busy state and the host's refusal to show. */
+export function useBotCardAsyncAction(): {
   busy: boolean
   error: string | null
-  reopened: boolean
-  reopen: () => void
-  answer: (card: GoogleSetupCard, values: string[]) => Promise<void>
+  setError: (error: string | null) => void
   run: (work: () => Promise<void>) => Promise<boolean>
 } {
   const [busy, setBusy] = useState(false)
-  const [reopened, setReopened] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const run = async (work: () => Promise<void>): Promise<boolean> => {
     setBusy(true)
@@ -56,6 +52,21 @@ export function useMobileGoogleSetupAnswer(scope: MobileGoogleSetupScope): {
       setBusy(false)
     }
   }
+  return { busy, error, setError, run }
+}
+
+/** Records an answer, with the card's busy state and the host's refusal to show. A choice card
+ *  reopened with Change folds back once its new answer lands. */
+export function useMobileGoogleSetupAnswer(scope: MobileGoogleSetupScope): {
+  busy: boolean
+  error: string | null
+  reopened: boolean
+  reopen: () => void
+  answer: (card: GoogleSetupCard, values: string[]) => Promise<void>
+  run: (work: () => Promise<void>) => Promise<boolean>
+} {
+  const { busy, error, run } = useBotCardAsyncAction()
+  const [reopened, setReopened] = useState(false)
   const { client, hostKey, botId } = scope
   const answer = async (card: GoogleSetupCard, values: string[]): Promise<void> => {
     const ok = await run(async () => {

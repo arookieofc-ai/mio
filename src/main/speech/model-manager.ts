@@ -1,5 +1,6 @@
-import { access, mkdir, rm } from 'node:fs/promises'
+import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { pathExists } from '../filesystem/path-exists'
 import { sharedPromiseSettlementWaiters } from '../../shared/concurrency/promise-settlement-waiters'
 import type { SpeechModelState, SpeechModelStatus } from '../../shared/speech/speech-types'
 import { SPEECH_MODEL_CATALOG, getCatalogModel } from './model-catalog'
@@ -19,13 +20,6 @@ import { removeModelDownloadStaging } from './speech-model-download-cleanup'
 import { swapInSpeechModelDir } from './speech-model-dir-swap'
 import { deleteSpeechModelFiles } from './speech-model-files-deletion'
 import { readSpeechModelState } from './speech-model-state-read'
-
-async function pathExists(path: string): Promise<boolean> {
-  return await access(path).then(
-    () => true,
-    () => false
-  )
-}
 
 type DownloadHandle = {
   controller: AbortController

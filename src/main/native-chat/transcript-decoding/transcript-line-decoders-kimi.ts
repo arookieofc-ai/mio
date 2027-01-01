@@ -2,8 +2,8 @@ import type { NativeChatMessage } from '../../../shared/native-chat/native-chat-
 import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { asRecord } from '../../ai-vault/parsing/session-record-fields'
-import { timestampMs } from '../../ai-vault/parsing/session-record-time'
-import { claudeContentBlocks } from './transcript-record-blocks'
+import { nullableTimestampMs } from '../../ai-vault/parsing/session-record-time'
+import { claudeContentBlocks, transcriptRecord } from './transcript-record-blocks'
 
 /** One Kimi wire record as chat history: the person's messages and each text block of the
  *  model's replies. Injected reminders (user role, not user origin), reasoning and tool runs stay
@@ -15,8 +15,7 @@ export function decodeKimiWireLine(
   if (!record) {
     return null
   }
-  const parsedTime = timestampMs(record.time)
-  const timestamp = Number.isFinite(parsedTime) ? parsedTime : null
+  const timestamp = nullableTimestampMs(record.time)
   if (record.type === 'context.append_message') {
     const message = asRecord(record.message)
     const id = extractString(message?.id)
@@ -30,9 +29,7 @@ export function decodeKimiWireLine(
         )
       : message.content
     const blocks = claudeContentBlocks(content)
-    return blocks.length > 0
-      ? { recordId: id, message: { id, role: 'user', blocks, timestamp, source: 'transcript' } }
-      : null
+    return blocks.length > 0 ? transcriptRecord(id, 'user', blocks, timestamp) : null
   }
   if (record.type === 'context.append_loop_event') {
     const event = asRecord(record.event)
@@ -42,18 +39,7 @@ export function decodeKimiWireLine(
       return null
     }
     const text = typeof part.text === 'string' ? part.text : ''
-    return text.trim()
-      ? {
-          recordId: id,
-          message: {
-            id,
-            role: 'assistant',
-            blocks: [{ type: 'text', text }],
-            timestamp,
-            source: 'transcript'
-          }
-        }
-      : null
+    return text.trim() ? transcriptRecord(id, 'assistant', text, timestamp) : null
   }
   return null
 }

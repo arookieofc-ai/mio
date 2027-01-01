@@ -1,7 +1,8 @@
 // What a person on this computer, its phone, or a window paired to it does about asks from agents
 // on servers this computer is paired to: introduce an agent in a server's chat, answer a card, and
 // choose the servers that may ask an agent without asking each time.
-import { defineMethod, type RpcContext } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
+import type { RpcContext } from '../../core'
 import { OrchestrationError } from '../../../orchestration/orchestration-error'
 import { isPersonCaller } from '../orchestration/access/worker-approval-access'
 import {
@@ -112,11 +113,10 @@ async function pairedServerItem(
 }
 
 export const PAIRED_SERVER_ASKS_METHODS = [
-  defineMethod({
-    name: 'pairedServerAsks.introduce',
-    permission: 'workspace',
-    params: PairedServerAskIntroduceParams,
-    handler: async (params, ctx) => {
+  workspaceMethod(
+    'pairedServerAsks.introduce',
+    PairedServerAskIntroduceParams,
+    async (params, ctx) => {
       requirePerson(ctx, 'introduce an agent here to a server chat')
       recordIntroduction(ctx.runtime.getOrchestrationDb(), {
         serverKey: await serverKey(ctx, params.environmentId),
@@ -127,69 +127,53 @@ export const PAIRED_SERVER_ASKS_METHODS = [
       ctx.runtime.ensureOrchestrationPeerMailRelay(params.environmentId)
       return { introduced: true }
     }
-  }),
-  defineMethod({
-    name: 'pairedServerAsks.list',
-    permission: 'workspace',
-    params: PairedServerAskListParams,
-    handler: async (params, ctx) => {
-      const rows = listPairedServerAsks(ctx.runtime.getOrchestrationDb(), { state: 'card' }).filter(
-        (row) => params.botId === undefined || row.bot_id === params.botId
-      )
-      const names = await serverNames(
-        ctx,
-        rows.map((row) => row.environment_id)
-      )
-      // The agent's Home chat, where a phone shows its cards inline.
-      const botOf = new Map(ctx.runtime.bots.list().map((bot) => [bot.id, bot]))
-      return {
-        cards: rows.flatMap((row) => {
-          const ask = ClientAskPayload.safeParse(safeJson(row.payload))
-          if (!ask.success) {
-            return []
+  ),
+  workspaceMethod('pairedServerAsks.list', PairedServerAskListParams, async (params, ctx) => {
+    const rows = listPairedServerAsks(ctx.runtime.getOrchestrationDb(), { state: 'card' }).filter(
+      (row) => params.botId === undefined || row.bot_id === params.botId
+    )
+    const names = await serverNames(
+      ctx,
+      rows.map((row) => row.environment_id)
+    )
+    // The agent's Home chat, where a phone shows its cards inline.
+    const botOf = new Map(ctx.runtime.bots.list().map((bot) => [bot.id, bot]))
+    return {
+      cards: rows.flatMap((row) => {
+        const ask = ClientAskPayload.safeParse(safeJson(row.payload))
+        if (!ask.success) {
+          return []
+        }
+        return [
+          {
+            messageId: row.message_id,
+            environmentId: row.environment_id,
+            serverName: names.get(row.environment_id) ?? null,
+            botId: row.bot_id,
+            botName: botOf.get(row.bot_id)?.name ?? null,
+            botChatSessionId: botOf.get(row.bot_id)?.chatSessionId ?? null,
+            rootSession: row.root_session,
+            from: { label: ask.data.senderLabel, sender: ask.data.sender ?? null },
+            subject: ask.data.subject,
+            body: ask.data.body ?? '',
+            createdAt: row.created_at
           }
-          return [
-            {
-              messageId: row.message_id,
-              environmentId: row.environment_id,
-              serverName: names.get(row.environment_id) ?? null,
-              botId: row.bot_id,
-              botName: botOf.get(row.bot_id)?.name ?? null,
-              botChatSessionId: botOf.get(row.bot_id)?.chatSessionId ?? null,
-              rootSession: row.root_session,
-              from: { label: ask.data.senderLabel, sender: ask.data.sender ?? null },
-              subject: ask.data.subject,
-              body: ask.data.body ?? '',
-              createdAt: row.created_at
-            }
-          ]
-        })
-      }
+        ]
+      })
     }
   }),
-  defineMethod({
-    name: 'pairedServerAsks.decide',
-    permission: 'workspace',
-    params: PairedServerAskDecideParams,
-    handler: (params, ctx) => {
-      requirePerson(ctx, 'answer a message from an agent on a paired server')
-      return { decided: decidePairedServerAsk(ctx.runtime, params.messageId, params.decision) }
-    }
+  workspaceMethod('pairedServerAsks.decide', PairedServerAskDecideParams, (params, ctx) => {
+    requirePerson(ctx, 'answer a message from an agent on a paired server')
+    return { decided: decidePairedServerAsk(ctx.runtime, params.messageId, params.decision) }
   }),
-  defineMethod({
-    name: 'pairedServerAsks.servers',
-    permission: 'workspace',
-    params: PairedServerServersParams,
-    handler: async (_params, ctx) => {
-      const paired = await ctx.runtime.listOrchestrationWorkerServers().catch(() => [])
-      return { servers: await Promise.all(paired.map((entry) => pairedServerItem(ctx, entry))) }
-    }
+  workspaceMethod('pairedServerAsks.servers', PairedServerServersParams, async (_params, ctx) => {
+    const paired = await ctx.runtime.listOrchestrationWorkerServers().catch(() => [])
+    return { servers: await Promise.all(paired.map((entry) => pairedServerItem(ctx, entry))) }
   }),
-  defineMethod({
-    name: 'pairedServerAsks.allowances',
-    permission: 'workspace',
-    params: PairedServerAllowancesParams,
-    handler: async (params, ctx) => {
+  workspaceMethod(
+    'pairedServerAsks.allowances',
+    PairedServerAllowancesParams,
+    async (params, ctx) => {
       const servers = listServerAllowances(ctx.runtime.getOrchestrationDb(), params.botId)
       // Named for a phone, which can't look a server up by this computer's environment id.
       const names = await serverNames(
@@ -203,30 +187,20 @@ export const PAIRED_SERVER_ASKS_METHODS = [
         }))
       }
     }
+  ),
+  workspaceMethod('pairedServerAsks.allow', PairedServerAllowParams, async (params, ctx) => {
+    requirePerson(ctx, 'let a paired server ask an agent here')
+    allowServer(ctx.runtime.getOrchestrationDb(), {
+      serverKey: await serverKey(ctx, params.environmentId),
+      botId: params.botId,
+      environmentId: params.environmentId
+    })
+    ctx.runtime.ensureOrchestrationPeerMailRelay(params.environmentId)
+    return { allowed: true }
   }),
-  defineMethod({
-    name: 'pairedServerAsks.allow',
-    permission: 'workspace',
-    params: PairedServerAllowParams,
-    handler: async (params, ctx) => {
-      requirePerson(ctx, 'let a paired server ask an agent here')
-      allowServer(ctx.runtime.getOrchestrationDb(), {
-        serverKey: await serverKey(ctx, params.environmentId),
-        botId: params.botId,
-        environmentId: params.environmentId
-      })
-      ctx.runtime.ensureOrchestrationPeerMailRelay(params.environmentId)
-      return { allowed: true }
-    }
-  }),
-  defineMethod({
-    name: 'pairedServerAsks.disallow',
-    permission: 'workspace',
-    params: PairedServerDisallowParams,
-    handler: (params, ctx) => {
-      requirePerson(ctx, 'change which paired servers may ask an agent here')
-      removeServerAllowance(ctx.runtime.getOrchestrationDb(), params.serverKey, params.botId)
-      return { removed: true }
-    }
+  workspaceMethod('pairedServerAsks.disallow', PairedServerDisallowParams, (params, ctx) => {
+    requirePerson(ctx, 'change which paired servers may ask an agent here')
+    removeServerAllowance(ctx.runtime.getOrchestrationDb(), params.serverKey, params.botId)
+    return { removed: true }
   })
 ]

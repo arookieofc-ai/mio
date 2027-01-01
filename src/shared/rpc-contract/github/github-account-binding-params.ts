@@ -1,17 +1,15 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender } from '../../schema/lazy-zod-schema'
 import { RepoSelector } from './github-repo-target-params'
 import { requiredString } from '../rpc-param-primitives'
 
-export const BindableAccounts = lazyZodSchema(() =>
-  RepoSelector.extend({
-    refreshCapability: z.boolean().optional()
-  })
-)
+const extendRepoSelector = lazyZodExtender(() => RepoSelector)
 
-export const ValidateAccountBinding = lazyZodSchema(() =>
-  RepoSelector.extend({
-    host: requiredString('Missing host'),
-    user: requiredString('Missing user')
-  })
-)
+export const BindableAccounts = extendRepoSelector(() => ({
+  refreshCapability: z.boolean().optional()
+}))
+
+export const ValidateAccountBinding = extendRepoSelector(() => ({
+  host: requiredString('Missing host'),
+  user: requiredString('Missing user')
+}))

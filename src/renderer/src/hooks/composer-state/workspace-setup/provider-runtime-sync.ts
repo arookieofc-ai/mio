@@ -1,25 +1,4 @@
-import type { ComposerModel } from '../composer-model'
-
-export type ComposerProviderRuntimeSyncInput = Pick<
-  ComposerModel,
-  | 'promptCaretFrameRef'
-  | 'repoId'
-  | 'selectedRepo'
-  | 'selectedRepoExecutionHostId'
-  | 'selectedRepoHookContextKey'
-  | 'selectedRepoIsGit'
-  | 'selectedRepoPath'
-  | 'selectedRepoTarget'
-  | 'setCheckedHooksContextKey'
-  | 'setSelectedRepoSlug'
-  | 'setSetupAgentStartupPolicy'
-  | 'setYamlHooks'
-  | 'setupAgentStartupPolicyDraftRef'
-  | 'setupAgentStartupPolicyRef'
-  | 'setupAgentStartupPolicySaveRef'
-  | 'updateRepo'
->
-
+import type { ComposerWorkspaceState } from '../composer-target-state-contract'
 import { useEffect, useCallback, useRef } from 'react'
 import type {
   SetupAgentStartupPolicy,
@@ -37,25 +16,27 @@ import {
   buildSetupAgentStartupHookSettings
 } from '../../../../../shared/workspace-setup/repo-hook-settings-defaults'
 
-export function useComposerProviderRuntimeSync(input: ComposerProviderRuntimeSyncInput) {
+export function useComposerProviderRuntimeSync(targetState: ComposerWorkspaceState) {
   const {
     promptCaretFrameRef,
-    repoId,
-    selectedRepo,
-    selectedRepoExecutionHostId,
-    selectedRepoHookContextKey,
-    selectedRepoIsGit,
     selectedRepoPath,
-    selectedRepoTarget,
     setCheckedHooksContextKey,
     setSelectedRepoSlug,
     setSetupAgentStartupPolicy,
     setYamlHooks,
     setupAgentStartupPolicyDraftRef,
     setupAgentStartupPolicyRef,
-    setupAgentStartupPolicySaveRef,
-    updateRepo
-  } = input
+    setupAgentStartupPolicySaveRef
+  } = targetState.asyncComposerState
+  const { repoId } = targetState.initialTargetState
+  const {
+    selectedRepo,
+    selectedRepoExecutionHostId,
+    selectedRepoHookContextKey,
+    selectedRepoIsGit,
+    selectedRepoTarget
+  } = targetState.runtimeTargetSelection
+  const { updateRepo } = targetState.composerTargetStore
 
   // Depend on persisted hook-policy value; refetched repo identities must not replay stale toggles.
   const persistedSetupAgentStartupPolicy = getRepoSetupAgentStartupPolicy(selectedRepo)

@@ -6,60 +6,26 @@ import { useTerminalPaneProcessExitActions } from './use-terminal-pane-process-e
 import type { TerminalPaneMountedController } from '../mounting/use-terminal-pane-lifecycle-stage'
 
 export function useTerminalPaneReconciliation(controller: TerminalPaneMountedController) {
-  const {
-    activityIsolationSnapshotRef,
-    closeTerminalLinkActions,
-    containerRef,
-    executeClosePane,
-    hostRetiredLeafIdsRef,
-    isActive,
-    isRendererVisible,
-    isolatedPaneKey,
-    managerRef,
-    terminalManager,
-    paneCount,
-    paneLayoutRevision,
-    paneTransportsRef,
-    pendingPaneSizeRefreshFrameIdsRef,
-    persistLayoutSnapshot,
-    ptyRecoveryStatesByPaneId,
-    restoredLayout,
-    tabId
-  } = controller
   // Retain the last host layout to prove leaf retirement, which may wait for PTY exit.
   const hostLayoutLeafIdsRef = useRef<ReadonlySet<string>>(new Set())
 
-  useTerminalLinkActionDismissal({
-    closeTerminalLinkActions,
-    isActive,
-    isRendererVisible,
-    paneLayoutRevision
-  })
+  useTerminalLinkActionDismissal(controller)
 
   useHostTerminalLayoutReconciliation({
-    terminalManager,
-    executeClosePane,
-    hostRetiredLeafIdsRef,
-    isActive,
-    managerRef,
-    paneCount,
-    paneTransportsRef,
-    persistLayoutSnapshot,
-    ptyRecoveryStatesByPaneId,
-    restoredLayout,
+    terminalManager: controller.terminalManager,
+    executeClosePane: controller.executeClosePane,
+    hostRetiredLeafIdsRef: controller.hostRetiredLeafIdsRef,
+    isActive: controller.isActive,
+    managerRef: controller.managerRef,
+    paneCount: controller.paneCount,
+    paneTransportsRef: controller.paneTransportsRef,
+    persistLayoutSnapshot: controller.persistLayoutSnapshot,
+    ptyRecoveryStatesByPaneId: controller.ptyRecoveryStatesByPaneId,
+    restoredLayout: controller.restoredLayout,
     hostLayoutLeafIdsRef
   })
 
-  useTerminalPaneActivityIsolation({
-    terminalManager,
-    activityIsolationSnapshotRef,
-    containerRef,
-    isolatedPaneKey,
-    managerRef,
-    paneCount,
-    pendingPaneSizeRefreshFrameIdsRef,
-    tabId
-  })
+  useTerminalPaneActivityIsolation(controller)
 
   const processExitActions = useTerminalPaneProcessExitActions(controller)
 

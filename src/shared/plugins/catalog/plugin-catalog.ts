@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { safePluginDisplayText } from '../manifest/plugin-display-text'
 import { pluginCatalogReleaseSchema, type PluginCatalogRelease } from './plugin-catalog-release'
 import { satisfiesMioEngineRange } from '../manifest/plugin-manifest-engine-range'
@@ -105,26 +105,24 @@ const catalogVersionSchema = lazyZodSchema(() =>
 )
 
 /** The catalog as authors write it; the published JSON Schema is generated from it. */
-export const pluginCatalogDocumentSchema = lazyZodSchema(() =>
-  z.object({
-    $schema: z
-      .string()
-      .max(2048)
-      .optional()
-      .meta(pluginFieldDoc('JSON Schema URL for editor completion. Ignored by Mio.', NEXT)),
-    catalogVersion: catalogVersionSchema,
-    ...marketplaceHeaderFields,
-    plugins: z
-      .array(pluginCatalogEntrySchema)
-      .max(PLUGIN_MARKETPLACE_ENTRY_LIMIT)
-      .meta(
-        pluginFieldDoc(
-          `Listed plugins, at most ${PLUGIN_MARKETPLACE_ENTRY_LIMIT}. Each \`id\` should appear once; Mio keeps the first. An entry this Mio cannot read is skipped, never fatal.`,
-          NEXT
-        )
+export const pluginCatalogDocumentSchema = lazyZodObject(() => ({
+  $schema: z
+    .string()
+    .max(2048)
+    .optional()
+    .meta(pluginFieldDoc('JSON Schema URL for editor completion. Ignored by Mio.', NEXT)),
+  catalogVersion: catalogVersionSchema,
+  ...marketplaceHeaderFields,
+  plugins: z
+    .array(pluginCatalogEntrySchema)
+    .max(PLUGIN_MARKETPLACE_ENTRY_LIMIT)
+    .meta(
+      pluginFieldDoc(
+        `Listed plugins, at most ${PLUGIN_MARKETPLACE_ENTRY_LIMIT}. Each \`id\` should appear once; Mio keeps the first. An entry this Mio cannot read is skipped, never fatal.`,
+        NEXT
       )
-  })
-)
+    )
+}))
 
 function rawPluginId(entry: unknown): string | undefined {
   const id = typeof entry === 'object' && entry !== null && 'id' in entry ? entry.id : undefined

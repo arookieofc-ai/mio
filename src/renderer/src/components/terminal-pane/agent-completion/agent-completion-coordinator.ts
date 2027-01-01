@@ -1,8 +1,7 @@
 import type { AgentStatus } from '../../../../../shared/agent-status/title/agent-title-core'
 import type {
   AgentCompletionCoordinator,
-  AgentCompletionCoordinatorOptions,
-  AgentCompletionStatusSnapshot
+  AgentCompletionCoordinatorOptions
 } from './agent-completion-coordinator-types'
 import { createAgentCompletionIdentityScope } from './agent-completion-identity-store'
 import { createTitleCompletionClaim } from './agent-completion-title-claim'
@@ -16,8 +15,6 @@ import { createAgentCompletionTitleObserver } from './agent-completion-title-obs
 import { createAgentCompletionHookObserver } from './agent-completion-hook-observer'
 import { createAgentCompletionLifecycle } from './agent-completion-lifecycle'
 import type { ProcessMonitorState } from './agent-completion-process-types'
-
-type CompletionSource = 'hook' | 'title' | 'process-exit'
 
 const COMPLETION_REPLAY_GUARD_MS = 1_000
 
@@ -71,12 +68,20 @@ export function createAgentCompletionCoordinator(
     titleAgentIdentity: (title) => titleObserver.titleCompletionAgentIdentity(title),
     dispatchTitle: (title) => titleObserver.dispatchTitle(title)
   })
+  const notification = createAgentCompletionNotificationController({
+    options,
+    state: completionState,
+    processState,
+    identityScope
+  })
   let processMonitor!: ReturnType<typeof createAgentCompletionProcessMonitor>
   let pendingTitle!: ReturnType<typeof createPendingTitleController>
-  let notification!: ReturnType<typeof createAgentCompletionNotificationController>
   let titleObserver!: ReturnType<typeof createAgentCompletionTitleObserver>
-  let hookObserver!: ReturnType<typeof createAgentCompletionHookObserver>
-  let lifecycle!: ReturnType<typeof createAgentCompletionLifecycle>
+
+  function dropPendingTitle(): void {
+    pendingTitle.drop()
+    titleClaim.cancelOwnedIdle()
+  }
 
   function establishAgentEvidence(): void {
     agentIdentityEstablished = true
@@ -95,71 +100,39 @@ export function createAgentCompletionCoordinator(
     dropPendingTitle()
   }
 
-  function clearPendingHookDone(): void {
+  function dispatchPendingTitleIfEligible(): void {
+    const currentPendingTitle = pendingTitle.get()
+    if (
+      !currentPendingTitle ||
+      !currentPendingTitle.validatedByFreshInspection ||
+      !agentIdentityEstablished ||
+      !hasAgentRunEvidence
+    ) {
+      return
+    }
+    const title = currentPendingTitle.title
+    dropPendingTitle()
+    titleObserver.dispatchTitle(title)
+  }
+
+  function recordTitleWorking(title: string | null): boolean {
+    // Why: hooks can report `done` before title tracking notices the next milestone, so the working title must cancel that provisional done.
     notification.clearPendingHookDone()
-  }
-
-  function dispatchCompletion(
-    source: CompletionSource,
-    title: string,
-    override: Parameters<typeof notification.dispatchCompletion>[2] = {}
-  ): boolean {
-    return notification.dispatchCompletion(source, title, override)
-  }
-
-  function dispatchAttention(payload: AgentCompletionStatusSnapshot): void {
-    notification.dispatchAttention(payload)
-  }
-
-  const completionIdentityFor = (state: string, agentType: string | undefined, timestamp: number) =>
-    notification.completionIdentityFor(state, agentType, timestamp)
-  const hookCompletionIdentity = (payload: AgentCompletionStatusSnapshot) =>
-    notification.hookCompletionIdentity(payload)
-  const hookCompletionAgentIdentity = (payload: AgentCompletionStatusSnapshot) =>
-    notification.hookCompletionAgentIdentity(payload)
-  const doneShouldUseQuietWindow = (payload: AgentCompletionStatusSnapshot) =>
-    notification.doneShouldUseQuietWindow(payload)
-
-  function scheduleHookDoneCompletion(title: string, payload: AgentCompletionStatusSnapshot): void {
-    notification.scheduleHookDoneCompletion(title, payload)
-  }
-
-  notification = createAgentCompletionNotificationController({
-    options,
-    state: completionState,
-    processState,
-    identityScope
-  })
-
-  function recordWorkingBoundary(stateStartedAt: number | undefined): void {
-    identityScope.recordWorkingBoundary(stateStartedAt)
-  }
-
-  function clearWorkingBoundary(): void {
-    identityScope.clearWorkingBoundary()
-  }
-
-  function turnCompletedAtAlreadyHandled(turnCompletedAt: number): boolean {
-    return identityScope.turnCompletedAtAlreadyHandled(turnCompletedAt)
-  }
-
-  function rememberHandledTurnCompletedAt(turnCompletedAt: number): void {
-    identityScope.rememberTurnCompletedAt(turnCompletedAt)
-  }
-
-  function consumePendingStampedTailForAgent(
-    agentIdentity: string | null,
-    completionIdentity: string | null
-  ): boolean {
-    return identityScope.consumePendingStampedTailForAgent(agentIdentity, completionIdentity)
-  }
-
-  function consumeStampedTailForCurrentCoordinator(turnCompletedAt: number): void {
-    identityScope.consumeStampedTail(turnCompletedAt)
-  }
-
-  function hasUnconsumedStampedTail(): boolean {
-    return identityScope.hasUnconsumedStampedTail()
+    if (
+      completionState.lastCompletionSource === 'hook' &&
+      Date.now() - completionState.lastCompletionAt < COMPLETION_REPLAY_GUARD_MS
+    ) {
+      return false
+    }
+    completionState.workingStatusObserved = true
+    completionState.requiresFreshWorking = false
+    // Why: the turn is tracked even on a hook-owned pane, in case its end turns out ambiguous.
+    if (!titleClaim.keepsHookReceipt(title) && !identityScope.hasUnconsumedStampedTail()) {
+      identityScope.deleteLast()
+    }
+    completionState.currentTurn += 1
+    dropPendingTitle()
+    return true
   }
 
   pendingTitle = createPendingTitleController({
@@ -176,9 +149,8 @@ export function createAgentCompletionCoordinator(
     establishAgentEvidence,
     clearAgentRunEvidence,
     hasPendingHookDone: () => completionState.pendingHookDoneTimer !== null,
-    dispatchCompletion
+    dispatchCompletion: notification.dispatchCompletion
   })
-
   titleObserver = createAgentCompletionTitleObserver({
     getLastStatus: () => lastTitleStatus,
     setLastStatus: (status) => {
@@ -186,14 +158,14 @@ export function createAgentCompletionCoordinator(
     },
     hasAgentEvidence: () => agentIdentityEstablished && hasAgentRunEvidence,
     establishAgentEvidence,
-    recordPaneActivity,
+    recordPaneActivity: processMonitor.recordActivity,
     recordTitleWorking,
-    holdTitleCompletionPending,
+    holdTitleCompletionPending: pendingTitle.hold,
     hasPendingTitle: () => pendingTitle.get() !== null,
     dropPendingTitle,
-    claimTitleCompletion: (title) => titleClaim.claim(title),
+    claimTitleCompletion: titleClaim.claim,
     dispatchTitleCompletion: (title) =>
-      dispatchCompletion('title', title, {
+      notification.dispatchCompletion('title', title, {
         completionIdentity: {
           source: 'title',
           identity: title,
@@ -202,100 +174,24 @@ export function createAgentCompletionCoordinator(
       })
   })
 
-  function dropPendingTitle(): void {
-    pendingTitle.drop()
-    titleClaim.cancelOwnedIdle()
-  }
-
-  function dispatchPendingTitleIfEligible(): void {
-    const currentPendingTitle = pendingTitle.get()
-    if (
-      !currentPendingTitle ||
-      !currentPendingTitle.validatedByFreshInspection ||
-      !agentIdentityEstablished ||
-      !hasAgentRunEvidence
-    ) {
-      return
-    }
-    const title = currentPendingTitle.title
-    dropPendingTitle()
-    titleObserver.dispatchTitle(title)
-  }
-
-  function holdTitleCompletionPending(title: string): void {
-    pendingTitle.hold(title)
-  }
-
-  function recordPaneActivity(): void {
-    processMonitor.recordActivity()
-  }
-
-  function observeOutputActivity(): void {
-    recordPaneActivity()
-  }
-
-  function recordTitleWorking(title: string | null): boolean {
-    // Why: hooks can report `done` before title tracking notices the next milestone, so the working title must cancel that provisional done.
-    clearPendingHookDone()
-    if (
-      completionState.lastCompletionSource === 'hook' &&
-      Date.now() - completionState.lastCompletionAt < COMPLETION_REPLAY_GUARD_MS
-    ) {
-      return false
-    }
-    completionState.workingStatusObserved = true
-    completionState.requiresFreshWorking = false
-    // Why: the turn is tracked even on a hook-owned pane, in case its end turns out ambiguous.
-    if (!titleClaim.keepsHookReceipt(title) && !hasUnconsumedStampedTail()) {
-      identityScope.deleteLast()
-    }
-    completionState.currentTurn += 1
-    dropPendingTitle()
-    return true
-  }
-
-  function observeTitleWorking(): void {
-    recordTitleWorking(null)
-  }
-
-  hookObserver = createAgentCompletionHookObserver({
+  const hookObserver = createAgentCompletionHookObserver({
     options,
     state: completionState,
+    identityScope,
+    notification,
     establishAgentEvidence,
-    recordPaneActivity,
-    clearPendingHookDone,
-    dispatchAttention,
-    dispatchCompletion: (source, title, override) =>
-      dispatchCompletion(
-        source,
-        title,
-        override as Parameters<typeof notification.dispatchCompletion>[2]
-      ),
-    scheduleHookDoneCompletion,
-    doneShouldUseQuietWindow,
-    hookCompletionIdentity,
-    hookCompletionAgentIdentity,
-    completionIdentityFor,
-    openStampedTail: (timestamp) => identityScope.openStampedTail(timestamp),
-    rememberHandledTurnCompletedAt,
-    turnCompletedAtAlreadyHandled,
-    consumePendingStampedTailForAgent,
-    consumeStampedTailForCurrentCoordinator,
-    clearOriginStampedTail: () => identityScope.clearOriginStampedTail(),
-    retirePreviousTurnCompletion: () => identityScope.retirePreviousTurnCompletion(),
-    recordWorkingBoundary,
+    recordPaneActivity: processMonitor.recordActivity,
     dropPendingTitle
   })
 
-  lifecycle = createAgentCompletionLifecycle({
+  const lifecycle = createAgentCompletionLifecycle({
     state: completionState,
     processState,
     identityScope,
-    clearPendingHookDone,
+    clearPendingHookDone: notification.clearPendingHookDone,
     dropPendingTitle,
-    clearWorkingBoundary,
-    incrementGeneration: () => processMonitor.incrementGeneration(),
-    clearPollTimer: () => processMonitor.clearPollTimer(),
+    incrementGeneration: processMonitor.incrementGeneration,
+    clearPollTimer: processMonitor.clearPollTimer,
     isLive: options.isLive,
     clearEvidence: () => {
       agentIdentityEstablished = false
@@ -309,14 +205,16 @@ export function createAgentCompletionCoordinator(
   return {
     observeTitle: titleObserver.observeTitle,
     observeClassifiedTitleCompletion: titleObserver.observeClassifiedTitleCompletion,
-    observeTitleWorking,
-    observeOutputActivity,
-    observeHiddenOutputActivity: () => processMonitor.recordHiddenOutputActivity(),
-    observeForegroundChange: recordPaneActivity,
-    observeInputActivity: () => processMonitor.recordInputActivity(),
+    observeTitleWorking: () => {
+      recordTitleWorking(null)
+    },
+    observeOutputActivity: processMonitor.recordActivity,
+    observeHiddenOutputActivity: processMonitor.recordHiddenOutputActivity,
+    observeForegroundChange: processMonitor.recordActivity,
+    observeInputActivity: processMonitor.recordInputActivity,
     observeHookStatus: hookObserver.observeHookStatus,
     seedHookStatus: hookObserver.seedHookStatus,
-    startProcessTracking: () => processMonitor.start(),
+    startProcessTracking: processMonitor.start,
     observeForegroundAgentProcess: processMonitor.observeRecognizedProcess,
     hasPendingHookDoneCompletion: lifecycle.hasPendingHookDoneCompletion,
     canAnnounceCompletion: notification.canAnnounceCompletion,

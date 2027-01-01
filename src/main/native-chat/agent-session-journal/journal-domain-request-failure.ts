@@ -1,3 +1,4 @@
+import { canonicalItemId } from './journal-domain-item-keys'
 import type Database from '../../sqlite/sync-database'
 import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { agentTurnVerdict } from '../../../shared/agent-status/lifecycle/agent-turn-outcome'
@@ -39,11 +40,7 @@ export class JournalDomainRequestFailure {
   }
 
   canonical(id: string): string {
-    const row = this.scope.db
-      .prepare(`SELECT item_id FROM journal_item_aliases
-      WHERE session_id=? AND epoch=? AND provider_item_id=?`)
-      .get(...this.scope.prefix, id)
-    return row ? String(row.item_id) : id
+    return canonicalItemId(this.scope.db, this.scope, id)
   }
 
   private row(id: string) {

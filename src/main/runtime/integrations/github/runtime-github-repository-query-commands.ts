@@ -5,8 +5,8 @@ import type {
   ListWorkItemsResult
 } from '../../../../shared/github/work-items/work-item-types'
 import type { RuntimeRepoSelector } from '../../workspaces/catalog/runtime-repo-selector'
-import type { IssueSourcePreference, Repo } from '../../../../shared/repository/repo-types'
-import type { LocalProjectGhExecOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
+import type { IssueSourcePreference } from '../../../../shared/repository/repo-types'
+import type { RuntimeGitHubCommandDeps } from './runtime-github-command-deps'
 import { countWorkItems } from '../../../github/client/list/count-work-items'
 import { getWorkItem, getWorkItemByOwnerRepo } from '../../../github/client/fetch/get-work-item'
 import { listAssignableUsers, listLabels } from '../../../github/issues/issue-field-options'
@@ -24,15 +24,8 @@ import { getWorkItemDetails } from '../../../github/work-items/work-item-details
 import { getRepoRoutingConnectionId } from '../../../../shared/execution-host/execution-host'
 import { readGitHubRepoPathUnlessWslStopped } from '../../../ipc/source-control/github-repo-routing'
 
-type LocalGitArgs = [] | [LocalProjectGhExecOptions]
-
-type RuntimeGitHubRepositoryQueryCommandsDeps = {
-  resolveRepo: (selector: RuntimeRepoSelector) => Promise<Repo>
-  getLocalGitArgs: (repo: Repo) => LocalGitArgs
-}
-
 export class RuntimeGitHubRepositoryQueryCommands {
-  constructor(private readonly deps: RuntimeGitHubRepositoryQueryCommandsDeps) {}
+  constructor(private readonly deps: RuntimeGitHubCommandDeps<RuntimeRepoSelector>) {}
 
   async listRepoWorkItems(
     repoSelector: string,

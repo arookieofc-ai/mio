@@ -11,17 +11,7 @@ import {
   type WorkItemScopeOption
 } from '../../source-selection/work-item-scope-picker'
 
-export function JiraProjectPicker({
-  projects,
-  value,
-  onChange,
-  label,
-  emptyLabel,
-  disabled,
-  size,
-  triggerClassName,
-  returnFocusRef
-}: {
+export function JiraProjectPicker(props: {
   projects: readonly JiraProject[]
   value: JiraProjectReference | null
   onChange: (project: JiraProjectReference | null) => void
@@ -32,8 +22,9 @@ export function JiraProjectPicker({
   size?: 'default' | 'xs'
   returnFocusRef?: React.RefObject<HTMLElement | null>
 }): React.JSX.Element {
+  const { value, returnFocusRef } = props
   const t = useTranslate()
-  const options: WorkItemScopeOption<JiraProjectReference>[] = projects.flatMap((project) => {
+  const options: WorkItemScopeOption<JiraProjectReference>[] = props.projects.flatMap((project) => {
     const reference = normalizeJiraProjectReference(project)
     return reference
       ? [
@@ -52,14 +43,14 @@ export function JiraProjectPicker({
       options={options}
       selectedKey={value ? getJiraProjectSelectionKey(value) : null}
       selectedLabel={value ? `${value.key} · ${value.name}` : undefined}
-      onChange={onChange}
-      label={label}
-      allLabel={emptyLabel}
+      onChange={props.onChange}
+      label={props.label}
+      allLabel={props.emptyLabel}
       searchPlaceholder={t('components.jiraProjectPicker.search', 'Search Jira projects')}
       emptyLabel={t('components.jiraProjectPicker.empty', 'No projects found.')}
-      disabled={disabled}
-      size={size}
-      triggerClassName={triggerClassName}
+      disabled={props.disabled}
+      size={props.size}
+      triggerClassName={props.triggerClassName}
       returnFocusRef={returnFocusRef}
     />
   )

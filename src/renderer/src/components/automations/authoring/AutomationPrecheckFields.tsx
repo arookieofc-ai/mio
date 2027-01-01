@@ -6,14 +6,12 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { AUTOMATION_EDITOR_SECTION_LABEL_CLASS, Field } from '../automation-page-parts'
-import type { AutomationDraft } from './AutomationEditorDialog'
+import type { AutomationDraftBinding } from './AutomationEditorDialog'
 import { useTranslate } from '@/i18n/use-translate'
 
-type AutomationPrecheckFieldsProps = {
-  draft: AutomationDraft
+type AutomationPrecheckFieldsProps = AutomationDraftBinding & {
   disabled: boolean
   pickerTriggerClassName: string
-  onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
 }
 
 export function AutomationPrecheckFields({

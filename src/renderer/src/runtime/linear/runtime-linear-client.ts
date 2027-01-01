@@ -1,5 +1,6 @@
+import type { LinearApi } from '../../../../shared/desktop-api/api/work-items/linear-api'
+import type { RpcMethodName } from '../../../../shared/rpc-contract/rpc-params-catalog.generated'
 import type { LinearIssue } from '../../../../shared/linear/issue-types'
-import type { LinearProjectDetail } from '../../../../shared/linear/project-types'
 import type {
   LinearCollectionResult,
   LinearConnectionStatus,
@@ -40,14 +41,10 @@ export type LinearIssueFilter = 'assigned' | 'created' | 'all' | 'completed'
 export type LinearConnectResult =
   | { ok: true; viewer: LinearViewer; workspace?: LinearWorkspace }
   | { ok: false; error: string }
-export type LinearCreateIssueResult =
-  | { ok: true; id: string; identifier: string; title: string; url: string }
-  | { ok: false; error: string }
-export type LinearCreateProjectResult =
-  | { ok: true; project: LinearProjectDetail }
-  | { ok: false; error: string }
-export type LinearMutationResult = { ok: true } | { ok: false; error: string }
-export type LinearCommentResult = { ok: true; id: string } | { ok: false; error: string }
+export type LinearCreateIssueResult = Awaited<ReturnType<LinearApi['createIssue']>>
+export type LinearCreateProjectResult = Awaited<ReturnType<LinearApi['createProject']>>
+export type LinearMutationResult = Awaited<ReturnType<LinearApi['updateIssue']>>
+export type LinearCommentResult = Awaited<ReturnType<LinearApi['addIssueComment']>>
 export type LinearReadOptions = { force?: boolean }
 type LinearConnectionOptions = {
   admissionSignal?: AbortSignal
@@ -60,6 +57,43 @@ export function linearReadForce(options?: LinearReadOptions): { force: true } | 
 
 export function getLinearRuntimeTarget(source: RuntimeLinearSettings): RuntimeClientTarget {
   return rowLessSourceTarget(source)
+}
+
+// Only one-argument methods with the same payload and reply on both transports.
+export type LinearRequestMethod = Exclude<
+  keyof LinearApi,
+  | 'onLinkedIssueUpdated'
+  | 'connect'
+  | 'disconnect'
+  | 'status'
+  | 'testConnection'
+  | 'selectWorkspace'
+  | 'listIssues'
+>
+type LinearResult<M extends LinearRequestMethod> = Awaited<ReturnType<LinearApi[M]>>
+type LinearRequests = {
+  [M in LinearRequestMethod]: (params: Parameters<LinearApi[M]>[0]) => Promise<LinearResult<M>>
+}
+
+export function requestLinear<M extends LinearRequestMethod>(
+  target: RuntimeClientTarget,
+  method: M,
+  params: Parameters<LinearApi[M]>[0],
+  localOverride?: LinearRequests[M]
+): Promise<LinearResult<M>> {
+  if (target.kind === 'environment') {
+    return callRuntimeRpc<LinearResult<M>>(
+      target,
+      `linear.${method}` satisfies RpcMethodName,
+      params,
+      { timeoutMs: 30_000 }
+    )
+  }
+  if (localOverride) {
+    return localOverride(params)
+  }
+  const linear: LinearRequests = window.api.linear
+  return linear[method](params)
 }
 
 function normalizeLinearIssueCollectionResult(
@@ -186,14 +220,11 @@ export async function linearSearchIssuesForTarget(
   if (!isRuntimeProviderSearchQueryWithinLimit(query)) {
     return []
   }
-  return target.kind === 'environment'
-    ? callRuntimeRpc<LinearIssue[]>(
-        target,
-        'linear.searchIssues',
-        { query, limit, workspaceId: workspaceId ?? undefined },
-        { timeoutMs: 30_000 }
-      )
-    : window.api.linear.searchIssues({ query, limit, workspaceId: workspaceId ?? undefined })
+  return requestLinear(target, 'searchIssues', {
+    query,
+    limit,
+    workspaceId: workspaceId ?? undefined
+  })
 }
 
 export async function linearListIssues(

@@ -3,6 +3,7 @@ import type {
   RateLimitWindow
 } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { parseUsageNumber } from '../usage-number'
+import { emptyUsageResult } from '../empty-usage-result'
 
 export type MiniMaxUsageItem = {
   model_name?: unknown
@@ -26,15 +27,10 @@ export type MiniMaxUsageSnapshot = {
 export type MiniMaxModelList = string | readonly string[] | null | undefined
 
 export function makeMiniMaxUnavailable(error: string): ProviderRateLimits {
-  return {
-    provider: 'minimax',
-    session: null,
-    weekly: null,
-    updatedAt: Date.now(),
-    error,
-    status: 'unavailable',
-    usageMetadata: { failureKind: 'missing-credentials', source: 'web' }
-  }
+  return emptyUsageResult('minimax', Date.now(), 'unavailable', error, {
+    failureKind: 'missing-credentials',
+    source: 'web'
+  })
 }
 
 export function makeMiniMaxError(
@@ -43,15 +39,11 @@ export function makeMiniMaxError(
   // Localize credential-expiry guidance by source; raw errors remain English for logs.
   credentialSource?: 'api-key' | 'session-cookie'
 ): ProviderRateLimits {
-  return {
-    provider: 'minimax',
-    session: null,
-    weekly: null,
-    updatedAt: Date.now(),
-    error,
-    status: 'error',
-    usageMetadata: { failureKind, source: 'web', ...(credentialSource ? { credentialSource } : {}) }
-  }
+  return emptyUsageResult('minimax', Date.now(), 'error', error, {
+    failureKind,
+    source: 'web',
+    ...(credentialSource ? { credentialSource } : {})
+  })
 }
 
 function clampPercent(value: number): number {

@@ -31,10 +31,8 @@ export function recordWorkerProgress(
   return reloaded
 }
 
-export type DispatchProgressMethods = {
-  recordWorkerProgress: typeof recordWorkerProgress
+export function dispatchProgressMethods() {
+  return { recordWorkerProgress }
 }
 
-export function attachDispatchProgress(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, { recordWorkerProgress })
-}
+export type DispatchProgressMethods = ReturnType<typeof dispatchProgressMethods>

@@ -118,15 +118,6 @@ export function parentOfUncPath(p: string): string {
   return `${parts.uncRoot}${parentSegments.join(parts.separator)}`
 }
 
-export function driveBreadcrumbPath(
-  driveRoot: string,
-  segments: string[],
-  endIndex: number
-): string {
-  const kept = segments.slice(0, endIndex + 1)
-  return kept.length === 0 ? driveRoot : `${driveRoot}${kept.join('\\')}`
-}
-
 // Paths on the host a browser lists, spelled as that host spells them (desktop's server browser, the phone's).
 export function joinHostBrowsePath(
   resolvedPath: string,
