@@ -20,7 +20,7 @@ import * as Schema137 from '../mobile-web-bundle/locale-catalog-contract'
 import * as Schema156 from '../orchestration/dock/worker-dock'
 import * as Schema144 from '../orchestration/orchestration-crew'
 import * as Schema150 from '../orchestration/remote-owned-wire'
-import * as Schema224 from '../project/move/project-move-pause'
+import * as Schema225 from '../project/move/project-move-pause'
 import * as Schema167 from '../remote-runtime/full-duplex/peer-full-duplex-protocol'
 import * as Schema113 from '../remote-runtime/miod-lifecycle/miod-peer-desktops-contract'
 import * as Schema134 from '../remote-runtime/miod-lifecycle/miod-terminal-census'
@@ -126,7 +126,7 @@ import * as Schema131 from './host-management/miod-migration-params'
 import * as Schema177 from './host-management/recipe-vm-wake-params'
 import * as Schema175 from './host-management/runtime-client-capabilities-params'
 import * as Schema195 from './host-management/status-params'
-import * as Schema223 from './host-management/wsl-desktop-params'
+import * as Schema224 from './host-management/wsl-desktop-params'
 import * as Schema118 from './jira/jira-favourite-filter-params'
 import * as Schema117 from './jira/jira-params'
 import * as Schema212 from './jira/jira-quick-filter-params'
@@ -209,14 +209,15 @@ import * as Schema214 from './updater/updater-params'
 import * as Schema216 from './webhooks-params'
 import * as Schema217 from './workspace-cleanup/workspace-cleanup-runner-params'
 import * as Schema218 from './workspace-cleanup/workspace-cleanup-scan-params'
+import * as Schema220 from './workspace-cleanup/workspace-space-scan-params'
 import * as Schema120 from './workspace-layout/workspace-layout-held-panes-params'
 import * as Schema119 from './workspace-layout/workspace-layout-params'
 import * as Schema94 from './workspaces/folder-workspace-params'
 import * as Schema219 from './workspaces/workspace-ports-params'
 import * as Schema211 from './workspaces/workspace-view-collapse-params'
-import * as Schema222 from './workspaces/worktree-create-params'
-import * as Schema220 from './workspaces/worktree-params'
-import * as Schema221 from './workspaces/worktree-provisioned-root-params'
+import * as Schema223 from './workspaces/worktree-create-params'
+import * as Schema221 from './workspaces/worktree-params'
+import * as Schema222 from './workspaces/worktree-provisioned-root-params'
 import * as Schema185 from '../sidebar-list/catalog/repo-icon-data-urls-contract'
 import * as Schema184 from '../sidebar-list/feed/sidebar-inputs-feed-contract'
 import * as Schema188 from '../skills/bundled/bundled-skill-plan'
@@ -1569,60 +1570,61 @@ export const RPC_PARAMS_BY_METHOD = {
   'workspacePorts.probePage': Schema219.WorkspacePortProbePageParams,
   'workspacePorts.scan': Schema219.WorkspacePortScanParams,
   'workspacePorts.scanHost': Schema219.WorkspacePortScanHostParams,
-  'worktree.activate': Schema220.WorktreeActivate,
-  'worktree.adoptProvisionedRoot': Schema221.WorktreeAdoptProvisionedRoot,
-  'worktree.archive': Schema220.WorktreeArchive,
-  'worktree.autoName.availability': Schema220.WorktreeAutoNameParams,
-  'worktree.autoName.dismiss': Schema220.WorktreeAutoNameParams,
-  'worktree.autoName.retry': Schema220.WorktreeAutoNameParams,
-  'worktree.autoName.wait': Schema220.WorktreeAutoNameWaitParams,
-  'worktree.create': Schema222.WorktreeCreate,
-  'worktree.detectedList': Schema220.WorktreeDetectedListParams,
-  'worktree.forceDeleteBranch': Schema220.WorktreeForceDeleteBranch,
+  'workspaceSpace.scan': Schema220.WorkspaceSpaceScanParams,
+  'worktree.activate': Schema221.WorktreeActivate,
+  'worktree.adoptProvisionedRoot': Schema222.WorktreeAdoptProvisionedRoot,
+  'worktree.archive': Schema221.WorktreeArchive,
+  'worktree.autoName.availability': Schema221.WorktreeAutoNameParams,
+  'worktree.autoName.dismiss': Schema221.WorktreeAutoNameParams,
+  'worktree.autoName.retry': Schema221.WorktreeAutoNameParams,
+  'worktree.autoName.wait': Schema221.WorktreeAutoNameWaitParams,
+  'worktree.create': Schema223.WorktreeCreate,
+  'worktree.detectedList': Schema221.WorktreeDetectedListParams,
+  'worktree.forceDeleteBranch': Schema221.WorktreeForceDeleteBranch,
   'worktree.lineageList': null,
-  'worktree.list': Schema220.WorktreeListParams,
-  'worktree.listRetiredNames': Schema220.WorktreeDetectedListParams,
-  'worktree.persistSortOrder': Schema220.WorktreeSortOrder,
-  'worktree.prefetchCreateBase': Schema222.WorktreePrefetchCreateBase,
-  'worktree.previewNestedRemoval': Schema220.WorktreePreviewNestedRemoval,
-  'worktree.ps': Schema220.WorktreePsParams,
+  'worktree.list': Schema221.WorktreeListParams,
+  'worktree.listRetiredNames': Schema221.WorktreeDetectedListParams,
+  'worktree.persistSortOrder': Schema221.WorktreeSortOrder,
+  'worktree.prefetchCreateBase': Schema223.WorktreePrefetchCreateBase,
+  'worktree.previewNestedRemoval': Schema221.WorktreePreviewNestedRemoval,
+  'worktree.ps': Schema221.WorktreePsParams,
   'worktree.releaseBotHome': Schema34.WorktreeReleaseBotHome,
-  'worktree.resolveCallerParent': Schema220.WorktreeResolveCallerParent,
-  'worktree.resolveMrBase': Schema220.WorktreeResolveMrBase,
-  'worktree.resolvePrBase': Schema220.WorktreeResolvePrBase,
-  'worktree.restore': Schema220.WorktreeRestore,
-  'worktree.rm': Schema220.WorktreeRemoveRequest,
-  'worktree.runApprovedSetup': Schema220.WorktreeRunApprovedSetup,
-  'worktree.set': Schema220.WorktreeSet,
-  'worktree.show': Schema220.WorktreeShow,
-  'worktree.sleep': Schema220.WorktreeSleepParams,
-  'worktree.teardownMissingTerminals': Schema220.WorktreeTeardownMissingTerminalsParams,
-  'wslHosts.add': Schema223.WslHostAddParams,
-  'wslHosts.checkPath': Schema223.WslDesktopPathParams,
-  'wslHosts.connect': Schema223.WslHostConnectParams,
-  'wslHosts.focusHost': Schema223.WslHostFocusParams,
+  'worktree.resolveCallerParent': Schema221.WorktreeResolveCallerParent,
+  'worktree.resolveMrBase': Schema221.WorktreeResolveMrBase,
+  'worktree.resolvePrBase': Schema221.WorktreeResolvePrBase,
+  'worktree.restore': Schema221.WorktreeRestore,
+  'worktree.rm': Schema221.WorktreeRemoveRequest,
+  'worktree.runApprovedSetup': Schema221.WorktreeRunApprovedSetup,
+  'worktree.set': Schema221.WorktreeSet,
+  'worktree.show': Schema221.WorktreeShow,
+  'worktree.sleep': Schema221.WorktreeSleepParams,
+  'worktree.teardownMissingTerminals': Schema221.WorktreeTeardownMissingTerminalsParams,
+  'wslHosts.add': Schema224.WslHostAddParams,
+  'wslHosts.checkPath': Schema224.WslDesktopPathParams,
+  'wslHosts.connect': Schema224.WslHostConnectParams,
+  'wslHosts.focusHost': Schema224.WslHostFocusParams,
   'wslHosts.getCapability': null,
   'wslHosts.getStatuses': null,
   'wslHosts.listDistros': null,
-  'wslHosts.remove': Schema223.WslHostIdParams,
-  'wslHosts.setVisibleWork': Schema223.WslHostVisibleWorkParams,
+  'wslHosts.remove': Schema224.WslHostIdParams,
+  'wslHosts.setVisibleWork': Schema224.WslHostVisibleWorkParams,
   'wslHosts.subscribe': null,
-  'wslMove.answerOrchestratorSleptPanes': Schema223.WslMoveSleptPanesParams,
-  'wslMove.answerPause': Schema224.projectMovePauseResponseSchema,
-  'wslMove.cancel': Schema223.WslDistroParams,
+  'wslMove.answerOrchestratorSleptPanes': Schema224.WslMoveSleptPanesParams,
+  'wslMove.answerPause': Schema225.projectMovePauseResponseSchema,
+  'wslMove.cancel': Schema224.WslDistroParams,
   'wslMove.isRunning': null,
   'wslMove.listMovedProjects': null,
   'wslMove.listOrchestrator': null,
   'wslMove.listPendingRendererRewrites': null,
   'wslMove.listUnfinished': null,
-  'wslMove.orchestratorProjectOpened': Schema223.WslDistroParams,
-  'wslMove.orchestratorUserAction': Schema223.WslMoveActionParams,
-  'wslMove.preview': Schema223.WslMoveParams,
-  'wslMove.recordStoreRewritten': Schema223.WslMoveLedgerParams,
-  'wslMove.start': Schema223.WslMoveParams,
+  'wslMove.orchestratorProjectOpened': Schema224.WslDistroParams,
+  'wslMove.orchestratorUserAction': Schema224.WslMoveActionParams,
+  'wslMove.preview': Schema224.WslMoveParams,
+  'wslMove.recordStoreRewritten': Schema224.WslMoveLedgerParams,
+  'wslMove.start': Schema224.WslMoveParams,
   'wslMove.subscribe': null,
   'wslMove.unsubscribe': null,
-  'wslMove.useProjectHereAgain': Schema223.WslMoveUseLocallyParams
+  'wslMove.useProjectHereAgain': Schema224.WslMoveUseLocallyParams
 } as const
 
 // Why: these methods bind a schema the shared contract cannot hold because its value

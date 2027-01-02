@@ -21,6 +21,7 @@ import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { Switch } from '@/components/ui/switch'
 import { getBrowserExtensionsSearchEntry } from './browser-extensions-search'
 import { BrowserExtensionsWebStoreInstall } from './BrowserExtensionsWebStoreInstall'
+import { isTauriNativeHost } from '@/web/tauri-native-host'
 
 type BrowserExtensionsSectionProps = SettingsBinding & {
   profileId: string
@@ -156,14 +157,38 @@ export function BrowserExtensionsSection({
   } | null>(null)
   const [revision, setRevision] = useState(0)
   const [busyId, setBusyId] = useState<string | null>(null)
-
-  // Why: the store page, the toolbar, updates and failed loads change the list outside Settings.
-  useEffect(
-    () => window.api.browser.onExtensionsChanged(() => setRevision((value) => value + 1)),
-    []
-  )
+  const [supportsExtensions, setSupportsExtensions] = useState<boolean>(() => !isTauriNativeHost())
 
   useEffect(() => {
+    const getCapabilities = window.api.browser.getCapabilities
+    if (!getCapabilities) {
+      return
+    }
+    let cancelled = false
+    void getCapabilities()
+      .then((capabilities) => {
+        if (!cancelled && capabilities && typeof capabilities.supportsExtensions === 'boolean') {
+          setSupportsExtensions(capabilities.supportsExtensions)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Why: the store page, the toolbar, updates and failed loads change the list outside Settings.
+  useEffect(() => {
+    if (!supportsExtensions) {
+      return
+    }
+    return window.api.browser.onExtensionsChanged(() => setRevision((value) => value + 1))
+  }, [supportsExtensions])
+
+  useEffect(() => {
+    if (!supportsExtensions) {
+      return
+    }
     let cancelled = false
     void window.api.browser.extensionsList({ profileId }).then((result) => {
       if (!cancelled) {
@@ -173,7 +198,7 @@ export function BrowserExtensionsSection({
     return () => {
       cancelled = true
     }
-  }, [profileId, revision])
+  }, [profileId, revision, supportsExtensions])
 
   const result = listing?.profileId === profileId ? listing.result : null
   const active = result?.active === true
@@ -232,49 +257,56 @@ export function BrowserExtensionsSection({
         <div className="min-w-0 space-y-0.5">
           <Label>{entry.title}</Label>
           <p className="text-xs text-muted-foreground">
-            {blocked
+            {!supportsExtensions
               ? t(
-                  'settings.browser.extensions.teamDisabled',
-                  'Browser extensions are turned off by your team.'
+                  'settings.browser.extensions.tauriUnsupported',
+                  'Browser extensions are not supported in the Tauri WebView.'
                 )
-              : t(
-                  'settings.browser.extensions.profileDescription',
-                  'Extensions turned on here run in tabs that use the {{profile}} profile.',
-                  { profile: profileLabel }
-                )}
+              : blocked
+                ? t(
+                    'settings.browser.extensions.teamDisabled',
+                    'Browser extensions are turned off by your team.'
+                  )
+                : t(
+                    'settings.browser.extensions.profileDescription',
+                    'Extensions turned on here run in tabs that use the {{profile}} profile.',
+                    { profile: profileLabel }
+                  )}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {enabled ? (
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={!active || busyId !== null}
-              onClick={() => void loadUnpacked()}
-            >
-              <FolderOpen className="size-3" />
-              {t('settings.browser.extensions.loadUnpacked', 'Load unpacked…')}
-            </Button>
-          ) : null}
-          <Switch
-            checked={enabled}
-            disabled={blocked}
-            aria-label={t(
-              'settings.browser.extensions.enabledToggleLabel',
-              'Turn browser extensions on or off'
-            )}
-            onCheckedChange={() => updateSettings({ browserExtensionsEnabled: !enabled })}
-          />
-        </div>
+        {supportsExtensions ? (
+          <div className="flex shrink-0 items-center gap-2">
+            {enabled ? (
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={!active || busyId !== null}
+                onClick={() => void loadUnpacked()}
+              >
+                <FolderOpen className="size-3" />
+                {t('settings.browser.extensions.loadUnpacked', 'Load unpacked…')}
+              </Button>
+            ) : null}
+            <Switch
+              checked={enabled}
+              disabled={blocked}
+              aria-label={t(
+                'settings.browser.extensions.enabledToggleLabel',
+                'Turn browser extensions on or off'
+              )}
+              onCheckedChange={() => updateSettings({ browserExtensionsEnabled: !enabled })}
+            />
+          </div>
+        ) : null}
       </div>
-      {enabled ? (
+      {supportsExtensions && enabled ? (
         <BrowserExtensionsWebStoreInstall
           profileId={profileId}
           disabled={!active || busyId !== null}
           onFinished={() => setRevision((value) => value + 1)}
         />
       ) : null}
-      {enabled && active && result.extensions.length === 0 ? (
+      {supportsExtensions && enabled && active && result.extensions.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           {t(
             'settings.browser.extensions.empty',
@@ -282,7 +314,7 @@ export function BrowserExtensionsSection({
           )}
         </p>
       ) : null}
-      {enabled && active && result.extensions.length > 0 ? (
+      {supportsExtensions && enabled && active && result.extensions.length > 0 ? (
         <div className="space-y-2">
           {result.extensions.map((extension) => (
             <ExtensionRow

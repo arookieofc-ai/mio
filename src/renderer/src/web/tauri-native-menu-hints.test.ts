@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../i18n/i18n', () => ({
+  i18n: { on: vi.fn(), off: vi.fn() },
   translate: (key: string, fallback: string) => (key === 'menu.file' ? 'File (zh)' : fallback)
 }))
 vi.mock('./tauri-native-host', () => ({
@@ -36,5 +37,13 @@ describe('computeTauriMenuUpdates', () => {
     const updates = computeTauriMenuUpdates('win32', {})
     const settings = updates.find((u) => u.id === 'file-settings')
     expect(settings).toBeDefined()
+  })
+
+  it('omits Windows/Linux-only menu ids on macOS', () => {
+    const updates = computeTauriMenuUpdates('darwin')
+    const ids = updates.map((u) => u.id)
+    expect(ids).not.toContain('menu-section-file')
+    expect(ids).not.toContain('edit-copy')
+    expect(updates.find((u) => u.id === 'file-quit')?.baseText).toBe('Quit')
   })
 })

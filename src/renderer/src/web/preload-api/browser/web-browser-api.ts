@@ -1,8 +1,19 @@
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
+import type { BrowserCapabilities } from '../../../../../shared/desktop-api/api/browser/browser-api'
 import { translate } from '@/i18n/i18n'
-import { noopUnsubscribe } from '../web-storage'
+import { isTauriNativeHost } from '../../tauri-native-host'
+import { getBrowserPlatform, noopUnsubscribe } from '../web-storage'
 
-function desktopOnlyExtensionsResult(): { ok: false; error: string } {
+function extensionsUnsupportedResult(): { ok: false; error: string } {
+  if (isTauriNativeHost()) {
+    return {
+      ok: false,
+      error: translate(
+        'settings.browser.extensions.tauriUnsupported',
+        'Browser extensions are not supported in the Tauri WebView.'
+      )
+    }
+  }
   return {
     ok: false,
     error: translate(
@@ -12,9 +23,28 @@ function desktopOnlyExtensionsResult(): { ok: false; error: string } {
   }
 }
 
+function webBrowserCapabilities(): BrowserCapabilities {
+  return {
+    platform: getBrowserPlatform(),
+    supportsCdp: false,
+    supportsHttpAuth: false,
+    supportsCertificateBypass: false,
+    supportsCookieImport: false,
+    supportsSafariCookieImport: false,
+    supportsExtensions: false,
+    supportsPasswords: false,
+    supportsSitePermissions: false,
+    supportsScriptEval: false,
+    supportsForceReload: false,
+    supportsSelectionScreenshot: false,
+    supportsViewportOverride: false
+  }
+}
+
 export function createBrowserApi(): NonNullable<Partial<PreloadApi>['browser']> {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a partial stub; withFallback in web-preload-api answers every browser member it omits.
   return {
+    getCapabilities: () => Promise.resolve(webBrowserCapabilities()),
     preparePageAttach: () => Promise.reject(new Error('Browser pages require desktop')),
     reportGuestVisibility: () => {},
     refuseGuestIdleDiscard: () => {},
@@ -125,23 +155,23 @@ export function createBrowserApi(): NonNullable<Partial<PreloadApi>['browser']> 
     sitePermissionsSet: () => Promise.resolve([]),
     notifyActiveTabChanged: () => Promise.resolve(false),
     extensionsList: () => Promise.resolve({ active: false, extensions: [] }),
-    extensionsSetEnabled: () => Promise.resolve(desktopOnlyExtensionsResult()),
-    extensionsRemove: () => Promise.resolve(desktopOnlyExtensionsResult()),
-    extensionsLoadUnpacked: () => Promise.resolve(desktopOnlyExtensionsResult()),
-    extensionsReload: () => Promise.resolve(desktopOnlyExtensionsResult()),
-    extensionsOpenOptions: () => Promise.resolve(desktopOnlyExtensionsResult()),
-    extensionsReviewUpdate: () => Promise.resolve(desktopOnlyExtensionsResult()),
+    extensionsSetEnabled: () => Promise.resolve(extensionsUnsupportedResult()),
+    extensionsRemove: () => Promise.resolve(extensionsUnsupportedResult()),
+    extensionsLoadUnpacked: () => Promise.resolve(extensionsUnsupportedResult()),
+    extensionsReload: () => Promise.resolve(extensionsUnsupportedResult()),
+    extensionsOpenOptions: () => Promise.resolve(extensionsUnsupportedResult()),
+    extensionsReviewUpdate: () => Promise.resolve(extensionsUnsupportedResult()),
     onExtensionsChanged: () => noopUnsubscribe,
     extensionsToolbarState: () => Promise.resolve(null),
-    extensionsSetPinned: () => Promise.resolve(desktopOnlyExtensionsResult()),
-    extensionsActivateAction: () => Promise.resolve(desktopOnlyExtensionsResult()),
+    extensionsSetPinned: () => Promise.resolve(extensionsUnsupportedResult()),
+    extensionsActivateAction: () => Promise.resolve(extensionsUnsupportedResult()),
     extensionsPageIcon: () => Promise.resolve(null),
     onExtensionsToolbarChanged: () => noopUnsubscribe,
     onExtensionsPopupRequested: () => noopUnsubscribe,
     onRequestTabActivate: () => noopUnsubscribe,
     replyTabActivate: () => {},
     extensionsInstallFromWebStore: () =>
-      Promise.resolve({ status: 'failed', error: desktopOnlyExtensionsResult().error }),
+      Promise.resolve({ status: 'failed', error: extensionsUnsupportedResult().error }),
     onExtensionInstallPrompt: () => noopUnsubscribe,
     onExtensionInstallPromptClosed: () => noopUnsubscribe,
     respondExtensionInstallPrompt: () => Promise.resolve(false),

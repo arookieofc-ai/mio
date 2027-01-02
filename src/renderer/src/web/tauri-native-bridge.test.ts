@@ -95,7 +95,7 @@ describe('tauri native bridge', () => {
   })
 
   it('provides native paste, selection, and focus-tracking surfaces', async () => {
-    installTauriHost()
+    const host = installTauriHost()
     const execCommand = vi.fn()
     vi.stubGlobal('document', { execCommand })
     const { createTauriNativeUiApi } = await import('./tauri-native-bridge')
@@ -111,16 +111,26 @@ describe('tauri native bridge', () => {
       'copy'
     ])
 
-    // Focus mirrors and the macOS traffic-light sync are present so callers
-    // keep the same contract; they are inert on Tauri, whose shortcut routing
-    // lives in the renderer keydown path.
+    // Focus mirrors stay inert on Tauri (shortcut routing lives in the renderer),
+    // while traffic-light sync and rich-markdown context menu bridge to Rust.
     ui.setMarkdownEditorFocused?.(true)
     ui.setTerminalInputFocused?.(true)
     ui.setFloatingFocus?.({ panelFocused: true, terminalFocused: true })
     ui.setShortcutRecorderFocused?.(true)
+    const richCmd = vi.fn()
+    const unsubscribeRich = ui.onRichMarkdownContextCommand?.(richCmd)
+    expect(unsubscribeRich).toBeTypeOf('function')
+    await Promise.resolve()
+    await Promise.resolve()
     ui.setRichMarkdownContextMenuTarget?.(null)
     ui.syncTrafficLights?.(1.2)
-    expect(ui.onRichMarkdownContextCommand?.(vi.fn())).toBeTypeOf('function')
+    expect(host.invoke).toHaveBeenCalledWith('mio_set_rich_markdown_context_menu_target', {
+      target: null
+    })
+    expect(host.invoke).toHaveBeenCalledWith('mio_sync_traffic_lights', { zoomFactor: 1.2 })
+    host.emit('ui:rich-markdown-context-command', { command: 'bold', x: 10, y: 20 })
+    expect(richCmd).toHaveBeenCalledWith({ command: 'bold', x: 10, y: 20 })
+    unsubscribeRich?.()
   })
 
   it('durably checkpoints renderer state before a native relaunch', async () => {

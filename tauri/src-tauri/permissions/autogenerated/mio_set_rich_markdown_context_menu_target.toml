@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mio-set-rich-markdown-context-menu-target"
+description = "Enables the mio_set_rich_markdown_context_menu_target command without any pre-configured scope."
+commands.allow = ["mio_set_rich_markdown_context_menu_target"]
+
+[[permission]]
+identifier = "deny-mio-set-rich-markdown-context-menu-target"
+description = "Denies the mio_set_rich_markdown_context_menu_target command without any pre-configured scope."
+commands.deny = ["mio_set_rich_markdown_context_menu_target"]

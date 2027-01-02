@@ -62,7 +62,10 @@ export function startMiodBrowserProvider(
       listEngineSessionTabs: (worktreeId) => provider?.listEngineSessionTabs?.(worktreeId) ?? [],
       headless: true,
       clientHostingWithoutEngine: true,
-      isAvailable: engineAvailable
+      isAvailable: engineAvailable,
+      extensionsUnsupportedReason: desktop
+        ? 'Browser extensions are not supported in the Tauri desktop WebView.'
+        : undefined
     }
   )
   const ready = Promise.resolve()

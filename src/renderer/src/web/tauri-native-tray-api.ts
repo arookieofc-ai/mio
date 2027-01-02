@@ -46,7 +46,7 @@ async function readTrayIdentity(): Promise<{ isDev: boolean; devLabel: string | 
 
 function isTrayPlatform(): boolean {
   const platform = getBrowserPlatform()
-  return platform === 'win32' || platform === 'darwin'
+  return platform === 'win32' || platform === 'darwin' || platform === 'linux'
 }
 
 export async function ensureTauriSystemTray(): Promise<boolean> {

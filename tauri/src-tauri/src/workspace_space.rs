@@ -261,13 +261,33 @@ fn base_row(repo: &ScanRepo, worktree: &ScanWorktree, scanned_at: u128, host_id:
     })
 }
 
-fn unavailable_row(
+fn remote_degraded_details(repo: &ScanRepo, host_id: &str) -> (&'static str, &'static str) {
+    if host_id.starts_with("ssh:")
+        || repo
+            .connection_id
+            .as_deref()
+            .is_some_and(|connection| !connection.is_empty())
+    {
+        (
+            "ssh-remote-scan-unavailable",
+            "Remote SSH workspace storage scan is unavailable without a remote Mio runtime.",
+        )
+    } else {
+        (
+            "remote-runtime-unconnected",
+            "Remote workspace storage scan is unavailable while this host is disconnected.",
+        )
+    }
+}
+
+fn unavailable_row_with_reason(
     repo: &ScanRepo,
     worktree: &ScanWorktree,
     scanned_at: u128,
     host_id: &str,
     status: &str,
     error: &str,
+    degraded_reason: Option<&str>,
 ) -> Value {
     let mut row = base_row(repo, worktree, scanned_at, host_id);
     if let Some(object) = row.as_object_mut() {
@@ -281,8 +301,22 @@ fn unavailable_row(
             ("omittedTopLevelItemCount".to_string(), json!(0)),
             ("omittedTopLevelSizeBytes".to_string(), json!(0)),
         ]);
+        if let Some(reason) = degraded_reason {
+            object.insert("degradedReason".to_string(), json!(reason));
+        }
     }
     row
+}
+
+fn unavailable_row(
+    repo: &ScanRepo,
+    worktree: &ScanWorktree,
+    scanned_at: u128,
+    host_id: &str,
+    status: &str,
+    error: &str,
+) -> Value {
+    unavailable_row_with_reason(repo, worktree, scanned_at, host_id, status, error, None)
 }
 
 fn scanned_row(
@@ -445,10 +479,53 @@ fn analyze_workspace_space(app: AppHandle, input: ScanInput, token: Arc<AtomicBo
         let mut repo_rows = Vec::new();
         let mut repo_error = None;
         if is_remote {
-            repo_error = Some(format!(
-                "Host {repo_host} is not reachable from the local Tauri process."
-            ));
-            unavailable_worktree_count += 1;
+            let (reason, message) = remote_degraded_details(repo, repo_host);
+            if repo_worktrees.is_empty() {
+                repo_error = Some(message.to_string());
+                unavailable_worktree_count += 1;
+            } else {
+                for worktree in repo_worktrees {
+                    if cancelled(&token) {
+                        return json!({ "ok": false, "cancelled": true });
+                    }
+                    let host = host_id(repo, worktree);
+                    let (wt_reason, wt_message) = remote_degraded_details(repo, &host);
+                    unavailable_worktree_count += 1;
+                    let row = unavailable_row_with_reason(
+                        repo,
+                        worktree,
+                        scanned_at,
+                        &host,
+                        "unavailable",
+                        wt_message,
+                        Some(wt_reason),
+                    );
+                    repo_rows.push(row.clone());
+                    rows.push(row);
+                    emit_progress(
+                        &app,
+                        json!({
+                            "scanId": scan_id.clone(),
+                            "state": "running",
+                            "startedAt": scanned_at,
+                            "updatedAt": chrono_like_now_millis(),
+                            "totalRepoCount": total_repo_count,
+                            "scannedRepoCount": scanned_repo_count,
+                            "totalWorktreeCount": input.worktrees.len(),
+                            "scannedWorktreeCount": scanned_worktree_count,
+                            "currentRepoDisplayName": repo.display_name,
+                            "currentWorktreeDisplayName": Value::Null,
+                            "completedMeasurements": [{
+                                "worktreeId": worktree.id,
+                                "executionHostId": host,
+                                "status": "unavailable",
+                                "sizeBytes": 0,
+                            }]
+                        }),
+                    );
+                }
+            }
+            let _ = reason;
         } else {
             for worktree in repo_worktrees {
                 if cancelled(&token) {
@@ -471,14 +548,16 @@ fn analyze_workspace_space(app: AppHandle, input: ScanInput, token: Arc<AtomicBo
                 );
                 let host = host_id(repo, worktree);
                 let row = if host != "local" {
+                    let (wt_reason, wt_message) = remote_degraded_details(repo, &host);
                     unavailable_worktree_count += 1;
-                    unavailable_row(
+                    unavailable_row_with_reason(
                         repo,
                         worktree,
                         scanned_at,
                         &host,
                         "unavailable",
-                        &format!("Host {host} is not reachable from the local Tauri process."),
+                        wt_message,
+                        Some(wt_reason),
                     )
                 } else {
                     let mut entry_count = 0;
@@ -806,4 +885,62 @@ pub fn mio_workspace_space_get_cached_analysis() -> Option<Value> {
         return None;
     }
     parsed.get("analysis").cloned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_repo(execution_host_id: Option<&str>, connection_id: Option<&str>) -> ScanRepo {
+        ScanRepo {
+            id: "repo-1".to_string(),
+            path: "/srv/app".to_string(),
+            display_name: "app".to_string(),
+            connection_id: connection_id.map(str::to_string),
+            execution_host_id: execution_host_id.map(str::to_string),
+        }
+    }
+
+    fn sample_worktree(host_id: Option<&str>) -> ScanWorktree {
+        ScanWorktree {
+            id: "wt-1".to_string(),
+            repo_id: "repo-1".to_string(),
+            display_name: "main".to_string(),
+            path: "/srv/app".to_string(),
+            branch: "main".to_string(),
+            is_main_worktree: true,
+            is_sparse: false,
+            last_activity_at: 100,
+            host_id: host_id.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn classifies_ssh_and_remote_runtime_degraded_states() {
+        let ssh_repo = sample_repo(Some("ssh:devbox"), Some("devbox"));
+        let (reason, msg) = remote_degraded_details(&ssh_repo, "ssh:devbox");
+        assert_eq!(reason, "ssh-remote-scan-unavailable");
+        assert!(!msg.contains("local Tauri process"));
+
+        let runtime_repo = sample_repo(Some("runtime:env-1"), None);
+        let (reason, msg) = remote_degraded_details(&runtime_repo, "runtime:env-1");
+        assert_eq!(reason, "remote-runtime-unconnected");
+        assert!(!msg.contains("local Tauri process"));
+
+        let row = unavailable_row_with_reason(
+            &runtime_repo,
+            &sample_worktree(Some("runtime:env-1")),
+            1234,
+            "runtime:env-1",
+            "unavailable",
+            msg,
+            Some(reason),
+        );
+        assert_eq!(row.get("status").and_then(Value::as_str), Some("unavailable"));
+        assert_eq!(row.get("isRemote").and_then(Value::as_bool), Some(true));
+        assert_eq!(
+            row.get("degradedReason").and_then(Value::as_str),
+            Some("remote-runtime-unconnected")
+        );
+    }
 }

@@ -29,9 +29,18 @@ function update(browserPageId: string, patch: Partial<PageState>): void {
   }
 }
 
+export function hasBrowserPasswordsApi(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.api) &&
+    'browserPasswords' in window.api &&
+    Boolean(window.api.browserPasswords)
+  )
+}
+
 // Why one app-wide subscription: a save offer must not be lost while its pane is between mounts.
 function install(): void {
-  if (installed || !window.api?.browserPasswords) {
+  if (installed || !hasBrowserPasswordsApi()) {
     return
   }
   installed = true

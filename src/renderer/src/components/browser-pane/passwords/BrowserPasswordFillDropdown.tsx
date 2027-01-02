@@ -16,6 +16,7 @@ import type {
 } from '../../../../../shared/browser/passwords/browser-passwords-types'
 import {
   clearBrowserPasswordFocusedField,
+  hasBrowserPasswordsApi,
   isBrowserPasswordFillClickAllowed,
   useBrowserPasswordPageState
 } from './browser-password-page-store'
@@ -72,7 +73,12 @@ export function BrowserPasswordFillDropdown({
   useGuestEscape(browserPageId, isActive && Boolean(focusedField?.suggestions.length), () =>
     clearBrowserPasswordFocusedField(browserPageId)
   )
-  if (!isActive || !focusedField || focusedField.suggestions.length === 0) {
+  if (
+    !isActive ||
+    !hasBrowserPasswordsApi() ||
+    !focusedField ||
+    focusedField.suggestions.length === 0
+  ) {
     return null
   }
   const style = anchorStyle(focusedField, containerRef.current, webviewRef.current)

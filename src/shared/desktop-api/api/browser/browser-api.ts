@@ -78,7 +78,25 @@ import type {
   BrowserClientPageRendererRequest
 } from '../../../browser/client-hosting/browser-client-page-renderer-protocol'
 
+export type BrowserCapabilities = {
+  platform: string
+  supportsCdp: boolean
+  supportsHttpAuth: boolean
+  supportsCertificateBypass: boolean
+  supportsCookieImport: boolean
+  supportsSafariCookieImport: boolean
+  supportsExtensions: boolean
+  supportsPasswords: boolean
+  supportsSitePermissions: boolean
+  supportsScriptEval: boolean
+  supportsForceReload: boolean
+  supportsSelectionScreenshot: boolean
+  supportsViewportOverride: boolean
+}
+
 export type BrowserApi = {
+  /** Capabilities supported by the active browser host shell. */
+  getCapabilities?: () => Promise<BrowserCapabilities>
   /** Absent on clients that host no browser guests, including web clients. */
   readClientHostId?: () => string | null
   onClientPageRendererRequest?: (

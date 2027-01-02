@@ -12,5 +12,10 @@ export const LAZY_WORKSPACE_CLEANUP_RPC_METHOD_GROUPS: readonly LazyRpcMethodGro
       return [...WORKSPACE_CLEANUP_RUNNER_METHODS, ...WORKSPACE_CLEANUP_SCAN_METHODS]
     },
     { streamingNames: ['workspaceCleanup.scanStream'] }
-  )
+  ),
+  prefixRpcMethodGroup(['workspaceSpace.'], async () => {
+    const { WORKSPACE_SPACE_SCAN_METHODS } =
+      await import('./workspaces/workspace-space-scan-method')
+    return [...WORKSPACE_SPACE_SCAN_METHODS]
+  })
 ]

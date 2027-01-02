@@ -83,10 +83,6 @@ export function createTauriNativeAppApi(): Partial<AppApi> {
     // fallback only applies off the Tauri host.
     getWindowsAdministratorStatus: () =>
       invokeNative<boolean | null>('mio_get_windows_administrator_status'),
-    // Why native: the tour surface resolves tile art against this base.
-    // Rust answers the same /@fs dev and file:// packaged shapes as
-    // Electron, so the web / fallback only applies off the Tauri host.
-    getFeatureWallAssetBaseUrl: () => invokeNative<string>('mio_get_feature_wall_asset_base_url'),
     // Why miod: floating cwd, markdown directory and trust live in the owned runtime like
     // Electron main, so the web empty-string/null fallbacks only apply off the Tauri host.
     getFloatingTerminalCwd: (args) =>
@@ -176,8 +172,6 @@ export function createTauriNativeAppNamespaceApi(): Pick<PreloadApi, 'app'> {
       getIdentity: api.getIdentity ?? fallback.getIdentity,
       getWindowsAdministratorStatus:
         api.getWindowsAdministratorStatus ?? fallback.getWindowsAdministratorStatus,
-      getFeatureWallAssetBaseUrl:
-        api.getFeatureWallAssetBaseUrl ?? fallback.getFeatureWallAssetBaseUrl,
       holdsStructuredAgentSessions:
         api.holdsStructuredAgentSessions ?? fallback.holdsStructuredAgentSessions,
       onStructuredAgentSessionsHeldChanged:

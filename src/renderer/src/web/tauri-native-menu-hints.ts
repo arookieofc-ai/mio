@@ -6,7 +6,10 @@
 import { getEffectiveKeybindingsForAction } from '../../../shared/keybindings/effective'
 import { formatKeybindingList } from '../../../shared/keybindings/formatting'
 import type { KeybindingActionId } from '../../../shared/keybindings/types'
-import { translate } from '../i18n/i18n'
+import { i18n, translate } from '../i18n/i18n'
+import { getBrowserPlatform } from './preload-api/web-storage'
+import { invokeNative, isTauriNativeHost } from './tauri-native-host'
+import { rebuildTauriSystemTray } from './tauri-native-tray-api'
 
 export type TauriMenuItemUpdate = {
   id: string
@@ -64,9 +67,14 @@ export const TAURI_MENU_HINT_BINDINGS: readonly TauriMenuHintBinding[] = [
 ]
 
 // Menu items that are not rebindable but still need a locale-aware label.
-// `hint: null` keeps the spec''s static label when no translation applies.
-const TAURI_MENU_LABEL_BINDINGS: readonly { id: string; i18nKey: string; baseText: string }[] = [
-  { id: 'menu-section-file', i18nKey: 'menu.file', baseText: 'File' },
+// `hint: null` keeps the spec's static label when no translation applies.
+const TAURI_MENU_LABEL_BINDINGS: readonly {
+  id: string
+  i18nKey: string
+  baseText: string
+  nonMacOnly?: boolean
+}[] = [
+  { id: 'menu-section-file', i18nKey: 'menu.file', baseText: 'File', nonMacOnly: true },
   { id: 'menu-section-edit', i18nKey: 'menu.edit', baseText: 'Edit' },
   { id: 'menu-section-view', i18nKey: 'menu.view', baseText: 'View' },
   { id: 'menu-section-window', i18nKey: 'menu.window', baseText: 'Window' },
@@ -85,7 +93,7 @@ const TAURI_MENU_LABEL_BINDINGS: readonly { id: string; i18nKey: string; baseTex
     i18nKey: 'menu.gettingStarted',
     baseText: 'Getting Started with Mio'
   },
-  { id: 'edit-copy', i18nKey: 'menu.copy', baseText: 'Copy' },
+  { id: 'edit-copy', i18nKey: 'menu.copy', baseText: 'Copy', nonMacOnly: true },
   { id: 'edit-paste', i18nKey: 'menu.paste', baseText: 'Paste' },
   { id: 'edit-select-all', i18nKey: 'menu.selectAll', baseText: 'Select All' },
   { id: 'view-reload', i18nKey: 'menu.reload', baseText: 'Reload' },
@@ -130,8 +138,59 @@ export function computeTauriMenuUpdates(
       hint: bindings.length ? formatKeybindingList(bindings, platform) : null
     })
   }
-  for (const { id, i18nKey, baseText } of TAURI_MENU_LABEL_BINDINGS) {
-    updates.push({ id, baseText: translate(i18nKey, baseText), hint: null })
+  for (const { id, i18nKey, baseText, nonMacOnly } of TAURI_MENU_LABEL_BINDINGS) {
+    if (nonMacOnly && platform === 'darwin') {
+      continue
+    }
+    const fallback = id === 'file-quit' && platform !== 'win32' ? 'Quit' : baseText
+    updates.push({ id, baseText: translate(i18nKey, fallback), hint: null })
   }
   return updates
+}
+
+export async function syncTauriMenuHints(
+  overrides?: Parameters<typeof getEffectiveKeybindingsForAction>[2]
+): Promise<void> {
+  if (!isTauriNativeHost()) {
+    return
+  }
+  const updates = computeTauriMenuUpdates(getBrowserPlatform(), overrides)
+  await invokeNative('mio_menu_set_hints', { args: { updates } }).catch(() => {})
+}
+
+let menuHintsSyncInstalled = false
+
+export function installTauriMenuHintsSync(): () => void {
+  if (!isTauriNativeHost() || menuHintsSyncInstalled) {
+    return () => {}
+  }
+  menuHintsSyncInstalled = true
+  let latestOverrides: Parameters<typeof getEffectiveKeybindingsForAction>[2]
+  const push = (): void => {
+    void syncTauriMenuHints(latestOverrides)
+  }
+  const unsubKeybindings =
+    window.api?.keybindings?.onChanged((snapshot) => {
+      latestOverrides = snapshot.overrides
+      push()
+    }) ?? (() => {})
+  const onLanguageChanged = (): void => {
+    push()
+    void rebuildTauriSystemTray()
+  }
+  i18n.on('languageChanged', onLanguageChanged)
+  void window.api?.keybindings
+    ?.get()
+    .then((snapshot) => {
+      latestOverrides = snapshot.overrides
+      push()
+    })
+    .catch(() => {
+      push()
+    })
+  return () => {
+    menuHintsSyncInstalled = false
+    unsubKeybindings()
+    i18n.off('languageChanged', onLanguageChanged)
+  }
 }

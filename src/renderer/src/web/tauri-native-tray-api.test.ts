@@ -49,12 +49,19 @@ describe('tauri native tray api', () => {
     })
   })
 
-  it('stays quiet on Linux', async () => {
+  it('ensures the native tray on Linux with Open and Quit entries', async () => {
     stubPlatform('X11; Linux x86_64')
     stubWindowApi()
     const { ensureTauriSystemTray } = await import('./tauri-native-tray-api')
-    await expect(ensureTauriSystemTray()).resolves.toBe(false)
-    expect(native.invoke).not.toHaveBeenCalled()
+    await expect(ensureTauriSystemTray()).resolves.toBe(true)
+    expect(native.invoke).toHaveBeenCalledWith('mio_tray_ensure', {
+      args: expect.objectContaining({
+        openLabel: 'Open Mio',
+        quitLabel: 'Quit',
+        settingsLabel: null,
+        checkUpdatesLabel: null
+      })
+    })
   })
 
   it('dedups rapid attention flips', async () => {

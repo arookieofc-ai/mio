@@ -62,8 +62,6 @@
 3 src/main/bots/tool-oauth/bot-tool-sign-in-attempts.ts
 7 src/main/bots/tool-oauth/bot-tool-sign-in-flows.ts
 2 src/main/bots/tool-relay/bot-tool-relay.ts
-3 src/main/browser-passwords/browser-password-store.ts
-1 src/main/browser-passwords/browser-password-vault-file.ts
 1 src/main/claude-accounts/profiles/claude-profile-homes.ts
 11 src/main/claude-accounts/profiles/claude-profile-paths.ts
 3 src/main/claude-accounts/profiles/routing/claude-observed-config-dirs.ts
@@ -766,8 +764,6 @@
 4 src/main/wsl/miod/wsl-miod-instance-adoption.ts
 3 src/main/zcode/zcode-plan-credential-commands.ts
 3 src/main/zcode/zcode-v2-plan-credentials.ts
-2 src/shared/agent-hook-listener/providers/command-code/command-code-transcript.ts
-3 src/shared/agent-hook-listener/providers/grok/grok-result-discovery.ts
 1 src/shared/agent-hook-listener/normalization/normalize-hook-payload.ts
 4 src/shared/agent-hook-listener/pane-provider-session.ts
 4 src/shared/agent-hook-listener/provider-dispatch.ts
@@ -776,6 +772,8 @@
 1 src/shared/agent-hook-listener/providers/codex/codex-subagent-reviewer.ts
 2 src/shared/agent-hook-listener/providers/codex/codex-subagent-roster.ts
 3 src/shared/agent-hook-listener/providers/codex/codex-subagent-transcript.ts
+2 src/shared/agent-hook-listener/providers/command-code/command-code-transcript.ts
+3 src/shared/agent-hook-listener/providers/grok/grok-result-discovery.ts
 1 src/shared/agent-hook-listener/providers/grok/grok-session-paths.ts
 1 src/shared/agent-hook-listener/providers/grok/grok-tool-fields.ts
 3 src/shared/agent-hook-listener/providers/jcode/jcode-session-files.ts

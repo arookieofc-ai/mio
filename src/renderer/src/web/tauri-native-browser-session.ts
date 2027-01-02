@@ -3,6 +3,7 @@ import type {
   BrowserCookieImportResult,
   BrowserSessionProfile
 } from '../../../shared/browser/workspaces/browser-workspace-types'
+import type { BrowserSitePermissionEntry } from '../../../shared/browser/site-settings/browser-site-permission'
 import type { DetectedBrowserInfo } from '../../../shared/desktop-api/api/browser/browser-api'
 import type {
   BrowserIdentityModeSetResult,
@@ -139,6 +140,14 @@ export function createTauriNativeBrowserSessionApi(): Partial<PreloadApi['browse
         // Fall through to the renderer cache below.
       }
       return readTauriClientRouteImportSources(environmentId)
-    }
+    },
+    sitePermissionsList: ({ profileId }) =>
+      invokeNative<BrowserSitePermissionEntry[]>('mio_browser_site_permissions_list', {
+        args: { profileId }
+      }),
+    sitePermissionsSet: ({ profileId, origin, permission, decision }) =>
+      invokeNative<BrowserSitePermissionEntry[]>('mio_browser_site_permissions_set', {
+        args: { profileId, origin, permission, decision }
+      })
   }
 }

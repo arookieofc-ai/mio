@@ -37,6 +37,7 @@ const EVENT_OPEN_SETUP_GUIDE = 'mio:tauri-ui:openSetupGuide'
 const EVENT_OPEN_FEATURE_TOUR = 'mio:tauri-ui:openFeatureTour'
 const EVENT_OPEN_CRASH_REPORT = 'mio:tauri-ui:openCrashReport'
 const EVENT_TOGGLE_APPEARANCE = 'mio:tauri-ui:toggleAppearance'
+const EVENT_RICH_MARKDOWN_CONTEXT_COMMAND = 'ui:rich-markdown-context-command'
 // Why: WebView2 has no before-mouse-event hook, so the guest init script
 // posts a Ctrl/Meta+wheel zoom intent that Rust re-emits under this name and
 // the browser pane consumes through `onZoomBrowserPage` like Electron's IPC.
@@ -167,18 +168,24 @@ export function createTauriNativeUiApi(): Partial<PreloadApi['ui']> {
     performNativeSelectionAction: (action) => {
       document.execCommand?.(action === 'copy' ? 'copy' : 'selectAll')
     },
-    // Why stubs: Electron's before-input-event reads these focus mirrors to
+    // Why stubs for focus mirrors: Electron's before-input-event reads these to
     // route shortcuts before the renderer sees them; Tauri resolves shortcuts
-    // in the renderer keydown path where the DOM already knows focus. The
-    // rich-markdown context-menu pair feeds Electron's native context-menu
-    // handler, which WebView2 cannot intercept — a known parity gap.
-    syncTrafficLights: () => {},
+    // in the renderer keydown path where the DOM already knows focus.
+    syncTrafficLights: (zoomFactor) => {
+      if (!Number.isFinite(zoomFactor)) {
+        return
+      }
+      void invokeNative('mio_sync_traffic_lights', { zoomFactor }).catch(() => {})
+    },
     setMarkdownEditorFocused: () => {},
-    setRichMarkdownContextMenuTarget: () => {},
+    setRichMarkdownContextMenuTarget: (target) => {
+      void invokeNative('mio_set_rich_markdown_context_menu_target', { target }).catch(() => {})
+    },
     setTerminalInputFocused: () => {},
     setFloatingFocus: () => {},
     setShortcutRecorderFocused: () => {},
-    onRichMarkdownContextCommand: () => () => {},
+    onRichMarkdownContextCommand: (callback) =>
+      listenNative(EVENT_RICH_MARKDOWN_CONTEXT_COMMAND, callback),
     isMaximized: () => invokeNative<boolean>('mio_is_maximized'),
     minimize: () => {
       void invokeNative('mio_minimize').catch(() => {})
