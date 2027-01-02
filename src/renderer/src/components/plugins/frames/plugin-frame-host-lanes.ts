@@ -58,6 +58,7 @@ export function pluginWebviewFrameWindow(webview: PluginFrameWebview): PluginFra
           return webview.send(PLUGIN_FRAME_IPC_CHANNEL, message)?.catch(() => {})
         } catch {
           // Before dom-ready or after the guest died there is no one to answer.
+          return undefined
         }
       }
     }
