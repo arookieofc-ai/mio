@@ -1,0 +1,10 @@
+import { deferredRpc } from '../../../transport/rpc/rpc-operation'
+import { rpcResultVariant } from '../../../transport/rpc/rpc-operation-result-reader'
+import { sessionForwardedReplySchema } from '../../../transport/rpc/rpc-uninterpreted-reply-schemas'
+
+// Retain the live window on refusal and let the caller offer retry; read the whole legacy error/window union before selecting messages.
+export const nativeChatSessionPageRead = deferredRpc.successOrSkip({
+  name: 'nativeChat.read-session-page-or-skip',
+  method: 'nativeChat.readSession',
+  read: rpcResultVariant('native-chat-session-page', sessionForwardedReplySchema)
+})

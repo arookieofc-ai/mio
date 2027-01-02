@@ -188,6 +188,58 @@ jobs:
         if: runner.os == 'Windows'
         with:
           arches: ${{ (inputs.build_template && matrix.os == 'windows-2022') && 'x64 arm64' || (runner.arch == 'ARM64' && 'arm64' || 'x64') }}
+      # Overlap checkout/install with mobile_web_bundle; wait here only if the bundle isn't uploaded yet.
+      - name: Wait for mobile web bundle
+        if: needs.changes.outputs.qualification != 'false'
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const deadline = Date.now() + 15 * 60_000
+            let consecutiveApiErrors = 0
+            while (Date.now() < deadline) {
+              let jobs
+              try {
+                const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+                  ...context.repo, run_id: context.runId, per_page: 100
+                })
+                if (artifacts.some(a => a.name === 'miod-mobile-web-bundle' && !a.expired)) return
+                jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                  ...context.repo, run_id: context.runId, filter: 'latest', per_page: 100
+                })
+                consecutiveApiErrors = 0
+              } catch (error) {
+                const status = error?.status
+                const transient = status === undefined || status === 404 || status === 429 || status >= 500
+                consecutiveApiErrors += 1
+                if (!transient || consecutiveApiErrors > 5) throw error
+                core.warning(`Transient GitHub API error polling mobile_web_bundle (${status ?? 'network'}): ${error.message}`)
+                await new Promise(resolve => setTimeout(resolve, 10_000))
+                continue
+              }
+              const producer = jobs.find(j => j.name === 'mobile_web_bundle' || j.name.endsWith(' / mobile_web_bundle'))
+              if (producer && producer.status === 'completed' && producer.conclusion !== 'success') {
+                throw new Error(`mobile_web_bundle failed (${producer.conclusion})`)
+              }
+              await new Promise(resolve => setTimeout(resolve, 10_000))
+            }
+            throw new Error('Timed out waiting for miod-mobile-web-bundle artifact.')
+      - uses: actions/download-artifact@v8
+        id: mobile-web-artifact
+        if: needs.changes.outputs.qualification != 'false'
+        continue-on-error: true
+        with:
+          name: miod-mobile-web-bundle
+          path: out/mobile-web
+      - name: Retry mobile web artifact download
+        if: steps.mobile-web-artifact.outcome == 'failure'
+        uses: actions/download-artifact@v8
+        with:
+          name: miod-mobile-web-bundle
+          path: out/mobile-web
+      # Narrow test-only runs skip the shared producer and never ship miod; write a valid placeholder page.
+      - name: Write placeholder mobile web bundle for non-qualification tests
+        if: needs.changes.outputs.qualification == 'false' && !inputs.build_template
+        run: node config/scripts/build/mobile-web-app/write-placeholder-mobile-web-bundle.mjs
       - run: pnpm build:miod
         env:
           MIO_REUSE_PREPARED_WINDOWS_SECURITY: ${{ runner.os == 'Windows' && steps.dependencies.outcome == 'success' }}
@@ -296,8 +348,32 @@ jobs:
           # A rerun attempt re-uploads under the same name, which v4 otherwise refuses.
           overwrite: true
 
-  linux_glibc_floor:
+  # Every qualification lane tests the same platform-independent page.
+  mobile_web_bundle:
     needs: changes
+    if: >-
+      ${{ !cancelled() && needs.changes.outputs.should_run != 'false' &&
+      needs.changes.outputs.qualification != 'false' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft != true) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+      - uses: ./.github/actions/build-mobile-web-bundle
+      - uses: actions/upload-artifact@v7
+        with:
+          name: miod-mobile-web-bundle
+          path: out/mobile-web/
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  linux_glibc_floor:
+    needs: [changes, mobile_web_bundle]
     permissions:
       contents: read
     concurrency:
@@ -308,6 +384,7 @@ jobs:
       ${{ !cancelled() &&
       needs.changes.outputs.should_run != 'false' &&
       needs.changes.outputs.qualification != 'false' &&
+      needs.mobile_web_bundle.result == 'success' &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft != true) }}
     strategy:
       fail-fast: false
@@ -358,6 +435,10 @@ jobs:
           pnpm build:miod-prebuilds
           pnpm build:miod-prebuilds --require-slots "$(node "$(if [ -f config/scripts/miod-distribution/prebuilds/build-miod-prebuilds.mjs ]; then printf %s config/scripts/miod-distribution/prebuilds/build-miod-prebuilds.mjs; else printf %s config/scripts/build-miod-prebuilds.mjs; fi)" --print-slot)"
           pnpm build:miod-prebuilds --smoke
+      - uses: actions/download-artifact@v8
+        with:
+          name: miod-mobile-web-bundle
+          path: out/mobile-web
       - run: pnpm build:miod
       - run: pnpm test:node-server --artifact
       - name: Keep this runner's glibc 2.28 slot for the desktop template
@@ -428,7 +509,7 @@ jobs:
           overwrite: true
 
   linux_musl:
-    needs: changes
+    needs: [changes, mobile_web_bundle]
     permissions:
       contents: read
     concurrency:
@@ -438,6 +519,7 @@ jobs:
       ${{ !cancelled() &&
       needs.changes.outputs.should_run != 'false' &&
       needs.changes.outputs.qualification != 'false' &&
+      needs.mobile_web_bundle.result == 'success' &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft != true) }}
     strategy:
       fail-fast: false
@@ -461,6 +543,7 @@ jobs:
           VERIFICATION_CACHE_PATH: ${{ steps.pnpm-verification.outputs.path }}
         run: |
           touch "$VERIFICATION_CACHE_PATH"
+          mkdir -p out/mobile-web
           # Multi-arch index digest of the tag; re-resolve it whenever NODE_RUNTIME_PIN moves.
           docker run --rm --init --detach --name miod-alpine \
             -e MIO_BACKGROUND_LAUNCH=1 \
@@ -477,6 +560,10 @@ jobs:
           pnpm build:miod-prebuilds --require-slots "$(node "$(if [ -f config/scripts/miod-distribution/prebuilds/build-miod-prebuilds.mjs ]; then printf %s config/scripts/miod-distribution/prebuilds/build-miod-prebuilds.mjs; else printf %s config/scripts/build-miod-prebuilds.mjs; fi)" --print-slot)"
           pnpm build:miod-prebuilds --smoke
           NODE_SERVER_PREPARATION
+      - uses: actions/download-artifact@v8
+        with:
+          name: miod-mobile-web-bundle
+          path: out/mobile-web
       - name: Verify native Alpine artifact and persistence
         run: |
           docker exec -i miod-alpine sh -s <<'NODE_SERVER_QUALIFICATION'
@@ -519,6 +606,7 @@ jobs:
             const deadline = Date.now() + 25 * 60_000
             const expected = {
               persistence: 6,
+              mobile_web_bundle: 1,
               linux_glibc_floor: 2,
               linux_glibc217_compat: 1,
               linux_musl: 2
@@ -590,6 +678,11 @@ jobs:
           node "$(if [ -f config/scripts/miod-distribution/prebuilds/merge-miod-prebuilds.mjs ]; then printf %s config/scripts/miod-distribution/prebuilds/merge-miod-prebuilds.mjs; else printf %s config/scripts/merge-miod-prebuilds.mjs; fi)" "$RUNNER_TEMP"/miod-prebuild-lanes/*
           pnpm build:miod-prebuilds --require-slots
           pnpm build:miod-prebuilds --require-slots linux-x64-glibc217
+      # The page the qualification lanes tested, not a rebuild.
+      - uses: actions/download-artifact@v8
+        with:
+          name: miod-mobile-web-bundle
+          path: out/mobile-web
       - run: pnpm build:miod-template
       - name: Report the template size
         shell: bash

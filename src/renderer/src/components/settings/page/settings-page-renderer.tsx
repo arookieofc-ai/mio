@@ -20,6 +20,7 @@ import {
   renderSessionHistorySettingsSection,
   renderGeneralSettingsSection,
   renderIntegrationsSettingsSection,
+  renderMobileSettingsSection,
   renderMioAccountSettingsSection,
   renderSetupGuideSettingsSection,
   renderShareSkillsSettingsSection,
@@ -180,6 +181,7 @@ export function renderSettingsPage(
                   {renderWorkspaceCleanupSettingsSection(context, t)}
                   {renderIntegrationsSettingsSection(context, t)}
                   {renderBotsSettingsSections(context)}
+                  {renderMobileSettingsSection(context, t)}
                   {renderShareSkillsSettingsSection(context, t)}
                   {renderSharedLinksSettingsSection(context, t)}
                   {renderSessionHistorySettingsSection(context, t)}

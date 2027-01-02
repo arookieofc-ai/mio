@@ -145,7 +145,6 @@ export function sanitizeHydratedActiveView(
     value === 'architecture' ||
     value === 'artifacts' ||
     value === 'automations' ||
-    value === 'mobile' ||
     value === 'tasks' ||
     value === 'workbench'
   ) {

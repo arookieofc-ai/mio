@@ -1,0 +1,161 @@
+import * as z from 'zod'
+import type { TextGenerationFailureFields } from '../../../../src/shared/text-generation/text-generation-failure-copy'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
+import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
+
+export type MobileGenerateCommitMessageResult =
+  | { success: true; message: string }
+  | ({ success: false; canceled?: boolean } & TextGenerationFailureFields)
+
+// Preserve delivery-unknown on lost mutation replies; rejection does not prove the host did nothing.
+
+// Accepted commits may fail in-band; absent/null payloads remain failed outcomes, while malformed success flags reject.
+const gitCommitOutcomeSchema = z
+  .object({
+    success: z.boolean().optional(),
+    error: z.unknown().optional()
+  })
+
+  .nullish()
+  .transform((value) => ({ success: value?.success, error: value?.error }))
+
+export const gitCommitRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.commit-staged',
+  method: 'git.commit',
+  read: rpcResultVariant('commit-outcome', gitCommitOutcomeSchema)
+})
+
+// Only acceptance is consumed; requiring unread payload fields would reject compatible hosts.
+const unreadPayload = z.unknown()
+
+export const gitPushRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.push-branch',
+  method: 'git.push',
+  read: rpcResultVariant('push-accepted', unreadPayload)
+})
+
+export const gitFastForwardRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.fast-forward-branch',
+  method: 'git.fastForward',
+  read: rpcResultVariant('fast-forward-accepted', unreadPayload)
+})
+
+export const gitBulkStageRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.bulk-stage',
+  method: 'git.bulkStage',
+  read: rpcResultVariant('stage-accepted', unreadPayload)
+})
+
+const GENERATE_FAILED = 'Failed to generate commit message'
+
+// Normalize malformed generation replies to UI fallbacks; preserve cancellation even with an empty error.
+const NO_MESSAGE_GENERATED = 'No commit message generated'
+
+const generatedCommitMessageSchema: z.ZodType<MobileGenerateCommitMessageResult, unknown> = z
+  .union([
+    z
+      .object({ success: z.literal(true), message: z.string().min(1) })
+
+      .transform((value): MobileGenerateCommitMessageResult => ({
+        success: true,
+        message: value.message
+      })),
+    z
+      .object({
+        success: z.literal(false),
+        error: z.string().min(1).catch(NO_MESSAGE_GENERATED),
+        errorCode: z.string().optional().catch(undefined),
+        errorParams: z
+          .record(z.string(), z.union([z.string(), z.number()]))
+          .optional()
+          .catch(undefined),
+        errorDetail: z.string().optional().catch(undefined),
+        canceled: z.unknown().optional()
+      })
+
+      .transform((value): MobileGenerateCommitMessageResult => ({
+        success: false,
+        error: value.error,
+        ...(value.errorCode !== undefined ? { errorCode: value.errorCode } : {}),
+        ...(value.errorParams !== undefined ? { errorParams: value.errorParams } : {}),
+        ...(value.errorDetail !== undefined ? { errorDetail: value.errorDetail } : {}),
+        ...(value.canceled ? { canceled: true } : {})
+      })),
+    // Null/non-object means generation failed; unreadable objects use the no-message fallback.
+    z
+      .unknown()
+      .refine((value) => !value || typeof value !== 'object')
+      .transform((): MobileGenerateCommitMessageResult => ({
+        success: false,
+        error: GENERATE_FAILED
+      }))
+  ])
+  .catch({ success: false, error: NO_MESSAGE_GENERATED })
+
+export const gitGenerateCommitMessageRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.generate-commit-message',
+  method: 'git.generateCommitMessage',
+  read: rpcResultVariant('generated-commit-message', generatedCommitMessageSchema)
+})
+
+export const gitCancelGenerateCommitMessageRun = deferredRpc.successOrSkip({
+  name: 'git.cancel-generate-commit-message-or-skip',
+  method: 'git.cancelGenerateCommitMessage',
+  read: rpcResultVariant('cancel-accepted', unreadPayload)
+})
+
+export type MobileGeneratedPullRequestFields = {
+  base: string
+  title: string
+  body: string
+  draft: boolean
+}
+
+export type MobileGeneratePullRequestFieldsResult =
+  | { success: true; fields: MobileGeneratedPullRequestFields }
+  | ({ success: false; canceled?: boolean } & TextGenerationFailureFields)
+
+const NO_FIELDS_GENERATED = 'No pull request description generated'
+
+const generatedPullRequestFieldsSchema: z.ZodType<MobileGeneratePullRequestFieldsResult, unknown> =
+  z
+    .union([
+      z
+        .object({
+          success: z.literal(true),
+          fields: z.object({
+            base: z.string(),
+            title: z.string(),
+            body: z.string(),
+            draft: z.boolean()
+          })
+        })
+        .transform((value): MobileGeneratePullRequestFieldsResult => ({
+          success: true,
+          fields: value.fields
+        })),
+      z
+        .object({
+          success: z.literal(false),
+          error: z.string().min(1).catch(NO_FIELDS_GENERATED),
+          canceled: z.unknown().optional()
+        })
+        .transform((value): MobileGeneratePullRequestFieldsResult => ({
+          success: false,
+          error: value.error,
+          ...(value.canceled ? { canceled: true } : {})
+        }))
+    ])
+    .catch({ success: false, error: NO_FIELDS_GENERATED })
+
+export const gitGeneratePullRequestFieldsRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.generate-pull-request-fields',
+  method: 'git.generatePullRequestFields',
+  read: rpcResultVariant('generated-pull-request-fields', generatedPullRequestFieldsSchema)
+})
+
+export const gitCancelGeneratePullRequestFieldsRun = deferredRpc.successOrSkip({
+  name: 'git.cancel-generate-pull-request-fields-or-skip',
+  method: 'git.cancelGeneratePullRequestFields',
+  read: rpcResultVariant('cancel-accepted', unreadPayload)
+})

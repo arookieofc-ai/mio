@@ -15,7 +15,8 @@ const LIST_REPLACING_PAGES = [...APP_RAIL_DESTINATION_IDS, 'automations'] as con
 const OPEN_PAGE: Record<(typeof LIST_REPLACING_PAGES)[number], (s: AppState) => void> = {
   automations: (s) => s.openAutomationsPage(),
   skills: (s) => s.openSkillsPage(),
-  plugins: (s) => s.openPluginsPage()
+  plugins: (s) => s.openPluginsPage(),
+  mobile: (s) => s.openMobilePage()
 }
 
 const initial = useAppStore.getState()

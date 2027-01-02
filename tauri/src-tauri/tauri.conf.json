@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "pnpm exec vite --config vite.web.config.ts --host 127.0.0.1 --port 5174 --strictPort",
     "devUrl": "http://127.0.0.1:5174/web-index.html",
-    "beforeBuildCommand": "node tauri/scripts/sync-tauri-version.mjs && pnpm run build:web && pnpm run build:miod && node tauri/scripts/prepare-release-runtime.mjs && node tauri/scripts/prepare-web-dist.mjs",
+    "beforeBuildCommand": "node tauri/scripts/sync-tauri-version.mjs && pnpm run build:web && pnpm run build:mobile-web && pnpm run build:miod && node tauri/scripts/prepare-release-runtime.mjs && node tauri/scripts/prepare-web-dist.mjs",
     "frontendDist": "../dist"
   },
   "app": {

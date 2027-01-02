@@ -1,0 +1,95 @@
+import { spacing, radii, typography } from '../../../theme/mobile-theme'
+import { themedStyleSheet } from '../../../theme/themed-styles'
+import { reviewLabel, reviewRow } from '../../source-control-style-builders'
+
+const reviewNoteButton = (width: number) => ({
+  width,
+  height: 22,
+  alignItems: 'center' as const,
+  justifyContent: 'center' as const,
+  borderRadius: radii.control
+})
+
+export const mobileSessionReviewCommentStylesSheet = themedStyleSheet((colors) => ({
+  diffCommentAddButton: reviewNoteButton(26),
+  diffCommentAddButtonPressed: {
+    backgroundColor: colors.bgPanel
+  },
+  diffCommentButtonDisabled: {
+    opacity: 0.45
+  },
+  diffCommentList: {
+    gap: spacing.xs,
+    marginLeft: 44,
+    marginRight: spacing.sm,
+    marginTop: spacing.xs
+  },
+  diffCommentCard: {
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: radii.surface,
+    backgroundColor: colors.bgPanel,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs
+  },
+  diffCommentHeader: {
+    ...reviewRow('center', spacing.xs),
+    marginBottom: 2
+  },
+  diffCommentMeta: {
+    flex: 1,
+    ...reviewLabel(colors.textMuted, typography.metaSize, '600')
+  },
+  diffCommentDeleteButton: reviewNoteButton(22),
+  diffCommentBody: {
+    color: colors.textPrimary,
+    fontSize: typography.metaSize,
+    lineHeight: 17
+  },
+  diffCommentComposer: {
+    marginLeft: 44,
+    marginRight: spacing.sm,
+    marginTop: spacing.xs
+  },
+  markdownFloatingBar: {
+    position: 'absolute',
+    left: spacing.md,
+    right: spacing.md,
+    bottom: spacing.lg,
+    alignItems: 'flex-end',
+    gap: spacing.xs
+  },
+  markdownFloatingStatus: {
+    maxWidth: '100%',
+    alignSelf: 'flex-end',
+    overflow: 'hidden',
+    color: colors.textSecondary,
+    backgroundColor: colors.bgPanel,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    fontSize: typography.metaSize
+  },
+  markdownFloatingActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: spacing.xs
+  },
+  markdownFloatingButton: {
+    minHeight: 34,
+    ...reviewRow('center', spacing.xs),
+    backgroundColor: colors.bgPanel,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: radii.control,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs
+  },
+  markdownSaveButton: {
+    backgroundColor: colors.bgRaised
+  },
+  markdownFloatingButtonText: reviewLabel<'600', number>(colors.textPrimary, 13, '600')
+}))

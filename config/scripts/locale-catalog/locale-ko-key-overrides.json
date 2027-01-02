@@ -1386,10 +1386,12 @@
     "auto.components.right.sidebar.FileExplorerRow.a06551beee",
     "auto.components.right.sidebar.github.pr.stack.confirmation.84f6f5b9eb",
     "browser.history.enterKey",
-    "components.native-chat.subagents.state.idle",
-    "auto.components.right.sidebar.gitlab.mr.merge.state.49ac4fec10"
+    "components.native-chat.subagents.state.idle"
   ],
   "overrides": {
+    "auto.components.right.sidebar.gitlab.mr.merge.state.49ac4fec10": {
+      "ko": "체크 실패"
+    },
     "auto.components.settings.LinearAgentSkillGuide.noteLinkedBody": {
       "ko": "작업에서 만든 워크트리는 이슈가 컨텍스트로 연결되어 있어 이슈 작업이 가장 원활합니다."
     },
