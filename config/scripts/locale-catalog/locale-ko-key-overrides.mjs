@@ -4,14 +4,8 @@ import path from 'node:path'
 // Load context-reviewed Korean key overrides from one JSON source to stay under module line cap.
 const jsonPath = path.join(import.meta.dirname, 'locale-ko-key-overrides.json')
 const repoRoot = path.resolve(import.meta.dirname, '../../..')
-const localeCatalogPaths = [
-  'src/renderer/src/i18n/locales/ko.json',
-  'mobile/src/i18n/locales/ko.json'
-]
-const englishCatalogPaths = [
-  'src/renderer/src/i18n/locales/en.json',
-  'mobile/src/i18n/locales/en.json'
-]
+const localeCatalogPaths = ['src/renderer/src/i18n/locales/ko.json']
+const englishCatalogPaths = ['src/renderer/src/i18n/locales/en.json']
 
 function readJson(filePath) {
   try {

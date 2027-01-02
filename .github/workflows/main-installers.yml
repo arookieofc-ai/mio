@@ -28,7 +28,6 @@ jobs:
         with:
           native-runtime: node
           node-version: '24'
-      - uses: ./.github/actions/install-mobile-dependencies
       - uses: ./.github/actions/prepare-windows-cli-launcher
         with:
           arches: x64
@@ -73,56 +72,6 @@ jobs:
         if: github.ref == 'refs/heads/main'
         with:
           name: mio-windows-x64-${{ github.sha }}-${{ github.run_attempt }}
-          path: out/main-installers/
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
-
-  android:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: mobile
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: pnpm/setup@v2
-        with:
-          install: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: ./.github/actions/install-mobile-dependencies
-      - name: Build locally signed ARM64 APK
-        run: |
-          pnpm exec expo prebuild --platform android --no-install
-          cd android
-          ./gradlew :app:assembleRelease --console=plain --max-workers=4 -PreactNativeArchitectures=arm64-v8a
-      - name: Verify and stage APK
-        run: |
-          apk=android/app/build/outputs/apk/release/app-release.apk
-          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          test -x "$apksigner"
-          "$apksigner" verify --verbose "$apk"
-          unzip -tq "$apk"
-          "${apksigner%/*}/aapt" dump badging "$apk" | grep -Eq "^native-code: 'arm64-v8a'[[:space:]]*$"
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          mkdir -p ../out/main-installers
-          cp "$apk" ../out/main-installers/Mio-Mobile-arm64-test.apk
-          cd ../out/main-installers
-          printf '%s\n' "$GITHUB_SHA" > source-commit.txt
-          sha256sum -b Mio-Mobile-arm64-test.apk > SHA256SUMS
-      - uses: actions/upload-artifact@v7
-        if: github.ref == 'refs/heads/main'
-        with:
-          name: mio-android-arm64-test-${{ github.sha }}-${{ github.run_attempt }}
           path: out/main-installers/
           if-no-files-found: error
           compression-level: 0

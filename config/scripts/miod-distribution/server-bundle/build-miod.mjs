@@ -36,7 +36,6 @@ import { stageMiodWindowsProcessTree } from './miod-windows-process-tree.mjs'
 import { stageMiodWindowsCliLauncher } from './miod-windows-cli-launcher.mjs'
 import { stageMiodWindowsSecurity } from './miod-windows-security.mjs'
 import { stageMiodLinearSdk } from './miod-linear-sdk-package.mjs'
-import { stageMiodMobileWebBundle } from './miod-mobile-web-bundle.mjs'
 import {
   MIOD_EMOJI_SHORTCODE_DATASET,
   MIOD_CLI_ENTRY_FILENAME,
@@ -247,7 +246,6 @@ for (const artifact of MIOD_COMPUTER_USE_RUNTIME_ARTIFACTS) {
   mkdirSync(dirname(join(OUT_DIR, artifact)), { recursive: true })
   copyFileSync(join(ROOT, 'native', ...artifact.split('/')), join(OUT_DIR, ...artifact.split('/')))
 }
-stageMiodMobileWebBundle(OUT_DIR)
 
 // Build children individually to land flat beside miod.js; multi-entry outdir mirrors source directories and breaks runtime resolution.
 function buildForkedChild(entryPoint, outfile) {

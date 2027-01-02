@@ -304,9 +304,7 @@ export const MIOD_ARTIFACTS: readonly MiodArtifact[] = [
   { filename: MIOD_LINEAR_SDK_ENTRY },
   ...MIOD_NODE_PTY_JS_ARTIFACTS.map((filename) => ({ filename })),
   ...MIOD_RIPGREP_LICENSE_ARTIFACTS.map((filename) => ({ filename })),
-  ...MIOD_NATIVE_CHAT_VISUALS_ARTIFACTS.map((filename) => ({ filename })),
-  // Missing page suppresses mobileWeb.bundle.v1, leaving paired phones without a page.
-  { filename: MIOD_MOBILE_WEB_MANIFEST }
+  ...MIOD_NATIVE_CHAT_VISUALS_ARTIFACTS.map((filename) => ({ filename }))
 ]
 
 /** Written after the artifacts, so it is never an input to its own hash. */

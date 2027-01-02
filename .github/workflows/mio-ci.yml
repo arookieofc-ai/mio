@@ -38,8 +38,5 @@ jobs:
           git diff --name-only --no-renames "$base" HEAD |
             node config/scripts/workflow/source-routing/pr-code-change-scope.mjs >> "$GITHUB_OUTPUT"
 
-      - uses: ./.github/actions/install-mobile-dependencies
-        if: steps.scope.outputs.mobile_dependencies == 'true'
-
       - name: Check changes against the PR base
         run: pnpm check:changed
