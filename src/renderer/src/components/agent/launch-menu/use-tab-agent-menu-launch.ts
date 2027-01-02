@@ -3,6 +3,7 @@ import type { JSONContent } from '@tiptap/react'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
+import { selectAgentTasksAvailable } from '@/app-shell/sidebar-chat-dock'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import {
   agentPickerFreshLaunchInputs,
@@ -111,7 +112,9 @@ export function useTabAgentMenuLaunch({
           : {}),
         worktreeId,
         groupId,
-        ...(dockTerminalInChatPanel ? { chatPanelDocked: true } : {}),
+        ...((dockTerminalInChatPanel ?? selectAgentTasksAvailable(useAppStore.getState()))
+          ? { chatPanelDocked: true }
+          : {}),
         // A caller's prompt (notes) owns the launch; otherwise the picker panel's typed one.
         ...(prompt !== undefined ? { prompt } : draft?.prompt ? { prompt: draft.prompt } : {}),
         ...(promptDelivery !== undefined ? { promptDelivery } : {}),

@@ -19,6 +19,9 @@ import {
   showClientCreationActionError
 } from '@/lib/workspace/creation/surface-policy/client-creation-action-error'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
+import { selectAgentTasksAvailable } from '@/app-shell/sidebar-chat-dock'
+import { getActiveExecutionHostIdForWorktree } from '@/lib/workspace/ownership/unified-tab-host-ownership'
+import { showWorkspacePanel } from '@/components/editor/workspace-panel/workspace-panel-state'
 import { translate } from '@/i18n/i18n'
 import { getKeybindingContext } from '../workbench/terminal-workspace-model'
 import { isAgentTerminalPreviewTarget } from '../../dashboard/terminal-preview/agent-terminal-preview-target'
@@ -82,6 +85,11 @@ export function handleTerminalWorkspaceKeyDown(
         if (floatingWorkspaceFocused) {
           void createFloatingWorkspaceTerminalTab(useAppStore.getState())
         } else {
+          const state = useAppStore.getState()
+          const hostId = getActiveExecutionHostIdForWorktree(state, activeWorktreeId)
+          if (hostId && showWorkspacePanel('terminal', activeWorktreeId, hostId)) {
+            return
+          }
           handleNewTab()
         }
         return
@@ -95,13 +103,18 @@ export function handleTerminalWorkspaceKeyDown(
         useAppStore.getState(),
         activeWorktreeId
       )
-      launchAgentTabShortcut(activeWorktreeId, agentShortcut, () => {
-        const latest = useAppStore.getState()
-        return (
-          latest.activeWorktreeId === activeWorktreeId &&
-          getDetectionTargetIdentityForWorktree(latest, activeWorktreeId) === detectionTarget
-        )
-      })
+      launchAgentTabShortcut(
+        activeWorktreeId,
+        agentShortcut,
+        () => {
+          const latest = useAppStore.getState()
+          return (
+            latest.activeWorktreeId === activeWorktreeId &&
+            getDetectionTargetIdentityForWorktree(latest, activeWorktreeId) === detectionTarget
+          )
+        },
+        { chatPanelDocked: selectAgentTasksAvailable(useAppStore.getState()) }
+      )
       return
     }
   }

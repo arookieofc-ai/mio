@@ -58,9 +58,7 @@ export function StatusBarSurface({
   useTranslation()
   const controller = useStatusBarController(floatingTerminalOpen)
   const showPluginsSegment = useAppStore((s) => shouldShowPluginsStatusSegment(s.settings))
-  const showEditorPath = useAppStore(
-    (s) => s.settings?.workbenchLayout !== 'classic' && s.activeView === 'terminal'
-  )
+  const showEditorPath = useAppStore((s) => s.activeView === 'terminal')
   if (!controller) {
     return null
   }

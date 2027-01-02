@@ -11,7 +11,6 @@ import {
   activityBarItemId,
   activityBarSideStorageKey,
   appRailItemSide,
-  DEFAULT_TOOLS_PANEL_SIDE,
   resolveActivityBarItemSide
 } from '@/app-shell/workspace-docking'
 import { createRightSidebarNavigationActions } from './right-sidebar-navigation-actions'
@@ -76,11 +75,11 @@ export type RightSidebarState = {
 
 export function createRightSidebarState(set: EditorSet, get: EditorGet): RightSidebarState {
   return {
-    rightSidebarOpen: false,
-    rightSidebarOpenBySide: { left: false, right: false },
+    rightSidebarOpen: true,
+    rightSidebarOpenBySide: { left: true, right: false },
     rightSidebarWidth: 280,
     rightSidebarTab: 'explorer',
-    rightSidebarTabBySide: { left: 'explorer', right: 'explorer' },
+    rightSidebarTabBySide: { left: 'explorer', right: 'agent-tasks' },
     rightSidebarExplorerView: 'files',
     rightSidebarRouteRequestId: 0,
     aiVaultSearchFocusRequested: false,
@@ -104,7 +103,7 @@ export function createRightSidebarState(set: EditorSet, get: EditorGet): RightSi
         const side = resolveActivityBarItemSide(
           s.rightSidebarTab,
           s.activityBarSideById,
-          DEFAULT_TOOLS_PANEL_SIDE,
+          undefined,
           s.rightSidebarIsBotSurface
         )
         const rightSidebarOpenBySide = open
@@ -126,7 +125,7 @@ export function createRightSidebarState(set: EditorSet, get: EditorGet): RightSi
         const side = resolveActivityBarItemSide(
           s.rightSidebarTab,
           s.activityBarSideById,
-          DEFAULT_TOOLS_PANEL_SIDE,
+          undefined,
           s.rightSidebarIsBotSurface
         )
         return {
@@ -174,7 +173,7 @@ export function createRightSidebarState(set: EditorSet, get: EditorGet): RightSi
         const side = resolveActivityBarItemSide(
           tab,
           s.activityBarSideById,
-          DEFAULT_TOOLS_PANEL_SIDE,
+          undefined,
           s.rightSidebarIsBotSurface
         )
         const rightSidebarTabBySide = { ...s.rightSidebarTabBySide, [side]: tab }
@@ -207,7 +206,7 @@ export function createRightSidebarState(set: EditorSet, get: EditorGet): RightSi
           ? {}
           : { rightSidebarIsBotSurface: isBotSurface }
       ),
-    setActivityBarPosition: (position) => set({ activityBarPosition: position }),
+    setActivityBarPosition: () => set({ activityBarPosition: DEFAULT_ACTIVITY_BAR_POSITION }),
     setActivityBarSide: (tab, side, options) =>
       set((s) => {
         const key = activityBarSideStorageKey(tab, options?.isBotSurface === true)
@@ -217,7 +216,7 @@ export function createRightSidebarState(set: EditorSet, get: EditorGet): RightSi
         const previousSide = resolveActivityBarItemSide(
           tab,
           s.activityBarSideById,
-          DEFAULT_TOOLS_PANEL_SIDE,
+          undefined,
           options?.isBotSurface === true
         )
         const activityBarSideById = { ...s.activityBarSideById, [key]: side }

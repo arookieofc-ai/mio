@@ -235,7 +235,12 @@ export function prepareLoadedProfileSettings(
   ) {
     markNeedsSave()
   }
+  const editorFirstRailDefaultsMigrated = parsed.settings?.editorFirstRailDefaultsMigrated === true
+  if (!editorFirstRailDefaultsMigrated) {
+    markNeedsSave()
+  }
   return {
+    editorFirstRailDefaultsMigrated,
     migratedPortugueseUiLanguage,
     migratedExperimentalActivity,
     migratedAutoRenameBranchFromWork,

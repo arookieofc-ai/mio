@@ -54,7 +54,9 @@ export function useDocumentAppearance(): void {
   const appFontFamily = useAppStore((s) => s.settings?.appFontFamily)
   const codeFontSmoothing = useAppStore((s) => s.settings?.codeFontSmoothing)
   const editorFontFamily = useAppStore((s) => s.settings?.editorFontFamily)
-  const layout = useAppStore((s) => s.settings?.workbenchLayout ?? 'islands')
+  const layout = useAppStore((s) =>
+    s.settings?.workbenchLayout === 'compact' ? 'compact' : 'islands'
+  )
   useLayoutEffect(() => {
     const root = document.documentElement
     root.dataset.workbench = layout

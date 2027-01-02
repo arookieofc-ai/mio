@@ -55,6 +55,7 @@ export function normalizeLoadedGlobalSettings(
     migratedFloatingTerminalTrustedCwds
   } = terminal
   const {
+    editorFirstRailDefaultsMigrated,
     migratedPortugueseUiLanguage,
     migratedExperimentalActivity,
     migratedAutoRenameBranchFromWork,
@@ -198,6 +199,16 @@ export function normalizeLoadedGlobalSettings(
     claudeAgentTeamsDefaultDisabledMigrated: true,
     sshRemoteCliControlExistingHostsMigrated: true,
     agentWorkspaceTrustExistingReposMigrated: true,
+    ...(editorFirstRailDefaultsMigrated
+      ? {}
+      : {
+          showAgendaButton: false,
+          showTasksButton: false,
+          showAutomationsButton: false,
+          showArchitectureButton: false,
+          showMobileButton: false
+        }),
+    editorFirstRailDefaultsMigrated: true,
     openInApplications: normalizeOpenInApplications(parsed.settings?.openInApplications, {
       seedDefaults: true
     }),

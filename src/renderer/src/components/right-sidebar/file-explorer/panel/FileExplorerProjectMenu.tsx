@@ -31,7 +31,6 @@ export function useFileExplorerProjectView({
   clearFilter: () => void
 }) {
   const t = useTranslate()
-  const islands = useAppStore((s) => s.settings?.workbenchLayout !== 'classic')
   const selectView = useAppStore((s) => s.setRightSidebarExplorerView)
   const [filterOpen, setFilterOpen] = useState(false)
   const [openFiles, setOpenFiles] = useState(false)
@@ -57,7 +56,7 @@ export function useFileExplorerProjectView({
     requestAnimationFrame(() => viewportRef.current?.focus({ preventScroll: true }))
   }
 
-  const menu = islands && (
+  const menu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="inlineChip" className="min-w-0 max-w-full">
@@ -104,18 +103,18 @@ export function useFileExplorerProjectView({
       </DropdownMenuContent>
     </DropdownMenu>
   )
-  const hidden = islands && view === 'files' && !filterOpen && !hasNameFilter
+  const hidden = view === 'files' && !filterOpen && !hasNameFilter
   return {
-    islands,
+    islands: true,
     menu,
-    showOpenFiles: !islands || openFiles,
-    showLibraries: !islands || libraries,
+    showOpenFiles: openFiles,
+    showLibraries: libraries,
     showFilter: hidden ? () => flushSync(() => setFilterOpen(true)) : undefined,
     search: {
       view,
       hidden,
       onSelectView: showSearch,
-      onClose: islands && !hidden ? closeSearch : undefined
+      onClose: !hidden ? closeSearch : undefined
     }
   }
 }

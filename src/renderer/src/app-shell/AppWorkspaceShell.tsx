@@ -174,9 +174,7 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
       {activeView === 'terminal' && creationLayoutActive && activePendingCreationId ? (
         <PendingCreationSurface
           creationId={activePendingCreationId}
-          reserveCollapsedSidebarHeaderSpace={
-            layout.headerOverTools || layout.leftTitlebarChromeLayout.isFloating
-          }
+          reserveCollapsedSidebarHeaderSpace={false}
         />
       ) : null}
       {layout.showLanding ? <Landing /> : null}
@@ -217,7 +215,7 @@ export function AppWorkspaceShell(props: {
   )
   const [leftToolsDock, setLeftToolsDock] = useState<HTMLDivElement | null>(null),
     [rightToolsDock, setRightToolsDock] = useState<HTMLDivElement | null>(null)
-  const standaloneTools = !layout.appRailVisible && layout.islands && layout.workspaceChromeActive
+  const standaloneTools = !layout.appRailVisible && layout.workspaceChromeActive
   const toolsSidebar = layout.showRightSidebarControls ? (
     <RecoverableRenderErrorBoundary
       boundaryId="right-sidebar"
@@ -256,12 +254,10 @@ export function AppWorkspaceShell(props: {
         'The app is still running. Retry the shell or use the menu to report the crash details.'
       )}
     >
-      {layout.islands && (
-        <div className="titlebar workbench-titlebar">
-          {titlebarLeftControls}
-          {titlebarMainStrip}
-        </div>
-      )}
+      <div className="titlebar workbench-titlebar">
+        {titlebarLeftControls}
+        {titlebarMainStrip}
+      </div>
       <div
         ref={setChatOverlayHost}
         data-tool-workspace=""
@@ -269,37 +265,9 @@ export function AppWorkspaceShell(props: {
         data-rail-page-active={layout.listHiddenByRailPage ? '' : undefined}
       >
         <div data-left-tool-column="" className="relative flex min-h-0 shrink-0">
-          {layout.headerOverTools && layout.leftTitlebarChromeLayout.shouldMount ? (
-            <div
-              className={`titlebar-left absolute top-0 left-0 z-10${
-                !layout.leftToolsPanelOpen
-                  ? layout.leftWorkspaceSidebarOpen
-                    ? ' titlebar-left-floating w-max'
-                    : ' titlebar-left-floating w-max border-r border-border'
-                  : ' right-0 min-w-max border-r border-border'
-              }`}
-            >
-              {titlebarLeftControls}
-            </div>
-          ) : null}
-          <div
-            ref={setLeftToolsDock}
-            className={`relative flex min-h-0 shrink-0${
-              layout.headerOverTools && layout.leftTitlebarChromeLayout.shouldMount
-                ? ' bg-sidebar pt-(--app-header-height)'
-                : ''
-            }`}
-          />
+          <div ref={setLeftToolsDock} className="relative flex min-h-0 shrink-0" />
         </div>
-        {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
-          {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
-          {!layout.islands && !layout.leftTitlebarChromeLayout.shouldMount ? (
-            <div className="titlebar">
-              <div className="flex items-center shrink-0 mr-2">{titlebarLeftControls}</div>
-              {titlebarMainStrip}
-            </div>
-          ) : null}
           <div
             className={`relative flex ${layout.workspaceSidebarSide === 'left' ? 'flex-row' : 'flex-row-reverse'} flex-1 min-h-0 overflow-hidden`}
           >
@@ -316,10 +284,6 @@ export function AppWorkspaceShell(props: {
                   className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
                   data-workspace-shell-content=""
                 >
-                  {/* Every page sits under the top bar; window controls and board sheets rely on it. */}
-                  {layout.stackedSidebarOpen ? (
-                    <div className="titlebar">{titlebarMainStrip}</div>
-                  ) : null}
                   {/* Why: overflow-clip (not hidden) so focus or scrollIntoView can't scroll the frame and expose a strip below the page. */}
                   <div
                     data-workbench-center=""
@@ -331,7 +295,7 @@ export function AppWorkspaceShell(props: {
                         data-app-page-column=""
                         className="flex flex-1 min-w-0 min-h-0 flex-col"
                       >
-                        {layout.islands && layout.workspaceChromeActive && (
+                        {layout.workspaceChromeActive && (
                           <div id="titlebar-tabs" className="shrink-0 empty:hidden" />
                         )}
                         {layout.shouldMountTerminalWorkbench ? (
@@ -400,7 +364,7 @@ export function AppWorkspaceShell(props: {
               listVisible={layout.showSidebar && layout.workspaceListOpen}
               style={layout.leftSidebarStyle}
               workspaceChromeActive={layout.workspaceChromeActive}
-              reserveTitlebar={!layout.islands}
+              reserveTitlebar={false}
               leftRailRef={setLeftRail}
               rightRailRef={setRightRail}
             />

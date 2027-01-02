@@ -33,7 +33,7 @@ import {
 export function shouldShowMobileButton(
   settings: Partial<Pick<GlobalSettings, 'showMobileButton'>> | null | undefined
 ): boolean {
-  return settings?.showMobileButton !== false
+  return settings?.showMobileButton === true
 }
 
 export function shouldShowArtifactsButton(
@@ -73,8 +73,8 @@ const SidebarNav = React.memo(function SidebarNav({
   // Subscribe across this memo boundary; translate still handles pseudo-localization.
   useTranslation()
   const worktreePaletteShortcutCombos = useShortcutKeyComboDetails('worktree.palette')
-  const showAgendaButton = useAppStore((s) => s.settings?.showAgendaButton !== false)
-  const showArchitecture = useAppStore((s) => s.settings?.showArchitectureButton !== false)
+  const showAgendaButton = useAppStore((s) => s.settings?.showAgendaButton === true)
+  const showArchitecture = useAppStore((s) => s.settings?.showArchitectureButton === true)
   const openModal = useAppStore((s) => s.openModal)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const activeView = useAppStore((s) => s.activeView)

@@ -57,6 +57,8 @@ type DesktopWindowSettings = {
   showMenuBarIcon?: boolean
   /** Linux: disables titlebar dragging and keeps only the close button. */
   linuxTilingWindowMode?: boolean
+  /** One-shot migration marker hiding legacy non-editor rail destinations on editor-first upgrade. */
+  editorFirstRailDefaultsMigrated?: boolean
 }
 
 /** Settings groups owned by their feature modules and composed into GlobalSettings. */

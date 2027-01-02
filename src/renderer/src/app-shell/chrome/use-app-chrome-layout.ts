@@ -1,9 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { SYNC_FIT_PANES_EVENT } from '@/constants/terminal'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-sidebar-appearance'
-import { resolveLeftTitlebarChromeLayout } from '@/app-shell/chrome/titlebar-left-chrome'
 import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 import { useAppStore } from '../../store/index'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
@@ -35,7 +34,6 @@ export function useAppChromeLayout() {
   const chatRailPanelActive = useAppStore(selectChatRailPanel)
   const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
   const workspaceListOpen = sidebarOpen
-  const toolsBarOnTop = useAppStore((s) => s.activityBarPosition === 'top')
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
   const rightSidebarExplorerView = useAppStore((s) => s.rightSidebarExplorerView)
   const isFullScreen = useAppStore((s) => s.isFullScreen)
@@ -44,9 +42,6 @@ export function useAppChromeLayout() {
   const workspaceSidebarSide = useAppStore(selectWorkspaceSidebarSide)
   const leftToolsPanelOpen = useAppStore((s) => selectToolsPanelOpenOnSide(s, 'left'))
   const showRightSidebarControls = canShowRightSidebarForView(activeView)
-  const workbenchLayout = settings?.workbenchLayout ?? 'islands'
-  const islands = workbenchLayout !== 'classic'
-  const headerOverTools = showRightSidebarControls && !islands
   const appRailVisible = useAppStore(selectAppRailVisible)
   const activePendingCreationId = useAppStore((s) => s.activePendingCreationId)
   // Booleans only: App owns this hook, and raw active ids would re-render the whole app on every workspace switch.
@@ -92,22 +87,6 @@ export function useAppChromeLayout() {
     activeView !== 'settings' && activeView !== 'activity' && activeView !== 'space'
   const leftWorkspaceSidebarOpen =
     showSidebar && workspaceListOpen && workspaceSidebarSide === 'left'
-  // Tasks/Landing keep sidebar-width chrome when open; creation suppresses stacked chrome.
-  const stackedSidebarOpen =
-    !workspaceChromeActive &&
-    !creationLayoutActive &&
-    showSidebar &&
-    headerOverTools &&
-    leftToolsPanelOpen
-  // Creation retains sidebar chrome; workspaceChromeActive gates the workspace tabs.
-  const leftTitlebarChromeLayout = resolveLeftTitlebarChromeLayout({
-    workspaceChromeActive: workspaceChromeActive && !islands,
-    stackedSidebarOpen,
-    creationLayoutActive: creationLayoutActive && !islands,
-    sidebarOpen: headerOverTools
-      ? leftToolsPanelOpen || leftWorkspaceSidebarOpen
-      : workspaceListOpen
-  })
 
   // Fit terminals before paint in the width-change frame to avoid transient wrong sizes.
   useLayoutEffect(() => {
@@ -118,52 +97,7 @@ export function useAppChromeLayout() {
     chatRailPanelActive,
     rightSidebarOpen,
     toolsPanelSide,
-    toolsBarOnTop
-  ])
-
-  const titlebarLeftControlsRef = useRef<HTMLDivElement | null>(null)
-  const [collapsedSidebarHeaderWidth, setCollapsedSidebarHeaderWidth] = useState(0)
-  useLayoutEffect(() => {
-    const controls = titlebarLeftControlsRef.current
-    if (islands || !controls) {
-      return
-    }
-
-    const headerDock = controls.closest('[data-left-tool-column]')
-    const leftSidebarColumn = leftWorkspaceSidebarOpen
-      ? controls.closest('[data-tool-workspace]')?.querySelector('[data-app-left-column]')
-      : null
-    const updateWidth = (): void => {
-      const occupied =
-        (headerDock?.getBoundingClientRect().width ?? 0) +
-        (leftSidebarColumn?.getBoundingClientRect().width ?? 0)
-      setCollapsedSidebarHeaderWidth(Math.max(0, controls.getBoundingClientRect().width - occupied))
-    }
-
-    updateWidth()
-    const observer = new ResizeObserver(() => {
-      updateWidth()
-    })
-    observer.observe(controls)
-    if (headerDock) {
-      observer.observe(headerDock)
-    }
-    if (leftSidebarColumn) {
-      observer.observe(leftSidebarColumn)
-    }
-    return () => observer.disconnect()
-  }, [
-    islands,
-    appRailVisible,
-    headerOverTools,
-    leftTitlebarChromeLayout.shouldMount,
-    rightSidebarOpen,
-    isFullScreen,
-    settings?.showTitlebarAppName,
-    showSidebar,
-    leftTitlebarChromeLayout.isFloating,
-    leftWorkspaceSidebarOpen,
-    sidebarOpen
+    leftToolsPanelOpen
   ])
 
   return {
@@ -171,14 +105,12 @@ export function useAppChromeLayout() {
     activePendingCreationId,
     activeTabCanExpand,
     appRailVisible,
-    collapsedSidebarHeaderWidth: islands ? 0 : collapsedSidebarHeaderWidth,
-    islands,
-    headerOverTools,
+    collapsedSidebarHeaderWidth: 0,
+    islands: true,
     creationLayoutActive,
     showLanding: activeView === 'terminal' && !hasActiveWorktree && !creationLayoutActive,
     isFullScreen,
     leftSidebarStyle,
-    leftTitlebarChromeLayout,
     rightSidebarExplorerView,
     rightSidebarOpen,
     rightSidebarTab,
@@ -188,19 +120,15 @@ export function useAppChromeLayout() {
     leftWorkspaceSidebarOpen,
     shouldMountTerminalWorkbench,
     showSidebar,
-    // Keep the pending composer in the same viewport as the workspace it hands off to.
     showRightSidebarControls,
-    showToolsSidebarToggle: toolsBarOnTop && showRightSidebarControls,
     showTitlebarAppName: settings?.showTitlebarAppName !== false,
     showTitlebarExpandButton: workspaceChromeActive && !hasTabBar && effectiveActiveTabExpanded,
     // Whether the list shows (the saved state, except collapsed on a rail page).
     sidebarOpen,
     workspaceListOpen,
     listHiddenByRailPage,
-    stackedSidebarOpen,
     // Retained workbench panes need a separate visibility condition.
     terminalWorkbenchVisible: workspaceChromeActive,
-    titlebarLeftControlsRef,
     workspaceChromeActive
   }
 }
