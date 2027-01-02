@@ -1,9 +1,5 @@
 import { useMemo, type JSX } from 'react'
-import {
-  CHAT_DEMO_FILE,
-  CHAT_DEMO_MODEL,
-  getChatDemoCopy
-} from '@/components/feature-tips/chat-ui-here-feature-tip-demo'
+import { CHAT_DEMO_FILE, CHAT_DEMO_MODEL, getChatDemoCopy } from './chat-surface-preview-copy'
 import { composeActiveTerminalTheme } from '@/components/terminal-pane/appearance/terminal-appearance'
 import { useSystemPrefersDark } from '@/hooks/theme/use-system-prefers-dark'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'

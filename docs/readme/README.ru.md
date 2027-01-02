@@ -39,35 +39,7 @@
 
 </td>
 <td width="50%">
-  <a href="https://orca.dev/docs/mobile"><picture><source srcset="../assets/feature-wall/mobile-companion-app-showcase.gif" type="image/gif"><img src="../assets/feature-wall/mobile-companion-app-showcase.jpg" alt="Настольное и мобильное приложения Mio" width="100%" /></picture></a>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
 
-### Параллельные рабочие деревья
-
-Отправьте один запрос пяти агентам, каждый из которых работает в своём изолированном рабочем дереве Git, — сравните результаты и слейте лучший вариант.
-
-[Документация →](https://orca.dev/docs/model/worktrees)
-
-</td>
-<td width="50%">
-  <a href="https://orca.dev/docs/model/worktrees"><picture><source srcset="../site/public/docs/tab-split.gif" type="image/gif"><img src="../site/public/docs/posters/tab-split.jpg" alt="Управление параллельными рабочими деревьями" width="100%" /></picture></a>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### Разделение терминала
-
-Терминалы уровня Ghostty с отрисовкой через WebGL, неограниченным разделением на панели и историей вывода, которая сохраняется после перезапуска.
-
-[Документация →](https://orca.dev/docs/terminal)
-
-</td>
-<td width="50%">
-  <a href="https://orca.dev/docs/terminal"><picture><source srcset="../../resources/onboarding/feature-wall/tile-02.webp" type="image/webp"><img src="../../resources/onboarding/feature-wall/tile-02.poster.jpg" alt="Разделение терминала на панели" width="100%" /></picture></a>
 </td>
 </tr>
 <tr>
@@ -81,7 +53,7 @@
 
 </td>
 <td width="50%">
-  <a href="https://orca.dev/docs/browser/design-mode"><picture><source srcset="../site/public/docs/mio-design-mode.gif" type="image/gif"><img src="../../resources/onboarding/feature-wall/tile-05.poster.jpg" alt="Встроенный браузер и режим дизайна" width="100%" /></picture></a>
+
 </td>
 </tr>
 <tr>
@@ -95,7 +67,7 @@
 
 </td>
 <td width="50%">
-  <a href="https://orca.dev/docs/review/linear"><picture><source srcset="../../resources/onboarding/feature-wall/tile-03.webp" type="image/webp"><img src="../../resources/onboarding/feature-wall/tile-03.poster.jpg" alt="Работа с задачами GitHub и Linear в Mio" width="100%" /></picture></a>
+
 </td>
 </tr>
 <tr>
@@ -109,7 +81,7 @@
 
 </td>
 <td width="50%">
-  <a href="https://orca.dev/docs/ssh"><picture><source srcset="../../resources/onboarding/feature-wall/tile-06.webp" type="image/webp"><img src="../../resources/onboarding/feature-wall/tile-06.poster.jpg" alt="Удалённые рабочие деревья по SSH" width="100%" /></picture></a>
+
 </td>
 </tr>
 <tr>
@@ -123,7 +95,7 @@
 
 </td>
 <td width="50%">
-  <a href="https://orca.dev/docs/review/annotate-ai-diff"><picture><source srcset="../site/public/docs/annotate-ai-diff.gif" type="image/gif"><img src="../../resources/onboarding/feature-wall/tile-08.poster.jpg" alt="Комментирование изменений, созданных ИИ" width="100%" /></picture></a>
+
 </td>
 </tr>
 <tr>
@@ -137,7 +109,7 @@
 
 </td>
 <td width="50%">
-  <a href="https://orca.dev/docs/editing/file-explorer"><picture><source srcset="../../resources/onboarding/feature-wall/tile-07.gif" type="image/gif"><img src="../../resources/onboarding/feature-wall/tile-07.poster.jpg" alt="Перетаскивание файлов и изображений в запрос агенту" width="100%" /></picture></a>
+
 </td>
 </tr>
 <tr>
@@ -151,7 +123,7 @@
 
 </td>
 <td width="50%">
-  <a href="https://orca.dev/docs/cli/overview"><picture><source srcset="../../resources/onboarding/feature-wall/tile-09.webp" type="image/webp"><img src="../../resources/onboarding/feature-wall/tile-09.poster.jpg" alt="Автоматизация Mio через CLI" width="100%" /></picture></a>
+
 </td>
 </tr>
 </table>

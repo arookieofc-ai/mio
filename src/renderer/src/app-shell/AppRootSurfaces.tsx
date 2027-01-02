@@ -62,8 +62,6 @@ const StatusBar = lazy(() =>
   import('../components/status-bar/StatusBar').then((module) => ({ default: module.StatusBar }))
 )
 const SetupGuideModal = lazy(() => import('../components/setup-guide/SetupGuideModal'))
-const FeatureWallModal = lazy(() => import('../components/feature-wall/FeatureWallModal'))
-const FeatureTipsModal = lazy(() => import('../components/feature-tips/FeatureTipsModal'))
 const AddRepoDialog = lazy(
   () => import('../components/sidebar/project-admission/dialog/AddRepoDialog')
 )
@@ -210,8 +208,6 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
         {renderRetainedModal('quick-open', QuickOpen)}
         {renderRetainedModal('worktree-palette', WorktreeJumpPalette)}
         {renderRetainedModal('setup-guide', SetupGuideModal)}
-        {renderRetainedModal('feature-wall', FeatureWallModal)}
-        {renderRetainedModal('feature-tips', FeatureTipsModal)}
       </Suspense>
       {persistedUIReady && (
         <Suspense fallback={null}>
@@ -227,8 +223,6 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
       <AppNotificationCards
         activeView={activeView}
         shouldMountUpdateCard={shouldMountUpdateCardForStatus(updateStatus)}
-        chatUiHereCornerCardOpen={onboardingGate.chatUiHereCornerCardOpen}
-        onChatUiHereCornerCardClose={() => onboardingGate.setChatUiHereCornerCardOpen(false)}
       />
       <OverlayBoundary boundaryId="overlay.native-chat-resume-on-restart" resetKey={activeView}>
         <NativeChatResumeToasts />

@@ -1,6 +1,5 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { useMobilePageEscape } from '@/components/mobile/use-mobile-page-escape'
 import { RailPage, RailPageScroll } from '@/components/rail-page/RailPage'
 import { RailPageHeader } from '@/components/rail-page/RailPageHeader'
 import { SettingsSection } from '../../settings/section-layout/SettingsSection'
@@ -35,7 +34,34 @@ export function PluginsSectionFrame({
   const onBack = page.back
   // Why: on the rail page Esc steps back from a plugin's page before it leaves Plugins.
   const escape = useCallback(() => (pageOpen ? onBack() : onClose?.()), [pageOpen, onBack, onClose])
-  useMobilePageEscape(onClose ? escape : null)
+  useEffect(() => {
+    if (!onClose) {
+      return
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) {
+        return
+      }
+      const target = event.target
+      if (!(target instanceof HTMLElement)) {
+        return
+      }
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target.isContentEditable
+      ) {
+        event.preventDefault()
+        target.blur()
+        return
+      }
+      event.preventDefault()
+      escape()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose, escape])
   if (!onClose) {
     const localOnlyNotice =
       localOnlyHostName == null

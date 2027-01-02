@@ -270,10 +270,6 @@ jobs:
             exit 1
           fi
 
-      - name: Check feature wall asset budget
-        if: needs.code_paths.outputs.static_analysis == 'true'
-        run: node config/scripts/assets/feature-wall/check-feature-wall-assets.mjs
-
       - name: Verify macOS entitlements
         if: needs.code_paths.outputs.static_analysis == 'true'
         run: node config/scripts/desktop-distribution/macos/verify-macos-entitlements.mjs

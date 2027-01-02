@@ -12,10 +12,10 @@ describe('app-rail-order', () => {
   it('preserves saved relative order while anchoring newly enabled entries in default order', () => {
     expect(
       arrangeAppRailEntries(
-        ['workspaces', 'chat', 'workbench', 'tasks', 'artifacts', 'skills', 'mobile'],
-        ['chat', 'workspaces', 'mobile', 'tasks']
+        ['workspaces', 'chat', 'workbench', 'tasks', 'artifacts', 'skills', 'plugins'],
+        ['chat', 'workspaces', 'plugins', 'tasks']
       )
-    ).toEqual(['chat', 'workbench', 'workspaces', 'mobile', 'tasks', 'artifacts', 'skills'])
+    ).toEqual(['chat', 'workbench', 'workspaces', 'plugins', 'tasks', 'artifacts', 'skills'])
   })
 
   it('reorders visible entries without losing hidden or folded slots in saved order', () => {
