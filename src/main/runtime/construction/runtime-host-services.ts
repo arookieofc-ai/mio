@@ -27,7 +27,6 @@ import { RuntimeLegacyWorkerTerminalRecoveryPersistence } from '../orchestration
 import { RuntimeLegacyWorkerTerminalRecoveryController } from '../orchestration/terminal-authority/runtime-legacy-worker-terminal-recovery-controller'
 
 import { RuntimeAccountController } from '../agent-session/environment/runtime-account-controller'
-import { createLazyMobileSpeechOwners } from '../speech/lazy-mobile-speech-owners'
 import { RuntimeProjectHostSetupController } from '../repositories/runtime-project-host-setup-controller'
 import { RuntimeProjectGroupController } from '../repositories/runtime-project-group-controller'
 import { RuntimeNestedRepoImport } from '../repositories/runtime-nested-repo-import'
@@ -259,8 +258,6 @@ export abstract class MioRuntimeWithPreservedBranchCleanup extends RuntimeAgentS
   protected abstract onClaudeAccountSelected(
     ...change: Parameters<ClaudeAccountSelectedHandler>
   ): ReturnType<ClaudeAccountSelectedHandler>
-
-  protected readonly mobileSpeechOwners = createLazyMobileSpeechOwners(() => this.store)
 
   protected readonly projectHostSetups = new RuntimeProjectHostSetupController({
     getStore: () => this.store,

@@ -109,17 +109,7 @@ export abstract class MioRuntimeWithRepositoryCommands extends MioRuntimeWithFil
     resolveTarget: (args) => this.resolveHostedReviewTarget(args),
     getExecutionOptions: (repo, admissionTier) =>
       this.getHostedReviewExecutionOptions(repo, admissionTier),
-    recordCreated: (repoId, number, url) => {
-      if (!this.stats || this.stats.hasCountedPR(url)) {
-        return
-      }
-      this.stats.record({
-        type: 'pr_created',
-        at: Date.now(),
-        repoId,
-        meta: { prNumber: number, prUrl: url }
-      })
-    }
+    recordCreated: () => {}
   })
 
   private readonly repoGitCommandDeps = {

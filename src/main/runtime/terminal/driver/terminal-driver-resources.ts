@@ -28,7 +28,6 @@ import { getRuntimeBrowserWorkspaceProfiles } from '../../browser/commands/runti
 import { RuntimeTerminalDriverController } from './runtime-terminal-driver-controller'
 import { RemoteDesktopTerminalFloor } from '../layout/remote-desktop-terminal-floor'
 import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import type { StatsCollector } from '../../../stats/collector'
 import { RuntimeRemoteFetchController } from '../../repositories/runtime-remote-fetch-controller'
 import { RuntimeWorktreeBaseReconciliation } from '../../workspaces/metadata/runtime-worktree-base-reconciliation'
 import { RuntimeWorktreeRemovalInFlight } from '../../workspaces/removal/runtime-worktree-removal-in-flight'
@@ -72,8 +71,6 @@ export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOve
   declare protected readonly accounts: RuntimeAccountController
   declare protected readonly getPairedDeviceNameFn: (pairedDeviceId: string) => string | null
   abstract retireRuntimeOwnedBrowserSessionTab(worktreeId: string, browserPageId: string): boolean
-  protected abstract resolveEmulatorWorkspaceId(selector: string): Promise<string>
-  protected abstract resolveEmulatorCleanupWorkspaceId(selector: string): Promise<string>
   abstract requireStore(): RuntimeStore
   abstract getRuntimeId(): string
   abstract hasRawTerminalViewSubscriber(ptyId: string): boolean
@@ -161,10 +158,6 @@ export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOve
       }
       return applyLayoutCommand(command, hostIds)
     },
-    getEmulatorBridge: () => this.emulatorBridge,
-    resolveEmulatorWorkspaceId: (selector) => this.resolveEmulatorWorkspaceId(selector),
-    resolveEmulatorCleanupWorkspaceId: (selector) =>
-      this.resolveEmulatorCleanupWorkspaceId(selector),
     store: this.store,
     mobileSessionTabsByWorktree: this.mobileSessionTabsByWorktree,
     getAccounts: () => this.accounts,
@@ -251,8 +244,6 @@ export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOve
 
   // The first subscribe creates the layout entry; bypass the missing-entry short circuit until that enqueue resolves.
   protected freshSubscribeGuard = new Set<string>()
-
-  protected stats: StatsCollector | null = null
 
   // Why: create and drift probes must share one fetch/freshness owner.
   protected readonly remoteFetches = new RuntimeRemoteFetchController()

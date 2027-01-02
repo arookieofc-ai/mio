@@ -6,9 +6,9 @@ import type {
 } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type { RuntimeHostStatusSnapshot } from '../../../shared/remote-runtime/host-status/runtime-host-status'
 import { getPublicSshState } from '../hosts/platform-probe/public-ssh-state'
-import { RuntimeEmulatorBinding } from '../emulator/runtime-emulator-binding'
+import { RuntimeBrowserHostBindings } from '../browser/installation/runtime-browser-host-bindings'
 
-export abstract class MioRuntimeWithNotifySshStateChanged extends RuntimeEmulatorBinding {
+export abstract class MioRuntimeWithNotifySshStateChanged extends RuntimeBrowserHostBindings {
   protected abstract invalidateSshWorktreeScanCacheInternal(
     ...args: Parameters<RuntimeWorkspaceRepoScanRefresh['invalidateSshWorktreeScanCacheInternal']>
   ): ReturnType<RuntimeWorkspaceRepoScanRefresh['invalidateSshWorktreeScanCacheInternal']>

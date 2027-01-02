@@ -16,7 +16,6 @@ import { MioRuntimeWithBots } from '../mio-runtime-bots'
 import type { RuntimeStore } from './runtime-store-contract'
 import { installGitHubProjectAccounts } from '../../github/accounts/github-project-account'
 import type { WorkspaceSleepPlatform } from '../workspaces/sleep/workspace-sleep-platform'
-import type { StatsCollector } from '../../stats/collector'
 
 import type { PrepareClaudeAuth } from '../../ipc/pty/host-env/types'
 
@@ -132,7 +131,7 @@ export abstract class MioRuntimeWithStateFields extends MioRuntimeWithBots {
 
   constructor(
     store: RuntimeStore | null = null,
-    stats?: StatsCollector,
+    _stats?: unknown,
     deps?: RuntimeConstructionDependencies
   ) {
     super()
@@ -192,7 +191,6 @@ export abstract class MioRuntimeWithStateFields extends MioRuntimeWithBots {
       subscriptions: this.subscriptions,
       mobileNotifications: this.mobileNotifications,
       accounts: this.accounts,
-      mobileSpeechOwners: this.mobileSpeechOwners,
       browserDrivers: this.browserDrivers,
       messageWaiters: this.messageWaiters
     })
@@ -249,9 +247,6 @@ export abstract class MioRuntimeWithStateFields extends MioRuntimeWithBots {
       this,
       this.orchestrationEnvironmentTransport
     )
-    if (stats) {
-      this.stats = stats
-    }
     this.getAgentStatusSnapshotFn = deps?.getAgentStatusSnapshot ?? null
     this.getAgentStatusSnapshotForPaneFn = deps?.getAgentStatusSnapshotForPane ?? null
     this.publicPaneStatusFn = deps?.getPublicAgentStatusSnapshotForPane

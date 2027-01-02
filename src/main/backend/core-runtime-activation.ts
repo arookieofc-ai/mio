@@ -128,9 +128,6 @@ export async function activateBackendRuntime(
   uninstallObservedStatusIdentity = agentHookServer.subscribeEnrichedStatus((enriched) =>
     observedStatusCapture.observe(enriched)
   )
-  // Subscribe before hooks start so early turns are counted.
-  const { startMiodStats } = await import('../miod/host-runtime/miod-stats')
-  const stats = startMiodStats(runtimeUserDataPath, agentHookServer, registerCleanup)
   let hookRuntime: InstanceType<typeof MioRuntimeService> | undefined
   if (!isGuiIsolationMode()) {
     await startMiodAgentHookServer(agentHookServer, {
@@ -184,7 +181,7 @@ export async function activateBackendRuntime(
   const pairedEnvironments = createMiodPairedEnvironmentOptions()
   const { recoverPendingSkillTransactionsLazy } =
     await import('../skills/transaction-state/lazy-skill-transaction-startup-recovery')
-  const runtime = new MioRuntimeService(profileStore, stats, {
+  const runtime = new MioRuntimeService(profileStore, undefined, {
     localDesktop: host.localDesktop,
     legacyStructuredSessionTabIds: chatJournal.open.legacySessionTabIds,
     // Persistent signatures let restarted runtimes adopt PTYs owned before restart.

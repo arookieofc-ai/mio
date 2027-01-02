@@ -17,7 +17,6 @@ import {
 } from '../../linear/accounts/linear-credential-paths'
 import { getTokenDir as getJiraTokenDir } from '../../jira/site-credential-store'
 import { getSecretPath as getBitbucketSecretPath } from '../../bitbucket/credential-store'
-import { getOpenAiKeyPath } from '../../speech/openai-api-key-store'
 import {
   API_KEY_ENVELOPE_PREFIX,
   getZcodePlanApiKeyPath
@@ -26,7 +25,6 @@ import { COOKIE_ENVELOPE_PREFIX, getMiniMaxCookiePath } from '../../minimax/mini
 import { miniMaxApiKeyEnvelopeFile } from '../../minimax/minimax-api-key-store'
 import { openCodeGoApiKeyEnvelopeFile } from '../../opencode/accounts/opencode-go-api-key-store'
 import { composioKeyEnvelopeFile } from '../../composio/composio-key-store'
-import { openAiCompatibleSpeechProviderEnvelopeFile } from '../../speech/openai-compatible-speech-provider-store'
 import {
   assertGuiIsolationMode,
   isGuiIsolationMode,
@@ -74,13 +72,11 @@ async function listPlaintextCredentialTargets(): Promise<PlaintextCredentialTarg
     ...workspaceEncFiles.map((path) => ({ path, raw: true })),
     ...jiraEncFiles.map((path) => ({ path, raw: true })),
     { path: getBitbucketSecretPath(), raw: true },
-    { path: getOpenAiKeyPath(), raw: true },
     { path: getMiniMaxCookiePath(), envelopePrefix: COOKIE_ENVELOPE_PREFIX, raw: true },
     { path: getZcodePlanApiKeyPath(), envelopePrefix: API_KEY_ENVELOPE_PREFIX },
     miniMaxApiKeyEnvelopeFile(),
     openCodeGoApiKeyEnvelopeFile(),
-    composioKeyEnvelopeFile(),
-    openAiCompatibleSpeechProviderEnvelopeFile()
+    composioKeyEnvelopeFile()
   ]
 }
 
@@ -106,12 +102,10 @@ async function sealTarget(store: SecretStore, target: PlaintextCredentialTarget)
     const envelope = `${target.envelopePrefix}encrypted:${sealed.toString('base64')}`
     return writeSecureFile(target.path, envelope, { durable: true, shouldPublish: unchanged })
   }
-  // Old speech JSON may already wrap a sealed key.
   if (
     !target.raw ||
     original.length === 0 ||
-    classifyUnenvelopedCredential(original) !== 'plaintext' ||
-    (target.path === getOpenAiKeyPath() && text.trimStart().startsWith('{'))
+    classifyUnenvelopedCredential(original) !== 'plaintext'
   ) {
     return false
   }

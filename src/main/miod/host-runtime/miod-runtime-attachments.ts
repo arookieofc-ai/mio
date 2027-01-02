@@ -81,8 +81,6 @@ export async function attachMiodRuntimeServices(args: {
   const { wireGitHubIssueLinkTitleFill } =
     await import('../../github/workspace-links/github-issue-link-title-wiring')
   registerCleanup(wireGitHubIssueLinkTitleFill(store, runtime))
-  const { installMiodEmulatorBridge } = await import('./miod-emulator-bridge')
-  installMiodEmulatorBridge(runtime, registerCleanup)
   const services = await installMiodRelayAndAccount(runtime, registerCleanup)
   const { BotShareClient } = await import('../../bots/sharing/bot-share-client')
   const { skillPackageDownloadOrigins } =
@@ -148,9 +146,6 @@ export async function startMiodHostSearchAndModels(
   startAgentStateRulesLiveUpdates(store, (rules) =>
     console.info(`[miod] agent state rules ${rules.version} (${rules.source})`)
   )
-  // Paired phones dictate through this host; keep its model loaded the same way the desktop does.
-  const { startSpeechModelWarmup } = await import('../../speech/speech-model-warmup')
-  startSpeechModelWarmup(store)
   return sessionSearch
 }
 
