@@ -1,5 +1,5 @@
 import React from 'react'
-import { BookOpen, Search, Workflow } from 'lucide-react'
+import { BookOpen, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
@@ -9,14 +9,10 @@ import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { SetupGuideSidebarEntry } from '../../setup-guide/SetupGuideSidebarEntry'
 import { HideSidebarMenu, SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME } from './sidebar-nav-controls'
 import { useTranslate } from '@/i18n/use-translate'
-import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useBotsEnabled } from '@/lib/bot-catalog'
-import { selectAppRailVisible, selectWorkflowPage } from '../../app-rail/app-rail-layout'
-import {
-  activateRailDestination,
-  activateWorkbenchRailItem
-} from '../../app-rail/app-rail-navigation'
+import { selectAppRailVisible } from '../../app-rail/app-rail-layout'
+import { activateRailDestination } from '../../app-rail/app-rail-navigation'
 
 export function shouldShowSkillsButton(
   settings: Partial<Pick<GlobalSettings, 'showSkillsButton'>> | null | undefined
@@ -24,24 +20,12 @@ export function shouldShowSkillsButton(
   return settings?.showSkillsButton === true
 }
 
-const LazySidebarTaskNavButton = lazyWithRetry(
-  () =>
-    import('./SidebarTaskNavButton').then((module) => ({
-      default: module.SidebarTaskNavButton
-    })),
-  { reloadKey: 'sidebar-task-nav-button' }
-)
-
 const SIDEBAR_NAV_FOCUS_CLASS_NAME =
   'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-worktree-sidebar-ring'
 
 const SidebarNav = React.memo(function SidebarNav({
-  onOpenWorkflow,
-  workflowButtonRef,
   searchAccessory
 }: {
-  onOpenWorkflow?: () => void
-  workflowButtonRef?: React.Ref<HTMLButtonElement>
   searchAccessory?: React.ReactNode
 }) {
   const t = useTranslate()
@@ -55,10 +39,6 @@ const SidebarNav = React.memo(function SidebarNav({
   const showSkillsButton = useAppStore((s) => shouldShowSkillsButton(s.settings))
   const appRailVisible = useAppStore(selectAppRailVisible)
   const skillsActive = activeView === 'skills'
-  const workflowActive = useAppStore(selectWorkflowPage)
-  const openWorkflow = React.useCallback(() => {
-    activateWorkbenchRailItem(useAppStore)
-  }, [])
   const hideSkillsButton = React.useCallback(() => {
     void updateSettings({ showSkillsButton: false })
   }, [updateSettings])
@@ -106,32 +86,7 @@ const SidebarNav = React.memo(function SidebarNav({
         </button>
         {searchAccessory}
       </div>
-      {appRailVisible ? null : (
-        <button
-          ref={workflowButtonRef}
-          type="button"
-          onClick={onOpenWorkflow ?? openWorkflow}
-          aria-current={workflowActive ? 'page' : undefined}
-          className={cn(
-            `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
-            workflowActive
-              ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
-              : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
-          )}
-        >
-          <Workflow
-            className={cn('size-4 shrink-0', !workflowActive && SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME)}
-            strokeWidth={workflowActive ? 2.25 : 1.75}
-          />
-          {t('auto.components.sidebar.SidebarNav.workflow', 'Workflow')}
-        </button>
-      )}
       <SetupGuideSidebarEntry />
-      {appRailVisible ? null : (
-        <React.Suspense fallback={null}>
-          <LazySidebarTaskNavButton />
-        </React.Suspense>
-      )}
       {showSkillsButton && !appRailVisible ? (
         <ContextMenu>
           <ContextMenuTrigger asChild>

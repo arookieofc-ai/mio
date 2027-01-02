@@ -11,7 +11,6 @@ import type {
   LinearMember,
   LinearWorkflowState
 } from '../../../../../shared/linear/workspace-types'
-import { unionLinearMetadataById } from '../../../components/task-page/linear/filters/linear-issue-attribute-filter-team-ids'
 import {
   clearMetadataRequestStore,
   createMetadataRequestStore,
@@ -24,6 +23,21 @@ import { useMetadataListRequest, type MetadataListState } from '../metadata/useM
 const linearStateStore = createMetadataRequestStore<LinearWorkflowState[]>()
 const linearLabelStore = createMetadataRequestStore<LinearLabel[]>()
 const linearMemberStore = createMetadataRequestStore<LinearMember[]>()
+
+function unionLinearMetadataById<T extends { id: string }>(groups: readonly T[][]): T[] {
+  const seen = new Set<string>()
+  const out: T[] = []
+  for (const group of groups) {
+    for (const item of group) {
+      if (seen.has(item.id)) {
+        continue
+      }
+      seen.add(item.id)
+      out.push(item)
+    }
+  }
+  return out
+}
 
 // Why: an omitted source has always meant this computer.
 const THIS_COMPUTER: RuntimeLinearSettings = { kind: 'local' }

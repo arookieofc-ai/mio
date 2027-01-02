@@ -62,7 +62,7 @@ it('keeps the list instance from an active workspace to a rail page with the lis
   // Main moves the list from the column to a sibling here (the header unmounts), remounting it.
   for (const open of [
     (s: AppState) => s.openAutomationsPage(),
-    (s: AppState) => s.openTaskPage()
+    (s: AppState) => s.openSkillsPage()
   ]) {
     mounts = 0
     const container = start({ ...ACTIVE_WORKSPACE, sidebarOpen: false })
@@ -77,7 +77,7 @@ it('keeps the list instance from an active workspace to a rail page with the lis
 it('keeps the list instance when a list command leaves a rail page with the list saved closed', () => {
   // The Board-command case: main moves the list from a sibling into the column as the list opens.
   const container = start({ activeView: 'terminal', sidebarOpen: false })
-  act(() => useAppStore.getState().openTaskPage())
+  act(() => useAppStore.getState().openSkillsPage())
   act(() => {
     showWorkspaceListThen(useAppStore)
   })

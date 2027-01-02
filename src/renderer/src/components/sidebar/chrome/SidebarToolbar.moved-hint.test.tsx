@@ -391,7 +391,7 @@ it('does not let a focus during the fade revive a hover armed before the hint', 
   expect(boardLabel()?.textContent).toBe('Workspace board')
 })
 
-function showRailPage(page: 'tasks' | 'terminal'): void {
+function showRailPage(page: 'skills' | 'terminal'): void {
   act(() => {
     useAppStore.setState((state) => ({
       settings: {
@@ -410,8 +410,8 @@ it('hides the hint without counting it as seen when a rail page hides the list, 
   expect(hintShowing()).toBe(true)
   advance(5000)
 
-  showRailPage('tasks')
-  // Gone at once (no fade over the Tasks page) and not marked seen.
+  showRailPage('skills')
+  // Gone at once (no fade over the rail page) and not marked seen.
   expect(hintBubble()).toBeNull()
   expect(seenKey()).toBeNull()
   advance(WORKSPACE_BOARD_MOVED_HINT_DURATION_MS)
@@ -428,9 +428,9 @@ it('hides the hint without counting it as seen when a rail page hides the list, 
   expect(seenKey()).toBe('true')
 })
 
-it('waits on a saved Tasks page and shows when Workspaces first becomes visible', () => {
+it('waits on a saved rail page and shows when Workspaces first becomes visible', () => {
   seedEligible()
-  showRailPage('tasks')
+  showRailPage('skills')
   render(<Harness />)
   advance(WORKSPACE_BOARD_MOVED_HINT_DURATION_MS * 2)
   expect(hintBubble()).toBeNull()

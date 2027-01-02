@@ -111,26 +111,25 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       disabled ||
       (structuredTransport?.runtime === 'remote' && structuredTransport.sessionPending === true)
 
-    const { picker, mioCommands, sideChat, workflowDisabled, workflowSend, mentions } =
-      useNativeChatComposerPickers(
-        {
-          mode: editSession ? 'edit' : launchPrompt || pending ? 'launch' : undefined,
-          agent,
-          terminalTabId,
-          draftScopeKey: paneKey,
-          draft,
-          caret,
-          recalledFromHistory: recall.active,
-          disabled,
-          isComposing: imeEnterGesture.isComposing,
-          room,
-          structuredTransport,
-          editor: { textareaRef, setDraft, setCaret, setActiveSuggestion },
-          setNotice
-        },
-        draftScopeKey,
-        notices
-      )
+    const { picker, mioCommands, sideChat, mentions } = useNativeChatComposerPickers(
+      {
+        mode: editSession ? 'edit' : launchPrompt || pending ? 'launch' : undefined,
+        agent,
+        terminalTabId,
+        draftScopeKey: paneKey,
+        draft,
+        caret,
+        recalledFromHistory: recall.active,
+        disabled,
+        isComposing: imeEnterGesture.isComposing,
+        room,
+        structuredTransport,
+        editor: { textareaRef, setDraft, setCaret, setActiveSuggestion },
+        setNotice
+      },
+      draftScopeKey,
+      notices
+    )
     const { classifySend, clearSkillOrigin, completeItem, dismiss, handleDraftMioretChange } =
       picker
     const { autocomplete } = mentions
@@ -264,8 +263,6 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       imageAttachments,
       disabled,
       held: mentions.sendHeld,
-      workflowDisabled,
-      consumeWorkflow: workflowSend.consume,
       sendPty,
       sendStructured,
       submitEmpty: launchPrompt?.onEmptySubmit,

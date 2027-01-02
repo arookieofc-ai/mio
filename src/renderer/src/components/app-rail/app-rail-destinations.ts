@@ -18,20 +18,16 @@ const DESTINATION_VISIBLE: Record<
   AppRailDestinationId,
   (settings: AppState['settings']) => boolean
 > = {
-  tasks: (settings) => settings?.showTasksButton === true,
   skills: shouldShowSkillsButton,
   plugins: shouldShowPluginsRailPage
 }
 
 // The settings Settings' "Show … button" switches write, so Customize persists through the same path.
-const DESTINATION_SETTING: Record<
-  AppRailDestinationId,
-  'showTasksButton' | 'showSkillsButton' | 'showPluginsButton'
-> = {
-  tasks: 'showTasksButton',
-  skills: 'showSkillsButton',
-  plugins: 'showPluginsButton'
-}
+const DESTINATION_SETTING: Record<AppRailDestinationId, 'showSkillsButton' | 'showPluginsButton'> =
+  {
+    skills: 'showSkillsButton',
+    plugins: 'showPluginsButton'
+  }
 
 /** Show or hide a rail page. Like Settings' switch, hiding the current page leaves it open; only the button goes. */
 export function setRailDestinationShown(id: AppRailDestinationId, shown: boolean): void {
@@ -59,8 +55,6 @@ export function getRailEntryLabel(id: RailEntry, t: Translate): string {
       return t('auto.components.sidebar.SidebarNav.workflow', 'Workflow')
     case 'bots':
       return t('bots.section.title', 'Bots')
-    case 'tasks':
-      return t('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')
     case 'skills':
       return t('auto.components.sidebar.SidebarNav.skills', 'Skills')
     case 'plugins':

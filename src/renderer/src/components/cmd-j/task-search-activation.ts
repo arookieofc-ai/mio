@@ -19,7 +19,22 @@ import {
   type TaskSourceContext
 } from '../../../../shared/work-items/task-source-context'
 import type { CmdJTaskSearchResult } from './task-search-results'
-import { getJiraIssueWorkspaceSeed } from '../task-page/task-page-source-context'
+import { getJiraIssueKeyCasingSeedOptions } from '@/lib/work-items/jira/jira-issue-key-casing'
+import type { JiraIssue } from '../../../../shared/jira/jira-types'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+
+function getJiraIssueWorkspaceSeed(issue: JiraIssue): string {
+  return getLinkedWorkItemWorkspaceName(
+    {
+      type: 'issue',
+      provider: 'jira',
+      number: 0,
+      title: `${issue.key} ${issue.title}`,
+      jiraIdentifier: issue.key
+    },
+    getJiraIssueKeyCasingSeedOptions()
+  ).seedName
+}
 
 function sourceMatches(source: TaskSourceContext, target: TaskSourceContext): boolean {
   if (source.provider !== target.provider || source.hostId !== target.hostId) {
@@ -106,26 +121,7 @@ export function openCmdJTask(result: CmdJTaskSearchResult, createWorkspace = fal
     )
     return
   }
-  const common = {
-    taskSource: task.provider,
-    ...(result.initialRepoId ? { preselectedRepoId: result.initialRepoId } : {})
+  if (task.issue.url) {
+    void openAppHttpLink(task.issue.url)
   }
-  state.openTaskPage(
-    task.provider === 'linear'
-      ? { ...common, openLinearIssue: task.issue, openLinearSourceContext: result.sourceContext }
-      : task.provider === 'jira'
-        ? { ...common, openJiraIssue: task.issue, openJiraSourceContext: result.sourceContext }
-        : task.provider === 'github'
-          ? {
-              ...common,
-              openGitHubWorkItem: task.issue,
-              openGitHubSourceContext: result.sourceContext
-            }
-          : {
-              ...common,
-              openGitLabWorkItem: task.issue,
-              openGitLabSourceContext: result.sourceContext
-            },
-    { recordTasksInteraction: false }
-  )
 }

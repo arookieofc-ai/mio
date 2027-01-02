@@ -143,7 +143,9 @@ export function sanitizeHydratedActiveView(
     value === 'agenda' ||
     value === 'architecture' ||
     value === 'artifacts' ||
-    value === 'mobile'
+    value === 'mobile' ||
+    value === 'tasks' ||
+    value === 'workbench'
   ) {
     return 'terminal'
   }

@@ -11,15 +11,13 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { SwitchIndicator } from '@/components/ui/switch'
 import {
-  getGitHubPRStateChips,
-  getGitHubPRWhoChips
-} from '@/components/task-page/task-page-localized-options'
-import {
   deriveGitHubPRStateChip,
   deriveGitHubPRWhoChip,
+  getGitHubPRStateChips,
+  getGitHubPRWhoChips,
   gitHubPRWhoChange,
   gitHubPRWhoPreset
-} from '@/components/task-page/github/listing/task-page-pr-chips'
+} from './github-pr-filter-chips'
 import {
   buildSectionRows,
   type PRFilterChange,
