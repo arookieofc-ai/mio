@@ -65,6 +65,7 @@ const PAREN_OR_SCHEME = new RegExp(
 const CJK_LETTER_SOURCE = String.raw`[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]`
 const CJK_LETTER = new RegExp(CJK_LETTER_SOURCE, 'u')
 const CJK_LETTER_START = new RegExp(`^${CJK_LETTER_SOURCE}`, 'u')
+const CJK_INSIDE_PATH_WORD = new RegExp(`^${CJK_LETTER_SOURCE}+[A-Za-z0-9_-]+$`, 'u')
 const CJK_BOUNDARY_OR_PAREN = new RegExp(`([A-Za-z0-9*])(?=${CJK_LETTER_SOURCE})|[()]`, 'gu')
 const BOLD_BEFORE_CJK = new RegExp(String.raw`\*\*(?=${CJK_LETTER_SOURCE})`, 'u')
 const URL_START_SOURCE = String.raw`(?:https?:\/\/|www\.(?=[\p{L}\p{N}-]+\.[\p{L}\p{N}]))`
@@ -192,6 +193,14 @@ function cjkProseCutIndex(text: string, hostStart: number, struck: boolean): num
           : match.index > Math.max(slash, lastDot) &&
             (/[A-Za-z*]/.test(match[1]) || match.index + 1 === repositoryItemEnd)
       if (boundary) {
+        // A mixed filename like /release版v2 can wrap just before the wide glyph.
+        if (
+          slash !== -1 &&
+          /[A-Za-z]/.test(match[1]) &&
+          CJK_INSIDE_PATH_WORD.test(body.slice(match.index + 1, end))
+        ) {
+          return -1
+        }
         return hostStart + match.index + 1
       }
     }

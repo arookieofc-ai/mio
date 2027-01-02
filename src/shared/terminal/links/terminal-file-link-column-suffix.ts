@@ -6,7 +6,7 @@ import type { ParsedTerminalFileLink } from './terminal-links'
 // path scanner already read the line. Why the comma is Agda's alone: elsewhere `a.ts:12,15` names two lines.
 const TRAILING_COLUMN_SUFFIX_REGEX = /(?:: characters? | char:)(\d+)(?!\w)/y
 // Simplified Chinese Windows PowerShell prints `所在位置 path:12 字符: 5`. Match both labels to avoid prose.
-const ZH_CN_POWERSHELL_COLUMN_SUFFIX_REGEX = / 字符: (\d+)(?=\s|$)/y
+const ZH_CN_POWERSHELL_COLUMN_SUFFIX_REGEX = / \u5b57\u7b26: (\d+)(?=\s|$)/y
 const AGDA_COLUMN_SUFFIX_REGEX = /[.,](\d+)(?!\w)/y
 const AGDA_PATH_REGEX = /\.(?:agda|lagda(?:\.(?:md|tex|rst|org|tree|typ))?)$/
 const DOT_COLUMN_SUFFIX_REGEX = /\.(\d+)(?!\w)/y

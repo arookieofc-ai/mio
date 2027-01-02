@@ -11,7 +11,8 @@ import {
 
 const FULL_WIDTH_OPENERS = '（【「『'
 const FULL_WIDTH_CLOSERS = '）】」』'
-const FULL_WIDTH_MARK_REGEX = /[（）【】「」『』：＆\u3000]/y
+const FULL_WIDTH_MARK_REGEX =
+  /[\uff08\uff09\u3010\u3011\u300c\u300d\u300e\u300f\uff1a\uff06\u3000]/y
 const PATH_SEGMENT_REGEX = new RegExp(`${LOCAL_PATH_CHAR}*${LOCAL_PATH_LOCATION}`, 'uy')
 // Why: CJK prose has no spaces, so without a cap every path would scan the rest of a long line.
 const MAX_FULL_WIDTH_MARKS = 8

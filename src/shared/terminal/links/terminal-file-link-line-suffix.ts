@@ -221,8 +221,8 @@ const SCRIPT_HOST_LINE_SUFFIX_REGEX = /(?<=\.(?:vb[es]|jse?|ws[cf]))\((\d+), (\d
 const NIM_LINE_SUFFIX_REGEX = /(?<=\.nim(?:s|ble)?)\((\d+)(?:, (\d+))?\)(?= +\S)/iy
 
 // Simplified Chinese .NET Framework prints `位置 path:行号 12` and Windows PowerShell `在 f、path 中: 第 12 行`.
-const ZH_CN_LINE_SWALLOWED_REGEX = /:行号$/
-const ZH_CN_LINE_SUFFIX_REGEX = /(?::行号 | 中: 第 (?=\d+ 行))(\d+)(?!\w)/y
+const ZH_CN_LINE_SWALLOWED_REGEX = /:\u884c\u53f7$/
+const ZH_CN_LINE_SUFFIX_REGEX = /(?::\u884c\u53f7 | \u4e2d: \u7b2c (?=\d+ \u884c))(\d+)(?!\w)/y
 
 function withEnclosedLineSuffix(
   link: ParsedTerminalFileLink,
