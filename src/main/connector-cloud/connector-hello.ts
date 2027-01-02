@@ -17,7 +17,7 @@ import {
 import {
   CONNECTOR_WAKE_FEATURE,
   ConnectorHelloWakeOfferSchema
-} from '../../../cloud/packages/connector-contract/src/wake-messages'
+} from '../../shared/connector-contract/wake-messages'
 import type { ConnectorResult } from './connector-cloud-request'
 import type { ConnectorMachine, ConnectorTransport } from './connector-machine'
 import { jsonBytes } from './connector-snapshot'

@@ -2,12 +2,10 @@ import {
   Blocks,
   BookOpen,
   Bot,
-  CalendarCheck2,
   Files,
   Layers,
   List,
   MessageSquare,
-  Network,
   Smartphone,
   Workflow
 } from 'lucide-react'
@@ -21,8 +19,6 @@ const entryIcons = {
   workspaces: Layers,
   chat: MessageSquare,
   workbench: Workflow,
-  agenda: CalendarCheck2,
-  architecture: Network,
   bots: Bot,
   tasks: List,
   artifacts: Files,

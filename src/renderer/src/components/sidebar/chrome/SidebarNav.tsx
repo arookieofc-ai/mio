@@ -1,14 +1,5 @@
 import React from 'react'
-import {
-  BookOpen,
-  CalendarCheck2,
-  EyeOff,
-  Files,
-  Network,
-  Search,
-  Smartphone,
-  Workflow
-} from 'lucide-react'
+import { BookOpen, EyeOff, Files, Search, Smartphone, Workflow } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
@@ -73,15 +64,12 @@ const SidebarNav = React.memo(function SidebarNav({
   // Subscribe across this memo boundary; translate still handles pseudo-localization.
   useTranslation()
   const worktreePaletteShortcutCombos = useShortcutKeyComboDetails('worktree.palette')
-  const showAgendaButton = useAppStore((s) => s.settings?.showAgendaButton === true)
-  const showArchitecture = useAppStore((s) => s.settings?.showArchitectureButton === true)
   const openModal = useAppStore((s) => s.openModal)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const activeView = useAppStore((s) => s.activeView)
   const showMobileButton = useAppStore((s) => shouldShowMobileButton(s.settings))
   const showArtifactsButton = useAppStore((s) => shouldShowArtifactsButton(s.settings))
   const showSkillsButton = useAppStore((s) => shouldShowSkillsButton(s.settings))
-  const agendaActive = activeView === 'agenda'
   const appRailVisible = useAppStore(selectAppRailVisible)
   const mobileActive = activeView === 'mobile'
   const artifactsActive = activeView === 'artifacts'
@@ -92,9 +80,6 @@ const SidebarNav = React.memo(function SidebarNav({
   }, [])
   // The badge's paired-device lookup runs only while the list shows the Mobile row.
   const mobileOnboardingBadge = useMobileSidebarOnboardingBadge(showMobileButton && !appRailVisible)
-  const hideAgendaButton = React.useCallback(() => {
-    void updateSettings({ showAgendaButton: false })
-  }, [updateSettings])
   const hideMobileButton = React.useCallback(() => {
     void updateSettings({ showMobileButton: false })
   }, [updateSettings])
@@ -168,50 +153,7 @@ const SidebarNav = React.memo(function SidebarNav({
           {t('auto.components.sidebar.SidebarNav.workflow', 'Workflow')}
         </button>
       )}
-      {showArchitecture && !appRailVisible ? (
-        <button
-          type="button"
-          onClick={() => activateRailDestination('architecture')}
-          aria-current={activeView === 'architecture' ? 'page' : undefined}
-          className={cn(
-            `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
-            activeView === 'architecture'
-              ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
-              : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
-          )}
-        >
-          <Network className="size-4 shrink-0" strokeWidth={1.75} />
-          {t('architecture.title', 'Project architecture')}
-        </button>
-      ) : null}
       <SetupGuideSidebarEntry />
-      {showAgendaButton && !appRailVisible ? (
-        <ContextMenu>
-          <ContextMenuTrigger asChild>
-            <button
-              type="button"
-              onClick={() => activateRailDestination('agenda')}
-              aria-current={agendaActive ? 'page' : undefined}
-              className={cn(
-                `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight transition-colors ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
-                agendaActive
-                  ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
-                  : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
-              )}
-            >
-              <CalendarCheck2
-                className={cn(
-                  'size-4 shrink-0',
-                  !agendaActive && SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME
-                )}
-                strokeWidth={agendaActive ? 2.25 : 1.75}
-              />
-              <span className="flex-1 truncate">{t('agenda.title', 'Today & Todos')}</span>
-            </button>
-          </ContextMenuTrigger>
-          <HideSidebarMenu onHide={hideAgendaButton} />
-        </ContextMenu>
-      ) : null}
       {appRailVisible ? null : (
         <React.Suspense fallback={null}>
           <LazySidebarTaskNavButton />

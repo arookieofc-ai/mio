@@ -45,8 +45,7 @@ import {
   renderChatSettingsSection,
   renderInputSettingsSection,
   renderNotificationsSettingsSection,
-  renderShortcutsSettingsSection,
-  renderStatsSettingsSection
+  renderShortcutsSettingsSection
 } from './settings-interface-secondary-section-renderers'
 import {
   renderDeveloperPermissionsSettingsSection,
@@ -206,7 +205,6 @@ export function renderSettingsPage(
                   {renderInputSettingsSection(context, t)}
                   {renderNotificationsSettingsSection(context, t)}
                   {renderShortcutsSettingsSection(context, t)}
-                  {renderStatsSettingsSection(context, t)}
                   {renderServersSettingsSection(context, t)}
                   {renderSshSettingsSection(context, t)}
                   {renderDeveloperPermissionsSettingsSection(context, t)}

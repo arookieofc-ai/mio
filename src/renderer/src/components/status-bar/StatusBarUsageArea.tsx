@@ -50,7 +50,6 @@ export function StatusBarUsageArea({
     handleManageAccounts,
     handleOpenProviderAccounts,
     handleRefresh,
-    handleUsageDetails,
     handleUsageMenuOpenChange,
     hasVisibleUsageMeters,
     isEmptyUsageState,
@@ -206,7 +205,6 @@ export function StatusBarUsageArea({
                   onSignIn={handleOpenProviderAccounts}
                   canSignIn={canSignInFromUsageRow}
                   onManageAccounts={handleManageAccounts}
-                  onUsageDetails={handleUsageDetails}
                   renderRow={(p, rowNode) => {
                     // Why: a placeholder has nothing to drill into; its row opens the host's accounts.
                     if (isOwnerNotSetUpPlaceholder(p)) {

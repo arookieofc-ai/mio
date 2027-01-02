@@ -39,7 +39,7 @@ import type {
   ConnectorTelegramPeopleResult,
   ConnectorTelegramState
 } from '../../../shared/connector-bot-telegram-contract'
-import type { ConnectorConnectRedeem } from '../../../../cloud/packages/connector-contract/src/connect-messages'
+import type { ConnectorConnectRedeem } from '../../../shared/connector-contract/connect-messages'
 import { botHostTarget } from './bot-hosts'
 
 /** A trip's end: the linked account, or null when it ends at "Open Mio" and its deep link redeems. */
