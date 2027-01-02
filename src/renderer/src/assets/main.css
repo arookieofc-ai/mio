@@ -1842,6 +1842,7 @@ html.native-shell body > .status-bar-change-notice-card {
 
 /* Rail pages: titlebar and rail form one tray, so the page card's own border is the only seam and its rounded
    corner meets plain tray. */
+.titlebar[data-rail-page-active],
 [data-rail-page-active] .titlebar {
   background: var(--worktree-sidebar);
   border-bottom-color: transparent;
@@ -1959,8 +1960,25 @@ html.native-shell body > .status-bar-change-notice-card {
   color: var(--foreground);
 }
 
-.window-controls-close:hover {
+.window-controls-btn:active {
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+  color: var(--foreground);
+}
+
+.window-controls-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  color: var(--foreground);
+}
+
+.window-controls-close:hover,
+.window-controls-close:focus-visible {
   background: #c42b1c;
+  color: #fff;
+}
+
+.window-controls-close:active {
+  background: color-mix(in srgb, #c42b1c 86%, black);
   color: #fff;
 }
 
@@ -2046,6 +2064,12 @@ html.native-shell body > .status-bar-change-notice-card {
   color: var(--foreground);
 }
 
+.sidebar-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  color: var(--foreground);
+}
+
 /* Keep back/forward arrows grouped more tightly than other titlebar actions. */
 .sidebar-toggle-compact {
   padding: 4px 5px;
@@ -2113,6 +2137,12 @@ html.native-shell body > .status-bar-change-notice-card {
 
 .titlebar-icon-button:hover {
   background: var(--accent);
+  color: var(--foreground);
+}
+
+.titlebar-icon-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
   color: var(--foreground);
 }
 

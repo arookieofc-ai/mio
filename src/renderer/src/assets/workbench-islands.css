@@ -64,7 +64,7 @@
   border-radius: var(--radius-md);
 }
 
-.workbench-titlebar :is(.sidebar-toggle, .titlebar-icon-button, button):hover {
+.workbench-titlebar :is(.sidebar-toggle, .titlebar-icon-button, button):not(:disabled):hover {
   background: var(--workbench-hover);
 }
 
@@ -98,6 +98,14 @@
   color: var(--foreground);
   font-size: var(--workbench-text);
   font-weight: 400;
+}
+
+.workbench-actions button[aria-pressed='true'] {
+  background: var(--workbench-open);
+}
+
+.workbench-actions button[aria-pressed='true']:hover {
+  background: color-mix(in srgb, var(--foreground) 15%, transparent);
 }
 
 .workbench-actions button > svg {

@@ -6,6 +6,7 @@ import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-si
 import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 import { useAppStore } from '../../store/index'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
+import { isPairedWebClientWindow, supportsLinuxTilingWindowMode } from './app-window-chrome'
 import { selectActiveTerminalChromeState } from './active-terminal-chrome-selector'
 import {
   selectToolsPanelOpenOnSide,
@@ -100,11 +101,15 @@ export function useAppChromeLayout() {
     leftToolsPanelOpen
   ])
 
+  const tilingWindowMode = supportsLinuxTilingWindowMode && settings?.linuxTilingWindowMode === true
+  const canDragWindow = !isPairedWebClientWindow() && !tilingWindowMode
+
   return {
     activeView,
     activePendingCreationId,
     activeTabCanExpand,
     appRailVisible,
+    canDragWindow,
     collapsedSidebarHeaderWidth: 0,
     islands: true,
     creationLayoutActive,

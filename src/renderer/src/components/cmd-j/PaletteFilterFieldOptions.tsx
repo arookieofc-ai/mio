@@ -39,7 +39,7 @@ function FilterOptionRow({
       data-active={isActive ? 'true' : undefined}
       onClick={onToggle}
       className={cn(
-        'flex w-full cursor-pointer items-center gap-2.5 px-2.5 text-left text-[13px] outline-none',
+        'flex w-full cursor-pointer items-center gap-2.5 px-2.5 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
         isActive ? 'bg-accent' : 'hover:bg-accent/70'
       )}
       style={{ height: FILTER_OPTION_ROW_HEIGHT }}
@@ -53,7 +53,7 @@ function FilterOptionRow({
         {isSelected ? <Check className="size-3" aria-hidden="true" /> : null}
       </span>
       <span className="min-w-0 flex-1 truncate text-foreground">{option.label}</span>
-      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/70">
+      <span className="shrink-0 text-2xs tabular-nums text-muted-foreground/70">
         {option.count}
       </span>
     </button>
@@ -212,7 +212,7 @@ export function PaletteFilterFieldOptions({
           <button
             type="button"
             onClick={onBack}
-            className="flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="flex h-7 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronLeft className="size-3.5" aria-hidden="true" />
             {t('worktreeJumpPalette.filter.back', 'Back')}
@@ -242,7 +242,7 @@ export function PaletteFilterFieldOptions({
       </div>
       {ranked.selectedCollapsed ? (
         <div className="flex items-center justify-between gap-2 border-b border-border/55 px-2.5 py-1.5">
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-2xs text-muted-foreground">
             {t(
               'worktreeJumpPalette.filter.selectedCollapsed',
               '{{value0}} selected — remove via chips or Clear',
@@ -252,7 +252,7 @@ export function PaletteFilterFieldOptions({
           <button
             type="button"
             onClick={onClearField}
-            className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="shrink-0 rounded-md px-1.5 py-0.5 text-2xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             {clearLabel}
           </button>
@@ -304,7 +304,7 @@ export function PaletteFilterFieldOptions({
             <button
               type="button"
               onClick={() => onSelectAllMatching(ranked.unselectedIds)}
-              className="rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="rounded-md px-1.5 py-0.5 text-2xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t(
                 'worktreeJumpPalette.filter.selectAllMatching',
@@ -319,7 +319,7 @@ export function PaletteFilterFieldOptions({
             <button
               type="button"
               onClick={onClearField}
-              className="rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="rounded-md px-1.5 py-0.5 text-2xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               {clearLabel}
             </button>

@@ -26,6 +26,7 @@ import { SharedWorkspaceTabDragProvider } from '../components/tab-group/Workspac
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
 import { EditorDebugLaunchTarget } from '../components/editor/debug/EditorDebugLaunchSlot'
 import { TitlebarMainStrip } from './chrome/TitlebarMainStrip'
+import { handleTitlebarDoubleClick, tauriDragRegionProps } from './chrome/titlebar-window-drag'
 import type { AppChromeLayout } from './chrome/use-app-chrome-layout'
 import type { FloatingWorkspacePanelState } from '../components/floating-terminal/workspace/use-floating-workspace-panel'
 
@@ -242,7 +243,12 @@ export function AppWorkspaceShell(props: {
         'The app is still running. Retry the shell or use the menu to report the crash details.'
       )}
     >
-      <div className="titlebar workbench-titlebar">
+      <div
+        className="titlebar workbench-titlebar"
+        data-rail-page-active={layout.listHiddenByRailPage ? '' : undefined}
+        {...tauriDragRegionProps(layout.canDragWindow)}
+        onDoubleClick={(event) => handleTitlebarDoubleClick(event, layout.canDragWindow)}
+      >
         {titlebarLeftControls}
         {titlebarMainStrip}
       </div>

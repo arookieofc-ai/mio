@@ -17,6 +17,7 @@ import { useAppStore } from '@/store'
 import { useRepoById } from '@/store/repos/use-repository-catalog'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
+import { tauriDragRegionProps } from './titlebar-window-drag'
 import { WorkbenchProjectSwitcher } from './WorkbenchProjectSwitcher'
 
 const WorkspaceBranchPicker = lazyWithRetry(() =>
@@ -134,9 +135,11 @@ function WorkspaceAiSidebarButton() {
 
 export function WorkbenchTitlebar({
   workspace,
+  canDragWindow = false,
   launchRef
 }: {
   workspace: boolean
+  canDragWindow?: boolean
   launchRef: Ref<HTMLDivElement>
 }) {
   const t = useTranslate()
@@ -146,7 +149,7 @@ export function WorkbenchTitlebar({
   return (
     <>
       {workspace && <ProjectControls />}
-      <div className="min-w-4 flex-1 self-stretch" />
+      <div className="min-w-4 flex-1 self-stretch" {...tauriDragRegionProps(canDragWindow)} />
       <div className="workbench-actions flex shrink-0 items-center gap-1">
         {workspace && (
           <>

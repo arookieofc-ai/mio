@@ -76,8 +76,7 @@ export function SettingsSearchField({
                 key={combo.keys.join('-')}
                 keys={combo.keys}
                 doubleTap={combo.doubleTap}
-                className="inline-flex gap-0.5"
-                separatorClassName="text-[10px] text-muted-foreground"
+                size="compact"
               />
             ))}
           </span>
@@ -114,6 +113,7 @@ type SettingsSearchResultsListProps = {
   hiddenResultCount: number
   pending: boolean
   onSelect: (result: SettingsSearchResult) => void
+  onClearSearch?: () => void
 }
 
 export function SettingsSearchResultsList({
@@ -126,7 +126,8 @@ export function SettingsSearchResultsList({
   groupTitleById,
   hiddenResultCount,
   pending,
-  onSelect
+  onSelect,
+  onClearSearch
 }: SettingsSearchResultsListProps): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -209,11 +210,18 @@ export function SettingsSearchResultsList({
         </p>
       ) : null}
       {searchResults.length === 0 && !pending ? (
-        <p role="status" className="px-3 py-6 text-center text-xs text-muted-foreground">
-          {t('settings.search.noResults', 'No settings match “{{value0}}”', {
-            value0: searchQuery.trim()
-          })}
-        </p>
+        <div role="status" className="flex flex-col items-center gap-2 px-3 py-6 text-center">
+          <p className="text-xs text-muted-foreground">
+            {t('settings.search.noResults', 'No settings match “{{value0}}”', {
+              value0: searchQuery.trim()
+            })}
+          </p>
+          {onClearSearch ? (
+            <Button type="button" variant="ghost" size="xs" onClick={onClearSearch}>
+              {t('settings.search.clear', 'Clear search')}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   )

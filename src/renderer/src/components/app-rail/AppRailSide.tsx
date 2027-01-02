@@ -108,7 +108,9 @@ export function AppRailSide({
       <div
         className={`relative flex min-h-0 shrink-0 flex-col ${empty ? '' : 'h-full'} ${side === 'left' ? 'order-first' : 'order-last'}`}
       >
-        {reserveTitlebar && <div aria-hidden className="titlebar shrink-0" />}
+        {reserveTitlebar && (
+          <div aria-hidden data-tauri-drag-region="" className="titlebar shrink-0" />
+        )}
         {empty ? (
           <div
             className={`pointer-events-none absolute inset-y-0 w-10 ${side === 'left' ? 'left-0' : 'right-0'}`}

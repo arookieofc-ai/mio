@@ -3,8 +3,11 @@ import { getGeneralSubPageTitle } from '../general/general-sub-pages'
 import { ActiveSettingsSectionProvider } from '../section-layout/SettingsSection'
 import { SettingsContentScrollElementProvider } from './settings-content-scroll-element'
 import { SettingsSidebar } from '../navigation/SettingsSidebar'
+import { Button } from '@/components/ui/button'
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
+import { useAppStore } from '@/store/index'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsInteractionController } from './use-settings-interaction-controller'
 import type { SettingsRenderContext } from './settings-render-context'
@@ -70,8 +73,12 @@ export function renderSettingsLoading(
       ref={interactions.setSettingsRootNode}
       className="settings-view-shell flex min-h-0 flex-1 overflow-hidden bg-background"
     >
-      <div className="flex flex-1 items-center justify-center text-muted-foreground">
-        {t('auto.components.settings.Settings.c7ad095d96', 'Loading settings...')}
+      <div
+        role="status"
+        className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"
+      >
+        <LoadingSpinner className="size-4" />
+        <span>{t('auto.components.settings.Settings.c7ad095d96', 'Loading settings...')}</span>
       </div>
     </div>
   )
@@ -159,12 +166,30 @@ export function renderSettingsPage(
             )}
           >
             {navigation.visibleNavSections.length === 0 ? (
-              <div className="flex min-h-[24rem] items-center justify-center rounded-2xl border border-dashed border-border/60 bg-card/30 text-sm text-muted-foreground">
-                {t(
-                  'auto.components.settings.Settings.noSettingsFoundForQuery',
-                  'No settings found for "{{value0}}"',
-                  { value0: model.settingsSearchQuery.trim() }
-                )}
+              <div
+                role="status"
+                className="flex min-h-[24rem] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border/60 bg-card/30 px-6 text-center text-sm text-muted-foreground"
+              >
+                <p>
+                  {t(
+                    'auto.components.settings.Settings.noSettingsFoundForQuery',
+                    'No settings found for "{{value0}}"',
+                    { value0: model.settingsSearchQuery.trim() }
+                  )}
+                </p>
+                {model.settingsSearchQuery.trim() !== '' ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      useAppStore.getState().setSettingsSearchQuery('')
+                      interactions.searchInputRef.current?.focus()
+                    }}
+                  >
+                    {t('settings.search.clear', 'Clear search')}
+                  </Button>
+                ) : null}
               </div>
             ) : (
               <SettingsContentScrollElementProvider value={interactions.contentScrollElement}>

@@ -27,7 +27,7 @@ function CategoryRoot({
   onOpenField: (field: PaletteFilterField) => void
 }): React.JSX.Element {
   return (
-    <CommandList className="scrollbar-sleek max-h-[280px] py-1">
+    <CommandList className="max-h-[280px]">
       <CommandGroup>
         {groups.map((group) => {
           const selectedCount = group.selected.length
@@ -35,16 +35,18 @@ function CategoryRoot({
             <CommandItem
               key={group.field}
               value={group.field}
+              selection="palette"
+              density="menu"
               onSelect={() => onOpenField(group.field)}
-              className="mx-0.5 flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-[13px] data-[selected=true]:bg-accent"
+              className="mx-0.5 cursor-pointer"
             >
               <span className="min-w-0 flex-1 truncate text-foreground">{group.heading}</span>
               {selectedCount > 0 ? (
-                <span className="rounded-full bg-primary/85 px-1.5 text-[10px] font-semibold tabular-nums text-primary-foreground">
+                <span className="rounded-full bg-primary/85 px-1.5 text-3xs font-semibold tabular-nums text-primary-foreground">
                   {selectedCount}
                 </span>
               ) : (
-                <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/70">
+                <span className="shrink-0 text-2xs tabular-nums text-muted-foreground/70">
                   {group.options.length}
                 </span>
               )}
@@ -166,7 +168,7 @@ export default function PaletteFilterMenu({
       <ListFilter className="size-3.5" aria-hidden="true" />
       <span>{t('worktreeJumpPalette.filter.label', 'Filter')}</span>
       {active ? (
-        <span className="rounded-full bg-primary/85 px-1.5 text-[10px] font-semibold tabular-nums text-primary-foreground">
+        <span className="rounded-full bg-primary/85 px-1.5 text-3xs font-semibold tabular-nums text-primary-foreground">
           {selectionCount}
         </span>
       ) : null}
@@ -219,13 +221,15 @@ export default function PaletteFilterMenu({
       <PopoverContent
         align="end"
         sideOffset={6}
+        tone="menu"
+        wheelScroll
         portalContainer={portalContainer}
         collisionBoundary={portalContainer ?? undefined}
         onKeyDown={handleKeyDown}
         onCloseAutoFocus={handleCloseAutoFocus}
-        className="popover-wheel-scroll w-[290px] p-0"
+        className="w-[290px]"
       >
-        <Command shouldFilter={false} className="bg-transparent">
+        <Command surface="inline" shouldFilter={false}>
           {activeGroup == null ? (
             <CategoryRoot groups={groups} onOpenField={setActiveField} />
           ) : (
@@ -249,7 +253,7 @@ export default function PaletteFilterMenu({
         </Command>
         {active ? (
           <div className="flex items-center justify-between border-t border-border/55 px-3 py-2">
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-2xs text-muted-foreground">
               {t('worktreeJumpPalette.filter.activeCount', '{{value0}} active', {
                 value0: selectionCount
               })}
@@ -257,7 +261,7 @@ export default function PaletteFilterMenu({
             <button
               type="button"
               onClick={() => onFilterChange(EMPTY_PALETTE_FILTER)}
-              className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="size-3" aria-hidden="true" />
               {t('worktreeJumpPalette.filter.clearAll', 'Clear all')}

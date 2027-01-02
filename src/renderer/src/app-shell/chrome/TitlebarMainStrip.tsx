@@ -31,11 +31,16 @@ export function TitlebarMainStrip({
 
   return (
     <>
-      <WorkbenchTitlebar workspace={layout.workspaceChromeActive} launchRef={launchRef} />
+      <WorkbenchTitlebar
+        workspace={layout.workspaceChromeActive}
+        canDragWindow={layout.canDragWindow}
+        launchRef={launchRef}
+      />
       {layout.showTitlebarExpandButton && (
         <Tooltip>
           <TooltipTrigger asChild>
             <button
+              type="button"
               className="titlebar-icon-button focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
               onClick={handleToggleExpand}
               aria-label={t('auto.App.c1cf0b0e4a', 'Collapse pane')}

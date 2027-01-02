@@ -47,7 +47,7 @@ export default function PaletteFilterChips({
 
   return (
     // Sidebar-seeded scope is metadata; avoid implying the user chose filters here.
-    <div className="mx-3 mt-2 flex items-center gap-1.5 pl-3.5 text-[11px] text-muted-foreground">
+    <div className="mx-3 mt-2 flex items-center gap-1.5 pl-3.5 text-2xs text-muted-foreground">
       {/* Why: a fixed anchor the eye can find at one filter, where a bare muted line vanishes. */}
       <ListFilter className="size-3 shrink-0" aria-hidden="true" />
       <span className="sr-only">{t('worktreeJumpPalette.filter.scopedTo', 'Scoped to')}</span>
@@ -66,7 +66,7 @@ export default function PaletteFilterChips({
               aria-label={t('worktreeJumpPalette.filter.removeChip', 'Remove filter {{value0}}', {
                 value0: chip.label
               })}
-              className="group flex h-6 max-w-[140px] shrink-0 items-center gap-1 rounded-sm px-1.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground"
+              className="group flex h-6 max-w-[140px] shrink-0 items-center gap-1 rounded-sm px-1.5 text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <span className="min-w-0 truncate">{chip.label}</span>
               {/* Space stays reserved so revealing the dismiss does not shift the row. */}
@@ -81,7 +81,7 @@ export default function PaletteFilterChips({
       <button
         type="button"
         onClick={() => onFilterChange(EMPTY_PALETTE_FILTER)}
-        className="ml-1 mr-4 shrink-0 rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground"
+        className="ml-1 mr-4 shrink-0 rounded-md px-1.5 py-0.5 outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         {t('worktreeJumpPalette.filter.clearAll', 'Clear all')}
       </button>
