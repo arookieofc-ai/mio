@@ -23,7 +23,6 @@ import {
   normalizeLoadedWorkspaceDirSetting,
   stripRetiredGlobalSettings
 } from '../../applying-settings/terminal-settings-migrations'
-import { readLegacySidekickFlag } from '../../applying-settings/onboarding-normalization'
 import { normalizeDefaultTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-selection'
 import { normalizeMachineName } from '../../../../shared/remote-runtime/host-metadata/machine-name'
 import { normalizeWorkspaceCleanupRules } from '../../../../shared/workspace-cleanup/workspace-cleanup-policy'
@@ -56,7 +55,6 @@ export function normalizeLoadedGlobalSettings(
   const {
     editorFirstRailDefaultsMigrated,
     migratedPortugueseUiLanguage,
-    migratedExperimentalActivity,
     migratedAutoRenameBranchFromWork,
     migratedPluginSystemEnabled,
     migratedNestedWorkerMaxDepth,
@@ -108,8 +106,6 @@ export function normalizeLoadedGlobalSettings(
     prBotAuthorOverrides: normalizePRBotAuthorOverrides(parsed.settings?.prBotAuthorOverrides),
     // Only fresh profiles take the on default; a stored profile saved before the key existed was off.
     artifactSharingEnabled: parsed.settings?.artifactSharingEnabled === true,
-    // Carry the retired sidekick flag into pet settings.
-    experimentalPet: parsed.settings?.experimentalPet ?? readLegacySidekickFlag(parsed) ?? false,
     // Migrate old platform defaults once; retain later opt-outs.
     primarySelectionMiddleClickPaste: migratePrimarySelectionPlatformDefault
       ? true
@@ -135,11 +131,8 @@ export function normalizeLoadedGlobalSettings(
         : defaults.settings.terminalRightClickToPaste,
     terminalRightClickToPasteDefaultedForPlatform: true,
     ...migratedTerminalTuiScrollSensitivity.settings,
-    experimentalActivity: migratedExperimentalActivity,
-    experimentalActivityDefaultedOffForAllUsers: true,
     agentsSidebarMigratedFromExperimental:
-      parsed.settings?.agentsSidebarMigratedFromExperimental === true ||
-      migratedExperimentalActivity,
+      parsed.settings?.agentsSidebarMigratedFromExperimental === true,
     compactWorktreeCards: loadedCompactWorktreeCards,
     experimentalCompactWorktreeCards: undefined,
     terminalMacOptionAsAlt: migratedOptionAsAlt,

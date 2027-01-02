@@ -10,7 +10,6 @@ import { getReleaseNotesUrlForVersion } from '../../../../../shared/updater/rele
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { updaterMessageText } from '@/app-shell/updates/updater-message-copy'
-import { isHttp2ProtocolError } from './update-card-visibility'
 
 export function buildUpdateCardErrorModel(
   {
@@ -18,10 +17,7 @@ export function buildUpdateCardErrorModel(
     isLocalBuild,
     cachedVersion,
     installError,
-    compatibilityRelaunching,
-    compatibilitySetupError,
     onChooseLocalBuild,
-    onEnableHttp1Compatibility,
     onRetryDownload,
     onRecheck,
     onInstallRetry,
@@ -31,10 +27,7 @@ export function buildUpdateCardErrorModel(
     isLocalBuild: boolean
     cachedVersion: string | null
     installError: string | null
-    compatibilityRelaunching: boolean
-    compatibilitySetupError: string | null
     onChooseLocalBuild: () => void
-    onEnableHttp1Compatibility: () => void
     onRetryDownload: () => void
     onRecheck: () => void
     onInstallRetry: () => void
@@ -131,28 +124,6 @@ export function buildUpdateCardErrorModel(
       primaryAction: {
         label: t('auto.components.UpdateCard.37d45c9ec1', 'Choose Another Build'),
         onClick: onChooseLocalBuild
-      }
-    }
-  }
-  if (isHttp2ProtocolError(status.message)) {
-    return {
-      variant: 'http1Compatibility',
-      title: t('auto.components.UpdateCard.1339b82cee', 'HTTP/2 Download Blocked'),
-      summary: t(
-        'auto.components.UpdateCard.http1RetryAvailable',
-        'Mio can retry through HTTP/1.1 compatibility mode.'
-      ),
-      explainer: t(
-        'auto.components.UpdateCard.90559b14e3',
-        'This turns on a process-wide Electron networking switch after restart. Use it for corporate VPNs or proxies that reject HTTP/2 update downloads.'
-      ),
-      detail: compatibilitySetupError ?? message,
-      releaseUrl: getReleaseNotesUrlForVersion(cachedVersion),
-      primaryAction: {
-        label: t('auto.components.UpdateCard.933c6fdf5b', 'Enable & Restart'),
-        pendingLabel: t('auto.components.UpdateCard.restarting', 'Restarting...'),
-        isPending: compatibilityRelaunching,
-        onClick: onEnableHttp1Compatibility
       }
     }
   }

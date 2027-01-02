@@ -359,10 +359,6 @@ fn launch_runtime(resource_root: Option<&Path>) -> Result<Child, String> {
         .stdin(Stdio::piped())
         .stdout(Stdio::piped());
     if !cfg!(debug_assertions) {
-        let speech_modules = root.join("node_modules");
-        if speech_modules.is_dir() {
-            command.env("MIO_SPEECH_RECOGNIZER_DIR", &speech_modules);
-        }
         if std::env::var_os("MIO_MIOD_TEMPLATE_PATH").is_none() {
             let appdir = std::env::var_os("APPDIR").map(PathBuf::from);
             if let Some(template_dir) = resolve_packaged_miod_template(&root, appdir.as_deref()) {

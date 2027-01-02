@@ -189,13 +189,6 @@ function requireFile(root, relativePath) {
   return path
 }
 
-function requireDirectory(root, relativePath) {
-  const path = payloadPath(root, relativePath)
-  if (statSync(path, { throwIfNoEntry: false })?.isDirectory() !== true) {
-    throw new Error(`Missing payload directory: ${relativePath} (under ${root})`)
-  }
-}
-
 function readRequiredText(root, relativePath) {
   return readFileSync(requireFile(root, relativePath), 'utf8')
 }
@@ -296,7 +289,6 @@ function verifyPayload(root, buildSha) {
   ]) {
     requireFile(root, relativePath)
   }
-  requireDirectory(root, 'node_modules')
 
   const templateManifest = readRequiredJson(root, 'miod/resources/miod-template/miod-template.json')
   const templateTargets = Object.keys(templateManifest?.targets ?? {})

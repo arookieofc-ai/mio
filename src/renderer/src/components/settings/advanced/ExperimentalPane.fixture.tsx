@@ -14,17 +14,6 @@ function Pane({ settings }: { settings: GlobalSettings }): React.JSX.Element {
   )
 }
 
-const settings = {
-  ...getDefaultSettings('/home/test'),
-  experimentalOrchestrationPanel: true
-}
-
-export const orchestrationPanelSuspended = defineFixture({
-  width: 760,
-  store: { settings },
-  render: () => <Pane settings={settings} />
-})
-
 const newUserSettings = getDefaultSettings('/home/test')
 
 /** A new user: Agent Dashboard and Terminal attention are not offered. */

@@ -47,8 +47,7 @@
       "../../resources/plugins/launch/stablyai.mio-github-vscode-theme/LICENSE": "licenses/github-vscode-theme/LICENSE",
       "../../resources/tray": "tray",
       "../resources/miod": "miod",
-      "../resources/runtimes": "runtimes",
-      "../resources/node_modules": "node_modules"
+      "../resources/runtimes": "runtimes"
     },
     "icon": ["icons/icon.ico", "icons/icon.icns", "../../resources/icon.png"],
     "linux": {

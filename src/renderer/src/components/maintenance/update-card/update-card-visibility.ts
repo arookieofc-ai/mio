@@ -72,12 +72,3 @@ export function getUpdateCardAriaLabel(status: UpdateStatus, t: Translate = tran
         : t('auto.components.UpdateCard.aria.statusError', 'Update error')
   }
 }
-
-export function isHttp2ProtocolError(message: string): boolean {
-  const normalized = message.toLowerCase()
-  return (
-    normalized.includes('err_http2_protocol_error') ||
-    normalized.includes('http2_protocol_error') ||
-    (normalized.includes('http/2') && normalized.includes('protocol'))
-  )
-}

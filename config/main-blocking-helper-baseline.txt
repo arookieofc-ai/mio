@@ -255,7 +255,6 @@
 1 src/main/daemon/transport/client/daemon-client-socket-connect.ts
 2 src/main/daemon/transport/client/daemon-client.ts
 2 src/main/environment-doctor/environment-doctor-host.ts
-1 src/main/external-editors/external-editor-launch.ts
 23 src/main/filesystem/atomic-file-publication.ts
 5 src/main/filesystem/durable-file-write.ts
 1 src/main/filesystem/local-file-io/filesystem-path-containment.ts
@@ -766,8 +765,6 @@
 4 src/main/wsl/miod/wsl-miod-instance-adoption.ts
 3 src/main/zcode/zcode-plan-credential-commands.ts
 3 src/main/zcode/zcode-v2-plan-credentials.ts
-2 src/shared/agent-hook-listener/providers/command-code/command-code-transcript.ts
-3 src/shared/agent-hook-listener/providers/grok/grok-result-discovery.ts
 1 src/shared/agent-hook-listener/normalization/normalize-hook-payload.ts
 4 src/shared/agent-hook-listener/pane-provider-session.ts
 4 src/shared/agent-hook-listener/provider-dispatch.ts
@@ -776,6 +773,8 @@
 1 src/shared/agent-hook-listener/providers/codex/codex-subagent-reviewer.ts
 2 src/shared/agent-hook-listener/providers/codex/codex-subagent-roster.ts
 3 src/shared/agent-hook-listener/providers/codex/codex-subagent-transcript.ts
+2 src/shared/agent-hook-listener/providers/command-code/command-code-transcript.ts
+3 src/shared/agent-hook-listener/providers/grok/grok-result-discovery.ts
 1 src/shared/agent-hook-listener/providers/grok/grok-session-paths.ts
 1 src/shared/agent-hook-listener/providers/grok/grok-tool-fields.ts
 3 src/shared/agent-hook-listener/providers/jcode/jcode-session-files.ts

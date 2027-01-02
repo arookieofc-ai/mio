@@ -488,20 +488,12 @@ export function repairCatalog(enCatalog, localeCatalog, locale) {
 
   if (localeCatalog.menu) {
     if (locale === 'zh') {
-      if (localeCatalog.menu.exploreMio !== '探索 Mio') {
-        localeCatalog.menu.exploreMio = '探索 Mio'
-        repaired += 1
-      }
       if (localeCatalog.menu.gettingStarted !== 'Mio 入门') {
         localeCatalog.menu.gettingStarted = 'Mio 入门'
         repaired += 1
       }
     }
     if (locale === 'ko') {
-      if (localeCatalog.menu.exploreMio !== 'Mio 둘러보기') {
-        localeCatalog.menu.exploreMio = 'Mio 둘러보기'
-        repaired += 1
-      }
       if (localeCatalog.menu.gettingStarted !== 'Mio 시작하기') {
         localeCatalog.menu.gettingStarted = 'Mio 시작하기'
         repaired += 1

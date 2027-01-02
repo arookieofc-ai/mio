@@ -1062,18 +1062,8 @@ fn handle_menu_event(app: &AppHandle, event: &tauri::menu::MenuEvent) {
         emit_menu_event(app, "mio:tauri-ui:toggleWorktreePalette", ());
     } else if id == ids::VIEW_TOGGLE_STATUS_BAR {
         emit_menu_event(app, "mio:tauri-ui:toggleStatusBar", ());
-    } else if id == ids::VIEW_APPEARANCE_TASKS {
-        emit_menu_event(app, "mio:tauri-ui:toggleAppearance", "showTasksButton");
-    } else if id == ids::VIEW_APPEARANCE_AUTOMATIONS {
-        emit_menu_event(
-            app,
-            "mio:tauri-ui:toggleAppearance",
-            "showAutomationsButton",
-        );
     } else if id == ids::VIEW_APPEARANCE_MOBILE {
         emit_menu_event(app, "mio:tauri-ui:toggleAppearance", "showMobileButton");
-    } else if id == ids::VIEW_APPEARANCE_TITLEBAR {
-        emit_menu_event(app, "mio:tauri-ui:toggleAppearance", "showTitlebarAppName");
     } else if id == ids::VIEW_TOGGLE_FULLSCREEN {
         if let Some(window) = app.get_webview_window("main") {
             if let Ok(fullscreen) = window.is_fullscreen() {
@@ -1099,8 +1089,6 @@ fn handle_menu_event(app: &AppHandle, event: &tauri::menu::MenuEvent) {
         }
     } else if id == ids::HELP_CRASH_REPORT {
         emit_menu_event_focused(app, "mio:tauri-ui:openCrashReport", ());
-    } else if id == ids::HELP_FEATURE_TOUR {
-        emit_menu_event_focused(app, "mio:tauri-ui:openFeatureTour", ());
     } else if id == ids::HELP_SETUP_GUIDE {
         emit_menu_event_focused(app, "mio:tauri-ui:openSetupGuide", ());
     } else if id == ids::HELP_CHECK_FOR_UPDATES {

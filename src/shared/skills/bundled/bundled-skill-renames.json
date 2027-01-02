@@ -1,8 +1,6 @@
 {
   "mio-cli": ["orca-cli"],
   "mio-computer-use": ["computer-use", "orca-computer-use"],
-  "mio-emulator": ["orca-emulator"],
-  "mio-emulator-android": ["orca-emulator-android"],
   "mio-jira": ["orca-jira"],
   "mio-linear": ["orca-linear"],
   "mio-per-workspace-env": ["orca-per-workspace-env"],

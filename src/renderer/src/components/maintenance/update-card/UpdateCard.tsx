@@ -34,8 +34,6 @@ export function UpdateCard(): React.JSX.Element | null {
     message: string
   } | null>(null)
   const installError = installFailure?.target === installTarget ? installFailure.message : null
-  const [compatibilityRelaunching, setCompatibilityRelaunching] = useState(false)
-  const [compatibilitySetupError, setCompatibilitySetupError] = useState<string | null>(null)
   const [autoDismissed, setAutoDismissed] = useState(false)
   const [exiting, setExiting] = useState(false)
   const isLocalBuild = status.source === 'local'
@@ -150,28 +148,6 @@ export function UpdateCard(): React.JSX.Element | null {
   const handleClose = (): void => {
     dismissUpdate()
   }
-  const handleEnableHttp1Compatibility = (): void => {
-    if (compatibilityRelaunching) {
-      return
-    }
-    setCompatibilityRelaunching(true)
-    setCompatibilitySetupError(null)
-    void window.api.settings
-      .set({ electronHttp1CompatibilityMode: true })
-      .then(() => window.api.app.relaunch())
-      .catch((error) => {
-        const message = String((error as Error)?.message ?? error)
-        console.error('[updates] failed to enable HTTP/1.1 compatibility:', error)
-        setCompatibilitySetupError(
-          t(
-            'auto.components.UpdateCard.compatibilityModeFailed',
-            'Could not enable compatibility mode. {{message}}',
-            { message }
-          )
-        )
-        setCompatibilityRelaunching(false)
-      })
-  }
   const handleInstallRetry = (): void => requestInstall(installTarget)
   const errmiord = buildUpdateCardErrorModel(
     {
@@ -179,10 +155,7 @@ export function UpdateCard(): React.JSX.Element | null {
       isLocalBuild,
       cachedVersion,
       installError,
-      compatibilityRelaunching,
-      compatibilitySetupError,
       onChooseLocalBuild: () => void window.api.updater.check({ localBuild: true }),
-      onEnableHttp1Compatibility: handleEnableHttp1Compatibility,
       onRetryDownload: handleUpdate,
       onRecheck: () => void window.api.updater.check({ includePrerelease: false }),
       onInstallRetry: handleInstallRetry,

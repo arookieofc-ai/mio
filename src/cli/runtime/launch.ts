@@ -35,7 +35,6 @@ import {
 } from '../../shared/remote-runtime/serve-supervisor/miod-local-serve-selection'
 import { findBundledWebClientRoot } from '../../shared/web-client/bundled-web-client-root'
 import { resolveLocalServeRuntime, serveWithMiod } from './serve/startup/serve-miod-launch'
-import { findAppSpeechRecognizerDir } from './app-launch/serve-speech-recognizer'
 import {
   serveOptionArgs,
   type ServeMioAppArgs
@@ -211,7 +210,6 @@ async function serveWithSelectedRuntime(
       userDataPath,
       appLaunchEnv(),
       await findBundledWebClientRoot(resolveAppRoot()),
-      findAppSpeechRecognizerDir(resolveAppRoot()),
       servedAppImageForBrowser(executable)
     )
   }

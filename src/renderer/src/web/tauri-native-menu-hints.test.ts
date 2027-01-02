@@ -19,7 +19,8 @@ describe('computeTauriMenuUpdates', () => {
     expect(ids).toContain('view-zoom-in')
     expect(ids).toContain('menu-section-file')
     expect(ids).toContain('help-crash-report')
-    expect(ids.length).toBe(TAURI_MENU_HINT_BINDINGS.length + 20)
+    expect(ids).toContain('view-appearance-mobile')
+    expect(ids.length).toBe(TAURI_MENU_HINT_BINDINGS.length + 16)
   })
 
   it('translates label bindings and keeps hint bindings on the spec label', () => {
