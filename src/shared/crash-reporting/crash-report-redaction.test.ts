@@ -5,6 +5,11 @@ import {
   sanitizeCrashReportString
 } from './crash-report-redaction'
 
+it('removes a fullwidth password label value immediately after a local path', () => {
+  const value = 'open /tmp/a，密码：「demo’s not real」 x'
+  expect(sanitizeCrashReportString(value)).toBe('open [redacted-path]password=[redacted] x')
+})
+
 it('redacts env-style secret assignments whose key word has a prefix', () => {
   expect(
     redactSecretLike(

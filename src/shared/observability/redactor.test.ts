@@ -2,6 +2,21 @@ import { describe, it, expect } from 'vitest'
 import { redactProviderTokens, redactSpan, redactString, redactValue } from './redactor'
 
 describe('redactor — labeled key-value', () => {
+  it('masks wrapped, encoded, command argument and URL secrets across repeated passes', () => {
+    const secret = ['example', '0123456789', 'test'].join('')
+    const input = [
+      `Authorization: Bearer\n  ${secret}`,
+      `Bearer%20${secret}`,
+      `tool --api-key "${secret}" --verbose`,
+      `postgres://admin:${secret}@db:5432/app`
+    ].join('\n')
+    const masked = redactString(input)
+    expect(masked).not.toContain(secret)
+    expect(masked).toContain('tool --api-key "[redacted:labeled-kv]" --verbose')
+    expect(masked).toContain('postgres://[redacted]@db:5432/app')
+    expect(redactString(masked)).toBe(masked)
+  })
+
   it.each([
     {
       name: 'compound OAuth names and ordinary quoted escapes',

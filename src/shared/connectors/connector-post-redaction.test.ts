@@ -7,6 +7,11 @@ const OPAQUE = ['made', 'up', 'token', '0123456789', 'abcdef'].join('.')
 const GONE = '[login token removed]'
 
 describe('redactPostText', () => {
+  it('masks encoded webhook keys without swallowing the following text', () => {
+    const key = `orcawh%5F${'k'.repeat(43)}`
+    expect(redactPostText(`key ${key}，请检查`)).toBe('key [orca webhook key]，请检查')
+  })
+
   it.each([
     ['prose', `It printed ${JWT}, then stopped.`, `It printed ${GONE}, then stopped.`],
     ['emphasis', `_${JWT}_ and **${JWT}**`, `_${GONE}_ and **${GONE}**`],
