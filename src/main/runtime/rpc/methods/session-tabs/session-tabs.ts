@@ -4,6 +4,7 @@ import { terminalImageViewerSupported } from '../../../terminal/launch/terminal-
 import { resolveRuntimeNavigationTarget } from '../../../../../shared/remote-runtime/session-graph/runtime-navigation'
 import { getExplicitWorktreeIdSelector } from '../../../workspaces/catalog/runtime-worktree-selection'
 import { worktreeIdentityKey, worktreeIdsEqual } from '../../../../../shared/worktree/id'
+import { workspaceMethod } from '../method-by-permission'
 import { defineMethod, defineStreamingMethod } from '../../core'
 import {
   CreateTerminalTab,
@@ -32,40 +33,30 @@ import {
 import { MIO_SIDEBAR_INPUTS_IS_MAIN } from '../../../../../shared/sidebar-list/feed/sidebar-inputs-switch'
 
 export const SESSION_TAB_METHODS = [
-  defineMethod({
-    name: 'session.tabs.list',
-    permission: 'workspace',
-    params: WorktreeTabSelector,
-    handler: async (params, context) => {
-      const { runtime, requestId, pairedDeviceId, clientKind, clientCapabilities } = context
-      await prepareStructuredTabsIfSupported({ runtime, clientKind, clientCapabilities })
-      const result = projectSessionTabsForClient(
-        await runtime.listMobileSessionTabs(params.worktree, pairedDeviceId, {
-          includeInitialSurfaceLaunch: true,
-          includeAgentSenders: clientKind !== 'mobile'
-        }),
-        clientKind,
-        clientCapabilities,
-        runtime
-      )
-      runtime.observeClientHostedPageSnapshots?.([result], pairedDeviceId)
-      return budgetMobileSessionTabsReply(
-        result,
-        clientKind,
-        requestId,
-        clientCapabilities,
-        context.pairedDeviceParentId
-      )
-    }
+  workspaceMethod('session.tabs.list', WorktreeTabSelector, async (params, context) => {
+    const { runtime, requestId, pairedDeviceId, clientKind, clientCapabilities } = context
+    await prepareStructuredTabsIfSupported({ runtime, clientKind, clientCapabilities })
+    const result = projectSessionTabsForClient(
+      await runtime.listMobileSessionTabs(params.worktree, pairedDeviceId, {
+        includeInitialSurfaceLaunch: true,
+        includeAgentSenders: clientKind !== 'mobile'
+      }),
+      clientKind,
+      clientCapabilities,
+      runtime
+    )
+    runtime.observeClientHostedPageSnapshots?.([result], pairedDeviceId)
+    return budgetMobileSessionTabsReply(
+      result,
+      clientKind,
+      requestId,
+      clientCapabilities,
+      context.pairedDeviceParentId
+    )
   }),
-  defineMethod({
-    name: 'session.tabs.listAll',
-    permission: 'workspace',
-    params: null,
-    handler: async (_params, context) => {
-      await prepareStructuredTabsIfSupported(context)
-      return listSessionTabsInventory(context)
-    }
+  workspaceMethod('session.tabs.listAll', null, async (_params, context) => {
+    await prepareStructuredTabsIfSupported(context)
+    return listSessionTabsInventory(context)
   }),
   ...SESSION_TAB_MUTATION_METHODS,
   ...SESSION_TAB_CLOSE_METHODS,

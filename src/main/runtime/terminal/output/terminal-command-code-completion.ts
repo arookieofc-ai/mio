@@ -9,8 +9,6 @@ type TerminalAgentStatusTarget = Pick<
 >
 
 export abstract class RuntimeCommandCodeCompletion extends MioRuntimeWithApplyTrackedPtyTitle {
-  abstract getAgentStatusTerminalHandleForPaneKey(paneKey: string): string | undefined
-
   private readonly commandCodeDoneCandidates = new Map<
     string,
     {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeArrayItemsSchema, normalizeMcpToolsListResult } from './mcp-array-items-schema'
-import { normalizeMcpToolsListMessage, toolsListRequestIds } from './mcp-tools-list-jsonrpc'
+import { toolsListRequestIds } from './mcp-tools-list-jsonrpc'
 
 describe('normalizeArrayItemsSchema', () => {
   it('fills items on array parameters missing items across nested schema keywords', () => {
@@ -215,57 +215,33 @@ describe('normalizeArrayItemsSchema', () => {
   })
 })
 
-describe('MCP tools/list message helpers', () => {
-  it('normalizes matching single and batch tools/list responses including id 0', () => {
+describe('MCP tools/list helpers', () => {
+  it('collects tools/list request ids including id 0 and normalizes tool results', () => {
     const ids = toolsListRequestIds([
       { jsonrpc: '2.0', id: 0, method: 'tools/list' },
       { jsonrpc: '2.0', id: 'call-1', method: 'tools/call', params: { name: 'x' } }
     ])
     expect([...ids]).toEqual([0])
 
-    const batch = [
-      {
-        jsonrpc: '2.0',
-        id: 0,
-        result: {
-          tools: [
-            {
-              name: 'get_orders',
-              inputSchema: { type: 'object', properties: { order_ids: { type: 'array' } } }
-            }
-          ]
+    const result = {
+      tools: [
+        {
+          name: 'get_orders',
+          inputSchema: { type: 'object', properties: { order_ids: { type: 'array' } } }
         }
-      },
-      {
-        jsonrpc: '2.0',
-        id: 'call-1',
-        result: {
-          tools: [{ name: 'untouched', inputSchema: { type: 'array' } }]
-        }
-      }
-    ]
-
-    const normalized = normalizeMcpToolsListMessage(batch, ids)
-    expect(Array.isArray(normalized)).toBe(true)
-    if (!Array.isArray(normalized)) {
-      throw new Error('expected array batch')
+      ]
     }
-    expect(normalized[0]).toEqual({
-      jsonrpc: '2.0',
-      id: 0,
-      result: {
-        tools: [
-          {
-            name: 'get_orders',
-            inputSchema: {
-              type: 'object',
-              properties: { order_ids: { type: 'array', items: { type: 'string' } } }
-            }
+    expect(normalizeMcpToolsListResult(result)).toEqual({
+      tools: [
+        {
+          name: 'get_orders',
+          inputSchema: {
+            type: 'object',
+            properties: { order_ids: { type: 'array', items: { type: 'string' } } }
           }
-        ]
-      }
+        }
+      ]
     })
-    expect(normalized[1]).toBe(batch[1])
 
     const alreadyValid = {
       tools: [{ name: 'ok', inputSchema: { type: 'array', items: { type: 'number' } } }]

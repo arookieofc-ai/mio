@@ -7,25 +7,7 @@ import { Button } from '../../ui/button'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 
-export function PrivacyDiagnosticBundleControls({
-  status,
-  bundle,
-  previewOpened,
-  ticketId,
-  collecting,
-  openingPreview,
-  uploading,
-  discarding,
-  copyingTicket,
-  deletingTicket,
-  onCollect,
-  onOpenPreview,
-  onUpload,
-  onDiscard,
-  onCopyTicket,
-  onDeleteUploadedBundle,
-  onDismissTicket
-}: {
+export function PrivacyDiagnosticBundleControls(props: {
   readonly status: DiagnosticsStatusPayload | null
   readonly bundle: DiagnosticsBundlePayload | null
   readonly previewOpened: boolean
@@ -44,17 +26,26 @@ export function PrivacyDiagnosticBundleControls({
   readonly onDeleteUploadedBundle: () => Promise<void>
   readonly onDismissTicket: () => void
 }): React.JSX.Element {
+  const {
+    deletingTicket,
+    onCollect,
+    onOpenPreview,
+    onUpload,
+    onDiscard,
+    onCopyTicket,
+    onDeleteUploadedBundle
+  } = props
   const t = useTranslate()
-  if (ticketId) {
+  if (props.ticketId) {
     return (
       <>
         <Button
           variant="outline"
           size="sm"
-          disabled={copyingTicket}
+          disabled={props.copyingTicket}
           onClick={() => void onCopyTicket()}
         >
-          <ActionIcon busy={copyingTicket} icon={<Clipboard className="size-3.5" />} />
+          <ActionIcon busy={props.copyingTicket} icon={<Clipboard className="size-3.5" />} />
           {t(
             'auto.components.settings.PrivacyDiagnosticBundleControls.2801d4ce22',
             'Copy reference ID'
@@ -72,7 +63,7 @@ export function PrivacyDiagnosticBundleControls({
             'Delete sent file'
           )}
         </Button>
-        <Button variant="ghost" size="sm" disabled={deletingTicket} onClick={onDismissTicket}>
+        <Button variant="ghost" size="sm" disabled={deletingTicket} onClick={props.onDismissTicket}>
           <Check className="size-3.5" />
           {t('auto.components.settings.PrivacyDiagnosticBundleControls.2ae9a6b63e', 'Done')}
         </Button>
@@ -80,16 +71,16 @@ export function PrivacyDiagnosticBundleControls({
     )
   }
 
-  if (bundle) {
+  if (props.bundle) {
     return (
       <>
         <Button
           variant="outline"
           size="sm"
-          disabled={openingPreview}
+          disabled={props.openingPreview}
           onClick={() => void onOpenPreview()}
         >
-          <ActionIcon busy={openingPreview} icon={<Eye className="size-3.5" />} />
+          <ActionIcon busy={props.openingPreview} icon={<Eye className="size-3.5" />} />
           {t(
             'auto.components.settings.PrivacyDiagnosticBundleControls.798b6f0be5',
             'Open review file'
@@ -98,24 +89,29 @@ export function PrivacyDiagnosticBundleControls({
         <Button
           size="sm"
           title={
-            previewOpened
+            props.previewOpened
               ? undefined
               : t(
                   'auto.components.settings.PrivacyDiagnosticBundleControls.d8be621237',
                   'Open the review file first.'
                 )
           }
-          disabled={!previewOpened || uploading}
+          disabled={!props.previewOpened || props.uploading}
           onClick={() => void onUpload()}
         >
-          <ActionIcon busy={uploading} icon={<UploadCloud className="size-3.5" />} />
+          <ActionIcon busy={props.uploading} icon={<UploadCloud className="size-3.5" />} />
           {t(
             'auto.components.settings.PrivacyDiagnosticBundleControls.aca2c8a367',
             'Send to support'
           )}
         </Button>
-        <Button variant="ghost" size="sm" disabled={discarding} onClick={() => void onDiscard()}>
-          <ActionIcon busy={discarding} icon={<X className="size-3.5" />} />
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={props.discarding}
+          onClick={() => void onDiscard()}
+        >
+          <ActionIcon busy={props.discarding} icon={<X className="size-3.5" />} />
           {t('auto.components.settings.PrivacyDiagnosticBundleControls.a5acaffdb6', 'Discard')}
         </Button>
       </>
@@ -126,10 +122,10 @@ export function PrivacyDiagnosticBundleControls({
     <Button
       variant="outline"
       size="sm"
-      disabled={!status?.bundleEnabled || collecting}
+      disabled={!props.status?.bundleEnabled || props.collecting}
       onClick={() => void onCollect()}
     >
-      <ActionIcon busy={collecting} icon={<FileText className="size-3.5" />} />
+      <ActionIcon busy={props.collecting} icon={<FileText className="size-3.5" />} />
       {t(
         'auto.components.settings.PrivacyDiagnosticBundleControls.dc8404a930',
         'Create diagnostic file'

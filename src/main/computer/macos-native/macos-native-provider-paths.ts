@@ -1,12 +1,5 @@
-import { access } from 'node:fs/promises'
+import { pathExists } from '../../filesystem/path-exists'
 import { join, resolve } from 'node:path'
-
-async function pathExists(candidate: string): Promise<boolean> {
-  return access(candidate).then(
-    () => true,
-    () => false
-  )
-}
 
 export async function resolveMacOSComputerUseAppPath(): Promise<string | null> {
   const override = process.env.MIO_COMPUTER_MACOS_HELPER_APP_PATH

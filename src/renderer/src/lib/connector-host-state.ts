@@ -1,6 +1,10 @@
 // One account connector's state per host as Mio Cloud reports it (GitHub's link and installs, Linear's
 // workspaces): read on demand, shared by every surface for that host, and followed while the owner is
 // away on the provider's page. Each connector supplies only how to read it and what a change is.
+import {
+  BOT_SLACK_DESKTOP_ERRORS,
+  type BotSlackResult
+} from '../../../shared/connector-bot-slack-contract'
 import { useEffect, useSyncExternalStore } from 'react'
 import { useAppStore } from '@/store'
 import {
@@ -35,6 +39,28 @@ type Host<View> = {
   unchanged: boolean
   // The running wait's teardown: its next tick and its return listeners.
   endRunningWait: (() => void) | null
+}
+
+export type ConnectorView<Ready extends { status: 'ready' }> =
+  | { status: 'loading' }
+  | { status: 'off' }
+  | Ready
+  | { status: 'failed'; error: string }
+
+export async function readConnectorView<State, Ready extends { status: 'ready' }>(
+  read: () => Promise<BotSlackResult<State>>,
+  off: string,
+  ready: (state: State) => Ready
+): Promise<ConnectorView<Ready>> {
+  try {
+    const result = await read()
+    if (result.ok) {
+      return ready(result.value)
+    }
+    return result.error === off ? { status: 'off' } : { status: 'failed', error: result.error }
+  } catch {
+    return { status: 'failed', error: BOT_SLACK_DESKTOP_ERRORS.failed }
+  }
 }
 
 export function createConnectorHostState<View>({

@@ -96,27 +96,6 @@ export function openEditorRecentLocations(view: EditorView | null): void {
   }
 }
 
-export type EditorNavigationActions = {
-  onOpenOutline: () => void
-  onGoToDefinition: () => void
-  onFindReferences: () => void
-  onOpenFileHistory: () => void
-  onOpenRecentLocations: () => void
-}
-
-export function createEditorNavigationActions(
-  viewRef: { readonly current: EditorView | null },
-  ctx: CodeNavigationContext
-): EditorNavigationActions {
-  return {
-    onOpenOutline: () => openEditorOutline(viewRef.current, ctx),
-    onGoToDefinition: () => runEditorNavigationAction(viewRef.current, ctx, 'definition'),
-    onFindReferences: () => runEditorNavigationAction(viewRef.current, ctx, 'references'),
-    onOpenFileHistory: () => openEditorFileHistory(viewRef.current),
-    onOpenRecentLocations: () => openEditorRecentLocations(viewRef.current)
-  }
-}
-
 export function runCodeEditorClipboardCommand(
   view: EditorView | null,
   readOnly: boolean,

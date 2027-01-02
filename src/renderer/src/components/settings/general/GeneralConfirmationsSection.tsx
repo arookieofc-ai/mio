@@ -1,20 +1,16 @@
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { getGeneralConfirmationSearchEntries } from './general-confirmations-search'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
-import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { matchesSettingsSearch } from '../search/settings-search'
 
 export function GeneralConfirmationsSection({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}): React.JSX.Element | null {
+}: SettingsBinding): React.JSX.Element | null {
   const t = useTranslate()
   const query = useAppStore((state) => state.settingsSearchQuery)
   const entries = getGeneralConfirmationSearchEntries()
@@ -69,20 +65,15 @@ export function GeneralConfirmationsSection({
   return (
     <SettingsGroup title={t('settings.general.confirmations.title', 'Confirmations')}>
       {rows.map((row) => (
-        <SearchableSetting
+        <SearchableSwitch
           key={row.id ?? row.title}
           id={row.id}
           title={row.title}
           description={row.description}
           keywords={row.keywords}
-        >
-          <SettingsSwitchRow
-            label={row.title}
-            description={row.description}
-            checked={row.checked}
-            onChange={row.onChange}
-          />
-        </SearchableSetting>
+          checked={row.checked}
+          onChange={row.onChange}
+        />
       ))}
     </SettingsGroup>
   )

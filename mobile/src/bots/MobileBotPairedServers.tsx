@@ -7,7 +7,7 @@ import { botChangeConcerns, readBotChangeScope } from '../../../src/shared/bots/
 import { useOptionalHostProtocolGates } from '../components/host-connection/host-protocol-gates-context'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { SettingsSection } from '../settings/settings-screen-frame'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { subscribeSharedClientEvents } from '../transport/connection/shared-client-events'
@@ -20,28 +20,17 @@ const Allowance = z.object({
 })
 type Allowance = z.infer<typeof Allowance>
 
-const allowancesRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'paired-server-asks.allowances',
-    method: 'pairedServerAsks.allowances',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'paired-server-allowances',
-      z.looseObject({ servers: z.array(Allowance) })
-    )
-  })
-)
+const allowancesRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'paired-server-asks.allowances',
+  method: 'pairedServerAsks.allowances',
+  read: rpcResultVariant('paired-server-allowances', z.looseObject({ servers: z.array(Allowance) }))
+})
 
-const disallowServer = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'paired-server-asks.disallow',
-    method: 'pairedServerAsks.disallow',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('paired-server-disallowed', z.looseObject({ removed: z.boolean() }))
-  })
-)
+const disallowServer = deferredRpc.requireResultOrThrowMessage({
+  name: 'paired-server-asks.disallow',
+  method: 'pairedServerAsks.disallow',
+  read: rpcResultVariant('paired-server-disallowed', z.looseObject({ removed: z.boolean() }))
+})
 
 const NONE: readonly Allowance[] = []
 

@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { access, mkdir, readdir } from 'node:fs/promises'
+import { mkdir, readdir } from 'node:fs/promises'
 import { join, win32 as winPath } from 'node:path'
+import { pathExists } from '../../../filesystem/path-exists'
 import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { renameWithWindowsRetry } from '../../../filesystem/windows-rename-retry'
 import { currentBuildFingerprint, observedEntrySourcePath } from './daemon-host-observed-builds'
@@ -42,13 +43,6 @@ export type RelocatedDaemonHost = {
 const HOST_SUBDIR = 'daemon-host'
 // Keep runtimes out of roaming storage; match the NSIS uninstall root in config/nsis/mio-installer-hooks.nsh.
 const LOCAL_HOST_ROOT_NAME = 'Mio'
-
-function pathExists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false
-  )
-}
 
 // Match getDaemonEntryPath() so relocation copies the same entry the install runtime would fork.
 async function resolveEntrySourcePath(

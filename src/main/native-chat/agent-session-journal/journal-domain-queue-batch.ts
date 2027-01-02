@@ -21,7 +21,7 @@ import {
 } from './journal-domain-queue-rows'
 import type { JournalDomainSubmissionTarget } from './journal-domain-submission-records'
 import type { JournalSubmissionInput } from './journal-store-contracts'
-import type { JournalWriterOperation, JournalWriterTarget } from './journal-writer-command'
+import type { JournalOperationFor, JournalWriterTarget } from './journal-writer-command'
 import type { JournalWriterHostFacts } from './journal-writer-host-facts'
 import {
   queueBatchRevision,
@@ -58,7 +58,7 @@ export type JournalBatchAuthority = JournalAutomaticSelection['authority'] & {
 export function admitJournalQueueBatch(
   db: Database.Database,
   target: JournalWriterTarget,
-  operation: Extract<JournalWriterOperation, { kind: 'queue-batch' }>,
+  operation: JournalOperationFor<'queue-batch'>,
   facts: JournalWriterHostFacts & { send?: JournalBatchAuthority },
   savedAt: number
 ) {

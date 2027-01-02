@@ -10,24 +10,7 @@ import '../browser-pane/host-guest/drag/webview-drag-passthrough'
 
 import { ResizeHandle } from '../pane-resize/PaneSplitResizeHandle'
 
-function SplitNode({
-  node,
-  nodePath,
-  worktreeId,
-  focusedGroupId,
-  hiddenGroupId,
-  isWorktreeActive,
-  hasSplitGroups,
-  tabStrip,
-  markdownAnnotationsEnabled,
-  touchesTopEdge,
-  touchesRightEdge,
-  touchesLeftEdge,
-  suppressLeftBorder,
-  suppressRightBorder,
-  isTabDragActive,
-  hoveredTabInsertion
-}: {
+function SplitNode(props: {
   node: TabGroupLayoutNode
   nodePath: string
   worktreeId: string
@@ -45,6 +28,24 @@ function SplitNode({
   isTabDragActive: boolean
   hoveredTabInsertion: HoveredTabInsertion | null
 }): React.JSX.Element | null {
+  const {
+    node,
+    nodePath,
+    worktreeId,
+    focusedGroupId,
+    hiddenGroupId,
+    isWorktreeActive,
+    hasSplitGroups,
+    tabStrip,
+    markdownAnnotationsEnabled,
+    touchesTopEdge,
+    touchesRightEdge,
+    touchesLeftEdge,
+    suppressLeftBorder,
+    suppressRightBorder,
+    isTabDragActive,
+    hoveredTabInsertion
+  } = props
   const setTabGroupSplitRatio = useAppStore((state) => state.setTabGroupSplitRatio)
   const recordFeatureInteraction = useAppStore((state) => state.recordFeatureInteraction)
 
@@ -86,22 +87,9 @@ function SplitNode({
   if (!firstVisible || !secondVisible) {
     return (
       <SplitNode
+        {...props}
         node={firstVisible ? node.first : node.second}
         nodePath={firstVisible ? firstPath : secondPath}
-        worktreeId={worktreeId}
-        focusedGroupId={focusedGroupId}
-        hiddenGroupId={hiddenGroupId}
-        isWorktreeActive={isWorktreeActive}
-        hasSplitGroups={hasSplitGroups}
-        tabStrip={tabStrip}
-        markdownAnnotationsEnabled={markdownAnnotationsEnabled}
-        touchesTopEdge={touchesTopEdge}
-        touchesRightEdge={touchesRightEdge}
-        touchesLeftEdge={touchesLeftEdge}
-        suppressLeftBorder={suppressLeftBorder}
-        suppressRightBorder={suppressRightBorder}
-        isTabDragActive={isTabDragActive}
-        hoveredTabInsertion={hoveredTabInsertion}
       />
     )
   }
@@ -116,23 +104,12 @@ function SplitNode({
     >
       <div className="flex min-w-0 min-h-0 overflow-hidden" style={{ flex: `${ratio} 1 0%` }}>
         <SplitNode
+          {...props}
           node={node.first}
           nodePath={firstPath}
-          worktreeId={worktreeId}
-          focusedGroupId={focusedGroupId}
-          hiddenGroupId={hiddenGroupId}
-          isWorktreeActive={isWorktreeActive}
-          hasSplitGroups={hasSplitGroups}
-          tabStrip={tabStrip}
-          markdownAnnotationsEnabled={markdownAnnotationsEnabled}
-          touchesTopEdge={touchesTopEdge}
           touchesRightEdge={isHorizontal ? false : touchesRightEdge}
-          touchesLeftEdge={touchesLeftEdge}
-          suppressLeftBorder={suppressLeftBorder}
           // The resize handle owns the inner seam; pane borders would stack into extra lines.
           suppressRightBorder={isHorizontal ? true : suppressRightBorder}
-          isTabDragActive={isTabDragActive}
-          hoveredTabInsertion={hoveredTabInsertion}
         />
       </div>
       <ResizeHandle
@@ -149,22 +126,12 @@ function SplitNode({
       />
       <div className="flex min-w-0 min-h-0 overflow-hidden" style={{ flex: `${1 - ratio} 1 0%` }}>
         <SplitNode
+          {...props}
           node={node.second}
           nodePath={secondPath}
-          worktreeId={worktreeId}
-          focusedGroupId={focusedGroupId}
-          hiddenGroupId={hiddenGroupId}
-          isWorktreeActive={isWorktreeActive}
-          hasSplitGroups={hasSplitGroups}
-          tabStrip={tabStrip}
-          markdownAnnotationsEnabled={markdownAnnotationsEnabled}
           touchesTopEdge={isHorizontal ? touchesTopEdge : false}
-          touchesRightEdge={touchesRightEdge}
           touchesLeftEdge={isHorizontal ? false : touchesLeftEdge}
           suppressLeftBorder={isHorizontal ? true : suppressLeftBorder}
-          suppressRightBorder={suppressRightBorder}
-          isTabDragActive={isTabDragActive}
-          hoveredTabInsertion={hoveredTabInsertion}
         />
       </div>
     </div>

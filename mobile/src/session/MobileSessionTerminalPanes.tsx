@@ -29,91 +29,75 @@ export function MobileSessionTerminalPanes({
   )
   const {
     terminals,
-    commitPinchedTextScale,
-    terminalFontStyle,
     activeHandle,
     terminalSplitActive,
     visibleTerminalHandles,
-    notifyTerminalPaneFrame,
-    handleTerminalInteraction,
-    handleTerminalTap,
-    setTerminalWebViewRef,
-    releaseTerminalDocument,
-    handleTerminalWebReady,
-    notifyTerminalCellBoxChange,
-    handleFileTap,
-    handleTerminalInput,
-    handleTerminalQueryReply,
-    handleSelectionMode,
-    handleSelectionCopy,
-    handleSelectionEvicted,
-    handleClipboardWrite,
-    handleModesChanged,
-    handleKeyboardAvoidanceMetrics,
-    handleHaptic,
-    terminalTextScale
+    notifyTerminalPaneFrame
   } = controller
+  const paneProps = {
+    textScale: controller.terminalTextScale,
+    fontStyle: controller.terminalFontStyle,
+    onTextScaleChange: controller.commitPinchedTextScale,
+    onRef: controller.setTerminalWebViewRef,
+    onDocumentReleased: controller.releaseTerminalDocument,
+    onWebReady: controller.handleTerminalWebReady,
+    onCellBoxChange: controller.notifyTerminalCellBoxChange,
+    onSelectionMode: controller.handleSelectionMode,
+    onSelectionCopy: controller.handleSelectionCopy,
+    onSelectionEvicted: controller.handleSelectionEvicted,
+    onClipboardWrite: controller.handleClipboardWrite,
+    onModesChanged: controller.handleModesChanged,
+    onKeyboardAvoidanceMetrics: controller.handleKeyboardAvoidanceMetrics,
+    onHaptic: controller.handleHaptic,
+    onTerminalInput: controller.handleTerminalInput,
+    onTerminalQueryReply: controller.handleTerminalQueryReply,
+    onTerminalInteraction: controller.handleTerminalInteraction,
+    onTerminalTap: controller.handleTerminalTap,
+    onFileTap: controller.handleFileTap,
+    onOpenUrl
+  }
   return (
     <MountedTerminalPanes terminals={terminals} visibleHandles={visibleTerminalHandles}>
-      {(terminal) => (
-        <TerminalPaneView
-          key={terminal.handle}
-          handle={terminal.handle}
-          active={terminal.handle === activeHandle}
-          visible={visibleTerminalHandles.includes(terminal.handle)}
-          splitIndex={
-            terminalSplitActive && visibleTerminalHandles.includes(terminal.handle)
-              ? visibleTerminalHandles.indexOf(terminal.handle)
-              : undefined
-          }
-          splitDirection={paneDirection}
-          splitFrame={paneFrame}
-          keyboardInset={keyboardLift}
-          title={terminal.title}
-          onFrame={notifyTerminalPaneFrame}
-          keyboardLift={
-            terminal.handle !== activeHandle &&
-            !(terminalSplitActive && visibleTerminalHandles.includes(terminal.handle))
-              ? 0
-              : terminalSplitActive
-                ? computeActiveTerminalKeyboardLift({
-                    keyboardLift: terminalPaneKeyboardLayout(
-                      paneFrame,
-                      paneDirection,
-                      visibleTerminalHandles.indexOf(terminal.handle),
-                      keyboardLift
-                    ).occlusion,
-                    metrics: controller.terminalKeyboardMetrics.get(terminal.handle),
-                    terminalFrameHeight:
-                      controller.getTerminalPaneViewport(terminal.handle).terminalFrameRef.current
-                        ?.height ?? 0
-                  })
-                : activeTerminalKeyboardLift
-          }
-          terminalTheme={terminal.terminalTheme}
-          hostSettings={controller.terminalHostSettings}
-          textScale={terminalTextScale}
-          fontStyle={terminalFontStyle}
-          onTextScaleChange={commitPinchedTextScale}
-          onRef={setTerminalWebViewRef}
-          onDocumentReleased={releaseTerminalDocument}
-          onWebReady={handleTerminalWebReady}
-          onCellBoxChange={notifyTerminalCellBoxChange}
-          onSelectionMode={handleSelectionMode}
-          onSelectionCopy={handleSelectionCopy}
-          onSelectionEvicted={handleSelectionEvicted}
-          onClipboardWrite={handleClipboardWrite}
-          onModesChanged={handleModesChanged}
-          onKeyboardAvoidanceMetrics={handleKeyboardAvoidanceMetrics}
-          onHaptic={handleHaptic}
-          onTerminalInput={handleTerminalInput}
-          onTerminalQueryReply={handleTerminalQueryReply}
-          onTerminalInteraction={handleTerminalInteraction}
-          onTerminalTap={handleTerminalTap}
-          onFileTap={handleFileTap}
-          onOpenUrl={onOpenUrl}
-        />
-      )}
+      {({ handle, title, terminalTheme }) => {
+        const index = visibleTerminalHandles.indexOf(handle)
+        const visible = index !== -1
+        const active = handle === activeHandle
+        const inSplit = terminalSplitActive && visible
+        let lift = 0
+        if (active || inSplit) {
+          lift = terminalSplitActive
+            ? computeActiveTerminalKeyboardLift({
+                keyboardLift: terminalPaneKeyboardLayout(
+                  paneFrame,
+                  paneDirection,
+                  index,
+                  keyboardLift
+                ).occlusion,
+                metrics: controller.terminalKeyboardMetrics.get(handle),
+                terminalFrameHeight:
+                  controller.getTerminalPaneViewport(handle).terminalFrameRef.current?.height ?? 0
+              })
+            : activeTerminalKeyboardLift
+        }
+        return (
+          <TerminalPaneView
+            key={handle}
+            handle={handle}
+            active={active}
+            visible={visible}
+            splitIndex={inSplit ? index : undefined}
+            splitDirection={paneDirection}
+            splitFrame={paneFrame}
+            keyboardInset={keyboardLift}
+            title={title}
+            onFrame={notifyTerminalPaneFrame}
+            keyboardLift={lift}
+            terminalTheme={terminalTheme}
+            hostSettings={controller.terminalHostSettings}
+            {...paneProps}
+          />
+        )
+      }}
     </MountedTerminalPanes>
   )
 }

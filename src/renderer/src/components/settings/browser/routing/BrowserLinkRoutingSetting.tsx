@@ -1,14 +1,12 @@
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { Label } from '../../../ui/label'
 import { Switch } from '../../../ui/switch'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { useTranslate } from '@/i18n/use-translate'
 
-type BrowserLinkRoutingSettingProps = {
-  settings: GlobalSettings
+type BrowserLinkRoutingSettingProps = SettingsBinding & {
   linkRoutingDescription: string
   isMac: boolean
-  updateSettings: (updates: Partial<GlobalSettings>) => void
 }
 
 export function BrowserLinkRoutingSetting({

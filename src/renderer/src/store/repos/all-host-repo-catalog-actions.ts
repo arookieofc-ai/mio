@@ -1,17 +1,13 @@
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../types'
-import type { Repo } from '../../../../shared/repository/repo-types'
-import { applyManualRepoOrder } from '../../../../shared/repository/manual-repo-order'
 import { retainValidFilterRepoIds } from './repo-filter-selection'
 import { readRuntimeWorktreeVisibilitySnapshot } from '../slices/settings/worktree-visibility-owner-settings'
 import { getRepoHostIdentity } from '../../../../shared/repository/repo-host-identity'
 import { filterSetupScriptPromptDismissalsToValidRepos } from '@/runtime/repo-hooks/setup-script-prompt'
-import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { isRemovedRuntimeHostId } from '../host-catalog/removed-runtime-host-rows'
 import type { FetchedRepoCatalog } from './repo-catalog-merge'
 import type { LocalRepoCatalogFetchOutcome } from './repo-catalog-fencing'
 import type { RepoSlice } from './repo-state'
-import { arrayElementsUnchanged } from '../../lib/catalog-reconciliation/catalog-identity'
 import {
   latestAllHostRepoCatalogGenerationByStore,
   startLocalRepoCatalogFetch
@@ -22,16 +18,9 @@ import {
   loadRuntimeHostCatalogs,
   type HostCatalogFence
 } from '../host-catalog/host-catalog-fence'
-import {
-  fetchRepoCatalogForTarget,
-  filterSetupsForPrunedRepoRows,
-  filterTrustedMioHooksToValidRepos,
-  mergeFetchedRepoCatalog,
-  reconcileFetchedCatalogWorktreeState,
-  reconcileSupersededSshRepos
-} from './repo-catalog-merge'
+import { fetchRepoCatalogForTarget, filterTrustedMioHooksToValidRepos } from './repo-catalog-merge'
 import { getRuntimeTargetHostId } from '../../runtime/rpc/targets/runtime-client-target'
-import { mergeFetchedHostProjectCatalog } from '../../../../shared/project/catalog/project-compatibility-host-merge'
+import { publishRepoCatalog } from './publish-repo-catalog'
 import { scheduleSafeAutoForkSync } from './safe-auto-fork-sync'
 import { noteLiveRepoCatalogApplied } from './saved-host-catalog-rows'
 import {
@@ -62,49 +51,7 @@ export function createAllHostRepoCatalogActions(
         if (!isCurrent(fence)) {
           return false
         }
-        let hostRepos: Repo[] = []
-        set((s) => {
-          // Why: skip a catalog whose env was tombstoned mid-load (removed), not one merely absent from the not-yet-hydrated saved list (#8881).
-          if (isRemovedRuntimeHostId(catalog.hostId, s.removedRuntimeEnvironmentIds)) {
-            return s
-          }
-          const result = mergeFetchedRepoCatalog(catalog, s.repos)
-          const reconciliation = reconcileSupersededSshRepos(result.repos, s)
-          const finalizedRepos = applyManualRepoOrder(reconciliation.repos, s.manualRepoOrder)
-          const mergedProjectCompatibility = mergeFetchedHostProjectCatalog({
-            previous: {
-              projects: s.projects,
-              projectHostSetups: filterSetupsForPrunedRepoRows(
-                s.projectHostSetups,
-                result.repos,
-                finalizedRepos
-              )
-            },
-            fetched: catalog.projectHostSetupCompatibility,
-            repos: finalizedRepos,
-            hostId: result.hostId
-          })
-          hostRepos = finalizedRepos.filter(
-            (repo) => getRepoExecutionHostId(repo) === result.hostId
-          )
-          return {
-            repos: finalizedRepos,
-            pendingSshRepoReadoptions: reconciliation.pendingReadoptions,
-            ...reconcileFetchedCatalogWorktreeState(
-              s,
-              catalog,
-              finalizedRepos,
-              reconciliation.pendingReadoptions
-            ),
-            ...mergedProjectCompatibility,
-            ...(arrayElementsUnchanged(finalizedRepos, s.repos)
-              ? {}
-              : { folderWorkspacePathStatuses: {} }),
-            activeRepoId: s.activeRepoId,
-            filterRepoIds: s.filterRepoIds,
-            setupScriptPromptDismissedRepoIds: s.setupScriptPromptDismissedRepoIds
-          }
-        })
+        const hostRepos = publishRepoCatalog(set, catalog, 'all-hosts')
         noteLiveRepoCatalogApplied(get, catalog.hostId)
         // Why: keep the safe-auto fork sync (as fetchRepos does) so cold-start, which now routes here, still updates safe-auto forks.
         scheduleSafeAutoForkSync(hostRepos)

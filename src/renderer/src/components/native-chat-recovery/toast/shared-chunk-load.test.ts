@@ -14,7 +14,7 @@ vi.mock('@/app-shell/startup/lazy-with-retry', () => ({
     })
 }))
 
-const { createSharedChunkLoad } = await import('./shared-chunk-load')
+const { createSharedChunkLoad } = await import('@/app-shell/startup/shared-chunk-load')
 const request = (): ReturnType<ReturnType<typeof createSharedChunkLoad>> => shared()
 let shared: ReturnType<typeof createSharedChunkLoad>
 

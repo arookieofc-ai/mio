@@ -1,18 +1,13 @@
+import { commandKeys } from '../discovery/command-spec'
+import { PLUGIN_AUTHORING_COMMAND_SPECS } from '../specs/plugin'
+import { PLUGIN_INSTALL_COMMAND_SPECS } from '../specs/plugin-install'
 import type { HandlerGroup } from '../dispatch/handler-group-manifest'
 
 // Authoring runs offline; runtime commands reach the Mio host. Split so authoring never loads the RPC graph.
 export const PLUGIN_HANDLER_GROUPS: readonly HandlerGroup[] = [
   {
     name: 'plugin-authoring',
-    keys: [
-      'plugin create',
-      'plugin types',
-      'plugin validate',
-      'plugin inspect',
-      'plugin release-entry',
-      'plugin test',
-      'plugin check'
-    ],
+    keys: commandKeys(PLUGIN_AUTHORING_COMMAND_SPECS),
     load: async () => (await import('./authoring/plugin-authoring.js')).PLUGIN_AUTHORING_HANDLERS
   },
   {
@@ -54,14 +49,7 @@ export const PLUGIN_HANDLER_GROUPS: readonly HandlerGroup[] = [
   },
   {
     name: 'plugin-install',
-    keys: [
-      'plugin install',
-      'plugin update',
-      'plugin uninstall',
-      'plugin catalog list',
-      'plugin catalog add',
-      'plugin catalog rm'
-    ],
+    keys: commandKeys(PLUGIN_INSTALL_COMMAND_SPECS),
     load: async () => (await import('./plugin-install.js')).PLUGIN_INSTALL_HANDLERS
   }
 ]

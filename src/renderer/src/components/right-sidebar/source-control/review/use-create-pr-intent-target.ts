@@ -1,26 +1,21 @@
+import type { SourceControlPanelState } from '../panel/use-panel-state'
 import { useCallback, useEffect, useRef } from 'react'
 import { useAppStore } from '@/store/index'
 import { worktreeCopyPushTarget } from '@/lib/workspace/ownership/worktree-git-copy'
 import type { CreatePrIntentRunToken } from './create-pr-intent-flow'
 import type { SourceControlOperationTarget } from '../listing/operation-target'
-import type { SourceControlWorktreeOperationState } from '../panel/use-worktree-operation-state'
 
 /** Track foreground ownership and pin in-flight Git calls to their original host. */
-export function useSourceControlCreatePrIntentTarget({
-  activeRepoId,
-  activeWorktreeId,
-  branchName,
-  effectiveBaseRef,
-  operationStore,
-  worktreePath
-}: {
-  activeRepoId: string | null
-  activeWorktreeId: string | null
-  branchName: string
+export function useSourceControlCreatePrIntentTarget(
+  {
+    activeRepoId,
+    activeWorktreeId,
+    branchName,
+    operationStore,
+    worktreePath
+  }: SourceControlPanelState,
   effectiveBaseRef: string | null
-  operationStore: SourceControlWorktreeOperationState['operationStore']
-  worktreePath: string | null
-}) {
+) {
   const previousOperationStoreRef = useRef(operationStore)
   useEffect(() => {
     // Navigating to another owner backgrounds the previous run; unmounting alone does not.

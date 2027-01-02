@@ -1,14 +1,6 @@
-import {
-  normalizeAgentStatusPayload,
-  type ParsedAgentStatusPayload
-} from '../../../agent-status/contracts/agent-status-types'
-import type { HookListenerState } from '../../listener-state'
-import {
-  resolvePrompt,
-  resolveToolState,
-  shouldIgnoreCompactContinuationUserPromptSubmit
-} from '../../prompt-fields'
-import { extractToolFields, isNewTurnEvent } from '../../provider-event-routing'
+import { normalizeAgentStatusPayload } from '../../../agent-status/contracts/agent-status-types'
+import { shouldIgnoreCompactContinuationUserPromptSubmit } from '../../prompt-fields'
+import { resolveProviderTurnFields, type HookNormalizer } from '../../provider-event-routing'
 import { readString } from '../../tool-input-preview'
 
 // Auto-allowed AskUserQuestion still blocks a human on PreToolUse.
@@ -17,13 +9,13 @@ export function isKimiUserInputTool(toolName: string | undefined): boolean {
 }
 
 // Normalize Claude-shaped events while retaining Kimi attribution.
-export function normalizeKimiEvent(
-  state: HookListenerState,
-  eventName: unknown,
-  promptText: string,
-  paneKey: string,
-  hookPayload: Record<string, unknown>
-): ParsedAgentStatusPayload | null {
+export const normalizeKimiEvent: HookNormalizer = function (
+  state,
+  eventName,
+  promptText,
+  paneKey,
+  hookPayload
+) {
   if (shouldIgnoreCompactContinuationUserPromptSubmit(eventName, promptText)) {
     return null
   }
@@ -61,24 +53,10 @@ export function normalizeKimiEvent(
     return null
   }
 
-  const snapshot = resolveToolState(
-    state,
-    paneKey,
-    extractToolFields('kimi', eventName, hookPayload),
-    { resetOnNewTurn: isNewTurnEvent('kimi', eventName) }
-  )
-
   return normalizeAgentStatusPayload({
     state: stateName,
-    prompt: resolvePrompt(state, paneKey, promptText, {
-      resetOnNewTurn: isNewTurnEvent('kimi', eventName)
-    }),
+    ...resolveProviderTurnFields('kimi', state, paneKey, eventName, promptText, hookPayload),
     agentType: 'kimi',
-    toolName: snapshot.toolName,
-    toolInput: snapshot.toolInput,
-    interactivePrompt: snapshot.interactivePrompt,
-    lastAssistantMessage: snapshot.lastAssistantMessage,
-    lastAssistantMessageIsToolOutput: snapshot.lastAssistantMessageIsToolOutput,
     // Why: Kimi ends a cancelled turn with Interrupt and never sends Stop for it.
     interrupted: eventName === 'Interrupt' ? true : undefined,
     mainAgent:

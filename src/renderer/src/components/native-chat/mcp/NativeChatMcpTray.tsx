@@ -1,7 +1,8 @@
+import { NativeChatIconAction } from '@/components/native-chat/NativeChatIconAction'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { TextTooltip, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { TextTooltip } from '@/components/ui/tooltip'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -186,22 +187,9 @@ export function NativeChatMcpTrayView(props: McpTrayViewProps): React.JSX.Elemen
               {t('components.native-chat.mcp.retry', 'Retry')}
             </Button>
           ) : null}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={closeLabel}
-                onClick={props.onClose}
-              >
-                <X className="size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top" sideOffset={4}>
-              {closeLabel}
-            </TooltipContent>
-          </Tooltip>
+          <NativeChatIconAction label={closeLabel} onClick={props.onClose}>
+            <X className="size-3.5" />
+          </NativeChatIconAction>
         </div>
         {listed && props.state.servers.some((server) => server.status === 'unreported') ? (
           <p className="border-t border-border px-3 py-1.5 text-muted-foreground">

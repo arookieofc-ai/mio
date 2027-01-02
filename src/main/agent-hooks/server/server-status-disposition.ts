@@ -6,79 +6,23 @@ import {
   trimBoundedCollection
 } from '../../../shared/collections/bounded-collection'
 import { isNewTurnEvent } from '../../../shared/agent-hook-listener/provider-event-routing'
-import type { AgentProcessIdentity } from '../../../shared/agent-status/process/agent-process-presence'
-import {
-  parseLegacyNumericPaneKey,
-  parsePaneKey
-} from '../../../shared/workspace-layout/stable-pane-id'
-import type { AgentHookSource } from '../../../shared/agent-hook-listener/transport/agent-hook-relay'
-import {
-  CLOSED_AGENT_STATUS_PANE_KEYS_MAX,
-  CLOSED_AGENT_STATUS_TAB_IDS_MAX,
-  RETIRED_PANE_FENCES_MAX
-} from './server-constants'
-import type { RetiredPaneAlias, RetiredPaneFence } from './server-types'
+import { CLOSED_AGENT_STATUS_PANE_KEYS_MAX, RETIRED_PANE_FENCES_MAX } from './server-constants'
+import type {
+  AgentStatusDispositionEvent,
+  RetiredPaneAlias,
+  RetiredPaneFence
+} from './server-types'
 import { AgentHookServerCodexQuestionSkip } from './server-codex-question-skip'
 
 export abstract class AgentHookServerStatusDisposition extends AgentHookServerCodexQuestionSkip {
-  protected markTabClosedForAgentStatus(tabId: string): void {
-    // Refresh insertion order so only the oldest closed tabs are evicted.
-    this.closedAgentStatusTabIds.delete(tabId)
-    this.closedAgentStatusTabIds.add(tabId)
-    for (const key of this.state.lastStatusByPaneKey.keys()) {
-      if (
-        (parsePaneKey(key)?.tabId ?? parseLegacyNumericPaneKey(key)?.tabId) === tabId &&
-        !this.retiredPaneFencesByKey.has(key)
-      ) {
-        this.recordRetiredPaneFence(new Set([key]), [])
-      }
-    }
-    for (const [key, fence] of this.retiredPaneFencesByKey) {
-      const ownerTabId = parsePaneKey(key)?.tabId ?? parseLegacyNumericPaneKey(key)?.tabId
-      if (ownerTabId === tabId) {
-        fence.retirementIdsByPaneKey = {}
-        fence.closed = true
-      }
-    }
-    trimBoundedCollection(this.closedAgentStatusTabIds, CLOSED_AGENT_STATUS_TAB_IDS_MAX)
-  }
-
   protected getAgentStatusDisposition(
     paneKey: string,
-    event?: {
-      source?: AgentHookSource
-      /** Distinguish absent legacy source from unknown or malformed wire values. */
-      rawSource?: unknown
-      hookEventName?: string
-      isReplay?: boolean
-      hasExplicitPrompt?: boolean
-      /** A new native turn id opened a turn ahead of its prompt event. */
-      opensTurn?: boolean
-      launchToken?: string
-      /** Host/workspace provenance matched internally to a retained authority commitment. */
-      retainedLaunchTokenHash?: string
-      /** Foreground argv proves a fresh agent command. */
-      processNewTurn?: boolean
-      /** Local hook sender process, checked against this host's cached pane-root verdict. */
-      localProcess?: AgentProcessIdentity
-      /** Execution host proved the sender is this pane's live foreground root agent process. */
-      processRooted?: boolean
-      /** Execution host cannot bind process roots (e.g. Windows), so live SessionStart cannot prove root. */
-      rootEvidenceUnavailable?: boolean
-    }
+    event?: AgentStatusDispositionEvent
   ): 'accept' | 'restart' | 'suppress' {
     const ownerPaneKey = this.resolvePaneKeyAlias(paneKey)
     const paneRetired =
       this.closedAgentStatusPaneKeys.has(paneKey) ||
       this.closedAgentStatusPaneKeys.has(ownerPaneKey)
-    const tabId =
-      parsePaneKey(ownerPaneKey)?.tabId ?? parseLegacyNumericPaneKey(ownerPaneKey)?.tabId
-    if (
-      (tabId && this.closedAgentStatusTabIds.has(tabId)) ||
-      this.retiredPaneFencesByKey.get(ownerPaneKey)?.closed
-    ) {
-      return 'suppress'
-    }
     const retirementFence = this.retiredPaneFencesByKey.get(ownerPaneKey)
     if (
       paneRetired &&
@@ -185,13 +129,6 @@ export abstract class AgentHookServerStatusDisposition extends AgentHookServerCo
     return 'suppress'
   }
 
-  // Detached fences can span tabs; resolve stable and legacy keys for the closed-tab check.
-  protected isClosedAgentStatusTabForPaneKey(paneKey: string): boolean {
-    const tabId =
-      parsePaneKey(paneKey)?.tabId ?? parseLegacyNumericPaneKey(paneKey)?.tabId ?? undefined
-    return tabId !== undefined && this.closedAgentStatusTabIds.has(tabId)
-  }
-
   protected takeRetiredPaneRestartId(paneKey: string): string | undefined {
     const fence = this.retiredPaneFencesByKey.get(paneKey)
     const id = fence?.retirementIdsByPaneKey[paneKey]
@@ -206,23 +143,13 @@ export abstract class AgentHookServerStatusDisposition extends AgentHookServerCo
     aliases: readonly RetiredPaneAlias[],
     retirementId?: string
   ): void {
-    const closed = [...paneKeys].some(
-      (key) =>
-        this.retiredPaneFencesByKey.get(key)?.closed || this.isClosedAgentStatusTabForPaneKey(key)
-    )
     const retirementIdsByPaneKey: Record<string, string> = {}
-    for (const key of paneKeys) {
-      const id = closed ? undefined : retirementId
-      if (id) {
-        retirementIdsByPaneKey[key] = id
+    if (retirementId) {
+      for (const key of paneKeys) {
+        retirementIdsByPaneKey[key] = retirementId
       }
     }
-    const fence: RetiredPaneFence = {
-      paneKeys: [...paneKeys],
-      aliases,
-      retirementIdsByPaneKey,
-      ...(closed ? { closed: true as const } : {})
-    }
+    const fence: RetiredPaneFence = { paneKeys: [...paneKeys], aliases, retirementIdsByPaneKey }
     for (const key of paneKeys) {
       // Refresh insertion order so only the oldest fences are evicted.
       this.retiredPaneFencesByKey.delete(key)

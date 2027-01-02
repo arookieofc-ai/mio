@@ -1,4 +1,3 @@
-import type { RuntimeDesktopWindow } from '../../construction/runtime-desktop-surface'
 import type { TerminalWorkspaceLaunchScope } from '../../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
 import { MioRuntimeWithGetAgentSessionExecutionNamespace } from './get-agent-session-execution-namespace'
 import {
@@ -33,8 +32,6 @@ export abstract class MioRuntimeWithCreateAgentSession extends MioRuntimeWithGet
     baseEnv: Record<string, string>,
     agentTeamsEnv?: Record<string, string>
   ): Record<string, string>
-
-  abstract getAuthoritativeWindow(missingWindowMessage?: string): RuntimeDesktopWindow
 
   abstract getAuthoritativeWindowId(missingWindowMessage?: string): number
 

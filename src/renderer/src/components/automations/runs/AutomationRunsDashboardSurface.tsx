@@ -11,22 +11,7 @@ import type { AutomationsPageView } from '../automation-page-state'
 import type { PendingAutomationRunNavigation } from '../../../store/slices/ui/ui-slice-contract-core'
 import { automationRowHostId } from '../automations-page-navigation'
 
-export function AutomationRunsDashboardSurface({
-  tabs,
-  notice,
-  rows,
-  entries,
-  failures,
-  loading,
-  hasMore,
-  onLoadMore,
-  now,
-  worktreeForRun,
-  setPageView,
-  selectAutomationRow,
-  setPendingAutomationRunNavigation,
-  setIsDetailOpen
-}: {
+export function AutomationRunsDashboardSurface(props: {
   tabs: React.ReactNode
   notice: React.ReactNode
   rows: readonly AutomationListRow[]
@@ -42,18 +27,20 @@ export function AutomationRunsDashboardSurface({
   setPendingAutomationRunNavigation: (navigation: PendingAutomationRunNavigation) => void
   setIsDetailOpen: (open: boolean) => void
 }): React.JSX.Element {
+  const { setPageView, selectAutomationRow, setPendingAutomationRunNavigation, setIsDetailOpen } =
+    props
   return (
     <AutomationRunsDashboard
-      tabs={tabs}
-      notice={notice}
-      rows={rows}
-      entries={entries}
-      failures={failures}
-      loading={loading}
-      hasMore={hasMore}
-      onLoadMore={onLoadMore}
-      now={now}
-      worktreeForRun={worktreeForRun}
+      tabs={props.tabs}
+      notice={props.notice}
+      rows={props.rows}
+      entries={props.entries}
+      failures={props.failures}
+      loading={props.loading}
+      hasMore={props.hasMore}
+      onLoadMore={props.onLoadMore}
+      now={props.now}
+      worktreeForRun={props.worktreeForRun}
       onOpenRun={(entry) => {
         const hostId: ExecutionHostId | undefined = automationRowHostId(entry.row)
         setPageView('run')

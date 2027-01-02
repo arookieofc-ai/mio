@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 export const ProfileCreate = lazyZodSchema(() =>
   z
@@ -22,10 +22,8 @@ export const ProfileCreate = lazyZodSchema(() =>
     .transform(({ label, scope }) => ({ label, scope }))
 )
 
-export const BrowserIdentitySet = lazyZodSchema(() =>
-  z.object({
-    mode: z.enum(['clean', 'native']),
-    // Opt-in overwrite of corrupt or newer-version data; the host backs the old bytes up first.
-    reset: z.boolean().optional()
-  })
-)
+export const BrowserIdentitySet = lazyZodObject(() => ({
+  mode: z.enum(['clean', 'native']),
+  // Opt-in overwrite of corrupt or newer-version data; the host backs the old bytes up first.
+  reset: z.boolean().optional()
+}))

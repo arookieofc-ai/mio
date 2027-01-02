@@ -18,7 +18,7 @@ import type { RuntimePtyTitleTrackerEntry } from '../records/runtime-terminal-st
 
 import type { MioRuntimeWithRecordAgentPromptLifecycleState } from '../output/terminal-output-generation'
 import type { MioRuntimeWithEmitDaemonPtyTransientFact } from '../output/terminal-transient-facts'
-import type { MioRuntimeWithGetUnpersistedTrackedTitleForPty } from '../output/terminal-title-tracker'
+
 const WAIT_BLOCKED_CHECK_MIN_INTERVAL_MS = 50
 
 // New-chunk/short-carry prompt matches bypass throttling so blocked status publishes immediately.
@@ -39,12 +39,6 @@ export abstract class MioRuntimeWithScheduleWaitBlockedCheck extends MioRuntimeW
   protected abstract emitTerminalSideEffectBatch(
     ...args: Parameters<MioRuntimeWithEmitDaemonPtyTransientFact['emitTerminalSideEffectBatch']>
   ): ReturnType<MioRuntimeWithEmitDaemonPtyTransientFact['emitTerminalSideEffectBatch']>
-
-  protected abstract getOrCreatePtyTitleTrackerEntry(
-    ...args: Parameters<
-      MioRuntimeWithGetUnpersistedTrackedTitleForPty['getOrCreatePtyTitleTrackerEntry']
-    >
-  ): ReturnType<MioRuntimeWithGetUnpersistedTrackedTitleForPty['getOrCreatePtyTitleTrackerEntry']>
 
   protected scheduleWaitBlockedCheck(ptyId: string, appendedText: string, at: number): void {
     let state = this.waitBlockedCheckStateByPtyId.get(ptyId)
@@ -197,22 +191,6 @@ export abstract class MioRuntimeWithScheduleWaitBlockedCheck extends MioRuntimeW
       return
     }
     run()
-  }
-
-  /** Synthetic title/bell frames update the stateless title path only, never emulator/tail/stats or the real escape scanner, which may hold a split OSC. Legacy byte delivery still applies when side effects are off. */
-  ingestSyntheticTitleFrame(ptyId: string, data: string): void {
-    const entry = this.getOrCreatePtyTitleTrackerEntry(ptyId)
-    entry.applyingChunk = true
-    entry.chunkTouchedSessionTabs = false
-    try {
-      entry.tracker.applySyntheticTitleFrame(data)
-    } finally {
-      entry.applyingChunk = false
-      this.flushPendingTerminalSideEffectFacts(ptyId, entry)
-    }
-    if (entry.chunkTouchedSessionTabs) {
-      this.touchMobileSessionSnapshotsForPty(ptyId)
-    }
   }
 
   /** When daemon scan authority thins output, suppress main transient scans of gapped bytes to avoid duplicate/phantom facts; titles remain main-owned. */

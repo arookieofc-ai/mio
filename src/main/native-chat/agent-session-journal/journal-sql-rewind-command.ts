@@ -8,19 +8,18 @@ import {
   claudeProviderHandle
 } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import { assertJournalFence } from './writing/journal-write-guards'
-import type { JournalWriterCommand } from './journal-writer-command'
+import type { JournalCommandFor } from './journal-writer-command'
 import { JournalSqlScope } from './journal-sql-scope'
 import { planJournalDomainRewindCut } from './journal-domain-rewind-cut'
 import {
   readJournalDomainContextHead,
   journalDomainPublicCursor
 } from './journal-domain-context-replacement'
-import { journalDomainEventItem } from './journal-domain-item-removal'
 import { restoreRetainedFailures } from './journal-domain-retained-failures'
 import { removeJournalDomainRewindSuffix } from './journal-domain-rewind-removal'
 import { invalidateJournalDomainQueue } from './journal-domain-queue-revision'
 import { queueClearRestatement, writeJournalDomainQueueClear } from './journal-domain-queue-clear'
-import { appendJournalSqlEvent } from './journal-sql-event-tail'
+import { appendJournalActivity } from './journal-sql-event-tail'
 import { finishJournalSqlCommand } from './journal-sql-command-result'
 import type { JournalDomainContextCommit } from './journal-domain-context-command'
 import {
@@ -32,9 +31,7 @@ import {
 export function applyJournalSqlRewindCommand(
   db: Database.Database,
   stateDirectory: string,
-  command: JournalWriterCommand & {
-    operation: Extract<JournalWriterCommand['operation'], { kind: 'rewind-cut' }>
-  },
+  command: JournalCommandFor<'rewind-cut'>,
   savedAt: number
 ) {
   const { target, operation } = command
@@ -184,19 +181,10 @@ export function applyJournalSqlRewindCommand(
     db.prepare(
       'UPDATE journal_chat_state SET derived_turn_item_id=? WHERE session_id=? AND epoch=?'
     ).run(span && !span.context_clear ? String(span.item_id) : null, ...prefix)
-    appendJournalSqlEvent(
-      db,
-      target,
-      sequence,
-      savedAt,
-      {
-        items: commit.items.map(journalDomainEventItem),
-        submissions: [],
-        cards: [],
-        removedItemIds: commit.removedItemIds
-      },
-      { fence, observedAt: savedAt }
-    )
+    appendJournalActivity(db, target, sequence, savedAt, fence, {
+      items: commit.items,
+      removedItemIds: commit.removedItemIds
+    })
     commit.coordinates.push({
       kind: 'context-removal',
       cursor: { epoch: target.epoch, sequence },
@@ -207,14 +195,9 @@ export function applyJournalSqlRewindCommand(
     if (restatement) {
       sequence++
       commit.clear = writeJournalDomainQueueClear(db, target, sequence, restatement)
-      appendJournalSqlEvent(
-        db,
-        target,
-        sequence,
-        savedAt,
-        { items: [], submissions: [], cards: commit.clear.messageIds },
-        { fence, observedAt: savedAt }
-      )
+      appendJournalActivity(db, target, sequence, savedAt, fence, {
+        cards: commit.clear.messageIds
+      })
       commit.coordinates.push({
         kind: 'queue-clear',
         cursor: { epoch: target.epoch, sequence },

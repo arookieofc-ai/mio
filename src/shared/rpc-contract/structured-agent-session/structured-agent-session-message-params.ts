@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isAgentSessionOptions } from '../../agent-session/lifecycle/agent-session-record'
 import { measureUtf8ByteLength } from '../../text/utf8-byte-limits'
 
@@ -46,22 +46,17 @@ export const SendBlock = lazyZodSchema(() =>
 export const MAX_SKILL_REFS = 16
 
 /** A skill the user picked from the menu, by the file its agent selects it by. */
-export const SendSkillRef = lazyZodSchema(() =>
-  z
-    .object({ name: z.string().min(1).max(MAX_OPTION_LABEL), path: z.string().min(1).max(4096) })
-    .strict()
-)
+export const SendSkillRef = lazyStrictZodObject(() => ({
+  name: z.string().min(1).max(MAX_OPTION_LABEL),
+  path: z.string().min(1).max(4096)
+}))
 
-export const SendBodyStructure = lazyZodSchema(() =>
-  z
-    .object({
-      kind: z.literal('message'),
-      role: z.literal('user'),
-      blocks: z.array(SendBlock).min(1).max(MAX_BLOCKS),
-      skills: z.array(SendSkillRef).min(1).max(MAX_SKILL_REFS).optional()
-    })
-    .strict()
-)
+export const SendBodyStructure = lazyStrictZodObject(() => ({
+  kind: z.literal('message'),
+  role: z.literal('user'),
+  blocks: z.array(SendBlock).min(1).max(MAX_BLOCKS),
+  skills: z.array(SendSkillRef).min(1).max(MAX_SKILL_REFS).optional()
+}))
 
 /** Match SendBody’s host UTF-8 byte count where Buffer is unavailable, so clients refuse oversized sends before submission. */
 export function structuredAgentSessionBlocksByteLength(blocks: readonly unknown[]): number {

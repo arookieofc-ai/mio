@@ -33,6 +33,7 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { writePersistedStateFixture } from './startup-bench-state-fixture.mjs'
+import { formatMs, median, parseStartupLine } from './startup-benchmark-metrics.mjs'
 
 const scriptDir = import.meta.dirname
 const repoRoot = resolve(scriptDir, '..', '..', '..')
@@ -242,29 +243,6 @@ function killProcessTree(proc) {
   }
 }
 
-function parseStartupLine(line) {
-  const match = /^\[startup\] (\S+)(.*)$/.exec(line)
-  if (!match) {
-    return null
-  }
-  const details = {}
-  const detailText = match[2].trim()
-  if (detailText) {
-    for (const pair of detailText.match(/(\S+?)=("[^"]*"|\S+)/g) ?? []) {
-      const eq = pair.indexOf('=')
-      const key = pair.slice(0, eq)
-      let value = pair.slice(eq + 1)
-      try {
-        value = JSON.parse(value)
-      } catch {
-        // keep raw string
-      }
-      details[key] = value
-    }
-  }
-  return { event: match[1], details }
-}
-
 function runIteration({ exe, timeoutMs, lingerMs, waitForEvent, launchEnv }) {
   return new Promise((resolvePromise) => {
     // Resolve electron package’s platform executable; hardcoded electron.exe breaks macOS/Linux.
@@ -397,15 +375,6 @@ function delta(events, from, to) {
   return a !== null && b !== null ? b - a : null
 }
 
-function median(values) {
-  const usable = values.filter((value) => typeof value === 'number').sort((a, b) => a - b)
-  if (usable.length === 0) {
-    return null
-  }
-  const mid = Math.floor(usable.length / 2)
-  return usable.length % 2 ? usable[mid] : (usable[mid - 1] + usable[mid]) / 2
-}
-
 // Results are committed as PR evidence — keep home-anchored paths out of them.
 function sanitizeLocalPath(value) {
   if (typeof value !== 'string') {
@@ -413,13 +382,6 @@ function sanitizeLocalPath(value) {
   }
   const home = os.homedir()
   return value.startsWith(home) ? `~${value.slice(home.length)}` : value
-}
-
-function formatMs(value) {
-  if (value === null) {
-    return 'n/a'
-  }
-  return value >= 1000 ? `${(value / 1000).toFixed(2)}s` : `${Math.round(value)}ms`
 }
 
 async function main() {

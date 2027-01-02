@@ -86,6 +86,23 @@ export function createHiddenGuestProbe({ html, port, pageId, awaitEvaluation = f
     })
   }
 
+  async function pressCtrlChord(page, key) {
+    const control = { key: 'Control', code: 'ControlLeft', windowsVirtualKeyCode: 17 }
+    const upper = key.toUpperCase()
+    const chord =
+      key === 'Tab'
+        ? { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 }
+        : {
+            key: key.toLowerCase(),
+            code: `Key${upper}`,
+            windowsVirtualKeyCode: upper.charCodeAt(0)
+          }
+    await childKey(page, { type: 'keyDown', ...control })
+    await childKey(page, { type: 'keyDown', modifiers: 2, ...chord })
+    await childKey(page, { type: 'keyUp', modifiers: 2, ...chord })
+    await childKey(page, { type: 'keyUp', ...control })
+  }
+
   async function closeGuest(page, connections, server) {
     try {
       if (page && pageId) {
@@ -121,5 +138,5 @@ export function createHiddenGuestProbe({ html, port, pageId, awaitEvaluation = f
     step('guest init script installed')
   }
 
-  return { serve, openGuest, prepareGuest, childEvaluate, childKey, closeGuest }
+  return { serve, openGuest, prepareGuest, childEvaluate, childKey, pressCtrlChord, closeGuest }
 }

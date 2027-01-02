@@ -75,7 +75,7 @@ export function MobileHomeAutomationsTab(props: {
   const tabTitle = useMobileHomeTabTitle()
   const title = t('home.tabs.automations', 'Automations')
   const hostTitle = useHostDisplay(host).title
-  const computerOptions = useMemo(() => hostPickerOptions(t, [...props.hosts]), [props.hosts, t])
+  const computerOptions = useMemo(() => hostPickerOptions(t, props.hosts), [props.hosts, t])
   const { computer, picker } = useHomeTabComputer({
     label: hostTitle,
     state: host ? (props.hostStates[host.id] ?? 'disconnected') : null,

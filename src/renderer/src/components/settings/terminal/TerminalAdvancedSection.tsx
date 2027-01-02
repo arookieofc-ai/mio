@@ -1,7 +1,7 @@
 import { TerminalLimitSetting } from './session-management/TerminalLimitSetting'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { useState } from 'react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { TERMINAL_DEFAULT_WORD_SEPARATOR } from '../../../../../shared/terminal/input/terminal-word-separator'
 import {
   DESKTOP_TERMINAL_SCROLLBACK_ROWS_MAX,
@@ -22,10 +22,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import { openAppHttpLinkFromAnchor } from '@/lib/browser/navigation/app-http-link-open'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 
-type TerminalAdvancedSectionProps = {
+type TerminalAdvancedSectionProps = SettingsBinding & {
   hostScope?: SettingsHostScope
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
   scrollbackMode: 'preset' | 'custom'
   setScrollbackMode: (mode: 'preset' | 'custom') => void
   searchQuery: string

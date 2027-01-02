@@ -1,4 +1,5 @@
-import { access, rm, writeFile } from 'node:fs/promises'
+import { rm, writeFile } from 'node:fs/promises'
+import { pathExists as fileExists } from '../../filesystem/path-exists'
 import { writeManagedScript } from '../../agent-hooks/installation/scripts/managed-hook-script-write'
 import type { HooksConfig } from '../../agent-hooks/installation/configuration/hook-config-schema'
 import { getManagedStatusLineCommand, getManagedStatusLineScript } from './statusline-script'
@@ -11,13 +12,6 @@ import {
   removeManagedStatusLine,
   type ClaudeCompatibleHookSettings
 } from './hook-settings'
-
-function fileExists(filePath: string): Promise<boolean> {
-  return access(filePath).then(
-    () => true,
-    () => false
-  )
-}
 
 // The marker distinguishes a user-deleted statusline from a first install.
 export async function installClaudeManagedStatusLine(

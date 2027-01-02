@@ -219,7 +219,7 @@ export function failDispatch(
   }
 }
 
-const dispatchCompletionMethods = {
+export const dispatchCompletionMethods = {
   completeDispatch,
   completeActiveDispatchesForTask,
   failActiveDispatchForTask,
@@ -228,7 +228,3 @@ const dispatchCompletionMethods = {
 }
 
 export type DispatchCompletionMethods = typeof dispatchCompletionMethods
-
-export function attachDispatchCompletion(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, dispatchCompletionMethods)
-}

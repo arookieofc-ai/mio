@@ -29,9 +29,3 @@ export function isArtifactSharingEnabled(
 ): boolean {
   return settings?.artifactSharingEnabled === true
 }
-
-export function assertArtifactSharingAllowed(isEnabled: () => boolean): void {
-  if (!isEnabled()) {
-    throw new ArtifactSharingDisabledError()
-  }
-}

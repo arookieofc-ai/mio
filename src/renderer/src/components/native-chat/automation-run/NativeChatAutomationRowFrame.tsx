@@ -14,43 +14,32 @@ export const ROW_NOTE = 'text-xs text-muted-foreground'
 
 /** Every automation row in a chat, as a status row: its trigger's mark, "<lead> · <name> · <status>"
  *  (or "<lead> <name>" for a verb such as Couldn't start), then its details when opened. */
-export function NativeChatAutomationRowFrame({
-  mark,
-  lead,
-  name,
-  status,
-  leadIsVerb = false,
-  failed = false,
-  timestamp,
-  open,
-  onToggle,
-  action,
-  toggleRef,
-  clampDetails,
-  children
-}: AutomationChatRowFrameDisplay<ReactNode> & {
-  open: boolean
-  onToggle: () => void
-  toggleRef?: Ref<HTMLButtonElement>
-  clampDetails?: boolean
-  children: ReactNode
-}): React.JSX.Element {
+export function NativeChatAutomationRowFrame(
+  props: AutomationChatRowFrameDisplay<ReactNode> & {
+    open: boolean
+    onToggle: () => void
+    toggleRef?: Ref<HTMLButtonElement>
+    clampDetails?: boolean
+    children: ReactNode
+  }
+): React.JSX.Element {
+  const { lead, name, status, leadIsVerb = false, failed = false } = props
   const after = status ? [status] : []
   const label = leadIsVerb
     ? [`${lead} ${name}`, ...after].join(' · ')
     : [lead, name, ...after].join(' · ')
   return (
     <NativeChatEventRow
-      icon={<NativeChatAutomationMark mark={mark} />}
+      icon={<NativeChatAutomationMark mark={props.mark} />}
       badge={failed ? 'failed' : null}
       label={label}
-      action={action}
-      timestamp={timestamp}
-      open={open}
-      onOpenChange={onToggle}
-      buttonRef={toggleRef}
-      clampDetails={clampDetails}
-      details={children}
+      action={props.action}
+      timestamp={props.timestamp}
+      open={props.open}
+      onOpenChange={props.onToggle}
+      buttonRef={props.toggleRef}
+      clampDetails={props.clampDetails}
+      details={props.children}
     >
       <span className="flex min-w-0 items-center">
         <span className="shrink-0 whitespace-pre">

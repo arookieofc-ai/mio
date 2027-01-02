@@ -2,7 +2,6 @@ import type { MioRuntimeWithStoredMobileSnapshotHasStalePreservedTab as BrowserO
 import type { MioRuntimeWithPruneMobileSessionTabGroupLayout as MobileSessionProjection } from './prune-mobile-session-tab-group-layout'
 import type { MioRuntimeWithCloseStructuredAgentSessionTab as StructuredSessionClose } from '../../session-tabs/chat/structured-session-tab-close'
 import type { MioRuntimeWithPerformMobileSessionPtyRecordsRefresh as MobileSessionRefresh } from './perform-mobile-session-pty-records-refresh'
-import type { RuntimeWorkspaceCatalog as WorkspaceCatalog } from '../../workspaces/catalog/workspace-catalog'
 import type { MioRuntimeWithResolveMobileSessionTerminalCommand as MobileTerminalStartup } from '../../terminal/launch/mobile-terminal-startup'
 import type { MioRuntimeWithCreateRuntimeOwnedMobileSessionTerminal as OwnedMobileTerminalCreate } from '../../terminal/launch/mobile-terminal-owned-create'
 import { MioRuntimeWithHydrateHeadlessMobileSessionTabsFromWorkspaceSession } from '../../session-tabs/restoration/mobile-session-hydration'
@@ -43,12 +42,6 @@ export abstract class MioRuntimeWithReconcileHeadlessMobileSessionBrowserTabs ex
   protected abstract performMobileSessionPtyRecordsRefresh(
     ...args: Parameters<MobileSessionRefresh['performMobileSessionPtyRecordsRefresh']>
   ): ReturnType<MobileSessionRefresh['performMobileSessionPtyRecordsRefresh']>
-  protected abstract listResolvedWorktrees(
-    ...args: Parameters<WorkspaceCatalog['listResolvedWorktrees']>
-  ): ReturnType<WorkspaceCatalog['listResolvedWorktrees']>
-  protected abstract listKnownResolvedWorktreesForExplicitTarget(
-    ...args: Parameters<WorkspaceCatalog['listKnownResolvedWorktreesForExplicitTarget']>
-  ): ReturnType<WorkspaceCatalog['listKnownResolvedWorktreesForExplicitTarget']>
   protected abstract resolveMobileSessionTerminalCommand(
     ...args: Parameters<MobileTerminalStartup['resolveMobileSessionTerminalCommand']>
   ): ReturnType<MobileTerminalStartup['resolveMobileSessionTerminalCommand']>

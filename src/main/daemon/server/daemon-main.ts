@@ -1,36 +1,13 @@
 import { DaemonServer } from './daemon-server'
 import type { DaemonServerOptions } from './daemon-server-options'
-import type { DaemonFileLog } from '../observability/daemon-file-log'
 import { readTerminalSpawnAdmissionArg } from '../admission/terminal-spawn-admission-mode'
 import { automaticWorkMarkerPathFor } from '../admission/automatic-work-run-marker-store'
 import { defaultHostTerminalLedgerDir } from '../admission/host-terminal-ledger'
 
-export type DaemonStartOptions = {
-  socketPath: string
-  tokenPath: string
-  pidPath?: string
-  launchNonce?: string
-  startedAtMs?: number
-  publishEndpointOwnership?: DaemonServerOptions['publishEndpointOwnership']
-  entryPath?: string
-  appVersion?: string
-  spawnerExecPath?: string
-  providerSpawn?: boolean
-  /** Direct-construction seam for versioned protocol fixtures; never CLI/env configured. */
-  protocolVersion?: number
-  spawnSubprocess: DaemonServerOptions['spawnSubprocess']
-  preparePtySpawn?: DaemonServerOptions['preparePtySpawn']
-  onPtySessionExit?: DaemonServerOptions['onPtySessionExit']
-  onAuthenticatedClientPair?: DaemonServerOptions['onAuthenticatedClientPair']
-  log?: DaemonFileLog
-  spawnAdmission?: DaemonServerOptions['spawnAdmission']
-  automaticWorkMarkerPath?: string
-  hostTerminalLedgerDir?: string
-  onIdleShutdown?: () => void
-  onRpcShutdown?: () => void
-  onShutdownRequested?: () => void
-  initialAdoptionTestConfig?: DaemonServerOptions['initialAdoptionTestConfig']
-}
+export type DaemonStartOptions = Omit<
+  DaemonServerOptions,
+  'ptySpawnHealthCheck' | 'terminalLimitPolicy'
+>
 
 export type DaemonHandle = {
   shutdown(): Promise<void>

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { emitBrowserCookieImportToast } from '@/lib/browser/cookies/browser-cookie-import-toast'
+import {
+  importBrowserCookiesWithToast,
+  importFileCookiesWithToast
+} from '@/components/settings/browser/profiles/BrowserCookieImportMenuItems'
 import { useAppStore } from '@/store/index'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { shouldShowBrowserImportHint } from '../profile-routing/browser-import-hint-visibility'
@@ -21,7 +24,6 @@ import {
 import { BrowserToolbarProfileDialogs } from '../profile-routing/browser-toolbar-profile-dialogs'
 import { useTranslate } from '@/i18n/use-translate'
 import type { BrowserChromeOverflowMenuProps } from './browser-chrome-toolbar'
-import { browserCookieImportFailureText } from '@/lib/browser/cookies/browser-cookie-import-error-copy'
 import { applyBrowserViewportPreset } from '../viewport/browser-viewport-preset-apply'
 
 type BrowserToolbarMenuProps = {
@@ -212,53 +214,45 @@ export function BrowserToolbarMenu({
   const handleImportFromBrowser = async (
     browserFamily: string,
     browserProfile?: string
-  ): Promise<void> => {
-    const result = await importCookiesFromBrowser(effectiveProfileId, browserFamily, browserProfile)
-    if (result.ok) {
-      const browser = detectedBrowsers.find((b) => b.family === browserFamily)
-      emitBrowserCookieImportToast(
-        result.summary,
-        browserProfile
+  ): Promise<void> =>
+    importBrowserCookiesWithToast({
+      profileId: effectiveProfileId,
+      browserFamily,
+      browserProfile,
+      detectedBrowsers,
+      importFromBrowser: importCookiesFromBrowser,
+      formatSuccess: ({ importedCookies, browserLabel, browserProfile: importedProfile }) =>
+        importedProfile
           ? t(
               'auto.components.browser.pane.BrowserToolbarMenu.c5f0e4d3b2a1',
               'Imported {{value0}} cookies from {{value1}} ({{value2}}).',
               {
-                value0: result.summary.importedCookies,
-                value1: browser?.label ?? browserFamily,
-                value2: browserProfile
+                value0: importedCookies,
+                value1: browserLabel,
+                value2: importedProfile
               }
             )
           : t(
               'auto.components.browser.pane.BrowserToolbarMenu.d6a1f5e4c3b2',
               'Imported {{value0}} cookies from {{value1}}.',
               {
-                value0: result.summary.importedCookies,
-                value1: browser?.label ?? browserFamily
+                value0: importedCookies,
+                value1: browserLabel
               }
-            ),
-        result
-      )
-    } else {
-      toast.error(browserCookieImportFailureText(result))
-    }
-  }
+            )
+    })
 
-  const handleImportFromFile = async (): Promise<void> => {
-    const result = await importCookiesToProfile(effectiveProfileId)
-    if (result.ok) {
-      emitBrowserCookieImportToast(
-        result.summary,
+  const handleImportFromFile = async (): Promise<void> =>
+    importFileCookiesWithToast({
+      profileId: effectiveProfileId,
+      importFromFile: importCookiesToProfile,
+      formatSuccess: (importedCookies) =>
         t(
           'auto.components.browser.pane.BrowserToolbarMenu.53bbe3dab4',
           'Imported {{value0}} cookies from file.',
-          { value0: result.summary.importedCookies }
-        ),
-        result
-      )
-    } else if (result.reason !== 'canceled') {
-      toast.error(browserCookieImportFailureText(result))
-    }
-  }
+          { value0: importedCookies }
+        )
+    })
 
   return (
     <>

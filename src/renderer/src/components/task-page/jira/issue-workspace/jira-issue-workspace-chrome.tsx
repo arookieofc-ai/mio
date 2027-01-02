@@ -78,19 +78,7 @@ export function JiraIssueWorkspaceHeader({
   )
 }
 
-export function JiraIssueMetadataBar({
-  displayed,
-  pendingField,
-  transitions,
-  transitionsLoading,
-  transitionsError,
-  reloadTransitions,
-  priorities,
-  sourceContext,
-  owner,
-  runtimeContextKey,
-  mutateIssue
-}: {
+export function JiraIssueMetadataBar(props: {
   displayed: JiraIssue
   pendingField: string | null
   transitions: JiraTransition[]
@@ -107,17 +95,18 @@ export function JiraIssueMetadataBar({
     optimistic?: Partial<JiraIssue>
   ) => Promise<JiraMutationResult>
 }): React.JSX.Element {
+  const { displayed, pendingField, mutateIssue } = props
   const t = useTranslate()
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/60 px-4 py-2.5">
       <JiraIssueTransitionControl
         key={`${displayed.siteId ?? ''}:${displayed.key}`}
         issue={displayed}
-        transitions={transitions}
-        loading={transitionsLoading}
-        error={transitionsError}
+        transitions={props.transitions}
+        loading={props.transitionsLoading}
+        error={props.transitionsError}
         pending={pendingField !== null}
-        onRetry={reloadTransitions}
+        onRetry={props.reloadTransitions}
         onTransition={(updates, transition) =>
           mutateIssue('transition', updates, { status: transition.to })
         }
@@ -147,7 +136,7 @@ export function JiraIssueMetadataBar({
           >
             {t('auto.components.JiraIssueWorkspace.51bed73f88', 'No priority')}
           </button>
-          {priorities.map((priority) => (
+          {props.priorities.map((priority) => (
             <button
               key={priority.id}
               type="button"
@@ -165,9 +154,9 @@ export function JiraIssueMetadataBar({
       <JiraIssueAssigneeControl
         issue={displayed}
         disabled={pendingField !== null}
-        sourceContext={sourceContext}
-        owner={owner}
-        runtimeContextKey={runtimeContextKey}
+        sourceContext={props.sourceContext}
+        owner={props.owner}
+        runtimeContextKey={props.runtimeContextKey}
         mutateIssue={mutateIssue}
       />
     </div>

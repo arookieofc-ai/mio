@@ -41,14 +41,10 @@ export function useMobileSourceControlRunners(params: Params) {
     hostId,
     worktreeId,
     status,
-    commitMessage,
-    stagedEntries,
-    generatingMessage,
     stageablePaths,
     unstageablePaths,
     router,
     sendGitRequest,
-    sendCommitRequest,
     runGitSyncSteps,
     loadStatus,
     mountedRef,
@@ -56,7 +52,6 @@ export function useMobileSourceControlRunners(params: Params) {
     setBusyAction,
     setActionError,
     setCommitMessage,
-    setGeneratingMessage,
     setShowActionSheet,
     setLocalBranches,
     setShowBranchPicker,
@@ -169,32 +164,12 @@ export function useMobileSourceControlRunners(params: Params) {
     await runGitAction('unstage-all', 'git.bulkUnstage', { filePaths: unstageablePaths })
   }, [runGitAction, unstageablePaths])
 
-  const { generateCommitMessage, cancelGenerateCommitMessage } = useMobileCommitMessageGeneration({
-    client,
-    worktreeId,
-    generatingMessage,
-    mountedRef,
-    busyActionRef,
-    setGeneratingMessage,
-    setCommitMessage,
-    setActionError
-  })
-
+  const { generateCommitMessage, cancelGenerateCommitMessage } =
+    useMobileCommitMessageGeneration(params)
   const { commit, runCommitSequence, runCommitSyncSequence } = useMobileSourceControlCommitRunners({
-    commitMessage,
-    stagedEntries,
-    sendGitRequest,
-    sendCommitRequest,
+    ...params,
     cancelGenerateCommitMessage,
-    runGitSyncSteps,
-    runGitWorkflow,
-    loadStatus,
-    mountedRef,
-    busyActionRef,
-    setBusyAction,
-    setActionError,
-    setCommitMessage,
-    recordCommitFailure
+    runGitWorkflow
   })
 
   // pushFirst is kept for the action sheet's two rows; the sheet pushes first whenever it has to.

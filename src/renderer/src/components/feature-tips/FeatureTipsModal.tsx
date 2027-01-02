@@ -304,18 +304,16 @@ export default function FeatureTipsModal(): JSX.Element | null {
     return null
   }
 
+  const dialog = {
+    open: isOpen,
+    tip: currentTip,
+    onOpenChange: handleOpenChange,
+    onPrimaryAction: () => void handlePrimaryAction()
+  }
+  const prompt = { ...dialog, primaryBusy, onSkip: handleSkip }
+
   if (currentTip.action === 'setup-cli') {
-    return (
-      <CliSetupTipDialog
-        open={isOpen}
-        tip={currentTip}
-        primaryBusy={primaryBusy}
-        skillTerminalOpen={skillTerminalOpen}
-        onOpenChange={handleOpenChange}
-        onPrimaryAction={() => void handlePrimaryAction()}
-        onSkip={handleSkip}
-      />
-    )
+    return <CliSetupTipDialog {...prompt} skillTerminalOpen={skillTerminalOpen} />
   }
 
   if (currentTip.action === 'use-chat-ui') {
@@ -324,15 +322,12 @@ export default function FeatureTipsModal(): JSX.Element | null {
     }
     return (
       <ChatUiHereTipDialog
-        open={isOpen}
-        tip={currentTip}
+        {...dialog}
         variant={chatUiLaunchTipVariant}
         swapButtons={
           settings?.telemetry?.chatUiLaunchTipButtonEmphasis === 'swapped' ||
           settings?.telemetry?.chatUiLaunchTipCohort === 'treatment-swapped-buttons'
         }
-        onOpenChange={handleOpenChange}
-        onPrimaryAction={() => void handlePrimaryAction()}
         onSkip={() => void handleTerminalChoice()}
         onSettingsClick={openAgentSettings}
       />
@@ -340,38 +335,18 @@ export default function FeatureTipsModal(): JSX.Element | null {
   }
 
   if (currentTip.action === 'create-bot') {
-    return (
-      <BotsTeammateTipDialog
-        open={isOpen}
-        tip={currentTip}
-        onOpenChange={handleOpenChange}
-        onPrimaryAction={() => void handlePrimaryAction()}
-      />
-    )
+    return <BotsTeammateTipDialog {...dialog} />
   }
 
   if (currentTip.action === 'learn-cmd-j-palette') {
-    return (
-      <CmdJPaletteTipDialog
-        open={isOpen}
-        tip={currentTip}
-        primaryBusy={primaryBusy}
-        onOpenChange={handleOpenChange}
-        onPrimaryAction={() => void handlePrimaryAction()}
-        onSkip={handleSkip}
-        onRebindClick={openShortcutsSettings}
-      />
-    )
+    return <CmdJPaletteTipDialog {...prompt} onRebindClick={openShortcutsSettings} />
   }
 
   if (currentTip.action === 'enable-session-search') {
     return (
       <SessionSearchTipDialog
-        open={isOpen}
-        tip={currentTip}
+        {...dialog}
         primaryBusy={primaryBusy}
-        onOpenChange={handleOpenChange}
-        onPrimaryAction={() => void handlePrimaryAction()}
         onSettingsClick={openSessionSearchSettings}
         stage={sessionSearchSetup.stage}
         status={sessionSearchSetup.status}
@@ -384,15 +359,5 @@ export default function FeatureTipsModal(): JSX.Element | null {
     return null
   }
 
-  return (
-    <VoiceDictationTipDialog
-      open={isOpen}
-      tip={currentTip}
-      primaryBusy={primaryBusy}
-      onOpenChange={handleOpenChange}
-      onPrimaryAction={() => void handlePrimaryAction()}
-      onSkip={handleSkip}
-      onVoiceSettingsClick={openVoiceSettings}
-    />
-  )
+  return <VoiceDictationTipDialog {...prompt} onVoiceSettingsClick={openVoiceSettings} />
 }

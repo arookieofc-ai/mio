@@ -9,7 +9,7 @@ import {
   type BrowserGrabPayload,
   type GrabIntent
 } from '../../../../../../shared/browser/element-grab/browser-grab-types'
-import { formatGrabPayloadAsText } from './GrabConfirmationSheet'
+import { formatGrabPayloadAsText } from './browser-grab-payload-format'
 import { browserAnnotationLimitMessage } from '../delivery/browser-annotation-limit-message'
 import {
   createBrowserAnnotationId,

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodEnum, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { telemetryEventProperties } from './telemetry-event-properties'
 import { FEATURE_WALL_MAX_DWELL_MS } from '../../feature-education/explore/feature-wall-telemetry'
 import { nthRepoAddedSchema } from './telemetry-app-event-schemas'
@@ -13,17 +13,17 @@ import {
   optInViaSchema
 } from './telemetry-property-schemas'
 
-export const nativeChatViewModeSchema = lazyZodSchema(() => z.enum(['terminal', 'chat']))
+export const nativeChatViewModeSchema = lazyZodEnum(['terminal', 'chat'])
 export const nativeChatToggledSchema = telemetryEventProperties(() => ({
   from_mode: nativeChatViewModeSchema,
   to_mode: nativeChatViewModeSchema,
   agent_kind: agentKindSchema
 }))
 // unknown means runtime was unresolved at send time.
-export const nativeChatRuntimeSchema = lazyZodSchema(() => z.enum(['local', 'remote', 'unknown']))
+export const nativeChatRuntimeSchema = lazyZodEnum(['local', 'remote', 'unknown'])
 export type NativeChatRuntime = z.infer<typeof nativeChatRuntimeSchema>
 // Which device the person typed on; the host emits phone sends, the desktop renderer its own.
-export const nativeChatClientSchema = lazyZodSchema(() => z.enum(['desktop', 'mobile']))
+export const nativeChatClientSchema = lazyZodEnum(['desktop', 'mobile'])
 export const nativeChatMessageSentSchema = telemetryEventProperties(() => ({
   agent_kind: agentKindSchema,
   runtime: nativeChatRuntimeSchema,
@@ -50,14 +50,10 @@ export const nativeChatPickerAcceptsDailySchema = lazyZodSchema(() =>
     .strict()
 )
 
-export const telemetryOptedInSchema = lazyZodSchema(() =>
-  z.object({ via: optInViaSchema }).strict()
-)
-export const telemetryOptedOutSchema = lazyZodSchema(() =>
-  z.object({ via: optInViaSchema }).strict()
-)
+export const telemetryOptedInSchema = lazyStrictZodObject(() => ({ via: optInViaSchema }))
+export const telemetryOptedOutSchema = lazyStrictZodObject(() => ({ via: optInViaSchema }))
 
-export const mioCliFeatureTipSourceSchema = lazyZodSchema(() => z.enum(['app_open', 'manual']))
+export const mioCliFeatureTipSourceSchema = lazyZodEnum(['app_open', 'manual'])
 const featureTipSourceProperties = () => ({
   source: mioCliFeatureTipSourceSchema,
   nth_repo_added: nthRepoAddedSchema
@@ -68,9 +64,8 @@ export const mioCliFeatureTipSetupClickedSchema = telemetryEventProperties(
   featureTipSourceProperties
 )
 export const mioCliFeatureTipSetupResultSchema = telemetryEventProperties(() => ({
-  source: mioCliFeatureTipSourceSchema,
-  result: z.enum(['installed', 'needs_attention', 'dev_preview', 'failed']),
-  nth_repo_added: nthRepoAddedSchema
+  ...featureTipSourceProperties(),
+  result: z.enum(['installed', 'needs_attention', 'dev_preview', 'failed'])
 }))
 
 export const cmdJPaletteFeatureTipShownSchema = telemetryEventProperties(featureTipSourceProperties)
@@ -82,15 +77,15 @@ export const cmdJPaletteFeatureTipAcknowledgedSchema = telemetryEventProperties(
 const chatUiLaunchTipExperimentVersionSchema = lazyZodSchema(() =>
   z.enum(['corner-card-v2', 'corner-card-v3']).optional()
 )
-const chatUiFeatureTipVariantSchema = lazyZodSchema(() => z.enum(['chat_ui_off', 'chat_ui_on']))
-export const chatUiFeatureTipShownSchema = telemetryEventProperties(() => ({
+const chatUiFeatureTipVariantSchema = lazyZodEnum(['chat_ui_off', 'chat_ui_on'])
+const chatUiFeatureTipProperties = () => ({
   launch_tip_experiment_version: chatUiLaunchTipExperimentVersionSchema,
   variant: chatUiFeatureTipVariantSchema,
   nth_repo_added: nthRepoAddedSchema
-}))
+})
+export const chatUiFeatureTipShownSchema = telemetryEventProperties(chatUiFeatureTipProperties)
 export const chatUiFeatureTipActionSchema = telemetryEventProperties(() => ({
-  launch_tip_experiment_version: chatUiLaunchTipExperimentVersionSchema,
-  variant: chatUiFeatureTipVariantSchema,
+  ...chatUiFeatureTipProperties(),
   action: z.enum([
     'use_chat_ui',
     'stay_in_terminal',
@@ -99,13 +94,11 @@ export const chatUiFeatureTipActionSchema = telemetryEventProperties(() => ({
     'open_live_switching',
     'live_switching_shown',
     'dismissed'
-  ]),
-  nth_repo_added: nthRepoAddedSchema
+  ])
 }))
 // Fires in both arms when the tip would open, so control has the same exposure moment as treatment.
 export const chatUiFeatureTipExposureSchema = telemetryEventProperties(() => ({
-  launch_tip_experiment_version: chatUiLaunchTipExperimentVersionSchema,
-  variant: chatUiFeatureTipVariantSchema,
+  ...chatUiFeatureTipProperties(),
   launch_tip_cohort: z.enum([
     'control',
     'treatment',
@@ -115,8 +108,7 @@ export const chatUiFeatureTipExposureSchema = telemetryEventProperties(() => ({
     'unassigned'
   ]),
   shown: z.boolean(),
-  targeting: z.enum(['all', 'eligible-harnesses', 'not-switched']).optional(),
-  nth_repo_added: nthRepoAddedSchema
+  targeting: z.enum(['all', 'eligible-harnesses', 'not-switched']).optional()
 }))
 export const agentDefaultSurfaceChangedSchema = telemetryEventProperties(() => ({
   from_mode: nativeChatViewModeSchema,
@@ -150,13 +142,14 @@ export const featureWallGroupSelectedSchema = telemetryEventProperties(() => ({
   group_id: featureWallWorkflowIdSchema,
   source: featureWallOpenSourceSchema
 }))
-export const featureWallFeatureSelectedSchema = telemetryEventProperties(() => ({
+const featureWallTileInGroupProperties = () => ({
   group_id: featureWallWorkflowIdSchema,
   tile_id: featureWallTileIdSchema,
   source: featureWallOpenSourceSchema
-}))
-export const featureWallDocsClickedSchema = telemetryEventProperties(() => ({
-  group_id: featureWallWorkflowIdSchema,
-  tile_id: featureWallTileIdSchema,
-  source: featureWallOpenSourceSchema
-}))
+})
+export const featureWallFeatureSelectedSchema = telemetryEventProperties(
+  featureWallTileInGroupProperties
+)
+export const featureWallDocsClickedSchema = telemetryEventProperties(
+  featureWallTileInGroupProperties
+)

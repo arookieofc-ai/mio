@@ -1,11 +1,7 @@
 import type { MobileNativeChatSendIntent } from '../../composer/delivery/mobile-native-chat-send'
-import type { MobileNativeChatSendOrigin } from './mobile-native-chat-pending-echo'
+import type { MobileNativeChatDraftSendActions } from '../../composer/drafts/use-mobile-native-chat-drafts'
 
-type Restore = (
-  origin: MobileNativeChatSendOrigin,
-  text: string,
-  options?: { preserveConversationCommands?: boolean }
-) => void
+type Restore = MobileNativeChatDraftSendActions['restoreRejectedDraft']
 
 /** Who gets a send's text back if it doesn't land: the composer for a typed send, its queue for a queued one. */
 export function nativeChatSendTextOwner(

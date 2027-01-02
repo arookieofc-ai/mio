@@ -7,7 +7,7 @@ import type { GitHubRepositoryIdentity } from '../../../../shared/github/reposit
 import { githubRepoIdentityKey } from '../../../../shared/github/repositories/repository-identity-key'
 import { PullRequestFileContents } from '../../../../shared/rpc-contract/github/github-pull-request-params'
 import { FullGitObjectId } from '../../../../shared/rpc-contract/source-control/git-core-params'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../../shared/schema/lazy-zod-schema'
 import {
   ghExecFileAsync,
   type GhExecOptions
@@ -40,44 +40,40 @@ const membershipQuery = `query($owner: String!, $repo: String!, $number: Int!, $
   }
 }`
 
-const membershipSchema = lazyZodSchema(() =>
-  z.object({
-    errors: z.array(z.unknown()).max(0).optional(),
-    data: z.object({
-      repository: z.object({
-        nameWithOwner: z.string(),
-        pullRequest: z.object({
-          number: z.number(),
-          headRepository: z
-            .object({ name: z.string(), owner: z.object({ login: z.string() }) })
-            .nullable(),
-          commits: z.object({
-            nodes: z.array(z.object({ commit: z.object({ oid: FullGitObjectId }) })),
-            pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() })
-          })
+const membershipSchema = lazyZodObject(() => ({
+  errors: z.array(z.unknown()).max(0).optional(),
+  data: z.object({
+    repository: z.object({
+      nameWithOwner: z.string(),
+      pullRequest: z.object({
+        number: z.number(),
+        headRepository: z
+          .object({ name: z.string(), owner: z.object({ login: z.string() }) })
+          .nullable(),
+        commits: z.object({
+          nodes: z.array(z.object({ commit: z.object({ oid: FullGitObjectId }) })),
+          pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() })
         })
       })
     })
   })
-)
+}))
 
-const filePageSchema = lazyZodSchema(() =>
-  z.object({
-    sha: FullGitObjectId,
-    parents: z.array(FullGitObjectId),
-    files: z
-      .array(
-        z.object({
-          filename: z.string().min(1),
-          previous_filename: z.string().min(1).nullish(),
-          status: PullRequestFileContents.shape.status,
-          additions: z.number().int().nonnegative(),
-          deletions: z.number().int().nonnegative()
-        })
-      )
-      .max(PAGE_SIZE)
-  })
-)
+const filePageSchema = lazyZodObject(() => ({
+  sha: FullGitObjectId,
+  parents: z.array(FullGitObjectId),
+  files: z
+    .array(
+      z.object({
+        filename: z.string().min(1),
+        previous_filename: z.string().min(1).nullish(),
+        status: PullRequestFileContents.shape.status,
+        additions: z.number().int().nonnegative(),
+        deletions: z.number().int().nonnegative()
+      })
+    )
+    .max(PAGE_SIZE)
+}))
 
 async function locateCommit(
   base: GitHubRepositoryIdentity,

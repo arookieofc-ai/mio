@@ -2,7 +2,7 @@ import { buildImageDataUri } from '../../../../../src/shared/file-preview/image-
 import { isAgentSessionAttachmentStorePath } from '../../../../../src/shared/agent-session/agent-session-attachments'
 import { PrioritySemaphore } from '../../../../../src/shared/concurrency/priority-semaphore'
 import { filePreviewImageSchema } from '../../../files/preview/file-preview-reply-schema'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import { readAttachmentBase64InRanges } from '../../../../../src/shared/agent-session/agent-session-attachment-paged-read'
@@ -17,25 +17,17 @@ export function isRenderableImageUri(uri: string | undefined): uri is string {
   return typeof uri === 'string' && RENDERABLE_IMAGE_URI.test(uri)
 }
 
-const storedImageRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'agent-session-attachment.read-image',
-    method: 'agentSessionAttachment.read',
-    acceptance: 'object-result-or-null',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('chat-attachment-image', filePreviewImageSchema)
-  })
-)
+const storedImageRead = deferredRpc.objectOrNull({
+  name: 'agent-session-attachment.read-image',
+  method: 'agentSessionAttachment.read',
+  read: rpcResultVariant('chat-attachment-image', filePreviewImageSchema)
+})
 
-const hostImageRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'files.read-chat-image',
-    method: 'files.readChatImage',
-    acceptance: 'object-result-or-null',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('chat-host-image', filePreviewImageSchema)
-  })
-)
+const hostImageRead = deferredRpc.objectOrNull({
+  name: 'files.read-chat-image',
+  method: 'files.readChatImage',
+  read: rpcResultVariant('chat-host-image', filePreviewImageSchema)
+})
 
 /** The chat's host and workspace: store paths read from the attachment store, other host paths under desktop's chat-image rule. */
 export type MobileNativeChatImageSource = {

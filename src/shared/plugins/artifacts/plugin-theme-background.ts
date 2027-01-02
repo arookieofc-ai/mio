@@ -1,4 +1,4 @@
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { z } from 'zod'
 import { pluginRelativePathSchema } from '../manifest/plugin-manifest-fields'
 import {
@@ -95,13 +95,11 @@ const installedImageUrlSchema = lazyZodSchema(() =>
 
 /** What main hands the renderer: `mio-plugin-image` URLs main serves only after checking the bytes.
  *  `videoUrl` is optional per field so a bad one leaves the static image. */
-export const pluginThemeBackgroundRegistrationSchema = lazyZodSchema(() =>
-  z.object({
-    url: installedImageUrlSchema,
-    videoUrl: installedImageUrlSchema.optional().catch(undefined),
-    ...createBackgroundStyleFields()
-  })
-)
+export const pluginThemeBackgroundRegistrationSchema = lazyZodObject(() => ({
+  url: installedImageUrlSchema,
+  videoUrl: installedImageUrlSchema.optional().catch(undefined),
+  ...createBackgroundStyleFields()
+}))
 
 /** Registration field: an unreadable background drops the image, never the theme. */
 export const tolerantPluginThemeBackgroundRegistration = lazyZodSchema(() =>

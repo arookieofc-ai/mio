@@ -1,4 +1,4 @@
-import { requireStrictJiraSite } from './jira-read-failure'
+import { readJiraList } from './jira-list-request'
 import type { JiraProjectStatusOrder, JiraTransition } from '../../shared/jira/jira-types'
 import { acquire, release } from './request-queue'
 import { apiBasePath, JiraApiError, jiraRequest } from './authenticated-request'
@@ -18,14 +18,7 @@ export async function listTransitions(
   siteId?: string | null,
   strict = false
 ): Promise<JiraTransition[]> {
-  const entries = await getClients(siteId)
-  requireStrictJiraSite(entries, siteId, strict)
-  const entry = entries[0]
-  if (!entry) {
-    return []
-  }
-  await acquire()
-  try {
+  return readJiraList(siteId, strict, 'listTransitions', async (entry) => {
     const issuePath = `${apiBasePath(entry.site)}/issue/${encodeURIComponent(key)}/transitions`
     let response: { transitions?: JiraRecord[] }
     try {
@@ -46,19 +39,7 @@ export async function listTransitions(
             .filter((field) => field !== null)
         : undefined
     }))
-  } catch (error) {
-    if (isAuthError(error)) {
-      await clearToken(entry)
-      throw error
-    }
-    console.warn('[jira] listTransitions failed:', error)
-    if (strict) {
-      throw error
-    }
-    return []
-  } finally {
-    release()
-  }
+  })
 }
 
 export async function getProjectStatusOrder(

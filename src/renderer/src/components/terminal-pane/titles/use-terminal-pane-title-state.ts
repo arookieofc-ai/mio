@@ -9,16 +9,7 @@ import {
 import type { TerminalPaneFoundation } from '../controller/use-terminal-pane-foundation'
 
 export function useTerminalPaneTitleState(controller: TerminalPaneFoundation) {
-  const {
-    containerRef,
-    managerRef,
-    paneTransportsRef,
-    setPtyRecoveryStatesByPaneId,
-    setSessionStateSaveFailureMessage,
-    setTerminalError,
-    setTerminalErrorsByPaneId,
-    sshReconnectOwnsTerminalErrorsRef
-  } = controller
+  const { containerRef } = controller
   const [paneTitles, setPaneTitles] = useState<Record<number, string>>({})
   const paneTitlesRef = useRef<Record<number, string>>({})
   // Rename handlers read this ref synchronously during the render that changes it.
@@ -81,18 +72,8 @@ export function useTerminalPaneTitleState(controller: TerminalPaneFoundation) {
     },
     [cancelPendingRenameFrames]
   )
-  const { onPtyErrorRef, onPtyErrorClearedRef, dismissTerminalError } =
-    useTerminalPaneErrmiollbacks({
-      managerRef,
-      paneTransportsRef,
-      setSessionStateSaveFailureMessage,
-      setTerminalError,
-      setTerminalErrorsByPaneId,
-      sshReconnectOwnsTerminalErrorsRef
-    })
-  const { onPtyRecoveryStateRef } = useTerminalPaneRecoveryCallback({
-    setPtyRecoveryStatesByPaneId
-  })
+  const errors = useTerminalPaneErrmiollbacks(controller)
+  const { onPtyRecoveryStateRef } = useTerminalPaneRecoveryCallback(controller)
 
   return {
     paneTitles,
@@ -119,9 +100,7 @@ export function useTerminalPaneTitleState(controller: TerminalPaneFoundation) {
     closeRenameSession,
     setContainerRef,
     handleStartRename,
-    onPtyErrorRef,
-    onPtyErrorClearedRef,
-    dismissTerminalError,
+    ...errors,
     onPtyRecoveryStateRef
   }
 }

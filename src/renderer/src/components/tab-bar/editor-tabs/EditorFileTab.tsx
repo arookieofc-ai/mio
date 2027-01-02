@@ -47,26 +47,15 @@ import { PluginContributionIcon } from '../../plugins/PluginContributionIcon'
 import type { EditorFileTabProps } from './editor-file-tab-props'
 
 export default function EditorFileTab({
-  file,
   isActive,
-  isPinned,
-  hasTabsToRight,
-  hasTabsToLeft,
-  tabCount,
   gitStatus: tabStatus,
-  onActivate,
-  onClose,
-  onCloseOthers,
-  onCloseToRight,
-  onCloseToLeft,
-  onCloseSplitPane,
-  onCloseAll,
   onMakePermanent,
-  onTogglePin,
   dragData,
   dropIndicator,
-  includeTopTabBorder = true
+  includeTopTabBorder = true,
+  ...menuProps
 }: EditorFileTabProps): React.JSX.Element {
+  const { file, isPinned, hasTabsToRight, onActivate, onClose } = menuProps
   const t = useTranslate()
   const placedElsewhere = useAppStore((state) =>
     file.tabId
@@ -381,28 +370,16 @@ export default function EditorFileTab({
       {hasOpenedMenu ? (
         <React.Suspense fallback={null}>
           <LazyEditorFileTabContextMenu
-            file={file}
+            {...menuProps}
             unifiedTabId={dragData.unifiedTabId}
             groupId={dragData.groupId}
-            isPinned={isPinned}
             isRenaming={isRenaming}
-            hasTabsToRight={hasTabsToRight}
-            hasTabsToLeft={hasTabsToLeft}
-            tabCount={tabCount}
             canRename={canRename}
             canShowMarkdownPreview={canShowMarkdownPreview}
             resolvedLanguage={resolvedLanguage}
             repoConnectionId={repo?.connectionId ?? null}
             skipMenuFocusRestoreRef={skipMenuFocusRestoreRef}
-            onActivate={onActivate}
             onOpenRenameInput={openRenameInput}
-            onTogglePin={onTogglePin}
-            onClose={onClose}
-            onCloseOthers={onCloseOthers}
-            onCloseAll={onCloseAll}
-            onCloseToRight={onCloseToRight}
-            onCloseToLeft={onCloseToLeft}
-            onCloseSplitPane={onCloseSplitPane}
             onOpenMarkdownPreview={openMarkdownPreview}
           />
         </React.Suspense>

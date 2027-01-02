@@ -1,4 +1,5 @@
 // Switch and ownership projection for one raw MCP config entry.
+import { asRecord } from '../../../shared/records/as-record'
 import {
   agentMcpConfigEntryDisabled,
   isRawMioBridgeEntry,
@@ -13,9 +14,6 @@ export type AgentMcpEntryState = {
   mioOwned?: true
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /**
  * A raw entry's on/off switch and Mio bridge ownership. OpenCode 1 deep-merges its files, so a
  * later entry omitting its own switch or transport keeps the earlier file's.
@@ -25,7 +23,7 @@ export function agentMcpEntryState(
   dialect: AgentMcpConfigDialect,
   listedOff = false
 ): AgentMcpEntryState {
-  const entry = isRecord(raw) ? raw : null
+  const entry = asRecord(raw)
   const disabled = listedOff || (entry !== null && agentMcpConfigEntryDisabled(entry, dialect))
   const keepsEarlierSwitch =
     dialect === 'opencode-v1' &&

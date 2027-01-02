@@ -1,28 +1,26 @@
 /** Terminal census for lifecycle planning; null is unverifiable, never zero. Lost contact cannot prove process death
  * (docs/reference/ssh-execution-boundary.md). */
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 const CountSchema = lazyZodSchema(() => z.number().int().nonnegative().nullable())
 
-export const MiodTerminalCensusSchema = lazyZodSchema(() =>
-  z.object({
-    /** Sessions the live daemon owns right now. */
-    liveSessions: CountSchema,
-    /** Of those, how many started at or after the active version's activation. */
-    startedSinceActivation: CountSchema,
-    /** Protocol of the daemon that owns those sessions; null unless exactly one generation owns them. */
-    daemonProtocolVersion: z.number().int().positive().nullable(),
-    /** Protocol of every daemon generation owning those sessions; absent on older hosts. */
-    daemonProtocolVersions: z.array(z.number().int().positive()).optional(),
-    /** In-process fallback sessions end with miod, unlike daemon sessions; absent on older hosts. */
-    inProcessSessions: CountSchema.optional(),
-    /** Native chats with a live provider, which a stop ends; absent on older hosts, so unknown. */
-    chatSessions: CountSchema.optional(),
-    /** Admission-fence expiry, epoch ms; 0 means reopened. Absence never proves older servers fenced admission. */
-    admissionClosedUntil: z.number().finite().nonnegative().optional()
-  })
-)
+export const MiodTerminalCensusSchema = lazyZodObject(() => ({
+  /** Sessions the live daemon owns right now. */
+  liveSessions: CountSchema,
+  /** Of those, how many started at or after the active version's activation. */
+  startedSinceActivation: CountSchema,
+  /** Protocol of the daemon that owns those sessions; null unless exactly one generation owns them. */
+  daemonProtocolVersion: z.number().int().positive().nullable(),
+  /** Protocol of every daemon generation owning those sessions; absent on older hosts. */
+  daemonProtocolVersions: z.array(z.number().int().positive()).optional(),
+  /** In-process fallback sessions end with miod, unlike daemon sessions; absent on older hosts. */
+  inProcessSessions: CountSchema.optional(),
+  /** Native chats with a live provider, which a stop ends; absent on older hosts, so unknown. */
+  chatSessions: CountSchema.optional(),
+  /** Admission-fence expiry, epoch ms; 0 means reopened. Absence never proves older servers fenced admission. */
+  admissionClosedUntil: z.number().finite().nonnegative().optional()
+}))
 
 export type MiodTerminalCensus = z.infer<typeof MiodTerminalCensusSchema> & {
   /** Client-side stamp, never on the wire: the desktop's census client parsed a server reply. */
@@ -55,18 +53,11 @@ export const MIOD_UPDATE_ADMISSION_STOP_BY_MS = MIOD_UPDATE_ADMISSION_FENCE_MS -
 /** RPC a managed miod answers with its census; clients call it only when advertised. */
 export const MIOD_TERMINAL_CENSUS_METHOD = 'miod.terminalCensus'
 
-export const MiodTerminalCensusParamsSchema = lazyZodSchema(() =>
-  z.object({
-    /** The active version's activation time, epoch ms; sessions created at or after it count. */
-    activatedAt: z.number().finite().nonnegative(),
-    /** Before restart, release unused finished automation terminals; older servers ignore this optional request. */
-    releaseFinishedAutomationTerminals: z.literal(true).optional(),
-    /** Fence new terminals before the final census/stop; 0 reopens. Older servers ignore this optional request. */
-    closeAdmissionForMs: z
-      .number()
-      .int()
-      .min(0)
-      .max(MIOD_TERMINAL_ADMISSION_MAX_FENCE_MS)
-      .optional()
-  })
-)
+export const MiodTerminalCensusParamsSchema = lazyZodObject(() => ({
+  /** The active version's activation time, epoch ms; sessions created at or after it count. */
+  activatedAt: z.number().finite().nonnegative(),
+  /** Before restart, release unused finished automation terminals; older servers ignore this optional request. */
+  releaseFinishedAutomationTerminals: z.literal(true).optional(),
+  /** Fence new terminals before the final census/stop; 0 reopens. Older servers ignore this optional request. */
+  closeAdmissionForMs: z.number().int().min(0).max(MIOD_TERMINAL_ADMISSION_MAX_FENCE_MS).optional()
+}))

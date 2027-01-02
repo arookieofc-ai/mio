@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import type { AgentChildRowModel } from '../../../../../../shared/agent-status/presentation/agent-child-row-model'
 import { AgentChildRowContent } from '@/components/agent/status/AgentChildRowContent'
 import { agentChildRowName } from '@/components/agent/status/agent-child-row-text'
 import { Button } from '@/components/ui/button'
@@ -28,7 +27,7 @@ import { sayBackgroundTaskTranslated as say } from './background-task-words-text
 import { crewStripHeader } from './background-task-crew-header'
 import { KIND_ICONS, kindIconTone } from './background-task-kind-icons'
 import { CrewStripHeaderLine, NarrowHeaderTip } from './NativeChatCrewStripHeader'
-import { NativeChatCrewSubagentRow } from './NativeChatCrewSubagentRow'
+import { NativeChatCrewSubagentRow, type CrewTaskRowProps } from './NativeChatCrewSubagentRow'
 import {
   NativeChatCrewStripGroups,
   StripGroup,
@@ -63,18 +62,12 @@ function useNarrowStrip(ref: React.RefObject<HTMLDivElement | null>): boolean {
   return narrow
 }
 
-function BackgroundTaskRow(props: {
-  row: AgentChildRowModel
-  now: number
-  supportsTaskStop: boolean
-  stoppingTaskIds: ReadonlySet<string>
-  onStop: (taskId: string) => void
-  onShowAgent?: (providerId: string) => void
-  /** The agent whose view is open, marked current. */
-  currentAgentId?: string | null
-  /** Beside a crew's workers: a click puts the name in the message, and Open and Stop show on hover. */
-  onName?: (name: string) => void
-}): React.JSX.Element {
+function BackgroundTaskRow(
+  props: CrewTaskRowProps & {
+    /** Beside a crew's workers: a click puts the name in the message, and Open and Stop show on hover. */
+    onName?: (name: string) => void
+  }
+): React.JSX.Element {
   const t = useTranslate()
   const { row, now } = props
   if (props.onName) {
@@ -144,16 +137,7 @@ function BackgroundTaskRow(props: {
         <li>
           <ul role="list" className="ml-5 space-y-0.5">
             {row.owned.map((owned) => (
-              <BackgroundTaskRow
-                key={owned.id}
-                row={owned}
-                now={now}
-                supportsTaskStop={props.supportsTaskStop}
-                stoppingTaskIds={props.stoppingTaskIds}
-                onStop={props.onStop}
-                onShowAgent={props.onShowAgent}
-                currentAgentId={props.currentAgentId}
-              />
+              <BackgroundTaskRow {...props} key={owned.id} row={owned} />
             ))}
           </ul>
         </li>

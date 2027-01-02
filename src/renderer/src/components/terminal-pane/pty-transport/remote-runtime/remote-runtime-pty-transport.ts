@@ -1285,6 +1285,20 @@ export function createRemoteRuntimePtyTransport(
     }
   }
 
+  function markConnected(options: { cols?: number; rows?: number }): void {
+    connected = true
+    desiredViewport = { cols: options.cols ?? 80, rows: options.rows ?? 24 }
+  }
+
+  function reattachedTerminal(id: string): PtyConnectResult {
+    return {
+      id,
+      replay: '',
+      isReattach: true,
+      ...(authoritativePtyIncarnationId ? { incarnationId: authoritativePtyIncarnationId } : {})
+    }
+  }
+
   async function attachHostSessionMirror(
     options: { cols?: number; rows?: number; sessionId?: string },
     notifySpawn = true,
@@ -1373,11 +1387,7 @@ export function createRemoteRuntimePtyTransport(
     handle = hostHandle
     remotePtyId = toRemoteRuntimePtyId(hostHandle, currentRuntimeEnvironmentId)
     registerShutdownHandlers(remotePtyId)
-    connected = true
-    desiredViewport = {
-      cols: options.cols ?? 80,
-      rows: options.rows ?? 24
-    }
+    markConnected(options)
     if (notifySpawn) {
       onPtySpawn?.(remotePtyId)
     }
@@ -1393,12 +1403,7 @@ export function createRemoteRuntimePtyTransport(
       return undefined
     }
 
-    return {
-      id: remotePtyId,
-      replay: '',
-      isReattach: true,
-      ...(authoritativePtyIncarnationId ? { incarnationId: authoritativePtyIncarnationId } : {})
-    } satisfies PtyConnectResult
+    return reattachedTerminal(remotePtyId)
   }
 
   async function callRuntimeForEnvironment<TResult>(
@@ -1674,11 +1679,7 @@ export function createRemoteRuntimePtyTransport(
     if (!remotePtyId) {
       return undefined
     }
-    connected = true
-    desiredViewport = {
-      cols: options.cols ?? 80,
-      rows: options.rows ?? 24
-    }
+    markConnected(options)
     if (notifySpawn) {
       onPtySpawn?.(remotePtyId)
     }
@@ -1701,12 +1702,7 @@ export function createRemoteRuntimePtyTransport(
     ) {
       return undefined
     }
-    return {
-      id: remotePtyId,
-      replay: '',
-      isReattach: true,
-      ...(authoritativePtyIncarnationId ? { incarnationId: authoritativePtyIncarnationId } : {})
-    }
+    return reattachedTerminal(remotePtyId)
   }
 
   function reconcilePaneOwner(
@@ -2414,8 +2410,23 @@ export function createRemoteRuntimePtyTransport(
     sendViewportUpdate
   )
 
-  function rememberViewport(cols: number, rows: number): void {
+  const resize: PtyTransport['resize'] = (cols, rows, meta) => {
+    if (!connected || !handle) {
+      return false
+    }
     desiredViewport = { cols, rows }
+    if (inputBlocked()) {
+      deferViewportForRecovery(meta?.claim === true)
+      return true
+    }
+    if (meta?.claim) {
+      viewportBatcher.clear()
+      sendViewportUpdate(cols, rows, true)
+      return true
+    }
+    // Why: xterm fit emits resize bursts on drag/layout-restore; remote runtimes only need the last viewport per frame.
+    viewportBatcher.queue(cols, rows)
+    return true
   }
 
   function getCurrentMultiplexedStream(
@@ -3284,14 +3295,7 @@ export function createRemoteRuntimePtyTransport(
           connecting = false
           // Why: a terminal bound to this attempt spends the wake that asked for it.
           clearUserWake()
-          markRecoveryHealthy({
-            id: subscribedPtyId!,
-            replay: '',
-            isReattach: true,
-            ...(authoritativePtyIncarnationId
-              ? { incarnationId: authoritativePtyIncarnationId }
-              : {})
-          })
+          markRecoveryHealthy(reattachedTerminal(subscribedPtyId!))
           resetRecoveryReplacementPolicy()
           emitRecoveryState()
           storedCallbacks.onConnect?.()
@@ -4069,11 +4073,7 @@ export function createRemoteRuntimePtyTransport(
       }
       remotePtyId = toRemoteRuntimePtyId(handle, currentRuntimeEnvironmentId)
       registerShutdownHandlers(remotePtyId)
-      connected = true
-      desiredViewport = {
-        cols: options.cols ?? 80,
-        rows: options.rows ?? 24
-      }
+      markConnected(options)
       if (createdTerminal.isReattach !== true) {
         spawnedHandle = handle
         onPtySpawn?.(remotePtyId)
@@ -4253,17 +4253,7 @@ export function createRemoteRuntimePtyTransport(
     },
 
     claimViewport(cols: number, rows: number): boolean {
-      if (!connected || !handle) {
-        return false
-      }
-      rememberViewport(cols, rows)
-      if (inputBlocked()) {
-        deferViewportForRecovery(true)
-        return true
-      }
-      viewportBatcher.clear()
-      sendViewportUpdate(cols, rows, true)
-      return true
+      return resize(cols, rows, { claim: true })
     },
 
     setOutputPaused(paused: boolean): boolean {
@@ -4288,24 +4278,7 @@ export function createRemoteRuntimePtyTransport(
       }
     },
 
-    resize(cols: number, rows: number, meta): boolean {
-      if (!connected || !handle) {
-        return false
-      }
-      rememberViewport(cols, rows)
-      if (inputBlocked()) {
-        deferViewportForRecovery(meta?.claim === true)
-        return true
-      }
-      if (meta?.claim) {
-        viewportBatcher.clear()
-        sendViewportUpdate(cols, rows, true)
-        return true
-      }
-      // Why: xterm fit emits resize bursts on drag/layout-restore; remote runtimes only need the last viewport per frame.
-      viewportBatcher.queue(cols, rows)
-      return true
-    },
+    resize,
 
     isConnected() {
       return (

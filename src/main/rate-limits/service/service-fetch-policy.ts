@@ -21,6 +21,7 @@ import {
 import { claudeOAuthUsageDisabledResult } from '../providers/claude/claude-usage-result'
 import { readUserClaudeConfigDir } from '../../claude-accounts/profiles/claude-profile-paths'
 import { getClaudeProfileRouter } from '../../claude-accounts/profiles/routing/claude-profile-installed-router'
+import { emptyUsageResult } from '../providers/empty-usage-result'
 
 export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchTargets {
   protected isClaudeOAuthUsageEnabled(): boolean {
@@ -37,28 +38,17 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
   }
 
   protected getMiniMaxCredentialError(message: string): ProviderRateLimits {
-    return {
-      provider: 'minimax',
-      session: null,
-      weekly: null,
-      updatedAt: Date.now(),
-      error: message,
-      status: 'error',
-      usageMetadata: { failureKind: 'keychain-unavailable', source: 'web' }
-    }
+    return emptyUsageResult('minimax', Date.now(), 'error', message, {
+      failureKind: 'keychain-unavailable',
+      source: 'web'
+    })
   }
 
   protected getZcodePlanCredentialError(message: string): ProviderRateLimits {
-    return {
-      provider: 'zcode',
-      session: null,
-      weekly: null,
-      monthly: null,
-      updatedAt: Date.now(),
-      error: message,
-      status: 'error',
-      usageMetadata: { failureKind: 'keychain-unavailable', source: 'web' }
-    }
+    return emptyUsageResult('zcode', Date.now(), 'error', message, {
+      failureKind: 'keychain-unavailable',
+      source: 'web'
+    })
   }
 
   protected claudeStateAtCycleStart(limits: ProviderRateLimits | null): ProviderRateLimits {

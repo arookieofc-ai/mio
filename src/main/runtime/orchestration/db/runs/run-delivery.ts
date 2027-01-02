@@ -133,7 +133,7 @@ export function hasOutstandingRunDelivery(this: OrchestrationDb, runId: string):
   return this.hasOutstandingMailboxDelivery(`run:${runId}`)
 }
 
-const runDeliveryMethods = {
+export const runDeliveryMethods = {
   requireCurrentConsumer,
   getOrCreateRunDelivery,
   takeRunDelivery,
@@ -144,7 +144,3 @@ const runDeliveryMethods = {
 }
 
 export type RunDeliveryMethods = typeof runDeliveryMethods
-
-export function attachRunDelivery(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, runDeliveryMethods)
-}

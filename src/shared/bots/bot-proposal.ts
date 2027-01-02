@@ -1,4 +1,4 @@
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 // A new bot, proposed before it exists: by a template or by a bot's
 // `mio bot create --offer` card. The prefilled New bot dialog edits one, and bots.create makes it.
 import * as z from 'zod'
@@ -37,20 +37,18 @@ export function refusedForOlderHostPurposeLimit(
 }
 
 /** What goes into the new bot's SOUL.md. */
-export const BotProposalSeedSchema = lazyZodSchema(() =>
-  z.object({
-    /** One sentence: what the bot is for. SOUL.md's first paragraph, so `bot list` shows it. */
-    purpose: line(BOT_PURPOSE_MAX_LENGTH),
-    watches: line(300).optional(),
-    does: line(500).optional(),
-    /** Where and how often it reports ("Here, weekday mornings"). */
-    reports: line(200).optional(),
-    /** Automations it should set up once its owner agrees ("Weekdays 9:00: triage new relay issues"). */
-    automations: z.array(line(200)).max(3).optional(),
-    /** A built-in template's id; an id this build doesn't know shows no "From" line. */
-    templateId: z.string().max(64).optional()
-  })
-)
+export const BotProposalSeedSchema = lazyZodObject(() => ({
+  /** One sentence: what the bot is for. SOUL.md's first paragraph, so `bot list` shows it. */
+  purpose: line(BOT_PURPOSE_MAX_LENGTH),
+  watches: line(300).optional(),
+  does: line(500).optional(),
+  /** Where and how often it reports ("Here, weekday mornings"). */
+  reports: line(200).optional(),
+  /** Automations it should set up once its owner agrees ("Weekdays 9:00: triage new relay issues"). */
+  automations: z.array(line(200)).max(3).optional(),
+  /** A built-in template's id; an id this build doesn't know shows no "From" line. */
+  templateId: z.string().max(64).optional()
+}))
 
 export type BotProposalSeed = z.infer<typeof BotProposalSeedSchema>
 
@@ -194,16 +192,14 @@ export function proposalSoul(name: string, seed: BotProposalSeed): string {
 
 export const BOT_CREATE_OFFER_PRESENTATION = 'bot-create-offer'
 
-export const BotCreateOfferSchema = lazyZodSchema(() =>
-  z.object({
-    /** The bot that proposed it. */
-    botId: z.string().min(1),
-    /** This card's own id: creating from it, directly or through Edit, records the new bot against it. */
-    offerId: z.string().min(1),
-    proposal: BotProposalSchema,
-    offeredAt: z.number()
-  })
-)
+export const BotCreateOfferSchema = lazyZodObject(() => ({
+  /** The bot that proposed it. */
+  botId: z.string().min(1),
+  /** This card's own id: creating from it, directly or through Edit, records the new bot against it. */
+  offerId: z.string().min(1),
+  proposal: BotProposalSchema,
+  offeredAt: z.number()
+}))
 
 export type BotCreateOffer = z.infer<typeof BotCreateOfferSchema>
 

@@ -1,7 +1,8 @@
 import { runProcess } from '@mio/process-host'
-import { access, chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { platform, tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
+import { pathExists } from '../filesystem/path-exists'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { EmulatorError } from './emulator-errors'
 import { materializeServeSimRuntime } from './serve-sim-runtime-materializer'
@@ -29,15 +30,6 @@ export type ServeSimExecutable = {
   command: string
   baseArgs: string[]
   usesElectronAsNode: boolean
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path)
-    return true
-  } catch {
-    return false
-  }
 }
 
 async function ensureMacOpenShim(): Promise<string | null> {

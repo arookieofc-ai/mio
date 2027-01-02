@@ -4,31 +4,16 @@ import {
   BOT_LINEAR_OFF,
   type ConnectorLinearState
 } from '../../../shared/connector-bot-linear-contract'
-import { BOT_SLACK_DESKTOP_ERRORS } from '../../../shared/connector-bot-slack-contract'
-import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { botLinearCalls } from './bot-connector-host-calls'
 import { connectorReturnUrl } from './browser-return-watch'
-import { createConnectorHostState } from './connector-host-state'
+import {
+  createConnectorHostState,
+  type ConnectorView,
+  readConnectorView
+} from './connector-host-state'
 
 /** `off`: the cloud has no Linear yet, so every Linear surface reads "Coming soon". */
-export type BotLinearView =
-  | { status: 'loading' }
-  | { status: 'off' }
-  | { status: 'ready'; linear: ConnectorLinearState }
-  | { status: 'failed'; error: string }
-
-async function askLinear(hostId: ExecutionHostId): Promise<BotLinearView> {
-  try {
-    const result = await botLinearCalls(hostId).state()
-    return result.ok
-      ? { status: 'ready', linear: result.value }
-      : result.error === BOT_LINEAR_OFF
-        ? { status: 'off' }
-        : { status: 'failed', error: result.error }
-  } catch {
-    return { status: 'failed', error: BOT_SLACK_DESKTOP_ERRORS.failed }
-  }
-}
+export type BotLinearView = ConnectorView<{ status: 'ready'; linear: ConnectorLinearState }>
 
 /** Which workspaces are linked, as whom, and installed: what a link or an install changes. */
 function linkShape(current: BotLinearView): string | null {
@@ -45,7 +30,12 @@ function linkShape(current: BotLinearView): string | null {
 
 const linear = createConnectorHostState<BotLinearView>({
   loading: { status: 'loading' },
-  ask: askLinear,
+  ask: (hostId) =>
+    readConnectorView(
+      () => botLinearCalls(hostId).state(),
+      BOT_LINEAR_OFF,
+      (state) => ({ status: 'ready', linear: state })
+    ),
   shape: linkShape,
   returnUrl: (view) =>
     view.status === 'ready' ? connectorReturnUrl('linear', view.linear.installUrl) : null

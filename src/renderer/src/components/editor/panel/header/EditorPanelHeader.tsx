@@ -78,50 +78,33 @@ type EditorPanelHeaderProps = EditorPanelHeaderControls & {
   onReloadFromDisk?: (ui?: EditorReloadUi) => void
 }
 
-export function EditorPanelHeader({
-  activeFile,
-  viewStateId,
-  copiedPathVisible,
-  isSingleDiff,
-  isDiffSurface,
-  isMarkdown,
-  isCsv,
-  isNotebook,
-  isSvg = false,
-  customEditorTitles = NO_CUSTOM_EDITOR_TITLES,
-  hasEditorToggle,
-  availableEditorToggleModes,
-  effectiveToggleValue,
-  canOpenPreview,
-  canShowMarkdownPreview,
-  canShowMarkdownTableOfContents,
-  isMarkdownTableOfContentsDisabled,
-  shouldShowMarkdownExportAction,
-  canExportMarkdownToPdf,
-  showMarkdownTableOfContents,
-  canShowMarkdownFrontmatterToggle,
-  markdownFrontmatterVisible,
-  sideBySide,
-  openFileState,
-  onCopyPath,
-  onOpenDiffTargetFile,
-  onOpenPreview,
-  onOpenMarkdownPreview,
-  onToggleSideBySide,
-  onEditorToggleChange,
-  onToggleMarkdownTableOfContents,
-  onToggleMarkdownFrontmatter,
-  onExportMarkdownToPdf,
-  createArtifactRequest,
-  onReloadFromDisk
-}: EditorPanelHeaderProps): React.JSX.Element {
+export function EditorPanelHeader(props: EditorPanelHeaderProps): React.JSX.Element {
+  const {
+    activeFile,
+    isSingleDiff,
+    isDiffSurface,
+    isMarkdown,
+    isSvg = false,
+    customEditorTitles = NO_CUSTOM_EDITOR_TITLES,
+    hasEditorToggle,
+    canOpenPreview,
+    canShowMarkdownTableOfContents,
+    isMarkdownTableOfContentsDisabled,
+    showMarkdownTableOfContents,
+    openFileState,
+    onOpenDiffTargetFile
+  } = props
   const t = useTranslate()
-  const sideBySideToggleLabel = sideBySide
+  const sideBySideToggleLabel = props.sideBySide
     ? t('auto.components.editor.EditorPanelHeader.94756f08ba', 'Switch to inline diff')
     : t('auto.components.editor.EditorPanelHeader.e836faacfa', 'Switch to side-by-side diff')
   const headerRef = useRef<HTMLDivElement>(null)
   const { actions, status } = useEditorChromeSlots()
-  const reloadControls = useEditorHeaderReloadControls(activeFile, headerRef, onReloadFromDisk)
+  const reloadControls = useEditorHeaderReloadControls(
+    activeFile,
+    headerRef,
+    props.onReloadFromDisk
+  )
   const { owner: commentOwner, comments: diffComments } = useVisibleWorktreeDiffComments(
     activeFile.worktreeId,
     activeFile
@@ -147,13 +130,13 @@ export function EditorPanelHeader({
   const canSetMarkdownDefaultView = isMarkdown && activeFile.mode === 'edit'
   const editorViewToggle = (
     <EditorViewToggle
-      value={effectiveToggleValue}
-      modes={availableEditorToggleModes}
-      onChange={onEditorToggleChange}
+      value={props.effectiveToggleValue}
+      modes={props.availableEditorToggleModes}
+      onChange={props.onEditorToggleChange}
       metadataOverride={
-        isCsv
+        props.isCsv
           ? CSV_VIEW_MODE_METADATA
-          : isNotebook
+          : props.isNotebook
             ? NOTEBOOK_VIEW_MODE_METADATA
             : isSvg
               ? SVG_VIEW_MODE_METADATA
@@ -169,10 +152,10 @@ export function EditorPanelHeader({
     <EditorPanelHeaderPath
       activeFile={activeFile}
       breadcrumbs={Boolean(status)}
-      copiedPathVisible={copiedPathVisible}
-      canShowMarkdownPreview={canShowMarkdownPreview}
-      onCopyPath={onCopyPath}
-      onOpenMarkdownPreview={onOpenMarkdownPreview}
+      copiedPathVisible={props.copiedPathVisible}
+      canShowMarkdownPreview={props.canShowMarkdownPreview}
+      onCopyPath={props.onCopyPath}
+      onOpenMarkdownPreview={props.onOpenMarkdownPreview}
     />
   )
   const header = (
@@ -205,7 +188,7 @@ export function EditorPanelHeader({
               <button
                 type="button"
                 className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
-                onClick={onOpenPreview}
+                onClick={props.onOpenPreview}
                 aria-label={t('auto.components.editor.EditorViewToggle.0d193dc03c', 'Preview')}
               >
                 <Eye size={14} />
@@ -254,10 +237,10 @@ export function EditorPanelHeader({
               <button
                 type="button"
                 className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
-                onClick={onToggleSideBySide}
+                onClick={props.onToggleSideBySide}
                 aria-label={sideBySideToggleLabel}
               >
-                {sideBySide ? <Rows2 size={14} /> : <Columns2 size={14} />}
+                {props.sideBySide ? <Rows2 size={14} /> : <Columns2 size={14} />}
               </button>
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={4}>
@@ -318,7 +301,7 @@ export function EditorPanelHeader({
       {hasEditorToggle &&
         !activeFile.csvPreviewOnly &&
         (canSetMarkdownDefaultView ? (
-          <MarkdownDefaultViewContextMenu onSelectView={onEditorToggleChange}>
+          <MarkdownDefaultViewContextMenu onSelectView={props.onEditorToggleChange}>
             {editorViewToggle}
           </MarkdownDefaultViewContextMenu>
         ) : (
@@ -335,7 +318,7 @@ export function EditorPanelHeader({
                     ? 'bg-accent text-foreground'
                     : 'text-muted-foreground'
                 }`}
-                onClick={onToggleMarkdownTableOfContents}
+                onClick={props.onToggleMarkdownTableOfContents}
                 disabled={isMarkdownTableOfContentsDisabled}
                 aria-label={t(
                   'auto.components.editor.EditorPanelHeader.5447c4f68f',
@@ -357,11 +340,11 @@ export function EditorPanelHeader({
           </Tooltip>
         </TooltipProvider>
       )}
-      {!isDiffSurface && createArtifactRequest ? (
+      {!isDiffSurface && props.createArtifactRequest ? (
         <ArtifactPublishButton
           sourceKey={editorArtifactSourceKey(activeFile)}
           className="size-6 [&_svg]:size-3.5!"
-          createRequest={createArtifactRequest}
+          createRequest={props.createArtifactRequest}
         />
       ) : null}
       <EditorPanelActionsMenu
@@ -369,7 +352,7 @@ export function EditorPanelHeader({
           activeFile.mode === 'edit' ||
           activeFile.mode === 'markdown-preview' ||
           (isSingleDiff && openFileState.canOpen) ? (
-            <EditorFileLocationMenuItems file={activeFile} onCopyPath={onCopyPath} />
+            <EditorFileLocationMenuItems file={activeFile} onCopyPath={props.onCopyPath} />
           ) : undefined
         }
         reloadAction={reloadControls.menuItem}
@@ -377,19 +360,19 @@ export function EditorPanelHeader({
         diffWordWrap={diffWordWrap}
         diffShowWhitespace={diffShowWhitespace}
         editorWordWrap={editorWordWrap}
-        shouldShowMarkdownExportAction={shouldShowMarkdownExportAction}
-        canExportMarkdownToPdf={canExportMarkdownToPdf}
-        canShowMarkdownFrontmatterToggle={canShowMarkdownFrontmatterToggle}
-        markdownFrontmatterVisible={markdownFrontmatterVisible}
+        shouldShowMarkdownExportAction={props.shouldShowMarkdownExportAction}
+        canExportMarkdownToPdf={props.canExportMarkdownToPdf}
+        canShowMarkdownFrontmatterToggle={props.canShowMarkdownFrontmatterToggle}
+        markdownFrontmatterVisible={props.markdownFrontmatterVisible}
         onToggleDiffWordWrap={() => void updateSettings({ diffWordWrap: !diffWordWrap })}
         onToggleDiffWhitespace={() =>
           void updateSettings({ diffShowWhitespace: !diffShowWhitespace })
         }
         onToggleEditorWordWrap={() => void updateSettings({ editorWordWrap: !editorWordWrap })}
-        onToggleMarkdownFrontmatter={onToggleMarkdownFrontmatter}
-        onExportMarkdownToPdf={onExportMarkdownToPdf}
+        onToggleMarkdownFrontmatter={props.onToggleMarkdownFrontmatter}
+        onExportMarkdownToPdf={props.onExportMarkdownToPdf}
       />
-      <FloatingSplitTabCloseButton worktreeId={activeFile.worktreeId} tabId={viewStateId} />
+      <FloatingSplitTabCloseButton worktreeId={activeFile.worktreeId} tabId={props.viewStateId} />
     </div>
   )
   if (!actions) {

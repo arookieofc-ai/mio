@@ -10,7 +10,7 @@ import {
 } from '../../../shared/execution-host/execution-host'
 import { WORKSPACE_ON_OTHER_RUNTIME } from '../../../shared/remote-runtime/protocol/preflight-runtime-capabilities'
 import type { MioRuntimeWithResolveBrowserNetworkExecutionHostForWorktree as ResolveBrowserNetworkExecutionHostForWorktreeMethods } from '../terminal/launch/terminal-workspace-scope'
-import { MioRuntimeWithHasTerminalsForWorktree } from './session-graph-reload-lifecycle'
+import { RuntimeSessionGraphReload } from './session-graph-reload-lifecycle'
 import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../shared/workspace-layout/layout-owner-switch'
 import { startedMainTerminalSurfaces } from '../terminal/surface/main-terminal-surfaces'
@@ -40,7 +40,7 @@ import {
 } from '../workspaces/catalog/workspace-selector-candidates'
 import type { ResolvedWorktree } from '../workspaces/catalog/runtime-worktree-path-identity'
 
-export abstract class MioRuntimeWithTransitionGraphReloadToTerminalState extends MioRuntimeWithHasTerminalsForWorktree {
+export abstract class MioRuntimeWithTransitionGraphReloadToTerminalState extends RuntimeSessionGraphReload {
   getAuthoritativeWindow(
     missingWindowMessage = 'No renderer window available'
   ): RuntimeDesktopWindow {

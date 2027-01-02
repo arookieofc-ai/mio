@@ -1,89 +1,69 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
-export const WorktreeParam = lazyZodSchema(() =>
-  z.object({ worktree: z.string().optional() }).partial()
-)
+function worktreeParam() {
+  return z.object({ worktree: z.string().optional() }).partial()
+}
 
-export const TapParams = lazyZodSchema(() =>
-  z.object({
-    x: z.number().min(0).max(1),
-    y: z.number().min(0).max(1),
+export const WorktreeParam = lazyZodSchema(worktreeParam)
+
+function emulatorTargetFields() {
+  return {
     device: z.string().optional(),
     emulator: z.string().optional(),
     worktree: z.string().optional()
-  })
-)
+  }
+}
 
-export const GesturePoint = lazyZodSchema(() =>
-  z.object({
-    edge: z.number().int().min(0).max(4).optional(),
-    type: z.enum(['begin', 'move', 'end']),
-    x: z.number().min(0).max(1),
-    y: z.number().min(0).max(1)
-  })
-)
+export const TapParams = lazyZodObject(() => ({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  ...emulatorTargetFields()
+}))
 
-export const GestureParams = lazyZodSchema(() =>
-  z.object({
-    points: z.array(GesturePoint).min(2).max(64),
-    device: z.string().optional(),
-    emulator: z.string().optional(),
-    worktree: z.string().optional()
-  })
-)
+export const GesturePoint = lazyZodObject(() => ({
+  edge: z.number().int().min(0).max(4).optional(),
+  type: z.enum(['begin', 'move', 'end']),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1)
+}))
 
-export const TypeParams = lazyZodSchema(() =>
-  z.object({
-    text: z.string(),
-    // The pane's paste: one pasteboard insert that keeps newlines as text.
-    paste: z.boolean().optional(),
-    device: z.string().optional(),
-    emulator: z.string().optional(),
-    worktree: z.string().optional()
-  })
-)
+export const GestureParams = lazyZodObject(() => ({
+  points: z.array(GesturePoint).min(2).max(64),
+  ...emulatorTargetFields()
+}))
 
-export const ButtonParams = lazyZodSchema(() =>
-  z.object({
-    name: z.string(),
-    device: z.string().optional(),
-    emulator: z.string().optional(),
-    worktree: z.string().optional()
-  })
-)
+export const TypeParams = lazyZodObject(() => ({
+  text: z.string(),
+  // The pane's paste: one pasteboard insert that keeps newlines as text.
+  paste: z.boolean().optional(),
+  ...emulatorTargetFields()
+}))
+
+export const ButtonParams = lazyZodObject(() => ({
+  name: z.string(),
+  ...emulatorTargetFields()
+}))
 
 export const RotateOrientation = lazyZodSchema(() =>
   z.enum(['portrait', 'portrait_upside_down', 'landscape_left', 'landscape_right'])
 )
 
-export const RotateParams = lazyZodSchema(() =>
-  z.object({
-    orientation: RotateOrientation,
-    device: z.string().optional(),
-    emulator: z.string().optional(),
-    worktree: z.string().optional()
-  })
-)
+export const RotateParams = lazyZodObject(() => ({
+  orientation: RotateOrientation,
+  ...emulatorTargetFields()
+}))
 
-export const ExecParams = lazyZodSchema(() =>
-  z.object({
-    command: z.string(),
-    device: z.string().optional(),
-    emulator: z.string().optional(),
-    worktree: z.string().optional()
-  })
-)
+export const ExecParams = lazyZodObject(() => ({
+  command: z.string(),
+  ...emulatorTargetFields()
+}))
 
-export const LaunchParams = lazyZodSchema(() =>
-  z.object({
-    package: z.string(),
-    activity: z.string().optional(),
-    device: z.string().optional(),
-    emulator: z.string().optional(),
-    worktree: z.string().optional()
-  })
-)
+export const LaunchParams = lazyZodObject(() => ({
+  package: z.string(),
+  activity: z.string().optional(),
+  ...emulatorTargetFields()
+}))
 
 export const PermissionsParams = lazyZodSchema(() =>
   z
@@ -130,43 +110,25 @@ export const PermissionsParams = lazyZodSchema(() =>
     })
 )
 
-export const AxParams = lazyZodSchema(() =>
-  z.object({
-    device: z.string().optional(),
-    emulator: z.string().optional(),
-    worktree: z.string().optional()
-  })
-)
+export const AxParams = lazyZodSchema(() => z.object(emulatorTargetFields()))
 
-export const LogcatParams = lazyZodSchema(() =>
-  z.object({
-    lines: z.number().int().positive().optional(),
-    filters: z.array(z.string()).optional(),
-    device: z.string().optional(),
-    emulator: z.string().optional(),
-    worktree: z.string().optional()
-  })
-)
+export const LogcatParams = lazyZodObject(() => ({
+  lines: z.number().int().positive().optional(),
+  filters: z.array(z.string()).optional(),
+  ...emulatorTargetFields()
+}))
 
-export const AttachParams = lazyZodSchema(() =>
-  z.object({
-    userInitiated: z.boolean().optional(),
-    device: z.string().optional(),
-    /** Only devices of this backend: a paired desktop can show a server's iOS simulators, not its
-     *  Android emulators. Older servers drop it, so their callers still check what attached. */
-    backend: z.enum(['ios', 'android']).optional(),
-    worktree: z.string().optional(),
-    focus: z.boolean().optional()
-  })
-)
+export const AttachParams = lazyZodObject(() => ({
+  userInitiated: z.boolean().optional(),
+  device: z.string().optional(),
+  /** Only devices of this backend: a paired desktop can show a server's iOS simulators, not its
+   *  Android emulators. Older servers drop it, so their callers still check what attached. */
+  backend: z.enum(['ios', 'android']).optional(),
+  worktree: z.string().optional(),
+  focus: z.boolean().optional()
+}))
 
-export const KillParams = lazyZodSchema(() =>
-  z.object({
-    device: z.string().optional(),
-    emulator: z.string().optional(),
-    worktree: z.string().optional()
-  })
-)
+export const KillParams = lazyZodSchema(() => z.object(emulatorTargetFields()))
 
 export const ShutdownParams = lazyZodSchema(() =>
   KillParams.extend({
@@ -179,18 +141,10 @@ export const ShutdownParams = lazyZodSchema(() =>
 
 export const ListParams = WorktreeParam
 
-export const EmulatorUnregisterActiveParams = lazyZodSchema(() =>
-  z.object({ worktree: z.string().optional() }).partial()
-)
+export const EmulatorUnregisterActiveParams = lazyZodSchema(worktreeParam)
 
-export const EmulatorListDevicesParams = lazyZodSchema(() =>
-  z.object({ worktree: z.string().optional() }).partial()
-)
+export const EmulatorListDevicesParams = lazyZodSchema(worktreeParam)
 
-export const EmulatorAvailabilityParams = lazyZodSchema(() =>
-  z.object({ worktree: z.string().optional() }).partial()
-)
+export const EmulatorAvailabilityParams = lazyZodSchema(worktreeParam)
 
-export const EmulatorListSimulatorsParams = lazyZodSchema(() =>
-  z.object({ worktree: z.string().optional() }).partial()
-)
+export const EmulatorListSimulatorsParams = lazyZodSchema(worktreeParam)

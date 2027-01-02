@@ -12,28 +12,20 @@ type TaskSourceStepRowProps = {
   className?: string
 }
 
-export function TaskSourceStepRow({
-  index,
-  state,
-  title,
-  description,
-  action,
-  children,
-  className
-}: TaskSourceStepRowProps): React.JSX.Element {
+export function TaskSourceStepRow(props: TaskSourceStepRowProps): React.JSX.Element {
   return (
-    <li className={cn('py-3', className)}>
+    <li className={cn('py-3', props.className)}>
       <div className="flex items-start gap-3">
-        <StepBadge index={index} state={state} />
+        <StepBadge index={props.index} state={props.state} />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0 space-y-0.5">
-              <p className="text-sm font-medium text-foreground">{title}</p>
-              <p className="text-xs text-muted-foreground">{description}</p>
+              <p className="text-sm font-medium text-foreground">{props.title}</p>
+              <p className="text-xs text-muted-foreground">{props.description}</p>
             </div>
-            {action ? <div className="shrink-0">{action}</div> : null}
+            {props.action ? <div className="shrink-0">{props.action}</div> : null}
           </div>
-          {children}
+          {props.children}
         </div>
       </div>
     </li>

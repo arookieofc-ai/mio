@@ -1,11 +1,11 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { requiredString } from '../rpc-param-primitives'
 import { TerminalViewport } from './terminal-unary-params'
 
-export const TerminalHandle = lazyZodSchema(() =>
-  z.object({ terminal: requiredString('Missing terminal handle') })
-)
+export const TerminalHandle = lazyZodObject(() => ({
+  terminal: requiredString('Missing terminal handle')
+}))
 
 export const TerminalResizeForClient = lazyZodSchema(() =>
   z.discriminatedUnion('mode', [
@@ -60,11 +60,9 @@ export const TerminalSubscribe = lazyZodSchema(() =>
 )
 
 /** Credit for Output text the client has parsed, in UTF-16 code units since its previous ack. */
-export const TerminalAckOutput = lazyZodSchema(() =>
-  z.object({
-    streamToken: requiredString('Missing stream token'),
-    units: z.number().int().positive()
-  })
-)
+export const TerminalAckOutput = lazyZodObject(() => ({
+  streamToken: requiredString('Missing stream token'),
+  units: z.number().int().positive()
+}))
 
 export const TerminalMultiplex = lazyZodSchema(() => z.object({}))

@@ -1,3 +1,4 @@
+import { canonicalItemId, readJournalTombstone } from './journal-domain-item-keys'
 import { applyJournalDomainLifecycleDispatches } from './journal-domain-lifecycle-dispatch'
 import { isDeepStrictEqual } from 'node:util'
 import type Database from '../../sqlite/sync-database'
@@ -126,18 +127,9 @@ export function applyJournalDomainLifecycle(
     assertJournalFence(input.fence, Number(head.highest_fence))
     for (const [index, mutation] of chunk.mutations.entries()) {
       const rawId = journalLifecycleMutationItemId(mutation)
-      const alias = db
-        .prepare(
-          `SELECT item_id FROM journal_item_aliases WHERE session_id=? AND epoch=? AND provider_item_id=?`
-        )
-        .get(target.sessionId, target.epoch, rawId)
-      const itemId = alias ? String(alias.item_id) : rawId
+      const itemId = canonicalItemId(db, target, rawId)
       const previous = readJournalDomainDispatchItem(db, target, itemId)
-      const tombstone = db
-        .prepare(
-          `SELECT revision FROM journal_item_tombstones WHERE session_id=? AND epoch=? AND item_id=?`
-        )
-        .get(target.sessionId, target.epoch, itemId)
+      const tombstone = readJournalTombstone(db, target, itemId)
       const repeated = planned.has(itemId)
       planned.add(itemId)
       if (

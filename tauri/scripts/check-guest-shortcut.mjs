@@ -10,7 +10,7 @@ const PAGE_ID = `e2e-guest-shortcut-${Date.now().toString(36)}`
 
 const guestHtml = `<!doctype html><html><body><button id="focus">guest</button><script>document.getElementById("focus").focus();</script></body></html>`
 
-const { serve, prepareGuest, childEvaluate, childKey } = createHiddenGuestProbe({
+const { serve, prepareGuest, childEvaluate, pressCtrlChord } = createHiddenGuestProbe({
   html: guestHtml,
   port: PORT,
   pageId: PAGE_ID
@@ -83,64 +83,14 @@ try {
   })
   step('main-window observers installed')
 
-  await childKey(page, {
-    type: 'keyDown',
-    key: 'Control',
-    code: 'ControlLeft',
-    windowsVirtualKeyCode: 17
-  })
-  await childKey(page, {
-    type: 'keyDown',
-    modifiers: 2,
-    key: 'b',
-    code: 'KeyB',
-    windowsVirtualKeyCode: 66
-  })
-  await childKey(page, {
-    type: 'keyUp',
-    modifiers: 2,
-    key: 'b',
-    code: 'KeyB',
-    windowsVirtualKeyCode: 66
-  })
-  await childKey(page, {
-    type: 'keyUp',
-    key: 'Control',
-    code: 'ControlLeft',
-    windowsVirtualKeyCode: 17
-  })
+  await pressCtrlChord(page, 'b')
   step('trusted Ctrl+B sent to guest')
   let resent = false
   let warmed = await childEvaluate(page, 'window.__seenDown + window.__seenUp > 0')
   if (!warmed) {
     resent = true
     step('guest saw no keys, resending once')
-    await childKey(page, {
-      type: 'keyDown',
-      key: 'Control',
-      code: 'ControlLeft',
-      windowsVirtualKeyCode: 17
-    })
-    await childKey(page, {
-      type: 'keyDown',
-      modifiers: 2,
-      key: 'b',
-      code: 'KeyB',
-      windowsVirtualKeyCode: 66
-    })
-    await childKey(page, {
-      type: 'keyUp',
-      modifiers: 2,
-      key: 'b',
-      code: 'KeyB',
-      windowsVirtualKeyCode: 66
-    })
-    await childKey(page, {
-      type: 'keyUp',
-      key: 'Control',
-      code: 'ControlLeft',
-      windowsVirtualKeyCode: 17
-    })
+    await pressCtrlChord(page, 'b')
     step('trusted Ctrl+B resent to guest')
   }
 

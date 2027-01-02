@@ -9,6 +9,7 @@ import { buildAiVaultResumeCommand } from '../../../shared/ai-vault/resume/ai-va
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import type {
   FileWithMtime,
+  ResumableParseFinalizeOptions,
   ResumableSessionParseState,
   SessionAccumulator,
   SessionParseHostOptions
@@ -75,6 +76,32 @@ export function cloneSessionAccumulator(accumulator: SessionAccumulator): Sessio
 }
 
 // Use only when the accumulator contains all parser state; closure state needs a custom resume implementation.
+export function sessionStateFactory<State extends { accumulator: SessionAccumulator }>(parser: {
+  create(file: FileWithMtime, messages?: TranscriptMessageSink): State
+  consume(state: State, line: string): void
+  clone(state: State): State
+  finalize(
+    state: State,
+    platform: NodeJS.Platform,
+    options?: ResumableParseFinalizeOptions
+  ): AiVaultSession | null | Promise<AiVaultSession | null>
+}) {
+  function resume(state: State): ResumableSessionParseState {
+    return {
+      consumeLine: (line) => parser.consume(state, line),
+      identity: () => accumulatorSessionIdentity(state.accumulator),
+      clone: () => resume(parser.clone(state)),
+      touchFile: (file) => {
+        state.accumulator.modifiedAt = file.modifiedAt
+      },
+      finalize: (platform, options) => parser.finalize(state, platform, options)
+    }
+  }
+
+  return (file: FileWithMtime, messages?: TranscriptMessageSink): ResumableSessionParseState =>
+    resume(parser.create(file, messages))
+}
+
 export function accumulatorFoldResumeState(
   accumulator: SessionAccumulator,
   consumeRecordLine: (accumulator: SessionAccumulator, line: string) => void
@@ -91,6 +118,14 @@ export function accumulatorFoldResumeState(
     finalize: (platform, options) =>
       finalizeSession(cloneSessionAccumulator(accumulator), platform, options)
   }
+}
+
+export function filenameSessionStateFactory(
+  agent: AiVaultAgent,
+  consumeRecordLine: (accumulator: SessionAccumulator, line: string) => void
+) {
+  return (file: FileWithMtime, messages?: TranscriptMessageSink): ResumableSessionParseState =>
+    filenameSessionResumeState(agent, file, consumeRecordLine, messages)
 }
 
 export function filenameSessionResumeState(

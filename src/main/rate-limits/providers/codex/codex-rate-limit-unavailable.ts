@@ -4,19 +4,13 @@ import {
   wslDistroStoppedMessage,
   wslDistroUnverifiableMessage
 } from '../../../../shared/remote-runtime/wsl-hosts/wsl-distro-not-running-refusal'
+import { emptyUsageResult } from '../empty-usage-result'
 
 export function codexUnavailable(
   error: string,
   status: 'error' | 'unavailable'
 ): ProviderRateLimits {
-  return {
-    provider: 'codex',
-    session: null,
-    weekly: null,
-    updatedAt: Date.now(),
-    error,
-    status
-  }
+  return emptyUsageResult('codex', Date.now(), status, error)
 }
 
 /** A background poll must not start a stopped distro (E9); the home gate ran before slow awaits. */

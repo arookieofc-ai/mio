@@ -12,6 +12,7 @@ import { resolveHiddenProbeCwd } from '../../../lib/hidden-probe-cwd'
 import { BACKGROUND_PROBE_NO_INSTALL_ENV } from '../../../lib/background-probe-no-install-env'
 import { parseMuseUsageStdout } from './muse-usage-response'
 import { readMuseVersionFile, resolveMuseInstall } from './muse-install-layout'
+import { emptyUsageResult } from '../empty-usage-result'
 
 // `muse usage --json` reads the subscription allowance without a model turn (Muse 1.4.13+).
 const MUSE_USAGE_ARGS: readonly string[] = ['usage', '--json']
@@ -44,15 +45,11 @@ function failure(
   error: string,
   updatedAt: number
 ): ProviderRateLimits {
-  return {
-    provider: 'muse',
-    session: null,
-    weekly: null,
-    updatedAt,
-    error,
-    status,
-    usageMetadata: { source: 'cli', attemptedSources: ['cli'], failureKind }
-  }
+  return emptyUsageResult('muse', updatedAt, status, error, {
+    source: 'cli',
+    attemptedSources: ['cli'],
+    failureKind
+  })
 }
 
 // Older Muse builds treat an unknown subcommand as a prompt, so only call `usage` once help lists it.

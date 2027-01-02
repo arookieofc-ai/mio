@@ -4,38 +4,28 @@ import {
   readSeveredDaemonStatus,
   restartSeveredDaemon
 } from '../../../../daemon/providers/lifecycle/daemon-host-image-state'
-import { defineMethod } from '../../core'
+import { hostAdminMethod, workspaceMethod } from '../method-by-permission'
 
 export const TERMINAL_DAEMON_METHODS = [
-  defineMethod({
-    name: 'terminalDaemon.limit',
-    permission: 'workspace',
-    params: null,
-    handler: async (_params, { runtime }) => runtime.terminalLimit()
-  }),
-  defineMethod({
-    name: 'terminalDaemon.setLimit',
-    permission: 'host-admin',
-    params: TerminalLimitUpdateParams,
-    handler: async (params, { runtime }) => runtime.terminalLimit(params)
-  }),
-  defineMethod({
-    name: 'terminalDaemon.severedStatus',
-    permission: 'workspace',
-    params: null,
-    // Why `daemon` is additive: older CLIs read only `severed`.
-    handler: async () => ({
-      severed: await readSeveredDaemonStatus(),
-      // Import the probe lazily to avoid loading daemon providers with the RPC table.
-      daemon: await (
-        await import('../../../../daemon/health/daemon-liveness-report')
-      ).readTerminalDaemonLiveness()
-    })
-  }),
-  defineMethod({
-    name: 'terminalDaemon.restartSevered',
-    permission: 'host-admin',
-    params: TerminalDaemonRestartSeveredParams,
-    handler: async (params) => restartSeveredDaemon(params)
-  })
+  workspaceMethod('terminalDaemon.limit', null, async (_params, { runtime }) =>
+    runtime.terminalLimit()
+  ),
+  hostAdminMethod(
+    'terminalDaemon.setLimit',
+    TerminalLimitUpdateParams,
+    async (params, { runtime }) => runtime.terminalLimit(params)
+  ),
+  // Why `daemon` is additive: older CLIs read only `severed`.
+  workspaceMethod('terminalDaemon.severedStatus', null, async () => ({
+    severed: await readSeveredDaemonStatus(),
+    // Import the probe lazily to avoid loading daemon providers with the RPC table.
+    daemon: await (
+      await import('../../../../daemon/health/daemon-liveness-report')
+    ).readTerminalDaemonLiveness()
+  })),
+  hostAdminMethod(
+    'terminalDaemon.restartSevered',
+    TerminalDaemonRestartSeveredParams,
+    async (params) => restartSeveredDaemon(params)
+  )
 ]

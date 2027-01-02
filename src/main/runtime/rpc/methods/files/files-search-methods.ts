@@ -1,18 +1,14 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import { FileSearch } from '../../../../../shared/rpc-contract/filesystem/files-params'
 import { limitSearchResultToContentBudget } from '../../../../../shared/file-search/search-result-transport-budget'
 import { remoteFileContentBudget } from './files-remote-content-budget'
 import { claimMobileFileSearch } from './files-mobile-search-supersession'
 
 export const FILE_SEARCH_METHODS = [
-  defineMethod({
-    name: 'files.search',
-    permission: 'workspace',
-    params: FileSearch,
-    handler: async (
-      params,
-      { runtime, clientKind, requestId, signal, pairedDeviceId, clientId }
-    ) => {
+  workspaceMethod(
+    'files.search',
+    FileSearch,
+    async (params, { runtime, clientKind, requestId, signal, pairedDeviceId, clientId }) => {
       const phoneSearch =
         clientKind === 'mobile' ? claimMobileFileSearch(pairedDeviceId ?? clientId, signal) : null
       try {
@@ -36,5 +32,5 @@ export const FILE_SEARCH_METHODS = [
         phoneSearch?.release()
       }
     }
-  })
+  )
 ]

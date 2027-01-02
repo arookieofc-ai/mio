@@ -4,9 +4,8 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { forceLayoutReflow } from '@/lib/overlay-interaction/force-layout-reflow'
-import type { FeatureTip } from '../../../../shared/feature-education/feature-tips'
 import { getLocalizedFeatureTipCopy } from './feature-tip-localized-copy'
-import { FeatureTipDialogFrame } from './FeatureTipDialogFrame'
+import { type FeatureTipDialogProps, FeatureTipDialogFrame } from './FeatureTipDialogFrame'
 import { BotsTipGroupVisual } from './BotsTipGroupVisual'
 import { BotsTipItemsVisual } from './BotsTipItemsVisual'
 import { BotsTipMascots } from './BotsTipMascots'
@@ -17,18 +16,13 @@ import { BOTS_TIP_PAGE_COUNT, mascotPawTapping } from './bots-tip-timeline'
 import { useBotsTipPlayback } from './use-bots-tip-playback'
 import './bots-tip.css'
 
+/** Closing by ×, Esc or a click outside marks the tip seen. */
 export function BotsTeammateTipDialog({
   open,
   tip,
   onOpenChange,
   onPrimaryAction
-}: {
-  open: boolean
-  tip: FeatureTip
-  /** Closing by ×, Esc or a click outside marks the tip seen. */
-  onOpenChange: (open: boolean) => void
-  onPrimaryAction: () => void
-}): JSX.Element {
+}: FeatureTipDialogProps): JSX.Element {
   const t = useTranslate()
   const primaryButtonRef = useRef<HTMLButtonElement>(null)
   const playback = useBotsTipPlayback(open)

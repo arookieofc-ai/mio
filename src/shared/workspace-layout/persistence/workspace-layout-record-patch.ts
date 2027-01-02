@@ -24,7 +24,7 @@ const LIST_FIELDS: Record<string, (record: Json) => unknown> = {
   browserTabsByWorktree: (record) => record.id
 }
 
-// Patch session maps to record depth; changed record fields are replaced whole, matching diffStoredSession.
+// Patch session maps to record depth and replace changed record fields whole.
 const MAP_RECORD_DEPTH = 2
 
 /** Field → the keys of its map the patch wrote; null when it wrote the field whole. */

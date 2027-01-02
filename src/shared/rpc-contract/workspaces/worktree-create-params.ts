@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { WorkspaceAttachmentsSchema } from '../../workspace-attachments/workspace-attachment-schema'
 import { WorkspaceLinkedItemSchema } from '../../workspace-attachments/workspace-linked-item-schema'
 import { TaskSourceContextSchema } from '../../work-items/task-source-context-schema'
@@ -200,9 +200,7 @@ export const WorktreeCreate = lazyZodSchema(() =>
     })
 )
 
-export const WorktreePrefetchCreateBase = lazyZodSchema(() =>
-  z.object({
-    repo: requiredString('Missing repo selector'),
-    baseBranch: OptionalString
-  })
-)
+export const WorktreePrefetchCreateBase = lazyZodObject(() => ({
+  repo: requiredString('Missing repo selector'),
+  baseBranch: OptionalString
+}))

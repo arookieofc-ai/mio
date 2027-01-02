@@ -2,7 +2,11 @@ import '../../../../shared/git/admission/git-admission-state'
 import '../../../crash-reporting/process-exits/main-process-lifecycle-identity'
 import { join } from 'node:path'
 import { detectInstalledAgentsWithShellPathHydration } from '../../../preflight/installed-agent-detection'
-import { executeSkillInstallRequest } from '../../../skills/install/skill-install-request'
+import { skillPackageDownloadOrigins } from '../../../skills/runtime-transfer/skill-client-mediated-transfer'
+import {
+  executeSkillInstallRequest,
+  type SkillInstallRequestDependencies
+} from '../../../skills/install/skill-install-request'
 import { executeSkillBundleInstallRequest } from '../../../skills/install/skill-bundle-install-request'
 import { SkillUploadSessionService } from '../../../skills/runtime-upload/skill-upload-session-service'
 import { SKILL_UPLOAD_STAGING_ROOT_NAME } from '../../../skills/runtime-upload/skill-upload-staging-ownership'
@@ -30,7 +34,6 @@ import {
 } from './runtime-bundled-skill-install'
 import {
   createSkillInstallAuthority,
-  folderExecutionHostId,
   isSkillSshDestination,
   resolveSkillProviderRoots
 } from './runtime-skill-install-authority'
@@ -77,38 +80,10 @@ export class RuntimeSkillInstallCommands {
   protected authority() {
     return createSkillInstallAuthority(this.host)
   }
-  protected folderExecutionHostId(folder: Parameters<typeof folderExecutionHostId>[0]) {
-    return folderExecutionHostId(folder)
-  }
-  private async executeInstall(
-    request: SkillInstallRequest,
-    signal: AbortSignal
-  ): Promise<SkillInstallResult> {
-    await this.refuseSshDestination(request.destination)
-    await this.host.skillTransactionRecovery
-    const origins = ['https://storage.googleapis.com']
-    if (!this.host.isPackaged() && process.env.MIO_SKILL_PACKAGE_DOWNLOAD_ORIGINS) {
-      origins.push(
-        ...process.env.MIO_SKILL_PACKAGE_DOWNLOAD_ORIGINS.split(',')
-          .map((value) => value.trim())
-          .filter(Boolean)
-      )
-    }
-    return executeSkillInstallRequest(request, {
-      authority: this.authority(),
-      stateDirectory: this.userDataPath(),
-      allowedDownloadOrigins: [...new Set(origins)],
-      requireHttps: this.host.isPackaged(),
-      resolveStagedUpload: (uploadId, identity) => this.requireUploads().take(uploadId, identity),
-      detectProviders: detectInstalledAgentsWithShellPathHydration,
-      resolveProviderRootOverrides: (destination) => this.roots(destination),
-      signal
-    })
-  }
-  async installSharedSkillRequest(
-    request: SkillInstallRequest,
+  private startInstall(
+    request: SkillInstallRequest | SkillBundleInstallRequest,
     signal?: AbortSignal
-  ): Promise<SkillInstallResult> {
+  ) {
     if (this.operations.has(request.operationId)) {
       throw new Error('skill-install-operation-in-progress')
     }
@@ -120,13 +95,50 @@ export class RuntimeSkillInstallCommands {
       signal?.addEventListener('abort', abort, { once: true })
     }
     this.operations.set(request.operationId, controller)
-    try {
-      return await this.executeInstall(request, controller.signal)
-    } finally {
+    const finish = () => {
       signal?.removeEventListener('abort', abort)
       if (this.operations.get(request.operationId) === controller) {
         this.operations.delete(request.operationId)
       }
+    }
+    return { controller, finish }
+  }
+
+  private installDependencies(
+    signal: AbortSignal
+  ): SkillInstallRequestDependencies<
+    SkillInstallRequest['package'] | SkillBundleInstallRequest['package']
+  > {
+    const allowedDownloadOrigins = skillPackageDownloadOrigins(!this.host.isPackaged())
+    return {
+      authority: this.authority(),
+      stateDirectory: this.userDataPath(),
+      allowedDownloadOrigins,
+      requireHttps: this.host.isPackaged(),
+      resolveStagedUpload: (uploadId, identity) => this.requireUploads().take(uploadId, identity),
+      detectProviders: detectInstalledAgentsWithShellPathHydration,
+      resolveProviderRootOverrides: (destination) => this.roots(destination),
+      signal
+    }
+  }
+
+  private async executeInstall(
+    request: SkillInstallRequest,
+    signal: AbortSignal
+  ): Promise<SkillInstallResult> {
+    await this.refuseSshDestination(request.destination)
+    await this.host.skillTransactionRecovery
+    return executeSkillInstallRequest(request, this.installDependencies(signal))
+  }
+  async installSharedSkillRequest(
+    request: SkillInstallRequest,
+    signal?: AbortSignal
+  ): Promise<SkillInstallResult> {
+    const { controller, finish } = this.startInstall(request, signal)
+    try {
+      return await this.executeInstall(request, controller.signal)
+    } finally {
+      finish()
     }
   }
   async installSharedSkillBundleRequest(
@@ -134,17 +146,7 @@ export class RuntimeSkillInstallCommands {
     signal?: AbortSignal,
     onProgress?: (progress: SkillBundleInstallProgress) => void
   ): Promise<SkillBundleInstallResult> {
-    if (this.operations.has(request.operationId)) {
-      throw new Error('skill-install-operation-in-progress')
-    }
-    const controller = new AbortController()
-    const abort = () => controller.abort()
-    if (signal?.aborted) {
-      abort()
-    } else {
-      signal?.addEventListener('abort', abort, { once: true })
-    }
-    this.operations.set(request.operationId, controller)
+    const { controller, finish } = this.startInstall(request, signal)
     const report = (value: SkillBundleInstallProgress) => {
       this.progress.set(request.operationId, value)
       try {
@@ -154,30 +156,12 @@ export class RuntimeSkillInstallCommands {
     try {
       await this.refuseSshDestination(request.destination)
       await this.host.skillTransactionRecovery
-      const origins = ['https://storage.googleapis.com']
-      if (!this.host.isPackaged() && process.env.MIO_SKILL_PACKAGE_DOWNLOAD_ORIGINS) {
-        origins.push(
-          ...process.env.MIO_SKILL_PACKAGE_DOWNLOAD_ORIGINS.split(',')
-            .map((value) => value.trim())
-            .filter(Boolean)
-        )
-      }
       return await executeSkillBundleInstallRequest(request, {
-        authority: this.authority(),
-        stateDirectory: this.userDataPath(),
-        allowedDownloadOrigins: [...new Set(origins)],
-        requireHttps: this.host.isPackaged(),
-        resolveStagedUpload: (uploadId, identity) => this.requireUploads().take(uploadId, identity),
-        detectProviders: detectInstalledAgentsWithShellPathHydration,
-        resolveProviderRootOverrides: (destination) => this.roots(destination),
-        signal: controller.signal,
+        ...this.installDependencies(controller.signal),
         onProgress: report
       })
     } finally {
-      signal?.removeEventListener('abort', abort)
-      if (this.operations.get(request.operationId) === controller) {
-        this.operations.delete(request.operationId)
-      }
+      finish()
       this.progress.delete(request.operationId)
     }
   }

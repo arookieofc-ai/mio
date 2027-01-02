@@ -1,4 +1,4 @@
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import type { RpcCompatibleReader } from '../transport/rpc/rpc-operation-contract'
 import { settingsResult, settingsMember } from './mobile-settings-projection'
 
@@ -11,23 +11,15 @@ const optionalSettingsReader: RpcCompatibleReader<unknown, 'optional-settings-me
 ) => settingsResult('optional-settings-member', raw == null ? undefined : settingsMember(raw))
 
 /** Submit, task hydration/create and home providers: a null result throws the settings read. */
-export const settingsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'settings.member-or-skip',
-    method: 'settings.get',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: settingsReader
-  })
-)
+export const settingsRead = deferredRpc.successOrSkip({
+  name: 'settings.member-or-skip',
+  method: 'settings.get',
+  read: settingsReader
+})
 
 /** Workspace context, history resume and repo metadata: a null result reads as absent settings. */
-export const optionalSettingsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'settings.optional-member-or-skip',
-    method: 'settings.get',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: optionalSettingsReader
-  })
-)
+export const optionalSettingsRead = deferredRpc.successOrSkip({
+  name: 'settings.optional-member-or-skip',
+  method: 'settings.get',
+  read: optionalSettingsReader
+})

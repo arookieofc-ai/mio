@@ -32,7 +32,7 @@ import {
   telegramClaimState
 } from '../../../telegram/telegram-token-connect'
 import type { RpcContext } from '../core'
-import { defineMethod } from '../core'
+import { accountsAdminMethod } from './method-by-permission'
 
 type TelegramRpcResult<T> = { ok: true; value: T } | { ok: false; error: string }
 const ok = <T>(value: T): TelegramRpcResult<T> => ({ ok: true, value })
@@ -56,18 +56,13 @@ const telegramRpc = createLocalConnectorRpc<RpcContext, TelegramHostService, Tel
 )
 
 export const BOT_TELEGRAM_METHODS = [
-  defineMethod({
-    name: 'bots.telegram.state',
-    permission: 'accounts-admin',
-    params: null,
-    handler: (_p, ctx) =>
-      telegramRpc.readState(ctx, (host) => ({ bots: host.listBotStatuses() }), { bots: [] })
-  }),
-  defineMethod({
-    name: 'bots.telegram.startPairing',
-    permission: 'accounts-admin',
-    params: BotTelegramStartPairing,
-    handler: ({ botId, replaceTelegramBotId, profilePhotoJpeg }, ctx) =>
+  accountsAdminMethod('bots.telegram.state', null, (_p, ctx) =>
+    telegramRpc.readState(ctx, (host) => ({ bots: host.listBotStatuses() }), { bots: [] })
+  ),
+  accountsAdminMethod(
+    'bots.telegram.startPairing',
+    BotTelegramStartPairing,
+    ({ botId, replaceTelegramBotId, profilePhotoJpeg }, ctx) =>
       telegramRpc.withSetupHost(ctx, async () => {
         const bot = ctx.runtime.bots.list().find((e) => e.id === botId)
         const account = ctx.runtime.getConnectorCloud()?.knownAccount?.()
@@ -78,40 +73,31 @@ export const BOT_TELEGRAM_METHODS = [
             })
           : fail('bot_not_found')
       })
-  }),
-  defineMethod({
-    name: 'bots.telegram.pollPairing',
-    permission: 'accounts-admin',
-    params: BotTelegramPairingId,
-    handler: ({ pairingId }, ctx) =>
-      telegramRpc.withSetupHost(ctx, async (host, recovery) =>
-        ok(
-          await pollTelegramPairing({
-            pairingClient: pairingClient(ctx),
-            host: host ?? recovery!.overwriteAndStart,
-            updateBot: updateBot(ctx),
-            pairingId,
-            apiBaseUrl: ctx.runtime.telegramHostLifecycle?.endpointOverride,
-            getCurrentAccount: () => ctx.runtime.getConnectorCloud()?.knownAccount?.()
-          })
-        )
+  ),
+  accountsAdminMethod('bots.telegram.pollPairing', BotTelegramPairingId, ({ pairingId }, ctx) =>
+    telegramRpc.withSetupHost(ctx, async (host, recovery) =>
+      ok(
+        await pollTelegramPairing({
+          pairingClient: pairingClient(ctx),
+          host: host ?? recovery!.overwriteAndStart,
+          updateBot: updateBot(ctx),
+          pairingId,
+          apiBaseUrl: ctx.runtime.telegramHostLifecycle?.endpointOverride,
+          getCurrentAccount: () => ctx.runtime.getConnectorCloud()?.knownAccount?.()
+        })
       )
-  }),
-  defineMethod({
-    name: 'bots.telegram.cancelPairing',
-    permission: 'accounts-admin',
-    params: BotTelegramPairingId,
-    handler: ({ pairingId }, ctx) =>
-      telegramRpc.withSetupHost(ctx, async () => {
-        cancelTelegramPairing(pairingId)
-        return ok(undefined)
-      })
-  }),
-  defineMethod({
-    name: 'bots.telegram.clearWebhookAndConnect',
-    permission: 'accounts-admin',
-    params: BotTelegramPairingId,
-    handler: ({ pairingId }, ctx) =>
+    )
+  ),
+  accountsAdminMethod('bots.telegram.cancelPairing', BotTelegramPairingId, ({ pairingId }, ctx) =>
+    telegramRpc.withSetupHost(ctx, async () => {
+      cancelTelegramPairing(pairingId)
+      return ok(undefined)
+    })
+  ),
+  accountsAdminMethod(
+    'bots.telegram.clearWebhookAndConnect',
+    BotTelegramPairingId,
+    ({ pairingId }, ctx) =>
       telegramRpc.withSetupHost(ctx, async (host, recovery) =>
         ok(
           await clearWebhookAndFinishPairing({
@@ -122,12 +108,11 @@ export const BOT_TELEGRAM_METHODS = [
           })
         )
       )
-  }),
-  defineMethod({
-    name: 'bots.telegram.connectToken',
-    permission: 'accounts-admin',
-    params: BotTelegramConnectToken,
-    handler: ({ botId, token, replaceTelegramBotId }, ctx) =>
+  ),
+  accountsAdminMethod(
+    'bots.telegram.connectToken',
+    BotTelegramConnectToken,
+    ({ botId, token, replaceTelegramBotId }, ctx) =>
       telegramRpc.withSetupHost(ctx, async (host, recovery) => {
         const bots = ctx.runtime.bots.list()
         const bot = bots.find((e) => e.id === botId)
@@ -143,62 +128,41 @@ export const BOT_TELEGRAM_METHODS = [
             })
           : fail('bot_not_found')
       })
-  }),
-  defineMethod({
-    name: 'bots.telegram.claimState',
-    permission: 'accounts-admin',
-    params: BotTelegramId,
-    handler: ({ telegramBotId }, ctx) =>
-      telegramRpc.withHost(ctx, async (host) => telegramClaimState(host, telegramBotId))
-  }),
-  defineMethod({
-    name: 'bots.telegram.checkPrivacy',
-    permission: 'accounts-admin',
-    params: BotTelegramId,
-    handler: ({ telegramBotId }, ctx) =>
-      telegramRpc.withHost(ctx, async (host) => ok(await checkTelegramPrivacy(host, telegramBotId)))
-  }),
-  defineMethod({
-    name: 'bots.telegram.retry',
-    permission: 'accounts-admin',
-    params: BotTelegramId,
-    handler: ({ telegramBotId }, ctx) =>
-      telegramRpc.withHost(ctx, async (host) =>
-        host.retryPoller(telegramBotId) ? ok(undefined) : fail('not_connected')
-      )
-  }),
-  defineMethod({
-    name: 'bots.telegram.people',
-    permission: 'accounts-admin',
-    params: BotTelegramPeople,
-    handler: ({ telegramBotId, query }, ctx) =>
-      telegramRpc.withHost(ctx, async (host) =>
-        ok(await listTelegramCandidatePeople(host, telegramBotId, query))
-      )
-  }),
-  defineMethod({
-    name: 'bots.telegram.disconnect',
-    permission: 'accounts-admin',
-    params: BotTelegramDisconnect,
-    handler: ({ botId, telegramBotId }, ctx) =>
+  ),
+  accountsAdminMethod('bots.telegram.claimState', BotTelegramId, ({ telegramBotId }, ctx) =>
+    telegramRpc.withHost(ctx, async (host) => telegramClaimState(host, telegramBotId))
+  ),
+  accountsAdminMethod('bots.telegram.checkPrivacy', BotTelegramId, ({ telegramBotId }, ctx) =>
+    telegramRpc.withHost(ctx, async (host) => ok(await checkTelegramPrivacy(host, telegramBotId)))
+  ),
+  accountsAdminMethod('bots.telegram.retry', BotTelegramId, ({ telegramBotId }, ctx) =>
+    telegramRpc.withHost(ctx, async (host) =>
+      host.retryPoller(telegramBotId) ? ok(undefined) : fail('not_connected')
+    )
+  ),
+  accountsAdminMethod('bots.telegram.people', BotTelegramPeople, ({ telegramBotId, query }, ctx) =>
+    telegramRpc.withHost(ctx, async (host) =>
+      ok(await listTelegramCandidatePeople(host, telegramBotId, query))
+    )
+  ),
+  accountsAdminMethod(
+    'bots.telegram.disconnect',
+    BotTelegramDisconnect,
+    ({ botId, telegramBotId }, ctx) =>
       telegramRpc.withHost(ctx, async (host) => {
         await disconnectTelegramBot(host, updateBot(ctx), botId, telegramBotId)
         return ok(undefined)
       })
-  }),
-  defineMethod({
-    name: 'bots.telegram.exportDiagnostics',
-    permission: 'accounts-admin',
-    params: BotTelegramId,
-    handler: ({ telegramBotId }, ctx) =>
-      telegramRpc.withHost(ctx, async (h) => {
-        const bundle = buildTelegramDiagnosticsBundle({
-          telegramBotId,
-          credential: h.getCredential(telegramBotId),
-          poller: h.getPollerDiagnostics(telegramBotId),
-          mioVersion: resolveMioVersion()
-        })
-        return ok({ json: JSON.stringify(bundle, null, 2) })
+  ),
+  accountsAdminMethod('bots.telegram.exportDiagnostics', BotTelegramId, ({ telegramBotId }, ctx) =>
+    telegramRpc.withHost(ctx, async (h) => {
+      const bundle = buildTelegramDiagnosticsBundle({
+        telegramBotId,
+        credential: h.getCredential(telegramBotId),
+        poller: h.getPollerDiagnostics(telegramBotId),
+        mioVersion: resolveMioVersion()
       })
-  })
+      return ok({ json: JSON.stringify(bundle, null, 2) })
+    })
+  )
 ] as const

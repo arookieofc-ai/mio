@@ -3,18 +3,16 @@ import { classifyRemotePairingHostname } from '../pairing/remote-pairing-address
 import { RuntimeEnvironmentReconciliationRecordSchema } from './runtime-environment-reconciliation-record'
 import { ReversePeerLinkSchema, type ReversePeerLink } from './reverse-peer-environment'
 import { MiodWslDeploymentLinkSchema, type MiodWslDeploymentLink } from './wsl-host-deployment-link'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
-export const RuntimeAccessEndpointSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string().min(1),
-    kind: z.literal('websocket'),
-    label: z.string().min(1),
-    endpoint: z.string().min(1),
-    deviceToken: z.string().min(1),
-    publicKeyB64: z.string().min(1)
-  })
-)
+export const RuntimeAccessEndpointSchema = lazyZodObject(() => ({
+  id: z.string().min(1),
+  kind: z.literal('websocket'),
+  label: z.string().min(1),
+  endpoint: z.string().min(1),
+  deviceToken: z.string().min(1),
+  publicKeyB64: z.string().min(1)
+}))
 
 export const PublicRuntimeAccessEndpointSchema = lazyZodSchema(() =>
   RuntimeAccessEndpointSchema.omit({
@@ -30,24 +28,22 @@ export const RuntimeEnvironmentSourceSchema = lazyZodSchema(() =>
 )
 export type RuntimeEnvironmentSource = z.infer<typeof RuntimeEnvironmentSourceSchema>
 
-export const RuntimeSshTunnelLinkSchema = lazyZodSchema(() =>
-  z.object({
-    sshTargetId: z.string().min(1),
-    sshTargetGeneration: z.number().int().positive(),
-    localPort: z.number().int().min(1).max(65_535),
-    remotePort: z.number().int().min(1).max(65_535)
-  })
-)
+export const RuntimeSshTunnelLinkSchema = lazyZodObject(() => ({
+  sshTargetId: z.string().min(1),
+  sshTargetGeneration: z.number().int().positive(),
+  localPort: z.number().int().min(1).max(65_535),
+  remotePort: z.number().int().min(1).max(65_535)
+}))
 
 export type RuntimeSshTunnelLink = z.infer<typeof RuntimeSshTunnelLinkSchema>
 
+const extendRuntimeSshTunnelLinkSchema = lazyZodExtender(() => RuntimeSshTunnelLinkSchema)
+
 /** A server Mio deployed and owns over SSH; unlike sshAccess, it grants lifecycle ownership. */
-export const MiodSshDeploymentLinkSchema = lazyZodSchema(() =>
-  RuntimeSshTunnelLinkSchema.extend({
-    // Absent on disk: the sidecar persists SSH links without it, so older builds read them unchanged.
-    kind: z.literal('ssh').optional()
-  })
-)
+export const MiodSshDeploymentLinkSchema = extendRuntimeSshTunnelLinkSchema(() => ({
+  // Absent on disk: the sidecar persists SSH links without it, so older builds read them unchanged.
+  kind: z.literal('ssh').optional()
+}))
 export type MiodSshDeploymentLink = z.infer<typeof MiodSshDeploymentLinkSchema>
 
 /** A server Mio deployed and owns; the WSL kind is persisted only in wsl-host-deployment-store. */
@@ -56,14 +52,12 @@ export const MiodDeploymentLinkSchema = lazyZodSchema(() =>
 )
 export type MiodDeploymentLink = z.infer<typeof MiodDeploymentLinkSchema>
 
-export const RuntimeSshAccessLinkSchema = lazyZodSchema(() =>
-  RuntimeSshTunnelLinkSchema.extend({
-    requestId: z.string().min(1).optional(),
-    targetFingerprint: z.string().min(1).optional(),
-    endpointId: z.string().min(1),
-    previousPreferredEndpointId: z.string().min(1)
-  })
-)
+export const RuntimeSshAccessLinkSchema = extendRuntimeSshTunnelLinkSchema(() => ({
+  requestId: z.string().min(1).optional(),
+  targetFingerprint: z.string().min(1).optional(),
+  endpointId: z.string().min(1),
+  previousPreferredEndpointId: z.string().min(1)
+}))
 
 export const RuntimeSshAccessOperationSchema = lazyZodSchema(() =>
   RuntimeSshTunnelLinkSchema.omit({ localPort: true })
@@ -80,22 +74,20 @@ export const RuntimeSshAccessOperationSchema = lazyZodSchema(() =>
 export type RuntimeSshAccessOperation = z.infer<typeof RuntimeSshAccessOperationSchema>
 
 /** The fields shipped builds read and rewrite in mio-environments.json. */
-export const PersistedRuntimeEnvironmentSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string().min(1),
-    name: z.string().min(1),
-    createdAt: z.number().finite(),
-    updatedAt: z.number().finite(),
-    pairingRevision: z.number().finite().optional(),
-    pairedDeviceId: z.string().min(1).optional(),
-    lastUsedAt: z.number().finite().nullable(),
-    runtimeId: z.string().min(1).nullable(),
-    source: RuntimeEnvironmentSourceSchema.optional(),
-    connectionDependency: z.literal('ssh-tunnel').optional(),
-    endpoints: z.array(RuntimeAccessEndpointSchema).min(1),
-    preferredEndpointId: z.string().min(1)
-  })
-)
+export const PersistedRuntimeEnvironmentSchema = lazyZodObject(() => ({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  createdAt: z.number().finite(),
+  updatedAt: z.number().finite(),
+  pairingRevision: z.number().finite().optional(),
+  pairedDeviceId: z.string().min(1).optional(),
+  lastUsedAt: z.number().finite().nullable(),
+  runtimeId: z.string().min(1).nullable(),
+  source: RuntimeEnvironmentSourceSchema.optional(),
+  connectionDependency: z.literal('ssh-tunnel').optional(),
+  endpoints: z.array(RuntimeAccessEndpointSchema).min(1),
+  preferredEndpointId: z.string().min(1)
+}))
 
 export type PersistedRuntimeEnvironment = z.infer<typeof PersistedRuntimeEnvironmentSchema>
 
@@ -189,12 +181,10 @@ export const KnownRuntimeEnvironmentSchema = lazyZodSchema(() =>
 export type KnownRuntimeEnvironment = z.infer<typeof KnownRuntimeEnvironmentSchema>
 
 // Retain version 1/persisted shape; newer state lives in the downgrade-safe sidecar.
-export const RuntimeEnvironmentStoreSchema = lazyZodSchema(() =>
-  z.object({
-    version: z.literal(1),
-    environments: z.array(PersistedRuntimeEnvironmentSchema)
-  })
-)
+export const RuntimeEnvironmentStoreSchema = lazyZodObject(() => ({
+  version: z.literal(1),
+  environments: z.array(PersistedRuntimeEnvironmentSchema)
+}))
 
 export type RuntimeEnvironmentStore = z.infer<typeof RuntimeEnvironmentStoreSchema>
 export type { MiodWslDeploymentLink, ReversePeerLink }

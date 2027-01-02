@@ -23,30 +23,20 @@ type RuntimeAddServerDialogProps = {
   onSubmit: (allowLoopback: boolean, allowReversePeer: boolean) => void
 }
 
-export function RuntimeAddServerDialog({
-  open,
-  name,
-  accessLink,
-  busy,
-  failure,
-  onNameChange,
-  onAccessLinkChange,
-  onClose,
-  onCloseAutoFocus,
-  onSubmit
-}: RuntimeAddServerDialogProps): React.JSX.Element {
+export function RuntimeAddServerDialog(props: RuntimeAddServerDialogProps): React.JSX.Element {
+  const { onClose } = props
   const t = useTranslate()
   const takenNames = useAppStore((state) => state.runtimeEnvironments)
   return (
     <Dialog
-      open={open}
+      open={props.open}
       onOpenChange={(next) => {
         if (!next) {
           onClose()
         }
       }}
     >
-      <DialogContent scrollable onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogContent scrollable onCloseAutoFocus={props.onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>
             {t('auto.components.settings.serverList.addTitle', 'Add server')}
@@ -59,15 +49,15 @@ export function RuntimeAddServerDialog({
           </DialogDescription>
         </DialogHeader>
         <RuntimeHostAccessForm
-          name={name}
+          name={props.name}
           takenNames={takenNames}
-          accessLink={accessLink}
-          busy={busy}
-          failure={failure}
-          onNameChange={onNameChange}
-          onAccessLinkChange={onAccessLinkChange}
+          accessLink={props.accessLink}
+          busy={props.busy}
+          failure={props.failure}
+          onNameChange={props.onNameChange}
+          onAccessLinkChange={props.onAccessLinkChange}
           onCancel={onClose}
-          onSubmit={onSubmit}
+          onSubmit={props.onSubmit}
         />
       </DialogContent>
     </Dialog>

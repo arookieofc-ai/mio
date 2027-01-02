@@ -20,6 +20,7 @@ import { RuntimeClientError, RuntimeRpcFailureError } from '../runtime/connectio
 import { escapeTerminalControlCharacters } from '../../shared/terminal/output/terminal-control-character-escape'
 import { isBrowserTabSplitDirection } from '../../shared/browser/workspaces/browser-tab-split-direction'
 import { getBrowserWorktreeSelector } from '../workspace-selection/workspace-selector'
+import { pageAction } from './browser-page-action'
 import { getBrowserCommandTarget, getScopedBrowserWorktreeSelector } from './browser-command-target'
 
 export const BROWSER_TAB_HANDLERS: Record<string, CommandHandler> = {
@@ -50,16 +51,11 @@ export const BROWSER_TAB_HANDLERS: Record<string, CommandHandler> = {
       })
     )
   },
-  'tab show': async ({ flags, client, cwd, json }) => {
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserTabShowResult>('browser.tabShow', target)
-    printResult(result, json, formatTabShow)
-  },
-  'tab annotations': async ({ flags, client, cwd, json }) => {
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserTabAnnotationsResult>('browser.tabAnnotations', target)
-    printResult(result, json, formatTabAnnotations)
-  },
+  'tab show': pageAction<BrowserTabShowResult>('browser.tabShow', formatTabShow),
+  'tab annotations': pageAction<BrowserTabAnnotationsResult>(
+    'browser.tabAnnotations',
+    formatTabAnnotations
+  ),
   'tab current': async ({ flags, client, cwd, json }) => {
     const worktree = await getScopedBrowserWorktreeSelector(flags, cwd, client)
     const result = await client.call<BrowserTabCurrentResult>('browser.tabCurrent', { worktree })

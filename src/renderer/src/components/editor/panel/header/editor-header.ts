@@ -1,3 +1,7 @@
+import {
+  isCombinedDiffTab,
+  isReloadableSingleFileDiffTab
+} from '../../loading/editor-panel-diff-reload'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { GitBranchChangeEntry } from '../../../../../../shared/git/diff/git-diff-compare-types'
 import type { GitStatusEntry } from '../../../../../../shared/git/status/git-status-types'
@@ -68,14 +72,7 @@ export function getEditorHeaderCopyState(
     }
   }
 
-  const isCombinedDiff =
-    file.mode === 'diff' &&
-    (file.diffSource === 'combined-all' ||
-      file.diffSource === 'combined-uncommitted' ||
-      file.diffSource === 'combined-branch' ||
-      file.diffSource === 'combined-commit')
-
-  if (isCombinedDiff) {
+  if (isCombinedDiffTab(file)) {
     return {
       copyText: file.filePath,
       copyToastLabel: t(
@@ -105,15 +102,7 @@ export function getEditorHeaderOpenFileState(
   worktreeEntry?: GitStatusEntry | null,
   branchEntry?: GitBranchChangeEntry | null
 ): EditorHeaderOpenFileState {
-  const isSingleDiff =
-    file.mode === 'diff' &&
-    file.diffSource !== undefined &&
-    file.diffSource !== 'combined-all' &&
-    file.diffSource !== 'combined-uncommitted' &&
-    file.diffSource !== 'combined-branch' &&
-    file.diffSource !== 'combined-commit'
-
-  if (!isSingleDiff) {
+  if (!isReloadableSingleFileDiffTab(file)) {
     return { canOpen: false }
   }
 

@@ -38,78 +38,26 @@ export function bindBrowserPageWebviewListeners({
   dismissAddressBarSuggestions: () => void
   args: AttachBrowserPageWebviewArgs
 }): () => void {
+  const handlers = { ...args, webview }
   const {
     browserTabId,
-    browserTabUrl,
     workspaceId,
-    worktreeId,
-    sessionProfileId,
     webviewRef,
     isPaintableRef,
-    guestRecoveryPendingRef,
-    browserTabUrlRef,
-    addressBarValueRef,
     activeLoadFailureRef,
     recoveryNavigationValidationRef,
-    keepAddressBarFocusRef,
-    viewportPresetIdRef,
     onUpdatePageStateRef,
-    setGuestRecoveryGeneration,
-    focusAddressBarNow,
-    syncBrowserAnnotationViewportBridge,
-    faviconUrlRef,
-    addressBarInputRef,
     lastKnownWebviewUrlRef,
-    invalidateBrowserAnnotationDocumentRef,
-    onSetUrlRef,
-    setBrowserOverlayViewport,
-    setAddressBarValue,
-    addBrowserHistoryEntryRef,
-    annotationViewportBridgeTokenRef,
     initialBrowserUrlRef,
     validateVisibleGuestRegistrationRef,
     retryGuestRecoveryRef,
     setFindOpen
-  } = args
+  } = handlers
 
   const { guestRecovery, handleDidAttach, handleDomReady, handleGuestDestroyed } =
-    createBrowserPageWebviewGuestSession({
-      webview,
-      browserTabId,
-      workspaceId,
-      worktreeId,
-      sessionProfileId,
-      webviewRef,
-      isPaintableRef,
-      guestRecoveryPendingRef,
-      browserTabUrlRef,
-      addressBarValueRef,
-      activeLoadFailureRef,
-      recoveryNavigationValidationRef,
-      keepAddressBarFocusRef,
-      viewportPresetIdRef,
-      onUpdatePageStateRef,
-      setGuestRecoveryGeneration,
-      focusAddressBarNow,
-      syncBrowserAnnotationViewportBridge
-    })
+    createBrowserPageWebviewGuestSession(handlers)
 
-  const { handleDidStopLoading, handleFailLoad } = createBrowserPageWebviewLoadingHandlers({
-    webview,
-    browserTabId,
-    faviconUrlRef,
-    browserTabUrlRef,
-    addressBarValueRef,
-    addressBarInputRef,
-    activeLoadFailureRef,
-    lastKnownWebviewUrlRef,
-    keepAddressBarFocusRef,
-    recoveryNavigationValidationRef,
-    onUpdatePageStateRef,
-    onSetUrlRef,
-    setAddressBarValue,
-    focusAddressBarNow
-  })
+  const { handleDidStopLoading, handleFailLoad } = createBrowserPageWebviewLoadingHandlers(handlers)
 
   const {
     handleDidStartNavigation,
@@ -119,23 +67,7 @@ export function bindBrowserPageWebviewListeners({
     handleTitleUpdate,
     handleFaviconUpdate,
     handleAnnotationViewportMessage
-  } = createBrowserPageWebviewNavigationHandlers({
-    webview,
-    browserTabId,
-    browserTabUrl,
-    invalidateBrowserAnnotationDocumentRef,
-    recoveryNavigationValidationRef,
-    activeLoadFailureRef,
-    lastKnownWebviewUrlRef,
-    addressBarInputRef,
-    onSetUrlRef,
-    onUpdatePageStateRef,
-    addBrowserHistoryEntryRef,
-    faviconUrlRef,
-    setAddressBarValue,
-    annotationViewportBridgeTokenRef,
-    setBrowserOverlayViewport
-  })
+  } = createBrowserPageWebviewNavigationHandlers(handlers)
 
   const unsubscribeSystemResumed = subscribeBrowserSystemResume(guestRecovery.validateAfterResume)
   validateVisibleGuestRegistrationRef.current = guestRecovery.validateAfterResume

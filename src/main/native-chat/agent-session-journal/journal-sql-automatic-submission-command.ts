@@ -1,3 +1,4 @@
+import { readJournalSequenceRow } from './journal-writer-head'
 import { queuedCardTurnOptions } from '../../../shared/agent-session/view/structured-agent-session-queue-batch'
 import { checkpointJournalRequestEvents } from './journal-writer-request-events'
 import type Database from '../../sqlite/sync-database'
@@ -11,15 +12,13 @@ import { journalDomainEditLeaseDeadline } from './journal-domain-edit-leases'
 import { JournalSqlScope } from './journal-sql-scope'
 import { journalSqlFailure } from './journal-sql-failure'
 import { finishJournalSqlCommand, journalSqlInputCoordinates } from './journal-sql-command-result'
-import type { JournalWriterCommand } from './journal-writer-command'
+import type { JournalCommandFor } from './journal-writer-command'
 
 /** SQL owns the selected card, its sparse intent and its conversion failure policy. */
 export function applyJournalSqlAutomaticSubmissionCommand(
   db: Database.Database,
   stateDirectory: string,
-  command: JournalWriterCommand & {
-    operation: Extract<JournalWriterCommand['operation'], { kind: 'automatic-submission' }>
-  },
+  command: JournalCommandFor<'automatic-submission'>,
   savedAt: number
 ) {
   const { target, operation, facts } = command
@@ -29,9 +28,7 @@ export function applyJournalSqlAutomaticSubmissionCommand(
   }
   const scope = new JournalSqlScope(db, target.sessionId, target.epoch)
   const { selection, selectionNow } = automatic
-  const head = db
-    .prepare('SELECT last_sequence FROM journal_chat_state WHERE session_id=? AND epoch=?')
-    .get(...scope.prefix)!
+  const head = readJournalSequenceRow(db, scope)!
   const empty = (value: JournalAutomaticSubmissionResult) =>
     finishJournalSqlCommand(
       db,

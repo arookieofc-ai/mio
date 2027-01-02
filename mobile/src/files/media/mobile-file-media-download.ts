@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { MobileFilePreviewRpcSender } from '../preview/mobile-file-preview-operations'
 import type { MobileFileMedia } from './mobile-file-media'
@@ -30,42 +30,26 @@ const chunkSchema = z.looseObject({
   eof: z.boolean()
 })
 
-const statRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'files.media-preview-stat',
-    method: 'files.stat',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('media-file-stat', statSchema)
-  })
-)
-const chunkRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'files.media-preview-chunk',
-    method: 'files.readChunk',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('media-file-chunk', chunkSchema)
-  })
-)
-const terminalArtifactStatRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'files.terminal-artifact-stat',
-    method: 'files.statTerminalArtifact',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('media-file-stat', statSchema)
-  })
-)
-const terminalArtifactChunkRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'files.terminal-artifact-chunk',
-    method: 'files.readTerminalArtifactChunk',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('media-file-chunk', chunkSchema)
-  })
-)
+const statRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'files.media-preview-stat',
+  method: 'files.stat',
+  read: rpcResultVariant('media-file-stat', statSchema)
+})
+const chunkRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'files.media-preview-chunk',
+  method: 'files.readChunk',
+  read: rpcResultVariant('media-file-chunk', chunkSchema)
+})
+const terminalArtifactStatRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'files.terminal-artifact-stat',
+  method: 'files.statTerminalArtifact',
+  read: rpcResultVariant('media-file-stat', statSchema)
+})
+const terminalArtifactChunkRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'files.terminal-artifact-chunk',
+  method: 'files.readTerminalArtifactChunk',
+  read: rpcResultVariant('media-file-chunk', chunkSchema)
+})
 
 export type MobileMediaDownloadTarget =
   | Pick<MobileFileMedia, 'worktreeId' | 'relativePath'>

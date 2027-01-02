@@ -5,37 +5,20 @@ import {
   type ConnectorGitHubState,
   gitHubLinkedAccounts
 } from '../../../shared/connector-bot-github-contract'
-import { BOT_SLACK_DESKTOP_ERRORS } from '../../../shared/connector-bot-slack-contract'
-import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { botGitHubCalls } from './bot-connector-host-calls'
 import { connectorReturnUrl } from './browser-return-watch'
 import {
   type AwaitConnectorOptions,
   type ConnectorWait,
-  createConnectorHostState
+  createConnectorHostState,
+  type ConnectorView,
+  readConnectorView
 } from './connector-host-state'
 
 /** `off`: the cloud has no GitHub yet, so every GitHub surface reads "Coming soon". */
-export type BotGitHubView =
-  | { status: 'loading' }
-  | { status: 'off' }
-  | { status: 'ready'; github: ConnectorGitHubState }
-  | { status: 'failed'; error: string }
+export type BotGitHubView = ConnectorView<{ status: 'ready'; github: ConnectorGitHubState }>
 export type GitHubWait = ConnectorWait
 export type AwaitGitHubOptions = AwaitConnectorOptions
-
-async function askGitHub(hostId: ExecutionHostId): Promise<BotGitHubView> {
-  try {
-    const result = await botGitHubCalls(hostId).state()
-    return result.ok
-      ? { status: 'ready', github: result.value }
-      : result.error === BOT_GITHUB_OFF
-        ? { status: 'off' }
-        : { status: 'failed', error: result.error }
-  } catch {
-    return { status: 'failed', error: BOT_SLACK_DESKTOP_ERRORS.failed }
-  }
-}
 
 /** What a confirmed link or an install changes. */
 function linkShape(current: BotGitHubView): string | null {
@@ -55,7 +38,12 @@ function linkShape(current: BotGitHubView): string | null {
 
 const github = createConnectorHostState<BotGitHubView>({
   loading: { status: 'loading' },
-  ask: askGitHub,
+  ask: (hostId) =>
+    readConnectorView(
+      () => botGitHubCalls(hostId).state(),
+      BOT_GITHUB_OFF,
+      (state) => ({ status: 'ready', github: state })
+    ),
   shape: linkShape,
   returnUrl: (view) =>
     view.status === 'ready' ? connectorReturnUrl('github', view.github.installUrl) : null

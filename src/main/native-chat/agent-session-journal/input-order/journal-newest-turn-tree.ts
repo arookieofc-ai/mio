@@ -12,11 +12,10 @@ export type TurnSource = {
   ordinary: boolean
   relevant: boolean
 }
-/** Creation-ordered; each subtree caches its newest source, ordinary turn or clear, and relevant source. */
+/** Creation-ordered; each subtree tracks the newest ordinary turn or clear and the newest relevant source. */
 export type TurnSourceNode = {
   source: TurnSource
   height: number
-  latest: TurnSource
   anchor: TurnSource | undefined
   winner: TurnSource | undefined
   left?: TurnSourceNode
@@ -28,7 +27,6 @@ export const compareTurnSources = (a: TurnSource, b: TurnSource): number =>
 function update(node: TurnSourceNode): TurnSourceNode {
   const { source, left, right } = node
   node.height = 1 + Math.max(height(left), height(right))
-  node.latest = right?.latest ?? source
   node.anchor = right?.anchor ?? (source.ordinary ? source : left?.anchor)
   node.winner = right?.winner ?? (source.relevant ? source : left?.winner)
   return node
@@ -42,9 +40,7 @@ export function putTurnSource(
   remove: boolean
 ): TurnSourceNode | undefined {
   if (!node) {
-    return remove
-      ? undefined
-      : update({ source, height: 1, latest: source, anchor: undefined, winner: undefined })
+    return remove ? undefined : update({ source, height: 1, anchor: undefined, winner: undefined })
   }
   const order = compareTurnSources(source, node.source)
   if (order < 0) {

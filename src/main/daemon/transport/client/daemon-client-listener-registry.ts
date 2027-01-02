@@ -1,15 +1,11 @@
+import { addDaemonListener } from '../../observability/daemon-listener-registry'
+
 // Track registrations separately so each disposer removes only its own copy of a repeated listener.
 export class DaemonClientListeners<T> {
   private listeners: T[] = []
 
   add(listener: T): () => void {
-    this.listeners.push(listener)
-    return () => {
-      const idx = this.listeners.indexOf(listener)
-      if (idx !== -1) {
-        this.listeners.splice(idx, 1)
-      }
-    }
+    return addDaemonListener(this.listeners, listener)
   }
 
   each(visit: (listener: T) => void): void {

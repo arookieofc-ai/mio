@@ -1,5 +1,5 @@
 import type { DaemonPtyRouterDataEvent } from '../../protocol/daemon-pty-router-events'
-import { removeDaemonListener } from '../../observability/daemon-listener-registry'
+import { addDaemonListener } from '../../observability/daemon-listener-registry'
 import { emitPtyListeners } from './daemon-pty-listener-emission'
 import type { PtyIncarnationId } from '../../../../shared/terminal/pty/lifecycle/pty-incarnation'
 import { DaemonPtySessionInventory } from './daemon-pty-session-inventory'
@@ -18,13 +18,11 @@ import { readDaemonWslQuitCwds } from '../wsl/daemon-wsl-sleep-cwd'
 
 export abstract class DaemonPtyEventSubscriptions extends DaemonPtySessionInventory {
   onData(callback: (payload: DaemonPtyRouterDataEvent) => void): () => void {
-    this.dataListeners.push(callback)
-    return () => removeDaemonListener(this.dataListeners, callback)
+    return addDaemonListener(this.dataListeners, callback)
   }
 
   onBackgroundStreamEvent(callback: (payload: PtyBackgroundStreamEvent) => void): () => void {
-    this.backgroundStreamListeners.push(callback)
-    return () => removeDaemonListener(this.backgroundStreamListeners, callback)
+    return addDaemonListener(this.backgroundStreamListeners, callback)
   }
 
   onReplay(_callback: (payload: { id: string; data: string }) => void): () => void {
@@ -34,13 +32,11 @@ export abstract class DaemonPtyEventSubscriptions extends DaemonPtySessionInvent
   onExit(
     callback: (payload: { id: string; code: number; incarnationId?: PtyIncarnationId }) => void
   ): () => void {
-    this.exitListeners.push(callback)
-    return () => removeDaemonListener(this.exitListeners, callback)
+    return addDaemonListener(this.exitListeners, callback)
   }
 
   onWriteUnavailable(callback: (payload: PtyWriteUnavailableEvent) => void): () => void {
-    this.writeUnavailableListeners.push(callback)
-    return () => removeDaemonListener(this.writeUnavailableListeners, callback)
+    return addDaemonListener(this.writeUnavailableListeners, callback)
   }
 
   protected emitWriteUnavailable(id: string, lostConnection?: number): void {

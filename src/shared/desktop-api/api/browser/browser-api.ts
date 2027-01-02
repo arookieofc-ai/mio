@@ -1,3 +1,4 @@
+import type { OnDesktopEvent, OnDesktopSignal } from '../../desktop-contracts'
 import type { BrowserGuestMetadata } from '../../../browser/guest-lifecycle/browser-guest-metadata'
 import type { BrowserPageAudioApi } from './browser-page-audio-api'
 import type { BrowserSessionCookieApi } from './browser-session-cookie-api'
@@ -89,7 +90,7 @@ export type BrowserApi = {
     browserPageId: string
     webContentsId: number
   }) => Promise<BrowserGuestMetadata | null | undefined>
-  onGuestMetadata: (callback: (state: BrowserGuestMetadata) => void) => () => void
+  onGuestMetadata: OnDesktopEvent<BrowserGuestMetadata>
   registerGuest: (args: {
     browserPageId: string
     workspaceId: string
@@ -104,13 +105,11 @@ export type BrowserApi = {
     webContentsId?: number
     replacement?: boolean
   }) => Promise<void>
-  onWebAuthnAccountRequest: (
-    callback: (request: BrowserWebAuthnAccountRequest) => void
-  ) => () => void
-  onWebAuthnAccountRequestClosed: (callback: (event: { requestId: string }) => void) => () => void
+  onWebAuthnAccountRequest: OnDesktopEvent<BrowserWebAuthnAccountRequest>
+  onWebAuthnAccountRequestClosed: OnDesktopEvent<{ requestId: string }>
   respondWebAuthnAccount: (response: BrowserWebAuthnAccountResponse) => Promise<boolean>
-  onPagePromptRequest: (callback: (request: BrowserPagePromptRequest) => void) => () => void
-  onPagePromptClosed: (callback: (event: { requestId: string }) => void) => () => void
+  onPagePromptRequest: OnDesktopEvent<BrowserPagePromptRequest>
+  onPagePromptClosed: OnDesktopEvent<{ requestId: string }>
   respondPagePrompt: (response: BrowserPagePromptResponse) => Promise<BrowserPagePromptResult>
   /** Docks DevTools in the pane unless `detach`; `inspectAt` (the context-menu point, in window coordinates) selects the element there. */
   openDevTools: (args: {
@@ -126,9 +125,7 @@ export type BrowserApi = {
     bounds: BrowserDevToolsDockBounds | null
     snapshot?: boolean
   }) => Promise<string | null>
-  onDevToolsDockChanged: (
-    callback: (event: { browserPageId: string; docked: boolean }) => void
-  ) => () => void
+  onDevToolsDockChanged: OnDesktopEvent<{ browserPageId: string; docked: boolean }>
   addWordToDictionary: (args: { browserPageId: string; word: string }) => Promise<boolean>
   copyImageAt: (args: {
     browserPageId: string
@@ -161,43 +158,28 @@ export type BrowserApi = {
     environmentId: string
     params: BrowserClientPageMetadataParams
   }) => Promise<BrowserClientPageMetadataPublishOutcome>
-  onGuestLoadFailed: (
-    callback: (args: { browserPageId: string; loadError: BrowserLoadError }) => void
-  ) => () => void
-  onCertificateFailureChanged: (
-    callback: (event: { browserPageId: string; failure: BrowserCertificateFailure | null }) => void
-  ) => () => void
+  onGuestLoadFailed: OnDesktopEvent<{ browserPageId: string; loadError: BrowserLoadError }>
+  onCertificateFailureChanged: OnDesktopEvent<{
+    browserPageId: string
+    failure: BrowserCertificateFailure | null
+  }>
   proceedCertificate: (args: {
     browserPageId: string
     challengeId: string
   }) => Promise<BrowserCertificateProceedResult>
-  onPermissionDenied: (callback: (event: BrowserPermissionDeniedEvent) => void) => () => void
-  onPopup: (callback: (event: BrowserPopupEvent) => void) => () => void
-  onDownloadRequested: (callback: (event: BrowserDownloadRequestedEvent) => void) => () => void
-  onDownloadProgress: (callback: (event: BrowserDownloadProgressEvent) => void) => () => void
-  onDownloadFinished: (callback: (event: BrowserDownloadFinishedEvent) => void) => () => void
-  onContextMenuRequested: (
-    callback: (event: BrowserContextMenuRequestedEvent) => void
-  ) => () => void
-  onContextMenuDismissed: (
-    callback: (event: BrowserContextMenuDismissedEvent) => void
-  ) => () => void
-  onTargetUrlChanged: (callback: (event: BrowserTargetUrlChangedEvent) => void) => () => void
-  onNavigationUpdate: (
-    callback: (event: { browserPageId: string; url: string; title: string }) => void
-  ) => () => void
-  onActivateView: (
-    callback: (data: { worktreeId?: string; browserPageId?: string }) => void
-  ) => () => void
-  onCapturePaintHold: (
-    callback: (data: { browserPageId: string; held: boolean }) => void
-  ) => () => void
-  onPaneFocus: (
-    callback: (data: { worktreeId: string | null; browserPageId: string }) => void
-  ) => () => void
-  onOpenLinkInMioTab: (
-    callback: (event: { browserPageId: string; url: string; activate?: boolean }) => void
-  ) => () => void
+  onPermissionDenied: OnDesktopEvent<BrowserPermissionDeniedEvent>
+  onPopup: OnDesktopEvent<BrowserPopupEvent>
+  onDownloadRequested: OnDesktopEvent<BrowserDownloadRequestedEvent>
+  onDownloadProgress: OnDesktopEvent<BrowserDownloadProgressEvent>
+  onDownloadFinished: OnDesktopEvent<BrowserDownloadFinishedEvent>
+  onContextMenuRequested: OnDesktopEvent<BrowserContextMenuRequestedEvent>
+  onContextMenuDismissed: OnDesktopEvent<BrowserContextMenuDismissedEvent>
+  onTargetUrlChanged: OnDesktopEvent<BrowserTargetUrlChangedEvent>
+  onNavigationUpdate: OnDesktopEvent<{ browserPageId: string; url: string; title: string }>
+  onActivateView: OnDesktopEvent<{ worktreeId?: string; browserPageId?: string }>
+  onCapturePaintHold: OnDesktopEvent<{ browserPageId: string; held: boolean }>
+  onPaneFocus: OnDesktopEvent<{ worktreeId: string | null; browserPageId: string }>
+  onOpenLinkInMioTab: OnDesktopEvent<{ browserPageId: string; url: string; activate?: boolean }>
   cancelDownload: (args: { downloadId: string }) => Promise<boolean>
   setGrabMode: (args: BrowserSetGrabModeArgs) => Promise<BrowserSetGrabModeResult>
   awaitGrabSelection: (args: BrowserAwaitGrabSelectionArgs) => Promise<BrowserGrabResult>
@@ -207,17 +189,15 @@ export type BrowserApi = {
   ) => Promise<BrowserCaptureSelectionScreenshotResult>
   extractHoverPayload: (args: BrowserExtractHoverArgs) => Promise<BrowserExtractHoverResult>
   onGrabModeToggle: (callback: (browserPageId: string, intent: GrabIntent) => void) => () => void
-  onGrabActionShortcut: (
-    callback: (args: { browserPageId: string; key: 'c' | 's' }) => void
-  ) => () => void
+  onGrabActionShortcut: OnDesktopEvent<{ browserPageId: string; key: 'c' | 's' }>
   /** Escape pressed in a focused page; the page also receives it unless a grab pick is running. */
-  onGuestEscape: (callback: (args: { browserPageId: string }) => void) => () => void
+  onGuestEscape: OnDesktopEvent<{ browserPageId: string }>
   sessionListProfiles: () => Promise<BrowserSessionProfile[]>
   sessionGetDefaultProfile?: () => Promise<string | null>
   sessionSetDefaultProfile?: (args: {
     profileId: string | null
   }) => Promise<BrowserSessionProfile | null>
-  onSessionProfilesChanged: (callback: () => void) => () => void
+  onSessionProfilesChanged: OnDesktopSignal
   /** Resolves once the SSH workspace's partition is bound and proxy-verified; the webview must wait for it. */
   prepareSshWorkspacePartition: (args: {
     targetId: string

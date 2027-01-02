@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Github, Gitlab } from 'lucide-react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 
 import {
   type TaskProvider,
@@ -31,11 +31,6 @@ import { useTaskSourceProviderReadiness } from './use-task-source-provider-readi
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
-
-type TasksPaneProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
 
 const PROVIDER_META: Record<
   TaskProvider,
@@ -95,7 +90,7 @@ const PROVIDER_META: Record<
   }
 }
 
-export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.JSX.Element {
+export function TasksPane({ settings, updateSettings }: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const visibleProviders = normalizeVisibleTaskProviders(settings.visibleTaskProviders)
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)

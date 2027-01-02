@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { access, lstat, readdir, rename, unlink, writeFile } from 'node:fs/promises'
+import { lstat, readdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { pathExists } from '../../../filesystem/path-exists'
 import {
   ensurePrivateDirAsync,
   PRIVATE_FILE_MODE
@@ -20,15 +21,6 @@ export type HistoryRecoveryFreeze = {
 export type ActiveHistoryRecoveryFreeze = {
   handle: HistoryRecoveryFreeze
   fingerprint?: TerminalHistoryDirectoryFingerprint
-}
-
-async function pathExists(targetPath: string): Promise<boolean> {
-  try {
-    await access(targetPath)
-    return true
-  } catch {
-    return false
-  }
 }
 
 export function isTerminalHistoryQuarantineEntry(name: string): boolean {

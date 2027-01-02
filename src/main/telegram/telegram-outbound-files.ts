@@ -1,9 +1,10 @@
 // Telegram outbound file delivery: drains queued words, streams via openAsBlob, and sends photos or documents.
 import { openAsBlob } from 'node:fs'
-import type {
-  OutboundFileItem,
-  OutboundFileRefusalReason,
-  OutboundFileSendResult
+import {
+  deliverOutboundFiles,
+  type OutboundFileItem,
+  type OutboundFileRefusalReason,
+  type OutboundFileSendResult
 } from '../local-connectors/outbound-files'
 import { parseTelegramConversationExternalId } from './telegram-addressing'
 import { TelegramApiError } from './telegram-api-types'
@@ -52,17 +53,18 @@ export async function sendTelegramFiles(
   if (!target || !client) {
     return { sent: 0, failed: 'unreachable' }
   }
-  await drainReplies(target.telegramBotId)
   const messageThreadId = target.kind === 'topic' ? target.threadId : undefined
   let chatId = target.chatId
   let replyToMessageId = target.kind === 'chain' ? target.rootMessageId : undefined
 
-  for (const [index, file] of files.entries()) {
-    if (deps.getClient(target.telegramBotId) !== client) {
-      return { sent: index, failed: 'unreachable' }
-    }
-    const asPhoto = file.isImage && (!file.imageMimeType || PHOTO_MIMES.has(file.imageMimeType))
-    const sendAs = async (photo: boolean): Promise<OutboundFileRefusalReason | null> => {
+  return deliverOutboundFiles({
+    files,
+    drainReplies: () => drainReplies(target.telegramBotId),
+    isCurrent: () => deps.getClient(target.telegramBotId) === client,
+    tryImage: (file) =>
+      file.isImage && (!file.imageMimeType || PHOTO_MIMES.has(file.imageMimeType)),
+    shouldFallback: (reason) => PHOTO_FALLBACK.has(reason),
+    sendFile: async (file, _index, photo) => {
       const mime = photo ? file.imageMimeType : undefined
       const blob = await openAsBlob(file.path, mime ? { type: mime } : undefined).catch(() => null)
       if (!blob) {
@@ -98,13 +100,5 @@ export async function sendTelegramFiles(
         return classify(err)
       }
     }
-    let reason = await sendAs(asPhoto)
-    if (asPhoto && reason && PHOTO_FALLBACK.has(reason)) {
-      reason = await sendAs(false)
-    }
-    if (reason) {
-      return { sent: index, failed: reason }
-    }
-  }
-  return { sent: files.length }
+  })
 }

@@ -1,23 +1,21 @@
 // Keep Project request payloads separate from ProjectV2 domain shapes so renderer domain imports do not pull IPC arguments.
 import type { GitHubProjectFieldMutationValue, GitHubProjectOwnerType } from './project-types'
 import type { GitHubIssueUpdate } from '../../work-items/issue-mutation-types'
-
-type GitHubProjectRepoSlug = {
-  owner: string
-  repo: string
-  host?: string
-}
+import type { GitHubRepositoryIdentity } from '../repositories/repository-identity'
 
 /** Set by a click: it may start the stopped WSL distro gh lives in (E9). Loads that also run
  * unprompted (mount effects, restore) leave it unset. Local IPC only. */
 export type WakeWslDistroArg = { wakeWslDistro?: boolean }
 
-export type GetProjectViewTableArgs = {
+type ProjectTarget = {
   owner: string
   ownerType: GitHubProjectOwnerType
   projectNumber: number
   /** GitHub host (e.g. GHES); absent means github.com. */
   host?: string
+}
+
+export type GetProjectViewTableArgs = ProjectTarget & {
   /** View selection: viewId > viewNumber > viewName > first TABLE_LAYOUT. */
   viewId?: string
   viewNumber?: number
@@ -26,17 +24,16 @@ export type GetProjectViewTableArgs = {
   queryOverride?: string
 }
 
-export type ProjectWorkItemDetailsBySlugArgs = WakeWslDistroArg &
-  GitHubProjectRepoSlug & {
+type ProjectWorkItemTarget = WakeWslDistroArg &
+  GitHubRepositoryIdentity & {
     number: number
-    type: 'issue' | 'pr'
   }
 
-export type UpdateProjectItemFieldArgs = WakeWslDistroArg & {
-  projectId: string
-  host?: string
-  itemId: string
-  fieldId: string
+export type ProjectWorkItemDetailsBySlugArgs = ProjectWorkItemTarget & {
+  type: 'issue' | 'pr'
+}
+
+export type UpdateProjectItemFieldArgs = ClearProjectItemFieldArgs & {
   value: GitHubProjectFieldMutationValue
 }
 
@@ -47,61 +44,46 @@ export type ClearProjectItemFieldArgs = WakeWslDistroArg & {
   fieldId: string
 }
 
-export type UpdateIssueBySlugArgs = WakeWslDistroArg &
-  GitHubProjectRepoSlug & {
-    number: number
-    updates: GitHubIssueUpdate & { body?: string }
-  }
+export type UpdateIssueBySlugArgs = ProjectWorkItemTarget & {
+  updates: GitHubIssueUpdate & { body?: string }
+}
 
-export type UpdatePullRequestBySlugArgs = WakeWslDistroArg &
-  GitHubProjectRepoSlug & {
-    number: number
-    updates: { title?: string; body?: string; state?: 'open' | 'closed' }
-  }
+export type UpdatePullRequestBySlugArgs = ProjectWorkItemTarget & {
+  updates: { title?: string; body?: string; state?: 'open' | 'closed' }
+}
 
-export type AddIssueCommentBySlugArgs = WakeWslDistroArg &
-  GitHubProjectRepoSlug & {
-    number: number
-    body: string
-  }
+export type AddIssueCommentBySlugArgs = ProjectWorkItemTarget & {
+  body: string
+}
 
-export type UpdateIssueCommentBySlugArgs = WakeWslDistroArg &
-  GitHubProjectRepoSlug & {
-    commentId: number
-    body: string
-  }
+export type UpdateIssueCommentBySlugArgs = DeleteIssueCommentBySlugArgs & {
+  body: string
+}
 
 export type DeleteIssueCommentBySlugArgs = WakeWslDistroArg &
-  GitHubProjectRepoSlug & {
+  GitHubRepositoryIdentity & {
     commentId: number
   }
 
-export type ListLabelsBySlugArgs = GitHubProjectRepoSlug
+export type ListLabelsBySlugArgs = GitHubRepositoryIdentity
 
-export type ListAssignableUsersBySlugArgs = GitHubProjectRepoSlug & {
+export type ListAssignableUsersBySlugArgs = GitHubRepositoryIdentity & {
   seedLogins?: string[]
 }
 
-export type ListIssueTypesBySlugArgs = GitHubProjectRepoSlug
+export type ListIssueTypesBySlugArgs = GitHubRepositoryIdentity
 
-export type UpdateIssueTypeBySlugArgs = WakeWslDistroArg &
-  GitHubProjectRepoSlug & {
-    number: number
-    /** null clears the issue type. */
-    issueTypeId: string | null
-  }
+export type UpdateIssueTypeBySlugArgs = ProjectWorkItemTarget & {
+  /** null clears the issue type. */
+  issueTypeId: string | null
+}
 
 export type ResolveProjectRefArgs = WakeWslDistroArg & {
   input: string
   host?: string
 }
 
-export type ListProjectViewsArgs = WakeWslDistroArg & {
-  owner: string
-  ownerType: GitHubProjectOwnerType
-  projectNumber: number
-  host?: string
-}
+export type ListProjectViewsArgs = WakeWslDistroArg & ProjectTarget
 
 export type ListAccessibleProjectsArgs = WakeWslDistroArg & {
   /** GitHub host (e.g. GHES); absent means gh's own default host. */

@@ -1,6 +1,13 @@
+import { isNonNullObject } from '../validation/is-record'
 import { isAskUserQuestionTool } from '../agent-status/lifecycle/agent-question-answered-intent'
 import type { ToolSnapshot } from './listener-event'
-import { readString, toolUpdate } from './tool-input-preview'
+import {
+  deriveFallbackToolInputPreview,
+  deriveToolInputPreview,
+  hasAnyOwnField,
+  readString,
+  toolUpdate
+} from './tool-input-preview'
 import { normalizeHookEventName } from './provider-event-names'
 import { ellipsizeCodeUnits } from '../text/surrogate-safe-text-slice'
 import { extractAssistantContentText, parseTranscriptRecord } from './transcript-entry-text'
@@ -21,9 +28,13 @@ export function stripHookEnvelopeKeys(record: Record<string, unknown>): Record<s
 
 /** One-line description of a tool call for an approval card (Bash command, file path, else clipped JSON). */
 export function summarizeApprovalInput(toolInput: unknown): string {
-  if (toolInput && typeof toolInput === 'object') {
-    const obj = toolInput as Record<string, unknown>
-    const direct = obj.command ?? obj.file_path ?? obj.path ?? obj.url ?? obj.pattern
+  if (isNonNullObject(toolInput)) {
+    const direct =
+      toolInput.command ??
+      toolInput.file_path ??
+      toolInput.path ??
+      toolInput.url ??
+      toolInput.pattern
     if (typeof direct === 'string' && direct.length > 0) {
       return ellipsizeCodeUnits(direct, 200)
     }
@@ -85,6 +96,39 @@ export function readFirstString(
   return undefined
 }
 
+/** Prefer every tool-specific preview before trying generic keys for plugin tools. */
+export function toolUpdateFromFields(
+  toolName: string | undefined,
+  payload: Record<string, unknown>,
+  fields: readonly string[],
+  options?: { allowFallback?: boolean; textFields?: readonly string[]; nestedInput?: unknown }
+): ToolSnapshot {
+  function firstPreview(preview: (input: unknown) => string | undefined): string | undefined {
+    for (const field of fields) {
+      const value = preview(payload[field])
+      if (value !== undefined) {
+        return value
+      }
+    }
+    return undefined
+  }
+  const textFields = options?.textFields ?? []
+  const toolInput =
+    firstPreview((input) => deriveToolInputPreview(toolName, input)) ??
+    deriveToolInputPreview(toolName, options?.nestedInput) ??
+    (options?.allowFallback ? firstPreview(deriveFallbackToolInputPreview) : undefined) ??
+    readFirstString(payload, textFields)
+  return toolUpdate(
+    { toolName, toolInput },
+    {
+      hasToolInputField:
+        hasAnyOwnField(payload, fields) ||
+        hasAnyOwnField(payload, textFields) ||
+        options?.nestedInput !== undefined
+    }
+  )
+}
+
 export function parseJsonObjectString(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'string' && value.trim().length > 0
     ? parseTranscriptRecord(value)
@@ -95,15 +139,18 @@ export function extractToolResponseText(toolResponse: unknown): string | undefin
   if (typeof toolResponse === 'string' && toolResponse.length > 0) {
     return toolResponse
   }
-  if (typeof toolResponse !== 'object' || toolResponse === null) {
+  if (!isNonNullObject(toolResponse)) {
     return undefined
   }
-  const record = toolResponse as Record<string, unknown>
-  const directText = readFirstString(record, ['text_result_for_llm', 'textResultForLlm', 'text'])
+  const directText = readFirstString(toolResponse, [
+    'text_result_for_llm',
+    'textResultForLlm',
+    'text'
+  ])
   if (directText) {
     return directText
   }
-  const content = record.content
+  const content = toolResponse.content
   return Array.isArray(content) ? extractAssistantContentText(content) : undefined
 }
 

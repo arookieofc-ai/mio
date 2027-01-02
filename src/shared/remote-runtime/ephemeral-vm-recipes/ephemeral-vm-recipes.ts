@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { parsePairingCode } from '../pairing/pairing'
 import {
   MAX_SSH_RELAY_GRACE_PERIOD_SECONDS,
@@ -34,45 +34,37 @@ export const EPHEMERAL_VM_RECIPE_JSON_STRUCTURE_LIMITS = {
   nestingDepth: 64
 } as const
 
-const SavedPortForwardSchema = lazyZodSchema(() =>
-  z
-    .object({
-      localPort: z.number().int().min(1).max(65535),
-      remoteHost: z.string().min(1),
-      remotePort: z.number().int().min(1).max(65535),
-      label: z.string().min(1).optional()
-    })
-    .strict()
-)
+const SavedPortForwardSchema = lazyStrictZodObject(() => ({
+  localPort: z.number().int().min(1).max(65535),
+  remoteHost: z.string().min(1),
+  remotePort: z.number().int().min(1).max(65535),
+  label: z.string().min(1).optional()
+}))
 
-export const EphemeralVmRecipeSshTargetSchema = lazyZodSchema(() =>
-  z
-    .object({
-      label: z.string().min(1),
-      configHost: z.string().min(1).optional(),
-      host: z.string().min(1),
-      port: z.number().int().min(1).max(65535),
-      username: z.string(),
-      identityFile: z.string().min(1).optional(),
-      identityAgent: z.string().min(1).optional(),
-      identitiesOnly: z.boolean().optional(),
-      proxyCommand: z.string().min(1).optional(),
-      jumpHost: z.string().min(1).optional(),
-      relayGracePeriodSeconds: z
-        .number()
-        .int()
-        .refine(
-          (value) =>
-            value === 0 ||
-            (value >= MIN_SSH_RELAY_GRACE_PERIOD_SECONDS &&
-              value <= MAX_SSH_RELAY_GRACE_PERIOD_SECONDS),
-          `Relay grace period must be 0 or between ${MIN_SSH_RELAY_GRACE_PERIOD_SECONDS} and ${MAX_SSH_RELAY_GRACE_PERIOD_SECONDS} seconds.`
-        )
-        .optional(),
-      portForwards: z.array(SavedPortForwardSchema).optional()
-    })
-    .strict()
-)
+export const EphemeralVmRecipeSshTargetSchema = lazyStrictZodObject(() => ({
+  label: z.string().min(1),
+  configHost: z.string().min(1).optional(),
+  host: z.string().min(1),
+  port: z.number().int().min(1).max(65535),
+  username: z.string(),
+  identityFile: z.string().min(1).optional(),
+  identityAgent: z.string().min(1).optional(),
+  identitiesOnly: z.boolean().optional(),
+  proxyCommand: z.string().min(1).optional(),
+  jumpHost: z.string().min(1).optional(),
+  relayGracePeriodSeconds: z
+    .number()
+    .int()
+    .refine(
+      (value) =>
+        value === 0 ||
+        (value >= MIN_SSH_RELAY_GRACE_PERIOD_SECONDS &&
+          value <= MAX_SSH_RELAY_GRACE_PERIOD_SECONDS),
+      `Relay grace period must be 0 or between ${MIN_SSH_RELAY_GRACE_PERIOD_SECONDS} and ${MAX_SSH_RELAY_GRACE_PERIOD_SECONDS} seconds.`
+    )
+    .optional(),
+  portForwards: z.array(SavedPortForwardSchema).optional()
+}))
 
 const EphemeralVmRecipeMioServerConnectionSchema = lazyZodSchema(() =>
   z
@@ -84,15 +76,11 @@ const EphemeralVmRecipeMioServerConnectionSchema = lazyZodSchema(() =>
     .strict()
 )
 
-const EphemeralVmRecipeSshConnectionSchema = lazyZodSchema(() =>
-  z
-    .object({
-      type: z.literal('ssh'),
-      target: EphemeralVmRecipeSshTargetSchema,
-      projectRoot: z.string().min(1)
-    })
-    .strict()
-)
+const EphemeralVmRecipeSshConnectionSchema = lazyStrictZodObject(() => ({
+  type: z.literal('ssh'),
+  target: EphemeralVmRecipeSshTargetSchema,
+  projectRoot: z.string().min(1)
+}))
 
 export const EphemeralVmRecipeConnectionSchema = lazyZodSchema(() =>
   z.discriminatedUnion('type', [
@@ -114,15 +102,11 @@ export const EphemeralVmRecipeLegacyResultSchema = lazyZodSchema(() =>
     .strict()
 )
 
-export const EphemeralVmRecipeConnectionResultSchema = lazyZodSchema(() =>
-  z
-    .object({
-      schemaVersion: z.literal(1),
-      connection: EphemeralVmRecipeConnectionSchema,
-      userData: z.record(z.string(), JsonValueSchema).optional()
-    })
-    .strict()
-)
+export const EphemeralVmRecipeConnectionResultSchema = lazyStrictZodObject(() => ({
+  schemaVersion: z.literal(1),
+  connection: EphemeralVmRecipeConnectionSchema,
+  userData: z.record(z.string(), JsonValueSchema).optional()
+}))
 
 export const EphemeralVmRecipeProvisionedRootLegacyResultSchema = lazyZodSchema(() =>
   z
@@ -136,16 +120,12 @@ export const EphemeralVmRecipeProvisionedRootLegacyResultSchema = lazyZodSchema(
     .strict()
 )
 
-export const EphemeralVmRecipeProvisionedRootConnectionResultSchema = lazyZodSchema(() =>
-  z
-    .object({
-      schemaVersion: z.literal(2),
-      checkoutMode: z.literal('provisioned-root'),
-      connection: EphemeralVmRecipeConnectionSchema,
-      userData: z.record(z.string(), JsonValueSchema).optional()
-    })
-    .strict()
-)
+export const EphemeralVmRecipeProvisionedRootConnectionResultSchema = lazyStrictZodObject(() => ({
+  schemaVersion: z.literal(2),
+  checkoutMode: z.literal('provisioned-root'),
+  connection: EphemeralVmRecipeConnectionSchema,
+  userData: z.record(z.string(), JsonValueSchema).optional()
+}))
 
 export const EphemeralVmRecipeResultSchema = lazyZodSchema(() =>
   z.union([

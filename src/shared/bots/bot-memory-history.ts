@@ -1,13 +1,14 @@
 // A bot's memory history: one row per change to its MEMORY.md, kept by Mio outside the bot's home.
 import * as z from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 
 /** How long a row is kept. */
 export const BOT_MEMORY_HISTORY_DAYS = 90
 
-const BotMemoryLineSchema = lazyZodSchema(() =>
-  z.object({ line: z.string(), after: z.string().nullable() })
-)
+const BotMemoryLineSchema = lazyZodObject(() => ({
+  line: z.string(),
+  after: z.string().nullable()
+}))
 
 export const BotMemoryAuthorSchema = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [
@@ -28,20 +29,18 @@ export const BotMemoryAuthorSchema = lazyZodSchema(() =>
 
 export type BotMemoryAuthor = z.infer<typeof BotMemoryAuthorSchema>
 
-export const BotMemoryHistoryRowSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string(),
-    at: z.number(),
-    by: BotMemoryAuthorSchema,
-    change: z.object({
-      added: z.array(BotMemoryLineSchema),
-      removed: z.array(BotMemoryLineSchema)
-    }),
-    /** False when a line held something secret-looking: the row keeps it redacted, so Undo would
-     *  write the redaction. */
-    undoable: z.boolean()
-  })
-)
+export const BotMemoryHistoryRowSchema = lazyZodObject(() => ({
+  id: z.string(),
+  at: z.number(),
+  by: BotMemoryAuthorSchema,
+  change: z.object({
+    added: z.array(BotMemoryLineSchema),
+    removed: z.array(BotMemoryLineSchema)
+  }),
+  /** False when a line held something secret-looking: the row keeps it redacted, so Undo would
+   *  write the redaction. */
+  undoable: z.boolean()
+}))
 
 export type BotMemoryHistoryRow = z.infer<typeof BotMemoryHistoryRowSchema>
 

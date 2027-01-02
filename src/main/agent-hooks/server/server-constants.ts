@@ -31,7 +31,6 @@ export const AGENT_PROMPT_SENT_AGENT_KINDS = new Set<AgentKind>(AGENT_KIND_VALUE
 // Expire orphaned PTY rows so old work cannot resurrect on hydration.
 
 // Bound closed-tab memory across long sessions.
-export const CLOSED_AGENT_STATUS_TAB_IDS_MAX = 1024
 export const CLOSED_AGENT_STATUS_PANE_KEYS_MAX = 1024
 export const PANE_KEY_ALIASES_MAX = 1024
 export const RETIRED_PANE_FENCES_MAX = 1024

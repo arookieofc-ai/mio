@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { parseExecutionHostId } from '../../execution-host/execution-host'
 import { AI_VAULT_AGENTS, boundedAiVaultScopeArgs } from '../../ai-vault/contracts/ai-vault-types'
 import { OptionalBoolean } from '../rpc-param-primitives'
@@ -60,18 +60,14 @@ export const AiVaultListSessionsParams = lazyZodSchema(() =>
     }))
 )
 
-const AiVaultRowResumeParams = lazyZodSchema(() =>
-  z
-    .object({
-      agent: z.enum(AI_VAULT_AGENTS),
-      sessionId: z.string().min(1).max(512).optional(),
-      filePath: z.string().min(1).max(AI_VAULT_SCOPE_PATH_MAX_LENGTH),
-      codexHome: z.string().min(1).max(AI_VAULT_SCOPE_PATH_MAX_LENGTH).nullable(),
-      executionHostId: z.string().optional(),
-      fork: z.boolean().optional()
-    })
-    .strict()
-)
+const AiVaultRowResumeParams = lazyStrictZodObject(() => ({
+  agent: z.enum(AI_VAULT_AGENTS),
+  sessionId: z.string().min(1).max(512).optional(),
+  filePath: z.string().min(1).max(AI_VAULT_SCOPE_PATH_MAX_LENGTH),
+  codexHome: z.string().min(1).max(AI_VAULT_SCOPE_PATH_MAX_LENGTH).nullable(),
+  executionHostId: z.string().optional(),
+  fork: z.boolean().optional()
+}))
 
 export const AiVaultPrepareSessionResumeParams = lazyZodSchema(() =>
   z.union([
@@ -91,37 +87,31 @@ export const AiVaultPrepareSessionResumeParams = lazyZodSchema(() =>
   ])
 )
 
-export const AiVaultSessionTitlesParams = lazyZodSchema(() =>
-  z.object({
-    requests: z
-      .array(
-        z.object({
-          agent: z.enum(['claude', 'codex']),
-          sessionId: z.string().min(1).max(512),
-          transcriptPath: z.string().min(1).max(32_768).optional()
-        })
-      )
-      .max(AI_VAULT_SESSION_TITLE_REQUEST_MAX_COUNT)
-  })
-)
+export const AiVaultSessionTitlesParams = lazyZodObject(() => ({
+  requests: z
+    .array(
+      z.object({
+        agent: z.enum(['claude', 'codex']),
+        sessionId: z.string().min(1).max(512),
+        transcriptPath: z.string().min(1).max(32_768).optional()
+      })
+    )
+    .max(AI_VAULT_SESSION_TITLE_REQUEST_MAX_COUNT)
+}))
 
 // The host revalidates the path against its own roots; no host id travels because the host deletes only its own files.
-export const AiVaultDeleteSessionParams = lazyZodSchema(() =>
-  z.object({
-    agent: z.enum(AI_VAULT_AGENTS),
-    sessionId: z.string().min(1).max(512).optional(),
-    filePath: z.string().min(1).max(AI_VAULT_SCOPE_PATH_MAX_LENGTH)
-  })
-)
+export const AiVaultDeleteSessionParams = lazyZodObject(() => ({
+  agent: z.enum(AI_VAULT_AGENTS),
+  sessionId: z.string().min(1).max(512).optional(),
+  filePath: z.string().min(1).max(AI_VAULT_SCOPE_PATH_MAX_LENGTH)
+}))
 
 // Only the row identity travels; the host reads its own database and writes the snapshot locally.
-export const AiVaultPrepareSessionHandoffParams = lazyZodSchema(() =>
-  z.object({
-    agent: z.enum(AI_VAULT_AGENTS),
-    sessionId: z.string().min(1).max(512).optional(),
-    filePath: z.string().min(1).max(AI_VAULT_SCOPE_PATH_MAX_LENGTH)
-  })
-)
+export const AiVaultPrepareSessionHandoffParams = lazyZodObject(() => ({
+  agent: z.enum(AI_VAULT_AGENTS),
+  sessionId: z.string().min(1).max(512).optional(),
+  filePath: z.string().min(1).max(AI_VAULT_SCOPE_PATH_MAX_LENGTH)
+}))
 
 // Longer preview text is cut, not refused: the host bounds the transcript it builds anyway.
 const HANDOFF_PREVIEW_TEXT_MAX = 16 * 1024

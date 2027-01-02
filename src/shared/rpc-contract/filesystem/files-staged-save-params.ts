@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { STAGED_FILE_SAVE_LIMITS } from '../../file-write/staged-file-save'
 import {
   FileMutationOpen,
@@ -15,24 +15,20 @@ export const FileSaveBegin = lazyZodSchema(() =>
   })
 )
 
-export const FileSaveChunk = lazyZodSchema(() =>
-  z.object({
-    saveId: SaveId,
-    offset: z.number().int().nonnegative(),
-    contentBase64: z
-      .unknown()
-      .refine((v): v is string => typeof v === 'string', { message: 'Missing file content' })
-      .refine(isValidRuntimeFileBase64, 'File content must be base64')
-  })
-)
+export const FileSaveChunk = lazyZodObject(() => ({
+  saveId: SaveId,
+  offset: z.number().int().nonnegative(),
+  contentBase64: z
+    .unknown()
+    .refine((v): v is string => typeof v === 'string', { message: 'Missing file content' })
+    .refine(isValidRuntimeFileBase64, 'File content must be base64')
+}))
 
-export const FileSaveCommit = lazyZodSchema(() =>
-  z.object({
-    saveId: SaveId,
-    diskPrecondition: FileWriteDiskPreconditionParam.optional()
-  })
-)
+export const FileSaveCommit = lazyZodObject(() => ({
+  saveId: SaveId,
+  diskPrecondition: FileWriteDiskPreconditionParam.optional()
+}))
 
-export const FileSaveAbort = lazyZodSchema(() => z.object({ saveId: SaveId }))
+export const FileSaveAbort = lazyZodObject(() => ({ saveId: SaveId }))
 
-export const FileUploadCommit = lazyZodSchema(() => z.object({ saveId: SaveId }))
+export const FileUploadCommit = lazyZodObject(() => ({ saveId: SaveId }))

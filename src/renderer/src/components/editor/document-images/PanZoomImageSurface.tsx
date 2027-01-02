@@ -11,18 +11,7 @@ const CURSOR_CLASS = {
 } as const
 
 /** The click-to-zoom, Alt-drag-to-pan canvas and its positioned image; callers own the controls around it. */
-export function PanZoomImageSurface({
-  panZoom,
-  src,
-  alt,
-  content,
-  className,
-  background,
-  backdrop = false,
-  fallback,
-  onLoad,
-  onError
-}: {
+export function PanZoomImageSurface(props: {
   panZoom: PanZoomViewport
   src: string | null
   alt: string
@@ -36,9 +25,10 @@ export function PanZoomImageSurface({
   onLoad?: React.ReactEventHandler<HTMLImageElement>
   onError?: React.ReactEventHandler<HTMLImageElement>
 }): React.JSX.Element {
-  const { setCanvas, canvasHandlers, cursor, scale, offset } = panZoom
+  const { src, content, backdrop = false } = props
+  const { setCanvas, canvasHandlers, cursor, scale, offset } = props.panZoom
   const imageCursor = backdrop && (cursor === 'zoom-in' || cursor === 'zoom-out')
-  const backgroundStyle = background ? { backgroundColor: background } : undefined
+  const backgroundStyle = props.background ? { backgroundColor: props.background } : undefined
   return (
     <div
       ref={setCanvas}
@@ -46,7 +36,7 @@ export function PanZoomImageSurface({
       className={cn(
         'touch-none overflow-hidden',
         src && cursor && !imageCursor && CURSOR_CLASS[cursor],
-        className
+        props.className
       )}
       style={backdrop ? undefined : backgroundStyle}
       {...canvasHandlers}
@@ -54,10 +44,10 @@ export function PanZoomImageSurface({
       {src ? (
         <img
           src={src}
-          alt={alt}
+          alt={props.alt}
           draggable={false}
-          onLoad={onLoad}
-          onError={onError}
+          onLoad={props.onLoad}
+          onError={props.onError}
           className={cn(
             'absolute top-0 left-0 max-w-none select-none',
             // Hit-testable only to show the zoom cursor; presses still reach the canvas.
@@ -77,7 +67,7 @@ export function PanZoomImageSurface({
           }
         />
       ) : (
-        <div className="flex size-full items-center justify-center">{fallback}</div>
+        <div className="flex size-full items-center justify-center">{props.fallback}</div>
       )}
     </div>
   )

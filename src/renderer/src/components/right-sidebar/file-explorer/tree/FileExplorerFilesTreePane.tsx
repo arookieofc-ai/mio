@@ -45,34 +45,27 @@ type FileExplorerFilesTreePaneProps = {
   stoppedWslHost?: WslHostReadOutage | null
 }
 
-export function FileExplorerFilesTreePane({
-  activeRepo,
-  worktreePath,
-  onFocusFolder,
-  displayRootPath,
-  explorerView,
-  activeEditorFilePath,
-  hasNameFilter,
-  nameFilterSource,
-  nameFilterFiles,
-  handleExpandNameFilterDir,
-  tree,
-  selection,
-  paneState,
-  rowProjection,
-  ignoredByRelativePath,
-  rowExpandedPaths,
-  visibleRowCount,
-  handleExplorerBackgroundContextMenuCapture,
-  handleExplorerBackgroundDoubleClick,
-  wslHostUnavailable = null,
-  stoppedWslHost = null
-}: FileExplorerFilesTreePaneProps): React.JSX.Element {
+export function FileExplorerFilesTreePane(
+  props: FileExplorerFilesTreePaneProps
+): React.JSX.Element {
+  const {
+    activeRepo,
+    worktreePath,
+    onFocusFolder,
+    displayRootPath,
+    explorerView,
+    hasNameFilter,
+    tree,
+    rowProjection,
+    visibleRowCount,
+    wslHostUnavailable = null,
+    stoppedWslHost = null
+  } = props
   const t = useTranslate()
   const { loadingDirPaths, rootError } = tree
   const rootCache = displayRootPath ? tree.dirCache[displayRootPath] : undefined
   const { selectedPath, selectedPaths, preserveSelectionForContextMenu, copyPathsForNode } =
-    selection
+    props.selection
   const {
     scrollRef,
     runtimeDownloadContext,
@@ -88,7 +81,7 @@ export function FileExplorerFilesTreePane({
     transfer,
     pasteFiles,
     fileDropOwnerRef
-  } = paneState
+  } = props.paneState
   const { inlineInput, inlineInputIndex, startNew, dismissInlineInput, handleInlineSubmit } =
     inlineInputState
   const { virtualizer, flashingPath } = rowScrolling
@@ -121,11 +114,11 @@ export function FileExplorerFilesTreePane({
 
   // Keep the root mounted in loading/error/empty states so it can always own OS file drops.
   const isEmptyState = visibleRowCount === 0 && !inlineInput
-  const isNameFilterLoading = nameFilterSource?.relativePaths === null
+  const isNameFilterLoading = props.nameFilterSource?.relativePaths === null
   const isRootLoading = !rootCache || (!!displayRootPath && loadingDirPaths.has(displayRootPath))
   const isLoading = isEmptyState && (hasNameFilter ? isNameFilterLoading : isRootLoading)
   const treeError = hasNameFilter
-    ? nameFilterFiles.loadError
+    ? props.nameFilterFiles.loadError
     : displayRootPath
       ? (rootCache?.error ?? null)
       : rootError
@@ -133,7 +126,7 @@ export function FileExplorerFilesTreePane({
   const orderFallback =
     !hasNameFilter &&
     (rootCache?.orderFallback ??
-      Array.from(rowExpandedPaths, (path) =>
+      Array.from(props.rowExpandedPaths, (path) =>
         rowProjection.hasPath(path) ? tree.dirCache[path]?.orderFallback : undefined
       ).find((reason) => reason !== undefined))
   const showTree = !isEmptyState
@@ -141,7 +134,7 @@ export function FileExplorerFilesTreePane({
   const wslHostsTurnedOff = hasError && wslHostUnavailable === 'turned-off'
   const wslHostStopped = hasError && stoppedWslHost !== null
   const emptyMessage =
-    hasNameFilter && !nameFilterFiles.loadError
+    hasNameFilter && !props.nameFilterFiles.loadError
       ? t('auto.components.right.sidebar.FileExplorer.2f4483d6c4', 'No files match this filter')
       : undefined
 
@@ -181,8 +174,8 @@ export function FileExplorerFilesTreePane({
         setDropTargetDir(null)
       }}
       viewportProps={{
-        onContextMenuCapture: handleExplorerBackgroundContextMenuCapture,
-        onDoubleClick: handleExplorerBackgroundDoubleClick
+        onContextMenuCapture: props.handleExplorerBackgroundContextMenuCapture,
+        onDoubleClick: props.handleExplorerBackgroundDoubleClick
       }}
     >
       {orderFallback && (
@@ -252,13 +245,13 @@ export function FileExplorerFilesTreePane({
           dismissInlineInput={dismissInlineInput}
           folderStatusByRelativePath={folderStatusByRelativePath}
           statusByRelativePath={statusByRelativePath}
-          ignoredByRelativePath={ignoredByRelativePath}
-          expanded={rowExpandedPaths}
+          ignoredByRelativePath={props.ignoredByRelativePath}
+          expanded={props.rowExpandedPaths}
           canCollapseFolderSubtree={!hasNameFilter}
           loadingDirPaths={loadingDirPaths}
           selectedPath={selectedPath}
           selectedPaths={selectedPaths}
-          activeEditorFilePath={activeEditorFilePath}
+          activeEditorFilePath={props.activeEditorFilePath}
           flashingPath={flashingPath}
           deleteShortcutLabel={deletion.deleteShortcutLabel}
           connectionId={activeRepo?.connectionId ?? null}
@@ -296,10 +289,10 @@ export function FileExplorerFilesTreePane({
           onRestoreFocus={restoreRowFocus}
           onDragTargetChange={setDropTargetDir}
           onDragSourceChange={setDragSourcePath}
-          onDragExpandDir={hasNameFilter ? handleExpandNameFilterDir : handleDragExpandDir}
+          onDragExpandDir={hasNameFilter ? props.handleExpandNameFilterDir : handleDragExpandDir}
           onNativeDragTargetChange={setNativeDropTargetDir}
           onNativeDragExpandDir={
-            hasNameFilter ? handleExpandNameFilterDir : handleNativeDragExpandDir
+            hasNameFilter ? props.handleExpandNameFilterDir : handleNativeDragExpandDir
           }
           dropTargetDir={dropTargetDir}
           dragSourcePath={dragSourcePath}

@@ -1,5 +1,11 @@
 import { rmSync } from 'node:fs'
 import type net from 'node:net'
+import { isNonNullObject } from '../../../shared/validation/is-record'
+import {
+  rejectComputerRequests,
+  settleComputerRequest,
+  type ComputerProviderResults
+} from '../computer-provider-requests'
 import type {
   ComputerActionResult,
   ComputerLaunchAppResult,
@@ -13,7 +19,6 @@ import {
   macOSActionCapabilityKey,
   REQUIRED_MACOS_PROVIDER_PROTOCOL_VERSION,
   type NativeActionMethod,
-  type NativeMethod,
   type NativeResponse,
   type PendingNativeRequest,
   writeNativeProviderLine
@@ -28,6 +33,8 @@ import {
 import { validateComputerProviderActionParams } from '../action-contracts/computer-provider-action-validation'
 import { normalizeComputerActionResult } from '../action-contracts/computer-action-verification-normalization'
 import { RuntimeClientError } from '../runtime-client-error'
+
+type NativeResults = ComputerProviderResults & { handshake: ComputerProviderCapabilities }
 
 const REQUEST_TIMEOUT_MS = 60_000
 
@@ -45,7 +52,7 @@ export class MacOSNativeProviderClient {
   private socketListenerCleanup: (() => void) | null = null
   private socketStartGeneration = 0
   async listApps(): Promise<ComputerListAppsResult> {
-    return (await this.call('listApps', {})) as ComputerListAppsResult
+    return await this.call('listApps', {})
   }
   async capabilities(): Promise<ComputerProviderCapabilities> {
     await this.ensureCompatible()
@@ -53,23 +60,19 @@ export class MacOSNativeProviderClient {
   }
   async launchApp(params: unknown): Promise<ComputerLaunchAppResult> {
     await this.ensureCapability('apps', 'launch')
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the helper's launchApp reply has this shape; sibling methods cast the same way.
-    return (await this.call('launchApp', params)) as ComputerLaunchAppResult
+    return await this.call('launchApp', params)
   }
   async listWindows(params: unknown): Promise<ComputerListWindowsResult> {
     await this.ensureCapability('windows', 'list')
-    return (await this.call('listWindows', params)) as ComputerListWindowsResult
+    return await this.call('listWindows', params)
   }
   async snapshot(params: unknown): Promise<ComputerSnapshotResult> {
-    return (await this.call('getAppState', params)) as ComputerSnapshotResult
+    return await this.call('getAppState', params)
   }
   async action(method: NativeActionMethod, params: unknown): Promise<ComputerActionResult> {
-    await validateComputerProviderActionParams(
-      method,
-      params && typeof params === 'object' ? (params as Record<string, unknown>) : {}
-    )
+    await validateComputerProviderActionParams(method, isNonNullObject(params) ? params : {})
     await this.ensureActionSupported(method)
-    return normalizeComputerActionResult((await this.call(method, params)) as ComputerActionResult)
+    return normalizeComputerActionResult(await this.call(method, params))
   }
   shutdown(): void {
     const socket = this.socket
@@ -84,22 +87,23 @@ export class MacOSNativeProviderClient {
       socket.write(`${JSON.stringify({ id, method: 'terminate', params: {}, token })}\n`)
       socket.end()
     }
-    for (const [id, pending] of this.pending) {
-      clearTimeout(pending.timer)
-      pending.reject(
-        new RuntimeClientError('accessibility_error', 'native macOS provider shut down')
-      )
-      this.pending.delete(id)
-    }
+    rejectComputerRequests(
+      this.pending,
+      () => new RuntimeClientError('accessibility_error', 'native macOS provider shut down')
+    )
     this.releaseHelperGeneration()
   }
-  private async call(method: NativeMethod, params: unknown): Promise<unknown> {
+  private async call<M extends keyof NativeResults>(
+    method: M,
+    params: unknown
+  ): Promise<NativeResults[M]> {
     if (method !== 'handshake') {
       await this.ensureCompatible()
     }
     return await this.send(method, params)
   }
-  private async send(method: NativeMethod, params: unknown): Promise<unknown> {
+  private send<M extends keyof NativeResults>(method: M, params: unknown): Promise<NativeResults[M]>
+  private async send(method: keyof NativeResults, params: unknown): Promise<unknown> {
     const id = this.nextId++
     const helperExecutablePath = await resolveMacOSComputerUseExecutablePath()
     if (!helperExecutablePath) {
@@ -159,7 +163,7 @@ export class MacOSNativeProviderClient {
     this.providerCapabilities = restarted
   }
   private async readCapabilities(): Promise<ComputerProviderCapabilities> {
-    return (await this.send('handshake', {})) as ComputerProviderCapabilities
+    return await this.send('handshake', {})
   }
   private async ensureCapability(
     group: keyof ComputerProviderCapabilities['supports'],
@@ -229,21 +233,11 @@ export class MacOSNativeProviderClient {
   private handleLine(line: string): void {
     let response: NativeResponse
     try {
-      response = JSON.parse(line) as NativeResponse
+      response = JSON.parse(line)
     } catch {
       return
     }
-    const pending = this.pending.get(response.id)
-    if (!pending) {
-      return
-    }
-    clearTimeout(pending.timer)
-    this.pending.delete(response.id)
-    if (response.ok) {
-      pending.resolve(response.result)
-      return
-    }
-    pending.reject(new RuntimeClientError(response.error.code, response.error.message))
+    settleComputerRequest(this.pending, response)
   }
   private handleSocketClose(socket: net.Socket): void {
     // Ignore a previous socket's late close after a replacement starts.
@@ -254,7 +248,8 @@ export class MacOSNativeProviderClient {
     this.socket = null
     this.socketBuffer.clear()
     this.releaseHelperGeneration()
-    this.rejectPending(
+    rejectComputerRequests(
+      this.pending,
       new RuntimeClientError('accessibility_error', 'native macOS helper app connection closed')
     )
   }
@@ -276,7 +271,7 @@ export class MacOSNativeProviderClient {
       socket.destroy()
     }
     this.releaseHelperGeneration()
-    this.rejectPending(error)
+    rejectComputerRequests(this.pending, error)
   }
   private releaseHelperGeneration(): void {
     this.providerCapabilities = null
@@ -288,13 +283,6 @@ export class MacOSNativeProviderClient {
     rmSync(this.socketDirectory, { recursive: true, force: true })
     this.socketDirectory = null
     this.socketPath = null
-  }
-  private rejectPending(error: Error): void {
-    for (const [id, pending] of this.pending) {
-      clearTimeout(pending.timer)
-      pending.reject(error)
-      this.pending.delete(id)
-    }
   }
   private cleanupActiveSocketListeners(): void {
     const cleanup = this.socketListenerCleanup

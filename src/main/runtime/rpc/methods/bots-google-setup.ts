@@ -23,7 +23,8 @@ import { googleSetupRuns, type GoogleSetupActor } from '../../../google/google-s
 import type { MioRuntimeService } from '../../mio-runtime'
 import { googleSetupKeyRefusedLine } from '../../../google/google-setup-key-download'
 import { noWindowAnswersGoogleCards } from '../../../google/google-card-reach'
-import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import { InvalidArgumentError, type RpcContext } from '../core'
 import { requireSetupPageInAgentWorkspace } from '../../../google/google-setup-page-binding'
 import { reconcileGoogleSetupFinishedOutside } from '../../../google/google-setup-finished-outside'
 import { offerConnectmiord } from './bots-connector-offer'
@@ -181,55 +182,44 @@ async function routeBotStart(
 }
 
 export const GOOGLE_SETUP_METHODS = [
-  defineMethod({
-    name: 'bots.googleSetup.read',
-    permission: 'workspace',
-    params: GoogleSetupRead,
-    handler: (params, context) => {
-      const { botId } = whose(params, context)
-      return withBlocker(context, botId, googleSetupRuns().get(botId))
-    }
+  workspaceMethod('bots.googleSetup.read', GoogleSetupRead, (params, context) => {
+    const { botId } = whose(params, context)
+    return withBlocker(context, botId, googleSetupRuns().get(botId))
   }),
-  defineMethod({
-    name: 'bots.googleSetup.write',
-    permission: 'workspace',
-    params: GoogleSetupWrite,
-    handler: async (params, context) => {
-      const { botId, actor } = whose(params, context)
-      if (actor === 'bot' && params.change.action === 'start' && !params.change.newApp) {
-        const routed = await routeBotStart(context, botId, params.callerSessionId)
-        if (routed) {
-          return routed
-        }
+  workspaceMethod('bots.googleSetup.write', GoogleSetupWrite, async (params, context) => {
+    const { botId, actor } = whose(params, context)
+    if (actor === 'bot' && params.change.action === 'start' && !params.change.newApp) {
+      const routed = await routeBotStart(context, botId, params.callerSessionId)
+      if (routed) {
+        return routed
       }
-      if (actor === 'bot') {
-        const checked = googleSetupRuns().get(botId)
-        try {
-          if (params.change.action === 'done') {
-            await refuseUnfinishedDone(checked)
-          }
-          await refuseClientDoneWithoutKey(botId, checked, params.change)
-        } catch (error) {
-          // Refused for want of the owner: their card goes back to the bottom of the chat.
-          const run = googleSetupRuns().get(botId)
-          if (run) {
-            rewriteGoogleSetupWaitingCard(chatOf(context.runtime, botId), run)
-          }
-          throw error
-        }
-        requireUnchangedRun(botId, checked)
-      }
-      requireSetupPageInAgentWorkspace(context.runtime, botId, params.change)
-      const { prev, run } = applied(botId, actor, params.change)
-      writeGoogleSetupCards(chatOf(context.runtime, botId), prev, run)
-      return withBlocker(context, botId, run)
     }
+    if (actor === 'bot') {
+      const checked = googleSetupRuns().get(botId)
+      try {
+        if (params.change.action === 'done') {
+          await refuseUnfinishedDone(checked)
+        }
+        await refuseClientDoneWithoutKey(botId, checked, params.change)
+      } catch (error) {
+        // Refused for want of the owner: their card goes back to the bottom of the chat.
+        const run = googleSetupRuns().get(botId)
+        if (run) {
+          rewriteGoogleSetupWaitingCard(chatOf(context.runtime, botId), run)
+        }
+        throw error
+      }
+      requireUnchangedRun(botId, checked)
+    }
+    requireSetupPageInAgentWorkspace(context.runtime, botId, params.change)
+    const { prev, run } = applied(botId, actor, params.change)
+    writeGoogleSetupCards(chatOf(context.runtime, botId), prev, run)
+    return withBlocker(context, botId, run)
   }),
-  defineMethod({
-    name: 'bots.googleSetup.answer',
-    permission: 'workspace',
-    params: GoogleSetupAnswer,
-    handler: async ({ botId, card, values }, context) => {
+  workspaceMethod(
+    'bots.googleSetup.answer',
+    GoogleSetupAnswer,
+    async ({ botId, card, values }, context) => {
       // Card buttons run in the owner's Mio; an agent's CLI never answers for them.
       if (isAgentRpcCaller(context.caller)) {
         throw new InvalidArgumentError('Only your owner answers setup cards, in Mio.')
@@ -239,12 +229,11 @@ export const GOOGLE_SETUP_METHODS = [
       // With where it's stuck now, so the card never pairs this run with the last one's buttons.
       return withBlocker(context, botId, run)
     }
-  }),
-  defineMethod({
-    name: 'bots.googleSetup.start',
-    permission: 'workspace',
-    params: GoogleSetupStart,
-    handler: async ({ botId, from, newApp }, context) => {
+  ),
+  workspaceMethod(
+    'bots.googleSetup.start',
+    GoogleSetupStart,
+    async ({ botId, from, newApp }, context) => {
       // Set up Google is a button in the owner's Mio; a bot starts its own run with the CLI.
       if (isAgentRpcCaller(context.caller)) {
         throw new InvalidArgumentError('Only your owner starts Google setup from Mio.')
@@ -265,5 +254,5 @@ export const GOOGLE_SETUP_METHODS = [
       writeGoogleSetupCards(sessionId, prev, run)
       return { run }
     }
-  })
+  )
 ]

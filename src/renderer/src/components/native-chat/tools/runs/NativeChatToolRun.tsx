@@ -47,23 +47,7 @@ export type NativeChatToolRunAsides = {
 const NO_SUBAGENT_GROUPS: NativeChatSubagentGroupBlock[] = []
 const NO_BACKGROUND_TASKS: NativeChatBackgroundTaskBlock[] = []
 
-export function NativeChatToolRun({
-  blocks,
-  previousTodoWrite,
-  previousUpdatePlan,
-  revealedDiff,
-  onRevealDiff,
-  subagentGroups = NO_SUBAGENT_GROUPS,
-  onOpenSubagent,
-  backgroundTasks = NO_BACKGROUND_TASKS,
-  followsProse = true,
-  expandSignal,
-  activeTurnIsWorking,
-  trailing,
-  disclosureId,
-  asides,
-  runtimeContext
-}: {
+export function NativeChatToolRun(props: {
   blocks: NativeChatBlock[]
   previousTodoWrite?: NativeChatToolCallBlock
   previousUpdatePlan?: NativeChatToolCallBlock
@@ -88,6 +72,17 @@ export function NativeChatToolRun({
   asides?: NativeChatToolRunAsides
   runtimeContext?: RuntimeFileOperationArgs | null
 }): React.JSX.Element | null {
+  const {
+    blocks,
+    revealedDiff,
+    subagentGroups = NO_SUBAGENT_GROUPS,
+    onOpenSubagent,
+    backgroundTasks = NO_BACKGROUND_TASKS,
+    followsProse = true,
+    activeTurnIsWorking,
+    trailing,
+    disclosureId
+  } = props
   const t = useTranslate()
   // This row owns the language subscription for its tool, diff, and task labels.
   useTranslation()
@@ -96,10 +91,10 @@ export function NativeChatToolRun({
   const runKey =
     disclosureId === undefined
       ? undefined
-      : `run:${disclosureId}:${expandSignal}:${revealedDiff?.requestId ?? '-'}`
+      : `run:${disclosureId}:${props.expandSignal}:${revealedDiff?.requestId ?? '-'}`
   const { open, setOpen, deferToolRunMount } = useNativeChatDisclosure(
     runKey,
-    revealedDiff ? true : expandSignal
+    revealedDiff ? true : props.expandSignal
   )
   const [inspecting, setInspecting] = useState(false)
   const transcriptScroll = useContext(NativeChatTranscriptScrollContext)
@@ -273,7 +268,7 @@ export function NativeChatToolRun({
       {/* A read's result is the image the agent saw, so it shows without opening the run. */}
       <NativeChatImageAttachments
         blocks={viewedImages}
-        runtimeContext={runtimeContext}
+        runtimeContext={props.runtimeContext}
         className="mb-0 mt-1"
       />
       <NativeChatExpandable deferMount={deferToolRunMount} open={open && showsHeader}>
@@ -281,11 +276,11 @@ export function NativeChatToolRun({
           blocks={blocks}
           headerBlocks={headerBlocks}
           openedCommand={loneCommand?.call}
-          asides={asides}
-          previousTodoWrite={previousTodoWrite}
-          previousUpdatePlan={previousUpdatePlan}
+          asides={props.asides}
+          previousTodoWrite={props.previousTodoWrite}
+          previousUpdatePlan={props.previousUpdatePlan}
           revealedDiff={revealedDiff}
-          onRevealDiff={onRevealDiff}
+          onRevealDiff={props.onRevealDiff}
           disclosureId={disclosureId}
         />
       </NativeChatExpandable>

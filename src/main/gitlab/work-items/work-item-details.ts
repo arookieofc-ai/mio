@@ -21,8 +21,8 @@ import { fetchPipelineJobs } from '../pipelines/pipeline-job-graph'
 import { GitLabIncompletePaginationError } from '../requests/gitlab-paginated-list'
 import { gitLabRunTimes } from '../pipelines/gitlab-run-times'
 import { withGlabRequestSlot } from '../requests/glab-request-admission'
-import { getGlabKnownHosts, type LocalGitExecOptions } from '../projects/gitlab-known-host-probe'
-import { resolveIssueSource } from '../issues/gitlab-issue-source-resolution'
+import type { LocalGitExecOptions } from '../projects/gitlab-known-host-probe'
+import { resolvePreferredProject } from '../issues/gitlab-issue-source-resolution'
 import type { ProjectRef } from '../projects/project-ref-parser'
 
 type GitLabRawIssue = Parameters<typeof mapIssueToWorkItem>[0] & {
@@ -63,15 +63,7 @@ export async function getWorkItemDetails(
   // Retain the list row's selected project to avoid same-number fork/upstream collisions.
   const projectRef =
     projectRefOverride ??
-    (
-      await resolveIssueSource(
-        repoPath,
-        preference,
-        await getGlabKnownHosts(connectionId, localGitOptions),
-        connectionId,
-        localGitOptions
-      )
-    ).source
+    (await resolvePreferredProject(repoPath, preference, connectionId, localGitOptions))
   if (!projectRef) {
     return null
   }

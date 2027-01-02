@@ -25,10 +25,10 @@ export function requestRemoteAttachmentTerminalRelease(
   )
 }
 
-export type RemoteDispatchAttachmentReleaseMethods = {
-  requestRemoteAttachmentTerminalRelease: typeof requestRemoteAttachmentTerminalRelease
+export function remoteDispatchAttachmentReleaseMethods() {
+  return { requestRemoteAttachmentTerminalRelease }
 }
 
-export function attachRemoteDispatchAttachmentRelease(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, { requestRemoteAttachmentTerminalRelease })
-}
+export type RemoteDispatchAttachmentReleaseMethods = ReturnType<
+  typeof remoteDispatchAttachmentReleaseMethods
+>

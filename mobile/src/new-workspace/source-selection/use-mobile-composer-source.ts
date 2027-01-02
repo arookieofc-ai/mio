@@ -7,16 +7,19 @@ import { resolveGitHubWorkItemIdentity } from '../../../../src/shared/new-worksp
 import { getForkPushWarning } from '../../../../src/shared/new-workspace/fork-push-warning'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { JiraIssue } from '../../../../src/shared/jira/jira-types'
+import { getLinearIssueWorkspaceName } from '../../../../src/shared/workspace/naming/workspace-name'
 import {
-  buildGitHubLinkedWorkItem,
-  buildGitLabLinkedWorkItem,
-  buildJiraLinkedWorkItem,
-  buildLinearLinkedWorkItem,
-  buildSmartNameSelection,
+  buildGitHubWorkspaceSource,
+  buildGitLabWorkspaceSource,
+  buildJiraWorkspaceSource,
+  buildLinearWorkspaceSource,
+  buildWorkspaceSourceSelection,
+  type WorkspaceSourceLinkedItem as MobileLinkedWorkItem
+} from '../../../../src/shared/new-workspace/workspace-source'
+import {
   resolveComposerBranchPick,
   resolveComposerCreateSelection,
   resolveJiraAutoName,
-  resolveLinearAutoName,
   resolveWorkItemAutoName
 } from './composer-linked-work-item'
 import {
@@ -29,7 +32,6 @@ import type {
   MobileComposerCreateSelection,
   SmartNameSelection
 } from './mobile-composer-source-types'
-import type { WorkspaceSourceLinkedItem as MobileLinkedWorkItem } from '../../../../src/shared/new-workspace/workspace-source'
 import { useMobileComposerName } from './use-mobile-composer-name'
 import { getBaseResolveError, useForkPushWarning } from './composer-source-copy'
 
@@ -135,7 +137,7 @@ export function useMobileComposerSource(args: UseMobileComposerSourceArgs) {
       selectHostedItem({
         item: { ...item, ...identity },
         provider: 'github',
-        linked: buildGitHubLinkedWorkItem({
+        linked: buildGitHubWorkspaceSource({
           ...identity,
           title: item.title,
           url: item.url,
@@ -148,25 +150,13 @@ export function useMobileComposerSource(args: UseMobileComposerSourceArgs) {
   )
 
   const handleSmartGitLabItemSelect = useCallback(
-    (item: GitLabWorkItem) => {
+    (item: GitLabWorkItem) =>
       selectHostedItem({
         item,
         provider: 'gitlab',
-        linked: buildGitLabLinkedWorkItem({
-          type: item.type,
-          number: item.number,
-          title: item.title,
-          url: item.url,
-          repoId: item.repoId
-        }),
-        autoName: resolveWorkItemAutoName({
-          type: item.type,
-          number: item.number,
-          title: item.title,
-          provider: 'gitlab'
-        })
-      })
-    },
+        linked: buildGitLabWorkspaceSource(item),
+        autoName: resolveWorkItemAutoName({ ...item, provider: 'gitlab' })
+      }),
     [selectHostedItem]
   )
 
@@ -192,8 +182,8 @@ export function useMobileComposerSource(args: UseMobileComposerSourceArgs) {
   const handleSmartLinearIssueSelect = useCallback(
     (issue: LinearIssue) =>
       selectIdentifiedIssue({
-        linked: buildLinearLinkedWorkItem(issue),
-        suggested: resolveLinearAutoName(issue),
+        linked: buildLinearWorkspaceSource(issue),
+        suggested: getLinearIssueWorkspaceName(issue),
         identifier: issue.identifier
       }),
     [selectIdentifiedIssue]
@@ -202,7 +192,7 @@ export function useMobileComposerSource(args: UseMobileComposerSourceArgs) {
   const handleSmartJiraIssueSelect = useCallback(
     (issue: JiraIssue) =>
       selectIdentifiedIssue({
-        linked: buildJiraLinkedWorkItem(issue),
+        linked: buildJiraWorkspaceSource(issue),
         suggested: resolveJiraAutoName(issue),
         identifier: issue.key
       }),
@@ -273,7 +263,11 @@ export function useMobileComposerSource(args: UseMobileComposerSourceArgs) {
   )
 
   const smartNameSelection = useMemo<SmartNameSelection | null>(
-    () => buildSmartNameSelection({ linkedWorkItem, baseBranch: base.baseBranch }),
+    () =>
+      buildWorkspaceSourceSelection({
+        linkedWorkItem,
+        baseBranch: base.baseBranch
+      }),
     [base.baseBranch, linkedWorkItem]
   )
 

@@ -134,24 +134,8 @@ function SenderName({
   )
 }
 
-/** An agent message row's first sender name as plain words, then +N for the rest; a name this chat
- *  can open is a button that opens it, underlined on hover. `spoken` false leaves plain names to
- *  the row button's own words. */
-export function NativeChatAgentMessageSenderNames({
-  from,
-  shown,
-  more,
-  chatWorktreeId,
-  target,
-  dispatchId,
-  spoken,
-  name,
-  label,
-  title
-}: {
+type SenderNameProps = {
   from: AgentMessageSource
-  shown: readonly AgentMessageSender[]
-  more: number
   chatWorktreeId: string | null
   target?: RuntimeClientTarget
   dispatchId?: string
@@ -160,7 +144,20 @@ export function NativeChatAgentMessageSenderNames({
   label: string
   /** The name where it stands alone on hover; a recipient's reads "an Eule" in German. */
   title: string
+}
+
+/** An agent message row's first sender name as plain words, then +N for the rest; a name this chat
+ *  can open is a button that opens it, underlined on hover. `spoken` false leaves plain names to
+ *  the row button's own words. */
+export function NativeChatAgentMessageSenderNames({
+  shown,
+  more,
+  ...senderProps
+}: SenderNameProps & {
+  shown: readonly AgentMessageSender[]
+  more: number
 }): React.JSX.Element {
+  const { label, spoken, dispatchId } = senderProps
   // The message's Dispatch is its one sender's; mail from several opens its first by its own address.
   const senderDispatchId = shown.length > 1 ? undefined : dispatchId
   // One line has room for one name: the rest count as +N.
@@ -175,17 +172,7 @@ export function NativeChatAgentMessageSenderNames({
       ) : null}
       {first ? (
         <>
-          <RowSenderName
-            from={from}
-            sender={first}
-            chatWorktreeId={chatWorktreeId}
-            target={target}
-            dispatchId={senderDispatchId}
-            spoken={spoken}
-            name={name}
-            label={label}
-            title={title}
-          />
+          <RowSenderName {...senderProps} sender={first} dispatchId={senderDispatchId} />
           {first.host ? (
             <WorktreeHostContextBadge label={first.host} className="inline-flex shrink-0" />
           ) : null}
@@ -210,18 +197,7 @@ function RowSenderName({
   name,
   label,
   title
-}: {
-  from: AgentMessageSource
-  sender: AgentMessageSender
-  chatWorktreeId: string | null
-  target?: RuntimeClientTarget
-  dispatchId?: string
-  spoken: boolean
-  name: string | null
-  label: string
-  /** The name where it stands alone on hover; a recipient's reads "an Eule" in German. */
-  title: string
-}): React.JSX.Element {
+}: SenderNameProps & { sender: AgentMessageSender }): React.JSX.Element {
   const t = useTranslate()
   const opens = useAgentMessageSenderOpens(sender, chatWorktreeId, target, dispatchId)
   if (!opens || !chatWorktreeId) {

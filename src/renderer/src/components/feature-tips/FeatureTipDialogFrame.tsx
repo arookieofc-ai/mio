@@ -1,4 +1,5 @@
 import type { ComponentProps, JSX, ReactNode } from 'react'
+import type { FeatureTip } from '../../../../shared/feature-education/feature-tips'
 import { Lightbulb } from 'lucide-react'
 import { Trans } from 'react-i18next'
 import { i18n } from '@/i18n/i18n'
@@ -76,6 +77,18 @@ export function FeatureTipDialogFrame({
       </DialogContent>
     </Dialog>
   )
+}
+
+export type FeatureTipDialogProps = {
+  open: boolean
+  tip: FeatureTip
+  onOpenChange: (open: boolean) => void
+  onPrimaryAction: () => void
+}
+
+export type FeatureTipPromptProps = FeatureTipDialogProps & {
+  primaryBusy: boolean
+  onSkip: () => void
 }
 
 /** A quiet "Tip" label above the title of tips that teach a habit rather than announce a feature. */

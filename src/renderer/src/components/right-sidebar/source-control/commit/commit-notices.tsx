@@ -8,35 +8,19 @@ import type { CommitNoticesProps } from './commit-area-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 
-export function CommitNotices({
-  worktreeId,
-  groupId,
-  connectionId,
-  repoId,
-  launchPlatform,
-  commitError,
-  commitFailureSummary,
-  commitFailureKindLabel,
-  hasCommitFailureDetails,
-  commitFailureRecoveryPrompt,
-  pushRecovery,
-  remoteActionError,
-  createPrIntentNotice,
-  generateError,
-  sourceControlAiActionsVisible,
-  isFixingCommitFailureWithAI,
-  isFixingPushFailureWithAI,
-  fixCommitFailureRecipe,
-  fixPushFailureRecipe,
-  onSaveLaunchActionDefault,
-  onOpenSourceControlAiSettings,
-  onFixCommitFailureWithAI,
-  onFixPushFailureWithAI
-}: CommitNoticesProps): React.JSX.Element {
+export function CommitNotices(props: CommitNoticesProps): React.JSX.Element {
+  const {
+    commitError,
+    pushRecovery,
+    remoteActionError,
+    createPrIntentNotice,
+    generateError,
+    onOpenSourceControlAiSettings
+  } = props
   const t = useTranslate()
   return (
     <>
-      {commitError && commitFailureSummary ? (
+      {commitError && props.commitFailureSummary ? (
         <SourceControlRecoveryNotice
           id="commit-area-error"
           recoveryKind="commit"
@@ -45,22 +29,22 @@ export function CommitNotices({
             'auto.components.right.sidebar.SourceControl.a9bf7c171a',
             'Commit Failed'
           )}
-          summary={commitFailureSummary}
+          summary={props.commitFailureSummary}
           detailText={commitError}
-          hasDetails={hasCommitFailureDetails}
-          kindLabel={commitFailureKindLabel}
-          prompt={commitFailureRecoveryPrompt}
-          worktreeId={worktreeId}
-          groupId={groupId}
-          connectionId={connectionId}
-          repoId={repoId}
-          launchPlatform={launchPlatform}
-          sourceControlAiActionsVisible={sourceControlAiActionsVisible}
-          isLaunching={isFixingCommitFailureWithAI}
-          recipe={fixCommitFailureRecipe}
-          onSaveLaunchActionDefault={onSaveLaunchActionDefault}
+          hasDetails={props.hasCommitFailureDetails}
+          kindLabel={props.commitFailureKindLabel}
+          prompt={props.commitFailureRecoveryPrompt}
+          worktreeId={props.worktreeId}
+          groupId={props.groupId}
+          connectionId={props.connectionId}
+          repoId={props.repoId}
+          launchPlatform={props.launchPlatform}
+          sourceControlAiActionsVisible={props.sourceControlAiActionsVisible}
+          isLaunching={props.isFixingCommitFailureWithAI}
+          recipe={props.fixCommitFailureRecipe}
+          onSaveLaunchActionDefault={props.onSaveLaunchActionDefault}
           onOpenSourceControlAiSettings={onOpenSourceControlAiSettings}
-          onFixWithAI={onFixCommitFailureWithAI}
+          onFixWithAI={props.onFixCommitFailureWithAI}
         />
       ) : null}
       {pushRecovery ? (
@@ -80,17 +64,17 @@ export function CommitNotices({
           hasDetails={pushRecovery.hasDetails}
           kindLabel={pushRecovery.kindLabel}
           prompt={pushRecovery.prompt}
-          worktreeId={worktreeId}
-          groupId={groupId}
-          connectionId={connectionId}
-          repoId={repoId}
-          launchPlatform={launchPlatform}
-          sourceControlAiActionsVisible={sourceControlAiActionsVisible}
-          isLaunching={isFixingPushFailureWithAI}
-          recipe={fixPushFailureRecipe}
-          onSaveLaunchActionDefault={onSaveLaunchActionDefault}
+          worktreeId={props.worktreeId}
+          groupId={props.groupId}
+          connectionId={props.connectionId}
+          repoId={props.repoId}
+          launchPlatform={props.launchPlatform}
+          sourceControlAiActionsVisible={props.sourceControlAiActionsVisible}
+          isLaunching={props.isFixingPushFailureWithAI}
+          recipe={props.fixPushFailureRecipe}
+          onSaveLaunchActionDefault={props.onSaveLaunchActionDefault}
           onOpenSourceControlAiSettings={onOpenSourceControlAiSettings}
-          onFixWithAI={onFixPushFailureWithAI}
+          onFixWithAI={props.onFixPushFailureWithAI}
         />
       ) : null}
       {remoteActionError && isPullPolicyRemoteActionError(remoteActionError) ? (

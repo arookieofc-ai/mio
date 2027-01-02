@@ -1,5 +1,6 @@
 import { hostname } from 'node:os'
-import { defineMethod, type RpcContext } from '../../core'
+import { hostAdminMethod } from '../method-by-permission'
+import type { RpcContext } from '../../core'
 import {
   PluginCatalogAddParams,
   PluginCatalogRemoveParams,
@@ -81,94 +82,64 @@ async function listEntry(
 }
 
 export const PLUGIN_INSTALL_METHODS = [
-  defineMethod({
-    // Git runs on this host with its own credentials and no prompts; code needs the approve flag.
-    name: 'plugins.install',
-    permission: 'host-admin',
-    params: PluginInstallParams,
-    handler: async (params, context) => {
-      const services = await requireInstallServices()
-      const outcome = await installPluginFromCli(
-        installDeps(services, context),
-        params.source,
-        params.approvalFingerprint
-      )
-      return { ...outcome, plugin: await listEntry(services.pluginService, outcome.pluginKey) }
-    }
+  // Git runs on this host with its own credentials and no prompts; code needs the approve flag.
+  hostAdminMethod('plugins.install', PluginInstallParams, async (params, context) => {
+    const services = await requireInstallServices()
+    const outcome = await installPluginFromCli(
+      installDeps(services, context),
+      params.source,
+      params.approvalFingerprint
+    )
+    return { ...outcome, plugin: await listEntry(services.pluginService, outcome.pluginKey) }
   }),
-  defineMethod({
-    name: 'plugins.update',
-    permission: 'host-admin',
-    params: PluginUpdateParams,
-    handler: async (params, context) => {
-      const services = await requireInstallServices()
-      const deps = installDeps(services, context)
-      if (params.pluginKey === undefined) {
-        const result = await updateAllPluginsFromCli(deps)
-        const approval = updateAllApprovalError(result)
-        if (approval) {
-          throw approval
+  hostAdminMethod('plugins.update', PluginUpdateParams, async (params, context) => {
+    const services = await requireInstallServices()
+    const deps = installDeps(services, context)
+    if (params.pluginKey === undefined) {
+      const result = await updateAllPluginsFromCli(deps)
+      const approval = updateAllApprovalError(result)
+      if (approval) {
+        throw approval
+      }
+      return result
+    }
+    return updatePluginFromCli(deps, params.pluginKey, params.approvalFingerprint)
+  }),
+  hostAdminMethod('plugins.uninstall', PluginUninstallParams, async (params) => {
+    const services = await requireInstallServices()
+    assertPluginSystemEnabled(services.pluginService)
+    const removed = await uninstallInstalledPlugin({
+      pluginService: services.pluginService,
+      store: services.store,
+      afterRemove: services.afterUninstall,
+      pluginKey: params.pluginKey
+    })
+    if (!removed) {
+      throw new PluginCliError(
+        PLUGIN_NOT_FOUND_CODE,
+        `${params.pluginKey} is not an installed plugin that can be removed.`,
+        {
+          pluginKey: params.pluginKey,
+          nextSteps: [
+            'Plugins bundled with Mio cannot be removed; disable them with `mio plugin disable`.',
+            'Remove a development folder with `mio plugin dev unload`.'
+          ]
         }
-        return result
-      }
-      return updatePluginFromCli(deps, params.pluginKey, params.approvalFingerprint)
+      )
     }
+    return { pluginKey: params.pluginKey, removed: true }
   }),
-  defineMethod({
-    name: 'plugins.uninstall',
-    permission: 'host-admin',
-    params: PluginUninstallParams,
-    handler: async (params) => {
-      const services = await requireInstallServices()
-      assertPluginSystemEnabled(services.pluginService)
-      const removed = await uninstallInstalledPlugin({
-        pluginService: services.pluginService,
-        store: services.store,
-        afterRemove: services.afterUninstall,
-        pluginKey: params.pluginKey
-      })
-      if (!removed) {
-        throw new PluginCliError(
-          PLUGIN_NOT_FOUND_CODE,
-          `${params.pluginKey} is not an installed plugin that can be removed.`,
-          {
-            pluginKey: params.pluginKey,
-            nextSteps: [
-              'Plugins bundled with Mio cannot be removed; disable them with `mio plugin disable`.',
-              'Remove a development folder with `mio plugin dev unload`.'
-            ]
-          }
-        )
-      }
-      return { pluginKey: params.pluginKey, removed: true }
-    }
+  hostAdminMethod('plugins.catalogList', null, async () => {
+    const services = await requireInstallServices()
+    return listPluginCatalogsFromCli(catalogDeps(services))
   }),
-  defineMethod({
-    name: 'plugins.catalogList',
-    permission: 'host-admin',
-    params: null,
-    handler: async () => {
-      const services = await requireInstallServices()
-      return listPluginCatalogsFromCli(catalogDeps(services))
-    }
+  hostAdminMethod('plugins.catalogAdd', PluginCatalogAddParams, async (params) => {
+    const services = await requireInstallServices()
+    return addPluginCatalogFromCli(catalogDeps(services), params)
   }),
-  defineMethod({
-    name: 'plugins.catalogAdd',
-    permission: 'host-admin',
-    params: PluginCatalogAddParams,
-    handler: async (params) => {
-      const services = await requireInstallServices()
-      return addPluginCatalogFromCli(catalogDeps(services), params)
-    }
-  }),
-  defineMethod({
-    name: 'plugins.catalogRemove',
-    permission: 'host-admin',
-    params: PluginCatalogRemoveParams,
-    handler: async (params) => {
-      const services = await requireInstallServices()
-      return removePluginCatalogFromCli(catalogDeps(services), params.catalog)
-    }
+  hostAdminMethod('plugins.catalogRemove', PluginCatalogRemoveParams, async (params) => {
+    const services = await requireInstallServices()
+    return removePluginCatalogFromCli(catalogDeps(services), params.catalog)
   })
 ]
 

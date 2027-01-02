@@ -1,3 +1,4 @@
+import { createAppActionSelector } from '../app-action-selector'
 import type { AppState } from '../../store/types'
 
 export type WindowVisibilityActions = Pick<
@@ -7,27 +8,10 @@ export type WindowVisibilityActions = Pick<
   | 'bumpGitHubPRVisibleRefreshGeneration'
 >
 
-let cachedActions: WindowVisibilityActions | null = null
-
-/** Keep the App action bundle stable across frequent terminal/status writes when function references match. */
-export function selectWindowVisibilityActions(
-  state: WindowVisibilityActions
-): WindowVisibilityActions {
-  if (
-    cachedActions &&
-    cachedActions.refreshAllGitHub === state.refreshAllGitHub &&
-    cachedActions.reportVisibleGitHubPRRefreshCandidates ===
-      state.reportVisibleGitHubPRRefreshCandidates &&
-    cachedActions.bumpGitHubPRVisibleRefreshGeneration ===
-      state.bumpGitHubPRVisibleRefreshGeneration
-  ) {
-    return cachedActions
-  }
-
-  cachedActions = {
+export const selectWindowVisibilityActions = createAppActionSelector<WindowVisibilityActions>(
+  (state) => ({
     refreshAllGitHub: state.refreshAllGitHub,
     reportVisibleGitHubPRRefreshCandidates: state.reportVisibleGitHubPRRefreshCandidates,
     bumpGitHubPRVisibleRefreshGeneration: state.bumpGitHubPRVisibleRefreshGeneration
-  }
-  return cachedActions
-}
+  })
+)

@@ -1,6 +1,6 @@
 import type Database from '../../sqlite/sync-database'
 import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
-import type { JournalWriterCommand } from './journal-writer-command'
+import type { JournalCommandFor } from './journal-writer-command'
 import { applyJournalDomainItem } from './journal-domain-item'
 import { finishJournalSqlCommand } from './journal-sql-command-result'
 
@@ -8,9 +8,7 @@ import { finishJournalSqlCommand } from './journal-sql-command-result'
 export function applyJournalSqlItemCommand(
   db: Database.Database,
   stateDirectory: string,
-  command: JournalWriterCommand & {
-    operation: Extract<JournalWriterCommand['operation'], { kind: 'item' | 'item-claiming' }>
-  },
+  command: JournalCommandFor<'item' | 'item-claiming'>,
   savedAt: number
 ) {
   const { operation, target } = command

@@ -44,22 +44,7 @@ const LazyBrowserTabContextMenu = lazyWithRetry(
 import { formatBrowserTabUrlLabel, getBrowserTabLabel } from './browser-tab-label'
 import { isBlankBrowserUrl } from '@/lib/browser/palette/browser-palette-search'
 
-export default function BrowserTab({
-  tab,
-  isActive,
-  isPinned,
-  hasTabsToRight,
-  tabCount,
-  onActivate,
-  onClose,
-  onCloseOthers,
-  onCloseSplitPane,
-  onDuplicate,
-  onTogglePin,
-  dragData,
-  dropIndicator,
-  includeTopTabBorder = true
-}: {
+export default function BrowserTab(props: {
   tab: BrowserWorkspace
   isActive: boolean
   isPinned: boolean
@@ -78,6 +63,16 @@ export default function BrowserTab({
   dropIndicator?: DropIndicator
   includeTopTabBorder?: boolean
 }): React.JSX.Element {
+  const {
+    tab,
+    isActive,
+    isPinned,
+    onActivate,
+    onClose,
+    dragData,
+    dropIndicator,
+    includeTopTabBorder = true
+  } = props
   const t = useTranslate()
   // Keep dragged tabs anchored; only the insertion bar moves.
   const { attributes, listeners, setNodeRef } = useSortable({
@@ -123,7 +118,7 @@ export default function BrowserTab({
       data-pinned={isPinned ? 'true' : 'false'}
       {...attributes}
       {...listeners}
-      className={`w-full group relative flex items-center h-full px-1.5 text-xs cursor-pointer select-none outline-none focus:outline-none focus-visible:outline-none ${getTabStripBorderClasses(hasTabsToRight, { includeTopBorder: includeTopTabBorder })} ${getDropIndicatorClasses(dropIndicator ?? null)} ${getTabRootStateClasses(isActive)}`}
+      className={`w-full group relative flex items-center h-full px-1.5 text-xs cursor-pointer select-none outline-none focus:outline-none focus-visible:outline-none ${getTabStripBorderClasses(props.hasTabsToRight, { includeTopBorder: includeTopTabBorder })} ${getDropIndicatorClasses(dropIndicator ?? null)} ${getTabRootStateClasses(isActive)}`}
       onPointerDown={(e) => {
         onTabPointerDown(
           e,
@@ -243,16 +238,16 @@ export default function BrowserTab({
             unifiedTabId={dragData.unifiedTabId}
             groupId={dragData.groupId}
             isPinned={isPinned}
-            tabCount={tabCount}
+            tabCount={props.tabCount}
             showAudioControl={showAudioControl}
             audioMuted={audioMuted}
             toggleAudioMutedLabel={toggleAudioMutedLabel}
             onToggleAudioMuted={() => setBrowserTabAudioMuted(tab.id, !audioMuted)}
-            onDuplicate={onDuplicate}
-            onTogglePin={onTogglePin}
+            onDuplicate={props.onDuplicate}
+            onTogglePin={props.onTogglePin}
             onClose={onClose}
-            onCloseOthers={onCloseOthers}
-            onCloseSplitPane={onCloseSplitPane}
+            onCloseOthers={props.onCloseOthers}
+            onCloseSplitPane={props.onCloseSplitPane}
             onOpenExternally={(url) => void window.api.shell.openUrl(url)}
           />
         </React.Suspense>

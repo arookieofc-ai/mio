@@ -19,77 +19,46 @@ import {
   GmailModifyParams,
   GmailSendParams
 } from '../../../../shared/rpc-contract/google-write-params'
-import { defineMethod } from '../core'
+import { workspaceMethod } from './method-by-permission'
 import { attributedGoogleText, googleApiFmioller } from '../google-caller-api'
 
 export const GOOGLE_WRITE_METHODS = [
-  defineMethod({
-    name: 'google.gmail.draft',
-    permission: 'workspace',
-    params: GmailDraftParams,
-    handler: async (params, context) => {
-      const api = await googleApiFmioller(params, context, [params.replyTo, params.forward])
-      const body = await attributedGoogleText(params.body, params, context)
-      return saveGmailDraft(api, { ...params, ...(body === undefined ? {} : { body }) })
-    }
+  workspaceMethod('google.gmail.draft', GmailDraftParams, async (params, context) => {
+    const api = await googleApiFmioller(params, context, [params.replyTo, params.forward])
+    const body = await attributedGoogleText(params.body, params, context)
+    return saveGmailDraft(api, { ...params, ...(body === undefined ? {} : { body }) })
   }),
-  defineMethod({
-    name: 'google.gmail.send',
-    permission: 'workspace',
-    params: GmailSendParams,
-    handler: async (params, context) =>
-      sendGmailDraft(await googleApiFmioller(params, context), params.ref)
+  workspaceMethod('google.gmail.send', GmailSendParams, async (params, context) =>
+    sendGmailDraft(await googleApiFmioller(params, context), params.ref)
+  ),
+  workspaceMethod('google.gmail.modify', GmailModifyParams, async (params, context) =>
+    modifyGmail(await googleApiFmioller(params, context, params.refs), params)
+  ),
+  workspaceMethod('google.calendar.create', CalendarCreateParams, async (params, context) => {
+    const api = await googleApiFmioller(params, context)
+    const body = await attributedGoogleText(params.body, params, context)
+    return createCalendarEvent(api, {
+      ...params,
+      ...(body === undefined ? {} : { body }),
+      now: Date.now()
+    })
   }),
-  defineMethod({
-    name: 'google.gmail.modify',
-    permission: 'workspace',
-    params: GmailModifyParams,
-    handler: async (params, context) =>
-      modifyGmail(await googleApiFmioller(params, context, params.refs), params)
-  }),
-  defineMethod({
-    name: 'google.calendar.create',
-    permission: 'workspace',
-    params: CalendarCreateParams,
-    handler: async (params, context) => {
-      const api = await googleApiFmioller(params, context)
-      const body = await attributedGoogleText(params.body, params, context)
-      return createCalendarEvent(api, {
-        ...params,
-        ...(body === undefined ? {} : { body }),
-        now: Date.now()
-      })
-    }
-  }),
-  defineMethod({
-    name: 'google.calendar.update',
-    permission: 'workspace',
-    params: CalendarUpdateParams,
-    handler: async (params, context) =>
-      updateCalendarEvent(await googleApiFmioller(params, context), { ...params, now: Date.now() })
-  }),
-  defineMethod({
-    name: 'google.calendar.delete',
-    permission: 'workspace',
-    params: CalendarDeleteParams,
-    handler: async (params, context) =>
-      deleteCalendarEvent(await googleApiFmioller(params, context), { ...params, now: Date.now() })
-  }),
-  defineMethod({
-    name: 'google.calendar.respond',
-    permission: 'workspace',
-    params: CalendarRespondParams,
-    handler: async (params, context) =>
-      respondToCalendarEvent(await googleApiFmioller(params, context), {
-        ...params,
-        now: Date.now()
-      })
-  }),
-  defineMethod({
-    name: 'google.calendar.suggestTime',
-    permission: 'workspace',
-    params: CalendarSuggestTimeParams,
-    handler: async (params, context) =>
+  workspaceMethod('google.calendar.update', CalendarUpdateParams, async (params, context) =>
+    updateCalendarEvent(await googleApiFmioller(params, context), { ...params, now: Date.now() })
+  ),
+  workspaceMethod('google.calendar.delete', CalendarDeleteParams, async (params, context) =>
+    deleteCalendarEvent(await googleApiFmioller(params, context), { ...params, now: Date.now() })
+  ),
+  workspaceMethod('google.calendar.respond', CalendarRespondParams, async (params, context) =>
+    respondToCalendarEvent(await googleApiFmioller(params, context), {
+      ...params,
+      now: Date.now()
+    })
+  ),
+  workspaceMethod(
+    'google.calendar.suggestTime',
+    CalendarSuggestTimeParams,
+    async (params, context) =>
       suggestCalendarTime(await googleApiFmioller(params, context), { ...params, now: Date.now() })
-  })
+  )
 ] as const

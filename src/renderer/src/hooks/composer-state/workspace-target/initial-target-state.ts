@@ -1,26 +1,5 @@
-import type { ComposerModel } from '../composer-model'
+import type { ComposerTargetStoreModel } from './target-store-model'
 import type { ComposerInitialTargetModel } from './initial-target-model'
-
-type ComposerInitialTargetStateInput = Pick<
-  ComposerModel,
-  | 'actionableHostIds'
-  | 'eligibleRepos'
-  | 'decisions'
-  | 'initialProjectGroupId'
-  | 'initialRepoId'
-  | 'initialTaskSourceContext'
-  | 'initialWorkspaceTarget'
-  | 'initialWorkspaceStatus'
-  | 'newWorkspaceDraft'
-  | 'persistDraft'
-  | 'projectGroups'
-  | 'projectHostSetups'
-  | 'projects'
-  | 'repoIdOverride'
-  | 'seedActiveRepoId'
-  | 'workspaceHostScope'
-  | 'workspaceStatuses'
->
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isWorkspaceStatusId } from '../../../../../shared/workspace/status/workspace-statuses'
@@ -28,7 +7,7 @@ import { resolveWorkspaceCreationTarget } from '@/lib/workspace/creation/project
 import { findActionableFolderProjectGroup } from '@/lib/workspace/creation/new-workspace-project-options'
 import type { ProjectGroup } from '../../../../../shared/project/groups/project-group-types'
 
-export function useComposerInitialTargetState(input: ComposerInitialTargetStateInput) {
+export function useComposerInitialTargetState(input: ComposerTargetStoreModel) {
   const {
     actionableHostIds,
     decisions,

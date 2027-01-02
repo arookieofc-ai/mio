@@ -5,12 +5,10 @@ import {
   type RipgrepMatchMessage
 } from '../ripgrep/ripgrep-dense-match-json'
 import { normalizeSearchResult } from './search-match-count'
-import { escapeRegex } from '../text/regex-escaping'
 import type { SearchFileResult, SearchOptions, SearchResult } from './code-search-types'
 import { pushSearchMatch, sortedSearchFiles } from './text-search-match-accumulator'
 import { splitSearchGlobPatterns } from './text-search-glob-patterns'
 import {
-  joinSearchRoot,
   normalizeRelativePath,
   relativeToSearchRoot,
   resolveSearchResultPath
@@ -134,130 +132,6 @@ export function ingestRgJsonLine(
         matchStart: sub.start,
         matchLength: sub.end - sub.start,
         lineNumber,
-        maxResults
-      }) === 'stop'
-    ) {
-      return 'stop'
-    }
-  }
-  return 'continue'
-}
-
-/** Locate all columns in git-grep’s line-level hits; incompatible ERE queries return null for whole-line highlighting. */
-export function buildSubmatchRegex(
-  query: string,
-  opts: { useRegex?: boolean; wholeWord?: boolean; caseSensitive?: boolean }
-): RegExp | null {
-  let pattern = opts.useRegex ? query : escapeRegex(query)
-  if (opts.wholeWord) {
-    pattern = `\\b${pattern}\\b`
-  }
-  try {
-    return new RegExp(pattern, `g${opts.caseSensitive ? '' : 'i'}`)
-  } catch {
-    return null
-  }
-}
-
-export function ingestGitGrepLine(
-  line: string,
-  rootPath: string,
-  submatchRegex: RegExp | null,
-  acc: SearchAccumulator,
-  maxResults: number
-): 'continue' | 'stop' {
-  if (acc.totalMatches >= maxResults) {
-    return 'stop'
-  }
-  if (!line) {
-    return 'continue'
-  }
-
-  // Parse modern filename-NUL-line-NUL-content and retain colon output compatibility for older Git hosts.
-  const nullIdx = line.indexOf('\0')
-  if (nullIdx === -1) {
-    return 'continue'
-  }
-  const relPath = normalizeRelativePath(line.substring(0, nullIdx), rootPath)
-  const rest = line.substring(nullIdx + 1)
-  const secondNullIdx = rest.indexOf('\0')
-  let lineNumberText: string
-  let lineContent: string
-  if (secondNullIdx !== -1) {
-    lineNumberText = rest.substring(0, secondNullIdx)
-    lineContent = rest.substring(secondNullIdx + 1).replace(/\n$/, '')
-  } else {
-    const colonIdx = rest.indexOf(':')
-    if (colonIdx === -1) {
-      return 'continue'
-    }
-    lineNumberText = rest.substring(0, colonIdx)
-    lineContent = rest.substring(colonIdx + 1).replace(/\n$/, '')
-  }
-  if (!/^\d+$/.test(lineNumberText)) {
-    return 'continue'
-  }
-  const lineNum = Number(lineNumberText)
-
-  const absPath = joinSearchRoot(rootPath, relPath)
-  const getFileResult = (): SearchFileResult => {
-    let fileResult = acc.fileMap.get(absPath)
-    if (!fileResult) {
-      fileResult = { filePath: absPath, relativePath: relPath, matches: [], matchCount: 0 }
-      acc.fileMap.set(absPath, fileResult)
-    }
-    return fileResult
-  }
-
-  // Git-valid patterns can be invalid JS regexes; keep their hits with whole-line highlighting.
-  if (submatchRegex === null) {
-    const fileResult = getFileResult()
-    return pushSearchMatch({
-      fileResult,
-      accumulator: acc,
-      lineContent,
-      matchStart: 0,
-      matchLength: lineContent.length,
-      lineNumber: lineNum,
-      maxResults
-    })
-  }
-
-  submatchRegex.lastIndex = 0
-  let m: RegExpExecArray | null
-  let acceptedLineMatch = false
-  while ((m = submatchRegex.exec(lineContent)) !== null) {
-    const fileResult = getFileResult()
-    acceptedLineMatch = true
-    if (
-      pushSearchMatch({
-        fileResult,
-        accumulator: acc,
-        lineContent,
-        matchStart: m.index,
-        matchLength: m[0].length,
-        lineNumber: lineNum,
-        maxResults
-      }) === 'stop'
-    ) {
-      return 'stop'
-    }
-    // Prevent infinite loop on zero-length regex matches.
-    if (m[0].length === 0) {
-      submatchRegex.lastIndex++
-    }
-  }
-  // JS regex disagreement must not discard a Git-confirmed, navigable hit.
-  if (!acceptedLineMatch) {
-    const fileResult = getFileResult()
-    if (
-      pushSearchMatch({
-        fileResult,
-        accumulator: acc,
-        lineContent,
-        matchStart: 0,
-        matchLength: lineContent.length,
-        lineNumber: lineNum,
         maxResults
       }) === 'stop'
     ) {

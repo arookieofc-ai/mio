@@ -25,10 +25,10 @@ import type {
   LinearMcpIssueListRequest,
   LinearMcpIssueListResult
 } from '../../../../shared/linear/mcp-issue-list'
-import { RuntimeLinearContextCommands } from './runtime-linear-context-commands'
+import { RuntimeLinearStateCommands } from './runtime-linear-state-commands'
 import { linearPriorityLabel } from '../../../../shared/linear/priority-label'
 
-export class RuntimeLinearReadCommands extends RuntimeLinearContextCommands {
+export class RuntimeLinearReadCommands extends RuntimeLinearStateCommands {
   async linearTeamListForAgents(params: {
     workspaceId?: (string & {}) | 'all'
   }): Promise<LinearTeamListResult> {

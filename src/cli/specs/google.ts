@@ -1,4 +1,5 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
 const ON_THIS_COMPUTER =
@@ -6,24 +7,18 @@ const ON_THIS_COMPUTER =
 const OWNER_ONLY = "Owner only: refused from a bot's chat."
 
 export const GOOGLE_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['google', 'status'],
+  commandSpec('google status [--check]', {
     summary:
       'Show the Google client and accounts on this computer, which services work, and which bots may use them',
-    usage: 'mio google status [--check] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'check'],
     notes: [
       ON_THIS_COMPUTER,
       'Each service reads Ready, Needs permission (reconnect and allow it), API off (with the Google Cloud page that turns it on), or Blocked by your company admin.',
       '--check reads each service again now instead of showing the last check.'
     ],
     examples: ['mio google status', 'mio google status --check']
-  },
-  {
-    path: ['google', 'client', 'import'],
+  }),
+  commandSpec('google client import <file>', {
     summary: "Add your team's Google client (a Desktop app client file) to this computer",
-    usage: 'mio google client import <file> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'file'],
     positionalArgs: ['file'],
     notes: [
       'Create it once in Google Cloud Console: Credentials › Create credentials › OAuth client ID › Desktop app, then click Download JSON in the "OAuth client created" dialog.',
@@ -31,19 +26,16 @@ export const GOOGLE_COMMAND_SPECS: CommandSpec[] = [
       OWNER_ONLY
     ],
     examples: ['mio google client import ~/Downloads/client_secret_123.json']
-  },
-  {
-    path: ['google', 'client', 'export'],
+  }),
+  commandSpec('google client export --out <file>', {
     summary: "Save this computer's Google client as a file to hand to teammates",
-    usage: 'mio google client export --out <file> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'out'],
     notes: [
       'Writes the Desktop app client file back out, for a teammate to `mio google client import`. Google treats this kind of client as public; each person still signs in to their own account.',
       'Never contains anyone’s sign-in.',
       OWNER_ONLY
     ],
     examples: ['mio google client export --out ~/Desktop/acme-google-client.json']
-  },
+  }),
   {
     path: ['google', 'connect'],
     summary: 'Sign a Google account in on this computer',
@@ -62,11 +54,8 @@ export const GOOGLE_COMMAND_SPECS: CommandSpec[] = [
       'mio google connect --account me@example.com --services files'
     ]
   },
-  {
-    path: ['google', 'disconnect'],
+  commandSpec('google disconnect [--account <email>] [--revoke]', {
     summary: 'Remove a Google account from this computer, and optionally revoke it at Google',
-    usage: 'mio google disconnect [--account <email>] [--revoke] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'account', 'revoke'],
     booleanFlags: ['revoke'],
     notes: [
       'Without --revoke the sign-in is deleted here only; Google still lists the app under your account’s third-party access. --revoke cancels it at Google too.',
@@ -74,12 +63,9 @@ export const GOOGLE_COMMAND_SPECS: CommandSpec[] = [
       OWNER_ONLY
     ],
     examples: ['mio google disconnect', 'mio google disconnect --account me@example.com --revoke']
-  },
-  {
-    path: ['google', 'default'],
+  }),
+  commandSpec('google default [<email>]', {
     summary: 'Show or set the Google account used when a command or automation names none',
-    usage: 'mio google default [<email>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'account'],
     positionalArgs: ['account'],
     notes: [
       'Without --account, Google commands and automation rules use this account. The first account connected here is the default until you pick another; removing it makes the oldest one left the default.',
@@ -87,12 +73,9 @@ export const GOOGLE_COMMAND_SPECS: CommandSpec[] = [
       "From a bot's chat, works once Google is on for that bot; a bot with chosen accounts sees and picks only among them."
     ],
     examples: ['mio google default', 'mio google default me@example.com']
-  },
-  {
-    path: ['google', 'bot'],
+  }),
+  commandSpec('google bot <bot> --on|--off|--accounts <emails>', {
     summary: "Turn a bot's use of Google on or off, or choose its accounts",
-    usage: 'mio google bot <bot> --on|--off|--accounts <emails> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'on', 'off', 'accounts'],
     booleanFlags: ['on', 'off'],
     positionalArgs: ['bot'],
     notes: [
@@ -105,5 +88,5 @@ export const GOOGLE_COMMAND_SPECS: CommandSpec[] = [
       'mio google bot Scout --accounts me@work.com,me@gmail.com',
       'mio google bot Scout --off'
     ]
-  }
+  })
 ]

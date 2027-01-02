@@ -4,7 +4,7 @@ import {
   nativeChatSendShortcut,
   type NativeChatSendShortcut
 } from '../../../../../shared/native-chat/input/composer/native-chat-send-shortcut'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { SettingsRow, SettingsSegmentedControl } from '../form-controls/SettingsFormControls'
 
 const CHOICES: readonly NativeChatSendShortcut[] = ['enter', 'mod-enter']
@@ -14,9 +14,7 @@ export function NativeChatSendShortcutSetting({
   updateSettings,
   title,
   description
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+}: SettingsBinding & {
   title: string
   description: string
 }): React.JSX.Element {

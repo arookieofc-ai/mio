@@ -1,3 +1,4 @@
+import type { Merged, OnDesktopEvent } from '../../desktop-contracts'
 import type { DiffCommentBaseMutation } from '../../../file-review/diff-comment-mutation'
 import type {
   FolderWorkspaceCreateInput,
@@ -60,6 +61,11 @@ import type {
   WorktreeHeadIdentity
 } from '../../../worktree/types'
 
+type BranchRenameTarget = {
+  worktreeId: string
+  executionHostId?: ExecutionHostId
+}
+
 export type WorktreeApi = {
   /** Retired names prevent path reuse; fully spent tiers are compacted into a watermark. */
   listRetiredNames: (args: { repoId: string }) => Promise<RetiredNameRegistry>
@@ -84,7 +90,7 @@ export type WorktreeApi = {
   /** Absent on clients whose host cannot run an existing worktree's approved setup. */
   runApprovedSetup?: (args: RunApprovedWorktreeSetupArgs) => Promise<RunApprovedWorktreeSetupResult>
   /** Local creates report progress by creationId; remote/runtime creates emit nothing. */
-  onCreateProgress: (callback: (data: CreateWorktreeProgressEvent) => void) => () => void
+  onCreateProgress: OnDesktopEvent<CreateWorktreeProgressEvent>
   prefetchCreateBase: (args: { repoId: string; baseBranch?: string }) => Promise<void>
   resolvePrBase: (args: {
     repoId: string
@@ -170,38 +176,23 @@ export type WorktreeApi = {
   /** Last failure output; memory-only, cleared on restart or when the failure clears. */
   getBranchRenameFailureOutput: (args: { worktreeId: string }) => Promise<string | null>
   /** This app's own workspaces; paired-server workspaces go through the runtime's worktree.autoName methods. */
-  getBranchAutoRenameRetryAvailability: (args: {
-    worktreeId: string
-    executionHostId?: ExecutionHostId
-  }) => Promise<BranchAutoRenameRetryAvailability>
-  retryBranchAutoRename: (args: {
-    worktreeId: string
-    executionHostId?: ExecutionHostId
-  }) => Promise<BranchAutoRenameRetryResult>
+  getBranchAutoRenameRetryAvailability: (
+    args: BranchRenameTarget
+  ) => Promise<BranchAutoRenameRetryAvailability>
+  retryBranchAutoRename: (args: BranchRenameTarget) => Promise<BranchAutoRenameRetryResult>
   /** Keeps the current name: clears the error and stops automatic attempts, persisted. */
-  dismissBranchAutoRename: (args: {
-    worktreeId: string
-    executionHostId?: ExecutionHostId
-  }) => Promise<BranchAutoRenameDismissResult>
+  dismissBranchAutoRename: (args: BranchRenameTarget) => Promise<BranchAutoRenameDismissResult>
   /** Resolves when that running attempt finishes; null when it already had. */
-  waitBranchAutoRenameAttempt: (args: {
-    worktreeId: string
-    executionHostId?: ExecutionHostId
-    attemptId: number
-  }) => Promise<BranchAutoRenameRetryResult | null>
-  onBranchAutoRenameAttempt: (callback: (event: BranchAutoRenameAttemptEvent) => void) => () => void
-  onChanged: (callback: (data: { repoId: string }) => void) => () => void
-  onGitStatusMetadataChanged: (
-    callback: (data: GitStatusMetadataChangedEvent) => void
-  ) => () => void
-  onHeadIdentitiesChanged: (
-    callback: (data: { repoId: string; identities: WorktreeHeadIdentity[] }) => void
-  ) => () => void
-  onMetadataSet?: (callback: (set: WorkspaceMetadataSet) => void) => () => void
-  onBaseStatus: (callback: (data: WorktreeBaseStatusEvent) => void) => () => void
-  onRemoteBranchConflict: (
-    callback: (data: WorktreeRemoteBranchConflictEvent) => void
-  ) => () => void
+  waitBranchAutoRenameAttempt: (
+    args: Merged<BranchRenameTarget & { attemptId: number }>
+  ) => Promise<BranchAutoRenameRetryResult | null>
+  onBranchAutoRenameAttempt: OnDesktopEvent<BranchAutoRenameAttemptEvent>
+  onChanged: OnDesktopEvent<{ repoId: string }>
+  onGitStatusMetadataChanged: OnDesktopEvent<GitStatusMetadataChangedEvent>
+  onHeadIdentitiesChanged: OnDesktopEvent<{ repoId: string; identities: WorktreeHeadIdentity[] }>
+  onMetadataSet?: OnDesktopEvent<WorkspaceMetadataSet>
+  onBaseStatus: OnDesktopEvent<WorktreeBaseStatusEvent>
+  onRemoteBranchConflict: OnDesktopEvent<WorktreeRemoteBranchConflictEvent>
 }
 
 export type FolderWorkspacesApi = {
@@ -248,5 +239,5 @@ export type SparsePresetsApi = {
     directories: string[]
   }) => Promise<SparsePreset | SparsePresetFailure>
   remove: (args: { repoId: string; presetId: string }) => Promise<void>
-  onChanged: (callback: (data: { repoId: string }) => void) => () => void
+  onChanged: OnDesktopEvent<{ repoId: string }>
 }

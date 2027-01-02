@@ -1,46 +1,28 @@
-import type { ComposerModel } from '../composer-model'
-
-type GitHubSourceApplicationInput = Pick<
-  ComposerModel,
-  | 'branchAutoNameRef'
-  | 'lastAutoNameRef'
-  | 'linkedWorkItem'
-  | 'name'
-  | 'selectedRepoGitHubSourceContext'
-  | 'setBranchNameOverride'
-  | 'setBranchNameOverridePreservesNameEdits'
-  | 'setLinkedGitLabIssue'
-  | 'setLinkedGitLabMR'
-  | 'setLinkedIssue'
-  | 'setLinkedPR'
-  | 'setLinkedTaskSourceContext'
-  | 'setLinkedWorkItem'
-  | 'setName'
->
-
+import type { ComposerTargetState } from '../composer-target-state-contract'
 import { useCallback } from 'react'
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
 import { resolveGitHubWorkItemIdentity } from '../../../../../shared/new-workspace/github-work-item-identity'
 import { getLinkedWorkItemWorkspaceName } from '../../../../../shared/workspace/naming/workspace-name'
 import { shouldApplyWorkspaceSourceAutoName } from '../../../../../shared/new-workspace/workspace-source'
 
-export function useGitHubSourceApplication(input: GitHubSourceApplicationInput) {
+export function useGitHubSourceApplication(targetState: ComposerTargetState) {
   const {
-    branchAutoNameRef,
-    lastAutoNameRef,
     linkedWorkItem,
     name,
     selectedRepoGitHubSourceContext,
+    setLinkedTaskSourceContext,
+    setLinkedWorkItem,
+    setName
+  } = targetState.sourceContextState
+  const {
     setBranchNameOverride,
     setBranchNameOverridePreservesNameEdits,
     setLinkedGitLabIssue,
     setLinkedGitLabMR,
     setLinkedIssue,
-    setLinkedPR,
-    setLinkedTaskSourceContext,
-    setLinkedWorkItem,
-    setName
-  } = input
+    setLinkedPR
+  } = targetState.workspaceIdentityState
+  const { branchAutoNameRef, lastAutoNameRef } = targetState.asyncComposerState
 
   const applyLinkedWorkItem = useCallback(
     (item: GitHubWorkItem, options: { preserveBranchNameOverride?: boolean } = {}): void => {

@@ -1,10 +1,9 @@
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
 import { GENERAL_SETTING_ANCHORS } from '../general/general-setting-anchors'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
-import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 
 export function getEditorInlayHintsEntry(t: Translate = translate) {
   return {
@@ -22,22 +21,14 @@ export function getEditorInlayHintsEntry(t: Translate = translate) {
   }
 }
 
-export function EditorInlayHintsSetting({
-  settings,
-  updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}) {
+export function EditorInlayHintsSetting({ settings, updateSettings }: SettingsBinding) {
   const entry = getEditorInlayHintsEntry(useTranslate())
   return (
-    <SearchableSetting id={GENERAL_SETTING_ANCHORS.editorInlayHints} {...entry}>
-      <SettingsSwitchRow
-        label={entry.title}
-        description={entry.description}
-        checked={settings.editorInlayHints !== false}
-        onChange={() => updateSettings({ editorInlayHints: settings.editorInlayHints === false })}
-      />
-    </SearchableSetting>
+    <SearchableSwitch
+      id={GENERAL_SETTING_ANCHORS.editorInlayHints}
+      {...entry}
+      checked={settings.editorInlayHints !== false}
+      onChange={() => updateSettings({ editorInlayHints: settings.editorInlayHints === false })}
+    />
   )
 }

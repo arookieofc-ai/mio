@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   normalizePRAutoRefreshCadence,
@@ -89,11 +90,9 @@ export function PRAutoRefreshSetting({
   hostScope,
   settings,
   updateSettings
-}: {
+}: SettingsBinding<void | Promise<void>> & {
   /** The host chosen at the top of Settings; its timers (and its clients') are what change. */
   hostScope: SettingsHostScope
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
   const environmentId = runtimeTargetEnvironmentId(hostScope.target)

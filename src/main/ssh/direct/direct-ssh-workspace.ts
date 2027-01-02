@@ -42,15 +42,6 @@ export function createDirectSftpTimeoutError(timeoutMs: number): Error {
   })
 }
 
-export function isDirectSftpTimeout(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    'code' in error &&
-    typeof error.code === 'string' &&
-    error.code === SSH_SFTP_TIMEOUT_CODE
-  )
-}
-
 export function createDirectSftpOperation(options: DirectSshFileOptions): DirectSftpOperation {
   const timeoutMs = options.timeoutMs ?? DIRECT_SFTP_TIMEOUT_MS
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {

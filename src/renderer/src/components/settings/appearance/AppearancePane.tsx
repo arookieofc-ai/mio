@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useLayoutEffect } from 'react'
 
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 
 import { AppearanceInterfaceSection } from './AppearanceInterfaceSection'
 import { AppearanceWindowSidebarSection } from './AppearanceWindowSidebarSection'
@@ -45,9 +45,7 @@ import {
   type SettingsHostScope
 } from '../host-scope/settings-host-scope'
 
-type AppearancePaneProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type AppearancePaneProps = SettingsBinding & {
   applyTheme: (theme: 'system' | 'dark' | 'light') => void
   fontSuggestions: string[]
   terminalFontSuggestions: string[]
@@ -58,18 +56,9 @@ type AppearancePaneProps = {
   hostScope?: SettingsHostScope
 }
 
-export function AppearancePane({
-  settings,
-  updateSettings,
-  applyTheme,
-  fontSuggestions,
-  terminalFontSuggestions,
-  onRequestFontSuggestions,
-  systemPrefersDark,
-  terminalConfigImport,
-  warpThemes,
-  hostScope = LOCAL_SETTINGS_HOST_SCOPE
-}: AppearancePaneProps): React.JSX.Element {
+export function AppearancePane(props: AppearancePaneProps): React.JSX.Element {
+  const { settings, updateSettings, hostScope = LOCAL_SETTINGS_HOST_SCOPE } = props
+  const binding = { settings, updateSettings }
   const t = useTranslate()
   const searchQuery = useAppStore((state) => state.settingsSearchQuery)
   const appearanceAccordionDeepLink = useAppStore((state) => state.appearanceAccordionDeepLink)
@@ -158,11 +147,10 @@ export function AppearancePane({
       {interfaceMatches ? (
         <SettingsGroup title={interfaceTitle}>
           <AppearanceInterfaceSection
-            settings={settings}
-            updateSettings={updateSettings}
-            applyTheme={applyTheme}
-            fontSuggestions={fontSuggestions}
-            onRequestFontSuggestions={onRequestFontSuggestions}
+            {...binding}
+            applyTheme={props.applyTheme}
+            fontSuggestions={props.fontSuggestions}
+            onRequestFontSuggestions={props.onRequestFontSuggestions}
             isDesktopMac={isDesktopMac}
             isDesktopWindows={isDesktopWindows}
             forceVisiblePrimary={interfaceLabelMatches}
@@ -173,13 +161,12 @@ export function AppearancePane({
       {terminalMatches ? (
         <SettingsGroup title={terminalTitle}>
           <TerminalAppearanceSection
-            settings={settings}
-            updateSettings={updateSettings}
-            systemPrefersDark={systemPrefersDark}
-            terminalFontSuggestions={terminalFontSuggestions}
-            onRequestFontSuggestions={onRequestFontSuggestions}
-            terminalConfigImport={terminalConfigImport}
-            warpThemes={warpThemes}
+            {...binding}
+            systemPrefersDark={props.systemPrefersDark}
+            terminalFontSuggestions={props.terminalFontSuggestions}
+            onRequestFontSuggestions={props.onRequestFontSuggestions}
+            terminalConfigImport={props.terminalConfigImport}
+            warpThemes={props.warpThemes}
             forceVisiblePrimary={terminalLabelMatches}
             hostScope={hostScope}
           />
@@ -189,8 +176,7 @@ export function AppearancePane({
       {windowMatches ? (
         <SettingsGroup title={windowSidebarTitle}>
           <AppearanceWindowSidebarSection
-            settings={settings}
-            updateSettings={updateSettings}
+            {...binding}
             tilingWindowModeEntry={tilingWindowModeEntry}
             workspaceCardLayoutEntry={workspaceCardLayoutEntry}
             forceVisiblePrimary={windowLabelMatches}

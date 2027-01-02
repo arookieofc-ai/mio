@@ -1,6 +1,6 @@
 // The Gmail message shape Mio reads, and what it takes from one: headers, text and attachments.
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { GmailAttachment } from '../../shared/google/google-read-types'
 import { htmlMessageToText } from './google-html-text'
 
@@ -30,30 +30,24 @@ export const PartSchema: z.ZodType<Part> = lazyZodSchema(() =>
     })
   )
 )
-export const MessageSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string(),
-    threadId: z.string(),
-    snippet: z.string().optional(),
-    labelIds: z.array(z.string()).optional(),
-    internalDate: z.string().optional(),
-    payload: PartSchema.optional()
-  })
-)
+export const MessageSchema = lazyZodObject(() => ({
+  id: z.string(),
+  threadId: z.string(),
+  snippet: z.string().optional(),
+  labelIds: z.array(z.string()).optional(),
+  internalDate: z.string().optional(),
+  payload: PartSchema.optional()
+}))
 export type Message = z.infer<typeof MessageSchema>
-export const ThreadSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string(),
-    messages: z.array(MessageSchema).default([])
-  })
-)
-export const ThreadListSchema = lazyZodSchema(() =>
-  z.object({
-    threads: z.array(z.object({ id: z.string() })).default([]),
-    nextPageToken: z.string().optional(),
-    resultSizeEstimate: z.number().optional()
-  })
-)
+export const ThreadSchema = lazyZodObject(() => ({
+  id: z.string(),
+  messages: z.array(MessageSchema).default([])
+}))
+export const ThreadListSchema = lazyZodObject(() => ({
+  threads: z.array(z.object({ id: z.string() })).default([]),
+  nextPageToken: z.string().optional(),
+  resultSizeEstimate: z.number().optional()
+}))
 
 export const header = (message: Message, name: string): string | undefined =>
   message.payload?.headers?.find((entry) => entry.name.toLowerCase() === name.toLowerCase())?.value

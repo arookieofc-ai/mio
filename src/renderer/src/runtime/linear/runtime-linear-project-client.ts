@@ -1,3 +1,4 @@
+import type { LinearApi } from '../../../../shared/desktop-api/api/work-items/linear-api'
 import type { LinearIssue } from '../../../../shared/linear/issue-types'
 import type {
   LinearCustomViewModel,
@@ -14,25 +15,24 @@ import type {
   LinearWorkspaceSelection
 } from '../../../../shared/linear/workspace-types'
 import { isRuntimeProviderSearchQueryWithinLimit } from '../issue-search/runtime-provider-search-bounds'
-import { callRuntimeRpc } from '../rpc/calls/runtime-rpc-call'
 import {
   getLinearRuntimeTarget,
+  requestLinear,
+  type LinearRequestMethod,
   linearReadForce,
   type LinearCreateProjectResult,
   type LinearReadOptions
 } from './runtime-linear-client'
 import type { RowLessSource as RuntimeLinearSettings } from '../hosts/selection/default-creation-host'
 
-function runLinearRequest<Result>(
+function runLinearRequest<M extends LinearRequestMethod>(
   settings: RuntimeLinearSettings,
-  method: string,
-  params: unknown,
-  localRequest: () => Promise<Result>
-): Promise<Result> {
+  method: M,
+  params: Parameters<LinearApi[M]>[0],
+  localOverride?: LinearApi[M]
+) {
   const target = getLinearRuntimeTarget(settings)
-  return target.kind === 'environment'
-    ? callRuntimeRpc<Result>(target, method, params, { timeoutMs: 30_000 })
-    : localRequest()
+  return requestLinear(target, method, params, localOverride)
 }
 
 export async function linearListTeams(
@@ -40,9 +40,7 @@ export async function linearListTeams(
   workspaceId?: LinearWorkspaceSelection | null
 ): Promise<LinearTeam[]> {
   const params = workspaceId ? { workspaceId } : undefined
-  return runLinearRequest(settings, 'linear.listTeams', params, () =>
-    window.api.linear.listTeams(params)
-  )
+  return runLinearRequest(settings, 'listTeams', params)
 }
 
 export async function linearListProjects(
@@ -61,36 +59,18 @@ export async function linearListProjects(
     workspaceId: workspaceId ?? undefined,
     ...linearReadForce(options)
   }
-  return runLinearRequest<LinearCollectionResult<LinearProjectSummary>>(
-    settings,
-    'linear.listProjects',
-    params,
-    async () =>
-      typeof window.api.linear.listProjects === 'function'
-        ? window.api.linear.listProjects(params)
-        : { items: [] }
+  return runLinearRequest(settings, 'listProjects', params, async () =>
+    typeof window.api.linear.listProjects === 'function'
+      ? window.api.linear.listProjects(params)
+      : { items: [] }
   )
 }
 
 export async function linearCreateProject(
   settings: RuntimeLinearSettings,
-  args: {
-    name: string
-    description?: string
-    content?: string
-    teamIds: string[]
-    workspaceId?: string
-    leadId?: string | null
-    memberIds?: string[]
-    labelIds?: string[]
-    priority?: number
-    startDate?: string
-    targetDate?: string
-  }
+  args: Parameters<LinearApi['createProject']>[0]
 ): Promise<LinearCreateProjectResult> {
-  return runLinearRequest(settings, 'linear.createProject', args, () =>
-    window.api.linear.createProject(args)
-  )
+  return runLinearRequest(settings, 'createProject', args)
 }
 
 export async function linearGetProject(
@@ -100,9 +80,7 @@ export async function linearGetProject(
   options?: LinearReadOptions
 ): Promise<LinearProjectDetail | null> {
   const params = { id, workspaceId, ...linearReadForce(options) }
-  return runLinearRequest(settings, 'linear.getProject', params, () =>
-    window.api.linear.getProject(params)
-  )
+  return runLinearRequest(settings, 'getProject', params)
 }
 
 export async function linearListProjectIssues(
@@ -113,9 +91,7 @@ export async function linearListProjectIssues(
   options?: LinearReadOptions
 ): Promise<LinearCollectionResult<LinearIssue>> {
   const params = { projectId, limit, workspaceId, ...linearReadForce(options) }
-  return runLinearRequest(settings, 'linear.listProjectIssues', params, () =>
-    window.api.linear.listProjectIssues(params)
-  )
+  return runLinearRequest(settings, 'listProjectIssues', params)
 }
 
 export async function linearListCustomViews(
@@ -131,9 +107,7 @@ export async function linearListCustomViews(
     workspaceId: workspaceId ?? undefined,
     ...linearReadForce(options)
   }
-  return runLinearRequest(settings, 'linear.listCustomViews', params, () =>
-    window.api.linear.listCustomViews(params)
-  )
+  return runLinearRequest(settings, 'listCustomViews', params)
 }
 
 export async function linearGetCustomView(
@@ -144,9 +118,7 @@ export async function linearGetCustomView(
   options?: LinearReadOptions
 ): Promise<LinearCustomViewSummary | null> {
   const params = { viewId, model, workspaceId, ...linearReadForce(options) }
-  return runLinearRequest(settings, 'linear.getCustomView', params, () =>
-    window.api.linear.getCustomView(params)
-  )
+  return runLinearRequest(settings, 'getCustomView', params)
 }
 
 export async function linearListCustomViewIssues(
@@ -157,9 +129,7 @@ export async function linearListCustomViewIssues(
   options?: LinearReadOptions
 ): Promise<LinearCollectionResult<LinearIssue>> {
   const params = { viewId, limit, workspaceId, ...linearReadForce(options) }
-  return runLinearRequest(settings, 'linear.listCustomViewIssues', params, () =>
-    window.api.linear.listCustomViewIssues(params)
-  )
+  return runLinearRequest(settings, 'listCustomViewIssues', params)
 }
 
 export async function linearListCustomViewProjects(
@@ -170,9 +140,7 @@ export async function linearListCustomViewProjects(
   options?: LinearReadOptions
 ): Promise<LinearCollectionResult<LinearProjectSummary>> {
   const params = { viewId, limit, workspaceId, ...linearReadForce(options) }
-  return runLinearRequest(settings, 'linear.listCustomViewProjects', params, () =>
-    window.api.linear.listCustomViewProjects(params)
-  )
+  return runLinearRequest(settings, 'listCustomViewProjects', params)
 }
 
 export async function linearTeamStates(
@@ -181,9 +149,7 @@ export async function linearTeamStates(
   workspaceId?: string | null
 ): Promise<LinearWorkflowState[]> {
   const params = { teamId, workspaceId: workspaceId ?? undefined }
-  return runLinearRequest(settings, 'linear.teamStates', params, () =>
-    window.api.linear.teamStates(params)
-  )
+  return runLinearRequest(settings, 'teamStates', params)
 }
 
 export async function linearTeamLabels(
@@ -192,9 +158,7 @@ export async function linearTeamLabels(
   workspaceId?: string | null
 ): Promise<LinearLabel[]> {
   const params = { teamId, workspaceId: workspaceId ?? undefined }
-  return runLinearRequest(settings, 'linear.teamLabels', params, () =>
-    window.api.linear.teamLabels(params)
-  )
+  return runLinearRequest(settings, 'teamLabels', params)
 }
 
 export async function linearTeamMembers(
@@ -203,7 +167,5 @@ export async function linearTeamMembers(
   workspaceId?: string | null
 ): Promise<LinearMember[]> {
   const params = { teamId, workspaceId: workspaceId ?? undefined }
-  return runLinearRequest(settings, 'linear.teamMembers', params, () =>
-    window.api.linear.teamMembers(params)
-  )
+  return runLinearRequest(settings, 'teamMembers', params)
 }

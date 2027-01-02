@@ -221,8 +221,3 @@ export function useBotItemsPageLaunch(id: string | undefined): BotItemsPageLaunc
   )
   return launch
 }
-
-/** What the page's push asked for; the list for anything else. Spent as the page leaves. */
-export function useBotItemsPageOpen(id: string | undefined): BotPanelOpen {
-  return useBotItemsPageLaunch(id).open
-}

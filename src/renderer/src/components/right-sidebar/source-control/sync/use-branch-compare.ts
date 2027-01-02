@@ -1,12 +1,11 @@
+import type { SourceControlPanelState } from '../panel/use-panel-state'
 import { useCallback, useEffect, useRef } from 'react'
 import { requireGitOwnerTarget } from './worktree-git-owner-target'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { sourceControlConnectionId, useSourceControlScope } from '../panel/worktree-scope'
 import { getRuntimeGitBranchCompare } from '@/runtime/source-control/git/runtime-git-diff-client'
 import { useAppStore } from '@/store/index'
 import { createLoadingBranchCompareSummary } from '@/store/slices/editor/git/branch-compare-state'
-import type { GitUpstreamStatus } from '../../../../../../shared/git/status/git-status-types'
 import { shouldClearBranchCompareForMissingBase } from '../../../../../../shared/source-control/decisions/source-control-base-ref-resolution'
 import { slowTaskRequiredIdleMs } from '../../../../lib/source-control/refresh/coalesced-poll-runner'
 import { useBranchCompareRefreshTriggers } from './use-branch-compare-refresh-triggers'
@@ -35,27 +34,19 @@ function branchCompareAllowedAt(pacing: BranchComparePacing | undefined): number
   )
 }
 
-export function useSourceControlBranchCompare({
-  activeRepoTarget,
-  activeWorktreeId,
-  worktreePath,
-  compareBaseRef,
-  isFolder,
-  branchName,
-  isBranchVisible,
-  activeGitStatusHead,
-  remoteStatus
-}: {
-  activeRepoTarget: RuntimeClientTarget | null
-  activeWorktreeId: string | null
-  worktreePath: string | null
+export function useSourceControlBranchCompare(
+  {
+    activeRepoTarget,
+    activeWorktreeId,
+    worktreePath,
+    isFolder,
+    branchName,
+    isGitBranchVisible: isBranchVisible,
+    activeGitStatusHead,
+    remoteStatus
+  }: SourceControlPanelState,
   compareBaseRef: string | null
-  isFolder: boolean
-  branchName: string
-  isBranchVisible: boolean
-  activeGitStatusHead: string | null
-  remoteStatus: GitUpstreamStatus | undefined
-}) {
+) {
   const scope = useSourceControlScope()
   const branchCompareInFlightRef = useRef(false)
   const branchCompareRerunRef = useRef<BranchCompareRefreshKind | null>(null)

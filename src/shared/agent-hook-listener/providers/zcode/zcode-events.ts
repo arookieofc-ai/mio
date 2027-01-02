@@ -1,11 +1,7 @@
 import { isAskUserQuestionTool } from '../../../agent-status/lifecycle/agent-question-answered-intent'
-import {
-  normalizeAgentStatusPayload,
-  type ParsedAgentStatusPayload
-} from '../../../agent-status/contracts/agent-status-types'
-import type { HookListenerState } from '../../listener-state'
+import { normalizeAgentStatusPayload } from '../../../agent-status/contracts/agent-status-types'
 import { shouldIgnoreCompactContinuationUserPromptSubmit } from '../../prompt-fields'
-import { resolveProviderTurnFields } from '../../provider-event-routing'
+import { resolveProviderTurnFields, type HookNormalizer } from '../../provider-event-routing'
 import { readString } from '../../tool-input-preview'
 
 // ZCode configured-runner-input emits Claude-compatible aliases beside native camelCase; reuse Claude tool fields with ZCode identity.
@@ -51,13 +47,13 @@ function readZCodeTurn(eventName: unknown, hookPayload: Record<string, unknown>)
   }
 }
 
-export function normalizeZCodeEvent(
-  state: HookListenerState,
-  eventName: unknown,
-  promptText: string,
-  paneKey: string,
-  hookPayload: Record<string, unknown>
-): ParsedAgentStatusPayload | null {
+export const normalizeZCodeEvent: HookNormalizer = function (
+  state,
+  eventName,
+  promptText,
+  paneKey,
+  hookPayload
+) {
   if (shouldIgnoreCompactContinuationUserPromptSubmit(eventName, promptText)) {
     return null
   }

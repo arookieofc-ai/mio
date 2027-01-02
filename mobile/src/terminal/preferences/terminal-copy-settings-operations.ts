@@ -1,4 +1,4 @@
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import type { RpcCompatibleReader } from '../../transport/rpc/rpc-operation-contract'
 import {
   settingsResult,
@@ -18,12 +18,8 @@ function onByDefaultSettingReader<Variant extends string>(
   }
 }
 
-export const terminalCopyTrimsGutterRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'settings.terminal-copy-trims-gutter-or-skip',
-    method: 'settings.get',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: onByDefaultSettingReader('terminalCopyTrimsGutter', 'copy-trims-gutter')
-  })
-)
+export const terminalCopyTrimsGutterRead = deferredRpc.successOrSkip({
+  name: 'settings.terminal-copy-trims-gutter-or-skip',
+  method: 'settings.get',
+  read: onByDefaultSettingReader('terminalCopyTrimsGutter', 'copy-trims-gutter')
+})

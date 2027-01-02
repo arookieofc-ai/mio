@@ -1,3 +1,8 @@
+import {
+  deferred,
+  okProvider,
+  resetRateLimitProviderMocks
+} from './rate-limit-service-test-harness'
 import { cpSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,71 +13,10 @@ import { RateLimitService } from './rate-limit-service'
 import { fetchActiveClaudeRateLimits } from '../providers/claude/claude-active-usage-fetch'
 import { fetchCodexRateLimits } from '../providers/codex/codex-fetcher'
 import { fetchZcodeRateLimits } from '../providers/zcode/zcode-usage-fetcher'
-import {
-  deferred,
-  okProvider,
-  resetRateLimitProviderMocks
-} from './rate-limit-service-test-harness'
-
-vi.mock('../providers/claude/claude-active-usage-fetch', () => ({
-  fetchActiveClaudeRateLimits: vi.fn()
-}))
-vi.mock('../providers/claude/claude-managed-account-usage', () => ({
-  fetchInactiveClaudeAccountUsage: vi.fn()
-}))
-
-vi.mock('../providers/codex/codex-fetcher', () => ({
-  consumeCodexRateLimitResetCredit: vi.fn(),
-  fetchCodexRateLimits: vi.fn()
-}))
-
-vi.mock('../providers/gemini/gemini-usage-fetcher', () => ({
-  fetchGeminiRateLimits: vi.fn()
-}))
-
-vi.mock('../providers/muse/muse-usage-fetcher', () => ({
-  fetchMuseRateLimits: vi.fn()
-}))
-
-vi.mock('../providers/antigravity/antigravity-usage-fetcher', () => ({
-  fetchAntigravityRateLimits: vi.fn()
-}))
-
-vi.mock('../providers/kimi/kimi-fetcher', () => ({
-  fetchKimiRateLimits: vi.fn()
-}))
-
-vi.mock('../providers/opencode-go/opencode-go-usage-source-selection', () => ({
-  fetchOpenCodeGoUsage: vi.fn()
-}))
 
 vi.mock('../providers/zcode/zcode-usage-fetcher', () => ({
   fetchZcodeRateLimits: vi.fn(),
   hasZcodeCliPlanCredentials: vi.fn(() => false)
-}))
-
-vi.mock('../providers/minimax/minimax-fetcher', () => ({
-  fetchMiniMaxRateLimits: vi.fn()
-}))
-
-vi.mock('../providers/grok/grok-fetcher', () => ({
-  fetchGrokRateLimits: vi.fn()
-}))
-
-vi.mock('../providers/cursor/cursor-fetcher', () => ({
-  fetchCursorRateLimits: vi.fn()
-}))
-
-vi.mock('../providers/cursor/cursor-auth', () => ({
-  readCursorAuthSession: vi.fn()
-}))
-
-vi.mock('../providers/grok/grok-auth', () => ({
-  readGrokAuthSession: vi.fn(() => ({ status: 'missing' }))
-}))
-
-vi.mock('../../minimax/minimax-cookie-store', () => ({
-  hasMiniMaxSessionCookie: vi.fn(() => false)
 }))
 
 vi.mock('../../minimax/minimax-api-key-store', () => ({

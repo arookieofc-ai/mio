@@ -135,13 +135,11 @@ export const ACTIVE_FAILURE_REFETCH_MS = MIN_POLL_MS
 // Back off persistent failures up to poll cadence instead of repeatedly hitting the 30s floor.
 export const MAX_ACTIVE_FAILURE_REFETCH_MS = DEFAULT_POLL_MS
 export const MAX_ACTIVE_FAILURE_STREAK = 8
-// Dedicated cycles retry only the failing provider; other providers need fetchAll.
-export const INDIVIDUALLY_REFRESHABLE_PROVIDERS: ReadonlySet<ActiveRateLimitProvider> = new Set([
-  'claude',
-  'codex',
-  'grok',
-  'kimi'
-])
+// Active-window retries check Claude first. Forced requests have a separate queue priority.
+export const INDIVIDUAL_REFRESH_ORDER = ['claude', 'codex', 'grok', 'kimi'] as const
+export const INDIVIDUALLY_REFRESHABLE_PROVIDERS: ReadonlySet<ActiveRateLimitProvider> = new Set(
+  INDIVIDUAL_REFRESH_ORDER
+)
 export const STALE_THRESHOLD_MS = 30 * 60 * 1000
 // 429 Retry-After and an idle Claude login's lapsed token outlast generic expiry; keep informational quota visible.
 export const LONG_STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000

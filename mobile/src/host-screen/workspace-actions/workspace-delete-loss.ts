@@ -8,7 +8,7 @@ import {
   gitStatusSummaryQuery,
   serverGitStatusSummaryQuery
 } from '../../source-control/changes/mobile-git-status-query'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
@@ -16,22 +16,18 @@ import type { Worktree } from '../../worktree/workspace-list/workspace-list-type
 type AtRiskLocalFiles = Pick<WorktreeAtRiskLocalFiles, 'count' | 'samplePaths' | 'complete'>
 
 // Hosts from before phones could ask refuse it; the confirm then names no ignored files.
-const atRiskLocalFilesRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.at-risk-local-files-or-skip',
-    method: 'git.atRiskLocalFiles',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'at-risk-local-files',
-      z.looseObject({
-        count: z.number(),
-        samplePaths: z.array(z.string()),
-        complete: z.boolean()
-      })
-    )
-  })
-)
+const atRiskLocalFilesRead = deferredRpc.successOrSkip({
+  name: 'git.at-risk-local-files-or-skip',
+  method: 'git.atRiskLocalFiles',
+  read: rpcResultVariant(
+    'at-risk-local-files',
+    z.looseObject({
+      count: z.number(),
+      samplePaths: z.array(z.string()),
+      complete: z.boolean()
+    })
+  )
+})
 
 function isOlderHostRefusal(code: string): boolean {
   return code === 'method_not_found' || code === 'forbidden'

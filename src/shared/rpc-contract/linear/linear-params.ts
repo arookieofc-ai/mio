@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { OptionalFiniteNumber, OptionalString, requiredString } from '../rpc-param-primitives'
 
 export const VALID_CUSTOM_VIEW_MODELS = ['issue', 'project'] as const
@@ -10,11 +10,9 @@ export const LinearLabelIds = lazyZodSchema(() =>
   z.array(requiredString('Invalid label ID')).optional()
 )
 
-export const Connect = lazyZodSchema(() =>
-  z.object({
-    apiKey: requiredString('Invalid API key')
-  })
-)
+export const Connect = lazyZodObject(() => ({
+  apiKey: requiredString('Invalid API key')
+}))
 
 export const WorkspaceSelection = lazyZodSchema(() =>
   z
@@ -28,49 +26,39 @@ export const ConcreteWorkspaceId = requiredString(
   'Concrete Linear workspace ID is required'
 ).refine((value) => value !== 'all', 'Concrete Linear workspace ID is required')
 
-export const SelectWorkspace = lazyZodSchema(() =>
-  z.object({
-    workspaceId: requiredString('Workspace ID is required')
-  })
-)
+export const SelectWorkspace = lazyZodObject(() => ({
+  workspaceId: requiredString('Workspace ID is required')
+}))
 
-export const SearchIssues = lazyZodSchema(() =>
-  z.object({
-    query: requiredString('Missing query'),
-    limit: OptionalFiniteNumber,
-    workspaceId: OptionalString
-  })
-)
+export const SearchIssues = lazyZodObject(() => ({
+  query: requiredString('Missing query'),
+  limit: OptionalFiniteNumber,
+  workspaceId: OptionalString
+}))
 
-export const CreateIssue = lazyZodSchema(() =>
-  z.object({
-    teamId: requiredString('Team ID is required'),
-    title: requiredString('Title is required'),
-    description: OptionalString,
-    workspaceId: OptionalString,
-    parentIssueId: OptionalString,
-    projectId: z.union([z.string(), z.null()]).optional(),
-    stateId: OptionalString,
-    priority: LinearPriority,
-    assigneeId: z.union([z.string(), z.null()]).optional(),
-    labelIds: LinearLabelIds
-  })
-)
+export const CreateIssue = lazyZodObject(() => ({
+  teamId: requiredString('Team ID is required'),
+  title: requiredString('Title is required'),
+  description: OptionalString,
+  workspaceId: OptionalString,
+  parentIssueId: OptionalString,
+  projectId: z.union([z.string(), z.null()]).optional(),
+  stateId: OptionalString,
+  priority: LinearPriority,
+  assigneeId: z.union([z.string(), z.null()]).optional(),
+  labelIds: LinearLabelIds
+}))
 
-export const IssueId = lazyZodSchema(() =>
-  z.object({
-    id: requiredString('Issue ID is required'),
-    workspaceId: OptionalString
-  })
-)
+export const IssueId = lazyZodObject(() => ({
+  id: requiredString('Issue ID is required'),
+  workspaceId: OptionalString
+}))
 
-export const IssueComment = lazyZodSchema(() =>
-  z.object({
-    issueId: requiredString('Issue ID is required'),
-    body: requiredString('Comment body is required'),
-    workspaceId: OptionalString
-  })
-)
+export const IssueComment = lazyZodObject(() => ({
+  issueId: requiredString('Issue ID is required'),
+  body: requiredString('Comment body is required'),
+  workspaceId: OptionalString
+}))
 
 export const ListProjects = lazyZodSchema(() =>
   z
@@ -83,77 +71,61 @@ export const ListProjects = lazyZodSchema(() =>
     .optional()
 )
 
-export const ProjectId = lazyZodSchema(() =>
-  z.object({
-    id: requiredString('Project ID is required'),
-    workspaceId: ConcreteWorkspaceId,
-    force: z.boolean().optional()
-  })
-)
+export const ProjectId = lazyZodObject(() => ({
+  id: requiredString('Project ID is required'),
+  workspaceId: ConcreteWorkspaceId,
+  force: z.boolean().optional()
+}))
 
-export const ProjectIssues = lazyZodSchema(() =>
-  z.object({
-    projectId: requiredString('Project ID is required'),
-    limit: OptionalFiniteNumber,
-    workspaceId: ConcreteWorkspaceId,
-    force: z.boolean().optional()
-  })
-)
+export const ProjectIssues = lazyZodObject(() => ({
+  projectId: requiredString('Project ID is required'),
+  limit: OptionalFiniteNumber,
+  workspaceId: ConcreteWorkspaceId,
+  force: z.boolean().optional()
+}))
 
-export const ListCustomViews = lazyZodSchema(() =>
-  z.object({
-    model: z.enum(VALID_CUSTOM_VIEW_MODELS),
-    limit: OptionalFiniteNumber,
-    workspaceId: OptionalString,
-    force: z.boolean().optional()
-  })
-)
+export const ListCustomViews = lazyZodObject(() => ({
+  model: z.enum(VALID_CUSTOM_VIEW_MODELS),
+  limit: OptionalFiniteNumber,
+  workspaceId: OptionalString,
+  force: z.boolean().optional()
+}))
 
-export const CustomViewId = lazyZodSchema(() =>
-  z.object({
-    viewId: requiredString('Custom view ID is required'),
-    model: z.enum(VALID_CUSTOM_VIEW_MODELS),
-    workspaceId: ConcreteWorkspaceId,
-    force: z.boolean().optional()
-  })
-)
+export const CustomViewId = lazyZodObject(() => ({
+  viewId: requiredString('Custom view ID is required'),
+  model: z.enum(VALID_CUSTOM_VIEW_MODELS),
+  workspaceId: ConcreteWorkspaceId,
+  force: z.boolean().optional()
+}))
 
-export const CustomViewContents = lazyZodSchema(() =>
-  z.object({
-    viewId: requiredString('Custom view ID is required'),
-    limit: OptionalFiniteNumber,
-    workspaceId: ConcreteWorkspaceId,
-    force: z.boolean().optional()
-  })
-)
+export const CustomViewContents = lazyZodObject(() => ({
+  viewId: requiredString('Custom view ID is required'),
+  limit: OptionalFiniteNumber,
+  workspaceId: ConcreteWorkspaceId,
+  force: z.boolean().optional()
+}))
 
-export const TeamId = lazyZodSchema(() =>
-  z.object({
-    teamId: requiredString('Team ID is required'),
-    workspaceId: OptionalString
-  })
-)
+export const TeamId = lazyZodObject(() => ({
+  teamId: requiredString('Team ID is required'),
+  workspaceId: OptionalString
+}))
 
-export const IssueUpdate = lazyZodSchema(() =>
-  z.object({
-    id: requiredString('Issue ID is required'),
-    workspaceId: OptionalString,
-    updates: z.object({
-      stateId: OptionalString,
-      title: OptionalString,
-      description: z.string().optional(),
-      assigneeId: z.union([z.string(), z.null()]).optional(),
-      estimate: z.union([z.number().int().min(0), z.null()]).optional(),
-      priority: z.number().int().min(0).max(4).optional(),
-      labelIds: z.array(z.string()).optional(),
-      projectId: z.union([z.string(), z.null()]).optional()
-    })
+export const IssueUpdate = lazyZodObject(() => ({
+  id: requiredString('Issue ID is required'),
+  workspaceId: OptionalString,
+  updates: z.object({
+    stateId: OptionalString,
+    title: OptionalString,
+    description: z.string().optional(),
+    assigneeId: z.union([z.string(), z.null()]).optional(),
+    estimate: z.union([z.number().int().min(0), z.null()]).optional(),
+    priority: z.number().int().min(0).max(4).optional(),
+    labelIds: z.array(z.string()).optional(),
+    projectId: z.union([z.string(), z.null()]).optional()
   })
-)
+}))
 
-export const LinearIssueCommentsParams = lazyZodSchema(() =>
-  z.object({
-    issueId: requiredString('Issue ID is required'),
-    workspaceId: OptionalString
-  })
-)
+export const LinearIssueCommentsParams = lazyZodObject(() => ({
+  issueId: requiredString('Issue ID is required'),
+  workspaceId: OptionalString
+}))

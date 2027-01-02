@@ -1,29 +1,23 @@
+import type { SourceControlHostedReviewState } from './use-hosted-review-state'
+import type { SourceControlPanelState } from '../panel/use-panel-state'
 import { useMemo } from 'react'
-import type { HostedReviewInfo } from '../../../../../../shared/source-control/hosted-review/hosted-review-contracts'
 import {
   hasPositiveHostedReviewNumberLink,
   hasResolvableHostedReviewPushTargetLink,
   resolveHostedReviewPushTargetForActions
 } from '../../../../../../shared/source-control/hosted-review/hosted-review-push-target'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
 
-export function useSourceControlLinkedReviews({
-  activePrFromQueue,
-  activeRepo,
-  activeWorktree,
-  branchName,
-  hostedReview,
-  hostedReviewEntry,
-  remoteStatus
-}: {
-  activePrFromQueue: SourceControlWorktreeContext['activePrFromQueue']
-  activeRepo: SourceControlWorktreeContext['activeRepo']
-  activeWorktree: SourceControlWorktreeContext['activeWorktree']
-  branchName: string
-  hostedReview: HostedReviewInfo | null
-  hostedReviewEntry: SourceControlWorktreeContext['hostedReviewEntry']
-  remoteStatus: SourceControlWorktreeContext['remoteStatus']
-}) {
+export function useSourceControlLinkedReviews(
+  {
+    activeRepo,
+    activeWorktree,
+    branchName,
+    hostedReviewEntry,
+    remoteStatus
+  }: SourceControlPanelState,
+  { currentPrFromQueue, hasSuppressedGitHubPR, hostedReview }: SourceControlHostedReviewState
+) {
+  const activePrFromQueue = hasSuppressedGitHubPR ? null : currentPrFromQueue
   const linkedGitHubPR = activeWorktree?.linkedPR ?? null
   const fallbackGitHubPRNumber = linkedGitHubPR == null ? (activePrFromQueue?.number ?? null) : null
   const linkedGitLabMR = activeWorktree?.linkedGitLabMR ?? null

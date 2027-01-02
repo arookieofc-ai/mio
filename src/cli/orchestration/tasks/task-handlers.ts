@@ -1,6 +1,6 @@
 import type { CommandHandler } from '../../dispatch/dispatch'
 import { printResult } from '../../output/command-result-output'
-import { printOrchestrationResult } from '../agent-view'
+import { printOrchestrationCommand } from '../agent-view'
 import {
   TASK_LIST_VIEW,
   TASK_RECEIPT_VIEW,
@@ -66,11 +66,12 @@ export const ORCHESTRATION_TASK_HANDLERS: Record<string, CommandHandler> = {
       'orchestration.taskCreate',
       { ...params, callerTerminalHandle }
     )
-    if (!flags.has('full')) {
-      printOrchestrationResult(result, json, TASK_RECEIPT_VIEW)
-      return
-    }
-    printResult(result, json, (r) => `Created ${r.task.id} [${r.task.status}]`)
+    printOrchestrationCommand(
+      result,
+      { flags, json },
+      TASK_RECEIPT_VIEW,
+      (r) => `Created ${r.task.id} [${r.task.status}]`
+    )
   },
 
   'orchestration task-list': async ({ flags, client, cwd, json }) => {
@@ -100,11 +101,7 @@ export const ORCHESTRATION_TASK_HANDLERS: Record<string, CommandHandler> = {
       printResult(output, json, (r) => escapeTerminalControlCharacters(JSON.stringify(r, null, 2)))
       return
     }
-    if (!flags.has('full')) {
-      printOrchestrationResult(output, json, TASK_LIST_VIEW)
-      return
-    }
-    printResult(output, json, (r) => {
+    printOrchestrationCommand(output, { flags, json }, TASK_LIST_VIEW, (r) => {
       if (r.count === 0) {
         return r.legacyReadOnly ? 'No legacy tasks (read-only).' : 'No tasks.'
       }
@@ -276,11 +273,7 @@ export const ORCHESTRATION_TASK_HANDLERS: Record<string, CommandHandler> = {
       },
       dispatchCapability ? { orchestrationCapability: dispatchCapability } : undefined
     )
-    if (!flags.has('full')) {
-      printOrchestrationResult(result, json, TASK_RECEIPT_VIEW)
-      return
-    }
-    printResult(result, json, (r) =>
+    printOrchestrationCommand(result, { flags, json }, TASK_RECEIPT_VIEW, (r) =>
       r.progressNote !== undefined
         ? `Recorded note on ${r.task.id}: ${r.progressNote}`
         : `Updated ${r.task.id} -> ${r.task.status}`

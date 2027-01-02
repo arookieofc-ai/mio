@@ -11,7 +11,7 @@ import {
 import { getManagedDataAccountService } from '../../../../managed-data-accounts/service'
 import { agentModelCatalogStore } from '../../../../native-chat/agent-model-catalog/agent-model-catalog-store'
 import type { MioRuntimeService } from '../../../mio-runtime'
-import { defineMethod } from '../../core'
+import { accountsAdminMethod } from '../method-by-permission'
 
 export function expireAccountModels(
   provider: ManagedDataAccountProvider,
@@ -36,29 +36,26 @@ function expireOpenCodeModels(): void {
 }
 
 export const OPENCODE_PROVIDER_METHODS = [
-  defineMethod({
-    name: 'accounts.openCodeProviderGet',
-    permission: 'accounts-admin',
-    params: OpenCodeProviderReadParams,
-    handler: async ({ accountId }) => getManagedDataAccountService().getOpenCodeProvider(accountId)
-  }),
-  defineMethod({
-    name: 'accounts.openCodeProviderSave',
-    permission: 'accounts-admin',
-    params: OpenCodeProviderSaveParams,
-    handler: async (params) => {
+  accountsAdminMethod(
+    'accounts.openCodeProviderGet',
+    OpenCodeProviderReadParams,
+    async ({ accountId }) => getManagedDataAccountService().getOpenCodeProvider(accountId)
+  ),
+  accountsAdminMethod(
+    'accounts.openCodeProviderSave',
+    OpenCodeProviderSaveParams,
+    async (params) => {
       const state = await getManagedDataAccountService().saveOpenCodeProvider(params)
       expireOpenCodeModels()
       return state
     }
-  })
+  )
 ]
 
-export const WSL_DATA_ACCOUNT_METHOD = defineMethod({
-  name: 'accounts.wslData',
-  permission: 'accounts-admin',
-  params: WslDataAccountParams,
-  handler: async (params) => {
+export const WSL_DATA_ACCOUNT_METHOD = accountsAdminMethod(
+  'accounts.wslData',
+  WslDataAccountParams,
+  async (params) => {
     const result = await manageWslDataAccount(params)
     const request = params.request
     if (request.action === 'saveOpenCodeProvider') {
@@ -68,4 +65,4 @@ export const WSL_DATA_ACCOUNT_METHOD = defineMethod({
     }
     return result
   }
-})
+)

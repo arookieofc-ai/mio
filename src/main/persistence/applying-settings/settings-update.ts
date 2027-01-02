@@ -88,10 +88,18 @@ export function updateSettings(
     // Every writer (settings, Ghostty import) mirrors the legacy switch an older Mio reads after rollback.
     sanitizedUpdates.windowBackgroundBlur = windowMaterial !== 'off'
   }
-  // Normalize at the store boundary so every writer rejects truthy non-booleans.
-  if ('allowedUncHosts' in updates) {
-    sanitizedUpdates.allowedUncHosts = normalizeAllowedUncHosts(updates.allowedUncHosts)
+
+  function normalizeUpdate<K extends keyof GlobalSettings>(
+    key: K,
+    normalize: (value: Partial<GlobalSettings>[K]) => Partial<GlobalSettings>[K]
+  ): void {
+    if (key in updates) {
+      sanitizedUpdates[key] = normalize(updates[key])
+    }
   }
+
+  normalizeUpdate('allowedUncHosts', normalizeAllowedUncHosts)
+  // Normalize at the store boundary so every writer rejects truthy non-booleans.
   for (const key of [
     'minimizeToTrayOnClose',
     'showMenuBarIcon',
@@ -109,22 +117,10 @@ export function updateSettings(
       nestedWorkerMaxDepth: updates.nestedWorkerMaxDepth
     })
   }
-  if ('nativeChatAppearance' in updates) {
-    sanitizedUpdates.nativeChatAppearance = normalizeNativeChatAppearanceSettings(
-      updates.nativeChatAppearance
-    )
-  }
-  if ('disabledTuiAgents' in updates) {
-    sanitizedUpdates.disabledTuiAgents = normalizeDisabledTuiAgents(updates.disabledTuiAgents)
-  }
-  if ('agentDefaultSurface' in updates) {
-    sanitizedUpdates.agentDefaultSurface = normalizeAgentDefaultSurface(updates.agentDefaultSurface)
-  }
-  if ('nativeChatProviders' in updates) {
-    sanitizedUpdates.nativeChatProviders = normalizeNativeChatProviderChoices(
-      updates.nativeChatProviders
-    )
-  }
+  normalizeUpdate('nativeChatAppearance', normalizeNativeChatAppearanceSettings)
+  normalizeUpdate('disabledTuiAgents', normalizeDisabledTuiAgents)
+  normalizeUpdate('agentDefaultSurface', normalizeAgentDefaultSurface)
+  normalizeUpdate('nativeChatProviders', normalizeNativeChatProviderChoices)
   if ('worktreeVisibilityDefaults' in updates) {
     sanitizedUpdates.worktreeVisibilityDefaults = {
       ...operations.state.settings.worktreeVisibilityDefaults,
@@ -133,11 +129,7 @@ export function updateSettings(
       })
     }
   }
-  if ('workspaceCleanupPolicy' in updates) {
-    sanitizedUpdates.workspaceCleanupPolicy = normalizeWorkspaceCleanupRules(
-      updates.workspaceCleanupPolicy
-    )
-  }
+  normalizeUpdate('workspaceCleanupPolicy', normalizeWorkspaceCleanupRules)
   sanitizeAgentLaunchProfileUpdates(sanitizedUpdates, updates)
   if ('nativeChatPermissionMode' in updates || 'agentPermissionDefault' in updates) {
     Object.assign(
@@ -150,16 +142,8 @@ export function updateSettings(
     assertTerminalQuickCommandsStorable(terminalQuickCommands)
     sanitizedUpdates.terminalQuickCommands = terminalQuickCommands
   }
-  if ('terminalDefaultShell' in updates) {
-    sanitizedUpdates.terminalDefaultShell = normalizeTerminalDefaultShell(
-      updates.terminalDefaultShell
-    )
-  }
-  if ('terminalCustomThemes' in updates) {
-    sanitizedUpdates.terminalCustomThemes = normalizeTerminalCustomThemes(
-      updates.terminalCustomThemes
-    )
-  }
+  normalizeUpdate('terminalDefaultShell', normalizeTerminalDefaultShell)
+  normalizeUpdate('terminalCustomThemes', normalizeTerminalCustomThemes)
   Object.assign(sanitizedUpdates, normalizePluginOwnedSettings(updates))
   Object.assign(
     sanitizedUpdates,
@@ -174,17 +158,9 @@ export function updateSettings(
       )
     )
   }
-  if ('terminalScrollbackRows' in updates) {
-    sanitizedUpdates.terminalScrollbackRows = normalizeDesktopTerminalScrollbackRows(
-      updates.terminalScrollbackRows
-    )
-  }
+  normalizeUpdate('terminalScrollbackRows', normalizeDesktopTerminalScrollbackRows)
   // All writers pass here; preserve undefined as automatic and bound explicit xterm ratios.
-  if ('terminalMinimumContrastRatio' in updates) {
-    sanitizedUpdates.terminalMinimumContrastRatio = normalizeTerminalMinimumContrastRatio(
-      updates.terminalMinimumContrastRatio
-    )
-  }
+  normalizeUpdate('terminalMinimumContrastRatio', normalizeTerminalMinimumContrastRatio)
   if ('visibleTaskProviders' in updates || 'defaultTaskSource' in updates) {
     const taskProviderSettings = normalizeTaskProviderSettings({
       visibleTaskProviders:
@@ -203,43 +179,15 @@ export function updateSettings(
     }
   }
   stampDefaultOnMigrationGuards(updates, sanitizedUpdates)
-  if ('openInApplications' in updates) {
-    sanitizedUpdates.openInApplications = normalizeOpenInApplications(updates.openInApplications)
-  }
-  if ('terminalShortcutPolicy' in updates) {
-    sanitizedUpdates.terminalShortcutPolicy = normalizeTerminalShortcutPolicy(
-      updates.terminalShortcutPolicy
-    )
-  }
-  if ('sourceControlGroupOrder' in updates) {
-    sanitizedUpdates.sourceControlGroupOrder = normalizeSourceControlGroupOrder(
-      updates.sourceControlGroupOrder
-    )
-  }
-  if ('appIcon' in updates) {
-    sanitizedUpdates.appIcon = normalizeAppIconId(updates.appIcon)
-  }
-  if ('uiLanguage' in updates) {
-    sanitizedUpdates.uiLanguage = normalizeUiLanguage(updates.uiLanguage)
-  }
-  if ('prBotAuthorOverrides' in updates) {
-    sanitizedUpdates.prBotAuthorOverrides = normalizePRBotAuthorOverrides(
-      updates.prBotAuthorOverrides
-    )
-  }
-  if ('machineName' in updates) {
-    sanitizedUpdates.machineName = normalizeMachineName(updates.machineName)
-  }
-  if ('mobilePairingCustomAddress' in updates) {
-    sanitizedUpdates.mobilePairingCustomAddress = normalizeMobilePairingCustomAddress(
-      updates.mobilePairingCustomAddress
-    )
-  }
-  if ('mobilePairingCustomAddresses' in updates) {
-    sanitizedUpdates.mobilePairingCustomAddresses = normalizeMobilePairingCustomAddresses(
-      updates.mobilePairingCustomAddresses
-    )
-  }
+  normalizeUpdate('openInApplications', normalizeOpenInApplications)
+  normalizeUpdate('terminalShortcutPolicy', normalizeTerminalShortcutPolicy)
+  normalizeUpdate('sourceControlGroupOrder', normalizeSourceControlGroupOrder)
+  normalizeUpdate('appIcon', normalizeAppIconId)
+  normalizeUpdate('uiLanguage', normalizeUiLanguage)
+  normalizeUpdate('prBotAuthorOverrides', normalizePRBotAuthorOverrides)
+  normalizeUpdate('machineName', normalizeMachineName)
+  normalizeUpdate('mobilePairingCustomAddress', normalizeMobilePairingCustomAddress)
+  normalizeUpdate('mobilePairingCustomAddresses', normalizeMobilePairingCustomAddresses)
   if (
     'mobilePairingCustomAddress' in sanitizedUpdates ||
     'mobilePairingCustomAddresses' in sanitizedUpdates

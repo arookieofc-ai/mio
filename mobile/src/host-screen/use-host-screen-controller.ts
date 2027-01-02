@@ -90,7 +90,8 @@ export function useHostScreenController({
       : null
   )
 
-  useHostScreenIdentity({ client, hostId, state })
+  const host = { client, hostId, state }
+  useHostScreenIdentity(host)
   const sidebarFeed = useSwitchedHostSidebarFeed(client, hostId)
   // The host's botsChanged re-reads its own bots; a reconnect or the foreground, every host's.
   const [botsChangeKeys, noteBotsChanged] = useReducer(
@@ -102,44 +103,27 @@ export function useHostScreenController({
   )
   // The computer New bot starts on, while it is open.
   const [newBotHostId, setNewBotHostId] = useState<ExecutionHostId | null>(null)
+  const workspace = { ...host, connState, embedded, hostCapabilities }
   const catalog = useHostWorktreeCatalog({
-    client,
-    connState,
-    embedded,
-    hostCapabilities,
+    ...workspace,
     hostStatusReadable: statusReadable,
-    hostId,
     sidebarFeed: sidebarFeed?.triggers ?? null,
-    state,
     syncViewSettingsFromDesktop: settings.syncViewSettingsFromDesktop,
     onBotsChanged: noteBotsChanged
   })
-  useHostRepoMetadata({
-    client,
-    hostId,
-    state,
-    subscribed: catalog.subscribed,
-    refreshGeneration: catalog.refreshGeneration
-  })
+  const subscription = { ...host, subscribed: catalog.subscribed }
+  useHostRepoMetadata({ ...subscription, refreshGeneration: catalog.refreshGeneration })
   const feed = sidebarFeed?.feed ?? null
   useHostProjectSections({
-    client,
-    hostId,
-    state,
-    subscribed: catalog.subscribed,
+    ...subscription,
     feedCarriesCatalog: feed?.kind === 'ready' && feed.domains.projectCatalog !== null
   })
   const actions = useHostWorktreeActions({
-    client,
-    connState,
-    embedded,
+    ...workspace,
     fetchWorktrees: catalog.fetchWorktrees,
     forgetHostClient,
-    hostCapabilities,
-    hostId,
     pathname,
-    router,
-    state
+    router
   })
 
   const hostPlatform = useResolvedHostPlatform(state, hostId)
@@ -167,16 +151,14 @@ export function useHostScreenController({
     pairedThreadsKey: botsChangeKeys['host-threads']
   })
   const sectionsResult = useHostListSections({
-    client,
+    ...host,
     connected: connState === 'connected',
-    hostId,
     feed,
     displayWorktrees,
     hostContextOf,
     hostPlatform,
     hostInstallationId,
     hostCapabilities,
-    state,
     bots,
     capBots: !embedded && !isWideLayout,
     refreshGeneration: catalog.refreshGeneration

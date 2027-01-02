@@ -36,17 +36,7 @@ function computerErrorLabel(blocked: BotCreateHostBlock, updatable: boolean, t: 
   }
 }
 
-export function BotRunsOnPicker({
-  hostChoice,
-  setup,
-  model,
-  choices,
-  onSetupChange,
-  keptPermission,
-  onAddHost,
-  showSubmitFeedback = false,
-  chatDefault
-}: {
+export function BotRunsOnPicker(props: {
   /** The computer it runs on (`useBotCreateHost`). */
   hostChoice: BotCreateHostChoice
   /** The agent, already the first one that computer has, with its model and permissions. */
@@ -63,6 +53,7 @@ export function BotRunsOnPicker({
   /** Chat default as the Agent menu's first choice (`useBotAgentSetup`). */
   chatDefault?: BotAgentChatDefault
 }): React.JSX.Element {
+  const { hostChoice, model, choices, showSubmitFeedback = false } = props
   const t = useTranslate()
   const computerErrorId = useId()
   const agentErrorId = useId()
@@ -71,7 +62,7 @@ export function BotRunsOnPicker({
   const canUpdate = Boolean(host.environmentId && updatable(host.environmentId))
   const computerError =
     showSubmitFeedback && host.blocked ? computerErrorLabel(host.blocked, canUpdate, t) : null
-  const chosen = setup.agent
+  const chosen = props.setup.agent
   const computerHint =
     computerError ??
     botCreateHostBlockedHint(host, canUpdate, t) ??
@@ -109,7 +100,7 @@ export function BotRunsOnPicker({
         <div ref={computerRef}>
           <BotComputerPicker
             hostChoice={hostChoice}
-            onAddHost={onAddHost}
+            onAddHost={props.onAddHost}
             errorId={computerError ? computerErrorId : undefined}
           />
         </div>
@@ -159,11 +150,11 @@ export function BotRunsOnPicker({
               key={host.hostId}
               model={model}
               choices={choices.length ? choices : [chosen]}
-              value={setup}
-              onChange={onSetupChange}
-              keptPermission={keptPermission}
+              value={props.setup}
+              onChange={props.onSetupChange}
+              keptPermission={props.keptPermission}
               showChatDefaultHint={false}
-              chatDefault={chatDefault}
+              chatDefault={props.chatDefault}
             />
           )}
         </div>

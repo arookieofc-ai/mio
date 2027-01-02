@@ -1,21 +1,51 @@
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
-import { rewindHistoryIndexPastView } from './workspace-navigation-history'
+import {
+  rewindHistoryIndexPastView,
+  type WorktreeNavHistorySimpleViewEntry
+} from './workspace-navigation-history'
 import { isAutomationsHistoryEntry } from './automations-page-location'
 import { appendAutomationsPageEntry } from './automations-page-history'
 
+const previousViewKey = {
+  activity: 'previousViewBeforeActivity',
+  automations: 'previousViewBeforeAutomations',
+  space: 'previousViewBeforeSpace',
+  skills: 'previousViewBeforeSkills',
+  artifacts: 'previousViewBeforeArtifacts',
+  agenda: 'previousViewBeforeAgenda',
+  architecture: 'previousViewBeforeArchitecture',
+  workbench: 'previousViewBeforeWorkbench',
+  mobile: 'previousViewBeforeMobile',
+  plugins: 'previousViewBeforePlugins'
+} as const
+
+type Page = keyof typeof previousViewKey
+
 export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
+  function enterPage(
+    view: Page,
+    pending?: Partial<Pick<UISlice, 'pendingSkillShareId' | 'pendingSkillsSharedView'>>
+  ) {
+    const key = previousViewKey[view]
+    return set((state) => ({
+      activeView: view,
+      [key]: state.activeView === view ? state[key] : state.activeView,
+      ...pending
+    }))
+  }
+
+  function closeHistoryPage(view: Page & WorktreeNavHistorySimpleViewEntry) {
+    return set((state) => ({
+      activeView: state[previousViewKey[view]],
+      worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, view)
+    }))
+  }
+
   return {
     openActivityPage: () => {
-      set((state) => ({
-        activeView: 'activity',
-        previousViewBeforeActivity:
-          state.activeView === 'activity' ? state.previousViewBeforeActivity : state.activeView
-      }))
+      enterPage('activity')
     },
-    closeActivityPage: () =>
-      set((state) => ({
-        activeView: state.previousViewBeforeActivity
-      })),
+    closeActivityPage: () => set((state) => ({ activeView: state.previousViewBeforeActivity })),
     selectedAutomationId: null,
     setSelectedAutomationId: (id) => set({ selectedAutomationId: id }),
     pendingAutomationRunNavigation: null,
@@ -59,13 +89,7 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         automationsPageFocusTitleOnOpen: true,
         automationsPageBotFilterRequest: null
       })
-      set((state) => ({
-        activeView: 'automations',
-        previousViewBeforeAutomations:
-          state.activeView === 'automations'
-            ? state.previousViewBeforeAutomations
-            : state.activeView
-      }))
+      enterPage('automations')
     },
     automationsPageBotFilterRequest: null,
     setAutomationsPageBotFilterRequest: (bot) => set({ automationsPageBotFilterRequest: bot }),
@@ -77,85 +101,44 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         automationsPageNextVisitMode: 'push'
       })),
     openSpacePage: () => {
-      get().recordFeatureInteraction?.('workspace-cleanup')
+      void get().recordFeatureInteraction?.('workspace-cleanup')
       if (typeof window !== 'undefined' && window.api?.workspaceSpace?.openWindow) {
         void window.api.workspaceSpace.openWindow()
         return
       }
-      set((state) => ({
-        activeView: 'space',
-        previousViewBeforeSpace:
-          state.activeView === 'space' ? state.previousViewBeforeSpace : state.activeView
-      }))
+      enterPage('space')
     },
-    closeSpacePage: () =>
-      set((state) => ({
-        activeView: state.previousViewBeforeSpace
-      })),
+    closeSpacePage: () => set((state) => ({ activeView: state.previousViewBeforeSpace })),
     openSkillsPage: () => {
       get().recordViewVisit('skills')
-      set((state) => ({
-        activeView: 'skills',
-        previousViewBeforeSkills:
-          state.activeView === 'skills' ? state.previousViewBeforeSkills : state.activeView
-      }))
+      enterPage('skills')
     },
-    closeSkillsPage: () =>
-      set((state) => ({
-        activeView: state.previousViewBeforeSkills,
-        worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'skills')
-      })),
+    closeSkillsPage: () => closeHistoryPage('skills'),
     botTemplateSelected: null,
     selectBotTemplate: (templateId) => set({ botTemplateSelected: templateId }),
     openSkillShare: (shareId) => {
       get().recordViewVisit('skills')
-      set((state) => ({
-        activeView: 'skills',
-        previousViewBeforeSkills:
-          state.activeView === 'skills' ? state.previousViewBeforeSkills : state.activeView,
-        pendingSkillShareId: shareId
-      }))
+      enterPage('skills', { pendingSkillShareId: shareId })
     },
     clearPendingSkillShare: () => set({ pendingSkillShareId: null }),
     openSkillsSharedLinks: () => {
       get().recordViewVisit('skills')
-      set((state) => ({
-        activeView: 'skills',
-        previousViewBeforeSkills:
-          state.activeView === 'skills' ? state.previousViewBeforeSkills : state.activeView,
-        pendingSkillsSharedView: true
-      }))
+      enterPage('skills', { pendingSkillsSharedView: true })
     },
     clearPendingSkillsSharedView: () => set({ pendingSkillsSharedView: false }),
     openArtifactsPage: () => {
       get().recordViewVisit('artifacts')
-      set((state) => ({
-        activeView: 'artifacts',
-        previousViewBeforeArtifacts:
-          state.activeView === 'artifacts' ? state.previousViewBeforeArtifacts : state.activeView
-      }))
+      enterPage('artifacts')
     },
-    closeArtifactsPage: () =>
-      set((state) => ({
-        activeView: state.previousViewBeforeArtifacts,
-        worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'artifacts')
-      })),
+    closeArtifactsPage: () => closeHistoryPage('artifacts'),
     openAgendaPage: () => {
       if (get().activeView === 'agenda') {
         return
       }
       get().recordViewVisit('agenda')
-      set((state) => ({
-        activeView: 'agenda',
-        previousViewBeforeAgenda:
-          state.activeView === 'agenda' ? state.previousViewBeforeAgenda : state.activeView
-      }))
+      enterPage('agenda')
     },
-    closeAgendaPage: () =>
-      set((state) => ({
-        activeView: state.previousViewBeforeAgenda,
-        worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'agenda')
-      })),
+    closeAgendaPage: () => closeHistoryPage('agenda'),
     openArchitecturePage: (focus = null) => {
       if (get().activeView === 'architecture') {
         return
@@ -170,11 +153,7 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
             : state.activeView
       }))
     },
-    closeArchitecturePage: () =>
-      set((state) => ({
-        activeView: state.previousViewBeforeArchitecture,
-        worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'architecture')
-      })),
+    closeArchitecturePage: () => closeHistoryPage('architecture'),
     openWorkbenchPage: () => {
       const state = get()
       if (
@@ -185,37 +164,13 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         return
       }
       state.recordViewVisit('workbench')
-      set((state) => ({
-        activeView: 'workbench',
-        previousViewBeforeWorkbench:
-          state.activeView === 'workbench' ? state.previousViewBeforeWorkbench : state.activeView
-      }))
+      enterPage('workbench')
     },
-    closeWorkbenchPage: () =>
-      set((state) => ({
-        activeView: state.previousViewBeforeWorkbench,
-        worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'workbench')
-      })),
-    openMobilePage: () =>
-      set((state) => ({
-        activeView: 'mobile',
-        previousViewBeforeMobile:
-          state.activeView === 'mobile' ? state.previousViewBeforeMobile : state.activeView
-      })),
-    closeMobilePage: () =>
-      set((state) => ({
-        activeView: state.previousViewBeforeMobile
-      })),
-    openPluginsPage: () =>
-      set((state) => ({
-        activeView: 'plugins',
-        previousViewBeforePlugins:
-          state.activeView === 'plugins' ? state.previousViewBeforePlugins : state.activeView
-      })),
-    closePluginsPage: () =>
-      set((state) => ({
-        activeView: state.previousViewBeforePlugins
-      })),
+    closeWorkbenchPage: () => closeHistoryPage('workbench'),
+    openMobilePage: () => enterPage('mobile'),
+    closeMobilePage: () => set((state) => ({ activeView: state.previousViewBeforeMobile })),
+    openPluginsPage: () => enterPage('plugins'),
+    closePluginsPage: () => set((state) => ({ activeView: state.previousViewBeforePlugins })),
     setNewWorkspaceDraft: (draft) => set({ newWorkspaceDraft: draft }),
     clearNewWorkspaceDraft: () => set({ newWorkspaceDraft: null })
   }

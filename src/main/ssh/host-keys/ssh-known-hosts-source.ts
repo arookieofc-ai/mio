@@ -1,7 +1,8 @@
 /** Read existing SSH trust sources without writing other tools' known_hosts files. */
-import { access, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { pathExists as exists } from '../../filesystem/path-exists'
 import type { SshResolvedConfig } from '../config/ssh-g-config-resolution'
 import { parseKnownHosts, type KnownHostsEntry } from './ssh-known-hosts'
 
@@ -55,13 +56,6 @@ async function rejoinSpaceSplitPaths(paths: readonly string[]): Promise<string[]
     index += consumed
   }
   return rejoined
-}
-
-async function exists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false
-  )
 }
 
 type KnownHostsEvidence = {

@@ -6,24 +6,15 @@ export function replaceLoneSurrogates(value: string): string {
   return value.replace(LONE_SURROGATE, '\uFFFD')
 }
 
-function encodeWellFormed(nativeEncode: (value: string) => string, value: string): string {
+/** encodeURIComponent that encodes lone surrogates (e.g. a clipped emoji) as U+FFFD instead of throwing. */
+export function encodeWellFormedURIComponent(value: string): string {
   try {
-    return nativeEncode(value)
+    return encodeURIComponent(value)
   } catch (error) {
     if (error instanceof URIError) {
       // Why: scan only after the throw so well-formed text, the common case, costs nothing extra.
-      return nativeEncode(replaceLoneSurrogates(String(value)))
+      return encodeURIComponent(replaceLoneSurrogates(String(value)))
     }
     throw error
   }
-}
-
-/** encodeURIComponent that encodes lone surrogates (e.g. a clipped emoji) as U+FFFD instead of throwing. */
-export function encodeWellFormedURIComponent(value: string): string {
-  return encodeWellFormed(encodeURIComponent, value)
-}
-
-/** encodeURI that encodes lone surrogates (e.g. a clipped emoji) as U+FFFD instead of throwing. */
-export function encodeWellFormedURI(value: string): string {
-  return encodeWellFormed(encodeURI, value)
 }

@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { ConnectorReview } from '../../connector-review-contract'
 import { CONNECTOR_SOURCES } from '../../connectors/external-conversation-link'
 import { CONNECTOR_ACTION_VERBS, ConnectorActionArgs } from '../../connector-action-contract'
@@ -44,52 +44,43 @@ export const ConnectorReply = lazyZodSchema(() =>
 )
 
 /** A bot's shared verb in a source, from one of its chats; the cloud reads the ref, the host only who asks. */
-export const ConnectorAct = lazyZodSchema(() =>
-  z.object({
-    sessionId: z.string().min(1, 'Missing session id'),
-    source: z.enum(CONNECTOR_SOURCES).optional(),
-    verb: z.enum([...CONNECTOR_ACTION_VERBS, 'capabilities', 'places', 'reply']),
-    ref: z.string().min(1).max(2048).optional(),
-    args: ConnectorActionArgs.default({})
-  })
-)
+export const ConnectorAct = lazyZodObject(() => ({
+  sessionId: z.string().min(1, 'Missing session id'),
+  source: z.enum(CONNECTOR_SOURCES).optional(),
+  verb: z.enum([...CONNECTOR_ACTION_VERBS, 'capabilities', 'places', 'reply']),
+  ref: z.string().min(1).max(2048).optional(),
+  args: ConnectorActionArgs.default({})
+}))
 
 /** Where the calling bot chat's running turn started, for a worker start to name. */
-export const ConnectorWakeReplyPlace = lazyZodSchema(() =>
-  z.object({
-    sessionId: z.string().min(1, 'Missing session id')
-  })
-)
+export const ConnectorWakeReplyPlace = lazyZodObject(() => ({
+  sessionId: z.string().min(1, 'Missing session id')
+}))
 
 /** `mio bot reply --react`: an emoji on the message that woke the calling bot's run. */
-export const ConnectorReact = lazyZodSchema(() =>
-  z.object({
-    sessionId: z.string().min(1, 'Missing session id'),
-    emoji: z.string().min(1).max(100)
-  })
-)
+export const ConnectorReact = lazyZodObject(() => ({
+  sessionId: z.string().min(1, 'Missing session id'),
+  emoji: z.string().min(1).max(100)
+}))
 
-export const ConnectorLeaveThread = lazyZodSchema(() =>
-  z.object({
-    sessionId: z.string().min(1, 'Missing session id')
-  })
-)
+export const ConnectorLeaveThread = lazyZodObject(() => ({
+  sessionId: z.string().min(1, 'Missing session id')
+}))
 
 const createMirrorChat = () => ({ sessionId: z.string().min(1, 'Missing session id') })
 
 /** A bot's Slack thread chat: post the owner's next messages there too, or keep them in Mio. */
-export const ConnectorSlackMirrorSet = lazyZodSchema(() =>
-  z.object({ ...createMirrorChat(), on: z.boolean() })
-)
+export const ConnectorSlackMirrorSet = lazyZodObject(() => ({
+  ...createMirrorChat(),
+  on: z.boolean()
+}))
 
 /** One Mio-typed message's post to the thread: Retry, Dismiss or Delete from Slack. */
-export const ConnectorSlackMirrorPost = lazyZodSchema(() =>
-  z.object({
-    ...createMirrorChat(),
-    itemId: z.string().min(1, 'Missing item id'),
-    action: z.enum(['retry', 'dismiss', 'delete'])
-  })
-)
+export const ConnectorSlackMirrorPost = lazyZodObject(() => ({
+  ...createMirrorChat(),
+  itemId: z.string().min(1, 'Missing item id'),
+  action: z.enum(['retry', 'dismiss', 'delete'])
+}))
 
 /** What the cloud says of the chat's thread for its menu. */
 export const ConnectorSlackMirrorStatus = lazyZodSchema(() => z.object(createMirrorChat()))

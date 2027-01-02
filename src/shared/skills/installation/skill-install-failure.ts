@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 export const SkillInstallFailureCategorySchema = lazyZodSchema(() =>
   z.enum([
@@ -15,15 +15,11 @@ export const SkillInstallFailureCategorySchema = lazyZodSchema(() =>
   ])
 )
 
-export const SkillInstallFailureSchema = lazyZodSchema(() =>
-  z
-    .object({
-      category: SkillInstallFailureCategorySchema,
-      code: z.string().regex(/^skill-[a-z0-9-]+$/),
-      retryable: z.boolean()
-    })
-    .strict()
-)
+export const SkillInstallFailureSchema = lazyStrictZodObject(() => ({
+  category: SkillInstallFailureCategorySchema,
+  code: z.string().regex(/^skill-[a-z0-9-]+$/),
+  retryable: z.boolean()
+}))
 
 export type SkillInstallFailure = z.infer<typeof SkillInstallFailureSchema>
 

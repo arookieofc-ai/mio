@@ -1,11 +1,7 @@
 // The model and options a bot's new conversation starts on.
 import type { Bot } from '../../shared/bot-types'
 import { botLaunchSeedOptions } from '../../shared/bots/bot-launch'
-import {
-  explicitStructuredLaunchSeedOptions,
-  STRUCTURED_LAUNCH_SEED_OPTION_IDS
-} from '../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
-import { unpickedFastModeIsOff } from '../../shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
+import { explicitStructuredLaunchSeedOptions } from '../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
 
 type LaunchSettings = Parameters<typeof explicitStructuredLaunchSeedOptions>[0]
@@ -40,17 +36,4 @@ export function botEffectiveLaunchOptions(
     bot.agent,
     botStartOptions(() => settings, bot, true)
   )
-}
-
-export function botLaunchOptionsMatch(
-  agent: string,
-  recordOptions: Readonly<Record<string, string>> | undefined,
-  expectedOptions: Readonly<Record<string, string>>
-): boolean {
-  const saved = supportedStructuredSeedOptions(agent, recordOptions)
-  const expected = supportedStructuredSeedOptions(agent, expectedOptions)
-  const fastOff = unpickedFastModeIsOff(agent)
-  const norm = (opts: Record<string, string>, k: string) =>
-    k === 'fastMode' && opts[k] === 'false' && fastOff ? undefined : opts[k]
-  return STRUCTURED_LAUNCH_SEED_OPTION_IDS.every((key) => norm(saved, key) === norm(expected, key))
 }

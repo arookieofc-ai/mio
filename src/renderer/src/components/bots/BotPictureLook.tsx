@@ -92,15 +92,7 @@ function BotPictureColors({
   )
 }
 
-function OutfitTile({
-  id,
-  color,
-  outfit,
-  label,
-  selected,
-  side,
-  onPick
-}: {
+function OutfitTile(props: {
   id: BotMascotId
   color: string | null
   outfit: BotAvatarOutfit | null
@@ -110,31 +102,32 @@ function OutfitTile({
   side: 'top' | 'bottom'
   onPick: () => void
 }): React.JSX.Element {
-  const look = useBotMascotTileLooks(outfit)(id)
+  const { selected } = props
+  const look = useBotMascotTileLooks(props.outfit)(props.id)
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label={label}
+          aria-label={props.label}
           aria-pressed={selected}
-          onClick={onPick}
+          onClick={props.onPick}
           className={cn(
             'cursor-pointer rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
             selected && 'ring-2 ring-foreground ring-offset-2 ring-offset-popover'
           )}
         >
           <BotMascotBitmapTile
-            id={id}
-            color={color}
+            id={props.id}
+            color={props.color}
             face={look.face}
             outfit={look.outfit}
             className="size-9 rounded-md"
           />
         </button>
       </TooltipTrigger>
-      <TooltipContent side={side} sideOffset={4}>
-        {label}
+      <TooltipContent side={props.side} sideOffset={4}>
+        {props.label}
       </TooltipContent>
     </Tooltip>
   )
@@ -191,15 +184,7 @@ function BotPictureOutfitGrid({
 
 /** The mascot's look under the carousel: the color row, then the outfits while the avatar's outfit
  *  badge has them open. Either half is absent when the host can't store it. */
-export function BotPictureLook({
-  id,
-  color,
-  onColorChange,
-  outfit,
-  onOutfitChange,
-  outfitsOpen = false,
-  outfitsId
-}: {
+export function BotPictureLook(props: {
   id: BotMascotId
   color: string | null
   onColorChange?: (color: string | null) => void
@@ -209,6 +194,7 @@ export function BotPictureLook({
   /** The outfit grid's id, for the badge's aria-controls. */
   outfitsId?: string
 }): React.JSX.Element {
+  const { outfitsOpen = false } = props
   const t = useTranslate()
   const names: Record<BotAvatarOutfit, string> = {
     tie: t('bots.new.outfitTie', 'Tie'),
@@ -223,20 +209,20 @@ export function BotPictureLook({
   }
   return (
     <Collapsible open={outfitsOpen} className="flex flex-col items-center">
-      {onColorChange ? (
+      {props.onColorChange ? (
         <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
-          <BotPictureColors color={color} onChange={onColorChange} />
+          <BotPictureColors color={props.color} onChange={props.onColorChange} />
         </div>
       ) : null}
-      {onOutfitChange ? (
-        <CollapsibleContent id={outfitsId} animation="height">
+      {props.onOutfitChange ? (
+        <CollapsibleContent id={props.outfitsId} animation="height">
           <div className="pt-1">
             <BotPictureOutfitGrid
-              id={id}
-              color={color}
-              outfit={outfit}
+              id={props.id}
+              color={props.color}
+              outfit={props.outfit}
               names={names}
-              onChange={onOutfitChange}
+              onChange={props.onOutfitChange}
             />
           </div>
         </CollapsibleContent>

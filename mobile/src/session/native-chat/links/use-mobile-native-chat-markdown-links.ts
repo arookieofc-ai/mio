@@ -26,21 +26,17 @@ import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import type { UnvalidatedRpcRequestPort } from '../../../transport/rpc/unvalidated-rpc-request-port'
 import { isMobileMethodUnavailableError } from '../../../transport/rpc/mobile-method-unavailable'
 import { isFilePathCodeSpan } from '../../../components/markdown/links/markdown-file-path-detection'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../transport/rpc/rpc-operation-result-reader'
 import type { ConnectionState } from '../../../transport/connection/connection-state'
 import { fetchGithubRepoSlug } from '../../../source-control/review/github-operations/github-pr-rpc'
 import { nativeChatRepoListRead } from '../../agent-launch/mobile-runtime-repo-operations'
 
-const chatPathsExistRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'files.chat-paths-exist',
-    method: 'files.pathsExist',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('chat-paths-exist', z.array(z.unknown()))
-  })
-)
+const chatPathsExistRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'files.chat-paths-exist',
+  method: 'files.pathsExist',
+  read: rpcResultVariant('chat-paths-exist', z.array(z.unknown()))
+})
 
 /** Paths in a chat's text, checked in batches against the chat's workspace on its host. Relative
  *  paths resolve from `pathBase` (the sub-folder an adopted chat runs in) when given. */

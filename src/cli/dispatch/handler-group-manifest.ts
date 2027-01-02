@@ -1,3 +1,11 @@
+import { commandKeys } from '../discovery/command-spec'
+import { ARTIFACT_COMMAND_SPECS } from '../specs/artifacts'
+import { AUTOMATION_COMMAND_SPECS } from '../specs/automations'
+import { PROJECT_COMMAND_SPECS } from '../specs/project'
+import { REPO_COMMAND_SPECS } from '../specs/repo'
+import { ORCHESTRATION_COMMAND_SPECS } from '../specs/orchestration'
+import { EMULATOR_COMMAND_SPECS } from '../specs/emulator'
+import { COMPUTER_COMMAND_SPECS } from '../specs/computer'
 import type { CommandHandler } from './dispatch'
 import { AUTH_HANDLER_GROUP } from '../accounts/auth-handler-group'
 import { BOT_HANDLER_GROUPS } from '../bots/bot-handler-groups'
@@ -47,55 +55,22 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
   AUTH_HANDLER_GROUP,
   {
     name: 'artifacts',
-    keys: [
-      'artifacts list',
-      'artifacts share',
-      'artifacts update',
-      'artifacts unshare',
-      'artifacts delete'
-    ],
+    keys: commandKeys(ARTIFACT_COMMAND_SPECS),
     load: async () => (await import('../artifacts/artifacts.js')).ARTIFACT_HANDLERS
   },
   {
     name: 'automations',
-    keys: [
-      'automations list',
-      'automations show',
-      'automations create',
-      'automations watch-pr',
-      'automations edit',
-      'automations remove',
-      'automations run',
-      'automations runs',
-      'automations trigger-options'
-    ],
+    keys: commandKeys(AUTOMATION_COMMAND_SPECS),
     load: async () => (await import('../automations/automations.js')).AUTOMATION_HANDLERS
   },
   {
     name: 'project',
-    keys: [
-      'project list',
-      'project setups',
-      'project setup-existing-folder',
-      'project setup-clone',
-      'project setup-create',
-      'project setup-update',
-      'project setup-delete'
-    ],
+    keys: commandKeys(PROJECT_COMMAND_SPECS),
     load: async () => (await import('../projects/project.js')).PROJECT_HANDLERS
   },
   {
     name: 'repo',
-    keys: [
-      'repo list',
-      'repo add',
-      'repo show',
-      'repo set',
-      'repo hide',
-      'repo unhide',
-      'repo set-base-ref',
-      'repo search-refs'
-    ],
+    keys: commandKeys(REPO_COMMAND_SPECS),
     load: async () => (await import('../projects/repo.js')).REPO_HANDLERS
   },
   ...WORKTREE_HANDLER_GROUPS,
@@ -125,88 +100,18 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
   ...BROWSER_HANDLER_GROUPS,
   {
     name: 'orchestration',
-    keys: [
-      'orchestration run-create',
-      'orchestration run-use',
-      'orchestration run-current',
-      'orchestration run-list',
-      'orchestration run-show',
-      'orchestration send',
-      'orchestration check',
-      'orchestration reply',
-      'orchestration inbox',
-      'orchestration task-create',
-      'orchestration task-list',
-      'orchestration task-route',
-      'orchestration pipeline-override',
-      'orchestration task-update',
-      'orchestration worker-start',
-      'orchestration worker-show',
-      'orchestration worker-read',
-      'orchestration worker-stop',
-      'orchestration approve',
-      'orchestration deny',
-      'orchestration worker-abandon',
-      'orchestration worker-release',
-      'orchestration worker-keep-open',
-      'orchestration worker-retain',
-      'orchestration worker-list',
-      'orchestration dispatch',
-      'orchestration ask',
-      'orchestration dispatch-show',
-      'orchestration coordinator-start',
-      'orchestration coordinator-stop',
-      'orchestration request-show',
-      'orchestration gate-create',
-      'orchestration gate-resolve',
-      'orchestration gate-list',
-      'orchestration reset'
-    ],
+    keys: commandKeys(ORCHESTRATION_COMMAND_SPECS),
     load: async () =>
       (await import('../orchestration/orchestration-handlers.js')).ORCHESTRATION_HANDLERS
   },
   {
     name: 'emulator',
-    keys: [
-      'emulator list',
-      'emulator devices',
-      'emulator attach',
-      'emulator tap',
-      'emulator type',
-      'emulator gesture',
-      'emulator button',
-      'emulator rotate',
-      'emulator exec',
-      'emulator kill',
-      'emulator shutdown',
-      'emulator install',
-      'emulator launch',
-      'emulator permissions',
-      'emulator ax',
-      'emulator logcat'
-    ],
+    keys: commandKeys(EMULATOR_COMMAND_SPECS),
     load: async () => (await import('../emulator/emulator.js')).EMULATOR_HANDLERS
   },
   {
     name: 'computer',
-    keys: [
-      'computer capabilities',
-      'computer list-apps',
-      'computer permissions',
-      'computer launch-app',
-      'computer list-windows',
-      'computer get-app-state',
-      'computer wait',
-      'computer click',
-      'computer perform-secondary-action',
-      'computer scroll',
-      'computer drag',
-      'computer type-text',
-      'computer press-key',
-      'computer hotkey',
-      'computer paste-text',
-      'computer set-value'
-    ],
+    keys: commandKeys(COMPUTER_COMMAND_SPECS),
     load: async () => (await import('../computer/computer.js')).COMPUTER_HANDLERS
   },
   ...MCP_HANDLER_GROUPS,

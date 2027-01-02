@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject } from '../schema/lazy-zod-schema'
 import { parseArchitectureJson } from './project-graph'
 import {
   graphEndpoints,
@@ -11,12 +11,10 @@ import {
 type Reference = Pick<GraphNode, 'id' | 'name' | 'filePath' | 'lineRange'>
 export type GraphAnswer = { answer: string; sources: Reference[] }
 const MAX_SOURCES = 24
-const answerSchema = lazyZodSchema(() =>
-  z.object({
-    answer: z.string().trim().max(12000),
-    sources: z.array(z.number().int().positive()).max(MAX_SOURCES)
-  })
-)
+const answerSchema = lazyZodObject(() => ({
+  answer: z.string().trim().max(12000),
+  sources: z.array(z.number().int().positive()).max(MAX_SOURCES)
+}))
 
 function questionTerms(question: string) {
   const words = new Set<string>()

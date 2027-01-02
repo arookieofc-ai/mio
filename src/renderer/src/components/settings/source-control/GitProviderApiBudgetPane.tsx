@@ -6,16 +6,14 @@ import { GitHubRateLimitPanel } from '../../github/github-rate-limit-display'
 import { GitLabRateLimitPanel } from '../../gitlab/gitlab-rate-limit-display'
 import { useTranslate } from '@/i18n/use-translate'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { PRAutoRefreshSetting } from './PRAutoRefreshSetting'
 import { prAutoRefreshMatchesSearch } from './pr-auto-refresh-search'
 
-type GitProviderApiBudgetPaneProps = {
+type GitProviderApiBudgetPaneProps = SettingsBinding<void | Promise<void>> & {
   settingsSearchQuery?: string
   /** The host chosen at the top of Settings; budgets come from that host's CLI. */
   hostScope: SettingsHostScope
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
 }
 
 export function GitProviderApiBudgetPane({

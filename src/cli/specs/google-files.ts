@@ -1,4 +1,5 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandWithFlags } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
 const AS_OWNER =
@@ -11,38 +12,35 @@ const VALUES =
   'Values are a JSON array of rows, e.g. [["Name","Total"],["Ada",42]], via --values or --values-file <path|->. Numbers and dates are understood as typed in Sheets; text starting with = + - @ stays text unless --formulas.'
 const TAB_RANGE =
   'Name the tab with --tab and the cells with --range A1:F50 (no Sheet1! prefix; zsh mangles the !).'
-const flags = (...names: string[]) => [...GLOBAL_FLAGS, 'account', ...names]
+const FILE_FLAGS = [...GLOBAL_FLAGS, 'account']
+const fileCommand = commandWithFlags(FILE_FLAGS)
 
 export const GOOGLE_FILES_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['drive', 'search'],
-    summary: 'Find Drive files by words in their name or text, or the newest ones',
-    usage:
-      'mio drive search [<words>] [--in <folder>] [--limit <n>] [--page <token>] [--account <email>] [--json]',
-    allowedFlags: flags('query', 'in', 'limit', 'page'),
-    positionalArgs: ['query'],
-    notes: [
-      AS_OWNER,
-      FILE,
-      'Lists 20 files (--limit up to 50): id, name, type, modified, owner; the last line gives the next page. No words lists the newest.'
-    ],
-    examples: ['mio drive search "Q4 budget"', 'mio drive search --in "Board decks"']
-  },
-  {
-    path: ['drive', 'list'],
+  fileCommand(
+    'drive search [<words>] [--in <folder>] [--limit <n>] [--page <token>] [--account <email>]',
+    {
+      summary: 'Find Drive files by words in their name or text, or the newest ones',
+      positionalArgs: ['query'],
+      notes: [
+        AS_OWNER,
+        FILE,
+        'Lists 20 files (--limit up to 50): id, name, type, modified, owner; the last line gives the next page. No words lists the newest.'
+      ],
+      examples: ['mio drive search "Q4 budget"', 'mio drive search --in "Board decks"']
+    }
+  ),
+  fileCommand('drive list <folder> [--limit <n>] [--page <token>] [--account <email>]', {
     summary: 'List what is in a Drive folder',
-    usage: 'mio drive list <folder> [--limit <n>] [--page <token>] [--account <email>] [--json]',
-    allowedFlags: flags('folder', 'limit', 'page'),
     positionalArgs: ['folder'],
     notes: [AS_OWNER, FILE],
     examples: ['mio drive list root', 'mio drive list "Q4"']
-  },
+  }),
   {
     path: ['drive', 'read'],
     summary: 'Read any Drive file as text, or download it',
     usage:
       'mio drive read <file> [--offset <n>] [--account <email>] [--json]  |  mio drive read --download <file> [--out <path>]',
-    allowedFlags: flags('ref', 'offset', 'download', 'out'),
+    allowedFlags: [...FILE_FLAGS, 'ref', 'offset', 'download', 'out'],
     positionalArgs: ['ref'],
     notes: [
       AS_OWNER,
@@ -52,11 +50,8 @@ export const GOOGLE_FILES_COMMAND_SPECS: CommandSpec[] = [
     ],
     examples: ['mio drive read 1AbC…xyz', 'mio drive read --download 1AbC…xyz --out report.pdf']
   },
-  {
-    path: ['drive', 'upload'],
+  fileCommand('drive upload <path> [--folder <folder>] [--convert] [--account <email>]', {
     summary: 'Upload a file to Drive, optionally converting it to a Doc or Sheet',
-    usage: 'mio drive upload <path> [--folder <folder>] [--convert] [--account <email>] [--json]',
-    allowedFlags: flags('path', 'folder', 'convert'),
     booleanFlags: ['convert'],
     positionalArgs: ['path'],
     notes: [
@@ -64,44 +59,34 @@ export const GOOGLE_FILES_COMMAND_SPECS: CommandSpec[] = [
       'Up to 570 KB. --convert makes .docx, .txt, .md or .html a Google Doc, .csv or .xlsx a Sheet, and .pptx Slides.'
     ],
     examples: ['mio drive upload report.pdf --folder "Q4"', 'mio drive upload notes.md --convert']
-  },
-  {
-    path: ['drive', 'mkdir'],
+  }),
+  fileCommand('drive mkdir <name> [--in <folder>] [--account <email>]', {
     summary: 'Make a Drive folder',
-    usage: 'mio drive mkdir <name> [--in <folder>] [--account <email>] [--json]',
-    allowedFlags: flags('name', 'in'),
     positionalArgs: ['name'],
     notes: [AS_OWNER],
     examples: ['mio drive mkdir "Q4" --in "Finance"']
-  },
-  {
-    path: ['drive', 'move'],
+  }),
+  fileCommand('drive move <file> <folder> [--account <email>]', {
     summary: 'Move a Drive file into a folder',
-    usage: 'mio drive move <file> <folder> [--account <email>] [--json]',
-    allowedFlags: flags('ref', 'folder'),
     positionalArgs: ['ref', 'folder'],
     notes: [AS_OWNER, FILE],
     examples: ['mio drive move 1AbC…xyz "Q4"']
-  },
-  {
-    path: ['drive', 'share'],
-    summary: 'Share a Drive file with people',
-    usage:
-      'mio drive share <file> --with <email,email…> [--role reader|commenter|writer] [--no-notify] [--account <email>] [--json]',
-    allowedFlags: flags('ref', 'with', 'role', 'no-notify'),
-    booleanFlags: ['no-notify'],
-    positionalArgs: ['ref'],
-    notes: [
-      AS_OWNER,
-      'The role defaults to reader. Google emails each person a link unless --no-notify.'
-    ],
-    examples: ['mio drive share 1AbC…xyz --with sam@acme.dev --role commenter']
-  },
-  {
-    path: ['docs', 'read'],
+  }),
+  fileCommand(
+    'drive share <file> --with <email,email…> [--role reader|commenter|writer] [--no-notify] [--account <email>]',
+    {
+      summary: 'Share a Drive file with people',
+      booleanFlags: ['no-notify'],
+      positionalArgs: ['ref'],
+      notes: [
+        AS_OWNER,
+        'The role defaults to reader. Google emails each person a link unless --no-notify.'
+      ],
+      examples: ['mio drive share 1AbC…xyz --with sam@acme.dev --role commenter']
+    }
+  ),
+  fileCommand('docs read <doc> [--offset <n>] [--account <email>]', {
     summary: 'Read a Google Doc: its text, open comments and pending suggestions',
-    usage: 'mio docs read <doc> [--offset <n>] [--account <email>] [--json]',
-    allowedFlags: flags('ref', 'offset'),
     positionalArgs: ['ref'],
     notes: [
       AS_OWNER,
@@ -109,36 +94,40 @@ export const GOOGLE_FILES_COMMAND_SPECS: CommandSpec[] = [
       CONTENT
     ],
     examples: ['mio docs read https://docs.google.com/document/d/1AbC…/edit']
-  },
-  {
-    path: ['docs', 'create'],
-    summary: 'Make a new Google Doc from Markdown',
-    usage:
-      'mio docs create <title> --body <markdown> | --body-file <path|-> [--folder <folder>] [--account <email>] [--json]',
-    allowedFlags: flags('title', 'body', 'body-file', 'folder'),
-    positionalArgs: ['title'],
-    notes: [AS_OWNER],
-    examples: ['mio docs create "Launch notes" --body-file notes.md']
-  },
-  {
-    path: ['docs', 'append'],
+  }),
+  fileCommand(
+    'docs create <title> --body <markdown> | --body-file <path|-> [--folder <folder>] [--account <email>]',
+    {
+      summary: 'Make a new Google Doc from Markdown',
+      positionalArgs: ['title'],
+      notes: [AS_OWNER],
+      examples: ['mio docs create "Launch notes" --body-file notes.md']
+    }
+  ),
+  fileCommand('docs append <doc> --body <markdown> | --body-file <path|-> [--account <email>]', {
     summary: 'Add Markdown to the end of a Google Doc',
-    usage:
-      'mio docs append <doc> --body <markdown> | --body-file <path|-> [--account <email>] [--json]',
-    allowedFlags: flags('ref', 'body', 'body-file'),
     positionalArgs: ['ref'],
     notes: [
       AS_OWNER,
       'Headings, lists, bold, italic, code and links keep their style; tables go in as plain lines.'
     ],
     examples: ['mio docs append 1AbC…xyz --body "## Next steps\\n- Ship it"']
-  },
+  }),
   {
     path: ['docs', 'replace'],
     summary: 'Replace exact text in a Google Doc, directly or as suggestions',
     usage:
       'mio docs replace <doc> "<exact old>" "<new>" [--suggest] [--all] [--match-case]  |  mio docs replace <doc> --pairs-file <path|-> [--suggest]',
-    allowedFlags: flags('ref', 'old', 'new', 'pairs-file', 'suggest', 'all', 'match-case'),
+    allowedFlags: [
+      ...FILE_FLAGS,
+      'ref',
+      'old',
+      'new',
+      'pairs-file',
+      'suggest',
+      'all',
+      'match-case'
+    ],
     booleanFlags: ['suggest', 'match-case'],
     positionalArgs: ['ref', 'old', 'new'],
     notes: [
@@ -152,33 +141,26 @@ export const GOOGLE_FILES_COMMAND_SPECS: CommandSpec[] = [
       'mio docs replace 1AbC…xyz --pairs-file fixes.json --suggest'
     ]
   },
-  {
-    path: ['docs', 'comment'],
-    summary: 'Comment on a Google Doc, on quoted text or on the whole doc',
-    usage:
-      'mio docs comment <doc> --body <text> | --body-file <path|-> [--on "<exact quote>"] [--account <email>] [--json]',
-    allowedFlags: flags('ref', 'body', 'body-file', 'on'),
-    positionalArgs: ['ref'],
-    notes: [
-      AS_OWNER,
-      '--on anchors the comment to that text, which must be in the doc exactly once.'
-    ],
-    examples: ['mio docs comment 1AbC…xyz --on "by Friday" --body "Is this still the date?"']
-  },
-  {
-    path: ['sheets', 'create'],
+  fileCommand(
+    'docs comment <doc> --body <text> | --body-file <path|-> [--on "<exact quote>"] [--account <email>]',
+    {
+      summary: 'Comment on a Google Doc, on quoted text or on the whole doc',
+      positionalArgs: ['ref'],
+      notes: [
+        AS_OWNER,
+        '--on anchors the comment to that text, which must be in the doc exactly once.'
+      ],
+      examples: ['mio docs comment 1AbC…xyz --on "by Friday" --body "Is this still the date?"']
+    }
+  ),
+  fileCommand('sheets create <title> [--account <email>]', {
     summary: 'Make a new Google Sheet',
-    usage: 'mio sheets create <title> [--account <email>] [--json]',
-    allowedFlags: flags('title'),
     positionalArgs: ['title'],
     notes: [AS_OWNER],
     examples: ['mio sheets create "Q4 leads"']
-  },
-  {
-    path: ['sheets', 'read'],
+  }),
+  fileCommand('sheets read <sheet> [--tab <name>] [--range A1:F50] [--account <email>]', {
     summary: 'Read cells from a Google Sheet as a table',
-    usage: 'mio sheets read <sheet> [--tab <name>] [--range A1:F50] [--account <email>] [--json]',
-    allowedFlags: flags('ref', 'tab', 'range'),
     valueFlags: ['tab'],
     positionalArgs: ['ref'],
     notes: [
@@ -188,46 +170,43 @@ export const GOOGLE_FILES_COMMAND_SPECS: CommandSpec[] = [
       CONTENT
     ],
     examples: ['mio sheets read 1AbC…xyz', 'mio sheets read 1AbC…xyz --tab "Q4" --range A1:F50']
-  },
-  {
-    path: ['sheets', 'write'],
-    summary: 'Overwrite cells in a Google Sheet',
-    usage:
-      'mio sheets write <sheet> [--tab <name>] --range A1:F50 --values <json> | --values-file <path|-> [--formulas] [--account <email>] [--json]',
-    allowedFlags: flags('ref', 'tab', 'range', 'values', 'values-file', 'formulas'),
-    valueFlags: ['tab'],
-    booleanFlags: ['formulas'],
-    positionalArgs: ['ref'],
-    notes: [AS_OWNER, TAB_RANGE, VALUES],
-    examples: [`mio sheets write 1AbC…xyz --tab "Q4" --range B2 --values '[[1200]]'`]
-  },
-  {
-    path: ['sheets', 'append'],
-    summary: 'Add rows after the last row of a Google Sheet tab',
-    usage:
-      'mio sheets append <sheet> [--tab <name>] --values <json> | --values-file <path|-> [--formulas] [--account <email>] [--json]',
-    allowedFlags: flags('ref', 'tab', 'values', 'values-file', 'formulas'),
-    valueFlags: ['tab'],
-    booleanFlags: ['formulas'],
-    positionalArgs: ['ref'],
-    notes: [AS_OWNER, VALUES],
-    examples: [`mio sheets append 1AbC…xyz --values '[["Ada","ada@acme.dev",42]]'`]
-  },
-  {
-    path: ['sheets', 'upsert'],
-    summary: 'Update the row whose key matches, else add it',
-    usage:
-      'mio sheets upsert <sheet> --key <column> [--tab <name>] --values <json> | --values-file <path|-> [--formulas] [--account <email>] [--json]',
-    allowedFlags: flags('ref', 'key', 'tab', 'values', 'values-file', 'formulas'),
-    valueFlags: ['tab'],
-    booleanFlags: ['formulas'],
-    positionalArgs: ['ref'],
-    notes: [
-      AS_OWNER,
-      '--key is a header from row 1 or a column letter. Rows are whole rows from column A.',
-      'Each input row must have a unique key; repeated keys are rejected before any write.',
-      VALUES
-    ],
-    examples: [`mio sheets upsert 1AbC…xyz --key Email --values '[["Ada","ada@acme.dev",42]]'`]
-  }
+  }),
+  fileCommand(
+    'sheets write <sheet> [--tab <name>] --range A1:F50 --values <json> | --values-file <path|-> [--formulas] [--account <email>]',
+    {
+      summary: 'Overwrite cells in a Google Sheet',
+      valueFlags: ['tab'],
+      booleanFlags: ['formulas'],
+      positionalArgs: ['ref'],
+      notes: [AS_OWNER, TAB_RANGE, VALUES],
+      examples: [`mio sheets write 1AbC…xyz --tab "Q4" --range B2 --values '[[1200]]'`]
+    }
+  ),
+  fileCommand(
+    'sheets append <sheet> [--tab <name>] --values <json> | --values-file <path|-> [--formulas] [--account <email>]',
+    {
+      summary: 'Add rows after the last row of a Google Sheet tab',
+      valueFlags: ['tab'],
+      booleanFlags: ['formulas'],
+      positionalArgs: ['ref'],
+      notes: [AS_OWNER, VALUES],
+      examples: [`mio sheets append 1AbC…xyz --values '[["Ada","ada@acme.dev",42]]'`]
+    }
+  ),
+  fileCommand(
+    'sheets upsert <sheet> --key <column> [--tab <name>] --values <json> | --values-file <path|-> [--formulas] [--account <email>]',
+    {
+      summary: 'Update the row whose key matches, else add it',
+      valueFlags: ['tab'],
+      booleanFlags: ['formulas'],
+      positionalArgs: ['ref'],
+      notes: [
+        AS_OWNER,
+        '--key is a header from row 1 or a column letter. Rows are whole rows from column A.',
+        'Each input row must have a unique key; repeated keys are rejected before any write.',
+        VALUES
+      ],
+      examples: [`mio sheets upsert 1AbC…xyz --key Email --values '[["Ada","ada@acme.dev",42]]'`]
+    }
+  )
 ]

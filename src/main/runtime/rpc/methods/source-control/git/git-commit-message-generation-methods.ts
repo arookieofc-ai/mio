@@ -1,3 +1,4 @@
+import { workspaceMethod } from '../../method-by-permission'
 import { defineMethod } from '../../../core'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import type { ResolvedSourceControlAiGenerationParams } from '../../../../../../shared/source-control/ai/source-control-ai-operation-resolution'
@@ -75,11 +76,10 @@ export const GIT_COMMIT_MESSAGE_GENERATION_METHODS = [
       return runtime.generateRuntimeCommitMessage(params.worktree, override)
     }
   }),
-  defineMethod({
-    name: 'git.discoverCommitMessageModels',
-    permission: 'workspace',
-    params: GitDiscoverCommitMessageModels,
-    handler: async (params, { runtime }) =>
+  workspaceMethod(
+    'git.discoverCommitMessageModels',
+    GitDiscoverCommitMessageModels,
+    async (params, { runtime }) =>
       runtime.discoverRuntimeCommitMessageModels(
         params.worktree,
         params.agentId,
@@ -89,19 +89,16 @@ export const GIT_COMMIT_MESSAGE_GENERATION_METHODS = [
             }
           : {}
       )
-  }),
-  defineMethod({
-    name: 'git.cancelGenerateCommitMessage',
-    permission: 'workspace',
-    params: WorktreeSelector,
-    handler: async (params, { runtime }) =>
-      runtime.cancelRuntimeGenerateCommitMessage(params.worktree)
-  }),
-  defineMethod({
-    name: 'git.generatePullRequestFields',
-    permission: 'workspace',
-    params: GitGeneratePullRequestFields,
-    handler: async (params, { runtime }) => {
+  ),
+  workspaceMethod(
+    'git.cancelGenerateCommitMessage',
+    WorktreeSelector,
+    async (params, { runtime }) => runtime.cancelRuntimeGenerateCommitMessage(params.worktree)
+  ),
+  workspaceMethod(
+    'git.generatePullRequestFields',
+    GitGeneratePullRequestFields,
+    async (params, { runtime }) => {
       const input = {
         base: params.base,
         title: params.title,
@@ -116,12 +113,10 @@ export const GIT_COMMIT_MESSAGE_GENERATION_METHODS = [
       }
       return runtime.generateRuntimePullRequestFields(params.worktree, input, override)
     }
-  }),
-  defineMethod({
-    name: 'git.cancelGeneratePullRequestFields',
-    permission: 'workspace',
-    params: WorktreeSelector,
-    handler: async (params, { runtime }) =>
-      runtime.cancelRuntimeGeneratePullRequestFields(params.worktree)
-  })
+  ),
+  workspaceMethod(
+    'git.cancelGeneratePullRequestFields',
+    WorktreeSelector,
+    async (params, { runtime }) => runtime.cancelRuntimeGeneratePullRequestFields(params.worktree)
+  )
 ]

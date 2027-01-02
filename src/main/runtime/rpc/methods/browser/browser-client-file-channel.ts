@@ -46,8 +46,7 @@ function requireFileChannelPage(
     browserPageId: params.browserPageId,
     placement,
     pairedDeviceId,
-    connectionId,
-    admitPendingProfileSwitch: true
+    connectionId
   })
   if (
     leases.requireLease({

@@ -4,7 +4,7 @@ import type { SessionMcpTools } from '../mcp-servers/session-mcp-tools'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import { botFailure, botFailureEnglish } from '../../shared/bots/bot-failure-copy'
 import { MIO_AGENT_SESSION_ID_ENV } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import type { BotToolProblem, BotToolServer } from '../../shared/bot-tools'
@@ -98,17 +98,15 @@ export function codexTakenToolProblems(
   )
 }
 
-const StatusList = lazyZodSchema(() =>
-  z.object({
-    data: z.array(
-      z.looseObject({
-        name: z.string(),
-        runtimeStatus: z.string().optional(),
-        toolsError: z.string().nullish()
-      })
-    )
-  })
-)
+const StatusList = lazyZodObject(() => ({
+  data: z.array(
+    z.looseObject({
+      name: z.string(),
+      runtimeStatus: z.string().optional(),
+      toolsError: z.string().nullish()
+    })
+  )
+}))
 
 /** What app-server's `mcpServerStatus/list` says is wrong with each of `names`. */
 export function codexToolProblems(

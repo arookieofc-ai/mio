@@ -4,25 +4,7 @@ import type { ChecksPanelControllerState } from '../panel/use-checks-panel-contr
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useConfirmForcePush } from '../../source-control/sync/use-confirm-force-push'
 
-type ChecksPanelBranchActionsInput = Pick<
-  ChecksPanelControllerState,
-  | 'activeConnectionId'
-  | 'activeWorktree'
-  | 'activeWorktreeId'
-  | 'fetchUpstreamStatus'
-  | 'isPublishingBranch'
-  | 'isRemoteOperationActive'
-  | 'isSyncingBranch'
-  | 'ownerTarget'
-  | 'pullBranch'
-  | 'pushBranch'
-  | 'setGitStatusRefreshNonce'
-  | 'setIsPublishingBranch'
-  | 'setIsSyncingBranch'
-  | 'syncBranch'
->
-
-export function useChecksPanelBranchActions(model: ChecksPanelBranchActionsInput) {
+export function useChecksPanelBranchActions(model: ChecksPanelControllerState) {
   const {
     activeConnectionId,
     activeWorktree,

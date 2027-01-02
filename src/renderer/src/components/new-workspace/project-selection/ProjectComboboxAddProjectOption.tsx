@@ -24,20 +24,7 @@ export function focusCascadedAddProjectMenuFirstItem(): void {
   })
 }
 
-export function ProjectComboboxAddProjectOption({
-  optionId,
-  armed,
-  cascadeOpen,
-  cascadeAutoFocus,
-  addProjectMenu,
-  onAddProject,
-  onArm,
-  onCommitPlain,
-  onCascadeOpenChange,
-  onCascadeAutoFocusChange,
-  onCloseCombobox,
-  onFocusSearchInput
-}: {
+export function ProjectComboboxAddProjectOption(props: {
   optionId?: string
   armed: boolean
   cascadeOpen: boolean
@@ -51,6 +38,15 @@ export function ProjectComboboxAddProjectOption({
   onCloseCombobox: () => void
   onFocusSearchInput: () => void
 }): React.JSX.Element | null {
+  const {
+    armed,
+    cascadeOpen,
+    addProjectMenu,
+    onArm,
+    onCascadeOpenChange,
+    onCascadeAutoFocusChange,
+    onFocusSearchInput
+  } = props
   const t = useTranslate()
   const addRowRef = useRef<HTMLDivElement>(null)
   const [cascadeSide, setCascadeSide] = useState<'right' | 'bottom'>('right')
@@ -83,10 +79,10 @@ export function ProjectComboboxAddProjectOption({
         align={cascadeSide === 'right' ? 'end' : 'start'}
         sideOffset={6}
         rowVariant="combobox"
-        autoFocusFirstItem={cascadeAutoFocus}
+        autoFocusFirstItem={props.cascadeAutoFocus}
         defaultHostId={addProjectMenu.defaultHostId}
         onOpenEntryRequest={addProjectMenu.onOpenEntryRequest}
-        onBeforeLaunchAction={onCloseCombobox}
+        onBeforeLaunchAction={props.onCloseCombobox}
         onOpenRemoteHostDialog={addProjectMenu.onOpenRemoteHostDialog}
         onNavigateBack={() => {
           onCascadeOpenChange(false)
@@ -97,7 +93,7 @@ export function ProjectComboboxAddProjectOption({
         <div
           ref={addRowRef}
           role="option"
-          id={optionId}
+          id={props.optionId}
           aria-selected={armed}
           aria-haspopup="menu"
           data-armed={armed || undefined}
@@ -142,19 +138,19 @@ export function ProjectComboboxAddProjectOption({
     )
   }
 
-  if (!onAddProject) {
+  if (!props.onAddProject) {
     return null
   }
 
   return (
     <div
       role="option"
-      id={optionId}
+      id={props.optionId}
       aria-selected={armed}
       data-armed={armed || undefined}
       onMouseDown={(event) => event.preventDefault()}
       onMouseMove={onArm}
-      onClick={onCommitPlain}
+      onClick={props.onCommitPlain}
       className={cn(
         'flex h-8 shrink-0 cursor-default items-center gap-2 border-t border-border px-3 text-sm',
         armed && 'bg-accent text-accent-foreground'

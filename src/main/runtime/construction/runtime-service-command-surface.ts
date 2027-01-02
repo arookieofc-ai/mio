@@ -1,3 +1,4 @@
+import { lazyCommandSurface } from './lazy-command'
 import type { RuntimeAccountController } from '../agent-session/environment/runtime-account-controller'
 import type { RuntimeAiVaultCommands } from '../integrations/ai-vault/runtime-ai-vault-commands'
 import type { RuntimeBrowserDriverController } from '../browser/driver/runtime-browser-driver-controller'
@@ -12,87 +13,7 @@ import type { RuntimeSessionSearchSettingsController } from '../integrations/ai-
 import type { RuntimeSubscriptionRegistry } from '../client/runtime-subscription-registry'
 import type { NotificationAttentionAcknowledgement } from '../../../shared/notifications/notification-settings-types'
 
-export type RuntimeServiceCommandSurface = {
-  listAiVaultSessions: RuntimeAiVaultCommands['list']
-  resolveAiVaultSessionTitles: RuntimeAiVaultCommands['resolveTitles']
-  prepareAiVaultSessionResume: RuntimeAiVaultCommands['prepare']
-  deleteAiVaultSession: RuntimeAiVaultCommands['delete']
-  setSessionSearchEnabled: RuntimeSessionSearchSettingsController['setEnabled']
-  onClientEvent: RuntimeClientEventBus['on']
-  notifyNativeChatLaunchDraftResolved: RuntimeNativeChatDraftResolutions['notify']
-  registerSubscriptionCleanup: RuntimeSubscriptionRegistry['register']
-  registerOwnedSubscriptionCleanup: RuntimeSubscriptionRegistry['registerOwned']
-  cleanupSubscription: RuntimeSubscriptionRegistry['cleanup']
-  retrySubscriptionCleanupAfter: RuntimeSubscriptionRegistry['retryAfter']
-  cleanupSubscriptionAndWait: RuntimeSubscriptionRegistry['cleanupAndWait']
-  cleanupSubscriptionsByPrefix: RuntimeSubscriptionRegistry['cleanupByPrefix']
-  cleanupSubscriptionsForConnection: RuntimeSubscriptionRegistry['cleanupForConnection']
-  cleanupSubscriptionIfOwnedByConnection: RuntimeSubscriptionRegistry['cleanupIfOwnedByConnection']
-  getSubscriptionRegistrationVersion: RuntimeSubscriptionRegistry['getRegistrationVersion']
-  releaseSubscriptionByRequest: RuntimeSubscriptionRegistry['releaseByRequest']
-  onNotificationDispatched: RuntimeMobileNotificationController['onDispatched']
-  getMobileNotificationListenerCount: RuntimeMobileNotificationController['getListenerCount']
-  dispatchMobileNotification: RuntimeMobileNotificationController['dispatch']
-  reportDesktopClientPresence: RuntimeMobileNotificationController['reportDesktopClientPresence']
-  getMissedNotificationsSince: RuntimeMobileNotificationController['getMissedSince']
-  configureNotificationDismissalStore: RuntimeMobileNotificationController['configureDismissalStore']
-  closeNotificationDismissals: RuntimeMobileNotificationController['closeDismissals']
-  reconcileDismissedPushes: RuntimeMobileNotificationController['reconcileDismissedPushes']
-  getMobileNotificationEpoch: RuntimeMobileNotificationController['getEpoch']
-  dismissMobileNotification: RuntimeMobileNotificationController['dismiss']
-  retireNotificationAttention: RuntimeMobileNotificationController['acknowledgeAttention']
-  acknowledgeNotificationAttention(acknowledgement: NotificationAttentionAcknowledgement): void
-  reconcileStructuredPromptAttention: RuntimeMobileNotificationController['reconcileStructuredPromptAttention']
-  dispatchPluginNotification: RuntimeMobileNotificationController['dispatchPlugin']
-  dispatchOwnerNotice: RuntimeMobileNotificationController['dispatchOwnerNotice']
-  setMobilePushRegistrar: RuntimeMobileNotificationController['setPushRegistrar']
-  hasActiveMobilePushRegistration: RuntimeMobileNotificationController['hasActivePushRegistration']
-  testMobilePushDevice: RuntimeMobileNotificationController['testPushDevice']
-  registerMobilePushDevice: RuntimeMobileNotificationController['registerPushDevice']
-  unregisterMobilePushDevice: RuntimeMobileNotificationController['unregisterPushDevice']
-  coveredMobilePushTokenDigests: RuntimeMobileNotificationController['coveredPushTokenDigests']
-  setAccountServices: RuntimeAccountController['setServices']
-  getDataAccountsSnapshot: RuntimeAccountController['dataAccountsSnapshot']
-  getApiProvider: RuntimeAccountController['getApiProvider']
-  saveApiProvider: RuntimeAccountController['saveApiProvider']
-  manageApiServices: RuntimeAccountController['manageApiServices']
-  importMagpieApiProviders: RuntimeAccountController['importMagpieApiProviders']
-  importMagpieCodexAccounts: RuntimeAccountController['importMagpieCodexAccounts']
-  importMagpieAccounts: RuntimeAccountController['importMagpieAccounts']
-  setCommitMessageAgentEnvironmentResolvers: RuntimeAccountController['setCommitMessageAgentEnvironment']
-  getCommitMessageAgentEnvironmentResolvers: RuntimeAccountController['getCommitMessageAgentEnvironment']
-  getAccountsSnapshot: RuntimeAccountController['getSnapshot']
-  getAccountsStreamSnapshot: RuntimeAccountController['getStreamSnapshot']
-  getUsageRateLimits: RuntimeAccountController['usageRateLimits']
-  requireUsageRateLimits: RuntimeAccountController['requireUsageRateLimits']
-  refreshAccountsForMobile: RuntimeAccountController['refreshForMobile']
-  refreshAccountsForMobileSubscriber: RuntimeAccountController['refreshForMobileSubscriber']
-  selectClaudeAccount: RuntimeAccountController['selectClaude']
-  selectCodexAccount: RuntimeAccountController['selectCodex']
-  selectCodexAccountForTarget: RuntimeAccountController['selectCodexForTarget']
-  consumeCodexRateLimitResetCredit: RuntimeAccountController['consumeCodexResetCredit']
-  removeClaudeAccount: RuntimeAccountController['removeClaude']
-  addClaudeAccount: RuntimeAccountController['addClaude']
-  reauthenticateClaudeAccount: RuntimeAccountController['reauthenticateClaude']
-  cancelClaudePendingLogin: RuntimeAccountController['cancelClaudePendingLogin']
-  waitForClaudeSignInLink: RuntimeAccountController['waitForClaudeSignInLink']
-  beginClaudeSignIn: RuntimeAccountController['beginClaudeSignIn']
-  finishClaudeSignIn: RuntimeAccountController['finishClaudeSignIn']
-  cancelClaudeSignIn: RuntimeAccountController['cancelClaudeSignIn']
-  runHostAccountSignIn: RuntimeAccountController['runHostSignIn']
-  removeCodexAccount: RuntimeAccountController['removeCodex']
-  addCodexAccount: RuntimeAccountController['addCodex']
-  reauthenticateCodexAccount: RuntimeAccountController['reauthenticateCodex']
-  cancelCodexPendingLogin: RuntimeAccountController['cancelCodexPendingLogin']
-  getCodexPendingLoginUrl: RuntimeAccountController['getCodexPendingLoginUrl']
-  renameManagedAccount: RuntimeAccountController['renameAccount']
-  addCodexAccountFromHome: RuntimeAccountController['addCodexFromHome']
-  addDataAccountFromHome: RuntimeAccountController['addDataFromHome']
-  selectDataAccount: RuntimeAccountController['selectData']
-  removeDataAccount: RuntimeAccountController['removeData']
-  onAccountsChanged: RuntimeAccountController['onChanged']
-  setHostAccountLaunchEnv: RuntimeAccountController['setHostLaunchEnv']
-  restoreHostAccountLaunchEnv: RuntimeAccountController['restoreHostLaunchEnv']
+type MobileSpeechCommands = {
   listMobileSpeechModels: RuntimeMobileSpeechCatalog['list']
   downloadMobileSpeechModel: RuntimeMobileSpeechCatalog['download']
   deleteMobileSpeechModel: RuntimeMobileSpeechCatalog['delete']
@@ -104,12 +25,10 @@ export type RuntimeServiceCommandSurface = {
   feedMobileDictation: RuntimeMobileDictationController['feed']
   finishMobileDictation: RuntimeMobileDictationController['finish']
   cancelMobileDictation: RuntimeMobileDictationController['cancel']
-  getAllBrowserDrivers: RuntimeBrowserDriverController['getAll']
-  reclaimBrowserForDesktop: RuntimeBrowserDriverController['reclaimForDesktop']
+}
+
+export type RuntimeServiceCommandSurface = ReturnType<typeof bindServiceCommands> & {
   notifyMessageArrived(handle: string, messageType?: string): void
-  waitForMessage: RuntimeMessageWaiters['wait']
-  notifyMessageWaiters: RuntimeMessageWaiters['notify']
-  cancelMessageWaiters: RuntimeMessageWaiters['cancel']
 }
 
 type RuntimeServiceCommandOwners = {
@@ -129,6 +48,10 @@ export function installRuntimeServiceCommandSurface(
   target: RuntimeServiceCommandSurface,
   owners: RuntimeServiceCommandOwners
 ): void {
+  Object.assign(target, bindServiceCommands(owners))
+}
+
+function bindServiceCommands(owners: RuntimeServiceCommandOwners) {
   const vault = owners.aiVault
   const sessionSearchSettings = owners.sessionSearchSettings
   const events = owners.clientEvents
@@ -139,7 +62,7 @@ export function installRuntimeServiceCommandSurface(
   const speechOwners = owners.mobileSpeechOwners
   const browsers = owners.browserDrivers
   const waiters = owners.messageWaiters
-  Object.assign(target, {
+  return {
     listAiVaultSessions: vault.list.bind(vault),
     resolveAiVaultSessionTitles: vault.resolveTitles.bind(vault),
     prepareAiVaultSessionResume: vault.prepare.bind(vault),
@@ -169,7 +92,7 @@ export function installRuntimeServiceCommandSurface(
     getMobileNotificationEpoch: notifications.getEpoch.bind(notifications),
     dismissMobileNotification: notifications.dismiss.bind(notifications),
     retireNotificationAttention: notifications.acknowledgeAttention.bind(notifications),
-    acknowledgeNotificationAttention: (acknowledgement: NotificationAttentionAcknowledgement) => {
+    acknowledgeNotificationAttention(acknowledgement: NotificationAttentionAcknowledgement): void {
       notifications.acknowledgeAttention(acknowledgement)
       events.emit({ type: 'notificationAttentionAcknowledged', acknowledgement })
     },
@@ -227,39 +150,49 @@ export function installRuntimeServiceCommandSurface(
     onAccountsChanged: accounts.onChanged.bind(accounts),
     setHostAccountLaunchEnv: accounts.setHostLaunchEnv.bind(accounts),
     restoreHostAccountLaunchEnv: accounts.restoreHostLaunchEnv.bind(accounts),
-    listMobileSpeechModels: (params) =>
-      speechOwners.loadMobileSpeech().then((speech) => speech.list(params)),
-    downloadMobileSpeechModel: (modelId) =>
-      speechOwners.loadMobileSpeech().then((speech) => speech.download(modelId)),
-    deleteMobileSpeechModel: (modelId, locale) =>
-      speechOwners.loadMobileSpeech().then((speech) => speech.delete(modelId, locale)),
-    configureMobileDictation: (params) =>
-      speechOwners.loadMobileSpeech().then((speech) => speech.configure(params)),
-    getOpenAiSpeechKeyStatus: () =>
-      speechOwners.loadMobileSpeech().then((speech) => speech.openAiKeyStatus()),
-    setOpenAiSpeechKey: (apiKey) =>
-      speechOwners.loadMobileSpeech().then((speech) => speech.setOpenAiKey(apiKey)),
-    clearOpenAiSpeechKey: () =>
-      speechOwners.loadMobileSpeech().then((speech) => speech.clearOpenAiKey()),
-    startMobileDictation: (params) =>
-      speechOwners.loadMobileDictation().then((dictation) => dictation.start(params)),
-    feedMobileDictation: (params) => {
-      const dictation = speechOwners.getLoadedMobileDictation()
-      if (!dictation) {
-        throw new Error('dictation_stream_not_started')
-      }
-      return dictation.feed(params)
-    },
-    finishMobileDictation: (params) =>
-      speechOwners
-        .loadMobileDictation()
-        .then((dictation) => dictation.finish(params, accounts.getCommitMessageAgentEnvironment())),
-    cancelMobileDictation: (params) =>
-      speechOwners.loadMobileDictation().then((dictation) => dictation.cancel(params)),
+    ...mobileSpeechCommands(speechOwners, accounts),
     getAllBrowserDrivers: browsers.getAll.bind(browsers),
     reclaimBrowserForDesktop: browsers.reclaimForDesktop.bind(browsers),
     waitForMessage: waiters.wait.bind(waiters),
     notifyMessageWaiters: waiters.notify.bind(waiters),
     cancelMessageWaiters: waiters.cancel.bind(waiters)
-  })
+  }
+}
+
+function mobileSpeechCommands(
+  speechOwners: LazyMobileSpeechOwners,
+  accounts: RuntimeAccountController
+): MobileSpeechCommands {
+  const speech = lazyCommandSurface(speechOwners.loadMobileSpeech, [
+    'list',
+    'download',
+    'delete',
+    'configure',
+    'openAiKeyStatus',
+    'setOpenAiKey',
+    'clearOpenAiKey'
+  ])
+  const dictation = lazyCommandSurface(speechOwners.loadMobileDictation, ['start', 'cancel'])
+  return {
+    listMobileSpeechModels: speech.list,
+    downloadMobileSpeechModel: speech.download,
+    deleteMobileSpeechModel: speech.delete,
+    configureMobileDictation: speech.configure,
+    getOpenAiSpeechKeyStatus: speech.openAiKeyStatus,
+    setOpenAiSpeechKey: speech.setOpenAiKey,
+    clearOpenAiSpeechKey: speech.clearOpenAiKey,
+    startMobileDictation: dictation.start,
+    feedMobileDictation: (params) => {
+      const loaded = speechOwners.getLoadedMobileDictation()
+      if (!loaded) {
+        throw new Error('dictation_stream_not_started')
+      }
+      return loaded.feed(params)
+    },
+    finishMobileDictation: (params) =>
+      speechOwners
+        .loadMobileDictation()
+        .then((loaded) => loaded.finish(params, accounts.getCommitMessageAgentEnvironment())),
+    cancelMobileDictation: dictation.cancel
+  }
 }

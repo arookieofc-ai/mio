@@ -10,7 +10,7 @@ import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { nullableTimestampMs as parseTimestamp } from '../../ai-vault/parsing/session-record-time'
 import { imageSourcePathFromText } from '../../../shared/native-chat/transcript/images/native-chat-image-transcript-markers'
-import { claudeContentBlocks } from './transcript-record-blocks'
+import { claudeContentBlocks, transcriptMessage } from './transcript-record-blocks'
 import { isClaudeToolResultContent } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
 import { isKnownRasterImageMimeType } from '../../../shared/file-preview/raster-image-preview-limits'
 import { unwrapClaudePastedContentBlock } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-pasted-content'
@@ -101,41 +101,24 @@ function decodeClaudeTranscriptRecord(
   // parentUuid pairs local command output with its command row.
   const parentUuid = extractString(record.parentUuid)
   const parent = parentUuid ? { parentId: parentUuid } : {}
+  function systemMessage(block: NativeChatBlock): NativeChatMessage {
+    return { ...transcriptMessage(recordMessageId, 'system', [block], timestamp), ...parent }
+  }
+
   const commandReply = claudeLocalCommandReplyText(record)
   if (commandReply) {
-    return {
-      id: recordMessageId,
-      role: 'system',
-      blocks: [{ type: 'text', text: commandReply, presentation: 'command-output' }],
-      timestamp,
-      source: 'transcript',
-      ...parent
-    }
+    return systemMessage({ type: 'text', text: commandReply, presentation: 'command-output' })
   }
   // Sidechain boundaries belong to a child conversation, not this root chat.
   if (role === 'system' && record.subtype === 'compact_boundary' && record.isSidechain !== true) {
-    return {
-      id: recordMessageId,
-      role: 'system',
-      blocks: [structuredAgentSessionStatusBlock(claudeCompactionRow())],
-      timestamp,
-      source: 'transcript',
-      ...parent
-    }
+    return systemMessage(structuredAgentSessionStatusBlock(claudeCompactionRow()))
   }
   if (role !== 'user' && role !== 'assistant') {
     return null
   }
   if (claudeInterruptedMessageId(record)) {
     // Render injected interruption text as quiet status rather than a user bubble.
-    return {
-      id: recordMessageId,
-      role: 'system',
-      blocks: [{ type: 'text', text: NATIVE_CHAT_INTERRUPTED_STATUS_TEXT }],
-      timestamp,
-      source: 'transcript',
-      ...parent
-    }
+    return systemMessage({ type: 'text', text: NATIVE_CHAT_INTERRUPTED_STATUS_TEXT })
   }
   const message = asRecord(record.message)
   const editPatch = claudeEditPatch(record)

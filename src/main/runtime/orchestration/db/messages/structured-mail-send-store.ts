@@ -219,7 +219,7 @@ export function retireStructuredMailSend(
   })
 }
 
-const structuredMailSendStoreMethods = {
+export const structuredMailSendStoreMethods = {
   getStructuredMailSendsForMessages,
   getStructuredMailSends,
   getStructuredMailSend,
@@ -233,7 +233,3 @@ const structuredMailSendStoreMethods = {
 }
 
 export type StructuredMailSendStoreMethods = typeof structuredMailSendStoreMethods
-
-export function attachStructuredMailSendStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, structuredMailSendStoreMethods)
-}

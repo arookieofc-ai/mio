@@ -148,7 +148,7 @@ export function requireLegacyMailPrincipal(
   return principal
 }
 
-const legacyWorkerCompletionMethods = {
+export const legacyWorkerCompletionMethods = {
   findLegacyWorkerCompletion,
   hasPendingCurrentDelivery,
   setLegacyCompatibilityPrincipalStatus,
@@ -158,7 +158,3 @@ const legacyWorkerCompletionMethods = {
 }
 
 export type LegacyWorkerCompletionMethods = typeof legacyWorkerCompletionMethods
-
-export function attachLegacyWorkerCompletion(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, legacyWorkerCompletionMethods)
-}

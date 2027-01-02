@@ -1,3 +1,4 @@
+import type { SourceControlPanelFoundation } from '../panel/use-panel-foundation'
 import {
   useSourceControlStoreView,
   useSourceControlState,
@@ -30,10 +31,6 @@ import {
 } from '@/store/slices/hosted-review/generation/commit-message-generation'
 import { isCustomAgentId } from '../../../../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import { hasConfiguredCommitMessageGenerationDefaults } from '../ai/text-generation-defaults'
-import type { SourceControlAi } from '../ai/use-ai'
-import type { SourceControlStoreActions } from '../listing/use-store-actions'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
-import type { SourceControlWorktreeOperationState } from '../panel/use-worktree-operation-state'
 import { runWithFinally } from '@/lib/run-with-finally'
 
 /** Persist generation records so results completed after unmount hydrate the textarea once on return. */
@@ -48,18 +45,7 @@ export function useSourceControlCommitMessageGeneration({
   updateCommitDraft,
   updateCommitMessageGenerationRecord,
   worktreePath
-}: {
-  activeRepo: SourceControlWorktreeContext['activeRepo']
-  activeRepoTarget: SourceControlWorktreeContext['activeRepoTarget']
-  activeWorktreeId: string | null
-  allocateCommitMessageGenerationRequestId: SourceControlStoreActions['allocateCommitMessageGenerationRequestId']
-  openCommitGenerationDialog: SourceControlAi['openCommitGenerationDialog']
-  operationStore: SourceControlWorktreeOperationState['operationStore']
-  setCommitMessageGenerationRecord: SourceControlStoreActions['setCommitMessageGenerationRecord']
-  updateCommitDraft: SourceControlWorktreeOperationState['updateCommitDraft']
-  updateCommitMessageGenerationRecord: SourceControlStoreActions['updateCommitMessageGenerationRecord']
-  worktreePath: string | null
-}) {
+}: SourceControlPanelFoundation) {
   const scope = useSourceControlScope()
   const activeCommitMessageGenerationKey = getCommitMessageGenerationRecordKey(
     activeWorktreeId,

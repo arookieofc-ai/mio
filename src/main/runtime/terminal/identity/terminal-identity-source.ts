@@ -227,10 +227,6 @@ export class TerminalIdentitySource {
   firstReversePtyId(handle: string): string | undefined {
     return this.reverseCandidates.first(handle)
   }
-  clearPtyBindings(): void {
-    this.reverseCandidates.clear()
-    this.clear(this.ptyBindings, null)
-  }
   unbindPty(id: string): boolean {
     this.handleTouches.touch(this.ptyBindings.get(id))
     this.reverseCandidates.delete(id)

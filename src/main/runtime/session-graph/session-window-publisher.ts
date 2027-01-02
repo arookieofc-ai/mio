@@ -1,9 +1,5 @@
 import { rendererStatusReplica, type RendererStatusMember } from './renderer-status-replica'
 import { isTerminalLeafId, makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
-import type {
-  RendererStatusPublication,
-  RendererStatusAck
-} from '../../../shared/agent-status/renderer-status-publication'
 import { MioRuntimeWithAttachWindow } from './session-graph-promotion'
 import type {
   RuntimeRendererSyncWindowGraph,
@@ -12,37 +8,6 @@ import type {
 import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 
 export abstract class MioRuntimeWithAdmitWindowPublisher extends MioRuntimeWithAttachWindow {
-  protected abstract hasTerminalStatusListeners(): boolean
-
-  syncRendererAgentStatus(windowId: number, batch: RendererStatusPublication): RendererStatusAck {
-    if (windowId !== this.authoritativeWindowId || this.rendererGeneration !== batch.epoch) {
-      return { accepted: false, reason: 'superseded' }
-    }
-    if (this.graphStatus !== 'ready') {
-      return { accepted: false, reason: 'not-ready' }
-    }
-    const { worktrees, ...ack } = rendererStatusReplica(this).apply(batch)
-    // Terminal status: with only chat-scoped listeners, owe the bump and build no frame.
-    const listened = this.hasTerminalStatusListeners()
-    for (const worktreeId of worktrees) {
-      const snapshot = this.mobileSessionTabsByWorktree.get(worktreeId)
-      if (!snapshot) {
-        continue
-      }
-      if (!listened) {
-        this.mobileSessionTabsByWorktree.oweUnpublishedVersion(worktreeId)
-        continue
-      }
-      // Status changes invalidate only this phone frame; graph hydration and activity stay idle.
-      this.mobileSessionTabsByWorktree.set(worktreeId, {
-        ...snapshot,
-        snapshotVersion: snapshot.snapshotVersion + 1
-      })
-      this.scheduleMobileSessionTabsChanged(worktreeId)
-    }
-    return ack
-  }
-
   protected captureRendererStatusBindings(
     graph: RuntimeSyncWindowGraph,
     worktrees: ReadonlySet<string>

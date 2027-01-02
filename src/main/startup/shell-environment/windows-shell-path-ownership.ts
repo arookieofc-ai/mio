@@ -50,10 +50,6 @@ function externalAdditions(application: AppliedWindowsPath, currentValue: string
 export class WindowsShellPathOwnership {
   private application: AppliedWindowsPath | null = null
 
-  reset(): void {
-    this.application = null
-  }
-
   restore(env: PathEnvironment): void {
     const application = this.application
     if (!application) {

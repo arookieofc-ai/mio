@@ -223,6 +223,5 @@ export abstract class AgentHookServerIngestStructured extends AgentHookServerIng
     }
     this.commitStatusRowMutation(structuredStatusLegacyEvent(previous), undefined)
     notify()
-    this.emitStatusDropped(previous.paneKey)
   }
 }

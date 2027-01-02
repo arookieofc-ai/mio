@@ -2,10 +2,7 @@ import { extractString } from '../../../../shared/text/trimmed-string'
 import { columnExists, tableExists } from '../../../opencode-usage/schema-helpers'
 import type SyncDatabase from '../../../sqlite/sync-database'
 import { asRecord } from '../../parsing/session-record-fields'
-import {
-  openOpenCodeDatabaseReadonly,
-  readOpenCodeDatabase
-} from '../opencode/sqlite/session-scanner-opencode-sqlite-open'
+import { openOpenCodeDatabaseReadonly } from '../opencode/sqlite/session-scanner-opencode-sqlite-open'
 import {
   antigravityHomePathsForScanRoot,
   createAntigravityWorkspaceSelector,
@@ -194,36 +191,6 @@ export function queryAntigravitySummaryWorkspaces(
     }
   }
   return entries
-}
-
-/** One-shot primary-key lookup. Returns `null` when the expected schema is absent. */
-export function readAntigravitySummaryWorkspacesByIds(
-  dbPath: string,
-  conversationIds: readonly string[]
-): [string, string][] | null {
-  if (conversationIds.length === 0) {
-    return []
-  }
-  return readOpenCodeDatabase({
-    dbPath,
-    read: (db) => {
-      if (!hasSummarySchema(db)) {
-        return null
-      }
-      const hasParent = columnExists(db, SUMMARY_TABLE, 'parent_conversation_id')
-      return queryAntigravitySummaryWorkspaces(
-        {
-          db,
-          hasParent,
-          ancestorCache: new Map(),
-          selectWorkspace: createAntigravityWorkspaceSelector(
-            antigravityHomePathsForScanRoot(dbPath)
-          )
-        },
-        conversationIds
-      )
-    }
-  })
 }
 
 type ParsedWorkspaceUris =

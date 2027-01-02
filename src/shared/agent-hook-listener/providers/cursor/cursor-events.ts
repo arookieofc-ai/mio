@@ -1,17 +1,13 @@
-import {
-  normalizeAgentStatusPayload,
-  type ParsedAgentStatusPayload
-} from '../../../agent-status/contracts/agent-status-types'
-import type { HookListenerState } from '../../listener-state'
-import { resolveProviderTurnFields } from '../../provider-event-routing'
+import { normalizeAgentStatusPayload } from '../../../agent-status/contracts/agent-status-types'
+import { resolveProviderTurnFields, type HookNormalizer } from '../../provider-event-routing'
 
-export function normalizeCursorEvent(
-  state: HookListenerState,
-  eventName: unknown,
-  promptText: string,
-  paneKey: string,
-  hookPayload: Record<string, unknown>
-): ParsedAgentStatusPayload | null {
+export const normalizeCursorEvent: HookNormalizer = function (
+  state,
+  eventName,
+  promptText,
+  paneKey,
+  hookPayload
+) {
   // Why: Cursor can emit final response text after `stop`; enrich the completed row, don't resurrect the agent as working.
   const previousStatus = state.lastStatusByPaneKey.get(paneKey)?.payload
   const stateName =

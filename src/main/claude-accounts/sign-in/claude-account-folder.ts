@@ -4,7 +4,7 @@ import { lstat, readdir, readFile, rm, rmdir, stat, unlink } from 'node:fs/promi
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { stripByteOrderMark } from '../../../shared/text/byte-order-mark'
 import { resolveClaudeGlobalConfigFile } from '../../claude/configuration/claude-folder-trust-file'
 import { describeClaudeProfile, readClaudeProfileObject } from '../profiles/claude-profile-paths'
@@ -23,13 +23,11 @@ const text = lazyZodSchema(() =>
     .nullish()
     .catch(null)
 )
-const oauthAccount = lazyZodSchema(() =>
-  z.object({
-    emailAddress: text,
-    organizationUuid: text,
-    organizationName: text
-  })
-)
+const oauthAccount = lazyZodObject(() => ({
+  emailAddress: text,
+  organizationUuid: text,
+  organizationName: text
+}))
 
 export function claudeStateFile(
   configDir: string | undefined,

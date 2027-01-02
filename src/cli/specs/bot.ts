@@ -4,6 +4,7 @@ import {
   CONNECTOR_REPLY_MAX_FILES
 } from '../../shared/connector-action-contract'
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { SLACK_MARKDOWN, SLACK_MENTION, TEXT_FILE } from './slack'
 import { BOT_CHATS_CLOSE_COMMAND_SPEC } from './bot-chats-close'
@@ -37,77 +38,61 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       "--worktree takes id:<id> or name:<workspace name>, as `mio worktree ps` shows them; the new bot's first turn takes each over. Repeat it for several."
     ]
   },
-  {
-    path: ['bot', 'list'],
+  commandSpec('bot list', {
     summary: 'List the bots you can reach, what each is for, and the address that reaches it',
-    usage: 'mio bot list [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       ...BOT_NOTES,
       "What each is for is the first paragraph of its SOUL.md. `mio orchestration send --to bot:<name>` mails that bot's Chat.",
       "It also lists paired servers' bots (`--on <server>`) and, on a paired server, its connected paired computers with the bots each lets this Mio ask (`--on-client <computer>`)."
     ]
-  },
-  {
-    path: ['bot', 'set'],
-    summary:
-      'Set an existing bot’s default agent, model, or reasoning effort for future chats and automations',
-    usage:
-      'mio bot set --bot <name> [--agent <agent>] [--model <id|default>] [--effort <level|default>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'agent', 'model', 'effort'],
-    notes: [
-      'Pass --agent, --model, --effort, or a combination. A choice you leave out keeps its current value unless --agent switches to another agent (which clears the old agent’s model and options) or --model switches to a model that does not support the saved effort (which clears that effort).',
-      'Pass --model default to reset the saved model and options back to defaults (applying any --effort passed in the same call), or --effort default to clear only the saved effort.',
-      'The bot’s host validates the target agent, model, and effort before saving. Use `mio agent models --agent <agent>` to list valid model IDs.',
-      'Changes the bot’s default agent, model, or reasoning effort for future chats and automations. On hosts that sync bot settings to open chats, chats using the bot’s defaults also switch on their next turn.'
-    ]
-  },
+  }),
+  commandSpec(
+    'bot set --bot <name> [--agent <agent>] [--model <id|default>] [--effort <level|default>]',
+    {
+      summary:
+        'Set an existing bot’s default agent, model, or reasoning effort for future chats and automations',
+      notes: [
+        'Pass --agent, --model, --effort, or a combination. A choice you leave out keeps its current value unless --agent switches to another agent (which clears the old agent’s model and options) or --model switches to a model that does not support the saved effort (which clears that effort).',
+        'Pass --model default to reset the saved model and options back to defaults (applying any --effort passed in the same call), or --effort default to clear only the saved effort.',
+        'The bot’s host validates the target agent, model, and effort before saving. Use `mio agent models --agent <agent>` to list valid model IDs.',
+        'Changes the bot’s default agent, model, or reasoning effort for future chats and automations. On hosts that sync bot settings to open chats, chats using the bot’s defaults also switch on their next turn.'
+      ]
+    }
+  ),
   BOT_CHATS_CLOSE_COMMAND_SPEC,
-  {
-    path: ['bot', 'chats'],
+  commandSpec('bot chats [--bot <name>] [--all]', {
     summary:
       "List a bot's chats: each one's id, title, last activity, and what it was last asked and said",
-    usage: 'mio bot chats [--bot <name>] [--all] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'all'],
     notes: [
       ...BOT_NOTES,
       "Run from a bot's chat it lists that bot's own chats, this one marked; --bot lists another bot's. Each row starts with the chat's id, the only thing --chat takes; the title only helps match your owner's words.",
       'Earlier Home Chats, closed when a new one started, take no mail and are hidden; --all shows them too.',
       '`mio orchestration send --to bot:<name> --chat <id> --type question|handoff` mails that chat instead of the Home Chat, and its answer comes back to you the same way. Your own other chats take mail too, --chat new starts a new one titled from --subject, and with no --chat it lands in the Home Chat; only the chat you send from is refused.'
     ]
-  },
-  {
-    path: ['bot', 'new-chat'],
+  }),
+  commandSpec('bot new-chat [--bot <name>]', {
     hidden: true,
     summary:
       'Start a new Home Chat: the bot forgets this conversation but keeps its soul and memory',
-    usage: 'mio bot new-chat [--bot <name>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot'],
     notes: [
       'The old chat stays in history. Run from a bot’s Home Chat it starts that bot’s, once its owner asks.'
     ]
-  },
-  {
-    path: ['bot', 'memory', 'forget'],
+  }),
+  commandSpec('bot memory forget --fact <text> [--bot <name>]', {
     hidden: true,
     summary: 'Take a fact out of MEMORY.md',
-    usage: 'mio bot memory forget --fact <text> [--bot <name>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'fact', 'bot'],
     notes: [
       'Pass the fact’s words, or its whole line. Every line stating it goes.',
       'Use it to remove or replace a line: one taken out of MEMORY.md any other way is put back when the turn ends.'
     ]
-  },
-  {
-    path: ['bot', 'suggest'],
+  }),
+  commandSpec('bot suggest --title <text> --why <text> --ask <text> [--link <url>]', {
     hidden: true,
     summary: 'From a look-around run: add one next step to the owner’s Suggestions',
-    usage: 'mio bot suggest --title <text> --why <text> --ask <text> [--link <url>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'title', 'why', 'ask', 'link'],
     notes: [
       'Run it from a look-around run; at most 5 a run. --ask is the exact message Start puts in the bot’s message box.'
     ]
-  },
+  }),
   {
     path: ['bot', 'reply'],
     summary: 'Answer, as this bot, in the issue, pull request or thread that woke this run',
@@ -136,26 +121,22 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       `In Slack: ${SLACK_MENTION} ${SLACK_MARKDOWN}`
     ]
   },
-  {
-    path: ['bot', 'connectors'],
-    summary:
-      'Show, per service, which tool to use, who it acts as, whether it is signed in, and where this bot is',
-    usage:
-      'mio bot connectors [--offer <slack|linear|github|google|webhook> [--workspace <name>]] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'offer', 'workspace'],
-    notes: [
-      "Run it from a bot's chat. GitHub and Linear act as the bot's owner (gh, mio linear); Slack is the bot itself (mio slack). A service that isn't signed in prints the one line to tell its owner.",
-      "Lists each workspace the bot is in (and each Linear workspace's teams) as refs for automations.",
-      '--offer shows the owner a Connect card in this chat; when the turn answers a Slack, Linear or GitHub thread, the answer says what to tell the owner there (on Slack, a line that gets an Open in Mio link). --workspace names a workspace or org they asked for that is not listed. Already connected: it says so and shows no card. Signed out of Mio: a connector the bot has, or webhook, shows a Sign in line instead.'
-    ]
-  },
-  {
-    path: ['bot', 'import', 'sources'],
+  commandSpec(
+    'bot connectors [--offer <slack|linear|github|google|webhook> [--workspace <name>]]',
+    {
+      summary:
+        'Show, per service, which tool to use, who it acts as, whether it is signed in, and where this bot is',
+      notes: [
+        "Run it from a bot's chat. GitHub and Linear act as the bot's owner (gh, mio linear); Slack is the bot itself (mio slack). A service that isn't signed in prints the one line to tell its owner.",
+        "Lists each workspace the bot is in (and each Linear workspace's teams) as refs for automations.",
+        '--offer shows the owner a Connect card in this chat; when the turn answers a Slack, Linear or GitHub thread, the answer says what to tell the owner there (on Slack, a line that gets an Open in Mio link). --workspace names a workspace or org they asked for that is not listed. Already connected: it says so and shows no card. Signed out of Mio: a connector the bot has, or webhook, shows a Sign in line instead.'
+      ]
+    }
+  ),
+  commandSpec('bot import sources', {
     summary: 'List the bots OpenClaw, Hermes and OpenBot keep on this computer, and their folders',
-    usage: 'mio bot import sources [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: ['Reads folder names only; it opens no config, keys or databases.']
-  },
+  }),
   {
     path: ['bot', 'import', 'read'],
     summary:
@@ -168,54 +149,39 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'Refuses key, login and chat-history files (.env, auth.json, credentials/, sessions/ and the like), and replaces each line that looks like it holds a secret.'
     ]
   },
-  {
-    path: ['bot', 'import', 'plan'],
+  commandSpec('bot import plan --file <plan.json>', {
     summary:
       'Show your owner your plan for bringing a bot over from another app, as a card in your chat',
-    usage: 'mio bot import plan --file <plan.json> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'file'],
     notes: [
       'Run it from your chat. The file is JSON: {"app","name","again"?,"items":[{"group":"comes|changed|already|stays","what","to"?,"why"}]}.',
       'Your owner ticks what to bring and answers in this chat; write nothing before that answer.'
     ]
-  },
-  {
-    path: ['bot', 'import', 'done'],
+  }),
+  commandSpec('bot import done --file <done.json>', {
     summary: 'Show your owner what an import brought over, as a summary card in your chat',
-    usage: 'mio bot import done --file <done.json> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'file'],
     notes: [
       'Run it from your chat. The file is JSON: {"app","name","created":[{"kind":"soul|memory|abilities|automations|tools|other","what","detail"?}],"stayed":[...],"paused":<schedules created paused>}.'
     ]
-  },
-  {
-    path: ['bot', 'tools'],
+  }),
+  commandSpec('bot tools [--bot <name>]', {
     summary:
       "List a bot's own tools (MCP servers) and the ones it gets from your Claude Code or Codex",
-    usage: 'mio bot tools [--bot <name>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot'],
     notes: [
       'Run from a bot’s chat it lists that bot’s tools; a tool that needs a sign-in or won’t start says so.'
     ]
-  },
-  {
-    path: ['bot', 'tools', 'add'],
+  }),
+  commandSpec('bot tools add <url|command> [--name <name>] [--bot <name>]', {
     summary: 'Give a bot a tool of its own: an MCP server by its URL or the command that starts it',
-    usage: 'mio bot tools add <url|command> [--name <name>] [--bot <name>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'source', 'name', 'bot'],
     positionalArgs: ['source'],
     notes: [
       'Quote a command: mio bot tools add "npx -y @notionhq/notion-mcp-server". Only this bot gets it; it keeps every tool from your own setup too.',
       'A server that signs in in a browser needs `mio bot tools connect <name>` once.'
     ]
-  },
-  {
-    path: ['bot', 'tools', 'rm'],
+  }),
+  commandSpec('bot tools rm <name> [--bot <name>]', {
     summary: "Remove one of a bot's own tools",
-    usage: 'mio bot tools rm <name> [--bot <name>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'name', 'bot'],
     positionalArgs: ['name']
-  },
+  }),
   {
     path: ['bot', 'tools', 'connect'],
     summary: "Sign one of a bot's own tools in, in the browser",
@@ -228,46 +194,30 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'For a paired server’s bot (--environment), an app Mio signs in to prints its page and waits: paste the address you landed on.'
     ]
   },
-  {
-    path: ['bot', 'work', 'list'],
+  commandSpec('bot work list [--bot <name>]', {
     hidden: true,
     summary: 'List the work a bot started: each worker, its state, PR link, age and source',
-    usage: 'mio bot work list [--bot <name>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot'],
     notes: ['Run from a bot’s chat it lists that bot’s work.']
-  },
-  {
-    path: ['bot', 'work', 'forget'],
+  }),
+  commandSpec('bot work forget', {
     hidden: true,
     summary: "Forget this conversation's work, so its next request starts a new worker",
-    usage: 'mio bot work forget [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       'Run it from the conversation, only when its owner says to forget the work or start fresh.'
     ]
-  },
-  {
-    path: ['bot', 'look-around', 'set'],
-    hidden: true,
-    summary: 'Change what a bot looks for, how often, or turn Look around on or off',
-    usage:
-      'mio bot look-around set [--bot <name>] [--on|--off] [--every every-4h|every-2h|twice-daily|mornings] [--weekdays-only|--every-day] [--focus <text>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'bot',
-      'on',
-      'off',
-      'every',
-      'weekdays-only',
-      'every-day',
-      'focus'
-    ],
-    booleanFlags: ['on', 'off', 'weekdays-only', 'every-day'],
-    // Global --focus is a boolean; here it takes text, so `--focus "a b"` and `--focus ""` work.
-    valueFlags: ['focus'],
-    notes: [
-      'Run from a bot’s chat it changes that bot; the chat shows what changed.',
-      '--focus "" clears it, so the bot looks for anything waiting on its owner.'
-    ]
-  }
+  }),
+  commandSpec(
+    'bot look-around set [--bot <name>] [--on|--off] [--every every-4h|every-2h|twice-daily|mornings] [--weekdays-only|--every-day] [--focus <text>]',
+    {
+      hidden: true,
+      summary: 'Change what a bot looks for, how often, or turn Look around on or off',
+      booleanFlags: ['on', 'off', 'weekdays-only', 'every-day'],
+      // Global --focus is a boolean; here it takes text, so `--focus "a b"` and `--focus ""` work.
+      valueFlags: ['focus'],
+      notes: [
+        'Run from a bot’s chat it changes that bot; the chat shows what changed.',
+        '--focus "" clears it, so the bot looks for anything waiting on its owner.'
+      ]
+    }
+  )
 ]

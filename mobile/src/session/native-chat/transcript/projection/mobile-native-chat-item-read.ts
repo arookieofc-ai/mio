@@ -2,10 +2,7 @@ import { createContext, type ContextType } from 'react'
 import * as z from 'zod'
 import { isAdmissibleAgentJournalRenderItem } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-schemas'
 import type { AgentJournalRenderItem } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-types'
-import {
-  bindDeferredRpcOperation,
-  defineRpcOperation
-} from '../../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../../transport/rpc/rpc-operation-result-reader'
 import type { MobileNativeChatVisualSource } from '../../visual/mobile-native-chat-visual-read'
 import type { MobileNativeChatMessageDetail } from './use-mobile-native-chat-message-detail'
@@ -14,15 +11,10 @@ const itemReplySchema = z.object({
   item: z.custom<AgentJournalRenderItem>(isAdmissibleAgentJournalRenderItem).nullable()
 })
 
-const nativeChatItemRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'agentSession.item',
-    method: 'agentSession.item',
-    acceptance: 'object-result-or-null',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('native-chat-item', itemReplySchema)
-  })
-)
+const nativeChatItemRead = deferredRpc.objectOrNull({
+  method: 'agentSession.item',
+  read: rpcResultVariant('native-chat-item', itemReplySchema)
+})
 
 const READ_TIMEOUT_MS = 30_000
 

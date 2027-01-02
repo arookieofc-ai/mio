@@ -61,15 +61,9 @@ export function watchConptyStartup(
   exitSource: Pick<pty.IPty, 'onExit'> = proc
 ): ConptyStartupWatch {
   const events: ConptyStartupEvents = { data: [], exit: null }
-  let ended!: () => void
-  const exited = new Promise<void>((resolve) => {
-    ended = resolve
-  })
+  const { promise: exited, resolve: ended } = Promise.withResolvers<void>()
   let output = ''
-  let settle: (outcome: ConptyStartupOutcome) => void = () => {}
-  const verdict = new Promise<ConptyStartupOutcome>((resolve) => {
-    settle = resolve
-  })
+  const { promise: verdict, resolve: settle } = Promise.withResolvers<ConptyStartupOutcome>()
   let decided = false
   const dataSubscription = proc.onData((data) => {
     events.data.push(data)

@@ -57,6 +57,20 @@ function printOrchestrationFields<TFields extends AgentViewFields>(
   console.log(json ? JSON.stringify({ ok, result: withNextLast(resolved) }) : text(resolved))
 }
 
+/** Print the compact agent view by default, or the legacy `--full` formatter when requested. */
+export function printOrchestrationCommand<TResult, TFields extends AgentViewFields>(
+  response: RuntimeRpcSuccess<TResult>,
+  ctx: Pick<HandlerContext, 'flags' | 'json'>,
+  view: OrchestrationAgentView<TResult, TFields>,
+  fullText: (result: TResult) => string
+): void {
+  if (!ctx.flags.has('full')) {
+    printOrchestrationResult(response, ctx.json, view)
+    return
+  }
+  printResult(response, ctx.json, fullText)
+}
+
 /** Receipts whose text is the same in both modes; --full is today's printResult, unchanged. */
 export function printOrchestrationReceipt<TResult extends AgentViewFields>(
   response: RuntimeRpcSuccess<TResult>,

@@ -11,24 +11,14 @@ export function TaskPageLinearIssueList({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const {
-    linearIssues,
     linearViewMode,
     linearGroupBy,
     selectedLinearProject,
     linearProjectTab,
-    linearProjectIssuesResult,
-    selectedLinearCustomView,
-    linearCustomViewIssuesResult,
     activeLinearIssueLoading,
-    activeLinearIssueLoadingTargetPage,
-    linearIssueTotalPages,
-    visibleLinearIssuePage,
-    showLinearIssuePagination,
-    handleLinearIssuePageChange,
     showLinearEmptyFilteredLoadMore,
     handleLinearEmptyFilteredLoadMore,
-    effectiveLinearDisplayProperties,
-    linearIssueGridStyle
+    effectiveLinearDisplayProperties
   } = model
   return (
     <div className="flex min-h-0 max-h-full flex-col overflow-hidden bg-background">
@@ -37,7 +27,7 @@ export function TaskPageLinearIssueList({
       {linearViewMode === 'list' && linearGroupBy === 'none' ? (
         <div
           className="grid h-8 flex-none items-center gap-3 border-b border-border/50 bg-muted/25 px-(--rail-page-gutter) text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground max-lg:!hidden lg:grid-cols-[var(--linear-grid-template)] [&>span]:min-w-0 [&>span]:truncate"
-          style={linearIssueGridStyle}
+          style={model.linearIssueGridStyle}
         >
           <span>{t('auto.components.TaskPage.37e7ee311e', 'Key')}</span>
           <span>{t('auto.components.TaskPage.b1eaa18ace', 'Issue')}</span>
@@ -66,16 +56,16 @@ export function TaskPageLinearIssueList({
       {selectedLinearProject && linearProjectTab === 'issues' ? (
         <LinearCollectionNotice
           hasMore={showLinearEmptyFilteredLoadMore}
-          count={linearProjectIssuesResult.items.length}
+          count={model.linearProjectIssuesResult.items.length}
           kind="projectIssues"
           onLoadMore={handleLinearEmptyFilteredLoadMore}
           loading={activeLinearIssueLoading}
           loadMoreLabel={t('taskProviders.linear.fetchMore', 'Fetch more')}
         />
-      ) : selectedLinearCustomView?.model === 'issue' ? (
+      ) : model.selectedLinearCustomView?.model === 'issue' ? (
         <LinearCollectionNotice
           hasMore={showLinearEmptyFilteredLoadMore}
-          count={linearCustomViewIssuesResult.items.length}
+          count={model.linearCustomViewIssuesResult.items.length}
           kind="viewIssues"
           onLoadMore={handleLinearEmptyFilteredLoadMore}
           loading={activeLinearIssueLoading}
@@ -84,20 +74,20 @@ export function TaskPageLinearIssueList({
       ) : (
         <LinearCollectionNotice
           hasMore={showLinearEmptyFilteredLoadMore}
-          count={linearIssues.length}
+          count={model.linearIssues.length}
           kind="issues"
           onLoadMore={handleLinearEmptyFilteredLoadMore}
           loading={activeLinearIssueLoading}
           loadMoreLabel={t('taskProviders.linear.fetchMore', 'Fetch more')}
         />
       )}
-      {showLinearIssuePagination ? (
+      {model.showLinearIssuePagination ? (
         <div className="flex-none border-t border-border/50 bg-muted/50">
           <PaginationBar
-            currentPage={visibleLinearIssuePage}
-            totalPages={linearIssueTotalPages}
-            loadingTarget={activeLinearIssueLoadingTargetPage}
-            onPageChange={handleLinearIssuePageChange}
+            currentPage={model.visibleLinearIssuePage}
+            totalPages={model.linearIssueTotalPages}
+            loadingTarget={model.activeLinearIssueLoadingTargetPage}
+            onPageChange={model.handleLinearIssuePageChange}
           />
         </div>
       ) : null}

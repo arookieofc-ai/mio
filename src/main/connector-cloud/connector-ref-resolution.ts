@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import type { ConnectorTransport } from './connector-machine'
 import { postConnectorAction } from './connector-actions'
 import { isConnectorWorkspaceRef, isRefOf } from '../../shared/connector-place-names'
@@ -33,18 +33,16 @@ function notFound(source: string, input: string): ConnectorRefNotFoundError {
   )
 }
 
-const Matches = lazyZodSchema(() =>
-  z.object({
-    matches: z.array(
-      z.object({
-        ref: z.string(),
-        label: z.string(),
-        exact: z.literal(true).optional(),
-        key: z.string().optional()
-      })
-    )
-  })
-)
+const Matches = lazyZodObject(() => ({
+  matches: z.array(
+    z.object({
+      ref: z.string(),
+      label: z.string(),
+      exact: z.literal(true).optional(),
+      key: z.string().optional()
+    })
+  )
+}))
 
 /**
  * Through the cloud's find, which alone reads links, #names and keys; only one exact match is taken.

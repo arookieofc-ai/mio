@@ -7,39 +7,23 @@ import { useReadyPaneAccountRestarts } from '../account-restart/use-ready-pane-a
 import type { TerminalPaneCloseController } from '../layout/close/use-terminal-pane-close-actions'
 
 export function useTerminalPaneProcessExitActions(controller: TerminalPaneCloseController) {
-  const {
-    consumePendingPaneAccountRestart,
-    executeClosePane,
-    managerRef,
-    paneTransportsRef,
-    savedLayout,
-    setPaneProcessExitsByPaneId,
-    tabId,
-    worktreeId
-  } = controller
-
-  const { buildAccountRestartStartup } = usePaneAccountRestartStartup({ tabId, worktreeId })
+  const { buildAccountRestartStartup } = usePaneAccountRestartStartup(controller)
 
   const { handleRestartPane } = usePaneProcessRestart(controller)
 
   const { handleRestartExitedPane, handleCloseExitedPane } = useExitedPaneActions({
-    executeClosePane,
-    setPaneProcessExitsByPaneId,
+    executeClosePane: controller.executeClosePane,
+    setPaneProcessExitsByPaneId: controller.setPaneProcessExitsByPaneId,
     handleRestartPane
   })
 
-  const { panePtyLayoutBindings } = useSavedPanePtyBindings({
-    managerRef,
-    paneTransportsRef,
-    savedLayout,
-    tabId
-  })
+  const { panePtyLayoutBindings } = useSavedPanePtyBindings(controller)
 
   useReadyPaneAccountRestarts({
-    consumePendingPaneAccountRestart,
-    managerRef,
-    paneTransportsRef,
-    tabId,
+    consumePendingPaneAccountRestart: controller.consumePendingPaneAccountRestart,
+    managerRef: controller.managerRef,
+    paneTransportsRef: controller.paneTransportsRef,
+    tabId: controller.tabId,
     buildAccountRestartStartup,
     handleRestartPane,
     panePtyLayoutBindings

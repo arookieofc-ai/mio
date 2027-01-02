@@ -20,7 +20,6 @@ import { retireHeadlessMobileSessionEditorTab } from '../../session-tabs/restora
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { closeMobileStructuredSessionPresentation } from '../../session-tabs/chat/structured-session-tab-presentation'
-import type { MioRuntimeWithCloseStructuredAgentSessionTab as ChatPresentation } from '../../session-tabs/chat/structured-session-tab-close'
 
 export abstract class MioRuntimeWithCloseMobileSessionTab extends MioRuntimeWithCloseMobileRowInMainLayout {
   abstract retireStructuredAgentSessionTabFromSnapshot(
@@ -28,18 +27,6 @@ export abstract class MioRuntimeWithCloseMobileSessionTab extends MioRuntimeWith
     expectedTabId?: string,
     expectedWorktreeId?: string
   ): boolean
-
-  abstract currentLocalStructuredSessionPresentation(
-    ...args: Parameters<ChatPresentation['currentLocalStructuredSessionPresentation']>
-  ): ReturnType<ChatPresentation['currentLocalStructuredSessionPresentation']>
-
-  abstract captureStructuredAgentSessionPresentation(
-    ...args: Parameters<ChatPresentation['captureStructuredAgentSessionPresentation']>
-  ): ReturnType<ChatPresentation['captureStructuredAgentSessionPresentation']>
-
-  abstract removeCapturedStructuredSessionSavedTabs(
-    ...args: Parameters<ChatPresentation['removeCapturedStructuredSessionSavedTabs']>
-  ): ReturnType<ChatPresentation['removeCapturedStructuredSessionSavedTabs']>
 
   declare browserTabClose: RuntimeEdgeCommandSurface['browserTabClose']
 

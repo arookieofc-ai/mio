@@ -7,7 +7,7 @@ import { constants, copyFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { errnoCodeOrUnknown } from '../../../../shared/errors/errno-code'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { writeDurableSecureJsonFileAsync } from '../../../credentials/credential-file-io'
 import { wslMoveJournalKey } from '../../../../shared/wsl-move/wsl-move-cutover'
 import type { WslMoveOrchestratorRecord } from '../../../../shared/wsl-move/wsl-move-orchestrator-types'
@@ -15,21 +15,19 @@ import type { WslMoveOrchestratorLoad } from './wsl-move-orchestrator-ports'
 
 const FILE_NAME = 'wsl-move-orchestrator.json'
 
-const blockerSchema = lazyZodSchema(() =>
-  z.object({
-    kind: z.enum([
-      'agent-working',
-      'process-running',
-      'agent-not-resumable',
-      'unverifiable',
-      'automation-running',
-      'dispatch-running',
-      'scrollback-too-large'
-    ]),
-    ids: z.array(z.string()),
-    actions: z.array(z.enum(['wait', 'end', 'skip-project', 'clear-scrollback']))
-  })
-)
+const blockerSchema = lazyZodObject(() => ({
+  kind: z.enum([
+    'agent-working',
+    'process-running',
+    'agent-not-resumable',
+    'unverifiable',
+    'automation-running',
+    'dispatch-running',
+    'scrollback-too-large'
+  ]),
+  ids: z.array(z.string()),
+  actions: z.array(z.enum(['wait', 'end', 'skip-project', 'clear-scrollback']))
+}))
 
 /** A record this build cannot parse but whose distro it can name: kept, and left to the user. */
 function namesDistro(value: unknown): boolean {
@@ -83,24 +81,20 @@ const stateSchema = lazyZodSchema(() =>
   ])
 )
 
-const recordSchema = lazyZodSchema(() =>
-  z.object({
-    distro: z.string().min(1),
-    state: stateSchema,
-    attempts: z.number().int().nonnegative(),
-    appVersion: z.string(),
-    updatedAt: z.number()
-  })
-)
+const recordSchema = lazyZodObject(() => ({
+  distro: z.string().min(1),
+  state: stateSchema,
+  attempts: z.number().int().nonnegative(),
+  appVersion: z.string(),
+  updatedAt: z.number()
+}))
 
-const fileSchema = lazyZodSchema(() =>
-  z.object({
-    version: z.literal(1),
-    distros: z.record(z.string(), z.unknown()),
-    /** An unparseable file was set aside: hold every distro until those it may have declined are listed. */
-    holdDistrosOnceListed: z.literal(true).optional()
-  })
-)
+const fileSchema = lazyZodObject(() => ({
+  version: z.literal(1),
+  distros: z.record(z.string(), z.unknown()),
+  /** An unparseable file was set aside: hold every distro until those it may have declined are listed. */
+  holdDistrosOnceListed: z.literal(true).optional()
+}))
 
 export function wslMoveOrchestratorStorePath(userDataPath: string): string {
   return join(userDataPath, FILE_NAME)

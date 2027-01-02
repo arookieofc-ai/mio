@@ -22,50 +22,34 @@ const BotFolderDialogImpl = lazy(() =>
   import('./BotFolderDialog').then((module) => ({ default: module.BotFolderDialog }))
 )
 
+function suspendDialog(dialog: React.JSX.Element): React.JSX.Element {
+  return <Suspense fallback={null}>{dialog}</Suspense>
+}
+
 export function LazyNewBotDialog(props: ComponentProps<typeof NewBotDialog>): React.JSX.Element {
-  return (
-    <Suspense fallback={null}>
-      <NewBotDialogImpl {...props} />
-    </Suspense>
-  )
+  return suspendDialog(<NewBotDialogImpl {...props} />)
 }
 
 export function LazyImportBotDialog(
   props: ComponentProps<typeof ImportBotDialog>
 ): React.JSX.Element {
-  return (
-    <Suspense fallback={null}>
-      <ImportBotDialogImpl {...props} />
-    </Suspense>
-  )
+  return suspendDialog(<ImportBotDialogImpl {...props} />)
 }
 
 export function LazyBotGroupMembersDialog(
   props: ComponentProps<typeof BotGroupMembersDialog>
 ): React.JSX.Element {
-  return (
-    <Suspense fallback={null}>
-      <BotGroupMembersDialogImpl {...props} />
-    </Suspense>
-  )
+  return suspendDialog(<BotGroupMembersDialogImpl {...props} />)
 }
 
 export function LazyBotFolderDialog(
   props: ComponentProps<typeof BotFolderDialog>
 ): React.JSX.Element {
-  return (
-    <Suspense fallback={null}>
-      <BotFolderDialogImpl {...props} />
-    </Suspense>
-  )
+  return suspendDialog(<BotFolderDialogImpl {...props} />)
 }
 
 export function LazyAddConnectorDialog(
   props: ComponentProps<typeof AddConnectorDialog>
 ): React.JSX.Element {
-  return (
-    <Suspense fallback={null}>
-      <AddConnectorDialogImpl {...props} />
-    </Suspense>
-  )
+  return suspendDialog(<AddConnectorDialogImpl {...props} />)
 }

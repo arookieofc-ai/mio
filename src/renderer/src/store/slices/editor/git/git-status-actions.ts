@@ -221,35 +221,22 @@ export function createGitStatusActions(
           return s
         }
 
-        const nextBranchLineTotalMap = branchLineTotalUnchanged
-          ? s.gitBranchLineTotalByWorktree
-          : nextBranchLineTotal
-            ? { ...s.gitBranchLineTotalByWorktree, [worktreeId]: nextBranchLineTotal }
-            : (() => {
-                const copy = { ...s.gitBranchLineTotalByWorktree }
-                delete copy[worktreeId]
-                return copy
-              })()
+        function updateMap<T>(
+          previous: Record<string, T>,
+          unchanged: boolean,
+          value?: T | null
+        ): Record<string, T> {
+          if (unchanged) {
+            return previous
+          }
+          if (value) {
+            return { ...previous, [worktreeId]: value }
+          }
+          const next = { ...previous }
+          delete next[worktreeId]
+          return next
+        }
 
-        const nextHugeMap = hugeUnchanged
-          ? s.gitStatusHugeByWorktree
-          : nextHuge
-            ? { ...s.gitStatusHugeByWorktree, [worktreeId]: nextHuge }
-            : (() => {
-                const copy = { ...s.gitStatusHugeByWorktree }
-                delete copy[worktreeId]
-                return copy
-              })()
-
-        const nextStatusHeadMap = statusHeadUnchanged
-          ? s.gitStatusHeadByWorktree
-          : nextStatusHead
-            ? { ...s.gitStatusHeadByWorktree, [worktreeId]: nextStatusHead }
-            : (() => {
-                const copy = { ...s.gitStatusHeadByWorktree }
-                delete copy[worktreeId]
-                return copy
-              })()
         const nextBranchCompareSummaries = shouldInvalidateBranchCompare
           ? {
               ...s.gitBranchCompareSummaryByWorktree,
@@ -260,20 +247,23 @@ export function createGitStatusActions(
           ? { ...s.gitBranchChangesByWorktree, [worktreeId]: [] }
           : s.gitBranchChangesByWorktree
 
-        const nextReadErrorMap = readErrorUnchanged
-          ? s.gitStatusReadErrorByWorktree
-          : (() => {
-              const copy = { ...s.gitStatusReadErrorByWorktree }
-              delete copy[worktreeId]
-              return copy
-            })()
-
         return {
           openFiles: nextOpenFiles,
-          gitStatusHugeByWorktree: nextHugeMap,
-          gitStatusReadErrorByWorktree: nextReadErrorMap,
-          gitBranchLineTotalByWorktree: nextBranchLineTotalMap,
-          gitStatusHeadByWorktree: nextStatusHeadMap,
+          gitStatusHugeByWorktree: updateMap(s.gitStatusHugeByWorktree, hugeUnchanged, nextHuge),
+          gitStatusReadErrorByWorktree: updateMap(
+            s.gitStatusReadErrorByWorktree,
+            readErrorUnchanged
+          ),
+          gitBranchLineTotalByWorktree: updateMap(
+            s.gitBranchLineTotalByWorktree,
+            branchLineTotalUnchanged,
+            nextBranchLineTotal
+          ),
+          gitStatusHeadByWorktree: updateMap(
+            s.gitStatusHeadByWorktree,
+            statusHeadUnchanged,
+            nextStatusHead
+          ),
           ...nextMarkerMaps,
           gitStatusByWorktree: statusUnchanged
             ? s.gitStatusByWorktree

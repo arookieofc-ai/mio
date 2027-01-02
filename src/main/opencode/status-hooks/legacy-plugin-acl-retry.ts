@@ -1,17 +1,8 @@
-import { access } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { pathExists } from '../../filesystem/path-exists'
 import { resolveCanonicalPluginWritePathAsync } from '../../../shared/agent-launch/plugins/opencode/opencode-plugin-atomic-write'
 import { grantDirAclAsync } from '../../windows/windows-directory-acl'
 import { isPermissionError } from '../../filesystem/permission-errors'
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path)
-    return true
-  } catch {
-    return false
-  }
-}
 
 // Chromium can reset userData's DACL after the startup grant; keep a per-write backstop.
 export async function writeLegacyOpenCodePluginWithAclRetry(

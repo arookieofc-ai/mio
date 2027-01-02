@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../../../src/shared/events/void-listeners'
 import { useSyncExternalStore } from 'react'
 
 export type LiveInputCapture = ReturnType<typeof createLiveInputCapture>
@@ -5,7 +6,7 @@ export type LiveInputCapture = ReturnType<typeof createLiveInputCapture>
 // Held outside React state so a keystroke re-renders only the field that reads it, not the session.
 export function createLiveInputCapture() {
   let text = ''
-  const listeners = new Set<() => void>()
+  const { notify, subscribe } = createVoidListeners()
   return {
     get: () => text,
     set: (next: string) => {
@@ -13,16 +14,9 @@ export function createLiveInputCapture() {
         return
       }
       text = next
-      for (const listener of listeners) {
-        listener()
-      }
+      notify()
     },
-    subscribe: (listener: () => void) => {
-      listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-      }
-    }
+    subscribe
   }
 }
 

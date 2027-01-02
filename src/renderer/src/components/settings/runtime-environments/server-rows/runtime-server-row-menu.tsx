@@ -43,66 +43,46 @@ type RuntimeServerRowMenuProps = {
   onRemove: () => void
 }
 
-export function RuntimeServerRowMenuItems({
-  showUpdate,
-  showConnect,
-  showDisconnect,
-  showMakeDefault,
-  sshAccessLinked,
-  reverseAccessEnabled = null,
-  detailsExpanded,
-  actionBusy,
-  isBusy,
-  connectDisabled,
-  managedItems,
-  onUpdate,
-  onConnect,
-  onDisconnect,
-  onMakeDefault,
-  onCheckForUpdates,
-  onSshAccess,
-  onToggleReverseAccess,
-  onToggleDetails,
-  onRemove
-}: RuntimeServerRowMenuProps): React.JSX.Element {
+export function RuntimeServerRowMenuItems(props: RuntimeServerRowMenuProps): React.JSX.Element {
+  const { sshAccessLinked, reverseAccessEnabled = null, actionBusy, onCheckForUpdates } = props
   const t = useTranslate()
   return (
     <>
-      {showUpdate ? (
-        <DropdownMenuItem onSelect={onUpdate}>
+      {props.showUpdate ? (
+        <DropdownMenuItem onSelect={props.onUpdate}>
           <ArrowUpCircle />
           {t('auto.components.settings.serverList.updateMenu', 'Update…')}
         </DropdownMenuItem>
       ) : null}
-      {showDisconnect ? (
-        <DropdownMenuItem disabled={actionBusy} onSelect={onDisconnect}>
+      {props.showDisconnect ? (
+        <DropdownMenuItem disabled={actionBusy} onSelect={props.onDisconnect}>
           <ServerOff />
           {t('auto.components.settings.RuntimeEnvironmentsPane.disconnect', 'Disconnect')}
         </DropdownMenuItem>
       ) : null}
-      {showConnect ? (
-        <DropdownMenuItem disabled={actionBusy || connectDisabled} onSelect={onConnect}>
+      {props.showConnect ? (
+        <DropdownMenuItem disabled={actionBusy || props.connectDisabled} onSelect={props.onConnect}>
           <Server />
           {t('auto.components.settings.RuntimeEnvironmentsPane.connect', 'Connect')}
         </DropdownMenuItem>
       ) : null}
-      {showMakeDefault ? (
-        <DropdownMenuItem disabled={isBusy} onSelect={onMakeDefault}>
+      {props.showMakeDefault ? (
+        <DropdownMenuItem disabled={props.isBusy} onSelect={props.onMakeDefault}>
           <Star />
           {t('auto.components.settings.serverList.makeDefault', 'Open new projects here')}
         </DropdownMenuItem>
       ) : null}
       <DropdownMenuSeparator />
       {sshAccessLinked !== null ? (
-        <DropdownMenuItem onSelect={onSshAccess}>
+        <DropdownMenuItem onSelect={props.onSshAccess}>
           <Waypoints />
           {sshAccessLinked
             ? t('auto.components.settings.serverList.sshAccessLinked', 'SSH route…')
             : t('auto.components.settings.serverList.sshAccess', 'Connect through SSH…')}
         </DropdownMenuItem>
       ) : null}
-      {reverseAccessEnabled !== null && onToggleReverseAccess ? (
-        <DropdownMenuItem disabled={actionBusy} onSelect={onToggleReverseAccess}>
+      {reverseAccessEnabled !== null && props.onToggleReverseAccess ? (
+        <DropdownMenuItem disabled={actionBusy} onSelect={props.onToggleReverseAccess}>
           <ArrowLeftRight />
           {reverseAccessEnabled
             ? t(
@@ -121,15 +101,15 @@ export function RuntimeServerRowMenuItems({
           {t('auto.components.settings.serverList.checkForUpdates', 'Check for updates')}
         </DropdownMenuItem>
       ) : null}
-      <DropdownMenuItem onSelect={onToggleDetails}>
+      <DropdownMenuItem onSelect={props.onToggleDetails}>
         <Info />
-        {detailsExpanded
+        {props.detailsExpanded
           ? t('auto.components.settings.serverList.hideDetails', 'Hide details')
           : t('auto.components.settings.serverList.details', 'Details')}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      {managedItems}
-      <DropdownMenuItem variant="destructive" disabled={isBusy} onSelect={onRemove}>
+      {props.managedItems}
+      <DropdownMenuItem variant="destructive" disabled={props.isBusy} onSelect={props.onRemove}>
         <Trash2 />
         {t('auto.components.settings.serverList.remove', 'Remove…')}
       </DropdownMenuItem>

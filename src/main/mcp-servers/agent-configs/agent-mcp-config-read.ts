@@ -1,5 +1,7 @@
 // Read-only: the MCP servers each agent loads from its own config, and the "In your agents" list
 // that merges them across agents by name and URL or command.
+import { copyRecord } from '../../../shared/records/as-record'
+import { isRecord } from '../../../shared/validation/is-record'
 import { createHash } from 'node:crypto'
 import { parse as parseJsonc, type ParseError } from 'jsonc-parser'
 import { parse as parseToml } from 'smol-toml'
@@ -42,14 +44,6 @@ export type AgentMcpConfigName = AgentMcpEntryState & {
   projectPath?: string
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/** A copy of the object's own keys only, so nothing reads through its prototype. */
-function record(value: unknown): Record<string, unknown> | null {
-  return isRecord(value) ? Object.fromEntries(Object.entries(value)) : null
-}
-
 /** The file's parsed top level, or null when it doesn't parse as its format. */
 export function parseAgentMcpConfigText(
   text: string,
@@ -58,7 +52,7 @@ export function parseAgentMcpConfigText(
   const body = stripByteOrderMark(text)
   if (format === 'toml') {
     try {
-      return record(parseToml(body))
+      return copyRecord(parseToml(body))
     } catch {
       return null
     }
@@ -68,7 +62,7 @@ export function parseAgentMcpConfigText(
   if (errors.length > 0) {
     return null
   }
-  return parsed === undefined ? {} : record(parsed)
+  return parsed === undefined ? {} : copyRecord(parsed)
 }
 
 export function valueAtKeyPath(root: unknown, path: readonly string[]): unknown {
@@ -109,7 +103,7 @@ function serversInBlocks(
   withMioOwned: boolean
 ): AgentMcpConfigServer[] {
   return blocks.flatMap((block) =>
-    Object.entries(record(valueAtKeyPath(parsed, block.path)) ?? {}).flatMap(([name, raw]) => {
+    Object.entries(copyRecord(valueAtKeyPath(parsed, block.path)) ?? {}).flatMap(([name, raw]) => {
       const entry = agentMcpConfigEntry(name, raw, block.dialect)
       if (
         !entry ||
@@ -231,12 +225,14 @@ export async function readAgentMcpServerNames(
       const blocks = agentMcpServerBlocks(location, parsed, options.skipProject ?? (() => false))
       return {
         names: blocks.flatMap((block) =>
-          Object.entries(record(valueAtKeyPath(parsed, block.path)) ?? {}).map(([name, raw]) => ({
-            name,
-            scope: location.scope,
-            ...(block.projectPath ? { projectPath: block.projectPath } : {}),
-            ...agentMcpEntryState(raw, block.dialect, block.disabledNames?.has(name))
-          }))
+          Object.entries(copyRecord(valueAtKeyPath(parsed, block.path)) ?? {}).map(
+            ([name, raw]) => ({
+              name,
+              scope: location.scope,
+              ...(block.projectPath ? { projectPath: block.projectPath } : {}),
+              ...agentMcpEntryState(raw, block.dialect, block.disabledNames?.has(name))
+            })
+          )
         ),
         servers: serversInBlocks(location, parsed, blocks, true),
         folderDisabled: blocks.flatMap((block) =>

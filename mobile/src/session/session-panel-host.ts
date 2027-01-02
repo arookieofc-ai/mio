@@ -23,18 +23,6 @@ export function shouldShowSessionHeaderChecksAction(args: {
   return !args.isFolderWorkspaceRoute && args.repoContextLoaded && args.hostedChecksSupported
 }
 
-export function canDockSessionPanel(args: {
-  isWideLayout: boolean
-  availableWidth: number
-  dockWidth: number
-  minMainWidth?: number
-}): boolean {
-  return (
-    args.isWideLayout &&
-    args.availableWidth >= args.dockWidth + (args.minMainWidth ?? SESSION_DOCK_MIN_MAIN_WIDTH)
-  )
-}
-
 export function resolvePanelAction(args: {
   canDock: boolean
   tapped: Exclude<ActivePanel, null>

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Info, Loader2, RotateCw } from 'lucide-react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { Button } from '../../ui/button'
 import { Label } from '../../ui/label'
@@ -15,12 +15,7 @@ import { matchesSettingsSearch } from '../search/settings-search'
 import { useAppStore } from '../../../store/index'
 import { MioUninstallSection } from './uninstall/MioUninstallSection'
 
-type AdvancedPaneProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
-
-export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): React.JSX.Element {
+export function AdvancedPane({ settings, updateSettings }: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const searchQuery = useAppStore((s) => s.settingsSearchQuery)
   const mountedRef = useMountedRef()

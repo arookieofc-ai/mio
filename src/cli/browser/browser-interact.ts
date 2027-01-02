@@ -15,7 +15,6 @@ import type {
 import type { CommandHandler } from '../dispatch/dispatch'
 import { getFlagOrStdinPayload } from '../arguments/flag-or-stdin-payload'
 import { resolveRepoPathArgument } from '../projects/repo-path-arguments'
-import { printResult } from '../output/command-result-output'
 import {
   getOptionalMouseButtonFlag,
   getOptionalNumberFlag,
@@ -24,108 +23,93 @@ import {
   getRequiredStringFlag,
   getRequiredStringFlagAllowingEmpty
 } from '../arguments/flags'
-import { getBrowserCommandTarget } from './browser-command-target'
+import { pageAction, pageRequest, stringAction } from './browser-page-action'
 
-const checkHandler =
-  (checked: boolean): CommandHandler =>
-  async ({ flags, client, cwd, json }) => {
+function checkHandler(checked: boolean): CommandHandler {
+  return pageRequest<BrowserCheckResult>('browser.check', ({ flags }) => {
     const element = getRequiredStringFlag(flags, 'element')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserCheckResult>('browser.check', {
-      element,
-      checked,
-      ...target
-    })
-    printResult(result, json, (v) => (v.checked ? `Checked ${element}` : `Unchecked ${element}`))
-  }
+    return {
+      params: { element, checked },
+      format: (v) => (v.checked ? `Checked ${element}` : `Unchecked ${element}`)
+    }
+  })
+}
+
+function mouseButton(method: 'browser.mouseDown' | 'browser.mouseUp'): CommandHandler {
+  return pageRequest(method, ({ flags }) => {
+    const button = getOptionalMouseButtonFlag(flags, 'button')
+    const action = method === 'browser.mouseDown' ? 'pressed' : 'released'
+    return {
+      params: { button },
+      format: () => `Mouse button ${button ?? 'left'} ${action}`
+    }
+  })
+}
 
 export const BROWSER_INTERACT_HANDLERS: Record<string, CommandHandler> = {
-  click: async ({ flags, client, cwd, json }) => {
-    const element = getRequiredStringFlag(flags, 'element')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserClickResult>('browser.click', { element, ...target })
-    printResult(result, json, (v) => `Clicked ${v.clicked}`)
-  },
-  dblclick: async ({ flags, client, cwd, json }) => {
-    const element = getRequiredStringFlag(flags, 'element')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.dblclick', { element, ...target })
-    printResult(result, json, () => `Double-clicked ${element}`)
-  },
-  fill: async ({ flags, client, cwd, json }) => {
+  click: stringAction<BrowserClickResult>(
+    'browser.click',
+    'element',
+    (v) => `Clicked ${v.clicked}`
+  ),
+  dblclick: stringAction(
+    'browser.dblclick',
+    'element',
+    (_, element) => `Double-clicked ${element}`
+  ),
+  fill: pageRequest<BrowserFillResult>('browser.fill', async ({ flags }) => {
     const element = getRequiredStringFlag(flags, 'element')
     const value = await getFlagOrStdinPayload(flags, 'value', { trimTrailingNewline: true })
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserFillResult>('browser.fill', {
-      element,
-      value,
-      ...target
+    return {
+      params: { element, value },
+      format: (v) => `Filled ${v.filled}`
+    }
+  }),
+  type: stringAction<BrowserTypeResult>('browser.type', 'input', () => 'Typed input'),
+  select: pageAction<BrowserSelectResult>(
+    'browser.select',
+    (v) => `Selected ${v.selected}`,
+    (flags) => ({
+      element: getRequiredStringFlag(flags, 'element'),
+      value: getRequiredStringFlagAllowingEmpty(flags, 'value')
     })
-    printResult(result, json, (v) => `Filled ${v.filled}`)
-  },
-  type: async ({ flags, client, cwd, json }) => {
-    const input = getRequiredStringFlag(flags, 'input')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserTypeResult>('browser.type', { input, ...target })
-    printResult(result, json, () => 'Typed input')
-  },
-  select: async ({ flags, client, cwd, json }) => {
-    const element = getRequiredStringFlag(flags, 'element')
-    const value = getRequiredStringFlagAllowingEmpty(flags, 'value')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserSelectResult>('browser.select', {
-      element,
-      value,
-      ...target
-    })
-    printResult(result, json, (v) => `Selected ${v.selected}`)
-  },
+  ),
   check: checkHandler(true),
   uncheck: checkHandler(false),
-  focus: async ({ flags, client, cwd, json }) => {
-    const element = getRequiredStringFlag(flags, 'element')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserFocusResult>('browser.focus', { element, ...target })
-    printResult(result, json, (v) => `Focused ${v.focused}`)
-  },
-  clear: async ({ flags, client, cwd, json }) => {
-    const element = getRequiredStringFlag(flags, 'element')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserClearResult>('browser.clear', { element, ...target })
-    printResult(result, json, (v) => `Cleared ${v.cleared}`)
-  },
-  'select-all': async ({ flags, client, cwd, json }) => {
-    const element = getRequiredStringFlag(flags, 'element')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserSelectAllResult>('browser.selectAll', {
-      element,
-      ...target
+  focus: stringAction<BrowserFocusResult>(
+    'browser.focus',
+    'element',
+    (v) => `Focused ${v.focused}`
+  ),
+  clear: stringAction<BrowserClearResult>(
+    'browser.clear',
+    'element',
+    (v) => `Cleared ${v.cleared}`
+  ),
+  'select-all': stringAction<BrowserSelectAllResult>(
+    'browser.selectAll',
+    'element',
+    (v) => `Selected all in ${v.selected}`
+  ),
+  keypress: stringAction<BrowserKeypressResult>(
+    'browser.keypress',
+    'key',
+    (v) => `Pressed ${v.pressed}`
+  ),
+  hover: stringAction<BrowserHoverResult>(
+    'browser.hover',
+    'element',
+    (v) => `Hovered ${v.hovered}`
+  ),
+  drag: pageAction<BrowserDragResult>(
+    'browser.drag',
+    (v) => `Dragged ${v.dragged.from} → ${v.dragged.to}`,
+    (flags) => ({
+      from: getRequiredStringFlag(flags, 'from'),
+      to: getRequiredStringFlag(flags, 'to')
     })
-    printResult(result, json, (v) => `Selected all in ${v.selected}`)
-  },
-  keypress: async ({ flags, client, cwd, json }) => {
-    const key = getRequiredStringFlag(flags, 'key')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserKeypressResult>('browser.keypress', {
-      key,
-      ...target
-    })
-    printResult(result, json, (v) => `Pressed ${v.pressed}`)
-  },
-  hover: async ({ flags, client, cwd, json }) => {
-    const element = getRequiredStringFlag(flags, 'element')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserHoverResult>('browser.hover', { element, ...target })
-    printResult(result, json, (v) => `Hovered ${v.hovered}`)
-  },
-  drag: async ({ flags, client, cwd, json }) => {
-    const from = getRequiredStringFlag(flags, 'from')
-    const to = getRequiredStringFlag(flags, 'to')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserDragResult>('browser.drag', { from, to, ...target })
-    printResult(result, json, (v) => `Dragged ${v.dragged.from} → ${v.dragged.to}`)
-  },
-  upload: async ({ flags, client, cwd, json }) => {
+  ),
+  upload: pageRequest<BrowserUploadResult>('browser.upload', ({ flags, client, cwd }) => {
     const element = getRequiredStringFlag(flags, 'element')
     const filesStr = getRequiredStringFlag(flags, 'files')
     const files = filesStr
@@ -134,98 +118,64 @@ export const BROWSER_INTERACT_HANDLERS: Record<string, CommandHandler> = {
       .filter(Boolean)
       // A paired runtime's pages read workspace-relative or server paths, so those pass as typed.
       .map((f) => (client.isRemote ? f : resolveRepoPathArgument(f, cwd, false)))
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserUploadResult>('browser.upload', {
-      element,
-      files,
-      ...target
-    })
-    printResult(
-      result,
-      json,
-      (v) =>
+    return {
+      params: { element, files },
+      format: (v) =>
         `Uploaded ${v.uploaded} file(s)${v.frameUrl ? ` to a file input in ${v.frameUrl}` : ''}`
-    )
-  },
-  scrollintoview: async ({ flags, client, cwd, json }) => {
-    const element = getRequiredStringFlag(flags, 'element')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.scrollIntoView', { element, ...target })
-    printResult(result, json, () => `Scrolled ${element} into view`)
-  },
-  get: async ({ flags, client, cwd, json }) => {
-    const what = getRequiredStringFlag(flags, 'what')
-    const element = getOptionalStringFlag(flags, 'element')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.get', {
-      what,
-      selector: element,
-      ...target
+    }
+  }),
+  scrollintoview: stringAction(
+    'browser.scrollIntoView',
+    'element',
+    (_, element) => `Scrolled ${element} into view`
+  ),
+  get: pageAction(
+    'browser.get',
+    (v) => (typeof v === 'string' ? v : JSON.stringify(v, null, 2)),
+    (flags) => ({
+      what: getRequiredStringFlag(flags, 'what'),
+      selector: getOptionalStringFlag(flags, 'element')
     })
-    printResult(result, json, (v) => (typeof v === 'string' ? v : JSON.stringify(v, null, 2)))
-  },
-  is: async ({ flags, client, cwd, json }) => {
-    const what = getRequiredStringFlag(flags, 'what')
-    const element = getRequiredStringFlag(flags, 'element')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.is', {
-      what,
-      selector: element,
-      ...target
+  ),
+  is: pageAction(
+    'browser.is',
+    (v) => String(v),
+    (flags) => ({
+      what: getRequiredStringFlag(flags, 'what'),
+      selector: getRequiredStringFlag(flags, 'element')
     })
-    printResult(result, json, (v) => String(v))
-  },
-  inserttext: async ({ flags, client, cwd, json }) => {
-    const text = getRequiredStringFlag(flags, 'text')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.keyboardInsertText', { text, ...target })
-    printResult(result, json, () => 'Text inserted')
-  },
-  'mouse move': async ({ flags, client, cwd, json }) => {
+  ),
+  inserttext: stringAction('browser.keyboardInsertText', 'text', () => 'Text inserted'),
+  'mouse move': pageRequest('browser.mouseMove', ({ flags }) => {
     const x = getRequiredFiniteNumber(flags, 'x')
     const y = getRequiredFiniteNumber(flags, 'y')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.mouseMove', { x, y, ...target })
-    printResult(result, json, () => `Mouse moved to ${x},${y}`)
-  },
-  'mouse down': async ({ flags, client, cwd, json }) => {
-    const button = getOptionalMouseButtonFlag(flags, 'button')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.mouseDown', { button, ...target })
-    printResult(result, json, () => `Mouse button ${button ?? 'left'} pressed`)
-  },
-  'mouse up': async ({ flags, client, cwd, json }) => {
-    const button = getOptionalMouseButtonFlag(flags, 'button')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.mouseUp', { button, ...target })
-    printResult(result, json, () => `Mouse button ${button ?? 'left'} released`)
-  },
-  'mouse wheel': async ({ flags, client, cwd, json }) => {
+    return {
+      params: { x, y },
+      format: () => `Mouse moved to ${x},${y}`
+    }
+  }),
+  'mouse down': mouseButton('browser.mouseDown'),
+  'mouse up': mouseButton('browser.mouseUp'),
+  'mouse wheel': pageRequest('browser.mouseWheel', ({ flags }) => {
     const dy = getRequiredFiniteNumber(flags, 'dy')
     const dx = getOptionalNumberFlag(flags, 'dx')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.mouseWheel', { dy, dx, ...target })
-    printResult(result, json, () => `Mouse wheel scrolled dy=${dy}${dx != null ? ` dx=${dx}` : ''}`)
-  },
-  find: async ({ flags, client, cwd, json }) => {
-    const locator = getRequiredStringFlag(flags, 'locator')
-    const value = getRequiredStringFlag(flags, 'value')
-    const action = getRequiredStringFlag(flags, 'action')
-    const text = getOptionalStringFlag(flags, 'text')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.find', {
-      locator,
-      value,
-      action,
-      text,
-      ...target
-    })
+    return {
+      params: { dy, dx },
+      format: () => `Mouse wheel scrolled dy=${dy}${dx != null ? ` dx=${dx}` : ''}`
+    }
+  }),
+  find: pageAction(
+    'browser.find',
     // Effects print under the result, so the JSON body leaves them out.
-    printResult(result, json, (v) =>
-      JSON.stringify(v, (key, value: unknown) => (key === 'effects' ? undefined : value), 2)
-    )
-  },
-  download: async ({ flags, client, cwd, json }) => {
+    (v) => JSON.stringify(v, (key, value: unknown) => (key === 'effects' ? undefined : value), 2),
+    (flags) => ({
+      locator: getRequiredStringFlag(flags, 'locator'),
+      value: getRequiredStringFlag(flags, 'value'),
+      action: getRequiredStringFlag(flags, 'action'),
+      text: getOptionalStringFlag(flags, 'text')
+    })
+  ),
+  download: pageRequest('browser.download', ({ flags, client, cwd }) => {
     const selector = getRequiredStringFlag(flags, 'selector')
     const path = resolveRepoPathArgument(
       getRequiredStringFlag(flags, 'path'),
@@ -233,14 +183,14 @@ export const BROWSER_INTERACT_HANDLERS: Record<string, CommandHandler> = {
       client.isRemote,
       'Remote browser download'
     )
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.download', { selector, path, ...target })
-    printResult(result, json, () => `Downloaded to ${path}`)
-  },
-  highlight: async ({ flags, client, cwd, json }) => {
-    const selector = getRequiredStringFlag(flags, 'selector')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.highlight', { selector, ...target })
-    printResult(result, json, () => `Highlighted ${selector}`)
-  }
+    return {
+      params: { selector, path },
+      format: () => `Downloaded to ${path}`
+    }
+  }),
+  highlight: stringAction(
+    'browser.highlight',
+    'selector',
+    (_, selector) => `Highlighted ${selector}`
+  )
 }

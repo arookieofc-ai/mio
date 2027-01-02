@@ -170,14 +170,11 @@ export function activeSiblingAttemptSql(taskId: string, dispatchId: string): str
        AND sibling.state NOT IN ('failed', 'succeeded', 'stopped', 'abandoned')`
 }
 
-export type AttemptObservationStoreMethods = {
-  recordAttemptObservation: typeof recordAttemptObservation
-  getAttemptObservationFacts: typeof getAttemptObservationFacts
-}
-
-export function attachAttemptObservationStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
+export function attemptObservationStoreMethods() {
+  return {
     recordAttemptObservation,
     getAttemptObservationFacts
-  })
+  }
 }
+
+export type AttemptObservationStoreMethods = ReturnType<typeof attemptObservationStoreMethods>

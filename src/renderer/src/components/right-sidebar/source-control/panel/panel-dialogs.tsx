@@ -9,43 +9,18 @@ export function SourceControlPanelDialogs({
   model
 }: SourceControlPanelReadyProps) {
   const {
-    activeConnectionId,
     activeGroupId,
-    activeSourceControlLaunchPlatform,
     activeWorktreeId,
-    baseRefDialogOpen,
     baseRefOwnedByWorktree,
-    cancelPendingDiscard,
-    commitGenerationDialogOpen,
-    confirmPendingDiscard,
     getLaunchActionRecipe,
     handleConfirmDiffCommentsClear,
     handleGenerate,
     handleGeneratePullRequestFields,
-    handleSaveCommitMessageGenerationDefaults,
-    handleSavePullRequestGenerationDefaults,
-    isClearingDiffComments,
-    openSourceControlAiSettings,
-    pendingDiffCommentsClearCount,
-    pendingDiffCommentsClearDescription,
-    pendingDiscard,
     pickerBaseRef,
-    pullRequestGenerationDialogOpen,
     refreshBranchCompare,
-    resolveConflictsEditor,
-    resolveConflictsComposerOpen,
-    resolveConflictsPrompt,
-    resolveConflictsRecoveryContext,
     resolvedPendingDiffCommentsClear,
-    saveLaunchActionDefault,
     setBaseRefDialogOpen,
-    setCommitGenerationDialogOpen,
     setPendingDiffCommentsClear,
-    setPullRequestGenerationDialogOpen,
-    setResolveConflictsComposerOpen,
-    settings,
-    sourceControlAiActionsVisible,
-    sourceControlAiDiscoveryHostKey,
     updateRepo,
     updateWorktreeMeta
   } = model
@@ -53,15 +28,15 @@ export function SourceControlPanelDialogs({
   return (
     <SourceControlDialogLayer
       clearNotesOpen={resolvedPendingDiffCommentsClear !== null}
-      clearNotesDescription={pendingDiffCommentsClearDescription}
-      clearNotesCount={pendingDiffCommentsClearCount}
-      isClearingNotes={isClearingDiffComments}
+      clearNotesDescription={model.pendingDiffCommentsClearDescription}
+      clearNotesCount={model.pendingDiffCommentsClearCount}
+      isClearingNotes={model.isClearingDiffComments}
       onDismissClearNotes={() => setPendingDiffCommentsClear(null)}
       onConfirmClearNotes={() => void handleConfirmDiffCommentsClear()}
-      pendingDiscard={pendingDiscard}
-      onCancelDiscard={cancelPendingDiscard}
-      onConfirmDiscard={confirmPendingDiscard}
-      baseRefDialogOpen={baseRefDialogOpen}
+      pendingDiscard={model.pendingDiscard}
+      onCancelDiscard={model.cancelPendingDiscard}
+      onConfirmDiscard={model.confirmPendingDiscard}
+      baseRefDialogOpen={model.baseRefDialogOpen}
       onBaseRefDialogOpenChange={setBaseRefDialogOpen}
       baseRefRepoId={activeRepo.id}
       baseRefHostId={model.scope?.executionHostId ?? undefined}
@@ -84,17 +59,17 @@ export function SourceControlPanelDialogs({
         setBaseRefDialogOpen(false)
         window.setTimeout(() => void refreshBranchCompare(), 0)
       }}
-      sourceControlAiActionsVisible={sourceControlAiActionsVisible}
-      resolveConflictsEditor={resolveConflictsEditor}
-      resolveConflictsComposerOpen={resolveConflictsComposerOpen}
-      recoveryContext={resolveConflictsRecoveryContext}
-      onResolveConflictsComposerOpenChange={setResolveConflictsComposerOpen}
-      resolveConflictsPrompt={resolveConflictsPrompt}
+      sourceControlAiActionsVisible={model.sourceControlAiActionsVisible}
+      resolveConflictsEditor={model.resolveConflictsEditor}
+      resolveConflictsComposerOpen={model.resolveConflictsComposerOpen}
+      recoveryContext={model.resolveConflictsRecoveryContext}
+      onResolveConflictsComposerOpenChange={model.setResolveConflictsComposerOpen}
+      resolveConflictsPrompt={model.resolveConflictsPrompt}
       worktreeId={activeWorktreeId}
       groupId={activeGroupId ?? activeWorktreeId}
-      connectionId={activeConnectionId}
+      connectionId={model.activeConnectionId}
       repoId={activeRepo.id}
-      launchPlatform={activeSourceControlLaunchPlatform}
+      launchPlatform={model.activeSourceControlLaunchPlatform}
       savedResolveConflictsAgentId={readSourceControlLaunchRecipeAgentId(
         getLaunchActionRecipe('resolveConflicts')
       )}
@@ -102,24 +77,24 @@ export function SourceControlPanelDialogs({
         getLaunchActionRecipe('resolveConflicts').commandInputTemplate ?? null
       }
       savedResolveConflictsAgentArgs={getLaunchActionRecipe('resolveConflicts').agentArgs ?? null}
-      onSaveAgentDefault={saveLaunchActionDefault}
-      onOpenSourceControlAiSettings={openSourceControlAiSettings}
-      commitGenerationDialogOpen={commitGenerationDialogOpen}
-      onCommitGenerationDialogOpenChange={setCommitGenerationDialogOpen}
-      pullRequestGenerationDialogOpen={pullRequestGenerationDialogOpen}
-      onPullRequestGenerationDialogOpenChange={setPullRequestGenerationDialogOpen}
-      settings={settings}
+      onSaveAgentDefault={model.saveLaunchActionDefault}
+      onOpenSourceControlAiSettings={model.openSourceControlAiSettings}
+      commitGenerationDialogOpen={model.commitGenerationDialogOpen}
+      onCommitGenerationDialogOpenChange={model.setCommitGenerationDialogOpen}
+      pullRequestGenerationDialogOpen={model.pullRequestGenerationDialogOpen}
+      onPullRequestGenerationDialogOpenChange={model.setPullRequestGenerationDialogOpen}
+      settings={model.settings}
       repo={activeRepo}
-      discoveryHostKey={sourceControlAiDiscoveryHostKey}
+      discoveryHostKey={model.sourceControlAiDiscoveryHostKey}
       linkedIssue={activeWorktree.linkedIssue ?? null}
       onGenerateCommitMessage={(params) => {
         void handleGenerate({ sourceControlAiResolvedParams: params })
       }}
-      onSaveCommitMessageDefaults={handleSaveCommitMessageGenerationDefaults}
+      onSaveCommitMessageDefaults={model.handleSaveCommitMessageGenerationDefaults}
       onGeneratePullRequestFields={(params) => {
         void handleGeneratePullRequestFields({ sourceControlAiResolvedParams: params })
       }}
-      onSavePullRequestDefaults={handleSavePullRequestGenerationDefaults}
+      onSavePullRequestDefaults={model.handleSavePullRequestGenerationDefaults}
     />
   )
 }

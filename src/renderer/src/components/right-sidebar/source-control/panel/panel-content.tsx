@@ -36,77 +36,47 @@ export function SourceControlPanelContent({
     branchSummary,
     changeScope,
     collapsedSections,
-    commitScopeFiles,
     collapsedTreeDirs,
     conflictOperation,
-    diffCommentCountByPath,
-    displaySections,
-    expandedSubmoduleKeys,
-    fileFilterState,
     fileListScrollElement,
-    filterExpanded,
     filterQuery,
     filteredBranchEntries,
-    handleContextMenu,
-    handleOpenDiff,
     handleResolveConflictsWithAI,
-    handleSelect,
-    handleResolveConflict,
-    handleStage,
-    handleStageAllPaths,
-    handleStageSectionPaths,
-    handleStageWorktreeChanges,
-    handleUnstage,
-    handleUnstagePaths,
     hasUncommittedEntries,
-    isResolvingConflictsWithAI,
     isCheckingRecoveryAdmission,
-    isExecutingBulk,
     normalizedFilter,
     openAllDiffs,
     openBranchAllDiffs,
     openCommitFile,
-    openCommittedDiff,
     openHistoryCommitDiff,
     openConflictReview,
     refreshActiveGitStatus,
     refreshBranchCompare,
-    repositoryHuge,
-    requestDiscardAllInArea,
-    requestDiscardEntry,
-    requestDiscardPaths,
     retryCommitScopeFiles,
     revealInExplorer,
-    selectedKeySet,
     setBaseRefDialogOpen,
-    sourceControlAiActionsVisible,
     sourceControlViewMode,
     statusReadError,
     toggleSection,
-    toggleSubmodule,
     toggleTreeDir,
-    unresolvedConflictReviewEntries,
-    unresolvedConflicts,
-    unfilteredDisplaySectionsById,
-    visibleBranchTreeRows,
-    visibleListRowsBySection,
-    visibleTreeRowsBySection
+    unresolvedConflictReviewEntries
   } = model
 
   const recovery = useGitCommitActionsSupport(
     conflictOperation === 'revert' ? model.activeRepoTarget : null
   )
-  const hasFilteredUncommittedEntries = displaySections.length > 0
+  const hasFilteredUncommittedEntries = model.displaySections.length > 0
   const hasFilteredBranchEntries = filteredBranchEntries.length > 0
   const scopeKind = changeScope.kind
   const currentCommitFiles =
-    changeScope.kind === 'commit' && commitScopeFiles?.commitId === changeScope.commit.id
-      ? commitScopeFiles
+    changeScope.kind === 'commit' && model.commitScopeFiles?.commitId === changeScope.commit.id
+      ? model.commitScopeFiles
       : null
   // A commit's files still loading must not read as "No matching files" under a filter.
   const commitFilesPending = scopeKind === 'commit' && currentCommitFiles?.status !== 'ready'
   const stickyFileListHeader = fileListHeader !== null && !embedded
-  const stickyFilterActive = stickyFileListHeader && Boolean(normalizedFilter || filterExpanded)
+  const stickyFilterActive =
+    stickyFileListHeader && Boolean(normalizedFilter || model.filterExpanded)
   const filterSpacerRef = useStickyFilterScroll(
     fileListHeaderRef,
     fileListScrollElement,
@@ -115,7 +85,7 @@ export function SourceControlPanelContent({
   )
   const commitSurfaceShown =
     scopeKind !== 'commit' &&
-    shouldRenderCommitArea(unresolvedConflicts.length, conflictOperation, recovery.supported)
+    shouldRenderCommitArea(model.unresolvedConflicts.length, conflictOperation, recovery.supported)
   const showGenericEmptyState =
     scopeKind === 'all' &&
     statusReadError === undefined &&
@@ -143,8 +113,8 @@ export function SourceControlPanelContent({
       <SourceControlContentStatus
         unresolvedConflictCount={unresolvedConflictReviewEntries.length}
         conflictOperation={conflictOperation}
-        sourceControlAiActionsVisible={sourceControlAiActionsVisible}
-        isRecoveryBusy={isCheckingRecoveryAdmission || isResolvingConflictsWithAI}
+        sourceControlAiActionsVisible={model.sourceControlAiActionsVisible}
+        isRecoveryBusy={isCheckingRecoveryAdmission || model.isResolvingConflictsWithAI}
         onResolveWithAi={() => void handleResolveConflictsWithAI()}
         onReviewConflicts={() => {
           openConflictReview(
@@ -154,16 +124,16 @@ export function SourceControlPanelContent({
             'live-summary'
           )
         }}
-        repositoryHuge={repositoryHuge}
+        repositoryHuge={model.repositoryHuge}
         statusReadError={statusReadError}
         worktreeId={currentWorktreeId}
         onRetryStatus={(signal) => refreshActiveGitStatus(signal, { wakeWslDistro: true })}
-        onStageAllChanges={handleStageWorktreeChanges}
-        isExecutingBulk={isExecutingBulk}
+        onStageAllChanges={model.handleStageWorktreeChanges}
+        isExecutingBulk={model.isExecutingBulk}
         showGenericEmptyState={showGenericEmptyState}
         normalizedFilter={normalizedFilter}
         branchBaseRef={branchSummary?.baseRef ?? null}
-        filterTooLarge={fileFilterState.tooLarge}
+        filterTooLarge={model.fileFilterState.tooLarge}
         hasFilteredUncommittedEntries={hasFilteredUncommittedEntries}
         hasFilteredBranchEntries={hasFilteredBranchEntries || commitFilesPending}
         filterQuery={filterQuery}
@@ -195,7 +165,7 @@ export function SourceControlPanelContent({
       {fileListHeader ? (
         <SourceControlFilterFeedback
           normalizedFilter={normalizedFilter}
-          filterTooLarge={fileFilterState.tooLarge}
+          filterTooLarge={model.fileFilterState.tooLarge}
           hasFilteredUncommittedEntries={hasFilteredUncommittedEntries}
           hasFilteredBranchEntries={hasFilteredBranchEntries || commitFilesPending}
           filterQuery={filterQuery}
@@ -204,8 +174,8 @@ export function SourceControlPanelContent({
 
       {hasFilteredUncommittedEntries && (
         <SourceControlUncommittedSections
-          displaySections={displaySections}
-          unfilteredDisplaySectionsById={unfilteredDisplaySectionsById}
+          displaySections={model.displaySections}
+          unfilteredDisplaySectionsById={model.unfilteredDisplaySectionsById}
           normalizedFilter={normalizedFilter}
           collapsedSections={collapsedSections}
           toggleSection={toggleSection}
@@ -227,34 +197,34 @@ export function SourceControlPanelContent({
               )
             }
           }}
-          isExecutingBulk={isExecutingBulk}
-          requestDiscardAllInArea={requestDiscardAllInArea}
-          handleStageAllPaths={handleStageAllPaths}
-          handleStageSectionPaths={handleStageSectionPaths}
-          handleUnstagePaths={handleUnstagePaths}
+          isExecutingBulk={model.isExecutingBulk}
+          requestDiscardAllInArea={model.requestDiscardAllInArea}
+          handleStageAllPaths={model.handleStageAllPaths}
+          handleStageSectionPaths={model.handleStageSectionPaths}
+          handleUnstagePaths={model.handleUnstagePaths}
           sourceControlViewMode={sourceControlViewMode}
-          visibleTreeRowsBySection={visibleTreeRowsBySection}
-          visibleListRowsBySection={visibleListRowsBySection}
+          visibleTreeRowsBySection={model.visibleTreeRowsBySection}
+          visibleListRowsBySection={model.visibleListRowsBySection}
           fileListScrollElement={fileListScrollElement}
           collapsedTreeDirs={collapsedTreeDirs}
           toggleTreeDir={toggleTreeDir}
-          requestDiscardPaths={requestDiscardPaths}
-          expandedSubmoduleKeys={expandedSubmoduleKeys}
-          toggleSubmodule={toggleSubmodule}
+          requestDiscardPaths={model.requestDiscardPaths}
+          expandedSubmoduleKeys={model.expandedSubmoduleKeys}
+          toggleSubmodule={model.toggleSubmodule}
           currentWorktreeId={currentWorktreeId}
           worktreePath={worktreePath}
-          selectedKeySet={selectedKeySet}
+          selectedKeySet={model.selectedKeySet}
           activeOpenRowKeys={activeOpenRowKeys}
-          handleSelect={handleSelect}
-          handleContextMenu={handleContextMenu}
+          handleSelect={model.handleSelect}
+          handleContextMenu={model.handleContextMenu}
           revealInExplorer={revealInExplorer}
           activeConnectionId={activeConnectionId}
-          handleOpenDiff={handleOpenDiff}
-          handleStage={handleStage}
-          handleResolveConflict={handleResolveConflict}
-          handleUnstage={handleUnstage}
-          requestDiscardEntry={requestDiscardEntry}
-          diffCommentCountByPath={diffCommentCountByPath}
+          handleOpenDiff={model.handleOpenDiff}
+          handleStage={model.handleStage}
+          handleResolveConflict={model.handleResolveConflict}
+          handleUnstage={model.handleUnstage}
+          requestDiscardEntry={model.requestDiscardEntry}
+          diffCommentCountByPath={model.diffCommentCountByPath}
         />
       )}
 
@@ -301,7 +271,7 @@ export function SourceControlPanelContent({
           collapsedSections={collapsedSections}
           toggleSection={toggleSection}
           sourceControlViewMode={sourceControlViewMode}
-          visibleBranchTreeRows={visibleBranchTreeRows}
+          visibleBranchTreeRows={model.visibleBranchTreeRows}
           fileListScrollElement={fileListScrollElement}
           collapsedTreeDirs={collapsedTreeDirs}
           toggleTreeDir={toggleTreeDir}
@@ -309,8 +279,8 @@ export function SourceControlPanelContent({
           worktreePath={worktreePath}
           revealInExplorer={revealInExplorer}
           activeConnectionId={activeConnectionId}
-          openEntry={openCommittedDiff}
-          diffCommentCountByPath={diffCommentCountByPath}
+          openEntry={model.openCommittedDiff}
+          diffCommentCountByPath={model.diffCommentCountByPath}
         />
       )}
 
@@ -330,7 +300,7 @@ export function SourceControlPanelContent({
           collapsedSections={collapsedSections}
           toggleSection={toggleSection}
           sourceControlViewMode={sourceControlViewMode}
-          visibleBranchTreeRows={visibleBranchTreeRows}
+          visibleBranchTreeRows={model.visibleBranchTreeRows}
           fileListScrollElement={fileListScrollElement}
           collapsedTreeDirs={collapsedTreeDirs}
           toggleTreeDir={toggleTreeDir}

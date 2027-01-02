@@ -5,7 +5,6 @@ import {
 } from '../../../shared/agent-status/process/agent-process-presence'
 import { probeAgentProcessPresence } from '../../../shared/agent-status/process/agent-process-presence-probe'
 import type { EndedProcessReconciliationOptions } from './server-cleanup'
-import { paneCacheKeyMatchesTab } from './server-status-identity'
 import { AgentHookServerTabCleanup } from './server-tab-cleanup'
 
 type MarkedAgent = { presence: AgentProcessPresence; process: AgentProcessIdentity }
@@ -78,15 +77,6 @@ export abstract class AgentHookServerMarkedExitProof extends AgentHookServerTabC
       this.aliveAfterMark.delete(this.resolvePaneKeyAlias(args[0]))
     }
     super.clearPaneState(...args)
-  }
-
-  override dropStatusEntriesByTabPrefix(tabId: string): void {
-    for (const key of this.aliveAfterMark.keys()) {
-      if (paneCacheKeyMatchesTab(key, tabId)) {
-        this.aliveAfterMark.delete(key)
-      }
-    }
-    super.dropStatusEntriesByTabPrefix(tabId)
   }
 
   private async recordMarkedExitIfGone(resolved: string, marked: MarkedAgent): Promise<void> {

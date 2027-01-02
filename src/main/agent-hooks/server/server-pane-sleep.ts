@@ -79,7 +79,6 @@ export abstract class AgentHookServerPaneSleep extends AgentHookServerAuthorityF
       this.commitStatusRowMutation(row, rest)
       this.scheduleStatusPersist()
       this.notifyStatusChangeListeners()
-      this.onAgentStatus?.({ ...rest, isReplay: true })
     } else {
       this.dropStatusEntry(resolved, { preserveResumeIdentity: false })
       this.emitPaneStatusCleared({ paneKey: resolved })
@@ -196,8 +195,6 @@ export abstract class AgentHookServerPaneSleep extends AgentHookServerAuthorityF
     this.commitStatusRowMutation(previous, row)
     this.scheduleStatusPersist()
     this.notifyStatusChangeListeners()
-    // A lifecycle annotation is not another completed turn.
-    this.onAgentStatus?.({ ...row, isReplay: true })
     return true
   }
 }

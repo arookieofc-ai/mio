@@ -35,7 +35,8 @@ import {
 import { callRuntimeEnvironment } from '../../../../ipc/runtime-environments/requests/runtime-environment-transport-routing'
 import { getRuntimeEnvironmentStatus } from '../../../../ipc/runtime-environments/status/runtime-environment-status-probe'
 import { getProfileUserDataPath } from '../../../../mio-profiles/profile-storage-paths'
-import { defineMethod, defineStreamingMethod } from '../../core'
+import { hostAdminMethod } from '../method-by-permission'
+import { defineStreamingMethod } from '../../core'
 import {
   repairRuntimeEnvironmentPairing,
   verifyAndAddRuntimeEnvironment
@@ -43,37 +44,25 @@ import {
 import { PEER_REVERSE_RPC_METHODS } from './peer-reverse-rpc-methods'
 
 export const RUNTIME_ENVIRONMENTS_METHODS = [
-  defineMethod({
-    name: 'runtimeEnvironments.list',
-    permission: 'host-admin',
-    params: null,
-    handler: async () => ({
-      environments: (await listEnvironments(getProfileUserDataPath())).map(redactRuntimeEnvironment)
-    })
-  }),
-  defineMethod({
-    name: 'runtimeEnvironments.getStatusSnapshots',
-    permission: 'host-admin',
-    params: null,
-    handler: () => ({
-      snapshots: getRuntimeEnvironmentStatusSnapshots()
-    })
-  }),
-  defineMethod({
-    name: 'runtimeEnvironments.resolve',
-    permission: 'host-admin',
-    params: RuntimeEnvironmentsSelectorParams,
-    handler: async ({ selector }) => ({
+  hostAdminMethod('runtimeEnvironments.list', null, async () => ({
+    environments: (await listEnvironments(getProfileUserDataPath())).map(redactRuntimeEnvironment)
+  })),
+  hostAdminMethod('runtimeEnvironments.getStatusSnapshots', null, () => ({
+    snapshots: getRuntimeEnvironmentStatusSnapshots()
+  })),
+  hostAdminMethod(
+    'runtimeEnvironments.resolve',
+    RuntimeEnvironmentsSelectorParams,
+    async ({ selector }) => ({
       environment: redactRuntimeEnvironment(
         await resolveEnvironment(getProfileUserDataPath(), selector)
       )
     })
-  }),
-  defineMethod({
-    name: 'runtimeEnvironments.addFromPairingCode',
-    permission: 'host-admin',
-    params: RuntimeEnvironmentsAddFromPairingCodeParams,
-    handler: async ({ name, pairingCode }) => {
+  ),
+  hostAdminMethod(
+    'runtimeEnvironments.addFromPairingCode',
+    RuntimeEnvironmentsAddFromPairingCodeParams,
+    async ({ name, pairingCode }) => {
       const environment = await addEnvironmentFromPairingCode(getProfileUserDataPath(), {
         name,
         pairingCode
@@ -81,36 +70,32 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
       clearRuntimeEnvironmentManualDisconnect(environment.id)
       return { environment: redactRuntimeEnvironment(environment) }
     }
-  }),
-  defineMethod({
-    name: 'runtimeEnvironments.verifyAndAddFromPairingCode',
-    permission: 'host-admin',
-    params: RuntimeEnvironmentsVerifyAndAddParams,
-    handler: (params) => verifyAndAddRuntimeEnvironment(getProfileUserDataPath(), params)
-  }),
-  defineMethod({
-    name: 'runtimeEnvironments.repairFromPairingCode',
-    permission: 'host-admin',
-    params: RuntimeEnvironmentsRepairFromPairingCodeParams,
-    handler: ({ selector, pairingCode }) =>
+  ),
+  hostAdminMethod(
+    'runtimeEnvironments.verifyAndAddFromPairingCode',
+    RuntimeEnvironmentsVerifyAndAddParams,
+    (params) => verifyAndAddRuntimeEnvironment(getProfileUserDataPath(), params)
+  ),
+  hostAdminMethod(
+    'runtimeEnvironments.repairFromPairingCode',
+    RuntimeEnvironmentsRepairFromPairingCodeParams,
+    ({ selector, pairingCode }) =>
       repairRuntimeEnvironmentPairing(getProfileUserDataPath(), { selector, pairingCode })
-  }),
-  defineMethod({
-    name: 'runtimeEnvironments.setReverseAccess',
-    permission: 'host-admin',
-    params: RuntimeEnvironmentsSetReverseAccessParams,
-    handler: async ({ selector, allowReversePeer }) => {
+  ),
+  hostAdminMethod(
+    'runtimeEnvironments.setReverseAccess',
+    RuntimeEnvironmentsSetReverseAccessParams,
+    async ({ selector, allowReversePeer }) => {
       const userDataPath = getProfileUserDataPath()
       const updated = await setEnvironmentAllowReversePeer(userDataPath, selector, allowReversePeer)
       await syncReversePeerAccessState(userDataPath, updated.id, allowReversePeer)
       return { environment: redactRuntimeEnvironment(updated) }
     }
-  }),
-  defineMethod({
-    name: 'runtimeEnvironments.remove',
-    permission: 'host-admin',
-    params: RuntimeEnvironmentsSelectorParams,
-    handler: async ({ selector }) => {
+  ),
+  hostAdminMethod(
+    'runtimeEnvironments.remove',
+    RuntimeEnvironmentsSelectorParams,
+    async ({ selector }) => {
       const userDataPath = getProfileUserDataPath()
       const existing = await resolveEnvironment(userDataPath, selector)
       if (isReversePeerRuntimeEnvironment(existing)) {
@@ -121,12 +106,11 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
       const removed = await removeEnvironment(userDataPath, existing.id)
       return { removed: redactRuntimeEnvironment(removed) }
     }
-  }),
-  defineMethod({
-    name: 'runtimeEnvironments.disconnect',
-    permission: 'host-admin',
-    params: RuntimeEnvironmentsSelectorParams,
-    handler: async ({ selector }) => {
+  ),
+  hostAdminMethod(
+    'runtimeEnvironments.disconnect',
+    RuntimeEnvironmentsSelectorParams,
+    async ({ selector }) => {
       const existing = await resolveEnvironment(getProfileUserDataPath(), selector)
       markRuntimeEnvironmentManuallyDisconnected(existing.id)
       if (isReversePeerRuntimeEnvironment(existing)) {
@@ -138,12 +122,11 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
       closeRemoteRuntimeRequestConnection(existing.id)
       return { disconnected: redactRuntimeEnvironment(existing) }
     }
-  }),
-  defineMethod({
-    name: 'runtimeEnvironments.connect',
-    permission: 'host-admin',
-    params: RuntimeEnvironmentsConnectParams,
-    handler: async ({ selector, timeoutMs }) => {
+  ),
+  hostAdminMethod(
+    'runtimeEnvironments.connect',
+    RuntimeEnvironmentsConnectParams,
+    async ({ selector, timeoutMs }) => {
       const userDataPath = getProfileUserDataPath()
       const existing = await resolveEnvironment(userDataPath, selector)
       clearRuntimeEnvironmentManualDisconnect(existing.id)
@@ -152,29 +135,20 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
         force: true
       })
     }
-  }),
-  defineMethod({
-    name: 'runtimeEnvironments.getStatus',
-    permission: 'host-admin',
-    params: RuntimeEnvironmentsGetStatusParams,
-    handler: ({ selector, timeoutMs, observeOnly, force }) =>
+  ),
+  hostAdminMethod(
+    'runtimeEnvironments.getStatus',
+    RuntimeEnvironmentsGetStatusParams,
+    ({ selector, timeoutMs, observeOnly, force }) =>
       getRuntimeEnvironmentStatus(getProfileUserDataPath(), selector, timeoutMs, {
         ...(observeOnly ? { observeOnly } : {}),
         ...(force ? { force } : {})
       })
-  }),
-  defineMethod({
-    name: 'runtimeEnvironments.call',
-    permission: 'host-admin',
-    params: RuntimeEnvironmentsCallParams,
-    handler: ({
-      selector,
-      method,
-      params,
-      timeoutMs,
-      expectedEnvironmentPairingRevision,
-      ...options
-    }) =>
+  ),
+  hostAdminMethod(
+    'runtimeEnvironments.call',
+    RuntimeEnvironmentsCallParams,
+    ({ selector, method, params, timeoutMs, expectedEnvironmentPairingRevision, ...options }) =>
       callRuntimeEnvironment(
         getProfileUserDataPath(),
         selector,
@@ -185,15 +159,10 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
         undefined,
         options
       )
-  }),
-  defineMethod({
-    name: 'runtimeEnvironments.retryConnectionsNow',
-    permission: 'host-admin',
-    params: null,
-    handler: () => {
-      retryAllRemoteRuntimeSharedControlConnections()
-      return { retried: true }
-    }
+  ),
+  hostAdminMethod('runtimeEnvironments.retryConnectionsNow', null, () => {
+    retryAllRemoteRuntimeSharedControlConnections()
+    return { retried: true }
   }),
   defineStreamingMethod({
     name: 'runtimeEnvironments.subscribe',

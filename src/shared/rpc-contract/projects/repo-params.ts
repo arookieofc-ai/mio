@@ -1,13 +1,11 @@
 import { WorkspaceHookSettingsSchema } from '../../workspace-setup/hooks/workspace-hook-settings-schema'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 // Opt-in: a caller holding afterSnapshotId's repos gets `unchanged`; older hosts take no params and ignore it.
-export const RepoList = lazyZodSchema(() =>
-  z.object({
-    afterSnapshotId: z.string().min(1).max(128).nullable().optional()
-  })
-)
+export const RepoList = lazyZodObject(() => ({
+  afterSnapshotId: z.string().min(1).max(128).nullable().optional()
+}))
 import {
   OptionalBoolean,
   OptionalFiniteNumber,
@@ -17,40 +15,32 @@ import {
 import { createRepoUpdateSchema } from './repo-update-params'
 import { RepoSelector, RepoShow } from '../github/github-repo-target-params'
 
-export const RepoPath = lazyZodSchema(() =>
-  z.object({
-    path: requiredString('Missing repo path'),
-    kind: z.enum(['git', 'folder']).optional(),
-    displayName: OptionalString
-  })
-)
+export const RepoPath = lazyZodObject(() => ({
+  path: requiredString('Missing repo path'),
+  kind: z.enum(['git', 'folder']).optional(),
+  displayName: OptionalString
+}))
 
-export const RepoCreate = lazyZodSchema(() =>
-  z.object({
-    parentPath: requiredString('Missing parent path'),
-    name: requiredString('Missing repo name'),
-    kind: z.enum(['git', 'folder']).optional()
-  })
-)
+export const RepoCreate = lazyZodObject(() => ({
+  parentPath: requiredString('Missing parent path'),
+  name: requiredString('Missing repo name'),
+  kind: z.enum(['git', 'folder']).optional()
+}))
 
-export const RepoClone = lazyZodSchema(() =>
-  z.object({
-    url: requiredString('Missing clone URL'),
-    destination: requiredString('Missing clone destination'),
-    folderName: z.string().optional()
-  })
-)
+export const RepoClone = lazyZodObject(() => ({
+  url: requiredString('Missing clone URL'),
+  destination: requiredString('Missing clone destination'),
+  folderName: z.string().optional()
+}))
 
-export const RepoCloneCancel = lazyZodSchema(() => z.object({ operationId: z.uuid() }))
+export const RepoCloneCancel = lazyZodObject(() => ({ operationId: z.uuid() }))
 export const RepoCloneCancellable = lazyZodSchema(() => RepoClone.extend(RepoCloneCancel.shape))
 
-export const RepoSetBaseRef = lazyZodSchema(() =>
-  z.object({
-    repo: requiredString('Missing repo selector'),
-    // A padded ref never resolves, so create would silently fall back to the default branch.
-    ref: requiredString('Missing base ref').pipe(z.string().trim().min(1, 'Missing base ref'))
-  })
-)
+export const RepoSetBaseRef = lazyZodObject(() => ({
+  repo: requiredString('Missing repo selector'),
+  // A padded ref never resolves, so create would silently fall back to the default branch.
+  ref: requiredString('Missing base ref').pipe(z.string().trim().min(1, 'Missing base ref'))
+}))
 
 export const RepoUpdate = createRepoUpdateSchema(RepoSelector.shape)
 
@@ -75,69 +65,57 @@ const SetupHooksCreateSourceParam = lazyZodSchema(() =>
     .optional()
 )
 
+const extendRepoSelector = lazyZodExtender(() => RepoSelector)
+
 /** See `repoHooksCheckIsBackground`: only `wakeWslDistro` may open a stopped WSL distro (E9). */
-export const RepoHooksCheck = lazyZodSchema(() =>
-  RepoSelector.extend({
-    background: z.boolean().optional(),
-    wakeWslDistro: OptionalBoolean,
-    createSource: SetupHooksCreateSourceParam
-  })
-)
+export const RepoHooksCheck = extendRepoSelector(() => ({
+  background: z.boolean().optional(),
+  wakeWslDistro: OptionalBoolean,
+  createSource: SetupHooksCreateSourceParam
+}))
 
 /** `repo.hooks`: `createSource` reports the setup a create from that ref would run. */
-export const RepoHooksRead = lazyZodSchema(() =>
-  RepoSelector.extend({
-    createSource: SetupHooksCreateSourceParam
-  })
-)
+export const RepoHooksRead = extendRepoSelector(() => ({
+  createSource: SetupHooksCreateSourceParam
+}))
 
-export const RepoSearchRefs = lazyZodSchema(() =>
-  z.object({
-    namespace: z.literal('remote').optional(),
-    repo: requiredString('Missing repo selector'),
-    query: z
-      .unknown()
-      .transform((v) => (typeof v === 'string' ? v : undefined))
-      .pipe(z.string({ message: 'Missing query' })),
-    limit: OptionalFiniteNumber
-  })
-)
+export const RepoSearchRefs = lazyZodObject(() => ({
+  namespace: z.literal('remote').optional(),
+  repo: requiredString('Missing repo selector'),
+  query: z
+    .unknown()
+    .transform((v) => (typeof v === 'string' ? v : undefined))
+    .pipe(z.string({ message: 'Missing query' })),
+  limit: OptionalFiniteNumber
+}))
 
-export const RepoReorder = lazyZodSchema(() =>
-  z.object({
-    orderedIds: z.array(z.string())
-  })
-)
+export const RepoReorder = lazyZodObject(() => ({
+  orderedIds: z.array(z.string())
+}))
 
-export const ProjectGroupCreate = lazyZodSchema(() =>
-  z.object({
-    name: requiredString('Missing group name'),
-    parentPath: OptionalString,
-    connectionId: OptionalString.nullable().optional(),
-    parentGroupId: OptionalString.nullable().optional(),
-    createdFrom: z.enum(['manual', 'folder-scan', 'migration']).optional()
-  })
-)
+export const ProjectGroupCreate = lazyZodObject(() => ({
+  name: requiredString('Missing group name'),
+  parentPath: OptionalString,
+  connectionId: OptionalString.nullable().optional(),
+  parentGroupId: OptionalString.nullable().optional(),
+  createdFrom: z.enum(['manual', 'folder-scan', 'migration']).optional()
+}))
 
-export const ProjectGroupUpdate = lazyZodSchema(() =>
-  z.object({
-    groupId: requiredString('Missing group id'),
-    updates: z.object({
-      hookSettings: WorkspaceHookSettingsSchema.optional(),
-      name: OptionalString,
-      isCollapsed: z.boolean().optional(),
-      tabOrder: OptionalFiniteNumber,
-      rootProjectOrder: z.number().finite().nullable().optional(),
-      color: OptionalString.nullable().optional()
-    })
+export const ProjectGroupUpdate = lazyZodObject(() => ({
+  groupId: requiredString('Missing group id'),
+  updates: z.object({
+    hookSettings: WorkspaceHookSettingsSchema.optional(),
+    name: OptionalString,
+    isCollapsed: z.boolean().optional(),
+    tabOrder: OptionalFiniteNumber,
+    rootProjectOrder: z.number().finite().nullable().optional(),
+    color: OptionalString.nullable().optional()
   })
-)
+}))
 
-export const ProjectGroupSelector = lazyZodSchema(() =>
-  z.object({
-    groupId: requiredString('Missing group id')
-  })
-)
+export const ProjectGroupSelector = lazyZodObject(() => ({
+  groupId: requiredString('Missing group id')
+}))
 
 export const ProjectGroupHooksCheck = lazyZodSchema(() =>
   ProjectGroupSelector.extend({
@@ -145,27 +123,21 @@ export const ProjectGroupHooksCheck = lazyZodSchema(() =>
   })
 )
 
-export const ProjectGroupUpdateMany = lazyZodSchema(() =>
-  z.object({
-    mutations: z.array(ProjectGroupUpdate)
-  })
-)
+export const ProjectGroupUpdateMany = lazyZodObject(() => ({
+  mutations: z.array(ProjectGroupUpdate)
+}))
 
 // Why `connectionId` is optional: older clients omit it, and older hosts strip it (bare selector).
-export const ProjectGroupMoveProject = lazyZodSchema(() =>
-  z.object({
-    repo: requiredString('Missing repo selector'),
-    groupId: OptionalString.nullable(),
-    order: OptionalFiniteNumber,
-    connectionId: z.string().nullable().optional()
-  })
-)
+export const ProjectGroupMoveProject = lazyZodObject(() => ({
+  repo: requiredString('Missing repo selector'),
+  groupId: OptionalString.nullable(),
+  order: OptionalFiniteNumber,
+  connectionId: z.string().nullable().optional()
+}))
 
-export const ProjectGroupScanNested = lazyZodSchema(() =>
-  z.object({
-    path: requiredString('Missing folder path')
-  })
-)
+export const ProjectGroupScanNested = lazyZodObject(() => ({
+  path: requiredString('Missing folder path')
+}))
 
 export const ProjectGroupImportNested = lazyZodSchema(() =>
   z.discriminatedUnion('mode', [
@@ -186,23 +158,17 @@ export const ProjectGroupImportNested = lazyZodSchema(() =>
 )
 
 /** `wakeWslDistro`: the user saving their own edit, which may start a stopped WSL distro; older hosts drop it. */
-export const RepoIssueCommandWrite = lazyZodSchema(() =>
-  RepoSelector.extend({
-    content: z.string(),
-    wakeWslDistro: OptionalBoolean
-  })
-)
+export const RepoIssueCommandWrite = extendRepoSelector(() => ({
+  content: z.string(),
+  wakeWslDistro: OptionalBoolean
+}))
 
-export const RepoSparsePresetSave = lazyZodSchema(() =>
-  RepoSelector.extend({
-    id: OptionalString,
-    name: requiredString('Missing preset name'),
-    directories: z.array(z.string())
-  })
-)
+export const RepoSparsePresetSave = extendRepoSelector(() => ({
+  id: OptionalString,
+  name: requiredString('Missing preset name'),
+  directories: z.array(z.string())
+}))
 
-export const RepoSparsePresetRemove = lazyZodSchema(() =>
-  RepoSelector.extend({
-    presetId: requiredString('Missing preset id')
-  })
-)
+export const RepoSparsePresetRemove = extendRepoSelector(() => ({
+  presetId: requiredString('Missing preset id')
+}))

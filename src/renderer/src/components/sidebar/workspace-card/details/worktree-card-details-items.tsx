@@ -80,6 +80,38 @@ function canUnlink(card: WorktreeCardController): boolean {
   return false
 }
 
+function cardHoverProps(card: WorktreeCardController, source: 'meta' | 'identity') {
+  const { affiliateListMode } = card
+  const meta = source === 'meta'
+  const issue = meta ? card.metaIssue : card.hoverIssue
+  const review = meta ? card.metaReview : card.hoverReview
+  const issueUrl = issue && 'url' in issue && issue.url
+  return {
+    workspace: card.worktree,
+    referenceDetails: card.referenceDetails,
+    onManageLinks: affiliateListMode ? undefined : card.handleManageLinks,
+    issue,
+    linearIssue: meta ? card.metaLinearIssue : card.hoverLinearIssue,
+    jiraIssue: meta ? card.metaJiraIssue : card.hoverJiraIssue,
+    review,
+    comment: meta ? card.metaComment : card.hoverComment,
+    automationProvenance: card.metaAutomationProvenance,
+    cliProvenance: card.metaCliProvenance,
+    bot: card.metaBot,
+    autoNameFailure: card.autoNameFailure,
+    onEditIssue: affiliateListMode ? undefined : card.handleEditIssue,
+    onEditComment: affiliateListMode ? undefined : card.handleEditComment,
+    onOpenGitHubIssueInMio: issueUrl ? card.handleOpenGitHubIssueInMio : undefined,
+    onOpenIssueInBrowser: issueUrl ? card.handleOpenIssueInBrowser : undefined,
+    onOpenLinearIssueInMio: card.linearIssue?.url ? card.handleOpenLinearIssueInMio : undefined,
+    onOpenReviewInMio: card.repo ? card.handleOpenReviewInMio : undefined,
+    onOpenReviewInBrowser: review?.url ? card.handleOpenReviewInBrowser : undefined,
+    onOpenAutomation: affiliateListMode ? undefined : card.handleOpenAutomation,
+    onOpenAutomationRun: affiliateListMode ? undefined : card.handleOpenAutomationRun,
+    onUnlinkReview: canUnlink(card) ? card.handleUnlinkReview : undefined
+  }
+}
+
 /** The classic card's hover over its meta-row badges. */
 export function WorktreeCardMetaDetailsHover({
   card,
@@ -88,39 +120,11 @@ export function WorktreeCardMetaDetailsHover({
   card: WorktreeCardController
   children: React.ReactElement
 }): React.JSX.Element {
-  const { worktree, repo, affiliateListMode, metaIssue, metaReview, workspacePorts } = card
   return (
     <WorktreeCardDetailsHover
-      workspace={worktree}
-      referenceDetails={card.referenceDetails}
-      onManageLinks={affiliateListMode ? undefined : card.handleManageLinks}
-      issue={metaIssue}
-      linearIssue={card.metaLinearIssue}
-      jiraIssue={card.metaJiraIssue}
-      review={metaReview}
-      comment={card.metaComment}
-      automationProvenance={card.metaAutomationProvenance}
-      cliProvenance={card.metaCliProvenance}
-      bot={card.metaBot}
-      autoNameFailure={card.autoNameFailure}
-      detailsAfter={card.hasPorts ? <WorktreeCardPortsDetails ports={workspacePorts} /> : null}
+      {...cardHoverProps(card, 'meta')}
+      detailsAfter={card.hasPorts ? <WorktreeCardPortsDetails ports={card.workspacePorts} /> : null}
       hoverControl={card.detailsHoverControl}
-      onEditIssue={affiliateListMode ? undefined : card.handleEditIssue}
-      onEditComment={affiliateListMode ? undefined : card.handleEditComment}
-      onOpenGitHubIssueInMio={
-        metaIssue && 'url' in metaIssue && metaIssue.url
-          ? card.handleOpenGitHubIssueInMio
-          : undefined
-      }
-      onOpenIssueInBrowser={
-        metaIssue && 'url' in metaIssue && metaIssue.url ? card.handleOpenIssueInBrowser : undefined
-      }
-      onOpenLinearIssueInMio={card.linearIssue?.url ? card.handleOpenLinearIssueInMio : undefined}
-      onOpenReviewInMio={repo ? card.handleOpenReviewInMio : undefined}
-      onOpenReviewInBrowser={metaReview?.url ? card.handleOpenReviewInBrowser : undefined}
-      onOpenAutomation={affiliateListMode ? undefined : card.handleOpenAutomation}
-      onOpenAutomationRun={affiliateListMode ? undefined : card.handleOpenAutomationRun}
-      onUnlinkReview={canUnlink(card) ? card.handleUnlinkReview : undefined}
     >
       {children}
     </WorktreeCardDetailsHover>
@@ -142,24 +146,13 @@ export function WorktreeCardIdentityHover({
   closed?: boolean
   children: React.ReactElement<React.RefAttributes<HTMLElement>>
 }): React.JSX.Element {
-  const { worktree, repo, affiliateListMode, hoverIssue, hoverReview, workspacePorts } = card
+  const { worktree, affiliateListMode, workspacePorts } = card
   const identityRef = React.useRef<HTMLElement>(null)
   const ref = useComposedRefs(children.props.ref, identityRef)
   const hoverControl = card.detailsHoverControl
   return (
     <WorktreeCardDetailsHover
-      workspace={worktree}
-      referenceDetails={card.referenceDetails}
-      onManageLinks={affiliateListMode ? undefined : card.handleManageLinks}
-      issue={hoverIssue}
-      linearIssue={card.hoverLinearIssue}
-      jiraIssue={card.hoverJiraIssue}
-      review={hoverReview}
-      comment={card.hoverComment}
-      automationProvenance={card.metaAutomationProvenance}
-      cliProvenance={card.metaCliProvenance}
-      bot={card.metaBot}
-      autoNameFailure={card.autoNameFailure}
+      {...cardHoverProps(card, 'identity')}
       branchName={branchName}
       workspaceTitle={workspaceTitle}
       workspaceTitleRenameDisabled={card.isDeleting || affiliateListMode}
@@ -196,24 +189,6 @@ export function WorktreeCardIdentityHover({
         }
       }}
       onRenameWorkspaceTitle={affiliateListMode ? undefined : card.handleRenameTitle}
-      onEditIssue={affiliateListMode ? undefined : card.handleEditIssue}
-      onEditComment={affiliateListMode ? undefined : card.handleEditComment}
-      onOpenGitHubIssueInMio={
-        hoverIssue && 'url' in hoverIssue && hoverIssue.url
-          ? card.handleOpenGitHubIssueInMio
-          : undefined
-      }
-      onOpenIssueInBrowser={
-        hoverIssue && 'url' in hoverIssue && hoverIssue.url
-          ? card.handleOpenIssueInBrowser
-          : undefined
-      }
-      onOpenLinearIssueInMio={card.linearIssue?.url ? card.handleOpenLinearIssueInMio : undefined}
-      onOpenReviewInMio={repo ? card.handleOpenReviewInMio : undefined}
-      onOpenReviewInBrowser={hoverReview?.url ? card.handleOpenReviewInBrowser : undefined}
-      onOpenAutomation={affiliateListMode ? undefined : card.handleOpenAutomation}
-      onOpenAutomationRun={affiliateListMode ? undefined : card.handleOpenAutomationRun}
-      onUnlinkReview={canUnlink(card) ? card.handleUnlinkReview : undefined}
     >
       {React.cloneElement(children, { ref })}
     </WorktreeCardDetailsHover>

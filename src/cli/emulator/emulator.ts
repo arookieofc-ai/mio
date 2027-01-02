@@ -22,11 +22,9 @@ type EmulatorAttachResult = {
   streamUrl?: string
 }
 
-type EmulatorKillResult = {
+type EmulatorStopResult = {
   deviceUdid?: string
 }
-
-type EmulatorShutdownResult = EmulatorKillResult
 
 type EmulatorGesturePoint = {
   edge?: number
@@ -114,6 +112,19 @@ function parseEmulatorGesturePoints(raw: string): EmulatorGesturePoint[] {
   })
 }
 
+function stopEmulator(method: 'emulator.kill' | 'emulator.shutdown'): CommandHandler {
+  const action = method === 'emulator.kill' ? 'Killed' : 'Shut down'
+  return async ({ flags, client, cwd, json }) => {
+    const target = await getEmulatorCommandTarget(flags, cwd, client)
+    const res = await client.call<EmulatorStopResult>(method, target)
+    printResult(
+      res,
+      json,
+      (result) => `${action} ${result.deviceUdid || target.device || 'emulator'}`
+    )
+  }
+}
+
 export const EMULATOR_HANDLERS: Record<string, CommandHandler> = {
   'emulator list': async ({ flags, client, cwd, json }) => {
     const target = await getEmulatorCommandTarget(flags, cwd, client)
@@ -151,9 +162,7 @@ export const EMULATOR_HANDLERS: Record<string, CommandHandler> = {
     const res = await client.call('emulator.tap', {
       x,
       y,
-      device: target.device,
-      emulator: target.emulator,
-      worktree: target.worktree
+      ...target
     })
     printResult(res, json, () => `Tapped (${x}, ${y})`)
   },
@@ -162,9 +171,7 @@ export const EMULATOR_HANDLERS: Record<string, CommandHandler> = {
     const text = getRequiredStringFlag(flags, 'text')
     const res = await client.call('emulator.type', {
       text,
-      device: target.device,
-      emulator: target.emulator,
-      worktree: target.worktree
+      ...target
     })
     printResult(res, json, () => 'Typed text')
   },
@@ -173,9 +180,7 @@ export const EMULATOR_HANDLERS: Record<string, CommandHandler> = {
     const points = parseEmulatorGesturePoints(getRequiredStringFlag(flags, 'points'))
     const res = await client.call('emulator.gesture', {
       points,
-      device: target.device,
-      emulator: target.emulator,
-      worktree: target.worktree
+      ...target
     })
     printResult(res, json, () => `Sent gesture with ${points.length} points`)
   },
@@ -184,9 +189,7 @@ export const EMULATOR_HANDLERS: Record<string, CommandHandler> = {
     const name = getRequiredStringFlag(flags, 'name')
     const res = await client.call('emulator.button', {
       name,
-      device: target.device,
-      emulator: target.emulator,
-      worktree: target.worktree
+      ...target
     })
     printResult(res, json, () => `Pressed ${name}`)
   },
@@ -195,9 +198,7 @@ export const EMULATOR_HANDLERS: Record<string, CommandHandler> = {
     const orientation = getRequiredStringFlag(flags, 'orientation')
     const res = await client.call('emulator.rotate', {
       orientation,
-      device: target.device,
-      emulator: target.emulator,
-      worktree: target.worktree
+      ...target
     })
     printResult(res, json, () => `Rotated ${orientation}`)
   },
@@ -206,36 +207,12 @@ export const EMULATOR_HANDLERS: Record<string, CommandHandler> = {
     const command = getRequiredStringFlag(flags, 'command')
     const res = await client.call('emulator.exec', {
       command,
-      device: target.device,
-      emulator: target.emulator,
-      worktree: target.worktree
+      ...target
     })
     printResult(res, json, (r: unknown) => (typeof r === 'string' ? r : JSON.stringify(r, null, 2)))
   },
-  'emulator kill': async ({ flags, client, cwd, json }) => {
-    const target = await getEmulatorCommandTarget(flags, cwd, client)
-    const res = await client.call('emulator.kill', {
-      device: target.device,
-      emulator: target.emulator,
-      worktree: target.worktree
-    })
-    printResult(res, json, (r: unknown) => {
-      const result = r as EmulatorKillResult
-      return `Killed ${result.deviceUdid || target.device || 'emulator'}`
-    })
-  },
-  'emulator shutdown': async ({ flags, client, cwd, json }) => {
-    const target = await getEmulatorCommandTarget(flags, cwd, client)
-    const res = await client.call('emulator.shutdown', {
-      device: target.device,
-      emulator: target.emulator,
-      worktree: target.worktree
-    })
-    printResult(res, json, (r: unknown) => {
-      const result = r as EmulatorShutdownResult
-      return `Shut down ${result.deviceUdid || target.device || 'emulator'}`
-    })
-  },
+  'emulator kill': stopEmulator('emulator.kill'),
+  'emulator shutdown': stopEmulator('emulator.shutdown'),
   'emulator install': async ({ flags, client, cwd, json }) => {
     const target = await getEmulatorCommandTarget(flags, cwd, client)
     const apkPath = resolveRepoPathArgument(
@@ -247,9 +224,7 @@ export const EMULATOR_HANDLERS: Record<string, CommandHandler> = {
     const res = await client.call('emulator.install', {
       path: apkPath,
       reinstall: flags.get('reinstall') === true,
-      device: target.device,
-      emulator: target.emulator,
-      worktree: target.worktree
+      ...target
     })
     printResult(res, json, () => `Installed ${apkPath}`)
   },
@@ -261,9 +236,7 @@ export const EMULATOR_HANDLERS: Record<string, CommandHandler> = {
     const res = await client.call('emulator.launch', {
       package: packageName,
       activity,
-      device: target.device,
-      emulator: target.emulator,
-      worktree: target.worktree
+      ...target
     })
     printResult(res, json, () => `Launched ${packageName}`)
   },
@@ -274,9 +247,7 @@ export const EMULATOR_HANDLERS: Record<string, CommandHandler> = {
       op: request.op,
       package: request.packageName,
       permission: request.permission,
-      device: target.device,
-      emulator: target.emulator,
-      worktree: target.worktree
+      ...target
     })
     printResult(res, json, () =>
       request.op === 'reset' ? 'Reset runtime permissions' : `${request.op} ${request.packageName}`
@@ -284,20 +255,14 @@ export const EMULATOR_HANDLERS: Record<string, CommandHandler> = {
   },
   'emulator ax': async ({ flags, client, cwd, json }) => {
     const target = await getEmulatorCommandTarget(flags, cwd, client)
-    const res = await client.call('emulator.ax', {
-      device: target.device,
-      emulator: target.emulator,
-      worktree: target.worktree
-    })
+    const res = await client.call('emulator.ax', target)
     printResult(res, json, (r) => JSON.stringify(r, null, 2))
   },
   'emulator logcat': async ({ flags, client, cwd, json }) => {
     const target = await getEmulatorCommandTarget(flags, cwd, client)
     const res = await client.call('emulator.logcat', {
       lines: getOptionalPositiveIntegerFlag(flags, 'lines'),
-      device: target.device,
-      emulator: target.emulator,
-      worktree: target.worktree
+      ...target
     })
     printResult(res, json, formatLogcat)
   }

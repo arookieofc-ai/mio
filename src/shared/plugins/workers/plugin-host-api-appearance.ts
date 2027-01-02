@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { spec, WORKER_ONLY } from './plugin-host-method-spec'
 
 /** First release with the appearance methods (v1.4.251), the floor for `appearance:write`. */
@@ -13,13 +13,11 @@ const artifact = lazyZodSchema(() =>
 )
 
 /** Conditional-update params: the read revision must still be current at apply time. */
-export const pluginAppearanceApplyParams = lazyZodSchema(() =>
-  z.strictObject({
-    expectedRevision: revision,
-    app: artifact,
-    terminal: artifact
-  })
-)
+export const pluginAppearanceApplyParams = lazyStrictZodObject(() => ({
+  expectedRevision: revision,
+  app: artifact,
+  terminal: artifact
+}))
 
 /** Worker-only appearance methods; spread into the host API table. */
 export const PLUGIN_APPEARANCE_API = {

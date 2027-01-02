@@ -4,18 +4,7 @@ import { Button } from '../../ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
 
-export function DebugLaunchConfigPopover({
-  summary,
-  children,
-  requestMode,
-  argsText,
-  cwdOverride,
-  extraJson,
-  onChangeRequestMode,
-  onChangeArgsText,
-  onChangeCwdOverride,
-  onChangeExtraJson
-}: {
+export function DebugLaunchConfigPopover(props: {
   summary: string
   children: ReactNode
   requestMode: 'launch' | 'attach'
@@ -27,14 +16,15 @@ export function DebugLaunchConfigPopover({
   onChangeCwdOverride: (val: string) => void
   onChangeExtraJson: (val: string) => void
 }): React.JSX.Element {
+  const { onChangeRequestMode, onChangeArgsText, onChangeCwdOverride, onChangeExtraJson } = props
   const t = useTranslate()
   const label = t('auto.components.editor.debug.launchConfigTitle', 'Debug Launch Config')
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" size="xs" variant="outline" aria-label={label} title={summary}>
+        <Button type="button" size="xs" variant="outline" aria-label={label} title={props.summary}>
           <Settings2 aria-hidden="true" />
-          <span className="max-w-40 truncate @max-[356px]/tab-strip:sr-only">{summary}</span>
+          <span className="max-w-40 truncate @max-[356px]/tab-strip:sr-only">{props.summary}</span>
           <ChevronDown aria-hidden="true" className="@max-[356px]/tab-strip:hidden" />
         </Button>
       </PopoverTrigger>
@@ -43,13 +33,13 @@ export function DebugLaunchConfigPopover({
           <div className="font-medium text-foreground">
             {t('auto.components.editor.debug.launchConfigHeading', '启动配置')}
           </div>
-          {children}
+          {props.children}
           <label className="flex items-center gap-2">
             <span className="w-14 shrink-0 text-[11px] text-muted-foreground">
               {t('auto.components.editor.debug.modeLabel', '模式')}
             </span>
             <select
-              value={requestMode}
+              value={props.requestMode}
               onChange={(e) => {
                 const next = e.target.value
                 if (next === 'launch' || next === 'attach') {
@@ -72,7 +62,7 @@ export function DebugLaunchConfigPopover({
             </span>
             <input
               type="text"
-              value={argsText}
+              value={props.argsText}
               onChange={(e) => onChangeArgsText(e.target.value)}
               placeholder={t('auto.components.editor.debug.argsPlaceholder', '--port 3000')}
               className="h-7 flex-1 rounded border border-border/70 bg-background px-2 font-mono text-[11px] text-foreground outline-none focus:border-primary"
@@ -84,7 +74,7 @@ export function DebugLaunchConfigPopover({
             </span>
             <input
               type="text"
-              value={cwdOverride}
+              value={props.cwdOverride}
               onChange={(e) => onChangeCwdOverride(e.target.value)}
               placeholder={t('auto.components.editor.debug.cwdPlaceholder', '默认当前文件所在目录')}
               className="h-7 flex-1 rounded border border-border/70 bg-background px-2 font-mono text-[11px] text-foreground outline-none focus:border-primary"
@@ -99,7 +89,7 @@ export function DebugLaunchConfigPopover({
             </span>
             <input
               type="text"
-              value={extraJson}
+              value={props.extraJson}
               onChange={(e) => onChangeExtraJson(e.target.value)}
               placeholder={t(
                 'auto.components.editor.debug.extraJsonPlaceholder',

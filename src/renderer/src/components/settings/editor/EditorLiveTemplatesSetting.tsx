@@ -32,7 +32,7 @@ import {
   readEditorLiveTemplates,
   type EditorLiveTemplate
 } from '../../../../../shared/editor/editor-live-templates'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 
 export function getEditorLiveTemplatesEntry(t: Translate = translate) {
   return {
@@ -52,13 +52,7 @@ export function getEditorLiveTemplatesEntry(t: Translate = translate) {
 
 type Draft = { original: EditorLiveTemplate | null; value: EditorLiveTemplate }
 
-export function EditorLiveTemplatesSetting({
-  settings,
-  updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}) {
+export function EditorLiveTemplatesSetting({ settings, updateSettings }: SettingsBinding) {
   const t = useTranslate()
   const entry = getEditorLiveTemplatesEntry(t)
   const id = useId()

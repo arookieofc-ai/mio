@@ -10,10 +10,8 @@ import { TabBarQuickCommandAddActions } from './TabBarQuickCommandAddActions'
 import { TabBarQuickCommandHostLoadStatus } from './TabBarQuickCommandHostLoadStatus'
 import { searchHostedTerminalQuickCommands } from '@/lib/terminal/quick-commands/hosted-terminal-quick-command-search'
 import { useTabBarQuickCommandSearchInput } from './use-tab-bar-quick-command-search-input'
-import type {
-  HostedTerminalQuickCommand,
-  TerminalQuickCommandHost
-} from '@/lib/terminal/quick-commands/use-terminal-quick-command-hosts'
+import type { QuickCommandMenuItemsProps } from './TabBarQuickCommandsMenu'
+import type { HostedTerminalQuickCommand } from '@/lib/terminal/quick-commands/use-terminal-quick-command-hosts'
 
 export function TabBarQuickCommandsMenuContent({
   isFocused,
@@ -32,23 +30,13 @@ export function TabBarQuickCommandsMenuContent({
   onAddCommand,
   onEditCommand,
   onDeleteCommand
-}: {
-  isFocused: boolean
+}: QuickCommandMenuItemsProps & {
   menuOpen: boolean
-  repoCommands: readonly HostedTerminalQuickCommand[]
-  globalCommands: readonly HostedTerminalQuickCommand[]
-  mostRecent: HostedTerminalQuickCommand | null
-  addHosts: readonly TerminalQuickCommandHost[]
-  hostLoadFailed: boolean
-  hostOwnershipPending: boolean
   triggerRef: React.RefObject<HTMLButtonElement | null>
   focusBeforeOpenRef: React.RefObject<HTMLElement | null>
   interactedOutsideRef: React.RefObject<boolean>
   onCloseMenu: () => void
   onRunAndClose: (entry: HostedTerminalQuickCommand) => void
-  onAddCommand: (hostId: TerminalQuickCommandHost['hostId']) => void
-  onEditCommand: (entry: HostedTerminalQuickCommand) => void
-  onDeleteCommand: (entry: HostedTerminalQuickCommand) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [query, setQuery] = useState('')

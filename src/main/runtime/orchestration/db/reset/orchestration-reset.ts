@@ -119,7 +119,7 @@ export function resetMessages(this: OrchestrationDb): void {
   `)
 }
 
-const orchestrationResetMethods = {
+export const orchestrationResetMethods = {
   runResetTransaction,
   resetAll,
   resetTasks,
@@ -127,7 +127,3 @@ const orchestrationResetMethods = {
 }
 
 export type OrchestrationResetMethods = typeof orchestrationResetMethods
-
-export function attachOrchestrationReset(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, orchestrationResetMethods)
-}

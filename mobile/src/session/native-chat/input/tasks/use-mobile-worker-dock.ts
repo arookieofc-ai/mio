@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react'
 import * as z from 'zod'
-import {
-  bindDeferredRpcOperation,
-  defineRpcOperation
-} from '../../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import type { ConnectionState } from '../../../../transport/connection/connection-state'
@@ -19,15 +16,11 @@ import {
 
 const NONE: readonly WorkerDockEntry[] = []
 
-const seedRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'orchestration.worker-dock-seed',
-    method: 'orchestration.workerDockRead',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('worker-dock-seed', z.unknown())
-  })
-)
+const seedRead = deferredRpc.successOrSkip({
+  name: 'orchestration.worker-dock-seed',
+  method: 'orchestration.workerDockRead',
+  read: rpcResultVariant('worker-dock-seed', z.unknown())
+})
 
 // A refusal is an older host's answer; anything else (a relayed server's socket reset) is retried.
 const REFUSALS = new Set(['forbidden', 'method_not_found', 'unsupported_method'])

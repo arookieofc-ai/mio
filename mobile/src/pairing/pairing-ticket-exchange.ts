@@ -8,18 +8,14 @@ import type { HostStatusReply } from '../transport/hosts/host-status-reply-schem
 import type { PairingCandidateClient } from './mobile-relay-physical-client'
 import type { MobileRelayPairingJournal } from './mobile-relay-pairing-journal'
 import type { PairingRelayLogger } from '../diagnostics/connection/pairing-relay-log'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 
-export const pairingTicketExchange = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'pairing.exchange-ticket',
-    method: EXCHANGE_PAIRING_TICKET_METHOD,
-    acceptance: 'require-result-or-throw',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('ticket-exchanged', z.object({ deviceId: z.string().min(1) }))
-  })
-)
+export const pairingTicketExchange = deferredRpc.requireResultOrThrow({
+  name: 'pairing.exchange-ticket',
+  method: EXCHANGE_PAIRING_TICKET_METHOD,
+  read: rpcResultVariant('ticket-exchanged', z.object({ deviceId: z.string().min(1) }))
+})
 
 function toHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')

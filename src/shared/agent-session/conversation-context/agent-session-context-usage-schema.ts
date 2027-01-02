@@ -7,21 +7,19 @@ import {
   MAX_CONTEXT_MODEL_ID_CHARS,
   type AgentSessionContextUsage
 } from './agent-session-context-usage'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 const TokenCount = lazyZodSchema(() => z.number().finite().nonnegative())
 const WindowTokens = lazyZodSchema(() => z.number().finite().positive())
 const CapturedAt = lazyZodSchema(() => z.number().finite())
 const ModelId = lazyZodSchema(() => z.string().min(1).max(MAX_CONTEXT_MODEL_ID_CHARS))
 
-const TokenUsage = lazyZodSchema(() =>
-  z.object({
-    inputTokens: TokenCount,
-    cacheCreationInputTokens: TokenCount,
-    cacheReadInputTokens: TokenCount,
-    outputTokens: TokenCount
-  })
-)
+const TokenUsage = lazyZodObject(() => ({
+  inputTokens: TokenCount,
+  cacheCreationInputTokens: TokenCount,
+  cacheReadInputTokens: TokenCount,
+  outputTokens: TokenCount
+}))
 
 const Used = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [
@@ -48,12 +46,10 @@ const Used = lazyZodSchema(() =>
   ])
 )
 
-export const AgentSessionContextUsageSchema = lazyZodSchema(() =>
-  z.object({
-    window: z.object({ tokens: WindowTokens, capturedAt: CapturedAt }).optional(),
-    used: Used.optional()
-  })
-)
+export const AgentSessionContextUsageSchema = lazyZodObject(() => ({
+  window: z.object({ tokens: WindowTokens, capturedAt: CapturedAt }).optional(),
+  used: Used.optional()
+}))
 
 export function isAdmissibleAgentSessionContextUsage(
   value: unknown

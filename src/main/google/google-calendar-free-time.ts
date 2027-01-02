@@ -2,7 +2,7 @@
 // free/busy, between set hours on weekdays in this account's zone. A calendar Google won't show is
 // unknown, never free.
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import type { CalendarSuggestView, FreeSlot } from '../../shared/google/google-write-types'
 import { GoogleToolError, parseGoogleJson, type GoogleApi } from './google-api-client'
 import { attendeeEmails } from './google-calendar-attendees'
@@ -19,18 +19,16 @@ const MINUTE_MS = 60_000
 // Picks within a day sit at least this far apart, so the choices differ.
 const SPREAD_MS = 90 * MINUTE_MS
 
-const Busy = lazyZodSchema(() => z.object({ start: z.string(), end: z.string() }))
-const FreeBusySchema = lazyZodSchema(() =>
-  z.object({
-    calendars: z.record(
-      z.string(),
-      z.object({
-        busy: z.array(Busy).default([]),
-        errors: z.array(z.object({ reason: z.string().optional() })).optional()
-      })
-    )
-  })
-)
+const Busy = lazyZodObject(() => ({ start: z.string(), end: z.string() }))
+const FreeBusySchema = lazyZodObject(() => ({
+  calendars: z.record(
+    z.string(),
+    z.object({
+      busy: z.array(Busy).default([]),
+      errors: z.array(z.object({ reason: z.string().optional() })).optional()
+    })
+  )
+}))
 
 const REASONS: Record<string, string> = {
   notFound: "Mio can't see their calendar",

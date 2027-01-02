@@ -1,41 +1,6 @@
 import { RateLimitServiceState } from './service-state'
 
 export abstract class RateLimitServiceFetchControl extends RateLimitServiceState {
-  protected waitForFetchIdle(): Promise<void> {
-    if (
-      !this.isFetching &&
-      !this.fullFetchQueued &&
-      !this.codexOnlyFetchQueued &&
-      !this.claudeOnlyFetchQueued &&
-      !this.grokOnlyFetchQueued &&
-      !this.missingKimiFetchQueued
-    ) {
-      return Promise.resolve()
-    }
-    // Explicit refresh waits for its queued follow-up cycle so loading cannot stop at the earlier poll.
-    return new Promise((resolve) => {
-      this.fetchIdleResolvers.push(resolve)
-    })
-  }
-
-  protected resolveFetchIdleWaiters(): void {
-    if (
-      this.isFetching ||
-      this.fullFetchQueued ||
-      this.codexOnlyFetchQueued ||
-      this.claudeOnlyFetchQueued ||
-      this.grokOnlyFetchQueued ||
-      this.missingKimiFetchQueued
-    ) {
-      return
-    }
-    const resolvers = this.fetchIdleResolvers
-    this.fetchIdleResolvers = []
-    for (const resolve of resolvers) {
-      resolve()
-    }
-  }
-
   protected beginFetchCycle(): AbortController {
     const controller = new AbortController()
     this.activeFetchAbortControllers.add(controller)
@@ -63,14 +28,6 @@ export abstract class RateLimitServiceFetchControl extends RateLimitServiceState
       controller.abort()
     }
     this.activeFetchAbortControllers.clear()
-  }
-
-  protected clearQueuedFetches(): void {
-    this.fullFetchQueued = false
-    this.codexOnlyFetchQueued = false
-    this.claudeOnlyFetchQueued = false
-    this.grokOnlyFetchQueued = false
-    this.missingKimiFetchQueued = false
   }
 
   protected resolveAndClearFetchIdleWaiters(): void {

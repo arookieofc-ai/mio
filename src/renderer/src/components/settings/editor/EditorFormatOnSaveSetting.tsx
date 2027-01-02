@@ -1,10 +1,9 @@
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
 import { GENERAL_SETTING_ANCHORS } from '../general/general-setting-anchors'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
-import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 
 export function getFormatOnSaveSearchEntry(t: Translate = translate) {
   return {
@@ -22,26 +21,19 @@ export function getFormatOnSaveSearchEntry(t: Translate = translate) {
   }
 }
 
-type SaveActionSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
-
 function EditorFormatOnSaveSetting({
   settings,
   updateSettings
-}: SaveActionSettingProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const entry = getFormatOnSaveSearchEntry(t)
   return (
-    <SearchableSetting id={GENERAL_SETTING_ANCHORS.formatOnSave} {...entry}>
-      <SettingsSwitchRow
-        label={entry.title}
-        description={entry.description}
-        checked={settings.editorFormatOnSave === true}
-        onChange={() => updateSettings({ editorFormatOnSave: !settings.editorFormatOnSave })}
-      />
-    </SearchableSetting>
+    <SearchableSwitch
+      id={GENERAL_SETTING_ANCHORS.formatOnSave}
+      {...entry}
+      checked={settings.editorFormatOnSave === true}
+      onChange={() => updateSettings({ editorFormatOnSave: !settings.editorFormatOnSave })}
+    />
   )
 }
 
@@ -64,23 +56,21 @@ export function getOrganizeImportsOnSaveSearchEntry(t: Translate = translate) {
 function EditorOrganizeImportsOnSaveSetting({
   settings,
   updateSettings
-}: SaveActionSettingProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const entry = getOrganizeImportsOnSaveSearchEntry(useTranslate())
   return (
-    <SearchableSetting id={GENERAL_SETTING_ANCHORS.organizeImportsOnSave} {...entry}>
-      <SettingsSwitchRow
-        label={entry.title}
-        description={entry.description}
-        checked={settings.editorOrganizeImportsOnSave === true}
-        onChange={() =>
-          updateSettings({ editorOrganizeImportsOnSave: !settings.editorOrganizeImportsOnSave })
-        }
-      />
-    </SearchableSetting>
+    <SearchableSwitch
+      id={GENERAL_SETTING_ANCHORS.organizeImportsOnSave}
+      {...entry}
+      checked={settings.editorOrganizeImportsOnSave === true}
+      onChange={() =>
+        updateSettings({ editorOrganizeImportsOnSave: !settings.editorOrganizeImportsOnSave })
+      }
+    />
   )
 }
 
-export function EditorSourceSaveActionSettings(props: SaveActionSettingProps): React.JSX.Element {
+export function EditorSourceSaveActionSettings(props: SettingsBinding): React.JSX.Element {
   return (
     <>
       <EditorFormatOnSaveSetting {...props} />

@@ -1,12 +1,8 @@
 #!/usr/bin/env node
 // Measure real dev-app tab creation/switch and workspace switch over CDP; report median/p95 phases for store, PTY spawn, shell and renderer attribution.
 
-import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
-import path from 'node:path'
 import process from 'node:process'
-import { fileURLToPath } from 'node:url'
 import {
   collectRendererDiagnostics,
   connectToApp,
@@ -20,12 +16,16 @@ import {
 import {
   pollUntil,
   rendererActionTimeoutMs,
-  runWithTimeout,
-  setupTimeoutMs
+  runWithTimeout
 } from '../../../config/scripts/windows-apphang-repro/repro-timing.mjs'
-import { safeRemoveLocalDirectory } from '../../../config/scripts/windows-apphang-repro/wsl-workspace-fixture.mjs'
+import {
+  activateWorktreeTerminal,
+  clickWorktreeCard,
+  createLocalRepoFixture,
+  finishTerminalBenchmark,
+  setupWorkspaces
+} from './terminal-benchmark-fixture.mjs'
 
-const rootDir = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)))
 const scenarioTimeoutMs = 300_000
 const defaultIterations = 8
 const defaultSwitches = 24
@@ -116,124 +116,6 @@ function parsePositiveInt(name, value) {
     throw new Error(`${name} requires a positive integer.`)
   }
   return parsed
-}
-
-function git(cwd, ...cmd) {
-  execFileSync('git', cmd, { cwd, stdio: 'pipe' })
-}
-
-// Use native local repo plus two external worktrees for portable default-workflow coverage rather than the WSL apphang fixture.
-function createLocalRepoFixture() {
-  const baseDir = mkdtempSync(path.join(os.tmpdir(), 'mio-termperf-'))
-  const repoPath = path.join(baseDir, 'repo')
-  mkdirSync(repoPath, { recursive: true })
-  git(repoPath, 'init', '--initial-branch=main')
-  git(repoPath, 'config', 'user.email', 'bench@mio.local')
-  git(repoPath, 'config', 'user.name', 'Mio Bench')
-  writeFileSync(path.join(repoPath, 'README.md'), '# terminal perf fixture\n')
-  git(repoPath, 'add', '.')
-  git(repoPath, 'commit', '-m', 'init', '--no-gpg-sign')
-  const worktreePaths = []
-  for (const name of ['wt-one', 'wt-two']) {
-    const worktreePath = path.join(baseDir, name)
-    git(repoPath, 'worktree', 'add', worktreePath, '-b', name)
-    worktreePaths.push(worktreePath)
-  }
-  return { baseDir, repoPath, worktreePaths }
-}
-
-async function setupWorkspaces(page, fixture) {
-  return await runWithTimeout(
-    'fixture registration in Mio',
-    () =>
-      page.evaluate(
-        async ({ repoPath, importedWorktreePaths }) => {
-          const store = window.__store
-          if (!store) {
-            throw new Error('window.__store is unavailable.')
-          }
-          await store.getState().fetchSettings?.()
-          const addResult = await window.api.repos.add({ path: repoPath, kind: 'git' })
-          if ('error' in addResult) {
-            throw new Error(addResult.error)
-          }
-          const owner = store.getState().settings?.activeRuntimeEnvironmentId ?? null
-          await store.getState().fetchRepos({ runtimeEnvironmentId: owner })
-          const state = store.getState()
-          const repo =
-            state.repos.find((candidate) => candidate.path === repoPath) ?? addResult.repo
-          await state.updateRepo(repo.id, {
-            externalWorktreeVisibility: 'show',
-            externalWorktreeVisibilityPromptDismissedAt: Date.now(),
-            importedExternalWorktreePaths: importedWorktreePaths,
-            externalWorktreeInboxBaselinePaths: importedWorktreePaths
-          })
-          await store.getState().fetchWorktrees(repo.id, { requireAuthoritative: true })
-          const nextState = store.getState()
-          nextState.setSidebarOpen(true)
-          nextState.setGroupBy('none')
-          nextState.setSortBy('recent')
-          nextState.setShowActiveOnly(false)
-          nextState.setActiveView('terminal')
-          const worktrees = nextState.worktreesByRepo[repo.id] ?? []
-          return {
-            repoId: repo.id,
-            worktrees: worktrees.map((worktree) => ({
-              id: worktree.id,
-              path: worktree.path,
-              displayName: worktree.displayName,
-              isMainWorktree: worktree.isMainWorktree
-            }))
-          }
-        },
-        { repoPath: fixture.repoPath, importedWorktreePaths: fixture.worktreePaths }
-      ),
-    setupTimeoutMs
-  )
-}
-
-async function clickWorktreeCard(page, worktreeId) {
-  const rect = await runWithTimeout(
-    `locate worktree card ${worktreeId}`,
-    () =>
-      page.evaluate((id) => {
-        const rows = Array.from(document.querySelectorAll('[data-worktree-id]'))
-        const row = rows.find((candidate) => candidate.getAttribute('data-worktree-id') === id)
-        if (!row) {
-          return null
-        }
-        row.scrollIntoView({ block: 'center', inline: 'nearest' })
-        const surface = row.querySelector('[data-worktree-card-surface="true"]') ?? row
-        const bounds = surface.getBoundingClientRect()
-        if (bounds.width <= 0 || bounds.height <= 0) {
-          return null
-        }
-        return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
-      }, worktreeId),
-    rendererActionTimeoutMs
-  )
-  if (!rect) {
-    throw new Error(`Could not find rendered worktree card for ${worktreeId}`)
-  }
-  await runWithTimeout(
-    `click worktree card ${worktreeId}`,
-    () => page.mouse.click(rect.x, rect.y),
-    rendererActionTimeoutMs
-  )
-}
-
-async function activateWorktree(page, worktreeId) {
-  await clickWorktreeCard(page, worktreeId)
-  await pollUntil(
-    `active worktree ${worktreeId}`,
-    () =>
-      page.evaluate((id) => {
-        const state = window.__store?.getState?.()
-        return state?.activeWorktreeId === id && state.activeTabType === 'terminal'
-      }, worktreeId),
-    Boolean,
-    30_000
-  )
 }
 
 // Measure phases in-renderer on one performance.now clock, avoiding CDP round-trip skew.
@@ -496,7 +378,7 @@ async function main() {
   let browser = null
   let page = null
   try {
-    fixture = createLocalRepoFixture()
+    fixture = createLocalRepoFixture({ title: 'terminal perf' })
     const cdpPort = await pickFreePort()
     userDataDir = createGpuUserDataDirectory('bench')
     console.log(`[terminal-perf] fixture=${fixture.baseDir} userData=${userDataDir} cdp=${cdpPort}`)
@@ -512,7 +394,7 @@ async function main() {
       throw new Error(`Expected >=2 worktrees, got ${worktrees.length}`)
     }
     const primary = worktrees.find((worktree) => worktree.isMainWorktree) ?? worktrees[0]
-    await activateWorktree(page, primary.id)
+    await activateWorktreeTerminal(page, primary.id)
 
     if (args.scenarios.includes('tab-create')) {
       console.log(`[terminal-perf] scenario=tab-create iterations=${args.iterations}`)
@@ -567,29 +449,7 @@ async function main() {
         .filter((entry) => entry.line.includes('[pty-spawn-timing]'))
         .map((entry) => entry.line.slice(entry.line.indexOf('[pty-spawn-timing]')))
     }
-    if (!args.keep) {
-      if (fixture) {
-        safeRemoveLocalDirectory(fixture.baseDir, report.cleanupErrors)
-      }
-      if (userDataDir) {
-        safeRemoveLocalDirectory(userDataDir, report.cleanupErrors)
-      }
-    }
-    const stamp = new Date(startedAt).toISOString().replace(/[:.]/g, '-')
-    const reportPath = path.resolve(
-      args.reportPath ??
-        path.join(
-          rootDir,
-          'tests',
-          'tools',
-          'benchmarks',
-          'results',
-          `terminal-perf-${args.label}-${stamp}.json`
-        )
-    )
-    mkdirSync(path.dirname(reportPath), { recursive: true })
-    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`)
-    console.log(`[terminal-perf] report=${reportPath}`)
+    finishTerminalBenchmark('terminal-perf', { args, report, fixture, userDataDir })
     for (const summary of report.summaries) {
       console.log(
         `[terminal-perf] ${summary.name}: samples=${summary.samples} timedOut=${summary.timedOut} longtasks=${summary.longtaskCount} (max ${summary.longtaskMaxMs}ms)`

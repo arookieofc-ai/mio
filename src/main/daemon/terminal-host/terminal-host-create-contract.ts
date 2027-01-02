@@ -1,8 +1,5 @@
-import type { DaemonLaunchNote } from '../protocol/daemon-launch-note-protocol'
-import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
-import type { CreateOrAttachRequest, ShellReadyState } from '../protocol/daemon-rpc-contract'
-import type { TerminalSnapshot } from '../protocol/terminal-snapshot'
-import type { AgentSessionClaimedSpawnResult } from '../../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
+import type { DaemonCreateOrAttachResult } from '../protocol/daemon-create-or-attach-result'
+import type { CreateOrAttachRequest } from '../protocol/daemon-rpc-contract'
 import type { PtyIncarnationId } from '../../../shared/terminal/pty/lifecycle/pty-incarnation'
 import type { TerminalExitCause } from '../../../shared/terminal/pty/lifecycle/terminal-exit-cause'
 
@@ -21,20 +18,10 @@ export type CreateOrAttachOptions = Omit<
   onSessionResolved?: (sessionId: string) => void
 }
 
-export type CreateOrAttachResult = {
-  isNew: boolean
-  snapshot: TerminalSnapshot | null
-  pid: number | null
-  shellState: ShellReadyState
-  historySeeded?: boolean
-  launchAgent?: TuiAgent
-  launchNote?: DaemonLaunchNote | null
+export type CreateOrAttachResult = Omit<DaemonCreateOrAttachResult, 'hostTerminalUsage'> & {
+  /** Fresh non-WSL spawns with an explicit cwd only; false means a proven permission denial. */
+  cwdReadableByDaemon?: boolean
   wslDistro: string | null
   attachToken: symbol
   incarnationId: PtyIncarnationId
-  agentSessionEnsure?: AgentSessionClaimedSpawnResult
-  /** Fresh non-WSL spawns with an explicit cwd only; false means a proven permission denial. */
-  cwdReadableByDaemon?: boolean
-  /** The live child can no longer take input through its PTY master. */
-  inputClosed?: true
 }

@@ -29,7 +29,3 @@ export type AgentDeliveryProjection = {
   checkedAt?: number
   retryCount?: number
 }
-
-export function deliveryWasAccepted(delivery: AgentDeliveryProjection | undefined): boolean {
-  return delivery?.state === 'delivered' && delivery.evidence.some((evidence) => evidence.passed)
-}

@@ -1,12 +1,6 @@
-import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
-import type {
-  FileWithMtime,
-  ResumableSessionParseState,
-  SessionAccumulator
-} from '../../session-scanner-types'
-import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
+import type { SessionAccumulator } from '../../session-scanner-types'
 import {
-  filenameSessionResumeState,
+  filenameSessionStateFactory,
   updateTimeline
 } from '../../parsing/session-scanner-accumulator'
 import { addSessionText } from '../../parsing/session-scanner-messages'
@@ -16,17 +10,13 @@ import { extractString } from '../../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../parsing/session-json-object'
 import { normalizeTitleText } from '../../parsing/session-scanner-text-normalization'
 
-import { foldSessionTranscriptFile } from '../../parsing/session-transcript-file-fold'
+import { sessionFileParser } from '../../parsing/session-transcript-file-fold'
 
-export async function parseCopilotSessionFile(
-  file: FileWithMtime,
-  platform: NodeJS.Platform = process.platform,
-  messages?: TranscriptMessageSink
-): Promise<AiVaultSession | null> {
-  return foldSessionTranscriptFile(file.path, platform, () =>
-    createCopilotSessionResumeState(file, messages)
-  )
-}
+export const createCopilotSessionResumeState = filenameSessionStateFactory(
+  'copilot',
+  consumeCopilotRecordLine
+)
+export const parseCopilotSessionFile = sessionFileParser(createCopilotSessionResumeState)
 
 function consumeCopilotRecordLine(accumulator: SessionAccumulator, line: string): void {
   const record = parseJsonObject(line)
@@ -98,13 +88,6 @@ function consumeCopilotRecordLine(accumulator: SessionAccumulator, line: string)
       accumulator.copilotCumulativeShutdownTokens = undefined
     }
   }
-}
-
-export function createCopilotSessionResumeState(
-  file: FileWithMtime,
-  messages?: TranscriptMessageSink
-): ResumableSessionParseState {
-  return filenameSessionResumeState('copilot', file, consumeCopilotRecordLine, messages)
 }
 
 function extractTrustedFolder(value: unknown): string | null {

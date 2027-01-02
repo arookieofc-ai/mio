@@ -1,14 +1,12 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
 export const SPEECH_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['speech', 'openai-key', 'status'],
+  commandSpec('speech openai-key status', {
     summary: 'Show whether this host has an OpenAI key for cloud voice dictation',
-    usage: 'mio speech openai-key status [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     examples: ['mio speech openai-key status --json']
-  },
+  }),
   {
     path: ['speech', 'openai-key', 'set'],
     summary: 'Save the OpenAI key cloud voice dictation uses on this host, read from stdin',
@@ -23,11 +21,8 @@ export const SPEECH_COMMAND_SPECS: CommandSpec[] = [
       '$env:OPENAI_API_KEY | mio speech openai-key set'
     ]
   },
-  {
-    path: ['speech', 'openai-key', 'clear'],
+  commandSpec('speech openai-key clear', {
     summary: 'Remove the OpenAI key cloud voice dictation uses on this host',
-    usage: 'mio speech openai-key clear [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     examples: ['mio speech openai-key clear']
-  }
+  })
 ]

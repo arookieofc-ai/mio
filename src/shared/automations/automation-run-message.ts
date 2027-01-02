@@ -5,7 +5,7 @@ import type { AutomationRunEvent } from '../automation-event-triggers'
 import type { WaitEnding } from '../automation-once'
 import type { BotAutomationFacts } from '../bots/bot-automation-rows'
 import type { AutomationRunTrigger } from './history/automation-run'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 
 /** Who the event's person was to the bot when the run was delivered; never recomputed later. */
 export type AutomationRunEventAsker = 'owner' | 'member' | 'other'
@@ -85,41 +85,37 @@ const AutomationFactsSchema = lazyZodSchema(() =>
   )
 )
 
-const EventSchema = lazyZodSchema(() =>
-  z.object({
-    source: EventSourceSchema,
-    event: z.string().min(1),
-    occurredAt: finite,
-    place: optionalText,
-    url: optionalText,
-    actor: optionalText,
-    replayed: z.literal(true).optional(),
-    text: optionalText,
-    textShortened: z.literal(true).optional(),
-    asker: z.enum(['owner', 'member', 'other']).optional(),
-    webhook: z
-      .object({
-        hookId: z.string(),
-        callId: z.string(),
-        sample: z.literal(true).optional(),
-        firstCall: z.literal(true).optional()
-      })
-      .optional()
-  })
-)
+const EventSchema = lazyZodObject(() => ({
+  source: EventSourceSchema,
+  event: z.string().min(1),
+  occurredAt: finite,
+  place: optionalText,
+  url: optionalText,
+  actor: optionalText,
+  replayed: z.literal(true).optional(),
+  text: optionalText,
+  textShortened: z.literal(true).optional(),
+  asker: z.enum(['owner', 'member', 'other']).optional(),
+  webhook: z
+    .object({
+      hookId: z.string(),
+      callId: z.string(),
+      sample: z.literal(true).optional(),
+      firstCall: z.literal(true).optional()
+    })
+    .optional()
+}))
 
-export const AutomationRunMessageSchema = lazyZodSchema(() =>
-  z.object({
-    runId: z.string().min(1),
-    automation: AutomationFactsSchema,
-    trigger: z.enum(['scheduled', 'event', 'manual']),
-    scheduledFor: finite.optional(),
-    wait: WaitEndingSchema.optional(),
-    toConversation: z.literal(true).optional(),
-    event: EventSchema.optional(),
-    instructionsLength: z.number().int().nonnegative()
-  })
-)
+export const AutomationRunMessageSchema = lazyZodObject(() => ({
+  runId: z.string().min(1),
+  automation: AutomationFactsSchema,
+  trigger: z.enum(['scheduled', 'event', 'manual']),
+  scheduledFor: finite.optional(),
+  wait: WaitEndingSchema.optional(),
+  toConversation: z.literal(true).optional(),
+  event: EventSchema.optional(),
+  instructionsLength: z.number().int().nonnegative()
+}))
 
 /** The run a message records, read from a host of any version; anything malformed is no run. */
 export function readAutomationRunMessage(value: unknown): AutomationRunMessage | undefined {

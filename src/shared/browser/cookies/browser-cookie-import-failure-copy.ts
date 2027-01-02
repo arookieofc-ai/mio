@@ -51,29 +51,3 @@ export type BrowserCookieImportFailure = {
   reasonParams?: BrowserCookieImportFailureParams
   reasonDetail?: string
 }
-
-function englishTemplate(code: BrowserCookieImportFailureCode): string {
-  const entry = BROWSER_COOKIE_IMPORT_FAILURE_COPY[code]
-  // Wire English predates the singular form; keep it byte-identical for older clients.
-  return typeof entry === 'string' ? entry : entry.other
-}
-
-export function browserCookieImportFailure(
-  code: BrowserCookieImportFailureCode,
-  params: BrowserCookieImportFailureParams = {},
-  detail?: string
-): BrowserCookieImportFailure {
-  const values: BrowserCookieImportFailureParams =
-    detail === undefined ? params : { ...params, detail }
-  // One pass, so a value containing "{{detail}}" stays verbatim.
-  const reason = englishTemplate(code).replace(/\{\{(\w+)\}\}/g, (slot, name: string) =>
-    Object.hasOwn(values, name) ? String(values[name]) : slot
-  )
-  return {
-    ok: false,
-    reason,
-    reasonCode: code,
-    ...(Object.keys(params).length > 0 ? { reasonParams: params } : {}),
-    ...(detail !== undefined ? { reasonDetail: detail } : {})
-  }
-}

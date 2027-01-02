@@ -1,10 +1,8 @@
 import type { ProcessedAgentStatusChunk } from '../../../../shared/agent-status/transport/agent-status-osc'
 import type {
   RuntimePtyWorktreeRecord,
-  RuntimeLeafRecord,
   RuntimePtyTitleTrackerEntry
 } from '../records/runtime-terminal-state-records'
-import type { RuntimeSyncedLeaf } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { MioRuntimeWithPreparePtyExecutionContext } from '../launch/terminal-execution-context'
 import { advertisedUrlWatcher } from '../../../ports/advertised-url-watcher'
 import { appendNormalizedToTailBuffer } from './tail/terminal-tail-buffer'
@@ -42,9 +40,7 @@ export abstract class MioRuntimeWithOnPtyData extends MioRuntimeWithPreparePtyEx
     outputSequence: number,
     forwardQueryReplies?: boolean
   ): void
-  protected abstract getOrCreatePtyWorktreeRecord(ptyId: string): RuntimePtyWorktreeRecord | null
   protected abstract scheduleWaitBlockedCheck(ptyId: string, appendedText: string, at: number): void
-  protected abstract getLeavesForPty(ptyId: string): readonly RuntimeLeafRecord[]
   protected abstract recordPtyWorktree(
     ptyId: string,
     worktreeId: string,
@@ -67,15 +63,7 @@ export abstract class MioRuntimeWithOnPtyData extends MioRuntimeWithPreparePtyEx
       >
     >
   ): RuntimePtyWorktreeRecord
-  protected abstract makeRuntimePaneKey(
-    leaf: Pick<RuntimeSyncedLeaf, 'tabId' | 'leafId' | 'paneRuntimeId'>
-  ): string
   protected abstract getOrCreatePtyTitleTrackerEntry(ptyId: string): RuntimePtyTitleTrackerEntry
-  protected abstract emitTerminalAgentStatusEvents(
-    ptyId: string,
-    chunk: Pick<ProcessedAgentStatusChunk, 'payloads'> & Partial<ProcessedAgentStatusChunk>,
-    provenance?: { origin: 'process'; yieldsToHookSince: number }
-  ): void
   protected abstract restoreAgentPromptLifecycleByteOrder(
     ptyId: string,
     titleInput: string,

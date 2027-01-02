@@ -1,6 +1,7 @@
 // Prefer an extracted generation: FUSE teardown cannot invalidate its mapped daemon pages.
-import { access, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { pathExists } from '../../../filesystem/path-exists'
 import { relativePathInsideRoot } from '../../../../shared/file-access/cross-platform-path'
 import { APPIMAGE_NODE_RUNTIME_SEGMENTS } from '../../../../shared/desktop-distribution/appimage/appimage-node-runtime'
 import { openAppImageRuntimeIdentity } from '../../../updater/linux-package/appimage-runtime-identity'
@@ -30,13 +31,6 @@ type ResolveInput = {
   appVersion: string
   environment?: NodeJS.ProcessEnv
   cacheRootPath?: string
-}
-
-function pathExists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false
-  )
 }
 
 /** Null outside validated AppImages; fallback reasons identify unavailable generation launches. */

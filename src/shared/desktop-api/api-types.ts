@@ -1,3 +1,4 @@
+import type { Merged } from './desktop-contracts'
 import type {
   ClaudeAccountsApi,
   CodexAccountsApi,
@@ -94,9 +95,6 @@ import type {
   WorktreeApi
 } from './api/workspaces/worktree-api'
 import type { AgentCliAutoUpdateApi } from './api/preferences/agent-cli-auto-update-api'
-
-// Flattens contracts that share one PreloadApi key: an intersection is not type-identical to the flat shape.
-type Merged<T> = { [K in keyof T]: T[K] }
 
 export type PreloadApi = {
   app: AppApi

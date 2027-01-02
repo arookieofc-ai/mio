@@ -1,23 +1,14 @@
 import type { GitCommitActionResult } from '../../../../../shared/git/commands/git-commit-action'
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
-import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
-import { toRuntimeWorktreeSelector } from '../../../runtime/rpc/targets/runtime-worktree-selector'
-import { resolveRuntimeWorktreeByPath } from '../workspaces/web-runtime-worktree-catalog'
-import { callGitWriteRpc } from './web-git-write-rpc'
+import { callGitWorktreeRpc, callGitWriteRpc } from './web-git-write-rpc'
 
 export function createGitCommitActionsApi(): Pick<
   PreloadApi['git'],
   'createBranch' | 'cherryPick' | 'revert' | 'sequencerAbort' | 'sequencerContinue'
 > {
   return {
-    createBranch: async ({ worktreePath, name, startPoint }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.createBranch', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        name,
-        startPoint
-      })
-    },
+    createBranch: async ({ worktreePath, name, startPoint }) =>
+      callGitWorktreeRpc('git.createBranch', worktreePath, { name, startPoint }),
     sequencerContinue: async ({ worktreePath, operation }) => {
       const result = await callGitWriteRpc<GitCommitActionResult | { ok: boolean }>(
         'git.sequencerContinue',
@@ -29,11 +20,7 @@ export function createGitCommitActionsApi(): Pick<
         : undefined
     },
     sequencerAbort: async ({ worktreePath, operation }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      await callRuntimeResult('git.sequencerAbort', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        operation
-      })
+      await callGitWorktreeRpc('git.sequencerAbort', worktreePath, { operation })
     },
     cherryPick: ({ worktreePath, commitId }) =>
       callGitWriteRpc('git.cherryPick', worktreePath, { commitId }),

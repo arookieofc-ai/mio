@@ -54,7 +54,8 @@ import { structuredAgentHostLaunchSources } from '../../agent-session/launch/str
 import { structuredAgentRuntimeMetadata } from '../../agent-session/installation/structured-agent-runtime-metadata'
 import type { MioRuntimeService } from '../../mio-runtime'
 import { appendMioChatCard } from '../../mio-chat-card'
-import { defineMethod, InvalidArgumentError } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import { InvalidArgumentError } from '../core'
 import { refuseFromLook, targetBot } from './bots-tools-target'
 
 const botToolSignInFolder = (botId: string): string =>
@@ -157,50 +158,34 @@ export function botToolServerOf(source: string, name?: string): BotToolServer {
 }
 
 export const BOT_TOOLS_METHODS = [
-  defineMethod({
-    name: 'bots.tools.list',
-    permission: 'workspace',
-    params: BotToolsList,
-    handler: async (params, context) => {
-      const bot = targetBot(params, context)
-      const tools = await listBotTools(await botToolsHome(context.runtime, bot))
-      return isMcpServersFeatureEnabled()
-        ? { ...tools, hostMcpServers: bot.hostMcpServers === true }
-        : tools
-    }
+  workspaceMethod('bots.tools.list', BotToolsList, async (params, context) => {
+    const bot = targetBot(params, context)
+    const tools = await listBotTools(await botToolsHome(context.runtime, bot))
+    return isMcpServersFeatureEnabled()
+      ? { ...tools, hostMcpServers: bot.hostMcpServers === true }
+      : tools
   }),
-  defineMethod({
-    name: 'bots.tools.problems',
-    permission: 'workspace',
-    params: BotToolProblems,
-    handler: async (params, context) => {
-      const bot = targetBot(params, context)
-      const remote = params.scope === 'remote'
-      const problems = await sharedBotToolHealthCheck(
-        bot.id,
-        `${bot.agent}\0${remote ? 'remote' : 'all'}`,
-        async (signal) => {
-          await scrubBotToolSecrets(context.runtime, bot)
-          return botToolProblems(await botToolsHome(context.runtime, bot), { remote, signal })
-        }
-      )
-      return { problems }
-    }
+  workspaceMethod('bots.tools.problems', BotToolProblems, async (params, context) => {
+    const bot = targetBot(params, context)
+    const remote = params.scope === 'remote'
+    const problems = await sharedBotToolHealthCheck(
+      bot.id,
+      `${bot.agent}\0${remote ? 'remote' : 'all'}`,
+      async (signal) => {
+        await scrubBotToolSecrets(context.runtime, bot)
+        return botToolProblems(await botToolsHome(context.runtime, bot), { remote, signal })
+      }
+    )
+    return { problems }
   }),
-  defineMethod({
-    name: 'bots.tools.cancelProblems',
-    permission: 'workspace',
-    params: BotToolsList,
-    handler: (params, context) => {
-      cancelBotToolHealthChecks(targetBot(params, context).id)
-      return { cancelled: true }
-    }
+  workspaceMethod('bots.tools.cancelProblems', BotToolsList, (params, context) => {
+    cancelBotToolHealthChecks(targetBot(params, context).id)
+    return { cancelled: true }
   }),
-  defineMethod({
-    name: 'bots.tools.add',
-    permission: 'workspace',
-    params: BotToolAdd,
-    handler: async (params, context): Promise<{ tool: BotOwnTool }> => {
+  workspaceMethod(
+    'bots.tools.add',
+    BotToolAdd,
+    async (params, context): Promise<{ tool: BotOwnTool }> => {
       refuseFromLook(params, context)
       const bot = targetBot(params, context)
       const given =
@@ -223,95 +208,56 @@ export const BOT_TOOLS_METHODS = [
       }
       return { tool }
     }
+  ),
+  workspaceMethod('bots.tools.context', BotToolsList, async (params, context) => {
+    const cli = await botToolsHome(context.runtime, targetBot(params, context))
+    return { folder: cli.folder, platform: process.platform, agent: cli.agent }
   }),
-  defineMethod({
-    name: 'bots.tools.context',
-    permission: 'workspace',
-    params: BotToolsList,
-    handler: async (params, context) => {
-      const cli = await botToolsHome(context.runtime, targetBot(params, context))
-      return { folder: cli.folder, platform: process.platform, agent: cli.agent }
+  workspaceMethod('bots.tools.details', BotToolTarget, async (params, context) =>
+    readBotToolDetails(
+      (await botToolsHome(context.runtime, targetBot(params, context))).folder,
+      params.name
+    )
+  ),
+  workspaceMethod('bots.tools.update', BotToolUpdate, async (params, context) => {
+    refuseFromLook(params, context)
+    const bot = targetBot(params, context)
+    const cli = await botToolsHome(context.runtime, bot)
+    const server = await updateBotTool(cli, params.name, params.version, params.config)
+    forgetBotToolSignIns(bot.id, params.name)
+    return { tool: botOwnTool(server, cli.folder) }
+  }),
+  workspaceMethod('bots.tools.remove', BotToolTarget, async (params, context) => {
+    refuseFromLook(params, context)
+    const bot = targetBot(params, context)
+    await removeBotTool(await botToolsHome(context.runtime, bot), params.name)
+    forgetBotToolSignIns(bot.id, params.name)
+    return { removed: params.name }
+  }),
+  workspaceMethod('bots.tools.connect', BotToolTarget, async (params, context) => {
+    refuseFromLook(params, context)
+    const bot = targetBot(params, context)
+    const owned = await connectOwnedBotTool(botHomeFolder(bot), params.name, context)
+    return (
+      owned ?? (await connectBotTool(bot.id, params.name, () => botToolsHome(context.runtime, bot)))
+    )
+  }),
+  workspaceMethod('bots.tools.finishSignIn', BotToolFinishSignIn, async (params, context) => {
+    refuseFromLook(params, context)
+    const bot = targetBot(params, context)
+    if (await ownedSignInKey(botHomeFolder(bot), params.name)) {
+      throw new Error(BOT_TOOL_SIGN_IN_NEEDS_UPDATE)
     }
+    await finishBotToolSignIn(await botToolsHome(context.runtime, bot), params.name, params.address)
+    return { finished: params.name }
   }),
-  defineMethod({
-    name: 'bots.tools.details',
-    permission: 'workspace',
-    params: BotToolTarget,
-    handler: async (params, context) =>
-      readBotToolDetails(
-        (await botToolsHome(context.runtime, targetBot(params, context))).folder,
-        params.name
-      )
-  }),
-  defineMethod({
-    name: 'bots.tools.update',
-    permission: 'workspace',
-    params: BotToolUpdate,
-    handler: async (params, context) => {
-      refuseFromLook(params, context)
-      const bot = targetBot(params, context)
-      const cli = await botToolsHome(context.runtime, bot)
-      const server = await updateBotTool(cli, params.name, params.version, params.config)
-      forgetBotToolSignIns(bot.id, params.name)
-      return { tool: botOwnTool(server, cli.folder) }
-    }
-  }),
-  defineMethod({
-    name: 'bots.tools.remove',
-    permission: 'workspace',
-    params: BotToolTarget,
-    handler: async (params, context) => {
-      refuseFromLook(params, context)
-      const bot = targetBot(params, context)
-      await removeBotTool(await botToolsHome(context.runtime, bot), params.name)
-      forgetBotToolSignIns(bot.id, params.name)
-      return { removed: params.name }
-    }
-  }),
-  defineMethod({
-    name: 'bots.tools.connect',
-    permission: 'workspace',
-    params: BotToolTarget,
-    handler: async (params, context) => {
-      refuseFromLook(params, context)
-      const bot = targetBot(params, context)
-      const owned = await connectOwnedBotTool(botHomeFolder(bot), params.name, context)
-      return (
-        owned ??
-        (await connectBotTool(bot.id, params.name, () => botToolsHome(context.runtime, bot)))
-      )
-    }
-  }),
-  defineMethod({
-    name: 'bots.tools.finishSignIn',
-    permission: 'workspace',
-    params: BotToolFinishSignIn,
-    handler: async (params, context) => {
-      refuseFromLook(params, context)
-      const bot = targetBot(params, context)
-      if (await ownedSignInKey(botHomeFolder(bot), params.name)) {
-        throw new Error(BOT_TOOL_SIGN_IN_NEEDS_UPDATE)
+  // What a Connect is waiting on; read from memory and the tools file, so a client can ask often.
+  workspaceMethod('bots.tools.signInStatus', BotToolTarget, async (params, context) => {
+    const bot = targetBot(params, context)
+    return (
+      (await ownedBotToolSignInStatus(botHomeFolder(bot), params.name)) ?? {
+        status: botToolSignInStatus(bot.id, params.name)
       }
-      await finishBotToolSignIn(
-        await botToolsHome(context.runtime, bot),
-        params.name,
-        params.address
-      )
-      return { finished: params.name }
-    }
-  }),
-  defineMethod({
-    // What a Connect is waiting on; read from memory and the tools file, so a client can ask often.
-    name: 'bots.tools.signInStatus',
-    permission: 'workspace',
-    params: BotToolTarget,
-    handler: async (params, context) => {
-      const bot = targetBot(params, context)
-      return (
-        (await ownedBotToolSignInStatus(botHomeFolder(bot), params.name)) ?? {
-          status: botToolSignInStatus(bot.id, params.name)
-        }
-      )
-    }
+    )
   })
 ]

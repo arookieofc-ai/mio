@@ -6,22 +6,9 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
-import type { NewWorkspaceComposerCardProps } from './new-workspace-composer-card-props'
+import type { ComposerAgentProps } from './new-workspace-composer-card-props'
 
-type NewWorkspaceComposerAgentSectionProps = Pick<
-  NewWorkspaceComposerCardProps,
-  | 'quickAgent'
-  | 'agentSurfaceRows'
-  | 'agentPickerDraft'
-  | 'agentSetupDisabled'
-  | 'onQuickAgentChange'
-  | 'agentRows'
-  | 'onOpenAgentSettings'
-  | 'createDisabled'
-  | 'onCreate'
-  | 'advancedOpen'
-  | 'onToggleAdvanced'
-> & {
+type NewWorkspaceComposerAgentSectionProps = ComposerAgentProps & {
   advancedLocked?: boolean
   visibleQuickAgents: React.ComponentProps<typeof AgentCombobox>['agents']
   defaultTuiAgent: React.ComponentProps<typeof AgentCombobox>['defaultAgent']
@@ -30,21 +17,10 @@ type NewWorkspaceComposerAgentSectionProps = Pick<
   ) => void
 }
 
-export function NewWorkspaceComposerAgentSection({
-  quickAgent,
-  agentSurfaceRows,
-  agentPickerDraft,
-  agentSetupDisabled,
-  onQuickAgentChange,
-  onOpenAgentSettings,
-  createDisabled,
-  onCreate,
-  advancedOpen,
-  advancedLocked = false,
-  onToggleAdvanced,
-  defaultTuiAgent,
-  handleSetDefaultAgent
-}: NewWorkspaceComposerAgentSectionProps): React.JSX.Element {
+export function NewWorkspaceComposerAgentSection(
+  props: NewWorkspaceComposerAgentSectionProps
+): React.JSX.Element {
+  const { onQuickAgentChange, onOpenAgentSettings, advancedOpen, advancedLocked = false } = props
   const t = useTranslate()
   return (
     <>
@@ -76,15 +52,15 @@ export function NewWorkspaceComposerAgentSection({
           </Tooltip>
         </div>
         <AgentLaunchPicker
-          model={agentSurfaceRows?.model ?? { state: 'loading', placeholderCount: 2 }}
-          agent={quickAgent}
-          value={agentPickerDraft}
-          cli={agentSurfaceRows?.selection.cli === true}
-          setupDisabled={agentSetupDisabled}
-          onTriggerEnter={createDisabled ? undefined : onCreate}
+          model={props.agentSurfaceRows?.model ?? { state: 'loading', placeholderCount: 2 }}
+          agent={props.quickAgent}
+          value={props.agentPickerDraft}
+          cli={props.agentSurfaceRows?.selection.cli === true}
+          setupDisabled={props.agentSetupDisabled}
+          onTriggerEnter={props.createDisabled ? undefined : props.onCreate}
           emptyLabel={t('auto.components.agent.AgentCombobox.986f946354', 'Blank Terminal')}
-          defaultAgent={defaultTuiAgent}
-          onSetDefault={handleSetDefaultAgent}
+          defaultAgent={props.defaultTuiAgent}
+          onSetDefault={props.handleSetDefaultAgent}
           onSelectBlankTerminal={() => onQuickAgentChange(null)}
           onPick={(agent, draft, entry) => onQuickAgentChange(agent, draft?.surface, draft, entry)}
         />
@@ -95,7 +71,7 @@ export function NewWorkspaceComposerAgentSection({
           type="button"
           variant="disclosure"
           size="sm"
-          onClick={onToggleAdvanced}
+          onClick={props.onToggleAdvanced}
           disabled={advancedLocked}
           aria-expanded={advancedOpen}
           className="-ml-2"

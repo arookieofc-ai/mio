@@ -39,30 +39,18 @@ export type SearchQueryRowProps = {
   onToggleFilters: () => void
 }
 
-export function SearchQueryRow({
-  inputRef,
-  worktreeId,
-  query,
-  loading,
-  caseSensitive,
-  wholeWord,
-  useRegex,
-  filtersOpen,
-  filterSummary,
-  filtersRegionId,
-  onQueryChange,
-  onKeyDown,
-  onClearSearch,
-  onToggleCaseSensitive,
-  onToggleWholeWord,
-  onToggleRegex,
-  onToggleFilters
-}: SearchQueryRowProps): React.JSX.Element {
+export function SearchQueryRow(props: SearchQueryRowProps): React.JSX.Element {
+  const { inputRef, worktreeId, query, filtersOpen, onKeyDown } = props
   const t = useTranslate()
-  const hasFilters = filterSummary.length > 0
+  const hasFilters = props.filterSummary.length > 0
   // Why: anything narrowing the results stays visible at rest so it never filters silently.
   const pinOptions =
-    query.length > 0 || caseSensitive || wholeWord || useRegex || filtersOpen || hasFilters
+    query.length > 0 ||
+    props.caseSensitive ||
+    props.wholeWord ||
+    props.useRegex ||
+    filtersOpen ||
+    hasFilters
   const filtersLabel = t('fileSearch.filters.toggle', 'Toggle search details')
   const handleFieldKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     // Why: Escape clears and leaves from any control in the field, not only the input.
@@ -92,11 +80,11 @@ export function SearchQueryRow({
           aria-label={t('auto.components.right.sidebar.SearchQueryRow.queryLabel', 'Search files')}
           placeholder={t('auto.components.right.sidebar.SearchHeader.693cbeadd0', 'Search')}
           value={query}
-          onChange={onQueryChange}
+          onChange={props.onQueryChange}
           onKeyDown={onKeyDown}
           spellCheck={false}
         />
-        {loading ? (
+        {props.loading ? (
           <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground" />
         ) : null}
         <span
@@ -131,7 +119,7 @@ export function SearchQueryRow({
             // Why: in a near-minimum sidebar the query needs the room; Escape still clears.
             <span className="mr-1 flex @max-[240px]:hidden">
               <ToggleButton
-                onClick={onClearSearch}
+                onClick={props.onClearSearch}
                 title={t('auto.components.right.sidebar.SearchQueryRow.clearLabel', 'Clear search')}
               >
                 <X className="size-3.5" />
@@ -139,22 +127,22 @@ export function SearchQueryRow({
             </span>
           ) : null}
           <ToggleButton
-            active={caseSensitive}
-            onClick={onToggleCaseSensitive}
+            active={props.caseSensitive}
+            onClick={props.onToggleCaseSensitive}
             title={t('auto.components.right.sidebar.SearchHeader.464ae3974f', 'Match Case')}
           >
             <CaseSensitive className="size-3.5" />
           </ToggleButton>
           <ToggleButton
-            active={wholeWord}
-            onClick={onToggleWholeWord}
+            active={props.wholeWord}
+            onClick={props.onToggleWholeWord}
             title={t('auto.components.right.sidebar.SearchHeader.4567e6e0b6', 'Match Whole Word')}
           >
             <WholeWord className="size-3.5" />
           </ToggleButton>
           <ToggleButton
-            active={useRegex}
-            onClick={onToggleRegex}
+            active={props.useRegex}
+            onClick={props.onToggleRegex}
             title={t(
               'auto.components.right.sidebar.SearchHeader.6234a5ef85',
               'Use Regular Expression'
@@ -165,9 +153,9 @@ export function SearchQueryRow({
           <ToggleButton
             highlighted={filtersOpen || hasFilters}
             ariaExpanded={filtersOpen}
-            ariaControls={filtersRegionId}
-            onClick={onToggleFilters}
-            title={hasFilters ? `${filtersLabel} (${filterSummary})` : filtersLabel}
+            ariaControls={props.filtersRegionId}
+            onClick={props.onToggleFilters}
+            title={hasFilters ? `${filtersLabel} (${props.filterSummary})` : filtersLabel}
           >
             <ListFilter className="size-3.5" />
           </ToggleButton>

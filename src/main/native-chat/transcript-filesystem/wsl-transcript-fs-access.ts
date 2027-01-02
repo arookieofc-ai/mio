@@ -206,6 +206,19 @@ export function readTranscriptFile(
   )
 }
 
+/** Each read owns its buffer. Only the first bytesRead bytes are initialized. */
+export function readTranscriptChunk(
+  handle: TranscriptFileHandle,
+  path: string,
+  position: number,
+  length: number,
+  signal?: AbortSignal,
+  priority: WslTranscriptFsTaskPriority = 'exact'
+): Promise<{ bytesRead: number; buffer: Buffer }> {
+  const buffer = Buffer.allocUnsafe(length)
+  return readTranscriptFile(handle, path, buffer, 0, length, position, priority, signal)
+}
+
 /** An aborted close wait must not replace the read's own outcome or fail stream teardown. */
 function closeTranscriptHandleWithSignal(
   handle: TranscriptFileHandle,
@@ -244,18 +257,8 @@ export async function readTranscriptSlice(
 ): Promise<Buffer> {
   const handle = await openTranscriptFile(path, priority, signal)
   try {
-    const buffer = Buffer.allocUnsafe(length)
-    const { bytesRead } = await readTranscriptFile(
-      handle,
-      path,
-      buffer,
-      0,
-      length,
-      position,
-      priority,
-      signal
-    )
-    return buffer.subarray(0, bytesRead)
+    const chunk = await readTranscriptChunk(handle, path, position, length, signal, priority)
+    return chunk.buffer.subarray(0, chunk.bytesRead)
   } finally {
     await closeTranscriptHandleWithSignal(handle, path, signal)
   }
@@ -287,16 +290,13 @@ async function* gatedChunks(
       if (length <= 0) {
         break
       }
-      const buffer = Buffer.allocUnsafe(length)
-      const { bytesRead } = await readTranscriptFile(
+      const { bytesRead, buffer } = await readTranscriptChunk(
         handle,
         path,
-        buffer,
-        0,
-        length,
         position,
-        priority,
-        signal
+        length,
+        signal,
+        priority
       )
       if (bytesRead <= 0) {
         break

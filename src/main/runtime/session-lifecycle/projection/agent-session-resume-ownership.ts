@@ -16,7 +16,6 @@ import type {
   MioRuntimeWithResolveMobileSessionTerminalCommand as MobileTerminalStartup
 } from '../../terminal/launch/mobile-terminal-startup'
 import type { MioRuntimeWithMarkPtyLivenessUnverifiable as PtyExitFloor } from '../../terminal/layout/terminal-input-floor'
-import type { MioRuntimeWithStopTerminalsForWorktree as SessionEditHost } from '../../terminal/stop/worktree-terminal-stop'
 import { claimSleepRecordForPane, isUnclaimedRunningSleepRecord } from './sleep-record-pane-claim'
 import {
   AgentSessionResumeClaims,
@@ -33,9 +32,6 @@ export abstract class MioRuntimeWithAgentSessionResumeOwnership extends MioRunti
   protected abstract resolveMobileSessionResumeCommand(
     ...args: Parameters<MobileTerminalStartup['resolveMobileSessionResumeCommand']>
   ): ReturnType<MobileTerminalStartup['resolveMobileSessionResumeCommand']>
-  protected abstract commitWorkspaceSessionEdit(
-    ...args: Parameters<SessionEditHost['commitWorkspaceSessionEdit']>
-  ): ReturnType<SessionEditHost['commitWorkspaceSessionEdit']>
   abstract subscribeToPtyExit(
     ...args: Parameters<PtyExitFloor['subscribeToPtyExit']>
   ): ReturnType<PtyExitFloor['subscribeToPtyExit']>

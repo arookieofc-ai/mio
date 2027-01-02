@@ -29,13 +29,6 @@ const HOST_UPDATE_SENTENCES: Partial<
   updateMioToOpenChat: (_t, update) => update
 }
 
-/** A notice only a newer Mio on the chat's computer fixes, so it offers the shared notice's Update. */
-export function agentSessionWriteNoticeNeedsHostUpdate(
-  parts: readonly AgentSessionWriteNoticePart[]
-): boolean {
-  return parts.some((part) => typeof part === 'string' && part in HOST_UPDATE_SENTENCES)
-}
-
 function writeNoticeSentences(
   t: Translate,
   hostUpdate: string | undefined

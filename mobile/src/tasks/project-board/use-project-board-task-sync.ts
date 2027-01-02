@@ -1,3 +1,4 @@
+import type { WorkspaceAndProjectStateModel } from './use-mobile-tasks-workspace-and-project-state'
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
 import { githubRepoIdentityKey } from '../../../../src/shared/github/repositories/repository-identity-key'
 import { resolveGitHubWorkItemTarget } from '../../../../src/shared/github/work-items/work-item-target'
@@ -35,6 +36,18 @@ export type ProjectBoardTaskSyncModel = {
   ) => void
   invalidateTaskStreams?: (options?: InvalidateTaskStreamsOptions) => void
   refreshTaskStreams?: (options?: { join?: boolean }) => Promise<void>
+}
+
+export function patchProjectRow(
+  row: GitHubProjectRow,
+  setProjectRowItem: WorkspaceAndProjectStateModel['setProjectRowItem'],
+  setGithubProjectTable: WorkspaceAndProjectStateModel['setGithubProjectTable'],
+  patch: (current: GitHubProjectRow) => GitHubProjectRow
+) {
+  const apply = (candidate: GitHubProjectRow) =>
+    candidate.id === row.id ? patch(candidate) : candidate
+  setProjectRowItem((current) => (current ? apply(current) : current))
+  setGithubProjectTable((table) => (table ? { ...table, rows: table.rows.map(apply) } : table))
 }
 
 function repoOriginMatchesRowTarget(

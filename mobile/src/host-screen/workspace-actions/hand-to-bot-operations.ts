@@ -12,30 +12,22 @@ import { folderWorkspaceKey } from '../../../../src/shared/workspace/identity/wo
 import type { ListedBot } from '../../bots/host-bots-operations'
 import { translate } from '../../i18n/mobile-i18n'
 import { isRpcDeliveryUnknown } from '../../transport/rpc/rpc-delivery-ambiguity'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
 
-const worktreeParentWrite = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'worktree.set-parent',
-    method: 'worktree.set',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('parent-written', z.unknown())
-  })
-)
+const worktreeParentWrite = deferredRpc.requireResultOrThrowMessage({
+  name: 'worktree.set-parent',
+  method: 'worktree.set',
+  read: rpcResultVariant('parent-written', z.unknown())
+})
 
-const botTakeOver = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.take-over',
-    method: 'bots.takeOver',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('taken-over', z.looseObject({ sessionId: z.string().min(1) }))
-  })
-)
+const botTakeOver = deferredRpc.requireResultOrThrowMessage({
+  name: 'bots.take-over',
+  method: 'bots.takeOver',
+  read: rpcResultVariant('taken-over', z.looseObject({ sessionId: z.string().min(1) }))
+})
 
 type ParentFields = Pick<
   RpcSendParams<'worktree.set'>,

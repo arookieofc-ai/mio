@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import {
   isCodexSharedServerWarningEnabled,
   isCodexTerminalServerIsolationEnabled
@@ -15,15 +15,10 @@ import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import { useTranslate } from '@/i18n/use-translate'
 
-type CodexTerminalServerIsolationSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}
-
 export function CodexTerminalServerIsolationSetting({
   settings,
   updateSettings
-}: CodexTerminalServerIsolationSettingProps): React.JSX.Element {
+}: SettingsBinding<void | Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const title = getCodexTerminalServerIsolationTitle(t)
   const description = getCodexTerminalServerIsolationDescription(t)

@@ -1,3 +1,5 @@
+import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
+import { isProviderUserMessageEcho, type JournalItemEcho } from './projection/journal-item-echo'
 import type Database from '../../sqlite/sync-database'
 import { advanceJournalDomainSubmissionRevision } from './journal-domain-submission-revision'
 import { refreshJournalDomainAcceptedHandover } from './journal-domain-input-ends'
@@ -21,6 +23,57 @@ import {
   journalDomainEditLeaseDeadline,
   retireJournalDomainEditHolds
 } from './journal-domain-edit-leases'
+
+/** Resolve placement before writing the item, then record its echo only after the write. */
+export function resolveJournalSqlMessageEcho(
+  db: Database.Database,
+  prefix: readonly [string, string],
+  rawId: string,
+  body: JournalItemRow['body'],
+  options: JournalItemEcho,
+  contextBoundary?: number
+) {
+  const alias = db
+    .prepare(`SELECT item_id, echo_declared FROM journal_item_aliases
+    WHERE session_id=? AND epoch=? AND provider_item_id=?`)
+    .get(...prefix, rawId)
+  let itemId = alias ? String(alias.item_id) : rawId
+  let echo: AgentJournalSubmission | undefined
+  const declaration = Boolean(alias?.echo_declared) || Object.hasOwn(options, 'echoOf')
+  if (!alias && !declaration && body.kind === 'message' && isProviderUserMessageEcho(rawId, body)) {
+    const boundary =
+      contextBoundary ??
+      Number(
+        db
+          .prepare('SELECT context_boundary FROM journal_chat_state WHERE session_id=? AND epoch=?')
+          .get(...prefix)!.context_boundary
+      )
+    echo = matchJournalSqlMessageEcho(db, prefix, body, boundary)
+    if (echo) {
+      itemId = agentJournalSubmissionKey(echo.clientMessageId)
+    }
+  }
+  return {
+    itemId,
+    acceptEcho(row: JournalItemRow) {
+      if ((!alias && itemId !== rawId) || (!alias?.echo_declared && declaration)) {
+        db.prepare(
+          `INSERT INTO journal_item_aliases(session_id,epoch,provider_item_id,item_id,echo_declared,echo_json) VALUES(?,?,?,?,?,?)
+        ON CONFLICT(session_id,epoch,provider_item_id) DO UPDATE SET echo_declared=excluded.echo_declared,echo_json=excluded.echo_json`
+        ).run(
+          ...prefix,
+          rawId,
+          itemId,
+          Number(declaration),
+          declaration ? JSON.stringify(options.echoOf ?? null) : null
+        )
+      }
+      return !declaration && itemId !== rawId
+        ? acceptJournalSqlMessageEcho(db, prefix, rawId, itemId, row, echo)
+        : undefined
+    }
+  }
+}
 
 export function matchJournalSqlMessageEcho(
   db: Database.Database,

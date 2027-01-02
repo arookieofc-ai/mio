@@ -12,6 +12,7 @@ import { WORK_ITEM_PR_LIST_JSON_FIELDS, type MainWorkItem } from './../map/work-
 import {
   WORK_ITEM_NUMBER_SORT_QUALIFIER,
   buildWorkItemSearch,
+  workItemSearchFilters,
   quoteGitHubSearchValue
 } from './work-item-search-query'
 
@@ -52,33 +53,9 @@ export function buildWorkItemListRequest(args: {
   }
 
   // gh pr list adds repo: and type:pr itself; an extra is:pr empties private-repo results for ghu_ tokens.
-  const searchParts: string[] = []
-  if (query.state === 'open') {
-    searchParts.push('is:open')
-  } else if (query.state === 'closed') {
-    searchParts.push('is:closed', '-is:merged')
-  } else if (query.state === 'merged') {
-    searchParts.push('is:merged')
-  }
-
-  if (query.draft) {
-    searchParts.push('draft:true')
-  }
-
-  if (query.assignee) {
-    searchParts.push(`assignee:${quoteGitHubSearchValue(query.assignee)}`)
-  }
-  const authorTerms = query.authors.map((author) => `author:${quoteGitHubSearchValue(author)}`)
-  // search/issues ORs repeated author:, but gh pr list's advanced search ANDs them.
-  if (authorTerms.length > 1) {
-    searchParts.push(`(${authorTerms.join(' OR ')})`)
-  } else {
-    searchParts.push(...authorTerms)
-  }
-  if (query.labels.length > 0) {
-    for (const label of query.labels) {
-      searchParts.push(`label:${quoteGitHubSearchValue(label)}`)
-    }
+  const searchParts = workItemSearchFilters({ ...query, scope: 'pr' }, true)
+  for (const label of query.labels) {
+    searchParts.push(`label:${quoteGitHubSearchValue(label)}`)
   }
   if (query.reviewRequested) {
     searchParts.push(`review-requested:${quoteGitHubSearchValue(query.reviewRequested)}`)

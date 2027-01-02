@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../../../shared/schema/lazy-zod-schema'
 import { stripAnsiEscapeSequences } from '../../../../../shared/terminal/protocol/escape/ansi-escape-sequences'
 import { toSafeDisplayBlock } from '../../../../../shared/text/display-text-safety'
 import {
@@ -11,35 +11,27 @@ import { UnsentRequestError } from '../unsent-request-error'
 import { serverAnswered } from './remote-owed-actions'
 import type { RemoteForwardKey } from './remote-forward-caller'
 
-const WorktreeEffects = lazyZodSchema(() =>
-  z.object({
-    effects: z.array(z.unknown())
-  })
-)
-const WorktreeEffect = lazyZodSchema(() =>
-  z.object({ kind: z.literal('worktree'), id: z.string().min(1) })
-)
+const WorktreeEffects = lazyZodObject(() => ({
+  effects: z.array(z.unknown())
+}))
+const WorktreeEffect = lazyZodObject(() => ({ kind: z.literal('worktree'), id: z.string().min(1) }))
 
 /** A server's receipt for a worker start: the Dispatch it started, for which Task and Run. */
-export const StartedOnServer = lazyZodSchema(() =>
-  z.object({
-    dispatchId: z.string().min(1),
-    taskId: z.string().min(1).optional(),
-    run: z.object({ id: z.string().min(1) }).optional(),
-    agent: z.string().nullable().optional(),
-    launch: z.unknown().optional(),
-    state: z.string().optional()
-  })
-)
+export const StartedOnServer = lazyZodObject(() => ({
+  dispatchId: z.string().min(1),
+  taskId: z.string().min(1).optional(),
+  run: z.object({ id: z.string().min(1) }).optional(),
+  agent: z.string().nullable().optional(),
+  launch: z.unknown().optional(),
+  state: z.string().optional()
+}))
 
 // Only a failed start's answer names the stage that failed; an unknown outcome waits for the queue.
-const FailedStart = lazyZodSchema(() =>
-  z.object({
-    state: z.literal('failed'),
-    failedStage: z.string().trim().min(1),
-    lastError: z.unknown().optional()
-  })
-)
+const FailedStart = lazyZodObject(() => ({
+  state: z.literal('failed'),
+  failedStage: z.string().trim().min(1),
+  lastError: z.unknown().optional()
+}))
 
 /** A peer's error is stored as the attempt's failure and its Task's result here. */
 const START_FAILURE_MAX_CHARS = 4_000

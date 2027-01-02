@@ -1,6 +1,6 @@
 import type { RuntimeHeadlessTabProperties as HeadlessTabPropertiesMethods } from '../layout/headless-tab-properties'
 import type { RuntimeHeadlessTabGroups as HeadlessTabGroupsMethods } from '../layout/headless-tab-group-moves'
-import type { RuntimeHeadlessTerminalTabTitles as PersistHeadlessTerminalTitleMethods } from '../publication/headless-terminal-tab-titles'
+import type { RuntimeMobileSessionTabOrder } from '../layout/mobile-session-tab-order'
 import { MioRuntimeWithMainLayoutTabMoves } from '../layout/main-layout-session-tab-move'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import type {
@@ -28,8 +28,8 @@ export abstract class MioRuntimeWithCloseHeadlessMobileTerminalTab extends MioRu
   ): ReturnType<HeadlessTabGroupsMethods['moveHeadlessMobileSessionTab']>
 
   protected abstract normalizeMobileSessionTabOrder(
-    ...args: Parameters<PersistHeadlessTerminalTitleMethods['normalizeMobileSessionTabOrder']>
-  ): ReturnType<PersistHeadlessTerminalTitleMethods['normalizeMobileSessionTabOrder']>
+    ...args: Parameters<RuntimeMobileSessionTabOrder['normalizeMobileSessionTabOrder']>
+  ): ReturnType<RuntimeMobileSessionTabOrder['normalizeMobileSessionTabOrder']>
 
   protected abstract persistHeadlessTerminalPaneLayout(
     ...args: Parameters<HeadlessTabPropertiesMethods['persistHeadlessTerminalPaneLayout']>

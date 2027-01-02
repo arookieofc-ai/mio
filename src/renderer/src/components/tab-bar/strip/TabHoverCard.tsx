@@ -2,16 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from
 import { flushSync } from 'react-dom'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
-export function TabHoverCard({
-  children,
-  title,
-  icon,
-  programName,
-  description,
-  alert,
-  showWhenUnclipped = false,
-  programNameIsProse = false
-}: {
+export function TabHoverCard(props: {
   children: ReactNode
   title: string
   icon: ReactNode
@@ -26,6 +17,7 @@ export function TabHoverCard({
   /** The program row is a sentence or name list, so it wraps at words instead of anywhere. */
   programNameIsProse?: boolean
 }): React.JSX.Element {
+  const { alert, showWhenUnclipped = false, programNameIsProse = false } = props
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLElement>(null)
   // Remove the portal before navigation can start rendering a slower destination.
@@ -51,7 +43,7 @@ export function TabHoverCard({
     })
     observer.observe(label)
     return () => observer.disconnect()
-  }, [open, interactive, showWhenUnclipped, title])
+  }, [open, interactive, showWhenUnclipped, props.title])
 
   return (
     <Tooltip
@@ -71,7 +63,7 @@ export function TabHoverCard({
           }
         }}
       >
-        {children}
+        {props.children}
       </TooltipTrigger>
       <TooltipContent
         variant={interactive ? 'tab-preview-interactive' : 'tab-preview'}
@@ -90,19 +82,19 @@ export function TabHoverCard({
         <div className="space-y-2 text-left">
           <div className="space-y-1">
             <div className="break-words font-medium" data-tab-hover-card-title>
-              {title}
+              {props.title}
             </div>
-            <TabHoverCardDescription description={description} />
+            <TabHoverCardDescription description={props.description} />
           </div>
           <div
             className="flex items-center gap-2 text-muted-foreground"
             data-tab-hover-card-program
           >
             <span className="flex h-4 min-w-4 shrink-0 items-center justify-center" aria-hidden>
-              {icon}
+              {props.icon}
             </span>
             <span className={`min-w-0 ${programNameIsProse ? 'break-words' : 'break-all'}`}>
-              {programName}
+              {props.programName}
             </span>
           </div>
           {typeof alert === 'function' ? alert(dismiss) : alert}

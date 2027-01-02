@@ -22,20 +22,7 @@ export type WorkItemScopeOption<T> = {
   description?: string
 }
 
-export function WorkItemScopePicker<T>({
-  options,
-  selectedKey,
-  selectedLabel,
-  onChange,
-  label,
-  allLabel,
-  searchPlaceholder,
-  emptyLabel,
-  disabled,
-  size = 'default',
-  triggerClassName,
-  returnFocusRef
-}: {
+export function WorkItemScopePicker<T>(props: {
   options: readonly WorkItemScopeOption<T>[]
   selectedKey: string | null
   selectedLabel?: string
@@ -49,6 +36,7 @@ export function WorkItemScopePicker<T>({
   size?: 'default' | 'xs'
   returnFocusRef?: React.RefObject<HTMLElement | null>
 }): React.JSX.Element {
+  const { selectedKey, selectedLabel, onChange, allLabel, size = 'default', returnFocusRef } = props
   const [open, setOpen] = useState(false)
   const returnFocusOnCloseRef = useRef(false)
   const select = (value: T | null) => {
@@ -64,14 +52,14 @@ export function WorkItemScopePicker<T>({
           variant="outline"
           size={size}
           role="combobox"
-          aria-label={label}
+          aria-label={props.label}
           aria-expanded={open}
-          disabled={disabled}
+          disabled={props.disabled}
           onKeyDown={(event) => event.stopPropagation()}
           className={cn(
             'justify-between',
             size === 'xs' ? 'min-w-0 max-w-full' : 'w-full',
-            triggerClassName
+            props.triggerClassName
           )}
         >
           <span className="truncate">{selectedLabel ?? allLabel}</span>
@@ -98,15 +86,15 @@ export function WorkItemScopePicker<T>({
         }}
       >
         <Command filter={composedCommandFilter} density={size === 'xs' ? 'menu' : 'default'}>
-          <CommandInput placeholder={searchPlaceholder} />
+          <CommandInput placeholder={props.searchPlaceholder} />
           <CommandList>
-            <CommandEmpty>{emptyLabel}</CommandEmpty>
+            <CommandEmpty>{props.emptyLabel}</CommandEmpty>
             <CommandGroup>
               <CommandItem selection="palette" value={allLabel} onSelect={() => select(null)}>
                 <span className="flex-1">{allLabel}</span>
                 {selectedKey === null ? <Check className="size-4" /> : null}
               </CommandItem>
-              {options.map((option) => (
+              {props.options.map((option) => (
                 <CommandItem
                   key={option.key}
                   selection="palette"

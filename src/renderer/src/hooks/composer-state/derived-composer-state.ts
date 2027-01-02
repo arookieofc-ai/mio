@@ -1,6 +1,6 @@
+import type { ComposerWorkspaceState } from './composer-target-state-contract'
 import { useProjectGroupSetup } from './workspace-setup/use-project-group-setup'
 import { useFolderSetupSupport } from '@/lib/workspace/creation/setup/folder-setup-support'
-import type { DerivedComposerStateInput } from './composer-target-input-contracts'
 
 import { useMemo } from 'react'
 import {
@@ -27,35 +27,28 @@ import { useRetiredWorktreeNames } from '@/hooks/composer-state/workspace-identi
 import { getSuggestedCreatureName } from '@/components/sidebar/workspace-creation/naming/worktree-name-suggestions'
 const EMPTY_SPARSE_PRESETS: SparsePreset[] = []
 
-export function useDerivedComposerState(input: DerivedComposerStateInput) {
+export function useDerivedComposerState(targetState: ComposerWorkspaceState) {
+  const { selectedProjectGroup, repoId } = targetState.initialTargetState
+  const { isProjectGroupTarget, selectedRepo, selectedRepoHookContextKey, selectedRepoIsGit } =
+    targetState.runtimeTargetSelection
+  const { agentPrompt, linkedWorkItem, name } = targetState.sourceContextState
   const {
-    selectedProjectGroup,
-    isProjectGroupTarget,
-    agentPrompt,
     checkedHooksContextKey,
-    enableIssueAutomation,
     hasLoadedIssueCommand,
     issueCommandTemplate,
     linkDebouncedQuery,
     linkDirectItem,
     linkItems,
-    linkedIssue,
-    linkedPR,
-    linkedWorkItem,
-    name,
-    repoId,
-    selectedRepo,
-    selectedRepoHookContextKey,
-    selectedRepoIsGit,
     selectedRepoSlug,
     setupDecision,
     sparseDirectories,
     sparseEnabled,
-    sparsePresetsByRepo,
     sparseSelectedPresetId,
-    worktreesByRepo,
     yamlHooks
-  } = input
+  } = targetState.asyncComposerState
+  const { enableIssueAutomation, sparsePresetsByRepo, worktreesByRepo } =
+    targetState.composerTargetStore
+  const { linkedIssue, linkedPR } = targetState.workspaceIdentityState
 
   const groupSetup = useProjectGroupSetup(isProjectGroupTarget ? selectedProjectGroup : null)
 

@@ -1,8 +1,13 @@
+import { canonicalItemId } from './journal-domain-item-keys'
 import { checkpointJournalRequestEvents } from './journal-writer-request-events'
 import type { JournalSqlMessage } from './journal-sql-message-commit'
 import type Database from '../../sqlite/sync-database'
 import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
-import type { JournalWriterCommand } from './journal-writer-command'
+import type {
+  JournalWriterCommand,
+  JournalOperationFor,
+  JournalCommandFor
+} from './journal-writer-command'
 import { journalSqlFailure } from './journal-sql-failure'
 import type {
   JournalStepsResult,
@@ -28,7 +33,7 @@ export type JournalDomainStepsCommit = JournalDomainLifecycleCommit & { value: J
 /** Each successful step survives a later failure; failed-step payloads and effects never escape. */
 export function runJournalSqlSteps(
   db: Database.Database,
-  command: JournalWriterCommand & { operation: { kind: 'steps' } },
+  command: JournalCommandFor<'steps'>,
   savedAt: number
 ): JournalDomainStepsCommit {
   if (command.effects) {
@@ -261,21 +266,8 @@ function writeStep(
   return { commit, outcome: { ...written.outcome, ...(stopped ? { stopped } : {}) } }
 }
 
-function canonicalItemId(
-  db: Database.Database,
-  target: { sessionId: string; epoch: string },
-  key: string
-): string {
-  const alias = db
-    .prepare(
-      `SELECT item_id FROM journal_item_aliases WHERE session_id=? AND epoch=? AND provider_item_id=?`
-    )
-    .get(target.sessionId, target.epoch, key)
-  return alias ? String(alias.item_id) : key
-}
-
 export function journalSqlTextSteps(
-  steps: Extract<JournalWriterCommand['operation'], { kind: 'steps' }>['steps']
+  steps: JournalOperationFor<'steps'>['steps']
 ): JournalSqlMessage[] | null {
   if (steps.length === 0) {
     return null

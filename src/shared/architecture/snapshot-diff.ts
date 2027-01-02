@@ -3,7 +3,7 @@ import {
   resolveRuntimePath
 } from '../file-access/cross-platform-path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject } from '../schema/lazy-zod-schema'
 import {
   projectGraphSchema,
   type FileReference,
@@ -11,15 +11,13 @@ import {
   type ProjectModule
 } from './project-graph'
 
-export const snapshotSchema = lazyZodSchema(() =>
-  z.object({
-    graph: projectGraphSchema,
-    provider: z.enum(['scan', 'project', 'codex', 'claude']),
-    created: z.number().int().nonnegative().max(8_640_000_000_000_000),
-    head: z.string().optional(),
-    truncated: z.boolean()
-  })
-)
+export const snapshotSchema = lazyZodObject(() => ({
+  graph: projectGraphSchema,
+  provider: z.enum(['scan', 'project', 'codex', 'claude']),
+  created: z.number().int().nonnegative().max(8_640_000_000_000_000),
+  head: z.string().optional(),
+  truncated: z.boolean()
+}))
 export type ArchitectureSnapshot = z.infer<typeof snapshotSchema>
 
 type Difference<T> = { added: T[]; removed: T[] }

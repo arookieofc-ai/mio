@@ -3,7 +3,7 @@ import type { AgentHookSource } from '../../../shared/agent-hook-listener/transp
 import { PaneTimers } from './program-status/pane-timers'
 import { AgentHookServerIngestNormalization } from './server-ingest-normalization'
 import type { IncomingAgentHookEvent, NormalizedLocalHook } from './server-types'
-import { isValidPaneKey, paneCacheKeyMatchesTab } from './server-status-identity'
+import { isValidPaneKey } from './server-status-identity'
 
 type ModelWaitHookEvent = Pick<
   AgentHookEventPayload | IncomingAgentHookEvent,
@@ -203,17 +203,6 @@ export abstract class AgentHookServerModelWait extends AgentHookServerIngestNorm
         void this.modelWaitElapsed(key)
       }
     )
-  }
-
-  // A pane's row cleared mid-turn (a tmux republish) keeps its wait; its timer drops one at rest.
-  override dropStatusEntriesByTabPrefix(tabId: string): void {
-    for (const paneKey of [...this.modelWaits.keys(), ...this.batchingPanes]) {
-      if (paneCacheKeyMatchesTab(paneKey, tabId)) {
-        this.endModelWait(paneKey)
-        this.batchingPanes.delete(paneKey)
-      }
-    }
-    super.dropStatusEntriesByTabPrefix(tabId)
   }
 
   protected override clearPaneProcessState(paneKey: string): void {

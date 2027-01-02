@@ -1,3 +1,5 @@
+import type { ComposerTargetState } from '../composer-target-state-contract'
+import type { ComposerModel } from '../composer-model'
 import { useCallback } from 'react'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { WorktreeCreationRequest } from '@/lib/workspace/creation/pending-worktree-creation'
@@ -13,69 +15,41 @@ import {
 import { toast } from 'sonner'
 import { scheduleComposerCreateHandoff } from '@/lib/workspace/creation/composer-create-handoff'
 
-import type { ComposerModel } from '../composer-model'
-
-type QuickSubmitActionInput = Pick<
-  ComposerModel,
-  | 'effectiveLinkedPR'
-  | 'executeQuickCreation'
-  | 'fallbackCreatureName'
-  | 'isProjectGroupTarget'
-  | 'isSubmissionCancelled'
-  | 'linkedPR'
-  | 'linkedWorkItem'
-  | 'name'
-  | 'onCreated'
-  | 'parsedLinkedIssueNumber'
-  | 'repoId'
-  | 'requiresExplicitSetupChoice'
-  | 'resolvePendingSmartGitHubSubmit'
-  | 'selectedRepo'
-  | 'selectedRepoRequiresConnection'
-  | 'selectedTargetNeedsVisibleHost'
-  | 'selectedWorkspaceTarget'
-  | 'revealSetupChoice'
-  | 'setCreateError'
-  | 'setCreating'
-  | 'setupDecision'
-  | 'showProjectRequiredError'
-  | 'sourceIntentBlocksCreate'
-  | 'sparseError'
-  | 'submitFolderTarget'
-  | 'taskSourceContext'
-  | 'telemetrySource'
->
-
-export function useQuickSubmitAction(input: QuickSubmitActionInput) {
-  const {
-    effectiveLinkedPR,
+export function useQuickSubmitAction(
+  targetState: ComposerTargetState,
+  {
     executeQuickCreation,
-    fallbackCreatureName,
-    isProjectGroupTarget,
-    isSubmissionCancelled,
-    linkedPR,
-    linkedWorkItem,
-    name,
-    onCreated,
-    parsedLinkedIssueNumber,
-    repoId,
-    requiresExplicitSetupChoice,
     resolvePendingSmartGitHubSubmit,
+    showProjectRequiredError,
+    submitFolderTarget
+  }: Pick<
+    ComposerModel,
+    | 'executeQuickCreation'
+    | 'resolvePendingSmartGitHubSubmit'
+    | 'showProjectRequiredError'
+    | 'submitFolderTarget'
+  >
+) {
+  const { isSubmissionCancelled, onCreated, telemetrySource } = targetState.composerTargetStore
+  const { repoId } = targetState.initialTargetState
+  const {
+    isProjectGroupTarget,
     selectedRepo,
     selectedRepoRequiresConnection,
     selectedTargetNeedsVisibleHost,
-    selectedWorkspaceTarget,
-    revealSetupChoice,
-    setCreateError,
-    setCreating,
-    setupDecision,
-    showProjectRequiredError,
-    sourceIntentBlocksCreate,
-    sparseError,
-    submitFolderTarget,
-    taskSourceContext,
-    telemetrySource
-  } = input
+    selectedWorkspaceTarget
+  } = targetState.runtimeTargetSelection
+  const { linkedWorkItem, name, taskSourceContext } = targetState.sourceContextState
+  const { linkedPR, sourceIntentBlocksCreate } = targetState.workspaceIdentityState
+  const { revealSetupChoice, setCreateError, setCreating, setupDecision } =
+    targetState.asyncComposerState
+  const {
+    effectiveLinkedPR,
+    fallbackCreatureName,
+    parsedLinkedIssueNumber,
+    requiresExplicitSetupChoice,
+    sparseError
+  } = targetState.derivedComposerState
 
   const submitQuick = useCallback(
     async (requestedAgent: TuiAgent | null, options?: QuickSubmitOptions): Promise<void> => {

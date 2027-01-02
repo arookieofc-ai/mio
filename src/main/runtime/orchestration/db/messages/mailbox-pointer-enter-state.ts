@@ -283,7 +283,7 @@ function mutatePointerMessages(
   }
 }
 
-const mailboxPointerEnterStateMethods = {
+export const mailboxPointerEnterStateMethods = {
   getPendingMailboxPointerMessages,
   getPendingMailboxPointerHandles,
   getMailboxesWithPointerWork,
@@ -297,7 +297,3 @@ const mailboxPointerEnterStateMethods = {
 }
 
 export type MailboxPointerEnterStateMethods = typeof mailboxPointerEnterStateMethods
-
-export function attachMailboxPointerEnterState(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, mailboxPointerEnterStateMethods)
-}

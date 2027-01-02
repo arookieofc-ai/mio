@@ -2,9 +2,9 @@ import type { NativeChatMessage } from '../../../shared/native-chat/native-chat-
 import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { asRecord } from '../../ai-vault/parsing/session-record-fields'
-import { timestampMs } from '../../ai-vault/parsing/session-record-time'
+import { nullableTimestampMs } from '../../ai-vault/parsing/session-record-time'
 import { droidShellResult } from '../../acp/acp-dialects/droid-dialect'
-import { claudeContentBlocks } from './transcript-record-blocks'
+import { claudeContentBlocks, transcriptRecord } from './transcript-record-blocks'
 
 /** One Droid session record as chat history: the person's prompts, the model's replies and tool
  *  runs. Droid's hook runs and notices (`user_only`) and the context it injects (`llm_only`) stay
@@ -36,18 +36,9 @@ export function decodeDroidTranscriptLine(
   if (blocks.length === 0) {
     return null
   }
-  const parsedTime = timestampMs(record.timestamp)
+  const timestamp = nullableTimestampMs(record.timestamp)
   const model = role === 'assistant' ? extractString(message.modelId) : null
-  return {
-    recordId: id,
-    message: {
-      id,
-      role:
-        role === 'user' && blocks.every((block) => block.type === 'tool-result') ? 'tool' : role,
-      blocks,
-      timestamp: Number.isFinite(parsedTime) ? parsedTime : null,
-      source: 'transcript',
-      ...(model ? { model } : {})
-    }
-  }
+  const messageRole =
+    role === 'user' && blocks.every((block) => block.type === 'tool-result') ? 'tool' : role
+  return transcriptRecord(id, messageRole, blocks, timestamp, model)
 }

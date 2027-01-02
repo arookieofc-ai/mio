@@ -1,3 +1,4 @@
+import type { OnDesktopEvent } from '../../desktop-contracts'
 import type { BrowserExtensionActionResult } from '../../../browser/extensions/browser-extension-types'
 import type {
   BrowserExtensionAnchorRect,
@@ -25,13 +26,9 @@ export type BrowserExtensionToolbarApi = {
   }) => Promise<BrowserExtensionActionResult>
   /** The favicon for a tab showing an extension page, as a data URL. */
   extensionsPageIcon: (args: { browserPageId: string }) => Promise<string | null>
-  onExtensionsToolbarChanged: (callback: (data: { profileId: string }) => void) => () => void
-  onExtensionsPopupRequested: (
-    callback: (request: BrowserExtensionPopupRequest) => void
-  ) => () => void
+  onExtensionsToolbarChanged: OnDesktopEvent<{ profileId: string }>
+  onExtensionsPopupRequested: OnDesktopEvent<BrowserExtensionPopupRequest>
   /** Main asks the renderer to activate a browser page (tabs.update({active: true})). */
-  onRequestTabActivate: (
-    callback: (data: { requestId: string; browserPageId: string }) => void
-  ) => () => void
+  onRequestTabActivate: OnDesktopEvent<{ requestId: string; browserPageId: string }>
   replyTabActivate: (reply: { requestId: string; error?: string }) => void
 }

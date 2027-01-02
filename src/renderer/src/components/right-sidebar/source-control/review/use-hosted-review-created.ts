@@ -1,3 +1,4 @@
+import type { SourceControlPanelFoundation } from '../panel/use-panel-foundation'
 import { useSourceControlScope } from '../panel/worktree-scope'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
@@ -7,10 +8,6 @@ import {
 } from '@/i18n/hosted-review-localized-copy'
 import { translate } from '@/i18n/i18n'
 import { resolveCreatedHostedReviewLink } from './source-control-created-review-link'
-import type { SourceControlStoreActions } from '../listing/use-store-actions'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
-import type { SourceControlStatusRefresh } from '../sync/use-status-refresh'
-import type { SourceControlLinkedReviews } from './use-linked-reviews'
 import type {
   CreatedHostedReview,
   HostedReviewCreatedContext
@@ -33,23 +30,7 @@ export function useSourceControlHostedReviewCreated({
   setRightSidebarOpen,
   setRightSidebarTab,
   updateWorktreeMeta
-}: {
-  activeRepo: SourceControlWorktreeContext['activeRepo']
-  activeWorktreeId: string | null
-  branchName: string
-  fallbackGitHubPRNumber: SourceControlLinkedReviews['fallbackGitHubPRNumber']
-  fetchHostedReviewForBranch: SourceControlStoreActions['fetchHostedReviewForBranch']
-  fetchPRForBranch: SourceControlStoreActions['fetchPRForBranch']
-  linkedAzureDevOpsPR: SourceControlLinkedReviews['linkedAzureDevOpsPR']
-  linkedBitbucketPR: SourceControlLinkedReviews['linkedBitbucketPR']
-  linkedGitHubPR: SourceControlLinkedReviews['linkedGitHubPR']
-  linkedGitLabMR: SourceControlLinkedReviews['linkedGitLabMR']
-  linkedGiteaPR: SourceControlLinkedReviews['linkedGiteaPR']
-  refreshActiveGitStatusAfterMutation: SourceControlStatusRefresh['refreshActiveGitStatusAfterMutation']
-  setRightSidebarOpen: SourceControlStoreActions['setRightSidebarOpen']
-  setRightSidebarTab: SourceControlStoreActions['setRightSidebarTab']
-  updateWorktreeMeta: SourceControlStoreActions['updateWorktreeMeta']
-}) {
+}: SourceControlPanelFoundation) {
   const scope = useSourceControlScope()
   const checksTab = scope ? 'pr-checks' : 'checks'
   const handlePullRequestCreated = useCallback(

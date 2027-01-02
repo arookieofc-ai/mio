@@ -88,7 +88,7 @@ export function listUnreadBotRequests(
   })
 }
 
-const botRequestOutcomeMethods = {
+export const botRequestOutcomeMethods = {
   recordBotRequestOutcome,
   recordBotAnswer,
   getBotRequestOutcome,
@@ -96,7 +96,3 @@ const botRequestOutcomeMethods = {
 }
 
 export type BotRequestOutcomeMethods = typeof botRequestOutcomeMethods
-
-export function attachBotRequestOutcomes(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, botRequestOutcomeMethods)
-}

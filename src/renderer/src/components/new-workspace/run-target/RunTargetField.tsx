@@ -11,26 +11,7 @@ import { COMBOBOX_FIELD_SHELL } from '../type-ahead/type-ahead-combobox-styles'
 import { MiddleEllipsisLabel } from './MiddleEllipsisLabel'
 
 /** Overlay the committed selection while keeping the input ready to search. */
-export default function RunTargetField({
-  fieldName,
-  query,
-  onQueryChange,
-  open,
-  onOpenRequest,
-  onToggle,
-  committed,
-  isRecipe,
-  hostId,
-  icon,
-  label,
-  detail,
-  listId,
-  hasArmedRow,
-  inputRef,
-  errorId,
-  onKeyDown,
-  truncateMiddle = false
-}: {
+export default function RunTargetField(props: {
   fieldName?: string
   query: string
   onQueryChange: (value: string) => void
@@ -52,6 +33,18 @@ export default function RunTargetField({
   /** A long label loses its middle rather than its end. */
   truncateMiddle?: boolean
 }): React.JSX.Element {
+  const {
+    fieldName,
+    onQueryChange,
+    open,
+    onOpenRequest,
+    onToggle,
+    committed,
+    label,
+    inputRef,
+    errorId,
+    truncateMiddle = false
+  } = props
   const t = useTranslate()
   const [tooltipOpen, setTooltipOpen] = useState(false)
   // Opening the list ends a tooltip, so closing it (Escape) doesn't bring the tooltip back unasked.
@@ -78,12 +71,12 @@ export default function RunTargetField({
           >
             <span className="flex w-4 shrink-0 items-center justify-center">
               {committed ? (
-                isRecipe ? (
+                props.isRecipe ? (
                   <Cloud className="size-3.5 shrink-0 text-muted-foreground" />
-                ) : icon ? (
-                  icon
-                ) : hostId ? (
-                  <HostRowIcon hostId={hostId} />
+                ) : props.icon ? (
+                  props.icon
+                ) : props.hostId ? (
+                  <HostRowIcon hostId={props.hostId} />
                 ) : null
               ) : null}
             </span>
@@ -102,14 +95,16 @@ export default function RunTargetField({
                   fieldName ?? t('auto.components.new.workspace.RunTargetCombobox.label', 'Run on')
                 }
                 aria-expanded={open}
-                aria-controls={listId}
+                aria-controls={props.listId}
                 aria-autocomplete="list"
-                aria-activedescendant={open && hasArmedRow ? `${listId}-armed` : undefined}
+                aria-activedescendant={
+                  open && props.hasArmedRow ? `${props.listId}-armed` : undefined
+                }
                 aria-invalid={errorId ? true : undefined}
                 aria-describedby={
                   [label ? committedId : undefined, errorId].filter(Boolean).join(' ') || undefined
                 }
-                value={query}
+                value={props.query}
                 placeholder={
                   committed
                     ? ''
@@ -117,7 +112,7 @@ export default function RunTargetField({
                 }
                 onChange={(event) => onQueryChange(event.target.value)}
                 onFocus={errorId ? undefined : onOpenRequest}
-                onKeyDown={onKeyDown}
+                onKeyDown={props.onKeyDown}
                 className={cn(
                   'w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground',
                   committed && 'text-transparent caret-foreground'
@@ -159,7 +154,7 @@ export default function RunTargetField({
       {committed ? (
         <TooltipContent side="top" sideOffset={4} className="max-w-96 break-all">
           <div className="font-medium">{label}</div>
-          <div>{detail}</div>
+          <div>{props.detail}</div>
         </TooltipContent>
       ) : null}
     </Tooltip>

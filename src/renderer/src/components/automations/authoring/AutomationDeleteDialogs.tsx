@@ -25,17 +25,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 export type AutomationDeleteTarget = Pick<Automation, 'name'> &
   Partial<Pick<Automation, 'workspaceMode'>>
 
-export function AutomationDeleteDialog({
-  deleteTarget,
-  dontAskDeleteAgain,
-  confirmButtonRef,
-  onOpenChange,
-  onDontAskAgainToggle,
-  onCancel,
-  onConfirm,
-  onCloseAutoFocus,
-  confirmDisabledReason
-}: {
+export function AutomationDeleteDialog(props: {
   deleteTarget: AutomationDeleteTarget | null
   dontAskDeleteAgain: boolean
   confirmButtonRef: React.RefObject<HTMLButtonElement | null>
@@ -48,6 +38,7 @@ export function AutomationDeleteDialog({
   /** Delete can't run now, and why (its host is offline); Cancel still closes. */
   confirmDisabledReason?: string | null
 }): React.JSX.Element {
+  const { deleteTarget, dontAskDeleteAgain, confirmButtonRef, confirmDisabledReason } = props
   const t = useTranslate()
   const reasonId = useId()
   const workspaceMode = deleteTarget?.workspaceMode
@@ -57,21 +48,21 @@ export function AutomationDeleteDialog({
       variant="destructive"
       disabled={Boolean(confirmDisabledReason)}
       aria-describedby={confirmDisabledReason ? reasonId : undefined}
-      onClick={onConfirm}
+      onClick={props.onConfirm}
     >
       <Trash2 className="size-4" />
       {t('auto.components.automations.AutomationsPage.15e0bfb13b', 'Delete')}
     </Button>
   )
   return (
-    <Dialog open={deleteTarget !== null} onOpenChange={onOpenChange}>
+    <Dialog open={deleteTarget !== null} onOpenChange={props.onOpenChange}>
       <DialogContent
         className="max-w-md"
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           confirmButtonRef.current?.focus()
         }}
-        onCloseAutoFocus={onCloseAutoFocus}
+        onCloseAutoFocus={props.onCloseAutoFocus}
       >
         <DialogHeader>
           <DialogTitle size="compact">{t('common.delete', 'Delete')}</DialogTitle>
@@ -113,7 +104,7 @@ export function AutomationDeleteDialog({
           type="button"
           role="checkbox"
           aria-checked={dontAskDeleteAgain}
-          onClick={onDontAskAgainToggle}
+          onClick={props.onDontAskAgainToggle}
           className="flex items-center gap-2 rounded-sm px-1 py-1 text-xs text-foreground/80 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span
@@ -128,7 +119,7 @@ export function AutomationDeleteDialog({
           {t('auto.components.automations.AutomationsPage.1e2e41392f', "Don't ask again")}
         </button>
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>
+          <Button variant="outline" onClick={props.onCancel}>
             {t('auto.components.automations.AutomationsPage.73f630b49d', 'Cancel')}
           </Button>
           {confirmDisabledReason ? (

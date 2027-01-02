@@ -163,8 +163,12 @@ export class DaemonStreamDataBatcher {
     const socket = client.streamSocket
     const frames = streamFramesFor(client.streamFraming)
     // Holding one entry must hold that session's later entries to preserve byte order.
-    const heldSessions = new Set<string>()
-    const retained: PendingStreamDataBatch['queue'] = []
+    let heldSessions: Set<string> | undefined
+    let retained: PendingStreamDataBatch['queue'] | undefined
+    const hold = (entry: PendingStreamDataBatch['queue'][number]): void => {
+      ;(heldSessions ??= new Set()).add(entry.sessionId)
+      ;(retained ??= []).push(entry)
+    }
     let consumed = 0
     const writeBatchLimit = Math.min(socket.writableHighWaterMark, SHALLOW_SOCKET_WRITE_GATE_BYTES)
     let corked =
@@ -187,11 +191,10 @@ export class DaemonStreamDataBatcher {
           consumed++
           // Holding gaps lets repeated background drops coalesce without filling the socket with markers.
           if (
-            heldSessions.has(entry.sessionId) ||
+            heldSessions?.has(entry.sessionId) ||
             (socketDeep && entry.control.event === 'dataGap')
           ) {
-            heldSessions.add(entry.sessionId)
-            retained.push(entry)
+            hold(entry)
             continue
           }
           releaseDaemonStreamEntry(batch, entry)
@@ -203,13 +206,12 @@ export class DaemonStreamDataBatcher {
         if (socketDeep && batch.queuedChars <= HELD_WRITE_THROUGH_TOTAL_CHARS) {
           const sessionHeld = batch.queuedCharsBySession.get(entry.sessionId) ?? 0
           if (
-            heldSessions.has(entry.sessionId) ||
+            heldSessions?.has(entry.sessionId) ||
             batch.droppableQueuedSessionIds.has(entry.sessionId) ||
             sessionHeld > SMALL_SESSION_HOLD_BYPASS_CHARS
           ) {
             // Hold bulk while small sessions bypass it; drain and refill callbacks resume flushing.
-            heldSessions.add(entry.sessionId)
-            retained.push(entry)
+            hold(entry)
             consumed++
             continue
           }
@@ -238,14 +240,15 @@ export class DaemonStreamDataBatcher {
       if (consumed === batch.queue.length) {
         batch.queue.length = 0
       } else {
-        batch.queue.splice(0, consumed)
+        batch.queue.copyWithin(0, consumed)
+        batch.queue.length -= consumed
       }
       if (corked) {
         socket.uncork()
       }
     }
     this.updateBackpressure(clientId, batch)
-    if (retained.length > 0) {
+    if (retained && retained.length > 0) {
       batch.queue = retained
       // Refill on a real frame's completion instead of waiting for the entire socket buffer to drain.
       if (!socket.destroyed) {
@@ -322,12 +325,8 @@ export class DaemonStreamDataBatcher {
   }
 
   clear(clientId?: string): void {
-    const batches =
-      clientId === undefined
-        ? Array.from(this.pendingByClient.entries())
-        : [[clientId, this.pendingByClient.get(clientId)] as const]
-
-    for (const [id, batch] of batches) {
+    for (const id of clientId === undefined ? this.pendingByClient.keys() : [clientId]) {
+      const batch = this.pendingByClient.get(id)
       if (batch?.timer) {
         clearTimeout(batch.timer)
       }

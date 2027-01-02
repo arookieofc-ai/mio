@@ -11,6 +11,7 @@ import {
   searchSessionService,
   sessionSearchServiceStatus
 } from '../../../../ai-vault-search/session-search-service-registry'
+import { workspaceMethod } from '../method-by-permission'
 import { defineMethod } from '../../core'
 import { AI_VAULT_CHAT_ROWS_CLIENT_CAPABILITY } from '../../../../../shared/ai-vault/contracts/ai-vault-runtime-capabilities'
 import { conditionalAiVaultListResult } from '../../../../ai-vault/listing/session-list-fingerprint'
@@ -93,18 +94,15 @@ export const AI_VAULT_METHODS = [
       return sessionSearchServiceStatus({}, sessionSearchTransportForClient(clientKind))
     }
   }),
-  defineMethod({
-    name: 'aiVault.resolveSessionTitles',
-    permission: 'workspace',
-    params: AiVaultSessionTitlesParams,
-    handler: (params, { runtime, signal }) =>
-      runtime.resolveAiVaultSessionTitles(params.requests, signal)
-  }),
-  defineMethod({
-    name: 'aiVault.listSessions',
-    permission: 'workspace',
-    params: AiVaultListSessionsParams,
-    handler: async (params, { runtime, clientKind, clientCapabilities, signal }) => {
+  workspaceMethod(
+    'aiVault.resolveSessionTitles',
+    AiVaultSessionTitlesParams,
+    (params, { runtime, signal }) => runtime.resolveAiVaultSessionTitles(params.requests, signal)
+  ),
+  workspaceMethod(
+    'aiVault.listSessions',
+    AiVaultListSessionsParams,
+    async (params, { runtime, clientKind, clientCapabilities, signal }) => {
       await ensurePersistedStructuredAgentSessionHostUnlessRefused(() =>
         runtime.ensureStructuredAgentSessionHost()
       )
@@ -143,12 +141,11 @@ export const AI_VAULT_METHODS = [
         params.force
       )
     }
-  }),
-  defineMethod({
-    name: 'aiVault.prepareSessionResume',
-    permission: 'workspace',
-    params: AiVaultPrepareSessionResumeParams,
-    handler: async (params, { runtime }) => {
+  ),
+  workspaceMethod(
+    'aiVault.prepareSessionResume',
+    AiVaultPrepareSessionResumeParams,
+    async (params, { runtime }) => {
       if ('sourceChat' in params) {
         await runtime.ensureStructuredAgentSessionHost()
         return prepareStructuredChatCliFork(params, (args) =>
@@ -178,23 +175,16 @@ export const AI_VAULT_METHODS = [
         (await copyStructuredChatConversation(args)) ?? runtime.prepareAiVaultSessionResume(args)
       )
     }
-  }),
-  defineMethod({
-    name: 'aiVault.prepareSessionHandoff',
-    permission: 'workspace',
-    params: AiVaultPrepareSessionHandoffParams,
-    handler: (params) => writeAiVaultSessionHandoffSnapshot(params)
-  }),
-  defineMethod({
-    name: 'aiVault.prepareSessionHandoffPrompt',
-    permission: 'workspace',
-    params: AiVaultPrepareSessionHandoffPromptParams,
-    handler: (params) => prepareAiVaultSessionHandoffPrompts(params)
-  }),
-  defineMethod({
-    name: 'aiVault.deleteSession',
-    permission: 'workspace',
-    params: AiVaultDeleteSessionParams,
-    handler: (params, { runtime }) => runtime.deleteAiVaultSession(params)
-  })
+  ),
+  workspaceMethod('aiVault.prepareSessionHandoff', AiVaultPrepareSessionHandoffParams, (params) =>
+    writeAiVaultSessionHandoffSnapshot(params)
+  ),
+  workspaceMethod(
+    'aiVault.prepareSessionHandoffPrompt',
+    AiVaultPrepareSessionHandoffPromptParams,
+    (params) => prepareAiVaultSessionHandoffPrompts(params)
+  ),
+  workspaceMethod('aiVault.deleteSession', AiVaultDeleteSessionParams, (params, { runtime }) =>
+    runtime.deleteAiVaultSession(params)
+  )
 ]

@@ -1,143 +1,146 @@
 import { attachCrewMutationNotifications } from '../crew/crew-mutation-notifications'
-import { attachAttemptObservationStore } from './attempt-observation-store'
-import { attachBotRequestStore } from './bot-requests/bot-request-store'
-import { attachBotConversationActsForStore } from './bot-requests/bot-conversation-acts-for-store'
-import { attachBotRunResendStore } from './bot-requests/bot-run-resend-store'
-import { attachBotRequestOutcomes } from './bot-requests/bot-request-outcomes'
-import { attachCoordinatorRunStore } from './coordinator-runs/coordinator-run-store'
-import { attachDecisionGateStore } from './decision-gates/decision-gate-store'
-import { attachDispatchCompletion } from './dispatch-context/dispatch-completion'
-import { attachDispatchContextStore } from './dispatch-context/dispatch-context-store'
-import { attachDispatchProgress } from './dispatch-context/dispatch-progress'
-import { attachDispatchLinksById } from './dispatch-context/dispatch-links-by-id'
-import { attachSessionPartyRows } from './worker-terminal/session-party-rows'
-import { attachDispatchLookup } from './dispatch-context/dispatch-lookup'
-import { attachDispatchDepth } from './dispatch-depth'
-import { attachWorkerReportSettlement } from './dispatch-context/worker-report-settlement'
-import { attachFederationRelayAck } from './federation/federation-relay-ack'
-import { attachLegacyRemoteDbMethods } from '../legacy-remote/legacy-remote-db-methods'
-import { attachLegacyRemoteHomeDbMethods } from '../legacy-remote-home/legacy-remote-home-db-methods'
-import { attachPeerMailStore } from './federation/peer-mail-store'
-import { attachPeerRunStore } from './peer-runs/peer-run-store'
-import { attachLegacyAskOperation } from './legacy/legacy-ask-operation'
-import { attachLegacyCompatibilityCandidates } from './legacy/legacy-compatibility-candidates'
-import { attachLegacyCompatibilityPrincipals } from './legacy/legacy-compatibility-principals'
-import { attachLegacyLifecycleOperation } from './legacy/legacy-lifecycle-operation'
-import { attachLegacyMailAcknowledge } from './legacy/legacy-mail-acknowledge'
-import { attachLegacyQuestionAcknowledge } from './legacy/legacy-question-acknowledge'
-import { attachLegacyQuestionLookup } from './legacy/legacy-question-lookup'
-import { attachLegacyRecoveryCohort } from './legacy/legacy-recovery-cohort'
-import { attachLegacyReplyOperation } from './legacy/legacy-reply-operation'
-import { attachLegacyWorkerCompletion } from './legacy/legacy-worker-completion'
-import { attachDirectMailboxRouting } from './messages/direct-mailbox-routing'
-import { attachForeignDirectMailboxRouting } from './messages/foreign-direct-mailbox-routing'
-import { attachMailboxPointerEnterState } from './messages/mailbox-pointer-enter-state'
-import { attachMessageInbox } from './messages/message-inbox'
-import { attachMessageInsert } from './messages/message-insert'
-import { attachRoleMailboxDelivery } from './messages/role-mailbox-delivery'
-import { attachStructuredMailSendStore } from './messages/structured-mail-send-store'
-import { attachMutationReceiptStore } from './mutation-receipts/mutation-receipt-store'
-import { attachLifecycleTransition } from './lifecycle-transition'
-import { attachQuestionThreads } from './questions/question-threads'
-import { attachOrchestrationReset } from './reset/orchestration-reset'
-import { attachRunBinding } from './runs/run-binding'
-import { attachRunCoordinatorMailRouting } from './runs/run-coordinator-mail-routing'
-import { attachRunCreate } from './runs/run-create'
-import { attachRunDelivery } from './runs/run-delivery'
-import { attachRunLookup } from './runs/run-lookup'
-import { attachLegacyCoordinatorMailTakeover } from './runs/legacy-coordinator-mail-takeover'
-import { attachAdoptLegacyRun } from './schema/adopt-legacy-run'
-import { attachBackfillLegacyQuestionThreads } from './schema/backfill-legacy-question-threads'
-import { attachCreateTables } from './schema/create-tables'
-import { attachMigrateLegacyContractStorage } from './schema/migrate-legacy-contract-storage'
-import { attachSchemaMigrate } from './schema/migrate'
-import { attachSchemaColumnProbes } from './schema/schema-column-probes'
-import { attachTaskStore } from './tasks/task-store'
-import { attachTaskStatusTransition } from './tasks/task-status-transition'
-import { attachWorkerDispatchAbandon } from './worker-dispatch/worker-dispatch-abandon'
-import { attachWorkerDispatchAuthority } from './worker-dispatch/worker-dispatch-authority'
-import { attachWorkerDispatchOutcome } from './worker-dispatch/worker-dispatch-outcome'
-import { attachWorkerDispatchStage } from './worker-dispatch/worker-dispatch-stage'
-import { attachWorkerDispatchStart } from './worker-dispatch/worker-dispatch-start'
-import { attachWorkerDispatchStop } from './worker-dispatch/worker-dispatch-stop'
-import { attachWorkerTerminalRecovery } from './worker-dispatch/worker-terminal-recovery'
-import { attachWorkerTerminalArchive } from './worker-terminal/worker-terminal-archive'
-import { attachWorkerTerminalAutoRelease } from './worker-terminal/worker-terminal-auto-release'
-import { attachWorkerTerminalListing } from './worker-terminal/worker-terminal-listing'
-import { attachWorkerTerminalRelease } from './worker-terminal/worker-terminal-release'
-import { attachWorkerTerminalResourceStore } from './worker-terminal/worker-terminal-resource-store'
-import { attachMailWakeAttemptStore } from './messages/mail-wake-attempt-store'
-import { attachWorkerTerminalTransfer } from './worker-terminal/worker-terminal-transfer'
+import { attemptObservationStoreMethods } from './attempt-observation-store'
+import { botRequestStoreMethods } from './bot-requests/bot-request-store'
+import { botConversationActsForMethods } from './bot-requests/bot-conversation-acts-for-store'
+import { botRunResendMethods } from './bot-requests/bot-run-resend-store'
+import { botRequestOutcomeMethods } from './bot-requests/bot-request-outcomes'
+import { coordinatorRunStoreMethods } from './coordinator-runs/coordinator-run-store'
+import { decisionGateStoreMethods } from './decision-gates/decision-gate-store'
+import { dispatchCompletionMethods } from './dispatch-context/dispatch-completion'
+import { dispatchContextStoreMethods } from './dispatch-context/dispatch-context-store'
+import { dispatchProgressMethods } from './dispatch-context/dispatch-progress'
+import { dispatchLinksByIdMethods } from './dispatch-context/dispatch-links-by-id'
+import { sessionPartyRowsMethods } from './worker-terminal/session-party-rows'
+import { dispatchLookupMethods } from './dispatch-context/dispatch-lookup'
+import { dispatchDepthMethods } from './dispatch-depth'
+import { workerReportSettlementMethods } from './dispatch-context/worker-report-settlement'
+import { federationRelayAckMethods } from './federation/federation-relay-ack'
+import { legacyRemoteDbMethods } from '../legacy-remote/legacy-remote-db-methods'
+import { legacyRemoteHomeDbMethods } from '../legacy-remote-home/legacy-remote-home-db-methods'
+import { peerMailStoreMethods } from './federation/peer-mail-store'
+import { peerRunStoreMethods } from './peer-runs/peer-run-store'
+import { legacyAskOperationMethods } from './legacy/legacy-ask-operation'
+import { legacyCompatibilityCandidatesMethods } from './legacy/legacy-compatibility-candidates'
+import { legacyCompatibilityPrincipalsMethods } from './legacy/legacy-compatibility-principals'
+import { legacyLifecycleOperationMethods } from './legacy/legacy-lifecycle-operation'
+import { legacyMailAcknowledgeMethods } from './legacy/legacy-mail-acknowledge'
+import { legacyQuestionAcknowledgeMethods } from './legacy/legacy-question-acknowledge'
+import { legacyQuestionLookupMethods } from './legacy/legacy-question-lookup'
+import { legacyRecoveryCohortMethods } from './legacy/legacy-recovery-cohort'
+import { legacyReplyOperationMethods } from './legacy/legacy-reply-operation'
+import { legacyWorkerCompletionMethods } from './legacy/legacy-worker-completion'
+import { directMailboxRoutingMethods } from './messages/direct-mailbox-routing'
+import { foreignDirectMailboxRoutingMethods } from './messages/foreign-direct-mailbox-routing'
+import { mailboxPointerEnterStateMethods } from './messages/mailbox-pointer-enter-state'
+import { messageInboxMethods } from './messages/message-inbox'
+import { messageInsertMethods } from './messages/message-insert'
+import { roleMailboxDeliveryMethods } from './messages/role-mailbox-delivery'
+import { structuredMailSendStoreMethods } from './messages/structured-mail-send-store'
+import { mutationReceiptStoreMethods } from './mutation-receipts/mutation-receipt-store'
+import { lifecycleTransitionMethods } from './lifecycle-transition'
+import { questionThreadsMethods } from './questions/question-threads'
+import { orchestrationResetMethods } from './reset/orchestration-reset'
+import { runBindingMethods } from './runs/run-binding'
+import { runCoordinatorMailRoutingMethods } from './runs/run-coordinator-mail-routing'
+import { runCreateMethods } from './runs/run-create'
+import { runDeliveryMethods } from './runs/run-delivery'
+import { runLookupMethods } from './runs/run-lookup'
+import { legacyCoordinatorMailTakeoverMethods } from './runs/legacy-coordinator-mail-takeover'
+import { adoptLegacyRunMethods } from './schema/adopt-legacy-run'
+import { backfillLegacyQuestionThreadsMethods } from './schema/backfill-legacy-question-threads'
+import { createTablesMethods } from './schema/create-tables'
+import { migrateLegacyContractStorageMethods } from './schema/migrate-legacy-contract-storage'
+import { schemaMigrateMethods } from './schema/migrate'
+import { schemaColumnProbesMethods } from './schema/schema-column-probes'
+import { taskStoreMethods } from './tasks/task-store'
+import { taskStatusTransitionMethods } from './tasks/task-status-transition'
+import { workerDispatchAbandonMethods } from './worker-dispatch/worker-dispatch-abandon'
+import { workerDispatchAuthorityMethods } from './worker-dispatch/worker-dispatch-authority'
+import { workerDispatchOutcomeMethods } from './worker-dispatch/worker-dispatch-outcome'
+import { workerDispatchStageMethods } from './worker-dispatch/worker-dispatch-stage'
+import { workerDispatchStartMethods } from './worker-dispatch/worker-dispatch-start'
+import { workerDispatchStopMethods } from './worker-dispatch/worker-dispatch-stop'
+import { workerTerminalRecoveryMethods } from './worker-dispatch/worker-terminal-recovery'
+import { workerTerminalArchiveMethods } from './worker-terminal/worker-terminal-archive'
+import { workerTerminalAutoReleaseMethods } from './worker-terminal/worker-terminal-auto-release'
+import { workerTerminalListingMethods } from './worker-terminal/worker-terminal-listing'
+import { workerTerminalReleaseMethods } from './worker-terminal/worker-terminal-release'
+import { workerTerminalResourceStoreMethods } from './worker-terminal/worker-terminal-resource-store'
+import { mailWakeAttemptStoreMethods } from './messages/mail-wake-attempt-store'
+import { workerTerminalTransferMethods } from './worker-terminal/worker-terminal-transfer'
 
-export function attachOrchestrationDbMethods(ctor: { prototype: object }): void {
-  attachAttemptObservationStore(ctor)
-  attachBotRequestStore(ctor)
-  attachBotConversationActsForStore(ctor)
-  attachBotRunResendStore(ctor)
-  attachMailWakeAttemptStore(ctor)
-  attachBotRequestOutcomes(ctor)
-  attachCreateTables(ctor)
-  attachSchemaMigrate(ctor)
-  attachSchemaColumnProbes(ctor)
-  attachMigrateLegacyContractStorage(ctor)
-  attachBackfillLegacyQuestionThreads(ctor)
-  attachAdoptLegacyRun(ctor)
-  attachMutationReceiptStore(ctor)
-  attachLifecycleTransition(ctor)
-  attachLegacyCompatibilityPrincipals(ctor)
-  attachLegacyCompatibilityCandidates(ctor)
-  attachLegacyWorkerCompletion(ctor)
-  attachLegacyRecoveryCohort(ctor)
-  attachLegacyMailAcknowledge(ctor)
-  attachLegacyQuestionAcknowledge(ctor)
-  attachLegacyLifecycleOperation(ctor)
-  attachLegacyAskOperation(ctor)
-  attachLegacyQuestionLookup(ctor)
-  attachLegacyReplyOperation(ctor)
-  attachRunCreate(ctor)
-  attachRunBinding(ctor)
-  attachRunLookup(ctor)
-  attachRunCoordinatorMailRouting(ctor)
-  attachLegacyCoordinatorMailTakeover(ctor)
-  attachRunDelivery(ctor)
-  attachMessageInsert(ctor)
-  attachRoleMailboxDelivery(ctor)
-  attachStructuredMailSendStore(ctor)
-  attachMessageInbox(ctor)
-  attachMailboxPointerEnterState(ctor)
-  attachDirectMailboxRouting(ctor)
-  attachForeignDirectMailboxRouting(ctor)
-  attachQuestionThreads(ctor)
-  attachTaskStore(ctor)
-  attachTaskStatusTransition(ctor)
-  attachWorkerDispatchStart(ctor)
-  attachWorkerDispatchStage(ctor)
-  attachWorkerDispatchAuthority(ctor)
-  attachWorkerDispatchOutcome(ctor)
-  attachWorkerTerminalRecovery(ctor)
-  attachWorkerDispatchStop(ctor)
-  attachWorkerDispatchAbandon(ctor)
-  attachLegacyRemoteHomeDbMethods(ctor)
-  attachLegacyRemoteDbMethods(ctor)
-  attachFederationRelayAck(ctor)
-  attachPeerMailStore(ctor)
-  attachPeerRunStore(ctor)
-  attachWorkerTerminalResourceStore(ctor)
-  attachWorkerTerminalTransfer(ctor)
-  attachWorkerTerminalRelease(ctor)
-  attachWorkerTerminalArchive(ctor)
-  attachWorkerTerminalAutoRelease(ctor)
-  attachWorkerTerminalListing(ctor)
-  attachDispatchContextStore(ctor)
-  attachDispatchLinksById(ctor)
-  attachSessionPartyRows(ctor)
-  attachDispatchLookup(ctor)
-  attachDispatchDepth(ctor)
-  attachDispatchCompletion(ctor)
-  attachDispatchProgress(ctor)
-  attachWorkerReportSettlement(ctor)
-  attachDecisionGateStore(ctor)
-  attachCoordinatorRunStore(ctor)
-  attachOrchestrationReset(ctor)
+export function attachOrchestrationDbMethods(ctor: { prototype: object }) {
+  const prototype = Object.assign(ctor.prototype, {
+    ...attemptObservationStoreMethods(),
+    ...botRequestStoreMethods,
+    ...botConversationActsForMethods(),
+    ...botRunResendMethods(),
+    ...mailWakeAttemptStoreMethods,
+    ...botRequestOutcomeMethods,
+    ...createTablesMethods(),
+    ...schemaMigrateMethods(),
+    ...schemaColumnProbesMethods,
+    ...migrateLegacyContractStorageMethods,
+    ...backfillLegacyQuestionThreadsMethods(),
+    ...adoptLegacyRunMethods(),
+    ...mutationReceiptStoreMethods,
+    ...lifecycleTransitionMethods(),
+    ...legacyCompatibilityPrincipalsMethods,
+    ...legacyCompatibilityCandidatesMethods,
+    ...legacyWorkerCompletionMethods,
+    ...legacyRecoveryCohortMethods(),
+    ...legacyMailAcknowledgeMethods(),
+    ...legacyQuestionAcknowledgeMethods(),
+    ...legacyLifecycleOperationMethods(),
+    ...legacyAskOperationMethods(),
+    ...legacyQuestionLookupMethods(),
+    ...legacyReplyOperationMethods,
+    ...runCreateMethods(),
+    ...runBindingMethods(),
+    ...runLookupMethods,
+    ...runCoordinatorMailRoutingMethods,
+    ...legacyCoordinatorMailTakeoverMethods(),
+    ...runDeliveryMethods,
+    ...messageInsertMethods,
+    ...roleMailboxDeliveryMethods,
+    ...structuredMailSendStoreMethods,
+    ...messageInboxMethods,
+    ...mailboxPointerEnterStateMethods,
+    ...directMailboxRoutingMethods,
+    ...foreignDirectMailboxRoutingMethods,
+    ...questionThreadsMethods,
+    ...taskStoreMethods,
+    ...taskStatusTransitionMethods(),
+    ...workerDispatchStartMethods(),
+    ...workerDispatchStageMethods(),
+    ...workerDispatchAuthorityMethods(),
+    ...workerDispatchOutcomeMethods,
+    ...workerTerminalRecoveryMethods(),
+    ...workerDispatchStopMethods,
+    ...workerDispatchAbandonMethods(),
+    ...legacyRemoteHomeDbMethods(),
+    ...legacyRemoteDbMethods(),
+    ...federationRelayAckMethods(),
+    ...peerMailStoreMethods,
+    ...peerRunStoreMethods,
+    ...workerTerminalResourceStoreMethods,
+    ...workerTerminalTransferMethods,
+    ...workerTerminalReleaseMethods,
+    ...workerTerminalArchiveMethods,
+    ...workerTerminalAutoReleaseMethods,
+    ...workerTerminalListingMethods,
+    ...dispatchContextStoreMethods,
+    ...dispatchLinksByIdMethods(),
+    ...sessionPartyRowsMethods(),
+    ...dispatchLookupMethods,
+    ...dispatchDepthMethods,
+    ...dispatchCompletionMethods,
+    ...dispatchProgressMethods(),
+    ...workerReportSettlementMethods,
+    ...decisionGateStoreMethods,
+    ...coordinatorRunStoreMethods,
+    ...orchestrationResetMethods
+  })
   attachCrewMutationNotifications(ctor)
+  return prototype
 }

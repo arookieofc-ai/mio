@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { RotateCw } from 'lucide-react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import {
   hostWindowMaterial,
   resolveWindowMaterial,
@@ -20,11 +21,6 @@ import {
 } from '@/app-shell/appearance/window-material-runtime'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-
-type WindowMaterialSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
 
 function windowMaterialLabel(
   material: WindowMaterial,
@@ -132,7 +128,7 @@ function RestartBanner(): React.JSX.Element {
 export function WindowMaterialSetting({
   settings,
   updateSettings
-}: WindowMaterialSettingProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const host = rendererWindowMaterialHost()
   const selectable = selectableWindowMaterials(host)

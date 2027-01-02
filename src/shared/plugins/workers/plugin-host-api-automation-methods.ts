@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { getAutomationScheduleInputError } from '../../automations/scheduling/automation-schedule-parsing'
 import { isKnownTimeZone } from '../../automations/scheduling/automation-schedule-calendar'
 import {
@@ -49,40 +49,36 @@ const timezone = lazyZodSchema(() =>
 )
 
 const automationListParams = lazyZodSchema(() => z.strictObject({}).optional())
-const automationRow = lazyZodSchema(() =>
-  z.object({
-    id: automationId,
-    name: z.string().max(512),
-    agent: z.string().max(64),
-    /** Cut to 4096 characters; `promptTruncated` says when. */
-    prompt: z.string().max(PLUGIN_HOST_TEXT_MAX_LENGTH),
-    promptTruncated: z.boolean(),
-    /** Its project, as `project.list` gives its id. */
-    projectId: z.string().max(ID_MAX).nullable(),
-    /** The host its runs use; null for this machine on automations that record none. */
-    hostId: z.string().max(ID_MAX).nullable(),
-    /** The workspace each run uses, as `workspace.list` gives its id; null for `new-per-run`. */
-    workspaceId: z.string().max(ID_MAX).nullable(),
-    /** `new-per-run`: each run creates a workspace in the project. */
-    workspaceMode: z.enum(['existing', 'new-per-run']),
-    /** Whole, as Mio runs it; null for a stored schedule longer than any Mio accepts now. */
-    schedule: z.string().max(PLUGIN_AUTOMATION_SCHEDULE_MAX).nullable(),
-    timezone: z.string().max(64),
-    enabled: z.boolean(),
-    /** Milliseconds since the epoch; null when it will not run (paused). */
-    nextRunAt: z.number().finite().nullable(),
-    lastRunAt: z.number().finite().nullable(),
-    /** This plugin created it, so it may change or delete it without asking. */
-    createdByThisPlugin: z.boolean()
-  })
-)
-const automationListResult = lazyZodSchema(() =>
-  z.object({
-    automations: z.array(automationRow).max(PLUGIN_AUTOMATION_LIST_LIMIT),
-    /** More automations exist than the list holds. */
-    truncated: z.boolean()
-  })
-)
+const automationRow = lazyZodObject(() => ({
+  id: automationId,
+  name: z.string().max(512),
+  agent: z.string().max(64),
+  /** Cut to 4096 characters; `promptTruncated` says when. */
+  prompt: z.string().max(PLUGIN_HOST_TEXT_MAX_LENGTH),
+  promptTruncated: z.boolean(),
+  /** Its project, as `project.list` gives its id. */
+  projectId: z.string().max(ID_MAX).nullable(),
+  /** The host its runs use; null for this machine on automations that record none. */
+  hostId: z.string().max(ID_MAX).nullable(),
+  /** The workspace each run uses, as `workspace.list` gives its id; null for `new-per-run`. */
+  workspaceId: z.string().max(ID_MAX).nullable(),
+  /** `new-per-run`: each run creates a workspace in the project. */
+  workspaceMode: z.enum(['existing', 'new-per-run']),
+  /** Whole, as Mio runs it; null for a stored schedule longer than any Mio accepts now. */
+  schedule: z.string().max(PLUGIN_AUTOMATION_SCHEDULE_MAX).nullable(),
+  timezone: z.string().max(64),
+  enabled: z.boolean(),
+  /** Milliseconds since the epoch; null when it will not run (paused). */
+  nextRunAt: z.number().finite().nullable(),
+  lastRunAt: z.number().finite().nullable(),
+  /** This plugin created it, so it may change or delete it without asking. */
+  createdByThisPlugin: z.boolean()
+}))
+const automationListResult = lazyZodObject(() => ({
+  automations: z.array(automationRow).max(PLUGIN_AUTOMATION_LIST_LIMIT),
+  /** More automations exist than the list holds. */
+  truncated: z.boolean()
+}))
 
 const automationCreateParams = lazyZodSchema(() =>
   z
@@ -145,13 +141,9 @@ const automationUpdateParams = lazyZodSchema(() =>
       'nothing to change'
     )
 )
-const automationUpdateResult = lazyZodSchema(() =>
-  z.object({ updated: z.boolean(), reason: refusal })
-)
+const automationUpdateResult = lazyZodObject(() => ({ updated: z.boolean(), reason: refusal }))
 const automationDeleteParams = lazyZodSchema(() => z.strictObject({ automationId }))
-const automationDeleteResult = lazyZodSchema(() =>
-  z.object({ deleted: z.boolean(), reason: refusal })
-)
+const automationDeleteResult = lazyZodObject(() => ({ deleted: z.boolean(), reason: refusal }))
 
 const CONFIRMS =
   'Mio first asks the person about an automation this plugin did not create (or created before it was removed or disabled); if they decline or cannot be asked, or it changes while they are asked, nothing changes and `reason` says why.'

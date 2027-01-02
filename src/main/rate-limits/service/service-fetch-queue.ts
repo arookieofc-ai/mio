@@ -1,63 +1,46 @@
 import { RateLimitServiceProviderCycles } from './service-provider-cycles'
 
+const FETCH_PRIORITY = ['full', 'codex', 'claude', 'grok', 'kimi'] as const
+type FetchKind = (typeof FETCH_PRIORITY)[number]
 type FetchCycle = (signal: AbortSignal) => Promise<void>
 
 export abstract class RateLimitServiceFetchQueue extends RateLimitServiceProviderCycles {
-  protected async fetchAll(options?: { force?: boolean }): Promise<void> {
-    if (this.isFetching) {
-      if (options?.force) {
-        this.fullFetchQueued = true
-        return this.waitForFetchIdle()
+  protected readonly queuedFetches = new Set<FetchKind>()
+
+  protected async requestFetch(kind: FetchKind, options?: { force?: boolean }): Promise<void> {
+    if (!this.isFetching) {
+      return this.runFetchQueue(this.fetchCycle(kind, options?.force ?? false))
+    }
+    if (kind === 'kimi') {
+      if (this.state.kimi === null) {
+        this.queuedFetches.add(kind)
+      } else {
+        this.queuedFetches.delete(kind)
       }
       return
     }
-    // Only user-forced refreshes bypass Retry-After; queued reruns are forced.
-    return this.runFetchQueue((signal) =>
-      this.runFetchAllCycle(signal, { force: options?.force ?? false })
-    )
+    if (options?.force) {
+      this.queuedFetches.add(kind)
+      // Explicit refresh waits for its follow-up, even if more requests arrive during it.
+      return new Promise<void>((resolve) => {
+        this.fetchIdleResolvers.push(resolve)
+      })
+    }
   }
 
-  protected async fetchCodexOnly(options?: { force?: boolean }): Promise<void> {
-    if (this.isFetching) {
-      if (options?.force) {
-        this.codexOnlyFetchQueued = true
-        return this.waitForFetchIdle()
-      }
-      return
+  private fetchCycle(kind: FetchKind, force: boolean): FetchCycle {
+    switch (kind) {
+      case 'full':
+        return (signal) => this.runFetchAllCycle(signal, { force })
+      case 'codex':
+        return (signal) => this.runFetchCodexOnlyCycle(signal)
+      case 'claude':
+        return (signal) => this.runFetchClaudeOnlyCycle(signal, { force })
+      case 'grok':
+        return (signal) => this.runFetchGrokOnlyCycle(signal)
+      case 'kimi':
+        return (signal) => this.runFetchKimiOnlyCycle(signal)
     }
-    return this.runFetchQueue((signal) => this.runFetchCodexOnlyCycle(signal))
-  }
-
-  protected async fetchClaudeOnly(options?: { force?: boolean }): Promise<void> {
-    if (this.isFetching) {
-      if (options?.force) {
-        this.claudeOnlyFetchQueued = true
-        return this.waitForFetchIdle()
-      }
-      return
-    }
-    return this.runFetchQueue((signal) =>
-      this.runFetchClaudeOnlyCycle(signal, { force: options?.force ?? false })
-    )
-  }
-
-  protected async fetchGrokOnly(options?: { force?: boolean }): Promise<void> {
-    if (this.isFetching) {
-      if (options?.force) {
-        this.grokOnlyFetchQueued = true
-        return this.waitForFetchIdle()
-      }
-      return
-    }
-    return this.runFetchQueue((signal) => this.runFetchGrokOnlyCycle(signal))
-  }
-
-  protected async fetchKimiOnly(): Promise<void> {
-    if (this.isFetching) {
-      this.missingKimiFetchQueued = this.state.kimi === null
-      return
-    }
-    return this.runFetchQueue((signal) => this.runFetchKimiOnlyCycle(signal))
   }
 
   private async runFetchQueue(first: FetchCycle): Promise<void> {
@@ -69,37 +52,26 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceProvide
         if (signal.aborted) {
           break
         }
-        // Re-read every flag after each cycle: a request can queue while any cycle runs.
         cycle = this.takeQueuedFetchCycle()
       }
     } finally {
       this.isFetching = false
-      this.resolveFetchIdleWaiters()
+      if (this.queuedFetches.size === 0) {
+        this.resolveAndClearFetchIdleWaiters()
+      }
     }
   }
 
   private takeQueuedFetchCycle(): FetchCycle | null {
-    if (this.fullFetchQueued) {
-      this.fullFetchQueued = false
-      return (signal) => this.runFetchAllCycle(signal, { force: true })
-    }
-    if (this.codexOnlyFetchQueued) {
-      this.codexOnlyFetchQueued = false
-      return (signal) => this.runFetchCodexOnlyCycle(signal)
-    }
-    if (this.claudeOnlyFetchQueued) {
-      this.claudeOnlyFetchQueued = false
-      return (signal) => this.runFetchClaudeOnlyCycle(signal, { force: true })
-    }
-    if (this.grokOnlyFetchQueued) {
-      this.grokOnlyFetchQueued = false
-      return (signal) => this.runFetchGrokOnlyCycle(signal)
-    }
-    if (this.missingKimiFetchQueued) {
-      this.missingKimiFetchQueued = false
-      if (this.state.kimi === null && this.shouldBackgroundPoll()) {
-        return (signal) => this.runFetchKimiOnlyCycle(signal)
+    // Recheck priority after each cycle, regardless of request order.
+    for (const kind of FETCH_PRIORITY) {
+      if (!this.queuedFetches.delete(kind)) {
+        continue
       }
+      if (kind === 'kimi' && (this.state.kimi !== null || !this.shouldBackgroundPoll())) {
+        return null
+      }
+      return this.fetchCycle(kind, true)
     }
     return null
   }

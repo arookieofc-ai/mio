@@ -17,50 +17,39 @@ export function TaskPageJiraStatusFilters({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const {
-    jiraHasWorkspace,
     selectedJiraStatuses,
     selectJiraStatuses,
-    jiraQuickFiltersReady,
-    jiraQuickFiltersPending,
-    jiraQuickFiltersLoading,
-    jiraStatusCatalog,
-    jiraTaskSourceScopeKey,
-    selectedJiraSiteId,
-    activeJiraPreset,
-    jiraCurrentSprint,
     jiraFavouriteFilter,
-    jiraSearchInput,
     setJiraSearchInput,
     setAppliedJiraSearch,
-    clearJiraSavedFilterSelection,
-    jiraSavedFiltersPending
+    clearJiraSavedFilterSelection
   } = model
-  if (jiraHasWorkspace) {
+  if (model.jiraHasWorkspace) {
     return null
   }
   const scopeKey = getJiraStatusCatalogScopeKey(
-    jiraTaskSourceScopeKey,
-    selectedJiraSiteId,
-    activeJiraPreset,
+    model.jiraTaskSourceScopeKey,
+    model.selectedJiraSiteId,
+    model.activeJiraPreset,
     model.jiraProjectFilter
   )
   const statuses = includeSelectedJiraStatuses(
-    jiraStatusCatalog?.scopeKey === scopeKey ? jiraStatusCatalog.items : [],
+    model.jiraStatusCatalog?.scopeKey === scopeKey ? model.jiraStatusCatalog.items : [],
     selectedJiraStatuses
   )
-  const presetJql = buildJiraPresetJql(activeJiraPreset, {
+  const presetJql = buildJiraPresetJql(model.activeJiraPreset, {
     statuses: selectedJiraStatuses,
-    currentSprint: jiraCurrentSprint
+    currentSprint: model.jiraCurrentSprint
   })
   const preview = model.jiraProjectFilter
     ? restrictJiraQueryToProject(presetJql, model.jiraProjectFilter)
     : presetJql
   const disabled =
-    !jiraQuickFiltersReady ||
-    jiraQuickFiltersLoading ||
-    jiraQuickFiltersPending ||
-    jiraSavedFiltersPending
-  if (jiraFavouriteFilter || jiraSearchInput.trim()) {
+    !model.jiraQuickFiltersReady ||
+    model.jiraQuickFiltersLoading ||
+    model.jiraQuickFiltersPending ||
+    model.jiraSavedFiltersPending
+  if (jiraFavouriteFilter || model.jiraSearchInput.trim()) {
     return (
       <p className="text-xs text-muted-foreground">
         {jiraFavouriteFilter

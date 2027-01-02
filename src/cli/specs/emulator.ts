@@ -1,19 +1,16 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec, commandWithFlags } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
+const emulatorCommand = commandWithFlags([...GLOBAL_FLAGS, 'device', 'emulator', 'worktree'])
+
 export const EMULATOR_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['emulator', 'list'],
-    summary: "List the worktree's attached emulator sessions (iOS and Android)",
-    usage: 'mio emulator list [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['emulator', 'devices'],
-    summary: 'List all emulator devices/AVDs across iOS and Android',
-    usage: 'mio emulator devices [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
+  commandSpec('emulator list [--worktree <selector>]', {
+    summary: "List the worktree's attached emulator sessions (iOS and Android)"
+  }),
+  commandSpec('emulator devices [--worktree <selector>]', {
+    summary: 'List all emulator devices/AVDs across iOS and Android'
+  }),
   {
     path: ['emulator', 'attach'],
     summary: 'Attach/start helper for a device and make it active for the worktree',
@@ -21,13 +18,10 @@ export const EMULATOR_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS, 'worktree', 'focus', 'device'],
     positionalArgs: ['device']
   },
-  {
-    path: ['emulator', 'tap'],
+  emulatorCommand('emulator tap <x> <y> [--device <id>] [--worktree <selector>]', {
     summary: 'Tap at normalized 0..1 coords (preferred for single taps)',
-    usage: 'mio emulator tap <x> <y> [--device <id>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'device', 'emulator', 'worktree', 'x', 'y'],
     positionalArgs: ['x', 'y']
-  },
+  }),
   {
     path: ['emulator', 'type'],
     summary: 'Type any text (Android without a stream: US ASCII)',
@@ -42,20 +36,14 @@ export const EMULATOR_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS, 'points', 'device', 'emulator', 'worktree'],
     positionalArgs: ['points']
   },
-  {
-    path: ['emulator', 'button'],
+  emulatorCommand('emulator button <name> [--device <id>] [--worktree <selector>]', {
     summary: 'Hardware button (home, side_button, etc.)',
-    usage: 'mio emulator button <name> [--device <id>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'device', 'emulator', 'worktree', 'name'],
     positionalArgs: ['name']
-  },
-  {
-    path: ['emulator', 'rotate'],
+  }),
+  emulatorCommand('emulator rotate <orientation> [--device <id>] [--worktree <selector>]', {
     summary: 'Rotate device',
-    usage: 'mio emulator rotate <orientation> [--device <id>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'device', 'emulator', 'worktree', 'orientation'],
     positionalArgs: ['orientation']
-  },
+  }),
   {
     path: ['emulator', 'exec'],
     summary:
@@ -63,35 +51,22 @@ export const EMULATOR_COMMAND_SPECS: CommandSpec[] = [
     usage: 'mio emulator exec --command <cmd> [--device <id>] [--worktree <selector>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'command', 'device', 'emulator', 'worktree']
   },
-  {
-    path: ['emulator', 'kill'],
+  emulatorCommand('emulator kill [--device <id>] [--worktree <selector>]', {
     destructive: true,
-    summary: 'Stop helper for device',
-    usage: 'mio emulator kill [--device <id>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'device', 'emulator', 'worktree']
-  },
-  {
-    path: ['emulator', 'shutdown'],
+    summary: 'Stop helper for device'
+  }),
+  emulatorCommand('emulator shutdown [--device <id>] [--emulator <id>] [--worktree <selector>]', {
     destructive: true,
-    summary: 'Stop helper and shut down the simulator device',
-    usage:
-      'mio emulator shutdown [--device <id>] [--emulator <id>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'device', 'emulator', 'worktree']
-  },
-  {
-    path: ['emulator', 'install'],
+    summary: 'Stop helper and shut down the simulator device'
+  }),
+  emulatorCommand('emulator install <apkPath> [--reinstall] [--device <id>]', {
     summary: 'Install an APK onto the target Android device',
-    usage: 'mio emulator install <apkPath> [--reinstall] [--device <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'device', 'emulator', 'worktree', 'path', 'reinstall'],
     positionalArgs: ['path']
-  },
-  {
-    path: ['emulator', 'launch'],
+  }),
+  emulatorCommand('emulator launch <package> [--activity <name>] [--device <id>]', {
     summary: 'Launch an Android app by package (and optional activity)',
-    usage: 'mio emulator launch <package> [--activity <name>] [--device <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'device', 'emulator', 'worktree', 'package', 'activity'],
     positionalArgs: ['package']
-  },
+  }),
   {
     path: ['emulator', 'permissions'],
     summary: 'Grant/revoke an Android runtime permission, or reset all runtime grants',
@@ -108,16 +83,10 @@ export const EMULATOR_COMMAND_SPECS: CommandSpec[] = [
     ],
     positionalArgs: ['op', 'package', 'permission']
   },
-  {
-    path: ['emulator', 'ax'],
-    summary: 'Dump the accessibility tree (Android uiautomator; iOS serve-sim AX, frames 0..1)',
-    usage: 'mio emulator ax [--device <id>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'device', 'emulator', 'worktree']
-  },
-  {
-    path: ['emulator', 'logcat'],
-    summary: 'Capture a one-shot logcat dump from the Android device',
-    usage: 'mio emulator logcat [--lines <n>] [--device <id>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'device', 'emulator', 'worktree', 'lines']
-  }
+  emulatorCommand('emulator ax [--device <id>] [--worktree <selector>]', {
+    summary: 'Dump the accessibility tree (Android uiautomator; iOS serve-sim AX, frames 0..1)'
+  }),
+  emulatorCommand('emulator logcat [--lines <n>] [--device <id>] [--worktree <selector>]', {
+    summary: 'Capture a one-shot logcat dump from the Android device'
+  })
 ]

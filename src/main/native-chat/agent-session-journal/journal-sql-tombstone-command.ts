@@ -2,16 +2,14 @@ import type Database from '../../sqlite/sync-database'
 import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { applyJournalDomainTombstone } from './journal-domain-item-removal'
 import { finishJournalSqlCommand } from './journal-sql-command-result'
-import type { JournalWriterCommand } from './journal-writer-command'
+import type { JournalCommandFor } from './journal-writer-command'
 import { JournalGoalAttachmentInverse } from './writing/journal-goal-attachment-inverse'
 
 /** Goal withdrawal uses only this handle's acknowledged proof of exclusive ownership. */
 export function applyJournalSqlTombstoneCommand(
   db: Database.Database,
   stateDirectory: string,
-  command: JournalWriterCommand & {
-    operation: Extract<JournalWriterCommand['operation'], { kind: 'tombstone' | 'goal-withdraw' }>
-  },
+  command: JournalCommandFor<'tombstone' | 'goal-withdraw'>,
   savedAt: number
 ) {
   const { target, operation } = command

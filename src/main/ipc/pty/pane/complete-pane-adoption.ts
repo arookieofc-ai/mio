@@ -31,11 +31,7 @@ import {
   reflowHeadlessTerminalToCommittedGrid
 } from '../delivery/attached-pty-size'
 import { rememberPaneKeyForPty } from './key-state'
-import {
-  pendingByPaneKey,
-  pendingPtyIdBySerializerGeneration,
-  rendererSerializerReadiness
-} from './serializer-state'
+import { rendererSerializerReadiness } from './renderer-terminal-serializer-readiness'
 
 export async function completePaneAdoption(
   args: StablePaneSpawnContext & {
@@ -101,7 +97,7 @@ export async function completePaneAdoption(
     ) {
       markNativeWindowsConptyPty(result.id)
     }
-    seedHeadlessTerminalFromSpawnResult(runtime, result, paneKey)
+    seedHeadlessTerminalFromSpawnResult(runtime, result)
     seedTerminalRestoreRecordsFromSpawnResult(runtime, result)
     try {
       await persistAdmittedStablePaneBinding({
@@ -189,14 +185,7 @@ export async function completePaneAdoption(
       paneKey,
       pid: result.pid ?? null
     })
-    const pending = pendingByPaneKey.get(paneKey)
-    rendererSerializerReadiness.beginIncarnation(
-      result.id,
-      !pending && rendererSerializerReadiness.has(result.id)
-    )
-    if (pending) {
-      pendingPtyIdBySerializerGeneration.set(pending.gen, result.id)
-    }
+    rendererSerializerReadiness.beginIncarnation(result.id, true)
     if (!args.connectionId && !result.wslDistro) {
       runtime?.reconcileHydratedTerminalLimit?.(paneKey, args.worktreeId)
     }

@@ -20,27 +20,26 @@ import {
 import { TextTooltip } from '@/components/ui/tooltip'
 import { useIsNativeChatStagedFileInScope } from '../../drafts/native-chat-draft-attachment-staging'
 
-/** A thumbnail that asks to open the viewer; it reads its image only near the viewport. `className`
- *  sizes the tile (80 px squares by default) and `imageClassName` fits the image in it. */
-export function NativeChatImageTile({
-  block,
-  runtimeContext,
-  stagedScope,
-  onOpen,
-  onRemoteImageLoaded,
-  remoteLoaded = false,
-  className = 'size-20',
-  imageClassName = 'size-full object-cover'
-}: {
+type ImageTileContentProps = {
   block: ImageRef
   runtimeContext: RuntimeFileOperationArgs | null | undefined
   stagedScope?: string | null
   onOpen: () => void
-  onRemoteImageLoaded?: (url: string) => void
-  remoteLoaded?: boolean
   className?: string
   imageClassName?: string
+}
+
+/** A thumbnail that asks to open the viewer; it reads its image only near the viewport. `className`
+ *  sizes the tile (80 px squares by default) and `imageClassName` fits the image in it. */
+export function NativeChatImageTile({
+  onRemoteImageLoaded,
+  remoteLoaded = false,
+  ...tile
+}: ImageTileContentProps & {
+  onRemoteImageLoaded?: (url: string) => void
+  remoteLoaded?: boolean
 }): React.JSX.Element {
+  const { block } = tile
   const remote = classifyRemoteImageRefBlock(block)
   const [localApprovedUrl, setLocalApprovedUrl] = useState<string | null>(null)
   const needsRemoteGate =
@@ -59,29 +58,11 @@ export function NativeChatImageTile({
           setLocalApprovedUrl(remote.url)
           onRemoteImageLoaded?.(remote.url)
         }}
-        renderLoaded={() => (
-          <NativeChatImageTileContent
-            block={block}
-            runtimeContext={runtimeContext}
-            stagedScope={stagedScope}
-            onOpen={onOpen}
-            className={className}
-            imageClassName={imageClassName}
-          />
-        )}
+        renderLoaded={() => <NativeChatImageTileContent {...tile} />}
       />
     )
   }
-  return (
-    <NativeChatImageTileContent
-      block={block}
-      runtimeContext={runtimeContext}
-      stagedScope={stagedScope}
-      onOpen={onOpen}
-      className={className}
-      imageClassName={imageClassName}
-    />
-  )
+  return <NativeChatImageTileContent {...tile} />
 }
 
 function NativeChatImageTileContent({
@@ -91,14 +72,7 @@ function NativeChatImageTileContent({
   onOpen,
   className = 'size-20',
   imageClassName = 'size-full object-cover'
-}: {
-  block: ImageRef
-  runtimeContext: RuntimeFileOperationArgs | null | undefined
-  stagedScope?: string | null
-  onOpen: () => void
-  className?: string
-  imageClassName?: string
-}): React.JSX.Element {
+}: ImageTileContentProps): React.JSX.Element {
   const t = useTranslate()
   const [near, setNear] = useState(false)
   const [thumbnailErrorSrc, setThumbnailErrorSrc] = useState<string | null>(null)

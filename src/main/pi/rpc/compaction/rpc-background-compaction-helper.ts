@@ -3,7 +3,7 @@ import { copyFile, mkdir, mkdtemp, open, rename, rm, stat, writeFile } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../../shared/schema/lazy-zod-schema'
 import { JsonlRpcAgentConnection } from '../../../jsonl-rpc/agent-connection'
 import { JsonlRpcResponseError } from '../../../jsonl-rpc/peer-reply'
 import type { StructuredAgentSessionLogger } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
@@ -83,16 +83,14 @@ export function recordUnsupportedPiModel(models: Set<string>, key: string): void
   models.add(key)
 }
 
-const compactResultSchema = lazyZodSchema(() =>
-  z.object({
-    summary: z.string().min(1),
-    firstKeptEntryId: z.string().min(1),
-    tokensBefore: z.number().nonnegative(),
-    estimatedTokensAfter: z.number().nonnegative().optional(),
-    usage: z.record(z.string(), z.unknown()).optional(),
-    details: z.unknown().optional()
-  })
-)
+const compactResultSchema = lazyZodObject(() => ({
+  summary: z.string().min(1),
+  firstKeptEntryId: z.string().min(1),
+  tokensBefore: z.number().nonnegative(),
+  estimatedTokensAfter: z.number().nonnegative().optional(),
+  usage: z.record(z.string(), z.unknown()).optional(),
+  details: z.unknown().optional()
+}))
 
 function helperEnvironment(launch: PiRpcResolvedLaunch) {
   const base = piRpcSessionlessEnvironment(launch.env ?? {})

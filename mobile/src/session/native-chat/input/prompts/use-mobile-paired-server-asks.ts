@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as z from 'zod'
-import {
-  bindDeferredRpcOperation,
-  defineRpcOperation
-} from '../../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import { subscribeSharedClientEvents } from '../../../../transport/connection/shared-client-events'
@@ -35,25 +32,17 @@ export function pairedServerAskerName(card: PairedServerAskCard): string {
   return toSafeDisplayLine(card.from.sender?.bot?.name ?? card.from.sender?.name ?? card.from.label)
 }
 
-const listCards = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'paired-server-asks.list',
-    method: 'pairedServerAsks.list',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('paired-server-asks', PairedServerAskList)
-  })
-)
+const listCards = deferredRpc.requireResultOrThrowMessage({
+  name: 'paired-server-asks.list',
+  method: 'pairedServerAsks.list',
+  read: rpcResultVariant('paired-server-asks', PairedServerAskList)
+})
 
-const decideCard = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'paired-server-asks.decide',
-    method: 'pairedServerAsks.decide',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('paired-server-ask-decision', z.looseObject({ decided: z.boolean() }))
-  })
-)
+const decideCard = deferredRpc.requireResultOrThrowMessage({
+  name: 'paired-server-asks.decide',
+  method: 'pairedServerAsks.decide',
+  read: rpcResultVariant('paired-server-ask-decision', z.looseObject({ decided: z.boolean() }))
+})
 
 /** The cards waiting on the person for one agent, by its Home chat or its id, on the host that holds
  *  them, re-read with each of its chats notices; none on a host that takes no such asks. */

@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import { assertRpcClipboardTextWriteWithinLimit } from '../../clipboard/rpc-clipboard-text-validation'
 import {
   Fill,
@@ -7,31 +7,16 @@ import {
 } from '../../../../../shared/rpc-contract/browser/browser-params'
 
 export const BROWSER_TEXT_METHODS = [
-  defineMethod({
-    name: 'browser.fill',
-    permission: 'workspace',
-    params: Fill,
-    handler: async (params, { runtime }) => {
-      await assertRpcClipboardTextWriteWithinLimit(params.value)
-      return runtime.browserFill(params)
-    }
+  workspaceMethod('browser.fill', Fill, async (params, { runtime }) => {
+    await assertRpcClipboardTextWriteWithinLimit(params.value)
+    return runtime.browserFill(params)
   }),
-  defineMethod({
-    name: 'browser.type',
-    permission: 'workspace',
-    params: Type,
-    handler: async (params, { runtime }) => {
-      await assertRpcClipboardTextWriteWithinLimit(params.input)
-      return runtime.browserType(params)
-    }
+  workspaceMethod('browser.type', Type, async (params, { runtime }) => {
+    await assertRpcClipboardTextWriteWithinLimit(params.input)
+    return runtime.browserType(params)
   }),
-  defineMethod({
-    name: 'browser.keyboardInsertText',
-    permission: 'workspace',
-    params: KeyboardInsert,
-    handler: async (params, { runtime }) => {
-      await assertRpcClipboardTextWriteWithinLimit(params.text)
-      return runtime.browserKeyboardInsertText(params)
-    }
+  workspaceMethod('browser.keyboardInsertText', KeyboardInsert, async (params, { runtime }) => {
+    await assertRpcClipboardTextWriteWithinLimit(params.text)
+    return runtime.browserKeyboardInsertText(params)
   })
 ]

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { agentKindSchema } from './telemetry-property-schemas'
 
 // Frozen at first profile load on a build that tracks milestones; a new profile is not proof of a new machine.
@@ -26,21 +26,13 @@ export const meaningfulActivityTriggerSchema = lazyZodSchema(() =>
 export type MeaningfulActivityTrigger = z.infer<typeof meaningfulActivityTriggerSchema>
 
 // Observed prompt/message submission, never inferred from a launch or provider outcome.
-export const firstAgentInteractionSchema = lazyZodSchema(() =>
-  z
-    .object({
-      source: firstAgentInteractionSourceSchema,
-      agent_kind: agentKindSchema,
-      install_cohort: milestoneInstallCohortSchema
-    })
-    .strict()
-)
+export const firstAgentInteractionSchema = lazyStrictZodObject(() => ({
+  source: firstAgentInteractionSourceSchema,
+  agent_kind: agentKindSchema,
+  install_cohort: milestoneInstallCohortSchema
+}))
 
-export const meaningfulActivityDaySchema = lazyZodSchema(() =>
-  z
-    .object({
-      trigger: meaningfulActivityTriggerSchema,
-      install_cohort: milestoneInstallCohortSchema
-    })
-    .strict()
-)
+export const meaningfulActivityDaySchema = lazyStrictZodObject(() => ({
+  trigger: meaningfulActivityTriggerSchema,
+  install_cohort: milestoneInstallCohortSchema
+}))

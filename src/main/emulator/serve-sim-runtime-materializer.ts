@@ -1,6 +1,7 @@
 import { runProcess } from '@mio/process-host'
-import { access, mkdir, readdir, readFile, realpath, rename, rm, symlink } from 'node:fs/promises'
+import { mkdir, readdir, readFile, realpath, rename, rm, symlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { pathExists } from '../filesystem/path-exists'
 import { copyPath } from '../../shared/copy-path'
 
 export type ServeSimRuntimeMaterializerOptions = {
@@ -8,15 +9,6 @@ export type ServeSimRuntimeMaterializerOptions = {
   targetRootDir: string
   version: string
   clearQuarantine?: (dir: string) => void | Promise<void>
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path)
-    return true
-  } catch {
-    return false
-  }
 }
 
 async function defaultClearQuarantine(dir: string): Promise<void> {

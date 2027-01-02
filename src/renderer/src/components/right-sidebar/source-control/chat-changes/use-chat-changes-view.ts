@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import type { NativeChatDiffTarget } from '../../../../../../shared/native-chat/tools/native-chat-turn-diffs'
 import {
@@ -37,9 +36,7 @@ export function useChatChangesView({
   worktreeId,
   worktreePath,
   filterQuery: externalFilterQuery,
-  onFilterQueryChange,
-  showInlineFilter = false,
-  emptyHint
+  onFilterQueryChange
 }: {
   worktreeId: string | null
   worktreePath: string | null
@@ -48,7 +45,6 @@ export function useChatChangesView({
   showInlineFilter?: boolean
   emptyHint?: string
 }) {
-  const t = useTranslate()
   useUiLanguageRevision()
   const { tabId, chatTitle, record, hasChatTab } = useFocusedChatTurnDiffs(worktreeId, true)
 
@@ -99,15 +95,7 @@ export function useChatChangesView({
     record?.fileLinkContext?.pathBase ?? record?.fileLinkContext?.worktreePath ?? worktreePath
   const fileLinkContext = record?.fileLinkContext ?? null
 
-  const {
-    foldOverrides,
-    defaultOpenTurnKey,
-    toggleTurnSection,
-    timeline,
-    timelineSelection,
-    timelineSelectedTurnKey,
-    handleTimelineSelect
-  } = useChatDiffTimelineState({ record, tabId, filterQuery, rootPath, viewMode })
+  const timelineState = useChatDiffTimelineState({ record, tabId, filterQuery, rootPath, viewMode })
 
   const activeTurnKey = useMemo(
     () => (record ? resolveTurnKeyForMode(record, requestedTurnKey) : null),
@@ -130,34 +118,6 @@ export function useChatChangesView({
       return []
     }
     return filterChatChangeFiles(aggregateChatSessionFiles(record, rootPath), filterQuery, rootPath)
-  }, [filterQuery, record, rootPath, viewMode])
-
-  const byTurnSections = useMemo(() => {
-    if (!record || viewMode !== 'by-turn') {
-      return []
-    }
-    const ordered = record.turnOrder.toReversed()
-    return ordered.flatMap((turnKey, index) => {
-      const diff = record.turnDiffs.get(turnKey)
-      if (!diff) {
-        return []
-      }
-      const files = filterChatChangeFiles(diff.files, filterQuery, rootPath)
-      if (files.length === 0) {
-        return []
-      }
-      const meta = record.turnMetaByKey.get(turnKey)
-      return [
-        {
-          turnKey,
-          turnNumber: meta?.turnNumber ?? record.turnOrder.length - index,
-          promptPreview: meta?.promptPreview,
-          files,
-          added: diff.added,
-          removed: diff.removed
-        }
-      ]
-    })
   }, [filterQuery, record, rootPath, viewMode])
 
   const handleOpenFile = useCallback(
@@ -240,17 +200,6 @@ export function useChatChangesView({
     [handleReveal, record]
   )
 
-  const resolvedChatTitle =
-    chatTitle ?? t('components.rightSidebar.chatChanges.untitledChat', 'Chat session')
-  const normalizedFilter = filterQuery.trim()
-  const hasAnyChanges = Boolean(record && record.sessionSummary.fileCount > 0)
-
-  const modeItems: { id: ChatChangesViewMode; label: string }[] = [
-    { id: 'current-turn', label: t('components.rightSidebar.chatChanges.modeTurn', 'Turn') },
-    { id: 'by-turn', label: t('components.rightSidebar.chatChanges.modeByTurn', 'By turn') },
-    { id: 'session', label: t('components.rightSidebar.chatChanges.modeSession', 'Session') }
-  ]
-
   return {
     record,
     hasChatTab,
@@ -261,9 +210,7 @@ export function useChatChangesView({
     viewMode,
     expandedFiles,
     toggleFile,
-    foldOverrides,
-    defaultOpenTurnKey,
-    toggleTurnSection,
+    ...timelineState,
     rootPath,
     fileLinkContext,
     activeTurnKey,
@@ -271,11 +218,6 @@ export function useChatChangesView({
     activeTurnMeta,
     currentTurnFiles,
     sessionFiles,
-    byTurnSections,
-    timeline,
-    timelineSelection,
-    timelineSelectedTurnKey,
-    handleTimelineSelect,
     handleOpenFile,
     handleReveal,
     selectMode,
@@ -284,11 +226,6 @@ export function useChatChangesView({
     handleRevealCurrentTurn,
     handleToggleSessionFile,
     handleRevealSession,
-    resolvedChatTitle,
-    normalizedFilter,
-    hasAnyChanges,
-    modeItems,
-    emptyHint,
-    showInlineFilter
+    chatTitle
   }
 }

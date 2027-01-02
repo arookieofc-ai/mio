@@ -1,3 +1,4 @@
+import { screenStateFields } from '../../hooks/screen-state-fields'
 import { useMobileTasksSelection } from '../item-detail/github-task-identity'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type {
@@ -108,18 +109,18 @@ export function useMobileTasksRouteAndItemState() {
     setTodoSourceHostId(hostId)
     setSelectedGitLabTodoRepoId(null)
   }
-  const [linearFilter, setLinearFilter] = useState<LinearFilter>('all')
-  const [linearGroupBy, setLinearGroupBy] = useState<LinearGroupBy>('none')
-  const [linearOrderBy, setLinearOrderBy] = useState<LinearOrderBy>('priority')
-  const [linearDisplayProperties, setLinearDisplayProperties] = useState<
-    ReadonlySet<LinearDisplayProperty>
-  >(() => new Set(DEFAULT_LINEAR_DISPLAY_PROPERTIES))
-  const [linearTeamPropertyTouched, setLinearTeamPropertyTouched] = useState(false)
-  const [linearWorkspaces, setLinearWorkspaces] = useState<LinearWorkspace[]>([])
-  const [selectedLinearWorkspaceId, setSelectedLinearWorkspaceId] = useState<string | 'all' | null>(
-    null
-  )
-  const [selectedLinearTeamIds, setSelectedLinearTeamIds] = useState<Set<string>>(new Set())
+  const linearView = screenStateFields({
+    linearFilter: useState<LinearFilter>('all'),
+    linearGroupBy: useState<LinearGroupBy>('none'),
+    linearOrderBy: useState<LinearOrderBy>('priority'),
+    linearDisplayProperties: useState<ReadonlySet<LinearDisplayProperty>>(
+      () => new Set(DEFAULT_LINEAR_DISPLAY_PROPERTIES)
+    ),
+    linearTeamPropertyTouched: useState(false),
+    linearWorkspaces: useState<LinearWorkspace[]>([]),
+    selectedLinearWorkspaceId: useState<string | null>(null),
+    selectedLinearTeamIds: useState<Set<string>>(new Set())
+  })
   const defaultLinearTeamSelectionRef = useRef<string[] | null>(null)
   const [showLinearConnect, setShowLinearConnect] = useState(false)
   const linearAccountBindingRef = useRef<TrackerAccountBinding | null>(null)
@@ -138,11 +139,11 @@ export function useMobileTasksRouteAndItemState() {
       ? bindTrackerAccount(client, hostCapabilities, hostId)
       : null
   }, [client, hostCapabilities, hostId])
-  const [linearApiKeyDraft, setLinearApiKeyDraft] = useState('')
-  const [linearConnectState, setLinearConnectState] = useState<'idle' | 'connecting' | 'error'>(
-    'idle'
-  )
-  const [linearConnectError, setLinearConnectError] = useState('')
+  const linearSetup = screenStateFields({
+    linearApiKeyDraft: useState(''),
+    linearConnectState: useState<'idle' | 'connecting' | 'error'>('idle'),
+    linearConnectError: useState('')
+  })
   const [taskSort, setTaskSort] = useState<TaskSort>('updated')
   const [selectedRepoIds, setSelectedRepoIds] = useState<Set<string>>(new Set())
   // Readers narrow saved ids without pruning; only user edits may drop temporarily absent server repos.
@@ -153,43 +154,38 @@ export function useMobileTasksRouteAndItemState() {
     (): ReadonlySet<string> => new Set(effectiveRepoKey ? effectiveRepoKey.split('\n') : []),
     [effectiveRepoKey]
   )
-  const [items, setItems] = useState<TaskItem[]>([])
-  const [githubPages, setGithubPages] = useState<
-    Array<Extract<TaskItem, { provider: 'github' }>[]>
-  >([])
-  const [githubCountedTotalPages, setGithubCountedTotalPages] = useState<number | null>(null)
-  const [githubPaginationLoading, setGithubPaginationLoading] = useState(false)
-  const [githubRepoSources, setGithubRepoSources] = useState<Record<string, GitHubRepoSources>>({})
-  const [githubSourceErrors, setGithubSourceErrors] = useState<GitHubIssueSourceError[]>([])
-  const [githubSourceFallbacks, setGithubSourceFallbacks] = useState<GitHubIssueSourceFallback[]>(
-    []
-  )
-  const [retryingGithubSourceRepoPaths, setRetryingGithubSourceRepoPaths] = useState<Set<string>>(
-    new Set()
-  )
-  const [githubRepoSlugCache, setGithubRepoSlugCache] = useState<
-    Record<string, GitHubRepoSlugCacheEntry | undefined>
-  >({})
-  const [query, setQuery] = useState(taskBaseQuery('issues', 'open'))
-  const [appliedQuery, setAppliedQuery] = useState(taskBaseQuery('issues', 'open'))
-  const [showFilterSheet, setShowFilterSheet] = useState(false)
+  const taskList = screenStateFields({
+    items: useState<TaskItem[]>([]),
+    githubPages: useState<Extract<TaskItem, { provider: 'github' }>[][]>([]),
+    githubCountedTotalPages: useState<number | null>(null),
+    githubPaginationLoading: useState(false),
+    githubRepoSources: useState<Record<string, GitHubRepoSources>>({}),
+    githubSourceErrors: useState<GitHubIssueSourceError[]>([]),
+    githubSourceFallbacks: useState<GitHubIssueSourceFallback[]>([]),
+    retryingGithubSourceRepoPaths: useState<Set<string>>(new Set()),
+    githubRepoSlugCache: useState<Record<string, GitHubRepoSlugCacheEntry | undefined>>({}),
+    query: useState(taskBaseQuery('issues', 'open')),
+    appliedQuery: useState(taskBaseQuery('issues', 'open')),
+    showFilterSheet: useState(false)
+  })
   const [showCreateTask, setShowCreateTask] = useState(false)
   const [showCreateTargetPicker, setShowCreateTargetPicker] = useState(false)
-  const { createTitle, setCreateTitle, createBody, setCreateBody } =
-    useTaskCreateDraft(showCreateTask)
-  const [createRepoId, setCreateRepoId] = useState<string | null>(null)
-  const [createTeamId, setCreateTeamId] = useState<string | null>(null)
-  const [linearTeams, setLinearTeams] = useState<LinearTeam[]>([])
-  const [creatingTask, setCreatingTask] = useState(false)
-  const [loading, setLoading] = useState(false)
-  // False until a list read settles, so an unread list is not shown as an empty one.
-  const [taskListSettled, setTaskListSettled] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
-  const [tasksSupportState, setTasksSupportState] = useState<TasksSupportState>({
-    kind: 'unknown',
-    client: null
+  const createDraft = useTaskCreateDraft(showCreateTask)
+  const taskStatus = screenStateFields({
+    createRepoId: useState<string | null>(null),
+    createTeamId: useState<string | null>(null),
+    linearTeams: useState<LinearTeam[]>([]),
+    creatingTask: useState(false),
+    loading: useState(false),
+    // False until a list read settles, so an unread list is not shown as an empty one.
+    taskListSettled: useState(false),
+    refreshing: useState(false),
+    tasksSupportState: useState<TasksSupportState>({
+      kind: 'unknown',
+      client: null
+    }),
+    error: useState('')
   })
-  const [error, setError] = useState('')
   const itemState = useMobileTasksItemState()
   const itemSelection = useMobileTasksSelection(
     client,
@@ -197,15 +193,15 @@ export function useMobileTasksRouteAndItemState() {
     itemState.reconcilePrFileConnection
   )
   const [itemCommentDraft, setItemCommentDraft] = useTaskCommentDraft(itemSelection.actionItem)
-  const [mergeMethodTaskItem, setMergeMethodTaskItem] = useState<
-    Extract<TaskItem, { provider: 'github' }> | Extract<TaskItem, { provider: 'gitlab' }> | null
-  >(null)
-  const [mergeMethodProjectRow, setMergeMethodProjectRow] = useState<GitHubProjectRow | null>(null)
-  const [pendingHostedMerge, setPendingHostedMerge] = useState<PendingHostedMerge | null>(null)
-  const [pendingProjectGitHubMerge, setPendingProjectGitHubMerge] =
-    useState<PendingProjectGitHubMerge | null>(null)
-  const [pendingHostedStateChange, setPendingHostedStateChange] =
-    useState<PendingHostedStateChange | null>(null)
+  const pendingReviews = screenStateFields({
+    mergeMethodTaskItem: useState<
+      Extract<TaskItem, { provider: 'github' }> | Extract<TaskItem, { provider: 'gitlab' }> | null
+    >(null),
+    mergeMethodProjectRow: useState<GitHubProjectRow | null>(null),
+    pendingHostedMerge: useState<PendingHostedMerge | null>(null),
+    pendingProjectGitHubMerge: useState<PendingProjectGitHubMerge | null>(null),
+    pendingHostedStateChange: useState<PendingHostedStateChange | null>(null)
+  })
   return {
     hostId,
     router,
@@ -251,22 +247,7 @@ export function useMobileTasksRouteAndItemState() {
     setGithubKind,
     selectedGitLabTodoRepoId,
     setSelectedGitLabTodoRepoId,
-    linearFilter,
-    setLinearFilter,
-    linearGroupBy,
-    setLinearGroupBy,
-    linearOrderBy,
-    setLinearOrderBy,
-    linearDisplayProperties,
-    setLinearDisplayProperties,
-    linearTeamPropertyTouched,
-    setLinearTeamPropertyTouched,
-    linearWorkspaces,
-    setLinearWorkspaces,
-    selectedLinearWorkspaceId,
-    setSelectedLinearWorkspaceId,
-    selectedLinearTeamIds,
-    setSelectedLinearTeamIds,
+    ...linearView,
     defaultLinearTeamSelectionRef,
     showLinearConnect,
     setShowLinearConnect,
@@ -277,78 +258,21 @@ export function useMobileTasksRouteAndItemState() {
     setShowJiraConnect,
     jiraAccountBindingRef,
     bindJiraAccountHost,
-    linearApiKeyDraft,
-    setLinearApiKeyDraft,
-    linearConnectState,
-    setLinearConnectState,
-    linearConnectError,
-    setLinearConnectError,
+    ...linearSetup,
     taskSort,
     setTaskSort,
     selectedRepoIds,
     effectiveRepoIds,
     setSelectedRepoIds,
-    items,
-    setItems,
-    githubPages,
-    setGithubPages,
-    githubCountedTotalPages,
-    setGithubCountedTotalPages,
-    githubPaginationLoading,
-    setGithubPaginationLoading,
-    githubRepoSources,
-    setGithubRepoSources,
-    githubSourceErrors,
-    setGithubSourceErrors,
-    githubSourceFallbacks,
-    setGithubSourceFallbacks,
-    retryingGithubSourceRepoPaths,
-    setRetryingGithubSourceRepoPaths,
-    githubRepoSlugCache,
-    setGithubRepoSlugCache,
-    query,
-    setQuery,
-    appliedQuery,
-    setAppliedQuery,
-    showFilterSheet,
-    setShowFilterSheet,
+    ...taskList,
     showCreateTask,
     setShowCreateTask,
     showCreateTargetPicker,
     setShowCreateTargetPicker,
-    createTitle,
-    setCreateTitle,
-    createBody,
-    setCreateBody,
-    createRepoId,
-    setCreateRepoId,
-    createTeamId,
-    setCreateTeamId,
-    linearTeams,
-    setLinearTeams,
-    creatingTask,
-    setCreatingTask,
-    loading,
-    setLoading,
-    taskListSettled,
-    setTaskListSettled,
-    refreshing,
-    setRefreshing,
-    tasksSupportState,
-    setTasksSupportState,
-    error,
-    setError,
+    ...createDraft,
+    ...taskStatus,
     ...itemSelection,
-    mergeMethodTaskItem,
-    setMergeMethodTaskItem,
-    mergeMethodProjectRow,
-    setMergeMethodProjectRow,
-    pendingHostedMerge,
-    setPendingHostedMerge,
-    pendingProjectGitHubMerge,
-    setPendingProjectGitHubMerge,
-    pendingHostedStateChange,
-    setPendingHostedStateChange,
+    ...pendingReviews,
     ...itemState,
     itemCommentDraft,
     setItemCommentDraft

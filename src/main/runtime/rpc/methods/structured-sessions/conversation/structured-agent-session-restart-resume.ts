@@ -1,7 +1,7 @@
 // Build durable-record access lazily and scope every restart offer action to agents this client renders.
 // Listing spends no offer; resume re-derives eligibility from host state, never trusts supplied ids.
 
-import { defineMethod } from '../../../core'
+import { workspaceMethod } from '../../method-by-permission'
 import {
   ensureStructuredHostInstalled,
   requireStructuredHost,
@@ -25,27 +25,21 @@ import {
 } from './terminal-worker-restart-offer-rows'
 
 export const STRUCTURED_AGENT_SESSION_RESTART_RESUME_METHODS = [
-  defineMethod({
-    name: 'agentSession.restartResumable',
-    permission: 'workspace',
-    params: RestartResumableParams,
-    handler: async (_params, ctx) => {
-      await ensureStructuredHostInstalled(ctx)
-      const host = requireStructuredHost(ctx)
-      const audience = structuredAgentsReadBy(ctx, host.knownAgentIds())
-      return {
-        sessions: await listRestartOffers(ctx.runtime, host, audience),
-        // Acted-on offers whose agent did not carry on. Optional on the wire; older clients ignore it.
-        failed: await host.restartResume.listFailures(audience)
-      }
+  workspaceMethod('agentSession.restartResumable', RestartResumableParams, async (_params, ctx) => {
+    await ensureStructuredHostInstalled(ctx)
+    const host = requireStructuredHost(ctx)
+    const audience = structuredAgentsReadBy(ctx, host.knownAgentIds())
+    return {
+      sessions: await listRestartOffers(ctx.runtime, host, audience),
+      // Acted-on offers whose agent did not carry on. Optional on the wire; older clients ignore it.
+      failed: await host.restartResume.listFailures(audience)
     }
   }),
-  defineMethod({
-    // Explicit dismissal abandons markers; dialog close only snoozes so the status-bar offer remains.
-    name: 'agentSession.restartResumableDismiss',
-    permission: 'workspace',
-    params: RestartResumableParams,
-    handler: async (params, ctx) => {
+  // Explicit dismissal abandons markers; dialog close only snoozes so the status-bar offer remains.
+  workspaceMethod(
+    'agentSession.restartResumableDismiss',
+    RestartResumableParams,
+    async (params, ctx) => {
       await ensureStructuredHostInstalled(ctx)
       const host = requireStructuredHost(ctx)
       // Offers this client was never shown stay for a client that can show them.
@@ -61,30 +55,24 @@ export const STRUCTURED_AGENT_SESSION_RESTART_RESUME_METHODS = [
         failed: await host.restartResume.listFailures(audience)
       }
     }
+  ),
+  // Reattach and ask agents to continue, for prompt/settings resume; legacy restartResume sends nothing.
+  workspaceMethod('agentSession.restartContinue', RestartResumeParams, async (params, ctx) => {
+    await ensureStructuredHostInstalled(ctx)
+    const host = requireStructuredHost(ctx)
+    return continueRestartOffers(
+      ctx.runtime,
+      host,
+      params.sessionIds,
+      structuredCallerFor(ctx).callerKey,
+      structuredAgentsReadBy(ctx, host.knownAgentIds())
+    )
   }),
-  defineMethod({
-    // Reattach and ask agents to continue, for prompt/settings resume; legacy restartResume sends nothing.
-    name: 'agentSession.restartContinue',
-    permission: 'workspace',
-    params: RestartResumeParams,
-    handler: async (params, ctx) => {
-      await ensureStructuredHostInstalled(ctx)
-      const host = requireStructuredHost(ctx)
-      return continueRestartOffers(
-        ctx.runtime,
-        host,
-        params.sessionIds,
-        structuredCallerFor(ctx).callerKey,
-        structuredAgentsReadBy(ctx, host.knownAgentIds())
-      )
-    }
-  }),
-  defineMethod({
-    // The runtime continues what a restart cut off; clients wait for it before offering the rest.
-    name: 'agentSession.restartLaunchSettled',
-    permission: 'workspace',
-    params: RestartLaunchSettledParams,
-    handler: async (params, ctx) => {
+  // The runtime continues what a restart cut off; clients wait for it before offering the rest.
+  workspaceMethod(
+    'agentSession.restartLaunchSettled',
+    RestartLaunchSettledParams,
+    async (params, ctx) => {
       const launch = ctx.runtime.structuredAgentSessionLaunchContinuation
       const caller = structuredCallerFor(ctx).callerKey
       if (params.until === 'taken') {
@@ -122,27 +110,21 @@ export const STRUCTURED_AGENT_SESSION_RESTART_RESUME_METHODS = [
         failed: await host.restartResume.listFailures(audience)
       }
     }
-  }),
-  defineMethod({
-    // Continue the exact interrupted turn, separate from restart offers; clients negotiate its capability and name a readable chat.
-    name: 'agentSession.continueInterrupted',
-    permission: 'workspace',
-    params: ContinueInterruptedParams,
-    handler: async (params, ctx) => {
+  ),
+  // Continue the exact interrupted turn, separate from restart offers; clients negotiate its capability and name a readable chat.
+  workspaceMethod(
+    'agentSession.continueInterrupted',
+    ContinueInterruptedParams,
+    async (params, ctx) => {
       await ensureStructuredHostInstalled(ctx)
       const host = requireStructuredSessionHost(ctx, params.sessionId)
       return host.restartResume.continueInterrupted(params.sessionId, params.turnItemId)
     }
-  }),
-  defineMethod({
-    // Keep published legacy reattach-only RPC answering no resume: agents now start only for work, and removal would break old clients.
-    name: 'agentSession.restartResume',
-    permission: 'workspace',
-    params: RestartResumeParams,
-    handler: async (_params, ctx) => {
-      await ensureStructuredHostInstalled(ctx)
-      requireStructuredHost(ctx)
-      return { results: [] }
-    }
+  ),
+  // Keep published legacy reattach-only RPC answering no resume: agents now start only for work, and removal would break old clients.
+  workspaceMethod('agentSession.restartResume', RestartResumeParams, async (_params, ctx) => {
+    await ensureStructuredHostInstalled(ctx)
+    requireStructuredHost(ctx)
+    return { results: [] }
   })
 ]

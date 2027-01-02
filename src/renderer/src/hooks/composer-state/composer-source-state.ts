@@ -16,269 +16,29 @@ export function useComposerSourceState(
   target: ComposerTargetState,
   external: ComposerExternalSyncState
 ): ComposerSourceState {
-  const sourceIdentityActions = useSourceIdentityActions({
-    applyLinkedWorkItem: external.githubSourceApplication.applyLinkedWorkItem,
-    branchAutoNameRef: target.asyncComposerState.branchAutoNameRef,
-    branchIntent: target.workspaceIdentityState.branchIntent,
-    branchNameOverride: target.workspaceIdentityState.branchNameOverride,
-    branchNameOverridePreservesNameEdits:
-      target.workspaceIdentityState.branchNameOverridePreservesNameEdits,
-    forkPushWarning: target.workspaceIdentityState.forkPushWarning,
-    lastAutoNameRef: target.asyncComposerState.lastAutoNameRef,
-    linkedWorkItem: target.sourceContextState.linkedWorkItem,
-    name: target.sourceContextState.name,
-    pushTarget: target.workspaceIdentityState.pushTarget,
-    setBranchNameOverride: target.workspaceIdentityState.setBranchNameOverride,
-    setBranchIntent: target.workspaceIdentityState.setBranchIntent,
-    setBranchNameOverridePreservesNameEdits:
-      target.workspaceIdentityState.setBranchNameOverridePreservesNameEdits,
-    setCreateError: target.asyncComposerState.setCreateError,
-    setForkPushWarning: target.workspaceIdentityState.setForkPushWarning,
-    setLinkDebouncedQuery: target.asyncComposerState.setLinkDebouncedQuery,
-    setLinkDirectItem: target.asyncComposerState.setLinkDirectItem,
-    setLinkPopoverOpen: target.asyncComposerState.setLinkPopoverOpen,
-    setLinkQuery: target.asyncComposerState.setLinkQuery,
-    setLinkedGitLabIssue: target.workspaceIdentityState.setLinkedGitLabIssue,
-    setLinkedGitLabMR: target.workspaceIdentityState.setLinkedGitLabMR,
-    setLinkedIssue: target.workspaceIdentityState.setLinkedIssue,
-    setLinkedPR: target.workspaceIdentityState.setLinkedPR,
-    setLinkedTaskSourceContext: target.sourceContextState.setLinkedTaskSourceContext,
-    setLinkedWorkItem: target.sourceContextState.setLinkedWorkItem,
-    setName: target.sourceContextState.setName,
-    setPushTarget: target.workspaceIdentityState.setPushTarget,
-    setReuseSelectedBranch: target.workspaceIdentityState.setReuseSelectedBranch,
-    smartSourceSelectionRef: target.asyncComposerState.smartSourceSelectionRef
-  })
+  const sourceIdentityActions = useSourceIdentityActions(
+    target,
+    external.githubSourceApplication.applyLinkedWorkItem
+  )
   const attachmentDropState = useComposerAttachmentDropState(target)
-  const targetChangeActions = useTargetChangeActions({
-    baseBranch: target.workspaceIdentityState.baseBranch,
-    branchAutoNameRef: target.asyncComposerState.branchAutoNameRef,
-    decisions: target.composerTargetStore.decisions,
-    folderSourceRepos: target.runtimeTargetSelection.folderSourceRepos,
-    hostOptions: target.composerTargetStore.hostOptions,
-    linkedWorkItem: target.sourceContextState.linkedWorkItem,
-    projectHostSetupOptions: target.runtimeTargetSelection.projectHostSetupOptions,
-    repoId: target.initialTargetState.repoId,
-    selectedRepoProjectId: target.runtimeTargetSelection.selectedRepoProjectId,
-    setBaseBranch: target.workspaceIdentityState.setBaseBranch,
-    setBranchNameOverride: target.workspaceIdentityState.setBranchNameOverride,
-    setBranchNameOverridePreservesNameEdits:
-      target.workspaceIdentityState.setBranchNameOverridePreservesNameEdits,
-    setCompareBaseRef: target.workspaceIdentityState.setCompareBaseRef,
-    setForkPushWarning: target.workspaceIdentityState.setForkPushWarning,
-    setLinkedGitLabIssue: target.workspaceIdentityState.setLinkedGitLabIssue,
-    setLinkedGitLabMR: target.workspaceIdentityState.setLinkedGitLabMR,
-    setLinkedIssue: target.workspaceIdentityState.setLinkedIssue,
-    setLinkedPR: target.workspaceIdentityState.setLinkedPR,
-    setLinkedTaskSourceContext: target.sourceContextState.setLinkedTaskSourceContext,
-    setLinkedWorkItem: target.sourceContextState.setLinkedWorkItem,
-    setProjectError: target.initialTargetState.setProjectError,
-    setPushTarget: target.workspaceIdentityState.setPushTarget,
-    setRepoId: target.sourceContextState.setRepoId,
-    setReuseEligibleBranch: target.workspaceIdentityState.setReuseEligibleBranch,
-    setReuseSelectedBranch: target.workspaceIdentityState.setReuseSelectedBranch,
-    setSelectedProjectHostSetupOverrideId:
-      target.initialTargetState.setSelectedProjectHostSetupOverrideId,
-    setSelectedProjectHostSetupOverrideHostId:
-      target.initialTargetState.setSelectedProjectHostSetupOverrideHostId,
-    setSparseDirectories: target.asyncComposerState.setSparseDirectories,
-    setSparseEnabled: target.asyncComposerState.setSparseEnabled,
-    setSparseSelectedPresetId: target.asyncComposerState.setSparseSelectedPresetId,
-    setStartFromResetHint: target.workspaceIdentityState.setStartFromResetHint,
-    smartSourceSelectionRef: target.asyncComposerState.smartSourceSelectionRef
-  })
-  const projectTargetActions = useProjectTargetActions({
-    actionableHostIds: target.composerTargetStore.actionableHostIds,
-    eligibleRepos: target.composerTargetStore.eligibleRepos,
-    handleRepoChange: targetChangeActions.handleRepoChange,
-    initialProjectGroupAppliedRef: target.initialTargetState.initialProjectGroupAppliedRef,
-    isProjectGroupTarget: target.runtimeTargetSelection.isProjectGroupTarget,
-    linkedWorkItem: target.sourceContextState.linkedWorkItem,
-    projectGroups: target.composerTargetStore.projectGroups,
-    projectHostSetups: target.composerTargetStore.projectHostSetups,
-    projectOptions: target.runtimeTargetSelection.projectOptions,
-    projects: target.composerTargetStore.projects,
-    repos: target.composerTargetStore.repos,
-    setBaseBranch: target.workspaceIdentityState.setBaseBranch,
-    setBranchNameOverride: target.workspaceIdentityState.setBranchNameOverride,
-    setBranchNameOverridePreservesNameEdits:
-      target.workspaceIdentityState.setBranchNameOverridePreservesNameEdits,
-    setForkPushWarning: target.workspaceIdentityState.setForkPushWarning,
-    setLinkedGitLabIssue: target.workspaceIdentityState.setLinkedGitLabIssue,
-    setLinkedGitLabMR: target.workspaceIdentityState.setLinkedGitLabMR,
-    setLinkedIssue: target.workspaceIdentityState.setLinkedIssue,
-    setLinkedPR: target.workspaceIdentityState.setLinkedPR,
-    setLinkedTaskSourceContext: target.sourceContextState.setLinkedTaskSourceContext,
-    setLinkedWorkItem: target.sourceContextState.setLinkedWorkItem,
-    setProjectError: target.initialTargetState.setProjectError,
-    setPushTarget: target.workspaceIdentityState.setPushTarget,
-    setRepoId: target.sourceContextState.setRepoId,
-    setReuseEligibleBranch: target.workspaceIdentityState.setReuseEligibleBranch,
-    setReuseSelectedBranch: target.workspaceIdentityState.setReuseSelectedBranch,
-    setSelectedProjectGroupId: target.initialTargetState.setSelectedProjectGroupId,
-    setSelectedProjectHostSetupOverrideHostId:
-      target.initialTargetState.setSelectedProjectHostSetupOverrideHostId,
-    setSelectedProjectHostSetupOverrideId:
-      target.initialTargetState.setSelectedProjectHostSetupOverrideId,
-    setSparseDirectories: target.asyncComposerState.setSparseDirectories,
-    setSparseEnabled: target.asyncComposerState.setSparseEnabled,
-    setSparseSelectedPresetId: target.asyncComposerState.setSparseSelectedPresetId,
-    setStartFromResetHint: target.workspaceIdentityState.setStartFromResetHint,
-    smartSourceSelectionRef: target.asyncComposerState.smartSourceSelectionRef,
-    selectedWorkspaceTarget: target.runtimeTargetSelection.selectedWorkspaceTarget,
-    workspaceHostScope: target.composerTargetStore.workspaceHostScope
-  })
-  const branchStartPointActions = useBranchStartPointActions({
-    baseBranch: target.workspaceIdentityState.baseBranch,
-    baseBranchNamesWorkspace: target.workspaceIdentityState.baseBranchNamesWorkspace,
+  const targetChangeActions = useTargetChangeActions(target)
+  const projectTargetActions = useProjectTargetActions(target, targetChangeActions.handleRepoChange)
+  const branchStartPointActions = useBranchStartPointActions(target, {
     applyLinkedGitLabWorkItem: sourceIdentityActions.applyLinkedGitLabWorkItem,
     applyLinkedWorkItem: external.githubSourceApplication.applyLinkedWorkItem,
-    branchAutoNameRef: target.asyncComposerState.branchAutoNameRef,
-    handleRepoChange: targetChangeActions.handleRepoChange,
-    initialProjectGroupAppliedRef: target.initialTargetState.initialProjectGroupAppliedRef,
-    lastAutoNoteRef: target.asyncComposerState.lastAutoNoteRef,
-    noteRef: target.asyncComposerState.noteRef,
-    setBaseBranch: target.workspaceIdentityState.setBaseBranch,
-    setBaseBranchNamesWorkspace: target.workspaceIdentityState.setBaseBranchNamesWorkspace,
-    setBranchNameOverride: target.workspaceIdentityState.setBranchNameOverride,
-    setBranchNameOverridePreservesNameEdits:
-      target.workspaceIdentityState.setBranchNameOverridePreservesNameEdits,
-    setCompareBaseRef: target.workspaceIdentityState.setCompareBaseRef,
-    setForkPushWarning: target.workspaceIdentityState.setForkPushWarning,
-    setNote: target.sourceContextState.setNote,
-    setProjectError: target.initialTargetState.setProjectError,
-    setSelectedProjectGroupId: target.initialTargetState.setSelectedProjectGroupId,
-    setPushTarget: target.workspaceIdentityState.setPushTarget,
-    setReuseEligibleBranch: target.workspaceIdentityState.setReuseEligibleBranch,
-    setReuseSelectedBranch: target.workspaceIdentityState.setReuseSelectedBranch,
-    setSparseDirectories: target.asyncComposerState.setSparseDirectories,
-    setSparseEnabled: target.asyncComposerState.setSparseEnabled,
-    setSparseSelectedPresetId: target.asyncComposerState.setSparseSelectedPresetId,
-    setStartFromResetHint: target.workspaceIdentityState.setStartFromResetHint,
-    smartSourceSelectionRef: target.asyncComposerState.smartSourceSelectionRef
+    handleRepoChange: targetChangeActions.handleRepoChange
   })
-  const githubProviderSelection = useGitHubProviderSelection({
-    baseBranchNamesWorkspace: target.workspaceIdentityState.baseBranchNamesWorkspace,
+  const githubProviderSelection = useGitHubProviderSelection(target, {
     applyLinkedWorkItem: external.githubSourceApplication.applyLinkedWorkItem,
-    branchAutoNameRef: target.asyncComposerState.branchAutoNameRef,
-    eligibleRepos: target.composerTargetStore.eligibleRepos,
-    handleBaseBranchPrSelect: branchStartPointActions.handleBaseBranchPrSelect,
-    isProjectGroupTarget: target.runtimeTargetSelection.isProjectGroupTarget,
-    lastAutoNameRef: target.asyncComposerState.lastAutoNameRef,
-    linkedWorkItem: target.sourceContextState.linkedWorkItem,
-    name: target.sourceContextState.name,
-    selectedRepo: target.runtimeTargetSelection.selectedRepo,
-    selectedRepoGitHubSourceContext: target.sourceContextState.selectedRepoGitHubSourceContext,
-    setBaseBranch: target.workspaceIdentityState.setBaseBranch,
-    setBranchNameOverride: target.workspaceIdentityState.setBranchNameOverride,
-    setBranchNameOverridePreservesNameEdits:
-      target.workspaceIdentityState.setBranchNameOverridePreservesNameEdits,
-    setCompareBaseRef: target.workspaceIdentityState.setCompareBaseRef,
-    setForkPushWarning: target.workspaceIdentityState.setForkPushWarning,
-    setLinkedGitLabIssue: target.workspaceIdentityState.setLinkedGitLabIssue,
-    setLinkedGitLabMR: target.workspaceIdentityState.setLinkedGitLabMR,
-    setLinkedIssue: target.workspaceIdentityState.setLinkedIssue,
-    setLinkedPR: target.workspaceIdentityState.setLinkedPR,
-    setLinkedTaskSourceContext: target.sourceContextState.setLinkedTaskSourceContext,
-    setLinkedWorkItem: target.sourceContextState.setLinkedWorkItem,
-    setName: target.sourceContextState.setName,
-    setPushTarget: target.workspaceIdentityState.setPushTarget,
-    setStartFromResetHint: target.workspaceIdentityState.setStartFromResetHint,
-    settings: target.composerTargetStore.settings,
-    smartSourceSelectionRef: target.asyncComposerState.smartSourceSelectionRef
+    handleBaseBranchPrSelect: branchStartPointActions.handleBaseBranchPrSelect
   })
-  const gitlabProviderSelection = useGitLabProviderSelection({
-    smartSourceSelectionRef: target.asyncComposerState.smartSourceSelectionRef,
+  const gitlabProviderSelection = useGitLabProviderSelection(target, {
     applyLinkedGitLabWorkItem: sourceIdentityActions.applyLinkedGitLabWorkItem,
-    branchAutoNameRef: target.asyncComposerState.branchAutoNameRef,
-    eligibleRepos: target.composerTargetStore.eligibleRepos,
-    handleBaseBranchMrSelect: branchStartPointActions.handleBaseBranchMrSelect,
-    isProjectGroupTarget: target.runtimeTargetSelection.isProjectGroupTarget,
-    lastAutoNameRef: target.asyncComposerState.lastAutoNameRef,
-    linkedWorkItem: target.sourceContextState.linkedWorkItem,
-    name: target.sourceContextState.name,
-    selectedRepo: target.runtimeTargetSelection.selectedRepo,
-    setBaseBranch: target.workspaceIdentityState.setBaseBranch,
-    setBranchNameOverride: target.workspaceIdentityState.setBranchNameOverride,
-    setBranchNameOverridePreservesNameEdits:
-      target.workspaceIdentityState.setBranchNameOverridePreservesNameEdits,
-    setCompareBaseRef: target.workspaceIdentityState.setCompareBaseRef,
-    setForkPushWarning: target.workspaceIdentityState.setForkPushWarning,
-    setLinkedGitLabIssue: target.workspaceIdentityState.setLinkedGitLabIssue,
-    setLinkedGitLabMR: target.workspaceIdentityState.setLinkedGitLabMR,
-    setLinkedIssue: target.workspaceIdentityState.setLinkedIssue,
-    setLinkedPR: target.workspaceIdentityState.setLinkedPR,
-    setLinkedTaskSourceContext: target.sourceContextState.setLinkedTaskSourceContext,
-    setLinkedWorkItem: target.sourceContextState.setLinkedWorkItem,
-    setName: target.sourceContextState.setName,
-    setPushTarget: target.workspaceIdentityState.setPushTarget,
-    setStartFromResetHint: target.workspaceIdentityState.setStartFromResetHint
+    handleBaseBranchMrSelect: branchStartPointActions.handleBaseBranchMrSelect
   })
-  const workItemSourceActions = useWorkItemSourceActions({
-    setBranchIntent: target.workspaceIdentityState.setBranchIntent,
-    branchAutoNameRef: target.asyncComposerState.branchAutoNameRef,
-    lastAutoNameRef: target.asyncComposerState.lastAutoNameRef,
-    name: target.sourceContextState.name,
-    repoId: target.initialTargetState.repoId,
-    reuseEligibleBranch: target.workspaceIdentityState.reuseEligibleBranch,
-    setBaseBranch: target.workspaceIdentityState.setBaseBranch,
-    setBaseBranchNamesWorkspace: target.workspaceIdentityState.setBaseBranchNamesWorkspace,
-    setBranchNameOverride: target.workspaceIdentityState.setBranchNameOverride,
-    setBranchNameOverridePreservesNameEdits:
-      target.workspaceIdentityState.setBranchNameOverridePreservesNameEdits,
-    setCompareBaseRef: target.workspaceIdentityState.setCompareBaseRef,
-    setForkPushWarning: target.workspaceIdentityState.setForkPushWarning,
-    setName: target.sourceContextState.setName,
-    setPushTarget: target.workspaceIdentityState.setPushTarget,
-    setReuseEligibleBranch: target.workspaceIdentityState.setReuseEligibleBranch,
-    setReuseSelectedBranch: target.workspaceIdentityState.setReuseSelectedBranch,
-    setStartFromResetHint: target.workspaceIdentityState.setStartFromResetHint,
-    smartSourceSelectionRef: target.asyncComposerState.smartSourceSelectionRef,
-    worktreesByRepo: target.composerTargetStore.worktreesByRepo
-  })
-  const issueSourceActions = useIssueSourceActions({
-    baseBranch: target.workspaceIdentityState.baseBranch,
-    baseBranchNamesWorkspace: target.workspaceIdentityState.baseBranchNamesWorkspace,
-    branchAutoNameRef: target.asyncComposerState.branchAutoNameRef,
-    isProjectGroupTarget: target.runtimeTargetSelection.isProjectGroupTarget,
-    lastAutoNameRef: target.asyncComposerState.lastAutoNameRef,
-    lastAutoNoteRef: target.asyncComposerState.lastAutoNoteRef,
-    linkedWorkItem: target.sourceContextState.linkedWorkItem,
-    name: target.sourceContextState.name,
-    noteRef: target.asyncComposerState.noteRef,
-    setBaseBranch: target.workspaceIdentityState.setBaseBranch,
-    setBranchNameOverride: target.workspaceIdentityState.setBranchNameOverride,
-    setBranchNameOverridePreservesNameEdits:
-      target.workspaceIdentityState.setBranchNameOverridePreservesNameEdits,
-    setCompareBaseRef: target.workspaceIdentityState.setCompareBaseRef,
-    setForkPushWarning: target.workspaceIdentityState.setForkPushWarning,
-    setLinkedGitLabIssue: target.workspaceIdentityState.setLinkedGitLabIssue,
-    setLinkedGitLabMR: target.workspaceIdentityState.setLinkedGitLabMR,
-    setLinkedIssue: target.workspaceIdentityState.setLinkedIssue,
-    setLinkedPR: target.workspaceIdentityState.setLinkedPR,
-    setLinkedTaskSourceContext: target.sourceContextState.setLinkedTaskSourceContext,
-    setLinkedWorkItem: target.sourceContextState.setLinkedWorkItem,
-    setName: target.sourceContextState.setName,
-    setNote: target.sourceContextState.setNote,
-    setPushTarget: target.workspaceIdentityState.setPushTarget,
-    setReuseEligibleBranch: target.workspaceIdentityState.setReuseEligibleBranch,
-    setReuseSelectedBranch: target.workspaceIdentityState.setReuseSelectedBranch,
-    setStartFromResetHint: target.workspaceIdentityState.setStartFromResetHint,
-    smartSourceSelectionRef: target.asyncComposerState.smartSourceSelectionRef
-  })
-  const composerNavigationActions = useComposerNavigationActions({
-    closeModal: target.composerTargetStore.closeModal,
-    creating: target.asyncComposerState.creating,
-    folderPathStatusBlocksCreate: target.runtimeTargetSelection.folderPathStatusBlocksCreate,
-    folderTargetRequiresConnection: target.runtimeTargetSelection.folderTargetRequiresConnection,
-    openSettingsPage: target.composerTargetStore.openSettingsPage,
-    openSettingsTarget: target.composerTargetStore.openSettingsTarget,
-    selectedProjectGroup: target.initialTargetState.selectedProjectGroup,
-    setActiveRuntimeEnvironmentPreference:
-      target.composerTargetStore.setActiveRuntimeEnvironmentPreference,
-    smartNameJiraSourceContext: target.sourceContextState.smartNameJiraSourceContext,
-    sourceIntentBlocksCreate: target.workspaceIdentityState.sourceIntentBlocksCreate
-  })
+  const workItemSourceActions = useWorkItemSourceActions(target)
+  const issueSourceActions = useIssueSourceActions(target)
+  const composerNavigationActions = useComposerNavigationActions(target)
   return {
     sourceIdentityActions,
     attachmentDropState,

@@ -1,9 +1,9 @@
+import { pathExists } from '../filesystem/path-exists'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { readEnvironmentVariable } from '../../shared/shell/launch/environment-overlay'
 import { isAbsolute, join } from 'node:path'
 import { homedir } from 'node:os'
 import {
-  access,
   chmod,
   constants,
   copyFile,
@@ -33,15 +33,6 @@ const MIMOCODE_HOOKS_DIR = 'mimocode-hooks'
 const PLUGIN_ONLY_CONFIG_DIR = 'config'
 const SOURCE_CONFIG_OVERLAYS_DIR = 'config-overlays'
 const LEGACY_SHARED_HOME = 'shared'
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path)
-    return true
-  } catch {
-    return false
-  }
-}
 
 async function isDirectoryFollowingLinks(path: string): Promise<boolean> {
   try {

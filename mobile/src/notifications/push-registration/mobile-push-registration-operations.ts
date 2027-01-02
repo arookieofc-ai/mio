@@ -4,7 +4,7 @@ import type {
 } from '../../../../src/shared/notifications/mobile-push-contract'
 import type { UnvalidatedRpcRequestPort } from '../../transport/rpc/unvalidated-rpc-request-port'
 import type { MobilePushToken } from './push-token'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import {
   notificationUnreadReplySchema,
@@ -13,25 +13,17 @@ import {
 
 // Skip reconciliation refusals under catch(() => null): preserve stored route state until retry, with no screen requiring a host error.
 
-export const pushRouteRegister = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'notifications.register-push-or-skip',
-    method: 'notifications.registerPush',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('push-registration', pushRouteRegistrationSchema)
-  })
-)
+export const pushRouteRegister = deferredRpc.successOrSkip({
+  name: 'notifications.register-push-or-skip',
+  method: 'notifications.registerPush',
+  read: rpcResultVariant('push-registration', pushRouteRegistrationSchema)
+})
 
-export const pushRouteUnregister = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'notifications.unregister-push-or-skip',
-    method: 'notifications.unregisterPush',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('push-unregistered', notificationUnreadReplySchema)
-  })
-)
+export const pushRouteUnregister = deferredRpc.successOrSkip({
+  name: 'notifications.unregister-push-or-skip',
+  method: 'notifications.unregisterPush',
+  read: rpcResultVariant('push-unregistered', notificationUnreadReplySchema)
+})
 
 // A cold registration may need a gateway challenge, session and register request.
 const REGISTRATION_TIMEOUT_MS = 50_000

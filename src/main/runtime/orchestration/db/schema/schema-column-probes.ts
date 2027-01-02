@@ -122,7 +122,7 @@ export function messagesTypeCheckAllowsQuestion(this: OrchestrationDb): boolean 
   return !!row && row.sql.includes("'question'")
 }
 
-const schemaColumnProbesMethods = {
+export const schemaColumnProbesMethods = {
   hasColumn,
   createMailboxDeliveryIndexesIfPossible,
   messagesTypeCheckAllowsHeartbeat,
@@ -130,7 +130,3 @@ const schemaColumnProbesMethods = {
 }
 
 export type SchemaColumnProbesMethods = typeof schemaColumnProbesMethods
-
-export function attachSchemaColumnProbes(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, schemaColumnProbesMethods)
-}

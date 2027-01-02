@@ -47,63 +47,50 @@ type SourceControlHeaderToolbarProps = SourceControlFileFilterProps & {
   toolsInFileListHeader: boolean
 }
 
-export function SourceControlHeaderToolbar({
-  filterQuery,
-  filterExpanded,
-  onFilterQueryChange,
-  onFilterExpandedChange,
-  visibleCreatePrHeaderAction,
-  hostedReview,
-  isCreatePrIntentInFlight,
-  isCreatingPr,
-  onCreatePrHeaderClick,
-  onOpenHostedReviewInChecks,
-  suppressedGitHubPRNumber,
-  onRelinkSuppressedGitHubPR,
-  panelActions,
-  onRefreshBranchCompare,
-  branchSummary,
-  compareBaseRef,
-  headDisplay = null,
-  headControl,
-  branchLineTotal,
-  operationRow,
-  graphControl,
-  toolsInFileListHeader
-}: SourceControlHeaderToolbarProps): React.JSX.Element | null {
+export function SourceControlHeaderToolbar(
+  props: SourceControlHeaderToolbarProps
+): React.JSX.Element | null {
+  const {
+    filterQuery,
+    filterExpanded,
+    onFilterQueryChange,
+    onFilterExpandedChange,
+    suppressedGitHubPRNumber,
+    headDisplay = null
+  } = props
   const embedded = useSourceControlScope() !== null
   const actionsSlot = useSourceControlHeaderActionsSlot()
   const filterProps = { filterQuery, filterExpanded, onFilterQueryChange, onFilterExpandedChange }
 
-  const reviewControl = hostedReview ? (
+  const reviewControl = props.hostedReview ? (
     <HostedReviewToolbarLink
-      review={hostedReview}
-      onOpenHostedReviewInChecks={onOpenHostedReviewInChecks}
+      review={props.hostedReview}
+      onOpenHostedReviewInChecks={props.onOpenHostedReviewInChecks}
     />
   ) : suppressedGitHubPRNumber !== null ? (
     <SuppressedGitHubPRToolbar
       number={suppressedGitHubPRNumber}
-      onRelink={onRelinkSuppressedGitHubPR}
+      onRelink={props.onRelinkSuppressedGitHubPR}
     />
-  ) : visibleCreatePrHeaderAction ? (
+  ) : props.visibleCreatePrHeaderAction ? (
     <CreatePrHeaderButton
-      action={visibleCreatePrHeaderAction}
-      isCreatePrIntentInFlight={isCreatePrIntentInFlight}
-      isCreatingPr={isCreatingPr}
-      onClick={onCreatePrHeaderClick}
+      action={props.visibleCreatePrHeaderAction}
+      isCreatePrIntentInFlight={props.isCreatePrIntentInFlight}
+      isCreatingPr={props.isCreatingPr}
+      onClick={props.onCreatePrHeaderClick}
     />
   ) : null
 
   const branchContext = (
     <SourceControlBranchContextRow
-      summary={branchSummary}
-      compareBaseRef={compareBaseRef}
+      summary={props.branchSummary}
+      compareBaseRef={props.compareBaseRef}
       headDisplay={headDisplay}
-      headControl={headControl}
-      branchLineTotal={branchLineTotal}
+      headControl={props.headControl}
+      branchLineTotal={props.branchLineTotal}
       reviewControl={reviewControl}
-      operationRow={operationRow}
-      onRetry={onRefreshBranchCompare}
+      operationRow={props.operationRow}
+      onRetry={props.onRefreshBranchCompare}
     />
   )
 
@@ -114,9 +101,9 @@ export function SourceControlHeaderToolbar({
         {actionsSlot
           ? createPortal(
               <>
-                {graphControl}
+                {props.graphControl}
                 <SourceControlFilterToggle {...filterProps} embedded />
-                <SourceControlHeaderOverflowMenu panelActions={panelActions} />
+                <SourceControlHeaderOverflowMenu panelActions={props.panelActions} />
               </>,
               actionsSlot
             )
@@ -133,7 +120,7 @@ export function SourceControlHeaderToolbar({
     )
   }
 
-  if (toolsInFileListHeader) {
+  if (props.toolsInFileListHeader) {
     return <SourceControlHeaderBlock>{branchContext}</SourceControlHeaderBlock>
   }
 
@@ -149,9 +136,9 @@ export function SourceControlHeaderToolbar({
         ) : (
           <>
             <span className="min-w-0 flex-1" aria-hidden="true" />
-            {graphControl}
+            {props.graphControl}
             <SourceControlFilterToggle {...filterProps} embedded={false} />
-            <SourceControlHeaderOverflowMenu panelActions={panelActions} />
+            <SourceControlHeaderOverflowMenu panelActions={props.panelActions} />
           </>
         )}
       </div>

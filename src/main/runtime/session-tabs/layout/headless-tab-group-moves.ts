@@ -13,22 +13,8 @@ import {
 import { randomUUID } from 'node:crypto'
 import { withSelectedTabs } from './headless-tab-group-selection'
 import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab-groups/tab-types'
-import type { RuntimeMobileSessionTabOrder } from './mobile-session-tab-order'
-import type { MioRuntimeWithPruneMobileSessionTabGroupLayout } from '../../session-lifecycle/projection/prune-mobile-session-tab-group-layout'
 
 export abstract class RuntimeHeadlessTabGroups extends RuntimeHeadlessTabProperties {
-  protected abstract resolveMobileSessionHostTabId(
-    ...args: Parameters<RuntimeMobileSessionTabOrder['resolveMobileSessionHostTabId']>
-  ): ReturnType<RuntimeMobileSessionTabOrder['resolveMobileSessionHostTabId']>
-
-  protected abstract normalizeMobileSessionTabOrder(
-    ...args: Parameters<RuntimeMobileSessionTabOrder['normalizeMobileSessionTabOrder']>
-  ): ReturnType<RuntimeMobileSessionTabOrder['normalizeMobileSessionTabOrder']>
-
-  protected abstract toMobileSessionTabsResult(
-    ...args: Parameters<MioRuntimeWithPruneMobileSessionTabGroupLayout['toMobileSessionTabsResult']>
-  ): ReturnType<MioRuntimeWithPruneMobileSessionTabGroupLayout['toMobileSessionTabsResult']>
-
   protected moveHeadlessMobileSessionTab(
     worktreeId: string,
     snapshot: RuntimeMobileSessionTabsSnapshot,

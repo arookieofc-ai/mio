@@ -23,10 +23,6 @@ export type TelegramAttachmentEntry = InboundAttachmentItem & { id: string }
 const attachmentId = (uniqueId: string | undefined, index: number): string =>
   isConnectorFileId(uniqueId) ? uniqueId : `f${index + 1}`
 
-export function hasTelegramAttachments(msg: TelegramMessage): boolean {
-  return listTelegramAttachments(msg).length > 0
-}
-
 export function listTelegramAttachments(msg: TelegramMessage): TelegramAttachmentEntry[] {
   const out: TelegramAttachmentEntry[] = []
   if (msg.photo && msg.photo.length > 0) {

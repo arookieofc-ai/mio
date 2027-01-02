@@ -20,7 +20,8 @@ import type {
 import { botHomeFolder } from '../../../bots/bot-home'
 import { namedMiollerBot } from './bots-caller-bot'
 import { readBotChats } from './bots-chats'
-import { defineMethod, InvalidArgumentError } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import { InvalidArgumentError } from '../core'
 
 // Requests waiting on one history read share one view: a stalled disk holds no work per request.
 const historyViews = new WeakMap<
@@ -44,85 +45,63 @@ async function historyView(
 }
 
 export const BOT_MEMORY_METHODS = [
-  defineMethod({
-    // The one way a fact leaves a bot's MEMORY.md: a turn end puts back any other removal.
-    name: 'bots.memory.forget',
-    permission: 'workspace',
-    params: BotMemoryForget,
-    handler: async (params, context) => {
-      context.runtime.bots.assertEnabled()
-      const { bot, caller } = namedMiollerBot(params, context)
-      return {
-        forgot: await context.runtime.bots.memory.forget(
-          bot.id,
-          botHomeFolder(bot),
-          params.fact,
-          caller ? { kind: 'bot', sessionId: caller } : { kind: 'owner' }
-        )
-      }
-    }
-  }),
-  defineMethod({
-    name: 'bots.memory.edit',
-    permission: 'workspace',
-    params: BotMemoryEdit,
-    handler: async (params, context) => {
-      context.runtime.bots.assertEnabled()
-      const { bot } = namedMiollerBot(params, context)
-      if (params.fact === undefined && params.text.trim() === '') {
-        throw new InvalidArgumentError('Missing text')
-      }
-      // A Quick add the file already states changes nothing and leaves nothing to undo.
-      let stated = false
-      await context.runtime.bots.memory.change(
+  // The one way a fact leaves a bot's MEMORY.md: a turn end puts back any other removal.
+  workspaceMethod('bots.memory.forget', BotMemoryForget, async (params, context) => {
+    context.runtime.bots.assertEnabled()
+    const { bot, caller } = namedMiollerBot(params, context)
+    return {
+      forgot: await context.runtime.bots.memory.forget(
         bot.id,
         botHomeFolder(bot),
-        { kind: 'owner' },
-        (file) => {
-          if (params.fact === undefined) {
-            const asked = quickAddBotMemoryChange(file, params.text, botMemoryDate(new Date()))
-            stated = asked.stated
-            return asked.change
-          }
-          const fact = parseBotMemoryFacts(file).find((entry) => entry.text === params.fact)
-          if (!fact) {
-            throw new InvalidArgumentError(
-              'That memory changed meanwhile. Open it again to edit it.'
-            )
-          }
-          return botMemoryChange(file, editBotMemoryFact(file, fact, params.text))
-        }
+        params.fact,
+        caller ? { kind: 'bot', sessionId: caller } : { kind: 'owner' }
       )
-      return params.fact === undefined ? { alreadyInMemory: stated } : {}
     }
   }),
-  defineMethod({
-    name: 'bots.memory.history',
-    permission: 'workspace',
-    params: BotChat,
-    handler: async (params, context) => {
-      const { runtime } = context
-      runtime.bots.assertEnabled()
-      const { bot } = namedMiollerBot(params, context)
-      const listed = runtime.bots.memory.history(bot.id)
-      let view = historyViews.get(listed)
-      if (!view) {
-        view = historyView(runtime, bot, listed)
-        historyViews.set(listed, view)
-      }
-      return { rows: await view }
+  workspaceMethod('bots.memory.edit', BotMemoryEdit, async (params, context) => {
+    context.runtime.bots.assertEnabled()
+    const { bot } = namedMiollerBot(params, context)
+    if (params.fact === undefined && params.text.trim() === '') {
+      throw new InvalidArgumentError('Missing text')
     }
-  }),
-  defineMethod({
-    name: 'bots.memory.undo',
-    permission: 'workspace',
-    params: BotMemoryUndo,
-    handler: async (params, context) => {
-      context.runtime.bots.assertEnabled()
-      const { bot } = namedMiollerBot(params, context)
-      return {
-        undone: await context.runtime.bots.memory.undo(bot.id, botHomeFolder(bot), params.id)
+    // A Quick add the file already states changes nothing and leaves nothing to undo.
+    let stated = false
+    await context.runtime.bots.memory.change(
+      bot.id,
+      botHomeFolder(bot),
+      { kind: 'owner' },
+      (file) => {
+        if (params.fact === undefined) {
+          const asked = quickAddBotMemoryChange(file, params.text, botMemoryDate(new Date()))
+          stated = asked.stated
+          return asked.change
+        }
+        const fact = parseBotMemoryFacts(file).find((entry) => entry.text === params.fact)
+        if (!fact) {
+          throw new InvalidArgumentError('That memory changed meanwhile. Open it again to edit it.')
+        }
+        return botMemoryChange(file, editBotMemoryFact(file, fact, params.text))
       }
+    )
+    return params.fact === undefined ? { alreadyInMemory: stated } : {}
+  }),
+  workspaceMethod('bots.memory.history', BotChat, async (params, context) => {
+    const { runtime } = context
+    runtime.bots.assertEnabled()
+    const { bot } = namedMiollerBot(params, context)
+    const listed = runtime.bots.memory.history(bot.id)
+    let view = historyViews.get(listed)
+    if (!view) {
+      view = historyView(runtime, bot, listed)
+      historyViews.set(listed, view)
+    }
+    return { rows: await view }
+  }),
+  workspaceMethod('bots.memory.undo', BotMemoryUndo, async (params, context) => {
+    context.runtime.bots.assertEnabled()
+    const { bot } = namedMiollerBot(params, context)
+    return {
+      undone: await context.runtime.bots.memory.undo(bot.id, botHomeFolder(bot), params.id)
     }
   })
 ]

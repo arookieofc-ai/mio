@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { joinSentences } from '../../../../../../shared/text/sentence-joining'
 import { useDetectedOptionAsAlt } from '@/lib/keyboard-layout/use-effective-mac-option-as-alt'
 import { useTranslate } from '@/i18n/use-translate'
@@ -10,15 +10,10 @@ import {
   SettingsSwitchRow
 } from '../../form-controls/SettingsFormControls'
 
-type TerminalMacKeyboardSectionProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
-
 export function TerminalMacKeyboardSection({
   settings,
   updateSettings
-}: TerminalMacKeyboardSectionProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const detectedLayout = useDetectedOptionAsAlt()
   const detectedLayoutLabel =

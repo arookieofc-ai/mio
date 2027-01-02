@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
-import { access } from 'node:fs/promises'
 import { win32 as pathWin32 } from 'node:path'
+import { pathExists } from '../../filesystem/path-exists'
 import {
   resolveAvailableWindowsTerminalShell,
   WINDOWS_GIT_BASH_SHELL
@@ -252,13 +252,6 @@ export async function resolveEffectiveWindowsTerminalShellAsync(
   }
   const available = await isGitBashAvailableAsync(options)
   return resolveAvailableWindowsTerminalShell(shell, available) ?? shell
-}
-
-function pathExists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false
-  )
 }
 
 export function isGitForWindowsBashPath(shellPath: string): boolean {

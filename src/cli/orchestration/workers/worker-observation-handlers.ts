@@ -1,8 +1,7 @@
 import type { CommandHandler } from '../../dispatch/dispatch'
-import { printResult } from '../../output/command-result-output'
 import {
+  printOrchestrationCommand,
   printOrchestrationReceipt,
-  printOrchestrationResult,
   renderOrchestrationArgv
 } from '../agent-view'
 import { WORKER_SHOW_VIEW } from './worker-agent-views'
@@ -24,11 +23,7 @@ export const ORCHESTRATION_WORKER_OBSERVATION_HANDLERS: Record<string, CommandHa
     const result = await client.call<WorkerShowResult>('orchestration.workerShow', {
       dispatch: getRequiredStringFlag(flags, 'dispatch')
     })
-    if (!flags.has('full')) {
-      printOrchestrationResult(result, json, WORKER_SHOW_VIEW)
-      return
-    }
-    printResult(result, json, (value) => {
+    printOrchestrationCommand(result, { flags, json }, WORKER_SHOW_VIEW, (value) => {
       const lines = [
         `${value.dispatch?.id ?? 'unknown'} task=${value.dispatch?.taskId ?? 'unknown'} [${value.worker.state}] stage=${value.worker.stage}`
       ]

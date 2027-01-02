@@ -1,27 +1,5 @@
-import type { ComposerModel } from './composer-model'
-
-type ComposerAsyncStateInput = Pick<
-  ComposerModel,
-  | 'agentPrompt'
-  | 'connectionId'
-  | 'decisions'
-  | 'draftLinkedWorkItemSeed'
-  | 'enableIssueAutomation'
-  | 'initialGitHubWorkItem'
-  | 'initialLinkedWorkItemSeed'
-  | 'initialName'
-  | 'initialRepoId'
-  | 'name'
-  | 'newWorkspaceDraft'
-  | 'note'
-  | 'persistDraft'
-  | 'selectedRepo'
-  | 'selectedRepoConnectionId'
-  | 'selectedRepoHookContextKey'
-  | 'selectedRepoIsGit'
-  | 'setName'
->
-
+import type { ComposerTargetContext } from './composer-target-state-contract'
+import type { ComposerIdentityModel } from './workspace-identity/identity-model'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import type {
   MioHooks,
@@ -39,27 +17,24 @@ import type {
   SmartSourceSelection
 } from './linked-work-items/source-selection-decisions'
 
-export function useComposerAsyncState(input: ComposerAsyncStateInput) {
+export function useComposerAsyncState(
+  targetState: ComposerTargetContext,
+  workspaceIdentityState: ComposerIdentityModel
+) {
+  const { agentPrompt, draftLinkedWorkItemSeed, initialLinkedWorkItemSeed, name, note, setName } =
+    targetState.sourceContextState
+  const { connectionId } = workspaceIdentityState
   const {
-    agentPrompt,
-    connectionId,
     decisions,
-    draftLinkedWorkItemSeed,
     enableIssueAutomation,
     initialGitHubWorkItem,
-    initialLinkedWorkItemSeed,
     initialName,
     initialRepoId,
-    name,
     newWorkspaceDraft,
-    note,
-    persistDraft,
-    selectedRepo,
-    selectedRepoConnectionId,
-    selectedRepoHookContextKey,
-    selectedRepoIsGit,
-    setName
-  } = input
+    persistDraft
+  } = targetState.composerTargetStore
+  const { selectedRepo, selectedRepoConnectionId, selectedRepoHookContextKey, selectedRepoIsGit } =
+    targetState.runtimeTargetSelection
   const { getInitialAutoManagedWorkspaceName, getInitialGitHubPrStartPointSelection } = decisions
 
   const [yamlHooks, setYamlHooks] = useState<MioHooks | null>(null)

@@ -8,7 +8,7 @@ import {
 } from '../../agent-session/agent-session-wire'
 import { AGENT_SESSION_THREAD_GOAL_OBJECTIVE_MAX_LENGTH } from '../../agent-session/thread-goals/agent-session-thread-goal-wire'
 import { MutationEnvelope } from './structured-agent-session-mutation-envelope'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { OptionsParams, StructuredAgent } from './structured-agent-session-core-params'
 
 export {
@@ -49,9 +49,10 @@ export const ToolCallerParams = lazyZodSchema(() =>
 )
 
 // Why optional: only a host advertising the workspace-sleep-mark capability is sent `markAsleep`.
-export const SleepWorkspaceParams = lazyZodSchema(() =>
-  z.object({ workspaceId: z.string().min(1), markAsleep: z.literal(true).optional() }).strict()
-)
+export const SleepWorkspaceParams = lazyStrictZodObject(() => ({
+  workspaceId: z.string().min(1),
+  markAsleep: z.literal(true).optional()
+}))
 
 export const AcknowledgeAttentionParams = lazyZodSchema(() =>
   OptionsParams.extend({ observedCursor: JournalCursor })
@@ -63,19 +64,17 @@ export const AvailabilityParams = lazyZodSchema(() => z.strictObject({}))
 
 /** Session pins the account; otherwise use the account/config a launch in worktree would select.
  * Send waitForListing only after the host reports one in progress; old hosts refuse the key. */
-export const ModelCatalogParams = lazyZodSchema(() =>
-  z.strictObject({
-    agent: StructuredAgent,
-    sessionId: SessionId.optional(),
-    worktree: Identifier('Invalid worktree selector').optional(),
-    waitForListing: z.boolean().optional(),
-    // Read saved data without starting a listing; gate on saved-only capability because older hosts refuse unknown keys.
-    savedOnly: z.boolean().optional(),
-    // Lists the agent's catalog again first; gate on the relist capability for the same reason.
-    relist: z.literal(true).optional(),
-    selectedModel: Identifier('Invalid selected model').optional()
-  })
-)
+export const ModelCatalogParams = lazyStrictZodObject(() => ({
+  agent: StructuredAgent,
+  sessionId: SessionId.optional(),
+  worktree: Identifier('Invalid worktree selector').optional(),
+  waitForListing: z.boolean().optional(),
+  // Read saved data without starting a listing; gate on saved-only capability because older hosts refuse unknown keys.
+  savedOnly: z.boolean().optional(),
+  // Lists the agent's catalog again first; gate on the relist capability for the same reason.
+  relist: z.literal(true).optional(),
+  selectedModel: Identifier('Invalid selected model').optional()
+}))
 
 export const ConversationCommandParams = lazyZodSchema(() =>
   z
@@ -94,83 +93,68 @@ export const ConversationCommandParams = lazyZodSchema(() =>
     })
 )
 
-export const ThreadGoalParams = lazyZodSchema(() =>
-  z
-    .object({
-      envelope: MutationEnvelope,
-      change: z.discriminatedUnion('kind', [
-        z
-          .object({
-            kind: z.literal('set'),
-            objective: z
-              .string()
-              .max(AGENT_SESSION_THREAD_GOAL_OBJECTIVE_MAX_LENGTH)
-              .refine((value) => value.trim().length > 0, 'Objective is empty')
-          })
-          .strict(),
-        z.object({ kind: z.literal('status'), status: z.enum(['active', 'paused']) }).strict(),
-        z.object({ kind: z.literal('clear') }).strict()
-      ])
-    })
-    .strict()
-)
+export const ThreadGoalParams = lazyStrictZodObject(() => ({
+  envelope: MutationEnvelope,
+  change: z.discriminatedUnion('kind', [
+    z
+      .object({
+        kind: z.literal('set'),
+        objective: z
+          .string()
+          .max(AGENT_SESSION_THREAD_GOAL_OBJECTIVE_MAX_LENGTH)
+          .refine((value) => value.trim().length > 0, 'Objective is empty')
+      })
+      .strict(),
+    z.object({ kind: z.literal('status'), status: z.enum(['active', 'paused']) }).strict(),
+    z.object({ kind: z.literal('clear') }).strict()
+  ])
+}))
 
 /** One holder per surface, not client: leaving one view must not release another view of the same session. */
-export const HoldParams = lazyZodSchema(() =>
-  z.object({ sessionId: SessionId, holderId: Identifier('Invalid holder id') }).strict()
-)
+export const HoldParams = lazyStrictZodObject(() => ({
+  sessionId: SessionId,
+  holderId: Identifier('Invalid holder id')
+}))
 
 /** Host-derived restart offers; dismiss listed session IDs, or all when absent.
  * Clients only name sessions the host listed, avoiding unknown-key requests to older hosts. */
-export const RestartResumableParams = lazyZodSchema(() =>
-  z.object({ sessionIds: z.array(SessionId).max(MAX_RESTART_RESUME_SESSIONS).optional() }).strict()
-)
+export const RestartResumableParams = lazyStrictZodObject(() => ({
+  sessionIds: z.array(SessionId).max(MAX_RESTART_RESUME_SESSIONS).optional()
+}))
 
 /** Absent selects the whole offered set; IDs narrow it. Host rechecks eligibility, excluding invented IDs. */
-export const RestartResumeParams = lazyZodSchema(() =>
-  z.object({ sessionIds: z.array(SessionId).max(MAX_RESTART_RESUME_SESSIONS).optional() }).strict()
-)
+export const RestartResumeParams = lazyStrictZodObject(() => ({
+  sessionIds: z.array(SessionId).max(MAX_RESTART_RESUME_SESSIONS).optional()
+}))
 
 /** Waits for this start's own continuation of what the last run cut off; `taken` answers once it
  *  has reserved its chats, before any agent starts. */
-export const RestartLaunchSettledParams = lazyZodSchema(() =>
-  z.object({ until: z.enum(['taken', 'settled']).optional() }).strict()
-)
+export const RestartLaunchSettledParams = lazyStrictZodObject(() => ({
+  until: z.enum(['taken', 'settled']).optional()
+}))
 
-export const HistoryParams = lazyZodSchema(() =>
-  z
-    .object({
-      sessionId: SessionId,
-      direction: z.enum(AGENT_SESSION_HISTORY_DIRECTIONS),
-      cursor: JournalCursor.optional(),
-      limit: z.number().int().positive().max(AGENT_SESSION_HISTORY_MAX_LIMIT).optional()
-    })
-    .strict()
-)
+export const HistoryParams = lazyStrictZodObject(() => ({
+  sessionId: SessionId,
+  direction: z.enum(AGENT_SESSION_HISTORY_DIRECTIONS),
+  cursor: JournalCursor.optional(),
+  limit: z.number().int().positive().max(AGENT_SESSION_HISTORY_MAX_LIMIT).optional()
+}))
 
 // Not strict: an older host ignores these params entirely, and this host must ignore a newer client's.
-export const SubscribeTurnCompletionsParams = lazyZodSchema(() =>
-  z.object({ includePrompts: z.boolean().optional() })
-)
+export const SubscribeTurnCompletionsParams = lazyZodObject(() => ({
+  includePrompts: z.boolean().optional()
+}))
 
-export const UnsubscribeParams = lazyZodSchema(() =>
-  z
-    .object({
-      sessionId: SessionId,
-      subscriptionId: Identifier('Invalid subscription id').optional()
-    })
-    .strict()
-)
+export const UnsubscribeParams = lazyStrictZodObject(() => ({
+  sessionId: SessionId,
+  subscriptionId: Identifier('Invalid subscription id').optional()
+}))
 
 /** Read-only owner classification retained for restart safety; mutation handoff is separate. */
 export const HandoffStatusParams = lazyZodSchema(() => z.object({ sessionId: SessionId }).strict())
 
-export const RewindParams = lazyZodSchema(() =>
-  z
-    .object({
-      envelope: MutationEnvelope,
-      itemId: Identifier('Invalid item id', 4096),
-      expectedEpoch: Identifier('Invalid journal epoch')
-    })
-    .strict()
-)
+export const RewindParams = lazyStrictZodObject(() => ({
+  envelope: MutationEnvelope,
+  itemId: Identifier('Invalid item id', 4096),
+  expectedEpoch: Identifier('Invalid journal epoch')
+}))

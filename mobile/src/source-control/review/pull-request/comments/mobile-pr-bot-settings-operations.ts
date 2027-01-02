@@ -1,7 +1,4 @@
-import {
-  bindDeferredRpcOperation,
-  defineRpcOperation
-} from '../../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../../transport/rpc/rpc-operation'
 import type { RpcCompatibleReader } from '../../../../transport/rpc/rpc-operation-contract'
 import { settingsMember, settingsField } from '../../../../settings/mobile-settings-projection'
 
@@ -19,12 +16,8 @@ const botOverridesReader: RpcCompatibleReader<unknown, 'bot-logins', string[]> =
   }
 }
 
-export const botOverridesRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'settings.bot-logins-or-skip',
-    method: 'settings.get',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: botOverridesReader
-  })
-)
+export const botOverridesRead = deferredRpc.successOrSkip({
+  name: 'settings.bot-logins-or-skip',
+  method: 'settings.get',
+  read: botOverridesReader
+})

@@ -3,24 +3,19 @@ import { win32 as pathWin32 } from 'node:path'
 import type { AgentHookInstallStatus } from '../../../../shared/agent-hook-listener/configuration/agent-hook-types'
 import {
   createManagedCommandMatcher,
-  removeManagedCommands
+  stripManagedHookEntries
 } from '../../../agent-hooks/installation/commands/managed-hook-command-matching'
 import { writeManagedScript } from '../../../agent-hooks/installation/scripts/managed-hook-script-write'
-import type { HookDefinition } from '../../../agent-hooks/installation/configuration/hook-config-schema'
-import {
-  hooksJsonErrorStatus,
-  readHooksJsonWithRaw
-} from '../../../agent-hooks/installation/configuration/hooks-json-read'
-import { upsertHookTrustEntries, type CodexTrustEntry } from '../../trust/toml/config-toml-trust'
+import { readHooksJsonWithRaw } from '../../../agent-hooks/installation/configuration/hooks-json-read'
+import { upsertHookTrustEntries } from '../../trust/toml/config-toml-trust'
 import '../../trust/identity/codex-trust-identity'
 import {
-  CODEX_EVENTS,
-  CODEX_EVENT_LABEL,
-  buildCodexManagedHook,
   wrapReadablePosixHookCommand,
   writeCodexHooksJson
 } from '../definitions/codex-hook-definition'
 import { grantManagedCodexHookTrust } from '../../trust/grants/codex-hook-trust-grant'
+import { codexHookStatus, codexHooksReadError } from '../definitions/codex-hook-install-status'
+import { installCodexHookEvents, stripRetiredCodexHookEvents } from './codex-managed-hook-events'
 
 import {
   type CodexManagedTrustGrantPlan,
@@ -46,13 +41,12 @@ export async function isWslHookDistroBlocked(distro: string): Promise<boolean> {
 
 /** A WSL home whose install was skipped because its distro is stopped; the relay installs later. */
 export function skippedWslHookInstallStatus(runtimeHomePath: string): AgentHookInstallStatus {
-  return {
-    agent: 'codex',
-    state: 'not_installed',
-    configPath: pathWin32.join(runtimeHomePath, 'hooks.json'),
-    managedHooksPresent: false,
-    detail: 'The WSL distro is not running; Mio installs these hooks once it runs.'
-  }
+  return codexHookStatus(
+    pathWin32.join(runtimeHomePath, 'hooks.json'),
+    'not_installed',
+    false,
+    'The WSL distro is not running; Mio installs these hooks once it runs.'
+  )
 }
 
 /**
@@ -76,47 +70,22 @@ async function installManagedHooksIntoWslRuntimeExclusively(
   }
   const { config, unparsable } = readHooksJsonWithRaw(plan.configPath)
   if (!config) {
-    return hooksJsonErrorStatus(
-      'codex',
-      plan.configPath,
-      'Could not parse Codex hooks.json',
-      unparsable
-    )
+    return codexHooksReadError(plan.configPath, unparsable)
   }
 
   const isManagedCommand = createManagedCommandMatcher('codex-hook.sh')
   const command = wrapReadablePosixHookCommand(plan.commandScriptPath)
   const nextHooks = { ...config.hooks }
-  const managedEvents = new Set<string>(CODEX_EVENTS)
-  for (const [eventName, definitions] of Object.entries(nextHooks)) {
-    if (managedEvents.has(eventName) || !Array.isArray(definitions)) {
-      continue
+  stripRetiredCodexHookEvents(nextHooks, isManagedCommand)
+  const trustEntries = installCodexHookEvents(
+    nextHooks,
+    isManagedCommand,
+    command,
+    plan.trustConfigPath,
+    {
+      kind: 'wsl'
     }
-    const cleaned = removeManagedCommands(definitions, isManagedCommand)
-    if (cleaned.length === 0) {
-      delete nextHooks[eventName]
-    } else {
-      nextHooks[eventName] = cleaned
-    }
-  }
-
-  const trustEntries: CodexTrustEntry[] = []
-  for (const eventName of CODEX_EVENTS) {
-    const current = Array.isArray(nextHooks[eventName]) ? nextHooks[eventName] : []
-    const cleaned = removeManagedCommands(current, isManagedCommand)
-    const hook = buildCodexManagedHook(command, eventName)
-    const definition: HookDefinition = { hooks: [hook] }
-    nextHooks[eventName] = [definition, ...cleaned]
-    trustEntries.push({
-      sourcePath: plan.trustConfigPath,
-      eventLabel: CODEX_EVENT_LABEL[eventName],
-      groupIndex: 0,
-      handlerIndex: 0,
-      command,
-      timeoutSec: hook.timeout,
-      statusMessage: hook.statusMessage
-    })
-  }
+  )
 
   config.hooks = nextHooks
   writeManagedScript(plan.scriptPath, getManagedScript('posix'))
@@ -146,14 +115,12 @@ async function installManagedHooksIntoWslRuntimeExclusively(
     // The distro may have stopped during the hash wait; the fallback write would start it again.
     // hooks.json is already written, so report the missing trust rather than a clean skip.
     if (grant.lane === 'fallback' && (await isWslHookDistroBlocked(plan.wslDistro))) {
-      return {
-        agent: 'codex',
-        state: 'error',
-        configPath: plan.configPath,
-        managedHooksPresent: true,
-        detail:
-          'Hooks installed but trust is pending: the WSL distro stopped before Mio could write it. Mio writes it once the distro runs.'
-      }
+      return codexHookStatus(
+        plan.configPath,
+        'error',
+        true,
+        'Hooks installed but trust is pending: the WSL distro stopped before Mio could write it. Mio writes it once the distro runs.'
+      )
     }
     if (grant.lane === 'fallback') {
       // Upsert only Mio's entries to preserve user approvals not rebuilt here.
@@ -169,13 +136,7 @@ async function installManagedHooksIntoWslRuntimeExclusively(
     }
   }
 
-  return {
-    agent: 'codex',
-    state: 'installed',
-    configPath: plan.configPath,
-    managedHooksPresent: true,
-    detail: null
-  }
+  return codexHookStatus(plan.configPath, 'installed', true)
 }
 
 export function refreshWslRuntimeUserHooks(
@@ -183,27 +144,12 @@ export function refreshWslRuntimeUserHooks(
 ): AgentHookInstallStatus {
   const { config, unparsable } = readHooksJsonWithRaw(plan.configPath)
   if (!config) {
-    return hooksJsonErrorStatus(
-      'codex',
-      plan.configPath,
-      'Could not parse Codex hooks.json',
-      unparsable
-    )
+    return codexHooksReadError(plan.configPath, unparsable)
   }
 
   const isManagedCommand = createManagedCommandMatcher('codex-hook.sh')
   const nextHooks = { ...config.hooks }
-  for (const [eventName, definitions] of Object.entries(nextHooks)) {
-    if (!Array.isArray(definitions)) {
-      continue
-    }
-    const cleaned = removeManagedCommands(definitions, isManagedCommand)
-    if (cleaned.length === 0) {
-      delete nextHooks[eventName]
-    } else {
-      nextHooks[eventName] = cleaned
-    }
-  }
+  stripManagedHookEntries(nextHooks, isManagedCommand)
   writeCodexHooksJson(plan.configPath, nextHooks)
   removeWslRuntimeManagedHookTrustEntries(plan)
   try {
@@ -212,13 +158,7 @@ export function refreshWslRuntimeUserHooks(
   } catch (error) {
     console.warn('[codex-hook-service] failed to clean stale WSL trust entries', error)
   }
-  return {
-    agent: 'codex',
-    state: 'not_installed',
-    configPath: plan.configPath,
-    managedHooksPresent: false,
-    detail: null
-  }
+  return codexHookStatus(plan.configPath, 'not_installed', false)
 }
 
 // Transport failures preserve trust; confirmed absence revokes only without a successful install.

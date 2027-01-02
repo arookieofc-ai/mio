@@ -3,26 +3,7 @@ import { usePullRequestGenerationActions } from '../../hosted-review/creation/us
 import type { ChecksPanelReviewState } from '../review-state/use-checks-panel-review-state'
 import type { ChecksPanelControllerState } from '../panel/use-checks-panel-controller-state'
 
-type ChecksPanelGenerationInput = Pick<
-  ChecksPanelReviewState,
-  | 'activePullRequestGenerationKey'
-  | 'activePullRequestGenerationRecord'
-  | 'handleBranchChangedByPullRequestGeneration'
-  | 'hostedReviewCreateProvider'
-  | 'prCreationDefaults'
-> &
-  Pick<
-    ChecksPanelControllerState,
-    | 'activeWorktreeId'
-    | 'activeWorktreePath'
-    | 'allocatePullRequestGenerationRequestId'
-    | 'branch'
-    | 'ownerTarget'
-    | 'prGenerationRecords'
-    | 'repo'
-    | 'setPullRequestGenerationRecord'
-    | 'updatePullRequestGenerationRecord'
-  >
+type ChecksPanelGenerationInput = ChecksPanelReviewState & ChecksPanelControllerState
 
 export function useChecksPanelGeneration(model: ChecksPanelGenerationInput) {
   const {

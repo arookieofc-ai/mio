@@ -5,7 +5,7 @@ import { basename, dirname, join } from 'node:path'
 import { z } from 'zod'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { parseJsonOrNull as parseJson } from '../../shared/json-stream/parse-json-or-null'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import type { ProviderProcessExit } from '../provider-process/managed-provider-process'
 import type { ArchiveDigest } from './runtime-archive-download'
 
@@ -99,17 +99,13 @@ export const RUNTIME_RELEASE_RECEIPT = '.install-complete.json'
 const RECEIPT_MAX_BYTES = 8 * 1024
 const VERSION_ORDER = new Intl.Collator(undefined, { numeric: true })
 
-const runtimeReleaseReceiptSchema = lazyZodSchema(() =>
-  z.object({
-    releaseId: z.string().regex(/^[a-f0-9]{64}(?:[a-f0-9]{64})?$/),
-    version: z.string().min(1),
-    platform: z.string(),
-    arch: z.string(),
-    members: z
-      .array(z.object({ path: z.string().min(1), bytes: z.number().int().positive() }))
-      .min(1)
-  })
-)
+const runtimeReleaseReceiptSchema = lazyZodObject(() => ({
+  releaseId: z.string().regex(/^[a-f0-9]{64}(?:[a-f0-9]{64})?$/),
+  version: z.string().min(1),
+  platform: z.string(),
+  arch: z.string(),
+  members: z.array(z.object({ path: z.string().min(1), bytes: z.number().int().positive() })).min(1)
+}))
 
 export type InstalledRuntimeRelease = {
   folder: string
@@ -117,6 +113,7 @@ export type InstalledRuntimeRelease = {
   current: boolean
 }
 
+type ReleaseProbe = 'receipt-first' | 'parallel'
 type ReleaseRead = { releaseId: string } | 'broken' | 'unreadable'
 
 export type InstalledRuntimeReleases = {
@@ -128,7 +125,8 @@ export type InstalledRuntimeReleases = {
 
 export async function resolveInstalledRuntimeRelease(
   root: string,
-  pin: ManagedRuntimePin | null
+  pin: ManagedRuntimePin | null,
+  probe: ReleaseProbe = 'receipt-first'
 ): Promise<InstalledRuntimeReleases> {
   let names: string[]
   try {
@@ -139,7 +137,7 @@ export async function resolveInstalledRuntimeRelease(
   const reads = await Promise.all(
     names
       .filter((name) => !name.startsWith('.'))
-      .map(async (name) => ({ name, read: await readRelease(join(root, name), name) }))
+      .map(async (name) => ({ name, read: await readRelease(join(root, name), name, probe) }))
   )
   const releases = reads.flatMap(({ name, read }) =>
     typeof read === 'object' ? [{ name, releaseId: read.releaseId }] : []
@@ -244,12 +242,24 @@ export async function reclaimRuntimeReleases(
   return stale.filter((_, index) => results[index]?.status === 'rejected')
 }
 
-async function readRelease(folder: string, version: string): Promise<ReleaseRead> {
+async function releaseStats(folder: string, receiptPath: string, probe: ReleaseProbe) {
+  if (probe === 'parallel') {
+    return Promise.all([lstat(folder), lstat(receiptPath)])
+  }
+  const receipt = await lstat(receiptPath)
+  return [await lstat(folder), receipt] as const
+}
+
+async function readRelease(
+  folder: string,
+  version: string,
+  probe: ReleaseProbe
+): Promise<ReleaseRead> {
   try {
     const receiptPath = join(folder, RUNTIME_RELEASE_RECEIPT)
-    const receiptStat = await lstat(receiptPath)
+    const [folderStat, receiptStat] = await releaseStats(folder, receiptPath, probe)
     if (
-      !(await lstat(folder)).isDirectory() ||
+      !folderStat.isDirectory() ||
       !receiptStat.isFile() ||
       receiptStat.size > RECEIPT_MAX_BYTES
     ) {

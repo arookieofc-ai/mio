@@ -1,11 +1,6 @@
 import type { MigrationUnsupportedPtyEntry } from '../../../shared/agent-status/contracts/agent-status-ipc-payload'
 
-type MigrationUnsupportedPtyEvent =
-  | { type: 'set'; entry: MigrationUnsupportedPtyEntry }
-  | { type: 'clear'; ptyId: string }
-
 const entriesByPtyId = new Map<string, MigrationUnsupportedPtyEntry>()
-let listener: ((event: MigrationUnsupportedPtyEvent) => void) | null = null
 let persistenceListener: ((entries: MigrationUnsupportedPtyEntry[]) => void) | null = null
 
 export function getMigrationUnsupportedPtySnapshot(): MigrationUnsupportedPtyEntry[] {
@@ -20,32 +15,12 @@ export function setMigrationUnsupportedPtyPersistenceListener(
 
 export function setMigrationUnsupportedPty(entry: MigrationUnsupportedPtyEntry): void {
   entriesByPtyId.set(entry.ptyId, entry)
-  listener?.({ type: 'set', entry })
   persistenceListener?.(getMigrationUnsupportedPtySnapshot())
 }
 
 export function clearMigrationUnsupportedPty(ptyId: string): void {
   if (!entriesByPtyId.delete(ptyId)) {
     return
-  }
-  listener?.({ type: 'clear', ptyId })
-  persistenceListener?.(getMigrationUnsupportedPtySnapshot())
-}
-
-export function clearMigrationUnsupportedPtysForPaneKey(paneKey: string): void {
-  const ptyIdsToClear: string[] = []
-  for (const [ptyId, entry] of entriesByPtyId) {
-    if (entry.paneKey === paneKey) {
-      ptyIdsToClear.push(ptyId)
-    }
-  }
-  if (ptyIdsToClear.length === 0) {
-    return
-  }
-  // Batch persistence while still emitting individual renderer clear events.
-  for (const ptyId of ptyIdsToClear) {
-    entriesByPtyId.delete(ptyId)
-    listener?.({ type: 'clear', ptyId })
   }
   persistenceListener?.(getMigrationUnsupportedPtySnapshot())
 }

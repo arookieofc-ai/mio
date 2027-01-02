@@ -1,3 +1,4 @@
+import { setThenPersist, persistThenSet } from './ui-preference-writes'
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import { normalizeSidebarBotsHeight } from '../../../../../shared/sidebar-bots-height'
 import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../../../shared/bots/bot-sidebar-view'
@@ -7,15 +8,11 @@ import { botChatFoldKey, withBotChatFold } from '../../../../../shared/bots/bot-
 export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
   return {
     hideBotCreatedWorkspaces: true,
-    setHideBotCreatedWorkspaces: (v) => {
-      set({ hideBotCreatedWorkspaces: v })
-      window.api.ui.set({ hideBotCreatedWorkspaces: v }).catch(console.error)
-    },
+    setHideBotCreatedWorkspaces: (v) => setThenPersist(set, { hideBotCreatedWorkspaces: v }),
     botSidebarView: DEFAULT_BOT_SIDEBAR_VIEW,
     setBotSidebarView: (patch) => {
       const botSidebarView = { ...get().botSidebarView, ...patch }
-      set({ botSidebarView })
-      window.api.ui.set({ botSidebarView }).catch(console.error)
+      setThenPersist(set, { botSidebarView })
     },
     botChatFolds: {},
     botChatFold: (hostId, botId, chatId) =>
@@ -23,19 +20,12 @@ export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): 
     setBotChatFold: (hostId, botId, chatId, fold) => {
       const key = botChatFoldKey(hostId, botId, chatId)
       const botChatFolds = withBotChatFold(get().botChatFolds, key, fold)
-      set({ botChatFolds })
-      window.api.ui.set({ botChatFolds }).catch(console.error)
+      setThenPersist(set, { botChatFolds })
     },
     sidebarBotsHeight: null,
-    setSidebarBotsHeight: (height) => {
-      const normalized = normalizeSidebarBotsHeight(height)
-      window.api.ui.set({ sidebarBotsHeight: normalized }).catch(console.error)
-      set({ sidebarBotsHeight: normalized })
-    },
+    setSidebarBotsHeight: (height) =>
+      persistThenSet(set, { sidebarBotsHeight: normalizeSidebarBotsHeight(height) }),
     sidebarProjectsFirst: false,
-    setSidebarProjectsFirst: (sidebarProjectsFirst) => {
-      set({ sidebarProjectsFirst })
-      window.api.ui.set({ sidebarProjectsFirst }).catch(console.error)
-    }
+    setSidebarProjectsFirst: (sidebarProjectsFirst) => setThenPersist(set, { sidebarProjectsFirst })
   }
 }

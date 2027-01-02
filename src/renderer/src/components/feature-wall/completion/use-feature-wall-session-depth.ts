@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { AgentsStepId } from '../../../../../shared/feature-education/explore/agents-orchestration-steps'
 import type { FeatureWallWorkflowId } from '../../../../../shared/feature-education/explore/feature-wall-workflows'
-import type { FeatureWallTourDepthSummary } from '../../../../../shared/feature-education/explore/feature-wall-tour-depth'
-import { buildFeatureWallTourDepthSummary } from '../../../../../shared/feature-education/explore/feature-wall-tour-depth'
+import {
+  buildFeatureWallTourDepthSummary,
+  type FeatureWallTourDepthSummary
+} from '../../../../../shared/feature-education/explore/feature-wall-tour-depth'
 import type { ReviewStepId } from '../../../../../shared/feature-education/explore/review-steps'
 import type { WorkbenchStepId } from '../../../../../shared/feature-education/explore/workbench-steps'
 import { getFeatureWallCompletionProgress } from './feature-wall-completion-progress'
@@ -27,6 +29,22 @@ export type FeatureWallSessionDepthTracker = {
   getTourDepthSummary: () => FeatureWallTourDepthSummary
 }
 
+function emptySession(): {
+  visitedWorkflows: Set<FeatureWallWorkflowId>
+  visitedAgentSteps: Set<AgentsStepId>
+  visitedWorkbenchSteps: Set<WorkbenchStepId>
+  visitedReviewSteps: Set<ReviewStepId>
+  lastGroupId: FeatureWallWorkflowId | null
+} {
+  return {
+    visitedWorkflows: new Set(),
+    visitedAgentSteps: new Set(),
+    visitedWorkbenchSteps: new Set(),
+    visitedReviewSteps: new Set(),
+    lastGroupId: null
+  }
+}
+
 export function useFeatureWallSessionDepth(
   input: FeatureWallSessionDepthInput
 ): FeatureWallSessionDepthTracker {
@@ -41,30 +59,18 @@ export function useFeatureWallSessionDepth(
     aiCommitPrConfigured,
     onTourDepthSummaryChange
   } = input
-  const sessionDepthRef = useRef<{
-    visitedWorkflows: Set<FeatureWallWorkflowId>
-    visitedAgentSteps: Set<AgentsStepId>
-    visitedWorkbenchSteps: Set<WorkbenchStepId>
-    visitedReviewSteps: Set<ReviewStepId>
-    lastGroupId: FeatureWallWorkflowId | null
-  }>(undefined!)
-  if (sessionDepthRef.current == null) {
-    sessionDepthRef.current = {
-      visitedWorkflows: new Set(),
-      visitedAgentSteps: new Set(),
-      visitedWorkbenchSteps: new Set(),
-      visitedReviewSteps: new Set(),
-      lastGroupId: null
+  const sessionDepthRef = useRef<ReturnType<typeof emptySession> | null>(null)
+  const getSession = useCallback((): ReturnType<typeof emptySession> => {
+    if (sessionDepthRef.current == null) {
+      sessionDepthRef.current = emptySession()
     }
-  }
+    return sessionDepthRef.current
+  }, [])
 
   const getTourDepthSummary = useCallback((): FeatureWallTourDepthSummary => {
-    const session = sessionDepthRef.current
+    const session = getSession()
     const progress = getFeatureWallCompletionProgress({
-      visitedWorkflows: session.visitedWorkflows,
-      visitedAgentSteps: session.visitedAgentSteps,
-      visitedWorkbenchSteps: session.visitedWorkbenchSteps,
-      visitedReviewSteps: session.visitedReviewSteps,
+      ...session,
       hasConnectedTaskSource,
       isCheckingTaskSources,
       hasUsageAccount,
@@ -75,15 +81,12 @@ export function useFeatureWallSessionDepth(
     })
     return buildFeatureWallTourDepthSummary({
       ...progress,
-      visitedWorkflows: session.visitedWorkflows,
-      visitedAgentSteps: session.visitedAgentSteps,
-      visitedWorkbenchSteps: session.visitedWorkbenchSteps,
-      visitedReviewSteps: session.visitedReviewSteps,
-      lastGroupId: session.lastGroupId
+      ...session
     })
   }, [
     aiCommitPrConfigured,
     browserUseSkillInstalled,
+    getSession,
     githubConfigured,
     hasConnectedTaskSource,
     hasUsageAccount,
@@ -105,46 +108,40 @@ export function useFeatureWallSessionDepth(
     wasOpenRef.current = true
     if (openedNow) {
       // Reset per-session depth without importing persisted completion into telemetry.
-      sessionDepthRef.current = {
-        visitedWorkflows: new Set(),
-        visitedAgentSteps: new Set(),
-        visitedWorkbenchSteps: new Set(),
-        visitedReviewSteps: new Set(),
-        lastGroupId: null
-      }
+      sessionDepthRef.current = emptySession()
     }
     publishTourDepthSummary()
   }, [isOpen, publishTourDepthSummary])
 
   const markWorkflowVisitedForSession = useCallback(
     (id: FeatureWallWorkflowId): void => {
-      const session = sessionDepthRef.current
+      const session = getSession()
       session.lastGroupId = id
       session.visitedWorkflows.add(id)
       publishTourDepthSummary()
     },
-    [publishTourDepthSummary]
+    [getSession, publishTourDepthSummary]
   )
   const markAgentStepVisitedForSession = useCallback(
     (id: AgentsStepId): void => {
-      sessionDepthRef.current.visitedAgentSteps.add(id)
+      getSession().visitedAgentSteps.add(id)
       publishTourDepthSummary()
     },
-    [publishTourDepthSummary]
+    [getSession, publishTourDepthSummary]
   )
   const markWorkbenchStepVisitedForSession = useCallback(
     (id: WorkbenchStepId): void => {
-      sessionDepthRef.current.visitedWorkbenchSteps.add(id)
+      getSession().visitedWorkbenchSteps.add(id)
       publishTourDepthSummary()
     },
-    [publishTourDepthSummary]
+    [getSession, publishTourDepthSummary]
   )
   const markReviewStepVisitedForSession = useCallback(
     (id: ReviewStepId): void => {
-      sessionDepthRef.current.visitedReviewSteps.add(id)
+      getSession().visitedReviewSteps.add(id)
       publishTourDepthSummary()
     },
-    [publishTourDepthSummary]
+    [getSession, publishTourDepthSummary]
   )
 
   return {

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
-import { access, mkdir, readFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { applyEdits, modify, parse as parseJsonc, type ParseError } from 'jsonc-parser'
+import { pathExists as pathExistsAsync } from '../../filesystem/path-exists'
 import { resolveAbsoluteDirOverride } from '../../../shared/file-access/absolute-dir-override'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
 import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
@@ -14,15 +15,6 @@ import type { TuiAgentConfig } from '../../../shared/agent-launch/catalog/tui-ag
 import { cursorWorkspaceSlug } from '../../../shared/agent-launch/cursor-workspace-slug'
 
 export type AgentTrustPreset = NonNullable<TuiAgentConfig['preflightTrust']>
-
-async function pathExistsAsync(targetPath: string): Promise<boolean> {
-  try {
-    await access(targetPath)
-    return true
-  } catch {
-    return false
-  }
-}
 
 // Prewrite workspace trust so first-launch menus cannot consume a drafted URL as input.
 // Trust artifacts preserve the agent’s approval and sandbox policy.

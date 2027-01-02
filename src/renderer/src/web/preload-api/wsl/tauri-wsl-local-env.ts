@@ -1,3 +1,5 @@
+import type { RpcMethodName } from '../../../../../shared/rpc-contract/rpc-params-catalog.generated'
+import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
 import { isTauriLocalRuntimeEnvironmentId } from '../../tauri-runtime-startup'
 import { requireActiveEnvironmentOrNull } from '../../runtime/client/web-runtime-session'
 
@@ -10,4 +12,12 @@ export function requireTauriLocalEnvironment(): void {
   if (!environment || !isTauriLocalRuntimeEnvironmentId(environment.id)) {
     throw new Error('WSL host operations require the local Tauri runtime.')
   }
+}
+
+export function callLocalWsl<TResult>(
+  method: Extract<RpcMethodName, `wslHosts.${string}` | `wslMove.${string}`>,
+  ...args: [params?: unknown, timeoutMs?: number, responseTimeoutMs?: number]
+): Promise<TResult> {
+  requireTauriLocalEnvironment()
+  return callRuntimeResult<TResult>(method, ...args)
 }

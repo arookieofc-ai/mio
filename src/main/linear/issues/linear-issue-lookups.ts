@@ -11,13 +11,7 @@ import { getRequiredEntry } from './context/issue-context-resolution'
 import { readLinearIssueDetail } from './linear-issue-detail'
 import { getDescriptionImageUrls } from './linear-description-images'
 import {
-  ATTACHMENT_BY_UUID_QUERY,
-  COMMENT_BY_UUID_QUERY,
-  ISSUE_BY_UUID_QUERY,
   SEARCH_ISSUES_QUERY,
-  type LinearAttachmentByUuidResponse,
-  type LinearCommentByUuidResponse,
-  type LinearIssueByUuidResponse,
   type LinearIssueConnectionResponse,
   type LinearRawVariables
 } from './linear-issue-query-documents'
@@ -27,9 +21,9 @@ import {
   sortAndLimitIssues
 } from './linear-issue-query-support'
 import {
-  mapRawAttachmentWriteRecord,
-  mapRawCommentWriteRecord,
-  mapRawIssueWriteRecord,
+  readAttachmentWriteRecord,
+  readCommentWriteRecord,
+  readIssueWriteRecord,
   runLinearLookup,
   type LinearAttachmentWriteRecord,
   type LinearCommentWriteRecord,
@@ -106,18 +100,7 @@ export async function getIssueByUuidForAgent(
     return null
   }
 
-  return runLinearLookup(
-    entry,
-    async () => {
-      const result = await entry.client.client.rawRequest<
-        LinearIssueByUuidResponse,
-        LinearRawVariables
-      >(ISSUE_BY_UUID_QUERY, { id })
-      const issue = result.data?.issue ?? null
-      return issue ? mapRawIssueWriteRecord(issue) : null
-    },
-    signal
-  )
+  return runLinearLookup(entry, () => readIssueWriteRecord(entry.client, id), signal)
 }
 
 export async function getCommentByUuidForAgent(
@@ -133,18 +116,7 @@ export async function getCommentByUuidForAgent(
     return null
   }
 
-  return runLinearLookup(
-    entry,
-    async () => {
-      const result = await entry.client.client.rawRequest<
-        LinearCommentByUuidResponse,
-        LinearRawVariables
-      >(COMMENT_BY_UUID_QUERY, { id })
-      const comment = result.data?.comment
-      return comment ? mapRawCommentWriteRecord(comment) : null
-    },
-    signal
-  )
+  return runLinearLookup(entry, () => readCommentWriteRecord(entry.client, id), signal)
 }
 
 export async function getAttachmentByUuidForAgent(
@@ -157,18 +129,7 @@ export async function getAttachmentByUuidForAgent(
     return null
   }
 
-  return runLinearLookup(
-    entry,
-    async () => {
-      const result = await entry.client.client.rawRequest<
-        LinearAttachmentByUuidResponse,
-        LinearRawVariables
-      >(ATTACHMENT_BY_UUID_QUERY, { id })
-      const attachment = result.data?.attachment
-      return attachment ? mapRawAttachmentWriteRecord(attachment) : null
-    },
-    signal
-  )
+  return runLinearLookup(entry, () => readAttachmentWriteRecord(entry.client, id), signal)
 }
 
 export async function getIssueCommentThreadRoot(

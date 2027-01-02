@@ -5,11 +5,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MioRuntimeService } from '../../../mio-runtime'
 import { MioRuntimeRpcServer } from '../runtime-rpc'
+import { freezePairingDate, installPairingRelay } from './pairing-relay.test-fixture'
 import { createOwnerPairingOffer } from './pairing-offer-requests'
-
-const RELAY_HOST_ID = 'relayHostId00001'
-const NOW = 1_800_000_000_000
-const INVITE_EXPIRES_AT = NOW + 60_000
 
 describe('pairing a loopback-pinned server', () => {
   afterEach(() => {
@@ -17,9 +14,7 @@ describe('pairing a loopback-pinned server', () => {
   })
 
   it('mints a Relay-only mobile offer and keeps listening on loopback', async () => {
-    // Only Date: the offer schema checks invite expiry against now; server timers stay real.
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(NOW)
+    freezePairingDate()
     const userDataPath = mkdtempSync(join(tmpdir(), 'mio-loopback-pinned-pairing-'))
     const server = new MioRuntimeRpcServer({
       runtime: new MioRuntimeService(),
@@ -29,33 +24,7 @@ describe('pairing a loopback-pinned server', () => {
       pinnedBindHost: '127.0.0.1'
     })
     await server.start()
-    server.setMobileRelayPairingProvider({
-      createPairingRelay: async (relayDeviceId) => ({
-        relay: {
-          v: 1,
-          directorUrl: 'https://director.example.com',
-          cellUrl: 'https://cell.example.com',
-          assignmentEpoch: 1,
-          relayHostId: RELAY_HOST_ID,
-          inviteToken: 'A'.repeat(43),
-          e2eeFraming: 2,
-          inviteExpiresAt: INVITE_EXPIRES_AT
-        },
-        binding: {
-          relayHostId: RELAY_HOST_ID,
-          relayDeviceId,
-          ownerIdentityKey: 'owner',
-          inviteExpiresAt: INVITE_EXPIRES_AT
-        }
-      }),
-      onDeviceRevokeQueued: () => {},
-      getEndpoints: async () => {
-        throw new Error('unused')
-      },
-      provisionRelay: async () => {
-        throw new Error('unused')
-      }
-    })
+    installPairingRelay(server)
     const noRouteLookup = async (): Promise<null> => null
     try {
       const relayOffer = await createOwnerPairingOffer(

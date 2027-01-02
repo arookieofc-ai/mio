@@ -4,19 +4,7 @@ import { useEffect } from 'react'
 import type { ChecksPanelControllerState } from '../panel/use-checks-panel-controller-state'
 import type { ChecksPanelContextState } from '../review-state/use-checks-panel-context-state'
 
-type ChecksPanelConflictRefreshInput = Pick<
-  ChecksPanelControllerState,
-  | 'activeWorktreeId'
-  | 'branch'
-  | 'conflictSummaryRefreshKeyRef'
-  | 'fetchPRForBranch'
-  | 'repo'
-  | 'setConflictDetailsRefreshing'
-> &
-  Pick<
-    ChecksPanelContextState,
-    'fallbackGitHubPRNumber' | 'isFolder' | 'linkedPR' | 'pr' | 'prCacheKey'
-  >
+type ChecksPanelConflictRefreshInput = ChecksPanelControllerState & ChecksPanelContextState
 
 export function useChecksPanelConflictRefresh(model: ChecksPanelConflictRefreshInput) {
   const {

@@ -5,16 +5,14 @@ import type {
 } from './openidea-coverage'
 import type { WorkspaceDebugPreset } from './openidea-debug'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { WorktreeSelector } from '../filesystem/files-target-params'
 
-export const OpenIdeaSourceTest = lazyZodSchema(() =>
-  z.object({
-    relativePath: z.string().min(1).max(32768),
-    line: z.number().int().positive().max(1_000_000),
-    name: z.string().min(1).max(512)
-  })
-)
+export const OpenIdeaSourceTest = lazyZodObject(() => ({
+  relativePath: z.string().min(1).max(32768),
+  line: z.number().int().positive().max(1_000_000),
+  name: z.string().min(1).max(512)
+}))
 export type OpenIdeaSourceTest = z.infer<typeof OpenIdeaSourceTest>
 
 export const OpenIdeaRunParams = lazyZodSchema(() => {

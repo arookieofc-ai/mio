@@ -18,33 +18,20 @@ export function TaskPageLinearFilters({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const {
-    settings,
     setTaskResumeState,
-    linearModeOptions,
     linearTaskSourceContext,
     linearMode,
-    linearLoading,
     linearSearchInput,
     setLinearSearchInput,
     setAppliedLinearSearch,
-    linearAttributeFilterWorkspaceId,
-    linearAttributeFilter,
     setLinearRefreshNonce,
     linearProjectSearchInput,
     setLinearProjectSearchInput,
     setAppliedLinearProjectSearch,
     linearProjectsLoading,
     selectedLinearProject,
-    linearProjectDetailLoading,
     linearCustomViewsLoading,
-    linearCustomViewContentsLoading,
-    selectLinearMode,
     availableTeams,
-    linearTeamSelection,
-    linearTeamOptions,
-    linearAttributePrimaryTeam,
-    applyLinearAttributeFilter,
-    showLinearAttributeFilters,
     setNewLinearProjectOpen,
     setNewLinearProjectName,
     setNewLinearProjectDescription,
@@ -65,17 +52,17 @@ export function TaskPageLinearFilters({
   const inputRef = useRef<HTMLInputElement>(null)
   const issueMode = linearMode === 'issues' || linearMode === 'in-mio'
   const busy = issueMode
-    ? linearLoading
+    ? model.linearLoading
     : linearMode === 'projects'
-      ? linearProjectsLoading || linearProjectDetailLoading
-      : linearCustomViewsLoading || linearCustomViewContentsLoading
+      ? linearProjectsLoading || model.linearProjectDetailLoading
+      : linearCustomViewsLoading || model.linearCustomViewContentsLoading
   const views = (
     <RailPageViews
       label={t('auto.components.TaskPage.0cbf7e5cf3', 'Linear task mode')}
       value={linearMode}
-      onValueChange={selectLinearMode}
-      onReselect={selectLinearMode}
-      items={linearModeOptions.map((mode) => ({
+      onValueChange={model.selectLinearMode}
+      onReselect={model.selectLinearMode}
+      items={model.linearModeOptions.map((mode) => ({
         value: mode.id,
         label: mode.label,
         tooltip:
@@ -248,15 +235,15 @@ export function TaskPageLinearFilters({
   ) : null
   return (
     <LinearIssueAttributeFilterDropdowns
-      enabled={issueMode && showLinearAttributeFilters}
-      value={linearAttributeFilter}
-      onChange={applyLinearAttributeFilter}
-      workspaceId={linearAttributeFilterWorkspaceId}
-      primaryTeam={linearAttributePrimaryTeam}
-      selectedTeamIds={[...linearTeamSelection]}
-      availableTeams={linearTeamOptions}
+      enabled={issueMode && model.showLinearAttributeFilters}
+      value={model.linearAttributeFilter}
+      onChange={model.applyLinearAttributeFilter}
+      workspaceId={model.linearAttributeFilterWorkspaceId}
+      primaryTeam={model.linearAttributePrimaryTeam}
+      selectedTeamIds={[...model.linearTeamSelection]}
+      availableTeams={model.linearTeamOptions}
       teamsSettled={availableTeams.length > 0}
-      settings={linearTaskSourceContext ?? defaultScopeSource(settings)}
+      settings={linearTaskSourceContext ?? defaultScopeSource(model.settings)}
       render={(filter, pills) => (
         <TaskPageListBands
           model={model}

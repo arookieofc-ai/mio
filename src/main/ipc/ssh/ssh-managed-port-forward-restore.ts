@@ -1,3 +1,4 @@
+import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import type { SshConnection } from '../../ssh/connection/ssh-connection'
 import {
   getSshHostServerStatus,
@@ -73,17 +74,5 @@ export function serializePortForwardChange<T>(
   targetId: string,
   change: () => Promise<T>
 ): Promise<T> {
-  const previous = changes.get(targetId) ?? Promise.resolve()
-  const result = previous.then(change)
-  const settled = result.then(
-    () => {},
-    () => {}
-  )
-  changes.set(targetId, settled)
-  void settled.finally(() => {
-    if (changes.get(targetId) === settled) {
-      changes.delete(targetId)
-    }
-  })
-  return result
+  return runKeyedSerializedOperation(changes, targetId, change)
 }

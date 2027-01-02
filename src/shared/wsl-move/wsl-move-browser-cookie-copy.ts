@@ -3,7 +3,7 @@
  * the WSL host's route partition, or left the host on a fresh partition and says why.
  */
 import { z } from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 
 export const WSL_MOVE_BROWSER_COOKIE_FRESH_PARTITION_REASONS = [
   // The host has no deployment link, so its partition names the pairing and the next miod
@@ -20,23 +20,21 @@ export type WslMoveBrowserCookieFreshPartitionReason =
 
 const count = lazyZodSchema(() => z.number().int().nonnegative().max(1_000_000))
 
-const WslMoveBrowserCookieCopyCountsSchema = lazyZodSchema(() =>
-  z.object({
-    copied: count,
-    /** Subsets of `copied`, by the kinds the design asked about. */
-    copiedHttpOnly: count,
-    copiedPartitioned: count,
-    copiedSessionOnly: count,
-    /** The host jar already held the cookie; its value wins. */
-    skippedPresent: count,
-    /** Sites that bind a login to the jar that minted it; a copy would sign out both jars. */
-    skippedSourceBound: count,
-    /** Partitioned under an opaque top-level site, which no write can address. */
-    skippedOpaquePartition: count,
-    /** Unreadable or refused by the cookie store (e.g. an invalid value or prefix). */
-    rejected: count
-  })
-)
+const WslMoveBrowserCookieCopyCountsSchema = lazyZodObject(() => ({
+  copied: count,
+  /** Subsets of `copied`, by the kinds the design asked about. */
+  copiedHttpOnly: count,
+  copiedPartitioned: count,
+  copiedSessionOnly: count,
+  /** The host jar already held the cookie; its value wins. */
+  skippedPresent: count,
+  /** Sites that bind a login to the jar that minted it; a copy would sign out both jars. */
+  skippedSourceBound: count,
+  /** Partitioned under an opaque top-level site, which no write can address. */
+  skippedOpaquePartition: count,
+  /** Unreadable or refused by the cookie store (e.g. an invalid value or prefix). */
+  rejected: count
+}))
 
 export const WSL_MOVE_BROWSER_COOKIE_COPY_MAX_PROFILES = 256
 

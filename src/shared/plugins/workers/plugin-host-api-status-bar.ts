@@ -2,14 +2,12 @@ import { z } from 'zod'
 import { pluginIdSchema } from '../manifest/plugin-manifest-fields'
 import { pluginStatusBarItemPatchSchema } from '../contributions/plugin-status-bar-item-contribution'
 import { spec, WORKER_ONLY } from './plugin-host-method-spec'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
-const statusBarUpdateParams = lazyZodSchema(() =>
-  z.strictObject({
-    id: pluginIdSchema,
-    ...pluginStatusBarItemPatchSchema.shape
-  })
-)
+const statusBarUpdateParams = lazyStrictZodObject(() => ({
+  id: pluginIdSchema,
+  ...pluginStatusBarItemPatchSchema.shape
+}))
 const statusBarUpdateResult = lazyZodSchema(() => z.object({ ok: z.literal(true) }))
 
 /** The plugin's own status bar items; spread into PLUGIN_HOST_API. */

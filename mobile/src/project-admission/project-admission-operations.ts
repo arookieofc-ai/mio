@@ -3,7 +3,7 @@
 import * as z from 'zod'
 import type { MobileWorkspaceRepo } from '../new-workspace/creation/forms/new-worktree-modal-types'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 import { readHostDirectory } from '../host-folders/host-directory-read'
 
@@ -20,15 +20,10 @@ function asWorkspaceRepo(repo: z.output<typeof admittedRepo>): MobileWorkspaceRe
   return repo as MobileWorkspaceRepo
 }
 
-const repoAddRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.add',
-    method: 'repo.add',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('added-repo', z.looseObject({ repo: admittedRepo }))
-  })
-)
+const repoAddRun = deferredRpc.requireResultOrThrowMessage({
+  method: 'repo.add',
+  read: rpcResultVariant('added-repo', z.looseObject({ repo: admittedRepo }))
+})
 
 /** Registers a folder the host already has: a Git checkout, or with `folder` a plain folder project. */
 export async function addHostProject(
@@ -42,46 +37,33 @@ export async function addHostProject(
   return asWorkspaceRepo(reply.repo)
 }
 
-const repoCloneRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.clone',
-    method: 'repo.clone',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('cloned-repo', z.looseObject({ repo: admittedRepo }))
-  })
-)
+const repoCloneRun = deferredRpc.requireResultOrThrowMessage({
+  method: 'repo.clone',
+  read: rpcResultVariant('cloned-repo', z.looseObject({ repo: admittedRepo }))
+})
 
-const repoCancellableCloneRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.clone-cancellable',
-    method: 'repo.cloneCancellable',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'clone-outcome',
-      z.union([z.object({ repo: admittedRepo }), z.object({ cancelled: z.literal(true) })])
-    )
-  })
-)
+const repoCancellableCloneRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'repo.clone-cancellable',
+  method: 'repo.cloneCancellable',
+  read: rpcResultVariant(
+    'clone-outcome',
+    z.union([z.object({ repo: admittedRepo }), z.object({ cancelled: z.literal(true) })])
+  )
+})
 
 export type CancelHostProjectCloneOutcome = 'cancelled' | 'finished' | 'unconfirmed'
 
-const repoCloneCancelRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.clone-cancel',
-    method: 'repo.cloneCancel',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'clone-cancellation',
-      z.looseObject({
-        cancelled: z.boolean(),
-        outcome: z.enum(['cancelled', 'finished', 'unconfirmed']).optional()
-      })
-    )
-  })
-)
+const repoCloneCancelRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'repo.clone-cancel',
+  method: 'repo.cloneCancel',
+  read: rpcResultVariant(
+    'clone-cancellation',
+    z.looseObject({
+      cancelled: z.boolean(),
+      outcome: z.enum(['cancelled', 'finished', 'unconfirmed']).optional()
+    })
+  )
+})
 
 export async function cancelHostProjectClone(
   client: RpcClient,
@@ -138,15 +120,11 @@ const cloneTargetCheck = z.discriminatedUnion('status', [
   })
 ])
 
-const repoCheckCloneTargetRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.check-clone-target',
-    method: 'repo.checkCloneTarget',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('clone-target', z.looseObject({ target: cloneTargetCheck }))
-  })
-)
+const repoCheckCloneTargetRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'repo.check-clone-target',
+  method: 'repo.checkCloneTarget',
+  read: rpcResultVariant('clone-target', z.looseObject({ target: cloneTargetCheck }))
+})
 
 export type CloneTargetCheck = z.output<typeof cloneTargetCheck>
 
@@ -159,22 +137,17 @@ export async function checkHostCloneTarget(
     .target
 }
 
-const repoCreateRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.create',
-    method: 'repo.create',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    // A refused create answers its reason as data, in English for every client.
-    read: rpcResultVariant(
-      'created-repo',
-      z.union([
-        z.looseObject({ repo: admittedRepo }).transform(({ repo }) => ({ repo, error: null })),
-        z.looseObject({ error: z.string() }).transform(({ error }) => ({ repo: null, error }))
-      ])
-    )
-  })
-)
+const repoCreateRun = deferredRpc.requireResultOrThrowMessage({
+  method: 'repo.create',
+  // A refused create answers its reason as data, in English for every client.
+  read: rpcResultVariant(
+    'created-repo',
+    z.union([
+      z.looseObject({ repo: admittedRepo }).transform(({ repo }) => ({ repo, error: null })),
+      z.looseObject({ error: z.string() }).transform(({ error }) => ({ repo: null, error }))
+    ])
+  )
+})
 
 export async function createHostProject(
   client: RpcClient,
@@ -194,15 +167,11 @@ export async function createHostProject(
   return asWorkspaceRepo(reply.repo)
 }
 
-const repoDefaultCreateParentRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.default-create-parent',
-    method: 'repo.defaultCreateParent',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('create-parent', z.looseObject({ parentPath: z.string() }))
-  })
-)
+const repoDefaultCreateParentRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'repo.default-create-parent',
+  method: 'repo.defaultCreateParent',
+  read: rpcResultVariant('create-parent', z.looseObject({ parentPath: z.string() }))
+})
 
 /** Where new projects go on the host: its configured location, else `<home>/mio/projects`. */
 export async function readHostDefaultCreateParent(client: RpcClient): Promise<string> {

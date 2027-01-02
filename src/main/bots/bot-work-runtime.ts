@@ -1,7 +1,7 @@
+import { pathExists } from '../filesystem/path-exists'
 import { botSessionCliCommand } from './bot-session-cli-command'
 // The work record as this runtime reads it: links from the conversation store, workers from
 // orchestration, workspaces from the runtime's worktrees.
-import { access } from 'node:fs/promises'
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import {
   getRepoExecutionHostId,
@@ -94,13 +94,6 @@ async function existsOnce(
   const answer = await check()
   known?.set(key, answer)
   return answer
-}
-
-function pathExists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false
-  )
 }
 
 /** One of this host's worktrees as the work record reads it; 'gone' only with proof. */

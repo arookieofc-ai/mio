@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import {
   AgentListParams,
   AgentReadParams,
@@ -22,23 +22,21 @@ const AGENT_LIST_WORKTREE_LIMIT = 10_000
 /** `mio agent list/show/read`: agents by their Mio session ID, chats and terminals alike.
  *  Read-only: none of these sends to, starts or wakes an agent. */
 export const AGENT_CONVERSATION_METHODS = [
-  defineMethod({
-    name: 'agent.list',
-    permission: 'workspace',
-    params: AgentListParams,
-    handler: async (params, { runtime }): Promise<AgentListResult> =>
+  workspaceMethod(
+    'agent.list',
+    AgentListParams,
+    async (params, { runtime }): Promise<AgentListResult> =>
       projectAgentConversationList(
         await runtime.getWorktreePs(AGENT_LIST_WORKTREE_LIMIT, true, false, params.worktreeId, {
           includeSidebarHidden: true
         }),
         params
       )
-  }),
-  defineMethod({
-    name: 'agent.show',
-    permission: 'workspace',
-    params: AgentShowParams,
-    handler: async (params, { runtime }): Promise<AgentShowResult> => {
+  ),
+  workspaceMethod(
+    'agent.show',
+    AgentShowParams,
+    async (params, { runtime }): Promise<AgentShowResult> => {
       const resolved = await resolveAgentConversation(runtime, params.id)
       return {
         mioSessionId: resolved.mioSessionId,
@@ -46,12 +44,8 @@ export const AGENT_CONVERSATION_METHODS = [
         places: await agentConversationPlaces(runtime, resolved)
       }
     }
-  }),
-  defineMethod({
-    name: 'agent.read',
-    permission: 'workspace',
-    params: AgentReadParams,
-    handler: async (params, ctx): Promise<AgentReadResult> =>
-      readAgentConversation(ctx, await resolveAgentConversation(ctx.runtime, params.id), params)
-  })
+  ),
+  workspaceMethod('agent.read', AgentReadParams, async (params, ctx): Promise<AgentReadResult> =>
+    readAgentConversation(ctx, await resolveAgentConversation(ctx.runtime, params.id), params)
+  )
 ]

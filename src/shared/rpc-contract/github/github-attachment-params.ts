@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { RepoWithGitHubTarget, SlugRepo } from './github-repo-target-params'
 
 export const GitHubAttachmentTarget = lazyZodSchema(() =>
@@ -13,11 +13,9 @@ export const GitHubAttachmentTarget = lazyZodSchema(() =>
   ])
 )
 export type GitHubAttachmentTarget = z.infer<typeof GitHubAttachmentTarget>
-export const UploadGitHubAttachment = lazyZodSchema(() =>
-  z.object({
-    uploadId: z.string().min(1),
-    target: GitHubAttachmentTarget,
-    fileName: z.string().min(1).max(255),
-    contentType: z.string().min(1).max(100)
-  })
-)
+export const UploadGitHubAttachment = lazyZodObject(() => ({
+  uploadId: z.string().min(1),
+  target: GitHubAttachmentTarget,
+  fileName: z.string().min(1).max(255),
+  contentType: z.string().min(1).max(100)
+}))

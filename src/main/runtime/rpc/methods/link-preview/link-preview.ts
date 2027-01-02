@@ -1,12 +1,9 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import { LinkPreviewGetParams } from '../../../../../shared/rpc-contract/link-preview/link-preview-params'
 import { getLinkPreview } from '../../../../link-preview/link-preview'
 
 export const LINK_PREVIEW_METHODS = [
-  defineMethod({
-    name: 'linkPreview.get',
-    permission: 'workspace',
-    params: LinkPreviewGetParams,
-    handler: async (params) => getLinkPreview({ url: params.url })
-  })
+  workspaceMethod('linkPreview.get', LinkPreviewGetParams, async (params) =>
+    getLinkPreview({ url: params.url })
+  )
 ]

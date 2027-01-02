@@ -5,25 +5,23 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import { writeSecureFileAsync } from '../../shared/secure-storage/secure-file-async-write'
 import { getDataFile } from '../persistence/loading-store/user-data-path'
 
-const StateSchema = lazyZodSchema(() =>
-  z.object({
-    accounts: z
-      .record(
-        z.string(),
-        z.object({
-          historyId: z.string().optional(),
-          calendars: z.record(z.string(), z.object({ syncToken: z.string().optional() })).optional()
-        })
-      )
-      .default({}),
-    /** `${botId} ${account}` to when that bot began listening there: older mail never starts it. */
-    listeners: z.record(z.string(), z.number()).default({})
-  })
-)
+const StateSchema = lazyZodObject(() => ({
+  accounts: z
+    .record(
+      z.string(),
+      z.object({
+        historyId: z.string().optional(),
+        calendars: z.record(z.string(), z.object({ syncToken: z.string().optional() })).optional()
+      })
+    )
+    .default({}),
+  /** `${botId} ${account}` to when that bot began listening there: older mail never starts it. */
+  listeners: z.record(z.string(), z.number()).default({})
+}))
 
 export type GoogleTriggerState = z.infer<typeof StateSchema>
 

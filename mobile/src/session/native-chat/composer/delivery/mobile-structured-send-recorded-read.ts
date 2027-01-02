@@ -1,22 +1,14 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as z from 'zod'
-import {
-  bindDeferredRpcOperation,
-  defineRpcOperation
-} from '../../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import type { StructuredAgentSessionHostSupport } from '../../agent-session/mobile-structured-agent-session-host-support'
 
-const sendRecordedRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'agentSession.sendRecorded',
-    method: 'agentSession.sendRecorded',
-    acceptance: 'object-result-or-null',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('structured-send-recorded', z.object({ recorded: z.boolean() }))
-  })
-)
+const sendRecordedRead = deferredRpc.objectOrNull({
+  method: 'agentSession.sendRecorded',
+  read: rpcResultVariant('structured-send-recorded', z.object({ recorded: z.boolean() }))
+})
 
 const REQUEST_OPTIONS = { timeoutMs: 10_000, budgetSpansConnect: true }
 

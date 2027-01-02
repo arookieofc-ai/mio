@@ -56,16 +56,7 @@ export function McpStatusLine({
 }
 
 /** A server on the list: a click opens its page; one needing auth or a lost key offers an action. */
-export function McpServerListRow({
-  name,
-  detail,
-  line,
-  status,
-  summary,
-  onOpen,
-  onSignIn,
-  onEnterKey
-}: {
+export function McpServerListRow(props: {
   name: string
   detail: string
   line: string
@@ -76,24 +67,24 @@ export function McpServerListRow({
   onEnterKey?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const title = mcpServerTitle(name)
-  const action = onSignIn
-    ? { label: t('settings.mcpServers.signIn', 'Sign in'), onClick: onSignIn }
-    : onEnterKey
-      ? { label: t('bots.toolApp.enterKey', 'Enter key'), onClick: onEnterKey }
+  const title = mcpServerTitle(props.name)
+  const action = props.onSignIn
+    ? { label: t('settings.mcpServers.signIn', 'Sign in'), onClick: props.onSignIn }
+    : props.onEnterKey
+      ? { label: t('bots.toolApp.enterKey', 'Enter key'), onClick: props.onEnterKey }
       : null
   return (
     <div data-settings-row="" className="relative flex items-center gap-3">
-      <button type="button" onClick={onOpen} className={cn(ROW, 'min-w-0 flex-1')}>
-        <BotToolLogo name={name} detail={detail} />
+      <button type="button" onClick={props.onOpen} className={cn(ROW, 'min-w-0 flex-1')}>
+        <BotToolLogo name={props.name} detail={props.detail} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm leading-5 font-medium">{title}</span>
-          <McpStatusLine line={line} status={status} />
+          <McpStatusLine line={props.line} status={props.status} />
         </span>
         {action ? null : (
           <span className="flex max-w-[45%] min-w-0 shrink-0 items-center gap-2 text-xs text-muted-foreground">
-            <TextTooltip text={summary}>
-              <span className="truncate">{summary}</span>
+            <TextTooltip text={props.summary}>
+              <span className="truncate">{props.summary}</span>
             </TextTooltip>
             <ChevronRight className="size-4 shrink-0" />
           </span>

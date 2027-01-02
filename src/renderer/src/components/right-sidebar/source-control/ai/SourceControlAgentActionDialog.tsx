@@ -55,35 +55,7 @@ function SourceControlAgentActionEditor(
     ),
     onSaveAgentDefault
   } = props
-  const {
-    handleOpenChange,
-    agentScopeNote,
-    agentOptions,
-    selectedAgent,
-    hasEnabledAgents,
-    detecting,
-    surfaceRows,
-    statusCopy,
-    agentArgs,
-    agentArgsApply,
-    recipe,
-    commandTemplate,
-    saveLaunchRecipe,
-    saveTargetValue,
-    saveTargets,
-    settings,
-    repo,
-    deliveryPlan,
-    canStart,
-    isStarting,
-    isCreateAccepted,
-    onAgentPick,
-    onAgentArgsChange,
-    onCommandTemplateChange,
-    onSaveLaunchRecipeChange,
-    onSaveAgentDefaultChange,
-    handleStart
-  } = useSourceControlAgentActionDialog(props)
+  const { handleOpenChange, handleStart, ...form } = useSourceControlAgentActionDialog(props)
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -93,40 +65,16 @@ function SourceControlAgentActionEditor(
           <DialogDescription className="text-xs">{description}</DialogDescription>
         </DialogHeader>
         <SourceControlAgentActionDialogForm
+          {...form}
           actionId={actionId}
           baseCommandInput={baseCommandInput}
-          agentScopeNote={agentScopeNote}
-          agentOptions={agentOptions}
-          selectedAgent={selectedAgent}
-          hasEnabledAgents={hasEnabledAgents}
-          detecting={detecting}
-          surfaceRows={surfaceRows}
-          statusCopy={statusCopy}
-          agentArgs={agentArgs}
-          agentArgsApply={agentArgsApply}
-          recipe={recipe}
-          commandTemplate={commandTemplate}
           savedCommandInputTemplate={
             props.initialSelection?.current.commandInputTemplate ??
             props.initialRecipe?.commandInputTemplate ??
             savedCommandInputTemplate
           }
-          saveLaunchRecipe={saveLaunchRecipe}
-          saveTargetValue={saveTargetValue}
-          saveTargets={saveTargets}
-          settings={settings}
-          repo={repo}
           canSaveAgentDefault={Boolean(onSaveAgentDefault)}
-          deliveryPlan={deliveryPlan}
-          canStart={canStart}
-          isStarting={isStarting}
-          isCreateAccepted={isCreateAccepted}
           startLabel={startLabel}
-          onAgentPick={onAgentPick}
-          onAgentArgsChange={onAgentArgsChange}
-          onCommandTemplateChange={onCommandTemplateChange}
-          onSaveLaunchRecipeChange={onSaveLaunchRecipeChange}
-          onSaveAgentDefaultChange={onSaveAgentDefaultChange}
           onOpenSettings={onOpenSettings}
           onCancel={() => handleOpenChange(false)}
           onStart={() => void handleStart()}

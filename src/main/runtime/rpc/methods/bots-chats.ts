@@ -25,47 +25,40 @@ import {
 import { refuseUndeliverableSessionRecipientWith } from './orchestration/messaging/session-recipient'
 import { namedMiollerBot } from './bots-caller-bot'
 import { BOT_CHATS_CLOSE_METHOD } from './bots-chats-close'
-import { defineMethod } from '../core'
+import { workspaceMethod } from './method-by-permission'
 import type { MioRuntimeService } from '../../mio-runtime'
 import {
   isBotBackgroundRun,
   type BotBackgroundRuns
 } from '../../../bots/bot-background-run-records'
 
-const BOT_CHATS_METHOD = defineMethod({
-  name: 'bots.chats',
-  permission: 'workspace',
-  params: BotChats,
-  handler: async (params, context) => {
-    const { runtime } = context
-    const { bot, caller } = namedMiollerBot(params, context)
-    // With the bot named, the claim only marks which row is the asking chat, so a paired client's counts.
-    const asking = caller ?? (params.botId ? params.callerSessionId : undefined)
-    return {
-      bot: bot.name,
-      chats: await readBotChats(runtime, bot, asking ?? null, params.all ?? false)
-    }
+const BOT_CHATS_METHOD = workspaceMethod('bots.chats', BotChats, async (params, context) => {
+  const { runtime } = context
+  const { bot, caller } = namedMiollerBot(params, context)
+  // With the bot named, the claim only marks which row is the asking chat, so a paired client's counts.
+  const asking = caller ?? (params.botId ? params.callerSessionId : undefined)
+  return {
+    bot: bot.name,
+    chats: await readBotChats(runtime, bot, asking ?? null, params.all ?? false)
   }
 })
 
 // Older clients need a successful empty count to clear their cached mailbox badge.
-const BOT_CHATS_UNSEEN_METHOD = defineMethod({
-  name: 'bots.chats.unseen',
-  permission: 'workspace',
-  params: null,
-  handler: (): { unseen: Record<string, number> } => ({ unseen: {} })
-})
+const BOT_CHATS_UNSEEN_METHOD = workspaceMethod(
+  'bots.chats.unseen',
+  null,
+  (): { unseen: Record<string, number> } => ({ unseen: {} })
+)
 
 /** A reveal marks a thread seen; a client that activates the chat's open tab itself says so here. */
-const BOT_CHATS_SEEN_METHOD = defineMethod({
-  name: 'bots.chats.seen',
-  permission: 'workspace',
-  params: BotChatsSeen,
-  handler: (params, { runtime }) => {
+const BOT_CHATS_SEEN_METHOD = workspaceMethod(
+  'bots.chats.seen',
+  BotChatsSeen,
+  (params, { runtime }) => {
     params.sessionIds.forEach((sessionId) => runtime.markBotThreadSeen(sessionId))
     return { ok: true as const }
   }
-})
+)
 
 export const BOT_CHATS_METHODS = [
   BOT_CHATS_METHOD,

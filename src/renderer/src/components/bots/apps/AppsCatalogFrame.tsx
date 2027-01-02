@@ -9,19 +9,7 @@ import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { TextTooltip } from '@/components/ui/tooltip'
 
-export function AppsCatalogFrame({
-  title,
-  added,
-  onClose,
-  query,
-  onQuery,
-  searchLabel,
-  searchRef,
-  custom,
-  chips,
-  listRef,
-  children
-}: {
+export function AppsCatalogFrame(props: {
   title: string
   /** The "N added" toggle, when anything is. */
   added: React.ReactNode
@@ -37,22 +25,23 @@ export function AppsCatalogFrame({
   /** The list, mounted once the dialog and its search have painted. */
   children: React.ReactNode
 }): React.JSX.Element {
+  const { onQuery, searchRef, listRef } = props
   const t = useTranslate()
   const showList = useDeferredValue(true, false)
   return (
     <>
       <div className="flex h-16 shrink-0 items-center gap-2 pr-4.5 pl-6">
         <DialogTitle className="min-w-0 flex-1">
-          <TextTooltip text={title}>
-            <span className="block truncate">{title}</span>
+          <TextTooltip text={props.title}>
+            <span className="block truncate">{props.title}</span>
           </TextTooltip>
         </DialogTitle>
-        {added}
+        {props.added}
         <Button
           variant="ghost"
           size="icon-sm"
           aria-label={t('bots.apps.close', 'Close')}
-          onClick={onClose}
+          onClick={props.onClose}
         >
           <X className="size-4" />
         </Button>
@@ -65,24 +54,24 @@ export function AppsCatalogFrame({
               ref={searchRef}
               autoFocus
               type="text"
-              value={query}
+              value={props.query}
               onChange={(event) => onQuery(event.target.value)}
-              placeholder={searchLabel}
-              aria-label={searchLabel}
+              placeholder={props.searchLabel}
+              aria-label={props.searchLabel}
               inset="leadingIcon"
               className="h-9.5"
             />
           </div>
-          {custom}
+          {props.custom}
         </div>
-        {chips}
+        {props.chips}
       </div>
       <div
         ref={listRef}
         aria-busy={!showList}
         className="scrollbar-sleek @container mt-1 min-h-0 flex-1 overflow-y-auto px-4 pb-4"
       >
-        {showList ? children : null}
+        {showList ? props.children : null}
       </div>
     </>
   )

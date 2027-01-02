@@ -1,9 +1,8 @@
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { GENERAL_SETTING_ANCHORS } from '../general/general-setting-anchors'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { translate } from '@/i18n/i18n'
-import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 
 export function getAutoSaveSearchEntry() {
   return {
@@ -27,19 +26,14 @@ export function getAutoSaveSearchEntry() {
 export function GeneralAutoSaveSetting({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const entry = getAutoSaveSearchEntry()
   return (
-    <SearchableSetting id={GENERAL_SETTING_ANCHORS.autoSave} {...entry}>
-      <SettingsSwitchRow
-        label={entry.title}
-        description={entry.description}
-        checked={settings.editorAutoSave}
-        onChange={() => updateSettings({ editorAutoSave: !settings.editorAutoSave })}
-      />
-    </SearchableSetting>
+    <SearchableSwitch
+      id={GENERAL_SETTING_ANCHORS.autoSave}
+      {...entry}
+      checked={settings.editorAutoSave}
+      onChange={() => updateSettings({ editorAutoSave: !settings.editorAutoSave })}
+    />
   )
 }

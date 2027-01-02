@@ -3,8 +3,6 @@
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { worktreeIdentityKey, worktreeIdsEqual } from '../../../../shared/worktree/id'
 import type { LayoutApplyReply } from '../../../../shared/workspace-layout/workspace-layout-command-types'
-import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
-import { getSshConnectionManager } from '../../../ssh/targets/ssh-target-registry'
 import {
   recordPtySurface,
   SURFACE_CLAIM_WITHOUT_STANDING
@@ -17,20 +15,13 @@ import {
   type LiveTerminalPlacement
 } from '../../terminal/adoption/unshown-live-terminal-placement'
 import { onLocalPtyProviderRebound } from '../../../ipc/pty/provider/local-provider-rebound'
-import {
-  deriveShutdownReconnectFacts,
-  type ShutdownReconnectFacts
-} from '../../terminal/recovery/shutdown-reconnect-facts'
 import { LegacyWorkerRuntimeRecovery } from '../../orchestration/terminal-authority/legacy-worker-runtime-recovery'
 import {
   panesBoundToAnotherWorkspace,
   panesBoundToGoneLocalTerminals,
   panesBoundToLiveLocalTerminals
 } from '../../terminal/recovery/foreign-pane-bindings'
-import {
-  type ExecutionHostId,
-  LOCAL_EXECUTION_HOST_ID
-} from '../../../../shared/execution-host/execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { getExplicitWorktreeIdSelector } from '../catalog/runtime-worktree-selection'
 import { followExportedPaneKeys } from '../../terminal/identity/exported-pane-key-follow'
 
@@ -232,31 +223,5 @@ export abstract class MioRuntimeWithRestoredTerminalPlacement extends LegacyWork
           })
       }
     }
-  }
-
-  shutdownReconnectFactsFor(
-    session: WorkspaceSessionState,
-    partition: ExecutionHostId
-  ): ShutdownReconnectFacts {
-    const store = this.store
-    return deriveShutdownReconnectFacts(session, {
-      isLiveLocalPty: (ptyId) => {
-        const pty = this.ptysById.get(ptyId)
-        return pty?.connected === true && pty.connectionId === null
-      },
-      isKnownExited: (ptyId) => this.isPtyKnownExited(ptyId),
-      sshStatusByTargetId: new Map(
-        [...(getSshConnectionManager()?.getAllStates() ?? [])].map(([id, state]) => [
-          id,
-          state.status
-        ])
-      ),
-      // The connection list is global: relay sessions in every partition name its targets.
-      otherPartitions: () =>
-        (store?.getWorkspaceSessionHostIds?.() ?? []).flatMap((hostId) => {
-          const other = hostId === partition ? null : store?.getWorkspaceSession?.(hostId)
-          return other ? [other] : []
-        })
-    })
   }
 }

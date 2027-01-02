@@ -1,4 +1,5 @@
-import { defineMethod, type RpcContext } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
+import type { RpcContext } from '../../core'
 import {
   resolveWorktreeCatalogSnapshot,
   WorktreeCatalogRowHashes
@@ -41,18 +42,16 @@ function capablePhone(ctx: RpcContext, key: string): RelayPhoneReader | undefine
 }
 
 export const MOBILE_RELAY_HOSTS_METHODS = [
-  defineMethod({
-    name: MOBILE_RELAY_HOSTS_LIST_METHOD,
-    permission: 'workspace',
-    params: null,
-    handler: async (_params, ctx) =>
+  workspaceMethod(
+    MOBILE_RELAY_HOSTS_LIST_METHOD,
+    null,
+    async (_params, ctx) =>
       (await ctx.mobileRelayHosts?.list(capablePhone(ctx, 'relay-host-list'))) ?? { hosts: [] }
-  }),
-  defineMethod({
-    name: MOBILE_RELAY_HOST_WORKTREES_METHOD,
-    permission: 'workspace',
-    params: MobileRelayHostWorktreesParamsSchema,
-    handler: async (params, ctx) => {
+  ),
+  workspaceMethod(
+    MOBILE_RELAY_HOST_WORKTREES_METHOD,
+    MobileRelayHostWorktreesParamsSchema,
+    async (params, ctx) => {
       const reader = capablePhone(ctx, `relay-host-rows:${params.hostId}`)
       const result = (await ctx.mobileRelayHosts?.worktrees(params.hostId, reader)) ?? {
         worktrees: null
@@ -68,16 +67,11 @@ export const MOBILE_RELAY_HOSTS_METHODS = [
         serverRowHashes(params.hostId)
       )
     }
-  }),
-  defineMethod({
-    name: MOBILE_RELAY_HOSTS_UNWATCH_ROWS_METHOD,
-    permission: 'workspace',
-    params: null,
-    handler: async (_params, ctx) => {
-      if (ctx.connectionId) {
-        ctx.mobileRelayHosts?.releaseRowHolds?.(ctx.connectionId)
-      }
-      return { ok: true }
+  ),
+  workspaceMethod(MOBILE_RELAY_HOSTS_UNWATCH_ROWS_METHOD, null, async (_params, ctx) => {
+    if (ctx.connectionId) {
+      ctx.mobileRelayHosts?.releaseRowHolds?.(ctx.connectionId)
     }
+    return { ok: true }
   })
 ]

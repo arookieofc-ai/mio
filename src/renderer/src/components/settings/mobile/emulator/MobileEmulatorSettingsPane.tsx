@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2, RefreshCw } from 'lucide-react'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { cn } from '@/lib/class-names'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { Badge } from '../../../ui/badge'
@@ -39,11 +39,6 @@ type EmulatorAvailability = CodedMessage & {
   simctl: { ok: boolean } & CodedMessage
   serveSim: { ok: boolean } & CodedMessage
   android: { sdkFound: boolean; sdkPath?: string } & CodedMessage
-}
-
-type MobileEmulatorSettingsPaneProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => Promise<void>
 }
 
 function statusText(
@@ -103,7 +98,7 @@ function availabilityDetail(
 export function MobileEmulatorSettingsPane({
   settings,
   updateSettings
-}: MobileEmulatorSettingsPaneProps): React.JSX.Element {
+}: SettingsBinding<Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   useUiLanguageRevision()
   const [availability, setAvailability] = useState<EmulatorAvailability | null>(null)

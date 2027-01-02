@@ -1,70 +1,36 @@
+import type { ComposerWorkspaceState } from '../composer-target-state-contract'
 import { useEffect } from 'react'
-import type { ComposerModel } from '../composer-model'
 import { pickerRepos } from '../../../../../shared/project/catalog/hidden-projects'
 
-export type DraftTargetSyncInput = Pick<
-  ComposerModel,
-  | 'agentPrompt'
-  | 'attachmentPaths'
-  | 'baseBranch'
-  | 'baseBranchNamesWorkspace'
-  | 'compareBaseRef'
-  | 'eligibleRepos'
-  | 'fetchSparsePresets'
-  | 'folderSourceRepos'
-  | 'isProjectGroupTarget'
-  | 'linkedGitLabIssue'
-  | 'linkedGitLabMR'
-  | 'linkedIssue'
-  | 'linkedPR'
-  | 'linkedWorkItem'
-  | 'name'
-  | 'note'
-  | 'persistDraft'
-  | 'pendingInitialWorkspaceTarget'
-  | 'repoId'
-  | 'selectedProjectGroup'
-  | 'selectedRepo'
-  | 'selectedRepoIsGit'
-  | 'selectedWorkspaceTarget'
-  | 'setNewWorkspaceDraft'
-  | 'setRepoId'
-  | 'sparsePresetsByRepo'
-  | 'taskSourceContext'
-  | 'tuiAgent'
->
-
-export function useDraftTargetSync(state: DraftTargetSyncInput): void {
+export function useDraftTargetSync(targetState: ComposerWorkspaceState): void {
+  const { agentPrompt, attachmentPaths, linkedWorkItem, name, note, setRepoId, taskSourceContext } =
+    targetState.sourceContextState
   const {
-    agentPrompt,
-    attachmentPaths,
     baseBranch,
     baseBranchNamesWorkspace,
     compareBaseRef,
-    eligibleRepos,
-    fetchSparsePresets,
-    folderSourceRepos,
-    isProjectGroupTarget,
     linkedGitLabIssue,
     linkedGitLabMR,
     linkedIssue,
     linkedPR,
-    linkedWorkItem,
-    name,
-    note,
+    tuiAgent
+  } = targetState.workspaceIdentityState
+  const {
+    eligibleRepos,
+    fetchSparsePresets,
     persistDraft,
-    pendingInitialWorkspaceTarget,
-    repoId,
-    selectedProjectGroup,
+    setNewWorkspaceDraft,
+    sparsePresetsByRepo
+  } = targetState.composerTargetStore
+  const {
+    folderSourceRepos,
+    isProjectGroupTarget,
     selectedRepo,
     selectedRepoIsGit,
-    selectedWorkspaceTarget,
-    setNewWorkspaceDraft,
-    setRepoId,
-    sparsePresetsByRepo,
-    taskSourceContext,
-    tuiAgent
-  } = state
+    selectedWorkspaceTarget
+  } = targetState.runtimeTargetSelection
+  const { pendingInitialWorkspaceTarget, repoId, selectedProjectGroup } =
+    targetState.initialTargetState
 
   useEffect(() => {
     if (!persistDraft) {

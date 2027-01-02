@@ -25,23 +25,9 @@ import type { ChecksAgentComposerState } from '../panel/panel-state-types'
 import type { HostedReviewInfo as ChecksPanelReview } from '../../../../../../shared/source-control/hosted-review/hosted-review-contracts'
 import { codeHostErrorText } from '@/lib/source-control/remote/code-host-error-copy'
 
-type ChecksPanelAiAcknowledgementInput = Pick<
-  ChecksPanelControllerState,
-  | 'addPRConversationComment'
-  | 'addPRReviewCommentReply'
-  | 'asyncResultKeyRef'
-  | 'claimedCommentResolutionRef'
-  | 'commentsRef'
-  | 'commentsSelectionClearTokenRef'
-  | 'pendingCommentResolutionRef'
-  | 'resolveReviewThread'
-  | 'setCommentResolutionAckBusyNow'
-  | 'setComments'
-  | 'setCommentsSelectionClearRequest'
-  | 'commentResolutionLaunchAcceptedRef'
-> &
-  Pick<ChecksPanelReviewDataState, 'fetchComments'> &
-  Pick<ChecksPanelPollingState, 'fetchGitLabDetails'>
+type ChecksPanelAiAcknowledgementInput = ChecksPanelControllerState &
+  ChecksPanelReviewDataState &
+  ChecksPanelPollingState
 
 export function useChecksPanelAiAcknowledgement(model: ChecksPanelAiAcknowledgementInput) {
   const t = useTranslate()

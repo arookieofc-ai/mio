@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   safePluginDisplayText,
   UNSAFE_PLUGIN_DISPLAY_TEXT_MESSAGE,
@@ -153,13 +153,11 @@ const pluginManifestFields = () => ({
 
 const pluginApiDoc = 'Major version of the plugin host API this plugin targets.'
 
-const pluginManifestV1Object = lazyZodSchema(() =>
-  z.object({
-    manifestVersion: z.literal(1),
-    ...pluginManifestFields(),
-    pluginApi: pluginApiMajorSchema.meta(pluginFieldDoc(pluginApiDoc, V1))
-  })
-)
+const pluginManifestV1Object = lazyZodObject(() => ({
+  manifestVersion: z.literal(1),
+  ...pluginManifestFields(),
+  pluginApi: pluginApiMajorSchema.meta(pluginFieldDoc(pluginApiDoc, V1))
+}))
 
 // Why strict: v2 declares its execution profile, so unknown keys must not smuggle in behavior.
 export const pluginManifestV2Object = lazyZodSchema(() =>

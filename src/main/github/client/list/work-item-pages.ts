@@ -33,32 +33,24 @@ export async function listRecentWorkItems(
 ): Promise<PartialWorkItemsResult> {
   const ghOptions = ghRepoExecOptions(githubRepoContext(repoPath, connectionId, localGitOptions))
   assertSshRepoHasResolvedGitHubSource({ connectionId, issueOwnerRepo, prOwnerRepo })
-  const recentQuery = parseTaskQuery('is:open')
+  const request = { query: parseTaskQuery('is:open'), limit, page, noCache, runRest }
   // Isolate missing sources to avoid global searches, and retain successful halves on partial failure.
   const [issuesSettled, prsSettled] = await Promise.allSettled([
     issueOwnerRepo
       ? listIssueWorkItemPage({
+          ...request,
           repoPath,
           ownerRepo: issueOwnerRepo,
-          query: recentQuery,
-          limit,
-          page,
           options: { ...ghOptions, ...githubHostExecOptions(issueOwnerRepo) },
           connectionId,
-          localGitOptions,
-          noCache,
-          runRest
+          localGitOptions
         })
       : Promise.resolve([]),
     prOwnerRepo
       ? listPullRequestWorkItemPage({
+          ...request,
           ownerRepo: prOwnerRepo,
-          query: recentQuery,
-          limit,
-          page,
-          options: { ...ghOptions, ...githubHostExecOptions(prOwnerRepo) },
-          noCache,
-          runRest
+          options: { ...ghOptions, ...githubHostExecOptions(prOwnerRepo) }
         })
       : Promise.resolve([])
   ])
@@ -75,16 +67,7 @@ export async function listRecentWorkItems(
     issuesError = classifyListIssuesError(stderr)
   }
 
-  let prs: MainWorkItem[] = []
-  if (prsSettled.status === 'fulfilled') {
-    prs = prsSettled.value
-    prs = await hydrateWorkItemRepositoryMergeMetadata(
-      prs,
-      prOwnerRepo,
-      { ...ghOptions, ...githubHostExecOptions(prOwnerRepo) },
-      githubPRStackExecutionScope(connectionId, localGitOptions)
-    )
-  } else {
+  if (prsSettled.status === 'rejected') {
     // Log the issue error before propagating the PR failure to the cross-repo aggregator.
     if (issuesError) {
       console.warn(
@@ -95,6 +78,12 @@ export async function listRecentWorkItems(
     }
     throw prsSettled.reason
   }
+  const prs = await hydrateWorkItemRepositoryMergeMetadata(
+    prsSettled.value,
+    prOwnerRepo,
+    { ...ghOptions, ...githubHostExecOptions(prOwnerRepo) },
+    githubPRStackExecutionScope(connectionId, localGitOptions)
+  )
 
   return {
     items: sortWorkItemsByNumber([...issues, ...prs]).slice(0, limit),
@@ -116,6 +105,7 @@ export async function listQueriedWorkItems(
 ): Promise<PartialWorkItemsResult> {
   const ghOptions = ghRepoExecOptions(githubRepoContext(repoPath, connectionId, localGitOptions))
   assertSshRepoHasResolvedGitHubSource({ connectionId, issueOwnerRepo, prOwnerRepo })
+  const request = { query, limit, page: page ?? 1, noCache, runRest }
   const hasPrOnlyFilter =
     query.state === 'merged' ||
     query.draft ||
@@ -130,24 +120,17 @@ export async function listQueriedWorkItems(
 
   // Preserve classified issue-side failure alongside partial PR results.
   const issueFetch = (async (): Promise<PartialWorkItemsResult> => {
-    if (!issueScope) {
-      return { items: [] }
-    }
-    if (!issueOwnerRepo) {
+    if (!issueScope || !issueOwnerRepo) {
       return { items: [] }
     }
     try {
       const items = await listIssueWorkItemPage({
+        ...request,
         repoPath,
         ownerRepo: issueOwnerRepo,
-        query,
-        limit,
-        page: page ?? 1,
         options: { ...ghOptions, ...githubHostExecOptions(issueOwnerRepo) },
         connectionId,
-        localGitOptions,
-        noCache,
-        runRest
+        localGitOptions
       })
       successfulRequestCount += 1
       return { items }
@@ -163,21 +146,14 @@ export async function listQueriedWorkItems(
   })()
 
   const prFetch = (async (): Promise<MainWorkItem[]> => {
-    if (!prScope) {
-      return []
-    }
-    if (!prOwnerRepo) {
+    if (!prScope || !prOwnerRepo) {
       return []
     }
     try {
       const mapped = await listPullRequestWorkItemPage({
+        ...request,
         ownerRepo: prOwnerRepo,
-        limit,
-        query,
-        page: page ?? 1,
-        options: { ...ghOptions, ...githubHostExecOptions(prOwnerRepo) },
-        noCache,
-        runRest
+        options: { ...ghOptions, ...githubHostExecOptions(prOwnerRepo) }
       })
       const hydrated = await hydrateWorkItemRepositoryMergeMetadata(
         mapped,

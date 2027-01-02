@@ -1,3 +1,4 @@
+import { screenStateFields } from '../../hooks/screen-state-fields'
 import type {
   GitHubAssignableUser,
   GitHubPRFileContents,
@@ -25,20 +26,22 @@ export function useMobileTasksItemState() {
     detailRefreshRequested.current = true
     setDetailRefreshSeq((current) => current + 1)
   }, [])
-  const [itemTitleDraft, setItemTitleDraft] = useState('')
-  const [itemBodyDraft, setItemBodyDraft] = useState('')
-  const [itemAddLabelsDraft, setItemAddLabelsDraft] = useState('')
-  const [itemRemoveLabelsDraft, setItemRemoveLabelsDraft] = useState('')
-  const [itemAddAssigneesDraft, setItemAddAssigneesDraft] = useState('')
-  const [itemRemoveAssigneesDraft, setItemRemoveAssigneesDraft] = useState('')
-  const [itemAvailableLabels, setItemAvailableLabels] = useState<string[]>([])
-  const [itemLabelsLoading, setItemLabelsLoading] = useState(false)
-  const [itemLabelsError, setItemLabelsError] = useState('')
-  const [itemAssignableUsers, setItemAssignableUsers] = useState<GitHubAssignableUser[]>([])
-  const [itemAssignableUsersLoading, setItemAssignableUsersLoading] = useState(false)
-  const [itemAssignableUsersError, setItemAssignableUsersError] = useState('')
-  const [itemReviewersDraft, setItemReviewersDraft] = useState('')
-  const [itemReplyDrafts, setItemReplyDrafts] = useState<Record<string, string>>({})
+  const itemFields = screenStateFields({
+    itemTitleDraft: useState(''),
+    itemBodyDraft: useState(''),
+    itemAddLabelsDraft: useState(''),
+    itemRemoveLabelsDraft: useState(''),
+    itemAddAssigneesDraft: useState(''),
+    itemRemoveAssigneesDraft: useState(''),
+    itemAvailableLabels: useState<string[]>([]),
+    itemLabelsLoading: useState(false),
+    itemLabelsError: useState(''),
+    itemAssignableUsers: useState<GitHubAssignableUser[]>([]),
+    itemAssignableUsersLoading: useState(false),
+    itemAssignableUsersError: useState(''),
+    itemReviewersDraft: useState(''),
+    itemReplyDrafts: useState<Record<string, string>>({})
+  })
   const [expandedPrFilePath, setExpandedPrFilePath] = useState<string | null>(null)
   const [prFileContents, setPrFileContents] = useState<Record<string, GitHubPRFileContents>>({})
   const [prFileLoadingPath, setPrFileLoadingPath] = useState<string | null>(null)
@@ -105,34 +108,7 @@ export function useMobileTasksItemState() {
     setDetailRefreshSeq,
     detailRefreshRequested,
     requestDetailRefresh,
-    itemTitleDraft,
-    setItemTitleDraft,
-    itemBodyDraft,
-    setItemBodyDraft,
-    itemAddLabelsDraft,
-    setItemAddLabelsDraft,
-    itemRemoveLabelsDraft,
-    setItemRemoveLabelsDraft,
-    itemAddAssigneesDraft,
-    setItemAddAssigneesDraft,
-    itemRemoveAssigneesDraft,
-    setItemRemoveAssigneesDraft,
-    itemAvailableLabels,
-    setItemAvailableLabels,
-    itemLabelsLoading,
-    setItemLabelsLoading,
-    itemLabelsError,
-    setItemLabelsError,
-    itemAssignableUsers,
-    setItemAssignableUsers,
-    itemAssignableUsersLoading,
-    setItemAssignableUsersLoading,
-    itemAssignableUsersError,
-    setItemAssignableUsersError,
-    itemReviewersDraft,
-    setItemReviewersDraft,
-    itemReplyDrafts,
-    setItemReplyDrafts,
+    ...itemFields,
     expandedPrFilePath,
     setExpandedPrFilePath,
     prFileContents,

@@ -21,24 +21,15 @@ type Props = {
   confirmDeleteExternalAutomation: () => void
 }
 
-export function AutomationsPageDeleteDialogs({
-  deleteTarget,
-  dontAskDeleteAgain,
-  deleteConfirmButtonRef,
-  setDeleteTarget,
-  setDontAskDeleteAgain,
-  confirmDeleteAutomation,
-  externalDeleteTarget,
-  externalDeleteConfirmButtonRef,
-  setExternalDeleteTarget,
-  confirmDeleteExternalAutomation
-}: Props): React.JSX.Element {
+export function AutomationsPageDeleteDialogs(props: Props): React.JSX.Element {
+  const { dontAskDeleteAgain, setDeleteTarget, setDontAskDeleteAgain, setExternalDeleteTarget } =
+    props
   return (
     <>
       <AutomationDeleteDialog
-        deleteTarget={deleteTarget}
+        deleteTarget={props.deleteTarget}
         dontAskDeleteAgain={dontAskDeleteAgain}
-        confirmButtonRef={deleteConfirmButtonRef}
+        confirmButtonRef={props.deleteConfirmButtonRef}
         onOpenChange={(open) => {
           if (!open) {
             setDeleteTarget(null)
@@ -50,18 +41,18 @@ export function AutomationsPageDeleteDialogs({
           setDeleteTarget(null)
           setDontAskDeleteAgain(false)
         }}
-        onConfirm={confirmDeleteAutomation}
+        onConfirm={props.confirmDeleteAutomation}
       />
       <ExternalAutomationDeleteDialog
-        externalDeleteTarget={externalDeleteTarget}
-        confirmButtonRef={externalDeleteConfirmButtonRef}
+        externalDeleteTarget={props.externalDeleteTarget}
+        confirmButtonRef={props.externalDeleteConfirmButtonRef}
         onOpenChange={(open) => {
           if (!open) {
             setExternalDeleteTarget(null)
           }
         }}
         onCancel={() => setExternalDeleteTarget(null)}
-        onConfirm={confirmDeleteExternalAutomation}
+        onConfirm={props.confirmDeleteExternalAutomation}
       />
     </>
   )

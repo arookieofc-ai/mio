@@ -49,34 +49,22 @@ export function VaultSessionRow({
   worktreeInfo,
   vaultScope,
   detailsExpanded,
-  resumeDisabled,
-  resumeHidden,
   onToggleDetails,
   originalPaneTarget,
-  onJumpToOriginalPane,
-  showJumpToWorktree,
-  onJumpToWorktree,
-  onResume,
-  onContinueInNewSession,
-  onResumeInNewChat,
-  onResumeInNewCli,
   resumeLabel: defaultResumeLabel,
   resumeActions,
   onResumeInWorktree,
   onResumeInNewTab,
   subagentResume,
-  onCopyResume,
-  onCopyId,
-  onCopyPath,
-  onOpenLog,
-  onRevealLog,
-  onOpenCwd,
-  onRevealArtifacts,
   onRequestDelete,
   searchHit,
   sourceHostLabel,
-  onPick
-}: {
+  onPick,
+  ...actions
+}: Omit<
+  React.ComponentProps<typeof SessionActionMenuItems>,
+  'menuKind' | 'jumpWorkspaceId' | 'deleteBlockedReason' | 'onDelete'
+> & {
   session: AiVaultSession
   liveState: AgentDotState | null
   resumeStartup: AiVaultResumeStartup
@@ -84,29 +72,12 @@ export function VaultSessionRow({
   worktreeInfo: AiVaultSessionWorktreeInfo | null
   vaultScope: AiVaultScope
   detailsExpanded: boolean
-  resumeDisabled: boolean
-  resumeHidden?: boolean
   onToggleDetails: () => void
   originalPaneTarget?: AiVaultOriginalPaneTarget | null
-  onJumpToOriginalPane?: () => void
-  showJumpToWorktree: boolean
-  onJumpToWorktree?: () => void
-  onResume: () => void
-  onContinueInNewSession?: () => void
-  onResumeInNewChat?: () => void
-  onResumeInNewCli?: () => void
-  resumeLabel: string
   resumeActions: AiVaultSessionResumeActions
   onResumeInWorktree: () => void
   onResumeInNewTab: () => void
   subagentResume?: AiVaultSubagentResumeActions
-  onCopyResume?: () => void
-  onCopyId: () => void
-  onCopyPath?: () => void
-  onOpenLog?: () => void
-  onRevealLog?: () => void
-  onOpenCwd?: () => void
-  onRevealArtifacts?: () => void
   onRequestDelete?: (session: AiVaultSession) => void
   searchHit?: AiVaultSearchHit
   /** The host a search hit came from, set when hits span several hosts. */
@@ -114,6 +85,8 @@ export function VaultSessionRow({
   /** Set in `/resume`'s picker: a click resumes the row, and the row offers no other action. */
   onPick?: () => void
 }) {
+  const { resumeDisabled, onContinueInNewSession, onResumeInNewChat, onResumeInNewCli, onOpenLog } =
+    actions
   const t = useTranslate()
   const resumeLabel = isAntigravityReferenceSession(session)
     ? t('aiVault.continueInCli', 'Continue in CLI')
@@ -220,29 +193,14 @@ export function VaultSessionRow({
           </div>
         </TextTooltip>
         <SessionRowTrailingActions
+          {...actions}
           session={session}
           detailsExpanded={detailsExpanded}
           detailsId={detailsId}
           detailsTooltip={detailsTooltip}
-          resumeDisabled={resumeDisabled}
-          resumeHidden={resumeHidden}
           resumeLabel={resumeLabel}
           worktreeInfo={worktreeInfo}
           onToggleDetails={onToggleDetails}
-          onJumpToOriginalPane={onJumpToOriginalPane}
-          showJumpToWorktree={showJumpToWorktree}
-          onJumpToWorktree={onJumpToWorktree}
-          onResume={onResume}
-          onContinueInNewSession={onContinueInNewSession}
-          onResumeInNewChat={onResumeInNewChat}
-          onResumeInNewCli={onResumeInNewCli}
-          onCopyResume={onCopyResume}
-          onCopyId={onCopyId}
-          onCopyPath={onCopyPath}
-          onOpenLog={onOpenLog}
-          onRevealLog={onRevealLog}
-          onOpenCwd={onOpenCwd}
-          onRevealArtifacts={onRevealArtifacts}
           deleteBlockedReason={deleteBlockedReason}
           onRequestDelete={requestDelete}
           actionsHidden={Boolean(onPick)}
@@ -304,25 +262,10 @@ export function VaultSessionRow({
       </ContextMenuTrigger>
       <ContextMenuContent>
         <SessionActionMenuItems
+          {...actions}
           menuKind="context"
-          resumeDisabled={resumeDisabled}
-          resumeHidden={resumeHidden}
           resumeLabel={resumeLabel}
-          onJumpToOriginalPane={onJumpToOriginalPane}
-          showJumpToWorktree={showJumpToWorktree}
           jumpWorkspaceId={worktreeInfo?.worktreeId}
-          onJumpToWorktree={onJumpToWorktree}
-          onResume={onResume}
-          onContinueInNewSession={onContinueInNewSession}
-          onResumeInNewChat={onResumeInNewChat}
-          onResumeInNewCli={onResumeInNewCli}
-          onCopyResume={onCopyResume}
-          onCopyId={onCopyId}
-          onCopyPath={onCopyPath}
-          onOpenLog={onOpenLog}
-          onRevealLog={onRevealLog}
-          onOpenCwd={onOpenCwd}
-          onRevealArtifacts={onRevealArtifacts}
           deleteBlockedReason={deleteBlockedReason}
           onDelete={requestDelete}
         />

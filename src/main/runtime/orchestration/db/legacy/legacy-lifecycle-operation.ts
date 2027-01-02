@@ -185,12 +185,10 @@ export function commitLegacyLifecycleOperation(
   }
 }
 
-export type LegacyLifecycleOperationMethods = {
-  commitLegacyLifecycleOperation: typeof commitLegacyLifecycleOperation
+export function legacyLifecycleOperationMethods() {
+  return {
+    commitLegacyLifecycleOperation
+  }
 }
 
-export function attachLegacyLifecycleOperation(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    commitLegacyLifecycleOperation
-  })
-}
+export type LegacyLifecycleOperationMethods = ReturnType<typeof legacyLifecycleOperationMethods>

@@ -2,16 +2,10 @@ import type {
   ProviderRateLimits,
   UsageRateLimitMetadata
 } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { emptyUsageResult } from '../empty-usage-result'
 
 export function abortedClaudeRateLimitResult(): ProviderRateLimits {
-  return {
-    provider: 'claude',
-    session: null,
-    weekly: null,
-    updatedAt: Date.now(),
-    error: 'Rate-limit fetch aborted',
-    status: 'error'
-  }
+  return emptyUsageResult('claude', Date.now(), 'error', 'Rate-limit fetch aborted')
 }
 
 export function makeClaudeUsageResult(
@@ -19,15 +13,7 @@ export function makeClaudeUsageResult(
   error: string | null,
   metadata: UsageRateLimitMetadata
 ): ProviderRateLimits {
-  return {
-    provider: 'claude',
-    session: null,
-    weekly: null,
-    updatedAt: Date.now(),
-    error,
-    status,
-    usageMetadata: metadata
-  }
+  return { ...emptyUsageResult('claude', Date.now(), status, error), usageMetadata: metadata }
 }
 
 // Not idle: the meter draws idle as pending, and nothing here will settle it.

@@ -1,59 +1,6 @@
-import { toSshExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import type { Store } from '../../../persistence/loading-store/store'
 import type { PersistPtyBindingArgs } from '../../../persistence/loading-store/terminal-bindings/pty-binding-persistence'
-import type { MioRuntimeService } from '../../../runtime/mio-runtime'
 import type { ReplacedPaneOwner } from './replaced-pane-owner'
-import { resolveStablePaneOwner } from './stable-owner'
-
-/** Caller holds the pane's spawn reservation, so no other spawn can claim the pane meanwhile. */
-export async function stopReplacedPaneOwner(
-  deps: {
-    runtime?: MioRuntimeService
-    store?: Store
-    stopReplacedPty: (
-      id: string,
-      options?: { resumesAgent?: boolean; validateOwner?: () => void }
-    ) => Promise<void>
-  },
-  args: {
-    replacesPtyId: string
-    resumesAgent?: boolean
-    validateAttach?: (id: string) => void
-    paneKey: string | null
-    worktreeId: string | undefined
-    connectionId: string | null | undefined
-  }
-): Promise<ReplacedPaneOwner> {
-  const owner = resolveStablePaneOwner(
-    deps.runtime,
-    deps.store,
-    args.paneKey,
-    args.worktreeId,
-    args.connectionId
-  )
-  if (owner && owner.ptyId !== args.replacesPtyId) {
-    throw new Error('terminal_pane_owner_changed')
-  }
-  const validateOwner = args.validateAttach
-    ? () => args.validateAttach?.(args.replacesPtyId)
-    : undefined
-  validateOwner?.()
-  await deps.stopReplacedPty(args.replacesPtyId, { resumesAgent: args.resumesAgent, validateOwner })
-  const pane = args.paneKey ? parsePaneKey(args.paneKey) : null
-  return {
-    ptyId: args.replacesPtyId,
-    pane:
-      pane && args.worktreeId
-        ? {
-            worktreeId: args.worktreeId,
-            tabId: pane.tabId,
-            leafId: pane.leafId,
-            hostId: args.connectionId ? toSshExecutionHostId(args.connectionId) : undefined
-          }
-        : null
-  }
-}
 
 /** Swap inside the durable mutation: accept the stopped ID or a renderer-cleared leaf; another owner wins. */
 export function swapReplacedPaneBinding(

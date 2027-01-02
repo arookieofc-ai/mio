@@ -42,18 +42,7 @@ export function RailPageBand({
   )
 }
 
-export function RailPageHeader({
-  title,
-  headingProps,
-  count,
-  badge,
-  close,
-  scope,
-  meta,
-  metaTitle,
-  actions,
-  className
-}: {
+export function RailPageHeader(props: {
   title: React.ReactNode
   headingProps?: HeadingProps
   /** A true total only (D1 R6); null hides the badge. */
@@ -69,9 +58,10 @@ export function RailPageHeader({
   actions?: React.ReactNode
   className?: string
 }): React.JSX.Element {
+  const { count, close } = props
   const railVisible = useAppStore(selectAppRailVisible)
   return (
-    <RailPageBand className={className}>
+    <RailPageBand className={props.className}>
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         {close && !railVisible ? (
           <Tooltip>
@@ -92,40 +82,42 @@ export function RailPageHeader({
           </Tooltip>
         ) : null}
         <h1
-          {...headingProps}
+          {...props.headingProps}
           className={cn(
             'min-w-0 truncate text-[15px] font-semibold tracking-tight outline-none',
-            headingProps?.className
+            props.headingProps?.className
           )}
         >
-          {title}
+          {props.title}
         </h1>
-        {typeof count === 'number' || badge ? (
+        {typeof count === 'number' || props.badge ? (
           <div className="flex shrink-0 items-center gap-1.5">
             {typeof count === 'number' ? <RailPageCount value={count} /> : null}
-            {badge}
+            {props.badge}
           </div>
         ) : null}
-        {scope ? (
+        {props.scope ? (
           // Reserve a compact scope before truncating the title, then give the picker spare width.
           <div className="flex min-w-0 max-w-max grow shrink-0 basis-[min(calc(var(--spacing)*64),70%)] items-center gap-1.5">
-            {scope}
+            {props.scope}
           </div>
         ) : null}
-        {meta ? (
-          <TextTooltip text={metaTitle}>
+        {props.meta ? (
+          <TextTooltip text={props.metaTitle}>
             <span
               className={cn(
                 'min-w-0 truncate text-xs text-muted-foreground',
                 RAIL_PAGE_HIDE_NARROW
               )}
             >
-              {meta}
+              {props.meta}
             </span>
           </TextTooltip>
         ) : null}
       </div>
-      {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
+      {props.actions ? (
+        <div className="flex shrink-0 items-center gap-1.5">{props.actions}</div>
+      ) : null}
     </RailPageBand>
   )
 }

@@ -27,15 +27,7 @@ import { openBotTemplates } from './templates/bot-templates-open'
 // The + menu's rows only: 28px tall (a 20px line in the item's own 4px padding), roomier than other menus.
 const BOT_MENU_ROW = 'flex min-h-5 items-center gap-2'
 
-export function BotSidebarNewMenu({
-  open,
-  onOpenChange,
-  canCreateGroup,
-  onNewBot,
-  onImport,
-  onNewGroup,
-  onNewFolder
-}: {
+export function BotSidebarNewMenu(props: {
   open: boolean
   onOpenChange: (open: boolean) => void
   canCreateGroup: boolean
@@ -44,13 +36,14 @@ export function BotSidebarNewMenu({
   onNewGroup: () => void
   onNewFolder?: () => void
 }): React.JSX.Element {
+  const { onNewBot, onNewFolder } = props
   const t = useTranslate()
   const newBotLabel = t('bots.section.newBot', 'New bot')
   const newLabel = onNewFolder
     ? t('bots.folders.createMenu', 'New bot, group chat or folder')
     : t('bots.section.new', 'New bot or group')
   return (
-    <DropdownMenu open={open} onOpenChange={onOpenChange}>
+    <DropdownMenu open={props.open} onOpenChange={props.onOpenChange}>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
@@ -109,7 +102,7 @@ export function BotSidebarNewMenu({
                 {t('bots.share.receive.fromLinkMenu', 'From a link…')}
               </span>
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onImport}>
+            <DropdownMenuItem onSelect={props.onImport}>
               <span className={BOT_MENU_ROW}>
                 <Download className="size-3.5" />
                 {t('bots.import.menu', 'Import from another app…')}
@@ -118,7 +111,7 @@ export function BotSidebarNewMenu({
           </DropdownMenuSubContent>
         </DropdownMenuSub>
         {/* A group needs two bots to talk to each other. */}
-        <DropdownMenuItem disabled={!canCreateGroup} onSelect={onNewGroup}>
+        <DropdownMenuItem disabled={!props.canCreateGroup} onSelect={props.onNewGroup}>
           <span className={BOT_MENU_ROW}>
             <Users className="size-3.5" />
             {onNewFolder

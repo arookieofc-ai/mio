@@ -5,12 +5,8 @@ import {
 import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
 import type { MioRuntimeWithResolveBrowserNetworkExecutionHostForWorktree } from '../terminal/launch/terminal-workspace-scope'
 import type { RuntimeWorktreeListResult } from '../../../shared/worktree/catalog/runtime-worktree-contracts'
-import type { DetectedWorktreeListResult, Worktree } from '../../../shared/worktree/types'
-import type { Repo } from '../../../shared/repository/repo-types'
-import type { RepoRowExecutionHostLookup } from '../../../shared/execution-host/worktree-execution-host-resolution'
+import type { DetectedWorktreeListResult } from '../../../shared/worktree/types'
 import { stopMissingWorktreeTerminals } from './removal/missing-worktree-terminal-reconciliation'
-import type { WorktreeVisibilitySourceMatcher } from '../../../shared/worktree/visibility/visibility-sources'
-import type { RuntimeStore } from '../construction/runtime-store-contract'
 import { getWorkspaceAttachments } from '../../../shared/workspace-attachments/workspace-attachments'
 import type { TerminalWorkspaceLaunchScope } from '../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
@@ -33,33 +29,25 @@ export abstract class MioRuntimeWithListManagedWorktrees extends RuntimeWorkspac
     MioRuntimeWithResolveBrowserNetworkExecutionHostForWorktree['resolveTerminalWorkspaceLaunchTarget']
   >
 
-  listManagedWorktrees(
+  listManagedWorktrees = (
     repoSelector?: string,
     limit = DEFAULT_WORKTREE_LIST_LIMIT,
     sourceDefaultsSupported = true
-  ): Promise<RuntimeWorktreeListResult> {
-    return this.managedWorktreeQueries.list(repoSelector, limit, sourceDefaultsSupported)
-  }
+  ): Promise<RuntimeWorktreeListResult> =>
+    this.managedWorktreeQueries.list(repoSelector, limit, sourceDefaultsSupported)
 
-  listRetiredWorktreeNames(repoSelector: string) {
-    return this.managedWorktreeQueries.listRetiredNames(repoSelector)
-  }
+  listRetiredWorktreeNames = (repoSelector: string) =>
+    this.managedWorktreeQueries.listRetiredNames(repoSelector)
 
   async listDetectedManagedWorktrees(
     repoSelector: string,
     connectionId?: string | null,
     sourceDefaultsSupported = true
   ): Promise<DetectedWorktreeListResult> {
-    return this.listDetectedWorktreesForResolvedRepo(
-      await this.resolveRepoSelectorForConnection(repoSelector, connectionId),
-      sourceDefaultsSupported
+    const repo = await this.managedWorktreeQueries.resolveRepoForConnection(
+      repoSelector,
+      connectionId
     )
-  }
-
-  protected listDetectedWorktreesForResolvedRepo(
-    repo: Repo,
-    sourceDefaultsSupported = true
-  ): Promise<DetectedWorktreeListResult> {
     return this.managedWorktreeQueries.listDetected(repo, sourceDefaultsSupported)
   }
 
@@ -68,11 +56,14 @@ export abstract class MioRuntimeWithListManagedWorktrees extends RuntimeWorkspac
     knownWorktreeIds: readonly string[],
     connectionId?: string | null
   ): Promise<{ stoppedWorktreeIds: string[] }> {
-    const repo = await this.resolveRepoSelectorForConnection(repoSelector, connectionId)
+    const repo = await this.managedWorktreeQueries.resolveRepoForConnection(
+      repoSelector,
+      connectionId
+    )
     // Stop PTYs against fresh host evidence: cached scans can miss removed Git registrations and strand processes after renderer purge.
     this.invalidateWorktreeScanCacheForRepo(repo.id)
     // Reuse the resolved repo; duplicate ids across hosts could make a second id lookup ambiguous and lose the sweep.
-    const detected = await this.listDetectedWorktreesForResolvedRepo(repo)
+    const detected = await this.managedWorktreeQueries.listDetected(repo)
     if (!detected.authoritative) {
       return { stoppedWorktreeIds: [] }
     }
@@ -85,41 +76,6 @@ export abstract class MioRuntimeWithListManagedWorktrees extends RuntimeWorkspac
         getLocalProvider: () => this.getLocalProvider(),
         onPtyStopped: this.onPtyStopped ?? undefined
       }
-    )
-  }
-
-  protected resolveRepoSelectorForConnection(
-    repoSelector: string,
-    connectionId?: string | null
-  ): Promise<Repo> {
-    return this.managedWorktreeQueries.resolveRepoForConnection(repoSelector, connectionId)
-  }
-
-  protected isRuntimeWorktreeVisible(
-    worktree: Worktree,
-    worktreeVisibilitySourceMatcher?: WorktreeVisibilitySourceMatcher,
-    sourceDefaultsSupported = true,
-    providedSettings?: ReturnType<RuntimeStore['getSettings']>,
-    repoLookup?: RepoRowExecutionHostLookup<Repo>
-  ): boolean {
-    return this.managedWorktreeQueries.isVisible(
-      worktree,
-      worktreeVisibilitySourceMatcher,
-      sourceDefaultsSupported,
-      providedSettings,
-      repoLookup
-    )
-  }
-
-  protected buildRuntimeVisibilitySourceMatchersByRepoId(
-    worktrees: readonly Worktree[],
-    sourceDefaultsSupported = true,
-    providedSettings?: ReturnType<RuntimeStore['getSettings']>
-  ): Map<string, WorktreeVisibilitySourceMatcher> {
-    return this.managedWorktreeQueries.buildVisibilityMatchers(
-      worktrees,
-      sourceDefaultsSupported,
-      providedSettings
     )
   }
 
@@ -223,9 +179,8 @@ export abstract class MioRuntimeWithListManagedWorktrees extends RuntimeWorkspac
    * way for all three — so a caller that reads only those must ask for this rather than demand a
    * worktree record it never reads and lose the floating workspace to a `selector_not_found`.
    */
-  async showTerminalWorkspaceLaunchScope(
+  showTerminalWorkspaceLaunchScope = (
     worktreeSelector: string
-  ): Promise<TerminalWorkspaceLaunchScope> {
-    return await this.resolveTerminalWorkspaceLaunchScope(worktreeSelector)
-  }
+  ): Promise<TerminalWorkspaceLaunchScope> =>
+    this.resolveTerminalWorkspaceLaunchScope(worktreeSelector)
 }

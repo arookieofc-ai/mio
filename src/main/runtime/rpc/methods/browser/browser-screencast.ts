@@ -1,4 +1,5 @@
-import { defineMethod, defineStreamingMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
+import { defineStreamingMethod } from '../../core'
 import { BrowserError } from '../../../../browser/browser-error'
 
 import { BROWSER_UNAVAILABLE_ERROR_CODE } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
@@ -8,7 +9,6 @@ import {
   ScreencastAck,
   ScreencastUnsubscribe
 } from '../../../../../shared/rpc-contract/browser/browser-screencast-params'
-import { acknowledgeBrowserScreencastFrame } from '../../../browser/screencast/browser-screencast-frame-credit'
 
 export const BROWSER_SCREENCAST_METHODS = [
   defineStreamingMethod({
@@ -30,11 +30,10 @@ export const BROWSER_SCREENCAST_METHODS = [
         emit
       })
   }),
-  defineMethod({
-    name: 'browser.screencast.unsubscribe',
-    permission: 'workspace',
-    params: ScreencastUnsubscribe,
-    handler: async (params, { runtime }) => {
+  workspaceMethod(
+    'browser.screencast.unsubscribe',
+    ScreencastUnsubscribe,
+    async (params, { runtime }) => {
       if (!runtimeBrowserCommandsFactoryIsAvailable()) {
         throw new BrowserError(
           BROWSER_UNAVAILABLE_ERROR_CODE,
@@ -44,14 +43,7 @@ export const BROWSER_SCREENCAST_METHODS = [
       runtime.cleanupSubscription(params.subscriptionId)
       return { unsubscribed: true }
     }
-  }),
-  defineMethod({
-    name: 'browser.screencast.ack',
-    permission: 'workspace',
-    params: ScreencastAck,
-    // Late acks for an ended stream are normal; report them instead of failing the request.
-    handler: async (params, { pairedDeviceId }) => ({
-      credited: acknowledgeBrowserScreencastFrame(params.subscriptionId, pairedDeviceId, params.seq)
-    })
-  })
+  ),
+  // The retired local producer has no frames in flight. Older viewers may still acknowledge them.
+  workspaceMethod('browser.screencast.ack', ScreencastAck, async () => ({ credited: false }))
 ]

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   OptionalBoolean,
   OptionalFiniteNumber,
@@ -7,11 +7,9 @@ import {
   requiredString
 } from '../rpc-param-primitives'
 
-export const RepoSelector = lazyZodSchema(() =>
-  z.object({
-    repo: requiredString('Missing repo selector')
-  })
-)
+export const RepoSelector = lazyZodObject(() => ({
+  repo: requiredString('Missing repo selector')
+}))
 
 export const EmptyParams = lazyZodSchema(() => z.object({}).optional().default({}))
 
@@ -35,181 +33,147 @@ export const GitLabProjectRef = lazyZodSchema(() =>
     .nullish()
 )
 
-export const WorkItemsList = lazyZodSchema(() =>
-  RepoSelector.extend({
-    state: z.enum(['opened', 'merged', 'closed', 'all']).optional(),
-    page: OptionalFiniteNumber,
-    perPage: OptionalFiniteNumber,
-    query: OptionalString,
-    wakeWslDistro: OptionalBoolean
-  })
-)
+const extendRepoSelector = lazyZodExtender(() => RepoSelector)
 
-export const MergeRequestsList = lazyZodSchema(() =>
-  RepoSelector.extend({
-    state: z.enum(['opened', 'merged', 'closed', 'all']).optional(),
-    page: OptionalFiniteNumber,
-    perPage: OptionalFiniteNumber,
-    query: OptionalString,
-    involvement: z.enum(['authored', 'reviewing']).optional(),
-    wakeWslDistro: OptionalBoolean
-  })
-)
+export const WorkItemsList = extendRepoSelector(() => ({
+  state: z.enum(['opened', 'merged', 'closed', 'all']).optional(),
+  page: OptionalFiniteNumber,
+  perPage: OptionalFiniteNumber,
+  query: OptionalString,
+  wakeWslDistro: OptionalBoolean
+}))
 
-export const IssuesList = lazyZodSchema(() =>
-  RepoSelector.extend({
-    state: z.unknown().optional(),
-    assignee: OptionalString,
-    limit: OptionalFiniteNumber,
-    page: OptionalFiniteNumber,
-    wakeWslDistro: OptionalBoolean
-  })
-)
+export const MergeRequestsList = extendRepoSelector(() => ({
+  state: z.enum(['opened', 'merged', 'closed', 'all']).optional(),
+  page: OptionalFiniteNumber,
+  perPage: OptionalFiniteNumber,
+  query: OptionalString,
+  involvement: z.enum(['authored', 'reviewing']).optional(),
+  wakeWslDistro: OptionalBoolean
+}))
 
-export const CreateIssue = lazyZodSchema(() =>
-  RepoSelector.extend({
-    title: requiredString('Missing title'),
-    body: z.string()
-  })
-)
+export const IssuesList = extendRepoSelector(() => ({
+  state: z.unknown().optional(),
+  assignee: OptionalString,
+  limit: OptionalFiniteNumber,
+  page: OptionalFiniteNumber,
+  wakeWslDistro: OptionalBoolean
+}))
 
-export const IssueUpdate = lazyZodSchema(() =>
-  z.object({
-    state: z.enum(['opened', 'closed']).optional(),
+export const CreateIssue = extendRepoSelector(() => ({
+  title: requiredString('Missing title'),
+  body: z.string()
+}))
+
+export const IssueUpdate = lazyZodObject(() => ({
+  state: z.enum(['opened', 'closed']).optional(),
+  title: z.string().optional(),
+  body: z.string().optional(),
+  addLabels: z.array(z.string()).optional(),
+  removeLabels: z.array(z.string()).optional(),
+  addAssignees: z.array(z.string()).optional(),
+  removeAssignees: z.array(z.string()).optional()
+}))
+
+export const UpdateIssue = extendRepoSelector(() => ({
+  number: z.number().int().positive(),
+  updates: IssueUpdate,
+  projectRef: GitLabProjectRef
+}))
+
+export const UpdateMrState = extendRepoSelector(() => ({
+  iid: z.number().int().positive(),
+  state: z.enum(['opened', 'closed']),
+  projectRef: GitLabProjectRef
+}))
+
+export const UpdateMr = extendRepoSelector(() => ({
+  iid: z.number().int().positive(),
+  updates: z.object({
     title: z.string().optional(),
     body: z.string().optional(),
     addLabels: z.array(z.string()).optional(),
     removeLabels: z.array(z.string()).optional(),
-    addAssignees: z.array(z.string()).optional(),
-    removeAssignees: z.array(z.string()).optional()
-  })
-)
+    readyForReview: z.literal(true).optional()
+  }),
+  projectRef: GitLabProjectRef
+}))
 
-export const UpdateIssue = lazyZodSchema(() =>
-  RepoSelector.extend({
-    number: z.number().int().positive(),
-    updates: IssueUpdate,
-    projectRef: GitLabProjectRef
-  })
-)
+export const UpdateMrReviewers = extendRepoSelector(() => ({
+  iid: z.number().int().positive(),
+  reviewerIds: z.array(z.number().int().nonnegative()),
+  projectRef: GitLabProjectRef
+}))
 
-export const UpdateMrState = lazyZodSchema(() =>
-  RepoSelector.extend({
-    iid: z.number().int().positive(),
-    state: z.enum(['opened', 'closed']),
-    projectRef: GitLabProjectRef
-  })
-)
+export const MergeMr = extendRepoSelector(() => ({
+  iid: z.number().int().positive(),
+  method: z.enum(['merge', 'squash', 'rebase']).optional(),
+  projectRef: GitLabProjectRef
+}))
 
-export const UpdateMr = lazyZodSchema(() =>
-  RepoSelector.extend({
-    iid: z.number().int().positive(),
-    updates: z.object({
-      title: z.string().optional(),
-      body: z.string().optional(),
-      addLabels: z.array(z.string()).optional(),
-      removeLabels: z.array(z.string()).optional(),
-      readyForReview: z.literal(true).optional()
-    }),
-    projectRef: GitLabProjectRef
-  })
-)
+export const AddIssueComment = extendRepoSelector(() => ({
+  number: z.number().int().positive(),
+  body: requiredString('Comment body is required'),
+  projectRef: GitLabProjectRef
+}))
 
-export const UpdateMrReviewers = lazyZodSchema(() =>
-  RepoSelector.extend({
-    iid: z.number().int().positive(),
-    reviewerIds: z.array(z.number().int().nonnegative()),
-    projectRef: GitLabProjectRef
-  })
-)
+export const AddMRComment = extendRepoSelector(() => ({
+  iid: z.number().int().positive(),
+  body: requiredString('Comment body is required'),
+  projectRef: GitLabProjectRef
+}))
 
-export const MergeMr = lazyZodSchema(() =>
-  RepoSelector.extend({
-    iid: z.number().int().positive(),
-    method: z.enum(['merge', 'squash', 'rebase']).optional(),
-    projectRef: GitLabProjectRef
-  })
-)
-
-export const AddIssueComment = lazyZodSchema(() =>
-  RepoSelector.extend({
-    number: z.number().int().positive(),
+export const AddMRInlineComment = extendRepoSelector(() => ({
+  iid: z.number().int().positive(),
+  input: z.object({
     body: requiredString('Comment body is required'),
-    projectRef: GitLabProjectRef
-  })
-)
+    path: requiredString('File path is required'),
+    oldPath: z.string().optional(),
+    line: z.number().int().positive(),
+    oldLine: z.number().int().positive().optional(),
+    baseSha: requiredString('Base SHA is required'),
+    startSha: requiredString('Start SHA is required'),
+    headSha: requiredString('Head SHA is required')
+  }),
+  projectRef: GitLabProjectRef
+}))
 
-export const AddMRComment = lazyZodSchema(() =>
-  RepoSelector.extend({
-    iid: z.number().int().positive(),
-    body: requiredString('Comment body is required'),
-    projectRef: GitLabProjectRef
-  })
-)
+export const ResolveMRDiscussion = extendRepoSelector(() => ({
+  iid: z.number().int().positive(),
+  discussionId: requiredString('Discussion id is required'),
+  resolved: z.boolean(),
+  projectRef: GitLabProjectRef
+}))
 
-export const AddMRInlineComment = lazyZodSchema(() =>
-  RepoSelector.extend({
-    iid: z.number().int().positive(),
-    input: z.object({
-      body: requiredString('Comment body is required'),
-      path: requiredString('File path is required'),
-      oldPath: z.string().optional(),
-      line: z.number().int().positive(),
-      oldLine: z.number().int().positive().optional(),
-      baseSha: requiredString('Base SHA is required'),
-      startSha: requiredString('Start SHA is required'),
-      headSha: requiredString('Head SHA is required')
-    }),
-    projectRef: GitLabProjectRef
-  })
-)
+export const JobTrace = extendRepoSelector(() => ({
+  jobId: z.number().int().positive(),
+  projectRef: GitLabProjectRef,
+  // CI traces exceed the 1 MB frame cap; excerpt callers need the host to bound them before transport.
+  logExcerpt: z.boolean().optional()
+}))
 
-export const ResolveMRDiscussion = lazyZodSchema(() =>
-  RepoSelector.extend({
-    iid: z.number().int().positive(),
-    discussionId: requiredString('Discussion id is required'),
-    resolved: z.boolean(),
-    projectRef: GitLabProjectRef
-  })
-)
+export const RetryJob = extendRepoSelector(() => ({
+  jobId: z.number().int().positive(),
+  projectRef: GitLabProjectRef
+}))
 
-export const JobTrace = lazyZodSchema(() =>
-  RepoSelector.extend({
-    jobId: z.number().int().positive(),
-    projectRef: GitLabProjectRef,
-    // CI traces exceed the 1 MB frame cap; excerpt callers need the host to bound them before transport.
-    logExcerpt: z.boolean().optional()
-  })
-)
+export const WorkItemDetails = extendRepoSelector(() => ({
+  iid: z.number().int().positive(),
+  type: z.enum(['issue', 'mr']),
+  projectRef: GitLabProjectRef,
+  includeReviewDetails: z.boolean().optional(),
+  // Omitted means true so older phones keep author marks; desktop sends false to skip the `glab api user` read.
+  markViewerComments: z.boolean().optional(),
+  /** A user's open or Refresh, which may start a stopped WSL distro; older hosts drop it. */
+  wakeWslDistro: OptionalBoolean
+}))
 
-export const RetryJob = lazyZodSchema(() =>
-  RepoSelector.extend({
-    jobId: z.number().int().positive(),
-    projectRef: GitLabProjectRef
-  })
-)
-
-export const WorkItemDetails = lazyZodSchema(() =>
-  RepoSelector.extend({
-    iid: z.number().int().positive(),
-    type: z.enum(['issue', 'mr']),
-    projectRef: GitLabProjectRef,
-    includeReviewDetails: z.boolean().optional(),
-    // Omitted means true so older phones keep author marks; desktop sends false to skip the `glab api user` read.
-    markViewerComments: z.boolean().optional(),
-    /** A user's open or Refresh, which may start a stopped WSL distro; older hosts drop it. */
-    wakeWslDistro: OptionalBoolean
-  })
-)
-
-export const WorkItemByPath = lazyZodSchema(() =>
-  RepoSelector.extend({
-    host: requiredString('Missing GitLab host'),
-    path: requiredString('Missing GitLab project path'),
-    iid: z.number().int().positive(),
-    type: z.enum(['issue', 'mr'])
-  })
-)
+export const WorkItemByPath = extendRepoSelector(() => ({
+  host: requiredString('Missing GitLab host'),
+  path: requiredString('Missing GitLab project path'),
+  iid: z.number().int().positive(),
+  type: z.enum(['issue', 'mr'])
+}))
 
 export const GitLabTodoStateParam = lazyZodSchema(() => z.enum(['pending', 'done']))
 
@@ -227,18 +191,14 @@ export const GitLabTodoActionParam = lazyZodSchema(() =>
   ])
 )
 
-export const TodosList = lazyZodSchema(() =>
-  RepoSelector.extend({
-    state: GitLabTodoStateParam.optional(),
-    action: GitLabTodoActionParam.optional(),
-    wakeWslDistro: OptionalBoolean
-  })
-)
+export const TodosList = extendRepoSelector(() => ({
+  state: GitLabTodoStateParam.optional(),
+  action: GitLabTodoActionParam.optional(),
+  wakeWslDistro: OptionalBoolean
+}))
 
-export const MarkTodoAsDone = lazyZodSchema(() =>
-  RepoSelector.extend({
-    todoId: z.number().int().positive()
-  })
-)
+export const MarkTodoAsDone = extendRepoSelector(() => ({
+  todoId: z.number().int().positive()
+}))
 
 export const MarkAllTodosAsDone = lazyZodSchema(() => RepoSelector)

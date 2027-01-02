@@ -1,10 +1,8 @@
 import type { PluginCapabilityKind } from '../../../../shared/plugins/capabilities/plugin-capabilities'
-import type { PluginWorkerPanelPost } from '../../../../shared/plugins/workers/plugin-panel-bridge-protocol'
 import { startPluginWorker } from '../parent-process/plugin-host-process'
 import type {
   PluginWorkerHandle,
-  PluginWorkerHostCallExecutor,
-  PluginWorkerLogSink
+  StartPluginWorkerOptions
 } from '../parent-process/plugin-host-process-types'
 import type { PluginWorkerSlotLease, PluginWorkerSlotPool } from './plugin-worker-slot-pool'
 
@@ -31,18 +29,20 @@ export type PluginWorkerAdmission = {
   verifyBeforeSpawn?: () => Promise<void>
 }
 
-export type PluginWorkerFactory = (options: {
-  pluginId: string
-  rootDir: string
-  mainEntry: string
-  entryPath: string
-  grantedCapabilities: readonly PluginCapabilityKind[]
-  allowProposed?: boolean
-  executeHostCall: PluginWorkerHostCallExecutor
-  onPanelPost?: (post: PluginWorkerPanelPost) => void
-  log: PluginWorkerLogSink
+type WorkerStartContext = Pick<
+  StartPluginWorkerOptions,
+  'entryPath' | 'executeHostCall' | 'onPanelPost' | 'log'
+> & {
   signal: AbortSignal
-}) => Promise<PluginWorkerHandle>
+}
+
+export type PluginWorkerFactory = (
+  options: WorkerStartContext &
+    Pick<
+      StartPluginWorkerOptions,
+      'pluginId' | 'rootDir' | 'mainEntry' | 'grantedCapabilities' | 'allowProposed'
+    >
+) => Promise<PluginWorkerHandle>
 
 export type StartedPluginWorker = {
   spec: PluginWorkerSpawnSpec
@@ -52,20 +52,17 @@ export type StartedPluginWorker = {
   completeStart(): { exited: boolean; code: number | null }
 }
 
-export async function startPluginWorkerAttempt(options: {
-  spec: PluginWorkerSpawnSpec
-  generation: number
-  signal: AbortSignal
-  slots: PluginWorkerSlotPool
-  entryPath: string
-  factory?: PluginWorkerFactory
-  executeHostCall: PluginWorkerHostCallExecutor
-  onPanelPost?: (post: PluginWorkerPanelPost) => void
-  log: PluginWorkerLogSink
-  assertActive: () => void
-  verifyBeforeSpawn?: () => Promise<void>
-  onExit: (worker: StartedPluginWorker, code: number | null) => void
-}): Promise<StartedPluginWorker> {
+export async function startPluginWorkerAttempt(
+  options: WorkerStartContext & {
+    spec: PluginWorkerSpawnSpec
+    generation: number
+    slots: PluginWorkerSlotPool
+    factory?: PluginWorkerFactory
+    assertActive: () => void
+    verifyBeforeSpawn?: () => Promise<void>
+    onExit: (worker: StartedPluginWorker, code: number | null) => void
+  }
+): Promise<StartedPluginWorker> {
   const lease = await options.slots.acquire(options.signal)
   let handle: PluginWorkerHandle | null = null
   let retained = false

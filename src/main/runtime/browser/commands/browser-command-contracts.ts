@@ -5,7 +5,6 @@ import type { BrowserHostLeaseRegistry } from '../../browser-host/leases/browser
 import type { RuntimeBrowserPageRegistry } from '../client-pages/runtime-browser-page-registry'
 import type { BrowserHostRequestRegistry } from '../../browser-host/leases/browser-host-request-registry'
 import type { RuntimeDesktopWindow } from '../../construction/runtime-desktop-surface'
-import type { BrowserGuestWebContents } from '../../../browser/guest-lifecycle/browser-guest-surface-types'
 import type { BrowserBackend } from '../../../browser/browser-backend'
 import type { BrowserSessionTabSelectionOptions } from '../tabs/browser-tab-create-publication'
 import type { ServeBrowserTabs } from '../headless/serve-browser-tabs'
@@ -33,11 +32,6 @@ export type ResolvedBrowserCommandTarget = {
 export type BrowserAnswerAdmission = (
   target: ResolvedBrowserCommandTarget
 ) => ResolvedBrowserCommandTarget
-
-export type ResolvedBrowserPageWebContents = {
-  browserPageId: string
-  webContents: BrowserGuestWebContents
-}
 
 export type BrowserWorkspaceProfiles = {
   repoProfileId?: string

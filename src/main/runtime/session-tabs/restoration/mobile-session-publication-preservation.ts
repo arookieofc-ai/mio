@@ -22,10 +22,6 @@ import type {
 } from '../../../../shared/browser/client-hosting/client-hosted-browser-rows'
 
 export abstract class MioRuntimeWithStoredMobileSnapshotHasStalePreservedTab extends MioRuntimeWithMergePreservedHeadlessMobileSessionTabs {
-  protected abstract getListedBrowserTabsByPageId(
-    ...args: Parameters<ScheduleMobileSessionTabsChangedMethods['getListedBrowserTabsByPageId']>
-  ): ReturnType<ScheduleMobileSessionTabsChangedMethods['getListedBrowserTabsByPageId']>
-
   protected abstract notifyMobileSessionTabsChangedNow(
     ...args: Parameters<
       ScheduleMobileSessionTabsChangedMethods['notifyMobileSessionTabsChangedNow']

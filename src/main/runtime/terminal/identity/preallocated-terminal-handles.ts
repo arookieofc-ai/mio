@@ -7,8 +7,6 @@ import { forgetPtySurface } from '../surface/pty-recorded-surface-topology'
 import { sleptCursorCount } from '../recovery/slept-agent-terminal-read'
 import { RuntimeMobileSessionTabSubscriptions } from '../../session-tabs/publication/mobile-session-tab-subscriptions'
 export abstract class RuntimePreallocatedTerminalHandles extends RuntimeMobileSessionTabSubscriptions {
-  protected abstract deliverPendingMessagesForPty(ptyId: string): void
-
   protected abstract invalidatePtyIncarnationHandle(
     ...args: Parameters<MioRuntimeWithBindPtyIncarnationHandle['invalidatePtyIncarnationHandle']>
   ): ReturnType<MioRuntimeWithBindPtyIncarnationHandle['invalidatePtyIncarnationHandle']>

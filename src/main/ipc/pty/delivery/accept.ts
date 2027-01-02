@@ -8,17 +8,11 @@ import {
   activeRendererPtys
 } from './visibility-state'
 import { PTY_BATCH_INTERVAL_MS } from './constants'
-import { appendPendingPtyData, makeDroppedOutputPayload, toDroppedOutputSentinel } from './pending'
-import {
-  sendModelRestoreNeededMarker,
-  sendPtyDataToRenderer,
-  sendPtyHiddenOutputActivity
-} from './payload'
-import { shouldSendInteractiveOutputNow } from './interactive'
+import { appendPendingPtyData, toDroppedOutputSentinel } from './pending'
+import { sendModelRestoreNeededMarker, sendPtyHiddenOutputActivity } from './payload'
 import { requestDeliveryResyncForGatedPty } from './accounting'
 import { warnIfDroppingHiddenBytesForVisiblePty } from './debug-snapshot'
-import { clearFlushTimerIfIdle } from './flush'
-import { advancePtyEscapeBoundary, escapeBoundaryFields } from './pty-escape-boundary'
+import { advancePtyEscapeBoundary } from './pty-escape-boundary'
 import type { PtyIpcSession } from '../session'
 import type { PendingPtyData } from './pty-pending-data-drain-contract'
 
@@ -139,56 +133,6 @@ export function acceptPtyDataForRenderer(
     pending.droppedOutput === true &&
     !overflowMarkedBeforeAppend &&
     session.pendingOverflowMarkedPtys.has(payload.id)
-  const nextData =
-    pending.droppedOutput === true
-      ? makeDroppedOutputPayload(payload.id, pending).data
-      : pending.data
-  const isInteractiveOutput = shouldSendInteractiveOutputNow(
-    payload.id,
-    nextData,
-    performance.now()
-  )
-  if (isInteractiveOutput && session.rendererPtyDispatcherReady) {
-    if (!session.canSendPtyDataToRenderer(payload.id, { interactive: true })) {
-      session.setPendingPtyData(payload.id, pending)
-      if (shouldEmitPendingCapRestoreMarker) {
-        sendModelRestoreNeededMarker(session, payload.id, 'pending-cap', outputSeq)
-      }
-      session.updateProducerFlowControl(payload.id)
-      requestDeliveryResyncForGatedPty(session)
-      return
-    }
-    session.deletePendingPtyData(payload.id)
-    clearFlushTimerIfIdle(session)
-    if (shouldEmitPendingCapRestoreMarker) {
-      sendModelRestoreNeededMarker(session, payload.id, 'pending-cap', outputSeq)
-    }
-    session.pendingOverflowMarkedPtys.delete(payload.id)
-    try {
-      sendPtyDataToRenderer(
-        session,
-        payload.id,
-        pending.droppedOutput === true
-          ? makeDroppedOutputPayload(payload.id, pending)
-          : {
-              id: payload.id,
-              data: nextData,
-              ...(typeof pending.startSeq === 'number'
-                ? {
-                    seq: pending.startSeq + (pending.rawLength ?? nextData.length),
-                    rawLength: pending.rawLength ?? nextData.length
-                  }
-                : {}),
-              ...(pending.transformed ? { transformed: true } : {}),
-              ...(pending.containsBackgroundOutput === true ? { background: true } : {}),
-              ...escapeBoundaryFields(pending.startEscapeBoundary)
-            }
-      )
-    } finally {
-      session.updateProducerFlowControl(payload.id)
-    }
-    return
-  }
   session.setPendingPtyData(payload.id, pending)
   if (shouldEmitPendingCapRestoreMarker) {
     sendModelRestoreNeededMarker(session, payload.id, 'pending-cap', outputSeq)

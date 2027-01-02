@@ -26,89 +26,26 @@ import {
   markGitHubNotificationDone,
   markGitHubNotificationRead
 } from '../../../github/client/update/notification-thread'
-import type {
-  GitHubNotificationThreadArgs,
-  ListGitHubNotificationsArgs,
-  MarkAllGitHubNotificationsReadArgs
-} from '../../../../shared/github/notifications/notification-types'
-import type {
-  AddIssueCommentBySlugArgs,
-  ClearProjectItemFieldArgs,
-  DeleteIssueCommentBySlugArgs,
-  GetProjectViewTableArgs,
-  ListAccessibleProjectsArgs,
-  ListAssignableUsersBySlugArgs,
-  ListIssueTypesBySlugArgs,
-  ListLabelsBySlugArgs,
-  ListProjectViewsArgs,
-  ProjectWorkItemDetailsBySlugArgs,
-  ResolveProjectRefArgs,
-  UpdateIssueBySlugArgs,
-  UpdateIssueCommentBySlugArgs,
-  UpdateIssueTypeBySlugArgs,
-  UpdateProjectItemFieldArgs,
-  UpdatePullRequestBySlugArgs
-} from '../../../../shared/github/projects/project-request-types'
 
 export class RuntimeGitHubProjectCommands {
-  listGitHubProjects(args?: ListAccessibleProjectsArgs) {
-    return listAccessibleProjects(args)
-  }
-  listGitHubLabelsBySlug(args: ListLabelsBySlugArgs) {
-    return listLabelsBySlug(args)
-  }
-  listGitHubAssignableUsersBySlug(args: ListAssignableUsersBySlugArgs) {
-    return listAssignableUsersBySlug(args)
-  }
-  listGitHubIssueTypesBySlug(args: ListIssueTypesBySlugArgs) {
-    return listIssueTypesBySlug(args)
-  }
-  resolveGitHubProjectRef(args: ResolveProjectRefArgs) {
-    return resolveProjectRef(args)
-  }
-  listGitHubProjectViews(args: ListProjectViewsArgs) {
-    return listProjectViews(args)
-  }
-  getGitHubProjectViewTable(args: GetProjectViewTableArgs) {
-    return getProjectViewTable(args)
-  }
-  getGitHubProjectWorkItemDetailsBySlug(args: ProjectWorkItemDetailsBySlugArgs) {
-    return getWorkItemDetailsBySlug(args)
-  }
-  updateGitHubProjectItemField(args: UpdateProjectItemFieldArgs) {
-    return updateProjectItemFieldValue(args)
-  }
-  clearGitHubProjectItemField(args: ClearProjectItemFieldArgs) {
-    return clearProjectItemFieldValue(args)
-  }
-  updateGitHubIssueBySlug(args: UpdateIssueBySlugArgs) {
-    return updateIssueBySlug(args)
-  }
-  updateGitHubPullRequestBySlug(args: UpdatePullRequestBySlugArgs) {
-    return updatePullRequestBySlug(args)
-  }
-  updateGitHubIssueTypeBySlug(args: UpdateIssueTypeBySlugArgs) {
-    return updateIssueTypeBySlug(args)
-  }
-  addGitHubIssueCommentBySlug(args: AddIssueCommentBySlugArgs) {
-    return addIssueCommentBySlug(args)
-  }
-  updateGitHubIssueCommentBySlug(args: UpdateIssueCommentBySlugArgs) {
-    return updateIssueCommentBySlug(args)
-  }
-  deleteGitHubIssueCommentBySlug(args: DeleteIssueCommentBySlugArgs) {
-    return deleteIssueCommentBySlug(args)
-  }
-  listGitHubNotifications(args?: ListGitHubNotificationsArgs) {
-    return listGitHubNotifications(args)
-  }
-  markGitHubNotificationRead(args: GitHubNotificationThreadArgs) {
-    return markGitHubNotificationRead(args)
-  }
-  markGitHubNotificationDone(args: GitHubNotificationThreadArgs) {
-    return markGitHubNotificationDone(args)
-  }
-  markAllGitHubNotificationsRead(args?: MarkAllGitHubNotificationsReadArgs) {
-    return markAllGitHubNotificationsRead(args)
-  }
+  readonly listGitHubProjects = listAccessibleProjects
+  readonly listGitHubLabelsBySlug = listLabelsBySlug
+  readonly listGitHubAssignableUsersBySlug = listAssignableUsersBySlug
+  readonly listGitHubIssueTypesBySlug = listIssueTypesBySlug
+  readonly resolveGitHubProjectRef = resolveProjectRef
+  readonly listGitHubProjectViews = listProjectViews
+  readonly getGitHubProjectViewTable = getProjectViewTable
+  readonly getGitHubProjectWorkItemDetailsBySlug = getWorkItemDetailsBySlug
+  readonly updateGitHubProjectItemField = updateProjectItemFieldValue
+  readonly clearGitHubProjectItemField = clearProjectItemFieldValue
+  readonly updateGitHubIssueBySlug = updateIssueBySlug
+  readonly updateGitHubPullRequestBySlug = updatePullRequestBySlug
+  readonly updateGitHubIssueTypeBySlug = updateIssueTypeBySlug
+  readonly addGitHubIssueCommentBySlug = addIssueCommentBySlug
+  readonly updateGitHubIssueCommentBySlug = updateIssueCommentBySlug
+  readonly deleteGitHubIssueCommentBySlug = deleteIssueCommentBySlug
+  readonly listGitHubNotifications = listGitHubNotifications
+  readonly markGitHubNotificationRead = markGitHubNotificationRead
+  readonly markGitHubNotificationDone = markGitHubNotificationDone
+  readonly markAllGitHubNotificationsRead = markAllGitHubNotificationsRead
 }

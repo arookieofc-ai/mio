@@ -21,16 +21,7 @@ import { SourceCodeEditPopover } from './SourceCodeEditPopover'
 import { CodeOutlinePopover } from './CodeOutlinePopover'
 import { CodeRenamePopover } from './CodeRenamePopover'
 
-export function CodeIntelligenceOverlays({
-  filePath,
-  viewId,
-  workspaceRoot,
-  bpPopover,
-  valueInspect,
-  onCloseBpPopover,
-  onCloseValueInspect,
-  onRunContextCommand
-}: {
+export function CodeIntelligenceOverlays(props: {
   filePath: string
   viewId: string
   workspaceRoot: string | null
@@ -40,6 +31,7 @@ export function CodeIntelligenceOverlays({
   onCloseValueInspect: () => void
   onRunContextCommand: (command: 'cut' | 'copy' | 'paste' | 'select-all') => void
 }): React.JSX.Element {
+  const { filePath, viewId } = props
   const t = useTranslate()
   const chooser = useCodeIntelligenceStore((s) => s.chooser)
   const documentation = useCodeIntelligenceStore((s) => s.documentationRequest)
@@ -61,8 +53,8 @@ export function CodeIntelligenceOverlays({
   const closeRename = useCodeIntelligenceStore((s) => s.closeRename)
   const closeContextMenu = useCodeIntelligenceStore((s) => s.closeContextMenu)
   const dismissStatusHint = useCodeIntelligenceStore((s) => s.dismissStatusHint)
-  const activeBpPopover = bpPopover?.filePath === filePath ? bpPopover : null
-  const activeValueInspect = valueInspect?.filePath === filePath ? valueInspect : null
+  const activeBpPopover = props.bpPopover?.filePath === filePath ? props.bpPopover : null
+  const activeValueInspect = props.valueInspect?.filePath === filePath ? props.valueInspect : null
 
   return (
     <>
@@ -84,7 +76,7 @@ export function CodeIntelligenceOverlays({
         <CodeNavigationChooserPopover
           key={chooser.definitionPreview?.id}
           chooser={chooser}
-          workspaceRoot={workspaceRoot}
+          workspaceRoot={props.workspaceRoot}
           onClose={closeChooser}
         />
       ) : null}
@@ -113,7 +105,7 @@ export function CodeIntelligenceOverlays({
       (!contextMenu.navigation || contextMenu.navigation.viewId === viewId) ? (
         <CodeEditorContextMenu
           menu={contextMenu}
-          onRunCommand={onRunContextCommand}
+          onRunCommand={props.onRunContextCommand}
           onClose={closeContextMenu}
         />
       ) : null}
@@ -126,7 +118,7 @@ export function CodeIntelligenceOverlays({
           x={activeBpPopover.x}
           y={activeBpPopover.y}
           focusLog={activeBpPopover.focusLog}
-          onClose={onCloseBpPopover}
+          onClose={props.onCloseBpPopover}
         />
       ) : null}
       {activeValueInspect ? (
@@ -135,7 +127,7 @@ export function CodeIntelligenceOverlays({
           variable={activeValueInspect.variable}
           x={activeValueInspect.x}
           y={activeValueInspect.y}
-          onClose={onCloseValueInspect}
+          onClose={props.onCloseValueInspect}
         />
       ) : null}
       {statusHint && (!statusHint.viewId || statusHint.viewId === viewId) ? (

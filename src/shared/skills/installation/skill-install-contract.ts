@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import type { SkillInstallFailure } from './skill-install-failure'
 
 export const SkillPackageIdentitySchema = lazyZodSchema(() =>
@@ -63,41 +63,29 @@ export const SkillInstallDestinationSchema = lazyZodSchema(() =>
 /** Agents the user picked. Absent means every detected agent. */
 const SkillInstallProvidersSchema = lazyZodSchema(() => z.array(z.string().min(1).max(64)).max(64))
 
-export const SkillInstallRequestSchema = lazyZodSchema(() =>
-  z
-    .object({
-      operationId: z.string().min(1).max(128),
-      package: SkillPackageIdentitySchema,
-      ingress: SkillInstallIngressSchema,
-      destination: SkillInstallDestinationSchema,
-      providers: SkillInstallProvidersSchema.optional(),
-      conflictResolution: z
-        .enum(['replace-unmodified', 'replace-and-discard-local', 'cancel'])
-        .optional()
-    })
-    .strict()
-)
+export const SkillInstallRequestSchema = lazyStrictZodObject(() => ({
+  operationId: z.string().min(1).max(128),
+  package: SkillPackageIdentitySchema,
+  ingress: SkillInstallIngressSchema,
+  destination: SkillInstallDestinationSchema,
+  providers: SkillInstallProvidersSchema.optional(),
+  conflictResolution: z
+    .enum(['replace-unmodified', 'replace-and-discard-local', 'cancel'])
+    .optional()
+}))
 
-export const SkillInstallPreviewRequestSchema = lazyZodSchema(() =>
-  z
-    .object({
-      package: SkillPackageIdentitySchema,
-      name: SkillNameSchema,
-      destination: SkillInstallDestinationSchema
-    })
-    .strict()
-)
+export const SkillInstallPreviewRequestSchema = lazyStrictZodObject(() => ({
+  package: SkillPackageIdentitySchema,
+  name: SkillNameSchema,
+  destination: SkillInstallDestinationSchema
+}))
 
-export const SkillRemoveRequestSchema = lazyZodSchema(() =>
-  z
-    .object({
-      operationId: z.string().min(1).max(128),
-      name: SkillNameSchema,
-      destination: SkillInstallDestinationSchema,
-      conflictResolution: z.enum(['replace-and-discard-local', 'cancel']).optional()
-    })
-    .strict()
-)
+export const SkillRemoveRequestSchema = lazyStrictZodObject(() => ({
+  operationId: z.string().min(1).max(128),
+  name: SkillNameSchema,
+  destination: SkillInstallDestinationSchema,
+  conflictResolution: z.enum(['replace-and-discard-local', 'cancel']).optional()
+}))
 
 export type SkillInstallRequest = z.infer<typeof SkillInstallRequestSchema>
 export type SkillInstallDestination = z.infer<typeof SkillInstallDestinationSchema>

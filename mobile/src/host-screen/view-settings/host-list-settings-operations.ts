@@ -1,4 +1,4 @@
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import type { RpcCompatibleReader } from '../../transport/rpc/rpc-operation-contract'
 import {
   settingsResult,
@@ -27,12 +27,8 @@ const hostListSettingsReader: RpcCompatibleReader<
   })
 }
 
-export const hostListSettingsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'settings.host-list-settings-or-skip',
-    method: 'settings.get',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: hostListSettingsReader
-  })
-)
+export const hostListSettingsRead = deferredRpc.successOrSkip({
+  name: 'settings.host-list-settings-or-skip',
+  method: 'settings.get',
+  read: hostListSettingsReader
+})

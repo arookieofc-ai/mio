@@ -1,37 +1,12 @@
-import { hashKey, type Query, type QueryClient } from '@tanstack/react-query'
-import type { UnvalidatedRpcRequestPort } from '../transport/rpc/unvalidated-rpc-request-port'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import { holdsRestoredHostQueryData } from './host-query-persistence'
 import { registerHostReadView, trackHostRequest } from './host-request-stall'
 
 const readViews = new WeakMap<RpcClient, RpcClient>()
 const viewBases = new WeakMap<object, RpcClient>()
 
-/** Returns a TanStack query entry plus whether its data is live (non-persisted, non-invalidated) and fresher than `maxAgeMs`. */
-export function findFreshHostQuery<T>(
-  queryClient: QueryClient,
-  queryKey: readonly unknown[],
-  maxAgeMs = 60_000
-): { entry: Query<T> | undefined; freshData: T | undefined } {
-  const entry = queryClient.getQueryCache().find<T>({ queryKey, exact: true })
-  const freshData =
-    entry &&
-    !entry.state.isInvalidated &&
-    !holdsRestoredHostQueryData(queryClient, hashKey(queryKey)) &&
-    Date.now() - entry.state.dataUpdatedAt < maxAgeMs
-      ? entry.state.data
-      : undefined
-  return { entry, freshData }
-}
-
 /** The client a read view was made from, or the client itself; per-connection state keys on this. */
 export function readViewBase<T extends object>(client: T): T | RpcClient {
   return viewBases.get(client) ?? client
-}
-
-/** Whether `client` is a fail-fast `hostReadClient` view rather than a queueing base client. */
-export function isHostReadClient(client: UnvalidatedRpcRequestPort): boolean {
-  return viewBases.has(client)
 }
 
 // Query reads reject at once while the host is down instead of queueing for the reconnect; the connected edge refetches them.

@@ -1,20 +1,9 @@
 import type { CommandSpec } from '../discovery/command-spec'
-import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { commandSpec } from './command-options'
 
 export const PAIR_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['pair'],
+  commandSpec('pair [--mobile [--relay]] [--address <host>] [--grant-desktop-control] [--rotate]', {
     summary: 'Pair a phone or another Mio with the Mio already running here, without restarting it',
-    usage:
-      'mio pair [--mobile [--relay]] [--address <host>] [--grant-desktop-control] [--rotate] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'mobile',
-      'relay',
-      'address',
-      'grant-desktop-control',
-      'rotate'
-    ],
     notes: [
       'Asks the Mio running for this profile (desktop app, `mio serve`, or its service) for a pairing offer. Nothing restarts and existing clients stay connected.',
       'Without --mobile it prints an access link for another Mio (Settings → Remote Mio Servers → Add Server). --mobile prints a QR code and link for Mio Mobile.',
@@ -31,5 +20,5 @@ export const PAIR_COMMAND_SPECS: CommandSpec[] = [
       'mio pair --address 100.64.1.20',
       'mio pair --mobile --rotate --json'
     ]
-  }
+  })
 ]

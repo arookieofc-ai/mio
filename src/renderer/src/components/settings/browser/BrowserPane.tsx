@@ -3,7 +3,7 @@ import {
   cancelTrackedAnimationFrames as cancelBrowserSessionCookieScrollFrames,
   requestTrackedAnimationFrame
 } from '../../../lib/animation/tracked-animation-frames'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStore } from '../../../store/index'
 import { matchesSettingsSearch } from '../search/settings-search'
@@ -56,9 +56,7 @@ import {
 import { getDefaultBrowserProfileForHost } from '@/store/slices/browser/hosts/browser-host-state'
 import { motionSafeScrollBehavior } from '@/hooks/theme/usePrefersReducedMotion'
 
-type BrowserPaneProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type BrowserPaneProps = SettingsBinding & {
   onOpenComputerUse?: () => void
 }
 
@@ -67,6 +65,7 @@ export function BrowserPane({
   updateSettings,
   onOpenComputerUse
 }: BrowserPaneProps): React.JSX.Element {
+  const binding = { settings, updateSettings }
   const t = useTranslate()
   const languageRevision = useUiLanguageRevision()
   const searchQuery = useAppStore((s) => s.settingsSearchQuery)
@@ -275,9 +274,7 @@ export function BrowserPane({
             />
           ) : null}
 
-          {showMemorySaver ? (
-            <BrowserMemorySaverSetting settings={settings} updateSettings={updateSettings} />
-          ) : null}
+          {showMemorySaver ? <BrowserMemorySaverSetting {...binding} /> : null}
 
           {showUserAgent ? <BrowserUserAgentSetting /> : null}
 
@@ -285,50 +282,29 @@ export function BrowserPane({
 
           {showLinkRouting ? (
             <BrowserLinkRoutingSetting
-              settings={settings}
+              {...binding}
               linkRoutingDescription={linkRoutingDescription}
               isMac={isMac}
-              updateSettings={updateSettings}
             />
           ) : null}
 
           {showLinkRoutingModifier ? (
-            <BrowserLinkRoutingModifierSetting
-              settings={settings}
-              isMac={isMac}
-              updateSettings={updateSettings}
-            />
+            <BrowserLinkRoutingModifierSetting {...binding} isMac={isMac} />
           ) : null}
 
-          {showLinkRoutingBackground ? (
-            <BrowserLinkRoutingBackgroundSetting
-              settings={settings}
-              updateSettings={updateSettings}
-            />
-          ) : null}
+          {showLinkRoutingBackground ? <BrowserLinkRoutingBackgroundSetting {...binding} /> : null}
         </SettingsGroup>
       ) : null}
 
       {showTerminalLinkActions ? (
-        <BrowserTerminalLinkActionsSetting
-          settings={settings}
-          isMac={isMac}
-          updateSettings={updateSettings}
-        />
+        <BrowserTerminalLinkActionsSetting {...binding} isMac={isMac} />
       ) : null}
 
       {showLocalhostLabels || showProfileScope ? (
         <SettingsGroup>
-          {showLocalhostLabels ? (
-            <BrowserLocalhostWorktreeLabelsSetting
-              settings={settings}
-              updateSettings={updateSettings}
-            />
-          ) : null}
+          {showLocalhostLabels ? <BrowserLocalhostWorktreeLabelsSetting {...binding} /> : null}
 
-          {showProfileScope ? (
-            <BrowserProfileScopeSetting settings={settings} updateSettings={updateSettings} />
-          ) : null}
+          {showProfileScope ? <BrowserProfileScopeSetting {...binding} /> : null}
         </SettingsGroup>
       ) : null}
 
@@ -340,16 +316,9 @@ export function BrowserPane({
             'Where remote workspace pages render, and where their network traffic leaves from.'
           )}
         >
-          {showClientHostedRemote ? (
-            <BrowserClientHostedRemoteSetting settings={settings} updateSettings={updateSettings} />
-          ) : null}
+          {showClientHostedRemote ? <BrowserClientHostedRemoteSetting {...binding} /> : null}
 
-          {showSshWorkspaceRouting ? (
-            <BrowserSshWorkspaceRoutingSetting
-              settings={settings}
-              updateSettings={updateSettings}
-            />
-          ) : null}
+          {showSshWorkspaceRouting ? <BrowserSshWorkspaceRoutingSetting {...binding} /> : null}
         </SettingsGroup>
       ) : null}
 
@@ -376,8 +345,7 @@ export function BrowserPane({
             <BrowserPasswordsSection
               browserProfileId={activeBrowserSessionProfileId}
               profileLabel={activeBrowserSessionProfileLabel}
-              settings={settings}
-              updateSettings={updateSettings}
+              {...binding}
             />
           ) : null}
 
@@ -386,8 +354,7 @@ export function BrowserPane({
             <BrowserExtensionsSection
               profileId={activeBrowserSessionProfileId}
               profileLabel={activeBrowserSessionProfileLabel}
-              settings={settings}
-              updateSettings={updateSettings}
+              {...binding}
             />
           ) : null}
         </SettingsGroup>

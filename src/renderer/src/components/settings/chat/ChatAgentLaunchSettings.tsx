@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { useEffect } from 'react'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
@@ -40,10 +40,7 @@ const WORKSPACE = { kind: 'floating' } as const
 export function ChatAgentLaunchSettings({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}): React.JSX.Element {
+}: SettingsBinding<void | Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const hostAgentsVersion = useHostStructuredAgentsVersion()
   useChatProgramFacts(WORKSPACE)

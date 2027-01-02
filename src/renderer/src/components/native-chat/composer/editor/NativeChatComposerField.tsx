@@ -27,68 +27,34 @@ function noop(): void {}
 
 export type { NativeChatComposerFieldProps } from '../../native-chat-composer-field-props'
 
-export function NativeChatComposerField({
-  editSession,
-  draftScopeKey,
-  positionTarget,
-  textareaRef,
-  draft,
-  disabled,
-  hasPty,
-  canSend,
-  placeholderHint,
-  idleHint,
-  promptSuggestion,
-  autocomplete,
-  mentionFiles,
-  activeSuggestion,
-  notices,
-  imageAttachments,
-  numberImages = false,
-  attachmentEnvironmentId,
-  sendButtonDisabled,
-  sendBlockedReason,
-  isWorking,
-  hasDraft = false,
-  alternateSend,
-  isStopping = false,
-  afterStop,
-  attachDisabled,
-  dictationDisabled,
-  isDictating,
-  isDictationHoldMode,
-  imeEnterGesture,
-  composingSubmissionRef,
-  onDraftChange,
-  onTextareaSelect,
-  onKeyDown,
-  onImeSettled,
-  onPaste,
-  pickerListboxId,
-  onChoosePickerItem,
-  onRetrySkills,
-  onChooseMentionFile,
-  onHoverMentionOption,
-  onRemoveImageAttachment,
-  onAttach,
-  onDictationToggle,
-  onDictationHoldStart,
-  onDictationHoldEnd,
-  onSend,
-  steerPreview = null,
-  steerInterrupts,
-  onSteerPreview,
-  onStop,
-  sessionOptionsSurface,
-  sessionOptionsSnapshot,
-  contextUsage,
-  sessionOptionsPickerRequest,
-  goalMode,
-  agent,
-  launchPrompt,
-  workspaceFooter,
-  sideChat
-}: NativeChatComposerFieldProps): React.JSX.Element {
+export function NativeChatComposerField(props: NativeChatComposerFieldProps): React.JSX.Element {
+  const {
+    editSession,
+    draftScopeKey,
+    textareaRef,
+    draft,
+    disabled,
+    placeholderHint,
+    autocomplete,
+    imageAttachments,
+    numberImages = false,
+    attachmentEnvironmentId,
+    hasDraft = false,
+    isStopping = false,
+    imeEnterGesture,
+    composingSubmissionRef,
+    onDraftChange,
+    onKeyDown,
+    onImeSettled,
+    pickerListboxId,
+    onRemoveImageAttachment,
+    steerPreview = null,
+    onSteerPreview,
+    onStop,
+    goalMode,
+    agent,
+    launchPrompt
+  } = props
   const t = useTranslate()
   const draftNotSaved = useNativeChatComposerDraftUnsaved(draftScopeKey)
   const glowing = useNativeChatComposerGlow(draftScopeKey)
@@ -96,7 +62,7 @@ export function NativeChatComposerField({
     autocomplete.mode === 'slash'
       ? autocomplete.items.length
       : autocomplete.mode === 'mention'
-        ? mentionFiles.files.length
+        ? props.mentionFiles.files.length
         : 0
   // Value the IME started from, and whether a programmatic clear was dropped on top of it.
   const deferredImeClear = useDeferredImeClear(composingSubmissionRef)
@@ -117,9 +83,9 @@ export function NativeChatComposerField({
     editorDraftRef.current = value
     onDraftChange(value, input)
   })
-  const editorSelect = useLatestHandler(onTextareaSelect)
+  const editorSelect = useLatestHandler(props.onTextareaSelect)
   // An open picker takes Tab first; another mode's hint outranks the suggestion.
-  const suggestion = autocomplete.mode === 'none' ? promptSuggestion : undefined
+  const suggestion = autocomplete.mode === 'none' ? props.promptSuggestion : undefined
   const placeholderSuggestion =
     !launchPrompt && !editSession && !goalMode?.active && placeholderHint == null && !disabled
       ? suggestion
@@ -169,12 +135,12 @@ export function NativeChatComposerField({
     }
     notifyNativeChatComposerState()
   })
-  const editorPaste = useLatestHandler(onPaste)
-  const attach = useLatestHandler(onAttach)
-  const dictationToggle = useLatestHandler(onDictationToggle)
-  const dictationHoldStart = useLatestHandler(onDictationHoldStart)
-  const dictationHoldEnd = useLatestHandler(onDictationHoldEnd)
-  const send = useLatestHandler(onSend)
+  const editorPaste = useLatestHandler(props.onPaste)
+  const attach = useLatestHandler(props.onAttach)
+  const dictationToggle = useLatestHandler(props.onDictationToggle)
+  const dictationHoldStart = useLatestHandler(props.onDictationHoldStart)
+  const dictationHoldEnd = useLatestHandler(props.onDictationHoldEnd)
+  const send = useLatestHandler(props.onSend)
   const runSteerPreview = useLatestHandler(onSteerPreview ?? noop)
   const stop = useLatestHandler(onStop ?? noop)
   const exitGoalMode = useLatestHandler(goalMode?.exit ?? noop)
@@ -248,16 +214,16 @@ export function NativeChatComposerField({
         >
           <NativeChatComposerMenus
             autocomplete={autocomplete}
-            mention={mentionFiles}
-            activeIndex={activeSuggestion}
+            mention={props.mentionFiles}
+            activeIndex={props.activeSuggestion}
             listboxId={pickerListboxId}
-            onChooseItem={onChoosePickerItem}
-            onRetrySkills={onRetrySkills}
-            onChooseMention={onChooseMentionFile}
-            onHoverMention={onHoverMentionOption}
+            onChooseItem={props.onChoosePickerItem}
+            onRetrySkills={props.onRetrySkills}
+            onChooseMention={props.onChooseMentionFile}
+            onHoverMention={props.onHoverMentionOption}
           />
           <NativeChatComposerNotices
-            notices={notices.map((notice) =>
+            notices={props.notices.map((notice) =>
               // A dismissed row takes its focused × with it; the message box gets focus back.
               notice.onDismiss
                 ? {
@@ -304,13 +270,13 @@ export function NativeChatComposerField({
               <NativeChatPromptEditor
                 key={draftScopeKey}
                 scopeKey={draftScopeKey}
-                positionTarget={positionTarget}
+                positionTarget={props.positionTarget}
                 imageRow={imageRow}
                 inputRef={textareaRef}
                 isComposing={imeEnterGesture.isComposing}
                 initialValue={draft}
                 disabled={disabled}
-                sideChat={sideChat}
+                sideChat={props.sideChat}
                 onChange={editorChange}
                 onKeyDownCapture={editorKeyDownCapture}
                 onBlur={editorBlur}
@@ -322,7 +288,7 @@ export function NativeChatComposerField({
                 aria-controls={autocomplete.mode !== 'none' ? pickerListboxId : undefined}
                 aria-activedescendant={
                   optionCount > 0
-                    ? `${pickerListboxId}-option-${Math.min(activeSuggestion, optionCount - 1)}`
+                    ? `${pickerListboxId}-option-${Math.min(props.activeSuggestion, optionCount - 1)}`
                     : undefined
                 }
                 placeholder={
@@ -337,8 +303,13 @@ export function NativeChatComposerField({
                           )
                         : (placeholderHint ??
                           suggestion ??
-                          idleHint ??
-                          nativeChatComposerPlaceholder(hasPty, canSend, afterStop, t))
+                          props.idleHint ??
+                          nativeChatComposerPlaceholder(
+                            props.hasPty,
+                            props.canSend,
+                            props.afterStop,
+                            t
+                          ))
                 }
                 // Let layout handle wrapping and touch targets; scroll after eight lines (a launch prompt: one line growing to six) without JavaScript measurement.
                 // An empty launch prompt also grows to fit a wrapping placeholder: a paragraph-wide float that keeps its height, with a zero-width margin box so the caret line stays put.
@@ -364,7 +335,7 @@ export function NativeChatComposerField({
                 'flex flex-wrap items-center gap-2 pt-0.5',
                 // An empty launch prompt is one line; its controls appear once it has focus, content or live dictation.
                 launch &&
-                  !isDictating &&
+                  !props.isDictating &&
                   draft === '' &&
                   imageAttachments.length === 0 &&
                   'hidden group-focus-within/composer:flex'
@@ -372,32 +343,32 @@ export function NativeChatComposerField({
             >
               <NativeChatComposerActions
                 editSession={editSession}
-                attachDisabled={attachDisabled}
+                attachDisabled={props.attachDisabled}
                 promptLibraryDisabled={disabled}
                 onInsertPromptTemplate={insertPromptTemplate}
-                dictationDisabled={dictationDisabled}
-                sendDisabled={sendButtonDisabled}
-                sendBlockedReason={sendBlockedReason}
+                dictationDisabled={props.dictationDisabled}
+                sendDisabled={props.sendButtonDisabled}
+                sendBlockedReason={props.sendBlockedReason}
                 draftNotSaved={draftNotSaved}
-                isWorking={isWorking}
+                isWorking={props.isWorking}
                 hasDraft={hasDraft}
-                alternateSend={alternateSend}
+                alternateSend={props.alternateSend}
                 isStopping={isStopping}
-                isDictating={isDictating}
-                isDictationHoldMode={isDictationHoldMode}
+                isDictating={props.isDictating}
+                isDictationHoldMode={props.isDictationHoldMode}
                 onAttach={attach}
                 onDictationToggle={dictationToggle}
                 onDictationHoldStart={dictationHoldStart}
                 onDictationHoldEnd={dictationHoldEnd}
                 onSend={send}
                 steerPreview={steerPreview}
-                steerInterrupts={steerInterrupts}
+                steerInterrupts={props.steerInterrupts}
                 onSteerPreview={runSteerPreview}
                 onStop={onStop ? stop : undefined}
-                sessionOptionsSurface={sessionOptionsSurface}
-                sessionOptionsSnapshot={sessionOptionsSnapshot}
-                contextUsage={contextUsage}
-                sessionOptionsPickerRequest={sessionOptionsPickerRequest}
+                sessionOptionsSurface={props.sessionOptionsSurface}
+                sessionOptionsSnapshot={props.sessionOptionsSnapshot}
+                contextUsage={props.contextUsage}
+                sessionOptionsPickerRequest={props.sessionOptionsPickerRequest}
                 focusComposer={focusComposer}
                 onExitGoalMode={goalMode?.active ? exitGoalMode : undefined}
                 launchPrompt={launch}
@@ -405,7 +376,7 @@ export function NativeChatComposerField({
               />
             </div>
           </div>
-          {workspaceFooter}
+          {props.workspaceFooter}
         </div>
       </div>
     </div>

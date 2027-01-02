@@ -3,16 +3,15 @@
 // somewhere else, or by-hand steps (copy the address, paste it in Composio, Done).
 import { useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
-import { Copy, ExternalLink, Webhook } from 'lucide-react-native'
+import { ExternalLink, Webhook } from 'lucide-react-native'
 import { COMPOSIO_PAGES } from '../../../../../../src/shared/composio/composio-apps'
 import { errorMessage } from '../../../../../../src/shared/errors/error-message'
 import { startHostBotRefresh } from '../../../../bots/host-bot-refresh'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
-import { useClipboardWriter } from '../../../../platform/clipboard/clipboard'
 import { openExternalLink } from '../../../../platform/external-links/external-link'
 import { MobileNativeChatNoticePill } from '../notices/MobileNativeChatNoticePill'
 import { MobileBotCardActions } from './MobileBotCardFrame'
-import { copyPhoneWebhookUrl } from '../../../../bots/webhooks/mobile-webhook-url-copy'
+import { MobileWebhookCopyUrlPill } from './MobileBotWebhookCard'
 import {
   composioEventsByHand,
   composioEventsStatusRead,
@@ -53,17 +52,7 @@ function ByHandSteps({
   onDone: () => void
 }): React.JSX.Element {
   const t = useMobileTranslation()
-  const clipboard = useClipboardWriter()
-  const [copy, setCopy] = useState<'idle' | 'busy' | 'copied' | 'failed'>('idle')
   const { client, botName, fontScale } = scope
-  // The address carries the hook's key, fetched on the owner's tap and never shown.
-  const copyUrl = () => {
-    setCopy('busy')
-    void copyPhoneWebhookUrl(client, hookId, clipboard).then(
-      (copied) => setCopy(copied.kind === 'copied' ? 'copied' : 'failed'),
-      () => setCopy('failed')
-    )
-  }
   return (
     <>
       <MobileGoogleSetupNotes
@@ -77,18 +66,7 @@ function ByHandSteps({
         fontScale={fontScale}
       />
       <MobileBotCardActions>
-        <MobileNativeChatNoticePill
-          label={
-            copy === 'copied'
-              ? t('chat.botCards.webhook.copied', 'Copied')
-              : copy === 'failed'
-                ? t('chat.botCards.webhook.copyFailed', 'Retry copy')
-                : t('chat.botCards.webhook.copyUrl', 'Copy URL')
-          }
-          Icon={Copy}
-          disabled={copy === 'busy'}
-          onPress={copyUrl}
-        />
+        <MobileWebhookCopyUrlPill client={client} hookId={hookId} />
         <MobileNativeChatNoticePill
           label={t('chat.botCards.composio.byHandOpen', 'Open Composio')}
           Icon={ExternalLink}

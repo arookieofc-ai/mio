@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../src/shared/events/void-listeners'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useSyncExternalStore } from 'react'
 import { AppState, Appearance } from 'react-native'
@@ -12,7 +13,7 @@ let preference: MobileAppearancePreference = 'system'
 // A choice made while the saved one is still loading wins over the stale read.
 let chosenThisLaunch = false
 let started: Promise<void> | null = null
-const preferenceListeners = new Set<() => void>()
+const { notify, subscribe: subscribePreference } = createVoidListeners()
 
 function isAppearancePreference(value: unknown): value is MobileAppearancePreference {
   return value === 'system' || value === 'light' || value === 'dark'
@@ -31,9 +32,7 @@ function adoptPreference(next: MobileAppearancePreference): void {
   preference = next
   Appearance.setColorScheme(next === 'system' ? 'unspecified' : next)
   applyAppearance()
-  for (const listener of preferenceListeners) {
-    listener()
-  }
+  notify()
 }
 
 // Resolves once the saved choice is applied, so the splash can cover the first themed frame.
@@ -62,13 +61,6 @@ export function setMobileAppearancePreference(next: MobileAppearancePreference):
   chosenThisLaunch = true
   adoptPreference(next)
   return AsyncStorage.setItem(APPEARANCE_KEY, next)
-}
-
-function subscribePreference(listener: () => void): () => void {
-  preferenceListeners.add(listener)
-  return () => {
-    preferenceListeners.delete(listener)
-  }
 }
 
 export function useMobileAppearancePreference(): MobileAppearancePreference {

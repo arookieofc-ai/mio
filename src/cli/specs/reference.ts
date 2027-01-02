@@ -1,13 +1,11 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
 export const REFERENCE_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['reference', 'list'],
-    summary: 'List the reviews and issues attached to a workspace',
-    usage: 'mio reference list --worktree <selector> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
+  commandSpec('reference list --worktree <selector>', {
+    summary: 'List the reviews and issues attached to a workspace'
+  }),
   {
     path: ['reference', 'add'],
     summary: 'Attach reviews or issues to a workspace',
@@ -40,19 +38,18 @@ export const REFERENCE_COMMAND_SPECS: CommandSpec[] = [
       'Removing an absent link succeeds without changing the workspace.'
     ]
   },
-  {
-    path: ['reference', 'find'],
-    summary: 'Find workspaces and agents associated with a review or issue',
-    usage:
-      'mio reference find <url-or-issue-key> [--worktree <selector>|--repo <selector>] [--include-archived] [--limit <n>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'query', 'worktree', 'repo', 'include-archived', 'limit'],
-    positionalArgs: ['query'],
-    notes: [
-      'Reads stored references only. Use mio search to search agent conversations.',
-      'Issue keys search every matching source. Bare numbers and custom shorthand are unsupported.',
-      'Returns up to 50 workspaces by default; truncated is true when more match.',
-      'linked means recorded evidence associates that agent with the reference; workspace membership alone does not establish ownership.'
-    ],
-    examples: ['mio reference find STA-1234 --json']
-  }
+  commandSpec(
+    'reference find <url-or-issue-key> [--worktree <selector>|--repo <selector>] [--include-archived] [--limit <n>]',
+    {
+      summary: 'Find workspaces and agents associated with a review or issue',
+      positionalArgs: ['query'],
+      notes: [
+        'Reads stored references only. Use mio search to search agent conversations.',
+        'Issue keys search every matching source. Bare numbers and custom shorthand are unsupported.',
+        'Returns up to 50 workspaces by default; truncated is true when more match.',
+        'linked means recorded evidence associates that agent with the reference; workspace membership alone does not establish ownership.'
+      ],
+      examples: ['mio reference find STA-1234 --json']
+    }
+  )
 ]

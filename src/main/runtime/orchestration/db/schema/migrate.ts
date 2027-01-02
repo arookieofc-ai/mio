@@ -82,12 +82,10 @@ export function migrate(this: OrchestrationDb): void {
   }
 }
 
-export type SchemaMigrateMethods = {
-  migrate: typeof migrate
+export function schemaMigrateMethods() {
+  return {
+    migrate
+  }
 }
 
-export function attachSchemaMigrate(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    migrate
-  })
-}
+export type SchemaMigrateMethods = ReturnType<typeof schemaMigrateMethods>

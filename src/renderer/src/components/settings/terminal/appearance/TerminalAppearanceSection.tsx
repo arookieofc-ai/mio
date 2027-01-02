@@ -1,6 +1,6 @@
 import { Cat } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import type { TerminalThemeSlot } from '../../../../../../shared/terminal-themes/terminal-color-overrides'
 import {
   matchesSettingsSearch,
@@ -51,9 +51,7 @@ import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import ghosttyIcon from '../../../../../../../resources/ghostty.svg'
 import { useTranslate } from '@/i18n/use-translate'
 
-type TerminalAppearanceSectionProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type TerminalAppearanceSectionProps = SettingsBinding & {
   systemPrefersDark: boolean
   terminalFontSuggestions: string[]
   onRequestFontSuggestions?: () => void
@@ -92,6 +90,7 @@ export function TerminalAppearanceSection({
   forceVisiblePrimary = false,
   hostScope = LOCAL_SETTINGS_HOST_SCOPE
 }: TerminalAppearanceSectionProps): React.JSX.Element {
+  const binding = { settings, updateSettings }
   const t = useTranslate()
   const searchQuery = useAppStore((state) => state.settingsSearchQuery)
   const isSearching = normalizeSettingsSearchQuery(searchQuery).length > 0
@@ -147,32 +146,19 @@ export function TerminalAppearanceSection({
       cursorMatches
         ? {
             key: 'cursor',
-            node: (
-              <TerminalCursorAppearanceSection
-                settings={settings}
-                updateSettings={updateSettings}
-              />
-            )
+            node: <TerminalCursorAppearanceSection {...binding} />
           }
         : null,
       paneMatches
         ? {
             key: 'pane',
-            node: (
-              <TerminalPaneAppearanceSection settings={settings} updateSettings={updateSettings} />
-            )
+            node: <TerminalPaneAppearanceSection {...binding} />
           }
         : null,
       windowMatches
         ? {
             key: 'window',
-            node: (
-              <TerminalWindowSection
-                settings={settings}
-                updateSettings={updateSettings}
-                colorOverrideSlot={colorOverrideSlot}
-              />
-            )
+            node: <TerminalWindowSection {...binding} colorOverrideSlot={colorOverrideSlot} />
           }
         : null
     ].filter((group): group is { key: string; node: React.JSX.Element } => group !== null)
@@ -226,11 +212,7 @@ export function TerminalAppearanceSection({
             ) : null
           }
         >
-          <TerminalFontSizeSetting
-            settings={settings}
-            updateSettings={updateSettings}
-            forceVisible={forceVisiblePrimary}
-          />
+          <TerminalFontSizeSetting {...binding} forceVisible={forceVisiblePrimary} />
 
           <SearchableSetting
             title={t(
@@ -260,10 +242,7 @@ export function TerminalAppearanceSection({
 
           {showTypographyAdvancedDisclosure ? (
             <SettingsGroupDisclosure>
-              <TerminalAdvancedTypographyControls
-                settings={settings}
-                updateSettings={updateSettings}
-              />
+              <TerminalAdvancedTypographyControls {...binding} />
             </SettingsGroupDisclosure>
           ) : null}
         </SettingsGroupSubsection>
@@ -282,9 +261,8 @@ export function TerminalAppearanceSection({
         ) : (
           <TerminalThemeCatalogSection
             key={`theme-catalog-${preferredThemeTarget ?? 'manual'}`}
-            settings={settings}
+            {...binding}
             systemPrefersDark={systemPrefersDark}
-            updateSettings={updateSettings}
             previewFontFamily={previewFontFamily}
             importedHighlightSignal={warpThemes.importSignal}
             warpThemes={warpThemes}
@@ -303,9 +281,7 @@ export function TerminalAppearanceSection({
           )
         : null}
 
-      {showDesktopThemeImports ? (
-        <ClaudeCodeThemeSyncSetting settings={settings} updateSettings={updateSettings} />
-      ) : null}
+      {showDesktopThemeImports ? <ClaudeCodeThemeSyncSetting {...binding} /> : null}
 
       {showDesktopThemeImports ? (
         <>

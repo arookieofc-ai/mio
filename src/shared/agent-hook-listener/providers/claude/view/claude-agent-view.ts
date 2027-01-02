@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../../schema/lazy-zod-schema'
 
 export const CLAUDE_AGENT_VIEW_PATH = '/claude/agent-view'
 export const CLAUDE_AGENT_VIEW_RELAY_METHOD = 'agent_hook.claudeAgentView'
@@ -7,12 +7,10 @@ export const CLAUDE_AGENT_VIEW_COMMAND = 'mio-agent-view'
 export const CLAUDE_AGENT_VIEW_PLUGIN = 'mio-agent-view'
 export const CLAUDE_AGENT_VIEW_SUBSCRIBE = 'terminal.subscribeClaudeAgentViews'
 
-export const ClaudeAgentViewObservation = lazyZodSchema(() =>
-  z.object({
-    agentId: z.string().min(1).max(256).optional(),
-    revision: z.number().int().nonnegative()
-  })
-)
+export const ClaudeAgentViewObservation = lazyZodObject(() => ({
+  agentId: z.string().min(1).max(256).optional(),
+  revision: z.number().int().nonnegative()
+}))
 export const ClaudeAgentViewSnapshot = lazyZodSchema(() =>
   z.array(
     z.object({

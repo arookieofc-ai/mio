@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { useTranslate } from '../../../../i18n/use-translate'
 import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import {
@@ -9,10 +9,7 @@ import {
 export function AgentWorkspaceTrustSetting({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}) {
+}: SettingsBinding<void | Promise<void>>) {
   const t = useTranslate()
   const enabled = settings.agentWorkspaceTrustEnabled !== false
   return (

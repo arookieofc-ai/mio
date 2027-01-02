@@ -13,7 +13,6 @@ type PaneReportingRemoteView = { isHidden: () => boolean }
 export class RuntimeTerminalViewSubscribers {
   private readonly remoteCounts = new Map<string, number>()
   private readonly silenceableRemoteViews = new Map<string, Set<SilenceableRemoteView>>()
-  private readonly rawCounts = new Map<string, number>()
   private readonly paneReportingRemoteViews = new Map<string, Set<PaneReportingRemoteView>>()
   /** Remote views whose client would show a dead pane if the host replaced its terminal; a token
    *  per view, so a release from before `clearSubscribers` cannot drop a later view. */
@@ -24,7 +23,6 @@ export class RuntimeTerminalViewSubscribers {
   clearSubscribers(ptyId: string): void {
     this.remoteCounts.delete(ptyId)
     this.silenceableRemoteViews.delete(ptyId)
-    this.rawCounts.delete(ptyId)
     this.paneReportingRemoteViews.delete(ptyId)
     this.respawnBlindViews.delete(ptyId)
   }
@@ -97,19 +95,6 @@ export class RuntimeTerminalViewSubscribers {
       (this.remoteCounts.get(ptyId) ?? 0) > paneReporting ||
       this.deps.hasMobileSubscribers(ptyId)
     )
-  }
-
-  registerRaw(ptyId: string): () => void {
-    this.rawCounts.set(ptyId, (this.rawCounts.get(ptyId) ?? 0) + 1)
-    this.deps.notifyPresenceChanged(ptyId)
-    return createRelease(() => {
-      this.decrement(this.rawCounts, ptyId)
-      this.deps.notifyPresenceChanged(ptyId)
-    })
-  }
-
-  hasRaw(ptyId: string): boolean {
-    return (this.rawCounts.get(ptyId) ?? 0) > 0 || this.hasRemote(ptyId)
   }
 
   hasRemote(ptyId: string): boolean {

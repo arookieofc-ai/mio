@@ -38,7 +38,6 @@ const subscribe = createListenerSubscription(listeners)
 const subscribeToNothing = () => () => {}
 const keyWatchers = new Map<string, number>()
 const pendingEvict = new Set<string>()
-let allWatchers = 0
 function flushPending(key: string): void {
   if (pendingEvict.has(key)) {
     evictUnwatchedHostBots(key)
@@ -69,28 +68,12 @@ export function watchHostBots(
   }
 }
 
-export function subAllBots(listener: () => void): () => void {
-  allWatchers++
-  const unsubscribe = subscribeHostBots(listener)
-  let watching = true
-  return () => {
-    if (!watching) {
-      return
-    }
-    watching = false
-    unsubscribe()
-    if (--allWatchers === 0) {
-      pendingEvict.forEach(flushPending)
-    }
-  }
-}
-
 export { subscribe, subscribeToNothing }
 
 export const cancelPendingHostBotsEviction = (key: string): boolean => pendingEvict.delete(key)
 
 export function evictUnwatchedHostBots(key: string): boolean {
-  if (allWatchers > 0 || keyWatchers.has(key)) {
+  if (keyWatchers.has(key)) {
     if (entries.has(key)) {
       pendingEvict.add(key)
     }
@@ -103,10 +86,6 @@ export function evictUnwatchedHostBots(key: string): boolean {
   notifyBots(key)
   return true
 }
-
-const emptyCatalog: ReadonlyMap<string, readonly PhoneBot[]> = new Map()
-let snapshotVersion = 0
-let snapshot = emptyCatalog
 
 export function forgetHostBots(pairedHostId: string): void {
   const prefix = `${pairedHostId}\n`
@@ -121,25 +100,10 @@ export function forgetHostBots(pairedHostId: string): void {
     }
   }
   if (entries.size !== before) {
-    snapshot = emptyCatalog
     notifyBots()
     statusListeners.forEach((listener) => listener())
   }
 }
-
-export function allListedHostBots(): ReadonlyMap<string, readonly PhoneBot[]> {
-  if (snapshotVersion !== botsVersion) {
-    const next = new Map<string, readonly PhoneBot[]>()
-    for (const [key, entry] of entries) {
-      next.set(key, entry.bots)
-    }
-    snapshot = next
-    snapshotVersion = botsVersion
-  }
-  return snapshot
-}
-
-export const emptyHostBotsCatalog = emptyCatalog
 
 export function readListedHostBotsForSource(
   key: string,

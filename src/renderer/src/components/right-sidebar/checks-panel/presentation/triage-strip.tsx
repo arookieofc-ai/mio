@@ -24,21 +24,7 @@ import {
   isBrokenCheck
 } from '../../../../../../shared/source-control/checks/pr-checks-fix-prompt'
 
-export function PRTriageStrip({
-  review,
-  pr,
-  reviewKind = 'PR',
-  checks,
-  pipelineCheck,
-  isResolvingConflictsWithAI,
-  onResolveConflictsWithAI,
-  resolveConflictsDisabled,
-  resolveConflictsDisabledReason,
-  isFixingChecksWithAI,
-  onFixChecksWithAI,
-  fixChecksDisabled,
-  fixChecksDisabledReason
-}: {
+export function PRTriageStrip(props: {
   review?: ConflictReview
   pr?: ConflictReview
   reviewKind?: 'PR' | 'MR'
@@ -54,8 +40,9 @@ export function PRTriageStrip({
   fixChecksDisabled?: boolean
   fixChecksDisabledReason?: string
 }): React.JSX.Element | null {
+  const { review, reviewKind = 'PR', checks, pipelineCheck, isFixingChecksWithAI } = props
   const t = useTranslate()
-  const resolvedReview = review ?? pr
+  const resolvedReview = review ?? props.pr
   // Share the pill's classifier so completed checks without conclusions remain unresolved rather than spinning.
   const complete = reviewKind === 'PR' && resolvedReview && isCompletePRCheckOwner(resolvedReview)
   const summary = complete ? resolvedReview.checksSummary : summarizeProviderChecks(checks)
@@ -64,10 +51,10 @@ export function PRTriageStrip({
     return resolvedReview?.mergeable === 'CONFLICTING' ? (
       <ConflictTriageStrip
         reviewKind={reviewKind}
-        isResolvingConflictsWithAI={isResolvingConflictsWithAI}
-        onResolveConflictsWithAI={onResolveConflictsWithAI}
-        resolveConflictsDisabled={resolveConflictsDisabled}
-        resolveConflictsDisabledReason={resolveConflictsDisabledReason}
+        isResolvingConflictsWithAI={props.isResolvingConflictsWithAI}
+        onResolveConflictsWithAI={props.onResolveConflictsWithAI}
+        resolveConflictsDisabled={props.resolveConflictsDisabled}
+        resolveConflictsDisabledReason={props.resolveConflictsDisabledReason}
       />
     ) : null
   }
@@ -82,10 +69,10 @@ export function PRTriageStrip({
     resolvedReview?.mergeable === 'CONFLICTING' ? (
       <ConflictTriageStrip
         reviewKind={reviewKind}
-        isResolvingConflictsWithAI={isResolvingConflictsWithAI}
-        onResolveConflictsWithAI={onResolveConflictsWithAI}
-        resolveConflictsDisabled={resolveConflictsDisabled}
-        resolveConflictsDisabledReason={resolveConflictsDisabledReason}
+        isResolvingConflictsWithAI={props.isResolvingConflictsWithAI}
+        onResolveConflictsWithAI={props.onResolveConflictsWithAI}
+        resolveConflictsDisabled={props.resolveConflictsDisabled}
+        resolveConflictsDisabledReason={props.resolveConflictsDisabledReason}
       />
     ) : null
 
@@ -146,11 +133,11 @@ export function PRTriageStrip({
               size="xs"
               disabled={
                 isFixingChecksWithAI ||
-                fixChecksDisabled ||
+                props.fixChecksDisabled ||
                 (brokenCheckCount === 0 && !pipelineFailed)
               }
-              title={fixChecksDisabled ? fixChecksDisabledReason : undefined}
-              onClick={onFixChecksWithAI}
+              title={props.fixChecksDisabled ? props.fixChecksDisabledReason : undefined}
+              onClick={props.onFixChecksWithAI}
             >
               {isFixingChecksWithAI ? (
                 <RefreshCw className="size-3 animate-spin" />

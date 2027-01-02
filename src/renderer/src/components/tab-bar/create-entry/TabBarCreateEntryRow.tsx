@@ -86,20 +86,7 @@ export function useEntrySetupSubmenu(): {
   }
 }
 
-export function EntryActionRow({
-  disabled: rowDisabled = false,
-  id,
-  labelOverride,
-  loading = false,
-  onClick,
-  onHover,
-  onSetupOpenChange,
-  onUseAgent,
-  option,
-  selected,
-  setupOpen,
-  terminalPending
-}: {
+export function EntryActionRow(props: {
   disabled?: boolean
   id: string
   labelOverride?: string
@@ -114,8 +101,9 @@ export function EntryActionRow({
   setupOpen?: boolean
   terminalPending?: boolean
 }): React.JSX.Element {
+  const { disabled: rowDisabled = false, loading = false, onUseAgent, option, selected } = props
   const t = useTranslate()
-  const presentation = getActionPresentation(option, labelOverride, t)
+  const presentation = getActionPresentation(option, props.labelOverride, t)
   const agentOption = option.kind === 'agent' ? option.option : null
   const launchDisabled = rowDisabled || (!!agentOption && tabAgentLaunchOptionDisabled(agentOption))
   const setupEntry = onUseAgent ? agentOption?.pickerEntry : undefined
@@ -127,7 +115,7 @@ export function EntryActionRow({
     <button
       ref={buttonRef}
       type="button"
-      id={id}
+      id={props.id}
       role="option"
       aria-selected={selected}
       disabled={launchDisabled}
@@ -150,8 +138,8 @@ export function EntryActionRow({
               // light up under the pointer despite being unactivatable.
               'text-muted-foreground hover:bg-black/8 hover:text-accent-foreground disabled:hover:bg-transparent disabled:hover:text-muted-foreground dark:hover:bg-white/14 dark:disabled:hover:bg-transparent'
       )}
-      onClick={onClick}
-      onPointerMove={setupEntry ? undefined : onHover}
+      onClick={props.onClick}
+      onPointerMove={setupEntry ? undefined : props.onHover}
     >
       {loading ? (
         <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
@@ -179,7 +167,7 @@ export function EntryActionRow({
   const row =
     agentOption && setupEntry && onUseAgent ? (
       // Why: the portaled panel is a React child here, so moves inside it keep this row's setup open.
-      <div role="none" onPointerMove={onHover}>
+      <div role="none" onPointerMove={props.onHover}>
         <AgentLaunchSetupButton
           entry={setupEntry}
           seed={agentOption.setup}
@@ -190,9 +178,9 @@ export function EntryActionRow({
               : undefined
           }
           disabled={rowDisabled}
-          open={setupOpen}
-          onOpenChange={onSetupOpenChange}
-          terminalBlocked={terminalPending}
+          open={props.setupOpen}
+          onOpenChange={props.onSetupOpenChange}
+          terminalBlocked={props.terminalPending}
           onUse={onUseAgent}
           returnFocus={focusSearchInput}
           renderAnchor={(trigger) => (

@@ -176,19 +176,7 @@ function getCommandSourceLabel(policy: HookCommandSourcePolicy, t: Translate = t
   return t('auto.components.settings.RepositoryHooksSection.8d6c56bff8', 'Run both')
 }
 
-export function RepositoryHookCommandSourceSetting({
-  searchQuery,
-  selectedPolicy,
-  setupOnly = false,
-  yamlPresentation,
-  yamlState,
-  yamlHooks,
-  copiedTemplate,
-  isAdvancedOpen,
-  onSelectPolicy,
-  onCopyTemplate,
-  onAdvancedOpenChange
-}: {
+export function RepositoryHookCommandSourceSetting(props: {
   searchQuery: string
   selectedPolicy: HookCommandSourcePolicy
   setupOnly?: boolean
@@ -201,10 +189,11 @@ export function RepositoryHookCommandSourceSetting({
   onCopyTemplate: () => void
   onAdvancedOpenChange: (open: boolean) => void
 }): React.JSX.Element {
+  const { selectedPolicy, setupOnly = false, onAdvancedOpenChange } = props
   const t = useTranslate()
   const advancedMatchesSearch =
-    searchQuery.trim() !== '' &&
-    matchesSettingsSearch(searchQuery, {
+    props.searchQuery.trim() !== '' &&
+    matchesSettingsSearch(props.searchQuery, {
       title: t('auto.components.settings.RepositoryHooksSection.c9bc1bfd8f', 'Advanced'),
       description: t(
         'auto.components.settings.RepositoryHooksSection.610d90fdbd',
@@ -224,7 +213,7 @@ export function RepositoryHookCommandSourceSetting({
   return (
     <details
       className="group"
-      open={advancedMatchesSearch || isAdvancedOpen}
+      open={advancedMatchesSearch || props.isAdvancedOpen}
       onToggle={(event) => {
         if (advancedMatchesSearch) {
           event.currentTarget.open = true
@@ -278,7 +267,7 @@ export function RepositoryHookCommandSourceSetting({
             <SegmentedPolicyToggle
               options={options}
               selected={selectedPolicy}
-              onSelect={onSelectPolicy}
+              onSelect={props.onSelectPolicy}
             />
             <p className="text-right text-[11px] text-muted-foreground">
               {options.find((option) => option.policy === selectedPolicy)?.description}
@@ -287,11 +276,11 @@ export function RepositoryHookCommandSourceSetting({
         </div>
         <RepositoryHooksYamlStatus
           setupOnly={setupOnly}
-          yamlPresentation={yamlPresentation}
-          yamlState={yamlState}
-          yamlHooks={yamlHooks}
-          copiedTemplate={copiedTemplate}
-          onCopyTemplate={onCopyTemplate}
+          yamlPresentation={props.yamlPresentation}
+          yamlState={props.yamlState}
+          yamlHooks={props.yamlHooks}
+          copiedTemplate={props.copiedTemplate}
+          onCopyTemplate={props.onCopyTemplate}
         />
       </div>
     </details>

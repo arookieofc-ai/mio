@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { Button } from '../../../ui/button'
 import { Input } from '../../../ui/input'
 import { SettingsRow } from '../../form-controls/SettingsFormControls'
@@ -19,9 +19,7 @@ export function TerminalFontSizeSetting({
   settings,
   updateSettings,
   forceVisible = false
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+}: SettingsBinding & {
   forceVisible?: boolean
 }): React.JSX.Element {
   const t = useTranslate()

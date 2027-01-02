@@ -1,4 +1,4 @@
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../transport/rpc/rpc-operation'
 import type { RpcCompatibleReader } from '../../../transport/rpc/rpc-operation-contract'
 import { settingsMember, settingsField } from '../../../settings/mobile-settings-projection'
 
@@ -19,32 +19,20 @@ function reportedBooleanSettingReader<Variant extends string>(
   }
 }
 
-export const nativeChatQueueFollowUpsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'settings.native-chat-follow-up-behavior-or-skip',
-    method: 'settings.get',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: reportedBooleanSettingReader('nativeChatQueueFollowUps', 'follow-up-behavior')
-  })
-)
+export const nativeChatQueueFollowUpsRead = deferredRpc.successOrSkip({
+  name: 'settings.native-chat-follow-up-behavior-or-skip',
+  method: 'settings.get',
+  read: reportedBooleanSettingReader('nativeChatQueueFollowUps', 'follow-up-behavior')
+})
 
-export const nativeChatCiResultLinesRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'settings.native-chat-ci-result-lines-or-skip',
-    method: 'settings.get',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: reportedBooleanSettingReader('nativeChatCiResultLines', 'ci-result-lines')
-  })
-)
+export const nativeChatCiResultLinesRead = deferredRpc.successOrSkip({
+  name: 'settings.native-chat-ci-result-lines-or-skip',
+  method: 'settings.get',
+  read: reportedBooleanSettingReader('nativeChatCiResultLines', 'ci-result-lines')
+})
 
-export const nativeChatTurnDiffsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'settings.native-chat-turn-diffs-or-skip',
-    method: 'settings.get',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: reportedBooleanSettingReader('nativeChatTurnDiffSummary', 'turn-diffs')
-  })
-)
+export const nativeChatTurnDiffsRead = deferredRpc.successOrSkip({
+  name: 'settings.native-chat-turn-diffs-or-skip',
+  method: 'settings.get',
+  read: reportedBooleanSettingReader('nativeChatTurnDiffSummary', 'turn-diffs')
+})

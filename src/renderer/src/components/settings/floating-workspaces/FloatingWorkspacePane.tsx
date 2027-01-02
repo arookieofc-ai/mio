@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FolderOpen } from 'lucide-react'
 import { floatingWorkspaceUnavailableReason } from '@/components/floating-terminal/workspace/floating-workspace-availability'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import type { FloatingTerminalTriggerLocation } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
@@ -14,11 +14,6 @@ import { useAppStore } from '../../../store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
-
-type FloatingWorkspacePaneProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
 
 export function getFloatingWorkspaceDirectoryInputValue({
   configuredFloatingWorkspacePath,
@@ -37,7 +32,7 @@ export function getFloatingWorkspaceDirectoryInputValue({
 export function FloatingWorkspacePane({
   settings,
   updateSettings
-}: FloatingWorkspacePaneProps): React.JSX.Element | null {
+}: SettingsBinding): React.JSX.Element | null {
   const t = useTranslate()
   const searchQuery = useAppStore((state) => state.settingsSearchQuery)
   const includeBrowser = !isWebClientLocation()

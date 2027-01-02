@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 import { waitForPromiseWithSignal } from '../../shared/concurrency/abort-signal-reason'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import { getMainHttpClient } from '../network/http-client'
 import { fetchGitHubPublicApiJson } from '../github/api/github-release-fetch'
 import {
@@ -37,14 +37,12 @@ const AGY_MANIFESTS =
 export const RELEASE_LOOKUP_TIMEOUT_MS = 10_000
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 
-const versionFieldSchema = lazyZodSchema(() => z.object({ version: z.string().regex(VERSION) }))
-const githubReleaseSchema = lazyZodSchema(() => z.object({ tag_name: z.string() }))
+const versionFieldSchema = lazyZodObject(() => ({ version: z.string().regex(VERSION) }))
+const githubReleaseSchema = lazyZodObject(() => ({ tag_name: z.string() }))
 // Other entries may change shape; only the agents Mio reads must parse.
-const acpRegistrySchema = lazyZodSchema(() =>
-  z.object({
-    agents: z.array(z.object({ id: z.string(), version: z.unknown() }))
-  })
-)
+const acpRegistrySchema = lazyZodObject(() => ({
+  agents: z.array(z.object({ id: z.string(), version: z.unknown() }))
+}))
 
 const versionLookups = new Map<string, AgentCliCachedLookup<string>>()
 
@@ -107,16 +105,6 @@ async function acpRegistryVersions(): Promise<Map<string, string>> {
 }
 
 const acpRegistryLookup = createAgentCliCachedLookup('ACP registry release', acpRegistryVersions)
-
-/** Marks healthy cached release answers stale so the next lookup refreshes them immediately. */
-export function invalidateAgentCliReleaseCache(): void {
-  for (const lookup of versionLookups.values()) {
-    lookup.invalidate()
-  }
-  acpRegistryLookup.invalidate()
-  refreshClaude.invalidate()
-  CLAUDE_MANAGED_RUNTIME.invalidatePin?.()
-}
 
 /** The manifest naming this host's agy build; null where Google ships none. */
 export function agyManifestPlatform(

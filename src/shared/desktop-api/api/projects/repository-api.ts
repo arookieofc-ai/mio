@@ -1,3 +1,4 @@
+import type { OnDesktopEvent, OnDesktopSignal } from '../../desktop-contracts'
 import type { GroupHookCheckResult } from '../../../project/groups/project-group-hooks'
 import type { RepoCreateFailure } from '../../../repository/creation/repo-create-failure-copy'
 import type { CloneTargetArgs, CloneTargetCheck } from '../../../git/clone/clone-target-check'
@@ -31,6 +32,13 @@ import type {
 } from '../../../repository/repo-types'
 import type { WslMovedProject } from '../../../wsl-move/wsl-moved-project'
 import type { HostRepoCatalogSnapshot } from '../../../execution-host/host-repo-catalog-snapshot'
+
+type BaseRefSearchArgs = {
+  repoId: string
+  query: string
+  limit?: number
+  hostId?: ExecutionHostId
+}
 
 export type RepositoryApi = {
   list: () => Promise<Repo[]>
@@ -100,24 +108,14 @@ export type RepositoryApi = {
   }) => Promise<{ repo: Repo } | RepoCreateFailure>
   isGitAvailable: () => Promise<boolean>
   getDefaultCreateProjectParent: () => Promise<string>
-  onCloneProgress: (callback: (data: { phase: string; percent: number }) => void) => () => void
+  onCloneProgress: OnDesktopEvent<{ phase: string; percent: number }>
   getBaseRefDefault: (args: {
     repoId: string
     hostId?: ExecutionHostId
   }) => Promise<BaseRefDefaultResult>
-  searchBaseRefs: (args: {
-    repoId: string
-    query: string
-    limit?: number
-    hostId?: ExecutionHostId
-  }) => Promise<string[]>
-  searchBaseRefDetails: (args: {
-    repoId: string
-    query: string
-    limit?: number
-    hostId?: ExecutionHostId
-  }) => Promise<BaseRefSearchResult[]>
-  onChanged: (callback: () => void) => () => void
+  searchBaseRefs: (args: BaseRefSearchArgs) => Promise<string[]>
+  searchBaseRefDetails: (args: BaseRefSearchArgs) => Promise<BaseRefSearchResult[]>
+  onChanged: OnDesktopSignal
 }
 
 export type ProjectsApi = {
@@ -158,9 +156,7 @@ export type ProjectGroupsApi = {
     options?: Record<string, unknown>
   }) => Promise<NestedRepoScanResult>
   cancelNestedScan: (args: { scanId: string }) => Promise<boolean>
-  onNestedScanProgress: (
-    callback: (data: { scanId: string; scan: NestedRepoScanResult }) => void
-  ) => () => void
+  onNestedScanProgress: OnDesktopEvent<{ scanId: string; scan: NestedRepoScanResult }>
   importNested: (args: {
     parentPath: string
     groupName: string

@@ -115,8 +115,8 @@ export function listDispatchLinksByIds(
     : dispatchLinkRows(this.db.prepare(DISPATCH_LINKS_BY_IDS_SQL).all(JSON.stringify(dispatchIds)))
 }
 
-export type DispatchLinksByIdMethods = { listDispatchLinksByIds: typeof listDispatchLinksByIds }
-
-export function attachDispatchLinksById(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, { listDispatchLinksByIds })
+export function dispatchLinksByIdMethods() {
+  return { listDispatchLinksByIds }
 }
+
+export type DispatchLinksByIdMethods = ReturnType<typeof dispatchLinksByIdMethods>

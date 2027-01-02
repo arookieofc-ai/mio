@@ -1,18 +1,10 @@
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../types'
-import type { Repo } from '../../../../shared/repository/repo-types'
-import { applyManualRepoOrder } from '../../../../shared/repository/manual-repo-order'
 import { reconcileCatalogRows } from '../../../../shared/collections/catalog-row-reconcile'
-import { retainValidFilterRepoIds } from './repo-filter-selection'
 import { mergeSshRepoReadoptions, reconcileReadoptedSshRepoRows } from './superseded-ssh-repo-rows'
-import { getRepoHostIdentity } from '../../../../shared/repository/repo-host-identity'
 import { runtimeTargetForOwnerEnvironment } from '../../runtime/rpc/targets/runtime-client-target'
-import { filterSetupScriptPromptDismissalsToValidRepos } from '@/runtime/repo-hooks/setup-script-prompt'
-import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { isRemovedRuntimeHostId } from '../host-catalog/removed-runtime-host-rows'
 import type { LocalRepoCatalogFetchOutcome } from './repo-catalog-fencing'
 import type { RepoSlice } from './repo-state'
-import { arrayElementsUnchanged } from '../../lib/catalog-reconciliation/catalog-identity'
 import {
   awaitLatestLocalRepoCatalogFetch,
   startLocalRepoCatalogFetch
@@ -24,22 +16,15 @@ import {
 import {
   fetchRepoCatalogForTarget,
   filterSetupsForPrunedRepoRows,
-  mergeFetchedRepoCatalog,
-  reconcileFetchedCatalogWorktreeState,
-  reconcileReadoptedSshWorktreeState,
-  reconcileSupersededSshRepos
+  reconcileReadoptedSshWorktreeState
 } from './repo-catalog-merge'
 import {
   getProjectHostSetupOwnerKey,
   mergeProjectHostSetupCompatibility,
   projectCompatibilityFromRepos
 } from '../../../../shared/project/catalog/project-compatibility-merge'
-import { mergeFetchedHostProjectCatalog } from '../../../../shared/project/catalog/project-compatibility-host-merge'
+import { publishRepoCatalog } from './publish-repo-catalog'
 import { scheduleSafeAutoForkSync } from './safe-auto-fork-sync'
-import {
-  withWslMovedRepoIds,
-  withWslMovedSetupScriptDismissals
-} from './wsl-moved-repo-ui-retention'
 
 export function createRepoCatalogActions(
   set: Parameters<StateCreator<AppState>>[0],
@@ -109,63 +94,7 @@ export function createRepoCatalogActions(
         if (!isHostCatalogFenceCurrent(get, fence)) {
           return
         }
-        let finalizedHostRepos: Repo[] = []
-        set((s) => {
-          // Why: an in-flight fetch for a just-removed env would re-add purged repos and stick; skip only when the env was tombstoned, not merely unhydrated (#8881).
-          if (isRemovedRuntimeHostId(catalog.hostId, s.removedRuntimeEnvironmentIds)) {
-            return s
-          }
-          // Why: re-adoption leaves a stale row on the old SSH target id (a ghost that fails "SSH target not found"); drop rows a live-host sibling supersedes.
-          const result = mergeFetchedRepoCatalog(catalog, s.repos)
-          const reconciliation = reconcileSupersededSshRepos(result.repos, s)
-          const prunedRepos = applyManualRepoOrder(reconciliation.repos, s.manualRepoOrder)
-          const validRepoIds = new Set(prunedRepos.map((repo) => repo.id))
-          const validRepoHostIdentities = new Set(prunedRepos.map(getRepoHostIdentity))
-          const mergedProjectCompatibility = mergeFetchedHostProjectCatalog({
-            previous: {
-              projects: s.projects,
-              projectHostSetups: filterSetupsForPrunedRepoRows(
-                s.projectHostSetups,
-                result.repos,
-                prunedRepos
-              )
-            },
-            fetched: catalog.projectHostSetupCompatibility,
-            repos: prunedRepos,
-            hostId: result.hostId
-          })
-          finalizedHostRepos = prunedRepos.filter(
-            (repo) => getRepoExecutionHostId(repo) === result.hostId
-          )
-          return {
-            repos: prunedRepos,
-            pendingSshRepoReadoptions: reconciliation.pendingReadoptions,
-            ...reconcileFetchedCatalogWorktreeState(
-              s,
-              catalog,
-              prunedRepos,
-              reconciliation.pendingReadoptions
-            ),
-            ...mergedProjectCompatibility,
-            ...(arrayElementsUnchanged(prunedRepos, s.repos)
-              ? {}
-              : { folderWorkspacePathStatuses: {} }),
-            activeRepoId:
-              s.activeRepoId && validRepoIds.has(s.activeRepoId) ? s.activeRepoId : null,
-            filterRepoIds: retainValidFilterRepoIds(
-              s.filterRepoIds,
-              withWslMovedRepoIds(validRepoIds, s.wslMovedProjects)
-            ),
-            setupScriptPromptDismissedRepoIds: withWslMovedSetupScriptDismissals(
-              s.setupScriptPromptDismissedRepoIds,
-              filterSetupScriptPromptDismissalsToValidRepos(
-                s.setupScriptPromptDismissedRepoIds,
-                validRepoHostIdentities
-              ),
-              s.wslMovedProjects
-            )
-          }
-        })
+        const finalizedHostRepos = publishRepoCatalog(set, catalog, 'refresh')
         scheduleSafeAutoForkSync(finalizedHostRepos)
       } catch (err) {
         localCatalogOutcome = { status: 'rejected', reason: err }

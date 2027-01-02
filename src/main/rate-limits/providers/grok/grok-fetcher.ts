@@ -14,6 +14,7 @@ import {
   type GrokAuthSession
 } from './grok-auth'
 import { billingUsageResult } from './grok-usage-result'
+import { emptyUsageResult } from '../empty-usage-result'
 
 // xAI requires the billing endpoint/headers used by Grok CLI.
 const GROK_CLI_PROXY_BASE =
@@ -55,15 +56,7 @@ function result(
   error: string | null,
   usageMetadata?: UsageRateLimitMetadata
 ): ProviderRateLimits {
-  return {
-    provider: 'grok',
-    session: null,
-    weekly: null,
-    updatedAt: Date.now(),
-    error,
-    status,
-    ...(usageMetadata ? { usageMetadata } : {})
-  }
+  return emptyUsageResult('grok', Date.now(), status, error, usageMetadata)
 }
 
 function timestampsMatch(left: string | undefined, right: string | undefined): boolean {
@@ -223,7 +216,7 @@ async function fetchBillingData(
   const data: unknown = await res.json()
   return {
     kind: 'data',
-    data: typeof data === 'object' && data !== null ? (data as GrokBillingResponse) : {}
+    data: typeof data === 'object' && data !== null ? data : {}
   }
 }
 

@@ -6,7 +6,7 @@ import * as z from 'zod'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { isMioCloudSignInPage } from '../../../../src/shared/mio-account-server-sign-in'
 import { openExternalLink } from '../../platform/external-links/external-link'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 
@@ -25,28 +25,18 @@ type Flow = z.infer<typeof FlowSchema>
 function signInOperation<Method extends 'mioAccount.signIn.start' | 'mioAccount.signIn.wait'>(
   method: Method
 ) {
-  return bindDeferredRpcOperation(
-    defineRpcOperation({
-      name: method,
-      method,
-      acceptance: 'require-result-or-throw-message',
-      barrier: 'after-caller-barrier',
-      read: rpcResultVariant('mio-sign-in-flow', FlowSchema)
-    })
-  )
+  return deferredRpc.requireResultOrThrowMessage({
+    method,
+    read: rpcResultVariant('mio-sign-in-flow', FlowSchema)
+  })
 }
 
 const signInStart = signInOperation('mioAccount.signIn.start')
 const signInWait = signInOperation('mioAccount.signIn.wait')
-const signInCancel = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'mioAccount.signIn.cancel',
-    method: 'mioAccount.signIn.cancel',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('mio-sign-in-cancelled', z.unknown())
-  })
-)
+const signInCancel = deferredRpc.requireResultOrThrowMessage({
+  method: 'mioAccount.signIn.cancel',
+  read: rpcResultVariant('mio-sign-in-cancelled', z.unknown())
+})
 
 // The wait answers when the flow changes; past this the call ends and the wait asks again.
 const WAIT_TIMEOUT_MS = 60_000

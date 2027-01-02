@@ -195,18 +195,6 @@ export abstract class RuntimeReplacedPaneStop extends RuntimePtyExitWorkerObserv
     return this.readPaneAgentIdentity(paneKey, saved)?.status.agentType === 'codex'
   }
 
-  paneRestartDispatchId(paneKey: string) {
-    if (!this._orchestrationDb) {
-      return undefined
-    }
-    try {
-      return this._orchestrationDb.getActiveDispatchForPane(paneKey)?.id ?? null
-    } catch {
-      // A dispatch visible at restart still vetoes the move.
-      return null
-    }
-  }
-
   capturePaneRestartWorker(pane: PaneRestartTerminalPane) {
     const { pty, paneKey } = pane
     return capturePaneRestartWorker(

@@ -48,14 +48,6 @@ export function useListedHostBots(
   )
 }
 
-export function useAllListedHostBots(enabled: boolean): ReadonlyMap<string, readonly PhoneBot[]> {
-  return useSyncExternalStore(
-    enabled ? state.subAllBots : state.subscribeToNothing,
-    enabled ? state.allListedHostBots : () => state.emptyHostBotsCatalog,
-    () => state.emptyHostBotsCatalog
-  )
-}
-
 export function useHostBotsEntry(key: string | null): HostBotsEntry | null {
   return useSyncExternalStore(
     useStoreSubscription(key, state.subscribe),

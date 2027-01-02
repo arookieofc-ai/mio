@@ -1,6 +1,6 @@
 import { browserClientHostJsonByteLength } from './browser-client-host-json-byte-length'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { BROWSER_CLIENT_FILE_CHANNEL_PROTOCOL_VERSION } from './browser-client-file-channel-protocol'
 
 export const BROWSER_CLIENT_PAGE_INITIALIZATION_CAPABILITY = 'page-initialization-commit-v1'
@@ -45,39 +45,35 @@ const FileChannelProtocolVersion = lazyZodSchema(() =>
 /** An unknown runtime ID means a newer authority exists; retain live guests while waiting for replacement instead of diagnosing host failure. */
 export const BROWSER_CLIENT_HOST_AUTHORITY_MISMATCH_CODE = 'browser_client_host_authority_mismatch'
 
-export const BrowserHostLeaseAuthority = lazyZodSchema(() =>
-  z.object({
-    authorityRuntimeId: BrowserClientHostIdentity,
-    authorityEpoch: BrowserClientHostIdentity,
-    browserHostClientId: BrowserClientHostIdentity,
-    browserHostGeneration: BrowserClientHostGeneration
-  })
-)
+export const BrowserHostLeaseAuthority = lazyZodObject(() => ({
+  authorityRuntimeId: BrowserClientHostIdentity,
+  authorityEpoch: BrowserClientHostIdentity,
+  browserHostClientId: BrowserClientHostIdentity,
+  browserHostGeneration: BrowserClientHostGeneration
+}))
 
 export type BrowserHostLeaseAuthority = z.infer<typeof BrowserHostLeaseAuthority>
 
-export const BrowserClientHostedPageAuthority = lazyZodSchema(() =>
-  BrowserHostLeaseAuthority.extend({
-    pageHostGeneration: BrowserClientHostGeneration
-  })
-)
+const extendBrowserHostLeaseAuthority = lazyZodExtender(() => BrowserHostLeaseAuthority)
 
-export const BrowserClientHostedPageInventory = lazyZodSchema(() =>
-  z.object({
-    authorityRuntimeId: PageInventoryIdentity,
-    authorityEpoch: PageInventoryIdentity,
-    browserHostClientId: PageInventoryIdentity,
-    browserHostGeneration: BrowserClientHostGeneration,
-    browserPageId: PageInventoryIdentity,
-    pageHostGeneration: BrowserClientHostGeneration,
-    browserProfileId: PageInventoryIdentity,
-    executionHostKey: PageInventoryIdentity,
-    state: z.enum(['active', 'outcomeUnknown']),
-    currentUrl: z.string().max(BROWSER_CLIENT_HOST_PAGE_INVENTORY_URL_MAX_LENGTH).optional(),
-    // Echo createPage metadata to rebuild records after runtime restart; absent for older placements.
-    workspaceId: PageInventoryIdentity.optional()
-  })
-)
+export const BrowserClientHostedPageAuthority = extendBrowserHostLeaseAuthority(() => ({
+  pageHostGeneration: BrowserClientHostGeneration
+}))
+
+export const BrowserClientHostedPageInventory = lazyZodObject(() => ({
+  authorityRuntimeId: PageInventoryIdentity,
+  authorityEpoch: PageInventoryIdentity,
+  browserHostClientId: PageInventoryIdentity,
+  browserHostGeneration: BrowserClientHostGeneration,
+  browserPageId: PageInventoryIdentity,
+  pageHostGeneration: BrowserClientHostGeneration,
+  browserProfileId: PageInventoryIdentity,
+  executionHostKey: PageInventoryIdentity,
+  state: z.enum(['active', 'outcomeUnknown']),
+  currentUrl: z.string().max(BROWSER_CLIENT_HOST_PAGE_INVENTORY_URL_MAX_LENGTH).optional(),
+  // Echo createPage metadata to rebuild records after runtime restart; absent for older placements.
+  workspaceId: PageInventoryIdentity.optional()
+}))
 
 export type BrowserClientHostedPageInventory = z.infer<typeof BrowserClientHostedPageInventory>
 
@@ -177,36 +173,30 @@ export const BrowserClientHostAttachParams = lazyZodSchema(() =>
     })
 )
 
-export const BrowserClientHostReady = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('ready'),
-    authorityEpoch: BrowserClientHostIdentity,
-    browserHostGeneration: BrowserClientHostGeneration,
-    pageCommandProtocolVersion: PageCommandProtocolVersion.optional(),
-    pageInventoryProtocolVersion: PageInventoryProtocolVersion.optional(),
-    leaseReconnectProtocolVersion: LeaseReconnectProtocolVersion.optional(),
-    pageReconciliationProtocolVersion: PageReconciliationProtocolVersion.optional(),
-    fileChannelProtocolVersion: FileChannelProtocolVersion.optional()
-  })
-)
+export const BrowserClientHostReady = lazyZodObject(() => ({
+  type: z.literal('ready'),
+  authorityEpoch: BrowserClientHostIdentity,
+  browserHostGeneration: BrowserClientHostGeneration,
+  pageCommandProtocolVersion: PageCommandProtocolVersion.optional(),
+  pageInventoryProtocolVersion: PageInventoryProtocolVersion.optional(),
+  leaseReconnectProtocolVersion: LeaseReconnectProtocolVersion.optional(),
+  pageReconciliationProtocolVersion: PageReconciliationProtocolVersion.optional(),
+  fileChannelProtocolVersion: FileChannelProtocolVersion.optional()
+}))
 
-export const BrowserClientHostRevoked = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('revoked'),
-    authorityEpoch: BrowserClientHostIdentity,
-    browserHostGeneration: BrowserClientHostGeneration,
-    reason: z.enum(['replaced', 'released'])
-  })
-)
+export const BrowserClientHostRevoked = lazyZodObject(() => ({
+  type: z.literal('revoked'),
+  authorityEpoch: BrowserClientHostIdentity,
+  browserHostGeneration: BrowserClientHostGeneration,
+  reason: z.enum(['replaced', 'released'])
+}))
 
-export const BrowserClientHostLeaseAuthority = lazyZodSchema(() =>
-  BrowserHostLeaseAuthority.extend({
-    pageCommandProtocolVersion: PageCommandProtocolVersion.optional(),
-    pageInventoryProtocolVersion: PageInventoryProtocolVersion.optional(),
-    leaseReconnectProtocolVersion: LeaseReconnectProtocolVersion.optional(),
-    pageReconciliationProtocolVersion: PageReconciliationProtocolVersion.optional(),
-    fileChannelProtocolVersion: FileChannelProtocolVersion.optional()
-  })
-)
+export const BrowserClientHostLeaseAuthority = extendBrowserHostLeaseAuthority(() => ({
+  pageCommandProtocolVersion: PageCommandProtocolVersion.optional(),
+  pageInventoryProtocolVersion: PageInventoryProtocolVersion.optional(),
+  leaseReconnectProtocolVersion: LeaseReconnectProtocolVersion.optional(),
+  pageReconciliationProtocolVersion: PageReconciliationProtocolVersion.optional(),
+  fileChannelProtocolVersion: FileChannelProtocolVersion.optional()
+}))
 
 export type BrowserClientHostLeaseAuthority = z.infer<typeof BrowserClientHostLeaseAuthority>

@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { observePtyForeground } from '../../pty/process-retirement/pty-master-foreground-observation'
-import type * as pty from 'node-pty'
 import type { IPtyProvider, PtySpawnOptions } from '../pty/provider-contract'
 import type { PtyProcessInfo } from '../pty/process-info'
 import type { PtySpawnResult } from '../pty/spawn-result'
@@ -22,15 +21,12 @@ import {
   type PtyProcessInspectionOptions
 } from '../pty/process-inspection'
 import type { TerminalProcessInspection as PtyProcessInspection } from '../../../shared/terminal/pty/lifecycle/terminal-process-inspection'
-import type { TerminalOscColorQueryReplyColors } from '../../../shared/terminal/protocol/queries/terminal-osc-color-reply'
 import { setPtyOwnerHostColors } from '../../../shared/terminal/pty/ingress/pty-owner-color-query-colors'
 import {
   advanceLoadGeneration,
   ptyProcesses,
   ptyIncarnations,
-  ptyWslDistroById,
-  type DataCallback,
-  type ExitCallback
+  ptyWslDistroById
 } from './local-pty-provider-state'
 import {
   clearLocalPtyBuffer,
@@ -77,62 +73,32 @@ export class LocalPtyProvider implements IPtyProvider {
   }
   getPtyAvailability = (id: string): boolean => this.hasPty(id)
 
-  write(id: string, data: string): boolean {
-    return writeLocalPty(id, data)
-  }
+  write = writeLocalPty
 
   // In-process node-pty owns the write endpoint; its synchronous answer settles delivery.
   writeWithSettlement(id: string, data: string): WriteSettlement {
     return writeLocalPty(id, data) ? WRITE_ACCEPTED : writeRefused('provider_refused_write')
   }
-  resize(id: string, cols: number, rows: number): void {
-    resizeLocalPty(id, cols, rows)
-  }
-
-  pauseProducer(id: string): void {
-    pauseLocalPtyProducer(id)
-  }
-
-  resumeProducer(id: string): void {
-    resumeLocalPtyProducer(id)
-  }
-
-  getAppliedSize(id: string): Promise<{ cols: number; rows: number } | null> {
-    return getLocalPtyAppliedSize(id)
-  }
-
-  shutdown(id: string, opts: { immediate?: boolean; keepHistory?: boolean }): Promise<void> {
-    return shutdownLocalPty(id, opts)
-  }
-
-  sendSignal(id: string, signal: string): Promise<void> {
-    return sendLocalPtySignal(id, signal)
-  }
-
-  getCwd(id: string): Promise<string> {
-    return getLocalPtyCwd(id)
-  }
+  resize = resizeLocalPty
+  pauseProducer = pauseLocalPtyProducer
+  resumeProducer = resumeLocalPtyProducer
+  getAppliedSize = getLocalPtyAppliedSize
+  shutdown = shutdownLocalPty
+  sendSignal = sendLocalPtySignal
+  getCwd = getLocalPtyCwd
   async getInitialCwd(_id: string): Promise<string> {
     return ''
   }
-  clearBuffer(id: string): Promise<void> {
-    return clearLocalPtyBuffer(id)
-  }
+  clearBuffer = clearLocalPtyBuffer
   // A direct PTY keeps no terminal model of its own.
   async resetInputModes(_id: string): Promise<void> {}
-  closeStartupQueryAuthority(id: string): number {
-    return closeLocalPtyStartupQueryAuthority(id)
-  }
-  setColorQueryReplyColors(colors: TerminalOscColorQueryReplyColors): void {
-    setPtyOwnerHostColors(colors)
-  }
+  closeStartupQueryAuthority = closeLocalPtyStartupQueryAuthority
+  setColorQueryReplyColors = setPtyOwnerHostColors
   acknowledgeDataEvent(_id: string, _charCount: number): void {
     /* no flow control for local */
   }
 
-  hasChildProcesses(id: string): Promise<boolean> {
-    return hasLocalPtyChildProcesses(id)
-  }
+  hasChildProcesses = hasLocalPtyChildProcesses
 
   supportsForegroundObservation(_id: string): boolean {
     return true
@@ -202,17 +168,10 @@ export class LocalPtyProvider implements IPtyProvider {
     }
   }
 
-  getForegroundProcess(id: string): Promise<string | null> {
-    return getLocalPtyForegroundProcess(id)
-  }
-
-  confirmForegroundProcess(id: string): Promise<string | null> {
-    return confirmLocalPtyForegroundProcess(id)
-  }
-
-  confirmShellForeground(id: string): Promise<boolean> {
-    return confirmLocalPtyShellForeground(id)
-  }
+  getForegroundProcess = getLocalPtyForegroundProcess
+  confirmForegroundProcess = (id: string): Promise<string | null> =>
+    confirmLocalPtyForegroundProcess(id)
+  confirmShellForeground = confirmLocalPtyShellForeground
 
   async serialize(_ids: string[]): Promise<string> {
     return '{}'
@@ -239,36 +198,17 @@ export class LocalPtyProvider implements IPtyProvider {
     return getDefaultLocalPtyShell(() => this.opts)
   }
 
-  getProfiles(): Promise<{ name: string; path: string }[]> {
-    return getLocalPtyProfiles()
-  }
-
-  onData(callback: DataCallback): () => void {
-    return onLocalPtyData(callback)
-  }
+  getProfiles = getLocalPtyProfiles
+  onData = onLocalPtyData
 
   // Local PTYs don't replay -- this is for remote reconnection
   onReplay(_callback: (payload: { id: string; data: string }) => void): () => void {
     return () => {}
   }
 
-  onExit(callback: ExitCallback): () => void {
-    return onLocalPtyExit(callback)
-  }
-
-  killOrphanedPtys(currentGeneration: number): { id: string }[] {
-    return killOrphanedLocalPtys(currentGeneration)
-  }
-
-  advanceGeneration(): number {
-    return advanceLoadGeneration()
-  }
-
-  getPtyProcess(id: string): pty.IPty | undefined {
-    return getLocalPtyProcess(id)
-  }
-
-  killAll(): void {
-    killAllLocalPtys()
-  }
+  onExit = onLocalPtyExit
+  killOrphanedPtys = killOrphanedLocalPtys
+  advanceGeneration = advanceLoadGeneration
+  getPtyProcess = getLocalPtyProcess
+  killAll = killAllLocalPtys
 }

@@ -1,7 +1,11 @@
 import { z } from 'zod'
 import { isRepoOnCatalogHost } from '../../../shared/execution-host/execution-host'
 import { isMiodMigrationLocalWslSource } from '../../../shared/miod-migration/miod-migration-source-kind'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import {
+  lazyZodExtender,
+  lazyZodObject,
+  lazyZodSchema
+} from '../../../shared/schema/lazy-zod-schema'
 import {
   MiodMigrationBlobDescriptorSchema,
   MIOD_MIGRATION_BLOB_KINDS,
@@ -21,12 +25,10 @@ import type { WslMoveHost } from '../../persistence/moving-wsl-projects/executio
 
 export type HostRequest = (method: string, params: unknown) => Promise<unknown>
 
-const reference = lazyZodSchema(() =>
-  z.object({
-    migrationId: MiodMigrationIdentitySchema,
-    manifestSha256: MiodMigrationDigestSchema
-  })
-)
+const reference = lazyZodObject(() => ({
+  migrationId: MiodMigrationIdentitySchema,
+  manifestSha256: MiodMigrationDigestSchema
+}))
 const stateReply = lazyZodSchema(() =>
   z.discriminatedUnion('state', [
     reference.extend({ state: z.literal('absent') }),
@@ -58,46 +60,38 @@ const stateReply = lazyZodSchema(() =>
     reference.extend({ state: z.literal('committed'), receipt: z.unknown() })
   ])
 )
-const abortReply = lazyZodSchema(() =>
-  z.object({
-    aborted: z.boolean(),
-    durableAbsent: z.literal(true).optional()
-  })
-)
-const referenceAbortReply = lazyZodSchema(() =>
-  reference.extend({
-    ...abortReply.shape,
-    state: z.enum(['absent', 'committed']),
-    durableCommitted: z.literal(true).optional()
-  })
-)
-const snapshotReply = lazyZodSchema(() =>
-  reference.extend({
-    ref: MiodMigrationIdentitySchema,
-    acknowledgedOffset: z.int().nonnegative()
-  })
-)
-const blobReply = lazyZodSchema(() =>
-  reference.extend({
-    blobKind: z.enum(MIOD_MIGRATION_BLOB_KINDS),
-    key: z.string(),
-    receivedBytes: z.int().nonnegative()
-  })
-)
-const statusReply = lazyZodSchema(() => z.object({ capabilities: z.array(z.string()).optional() }))
+const abortReply = lazyZodObject(() => ({
+  aborted: z.boolean(),
+  durableAbsent: z.literal(true).optional()
+}))
+const extendreference = lazyZodExtender(() => reference)
+
+const referenceAbortReply = extendreference(() => ({
+  ...abortReply.shape,
+  state: z.enum(['absent', 'committed']),
+  durableCommitted: z.literal(true).optional()
+}))
+const snapshotReply = extendreference(() => ({
+  ref: MiodMigrationIdentitySchema,
+  acknowledgedOffset: z.int().nonnegative()
+}))
+const blobReply = extendreference(() => ({
+  blobKind: z.enum(MIOD_MIGRATION_BLOB_KINDS),
+  key: z.string(),
+  receivedBytes: z.int().nonnegative()
+}))
+const statusReply = lazyZodObject(() => ({ capabilities: z.array(z.string()).optional() }))
 const projects = lazyZodSchema(() => z.array(z.object({ id: z.string().min(1) })))
-const repoList = lazyZodSchema(() =>
-  z.object({
-    repos: z.array(
-      z.object({
-        id: z.string().min(1),
-        path: z.string().min(1),
-        connectionId: z.string().nullish(),
-        executionHostId: z.string().nullish()
-      })
-    )
-  })
-)
+const repoList = lazyZodObject(() => ({
+  repos: z.array(
+    z.object({
+      id: z.string().min(1),
+      path: z.string().min(1),
+      connectionId: z.string().nullish(),
+      executionHostId: z.string().nullish()
+    })
+  )
+}))
 
 function verifyIdentity<T extends MiodMigrationCatalogReference>(
   expected: MiodMigrationCatalogReference,

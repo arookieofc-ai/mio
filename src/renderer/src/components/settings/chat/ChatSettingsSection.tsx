@@ -6,7 +6,7 @@ import { NativeChatInlineVisualsSetting } from './NativeChatInlineVisualsSetting
 import { SettingsSection } from '../section-layout/SettingsSection'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { matchesSettingsSearch, type SettingsSearchEntry } from '../search/settings-search'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import type { SourceControlAiSettingsPatch } from '../../../../../shared/source-control/ai/settings/source-control-ai-settings-types'
 
 import { useAppStore } from '../../../store/index'
@@ -20,33 +20,27 @@ import { getChatLaunchEntriesByKey } from './chat-launch-search'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 
-export function ChatSettingsSection({
-  settings,
-  updateSettings,
-  fontSuggestions,
-  onRequestFontSuggestions,
-  writeSourceControlAiSettings,
-  onChatPromptDirtyChange,
-  chatPromptDiscardSignal,
-  hasUnsavedChatPromptChanges = false,
-  searchEntries,
-  showDesktopOnlySettings,
-  hostScope,
-  isMounted
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-  fontSuggestions?: string[]
-  onRequestFontSuggestions?: () => void
-  writeSourceControlAiSettings: (patch: SourceControlAiSettingsPatch) => Promise<void>
-  onChatPromptDirtyChange?: (dirty: boolean) => void
-  chatPromptDiscardSignal?: number
-  hasUnsavedChatPromptChanges?: boolean
-  searchEntries: SettingsSearchEntry[]
-  showDesktopOnlySettings: boolean
-  hostScope: SettingsHostScope
-  isMounted: boolean
-}): React.JSX.Element {
+export function ChatSettingsSection(
+  props: SettingsBinding<void | Promise<void>> & {
+    fontSuggestions?: string[]
+    onRequestFontSuggestions?: () => void
+    writeSourceControlAiSettings: (patch: SourceControlAiSettingsPatch) => Promise<void>
+    onChatPromptDirtyChange?: (dirty: boolean) => void
+    chatPromptDiscardSignal?: number
+    hasUnsavedChatPromptChanges?: boolean
+    searchEntries: SettingsSearchEntry[]
+    showDesktopOnlySettings: boolean
+    hostScope: SettingsHostScope
+    isMounted: boolean
+  }
+): React.JSX.Element {
+  const {
+    settings,
+    updateSettings,
+    hasUnsavedChatPromptChanges = false,
+    showDesktopOnlySettings
+  } = props
+  const binding = { settings, updateSettings }
   const t = useTranslate()
   const query = useAppStore((state) => state.settingsSearchQuery)
   const title = t('settings.appearance.chat.title', 'Chat UI')
@@ -61,10 +55,10 @@ export function ChatSettingsSection({
       id="chat"
       title={title}
       description={t('settings.chat.description', 'Choose how chats look and behave.')}
-      searchEntries={searchEntries}
+      searchEntries={props.searchEntries}
       forceVisible={hasUnsavedChatPromptChanges}
     >
-      {isMounted ? (
+      {props.isMounted ? (
         <>
           {showDesktopOnlySettings ? (
             <>
@@ -82,17 +76,16 @@ export function ChatSettingsSection({
                 className="max-w-none"
                 forceVisible={matchesSettingsSearch(query, [{ title }])}
               >
-                <ChatAgentLaunchSettings settings={settings} updateSettings={updateSettings} />
+                <ChatAgentLaunchSettings {...binding} />
               </SearchableSetting>
             </>
           ) : null}
           {matchesSettingsSearch(query, [{ title }, ...getChatAppearanceSearchEntries(t)]) ? (
             <SettingsGroup id="chat-appearance" title={appearanceTitle}>
               <AppearanceChatSection
-                settings={settings}
-                updateSettings={updateSettings}
-                fontSuggestions={fontSuggestions}
-                onRequestFontSuggestions={onRequestFontSuggestions}
+                {...binding}
+                fontSuggestions={props.fontSuggestions}
+                onRequestFontSuggestions={props.onRequestFontSuggestions}
                 forceVisiblePrimary={matchesSettingsSearch(query, [
                   { title },
                   { title: appearanceTitle }
@@ -101,8 +94,7 @@ export function ChatSettingsSection({
             </SettingsGroup>
           ) : null}
           <ChatTurnActivitySetting
-            settings={settings}
-            updateSettings={updateSettings}
+            {...binding}
             forceVisible={matchesSettingsSearch(query, [
               { title },
               { title: getChatTurnActivityTitle(t) }
@@ -110,24 +102,21 @@ export function ChatSettingsSection({
           />
           {showDesktopOnlySettings ? (
             <NativeChatInlineVisualsSetting
-              settings={settings}
-              updateSettings={updateSettings}
+              {...binding}
               forceVisible={matchesSettingsSearch(query, [{ title }])}
             />
           ) : null}
           <ChatBehaviorSetting
-            settings={settings}
-            updateSettings={updateSettings}
-            hostScope={hostScope}
+            {...binding}
+            hostScope={props.hostScope}
             forceVisible={showAllBehavior}
           />
           {showDesktopOnlySettings ? (
             <ChatNamingSetting
-              key={chatPromptDiscardSignal}
-              settings={settings}
-              updateSettings={updateSettings}
-              writeSourceControlAiSettings={writeSourceControlAiSettings}
-              onDirtyChange={onChatPromptDirtyChange}
+              key={props.chatPromptDiscardSignal}
+              {...binding}
+              writeSourceControlAiSettings={props.writeSourceControlAiSettings}
+              onDirtyChange={props.onChatPromptDirtyChange}
               forceVisible={
                 matchesSettingsSearch(query, [{ title }]) || hasUnsavedChatPromptChanges
               }

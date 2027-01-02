@@ -7,7 +7,7 @@ import type { AgentJournalRenderItem } from '../agent-session/journal/agent-sess
 import type { NativeChatBlock, NativeChatMessage } from '../native-chat/native-chat-types'
 import { isQuietBotResult, quietBotResultText } from '../bot-quiet-result'
 import { AutomationRunMessageSchema } from '../automations/automation-run-message'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BotGroupRemoteMemberSchema, StoredBotFailureSchema } from './bot-group-record-schema'
 
 export {
@@ -30,37 +30,35 @@ export {
 } from './bot-group-record-schema'
 
 /** One native operation a post started; the bot's name, avatar and agent as they were then. */
-const BotGroupTurnSchema = lazyZodSchema(() =>
-  z.object({
-    operationId: z.string(),
-    botId: z.string(),
-    botName: z.string(),
-    avatar: z.string().nullable(),
-    avatarColor: BotAvatarColorSchema.nullable().optional().catch(undefined),
-    avatarOutfit: BotStoredOutfitSchema.nullable().optional().catch(undefined),
-    agent: BotAgentReadSchema,
-    sessionId: z.string(),
-    mailbox: z.literal(true).optional(),
-    /** Read from the worker relation, never stored on the message. */
-    workerDispatchIds: z.array(z.string()).optional(),
-    error: z.string().optional(),
-    /** `error`'s code, so each client can say it in its reader's language. */
-    failure: StoredBotFailureSchema,
-    revoked: z.literal(true).optional(),
-    /** The finished reply, saved when the turn ended; null when it ended without one. Absent while
-     *  the turn runs, and on turns saved before replies were. */
-    reply: z.string().nullable().optional(),
-    /** Its answer to another member's request: sent as mail, so its own chat shows only the call. */
-    answer: z.string().optional(),
-    /** The members its reply named, saved as their hand-offs were reserved: a replay wakes none. */
-    handedOff: z.array(z.string()).optional(),
-    /** The members it sent peer requests to: its @mentions of them wake no second turn. */
-    mailed: z.array(z.string()).optional(),
-    frozenItems: z
-      .array(z.custom<AgentJournalRenderItem>(isAdmissibleAgentJournalRenderItem))
-      .optional()
-  })
-)
+const BotGroupTurnSchema = lazyZodObject(() => ({
+  operationId: z.string(),
+  botId: z.string(),
+  botName: z.string(),
+  avatar: z.string().nullable(),
+  avatarColor: BotAvatarColorSchema.nullable().optional().catch(undefined),
+  avatarOutfit: BotStoredOutfitSchema.nullable().optional().catch(undefined),
+  agent: BotAgentReadSchema,
+  sessionId: z.string(),
+  mailbox: z.literal(true).optional(),
+  /** Read from the worker relation, never stored on the message. */
+  workerDispatchIds: z.array(z.string()).optional(),
+  error: z.string().optional(),
+  /** `error`'s code, so each client can say it in its reader's language. */
+  failure: StoredBotFailureSchema,
+  revoked: z.literal(true).optional(),
+  /** The finished reply, saved when the turn ended; null when it ended without one. Absent while
+   *  the turn runs, and on turns saved before replies were. */
+  reply: z.string().nullable().optional(),
+  /** Its answer to another member's request: sent as mail, so its own chat shows only the call. */
+  answer: z.string().optional(),
+  /** The members its reply named, saved as their hand-offs were reserved: a replay wakes none. */
+  handedOff: z.array(z.string()).optional(),
+  /** The members it sent peer requests to: its @mentions of them wake no second turn. */
+  mailed: z.array(z.string()).optional(),
+  frozenItems: z
+    .array(z.custom<AgentJournalRenderItem>(isAdmissibleAgentJournalRenderItem))
+    .optional()
+}))
 
 /** A post's question to one remote member, by the mail id it went with. `sending` that is not in
  *  flight never left this computer. An answer replaces a notice, never the reverse. */
@@ -90,73 +88,69 @@ export const BotGroupRemoteAskSchema = lazyZodSchema(() =>
 )
 
 /** An image attached to a group post, committed in the host's chat-attachment store. */
-export const BotGroupMessageImageSchema = lazyZodSchema(() =>
-  z.object({
-    path: z.string().min(1),
-    name: z.string().min(1),
-    bytes: z.number().int().nonnegative()
-  })
-)
+export const BotGroupMessageImageSchema = lazyZodObject(() => ({
+  path: z.string().min(1),
+  name: z.string().min(1),
+  bytes: z.number().int().nonnegative()
+}))
 
-export const BotGroupMessageSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string().min(1),
-    groupId: z.string().min(1),
-    /** The thread it was posted in; absent in the original room. */
-    threadId: z.string().min(1).optional(),
-    sequence: z.number().int().nonnegative(),
-    author: z.discriminatedUnion('kind', [
-      z.object({ kind: z.literal('owner') }),
-      z.object({ kind: z.literal('bot'), id: z.string(), name: z.string() })
-    ]),
-    text: z.string(),
-    images: z.array(BotGroupMessageImageSchema).optional(),
-    /** The post is this command, which each turn runs instead of reading the room. */
-    command: z
-      .object({ name: z.string().min(1), instructions: z.string().min(1).optional() })
-      .optional()
-      .catch(undefined),
-    createdAt: z.number(),
-    rootRequestId: z.string().optional(),
-    rootSequence: z.number().optional(),
-    /** The member whose explicit peer request this mail turn answers; `told` when it was only status. */
-    requester: z
-      .object({ id: z.string(), name: z.string(), told: z.literal(true).optional() })
-      .optional(),
-    /** The member whose reply this follow-up turn reads, on the asker's own mail turn. */
-    answeredBy: z.object({ id: z.string(), name: z.string() }).optional(),
-    /** Legacy, read only: the hand-off count older builds saved on a person's post. */
-    handoffs: z.number().int().nonnegative().optional(),
-    /** Woken by an `@Name` in the requester's reply. */
-    mentioned: z.literal(true).optional(),
-    /** Legacy: the paused line older builds saved after a hand-off cap; it starts no turn. */
-    pausedAfter: z.number().int().positive().optional(),
-    /** A member's line for a change to its items made outside the room, such as the owner's answer: a
-     *  request of its own, like a person's post, that hand-offs, peer mail and Stop attach to. */
-    fromItems: z.literal(true).optional(),
-    /** A member's line for a worker report that landed after the request it served was stopped: a
-     *  request of its own, as `fromItems` is. */
-    fromReports: z.literal(true).optional(),
-    /** On a post an automation's run made, served as its owner's: the run, shown as its run row. */
-    automationRun: AutomationRunMessageSchema.optional().catch(undefined),
-    /** Beside `automationRun`: where the run's words came from and who did its event, so a hand-off
-     *  or a replay of the post keeps them out of the owner's own words. */
-    memorySource: z.string().min(1).optional().catch(undefined),
-    triggeredBy: z
-      .object({
-        source: z.string(),
-        event: z.string().optional(),
-        actor: z.string().optional(),
-        actorId: z.string().optional(),
-        place: z.string().optional()
-      })
-      .optional()
-      .catch(undefined),
-    turns: z.array(BotGroupTurnSchema),
-    /** The post's questions to remote members; older or unreadable ones are dropped, never the post. */
-    remoteAsks: z.array(BotGroupRemoteAskSchema).optional().catch(undefined)
-  })
-)
+export const BotGroupMessageSchema = lazyZodObject(() => ({
+  id: z.string().min(1),
+  groupId: z.string().min(1),
+  /** The thread it was posted in; absent in the original room. */
+  threadId: z.string().min(1).optional(),
+  sequence: z.number().int().nonnegative(),
+  author: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('owner') }),
+    z.object({ kind: z.literal('bot'), id: z.string(), name: z.string() })
+  ]),
+  text: z.string(),
+  images: z.array(BotGroupMessageImageSchema).optional(),
+  /** The post is this command, which each turn runs instead of reading the room. */
+  command: z
+    .object({ name: z.string().min(1), instructions: z.string().min(1).optional() })
+    .optional()
+    .catch(undefined),
+  createdAt: z.number(),
+  rootRequestId: z.string().optional(),
+  rootSequence: z.number().optional(),
+  /** The member whose explicit peer request this mail turn answers; `told` when it was only status. */
+  requester: z
+    .object({ id: z.string(), name: z.string(), told: z.literal(true).optional() })
+    .optional(),
+  /** The member whose reply this follow-up turn reads, on the asker's own mail turn. */
+  answeredBy: z.object({ id: z.string(), name: z.string() }).optional(),
+  /** Legacy, read only: the hand-off count older builds saved on a person's post. */
+  handoffs: z.number().int().nonnegative().optional(),
+  /** Woken by an `@Name` in the requester's reply. */
+  mentioned: z.literal(true).optional(),
+  /** Legacy: the paused line older builds saved after a hand-off cap; it starts no turn. */
+  pausedAfter: z.number().int().positive().optional(),
+  /** A member's line for a change to its items made outside the room, such as the owner's answer: a
+   *  request of its own, like a person's post, that hand-offs, peer mail and Stop attach to. */
+  fromItems: z.literal(true).optional(),
+  /** A member's line for a worker report that landed after the request it served was stopped: a
+   *  request of its own, as `fromItems` is. */
+  fromReports: z.literal(true).optional(),
+  /** On a post an automation's run made, served as its owner's: the run, shown as its run row. */
+  automationRun: AutomationRunMessageSchema.optional().catch(undefined),
+  /** Beside `automationRun`: where the run's words came from and who did its event, so a hand-off
+   *  or a replay of the post keeps them out of the owner's own words. */
+  memorySource: z.string().min(1).optional().catch(undefined),
+  triggeredBy: z
+    .object({
+      source: z.string(),
+      event: z.string().optional(),
+      actor: z.string().optional(),
+      actorId: z.string().optional(),
+      place: z.string().optional()
+    })
+    .optional()
+    .catch(undefined),
+  turns: z.array(BotGroupTurnSchema),
+  /** The post's questions to remote members; older or unreadable ones are dropped, never the post. */
+  remoteAsks: z.array(BotGroupRemoteAskSchema).optional().catch(undefined)
+}))
 
 export type BotGroupRemoteAsk = z.infer<typeof BotGroupRemoteAskSchema>
 export type BotGroupTurn = z.infer<typeof BotGroupTurnSchema>

@@ -7,33 +7,13 @@ import { botRefKey, type BotRef } from '@/lib/bot-hosts'
 const published = new Map<string, Map<symbol, number>>()
 const listeners = new Set<(key: string) => void>()
 
-let pending: ReadonlySet<string> | undefined
-
 function emit(key: string): void {
-  if (pending && pending.has(key) !== Boolean(readPublishedBotNeedsYou(key))) {
-    pending = undefined
-  }
   listeners.forEach((listener) => listener(key))
 }
 
 export function subscribeBotNeedsYou(listener: (key: string) => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
-}
-
-const skip = () => () => {}
-const none = () => undefined
-
-function readPending() {
-  return (pending ??= new Set(Array.from(published.keys()).filter(readPublishedBotNeedsYou)))
-}
-
-export function usePublishedPendingBots(enabled: boolean) {
-  return useSyncExternalStore<ReadonlySet<string> | undefined>(
-    enabled ? subscribeBotNeedsYou : skip,
-    enabled ? readPending : none,
-    none
-  )
 }
 
 /** The bot's published count, or null while nothing that reads it is mounted. */

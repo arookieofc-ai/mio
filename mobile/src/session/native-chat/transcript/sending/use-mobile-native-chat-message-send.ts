@@ -1,7 +1,6 @@
 import { useCallback, type MutableRefObject } from 'react'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import {
-  clearMobileNativeChatInput,
   openMobileNativeChatSendBudget,
   readMobileNativeChatInputClear,
   sendMobileNativeChatMessageWithOutcome,
@@ -23,13 +22,16 @@ import {
   acquireMobileNativeChatTerminalWrite,
   releaseMobileNativeChatTerminalWrite
 } from '../../composer/delivery/mobile-native-chat-terminal-write-lock'
-import type { MobileNativeChatSendOrigin } from './mobile-native-chat-pending-echo'
 import {
   UNCONFIRMED_SEND_MESSAGE,
   UNCONFIRMED_SEND_RESTORED_MESSAGE
 } from '../../composer/delivery/use-mobile-native-chat-unconfirmed-sends'
-import type { MobileNativeChatLaunchDraftSeed } from '../../composer/drafts/use-mobile-native-chat-launch-draft-seed'
+import type { MobileNativeChatDraftSendActions } from '../../composer/drafts/use-mobile-native-chat-drafts'
 import { buildNativeChatPasteBytes } from '../../../../../../src/shared/native-chat/input/composer/native-chat-paste-bytes'
+
+function mobileTerminalClient(token: string | null) {
+  return token ? { id: token, type: 'mobile' as const } : undefined
+}
 
 export type MobileNativeChatMessageSend = {
   send: (text: string, images?: string[]) => Promise<boolean>
@@ -49,31 +51,18 @@ export type MobileNativeChatMessageSend = {
   ) => Promise<MobileNativeChatSendOutcome>
 }
 
-export function useMobileNativeChatMessageSend(args: {
-  client: RpcClient | null
-  enabled: boolean
-  handleRef: MutableRefObject<string | null>
-  deviceTokenRef: MutableRefObject<string | null>
-  agentRef: MutableRefObject<string | null>
-  // Capture control-send scope before await so later tab switches cannot record options on the wrong tab.
-  commandSendRef: MutableRefObject<(command: string) => void>
-  captureSendOrigin: (text: string, sentAt?: number) => MobileNativeChatSendOrigin | null
-  readSeededLaunchDraftSeed: () => MobileNativeChatLaunchDraftSeed | null
-  clearDraftForSend: (origin: MobileNativeChatSendOrigin, text: string) => void
-  restoreRejectedDraft: (
-    origin: MobileNativeChatSendOrigin,
-    text: string,
-    options?: { preserveConversationCommands?: boolean }
-  ) => void
-  acceptSend: (origin: MobileNativeChatSendOrigin, text: string, images?: string[]) => void
-  holdUnconfirmedSend: (
-    origin: MobileNativeChatSendOrigin,
-    text: string,
-    onUnconfirmed: () => void,
-    inFlightId?: string | null
-  ) => void
-  onSendError: (message: string) => void
-}): MobileNativeChatMessageSend {
+export function useMobileNativeChatMessageSend(
+  args: MobileNativeChatDraftSendActions & {
+    client: RpcClient | null
+    enabled: boolean
+    handleRef: MutableRefObject<string | null>
+    deviceTokenRef: MutableRefObject<string | null>
+    agentRef: MutableRefObject<string | null>
+    // Capture control-send scope before await so later tab switches cannot record options on the wrong tab.
+    commandSendRef: MutableRefObject<(command: string) => void>
+    onSendError: (message: string) => void
+  }
+): MobileNativeChatMessageSend {
   const {
     client,
     enabled,
@@ -151,16 +140,18 @@ export function useMobileNativeChatMessageSend(args: {
           deadline,
           ...(seededLaunchDraft ? { seededText: seededLaunchDraft.text } : {})
         })
-        const cleared = await clearMobileNativeChatInput({
-          client,
-          terminal: handle,
-          clearInput,
-          deadline,
-          ...(deviceTokenRef.current
-            ? { mobileClient: { id: deviceTokenRef.current, type: 'mobile' } }
-            : {})
-        })
-        if (!cleared) {
+        // Combining multiline Ctrl+U with the body can submit literal control bytes and retain the draft.
+        const clearOutcome = await (clearInput === null
+          ? 'rejected'
+          : sendMobileNativeChatMessageWithOutcome({
+              client,
+              terminal: handle,
+              text: clearInput,
+              enter: false,
+              deadline,
+              mobileClient: mobileTerminalClient(deviceTokenRef.current)
+            }))
+        if (clearOutcome !== 'accepted') {
           if (syncComposer) {
             restoreRejectedDraft(origin, draftText)
           }
@@ -169,29 +160,21 @@ export function useMobileNativeChatMessageSend(args: {
           return 'rejected'
         }
       }
-      const mobileClient = deviceTokenRef.current
-        ? { id: deviceTokenRef.current, type: 'mobile' as const }
-        : undefined
-      const resolvedLaunchDraft =
-        syncComposer && typeof seededLaunchDraft?.createdAt === 'number'
-          ? { text: seededLaunchDraft.text, createdAt: seededLaunchDraft.createdAt }
-          : undefined
+      const write = {
+        client,
+        terminal: handle,
+        mobileClient: mobileTerminalClient(deviceTokenRef.current),
+        resolvedLaunchDraft:
+          syncComposer && typeof seededLaunchDraft?.createdAt === 'number'
+            ? { text: seededLaunchDraft.text, createdAt: seededLaunchDraft.createdAt }
+            : undefined,
+        deadline
+      }
       const outcome = typesCodexCommand
-        ? await typeMobileNativeChatCommandWithOutcome({
-            client,
-            terminal: handle,
-            command: text,
-            ...(resolvedLaunchDraft ? { resolvedLaunchDraft } : {}),
-            ...(mobileClient ? { mobileClient } : {}),
-            deadline
-          })
+        ? await typeMobileNativeChatCommandWithOutcome({ ...write, command: text })
         : await sendMobileNativeChatMessageWithOutcome({
-            client,
-            terminal: handle,
-            text: buildNativeChatPasteBytes(text),
-            ...(resolvedLaunchDraft ? { resolvedLaunchDraft } : {}),
-            deadline,
-            ...(mobileClient ? { mobileClient } : {})
+            ...write,
+            text: buildNativeChatPasteBytes(text)
           })
       if (outcome === 'unknown') {
         if (classification === 'chat') {
@@ -285,9 +268,7 @@ export function useMobileNativeChatMessageSend(args: {
             return 'rejected'
           }
           const deadline = openMobileNativeChatSendBudget()
-          const mobileClient = deviceTokenRef.current
-            ? { id: deviceTokenRef.current, type: 'mobile' as const }
-            : undefined
+          const mobileClient = mobileTerminalClient(deviceTokenRef.current)
           if (
             !(await healMobileNativeChatStaleInput({
               client,
@@ -298,11 +279,11 @@ export function useMobileNativeChatMessageSend(args: {
           ) {
             return 'rejected'
           }
-          return typeMobileNativeChatCommandWithOutcome({
+          return await typeMobileNativeChatCommandWithOutcome({
             client,
             terminal,
             command: text,
-            ...(mobileClient ? { mobileClient } : {}),
+            mobileClient,
             deadline
           })
         }

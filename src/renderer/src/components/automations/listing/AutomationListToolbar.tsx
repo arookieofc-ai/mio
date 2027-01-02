@@ -17,32 +17,24 @@ type AutomationListToolbarProps = {
   hostEntries: readonly AutomationHostCatalogEntry[]
 }
 
-export function AutomationListToolbar({
-  listSearchQuery,
-  isListSearchQueryTooLarge,
-  onListSearchQueryChange,
-  onSearchArrowNavigate,
-  onSearchEnter,
-  listFilter,
-  onListFilterChange,
-  hostEntries
-}: AutomationListToolbarProps): React.JSX.Element {
+export function AutomationListToolbar(props: AutomationListToolbarProps): React.JSX.Element {
+  const { onListSearchQueryChange } = props
   return (
     <>
       <AutomationListFilterMenu
-        filter={listFilter}
-        onChange={onListFilterChange}
-        hostEntries={hostEntries}
+        filter={props.listFilter}
+        onChange={props.onListFilterChange}
+        hostEntries={props.hostEntries}
       />
       <AutomationListSearchField
-        query={listSearchQuery}
-        isTooLarge={isListSearchQueryTooLarge}
+        query={props.listSearchQuery}
+        isTooLarge={props.isListSearchQueryTooLarge}
         onQueryChange={(query) =>
           onListSearchQueryChange(clampAutomationListSearchQueryInput(query))
         }
         onClear={() => onListSearchQueryChange('')}
-        onArrowNavigate={onSearchArrowNavigate}
-        onEnter={onSearchEnter}
+        onArrowNavigate={props.onSearchArrowNavigate}
+        onEnter={props.onSearchEnter}
       />
     </>
   )

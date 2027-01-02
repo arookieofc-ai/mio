@@ -44,43 +44,24 @@ export function TaskPageJiraIssueDialog({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const {
-    submitShortcutLabel,
-    newJiraIssueOpen,
     setNewJiraIssueOpen,
-    newJiraIssueTitle,
-    newJiraIssueBody,
     setNewJiraIssueBody,
-    newJiraIssueProjectComboboxOpen,
-    newJiraIssueProjectQuery,
-    setNewJiraIssueProjectQuery,
-    newJiraIssueProjectCommandValue,
-    setNewJiraIssueProjectCommandValue,
     newJiraIssueTypeId,
     setNewJiraIssueTypeId,
     newJiraIssueSubmitting,
     newJiraIssueProjectSearchInputRef,
-    availableJiraIssueTypes,
-    jiraIssueTypesLoading,
-    jiraCreateFieldsLoading,
-    jiraCreateFieldsError,
     newJiraIssueCustomFieldValues,
     setNewJiraIssueCustomFieldValues,
     includeJiraSiteNameInProjectLabel,
-    sortedAvailableJiraProjects,
-    filteredNewJiraIssueProjects,
     newJiraIssueTargetProject,
     newJiraIssueTargetProjectSelectionKey,
     newJiraIssueTargetType,
-    visibleJiraCreateFields,
-    hasMissingJiraCreateField,
-    handleNewJiraIssueProjectComboboxOpenChange,
     handleNewJiraIssueProjectSelect,
-    handleNewJiraIssueProjectTriggerKeyDown,
     handleCreateNewJiraIssue
   } = model
   return (
     <Dialog
-      open={newJiraIssueOpen}
+      open={model.newJiraIssueOpen}
       onOpenChange={(open) => {
         if (!newJiraIssueSubmitting) {
           setNewJiraIssueOpen(open)
@@ -116,17 +97,19 @@ export function TaskPageJiraIssueDialog({
                 {t('auto.components.TaskPage.00022ec0ba', 'Project')}
               </label>
               <Popover
-                open={newJiraIssueProjectComboboxOpen}
-                onOpenChange={handleNewJiraIssueProjectComboboxOpenChange}
+                open={model.newJiraIssueProjectComboboxOpen}
+                onOpenChange={model.handleNewJiraIssueProjectComboboxOpenChange}
               >
                 <PopoverTrigger asChild>
                   <Button
                     type="button"
                     variant="outline"
                     role="combobox"
-                    aria-expanded={newJiraIssueProjectComboboxOpen}
-                    onKeyDown={handleNewJiraIssueProjectTriggerKeyDown}
-                    disabled={newJiraIssueSubmitting || sortedAvailableJiraProjects.length === 0}
+                    aria-expanded={model.newJiraIssueProjectComboboxOpen}
+                    onKeyDown={model.handleNewJiraIssueProjectTriggerKeyDown}
+                    disabled={
+                      newJiraIssueSubmitting || model.sortedAvailableJiraProjects.length === 0
+                    }
                     className="h-9 w-full justify-between px-3 text-left text-xs font-normal"
                   >
                     {newJiraIssueTargetProject ? (
@@ -151,20 +134,20 @@ export function TaskPageJiraIssueDialog({
                 >
                   <Command
                     shouldFilter={false}
-                    value={newJiraIssueProjectCommandValue}
-                    onValueChange={setNewJiraIssueProjectCommandValue}
+                    value={model.newJiraIssueProjectCommandValue}
+                    onValueChange={model.setNewJiraIssueProjectCommandValue}
                   >
                     <CommandInput
                       ref={newJiraIssueProjectSearchInputRef}
                       placeholder={t('auto.components.TaskPage.cfb56a7868', 'Search projects...')}
-                      value={newJiraIssueProjectQuery}
-                      onValueChange={setNewJiraIssueProjectQuery}
+                      value={model.newJiraIssueProjectQuery}
+                      onValueChange={model.setNewJiraIssueProjectQuery}
                     />
                     <CommandList className="max-h-56">
                       <CommandEmpty>
                         {t('auto.components.TaskPage.93c57f15e5', 'No projects found.')}
                       </CommandEmpty>
-                      {filteredNewJiraIssueProjects.map((project) => {
+                      {model.filteredNewJiraIssueProjects.map((project) => {
                         const selectionKey = getJiraProjectSelectionKey(project)
                         const selected = selectionKey === newJiraIssueTargetProjectSelectionKey
                         return (
@@ -203,21 +186,21 @@ export function TaskPageJiraIssueDialog({
                 onValueChange={(v) => setNewJiraIssueTypeId(v)}
                 disabled={
                   newJiraIssueSubmitting ||
-                  jiraIssueTypesLoading ||
-                  availableJiraIssueTypes.length === 0
+                  model.jiraIssueTypesLoading ||
+                  model.availableJiraIssueTypes.length === 0
                 }
               >
                 <SelectTrigger>
                   <SelectValue
                     placeholder={
-                      jiraIssueTypesLoading
+                      model.jiraIssueTypesLoading
                         ? t('auto.components.TaskPage.7d63e2626e', 'Loading...')
                         : t('auto.components.TaskPage.ae592fee62', 'Issue type')
                     }
                   />
                 </SelectTrigger>
                 <SelectContent>
-                  {availableJiraIssueTypes.map((issueType) => (
+                  {model.availableJiraIssueTypes.map((issueType) => (
                     <SelectItem key={issueType.id} value={issueType.id}>
                       {issueType.name}
                     </SelectItem>
@@ -232,7 +215,7 @@ export function TaskPageJiraIssueDialog({
               {t('auto.components.TaskPage.f161bf9ede', 'Description (optional)')}
             </label>
             <textarea
-              value={newJiraIssueBody}
+              value={model.newJiraIssueBody}
               onChange={(e) => setNewJiraIssueBody(e.target.value)}
               placeholder={t('auto.components.TaskPage.34d97ca682', "What's going on?")}
               rows={6}
@@ -241,20 +224,20 @@ export function TaskPageJiraIssueDialog({
             />
           </div>
           <TaskPageJiraIssueAssigneeField model={model} />
-          {jiraCreateFieldsLoading ? (
+          {model.jiraCreateFieldsLoading ? (
             <div className="flex items-center gap-2 rounded-md border border-border/50 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
               <LoaderCircle className="size-3.5 animate-spin" />
               {t('auto.components.TaskPage.cbcdcbe244', 'Loading required Jira fields…')}
             </div>
           ) : null}
-          {jiraCreateFieldsError ? (
+          {model.jiraCreateFieldsError ? (
             <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              {jiraCreateFieldsError}
+              {model.jiraCreateFieldsError}
             </p>
           ) : null}
-          {visibleJiraCreateFields.length > 0 ? (
+          {model.visibleJiraCreateFields.length > 0 ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              {visibleJiraCreateFields.map((field) => {
+              {model.visibleJiraCreateFields.map((field) => {
                 const fieldValue = newJiraIssueCustomFieldValues[field.key] ?? ''
                 return (
                   <div key={field.key} className="flex min-w-0 flex-col gap-1">
@@ -342,7 +325,7 @@ export function TaskPageJiraIssueDialog({
           ) : null}
           <p className="text-[10px] text-muted-foreground">
             {t('auto.components.TaskPage.shortcutToSubmit', '{{shortcut}} to submit.', {
-              shortcut: submitShortcutLabel
+              shortcut: model.submitShortcutLabel
             })}
           </p>
         </div>
@@ -359,9 +342,9 @@ export function TaskPageJiraIssueDialog({
             disabled={
               !newJiraIssueTargetProject ||
               !newJiraIssueTargetType ||
-              !newJiraIssueTitle.trim() ||
-              hasMissingJiraCreateField ||
-              jiraCreateFieldsLoading ||
+              !model.newJiraIssueTitle.trim() ||
+              model.hasMissingJiraCreateField ||
+              model.jiraCreateFieldsLoading ||
               newJiraIssueSubmitting
             }
           >

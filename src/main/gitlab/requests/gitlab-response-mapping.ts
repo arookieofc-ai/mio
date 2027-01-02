@@ -1,3 +1,4 @@
+import { summarizeProviderChecks } from '../../../shared/source-control/checks/provider-check-summary'
 import { gitLabPipelineJobOutcome } from '../../../shared/source-control/checks/gitlab/gitlab-pipeline-checks'
 import type { CheckStatus } from '../../../shared/github/pull-requests/pull-request-types'
 import type {
@@ -30,41 +31,45 @@ function mapGitLabMilestone(raw: GitLabMilestoneRaw | undefined): GitLabMileston
   }
 }
 
-import { summarizeProviderChecks } from '../../../shared/source-control/checks/provider-check-summary'
-
-// Split GitLab's combined job lifecycle/outcome into the common check-row shape.
-
 export function mapMRState(state: string, isDraft?: boolean): MRState {
   const s = state?.toLowerCase()
-  if (s === 'merged') {
-    return 'merged'
+  if (s === 'merged' || s === 'closed' || s === 'locked') {
+    return s
   }
-  if (s === 'closed') {
-    return 'closed'
-  }
-  if (s === 'locked') {
-    return 'locked'
-  }
-  if (isDraft) {
-    return 'draft'
-  }
-  return 'opened'
+  return isDraft ? 'draft' : 'opened'
 }
 
-export function mapGitLabIssueInfo(data: {
+type GitLabItemFields = {
   iid?: number
-  number?: number
   title: string
   state: string
   web_url?: string
   url?: string
-  labels?: { name: string }[] | string[]
-  due_date?: string | null
-  milestone?: GitLabMilestoneRaw
   updated_at?: string
+}
+
+type GitLabItemDetails = GitLabItemFields & {
+  number?: number
   description?: string | null
   author?: { username?: string | null; avatar_url?: string | null } | null
-}): GitLabIssueInfo {
+}
+
+// A blank description is known, while a list response can omit it entirely.
+function itemDetails(data: GitLabItemDetails) {
+  return {
+    ...(typeof data.description === 'string' ? { description: data.description } : {}),
+    ...(data.author?.username ? { author: data.author.username } : {}),
+    ...(data.author?.avatar_url ? { authorAvatarUrl: data.author.avatar_url } : {})
+  }
+}
+
+export function mapGitLabIssueInfo(
+  data: GitLabItemDetails & {
+    labels?: { name: string }[] | string[]
+    due_date?: string | null
+    milestone?: GitLabMilestoneRaw
+  }
+): GitLabIssueInfo {
   // glab commands vary between iid and number field names.
   const number = data.iid ?? data.number ?? 0
   const labels = (data.labels ?? []).map((l) => (typeof l === 'string' ? l : l.name))
@@ -80,38 +85,30 @@ export function mapGitLabIssueInfo(data: {
     ...(dueDate ? { dueDate } : {}),
     ...(milestone ? { milestone } : {}),
     ...(data.updated_at ? { updatedAt: data.updated_at } : {}),
-    // Preserve absent list metadata separately from known blank detail fields.
-    ...(typeof data.description === 'string' ? { description: data.description } : {}),
-    ...(data.author?.username ? { author: data.author.username } : {}),
-    ...(data.author?.avatar_url ? { authorAvatarUrl: data.author.avatar_url } : {})
+    ...itemDetails(data)
   }
 }
 
-type GitLabMRRaw = {
-  iid?: number
-  number?: number
-  title: string
-  state: string
+type GitLabMRFields = {
   draft?: boolean
   /** Pre-14.0 servers send only this draft flag; glab's `mr view` JSON zero-fills `draft` beside it. */
   work_in_progress?: boolean
-  web_url?: string
-  url?: string
-  updated_at?: string
-  updatedAt?: string
-  sha?: string
+  target_branch?: string
   has_conflicts?: boolean
   /** Absent from list responses; null until GitLab persists a diff with commits. */
   changes_count?: string | null
   detailed_merge_status?: string
-  /** Deprecated since GitLab 15.6, but the only merge signal older instances return. */
-  merge_status?: string
-  description?: string | null
-  target_branch?: string
-  author?: { username?: string | null; avatar_url?: string | null } | null
-  head_pipeline?: { status?: string } | null
-  pipeline?: { status?: string } | null
 }
+
+type GitLabMRRaw = GitLabItemDetails &
+  GitLabMRFields & {
+    updatedAt?: string
+    sha?: string
+    /** Deprecated since GitLab 15.6, but the only merge signal older instances return. */
+    merge_status?: string
+    head_pipeline?: { status?: string } | null
+    pipeline?: { status?: string } | null
+  }
 
 export function mapMRInfo(data: GitLabMRRaw, pipelineStatus: CheckStatus): MRInfo {
   const mergeable = deriveMergeable(data)
@@ -127,10 +124,7 @@ export function mapMRInfo(data: GitLabMRRaw, pipelineStatus: CheckStatus): MRInf
     ...(mergeStateStatus ? { mergeStateStatus } : {}),
     headSha: data.sha,
     baseRefName: data.target_branch,
-    // Preserve unknown list bodies as absent, distinct from known empty descriptions.
-    ...(typeof data.description === 'string' ? { description: data.description } : {}),
-    ...(data.author?.username ? { author: data.author.username } : {}),
-    ...(data.author?.avatar_url ? { authorAvatarUrl: data.author.avatar_url } : {})
+    ...itemDetails(data)
   }
 }
 
@@ -181,11 +175,7 @@ function deriveMergeStateStatus(
   if (mergeable === 'MERGEABLE') {
     return 'mergeable'
   }
-  const status = data.detailed_merge_status?.toLowerCase()
-  if (!status) {
-    return undefined
-  }
-  return status
+  return data.detailed_merge_status?.toLowerCase() || undefined
 }
 
 export function derivePipelineStatus(
@@ -211,32 +201,21 @@ export function derivePipelineStatus(
   return state === 'none' ? 'neutral' : state
 }
 
-type GitLabWorkItemRowFields = {
+type GitLabWorkItemRowFields = GitLabItemFields & {
   id?: number
-  iid?: number
-  title: string
-  state: string
-  web_url?: string
-  url?: string
-  updated_at?: string
   author?: { username?: string | null } | null
   labels?: ({ name: string } | string)[]
   due_date?: string | null
   milestone?: GitLabMilestoneRaw
 }
 
-type GitLabMRRawForWorkItem = GitLabWorkItemRowFields & {
-  draft?: boolean
-  work_in_progress?: boolean
-  source_branch?: string
-  target_branch?: string
-  /** Different source/target projects identify fork MRs whose start points may need special routing. */
-  source_project_id?: number
-  target_project_id?: number
-  has_conflicts?: boolean
-  changes_count?: string | null
-  detailed_merge_status?: string
-}
+type GitLabMRRawForWorkItem = GitLabWorkItemRowFields &
+  GitLabMRFields & {
+    source_branch?: string
+    /** Different source/target projects identify fork MRs whose start points may need special routing. */
+    source_project_id?: number
+    target_project_id?: number
+  }
 
 export function mapMRToWorkItem(
   data: GitLabMRRawForWorkItem,
@@ -308,12 +287,9 @@ function classifyPipelineString(status: string): CheckStatus {
   if (s === 'failed' || s === 'action_required') {
     return 'failure'
   }
-  // Pipeline manual means a required human trigger; report pending because merge can still be blocked.
-  if (s === 'manual') {
-    return 'pending'
-  }
-  // Preserve neutral skipped/canceled pipeline tones, independently of job-rollup classification.
+  // Manual triggers can still block merging; skipped and canceled pipelines stay neutral.
   if (
+    s === 'manual' ||
     s === 'created' ||
     s === 'pending' ||
     s === 'running' ||

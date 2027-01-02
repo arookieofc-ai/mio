@@ -1,11 +1,10 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import {
   nativeChatShowsCiResultLines,
   nativeChatShowsTurnDiffSummary
 } from '../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import { useAppStore } from '../../../store/index'
-import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { matchesSettingsSearch } from '../search/settings-search'
 import {
@@ -19,9 +18,7 @@ export function ChatTurnActivitySetting({
   settings,
   updateSettings,
   forceVisible = false
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+}: SettingsBinding & {
   forceVisible?: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
@@ -35,50 +32,30 @@ export function ChatTurnActivitySetting({
   const ciResultLinesShown = nativeChatShowsCiResultLines(settings)
   return (
     <SettingsGroup id="chat-turn-activity" title={getChatTurnActivityTitle(t)}>
-      <SearchableSetting
+      <SearchableSwitch
         {...entries.turnDiffs}
         id={entries.turnDiffs.targetSectionId}
         forceVisible={forceVisible}
         className="max-w-none"
-      >
-        <SettingsSwitchRow
-          label={entries.turnDiffs.title}
-          description={entries.turnDiffs.description}
-          checked={turnDiffsShown}
-          ariaLabel={entries.turnDiffs.title}
-          onChange={() => updateSettings({ nativeChatTurnDiffSummary: !turnDiffsShown })}
-        />
-      </SearchableSetting>
-      <SearchableSetting
+        checked={turnDiffsShown}
+        onChange={() => updateSettings({ nativeChatTurnDiffSummary: !turnDiffsShown })}
+      />
+      <SearchableSwitch
         {...entries.openedPullRequests}
         id={entries.openedPullRequests.targetSectionId}
         forceVisible={forceVisible}
         className="max-w-none"
-      >
-        <SettingsSwitchRow
-          label={entries.openedPullRequests.title}
-          description={entries.openedPullRequests.description}
-          checked={openedPullRequestsShown}
-          ariaLabel={entries.openedPullRequests.title}
-          onChange={() =>
-            updateSettings({ nativeChatOpenedPullRequests: !openedPullRequestsShown })
-          }
-        />
-      </SearchableSetting>
-      <SearchableSetting
+        checked={openedPullRequestsShown}
+        onChange={() => updateSettings({ nativeChatOpenedPullRequests: !openedPullRequestsShown })}
+      />
+      <SearchableSwitch
         {...entries.ciResultLines}
         id={entries.ciResultLines.targetSectionId}
         forceVisible={forceVisible}
         className="max-w-none"
-      >
-        <SettingsSwitchRow
-          label={entries.ciResultLines.title}
-          description={entries.ciResultLines.description}
-          checked={ciResultLinesShown}
-          ariaLabel={entries.ciResultLines.title}
-          onChange={() => updateSettings({ nativeChatCiResultLines: !ciResultLinesShown })}
-        />
-      </SearchableSetting>
+        checked={ciResultLinesShown}
+        onChange={() => updateSettings({ nativeChatCiResultLines: !ciResultLinesShown })}
+      />
     </SettingsGroup>
   )
 }

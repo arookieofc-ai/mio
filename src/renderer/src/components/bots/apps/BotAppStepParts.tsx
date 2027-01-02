@@ -104,14 +104,7 @@ export function BotAppLogoBadge({
 }
 
 /** A centred outcome: the app's mark, what happened, what to do, and its buttons. */
-export function BotAppOutcome({
-  logo,
-  badge,
-  title,
-  line,
-  actions,
-  footer
-}: {
+export function BotAppOutcome(props: {
   logo: React.ReactNode
   badge?: 'done' | 'failed'
   title: string
@@ -122,15 +115,17 @@ export function BotAppOutcome({
   return (
     <div className="flex flex-col items-center px-6 pt-3 pb-6 text-center">
       <span className="relative">
-        {logo}
-        {badge ? <BotAppLogoBadge kind={badge} /> : null}
+        {props.logo}
+        {props.badge ? <BotAppLogoBadge kind={props.badge} /> : null}
       </span>
-      <TextTooltip text={title}>
-        <p className="mt-3.5 max-w-full truncate text-[15px] font-semibold">{title}</p>
+      <TextTooltip text={props.title}>
+        <p className="mt-3.5 max-w-full truncate text-[15px] font-semibold">{props.title}</p>
       </TextTooltip>
-      <div className="mt-1.5 max-w-85 text-sm break-words text-muted-foreground">{line}</div>
-      <div className="mt-4.5 flex items-center justify-center gap-2">{actions}</div>
-      {footer ? <div className="mt-3.5 text-xs text-muted-foreground">{footer}</div> : null}
+      <div className="mt-1.5 max-w-85 text-sm break-words text-muted-foreground">{props.line}</div>
+      <div className="mt-4.5 flex items-center justify-center gap-2">{props.actions}</div>
+      {props.footer ? (
+        <div className="mt-3.5 text-xs text-muted-foreground">{props.footer}</div>
+      ) : null}
     </div>
   )
 }

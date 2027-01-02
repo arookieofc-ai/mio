@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import { composioUserOfBot } from '../../shared/composio/composio-apps'
 import type { ComposioApi } from './composio-api'
 import { composioKeyEnvelopeFile } from './composio-key-store'
@@ -15,15 +15,13 @@ import { ComposioSavedFile } from './composio-saved-file'
 
 /** The bot, and its project named by its key's fingerprint; null when no key was known.
  *  `tried` names projects that already removed all they could see of a bot without a project. */
-const Entry = lazyZodSchema(() =>
-  z.object({
-    botId: z.string().min(1),
-    project: z.string().nullable(),
-    tried: z.array(z.string()).optional()
-  })
-)
+const Entry = lazyZodObject(() => ({
+  botId: z.string().min(1),
+  project: z.string().nullable(),
+  tried: z.array(z.string()).optional()
+}))
 type Entry = z.infer<typeof Entry>
-const PendingFile = lazyZodSchema(() => z.object({ bots: z.array(Entry) }))
+const PendingFile = lazyZodObject(() => ({ bots: z.array(Entry) }))
 
 /** Next to the key, on the host that runs the bots. */
 export const composioCleanupFile = (): string =>

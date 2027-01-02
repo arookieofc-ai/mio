@@ -4,7 +4,8 @@ import '../../../../../shared/remote-runtime/protocol/protocol-version'
 import { AUTOMATION_OWNER_FENCING_RUNTIME_CAPABILITY } from '../../../../../shared/automations/automation-runtime-capabilities'
 import type { AutomationOwnerPrecondition } from '../../../../../shared/automations/ownership/automation-owner-precondition'
 import { remoteRpcContentBudget } from '../../../../../shared/remote-runtime/rpc/remote-rpc-content-budget'
-import { defineMethod, type RpcContext, InvalidArgumentError } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
+import { type RpcContext, InvalidArgumentError } from '../../core'
 import { previewAutomationRunsPage } from './automation-runs-preview-page'
 import { addWorkflowSummaries } from './automation-runs-workflow-summary'
 import {
@@ -78,45 +79,34 @@ function refuseFromLookAround(callerSessionId: string | undefined, context: RpcC
 }
 
 export const AUTOMATION_METHODS = [
-  defineMethod({
-    name: 'automation.list',
-    permission: 'workspace',
-    params: AutomationList,
-    // The projection retains `automations`, so old clients ignore the added owner metadata.
-    handler: (params, context) => {
-      const listed = context.runtime.listAutomationsForScope(params)
-      const fired = firedWaits(context.runtime, listed.automations)
-      return {
-        ...listed,
-        ...(readsGoogleRules(context)
-          ? {}
-          : {
-              automations: listed.automations.map((entry) => automationForClient(entry, context))
-            }),
-        ...(fired.length > 0 ? { firedWaits: fired } : {})
-      }
+  // The projection retains `automations`, so old clients ignore the added owner metadata.
+  workspaceMethod('automation.list', AutomationList, (params, context) => {
+    const listed = context.runtime.listAutomationsForScope(params)
+    const fired = firedWaits(context.runtime, listed.automations)
+    return {
+      ...listed,
+      ...(readsGoogleRules(context)
+        ? {}
+        : {
+            automations: listed.automations.map((entry) => automationForClient(entry, context))
+          }),
+      ...(fired.length > 0 ? { firedWaits: fired } : {})
     }
   }),
-  defineMethod({
-    name: 'automation.show',
-    permission: 'workspace',
-    params: AutomationId,
-    // Return optional owner metadata for CLI mutations; older hosts omit it and older clients ignore it.
-    handler: (params, context) => {
-      const { runtime } = context
-      const automation = automationForClient(
-        runtime.showAutomation(params.id, params.expectedOwner),
-        context
-      )
-      const owner = runtime.automationOwnerPrecondition(params.id)
-      return owner ? { automation, owner } : { automation }
-    }
+  // Return optional owner metadata for CLI mutations; older hosts omit it and older clients ignore it.
+  workspaceMethod('automation.show', AutomationId, (params, context) => {
+    const { runtime } = context
+    const automation = automationForClient(
+      runtime.showAutomation(params.id, params.expectedOwner),
+      context
+    )
+    const owner = runtime.automationOwnerPrecondition(params.id)
+    return owner ? { automation, owner } : { automation }
   }),
-  defineMethod({
-    name: 'automation.create',
-    permission: 'workspace',
-    params: AutomationCreate,
-    handler: async ({ callerSessionId, runsInDefault, waitInCallerChat, ...params }, context) => {
+  workspaceMethod(
+    'automation.create',
+    AutomationCreate,
+    async ({ callerSessionId, runsInDefault, waitInCallerChat, ...params }, context) => {
       refuseFromLookAround(callerSessionId, context)
       const caller = chatOfCaller(callerSessionId, context)
       const bot =
@@ -137,39 +127,29 @@ export const AUTOMATION_METHODS = [
       recordAutomationSavedCard(caller, 'created', automation)
       return { automation: automationForClient(automation, context) }
     }
+  ),
+  workspaceMethod('automation.update', AutomationUpdate, async (params, context) => {
+    refuseFromLookAround(params.callerSessionId, context)
+    const automation = await context.runtime.updateAutomation(params.id, params.updates, {
+      expectedOwner: mutationOwner(params.id, params.expectedOwner, context),
+      destination: params.destination,
+      expectedWorkspaceMode: params.expectedWorkspaceMode
+    })
+    const caller = chatOfCaller(params.callerSessionId, context)
+    recordAutomationSavedCard(caller, 'updated', automation)
+    return { automation: automationForClient(automation, context) }
   }),
-  defineMethod({
-    name: 'automation.update',
-    permission: 'workspace',
-    params: AutomationUpdate,
-    handler: async (params, context) => {
-      refuseFromLookAround(params.callerSessionId, context)
-      const automation = await context.runtime.updateAutomation(params.id, params.updates, {
-        expectedOwner: mutationOwner(params.id, params.expectedOwner, context),
-        destination: params.destination,
-        expectedWorkspaceMode: params.expectedWorkspaceMode
-      })
-      const caller = chatOfCaller(params.callerSessionId, context)
-      recordAutomationSavedCard(caller, 'updated', automation)
-      return { automation: automationForClient(automation, context) }
-    }
-  }),
-  defineMethod({
-    name: 'automation.delete',
-    permission: 'workspace',
-    params: AutomationId,
-    handler: (params, context) =>
-      deleteAutomationRecordingCancelledWait(
-        context.runtime,
-        params.id,
-        mutationOwner(params.id, params.expectedOwner, context)
-      )
-  }),
-  defineMethod({
-    name: 'automation.startProjectWorkflow',
-    permission: 'workspace',
-    params: AutomationStartProjectWorkflow,
-    handler: async ({ requestId, ...input }, context) => {
+  workspaceMethod('automation.delete', AutomationId, (params, context) =>
+    deleteAutomationRecordingCancelledWait(
+      context.runtime,
+      params.id,
+      mutationOwner(params.id, params.expectedOwner, context)
+    )
+  ),
+  workspaceMethod(
+    'automation.startProjectWorkflow',
+    AutomationStartProjectWorkflow,
+    async ({ requestId, ...input }, context) => {
       const { runtime } = context
       const automation = await runtime.createAutomation({
         ...input,
@@ -189,82 +169,64 @@ export const AUTOMATION_METHODS = [
         )
       }
     }
-  }),
-  defineMethod({
-    name: 'automation.runNow',
-    permission: 'workspace',
-    params: AutomationRunNow,
-    handler: async (params, context) => ({
+  ),
+  workspaceMethod('automation.runNow', AutomationRunNow, async (params, context) => ({
+    run: await context.runtime.runAutomationNow(
+      params.id,
+      mutationOwner(params.id, params.expectedOwner, context),
+      undefined,
+      params.nodeOverrides
+    )
+  })),
+  workspaceMethod('automation.runIssue', AutomationRunIssue, async (params, context) => {
+    const issue = githubWorkflowIssueFromUrl(params.issueUrl)
+    if (!issue) {
+      throw new InvalidArgumentError('Use a GitHub issue URL.')
+    }
+    return {
       run: await context.runtime.runAutomationNow(
         params.id,
         mutationOwner(params.id, params.expectedOwner, context),
-        undefined,
+        issue,
         params.nodeOverrides
       )
-    })
+    }
   }),
-  defineMethod({
-    name: 'automation.runIssue',
-    permission: 'workspace',
-    params: AutomationRunIssue,
-    handler: async (params, context) => {
-      const issue = githubWorkflowIssueFromUrl(params.issueUrl)
-      if (!issue) {
-        throw new InvalidArgumentError('Use a GitHub issue URL.')
+  workspaceMethod('automation.runs', AutomationRuns, async (params, { runtime, requestId }) => {
+    if (params.runId !== undefined) {
+      if (!params.automationId) {
+        throw new Error('A run id requires an automation id.')
       }
       return {
-        run: await context.runtime.runAutomationNow(
-          params.id,
-          mutationOwner(params.id, params.expectedOwner, context),
-          issue,
-          params.nodeOverrides
-        )
+        run: runtime.showAutomationRun(params.automationId, params.runId, params.expectedOwner)
       }
     }
-  }),
-  defineMethod({
-    name: 'automation.runs',
-    permission: 'workspace',
-    params: AutomationRuns,
-    handler: async (params, { runtime, requestId }) => {
-      if (params.runId !== undefined) {
-        if (!params.automationId) {
-          throw new Error('A run id requires an automation id.')
-        }
-        return {
-          run: runtime.showAutomationRun(params.automationId, params.runId, params.expectedOwner)
-        }
-      }
-      if (params.preview) {
-        return previewAutomationRunsPage(
-          await addWorkflowSummaries(
-            runtime.listAutomationRunsPage(
-              params.automationId,
-              params.expectedOwner,
-              params.limit,
-              params.cursor
-            ),
-            runtime
+    if (params.preview) {
+      return previewAutomationRunsPage(
+        await addWorkflowSummaries(
+          runtime.listAutomationRunsPage(
+            params.automationId,
+            params.expectedOwner,
+            params.limit,
+            params.cursor
           ),
-          remoteRpcContentBudget(requestId ?? ''),
-          params.omitOutput
-        )
-      }
-      if (params.limit !== undefined || params.cursor !== undefined) {
-        return runtime.listAutomationRunsPage(
-          params.automationId,
-          params.expectedOwner,
-          params.limit,
-          params.cursor
-        )
-      }
-      return { runs: runtime.listAutomationRuns(params.automationId, params.expectedOwner) }
+          runtime
+        ),
+        remoteRpcContentBudget(requestId ?? ''),
+        params.omitOutput
+      )
     }
+    if (params.limit !== undefined || params.cursor !== undefined) {
+      return runtime.listAutomationRunsPage(
+        params.automationId,
+        params.expectedOwner,
+        params.limit,
+        params.cursor
+      )
+    }
+    return { runs: runtime.listAutomationRuns(params.automationId, params.expectedOwner) }
   }),
-  defineMethod({
-    name: 'automation.qa',
-    permission: 'workspace',
-    params: AutomationQa,
-    handler: async (params, { runtime }) => ({ view: await runtime.qa(params) })
-  })
+  workspaceMethod('automation.qa', AutomationQa, async (params, { runtime }) => ({
+    view: await runtime.qa(params)
+  }))
 ]

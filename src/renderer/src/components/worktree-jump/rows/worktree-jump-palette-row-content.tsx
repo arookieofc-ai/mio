@@ -110,17 +110,7 @@ function PaletteOpenTabSecondaryText({
   )
 }
 
-export function PaletteOpenTabPrimaryLine({
-  title,
-  titleRanges,
-  secondaryText,
-  secondaryRanges,
-  secondaryMatches = NO_SECONDARY_MATCHES,
-  elideSecondaryPathHead = false,
-  sessionAge,
-  leadingBadges,
-  secondary
-}: {
+export function PaletteOpenTabPrimaryLine(props: {
   title: string
   titleRanges: readonly MatchRange[]
   secondaryText: string
@@ -132,6 +122,12 @@ export function PaletteOpenTabPrimaryLine({
   /** Rich secondary content, drawn after "·" and truncated, in place of `secondaryText`. */
   secondary?: React.ReactNode
 }): React.JSX.Element {
+  const {
+    secondaryText,
+    secondaryMatches = NO_SECONDARY_MATCHES,
+    elideSecondaryPathHead = false,
+    secondary
+  } = props
   const t = useTranslate()
   const showSecondary = secondaryText.trim().length > 0 || Boolean(secondary)
   const additionalSecondaryMatches = secondaryMatches.filter(
@@ -147,10 +143,10 @@ export function PaletteOpenTabPrimaryLine({
           showSecondary ? 'max-w-[62%] shrink-0' : 'min-w-0'
         )}
       >
-        <HighlightedText text={title} matchRanges={titleRanges} />
+        <HighlightedText text={props.title} matchRanges={props.titleRanges} />
       </span>
-      {sessionAge ? renderPaletteSessionAge(sessionAge, t) : null}
-      {leadingBadges}
+      {props.sessionAge ? renderPaletteSessionAge(props.sessionAge, t) : null}
+      {props.leadingBadges}
       {secondary ? (
         <>
           <span className="shrink-0 text-muted-foreground/45">·</span>
@@ -159,7 +155,7 @@ export function PaletteOpenTabPrimaryLine({
       ) : showSecondary ? (
         <PaletteOpenTabSecondaryText
           text={secondaryText}
-          ranges={secondaryRanges}
+          ranges={props.secondaryRanges}
           elidePathHead={elideSecondaryPathHead}
         />
       ) : null}
@@ -198,14 +194,7 @@ export function PaletteOpenTabPrimaryLine({
   )
 }
 
-export function PaletteLocationChip({
-  repoName,
-  repoRanges,
-  repoColor,
-  worktreeName,
-  worktreeRanges,
-  className
-}: {
+export function PaletteLocationChip(props: {
   repoName: string
   repoRanges: readonly MatchRange[]
   repoColor?: string
@@ -213,6 +202,7 @@ export function PaletteLocationChip({
   worktreeRanges: readonly MatchRange[]
   className?: string
 }): React.JSX.Element | null {
+  const { repoName, worktreeName } = props
   const showRepo = repoName.trim().length > 0
   const repeatedName = showRepo && worktreeName === repoName
   const showWorktree = worktreeName.trim().length > 0 && !repeatedName
@@ -220,8 +210,8 @@ export function PaletteLocationChip({
     return null
   }
   const repoMatchRanges = repeatedName
-    ? [...repoRanges, ...worktreeRanges].sort((left, right) => left.start - right.start)
-    : repoRanges
+    ? [...props.repoRanges, ...props.worktreeRanges].sort((left, right) => left.start - right.start)
+    : props.repoRanges
   const label = [showRepo ? repoName : '', showWorktree ? worktreeName : '']
     .filter(Boolean)
     .join(' · ')
@@ -230,12 +220,12 @@ export function PaletteLocationChip({
       data-slot="palette-location-chip"
       className={cn(
         'inline-flex min-w-0 max-w-[260px] items-center gap-1.5 overflow-hidden rounded-md border border-border bg-muted px-2 py-1 text-[11px] font-semibold leading-none text-foreground',
-        className
+        props.className
       )}
     >
       {showRepo ? (
         <>
-          <RepoBadgeMark color={repoColor} />
+          <RepoBadgeMark color={props.repoColor} />
           <span
             className={cn('min-w-0 truncate', showWorktree && 'min-w-[3ch] max-w-[55%]')}
             data-slot="palette-location-repo"
@@ -254,7 +244,7 @@ export function PaletteLocationChip({
           data-slot="palette-open-tab-worktree"
           className="min-w-[3ch] truncate font-medium text-muted-foreground"
         >
-          <HighlightedText text={worktreeName} matchRanges={worktreeRanges} />
+          <HighlightedText text={worktreeName} matchRanges={props.worktreeRanges} />
         </span>
       ) : null}
     </span>

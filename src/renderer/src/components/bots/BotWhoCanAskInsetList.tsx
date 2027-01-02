@@ -1,7 +1,7 @@
 // Who can ask, as one list of real people: requests waiting first (their actions under the full
 // name), the owner, the people added (✕ on hover), and Add people last.
 import React from 'react'
-import { Loader2, Plus, TriangleAlert, X } from 'lucide-react'
+import { Loader2, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
@@ -12,7 +12,7 @@ import { accessRequestPerson } from '../../../../shared/bots/bot-access-request'
 import { AttentionDot } from './AttentionDot'
 import { BotConnectmioption, BotMemberAvatar, BotOwnerAvatar } from './bot-connector-people'
 import { BotAccessControlLine } from './BotAccessReach'
-import type { BotWhoCanAskService } from './BotWhoCanAskList'
+import { BotWhoCanAskSaveError, type BotWhoCanAskService } from './BotWhoCanAskList'
 import { requestLine, useBotWhoCanAsk } from './use-bot-who-can-ask'
 import { BotWhoCanAskPicker } from './BotWhoCanAskPicker'
 import { MioCloudSignInLine } from './mio-cloud-sign-in'
@@ -155,16 +155,7 @@ export function BotWhoCanAskInsetList({
         className="mt-1.5 px-3 text-xs leading-[17px] text-muted-foreground"
       />
       {save.kind === 'failed' ? (
-        <div
-          role="alert"
-          className="mt-2 flex items-center gap-2 rounded-md border border-destructive/40 px-2.5 py-1.5 text-xs"
-        >
-          <TriangleAlert className="size-3.5 shrink-0 text-destructive" aria-hidden />
-          <span className="min-w-0 flex-1">{save.message}</span>
-          <Button size="xs" variant="outline" onClick={save.retry}>
-            {t('bots.whoCanAsk.retry', 'Try again')}
-          </Button>
-        </div>
+        <BotWhoCanAskSaveError message={save.message} onRetry={save.retry} />
       ) : null}
     </div>
   )

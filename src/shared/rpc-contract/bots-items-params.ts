@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { botItemMarkUid } from '../bots/bot-item-activity-marks'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
   BOT_ITEM_COMMENT_FILE_MAX_COUNT,
   BOT_ITEM_LIMITS,
@@ -35,42 +35,38 @@ const Files = lazyZodSchema(() =>
 /** A group's rooms and threads hold one session per member, and keep each one a member left. */
 const BOT_ITEM_LIST_CHATS_MAX = 5_000
 
-export const BotItemsAdd = lazyZodSchema(() =>
-  z.object({
-    ...Caller,
-    title: requiredString('Missing --title'),
-    description: OptionalString,
-    doneMeans: OptionalString,
-    status: z.enum(['planned', 'working']).optional(),
-    links: z.array(z.string()).optional(),
-    /** `--for bot:<name>`: the item is made for that bot, through its request mail. */
-    forBot: OptionalString,
-    /** With `--for`, that bot's chat; alone, another chat of the caller's bot. */
-    chat: OptionalString
-  })
-)
+export const BotItemsAdd = lazyZodObject(() => ({
+  ...Caller,
+  title: requiredString('Missing --title'),
+  description: OptionalString,
+  doneMeans: OptionalString,
+  status: z.enum(['planned', 'working']).optional(),
+  links: z.array(z.string()).optional(),
+  /** `--for bot:<name>`: the item is made for that bot, through its request mail. */
+  forBot: OptionalString,
+  /** With `--for`, that bot's chat; alone, another chat of the caller's bot. */
+  chat: OptionalString
+}))
 
-export const BotItemsSet = lazyZodSchema(() =>
-  z.object({
-    ...Caller,
-    item: Item,
-    /** The item version that informed this write. Older hosts drop this field. */
-    expectedVersion: z.number().int().positive().optional(),
-    title: OptionalString,
-    description: OptionalPlainString,
-    doneMeans: OptionalPlainString,
-    status: z.enum(BOT_ITEM_STATUSES).optional(),
-    note: OptionalString,
-    /** With `--status canceled`, which needs it. */
-    reason: OptionalString,
-    /** With any `--status`, written as a comment. With `ask`, a readable copy of it that this host does not keep. */
-    comment: OptionalString,
-    /** With needs-you: the comment's body (`--comment`), its question lines (`--ask`) and quick replies (`--option`). */
-    ask: BotItemAskSchema.optional(),
-    /** Attached to the comment `comment` or `ask` writes. */
-    files: Files
-  })
-)
+export const BotItemsSet = lazyZodObject(() => ({
+  ...Caller,
+  item: Item,
+  /** The item version that informed this write. Older hosts drop this field. */
+  expectedVersion: z.number().int().positive().optional(),
+  title: OptionalString,
+  description: OptionalPlainString,
+  doneMeans: OptionalPlainString,
+  status: z.enum(BOT_ITEM_STATUSES).optional(),
+  note: OptionalString,
+  /** With `--status canceled`, which needs it. */
+  reason: OptionalString,
+  /** With any `--status`, written as a comment. With `ask`, a readable copy of it that this host does not keep. */
+  comment: OptionalString,
+  /** With needs-you: the comment's body (`--comment`), its question lines (`--ask`) and quick replies (`--option`). */
+  ask: BotItemAskSchema.optional(),
+  /** Attached to the comment `comment` or `ask` writes. */
+  files: Files
+}))
 
 export const BotItemsComment = lazyZodSchema(() =>
   z
@@ -83,87 +79,73 @@ export const BotItemsComment = lazyZodSchema(() =>
     .refine((value) => value.text.trim() || value.files?.length, 'Missing --text or --file')
 )
 
-export const BotItemsDone = lazyZodSchema(() =>
-  z.object({ ...Caller, item: Item, note: OptionalString })
-)
+export const BotItemsDone = lazyZodObject(() => ({ ...Caller, item: Item, note: OptionalString }))
 
-export const BotItemsCancel = lazyZodSchema(() =>
-  z.object({
-    ...Caller,
-    item: Item,
-    reason: requiredString('Canceling needs a reason: --reason "..."')
-  })
-)
+export const BotItemsCancel = lazyZodObject(() => ({
+  ...Caller,
+  item: Item,
+  reason: requiredString('Canceling needs a reason: --reason "..."')
+}))
 
-export const BotItemsLink = lazyZodSchema(() =>
-  z.object({
-    ...Caller,
-    item: Item,
-    refs: z
-      .array(z.string())
-      .min(1, 'Name what to link: dispatch:<id>, pr:<owner/repo#n>, a URL or a path'),
-    /** Only checks this caller may link to the item, writing nothing. */
-    check: z.boolean().optional()
-  })
-)
+export const BotItemsLink = lazyZodObject(() => ({
+  ...Caller,
+  item: Item,
+  refs: z
+    .array(z.string())
+    .min(1, 'Name what to link: dispatch:<id>, pr:<owner/repo#n>, a URL or a path'),
+  /** Only checks this caller may link to the item, writing nothing. */
+  check: z.boolean().optional()
+}))
 
-export const BotItemsList = lazyZodSchema(() =>
-  z.object({
-    callerSessionId: OptionalString,
-    botId: OptionalString,
-    statuses: z.array(z.enum(BOT_ITEM_STATUSES)).optional(),
-    all: OptionalBoolean,
-    chat: OptionalString,
-    here: OptionalBoolean,
-    /** Only items linking this PR, URL or file (a PR URL and `owner/repo#n` match). */
-    link: OptionalString,
-    limit: OptionalPositiveInt,
-    cursor: OptionalString
-  })
-)
+export const BotItemsList = lazyZodObject(() => ({
+  callerSessionId: OptionalString,
+  botId: OptionalString,
+  statuses: z.array(z.enum(BOT_ITEM_STATUSES)).optional(),
+  all: OptionalBoolean,
+  chat: OptionalString,
+  here: OptionalBoolean,
+  /** Only items linking this PR, URL or file (a PR URL and `owner/repo#n` match). */
+  link: OptionalString,
+  limit: OptionalPositiveInt,
+  cursor: OptionalString
+}))
 
-export const BotItemsShow = lazyZodSchema(() =>
-  z.object({
-    callerSessionId: OptionalString,
-    botId: OptionalString,
-    item: Item,
-    after: OptionalString,
-    limit: OptionalPositiveInt
-  })
-)
+export const BotItemsShow = lazyZodObject(() => ({
+  callerSessionId: OptionalString,
+  botId: OptionalString,
+  item: Item,
+  after: OptionalString,
+  limit: OptionalPositiveInt
+}))
 
 const Owner = { requestId: OptionalString }
 
 /** The owner's panel: one bot's own items, open ones all, closed ones by page. */
-export const BotItemsOwnerList = lazyZodSchema(() =>
-  z.object({
-    botId: requiredString('Missing bot'),
-    /** Only this chat's items, counts included. */
-    chatId: OptionalString,
-    /** Only these chats' items, counts included; a host before it ignores it, so one chat goes as `chatId`. */
-    chatIds: z.array(z.string().min(1)).max(BOT_ITEM_LIST_CHATS_MAX).optional(),
-    closedCursor: OptionalString,
-    /** Each item without its description, done means and close note; its own read has them. A host
-     *  before it ignores these three and answers whole. */
-    summary: OptionalBoolean,
-    /** With `closedCursor`: only that Closed page, not the open items again. */
-    closedOnly: OptionalBoolean,
-    /** How many Closed items this read returns (default one page): a list's loaded depth in one read. */
-    closedLimit: z.number().int().min(1).max(BOT_ITEM_LIMITS.listPage).optional(),
-    /** Only these items (those still in scope), with the counts: what a notice named as changed. */
-    uids: z.array(z.string().min(1)).max(BOT_ITEM_LIMITS.listPageMax).optional()
-  })
-)
+export const BotItemsOwnerList = lazyZodObject(() => ({
+  botId: requiredString('Missing bot'),
+  /** Only this chat's items, counts included. */
+  chatId: OptionalString,
+  /** Only these chats' items, counts included; a host before it ignores it, so one chat goes as `chatId`. */
+  chatIds: z.array(z.string().min(1)).max(BOT_ITEM_LIST_CHATS_MAX).optional(),
+  closedCursor: OptionalString,
+  /** Each item without its description, done means and close note; its own read has them. A host
+   *  before it ignores these three and answers whole. */
+  summary: OptionalBoolean,
+  /** With `closedCursor`: only that Closed page, not the open items again. */
+  closedOnly: OptionalBoolean,
+  /** How many Closed items this read returns (default one page): a list's loaded depth in one read. */
+  closedLimit: z.number().int().min(1).max(BOT_ITEM_LIMITS.listPage).optional(),
+  /** Only these items (those still in scope), with the counts: what a notice named as changed. */
+  uids: z.array(z.string().min(1)).max(BOT_ITEM_LIMITS.listPageMax).optional()
+}))
 
 /** Events after `after`, oldest first; or with `newest`, the newest page before `before`. */
-export const BotItemsOwnerShow = lazyZodSchema(() =>
-  z.object({
-    item: Item,
-    after: OptionalString,
-    newest: z.boolean().optional(),
-    before: OptionalString
-  })
-)
+export const BotItemsOwnerShow = lazyZodObject(() => ({
+  item: Item,
+  after: OptionalString,
+  newest: z.boolean().optional(),
+  before: OptionalString
+}))
 
 /** `images`: committed chat-attachment store paths on the bot's host; files ride in `text` as `@path`.
  *  `requestId` only to a host advertising BOTS_ITEM_COMMENT_REQUEST_ID_RUNTIME_CAPABILITY. */
@@ -197,29 +179,25 @@ export const BotItemsOwnerComment = lazyZodSchema(() =>
 
 /** One status for one or many items; Cancel may carry a reason, Waiting needs a note, Needs you may
  *  carry a comment. Waiting and `note` only to a host advertising BOTS_ITEM_WAITING_CAPABILITY. */
-export const BotItemsOwnerStatus = lazyZodSchema(() =>
-  z.object({
-    ...Owner,
-    items: z.array(z.string().min(1)).min(1, 'Name the items').max(200),
-    status: z.enum(BOT_ITEM_STATUSES),
-    reason: OptionalString,
-    comment: OptionalString,
-    note: OptionalString
-  })
-)
+export const BotItemsOwnerStatus = lazyZodObject(() => ({
+  ...Owner,
+  items: z.array(z.string().min(1)).min(1, 'Name the items').max(200),
+  status: z.enum(BOT_ITEM_STATUSES),
+  reason: OptionalString,
+  comment: OptionalString,
+  note: OptionalString
+}))
 
 /** Snooze items until `until` (epoch ms), or bring them back with null. Each item names the newest
  *  event by anyone but the owner that the owner's view showed: a later one refuses the snooze. */
-export const BotItemsOwnerSnooze = lazyZodSchema(() =>
-  z.object({
-    ...Owner,
-    items: z
-      .array(z.object({ item: Item, othersLastEventId: requiredString('Missing event') }))
-      .min(1, 'Name the items')
-      .max(200),
-    until: z.number().int().positive().nullable()
-  })
-)
+export const BotItemsOwnerSnooze = lazyZodObject(() => ({
+  ...Owner,
+  items: z
+    .array(z.object({ item: Item, othersLastEventId: requiredString('Missing event') }))
+    .min(1, 'Name the items')
+    .max(200),
+  until: z.number().int().positive().nullable()
+}))
 
 export const BotItemsOwnerMark = lazyZodSchema(() =>
   z
@@ -232,8 +210,6 @@ export const BotItemsOwnerMark = lazyZodSchema(() =>
     .strict()
 )
 
-export const BotItemsOwnerOpened = lazyZodSchema(() =>
-  z.object({ botId: requiredString('Missing bot') })
-)
+export const BotItemsOwnerOpened = lazyZodObject(() => ({ botId: requiredString('Missing bot') }))
 
 export type BotItemsAddParams = z.infer<typeof BotItemsAdd>

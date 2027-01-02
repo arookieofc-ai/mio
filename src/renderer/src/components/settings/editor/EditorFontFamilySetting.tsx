@@ -1,14 +1,12 @@
 import { GENERAL_SETTING_ANCHORS } from '../general/general-setting-anchors'
 import type React from 'react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { useTranslate } from '@/i18n/use-translate'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { FontAutocomplete } from '../appearance/fonts/FontAutocomplete'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
 
-type EditorFontFamilySettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type EditorFontFamilySettingProps = SettingsBinding & {
   fontSuggestions: string[]
   onRequestFontSuggestions?: () => void
 }

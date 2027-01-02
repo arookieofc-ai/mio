@@ -1,6 +1,6 @@
 import type * as Monaco from 'monaco-editor'
 import type { LanguageRegistration } from 'shiki/core'
-import { registerTextMateLanguage } from './textmate-language-registration'
+import { languagePairs, registerTextMateLanguage } from './textmate-language-registration'
 
 type MonacoModule = typeof Monaco
 
@@ -11,25 +11,7 @@ export const nimLanguageConfiguration: Monaco.languages.LanguageConfiguration = 
     lineComment: '#',
     blockComment: ['#[', ']#']
   },
-  brackets: [
-    ['{', '}'],
-    ['[', ']'],
-    ['(', ')']
-  ],
-  autoClosingPairs: [
-    { open: '{', close: '}' },
-    { open: '[', close: ']' },
-    { open: '(', close: ')' },
-    { open: '"', close: '"' },
-    { open: "'", close: "'" }
-  ],
-  surroundingPairs: [
-    { open: '{', close: '}' },
-    { open: '[', close: ']' },
-    { open: '(', close: ')' },
-    { open: '"', close: '"' },
-    { open: "'", close: "'" }
-  ]
+  ...languagePairs(['"', "'"], 'surround')
 }
 
 export async function loadNimTextMateGrammar(): Promise<LanguageRegistration> {

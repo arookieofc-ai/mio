@@ -21,16 +21,8 @@ function browserSkillStepBadge(complete: boolean): React.JSX.Element {
   return <StepBadge index={1} state={complete ? 'done' : 'pending'} />
 }
 
-export function BrowserUseSkillStep({
-  skillDetected,
-  skillLoading,
-  skillError,
-  disabled = false,
-  target,
-  terminalRuntime,
-  onBeforeInstall,
-  onRecheck
-}: Props): React.JSX.Element {
+export function BrowserUseSkillStep(props: Props): React.JSX.Element {
+  const { disabled = false } = props
   const t = useTranslate()
   return (
     <AgentSkillSetupPanel
@@ -41,15 +33,15 @@ export function BrowserUseSkillStep({
         "Enables agents to navigate and verify pages in Mio's browser."
       )}
       skillNames={[MIO_CLI_SKILL_NAME]}
-      target={target}
-      terminalRuntime={terminalRuntime}
-      installed={skillDetected}
-      loading={skillLoading}
-      error={skillError}
+      target={props.target}
+      terminalRuntime={props.terminalRuntime}
+      installed={props.skillDetected}
+      loading={props.skillLoading}
+      error={props.skillError}
       installDisabled={disabled}
       leading={browserSkillStepBadge}
-      onBeforeInstall={onBeforeInstall}
-      onRecheck={onRecheck}
+      onBeforeInstall={props.onBeforeInstall}
+      onRecheck={props.onRecheck}
     />
   )
 }

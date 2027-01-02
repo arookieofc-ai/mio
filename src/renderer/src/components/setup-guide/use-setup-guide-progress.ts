@@ -5,8 +5,9 @@ import { MIO_CLOUD_TEAM_POLICY_FLAGS } from '../../../../shared/mio-profiles/mio
 import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
 import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { checkRuntimeHooks } from '@/runtime/repo-hooks/runtime-hooks-client'
-import { getLocalPreflightContext } from '@/runtime/hosts/preflight/local-preflight-context'
 import { hasEffectiveSetupCommand } from '@/runtime/repo-hooks/setup-script-status'
+import { getLocalPreflightContext } from '@/runtime/hosts/preflight/local-preflight-context'
+import { localPreflightContextKey } from '@/runtime/hosts/preflight/local-preflight-context-key'
 import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
 import {
   COMPUTER_USE_SKILL_NAME,
@@ -18,9 +19,15 @@ import {
   useInstalledAgentSkill
 } from '@/hooks/skills/discovery/useInstalledAgentSkills'
 import { useOnboardingSkillRuntime } from '@/hooks/skills/runtime/use-onboarding-skill-runtime'
-import { getSetupGuideProgressSnapshot } from '../feature-wall/setup/feature-wall-setup-progress'
-import type { FeatureWallSetupProgress } from '../feature-wall/setup/feature-wall-setup-progress'
-import { deriveIntegrationConnectionStatus } from '../feature-wall/setup/integrations/use-integration-connection-status'
+import {
+  getSetupGuideProgressSnapshot,
+  type FeatureWallSetupProgress
+} from '../feature-wall/setup/feature-wall-setup-progress'
+import {
+  useSetupPreflight,
+  useSetupTrackers,
+  useSetupTaskSourceStatus
+} from '../feature-wall/setup/integrations/use-feature-wall-task-source-presentation'
 import { useSetupGuideBrowserMilestoneProgress } from './setup-guide-browser-milestone-progress'
 import {
   getCurrentSetupScriptProbeState,
@@ -34,7 +41,6 @@ import {
   setSetupScriptProbeCache,
   subscribeSetupScriptProbeCache
 } from './setup-script-probe-cache'
-import { localPreflightContextKey } from '../../runtime/hosts/preflight/local-preflight-context-key'
 
 const SETUP_SCRIPT_PROBE_SETTLE_TIMEOUT_MS = 15_000
 
@@ -46,21 +52,9 @@ export function useSetupGuideProgress(
   const settings = useAppStore((s) => s.settings)
   const featureInteractions = useAppStore((s) => s.featureInteractions)
   const worktreesByRepo = useAppStore((s) => selectWorktreesByRepo(s))
-  const preflightStatus = useAppStore((s) => s.preflightStatus)
-  const preflightStatusChecked = useAppStore((s) => s.preflightStatusChecked)
-  const preflightStatusContextKey = useAppStore((s) => s.preflightStatusContextKey)
-  const preflightStatusError = useAppStore((s) => s.preflightStatusError)
-  const preflightStatusLoading = useAppStore((s) => s.preflightStatusLoading)
-  const refreshPreflightStatus = useAppStore((s) => s.refreshPreflightStatus)
+  const preflight = useSetupPreflight()
   const activeSkillRuntime = useOnboardingSkillRuntime()
-  const linearStatus = useAppStore((s) => s.linearStatus)
-  const linearStatusChecked = useAppStore((s) => s.linearStatusChecked)
-  const linearStatusContextKey = useAppStore((s) => s.linearStatusContextKey)
-  const checkLinearConnection = useAppStore((s) => s.checkLinearConnection)
-  const jiraStatus = useAppStore((s) => s.jiraStatus)
-  const jiraStatusChecked = useAppStore((s) => s.jiraStatusChecked)
-  const jiraStatusContextKey = useAppStore((s) => s.jiraStatusContextKey)
-  const checkJiraConnection = useAppStore((s) => s.checkJiraConnection)
+  const trackers = useSetupTrackers()
   const repos = useAppStore((s) => s.repos)
   const activeRepoId = useAppStore((s) => s.activeRepoId)
   const expectedPreflightContextKey = useAppStore((s) =>
@@ -94,41 +88,13 @@ export function useSetupGuideProgress(
     installed: detectedOrchestrationSkillInstalled,
     loading: detectedOrchestrationSkillLoading
   } = useInstalledAgentSkill(ORCHESTRATION_SKILL_NAME, skillOptions)
-  const providerRuntimeContextKey = getProviderRuntimeContextKey(settings)
-  const linearStatusCurrent = linearStatusContextKey === providerRuntimeContextKey
-  const jiraStatusCurrent = jiraStatusContextKey === providerRuntimeContextKey
-  const preflightStatusCurrent = preflightStatusContextKey === expectedPreflightContextKey
-
-  useEffect(() => {
-    if (!shouldRefreshCoreState) {
-      return
-    }
-    if (!preflightStatusCurrent || !preflightStatusChecked) {
-      void refreshPreflightStatus()
-    }
-    if (!linearStatusCurrent || !linearStatusChecked) {
-      void checkLinearConnection()
-    }
-    if (!jiraStatusCurrent || !jiraStatusChecked) {
-      void checkJiraConnection()
-    }
-  }, [
-    checkJiraConnection,
-    checkLinearConnection,
-    jiraStatusCurrent,
-    jiraStatusChecked,
-    jiraStatusContextKey,
-    linearStatusCurrent,
-    linearStatusChecked,
-    linearStatusContextKey,
+  const taskSourceStatus = useSetupTaskSourceStatus(
+    shouldRefreshCoreState,
+    preflight,
+    trackers,
     expectedPreflightContextKey,
-    preflightStatusContextKey,
-    preflightStatusCurrent,
-    preflightStatusChecked,
-    providerRuntimeContextKey,
-    refreshPreflightStatus,
-    shouldRefreshCoreState
-  ])
+    getProviderRuntimeContextKey(settings)
+  )
 
   const orderedGitRepos = useMemo(() => {
     const gitRepos = repos.filter(isGitRepoKind)
@@ -198,21 +164,6 @@ export function useSetupGuideProgress(
     unavailable: computerUseUnavailable
   } = useSetupGuideComputerUsePermissions(shouldReadComputerUsePermissions)
 
-  const taskSourceStatus = deriveIntegrationConnectionStatus({
-    preflightStatus,
-    preflightStatusChecked,
-    preflightStatusContextKey,
-    preflightStatusError,
-    preflightStatusLoading,
-    expectedPreflightContextKey,
-    linearStatus,
-    linearStatusChecked,
-    linearStatusContextKey,
-    jiraStatus,
-    jiraStatusChecked,
-    jiraStatusContextKey,
-    providerRuntimeContextKey
-  })
   const hasConnectedTaskSource = taskSourceStatus.trackerConnected
   const gitRepoCount = orderedGitRepos.length
   const currentSetupScriptProbe = getCurrentSetupScriptProbeState(

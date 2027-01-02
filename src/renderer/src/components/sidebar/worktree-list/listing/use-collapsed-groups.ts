@@ -1,41 +1,24 @@
 import { useMemo } from 'react'
 import type { WorktreeOccurrencePlan } from '../../../../../../shared/sidebar-list/lineage/worktree-occurrence-plan'
 import { getWorktreeRevealCollapsedGroupKeys } from '../navigation/worktree-reveal-group-keys'
-import type { AppState } from '@/store/types'
+import type { SidebarCollapseInputs } from './sidebar-list-model'
+import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
-import type { Repo } from '../../../../../../shared/repository/repo-types'
-import type { WorkspaceStatusDefinition, Worktree } from '../../../../../../shared/worktree/types'
-import type { WorktreeLineage } from '../../../../../../shared/worktree/lineage-types'
-import type {
-  PinnedWorktreeDisplayPolicy,
-  WorktreeGroupBy
-} from '../../../../../../shared/sidebar-list/row-types'
 import type { ProjectGroupingModel } from '../../../../../../shared/sidebar-list/sections/project-section-grouping'
 import { getFolderWorkspaceRevealGroupKeys } from '../navigation/folder-reveal'
-import type { FolderWorkspace } from '../../../../../../shared/folder-workspaces/folder-workspace-types'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 
 // While the agent send picker targets a workspace, force open every section that hides it.
-export function useEffectiveCollapsedGroups(args: {
-  occurrencePlan?: WorktreeOccurrencePlan<Worktree>
-  hostScopedGroups?: boolean
-  collapsedGroups: Set<string>
-  agentSendTargetWorktreeId: string | null
-  groupBy: WorktreeGroupBy
-  pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy
-  worktrees: readonly Worktree[]
-  visibleWorktrees: readonly Worktree[]
-  filterRepoIds?: readonly string[]
-  repoMap: Map<string, Repo>
-  worktreeMap: ReadonlyMap<string, Worktree>
-  worktreeLineageById: Record<string, WorktreeLineage>
-  prCache: AppState['prCache'] | null
-  workspaceStatuses: readonly WorkspaceStatusDefinition[]
-  projectGroups: readonly ProjectGroup[]
-  projectGrouping: ProjectGroupingModel
-  folderWorkspaces: readonly FolderWorkspace[]
-  defaultHostId: ExecutionHostId
-}): Set<string> {
+export function useEffectiveCollapsedGroups(
+  args: SidebarCollapseInputs & {
+    occurrencePlan?: WorktreeOccurrencePlan<Worktree>
+    hostScopedGroups?: boolean
+    worktrees: readonly Worktree[]
+    visibleWorktrees: readonly Worktree[]
+    filterRepoIds?: readonly string[]
+    projectGroups: readonly ProjectGroup[]
+    projectGrouping: ProjectGroupingModel
+  }
+): Set<string> {
   const {
     occurrencePlan,
     collapsedGroups,

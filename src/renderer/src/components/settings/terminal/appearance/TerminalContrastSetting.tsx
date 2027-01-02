@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { Slider } from '../../../ui/slider'
 import {
   NumberField,
@@ -17,12 +17,10 @@ import { useTranslate } from '@/i18n/use-translate'
 
 type ContrastMode = 'auto' | 'off' | 'custom'
 
-type Props = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
-
-export function TerminalContrastSetting({ settings, updateSettings }: Props): React.JSX.Element {
+export function TerminalContrastSetting({
+  settings,
+  updateSettings
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const value = normalizeTerminalMinimumContrastRatio(settings.terminalMinimumContrastRatio)
   const mode: ContrastMode = value === undefined ? 'auto' : value === 1 ? 'off' : 'custom'

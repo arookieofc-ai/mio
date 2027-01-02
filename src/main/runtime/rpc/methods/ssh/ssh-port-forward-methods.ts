@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import { getRegisteredSshPortForwardHandlers } from '../../../../ssh/port-forwarding/ssh-port-forward-registry'
 import {
   SshAddPortForward,
@@ -11,59 +11,31 @@ import {
 } from '../../../../../shared/rpc-contract/ssh/ssh-params'
 
 export const SSH_PORT_FORWARD_METHODS = [
-  defineMethod({
-    name: 'ssh.addPortForward',
-    permission: 'workspace',
-    params: SshAddPortForward,
-    handler: (params) => getRegisteredSshPortForwardHandlers().addPortForward(params)
+  workspaceMethod('ssh.addPortForward', SshAddPortForward, (params) =>
+    getRegisteredSshPortForwardHandlers().addPortForward(params)
+  ),
+  workspaceMethod('ssh.ensurePortForward', SshEnsurePortForward, (params) =>
+    getRegisteredSshPortForwardHandlers().ensurePortForward(params)
+  ),
+  workspaceMethod('ssh.updatePortForward', SshUpdatePortForward, (params) =>
+    getRegisteredSshPortForwardHandlers().updatePortForward(params)
+  ),
+  workspaceMethod('ssh.removePortForward', SshRemovePortForward, (params) =>
+    getRegisteredSshPortForwardHandlers().removePortForward(params)
+  ),
+  workspaceMethod('ssh.listPortForwards', SshListPortForwards, (params) =>
+    getRegisteredSshPortForwardHandlers().listPortForwards(params)
+  ),
+  workspaceMethod('ssh.listUnrestoredPortForwards', SshTarget, (params) =>
+    getRegisteredSshPortForwardHandlers().listUnrestoredPortForwards({
+      targetId: params.targetId
+    })
+  ),
+  workspaceMethod('ssh.removeSavedPortForward', SshRemoveSavedPortForward, async (params) => {
+    await getRegisteredSshPortForwardHandlers().removeSavedPortForward(params)
+    return { removed: true }
   }),
-  defineMethod({
-    name: 'ssh.ensurePortForward',
-    permission: 'workspace',
-    params: SshEnsurePortForward,
-    handler: (params) => getRegisteredSshPortForwardHandlers().ensurePortForward(params)
-  }),
-  defineMethod({
-    name: 'ssh.updatePortForward',
-    permission: 'workspace',
-    params: SshUpdatePortForward,
-    handler: (params) => getRegisteredSshPortForwardHandlers().updatePortForward(params)
-  }),
-  defineMethod({
-    name: 'ssh.removePortForward',
-    permission: 'workspace',
-    params: SshRemovePortForward,
-    handler: (params) => getRegisteredSshPortForwardHandlers().removePortForward(params)
-  }),
-  defineMethod({
-    name: 'ssh.listPortForwards',
-    permission: 'workspace',
-    params: SshListPortForwards,
-    handler: (params) => getRegisteredSshPortForwardHandlers().listPortForwards(params)
-  }),
-  defineMethod({
-    name: 'ssh.listUnrestoredPortForwards',
-    permission: 'workspace',
-    params: SshTarget,
-    handler: (params) =>
-      getRegisteredSshPortForwardHandlers().listUnrestoredPortForwards({
-        targetId: params.targetId
-      })
-  }),
-  defineMethod({
-    name: 'ssh.removeSavedPortForward',
-    permission: 'workspace',
-    params: SshRemoveSavedPortForward,
-    handler: async (params) => {
-      await getRegisteredSshPortForwardHandlers().removeSavedPortForward(params)
-      return { removed: true }
-    }
-  }),
-  defineMethod({
-    name: 'ssh.listDetectedPorts',
-    permission: 'workspace',
-    params: SshTarget,
-    handler: (params) =>
-      getRegisteredSshPortForwardHandlers().listDetectedPorts({ targetId: params.targetId })
-  })
+  workspaceMethod('ssh.listDetectedPorts', SshTarget, (params) =>
+    getRegisteredSshPortForwardHandlers().listDetectedPorts({ targetId: params.targetId })
+  )
 ]

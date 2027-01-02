@@ -1,7 +1,6 @@
 import {
   MioRuntimeWithCreateMobileSessionTerminal,
-  type MobileTerminalCreateOptions,
-  type OwnedMobileTerminalCreateOptions
+  type MobileTerminalCreateOptions
 } from './mobile-terminal-create'
 import type { TerminalWorkspaceLaunchScope } from '../../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
 import type { RuntimeMobileSessionCreateTerminalResult } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
@@ -43,15 +42,6 @@ function resolveSavedChatForkAnchor(
 }
 
 export abstract class MioRuntimeWithMobileChatForkCreate extends MioRuntimeWithCreateMobileSessionTerminal {
-  protected abstract captureReadyGraphEpoch(): number
-  protected abstract assertStableReadyGraph(expectedGraphEpoch: number): void
-  protected abstract createRuntimeOwnedMobileSessionTerminal(
-    worktreeId: string,
-    activate: boolean,
-    afterTabId?: string,
-    opts?: OwnedMobileTerminalCreateOptions
-  ): Promise<RuntimeMobileSessionCreateTerminalResult>
-
   protected async createMobileChatForkTerminal(args: {
     workspace: TerminalWorkspaceLaunchScope
     worktreeId: string

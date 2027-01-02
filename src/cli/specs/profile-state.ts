@@ -1,13 +1,11 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { localCommand } from './local-command'
 import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
 
 export const PROFILE_STATE_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['profile', 'state', 'exports'],
-    summary: 'List retained SQLite backups and JSON exports for profile-state recovery',
-    usage: 'mio profile state exports [--profile-id <id>] [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'profile-id']
-  },
+  localCommand('profile state exports [--profile-id <id>]', {
+    summary: 'List retained SQLite backups and JSON exports for profile-state recovery'
+  }),
   {
     path: ['profile', 'state', 'rollback'],
     destructive: true,

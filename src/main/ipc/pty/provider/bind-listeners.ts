@@ -15,7 +15,7 @@ import {
 import { localProvider } from './registry'
 import { clearProviderPtyState } from './state-cleanup'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
-import { providerSnapshotRequiredPtys, visibleRendererPtys } from '../delivery/visibility-state'
+import { visibleRendererPtys } from '../delivery/visibility-state'
 import { markPtyEscapeBoundaryUnknown } from '../delivery/pty-escape-boundary'
 import { discardPendingPtyDataAcrossGap } from '../delivery/accept'
 import type { PtyIpcSession } from '../session'
@@ -58,7 +58,6 @@ export function bindProviderListeners(session: PtyIpcSession): void {
         return
       }
       if (payload.kind === 'dataGap') {
-        providerSnapshotRequiredPtys.add(payload.id)
         // The kept tail may start inside an escape whose head the provider dropped.
         markPtyEscapeBoundaryUnknown(payload.id)
         discardPendingPtyDataAcrossGap(session, payload.id)
@@ -111,7 +110,7 @@ export function bindProviderListeners(session: PtyIpcSession): void {
         if (syntheticExit) {
           session.runtime?.markPtyStopRequested(payload.id)
         }
-        session.runtime?.onPtyExit(payload.id, payload.code, payload.incarnationId, {
+        void session.runtime?.onPtyExit(payload.id, payload.code, payload.incarnationId, {
           providerExitObserved: true,
           ...(viewShown ? { viewShown } : {}),
           ...(payload.cause ? { cause: payload.cause } : {}),

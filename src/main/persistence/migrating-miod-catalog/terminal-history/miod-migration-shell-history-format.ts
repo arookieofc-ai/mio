@@ -1,6 +1,6 @@
 // The JSON header carries the unhashed worktree ID needed for history GC; raw history follows.
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../../shared/schema/lazy-zod-schema'
 import { MIOD_MIGRATION_BLOB_KIND_CONTRACTS } from '../../../../shared/miod-migration/miod-migration-blob-transfer'
 import { hashWorktreeId } from '../../../pty/history/terminal-history-id'
 
@@ -16,13 +16,11 @@ export const MAX_MIOD_MIGRATION_SHELL_HISTORY_BYTES =
   MIOD_MIGRATION_BLOB_KIND_CONTRACTS['shell-history'].maxBytes
 const NEWLINE = 0x0a
 
-const HeaderSchema = lazyZodSchema(() =>
-  z.object({
-    version: z.literal(MIOD_MIGRATION_SHELL_HISTORY_VERSION),
-    worktreeId: z.string().min(1),
-    loginShell: z.literal(true).optional()
-  })
-)
+const HeaderSchema = lazyZodObject(() => ({
+  version: z.literal(MIOD_MIGRATION_SHELL_HISTORY_VERSION),
+  worktreeId: z.string().min(1),
+  loginShell: z.literal(true).optional()
+}))
 
 export type MiodMigrationShellHistoryKey = {
   worktreeHash: string

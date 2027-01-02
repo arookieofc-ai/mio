@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../../../../src/shared/events/void-listeners'
 import type { MobileScrollTailMetrics } from './use-mobile-native-chat-tail-follow'
 
 /** What part of a list's end is on screen: how far the view's bottom sits above the content's end,
@@ -35,7 +36,7 @@ export function createMobileNativeChatTailViewport(
     }
   }
   let current: MobileNativeChatTailWindow | null = null
-  const listeners = new Set<() => void>()
+  const { notify, subscribe } = createVoidListeners()
   const publish = (): void => {
     const next = metrics && {
       fromEnd: Math.max(0, metrics.content - (metrics.offset + metrics.height)),
@@ -53,7 +54,7 @@ export function createMobileNativeChatTailViewport(
       return
     }
     current = next
-    listeners.forEach((notify) => notify())
+    notify()
   }
   return {
     record: ({ contentOffset, contentSize, layoutMeasurement }) => {
@@ -87,11 +88,6 @@ export function createMobileNativeChatTailViewport(
       publish()
     },
     read: () => current,
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-      }
-    }
+    subscribe
   }
 }

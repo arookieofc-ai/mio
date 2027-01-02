@@ -10,6 +10,7 @@ import {
   mobileBotAvatarSource,
   type MobileBotAvatarSource
 } from '../../../../bots/host-bot-row-facts'
+import { sameAvatarSource } from '../../../../home/bots/home-bot-row-stability'
 import type { PhoneBot } from '../../../../bots/host-bots-operations'
 import { readHostBotIndex, subscribeHostBots } from '../../../../bots/host-bot-store'
 import {
@@ -20,31 +21,6 @@ import {
 type Sender = AgentMessageSource['senders'][number]
 type MessageSource = ReturnType<typeof createMobileAgentMessageSource>
 const noopSubscribe = () => () => {}
-
-function sameAvatarSource(
-  a: MobileBotAvatarSource | null,
-  b: MobileBotAvatarSource | null
-): boolean {
-  if (a === b || !a || !b || a.kind !== b.kind) {
-    return a === b
-  }
-  switch (a.kind) {
-    case 'mascot':
-      return b.kind === 'mascot' && a.id === b.id && a.color === b.color && a.outfit === b.outfit
-    case 'image':
-      return b.kind === 'image' && a.uri === b.uri
-    case 'upload':
-      return (
-        b.kind === 'upload' &&
-        a.hostKey === b.hostKey &&
-        a.botId === b.botId &&
-        a.avatar === b.avatar &&
-        a.text === b.text
-      )
-    case 'text':
-      return b.kind === 'text' && a.text === b.text
-  }
-}
 
 function botTarget(source: MessageSource, sender: Sender, dispatchId?: string) {
   const located = source.locatedWorktree(sender, dispatchId)

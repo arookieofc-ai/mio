@@ -13,7 +13,12 @@ import { asRecord } from '../../ai-vault/parsing/session-record-fields'
 import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { nullableTimestampMs as parseTimestamp } from '../../ai-vault/parsing/session-record-time'
-import { toolResultOutput } from './transcript-record-blocks'
+import {
+  toolCallBlock,
+  toolResultBlock,
+  transcriptContentBlocks,
+  transcriptMessage
+} from './transcript-record-blocks'
 
 export function decodeOmpTranscriptLine(
   line: string,
@@ -31,20 +36,19 @@ export function decodeOmpTranscriptLine(
 
   if (record.type === 'compaction') {
     // Compaction invalidates earlier context measurements.
-    return {
+    return transcriptMessage(
       id,
-      role: 'system',
-      blocks: [{ type: 'text', text: 'Context compacted', presentation: 'compaction' }],
-      timestamp,
-      source: 'transcript'
-    }
+      'system',
+      [{ type: 'text', text: 'Context compacted', presentation: 'compaction' }],
+      timestamp
+    )
   }
 
   if (record.type === 'custom_message') {
     const customBlocks = displayedCustomMessageBlocks(record)
     return customBlocks.length === 0
       ? null
-      : { id, role: 'system', blocks: customBlocks, timestamp, source: 'transcript' }
+      : transcriptMessage(id, 'system', customBlocks, timestamp)
   }
 
   const message = asRecord(record.message)
@@ -54,76 +58,41 @@ export function decodeOmpTranscriptLine(
   const role = extractString(message.role)
 
   if (role === 'toolResult') {
-    const callId = extractString(message.toolCallId)
-    return {
-      id,
-      role: 'tool',
-      blocks: [
-        {
-          type: 'tool-result',
-          output: toolResultOutput(message.content),
-          ...(callId ? { callId } : {}),
-          ...(message.isError === true ? { isError: true } : {})
-        }
-      ],
-      timestamp,
-      source: 'transcript'
-    }
+    const result = toolResultBlock(
+      message.content,
+      extractString(message.toolCallId),
+      message.isError === true
+    )
+    return transcriptMessage(id, 'tool', [result], timestamp)
   }
 
   if (role === 'bashExecution' || role === 'pythonExecution') {
     // Execution cells have no content array; render invocation/output as a collapsible tool turn.
-    return {
-      id,
-      role: 'tool',
-      blocks: ompExecutionBlocks(role, message),
-      timestamp,
-      source: 'transcript'
-    }
+    return transcriptMessage(id, 'tool', ompExecutionBlocks(role, message), timestamp)
   }
 
   if (role === 'fileMention') {
     // Render mentioned paths only; embedded auto-read file contents would bury the conversation.
     const paths = ompFileMentionPaths(message.files)
-    return paths.length === 0
-      ? null
-      : {
-          id,
-          role: 'system',
-          blocks: [{ type: 'text', text: paths.map((path) => `@${path}`).join('\n') }],
-          timestamp,
-          source: 'transcript'
-        }
+    const text = paths.map((path) => `@${path}`).join('\n')
+    return text ? transcriptMessage(id, 'system', text, timestamp) : null
   }
 
   // Pre-v3 custom/hookMessage rows use the same display gate as current custom_message rows.
   if ((role === 'custom' || role === 'hookMessage') && message.display !== true) {
     return null
   }
-  const blocks = ompContentBlocks(message.content)
+  const blocks = transcriptContentBlocks(message.content, ompContentBlock)
   if (blocks.length === 0) {
     // Empty aborted messages still need interruption status; preserve any partial content otherwise.
     return role === 'assistant' && message.stopReason === 'aborted'
-      ? {
-          id,
-          role: 'system',
-          blocks: [{ type: 'text', text: NATIVE_CHAT_INTERRUPTED_STATUS_TEXT }],
-          timestamp,
-          source: 'transcript'
-        }
+      ? transcriptMessage(id, 'system', NATIVE_CHAT_INTERRUPTED_STATUS_TEXT, timestamp)
       : null
   }
   if (role === 'assistant') {
-    return {
-      id,
-      role: 'assistant',
-      blocks,
-      timestamp,
-      source: 'transcript',
-      ...ompServing(message)
-    }
+    return { ...transcriptMessage(id, role, blocks, timestamp), ...ompServing(message) }
   }
-  return { id, role: role === 'user' ? 'user' : 'system', blocks, timestamp, source: 'transcript' }
+  return transcriptMessage(id, role === 'user' ? 'user' : 'system', blocks, timestamp)
 }
 
 function ompServing(
@@ -206,7 +175,7 @@ export function displayedCustomMessageBlocks(record: Record<string, unknown>): N
 
 function ompCustomMessageBlocks(record: Record<string, unknown>): NativeChatBlock[] {
   if (record.customType !== 'advisor') {
-    return ompContentBlocks(record.content)
+    return transcriptContentBlocks(record.content, ompContentBlock)
   }
   // OMP shows advisor cards from their notes; the content is the model-facing <advisory> markup.
   const notes = asRecord(record.details)?.notes
@@ -225,24 +194,8 @@ function ompCustomMessageBlocks(record: Record<string, unknown>): NativeChatBloc
     : [{ type: 'text', text: lines.join('\n'), presentation: NATIVE_CHAT_ADVISOR_PRESENTATION }]
 }
 
-function ompContentBlocks(content: unknown): NativeChatBlock[] {
-  if (typeof content === 'string') {
-    return content.trim() ? [{ type: 'text', text: content }] : []
-  }
-  if (!Array.isArray(content)) {
-    return []
-  }
-  const blocks: NativeChatBlock[] = []
-  for (const item of content) {
-    const block = ompContentBlock(asRecord(item))
-    if (block) {
-      blocks.push(block)
-    }
-  }
-  return blocks
-}
-
-function ompContentBlock(record: Record<string, unknown> | null): NativeChatBlock | null {
+function ompContentBlock(item: unknown): NativeChatBlock | null {
+  const record = asRecord(item)
   if (!record) {
     return null
   }
@@ -255,16 +208,8 @@ function ompContentBlock(record: Record<string, unknown> | null): NativeChatBloc
       const text = extractString(record.thinking) ?? extractString(record.text)
       return text ? { type: 'text', text } : null
     }
-    case 'toolCall': {
-      const name = extractString(record.name) ?? 'tool'
-      const callId = extractString(record.id)
-      return {
-        type: 'tool-call',
-        name,
-        input: record.arguments,
-        ...(callId ? { callId } : {})
-      }
-    }
+    case 'toolCall':
+      return toolCallBlock(record.name, record.arguments, record.id)
     case 'image': {
       const data = extractString(record.data)
       const url =

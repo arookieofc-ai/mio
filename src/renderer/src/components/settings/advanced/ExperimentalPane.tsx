@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { Label } from '../../ui/label'
 import { Switch } from '../../ui/switch'
 import { useAppStore } from '../../../store/index'
@@ -27,9 +27,7 @@ import { trackWorktreeCardStyleChanged } from '@/components/sidebar/workspace-ca
 
 const MS_PER_MINUTE = 60 * 1000
 
-type ExperimentalPaneProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
+type ExperimentalPaneProps = SettingsBinding<void | Promise<void>> & {
   /** Unlocked by Option-clicking the Experimental title. */
   hiddenExperimentalUnlocked?: boolean
   /** From useOptInOnlyExperimentRows, held by the Settings page for the whole visit. */

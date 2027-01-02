@@ -1,4 +1,5 @@
-import { defineMethod, type RpcContext } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
+import type { RpcContext } from '../../core'
 import { saveClipboardImageBufferAsTempFile } from '../../../../window/clipboard/clipboard-image-temp-file'
 import { randomUUID } from 'node:crypto'
 import { recordMobileClipboardImagePath } from '../../clipboard/mobile-clipboard-image-provenance'
@@ -103,107 +104,82 @@ export function claimClipboardImageUpload(uploadId: string, ctx: RpcContext): Bu
 }
 
 export const CLIPBOARD_METHODS = [
-  defineMethod({
-    name: 'clipboard.saveImageAsTempFile',
-    permission: 'workspace',
-    params: SaveImageAsTempFile,
-    handler: async (params, ctx) => {
-      const clientId = mobileClientId(ctx)
+  workspaceMethod('clipboard.saveImageAsTempFile', SaveImageAsTempFile, async (params, ctx) => {
+    const clientId = mobileClientId(ctx)
+    const path = await saveClipboardImageBufferAsTempFile(
+      Buffer.from(params.contentBase64, 'base64'),
+      {
+        connectionId: params.connectionId
+      }
+    )
+    if (clientId && !params.connectionId) {
+      recordMobileClipboardImagePath(clientId, path)
+    }
+    return path
+  }),
+  workspaceMethod('clipboard.startImageUpload', StartImageUpload, (params, ctx) => {
+    pruneExpiredUploads()
+    if (clipboardImageUploads.size >= CLIPBOARD_IMAGE_UPLOAD_MAX_CONCURRENT) {
+      throw new Error('Too many clipboard image uploads are in progress')
+    }
+    const uploadId = randomUUID()
+    clipboardImageUploads.set(uploadId, {
+      expectedBase64Length: params.expectedBase64Length,
+      connectionId: params.connectionId,
+      fileName: params.fileName,
+      mobileClientId: mobileClientId(ctx),
+      chunks: [],
+      receivedBase64Length: 0,
+      expiresAt: Date.now() + CLIPBOARD_IMAGE_UPLOAD_TTL_MS,
+      ttlTimer: scheduleUploadExpiry(uploadId)
+    })
+    return { uploadId }
+  }),
+  workspaceMethod('clipboard.appendImageUploadChunk', AppendImageUploadChunk, (params, ctx) => {
+    const upload = getUpload(params.uploadId)
+    assertMobileUploadOwner(upload, ctx)
+    if (params.offset !== upload.receivedBase64Length) {
+      throw new Error('Clipboard image chunk offset is out of order')
+    }
+    const nextLength = upload.receivedBase64Length + params.contentBase64.length
+    if (nextLength > upload.expectedBase64Length) {
+      throw new Error('Clipboard image upload exceeded expected size')
+    }
+    upload.chunks.push(params.contentBase64)
+    upload.receivedBase64Length = nextLength
+    refreshUploadExpiry(params.uploadId, upload)
+    return { receivedBase64Length: upload.receivedBase64Length }
+  }),
+  workspaceMethod('clipboard.commitImageUpload', CommitImageUpload, async (params, ctx) => {
+    const upload = getUpload(params.uploadId)
+    const clientId = assertMobileUploadOwner(upload, ctx)
+    try {
+      if (upload.receivedBase64Length !== upload.expectedBase64Length) {
+        throw new Error('Clipboard image upload is incomplete')
+      }
       const path = await saveClipboardImageBufferAsTempFile(
-        Buffer.from(params.contentBase64, 'base64'),
+        decodeClipboardImageUpload(upload.chunks),
         {
-          connectionId: params.connectionId
+          connectionId: upload.connectionId,
+          fileName: upload.fileName
         }
       )
-      if (clientId && !params.connectionId) {
+      if (clientId && !upload.connectionId) {
         recordMobileClipboardImagePath(clientId, path)
       }
       return path
-    }
-  }),
-  defineMethod({
-    name: 'clipboard.startImageUpload',
-    permission: 'workspace',
-    params: StartImageUpload,
-    handler: (params, ctx) => {
-      pruneExpiredUploads()
-      if (clipboardImageUploads.size >= CLIPBOARD_IMAGE_UPLOAD_MAX_CONCURRENT) {
-        throw new Error('Too many clipboard image uploads are in progress')
-      }
-      const uploadId = randomUUID()
-      clipboardImageUploads.set(uploadId, {
-        expectedBase64Length: params.expectedBase64Length,
-        connectionId: params.connectionId,
-        fileName: params.fileName,
-        mobileClientId: mobileClientId(ctx),
-        chunks: [],
-        receivedBase64Length: 0,
-        expiresAt: Date.now() + CLIPBOARD_IMAGE_UPLOAD_TTL_MS,
-        ttlTimer: scheduleUploadExpiry(uploadId)
-      })
-      return { uploadId }
-    }
-  }),
-  defineMethod({
-    name: 'clipboard.appendImageUploadChunk',
-    permission: 'workspace',
-    params: AppendImageUploadChunk,
-    handler: (params, ctx) => {
-      const upload = getUpload(params.uploadId)
-      assertMobileUploadOwner(upload, ctx)
-      if (params.offset !== upload.receivedBase64Length) {
-        throw new Error('Clipboard image chunk offset is out of order')
-      }
-      const nextLength = upload.receivedBase64Length + params.contentBase64.length
-      if (nextLength > upload.expectedBase64Length) {
-        throw new Error('Clipboard image upload exceeded expected size')
-      }
-      upload.chunks.push(params.contentBase64)
-      upload.receivedBase64Length = nextLength
-      refreshUploadExpiry(params.uploadId, upload)
-      return { receivedBase64Length: upload.receivedBase64Length }
-    }
-  }),
-  defineMethod({
-    name: 'clipboard.commitImageUpload',
-    permission: 'workspace',
-    params: CommitImageUpload,
-    handler: async (params, ctx) => {
-      const upload = getUpload(params.uploadId)
-      const clientId = assertMobileUploadOwner(upload, ctx)
-      try {
-        if (upload.receivedBase64Length !== upload.expectedBase64Length) {
-          throw new Error('Clipboard image upload is incomplete')
-        }
-        const path = await saveClipboardImageBufferAsTempFile(
-          decodeClipboardImageUpload(upload.chunks),
-          {
-            connectionId: upload.connectionId,
-            fileName: upload.fileName
-          }
-        )
-        if (clientId && !upload.connectionId) {
-          recordMobileClipboardImagePath(clientId, path)
-        }
-        return path
-      } finally {
-        // Release upload memory after failed SSH/filesystem commits rather than waiting for TTL.
-        deleteUpload(params.uploadId)
-      }
-    }
-  }),
-  defineMethod({
-    name: 'clipboard.abortImageUpload',
-    permission: 'workspace',
-    params: AbortImageUpload,
-    handler: (params, ctx) => {
-      pruneExpiredUploads()
-      const upload = clipboardImageUploads.get(params.uploadId)
-      if (upload) {
-        assertMobileUploadOwner(upload, ctx)
-      }
+    } finally {
+      // Release upload memory after failed SSH/filesystem commits rather than waiting for TTL.
       deleteUpload(params.uploadId)
-      return { aborted: true }
     }
+  }),
+  workspaceMethod('clipboard.abortImageUpload', AbortImageUpload, (params, ctx) => {
+    pruneExpiredUploads()
+    const upload = clipboardImageUploads.get(params.uploadId)
+    if (upload) {
+      assertMobileUploadOwner(upload, ctx)
+    }
+    deleteUpload(params.uploadId)
+    return { aborted: true }
   })
 ]

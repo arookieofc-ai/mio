@@ -1,15 +1,4 @@
 import type { EventName } from '../../shared/telemetry/telemetry-event-classification'
-import type { Store } from '../persistence/loading-store/store'
-
-// Low-volume protected milestones: never sampled and exempt from the shared session ceiling.
-const PROTECTED_MILESTONE_EVENTS: ReadonlySet<string> = new Set<EventName>([
-  'first_agent_interaction',
-  'meaningful_activity_day'
-])
-
-export function isProtectedMilestoneEvent(name: string): boolean {
-  return PROTECTED_MILESTONE_EVENTS.has(name)
-}
 
 // First chat send per client each UTC day stays exact for adoption and active-day counts.
 export type ChatClient = 'desktop' | 'mobile'
@@ -83,40 +72,4 @@ export function telemetryEventSampleRate(
     return unattributedHookReasonsSeen.has(stringProp(props, 'reason') ?? '') ? 0 : 1
   }
   return 1
-}
-
-/** Call only once the event is queued, so a dropped first send leaves the next one exact. */
-export function noteTelemetryEventQueued(
-  name: EventName,
-  props: unknown,
-  now: number,
-  store: Store
-): void {
-  if (name === 'agent_hook_unattributed') {
-    unattributedHookReasonsSeen.add(stringProp(props, 'reason') ?? '')
-    return
-  }
-  if (name !== 'native_chat_message_sent') {
-    return
-  }
-  const client = chatClient(props)
-  const day = utcDayNumber(now)
-  if (chatMessageSentDay.get(client) === day) {
-    return
-  }
-  chatMessageSentDay.set(client, day)
-  const telemetry = store.getSettings().telemetry
-  if (!telemetry) {
-    return
-  }
-  try {
-    store.updateSettings({
-      telemetry: {
-        ...telemetry,
-        chatMessageSentDays: { ...telemetry.chatMessageSentDays, [client]: day }
-      }
-    })
-  } catch (err) {
-    console.warn('[telemetry] failed to persist chat sampling day', err)
-  }
 }

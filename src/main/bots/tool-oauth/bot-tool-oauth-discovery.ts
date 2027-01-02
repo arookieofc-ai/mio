@@ -6,7 +6,7 @@ import type {
   OAuthProtectedResourceMetadata
 } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../shared/schema/lazy-zod-schema'
 import { getMainHttpClient } from '../../network/http-client'
 import { isSecureOAuthEndpoint, secureOAuthFetch, type OAuthFetch } from './secure-oauth-fetch'
 import type { AddressLookup } from './oauth-endpoint-address'
@@ -93,13 +93,11 @@ async function probe(url: string, options: BotToolDiscoveryOptions) {
 
 // The initialize answer is small; a body past this, or no answer, isn't one.
 const INITIALIZE_BYTES = 64 * 1024
-const InitializeResponse = lazyZodSchema(() =>
-  z.object({
-    jsonrpc: z.literal('2.0'),
-    id: z.literal(1),
-    result: z.unknown()
-  })
-)
+const InitializeResponse = lazyZodObject(() => ({
+  jsonrpc: z.literal('2.0'),
+  id: z.literal(1),
+  result: z.unknown()
+}))
 
 /** The JSON-RPC answer to our `initialize`, carrying a complete MCP initialize result. */
 const isInitializeResult = async (text: string): Promise<boolean> => {

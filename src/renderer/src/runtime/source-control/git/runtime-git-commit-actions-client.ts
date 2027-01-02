@@ -1,3 +1,4 @@
+import { requestWorktreeGit } from './runtime-git-worktree-request'
 import type { GitAbortOperationRequest } from '../../../../../shared/git/status/git-status-types'
 import type {
   GitCommitAction,
@@ -14,23 +15,11 @@ export async function createRuntimeGitBranch(
   startPoint: string,
   beforeSend?: () => void
 ): Promise<GitCommitActionResult> {
-  if (context.target.kind === 'local' || !context.worktreeId) {
-    beforeSend?.()
-    return window.api.git.createBranch({
-      worktreePath: resolveLocalWorktreePath(context),
-      connectionId: context.connectionId,
-      name,
-      startPoint
-    })
-  }
-  return callRuntimeRpc(
-    context.target,
+  return requestWorktreeGit(
+    context,
     'git.createBranch',
-    {
-      worktree: toRuntimeWorktreeSelector(context.worktreeId),
-      name,
-      startPoint
-    },
+    { name, startPoint },
+    (args) => window.api.git.createBranch(args),
     { timeoutMs: 30_000, beforeSend }
   )
 }
@@ -40,18 +29,11 @@ export async function cherryPickRuntimeGit(
   commitId: string,
   beforeSend?: () => void
 ): Promise<GitCommitActionResult> {
-  if (context.target.kind === 'local' || !context.worktreeId) {
-    beforeSend?.()
-    return window.api.git.cherryPick({
-      worktreePath: resolveLocalWorktreePath(context),
-      connectionId: context.connectionId,
-      commitId
-    })
-  }
-  return callRuntimeRpc(
-    context.target,
+  return requestWorktreeGit(
+    context,
     'git.cherryPick',
-    { worktree: toRuntimeWorktreeSelector(context.worktreeId), commitId },
+    { commitId },
+    (args) => window.api.git.cherryPick(args),
     { timeoutMs: 30_000, responseTimeoutMs: GIT_WRITE_RPC_RESPONSE_TIMEOUT_MS, beforeSend }
   )
 }
@@ -61,18 +43,11 @@ export async function revertRuntimeGit(
   commitId: string,
   beforeSend?: () => void
 ): Promise<GitCommitActionResult> {
-  if (context.target.kind === 'local' || !context.worktreeId) {
-    beforeSend?.()
-    return window.api.git.revert({
-      worktreePath: resolveLocalWorktreePath(context),
-      connectionId: context.connectionId,
-      commitId
-    })
-  }
-  return callRuntimeRpc(
-    context.target,
+  return requestWorktreeGit(
+    context,
     'git.revert',
-    { worktree: toRuntimeWorktreeSelector(context.worktreeId), commitId },
+    { commitId },
+    (args) => window.api.git.revert(args),
     { timeoutMs: 30_000, responseTimeoutMs: GIT_WRITE_RPC_RESPONSE_TIMEOUT_MS, beforeSend }
   )
 }

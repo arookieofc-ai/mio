@@ -9,12 +9,7 @@ import {
   getHiddenRendererPtyIds,
   isHiddenRendererPty
 } from './pty-hidden-delivery-gate'
-import {
-  lastPowerResumeAtMs,
-  lastPowerSuspendAtMs,
-  mainDeliveryBreadcrumbs,
-  type PtyRendererDeliveryDebugSnapshot
-} from './debug'
+import { mainDeliveryBreadcrumbs, type PtyRendererDeliveryDebugSnapshot } from './debug'
 import { activeRendererPtys, visibleRendererPtys } from './visibility-state'
 import { DELIVERY_DIAGNOSTICS_MAX_PTYS } from './constants'
 import type { PtyIpcSession } from '../session'
@@ -54,8 +49,8 @@ export function buildMainDeliveryDiagnostics(session: PtyIpcSession): PtyMainDel
     windowFocused: windowAlive ? (mainWindow.isFocused?.() ?? null) : null,
     windowVisible: windowAlive ? (mainWindow.isVisible?.() ?? null) : null,
     windowMinimized: windowAlive ? (mainWindow.isMinimized?.() ?? null) : null,
-    msSinceLastPowerSuspend: lastPowerSuspendAtMs === null ? null : now - lastPowerSuspendAtMs,
-    msSinceLastPowerResume: lastPowerResumeAtMs === null ? null : now - lastPowerResumeAtMs,
+    msSinceLastPowerSuspend: null,
+    msSinceLastPowerResume: null,
     perPty: perPty.slice(0, DELIVERY_DIAGNOSTICS_MAX_PTYS),
     breadcrumbs: mainDeliveryBreadcrumbs.snapshot()
   }
@@ -121,21 +116,6 @@ export function readCurrentPtyRendererDeliveryDebugSnapshot(
     rendererPtyDispatcherReady: session.rendererPtyDispatcherReady,
     rendererDispatcherReadyForcedCount: session.rendererDispatcherReadyForcedCount
   }
-}
-
-export function seedPtyRendererDeliveryPeaksFromCurrentState(session: PtyIpcSession): void {
-  const { pendingChars, maxPendingCharsByPty } = pendingDataLengths(session.pendingData)
-  session.peakPendingChars = pendingChars
-  session.peakMaxPendingCharsByPty = maxPendingCharsByPty
-  session.peakRendererInFlightChars = session.rendererInFlightTotalChars
-  let maxRendererInFlightCharsByPty = 0
-  for (const accounting of session.rendererDeliveryAccountingByPty.values()) {
-    maxRendererInFlightCharsByPty = Math.max(
-      maxRendererInFlightCharsByPty,
-      accounting.sentChars - accounting.ackedChars
-    )
-  }
-  session.peakMaxRendererInFlightCharsByPty = maxRendererInFlightCharsByPty
 }
 
 export function warnIfDroppingHiddenBytesForVisiblePty(

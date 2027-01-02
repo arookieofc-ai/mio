@@ -9,27 +9,23 @@ import {
 } from '../../../../../shared/rpc-contract/editor/openidea-debug'
 import { OpenIdeaDebugChannel } from '../../../../editor/openidea/openidea-debug-channel'
 import { configuredOpenIdeaServer } from '../../../../editor/openidea/openidea-server'
-import { defineMethod, defineStreamingMethod } from '../../core'
+import { hostAdminMethod, workspaceMethod } from '../method-by-permission'
+import { defineStreamingMethod } from '../../core'
 import { bindStructuredAgentSessionStream } from '../structured-sessions/subscriptions/structured-agent-session-status-stream'
 
 export const OPENIDEA_DEBUG_METHODS = [
   TASK_DEBUG_CONTROL_METHOD,
-  defineMethod({
-    name: 'editor.debugProcesses',
-    permission: 'host-admin',
-    params: WorktreeSelector,
-    handler: async ({ worktree }, ctx) => {
-      const binary = await configuredOpenIdeaServer()
-      if (!binary) {
-        throw new Error('OpenIDEA server is not configured')
-      }
-      const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
-      const held = await acquireOpenIdeaProject(binary, owner)
-      try {
-        return await held.server.invoke('debug_attachable_processes', {})
-      } finally {
-        held.release()
-      }
+  hostAdminMethod('editor.debugProcesses', WorktreeSelector, async ({ worktree }, ctx) => {
+    const binary = await configuredOpenIdeaServer()
+    if (!binary) {
+      throw new Error('OpenIDEA server is not configured')
+    }
+    const owner = await resolveOpenIdeaWorkspace(ctx, worktree)
+    const held = await acquireOpenIdeaProject(binary, owner)
+    try {
+      return await held.server.invoke('debug_attachable_processes', {})
+    } finally {
+      held.release()
     }
   }),
   defineStreamingMethod({
@@ -74,13 +70,12 @@ export const OPENIDEA_DEBUG_METHODS = [
       }
     }
   }),
-  defineMethod({
-    name: 'editor.debugCommand',
-    permission: 'workspace',
-    params: OpenIdeaDebugRequest,
-    handler: async ({ worktree, handle, operation }, ctx) =>
+  workspaceMethod(
+    'editor.debugCommand',
+    OpenIdeaDebugRequest,
+    async ({ worktree, handle, operation }, ctx) =>
       OpenIdeaDebugChannel.find(handle, await resolveOpenIdeaWorkspace(ctx, worktree)).run(
         operation
       )
-  })
+  )
 ]

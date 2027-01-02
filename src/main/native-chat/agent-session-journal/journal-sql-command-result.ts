@@ -1,3 +1,7 @@
+import {
+  journalInputCoordinate,
+  type JournalDomainInputCoordinate
+} from './journal-domain-input-commit'
 import { isRootAgentJournalItem } from '../../../shared/agent-session/journal/agent-session-journal-producer'
 import { nativeChatTaskListTool } from '../../../shared/native-chat/input/task-lists/native-chat-task-list'
 import { readAntigravityPlanFrame } from '../../../shared/native-chat/input/task-lists/native-chat-task-list-frames'
@@ -154,14 +158,7 @@ function publicJournalSqlValue(
 
 export function journalSqlInputCoordinates(
   epoch: string,
-  positions: readonly {
-    kind: 'submission' | 'dispatch' | 'queue-reopen'
-    cursor: AgentJournalCursor
-  }[]
+  positions: readonly Pick<JournalDomainInputCoordinate, 'kind' | 'cursor'>[]
 ): JournalWriterCoordinate[] {
-  return positions.map((position) => ({
-    kind: position.kind === 'queue-reopen' ? 'tombstone' : position.kind,
-    epoch,
-    seq: position.cursor.sequence
-  }))
+  return positions.map((position) => journalInputCoordinate(position, epoch))
 }

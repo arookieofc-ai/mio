@@ -1,6 +1,6 @@
 import { redactBrowserMetadata } from '../browser/browser-metadata-redaction'
 import { z } from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import type { BrowserWorkspace } from '../browser/workspaces/browser-workspace-types'
 import { normalizeBrowserHistoryEntries } from './workspace-session-browser-history'
 import { normalizeWorkspaceDocHistoryEntries } from './workspace-doc-history'
@@ -8,22 +8,18 @@ import { isDocPreviewUrl } from '../document-preview/doc-preview-scheme'
 import { salvagingArray } from '../validation/zod-salvage'
 import { browserPageAnnotationSchema } from '../browser/annotations/browser-page-annotation-schema'
 
-const browserLoadErrorSchema = lazyZodSchema(() =>
-  z.object({
-    code: z.number(),
-    description: z.string(),
-    validatedUrl: z.string()
-  })
-)
+const browserLoadErrorSchema = lazyZodObject(() => ({
+  code: z.number(),
+  description: z.string(),
+  validatedUrl: z.string()
+}))
 
 /** Persist document identity only; restore re-reads its current owner and mints a fresh grant rather than saving grant URLs. */
-const browserPageDocLocationSchema = lazyZodSchema(() =>
-  z.object({
-    kind: z.literal('workspace-doc'),
-    worktreeId: z.string(),
-    filePath: z.string()
-  })
-)
+const browserPageDocLocationSchema = lazyZodObject(() => ({
+  kind: z.literal('workspace-doc'),
+  worktreeId: z.string(),
+  filePath: z.string()
+}))
 
 const browserViewportPresetIdSchema = lazyZodSchema(() =>
   z.enum(['mobile-s', 'mobile-m', 'mobile-l', 'tablet', 'laptop', 'laptop-l', 'desktop'])
@@ -105,30 +101,26 @@ export const browserPageSchema = lazyZodSchema(() =>
     .transform(redactBrowserMetadata)
 )
 
-const browserHistoryEntrySchema = lazyZodSchema(() =>
-  z.object({
-    url: z.string(),
-    normalizedUrl: z.string(),
-    title: z.string(),
-    faviconUrl: z.string().nullable().optional(),
-    lastVisitedAt: z.number(),
-    visitCount: z.number()
-  })
-)
+const browserHistoryEntrySchema = lazyZodObject(() => ({
+  url: z.string(),
+  normalizedUrl: z.string(),
+  title: z.string(),
+  faviconUrl: z.string().nullable().optional(),
+  lastVisitedAt: z.number(),
+  visitCount: z.number()
+}))
 
 export const browserHistoryEntriesSchema = salvagingArray(browserHistoryEntrySchema).transform(
   (entries) => normalizeBrowserHistoryEntries(entries)
 )
 
 // A document identity and nothing else: no url field exists for a grant URL to land in.
-const workspaceDocHistoryEntrySchema = lazyZodSchema(() =>
-  z.object({
-    docLocation: browserPageDocLocationSchema,
-    title: z.string(),
-    lastVisitedAt: z.number(),
-    visitCount: z.number()
-  })
-)
+const workspaceDocHistoryEntrySchema = lazyZodObject(() => ({
+  docLocation: browserPageDocLocationSchema,
+  title: z.string(),
+  lastVisitedAt: z.number(),
+  visitCount: z.number()
+}))
 
 export const workspaceDocHistoryEntriesSchema = salvagingArray(
   workspaceDocHistoryEntrySchema

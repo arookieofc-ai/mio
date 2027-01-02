@@ -283,7 +283,7 @@ export function rekeyWorkerTerminalResourcePaneKey(
   )
 }
 
-const workerTerminalResourceStoreMethods = {
+export const workerTerminalResourceStoreMethods = {
   retainReplacedWorkerTerminalResources,
   rekeyWorkerTerminalResourcePaneKey,
   backfillWorkerTerminalResources,
@@ -298,7 +298,3 @@ const workerTerminalResourceStoreMethods = {
 }
 
 export type WorkerTerminalResourceStoreMethods = typeof workerTerminalResourceStoreMethods
-
-export function attachWorkerTerminalResourceStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, workerTerminalResourceStoreMethods)
-}

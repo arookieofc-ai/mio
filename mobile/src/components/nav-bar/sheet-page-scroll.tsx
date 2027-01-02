@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../../src/shared/events/void-listeners'
 import {
   createContext,
   useContext,
@@ -31,21 +32,14 @@ type SheetPageFooterSlot = {
 
 function createSheetPageFooterSlot(): SheetPageFooterSlot {
   let node: ReactNode = null
-  const listeners = new Set<() => void>()
+  const { notify, subscribe } = createVoidListeners()
   return {
     get: () => node,
     set: (next) => {
       node = next
-      for (const listener of listeners) {
-        listener()
-      }
+      notify()
     },
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-      }
-    }
+    subscribe
   }
 }
 

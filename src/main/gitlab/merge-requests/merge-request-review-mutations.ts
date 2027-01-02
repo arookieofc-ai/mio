@@ -1,19 +1,17 @@
 import type {
-  GitLabAssignableUser,
+  GitLabCommentResult,
   GitLabDiscussionResolveResult,
   GitLabMRInlineCommentInput,
-  GitLabMRReviewersUpdateResult,
-  MRComment
+  GitLabMRReviewersUpdateResult
 } from '../../../shared/gitlab/gitlab-types'
 import type { IssueSourcePreference } from '../../../shared/repository/repo-types'
 import { withGlabRequestSlot } from '../requests/glab-request-admission'
 import { glabMutationFailure } from '../requests/glab-error-classification'
 import { mapCreatedGitLabNote, type CreatedGitLabNote } from '../requests/gitlab-created-note'
-import { glabHostnameArgs, glabRepoExecOptions } from '../projects/gitlab-project-ref-resolution'
-import { glabExecFileAsync } from '../../git/command-runner/hosted-cli/glab-exec-file'
+import { gitLabProjectWriter } from '../projects/gitlab-project-resource'
+import { mapGitLabReviewer, type GitLabRawUser } from '../projects/gitlab-assignable-user-mapping'
 import type { LocalGitExecOptions } from '../projects/gitlab-known-host-probe'
 import type { ProjectRef } from '../projects/project-ref-parser'
-import { encodedProject } from '../projects/project-path-encoding'
 import { withProjectRef } from './merge-request-project-resolution'
 import { codeHostFailure } from '../../../shared/source-control/code-host-failure-copy'
 
@@ -25,27 +23,17 @@ export async function addMRComment(
   connectionId?: string | null,
   projectRef?: ProjectRef | null,
   localGitOptions: LocalGitExecOptions = {}
-): Promise<{ ok: true; comment: MRComment } | { ok: false; error: string }> {
-  return withProjectRef<{ ok: true; comment: MRComment } | { ok: false; error: string }>(
+): Promise<GitLabCommentResult> {
+  return withProjectRef<GitLabCommentResult>(
     repoPath,
     preference,
     connectionId,
     projectRef,
     async (projectRef) => {
+      const write = gitLabProjectWriter(repoPath, projectRef, connectionId, localGitOptions)
       return withGlabRequestSlot(
         async () => {
-          const { stdout } = await glabExecFileAsync(
-            [
-              'api',
-              ...glabHostnameArgs(projectRef, connectionId),
-              '-X',
-              'POST',
-              `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}/notes`,
-              '-f',
-              `body=${body}`
-            ],
-            glabRepoExecOptions(repoPath, connectionId, localGitOptions)
-          )
+          const { stdout } = await write('POST', `/merge_requests/${iid}/notes`, `body=${body}`)
           const note: CreatedGitLabNote = JSON.parse(stdout)
           return { ok: true, comment: mapCreatedGitLabNote(note, body) }
         },
@@ -65,13 +53,14 @@ export async function addMRInlineComment(
   connectionId?: string | null,
   projectRef?: ProjectRef | null,
   localGitOptions: LocalGitExecOptions = {}
-): Promise<{ ok: true; comment: MRComment } | { ok: false; error: string }> {
-  return withProjectRef<{ ok: true; comment: MRComment } | { ok: false; error: string }>(
+): Promise<GitLabCommentResult> {
+  return withProjectRef<GitLabCommentResult>(
     repoPath,
     preference,
     connectionId,
     projectRef,
     async (projectRef) => {
+      const write = gitLabProjectWriter(repoPath, projectRef, connectionId, localGitOptions)
       const body = input.body.trim()
       if (!body) {
         return codeHostFailure('gitlab.commentBodyRequired')
@@ -88,17 +77,10 @@ export async function addMRInlineComment(
           'position[new_line]': String(input.line),
           ...(input.oldLine !== undefined ? { 'position[old_line]': String(input.oldLine) } : {})
         })
-        const { stdout } = await glabExecFileAsync(
-          [
-            'api',
-            ...glabHostnameArgs(projectRef, connectionId),
-            '-X',
-            'POST',
-            `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}/discussions?${position}`,
-            '-f',
-            `body=${body}`
-          ],
-          glabRepoExecOptions(repoPath, connectionId, localGitOptions)
+        const { stdout } = await write(
+          'POST',
+          `/merge_requests/${iid}/discussions?${position}`,
+          `body=${body}`
         )
         const data: {
           id?: string
@@ -142,23 +124,17 @@ export async function resolveMRDiscussion(
     connectionId,
     projectRef,
     async (projectRef) => {
+      const write = gitLabProjectWriter(repoPath, projectRef, connectionId, localGitOptions)
       const trimmedDiscussionId = discussionId.trim()
       if (!trimmedDiscussionId) {
         return codeHostFailure('gitlab.discussionIdRequired')
       }
       return withGlabRequestSlot(async () => {
         // GitLab resolves the entire discussion, not an individual note.
-        await glabExecFileAsync(
-          [
-            'api',
-            ...glabHostnameArgs(projectRef, connectionId),
-            '-X',
-            'PUT',
-            `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}/discussions/${encodeURIComponent(trimmedDiscussionId)}`,
-            '-f',
-            `resolved=${resolved ? 'true' : 'false'}`
-          ],
-          glabRepoExecOptions(repoPath, connectionId, localGitOptions)
+        await write(
+          'PUT',
+          `/merge_requests/${iid}/discussions/${encodeURIComponent(trimmedDiscussionId)}`,
+          `resolved=${resolved ? 'true' : 'false'}`
         )
         return { ok: true }
       }, glabMutationFailure)
@@ -166,25 +142,6 @@ export async function resolveMRDiscussion(
     codeHostFailure('gitlab.projectUnresolved'),
     localGitOptions
   )
-}
-
-function mapGitLabReviewer(raw: {
-  id?: number
-  username?: string | null
-  name?: string | null
-  avatar_url?: string | null
-  state?: string | null
-}): GitLabAssignableUser | null {
-  if (!raw.username) {
-    return null
-  }
-  return {
-    ...(typeof raw.id === 'number' ? { id: raw.id } : {}),
-    username: raw.username,
-    name: raw.name ?? null,
-    avatarUrl: raw.avatar_url ?? '',
-    ...(raw.state !== undefined ? { state: raw.state } : {})
-  }
 }
 
 export async function updateMRReviewers(
@@ -202,27 +159,17 @@ export async function updateMRReviewers(
     connectionId,
     projectRef,
     async (projectRef) => {
+      const write = gitLabProjectWriter(repoPath, projectRef, connectionId, localGitOptions)
       return withGlabRequestSlot(async () => {
-        const { stdout } = await glabExecFileAsync(
-          [
-            'api',
-            ...glabHostnameArgs(projectRef, connectionId),
-            '-X',
-            'PUT',
-            `projects/${encodedProject(projectRef.path)}/merge_requests/${iid}`,
-            '-f',
-            `reviewer_ids=${reviewerIds.join(',')}`
-          ],
-          glabRepoExecOptions(repoPath, connectionId, localGitOptions)
+        const { stdout } = await write(
+          'PUT',
+          `/merge_requests/${iid}`,
+          `reviewer_ids=${reviewerIds.join(',')}`
         )
-        const data = JSON.parse(stdout) as {
-          reviewers?: Parameters<typeof mapGitLabReviewer>[0][]
-        }
+        const data: { reviewers?: GitLabRawUser[] } = JSON.parse(stdout)
         return {
           ok: true,
-          reviewers: (data.reviewers ?? [])
-            .map(mapGitLabReviewer)
-            .filter((u): u is GitLabAssignableUser => !!u)
+          reviewers: (data.reviewers ?? []).map(mapGitLabReviewer).filter((user) => user !== null)
         }
       }, glabMutationFailure)
     },

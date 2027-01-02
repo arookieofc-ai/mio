@@ -34,35 +34,25 @@ import { useTranslate } from '@/i18n/use-translate'
 export function useChecksPanelReviewState(model: ChecksPanelReviewStateInput) {
   const t = useTranslate()
   const {
-    activeReview,
     activeWorktree,
     activeWorktreeId,
-    activeWorktreePath,
     branch,
-    fallbackGitHubPRNumber,
     fetchUpstreamStatus,
-    gitStatusInvalidation,
     gitStatusSnapshot,
     hardRefreshError,
     hostedReview,
     hostedReviewCreationSnapshot,
-    isFolder,
     linkedAzureDevOpsPR,
     linkedBitbucketPR,
     linkedGiteaPR,
     linkedGitLabMR,
-    linkedPR,
     linkedReviewNumber,
     localExecutionScope,
     ownerTarget,
     panelContextKey,
     pr,
     prCacheKey,
-    prRefreshStateNow,
-    prCachedHasPR,
-    prGenerationRecords,
     prNumber,
-    remoteStatusInvalidation,
     repo,
     repoConnectionId,
     runtimeEnvironmentId,
@@ -110,7 +100,7 @@ export function useChecksPanelReviewState(model: ChecksPanelReviewStateInput) {
           repoId: repo.id,
           repoPath: repo.path,
           worktreeId: activeWorktreeId ?? null,
-          worktreePath: activeWorktreePath,
+          worktreePath: model.activeWorktreePath,
           runtimeEnvironmentId,
           connectionId: repoConnectionId,
           branch,
@@ -131,8 +121,8 @@ export function useChecksPanelReviewState(model: ChecksPanelReviewStateInput) {
             gitStatusSnapshot?.contextKey === panelContextKey
               ? (gitStatusSnapshot.remoteStatus?.behind ?? null)
               : null,
-          linkedGitHubPR: linkedPR,
-          fallbackGitHubPR: fallbackGitHubPRNumber,
+          linkedGitHubPR: model.linkedPR,
+          fallbackGitHubPR: model.fallbackGitHubPRNumber,
           linkedGitLabMR,
           linkedBitbucketPR,
           linkedAzureDevOpsPR,
@@ -167,8 +157,8 @@ export function useChecksPanelReviewState(model: ChecksPanelReviewStateInput) {
   const publishActionGitStatusInputs = readChecksPanelPublishActionGitStatus({
     snapshot: gitStatusSnapshot,
     contextKey: panelContextKey,
-    fallbackEntries: gitStatusInvalidation,
-    fallbackRemoteStatus: remoteStatusInvalidation
+    fallbackEntries: model.gitStatusInvalidation,
+    fallbackRemoteStatus: model.remoteStatusInvalidation
   })
   const publishActionHasUncommittedChanges =
     publishActionGitStatusInputs.hasUncommittedChanges ?? true
@@ -194,7 +184,7 @@ export function useChecksPanelReviewState(model: ChecksPanelReviewStateInput) {
   const prCachedHasPRForContext =
     hostedReviewCreationSnapshot && hostedReviewCreationSnapshot.contextKey !== panelContextKey
       ? null
-      : prCachedHasPR
+      : model.prCachedHasPR
   const checksPanelReviewLookupResult = resolveChecksPanelReviewLookup({
     pr,
     prCachedHasPR: prCachedHasPRForContext,
@@ -219,7 +209,7 @@ export function useChecksPanelReviewState(model: ChecksPanelReviewStateInput) {
     gitSnapshotMatches:
       eligibilityGitFingerprint !== null &&
       hostedReviewCreationSnapshot?.gitFingerprint === eligibilityGitFingerprint,
-    now: prRefreshStateNow
+    now: model.prRefreshStateNow
   }
   const confirmedReadiness = computeChecksPanelConfirmedReadiness(confirmedReadinessInput)
   // Retries cannot clear sticky hard errors without a qualifying eligibility result.
@@ -227,12 +217,12 @@ export function useChecksPanelReviewState(model: ChecksPanelReviewStateInput) {
     hardErrorObservedAt !== undefined && !isChecksPanelHardErrorCleared(confirmedReadinessInput)
   const activePullRequestGenerationKey = getPullRequestGenerationRecordKey({
     worktreeId: activeWorktreeId,
-    worktreePath: activeWorktreePath,
+    worktreePath: model.activeWorktreePath,
     repoId: repo?.id,
     branch
   })
   const activePullRequestGenerationRecordCandidate = activePullRequestGenerationKey
-    ? (prGenerationRecords[activePullRequestGenerationKey] ?? null)
+    ? (model.prGenerationRecords[activePullRequestGenerationKey] ?? null)
     : null
   const activePullRequestGenerationRecord =
     activePullRequestGenerationRecordCandidate &&
@@ -303,7 +293,7 @@ export function useChecksPanelReviewState(model: ChecksPanelReviewStateInput) {
   )
   // Transient failures preserve confirmed composers but cannot open unconfirmed ones.
   const createComposerOpen =
-    !isFolder && !activeReview && Boolean(branch) && confirmedReadiness.confirmed
+    !model.isFolder && !model.activeReview && Boolean(branch) && confirmedReadiness.confirmed
   return {
     prFetchedAt,
     checksCacheKey,

@@ -1,12 +1,6 @@
-import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
-import type {
-  FileWithMtime,
-  ResumableSessionParseState,
-  SessionAccumulator
-} from '../../session-scanner-types'
-import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
+import type { SessionAccumulator } from '../../session-scanner-types'
 import {
-  filenameSessionResumeState,
+  filenameSessionStateFactory,
   updateTimeline
 } from '../../parsing/session-scanner-accumulator'
 import { addSessionContent } from '../../parsing/session-scanner-messages'
@@ -16,17 +10,13 @@ import { stripGrokUserQueryEnvelope } from '../grok/session-scanner-grok-user-te
 import { extractString } from '../../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../parsing/session-json-object'
 
-import { foldSessionTranscriptFile } from '../../parsing/session-transcript-file-fold'
+import { sessionFileParser } from '../../parsing/session-transcript-file-fold'
 
-export async function parseCursorSessionFile(
-  file: FileWithMtime,
-  platform: NodeJS.Platform = process.platform,
-  messages?: TranscriptMessageSink
-): Promise<AiVaultSession | null> {
-  return foldSessionTranscriptFile(file.path, platform, () =>
-    createCursorSessionResumeState(file, messages)
-  )
-}
+export const createCursorSessionResumeState = filenameSessionStateFactory(
+  'cursor',
+  consumeCursorRecordLine
+)
+export const parseCursorSessionFile = sessionFileParser(createCursorSessionResumeState)
 
 function consumeCursorRecordLine(accumulator: SessionAccumulator, line: string): void {
   const record = parseJsonObject(line)
@@ -79,11 +69,4 @@ function unwrapCursorUserContent(content: unknown): unknown {
     }
     return item
   })
-}
-
-export function createCursorSessionResumeState(
-  file: FileWithMtime,
-  messages?: TranscriptMessageSink
-): ResumableSessionParseState {
-  return filenameSessionResumeState('cursor', file, consumeCursorRecordLine, messages)
 }

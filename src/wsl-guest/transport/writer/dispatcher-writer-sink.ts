@@ -1,6 +1,5 @@
 import {
   relayWriterControlReserve,
-  type DispatcherWriterLane,
   type DispatcherWriterSettlement
 } from './dispatcher-writer-admission'
 
@@ -15,8 +14,6 @@ export type RelayClientSinkOptions = {
   waitWriteDrain?: (callback: () => void) => void | (() => void)
   writableLength?: () => number
   writableHighWaterMark?: () => number
-  supportsWriteCallback?: boolean
-  close?: () => void
 }
 
 export class DispatcherWriterSink {
@@ -24,10 +21,6 @@ export class DispatcherWriterSink {
     readonly write: RelayClientWrite,
     private readonly options: RelayClientSinkOptions
   ) {}
-
-  get supportsWriteCallback(): boolean {
-    return this.options.supportsWriteCallback === true
-  }
 
   get writableLength(): number {
     const value = this.options.writableLength?.()
@@ -48,13 +41,6 @@ export class DispatcherWriterSink {
     return Math.max(0, this.highWaterMark - relayWriterControlReserve(this.highWaterMark))
   }
 
-  frameCapacity(lane: DispatcherWriterLane, producerBlocked = false): number {
-    if (lane === 'fixed-bulk') {
-      return !producerBlocked && this.writableLength === 0 ? Number.MAX_SAFE_INTEGER : 0
-    }
-    return this.producerFrameCapacity
-  }
-
   registerDrain(callback: () => void): { registered: boolean; remove: () => void } {
     if (!this.options.waitWriteDrain) {
       return { registered: false, remove: () => {} }
@@ -64,9 +50,5 @@ export class DispatcherWriterSink {
       registered: true,
       remove: typeof remove === 'function' ? remove : () => {}
     }
-  }
-
-  close(): void {
-    this.options.close?.()
   }
 }

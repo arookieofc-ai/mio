@@ -13,6 +13,7 @@ import {
 import { MiodStdioBridgeDecoder, type MiodStdioBridgeSignal } from './miod-stdio-bridge-stream'
 import { isWslMiodHostTarget, type MiodHostTransport } from '../install/miod-host-transport'
 import type { RemoteCommandChannel } from '../install/remote-install-transport'
+import { closeForwardChannelQuietly } from '../../ssh/port-forwarding/ssh-port-forward-provider'
 import { isWindowsRemoteHost } from '../../ssh/remote-host/ssh-remote-platform'
 import { detectRemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform-detection'
 
@@ -59,12 +60,6 @@ export function openMiodStdioBridgeChannel(
   return conn.exec(bridge.command, { wrapCommand: bridge.wrapCommand })
 }
 
-function closeQuietly(channel: RemoteCommandChannel): void {
-  try {
-    channel.close()
-  } catch {}
-}
-
 /** Any sentinel proves the bridge executable, even if miod refuses connection. Only reported command-not-found proves permanent unsupported status; other failures stay unverifiable. */
 export async function checkMiodStdioBridge(
   conn: MiodHostTransport,
@@ -90,7 +85,7 @@ export async function checkMiodStdioBridge(
       }
       settled = true
       clearTimeout(timer)
-      closeQuietly(channel)
+      closeForwardChannelQuietly(channel)
       decoder.destroy()
       if (verdict instanceof Error) {
         reject(verdict)

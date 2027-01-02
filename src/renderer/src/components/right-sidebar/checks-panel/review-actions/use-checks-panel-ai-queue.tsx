@@ -22,30 +22,12 @@ import type { ChecksPanelCommentResolutionState } from '../comments/use-checks-p
 import type { ChecksPanelReviewState } from '../review-state/use-checks-panel-review-state'
 import type { ChecksPanelComposerState } from './use-checks-panel-composer-state'
 
-type ChecksPanelAiQueueInput = Pick<
-  ChecksPanelContextState,
-  'activeConflictReview' | 'activeReview' | 'pr' | 'prNumber'
-> &
-  Pick<
-    ChecksPanelControllerState,
-    | 'activeConnectionId'
-    | 'activeSourceControlLaunchPlatform'
-    | 'settings'
-    | 'asyncResultKeyRef'
-    | 'activeWorktree'
-    | 'activeWorktreeId'
-    | 'activeWorktreePath'
-    | 'claimedCommentResolutionRef'
-    | 'commentResolutionAckBusyRef'
-    | 'commentResolutionLaunchAcceptedRef'
-    | 'pendingCommentResolutionRef'
-    | 'repo'
-    | 'setAgentComposerState'
-  > &
-  Pick<ChecksPanelCommentResolutionState, 'resolveCommentsWithAIDisabledReason'> &
-  Pick<ChecksPanelReviewState, 'sourceControlAiActionsVisible'> &
-  Pick<ChecksPanelComposerState, 'stateRequestKey'> &
-  Pick<ChecksPanelAiAcknowledgementState, 'commentLaunchCallbacks'>
+type ChecksPanelAiQueueInput = ChecksPanelContextState &
+  ChecksPanelControllerState &
+  ChecksPanelCommentResolutionState &
+  ChecksPanelReviewState &
+  ChecksPanelComposerState &
+  ChecksPanelAiAcknowledgementState
 
 export function useChecksPanelAiQueue(model: ChecksPanelAiQueueInput) {
   const t = useTranslate()

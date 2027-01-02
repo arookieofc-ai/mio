@@ -18,7 +18,6 @@ type LifecycleOptions = {
   identityScope: AgentCompletionIdentityScope
   clearPendingHookDone: () => void
   dropPendingTitle: () => void
-  clearWorkingBoundary: () => void
   incrementGeneration: () => void
   clearPollTimer: () => void
   isLive: () => boolean
@@ -32,7 +31,6 @@ export function createAgentCompletionLifecycle({
   identityScope,
   clearPendingHookDone,
   dropPendingTitle,
-  clearWorkingBoundary,
   incrementGeneration,
   clearPollTimer,
   isLive,
@@ -55,7 +53,7 @@ export function createAgentCompletionLifecycle({
     processState.hasAgentRunEvidence = false
     state.requiresFreshWorking = options.requireFreshWorking ?? false
     incrementGeneration()
-    clearWorkingBoundary()
+    identityScope.clearWorkingBoundary()
   }
 
   function dispose(): void {
@@ -66,14 +64,13 @@ export function createAgentCompletionLifecycle({
     clearPollTimer()
     clearPendingHookDone()
     dropPendingTitle()
-    clearWorkingBoundary()
+    identityScope.clearWorkingBoundary()
     identityScope.dispose(isLive())
   }
 
   return {
     resetCompletionState,
     dispose,
-    startProcessTracking: (start: () => void) => start(),
     hasPendingHookDoneCompletion: () => state.pendingHookDoneTimer !== null
   }
 }

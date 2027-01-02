@@ -245,7 +245,7 @@ export function insertPeerMailMessage(
   }
 }
 
-const peerMailStoreMethods = {
+export const peerMailStoreMethods = {
   openHomePeerMailConversation,
   getPeerMailConversation,
   listHomePeerMailEnvironments,
@@ -258,7 +258,3 @@ const peerMailStoreMethods = {
 }
 
 export type PeerMailStoreMethods = typeof peerMailStoreMethods
-
-export function attachPeerMailStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, peerMailStoreMethods)
-}

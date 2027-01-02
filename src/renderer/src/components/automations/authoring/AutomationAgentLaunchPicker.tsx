@@ -24,7 +24,7 @@ import type { NewTabAgentMenuModel } from '@/components/agent/launch-menu/new-ta
 import { useAutomationAgentPickerEntries } from './use-automation-agent-picker-entries'
 import { AutomationExtraAgentArgsField } from './AutomationExtraAgentArgsField'
 import { AutomationSurfaceField } from './AutomationSurfaceField'
-import type { AutomationDraft } from './AutomationEditorDialog'
+import type { AutomationDraft, AutomationDraftBinding } from './AutomationEditorDialog'
 import {
   pickAutomationLaunch,
   editAutomationLegacyDraft,
@@ -51,15 +51,13 @@ export function AutomationAgentLaunchPicker({
   surface,
   chatSupported,
   onDraftChange
-}: {
-  draft: AutomationDraft
+}: AutomationDraftBinding & {
   workspace: ProspectiveWorkspace
   authority?: AutomationAuthorityRef
   visibleAgents: AgentCatalogEntry[]
   settings: GlobalSettings | null
   surface: 'chat' | 'terminal'
   chatSupported: boolean | null
-  onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
 }) {
   const t = useTranslate()
   const state = useAppStoreWithHostStatuses(selectAgentLaunchRouteView)

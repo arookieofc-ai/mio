@@ -4,17 +4,12 @@ import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { SettingsGroupSubsection } from '../../section-layout/SettingsGroup'
 import { clampNumber, resolvePaneStyleOptions } from '@/lib/terminal/appearance/terminal-theme'
 import { useTranslate } from '@/i18n/use-translate'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
-
-type TerminalPaneAppearanceSectionProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 
 export function TerminalPaneAppearanceSection({
   settings,
   updateSettings
-}: TerminalPaneAppearanceSectionProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const paneStyleOptions = resolvePaneStyleOptions(settings)
 

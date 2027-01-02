@@ -213,7 +213,7 @@ export function getLiveWorkerTerminalAutoReleaseAt(
   return liveWorkerTerminalAutoReleaseAt(this.getWorkerTerminalResourceByOwner(dispatchId))
 }
 
-const workerTerminalAutoReleaseMethods = {
+export const workerTerminalAutoReleaseMethods = {
   getLiveWorkerTerminalAutoReleaseAt,
   armWorkerTerminalAutoReleaseStatement,
   suspendWorkerTerminalAutoRelease,
@@ -225,7 +225,3 @@ const workerTerminalAutoReleaseMethods = {
 }
 
 export type WorkerTerminalAutoReleaseMethods = typeof workerTerminalAutoReleaseMethods
-
-export function attachWorkerTerminalAutoRelease(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, workerTerminalAutoReleaseMethods)
-}

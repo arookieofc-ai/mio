@@ -153,15 +153,3 @@ export async function classifyDriveLetters(
 export function driveLetterClassifiedAt(letter: string): number | undefined {
   return answers.get(letter.toUpperCase())?.at
 }
-
-/** This session's classified letters; a letter the classifier couldn't name is left out. */
-export function settledDriveLetterKinds(): DriveLetterKind[] {
-  return [...answers.values()].flatMap(({ kind }) => (kind ? [kind] : []))
-}
-
-export function clearDriveLetterKindsForTest(): void {
-  answers.clear()
-  unnamedWarned.clear()
-  failure = null
-  inFlight = null
-}

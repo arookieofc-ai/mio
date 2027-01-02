@@ -1,4 +1,3 @@
-import type { MioRuntimeWithScheduleMobileSessionTabsChanged as SessionTabsPublication } from '../../session-tabs/publication/session-tabs-change-publication'
 import { MioRuntimeWithFailedStartPanes } from './failed-start-pane'
 import type { WorktreeStartupLaunch } from '../../../../shared/worktree/creation/launch-types'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
@@ -90,16 +89,6 @@ export abstract class MioRuntimeWithCreateMobileSessionTerminal extends MioRunti
     worktreeSelector: string,
     opts?: MobileTerminalCreateOptions
   ): Promise<RuntimeMobileSessionCreateTerminalResult>
-
-  protected abstract getValidatedExplicitWorktreeIdSelector(
-    selector: string | undefined
-  ): string | null
-
-  abstract getExplicitSessionWorktreeIdSelector(selector: string | undefined): string | null
-
-  protected abstract getMobileSessionTabsForWorktree(
-    ...args: Parameters<SessionTabsPublication['getMobileSessionTabsForWorktree']>
-  ): ReturnType<SessionTabsPublication['getMobileSessionTabsForWorktree']>
 
   async createMobileSessionTerminal(
     worktreeSelector: string,

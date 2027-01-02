@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
 import { PLUGIN_COMMAND_ALIAS_ACTION_IDS } from '../contributions/plugin-command-actions'
 import { parseWorkspaceKey } from '../../workspace/identity/workspace-scope'
@@ -49,85 +49,79 @@ const workspaceListParams = lazyZodSchema(() =>
     })
     .optional()
 )
-const workspaceStatus = lazyZodSchema(() =>
-  z.object({
-    /** `working`: an agent works; `permission`: one waits for input; `done`: an agent finished;
-     *  `active`: a live terminal and no agent working; `inactive`: no live terminal. */
-    state: z.enum(['working', 'permission', 'done', 'active', 'inactive']),
-    /** Output arrived since the person last looked, as the sidebar's dot shows. */
-    unread: z.boolean(),
-    /** Live terminals. */
-    terminalCount: z.number().int().nonnegative(),
-    /** Milliseconds since the epoch: the last terminal output, else the last activity; null when none. */
-    lastActivityAt: z.number().finite().nullable()
-  })
-)
-const workspaceListResult = lazyZodSchema(() =>
-  z.object({
-    workspaces: z
-      .array(
-        z.object({
-          /** What every other workspace method takes; it names the host too, so a workspace that two
-           *  hosts both have is never ambiguous. */
-          id: workspaceId,
-          /** `folder`: a plain folder, with no Git branch. */
-          kind: z.enum(['worktree', 'folder']),
-          name: z.string().max(512),
-          /** Its project's (repository's) name, or null when it has none, as for project folders.
-           *  Absent before host API 1.5. */
-          project: z.string().max(512).nullable().optional(),
-          /** The project's id, as `project.list` gives it; null for folders of a project group.
-           *  Absent before host API 1.7. */
-          projectId: z.string().max(ID_MAX).nullable().optional(),
-          /** The path on the host that owns it, which may be WSL or an SSH machine. */
-          path: z.string().max(ID_MAX),
-          branch: z.string().max(512).nullable(),
-          /** The host the workspace records: `local`, `ssh:<connection>` or `runtime:<environment>`;
-           *  null when it records none (older rows on this machine). A project-group folder gives
-           *  its folder's recorded host, null for this machine. */
-          hostId: pluginHostIdSchema,
-          /** Present only with `includeStatus`, for workspaces Mio has a status for. */
-          status: workspaceStatus.optional()
-        })
-      )
-      .max(PLUGIN_WORKSPACE_LIST_LIMIT),
-    /** More workspaces exist than the list holds, or some were left out for an over-long id or
-     *  path. */
-    truncated: z.boolean(),
-    /** With `includeStatus`: Mio's status listing stopped short, so some rows lack a status they
-     *  may have. Absent without `includeStatus` and before host API 1.7. */
-    statusTruncated: z.boolean().optional()
-  })
-)
+const workspaceStatus = lazyZodObject(() => ({
+  /** `working`: an agent works; `permission`: one waits for input; `done`: an agent finished;
+   *  `active`: a live terminal and no agent working; `inactive`: no live terminal. */
+  state: z.enum(['working', 'permission', 'done', 'active', 'inactive']),
+  /** Output arrived since the person last looked, as the sidebar's dot shows. */
+  unread: z.boolean(),
+  /** Live terminals. */
+  terminalCount: z.number().int().nonnegative(),
+  /** Milliseconds since the epoch: the last terminal output, else the last activity; null when none. */
+  lastActivityAt: z.number().finite().nullable()
+}))
+const workspaceListResult = lazyZodObject(() => ({
+  workspaces: z
+    .array(
+      z.object({
+        /** What every other workspace method takes; it names the host too, so a workspace that two
+         *  hosts both have is never ambiguous. */
+        id: workspaceId,
+        /** `folder`: a plain folder, with no Git branch. */
+        kind: z.enum(['worktree', 'folder']),
+        name: z.string().max(512),
+        /** Its project's (repository's) name, or null when it has none, as for project folders.
+         *  Absent before host API 1.5. */
+        project: z.string().max(512).nullable().optional(),
+        /** The project's id, as `project.list` gives it; null for folders of a project group.
+         *  Absent before host API 1.7. */
+        projectId: z.string().max(ID_MAX).nullable().optional(),
+        /** The path on the host that owns it, which may be WSL or an SSH machine. */
+        path: z.string().max(ID_MAX),
+        branch: z.string().max(512).nullable(),
+        /** The host the workspace records: `local`, `ssh:<connection>` or `runtime:<environment>`;
+         *  null when it records none (older rows on this machine). A project-group folder gives
+         *  its folder's recorded host, null for this machine. */
+        hostId: pluginHostIdSchema,
+        /** Present only with `includeStatus`, for workspaces Mio has a status for. */
+        status: workspaceStatus.optional()
+      })
+    )
+    .max(PLUGIN_WORKSPACE_LIST_LIMIT),
+  /** More workspaces exist than the list holds, or some were left out for an over-long id or
+   *  path. */
+  truncated: z.boolean(),
+  /** With `includeStatus`: Mio's status listing stopped short, so some rows lack a status they
+   *  may have. Absent without `includeStatus` and before host API 1.7. */
+  statusTruncated: z.boolean().optional()
+}))
 
 const projectListParams = lazyZodSchema(() => z.strictObject({}).optional())
-const projectListResult = lazyZodSchema(() =>
-  z.object({
-    projects: z
-      .array(
-        z.object({
-          /** What `workspace.list` rows name as `projectId`. */
-          id: z.string().min(1).max(ID_MAX),
-          name: z.string().max(512),
-          /** `folder`: a plain folder, with no Git repository. */
-          kind: z.enum(['git', 'folder']),
-          /** Always named: `local` for this machine, `ssh:<connection>` or `runtime:<environment>`. */
-          hostId: pluginHostIdSchema,
-          /** The path on the host that owns it, which may be WSL or an SSH machine. */
-          path: z.string().max(ID_MAX),
-          /** Hidden from Mio's sidebar on this host (`project.setHidden`); its workspaces still
-           *  run. Absent before host API 1.9. */
-          hidden: z.boolean().optional()
-        })
-      )
-      .max(PLUGIN_PROJECT_LIST_LIMIT),
-    /** More projects exist than the list holds, or some were left out for an over-long id or path. */
-    truncated: z.boolean()
-  })
-)
+const projectListResult = lazyZodObject(() => ({
+  projects: z
+    .array(
+      z.object({
+        /** What `workspace.list` rows name as `projectId`. */
+        id: z.string().min(1).max(ID_MAX),
+        name: z.string().max(512),
+        /** `folder`: a plain folder, with no Git repository. */
+        kind: z.enum(['git', 'folder']),
+        /** Always named: `local` for this machine, `ssh:<connection>` or `runtime:<environment>`. */
+        hostId: pluginHostIdSchema,
+        /** The path on the host that owns it, which may be WSL or an SSH machine. */
+        path: z.string().max(ID_MAX),
+        /** Hidden from Mio's sidebar on this host (`project.setHidden`); its workspaces still
+         *  run. Absent before host API 1.9. */
+        hidden: z.boolean().optional()
+      })
+    )
+    .max(PLUGIN_PROJECT_LIST_LIMIT),
+  /** More projects exist than the list holds, or some were left out for an over-long id or path. */
+  truncated: z.boolean()
+}))
 
-const workspaceOpenParams = lazyZodSchema(() => z.strictObject({ workspaceId }))
-const workspaceOpenResult = lazyZodSchema(() => z.object({ opened: z.literal(true) }))
+const workspaceOpenParams = lazyStrictZodObject(() => ({ workspaceId }))
+const workspaceOpenResult = lazyZodObject(() => ({ opened: z.literal(true) }))
 
 export const PLUGIN_WORKSPACE_NAME_MAX = 200
 // Characters that are invisible or reorder text: controls, bidi controls, zero-width and
@@ -169,60 +163,48 @@ export const pluginLabelNameSchema = lazyZodSchema(() =>
     .refine((name) => name.trim().length > 0, 'name must not be blank')
     .refine(isPluginPlainLine, 'name must be one line of plain text')
 )
-const workspaceRenameParams = lazyZodSchema(() =>
-  z.strictObject({
-    workspaceId,
-    /** The name the sidebar shows. It replaces an automatic (branch) name or a person's rename. */
-    name: pluginLabelNameSchema
-  })
-)
-const workspaceRenameResult = lazyZodSchema(() => z.object({ name: z.string() }))
+const workspaceRenameParams = lazyStrictZodObject(() => ({
+  workspaceId,
+  /** The name the sidebar shows. It replaces an automatic (branch) name or a person's rename. */
+  name: pluginLabelNameSchema
+}))
+const workspaceRenameResult = lazyZodObject(() => ({ name: z.string() }))
 
-const terminalCreateParams = lazyZodSchema(() =>
-  z.strictObject({
-    workspaceId,
-    title: z.string().min(1).max(512).optional(),
-    /** Run in the new terminal's shell once it starts. */
-    command: z.string().min(1).max(TEXT_MAX).optional()
-  })
-)
-const terminalCreateResult = lazyZodSchema(() => z.object({ terminalId }))
+const terminalCreateParams = lazyStrictZodObject(() => ({
+  workspaceId,
+  title: z.string().min(1).max(512).optional(),
+  /** Run in the new terminal's shell once it starts. */
+  command: z.string().min(1).max(TEXT_MAX).optional()
+}))
+const terminalCreateResult = lazyZodObject(() => ({ terminalId }))
 
-const terminalReadParams = lazyZodSchema(() =>
-  z.strictObject({
-    terminalId,
-    /** The newest lines to return; default 200. */
-    maxLines: z.number().int().min(1).max(PLUGIN_TERMINAL_READ_MAX_LINES).optional()
-  })
-)
-const terminalReadResult = lazyZodSchema(() =>
-  z.object({
-    /** Plain text, oldest first, without escape sequences. */
-    lines: z.array(z.string()).max(PLUGIN_TERMINAL_READ_MAX_LINES),
-    /** Older output exists beyond `lines`. */
-    truncated: z.boolean()
-  })
-)
+const terminalReadParams = lazyStrictZodObject(() => ({
+  terminalId,
+  /** The newest lines to return; default 200. */
+  maxLines: z.number().int().min(1).max(PLUGIN_TERMINAL_READ_MAX_LINES).optional()
+}))
+const terminalReadResult = lazyZodObject(() => ({
+  /** Plain text, oldest first, without escape sequences. */
+  lines: z.array(z.string()).max(PLUGIN_TERMINAL_READ_MAX_LINES),
+  /** Older output exists beyond `lines`. */
+  truncated: z.boolean()
+}))
 
 /** An agent Mio knows: `claude`, `codex`, `antigravity`, ... */
 export const pluginAgentSchema = lazyZodSchema(() =>
   z.string().min(1).max(64).refine(isTuiAgent, 'unknown agent')
 )
 
-const agentLaunchParams = lazyZodSchema(() =>
-  z.strictObject({
-    workspaceId,
-    agent: pluginAgentSchema,
-    /** Sent to the agent as its first message. */
-    prompt: z.string().min(1).max(TEXT_MAX).optional()
-  })
-)
-const agentLaunchResult = lazyZodSchema(() =>
-  z.object({
-    /** The agent's terminal, as `terminal.read` and `terminal.sendText` take it. */
-    terminalId
-  })
-)
+const agentLaunchParams = lazyStrictZodObject(() => ({
+  workspaceId,
+  agent: pluginAgentSchema,
+  /** Sent to the agent as its first message. */
+  prompt: z.string().min(1).max(TEXT_MAX).optional()
+}))
+const agentLaunchResult = lazyZodObject(() => ({
+  /** The agent's terminal, as `terminal.read` and `terminal.sendText` take it. */
+  terminalId
+}))
 
 /** A `/`-separated path inside the workspace: not absolute, no `..`, no drive letter. */
 export function isPluginWorkspaceRelativePath(path: string): boolean {
@@ -235,26 +217,22 @@ export function isPluginWorkspaceRelativePath(path: string): boolean {
   )
 }
 
-const editorOpenParams = lazyZodSchema(() =>
-  z.strictObject({
-    workspaceId,
-    /** Relative to the workspace, `/`-separated; it must stay inside it. */
-    path: z
-      .string()
-      .min(1)
-      .max(ID_MAX)
-      .refine(isPluginWorkspaceRelativePath, 'path must be relative and inside the workspace')
-  })
-)
-const editorOpenResult = lazyZodSchema(() => z.object({ opened: z.literal(true) }))
+const editorOpenParams = lazyStrictZodObject(() => ({
+  workspaceId,
+  /** Relative to the workspace, `/`-separated; it must stay inside it. */
+  path: z
+    .string()
+    .min(1)
+    .max(ID_MAX)
+    .refine(isPluginWorkspaceRelativePath, 'path must be relative and inside the workspace')
+}))
+const editorOpenResult = lazyZodObject(() => ({ opened: z.literal(true) }))
 
-const commandsRunParams = lazyZodSchema(() =>
-  z.strictObject({
-    /** A built-in action, the same list `contributes.commands[].action` takes. */
-    action: z.enum(PLUGIN_COMMAND_ALIAS_ACTION_IDS)
-  })
-)
-const commandsRunResult = lazyZodSchema(() => z.object({ ran: z.literal(true) }))
+const commandsRunParams = lazyStrictZodObject(() => ({
+  /** A built-in action, the same list `contributes.commands[].action` takes. */
+  action: z.enum(PLUGIN_COMMAND_ALIAS_ACTION_IDS)
+}))
+const commandsRunResult = lazyZodObject(() => ({ ran: z.literal(true) }))
 
 export const PLUGIN_WORKSPACE_ACTIONS_API = {
   'workspace.list': spec({

@@ -1,21 +1,19 @@
 import { z } from 'zod'
 import { parseJsonOrNull } from '../../json-stream/parse-json-or-null'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject } from '../../schema/lazy-zod-schema'
 import { textGenerationFailure } from '../text-generation-failure-copy'
 
-const eventSchema = lazyZodSchema(() =>
-  z.object({
-    type: z.string(),
-    part: z.object({ id: z.string().optional(), text: z.string().optional() }).optional(),
-    error: z
-      .object({
-        name: z.string().optional(),
-        message: z.string().optional(),
-        data: z.object({ message: z.string().optional() }).optional()
-      })
-      .optional()
-  })
-)
+const eventSchema = lazyZodObject(() => ({
+  type: z.string(),
+  part: z.object({ id: z.string().optional(), text: z.string().optional() }).optional(),
+  error: z
+    .object({
+      name: z.string().optional(),
+      message: z.string().optional(),
+      data: z.object({ message: z.string().optional() }).optional()
+    })
+    .optional()
+}))
 
 /** `errorCode` marks Mio's own parse failures; an uncoded `error` is the agent's text. */
 export type GenerationOutputParse =

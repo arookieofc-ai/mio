@@ -1,17 +1,13 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
-import { claudeProviderHandle } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import { agentSessionSendBodyFingerprint } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import {
   closeTestAgentSessionRecordStores,
   openTestAgentSessionDatabase,
   openTestAgentSessionRecordStore
 } from '../../runtime/agent-session/records/agent-session-record-store-test-harness'
-import type { AgentSessionRecordStore } from '../../runtime/agent-session/records/agent-session-record-store'
 import { structuredAgentSessionForkBoundary } from '../agent-session-wire/acquisition/structured-agent-session-fork-boundary'
 import { agentSessionAttachmentStoreRoot } from '../agent-session-attachments/agent-session-attachment-references'
 import { openJournalDomainDatabase } from './database/journal-domain-database'
@@ -21,98 +17,25 @@ import { JournalForkPreparation } from './journal-fork-preparation'
 import { applyJournalForkStagePage } from './journal-fork-stage-page'
 import type { Stage } from './journal-fork-stage-state'
 import { JournalSqlScope } from './journal-sql-scope'
-import { SqlAgentSessionJournal } from './journal-sql-store'
-
-const BASE_TIME = 1_800_000_000_000
-const WORKSPACE_ID = 'workspace-1'
-const roots: string[] = []
-const openJournals: SqlAgentSessionJournal[] = []
-
-afterEach(async () => {
-  await Promise.allSettled(openJournals.splice(0).map((journal) => journal.close()))
-  await closeTestAgentSessionRecordStores()
-  for (const root of roots.splice(0)) {
-    await rm(root, { recursive: true, force: true })
-  }
-})
-
-async function createLiveRecord(store: AgentSessionRecordStore, sessionId: string, suffix: string) {
-  const reserved = await store.reserveOwner({
-    sessionId,
-    location: {
-      executionHostId: 'local',
-      wslDistro: null,
-      workspaceId: WORKSPACE_ID,
-      workspaceKind: 'git-worktree'
-    },
-    provider: 'claude',
-    accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: '/home/dev/.claude' },
-    expectedFence: null,
-    spawnToken: `spawn-${suffix}`,
-    claimKeyId: 'key-1',
-    handoffOperationId: null,
-    probe: { outcome: 'reservation-unused' },
-    operation: {
-      callerKey: 'client-1',
-      operationId: `${BASE_TIME}-${suffix.repeat(32)}`,
-      fingerprint: `fp-${suffix}`
-    },
-    now: BASE_TIME
-  })
-  const fence = reserved.record.lease.runtimeFence
-  await store.commitProcessIdentity({
-    sessionId,
-    fence,
-    process: {
-      hostId: 'local',
-      pid: 4001,
-      processStartTimeMs: BASE_TIME,
-      spawnToken: `spawn-${suffix}`
-    },
-    now: BASE_TIME
-  })
-  return store.proveOwner({
-    sessionId,
-    fence,
-    link: {
-      linkId: `link-${suffix}`,
-      handle: claudeProviderHandle(`provider-${suffix}`, null),
-      origin: 'created',
-      mintedAtFence: fence,
-      observedAt: BASE_TIME
-    },
-    now: BASE_TIME
-  })
-}
-
-const textMessage = (text: string) => ({
-  kind: 'message' as const,
-  role: 'user' as const,
-  blocks: [{ type: 'text' as const, text }]
-})
+import {
+  BASE_TIME,
+  WORKSPACE_ID,
+  createLiveRecord,
+  openForkJournal,
+  createForkRoot,
+  prepareForkSource,
+  textMessage
+} from './journal-fork-install.test-fixture'
 
 it('paginates fork headers past page 1 with clear floor and equal-sequence ties', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mio-fork-headers-'))
-  roots.push(root)
+  const root = await createForkRoot('mio-fork-headers-')
   const store = await openTestAgentSessionRecordStore(root)
   const sessionId = 'chat-headers-src'
   const record = await createLiveRecord(store, sessionId, '1')
   const database = await openTestAgentSessionDatabase(root)
-  const source = await SqlAgentSessionJournal.open({
-    database,
-    identity: {
-      sessionId,
-      workspaceId: WORKSPACE_ID,
-      hostId: 'local',
-      agent: 'claude',
-      providerHandle: claudeProviderHandle('provider-1', null)
-    },
-    now: () => BASE_TIME
-  })
-  openJournals.push(source)
+  const source = await openForkJournal(database, sessionId, '1')
   const epoch = source.physicalCursor().epoch
   await source.close()
-  openJournals.pop()
   await closeTestAgentSessionRecordStores()
 
   const { db } = openJournalDomainDatabase(journalDomainDatabasePath(root))
@@ -238,8 +161,7 @@ it('paginates fork headers past page 1 with clear floor and equal-sequence ties'
 })
 
 it('applyJournalForkStagePage omits empty auxiliary and clears completed auxiliary at slice budget', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mio-fork-stage-'))
-  roots.push(root)
+  const root = await createForkRoot('mio-fork-stage-')
   const { db } = openJournalDomainDatabase(join(root, 'journal.db'))
   try {
     const baseStage: Stage = {
@@ -346,82 +268,10 @@ it('applyJournalForkStagePage omits empty auxiliary and clears completed auxilia
 })
 
 it('SqlAgentSessionJournal persists the right physical epoch across fork install, child writes, reopen, and epoch-replace', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'mio-fork-epoch-'))
-  roots.push(root)
+  const root = await createForkRoot('mio-fork-epoch-')
   const store = await openTestAgentSessionRecordStore(root)
   const database = await openTestAgentSessionDatabase(root)
-  const sourceId = 'chat-epoch-src'
-  const sourceRecord = await createLiveRecord(store, sourceId, '3')
-  const source = await SqlAgentSessionJournal.open({
-    database,
-    identity: {
-      sessionId: sourceId,
-      workspaceId: WORKSPACE_ID,
-      hostId: 'local',
-      agent: 'claude',
-      providerHandle: claudeProviderHandle('provider-3', null)
-    },
-    now: () => BASE_TIME
-  })
-  openJournals.push(source)
-  const assistant = await source.appendItem(
-    { provider: 'claude', sessionId: sourceId, uuid: 'reply-1' },
-    {
-      kind: 'message',
-      role: 'assistant',
-      state: 'completed',
-      blocks: [{ type: 'text', text: 'hello' }]
-    },
-    {
-      fence: sourceRecord.lease.runtimeFence,
-      ownerFence: sourceRecord.lease.runtimeFence,
-      turnScope: AGENT_JOURNAL_THREAD_SCOPE
-    }
-  )
-
-  const stageInto = async (targetId: string, suffix: string) => {
-    const targetRecord = await createLiveRecord(store, targetId, suffix)
-    const target = await SqlAgentSessionJournal.open({
-      database,
-      identity: {
-        sessionId: targetId,
-        workspaceId: WORKSPACE_ID,
-        hostId: 'local',
-        agent: 'claude',
-        providerHandle: claudeProviderHandle(`provider-${suffix}`, null)
-      },
-      now: () => BASE_TIME
-    })
-    openJournals.push(target)
-    const read = await source.reads.forkBoundary(assistant.itemId, undefined, true)
-    const boundary = structuredAgentSessionForkBoundary(
-      read.snapshot,
-      sourceRecord,
-      assistant.itemId,
-      'tip'
-    )
-    const copy = await database.prepareForkCopy({
-      source: {
-        sessionId: sourceId,
-        throughItemId: assistant.itemId,
-        capability: 'tip',
-        retained: boundary!.retained,
-        location: sourceRecord.location,
-        submissionsToken: read.submissionsToken
-      }
-    })
-    const installation = await target.stageFork(copy, {
-      fence: targetRecord.lease.runtimeFence,
-      operationId: `${BASE_TIME}-${suffix.repeat(32)}`,
-      fingerprint: `fork-${suffix}`
-    })
-    const receipt = store.conversationReceipts.forkBoundary(targetId, {
-      sessionId: sourceId,
-      itemId: assistant.itemId,
-      childBoundary: { kind: 'start' }
-    })
-    return { target, targetRecord, installation, receipt }
-  }
+  const stageInto = await prepareForkSource(store, database, 'chat-epoch-src')
 
   const plain = await stageInto('chat-epoch-plain', '4')
   const plainCommit = await plain.target.write({ kind: 'fork-install' }, () => ({
@@ -445,18 +295,7 @@ it('SqlAgentSessionJournal persists the right physical epoch across fork install
     }
   )
   await plain.target.close()
-  const reopenedPlain = await SqlAgentSessionJournal.open({
-    database,
-    identity: {
-      sessionId: 'chat-epoch-plain',
-      workspaceId: WORKSPACE_ID,
-      hostId: 'local',
-      agent: 'claude',
-      providerHandle: claudeProviderHandle('provider-4', null)
-    },
-    now: () => BASE_TIME
-  })
-  openJournals.push(reopenedPlain)
+  const reopenedPlain = await openForkJournal(database, 'chat-epoch-plain', '4')
   expect(reopenedPlain.physicalCursor().epoch).toBe(plainEpoch)
   const plainHistory = await reopenedPlain.history({ direction: 'tail', limit: 10 })
   expect(plainHistory.result.ok).toBe(true)

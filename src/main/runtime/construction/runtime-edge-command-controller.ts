@@ -121,14 +121,25 @@ const BROWSER_COMMAND_NAMES = [
 function bindPrefixedMethods<T extends object>(
   instance: T,
   prefix: string
-): Partial<PublicMethods<T>> {
+): Partial<PublicMethods<T>>
+function bindPrefixedMethods(
+  instance: Record<string, unknown>,
+  prefix: string
+): Record<string, unknown> {
   const bound: Record<string, unknown> = {}
-  for (const name of Object.getOwnPropertyNames(Object.getPrototypeOf(instance))) {
+  const names = new Set([
+    ...Object.getOwnPropertyNames(Object.getPrototypeOf(instance)),
+    ...Object.keys(instance)
+  ])
+  for (const name of names) {
     if (name.startsWith(prefix)) {
-      bound[name] = (instance[name as keyof T] as (...args: unknown[]) => unknown).bind(instance)
+      const value = instance[name]
+      if (typeof value === 'function') {
+        bound[name] = value.bind(instance)
+      }
     }
   }
-  return bound as Partial<PublicMethods<T>>
+  return bound
 }
 
 function bindBrowserMethods<T extends object>(

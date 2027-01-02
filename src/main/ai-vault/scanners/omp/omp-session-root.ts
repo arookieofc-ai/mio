@@ -1,18 +1,10 @@
-import { access, readdir } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, normalize, parse, resolve, win32 } from 'node:path'
+import { pathExists } from '../../../filesystem/path-exists'
 import { readEnvironmentVariable } from '../../../../shared/shell/launch/environment-overlay'
 import { normalizeAgentSessionsDir } from '../../discovery/agent-session-directories'
 import { normalizedOmpProfile } from '../../../../shared/agent-launch/startup/omp-profile'
-
-async function pathExists(targetPath: string): Promise<boolean> {
-  try {
-    await access(targetPath)
-    return true
-  } catch {
-    return false
-  }
-}
 
 function safeRoot(value: string): string {
   const trimmed = value.trim()

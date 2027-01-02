@@ -39,6 +39,14 @@ export const ORCHESTRATION_DISPATCH_HANDLER: Record<string, CommandHandler> = {
   }
 }
 
+const retiredCoordinatorCommand: CommandHandler = async () => {
+  throw new RuntimeClientError(
+    'orchestration_migration_required',
+    'The legacy automatic coordinator command is retired. No effects were applied.',
+    orchestrationMigrationData('command_retired')
+  )
+}
+
 export const ORCHESTRATION_DISPATCH_INSPECTION_HANDLERS: Record<string, CommandHandler> = {
   'orchestration dispatch-show': async ({ flags, client, cwd, json }) => {
     const showPreamble = flags.has('preamble') ? true : undefined
@@ -68,19 +76,6 @@ export const ORCHESTRATION_DISPATCH_INSPECTION_HANDLERS: Record<string, CommandH
     })
   },
 
-  'orchestration coordinator-start': async () => {
-    throw new RuntimeClientError(
-      'orchestration_migration_required',
-      'The legacy automatic coordinator command is retired. No effects were applied.',
-      orchestrationMigrationData('command_retired')
-    )
-  },
-
-  'orchestration coordinator-stop': async () => {
-    throw new RuntimeClientError(
-      'orchestration_migration_required',
-      'The legacy automatic coordinator command is retired. No effects were applied.',
-      orchestrationMigrationData('command_retired')
-    )
-  }
+  'orchestration coordinator-start': retiredCoordinatorCommand,
+  'orchestration coordinator-stop': retiredCoordinatorCommand
 }

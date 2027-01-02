@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline'
 import type { AiVaultSession } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import { openTranscriptReadStream } from '../../native-chat/transcript-filesystem/wsl-transcript-fs-access'
 import { WslTranscriptFsError } from '../../native-chat/transcript-filesystem/wsl-transcript-fs-error'
-import type { ResumableSessionParseState } from '../session-scanner-types'
+import type { FileWithMtime, ResumableSessionParseState } from '../session-scanner-types'
 import type { TranscriptMessageSink } from '../transcripts/session-transcript-consumers'
 import {
   throwIfAiVaultScanCancelled,
@@ -21,6 +21,21 @@ function openSessionTranscriptLines(path: string, signal?: AbortSignal) {
       input.destroy()
     }
   }
+}
+
+export function sessionFileParser(
+  createState: (
+    file: FileWithMtime,
+    messages?: TranscriptMessageSink
+  ) => ResumableSessionParseState,
+  options?: { closeInput: true }
+) {
+  return async (
+    file: FileWithMtime,
+    platform: NodeJS.Platform = process.platform,
+    messages?: TranscriptMessageSink
+  ): Promise<AiVaultSession | null> =>
+    foldSessionTranscriptFile(file.path, platform, () => createState(file, messages), options)
 }
 
 export async function foldSessionTranscriptFile(

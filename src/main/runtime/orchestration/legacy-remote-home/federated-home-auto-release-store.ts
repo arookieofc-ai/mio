@@ -68,7 +68,7 @@ export function isFederatedHomeAutoReleaseArmed(
   )
 }
 
-const federatedHomeAutoReleaseStoreMethods = {
+export const federatedHomeAutoReleaseStoreMethods = {
   armFederatedHomeAutoRelease,
   endFederatedHomeAutoRelease,
   claimDueFederatedHomeAutoReleases,
@@ -76,7 +76,3 @@ const federatedHomeAutoReleaseStoreMethods = {
 }
 
 export type FederatedHomeAutoReleaseStoreMethods = typeof federatedHomeAutoReleaseStoreMethods
-
-export function attachFederatedHomeAutoReleaseStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, federatedHomeAutoReleaseStoreMethods)
-}

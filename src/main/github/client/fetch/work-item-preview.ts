@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import type { GitHubRepositoryIdentity } from '../../../../shared/github/repositories/repository-identity'
 import { ghExecFileAsync } from '../../../git/command-runner/hosted-cli/gh-exec-file'
 import { extractExecError } from '../../../git/command-runner/process-capture/exec-error'
@@ -43,21 +43,19 @@ const NUMBER_PREVIEW_QUERY = `query($owner: String!, $repo: String!, $number: In
   }
 }`
 
-const actorSchema = lazyZodSchema(() => z.object({ login: z.string(), avatarUrl: z.string() }))
+const actorSchema = lazyZodObject(() => ({ login: z.string(), avatarUrl: z.string() }))
 const labeledActorSchema = lazyZodSchema(() => actorSchema.extend({ __typename: z.string() }))
 const connection = <T extends z.ZodType>(node: T) =>
   z.object({ nodes: z.array(node), pageInfo: z.object({ hasNextPage: z.literal(false) }) })
-const commonSchema = lazyZodSchema(() =>
-  z.object({
-    number: z.number().int().positive(),
-    title: z.string(),
-    url: z.string(),
-    updatedAt: z.string(),
-    author: labeledActorSchema.nullable(),
-    labels: connection(z.object({ name: z.string(), color: z.string().nullish() })),
-    assignees: connection(actorSchema)
-  })
-)
+const commonSchema = lazyZodObject(() => ({
+  number: z.number().int().positive(),
+  title: z.string(),
+  url: z.string(),
+  updatedAt: z.string(),
+  author: labeledActorSchema.nullable(),
+  labels: connection(z.object({ name: z.string(), color: z.string().nullish() })),
+  assignees: connection(actorSchema)
+}))
 const previewSchema = lazyZodSchema(() =>
   z.discriminatedUnion('__typename', [
     commonSchema.extend({
@@ -89,12 +87,10 @@ const previewSchema = lazyZodSchema(() =>
     })
   ])
 )
-const previewResponseSchema = lazyZodSchema(() =>
-  z.object({
-    data: z.object({ repository: z.object({ issueOrPullRequest: previewSchema }) }),
-    errors: z.array(z.unknown()).optional()
-  })
-)
+const previewResponseSchema = lazyZodObject(() => ({
+  data: z.object({ repository: z.object({ issueOrPullRequest: previewSchema }) }),
+  errors: z.array(z.unknown()).optional()
+}))
 
 async function readNumberPreview(
   repository: GitHubRepositoryIdentity,

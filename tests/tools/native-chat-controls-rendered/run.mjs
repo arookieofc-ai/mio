@@ -1,12 +1,11 @@
-import { _electron as electron, expect } from '@stablyai/playwright-test'
-import { build as buildMain } from 'esbuild'
-import { build as buildRenderer } from 'vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
-import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs'
+import { expect } from '@stablyai/playwright-test'
+import {
+  fixtureUrl,
+  launchHiddenElectronFixture
+} from '../rendered-fixture/hidden-electron-fixture.mjs'
+import { realpathSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
 
 expect(process.env.MIO_BACKGROUND_LAUNCH).toBe('1')
 expect(process.env.MIO_DISABLE_MACOS_LOGIN_SHELL).toBe('1')
@@ -30,42 +29,18 @@ for (const name of [
   const directory = realpathSync(process.env[name])
   expect(directory === home || directory.startsWith(home + path.sep), name).toBe(true)
 }
-const root = fileURLToPath(new URL('../../../', import.meta.url))
-const parent = path.join(root, '.bench-fixtures')
-mkdirSync(parent, { recursive: true })
 const reuse = process.argv[2]
-const output = reuse ? realpathSync(reuse) : mkdtempSync(path.join(parent, 'native-chat-controls-'))
-expect(path.dirname(output)).toBe(realpathSync(parent))
-const main = path.join(output, 'main.cjs')
-if (!reuse) {
-  await buildMain({
-    entryPoints: [path.join(root, 'tests/tools/benchmarks/spinner-rendering/main.ts')],
-    outfile: main,
-    bundle: true,
-    platform: 'node',
-    format: 'cjs',
-    external: ['electron']
-  })
-  await buildRenderer({
-    configFile: false,
-    root: import.meta.dirname,
-    base: './',
-    logLevel: 'silent',
-    plugins: [react(), tailwindcss()],
-    resolve: { alias: { '@': path.join(root, 'src/renderer/src') } },
-    build: { outDir: path.join(output, 'renderer'), emptyOutDir: true }
-  })
-}
-const { ELECTRON_RUN_AS_NODE: _node, ...env } = process.env
-const app = await electron.launch({
-  args: [main, '--password-store=basic', '--use-mock-keychain'],
-  env
+const { app, output } = await launchHiddenElectronFixture({
+  fixtureDir: import.meta.dirname,
+  outputPrefix: 'native-chat-controls',
+  reuseOutput: reuse,
+  electronArgs: ['--password-store=basic', '--use-mock-keychain']
 })
 try {
   const page = await app.firstWindow()
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
-  const url = pathToFileURL(path.join(output, 'renderer/index.html')).href
+  const url = fixtureUrl(output).href
   const search = page.getByRole('search')
   const next = page.getByRole('button', { name: 'Next match', exact: true })
   async function openFind() {

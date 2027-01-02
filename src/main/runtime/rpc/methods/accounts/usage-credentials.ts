@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { accountsAdminMethod, workspaceMethod } from '../method-by-permission'
 import {
   UsageCredentialApiKeyParams,
   UsageCredentialSessionCookieParams
@@ -32,95 +32,61 @@ import { refreshAfterCredentialChange } from '../../../../ipc/accounts/credentia
 // Host pollers own these keys; replies expose presence/protection only. Hosts without pollers refuse calls (including WSL).
 // Never overwrite keys sealed by another Mio app; forgetting them is allowed.
 export const USAGE_CREDENTIAL_METHODS = [
-  defineMethod({
-    name: 'accounts.minimaxCredentialsStatus',
-    permission: 'workspace',
-    params: null,
-    handler: async (_, { runtime }) => {
-      runtime.requireUsageRateLimits()
-      return getMiniMaxCredentialsStatus()
-    }
+  workspaceMethod('accounts.minimaxCredentialsStatus', null, async (_, { runtime }) => {
+    runtime.requireUsageRateLimits()
+    return getMiniMaxCredentialsStatus()
   }),
-  defineMethod({
-    name: 'accounts.minimaxSaveApiKey',
-    permission: 'accounts-admin',
-    params: UsageCredentialApiKeyParams,
-    handler: async ({ apiKey }, { runtime }) => {
+  accountsAdminMethod(
+    'accounts.minimaxSaveApiKey',
+    UsageCredentialApiKeyParams,
+    async ({ apiKey }, { runtime }) => {
       const rateLimits = runtime.requireUsageRateLimits()
       await assertMiniMaxCredentialOpensHere('apiKey')
       return saveMiniMaxApiKeyCredential(rateLimits, apiKey)
     }
+  ),
+  accountsAdminMethod('accounts.minimaxClearApiKey', null, async (_, { runtime }) => {
+    const rateLimits = runtime.requireUsageRateLimits()
+    return clearMiniMaxApiKeyCredential(rateLimits)
   }),
-  defineMethod({
-    name: 'accounts.minimaxClearApiKey',
-    permission: 'accounts-admin',
-    params: null,
-    handler: async (_, { runtime }) => {
-      const rateLimits = runtime.requireUsageRateLimits()
-      return clearMiniMaxApiKeyCredential(rateLimits)
-    }
-  }),
-  defineMethod({
-    name: 'accounts.minimaxSaveSessionCookie',
-    permission: 'accounts-admin',
-    params: UsageCredentialSessionCookieParams,
-    handler: async ({ cookie }, { runtime }) => {
+  accountsAdminMethod(
+    'accounts.minimaxSaveSessionCookie',
+    UsageCredentialSessionCookieParams,
+    async ({ cookie }, { runtime }) => {
       const rateLimits = runtime.requireUsageRateLimits()
       await assertMiniMaxCredentialOpensHere('cookie')
       return saveMiniMaxSessionCookieCredential(rateLimits, cookie)
     }
+  ),
+  accountsAdminMethod('accounts.minimaxClearSessionCookie', null, async (_, { runtime }) => {
+    const rateLimits = runtime.requireUsageRateLimits()
+    return clearMiniMaxSessionCookieCredential(rateLimits)
   }),
-  defineMethod({
-    name: 'accounts.minimaxClearSessionCookie',
-    permission: 'accounts-admin',
-    params: null,
-    handler: async (_, { runtime }) => {
-      const rateLimits = runtime.requireUsageRateLimits()
-      return clearMiniMaxSessionCookieCredential(rateLimits)
-    }
+  workspaceMethod('accounts.zcodePlanCredentialsStatus', null, async (_, { runtime }) => {
+    runtime.requireUsageRateLimits()
+    return getZcodePlanCredentialsStatus()
   }),
-  defineMethod({
-    name: 'accounts.zcodePlanCredentialsStatus',
-    permission: 'workspace',
-    params: null,
-    handler: async (_, { runtime }) => {
-      runtime.requireUsageRateLimits()
-      return getZcodePlanCredentialsStatus()
-    }
-  }),
-  defineMethod({
-    name: 'accounts.zcodePlanSaveApiKey',
-    permission: 'accounts-admin',
-    params: UsageCredentialApiKeyParams,
-    handler: async ({ apiKey }, { runtime }) => {
+  accountsAdminMethod(
+    'accounts.zcodePlanSaveApiKey',
+    UsageCredentialApiKeyParams,
+    async ({ apiKey }, { runtime }) => {
       const rateLimits = runtime.requireUsageRateLimits()
       await assertZcodePlanApiKeyOpensHere()
       return saveZcodePlanApiKeyCredential(rateLimits, apiKey)
     }
+  ),
+  accountsAdminMethod('accounts.zcodePlanClearApiKey', null, async (_, { runtime }) => {
+    const rateLimits = runtime.requireUsageRateLimits()
+    return clearZcodePlanApiKeyCredential(rateLimits)
   }),
-  defineMethod({
-    name: 'accounts.zcodePlanClearApiKey',
-    permission: 'accounts-admin',
-    params: null,
-    handler: async (_, { runtime }) => {
-      const rateLimits = runtime.requireUsageRateLimits()
-      return clearZcodePlanApiKeyCredential(rateLimits)
-    }
+  workspaceMethod('accounts.opencodeGoCredentialsStatus', null, async (_, { runtime }) => {
+    runtime.requireUsageRateLimits()
+    return { apiKeyConfigured: await hasOpenCodeGoApiKey() }
   }),
-  defineMethod({
-    name: 'accounts.opencodeGoCredentialsStatus',
-    permission: 'workspace',
-    params: null,
-    handler: async (_, { runtime }) => {
-      runtime.requireUsageRateLimits()
-      return { apiKeyConfigured: await hasOpenCodeGoApiKey() }
-    }
-  }),
-  defineMethod({
-    name: 'accounts.opencodeGoSaveApiKey',
-    permission: 'accounts-admin',
-    params: UsageCredentialApiKeyParams,
-    handler: async ({ apiKey }, { runtime }) => {
+  accountsAdminMethod(
+    'accounts.opencodeGoSaveApiKey',
+    UsageCredentialApiKeyParams,
+    async ({ apiKey }, { runtime }) => {
       const rateLimits = runtime.requireUsageRateLimits()
       if (
         (await savedCredentialUnreadable(openCodeGoApiKeyEnvelopeFile())) === 'sealed-elsewhere'
@@ -135,20 +101,15 @@ export const USAGE_CREDENTIAL_METHODS = [
       )
       return { apiKeyConfigured: await hasOpenCodeGoApiKey() }
     }
-  }),
-  defineMethod({
-    name: 'accounts.opencodeGoClearApiKey',
-    permission: 'accounts-admin',
-    params: null,
-    handler: async (_, { runtime }) => {
-      const rateLimits = runtime.requireUsageRateLimits()
-      await clearOpenCodeGoApiKey()
-      refreshAfterCredentialChange(
-        rateLimits,
-        (service) => service.invalidateOpenCodeGoCredentialState({ apiKeyCleared: true }),
-        '[opencode-go] failed to trigger rate-limit refresh after clear:'
-      )
-      return { apiKeyConfigured: await hasOpenCodeGoApiKey() }
-    }
+  ),
+  accountsAdminMethod('accounts.opencodeGoClearApiKey', null, async (_, { runtime }) => {
+    const rateLimits = runtime.requireUsageRateLimits()
+    await clearOpenCodeGoApiKey()
+    refreshAfterCredentialChange(
+      rateLimits,
+      (service) => service.invalidateOpenCodeGoCredentialState({ apiKeyCleared: true }),
+      '[opencode-go] failed to trigger rate-limit refresh after clear:'
+    )
+    return { apiKeyConfigured: await hasOpenCodeGoApiKey() }
   })
 ] as const

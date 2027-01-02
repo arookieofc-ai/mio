@@ -3,7 +3,8 @@ import type { BotWorkListResult } from '../../../../shared/bots/bot-work-list'
 import type { Bot } from '../../../../shared/bot-types'
 import { BotWorkForget, BotWorkList } from '../../../../shared/rpc-contract/bots-work-params'
 import { botOfSession } from '../../../bots/bot-session-tabs'
-import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import { InvalidArgumentError, type RpcContext } from '../core'
 
 /** A session id names a chat only on its own host, so a paired client's claim names none. */
 function callerOf(callerSessionId: string | undefined, context: RpcContext): string | undefined {
@@ -29,24 +30,18 @@ function botOf(params: { botId?: string; callerSessionId?: string }, context: Rp
 }
 
 export const BOT_WORK_METHODS = [
-  defineMethod({
-    name: 'bots.work.list',
-    permission: 'workspace',
-    params: BotWorkList,
-    handler: async (params, context): Promise<BotWorkListResult> => {
+  workspaceMethod(
+    'bots.work.list',
+    BotWorkList,
+    async (params, context): Promise<BotWorkListResult> => {
       context.runtime.bots.assertEnabled()
       const bot = botOf(params, context)
       return { items: await context.runtime.botWork.list(bot.id), botName: bot.name }
     }
-  }),
-  defineMethod({
-    name: 'bots.work.forget',
-    permission: 'workspace',
-    params: BotWorkForget,
-    handler: async (params, context) => {
-      context.runtime.bots.assertEnabled()
-      const caller = callerOf(params.callerSessionId, context)
-      return { forgotten: caller ? await context.runtime.botWork.forget(caller) : false }
-    }
+  ),
+  workspaceMethod('bots.work.forget', BotWorkForget, async (params, context) => {
+    context.runtime.bots.assertEnabled()
+    const caller = callerOf(params.callerSessionId, context)
+    return { forgotten: caller ? await context.runtime.botWork.forget(caller) : false }
   })
 ]

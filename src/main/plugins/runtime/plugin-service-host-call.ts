@@ -20,7 +20,6 @@ import type {
   PluginSurface
 } from '../../../shared/plugins/frames/plugin-protocol'
 import { executePluginHostCallRequest } from '../workers/host-api/plugin-host-call-adapter'
-import { getPluginHostRendererActions } from '../view/plugin-host-renderer-actions'
 import type { PluginServiceOptions } from '../plugin-service-options'
 
 /** Who made a call: the open panel (frames only), and its host window's WebContents for desktop
@@ -88,7 +87,7 @@ export function resolvePluginServiceHostCallPolicy(input: {
           pluginsDataDir: input.pluginsDataDir,
           desktop: input.desktop,
           panels: input.panels,
-          renderer: getPluginHostRendererActions(),
+          renderer: null,
           declaredSettings: plugin?.manifest.contributes.settings,
           statusBar: input.sinks.statusBar,
           appearance: input.sinks.appearance,

@@ -1,3 +1,5 @@
+import type { RpcMethodName } from '../../../../../shared/rpc-contract/rpc-params-catalog.generated'
+import type { RpcSendParams } from '../../../../../shared/rpc-contract/rpc-send-params'
 import { translate } from '@/i18n/i18n'
 import { requireWslAccountDistro } from '@/lib/provider-accounts/account-runtime-label'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
@@ -93,21 +95,64 @@ function subscribeCodexPendingLoginUrl(callback: (url: string | null) => void): 
   }
 }
 
-export function createClaudeAccountsApi(): PreloadApi['claudeAccounts'] {
+type AccountApis = {
+  Claude: PreloadApi['claudeAccounts']
+  Codex: PreloadApi['codexAccounts']
+}
+
+type AccountMutation =
+  | `accounts.${'select' | 'remove' | 'rename'}${keyof AccountApis}`
+  | `accounts.select${keyof AccountApis}ForTarget`
+
+function accountActions<Provider extends keyof AccountApis>(provider: Provider) {
+  type Api = AccountApis[Provider]
+  type State = Awaited<ReturnType<Api['list']>>
+
+  function mutate(method: AccountMutation, params: RpcSendParams<AccountMutation>) {
+    return callRuntimeResult<State>(method, params, ACCOUNT_MUTATION_TIMEOUT_MS)
+  }
+
   return {
-    list: async () => (await fetchAccountsSnapshot(false)).claude,
-    add: (args) =>
-      callRuntimeResult<ClaudeRateLimitAccountsState>(
-        'accounts.addClaude',
+    add: (args?: Parameters<Api['add']>[0]) =>
+      callRuntimeResult<State>(
+        `accounts.add${provider}` satisfies RpcMethodName,
         args ?? {},
         ACCOUNT_LOGIN_TIMEOUT_MS
       ),
     cancelPendingLogin: () =>
       callRuntimeResult<{ canceled: boolean }>(
-        'accounts.cancelClaudePendingLogin',
+        `accounts.cancel${provider}PendingLogin` satisfies RpcMethodName,
         null,
         ACCOUNT_MUTATION_TIMEOUT_MS
       ).then((res) => res.canceled),
+    remove: ({ accountId }: Parameters<Api['remove']>[0]) =>
+      mutate(`accounts.remove${provider}`, { accountId }),
+    rename: ({ accountId, displayName }: Parameters<Api['rename']>[0]) =>
+      mutate(`accounts.rename${provider}`, { accountId, displayName }).catch((error: unknown) => {
+        throw renameUnsupportedOnOldHost(error, null)
+      }),
+    select: ({ accountId, runtime, wslDistro }: Parameters<Api['select']>[0]) => {
+      // This window moves running Claude sessions itself; the host window must not too.
+      const move = provider === 'Claude' ? { movesRunningSessions: true as const } : {}
+      // A null WSL selection must clear only that distro's lane.
+      if (runtime === 'wsl' && accountId === null) {
+        return mutate(`accounts.select${provider}ForTarget`, {
+          accountId,
+          target: { runtime, wslDistro: requireWslAccountDistro(wslDistro) },
+          ...move
+        })
+      }
+      return mutate(`accounts.select${provider}`, { accountId, ...move })
+    }
+  }
+}
+
+export function createClaudeAccountsApi(): PreloadApi['claudeAccounts'] {
+  const { add, cancelPendingLogin, remove, rename, select } = accountActions('Claude')
+  return {
+    list: async () => (await fetchAccountsSnapshot(false)).claude,
+    add,
+    cancelPendingLogin,
     reauthenticate: ({ accountId, copyLink }) =>
       callRuntimeResult<ClaudeRateLimitAccountsState>(
         'accounts.reauthenticateClaude',
@@ -122,57 +167,18 @@ export function createClaudeAccountsApi(): PreloadApi['claudeAccounts'] {
       )
         .then((res) => res.url)
         .catch(() => null),
-    remove: ({ accountId }) =>
-      callRuntimeResult<ClaudeRateLimitAccountsState>(
-        'accounts.removeClaude',
-        { accountId },
-        ACCOUNT_MUTATION_TIMEOUT_MS
-      ),
-    rename: ({ accountId, displayName }) =>
-      callRuntimeResult<ClaudeRateLimitAccountsState>(
-        'accounts.renameClaude',
-        { accountId, displayName },
-        ACCOUNT_MUTATION_TIMEOUT_MS
-      ).catch((error: unknown) => {
-        throw renameUnsupportedOnOldHost(error, null)
-      }),
-    select: ({ accountId, runtime, wslDistro }) => {
-      if (runtime === 'wsl' && accountId === null) {
-        return callRuntimeResult<ClaudeRateLimitAccountsState>(
-          'accounts.selectClaudeForTarget',
-          {
-            accountId,
-            target: { runtime, wslDistro: requireWslAccountDistro(wslDistro) },
-            movesRunningSessions: true
-          },
-          ACCOUNT_MUTATION_TIMEOUT_MS
-        )
-      }
-      return callRuntimeResult<ClaudeRateLimitAccountsState>(
-        'accounts.selectClaude',
-        // This window's switcher moves running sessions itself; the host window must not too.
-        { accountId, movesRunningSessions: true },
-        ACCOUNT_MUTATION_TIMEOUT_MS
-      )
-    }
+    remove,
+    rename,
+    select
   }
 }
 
 export function createCodexAccountsApi(): PreloadApi['codexAccounts'] {
+  const { add, cancelPendingLogin, remove, rename, select } = accountActions('Codex')
   return {
     list: async () => (await fetchAccountsSnapshot(false)).codex,
-    add: (args) =>
-      callRuntimeResult<CodexRateLimitAccountsState>(
-        'accounts.addCodex',
-        args ?? {},
-        ACCOUNT_LOGIN_TIMEOUT_MS
-      ),
-    cancelPendingLogin: () =>
-      callRuntimeResult<{ canceled: boolean }>(
-        'accounts.cancelCodexPendingLogin',
-        null,
-        ACCOUNT_MUTATION_TIMEOUT_MS
-      ).then((res) => res.canceled),
+    add,
+    cancelPendingLogin,
     getPendingLoginUrl: () => pollCodexPendingLoginUrl(),
     onPendingLoginUrlChanged: subscribeCodexPendingLoginUrl,
     reauthenticate: ({ accountId, activateIfSelectionWasEmpty }) =>
@@ -184,33 +190,9 @@ export function createCodexAccountsApi(): PreloadApi['codexAccounts'] {
         },
         ACCOUNT_LOGIN_TIMEOUT_MS
       ),
-    remove: ({ accountId }) =>
-      callRuntimeResult<CodexRateLimitAccountsState>(
-        'accounts.removeCodex',
-        { accountId },
-        ACCOUNT_MUTATION_TIMEOUT_MS
-      ),
-    rename: ({ accountId, displayName }) =>
-      callRuntimeResult<CodexRateLimitAccountsState>(
-        'accounts.renameCodex',
-        { accountId, displayName },
-        ACCOUNT_MUTATION_TIMEOUT_MS
-      ).catch((error: unknown) => {
-        throw renameUnsupportedOnOldHost(error, null)
-      }),
-    // Why: a WSL lane needs the targeted RPC, or a null selection would clear the host lane.
-    select: ({ accountId, runtime, wslDistro }) =>
-      runtime === 'wsl' && accountId === null
-        ? callRuntimeResult<CodexRateLimitAccountsState>(
-            'accounts.selectCodexForTarget',
-            { accountId, target: { runtime, wslDistro: requireWslAccountDistro(wslDistro) } },
-            ACCOUNT_MUTATION_TIMEOUT_MS
-          )
-        : callRuntimeResult<CodexRateLimitAccountsState>(
-            'accounts.selectCodex',
-            { accountId },
-            ACCOUNT_MUTATION_TIMEOUT_MS
-          ),
+    remove,
+    rename,
+    select,
     // PTY host owns launch-account records; return no stale panes instead of rejecting the sweep.
     listStalePanes: () => Promise.resolve([]),
     // No web-owned lane records; empty results let every pane use derivation.

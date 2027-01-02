@@ -1,5 +1,5 @@
 import { Files } from 'lucide-react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SettingsUsageGuide, type SettingsUsageStep } from '../section-layout/SettingsUsageGuide'
@@ -14,10 +14,7 @@ import { MIO_CLOUD_TEAM_POLICY_FLAGS } from '../../../../../shared/mio-profiles/
 export function ArtifactsSettingsPane({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => Promise<void>
-}): React.JSX.Element {
+}: SettingsBinding<Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const openArtifactsPage = useAppStore((state) => state.openArtifactsPage)
   const authStatus = useAppStore((state) => state.mioProfileAuthStatus)

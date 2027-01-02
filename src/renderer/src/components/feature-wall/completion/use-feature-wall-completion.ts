@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { FeatureWallWorkflowId } from '../../../../../shared/feature-education/explore/feature-wall-workflows'
-import type { AgentsStepId } from '../../../../../shared/feature-education/explore/agents-orchestration-steps'
-import type { WorkbenchStepId } from '../../../../../shared/feature-education/explore/workbench-steps'
-import type { ReviewStepId } from '../../../../../shared/feature-education/explore/review-steps'
+import { FEATURE_WALL_WORKFLOW_IDS } from '../../../../../shared/feature-education/explore/feature-wall-workflows'
 import type { FeatureWallTourDepthSummary } from '../../../../../shared/feature-education/explore/feature-wall-tour-depth'
 import {
   getCommitMessageAgentCapability,
@@ -15,24 +12,37 @@ import {
   FEATURE_WALL_AGENT_STEP_IDS,
   FEATURE_WALL_REVIEW_STEP_IDS,
   FEATURE_WALL_WORKBENCH_STEP_IDS,
-  getFeatureWallCompletionProgress
+  getFeatureWallCompletionProgress,
+  type FeatureWallCompletionProgress
 } from './feature-wall-completion-progress'
 import { hasFeatureWallUsageTracking } from './feature-wall-usage-tracking'
-import { usePersistedFeatureWallCompletion } from './use-persisted-feature-wall-completion'
+import {
+  usePersistedFeatureWallCompletion,
+  type PersistedFeatureWallCompletionState
+} from './use-persisted-feature-wall-completion'
 import { useFeatureWallSessionDepth } from './use-feature-wall-session-depth'
 import { useMountedRef } from '@/hooks/useMountedRef'
 
-export type FeatureWallCompletionState = {
-  workflowDone: Record<FeatureWallWorkflowId, boolean>
-  agentStepDone: Record<AgentsStepId, boolean>
-  workbenchStepDone: Record<WorkbenchStepId, boolean>
-  reviewStepDone: Record<ReviewStepId, boolean>
-  markWorkflowVisited: (id: FeatureWallWorkflowId) => void
-  markAgentStepVisited: (id: AgentsStepId) => void
-  markWorkbenchStepVisited: (id: WorkbenchStepId) => void
-  markReviewStepVisited: (id: ReviewStepId) => void
-  refreshUsageAccountState: () => Promise<void>
-  getTourDepthSummary: () => FeatureWallTourDepthSummary
+export type FeatureWallCompletionState = FeatureWallCompletionProgress &
+  Pick<
+    PersistedFeatureWallCompletionState,
+    | 'markWorkflowVisited'
+    | 'markAgentStepVisited'
+    | 'markWorkbenchStepVisited'
+    | 'markReviewStepVisited'
+  > & {
+    refreshUsageAccountState: () => Promise<void>
+    getTourDepthSummary: () => FeatureWallTourDepthSummary
+  }
+
+function useRecordVisit<Id>(persist: (id: Id) => void, track: (id: Id) => void) {
+  return useCallback(
+    (id: Id) => {
+      persist(id)
+      track(id)
+    },
+    [track, persist]
+  )
 }
 
 export function useFeatureWallCompletion(
@@ -150,42 +160,41 @@ export function useFeatureWallCompletion(
     }
   }, [isOpen, readUsageAccountState])
 
-  const currentProgress = useMemo(
-    () =>
-      getFeatureWallCompletionProgress({
-        visitedWorkflows,
-        visitedAgentSteps,
-        visitedWorkbenchSteps,
-        visitedReviewSteps,
-        hasConnectedTaskSource,
-        isCheckingTaskSources,
-        hasUsageAccount,
-        orchestrationSkillInstalled,
-        browserUseSkillInstalled,
-        githubConfigured,
-        aiCommitPrConfigured
-      }),
-    [
-      aiCommitPrConfigured,
+  const { inputs, currentProgress } = useMemo(() => {
+    const inputs = {
+      visitedWorkflows,
+      visitedAgentSteps,
+      visitedWorkbenchSteps,
+      visitedReviewSteps,
+      hasConnectedTaskSource,
+      isCheckingTaskSources,
+      hasUsageAccount,
+      orchestrationSkillInstalled,
       browserUseSkillInstalled,
       githubConfigured,
-      hasConnectedTaskSource,
-      hasUsageAccount,
-      isCheckingTaskSources,
-      orchestrationSkillInstalled,
-      visitedAgentSteps,
-      visitedReviewSteps,
-      visitedWorkbenchSteps,
-      visitedWorkflows
-    ]
-  )
+      aiCommitPrConfigured
+    }
+    return { inputs, currentProgress: getFeatureWallCompletionProgress(inputs) }
+  }, [
+    aiCommitPrConfigured,
+    browserUseSkillInstalled,
+    githubConfigured,
+    hasConnectedTaskSource,
+    hasUsageAccount,
+    isCheckingTaskSources,
+    orchestrationSkillInstalled,
+    visitedAgentSteps,
+    visitedReviewSteps,
+    visitedWorkbenchSteps,
+    visitedWorkflows
+  ])
 
   // Keep acknowledged tour checkmarks sticky across later setup polls.
   useEffect(() => {
     if (!isOpen) {
       return
     }
-    for (const id of Object.keys(currentProgress.workflowDone) as FeatureWallWorkflowId[]) {
+    for (const id of FEATURE_WALL_WORKFLOW_IDS) {
       if (currentProgress.workflowDone[id] && !completedWorkflows.has(id)) {
         markWorkflowCompleted(id)
       }
@@ -218,91 +227,37 @@ export function useFeatureWallCompletion(
     markWorkflowCompleted
   ])
 
-  const { workflowDone, agentStepDone, workbenchStepDone, reviewStepDone } = useMemo(
+  const progress = useMemo(
     () =>
       getFeatureWallCompletionProgress({
-        visitedWorkflows,
-        visitedAgentSteps,
-        visitedWorkbenchSteps,
-        visitedReviewSteps,
+        ...inputs,
         completedWorkflows,
         completedAgentSteps,
         completedWorkbenchSteps,
-        completedReviewSteps,
-        hasConnectedTaskSource,
-        isCheckingTaskSources,
-        hasUsageAccount,
-        orchestrationSkillInstalled,
-        browserUseSkillInstalled,
-        githubConfigured,
-        aiCommitPrConfigured
+        completedReviewSteps
       }),
-    [
-      aiCommitPrConfigured,
-      browserUseSkillInstalled,
-      completedAgentSteps,
-      completedReviewSteps,
-      completedWorkbenchSteps,
-      completedWorkflows,
-      githubConfigured,
-      hasConnectedTaskSource,
-      hasUsageAccount,
-      isCheckingTaskSources,
-      orchestrationSkillInstalled,
-      visitedAgentSteps,
-      visitedReviewSteps,
-      visitedWorkbenchSteps,
-      visitedWorkflows
-    ]
-  )
-
-  const {
-    markWorkflowVisitedForSession: markSessionWorkflowVisited,
-    markAgentStepVisitedForSession: markSessionAgentStepVisited,
-    markWorkbenchStepVisitedForSession: markSessionWorkbenchStepVisited,
-    markReviewStepVisitedForSession: markSessionReviewStepVisited,
-    getTourDepthSummary
-  } = sessionDepth
-
-  const markWorkflowVisitedForSession = useCallback(
-    (id: FeatureWallWorkflowId): void => {
-      markWorkflowVisited(id)
-      markSessionWorkflowVisited(id)
-    },
-    [markSessionWorkflowVisited, markWorkflowVisited]
-  )
-  const markAgentStepVisitedForSession = useCallback(
-    (id: AgentsStepId): void => {
-      markAgentStepVisited(id)
-      markSessionAgentStepVisited(id)
-    },
-    [markAgentStepVisited, markSessionAgentStepVisited]
-  )
-  const markWorkbenchStepVisitedForSession = useCallback(
-    (id: WorkbenchStepId): void => {
-      markWorkbenchStepVisited(id)
-      markSessionWorkbenchStepVisited(id)
-    },
-    [markSessionWorkbenchStepVisited, markWorkbenchStepVisited]
-  )
-  const markReviewStepVisitedForSession = useCallback(
-    (id: ReviewStepId): void => {
-      markReviewStepVisited(id)
-      markSessionReviewStepVisited(id)
-    },
-    [markReviewStepVisited, markSessionReviewStepVisited]
+    [inputs, completedWorkflows, completedAgentSteps, completedWorkbenchSteps, completedReviewSteps]
   )
 
   return {
-    workflowDone,
-    agentStepDone,
-    workbenchStepDone,
-    reviewStepDone,
-    markWorkflowVisited: markWorkflowVisitedForSession,
-    markAgentStepVisited: markAgentStepVisitedForSession,
-    markWorkbenchStepVisited: markWorkbenchStepVisitedForSession,
-    markReviewStepVisited: markReviewStepVisitedForSession,
+    ...progress,
+    markWorkflowVisited: useRecordVisit(
+      markWorkflowVisited,
+      sessionDepth.markWorkflowVisitedForSession
+    ),
+    markAgentStepVisited: useRecordVisit(
+      markAgentStepVisited,
+      sessionDepth.markAgentStepVisitedForSession
+    ),
+    markWorkbenchStepVisited: useRecordVisit(
+      markWorkbenchStepVisited,
+      sessionDepth.markWorkbenchStepVisitedForSession
+    ),
+    markReviewStepVisited: useRecordVisit(
+      markReviewStepVisited,
+      sessionDepth.markReviewStepVisitedForSession
+    ),
     refreshUsageAccountState,
-    getTourDepthSummary
+    getTourDepthSummary: sessionDepth.getTourDepthSummary
   }
 }

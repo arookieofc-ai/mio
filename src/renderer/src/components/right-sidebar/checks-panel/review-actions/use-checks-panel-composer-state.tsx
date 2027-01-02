@@ -14,79 +14,27 @@ import {
   clearPendingPRCommentAiAck
 } from '../comments/pr-comments-ai-launch-ack'
 
-type ChecksPanelComposerStateInput = Pick<
-  ChecksPanelContextState,
-  'activeGitLabReview' | 'hostedReviewCacheKey' | 'pr' | 'prCacheKey' | 'prNumber'
-> &
-  Pick<
-    ChecksPanelReviewState,
-    | 'activePullRequestGenerationKey'
-    | 'activePullRequestGenerationRecord'
-    | 'activePullRequestGenerationSeedRestoreKey'
-    | 'createComposerOpen'
-    | 'hostedReviewCreateProvider'
-    | 'hostedReviewCreation'
-    | 'prCreationDefaults'
-    | 'sourceControlAiActionsVisible'
-  > &
-  Pick<
-    ChecksPanelControllerState,
-    | 'activeWorktree'
-    | 'activeWorktreeId'
-    | 'activeWorktreePath'
-    | 'agentComposerState'
-    | 'asyncResultKeyRef'
-    | 'branch'
-    | 'fetchHostedReviewForBranch'
-    | 'isCreatingPr'
-    | 'repo'
-    | 'setAgentComposerState'
-    | 'setCreatePrError'
-    | 'ownerSettings'
-    | 'ownerTarget'
-    | 'pendingCommentResolutionRef'
-    | 'claimedCommentResolutionRef'
-    | 'commentResolutionLaunchAcceptedRef'
-    | 'updatePullRequestGenerationRecord'
-  > &
-  Pick<
-    ChecksPanelGenerationState,
-    | 'handleCancelGeneratePullRequestFieldsForActive'
-    | 'handleGeneratePullRequestFieldsForActive'
-    | 'handlePullRequestGenerationSeedRestored'
-  >
+type ChecksPanelComposerStateInput = ChecksPanelContextState &
+  ChecksPanelReviewState &
+  ChecksPanelControllerState &
+  ChecksPanelGenerationState
 
 export function useChecksPanelComposerState(model: ChecksPanelComposerStateInput) {
   const {
     activeGitLabReview,
     activePullRequestGenerationKey,
     activePullRequestGenerationRecord,
-    activePullRequestGenerationSeedRestoreKey,
-    activeWorktreeId,
-    activeWorktree,
     activeWorktreePath,
     agentComposerState,
     asyncResultKeyRef,
     branch,
-    createComposerOpen,
     fetchHostedReviewForBranch,
-    handleCancelGeneratePullRequestFieldsForActive,
-    handleGeneratePullRequestFieldsForActive,
-    handlePullRequestGenerationSeedRestored,
-    hostedReviewCacheKey,
     hostedReviewCreateProvider,
-    hostedReviewCreation,
-    isCreatingPr,
-    pr,
-    prCacheKey,
     prCreationDefaults,
-    prNumber,
     repo,
     setAgentComposerState,
     setCreatePrError,
     sourceControlAiActionsVisible,
-    ownerSettings,
-    ownerTarget,
     pendingCommentResolutionRef,
     claimedCommentResolutionRef,
     commentResolutionLaunchAcceptedRef,
@@ -97,25 +45,25 @@ export function useChecksPanelComposerState(model: ChecksPanelComposerStateInput
     activePullRequestGenerationRecord,
     updatePullRequestGenerationRecord,
     fields: {
-      open: createComposerOpen,
+      open: model.createComposerOpen,
       repoId: repo?.id ?? '',
-      worktreeId: activeWorktreeId,
+      worktreeId: model.activeWorktreeId,
       worktreePath: activeWorktreePath ?? '',
       branch,
-      workspace: activeWorktree,
-      eligibility: hostedReviewCreation,
+      workspace: model.activeWorktree,
+      eligibility: model.hostedReviewCreation,
       repo,
-      settings: ownerSettings,
-      target: ownerTarget,
-      submitting: isCreatingPr,
+      settings: model.ownerSettings,
+      target: model.ownerTarget,
+      submitting: model.isCreatingPr,
       prCreationDefaults,
       sourceControlAiActionsVisible,
       retainDraftWhenClosed: true,
       generation: {
-        seedRestoreKey: activePullRequestGenerationSeedRestoreKey,
-        onSeedRestored: handlePullRequestGenerationSeedRestored,
-        onGenerate: handleGeneratePullRequestFieldsForActive,
-        onCancelGenerate: handleCancelGeneratePullRequestFieldsForActive
+        seedRestoreKey: model.activePullRequestGenerationSeedRestoreKey,
+        onSeedRestored: model.handlePullRequestGenerationSeedRestored,
+        onGenerate: model.handleGeneratePullRequestFieldsForActive,
+        onCancelGenerate: model.handleCancelGeneratePullRequestFieldsForActive
       }
     },
     stackParent: {
@@ -145,13 +93,19 @@ export function useChecksPanelComposerState(model: ChecksPanelComposerStateInput
     repo && branch
       ? activeGitLabReview
         ? checksPanelHostedReviewAsyncResultKey(
-            hostedReviewCacheKey,
+            model.hostedReviewCacheKey,
             branch,
             activeGitLabReview.provider,
             activeGitLabReview.number,
             activeGitLabReview.headSha
           )
-        : checksPanelAsyncResultKey(prCacheKey, branch, prNumber, pr?.prRepo, pr?.headSha)
+        : checksPanelAsyncResultKey(
+            model.prCacheKey,
+            branch,
+            model.prNumber,
+            model.pr?.prRepo,
+            model.pr?.headSha
+          )
       : ''
   asyncResultKeyRef.current = stateRequestKey
 

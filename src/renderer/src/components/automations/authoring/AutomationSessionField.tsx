@@ -2,18 +2,13 @@ import { Info } from 'lucide-react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AUTOMATION_EDITOR_SECTION_LABEL_CLASS, Field } from '../automation-page-parts'
-import type { AutomationDraft } from './AutomationEditorDialog'
+import type { AutomationDraftBinding } from './AutomationEditorDialog'
 import { useTranslate } from '@/i18n/use-translate'
-
-type AutomationSessionFieldProps = {
-  draft: AutomationDraft
-  onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
-}
 
 export function AutomationSessionField({
   draft,
   onDraftChange
-}: AutomationSessionFieldProps): React.JSX.Element {
+}: AutomationDraftBinding): React.JSX.Element {
   const t = useTranslate()
   return (
     <Field

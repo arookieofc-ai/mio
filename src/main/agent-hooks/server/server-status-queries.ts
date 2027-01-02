@@ -43,12 +43,6 @@ export abstract class AgentHookServerStatusQueries extends AgentHookServerPaneEx
     )
   }
 
-  getProviderSessionSourceRowsForSessionId(sessionId: string): AgentStatusIpcPayload[] {
-    return Array.from(this.queryIndex().bySessionId.get(sessionId) ?? []).flatMap((key) =>
-      this.getStatusSnapshotForPane(key)
-    )
-  }
-
   getProviderSessionSourceRowsForSession(
     agent: string,
     session: AgentProviderSessionMetadata

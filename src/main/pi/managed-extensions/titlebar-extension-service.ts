@@ -1,5 +1,6 @@
+import { pathExists } from '../../filesystem/path-exists'
 import { materializeOmpFreshConfig } from '../../../shared/agent-launch/startup/omp-fresh-config'
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
@@ -57,15 +58,6 @@ export function withMioManagedExtensionMarker(source: string): string {
   return source.includes(MIO_MANAGED_EXTENSION_MARKER)
     ? source
     : `// ${MIO_MANAGED_EXTENSION_MARKER}\n${source}`
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path)
-    return true
-  } catch {
-    return false
-  }
 }
 
 export class PiTitlebarExtensionService {

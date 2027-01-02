@@ -3,7 +3,7 @@ import {
   getClaudeSubagentNavigationTitle,
   getClaudeSubagentNavigationDescription
 } from './behavior/claude-subagent-navigation-copy'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { translateLocalExecutionHostLabel } from '../../../runtime/hosts/display/execution-host-label'
 import { AgentAwakeSetting } from './behavior/AgentAwakeSetting'
 import { AgentCacheTimerSection } from './behavior/AgentCacheTimerSection'
@@ -30,12 +30,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { AgentWorkspaceTrustSetting } from './behavior/AgentWorkspaceTrustSetting'
 import { AgentResourceLimitsSetting } from './AgentResourceLimitsSetting'
 
-type AgentSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}
-
-type AgentsPaneProps = AgentSettingProps & {
+type AgentsPaneProps = SettingsBinding<void | Promise<void>> & {
   /** Host whose agent launch settings and detected agents the pane shows. */
   hostScope: SettingsHostScope
   /** Settings > Agents only; the New Workspace composer's Agents dialog leaves out this destructive switch. */
@@ -56,12 +51,12 @@ export function AgentsPane({
   wslDistros,
   wslCapabilitiesLoading
 }: AgentsPaneProps): React.JSX.Element {
+  const binding = { settings, updateSettings }
   const t = useTranslate()
   return (
     <div className="space-y-8">
       <AgentLaunchSettingsSection
-        settings={settings}
-        updateSettings={updateSettings}
+        {...binding}
         hostScope={hostScope}
         renderPermissions={renderAgentPermissions}
       />
@@ -74,19 +69,14 @@ export function AgentsPane({
         <AgentCliUpdateCheckSetting settings={settings} />
       </SettingsGroup>
       <SettingsGroup>
-        <CodexHistorySharingSetting
-          settings={settings}
-          updateSettings={updateSettings}
-          hostScope={hostScope}
-        />
+        <CodexHistorySharingSetting {...binding} hostScope={hostScope} />
         {showDeleteAgentHistory && !isPairedWebClientWindow() ? (
           <DeleteAgentHistoryWithWorkspaceSetting settings={settings} hostScope={hostScope} />
         ) : null}
       </SettingsGroup>
       <SettingsGroup title={translateLocalExecutionHostLabel()}>
         <AgentRuntimeSetting
-          settings={settings}
-          updateSettings={updateSettings}
+          {...binding}
           refresh={() =>
             useAppStore
               .getState()
@@ -97,7 +87,7 @@ export function AgentsPane({
           wslDistros={wslDistros}
           wslCapabilitiesLoading={wslCapabilitiesLoading}
         />
-        <AgentStatusHooksSetting settings={settings} updateSettings={updateSettings} />
+        <AgentStatusHooksSetting {...binding} />
         <SettingsSwitchRow
           label={getClaudeSubagentNavigationTitle(t)}
           description={getClaudeSubagentNavigationDescription(t)}
@@ -111,19 +101,14 @@ export function AgentsPane({
         />
         {!isPairedWebClientWindow() ? (
           <>
-            <AgentWorkspaceTrustSetting settings={settings} updateSettings={updateSettings} />
-            <CodexTerminalServerIsolationSetting
-              settings={settings}
-              updateSettings={updateSettings}
-            />
+            <AgentWorkspaceTrustSetting {...binding} />
+            <CodexTerminalServerIsolationSetting {...binding} />
           </>
         ) : null}
-        <AgentGeneratedTabTitlesSetting settings={settings} updateSettings={updateSettings} />
-        {!isPairedWebClientWindow() ? (
-          <AgentAwakeSetting settings={settings} updateSettings={updateSettings} />
-        ) : null}
+        <AgentGeneratedTabTitlesSetting {...binding} />
+        {!isPairedWebClientWindow() ? <AgentAwakeSetting {...binding} /> : null}
       </SettingsGroup>
-      <AgentCacheTimerSection settings={settings} updateSettings={updateSettings} />
+      <AgentCacheTimerSection {...binding} />
     </div>
   )
 }
@@ -132,7 +117,10 @@ function renderAgentPermissions(props: AgentPermissionsSettingProps): React.Reac
   return <AgentPermissionsSetting {...props} />
 }
 
-function AgentGeneratedTabTitlesSetting({ settings, updateSettings }: AgentSettingProps) {
+function AgentGeneratedTabTitlesSetting({
+  settings,
+  updateSettings
+}: SettingsBinding<void | Promise<void>>) {
   const t = useTranslate()
   const enabled = settings.tabAutoGenerateTitle === true
   return (

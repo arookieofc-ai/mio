@@ -13,26 +13,11 @@ import {
   runPtySpawnHealthProbe
 } from './spawn-preflight'
 import { createDaemonPtySubprocessHandle } from './subprocess-handle'
-import type { StartupCommandDelivery } from '../../../shared/agent-launch/startup/codex-startup-delivery'
-import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
+import type { DaemonPtyLaunchOptions } from '../protocol/daemon-rpc-contract'
 
 const PTY_SPAWN_HEALTH_RETRY_ATTEMPTS = 2
 
-export type PtySubprocessOptions = {
-  sessionId: string
-  cols: number
-  rows: number
-  cwd?: string
-  env?: Record<string, string>
-  envToDelete?: string[]
-  command?: string
-  startupCommandDelivery?: StartupCommandDelivery
-  launchAgent?: TuiAgent
-  shellOverride?: string
-  /** Unix interactive profile args are ignored for command and agent launches. */
-  terminalShellArgs?: string[]
-  terminalWindowsWslDistro?: string | null
-  terminalWindowsPowerShellImplementation?: 'auto' | 'powershell.exe' | 'pwsh.exe'
+export type PtySubprocessOptions = DaemonPtyLaunchOptions & {
   onCreationDisposition?: (disposition: PtyCreationDisposition) => void
   assertCreateAllowed?: () => void
   isCanceled?: () => boolean

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import type { TabGroupLayoutNode } from '../../workspace-layout/tab-groups/tab-types'
 import { OptionalString, requiredString } from '../rpc-param-primitives'
 import { TerminalPaneLayoutNodeSchema } from '../session-tabs/session-tabs-schemas-params'
@@ -58,56 +58,52 @@ export const TerminalOrphanGroupLayout = lazyZodSchema(() =>
     .pipe(z.custom<TabGroupLayoutNode>((value) => value !== null, 'Invalid orphan group layout'))
 )
 
-export const TerminalOrphanTopology = lazyZodSchema(() =>
-  z.object({
-    tabs: z
-      .array(
-        z.object({
-          tabId: requiredString('Missing topology tab id').pipe(z.string().max(256)),
-          root: TerminalPaneLayoutNodeSchema,
-          activeLeafId: requiredString('Missing active leaf id').pipe(z.string().max(128)),
-          expandedLeafId: z.string().max(128).nullable()
-        })
-      )
-      .min(1)
-      .max(64),
-    groups: z
-      .array(
-        z.object({
-          id: z.string().min(1).max(256),
-          activeTabId: z.string().min(1).max(256),
-          tabOrder: z.array(z.string().min(1).max(256)).min(1).max(64),
-          recentTabIds: z.array(z.string().min(1).max(256)).max(64).optional()
-        })
-      )
-      .min(1)
-      .max(64),
-    groupLayout: TerminalOrphanGroupLayout.optional()
-  })
-)
+export const TerminalOrphanTopology = lazyZodObject(() => ({
+  tabs: z
+    .array(
+      z.object({
+        tabId: requiredString('Missing topology tab id').pipe(z.string().max(256)),
+        root: TerminalPaneLayoutNodeSchema,
+        activeLeafId: requiredString('Missing active leaf id').pipe(z.string().max(128)),
+        expandedLeafId: z.string().max(128).nullable()
+      })
+    )
+    .min(1)
+    .max(64),
+  groups: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(256),
+        activeTabId: z.string().min(1).max(256),
+        tabOrder: z.array(z.string().min(1).max(256)).min(1).max(64),
+        recentTabIds: z.array(z.string().min(1).max(256)).max(64).optional()
+      })
+    )
+    .min(1)
+    .max(64),
+  groupLayout: TerminalOrphanGroupLayout.optional()
+}))
 
 export const TerminalOrphanIncarnationId = lazyZodSchema(() =>
   z.custom<PtyIncarnationId>(isPtyIncarnationId, 'Invalid PTY incarnation')
 )
 
-export const TerminalAdoptOrphans = lazyZodSchema(() =>
-  z.object({
-    worktree: requiredString('Missing worktree selector').pipe(z.string().max(32_768)),
-    expectedTopologyRevision: z.number().int().nonnegative(),
-    claims: z
-      .array(
-        z.object({
-          terminal: requiredString('Missing terminal handle').pipe(z.string().max(256)),
-          ptyId: requiredString('Missing PTY id').pipe(z.string().max(8_192)),
-          incarnationId: TerminalOrphanIncarnationId,
-          tabId: requiredString('Missing tab id').pipe(z.string().max(256)),
-          leafId: requiredString('Missing leaf id').pipe(z.string().max(128))
-        })
-      )
-      .min(1)
-      .max(64),
-    activeTabId: OptionalString.pipe(z.string().max(256).optional()),
-    activeGroupId: OptionalString.pipe(z.string().max(256).optional()),
-    topology: TerminalOrphanTopology.optional()
-  })
-)
+export const TerminalAdoptOrphans = lazyZodObject(() => ({
+  worktree: requiredString('Missing worktree selector').pipe(z.string().max(32_768)),
+  expectedTopologyRevision: z.number().int().nonnegative(),
+  claims: z
+    .array(
+      z.object({
+        terminal: requiredString('Missing terminal handle').pipe(z.string().max(256)),
+        ptyId: requiredString('Missing PTY id').pipe(z.string().max(8_192)),
+        incarnationId: TerminalOrphanIncarnationId,
+        tabId: requiredString('Missing tab id').pipe(z.string().max(256)),
+        leafId: requiredString('Missing leaf id').pipe(z.string().max(128))
+      })
+    )
+    .min(1)
+    .max(64),
+  activeTabId: OptionalString.pipe(z.string().max(256).optional()),
+  activeGroupId: OptionalString.pipe(z.string().max(256).optional()),
+  topology: TerminalOrphanTopology.optional()
+}))

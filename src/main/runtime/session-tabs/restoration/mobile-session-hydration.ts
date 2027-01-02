@@ -5,7 +5,6 @@ import {
 import type { MioRuntimeWithBuildHeadlessMobileSessionBrowserTabs as BuildHeadlessMobileSessionBrowserTabsMethods } from '../../session-lifecycle/projection/build-headless-mobile-session-browser-tabs'
 import type { MioRuntimeWithStoredMobileSnapshotHasStalePreservedTab as StoredMobileSnapshotHasStalePreservedTabMethods } from './mobile-session-publication-preservation'
 import type { MioRuntimeWithReconcileHeadlessMobileSessionBrowserTabs as ReconcileHeadlessMobileSessionBrowserTabsMethods } from '../../session-lifecycle/projection/reconcile-headless-mobile-session-browser-tabs'
-import type { RuntimeDesktopWindow } from '../../construction/runtime-desktop-surface'
 import { RuntimeSessionTabsInventoryPublication } from '../inventory/session-tabs-inventory-publication'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
 import { splitWorktreeIdForFilesystem } from '../../../../shared/worktree/id'
@@ -85,16 +84,6 @@ export abstract class MioRuntimeWithHydrateHeadlessMobileSessionTabsFromWorkspac
   ): ReturnType<
     ReconcileHeadlessMobileSessionBrowserTabsMethods['workspaceSessionHasRuntimeOwnedPtyCandidate']
   >
-
-  protected abstract workspaceSessionWorktreeHasRuntimeOwnedPtyCandidate(
-    ...args: Parameters<
-      ReconcileHeadlessMobileSessionBrowserTabsMethods['workspaceSessionWorktreeHasRuntimeOwnedPtyCandidate']
-    >
-  ): ReturnType<
-    ReconcileHeadlessMobileSessionBrowserTabsMethods['workspaceSessionWorktreeHasRuntimeOwnedPtyCandidate']
-  >
-
-  protected abstract getAvailableAuthoritativeWindow(): RuntimeDesktopWindow | null
 
   protected abstract hasAuthoritativeWindow(): boolean
 

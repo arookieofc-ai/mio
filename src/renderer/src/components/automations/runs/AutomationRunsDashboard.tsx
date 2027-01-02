@@ -66,19 +66,7 @@ function SummaryCard({ label, value }: { label: string; value: number }): React.
   )
 }
 
-export function AutomationRunsDashboard({
-  tabs,
-  notice,
-  rows,
-  entries,
-  failures,
-  loading,
-  hasMore,
-  onLoadMore,
-  now,
-  onOpenRun,
-  worktreeForRun
-}: {
+export function AutomationRunsDashboard(props: {
   tabs: React.ReactNode
   notice: React.ReactNode
   rows: readonly AutomationListRow[]
@@ -91,6 +79,7 @@ export function AutomationRunsDashboard({
   onOpenRun: (entry: AutomationRunsDashboardEntry) => void
   worktreeForRun: (entry: AutomationRunsDashboardEntry) => Worktree | null
 }): React.JSX.Element {
+  const { rows, entries, now } = props
   const t = useTranslate()
   const languageRevision = useUiLanguageRevision()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -130,7 +119,7 @@ export function AutomationRunsDashboard({
     [deferredQuery, entries, hostKeys, now, status]
   )
   const counts = useMemo(() => countAutomationRunOutcomes(hostEntries, now), [hostEntries, now])
-  const visibleFailures = failures.filter(
+  const visibleFailures = props.failures.filter(
     (failure) => hostKeys.length === 0 || hostKeys.includes(getAutomationRunsHostKey(failure.row))
   )
   const activeFilterCount = (status === 'all' ? 0 : 1) + (hostKeys.length > 0 ? 1 : 0)
@@ -146,7 +135,7 @@ export function AutomationRunsDashboard({
   return (
     <>
       <RailPageToolbar
-        start={tabs}
+        start={props.tabs}
         end={
           <>
             <DropdownMenu>
@@ -231,7 +220,7 @@ export function AutomationRunsDashboard({
           </>
         }
       />
-      <RailPageNotice>{notice}</RailPageNotice>
+      <RailPageNotice>{props.notice}</RailPageNotice>
       <RailPageBody>
         {status === 'all' &&
           !deferredQuery &&
@@ -240,7 +229,7 @@ export function AutomationRunsDashboard({
               <WorkflowDecisionQueue
                 entries={hostEntries}
                 now={now}
-                onOpenRun={onOpenRun}
+                onOpenRun={props.onOpenRun}
                 showAll={() => setStatus('decision')}
               />
             </div>
@@ -299,11 +288,11 @@ export function AutomationRunsDashboard({
 
         <AutomationRunsTable
           entries={visibleEntries}
-          loading={loading}
-          hasMore={hasMore}
-          onLoadMore={onLoadMore}
-          onOpenRun={onOpenRun}
-          worktreeForRun={worktreeForRun}
+          loading={props.loading}
+          hasMore={props.hasMore}
+          onLoadMore={props.onLoadMore}
+          onOpenRun={props.onOpenRun}
+          worktreeForRun={props.worktreeForRun}
         />
       </RailPageBody>
     </>

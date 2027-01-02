@@ -5,13 +5,13 @@ import type { JournalStopSettleFact } from './journal-writer-host-facts'
 import { runningTurnLifecycleRevisions } from '../agent-session-wire/termination/structured-agent-session-stale-turn-verdict'
 import { applyJournalDomainLifecycle } from './journal-domain-lifecycle'
 
-import type { JournalWriterOperation } from './journal-writer-command'
+import type { JournalOperationFor } from './journal-writer-command'
 import { readJournalStoredItem } from './journal-stored-output-rows'
 
 export function applyJournalDomainLifecycleOperation(
   db: Database.Database,
   target: { sessionId: string; epoch: string },
-  operation: Extract<JournalWriterOperation, { kind: 'lifecycle' }>,
+  operation: JournalOperationFor<'lifecycle'>,
   savedAt: number,
   stopSettle?: JournalStopSettleFact
 ) {

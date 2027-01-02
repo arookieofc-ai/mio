@@ -19,7 +19,7 @@ import { BotItemError } from '../../../bots/bot-item-error'
 import { readOwnerStatusCloseInputs } from '../../../bots/bot-item-passive-wake'
 import type { BotItemRecord } from '../../../bots/bot-items-schema'
 import type { BotItemsRemote } from '../../../bots/bot-items-ops'
-import { defineMethod } from '../core'
+import { workspaceMethod } from './method-by-permission'
 import { botItemOwnerActor } from './bots-caller-gates'
 import { BOT_ITEM_OWNER_MARK_METHOD } from './bots-items-owner-mark'
 import { BOT_ITEM_OWNER_COMMENT_METHOD } from './bots-items-owner-comment'
@@ -55,11 +55,10 @@ async function allOpenItems(
   }
 }
 
-const LIST = defineMethod({
-  name: 'bots.items.owner.list',
-  permission: 'workspace',
-  params: BotItemsOwnerList,
-  handler: async (params, context) => {
+const LIST = workspaceMethod(
+  'bots.items.owner.list',
+  BotItemsOwnerList,
+  async (params, context) => {
     botItemOwnerActor(context)
     const { botItems } = context.runtime
     const includeDescriptionSnippet = params.summary === true && context.clientKind !== 'mobile'
@@ -124,16 +123,15 @@ const LIST = defineMethod({
         : {})
     }
   }
-})
+)
 
 // Enough to find a comment just sent; one under more events shows no waiting card.
 const RECENT_EVENTS = 10
 
-const SHOW = defineMethod({
-  name: 'bots.items.owner.show',
-  permission: 'workspace',
-  params: BotItemsOwnerShow,
-  handler: async (params, context) => {
+const SHOW = workspaceMethod(
+  'bots.items.owner.show',
+  BotItemsOwnerShow,
+  async (params, context) => {
     botItemOwnerActor(context)
     const { botItems } = context.runtime
     const record = await resolveItem(botItems.store(), params.item)
@@ -172,13 +170,12 @@ const SHOW = defineMethod({
       ...(events.length > limit && last ? { nextCursor: last.id } : {})
     }
   }
-})
+)
 
-const STATUS = defineMethod({
-  name: 'bots.items.owner.status',
-  permission: 'workspace',
-  params: BotItemsOwnerStatus,
-  handler: async (params, context) => {
+const STATUS = workspaceMethod(
+  'bots.items.owner.status',
+  BotItemsOwnerStatus,
+  async (params, context) => {
     const actor = botItemOwnerActor(context)
     const { botItems } = context.runtime
     const { items, uids, inactiveWorkLinks } = await readOwnerStatusCloseInputs(botItems, params)
@@ -203,13 +200,12 @@ const STATUS = defineMethod({
       }))
     }
   }
-})
+)
 
-const SNOOZE = defineMethod({
-  name: 'bots.items.owner.snooze',
-  permission: 'workspace',
-  params: BotItemsOwnerSnooze,
-  handler: async (params, context) => {
+const SNOOZE = workspaceMethod(
+  'bots.items.owner.snooze',
+  BotItemsOwnerSnooze,
+  async (params, context) => {
     const actor = botItemOwnerActor(context)
     const { botItems } = context.runtime
     const store = botItems.store()
@@ -232,13 +228,12 @@ const SNOOZE = defineMethod({
       }))
     }
   }
-})
+)
 
-const OPENED = defineMethod({
-  name: 'bots.items.owner.opened',
-  permission: 'workspace',
-  params: BotItemsOwnerOpened,
-  handler: async (params, context) => {
+const OPENED = workspaceMethod(
+  'bots.items.owner.opened',
+  BotItemsOwnerOpened,
+  async (params, context) => {
     botItemOwnerActor(context)
     const { runtime } = context
     const latest = await runtime.botItems.store().latestEventId(params.botId)
@@ -254,7 +249,7 @@ const OPENED = defineMethod({
         : saved
     return { seenEventId: botItemEventId(seen) }
   }
-})
+)
 
 export const BOT_ITEMS_OWNER_METHODS = [
   LIST,

@@ -23,26 +23,19 @@ export async function commitRuntimePtySpawn(ctx: RuntimePtySpawnState) {
         cwd: args.cwd,
         shellOverride: ctx.daemonShellOverride
       }),
-      seedPaneKey: ctx.spawnIdentityPaneKey,
       paneBinding: runtimeSpawnPaneBinding(ctx, correctStartupCwd),
       expectedSourceBinding: ctx.hostSessionBinding?.expectedSourceBinding,
       adoptedAgentSession: ensure?.disposition === 'adopted' ? ensure : undefined,
       registration: {
         store: ctx.hostSessionBinding?.store ?? ctx.deps.store,
         worktreeId: args.worktreeId,
-        shellOverride: ctx.daemonShellOverride,
-        rendererLaunchAuthority: null,
-        launchedAgent: null,
-        // The runtime's own create records its launch once the spawn commits.
-        freshSpawn: false
+        shellOverride: ctx.daemonShellOverride
       },
       preAllocatedHandle: args.preAllocatedHandle,
       // Runtime spawns bypass renderer IPC; publish reverse pane lookup for hooks and cleanup.
       paneKey: normalizeValidPaneKey(ctx.env?.MIO_PANE_KEY),
       resumeArgvDropped: ctx.codexResumeArgvDropped,
       codexLaunchEnv: ctx.env,
-      initiallyHidden: args.initiallyHidden === true,
-      hiddenDelivery: 'runtime-owned',
       response: {
         ...provenSpawnResponse(ctx.result, ctx.provedSnapshotSeq),
         savedStartupCwd: correctStartupCwd ?? ctx.requestedCwd,

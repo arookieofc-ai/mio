@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { isFinalAutomationRunStatus } from '../../../shared/automations/history/automation-run'
 import { AUTOMATION_RUN_STATUSES } from '../../../shared/bots/bot-activity-schema'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../shared/schema/lazy-zod-schema'
 import type { WslMoveCutover } from '../../../shared/wsl-move/wsl-move-cutover'
 import type { Store } from '../../persistence/loading-store/store'
 import {
@@ -18,17 +18,15 @@ import {
 } from '../host-lifecycle/wsl-host-automation-enable'
 import type { HostRequest } from './wsl-move-destination'
 
-const runsReply = lazyZodSchema(() =>
-  z.object({
-    runs: z.array(
-      z.object({
-        automationId: z.string().min(1),
-        status: z.enum(AUTOMATION_RUN_STATUSES)
-      })
-    ),
-    nextCursor: z.string().min(1).nullable().optional()
-  })
-)
+const runsReply = lazyZodObject(() => ({
+  runs: z.array(
+    z.object({
+      automationId: z.string().min(1),
+      status: z.enum(AUTOMATION_RUN_STATUSES)
+    })
+  ),
+  nextCursor: z.string().min(1).nullable().optional()
+}))
 
 const AUTOMATION_RUNS_PAGE_LIMIT = 100
 const MAX_AUTOMATION_RUN_PAGES = 1_000

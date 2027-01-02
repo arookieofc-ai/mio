@@ -10,31 +10,28 @@ import {
 } from './codex-backend-auth'
 import { requestCodexBackendUsage } from './codex-backend-usage-client'
 import type { CodexRateLimitFetchOptions } from './codex-rate-limit-fetch-options'
+import { emptyUsageResult } from '../empty-usage-result'
 
 /** Codex renews a lapsed access token on its next run, so the login is not signed out. */
 function waitingForCodex(): ProviderRateLimits {
-  return {
-    provider: 'codex',
-    session: null,
-    weekly: null,
-    updatedAt: Date.now(),
-    error: 'Codex access token expired; usage updates the next time Codex runs',
-    status: 'error',
-    usageMetadata: { source: 'web', failureKind: 'delegated-refresh-required' }
-  }
+  return emptyUsageResult(
+    'codex',
+    Date.now(),
+    'error',
+    'Codex access token expired; usage updates the next time Codex runs',
+    { source: 'web', failureKind: 'delegated-refresh-required' }
+  )
 }
 
 /** API-key, Bedrock and unparseable logins have no ChatGPT usage to read. */
 function usageUnavailable(): ProviderRateLimits {
-  return {
-    provider: 'codex',
-    session: null,
-    weekly: null,
-    updatedAt: Date.now(),
-    error: 'Codex usage is unavailable for this login',
-    status: 'unavailable',
-    usageMetadata: { source: 'web', failureKind: 'usage-unavailable' }
-  }
+  return emptyUsageResult(
+    'codex',
+    Date.now(),
+    'unavailable',
+    'Codex usage is unavailable for this login',
+    { source: 'web', failureKind: 'usage-unavailable' }
+  )
 }
 
 async function readTokensUnlessUnparseable(

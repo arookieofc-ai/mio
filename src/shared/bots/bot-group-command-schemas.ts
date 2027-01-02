@@ -6,26 +6,24 @@ import {
   BotGroupThreadName as ThreadName,
   BotGroupReplyMode
 } from './bot-group-schema'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 
-const GroupId = lazyZodSchema(() => z.object({ groupId: z.string().min(1) }))
+const GroupId = lazyZodObject(() => ({ groupId: z.string().min(1) }))
 /** A room in the group: one of its threads, or the original room when absent. */
 const Room = lazyZodSchema(() => GroupId.extend({ threadId: z.string().min(1).optional() }))
 const Revision = lazyZodSchema(() => GroupId.extend({ revision: z.number().int().positive() }))
 
-export const BotGroupCreate = lazyZodSchema(() =>
-  z.object({
-    name: BotNameSchema,
-    botIds: z.array(z.string().min(1)).min(1).max(32),
-    remoteBots: RemoteBots.optional()
-  })
-)
+export const BotGroupCreate = lazyZodObject(() => ({
+  name: BotNameSchema,
+  botIds: z.array(z.string().min(1)).min(1).max(32),
+  remoteBots: RemoteBots.optional()
+}))
 
-export const BotGroupRead = lazyZodSchema(() =>
-  Room.extend({
-    beforeSequence: z.number().int().positive().optional()
-  })
-)
+const extendRoom = lazyZodExtender(() => Room)
+
+export const BotGroupRead = extendRoom(() => ({
+  beforeSequence: z.number().int().positive().optional()
+}))
 
 export const BotGroupUpdate = lazyZodSchema(() =>
   Revision.extend({
@@ -56,9 +54,7 @@ export const BotGroupSend = lazyZodSchema(() =>
   )
 )
 
-export const BotGroupStop = lazyZodSchema(() =>
-  Room.extend({ botId: z.string().min(1).optional() })
-)
+export const BotGroupStop = extendRoom(() => ({ botId: z.string().min(1).optional() }))
 
 export const BotGroupNewThread = lazyZodSchema(() => GroupId.extend({}))
 

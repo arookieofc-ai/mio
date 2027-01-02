@@ -1,8 +1,9 @@
 import type { StdioOptions } from 'node:child_process'
 import { runProcess } from '@mio/process-host'
-import { access, readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
 import { homedir, userInfo } from 'node:os'
+import { pathExists } from '../../filesystem/path-exists'
 import { resolveSshConfigHomePath } from './ssh-config-path-expansion'
 import { expandIdentityFileTokens } from './ssh-identity-file-tokens'
 
@@ -42,15 +43,6 @@ function passwdHomeSshConfigPath(): string {
     return join(userInfo().homedir, '.ssh', 'config')
   } catch {
     return join(homedir(), '.ssh', 'config')
-  }
-}
-
-async function pathExists(filePath: string): Promise<boolean> {
-  try {
-    await access(filePath)
-    return true
-  } catch {
-    return false
   }
 }
 

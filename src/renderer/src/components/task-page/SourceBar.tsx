@@ -26,15 +26,8 @@ export function TaskPageSourceBar({
     openTaskPage,
     updateSettings,
     selectJiraSite,
-    linearConnected,
-    jiraConnected,
-    linearWorkspaces,
-    selectedLinearWorkspaceId,
-    jiraSites,
     selectedJiraSiteId,
-    visibleSourceOptions,
     taskSource,
-    taskSourceContextSummary,
     taskSourceAvailabilityNoticeByProvider,
     taskSourceManuallyChangedRef,
     setSelectedJiraIssueKey,
@@ -43,13 +36,8 @@ export function TaskPageSourceBar({
     setJiraLoading,
     setJiraError,
     defaultLinearTeamSelection,
-    linearTeamSelection,
-    linearTeamOptions,
     selectedLinearTeamForExternalLink,
-    setLinearConnectOpen,
-    handleLinearWorkspaceChange,
-    handleLinearTeamSelectionChange,
-    handleLinearScopeOpen
+    setLinearConnectOpen
   } = model
   return (
     <>
@@ -57,7 +45,7 @@ export function TaskPageSourceBar({
         className="flex shrink-0 items-center rounded-md border border-border p-0.5"
         data-contextual-tour-target="tasks-source-filters"
       >
-        {visibleSourceOptions.map((source) => {
+        {model.visibleSourceOptions.map((source) => {
           const active = taskSource === source.id
           const sourceAvailabilityNotice = taskSourceAvailabilityNoticeByProvider[source.id] ?? null
           const sourceDisabled = source.disabled || sourceAvailabilityNotice?.blocking
@@ -118,20 +106,20 @@ export function TaskPageSourceBar({
           )
         })}
       </div>
-      {taskSource === 'linear' && linearConnected ? (
-        <TextTooltip text={taskSourceContextSummary.title}>
+      {taskSource === 'linear' && model.linearConnected ? (
+        <TextTooltip text={model.taskSourceContextSummary.title}>
           <div className="flex min-w-0 items-center gap-1.5">
             <LinearScopeSelector
               className="h-7 min-w-0 shrink"
-              workspaces={linearWorkspaces}
-              selectedWorkspaceId={selectedLinearWorkspaceId}
-              teams={linearTeamOptions}
-              selectedTeamIds={linearTeamSelection}
+              workspaces={model.linearWorkspaces}
+              selectedWorkspaceId={model.selectedLinearWorkspaceId}
+              teams={model.linearTeamOptions}
+              selectedTeamIds={model.linearTeamSelection}
               teamSelectionIsStickyAll={defaultLinearTeamSelection == null}
-              onWorkspaceChange={handleLinearWorkspaceChange}
-              onTeamSelectionChange={handleLinearTeamSelectionChange}
+              onWorkspaceChange={model.handleLinearWorkspaceChange}
+              onTeamSelectionChange={model.handleLinearTeamSelectionChange}
               onAddTeamAccess={() => setLinearConnectOpen(true)}
-              onOpen={handleLinearScopeOpen}
+              onOpen={model.handleLinearScopeOpen}
             />
             <Tooltip>
               <TooltipTrigger asChild>
@@ -171,10 +159,10 @@ export function TaskPageSourceBar({
           </div>
         </TextTooltip>
       ) : null}
-      {taskSource === 'jira' && jiraConnected ? (
-        <TextTooltip text={taskSourceContextSummary.title}>
+      {taskSource === 'jira' && model.jiraConnected ? (
+        <TextTooltip text={model.taskSourceContextSummary.title}>
           <div className="flex min-w-0 items-center gap-1.5">
-            {jiraSites.length > 1 ? (
+            {model.jiraSites.length > 1 ? (
               <Select
                 value={selectedJiraSiteId ?? undefined}
                 onValueChange={(value) => {
@@ -197,7 +185,7 @@ export function TaskPageSourceBar({
                   <SelectItem value="all">
                     {t('auto.components.TaskPage.e592d99051', 'All Jira sites')}
                   </SelectItem>
-                  {jiraSites.map((site) => (
+                  {model.jiraSites.map((site) => (
                     <SelectItem key={site.id} value={site.id}>
                       {site.displayName}
                     </SelectItem>

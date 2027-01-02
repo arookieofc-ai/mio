@@ -1,12 +1,7 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 
 export const STATS_METHODS = [
-  defineMethod({
-    name: 'stats.summary',
-    permission: 'workspace',
-    params: null,
-    handler: async (_params, { runtime }) => {
-      return runtime.getStatsSummary() ?? {}
-    }
+  workspaceMethod('stats.summary', null, async (_params, { runtime }) => {
+    return runtime.getStatsSummary() ?? {}
   })
 ]

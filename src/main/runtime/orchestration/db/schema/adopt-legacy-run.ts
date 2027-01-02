@@ -131,12 +131,10 @@ export function adoptLegacyRunIfNeeded(this: OrchestrationDb): void {
   }
 }
 
-export type AdoptLegacyRunMethods = {
-  adoptLegacyRunIfNeeded: typeof adoptLegacyRunIfNeeded
+export function adoptLegacyRunMethods() {
+  return {
+    adoptLegacyRunIfNeeded
+  }
 }
 
-export function attachAdoptLegacyRun(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    adoptLegacyRunIfNeeded
-  })
-}
+export type AdoptLegacyRunMethods = ReturnType<typeof adoptLegacyRunMethods>

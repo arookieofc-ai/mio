@@ -2,8 +2,6 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { MioRuntimeWithRecordAgentPromptLifecycleState } from '../output/terminal-output-generation'
 import type { TerminalBufferSnapshot } from '../../../../shared/terminal/replay/terminal-buffer-snapshot'
 import type { PtyProviderBufferSnapshot } from '../../../providers/pty/provider-contract'
-import type { RuntimeTerminalWriteOptions } from '../input/runtime-terminal-writer'
-import type { WriteSettlement } from '../../../../shared/terminal/pty/lifecycle/pty-write-settlement'
 
 import type { RuntimeTerminalDriverState } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { addListenerToMap } from './terminal-listener-map'
@@ -11,7 +9,6 @@ import { notifyRuntimeListeners } from '../../events/runtime-listener-delivery'
 import type { RuntimeTerminalAttention } from '../../../../shared/terminal/runtime/runtime-terminal-contracts'
 import type { RuntimeTerminalBufferSnapshot } from '../records/runtime-terminal-state-records'
 import { AUTHORITATIVE_TERMINAL_SNAPSHOT_TIMEOUT_MS } from '../output/provider-snapshot-budget'
-import { assertTerminalInputWithinLimitWithYield } from '../input/terminal-send-payload'
 import { TerminalViewerDevices } from './terminal-viewer-devices'
 
 // Covers a daemon reconnect plus the attach; past it the write proceeds and is refused as before.
@@ -31,11 +28,6 @@ export abstract class MioRuntimeWithNotifyRemoteTerminalViewPresenceChanged exte
     opts?: { scrollbackRows?: number },
     wait?: { timeoutMs?: number; retireOnTimeout?: boolean }
   ): Promise<PtyProviderBufferSnapshot | null>
-  protected abstract writeTerminalInputChunks(
-    ptyId: string,
-    text: string,
-    options: RuntimeTerminalWriteOptions
-  ): Promise<WriteSettlement | undefined>
 
   private readonly terminalViewerDevices = new TerminalViewerDevices()
 
@@ -163,14 +155,9 @@ export abstract class MioRuntimeWithNotifyRemoteTerminalViewPresenceChanged exte
     }
   }
 
-  /** Mark a raw-output viewer without transferring terminal query authority. */
-  registerRawTerminalViewSubscriber(ptyId: string): () => void {
-    return this.terminalViewSubscribers.registerRaw(ptyId)
-  }
-
   /** Raw stream presence prevents provider thinning without changing reply ownership. */
   hasRawTerminalViewSubscriber(ptyId: string): boolean {
-    return this.terminalViewSubscribers.hasRaw(ptyId)
+    return this.terminalViewSubscribers.hasRemote(ptyId)
   }
 
   /** A pane or remote view uses this PTY; main's own ingestion stream does not count. */
@@ -258,24 +245,6 @@ export abstract class MioRuntimeWithNotifyRemoteTerminalViewPresenceChanged exte
       return providerSnapshot
     }
     return this.serializeTerminalBufferFromAvailableState(ptyId, opts)
-  }
-
-  /** Raw keystroke pass-through for the pop-out dashboard's terminal preview.
-   *  Honors the mobile-presence lock like the main window's pty:write path. */
-  async writeTerminalPreviewInput(ptyId: string, data: string): Promise<boolean> {
-    if (data.length === 0) {
-      return false
-    }
-    try {
-      await assertTerminalInputWithinLimitWithYield(data)
-      await this.writeTerminalInputChunks(ptyId, data, {
-        inputKind: 'driving',
-        inputSource: 'desktop'
-      })
-      return true
-    } catch {
-      return false
-    }
   }
 
   hasHeadlessTerminalState(ptyId: string): boolean {

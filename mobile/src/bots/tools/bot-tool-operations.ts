@@ -1,7 +1,7 @@
 // The RPCs a bot's tools use on the phone (Settings › Tools and the chat's tool card), all on the
 // phone's bot allowlist and run on the bot's own host.
 import * as z from 'zod'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { NODE_PLATFORM_NAMES } from '../../transport/connection/mobile-runtime-host-platform'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
@@ -24,75 +24,50 @@ export type PhoneOwnTool = z.output<typeof OwnToolSchema>
 
 const InheritedToolSchema = z.looseObject({ name: z.string(), plugin: z.literal(true).optional() })
 
-export const botToolsListRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.tools.list',
-    method: 'bots.tools.list',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    // Another agent's bot has no own tools here; its card reads as added.
-    read: rpcResultVariant(
-      'bot-tools',
-      z.looseObject({
-        own: z.array(OwnToolSchema).optional(),
-        inherited: z.array(InheritedToolSchema).optional(),
-        hostMcpServers: z.boolean().optional().catch(undefined)
-      })
-    )
-  })
-)
+export const botToolsListRead = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.tools.list',
+  // Another agent's bot has no own tools here; its card reads as added.
+  read: rpcResultVariant(
+    'bot-tools',
+    z.looseObject({
+      own: z.array(OwnToolSchema).optional(),
+      inherited: z.array(InheritedToolSchema).optional(),
+      hostMcpServers: z.boolean().optional().catch(undefined)
+    })
+  )
+})
 
-export const botToolProblemsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.tools.problems',
-    method: 'bots.tools.problems',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'bot-tool-problems',
-      z.looseObject({
-        problems: z.record(
-          z.string(),
-          z.looseObject({
-            kind: z.enum(['sign-in', 'failed', 'unconfirmed']),
-            detail: z.string().optional()
-          })
-        )
-      })
-    )
-  })
-)
+export const botToolProblemsRead = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.tools.problems',
+  read: rpcResultVariant(
+    'bot-tool-problems',
+    z.looseObject({
+      problems: z.record(
+        z.string(),
+        z.looseObject({
+          kind: z.enum(['sign-in', 'failed', 'unconfirmed']),
+          detail: z.string().optional()
+        })
+      )
+    })
+  )
+})
 
 /** Whether the bot's sessions also take its host's MCP servers; only a person sets it. */
-export const botToolSetHostMcpServers = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.tools.setHostMcpServers',
-    method: 'bots.tools.setHostMcpServers',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-host-mcp-servers', z.looseObject({ hostMcpServers: z.boolean() }))
-  })
-)
+export const botToolSetHostMcpServers = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.tools.setHostMcpServers',
+  read: rpcResultVariant('bot-host-mcp-servers', z.looseObject({ hostMcpServers: z.boolean() }))
+})
 
-export const botToolProblemsCancel = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.tools.cancelProblems',
-    method: 'bots.tools.cancelProblems',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-tool-problems-cancelled', z.unknown())
-  })
-)
+export const botToolProblemsCancel = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.tools.cancelProblems',
+  read: rpcResultVariant('bot-tool-problems-cancelled', z.unknown())
+})
 
-export const botToolAdd = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.tools.add',
-    method: 'bots.tools.add',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-tool-added', z.looseObject({ tool: OwnToolSchema }))
-  })
-)
+export const botToolAdd = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.tools.add',
+  read: rpcResultVariant('bot-tool-added', z.looseObject({ tool: OwnToolSchema }))
+})
 
 const MaskedSecretsSchema = z.array(z.looseObject({ key: z.string(), configured: z.boolean() }))
 
@@ -115,53 +90,33 @@ export const ToolDetailsSchema = z.looseObject({
   ])
 })
 
-export const botToolDetailsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.tools.details',
-    method: 'bots.tools.details',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-tool-details', ToolDetailsSchema)
-  })
-)
+export const botToolDetailsRead = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.tools.details',
+  read: rpcResultVariant('bot-tool-details', ToolDetailsSchema)
+})
 
 /** The computer the bot's tools run on: its platform decides how env names compare. */
-export const botToolContextRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.tools.context',
-    method: 'bots.tools.context',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'bot-tool-context',
-      z.looseObject({
-        folder: z.string(),
-        // One this build doesn't know compares env names case-sensitively, as every host but Windows.
-        platform: z.enum(NODE_PLATFORM_NAMES).catch('linux')
-      })
-    )
-  })
-)
+export const botToolContextRead = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.tools.context',
+  read: rpcResultVariant(
+    'bot-tool-context',
+    z.looseObject({
+      folder: z.string(),
+      // One this build doesn't know compares env names case-sensitively, as every host but Windows.
+      platform: z.enum(NODE_PLATFORM_NAMES).catch('linux')
+    })
+  )
+})
 
-export const botToolUpdate = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.tools.update',
-    method: 'bots.tools.update',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-tool-updated', z.looseObject({ tool: OwnToolSchema }))
-  })
-)
+export const botToolUpdate = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.tools.update',
+  read: rpcResultVariant('bot-tool-updated', z.looseObject({ tool: OwnToolSchema }))
+})
 
-export const botToolRemove = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.tools.remove',
-    method: 'bots.tools.remove',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-tool-removed', z.unknown())
-  })
-)
+export const botToolRemove = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.tools.remove',
+  read: rpcResultVariant('bot-tool-removed', z.unknown())
+})
 
 const FAILURES = [
   'no-tool',
@@ -209,29 +164,19 @@ const attemptOperation = <
 >(
   method: Method
 ) =>
-  bindDeferredRpcOperation(
-    defineRpcOperation({
-      name: method,
-      method,
-      acceptance: 'require-result-or-throw-message',
-      barrier: 'after-caller-barrier',
-      read: rpcResultVariant('bot-tool-sign-in', AttemptSchema)
-    })
-  )
+  deferredRpc.requireResultOrThrowMessage({
+    method,
+    read: rpcResultVariant('bot-tool-sign-in', AttemptSchema)
+  })
 
 export const botToolSignInStart = attemptOperation('bots.tools.signIn.start')
 export const botToolSignInWait = attemptOperation('bots.tools.signIn.wait')
 export const botToolSignInFinish = attemptOperation('bots.tools.signIn.finish')
 
-export const botToolSignInCancel = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.tools.signIn.cancel',
-    method: 'bots.tools.signIn.cancel',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-tool-sign-in-cancelled', z.unknown())
-  })
-)
+export const botToolSignInCancel = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.tools.signIn.cancel',
+  read: rpcResultVariant('bot-tool-sign-in-cancelled', z.unknown())
+})
 
 /** The host's side of an Mio-owned sign-in, bound to one bot tool or MCP server. */
 export type PhoneOwnedSignInOps = {
@@ -261,35 +206,20 @@ export const botOwnedSignInOps = (botId: string, name: string): PhoneOwnedSignIn
 })
 
 /** A tool whose agent's CLI signs in: the page it names, or null when it opened one on its computer. */
-export const botToolConnect = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.tools.connect',
-    method: 'bots.tools.connect',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'bot-tool-connect',
-      z.looseObject({ authorizationUrl: z.string().nullable() })
-    )
-  })
-)
+export const botToolConnect = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.tools.connect',
+  read: rpcResultVariant(
+    'bot-tool-connect',
+    z.looseObject({ authorizationUrl: z.string().nullable() })
+  )
+})
 
-export const botToolFinishHeldSignIn = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.tools.finishSignIn',
-    method: 'bots.tools.finishSignIn',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-tool-sign-in-finished', z.unknown())
-  })
-)
+export const botToolFinishHeldSignIn = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.tools.finishSignIn',
+  read: rpcResultVariant('bot-tool-sign-in-finished', z.unknown())
+})
 
-export const botToolSignInStatusRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.tools.signInStatus',
-    method: 'bots.tools.signInStatus',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-tool-sign-in-status', z.looseObject({ status: z.string() }))
-  })
-)
+export const botToolSignInStatusRead = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.tools.signInStatus',
+  read: rpcResultVariant('bot-tool-sign-in-status', z.looseObject({ status: z.string() }))
+})

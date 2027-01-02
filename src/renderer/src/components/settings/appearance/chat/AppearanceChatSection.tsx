@@ -32,11 +32,9 @@ import {
   getChatWidthOptions
 } from './chat-appearance-search'
 import { writeNativeChatAppearance } from '../../../native-chat/appearance/native-chat-appearance-write'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 
-export type AppearanceChatSectionProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+export type AppearanceChatSectionProps = SettingsBinding & {
   forceVisiblePrimary?: boolean
   fontSuggestions?: string[]
   onRequestFontSuggestions?: () => void

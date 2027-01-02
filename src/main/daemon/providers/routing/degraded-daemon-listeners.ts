@@ -1,3 +1,4 @@
+import { addDaemonListener } from '../../observability/daemon-listener-registry'
 import type { IPtyProvider } from '../../../providers/pty/provider-contract'
 import type { PtyDataEvent } from '../../../providers/pty/events'
 
@@ -10,11 +11,11 @@ export class DegradedDaemonListeners {
   private readonly exitListeners: ExitListener[] = []
 
   onData(callback: (payload: PtyDataEvent) => void): () => void {
-    return addListener(this.dataListeners, callback)
+    return addDaemonListener(this.dataListeners, callback)
   }
 
   onExit(callback: ExitListener): () => void {
-    return addListener(this.exitListeners, callback)
+    return addDaemonListener(this.exitListeners, callback)
   }
 
   emitData(payload: PtyDataEvent): void {
@@ -25,16 +26,6 @@ export class DegradedDaemonListeners {
     // Listeners may unsubscribe during iteration.
     for (const listener of Array.from(this.exitListeners)) {
       listener(payload)
-    }
-  }
-}
-
-function addListener<T>(listeners: T[], callback: T): () => void {
-  listeners.push(callback)
-  return () => {
-    const idx = listeners.indexOf(callback)
-    if (idx !== -1) {
-      listeners.splice(idx, 1)
     }
   }
 }

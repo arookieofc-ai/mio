@@ -12,6 +12,7 @@ import {
   type AgentLaunchSettingsMutation
 } from '../../../../../../shared/agent-launch/choices/agent-launch-settings'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import {
   AgentLaunchSettingsCatalog,
   type AgentPermissionsRenderer
@@ -33,9 +34,7 @@ export function AgentLaunchSettingsSection({
   updateSettings,
   hostScope,
   renderPermissions
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
+}: SettingsBinding<void | Promise<void>> & {
   /** Host chosen in the Settings host menu; launch settings are edited in that host's store. */
   hostScope: SettingsHostScope
   renderPermissions: AgentPermissionsRenderer
@@ -73,9 +72,7 @@ function LocalAgentLaunchSettings({
   settings,
   updateSettings,
   renderPermissions
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
+}: SettingsBinding<void | Promise<void>> & {
   renderPermissions: AgentPermissionsRenderer
 }): React.JSX.Element {
   const t = useTranslate()

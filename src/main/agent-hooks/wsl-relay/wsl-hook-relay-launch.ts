@@ -1,7 +1,8 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import { access, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { spawnProcess } from '@mio/process-host'
+import { pathExists } from '../../filesystem/path-exists'
 import { relayBundleCandidates } from '../../wsl/execution/relay-bundle-paths'
 import { withWslGuestLauncherRevision } from '../../wsl/execution/wsl-guest-launcher-revision'
 import { miodPosixNodeRuntimeGlobs } from '../../managed-server/install/miod-node-runtime-globs'
@@ -30,13 +31,6 @@ import {
 const INSTALL_TIMEOUT_MS = 30_000
 
 export type WslHookRelayBundle = { jsPath: string; version: string }
-
-async function pathExists(filePath: string): Promise<boolean> {
-  return access(filePath).then(
-    () => true,
-    () => false
-  )
-}
 
 export async function resolveWslHookRelayBundle(): Promise<WslHookRelayBundle | null> {
   for (const dir of relayBundleCandidates('wsl')) {

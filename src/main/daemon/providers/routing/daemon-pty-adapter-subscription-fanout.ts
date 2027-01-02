@@ -1,3 +1,4 @@
+import { addDaemonListener } from '../../observability/daemon-listener-registry'
 import type { PtyBackgroundStreamEvent } from '../../../providers/pty/events'
 import { combineUnsubscribes } from './combine-unsubscribes'
 import type { DaemonPtyAdapter } from '../adapter/daemon-pty-adapter'
@@ -62,13 +63,7 @@ export class DaemonPtyAdapterSubscriptionFanout {
   }
 
   onData(callback: (payload: DaemonPtyRouterDataEvent) => void): () => void {
-    this.dataListeners.push(callback)
-    return () => {
-      const index = this.dataListeners.indexOf(callback)
-      if (index !== -1) {
-        this.dataListeners.splice(index, 1)
-      }
-    }
+    return addDaemonListener(this.dataListeners, callback)
   }
 
   onBackgroundStreamEvent(callback: (payload: PtyBackgroundStreamEvent) => void): () => void {
@@ -87,13 +82,7 @@ export class DaemonPtyAdapterSubscriptionFanout {
   }
 
   onExit(callback: (payload: DaemonPtyRouterExitEvent) => void): () => void {
-    this.exitListeners.push(callback)
-    return () => {
-      const index = this.exitListeners.indexOf(callback)
-      if (index !== -1) {
-        this.exitListeners.splice(index, 1)
-      }
-    }
+    return addDaemonListener(this.exitListeners, callback)
   }
 
   dispose(): void {

@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { Label } from '../../ui/label'
 import { Switch } from '../../ui/switch'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
@@ -6,12 +6,7 @@ import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { isDefaultPrimarySelectionMiddleClickPasteUserAgent } from '@/hooks/clipboard/primary-selection/usePrimarySelectionPaste'
 import { useTranslate } from '@/i18n/use-translate'
 
-type InputPaneProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
-
-export function InputPane({ settings, updateSettings }: InputPaneProps): React.JSX.Element {
+export function InputPane({ settings, updateSettings }: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const enabled =
     settings.primarySelectionMiddleClickPaste ??

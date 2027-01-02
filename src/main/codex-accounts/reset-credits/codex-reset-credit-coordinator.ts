@@ -1,23 +1,12 @@
-import { randomUUID } from 'node:crypto'
 import type {
   CodexManagedAccount,
   CodexManagedAccountSummary,
   CodexRateLimitAccountsState
 } from '../../../shared/agent-accounts/managed-account-types'
-import {
-  buildCodexResetCreditExpectedScope,
-  type CodexResetCreditExpectedScope
-} from '../../../shared/agent-accounts/codex/codex-reset-credit-scope'
-import type {
-  CodexRateLimitResetResult,
-  RateLimitState,
-  RateLimitRuntimeTarget
-} from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { CodexResetCreditExpectedScope } from '../../../shared/agent-accounts/codex/codex-reset-credit-scope'
+import type { RateLimitState } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { Store } from '../../persistence/loading-store/store'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
-import type { CodexRuntimeHomeService } from '../runtime-home-service'
-import { getSelectedCodexAccountIdForTarget } from '../account-management/runtime-selection'
-import { ManagedCodexHomeTemporarilyUnavailableError } from '../managed-homes/host-codex-managed-home-ownership'
 import type {
   CodexResetCreditConsumeResult,
   CodexResetCreditConsumedResult
@@ -35,14 +24,9 @@ import {
   type CodexResetCreditScopeValidation
 } from './codex-reset-credit-scope-validation'
 
-function sameTarget(left: RateLimitRuntimeTarget, right: RateLimitRuntimeTarget): boolean {
-  return left.runtime === right.runtime && left.wslDistro === right.wslDistro
-}
-
 type CodexResetCreditCoordinatorDependencies = {
   store: Store
   rateLimits: RateLimitService
-  runtimeHome: CodexRuntimeHomeService
   managedHomePaths: CodexManagedHomePath
   serializeMutation: <T>(operation: () => Promise<T>) => Promise<T>
   getSnapshot: () => Promise<CodexRateLimitAccountsState>
@@ -99,71 +83,6 @@ export class CodexResetCreditCoordinator {
     }
     // Keep the original key and scope so the provider sees one operation.
     return this.startAttempt(attemptKey, existing.expectedScope, existing)
-  }
-
-  async consumeCurrent(): Promise<CodexRateLimitResetResult> {
-    if (this.ledger.error) {
-      throw this.ledger.error
-    }
-    const initialRateLimits = this.dependencies.rateLimits.getState()
-    const initialTarget = { ...initialRateLimits.codexTarget }
-    const initialSettings = this.dependencies.store.getSettings()
-    const selectedAccountId = getSelectedCodexAccountIdForTarget(initialSettings, initialTarget)
-    if (selectedAccountId) {
-      const account = initialSettings.codexManagedAccounts.find(
-        (candidate) => candidate.id === selectedAccountId
-      )
-      const pendingAttempt = account
-        ? this.ledger.getPendingForAccount(initialTarget, account)
-        : null
-      const expectedScope =
-        pendingAttempt?.expectedScope ??
-        (account
-          ? buildCodexResetCreditExpectedScope({
-              target: initialTarget,
-              account: this.dependencies.toSummary(account),
-              limits: initialRateLimits.codex
-            })
-          : null)
-      if (!expectedScope) {
-        throw new Error('The managed Codex reset-credit offer is no longer available.')
-      }
-      // consume owns the mutation queue; entering it here first would deadlock.
-      const result = await this.consume(
-        pendingAttempt?.idempotencyKey ?? randomUUID(),
-        expectedScope
-      )
-      if ('status' in result) {
-        throw new Error('The Codex account or reset offer changed before reset.')
-      }
-      return { outcome: result.outcome, state: result.rateLimits }
-    }
-
-    return this.dependencies.serializeMutation(async () => {
-      if (this.ledger.error) {
-        throw this.ledger.error
-      }
-      const target = this.dependencies.rateLimits.getState().codexTarget
-      if (!sameTarget(target, initialTarget)) {
-        throw new Error('The active Codex rate-limit target changed before reset.')
-      }
-      if (getSelectedCodexAccountIdForTarget(this.dependencies.store.getSettings(), target)) {
-        throw new Error('The selected Codex account changed before reset.')
-      }
-      if (this.ledger.hasPendingForTarget(target)) {
-        throw new Error('A previous reset attempt for this target still has an unknown outcome.')
-      }
-      const homeResolution = this.dependencies.runtimeHome.prepareForRateLimitFetch(target)
-      // A skipped home cannot authorize spending a credit against system default (#STA-4422).
-      if (homeResolution.kind === 'skip') {
-        throw new ManagedCodexHomeTemporarilyUnavailableError()
-      }
-      return this.dependencies.rateLimits.consumeCodexRateLimitResetCredit({
-        idempotencyKey: randomUUID(),
-        target,
-        codexHomePath: homeResolution.codexHomePath
-      })
-    })
   }
 
   discardForRemovedAccount(accountId: string): Promise<void> {

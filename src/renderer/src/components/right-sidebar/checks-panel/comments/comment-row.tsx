@@ -30,28 +30,7 @@ import {
 import { isMutablePRConversationComment } from '../../../../../../shared/github/comments/pr-comment-mutability'
 import { TextTooltip } from '@/components/ui/tooltip'
 
-export function CommentRow({
-  imageUploadAddress,
-  comment,
-  botAuthorOverrides,
-  isReply,
-  showResolve,
-  showReply,
-  selectionControl,
-  actionState,
-  isQueued,
-  replyDisabled,
-  replyDisabledReason,
-  presentation,
-  now,
-  onResolve,
-  onReply,
-  onEditComment,
-  onDeleteComment,
-  onSetReaction,
-  onQueueForAgent,
-  onOpenLocation
-}: {
+export function CommentRow(props: {
   imageUploadAddress?: GitHubImageIntake['address']
   comment: PRComment
   botAuthorOverrides: ReadonlySet<string>
@@ -77,9 +56,23 @@ export function CommentRow({
   onQueueForAgent?: () => void
   onOpenLocation?: (path: string, line: number) => void
 }): React.JSX.Element {
+  const {
+    comment,
+    isReply,
+    showResolve,
+    showReply,
+    selectionControl,
+    actionState,
+    presentation,
+    onReply,
+    onEditComment,
+    onDeleteComment,
+    onSetReaction,
+    onQueueForAgent
+  } = props
   const t = useTranslate()
   const images = useGitHubImagePending()
-  const automated = isBotPRComment(comment, botAuthorOverrides)
+  const automated = isBotPRComment(comment, props.botAuthorOverrides)
   const canMutateComment = isMutablePRConversationComment(comment)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(comment.body)
@@ -130,7 +123,7 @@ export function CommentRow({
   const trimmedDraft = draft.trim()
   const canSaveEdit =
     !images.pending && !submittingEdit && trimmedDraft.length > 0 && trimmedDraft !== comment.body
-  const relativeTime = formatPrCommentRelativeTime(comment.createdAt, now)
+  const relativeTime = formatPrCommentRelativeTime(comment.createdAt, props.now)
 
   const authorAvatar = comment.authorAvatarUrl ? (
     <img
@@ -154,25 +147,25 @@ export function CommentRow({
     <div className="flex items-center gap-0.5 can-hover:opacity-0 group-hover/comment:opacity-100 has-[:focus-visible]:opacity-100 has-[[aria-expanded=true]]:opacity-100 transition-opacity">
       {showResolve &&
         comment.threadId != null &&
-        onResolve &&
+        props.onResolve &&
         (actionState === 'open' || actionState === 'resolved') && (
           <ResolveButton
             threadId={comment.threadId}
             isResolved={comment.isResolved ?? false}
-            onResolve={onResolve}
+            onResolve={props.onResolve}
           />
         )}
       {showReply && onReply && (
         <TextTooltip
           text={
-            replyDisabled
-              ? replyDisabledReason
+            props.replyDisabled
+              ? props.replyDisabledReason
               : t('auto.components.right.sidebar.checks.panel.content.c1f6fc006a', 'Reply')
           }
         >
           <button
             className="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={replyDisabled}
+            disabled={props.replyDisabled}
             onClick={(event) => {
               event.stopPropagation()
               onReply(comment)
@@ -185,7 +178,7 @@ export function CommentRow({
       <CopyButton text={buildCopyText(comment)} />
       <CommentMoreMenu
         comment={comment}
-        botAuthorOverrides={botAuthorOverrides}
+        botAuthorOverrides={props.botAuthorOverrides}
         onStartEdit={canMutateComment && onEditComment ? handleStartEdit : undefined}
         onDelete={canMutateComment && onDeleteComment ? handleDelete : undefined}
         onQueueForAgent={!isReply ? onQueueForAgent : undefined}
@@ -218,11 +211,11 @@ export function CommentRow({
         <CommentLocationLabel
           comment={comment}
           className={presentation.pathBadge}
-          onOpenLocation={onOpenLocation}
+          onOpenLocation={props.onOpenLocation}
         />
         <PRCommentActionBadge
           actionState={actionState}
-          isQueued={isQueued}
+          isQueued={props.isQueued}
           presentation={presentation}
         />
         {onQueueForAgent ? (
@@ -264,13 +257,13 @@ export function CommentRow({
           <CommentLocationLabel
             comment={comment}
             className={presentation.pathBadge}
-            onOpenLocation={onOpenLocation}
+            onOpenLocation={props.onOpenLocation}
           />
         )}
         {!isReply ? (
           <PRCommentActionBadge
             actionState={actionState}
-            isQueued={isQueued}
+            isQueued={props.isQueued}
             presentation={presentation}
           />
         ) : null}
@@ -307,8 +300,8 @@ export function CommentRow({
           >
             <GitHubImageTextarea
               imageUpload={
-                imageUploadAddress
-                  ? { address: imageUploadAddress, onPending: images.onPending }
+                props.imageUploadAddress
+                  ? { address: props.imageUploadAddress, onPending: images.onPending }
                   : undefined
               }
               autoFocus

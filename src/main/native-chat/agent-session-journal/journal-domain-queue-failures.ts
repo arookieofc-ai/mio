@@ -1,3 +1,4 @@
+import { canonicalItemId } from './journal-domain-item-keys'
 import type Database from '../../sqlite/sync-database'
 import { invalidateJournalDomainQueue } from './journal-domain-queue-revision'
 import { isDeepStrictEqual } from 'node:util'
@@ -43,13 +44,7 @@ export function journalDomainQueueFailure(
           .get(...prefix, item.itemId)
       : undefined
   const report = reportedTurnItemId(item)
-  const alias =
-    report === null
-      ? undefined
-      : db
-          .prepare(`SELECT item_id FROM journal_item_aliases
-    WHERE session_id=? AND epoch=? AND provider_item_id=?`)
-          .get(...prefix, report)
+  const reportTurnItemId = report === null ? null : canonicalItemId(db, target, report)
   return {
     commandTurn: Number(command),
     failedOutcome: Number(failed),
@@ -58,7 +53,7 @@ export function journalDomainQueueFailure(
       eligible && isDeepStrictEqual(previous?.body, item.body)
         ? Number(prior?.queue_failure_witnessed_through ?? 0)
         : 0,
-    reportTurnItemId: alias ? String(alias.item_id) : report
+    reportTurnItemId
   }
 }
 

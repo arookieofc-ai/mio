@@ -1,5 +1,6 @@
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 
 export const ORCHESTRATION_WORKER_COMMAND_SPECS: CommandSpec[] = [
   {
@@ -64,35 +65,28 @@ export const ORCHESTRATION_WORKER_COMMAND_SPECS: CommandSpec[] = [
       'The call exits 0 for ready, and in the concise view for a start whose turn was not yet observed (--full exits 1 for anything but ready). Failed or outcome_unknown exits 1 and JSON includes stage/failedStage, setup, effects, residualResources, and recovery commands when needed.'
     ]
   },
-  {
-    path: ['orchestration', 'worker-show'],
+  commandSpec('orchestration worker-show --dispatch <dispatch_id>', {
     summary: 'Inspect one supervised worker Dispatch',
-    usage: 'mio orchestration worker-show --dispatch <dispatch_id> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'dispatch'],
     notes: [
       'A Dispatch created by orchestration dispatch is shown as unsupervised and reports the exact adopted terminal when its identity is still provable.',
       'observation.agentWait names a worker parked on a prompt only a human can answer, with the evidence that proved it (hook, prompt-text, or title). Null means Mio looked and found no wait. An absent field means it never looked — an older host, an unverifiable worker identity, an unreadable pane, or an agent probe that did not answer in time — and never means the worker is not waiting. A waiting worker is healthy, not failed.'
     ]
-  },
-  {
-    path: ['orchestration', 'worker-read'],
-    summary: 'Read bounded output from one supervised worker',
-    usage:
-      'mio orchestration worker-read --dispatch <dispatch_id> [--source <auto|transcript|terminal>] [--cursor <cursor>] [--limit <n>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'dispatch', 'source', 'cursor', 'limit'],
-    notes: [
-      'The default auto source uses an exact hook-reported transcript when available and otherwise returns labeled terminal output.',
-      'A Dispatch created by orchestration dispatch reads from its adopted terminal with worker status unsupervised.',
-      'Output stays readable after the terminal is released, including an automatic release after worker_done.',
-      'A returned cursor is pinned to the exact source; start a fresh read if Mio reports source_changed.'
-    ]
-  },
-  {
-    path: ['orchestration', 'worker-stop'],
+  }),
+  commandSpec(
+    'orchestration worker-read --dispatch <dispatch_id> [--source <auto|transcript|terminal>] [--cursor <cursor>] [--limit <n>]',
+    {
+      summary: 'Read bounded output from one supervised worker',
+      notes: [
+        'The default auto source uses an exact hook-reported transcript when available and otherwise returns labeled terminal output.',
+        'A Dispatch created by orchestration dispatch reads from its adopted terminal with worker status unsupervised.',
+        'Output stays readable after the terminal is released, including an automatic release after worker_done.',
+        'A returned cursor is pinned to the exact source; start a fresh read if Mio reports source_changed.'
+      ]
+    }
+  ),
+  commandSpec('orchestration worker-stop --dispatch <dispatch_id> [--retry-request <id>]', {
     destructive: true,
     summary: 'Fence one Dispatch and stop its supervised agent terminal and its helpers',
-    usage: 'mio orchestration worker-stop --dispatch <dispatch_id> [--retry-request <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'dispatch', 'retry-request'],
     notes: [
       'A Dispatch created by orchestration dispatch is fenced without closing its unsupervised terminal process.',
       'processAction closed_agent_terminal means Mio issued the close (do not also run terminal close); stop_unknown exits 1 and may still report it when the agent exit was not proven.',
@@ -100,7 +94,7 @@ export const ORCHESTRATION_WORKER_COMMAND_SPECS: CommandSpec[] = [
       'Also closes the startup tabs its start opened, the setup terminal once setup has finished (a failed setup stays open), and terminals its agent created without --keep-open; a setup still running keeps running.',
       'Never deletes the worktree or touches unrelated processes.'
     ]
-  },
+  }),
   {
     // Gated by a user setting; the escalation names it only when on, so group help never does.
     path: ['orchestration', 'approve'],
@@ -117,34 +111,25 @@ export const ORCHESTRATION_WORKER_COMMAND_SPECS: CommandSpec[] = [
       "Mio picks the prompt's own allow-once option, never a standing rule."
     ]
   },
-  {
-    path: ['orchestration', 'deny'],
-    summary: "Deny a worker's permission prompt with a reason; the worker carries on",
-    usage:
-      'mio orchestration deny --dispatch <dispatch_id> --prompt <approval_id> --reason <text> [--from <handle>] [--retry-request <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'dispatch', 'prompt', 'reason', 'from', 'retry-request'],
-    identityFlagRoles: { from: 'caller' },
-    notes: [
-      'The approval id is in the escalation that reported the prompt. Agents can allow one only with orchestration approve, when the user allows it.',
-      "Mio picks the prompt's own refuse-once option, never a standing rule or a stop, and refuses when there is none.",
-      "When the agent's prompt takes no message, the reason reaches the worker as its next mail."
-    ]
-  },
-  {
-    path: ['orchestration', 'worker-abandon'],
+  commandSpec(
+    'orchestration deny --dispatch <dispatch_id> --prompt <approval_id> --reason <text> [--from <handle>] [--retry-request <id>]',
+    {
+      summary: "Deny a worker's permission prompt with a reason; the worker carries on",
+      identityFlagRoles: { from: 'caller' },
+      notes: [
+        'The approval id is in the escalation that reported the prompt. Agents can allow one only with orchestration approve, when the user allows it.',
+        "Mio picks the prompt's own refuse-once option, never a standing rule or a stop, and refuses when there is none.",
+        "When the agent's prompt takes no message, the reason reaches the worker as its next mail."
+      ]
+    }
+  ),
+  commandSpec('orchestration worker-abandon --dispatch <dispatch_id> [--retry-request <id>]', {
     summary: 'Fence a worker without claiming its process stopped',
-    usage:
-      'mio orchestration worker-abandon --dispatch <dispatch_id> [--retry-request <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'dispatch', 'retry-request'],
     notes: ['Retains all possibly-live resources and performs no process or filesystem action.']
-  },
-  {
-    path: ['orchestration', 'worker-release'],
+  }),
+  commandSpec('orchestration worker-release --dispatch <dispatch_id> [--retry-request <id>]', {
     destructive: true,
     summary: 'Release the terminal of one settled supervised worker',
-    usage:
-      'mio orchestration worker-release --dispatch <dispatch_id> [--retry-request <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'dispatch', 'retry-request'],
     notes: [
       'Post-completion cleanup for a settled (succeeded or failed) worker; closes only the exact coordinator-owned agent terminal of that worker.',
       'A settled Dispatch created by orchestration dispatch has no owned terminal resource and is reported retained without process action.',
@@ -154,13 +139,9 @@ export const ORCHESTRATION_WORKER_COMMAND_SPECS: CommandSpec[] = [
       'Idempotent: repeating the call reports already_released. Only release_unknown exits 1; retained, release_pending, and already_released exit 0.',
       'On a runtime that advertises orchestration.worker-auto-release.v1, an accepted worker_done already schedules this release about 2 minutes later (autoReleaseAt in worker-show and worker-list); call it only to release sooner or to clear a worker-keep-open. Chat workers follow autoReleaseAt too. autoReleaseAt is absent while its agent works again, and set afresh when it next goes idle.'
     ]
-  },
-  {
-    path: ['orchestration', 'worker-keep-open'],
+  }),
+  commandSpec('orchestration worker-keep-open --dispatch <dispatch_id> [--retry-request <id>]', {
     summary: 'Keep a worker open after it finishes',
-    usage:
-      'mio orchestration worker-keep-open --dispatch <dispatch_id> [--retry-request <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'dispatch', 'retry-request'],
     notes: [
       'Records a durable user-requested exception; a later explicit worker-release clears it and releases the terminal.',
       'Cancels the automatic release an accepted worker_done schedules; it also works on an active worker, before it reports.',
@@ -168,7 +149,7 @@ export const ORCHESTRATION_WORKER_COMMAND_SPECS: CommandSpec[] = [
       'A settled Dispatch created by orchestration dispatch has no owned terminal resource and is reported retained without process action.',
       'Performs no process or filesystem action.'
     ]
-  },
+  }),
   {
     // Old name of worker-keep-open; hidden so it runs for existing scripts but is never suggested.
     path: ['orchestration', 'worker-retain'],
@@ -178,27 +159,18 @@ export const ORCHESTRATION_WORKER_COMMAND_SPECS: CommandSpec[] = [
       'mio orchestration worker-retain --dispatch <dispatch_id> [--retry-request <id>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'dispatch', 'retry-request']
   },
-  {
-    path: ['orchestration', 'worker-list'],
-    summary: 'List supervised worker terminal resource accounting',
-    usage:
-      'mio orchestration worker-list [--run <run_id>] [--terminal-state <active|reclaimable|retained|release_pending|release_unknown|released>] [--include-remote] [--on <server>] [--cursor <cursor>] [--limit <1-100>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'run',
-      'terminal-state',
-      'include-remote',
-      'on',
-      'cursor',
-      'limit'
-    ],
-    notes: [
-      'Terminal state is process accounting and is reported separately from Task status; a completed Task can still own a live terminal.',
-      'A reclaimable worker with resource.autoReleaseAt is released automatically at that time unless it is reused with worker-start --terminal or kept open (worker-keep-open, worker-start --keep-open, or the user).',
-      'Context-only Dispatches created by orchestration dispatch are included as unsupervised with terminal state retained.',
-      'Returns at most 100 local rows, newest first, by default; --include-remote adds connected-server observations when the host supports fleet listing. Continue with the opaque nextCursor value unchanged.',
-      'Without --run the list is scoped to the Run bound to the calling terminal, and to every Run when there is no binding; the receipt reports which in scope.source (flag, bound, or all).',
-      "--on <server> lists that paired server's own workers for your Run there (or all of them without a Run), paged with its own cursor."
-    ]
-  }
+  commandSpec(
+    'orchestration worker-list [--run <run_id>] [--terminal-state <active|reclaimable|retained|release_pending|release_unknown|released>] [--include-remote] [--on <server>] [--cursor <cursor>] [--limit <1-100>]',
+    {
+      summary: 'List supervised worker terminal resource accounting',
+      notes: [
+        'Terminal state is process accounting and is reported separately from Task status; a completed Task can still own a live terminal.',
+        'A reclaimable worker with resource.autoReleaseAt is released automatically at that time unless it is reused with worker-start --terminal or kept open (worker-keep-open, worker-start --keep-open, or the user).',
+        'Context-only Dispatches created by orchestration dispatch are included as unsupervised with terminal state retained.',
+        'Returns at most 100 local rows, newest first, by default; --include-remote adds connected-server observations when the host supports fleet listing. Continue with the opaque nextCursor value unchanged.',
+        'Without --run the list is scoped to the Run bound to the calling terminal, and to every Run when there is no binding; the receipt reports which in scope.source (flag, bound, or all).',
+        "--on <server> lists that paired server's own workers for your Run there (or all of them without a Run), paged with its own cursor."
+      ]
+    }
+  )
 ]

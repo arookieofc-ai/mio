@@ -1,62 +1,12 @@
-import { getLinearIssueWorkspaceName } from '../../../../src/shared/workspace/naming/workspace-name'
 import type { JiraIssue } from '../../../../src/shared/jira/jira-types'
 import {
-  buildGitHubWorkspaceSource,
-  buildGitLabWorkspaceSource,
   buildJiraWorkspaceSource,
-  buildLinearWorkspaceSource,
-  buildWorkspaceSourceSelection,
   getWorkspaceSourceName,
-  shouldApplyWorkspaceSourceAutoName
+  type WorkspaceSourceLinkedItem as MobileLinkedWorkItem
 } from '../../../../src/shared/new-workspace/workspace-source'
-
-type JiraIssueSource = Pick<JiraIssue, 'key' | 'title' | 'url'>
 import { resolveComposerBranchPick as resolveSharedComposerBranchPick } from '../../../../src/shared/new-workspace/composer-branch-selection'
-import type {
-  MobileComposerCreateSelection,
-  SmartNameSelection
-} from './mobile-composer-source-types'
-import type { WorkspaceSourceLinkedItem as MobileLinkedWorkItem } from '../../../../src/shared/new-workspace/workspace-source'
+import type { MobileComposerCreateSelection } from './mobile-composer-source-types'
 import type { GitPushTarget as WorkspaceCreateGitPushTarget } from '../../../../src/shared/worktree/types'
-
-export function buildGitHubLinkedWorkItem(item: {
-  type: 'issue' | 'pr'
-  number: number
-  title: string
-  url: string
-  repoId: string
-}): MobileLinkedWorkItem {
-  return buildGitHubWorkspaceSource(item)
-}
-
-export function buildGitLabLinkedWorkItem(item: {
-  type: 'issue' | 'mr'
-  number: number
-  title: string
-  url: string
-  repoId: string
-}): MobileLinkedWorkItem {
-  return buildGitLabWorkspaceSource(item)
-}
-
-export function buildLinearLinkedWorkItem(issue: {
-  identifier: string
-  title: string
-  url: string
-  workspaceId?: string
-  branchName?: string
-}): MobileLinkedWorkItem {
-  return buildLinearWorkspaceSource(issue)
-}
-
-// Auto-names may replace empty, auto-filled or lookup-query text, never a deliberate user name.
-export function shouldApplyAutoName(args: {
-  currentName: string
-  lastAutoName: string
-  lookupTextIsQuery?: boolean
-}): boolean {
-  return shouldApplyWorkspaceSourceAutoName(args)
-}
 
 export function resolveWorkItemAutoName(item: {
   type: 'issue' | 'pr' | 'mr'
@@ -68,23 +18,8 @@ export function resolveWorkItemAutoName(item: {
   return getWorkspaceSourceName({ ...item, url: '' }).seedName
 }
 
-export function resolveLinearAutoName(issue: { identifier: string; title: string }): string {
-  return getLinearIssueWorkspaceName(issue)
-}
-
-export function buildJiraLinkedWorkItem(issue: JiraIssueSource): MobileLinkedWorkItem {
-  return buildJiraWorkspaceSource(issue)
-}
-
-export function resolveJiraAutoName(issue: JiraIssueSource): string {
+export function resolveJiraAutoName(issue: Pick<JiraIssue, 'key' | 'title' | 'url'>): string {
   return getWorkspaceSourceName(buildJiraWorkspaceSource(issue)).seedName
-}
-
-export function buildSmartNameSelection(args: {
-  linkedWorkItem: MobileLinkedWorkItem | null
-  baseBranch: string | undefined
-}): SmartNameSelection | null {
-  return buildWorkspaceSourceSelection(args) as SmartNameSelection | null
 }
 
 export function resolveComposerCreateSelection(args: {

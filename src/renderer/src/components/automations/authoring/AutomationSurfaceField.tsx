@@ -4,18 +4,16 @@ import { nativeChatPreferenceFor } from '../../../../../shared/agent-launch/choi
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { Field, AUTOMATION_EDITOR_SECTION_LABEL_CLASS } from '../automation-page-parts'
 import { automationDraftSurface } from './automation-launch-surface'
-import type { AutomationDraft } from './AutomationEditorDialog'
+import type { AutomationDraftBinding } from './AutomationEditorDialog'
 
 export function AutomationSurfaceField({
   draft,
   settings,
   supported,
   onDraftChange
-}: {
-  draft: AutomationDraft
+}: AutomationDraftBinding & {
   settings: GlobalSettings | null
   supported: boolean | null
-  onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
 }): React.JSX.Element | null {
   const t = useTranslate()
   if (supported === false && draft.surface !== 'chat') {

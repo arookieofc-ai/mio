@@ -1,7 +1,6 @@
+import { NativeChatIconAction } from '@/components/native-chat/NativeChatIconAction'
 import { useState } from 'react'
 import { ChevronDown, ChevronUp, Goal, Pause, Play, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useNow } from '@/lib/window-activity/use-now'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -14,35 +13,6 @@ import {
 import type { AgentSessionThreadGoalChange } from '../../../../../../shared/agent-session/thread-goals/agent-session-thread-goal-wire'
 import { formatAgentSessionThreadGoalElapsed } from '../../../../../../shared/agent-session/view/agent-session-thread-goal-presentation'
 import { nativeChatThreadGoalStatusLabel } from './native-chat-thread-goal-presentation'
-
-function GoalAction(props: {
-  label: string
-  disabled: boolean
-  onClick: () => void
-  children: React.ReactNode
-  expanded?: boolean
-}): React.JSX.Element {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={props.label}
-          aria-expanded={props.expanded}
-          disabled={props.disabled}
-          onClick={props.onClick}
-        >
-          {props.children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4}>
-        {props.label}
-      </TooltipContent>
-    </Tooltip>
-  )
-}
 
 export function NativeChatThreadGoalBanner(props: {
   goal: AgentSessionGoalDisplay
@@ -101,38 +71,38 @@ export function NativeChatThreadGoalBanner(props: {
           </span>
         ) : null}
         <div className="flex shrink-0 items-center">
-          <GoalAction
+          <NativeChatIconAction
             label={t('components.native-chat.goal.clear', 'Clear goal')}
             disabled={agentCommandUnavailable}
             onClick={() => onChange({ kind: 'clear' })}
           >
             <Trash2 className="size-3.5" />
-          </GoalAction>
+          </NativeChatIconAction>
           {statusChange === 'paused' ? (
-            <GoalAction
+            <NativeChatIconAction
               label={t('components.native-chat.goal.pause', 'Pause goal')}
               disabled={false}
               onClick={() => onChange({ kind: 'status', status: 'paused' })}
             >
               <Pause className="size-3.5" />
-            </GoalAction>
+            </NativeChatIconAction>
           ) : statusChange === 'active' ? (
-            <GoalAction
+            <NativeChatIconAction
               label={t('components.native-chat.goal.resume', 'Resume goal')}
               disabled={props.startsHeld === true || agentCommandUnavailable}
               onClick={() => onChange({ kind: 'status', status: 'active' })}
             >
               <Play className="size-3.5" />
-            </GoalAction>
+            </NativeChatIconAction>
           ) : null}
-          <GoalAction
+          <NativeChatIconAction
             label={expandLabel}
             disabled={false}
-            expanded={expanded}
+            aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-          </GoalAction>
+          </NativeChatIconAction>
         </div>
       </div>
       {expanded && goal.lastCheck ? (

@@ -9,26 +9,21 @@ import {
 } from '../../../../src/shared/connector-bot-slack-contract'
 import { isHostNotConnectedError } from '../../query/host-query-errors'
 import type { RpcResponse } from '../../transport/rpc/rpc-wire-types'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 
 const hostRefusal = z.looseObject({ ok: z.literal(false), error: z.string() })
 
-export const slackStateRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.slack.state',
-    method: 'bots.slack.state',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'bot-slack-state',
-      z.union([
-        z.looseObject({ ok: z.literal(true), value: ConnectorBotSlackStateResponse }),
-        hostRefusal
-      ])
-    )
-  })
-)
+export const slackStateRead = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.slack.state',
+  read: rpcResultVariant(
+    'bot-slack-state',
+    z.union([
+      z.looseObject({ ok: z.literal(true), value: ConnectorBotSlackStateResponse }),
+      hostRefusal
+    ])
+  )
+})
 
 function slackWrite<
   Method extends
@@ -38,18 +33,13 @@ function slackWrite<
     | 'bots.slack.setPostAs',
   Value extends z.ZodType
 >(method: Method, value: Value) {
-  return bindDeferredRpcOperation(
-    defineRpcOperation({
-      name: method,
+  return deferredRpc.requireResultOrThrowMessage({
+    method,
+    read: rpcResultVariant(
       method,
-      acceptance: 'require-result-or-throw-message',
-      barrier: 'after-caller-barrier',
-      read: rpcResultVariant(
-        method,
-        z.union([z.looseObject({ ok: z.literal(true), value }), hostRefusal])
-      )
-    })
-  )
+      z.union([z.looseObject({ ok: z.literal(true), value }), hostRefusal])
+    )
+  })
 }
 
 export const slackSaveGrant = slackWrite('bots.slack.saveGrant', ConnectorSlackGrantResponse)
