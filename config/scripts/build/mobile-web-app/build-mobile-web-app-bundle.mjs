@@ -6,7 +6,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import * as esbuild from 'esbuild'
-import { gzipSync } from 'fflate'
+import { englishRuntimeCatalogPlugin } from './english-runtime-catalog-plugin.mjs'
 import {
   MOBILE_WEB_BUNDLE_ENTRYPOINT,
   contentAssetName,
@@ -237,24 +237,6 @@ export const lucideBarrelPlugin = {
 
 // Render checks bundle components on their own; share the page's module shims so they resolve alike.
 export const mobileWebRenderCheckPlugins = [lucideBarrelPlugin, reactNativeSvgWebPlugin]
-
-// English must be available synchronously at startup. Share the native catalog decoder.
-const englishRuntimeCatalogPlugin = {
-  name: 'mobile-english-runtime-catalog',
-  setup(build) {
-    build.onLoad({ filter: /[\\/]i18n[\\/]en-runtime-required\.json$/ }, async ({ path }) => {
-      if (path !== join(mobileDir, 'src', 'i18n', 'en-runtime-required.json')) {
-        return undefined
-      }
-      const bytes = gzipSync(await readFile(path), { level: 9, mtime: 0 })
-      return {
-        contents: `import { decodeLocaleCatalog } from './decode-locale-catalog'
-          export default decodeLocaleCatalog('${Buffer.from(bytes).toString('base64')}', 'en')`,
-        loader: 'js'
-      }
-    })
-  }
-}
 
 // react-native-web's own assignment, matched whole so an upgrade that moves it fails the build.
 const RNW_HAIRLINE_ASSIGNMENT = 'StyleSheet.hairlineWidth = 1;'
