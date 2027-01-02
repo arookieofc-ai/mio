@@ -5,7 +5,10 @@ import {
   type ParsedTerminalFileLink,
   type ResolvedTerminalFileLink
 } from '../../../../../../shared/terminal/links/terminal-links'
-import { normalizeAbsolutePath } from '../../../../../../shared/file-links/file-link-path-normalization'
+import {
+  normalizeAbsolutePath,
+  normalizeWindowsHostMsysCwd
+} from '../../../../../../shared/file-links/file-link-path-normalization'
 import { toWindowsHostDrivePath } from '../../../../../../shared/file-links/file-uri-path'
 import { parseWslUncPath } from '../../../../../../shared/file-access/wsl-paths'
 import { isRemoteRuntimeFileOperation } from '@/runtime/files/runtime-file-routing'
@@ -92,7 +95,8 @@ export function resolveFileLinkPath(
     return null
   }
   const pathText = toWindowsHostDrivePath(parsed.pathText, host.cwd, host.worktreePath)
-  return resolveTerminalFileLink({ ...parsed, pathText }, host.cwd, host.homePath)
+  const cwd = normalizeWindowsHostMsysCwd(host.cwd, host.worktreePath)
+  return resolveTerminalFileLink({ ...parsed, pathText }, cwd, host.homePath)
 }
 
 /** Where repo-root paths (git diff headers) resolve: the workspace root, known only while the cwd is inside it. */

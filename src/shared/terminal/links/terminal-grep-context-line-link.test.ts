@@ -22,15 +22,17 @@ describe('terminal grep context lines', () => {
     expect(located('see src/a.ts-11-x')).not.toContainEqual(['src/a.ts', 11, 'src/a.ts-11'])
   })
 
-  it('offers overlapping splits and needs an extension on the file name', () => {
+  it('reads overlapping splits and recognizes extensionless names independently of parent dots', () => {
     const splits = (word: string) =>
       readGrepContextLineLinks(word).map(({ pathText, line }) => [pathText, line])
     expect(splits('src/a.ts-1-2-x')).toEqual([
       ['src/a.ts', 1],
       ['src/a.ts-1', 2]
     ])
-    expect(splits('src/v1.2/Makefile-3-x')).toEqual([])
-    expect(splits('C:\\v1.2\\Makefile-3-x')).toEqual([])
+    expect(splits('src/v1.2/Makefile-3-x')).toEqual([['src/v1.2/Makefile', 3]])
+    expect(splits('C:\\v1.2\\Dockerfile-3-x')).toEqual([['C:\\v1.2\\Dockerfile', 3]])
+    expect(splits('src/v1.2/unknown-3-x')).toEqual([])
+    expect(splits('C:\\v1.2\\unknown-3-x')).toEqual([])
     expect(splits('src/a.ts-0-x')).toEqual([])
   })
 })

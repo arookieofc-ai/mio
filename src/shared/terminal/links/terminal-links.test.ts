@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { recoverTruncatedOscLinkUri } from './recover-truncated-osc-link'
 import { classifyTerminalOscLinkTarget } from './terminal-osc-link-target'
 import {
   extractTerminalFileLinks,
@@ -8,6 +9,40 @@ import {
 import { readingsAt } from './terminal-file-link-readings.test-support'
 
 describe('terminal path helpers', () => {
+  it('recovers a truncated UTF-8 OSC filename only with a safe matching suffix', () => {
+    const truncated = 'file:///work/十一\uFFFD'
+    expect(recoverTruncatedOscLinkUri(truncated, '十一月 #1.xlsx')).toBe(
+      'file:///work/十一月%20%231.xlsx'
+    )
+    expect(recoverTruncatedOscLinkUri(truncated, '十一月/../other')).toBe(truncated)
+    expect(recoverTruncatedOscLinkUri(truncated, '十一月\u202etxt.exe')).toBe(truncated)
+  })
+
+  it('keeps a file range when prose follows a URI or a line hash', () => {
+    for (const text of ['file:///demo/app.ts#L12C3-L15C2，见下文', '/demo/app.ts#L12C3-L15C2']) {
+      expect(extractTerminalFileLinks(text)[0]).toMatchObject({
+        pathText: '/demo/app.ts',
+        line: 12,
+        column: 3,
+        rangeEnd: { line: 15, column: 2 }
+      })
+    }
+  })
+
+  it('refuses Windows device namespace OSC targets even when ordinary shares are allowed', () => {
+    for (const target of [
+      '\\\\?\\GLOBALROOT\\Device\\Mup\\server\\share\\file.txt',
+      'file://///%3F/UNC/server/share/file.txt'
+    ]) {
+      expect(
+        classifyTerminalOscLinkTarget(target, {
+          windowsPathsFirst: true,
+          allowUncHost: true
+        })
+      ).toBeNull()
+    }
+  })
+
   it('links a spaced Markdown file destination after an image label and keeps later offsets', () => {
     const text =
       '[![Preview](https://example.com/preview.png)](<file:///tmp/team notes.md>) ./other.ts'

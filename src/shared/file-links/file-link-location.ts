@@ -33,6 +33,10 @@ export function parseLineColumn(
   return { line, column: line === null ? null : parsePosition(columnDigits) }
 }
 
+export function oneBasedColumnDigits(zeroBasedDigits: string | undefined): string | undefined {
+  return zeroBasedDigits === undefined ? undefined : String(Number(zeroBasedDigits) + 1)
+}
+
 export function fileRangeEnd(
   start: LineColumnLocation,
   line: unknown,
@@ -70,7 +74,8 @@ export function fileLinkFragmentIndex(href: string): number {
   let index = href.indexOf('#')
   while (index !== -1 && (index < lastPathMark || index === href.length - 1)) {
     // Starts at the previous `#`, so a link full of them is still read once.
-    const name = href.slice(previous, index).replace(/^.*[\\/]|(?::\d+){1,2}$/gs, '')
+    const filename = href.slice(previous, index).replace(/^.*[\\/]/s, '')
+    const name = parseFileLinkLocation(filename)?.pathText ?? filename
     if (/\.[A-Za-z]\w*$/.test(name) || isKnownExtensionlessFilename(name)) {
       break
     }

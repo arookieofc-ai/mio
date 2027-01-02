@@ -1,6 +1,10 @@
 import { isWindowsAbsolutePathLike } from '../../file-access/cross-platform-path'
 import { parseWslUncPath } from '../../file-access/wsl-paths'
-import { extractUncShareHost, isSameUncHost } from '../../file-access/unc-host'
+import {
+  extractUncShareHost,
+  isDeviceNamespaceUncPath,
+  isSameUncHost
+} from '../../file-access/unc-host'
 import {
   resolveTerminalFileUrlTarget,
   type TerminalFileUrlTarget
@@ -32,7 +36,7 @@ export function classifyTerminalOscLinkTarget(
 ): TerminalOscLinkTarget | null {
   // Why: a hyperlink names its whole target, so the path is taken as written, never detected in it.
   const pathTarget = (): TerminalOscLinkTarget | null => {
-    if (rawText.includes('://')) {
+    if (rawText.includes('://') || isDeviceNamespaceUncPath(rawText)) {
       return null
     }
     const lineHash = splitPathLineHash(rawText)

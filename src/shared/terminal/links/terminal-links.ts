@@ -1,38 +1,48 @@
 import type { FileRangeEnd } from '../../file-links/file-link-location'
-import { normalizeAbsolutePath } from '../../file-links/file-link-path-normalization'
+import {
+  normalizeAbsolutePath,
+  type NormalizeAbsolutePathOptions
+} from '../../file-links/file-link-path-normalization'
 import { sliceCandidatePastRootSegments } from '../../file-access/cross-platform-path'
-import type { NormalizeAbsolutePathOptions } from '../../file-links/file-link-path-normalization'
 import { resolveExplicitFileLinkTarget } from '../../file-links/explicit-file-link-target'
 import { detectBareFilenameLinks } from './terminal-bare-file-link-detection'
 import { readDollarNameRanges } from './terminal-dollar-name-path'
 import {
-  LOCAL_PATH_ROOTS,
+  isInsideUriScheme,
+  LOCAL_PATH_REGEX,
+  WINDOWS_HOST_LOCAL_PATH_REGEX,
   readGoEscapeSplitRanges,
   readScopedPackageRange,
   readWordGluedDriveRange
 } from './terminal-local-path-readings'
 import {
   hasPathSeparator,
-  LOCAL_PATH_CHAR,
-  LOCAL_PATH_FOLDER_MARK,
-  LOCAL_PATH_LOCATION,
   mergeTerminalFileLinkRanges,
   readParenthesizedTerminalPathRange,
+  terminalFileLinkRangesOverlap,
   toParsedTerminalFileLink,
   trimGluedNonAsciiProse,
   trimLeadingGluedCjkProse,
-  trimTerminalPathBoundaryPunctuation,
-  type DetectedTerminalFileLinkRange
+  trimTerminalPathBoundaryPunctuation
 } from './terminal-file-link-detection-ranges'
 import {
+  detectQuotedSpacedPathRanges,
   growSpacedPathStartRanges,
+  quotedPathLinks,
   type SpacedPathGrowthStart
 } from './terminal-spaced-path-candidates'
+import { growFullWidthPathRanges } from './terminal-full-width-path-candidates'
 import { detectTerminalFileUriLinks } from './terminal-file-uri-link'
-import { withTerminalLineSuffix } from './terminal-file-link-line-suffix'
+import { createTerminalLineSuffixReader } from './terminal-file-link-line-suffix'
 import { detectTerminalMarkdownFileLinks } from './terminal-markdown-file-links'
 import { readGrepContextLineLinks } from './terminal-grep-context-line-link'
-import { detectGitBraceRenameLinks } from './terminal-git-brace-rename-links'
+import {
+  detectGitBraceRenameLinks,
+  detectGitSinglePathLinks
+} from './terminal-git-brace-rename-links'
+import { findRemoteTargetRanges } from './terminal-remote-target'
+import { readGitDiffUnprefixedRange } from './terminal-git-diff-header-path'
+import { detectGitOctalPathLinks } from './terminal-git-octal-path-links'
 
 export type ParsedTerminalFileLink = {
   rangeEnd?: FileRangeEnd
@@ -56,68 +66,11 @@ export type ResolvedTerminalFileLink = Pick<
 // Two passes match VSCode's split: separator paths, plus conservative bare
 // filename tokens that only become links if they resolve against the cwd.
 
-// Match separator paths with optional :line:col; preserve route punctuation (app/(shop)/[id]), Japanese middle dots and tildes without swallowing prose.
-// Why: Go's module cache spells a capital as `!` + lowercase (`github.com/!burnt!sushi/toml`); a drive (`cjs.js!c:\a.css`) is never escaped.
-// Also keep ISO-8601 timestamp tails (including fractional seconds and offsets like `:30:00.123-05:00`) intact before any `:line:col` suffix.
-const LOCAL_PATH_TIMESTAMP_TAIL = String.raw`(?<=\d{4}-\d\d-\d\d[Tt_]\d\d):\d\d(?::\d\d(?:\.\d+)?)?[+-]\d\d:?\d\d`
-const LOCAL_PATH_BODY = String.raw`${LOCAL_PATH_CHAR}*(?:(?:!(?![a-z]:[\\/])[a-z]|${LOCAL_PATH_FOLDER_MARK}|${LOCAL_PATH_TIMESTAMP_TAIL})${LOCAL_PATH_CHAR}*)*${LOCAL_PATH_LOCATION}`
-// Why: only a Windows host reads URL-style `/E:/…` (rendered Markdown) as one drive path; POSIX keeps `/a:/b` as a `:` list.
-const WINDOWS_ROOTED_DRIVE_ROOT = String.raw`\/[A-Za-z]:\/`
-// Why: a UNC host or share may end in `$` (`\\wsl$`, `\\server\C$`); elsewhere `$` stays shell text (`$HOME`, `$Recycle.Bin`).
-const UNC_ROOT_SEGMENT = String.raw`[\p{L}\p{N}\p{M}._-]+(?:\$(?=[\\/]|(?!${LOCAL_PATH_CHAR})))?`
-const WINDOWS_UNC_ROOT = String.raw`[\\/]{2}${UNC_ROOT_SEGMENT}[\\/]${UNC_ROOT_SEGMENT}`
-
-const LOCAL_PATH_REGEX = new RegExp(`(?:${LOCAL_PATH_ROOTS})${LOCAL_PATH_BODY}`, 'gu')
-const WINDOWS_HOST_LOCAL_PATH_REGEX = new RegExp(
-  `(?:${WINDOWS_UNC_ROOT}|${WINDOWS_ROOTED_DRIVE_ROOT}|${LOCAL_PATH_ROOTS})${LOCAL_PATH_BODY}`,
-  'gu'
-)
-
-// Why: git diff headers prefix repo-root paths (`a/`, mnemonic `i/`, `1/`); like VS Code, offer them without.
-const GIT_DIFF_PATH_PREFIX_PATTERN = /^[abciow12]\//
-// Why: git's rename/copy headers (`-M`/`-C`) name repo-root paths with no a/ or b/ prefix.
-const GIT_RENAME_COPY_HEADER_PATTERN = /^(?:rename|copy) (?:from|to) /
-
-function readGitDiffUnprefixedRange(
-  lineText: string,
-  range: DetectedTerminalFileLinkRange
-): DetectedTerminalFileLinkRange | null {
-  const renameOrCopy = GIT_RENAME_COPY_HEADER_PATTERN.exec(lineText)
-  if (renameOrCopy) {
-    return range.startIndex === renameOrCopy[0].length ? range : null
-  }
-  const header = /^[-+]{3} /.test(lineText)
-    ? range.startIndex === 4
-    : lineText.startsWith('diff --git ')
-  return header && GIT_DIFF_PATH_PREFIX_PATTERN.test(range.text)
-    ? { text: range.text.slice(2), startIndex: range.startIndex + 2, endIndex: range.endIndex }
-    : null
-}
-
-const URI_PREFIX_CHAR_PATTERN = /^[A-Za-z0-9+./:-]$/
-
-function getImmediateUriPrefix(lineText: string, endIndex: number): string {
-  let start = endIndex
-  while (start > 0 && URI_PREFIX_CHAR_PATTERN.test(lineText[start - 1])) {
-    start -= 1
-  }
-  return lineText.slice(start, endIndex)
-}
-
-function isInsideUriScheme(lineText: string, range: DetectedTerminalFileLinkRange): boolean {
-  const prefix = getImmediateUriPrefix(lineText, range.startIndex)
-  // Why: local-path matching can start at the `//host/path` portion of a URL.
-  return (
-    range.text.includes('://') ||
-    (/[A-Za-z][A-Za-z0-9+.-]*:(?:\/\/)?$/.test(prefix) &&
-      (prefix.endsWith('://') || range.text.startsWith('//')))
-  )
-}
-
 /** Separator paths plus their spaced extensions, ported from VS Code TerminalLocalLinkDetector. */
 function detectLocalPathLinks(
   lineText: string,
-  windowsHost: boolean
+  windowsHost: boolean,
+  remote: readonly [number, number][]
 ): {
   paths: ParsedTerminalFileLink[]
   spacedPaths: ParsedTerminalFileLink[]
@@ -135,11 +88,19 @@ function detectLocalPathLinks(
   let dollarPathEndIndex = 0
   const pathRegex = windowsHost ? WINDOWS_HOST_LOCAL_PATH_REGEX : LOCAL_PATH_REGEX
   for (const match of lineText.matchAll(pathRegex)) {
+    const matchedPath = match[1]
+    if (!matchedPath) {
+      continue
+    }
     const rawStart = match.index ?? 0
     const previousMatchEndIndex = matchEndIndex
-    matchEndIndex = rawStart + match[0].length
-    const literalRange = trimTerminalPathBoundaryPunctuation(match[0], rawStart)
-    const parenthesizedRange = readParenthesizedTerminalPathRange(match[0], rawStart)
+    matchEndIndex = rawStart + matchedPath.length
+    const pathStart = { text: '', startIndex: rawStart, endIndex: rawStart + 1 }
+    if (terminalFileLinkRangesOverlap(pathStart, remote)) {
+      continue
+    }
+    const literalRange = trimTerminalPathBoundaryPunctuation(matchedPath, rawStart)
+    const parenthesizedRange = readParenthesizedTerminalPathRange(matchedPath, rawStart)
     const range = parenthesizedRange ?? literalRange
     if (!range || !hasPathSeparator(range.text) || isInsideUriScheme(lineText, range)) {
       continue
@@ -150,12 +111,12 @@ function detectLocalPathLinks(
     }
     // Why: grep prints the path first on a context line, so only a line-start word is read as one.
     if (rawStart === 0) {
-      spacedPaths.push(...readGrepContextLineLinks(match[0]))
+      spacedPaths.push(...readGrepContextLineLinks(matchedPath))
     }
     // Why: a path inside an earlier `$` path shares its end; rereading would rescan the rest of the word.
     const dollarPaths =
       hasDollar && rawStart >= dollarPathEndIndex
-        ? readDollarNameRanges(lineText, rawStart, matchEndIndex, match[0])
+        ? readDollarNameRanges(lineText, rawStart, matchEndIndex, matchedPath)
         : []
     const growthStarts: SpacedPathGrowthStart[] = []
     for (const start of [{ range, rawEndIndex: matchEndIndex }, ...dollarPaths]) {
@@ -176,7 +137,10 @@ function detectLocalPathLinks(
         proseCut,
         scoped,
         wordGluedDrive,
-        ...readGoEscapeSplitRanges(path)
+        ...readGoEscapeSplitRanges(path),
+        ...growFullWidthPathRanges(lineText, path, start.rawEndIndex).ranges.filter(
+          (grown) => !terminalFileLinkRangesOverlap(grown, remote)
+        )
       ]) {
         const readingLink = reading ? toParsedTerminalFileLink(reading) : null
         if (readingLink) {
@@ -205,7 +169,7 @@ function detectLocalPathLinks(
     grownWordEndIndex = grown.wordEndIndex
     for (const spacedRange of grown.ranges) {
       const spacedLink = toParsedTerminalFileLink(spacedRange)
-      if (spacedLink) {
+      if (spacedLink && !terminalFileLinkRangesOverlap(spacedRange, remote)) {
         spacedPaths.push(spacedLink)
       }
     }
@@ -216,35 +180,63 @@ function detectLocalPathLinks(
 export type TerminalFileLinkReadings = {
   /** Paths as written: markdown destinations, file URIs, unspaced paths, bare filenames. */
   links: ParsedTerminalFileLink[]
-  /** A path continued across the following words or cut before glued prose; act on one only after the host finds it exists. */
+  /** A path continued across the following words, cut before glued prose, or a Markdown destination with its backslashes kept; act on one only after the host finds it exists. */
   guesses: ParsedTerminalFileLink[]
-  /** Guesses git printed relative to the repository root (diff headers, `{old => new}` renames), not the cwd. */
+  /** Guesses git printed relative to the repository root (diff headers, `--stat` and rename lines), not the cwd. */
   repoRootGuesses: ParsedTerminalFileLink[]
 }
 
 export function extractTerminalFileLinkReadings(
   lineText: string,
-  windowsHost = false
+  windowsHost = false,
+  options?: {
+    trimmedLineStart?: boolean
+    skipBareFilenames?: boolean
+    numstatEnd?: number | undefined
+  }
 ): TerminalFileLinkReadings {
   const markdown = detectTerminalMarkdownFileLinks(lineText)
-  const uriLinks = detectTerminalFileUriLinks(markdown.remainingText)
-  const { paths, spacedPaths, repoRootPaths } = detectLocalPathLinks(
-    markdown.remainingText,
-    windowsHost
-  )
+  const text = markdown.remainingText
+  const uriGuesses: ParsedTerminalFileLink[] = []
+  const uriLinks = detectTerminalFileUriLinks(text, uriGuesses)
+  const remote = findRemoteTargetRanges(text)
+  const { paths, spacedPaths, repoRootPaths } = detectLocalPathLinks(text, windowsHost, remote)
   const claimingLinks = [...markdown.links, ...uriLinks, ...paths]
-  const claimed = mergeTerminalFileLinkRanges(
-    claimingLinks.map(({ startIndex, endIndex }): [number, number] => [startIndex, endIndex])
-  )
-  const withLine = (link: ParsedTerminalFileLink): ParsedTerminalFileLink =>
-    withTerminalLineSuffix(link, markdown.remainingText)
-  const bare = detectBareFilenameLinks(markdown.remainingText, claimed)
+  const claimed = mergeTerminalFileLinkRanges([
+    ...claimingLinks.map(({ startIndex, endIndex }): [number, number] => [startIndex, endIndex]),
+    ...remote
+  ])
+  // Quoted guesses use the spans of bare names to avoid offering duplicates.
+  const quoted = detectQuotedSpacedPathRanges(text, lineText)
+  const bare =
+    options?.skipBareFilenames && quoted.length === 0
+      ? { links: [], guesses: [] }
+      : detectBareFilenameLinks(text, claimed, lineText, options?.trimmedLineStart !== true)
+  const withLine = createTerminalLineSuffixReader(text)
+  const gitText = text.slice(0, options?.numstatEnd)
+  // Unmasked: a file name can hold `[a](b)`.
+  const gitOctal = detectGitOctalPathLinks(lineText)
+  const isLocal = ({ startIndex, endIndex }: ParsedTerminalFileLink): boolean =>
+    !remote.some(([start, end]) => start < endIndex && end > startIndex)
   return {
     links: [...claimingLinks, ...bare.links].map(withLine).sort(byStart),
-    guesses: [...markdown.guesses, ...spacedPaths, ...bare.guesses].map(withLine),
-    repoRootGuesses: [...repoRootPaths, ...detectGitBraceRenameLinks(markdown.remainingText)].map(
-      withLine
-    )
+    guesses: [
+      ...markdown.guesses,
+      ...uriGuesses,
+      ...spacedPaths,
+      ...bare.guesses,
+      ...gitOctal.fromCwd.filter(isLocal),
+      ...quotedPathLinks(quoted, remote, {
+        claimingLinks,
+        spacedPaths,
+        ...bare
+      })
+    ].map(withLine),
+    repoRootGuesses: [
+      ...repoRootPaths,
+      ...[...gitOctal.fromRepoRoot, ...detectGitSinglePathLinks(gitText)].filter(isLocal),
+      ...detectGitBraceRenameLinks(gitText)
+    ].map(withLine)
   }
 }
 

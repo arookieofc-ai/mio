@@ -20,6 +20,7 @@ import { installTerminalLinkifierClickPriming } from './gestures/terminal-linkif
 import { installTerminalLinkPointerGesture } from './gestures/terminal-link-pointer-gesture'
 import { terminalUrlHovers } from './http/terminal-url-hover'
 import { installHttpLinkClickFallback } from './http/terminal-url-link-hit-testing'
+import { resolveTerminalOscLinkText } from '../../../../../shared/terminal/links/recover-truncated-osc-link'
 import { handleOscLink } from './terminal-osc-link-routing'
 import { copyTerminalSelection } from '../clipboard/terminal-selection-copy'
 import { readTerminalClipboardSelection } from '../clipboard/terminal-clipboard-selection-text'
@@ -186,7 +187,8 @@ export function installTerminalPaneLinkHandling(context: PaneLinkContext): void 
   let oscTooltipHoverToken = 0
   pane.terminal.options.linkHandler = {
     allowNonHttpProtocols: true,
-    activate: (event, text) => {
+    activate: (event, uri, range) => {
+      const text = resolveTerminalOscLinkText(uri, pane.terminal.buffer.active, range)
       const handled = handleOscLink(text, event as MouseEvent | undefined, {
         ...linkDeps,
         startupCwd: getPaneLinkCwd(pane.id),
@@ -204,7 +206,8 @@ export function installTerminalPaneLinkHandling(context: PaneLinkContext): void 
         pane.terminal.clearSelection()
       }
     },
-    hover: (event, text, range) => {
+    hover: (event, uri, range) => {
+      const text = resolveTerminalOscLinkText(uri, pane.terminal.buffer.active, range)
       terminalUrlHovers.get(pane.terminal)?.hover(event, text, range)
       oscTooltipHoverToken += 1
       const hoverToken = oscTooltipHoverToken
