@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { isSameUncHost, normalizeUncHostKey } from './unc-host'
+import { extractUncShareHost, isSameUncHost, normalizeUncHostKey } from './unc-host'
+
+it('finds the share host behind Windows redirector and session prefixes', () => {
+  expect(
+    extractUncShareHost(
+      '\\\\?\\GLOBALROOT\\Device\\Mup\\;LanmanRedirector\\;X:123\\files\\projects'
+    )
+  ).toBe('files')
+  expect(extractUncShareHost('///var/log/app')).toBeNull()
+})
 
 describe('isSameUncHost', () => {
   it('matches equivalent valid UNC hosts case-insensitively and across punycode', () => {

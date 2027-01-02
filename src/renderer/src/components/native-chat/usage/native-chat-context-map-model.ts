@@ -1,4 +1,5 @@
 import {
+  contextUsageRowGroup,
   keyContextUsageRows,
   type NativeChatContextUsageSummary
 } from '../../../../../shared/native-chat/native-chat-context-usage-summary'
@@ -7,6 +8,8 @@ import { buildTreemapLayout } from '../../status-bar/workspace-storage/overview/
 export type NativeChatContextMapTile = {
   key: string
   kind: 'category' | 'used' | 'unaccounted' | 'free'
+  /** Canonical category id when recognized, used to match category colors across List and Map. */
+  id?: string
   /** Null for tiles the provider did not name. */
   name: string | null
   tokens: number
@@ -21,6 +24,7 @@ export type NativeChatContextMapTile = {
 
 export type NativeChatContextMapDeferred = {
   key: string
+  id?: string
   name: string
   tokens: number
   /** Share of the deferred total, so the strip fills 0-100. */
@@ -41,16 +45,12 @@ export type NativeChatContextMapLayout = {
 type WeightedRow = {
   key: string
   kind: NativeChatContextMapTile['kind']
+  id?: string
   name: string | null
   tokens: number
 }
 
 const MAP_SIZE = 100
-
-/** Providers list the window's unused room as a category; it belongs in the map's free area. */
-function isFreeSpaceRow(name: string): boolean {
-  return name.trim().toLowerCase() === 'free space'
-}
 
 function safeTokens(value: number): number {
   return Number.isFinite(value) && value > 0 ? value : 0
@@ -74,6 +74,7 @@ function deferredRows(
       const tokens = safeTokens(row.tokens)
       return {
         key,
+        ...(row.id ? { id: row.id } : {}),
         name: row.name,
         tokens,
         width: deferredTokens > 0 ? (tokens / deferredTokens) * MAP_SIZE : 0,
@@ -93,11 +94,13 @@ export function nativeChatContextMapLayout(
   const usedTokens = safeTokens(usage.usedTokens)
   const counted = keyContextUsageRows(usage.rows)
     .filter(
-      ({ row }) => row.deferred !== true && !isFreeSpaceRow(row.name) && safeTokens(row.tokens) > 0
+      ({ row }) =>
+        !row.deferred && contextUsageRowGroup(row) !== 'free' && safeTokens(row.tokens) > 0
     )
     .map(({ key, row }): WeightedRow => ({
       key,
       kind: 'category',
+      ...(row.id ? { id: row.id } : {}),
       name: row.name,
       tokens: safeTokens(row.tokens)
     }))
@@ -133,6 +136,7 @@ export function nativeChatContextMapLayout(
       {
         key: row.key,
         kind: row.kind,
+        ...(row.id ? { id: row.id } : {}),
         name: row.name,
         tokens: row.tokens,
         percentage: percentageOfWindow(row.tokens, windowTokens),

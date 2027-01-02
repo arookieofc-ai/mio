@@ -112,6 +112,10 @@ export type ExpectedRuntimeSource = {
 
 export type RuntimeRpcKeepaliveFrame = z.infer<typeof Keepalive>
 
+export function isEndResult(value: unknown): value is { type: 'end' } {
+  return typeof value === 'object' && value !== null && (value as { type?: unknown }).type === 'end'
+}
+
 export function isKeepaliveFrame(frame: unknown): frame is RuntimeRpcKeepaliveFrame {
   return (
     typeof frame === 'object' &&

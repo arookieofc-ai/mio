@@ -1,15 +1,11 @@
 import {
   filesystemPathHrefToFileUri,
-  filesystemPathToFileUri,
+  resolveHrefFromFilesystemPath,
   fileUriToFilesystemPath
 } from '../../../../../../shared/file-links/file-uri-path'
 import { isWindowsAbsolutePathLike } from '../../../../../../shared/file-access/cross-platform-path'
 import type { HttpLinkSourceOwner } from '@/lib/browser/navigation/http-link-routing'
 import type { OpenHttpLinkOptions } from '@/lib/browser/navigation/http-link-destinations'
-
-function toFileUrl(filePath: string): string {
-  return filesystemPathToFileUri(filePath)
-}
 
 export function resolveMarkdownPreviewHref(rawUrl: string, filePath: string): URL | null {
   if (!rawUrl || rawUrl.startsWith('#')) {
@@ -21,7 +17,7 @@ export function resolveMarkdownPreviewHref(rawUrl: string, filePath: string): UR
       // Convert Windows drive paths to file URLs before URL treats the drive letter as a scheme.
       return new URL(filesystemPathHrefToFileUri(rawUrl))
     }
-    return new URL(rawUrl, toFileUrl(filePath))
+    return resolveHrefFromFilesystemPath(rawUrl, filePath)
   } catch {
     return null
   }

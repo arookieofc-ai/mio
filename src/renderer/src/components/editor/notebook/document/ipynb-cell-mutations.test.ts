@@ -5,6 +5,8 @@ import {
   updateIpynbCellKind,
   updateIpynbCellSources
 } from './ipynb-cell-mutations'
+import { findIpynbCellAtLine, findIpynbCellAtOffset } from './ipynb-json-scanner'
+import { parseIpynb } from './ipynb-parse'
 
 function notebook(minor: number): string {
   return JSON.stringify({
@@ -54,5 +56,69 @@ it('sets the fallback language without reserializing untouched numbers', () => {
     metadata: { vscode: { languageId: 'r' } },
     execution_count: null,
     outputs: []
+  })
+})
+
+describe('notebook line-to-cell lookup', () => {
+  it('maps LF, CRLF, BOM, and escaped strings to visible cell indices', () => {
+    const lf = [
+      '{',
+      '  "cells": [',
+      '    null,',
+      '    {',
+      '      "cell_type": "markdown",',
+      '      "source": ["{\\"cells\\":[\\"]}\\"]"]',
+      '    },',
+      '    {"cell_type": "unknown", "source": []},',
+      '    {',
+      '      "cell_type": "code",',
+      '      "source": ["print(1)"],',
+      '      "outputs": [{"output_type": "stream", "name": "stdout", "text": ["1\\n"]}]',
+      '    }',
+      '  ],',
+      '  "metadata": {}',
+      '}'
+    ].join('\n')
+    const parsedLf = parseIpynb(lf)
+    expect(findIpynbCellAtLine(parsedLf, 1)).toBe(-1)
+    expect(findIpynbCellAtLine(parsedLf, 3)).toBe(-1)
+    expect(findIpynbCellAtLine(parsedLf, 4)).toBe(0)
+    expect(findIpynbCellAtLine(parsedLf, 6, 18)).toBe(0)
+    expect(findIpynbCellAtLine(parsedLf, 8)).toBe(-1)
+    expect(findIpynbCellAtLine(parsedLf, 11, 18)).toBe(1)
+    expect(findIpynbCellAtLine(parsedLf, 12, 60)).toBe(1)
+    expect(findIpynbCellAtLine(parsedLf, 15)).toBe(-1)
+    expect(findIpynbCellAtLine(parsedLf, 99)).toBe(-1)
+
+    const parsedCrlf = parseIpynb(`\uFEFF${lf.replaceAll('\n', '\r\n')}`)
+    expect(findIpynbCellAtLine(parsedCrlf, 6, 18, true)).toBe(0)
+    expect(findIpynbCellAtLine(parsedCrlf, 11, 18, true)).toBe(1)
+    expect(findIpynbCellAtLine(parsedCrlf, 15, 1, true)).toBe(-1)
+
+    const singleLine =
+      '\uFEFF{"cells":[{"cell_type":"code","source":["a"]},{"cell_type":"markdown","source":["b"]}]}'
+    const parsedSingle = parseIpynb(singleLine)
+    expect(findIpynbCellAtLine(parsedSingle, 1, 41, true)).toBe(0)
+    expect(findIpynbCellAtLine(parsedSingle, 1, 47, true)).toBe(1)
+    expect(findIpynbCellAtLine(parsedSingle, 1, 88, true)).toBe(-1)
+  })
+
+  it('follows JSON.parse duplicate-key rules and lone-CR line modes', () => {
+    const nonArrayFirst = parseIpynb(
+      '{"cells": "not-an-array", "cells": [{"cell_type": "code", "source": ["ok"]}]}'
+    )
+    expect(findIpynbCellAtOffset(nonArrayFirst, nonArrayFirst.sourceText.indexOf('"ok"'))).toBe(0)
+
+    const shadowed = parseIpynb(
+      '{"cells":[{"cell_type":"code","source":["old"]}],"\\u0063ells":[{"cell_type":"code","source":["live"]}]}'
+    )
+    expect(findIpynbCellAtOffset(shadowed, shadowed.sourceText.indexOf('"old"'))).toBe(-1)
+    expect(findIpynbCellAtOffset(shadowed, shadowed.sourceText.indexOf('"live"'))).toBe(0)
+
+    const loneCr = parseIpynb(
+      '{"cells":[\r{"cell_type":"code","source":["first"]},\r{"cell_type":"code","source":["second"]}\r]}'
+    )
+    expect(findIpynbCellAtLine(loneCr, 3, 1, false)).toBe(1)
+    expect(findIpynbCellAtLine(loneCr, 1, loneCr.sourceText.indexOf('"second"') + 1, true)).toBe(1)
   })
 })

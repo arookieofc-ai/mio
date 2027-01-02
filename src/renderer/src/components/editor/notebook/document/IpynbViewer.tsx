@@ -27,8 +27,10 @@ import { hasIpynbSourceDraft, useIpynbDocumentEditing } from './useIpynbDocument
 import { getIpynbCellKey } from './ipynb-source-drafts'
 import { useIpynbCellExecution } from '../kernel/useIpynbCellExecution'
 import { resolveNotebookExecutionHost } from '../kernel/ipynb-execution-host'
+import { useIpynbLineReveal } from './use-ipynb-line-reveal'
 import { useIpynbScrollRestoration } from './useIpynbScrollRestoration'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import type { PendingEditorReveal } from '@/store/slices/editor/types/pending-editor-reveal'
 import { MarkdownPreviewImageContext } from '../../markdown-preview/render-tree/MarkdownPreviewImage'
 import { useDocumentImageRuntimeContext } from '../../markdown-preview/surface/use-document-image-runtime-context'
 import { deriveMarkdownPreviewSourceRoot } from '../../markdown-preview/links/markdown-preview-source-routing'
@@ -38,7 +40,10 @@ type IpynbViewerProps = {
   fileId: string
   filePath: string
   worktreeId: string
+  viewStateId: string
   scrollCacheKey: string
+  reveal?: PendingEditorReveal | null
+  canAutoFocus?: boolean
   onContentChange: (content: string) => void
   onDirtyStateHint: (dirty: boolean) => void
   onSave: (content: string) => Promise<boolean>
@@ -49,7 +54,10 @@ export default function IpynbViewer({
   fileId,
   filePath,
   worktreeId,
+  viewStateId,
   scrollCacheKey,
+  reveal = null,
+  canAutoFocus = true,
   onContentChange,
   onDirtyStateHint,
   onSave
@@ -125,6 +133,12 @@ export default function IpynbViewer({
     applyContent
   })
   useIpynbScrollRestoration(rootRef, scrollCacheKey, parsed.notebook !== null)
+  useIpynbLineReveal(rootRef, parsed.notebook, reveal, {
+    fileId,
+    worktreeId,
+    viewStateId,
+    canAutoFocus
+  })
   const saveShortcut = useShortcutKeyDetails('editor.save')
   const fontSize = computeEditorFontSize(13, editorFontZoomLevel)
 
@@ -230,7 +244,7 @@ export default function IpynbViewer({
         </div>
       </div>
       <MarkdownPreviewImageContext value={imageContext}>
-        <div className="mx-auto flex max-w-[980px] flex-col gap-2 py-5 pr-5 pl-2">
+        <div data-ipynb-cells className="mx-auto flex max-w-[980px] flex-col gap-2 py-5 pr-5 pl-2">
           {notebook.cells.length === 0 ? (
             <div className="flex items-center justify-center rounded-md border border-border bg-background p-8 text-sm text-muted-foreground">
               {t('auto.components.editor.IpynbViewer.d6f37a640b', 'Empty notebook')}

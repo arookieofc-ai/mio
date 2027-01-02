@@ -88,6 +88,7 @@ export function IpynbCellSource(props: IpynbCellSourceProps): React.JSX.Element 
     return (
       <div
         ref={takeFocusAfterEscape}
+        data-ipynb-source
         role="button"
         tabIndex={0}
         className="min-h-8 cursor-text rounded-md px-3 py-1 outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -115,6 +116,7 @@ export function IpynbCellSource(props: IpynbCellSourceProps): React.JSX.Element 
       ) : (
         <div
           ref={takeFocusAfterEscape}
+          data-ipynb-source
           role="button"
           tabIndex={0}
           className="cursor-text outline-none"

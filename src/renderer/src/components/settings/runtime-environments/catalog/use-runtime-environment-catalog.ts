@@ -10,6 +10,7 @@ import {
 import { toast } from 'sonner'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { translate } from '@/i18n/i18n'
+import { installWindowVisibilityTimeoutPoller } from '@/lib/window-activity/window-visibility-timeout-poller'
 import { unwrapRuntimeRpcResult } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { extractRuntimeTransportDiagnostics } from '@/runtime/hosts/connections/runtime-status-probe-diagnostics'
 import { useAppStore } from '@/store/index'
@@ -19,6 +20,7 @@ import {
 } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { RuntimeStatus } from '../../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { isTauriLocalRuntimeEnvironmentId } from '@/web/tauri-runtime-startup'
+import { isTauriNativeHost } from '@/web/tauri-native-host'
 import { hasRuntimeRpcErrorCode } from '../../../../../../shared/remote-runtime/rpc/runtime-rpc-error-code'
 import { evaluateHostDetails, type RuntimeHostDetails } from './runtime-environment-host-details'
 
@@ -46,16 +48,59 @@ export function forgetCachedRuntimeHostDetails(environmentId: string): void {
   lastSettledDetails.delete(environmentId)
 }
 
+function isSavedServer(environment: PublicKnownRuntimeEnvironment): boolean {
+  return isListedRemoteServer(environment) && !isTauriLocalRuntimeEnvironmentId(environment.id)
+}
+
+// A CLI pairing can create the registry while the empty Servers pane is open.
+export function useFirstSavedServerDiscovery(enabled: boolean): void {
+  useEffect(() => {
+    if (!enabled || !isTauriNativeHost() || window.api.runtimeEnvironments.onCatalogChanged) {
+      return
+    }
+    let stopped = false
+    let delay = 4_000
+    const stop = installWindowVisibilityTimeoutPoller({
+      getDelayMs: () => delay,
+      cooldownMs: 1_000,
+      run: async ({ trigger }) => {
+        if (trigger === 'install') {
+          return
+        }
+        const previous = useAppStore.getState().runtimeEnvironments
+        if (previous.some(isSavedServer)) {
+          return
+        }
+        let catalog: PublicKnownRuntimeEnvironment[]
+        try {
+          catalog = await window.api.runtimeEnvironments.list()
+          delay = 4_000
+        } catch {
+          delay = Math.min(delay * 2, 30_000)
+          return
+        }
+        const state = useAppStore.getState()
+        if (stopped || state.runtimeEnvironments !== previous || !catalog.some(isSavedServer)) {
+          return
+        }
+        state.setRuntimeEnvironments(catalog)
+        for (const server of catalog.filter(isSavedServer)) {
+          if (!state.runtimeStatusByEnvironmentId.has(server.id)) {
+            void state.refreshRuntimeEnvironmentStatus(server.id)
+          }
+        }
+      }
+    })
+    return () => {
+      stopped = true
+      stop()
+    }
+  }, [enabled])
+}
+
 export function useRuntimeEnvironmentCatalog(): RuntimeEnvironmentCatalog {
   const savedEnvironments = useAppStore((state) => state.runtimeEnvironments)
-  const environments = useMemo(
-    () =>
-      savedEnvironments.filter(
-        (environment) =>
-          isListedRemoteServer(environment) && !isTauriLocalRuntimeEnvironmentId(environment.id)
-      ),
-    [savedEnvironments]
-  )
+  const environments = useMemo(() => savedEnvironments.filter(isSavedServer), [savedEnvironments])
   const [isLoading, setIsLoading] = useState(false)
   const [detailsByEnvironmentId, setDetailsByEnvironmentId] = useState<
     Record<string, RuntimeHostDetails>
@@ -86,10 +131,7 @@ export function useRuntimeEnvironmentCatalog(): RuntimeEnvironmentCatalog {
       }
       try {
         const nextEnvironments = await window.api.runtimeEnvironments.list()
-        const visibleEnvironments = nextEnvironments.filter(
-          (environment) =>
-            isListedRemoteServer(environment) && !isTauriLocalRuntimeEnvironmentId(environment.id)
-        )
+        const visibleEnvironments = nextEnvironments.filter(isSavedServer)
         // Prune removed servers from store status so they cannot linger in sidebar pickers.
         useAppStore.getState().setRuntimeEnvironments(nextEnvironments)
         if (verified) {

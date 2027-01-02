@@ -51,8 +51,9 @@ export function useBotPanelAutomations(
         showsVerticalScrollIndicator={false}
       >
         <BotAutomationEditor
-          key={automationId}
+          key={`${props.hostKey}:${automationId}`}
           client={props.client}
+          hostKey={props.hostKey}
           automationId={automationId}
           bots={hostBots?.bots ?? [bot]}
           threadReplies={hostBots?.threadReplies ?? false}

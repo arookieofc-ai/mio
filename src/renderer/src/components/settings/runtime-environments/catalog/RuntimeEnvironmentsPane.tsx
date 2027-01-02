@@ -23,7 +23,10 @@ import { RuntimeShareComputerSection } from '../pairing/runtime-share-computer-s
 import { useRuntimeServersPage } from '../runtime-servers-page-context'
 import { WslHostsSection } from '../../wsl/hosts/WslHostsSection'
 import { useManagedServerCatalog } from '../managed-servers/use-managed-server-catalog'
-import { useRuntimeEnvironmentCatalog } from './use-runtime-environment-catalog'
+import {
+  useFirstSavedServerDiscovery,
+  useRuntimeEnvironmentCatalog
+} from './use-runtime-environment-catalog'
 import { useRuntimeEnvironmentConnectionActions } from './use-runtime-environment-connection-actions'
 import { useRuntimeEnvironmentMutationActions } from './use-runtime-environment-mutation-actions'
 import { LOCAL_RUNTIME_VALUE, NO_RUNTIME_VALUE } from './runtime-environment-selection'
@@ -154,6 +157,7 @@ export function RuntimeEnvironmentsPane({
     switchingValue !== null ||
     removingId !== null ||
     disconnectingId !== null
+  useFirstSavedServerDiscovery(!isLoading && !isBusy && environments.length === 0)
   const removingActiveServer = pendingRemove
     ? isRuntimeEnvironmentRemovalBlocked(effectiveActiveRuntimeEnvironmentId, pendingRemove.id)
     : false

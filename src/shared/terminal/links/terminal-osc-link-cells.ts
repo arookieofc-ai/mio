@@ -1,6 +1,10 @@
 import { rangeForParsedLinkOnRow } from './terminal-link-row-range'
 import type { WrappedLogicalLine } from './wrapped-terminal-link-ranges'
-import type { TerminalLinkBuffer, TerminalLinkBufferRange } from './terminal-link-buffer'
+import type {
+  TerminalLinkBuffer,
+  TerminalLinkBufferCell,
+  TerminalLinkBufferRange
+} from './terminal-link-buffer'
 
 export function terminalLogicalLinkHasOscLink(
   buffer: TerminalLinkBuffer,
@@ -14,7 +18,7 @@ export function terminalLogicalLinkHasOscLink(
   })
 }
 
-function terminalRangeHasOscLink(
+export function terminalRangeHasOscLink(
   buffer: TerminalLinkBuffer,
   range: TerminalLinkBufferRange
 ): boolean {
@@ -27,22 +31,29 @@ function terminalRangeHasOscLink(
     const end = y === range.end.y ? range.end.x : line.length
     for (let x = start; x < end; x++) {
       const cell = line.getCell(x)
-      // The public cell API omits hyperlink metadata; check the runtime shape before using it.
-      if (
-        cell &&
-        'hasExtendedAttrs' in cell &&
-        typeof cell.hasExtendedAttrs === 'function' &&
-        cell.hasExtendedAttrs() &&
-        'extended' in cell &&
-        typeof cell.extended === 'object' &&
-        cell.extended !== null &&
-        'urlId' in cell.extended &&
-        typeof cell.extended.urlId === 'number' &&
-        cell.extended.urlId > 0
-      ) {
+      if (readCellUrlId(cell) !== null) {
         return true
       }
     }
   }
   return false
+}
+
+export function readCellUrlId(cell: TerminalLinkBufferCell | undefined): number | null {
+  // The public cell API omits hyperlink metadata; check the runtime shape before using it.
+  if (
+    cell &&
+    'hasExtendedAttrs' in cell &&
+    typeof cell.hasExtendedAttrs === 'function' &&
+    cell.hasExtendedAttrs() &&
+    'extended' in cell &&
+    typeof cell.extended === 'object' &&
+    cell.extended !== null &&
+    'urlId' in cell.extended &&
+    typeof cell.extended.urlId === 'number' &&
+    cell.extended.urlId > 0
+  ) {
+    return cell.extended.urlId
+  }
+  return null
 }

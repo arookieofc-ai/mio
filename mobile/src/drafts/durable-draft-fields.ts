@@ -80,6 +80,18 @@ function slotFor(key: string): Slot {
   return slot
 }
 
+/** A still-loading or unreadable row must not be treated as an empty draft. */
+export async function loadDurableDraftFields(key: string): Promise<boolean> {
+  const { row } = slotFor(key)
+  await row.load()
+  return row.state() === 'loaded'
+}
+
+/** Immutable snapshot after loadDurableDraftFields, without marking any field as edited. */
+export function readDurableDraftFields(key: string): DraftFields {
+  return slots.get(key)?.fields ?? {}
+}
+
 /** Sets one field of a row, wherever it is shown; a send that settles after its form closed clears its own row. */
 export function updateDurableDraftField(
   key: string,
@@ -101,8 +113,8 @@ export function updateDurableDraftField(
   const rest = Object.fromEntries(Object.entries(slot.fields).filter(([name]) => name !== field))
   slot.fields = next ? { ...rest, [field]: next } : rest
   notify(slot)
-  // An emptied row is written at once, so sent text can't come back.
-  slot.row.save(Object.keys(slot.fields).length > 0 ? 'deferred' : 'immediate')
+  // A cleared field is written at once, so sent text can't come back even when another field stays.
+  slot.row.save(next ? 'deferred' : 'immediate')
 }
 
 /**

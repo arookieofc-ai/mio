@@ -1,8 +1,7 @@
-import { gunzipSync, strFromU8 } from 'fflate'
 import type { SupportedUiLocale } from '../../../src/shared/i18n/ui-locale'
-import { decodeBase64Bytes } from '../transport/encryption/base64-byte-codec'
+import { decodeLocaleCatalog, type LocaleCatalog } from './decode-locale-catalog'
 
-export type LocaleCatalog = Readonly<Record<string, unknown>>
+export type { LocaleCatalog }
 
 // Literal specifiers: Metro evaluates only the chosen module, and the page build splits each into its own chunk.
 const CATALOG_IMPORTS: Record<Exclude<SupportedUiLocale, 'en'>, () => Promise<string>> = {
@@ -18,17 +17,8 @@ const CATALOG_IMPORTS: Record<Exclude<SupportedUiLocale, 'en'>, () => Promise<st
   'zh-Hant': () => import('./locales-compressed/zh-Hant.generated').then((module) => module.default)
 }
 
-function isLocaleCatalog(value: unknown): value is LocaleCatalog {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 export async function importBundledLocaleCatalog(
   locale: Exclude<SupportedUiLocale, 'en'>
 ): Promise<LocaleCatalog> {
-  const encoded = await CATALOG_IMPORTS[locale]()
-  const parsed: unknown = JSON.parse(strFromU8(gunzipSync(decodeBase64Bytes(encoded))))
-  if (!isLocaleCatalog(parsed)) {
-    throw new Error(`Invalid bundled locale catalog for ${locale}`)
-  }
-  return parsed
+  return decodeLocaleCatalog(await CATALOG_IMPORTS[locale](), locale)
 }

@@ -54,15 +54,16 @@ export function useNewBotAgentChoices(client: RpcClient | null): NewBotAgentChoi
     if (!client) {
       return
     }
-    let live = true
-    void readNewBotAgentChoices(client).then((choices) => {
-      if (live) {
-        setAnswer({ client, choices })
-      }
-    })
-    return () => {
-      live = false
-    }
+    const reading = new AbortController()
+    void readNewBotAgentChoices(client, reading.signal).then(
+      (choices) => {
+        if (!reading.signal.aborted) {
+          setAnswer({ client, choices })
+        }
+      },
+      () => undefined
+    )
+    return () => reading.abort()
   }, [client])
   return answer && answer.client === client ? answer.choices : null
 }
@@ -77,17 +78,19 @@ export function useOtherMioAccount(
     if (!server || !paired) {
       return
     }
-    let live = true
-    void Promise.all([readSignedInEmail(server), readSignedInEmail(paired)]).then(
+    const reading = new AbortController()
+    void Promise.all([
+      readSignedInEmail(server, reading.signal),
+      readSignedInEmail(paired, reading.signal)
+    ]).then(
       ([theirs, ours]) => {
-        if (live) {
+        if (!reading.signal.aborted) {
           setAnswer({ server, email: theirs && ours && theirs !== ours ? theirs : null })
         }
-      }
+      },
+      () => undefined
     )
-    return () => {
-      live = false
-    }
+    return () => reading.abort()
   }, [server, paired])
   return answer && answer.server === server ? answer.email : null
 }

@@ -1,81 +1,6 @@
 import { hasByteOrderMark } from '../../../../../../shared/text/byte-order-mark'
+import { afterString, afterValue, skipComma, skipSpace } from './ipynb-json-scanner'
 import type { ParsedIpynb } from './ipynb-parse'
-
-// Only walk text already validated by JSON.parse. Re-encoding an untouched number can round it.
-const PRIMITIVE = /[^,\s}\]]+/y
-// Skip runs of string keys and values. Dense escapes fall back to afterString.
-const STRING_RUN = /(?:\s*"[^"\\]*(?:\\.[^"\\]*){0,8}"\s*[:,]?){1,128}/y
-const STRUCTURE = /["{}[\]]/g
-// Bound backtracking storage even for a stream with millions of escaped quotes.
-const STRING_CHUNK = /[^"\\]*(?:\\.[^"\\]*){0,256}/y
-
-function skipSpace(text: string, start: number): number {
-  while (text.charCodeAt(start) <= 32) {
-    start++
-  }
-  return start
-}
-
-function advance(pattern: RegExp, text: string, start: number): number {
-  pattern.lastIndex = start
-  if (!pattern.test(text)) {
-    throw new Error('Invalid notebook JSON token')
-  }
-  return pattern.lastIndex
-}
-
-function afterString(text: string, start: number): number {
-  let quote = text.indexOf('"', start + 1)
-  for (let i = 0; i < 4 && quote !== -1; i++) {
-    if (text[quote - 1] !== '\\') {
-      return quote + 1
-    }
-    if (text[quote - 2] === '\\') {
-      break
-    }
-    quote = text.indexOf('"', quote + 1)
-  }
-  let position = start + 1
-  while (position < text.length) {
-    const end = advance(STRING_CHUNK, text, position)
-    if (text[end] === '"') {
-      return end + 1
-    }
-    if (end <= position) {
-      break
-    }
-    position = end
-  }
-  throw new Error('Unterminated notebook string')
-}
-
-function afterValue(text: string, start: number): number {
-  if (text[start] === '"') {
-    return afterString(text, start)
-  }
-  if (text[start] !== '[' && text[start] !== '{') {
-    return advance(PRIMITIVE, text, start)
-  }
-  if (text[start + 1] === '}' || text[start + 1] === ']') {
-    return start + 2
-  }
-  let depth = 1
-  STRUCTURE.lastIndex = start + 1
-  while (STRUCTURE.test(text)) {
-    const token = text[STRUCTURE.lastIndex - 1]
-    if (token === '"') {
-      STRING_RUN.lastIndex = STRUCTURE.lastIndex - 1
-      STRUCTURE.lastIndex = STRING_RUN.test(text)
-        ? STRING_RUN.lastIndex
-        : afterString(text, STRUCTURE.lastIndex - 1)
-    } else if (token === '[' || token === '{') {
-      depth++
-    } else if (--depth === 0) {
-      return STRUCTURE.lastIndex
-    }
-  }
-  throw new Error('Unterminated notebook value')
-}
 
 type Value = { end: number; text: string | null }
 type MemberEdit = Value & { keyIndex: number; previousEnd: number; valueStart: number }
@@ -111,10 +36,7 @@ export function editIpynbJson(
     return json.includes('\n') ? json.replaceAll('\n', line(depth)) : json
   }
 
-  function nextMember(end: number): number {
-    const next = skipSpace(text, end)
-    return text[next] === ',' ? skipSpace(text, next + 1) : next
-  }
+  const nextMember = (end: number): number => skipComma(text, end)
 
   function object(start: number, patch: Members, depth: number): EncodedObject {
     const keys = Object.keys(patch)

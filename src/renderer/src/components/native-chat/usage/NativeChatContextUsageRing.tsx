@@ -61,6 +61,29 @@ function useContextCardOpen(): {
   return { open, setOpen, setOpenAfterHover }
 }
 
+/** The card opens without taking focus, so the ring's own scroll keys move it. */
+function scrollCardByKey(
+  event: React.KeyboardEvent<HTMLButtonElement>,
+  scroller: HTMLDivElement | null
+): void {
+  if (!scroller || event.altKey || event.ctrlKey || event.metaKey) {
+    return
+  }
+  const distances = new Map([
+    ['ArrowDown', 40],
+    ['ArrowUp', -40],
+    ['PageDown', scroller.clientHeight],
+    ['PageUp', -scroller.clientHeight],
+    ['End', scroller.scrollHeight],
+    ['Home', -scroller.scrollHeight]
+  ])
+  const distance = distances.get(event.key)
+  if (distance !== undefined) {
+    event.preventDefault()
+    scroller.scrollTop += distance
+  }
+}
+
 /** Composer ring for context-window usage; hover, click, tap, or Enter shows the provider's breakdown. */
 export function NativeChatContextUsageRing({
   usage
@@ -75,6 +98,7 @@ export function NativeChatContextUsageRing({
     { used, window, percent: String(usage.percentage) }
   )
   const { open, setOpen, setOpenAfterHover } = useContextCardOpen()
+  const cardScroller = useRef<HTMLDivElement>(null)
   return (
     <div
       className="flex"
@@ -110,6 +134,7 @@ export function NativeChatContextUsageRing({
               event.preventDefault()
               setOpen(true)
             }}
+            onKeyDown={(event) => scrollCardByKey(event, cardScroller.current)}
           >
             <svg
               width={RING_SIZE}
@@ -146,12 +171,20 @@ export function NativeChatContextUsageRing({
           side="top"
           align="end"
           sideOffset={8}
-          className="w-72"
+          collisionPadding={8}
+          wheelScroll
+          className="@container flex max-h-[min(26rem,var(--radix-popover-content-available-height))] w-72 max-w-(--radix-popover-content-available-width) flex-col"
           onOpenAutoFocus={(event) => event.preventDefault()}
           // Closing on pointer leave or Escape would otherwise focus the ring and strand typing.
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
-          <NativeChatContextUsagePanel usage={usage} filled={filled} label={label} />
+          <NativeChatContextUsagePanel
+            usage={usage}
+            filled={filled}
+            critical={critical}
+            label={label}
+            scrollerRef={cardScroller}
+          />
         </PopoverContent>
       </Popover>
     </div>

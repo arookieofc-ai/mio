@@ -2,6 +2,11 @@ import { useState } from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { formatContextTokenCount } from '../../../../../shared/native-chat/native-chat-context-usage-summary'
+import {
+  CONTEXT_USAGE_RESERVED_FILL,
+  contextUsageCategoryColor,
+  contextUsageCategoryLabel
+} from './context-usage-categories'
 import type {
   NativeChatContextMapLayout,
   NativeChatContextMapTile
@@ -31,12 +36,22 @@ function tileAppearances(tiles: readonly NativeChatContextMapTile[]): Map<string
   let categoryIndex = 0
   for (const tile of tiles) {
     if (tile.kind === 'category') {
-      const slot = categoryIndex % CATEGORY_VARS.length
-      categoryIndex += 1
-      result.set(tile.key, {
-        hue: CATEGORY_VARS[slot],
-        dotClass: CATEGORY_DOT_CLASSES[slot]
-      })
+      const color = contextUsageCategoryColor(tile.id)
+      if (color) {
+        result.set(tile.key, color)
+      } else if (tile.id === 'autocompact_buffer' || tile.id === 'compact_buffer') {
+        result.set(tile.key, {
+          hue: 'var(--popover-foreground)',
+          dotClass: CONTEXT_USAGE_RESERVED_FILL
+        })
+      } else {
+        const slot = categoryIndex % CATEGORY_VARS.length
+        categoryIndex += 1
+        result.set(tile.key, {
+          hue: CATEGORY_VARS[slot],
+          dotClass: CATEGORY_DOT_CLASSES[slot]
+        })
+      }
     } else if (tile.kind === 'used') {
       result.set(tile.key, {
         hue: 'var(--chart-1)',
@@ -73,7 +88,7 @@ function tileLabel(
   }
   if (tile.name !== null) {
     return {
-      name: tile.name,
+      name: contextUsageCategoryLabel({ id: tile.id, name: tile.name }, t),
       detail: t(
         'components.native-chat.contextUsage.mapCountedDetail',
         'Counted by the provider’s context report.'
@@ -282,7 +297,7 @@ export function NativeChatContextMap({
             ))}
           </div>
           <p className="mt-1.5 break-words text-2xs text-muted-foreground">
-            {layout.deferred.map((row) => row.name).join(' · ')}
+            {layout.deferred.map((row) => contextUsageCategoryLabel(row, t)).join(' · ')}
           </p>
         </div>
       ) : null}

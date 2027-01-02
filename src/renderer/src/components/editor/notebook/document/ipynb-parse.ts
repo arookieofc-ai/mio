@@ -1,3 +1,4 @@
+import { stripByteOrderMark } from '../../../../../../shared/text/byte-order-mark'
 import { isRecord } from '../../../../../../shared/validation/is-record'
 
 export { isRecord }
@@ -171,7 +172,7 @@ function parseCell(rawCell: unknown, fallbackLanguage: string): IpynbCell | null
 }
 
 export function parseIpynb(content: string): ParsedIpynb {
-  const parsed = JSON.parse(content) as unknown
+  const parsed: unknown = JSON.parse(stripByteOrderMark(content))
   if (!isRecord(parsed)) {
     throw new Error('Notebook root must be a JSON object')
   }

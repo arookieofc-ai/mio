@@ -1,5 +1,6 @@
 import {
   type RuntimeRpcResponse,
+  isEndResult,
   isKeepaliveFrame
 } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import type {
@@ -172,10 +173,6 @@ function isRuntimeFailureResponse(
     typeof response.error === 'object' &&
     'code' in response.error
   )
-}
-
-function isEndResult(value: unknown): value is { type: 'end' } {
-  return !!value && typeof value === 'object' && (value as { type?: unknown }).type === 'end'
 }
 
 async function websocketPayloadToUint8(

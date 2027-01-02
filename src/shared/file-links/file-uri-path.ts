@@ -1,5 +1,6 @@
 import { isWindowsAbsolutePathLike } from '../file-access/cross-platform-path'
 import { escapeLiteralPercent } from '../terminal/output/osc7-path-text'
+import { fileLinkPathEnd } from './file-link-location'
 
 export { escapeLiteralPercent }
 
@@ -41,12 +42,41 @@ export function filesystemPathToFileUri(filePath: string): string {
     const [, host, share, rest = ''] = uncMatch
     const pathSegments = [share, ...rest.replaceAll('\\', '/').split('/').filter(Boolean)]
     // UNC hosts belong in URI authority; file:////server/share loses the host on decode.
-    return `file://${encodeURIComponent(host)}/${pathSegments.map(encodeURIComponent).join('/')}`
+    const encodedPath = pathSegments.map(encodeURIComponent).join('/')
+    const authorityUri = `file://${encodeURIComponent(host)}/${encodedPath}`
+    try {
+      if (new URL(authorityUri).hostname) {
+        return authorityUri
+      }
+    } catch {
+      // Fall through when URL rejects the authority host (e.g. WebDAV @SSL).
+    }
+    // Chromium on Windows reads file:////host as an authority, and WHATWG URL strips `localhost`;
+    // an encoded slash keeps the UNC host in the path.
+    return `file:///%2F${encodeURIComponent(host)}/${encodedPath}`
   }
 
   const normalizedPath = filePath.startsWith('/') ? filePath : filePath.replaceAll('\\', '/')
   const encodedPath = encodePathSegments(normalizedPath)
   return normalizedPath.startsWith('/') ? `file://${encodedPath}` : `file:///${encodedPath}`
+}
+
+const PATH_FORM_UNC_URI = /^file:\/{3}%2F([^/]+)(\/.*)$/
+const UNC_HOST_PLACEHOLDER = 'unc-host.invalid'
+
+/** Resolves an href against the document at `filePath`; throws like `new URL` when it cannot. */
+export function resolveHrefFromFilesystemPath(href: string, filePath: string): URL {
+  const baseUri = filesystemPathToFileUri(filePath)
+  const uncMatch = PATH_FORM_UNC_URI.exec(baseUri)
+  if (!uncMatch) {
+    return new URL(href, baseUri)
+  }
+  // Resolve with a valid host, so `/x` and `..` stay on the share instead of replacing its host.
+  const [, host, path] = uncMatch
+  const resolved = new URL(href, `file://${UNC_HOST_PLACEHOLDER}${path}`)
+  return resolved.hostname === UNC_HOST_PLACEHOLDER
+    ? new URL(`file:///%2F${host}${resolved.pathname}${resolved.search}${resolved.hash}`)
+    : resolved
 }
 
 function decodeHrefPath(pathHref: string): string {
@@ -58,15 +88,14 @@ function decodeHrefPath(pathHref: string): string {
 }
 
 export function filesystemPathHrefToFileUri(filePathHref: string): string {
-  const suffixIndex = filePathHref.search(/[?#]/)
-  const pathPart = suffixIndex === -1 ? filePathHref : filePathHref.slice(0, suffixIndex)
+  const pathEnd = fileLinkPathEnd(filePathHref)
   // Href text is URL text: decode %20 once so it is not re-encoded as a literal %.
-  const fileUri = filesystemPathToFileUri(decodeHrefPath(pathPart))
-  if (suffixIndex === -1) {
+  const fileUri = filesystemPathToFileUri(decodeHrefPath(filePathHref.slice(0, pathEnd)))
+  const suffix = filePathHref.slice(pathEnd)
+  if (!suffix) {
     return fileUri
   }
 
-  const suffix = filePathHref.slice(suffixIndex)
   const url = new URL(fileUri)
   if (suffix.startsWith('#')) {
     // Keep markdown #L10 as a fragment instead of encoding it into a Windows path.
@@ -89,7 +118,8 @@ export function fileUriToFilesystemPath(url: URL): string | null {
 
   let decodedPath: string
   try {
-    decodedPath = decodeURIComponent(url.pathname)
+    // URL keeps a bare % from hrefs like 100%.md, so read it as itself instead of failing the path.
+    decodedPath = decodeURIComponent(escapeLiteralPercent(url.pathname))
   } catch {
     return null
   }

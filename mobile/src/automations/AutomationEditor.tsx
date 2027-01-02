@@ -72,7 +72,7 @@ export function AutomationEditor(props: {
   const automationStyles = useThemedStyles(automationStylesSheet)
   const { present } = props
   const form = useAutomationEditorDraft(props.draftKey, props.current, props.initialDraft)
-  const { draft, setDraft, original } = form
+  const { draft, setDraft, original, changed, discard } = form
   // Unsaved edits restored from outside the row's section open the whole editor, so none hide.
   const requested = props.section
   const section =
@@ -82,7 +82,7 @@ export function AutomationEditor(props: {
     )
       ? requested
       : undefined
-  const leave = useAutomationLeaveGuard(draft, original, props.leaveGuard, form.discard, present)
+  const leave = useAutomationLeaveGuard(changed, props.leaveGuard, present, discard, props.busy)
   const selectTargetDraft = useAutomationTargetDrafts()
   const pager = useOptionPager<'advanced'>()
   const initialized = useRef(false)
@@ -257,13 +257,13 @@ export function AutomationEditor(props: {
         subtitle={section ? props.current?.name : undefined}
         leading={{
           label: t('automations.mobile.cancel', 'Cancel'),
-          onPress: () => leave.guard(props.onClose),
+          onPress: () => leave(props.onClose),
           disabled: props.busy
         }}
         trailing={{
           label: props.current ? t('common.save', 'Save') : t('automations.mobile.add', 'Add'),
           onPress: submit,
-          disabled: !ready || !props.connected || (props.current !== undefined && !leave.changed),
+          disabled: !ready || !props.connected || (props.current !== undefined && !changed),
           busy: props.busy
         }}
       />
@@ -399,7 +399,7 @@ export function AutomationEditor(props: {
       visible={props.visible}
       // With unsaved edits only Cancel closes it, so a create the host may have made can't be
       // reopened as a fresh attempt.
-      dismissible={!props.busy && !leave.changed}
+      dismissible={!props.busy && !changed}
       onClose={props.onClose}
       onAfterClose={() => {
         pager.forget()

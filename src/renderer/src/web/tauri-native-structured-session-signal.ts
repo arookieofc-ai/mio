@@ -1,6 +1,6 @@
 import type { RuntimeMobileSessionAgentTab } from '../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { RuntimeMobileSessionTabsResult } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { isEndResult } from '../../../shared/remote-runtime/control/remote-runtime-shared-control-protocol'
+import { isEndResult } from '../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { createWebRuntimeApi } from './preload-api/runtime/web-runtime-api'
 import { callRuntimeResult } from './runtime/client/web-runtime-calls'
 import { webRuntimeState } from './runtime/client/web-runtime-session'

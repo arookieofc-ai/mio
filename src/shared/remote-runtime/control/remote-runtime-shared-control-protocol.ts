@@ -90,12 +90,6 @@ export function getSubscriptionId(result: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
 }
 
-export function isEndResult(result: unknown): boolean {
-  return (
-    typeof result === 'object' && result !== null && (result as { type?: unknown }).type === 'end'
-  )
-}
-
 export function getCleanupRequest(
   subscription: SharedControlLogicalSubscription<unknown>
 ): { method: string; params: unknown } | null {
