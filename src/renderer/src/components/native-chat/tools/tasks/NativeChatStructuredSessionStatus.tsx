@@ -5,6 +5,7 @@ import { useWorkerDockFeed } from './dock/worker-dock-feed'
 import type { WorkerDockRowView } from './dock/WorkerDockRow'
 import type { WorkerDockSnapshot } from '../../../../../../shared/orchestration/dock/worker-dock'
 import { openWorkerDockRow } from './dock/worker-dock-open'
+import { workerDockOpenerPane } from './dock/worker-dock-focus-return'
 import { useWorkerDockOwnerActions } from './dock/use-worker-dock-owner-actions'
 import { WorkerDockFeedLossesContext, workerDockStopBlock } from './dock/worker-dock-stop-check'
 import {
@@ -159,9 +160,18 @@ export function NativeChatStructuredSessionStatus(props: {
     [workerIdentities, ownerActionsAvailable]
   )
   const [providerDetails, setProviderDetails] = useState<{
+    sessionId: string
+    environmentId: string | null
     row: WorkerDockRowView
     opener: HTMLElement
+    pane: Element | null
   } | null>(null)
+  const environmentId = target.kind === 'environment' ? target.environmentId : null
+  const shownDetails =
+    providerDetails?.sessionId === props.sessionId &&
+    providerDetails.environmentId === environmentId
+      ? providerDetails
+      : null
   const workerOpen = useCallback(
     (row: WorkerDockRowView) => openWorkerDockRow(row, target),
     [target]
@@ -243,13 +253,23 @@ export function NativeChatStructuredSessionStatus(props: {
         onStop={stop.onStop}
         currentAgentId={props.currentAgentId ?? null}
         onShowAgent={(providerId) => openNativeChatSubagent(props.paneKey, providerId)}
-        onShowProviderDetails={(row, opener) => setProviderDetails({ row, opener })}
+        onShowProviderDetails={(row, opener) =>
+          setProviderDetails({
+            sessionId: props.sessionId,
+            environmentId,
+            row,
+            opener,
+            pane: workerDockOpenerPane(opener)
+          })
+        }
       />
-      {providerDetails ? (
+      {shownDetails ? (
         <Suspense fallback={null}>
           <WorkerDockProviderDetailsDialog
-            row={providerDetails.row}
-            opener={providerDetails.opener}
+            row={shownDetails.row}
+            childViews={backgroundTasks.children}
+            opener={shownDetails.opener}
+            openerPane={shownDetails.pane}
             sessionId={props.sessionId}
             target={target}
             onClose={() => setProviderDetails(null)}

@@ -7,7 +7,13 @@ export type NativeChatContextUsageSummary = {
   percentage: number
   estimated: boolean
   /** Largest first, as a share of the window; empty rows are dropped, and deferred rows sit outside the used total. */
-  rows: readonly { name: string; tokens: number; percentage: number; deferred?: true }[]
+  rows: readonly {
+    id?: string
+    name: string
+    tokens: number
+    percentage: number
+    deferred?: true
+  }[]
 }
 
 /** Past this the window is nearly spent, so the ring turns red to say so. */
@@ -32,6 +38,36 @@ function rowPercentage(tokens: number, windowTokens: number): number {
   return windowTokens > 0 ? Math.round((tokens / windowTokens) * 1000) / 10 : 0
 }
 
+/** The names providers print, for rows that arrive without an id. Any other name stays as sent. */
+const CATEGORY_IDS_BY_NAME = new Map([
+  ['System prompt', 'system_prompt'],
+  ['System tools', 'system_tools'],
+  ['System tools (deferred)', 'system_tools_deferred'],
+  ['MCP tools', 'mcp_tools'],
+  ['MCP tools (deferred)', 'mcp_tools_deferred'],
+  ['MCP instructions', 'mcp_instructions'],
+  ['Custom agents', 'custom_agents'],
+  ['Memory files', 'memory_files'],
+  ['Skills', 'skills'],
+  ['Messages', 'messages'],
+  ['Autocompact buffer', 'autocompact_buffer'],
+  ['Compact buffer', 'compact_buffer'],
+  ['Free space', 'free_space']
+])
+
+/** What a row's tokens are: filling the window, held back for compaction, still free, or outside it. */
+export function contextUsageRowGroup(
+  row: NativeChatContextUsageSummary['rows'][number]
+): 'used' | 'reserved' | 'free' | 'deferred' {
+  if (row.deferred) {
+    return 'deferred'
+  }
+  if (row.id === 'free_space' || row.name.trim().toLowerCase() === 'free space') {
+    return 'free'
+  }
+  return row.id === 'autocompact_buffer' || row.id === 'compact_buffer' ? 'reserved' : 'used'
+}
+
 export function summarizeContextUsage(
   usage: StructuredAgentContextUsage
 ): NativeChatContextUsageSummary {
@@ -42,12 +78,17 @@ export function summarizeContextUsage(
     estimated: usage.estimated,
     rows: usage.categories
       .filter((row) => row.tokens > 0)
-      .map((row) => ({
-        name: row.name,
-        tokens: row.tokens,
-        percentage: rowPercentage(row.tokens, usage.windowTokens),
-        ...(row.deferred === true ? { deferred: true as const } : {})
-      }))
+      .map((row) => {
+        const rawId = 'id' in row && typeof row.id === 'string' ? row.id : undefined
+        const id = rawId || CATEGORY_IDS_BY_NAME.get(row.name)
+        return {
+          ...(id ? { id } : {}),
+          name: row.name,
+          tokens: row.tokens,
+          percentage: rowPercentage(row.tokens, usage.windowTokens),
+          ...(row.deferred === true ? { deferred: true as const } : {})
+        }
+      })
       .sort((left, right) => right.tokens - left.tokens)
   }
 }
