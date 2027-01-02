@@ -15,7 +15,6 @@
 2 src/main/artifacts/artifact-share-record-store.ts
 1 src/main/bots/bot-look-around-store.ts
 3 src/main/bots/bot-tool-credentials.ts
-2 src/main/browser-passwords/browser-password-vault-file.ts
 2 src/main/claude-accounts/profiles/claude-profile-homes.ts
 7 src/main/claude-accounts/profiles/claude-profile-paths.ts
 1 src/main/claude-accounts/profiles/routing/claude-observed-config-dirs.ts

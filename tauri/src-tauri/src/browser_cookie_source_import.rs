@@ -1,3 +1,5 @@
+#![cfg_attr(not(windows), allow(dead_code))]
+
 use aes::Aes128;
 use aes_gcm::{aead::Aead, Aes256Gcm, KeyInit, Nonce};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
@@ -61,9 +63,25 @@ pub async fn import_cookies_from_browser(
     if browser.family == "safari" {
         return Ok(json!({
             "ok": false,
-            "reason": "Safari cookie import is not supported on this Tauri build."
+            "reason": "Safari cookie import is not supported on this Tauri build.",
+            "reasonCode": "safariUnsupported"
         }));
     }
+    #[cfg(not(windows))]
+    {
+        let _ = (app, partition, profile_directory);
+        return Ok(json!({
+            "ok": false,
+            "reason": format!(
+                "Importing cookies from {} requires Chromium DevTools support and is currently available on Windows in Tauri builds.",
+                browser.label
+            ),
+            "reasonCode": "unsupportedPlatform",
+            "reasonParams": { "browser": browser.label.as_str() }
+        }));
+    }
+    #[cfg(windows)]
+    {
     let Some(path) = browser_cookie_path(browser, profile_directory) else {
         return Ok(json!({
             "ok": false,
@@ -161,6 +179,7 @@ pub async fn import_cookies_from_browser(
     let result = import_into_webview(&webview, &cookies, &mut counts, &domains).await;
     let _ = webview.close();
     result
+    }
 }
 
 fn read_source_rows(path: &Path, family: &str) -> Result<Vec<SourceRow>, String> {

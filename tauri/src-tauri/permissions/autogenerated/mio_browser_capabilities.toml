@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mio-browser-capabilities"
+description = "Enables the mio_browser_capabilities command without any pre-configured scope."
+commands.allow = ["mio_browser_capabilities"]
+
+[[permission]]
+identifier = "deny-mio-browser-capabilities"
+description = "Denies the mio_browser_capabilities command without any pre-configured scope."
+commands.deny = ["mio_browser_capabilities"]

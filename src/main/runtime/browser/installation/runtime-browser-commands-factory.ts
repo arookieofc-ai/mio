@@ -29,6 +29,8 @@ export type RuntimeBrowserCommandsFactoryOptions = {
     list(params: BrowserExtensionListParams): Promise<BrowserExtensionSummaryListResult>
     reload(params: BrowserExtensionReloadParams): Promise<BrowserExtensionReloadResult>
   }
+  /** Optional host-specific message when the shell does not support browser extensions. */
+  extensionsUnsupportedReason?: string
   supportsGoogleCookieClear?: () => boolean
   /** Live engine pages in a workspace (e.g. miod's Electron sidecar) listed alongside bridge pages. */
   listEngineSessionTabs?: (worktreeId: string) => readonly RuntimeMobileSessionBrowserTab[]
@@ -215,7 +217,8 @@ export function getRuntimeBrowserExtensions(): NonNullable<
   ) {
     throw new BrowserError(
       'browser_unavailable',
-      'Browser extension management requires the Mio desktop on this host; it is unavailable in headless or remote browser providers.'
+      currentOptions.extensionsUnsupportedReason ??
+        'Browser extension management requires the Mio desktop on this host; it is unavailable in headless or remote browser providers.'
     )
   }
   return currentOptions.extensions

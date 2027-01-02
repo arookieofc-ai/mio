@@ -30,6 +30,7 @@ mod browser_identity;
 mod browser_partition_dir;
 mod browser_session;
 mod browser_session_detection;
+mod browser_site_permissions;
 mod browser_upload_staging;
 mod browser_webview;
 mod clipboard_files;
@@ -46,7 +47,6 @@ mod desktop_away_state;
 mod diagnostics;
 mod doc_preview;
 mod external_editor;
-mod feature_wall;
 mod filesystem_download;
 mod filesystem_import;
 mod filesystem_io;
@@ -54,11 +54,11 @@ mod filesystem_search;
 mod filesystem_upload;
 mod git_inspection;
 mod gui_isolation;
-// mod keybindings_file;
+mod host_memory;
+mod keybindings_file;
 mod linked_file_inspection;
 mod local_log_tail;
 mod menu_appearance;
-// mod host_memory;
 mod menu_hints;
 mod minidump;
 mod notification_sound;
@@ -70,7 +70,6 @@ mod settings_theme_directories;
 mod shell_availability;
 mod system_default_open_path;
 mod system_fonts;
-mod workflow_command;
 mod system_tray;
 mod terminal_desync;
 mod updater;
@@ -92,6 +91,8 @@ const EVENT_FULLSCREEN_CHANGED: &str = "window:fullscreen-changed";
 const EVENT_WINDOW_CLOSE_REQUESTED: &str = "window:close-requested";
 const EVENT_MINIMIZED_TO_TRAY: &str = "window:minimized-to-tray";
 const EVENT_TERMINAL_ZOOM: &str = "terminal:zoom";
+const EVENT_RICH_MARKDOWN_CONTEXT_COMMAND: &str = "ui:rich-markdown-context-command";
+const RICH_MARKDOWN_CTX_PREFIX: &str = "rmd-ctx:";
 
 /// UI zoom level bookkeeping for non-main windows (Workspace Space, dashboard
 /// popout). The main renderer persists its own level through `window.api.ui`,
@@ -320,6 +321,40 @@ struct CloseRequestedPayload {
     request_id: u64,
 }
 
+#[derive(Debug, Clone, serde::Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct RichMarkdownContextMenuTableTarget {
+    cell_type: String,
+    target_id: String,
+    x: f64,
+    y: f64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct RichMarkdownContextMenuCommandPayload {
+    command: String,
+    x: f64,
+    y: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    table_target_id: Option<String>,
+}
+
+#[derive(Default)]
+struct RichMarkdownContextMenuState {
+    target: Mutex<Option<RichMarkdownContextMenuTableTarget>>,
+    pending_point: Mutex<(f64, f64)>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RichMarkdownPopupArgs {
+    x: f64,
+    y: f64,
+    #[serde(default)]
+    has_selection: bool,
+}
+
 #[tauri::command]
 fn mio_host_info() -> HostInfo {
     HostInfo {
@@ -329,18 +364,257 @@ fn mio_host_info() -> HostInfo {
     }
 }
 
+#[cfg(any(target_os = "linux", test))]
+fn detect_linux_display_server(
+    wayland_display: Option<&str>,
+    xdg_session_type: Option<&str>,
+    display: Option<&str>,
+) -> Option<&'static str> {
+    if wayland_display.is_some_and(|value| !value.trim().is_empty()) {
+        return Some("wayland");
+    }
+    if let Some(session_type) = xdg_session_type {
+        let normalized = session_type.trim().to_ascii_lowercase();
+        if normalized == "wayland" {
+            return Some("wayland");
+        }
+        if normalized == "x11" {
+            return Some("x11");
+        }
+    }
+    if display.is_some_and(|value| !value.trim().is_empty()) {
+        return Some("x11");
+    }
+    None
+}
+
+fn current_display_server() -> Option<&'static str> {
+    #[cfg(target_os = "linux")]
+    {
+        let wayland_display = std::env::var("WAYLAND_DISPLAY").ok();
+        let xdg_session_type = std::env::var("XDG_SESSION_TYPE").ok();
+        let display = std::env::var("DISPLAY").ok();
+        return detect_linux_display_server(
+            wayland_display.as_deref(),
+            xdg_session_type.as_deref(),
+            display.as_deref(),
+        );
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
+fn read_os_release() -> String {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
+
+        #[link(name = "ntdll")]
+        extern "system" {
+            fn RtlGetVersion(lp_version_information: *mut OSVERSIONINFOW) -> i32;
+        }
+
+        let mut info: OSVERSIONINFOW = unsafe { std::mem::zeroed() };
+        info.dwOSVersionInfoSize = std::mem::size_of::<OSVERSIONINFOW>() as u32;
+        if unsafe { RtlGetVersion(&mut info) } == 0 && info.dwMajorVersion > 0 {
+            return format!(
+                "{}.{}.{}",
+                info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber
+            );
+        }
+        return std::env::var("OS").unwrap_or_default();
+    }
+    #[cfg(unix)]
+    {
+        let mut uts: libc::utsname = unsafe { std::mem::zeroed() };
+        if unsafe { libc::uname(&mut uts) } == 0 {
+            let release = unsafe { std::ffi::CStr::from_ptr(uts.release.as_ptr()) };
+            if let Ok(text) = release.to_str() {
+                if !text.trim().is_empty() {
+                    return text.trim().to_owned();
+                }
+            }
+        }
+        return String::new();
+    }
+    #[cfg(not(any(windows, unix)))]
+    {
+        String::new()
+    }
+}
+
+fn current_arch() -> &'static str {
+    match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        "x86" => "ia32",
+        arch => arch,
+    }
+}
+
 #[tauri::command]
 fn mio_platform_info() -> NativePlatformInfo {
     NativePlatformInfo {
         platform: current_platform(),
-        os_release: std::env::var("OS").unwrap_or_default(),
-        arch: std::env::consts::ARCH,
+        os_release: read_os_release(),
+        arch: current_arch(),
         shell: std::env::var("ComSpec")
             .or_else(|_| std::env::var("SHELL"))
             .map(|value| value.trim().to_owned())
             .unwrap_or_default(),
-        display_server: None,
+        display_server: current_display_server(),
     }
+}
+
+fn macos_traffic_light_origin(zoom_factor: f64) -> (f64, f64) {
+    let clamped = zoom_factor.clamp(0.5, 3.0);
+    let x = (14.0 * clamped).round().clamp(10.0, 28.0);
+    let y = ((38.0 * clamped - 12.0) / 2.0).round().max(4.0);
+    (x, y)
+}
+
+#[tauri::command]
+fn mio_sync_traffic_lights(window: WebviewWindow, zoom_factor: f64) -> Result<(), String> {
+    if !zoom_factor.is_finite() || !(0.1..=10.0).contains(&zoom_factor) {
+        return Err("Zoom factor is outside the supported range.".to_string());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use objc2::msg_send;
+        use objc2::runtime::AnyObject;
+        use objc2_foundation::{NSPoint, NSRect};
+
+        let (origin_x, origin_y) = macos_traffic_light_origin(zoom_factor);
+        let window_handle = window.clone();
+        window
+            .run_on_main_thread(move || {
+                let Ok(ns_window_ptr) = window_handle.ns_window() else {
+                    return;
+                };
+                if ns_window_ptr.is_null() {
+                    return;
+                }
+                unsafe {
+                    let ns_window = ns_window_ptr.cast::<AnyObject>();
+                    let button_spacing = 20.0_f64;
+                    for (index, button_kind) in [0_usize, 1_usize, 2_usize].into_iter().enumerate() {
+                        let button: *mut AnyObject =
+                            msg_send![ns_window, standardWindowButton: button_kind];
+                        if button.is_null() {
+                            continue;
+                        }
+                        let superview: *mut AnyObject = msg_send![button, superview];
+                        if superview.is_null() {
+                            continue;
+                        }
+                        let super_frame: NSRect = msg_send![superview, frame];
+                        let button_frame: NSRect = msg_send![button, frame];
+                        // AppKit views use bottom-left origin unless flipped.
+                        let flipped: bool = msg_send![superview, isFlipped];
+                        let y = if flipped {
+                            origin_y
+                        } else {
+                            (super_frame.size.height - origin_y - button_frame.size.height).max(0.0)
+                        };
+                        let point = NSPoint::new(origin_x + button_spacing * index as f64, y);
+                        let _: () = msg_send![button, setFrameOrigin: point];
+                    }
+                }
+            })
+            .map_err(|error| error.to_string())?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (window, macos_traffic_light_origin(zoom_factor));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn mio_set_rich_markdown_context_menu_target(
+    state: State<RichMarkdownContextMenuState>,
+    target: Option<RichMarkdownContextMenuTableTarget>,
+) -> Result<(), String> {
+    let mut stored = state
+        .target
+        .lock()
+        .map_err(|_| "rich markdown context target state is unavailable".to_string())?;
+    *stored = target;
+    Ok(())
+}
+
+#[tauri::command]
+fn mio_popup_rich_markdown_context_menu(
+    window: WebviewWindow,
+    state: State<RichMarkdownContextMenuState>,
+    args: RichMarkdownPopupArgs,
+) -> Result<(), String> {
+    use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
+    if let Ok(mut point) = state.pending_point.lock() {
+        *point = (args.x, args.y);
+    }
+    let table_target = state.target.lock().ok().and_then(|stored| stored.clone());
+    let app = window.app_handle();
+    let item = |cmd: &str, label: &str, enabled: bool| -> Result<tauri::menu::MenuItem<tauri::Wry>, String> {
+        MenuItemBuilder::with_id(format!("{RICH_MARKDOWN_CTX_PREFIX}{cmd}"), label)
+            .enabled(enabled)
+            .build(app)
+            .map_err(|error| error.to_string())
+    };
+    let mut builder = MenuBuilder::new(app);
+    builder = builder.item(&item("add-link", "Add link", true)?);
+    let format_sub = SubmenuBuilder::new(app, "Format")
+        .item(&item("bold", "Bold", true)?)
+        .item(&item("italic", "Italic", true)?)
+        .item(&item("strike", "Strike", true)?)
+        .item(&item("inline-code", "Inline code", true)?)
+        .separator()
+        .item(&item("paragraph", "Paragraph", true)?)
+        .item(&item("heading-1", "Heading 1", true)?)
+        .item(&item("heading-2", "Heading 2", true)?)
+        .item(&item("heading-3", "Heading 3", true)?)
+        .item(&item("blockquote", "Quote", true)?)
+        .item(&item("code-block", "Code block", true)?)
+        .build()
+        .map_err(|error| error.to_string())?;
+    let insert_sub = SubmenuBuilder::new(app, "Insert")
+        .item(&item("bullet-list", "Bullet list", true)?)
+        .item(&item("ordered-list", "Ordered list", true)?)
+        .item(&item("task-list", "Task list", true)?)
+        .separator()
+        .item(&item("image", "Image", true)?)
+        .item(&item("divider", "Divider", true)?)
+        .build()
+        .map_err(|error| error.to_string())?;
+    builder = builder.item(&format_sub).item(&insert_sub);
+    if let Some(table) = table_target {
+        let in_header = table.cell_type == "header";
+        let table_sub = SubmenuBuilder::new(app, "Table")
+            .item(&item("insert-row-above", "Insert row above", !in_header)?)
+            .item(&item("insert-row-below", "Insert row below", true)?)
+            .item(&item("delete-row", "Delete row", !in_header)?)
+            .separator()
+            .item(&item("insert-column-left", "Insert column left", true)?)
+            .item(&item("insert-column-right", "Insert column right", true)?)
+            .item(&item("delete-column", "Delete column", true)?)
+            .separator()
+            .item(&item("delete-table", "Delete table", true)?)
+            .build()
+            .map_err(|error| error.to_string())?;
+        builder = builder.item(&table_sub);
+    }
+    builder = builder
+        .item(&PredefinedMenuItem::separator(app).map_err(|error| error.to_string())?)
+        .item(&PredefinedMenuItem::cut(app, None).map_err(|error| error.to_string())?)
+        .item(&PredefinedMenuItem::copy(app, None).map_err(|error| error.to_string())?)
+        .item(&PredefinedMenuItem::paste(app, None).map_err(|error| error.to_string())?)
+        .item(&PredefinedMenuItem::select_all(app, None).map_err(|error| error.to_string())?);
+    let _ = args.has_selection;
+    let menu = builder.build().map_err(|error| error.to_string())?;
+    menu.popup(window.as_ref().window())
+        .map_err(|error| error.to_string())
 }
 
 fn current_platform() -> &'static str {
@@ -840,12 +1114,83 @@ async fn mio_main_force_reload(app: AppHandle) -> Result<serde_json::Value, Stri
     let Some(webview) = app.get_webview("main") else {
         return Err("main webview is no longer available".to_string());
     };
-    browser_webview::call_browser_devtools_protocol(
-        webview,
-        MAIN_FORCE_RELOAD_CDP_METHOD,
-        MAIN_FORCE_RELOAD_CDP_PARAMS.to_string(),
-    )
-    .await
+    #[cfg(windows)]
+    {
+        browser_webview::call_browser_devtools_protocol(
+            webview,
+            MAIN_FORCE_RELOAD_CDP_METHOD,
+            MAIN_FORCE_RELOAD_CDP_PARAMS.to_string(),
+        )
+        .await
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        webview
+            .with_webview(move |platform| {
+                let outcome = (|| -> Result<(), String> {
+                    let wk = platform.inner().cast::<objc2::runtime::AnyObject>();
+                    if wk.is_null() {
+                        return Err("main WKWebView is unavailable".to_string());
+                    }
+                    unsafe {
+                        let _: *mut objc2::runtime::AnyObject =
+                            objc2::msg_send![wk, reloadFromOrigin];
+                    }
+                    Ok(())
+                })();
+                let _ = sender.send(outcome);
+            })
+            .map_err(|error| error.to_string())?;
+        tauri::async_runtime::spawn_blocking(move || {
+            receiver
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap_or_else(|_| Err("timed out reloading main webview".to_string()))
+        })
+        .await
+        .map_err(|error| error.to_string())??;
+        Ok(serde_json::json!({ "ok": true, "method": "reloadFromOrigin" }))
+    }
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "dragonfly",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd"
+    ))]
+    {
+        use webkit2gtk::WebViewExt;
+        let (sender, receiver) = std::sync::mpsc::channel();
+        webview
+            .with_webview(move |platform| {
+                platform.inner().reload_bypass_cache();
+                let _ = sender.send(Ok::<(), String>(()));
+            })
+            .map_err(|error| error.to_string())?;
+        tauri::async_runtime::spawn_blocking(move || {
+            receiver
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap_or_else(|_| Err("timed out reloading main webview".to_string()))
+        })
+        .await
+        .map_err(|error| error.to_string())??;
+        Ok(serde_json::json!({ "ok": true, "method": "reload_bypass_cache" }))
+    }
+    #[cfg(not(any(
+        windows,
+        target_os = "macos",
+        target_os = "linux",
+        target_os = "dragonfly",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd"
+    )))]
+    {
+        webview
+            .eval("window.location.reload();")
+            .map_err(|error| error.to_string())?;
+        Ok(serde_json::json!({ "ok": true, "method": "location.reload" }))
+    }
 }
 
 #[tauri::command]
@@ -961,6 +1306,30 @@ fn handle_menu_event(app: &AppHandle, event: &tauri::menu::MenuEvent) {
     // Why: every spec entry either acts on the window directly or forwards to
     // the renderer event the Tauri preload bridge already listens for.
     let id = event.id();
+    if let Some(command) = id.as_ref().strip_prefix(RICH_MARKDOWN_CTX_PREFIX) {
+        if let Some(ctx_state) = app.try_state::<RichMarkdownContextMenuState>() {
+            let table_target = ctx_state.target.lock().ok().and_then(|t| t.clone());
+            let (x, y) = match table_target.as_ref() {
+                Some(target) => (target.x, target.y),
+                None => ctx_state
+                    .pending_point
+                    .lock()
+                    .map(|point| *point)
+                    .unwrap_or((0.0, 0.0)),
+            };
+            emit_menu_event_focused(
+                app,
+                EVENT_RICH_MARKDOWN_CONTEXT_COMMAND,
+                RichMarkdownContextMenuCommandPayload {
+                    command: command.to_string(),
+                    x,
+                    y,
+                    table_target_id: table_target.map(|target| target.target_id),
+                },
+            );
+        }
+        return;
+    }
     if let Some(route) = system_tray::tray_menu_route(id.as_ref()) {
         match route {
             system_tray::TrayMenuRoute::Open => {
@@ -1263,7 +1632,9 @@ fn main() {
             mio_read_file_data_url,
             mio_platform_info,
             mio_app_identity,
-            feature_wall::mio_get_feature_wall_asset_base_url,
+            mio_sync_traffic_lights,
+            mio_set_rich_markdown_context_menu_target,
+            mio_popup_rich_markdown_context_menu,
             windows_admin::mio_get_windows_administrator_status,
             windows_admin::mio_restart_as_administrator,
             windows_admin::mio_take_elevation_restart_request,
@@ -1314,6 +1685,8 @@ fn main() {
             browser_session::mio_browser_session_import_cookies,
             browser_session::mio_browser_session_import_from_browser,
             browser_session::mio_browser_session_clear_default_cookies,
+            browser_site_permissions::mio_browser_site_permissions_list,
+            browser_site_permissions::mio_browser_site_permissions_set,
             browser_client_route_sources::mio_browser_client_route_list_sources,
             browser_client_route_sources::mio_browser_client_route_record_source,
             browser_client_route_authority::mio_browser_client_route_close_authority,
@@ -1325,6 +1698,7 @@ fn main() {
             browser_upload_staging::mio_browser_relay_download_chunk,
             browser_upload_staging::mio_browser_cleanup_relayed_download,
             browser_webview::mio_browser_create,
+            browser_webview::mio_browser_capabilities,
             browser_webview::mio_browser_close,
             browser_webview::mio_browser_proceed_certificate,
             browser_webview::mio_browser_cancel_download,
@@ -1378,10 +1752,9 @@ fn main() {
             shell_availability::mio_shell_availability,
             system_fonts::mio_list_system_fonts,
             settings_theme_directories::mio_list_directory,
-            // Keybindings file and host-memory snapshot remain unused in web build.
-            // keybindings_file::mio_read_keybindings_file,
-            // keybindings_file::mio_write_keybindings_file,
-            // host_memory::mio_memory_snapshot,
+            keybindings_file::mio_read_keybindings_file,
+            keybindings_file::mio_write_keybindings_file,
+            host_memory::mio_memory_snapshot,
             terminal_desync::mio_write_terminal_render_desync_evidence,
             doc_preview::mio_doc_preview_mint_grant,
             doc_preview::mio_doc_preview_revoke_grant,
@@ -1419,7 +1792,6 @@ fn main() {
             runtime_process::mio_runtime_pairing,
             runtime_process::mio_mobile_pairing,
             runtime_process::mio_runtime_status,
-            workflow_command::mio_run_workflow_command,
             debug_dap::mio_debug_start,
             debug_dap::mio_debug_set_breakpoints,
             debug_dap::mio_debug_breakpoint_states,
@@ -1494,6 +1866,7 @@ fn main() {
             app.manage(doc_preview::DocPreviewState::default());
             app.manage(browser_cdp_events::BrowserCdpEventState::default());
             app.manage(browser_session::BrowserSessionState::from_app(app.handle()));
+            app.manage(browser_site_permissions::BrowserSitePermissionsState::from_app(app.handle()));
             app.manage(browser_client_route_authority::ClientRouteAuthorityState::default());
             app.manage(browser_client_route_partitions::ClientRoutePartitionStore::from_app(app.handle()));
             app.manage(browser_client_route_sources::ClientRouteImportSourceState::from_app(app.handle()));
@@ -1514,6 +1887,7 @@ fn main() {
             ));
             app.manage(SecondInstanceState::default());
             app.manage(PendingOpenSettingsState::default());
+            app.manage(RichMarkdownContextMenuState::default());
             app.manage(filesystem_download::DownloadSessions::default());
             app.manage(filesystem_download::FolderDownloadSessions::default());
             app.manage(filesystem_io::FsWatcherState::default());
@@ -1579,8 +1953,9 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        close_should_hide_to_tray, mio_copy_file, mio_host_info,
-        mio_paths_exist, mio_read_file_data_url, mio_validate_dropped_paths, step_ui_zoom_level,
+        close_should_hide_to_tray, current_arch, detect_linux_display_server,
+        macos_traffic_light_origin, mio_copy_file, mio_host_info, mio_paths_exist,
+        mio_read_file_data_url, mio_validate_dropped_paths, read_os_release, step_ui_zoom_level,
         zoom_factor_for_level, zoom_level_for_factor, NativeWindowState,
         PATH_EXISTENCE_BATCH_MAX, UI_ZOOM_MAX, UI_ZOOM_MIN,
     };
@@ -1593,6 +1968,38 @@ mod tests {
         assert_eq!(info.host, "tauri");
         assert_eq!(info.transport, "rust-command");
         assert_eq!(info.runtime, "Tauri 2");
+    }
+
+    #[test]
+    fn platform_info_detects_linux_display_server_and_real_os_release() {
+        assert_eq!(
+            detect_linux_display_server(Some("wayland-0"), Some("x11"), Some(":0")),
+            Some("wayland")
+        );
+        assert_eq!(
+            detect_linux_display_server(None, Some("Wayland"), Some(":0")),
+            Some("wayland")
+        );
+        assert_eq!(
+            detect_linux_display_server(None, Some("x11"), None),
+            Some("x11")
+        );
+        assert_eq!(
+            detect_linux_display_server(Some(""), Some(""), Some(":0")),
+            Some("x11")
+        );
+        assert_eq!(detect_linux_display_server(None, None, None), None);
+        assert!(!read_os_release().is_empty());
+        assert!(!current_arch().is_empty());
+    }
+
+    #[test]
+    fn macos_traffic_light_origin_scales_and_clamps_with_zoom() {
+        assert_eq!(macos_traffic_light_origin(1.0), (14.0, 13.0));
+        let (x_in, y_in) = macos_traffic_light_origin(1.5);
+        assert!(x_in > 14.0 && y_in > 13.0);
+        let (x_out, y_out) = macos_traffic_light_origin(0.5);
+        assert!(x_out >= 10.0 && y_out >= 4.0);
     }
 
     #[test]

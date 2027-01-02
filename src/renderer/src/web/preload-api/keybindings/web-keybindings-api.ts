@@ -28,6 +28,11 @@ import {
 } from './web-keybinding-normalization'
 import type { WebKeybindingDocument } from './web-keybinding-normalization'
 import {
+  ensureTauriKeybindingFile,
+  readTauriKeybindingSnapshot,
+  writeTauriKeybindingAction
+} from './tauri-keybindings-file'
+import {
   GITHUB_CACHE_STORAGE_KEY,
   KEYBINDINGS_STORAGE_KEY,
   ONBOARDING_STORAGE_KEY,
@@ -38,6 +43,7 @@ import {
   readJson,
   writeJson
 } from '../web-storage'
+import { invokeNative, isTauriNativeHost } from '../../tauri-native-host'
 
 export type WebKeybindingsApi = NonNullable<PreloadApi['keybindings']>
 
@@ -77,11 +83,7 @@ export function createEmptyWebKeybindingDocument(): WebKeybindingDocument {
   return {
     version: 1,
     keybindings: {},
-    platforms: {
-      darwin: {},
-      linux: {},
-      win32: {}
-    }
+    platforms: { darwin: {}, linux: {}, win32: {} }
   }
 }
 
@@ -102,16 +104,21 @@ export function readWebKeybindingDocument(): WebKeybindingDocument {
   }
 }
 
-export function getWebKeybindingSnapshot(): KeybindingFileSnapshot {
+function buildKeybindingSnapshotFromRaw(options: {
+  path: string
+  exists: boolean
+  rawKeybindings: unknown
+  rawPlatforms: unknown
+  initialDiagnostics?: KeybindingFileDiagnostic[]
+}): KeybindingFileSnapshot {
   const platform = getWebKeybindingPlatform()
-  const diagnostics: KeybindingFileDiagnostic[] = []
-  const document = readWebKeybindingDocument()
+  const diagnostics: KeybindingFileDiagnostic[] = [...(options.initialDiagnostics ?? [])]
   const commonOverrides = normalizeStoredWebOverrides(
-    document.keybindings,
+    options.rawKeybindings,
     'keybindings',
     diagnostics
   )
-  const platformOverrides = normalizeWebPlatformOverrides(document.platforms, diagnostics)
+  const platformOverrides = normalizeWebPlatformOverrides(options.rawPlatforms, diagnostics)
   const overrides = removeConflictingWebOverrides(
     platform,
     resolveKeybindingOverrides(
@@ -121,11 +128,10 @@ export function getWebKeybindingSnapshot(): KeybindingFileSnapshot {
     ),
     diagnostics
   )
-
   return {
-    path: 'Browser local storage',
+    path: options.path,
     platform,
-    exists: window.localStorage.getItem(KEYBINDINGS_STORAGE_KEY) !== null,
+    exists: options.exists,
     overrides,
     defaultOverrides: getWebDefaultOverrides(),
     commonOverrides,
@@ -134,15 +140,15 @@ export function getWebKeybindingSnapshot(): KeybindingFileSnapshot {
   }
 }
 
-export function writeWebKeybindingAction(
+function buildUpdatedKeybindingDocument(
+  currentSnapshot: KeybindingFileSnapshot,
   actionId: KeybindingActionId,
   bindings: string[] | null
-): KeybindingFileSnapshot {
+): WebKeybindingDocument {
   if (!isKeybindingActionId(actionId)) {
     throw new Error(`Unknown keybinding action "${String(actionId)}".`)
   }
-  const platform = getWebKeybindingPlatform()
-  const currentSnapshot = getWebKeybindingSnapshot()
+  const platform = currentSnapshot.platform
   const normalizedBindings =
     bindings === null
       ? getKeybindingResetBindings(actionId, platform, currentSnapshot.commonOverrides)
@@ -183,7 +189,7 @@ export function writeWebKeybindingAction(
     activePlatform[actionId] = normalizedBindings
   }
 
-  writeJson(KEYBINDINGS_STORAGE_KEY, {
+  return {
     version: 1,
     keybindings: currentSnapshot.commonOverrides,
     platforms: {
@@ -193,8 +199,29 @@ export function writeWebKeybindingAction(
       win32: currentSnapshot.platformOverrides.win32 ?? {},
       [platform]: activePlatform
     }
-  } satisfies WebKeybindingDocument)
+  }
+}
 
+export function getWebKeybindingSnapshot(): KeybindingFileSnapshot {
+  const document = readWebKeybindingDocument()
+  return buildKeybindingSnapshotFromRaw({
+    path: 'Browser local storage',
+    exists: window.localStorage.getItem(KEYBINDINGS_STORAGE_KEY) !== null,
+    rawKeybindings: document.keybindings,
+    rawPlatforms: document.platforms
+  })
+}
+
+export function writeWebKeybindingAction(
+  actionId: KeybindingActionId,
+  bindings: string[] | null
+): KeybindingFileSnapshot {
+  const nextDocument = buildUpdatedKeybindingDocument(
+    getWebKeybindingSnapshot(),
+    actionId,
+    bindings
+  )
+  writeJson(KEYBINDINGS_STORAGE_KEY, nextDocument)
   const snapshot = getWebKeybindingSnapshot()
   notifyWebKeybindingListeners(snapshot)
   return snapshot
@@ -211,6 +238,48 @@ export function createWebKeybindingsApi(): WebKeybindingsApi {
     migrateWebSearchKeybindings()
   } catch (error) {
     console.error('Failed to seed legacy search keybindings:', error)
+  }
+  if (isTauriNativeHost()) {
+    const readNative = () =>
+      readTauriKeybindingSnapshot(buildKeybindingSnapshotFromRaw).catch(() =>
+        getWebKeybindingSnapshot()
+      )
+    const ensureNative = () =>
+      ensureTauriKeybindingFile(
+        buildKeybindingSnapshotFromRaw,
+        createEmptyWebKeybindingDocument
+      ).catch(() => getWebKeybindingSnapshot())
+    return {
+      get: readNative,
+      ensureFile: ensureNative,
+      setAction: async ({ actionId, bindings }) =>
+        writeTauriKeybindingAction(actionId, bindings, {
+          buildSnapshot: buildKeybindingSnapshotFromRaw,
+          buildUpdatedDocument: buildUpdatedKeybindingDocument,
+          notifyListeners: notifyWebKeybindingListeners
+        }),
+      reload: async () => {
+        const snapshot = await readNative()
+        notifyWebKeybindingListeners(snapshot)
+        return snapshot
+      },
+      openFile: async () => {
+        const snapshot = await ensureNative()
+        await invokeNative('mio_open_path', { path: snapshot.path }).catch(() => {})
+        return snapshot
+      },
+      revealFile: async () => {
+        const snapshot = await ensureNative()
+        await window.api?.shell?.openInFileManager?.(snapshot.path, 'local').catch(() => {})
+        return snapshot
+      },
+      onChanged: (callback) => {
+        webKeybindingListeners.add(callback)
+        return () => {
+          webKeybindingListeners.delete(callback)
+        }
+      }
+    }
   }
   return {
     get: () => Promise.resolve(getWebKeybindingSnapshot()),

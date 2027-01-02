@@ -11,6 +11,7 @@ import type {
 } from '../../../../../shared/browser/passwords/browser-passwords-types'
 import {
   clearBrowserPasswordSavePrompt,
+  hasBrowserPasswordsApi,
   useBrowserPasswordPageState
 } from './browser-password-page-store'
 
@@ -32,7 +33,7 @@ export function BrowserPasswordSaveButton({
 }): React.JSX.Element | null {
   const { savePrompt } = useBrowserPasswordPageState(browserPageId)
   // Why keyed: each offer starts open with its own username, without syncing props into state.
-  return isActive && savePrompt ? (
+  return isActive && hasBrowserPasswordsApi() && savePrompt ? (
     <BrowserPasswordSavePopover
       key={savePrompt.promptId}
       browserPageId={browserPageId}

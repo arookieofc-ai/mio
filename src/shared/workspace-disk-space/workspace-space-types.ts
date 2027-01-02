@@ -16,6 +16,11 @@ export type WorkspaceSpaceItem = {
   sizeBytes: number
 }
 
+export type WorkspaceSpaceDegradedReason =
+  | 'remote-runtime-unconnected'
+  | 'ssh-remote-scan-unavailable'
+  | 'remote-scan-failed'
+
 export type WorkspaceSpaceWorktree = {
   worktreeId: string
   repoId: string
@@ -31,6 +36,7 @@ export type WorkspaceSpaceWorktree = {
   canDelete: boolean
   lastActivityAt: number
   status: WorkspaceSpaceScanStatus
+  degradedReason?: WorkspaceSpaceDegradedReason | null
   error: string | null
   scannedAt: number
   sizeBytes: number
