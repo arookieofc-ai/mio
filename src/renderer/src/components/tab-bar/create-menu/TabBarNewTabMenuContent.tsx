@@ -43,11 +43,7 @@ export function TabBarNewTabMenuContent({
   } = props
   const {
     resolvedGroupId,
-    mobileEmulatorEnabled,
     managedBrowserCreationEnabled,
-    mobileEmulatorCreationEnabled,
-    workspaceHasSimulatorTab,
-    showMobileEmulatorIntroCallout,
     windowsTerminalCapabilities,
     defaultWindowsPowerShellImplementation
   } = runtime
@@ -126,11 +122,7 @@ export function TabBarNewTabMenuContent({
           props={props}
           groupId={resolvedGroupId}
           terminalOnly={terminalOnly}
-          mobileEmulatorEnabled={mobileEmulatorEnabled}
           managedBrowserCreationEnabled={managedBrowserCreationEnabled}
-          mobileEmulatorCreationEnabled={mobileEmulatorCreationEnabled}
-          workspaceHasSimulatorTab={workspaceHasSimulatorTab}
-          showMobileEmulatorIntroCallout={showMobileEmulatorIntroCallout}
           windowsShellEntries={windowsShellEntries}
           defaultWindowsPowerShellImplementation={defaultWindowsPowerShellImplementation}
           pwshAvailable={windowsTerminalCapabilities.pwshAvailable}

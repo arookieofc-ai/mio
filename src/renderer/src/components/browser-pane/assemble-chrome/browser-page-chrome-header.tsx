@@ -1,7 +1,6 @@
 import type { BrowserWebviewElement } from '../../../../../shared/desktop-api/browser-webview-element'
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react'
 import type { BrowserPage as BrowserPageState } from '../../../../../shared/browser/workspaces/browser-workspace-types'
-import type { ShareableBrowserArtifactFile } from '../describe-page/browser-artifact-upload'
 import type { GrabModeHook } from '../annotate/grab/useGrabMode'
 import { BrowserPageToolbar } from './browser-page-toolbar'
 import { BrowserPageDownloadList } from '../navigate/browser-page-download-list'
@@ -31,7 +30,6 @@ export function BrowserPageChromeHeader({
   markupStart,
   markupCancel,
   grabElementShortcut,
-  shareableArtifactFile,
   currentBrowserUrl,
   externalUrl,
   isBlankTab,
@@ -57,7 +55,6 @@ export function BrowserPageChromeHeader({
   markupStart: () => Promise<void>
   markupCancel: () => void
   grabElementShortcut: string
-  shareableArtifactFile: ShareableBrowserArtifactFile | null
   currentBrowserUrl: string
   externalUrl: string | null
   isBlankTab: boolean
@@ -107,7 +104,6 @@ export function BrowserPageChromeHeader({
           onClear: annotationSend.handleClearBrowserAnnotations
         }}
         onOpenFind={onOpenFind}
-        shareableArtifactFile={shareableArtifactFile}
         currentBrowserUrl={currentBrowserUrl}
         externalUrl={externalUrl}
       />

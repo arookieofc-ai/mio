@@ -117,15 +117,9 @@ function permissionFixture({
       >
         <NativeChatComposerActions
           attachDisabled={false}
-          dictationDisabled
           sendDisabled={false}
           isWorking={false}
-          isDictating={false}
-          isDictationHoldMode={false}
           onAttach={noop}
-          onDictationToggle={noop}
-          onDictationHoldStart={noop}
-          onDictationHoldEnd={noop}
           onSend={() => {
             sent = true
           }}

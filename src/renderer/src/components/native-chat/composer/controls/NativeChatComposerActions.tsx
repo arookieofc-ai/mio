@@ -20,7 +20,6 @@ import { NativeChatComposerPermissionPicker } from '../../session/options/contro
 import { NativeChatComposerGoalChip } from './NativeChatComposerGoalChip'
 import { NativeChatComposerPrimaryButton } from './NativeChatComposerPrimaryButton'
 import { NativeChatAttachButton } from './NativeChatAttachButton'
-import { NativeChatDictationButton } from './NativeChatDictationButton'
 import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRing'
 import { NativeChatPromptLibraryPopover } from '../prompt-library/NativeChatPromptLibraryPopover'
 import { NativeChatAccountPicker } from '../../session/options/controls/NativeChatAccountPicker'
@@ -172,22 +171,9 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       focusComposer={focusComposer}
     />
   ) : null
-  const dictation = (
-    <NativeChatDictationButton
-      disabled={props.dictationDisabled}
-      isDictating={props.isDictating}
-      isHoldMode={props.isDictationHoldMode}
-      onToggle={props.onDictationToggle}
-      onHoldStart={props.onDictationHoldStart}
-      onHoldEnd={props.onDictationHoldEnd}
-    />
-  )
   if (launchPrompt) {
     return (
-      <div className="flex w-full items-center justify-between text-muted-foreground">
-        {attach}
-        {dictation}
-      </div>
+      <div className="flex w-full items-center justify-between text-muted-foreground">{attach}</div>
     )
   }
 
@@ -267,7 +253,6 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
           }
         ]
       : []),
-    { id: 'dictation', priority: 2, content: dictation },
     ...(props.draftNotSaved
       ? [{ id: 'draft', priority: 1, content: <NativeChatComposerDraftNotSavedIcon shown /> }]
       : []),

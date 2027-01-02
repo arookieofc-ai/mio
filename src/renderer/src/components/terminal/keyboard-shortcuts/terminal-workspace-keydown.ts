@@ -14,10 +14,7 @@ import {
   createFloatingWorkspaceTerminalTab
 } from '@/components/floating-terminal/workspace/floating-workspace-tab-creation'
 import { showTerminalShortcutCaptureNotification } from '@/lib/notifications/terminal-shortcut-capture-notification'
-import {
-  ensureClientCreationActionAllowed,
-  showClientCreationActionError
-} from '@/lib/workspace/creation/surface-policy/client-creation-action-error'
+import { showClientCreationActionError } from '@/lib/workspace/creation/surface-policy/client-creation-action-error'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
 import { selectAgentTasksAvailable } from '@/app-shell/sidebar-chat-dock'
 import { getActiveExecutionHostIdForWorktree } from '@/lib/workspace/ownership/unified-tab-host-ownership'
@@ -44,10 +41,8 @@ export function handleTerminalWorkspaceKeyDown(
     activeWorktreeId,
     handleCloseAllFiles,
     handleNewFile,
-    handleNewSimulatorTab,
     handleNewTab,
     keybindings,
-    mobileEmulatorEnabled,
     terminalShortcutPolicy
   } = controller
   // Let the focused Settings recorder capture shortcuts without executing them.
@@ -144,17 +139,6 @@ export function handleTerminalWorkspaceKeyDown(
       notifyTerminalCapture
     })
   ) {
-    return
-  }
-  if (!event.repeat && mobileEmulatorEnabled && matchShortcut('tab.newSimulator')) {
-    event.preventDefault()
-    notifyTerminalCapture('tab.newSimulator')
-    if (!ensureClientCreationActionAllowed(activeWorktreeId, 'mobile-emulator')) {
-      return
-    }
-    if (!floatingWorkspaceFocused) {
-      handleNewSimulatorTab()
-    }
     return
   }
   if (

@@ -142,6 +142,7 @@ export function sanitizeHydratedActiveView(
     !isTopLevelView(value) ||
     value === 'agenda' ||
     value === 'architecture' ||
+    value === 'artifacts' ||
     value === 'mobile'
   ) {
     return 'terminal'

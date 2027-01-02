@@ -8,8 +8,35 @@ import {
   redactKagiSessionToken
 } from '../../../../../shared/browser/navigation/browser-url'
 import { isBlankBrowserUrl } from '@/lib/browser/palette/browser-palette-search'
-import { browserFileUrlToAbsolutePath } from './browser-artifact-upload'
 import type { BrowserTabPageState } from './browser-page-types'
+
+function canonicalFileUrlPath(filePath: string): string {
+  return /^[A-Za-z]:[\\/]/.test(filePath) || /^[\\/]{2}/.test(filePath)
+    ? filePath.replaceAll('/', '\\')
+    : filePath
+}
+
+export function browserFileUrlToAbsolutePath(url: string): string | null {
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol !== 'file:') {
+      return null
+    }
+    const hostPrefix =
+      parsed.hostname && parsed.hostname !== 'localhost' ? `//${parsed.hostname}` : ''
+    const absolutePath = `${hostPrefix}${decodeURIComponent(parsed.pathname)}`
+    return canonicalFileUrlPath(
+      /^\/[A-Za-z]:\//.test(absolutePath) ? absolutePath.slice(1) : absolutePath
+    )
+  } catch {
+    return null
+  }
+}
+
+export function getLocalHtmlFilePathFromBrowserUrl(url: string): string | null {
+  const filePath = browserFileUrlToAbsolutePath(url)
+  return filePath && /\.html?$/i.test(filePath) ? filePath : null
+}
 
 /** A blank tab shows an empty bar, so typing never merges into placeholder text. */
 export function toDisplayUrl(url: string): string {

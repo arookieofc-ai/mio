@@ -26,9 +26,6 @@ import { useEditorChromeSlots } from './EditorChromeSlots'
 import { useDiffNavigation } from '../../diff/review/diff-navigation-context'
 import { useShortcutKeyDetails } from '@/lib/keyboard/useShortcutLabel'
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
-import type { ArtifactWriteRequest } from '../../../../../../shared/artifacts/artifacts'
-import { ArtifactPublishButton } from '@/components/artifacts/ArtifactPublishButton'
-import { editorArtifactSourceKey } from '../editor-artifact-upload'
 import { useEditorHeaderReloadControls } from '../../external-changes/reload-from-disk/EditorHeaderReloadControls'
 import type { EditorReloadUi } from '../../external-changes/reload-from-disk/editor-reload-from-disk-feedback'
 
@@ -50,7 +47,6 @@ export type EditorPanelHeaderControls = {
   onToggleMarkdownTableOfContents: () => void
   onToggleMarkdownFrontmatter: () => void
   onExportMarkdownToPdf: () => void
-  createArtifactRequest?: () => Promise<ArtifactWriteRequest>
 }
 
 type EditorPanelHeaderProps = EditorPanelHeaderControls & {
@@ -340,13 +336,6 @@ export function EditorPanelHeader(props: EditorPanelHeaderProps): React.JSX.Elem
           </Tooltip>
         </TooltipProvider>
       )}
-      {!isDiffSurface && props.createArtifactRequest ? (
-        <ArtifactPublishButton
-          sourceKey={editorArtifactSourceKey(activeFile)}
-          className="size-6 [&_svg]:size-3.5!"
-          createRequest={props.createArtifactRequest}
-        />
-      ) : null}
       <EditorPanelActionsMenu
         fileLocationActions={
           activeFile.mode === 'edit' ||

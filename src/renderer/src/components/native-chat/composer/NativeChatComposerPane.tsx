@@ -20,10 +20,6 @@ import { useNativeChatFileDrops } from '../attachments/intake/use-native-chat-fi
 import { useNativeChatComposerKeyDown } from './editor/use-native-chat-composer-keydown'
 import { useNativeChatSendLifecycle } from '../session/terminal/send/use-native-chat-send-lifecycle'
 import { useNativeChatComposerSessionOptions } from './controls/use-native-chat-composer-session-options'
-import {
-  useNativeChatDictation,
-  nativeChatDictationFieldProps
-} from './editor/use-native-chat-dictation'
 import { useNativeChatComposerDelivery } from './submit/use-native-chat-composer-delivery'
 import { useImeEnterGestureOwnership } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { useNativeChatComposerAppMenuSelection } from './focus/use-native-chat-composer-app-menu-selection'
@@ -207,7 +203,6 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       setNotice
     })
 
-    const dictation = useNativeChatDictation(textareaRef, disabled)
     // What option commands and PTY sends share to reach, and read, the agent's input line.
     const ptyCommandTarget = {
       agent,
@@ -389,7 +384,6 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             isStopping={isStopping}
             afterStop={afterStop}
             attachDisabled={attachDisabled}
-            {...nativeChatDictationFieldProps(dictation)}
             imeEnterGesture={imeEnterGesture}
             composingSubmissionRef={composingSubmissionRef}
             {...draftEvents}

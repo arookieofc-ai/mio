@@ -137,9 +137,6 @@ export function NativeChatComposerField(props: NativeChatComposerFieldProps): Re
   })
   const editorPaste = useLatestHandler(props.onPaste)
   const attach = useLatestHandler(props.onAttach)
-  const dictationToggle = useLatestHandler(props.onDictationToggle)
-  const dictationHoldStart = useLatestHandler(props.onDictationHoldStart)
-  const dictationHoldEnd = useLatestHandler(props.onDictationHoldEnd)
   const send = useLatestHandler(props.onSend)
   const runSteerPreview = useLatestHandler(onSteerPreview ?? noop)
   const stop = useLatestHandler(onStop ?? noop)
@@ -333,9 +330,8 @@ export function NativeChatComposerField(props: NativeChatComposerFieldProps): Re
             <div
               className={cn(
                 'flex flex-wrap items-center gap-2 pt-0.5',
-                // An empty launch prompt is one line; its controls appear once it has focus, content or live dictation.
+                // An empty launch prompt is one line; its controls appear once it has focus or content.
                 launch &&
-                  !props.isDictating &&
                   draft === '' &&
                   imageAttachments.length === 0 &&
                   'hidden group-focus-within/composer:flex'
@@ -346,7 +342,6 @@ export function NativeChatComposerField(props: NativeChatComposerFieldProps): Re
                 attachDisabled={props.attachDisabled}
                 promptLibraryDisabled={disabled}
                 onInsertPromptTemplate={insertPromptTemplate}
-                dictationDisabled={props.dictationDisabled}
                 sendDisabled={props.sendButtonDisabled}
                 sendBlockedReason={props.sendBlockedReason}
                 draftNotSaved={draftNotSaved}
@@ -354,12 +349,7 @@ export function NativeChatComposerField(props: NativeChatComposerFieldProps): Re
                 hasDraft={hasDraft}
                 alternateSend={props.alternateSend}
                 isStopping={isStopping}
-                isDictating={props.isDictating}
-                isDictationHoldMode={props.isDictationHoldMode}
                 onAttach={attach}
-                onDictationToggle={dictationToggle}
-                onDictationHoldStart={dictationHoldStart}
-                onDictationHoldEnd={dictationHoldEnd}
                 onSend={send}
                 steerPreview={steerPreview}
                 steerInterrupts={props.steerInterrupts}

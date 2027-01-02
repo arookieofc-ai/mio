@@ -81,7 +81,6 @@ export function EditorPanelShell(props: EditorPanelShellProps): JSX.Element {
           onToggleMarkdownTableOfContents={props.onToggleMarkdownTableOfContents}
           onToggleMarkdownFrontmatter={props.onToggleMarkdownFrontmatter}
           onExportMarkdownToPdf={props.onExportMarkdownToPdf}
-          createArtifactRequest={props.createArtifactRequest}
           onReloadFromDisk={props.onReloadFromDisk}
         />
       )}

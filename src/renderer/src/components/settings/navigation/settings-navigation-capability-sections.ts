@@ -9,7 +9,6 @@ import { getMcpServersPaneSearchEntries } from '@/components/settings/mcp-server
 import { getMioAccountSettingsSearchEntries } from '@/components/settings/accounts/mio/mio-account-settings-search'
 import { MioLogoSettingsIcon } from '@/components/settings/page/mio-logo-settings-icon'
 import { getOrchestrationPaneSearchEntries } from '@/components/settings/orchestration/orchestration-search'
-import { getVoicePaneSearchEntries } from '@/components/settings/voice/voice-pane-search'
 import { getWorkspaceCleanupSettingsSearchEntries } from '@/components/settings/workspace-cleanup/workspace-cleanup-settings-search'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -19,7 +18,6 @@ import {
   Bot,
   BrushCleaning,
   CircleUserRound,
-  Mic,
   MousePointerClick,
   Network,
   Plug,
@@ -124,17 +122,6 @@ export function buildCapabilitySettingsSections(
             ),
             icon: MousePointerClick,
             searchEntries: getComputerUsePaneSearchEntries(),
-            group: 'capabilities'
-          },
-          {
-            id: 'voice',
-            title: t('auto.hooks.useSettingsNavigationMetadata.6a50cdcd7c', 'Voice'),
-            description: t(
-              'auto.hooks.useSettingsNavigationMetadata.8ac3de82f5',
-              'Local speech-to-text dictation with on-device models.'
-            ),
-            icon: Mic,
-            searchEntries: getVoicePaneSearchEntries(),
             group: 'capabilities'
           }
         ]

@@ -57,14 +57,12 @@ const CLOSE_PAGE: Record<Exclude<UISlice['activeView'], 'terminal'>, keyof PageC
 
 const DESTINATION_OPEN: Record<AppRailDestinationId, (state: AppState) => void> = {
   tasks: (state) => state.openTaskPage(),
-  artifacts: (state) => state.openArtifactsPage(),
   skills: (state) => state.openSkillsPage(),
   plugins: (state) => state.openPluginsPage()
 }
 
 const DESTINATION_CLOSE: Record<AppRailDestinationId, (state: AppState) => void> = {
   tasks: (state) => state.closeTaskPage(),
-  artifacts: (state) => state.closeArtifactsPage(),
   skills: (state) => state.closeSkillsPage(),
   plugins: (state) => state.closePluginsPage()
 }

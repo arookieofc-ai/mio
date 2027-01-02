@@ -1,4 +1,3 @@
-import type { nativeChatDictationFieldProps } from './composer/editor/use-native-chat-dictation'
 import type { NativeChatComposerInput } from './composer/editor/native-chat-composer-input'
 import type { ImeDeferredSubmission } from './composer/editor/use-deferred-ime-clear'
 import type { useImeEnterGestureOwnership } from '@/lib/text-input/ime/ime-composition-keyboard-event'
@@ -18,7 +17,7 @@ import type { NativeChatSteerChordPreview } from '../../../../shared/native-chat
 import type { NativeChatComposerImageAttachment } from './attachments/chips/native-chat-image-attachment'
 import type { NativeChatOptionPickerRequest } from './session/options/controls/native-chat-option-picker-request'
 
-export type NativeChatComposerControlProps = ReturnType<typeof nativeChatDictationFieldProps> & {
+export type NativeChatComposerControlProps = {
   editSession?: { cancel: () => void }
   /** Why the send button is disabled, when the user can do something about it. */
   sendBlockedReason?: string | null

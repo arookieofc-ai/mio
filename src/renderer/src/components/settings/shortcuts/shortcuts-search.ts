@@ -58,7 +58,6 @@ export function getShortcutsPaneSearchEntries(options?: {
   includeFloatingWorkspace?: boolean
 }): SettingsSearchEntry[] {
   const includeManagedBrowser = options?.includeManagedBrowser !== false
-  const includeMobileEmulator = options?.includeMobileEmulator !== false
   const includeFloatingWorkspace = options?.includeFloatingWorkspace === true
   return [
     ...getShortcutDefinitionSearchEntries()
@@ -66,7 +65,8 @@ export function getShortcutsPaneSearchEntries(options?: {
         ({ actionId }) =>
           (includeManagedBrowser ||
             (actionId !== 'tab.newBrowser' && actionId !== 'tab.newBrowserSplitRight')) &&
-          (includeMobileEmulator || actionId !== 'tab.newSimulator') &&
+          actionId !== 'tab.newSimulator' &&
+          actionId !== 'voice.dictation' &&
           (includeFloatingWorkspace || !isFloatingWorkspaceKeybindingActionId(actionId))
       )
       .map(({ searchEntry }) => searchEntry),

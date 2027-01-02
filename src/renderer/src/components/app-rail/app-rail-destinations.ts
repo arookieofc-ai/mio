@@ -1,10 +1,7 @@
 import type { AppState } from '@/store/types'
 import { useAppStore } from '@/store/index'
 import type { Translate } from '@/i18n/use-translate'
-import {
-  shouldShowArtifactsButton,
-  shouldShowSkillsButton
-} from '@/components/sidebar/chrome/SidebarNav'
+import { shouldShowSkillsButton } from '@/components/sidebar/chrome/SidebarNav'
 import { shouldShowPluginsRailPage } from './plugins-rail-page-visibility'
 import { APP_RAIL_DESTINATION_IDS, type AppRailDestinationId } from './app-rail-layout'
 import {
@@ -22,7 +19,6 @@ const DESTINATION_VISIBLE: Record<
   (settings: AppState['settings']) => boolean
 > = {
   tasks: (settings) => settings?.showTasksButton === true,
-  artifacts: shouldShowArtifactsButton,
   skills: shouldShowSkillsButton,
   plugins: shouldShowPluginsRailPage
 }
@@ -30,10 +26,9 @@ const DESTINATION_VISIBLE: Record<
 // The settings Settings' "Show … button" switches write, so Customize persists through the same path.
 const DESTINATION_SETTING: Record<
   AppRailDestinationId,
-  'showTasksButton' | 'showArtifactsButton' | 'showSkillsButton' | 'showPluginsButton'
+  'showTasksButton' | 'showSkillsButton' | 'showPluginsButton'
 > = {
   tasks: 'showTasksButton',
-  artifacts: 'showArtifactsButton',
   skills: 'showSkillsButton',
   plugins: 'showPluginsButton'
 }
@@ -66,8 +61,6 @@ export function getRailEntryLabel(id: RailEntry, t: Translate): string {
       return t('bots.section.title', 'Bots')
     case 'tasks':
       return t('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')
-    case 'artifacts':
-      return t('auto.components.sidebar.SidebarNav.artifacts', 'Artifacts')
     case 'skills':
       return t('auto.components.sidebar.SidebarNav.skills', 'Skills')
     case 'plugins':

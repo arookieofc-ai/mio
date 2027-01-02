@@ -7,7 +7,6 @@ import {
   type RefObject
 } from 'react'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
-import { registerDictationInputOwner } from '../../../dictation/dictation-insertion-target'
 import { routeNativeChatRootKeyToInput } from './native-chat-root-key-routing'
 import { shouldFocusNativeChatPaneFromPointerTarget } from './native-chat-typing-redirect'
 import {
@@ -64,15 +63,9 @@ export function useNativeChatRootInputRouting(
     }
     revealedChatRoots.add(root)
     root.ownerDocument.addEventListener('keydown', onKeyDown)
-    const releaseDictation = registerDictationInputOwner(root, {
-      focusInput: () =>
-        void nativeChatComposerDestination(rootRef.current, composerRef.current)?.focus(),
-      ownsOutsideFocus: ownsUnfocusedInput
-    })
     return () => {
       revealedChatRoots.delete(root)
       root.ownerDocument.removeEventListener('keydown', onKeyDown)
-      releaseDictation()
     }
   }, [composerRef, questionAnswerInputRef, revealed, rootRef])
 

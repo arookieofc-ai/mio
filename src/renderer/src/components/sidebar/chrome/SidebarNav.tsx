@@ -1,5 +1,5 @@
 import React from 'react'
-import { BookOpen, Files, Search, Workflow } from 'lucide-react'
+import { BookOpen, Search, Workflow } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
@@ -17,12 +17,6 @@ import {
   activateRailDestination,
   activateWorkbenchRailItem
 } from '../../app-rail/app-rail-navigation'
-
-export function shouldShowArtifactsButton(
-  settings: Partial<Pick<GlobalSettings, 'showArtifactsButton'>> | null | undefined
-): boolean {
-  return settings?.showArtifactsButton === true
-}
 
 export function shouldShowSkillsButton(
   settings: Partial<Pick<GlobalSettings, 'showSkillsButton'>> | null | undefined
@@ -58,18 +52,13 @@ const SidebarNav = React.memo(function SidebarNav({
   const openModal = useAppStore((s) => s.openModal)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const activeView = useAppStore((s) => s.activeView)
-  const showArtifactsButton = useAppStore((s) => shouldShowArtifactsButton(s.settings))
   const showSkillsButton = useAppStore((s) => shouldShowSkillsButton(s.settings))
   const appRailVisible = useAppStore(selectAppRailVisible)
-  const artifactsActive = activeView === 'artifacts'
   const skillsActive = activeView === 'skills'
   const workflowActive = useAppStore(selectWorkflowPage)
   const openWorkflow = React.useCallback(() => {
     activateWorkbenchRailItem(useAppStore)
   }, [])
-  const hideArtifactsButton = React.useCallback(() => {
-    void updateSettings({ showArtifactsButton: false })
-  }, [updateSettings])
   const hideSkillsButton = React.useCallback(() => {
     void updateSettings({ showSkillsButton: false })
   }, [updateSettings])
@@ -143,35 +132,6 @@ const SidebarNav = React.memo(function SidebarNav({
           <LazySidebarTaskNavButton />
         </React.Suspense>
       )}
-      {showArtifactsButton && !appRailVisible ? (
-        <ContextMenu>
-          <ContextMenuTrigger asChild>
-            <button
-              type="button"
-              onClick={() => activateRailDestination('artifacts')}
-              aria-current={artifactsActive ? 'page' : undefined}
-              className={cn(
-                `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight transition-colors ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
-                artifactsActive
-                  ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
-                  : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
-              )}
-            >
-              <Files
-                className={cn(
-                  'size-4 shrink-0',
-                  !artifactsActive && SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME
-                )}
-                strokeWidth={artifactsActive ? 2.25 : 1.75}
-              />
-              <span className="flex-1">
-                {t('auto.components.sidebar.SidebarNav.artifacts', 'Artifacts')}
-              </span>
-            </button>
-          </ContextMenuTrigger>
-          <HideSidebarMenu onHide={hideArtifactsButton} />
-        </ContextMenu>
-      ) : null}
       {showSkillsButton && !appRailVisible ? (
         <ContextMenu>
           <ContextMenuTrigger asChild>

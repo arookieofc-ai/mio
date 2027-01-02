@@ -13,7 +13,6 @@ import type { BotItem } from '../../../../../shared/bots/bot-items'
 import { BotItemView } from './BotItemView'
 import type { BotItemCommentBoxHandle } from './use-bot-item-comment-box-handle'
 import { typeIntoBotItemComment } from './bot-item-comment-typing'
-import { registerDictationInputOwner } from '../../dictation/dictation-insertion-target'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { BotItemsReadFailed } from './BotItemsReadFailed'
 import { BotAvatar } from '../BotAvatar'
@@ -148,12 +147,6 @@ export function BotItemPaneFrame({
   // Open: focus here, so Esc works while the item reads; the item takes it once it shows.
   useEffect(() => {
     root.current?.focus({ preventScroll: true })
-  }, [])
-  useEffect(() => {
-    const pane = root.current
-    return pane
-      ? registerDictationInputOwner(pane, { focusInput: () => comment.current?.focus() })
-      : undefined
   }, [])
   const nav = walk.place ? (
     <BotItemStepper

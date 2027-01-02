@@ -9,7 +9,6 @@ import {
   Loader2,
   MessageSquare,
   Search,
-  Smartphone,
   TerminalSquare
 } from 'lucide-react'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
@@ -244,9 +243,6 @@ function getOpenTabIcon(option: Extract<ActiveOption, { kind: 'tab' }>['option']
   if (contentType === 'browser') {
     return <BrowserFavicon faviconUrl={option.faviconUrl} className="size-3.5" />
   }
-  if (contentType === 'simulator') {
-    return <Smartphone className="size-3.5 shrink-0" aria-hidden="true" />
-  }
   if (contentType === 'editor') {
     return <FileText className="size-3.5 shrink-0" aria-hidden="true" />
   }
@@ -281,8 +277,6 @@ function getActionPresentation(
         />
       ) : option.option.kind === 'open-markdown' ? (
         <FileText className="size-3.5 shrink-0" aria-hidden="true" />
-      ) : option.option.kind === 'new-simulator' || option.option.kind === 'go-to-simulator' ? (
-        <Smartphone className="size-3.5 shrink-0" aria-hidden="true" />
       ) : (
         <TerminalSquare className="size-3.5 shrink-0" aria-hidden="true" />
       )
