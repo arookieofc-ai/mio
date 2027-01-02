@@ -66,7 +66,7 @@ export function useBotAutomationEditor(options: BotAutomationEditorSessionOption
     if (!client) {
       return
     }
-    let active = true
+    const reading = new AbortController()
     void runningBotAutomationSave(textKey)
       .then(() =>
         Promise.all([
@@ -78,7 +78,7 @@ export function useBotAutomationEditor(options: BotAutomationEditorSessionOption
         ])
       )
       .then(([reply]) => {
-        if (!active) {
+        if (reading.signal.aborted) {
           return
         }
         const { automation } = automationShowRead.interpret(reply)
@@ -93,14 +93,19 @@ export function useBotAutomationEditor(options: BotAutomationEditorSessionOption
         setError(null)
       })
       .catch((failure: unknown) => {
-        if (active) {
+        if (!reading.signal.aborted) {
           setError(automationErrorMessage(failure, translate))
         }
       })
-    void readBotAgentChoices(client).then((choices) => active && setAgents(choices))
-    return () => {
-      active = false
-    }
+    void readBotAgentChoices(client, reading.signal).then(
+      (choices) => {
+        if (!reading.signal.aborted) {
+          setAgents(choices)
+        }
+      },
+      () => undefined
+    )
+    return () => reading.abort()
   }, [client, automationId, expectedOwner, textKey, reload])
 
   const changed = !settled && saved !== null && draft !== null && botAutomationChanged(saved, draft)
