@@ -58,7 +58,9 @@ function clientCapabilitiesFor(method: string) {
   if (method === 'agentSession.modelCatalog' || method === 'preflight.agentModels') {
     return [...AGENT_READ_CLIENT_CAPABILITIES, AGENT_SESSION_COHERENT_MODEL_CATALOG_CAPABILITY]
   }
-  return method === 'agent.read' ? AGENT_READ_CLIENT_CAPABILITIES : CLI_CLIENT_CAPABILITIES
+  return method === 'agent.read' || method === 'agent.launch' || method === 'agent.launchReplay'
+    ? AGENT_READ_CLIENT_CAPABILITIES
+    : CLI_CLIENT_CAPABILITIES
 }
 
 export async function sendWebSocketRequest<TResult>(

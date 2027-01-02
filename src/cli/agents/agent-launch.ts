@@ -1,3 +1,4 @@
+import { revealPairedTerminalOnLocalDesktop } from '../terminals/paired-terminal-desktop-reveal'
 import type { CommandHandler } from '../dispatch/dispatch'
 import {
   callAgentLaunch,
@@ -43,16 +44,35 @@ export const AGENT_LAUNCH_HANDLERS: Record<string, CommandHandler> = {
         'This Mio host cannot start agents from the CLI. Update Mio on the execution host.'
       )
     }
+    const localReveal =
+      client.isRemote && flags.get('focus') === true && !!client.environmentSelector
     const result = await callAgentLaunch(
       client,
       launch,
       {
         target: { kind: 'existing', worktree },
-        presentation: flags.get('focus') === true ? 'focused' : 'background'
+        presentation: !localReveal && flags.get('focus') === true ? 'focused' : 'background'
       },
       capabilities,
       rawArgs
     )
+    if (localReveal) {
+      const { outcome, worktreeId } = result.result
+      const target =
+        outcome.kind === 'terminal'
+          ? outcome.handle
+          : outcome.tabId
+            ? { worktreeId, tabId: outcome.tabId }
+            : null
+      if (!target || !(await revealPairedTerminalOnLocalDesktop(client, target))) {
+        result.result.warning = [
+          result.result.warning,
+          'The agent started, but the local desktop could not show it.'
+        ]
+          .filter(Boolean)
+          .join(' ')
+      }
+    }
     printResult(result, json, formatAgentLaunch)
   }
 }

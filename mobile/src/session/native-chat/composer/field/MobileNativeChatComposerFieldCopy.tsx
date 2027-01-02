@@ -222,9 +222,9 @@ const pillStylesSheet = themedStyleSheet((colors) => ({
     overflow: 'hidden'
   },
   mentionPill: {
-    backgroundColor: colors.skillTokenSurface,
+    backgroundColor: colors.accentBlueSurface,
     borderRadius: radii.pill,
-    color: colors.skillToken,
+    color: colors.accentBlue,
     fontWeight: '500',
     overflow: 'hidden'
   }

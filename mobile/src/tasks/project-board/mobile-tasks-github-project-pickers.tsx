@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import type { ConnectionPresentationModel } from '../screen-state/use-mobile-tasks-connection-presentation'
 import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'
+import { MobileSearchField } from '../../components/controls/MobileSearchField'
 import { View, Text, Pressable, ActivityIndicator } from 'react-native'
 import { TextField } from '../../components/composer-input/TextField'
-import { Search, AlertTriangle } from 'lucide-react-native'
+import { AlertTriangle } from 'lucide-react-native'
 import { pressedStyle } from '../../theme/mobile-theme'
 import {
   githubProjectIdentityKey as githubProjectKey,
@@ -99,13 +100,10 @@ export function renderMobileTasksGitHubProjectPickerBody(
   return (
     <>
       <View style={styles.projectPickerControls}>
-        <TextField
+        <MobileSearchField
           value={githubProjectPickerSearch}
           onChangeText={setGithubProjectPickerSearch}
           placeholder={t('tasks.githubProjectPickers.searchProjects', 'Search projects')}
-          leading={<Search size={16} color={colors.textMuted} />}
-          autoCapitalize="none"
-          autoCorrect={false}
         />
         <View style={styles.projectPasteRow}>
           <TextField

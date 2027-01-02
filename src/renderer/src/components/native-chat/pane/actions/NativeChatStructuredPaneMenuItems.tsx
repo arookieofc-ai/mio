@@ -7,6 +7,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
+import { CopyIdSubmenu } from '@/components/terminal-pane/clipboard/CopyIdSubmenu'
 import { NativeChatProviderSessionIdMenuItem } from './NativeChatProviderSessionIdMenuItem'
 import { NativeChatCopyMioSessionIdMenuItem } from './NativeChatCopyMioSessionIdMenuItem'
 import { useStructuredChatPaneActions } from './use-structured-chat-pane-actions'
@@ -45,12 +46,17 @@ export function NativeChatStructuredPaneMenuItems({
       {providerSessionId || resolveMioSessionId ? (
         <>
           <DropdownMenuSeparator />
-          {providerSessionId ? (
-            <NativeChatProviderSessionIdMenuItem sessionId={providerSessionId} />
-          ) : null}
-          {resolveMioSessionId ? (
-            <NativeChatCopyMioSessionIdMenuItem resolveMioSessionId={resolveMioSessionId} />
-          ) : null}
+          <CopyIdSubmenu>
+            {providerSessionId ? (
+              <NativeChatProviderSessionIdMenuItem sessionId={providerSessionId} />
+            ) : null}
+            {resolveMioSessionId ? (
+              <NativeChatCopyMioSessionIdMenuItem
+                inCopyIdSubmenu
+                resolveMioSessionId={resolveMioSessionId}
+              />
+            ) : null}
+          </CopyIdSubmenu>
         </>
       ) : null}
       {actions.canClosePane ? (

@@ -10,6 +10,7 @@ import { MobileMarkdown } from '../../components/markdown/MobileMarkdown'
 import { SheetHeader } from '../../components/nav-bar/SheetHeader'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useBackClaim } from '../../navigation/use-back-claim'
+import { useBotDraftBack } from '../use-bot-draft-back'
 import { isHostNotConnectedError } from '../../query/host-query-errors'
 import { SettingsNote, SettingsSection } from '../../settings/settings-screen-frame'
 import { spacing } from '../../theme/mobile-theme'
@@ -156,6 +157,20 @@ export function MobileBotMemoryPage(
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState<BotMemoryFact | null>(null)
   const [quickAdd, setQuickAdd] = useState('')
+  const quickAddGuard = useBotDraftBack(
+    editing === null && quickAdd.trim().length > 0,
+    busy,
+    t('bots.memory.add', 'Add memory'),
+    () => {
+      setQuickAdd('')
+      props.onBack()
+    }
+  )
+  const leaveMemory = () => {
+    if (!quickAddGuard.back()) {
+      props.onBack()
+    }
+  }
   // Settings' own Back closes the page; this one closes the open fact first.
   useBackClaim(
     editing
@@ -209,7 +224,7 @@ export function MobileBotMemoryPage(
     <>
       <SheetHeader
         title={t('bots.memory.title', 'Memory')}
-        onBack={{ label: t('bots.lookAround.back', 'Back to Settings'), onPress: props.onBack }}
+        onBack={{ label: t('bots.lookAround.back', 'Back to Settings'), onPress: leaveMemory }}
       />
       {props.banner}
       <HomeFileBody
@@ -233,6 +248,7 @@ export function MobileBotMemoryPage(
           />
         )}
       </HomeFileBody>
+      {quickAddGuard.prompt}
     </>
   )
 }

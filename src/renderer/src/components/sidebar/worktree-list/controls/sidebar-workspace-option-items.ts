@@ -48,9 +48,9 @@ export const GROUP_BY_OPTIONS = localizeChoices(WORKSPACE_GROUP_BY_CHOICES, {
   none: () => translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.c2c7a45cda', 'None'),
   'workspace-status': () =>
     translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.e029a2d775', 'Status'),
+  repo: projectLabel,
   'pr-status': () =>
-    translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.0f9b959b31', 'PR'),
-  repo: projectLabel
+    translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.0f9b959b31', 'PR')
 })
 
 export const SORT_OPTIONS = localizeChoices(

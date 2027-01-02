@@ -39,6 +39,7 @@ import { BotAvatarPhotoError, botAvatarPngFromPhoto } from './bot-avatar-photo'
 import type { SheetBot } from './bot-sheet-operations'
 import type { MobileBotAvatarSource } from './host-bot-row-facts'
 import { MobileBotAvatar } from './MobileBotAvatar'
+import { useBotDraftBack } from './use-bot-draft-back'
 
 type IdentityUpdates = Pick<
   BotUpdateParams['updates'],
@@ -106,6 +107,23 @@ export function MobileBotIdentityPage(props: {
       ? { kind: 'image', uri: `data:image/png;base64,${photo}` }
       : props.avatar
   const trimmed = name.trim()
+  const dirty =
+    trimmed !== opened.name ||
+    mascot !== opened.mascot ||
+    (Boolean(mascot) && props.takesColor && color !== opened.color) ||
+    (Boolean(mascot) && props.takesOutfit && picked !== undefined && picked !== opened.outfit) ||
+    (!mascot && photo !== null)
+  const guard = useBotDraftBack(
+    dirty,
+    busy,
+    t('bots.picture.title', 'Name and picture'),
+    props.onCancel
+  )
+  const cancel = () => {
+    if (!guard.back()) {
+      props.onCancel()
+    }
+  }
   const done = async () => {
     if (trimmed === '') {
       return
@@ -202,7 +220,7 @@ export function MobileBotIdentityPage(props: {
     <>
       <SheetHeader
         title={t('bots.picture.title', 'Name and picture')}
-        leading={{ label: t('common.cancel', 'Cancel'), onPress: props.onCancel }}
+        leading={{ label: t('common.cancel', 'Cancel'), onPress: cancel }}
         trailing={{
           label: t('common.done', 'Done'),
           onPress: () => void done(),
@@ -300,6 +318,7 @@ export function MobileBotIdentityPage(props: {
           {t('bots.picture.slackToo', 'Changes your bot’s picture in Slack too.')}
         </SettingsNote>
       ) : null}
+      {guard.prompt}
     </>
   )
 }

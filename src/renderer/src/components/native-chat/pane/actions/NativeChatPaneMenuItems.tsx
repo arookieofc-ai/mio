@@ -1,5 +1,4 @@
 import {
-  Copy,
   Maximize2,
   Minimize2,
   PanelBottomClose,
@@ -13,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut
 } from '@/components/ui/dropdown-menu'
+import { CopyIdSubmenu } from '@/components/terminal-pane/clipboard/CopyIdSubmenu'
 import { ClearPaneTitleMenuItem } from '@/components/terminal-pane/titles/ClearPaneTitleMenuItem'
 import { useTranslate } from '@/i18n/use-translate'
 import type { NativeChatContextMenuActions } from './use-native-chat-context-menu'
@@ -64,20 +64,19 @@ export function NativeChatPaneMenuItems({
       {actions.canClearPaneTitle ? (
         <ClearPaneTitleMenuItem onSelect={actions.onClearPaneTitle} />
       ) : null}
-      {actions.canCopyAgentSessionId ? (
-        <DropdownMenuItem onSelect={actions.onCopyAgentSessionId}>
-          <Copy />
-          {t('components.terminalPane.TerminalContextMenu.copySessionId', 'Copy Session ID')}
+      <CopyIdSubmenu>
+        {actions.canCopyAgentSessionId ? (
+          <DropdownMenuItem onSelect={actions.onCopyAgentSessionId}>
+            {t('components.terminalPane.TerminalContextMenu.copySessionId', 'Session ID')}
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem onSelect={actions.onCopyTerminalId}>
+          {t('auto.components.terminal.pane.TerminalContextMenu.copyTerminalId', 'Terminal ID')}
         </DropdownMenuItem>
-      ) : null}
-      <DropdownMenuItem onSelect={actions.onCopyTerminalId}>
-        <Copy />
-        {t('auto.components.terminal.pane.TerminalContextMenu.copyTerminalId', 'Copy Terminal ID')}
-      </DropdownMenuItem>
-      <DropdownMenuItem onSelect={actions.onCopyPaneId}>
-        <Copy />
-        {t('auto.components.terminal.pane.TerminalContextMenu.2cf85a6a55', 'Copy Pane ID')}
-      </DropdownMenuItem>
+        <DropdownMenuItem onSelect={actions.onCopyPaneId}>
+          {t('auto.components.terminal.pane.TerminalContextMenu.2cf85a6a55', 'Pane ID')}
+        </DropdownMenuItem>
+      </CopyIdSubmenu>
       {actions.canClosePane ? (
         <>
           <DropdownMenuSeparator />

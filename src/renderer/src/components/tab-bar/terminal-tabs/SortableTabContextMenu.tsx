@@ -20,10 +20,10 @@ import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/i
 import { useAppStore } from '../../../store/index'
 import { toggleTerminalChatSidebarDock } from '@/components/app-rail/app-rail-navigation'
 import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
-import { formatShortcutLabel, useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
+import { useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import { TerminalTabSplitMenuSection } from '../pane-actions/TerminalTabSplitMenuSection'
+import { TabWorkspaceLayoutMenuSection } from '../pane-actions/TabWorkspaceLayoutMenuSection'
 import { TabSessionSurfaceSwitchMenuItems } from '../session-actions/TabSessionSurfaceSwitchMenuItems'
 import type { SortableTabMenuActions } from './sortable-tab-props'
 import { CopyTabIdMenuItem } from '../pane-actions/CopyTabIdMenuItem'
@@ -118,11 +118,9 @@ export function SortableTabContextMenu(props: SortableTabContextMenuProps): Reac
     canToggleViewMode = false,
     isChatView = false,
     onToggleViewMode,
-    canSplitTerminal = true,
     nativeChat
   } = props
   const t = useTranslate()
-  const keybindings = useAppStore((state) => state.keybindings)
   const canDockTerminalInChatSidebar =
     nativeChat === undefined && tab.worktreeId !== FLOATING_TERMINAL_WORKTREE_ID
   const isInChatPanel = useAppStore((state) =>
@@ -133,8 +131,6 @@ export function SortableTabContextMenu(props: SortableTabContextMenuProps): Reac
       : false
   )
   const canClose = closable && !isPinned
-  const splitRightShortcut = formatShortcutLabel('terminal.splitRight', keybindings)
-  const splitDownShortcut = formatShortcutLabel('terminal.splitDown', keybindings)
 
   const closeShortcut = useOptionalShortcutLabel('tab.close')
   const renameShortcut = useOptionalShortcutLabel('tab.rename')
@@ -152,18 +148,10 @@ export function SortableTabContextMenu(props: SortableTabContextMenuProps): Reac
   return (
     <ContextMenuContent
       animation="none"
-      className="min-w-[13rem] max-w-[calc(100vw-1rem)] whitespace-nowrap"
+      // A tab that cannot move has no first section, so its separator would lead the menu.
+      className="min-w-[13rem] max-w-[calc(100vw-1rem)] whitespace-nowrap [&>[data-slot=context-menu-separator]:first-child]:hidden"
     >
-      <TerminalTabSplitMenuSection
-        unifiedTabId={unifiedTabId}
-        groupId={groupId}
-        tabId={tab.id}
-        isActive={props.isActive}
-        onActivate={props.onActivate}
-        splitRightShortcut={splitRightShortcut}
-        splitDownShortcut={splitDownShortcut}
-        showTerminalSplit={canSplitTerminal}
-      />
+      <TabWorkspaceLayoutMenuSection unifiedTabId={unifiedTabId} groupId={groupId} />
       {canDockTerminalInChatSidebar ? (
         <ContextMenuItem
           onSelect={() => {

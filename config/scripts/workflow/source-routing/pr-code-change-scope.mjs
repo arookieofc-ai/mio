@@ -448,7 +448,13 @@ function isTestFile(file) {
 }
 
 function isDesktopIrrelevantPath(file) {
-  return matchesPrefix(file, DESKTOP_IRRELEVANT_PREFIXES)
+  return (
+    matchesPrefix(file, DESKTOP_IRRELEVANT_PREFIXES) &&
+    !matchesPrefix(file, [
+      'cloud/packages/connector-contract/src/',
+      'cloud/packages/relay-contract/src/'
+    ])
+  )
 }
 
 function isStaticAnalysisScannedPath(file) {

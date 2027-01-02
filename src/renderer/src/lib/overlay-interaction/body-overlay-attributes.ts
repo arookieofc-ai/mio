@@ -1,7 +1,9 @@
 const MOUNTED_MODAL_OVERLAY_CHILD_SELECTOR =
   ":scope > :is([data-slot='dialog-overlay'], [data-slot='sheet-overlay'])"
 // Radix keeps a closing overlay mounted through its fade; it must not hold the blur past the dim.
-export const MODAL_OVERLAY_CHILD_SELECTOR = `${MOUNTED_MODAL_OVERLAY_CHILD_SELECTOR}:not([data-state='closed'])`
+export const OPEN_MODAL_OVERLAY_SELECTOR =
+  ":is([data-slot='dialog-overlay'], [data-slot='sheet-overlay']):not([data-state='closed'])"
+export const MODAL_OVERLAY_CHILD_SELECTOR = `:scope > ${OPEN_MODAL_OVERLAY_SELECTOR}`
 const ONBOARDING_OVERLAY_CHILD_SELECTOR = ':scope > [data-onboarding-overlay]'
 
 let disposeInstalledObserver: (() => void) | null = null

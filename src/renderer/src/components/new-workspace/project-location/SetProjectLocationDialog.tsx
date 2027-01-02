@@ -1,3 +1,5 @@
+import { withoutStrayTrailingSpaceOnHost } from '@/runtime/files/reads/runtime-server-directory-browser'
+import { withTrailingSpaceKept } from '@/components/sidebar/host-path-browser/remote-file-browser-entry-actions'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useCloneFolderOverride } from '../../sidebar/project-admission/clone-folder/use-clone-folder-override'
 import { getProjectCloneCheckTarget } from '../../../store/projects/project-host-routing'
@@ -156,7 +158,10 @@ function SetProjectLocationDialogBody({
       const result = await setupProjectExistingFolder({
         projectId: option.projectId,
         hostId: option.hostId,
-        path: setupPath.trim(),
+        path: await withoutStrayTrailingSpaceOnHost(
+          remoteHost?.kind === 'runtime' ? remoteHost.environmentId : null,
+          setupPath.trimStart()
+        ),
         kind: setupKind,
         displayName: projectName
       })
@@ -197,7 +202,9 @@ function SetProjectLocationDialogBody({
         sshTargetId={remoteHost.kind === 'ssh' ? remoteHost.targetId : null}
         runtimeEnvironmentId={remoteHost.kind === 'runtime' ? remoteHost.environmentId : null}
         createParent={pathFields[browseField].value}
-        onParentChange={pathFields[browseField].set}
+        onParentChange={(path) =>
+          pathFields[browseField].set(browseField === 'clone' ? withTrailingSpaceKept(path) : path)
+        }
         onClose={() => setView(browseField)}
       />
     )

@@ -52,6 +52,10 @@ function withoutLifecycle(data: unknown): unknown {
   return rest
 }
 
+export function isAgentBrowserNoEffectWarning(warning: string): boolean {
+  return /^effect_not_observed:/m.test(warning)
+}
+
 /** "Unknown ref" for a ref never issued; 0.39+ says "Stale ref for role=…" or "Could not locate element with role=…" once its element is gone. */
 export function isAgentBrowserStaleRefError(message: string): boolean {
   return /unknown ref|stale ref|ref not found|element not found: @e|could not locate element with role=/i.test(

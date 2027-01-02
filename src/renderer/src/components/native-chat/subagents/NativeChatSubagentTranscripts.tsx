@@ -1,4 +1,5 @@
 import { NativeChatWaitingAgentMailRowsContext } from '../queue/NativeChatWaitingAgentMailActions'
+import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
 import { slackPeopleOf } from '../../../../../shared/connectors/slack-mention-tokens'
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
@@ -7,7 +8,11 @@ import {
 } from '../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 import { NativeChatMessageList } from '../NativeChatMessageList'
 import { NativeChatSideChatForkPointContext } from '../messages/actions/native-chat-fork-context'
-import { NativeChatSlackPeopleContext } from '../native-chat-markdown-mentions'
+import {
+  NativeChatInvocationsContext,
+  NativeChatSlackPeopleContext
+} from '../native-chat-markdown-mentions'
+import { nativeChatInvocations } from '../markdown/native-chat-invocation-tokens'
 import { focusNativeChatPromptCard } from '../prompts/use-native-chat-prompt-card-focus'
 import { NativeChatToolRunWindowProvider } from '../tools/runs/native-chat-tool-run-window-context'
 import { NativeChatGalleryCoveredFocusContext } from '../media/images/gallery/native-chat-image-gallery-context'
@@ -71,12 +76,20 @@ function useHeldWhileHidden<T extends readonly object[]>(
 export function NativeChatSubagentTranscripts({
   paneKey,
   find,
+  transport,
   ...props
 }: React.ComponentProps<typeof NativeChatMessageList> & {
   /** The chat's status pane key, which also names it to the sidebar's subagent rows. */
   paneKey: string
   find: Pick<NativeChatFind, 'isOpen' | 'query'>
+  /** The chat's own composer transport, carrying reported commands and skills. */
+  transport?: Pick<NativeChatStructuredComposerTransport, 'sessionCommands'>
 }): React.JSX.Element {
+  const sessionCommands = transport?.sessionCommands
+  const invocations = useMemo(
+    () => nativeChatInvocations(props.session.agent, sessionCommands),
+    [props.session.agent, sessionCommands]
+  )
   const host = useContext(NativeChatSubagentSheetHost)
   const stop = host?.stop
   // A terminal chat's waiting prompt is always its main agent's.
@@ -161,54 +174,56 @@ export function NativeChatSubagentTranscripts({
     return () => cancelAnimationFrame(frame)
   }, [openId, paneKey])
   return (
-    <NativeChatToolRunWindowProvider isVisible={isVisible} find={find}>
-      <div ref={mainRef} className="relative flex min-h-0 flex-1 flex-col">
-        {/* Paused under the sheet, as when hidden: its scroll stays where the reader left it. */}
-        <NativeChatSlackPeopleContext value={slackPeople}>
-          {/* A sheet opened over an open image viewer takes the focus the viewer gives up. */}
-          <NativeChatGalleryCoveredFocusContext value={sheetView}>
-            <NativeChatMessageList
-              {...props}
-              session={mainSession}
-              journalItems={mainItems}
-              isVisible={isVisible && shown === null}
-              subagentView={main}
-            />
-          </NativeChatGalleryCoveredFocusContext>
-        </NativeChatSlackPeopleContext>
-      </div>
-      {shown && openId !== null ? (
-        <NativeChatSubagentSheet
-          paneKey={paneKey}
-          agentId={openId}
-          titleId={titleId}
-          onClose={() => open(null)}
-        >
-          {/* `/btw` forks from the conversation, never from a subagent's rows. */}
-          <NativeChatSideChatForkPointContext value={undefined}>
-            <NativeChatInSubagentSheet value>
-              {/* The conversation's waiting mail draws in the conversation, not in a subagent's rows. */}
-              <NativeChatWaitingAgentMailRowsContext value={null}>
-                <NativeChatMessageList
-                  key={openId}
-                  session={props.session}
-                  journalItems={props.journalItems}
-                  journalSubmissions={props.journalSubmissions}
-                  journalLatestTurn={props.journalLatestTurn}
-                  subagentRoster={props.subagentRoster}
-                  subagentView={shown}
-                  isVisible={isVisible}
-                  isWorking={false}
-                  expandSignal={props.expandSignal}
-                  structuredAttachments={props.structuredAttachments}
-                  runtimeContext={props.runtimeContext}
-                  turnDiffTabId={props.turnDiffSource?.tabId}
-                />
-              </NativeChatWaitingAgentMailRowsContext>
-            </NativeChatInSubagentSheet>
-          </NativeChatSideChatForkPointContext>
-        </NativeChatSubagentSheet>
-      ) : null}
-    </NativeChatToolRunWindowProvider>
+    <NativeChatInvocationsContext value={invocations}>
+      <NativeChatToolRunWindowProvider isVisible={isVisible} find={find}>
+        <div ref={mainRef} className="relative flex min-h-0 flex-1 flex-col">
+          {/* Paused under the sheet, as when hidden: its scroll stays where the reader left it. */}
+          <NativeChatSlackPeopleContext value={slackPeople}>
+            {/* A sheet opened over an open image viewer takes the focus the viewer gives up. */}
+            <NativeChatGalleryCoveredFocusContext value={sheetView}>
+              <NativeChatMessageList
+                {...props}
+                session={mainSession}
+                journalItems={mainItems}
+                isVisible={isVisible && shown === null}
+                subagentView={main}
+              />
+            </NativeChatGalleryCoveredFocusContext>
+          </NativeChatSlackPeopleContext>
+        </div>
+        {shown && openId !== null ? (
+          <NativeChatSubagentSheet
+            paneKey={paneKey}
+            agentId={openId}
+            titleId={titleId}
+            onClose={() => open(null)}
+          >
+            {/* `/btw` forks from the conversation, never from a subagent's rows. */}
+            <NativeChatSideChatForkPointContext value={undefined}>
+              <NativeChatInSubagentSheet value>
+                {/* The conversation's waiting mail draws in the conversation, not in a subagent's rows. */}
+                <NativeChatWaitingAgentMailRowsContext value={null}>
+                  <NativeChatMessageList
+                    key={openId}
+                    session={props.session}
+                    journalItems={props.journalItems}
+                    journalSubmissions={props.journalSubmissions}
+                    journalLatestTurn={props.journalLatestTurn}
+                    subagentRoster={props.subagentRoster}
+                    subagentView={shown}
+                    isVisible={isVisible}
+                    isWorking={false}
+                    expandSignal={props.expandSignal}
+                    structuredAttachments={props.structuredAttachments}
+                    runtimeContext={props.runtimeContext}
+                    turnDiffTabId={props.turnDiffSource?.tabId}
+                  />
+                </NativeChatWaitingAgentMailRowsContext>
+              </NativeChatInSubagentSheet>
+            </NativeChatSideChatForkPointContext>
+          </NativeChatSubagentSheet>
+        ) : null}
+      </NativeChatToolRunWindowProvider>
+    </NativeChatInvocationsContext>
   )
 }

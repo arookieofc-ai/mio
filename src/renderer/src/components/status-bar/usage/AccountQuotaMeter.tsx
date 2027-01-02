@@ -81,13 +81,14 @@ export function AccountQuotaMeter({
       )}
       {caption ? (
         <p
-          className={
+          className={cn(
+            'whitespace-nowrap',
             compact
               ? 'sr-only'
               : expired || blockedReason
                 ? 'text-status-warning-text'
                 : 'text-muted-foreground'
-          }
+          )}
         >
           {caption}
         </p>

@@ -2,10 +2,10 @@ import {
   CLAUDE_PROFILE_MISSING_MESSAGE,
   CLAUDE_PROFILE_SETUP_FAILED_MESSAGE
 } from '../../agent-accounts/claude/claude-profile-routing'
-import type { AgentSessionRefusalReference } from './agent-session-wire-refusals'
-import { agentSessionRefusalAgentInstallation } from './agent-session-write-failure'
-import type { AgentCliInstallationProblem } from '../../agent-launch/catalog/agent-cli-installation-problem'
-import { tuiAgentDisplayName } from '../../agent-launch/catalog/tui-agent-display-names'
+export {
+  agentCliTooOldWords,
+  agentCliInstallationFailureWords
+} from './agent-cli-installation-failure-words'
 // Share whole English sentence pieces: the host interpolates them; desktop translates each with the same fallback.
 
 /** Sentences a refusal notice shows too, so a chat says them one way. */
@@ -190,6 +190,10 @@ export const AGENT_SESSION_FAILURE_COPY = {
   backgroundTaskNotStopped: "The background task wasn't stopped.",
   backgroundTasksNotStopped: "The background tasks weren't stopped.",
   answerUnconfirmed: 'Your answer was recorded but the agent did not confirm it.',
+  promptAnswerInvalidDate: '"{{field}}" needs a valid date (YYYY-MM-DD).',
+  promptAnswerInvalidDateTime:
+    '"{{field}}" needs a valid date and time with a time-zone offset (YYYY-MM-DDTHH:MM:SSZ).',
+  promptAnswerInvalidValue: '"{{field}}" isn\'t a valid answer.',
   hostFault: "Mio ran into a problem, so this didn't go through.",
   hostFaultTryAgain: "Mio ran into a problem, so this didn't go through. Try again.",
   hostStopped: '{{agent}} never finished starting, so Mio stopped it.',
@@ -241,47 +245,14 @@ export type AgentSessionFailureCopyValues = {
   seconds?: string
   /** Attachment file names, already listed for the sentence. */
   names?: string
+  /** A form field's title or key that failed validation. */
+  field?: string
 }
 
 export type AgentSessionFailureSay = (
   id: AgentSessionFailureCopyId,
   values?: AgentSessionFailureCopyValues
 ) => string
-
-/** `host` is the reader's name for the chat's host; the host itself can only say this computer. */
-export function agentCliTooOldWords(
-  { agent, installedVersion, minimumVersion }: AgentCliInstallationProblem,
-  say: AgentSessionFailureSay,
-  host = 'this computer'
-): string {
-  return say('cliTooOld', {
-    agent: tuiAgentDisplayName(agent) ?? agent,
-    host,
-    installedVersion,
-    minimumVersion
-  })
-}
-
-/** A refusal's installation sentence; a refusal saved before `agentInstallation` is Codex's. */
-export function agentCliInstallationFailureWords(
-  refusal: AgentSessionRefusalReference | undefined,
-  say: AgentSessionFailureSay,
-  host?: string
-): string | null {
-  const agentInstallation = agentSessionRefusalAgentInstallation(refusal)
-  if (agentInstallation) {
-    return agentCliTooOldWords(agentInstallation, say, host)
-  }
-  const codexInstallation =
-    refusal?.code === 'agent_session_operation_invalid' ? refusal.details?.codexInstallation : null
-  if (!codexInstallation) {
-    return null
-  }
-  const { installedVersion, minimumVersion } = codexInstallation
-  return installedVersion === null
-    ? say('cliMissing', { agent: 'Codex' })
-    : agentCliTooOldWords({ agent: 'codex', installedVersion, minimumVersion }, say, host)
-}
 
 /** The host's words, and any surface without translations. */
 export const sayAgentSessionFailureEnglish: AgentSessionFailureSay = (id, values = {}) => {

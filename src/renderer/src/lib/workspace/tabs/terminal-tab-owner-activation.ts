@@ -11,7 +11,8 @@ export function activateTerminalTabOnOwner(
   tabId: string,
   leafId: string | null,
   ownerEnvironmentId?: string | null,
-  expectedPairingRevision?: number
+  expectedPairingRevision?: number,
+  expiresAt?: number
 ): void {
   const state = useAppStore.getState()
   const environmentId =
@@ -27,6 +28,7 @@ export function activateTerminalTabOnOwner(
     environmentId,
     leafId,
     expectedPairingRevision,
+    expiresAt,
     expectedCurrentLocalTabId: resolveWebSessionVisibleTabId(state, worktreeId)
   })
 }

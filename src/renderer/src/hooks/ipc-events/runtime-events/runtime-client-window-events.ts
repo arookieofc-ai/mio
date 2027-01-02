@@ -6,6 +6,11 @@ import {
   runtimeExecutionOwner
 } from '../../../../../shared/execution-host/local-proxy-runtime-environment'
 import { selectLaunchedChatInPlace } from '../session-tabs/launched-chat-selection'
+import {
+  cancelDesktopReveal,
+  revealDesktopTarget
+} from '../terminal/terminal-pane-reveal-ipc-bridge'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { emitPeerMailReturnedWindowEvent } from '@/lib/peer-mail-returned-window-event'
 import { emitMcpServersChangedWindowEvent } from '@/lib/mcp-servers-changed-window-event'
 import { emitAgentHooksChangedWindowEvent } from '@/lib/agent-hooks-changed-window-event'
@@ -27,6 +32,20 @@ export function emitRuntimeClientWindowEvent(
   if (event.type === 'selectLaunchedChatInPlace') {
     if (isLocalProxyRuntimeEnvironmentId(environmentId)) {
       selectLaunchedChatInPlace(event.worktreeId, event.tabId)
+    }
+    return true
+  }
+  if (event.type === 'localDesktopReveal' || event.type === 'cancelLocalDesktopReveal') {
+    if (isLocalProxyRuntimeEnvironmentId(environmentId)) {
+      if (event.type === 'cancelLocalDesktopReveal') {
+        cancelDesktopReveal(event.requestId)
+        return true
+      }
+      void revealDesktopTarget(event.request)
+        .then((reply) =>
+          callRuntimeRpc({ kind: 'environment', environmentId }, 'terminal.revealReply', reply)
+        )
+        .catch((error) => console.warn('Could not confirm pane reveal', error))
     }
     return true
   }

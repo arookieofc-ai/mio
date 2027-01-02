@@ -13,8 +13,8 @@ import { parsePaneKey } from '../../../../../../shared/workspace-layout/stable-p
 import type { TerminalTab } from '../../../../../../shared/workspace-layout/terminal-tab-types'
 import { isClipboardTextByteLengthOverLimit } from '../../../../../../shared/clipboard/clipboard-text'
 import {
-  includesComposedSearchText,
-  toComposedSearchQuery
+  matchesSearchWords,
+  toSearchWords
 } from '../../../../../../shared/quick-open/composed-search-text'
 import type {
   WorkspaceSpaceItem,
@@ -219,16 +219,15 @@ export function filterWorkspaceSpaceRows(
   if (isWorkspaceSpaceFilterQueryTooLarge(query)) {
     return []
   }
-  const trimmedQuery = query.trim()
-  const composedQuery = toComposedSearchQuery(trimmedQuery)
+  const searchWords = toSearchWords(query)
   return rows.filter((row) => {
     if (onlyDeletable && !row.canDelete) {
       return false
     }
-    if (!composedQuery.lower) {
+    if (searchWords.length === 0) {
       return true
     }
-    return includesComposedSearchText(getWorkspaceSpaceSearchText(row), composedQuery)
+    return matchesSearchWords(getWorkspaceSpaceSearchText(row), searchWords)
   })
 }
 

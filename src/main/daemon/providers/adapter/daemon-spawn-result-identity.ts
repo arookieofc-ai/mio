@@ -36,6 +36,7 @@ export function daemonReattachSnapshotFields(
         }
       : {}),
     ...(providerSequence ? { providerSequence } : {}),
+    providerSeq: reattachSnapshot.outputSequence,
     ...(kittyKeyboardFlags !== undefined ? { snapshotKittyKeyboardFlags: kittyKeyboardFlags } : {}),
     ...(reattachSnapshot.terminalOwner
       ? { snapshotTerminalOwner: reattachSnapshot.terminalOwner }

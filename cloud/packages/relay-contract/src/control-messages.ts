@@ -149,6 +149,10 @@ export const DrainSchema = z
 
 export const HeartbeatSchema = z.object({ t: EpochMsSchema }).strict()
 
+export const KeepaliveOfferSchema = z
+  .object({ v: z.literal(1), intervalMs: z.number().int().min(1_000).max(60_000) })
+  .strict()
+
 export type HostHello = z.infer<typeof HostHelloSchema>
 export type HostChallenge = z.infer<typeof HostChallengeSchema>
 export type HostChallengeAck = z.infer<typeof HostChallengeAckSchema>

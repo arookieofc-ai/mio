@@ -4,7 +4,7 @@ import {
 } from '../../../../agent-status/contracts/agent-status-field-normalization'
 import { baseModelId } from '../../../../agent-session/options/model-catalog/model-id-label'
 import { isRecord } from '../../../../agent-status/child-work/agent-status-child-work-value-guards'
-import { parseHookBodyPayloadRecord } from '../../../grok-result-discovery'
+import { parseHookBodyPayloadRecord } from '../../grok/grok-result-discovery'
 import type { AgentHookEventPayload } from '../../../listener-event'
 import { parseTranscriptRecord } from '../../../transcript-entry-text'
 import { TRANSCRIPT_CHUNK_BYTES, TRANSCRIPT_MAX_SCAN_BYTES } from '../../../transcript-reader'

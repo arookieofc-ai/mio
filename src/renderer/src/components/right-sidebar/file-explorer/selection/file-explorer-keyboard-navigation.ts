@@ -20,16 +20,31 @@ export type ResolvedNavigation =
 
 export type SelectionMode = 'replace' | 'toggle' | 'range' | 'additive-range'
 
+export function getFileExplorerPageSize(
+  container: HTMLElement | null,
+  fallbackRowHeight: number
+): number {
+  const row = container?.querySelector<HTMLElement>('[data-file-explorer-row]')
+  const viewport =
+    row?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]') ??
+    container?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')
+  if (!viewport) {
+    return 1
+  }
+  const rowHeight = row && row.offsetHeight > 0 ? row.offsetHeight : fallbackRowHeight
+  return Math.max(1, Math.floor(viewport.clientHeight / rowHeight))
+}
+
 /** Use visible tree order; Left/Right collapse/expand or navigate parent/child, with Home/End/Page keys for larger jumps. */
 export function resolveFileExplorerNavigationTarget(args: {
   key: NavigationKey
   currentIndex: number | null
   rowProjection: FileExplorerRowProjection
   total: number
-  pageSize: number
   isExpanded: (path: string) => boolean
+  getPageSize: () => number
 }): ResolvedNavigation {
-  const { key, currentIndex, rowProjection, total, pageSize, isExpanded } = args
+  const { key, currentIndex, rowProjection, total, isExpanded, getPageSize } = args
   if (total === 0) {
     return { type: 'no-op' }
   }
@@ -54,9 +69,9 @@ export function resolveFileExplorerNavigationTarget(args: {
     case 'End':
       return { type: 'move', targetIndex: total - 1 }
     case 'PageDown':
-      return { type: 'move', targetIndex: Math.min(total - 1, currentIndex + pageSize) }
+      return { type: 'move', targetIndex: Math.min(total - 1, currentIndex + getPageSize()) }
     case 'PageUp':
-      return { type: 'move', targetIndex: Math.max(0, currentIndex - pageSize) }
+      return { type: 'move', targetIndex: Math.max(0, currentIndex - getPageSize()) }
     case 'ArrowRight': {
       const node = rowProjection.getRowAtIndex(currentIndex)
       if (!node || !node.isDirectory) {
@@ -113,8 +128,8 @@ export type NavigationContext = {
   selectedNode: TreeNode | null
   isExpanded: (path: string) => boolean
   canToggleDirectories?: boolean
-  pageSize: number
   findFocusedIndex: () => number | null
+  getPageSize: () => number
   handlers: NavigationHandlers
 }
 
@@ -137,8 +152,8 @@ export function applyFileExplorerNavigation(ctx: NavigationContext, e: KeyboardE
     currentIndex,
     rowProjection: ctx.rowProjection,
     total,
-    pageSize: ctx.pageSize,
-    isExpanded: ctx.isExpanded
+    isExpanded: ctx.isExpanded,
+    getPageSize: ctx.getPageSize
   })
 
   if (resolved.type === 'unhandled' || resolved.type === 'no-op') {

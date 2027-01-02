@@ -7,6 +7,7 @@ import {
 } from '../../../../../../shared/terminal/stream/terminal-stream-protocol'
 import { createRemoteRuntimeTransportMocks } from '../remote/remote-runtime-pty-transport-test-harness'
 import type { MultiplexSubscriptionCallbacks } from '../remote/remote-runtime-pty-transport-stream-fixtures'
+import type * as RemoteRuntimeTransport from './remote-runtime-pty-transport'
 import './recovery/remote-runtime-pty-recovery-state'
 import { runTerminalPasteOperationWithTimeout } from '../../input/paste/terminal-paste-operation-timeout'
 import { writeTerminalPastePtyInput } from '../../input/paste/terminal-pty-paste-writer'
@@ -28,6 +29,7 @@ afterEach(() => {
 
 let subscriptionCallbacks: MultiplexSubscriptionCallbacks = null
 let resolvedPaneHandle = 'terminal-1'
+let transportModule: typeof RemoteRuntimeTransport
 
 const {
   runtimeSubscribe,
@@ -124,8 +126,7 @@ async function connectPane(
   capabilities: Record<string, 1>,
   callbacks: { onWriteUnavailable?: () => void } = {}
 ) {
-  const { createRemoteRuntimePtyTransport } = await import('./remote-runtime-pty-transport')
-  const transport = createRemoteRuntimePtyTransport('env-1', {
+  const transport = transportModule.createRemoteRuntimePtyTransport('env-1', {
     worktreeId: 'wt-1',
     tabId: 'tab-1',
     leafId: 'pane:1'
@@ -149,8 +150,10 @@ async function reconnect(
 }
 
 describe('remote pane input across a silent outage', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     resetRemoteRuntimeTransport()
+    // Load the fresh registry after installing its RPC doubles and before any paste clock starts.
+    transportModule = await import('./remote-runtime-pty-transport')
   })
 
   it('drops unacknowledged input instead of replaying it into a restarted host runtime', async () => {

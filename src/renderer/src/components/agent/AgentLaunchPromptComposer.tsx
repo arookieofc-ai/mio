@@ -1,5 +1,8 @@
-import { useMemo, type Ref } from 'react'
+import { useCallback, useMemo, useRef, type Ref } from 'react'
+import { useComposedRefs } from 'radix-ui/internal'
 import { useAppStore } from '@/store'
+import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
+import { cn } from '@/lib/class-names'
 import { formatNativeChatFileReference } from '../../../../shared/native-chat/input/composer/agent-image-paste'
 import { useTranslate } from '@/i18n/use-translate'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
@@ -13,6 +16,8 @@ import {
   readNativeChatComposerDraft,
   clearNativeChatComposerDraftIfUnchanged
 } from '../native-chat/drafts/native-chat-composer-draft-store'
+import { rememberSentPrompt } from '../native-chat/prompt-history/prompt-history'
+import { useLaunchPromptHistory } from '../native-chat/prompt-history/use-launch-prompt-history'
 import { getNativeChatAgentProfile } from '../../../../shared/native-chat/input/commands/native-chat-agent-profiles'
 import type { SessionOptionsSurface } from '../../../../shared/native-chat/input/native-chat-session-options'
 import type { AgentPickerEntry } from '../../../../shared/agent-launch/picker/agent-launch-picker'
@@ -55,9 +60,24 @@ export function AgentLaunchPromptComposer({
   const t = useTranslate()
   const scopeKey = agentLaunchPromptScopeKey(entry)
   const { worktreeId } = entry
+  const executionHostId = entry.rows[0]?.executionHostId
+  const localComposerRef = useRef<NativeChatComposerHandle | null>(null)
+  const attachComposerRef = useComposedRefs(composerRef, localComposerRef)
+  const focusEditor = useCallback(() => {
+    localComposerRef.current?.focus()
+  }, [])
   const runtimeEnvironmentId = useAppStore((state) =>
     runtimeEnvironmentIdOrLocalUnlessTwin(state, worktreeId)
   )
+  const sentTo = useAppStore((state) => {
+    if (!worktreeId) {
+      return entry.label
+    }
+    const worktree = findWorktreeById(state, worktreeId, executionHostId)
+    const repo = worktree ? state.repos.find((candidate) => candidate.id === worktree.repoId) : null
+    return repo?.displayName ?? worktree?.displayName ?? entry.label
+  })
+  const history = useLaunchPromptHistory(scopeKey, Boolean(disabled), focusEditor)
   const { composerError, reportComposerError } = useNativeChatComposerError(NO_COMMAND_CAUSES)
   const transport = useMemo(
     (): NativeChatStructuredComposerTransport => ({
@@ -65,6 +85,7 @@ export function AgentLaunchPromptComposer({
       // Commands go to the agent in its first prompt, as typed.
       dispatchCommand: async () => ({ handled: false, accepted: false, error: null }),
       send: (text, _attachments, request) => {
+        const submitted = readNativeChatComposerDraft(scopeKey)
         // Launches carry text only; name the exact selected files instead of losing skill identity.
         const skills = request?.skills ?? []
         const prompt = skills.length
@@ -72,6 +93,7 @@ export function AgentLaunchPromptComposer({
               .map(({ name, path }) => `${name}: ${formatNativeChatFileReference(path)}`)
               .join('\n')}`
           : text
+        rememberSentPrompt(scopeKey, submitted, sentTo)
         const result = onLaunch(prompt)
         return result instanceof Promise ? result : result !== false
       },
@@ -87,7 +109,7 @@ export function AgentLaunchPromptComposer({
       // A paired server holds no session for this prompt to upload a file into yet.
       ...(runtimeEnvironmentId ? { sessionPending: true } : {})
     }),
-    [onLaunch, reportComposerError, runtimeEnvironmentId, scopeKey, worktreeId]
+    [onLaunch, reportComposerError, runtimeEnvironmentId, scopeKey, sentTo, worktreeId]
   )
   const notices = useMemo(
     (): NativeChatComposerNotice[] =>
@@ -118,17 +140,23 @@ export function AgentLaunchPromptComposer({
     [entry.agent, onLaunch, scopeKey, t]
   )
   return (
-    <NativeChatComposer
-      ref={composerRef}
-      terminalTabId={scopeKey}
-      paneKey={scopeKey}
-      draftScopeKey={scopeKey}
-      targetPtyId={null}
-      agent={entry.agent}
-      canSend={!disabled}
-      structuredTransport={transport}
-      notices={notices}
-      launchPrompt={launchPrompt}
-    />
+    <div
+      className={cn('relative', history.visible && '[&_[data-native-chat-prompt-editor]]:pr-9')}
+      onKeyDownCapture={history.onKeyDownCapture}
+    >
+      <NativeChatComposer
+        ref={attachComposerRef}
+        terminalTabId={scopeKey}
+        paneKey={scopeKey}
+        draftScopeKey={scopeKey}
+        targetPtyId={null}
+        agent={entry.agent}
+        canSend={!disabled}
+        structuredTransport={transport}
+        notices={notices}
+        launchPrompt={launchPrompt}
+      />
+      {history.button}
+    </div>
   )
 }

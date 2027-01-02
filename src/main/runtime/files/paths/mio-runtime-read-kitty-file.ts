@@ -46,6 +46,7 @@ export abstract class MioRuntimeWithReadKittyFile extends RuntimeWorkspaceSelect
     ) {
       throw new Error('terminal_handle_stale')
     }
+    this.headlessTerminals.get(ptyId)?.emulator.placeholderImages.fileRead(request, result)
     return result
   }
 }

@@ -1,7 +1,10 @@
 import type { Repo } from '../../../shared/repository/repo-types'
 import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { areWorktreePathsEqual } from '../../git/worktrees/catalog/worktree-path-comparison'
-import { onWorktreeScanGenerationBump } from '../../git/worktrees/catalog/worktree-scan-cache'
+import {
+  hasInFlightWorktreeScanForRepo,
+  onWorktreeScanGenerationBump
+} from '../../git/worktrees/catalog/worktree-scan-cache'
 import { preserveFolderUpgradeWorktreePath } from './folder-upgrade-worktree-path'
 import type {
   WorktreeCatalogOutcome,
@@ -128,8 +131,11 @@ function startFlight(
   const startedAt = Date.now()
   const probe = pendingProbe ?? requirement.verifier?.probe() ?? null
   const witness = plan.captureWitness?.()
-  const run = (adminFingerprint: string | null): Promise<WorktreeCatalogObservation> =>
-    plan
+  const run = (fingerprint: string | null): Promise<WorktreeCatalogObservation> => {
+    // A scan shared with another registration may have read Git before this probe.
+    const adminFingerprint =
+      fingerprint && !hasInFlightWorktreeScanForRepo(entry.repoPath) ? fingerprint : null
+    return plan
       .scan()
       .catch((error: unknown): WorktreeCatalogOutcome => ({ kind: 'failed', error }))
       .then(async (outcome) => {
@@ -161,6 +167,7 @@ function startFlight(
         publish(entry, observation, plan)
         return observation
       })
+  }
   const flight: Flight = {
     revision,
     // The fingerprint must settle before Git reads, or it could vouch for a mutation the scan missed.

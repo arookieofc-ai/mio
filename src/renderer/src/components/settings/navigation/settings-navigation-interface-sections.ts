@@ -23,6 +23,7 @@ export function buildInterfaceSettingsSections(
     isWebClient,
     hostQueuesMessages,
     typedChatPermissions,
+    showPromptHistory,
     managedBrowserCreationEnabled,
     mobileEmulatorCreationEnabled,
     showWorkspaceCardLayout,
@@ -60,7 +61,9 @@ export function buildInterfaceSettingsSections(
         ...getChatAppearanceSearchEntries(t),
         ...getChatTurnActivitySearchEntries(t),
         ...getChatBehaviorSearchEntries(t).filter(
-          (entry) => hostQueuesMessages || entry.targetSectionId !== 'chat-queue-follow-ups'
+          (entry) =>
+            (hostQueuesMessages || entry.targetSectionId !== 'chat-queue-follow-ups') &&
+            (showPromptHistory || entry.targetSectionId !== 'chat-prompt-history')
         ),
         ...(showDesktopOnlySettings
           ? [getChatNamingSearchEntry(), getChatInlineVisualsSearchEntry()]

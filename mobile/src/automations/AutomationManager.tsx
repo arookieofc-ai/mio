@@ -37,7 +37,7 @@ import {
 import { automationUpdateParams, type AutomationDraft } from './automation-draft'
 import type { AutomationTargets } from './automation-target-inventory'
 import { useAutomationCatalog, useStartOnAutomation } from './use-automation-catalog'
-import { dropAutomationEditorDraft } from './automation-editor-draft-row'
+import { automationEditorDraftKey, dropAutomationEditorDraft } from './automation-editor-draft-row'
 import { automationStylesSheet as stylesSheet } from './automation-styles'
 import { useAutomationProjectNames } from './use-automation-project-names'
 import { intlLocaleFor } from '../i18n/ui-intl-locale'
@@ -95,19 +95,18 @@ export function AutomationManager(props: {
   const insets = useSafeAreaInsets()
   useStartOnAutomation(catalog, props.startOnAutomation, (row) => setView({ kind: 'detail', row }))
   const createAttempt = useAutomationCreateAttempt(
-    catalog.rows,
+    catalog,
     editorOpen && editor !== null && !editor.row,
-    (saved, initialDraft) => {
+    (saved, initialDraft, openExisting) => {
       catalog.setError(null)
-      setView({ kind: 'detail', row: saved })
-      if (initialDraft) {
-        openEditor({ row: saved, initialDraft })
-      } else {
-        setEditorOpen(false)
+      if (!initialDraft && !openExisting) {
+        closeOn(saved)
+        return
       }
+      setView({ kind: 'detail', row: saved })
+      openEditor({ row: saved, initialDraft })
     },
-    catalog.isCurrentSnapshot,
-    () => dropAutomationEditorDraft(props.executionHost)
+    (id) => automationEditorDraftKey(props.executionHost, id)
   )
   const setupConsent = useAutomationSetupConsent(props.client, props.executionHost)
   const projectName = useAutomationProjectNames(
@@ -244,8 +243,14 @@ export function AutomationManager(props: {
               : editing.item
           }
         }
-        await createAttempt.submit(client, draft, targets, catalog.capabilities, current, () =>
-          setupConsent.prepare(client, draft, targets, current)
+        await createAttempt.submit(
+          client,
+          draft,
+          original,
+          targets,
+          catalog.capabilities,
+          current,
+          () => setupConsent.prepare(client, draft, targets, current)
         )
         return null
       },
@@ -397,6 +402,7 @@ export function AutomationManager(props: {
           void catalog.refresh()
           closeOn(saved)
         }}
+        createConflict={createAttempt.conflict}
       >
         <MioHookTrustDrawer {...setupConsent.drawer} />
       </AutomationEditorSheet>

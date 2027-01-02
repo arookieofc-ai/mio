@@ -96,7 +96,15 @@ function MemberItemsReader({
   ) => void
 }) {
   useLayoutEffect(() => () => forget(botId), [botId, forget])
-  const items = usePhoneBotItems({ client, hostKey, botId, chatIds: null, showing, reads })
+  const items = usePhoneBotItems({
+    client,
+    hostKey,
+    botId,
+    chatIds: null,
+    allPeople: true,
+    showing,
+    reads
+  })
   const tree = usePhoneBotChatTree({ client, botId, showing, reads: askReads })
   const workers = useMemberWorkers(client, botId, showing, askReads)
   const chats = tree.kind === 'tree' ? tree.chats : null

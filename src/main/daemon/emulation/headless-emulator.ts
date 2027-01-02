@@ -26,6 +26,7 @@ import { installDeviceAttributesResponder } from './startup-device-attributes-re
 import type { TerminalSnapshot } from '../protocol/terminal-snapshot'
 import type { TerminalOscLinkRange } from '../../../shared/terminal/links/terminal-osc-link-ranges'
 import { readTerminalCursorLineContext } from '../../../shared/terminal/input/terminal-cursor-line-context'
+import { KittyPlaceholderImages } from './kitty-placeholder-images'
 import type { TerminalGridReadOptions } from '../../../shared/terminal/viewport/terminal-line-applied-columns'
 import {
   readHeadlessTerminalRows,
@@ -56,9 +57,6 @@ export type HeadlessEmulatorWriteOptions = {
 type TerminalWithSynchronousWrite = Terminal & {
   _core?: {
     writeSync?: (data: string) => void
-    coreService?: {
-      kittyKeyboard?: { flags?: number }
-    }
   }
 }
 
@@ -76,6 +74,7 @@ export class HeadlessEmulator {
   private queryReplyForwardingDepth = 0
   // serialize() omits parser state, so preserve an incomplete escape for the next live chunk.
   private partialEscapeTail = ''
+  readonly placeholderImages: KittyPlaceholderImages
 
   constructor(opts: HeadlessEmulatorOptions) {
     this.pathFlavor = opts.pathFlavor
@@ -103,6 +102,7 @@ export class HeadlessEmulator {
     // Match renderer cell widths to prevent shifted snapshot rows.
     this.terminal.loadAddon(new Unicode11Addon())
     activateMioTerminalUnicodeProvider(this.terminal)
+    this.placeholderImages = KittyPlaceholderImages.of(this)
 
     // Unsolicited emulator replies could race the renderer into shell input.
     this.onQueryReply = opts.onQueryReply ?? null
@@ -357,6 +357,7 @@ export class HeadlessEmulator {
 
   dispose(): void {
     this.disposed = true
+    this.placeholderImages.dispose()
     this.terminal.dispose()
   }
 }

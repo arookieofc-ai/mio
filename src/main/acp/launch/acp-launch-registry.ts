@@ -10,6 +10,7 @@ import {
 import { openCodeAcpAccountBinding } from '../../opencode/accounts/opencode-structured-account-home'
 import { scrubOpenCodeAcpEnvironment } from '../../opencode/acp/opencode-acp-environment'
 import { compareAppVersions } from '../../../shared/app-lifecycle/identity/app-version'
+import { isGrokOfflineModelList } from '../../grok/grok-offline-model-list'
 import { readGrokModelCatalog } from '../acp-dialects/grok-model-catalog'
 import {
   OPENCODE_MODEL_LISTING_ARGS,
@@ -83,6 +84,7 @@ const GROK_LAUNCH_SPEC: AcpLaunchSpec = {
   modelDiscovery: {
     kind: 'initialize',
     read: readGrokModelCatalog,
+    isOfflineFallback: isGrokOfflineModelList,
     listingNamesConfiguredModel: false
   },
   skillRoots: loadGrokSkillRoots,

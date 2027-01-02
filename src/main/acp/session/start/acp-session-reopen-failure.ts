@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { hasReachedAppVersion } from '../../../../shared/app-lifecycle/identity/app-version'
+import { withTimeoutResult } from '../../../../shared/concurrency/promise-timeout-fallback'
+import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { AgentSessionStartFailure } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-start-failure'
 import { AgentSessionAcquisitionRefusal } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
@@ -8,12 +11,14 @@ import type { AgentSessionProviderHandleLink } from '../../../../shared/agent-se
 import type { ProviderTimelineEvent } from '../../../native-chat/agent-session-timeline/provider-timeline-event'
 import {
   AcpAgentError,
+  acpAuthRequiredError,
   AcpAuthRequiredError,
   AcpRpcError,
   temporaryAcpProviderAnswer
 } from '../../transport/acp-errors'
-import type { AcpDialect } from '../../acp-dialects/acp-dialect'
+import type { AcpDialect, AcpSavedModelProbe } from '../../acp-dialects/acp-dialect'
 import type { InitializeResponse } from '../../generated/acp-protocol.generated'
+import type { AcpStructuredOptions } from '../../options/acp-structured-options'
 import type { AcpStructuredConnection } from '../../process/acp-structured-connection'
 import type { AcpStructuredLaunch } from '../../launch/acp-structured-launch-resolution'
 import { providerRequestTimeoutOf } from '../../../provider-process/provider-request-timeout'
@@ -27,6 +32,106 @@ const sessionListPage = lazyZodSchema(() =>
   })
 )
 export const ACP_REOPEN_FAILED = 'ACP agent could not reopen its saved session; starting a new one'
+
+const SAVED_MODEL_PROBE_TIMEOUT_MS = 5_000
+export function createAcpSavedModelProbe(input: {
+  dialect: AcpDialect
+  connection: Pick<AcpStructuredConnection, 'prompt' | 'subscribe' | 'cancel'>
+  options: Pick<AcpStructuredOptions, 'commandReply'>
+  initialized: InitializeResponse
+  launchVersion?: string | null
+  replacementSessionId: string
+  signal: AbortSignal
+  assertStarting: () => void
+  timeoutMs?: number
+}): AcpSavedModelProbe {
+  const {
+    dialect,
+    connection,
+    options,
+    initialized,
+    replacementSessionId,
+    signal,
+    assertStarting
+  } = input
+  const timeoutMs = Math.min(
+    input.timeoutMs ?? SAVED_MODEL_PROBE_TIMEOUT_MS,
+    SAVED_MODEL_PROBE_TIMEOUT_MS
+  )
+  return async (selector) => {
+    const modelCommand = dialect.modelCommand
+    const requiredVersion = modelCommand?.probesSavedModelFrom
+    const version = initialized.agentInfo?.version.trim() || input.launchVersion
+    if (
+      !modelCommand ||
+      !requiredVersion ||
+      !version ||
+      !hasReachedAppVersion(version, requiredVersion)
+    ) {
+      return undefined
+    }
+    assertStarting()
+    let replyText = ''
+    let settled = false
+    options.commandReply = ''
+    const unsubscribe = connection.subscribe((event) => {
+      if (
+        settled ||
+        event.kind !== 'known' ||
+        event.notification.sessionId !== replacementSessionId
+      ) {
+        return
+      }
+      const { update } = event.notification
+      if (update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
+        replyText += update.content.text
+      }
+    })
+    const finishCapture = (): void => {
+      if (!settled) {
+        settled = true
+        unsubscribe()
+      }
+    }
+    const onAbort = (): void => {
+      void connection.cancel().catch(() => undefined)
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    try {
+      const prompt = connection.prompt([{ type: 'text', text: modelCommand.text(selector) }])
+      const result = await waitForPromiseWithSignal(withTimeoutResult(prompt, timeoutMs), signal)
+      assertStarting()
+      if (!result.ok) {
+        void connection.cancel().catch(() => undefined)
+        return 'inconclusive'
+      }
+      if (result.value.stopReason !== 'end_turn' || !replyText.trim()) {
+        return 'inconclusive'
+      }
+      return modelCommand.reply(replyText)
+    } finally {
+      signal.removeEventListener('abort', onAbort)
+      finishCapture()
+      options.commandReply = null
+    }
+  }
+}
+
+export async function failKeepingSavedAcpSession(
+  reason: 'keep' | 'signedOut',
+  refusal: AcpAgentError,
+  connection: Pick<AcpStructuredConnection, 'closeSession'>,
+  initialized: InitializeResponse,
+  replacementSessionId: string
+): Promise<never> {
+  if (initialized.agentCapabilities?.sessionCapabilities?.close != null) {
+    // OMP deletes a never-prompted session only on session/close, not when its process ends.
+    await connection.closeSession(replacementSessionId, 2_000).catch(() => undefined)
+  }
+  throw reason === 'signedOut'
+    ? acpAuthRequiredError(refusal, initialized.authMethods)
+    : new AgentSessionStartFailure(refusal, 'never')
+}
 
 export async function acpReopenTakeover(
   error: unknown,

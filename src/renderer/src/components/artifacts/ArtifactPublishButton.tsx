@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { ArrowRight, Loader2, Share2 } from 'lucide-react'
 import type { ArtifactWriteRequest } from '../../../../shared/artifacts/artifacts'
 import { Button } from '@/components/ui/button'
@@ -79,6 +79,7 @@ export function ArtifactPublishButton({
   const publishedLink = currentLookup?.status === 'loaded' ? currentLookup.shareUrl : null
   const busy = publishing
   const blocked = disabled || busy
+  const publication = useRef<AbortController | null>(null)
 
   useEffect(() => {
     const sequence = ++lookupSequence.current
@@ -106,13 +107,14 @@ export function ArtifactPublishButton({
 
   // Why: out-of-process <webview> and <iframe> clicks bypass Radix's document pointerdown outside-dismiss.
   useEffect(() => {
-    if (!open || busy) {
+    if (!open) {
       return
     }
     dismissedByExternalFocusRef.current = false
     const isEmbeddedPageElement = (target: EventTarget | null): boolean =>
       target instanceof HTMLElement && (target.tagName === 'WEBVIEW' || target.tagName === 'IFRAME')
     const dismiss = (): void => {
+      publication.current?.abort()
       dismissedByExternalFocusRef.current = true
       setOpen(false)
     }
@@ -132,26 +134,40 @@ export function ArtifactPublishButton({
       window.removeEventListener('blur', handleWindowBlur)
       document.removeEventListener('focusin', handleFocusIn, true)
     }
-  }, [busy, open, setOpen])
+  }, [open, setOpen])
+
+  useLayoutEffect(() => {
+    setPublishing(false)
+    return () => {
+      publication.current?.abort()
+      publication.current = null
+    }
+  }, [open, disabled, lookupKey, sharingEnabled])
 
   const publish = async (): Promise<void> => {
-    if (blocked || !signedIn || !sharingEnabled) {
+    if (!open || blocked || !signedIn || !sharingEnabled || publication.current) {
       return
     }
+    const controller = new AbortController()
+    publication.current = controller
     setPublishing(true)
     try {
-      const result = await publishArtifactFromSurface(createRequest)
-      if (result) {
+      const result = await publishArtifactFromSurface(createRequest, controller.signal)
+      if (result && !controller.signal.aborted) {
         if (lookupKey) {
           setLinkLookup({ key: lookupKey, status: 'loaded', shareUrl: result.item.shareUrl })
         }
       }
     } finally {
-      setPublishing(false)
+      if (publication.current === controller) {
+        publication.current = null
+        setPublishing(false)
+      }
     }
   }
 
   const openArtifactsSettings = (): void => {
+    publication.current?.abort()
     setOpen(false)
     openSettingsTarget({ pane: 'artifacts', repoId: null })
     openSettingsPage()
@@ -159,7 +175,15 @@ export function ArtifactPublishButton({
 
   const label = t('auto.components.artifacts.ArtifactPublishButton.a4a49da6af', 'Share as artifact')
   return (
-    <Popover open={open} onOpenChange={(nextOpen) => !busy && setOpen(nextOpen)}>
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          publication.current?.abort()
+        }
+        setOpen(nextOpen)
+      }}
+    >
       {anchorRef ? (
         <PopoverAnchor
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: DOM refs are transiently null before mount, though Radix's virtualRef type omits that lifecycle state.

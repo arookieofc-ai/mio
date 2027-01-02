@@ -174,11 +174,19 @@ pub fn state_file_path(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|error| format!("failed to resolve window state directory: {error}"))
 }
 
+fn read_window_state(path: &Path) -> std::io::Result<PersistedWindowState> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => Ok(serde_json::from_str(&text).unwrap_or_default()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
+        Err(error) => Err(error),
+    }
+}
+
 pub fn load_window_state(path: &Path) -> PersistedWindowState {
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+    read_window_state(path).unwrap_or_else(|error| {
+        eprintln!("Could not restore the saved window state: {error}");
+        PersistedWindowState::default()
+    })
 }
 
 pub fn save_window_state(path: &Path, state: &PersistedWindowState) -> Result<(), String> {
@@ -229,7 +237,8 @@ fn snapshot_live_state(
         return None;
     }
     let maximized = window.is_maximized().unwrap_or(false);
-    let previous = load_window_state(&saver.path);
+    // Retry on the next save rather than overwriting bounds we could not read.
+    let previous = read_window_state(&saver.path).ok()?;
     if maximized {
         return Some(PersistedWindowState {
             bounds: resolve_maximized_bounds(saver.cached_normal_bounds(), previous.bounds),
@@ -688,7 +697,10 @@ mod tests {
             width: 1100,
             height: 760,
         };
-        assert_eq!(resolve_maximized_bounds(Some(fresh), Some(old)), Some(fresh));
+        assert_eq!(
+            resolve_maximized_bounds(Some(fresh), Some(old)),
+            Some(fresh)
+        );
         assert_eq!(resolve_maximized_bounds(None, Some(old)), Some(old));
         assert_eq!(resolve_maximized_bounds(None, None), None);
     }

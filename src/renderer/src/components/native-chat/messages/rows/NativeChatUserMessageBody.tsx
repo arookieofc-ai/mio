@@ -42,6 +42,7 @@ export function NativeChatUserMessageBody({
             content={text}
             variant="document"
             slackMentions={drawnMarkdown !== undefined}
+            chipInvocations
             className="text-sm"
             renderCodeBlock={NativeChatCodeBlock}
           />

@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { detectLanguage } from '../../../../shared/editor-language/editor-language-detect'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
+import { canUseGitHubRepoContext } from '@/lib/work-items/github/github-source-runtime-context'
 import {
   createCommentCodeContextExpansionState,
   resolveCommentCodeContextExpansionState,
@@ -76,16 +77,17 @@ export function CommentCodeContext({
   )
   const line = comment.line
   const startLine = comment.startLine ?? line
+  const canUseRepoContext = canUseGitHubRepoContext(repoPath, sourceContext)
 
   useEffect(() => {
     setContents(null)
     setError(false)
-    if (!repoPath || !file || !headSha || !baseSha || !line || file.isBinary) {
+    if (!canUseRepoContext || !file || !headSha || !baseSha || !line || file.isBinary) {
       return
     }
     let cancelled = false
     loadPRFileContents({
-      repoPath,
+      repoPath: repoPath ?? '',
       repoId,
       sourceContext,
       prNumber,
@@ -117,6 +119,7 @@ export function CommentCodeContext({
     prRepo,
     repoId,
     repoPath,
+    canUseRepoContext,
     sourceContext
   ])
 
@@ -151,7 +154,16 @@ export function CommentCodeContext({
     [comment.id]
   )
 
-  if (!comment.path || !line || !file || file.isBinary || error) {
+  if (
+    !canUseRepoContext ||
+    !headSha ||
+    !baseSha ||
+    !comment.path ||
+    !line ||
+    !file ||
+    file.isBinary ||
+    error
+  ) {
     return null
   }
 

@@ -8,6 +8,7 @@ import {
   SELECT_ALL_ELEMENT_FUNCTION,
   SELECT_OPTION_TARGET_FUNCTION
 } from '../../../browser/cdp/input/browser-element-functions'
+import { isAgentBrowserNoEffectWarning } from '../../../browser/agent-browser/protocol/agent-browser-batch-command'
 import { typedInputSteps } from '../../../browser/cdp/input/cdp-keyboard-us-layout'
 import {
   agentBrowserError,
@@ -196,9 +197,19 @@ export async function runExternalChromiumPageInput(
     case 'browserSelect': {
       const value = String(params.value ?? '')
       // The helper reports success for any element; only a <select> has options to choose.
-      await actOnElement(session, element, 'select an option in', SELECT_OPTION_TARGET_FUNCTION)
+      await actOnElement(session, element, 'select an option in', SELECT_OPTION_TARGET_FUNCTION, [
+        value
+      ])
       await session.run(['select', element, value])
       return { selected: value }
+    }
+    case 'browserCheck': {
+      const checked = params.checked !== false
+      const [step] = await session.runSteps([[checked ? 'check' : 'uncheck', element]], {
+        bail: true
+      })
+      stepResult(step)
+      return { checked: isAgentBrowserNoEffectWarning(step?.warning ?? '') ? !checked : checked }
     }
     case 'browserSelectAll':
       await selectAll(session, element)

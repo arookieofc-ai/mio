@@ -23,6 +23,8 @@ export type AgentModelCatalogSuccess = {
   fastModeSupport?: AgentSessionFastModeSupport
   origin: 'live-session' | 'probe'
   complete?: boolean
+  /** The CLI returned built-in fallback models instead of the account's live catalog. */
+  offlineFallback?: true
   configured?: { model?: string; effort?: string }
   /** Launch-injected rows require independent account-catalog membership. */
   launchOnlyModelId?: string
@@ -202,7 +204,7 @@ export function agentModelCatalogEntryWithSuccess(
         ),
         origin: success.origin,
         at,
-        complete: success.complete === true,
+        complete: success.complete === true && !success.offlineFallback,
         ...(success.fastModeSupport ? { fastModeSupport: success.fastModeSupport } : {})
       },
       null,
@@ -217,8 +219,9 @@ export function agentModelCatalogEntryWithSuccess(
   }
   // A later listing must not forget a menu a chat confirmed; probes stay model-specific-only.
   const models =
-    modelCatalogOwnership.usesModelSpecificAcpEfforts(identity.agent) ||
-    modelCatalogOwnership.confirmsListedEffortAtSend(identity.agent)
+    !success.offlineFallback &&
+    (modelCatalogOwnership.usesModelSpecificAcpEfforts(identity.agent) ||
+      modelCatalogOwnership.confirmsListedEffortAtSend(identity.agent))
       ? fillUnknownModelEfforts(success.models, previous?.models ?? [])
       : success.models
   if (models.length === 0) {

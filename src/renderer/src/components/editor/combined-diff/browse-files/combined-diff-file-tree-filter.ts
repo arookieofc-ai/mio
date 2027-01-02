@@ -3,8 +3,8 @@ import type { GitBranchChangeEntry } from '../../../../../../shared/git/diff/git
 import type { DiffSection } from '../../diff/sections/diff-section-types'
 import { isClipboardTextByteLengthOverLimit } from '../../../../../../shared/clipboard/clipboard-text'
 import {
-  includesComposedSearchText,
-  toComposedSearchQuery
+  matchesSearchWords,
+  toSearchWords
 } from '../../../../../../shared/quick-open/composed-search-text'
 import {
   buildSourceControlTree,
@@ -63,8 +63,8 @@ export function getCombinedDiffFileTreeEntriesMatchingStaticFilters({
   if (isCombinedDiffFileTreeQueryTooLarge(query)) {
     return []
   }
-  const composedQuery = toComposedSearchQuery(query.trim())
-  const hasQuery = composedQuery.lower.length > 0
+  const words = toSearchWords(query)
+  const hasQuery = words.length > 0
   if (!hasQuery && excludedExtensions.size === 0) {
     return entries
   }
@@ -75,14 +75,10 @@ export function getCombinedDiffFileTreeEntriesMatchingStaticFilters({
     if (!hasQuery) {
       return true
     }
-    if (matchPathsOnly) {
-      return (
-        includesComposedSearchText(entry.path.toLowerCase(), composedQuery) ||
-        (entry.oldPath !== undefined &&
-          includesComposedSearchText(entry.oldPath.toLowerCase(), composedQuery))
-      )
-    }
-    return includesComposedSearchText(getEntrySearchText(entry), composedQuery)
+    const text = matchPathsOnly
+      ? `${entry.path}\n${entry.oldPath ?? ''}`.toLowerCase()
+      : getEntrySearchText(entry)
+    return matchesSearchWords(text, words)
   })
 }
 

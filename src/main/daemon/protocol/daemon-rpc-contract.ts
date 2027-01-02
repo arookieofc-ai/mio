@@ -149,6 +149,12 @@ export type GetSnapshotRequest = SessionRequest<
   { sessionId: string } & TerminalSnapshotReadOptions
 >
 
+/** Its own request, so large images never delay the text. Older daemons reject it. */
+export type GetImagesRequest = SessionRequest<
+  'getImages',
+  { sessionId: string; paintedSeq?: number }
+>
+
 // Read applied dimensions to detect dropped or coerced fire-and-forget resizes.
 export type GetSizeRequest = SessionRequest<'getSize'>
 
@@ -206,6 +212,7 @@ export type DaemonRequest =
   | ShutdownRequest
   | HealthRequest
   | GetSnapshotRequest
+  | GetImagesRequest
   | GetSizeRequest
   | TakePendingOutputRequest
   | PtyOwnerQueryProtocol.CloseStartupQueryAuthorityRequest

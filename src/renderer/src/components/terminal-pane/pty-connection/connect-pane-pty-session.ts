@@ -18,6 +18,8 @@ export type ConnectPanePtySession = {
   hiddenOutputRestoreUnhideSeq: number | null
   idleCursorReset: TerminalIdleCursorReset
   streamPosition: TerminalStreamPosition
+  writeReplayData: (data: string) => void
+  remotePtyIncarnationId?: string | null
   /** A partial query split across consecutive skipped deliveries, and the seq it continues at. */
   skippedQueryCarry: { ptyId: string; endSeq: number | undefined; pending: string } | null
   /** Admit app bytes (a delivered chunk or a suffix of it) at xterm's stream position; null skips them. */

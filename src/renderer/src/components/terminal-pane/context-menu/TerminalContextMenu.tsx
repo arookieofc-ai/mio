@@ -36,6 +36,7 @@ import type { KeybindingOverrides } from '../../../../../shared/keybindings/type
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentSessionContinuationMenuItem } from '../../agent-session-continuation/AgentSessionContinuationMenuItem'
 import { AgentSessionContextCopyMenuItem } from '../clipboard/AgentSessionContextCopyMenuItem'
+import { CopyIdSubmenu } from '../clipboard/CopyIdSubmenu'
 import { ClearPaneTitleMenuItem } from '../titles/ClearPaneTitleMenuItem'
 import type { TerminalQuickCommandMenuHost } from '@/lib/terminal/quick-commands/use-terminal-quick-command-hosts'
 import { TerminalQuickCommandsSubmenu } from '../quick-commands/TerminalQuickCommandsSubmenu'
@@ -313,47 +314,46 @@ function TerminalContextMenuItems({
           shortcut={showClearPaneTitleShortcut ? shortcuts.clearPaneTitle : undefined}
         />
       ) : null}
-      {canCopyAgentSessionId ? (
-        <DropdownMenuItem onSelect={onCopyAgentSessionId}>
-          <Copy />
-          {t('components.terminalPane.TerminalContextMenu.copySessionId', 'Copy Session ID')}
-          {shortcuts.copySessionId ? (
-            <DropdownMenuShortcut>{shortcuts.copySessionId}</DropdownMenuShortcut>
-          ) : null}
+      <CopyIdSubmenu>
+        {canCopyAgentSessionId ? (
+          <DropdownMenuItem onSelect={onCopyAgentSessionId}>
+            {t('components.terminalPane.TerminalContextMenu.copySessionId', 'Session ID')}
+            {shortcuts.copySessionId ? (
+              <DropdownMenuShortcut>{shortcuts.copySessionId}</DropdownMenuShortcut>
+            ) : null}
+          </DropdownMenuItem>
+        ) : null}
+        {agentIdCopy ? (
+          <CopyMioIdMenuItem
+            resolveMioSessionId={agentIdCopy.resolve}
+            onSettled={agentIdCopy.focusPane}
+            copy={{
+              label: t(
+                'components.terminalPane.TerminalContextMenu.copyMioSessionId',
+                'Mio Session ID'
+              ),
+              tooltip: t(
+                'components.terminalPane.TerminalContextMenu.mioSessionIdTooltip',
+                "Mio's ID for this agent, separate from the agent CLI's own session ID. Agents use it to refer to each other through Mio."
+              ),
+              copied: t(
+                'components.terminalPane.TerminalContextMenu.mioSessionIdCopied',
+                'Mio session ID copied'
+              ),
+              failed: t(
+                'components.terminalPane.TerminalContextMenu.mioSessionIdCopyFailed',
+                'Unable to copy Mio session ID'
+              )
+            }}
+          />
+        ) : null}
+        <DropdownMenuItem onSelect={onCopyTerminalId}>
+          {t('auto.components.terminal.pane.TerminalContextMenu.copyTerminalId', 'Terminal ID')}
         </DropdownMenuItem>
-      ) : null}
-      {agentIdCopy ? (
-        <CopyMioIdMenuItem
-          resolveMioSessionId={agentIdCopy.resolve}
-          onSettled={agentIdCopy.focusPane}
-          copy={{
-            label: t(
-              'components.terminalPane.TerminalContextMenu.copyMioSessionId',
-              'Copy Mio Session ID'
-            ),
-            tooltip: t(
-              'components.terminalPane.TerminalContextMenu.mioSessionIdTooltip',
-              "Mio's ID for this agent, separate from the agent CLI's own session ID. Agents use it to refer to each other through Mio."
-            ),
-            copied: t(
-              'components.terminalPane.TerminalContextMenu.mioSessionIdCopied',
-              'Mio session ID copied'
-            ),
-            failed: t(
-              'components.terminalPane.TerminalContextMenu.mioSessionIdCopyFailed',
-              'Unable to copy Mio session ID'
-            )
-          }}
-        />
-      ) : null}
-      <DropdownMenuItem onSelect={onCopyTerminalId}>
-        <Copy />
-        {t('auto.components.terminal.pane.TerminalContextMenu.copyTerminalId', 'Copy Terminal ID')}
-      </DropdownMenuItem>
-      <DropdownMenuItem onSelect={onCopyPaneId}>
-        <Copy />
-        {t('auto.components.terminal.pane.TerminalContextMenu.2cf85a6a55', 'Copy Pane ID')}
-      </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onCopyPaneId}>
+          {t('auto.components.terminal.pane.TerminalContextMenu.2cf85a6a55', 'Pane ID')}
+        </DropdownMenuItem>
+      </CopyIdSubmenu>
       {canClosePane && (
         <>
           <DropdownMenuSeparator />

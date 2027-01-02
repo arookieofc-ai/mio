@@ -10,8 +10,9 @@ import {
 } from '../../../../../src/shared/source-control/listing/source-control-tree'
 import { STATUS_LABELS } from '../../../../../src/shared/git/status/git-status-labels'
 import {
-  includesComposedSearchText,
-  toComposedSearchQuery
+  lowerComposedSearchText,
+  matchesSearchWords,
+  toSearchWords
 } from '../../../../../src/shared/quick-open/composed-search-text'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import {
@@ -60,12 +61,10 @@ export function MobileDiffReviewFilesSheet({
   const [query, setQuery] = useState('')
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
   const rows = useMemo(() => {
-    const composedQuery = toComposedSearchQuery(query.trim())
+    const words = toSearchWords(query)
     const entries: TreeEntry[] = queue
-      .filter(
-        (item) =>
-          !composedQuery.lower ||
-          includesComposedSearchText(item.filePath.toLowerCase(), composedQuery)
+      .filter(({ filePath, oldPath }) =>
+        matchesSearchWords(lowerComposedSearchText(`${filePath}\n${oldPath ?? ''}`), words)
       )
       .map((item) => ({ path: item.filePath, item }))
     // Folders come first, as on desktop; files inside a folder keep the queue's next/previous order.
@@ -77,7 +76,7 @@ export function MobileDiffReviewFilesSheet({
     )
     return flattenSourceControlTree(
       compactSourceControlTree(tree),
-      composedQuery.lower ? new Set() : collapsed
+      words.length > 0 ? new Set() : collapsed
     )
   }, [collapsed, query, queue])
 
@@ -284,8 +283,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     paddingHorizontal: spacing.sm,
     borderRadius: radii.pill,
     color: colors.accentBlue,
-    // The same blue tint the composer gives a picked skill.
-    backgroundColor: colors.skillTokenSurface,
+    backgroundColor: colors.accentBlueSurface,
     fontSize: typography.metaSize
   },
   notes: {

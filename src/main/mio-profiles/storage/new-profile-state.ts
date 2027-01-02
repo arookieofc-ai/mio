@@ -17,7 +17,8 @@ import {
 export function initializeNewMioProfileState(
   profileId: string,
   telemetry: GlobalSettings['telemetry'],
-  userDataPath = getProfileUserDataPath()
+  userDataPath = getProfileUserDataPath(),
+  creator?: Pick<GlobalSettings, 'agentDefaultSurface'>
 ): void {
   if (!isSqliteAvailable()) {
     throw new Error('Creating profile state requires the bundled Mio runtime.')
@@ -32,7 +33,7 @@ export function initializeNewMioProfileState(
     const defaults = getDefaultPersistedState(homedir())
     const cohorts = new LoadedCohortMigrationOperations({ loadNeedsSave: false })
     // Inherited consent belongs to an install that already existed, so its milestone cohort is not fresh.
-    const initial = cohorts.migrateCohortSeeds(
+    const seeded = cohorts.migrateCohortSeeds(
       telemetry
         ? cohorts.migrateTelemetry(
             {
@@ -47,6 +48,13 @@ export function initializeNewMioProfileState(
         : cohorts.migrateTelemetry(defaults, false),
       false
     )
+    // Existing users keep their Chat or Terminal default in each profile they create.
+    const initial = creator?.agentDefaultSurface
+      ? {
+          ...seeded,
+          settings: { ...seeded.settings, agentDefaultSurface: creator.agentDefaultSurface }
+        }
+      : seeded
     const initialState = createInitialHomeWorkspaceState(initial)
     const migrated = migrateProfileStateToSqlite({
       dataFile,

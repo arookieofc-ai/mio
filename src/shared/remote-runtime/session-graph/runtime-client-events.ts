@@ -1,3 +1,4 @@
+import type { TerminalPaneRevealRequest } from '../../workspace-layout/terminal-surfaces/terminal-pane-reveal'
 import type { BotChangeScope } from '../../bots/bot-change-scope'
 import type { NotificationAttentionAcknowledgement } from '../../notifications/notification-settings-types'
 import type { CreateWorktreeResult } from '../../worktree/create-types'
@@ -62,6 +63,11 @@ export type RuntimeClientEvent =
   | { type: 'pullRequestChanged'; worktreeId: string; repoId: string; branch: string }
   | ({ type: 'nativeChatLaunchDraftResolved' } & RuntimeNativeChatLaunchDraftResolution)
   | { type: 'selectLaunchedChatInPlace'; worktreeId: string; tabId: string }
+  | {
+      type: 'localDesktopReveal'
+      request: TerminalPaneRevealRequest
+    }
+  | { type: 'cancelLocalDesktopReveal'; requestId: string }
   | { type: 'terminalSideEffects'; batch: TerminalSideEffectBatch }
   /** Only while this host's own phone reads the sidebar feed; every other reader drops it. */
   | SidebarInputsChangedEvent

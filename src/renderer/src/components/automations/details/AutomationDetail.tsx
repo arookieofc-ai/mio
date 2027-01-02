@@ -1,10 +1,8 @@
-import { botAgentLabel } from '@/components/bots/bot-presentation'
 import { botAutomationWhen } from '../../bots/bot-automation-when'
 import { AutomationWontFireNote } from './AutomationWontFireNote'
 import React from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import type { Automation } from '../../../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
@@ -23,7 +21,11 @@ import { translate } from '@/i18n/i18n'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { AutomationPromptDisclosure } from './AutomationPromptDisclosure'
 import { automationRunErrorText } from '../runs/automation-run-error-copy'
-import { getAgentLabel } from '../authoring/automation-draft-model'
+import {
+  automationAgentLabel,
+  automationCatalogRefExecutionHostId
+} from '../authoring/automation-bot-runs-in-chat'
+import { useHostAgentCatalogRevision } from '@/runtime/native-chat/agent-catalogs/use-host-structured-agent'
 import { AutomationDetailHealth } from './AutomationDetailHealth'
 import { AutomationRecentRunsRail } from './AutomationRecentRunsRail'
 import { AutomationsPageTitle } from '../AutomationsPageFrame'
@@ -133,6 +135,8 @@ export function AutomationDetail(props: AutomationDetailProps): React.JSX.Elemen
   } = props
   const t = useTranslate()
   const intlLocale = useIntlLocale()
+  const executionHostId = automationCatalogRefExecutionHostId(hostEntry?.stableRef)
+  useHostAgentCatalogRevision(executionHostId)
   if (!automation) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
@@ -143,10 +147,7 @@ export function AutomationDetail(props: AutomationDetailProps): React.JSX.Elemen
       </div>
     )
   }
-  const agentLabel = automation.bot
-    ? botAgentLabel(automation.agentId)
-    : (getAgentCatalog().find((agent) => agent.id === automation.agentId)?.label ??
-      automation.agentId)
+  const agentLabel = automationAgentLabel(automation)
   const runLocationLabel =
     automation.workspaceMode === 'new_per_run'
       ? (automation.baseBranch ??
@@ -162,9 +163,7 @@ export function AutomationDetail(props: AutomationDetailProps): React.JSX.Elemen
   const needsMigration = Boolean(hostEntry?.servedBy)
   const latestRun = indexLatestAutomationRuns(runs).get(automation.id)
   const latestRunError =
-    latestRun?.status === 'dispatch_failed'
-      ? automationRunErrorText(latestRun, getAgentLabel(automation.agentId))
-      : null
+    latestRun?.status === 'dispatch_failed' ? automationRunErrorText(latestRun, agentLabel) : null
 
   const scheduleLabel = formatUiAutomationSchedule(automation.rrule, t, intlLocale)
   const statusLabel = !automation.enabled

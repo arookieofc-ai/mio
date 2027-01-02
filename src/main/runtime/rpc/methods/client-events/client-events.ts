@@ -4,6 +4,7 @@ import {
 } from '../../../../ssh/targets/ssh-target-registry'
 import { listPendingSshCredentialRequests } from '../../../../ssh/ssh-runtime-credential-bridge'
 import { getPublicSshState } from '../../../hosts/platform-probe/public-ssh-state'
+import { attachDesktopReveal } from '../../../terminal/focus/local-desktop-reveal'
 import { defineMethod, defineStreamingMethod } from '../../core'
 import {
   ClientEventsSubscribeParams,
@@ -85,11 +86,19 @@ export const CLIENT_EVENT_METHODS = [
             : undefined
 
         const seq = ++clientEventSubscriptionSeq
+        const detachReveal = ctx.localDesktop
+          ? attachDesktopReveal(
+              runtime,
+              (request) => emit({ type: 'localDesktopReveal', request }),
+              (requestId) => emit({ type: 'cancelLocalDesktopReveal', requestId })
+            )
+          : undefined
         const subscriptionId = `runtime-client-events-${connectionId ?? 'inproc'}-${seq}`
         runtime.registerSubscriptionCleanup(
           subscriptionId,
           () => {
             unsubscribe()
+            detachReveal?.()
             unregisterHostVolunteer?.()
             unregisterCardRenderer?.()
             unsubscribeTelemetry?.()

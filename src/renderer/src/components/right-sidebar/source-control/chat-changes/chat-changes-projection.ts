@@ -6,6 +6,10 @@ import {
 } from '../../../../../../shared/file-access/cross-platform-path'
 import type { NativeChatTurnDiffFile } from '../../../../../../shared/native-chat/tools/native-chat-turn-diffs'
 import type { ChatTurnDiffSessionRecord } from '@/store/native-chat/chat-turn-diffs-store'
+import {
+  matchesSearchWords,
+  toSearchWords
+} from '../../../../../../shared/quick-open/composed-search-text'
 
 export type ChatChangesViewMode = 'current-turn' | 'by-turn' | 'session'
 
@@ -45,16 +49,12 @@ export function filterChatChangeFiles(
   query: string,
   rootPath?: string | null
 ): readonly NativeChatTurnDiffFile[] {
-  const normalized = query.trim().toLowerCase()
-  if (!normalized) {
+  const words = toSearchWords(query)
+  if (!words.length) {
     return files
   }
   return files.filter((file) => {
     const display = formatChatChangeDisplayPath(file.path, rootPath)
-    return (
-      display.fileName.toLowerCase().includes(normalized) ||
-      display.relativePath.toLowerCase().includes(normalized) ||
-      file.path.toLowerCase().includes(normalized)
-    )
+    return matchesSearchWords(`${display.relativePath}\n${file.path}`.toLowerCase(), words)
   })
 }

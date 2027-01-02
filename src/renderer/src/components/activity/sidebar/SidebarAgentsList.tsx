@@ -25,6 +25,7 @@ import { useAgentPaneThreads } from '@/components/activity/threads/use-agent-pan
 import { getFocusedAgentPaneKeyForWorktree } from '@/components/sidebar/workspace-card/activity/focused-agent-row-highlight'
 import '@/components/activity/thread-list/activity-thread-controls'
 import { ActivityThreadOptionsMenu } from '@/components/activity/thread-list/activity-thread-options-menu'
+import { useReportThreadsWorthGrouping } from '@/components/sidebar/threads/status-tip/threads-worth-grouping'
 import { chatPaneKey } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import type {
   ActivityGroupBy,
@@ -151,6 +152,7 @@ function SidebarAgentsListBody({
     markAllReadThreads,
     visibleThreadGroups
   } = threads
+  useReportThreadsWorthGrouping(!projectSessions, visibleThreads.length)
 
   const {
     markThreadRead,

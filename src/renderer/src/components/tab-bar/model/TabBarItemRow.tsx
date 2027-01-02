@@ -211,7 +211,6 @@ function TabBarItemRow({
         isExpanded={false}
         onActivate={actions.activateAgentSession}
         onToggleExpand={() => {}}
-        canSplitTerminal={false}
         nativeChat={nativeChat}
         // A tab the user named does not show the generated name, so neither does its failure.
         namingFailure={item.data.customLabel ? null : namingFailure}
@@ -252,7 +251,6 @@ function TabBarItemRow({
         isExpanded={false}
         onActivate={actions.activateAgentSession}
         onToggleExpand={() => {}}
-        canSplitTerminal={false}
         // A room's name is its group's or its thread's, kept on the group's host, not on this tab.
         onSetCustomTitle={(_tabId, name) => {
           renameBotGroupRoom(

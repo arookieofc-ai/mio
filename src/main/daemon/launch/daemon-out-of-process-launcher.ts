@@ -39,6 +39,9 @@ import { ensureDaemonSocketDir } from '../endpoint/publication/daemon-socket-end
 import { inspectDaemonHostImage } from '../executable-host/linux/daemon-host-image'
 import { noteSeveredDaemon } from '../providers/lifecycle/daemon-host-image-state'
 import { readDaemonPidRecordAsync } from '../endpoint/identity/daemon-endpoint-incarnation'
+import { noteObservedDaemonLaunchNonce } from '../observability/found-daemon-end'
+import { settleNodeDaemonCrashes } from './node-daemon-crash'
+import { removeNodeDaemonRun } from './node-daemon-run-record'
 
 // The fork fallback's readiness wait plus the lease and adapter connects must still fit the gate.
 const MAC_STABLE_LAUNCH_HANDOFF_MS =
@@ -124,6 +127,9 @@ export function createOutOfProcessLauncher(
       })
     }
     try {
+      const adoptionIdentity = adoptionClient?.getDaemonIdentity() ?? null
+      noteObservedDaemonLaunchNonce(adoptionIdentity?.launchNonce)
+      await settleNodeDaemonCrashes(runtimeDir, adoptionIdentity?.launchNonce).catch(() => {})
       const environment = getAppEnvironment()
       const appImage = await resolveAppImageDaemonLaunch({
         entryPath,
@@ -230,11 +236,17 @@ export function createOutOfProcessLauncher(
 
       try {
         return await holdDaemonAdoptionLease(
-          { shutdown: () => terminateLaunchedDaemonChild(launched.child) },
+          {
+            shutdown: async () => {
+              await removeNodeDaemonRun(runtimeDir, launched.identity.launchNonce)
+              await terminateLaunchedDaemonChild(launched.child)
+            }
+          },
           { socketPath, tokenPath, pidPath, expectedIdentity: launched.identity }
         )
       } catch (error) {
         if (error instanceof DaemonEndpointOwnershipError) {
+          await removeNodeDaemonRun(runtimeDir, launched.identity.launchNonce)
           await terminateLaunchedDaemonChild(launched.child)
           unlinkOwnedDaemonPidFile(pidPath, launched.identity.pid, launched.identity.launchNonce)
           throw error

@@ -5,6 +5,8 @@ import { triggerError } from '../../../../platform/haptics/haptics'
 // Keep command-refusal causes only while the chat still shows the work that caused them.
 export type MobileNativeChatSendErrorDetails = {
   refusedWhile?: StructuredAgentSessionCommandRefusalCause
+  /** Sending the same message again can't work, so retry isn't offered. */
+  sameMessageFails?: true
 }
 
 export type MobileNativeChatSendErrorReporter = (
@@ -25,6 +27,7 @@ export function useMobileNativeChatSendError(args: {
   showToast: (message: string, durationMs?: number) => void
 }): {
   message: string | null
+  sameMessageFails: boolean
   show: MobileNativeChatSendErrorReporter
   clear: () => void
   keepWhile: (causes: MobileNativeChatCommandRefusalCauses | null) => void
@@ -96,6 +99,7 @@ export function useMobileNativeChatSendError(args: {
   }
   return {
     message: visibleError?.message ?? null,
+    sameMessageFails: visibleError?.sameMessageFails === true,
     show,
     clear,
     keepWhile,

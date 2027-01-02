@@ -32,21 +32,23 @@ async function copyMioId(
   }
 }
 
-/** Copies an Mio id the host resolves at click, `mio_session_id:<id>`; null resolves as a failure. */
+/** Copies a Mio id the host resolves at click, `mio_session_id:<id>`; null resolves as a failure. */
 export function CopyMioIdMenuItem({
   resolveMioSessionId,
   copy,
+  icon,
   onSettled
 }: {
   resolveMioSessionId: () => Promise<string | null>
   copy: CopyMioIdMenuItemCopy
+  icon?: React.ReactNode
   onSettled?: () => void
 }): React.JSX.Element {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <DropdownMenuItem onSelect={() => void copyMioId(resolveMioSessionId, copy, onSettled)}>
-          <Copy />
+          {icon}
           {copy.label}
         </DropdownMenuItem>
       </TooltipTrigger>
@@ -59,16 +61,23 @@ export function CopyMioIdMenuItem({
 
 /** Copies the chat's Mio session ID from the host: `mio_session_id:<root>`, which `/clear` keeps. */
 export function NativeChatCopyMioSessionIdMenuItem({
-  resolveMioSessionId
+  resolveMioSessionId,
+  icon,
+  inCopyIdSubmenu = false
 }: {
   resolveMioSessionId: () => Promise<string | null>
+  icon?: React.ReactNode
+  inCopyIdSubmenu?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   return (
     <CopyMioIdMenuItem
       resolveMioSessionId={resolveMioSessionId}
+      icon={icon ?? (inCopyIdSubmenu ? undefined : <Copy />)}
       copy={{
-        label: t('components.native-chat.contextMenu.copyMioSessionId', 'Copy Mio Session ID'),
+        label: inCopyIdSubmenu
+          ? t('components.terminalPane.TerminalContextMenu.copyMioSessionId', 'Mio Session ID')
+          : t('components.native-chat.contextMenu.copyMioSessionId', 'Copy Mio Session ID'),
         tooltip: t(
           'components.native-chat.contextMenu.mioSessionIdTooltip',
           "Mio's ID for this chat, separate from the agent CLI's own session ID. Agents use it to refer to each other through Mio."

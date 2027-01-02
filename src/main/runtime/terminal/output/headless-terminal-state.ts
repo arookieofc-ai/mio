@@ -192,6 +192,7 @@ export abstract class MioRuntimeWithCreatePtyHeadlessTerminalState extends MioRu
         })
         state.outputSequence = snapshot.seq
         seeded = true
+        await this.seedHeadlessTerminalImages(ptyId, state, snapshot.seq)
       })
       .catch(() => {
         // Best-effort: live bytes already chain behind this replacement state.
@@ -205,6 +206,7 @@ export abstract class MioRuntimeWithCreatePtyHeadlessTerminalState extends MioRu
           this.providerSnapshotPreferredPtys.delete(ptyId)
         }
       })
+    state.imagesSeeded = state.writeChain
   }
 
   protected resizeHeadlessTerminal(ptyId: string, cols: number, rows: number): void {

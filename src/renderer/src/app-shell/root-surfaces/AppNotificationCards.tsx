@@ -9,6 +9,7 @@ import { OverlayBoundary } from './app-root-surface-boundaries'
 import { useAppStore } from '../../store/index'
 import { isPairedWebClientWindow } from '../chrome/desktop-window-chrome'
 import { SidebarSectionsIntroHost } from '../../components/sidebar/sections-intro/SidebarSectionsIntroHost'
+import { ThreadsStatusTipHost } from '../../components/sidebar/threads/status-tip/ThreadsStatusTipHost'
 import { useAgentCliAutoUpdateState } from '../../components/agent-cli-update/use-agent-cli-auto-update-state'
 
 // Same pause as the CLI check, so the card stays out of launch.
@@ -92,6 +93,9 @@ export function AppNotificationCards({
             </OverlayBoundary>
           </Suspense>
         ) : null}
+        <OverlayBoundary boundaryId="overlay.threads-status-tip" resetKey={activeView}>
+          <ThreadsStatusTipHost suppressed={chatUiHereCornerCardOpen} />
+        </OverlayBoundary>
         {showAutoUpdateCard ? (
           <Suspense fallback={null}>
             <OverlayBoundary boundaryId="overlay.agent-cli-auto-update-card" resetKey={activeView}>

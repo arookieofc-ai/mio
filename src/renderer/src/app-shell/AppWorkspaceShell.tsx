@@ -1,4 +1,5 @@
 import { memo, Suspense, useCallback, useRef, useState } from 'react'
+import { usePromptHistoryOptOut } from '@/components/native-chat/prompt-history/use-prompt-history-opt-out'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
@@ -151,6 +152,7 @@ function HandToBotMount(): React.JSX.Element | null {
 
 function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
   const { activeView, activePendingCreationId, creationLayoutActive } = layout
+  usePromptHistoryOptOut()
   return (
     <>
       {activeView === 'settings' ? <Settings /> : null}

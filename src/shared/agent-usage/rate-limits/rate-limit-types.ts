@@ -79,6 +79,8 @@ export type UsageReadingAccount = {
 }
 
 export type UsageRateLimitMetadata = {
+  /** Restored readings can show a spent window, but cannot confirm available quota. */
+  hydrated?: boolean
   source?: UsageRateLimitSource
   attemptedSources?: UsageRateLimitSource[]
   failureKind?: UsageRateLimitFailureKind

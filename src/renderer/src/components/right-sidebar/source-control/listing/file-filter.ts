@@ -1,9 +1,8 @@
 import { isClipboardTextByteLengthOverLimit } from '../../../../../../shared/clipboard/clipboard-text'
 import {
-  includesComposedSearchText,
-  toComposedSearchQuery
+  matchesSearchWords,
+  toSearchWords
 } from '../../../../../../shared/quick-open/composed-search-text'
-
 export const SOURCE_CONTROL_FILE_FILTER_QUERY_MAX_BYTES = 2 * 1024
 
 export type SourceControlFileFilterState = {
@@ -13,6 +12,7 @@ export type SourceControlFileFilterState = {
 
 export type SourceControlPathEntry = {
   path: string
+  oldPath?: string
 }
 
 export function isSourceControlFileFilterQueryTooLarge(
@@ -43,6 +43,8 @@ export function filterSourceControlPathEntries<T extends SourceControlPathEntry>
   if (!filter.normalizedFilter) {
     return entries
   }
-  const query = toComposedSearchQuery(filter.normalizedFilter)
-  return entries.filter((entry) => includesComposedSearchText(entry.path.toLowerCase(), query))
+  const words = toSearchWords(filter.normalizedFilter)
+  return entries.filter(({ path, oldPath }) =>
+    matchesSearchWords(`${path}\n${oldPath ?? ''}`.toLowerCase(), words)
+  )
 }

@@ -10,37 +10,24 @@ import { pendingAcpResolution, type AcpRequestPresentation } from '../acp-dialec
 import { AcpRpcError } from '../transport/acp-errors'
 import { requireAcpQuestionAnswers } from './acp-question-presentation'
 
+import {
+  type Property,
+  type choiceSchema,
+  propertySchema,
+  isNumberField,
+  dateFieldFormat,
+  fieldLabel,
+  withinLimits,
+  textFieldValue,
+  fitsNumberField
+} from './acp-form-field-values'
+
 export const ACP_FORM_ELICITATION_METHOD = 'elicitation/create'
 const OTHER_SUFFIXES = ['__other', '_custom', '_other'] as const
 // A choice field listing this value takes its text from `<key>_other` (Droid's AskUser).
 const OTHER_CHOICE = 'other'
 const NOT_SHOWN_ANSWER = `Not shown to the user: Mio shows at most ${MAX_JOURNAL_GROUPED_PROMPT_QUESTIONS} questions at once. Ask again.`
 
-const choiceSchema = lazyZodSchema(() =>
-  z.looseObject({
-    const: z.string(),
-    title: z.string().optional(),
-    description: z.string().optional()
-  })
-)
-const propertySchema = lazyZodSchema(() =>
-  z.looseObject({
-    type: z.enum(['string', 'boolean', 'array', 'number', 'integer']),
-    title: z.string().optional(),
-    description: z.string().optional(),
-    format: z.string().optional(),
-    default: z.unknown().optional(),
-    minLength: z.number().optional(),
-    enum: z.array(z.string()).optional(),
-    oneOf: z.array(choiceSchema).optional(),
-    items: z
-      .looseObject({
-        enum: z.array(z.string()).optional(),
-        anyOf: z.array(choiceSchema).optional()
-      })
-      .optional()
-  })
-)
 const formSchema = lazyZodSchema(() =>
   z.object({
     mode: z.literal('form'),
@@ -53,7 +40,6 @@ const formSchema = lazyZodSchema(() =>
 )
 
 type Choice = { value: string; label: string; description?: string }
-type Property = z.infer<typeof propertySchema>
 type Field = {
   key: string
   otherKey?: string
@@ -89,23 +75,6 @@ function fieldChoices(
     throw unsupportedForm()
   }
   return choices
-}
-
-function isNumberField(property: Property): boolean {
-  return property.type === 'number' || property.type === 'integer'
-}
-
-// A number field sends its text as a number when it reads as one, otherwise as typed.
-function textFieldValue(property: Property, text: string): number | string {
-  if (!isNumberField(property)) {
-    return text
-  }
-  const value = Number(text)
-  return fitsNumberField(property, value) ? value : text
-}
-
-function fitsNumberField(property: Property, value: number): boolean {
-  return property.type === 'integer' ? Number.isInteger(value) : Number.isFinite(value)
 }
 
 // A boolean default names its Yes/No choice and an array default every choice it lists.
@@ -239,7 +208,9 @@ export function acpFormElicitationPresentation(
       ...(!choices
         ? {
             freeTextInput: {
-              ...(isNumberField(property) || (required.has(key) && (property.minLength ?? 0) >= 1)
+              ...(isNumberField(property) ||
+              (required.has(key) &&
+                ((property.minLength ?? 0) >= 1 || dateFieldFormat(property) !== undefined))
                 ? {}
                 : { allowEmpty: true }),
               ...defaultText(property),
@@ -282,7 +253,13 @@ export function acpFormElicitationPresentation(
           continue
         }
         if (!choices) {
-          content[key] = textFieldValue(properties[key]!, answer.other ?? '')
+          const property = properties[key]!
+          const format = dateFieldFormat(property)
+          const raw = answer.other ?? ''
+          const text = format ? raw.trim() : raw
+          if (text || !question.skippable || !(property.minLength || format)) {
+            content[key] = textFieldValue(property, text, fieldLabel(key, property))
+          }
           continue
         }
         const values = answer.optionIds.map(
@@ -295,12 +272,16 @@ export function acpFormElicitationPresentation(
           values.push(answer.other)
         }
         if (question.multiSelect) {
-          content[key] = values
+          content[key] = withinLimits(properties[key]!, values, fieldLabel(key, properties[key]!))
         } else if (values[0] !== undefined) {
           content[key] = properties[key]!.type === 'boolean' ? values[0] === 'true' : values[0]
         }
         if (otherKey && answer.other?.trim()) {
-          content[otherKey] = answer.other
+          content[otherKey] = textFieldValue(
+            properties[otherKey]!,
+            answer.other,
+            fieldLabel(otherKey, properties[otherKey]!)
+          )
         }
       }
       for (const key of keys.slice(MAX_JOURNAL_GROUPED_PROMPT_QUESTIONS)) {

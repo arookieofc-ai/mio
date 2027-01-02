@@ -20,6 +20,7 @@ import {
 } from '../mutations/fileExplorerUndoRedo'
 import {
   applyFileExplorerNavigation,
+  getFileExplorerPageSize,
   type SelectionMode
 } from './file-explorer-keyboard-navigation'
 import { keybindingMatchesAction } from '../../../../../../shared/keybindings/matching'
@@ -119,6 +120,12 @@ export function useFileExplorerKeys(opts: {
       return idx
     }
 
+    const getPageSize = (): number =>
+      getFileExplorerPageSize(
+        opts.containerRef.current,
+        selectFileExplorerRowLayout(useAppStore.getState()).height
+      )
+
     const focusInExplorer = (): boolean => {
       const el = document.activeElement
       if (!el || !opts.containerRef.current) {
@@ -199,12 +206,6 @@ export function useFileExplorerKeys(opts: {
       }
 
       if (inExplorer) {
-        const { height: rowHeight } = selectFileExplorerRowLayout(useAppStore.getState())
-        const viewportHeight =
-          e.key === 'PageUp' || e.key === 'PageDown'
-            ? opts.containerRef.current?.querySelector('[data-slot="scroll-area-viewport"]')
-                ?.clientHeight
-            : undefined
         if (
           applyFileExplorerNavigation(
             {
@@ -213,8 +214,8 @@ export function useFileExplorerKeys(opts: {
               selectedNode: selectedNodeRef.current,
               isExpanded: isDirExpanded,
               canToggleDirectories: canToggleDirectoriesRef.current,
-              pageSize: Math.max(1, Math.floor((viewportHeight ?? 0) / rowHeight) - 1),
               findFocusedIndex,
+              getPageSize,
               handlers: {
                 moveSelection: moveSelectionRef.current,
                 toggleDir: toggleDirRef.current,

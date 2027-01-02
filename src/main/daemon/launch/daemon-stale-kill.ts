@@ -19,6 +19,7 @@ import {
 } from '../endpoint/identity/daemon-pid-identity'
 import { hasErrorCode } from '../endpoint/identity/daemon-process-inspection'
 import { PROTOCOL_VERSION } from '../protocol/daemon-protocol-version'
+import { removeNodeDaemonRun } from './node-daemon-run-record'
 
 const KILL_WAIT_MS = 3_000
 const KILL_POLL_MS = 100
@@ -178,6 +179,8 @@ export async function killStaleDaemon(
             liveOwnerSurvived = true
           }
         } else {
+          // Remove the crash marker before SIGKILL: an app-killed daemon cannot remove it itself.
+          await removeNodeDaemonRun(runtimeDir, parsedPid.launchNonce ?? null)
           try {
             process.kill(pid, 'SIGKILL')
           } catch (error) {
@@ -216,6 +219,7 @@ export async function killStaleDaemon(
         )
         return { killed: false, liveOwnerSurvived: true }
       }
+      await removeNodeDaemonRun(runtimeDir, options.expectedOwner.launchNonce ?? null)
     }
     // Preserve endpoint probing below when the PID record cannot be inspected.
   }
@@ -228,6 +232,9 @@ export async function killStaleDaemon(
   // Fence removal to the inspected record so a concurrent replacement keeps its ownership.
   if (recordedOwner) {
     await unlinkOwnedDaemonPidFileAsync(pidPath, recordedOwner.pid, recordedOwner.launchNonce)
+    if (killedDaemon) {
+      await removeNodeDaemonRun(runtimeDir, recordedOwner.launchNonce ?? null)
+    }
   }
 
   // Only publishers replace dead endpoints; this probe is advisory and never removes another daemon's name.

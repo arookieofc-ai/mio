@@ -7,6 +7,7 @@ import { TextField } from '../../components/composer-input/TextField'
 import { SheetHeader } from '../../components/nav-bar/SheetHeader'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useBackClaim } from '../../navigation/use-back-claim'
+import { useBotDraftBack } from '../use-bot-draft-back'
 import { SettingsNote, SettingsSection } from '../../settings/settings-screen-frame'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { botAgentLabel } from '../mobile-bot-sheet-copy'
@@ -30,10 +31,19 @@ export function MobileBotAddToolPage(props: {
   const [source, setSource] = useState(props.preset?.source ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  useBackClaim(() => {
-    if (!saving) {
+  const guard = useBotDraftBack(
+    source !== (props.preset?.source ?? ''),
+    saving,
+    t('bots.tools.add', 'Add a tool'),
+    props.onCancel
+  )
+  const cancel = () => {
+    if (!saving && !guard.back()) {
       props.onCancel()
     }
+  }
+  useBackClaim(() => {
+    cancel()
     return true
   })
   const typed = source.trim()
@@ -64,7 +74,7 @@ export function MobileBotAddToolPage(props: {
       <SheetHeader
         title={t('bots.tools.add', 'Add a tool')}
         subtitle={`${botAgentLabel(props.bot.agent)} · ${props.hostName}`}
-        leading={{ label: t('common.cancel', 'Cancel'), onPress: props.onCancel, disabled: saving }}
+        leading={{ label: t('common.cancel', 'Cancel'), onPress: cancel, disabled: saving }}
         trailing={{
           label: t('bots.tools.addButton', 'Add'),
           onPress: add,
@@ -107,6 +117,7 @@ export function MobileBotAddToolPage(props: {
           <ListRow key="name" title={t('bots.tools.serverName', 'Server name')} value={name} />
         </SettingsSection>
       ) : null}
+      {guard.prompt}
     </>
   )
 }

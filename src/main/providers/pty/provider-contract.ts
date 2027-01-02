@@ -21,6 +21,7 @@ import type { PtyProcessInfo } from './process-info'
 import type { TerminalExitCause } from '../../../shared/terminal/pty/lifecycle/terminal-exit-cause'
 import type { WriteSettlement } from '../../../shared/terminal/pty/lifecycle/pty-write-settlement'
 import type { RuntimeTerminalProjection } from '../../../shared/terminal/runtime/runtime-terminal-contracts'
+import type { SavedKittyImage } from '../../daemon/emulation/kitty-image-screens'
 
 export type PtyProviderBufferSnapshotOptions = {
   scrollbackRows?: number
@@ -162,6 +163,7 @@ export type IPtyProvider = {
     id: string,
     opts?: PtyProviderBufferSnapshotOptions
   ) => Promise<PtyProviderBufferSnapshot | null>
+  getImages?: (id: string, paintedSeq?: number) => Promise<SavedKittyImage[]>
   supportsVisibleProjectionSnapshot?(id: string): boolean
   /** Whether this exact PTY can return a sequence-safe provider snapshot. */
   canProvideAuthoritativeBufferSnapshot?: (id: string) => boolean

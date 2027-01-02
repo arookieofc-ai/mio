@@ -53,6 +53,7 @@ export type PtySpawnResult = TerminalLaunchResult & {
   snapshotKittyKeyboardFlags?: number
   /** Main-reconciled renderer sequence for the flags attach boundary; providers cannot set this. */
   snapshotSeq?: number
+  providerSeq?: number
   /** Ordered ownership evidence proven by the provider snapshot. */
   snapshotTerminalOwner?: TerminalOwner
   /** Fresh-spawn cwd provenance only; in-process and never sent over the wire. */

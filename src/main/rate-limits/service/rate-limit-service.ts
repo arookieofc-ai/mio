@@ -3,6 +3,7 @@ import {
   type LocalAccountRuntimeTarget
 } from '../../../shared/agent-accounts/local-account-runtime'
 import type { RateLimitDesktopWindow } from './service-state'
+import type { ClaudeUsageCheckpoint } from './claude-usage-checkpoint'
 import { RateLimitServiceAccountRefresh } from './service-account-refresh'
 import type { AntigravityAccountUsageRecorder } from '../providers/antigravity/antigravity-account-usage'
 import {
@@ -31,6 +32,34 @@ import type { RateLimitState } from '../../../shared/agent-usage/rate-limits/rat
 import type { NetworkProxySettings } from '../../../shared/network/network-proxy'
 
 export class RateLimitService extends RateLimitServiceAccountRefresh {
+  private checkpointSubscription?: () => void
+  private checkpointGeneration = 0
+
+  async restoreClaudeUsage(checkpoint: ClaudeUsageCheckpoint): Promise<void> {
+    const generation = ++this.checkpointGeneration
+    this.checkpointSubscription?.()
+    await checkpoint.restore(
+      () => this.getState(),
+      (id, active, reading) => {
+        if (generation !== this.checkpointGeneration) {
+          return
+        }
+        if (active) {
+          this.state = { ...this.state, claude: reading }
+        } else {
+          this.inactiveClaudeCache.set(id, reading)
+        }
+      }
+    )
+    if (generation !== this.checkpointGeneration) {
+      return
+    }
+    this.checkpointSubscription = this.onStateChange((state) => {
+      void checkpoint.save(state)
+    })
+    this.pushToRenderer()
+  }
+
   geminiAccountChanged(): void {
     this.geminiFetchGeneration++
     this.updateState({ ...this.state, gemini: null })
@@ -202,6 +231,9 @@ export class RateLimitService extends RateLimitServiceAccountRefresh {
   }
 
   stop(): void {
+    this.checkpointGeneration++
+    this.checkpointSubscription?.()
+    this.checkpointSubscription = undefined
     this.abortActiveFetchCycle()
     this.queuedFetches.clear()
     this.inactiveClaudeFetching.clear()

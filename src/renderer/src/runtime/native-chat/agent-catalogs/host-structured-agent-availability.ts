@@ -3,6 +3,7 @@ import {
   decodeAgentSessionAvailabilityFrame,
   type AgentSessionAgentAvailability
 } from '../../../../../shared/agent-session/agent-discovery/agent-session-agent-availability'
+import { isEndResult } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { subscribeRuntimeRpc } from '../../rpc/subscriptions/runtime-rpc-subscribe'
 import { createVoidListenerSubscription } from '../../../../../shared/events/listener-set'
@@ -61,13 +62,17 @@ function open(key: string, resource: Resource, target: RuntimeClientTarget): voi
     resource.model = { state: 'received', byAgent }
     publish()
   }
+  const settlePendingUnavailable = (): void => {
+    settled()
+    if (resource.model.state === 'pending') {
+      resource.model = { state: 'unavailable' }
+      publish()
+    }
+  }
   const lose = (): void => {
     if (live()) {
       close()
-      if (resource.model.state === 'pending') {
-        resource.model = { state: 'unavailable' }
-        publish()
-      }
+      settlePendingUnavailable()
     }
   }
   resource.close = close
@@ -77,7 +82,14 @@ function open(key: string, resource: Resource, target: RuntimeClientTarget): voi
     {},
     {
       onEvent: (frame) => {
-        const byAgent = live() ? decodeAgentSessionAvailabilityFrame(frame) : null
+        if (!live()) {
+          return
+        }
+        if (isEndResult(frame)) {
+          lose()
+          return
+        }
+        const byAgent = decodeAgentSessionAvailabilityFrame(frame)
         if (byAgent) {
           settle(byAgent)
         }

@@ -53,6 +53,8 @@ import { TextTooltip } from '@/components/ui/tooltip'
 
 export default function SortableTab({
   agent: tabAgent,
+  isActive,
+  onActivate,
   isExpanded,
   onSetCustomTitle,
   onToggleExpand,
@@ -61,7 +63,6 @@ export default function SortableTab({
   includeTopTabBorder = true,
   canToggleViewMode = false,
   isChatView = false,
-  canSplitTerminal = true,
   namingFailure,
   closable = true,
   sizing = 'terminal',
@@ -74,17 +75,7 @@ export default function SortableTab({
   fork,
   ...menuProps
 }: SortableTabProps): React.JSX.Element {
-  const {
-    tab,
-    unifiedTabId,
-    groupId,
-    hasTabsToRight,
-    isActive,
-    isPinned,
-    onActivate,
-    onClose,
-    nativeChat
-  } = menuProps
+  const { tab, unifiedTabId, groupId, hasTabsToRight, isPinned, onClose, nativeChat } = menuProps
   const t = useTranslate()
   const canClose = closable && !isPinned
   const naming = useNativeChatNamingFailure(namingFailure)
@@ -372,7 +363,6 @@ export default function SortableTab({
             onRenameOpen={handleRenameOpen}
             canToggleViewMode={canToggleViewMode}
             isChatView={isChatView}
-            canSplitTerminal={canSplitTerminal}
           />
         </React.Suspense>
       ) : null}

@@ -1,5 +1,5 @@
 import type { CommandHandler } from '../../dispatch/dispatch'
-import { printOrchestrationCommand } from '../agent-view'
+import { formatFieldPairs, printOrchestrationCommand } from '../agent-view'
 import {
   getOptionalJsonFlag,
   getOptionalStringFlag,
@@ -10,6 +10,7 @@ import {
   resolveCoordinatorTerminalHandle,
   runScopedSessionCaller
 } from '../identity/terminal-identity'
+import { escapeTerminalControlCharacters } from '../../../shared/terminal/output/terminal-control-character-escape'
 
 export const ORCHESTRATION_GATE_HANDLERS: Record<string, CommandHandler> = {
   'orchestration gate-create': async ({ flags, client, cwd, json }) => {
@@ -54,7 +55,14 @@ export const ORCHESTRATION_GATE_HANDLERS: Record<string, CommandHandler> = {
       ? runScopedSessionCaller(flags)
       : await resolveCoordinatorTerminalHandle(flags, cwd, client)
     const result = await client.call<{
-      gates: { id: string; task_id: string; question: string; options?: string; status: string }[]
+      gates: {
+        id: string
+        task_id: string
+        question: string
+        options?: string
+        status: string
+        resolution?: string | null
+      }[]
       count: number
       runId?: string
     }>('orchestration.gateList', {
@@ -83,7 +91,13 @@ export const ORCHESTRATION_GATE_HANDLERS: Record<string, CommandHandler> = {
         value.gates.length === 0
           ? 'No gates found.'
           : value.gates
-              .map((gate) => `${gate.id} task=${gate.task_id} [${gate.status}] "${gate.question}"`)
+              .map((gate) => {
+                const question = escapeTerminalControlCharacters(JSON.stringify(gate.question))
+                const row = `${gate.id} task=${gate.task_id} [${gate.status}] ${question}`
+                return gate.status === 'resolved' && gate.resolution?.trim()
+                  ? `${row} ${formatFieldPairs({ resolution: gate.resolution })}`
+                  : row
+              })
               .join('\n')
     )
   }

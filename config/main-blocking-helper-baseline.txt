@@ -777,8 +777,8 @@
 4 src/main/wsl/miod/wsl-miod-instance-adoption.ts
 3 src/main/zcode/zcode-plan-credential-commands.ts
 3 src/main/zcode/zcode-v2-plan-credentials.ts
-2 src/shared/agent-hook-listener/command-code-transcript.ts
-3 src/shared/agent-hook-listener/grok-result-discovery.ts
+2 src/shared/agent-hook-listener/providers/command-code/command-code-transcript.ts
+3 src/shared/agent-hook-listener/providers/grok/grok-result-discovery.ts
 1 src/shared/agent-hook-listener/normalization/normalize-hook-payload.ts
 4 src/shared/agent-hook-listener/pane-provider-session.ts
 4 src/shared/agent-hook-listener/provider-dispatch.ts

@@ -75,6 +75,10 @@ export abstract class RoutedDaemonPtyProviderBase {
     return (await this.providerFor(id).getBufferSnapshot?.(id, opts)) ?? null
   }
 
+  async getImages(id: string, paintedSeq?: number) {
+    return (await this.providerFor(id).getImages?.(id, paintedSeq)) ?? []
+  }
+
   supportsVisibleProjectionSnapshot(id: string): boolean {
     return this.providerFor(id).supportsVisibleProjectionSnapshot?.(id) === true
   }

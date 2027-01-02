@@ -11,7 +11,7 @@ import type { ParsedAgentStatusPayload } from '../../../shared/agent-status/cont
 import {
   ClaudeSessionContinuationTracker,
   resolvePaneClaudeContinuation
-} from '../../../shared/agent-hook-listener/claude-session-continuation'
+} from '../../../shared/agent-hook-listener/providers/claude/session-continuation/claude-session-continuation'
 import {
   isSameAgentProcess,
   type AgentProcessVerdict

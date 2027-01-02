@@ -2,7 +2,7 @@ import { getAutomationRunRepoId } from '../../../../../shared/automations/histor
 import type { Automation } from '../../../../../shared/automations/automation-definition'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { AutomationListRow } from './automation-list-row-identity'
-import { getAgentLabel } from '../authoring/automation-draft-model'
+import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import {
   automationListSearchIndexMatches,
   buildAutomationListSearchFingerprint,

@@ -1,3 +1,4 @@
+import type { TerminalBufferKind } from '../../../../shared/terminal/predictive-echo/contracts'
 import type { TerminalIdentityReadContext } from '../query/terminal-identity-read-context'
 import { MioRuntimeWithRestoredAgentDialogScreen } from './restored-agent-dialog-screen'
 import type { TerminalBufferSnapshot } from '../../../../shared/terminal/replay/terminal-buffer-snapshot'
@@ -19,6 +20,40 @@ export abstract class MioRuntimeWithSerializeHeadlessTerminalBuffer extends MioR
     string,
     { count: number; exited: RuntimeHeadlessTerminal | null }
   >()
+
+  async readPlaceholderImageCommands(
+    handle: string,
+    ids: readonly number[],
+    screen: TerminalBufferKind,
+    paintedSeq?: number,
+    expectedIncarnationId?: string
+  ): Promise<string[]> {
+    const ptyId = this.resolveLiveLeafForHandle(handle)?.ptyId
+    const state = ptyId ? this.headlessTerminals.get(ptyId) : undefined
+    const pty = ptyId ? this.ptysById.get(ptyId) : undefined
+    if (
+      !ptyId ||
+      !state ||
+      !pty?.connected ||
+      (expectedIncarnationId && pty.incarnationId !== expectedIncarnationId)
+    ) {
+      return []
+    }
+    const { incarnationId } = pty
+    const generation = this.getPtyLifecycleGeneration(ptyId)
+    await state.imagesSeeded
+    if (
+      this.headlessTerminals.get(ptyId) !== state ||
+      this.ptysById.get(ptyId) !== pty ||
+      pty.incarnationId !== incarnationId ||
+      this.getPtyLifecycleGeneration(ptyId) !== generation ||
+      !pty.connected ||
+      this.resolveLiveLeafForHandle(handle)?.ptyId !== ptyId
+    ) {
+      return []
+    }
+    return state.emulator.placeholderImages.replayCommands(new Set(ids), screen, paintedSeq)
+  }
 
   protected async serializeHeadlessTerminalBuffer(
     ptyId: string,
@@ -50,6 +85,7 @@ export abstract class MioRuntimeWithSerializeHeadlessTerminalBuffer extends MioR
       // Why: normal history is separated from an active alternate frame, so the
       // caller's scrollback policy can be honored without painting it into alt.
       const scrollbackRows = opts.scrollbackRows ?? 0
+      state.emulator.placeholderImages.markSnapshot(state.outputSequence)
       const snapshot = state.emulator.getSnapshot({ scrollbackRows })
       const terminalOwner = state.ownership.owner
       const pendingEscapeTailAnsi =

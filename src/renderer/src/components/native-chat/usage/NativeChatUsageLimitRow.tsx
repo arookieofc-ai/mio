@@ -197,7 +197,7 @@ function UsageLimitCard({
   // Historical rows pass no time, so they never schedule a wake.
   const passed = useUsageLimitContinueClock(manualAt)
   // Continue can apply before the provider's reset (an account switch); only the reset itself
-  // says the agent has usage again. Its own wake runs only when it is a different moment.
+  // says the limit has reset. Its own wake runs only when it is a different moment.
   const resetAt = active ? (validResetAt(limit?.resetsAt) ?? undefined) : undefined
   const resetIsManual = resetAt === manualAt
   const resetPassedAlone = useUsageLimitContinueClock(resetIsManual ? undefined : resetAt)
@@ -324,7 +324,14 @@ function UsageLimitCard({
             aria-hidden="true"
             className="min-w-0 flex-1 leading-tight @min-[400px]:flex @min-[400px]:items-baseline @min-[400px]:gap-1.5"
           >
-            <span className="line-clamp-2 font-semibold text-chat-foreground [overflow-wrap:normal] @min-[400px]:shrink-0">
+            <span
+              className={cn(
+                'font-semibold text-chat-foreground @min-[400px]:shrink-0',
+                phase === 'ready'
+                  ? 'text-balance wrap-anywhere'
+                  : 'line-clamp-2 [overflow-wrap:normal]'
+              )}
+            >
               {words.title}
             </span>
             {words.subline ? (

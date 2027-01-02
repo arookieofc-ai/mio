@@ -32,11 +32,13 @@ import { remarkNativeChatListItemNumbers } from './native-chat-markdown-list-ite
 import { NativeChatLinkPeek } from '../links/previews/NativeChatLinkPeek'
 import {
   createNativeChatMentionExtension,
+  NativeChatInvocationsContext,
   NativeChatMentionEveryoneContext,
   NativeChatMentionNamesContext,
   NativeChatSlackPeopleContext,
   withBoundBotMentions
 } from '../native-chat-markdown-mentions'
+import type { NativeChatInvocations } from './native-chat-invocation-tokens'
 import type { SlackPeople } from '../../../../../shared/connectors/slack-message-markup'
 import { NativeChatLinkPeekContext } from '../links/previews/native-chat-link-peek-context'
 import { useNativeChatLinkClick } from '../links/actions/native-chat-link-click-context'
@@ -74,6 +76,8 @@ type NativeChatMarkdownProps = Omit<
   rowKey?: string
   /** The content is a Slack message's drawn form: its mention links draw as mentions. */
   slackMentions?: boolean
+  /** Highlight a leading `/command` and known skill invocations in sent user messages. */
+  chipInvocations?: boolean
   /** False keeps the fade's word elements (a held selection's) but animates nothing. */
   fadeAnimates?: boolean
 }
@@ -86,15 +90,17 @@ function withFileDestinations(
   mentionNames: readonly string[] | null,
   everyone = true,
   slackMentions = false,
-  slackPeople: SlackPeople | null = null
+  slackPeople: SlackPeople | null = null,
+  invocations: NativeChatInvocations | null = null
 ): CommentMarkdownExtension {
-  const names = mentionNames ?? (slackMentions || slackPeople ? NO_NAMES : null)
+  const names = mentionNames ?? (slackMentions || slackPeople || invocations ? NO_NAMES : null)
   const mentions = names
     ? createNativeChatMentionExtension(
         names,
         everyone && names.length > 0,
         slackMentions,
-        slackPeople
+        slackPeople,
+        invocations
       )
     : null
   return {
@@ -185,7 +191,8 @@ function createNativeChatImageExtension(
   mentionNames: readonly string[] | null,
   everyone: boolean,
   slackMentions: boolean,
-  slackPeople: SlackPeople | null
+  slackPeople: SlackPeople | null,
+  invocations: NativeChatInvocations | null
 ): CommentMarkdownExtension {
   const Anchor = createDocumentCommentMarkdownComponents(onLinkClick).a
   const base = withFileDestinations(
@@ -193,7 +200,8 @@ function createNativeChatImageExtension(
     mentionNames,
     everyone,
     slackMentions,
-    slackPeople
+    slackPeople,
+    invocations
   )
   return {
     ...base,
@@ -245,6 +253,7 @@ export function NativeChatMarkdown({
   content,
   variant,
   slackMentions = false,
+  chipInvocations = false,
   fadeAnimates = true,
   ...props
 }: NativeChatMarkdownProps): React.JSX.Element {
@@ -256,6 +265,8 @@ export function NativeChatMarkdown({
   // A Slack message's drawn form has its tokens drawn already.
   const chatSlackPeople = useContext(NativeChatSlackPeopleContext)
   const slackPeople = slackMentions ? null : chatSlackPeople
+  const chatInvocations = useContext(NativeChatInvocationsContext)
+  const invocations = chipInvocations ? chatInvocations : null
   const extension = useMemo(
     () =>
       variant === 'document'
@@ -265,10 +276,27 @@ export function NativeChatMarkdown({
             mentionNames,
             everyone,
             slackMentions,
-            slackPeople
+            slackPeople,
+            invocations
           )
-        : withFileDestinations(visualExtension, mentionNames, everyone, slackMentions, slackPeople),
-    [everyone, mentionNames, onLinkClick, slackMentions, slackPeople, variant, visualExtension]
+        : withFileDestinations(
+            visualExtension,
+            mentionNames,
+            everyone,
+            slackMentions,
+            slackPeople,
+            invocations
+          ),
+    [
+      everyone,
+      invocations,
+      mentionNames,
+      onLinkClick,
+      slackMentions,
+      slackPeople,
+      variant,
+      visualExtension
+    ]
   )
   const fileLinkExists = useNativeChatFileLinkExists(
     linkifyFilePaths && onLinkClick !== undefined,

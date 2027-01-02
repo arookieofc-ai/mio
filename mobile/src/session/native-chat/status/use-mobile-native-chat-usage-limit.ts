@@ -50,6 +50,61 @@ export type MobileNativeChatUsageLimit = {
 
 const noSubscription = (): (() => void) => () => {}
 
+/** True once `at` has passed; while `live`, re-renders at that moment. */
+function useUsageLimitTimePassed(at: number | undefined, live: boolean): boolean {
+  const subscribe = useCallback(
+    (passed: () => void) => {
+      if (!live || at === undefined) {
+        return noSubscription()
+      }
+      const wait = at - Date.now()
+      if (wait <= 0) {
+        return noSubscription()
+      }
+      const timer = setTimeout(passed, Math.min(wait, 2_147_483_647))
+      return () => clearTimeout(timer)
+    },
+    [at, live]
+  )
+  const read = () => at !== undefined && Date.now() >= at
+  return useSyncExternalStore(subscribe, read, read)
+}
+
+/** Which times the row names and acts on; only the current limit's row has `actions`. */
+export function useLimitTimes(
+  actions: Pick<
+    MobileNativeChatUsageLimit,
+    'autoContinue' | 'continueAt' | 'limitedAccount'
+  > | null,
+  resetsAt: number | undefined
+) {
+  const live = actions !== null
+  // Continue applies at the cut's own reset, or earlier once the host says the chat moved accounts;
+  // a move onto an account itself out of quota waits for that account, even past this reset.
+  const movedOutOfQuota = actions?.limitedAccount !== undefined
+  const resetAt =
+    resetsAt !== undefined && actions?.continueAt !== undefined
+      ? movedOutOfQuota
+        ? actions.continueAt
+        : Math.min(resetsAt, actions.continueAt)
+      : resetsAt
+  const resetPassed = useUsageLimitTimePassed(resetAt, live)
+  // The line names the reset Mio waits for.
+  const shownAt =
+    actions?.autoContinue || movedOutOfQuota ? (actions?.continueAt ?? resetsAt) : resetsAt
+  const sameTime = shownAt === resetAt
+  const shownLaterPassed = useUsageLimitTimePassed(sameTime ? undefined : shownAt, live)
+  const shownPassed = sameTime ? resetPassed : shownLaterPassed
+  // Continue can apply before this limit's own reset; only past both has the limit reset.
+  const ownResetPassed = useUsageLimitTimePassed(shownAt === resetsAt ? undefined : resetsAt, live)
+  return {
+    resetPassed,
+    shownAt,
+    shownPassed,
+    hasReset: shownPassed && (shownAt === resetsAt || ownResetPassed)
+  }
+}
+
 export function useMobileNativeChatUsageLimit(
   chat: Pick<
     MobileStructuredAgentSessionArgs,

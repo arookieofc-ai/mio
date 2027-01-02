@@ -11,7 +11,6 @@ import {
   type PRCommentGroup
 } from '../../../../../../src/shared/source-control/review-comments/pr-comment-groups'
 import { isBotPRComment } from '../../../../../../src/shared/source-control/review-comments/pr-comment-audience'
-import { canAddRootComment } from './pr-comment-actions'
 import { buildPRCommentsResolutionPrompt } from '../../../../../../src/shared/source-control/review-comments/pr-comments-resolution-prompt'
 import { useMobileLaunchAgentLabel } from '../../../../session/agent-launch/use-mobile-launch-agent-label'
 import { useHostProtocolGates } from '../../../../components/host-connection/host-protocol-gates-context'
@@ -83,7 +82,6 @@ export function PrCommentsScreen({ tab, onBack, bottomInset = 0, onOpenFile }: S
   const { commentActions } = tab
   const isPr = details?.item.type === 'pr'
   const rowActions = usePrThreadActions(isPr ? commentActions : undefined, data?.pr.prRepo)
-  const canComment = isPr && canAddRootComment(data?.pr.state ?? null)
   const { hostCapabilities } = useHostProtocolGates()
   const hasBotFindings = unresolved.some((group) =>
     isBotPRComment(getPRCommentGroupRoot(group), tab.botAuthorOverrides)
@@ -159,7 +157,7 @@ export function PrCommentsScreen({ tab, onBack, bottomInset = 0, onOpenFile }: S
             />
           }
           footer={
-            canComment && data ? (
+            isPr && data ? (
               // The box sits outside the scroll view, so it lifts itself over the keyboard.
               <View
                 style={[

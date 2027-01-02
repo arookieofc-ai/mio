@@ -10,56 +10,34 @@ import { withAcpStartupDiagnostic } from './acp-startup-diagnostic'
 // chat never saw are added once.
 
 import { completeAcpHandshakeLink } from '../../options/acp-resume-cursor-sync'
-import type { StructuredAgentSessionAcquireInput } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { StructuredAgentSessionProviderOpenResult } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
 import {
+  createAcpSavedModelProbe,
+  failKeepingSavedAcpSession,
   ACP_REOPEN_FAILED,
   acpListedSessionFolder,
   acpReopenTakeover,
   acpSessionOtherFolder,
   acpSessionNotRestoredRow
 } from './acp-session-reopen-failure'
+import { AcpAgentError } from '../../transport/acp-errors'
 import { catchUpAcpHistory } from '../../history/acp-history-catch-up'
 import type { AcpLoadHistoryFrame } from '../../history/acp-history-replay'
 import { acpAgentName } from '../acp-structured-agent-definitions'
 import { probeAcpChildStops } from '../../turns/acp-structured-child-stop'
 import type { AcpStructuredConnection } from '../../process/acp-structured-connection'
 import type { AcpStructuredLane } from '../../journal/acp-structured-lane'
-import type { AcpStructuredLaunch } from '../../launch/acp-structured-launch-resolution'
-import type { AcpStructuredOptions } from '../../options/acp-structured-options'
-import type { AcpStructuredPrompts } from '../../requests/acp-structured-prompts'
 import { acpSessionStartMeta } from '../../launch/acp-session-meta'
 import {
   applyAcpStartPermissionMode,
   assertAcpOpenModelList,
   createAcpSessionOpener
 } from './acp-handshake-session-open'
-import type { AcpStructuredSessionAdapterDeps } from '../acp-structured-session-adapter-deps'
 import { AcpStructuredTurns } from '../../turns/acp-structured-turns'
-import type { AcpStructuredTurnsDeps } from '../../turns/acp-turn-dispatch-contract'
 import { acpModelRefusal } from '../../turns/acp-model-command'
-import { assertAcpStartingSession, type AcpStructuredChild } from '../children/acp-structured-child'
+import { assertAcpStartingSession } from '../children/acp-structured-child'
 
-type AcpHandshakeInput = {
-  acquire: StructuredAgentSessionAcquireInput
-  signal: AbortSignal
-  deps: AcpStructuredSessionAdapterDeps
-  generation: string
-  launch: AcpStructuredLaunch
-  connection: AcpStructuredConnection
-  options: AcpStructuredOptions
-  prompts: AcpStructuredPrompts
-  child: AcpStructuredChild
-  abandoned: () => boolean
-  lanes: {
-    create: (providerSessionId: string, attaching?: boolean) => AcpStructuredLane
-    clear: () => void
-    /** The attach window is over: what the agent replayed in it, when it was kept. */
-    finishLoad: () => AcpLoadHistoryFrame[] | null
-  }
-  onSettled: AcpStructuredTurnsDeps['settle']
-  onSessionLost: AcpStructuredTurnsDeps['sessionLost']
-}
+import type { AcpHandshakeInput } from './acp-handshake-input'
 
 export async function initializeAcpStructuredSession(
   input: AcpHandshakeInput
@@ -108,6 +86,7 @@ export async function initializeAcpStructuredSession(
   let started: Awaited<ReturnType<AcpStructuredConnection['start']>> | null = null
   let liveLane: AcpStructuredLane | null = null
   let takeover: Awaited<ReturnType<typeof acpReopenTakeover>> | null = null
+  let reopenRefusal: AcpAgentError | undefined
   let replayed: AcpLoadHistoryFrame[] | null = null
   const acceptSession = (accepted: NonNullable<typeof started>): void => {
     assertStarting()
@@ -177,6 +156,9 @@ export async function initializeAcpStructuredSession(
       }
       if (!started) {
         withAcpStartupDiagnostic(error, connection, spec.dialect)
+        if (error instanceof AcpAgentError) {
+          reopenRefusal = error
+        }
         takeover = await acpReopenTakeover(error, resume, {
           // An agent already exited, its output still draining, has no session to take over in.
           over: connection.closed || connection.exited || input.abandoned(),
@@ -199,6 +181,36 @@ export async function initializeAcpStructuredSession(
   }
   if (!liveLane) {
     throw new Error('ACP session did not open')
+  }
+  if (reopenRefusal && started.kind === 'new' && spec.dialect.savedModelMayReturn) {
+    const reason = await spec.dialect.savedModelMayReturn(
+      reopenRefusal,
+      options.read().models.map((model) => model.id),
+      (acquire.options ?? launch.intendedOptions)?.model,
+      createAcpSavedModelProbe({
+        dialect: spec.dialect,
+        connection,
+        options,
+        initialized,
+        launchVersion: launch.version,
+        replacementSessionId: started.sessionId,
+        signal: input.signal,
+        assertStarting,
+        timeoutMs: deps.optionWriteTimeoutMs
+      })
+    )
+    assertStarting()
+    if (reason) {
+      liveLane.dispose()
+      input.lanes.clear()
+      await failKeepingSavedAcpSession(
+        reason,
+        reopenRefusal,
+        connection,
+        initialized,
+        started.sessionId
+      )
+    }
   }
   assertAcpOpenModelList(spec, Boolean(connection.kept), options)
   // Only a load that reopened the chat's own conversation catches up, and only from what that

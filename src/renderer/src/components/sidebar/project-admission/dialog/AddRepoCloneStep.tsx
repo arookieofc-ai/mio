@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { RemoteFileBrowser } from '../../host-path-browser/RemoteFileBrowser'
+import { withTrailingSpaceKept } from '../../host-path-browser/remote-file-browser-entry-actions'
 import type { CloneFolderOverride } from '../clone-folder/use-clone-folder-override'
 import { CloneFolderNameField } from '../clone-folder/CloneFolderNameField'
 
@@ -79,7 +80,7 @@ export function CloneStep({
           runtimeEnvironmentId={runtimeEnvironmentId}
           initialPath={cloneDestination || '~'}
           onSelect={(path) => {
-            onDestChange(path)
+            onDestChange(withTrailingSpaceKept(path))
             setBrowsingDestination(false)
           }}
           onCancel={() => setBrowsingDestination(false)}

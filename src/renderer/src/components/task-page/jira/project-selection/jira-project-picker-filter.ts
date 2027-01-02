@@ -1,8 +1,8 @@
 import { isClipboardTextByteLengthOverLimit } from '../../../../../../shared/clipboard/clipboard-text'
 import type { JiraProject } from '../../../../../../shared/jira/jira-types'
 import {
-  includesComposedSearchText,
-  toComposedSearchQuery
+  matchesSearchWords,
+  toSearchWords
 } from '../../../../../../shared/quick-open/composed-search-text'
 
 export const JIRA_PROJECT_PICKER_QUERY_MAX_BYTES = 2 * 1024
@@ -52,11 +52,8 @@ export function filterJiraProjectPickerProjects({
   if (!trimmedQuery) {
     return [...projects]
   }
-  const searchQuery = toComposedSearchQuery(trimmedQuery)
+  const searchWords = toSearchWords(trimmedQuery)
   return projects.filter((project) =>
-    includesComposedSearchText(
-      getJiraProjectPickerSearchText(project, includeSiteName),
-      searchQuery
-    )
+    matchesSearchWords(getJiraProjectPickerSearchText(project, includeSiteName), searchWords)
   )
 }

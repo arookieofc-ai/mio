@@ -33,4 +33,9 @@ function getRegistryKey(root, path) {
   return byName
 }
 
-module.exports = { HK, getRegistryKey }
+/** Null when Windows gives none, or when the binary predates it. */
+function readLogonSid() {
+  return getAddon().logonSid?.() ?? null
+}
+
+module.exports = { HK, getRegistryKey, readLogonSid }

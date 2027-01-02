@@ -17,9 +17,7 @@ export type SortableTabMenuActions = {
   tabCount: number
   hasTabsToRight: boolean
   hasTabsToLeft: boolean
-  isActive: boolean
   isPinned: boolean
-  onActivate: (tabId: string) => void
   onClose: (tabId: string) => void
   onCloseOthers: (tabId: string) => void
   onCloseToRight: (tabId: string) => void
@@ -31,7 +29,6 @@ export type SortableTabMenuActions = {
   canToggleViewMode?: boolean
   isChatView?: boolean
   onToggleViewMode?: () => void
-  canSplitTerminal?: boolean
   nativeChat?: NativeChatTabSession
   /** False for a tab that stays open, such as a bot's Home; it also cannot be pinned or renamed. */
   closable?: boolean
@@ -43,6 +40,8 @@ export type SortableTabMenuActions = {
 
 export type SortableTabProps = SortableTabMenuActions & {
   tab: SortableTabModel
+  isActive: boolean
+  onActivate: (tabId: string) => void
   /** The tab's agent, resolved by the caller from its own source of truth (pane signals or the chat's provider). */
   agent: TerminalAgent | null
   isExpanded: boolean

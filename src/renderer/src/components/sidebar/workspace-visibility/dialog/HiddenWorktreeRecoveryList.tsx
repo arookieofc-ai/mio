@@ -11,6 +11,10 @@ import {
   getVisibleNonMioWorktrees
 } from '../../../../../../shared/worktree/visibility/external-worktree-inbox'
 import { relativePathInsideRoot } from '../../../../../../shared/file-access/cross-platform-path'
+import {
+  matchesSearchWords,
+  toSearchWords
+} from '../../../../../../shared/quick-open/composed-search-text'
 
 type Props = {
   repo: Repo
@@ -34,12 +38,11 @@ export default function HiddenWorktreeRecoveryList({
   const headingId = useId()
   const listRef = useRef<HTMLDivElement>(null)
   const hidden = getHiddenImportableExternalWorktrees(detected)
-  const normalizedQuery = query.trim().toLowerCase()
-  const filtered = normalizedQuery
-    ? hidden.filter(
-        (worktree) =>
-          worktree.displayName.toLowerCase().includes(normalizedQuery) ||
-          worktree.path.toLowerCase().includes(normalizedQuery)
+  const words = toSearchWords(query)
+  const searching = words.length > 0
+  const filtered = searching
+    ? hidden.filter(({ displayName, path }) =>
+        matchesSearchWords(`${displayName}\n${path}`.toLowerCase(), words)
       )
     : hidden
   const discoveredCount = hidden.length + getVisibleNonMioWorktrees(detected).length
@@ -160,7 +163,7 @@ export default function HiddenWorktreeRecoveryList({
           </span>
           <div className="min-w-0">
             <div className="text-[13px] font-medium">
-              {normalizedQuery
+              {searching
                 ? t(
                     'auto.components.sidebar.WorktreeVisibilityDialog.noMatches',
                     'No matching worktrees'
@@ -176,7 +179,7 @@ export default function HiddenWorktreeRecoveryList({
                     )}
             </div>
             <div className="text-xs text-muted-foreground">
-              {normalizedQuery
+              {searching
                 ? t(
                     'auto.components.sidebar.WorktreeVisibilityDialog.tryDifferentSearch',
                     'Try a different name or path.'

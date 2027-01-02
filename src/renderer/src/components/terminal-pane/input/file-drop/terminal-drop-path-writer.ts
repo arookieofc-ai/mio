@@ -5,7 +5,6 @@ import type { PtyTransport } from '../../pty-transport/pty-transport-types'
 import '../paste/terminal-bracketed-paste'
 import { wrapTerminalBracketedPasteText } from '../../../../../../shared/terminal/input/terminal-bracketed-paste-text'
 import {
-  canPasteImageDropPathRaw,
   formatImageDropPasteText,
   isImageDropPath
 } from '../../../../../../shared/terminal/input/image-path-paste'
@@ -50,23 +49,15 @@ export async function writeTerminalDropPathsToCapturedTarget({
       return { sentAnyPath, targetCurrent: false, pathsWritten, failureReason: 'target-stale' }
     }
     // TUIs detect image attachments from bracketed paths (like clipboard screenshots). Paste safe paths raw and shell-sensitive paths escaped; agents undo escapes. Control-byte paths that framing would alter, and non-images, stay typed and shell-escaped.
-    // Separate adjacent paths unless both are raw image frames: TUIs self-delimit those, but shells ignore frame boundaries and need a separator for escaped paths.
+    // Shells ignore bracketed paste boundaries between paths.
     const imagePasteText = isImageDropPath(path)
       ? formatImageDropPasteText(path, targetShell)
       : null
-    const pathIsRawPasteImage = imagePasteText === path
-    const nextPath = paths[index + 1]
-    const nextPathIsRawPasteImage =
-      nextPath !== undefined &&
-      isImageDropPath(nextPath) &&
-      canPasteImageDropPathRaw(nextPath, targetShell)
-    const needsSeparatorAfterImage =
-      nextPath !== undefined && !(pathIsRawPasteImage && nextPathIsRawPasteImage)
     const payload =
       imagePasteText !== null
         ? separateImagePasteFromFollowingText(
             wrapTerminalBracketedPasteText(imagePasteText),
-            needsSeparatorAfterImage
+            index < paths.length - 1
           )
         : `${shellEscapePath(path, targetShell)} `
     const writeResult = await runTerminalPasteOperationWithTimeout(

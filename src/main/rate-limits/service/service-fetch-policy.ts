@@ -1,5 +1,5 @@
 import { RateLimitServiceFetchTargets } from './service-fetch-targets'
-import { withoutResetWindows } from './service-result-policy'
+import { spentClaudeWindows, withoutResetWindows } from './service-result-policy'
 import {
   LIVE_CLAUDE_INGEST_DEDUPE_MS,
   MIN_REFETCH_MS,
@@ -98,7 +98,7 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
         ? { ...current, usageMetadata: { ...current.usageMetadata, retryAtMs } }
         : current
     }
-    return this.applyStalePolicy(fresh, previous)
+    return this.applyStalePolicy(fresh, current?.usageMetadata?.hydrated ? current : previous)
   }
 
   protected rememberClaudeAuthSnapshot(
@@ -123,6 +123,7 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
       return
     }
     const snapshot = {
+      readingAccount: authPreparation?.readingAccount,
       // System Default uses the user config folder without injecting a managed one.
       configDir: normalizeClaudeConfigDir(
         authPreparation?.envPatch.CLAUDE_CONFIG_DIR ??
@@ -180,7 +181,11 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
       return
     }
     // Kept snapshots can outlive a reset; never relabel a past-reset window as live.
-    const inherited = previous ? withoutResetWindows(previous, now) : null
+    const inherited = previous?.usageMetadata?.hydrated
+      ? spentClaudeWindows(previous, now)
+      : previous
+        ? withoutResetWindows(previous, now)
+        : null
     // Partial statusline payloads leave unreported windows unchanged.
     const session = freshSession ?? inherited?.session ?? null
     const weekly = freshWeekly ?? inherited?.weekly ?? null
@@ -242,9 +247,7 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
           credentialSource: previous?.usageMetadata?.credentialSource,
           retryAtMs: previous?.usageMetadata?.retryAtMs,
           authProvenance: snapshot.provenance,
-          ...(inherited?.usageMetadata?.readingAccount
-            ? { readingAccount: inherited.usageMetadata.readingAccount }
-            : {})
+          readingAccount: snapshot.readingAccount ?? inherited?.usageMetadata?.readingAccount
         }
       }
     })

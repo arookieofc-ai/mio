@@ -16,6 +16,7 @@ import { ListRow } from '../../components/list/ListGroup'
 import { SheetHeader } from '../../components/nav-bar/SheetHeader'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useBackClaim } from '../../navigation/use-back-claim'
+import { useBotDraftBack } from '../use-bot-draft-back'
 import { SettingsNote, SettingsSection } from '../../settings/settings-screen-frame'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { botAgentLabel } from '../mobile-bot-sheet-copy'
@@ -55,11 +56,22 @@ export function MobileBotEditToolPage(props: {
   const [readError, setReadError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const dirty =
+    draft !== null &&
+    loaded !== null &&
+    JSON.stringify(draft) !== JSON.stringify(draftFromServer(loaded.saved.server))
+  const editTitle = t('bots.tools.editTitle', 'Edit tool')
+  const guard = useBotDraftBack(dirty, saving, editTitle, props.onCancel)
+  const cancel = () => {
+    if (!saving && !guard.back()) {
+      props.onCancel()
+    }
+  }
   useBackClaim(() => {
     if (sub) {
       setSub(null)
-    } else if (!saving) {
-      props.onCancel()
+    } else {
+      cancel()
     }
     return true
   })
@@ -114,9 +126,9 @@ export function MobileBotEditToolPage(props: {
   }
   const header = (
     <SheetHeader
-      title={t('bots.tools.editTitle', 'Edit tool')}
+      title={editTitle}
       subtitle={`${botAgentLabel(bot.agent)} · ${props.hostName}`}
-      leading={{ label: t('common.cancel', 'Cancel'), onPress: props.onCancel, disabled: saving }}
+      leading={{ label: t('common.cancel', 'Cancel'), onPress: cancel, disabled: saving }}
       trailing={{
         label: t('bots.tools.save', 'Save'),
         onPress: save,
@@ -152,7 +164,7 @@ export function MobileBotEditToolPage(props: {
       <>
         <SheetHeader
           title={t('bots.tools.serverType', 'Server type')}
-          onBack={{ label: t('bots.tools.editTitle', 'Edit tool'), onPress: close }}
+          onBack={{ label: editTitle, onPress: close }}
         />
         <SettingsSection first radioGroup>
           <ListRow title={urlLabel} selected={url} onPress={() => patch({ mode: 'url' })} />
@@ -174,21 +186,18 @@ export function MobileBotEditToolPage(props: {
         fields={() => [{ label, required: true, maxLength: 64 }]}
         problem={([typed]) => {
           const next = typed.trim()
-          return props.taken.has(next)
-            ? {
-                text: t(
-                  'bots.tools.nameTaken',
-                  'A tool named {{name}} already exists. Choose another name.',
-                  { name: next }
-                ),
-                fix: {
-                  label: t('bots.tools.useName', 'Use {{name}}', {
-                    name: freeBotToolName(next, props.taken)
-                  }),
-                  values: [freeBotToolName(next, props.taken)]
-                }
-              }
-            : null
+          if (!props.taken.has(next)) {
+            return null
+          }
+          const free = freeBotToolName(next, props.taken)
+          return {
+            text: t(
+              'bots.tools.nameTaken',
+              'A tool named {{name}} already exists. Choose another name.',
+              { name: next }
+            ),
+            fix: { label: t('bots.tools.useName', 'Use {{name}}', { name: free }), values: [free] }
+          }
         }}
         onCancel={close}
         onDone={([next]) => patch({ name: next.trim() })}
@@ -390,6 +399,7 @@ export function MobileBotEditToolPage(props: {
       ) : url ? null : (
         <SettingsNote>{t('bots.tools.trust', 'Only add software you trust.')}</SettingsNote>
       )}
+      {guard.prompt}
     </>
   )
 }

@@ -193,6 +193,7 @@ export type RuntimePtyTitleTrackerEntry = {
 
 export type RuntimeHeadlessTerminal = {
   emulator: HeadlessEmulator
+  imagesSeeded?: Promise<void>
   outputSequence: number
   writeChain: Promise<void>
   ownership: PtyShellOwnershipMirror
@@ -239,4 +240,5 @@ export type HeadlessSeedMetadata = {
   preferProviderIfExisting?: boolean
   kittyKeyboardFlags?: number
   terminalOwner?: 'shell'
+  providerSeq?: number
 }

@@ -3,8 +3,8 @@ import { ChevronRight } from 'lucide-react'
 import type { GitStatusEntry } from '../../../../../../shared/git/status/git-status-types'
 import type { WorkspaceSpaceWorktree } from '../../../../../../shared/workspace-disk-space/workspace-space-types'
 import {
-  includesComposedSearchText,
-  toComposedSearchQuery
+  matchesSearchWords,
+  toSearchWords
 } from '../../../../../../shared/quick-open/composed-search-text'
 import { FileTypeIcon } from '../../../icons/FileTypeIcon'
 import { VirtualizedList } from '../../../ui/virtualized-list'
@@ -30,13 +30,10 @@ export function WorkspaceSpaceChanges({
   const t = useTranslate()
   const [query, setQuery] = useState('')
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
-  const normalizedQuery = query.trim().toLowerCase()
   const rows = useMemo(() => {
-    const composedQuery = toComposedSearchQuery(normalizedQuery)
-    return entries.filter((entry) =>
-      includesComposedSearchText(entry.path.toLowerCase(), composedQuery)
-    )
-  }, [entries, normalizedQuery])
+    const words = toSearchWords(query)
+    return entries.filter((entry) => matchesSearchWords(entry.path.toLowerCase(), words))
+  }, [entries, query])
   const fileCount = useMemo(() => new Set(entries.map((entry) => entry.path)).size, [entries])
   return (
     <Popover>

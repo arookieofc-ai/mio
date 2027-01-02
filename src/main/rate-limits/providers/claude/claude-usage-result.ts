@@ -4,6 +4,12 @@ import type {
 } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { emptyUsageResult } from '../empty-usage-result'
 
+export function claudeLoginRefused(reading: ProviderRateLimits): boolean {
+  return ['missing-credentials', 'missing-scope', 'no-subscription'].includes(
+    reading.usageMetadata?.failureKind ?? ''
+  )
+}
+
 export function abortedClaudeRateLimitResult(): ProviderRateLimits {
   return emptyUsageResult('claude', Date.now(), 'error', 'Rate-limit fetch aborted')
 }

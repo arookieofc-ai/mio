@@ -228,18 +228,14 @@ export class TerminalHost {
   }
 
   async getCwd(sessionId: string): Promise<string | null> {
-    return await resolveTerminalHostSessionCwd(
-      getAliveTerminalHostSession(this.sessions, sessionId)
-    )
+    const session = getAliveTerminalHostSession(this.sessions, sessionId)
+    return resolveTerminalHostSessionCwd(session)
   }
 
   // A vanished pane has no agent icon to display.
   getForegroundProcess(sessionId: string): string | null {
     const session = this.sessions.get(sessionId)
-    if (!session || !session.isAlive) {
-      return null
-    }
-    return session.getForegroundProcess()
+    return session?.isAlive ? session.getForegroundProcess() : null
   }
 
   inspectProcess(
@@ -288,6 +284,11 @@ export class TerminalHost {
 
   async getSettledSnapshot(sessionId: string, opts: TerminalSnapshotReadOptions = {}) {
     return getSettledTerminalHostSnapshot(this.sessions.get(sessionId), opts)
+  }
+
+  getImages(sessionId: string, paintedSeq?: number) {
+    const session = this.sessions.get(sessionId)
+    return session?.isAlive ? session.getImages(paintedSeq) : []
   }
 
   // Seed scan-authority handoff with the incomplete escape at the current stream position.

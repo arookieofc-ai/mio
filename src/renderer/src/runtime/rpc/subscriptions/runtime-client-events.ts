@@ -144,6 +144,8 @@ function isRuntimeClientEvent(
     message.type === 'workspaceMetadataSet' ||
     message.type === 'nativeChatLaunchDraftResolved' ||
     message.type === 'selectLaunchedChatInPlace' ||
+    message.type === 'localDesktopReveal' ||
+    message.type === 'cancelLocalDesktopReveal' ||
     message.type === 'terminalSideEffects' ||
     message.type === 'sshStateChanged' ||
     message.type === 'settingsFileStatusChanged' ||

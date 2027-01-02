@@ -127,6 +127,15 @@ export function createUiTrustActions(set: UISliceSet, _get: UISliceGet): Partial
     setWorktreeCardsIntroChoice: (choice) => set({ worktreeCardsIntroChoice: choice }),
     worktreeCardsIntroKeptHintOpen: false,
     setWorktreeCardsIntroKeptHintOpen: (open) => set({ worktreeCardsIntroKeptHintOpen: open }),
+    threadsStatusTipSeen: true,
+    markThreadsStatusTipSeen: () =>
+      set((s) => {
+        if (s.threadsStatusTipSeen) {
+          return s
+        }
+        window.api.ui.set({ threadsStatusTipSeen: true }).catch(console.error)
+        return { threadsStatusTipSeen: true }
+      }),
     claudeDiffPanelNoticeSeen: true,
     markClaudeDiffPanelNoticeSeen: () => markSeen('claudeDiffPanelNoticeSeen')
   }

@@ -24,6 +24,7 @@ import {
   MobileNativeChatReplyRevealsContext,
   useMobileNativeChatReplyReveals
 } from './transcript/tool-results/mobile-native-chat-reply-reveals'
+import { MobileNativeChatReplySheetsProvider } from './transcript/message-actions/MobileNativeChatReplySheets'
 import { MobileNativeChatRowOverlaysHost } from './transcript/message-actions/MobileNativeChatRowOverlaysHost'
 import type { MobileLinkOpenMode } from '../../storage/preferences'
 import { nativeChatAskRequiresTerminal } from '../../../../src/shared/native-chat/native-chat-agent-support'
@@ -403,7 +404,7 @@ function MobileNativeChatOverlayContent({
   )
   return (
     <MobileMarkdownSlackPeopleContext.Provider value={slackPeople}>
-      {chat}
+      <MobileNativeChatReplySheetsProvider>{chat}</MobileNativeChatReplySheetsProvider>
       {agySheet.sheet}
     </MobileMarkdownSlackPeopleContext.Provider>
   )

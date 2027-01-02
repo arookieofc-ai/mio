@@ -19,7 +19,8 @@ export function seedHeadlessTerminalFromSpawnResult(
       ...(typeof result.snapshotKittyKeyboardFlags === 'number'
         ? { kittyKeyboardFlags: result.snapshotKittyKeyboardFlags }
         : {}),
-      ...(result.snapshotTerminalOwner ? { terminalOwner: result.snapshotTerminalOwner } : {})
+      ...(result.snapshotTerminalOwner ? { terminalOwner: result.snapshotTerminalOwner } : {}),
+      ...(result.providerSeq !== undefined ? { providerSeq: result.providerSeq } : {})
     })
   } else if (
     result.coldRestore &&

@@ -21,7 +21,7 @@ type WorktreeScanKind = 'graph' | 'strict-graph' | 'lenient' | 'strict' | 'stric
 
 const worktreeScanGenerations = new Map<string, number>()
 
-function hasInFlightWorktreeScanForRepo(repoPath: string): boolean {
+export function hasInFlightWorktreeScanForRepo(repoPath: string): boolean {
   const keyPrefix = `${repoPath}\0`
   for (const key of inFlightWorktreeScans.keys()) {
     if (key.startsWith(keyPrefix)) {

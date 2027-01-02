@@ -19,6 +19,7 @@ export const ClientUiOneShotDismissalFields = {
   codexSharedSettingsNoticeSeen: lazyZodSchema(() => z.boolean().optional()),
   worktreeCardsUpdateNoticeSeen: lazyZodSchema(() => z.boolean().optional()),
   worktreeCardsIntroNoticeSeen: lazyZodSchema(() => z.boolean().optional()),
+  threadsStatusTipSeen: lazyZodSchema(() => z.boolean().optional()),
   speechModelUpdateNoticeSeen: lazyZodSchema(() => z.boolean().optional()),
   claudeDiffPanelNoticeSeen: lazyZodSchema(() => z.boolean().optional()),
   claudeAccountSignInNoticeSeen: lazyZodSchema(() => z.boolean().optional())

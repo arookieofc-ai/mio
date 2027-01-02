@@ -124,7 +124,7 @@ export type RuntimeNotifier = {
   setPaneTitle?(tabId: string, leafId: string, title: string | null): boolean
   focusTerminal(tabId: string, worktreeId: string, leafId?: string | null): void
   /** Raises the window onto a pane it shows; resolves false when the window does not know the worktree. */
-  revealTerminalPane?(target: TerminalPaneRevealTarget): Promise<boolean>
+  revealTerminalPane?(target: TerminalPaneRevealTarget, signal?: AbortSignal): Promise<boolean>
   /** `userInitiated` lets a chat tab move the window to another worktree. */
   focusEditorTab?(tabId: string, worktreeId: string, options?: { userInitiated: true }): void
   closeSessionTab?(tabId: string, worktreeId: string): void | Promise<void>

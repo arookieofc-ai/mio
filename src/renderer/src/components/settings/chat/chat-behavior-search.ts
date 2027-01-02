@@ -193,6 +193,24 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
       )
     ]
   },
+  promptHistory: {
+    targetSectionId: 'chat-prompt-history',
+    title: translate('components.settings.nativeChat.promptHistoryTitle', 'Prompt history'),
+    description: translate(
+      'components.settings.nativeChat.promptHistoryCopy',
+      'Keep your last 50 new-chat prompts on this device. Turning it off deletes them.'
+    ),
+    keywords: [
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.promptHistorySearchRecent',
+        'recent prompts'
+      ),
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.promptHistorySearchPrivacy',
+        'privacy'
+      )
+    ]
+  },
   promptSuggestions: {
     targetSectionId: 'chat-prompt-suggestions',
     title: translate('components.settings.nativeChat.promptSuggestionsTitle', 'Suggested prompts'),

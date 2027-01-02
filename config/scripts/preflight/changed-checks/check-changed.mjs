@@ -82,6 +82,9 @@ function gitShow(root, spec) {
     maxBuffer: 64 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'ignore']
   })
+  if (result.status === null) {
+    throw result.error ?? new Error(`git show stopped on ${result.signal}`)
+  }
   return result.status === 0 ? result.stdout : null
 }
 

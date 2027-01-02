@@ -9,6 +9,12 @@ export type RelayedWslHostTarget = {
 
 const PREFIX = 'relayed-wsl:'
 
+export function toRelayedWslHostEnvironmentId(target: RelayedWslHostTarget): string {
+  return `${PREFIX}${encodeURIComponent(target.pairedEnvironmentId)}:${encodeURIComponent(
+    target.hostEnvironmentId
+  )}`
+}
+
 /** Null for every other environment id, including a malformed relayed one. */
 export function parseRelayedWslHostEnvironmentId(
   environmentId: string | null | undefined

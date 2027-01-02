@@ -53,6 +53,9 @@ function resolveBase(root, requestedBase) {
       cwd: root,
       stdio: 'ignore'
     })
+    if (result.status === null) {
+      throw result.error ?? new Error(`git rev-parse stopped on ${result.signal}`)
+    }
     if (result.status === 0) {
       return candidate
     }

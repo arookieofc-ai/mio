@@ -3,7 +3,9 @@ import * as z from 'zod'
 import {
   durableDraftRow,
   fitsDeviceStore,
+  keepDurableDraftRow,
   pageDraftRowBackend,
+  releaseDurableDraftRow,
   resetDurableDraftRowsForTests,
   type DurableDraftRow
 } from './durable-draft-rows'
@@ -35,6 +37,8 @@ function notify(slot: Slot): void {
 function slotFor(key: string): Slot {
   const existing = slots.get(key)
   if (existing) {
+    // Reopened or edited before a pending release settled, so the row stays with this slot.
+    keepDurableDraftRow(key)
     return existing
   }
   const slot: Slot = {
@@ -72,6 +76,7 @@ function slotFor(key: string): Slot {
           return
         }
         slot.fields = { ...Object.fromEntries(restored), ...slot.fields }
+        keepDurableDraftRow(key)
         notify(slot)
       }
     })
@@ -92,6 +97,23 @@ export function readDurableDraftFields(key: string): DraftFields {
   return slots.get(key)?.fields ?? {}
 }
 
+/** Drops an unsubscribed empty slot once its row's reads and writes settle; reopening keeps it. */
+function releaseDurableDraftFieldSlot(key: string): void {
+  const slot = slots.get(key)
+  if (!slot || slot.listeners.size > 0 || Object.keys(slot.fields).length > 0) {
+    return
+  }
+  releaseDurableDraftRow(key, () => {
+    if (
+      slots.get(key) === slot &&
+      slot.listeners.size === 0 &&
+      Object.keys(slot.fields).length === 0
+    ) {
+      slots.delete(key)
+    }
+  })
+}
+
 /** Sets one field of a row, wherever it is shown; a send that settles after its form closed clears its own row. */
 export function updateDurableDraftField(
   key: string,
@@ -107,6 +129,7 @@ export function updateDurableDraftField(
     // A clear on a row the page couldn't read yet still removes what the store holds, so sent text can't come back.
     if (!next && Object.keys(slot.fields).length === 0) {
       slot.row.save('immediate')
+      releaseDurableDraftFieldSlot(key)
     }
     return
   }
@@ -115,6 +138,9 @@ export function updateDurableDraftField(
   notify(slot)
   // A cleared field is written at once, so sent text can't come back even when another field stays.
   slot.row.save(next ? 'deferred' : 'immediate')
+  if (!next && Object.keys(slot.fields).length === 0) {
+    releaseDurableDraftFieldSlot(key)
+  }
 }
 
 /**
@@ -136,6 +162,7 @@ export function useDurableDraftField(
       void slot.row.load()
       return () => {
         slot.listeners.delete(onChange)
+        releaseDurableDraftFieldSlot(key)
       }
     },
     [key]

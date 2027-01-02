@@ -148,6 +148,7 @@ export function bindHiddenOutputRestoreReset(session: ConnectPanePtySession): vo
       return
     }
     scrollRestore.valid = false
+    scrollRestore.stopImages?.()
     session.hiddenOutputSnapshotScrollRestore = null
     if (scrollRestore.started) {
       cancelTerminalScrollIntentBufferRebuildCompletions(session.pane.terminal)

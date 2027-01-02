@@ -15,7 +15,8 @@ export type DaemonReplaceReason = (typeof DAEMON_REPLACE_REASONS)[number]
 export const DAEMON_RETIRE_REASONS = ['died_respawn'] as const
 export type DaemonRetireReason = (typeof DAEMON_RETIRE_REASONS)[number]
 
-export const DAEMON_LIFECYCLE_TRANSITIONS = ['replaced', 'retired'] as const
+// `found_ended`: a prior Windows/Linux Node terminal daemon left its run marker without its process.
+export const DAEMON_LIFECYCLE_TRANSITIONS = ['replaced', 'retired', 'found_ended'] as const
 
 // Bucket counts to avoid fingerprinting heavy users; unknown covers unverifiable wedged/dead targets.
 export const DAEMON_LIFECYCLE_SESSION_BUCKETS = ['0', '1', '2-5', '6+', 'unknown'] as const

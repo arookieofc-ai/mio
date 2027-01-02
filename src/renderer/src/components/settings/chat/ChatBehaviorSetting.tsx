@@ -22,6 +22,8 @@ import {
   nativeChatScrollsToLatestOnSend,
   nativeChatShowsPromptSuggestions
 } from '../../../../../shared/native-chat/settings/native-chat-appearance-settings'
+import { needsPromptHistory } from '@/components/native-chat/prompt-history/prompt-history-offer'
+import { setPromptHistoryEnabled } from '@/components/native-chat/prompt-history/prompt-history'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { NativeChatHostSwitchSetting } from './NativeChatHostSwitchSetting'
@@ -57,6 +59,7 @@ export function ChatBehaviorSetting({
       AGENT_SESSION_USAGE_LIMIT_AUTO_CONTINUE_RUNTIME_CAPABILITY
     ) === 'supported'
   const entries = getChatBehaviorEntriesByKey()
+  const promptHistoryOffered = needsPromptHistory(settings)
   const rows = [
     ...(settings.nativeChatPermissionMode !== undefined
       ? [getChatPermissionSearchEntry(typedPermissions)]
@@ -71,6 +74,7 @@ export function ChatBehaviorSetting({
     entries.markNewMessages,
     entries.linkPreviews,
     entries.composerSpellcheck,
+    ...(promptHistoryOffered ? [entries.promptHistory] : []),
     entries.promptSuggestions,
     entries.shellEnvironment
   ]
@@ -84,6 +88,7 @@ export function ChatBehaviorSetting({
   const markNewMessages = nativeChatMarksNewMessages(settings)
   const linkPreviewsEnabled = settings.nativeChatLinkPreviews !== false
   const composerSpellcheckEnabled = settings.nativeChatComposerSpellcheck !== false
+  const promptHistoryEnabled = settings.nativeChatPromptHistory !== false
   const promptSuggestions = nativeChatShowsPromptSuggestions(settings)
   return (
     <SettingsGroup id="chat-behavior" title={getChatBehaviorTitle(t)}>
@@ -225,6 +230,16 @@ export function ChatBehaviorSetting({
           updateSettings({ nativeChatComposerSpellcheck: !composerSpellcheckEnabled })
         }
       />
+      {promptHistoryOffered ? (
+        <SearchableSwitch
+          {...entries.promptHistory}
+          id={entries.promptHistory.targetSectionId}
+          forceVisible={forceVisible}
+          className="max-w-none"
+          checked={promptHistoryEnabled}
+          onChange={() => void setPromptHistoryEnabled(!promptHistoryEnabled)}
+        />
+      ) : null}
       <SearchableSwitch
         {...entries.promptSuggestions}
         id={entries.promptSuggestions.targetSectionId}

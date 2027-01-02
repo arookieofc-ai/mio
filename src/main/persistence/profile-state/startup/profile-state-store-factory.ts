@@ -12,6 +12,7 @@ export type ProfileStateStoreFactoryOptions = {
   profileId: string
   storageAuthority?: AutomationStorageAuthority
   initializeHomeWorkspace?: boolean
+  serverProfile?: boolean
 }
 
 export class ProfileStateStoreFactoryError extends Error {

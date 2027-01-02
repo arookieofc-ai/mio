@@ -20,7 +20,8 @@ import { BotItemCommentMicContext } from './bot-item-comment-mic'
 import {
   readBotItemAskCardDraft,
   retireBotItemAskCardDraft,
-  saveBotItemAskCardDraft
+  saveBotItemAskCardDraft,
+  useBotItemAskCardOnPage
 } from './bot-item-ask-card-drafts'
 
 type OpenAsk = { askId: string; shape: BotItemQuestionShape; open: number[] }
@@ -125,6 +126,7 @@ export function useMobileBotItemAskSlot({
   fold: () => void
 } {
   const t = useMobileTranslation()
+  useBotItemAskCardOnPage(itemKey)
   const [folded, setFolded] = useState<string | null>(null)
   // As chat's card, it waits while dictation runs or lands in the box.
   const mic = useContext(BotItemCommentMicContext)

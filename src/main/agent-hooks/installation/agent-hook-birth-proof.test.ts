@@ -600,6 +600,8 @@ it('uses the saved choice when setup closes first, and cannot replay a settled C
 it('rechecks Later during the waiting flush and releases the unchanged CLI choice only once', async () => {
   const gate = gateFirstWrite()
   const store = createAsyncTestStore(makeTempDir('mio-birth-later-'), undefined, gate.writeDomains)
+  // New desktop profiles start in Chat; switch to Terminal before closing Later to exercise the CLI release.
+  store.updateSettings({ agentDefaultSurface: 'terminal' })
   const proof = startProof(store)
   await gate.started
   store.updateOnboarding({ closedAt: 1 })

@@ -1,5 +1,10 @@
 import * as z from 'zod'
-import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
+import {
+  lazyStrictZodObject,
+  lazyZodExtender,
+  lazyZodObject,
+  lazyZodSchema
+} from '../../schema/lazy-zod-schema'
 import { TERMINAL_KITTY_FILE_MAX_BYTES } from '../../terminal/images/terminal-kitty-file'
 import { OptionalFiniteNumber, OptionalString, requiredString } from '../rpc-param-primitives'
 import { OptionalExecutionHostId } from '../workspaces/worktree-params'
@@ -12,6 +17,12 @@ export const TerminalHandle = lazyZodObject(() => ({
 }))
 
 const extendTerminalHandle = lazyZodExtender(() => TerminalHandle)
+
+export const TerminalPlaceholderImages = extendTerminalHandle(() => ({
+  imageIds: z.array(z.number().int().min(0).max(0xffffff)).max(1024),
+  screen: z.enum(['normal', 'alternate']),
+  paintedSeq: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional()
+}))
 
 export const TerminalReadKittyFile = extendTerminalHandle(() => ({
   path: z
@@ -38,7 +49,13 @@ export const TerminalReveal = lazyZodObject(() => ({
   worktreeId: requiredString('Missing worktree id').pipe(z.string().max(1024)),
   tabId: requiredString('Missing tab id').pipe(z.string().max(128)),
   leafId: requiredString('Missing leaf id').pipe(z.string().max(128)).optional(),
+  expiresAt: z.number().int().positive().optional(),
   executionHostId: OptionalExecutionHostId
+}))
+
+export const TerminalRevealReply = lazyStrictZodObject(() => ({
+  requestId: z.uuid(),
+  revealed: z.boolean()
 }))
 
 /** Only inspectProcess accepts the decision-bearing process scan; sibling handle methods must not acquire this option. */

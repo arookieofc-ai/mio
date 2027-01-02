@@ -1,4 +1,5 @@
 import type { ChildProcess } from 'node:child_process'
+import { dirname } from 'node:path'
 import { beginDesktopHelper } from '../../runtime/bun-aot/desktop-aot-runtime'
 import { randomUUID } from 'node:crypto'
 import { isDurableDaemonScopeSupported } from '../process-scopes/daemon-cgroup-scope'
@@ -16,6 +17,8 @@ import { unlinkOwnedDaemonPidFileAsync } from './daemon-owned-artifact-cleanup'
 import { terminateLaunchedDaemonChild } from './terminate-launched-daemon-child'
 export { terminateLaunchedDaemonChild } from './terminate-launched-daemon-child'
 import { watchLaunchedDaemonExit } from './daemon-exit-record'
+import { removeNodeDaemonRun } from './node-daemon-run-record'
+import { noteObservedDaemonLaunchNonce } from '../observability/found-daemon-end'
 
 /** Default readiness IPC budget; callers may allow longer. */
 export const DAEMON_CHILD_STARTUP_TIMEOUT_MS = 10_000
@@ -196,6 +199,7 @@ async function launchDaemonChildAttempt(
       if (childPid !== undefined && childPid > 0) {
         await unlinkOwnedDaemonPidFileAsync(pidPath, childPid, launchNonce)
       }
+      await removeNodeDaemonRun(dirname(pidPath), launchNonce)
       reject(startupError)
     }
     function onReadyMessage(msg: unknown): void {
@@ -223,6 +227,7 @@ async function launchDaemonChildAttempt(
           ...readyIdentity,
           launchNonce
         }
+        noteObservedDaemonLaunchNonce(launchNonce)
         settled = true
         // Release listeners so they do not retain the launch closure.
         cleanupStartupListeners()

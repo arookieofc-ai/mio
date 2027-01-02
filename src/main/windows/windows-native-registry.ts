@@ -12,6 +12,7 @@ export type WindowsNativeRegistryModule = {
     root: number,
     path: string
   ) => Record<string, WindowsNativeRegistryValue | undefined> | null | undefined
+  readLogonSid?: () => string | null
 }
 
 export const WINDOWS_REG_SZ = 1

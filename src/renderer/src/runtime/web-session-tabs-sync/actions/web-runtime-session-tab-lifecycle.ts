@@ -41,6 +41,7 @@ import { redrawServerLayoutWorkspace } from '../../workspace-layout/server/serve
 import { userTabCloseParams } from '../closing/web-session-user-tab-close-params'
 
 export async function activateWebRuntimeSessionTab(args: {
+  expiresAt?: number
   worktreeId: string
   tabId: string
   environmentId?: string | null
@@ -148,6 +149,7 @@ function resolveTabEnvironmentId(environmentId: string | null | undefined): stri
 async function callWebRuntimeSessionTabMethod(
   method: 'session.tabs.activate' | 'session.tabs.close',
   args: {
+    expiresAt?: number
     worktreeId: string
     tabId: string
     environmentId?: string | null
@@ -208,6 +210,9 @@ async function callWebRuntimeSessionTabMethod(
   try {
     const { resolveHostSessionTabIdForWebSessionTab } =
       await import('../identity/tracking-mappings')
+    if (args.expiresAt !== undefined && Date.now() >= args.expiresAt) {
+      return 'failed'
+    }
     const state = useAppStore.getState()
     const hostTabId =
       resolveHostSessionTabIdForWebSessionTab(state, {
@@ -220,7 +225,8 @@ async function callWebRuntimeSessionTabMethod(
       // Why: suppress until the host confirms removal, else an in-flight pre-close snapshot flashes the tab back.
       closeIntentTabIds.add(hostTabId)
       recordWebSessionCloseIntent(intentOwner, args.worktreeId, hostTabId, Date.now())
-    } else if (!isClose && !frameDrawn) {
+    } else if (!isClose && !frameDrawn && args.expiresAt === undefined) {
+      // A time-bounded desktop reveal owns its own follow and cancellation.
       activationHostTabId = hostTabId
       recordWebSessionFocusIntent(
         intentOwner,
@@ -258,7 +264,10 @@ async function callWebRuntimeSessionTabMethod(
             ? userCloseParams
             : {})
       },
-      timeoutMs: WEB_SESSION_TAB_RPC_TIMEOUT_MS
+      timeoutMs:
+        args.expiresAt === undefined
+          ? WEB_SESSION_TAB_RPC_TIMEOUT_MS
+          : Math.max(1, args.expiresAt - Date.now())
     })
     const result = unwrapRuntimeRpcResult(
       response as RuntimeRpcResponse<RuntimeMobileSessionTabCloseResult | undefined>

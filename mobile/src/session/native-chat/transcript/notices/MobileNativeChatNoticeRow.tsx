@@ -292,6 +292,7 @@ export function MobileNativeChatNoticeRow({
           <MobileNativeChatUsageLimitRow
             notice={notice}
             text={lineText}
+            agentName={names.agentName}
             fontScale={fontScale}
             onLongPress={onLongPress}
             details={detail || payload ? diagnosticBody : null}
