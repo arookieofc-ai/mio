@@ -12,10 +12,7 @@ use crate::application_menu_spec::ids;
 #[serde(rename_all = "camelCase")]
 pub struct AppearanceChecksArgs {
     pub status_bar_visible: Option<bool>,
-    pub show_tasks_button: Option<bool>,
-    pub show_automations_button: Option<bool>,
     pub show_mobile_button: Option<bool>,
-    pub show_titlebar_app_name: Option<bool>,
 }
 
 /// Present fields in Appearance-submenu order; missing fields stay untouched
@@ -23,13 +20,7 @@ pub struct AppearanceChecksArgs {
 fn appearance_checks(args: &AppearanceChecksArgs) -> Vec<(&'static str, bool)> {
     [
         (ids::VIEW_TOGGLE_STATUS_BAR, args.status_bar_visible),
-        (ids::VIEW_APPEARANCE_TASKS, args.show_tasks_button),
-        (
-            ids::VIEW_APPEARANCE_AUTOMATIONS,
-            args.show_automations_button,
-        ),
         (ids::VIEW_APPEARANCE_MOBILE, args.show_mobile_button),
-        (ids::VIEW_APPEARANCE_TITLEBAR, args.show_titlebar_app_name),
     ]
     .into_iter()
     .filter_map(|(id, checked)| checked.map(|checked| (id, checked)))
@@ -63,10 +54,7 @@ mod tests {
     fn all_present() -> AppearanceChecksArgs {
         AppearanceChecksArgs {
             status_bar_visible: Some(true),
-            show_tasks_button: Some(false),
-            show_automations_button: Some(true),
             show_mobile_button: Some(false),
-            show_titlebar_app_name: Some(true),
         }
     }
 
@@ -76,10 +64,7 @@ mod tests {
             appearance_checks(&all_present()),
             vec![
                 (ids::VIEW_TOGGLE_STATUS_BAR, true),
-                (ids::VIEW_APPEARANCE_TASKS, false),
-                (ids::VIEW_APPEARANCE_AUTOMATIONS, true),
                 (ids::VIEW_APPEARANCE_MOBILE, false),
-                (ids::VIEW_APPEARANCE_TITLEBAR, true),
             ]
         );
     }

@@ -439,12 +439,12 @@ export type GlobalSettings = GlobalSettingsBase &
     runtimePairingInterface?: { name: string; address: string } | null
     /** Name this runtime reports to paired clients; empty uses the host's detected name. */
     machineName: string
-    /** Opt-in animated pet overlay; off unmounts it and renderer toggles apply immediately. */
-    experimentalPet: boolean
-    /** Legacy persisted key from before the sidekick -> pet rename; read only during migration, new writes use experimentalPet. */
+    /** Legacy persisted key from the retired pet overlay; kept optional so older profiles deserialize cleanly. */
+    experimentalPet?: boolean
+    /** Legacy persisted key from before the sidekick -> pet rename; kept optional so older profiles deserialize cleanly. */
     experimentalSidekick?: boolean
-    /** Experimental: left-sidebar Agents view — threaded feed of agent completions, blocking/unread state, worktree creation. */
-    experimentalActivity: boolean
+    /** Legacy persisted key from the retired Agents activity prototype; kept optional so older profiles deserialize cleanly. */
+    experimentalActivity?: boolean
     /** Experimental: pop-out Kanban dashboard for monitoring and opening agent terminals across worktrees. */
     experimentalAgentDashboardPopout?: boolean
     /** Experimental: panel beside chats and terminals listing the agents each agent works with; off mounts nothing. */

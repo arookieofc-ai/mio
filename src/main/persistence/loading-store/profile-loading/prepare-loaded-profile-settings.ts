@@ -40,12 +40,6 @@ export function prepareLoadedProfileSettings(
   ) {
     markNeedsSave()
   }
-  const experimentalActivityDefaultedOffForAllUsers =
-    parsed.settings?.experimentalActivityDefaultedOffForAllUsers === true
-  // Preserve the pre-graduation Agents-tab rollout boundary.
-  const migratedExperimentalActivity = experimentalActivityDefaultedOffForAllUsers
-    ? (parsed.settings?.experimentalActivity ?? false)
-    : false
   const autoRenameBranchFromWorkDefaultedOn =
     parsed.settings?.autoRenameBranchFromWorkDefaultedOn === true
   // Migrate default-on once so subsequent opt-outs survive.
@@ -242,7 +236,6 @@ export function prepareLoadedProfileSettings(
   return {
     editorFirstRailDefaultsMigrated,
     migratedPortugueseUiLanguage,
-    migratedExperimentalActivity,
     migratedAutoRenameBranchFromWork,
     migratedPluginSystemEnabled,
     migratedNestedWorkerMaxDepth,

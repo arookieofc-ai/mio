@@ -18,7 +18,6 @@ import {
   type ServeMioAppArgs
 } from '../../../../shared/remote-runtime/serve-supervisor/miod-serve-argv'
 import { MIO_SERVE_APPIMAGE_ENV } from '../../../../shared/remote-runtime/serve-supervisor/miod-server-launch-env'
-import { SPEECH_RECOGNIZER_DIR_ENV } from '../../../../shared/speech/native-recognizer/speech-recognizer-package'
 import { MIO_SERVE_SUPERVISED_ENV } from '../../../../shared/remote-runtime/serve-supervisor/serve-supervised-terminal-durability'
 
 /** A first run may download and verify the pinned Node; bound it well past that. */
@@ -76,8 +75,6 @@ export async function serveWithMiod(
   baseEnv: NodeJS.ProcessEnv,
   /** The app's browser client; the slot does not carry one, so miod serves it from here. */
   webClientRoot?: string,
-  /** miod’s slot has no speech recognizer; use the app’s copy. */
-  speechRecognizerDir?: string,
   appImagePath?: string
 ): Promise<number> {
   const spec: ProcessSpec = {
@@ -91,8 +88,6 @@ export async function serveWithMiod(
       // The desktop's profile: its instance lock makes the two refuse each other.
       MIO_USER_DATA: userDataPath,
       MIO_VERSION: selection.version,
-      // Always set: a value inherited from an Mio terminal would name another install's copy.
-      [SPEECH_RECOGNIZER_DIR_ENV]: speechRecognizerDir ?? '',
       [MIO_SERVE_APPIMAGE_ENV]: appImagePath ?? '',
       // A service manager restarts this server, so it must not run terminals that die with it.
       [MIO_SERVE_SUPERVISED_ENV]: args.supervise === true ? '1' : ''

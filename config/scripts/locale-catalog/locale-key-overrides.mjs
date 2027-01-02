@@ -38,7 +38,6 @@ const BASE_LOCALE_KEY_OVERRIDES = {
     '打开工作树面板',
     'ワークツリーパレットを開く'
   ),
-  'menu.exploreMio': cjk('Mio 둘러보기', '探索 Mio', 'Mio を探索'),
   'worktreeJumpPalette.matchLabel.issue': cjk('이슈', '议题', 'Issue'),
   'worktreeJumpPalette.matchLabel.comment': cjk('댓글', '评论', 'コメント'),
   'auto.hooks.useSettingsNavigationMetadata.13241992bd': cjk('일반', '通用', '一般'),
@@ -317,11 +316,6 @@ const BASE_LOCALE_KEY_OVERRIDES = {
     'Linear에 연결해 이슈를 탐색하고 연결합니다.',
     '连接 Linear 以浏览和链接议题',
     'Linear に接続してイシューを参照し、リンクします。'
-  ),
-  'menu.showTitlebarAppName': cjk(
-    '제목 표시줄 앱 이름 표시',
-    '显示标题栏应用名称',
-    'タイトルバーのアプリ名を表示'
   ),
   'auto.App.e81217c1b7': cjk('앱 이름 숨기기', '隐藏应用名称', 'アプリ名を非表示'),
   'auto.lib.fix.checks.agent.launch.9f00d7df0c': cjk(

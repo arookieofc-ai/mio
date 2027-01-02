@@ -1,15 +1,5 @@
 import { useId, useState } from 'react'
-import {
-  AlertCircle,
-  ChevronRight,
-  Clock3,
-  Loader2,
-  Minus,
-  Network,
-  RotateCw,
-  ShieldAlert,
-  X
-} from 'lucide-react'
+import { AlertCircle, ChevronRight, Clock3, Loader2, Minus, ShieldAlert, X } from 'lucide-react'
 import type { UpdateInstallBlocker } from '../../../../../shared/updater/update-status-types'
 import { Button } from '../../ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -23,7 +13,7 @@ export type UpdateErrmiordAction = {
 }
 
 export type UpdateErrmiordModel = {
-  variant?: 'default' | 'http1Compatibility' | 'security' | 'waiting'
+  variant?: 'default' | 'security' | 'waiting'
   blockers?: UpdateInstallBlocker[]
   deferLabel?: string
   /** 'dismiss' for cards with no status-bar entry to minimize to. */
@@ -50,12 +40,10 @@ export type UpdateErrmiordModel = {
 
 function ActionButton({
   action,
-  variant,
-  leadingIcon
+  variant
 }: {
   action: UpdateErrmiordAction
   variant: 'default' | 'outline'
-  leadingIcon?: React.ReactNode
 }) {
   return (
     <Button
@@ -67,7 +55,7 @@ function ActionButton({
       // Explicitly dim aria-disabled because ui/button styles only native disabled.
       className="flex-1 gap-1.5 aria-disabled:cursor-default aria-disabled:opacity-50"
     >
-      {action.isPending ? <Loader2 className="size-3.5 animate-spin" /> : leadingIcon}
+      {action.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null}
       {action.isPending && action.pendingLabel ? action.pendingLabel : action.label}
     </Button>
   )
@@ -100,15 +88,8 @@ export function UpdateErrmiordContent({
       {deferLabel}
     </Button>
   ) : null
-  const isCompatibility = variant === 'http1Compatibility'
   const isSecurity = variant === 'security'
-  const Icon = isCompatibility
-    ? Network
-    : isSecurity
-      ? ShieldAlert
-      : variant === 'waiting'
-        ? Clock3
-        : AlertCircle
+  const Icon = isSecurity ? ShieldAlert : variant === 'waiting' ? Clock3 : AlertCircle
   return (
     <div className="flex flex-col gap-3 p-4">
       <div className="flex items-start gap-3">
@@ -205,13 +186,7 @@ export function UpdateErrmiordContent({
       <div className="flex flex-col gap-2">
         <div className={compactActions ? 'flex justify-end gap-2 *:flex-none' : 'flex gap-2'}>
           {compactActions && deferButton}
-          {primaryAction && (
-            <ActionButton
-              action={primaryAction}
-              variant="default"
-              leadingIcon={isCompatibility ? <RotateCw className="size-3.5" /> : undefined}
-            />
-          )}
+          {primaryAction && <ActionButton action={primaryAction} variant="default" />}
           {!compactActions && deferButton}
           {secondaryAction && <ActionButton action={secondaryAction} variant="outline" />}
           {releaseUrl && (

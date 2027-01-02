@@ -79,7 +79,6 @@ const TAURI_MENU_LABEL_BINDINGS: readonly { id: string; i18nKey: string; baseTex
     baseText: 'Check for Updates...'
   },
   { id: 'help-crash-report', i18nKey: 'menu.reportCrash', baseText: 'Report Crash...' },
-  { id: 'help-feature-tour', i18nKey: 'menu.exploreMio', baseText: 'Explore Mio' },
   {
     id: 'help-setup-guide',
     i18nKey: 'menu.gettingStarted',
@@ -91,24 +90,9 @@ const TAURI_MENU_LABEL_BINDINGS: readonly { id: string; i18nKey: string; baseTex
   { id: 'view-reload', i18nKey: 'menu.reload', baseText: 'Reload' },
   { id: 'view-toggle-status-bar', i18nKey: 'menu.showStatusBar', baseText: 'Show Status Bar' },
   {
-    id: 'view-appearance-tasks',
-    i18nKey: 'menu.showTasksButton',
-    baseText: 'Show Tasks Button'
-  },
-  {
-    id: 'view-appearance-automations',
-    i18nKey: 'menu.showAutomationsButton',
-    baseText: 'Show Automations Button'
-  },
-  {
     id: 'view-appearance-mobile',
     i18nKey: 'menu.showMobileButton',
     baseText: 'Show Mio Mobile Button'
-  },
-  {
-    id: 'view-appearance-titlebar',
-    i18nKey: 'menu.showTitlebarAppName',
-    baseText: 'Show Titlebar App Name'
   }
 ]
 

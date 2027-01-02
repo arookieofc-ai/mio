@@ -237,7 +237,6 @@ const WINDOWS_BOUNDARY_PREFIXES = [
   'src/main/cli/launchers/cli-dev-launcher',
   'src/main/cli/wsl/',
   'src/main/codex/hooks/',
-  'src/main/external-editors/external-editor-launch',
   'src/main/mio-profiles/',
   'src/main/persistence/profile-state/',
   'src/main/runtime/files/watch/windows-file-watch',

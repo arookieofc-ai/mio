@@ -15,7 +15,6 @@ const {
 } = require('./scripts/native-build/windows/windows-pe-machine.cjs')
 const { adoptPackagedNativeBuildEntries } = require('./packaged-native-build-entries.cjs')
 const { runtimePackageExcludeFilter } = require('./packaged-windows-only-runtime-files.cjs')
-const { missingTranscribeCppPackages } = require('./packaged-transcribe-cpp.cjs')
 const {
   missingBareImports
 } = require('./scripts/runtime-verification/packaged-main/packaged-main-bare-imports.cjs')
@@ -46,8 +45,6 @@ const PACKAGED_RUNTIME_PACKAGE_ROOTS = [
   'yaml',
   'zod'
 ]
-// serve-sim drives iOS Simulator; its Mach-O addon fails Windows PE signing.
-const DARWIN_PACKAGED_RUNTIME_PACKAGE_ROOTS = ['serve-sim']
 /** The compiled binary each workspace Windows addon loads, relative to its package. */
 const WORKSPACE_WINDOWS_ADDON_BINARIES = [
   ['@mio/windows-notifications', 'build/Release/mio_windows_notifications.node'],
@@ -138,13 +135,6 @@ function resolvePackageJsonPath(packageName, fromDir = projectDir) {
   if (existsSync(nested)) {
     return nested
   }
-  // serve-sim exports middleware/state but no root; resolve package.json directly instead of require.resolve("serve-sim").
-  if (packageName === 'serve-sim') {
-    const direct = join(projectDir, 'node_modules', 'serve-sim', 'package.json')
-    if (existsSync(direct)) {
-      return direct
-    }
-  }
   let startDir
   try {
     startDir = dirname(
@@ -175,21 +165,6 @@ function readPackage(packageName, fromDir = projectDir) {
   }
 }
 
-function isKnownOmittedServeSimDependency(packageName, fromDir) {
-  if (packageName !== 'inspect-webkit') {
-    return false
-  }
-  const serveSimPackageJsonPath = join(projectDir, 'node_modules', 'serve-sim', 'package.json')
-  if (!existsSync(serveSimPackageJsonPath)) {
-    return false
-  }
-  try {
-    return realpathSync(fromDir) === realpathSync(dirname(serveSimPackageJsonPath))
-  } catch {
-    return false
-  }
-}
-
 function collectPackagedRuntimePackages(electronPlatformName = process.platform) {
   const packages = new Map()
   const visit = (packageName, fromDir = projectDir) => {
@@ -197,16 +172,7 @@ function collectPackagedRuntimePackages(electronPlatformName = process.platform)
       return
     }
 
-    let packageInfo
-    try {
-      packageInfo = readPackage(packageName, fromDir)
-    } catch (error) {
-      // Allow only known omitted serve-sim inspect-webkit dependency; other broken closures still fail packaging.
-      if (isKnownOmittedServeSimDependency(packageName, fromDir)) {
-        return
-      }
-      throw error
-    }
+    const packageInfo = readPackage(packageName, fromDir)
     if (packages.has(packageInfo.name)) {
       return
     }
@@ -220,7 +186,6 @@ function collectPackagedRuntimePackages(electronPlatformName = process.platform)
   // Why: cross-builds must select native dependencies from the artifact target, not the build host.
   const packageRoots = [
     ...PACKAGED_RUNTIME_PACKAGE_ROOTS,
-    ...(electronPlatformName === 'darwin' ? DARWIN_PACKAGED_RUNTIME_PACKAGE_ROOTS : []),
     ...(electronPlatformName === 'win32' ? WINDOWS_PACKAGED_RUNTIME_PACKAGE_ROOTS : [])
   ]
   for (const packageName of packageRoots) {
@@ -550,8 +515,6 @@ function assertPackagedNativeVariantsInstalled(electronPlatformName, electronArc
   const nodeModulesDir = join(projectDir, 'node_modules')
   const isInstalled = (name) => existsSync(join(nodeModulesDir, name, 'package.json'))
   const missing = []
-
-  missing.push(...missingTranscribeCppPackages(readPackage, electronPlatformName, architecture))
 
   // Why prefix, not equality: linux variants carry a libc suffix (watcher-linux-x64-glibc),
   // mirroring what prunePackagedParcelWatcher keeps.

@@ -7,7 +7,6 @@ import { readFile } from 'node:fs/promises'
 import { runProcessSync } from '@mio/process-host'
 import { build } from 'esbuild'
 import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '../..')
@@ -121,14 +120,5 @@ if (process.platform === 'darwin') {
     )
   }
 }
-
-const require = createRequire(import.meta.url)
-const { readPackage } = require('../../config/packaged-runtime-node-modules.cjs')
-const { copyPackagedTranscribeCpp } = require('../../config/packaged-transcribe-cpp.cjs')
-
-const nodeModulesDestination = join(resourceRoot, 'node_modules')
-rmSync(nodeModulesDestination, { recursive: true, force: true })
-mkdirSync(nodeModulesDestination, { recursive: true })
-copyPackagedTranscribeCpp(readPackage, resourceRoot, process.platform, process.arch)
 
 console.log(`Prepared Tauri runtime supervisor at ${output}`)

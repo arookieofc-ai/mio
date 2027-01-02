@@ -27,13 +27,12 @@ describe('tauri appearance menu sync', () => {
   it('pushes present checks in one command', async () => {
     await syncTauriAppearanceMenuAfterSettingsSaved({
       statusBarVisible: false,
-      showTasksButton: true,
-      showTitlebarAppName: false
+      showMobileButton: true
     })
 
     expect(native.invoke).toHaveBeenCalledTimes(1)
     expect(native.invoke).toHaveBeenCalledWith('mio_menu_set_appearance_checks', {
-      args: { statusBarVisible: false, showTasksButton: true, showTitlebarAppName: false }
+      args: { statusBarVisible: false, showMobileButton: true }
     })
   })
 

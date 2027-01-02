@@ -272,7 +272,7 @@ describe('tauri native bridge', () => {
     host.emit('mio:tauri-ui:openSetupGuide', null)
     host.emit('mio:tauri-ui:openFeatureTour', null)
     host.emit('mio:tauri-ui:openCrashReport', null)
-    host.emit('mio:tauri-ui:toggleAppearance', 'showTasksButton')
+    host.emit('mio:tauri-ui:toggleAppearance', 'showMobileButton')
 
     expect(paste).toHaveBeenCalledOnce()
     expect(selection).toHaveBeenCalledWith('select-all')
@@ -284,7 +284,7 @@ describe('tauri native bridge', () => {
     expect(setupGuide).toHaveBeenCalledOnce()
     expect(featureTour).toHaveBeenCalledOnce()
     expect(crashReport).toHaveBeenCalledOnce()
-    expect(appearance).toHaveBeenCalledWith('showTasksButton')
+    expect(appearance).toHaveBeenCalledWith('showMobileButton')
   })
 
   it('applies UI zoom through the Chromium-equivalent scale factor', async () => {

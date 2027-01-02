@@ -60,14 +60,10 @@ pub mod ids {
     pub const VIEW_TOGGLE_RIGHT_SIDEBAR: &str = "view-toggle-right-sidebar";
     pub const VIEW_TOGGLE_WORKTREE_PALETTE: &str = "view-toggle-worktree-palette";
     pub const VIEW_TOGGLE_STATUS_BAR: &str = "view-toggle-status-bar";
-    pub const VIEW_APPEARANCE_TASKS: &str = "view-appearance-tasks";
-    pub const VIEW_APPEARANCE_AUTOMATIONS: &str = "view-appearance-automations";
     pub const VIEW_APPEARANCE_MOBILE: &str = "view-appearance-mobile";
-    pub const VIEW_APPEARANCE_TITLEBAR: &str = "view-appearance-titlebar";
     pub const WINDOW_MINIMIZE: &str = "window-minimize";
     pub const WINDOW_ZOOM: &str = "window-zoom";
     pub const HELP_CRASH_REPORT: &str = "help-crash-report";
-    pub const HELP_FEATURE_TOUR: &str = "help-feature-tour";
     pub const HELP_SETUP_GUIDE: &str = "help-setup-guide";
     pub const HELP_ABOUT: &str = "help-about";
     pub const HELP_CHECK_FOR_UPDATES: &str = "help-check-for-updates";
@@ -347,18 +343,9 @@ pub fn application_menu_bar_for(platform: MenuPlatform) -> Vec<MenuSection> {
                             "Toggle Status Bar",
                         )),
                         MenuEntry::Separator,
-                        MenuEntry::Custom(checked(ids::VIEW_APPEARANCE_TASKS, "Show Tasks Button")),
-                        MenuEntry::Custom(checked(
-                            ids::VIEW_APPEARANCE_AUTOMATIONS,
-                            "Show Automations Button",
-                        )),
                         MenuEntry::Custom(checked(
                             ids::VIEW_APPEARANCE_MOBILE,
                             "Show Mio Mobile Button",
-                        )),
-                        MenuEntry::Custom(checked(
-                            ids::VIEW_APPEARANCE_TITLEBAR,
-                            "Show Titlebar App Name",
                         )),
                     ],
                 },
@@ -391,11 +378,6 @@ pub fn application_menu_bar_for(platform: MenuPlatform) -> Vec<MenuSection> {
             "Report Crash...",
         )),
         MenuEntry::Separator,
-        MenuEntry::Custom(custom(
-            ids::HELP_FEATURE_TOUR,
-            "Explore Mio",
-            "Explore Mio",
-        )),
         MenuEntry::Custom(custom(
             ids::HELP_SETUP_GUIDE,
             "Getting Started with Mio",
@@ -553,12 +535,8 @@ mod tests {
                 "help-about",
                 "help-check-for-updates",
                 "help-crash-report",
-                "help-feature-tour",
                 "help-setup-guide",
-                "view-appearance-automations",
                 "view-appearance-mobile",
-                "view-appearance-tasks",
-                "view-appearance-titlebar",
                 "view-force-reload",
                 "view-reload",
                 "view-toggle-devtools",
@@ -712,7 +690,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(checks.len(), 5);
+        assert_eq!(checks.len(), 2);
         assert!(checks.iter().all(|(_, checked)| *checked));
     }
 
