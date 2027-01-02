@@ -8,6 +8,7 @@ import { flattenCatalogEntries as flattenCatalog } from '../catalog-validation/f
 import { collectSourceFiles } from '../catalog-validation/verify-localization-catalog.mjs'
 
 const EN_CATALOG_PATH = path.join('src', 'renderer', 'src', 'i18n', 'locales', 'en.json')
+const MOBILE_EN_CATALOG_PATH = path.join('mobile', 'src', 'i18n', 'locales', 'en.json')
 const KO_OVERRIDES_PATH = path.join(
   'config',
   'scripts',
@@ -141,12 +142,18 @@ function catalogIncludesKey(catalog, key) {
 
 export async function pruneStaleKoreanKeyOverrides(root, english, fix = false) {
   const overridesPath = path.join(root, KO_OVERRIDES_PATH)
-  const overrides = JSON.parse(await fs.readFile(overridesPath, 'utf8'))
+  const [overrides, mobileEnglishCatalog] = await Promise.all([
+    fs.readFile(overridesPath, 'utf8').then(JSON.parse),
+    fs.readFile(path.join(root, MOBILE_EN_CATALOG_PATH), 'utf8').then(JSON.parse)
+  ])
+  const mobileEnglish = flattenCatalog(mobileEnglishCatalog)
   const explicit = overrides.overrides ?? overrides
   const staleDerived = (overrides.derivedKeys ?? []).filter(
-    (key) => !catalogIncludesKey(english, key)
+    (key) => !catalogIncludesKey(english, key) && !catalogIncludesKey(mobileEnglish, key)
   )
-  const staleExplicit = Object.keys(explicit).filter((key) => !catalogIncludesKey(english, key))
+  const staleExplicit = Object.keys(explicit).filter(
+    (key) => !catalogIncludesKey(english, key) && !catalogIncludesKey(mobileEnglish, key)
+  )
   const stale = [...staleDerived, ...staleExplicit]
   if (fix && stale.length > 0) {
     if (overrides.derivedKeys) {
@@ -163,12 +170,19 @@ export async function pruneStaleKoreanKeyOverrides(root, english, fix = false) {
 
 export async function deduplicateKoreanKeyOverrides(root, english) {
   const overridesPath = path.join(root, KO_OVERRIDES_PATH)
-  const [overrides, desktopKorean] = await Promise.all([
+  const relativePaths = [
+    'src/renderer/src/i18n/locales/ko.json',
+    'mobile/src/i18n/locales/ko.json',
+    'mobile/src/i18n/locales/en.json'
+  ]
+  const [overrides, desktopKorean, mobileKorean, mobileEnglishCatalog] = await Promise.all([
     fs.readFile(overridesPath, 'utf8').then(JSON.parse),
-    fs.readFile(path.join(root, 'src/renderer/src/i18n/locales/ko.json'), 'utf8').then(JSON.parse)
+    ...relativePaths.map((filePath) =>
+      fs.readFile(path.join(root, filePath), 'utf8').then(JSON.parse)
+    )
   ])
-  const koreanCatalogs = [flattenCatalog(desktopKorean)]
-  const englishCatalogs = [english]
+  const koreanCatalogs = [desktopKorean, mobileKorean].map((catalog) => flattenCatalog(catalog))
+  const englishCatalogs = [english, flattenCatalog(mobileEnglishCatalog)]
   const explicit = overrides.overrides ?? overrides
   const derived = []
   for (const [key, entry] of Object.entries(explicit)) {

@@ -1,0 +1,9 @@
+{
+  "platforms": ["ios", "android"],
+  "ios": {
+    "modules": ["MioMobileWebShellModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.miomobilewebshell.MioMobileWebShellModule"]
+  }
+}

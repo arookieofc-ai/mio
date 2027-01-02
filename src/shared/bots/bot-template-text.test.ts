@@ -40,9 +40,12 @@ describe('template words in the English catalogs', () => {
     return words
   }
 
-  it('src/renderer/src/i18n/locales/en.json holds exactly the templates’ English', () => {
-    expect(catalogWords('src/renderer/src/i18n/locales/en.json')).toEqual(expected)
-  })
+  it.each(['src/renderer/src/i18n/locales/en.json', 'mobile/src/i18n/locales/en.json'])(
+    '%s holds exactly the templates’ English',
+    (catalog) => {
+      expect(catalogWords(catalog)).toEqual(expected)
+    }
+  )
 })
 
 // A translator over the shipped zh catalog, as i18next resolves it: the catalog value, else the fallback.

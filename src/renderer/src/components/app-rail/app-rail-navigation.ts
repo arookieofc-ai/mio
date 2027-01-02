@@ -57,12 +57,14 @@ const CLOSE_PAGE: Record<Exclude<UISlice['activeView'], 'terminal'>, keyof PageC
 
 const DESTINATION_OPEN: Record<AppRailDestinationId, (state: AppState) => void> = {
   skills: (state) => state.openSkillsPage(),
-  plugins: (state) => state.openPluginsPage()
+  plugins: (state) => state.openPluginsPage(),
+  mobile: (state) => state.openMobilePage()
 }
 
 const DESTINATION_CLOSE: Record<AppRailDestinationId, (state: AppState) => void> = {
   skills: (state) => state.closeSkillsPage(),
-  plugins: (state) => state.closePluginsPage()
+  plugins: (state) => state.closePluginsPage(),
+  mobile: (state) => state.closeMobilePage()
 }
 
 /** Nearest earlier entry that is a live workspace (folder workspaces included), never a page view. */

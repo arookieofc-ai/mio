@@ -1,0 +1,79 @@
+import * as z from 'zod'
+import type { ExecutionHostHealth } from '../../../../src/shared/execution-host/execution-host-health'
+import { parseExecutionHostId } from '../../../../src/shared/execution-host/execution-host'
+import {
+  MOBILE_RELAY_HOST_WORKTREES_METHOD,
+  MOBILE_RELAY_HOSTS_LIST_METHOD,
+  type MobileRelayHost,
+  type MobileRelayHostRelay
+} from '../../../../src/shared/remote-runtime/relay/mobile-relay-hosts-contract'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
+import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
+import { worktreeCatalogSchema } from '../catalog/worktree-catalog-reply-schema'
+
+const HEALTH = [
+  'local',
+  'available',
+  'connecting',
+  'blocked',
+  'disconnected',
+  'error'
+] as const satisfies readonly ExecutionHostHealth[]
+const RELAY = [
+  'ready',
+  'update-needed',
+  'unavailable'
+] as const satisfies readonly MobileRelayHostRelay[]
+
+const runtimeHostIdSchema = z.custom<`runtime:${string}`>(
+  (value) => typeof value === 'string' && parseExecutionHostId(value)?.kind === 'runtime'
+)
+
+// New desktop union arms must not discard the entire server entry.
+const relayHostSchema = z.looseObject({
+  hostId: runtimeHostIdSchema,
+  label: z.string(),
+  health: z.enum(HEALTH).catch('error'),
+  relay: z.enum(RELAY).catch('unavailable'),
+  vmState: z
+    .enum(['provisioning', 'suspended', 'waking', 'resume_failed', 'provision_failed'])
+    .optional()
+    .catch(undefined),
+  stoppedOnDesktop: z.literal(true).optional().catch(undefined),
+  unavailableOnDesktop: z.literal(true).optional().catch(undefined),
+  installationId: z.string().optional().catch(undefined),
+  runtimeId: z.string().min(1).max(128).optional().catch(undefined),
+  rowChanges: z.literal(true).optional().catch(undefined),
+  wsl: z.looseObject({ distro: z.string() }).optional().catch(undefined)
+}) satisfies z.ZodType<MobileRelayHost>
+
+export const relayHostsListRead = deferredRpc.successOrSkip({
+  name: 'mobileRelay.hosts-or-skip',
+  method: MOBILE_RELAY_HOSTS_LIST_METHOD,
+  read: rpcResultVariant(
+    'relay-hosts',
+    z.looseObject({ hosts: z.array(z.unknown()) }).transform(({ hosts }) =>
+      hosts.flatMap((host) => {
+        const parsed = relayHostSchema.safeParse(host)
+        return parsed.success ? [parsed.data] : []
+      })
+    )
+  )
+})
+
+// worktrees: null means the desktop has not fetched the server’s rows yet.
+export const relayHostWorktreesRead = deferredRpc.successOrSkip({
+  name: 'mobileRelay.host-worktrees-or-skip',
+  method: MOBILE_RELAY_HOST_WORKTREES_METHOD,
+  read: rpcResultVariant(
+    'relay-host-worktrees',
+    z.looseObject({ worktrees: z.array(z.unknown()).nullable() })
+  )
+})
+
+// Snapshot replies may be unchanged or a row delta, so no field is required here.
+export const relayHostWorktreeSnapshotRead = deferredRpc.successOrSkip({
+  name: 'mobileRelay.host-worktree-snapshot-or-skip',
+  method: MOBILE_RELAY_HOST_WORKTREES_METHOD,
+  read: rpcResultVariant('relay-host-worktree-snapshot', worktreeCatalogSchema)
+})

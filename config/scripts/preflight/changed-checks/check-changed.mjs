@@ -29,7 +29,7 @@ const DEFAULT_STEP_TIMEOUT_MINUTES = 30
 // Concurrent agents each run this gate; automatic Vitest sizing per run overloaded shared hosts.
 const DEFAULT_VITEST_MAX_WORKERS = '2'
 const LINTABLE = /\.[cm]?[jt]sx?$/
-const ANTI_SLOP_ROOTS = ['src/', 'config/', 'tests/']
+const ANTI_SLOP_ROOTS = ['src/', 'config/', 'tests/', 'mobile/']
 const UNIT_TEST_PATHS = [
   '*.test.ts',
   '*.test.tsx',

@@ -1,0 +1,186 @@
+import { screenStateFields } from '../hooks/screen-state-fields'
+import { DEFAULT_TERMINAL_FONT_STYLE } from '../terminal/preferences/terminal-font-style'
+import { useState, useRef, useMemo } from 'react'
+import { useTerminalSplitLayout } from '../terminal/session/pane-layout/use-terminal-split-layout'
+import { createLiveInputCapture } from '../terminal/session/input-controls/live-input-capture'
+import { Animated } from 'react-native'
+import type { MobileAnimatedValue } from '../platform/animated-handles'
+import { DEFAULT_LINK_OPEN_MODE, type MobileLinkOpenMode } from '../storage/preferences'
+import type { TerminalKeyboardAvoidanceMetrics } from '../terminal/webview/terminal-webview-contract'
+import {
+  getDefaultTerminalAccessoryBuiltInIds,
+  getVisibleTerminalAccessoryKeys
+} from '../terminal/key-input/terminal-accessory-layout'
+import type { CustomKey } from '../terminal/key-input/terminal-custom-keys'
+import type { AppliedSnapshotMarker } from './tabs/session-tab-snapshot-gate'
+import type { ClosingTerminalTab } from './tabs/closing-terminal-tab-handles'
+import type { TerminalRowHandles } from '../terminal/session/pane-layout/mobile-terminal-pane-layout'
+import { useWorktreeSessionTabsLoaded } from '../terminal/session/creation/use-initial-session-terminal-autocreate'
+import { createMobileSessionCreateWarningState } from './tabs/mobile-session-create-warning-state'
+import type { DiffComment } from '../../../src/shared/file-review/diff-comment-types'
+import type { DiffNotesDelivery } from '../source-control/review/review-notes/mobile-review-comment-state'
+import type {
+  DirtyMarkdownDraft,
+  FileDocState,
+  MarkdownDocState
+} from '../files/session-documents/session-document-state'
+import type { MobileDisplayMode } from '../terminal/session/mobile-terminal-model'
+import type { TerminalRecord as Terminal } from '../terminal/session/inventory/mobile-terminal-records'
+import type { MobileSessionTab } from './tabs/mobile-session-tabs'
+import type { MobileSessionHeaderMenuTarget } from './mobile-header-menu-target'
+import { useMobileSessionTabActionTargets } from './tabs/use-mobile-session-tab-action-targets'
+import { createBotItemsPageSlot } from '../bots/bot-items-page-host'
+import type { MobileSessionFoundationModel } from './use-mobile-session-foundation'
+import type { MobileSessionTextSizeSheetKind } from './MobileSessionTextSizeSheet'
+
+export function useMobileSessionScreenState(scope: MobileSessionFoundationModel) {
+  const { worktreeId, initialCreateWarning } = scope
+  const [botItemsPageSlot] = useState(createBotItemsPageSlot)
+  const terminalSplitLayout = useTerminalSplitLayout()
+  const [terminals, setTerminals] = useState<Terminal[]>([])
+  const terminalsRef = useRef<Terminal[]>([])
+  const [sessionTabs, setSessionTabs] = useState<MobileSessionTab[]>([])
+  const sessionTabsRef = useRef<MobileSessionTab[]>([])
+  const appliedSnapshotMarkerRef = useRef<AppliedSnapshotMarker>({ epoch: null, version: -1 })
+  const appliedSessionTabsRevisionRef = useRef(0)
+  const closedTabTombstonesRef = useRef<Map<string, number>>(new Map())
+  const closingTerminalTabsRef = useRef(new Set<ClosingTerminalTab>())
+  const terminalRowHandlesRef = useRef<TerminalRowHandles>(new Map())
+  const [terminalsLoaded, setTerminalsLoaded] = useWorktreeSessionTabsLoaded(worktreeId)
+  const [terminalTextScale, setTerminalTextScale] = useState(1)
+  const [terminalFontStyle, setTerminalFontStyle] = useState(DEFAULT_TERMINAL_FONT_STYLE)
+  const terminalTextScaleRevisionRef = useRef(0)
+  const [linkOpenMode, setLinkOpenMode] = useState<MobileLinkOpenMode>(DEFAULT_LINK_OPEN_MODE)
+  const [liveInputCapture] = useState(createLiveInputCapture)
+  const [activeHandle, setActiveHandle] = useState<string | null>(null)
+  const [coveredStreamRevision, setCoveredStreamRevision] = useState(0)
+  const [activeSessionTabId, setActiveSessionTabId] = useState<string | null>(null)
+  const activeSessionTabIdRef = useRef<string | null>(null)
+  // Preserve an explicit phone tab pick while a host snapshot is transiently incomplete.
+  const selectedSessionTabIdRef = useRef<string | null>(null)
+  const [markdownDocs, setMarkdownDocs] = useState<Map<string, MarkdownDocState>>(new Map())
+  const markdownDocsRef = useRef<Map<string, MarkdownDocState>>(new Map())
+  const [fileDocs, setFileDocs] = useState<Map<string, FileDocState>>(new Map())
+  const [diffComments, setDiffComments] = useState<DiffComment[]>([])
+  const diffCommentsRef = useRef<DiffComment[]>([])
+  const [diffCommentBusy, setDiffCommentBusy] = useState(false)
+  const [pendingDiffNotesDelivery, setPendingDiffNotesDelivery] =
+    useState<DiffNotesDelivery | null>(null)
+  const [creating, setCreating] = useState(false)
+  // Use a synchronous create id lock to block same-tick double taps and prevent old launches from releasing newer locks.
+  const creatingTerminalRef = useRef<string | null>(null)
+  const creationAndSheets = screenStateFields({
+    creatingBrowser: useState(false),
+    creatingMarkdown: useState(false),
+    createError: useState(''),
+    createWarningState: useState(() => createMobileSessionCreateWarningState(initialCreateWarning)),
+    showCreateTabDrawer: useState(false),
+    showQuickCommands: useState(false),
+    headerMoreActionsTarget: useState<MobileSessionHeaderMenuTarget | null>(null),
+    showTerminalLayout: useState(false),
+    textSizeSheet: useState<MobileSessionTextSizeSheetKind | null>(null)
+  })
+  const sessionTabActionTargets = useMobileSessionTabActionTargets()
+  const tabActions = screenStateFields({
+    discardMarkdownTarget: useState<Extract<MobileSessionTab, { type: 'markdown' }> | null>(null),
+    leaveDrafts: useState<DirtyMarkdownDraft[] | null>(null),
+    renameTarget: useState<Terminal | null>(null)
+  })
+  const accessoryKeys = screenStateFields({
+    customKeys: useState<CustomKey[]>([]),
+    directionPadEnabled: useState(true),
+    smartRailEnabled: useState(false)
+  })
+  const [visibleBuiltInIds, setVisibleBuiltInIds] = useState<string[]>(
+    getDefaultTerminalAccessoryBuiltInIds
+  )
+  const [showCustomKeyModal, setShowCustomKeyModal] = useState(false)
+  const [deleteKeyTarget, setDeleteKeyTarget] = useState<CustomKey | null>(null)
+  const visibleBuiltInAccessoryKeys = useMemo(
+    () => getVisibleTerminalAccessoryKeys(visibleBuiltInIds),
+    [visibleBuiltInIds]
+  )
+  const terminalInput = screenStateFields({
+    terminalModes: useState<Map<string, MobileDisplayMode>>(new Map()),
+    terminalKeyboardMetrics: useState<Map<string, TerminalKeyboardAvoidanceMetrics>>(new Map()),
+    selectModeActive: useState(false),
+    canPaste: useState(false),
+    showDictationSetup: useState(false),
+    // Only known hold/toggle modes bind mic handlers; preserve unknown/absent host values as inert until setup resolves.
+    dictationMode: useState<string | undefined>('toggle'),
+    dictationEnabled: useState(true)
+  })
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const toastOpacityRef = useRef<MobileAnimatedValue>(new Animated.Value(0))
+  const toastHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const toastSeqRef = useRef(0)
+  return {
+    ...terminalSplitLayout,
+    terminals,
+    setTerminals,
+    terminalsRef,
+    sessionTabs,
+    setSessionTabs,
+    sessionTabsRef,
+    appliedSnapshotMarkerRef,
+    appliedSessionTabsRevisionRef,
+    closedTabTombstonesRef,
+    closingTerminalTabsRef,
+    terminalRowHandlesRef,
+    terminalsLoaded,
+    setTerminalsLoaded,
+    terminalTextScale,
+    setTerminalTextScale,
+    terminalTextScaleRevisionRef,
+    terminalFontStyle,
+    setTerminalFontStyle,
+    linkOpenMode,
+    setLinkOpenMode,
+    liveInputCapture,
+    setLiveInputCapture: liveInputCapture.set,
+    activeHandle,
+    setActiveHandle,
+    coveredStreamRevision,
+    setCoveredStreamRevision,
+    activeSessionTabId,
+    setActiveSessionTabId,
+    activeSessionTabIdRef,
+    selectedSessionTabIdRef,
+    markdownDocs,
+    setMarkdownDocs,
+    markdownDocsRef,
+    fileDocs,
+    setFileDocs,
+    diffComments,
+    setDiffComments,
+    diffCommentsRef,
+    diffCommentBusy,
+    setDiffCommentBusy,
+    pendingDiffNotesDelivery,
+    setPendingDiffNotesDelivery,
+    creating,
+    setCreating,
+    creatingTerminalRef,
+    ...creationAndSheets,
+    ...sessionTabActionTargets,
+    ...tabActions,
+    ...accessoryKeys,
+    visibleBuiltInIds,
+    setVisibleBuiltInIds,
+    showCustomKeyModal,
+    setShowCustomKeyModal,
+    deleteKeyTarget,
+    setDeleteKeyTarget,
+    visibleBuiltInAccessoryKeys,
+    ...terminalInput,
+    toastMessage,
+    setToastMessage,
+    toastOpacityRef,
+    toastHideTimerRef,
+    toastSeqRef,
+    botItemsPageSlot
+  }
+}
+
+export type MobileSessionScreenStateModel = MobileSessionFoundationModel &
+  ReturnType<typeof useMobileSessionScreenState>

@@ -85,6 +85,8 @@ jobs:
           name: ${{ inputs.template_artifact }}
           path: out/miod-template
       # Without a release template, build this runner's slot the way the desktop template does.
+      - uses: ./.github/actions/build-mobile-web-bundle
+        if: steps.supported.outputs.supported == 'true' && inputs.template_artifact == ''
       - name: Build this runner's template slot
         if: steps.supported.outputs.supported == 'true' && inputs.template_artifact == ''
         run: pnpm build:miod-template --targets "$TARGET"
