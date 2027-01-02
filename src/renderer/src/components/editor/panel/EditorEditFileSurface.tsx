@@ -1,4 +1,6 @@
+import { useContext } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
+import { EditorCommandOwnerContext } from '../commands/editor-command-owner-context'
 import type { MarkdownViewMode, OpenFile } from '@/store/slices/editor/types/open-file'
 import type { PendingEditorReveal } from '@/store/slices/editor/types/pending-editor-reveal'
 import { matchesPendingEditorReveal } from '@/lib/editor/editor-view-reveal-match'
@@ -118,6 +120,7 @@ export function EditorEditFileSurface({
   reloadContent: (file: OpenFile, options?: ReloadContentOptions) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const isCommandOwner = useContext(EditorCommandOwnerContext)
   if (activeFile.conflict?.kind === 'conflict-placeholder') {
     return <ConflictPlaceholderView file={activeFile} />
   }
@@ -358,12 +361,15 @@ export function EditorEditFileSurface({
     />
   ) : isNotebook && mdViewMode === 'rich' ? (
     <IpynbViewer
-      key={activeFile.id}
+      key={`${viewStateScopeId}\u0000${activeFile.id}`}
       content={currentContent}
       fileId={activeFile.id}
       filePath={activeFile.filePath}
       worktreeId={activeFile.worktreeId}
+      viewStateId={viewStateScopeId}
       scrollCacheKey={`${editorViewStateKey}:notebook`}
+      reveal={reveal}
+      canAutoFocus={isCommandOwner}
       onContentChange={handleContentChange}
       onDirtyStateHint={handleDirtyStateHint}
       onSave={handleSave}
