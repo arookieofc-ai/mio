@@ -78,3 +78,13 @@ test('reassembles split pipe requests and preserves newline-delimited replies', 
   assert.deepEqual(JSON.parse(response), reply)
   f.child.emit('exit', 0)
 })
+
+test('forwards background window open requests from miod to the Tauri shell', () => {
+  const f = fixture()
+  const frame = { type: 'mio_desktop_open_window_in_background' }
+  f.child.emit('message', frame)
+  const forwarded = f.owner.stdout.read().toString()
+  assert.equal(forwarded.at(-1), '\n')
+  assert.deepEqual(JSON.parse(forwarded), frame)
+  f.child.emit('exit', 0)
+})

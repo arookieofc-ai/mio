@@ -225,6 +225,14 @@ impl MiodRuntime {
                             let _ = app.emit_to("main", event, payload);
                         }
                     },
+                    &|| {
+                        if let Some(app) = &app {
+                            let app_handle = app.clone();
+                            let _ = app.run_on_main_thread(move || {
+                                crate::show_main_window_in_background(&app_handle);
+                            });
+                        }
+                    },
                 );
             });
             reader_pipe.close();
