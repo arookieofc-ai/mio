@@ -384,8 +384,8 @@ async function startMetro(worktree) {
 
     rl = readline.createInterface({ input: metro.stdout })
     rl.on('line', (line) => {
-      output += line + '\n'
-      process.stdout.write(colors.dim + line + colors.reset + '\n')
+      output += `${line}\n`
+      process.stdout.write(`${colors.dim}${line}${colors.reset}\n`)
 
       const waitingMatch = line.match(/Waiting on (http:\/\/[^:]+):(\d+)/)
       if (waitingMatch && !resolved) {
@@ -425,8 +425,8 @@ async function startMetro(worktree) {
 
     rlErr = readline.createInterface({ input: metro.stderr })
     rlErr.on('line', (line) => {
-      output += line + '\n'
-      process.stderr.write(colors.red + line + colors.reset + '\n')
+      output += `${line}\n`
+      process.stderr.write(`${colors.red}${line}${colors.reset}\n`)
     })
 
     metro.on('error', (error) => {
@@ -536,7 +536,7 @@ async function findReachableMetroUrl(initialUrl) {
 }
 
 async function main() {
-  log(colors.bright + 'Starting Mio Mobile in Emulator\n' + colors.reset)
+  log(`${colors.bright}Starting Mio Mobile in Emulator\n${colors.reset}`)
   let pairingRuntime = null
 
   try {
@@ -601,7 +601,7 @@ async function main() {
       logInfo('Omit --no-open to automatically open in simulator')
     }
 
-    log(colors.bright + '\nSetup complete!' + colors.reset)
+    log(`${colors.bright}\nSetup complete!${colors.reset}`)
     logInfo('Press Ctrl+C to stop Metro and the temporary desktop runtime')
 
     await new Promise((resolve) => {

@@ -194,7 +194,7 @@ export class RelayReconnectController {
   }
 
   eligibleCredentials<T extends RelayCredentialLease>(
-    ...credentials: Array<T | null | undefined>
+    ...credentials: (T | null | undefined)[]
   ): T[] {
     const eligible = this.credentials.eligible(...credentials)
     if (eligible.length === 0 && this.credentials.hasRejected()) {

@@ -15,16 +15,8 @@ export function clampPan(scope: TerminalDocumentScope) {
   const cw = scope.term.element.scrollWidth * ts
   const ch = scope.term.element.scrollHeight * ts
   const { width: vpW, height: vpH } = scope.viewportRect()
-  if (cw > vpW) {
-    scope.panX = Math.min(0, Math.max(vpW - cw, scope.panX))
-  } else {
-    scope.panX = 0
-  }
-  if (ch > vpH) {
-    scope.panY = Math.min(0, Math.max(vpH - ch, scope.panY))
-  } else {
-    scope.panY = 0
-  }
+  scope.panX = cw > vpW ? Math.min(0, Math.max(vpW - cw, scope.panX)) : 0
+  scope.panY = ch > vpH ? Math.min(0, Math.max(vpH - ch, scope.panY)) : 0
 }
 
 // Intentional no-op: resizing only phone xterm would change cursor coordinates and corrupt subsequent live PTY repaints.

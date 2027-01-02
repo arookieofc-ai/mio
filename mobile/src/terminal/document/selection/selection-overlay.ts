@@ -21,10 +21,10 @@ export function repositionOverlay(scope: TerminalDocumentScope) {
   const cellH = getCellHeight(scope) * getTotalScale(scope)
   const viewport = scope.viewportRect()
   // Match native handles: anchor start at the first cell’s top and end at the last cell’s bottom.
-  scope.handleStart!.style.left = sPx.x + 'px'
-  scope.handleStart!.style.top = sPx.y + 'px'
-  scope.handleEnd!.style.left = ePx.x + 'px'
-  scope.handleEnd!.style.top = ePx.y + cellH + 'px'
+  scope.handleStart!.style.left = `${sPx.x}px`
+  scope.handleStart!.style.top = `${sPx.y}px`
+  scope.handleEnd!.style.left = `${ePx.x}px`
+  scope.handleEnd!.style.top = `${ePx.y + cellH}px`
   const startVisible = sPx.y >= 0 && sPx.y <= viewport.height
   const endVisible = ePx.y >= 0 && ePx.y <= viewport.height
   scope.handleStart!.style.visibility = startVisible ? 'visible' : 'hidden'
@@ -50,7 +50,7 @@ export function repositionOverlay(scope: TerminalDocumentScope) {
   // Clamp the pill to visible horizontal bounds near screen edges.
   scope.selMenu!.style.transform = vTransform
   scope.selMenu!.style.marginTop = marginTop
-  scope.selMenu!.style.top = menuY + 'px'
+  scope.selMenu!.style.top = `${menuY}px`
   scope.selMenu!.style.left = '0px'
   const EDGE_MARGIN = 8
   const menuW = scope.selMenu!.offsetWidth || 0
@@ -58,7 +58,7 @@ export function repositionOverlay(scope: TerminalDocumentScope) {
   const maxLeft = Math.max(EDGE_MARGIN, viewport.width - menuW - EDGE_MARGIN)
   const desiredLeft = menuCenterX - menuW / 2
   const clampedLeft = Math.max(minLeft, Math.min(maxLeft, desiredLeft))
-  scope.selMenu!.style.left = clampedLeft + 'px'
+  scope.selMenu!.style.left = `${clampedLeft}px`
 }
 
 export function syncSelectionHandleToViewportPoint(

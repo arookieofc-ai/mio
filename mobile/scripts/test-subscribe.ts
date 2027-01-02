@@ -85,12 +85,12 @@ async function chooseWorktree(ws: WebSocket): Promise<string> {
   }
 
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: worktree.ps RPC result shape in repro script
-  const worktrees = (response.result?.worktrees ?? []) as Array<{
+  const worktrees = (response.result?.worktrees ?? []) as {
     worktreeId: string
     liveTerminalCount: number
     branch: string
     path: string
-  }>
+  }[]
   const selected = worktrees.find((w) => w.liveTerminalCount > 0) ?? worktrees[0]
   if (!selected) {
     throw new Error('No worktrees returned by worktree.ps')
@@ -107,12 +107,12 @@ async function chooseTerminal(ws: WebSocket, worktree: string): Promise<string> 
   }
 
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: terminal.list RPC result shape in repro script
-  const terminals = (list.result?.terminals ?? []) as Array<{
+  const terminals = (list.result?.terminals ?? []) as {
     handle: string
     title: string
     preview: string
     lastOutputAt: number | null
-  }>
+  }[]
 
   if (terminals.length > 0) {
     const selected = terminals[0]!

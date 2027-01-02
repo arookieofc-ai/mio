@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, type MutableRefObject } from 'react'
 import {
   buildAskAnswerKeys,
   buildCodexAskAnswerKeys,
@@ -55,7 +55,9 @@ export function useMobileNativeChatAnswerSend(args: {
   } = args
   const generationRef = useRef(0)
   const activeRouteRef = useRef({ client, enabled, sessionId, streamIdentity })
-  activeRouteRef.current = { client, enabled, sessionId, streamIdentity }
+  useLayoutEffect(() => {
+    activeRouteRef.current = { client, enabled, sessionId, streamIdentity }
+  }, [client, enabled, sessionId, streamIdentity])
   // Superseding chains share a terminal hold; only the last chain out may release it.
   const writeHoldsRef = useRef(new Map<string, number>())
   // Successors wait for the prior RPC and inherit any delivery ambiguity.

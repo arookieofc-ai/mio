@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { View, PanResponder, Platform } from 'react-native'
 import { useGlobalSearchParams, usePathname } from 'expo-router'
 import { themedStyleSheet, useThemedStyles } from '../../src/theme/themed-styles'
@@ -48,10 +48,13 @@ export default function HostGroupLayout() {
 
   // Refs keep once-created PanResponder handlers reading current widths.
   const widthRef = useRef(sidebarWidth)
-  widthRef.current = sidebarWidth
   const windowWidthRef = useRef(windowWidth)
-  windowWidthRef.current = windowWidth
   const dragStartRef = useRef(sidebarWidth)
+
+  useLayoutEffect(() => {
+    widthRef.current = sidebarWidth
+    windowWidthRef.current = windowWidth
+  }, [sidebarWidth, windowWidth])
 
   useEffect(() => {
     let stale = false

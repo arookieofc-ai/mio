@@ -1,6 +1,6 @@
 import type { MobileSpeechSetup } from '../dictation/mobile-dictation-setup'
 
-export interface VoiceSettingsOperations {
+export type VoiceSettingsOperations = {
   load(): Promise<MobileSpeechSetup>
   configure(params: {
     enabled?: boolean

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { nativeChatTurnStatusCopy } from '../../transcript/messages/native-chat-turn-status-copy'
 import type { Translate } from '../../../../i18n/mobile-i18n'
 import type { MobileNativeChatInputLockReason } from '../../MobileNativeChatView'
@@ -23,7 +23,6 @@ export function useMobileNativeChatInputLease(args: {
     setPrevConnected(args.connected)
     if (!args.connected && currentReadyHandles.size > 0) {
       currentReadyHandles = new Set()
-      readyHandlesRef.current = currentReadyHandles
       setReadyHandles(currentReadyHandles)
     }
   }
@@ -35,7 +34,12 @@ export function useMobileNativeChatInputLease(args: {
       ? null
       : 'waiting'
   const readyRef = useRef(ready)
-  readyRef.current = ready
+  useLayoutEffect(() => {
+    readyHandlesRef.current = readyHandles
+  }, [readyHandles])
+  useLayoutEffect(() => {
+    readyRef.current = ready
+  }, [ready])
   const replace = useCallback((next: Set<string>) => {
     readyHandlesRef.current = next
     setReadyHandles(next)

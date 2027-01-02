@@ -85,7 +85,7 @@ function AgentLetterIcon({ letter, size = 16 }: { letter: string; size?: number 
           width: size,
           height: size,
           borderRadius: radii.mark,
-          backgroundColor: colors.textMuted + '33'
+          backgroundColor: `${colors.textMuted}33`
         }
       ]}
     >

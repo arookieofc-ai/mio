@@ -1,23 +1,23 @@
 import ExpoTwoWayAudioModule from './ExpoTwoWayAudioModule'
 import type { SpeechDownloadProgressEvent, SpeechErrorEvent, SpeechTextEvent } from './speech'
 
-export interface MicrophoneDataEvent {
+export type MicrophoneDataEvent = {
   data: Uint8Array
 }
 
-export interface VolumeLevelEvent {
+export type VolumeLevelEvent = {
   data: number
 }
 
-export interface RecordingChangeEvent {
+export type RecordingChangeEvent = {
   data: boolean
 }
 
-export interface AudioInterruptionEvent {
+export type AudioInterruptionEvent = {
   data: string
 }
 
-export interface ExpoTwoWayAudioEventMap {
+export type ExpoTwoWayAudioEventMap = {
   onMicrophoneData: MicrophoneDataEvent
   onInputVolumeLevelData: VolumeLevelEvent
   onRecordingChange: RecordingChangeEvent

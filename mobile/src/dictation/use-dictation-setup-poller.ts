@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { AppState } from 'react-native'
 import { DictationSetupPollController } from './dictation-setup-poll-controller'
 
@@ -16,7 +16,9 @@ export function useDictationSetupPoller({
   intervalMs
 }: PollerOptions): () => Promise<void> {
   const refreshRef = useRef(refresh)
-  refreshRef.current = refresh
+  useLayoutEffect(() => {
+    refreshRef.current = refresh
+  }, [refresh])
   const poller = useMemo(
     () => new DictationSetupPollController(() => refreshRef.current(), intervalMs),
     [intervalMs]

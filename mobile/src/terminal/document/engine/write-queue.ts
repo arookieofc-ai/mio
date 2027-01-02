@@ -108,13 +108,13 @@ export function extractMouseModeScanTail(input: string) {
   if (tail.length > PRIVATE_MODE_SCAN_TAIL_LIMIT) {
     return ''
   }
-  if (tail === ESC || tail === ESC + '[' || tail === C1_CSI) {
+  if (tail === ESC || tail === `${ESC}[` || tail === C1_CSI) {
     return tail
   }
-  if (tail.indexOf(ESC + '[?') === 0) {
+  if (tail.indexOf(`${ESC}[?`) === 0) {
     return /^[0-9;]*$/.test(tail.slice(3)) ? tail : ''
   }
-  if (tail.indexOf(C1_CSI + '?') === 0) {
+  if (tail.indexOf(`${C1_CSI}?`) === 0) {
     return /^[0-9;]*$/.test(tail.slice(2)) ? tail : ''
   }
   return ''

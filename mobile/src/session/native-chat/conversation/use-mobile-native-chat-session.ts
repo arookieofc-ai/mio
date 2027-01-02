@@ -1,5 +1,5 @@
 import type { MobileSessionItemPresentation } from '../../mobile-session-item-target'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { EMPTY_NATIVE_CHAT_TRANSCRIPT } from '../../../../../src/shared/native-chat/transcript/messages/native-chat-transcript-retention'
 import {
   createNativeChatMerger,
@@ -111,7 +111,9 @@ export function useMobileNativeChatSession(args: {
   const mergerRef = useRef(createNativeChatMerger())
   const limitRef = useRef(INITIAL_LIMIT)
   const sessionIdRef = useRef<string | null>(sessionId)
-  sessionIdRef.current = sessionId
+  useLayoutEffect(() => {
+    sessionIdRef.current = sessionId
+  }, [sessionId])
   // Only the first real snapshot establishes the base; subsequent snapshots are reconnect replays.
   const snapshotSeenRef = useRef(false)
   const settledReady = settled?.status === 'ready'

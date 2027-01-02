@@ -21,7 +21,7 @@ const MOCK_FILE_LIST = [
   { relativePath: 'dist/archive.zip', basename: 'archive.zip', kind: 'binary' }
 ]
 
-function readMockDirectory(relativePath: string): Array<{ name: string; isDirectory: boolean }> {
+function readMockDirectory(relativePath: string): { name: string; isDirectory: boolean }[] {
   const prefix = relativePath ? `${relativePath}/` : ''
   const children = new Map<string, boolean>()
   for (const file of MOCK_FILE_LIST) {

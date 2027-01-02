@@ -274,7 +274,6 @@ export function useTerminalLiveInputCommit<TTabType extends string>({
           return
         case 'commit-held-then-send':
           void endFieldSessionThenSend(activeHandle, decision.bytes)
-          return
       }
     },
     [

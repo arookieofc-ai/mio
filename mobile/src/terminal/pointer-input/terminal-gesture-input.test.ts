@@ -50,7 +50,7 @@ describe('isTerminalGestureInput', () => {
 
   it('rejects malformed or oversized sequences', () => {
     expect(isTerminalGestureInput(`${ESC}[<63;0;1M`)).toBe(false)
-    expect(isTerminalGestureInput(`${ESC}[M` + String.fromCharCode(97, 32, 33))).toBe(false)
+    expect(isTerminalGestureInput(`${ESC}[M${String.fromCharCode(97, 32, 33)}`)).toBe(false)
     expect(isTerminalGestureInput(`${ESC}[A`.repeat(33))).toBe(false)
     expect(countTerminalGestureInputSequences(`${ESC}[A`.repeat(33))).toBeNull()
     expect(isTerminalGestureInput(`${ESC}[A`.repeat(700))).toBe(false)

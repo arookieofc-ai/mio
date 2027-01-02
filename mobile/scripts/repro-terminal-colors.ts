@@ -77,18 +77,16 @@ function formatError(response: RpcResponse): string {
   return JSON.stringify(response.error ?? response.result ?? response).slice(0, 1000)
 }
 
-async function listHandles(
-  ws: WebSocket
-): Promise<Array<{ handle: string; title: string | null }>> {
+async function listHandles(ws: WebSocket): Promise<{ handle: string; title: string | null }[]> {
   const response = await send(ws, 'terminal.list', { worktree: worktreeSelector })
   if (!response.ok) {
     throw new Error(`terminal.list failed: ${formatError(response)}`)
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: terminal.list RPC result shape in repro script
-  const terminals = (response.result?.terminals ?? []) as Array<{
+  const terminals = (response.result?.terminals ?? []) as {
     handle: string
     title?: string | null
-  }>
+  }[]
   return terminals.map((terminal) => ({
     handle: terminal.handle,
     title: terminal.title ?? null

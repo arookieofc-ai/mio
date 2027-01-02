@@ -58,9 +58,7 @@ export function matchesRoutePattern(pathname: string, pattern: string): boolean 
   }
   const actual = pathname.split('/')
   const expected = pattern.split('/')
-  const fixed = isRestSegment(expected[expected.length - 1] ?? '')
-    ? expected.length - 1
-    : expected.length
+  const fixed = isRestSegment(expected.at(-1) ?? '') ? expected.length - 1 : expected.length
   if (fixed === expected.length ? actual.length !== fixed : actual.length <= fixed) {
     return false
   }

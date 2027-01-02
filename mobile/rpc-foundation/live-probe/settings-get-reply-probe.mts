@@ -127,4 +127,4 @@ if (reply.__outcome) {
     )
   }
 }
-process.stdout.write(lines.join('\n') + '\n')
+process.stdout.write(`${lines.join('\n')}\n`)

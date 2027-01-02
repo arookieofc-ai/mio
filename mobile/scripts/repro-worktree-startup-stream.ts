@@ -48,7 +48,7 @@ function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, 'utf8')) as T
 }
 
-const devices = readJson<Array<{ token: string }>>(join(USER_DATA, 'mio-devices.json'))
+const devices = readJson<{ token: string }[]>(join(USER_DATA, 'mio-devices.json'))
 const token = devices[0]?.token
 const keypair = readJson<{ publicKeyB64: string }>(join(USER_DATA, 'mio-e2ee-keypair.json'))
 
@@ -106,10 +106,10 @@ async function waitForTerminals(ws: WebSocket, worktreeId: string): Promise<Term
       throw new Error(`terminal.list failed: ${formatError(response)}`)
     }
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: terminal.list RPC result shape in repro script
-    const terminals = (response.result?.terminals ?? []) as Array<{
+    const terminals = (response.result?.terminals ?? []) as {
       handle?: string
       title?: string | null
-    }>
+    }[]
     const handles = terminals
       .filter((terminal): terminal is { handle: string; title?: string | null } =>
         Boolean(terminal.handle)

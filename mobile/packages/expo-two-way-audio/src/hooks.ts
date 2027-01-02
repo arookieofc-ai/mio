@@ -1,7 +1,7 @@
 import { createPermissionHook } from 'expo-modules-core'
 import { useEffect } from 'react'
 import { getMicrophonePermissionsAsync, requestMicrophonePermissionsAsync } from './core'
-import { ExpoTwoWayAudioEventMap, addExpoTwoWayAudioEventListener } from './events'
+import { type ExpoTwoWayAudioEventMap, addExpoTwoWayAudioEventListener } from './events'
 
 export const useMicrophonePermissions = createPermissionHook({
   getMethod: getMicrophonePermissionsAsync,

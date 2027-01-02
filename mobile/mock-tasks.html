@@ -1268,16 +1268,22 @@
 
       function repoColor(name) {
         let hash = 0
-        for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) | 0
+        for (let i = 0; i < name.length; i += 1) {
+          hash = (hash * 31 + name.charCodeAt(i)) | 0
+        }
         return repoPalette[Math.abs(hash) % repoPalette.length]
       }
 
       function subtitleFor(item) {
-        if (state.provider === 'gitlab' && state.gitlabView === 'todos')
+        if (state.provider === 'gitlab' && state.gitlabView === 'todos') {
           return `${item.projectPath}${item.targetIid ? ` !${item.targetIid}` : ''}`
-        if (state.provider === 'github') return `${item.repoName} #${item.number}`
-        if (state.provider === 'gitlab')
+        }
+        if (state.provider === 'github') {
+          return `${item.repoName} #${item.number}`
+        }
+        if (state.provider === 'gitlab') {
           return `${item.repoName} ${item.type === 'mr' ? '!' : '#'}${item.number}`
+        }
         return `${item.identifier} · ${item.team}`
       }
 
@@ -1324,9 +1330,15 @@
       }
 
       function itemKindLabel(item) {
-        if (state.provider === 'gitlab' && state.gitlabView === 'todos') return 'GitLab todo'
-        if (state.provider === 'github') return item.type === 'pr' ? 'Pull request' : 'Issue'
-        if (state.provider === 'gitlab') return item.type === 'mr' ? 'Merge request' : 'Issue'
+        if (state.provider === 'gitlab' && state.gitlabView === 'todos') {
+          return 'GitLab todo'
+        }
+        if (state.provider === 'github') {
+          return item.type === 'pr' ? 'Pull request' : 'Issue'
+        }
+        if (state.provider === 'gitlab') {
+          return item.type === 'mr' ? 'Merge request' : 'Issue'
+        }
         return 'Linear ticket'
       }
 
@@ -1354,12 +1366,13 @@
           items = items.filter((item) => item.state === state.gitlabFilter)
         }
         if (state.provider === 'linear') {
-          if (state.linearFilter === 'completed')
+          if (state.linearFilter === 'completed') {
             items = items.filter((item) => item.state === 'done')
-          else if (state.linearFilter === 'assigned')
+          } else if (state.linearFilter === 'assigned') {
             items = items.filter((item) => item.assignee === 'Jinwoo')
-          else if (state.linearFilter === 'created')
+          } else if (state.linearFilter === 'created') {
             items = items.filter((item) => item.key === 'lin-405')
+          }
         }
         if (query && state.provider !== 'github') {
           items = items.filter((item) => {
@@ -1426,7 +1439,9 @@
           }
         }
 
-        if (state.drawer) renderDrawer()
+        if (state.drawer) {
+          renderDrawer()
+        }
       }
 
       function openDrawer(type, item) {
@@ -1697,13 +1712,19 @@
           const location = line ? `${comment.path}:${line}` : comment.path
           return `${comment.isResolved ? 'Resolved review' : 'Review'} · ${location}`
         }
-        if (comment.threadId) return comment.isResolved ? 'Resolved review thread' : 'Review thread'
+        if (comment.threadId) {
+          return comment.isResolved ? 'Resolved review thread' : 'Review thread'
+        }
         return 'Top-level comment'
       }
 
       function discussionSummary(count) {
-        if (count === 0) return 'No comments yet'
-        if (count <= 3) return `${count} ${count === 1 ? 'comment' : 'comments'}`
+        if (count === 0) {
+          return 'No comments yet'
+        }
+        if (count <= 3) {
+          return `${count} ${count === 1 ? 'comment' : 'comments'}`
+        }
         return `Latest 3 of ${count}`
       }
 
@@ -1776,8 +1797,12 @@
 
       function mutateSelectedStatus() {
         const item = state.selectedItem
-        if (!item) return
-        if (state.provider === 'linear') return
+        if (!item) {
+          return
+        }
+        if (state.provider === 'linear') {
+          return
+        }
         if (item.state === 'closed') {
           item.state = state.provider === 'gitlab' ? 'opened' : 'open'
           item.status = 'Open'
@@ -1792,7 +1817,9 @@
 
       function createIssueFromForm() {
         const title = state.createTitle.trim()
-        if (!title) return
+        if (!title) {
+          return
+        }
         const target =
           state.provider === 'linear'
             ? teams.find((team) => team.id === state.createTargetId) || teams[0]
@@ -1830,8 +1857,9 @@
       }
 
       function findCurrentItem(key) {
-        if (state.provider === 'gitlab' && state.gitlabView === 'todos')
+        if (state.provider === 'gitlab' && state.gitlabView === 'todos') {
           return tasks.gitlabTodos.find((item) => item.key === key)
+        }
         return tasks[state.provider].find((item) => item.key === key)
       }
 
@@ -1850,23 +1878,41 @@
 
       document.addEventListener('click', (event) => {
         const trigger = event.target.closest('[data-action]')
-        if (!trigger) return
+        if (!trigger) {
+          return
+        }
         const action = trigger.dataset.action
 
-        if (action === 'open-provider') openDrawer('provider')
-        if (action === 'open-github-kind') openDrawer('github-kind')
-        if (action === 'open-github-preset') openDrawer('github-preset')
-        if (action === 'open-gitlab-view') openDrawer('gitlab-view')
-        if (action === 'open-gitlab-filter') openDrawer('gitlab-filter')
-        if (action === 'open-linear-filter') openDrawer('linear-filter')
-        if (action === 'close-drawer') closeDrawer()
+        if (action === 'open-provider') {
+          openDrawer('provider')
+        }
+        if (action === 'open-github-kind') {
+          openDrawer('github-kind')
+        }
+        if (action === 'open-github-preset') {
+          openDrawer('github-preset')
+        }
+        if (action === 'open-gitlab-view') {
+          openDrawer('gitlab-view')
+        }
+        if (action === 'open-gitlab-filter') {
+          openDrawer('gitlab-filter')
+        }
+        if (action === 'open-linear-filter') {
+          openDrawer('linear-filter')
+        }
+        if (action === 'close-drawer') {
+          closeDrawer()
+        }
         if (action === 'open-create') {
           state.createTitle = ''
           state.createBody = ''
           state.createTargetId = state.provider === 'linear' ? teams[0].id : repos[0].id
           openDrawer('create')
         }
-        if (action === 'open-create-target') openDrawer('create-target')
+        if (action === 'open-create-target') {
+          openDrawer('create-target')
+        }
         if (action === 'clear-search') {
           state.query = ''
           searchInput.value = ''
@@ -1876,16 +1922,22 @@
           simulateLoad()
           showToast('Tasks refreshed')
         }
-        if (action === 'toast') showToast(trigger.dataset.message || 'Action')
+        if (action === 'toast') {
+          showToast(trigger.dataset.message || 'Action')
+        }
         if (action === 'open-action') {
           const item = findCurrentItem(trigger.dataset.key)
           if (state.provider === 'gitlab' && state.gitlabView === 'todos') {
             showToast('Would open GitLab todo URL')
             return
           }
-          if (item) openDrawer('action', item)
+          if (item) {
+            openDrawer('action', item)
+          }
         }
-        if (action === 'select-provider') setProvider(trigger.dataset.value)
+        if (action === 'select-provider') {
+          setProvider(trigger.dataset.value)
+        }
         if (action === 'select-github-kind') {
           state.githubKind = trigger.dataset.value
           const preset = state.githubKind === 'prs' ? prPresets[0] : issuePresets[0]
@@ -1933,15 +1985,19 @@
           showToast('Workspace created')
         }
         if (action === 'create-workspace') {
-          if (state.provider === 'linear' && repos.filter((repo) => !repo.unsupported).length > 1)
+          if (state.provider === 'linear' && repos.filter((repo) => !repo.unsupported).length > 1) {
             openDrawer('workspace-target', state.selectedItem)
-          else {
+          } else {
             closeDrawer()
             showToast('Workspace created')
           }
         }
-        if (action === 'open-browser') showToast('Would open task URL')
-        if (action === 'toggle-status') mutateSelectedStatus()
+        if (action === 'open-browser') {
+          showToast('Would open task URL')
+        }
+        if (action === 'toggle-status') {
+          mutateSelectedStatus()
+        }
         if (action === 'set-linear-status') {
           const selected = linearStates.find((entry) => entry.id === trigger.dataset.value)
           if (state.selectedItem && selected) {
@@ -1952,7 +2008,9 @@
           render()
           showToast('Linear status updated')
         }
-        if (action === 'create-issue') createIssueFromForm()
+        if (action === 'create-issue') {
+          createIssueFromForm()
+        }
       })
 
       document.addEventListener('input', (event) => {

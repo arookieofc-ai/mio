@@ -31,7 +31,7 @@ export function engineErrorText(err: unknown) {
 
 export function chromeVersionText() {
   const match = String(navigator.userAgent || '').match(/(?:Chrome|Chromium)\/([0-9.]+)/)
-  return match ? 'Chrome ' + match[1] : 'Chrome version unknown'
+  return match ? `Chrome ${match[1]}` : 'Chrome version unknown'
 }
 
 export function reportEngineError(
@@ -55,7 +55,7 @@ export function reportEngineError(
   }
   const captured = scope.capturedEngineErrors()
   if (captured.length) {
-    parts.push('captured: ' + captured.join(' | '))
+    parts.push(`captured: ${captured.join(' | ')}`)
   }
   parts.push(chromeVersionText())
   notify(scope, {

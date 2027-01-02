@@ -50,7 +50,7 @@ export function buildMouseButtonReport(
 
 export function mouseReportCellKey(scope: TerminalDocumentScope, clientX: number, clientY: number) {
   const cell = viewportToMouseReportCell(scope, clientX, clientY)
-  return cell ? cell.col + ',' + cell.row : null
+  return cell ? `${cell.col},${cell.row}` : null
 }
 
 export function abandonMouseGesture(scope: TerminalDocumentScope) {

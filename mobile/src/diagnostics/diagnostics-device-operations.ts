@@ -8,7 +8,7 @@ export type ConnectionDiagnosticsReport = ConnectionDiagnosticsSubmission & {
   incidentId: string | null
 }
 
-export interface DiagnosticsDeviceOperations {
+export type DiagnosticsDeviceOperations = {
   report(): Promise<ConnectionDiagnosticsReport>
   submit(
     submission: ConnectionDiagnosticsSubmission

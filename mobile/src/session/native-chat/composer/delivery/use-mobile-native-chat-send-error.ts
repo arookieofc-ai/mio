@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MutableRefObject
+} from 'react'
 import type { StructuredAgentSessionCommandRefusalCause } from '../../../../../../src/shared/agent-session/view/structured-agent-session-composer'
 import { triggerError } from '../../../../platform/haptics/haptics'
 
@@ -43,10 +50,12 @@ export function useMobileNativeChatSendError(args: {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const bannerMountedRef = useRef(false)
   const showToastRef = useRef(args.showToast)
-  showToastRef.current = args.showToast
   // Late write callbacks compare captured and live scope before painting or clearing another tab’s banner.
   const liveScopeRef = useRef(args.scopeKey)
-  liveScopeRef.current = args.scopeKey
+  useLayoutEffect(() => {
+    showToastRef.current = args.showToast
+    liveScopeRef.current = args.scopeKey
+  }, [args.scopeKey, args.showToast])
   const scopeKey = args.scopeKey
   const clearTimer = useCallback(() => {
     if (timerRef.current) {

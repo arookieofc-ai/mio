@@ -68,20 +68,20 @@ export type TerminalDocument = {
   stop: () => void
 }
 
-declare global {
-  interface Window {
-    ReactNativeWebView?: { postMessage: (message: string) => void }
-    Unicode11Addon?: { Unicode11Addon: new () => TerminalDocumentWebglAddon }
-    WebglAddon?: { WebglAddon?: new () => TerminalDocumentWebglAddon }
-    Terminal?: unknown
-    // Native shell capture starts before engine loading, so it can report failures that precede document startup.
-    __engineErrors?: string[]
-    __mioTerminalTextScale?: unknown
-    __mioTerminalFontStyle?: unknown
-    __mioTerminalShown?: unknown
-  }
-  const Terminal: new (options: Record<string, unknown>) => TerminalDocumentTerminal
+type TerminalDocumentWindow = Window & {
+  ReactNativeWebView?: { postMessage: (message: string) => void }
+  Unicode11Addon?: { Unicode11Addon: new () => TerminalDocumentWebglAddon }
+  WebglAddon?: { WebglAddon?: new () => TerminalDocumentWebglAddon }
+  Terminal?: unknown
+  // Native shell capture starts before engine loading, so it can report failures that precede document startup.
+  __engineErrors?: string[]
+  __mioTerminalTextScale?: unknown
+  __mioTerminalFontStyle?: unknown
+  __mioTerminalShown?: unknown
 }
+
+declare const window: TerminalDocumentWindow
+declare const Terminal: new (options: Record<string, unknown>) => TerminalDocumentTerminal
 
 export function postToReactNativeWebView(message: Record<string, unknown>) {
   if (window.ReactNativeWebView) {

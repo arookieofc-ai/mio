@@ -327,9 +327,10 @@ export function useMobileSessionBot(
       : null
   const [confirmingHomeChat, setConfirmingHomeChat] = useState(false)
 
+  const botChatLaunchSeqRef = useRef(0)
   // Opens the chat the host made, armed before asking so a tab picked meanwhile wins over it.
   const openBotChat = async (ask: () => Promise<string>) => {
-    const lock = `bot-chat:${Date.now().toString(36)}`
+    const lock = `bot-chat:${++botChatLaunchSeqRef.current}`
     scope.pendingSelectionRef.current = launchedSelection(lock, {}, null)
     try {
       const sessionId = await ask()

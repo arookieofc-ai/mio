@@ -178,10 +178,10 @@ export type DetailComment = {
   createdAt?: string
   url?: string
   // Preserve provider tokens: GitHub sends +1/-1/etc.; GitLab may omit content. The legacy emoji map is not the wire vocabulary.
-  reactions?: Array<{
+  reactions?: {
     content?: string
     count: number
-  }>
+  }[]
   path?: string
   line?: number
   startLine?: number

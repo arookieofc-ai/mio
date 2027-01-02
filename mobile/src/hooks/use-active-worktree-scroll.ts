@@ -65,7 +65,9 @@ export function useActiveWorktreeScroll<T extends WithId, S>(
 
   // Use the current active id to reject deferred retries after selection changes.
   const activeWorktreeIdRef = useRef<string | null>(activeWorktreeId)
-  activeWorktreeIdRef.current = activeWorktreeId
+  useLayoutEffect(() => {
+    activeWorktreeIdRef.current = activeWorktreeId
+  }, [activeWorktreeId])
 
   const scrollToWorktree = useCallback(
     (worktreeId: string): void => {

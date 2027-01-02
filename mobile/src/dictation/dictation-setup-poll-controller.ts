@@ -11,7 +11,7 @@ export class DictationSetupPollController {
   private timer: ReturnType<typeof setTimeout> | null = null
   private inFlight = false
   private immediateRefreshPending = false
-  private refreshWaiters: Array<() => void> = []
+  private refreshWaiters: (() => void)[] = []
   private disposed = false
   // Every explicit setPolling supersedes in-flight reads, preventing late results from undoing a stop or restart.
   private pollingRevision = 0

@@ -11,7 +11,7 @@ export function flog(scope: TerminalDocumentScope, tag: string, payload: Record<
   try {
     scope.postToHost({
       type: 'log',
-      tag: '[fit]' + tag,
+      tag: `[fit]${tag}`,
       payload: payload
     })
   } catch {}
@@ -37,8 +37,7 @@ export function computeFitScale(scope: TerminalDocumentScope) {
 }
 
 export function updateTransform(scope: TerminalDocumentScope) {
-  scope.surface!.style.transform =
-    'translate(' + scope.panX + 'px,' + scope.panY + 'px) scale(' + getTotalScale(scope) + ')'
+  scope.surface!.style.transform = `translate(${scope.panX}px,${scope.panY}px) scale(${getTotalScale(scope)})`
   updateScrollIndicator(scope, false)
   paintBottomRowBackdrop(scope)
   if (scope.selMode === 'select') {
@@ -86,8 +85,8 @@ export function updateScrollIndicator(scope: TerminalDocumentScope, reveal: bool
   const thumbHeight = Math.max(24, (trackHeight * (scope.term.rows || 0)) / totalRows)
   const maxTop = Math.max(0, trackHeight - thumbHeight)
   const top = maxViewportY > 0 ? (buffer.viewportY / maxViewportY) * maxTop : 0
-  scope.scrollThumb.style.height = thumbHeight + 'px'
-  scope.scrollThumb.style.transform = 'translateY(' + top + 'px)'
+  scope.scrollThumb.style.height = `${thumbHeight}px`
+  scope.scrollThumb.style.transform = `translateY(${top}px)`
   if (!reveal) {
     return
   }

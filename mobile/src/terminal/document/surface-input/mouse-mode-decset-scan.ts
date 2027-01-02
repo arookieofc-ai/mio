@@ -6,8 +6,8 @@ export function isAltScreenActive(data: unknown): data is string {
   if (typeof data !== 'string') {
     return false
   }
-  const on = data.lastIndexOf(ESC + '[?1049h')
-  const off = data.lastIndexOf(ESC + '[?1049l')
+  const on = data.lastIndexOf(`${ESC}[?1049h`)
+  const off = data.lastIndexOf(`${ESC}[?1049l`)
   return on !== -1 && on > off
 }
 
@@ -15,7 +15,7 @@ export function normalizeInitialData(data: unknown) {
   if (!isAltScreenActive(data)) {
     return data
   }
-  const on = data.lastIndexOf(ESC + '[?1049h')
+  const on = data.lastIndexOf(`${ESC}[?1049h`)
   // Drop normal-buffer scrollback before alternate snapshots; replaying both duplicates TUI frames and can flatten SGR.
   return on > 0 ? data.slice(on) : data
 }
@@ -26,13 +26,10 @@ export function updateMouseModeFromData(scope: TerminalDocumentScope, data: unkn
   }
   const input = scope.mouseModeScanTail + data
   scope.mouseModeScanTail = extractMouseModeScanTail(input)
-  const re = new RegExp(
-    ESC + 'c|' + ESC + '\\[\\?([0-9;]+)([hl])|' + C1_CSI + '\\?([0-9;]+)([hl])',
-    'g'
-  )
+  const re = new RegExp(`${ESC}c|${ESC}\\[\\?([0-9;]+)([hl])|${C1_CSI}\\?([0-9;]+)([hl])`, 'g')
   let match: RegExpExecArray | null
   while ((match = re.exec(input)) !== null) {
-    if (match[0] === ESC + 'c') {
+    if (match[0] === `${ESC}c`) {
       scope.mouseEncodingKnown = true
       scope.trackedMouseTrackingMode = 'none'
       scope.sgrMouseMode = false

@@ -1,4 +1,4 @@
-import { operationModuleLoader, type OperationExposure } from './operation-module-loader'
+import type { operationModuleLoader, OperationExposure } from './operation-module-loader'
 import type { MountAdapter } from '../scenarios/recording-scenario'
 
 // Reference mode loads archived product operations.

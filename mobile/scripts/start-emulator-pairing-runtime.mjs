@@ -122,13 +122,13 @@ async function waitForPairingRuntime({ child, userData, pairingAddress, logSucce
 
     rl = readline.createInterface({ input: child.stdout })
     rl.on('line', (line) => {
-      output += line + '\n'
+      output += `${line}\n`
       handleRuntimeLine(line, finishResolve)
     })
 
     rlErr = readline.createInterface({ input: child.stderr })
     rlErr.on('line', (line) => {
-      stderr += line + '\n'
+      stderr += `${line}\n`
     })
 
     child.on('error', (error) => {
