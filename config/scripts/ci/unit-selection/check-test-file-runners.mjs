@@ -42,15 +42,6 @@ const NON_UNIT_TEST_RUNNERS = [
     mirrors: ["'tests/tools/benchmarks/bot-chat-tree/bot-chat-tree-notices-benchmark.ts'"]
   },
   {
-    name: 'mobile',
-    include: ['mobile/src/**/*.test.ts', 'mobile/src/**/*.test.tsx', 'mobile/scripts/**/*.test.ts'],
-    sources: ['mobile/vitest.config.ts'],
-    mirrors: [
-      'root: import.meta.dirname',
-      "'src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts'"
-    ]
-  },
-  {
     name: 'tauri scripts node:test (pnpm test:tauri-scripts)',
     manual: true,
     include: ['tauri/scripts/*.test.mjs'],

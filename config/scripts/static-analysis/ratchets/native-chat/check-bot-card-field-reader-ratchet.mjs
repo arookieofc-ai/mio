@@ -12,7 +12,7 @@ const BASELINE_PATH = 'config/bot-card-field-reader-baseline.txt'
 const FIELDS_PATH = 'src/shared/native-chat/bot-cards/native-chat-bot-card-fields.ts'
 // The declarations whose properties are the guarded card fields.
 const FIELD_TYPES = ['NativeChatBotCardFieldValues', 'NativeChatBotMessageCardFieldValues']
-const SCAN_ROOTS = ['src/renderer/src', 'mobile/src']
+const SCAN_ROOTS = ['src/renderer/src']
 const HEADER = [
   '# Direct reads of a chat card field (block.botRequest, message.toolAdded, ...) per client file.',
   '# This is a RATCHET: counts may only go DOWN. Read cards with nativeChatBotCardOf or',

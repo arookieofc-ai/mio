@@ -167,14 +167,21 @@ function verifyPackagedMiodTemplate(resourcesDir, targets = MIOD_TEMPLATE_TARGET
   }
   const commonSha256 = requireRecord(manifest.commonSha256, 'commonSha256')
   const pageManifest = join(templateDir, ...MIOD_MOBILE_WEB_MANIFEST.split('/'))
-  verifyFile(
-    pageManifest,
-    requireSha256(commonSha256[MIOD_MOBILE_WEB_MANIFEST], `${MIOD_MOBILE_WEB_MANIFEST} checksum`),
-    MIOD_MOBILE_WEB_MANIFEST
-  )
-  const commonFilenames = miodTemplateCommonFilenames(
-    miodMobileWebAssetFilenames(readFileSync(pageManifest, 'utf8'))
-  )
+  const mobileWebAssets = Object.hasOwn(commonSha256, MIOD_MOBILE_WEB_MANIFEST)
+    ? (verifyFile(
+        pageManifest,
+        requireSha256(
+          commonSha256[MIOD_MOBILE_WEB_MANIFEST],
+          `${MIOD_MOBILE_WEB_MANIFEST} checksum`
+        ),
+        MIOD_MOBILE_WEB_MANIFEST
+      ),
+      [
+        MIOD_MOBILE_WEB_MANIFEST,
+        ...miodMobileWebAssetFilenames(readFileSync(pageManifest, 'utf8'))
+      ])
+    : []
+  const commonFilenames = miodTemplateCommonFilenames(mobileWebAssets)
   requireExactNames(Object.keys(commonSha256), commonFilenames, 'common manifest inventory')
   for (const filename of commonFilenames) {
     verifyFile(

@@ -92,10 +92,11 @@ export async function listMiodArtifactFilenames(directory: string): Promise<stri
     target.split('-')[1] ?? '',
     target.endsWith('-musl') ? 'musl' : 'glibc'
   )
-  const filenames = miodArtifactFilenames(
-    target,
-    miodMobileWebAssetFilenames(await readFile(join(directory, MIOD_MOBILE_WEB_MANIFEST), 'utf8'))
+  const mobileWebAssets = await readFile(join(directory, MIOD_MOBILE_WEB_MANIFEST), 'utf8').then(
+    (text) => miodMobileWebAssetFilenames(text),
+    () => []
   )
+  const filenames = miodArtifactFilenames(target, mobileWebAssets)
   if (
     await access(join(directory, browser)).then(
       () => true,

@@ -1,4 +1,4 @@
-import { cpSync, readFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import {
@@ -24,7 +24,9 @@ export function stageMiodMobileWebBundle(outputDir, bundleDir = MOBILE_WEB_BUNDL
 }
 
 export function readMiodMobileWebAssetFilenames(packageDir) {
-  return miodMobileWebAssetFilenames(
-    readFileSync(join(packageDir, ...MIOD_MOBILE_WEB_MANIFEST.split('/')), 'utf8')
-  )
+  const manifestPath = join(packageDir, ...MIOD_MOBILE_WEB_MANIFEST.split('/'))
+  if (!existsSync(manifestPath)) {
+    return []
+  }
+  return miodMobileWebAssetFilenames(readFileSync(manifestPath, 'utf8'))
 }
