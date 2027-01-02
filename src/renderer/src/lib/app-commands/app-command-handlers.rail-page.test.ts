@@ -13,7 +13,6 @@ import { createAppCommandHandlers, type AppShortcutState } from './app-command-h
 
 const LIST_REPLACING_PAGES = [...APP_RAIL_DESTINATION_IDS, 'automations'] as const
 const OPEN_PAGE: Record<(typeof LIST_REPLACING_PAGES)[number], (s: AppState) => void> = {
-  tasks: (s) => s.openTaskPage(),
   automations: (s) => s.openAutomationsPage(),
   skills: (s) => s.openSkillsPage(),
   plugins: (s) => s.openPluginsPage()

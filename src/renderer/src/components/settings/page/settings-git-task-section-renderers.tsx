@@ -1,7 +1,6 @@
 import { CommitMessageAiPane } from '../source-control/CommitMessageAiPane'
 import { GitPane } from '../source-control/GitPane'
 import { GitProviderApiBudgetPane } from '../source-control/GitProviderApiBudgetPane'
-import { TasksPane } from '../tasks/TasksPane'
 import { SettingsSection } from '../section-layout/SettingsSection'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -51,28 +50,6 @@ export function renderGitSettingsSection(
             updateSettings={model.updateSettings}
           />
         </>
-      ) : null}
-    </SettingsSection>
-  )
-}
-
-export function renderTasksSettingsSection(
-  context: SettingsRenderContext,
-  t: Translate = translate
-): React.JSX.Element {
-  const { model, navigation, view } = context
-  return (
-    <SettingsSection
-      id="tasks"
-      title={t('auto.components.settings.Settings.c0900fa64a', 'Task sources')}
-      description={t(
-        'auto.components.settings.Settings.tasksDescription',
-        'Connect providers, install the Linear skill, and choose what appears in Tasks.'
-      )}
-      searchEntries={navigation.getSectionSearchEntries('tasks')}
-    >
-      {view.isSectionMounted('tasks') ? (
-        <TasksPane settings={model.settings} updateSettings={model.updateSettings} />
       ) : null}
     </SettingsSection>
   )

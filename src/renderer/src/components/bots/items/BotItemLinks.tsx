@@ -30,7 +30,7 @@ import type { AppState } from '@/store/types'
 import {
   getTaskPageGitHubPRIconTone,
   getTaskPageGitHubWorkItemStateLabel
-} from '@/components/task-page/github/listing/task-page-github-work-item-status'
+} from '@/components/github/github-work-item-status'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotItemLinkView } from '../../../../../shared/bots/bot-items'
 import { ActivityRowButton } from '../ActivityRowButton'

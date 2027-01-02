@@ -1,4 +1,4 @@
-import { Blocks, BookOpen, Bot, Layers, List, MessageSquare, Workflow } from 'lucide-react'
+import { Blocks, BookOpen, Bot, Layers, MessageSquare, Workflow } from 'lucide-react'
 import { WORKSPACE_PANEL_ICONS } from '@/components/editor/workspace-panel/workspace-panel-views'
 import type { AppRailOrderableId } from './app-rail-order'
 
@@ -10,7 +10,6 @@ const entryIcons = {
   chat: MessageSquare,
   workbench: Workflow,
   bots: Bot,
-  tasks: List,
   skills: BookOpen,
   plugins: Blocks
 } satisfies Record<RailEntry, typeof Workflow>

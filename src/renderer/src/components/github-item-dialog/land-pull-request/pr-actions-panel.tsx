@@ -22,7 +22,6 @@ import {
   getPullRequestMergeMethodLabel,
   getPullRequestStateConfirmationTitle
 } from '@/components/github/pull-request-confirmation-copy'
-import { assertTaskPageGitHubDialogStateAuthority } from '@/components/task-page/github/mutations/task-page-github-dialog-state-authority'
 import { resolvePullRequestRepo } from '@/components/github/github-work-item-identity'
 import { notifyWorkItemDetailsMutation } from '@/components/github/github-work-item-comment-mutations'
 import { runPullRequestStateUpdate } from '@/components/github/github-work-item-edit-mutations'
@@ -121,13 +120,6 @@ export function PRActionsPanel({
     }
     const previousState = localState
     setStatePending(true)
-    // Keep registry authority so search-lagged Tasks refetches cannot revert this mutation.
-    const authority = assertTaskPageGitHubDialogStateAuthority({
-      repoId: item.repoId,
-      itemId: item.id,
-      state: nextState,
-      sourceContext
-    })
     applyStatePatch(nextState)
     try {
       await runPullRequestStateUpdate({
@@ -146,9 +138,7 @@ export function PRActionsPanel({
           : t('auto.components.GitHubItemDialog.bd3b4492a0', 'Pull request reopened')
       )
     } catch (err) {
-      if (authority.revert()) {
-        applyStatePatch(previousState)
-      }
+      applyStatePatch(previousState)
       // Why: full sentences per branch — interpolating a lowercased label breaks locales with different casing rules.
       toast.error(
         err instanceof Error
@@ -213,13 +203,6 @@ export function PRActionsPanel({
         )
         return
       }
-      // Why: merge is confirmed here; hold 'merged' against search-lagged refetches.
-      assertTaskPageGitHubDialogStateAuthority({
-        repoId: item.repoId,
-        itemId: item.id,
-        state: 'merged',
-        sourceContext
-      })
       applyStatePatch('merged')
       if (mergeTarget.kind === 'environment') {
         notifyWorkItemDetailsMutation(

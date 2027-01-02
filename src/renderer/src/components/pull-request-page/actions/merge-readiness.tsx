@@ -1,7 +1,7 @@
 import React from 'react'
 import { Check, CircleAlert, GitMerge, Info, ListChecks, X } from 'lucide-react'
 import type { GitHubPRMergeStatePresentation } from '@/components/github/github-pr-merge-state'
-import { getChecksLabel } from '@/components/task-page/task-page-checks-pill'
+import { getChecksLabel } from './pr-checks-label'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import {

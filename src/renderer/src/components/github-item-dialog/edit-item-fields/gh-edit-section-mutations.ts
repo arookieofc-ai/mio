@@ -4,13 +4,11 @@ import type { useImmediateMutation } from '@/hooks/useImmediateMutation'
 import {
   buildTaskPageGitHubCloseUpdate,
   type TaskPageGitHubCloseAction
-} from '@/components/task-page/github/issue-status/task-page-github-status-actions'
+} from './github-issue-status-actions'
 import { beginEdit, isTrackedEdit } from './gh-edit-task-record'
-import { assertTaskPageGitHubDialogStateAuthority } from '@/components/task-page/github/mutations/task-page-github-dialog-state-authority'
 import { runIssueUpdate } from '@/components/github/github-work-item-edit-mutations'
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
 import { setGitHubLabelColor } from '../../../../../shared/github/work-items/label-colors'
-import { parseGitHubItemRepository } from '../../../../../shared/github/work-items/work-item-target'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../../../shared/github/repositories/repository-identity'
 import type { TaskSourceContext } from '../../../../../shared/work-items/task-source-context'
 import type { GitHubItemDialogProjectOrigin } from '../load-item-details/github-item-dialog-types'
@@ -96,17 +94,6 @@ export function runGHEditStateChange({
       patchProjectRowIfNeeded({ state: current.state })
     },
     onSuccess: () => {
-      if (!owner && !isTrackedEdit(item, sourceContext)) {
-        // Still no record can own it (no binding, or a server without the item route): main's confirmed
-        // hold keeps a lagging search from reopening it; a record that later takes over retires it.
-        assertTaskPageGitHubDialogStateAuthority({
-          repoId: itemRepoId,
-          itemId: item.id,
-          state: newState,
-          sourceContext,
-          ownerRepo: projectOrigin ?? parseGitHubItemRepository(item.url)
-        })
-      }
       // An edit that began untracked is admitted now: a record that can own it (after a reconnect or
       // upgrade) settles it, else the untracked publisher applies it once.
       const current = (owner ?? beginEdit(before, sourceContext, change))(true)

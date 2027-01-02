@@ -17,7 +17,6 @@ import { WorkspaceListResizeHandle } from './chrome/WorkspaceListResizeHandle'
 import { useWorkspaceSidebarResize } from './chrome/use-workspace-sidebar-resize'
 import { SidebarWorkspaceDialogs } from './SidebarWorkspaceDialogs'
 import SidebarNav from './chrome/SidebarNav'
-import { useSidebarWorkflowNavigation } from './chrome/use-sidebar-workflow-navigation'
 import SetupScriptPromptCard from './setup-script-prompts/SetupScriptPromptCard'
 import SidebarToolbar from './chrome/SidebarToolbar'
 import type { VirtualizedScrollAnchor } from '@/lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
@@ -55,11 +54,6 @@ const SidebarBotsSection = lazyWithRetry(() =>
     default: module.SidebarBotsSection
   }))
 )
-const SidebarWorkflowPanel = lazyWithRetry(() =>
-  import('./chrome/SidebarWorkflowPanel').then((module) => ({
-    default: module.SidebarWorkflowPanel
-  }))
-)
 
 const sidebarSectionDragModifiers: Modifier[] = [
   ({ draggingNodeRect, scrollableAncestorRects: [viewport], transform }) => ({
@@ -94,9 +88,8 @@ function Sidebar({
   const botsEnabled = useBotsEnabled()
   const appRailVisible = useAppStore(selectAppRailVisible)
   const sidebarSurface = useAppStore(selectSidebarSurface)
-  const { workflowsSelected, botsPanelSelected } = resolveSidebarSurfaceFlags(sidebarSurface)
+  const { botsPanelSelected } = resolveSidebarSurfaceFlags(sidebarSurface)
   const standaloneBots = appRailVisible && botsEnabled
-  const workflowNav = useSidebarWorkflowNavigation()
   const showWorkspaceControls =
     sidebarOpen && (sidebarSurface === 'workspaces' || sidebarSurface === 'activity')
   const startupWorktreeRefreshCompleted = useAppStore((s) => s.startupWorktreeRefreshCompleted)
@@ -274,7 +267,7 @@ function Sidebar({
           // Hidden rows stay mounted but out of the tab order, pointer and accessibility tree.
           inert={hiddenByRailPage || undefined}
           aria-hidden={hiddenByRailPage || undefined}
-          {...(botsPanelSelected || workflowsSelected ? {} : dropHandlers)}
+          {...(botsPanelSelected ? {} : dropHandlers)}
         >
           {rowsMounted && (
             <>
@@ -289,11 +282,9 @@ function Sidebar({
                 }}
               >
                 <SidebarContentViewport
-                  hidden={botsPanelSelected || workflowsSelected}
+                  hidden={botsPanelSelected}
                   header={
                     <SidebarNav
-                      onOpenWorkflow={workflowNav.open}
-                      workflowButtonRef={workflowNav.buttonRef}
                       searchAccessory={
                         bellBySearch ? (
                           <SidebarHeader
@@ -310,27 +301,19 @@ function Sidebar({
                     ? [projectsSection, botsSection, threadsSection]
                     : [botsSection, projectsSection, threadsSection]}
                 </SidebarContentViewport>
-                {workflowsSelected ? (
-                  <React.Suspense fallback={null}>
-                    <SidebarWorkflowPanel
-                      onBack={appRailVisible ? undefined : workflowNav.back}
-                      backRef={workflowNav.backRef}
-                    />
-                  </React.Suspense>
-                ) : null}
                 {standaloneBots ? (
                   <React.Suspense fallback={null}>
                     <SidebarBotsSection
                       onOpenBot={closeWorkspaceBoard}
                       standalone
-                      hidden={!botsPanelSelected || workflowsSelected}
+                      hidden={!botsPanelSelected}
                     />
                   </React.Suspense>
                 ) : null}
                 <SidebarSectionDragOverlay sidebarStyle={leftSidebarStyle} />
               </DndContext>
 
-              <div className="relative mt-auto shrink-0" hidden={workflowsSelected}>
+              <div className="relative mt-auto shrink-0">
                 <SetupScriptPromptCard />
 
                 <SidebarToolbar

@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import PRFilterDropdowns, { type PRFilterChange } from './PRFilterDropdowns'
 import { parseTaskQuery } from '../../../../shared/work-items/task-query'
-import { patchGitHubTaskQuery } from '../task-page/github/listing/task-page-pr-chips'
+import { patchGitHubTaskQuery } from './github-pr-filter-chips'
 
 const DEFAULT_QUERY = 'is:open'
 

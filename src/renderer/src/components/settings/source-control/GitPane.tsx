@@ -16,7 +16,7 @@ import {
   JiraIssueKeyCasingSetting,
   getJiraIssueKeyCasingDescription,
   getJiraIssueKeyCasingTitle
-} from '../tasks/JiraIssueKeyCasingSetting'
+} from './JiraIssueKeyCasingSetting'
 import {
   CompareAgainstUpstreamSetting,
   compareAgainstUpstreamMatchesSearch

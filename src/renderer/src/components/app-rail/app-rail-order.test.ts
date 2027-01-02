@@ -12,10 +12,10 @@ describe('app-rail-order', () => {
   it('preserves saved relative order while anchoring newly enabled entries in default order', () => {
     expect(
       arrangeAppRailEntries(
-        ['workspaces', 'chat', 'workbench', 'tasks', 'skills', 'plugins'],
-        ['chat', 'workspaces', 'plugins', 'tasks']
+        ['workspaces', 'chat', 'workbench', 'skills', 'plugins'],
+        ['chat', 'workspaces', 'plugins']
       )
-    ).toEqual(['chat', 'workbench', 'workspaces', 'plugins', 'tasks', 'skills'])
+    ).toEqual(['chat', 'workbench', 'skills', 'workspaces', 'plugins'])
   })
 
   it('reorders visible entries without losing hidden or folded slots in saved order', () => {
@@ -40,16 +40,16 @@ describe('app-rail-order', () => {
   })
 
   it('arranges docked tools in one unified rail and lets tools sit above workspaces without id collisions', () => {
-    const entries = ['workspaces', 'chat', 'tasks'] as const
+    const entries = ['workspaces', 'chat', 'skills'] as const
     const tools = [{ id: 'source-control' }, { id: 'explorer' }, { id: 'workspaces' }]
 
     // Unsaved tools append after AppRail entries even when entries have a custom saved order.
     expect(
-      arrangeUnifiedAppRailItems(entries, tools, ['tasks', 'workspaces']).map(
+      arrangeUnifiedAppRailItems(entries, tools, ['skills', 'workspaces']).map(
         (item) => item.orderKey
       )
     ).toEqual([
-      'tasks',
+      'skills',
       'workspaces',
       'chat',
       'tool:source-control',
@@ -59,7 +59,7 @@ describe('app-rail-order', () => {
 
     // Moving Explorer above Workspaces keeps both namespaces distinct and preserves order.
     const moved = reorderAppRailOrder(
-      ['workspaces', 'chat', 'tasks', 'tool:source-control', 'tool:explorer', 'tool:workspaces'],
+      ['workspaces', 'chat', 'skills', 'tool:source-control', 'tool:explorer', 'tool:workspaces'],
       [],
       appRailToolOrderKey('explorer'),
       'workspaces'
@@ -68,7 +68,7 @@ describe('app-rail-order', () => {
       'tool:explorer',
       'workspaces',
       'chat',
-      'tasks',
+      'skills',
       'tool:source-control',
       'tool:workspaces'
     ])

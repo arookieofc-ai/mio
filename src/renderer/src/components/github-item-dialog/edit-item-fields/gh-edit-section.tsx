@@ -15,7 +15,7 @@ import {
   getTaskPageGitHubDuplicateTargetErrorMessage,
   validateTaskPageGitHubDuplicateTarget,
   type TaskPageGitHubCloseAction
-} from '@/components/task-page/github/issue-status/task-page-github-status-actions'
+} from './github-issue-status-actions'
 import {
   parseGitHubItemRepository as parseOwnerRepoFromItemUrl,
   resolveGitHubItemUrlRepository
