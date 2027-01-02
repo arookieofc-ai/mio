@@ -22,7 +22,6 @@ import { showWorkspaceListThen } from '../../components/app-rail/app-rail-naviga
 import { selectAppRailVisible } from '../../components/app-rail/app-rail-layout'
 import { hasCustomTitleBar, hasMacTrafficLights } from './app-window-chrome'
 import type { AppChromeLayout } from './use-app-chrome-layout'
-import { RightSidebarToggle } from './RightSidebarToggle'
 import {
   registerTitlebarSidebarToggle,
   unregisterTitlebarSidebarToggle
@@ -89,18 +88,7 @@ function useTitlebarControlFocusHandoff(controlsRef: React.RefObject<TitlebarCon
 /** Reuse left chrome across full-width and sidebar-width headers so controls/popovers stay consistent. */
 export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
   const t = useTranslate()
-  // Why: destructure before render so the compiler stops treating sibling
-  // layout reads as ref reads through titlebarLeftControlsRef.
-  const {
-    titlebarLeftControlsRef,
-    leftTitlebarChromeLayout,
-    islands,
-    isFullScreen,
-    showSidebar,
-    showTitlebarAppName,
-    activeView,
-    rightSidebarOpen
-  } = layout
+  const { isFullScreen, showSidebar, showTitlebarAppName, activeView } = layout
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const canGoBackWorktree = useAppStore(canGoBackWorktreeHistory)
@@ -140,13 +128,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
   useTitlebarControlFocusHandoff(controlsRef)
 
   return (
-    // Measure the whole row for tab-strip spacing. w-max prevents the collapsed w-0 wrapper shrinking Windows text to one glyph.
-    <div
-      ref={titlebarLeftControlsRef}
-      className={`flex h-full shrink-0 items-center${
-        islands || leftTitlebarChromeLayout.isFloating ? ' w-max' : ' w-full'
-      }`}
-    >
+    <div className="flex h-full w-max shrink-0 items-center">
       <div className="flex h-full items-center">
         {hasMacTrafficLights && !isFullScreen ? (
           <div className="titlebar-traffic-light-pad" />
@@ -201,6 +183,11 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
                 ref={sidebarToggleRef}
                 className="sidebar-toggle"
                 onClick={() => {
+                  if (layout.showRightSidebarControls) {
+                    const state = useAppStore.getState()
+                    state.setRightSidebarSideOpen('left', !state.rightSidebarOpenBySide.left)
+                    return
+                  }
                   if (!showWorkspaceListThen(useAppStore)) {
                     toggleSidebar()
                   }
@@ -219,9 +206,6 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
           </Tooltip>
         )}
       </div>
-      {layout.showToolsSidebarToggle && !rightSidebarOpen ? (
-        <RightSidebarToggle side={layout.toolsPanelSide} />
-      ) : null}
       {/* Why: Back/Forward span worktree + page history, so show the cluster wherever the shortcut is live (hidden in Settings/non-stack views). */}
       {shouldShowWorktreeHistoryControls(activeView) && (
         // Collapsed headers shrink-wrap, so ml-auto alone cannot leave a history-button gutter.

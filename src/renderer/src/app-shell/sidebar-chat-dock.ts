@@ -56,8 +56,9 @@ export function resolveWorkspaceChatDock(
     }
   }
   const hasNonChatGroup = firstNonChatGroupId !== null
-  const isDocked = appRailVisible && chatGroupId !== null && hasNonChatGroup
-  const canShowChatInSidebar = appRailVisible && hasNonChatGroup
+  // Editor-first: the AI sidebar always owns chat/agent groups even when no editor files are open.
+  const isDocked = appRailVisible && chatGroupId !== null
+  const canShowChatInSidebar = appRailVisible
   return {
     chatGroupId,
     firstNonChatGroupId,

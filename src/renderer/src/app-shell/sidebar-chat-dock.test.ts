@@ -37,7 +37,7 @@ function createRailWorkspaceStore(worktreeId = 'folder:project') {
 }
 
 describe('sidebar chat docking state machine', () => {
-  it('keeps chat expanded in the center when no non-chat tabs are open, and docks once a file opens', () => {
+  it('keeps chat docked in the AI sidebar even when no editor files are open, and stays docked after closing the last file', () => {
     const { store, worktreeId } = createRailWorkspaceStore()
     const chat = store.getState().createUnifiedTab(worktreeId, 'agent-session', {
       id: 'chat-1',
@@ -45,15 +45,14 @@ describe('sidebar chat docking state machine', () => {
       agentSessionAgent: 'codex'
     })
 
-    const centerDock = selectWorkspaceChatDock(store.getState(), worktreeId)
-    expect(centerDock).toMatchObject({
+    const dockedEmptyCenter = selectWorkspaceChatDock(store.getState(), worktreeId)
+    expect(dockedEmptyCenter).toMatchObject({
       chatGroupId: chat.groupId,
       hasNonChatGroup: false,
-      isDocked: false,
-      canShowChatInSidebar: false
+      isDocked: true,
+      canShowChatInSidebar: true
     })
-    expect(selectDockedChatGroupId(store.getState(), worktreeId)).toBeNull()
-    expect(selectChatRailPanel(store.getState())).toBe(false)
+    expect(selectDockedChatGroupId(store.getState(), worktreeId)).toBe(chat.groupId)
 
     const file = store.getState().createUnifiedTab(worktreeId, 'editor', { id: 'file-1' })
     const docked = selectWorkspaceChatDock(store.getState(), worktreeId)
@@ -70,17 +69,20 @@ describe('sidebar chat docking state machine', () => {
     expect(countVisibleLayoutGroups(layout, chat.groupId)).toBe(1)
     expect(hasVisibleLayoutGroup(layout, chat.groupId)).toBe(true)
 
-    // Closing the last file undocks chat so it fills the center again.
+    // Closing the last file keeps chat docked in the right AI sidebar while the center shows the empty editor stage.
     store.getState().closeUnifiedTab(file.id)
     expect(selectWorkspaceChatDock(store.getState(), worktreeId)).toMatchObject({
       chatGroupId: chat.groupId,
       hasNonChatGroup: false,
-      isDocked: false,
-      canShowChatInSidebar: false
+      isDocked: true,
+      canShowChatInSidebar: true
     })
+    expect(hasVisibleLayoutGroup(store.getState().layoutByWorktree[worktreeId], chat.groupId)).toBe(
+      false
+    )
   })
 
-  it('keeps workspace visibility independent when the chat tool moves or closes and restores center focus', () => {
+  it('keeps left engineering tools and workspace visibility independent when the chat tool moves or closes and restores center focus', () => {
     const { store, worktreeId } = createRailWorkspaceStore()
     const chat = store.getState().createUnifiedTab(worktreeId, 'agent-session', {
       id: 'chat-1',
@@ -89,12 +91,13 @@ describe('sidebar chat docking state machine', () => {
     })
     const file = store.getState().createUnifiedTab(worktreeId, 'editor', { id: 'file-1' })
 
+    // Left Explorer stays open by default while opening AI Agents expands the right AI sidebar.
     activateChatRailItem(store)
     expect(selectChatRailPanel(store.getState())).toBe(true)
     expect(store.getState().sidebarOpen).toBe(true)
     expect(store.getState().activeGroupIdByWorktree[worktreeId]).toBe(chat.groupId)
-    expect(isWorkspacesRailItemActive(store.getState())).toBe(true)
-    expect(store.getState().rightSidebarOpenBySide).toEqual({ left: false, right: true })
+    expect(isWorkspacesRailItemActive(store.getState())).toBe(false)
+    expect(store.getState().rightSidebarOpenBySide).toEqual({ left: true, right: true })
 
     store.getState().setActivityBarSide('agent-tasks', 'left')
     expect(store.getState().rightSidebarOpenBySide).toEqual({ left: true, right: false })
@@ -113,6 +116,7 @@ describe('sidebar chat docking state machine', () => {
     store.getState().setRightSidebarSideTab('right', 'explorer')
     activateWorkspacesRailItem(store)
     expect(selectChatRailPanel(store.getState())).toBe(false)
+    expect(isWorkspacesRailItemActive(store.getState())).toBe(true)
     expect(store.getState().rightSidebarOpenBySide).toEqual({ left: false, right: true })
     store.getState().setSidebarOpen(false)
     activateChatRailItem(store)

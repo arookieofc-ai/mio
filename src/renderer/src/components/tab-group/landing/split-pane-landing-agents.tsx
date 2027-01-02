@@ -3,6 +3,7 @@ import { Bot, ChevronDown } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { useAppStore } from '../../../store/index'
+import { selectAgentTasksAvailable } from '@/app-shell/sidebar-chat-dock'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { useTranslate } from '@/i18n/use-translate'
@@ -84,14 +85,19 @@ export function LandingDefaultAgentItem({
       worktreeId
     )
     // Why: same cancellation as the keyboard shortcut, plus the pane must still be waiting.
-    launchAgentTabShortcut(worktreeId, resolved, () => {
-      const latest = useAppStore.getState()
-      return (
-        latest.activeWorktreeId === worktreeId &&
-        getDetectionTargetIdentityForWorktree(latest, worktreeId) === detectionTarget &&
-        groupStillEmpty(worktreeId, groupId)
-      )
-    })
+    launchAgentTabShortcut(
+      worktreeId,
+      resolved,
+      () => {
+        const latest = useAppStore.getState()
+        return (
+          latest.activeWorktreeId === worktreeId &&
+          getDetectionTargetIdentityForWorktree(latest, worktreeId) === detectionTarget &&
+          groupStillEmpty(worktreeId, groupId)
+        )
+      },
+      { chatPanelDocked: selectAgentTasksAvailable(useAppStore.getState()) }
+    )
   }
 
   return (

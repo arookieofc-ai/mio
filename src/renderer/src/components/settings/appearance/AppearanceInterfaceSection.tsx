@@ -252,10 +252,10 @@ export function AppearanceInterfaceSection({
           control={
             <SettingsSearchableSelect
               ariaLabel={layoutEntry.title}
-              value={settings.workbenchLayout ?? 'islands'}
+              value={settings.workbenchLayout === 'compact' ? 'compact' : 'islands'}
               onValueChange={(value) =>
                 updateSettings({
-                  workbenchLayout: value === 'compact' || value === 'classic' ? value : 'islands'
+                  workbenchLayout: value === 'compact' ? 'compact' : 'islands'
                 })
               }
               searchPlaceholder={t('workbenchLayout.search', 'Search layouts…')}
@@ -264,8 +264,7 @@ export function AppearanceInterfaceSection({
                   key: 'workbench-layout',
                   options: [
                     { value: 'islands', label: t('workbenchLayout.islands', 'Islands') },
-                    { value: 'compact', label: t('workbenchLayout.compact', 'Islands compact') },
-                    { value: 'classic', label: t('workbenchLayout.classic', 'Classic') }
+                    { value: 'compact', label: t('workbenchLayout.compact', 'Islands compact') }
                   ]
                 }
               ]}

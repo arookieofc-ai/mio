@@ -21,7 +21,7 @@ export type FileExplorerRowLayout = typeof CLASSIC_ROW
 export function selectFileExplorerRowLayout(
   state: Pick<AppState, 'settings'>
 ): FileExplorerRowLayout {
-  return ROW_LAYOUTS[state.settings?.workbenchLayout ?? 'islands']
+  return ROW_LAYOUTS[state.settings?.workbenchLayout === 'compact' ? 'compact' : 'islands']
 }
 
 export function getFileExplorerRowPadding(

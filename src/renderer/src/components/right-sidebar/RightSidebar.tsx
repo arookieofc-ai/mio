@@ -20,11 +20,6 @@ import { activityBarItemId, DEFAULT_TOOLS_PANEL_SIDE } from '@/app-shell/workspa
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { useMeasuredWidth } from './layout/right-sidebar-measured-width'
 import { RightSidebarPanelSurface } from './right-sidebar-panel-surface'
-import {
-  isPairedWebClientWindow,
-  shouldRenderDesktopWindowChrome
-} from '@/app-shell/chrome/desktop-window-chrome'
-import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { cancelActivityBarFocusHandoff } from './activity-bar/activity-bar-focus-handoff'
 import {
   RIGHT_SIDEBAR_TOP_ACTIVITY_STRIP_PADDING,
@@ -59,13 +54,8 @@ function RightSidebarInner({
   const defaultSide = DEFAULT_TOOLS_PANEL_SIDE
   useUiLanguageRevision()
   useBotPanelMemory()
-  const islands = useAppStore((s) => s.settings?.workbenchLayout !== 'classic')
-  const hasDesktopWindowChrome =
-    !islands &&
-    shouldRenderDesktopWindowChrome({
-      platform: getRendererAppPlatform(),
-      isWebClient: isPairedWebClientWindow()
-    })
+  const islands = true
+  const hasDesktopWindowChrome = false
   const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
   const rightSidebarOpenBySide = useAppStore((s) => s.rightSidebarOpenBySide)
@@ -131,7 +121,7 @@ function RightSidebarInner({
       const targetSide = activityBarSideFor(
         tab,
         state.activityBarSideById,
-        defaultSide,
+        undefined,
         state.rightSidebarIsBotSurface
       )
       const currentTab = state.rightSidebarTabBySide?.[targetSide] ?? state.rightSidebarTab
@@ -149,43 +139,8 @@ function RightSidebarInner({
     [defaultSide, selectRoutedActivityTab, setRightSidebarSideTab, vertical]
   )
   const activePanelSide = vertical
-    ? activityBarSideFor(routedEffectiveTab, sideById, defaultSide, isBotSurface)
+    ? activityBarSideFor(routedEffectiveTab, sideById, undefined, isBotSurface)
     : defaultSide
-  const effectiveTabBySide = useMemo(() => {
-    const resolveForSide = (side: ActivityBarSide): typeof routedEffectiveTab => {
-      const storedTab = side === 'left' ? leftTab : rightTab
-      const normalizedTab = normalizeRightSidebarRoute(
-        storedTab,
-        storedTab === 'explorer' ? useAppStore.getState().rightSidebarExplorerView : undefined,
-        {
-          installedPluginTabKeys:
-            pluginSystemEnabled && pluginFetchStatus === 'ready'
-              ? installedPluginTabKeys
-              : undefined
-        }
-      ).rightSidebarTab
-      return resolveRightSidebarEffectiveTab({
-        normalizedActiveTab: normalizedTab,
-        visibleItems: availableItems,
-        activeFolderWorkspaceKey,
-        rememberedFolderTab: null,
-        leadWithFirstTab: isBotPage
-      })
-    }
-    return {
-      left: resolveForSide('left'),
-      right: resolveForSide('right')
-    }
-  }, [
-    activeFolderWorkspaceKey,
-    installedPluginTabKeys,
-    isBotPage,
-    pluginFetchStatus,
-    pluginSystemEnabled,
-    leftTab,
-    rightTab,
-    availableItems
-  ])
   const checksItem = availableItems.find((item) => item.id === 'checks' || item.id === 'pr-checks')
   const orderedItems = useMemo(
     () =>
@@ -201,6 +156,60 @@ function RightSidebarInner({
     () => orderedItems.filter((item) => !hidden.includes(item.id) || !item.pluginKey),
     [orderedItems, hidden]
   )
+  const leftItems = useMemo(
+    () =>
+      visibleItems.filter(
+        (item) => activityBarSideFor(item.id, sideById, undefined, isBotSurface) === 'left'
+      ),
+    [visibleItems, sideById, isBotSurface]
+  )
+  const rightItems = useMemo(
+    () =>
+      visibleItems.filter(
+        (item) => activityBarSideFor(item.id, sideById, undefined, isBotSurface) === 'right'
+      ),
+    [visibleItems, sideById, isBotSurface]
+  )
+  const effectiveTabBySide = useMemo(() => {
+    const resolveForSide = (side: ActivityBarSide): typeof routedEffectiveTab => {
+      const storedTab = side === 'left' ? leftTab : rightTab
+      const sideAvailable = availableItems.filter(
+        (item) => activityBarSideFor(item.id, sideById, undefined, isBotSurface) === side
+      )
+      const normalizedTab = normalizeRightSidebarRoute(
+        storedTab,
+        storedTab === 'explorer' ? useAppStore.getState().rightSidebarExplorerView : undefined,
+        {
+          installedPluginTabKeys:
+            pluginSystemEnabled && pluginFetchStatus === 'ready'
+              ? installedPluginTabKeys
+              : undefined
+        }
+      ).rightSidebarTab
+      return resolveRightSidebarEffectiveTab({
+        normalizedActiveTab: normalizedTab,
+        visibleItems: sideAvailable.length > 0 ? sideAvailable : availableItems,
+        activeFolderWorkspaceKey,
+        rememberedFolderTab: null,
+        leadWithFirstTab: isBotPage || side === 'right'
+      })
+    }
+    return {
+      left: resolveForSide('left'),
+      right: resolveForSide('right')
+    }
+  }, [
+    activeFolderWorkspaceKey,
+    installedPluginTabKeys,
+    isBotPage,
+    isBotSurface,
+    pluginFetchStatus,
+    pluginSystemEnabled,
+    leftTab,
+    rightTab,
+    sideById,
+    availableItems
+  ])
   const hiddenActiveItemBySide = useMemo(
     () => ({
       left: orderedItems.find(
@@ -223,12 +232,6 @@ function RightSidebarInner({
   }, [historyOpen])
   const leftInAppRail = leftRailDock !== undefined
   const rightInAppRail = rightRailDock !== undefined
-  const itemsForSide = (side: ActivityBarSide) =>
-    visibleItems.filter(
-      (item) => activityBarSideFor(item.id, sideById, defaultSide, isBotSurface) === side
-    )
-  const leftItems = itemsForSide('left')
-  const rightItems = itemsForSide('right')
   const activityBarSideWidth = getRightSidebarActivityBarWidth({
     vertical,
     leftAppRailVisible: leftInAppRail ? leftRailDock !== null : undefined,
@@ -358,7 +361,7 @@ function RightSidebarInner({
           event,
           visibleItems,
           vertical ? null : new Set(topActivityLayout.visibleItems.map((item) => item.id)),
-          defaultSide,
+          undefined,
           isBotPage,
           isBotSurface
         )

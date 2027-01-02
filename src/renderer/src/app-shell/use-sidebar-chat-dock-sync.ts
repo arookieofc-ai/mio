@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store/index'
 import {
-  collapseDockedChatSidebar,
   focusVisibleNonChatGroupIfDockedChatFocused,
   showAgentTasks
 } from '@/components/app-rail/app-rail-navigation'
@@ -39,15 +38,14 @@ export function useSidebarChatDockSync(): void {
   useLayoutEffect(() => {
     const prev = previous.current
     previous.current = snapshot
-    const { worktreeId, available, open, docked, chatGroupId, focused, chatTabId, chatTabCount } =
-      snapshot
+    const { worktreeId, available, open, docked, focused, chatTabId, chatTabCount } = snapshot
     if (!available || !worktreeId) {
       return
     }
     const state = useAppStore.getState()
     if (prev?.worktreeId !== worktreeId || !prev.available) {
-      if (docked && (focused || (!prev && !state.rightSidebarOpen))) {
-        showAgentTasks(state, focused)
+      if (docked && (focused || (open && chatTabCount > 0))) {
+        showAgentTasks(state, true)
       } else if (prev?.worktreeId !== worktreeId) {
         state.setSidebarChatDetailOpen(false)
       }
@@ -60,11 +58,6 @@ export function useSidebarChatDockSync(): void {
     }
     if (prev.docked && !docked) {
       state.setSidebarChatDetailOpen(false)
-      if (chatGroupId) {
-        // Closing the last file returns the live chat to the center.
-        collapseDockedChatSidebar(useAppStore)
-        state.focusGroup(worktreeId, chatGroupId)
-      }
       return
     }
     if (

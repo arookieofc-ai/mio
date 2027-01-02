@@ -9,7 +9,6 @@ import { WORKSPACE_LIST_REGION_ID } from './app-rail-layout'
 import { useWorkspacePanelControls } from '@/components/editor/workspace-panel/workspace-panel-controls'
 import { isWorkspacePanelView } from '@/components/editor/workspace-panel/workspace-panel-views'
 import { renderRailEntryIcon, type RailEntry } from './app-rail-entry-icons'
-import { selectBotsEnabled } from '@/lib/bot-feature-policy'
 import { appRailItemSide } from '@/app-shell/workspace-docking'
 import { AppRailDndHost, useAppRailHostedTools } from '@/app-shell/WorkspaceRailDndContext'
 import { activityBarDockId } from '@/components/right-sidebar/activity-bar/activity-bar-docking'
@@ -67,7 +66,6 @@ export function AppRail({
   const settingsActive = useAppStore((s) => s.activeView === 'settings')
   const shownDestinationsKey = useAppStore(selectShownRailDestinationsKey)
   const appRailOrder = useAppStore((s) => s.appRailOrder)
-  const botsEnabled = useAppStore(selectBotsEnabled)
   const sideById = useAppStore((s) => s.activityBarSideById)
   const panel = useWorkspacePanelControls()
   const leftTools = useAppRailHostedTools('left')
@@ -106,12 +104,7 @@ export function AppRail({
   const help = useHelpMenuController(null, 'grouped')
 
   const shownDestinations = shownRailDestinationsFromKey(shownDestinationsKey)
-  const unsortedEntries: RailEntry[] = chatInTools
-    ? ['workspaces', 'workbench']
-    : ['workspaces', 'chat', 'workbench']
-  if (botsEnabled) {
-    unsortedEntries.push('bots')
-  }
+  const unsortedEntries: RailEntry[] = chatInTools ? [] : ['chat']
   unsortedEntries.push(...shownDestinations)
   if (workspaceChromeActive) {
     unsortedEntries.push(...panel.views.map((view) => view.id))

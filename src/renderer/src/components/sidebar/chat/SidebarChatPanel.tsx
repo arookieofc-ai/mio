@@ -273,7 +273,7 @@ function AgentTasks({ worktreeId }: { worktreeId: string }): React.JSX.Element {
                 isFocused={focusedGroupId === chatGroupId}
                 hasSplitGroups={false}
                 sidebarDocked
-                tabStrip={showTabs ? 'attached' : 'external'}
+                tabStrip={showTabs || tasks.length > 1 ? 'attached' : 'external'}
                 touchesRightEdge={true}
                 touchesLeftEdge={true}
                 suppressLeftBorder={true}

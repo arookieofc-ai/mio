@@ -7,7 +7,7 @@ import { resolveActivityBarItemSide } from '@/app-shell/workspace-docking'
 export function activityBarSideFor(
   id: string,
   sideById: ActivityBarSideById,
-  defaultSide: ActivityBarSide,
+  defaultSide?: ActivityBarSide,
   isBotSurface = false
 ): ActivityBarSide {
   return resolveActivityBarItemSide(id, sideById, defaultSide, isBotSurface)
@@ -23,7 +23,7 @@ export function placeActivityInDock(
   beforeId: string | undefined,
   destination: ActivityBarSide,
   sideById: ActivityBarSideById,
-  defaultSide: ActivityBarSide,
+  defaultSide?: ActivityBarSide,
   isBotSurface = false
 ): string[] {
   const remaining = orderedIds.filter((item) => item !== id)

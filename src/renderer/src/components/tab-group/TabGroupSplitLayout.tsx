@@ -1,7 +1,9 @@
 import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab-groups/tab-types'
+import { hasVisibleLayoutGroup } from '@/app-shell/sidebar-chat-dock'
 import { TabGroupSplitNodeTree } from './TabGroupSplitNodeTree'
 import { WorkspaceTabDragLayer } from './WorkspaceTabDragLayer'
 import { BotHomeChat } from '../bots/BotHomeChat'
+import { EditorEmptyWorkspaceStage } from './landing/EditorEmptyWorkspaceStage'
 
 /** Compose main-window chrome around the shared drag scope/tree; other hosts supply their own chrome. */
 export default function TabGroupSplitLayout({
@@ -17,6 +19,7 @@ export default function TabGroupSplitLayout({
   hiddenGroupId?: string | null
   isWorktreeActive: boolean
 }): React.JSX.Element {
+  const hasCenterGroups = hasVisibleLayoutGroup(layout, hiddenGroupId)
   return (
     <WorkspaceTabDragLayer worktreeId={worktreeId} enabled={isWorktreeActive}>
       {({ isTabDragActive, hoveredTabInsertion, setDragRootNode }) => (
@@ -30,15 +33,19 @@ export default function TabGroupSplitLayout({
             data-terminal-focus-release-surface="true"
           />
           <div className="flex flex-1 min-w-0 min-h-0 overflow-hidden">
-            <TabGroupSplitNodeTree
-              layout={layout}
-              worktreeId={worktreeId}
-              focusedGroupId={focusedGroupId}
-              hiddenGroupId={hiddenGroupId}
-              isWorktreeActive={isWorktreeActive}
-              isTabDragActive={isTabDragActive}
-              hoveredTabInsertion={hoveredTabInsertion}
-            />
+            {hasCenterGroups ? (
+              <TabGroupSplitNodeTree
+                layout={layout}
+                worktreeId={worktreeId}
+                focusedGroupId={focusedGroupId}
+                hiddenGroupId={hiddenGroupId}
+                isWorktreeActive={isWorktreeActive}
+                isTabDragActive={isTabDragActive}
+                hoveredTabInsertion={hoveredTabInsertion}
+              />
+            ) : (
+              <EditorEmptyWorkspaceStage worktreeId={worktreeId} />
+            )}
           </div>
           {isWorktreeActive ? <BotHomeChat workspaceId={worktreeId} /> : null}
         </div>

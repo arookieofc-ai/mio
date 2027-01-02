@@ -64,7 +64,7 @@ import { sanitizeActivityBarArrangement } from './ui-slice-hydration-activity-ba
 import { hydrateWorkspaceFilters } from './ui-slice-hydration-workspace-filters'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { hydrateChatReadMarks } from './hydrate-chat-read-marks'
-import { DEFAULT_TOOLS_PANEL_SIDE, resolveActivityBarItemSide } from '@/app-shell/workspace-docking'
+import { resolveActivityBarItemSide } from '@/app-shell/workspace-docking'
 
 const MAX_LEFT_SIDEBAR_WIDTH = 500
 const MAX_RIGHT_SIDEBAR_WIDTH = 4000
@@ -103,8 +103,7 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
         )
         const rightSidebarSide = resolveActivityBarItemSide(
           rightSidebarTab,
-          activityBarArrangement.activityBarSideById,
-          DEFAULT_TOOLS_PANEL_SIDE
+          activityBarArrangement.activityBarSideById
         )
         const rightSidebarOpen =
           typeof ui.rightSidebarOpen === 'boolean' ? ui.rightSidebarOpen : true
@@ -130,7 +129,7 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
             undefined,
             s.combinedDiffFileTreeWidth
           ),
-          sidebarOpen: typeof ui.sidebarOpen === 'boolean' ? ui.sidebarOpen : true,
+          sidebarOpen: typeof ui.sidebarOpen === 'boolean' ? ui.sidebarOpen : false,
           rightSidebarOpen,
           rightSidebarOpenBySide: {
             left: rightSidebarOpen && rightSidebarSide === 'left',
@@ -138,8 +137,8 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
           },
           rightSidebarTab,
           rightSidebarTabBySide: {
-            left: rightSidebarTab,
-            right: rightSidebarTab
+            left: rightSidebarSide === 'left' ? rightSidebarTab : 'explorer',
+            right: rightSidebarSide === 'right' ? rightSidebarTab : 'agent-tasks'
           },
           rightSidebarExplorerView,
           ...activityBarArrangement,

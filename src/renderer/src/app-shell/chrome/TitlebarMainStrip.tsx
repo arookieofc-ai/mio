@@ -145,16 +145,8 @@ export function TitlebarMainStrip({
           <ActivityTitlebarControls />
           <WorkspaceContextStrip />
         </>
-      ) : layout.islands ? (
+      ) : (
         <WorkbenchTitlebar workspace={layout.workspaceChromeActive} launchRef={launchRef} />
-      ) : layout.creationLayoutActive ? null : (
-        <>
-          <WorkspaceContextStrip />
-          <div
-            id="titlebar-tabs"
-            className={`flex flex-1 min-w-0 self-stretch${!layout.workspaceChromeActive ? ' invisible pointer-events-none' : ''}`}
-          />
-        </>
       )}
       {layout.showTitlebarExpandButton && (
         <Tooltip>

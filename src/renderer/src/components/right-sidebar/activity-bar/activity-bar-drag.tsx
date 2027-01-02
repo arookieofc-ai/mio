@@ -23,7 +23,7 @@ export function finishActivityBarDrag(
   { active, over }: DragEndEvent,
   visibleItems: ActivityBarItem[],
   topStripIds: ReadonlySet<string> | null,
-  defaultSide: ActivityBarSide,
+  defaultSide: ActivityBarSide | undefined,
   isBotPage: boolean,
   isBotSurface = isBotPage
 ): void {

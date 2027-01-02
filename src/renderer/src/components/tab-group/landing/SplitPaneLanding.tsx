@@ -1,7 +1,7 @@
 import { shallow } from 'zustand/shallow'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useCallback, useRef, useState } from 'react'
-import { FilePlus, Globe, Smartphone, TerminalSquare } from 'lucide-react'
+import { FileCode2, FilePlus, Globe, Search, Smartphone, TerminalSquare } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAppStore } from '../../../store/index'
 import { useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
@@ -47,7 +47,7 @@ export function SplitPaneLanding({
 }): React.JSX.Element {
   const t = useTranslate()
   const listRef = useRef<HTMLDivElement>(null)
-  const [selected, setSelected] = useState('default-agent')
+  const [selected, setSelected] = useState('open-file')
   const selectionDuringGestureRef = useRef(selected)
   const [agentPickerOpen, setAgentPickerOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -72,11 +72,20 @@ export function SplitPaneLanding({
         policy['mobile-emulator'].state === 'enabled'
     ] as const
   }, shallow)
+  const quickOpenShortcut = useOptionalShortcutLabel('worktree.quickOpen')
+  const searchFilesShortcut = useOptionalShortcutLabel('sidebar.search.toggle')
   const terminalShortcut = useOptionalShortcutLabel('tab.newTerminal')
   const browserShortcut = useOptionalShortcutLabel('tab.newBrowser')
   const markdownShortcut = useOptionalShortcutLabel('tab.newMarkdown')
   const emulatorShortcut = useOptionalShortcutLabel('tab.newSimulator')
   const closeShortcut = useOptionalShortcutLabel('tab.close')
+
+  const openQuickOpen = (): void => {
+    useAppStore.getState().openModal('quick-open')
+  }
+  const openSearchFiles = (): void => {
+    useAppStore.getState().showRightSidebarSearch()
+  }
 
   const openTerminal = (): void => {
     void openNewTerminalTabInWorkspace(useAppStore.getState, worktreeId, groupId).catch(
@@ -111,6 +120,27 @@ export function SplitPaneLanding({
 
   const actions: LandingAction[] = [
     {
+      id: 'open-file',
+      icon: FileCode2,
+      label: t('workbenchLayout.findFile', 'Find file'),
+      shortcut: quickOpenShortcut,
+      onSelect: openQuickOpen
+    },
+    {
+      id: 'search-files',
+      icon: Search,
+      label: t('auto.components.right.sidebar.SearchQueryRow.queryLabel', 'Search files'),
+      shortcut: searchFilesShortcut,
+      onSelect: openSearchFiles
+    },
+    {
+      id: 'markdown',
+      icon: FilePlus,
+      label: t('components.tabGroup.splitPaneLanding.markdown', 'Markdown'),
+      shortcut: markdownShortcut,
+      onSelect: openMarkdown
+    },
+    {
       id: 'terminal',
       icon: TerminalSquare,
       label: t('components.tabGroup.splitPaneLanding.terminal', 'Terminal'),
@@ -126,13 +156,6 @@ export function SplitPaneLanding({
           onSelect: openBrowser
         }
       : null,
-    {
-      id: 'markdown',
-      icon: FilePlus,
-      label: t('components.tabGroup.splitPaneLanding.markdown', 'Markdown'),
-      shortcut: markdownShortcut,
-      onSelect: openMarkdown
-    },
     emulatorEnabled
       ? {
           id: 'emulator',
@@ -244,10 +267,10 @@ export function SplitPaneLanding({
               <CommandEmpty>
                 {t('components.tabGroup.splitPaneLanding.noMatches', 'No matches')}
               </CommandEmpty>
-              {searching ? (
-                <LandingAgentResults
+              {worktreePath ? (
+                <LandingFileResults
                   worktreeId={worktreeId}
-                  groupId={groupId}
+                  worktreePath={worktreePath}
                   query={query}
                   onResultsChange={highlightFirstRow}
                 />
@@ -258,15 +281,6 @@ export function SplitPaneLanding({
                     searching ? t('components.tabGroup.splitPaneLanding.new', 'New') : undefined
                   }
                 >
-                  {searching ? null : (
-                    <LandingDefaultAgentItem
-                      worktreeId={worktreeId}
-                      groupId={groupId}
-                      pickerOpen={agentPickerOpen}
-                      onPickerOpenChange={setAgentPickerOpen}
-                      onPickerClosed={() => inputRef.current?.focus()}
-                    />
-                  )}
                   {actions.map((action) => (
                     <CommandItem
                       key={action.id}
@@ -279,12 +293,21 @@ export function SplitPaneLanding({
                       <LandingItemShortcut label={action.shortcut} />
                     </CommandItem>
                   ))}
+                  {searching ? null : (
+                    <LandingDefaultAgentItem
+                      worktreeId={worktreeId}
+                      groupId={groupId}
+                      pickerOpen={agentPickerOpen}
+                      onPickerOpenChange={setAgentPickerOpen}
+                      onPickerClosed={() => inputRef.current?.focus()}
+                    />
+                  )}
                 </CommandGroup>
               ) : null}
-              {worktreePath ? (
-                <LandingFileResults
+              {searching ? (
+                <LandingAgentResults
                   worktreeId={worktreeId}
-                  worktreePath={worktreePath}
+                  groupId={groupId}
                   query={query}
                   onResultsChange={highlightFirstRow}
                 />

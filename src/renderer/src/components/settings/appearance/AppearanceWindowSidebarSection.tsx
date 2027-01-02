@@ -276,9 +276,9 @@ export function AppearanceWindowSidebarSection({
                     'auto.components.settings.AppearancePane.e0f9902e18',
                     'Show tasks button'
                   )}
-                  checked={settings.showTasksButton !== false}
+                  checked={settings.showTasksButton === true}
                   onChange={() =>
-                    updateSettings({ showTasksButton: !(settings.showTasksButton !== false) })
+                    updateSettings({ showTasksButton: !(settings.showTasksButton === true) })
                   }
                 />
               </SearchableSetting>
@@ -296,10 +296,10 @@ export function AppearanceWindowSidebarSection({
                     'auto.components.settings.AppearancePane.7be0027489',
                     'Show automations button'
                   )}
-                  checked={settings.showAutomationsButton !== false}
+                  checked={settings.showAutomationsButton === true}
                   onChange={() =>
                     updateSettings({
-                      showAutomationsButton: !(settings.showAutomationsButton !== false)
+                      showAutomationsButton: !(settings.showAutomationsButton === true)
                     })
                   }
                 />
@@ -323,9 +323,9 @@ export function AppearanceWindowSidebarSection({
                     'auto.components.settings.AppearancePane.61d842eca0',
                     'Show the Mio Mobile shortcut in the sidebar. It remains available from Toolbox.'
                   )}
-                  checked={settings.showMobileButton !== false}
+                  checked={settings.showMobileButton === true}
                   onChange={() =>
-                    updateSettings({ showMobileButton: !(settings.showMobileButton !== false) })
+                    updateSettings({ showMobileButton: !(settings.showMobileButton === true) })
                   }
                 />
               </SearchableSetting>

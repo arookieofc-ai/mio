@@ -1,8 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
-import { selectRightWorkspaceColumnOpen } from '@/app-shell/workspace-docking'
 import { useAppStore } from '../../store/index'
-import { TabGroupRightTitlebarSpacer } from './panel/TabGroupRightTitlebarSpacer'
 import TabBar from '../tab-bar/TabBar'
 
 import { TabBarQuickCommandsButton } from '../tab-bar/quick-commands/TabBarQuickCommandsButton'
@@ -55,7 +53,7 @@ export default function TabGroupPanel({
   suppressLeftBorder = false,
   suppressRightBorder = false,
   reserveClosedExplorerToggleSpace,
-  reserveCollapsedSidebarHeaderSpace,
+  reserveCollapsedSidebarHeaderSpace: _reserveCollapsedSidebarHeaderSpace,
   isTabDragActive = false,
   hoveredTabInsertion = null
 }: {
@@ -79,9 +77,6 @@ export default function TabGroupPanel({
   isTabDragActive?: boolean
   hoveredTabInsertion?: HoveredTabInsertion | null
 }): React.JSX.Element {
-  const islands = useAppStore((s) => s.settings?.workbenchLayout !== 'classic')
-  const rightColumnOpen = useAppStore(selectRightWorkspaceColumnOpen)
-  const reserveRightTitlebarSpace = !islands && reserveClosedExplorerToggleSpace && !rightColumnOpen
   const model = useTabGroupWorkspaceModel({ groupId, worktreeId })
   const bot = useBotForWorkspace(reserveClosedExplorerToggleSpace ? worktreeId : null)
   const quickCommandsSlotRef = useRef<HTMLDivElement>(null)
@@ -291,24 +286,9 @@ export default function TabGroupPanel({
           onPointerDownCapture={holdTabStripPointerGesture}
         >
           <div className="flex h-full items-stretch pr-1">
-            {!islands && reserveCollapsedSidebarHeaderSpace ? (
-              <div
-                className="shrink-0"
-                style={
-                  {
-                    width: 'var(--collapsed-sidebar-header-width)',
-                    WebkitAppRegion: 'no-drag'
-                  } as React.CSSProperties
-                }
-              />
-            ) : null}
             {/* Why: the tab-strip container excludes reserved spacers, so width rules see only shared room. */}
             <div className="@container/tab-strip group/tab-strip-row flex min-w-0 flex-1 items-stretch">
               <div className="min-w-10 flex-1 h-full">{tabBar}</div>
-              {/* Why: preserve a window-drag handle in narrow strips without clipping controls. */}
-              {reserveRightTitlebarSpace ? (
-                <div className="workspace-tab-drag-handle w-10 min-w-0 @max-[203px]/tab-strip:hidden group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[243px]/tab-strip:hidden" />
-              ) : null}
               <div
                 className={actionChromeClassName}
                 style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
@@ -318,7 +298,7 @@ export default function TabGroupPanel({
                 ) : (
                   <>
                     <div ref={setDebugLaunchTarget} className="shrink-0 empty:hidden" />
-                    {islands && editorActive && (
+                    {editorActive && (
                       <div
                         ref={setEditorActionsTarget}
                         className="scrollbar-none min-w-0 overflow-x-auto empty:hidden"
@@ -350,8 +330,6 @@ export default function TabGroupPanel({
                 )}
               </div>
             </div>
-            {/* Why: this no-drag spacer keeps right-sidebar controls clickable. */}
-            {reserveRightTitlebarSpace ? <TabGroupRightTitlebarSpacer /> : null}
           </div>
         </div>
       )}

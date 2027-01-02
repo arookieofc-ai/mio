@@ -22,9 +22,9 @@ const DESTINATION_VISIBLE: Record<
   AppRailDestinationId,
   (settings: AppState['settings']) => boolean
 > = {
-  agenda: (settings) => settings?.showAgendaButton !== false,
-  tasks: (settings) => settings?.showTasksButton !== false,
-  architecture: (settings) => settings?.showArchitectureButton !== false,
+  agenda: (settings) => settings?.showAgendaButton === true,
+  tasks: (settings) => settings?.showTasksButton === true,
+  architecture: (settings) => settings?.showArchitectureButton === true,
   artifacts: shouldShowArtifactsButton,
   skills: shouldShowSkillsButton,
   plugins: shouldShowPluginsRailPage,

@@ -6,9 +6,9 @@ import {
 import { shallow } from 'zustand/shallow'
 import { preserveStringArrayIdentity } from './ui-slice-hydration-array-identity'
 
-// Any other value would hide the activity bar entirely, since the layout renders only Top or Side.
-export function sanitizeActivityBarPosition(position: unknown): ActivityBarPosition {
-  return position === 'top' || position === 'side' ? position : DEFAULT_ACTIVITY_BAR_POSITION
+// The unified editor-first workbench always docks tool rails vertically on the sides.
+export function sanitizeActivityBarPosition(_position: unknown): ActivityBarPosition {
+  return DEFAULT_ACTIVITY_BAR_POSITION
 }
 
 export function sanitizeActivityBarArrangement(
