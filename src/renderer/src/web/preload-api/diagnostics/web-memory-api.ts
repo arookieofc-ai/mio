@@ -1,7 +1,8 @@
 import type { MemorySnapshot } from '../../../../../shared/diagnostics/process-stats-types'
+import { invokeNative, isTauriNativeHost } from '../../tauri-native-host'
 import { getBrowserPlatform } from '../web-storage'
 
-export function createEmptyMemorySnapshot(): MemorySnapshot {
+function buildEmptyMemorySnapshot(): MemorySnapshot {
   const emptyUsage = { cpu: 0, memory: 0 }
   return {
     app: { ...emptyUsage, main: emptyUsage, renderer: emptyUsage, other: emptyUsage, history: [] },
@@ -21,4 +22,13 @@ export function createEmptyMemorySnapshot(): MemorySnapshot {
     totalMemory: 0,
     collectedAt: Date.now()
   }
+}
+
+export function createEmptyMemorySnapshot(): MemorySnapshot | Promise<MemorySnapshot> {
+  if (isTauriNativeHost()) {
+    return invokeNative<MemorySnapshot>('mio_memory_snapshot').catch(() =>
+      buildEmptyMemorySnapshot()
+    )
+  }
+  return buildEmptyMemorySnapshot()
 }

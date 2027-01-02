@@ -26,7 +26,30 @@ export function toWorkspaceSpaceItem(stats: WorkspaceSpaceEntryScan): WorkspaceS
   return { name: stats.name, path: stats.path, kind: stats.kind, sizeBytes: stats.sizeBytes }
 }
 
-function createBaseWorktreeRow(repo: Repo, worktree: Worktree, scannedAt: number) {
+export type WorkspaceSpaceRepoTarget = Pick<
+  Repo,
+  'id' | 'path' | 'displayName' | 'connectionId' | 'executionHostId'
+>
+
+export type WorkspaceSpaceWorktreeTarget = Pick<
+  Worktree,
+  | 'id'
+  | 'repoId'
+  | 'displayName'
+  | 'path'
+  | 'branch'
+  | 'isMainWorktree'
+  | 'isSparse'
+  | 'locked'
+  | 'lastActivityAt'
+  | 'hostId'
+>
+
+function createBaseWorktreeRow(
+  repo: WorkspaceSpaceRepoTarget,
+  worktree: WorkspaceSpaceWorktreeTarget,
+  scannedAt: number
+) {
   return {
     worktreeId: worktree.id,
     repoId: repo.id,
@@ -46,8 +69,8 @@ function createBaseWorktreeRow(repo: Repo, worktree: Worktree, scannedAt: number
 }
 
 export function createUnavailableWorkspaceSpaceRow(
-  repo: Repo,
-  worktree: Worktree,
+  repo: WorkspaceSpaceRepoTarget,
+  worktree: WorkspaceSpaceWorktreeTarget,
   scannedAt: number,
   status: Exclude<WorkspaceSpaceScanStatus, 'ok'>,
   error: string
@@ -66,8 +89,8 @@ export function createUnavailableWorkspaceSpaceRow(
 }
 
 export function createScannedWorkspaceSpaceRow(
-  repo: Repo,
-  worktree: Worktree,
+  repo: WorkspaceSpaceRepoTarget,
+  worktree: WorkspaceSpaceWorktreeTarget,
   scannedAt: number,
   scan: WorkspaceSpaceDirectoryScanResult
 ): WorkspaceSpaceWorktree {

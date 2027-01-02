@@ -1,4 +1,6 @@
 import type { PreloadApi } from '../../../shared/desktop-api/api-types'
+import type { BrowserCapabilities } from '../../../shared/desktop-api/api/browser/browser-api'
+import { translate } from '@/i18n/i18n'
 import { buildBrowserAnnotationViewportBridgeScript } from '../../../shared/browser/annotations/browser-annotation-viewport-bridge'
 import type {
   BrowserCertificateProceedResult,
@@ -85,8 +87,19 @@ function normalizeGrabResult(value: unknown, opId: string): BrowserGrabResult {
   }
 }
 
+function tauriExtensionsUnsupportedResult(): { ok: false; error: string } {
+  return {
+    ok: false,
+    error: translate(
+      'settings.browser.extensions.tauriUnsupported',
+      'Browser extensions are not supported in the Tauri WebView.'
+    )
+  }
+}
+
 export function createTauriNativeBrowserApi(): Partial<PreloadApi['browser']> {
   return {
+    getCapabilities: () => invokeNative<BrowserCapabilities>('mio_browser_capabilities'),
     // The retained registry mounts Tauri child webviews through this bus,
     // mirroring Electron's renderer-request channel without crossing IPC.
     onClientPageRendererRequest: tauriBrowserClientPageRendererBus.subscribe,
@@ -148,6 +161,18 @@ export function createTauriNativeBrowserApi(): Partial<PreloadApi['browser']> {
       invokeNative<BrowserCertificateProceedResult>('mio_browser_proceed_certificate', { args }),
     ...createTauriNativeBrowserEventsApi(),
     ...createTauriNativeBrowserSessionApi(),
+    extensionsList: () => Promise.resolve({ active: false, extensions: [] }),
+    extensionsSetEnabled: () => Promise.resolve(tauriExtensionsUnsupportedResult()),
+    extensionsRemove: () => Promise.resolve(tauriExtensionsUnsupportedResult()),
+    extensionsLoadUnpacked: () => Promise.resolve(tauriExtensionsUnsupportedResult()),
+    extensionsReload: () => Promise.resolve(tauriExtensionsUnsupportedResult()),
+    extensionsOpenOptions: () => Promise.resolve(tauriExtensionsUnsupportedResult()),
+    extensionsReviewUpdate: () => Promise.resolve(tauriExtensionsUnsupportedResult()),
+    extensionsToolbarState: () => Promise.resolve(null),
+    extensionsSetPinned: () => Promise.resolve(tauriExtensionsUnsupportedResult()),
+    extensionsActivateAction: () => Promise.resolve(tauriExtensionsUnsupportedResult()),
+    extensionsInstallFromWebStore: () =>
+      Promise.resolve({ status: 'failed', error: tauriExtensionsUnsupportedResult().error }),
     cancelDownload: ({ downloadId }) =>
       invokeNative<boolean>('mio_browser_cancel_download', { args: { downloadId } }),
     setGrabMode: ({ browserPageId, enabled }) =>

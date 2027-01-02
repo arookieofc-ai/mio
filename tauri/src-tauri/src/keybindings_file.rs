@@ -19,11 +19,19 @@ pub struct KeybindingsFileRead {
     pub text: Option<String>,
 }
 
+fn keybindings_path_from_home(home: std::ffi::OsString) -> PathBuf {
+    PathBuf::from(home).join(".mio").join("keybindings.json")
+}
+
 fn user_keybindings_path() -> Result<PathBuf, String> {
-    let home = std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .ok_or_else(|| "Could not resolve the user home directory.".to_string())?;
-    Ok(PathBuf::from(home).join(".mio").join("keybindings.json"))
+    let home = if cfg!(windows) {
+        std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))
+    } else {
+        std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))
+    }
+    .filter(|value| !value.is_empty())
+    .ok_or_else(|| "Could not resolve the user home directory.".to_string())?;
+    Ok(keybindings_path_from_home(home))
 }
 
 #[tauri::command]
@@ -70,8 +78,16 @@ mod tests {
 
     #[test]
     fn resolves_keybindings_under_home() {
-        std::env::set_var("USERPROFILE", "C:\\Users\\tester");
-        let path = user_keybindings_path().expect("home resolves");
-        assert!(path.ends_with(".mio\\keybindings.json"));
+        let home = if cfg!(windows) {
+            std::ffi::OsString::from(r"C:\Users\tester")
+        } else {
+            std::ffi::OsString::from("/home/tester")
+        };
+        let path = keybindings_path_from_home(home);
+        assert_eq!(path.file_name().and_then(|n| n.to_str()), Some("keybindings.json"));
+        assert_eq!(
+            path.parent().and_then(|p| p.file_name()).and_then(|n| n.to_str()),
+            Some(".mio")
+        );
     }
 }

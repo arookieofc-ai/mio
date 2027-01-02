@@ -1,8 +1,6 @@
 import { lstat } from 'node:fs/promises'
 import { platform } from 'node:process'
 import type { Dirent, Stats } from 'node:fs'
-import type { Repo } from '../../../shared/repository/repo-types'
-import type { Worktree } from '../../../shared/worktree/types'
 import type { WorkspaceSpaceWorktree } from '../../../shared/workspace-disk-space/workspace-space-types'
 import { compactWorkspaceSpaceItems } from '../../../shared/workspace-disk-space/workspace-space-compaction'
 import { escapeRegex } from '../../../shared/text/regex-escaping'
@@ -24,7 +22,9 @@ import {
   createScannedWorkspaceSpaceRow,
   createUnavailableWorkspaceSpaceRow,
   joinWorkspaceFilesystemPath,
-  toWorkspaceSpaceItem
+  toWorkspaceSpaceItem,
+  type WorkspaceSpaceRepoTarget,
+  type WorkspaceSpaceWorktreeTarget
 } from './workspace-space-worktree-row'
 import { openDirectory } from '../../../shared/open-directory'
 
@@ -111,8 +111,8 @@ async function scanLocalTopLevelEntry(
 }
 
 async function scanLocalWorktreeWithDu(
-  repo: Repo,
-  worktree: Worktree,
+  repo: WorkspaceSpaceRepoTarget,
+  worktree: WorkspaceSpaceWorktreeTarget,
   scannedAt: number,
   duSizes: Map<string, number>,
   signal?: AbortSignal
@@ -173,8 +173,8 @@ async function scanLocalWorktreeWithDu(
 }
 
 async function scanLocalWorktreeWithNode(
-  repo: Repo,
-  worktree: Worktree,
+  repo: WorkspaceSpaceRepoTarget,
+  worktree: WorkspaceSpaceWorktreeTarget,
   scannedAt: number,
   signal?: AbortSignal
 ): Promise<WorkspaceSpaceWorktree> {
@@ -206,8 +206,8 @@ async function scanLocalWorktreeWithNode(
 }
 
 export async function scanLocalWorkspaceSpaceWorktree(
-  repo: Repo,
-  worktree: Worktree,
+  repo: WorkspaceSpaceRepoTarget,
+  worktree: WorkspaceSpaceWorktreeTarget,
   scannedAt: number,
   duOutput: string | null,
   signal?: AbortSignal

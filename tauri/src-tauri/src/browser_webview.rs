@@ -19,6 +19,8 @@ use tauri_plugin_opener::OpenerExt;
 use crate::browser_cdp_events::{drop_cdp_subscriptions_for_page, BrowserCdpEventState};
 use crate::browser_http_auth::BrowserHttpAuthState;
 use crate::browser_identity::{browser_user_agent, BrowserIdentityState};
+use crate::browser_session::BrowserSessionState;
+use crate::browser_site_permissions::BrowserSitePermissionsState;
 use crate::doc_preview::{
     grant_id_for_page, guest_script, handle_preview_navigation, notice_preview_download_blocked,
     preview_navigable_url, revoke_grants_for_page, DocPreviewState,
@@ -70,6 +72,9 @@ pub struct BrowserWebviewState {
     /// Edit > Copy/SelectAll/Paste target so a guest menu action lands on the
     /// focused page instead of bouncing off the unfocused main window.
     last_dom_focused: Mutex<Option<String>>,
+    page_profiles: Mutex<HashMap<String, String>>,
+    pending_evals: Mutex<HashMap<u64, std::sync::mpsc::Sender<Result<serde_json::Value, String>>>>,
+    next_eval_id: AtomicU64,
     next_download_id: AtomicU64,
     next_certificate_id: AtomicU64,
     handled_shortcuts: Mutex<HashSet<String>>,
@@ -93,6 +98,59 @@ impl BrowserWebviewState {
     fn next_certificate_id(&self) -> u64 {
         self.next_certificate_id.fetch_add(1, Ordering::Relaxed) + 1
     }
+
+    #[cfg(not(windows))]
+    fn next_eval_id(&self) -> u64 {
+        self.next_eval_id.fetch_add(1, Ordering::Relaxed) + 1
+    }
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserCapabilities {
+    pub platform: &'static str,
+    pub supports_cdp: bool,
+    pub supports_http_auth: bool,
+    pub supports_certificate_bypass: bool,
+    pub supports_cookie_import: bool,
+    pub supports_safari_cookie_import: bool,
+    pub supports_extensions: bool,
+    pub supports_passwords: bool,
+    pub supports_site_permissions: bool,
+    pub supports_script_eval: bool,
+    pub supports_force_reload: bool,
+    pub supports_selection_screenshot: bool,
+    pub supports_viewport_override: bool,
+}
+
+pub fn browser_capabilities_for_platform() -> BrowserCapabilities {
+    let is_windows = cfg!(windows);
+    let is_desktop_webview = cfg!(any(windows, target_os = "macos", target_os = "linux"));
+    let platform = match std::env::consts::OS {
+        "macos" => "darwin",
+        "windows" => "win32",
+        other => other,
+    };
+    BrowserCapabilities {
+        platform,
+        supports_cdp: is_windows,
+        supports_http_auth: is_windows,
+        supports_certificate_bypass: is_windows,
+        supports_cookie_import: is_windows,
+        supports_safari_cookie_import: false,
+        supports_extensions: false,
+        supports_passwords: false,
+        supports_site_permissions: true,
+        supports_script_eval: is_desktop_webview,
+        supports_force_reload: is_desktop_webview,
+        supports_selection_screenshot: is_windows,
+        supports_viewport_override: is_windows,
+    }
+}
+
+#[tauri::command]
+pub fn mio_browser_capabilities() -> BrowserCapabilities {
+    browser_capabilities_for_platform()
 }
 
 #[derive(Debug, Clone)]
@@ -273,6 +331,14 @@ pub struct BrowserPageCreateArgs {
 #[serde(rename_all = "camelCase")]
 pub struct BrowserPageIdArgs {
     pub browser_page_id: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserPageReloadArgs {
+    pub browser_page_id: String,
+    #[serde(default)]
+    pub ignore_cache: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -893,6 +959,32 @@ fn handle_guest_shortcut_message(app: &AppHandle, page_id: &str, message: &str) 
         .get("type")
         .and_then(|kind| kind.as_str())
         .unwrap_or("");
+    if event_kind == "eval-result" {
+        if let Some(eval_id) = parsed.get("evalId").and_then(|value| value.as_u64()) {
+            let sender = app
+                .state::<BrowserWebviewState>()
+                .pending_evals
+                .lock()
+                .ok()
+                .and_then(|mut pending| pending.remove(&eval_id));
+            if let Some(sender) = sender {
+                let outcome = if parsed.get("ok").and_then(|value| value.as_bool()) == Some(true) {
+                    Ok(parsed
+                        .get("value")
+                        .cloned()
+                        .unwrap_or(serde_json::Value::Null))
+                } else {
+                    Err(parsed
+                        .get("error")
+                        .and_then(|value| value.as_str())
+                        .unwrap_or("browser script failed")
+                        .to_string())
+                };
+                let _ = sender.send(outcome);
+            }
+        }
+        return;
+    }
     if event_kind == "ctrl-tab-commit" {
         let _ = app.emit(
             EVENT_GUEST_CTRL_TAB_COMMIT,
@@ -3459,45 +3551,109 @@ pub(crate) async fn call_browser_devtools_protocol_for_session(
     .unwrap_or_else(|_| Err("DevTools response task failed".to_string()))
 }
 
+#[cfg(any(not(windows), test))]
+fn build_cross_platform_eval_wrapper(eval_id: u64, script: &str, await_promise: bool) -> String {
+    let body = if await_promise {
+        format!("const __mioVal = await (async () => {{ return ({script}); }})();")
+    } else {
+        format!("const __mioVal = (() => {{ return ({script}); }})();")
+    };
+    format!(
+        "(async () => {{\
+          const __mioPost = (payload) => {{\
+            try {{\
+              window.webkit?.messageHandlers?.mioGuestShortcut?.postMessage(JSON.stringify(payload));\
+            }} catch (_err) {{}}\
+          }};\
+          try {{\
+            {body}\
+            __mioPost({{ tag: '{GUEST_SHORTCUT_MESSAGE_TAG}', type: 'eval-result', evalId: {eval_id}, ok: true, value: __mioVal === undefined ? null : __mioVal }});\
+          }} catch (err) {{\
+            __mioPost({{ tag: '{GUEST_SHORTCUT_MESSAGE_TAG}', type: 'eval-result', evalId: {eval_id}, ok: false, error: err && err.message ? String(err.message) : String(err) }});\
+          }}\
+        }})();"
+    )
+}
+
 async fn evaluate_browser_script(
     webview: tauri::Webview<tauri::Wry>,
     script: String,
     await_promise: bool,
 ) -> Result<serde_json::Value, String> {
-    let parameters = serde_json::json!({
-        "expression": script,
-        "awaitPromise": await_promise,
-        "returnByValue": true,
-        "userGesture": true,
-    })
-    .to_string();
-    let response = call_browser_devtools_protocol(webview, "Runtime.evaluate", parameters).await?;
-    if let Some(error) = response
-        .get("error")
-        .and_then(|value| value.get("message"))
-        .and_then(serde_json::Value::as_str)
+    #[cfg(windows)]
     {
-        return Err(error.to_string());
-    }
-    if let Some(exception) = response.get("exceptionDetails") {
-        return Err(format!("browser script failed: {exception}"));
-    }
-    // WebView2 returns the method payload directly, with one Runtime.RemoteObject.
-    let result = response
-        .get("result")
-        .ok_or_else(|| "DevTools evaluate response did not contain a result".to_string())?;
-    if let Some(description) = result
-        .get("description")
-        .and_then(serde_json::Value::as_str)
-    {
-        if result.get("type").and_then(serde_json::Value::as_str) == Some("undefined") {
-            return Err(description.to_string());
+        let parameters = serde_json::json!({
+            "expression": script,
+            "awaitPromise": await_promise,
+            "returnByValue": true,
+            "userGesture": true,
+        })
+        .to_string();
+        let response = call_browser_devtools_protocol(webview, "Runtime.evaluate", parameters).await?;
+        if let Some(error) = response
+            .get("error")
+            .and_then(|value| value.get("message"))
+            .and_then(serde_json::Value::as_str)
+        {
+            return Err(error.to_string());
         }
+        if let Some(exception) = response.get("exceptionDetails") {
+            return Err(format!("browser script failed: {exception}"));
+        }
+        // WebView2 returns the method payload directly, with one Runtime.RemoteObject.
+        let result = response
+            .get("result")
+            .ok_or_else(|| "DevTools evaluate response did not contain a result".to_string())?;
+        if let Some(description) = result
+            .get("description")
+            .and_then(serde_json::Value::as_str)
+        {
+            if result.get("type").and_then(serde_json::Value::as_str) == Some("undefined") {
+                return Err(description.to_string());
+            }
+        }
+        Ok(result
+            .get("value")
+            .cloned()
+            .unwrap_or(serde_json::Value::Null))
     }
-    Ok(result
-        .get("value")
-        .cloned()
-        .unwrap_or(serde_json::Value::Null))
+    #[cfg(not(windows))]
+    {
+        let app = webview.app_handle().clone();
+        let state = app.state::<BrowserWebviewState>();
+        let eval_id = state.next_eval_id();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        {
+            let mut pending = state
+                .pending_evals
+                .lock()
+                .map_err(|_| "browser eval state is poisoned".to_string())?;
+            pending.insert(eval_id, sender);
+        }
+        let wrapped = build_cross_platform_eval_wrapper(eval_id, &script, await_promise);
+        if let Err(error) = webview.eval(wrapped) {
+            if let Ok(mut pending) = state.pending_evals.lock() {
+                pending.remove(&eval_id);
+            }
+            return Err(error.to_string());
+        }
+        let timeout = if await_promise {
+            Duration::from_secs(60)
+        } else {
+            Duration::from_secs(5)
+        };
+        let result = tauri::async_runtime::spawn_blocking(move || {
+            receiver
+                .recv_timeout(timeout)
+                .unwrap_or_else(|_| Err("timed out waiting for browser script evaluation".to_string()))
+        })
+        .await
+        .unwrap_or_else(|_| Err("browser script evaluation task failed".to_string()));
+        if let Ok(mut pending) = app.state::<BrowserWebviewState>().pending_evals.lock() {
+            pending.remove(&eval_id);
+        }
+        result
+    }
 }
 
 #[tauri::command]
@@ -3532,6 +3688,9 @@ pub async fn mio_browser_create(
     if let Ok(mut in_flight) = state.navigation_in_flight.lock() {
         in_flight.remove(&args.browser_page_id);
     }
+    if let Ok(mut profiles) = state.page_profiles.lock() {
+        profiles.remove(&args.browser_page_id);
+    }
     clear_page_http_status(&state, &args.browser_page_id);
     drop_cdp_subscriptions_for_page(&cdp_state, &args.browser_page_id);
 
@@ -3558,6 +3717,19 @@ pub async fn mio_browser_create(
     let app_for_download = app.clone();
     let page_id_for_download = page_id.clone();
     let partition = args.partition.as_deref().unwrap_or("mio-browser-default");
+    let resolved_profile_id = app
+        .try_state::<BrowserSessionState>()
+        .and_then(|sessions| {
+            sessions
+                .list()
+                .into_iter()
+                .find(|profile| profile.partition == partition)
+                .map(|profile| profile.id)
+        })
+        .unwrap_or_else(|| "default".to_string());
+    if let Ok(mut profiles) = state.page_profiles.lock() {
+        profiles.insert(page_id.clone(), resolved_profile_id);
+    }
     let mut builder = WebviewBuilder::new(label.clone(), WebviewUrl::External(initial_url));
     if let Some(user_agent) = browser_user_agent(app.state::<BrowserIdentityState>().inner()) {
         builder = builder.user_agent(&user_agent);
@@ -3676,6 +3848,25 @@ pub async fn mio_browser_create(
                 .ok()
                 .map(|url| safe_origin(&url))
                 .unwrap_or_else(|| "unknown".to_string());
+            let permission_name = permission.to_string();
+            let profile_id = app_for_permission
+                .state::<BrowserWebviewState>()
+                .page_profiles
+                .lock()
+                .ok()
+                .and_then(|profiles| profiles.get(&page_id_for_permission).cloned())
+                .unwrap_or_else(|| "default".to_string());
+            if let Some(permissions_state) =
+                app_for_permission.try_state::<BrowserSitePermissionsState>()
+            {
+                if permissions_state
+                    .lookup(&profile_id, &origin, &permission_name)
+                    .as_deref()
+                    == Some("allow")
+                {
+                    return PermissionResponse::Allow;
+                }
+            }
             emit_page_event(
                 &app_for_permission,
                 BrowserPageEvent {
@@ -3689,7 +3880,7 @@ pub async fn mio_browser_create(
                     validated_url: None,
                     is_main_frame: Some(true),
                     is_in_place: Some(false),
-                    permission: Some(permission.to_string()),
+                    permission: Some(permission_name),
                     action: None,
                     favicons: None,
                     reason: None,
@@ -4020,6 +4211,9 @@ pub fn mio_browser_close(
     if let Ok(mut in_flight) = state.navigation_in_flight.lock() {
         in_flight.remove(&args.browser_page_id);
     }
+    if let Ok(mut profiles) = state.page_profiles.lock() {
+        profiles.remove(&args.browser_page_id);
+    }
     clear_page_http_status(&state, &args.browser_page_id);
     #[cfg(windows)]
     {
@@ -4345,14 +4539,56 @@ pub fn mio_browser_go_forward(
 }
 
 #[tauri::command]
-pub fn mio_browser_reload(
+pub async fn mio_browser_reload(
     app: AppHandle,
-    state: State<BrowserWebviewState>,
-    args: BrowserPageIdArgs,
+    state: State<'_, BrowserWebviewState>,
+    args: BrowserPageReloadArgs,
 ) -> Result<(), String> {
-    child_webview(&app, &state, &args.browser_page_id)?
-        .reload()
-        .map_err(|error| error.to_string())
+    let webview = child_webview(&app, &state, &args.browser_page_id)?;
+    if args.ignore_cache == Some(true) {
+        #[cfg(windows)]
+        {
+            let _ = call_browser_devtools_protocol(
+                webview,
+                "Page.reload",
+                r#"{"ignoreCache":true}"#.to_string(),
+            )
+            .await?;
+            return Ok(());
+        }
+        #[cfg(target_os = "macos")]
+        {
+            webview
+                .with_webview(move |platform| {
+                    let wk = platform.inner().cast::<objc2::runtime::AnyObject>();
+                    if !wk.is_null() {
+                        unsafe {
+                            let _: *mut objc2::runtime::AnyObject =
+                                objc2::msg_send![wk, reloadFromOrigin];
+                        }
+                    }
+                })
+                .map_err(|error| error.to_string())?;
+            return Ok(());
+        }
+        #[cfg(any(
+            target_os = "linux",
+            target_os = "dragonfly",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        ))]
+        {
+            use webkit2gtk::WebViewExt;
+            webview
+                .with_webview(move |platform| {
+                    platform.inner().reload_bypass_cache();
+                })
+                .map_err(|error| error.to_string())?;
+            return Ok(());
+        }
+    }
+    webview.reload().map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -5401,5 +5637,32 @@ mod tests {
         assert!(!is_guest_edit_command("cut"));
         assert!(!is_guest_edit_command(""));
         assert!(!is_guest_edit_command("document.cookie"));
+    }
+
+    #[test]
+    fn browser_capabilities_report_honest_platform_support() {
+        let caps = super::browser_capabilities_for_platform();
+        assert_eq!(caps.supports_cdp, cfg!(windows));
+        assert_eq!(caps.supports_http_auth, cfg!(windows));
+        assert_eq!(caps.supports_cookie_import, cfg!(windows));
+        assert!(!caps.supports_safari_cookie_import);
+        assert!(!caps.supports_extensions);
+        assert!(!caps.supports_passwords);
+        assert!(caps.supports_site_permissions);
+        assert!(caps.supports_script_eval);
+        assert!(caps.supports_force_reload);
+    }
+
+    #[test]
+    fn cross_platform_eval_wrapper_posts_tagged_eval_result() {
+        let sync_script = super::build_cross_platform_eval_wrapper(42, "1 + 1", false);
+        assert!(sync_script.contains("eval-result"));
+        assert!(sync_script.contains("evalId: 42"));
+        assert!(sync_script.contains("1 + 1"));
+        assert!(!sync_script.contains("await (async"));
+
+        let async_script = super::build_cross_platform_eval_wrapper(7, "Promise.resolve(3)", true);
+        assert!(async_script.contains("evalId: 7"));
+        assert!(async_script.contains("await (async"));
     }
 }

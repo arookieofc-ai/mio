@@ -13,6 +13,7 @@ import type {
 import { normalizeExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { noopUnsubscribe } from './web-storage'
 import { invokeNative, isTauriNativeHost, listenNative } from '../tauri-native-host'
+import { analyzeTauriWorkspaceSpace } from './workspace-space-remote-scan'
 
 /** Document preview APIs, with Tauri-native implementations where available. */
 export function createWebDocPreviewApi(): NonNullable<PreloadApi['docPreview']> {
@@ -65,10 +66,7 @@ type WorkspaceSpaceRevealPayload = {
 export function createWebWorkspaceSpaceApi(): NonNullable<PreloadApi['workspaceSpace']> {
   if (isTauriNativeHost()) {
     return {
-      analyze: (input?: WorkspaceSpaceAnalyzeInput) =>
-        invokeNative<
-          { ok: true; analysis: WorkspaceSpaceAnalysis } | { ok: false; cancelled: true }
-        >('mio_workspace_space_analyze', { input: input ?? { repos: [], worktrees: [] } }),
+      analyze: (input?: WorkspaceSpaceAnalyzeInput) => analyzeTauriWorkspaceSpace(input),
       getCachedAnalysis: () =>
         invokeNative<WorkspaceSpaceAnalysis | null>('mio_workspace_space_get_cached_analysis'),
       cancel: () => invokeNative<boolean>('mio_workspace_space_cancel'),

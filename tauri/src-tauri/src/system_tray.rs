@@ -1,9 +1,10 @@
 //! Native system-tray parity with Electron tray module.
 //!
-//! Windows notification-area icon and macOS menu-bar status item; every other
-//! platform reports unavailable. Labels stay renderer-owned (translated) so a
-//! locale change rebuilds the menu without touching Rust; main.rs routes the
-//! menu-item and click events.
+//! Windows notification-area icon, macOS menu-bar status item, and Linux
+//! StatusNotifierItem/AppIndicator tray; every other platform reports
+//! unavailable. Labels stay renderer-owned (translated) so a locale change
+//! rebuilds the menu without touching Rust; main.rs routes the menu-item and
+//! click events.
 
 use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use image::{ExtendedColorType, ImageEncoder};
@@ -49,7 +50,11 @@ pub fn tray_menu_route(id: &str) -> Option<TrayMenuRoute> {
 pub const TRAY_ICON_ID: &str = "main-tray";
 // Windows notification-area glyph: the app icon is larger, so pull this size
 // from the icon resource instead of letting the shell shrink it.
+#[cfg(any(target_os = "windows", test))]
 const TRAY_ICON_PX: u32 = 16;
+// Linux StatusNotifierItem / AppIndicator tray glyph size.
+#[cfg(any(target_os = "linux", test))]
+const LINUX_TRAY_ICON_PX: u32 = 32;
 // Amber-500, Mio needs-attention color, over a near-white halo ring.
 const DOT_R: u8 = 0xf5;
 const DOT_G: u8 = 0x9e;
@@ -290,25 +295,41 @@ fn load_base_icon(app: &AppHandle, _is_dev: bool) -> Result<BaseIcon, String> {
         return Err("tray app icon is missing".to_string());
     };
     Ok(BaseIcon {
-        rgba: nearest_to_16(icon.rgba(), icon.width(), icon.height()),
+        rgba: scale_rgba_nearest(icon.rgba(), icon.width(), icon.height(), TRAY_ICON_PX),
         width: TRAY_ICON_PX,
         height: TRAY_ICON_PX,
     })
 }
 
-// Fallback scaler when the 16px icon-resource entry is absent.
-#[cfg(target_os = "windows")]
-fn nearest_to_16(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
-    let mut out = vec![0u8; TRAY_ICON_PX as usize * TRAY_ICON_PX as usize * 4];
-    if width == 0 || height == 0 || rgba.len() != width as usize * height as usize * 4 {
+#[cfg(target_os = "linux")]
+fn load_base_icon(app: &AppHandle, _is_dev: bool) -> Result<BaseIcon, String> {
+    let Some(icon) = app.default_window_icon() else {
+        return Err("tray app icon is missing".to_string());
+    };
+    Ok(BaseIcon {
+        rgba: scale_rgba_nearest(icon.rgba(), icon.width(), icon.height(), LINUX_TRAY_ICON_PX),
+        width: LINUX_TRAY_ICON_PX,
+        height: LINUX_TRAY_ICON_PX,
+    })
+}
+
+// Nearest-neighbor square scaler for Windows fallback (16px) and Linux tray icons (32px).
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
+fn scale_rgba_nearest(rgba: &[u8], width: u32, height: u32, target_px: u32) -> Vec<u8> {
+    let mut out = vec![0u8; target_px as usize * target_px as usize * 4];
+    if width == 0
+        || height == 0
+        || target_px == 0
+        || rgba.len() != width as usize * height as usize * 4
+    {
         return out;
     }
-    for y in 0..TRAY_ICON_PX {
-        for x in 0..TRAY_ICON_PX {
-            let sx = (x * width / TRAY_ICON_PX).min(width - 1) as usize;
-            let sy = (y * height / TRAY_ICON_PX).min(height - 1) as usize;
+    for y in 0..target_px {
+        for x in 0..target_px {
+            let sx = (x * width / target_px).min(width - 1) as usize;
+            let sy = (y * height / target_px).min(height - 1) as usize;
             let src = (sy * width as usize + sx) * 4;
-            let dst = (y as usize * TRAY_ICON_PX as usize + x as usize) * 4;
+            let dst = (y as usize * target_px as usize + x as usize) * 4;
             out[dst..dst + 4].copy_from_slice(&rgba[src..src + 4]);
         }
     }
@@ -351,9 +372,17 @@ fn template_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     Err("tray menu bar icon is missing".to_string())
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
 fn load_base_icon(_app: &AppHandle, _is_dev: bool) -> Result<BaseIcon, String> {
     Err("system tray is unavailable on this platform".to_string())
+}
+
+fn tray_supported_on_platform() -> bool {
+    cfg!(any(
+        target_os = "windows",
+        target_os = "macos",
+        target_os = "linux"
+    ))
 }
 
 fn icon_is_template(attention: bool) -> bool {
@@ -447,7 +476,7 @@ pub fn mio_tray_ensure(
     state: State<SystemTrayState>,
     args: TrayEnsureArgs,
 ) -> Result<bool, String> {
-    if !cfg!(target_os = "windows") && !cfg!(target_os = "macos") {
+    if !tray_supported_on_platform() {
         return Ok(false);
     }
     state.store(args.clone());
@@ -501,7 +530,7 @@ pub fn mio_tray_rebuild(
     state: State<SystemTrayState>,
     args: TrayEnsureArgs,
 ) -> Result<bool, String> {
-    if !cfg!(target_os = "windows") && !cfg!(target_os = "macos") {
+    if !tray_supported_on_platform() {
         return Ok(false);
     }
     state.store(args.clone());
@@ -645,5 +674,23 @@ mod tests {
         let image = png_to_image(&png).expect("decode");
         assert_eq!((image.width(), image.height()), (width, height));
         assert_eq!(image.rgba().len(), rgba.len());
+    }
+
+    #[test]
+    fn nearest_scaler_resizes_rgba_for_windows_and_linux_trays() {
+        let src = solid_rgba(64, 64, 12, 34, 56, 255);
+        let linux = scale_rgba_nearest(&src, 64, 64, LINUX_TRAY_ICON_PX);
+        assert_eq!(
+            linux.len(),
+            LINUX_TRAY_ICON_PX as usize * LINUX_TRAY_ICON_PX as usize * 4
+        );
+        assert_eq!(&linux[0..4], &[12, 34, 56, 255]);
+        let windows = scale_rgba_nearest(&src, 64, 64, TRAY_ICON_PX);
+        assert_eq!(
+            windows.len(),
+            TRAY_ICON_PX as usize * TRAY_ICON_PX as usize * 4
+        );
+        assert_eq!(&windows[0..4], &[12, 34, 56, 255]);
+        assert!(tray_supported_on_platform());
     }
 }

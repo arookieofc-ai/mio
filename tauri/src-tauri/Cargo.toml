@@ -100,7 +100,11 @@ objc2-web-kit = { version = "=0.3.2", default-features = false, features = [
   "WKUserContentController",
   "WKScriptMessageHandler"
 ] }
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSString"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+  "std",
+  "NSString",
+  "NSGeometry"
+] }
 
 [target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies]
 # Pinned to the exact version wry/tauri already resolve to; registering the
