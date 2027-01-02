@@ -8,10 +8,17 @@ import { prepareTextGenerationAccountEnv } from '../../text-generation/execution
 import { spawnSourceControlAgent } from '../../text-generation/execution/source-control-agent-launch'
 import { cancelLocalGeneration } from '../../text-generation/execution/source-control-generation-lanes'
 import { structuredAgentSettingsEnv } from '../agent-session/environment/structured-agent-launch-env'
-import type { GenerationHost } from './understand-anything-generation'
+import type { RuntimeStore } from '../construction/runtime-store-contract'
+
+type WorkspaceTextGenerationHost = {
+  requireStore: () => Pick<RuntimeStore, 'getSettings'>
+  getCommitMessageAgentEnvironmentResolvers: () => Parameters<
+    typeof prepareTextGenerationAccountEnv
+  >[1]
+}
 
 export async function generateWorkspaceText(
-  host: Pick<GenerationHost, 'requireStore' | 'getCommitMessageAgentEnvironmentResolvers'>,
+  host: WorkspaceTextGenerationHost,
   {
     agent,
     cwd,

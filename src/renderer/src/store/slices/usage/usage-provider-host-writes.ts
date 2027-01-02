@@ -12,7 +12,7 @@ import {
 export function createUsageProviderHostWrites<
   T extends UsageProviderTypes<string, string, UsageSnapshot>
 >(prefix: string, set: (patch: Partial<AppState>) => void, get: () => AppState) {
-  const shownView = (): number => get().statsHostEpoch
+  const shownView = (): number => 0
   const read = (): UsageData<T> => readUsageData<T>(get(), prefix)
   const update = (view: number, patch: Partial<UsageData<T>>): void => {
     if (view === shownView()) {

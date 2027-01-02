@@ -77,10 +77,6 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] =
     ])
     return [...AUTOMATION_METHODS, ...AUTOMATIC_WORK_METHODS]
   }),
-  prefixRpcMethodGroup(
-    ['artifacts.'],
-    async () => (await import('./artifacts/artifacts')).ARTIFACT_METHODS
-  ),
   prefixRpcMethodGroup(['skills.'], async () => (await import('./skills/skills')).SKILL_METHODS),
   prefixRpcMethodGroup(
     ['linkPreview.'],

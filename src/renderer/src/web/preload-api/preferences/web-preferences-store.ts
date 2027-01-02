@@ -20,7 +20,6 @@ import {
   runtimeChatPermissionSetting
 } from './web-preference-normalization'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
-import { followHostVoiceSettings } from '../agents/web-speech-api'
 import {
   requireActiveEnvironmentOrNull,
   webRuntimeState
@@ -130,8 +129,7 @@ export async function getRuntimeBackedStoredSettings(): Promise<GlobalSettings> 
     const localFile = await localPortableSettings(requestedEnvironment.id)
     const currentEnvironment = requireActiveEnvironmentOrNull()
     const portable = currentEnvironment?.id === requestedEnvironment.id ? localFile : null
-    const runtimeSettings = {
-      ...followHostVoiceSettings(local, result.settings),
+    const runtimeSettings: Partial<GlobalSettings> = {
       ...portable?.settings
     }
     if (currentEnvironment?.id === requestedEnvironment.id) {

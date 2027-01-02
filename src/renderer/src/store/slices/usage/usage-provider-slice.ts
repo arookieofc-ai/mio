@@ -86,9 +86,10 @@ export function createUsageProviderSlice<
       }
       return undefined
     }
+    const localHost = { kind: 'local' } as const
     const request = (intent: Intent, recovery = false): Promise<void> => {
-      const target = get().statsHost
-      const view = get().statsHostEpoch
+      const target = localHost
+      const view = 0
       if (intent === 2) {
         markLoading(view)
       }
@@ -231,25 +232,21 @@ export function createUsageProviderSlice<
       host.selectQuery(patch)
       const current = operation
       if (current?.view === shownView() && current.phase === 'refreshing') {
-        current.selecting ??= project(config.getApi(get().statsHost), current, false)
+        current.selecting ??= project(config.getApi(localHost), current, false)
           .catch(console.error)
           .finally(() => (current.selecting = undefined))
       }
       return fetchUsage()
     }
     const observeUsage = (query?: Query): (() => void) => {
-      const unsubscribe = host.observe(
-        config.getApi(get().statsHost),
-        query,
-        () => void request(0, true)
-      )
+      const unsubscribe = host.observe(config.getApi(localHost), query, () => void request(0, true))
       void select()
       return unsubscribe
     }
 
     const setEnabled = async (enabled: boolean): Promise<void> => {
-      const target = get().statsHost
-      const view = get().statsHostEpoch
+      const target = localHost
+      const view = 0
       try {
         const nextScanState: T['snapshot']['scanState'] | undefined = await config
           .getApi(target)

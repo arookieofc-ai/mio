@@ -74,8 +74,6 @@ export function useSettingsStoreModel() {
   const setSettingsProjectHostSelection = useAppStore((s) => s.setSettingsProjectHostSelection)
   const settingsSearchQuery = useAppStore((s) => s.settingsSearchQuery)
   const setSettingsSearchQuery = useAppStore((s) => s.setSettingsSearchQuery)
-  const modelStates = useAppStore((s) => s.modelStates)
-  const refreshModelStates = useAppStore((s) => s.refreshModelStates)
   const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
   const runtimeEnvironmentCatalogHydrated = useAppStore((s) => s.runtimeEnvironmentCatalogHydrated)
 
@@ -141,7 +139,6 @@ export function useSettingsStoreModel() {
   })
   const skillFreshnessApplies = activeSkillRuntime.bundledSkillTarget !== null
   const { plan: skillPlan } = useSkillFreshness(activeSkillRuntime.bundledSkillTarget)
-  const [voiceModelStatesLoading, setVoiceModelStatesLoading] = useState(showDesktopOnlySettings)
   const [scrollbackMode, setScrollbackMode] = useState<'preset' | 'custom'>('preset')
   const [prevScrollbackRows, setPrevScrollbackRows] = useState(settings?.terminalScrollbackRows)
   // Keep import state above sections so remounts cannot close the modal.
@@ -245,8 +242,6 @@ export function useSettingsStoreModel() {
     setSettingsProjectHostSelection,
     settingsSearchQuery,
     setSettingsSearchQuery,
-    modelStates,
-    refreshModelStates,
     settingsProjectList,
     repoIdToRepresentative,
     repoIdToHostSelection,
@@ -264,8 +259,6 @@ export function useSettingsStoreModel() {
     computerUseSkill,
     skillFreshnessApplies,
     skillPlan,
-    voiceModelStatesLoading,
-    setVoiceModelStatesLoading,
     scrollbackMode,
     setScrollbackMode,
     prevScrollbackRows,

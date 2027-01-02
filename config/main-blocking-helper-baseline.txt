@@ -31,9 +31,6 @@
 1 src/main/ai-vault/scanners/hermes/session-scanner-hermes-sources.ts
 1 src/main/ai-vault/scanners/opencode/sqlite/session-scanner-opencode-sqlite-open.ts
 1 src/main/ai-vault/session-titles/session-title-resolver.ts
-1 src/main/artifacts/artifact-create-intent-store.ts # sign-out clear (bestEffortFsyncDirectorySync)
-1 src/main/artifacts/artifact-guarded-secure-write.ts # per artifact write: writeSecureFileAsync keeps only its renameSync in the fence-check turn so a sign-out clear cannot land between; replaces sync reads, stage and fsync
-5 src/main/artifacts/artifact-share-record-store.ts
 1 src/main/automations/launch/automation-run-setup-skip.ts
 9 src/main/backend/core-runtime-activation.ts
 1 src/main/backend/core-runtime-rpc-activation.ts # startup RPC construction performs one command-argument probe before serving
@@ -327,7 +324,7 @@
 1 src/main/mcp-servers/terminal/terminal-mcp-servers.ts # wslGuestMioLauncher: the managed WSL CLI launcher, resolved once per data folder per run
 3 src/main/mcp-servers/terminal/terminal-mcp-wsl-servers.ts # resolves the managed WSL CLI launcher (getManagedWslCliDir) once per data folder per run; settleWslAutomountRoot reads a distro mount root once per distro start (cached after)
 7 src/main/mio-profiles/catalog/other-profile-workspace-catalog.ts
-11 src/main/mio-profiles/cloud-auth/profile-artifact-cloud-cleanup.ts
+9 src/main/mio-profiles/cloud-auth/profile-artifact-cloud-cleanup.ts
 1 src/main/mio-profiles/cloud-auth/profile-cloud-auth-status.ts
 3 src/main/mio-profiles/cloud-auth/profile-cloud-capability-refresh.ts
 3 src/main/mio-profiles/cloud-auth/profile-cloud-code-sign-in.ts

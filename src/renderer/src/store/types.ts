@@ -13,7 +13,6 @@ import type { LinearSlice } from './slices/linear/linear-slice-contract'
 import type { PreflightSlice } from './slices/preflight/preflight'
 import type { JiraSlice } from './slices/jira/jira-slice-contract'
 import type { EditorSlice } from './slices/editor/types/editor-slice'
-import type { StatsSlice } from './slices/process-stats/stats'
 import type { MemorySlice } from './slices/process-stats/memory'
 import type { WorkspaceSpaceSlice } from './slices/workspace-cleanup/workspace-space'
 import type {
@@ -33,7 +32,6 @@ import type { DiffCommentsSlice } from './slices/diff-comments/create-diff-comme
 import type { DetectedAgentsSlice } from './slices/agent-inventory/create-detected-agents-slice'
 import type { RuntimeDetectedAgentsSlice } from './slices/agent-inventory/runtime-detected-agents'
 import type { WorktreeNavHistorySlice } from './slices/ui/workspace-navigation-history'
-import type { DictationSlice } from './slices/dictation/dictation'
 import type { WorkspaceCleanupSlice } from './slices/workspace-cleanup/create-workspace-cleanup-slice'
 import type { WorkspaceCleanupBrowseSlice } from './slices/workspace-cleanup/workspace-cleanup-browse'
 import type { RuntimeStatusSlice } from './slices/runtime-status/runtime-status-types'
@@ -69,7 +67,6 @@ export type AppState = RepoSlice &
   PreflightSlice &
   JiraSlice &
   EditorSlice &
-  StatsSlice &
   MemorySlice &
   WorkspaceSpaceSlice &
   ClaudeUsageSlice &
@@ -87,7 +84,6 @@ export type AppState = RepoSlice &
   DetectedAgentsSlice &
   RuntimeDetectedAgentsSlice &
   WorktreeNavHistorySlice &
-  DictationSlice &
   WorkspaceCleanupSlice &
   WorkspaceCleanupBrowseSlice &
   RuntimeStatusSlice &
