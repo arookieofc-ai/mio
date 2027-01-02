@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MobileAutomation } from './automation-reply-schema'
-import { automationDraftEdits, newAutomationDraft, type AutomationDraft } from './automation-draft'
+import {
+  automationDraftChanged,
+  automationDraftEdits,
+  newAutomationDraft,
+  type AutomationDraft
+} from './automation-draft'
 import {
   discardAutomationEditorDraft,
   laySavedEdits,
@@ -37,6 +42,7 @@ export function useAutomationEditorDraft(
     draft,
     setDraft,
     original,
+    changed: automationDraftChanged(original.current, draft),
     // The form rebuilt from the host's values, with the saved edits on top.
     withSavedEdits: (form: AutomationDraft): AutomationDraft => ({ ...form, ...restored.current }),
     discard: () => discardAutomationEditorDraft(draftKey)
