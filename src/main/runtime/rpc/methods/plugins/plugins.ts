@@ -125,6 +125,21 @@ export const PLUGIN_METHODS = [
     ) {
       throw new PluginApprovalRequiredError(pluginCliApprovalRequest(plugin, 'enable'), true)
     }
+    if (context.localDesktop === true && plugin && params.reviewedFingerprint !== undefined) {
+      await service.recordApprovalAudit({
+        ts: Date.now(),
+        actor: 'cli:desktop',
+        method: 'plugins.consent',
+        summary: `${plugin.pluginKey}@${plugin.manifest.version} approved in desktop Settings`,
+        outcome: 'ok'
+      })
+      await applyConsent({
+        pluginKey: plugin.pluginKey,
+        reviewedFingerprint: params.reviewedFingerprint,
+        decision: 'approve'
+      })
+      return listForRpc()
+    }
     await approvePluginFromCli({
       service,
       applyConsent,
@@ -141,8 +156,8 @@ export const PLUGIN_METHODS = [
     if (!pluginEnablementForRpc) {
       throw new Error('Plugin enablement is not available on this runtime')
     }
-    if (!params.enabled) {
-      await pluginEnablementForRpc(params.pluginKey, false)
+    if (!params.enabled || context.localDesktop === true) {
+      await pluginEnablementForRpc(params.pluginKey, params.enabled)
       return listForRpc()
     }
     // Enabling grants whatever consent is missing, so it goes through the same approve flag.
@@ -237,7 +252,9 @@ export const PLUGIN_METHODS = [
     const service = requirePluginService()
     await service.whenReady()
     return {
-      outcome: await service.panels.execute(bindRpcPanelOwner(service, context), params)
+      outcome: await service.panels.execute(bindRpcPanelOwner(service, context), params, {
+        desktop: context.localDesktop === true
+      })
     }
   }),
   workspaceMethod(
@@ -258,6 +275,7 @@ export const PLUGIN_METHODS = [
   hostAdminMethod('plugins.invokeCommand', PluginInvokeCommandParams, async (params) => {
     const service = requirePluginService()
     await service.whenReady()
-    return service.invokeCommand(params.pluginKey, params.commandId, params.args)
+    const startBy = params.timeoutMs ? Date.now() + params.timeoutMs : undefined
+    return service.invokeCommand(params.pluginKey, params.commandId, params.args, startBy)
   })
 ]

@@ -28,6 +28,7 @@ import type {
   AiVaultListArgs,
   AiVaultListResult
 } from '../../../../../shared/ai-vault/contracts/ai-vault-types'
+import { buildWebAiVaultHandoffPack } from './web-ai-vault-handoff-pack'
 import {
   ALL_EXECUTION_HOSTS_SCOPE,
   LOCAL_EXECUTION_HOST_ID,
@@ -113,8 +114,17 @@ export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault'
       return target ? pairedSearchStatus(target, enabled) : Promise.reject(new Error('unsupported'))
     },
     clearSearchIndex: () =>
-      Promise.reject(new Error('Clearing Agent Session History is unavailable in the browser.')),
-    buildHandoffPack: () => Promise.reject(new Error('unsupported')),
+      isTauriNativeHost()
+        ? Promise.resolve()
+        : Promise.reject(
+            new Error('Clearing Agent Session History is unavailable in the browser.')
+          ),
+    buildHandoffPack: (args) =>
+      buildWebAiVaultHandoffPack(
+        args,
+        tauriRuntimeTarget(args.executionHostId),
+        addressesOwnRuntime(args.executionHostId)
+      ),
     listSessions: async (args?: AiVaultListArgs) => {
       const environment = requireActiveEnvironment()
       const ownHost = runtimeExecutionOwner(environment.id)

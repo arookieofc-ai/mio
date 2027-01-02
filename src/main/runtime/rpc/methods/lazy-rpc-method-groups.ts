@@ -8,9 +8,11 @@ import { LAZY_INTEGRATION_RPC_METHOD_GROUPS } from './lazy-integration-rpc-metho
 import { LAZY_WORKSPACE_CLEANUP_RPC_METHOD_GROUPS } from './lazy-workspace-cleanup-rpc-method-groups'
 import { LAZY_ATTENTION_RPC_METHOD_GROUP } from './lazy-attention-rpc-method-group'
 import { LAZY_AGENT_ACTIVITY_RPC_METHOD_GROUP } from './lazy-agent-activity-rpc-method-group'
+import { LAZY_DESKTOP_FEATURE_RPC_METHOD_GROUPS } from './lazy-desktop-feature-rpc-method-groups'
 
 export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
   ...LAZY_INTEGRATION_RPC_METHOD_GROUPS,
+  ...LAZY_DESKTOP_FEATURE_RPC_METHOD_GROUPS,
   prefixRpcMethodGroup(
     ['project.architecture.'],
     async () => (await import('./project-architecture')).PROJECT_ARCHITECTURE_METHODS
@@ -31,28 +33,6 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
     { streamingNames: ['runtimeEnvironments.subscribe'] }
   ),
   LAZY_ATTENTION_RPC_METHOD_GROUP,
-  prefixRpcMethodGroup(['plugins.'], async () => {
-    const [
-      { PLUGIN_METHODS },
-      { PLUGIN_VIEW_METHODS },
-      { PLUGIN_DEV_EMIT_METHODS },
-      { PLUGIN_DEV_REQUEST_METHODS },
-      { PLUGIN_INSTALL_METHODS }
-    ] = await Promise.all([
-      import('./plugins/plugins'),
-      import('./plugins/plugin-view'),
-      import('./plugins/plugin-dev-emit'),
-      import('./plugins/plugin-dev-request'),
-      import('./plugins/plugin-install-methods')
-    ])
-    return [
-      ...PLUGIN_METHODS,
-      ...PLUGIN_VIEW_METHODS,
-      ...PLUGIN_DEV_EMIT_METHODS,
-      ...PLUGIN_DEV_REQUEST_METHODS,
-      ...PLUGIN_INSTALL_METHODS
-    ]
-  }),
   prefixRpcMethodGroup(
     ['updater.'],
     async () => (await import('./updater/updater')).UPDATER_METHODS

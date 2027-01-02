@@ -1,4 +1,9 @@
 import { prepareStructuredChatCliFork } from '../../../../ai-vault/structured-sessions/structured-chat-cli-fork'
+import {
+  buildAgentHandoffPack,
+  isHandoffAgent,
+  renderAgentHandoffPrompt
+} from '../../../../agent-context-handoff/agent-handoff-pack'
 import { writeAiVaultSessionHandoffSnapshot } from '../../../../ai-vault/session-handoff-snapshot'
 import { prepareAiVaultSessionHandoffPrompts } from '../../../../ai-vault/session-handoff-prompt'
 import {
@@ -36,6 +41,7 @@ import {
   supportsStructuredAgentSessions
 } from '../structured-sessions/structured-agent-session-policy'
 import {
+  AiVaultBuildHandoffPackParams,
   AiVaultDeleteSessionParams,
   AiVaultListSessionsParams,
   AiVaultPrepareSessionHandoffParams,
@@ -184,6 +190,24 @@ export const AI_VAULT_METHODS = [
     AiVaultPrepareSessionHandoffPromptParams,
     (params) => prepareAiVaultSessionHandoffPrompts(params)
   ),
+  workspaceMethod('aiVault.buildHandoffPack', AiVaultBuildHandoffPackParams, async (params) => {
+    if (!isHandoffAgent(params.agent)) {
+      return { text: null }
+    }
+    const pack = await buildAgentHandoffPack(params.agent, params.filePath, {
+      mode: params.mode,
+      maxMessages: params.maxMessages,
+      maxChars: params.maxChars
+    })
+    if (!pack) {
+      return { text: null }
+    }
+    return {
+      text: renderAgentHandoffPrompt(pack),
+      truncated: pack.truncated,
+      totalMessages: pack.totalMessages
+    }
+  }),
   workspaceMethod('aiVault.deleteSession', AiVaultDeleteSessionParams, (params, { runtime }) =>
     runtime.deleteAiVaultSession(params)
   )

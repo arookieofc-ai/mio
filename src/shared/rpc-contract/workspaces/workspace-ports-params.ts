@@ -31,3 +31,12 @@ export const WorkspacePortKillHostParams = lazyZodObject(() => ({
   pid: requiredNumber('Missing process id'),
   port: requiredNumber('Missing port')
 }))
+
+export const WorkspacePortRegisterLocalhostLabelParams = lazyZodObject(() => ({
+  targetUrl: requiredString('Missing target URL'),
+  projectName: requiredString('Missing project name'),
+  worktreeName: requiredString('Missing worktree name'),
+  worktreePath: requiredString('Missing worktree path'),
+  repoId: requiredString('Missing repo id'),
+  worktreeId: requiredString('Missing worktree id')
+}))

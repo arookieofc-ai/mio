@@ -1,4 +1,8 @@
 import type { PtyApi } from '../../../../shared/desktop-api/api/terminal/pty-api'
+import type {
+  PtyFencedTerminationOutcome,
+  PtyFencedTerminationRequest
+} from '../../../../shared/terminal/pty/lifecycle/pty-fenced-termination'
 import type { TerminalBufferKind } from '../../../../shared/terminal/predictive-echo/contracts'
 import type { PtySessionListScope } from '../../../../shared/terminal/pty/lifecycle/pty-listed-session'
 import type { RuntimeTerminalListResult } from '../../../../shared/terminal/runtime/runtime-terminal-contracts'
@@ -13,10 +17,14 @@ import {
   type TerminalProcessInspection
 } from '../../../../shared/terminal/pty/lifecycle/terminal-process-inspection'
 import { unwrapRuntimeRpcResult } from '../../runtime/rpc/calls/runtime-rpc-result'
-import { callEnvironmentEnvelope } from '../runtime/client/web-runtime-calls'
-import { requireActiveEnvironment } from '../runtime/client/web-runtime-session'
+import { callEnvironmentEnvelope, callRuntimeResult } from '../runtime/client/web-runtime-calls'
+import {
+  requireActiveEnvironment,
+  requireActiveEnvironmentOrNull
+} from '../runtime/client/web-runtime-session'
 import { isTauriLocalRuntimeEnvironmentId } from '../tauri-local-runtime'
 import { callTauriPtyHost } from './web-tauri-pty-host'
+import { createRuntimePtyManagementApi } from './web-terminal-management-api'
 
 type MainBufferSnapshot = Awaited<ReturnType<PtyApi['getMainBufferSnapshot']>>
 
@@ -228,8 +236,28 @@ async function readRuntimePlaceholderImages(
   }
 }
 
+async function killFencedRuntimePty(
+  request: PtyFencedTerminationRequest
+): Promise<PtyFencedTerminationOutcome> {
+  if (!requireActiveEnvironmentOrNull()) {
+    return { outcome: 'refused', reason: 'unsupported' }
+  }
+  const owner = parseRemoteRuntimePtyId(request.id)
+  if (owner?.environmentId) {
+    return callTauriPtyHost<PtyFencedTerminationOutcome>(
+      request.id,
+      'terminal.killFenced',
+      request
+    ).catch(() => ({ outcome: 'refused' as const, reason: 'unverifiable' as const }))
+  }
+  return callRuntimeResult<PtyFencedTerminationOutcome>('terminal.killFenced', request).catch(
+    () => ({ outcome: 'refused' as const, reason: 'unverifiable' as const })
+  )
+}
+
 export function createRuntimePtyQueryApi() {
   return {
+    killFenced: killFencedRuntimePty,
     hasChildProcesses: async (id: string) => (await inspectRuntimeProcess(id)).hasChildProcesses,
     getForegroundProcess: async (id: string) => (await inspectRuntimeProcess(id)).foregroundProcess,
     inspectProcess: inspectRuntimeProcess,
@@ -237,9 +265,11 @@ export function createRuntimePtyQueryApi() {
     getAuthoritativeBufferSnapshotCapabilities: readSnapshotCapabilities,
     hasPty: hasRuntimePty,
     getMainBufferSnapshot: readRuntimeBufferSnapshot,
-    getPlaceholderImages: readRuntimePlaceholderImages
+    getPlaceholderImages: readRuntimePlaceholderImages,
+    management: createRuntimePtyManagementApi()
   } satisfies Pick<
     PtyApi,
+    | 'killFenced'
     | 'hasChildProcesses'
     | 'getForegroundProcess'
     | 'inspectProcess'
@@ -248,5 +278,6 @@ export function createRuntimePtyQueryApi() {
     | 'hasPty'
     | 'getMainBufferSnapshot'
     | 'getPlaceholderImages'
+    | 'management'
   >
 }

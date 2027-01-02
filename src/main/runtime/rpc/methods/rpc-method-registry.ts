@@ -31,6 +31,7 @@ import { SSH_METHODS } from './ssh/ssh'
 import { RUNTIME_ENVIRONMENTS_METHODS } from './runtime-environments/runtime-environments'
 import { PEER_REVERSE_RPC_METHODS } from './runtime-environments/peer-reverse-rpc-methods'
 import { PLUGIN_METHODS } from './plugins/plugins'
+import { PLUGIN_HOST_UI_METHODS } from './plugins/plugin-host-ui-methods'
 import { PLUGIN_VIEW_METHODS } from './plugins/plugin-view'
 import { PLUGIN_DEV_EMIT_METHODS } from './plugins/plugin-dev-emit'
 import { PLUGIN_DEV_REQUEST_METHODS } from './plugins/plugin-dev-request'
@@ -87,6 +88,13 @@ import { STRUCTURED_AGENT_SESSION_AGENTS_METHODS } from './structured-sessions/c
 import { STRUCTURED_AGENT_SESSION_METHODS } from './structured-sessions/structured-agent-session'
 import { AGENT_ACTIVITY_METHODS } from './workspaces/agent-activity-methods'
 import { AGENT_AWAKE_METHODS } from './agent-hooks/agent-awake'
+import { AGENT_STATUS_RPC_METHODS } from './agent-hooks/agent-status-rpc'
+import { APP_ICON_RPC_METHODS } from './desktop-features/app-icon-rpc'
+import { EXPORT_RPC_METHODS } from './desktop-features/export-rpc'
+import { NOTEBOOK_RPC_METHODS } from './desktop-features/notebook-rpc'
+import { MIO_UNINSTALL_RPC_METHODS } from './desktop-features/mio-uninstall-rpc'
+import { GOOGLE_SETUP_RPC_METHODS } from './desktop-features/google-setup-rpc'
+import { WSL_DRIVE_PROJECT_RPC_METHODS } from './desktop-features/wsl-drive-project-rpc'
 import { TERMINAL_DAEMON_METHODS } from './terminal/terminal-daemon'
 import { CLIENT_UI_METHODS } from './client-state/client-ui'
 import { ORCA_IMPORT_METHODS } from './client-state/orca-import'
@@ -109,6 +117,13 @@ const CORE_RPC_METHODS = [
   ...WORKTREE_ARCHIVE_METHODS,
   ...AGENT_ACTIVITY_METHODS,
   ...AGENT_AWAKE_METHODS,
+  ...AGENT_STATUS_RPC_METHODS,
+  ...APP_ICON_RPC_METHODS,
+  ...EXPORT_RPC_METHODS,
+  ...NOTEBOOK_RPC_METHODS,
+  ...MIO_UNINSTALL_RPC_METHODS,
+  ...GOOGLE_SETUP_RPC_METHODS,
+  ...WSL_DRIVE_PROJECT_RPC_METHODS,
   ...PAIRED_SERVER_ASKS_METHODS,
   ...REFERENCE_METHODS,
   ...AGENT_SESSION_METHODS,
@@ -179,6 +194,7 @@ const SERVICE_RPC_METHODS = [
   ...NETWORK_PORT_FORWARD_METHODS,
   ...LINK_PREVIEW_METHODS,
   ...PLUGIN_METHODS,
+  ...PLUGIN_HOST_UI_METHODS,
   ...PLUGIN_VIEW_METHODS,
   ...PLUGIN_DEV_EMIT_METHODS,
   ...PLUGIN_DEV_REQUEST_METHODS,

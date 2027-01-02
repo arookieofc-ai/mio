@@ -12,9 +12,18 @@ import type {
   SkillDeletePlan,
   SkillDeleteResult
 } from '../../../../../shared/skills/deletion/skill-delete-contract'
+import type {
+  BundledSkillInstallResult,
+  BundledSkillPlan
+} from '../../../../../shared/skills/bundled/bundled-skill-plan'
+import type {
+  ManagedSkillInstall,
+  SkillInstallResult
+} from '../../../../../shared/skills/installation/skill-install-contract'
 import { SKILL_DELETE_CAPABILITY } from '../../../../../shared/skills/capabilities/skill-install-capability'
 import { callRuntimeResult, getRemoteRuntimeStatus } from '../../runtime/client/web-runtime-calls'
 import { requireActiveEnvironmentOrNull } from '../../runtime/client/web-runtime-session'
+import { isTauriNativeHost } from '../../tauri-native-host'
 import { getBrowserPlatform } from '../web-storage'
 
 export function createPreflightApi(): NonNullable<Partial<PreloadApi>['preflight']> {
@@ -152,51 +161,97 @@ export function createComputerUsePermissionsApi(): NonNullable<
   }
 }
 
+const SKILL_CLOUD_UNAVAILABLE_MESSAGE = 'Skill cloud sharing is not configured on this Mio host.'
+
 export function createSkillsApi(): NonNullable<Partial<PreloadApi>['skills']> {
   return {
     discover: (target) =>
       callRuntimeResult<SkillDiscoveryResult>('skills.discover', target, 15_000),
-    // Why: browser clients have no local skill homes; remote hosts plan their own (not here).
-    bundledPlan: () => Promise.reject(new Error('Updating Mio skills requires the desktop app.')),
-    bundledExecute: () =>
-      Promise.reject(new Error('Updating Mio skills requires the desktop app.')),
-    bundledAutoUpdate: () =>
-      Promise.reject(new Error('Updating Mio skills requires the desktop app.')),
-    prepareShare: () => Promise.reject(new Error('Skill publishing requires the desktop app.')),
-    publishShare: () => Promise.reject(new Error('Skill publishing requires the desktop app.')),
+    bundledPlan: (request) =>
+      callRuntimeResult<BundledSkillPlan>('skills.planBundledMio', request ?? {}, 30_000),
+    bundledExecute: (request) =>
+      callRuntimeResult<BundledSkillInstallResult>('skills.executeBundledMio', request, 120_000),
+    bundledAutoUpdate: (request) =>
+      callRuntimeResult<BundledSkillInstallResult>('skills.autoUpdateBundledMio', request, 120_000),
+    prepareShare: () => Promise.reject(new Error(SKILL_CLOUD_UNAVAILABLE_MESSAGE)),
+    publishShare: () =>
+      Promise.resolve({ status: 'unconfigured', message: SKILL_CLOUD_UNAVAILABLE_MESSAGE }),
     cancelShare: () => Promise.resolve(),
     releaseShare: () => Promise.resolve(),
-    resolveShare: () => Promise.reject(new Error('Skill share links require the desktop app.')),
-    installShare: () => Promise.reject(new Error('Skill installation requires the desktop app.')),
+    resolveShare: () =>
+      Promise.resolve({ status: 'unconfigured', message: SKILL_CLOUD_UNAVAILABLE_MESSAGE }),
+    installShare: () =>
+      Promise.resolve({ status: 'unconfigured', message: SKILL_CLOUD_UNAVAILABLE_MESSAGE }),
     installBundleShare: () =>
-      Promise.reject(new Error('Skill installation requires the desktop app.')),
+      Promise.resolve({ status: 'unconfigured', message: SKILL_CLOUD_UNAVAILABLE_MESSAGE }),
     installPackageVersion: () =>
-      Promise.reject(new Error('Skill installation requires the desktop app.')),
+      Promise.resolve({ status: 'unconfigured', message: SKILL_CLOUD_UNAVAILABLE_MESSAGE }),
     installBundlePackageVersion: () =>
-      Promise.reject(new Error('Skill installation requires the desktop app.')),
-    cancelInstall: () => Promise.resolve({ cancelled: false }),
-    previewInstall: () => Promise.reject(new Error('Skill installation requires the desktop app.')),
+      Promise.resolve({ status: 'unconfigured', message: SKILL_CLOUD_UNAVAILABLE_MESSAGE }),
+    cancelInstall: (input) =>
+      callRuntimeResult<{ cancelled: boolean }>('skills.cancelInstall', {
+        operationId: input.operationId
+      }).catch(() => ({ cancelled: false })),
+    previewInstall: () =>
+      Promise.resolve({ status: 'unsupported', message: SKILL_CLOUD_UNAVAILABLE_MESSAGE }),
     previewBundleInstall: () =>
-      Promise.reject(new Error('Skill installation requires the desktop app.')),
-    removeInstall: () => Promise.reject(new Error('Skill installation requires the desktop app.')),
-    // Disable deletion when the paired host predates the capability.
+      Promise.resolve({ status: 'unsupported', message: SKILL_CLOUD_UNAVAILABLE_MESSAGE }),
+    removeInstall: async (input) => {
+      try {
+        const value = await callRuntimeResult<SkillInstallResult>(
+          'skills.removeInstall',
+          {
+            name: input.name,
+            destination: input.destination,
+            ...(input.conflictResolution ? { conflictResolution: input.conflictResolution } : {})
+          },
+          60_000
+        )
+        return { status: 'ok', value }
+      } catch (error) {
+        return {
+          status: 'unsupported',
+          message: error instanceof Error ? error.message : String(error)
+        }
+      }
+    },
     deleteSupported: async () => {
+      if (isTauriNativeHost()) {
+        return true
+      }
       const status = await getRemoteRuntimeStatus().catch(() => null)
       return status?.capabilities?.includes(SKILL_DELETE_CAPABILITY) === true
     },
     previewDelete: (request) =>
       callRuntimeResult<SkillDeletePlan>('skills.previewDelete', request, 60_000),
     delete: (request) => callRuntimeResult<SkillDeleteResult>('skills.delete', request, 5 * 60_000),
-    listManagedInstalls: () =>
-      Promise.reject(new Error('Skill installation requires the desktop app.')),
-    getPackage: () => Promise.reject(new Error('Skill installation requires the desktop app.')),
+    listManagedInstalls: async () => {
+      try {
+        const value = await callRuntimeResult<ManagedSkillInstall[]>(
+          'skills.listManagedInstalls',
+          undefined,
+          30_000
+        )
+        return { status: 'ok', value }
+      } catch (error) {
+        return {
+          status: 'unsupported',
+          message: error instanceof Error ? error.message : String(error)
+        }
+      }
+    },
+    getPackage: () =>
+      Promise.resolve({ status: 'unconfigured', message: SKILL_CLOUD_UNAVAILABLE_MESSAGE }),
     listOwnedShares: () =>
-      Promise.reject(new Error('Skill package management requires the desktop app.')),
+      Promise.resolve({ status: 'unconfigured', message: SKILL_CLOUD_UNAVAILABLE_MESSAGE }),
     revokeShare: () =>
-      Promise.reject(new Error('Skill package management requires the desktop app.')),
+      Promise.resolve({ status: 'unconfigured', message: SKILL_CLOUD_UNAVAILABLE_MESSAGE }),
     deletePackage: () =>
-      Promise.reject(new Error('Skill package management requires the desktop app.')),
-    listWslDistros: () => Promise.resolve([]),
+      Promise.resolve({ status: 'unconfigured', message: SKILL_CLOUD_UNAVAILABLE_MESSAGE }),
+    listWslDistros: () =>
+      requireActiveEnvironmentOrNull()
+        ? callRuntimeResult<string[]>('host.wsl.listDistros').catch(() => [])
+        : Promise.resolve([]),
     onInstallProgress: () => () => {},
     onShareProgress: () => () => {}
   }

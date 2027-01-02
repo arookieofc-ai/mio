@@ -1,6 +1,6 @@
 import type { PreloadApi } from '../../../shared/desktop-api/api-types'
 import type { CodexConfigSyncStatus } from '../../../shared/agent-accounts/codex/codex-config-sync-types'
-import type { MemorySnapshot, StatsSummary } from '../../../shared/diagnostics/process-stats-types'
+import type { MemorySnapshot } from '../../../shared/diagnostics/process-stats-types'
 import { createWebE2EApi } from './preload-api/app/web-e2e-api'
 import {
   createClaudeAccountsApi,
@@ -15,7 +15,7 @@ import { createWebAgentStatusApi } from './preload-api/agents/web-agent-status-a
 import { createWebAiVaultApi } from './preload-api/agents/web-ai-vault-api'
 import { createRuntimeUsageProviderApi } from '../runtime/usage-analytics/runtime-usage-provider-api'
 import { createWebAppApi } from './preload-api/app/web-app-api'
-import { createBrowserApi, createEmulatorApi } from './preload-api/browser/web-browser-api'
+import { createBrowserApi } from './preload-api/browser/web-browser-api'
 import { createCliApi } from './preload-api/host-capabilities/web-cli-api'
 import { createWebDiagnosticsApi } from './preload-api/diagnostics/web-diagnostics-api'
 import { withFallback } from './preload-api/web-fallback-api'
@@ -54,7 +54,6 @@ import { webRuntimeState } from './runtime/client/web-runtime-session'
 import { createWebSettingsApi } from './preload-api/preferences/web-settings-api'
 import { createWebAgentCliAutoUpdateApi } from './preload-api/preferences/web-agent-cli-auto-update-api'
 import { createShellApi } from './preload-api/browser/web-shell-api'
-import { createWebSpeechApi } from './preload-api/agents/web-speech-api'
 import { createWebStarNagApi } from './preload-api/app/web-star-nag-api'
 import { createWebTelemetryApi } from './preload-api/diagnostics/web-telemetry-api'
 import { createPtyApi, createSshApi } from './preload-api/host-capabilities/web-terminal-api'
@@ -73,6 +72,31 @@ import { createTauriWslMoveApi } from './preload-api/wsl/tauri-wsl-move-api'
 import { createWorkspaceCleanupApi } from './preload-api/workspaces/web-workspace-cleanup-api'
 import { createWebWorkspaceSessionApi } from './preload-api/workspaces/web-workspace-session-api'
 import { createWorktreesApi } from './preload-api/workspaces/web-worktrees-api'
+import { createWebNotebookApi } from './preload-api/desktop-bridges/web-notebook-api'
+import {
+  createWebAppIconApi,
+  createWebExportApi
+} from './preload-api/desktop-bridges/web-export-and-icon-api'
+import {
+  createWebDashboardApi,
+  createWebTerminalPreviewApi
+} from './preload-api/desktop-bridges/web-dashboard-and-preview-api'
+import {
+  createWebBotChangesApi,
+  createWebGoogleSetupApi,
+  createWebSlackHandOffApi
+} from './preload-api/desktop-bridges/web-bot-setup-bridges'
+import {
+  createWebAutomationsApi,
+  createWebBitbucketApi,
+  createWebBrowserPasswordsApi,
+  createWebEphemeralVmApi,
+  createWebFeedbackApi,
+  createWebLocalhostWorktreeLabelsApi,
+  createWebMioUninstallApi,
+  createWebPetApi,
+  createWebWslDriveProjectApi
+} from './preload-api/desktop-bridges/web-host-surface-bridges'
 import { readStoredWebRuntimeEnvironment } from './pairing/web-runtime-environment'
 import { createTauriNativePreloadApi } from './tauri-native-bridge'
 
@@ -83,21 +107,18 @@ export function installWebPreloadApi(): void {
   window.api = withFallback(createWebPreloadApi(), []) as PreloadApi
 }
 
-function createWebPreloadApi(): Omit<Partial<PreloadApi>, 'settings' | 'plugins' | 'speech'> & {
+function createWebPreloadApi(): Omit<Partial<PreloadApi>, 'settings'> & {
   settings: Partial<PreloadApi['settings']>
-  plugins: Partial<PreloadApi['plugins']>
-  speech: Partial<PreloadApi['speech']>
 } {
-  type WebPreloadApiResult = Omit<Partial<PreloadApi>, 'settings' | 'plugins' | 'speech'> & {
+  type WebPreloadApiResult = Omit<Partial<PreloadApi>, 'settings'> & {
     settings: Partial<PreloadApi['settings']>
-    plugins: Partial<PreloadApi['plugins']>
-    speech: Partial<PreloadApi['speech']>
   }
   const baseApi: WebPreloadApiResult = {
     ...createWebAppApi(),
     ...createWebStarNagApi(),
     ...createWebPlatformApi(),
     ...createWebWorkspacePortsApi(),
+    localhostWorktreeLabels: createWebLocalhostWorktreeLabelsApi(),
     linkPreview: createWebLinkPreviewApi(),
     docPreview: createWebDocPreviewApi(),
     workspaceSpace: createWebWorkspaceSpaceApi(),
@@ -109,12 +130,31 @@ function createWebPreloadApi(): Omit<Partial<PreloadApi>, 'settings' | 'plugins'
     ui: createWebUiApi(),
     plugins: createWebPluginsApi(),
     ...createWebDiagnosticsApi(),
+    feedback: createWebFeedbackApi(),
+    export: createWebExportApi(),
+    notebook: createWebNotebookApi(),
+    appIcon: createWebAppIconApi(),
+    mioUninstall: createWebMioUninstallApi(),
+    dashboard: createWebDashboardApi(),
+    terminalPreview: createWebTerminalPreviewApi(),
+    botChanges: createWebBotChangesApi(),
+    googleSetup: createWebGoogleSetupApi(),
+    slackHandOff: createWebSlackHandOffApi(),
+    wslDriveProject: createWebWslDriveProjectApi(),
+    ephemeralVm: createWebEphemeralVmApi(),
+    browserPasswords: createWebBrowserPasswordsApi(),
+    pet: createWebPetApi(),
+    automations: createWebAutomationsApi(),
+    // Optional desktop capabilities must exist as explicit `undefined` keys so `withFallback` does not synthesize truthy Proxies.
+    avatarGeneration: undefined,
+    plainSsh: undefined,
+    legacyRelayBridge: undefined,
+    backgroundWorker: undefined,
     ...createWebWorkspaceSessionApi(),
     ...createWebOnboardingApi(),
     ...createWebGithubCacheApi(),
     runtime: createWebRuntimeApi(),
     nativeChat: createWebNativeChatApi(),
-    speech: createWebSpeechApi(),
     ...createWebAgentCliAutoUpdateApi(),
     runtimeEnvironments: createRuntimeEnvironmentsApi(),
     repos: createReposApi(),
@@ -126,22 +166,13 @@ function createWebPreloadApi(): Omit<Partial<PreloadApi>, 'settings' | 'plugins'
     fs: createFileApi(),
     git: createGitApi(),
     browser: createBrowserApi(),
-    emulator: createEmulatorApi(),
     gh: createGitHubApi(),
     gl: createGitLabApi(),
+    bitbucket: createWebBitbucketApi(),
     hostedReview: createRuntimeNamespaceApi('hostedReview'),
     linear: createRuntimeNamespaceApi('linear'),
     jira: createWebJiraApi(),
     hooks: createHooksApi(),
-    stats: {
-      getSummary: async () =>
-        callRuntimeResult<StatsSummary>('stats.summary').catch(() => ({
-          totalAgentsSpawned: 0,
-          totalPRsCreated: 0,
-          totalAgentTimeMs: 0,
-          firstEventAt: null
-        }))
-    },
     memory: {
       getSnapshot: () =>
         callRuntimeResult<MemorySnapshot>('diagnostics.memory').catch(() =>

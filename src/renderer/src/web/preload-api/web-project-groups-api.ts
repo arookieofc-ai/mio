@@ -30,7 +30,14 @@ export function createWebProjectGroupsApi(): NonNullable<Partial<PreloadApi>['pr
         projectPaths: args.projectPaths,
         mode: args.mode
       }),
-    checkHooks: () => Promise.reject(new Error('unsupported')),
-    updateMany: () => Promise.reject(new Error('unsupported'))
+    checkHooks: (args) =>
+      callRuntimeResult('projectGroup.checkHooks', {
+        groupId: args.groupId,
+        ...(args.background !== undefined ? { background: args.background } : {})
+      }),
+    updateMany: (args) =>
+      callRuntimeResultField('groups', 'projectGroup.updateMany', {
+        mutations: args.mutations
+      })
   }
 }
