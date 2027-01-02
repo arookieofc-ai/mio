@@ -330,11 +330,6 @@ export const VERIFY_CHECKS = [
     name: 'dead design-system classes',
     oxlint: ['--config', 'config/oxlint-dead-classes.json', 'src/renderer'],
     inputs: ['src/renderer/', 'config/oxlint-dead-classes.json']
-  },
-  {
-    name: 'cloud lint',
-    oxlint: ['--config', 'cloud/.oxlintrc.json', 'cloud/apps', 'cloud/packages'],
-    inputs: ['cloud/apps/', 'cloud/packages/', 'cloud/.oxlintrc.json']
   }
 ]
 
@@ -454,7 +449,7 @@ const TYPECHECK_INPUTS = [
   { config: 'config/tsconfig.tc.cli.json', inputs: ['src/cli/', 'src/shared/', 'src/main/'] },
   {
     config: 'config/tsconfig.tc.bot-evals.json',
-    inputs: ['src/cli/', 'src/shared/', 'src/main/', 'cloud/packages/connector-contract/']
+    inputs: ['src/cli/', 'src/shared/', 'src/main/']
   },
   {
     config: 'config/tsconfig.tests.json',

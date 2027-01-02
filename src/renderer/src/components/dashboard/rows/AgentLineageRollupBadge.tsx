@@ -1,7 +1,6 @@
 import React, { useCallback, useId, useState } from 'react'
 import { ChevronRight, Coins, Users } from 'lucide-react'
 import { AgentStateDot, agentStateLabel } from '@/components/agent/status/AgentStateDot'
-import { formatTokens } from '@/components/stats/usage-formatters'
 import { cn } from '@/lib/class-names'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import {
@@ -18,6 +17,16 @@ const ROLLUP_STATE_DOT: Record<AgentRollupState, 'working' | 'waiting' | 'failed
   failed: 'failed',
   done: 'done',
   idle: 'waiting'
+}
+
+function formatTokens(value: number, intlLocale: string): string {
+  if (value >= 1_000_000) {
+    return `${(value / 1_000_000).toFixed(1)}M`
+  }
+  if (value >= 1_000) {
+    return `${(value / 1_000).toFixed(1)}k`
+  }
+  return value.toLocaleString(intlLocale)
 }
 
 function RollupStateChip({

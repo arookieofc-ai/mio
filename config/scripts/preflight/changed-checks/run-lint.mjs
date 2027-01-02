@@ -26,7 +26,6 @@ export const LINT_STEPS = [
   'check:has-restyle-scope',
   'lint:js-plugins',
   'oxlint',
-  'lint:cloud',
   'check:dead-classes',
   'check:layout-writer-ratchets',
   'check:focus-read-ratchet',

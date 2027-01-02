@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, Download, KeyRound, Plus, Users } from 'lucide-react'
-import { useAppStore } from '@/store'
+import { Download, KeyRound, Plus, Users } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { Button } from '../../ui/button'
@@ -101,7 +100,6 @@ function AccountDirectory(
   } = props
   const t = useTranslate()
   const { accountOwner, accountRuntime, isRemoteAccountScope } = model
-  const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
   const [tab, setTab] = useState<AccountTab>(initialView.tab)
   const [selected, setSelected] = useState(initialView.id)
   const [query, setQuery] = useState('')
@@ -226,14 +224,6 @@ function AccountDirectory(
               placeholder={placeholder}
               aria-label={placeholder}
             />
-            <Button
-              size="sm"
-              variant="ghost-muted"
-              onClick={() => openSettingsTarget({ pane: 'stats', repoId: null })}
-            >
-              <BarChart3 />
-              {t('auto.components.stats.UsageOverviewPane.c760c481c5', 'Usage Overview')}
-            </Button>
           </div>
           <Button size="sm" variant="outline" disabled={blocked} onClick={() => openImport()}>
             <Download />

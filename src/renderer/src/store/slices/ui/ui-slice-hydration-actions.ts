@@ -29,7 +29,6 @@ import {
   filterSetupScriptPromptDismissalsToValidRepos,
   sanitizeSetupScriptPromptDismissals
 } from '../../../runtime/repo-hooks/setup-script-prompt'
-import { isBundledPetId, DEFAULT_PET_ID } from '../../../components/pet/pet-models'
 import { getRepoHostIdentity } from '../../../../../shared/repository/repo-host-identity'
 import {
   withWslMovedRepoIds,
@@ -68,6 +67,8 @@ import { resolveActivityBarItemSide } from '@/app-shell/workspace-docking'
 
 const MAX_LEFT_SIDEBAR_WIDTH = 500
 const MAX_RIGHT_SIDEBAR_WIDTH = 4000
+const DEFAULT_PET_ID = 'claude-the-mage'
+const BUNDLED_PET_IDS = new Set([DEFAULT_PET_ID, 'opencode-the-rogue', 'gremlin-the-trickster'])
 /** Builds hydration actions that reconcile authoritative UI state without discarding pending local edits. */
 export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Partial<UISlice> {
   return {
@@ -186,7 +187,7 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
             if (typeof id !== 'string') {
               return DEFAULT_PET_ID
             }
-            if (isBundledPetId(id)) {
+            if (BUNDLED_PET_IDS.has(id)) {
               return id
             }
             if (customPets.some((m) => m.id === id)) {

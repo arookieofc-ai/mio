@@ -143,7 +143,6 @@
     "lint:ast-grep": "ast-grep scan --config config/sgconfig.yml --min-severity warning src config tests mobile",
     "lint:ast-grep-gates": "node config/scripts/static-analysis/structural-scan/ast-grep-gates.mjs",
     "lint:ast-grep:flaky-tests": "ast-grep scan --config config/sgconfig.yml --filter \"^test-\" src config tests mobile",
-    "lint:cloud": "oxlint --config cloud/.oxlintrc.json cloud/apps cloud/packages",
     "lint:design-system": "oxlint --config config/oxlint-design-system.json src/renderer",
     "lint:js-plugins": "oxlint --config config/oxlint-js-plugins.json src config tests mobile native .github",
     "lint:react-doctor": "oxlint --config config/oxlint-react-doctor.json",

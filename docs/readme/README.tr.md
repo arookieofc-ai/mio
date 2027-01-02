@@ -243,9 +243,6 @@ Mio Mobile, masaüstündeki Mio'ya ve uzak ana makinelere bağlanır. Uygulamay�
 
 Katkıda bulunmak veya yerelde çalıştırmak ister misiniz? [CONTRIBUTING.md](../../.github/CONTRIBUTING.md) rehberimize bakın.
 
-Mobil uygulamayı bir masaüstü sunucusuyla eşleştiren relay de bu repoda,
-[`cloud/`](../../cloud/README.md) altında yer alıyor; ayrı bir pnpm workspace'i ve kurulum rehberi var.
-
 <a href="https://github.com/arookieofc-ai/mio/graphs/contributors">Mio katkıda bulunanlar</a>
 
 ## İmzalı Derlemeler

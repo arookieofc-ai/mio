@@ -9,11 +9,10 @@ import { getChatPermissionSearchEntry } from '@/components/settings/chat/chat-pe
 import { getInputPaneSearchEntries } from '@/components/settings/input/input-search'
 import { getNotificationsPaneSearchEntries } from '@/components/settings/notifications/notifications-search'
 import { getShortcutsPaneSearchEntries } from '@/components/settings/shortcuts/shortcuts-search'
-import { getStatsPaneSearchEntries } from '@/components/stats/stats-search'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsNavSection } from '@/components/settings/navigation/settings-navigation-types'
-import { BarChart3, Bell, Keyboard, MessageSquare, Palette, TextCursorInput } from 'lucide-react'
+import { Bell, Keyboard, MessageSquare, Palette, TextCursorInput } from 'lucide-react'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
 
 export function buildInterfaceSettingsSections(
@@ -110,17 +109,6 @@ export function buildInterfaceSettingsSections(
         includeMobileEmulator: mobileEmulatorCreationEnabled,
         includeFloatingWorkspace: floatingWorkspaceShortcutsActive
       }),
-      group: 'interface'
-    },
-    {
-      id: 'stats',
-      title: t('auto.hooks.useSettingsNavigationMetadata.d72a58b5b9', 'Stats & Usage'),
-      description: t(
-        'auto.hooks.useSettingsNavigationMetadata.b351014180',
-        'Mio stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage.'
-      ),
-      icon: BarChart3,
-      searchEntries: getStatsPaneSearchEntries(),
       group: 'interface'
     }
   ]

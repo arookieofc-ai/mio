@@ -7,7 +7,7 @@ import {
   type BotSlackResult
 } from '../../shared/connector-bot-slack-contract'
 import type { ConnectorConnectSource } from '../../shared/connectors/connector-cloud-contract'
-import type { ConnectorConnectRedeem } from '../../../cloud/packages/connector-contract/src/connect-messages'
+import type { ConnectorConnectRedeem } from '../../shared/connector-contract/connect-messages'
 import { type ConnectAddAccess, connectConnector, type KeepConnectLogin } from './connector-connect'
 
 /** A trip's end: the linked account, or null when it ends at "Open Mio" and its deep link redeems. */

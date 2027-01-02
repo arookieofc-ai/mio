@@ -22,9 +22,7 @@ const DESTINATION_VISIBLE: Record<
   AppRailDestinationId,
   (settings: AppState['settings']) => boolean
 > = {
-  agenda: (settings) => settings?.showAgendaButton === true,
   tasks: (settings) => settings?.showTasksButton === true,
-  architecture: (settings) => settings?.showArchitectureButton === true,
   artifacts: shouldShowArtifactsButton,
   skills: shouldShowSkillsButton,
   plugins: shouldShowPluginsRailPage,
@@ -34,17 +32,13 @@ const DESTINATION_VISIBLE: Record<
 // The settings Settings' "Show … button" switches write, so Customize persists through the same path.
 const DESTINATION_SETTING: Record<
   AppRailDestinationId,
-  | 'showAgendaButton'
   | 'showTasksButton'
-  | 'showArchitectureButton'
   | 'showArtifactsButton'
   | 'showSkillsButton'
   | 'showPluginsButton'
   | 'showMobileButton'
 > = {
-  agenda: 'showAgendaButton',
   tasks: 'showTasksButton',
-  architecture: 'showArchitectureButton',
   artifacts: 'showArtifactsButton',
   skills: 'showSkillsButton',
   plugins: 'showPluginsButton',
@@ -75,12 +69,8 @@ export function getRailEntryLabel(id: RailEntry, t: Translate): string {
       return t('appRail.chat', 'Chat')
     case 'workbench':
       return t('auto.components.sidebar.SidebarNav.workflow', 'Workflow')
-    case 'architecture':
-      return t('architecture.title', 'Project architecture')
     case 'bots':
       return t('bots.section.title', 'Bots')
-    case 'agenda':
-      return t('agenda.title', 'Today & Todos')
     case 'tasks':
       return t('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')
     case 'artifacts':
