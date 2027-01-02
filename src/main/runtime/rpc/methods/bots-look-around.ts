@@ -20,7 +20,8 @@ import { markUpNextSeen, upNextUnseenByBot } from '../../../bots/bot-look-around
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { runtimeLookAroundRunner } from '../../../bots/bot-look-around-runtime'
 import { noteInChat } from '../../../bots/bot-chat-status-line'
-import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import { InvalidArgumentError, type RpcContext } from '../core'
 
 /** A session id names a chat only on its own host, so a paired client's claim names none. */
 function callerOf(
@@ -87,100 +88,65 @@ async function setLookAround(params: BotLookAroundSetParams, context: RpcContext
 }
 
 export const BOT_LOOK_AROUND_METHODS = [
-  defineMethod({
-    name: 'bots.suggest',
-    permission: 'workspace',
-    params: BotSuggest,
-    handler: (params, context) => {
-      const { runtime } = context
-      const caller = callerOf(params.callerSessionId, context)
-      const botId = caller ? runtime.lookAround.botOfLook(caller) : null
-      if (!caller || !botId) {
-        throw new InvalidArgumentError('Only a look-around run can suggest next steps.')
-      }
-      const { callerSessionId: _caller, ...input } = params
-      const outcome = runtime.lookAround.update(botId, (state) => {
-        const next = suggest(state, caller, input, Date.now())
-        return { state: next.state, result: next.outcome }
-      })
-      if (!outcome.ok) {
-        throw new InvalidArgumentError(outcome.refusal)
-      }
-      return { suggestion: { id: outcome.suggestion.id, title: outcome.suggestion.title } }
+  workspaceMethod('bots.suggest', BotSuggest, (params, context) => {
+    const { runtime } = context
+    const caller = callerOf(params.callerSessionId, context)
+    const botId = caller ? runtime.lookAround.botOfLook(caller) : null
+    if (!caller || !botId) {
+      throw new InvalidArgumentError('Only a look-around run can suggest next steps.')
     }
-  }),
-  defineMethod({
-    name: 'bots.suggestions.start',
-    permission: 'workspace',
-    params: BotSuggestionAct,
-    handler: (params, context) => {
-      botById(context, params.botId)
-      const outcome = context.runtime.lookAround.update(params.botId, (state) => {
-        const next = resolve(state, params.suggestionId, 'started', Date.now())
-        return { state: next.state, result: next.outcome }
-      })
-      if (!outcome.ok) {
-        throw new InvalidArgumentError(outcome.refusal)
-      }
-      // The client puts this in the bot's message box, unsent.
-      return { ask: outcome.suggestion.ask }
-    }
-  }),
-  defineMethod({
-    name: 'bots.suggestions.dismiss',
-    permission: 'workspace',
-    params: BotSuggestionAct,
-    handler: (params, context) => {
-      botById(context, params.botId)
-      const outcome = context.runtime.lookAround.update(params.botId, (state) => {
-        const next = resolve(state, params.suggestionId, 'dismissed', Date.now())
-        return { state: next.state, result: next.outcome }
-      })
-      if (!outcome.ok) {
-        throw new InvalidArgumentError(outcome.refusal)
-      }
-      return { dismissed: true }
-    }
-  }),
-  defineMethod({
-    name: 'bots.lookAround.lookNow',
-    permission: 'workspace',
-    params: BotLookNow,
-    handler: (params, context) => {
-      context.runtime.bots.assertEnabled()
-      const outcome = runtimeLookAroundRunner(context.runtime).lookNow(params.botId)
-      if ('refused' in outcome) {
-        throw new InvalidArgumentError(`look_now_${outcome.refused}`)
-      }
-      return outcome
-    }
-  }),
-  defineMethod({
-    name: 'bots.upNext.unseen',
-    permission: 'workspace',
-    params: null,
-    // Each bot's new Up next count, for its sidebar dot and Activity tab.
-    handler: (_params, { runtime }) => ({
-      unseen: upNextUnseenByBot(runtime.lookAround, runtime.bots.list(), Date.now())
+    const { callerSessionId: _caller, ...input } = params
+    const outcome = runtime.lookAround.update(botId, (state) => {
+      const next = suggest(state, caller, input, Date.now())
+      return { state: next.state, result: next.outcome }
     })
-  }),
-  defineMethod({
-    name: 'bots.upNext.seen',
-    permission: 'workspace',
-    params: BotUpNextSeen,
-    handler: (params, context) => {
-      botById(context, params.botId)
-      context.runtime.lookAround.update(params.botId, (state) => ({
-        state: markUpNextSeen(state, Date.now()),
-        result: null
-      }))
-      return { seen: true }
+    if (!outcome.ok) {
+      throw new InvalidArgumentError(outcome.refusal)
     }
+    return { suggestion: { id: outcome.suggestion.id, title: outcome.suggestion.title } }
   }),
-  defineMethod({
-    name: 'bots.lookAround.set',
-    permission: 'workspace',
-    params: BotLookAroundSet,
-    handler: setLookAround
-  })
+  workspaceMethod('bots.suggestions.start', BotSuggestionAct, (params, context) => {
+    botById(context, params.botId)
+    const outcome = context.runtime.lookAround.update(params.botId, (state) => {
+      const next = resolve(state, params.suggestionId, 'started', Date.now())
+      return { state: next.state, result: next.outcome }
+    })
+    if (!outcome.ok) {
+      throw new InvalidArgumentError(outcome.refusal)
+    }
+    // The client puts this in the bot's message box, unsent.
+    return { ask: outcome.suggestion.ask }
+  }),
+  workspaceMethod('bots.suggestions.dismiss', BotSuggestionAct, (params, context) => {
+    botById(context, params.botId)
+    const outcome = context.runtime.lookAround.update(params.botId, (state) => {
+      const next = resolve(state, params.suggestionId, 'dismissed', Date.now())
+      return { state: next.state, result: next.outcome }
+    })
+    if (!outcome.ok) {
+      throw new InvalidArgumentError(outcome.refusal)
+    }
+    return { dismissed: true }
+  }),
+  workspaceMethod('bots.lookAround.lookNow', BotLookNow, (params, context) => {
+    context.runtime.bots.assertEnabled()
+    const outcome = runtimeLookAroundRunner(context.runtime).lookNow(params.botId)
+    if ('refused' in outcome) {
+      throw new InvalidArgumentError(`look_now_${outcome.refused}`)
+    }
+    return outcome
+  }),
+  // Each bot's new Up next count, for its sidebar dot and Activity tab.
+  workspaceMethod('bots.upNext.unseen', null, (_params, { runtime }) => ({
+    unseen: upNextUnseenByBot(runtime.lookAround, runtime.bots.list(), Date.now())
+  })),
+  workspaceMethod('bots.upNext.seen', BotUpNextSeen, (params, context) => {
+    botById(context, params.botId)
+    context.runtime.lookAround.update(params.botId, (state) => ({
+      state: markUpNextSeen(state, Date.now()),
+      result: null
+    }))
+    return { seen: true }
+  }),
+  workspaceMethod('bots.lookAround.set', BotLookAroundSet, setLookAround)
 ]

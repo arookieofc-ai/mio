@@ -1,7 +1,8 @@
-import { access, readFile, realpath } from 'node:fs/promises'
+import { readFile, realpath } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { constants } from 'node:os'
 import { spawnProcess } from '@mio/process-host'
+import { pathExists } from '../../filesystem/path-exists'
 import { resolveMiodEntryScript } from '../host-runtime/miod-app-paths'
 import { MIOD_EXIT_CONFIGURATION } from '../serve-startup/miod-configuration-exit'
 import {
@@ -14,13 +15,6 @@ import { NODE_RUNTIME_PIN, nodeRuntimeAsset } from '../../../shared/node-runtime
 
 export class MiodBundledRuntimeError extends Error {}
 export const MIOD_BUNDLED_LAUNCHER_ENV = 'MIO_BUNDLED_LAUNCHER_CHANNEL'
-
-async function pathExists(path: string): Promise<boolean> {
-  return await access(path).then(
-    () => true,
-    () => false
-  )
-}
 
 /** Null for unpackaged entries; reject torn/foreign runtime references in packaged slots. */
 export async function resolveBundledMiodRuntime(directory: string): Promise<string | null> {

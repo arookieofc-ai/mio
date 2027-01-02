@@ -32,17 +32,6 @@ const STAGED_READ_ERROR =
 const wait = <T>(promise: Promise<T>, signal?: AbortSignal) =>
   sharedPromiseSettlementWaiters(promise).wait({ signal, timeoutMs: 15_000 })
 
-export function isPairedStagedAttachmentTarget(
-  target: RuntimeClientTarget | null | undefined,
-  path: string
-): boolean {
-  return (
-    target?.kind === 'environment' ||
-    isBrowserAttachmentFileToken(path) ||
-    getPairedWebClientEnvironmentId(useAppStore.getState()) !== null
-  )
-}
-
 function metadataSnapshot(size: number, mtime: number, ctime = 0): string {
   const hex = (n: number) =>
     Math.max(0, Math.trunc(Number.isFinite(n) ? n : 0))

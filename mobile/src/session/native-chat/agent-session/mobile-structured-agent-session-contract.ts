@@ -3,10 +3,6 @@ import type { AgentSessionSlashCommand } from '../../../../../src/shared/agent-s
 import type { NativeChatSendFollowUp } from '../../../../../src/shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import type { StructuredAgentSessionHostSupport } from './mobile-structured-agent-session-host-support'
-import type {
-  MobileNativeChatSendIntent,
-  MobileNativeChatSendOutcome
-} from '../composer/delivery/mobile-native-chat-send'
 import type { MobileNativeChatVisualSource } from '../visual/mobile-native-chat-visual-read'
 import type { MobileChatPermission } from '../input/prompts/mobile-native-chat-permission'
 import type { MobileChatQuestion } from '../input/prompts/mobile-native-chat-question'
@@ -15,9 +11,8 @@ import type { NativeChatLiveTurnIndicator } from '../../../../../src/shared/nati
 import type { NativeChatResolvedPrompt } from '../../../../../src/shared/native-chat/input/questions/native-chat-resolution-receipt'
 import type { useMobileStructuredAgentOptions } from '../input/session-options/use-mobile-structured-agent-options'
 import type { useMobileStructuredAgentTurnTiming } from '../transcript/ingestion/use-mobile-structured-agent-turn-timing'
-import type { StructuredMobileSendAttachment } from '../composer/delivery/use-mobile-structured-send-with-outcome'
+import type { StructuredMobileSend } from '../composer/delivery/use-mobile-structured-send-with-outcome'
 import type {
-  AgentJournalSkillRef,
   AgentJournalSnapshot,
   AgentJournalSubmission
 } from '../../../../../src/shared/agent-session/journal/agent-session-journal-types'
@@ -57,14 +52,7 @@ export type StructuredMobileSession = Omit<
     sendFollowUp: NativeChatSendFollowUp | null
     turnId: string | null
     turnIndicator: NativeChatLiveTurnIndicator
-    sendWithOutcome: (
-      text: string,
-      images?: string[],
-      deadline?: number,
-      attachments?: readonly StructuredMobileSendAttachment[],
-      skills?: readonly AgentJournalSkillRef[],
-      intent?: MobileNativeChatSendIntent
-    ) => Promise<MobileNativeChatSendOutcome>
+    sendWithOutcome: StructuredMobileSend
     holdUnconfirmed: MobileStructuredSends['holdUnconfirmed']
     cancel: () => void
     receipts: ReadonlyMap<string, NativeChatResolvedPrompt>

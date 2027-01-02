@@ -3,13 +3,12 @@ import { cn } from '@/lib/class-names'
 import { findLinearIssueWorkspaceAttachmentInIndex } from '@/lib/work-items/linear/linear-issue-workspace-attachment'
 import { getWorktreeAttachmentLabel } from '@/lib/workspace/display/worktree-attachment-label'
 import { LinearPriorityIcon } from '@/components/task-page/linear/issues/linear-priority-icon'
-import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
-import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { FolderOpen, ArrowRight, ExternalLink } from 'lucide-react'
+import { FolderOpen } from 'lucide-react'
 import { LinearStateCell } from './task-page-linear-state-cell'
 import { formatRelativeTime } from '../../task-page-source-context'
-import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { LinearIssueActions } from './LinearIssueActions'
+
 export function TaskPageLinearIssueBoardColumns({
   model
 }: {
@@ -113,65 +112,13 @@ export function TaskPageLinearIssueBoardColumns({
                       </h3>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            // Why: solid primary when a workspace is already linked so Open reads stronger than Start.
-                            variant={attachedWorkspace ? 'default' : 'ghost'}
-                            size="icon-xs"
-                            data-contextual-tour-target="tasks-start-workspace"
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              handleOpenOrUseLinearItem(issue)
-                            }}
-                            aria-label={
-                              attachedWorkspace
-                                ? t(
-                                    'auto.components.TaskPage.linearOpenAttachedWorkspace',
-                                    'Open workspace attached to {{value0}}',
-                                    {
-                                      value0: issue.identifier
-                                    }
-                                  )
-                                : t(
-                                    'auto.components.TaskPage.ff90d0abc7',
-                                    'Start workspace from {{value0}}',
-                                    {
-                                      value0: issue.identifier
-                                    }
-                                  )
-                            }
-                          >
-                            {attachedWorkspace ? (
-                              <FolderOpen className="size-3.5" />
-                            ) : (
-                              <ArrowRight className="size-3.5" />
-                            )}
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="bottom" sideOffset={6}>
-                          {attachedWorkspace
-                            ? t('auto.components.TaskPage.606a85c774', 'Open')
-                            : t('auto.components.TaskPage.7d08e8be0f', 'Start')}
-                        </TooltipContent>
-                      </Tooltip>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          openAppHttpLink(issue.url, { event })
-                        }}
-                        aria-label={t(
-                          'auto.components.TaskPage.246bd64aed',
-                          'Open {{value0}} in Linear',
-                          {
-                            value0: issue.identifier
-                          }
-                        )}
-                      >
-                        <ExternalLink className="size-3.5" />
-                      </Button>
+                      <LinearIssueActions
+                        issue={issue}
+                        layout="board"
+                        attached={Boolean(attachedWorkspace)}
+                        attachedWorkspaceLabel={attachedWorkspaceLabel}
+                        onOpenWorkspace={handleOpenOrUseLinearItem}
+                      />
                     </div>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">

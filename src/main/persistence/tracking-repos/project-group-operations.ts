@@ -35,18 +35,6 @@ export class ProjectGroupPersistenceOperations {
     return this.operations.state
   }
 
-  private scheduleSave(domains: ProfileSaveDomains): void {
-    this.operations.scheduleSave(domains)
-  }
-
-  private removeWorkspaceLineageForRemovedFolder(folderWorkspaceId: string): void {
-    this.operations.removeWorkspaceLineageForRemovedFolder(folderWorkspaceId)
-  }
-
-  private pruneMobileClientTabSelections(matchesWorktreeId: (worktreeId: string) => boolean): void {
-    this.operations.pruneMobileClientTabSelections(matchesWorktreeId)
-  }
-
   /** One group by id, without copying and sorting the whole list. */
   getProjectGroup(id: string): ProjectGroup | undefined {
     const groups = this.state.projectGroups
@@ -91,7 +79,7 @@ export class ProjectGroupPersistenceOperations {
       group.rootProjectOrder = rootProjectOrder
     }
     this.state.projectGroups = [...(this.state.projectGroups ?? []), group]
-    this.scheduleSave(['projectGroups'])
+    this.operations.scheduleSave(['projectGroups'])
     return group
   }
 
@@ -101,7 +89,7 @@ export class ProjectGroupPersistenceOperations {
       return null
     }
     this.applyGroupUpdate(group, updates)
-    this.scheduleSave(['projectGroups'])
+    this.operations.scheduleSave(['projectGroups'])
     return group
   }
 
@@ -116,7 +104,7 @@ export class ProjectGroupPersistenceOperations {
       return group
     })
     if (updated.length > 0) {
-      this.scheduleSave(['projectGroups'])
+      this.operations.scheduleSave(['projectGroups'])
     }
     return updated
   }
@@ -145,7 +133,7 @@ export class ProjectGroupPersistenceOperations {
       moved.push(group)
     }
     if (moved.length > 0) {
-      this.scheduleSave(['projectGroups'])
+      this.operations.scheduleSave(['projectGroups'])
     }
     return moved
   }
@@ -196,7 +184,7 @@ export class ProjectGroupPersistenceOperations {
     for (const workspace of this.state.folderWorkspaces ?? []) {
       if (deletedGroupIds.has(workspace.projectGroupId)) {
         removedFolderWorkspaceKeys.add(folderWorkspaceKey(workspace.id))
-        this.removeWorkspaceLineageForRemovedFolder(workspace.id)
+        this.operations.removeWorkspaceLineageForRemovedFolder(workspace.id)
       }
     }
     // Remove all partition copies or folder layouts could resurrect on load.
@@ -204,8 +192,10 @@ export class ProjectGroupPersistenceOperations {
     this.state.folderWorkspaces = (this.state.folderWorkspaces ?? []).filter(
       (workspace) => !deletedGroupIds.has(workspace.projectGroupId)
     )
-    this.pruneMobileClientTabSelections((worktreeId) => removedFolderWorkspaceKeys.has(worktreeId))
-    this.scheduleSave([
+    this.operations.pruneMobileClientTabSelections((worktreeId) =>
+      removedFolderWorkspaceKeys.has(worktreeId)
+    )
+    this.operations.scheduleSave([
       'projectGroups',
       'repos',
       'folderWorkspaces',

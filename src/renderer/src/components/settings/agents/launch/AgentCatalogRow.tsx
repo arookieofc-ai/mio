@@ -89,42 +89,33 @@ export type AgentCatalogRowViewProps = AgentCatalogRowProps & {
   onExpandedChange: (expanded: boolean) => void
 }
 
-export function AgentCatalogRow({
-  agentId,
-  label,
-  homepageUrl,
-  defaultCmd,
-  defaultArgs,
-  defaultEnv,
-  isDetected,
-  isEnabled,
-  defaultMark,
-  isSavedDefault,
-  cmdOverride,
-  argsOverride,
-  envOverride,
-  onSetDefault,
-  onSetEnabled,
-  onSaveOverride,
-  onSaveArgs,
-  onSaveEnv,
-  sessionSourceHome,
-  environmentNames,
-  environmentEditor,
-  launchChoiceEditor,
-  permission,
-  permissionChoice,
-  launchArgs = argsOverride,
-  opensAs,
-  reserveOpensAsSlot = false,
-  chatRuntime,
-  cliUpdate,
-  expanded: cmdOpen,
-  onExpandedChange: setCmdOpen
-}: AgentCatalogRowViewProps): React.JSX.Element {
+export function AgentCatalogRow(props: AgentCatalogRowViewProps): React.JSX.Element {
+  const {
+    agentId,
+    label,
+    defaultCmd,
+    isDetected,
+    isEnabled,
+    defaultMark,
+    isSavedDefault,
+    cmdOverride,
+    argsOverride,
+    onSetDefault,
+    sessionSourceHome,
+    environmentEditor,
+    launchChoiceEditor,
+    permission,
+    permissionChoice,
+    launchArgs = argsOverride,
+    opensAs,
+    reserveOpensAsSlot = false,
+    expanded: cmdOpen,
+    onExpandedChange: setCmdOpen
+  } = props
   const t = useTranslate()
   const shownPermission = useShownPermissionChoice()
-  const envSummary = environmentNames?.join(' ') ?? stringifyAgentDefaultEnvDraft(envOverride)
+  const envSummary =
+    props.environmentNames?.join(' ') ?? stringifyAgentDefaultEnvDraft(props.envOverride)
   const { rowRef, panelRef, permissionRef, openPermission, toggleOpen } =
     useAgentCatalogRowExpansion(cmdOpen, setCmdOpen)
   const panelId = useId()
@@ -235,10 +226,10 @@ export function AgentCatalogRow({
               </div>
             )
           )}
-          {cliUpdate}
+          {props.cliUpdate}
           <Switch
             checked={isEnabled}
-            onCheckedChange={onSetEnabled}
+            onCheckedChange={props.onSetEnabled}
             aria-label={t(
               'auto.components.settings.AgentsPane.1c9a9679ec',
               '{{value0}} availability',
@@ -273,7 +264,7 @@ export function AgentCatalogRow({
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <a
-                  href={homepageUrl}
+                  href={props.homepageUrl}
                   target="_blank"
                   onClick={openAppHttpLinkFromAnchor}
                   rel="noopener noreferrer"
@@ -296,7 +287,7 @@ export function AgentCatalogRow({
       </div>
       {cmdOpen && (
         <div id={panelId} ref={panelRef} className="mt-3 space-y-3 pl-10">
-          {chatRuntime}
+          {props.chatRuntime}
           {!launchChoiceEditor && permissionChoice && (
             <div ref={permissionRef}>
               <AgentPermissionMenu agentId={agentId} label={label} permission={permissionChoice} />
@@ -316,7 +307,7 @@ export function AgentCatalogRow({
                 key={cmdOverride ?? defaultCmd}
                 defaultCmd={defaultCmd}
                 cmdOverride={cmdOverride}
-                onSaveOverride={onSaveOverride}
+                onSaveOverride={props.onSaveOverride}
               />
               <p className="mt-2 text-[11px] text-muted-foreground">
                 {t(
@@ -333,15 +324,15 @@ export function AgentCatalogRow({
                 key={cmdOverride ?? defaultCmd}
                 defaultCmd={defaultCmd}
                 cmdOverride={cmdOverride}
-                onSaveOverride={onSaveOverride}
+                onSaveOverride={props.onSaveOverride}
               />
               <div className="mt-2">
                 {launchChoiceEditor?.(permissionRef) ?? (
                   <AgentDefaultArgsInput
                     key={agentId}
-                    defaultArgs={defaultArgs}
+                    defaultArgs={props.defaultArgs}
                     argsOverride={argsOverride}
-                    onSaveArgs={onSaveArgs}
+                    onSaveArgs={props.onSaveArgs}
                     choiceChips={
                       permissionChoice?.flag && !permissionChoice.argsSetPermission
                         ? [
@@ -374,9 +365,9 @@ export function AgentCatalogRow({
                 <div className="mt-2">
                   <AgentDefaultEnvInput
                     key={agentId}
-                    defaultEnv={defaultEnv}
-                    envOverride={envOverride}
-                    onSaveEnv={onSaveEnv}
+                    defaultEnv={props.defaultEnv}
+                    envOverride={props.envOverride}
+                    onSaveEnv={props.onSaveEnv}
                   />
                 </div>
               )}

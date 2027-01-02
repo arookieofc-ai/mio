@@ -1,5 +1,9 @@
 import { PLUGIN_WORKSPACE_TERMINAL_LIMIT } from '../../../../shared/plugins/workers/plugin-host-api'
-import type { PluginHostServices, PluginDesktopFrameServices } from './plugin-host-method-bindings'
+import type {
+  PluginHostServices,
+  PluginDesktopFrameServices,
+  PluginWorktreeContext
+} from './plugin-host-method-bindings'
 import type { PluginPanelBridgeServices } from './plugin-host-panel-method-bindings'
 import type { PluginStatusBarState } from '../../status-bar/plugin-status-bar-state'
 import type { PluginRuntimeRpc } from './plugin-host-runtime-call'
@@ -20,14 +24,8 @@ import {
 import type { PluginAppearanceService } from '../../appearance/plugin-appearance-service'
 import type { PluginEditorTypographySource } from '../../appearance/plugin-editor-typography'
 
-export type PluginRuntimeDelegate = {
-  resolveActiveWorktreeContext(): Promise<{
-    worktreeId: string
-    identityKey?: string
-    path: string
-    branch: string
-    displayName: string
-  } | null>
+export type PluginRuntimeDelegate = Pick<PluginHostServices, 'dispatchPluginNotification'> & {
+  resolveActiveWorktreeContext(): Promise<(PluginWorktreeContext & { path: string }) | null>
   listTerminals(
     worktreeSelector?: string,
     limit?: number,
@@ -38,11 +36,6 @@ export type PluginRuntimeDelegate = {
     action: { text?: string; enter?: boolean },
     options: { inputKind: TerminalInputKind }
   ): Promise<{ accepted: boolean }>
-  dispatchPluginNotification(input: {
-    pluginId: string
-    title: string
-    body?: string
-  }): Promise<{ delivered: boolean }>
   /** The hook server's agent rows; absent where no hook server runs. */
   listAgentStatuses?(): readonly PluginAgentStatusRow[]
   /** Dispatched orchestration task titles by pane key; absent where no runtime dispatches tasks. */

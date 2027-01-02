@@ -154,12 +154,12 @@ export function reconcileFederatedWorkerStart(
   }
 }
 
-export type FederatedWorkerStartReconcileMethods = {
-  reconcileFederatedWorkerStart: typeof reconcileFederatedWorkerStart
+export function federatedWorkerStartReconcileMethods() {
+  return {
+    reconcileFederatedWorkerStart
+  }
 }
 
-export function attachFederatedWorkerStartReconcile(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    reconcileFederatedWorkerStart
-  })
-}
+export type FederatedWorkerStartReconcileMethods = ReturnType<
+  typeof federatedWorkerStartReconcileMethods
+>

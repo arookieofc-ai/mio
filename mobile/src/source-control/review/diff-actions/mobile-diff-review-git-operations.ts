@@ -1,19 +1,15 @@
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../transport/rpc/rpc-operation-result-reader'
 import { reviewGitMutationSchema } from '../diff-loading/diff-review-reply-schema'
 import type { GitMutationMethod } from '../diff-state/mobile-diff-review-screen-model'
 
 // Single-file refusals surface host text.
 function reviewGitMutation(name: string, method: GitMutationMethod | 'git.bulkUnstage') {
-  return bindDeferredRpcOperation(
-    defineRpcOperation({
-      name,
-      method,
-      acceptance: 'require-result-or-throw-message',
-      barrier: 'after-caller-barrier',
-      read: rpcResultVariant('review-git-mutation', reviewGitMutationSchema)
-    })
-  )
+  return deferredRpc.requireResultOrThrowMessage({
+    name,
+    method,
+    read: rpcResultVariant('review-git-mutation', reviewGitMutationSchema)
+  })
 }
 
 export const reviewGitStage = reviewGitMutation('git.review-stage', 'git.stage')

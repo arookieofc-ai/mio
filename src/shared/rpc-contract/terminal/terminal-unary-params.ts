@@ -1,6 +1,6 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
-import { OptionalString, requiredString } from '../rpc-param-primitives'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { OptionalString, requiredString, worktreeSelectorParams } from '../rpc-param-primitives'
 import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
 import { SpawnIntentParam, TerminalColorQueryReplyColorsParam } from './agent-session-params'
 import { forkParentSessionIdSchema } from '../../workspace-session/workspace-session-sleeping-agents'
@@ -23,82 +23,72 @@ export const WindowsShellOverrideParam = lazyZodSchema(() =>
     .transform((shell) => canonicalizeWindowsShellOverride(shell) ?? shell)
 )
 
-export const TerminalSetViewerColors = lazyZodSchema(() =>
-  z.object({
-    colors: TerminalColorQueryReplyColorsParam,
-    /** Full appearance for hidden OSC 4/12 and ?996n replies; validated by the host, dropped by older hosts. */
-    attributes: z.unknown().optional()
-  })
-)
+export const TerminalSetViewerColors = lazyZodObject(() => ({
+  colors: TerminalColorQueryReplyColorsParam,
+  /** Full appearance for hidden OSC 4/12 and ?996n replies; validated by the host, dropped by older hosts. */
+  attributes: z.unknown().optional()
+}))
 
 /** The provider session a terminal's launch resumes. */
-export const ResumeProviderSessionParam = lazyZodSchema(() =>
-  z.object({
-    key: z.enum(['session_id', 'conversation_id']),
-    id: z.string().min(1).max(512),
-    transcriptPath: z.string().min(1).max(32_768).optional()
-  })
-)
+export const ResumeProviderSessionParam = lazyZodObject(() => ({
+  key: z.enum(['session_id', 'conversation_id']),
+  id: z.string().min(1).max(512),
+  transcriptPath: z.string().min(1).max(32_768).optional()
+}))
 
-export const TerminalCreateParams = lazyZodSchema(() =>
-  z.object({
-    worktree: OptionalString,
-    // Not closed with the worker that created it; older hosts drop it and close none.
-    keepOpen: z.literal(true).optional(),
-    clientMutationId: z.string().min(1).max(128).optional(),
-    reconcileExisting: z.boolean().optional(),
-    command: OptionalString,
-    startupCommandDelivery: z.enum(['fast', 'shell-ready']).optional(),
-    env: z.record(z.string(), z.string()).optional(),
-    envToDelete: z.array(z.string().min(1).max(256)).max(32).optional(),
-    launchConfig: z
-      .object({
-        agentCommand: z.string().optional(),
-        agentArgs: z.string(),
-        agentEnv: z.record(z.string(), z.string()),
-        ompResumeFilePath: z
-          .string()
-          .min(1)
-          .max(32 * 1024)
-          .optional(),
-        forkParentSessionId: forkParentSessionIdSchema.optional()
-      })
-      .optional(),
-    resumeProviderSession: ResumeProviderSessionParam.optional(),
-    // Older hosts drop it and resume as before.
-    resumeOrigin: z.literal('saved').optional(),
-    launchToken: OptionalString,
-    trustWorktreeId: z.string().min(1).max(32_768).optional(),
-    launchAgent: z.string().refine(isTuiAgent).optional(),
-    /** The options `command` applies; main reads them through readLaunchSessionOptions. */
-    launchSessionOptions: z.unknown().optional(),
-    terminalKittyKeyboardProtocol: z.boolean().optional(),
-    terminalColorQueryReplies: TerminalColorQueryReplyColorsParam.optional(),
-    /** The creator's palette and cursor, validated by the host; older hosts drop it. */
-    terminalViewAttributes: z.unknown().optional(),
-    title: OptionalString,
-    focus: z.unknown().optional(),
-    // Ignored here; the CLI still sends it for hosts before v1.4.211, which route on it.
-    rendererBacked: z.unknown().optional(),
-    activate: z.unknown().optional(),
-    presentation: z.enum(['background', 'focused']).optional(),
-    tabId: OptionalString,
-    leafId: OptionalString,
-    spawnIntent: SpawnIntentParam.optional(),
-    shell: WindowsShellOverrideParam.optional(),
-    // Local layout-owner window already wrote tabId/leafId to main; main starts its first pane.
-    windowTab: z.literal(true).optional(),
-    // Standalone surface (e.g. bottom tool panel): start a live PTY without publishing a workspace tab.
-    suppressSessionTab: z.literal(true).optional(),
-    cwd: OptionalString
-  })
-)
+export const TerminalCreateParams = lazyZodObject(() => ({
+  worktree: OptionalString,
+  // Not closed with the worker that created it; older hosts drop it and close none.
+  keepOpen: z.literal(true).optional(),
+  clientMutationId: z.string().min(1).max(128).optional(),
+  reconcileExisting: z.boolean().optional(),
+  command: OptionalString,
+  startupCommandDelivery: z.enum(['fast', 'shell-ready']).optional(),
+  env: z.record(z.string(), z.string()).optional(),
+  envToDelete: z.array(z.string().min(1).max(256)).max(32).optional(),
+  launchConfig: z
+    .object({
+      agentCommand: z.string().optional(),
+      agentArgs: z.string(),
+      agentEnv: z.record(z.string(), z.string()),
+      ompResumeFilePath: z
+        .string()
+        .min(1)
+        .max(32 * 1024)
+        .optional(),
+      forkParentSessionId: forkParentSessionIdSchema.optional()
+    })
+    .optional(),
+  resumeProviderSession: ResumeProviderSessionParam.optional(),
+  // Older hosts drop it and resume as before.
+  resumeOrigin: z.literal('saved').optional(),
+  launchToken: OptionalString,
+  trustWorktreeId: z.string().min(1).max(32_768).optional(),
+  launchAgent: z.string().refine(isTuiAgent).optional(),
+  /** The options `command` applies; main reads them through readLaunchSessionOptions. */
+  launchSessionOptions: z.unknown().optional(),
+  terminalKittyKeyboardProtocol: z.boolean().optional(),
+  terminalColorQueryReplies: TerminalColorQueryReplyColorsParam.optional(),
+  /** The creator's palette and cursor, validated by the host; older hosts drop it. */
+  terminalViewAttributes: z.unknown().optional(),
+  title: OptionalString,
+  focus: z.unknown().optional(),
+  // Ignored here; the CLI still sends it for hosts before v1.4.211, which route on it.
+  rendererBacked: z.unknown().optional(),
+  activate: z.unknown().optional(),
+  presentation: z.enum(['background', 'focused']).optional(),
+  tabId: OptionalString,
+  leafId: OptionalString,
+  spawnIntent: SpawnIntentParam.optional(),
+  shell: WindowsShellOverrideParam.optional(),
+  // Local layout-owner window already wrote tabId/leafId to main; main starts its first pane.
+  windowTab: z.literal(true).optional(),
+  // Standalone surface (e.g. bottom tool panel): start a live PTY without publishing a workspace tab.
+  suppressSessionTab: z.literal(true).optional(),
+  cwd: OptionalString
+}))
 
-export const TerminalStop = lazyZodSchema(() =>
-  z.object({
-    worktree: requiredString('Missing worktree selector')
-  })
-)
+export const TerminalStop = worktreeSelectorParams()
 
 export const TerminalCloseAll = TerminalStop
 
@@ -112,20 +102,16 @@ export const TerminalStopExact = lazyZodSchema(() =>
   })
 )
 
-export const AgentTeamsTmuxCompat = lazyZodSchema(() =>
-  z.object({
-    teamId: requiredString('Missing agent team ID'),
-    token: requiredString('Missing agent team token'),
-    envPane: requiredString('Missing tmux pane identity'),
-    cwd: OptionalString,
-    argv: z.array(z.string())
-  })
-)
+export const AgentTeamsTmuxCompat = lazyZodObject(() => ({
+  teamId: requiredString('Missing agent team ID'),
+  token: requiredString('Missing agent team token'),
+  envPane: requiredString('Missing tmux pane identity'),
+  cwd: OptionalString,
+  argv: z.array(z.string())
+}))
 
-export const AgentTeamsPrepareLaunch = lazyZodSchema(() =>
-  z.object({
-    paneKey: requiredString('Missing pane key'),
-    env: z.record(z.string(), z.string()).optional(),
-    prepareAuth: z.boolean().optional()
-  })
-)
+export const AgentTeamsPrepareLaunch = lazyZodObject(() => ({
+  paneKey: requiredString('Missing pane key'),
+  env: z.record(z.string(), z.string()).optional(),
+  prepareAuth: z.boolean().optional()
+}))

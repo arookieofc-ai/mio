@@ -1,10 +1,12 @@
 // Shared inbound attachment pipeline: caps, magic-byte sniffing, single-write storage, prompt lines, and one notice.
 import { extname } from 'node:path'
+import type { ConnectorActionResponse } from '../../shared/connector-action-contract'
 import { PrioritySemaphore } from '../../shared/concurrency/priority-semaphore'
 import {
   detectImageFileSignature,
   type ImageFileSignature
 } from '../../shared/file-content/image-file-signature'
+import { abortedLocalAction } from '../local-connectors/chat-actions'
 import { getAgentSessionAttachmentStore } from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 import { askerImageLimits, MAX_ASKER_IMAGES } from './connector-asker-images'
 
@@ -242,3 +244,40 @@ export const formatInboundPromptWithAttachments = (
   parts: readonly (string | undefined)[],
   promptLines: readonly string[]
 ): string => [...parts, promptLines.join('\n')].filter(Boolean).join('\n\n').trim()
+
+/** Validates, classifies, and persists a single on-demand downloaded attachment for local actions. */
+export async function saveDownloadedLocalAttachment(input: {
+  store: { storeFile(fileName: string, data: Buffer): Promise<string> }
+  id: string
+  item: Pick<InboundAttachmentItem, 'kind' | 'name' | 'mimeType'>
+  bytes: Buffer
+  contentType?: string
+  emptyLabel: string
+  signal?: AbortSignal
+}): Promise<ConnectorActionResponse> {
+  if (input.bytes.byteLength === 0) {
+    return { ok: false, refusal: 'failed', message: `That ${input.emptyLabel} file is empty.` }
+  }
+  const aborted = abortedLocalAction(input.signal, 'Nothing downloaded.')
+  if (aborted) {
+    return aborted
+  }
+  const { fileName: name, mimeType: type } = classifyDownloadedAttachment(
+    input.item,
+    input.bytes,
+    input.contentType
+  )
+  const filePath = await input.store.storeFile(name, input.bytes)
+  return {
+    ok: true,
+    result: {
+      download: {
+        id: input.id,
+        name,
+        ...(type ? { type } : {}),
+        size: input.bytes.byteLength,
+        filePath
+      }
+    }
+  }
+}

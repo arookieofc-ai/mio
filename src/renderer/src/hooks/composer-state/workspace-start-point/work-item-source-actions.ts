@@ -1,40 +1,15 @@
-import type { ComposerModel } from '../composer-model'
-
-type WorkItemSourceActionsInput = Pick<
-  ComposerModel,
-  | 'branchAutoNameRef'
-  | 'lastAutoNameRef'
-  | 'name'
-  | 'repoId'
-  | 'reuseEligibleBranch'
-  | 'setBaseBranch'
-  | 'setBaseBranchNamesWorkspace'
-  | 'setBranchNameOverride'
-  | 'setBranchIntent'
-  | 'setBranchNameOverridePreservesNameEdits'
-  | 'setCompareBaseRef'
-  | 'setForkPushWarning'
-  | 'setName'
-  | 'setPushTarget'
-  | 'setReuseEligibleBranch'
-  | 'setReuseSelectedBranch'
-  | 'setStartFromResetHint'
-  | 'smartSourceSelectionRef'
-  | 'worktreesByRepo'
->
-
+import type { ComposerTargetState } from '../composer-target-state-contract'
 import { useCallback } from 'react'
 import {
   resolveComposerBranchPick,
   getComposerRepoWorktreeBranches
 } from '../../../../../shared/new-workspace/composer-branch-selection'
 
-export function useWorkItemSourceActions(input: WorkItemSourceActionsInput) {
+export function useWorkItemSourceActions(targetState: ComposerTargetState) {
+  const { worktreesByRepo } = targetState.composerTargetStore
+  const { repoId } = targetState.initialTargetState
+  const { name, setName } = targetState.sourceContextState
   const {
-    branchAutoNameRef,
-    lastAutoNameRef,
-    name,
-    repoId,
     reuseEligibleBranch,
     setBaseBranch,
     setBaseBranchNamesWorkspace,
@@ -43,14 +18,13 @@ export function useWorkItemSourceActions(input: WorkItemSourceActionsInput) {
     setBranchNameOverridePreservesNameEdits,
     setCompareBaseRef,
     setForkPushWarning,
-    setName,
     setPushTarget,
     setReuseEligibleBranch,
     setReuseSelectedBranch,
-    setStartFromResetHint,
-    smartSourceSelectionRef,
-    worktreesByRepo
-  } = input
+    setStartFromResetHint
+  } = targetState.workspaceIdentityState
+  const { branchAutoNameRef, lastAutoNameRef, smartSourceSelectionRef } =
+    targetState.asyncComposerState
 
   const handleSmartBranchSelect = useCallback(
     (refName: string, localBranchName: string): void => {

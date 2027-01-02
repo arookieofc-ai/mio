@@ -27,23 +27,8 @@ type QuickCommandsToolbarProps = {
   toggleScope: (key: string) => void
 }
 
-export function QuickCommandsToolbar({
-  query,
-  setQuery,
-  hostOptions,
-  showHostSelect,
-  selectedHostId,
-  onHostChange,
-  canAdd,
-  onAdd,
-  repos,
-  effectiveSelection,
-  showAll,
-  scopePopoverOpen,
-  setScopePopoverOpen,
-  handleSelectAll,
-  toggleScope
-}: QuickCommandsToolbarProps): React.JSX.Element {
+export function QuickCommandsToolbar(props: QuickCommandsToolbarProps): React.JSX.Element {
+  const { setQuery, onHostChange } = props
   const t = useTranslate()
   const searchLabel = t(
     'auto.components.settings.QuickCommandsToolbar.searchLabel',
@@ -55,7 +40,7 @@ export function QuickCommandsToolbar({
       <div className="relative min-w-52 flex-1">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
-          value={query}
+          value={props.query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={searchLabel}
           aria-label={searchLabel}
@@ -64,18 +49,18 @@ export function QuickCommandsToolbar({
       </div>
 
       <QuickCommandsScopeFilter
-        repos={repos}
-        effectiveSelection={effectiveSelection}
-        showAll={showAll}
-        scopePopoverOpen={scopePopoverOpen}
-        setScopePopoverOpen={setScopePopoverOpen}
-        handleSelectAll={handleSelectAll}
-        toggleScope={toggleScope}
+        repos={props.repos}
+        effectiveSelection={props.effectiveSelection}
+        showAll={props.showAll}
+        scopePopoverOpen={props.scopePopoverOpen}
+        setScopePopoverOpen={props.setScopePopoverOpen}
+        handleSelectAll={props.handleSelectAll}
+        toggleScope={props.toggleScope}
       />
 
-      {showHostSelect ? (
+      {props.showHostSelect ? (
         <Select
-          value={selectedHostId}
+          value={props.selectedHostId}
           onValueChange={(value) => onHostChange(value as ExecutionHostId)}
         >
           <SelectTrigger
@@ -90,7 +75,7 @@ export function QuickCommandsToolbar({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {hostOptions.map((host) => (
+            {props.hostOptions.map((host) => (
               <SelectItem key={host.id} value={host.id}>
                 {translateHostDisplayLabel(host)}
               </SelectItem>
@@ -103,8 +88,8 @@ export function QuickCommandsToolbar({
         type="button"
         variant="outline"
         size="sm"
-        disabled={!canAdd}
-        onClick={onAdd}
+        disabled={!props.canAdd}
+        onClick={props.onAdd}
         className="ml-auto"
       >
         <Plus />

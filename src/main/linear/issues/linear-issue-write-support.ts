@@ -9,10 +9,14 @@ import {
   isAuthError,
   type LinearClientForWorkspace
 } from '../accounts/linear-account-client'
-import type {
-  LinearAttachmentByUuidResponse,
-  LinearCommentByUuidResponse,
-  LinearIssueByUuidResponse
+import {
+  ATTACHMENT_BY_UUID_QUERY,
+  COMMENT_BY_UUID_QUERY,
+  ISSUE_BY_UUID_QUERY,
+  type LinearAttachmentByUuidResponse,
+  type LinearCommentByUuidResponse,
+  type LinearIssueByUuidResponse,
+  type LinearRawVariables
 } from './linear-issue-query-documents'
 
 export type LinearWriteFailureKind = 'duplicate_id' | 'failed' | 'network' | 'unconfirmed'
@@ -263,4 +267,46 @@ export function mapRawIssueWriteRecord(
     ...issue,
     labels: issue.labels?.nodes ?? []
   }
+}
+
+export async function readIssueWriteRecord(
+  client: LinearClient,
+  id: string,
+  signal?: AbortSignal
+): Promise<LinearIssueWriteRecord | null> {
+  signal?.throwIfAborted()
+  const result = await client.client.rawRequest<LinearIssueByUuidResponse, LinearRawVariables>(
+    ISSUE_BY_UUID_QUERY,
+    { id }
+  )
+  const issue = result.data?.issue
+  return issue ? mapRawIssueWriteRecord(issue) : null
+}
+
+export async function readCommentWriteRecord(
+  client: LinearClient,
+  id: string,
+  signal?: AbortSignal
+): Promise<LinearCommentWriteRecord | null> {
+  signal?.throwIfAborted()
+  const result = await client.client.rawRequest<LinearCommentByUuidResponse, LinearRawVariables>(
+    COMMENT_BY_UUID_QUERY,
+    { id }
+  )
+  const comment = result.data?.comment
+  return comment ? mapRawCommentWriteRecord(comment) : null
+}
+
+export async function readAttachmentWriteRecord(
+  client: LinearClient,
+  id: string,
+  signal?: AbortSignal
+): Promise<LinearAttachmentWriteRecord | null> {
+  signal?.throwIfAborted()
+  const result = await client.client.rawRequest<LinearAttachmentByUuidResponse, LinearRawVariables>(
+    ATTACHMENT_BY_UUID_QUERY,
+    { id }
+  )
+  const attachment = result.data?.attachment
+  return attachment ? mapRawAttachmentWriteRecord(attachment) : null
 }

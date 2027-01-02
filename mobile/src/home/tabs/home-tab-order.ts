@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../../src/shared/events/void-listeners'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useSyncExternalStore } from 'react'
 
@@ -50,13 +51,11 @@ let current: readonly HomeDestinationId[] = HOME_DESTINATIONS
 let revision = 0
 let saved = current
 let writeChain: Promise<void> = Promise.resolve()
-const listeners = new Set<() => void>()
+const { notify, subscribe } = createVoidListeners()
 
 function publish(next: readonly HomeDestinationId[]): void {
   current = next
-  for (const listener of listeners) {
-    listener()
-  }
+  notify()
 }
 
 /** Takes the boot batch's read, so the bar's first frame already has the saved order. */
@@ -86,13 +85,6 @@ export function setHomeTabOrder(next: readonly HomeDestinationId[], onFailure: (
       }
     }
   })
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
 }
 
 const read = (): readonly HomeDestinationId[] => current

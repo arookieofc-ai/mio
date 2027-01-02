@@ -2,7 +2,7 @@ import { translate } from '../../i18n/mobile-i18n'
 import { defineHostQuery } from '../../query/host-query'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { isMobileMethodUnavailableError } from '../../transport/rpc/mobile-method-unavailable'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import {
   rpcResultVariant,
   rpcResultVariants
@@ -19,37 +19,29 @@ import { DIRECTORY_PAGE_SIZE, type DirectoryCache, type MobileDirEntry } from '.
 
 // Skip refusals so readDir can select the older-host fallback and files.list can supply display copy; the panel needs the raw refusal code.
 // Malformed accepted listings throw into the panel’s inline load error instead of crashing a later tree render.
-export const fileDirectoryRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'files.read-directory-or-skip',
-    method: 'files.readDir',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariants<'directory-page' | 'directory-entries', DirectoryPage>([
-      rpcResultVariant('directory-page', fileDirectoryPageSchema),
-      rpcResultVariant(
-        'directory-entries',
-        fileDirectoryEntriesSchema.transform((entries) => ({
-          entries,
-          total: entries.length,
-          hasMore: false,
-          whole: true
-        }))
-      )
-    ])
-  })
-)
+export const fileDirectoryRead = deferredRpc.successOrSkip({
+  name: 'files.read-directory-or-skip',
+  method: 'files.readDir',
+  read: rpcResultVariants<'directory-page' | 'directory-entries', DirectoryPage>([
+    rpcResultVariant('directory-page', fileDirectoryPageSchema),
+    rpcResultVariant(
+      'directory-entries',
+      fileDirectoryEntriesSchema.transform((entries) => ({
+        entries,
+        total: entries.length,
+        hasMore: false,
+        whole: true
+      }))
+    )
+  ])
+})
 
 // Use a separate files.list reader: the explorer needs truncated as well as files; native-chat inventory shares a files-only projection with searchPaths.
-export const legacyFileListRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'files.legacy-explorer-list-or-skip',
-    method: 'files.list',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('legacy-file-list', legacyFileListSchema)
-  })
-)
+export const legacyFileListRead = deferredRpc.successOrSkip({
+  name: 'files.legacy-explorer-list-or-skip',
+  method: 'files.list',
+  read: rpcResultVariant('legacy-file-list', legacyFileListSchema)
+})
 
 type DirectoryPage = { entries: MobileDirEntry[]; total: number; hasMore: boolean; whole?: boolean }
 

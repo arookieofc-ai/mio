@@ -1,18 +1,4 @@
-import type { ComposerModel } from '../composer-model'
-import type { ComposerLinkedWorkItemSelectionField } from './composer-linked-work-item-selection-fields'
-
-type IssueSourceActionsInput = Pick<
-  ComposerModel,
-  | ComposerLinkedWorkItemSelectionField
-  | 'baseBranch'
-  | 'baseBranchNamesWorkspace'
-  | 'lastAutoNoteRef'
-  | 'noteRef'
-  | 'setNote'
-  | 'setReuseEligibleBranch'
-  | 'setReuseSelectedBranch'
->
-
+import type { ComposerTargetState } from '../composer-target-state-contract'
 import { useCallback, useMemo } from 'react'
 import type { LinearIssue } from '../../../../../shared/linear/issue-types'
 import type { JiraIssue } from '../../../../../shared/jira/jira-types'
@@ -37,17 +23,13 @@ import type { LinkedWorkItemSummary } from '@/lib/workspace/creation/new-workspa
 import type { SmartWorkspaceNameSelection } from '@/components/new-workspace/name-field/smart-workspace-name-field-model'
 import type { TaskSourceContext } from '../../../../../shared/work-items/task-source-context'
 
-export function useIssueSourceActions(input: IssueSourceActionsInput) {
+export function useIssueSourceActions(targetState: ComposerTargetState) {
+  const { isProjectGroupTarget } = targetState.runtimeTargetSelection
+  const { linkedWorkItem, name, setLinkedTaskSourceContext, setLinkedWorkItem, setName, setNote } =
+    targetState.sourceContextState
   const {
     baseBranch,
     baseBranchNamesWorkspace,
-    branchAutoNameRef,
-    isProjectGroupTarget,
-    lastAutoNameRef,
-    lastAutoNoteRef,
-    linkedWorkItem,
-    name,
-    noteRef,
     setBaseBranch,
     setBranchNameOverride,
     setBranchNameOverridePreservesNameEdits,
@@ -57,16 +39,13 @@ export function useIssueSourceActions(input: IssueSourceActionsInput) {
     setLinkedGitLabMR,
     setLinkedIssue,
     setLinkedPR,
-    setLinkedTaskSourceContext,
-    setLinkedWorkItem,
-    setName,
-    setNote,
     setPushTarget,
     setReuseEligibleBranch,
     setReuseSelectedBranch,
-    setStartFromResetHint,
-    smartSourceSelectionRef
-  } = input
+    setStartFromResetHint
+  } = targetState.workspaceIdentityState
+  const { branchAutoNameRef, lastAutoNameRef, lastAutoNoteRef, noteRef, smartSourceSelectionRef } =
+    targetState.asyncComposerState
 
   const handleSmartLinearIssueSelect = useCallback(
     (issue: LinearIssue): void => {

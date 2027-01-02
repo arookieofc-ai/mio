@@ -1,5 +1,6 @@
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../../types'
+import { createGenerationActions, generationWorktreeKey } from './generation-records'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
 export type CommitMessageGenerationContext = {
@@ -39,10 +40,7 @@ export function getCommitMessageGenerationRecordKey(
   worktreeId: string | null | undefined,
   worktreePath: string | null | undefined
 ): string | null {
-  if (worktreeId) {
-    return worktreeId
-  }
-  return worktreePath?.trim() ? worktreePath : null
+  return generationWorktreeKey(worktreeId, worktreePath)
 }
 
 export function createRunningCommitMessageGenerationRecord(
@@ -132,54 +130,19 @@ export const createCommitMessageGenerationSlice: StateCreator<
   [],
   [],
   CommitMessageGenerationSlice
-> = (set) => ({
-  commitMessageGenerationRequestSeq: 0,
-  commitMessageGenerationRecords: {},
-  allocateCommitMessageGenerationRequestId: () => {
-    let nextRequestId = 0
-    set((state) => {
-      nextRequestId = state.commitMessageGenerationRequestSeq + 1
-      return {
-        commitMessageGenerationRequestSeq: nextRequestId
-      }
-    })
-    return nextRequestId
-  },
-  setCommitMessageGenerationRecord: (key, record) =>
-    set((state) => ({
-      commitMessageGenerationRecords: {
-        ...state.commitMessageGenerationRecords,
-        [key]: record
-      }
-    })),
-  updateCommitMessageGenerationRecord: (key, updater) =>
-    set((state) => {
-      const nextRecord = updater(state.commitMessageGenerationRecords[key] ?? null)
-      if (!nextRecord) {
-        return state
-      }
-      return {
-        commitMessageGenerationRecords: {
-          ...state.commitMessageGenerationRecords,
-          [key]: nextRecord
-        }
-      }
-    }),
-  pruneCommitMessageGenerationRecords: (liveWorktreeKeys) =>
-    set((state) => {
-      let changed = false
-      const nextRecords: CommitMessageGenerationRecords = {}
-      for (const [key, record] of Object.entries(state.commitMessageGenerationRecords)) {
-        const worktreeKey = getCommitMessageGenerationRecordKey(
-          record.context.worktreeId,
-          record.context.worktreePath
-        )
-        if (worktreeKey && liveWorktreeKeys.has(worktreeKey)) {
-          nextRecords[key] = record
-        } else {
-          changed = true
-        }
-      }
-      return changed ? { commitMessageGenerationRecords: nextRecords } : state
-    })
-})
+> = (set) => {
+  const actions = createGenerationActions(
+    set,
+    'commitMessageGenerationRequestSeq',
+    (state) => state.commitMessageGenerationRecords,
+    (records) => ({ commitMessageGenerationRecords: records })
+  )
+  return {
+    commitMessageGenerationRequestSeq: 0,
+    commitMessageGenerationRecords: {},
+    allocateCommitMessageGenerationRequestId: actions.allocateRequestId,
+    setCommitMessageGenerationRecord: actions.setRecord,
+    updateCommitMessageGenerationRecord: actions.updateRecord,
+    pruneCommitMessageGenerationRecords: actions.pruneRecords
+  }
+}

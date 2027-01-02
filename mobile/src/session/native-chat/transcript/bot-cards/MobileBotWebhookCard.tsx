@@ -29,8 +29,46 @@ import { webhookCardRead } from './mobile-bot-card-operations'
 import { copyPhoneWebhookUrl } from '../../../../bots/webhooks/mobile-webhook-url-copy'
 import { MobileBotCardActions, MobileBotCardFrame, MobileBotCardMeta } from './MobileBotCardFrame'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
+import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 
 const URL_KEY_MASK = '••••••••'
+
+/** Copies a webhook's key-bearing URL on tap and reports copied/retry feedback inline. */
+export function MobileWebhookCopyUrlPill({
+  client,
+  hookId
+}: {
+  client: RpcClient | null
+  hookId: string
+}): React.JSX.Element {
+  const t = useMobileTranslation()
+  const clipboard = useClipboardWriter()
+  const [copy, setCopy] = useState<'idle' | 'busy' | 'copied' | 'failed'>('idle')
+  const copyUrl = () => {
+    if (!client) {
+      return
+    }
+    setCopy('busy')
+    void copyPhoneWebhookUrl(client, hookId, clipboard).then(
+      (copied) => setCopy(copied.kind === 'copied' ? 'copied' : 'failed'),
+      () => setCopy('failed')
+    )
+  }
+  return (
+    <MobileNativeChatNoticePill
+      label={
+        copy === 'copied'
+          ? t('chat.botCards.webhook.copied', 'Copied')
+          : copy === 'failed'
+            ? t('chat.botCards.webhook.copyFailed', 'Retry copy')
+            : t('chat.botCards.webhook.copyUrl', 'Copy URL')
+      }
+      Icon={Copy}
+      disabled={copy === 'busy'}
+      onPress={copyUrl}
+    />
+  )
+}
 
 type HookRead =
   | { status: 'loading' }
@@ -80,11 +118,9 @@ export function MobileBotWebhookCard({
   const host = useMobileBotCardHost()
   const client = host?.client ?? null
   const chatBotId = useContext(MobileNativeChatBotIdentityContext)?.botId ?? null
-  const clipboard = useClipboardWriter()
   // "Last call 4m ago" moves on while the card is open.
   const now = useNow(60_000)
   const [read, setRead] = useState<HookRead>({ status: 'loading' })
-  const [copy, setCopy] = useState<'idle' | 'busy' | 'copied' | 'failed'>('idle')
   useEffect(() => {
     if (!client) {
       return
@@ -133,16 +169,6 @@ export function MobileBotWebhookCard({
     )
   }
   // The shown URL is masked; Copy carries the key, as on the computer.
-  const copyUrl = () => {
-    if (!client) {
-      return
-    }
-    setCopy('busy')
-    void copyPhoneWebhookUrl(client, directive.hookId, clipboard).then(
-      (copied) => setCopy(copied.kind === 'copied' ? 'copied' : 'failed'),
-      () => setCopy('failed')
-    )
-  }
   return (
     <MobileBotCardFrame
       avatar={<Webhook size={14} color={colors.textMuted} />}
@@ -162,18 +188,7 @@ export function MobileBotWebhookCard({
         </Text>
       </View>
       <MobileBotCardActions>
-        <MobileNativeChatNoticePill
-          label={
-            copy === 'copied'
-              ? t('chat.botCards.webhook.copied', 'Copied')
-              : copy === 'failed'
-                ? t('chat.botCards.webhook.copyFailed', 'Retry copy')
-                : t('chat.botCards.webhook.copyUrl', 'Copy URL')
-          }
-          Icon={Copy}
-          disabled={copy === 'busy'}
-          onPress={copyUrl}
-        />
+        <MobileWebhookCopyUrlPill client={client} hookId={directive.hookId} />
       </MobileBotCardActions>
     </MobileBotCardFrame>
   )

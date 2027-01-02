@@ -15,6 +15,7 @@ import {
 import { isAgentStatusHooksEnabledForAgent } from '../../../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { isTuiAgentEnabled } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import { SettingsGroupNestedRows } from '../../section-layout/SettingsGroup'
 import { getAgentStatusHooksDescription, getAgentStatusHooksTitle } from './agent-status-hooks-copy'
@@ -22,10 +23,7 @@ import { getAgentStatusHooksDescription, getAgentStatusHooksTitle } from './agen
 export function AgentStatusHooksSetting({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}): React.JSX.Element {
+}: SettingsBinding<void | Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const enabled = settings.agentStatusHooksEnabled !== false
   // Only a profile born on this desktop edits hooks per agent; every other profile keeps main's one switch.

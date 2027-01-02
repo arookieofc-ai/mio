@@ -1,6 +1,6 @@
 import { GitHistoryRefName } from '../source-control/git-params'
 import * as z from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { StatusBarItems } from './client-ui-status-bar-params'
 import { isFeatureTipSeenId } from '../../feature-education/feature-tips'
 import {
@@ -61,23 +61,17 @@ export const RightSidebarTabParam = lazyZodSchema(() =>
 
 export const AgentActivityDisplayMode = lazyZodSchema(() => z.enum(['compact', 'full']))
 
-export const WorkspaceStatusDefinition = lazyZodSchema(() =>
-  z.object({
-    id: z.string(),
-    label: z.string(),
-    color: z.string().optional(),
-    icon: z.string().optional()
-  })
-)
+export const WorkspaceStatusDefinition = lazyZodObject(() => ({
+  id: z.string(),
+  label: z.string(),
+  color: z.string().optional(),
+  icon: z.string().optional()
+}))
 
-export const FeatureInteractionRecord = lazyZodSchema(() =>
-  z
-    .object({
-      firstInteractedAt: z.number().finite().nonnegative(),
-      interactionCount: z.number().int().positive().optional()
-    })
-    .strict()
-)
+export const FeatureInteractionRecord = lazyStrictZodObject(() => ({
+  firstInteractedAt: z.number().finite().nonnegative(),
+  interactionCount: z.number().int().positive().optional()
+}))
 
 export const FeatureInteractions = lazyZodSchema(() =>
   z.record(z.string(), FeatureInteractionRecord).superRefine((value, ctx) => {

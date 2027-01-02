@@ -5,12 +5,12 @@ import type { HomeBotRow } from './home-bot-row-views'
 
 export type HomeBotGroupFace = { id: string; name: string; avatar: MobileBotAvatarSource }
 
-export function sameAvatarSource(a: MobileBotAvatarSource, b: MobileBotAvatarSource): boolean {
-  if (a === b) {
-    return true
-  }
-  if (a.kind !== b.kind) {
-    return false
+export function sameAvatarSource(
+  a: MobileBotAvatarSource | null,
+  b: MobileBotAvatarSource | null
+): boolean {
+  if (a === b || !a || !b || a.kind !== b.kind) {
+    return a === b
   }
   switch (a.kind) {
     case 'mascot':

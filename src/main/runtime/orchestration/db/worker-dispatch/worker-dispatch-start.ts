@@ -269,15 +269,13 @@ export function createStartingWorkerDispatch(
   }
 }
 
-export type WorkerDispatchStartMethods = {
-  createStartingWorkerDispatch: typeof createStartingWorkerDispatch
+export function workerDispatchStartMethods() {
+  return {
+    createStartingWorkerDispatch
+  }
 }
 
-export function attachWorkerDispatchStart(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    createStartingWorkerDispatch
-  })
-}
+export type WorkerDispatchStartMethods = ReturnType<typeof workerDispatchStartMethods>
 
 /** A Task its paired coordinator reopened gets a new attempt here once its latest attempt settled. */
 function reopenSettledAdoptedTask(

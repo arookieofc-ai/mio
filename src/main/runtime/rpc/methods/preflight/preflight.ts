@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import type { MioRuntimeService } from '../../../mio-runtime'
 import {
   agentCommandOverrideDetectionOptions,
@@ -39,31 +39,18 @@ export function hostDetectionOptions(
 }
 
 export const PREFLIGHT_METHODS = [
-  defineMethod({
-    name: 'preflight.installedAgents',
-    permission: 'workspace',
-    params: PreflightAgentDetection,
-    handler: (params, { runtime }) => listInstalledWorkspaceAgents(runtime, params)
-  }),
-  defineMethod({
-    name: 'preflight.agentModels',
-    permission: 'workspace',
-    params: PreflightAgentModels,
-    handler: async (params, ctx) =>
-      (await import('./workspace-agent-models')).readWorkspaceAgentModels(params, ctx)
-  }),
-  defineMethod({
-    name: 'preflight.check',
-    permission: 'workspace',
-    params: PreflightCheck,
-    handler: (params) => runPreflightCheck(params.force)
-  }),
-  defineMethod({
-    name: 'preflight.detectAgents',
-    permission: 'workspace',
-    params: PreflightProjectAgentDetection,
-    // Only the host knows the workspace's actual project runtime, including WSL.
-    handler: async (params, { runtime }) => {
+  workspaceMethod('preflight.installedAgents', PreflightAgentDetection, (params, { runtime }) =>
+    listInstalledWorkspaceAgents(runtime, params)
+  ),
+  workspaceMethod('preflight.agentModels', PreflightAgentModels, async (params, ctx) =>
+    (await import('./workspace-agent-models')).readWorkspaceAgentModels(params, ctx)
+  ),
+  workspaceMethod('preflight.check', PreflightCheck, (params) => runPreflightCheck(params.force)),
+  // Only the host knows the workspace's actual project runtime, including WSL.
+  workspaceMethod(
+    'preflight.detectAgents',
+    PreflightProjectAgentDetection,
+    async (params, { runtime }) => {
       if (params.project) {
         // Ungated: it serves a workspace create in that project, which boots the distro anyway.
         return runtime.detectProjectLaunchContext(params.project.repo)
@@ -73,28 +60,18 @@ export const PREFLIGHT_METHODS = [
       await assertAgentDetectionHostRunning(host)
       return detectAgentsOnHost(host, hostDetectionOptions(runtime))
     }
-  }),
-  defineMethod({
-    name: 'preflight.detectRemoteAgents',
-    permission: 'workspace',
-    params: PreflightDetectRemoteAgents,
-    handler: async (params) =>
-      detectAgentsOnHost({ kind: 'ssh', connectionId: params.connectionId })
-  }),
-  defineMethod({
-    name: 'preflight.detectRemoteWindowsTerminalCapabilities',
-    permission: 'workspace',
-    params: PreflightDetectRemoteWindowsTerminalCapabilities,
-    handler: async (params) => detectRemoteWindowsTerminalCapabilities(params)
-  }),
-  defineMethod({
-    name: 'preflight.refreshAgents',
-    permission: 'workspace',
-    params: PreflightAgentRefresh,
-    handler: async (params, { runtime }) => {
-      const host = await resolveQualifiedAgentDetectionHost(runtime, params)
-      await assertAgentDetectionHostRunning(host)
-      return refreshAgentsOnHost(host, hostDetectionOptions(runtime), params.userInitiated)
-    }
+  ),
+  workspaceMethod('preflight.detectRemoteAgents', PreflightDetectRemoteAgents, async (params) =>
+    detectAgentsOnHost({ kind: 'ssh', connectionId: params.connectionId })
+  ),
+  workspaceMethod(
+    'preflight.detectRemoteWindowsTerminalCapabilities',
+    PreflightDetectRemoteWindowsTerminalCapabilities,
+    async (params) => detectRemoteWindowsTerminalCapabilities(params)
+  ),
+  workspaceMethod('preflight.refreshAgents', PreflightAgentRefresh, async (params, { runtime }) => {
+    const host = await resolveQualifiedAgentDetectionHost(runtime, params)
+    await assertAgentDetectionHostRunning(host)
+    return refreshAgentsOnHost(host, hostDetectionOptions(runtime), params.userInitiated)
   })
 ]

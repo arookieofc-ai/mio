@@ -2,7 +2,7 @@
 import * as z from 'zod'
 import { BOT_SHARE_RECEIVE_ERRORS } from '../../../../src/shared/bots/bot-share-received'
 import { salvagingArray } from '../../../../src/shared/validation/zod-salvage'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { BOT_SHARE_FLAG_KINDS } from './bot-share-operations'
@@ -66,15 +66,10 @@ const ReviewSchema = z.looseObject({
 
 export type PhoneShareReview = z.infer<typeof ReviewSchema>
 
-const botShareReview = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.share.review',
-    method: 'bots.share.review',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-share-review', z.looseObject({ review: ReviewSchema.nullable() }))
-  })
-)
+const botShareReview = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.share.review',
+  read: rpcResultVariant('bot-share-review', z.looseObject({ review: ReviewSchema.nullable() }))
+})
 
 /** The version the link serves now, or `versionId` while the link still serves it; null when it was stopped. */
 export async function reviewPhoneBotShare(

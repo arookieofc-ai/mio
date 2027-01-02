@@ -31,20 +31,13 @@ const NO_GROUPS: BotItemGroups = {
 }
 
 export function BotItemsSection({
-  bot,
   list,
   seenEventId,
   filter,
   onFilter,
-  now,
-  focusUid,
-  onOpen,
   botRead,
-  asks,
-  offline,
-  focusFallback,
-  scroller,
-  search = null
+  search = null,
+  ...listProps
 }: {
   bot: Bot
   list: BotItemsShownList
@@ -72,6 +65,7 @@ export function BotItemsSection({
     onClear: () => void
   } | null
 }): React.JSX.Element {
+  const { bot, asks, offline } = listProps
   const t = useTranslate()
   const { items, shown, staleDays } = list
   // Rows wait for the seen mark as the tab opened, so none flashes as changed.
@@ -155,20 +149,13 @@ export function BotItemsSection({
     <>
       {/* Mounted in every read state, so an ask keeps its place and focus as items arrive. */}
       <BotItemsList
+        {...listProps}
         allClear={allClear ? <BotItemsAllClear /> : null}
-        bot={bot}
         groups={groups}
         seenEventId={seenEventId ?? ''}
         closedTotal={list.closedTotal}
         onMoreClosed={list.loadMoreClosed}
         staleDays={staleDays}
-        now={now}
-        focusUid={focusUid}
-        onOpen={onOpen}
-        asks={asks}
-        offline={offline}
-        focusFallback={focusFallback}
-        scroller={scroller}
         searchMatches={searchResult?.matches ?? null}
         enterTargetUid={search?.enterTargetUid ?? null}
         numberItems={shown}

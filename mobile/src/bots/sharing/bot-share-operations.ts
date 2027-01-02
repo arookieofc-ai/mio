@@ -5,7 +5,7 @@ import { BotShareOutsidePickSchema } from '../../../../src/shared/bots/bot-share
 import { BOT_SHARE_ERRORS, botShareErrorCode } from '../../../../src/shared/bots/bot-share-errors'
 import type { BotOwnedShare } from '../../../../src/shared/bots/bot-share-status'
 import { salvagingArray } from '../../../../src/shared/validation/zod-salvage'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 
@@ -97,21 +97,16 @@ const SelectionSchema = z.object({
 
 export type PhoneShareSelection = z.infer<typeof SelectionSchema>
 
-export const botSharePrepare = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.share.prepare',
-    method: 'bots.share.prepare',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'bot-share-prepared',
-      z.looseObject({
-        candidate: CandidateSchema,
-        last: z.looseObject({ selection: SelectionSchema, setupNote: z.string() }).optional()
-      })
-    )
-  })
-)
+export const botSharePrepare = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.share.prepare',
+  read: rpcResultVariant(
+    'bot-share-prepared',
+    z.looseObject({
+      candidate: CandidateSchema,
+      last: z.looseObject({ selection: SelectionSchema, setupNote: z.string() }).optional()
+    })
+  )
+})
 
 const PartFileSchema = z.looseObject({
   path: z.string(),
@@ -121,15 +116,10 @@ const PartFileSchema = z.looseObject({
 
 export type PhoneSharePartFile = z.infer<typeof PartFileSchema>
 
-export const botShareView = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.share.view',
-    method: 'bots.share.view',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-share-part', z.looseObject({ files: z.array(PartFileSchema) }))
-  })
-)
+export const botShareView = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.share.view',
+  read: rpcResultVariant('bot-share-part', z.looseObject({ files: z.array(PartFileSchema) }))
+})
 
 /** Mio Cloud's answer: a value, or why the computer's account can't give one. */
 function cloudOperation<Schema extends z.ZodType>(value: Schema) {
@@ -147,15 +137,10 @@ const PublishedSchema = z.looseObject({
 
 export type PhoneSharePublished = z.infer<typeof PublishedSchema>
 
-export const botSharePublish = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.share.publish',
-    method: 'bots.share.publish',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-share-published', cloudOperation(PublishedSchema))
-  })
-)
+export const botSharePublish = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.share.publish',
+  read: rpcResultVariant('bot-share-published', cloudOperation(PublishedSchema))
+})
 
 const OwnedShareSchema = z.looseObject({
   id: z.string(),
@@ -170,25 +155,15 @@ const OwnedShareSchema = z.looseObject({
   pinnedDigest: z.string().optional()
 })
 
-export const botShareStatus = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.share.status',
-    method: 'bots.share.status',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-share-status', cloudOperation(salvagingArray(OwnedShareSchema)))
-  })
-)
+export const botShareStatus = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.share.status',
+  read: rpcResultVariant('bot-share-status', cloudOperation(salvagingArray(OwnedShareSchema)))
+})
 
-export const botShareStop = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.share.stop',
-    method: 'bots.share.stop',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-share-stopped', cloudOperation(z.boolean()))
-  })
-)
+export const botShareStop = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.share.stop',
+  read: rpcResultVariant('bot-share-stopped', cloudOperation(z.boolean()))
+})
 
 const WRITE = { failWhenDisconnected: true } as const
 

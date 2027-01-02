@@ -1,12 +1,17 @@
 // Conversation ID helpers, routing decision types, and Telegram addressing/callback helpers.
 import type { Bot } from '../../shared/bot-types'
 import type { ConnectorContextItem } from '../../shared/connectors/connector-cloud-contract'
+import type { TelegramConversationTarget } from '../../shared/connectors/telegram-conversation-ref'
 import { escapeRegex } from '../../shared/text/regex-escaping'
 import type { OwnerPlaceTarget } from '../local-connectors/admission'
 import type { TelegramCallbackQuery, TelegramChatType, TelegramMessage } from './telegram-api-types'
 import type { TelegramBotCredential } from './telegram-credential-store'
 
-export const telegramReplyAccount = (id: string): string => `telegram:${id}`
+export {
+  parseTelegramConversationExternalId,
+  telegramReplyAccount,
+  type TelegramConversationTarget
+} from '../../shared/connectors/telegram-conversation-ref'
 
 export type TelegramBotRef = Pick<
   TelegramBotCredential,
@@ -20,14 +25,6 @@ export const toTelegramBotRef = (c: TelegramBotCredential): TelegramBotRef => ({
   ownerUserId: c.ownerUserId,
   ...(c.installationId ? { installationId: c.installationId } : {})
 })
-
-export type TelegramConversationTarget = {
-  telegramBotId: string
-  chatId: number
-  kind: 'dm' | 'topic' | 'chain'
-  threadId?: number
-  rootMessageId?: number
-}
 
 export type TelegramRoutedMessage = {
   kind: 'message'
@@ -134,25 +131,6 @@ export async function resolveTelegramOwnerPlace(
     }
   }
   return best
-}
-
-export function parseTelegramConversationExternalId(id: string): TelegramConversationTarget | null {
-  const [prefix, telegramBotId, chatRaw, kind, refRaw] = id.split(':')
-  const chatId = Number(chatRaw)
-  if (prefix !== 'telegram' || !telegramBotId || !Number.isFinite(chatId)) {
-    return null
-  }
-  if (kind === 'dm') {
-    return { telegramBotId, chatId, kind: 'dm' }
-  }
-  const ref = Number(refRaw)
-  return !Number.isFinite(ref)
-    ? null
-    : kind === 'topic'
-      ? { telegramBotId, chatId, kind: 'topic', threadId: ref }
-      : kind === 'chain'
-        ? { telegramBotId, chatId, kind: 'chain', rootMessageId: ref }
-        : null
 }
 
 export function displayNameOf(u?: { first_name: string; last_name?: string; username?: string }) {

@@ -1,8 +1,9 @@
 // Run app-side to keep materializers out of the CLI bundle. Prefer a userData miod slot;
 // unsupported packaging/runtime/native conditions fall back to Electron with a diagnostic.
-import { access, chmod, copyFile, link, mkdir, readFile } from 'node:fs/promises'
+import { chmod, copyFile, link, mkdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { runProcess } from '@mio/process-host'
+import { pathExists } from '../../filesystem/path-exists'
 import {
   NODE_RUNTIME_ASSETS,
   type ServerTarget
@@ -46,13 +47,6 @@ export type ServeRuntimeSelectionInput = {
   bundledNodeRuntime?: AppImageNodeRuntime | null
   nativePreflight?: (runtime: string, entry: string) => Promise<string>
   profileHasSshTargets?: (userDataPath: string) => boolean
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  return await access(path).then(
-    () => true,
-    () => false
-  )
 }
 
 function isServerTarget(value: string): value is ServerTarget {

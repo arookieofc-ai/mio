@@ -10,22 +10,15 @@ import { useSourceControlCommitMessageGeneration } from './use-commit-message-ge
 
 export function useSourceControlCommitFlows(foundation: SourceControlPanelFoundation) {
   const {
-    activeRepo,
     activeRepoTarget,
     activeWorktree,
     activeWorktreeId,
-    allocateCommitMessageGenerationRequestId,
-    beginGitBranchCompareRequest,
     branchName,
-    commitMessage,
-    compareBaseRef,
     conflictOperation,
     effectiveBaseRef,
     fastForwardBranch,
     fetchBranch,
-    getCreatePrIntentOperationTarget,
     grouped,
-    openCommitGenerationDialog,
     operationStore,
     pullBranch,
     pushBranch,
@@ -35,42 +28,12 @@ export function useSourceControlCommitFlows(foundation: SourceControlPanelFounda
     refreshGitHistoryRef,
     remoteStatus,
     remoteStatusForActions,
-    setCommitMessageGenerationRecord,
     syncBranch,
-    unresolvedConflicts,
-    updateCommitDraft,
-    updateCommitMessageGenerationRecord,
     worktreePath
   } = foundation
 
-  const commitAction = useSourceControlCommitAction({
-    activeRepoTarget,
-    activeWorktree,
-    activeWorktreeId,
-    beginGitBranchCompareRequest,
-    commitMessage,
-    compareBaseRef,
-    operationStore,
-    refreshActiveGitStatusAfterMutation,
-    refreshBranchCompareRef,
-    refreshGitHistoryRef,
-    stagedCount: grouped.staged.length,
-    unresolvedConflictCount: unresolvedConflicts.length,
-    updateCommitDraft,
-    worktreePath
-  })
-  const commitMessageGeneration = useSourceControlCommitMessageGeneration({
-    activeRepo,
-    activeRepoTarget,
-    activeWorktreeId,
-    allocateCommitMessageGenerationRequestId,
-    openCommitGenerationDialog,
-    operationStore,
-    setCommitMessageGenerationRecord,
-    updateCommitDraft,
-    updateCommitMessageGenerationRecord,
-    worktreePath
-  })
+  const commitAction = useSourceControlCommitAction(foundation)
+  const commitMessageGeneration = useSourceControlCommitMessageGeneration(foundation)
   const { handleCommit: commitStagedChanges, handleCompleteMerge } = commitAction
   const { handleCancelGenerate } = commitMessageGeneration
   // Cancel box generation when committing its draft so a late reply cannot refill it; Create PR has its own target.
@@ -83,11 +46,7 @@ export function useSourceControlCommitFlows(foundation: SourceControlPanelFounda
     },
     [commitStagedChanges, handleCancelGenerate]
   )
-  const createPrIntentCommitMessage = useSourceControlCreatePrIntentCommitMessage({
-    activeRepo,
-    getCreatePrIntentOperationTarget,
-    operationStore
-  })
+  const createPrIntentCommitMessage = useSourceControlCreatePrIntentCommitMessage(foundation)
   const remoteActionRunner = useSourceControlRemoteActionRunner({
     activeRepoTarget,
     activeWorktree,
@@ -110,16 +69,7 @@ export function useSourceControlCommitFlows(foundation: SourceControlPanelFounda
     syncBranch,
     worktreePath
   })
-  const conflictAbort = useSourceControlConflictAbort({
-    activeRepoTarget,
-    activeWorktreeId,
-    conflictOperation,
-    operationStore,
-    refreshActiveGitStatusAfterMutation,
-    refreshBranchCompareRef,
-    refreshGitHistoryRef,
-    worktreePath
-  })
+  const conflictAbort = useSourceControlConflictAbort(foundation)
   const rebaseContinue = useSourceControlRebaseContinue({
     activeRepoTarget,
     activeWorktreeId,

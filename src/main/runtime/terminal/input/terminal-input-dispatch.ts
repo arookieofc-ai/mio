@@ -1,7 +1,6 @@
 import { agentPromptObservationSignal } from './agent-prompt-signals'
 import type { RuntimeTerminalWriteOptions } from './runtime-terminal-writer'
 import type { WriteSettlement } from '../../../../shared/terminal/pty/lifecycle/pty-write-settlement'
-import type { RuntimeLeafRecord } from '../records/runtime-terminal-state-records'
 import type {
   RuntimeTerminalPromptDelivery,
   RuntimeTerminalSend
@@ -11,7 +10,6 @@ import { wrapTerminalBracketedPasteText } from '../../../../shared/terminal/inpu
 import { PROVEN_ABSENT_LEAF_PTY_TTL_MS } from './proven-absent-leaf-pty'
 import { pruneExpiredProvenAbsentLeafPtyVerdicts } from './proven-absent-leaf-pty-verdicts'
 import type { RuntimeAgentPromptWriteOptions } from './agent-prompt-write-options'
-import type { TerminalHandleRecord } from '../identity/terminal-handle-records'
 import {
   assertTerminalInputWithinLimitWithYield,
   buildTerminalSendPayload
@@ -29,10 +27,6 @@ export abstract class MioRuntimeWithControllerKnowsPtyIsLive extends MioRuntimeW
     payload: string,
     options: RuntimeTerminalWriteOptions
   ): Promise<WriteSettlement | undefined>
-  protected abstract getLiveLeafForHandle(handle: string): {
-    record: TerminalHandleRecord
-    leaf: RuntimeLeafRecord
-  }
   protected abstract serializeAgentPromptSubmission<T>(
     ptyId: string,
     generation: number,

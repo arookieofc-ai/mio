@@ -1,4 +1,3 @@
-import { hasReachedAppVersion } from '../../shared/app-lifecycle/identity/app-version'
 /** The plain-JSON object in `OPENCODE_CONFIG_CONTENT`; null for JSONC, malformed or non-object
  *  content, which a rewrite would lose. Empty content is an empty config. */
 export function readOpenCodeInlineConfig(
@@ -53,18 +52,3 @@ export function withOpenCodeBackgroundCompactionDisabled(
 }
 
 export const OPENCODE_BACKGROUND_COMPACTION_MIN_VERSION = '2.3.1'
-
-export function openCodeDisabledBackgroundCompactionConfig(input: {
-  agent: string
-  version: string | null
-  enabled: boolean
-  existingContent: string | undefined
-}): string | null {
-  if (input.enabled || (input.agent !== 'opencode' && input.agent !== 'opencode2')) {
-    return null
-  }
-  return input.version !== null &&
-    hasReachedAppVersion(input.version, OPENCODE_BACKGROUND_COMPACTION_MIN_VERSION)
-    ? withOpenCodeBackgroundCompactionDisabled(input.existingContent)
-    : null
-}

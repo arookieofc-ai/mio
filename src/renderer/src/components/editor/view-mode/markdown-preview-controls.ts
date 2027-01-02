@@ -1,3 +1,4 @@
+import { isCombinedDiffTab } from '../loading/editor-panel-diff-reload'
 import type { MarkdownViewMode, OpenFile } from '@/store/slices/editor/types/open-file'
 
 import { keybindingMatchesAction } from '../../../../../shared/keybindings/matching'
@@ -44,13 +45,7 @@ export function getMarkdownViewModes(target: MarkdownPreviewTarget): readonly Ma
     if (target.mode === 'edit') {
       return MARKDOWN_EDIT_VIEW_MODES
     }
-    if (
-      target.mode === 'diff' &&
-      target.diffSource !== 'combined-all' &&
-      target.diffSource !== 'combined-uncommitted' &&
-      target.diffSource !== 'combined-branch' &&
-      target.diffSource !== 'combined-commit'
-    ) {
+    if (target.mode === 'diff' && !isCombinedDiffTab(target)) {
       return MARKDOWN_DIFF_VIEW_MODES
     }
   }

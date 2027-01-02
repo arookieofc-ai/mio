@@ -52,33 +52,17 @@ import {
 import { TextTooltip } from '@/components/ui/tooltip'
 
 export default function SortableTab({
-  tab,
   agent: tabAgent,
-  unifiedTabId,
-  groupId,
-  tabCount,
-  hasTabsToRight,
-  hasTabsToLeft,
   isActive,
-  isPinned,
-  isExpanded,
   onActivate,
-  onClose,
-  onCloseOthers,
-  onCloseToRight,
-  onCloseToLeft,
-  onCloseSplitPane,
+  isExpanded,
   onSetCustomTitle,
-  onSetTabColor,
-  onTogglePin,
   onToggleExpand,
   dragData,
   dropIndicator,
   includeTopTabBorder = true,
   canToggleViewMode = false,
   isChatView = false,
-  onToggleViewMode,
-  nativeChat,
   namingFailure,
   closable = true,
   sizing = 'terminal',
@@ -88,8 +72,10 @@ export default function SortableTab({
   identityIcon,
   identityDetail,
   unread = false,
-  fork
+  fork,
+  ...menuProps
 }: SortableTabProps): React.JSX.Element {
+  const { tab, unifiedTabId, groupId, hasTabsToRight, isPinned, onClose, nativeChat } = menuProps
   const t = useTranslate()
   const canClose = closable && !isPinned
   const naming = useNativeChatNamingFailure(namingFailure)
@@ -367,31 +353,16 @@ export default function SortableTab({
       {hasOpenedMenu ? (
         <React.Suspense fallback={null}>
           <LazySortableTabContextMenu
+            {...menuProps}
             open={menuOpen}
             sessionSwitchOpening={openingId}
             onSessionSwitchComplete={onComplete}
-            tab={tab}
-            unifiedTabId={unifiedTabId}
-            groupId={groupId}
-            tabCount={tabCount}
-            hasTabsToRight={hasTabsToRight}
-            hasTabsToLeft={hasTabsToLeft}
-            isPinned={isPinned}
             closable={closable}
             canPin={canPin}
             canContinueInTerminal={canContinueInTerminal}
-            onClose={onClose}
-            onCloseOthers={onCloseOthers}
-            onCloseToRight={onCloseToRight}
-            onCloseToLeft={onCloseToLeft}
-            onCloseSplitPane={onCloseSplitPane}
             onRenameOpen={handleRenameOpen}
-            onSetTabColor={onSetTabColor}
-            onTogglePin={onTogglePin}
             canToggleViewMode={canToggleViewMode}
             isChatView={isChatView}
-            onToggleViewMode={onToggleViewMode}
-            nativeChat={nativeChat}
           />
         </React.Suspense>
       ) : null}

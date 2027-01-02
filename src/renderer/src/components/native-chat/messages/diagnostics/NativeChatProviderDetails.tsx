@@ -59,25 +59,20 @@ type DisclosureOpenProps = {
 }
 
 /** A collapsed monospace body, for provider frames and the diagnostics behind a failure. */
-export function NativeChatDetailsDisclosure({
-  summary,
-  lead,
-  trail,
-  bodyClassName,
-  open,
-  onOpenChange,
-  children
-}: {
-  summary: string
-  lead?: React.ReactNode
-  trail?: React.ReactNode
-  bodyClassName?: string
-  children: React.ReactNode
-} & DisclosureOpenProps): React.JSX.Element {
+export function NativeChatDetailsDisclosure(
+  props: {
+    summary: string
+    lead?: React.ReactNode
+    trail?: React.ReactNode
+    bodyClassName?: string
+    children: React.ReactNode
+  } & DisclosureOpenProps
+): React.JSX.Element {
+  const { onOpenChange } = props
   return (
     <details
       className="group text-xs text-chat-foreground-faint"
-      open={open}
+      open={props.open}
       onToggle={
         onOpenChange
           ? (event) => onOpenChange(event.currentTarget.open, event.currentTarget)
@@ -88,18 +83,18 @@ export function NativeChatDetailsDisclosure({
         <span className="transition-transform motion-reduce:transition-none group-open:rotate-90">
           ›
         </span>
-        {lead}
-        <span className="min-w-0 truncate">{summary}</span>
-        {trail}
+        {props.lead}
+        <span className="min-w-0 truncate">{props.summary}</span>
+        {props.trail}
       </summary>
       <pre
         data-native-chat-code-content
         className={cn(
           'scrollbar-sleek mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted p-2 font-mono text-chat-code text-foreground',
-          bodyClassName
+          props.bodyClassName
         )}
       >
-        {children}
+        {props.children}
       </pre>
     </details>
   )

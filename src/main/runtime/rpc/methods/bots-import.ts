@@ -15,7 +15,8 @@ import { LOOK_AROUND_REFUSAL } from '../../../bots/bot-look-around-policy'
 import { refuseBotGroupRoomCard } from '../../../bots/bot-group-session-access'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { MioRuntimeService } from '../../mio-runtime'
-import { defineMethod, InvalidArgumentError } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import { InvalidArgumentError } from '../core'
 
 function callingBot(
   runtime: MioRuntimeService,
@@ -50,25 +51,19 @@ async function writeCard(sessionId: string, body: AgentJournalPlainStatusItem, k
 }
 
 export const BOT_IMPORT_METHODS = [
-  defineMethod({
-    name: 'bots.import.sources',
-    permission: 'workspace',
-    params: BotImportSources,
-    handler: async (_params, { runtime }) => {
-      runtime.bots.assertEnabled()
-      return {
-        sources: await findBotImportSources(
-          { home: homedir(), platform: process.platform, env: process.env },
-          runtime.bots.list()
-        )
-      }
+  workspaceMethod('bots.import.sources', BotImportSources, async (_params, { runtime }) => {
+    runtime.bots.assertEnabled()
+    return {
+      sources: await findBotImportSources(
+        { home: homedir(), platform: process.platform, env: process.env },
+        runtime.bots.list()
+      )
     }
   }),
-  defineMethod({
-    name: 'bots.import.plan',
-    permission: 'workspace',
-    params: BotImportPlanCard,
-    handler: async ({ callerSessionId, plan }, { runtime, pairedDeviceId }) => {
+  workspaceMethod(
+    'bots.import.plan',
+    BotImportPlanCard,
+    async ({ callerSessionId, plan }, { runtime, pairedDeviceId }) => {
       const bot = callingBot(runtime, callerSessionId, pairedDeviceId)
       await writeCard(
         callerSessionId,
@@ -80,12 +75,11 @@ export const BOT_IMPORT_METHODS = [
           'Your owner now sees the plan as a card in this chat, with a checkbox on each item that comes over. End your turn and wait for their answer; write nothing until then.'
       }
     }
-  }),
-  defineMethod({
-    name: 'bots.import.done',
-    permission: 'workspace',
-    params: BotImportDoneCard,
-    handler: async ({ callerSessionId, done }, { runtime, pairedDeviceId }) => {
+  ),
+  workspaceMethod(
+    'bots.import.done',
+    BotImportDoneCard,
+    async ({ callerSessionId, done }, { runtime, pairedDeviceId }) => {
       const bot = callingBot(runtime, callerSessionId, pairedDeviceId)
       await writeCard(
         callerSessionId,
@@ -97,5 +91,5 @@ export const BOT_IMPORT_METHODS = [
           'Your owner now sees the summary card. Next, offer what needs connecting, one card each, and say in one line to turn the schedules on once the old bot is off.'
       }
     }
-  })
+  )
 ] as const

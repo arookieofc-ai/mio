@@ -1,19 +1,17 @@
 import { realpath } from 'node:fs/promises'
 import { z } from 'zod'
 import { hasNormalizedPathAncestor } from '../../../shared/file-access/cross-platform-path'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { UsageScanWorktreeRef } from '../provider-lifecycle/usage-provider-contract'
 import { normalizeComparablePath, normalizeFsPath } from './usage-path-comparison'
 import { canonicalWorktreePath } from '../../git/worktrees/catalog/worktree-path-comparison'
 
-const worktreeRowSchema = lazyZodSchema(() =>
-  z.object({
-    repoId: z.string(),
-    worktreeId: z.string(),
-    path: z.string(),
-    displayName: z.string()
-  })
-)
+const worktreeRowSchema = lazyZodObject(() => ({
+  repoId: z.string(),
+  worktreeId: z.string(),
+  path: z.string(),
+  displayName: z.string()
+}))
 const fingerprintSchema = lazyZodSchema(() => z.array(z.string()))
 
 function parseFingerprintRows(

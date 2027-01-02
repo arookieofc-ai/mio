@@ -20,3 +20,23 @@ export function gitLabProjectReader(
       glabRepoExecOptions(repoPath, connectionId, localGitOptions)
     )
 }
+
+export function gitLabProjectWriter(
+  repoPath: string,
+  projectRef: ProjectRef,
+  connectionId: string | null | undefined,
+  localGitOptions: LocalGitExecOptions
+) {
+  return (method: 'POST' | 'PUT', suffix: `/${string}`, ...fields: string[]) =>
+    glabExecFileAsync(
+      [
+        'api',
+        ...glabHostnameArgs(projectRef, connectionId),
+        '-X',
+        method,
+        `projects/${encodedProject(projectRef.path)}${suffix}`,
+        ...fields.flatMap((field) => ['-f', field])
+      ],
+      glabRepoExecOptions(repoPath, connectionId, localGitOptions)
+    )
+}

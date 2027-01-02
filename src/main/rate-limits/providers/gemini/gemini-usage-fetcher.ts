@@ -21,6 +21,7 @@ import {
   deriveSessionSummary
 } from './gemini-bucket-formatting'
 import { classifyThrownUsageRequestError } from '../usage-request-failure-kind'
+import { emptyUsageResult } from '../empty-usage-result'
 
 const API_TIMEOUT_MS = 10_000
 const RETRIEVE_QUOTA_URL = 'https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota'
@@ -31,10 +32,13 @@ function isQuotaBucket(o: unknown): o is QuotaBucket {
   return (
     typeof o === 'object' &&
     o !== null &&
-    typeof (o as QuotaBucket).remainingFraction === 'number' &&
-    Number.isFinite((o as QuotaBucket).remainingFraction) &&
-    typeof (o as QuotaBucket).resetTime === 'string' &&
-    typeof (o as QuotaBucket).modelId === 'string'
+    'remainingFraction' in o &&
+    typeof o.remainingFraction === 'number' &&
+    Number.isFinite(o.remainingFraction) &&
+    'resetTime' in o &&
+    typeof o.resetTime === 'string' &&
+    'modelId' in o &&
+    typeof o.modelId === 'string'
   )
 }
 
@@ -49,15 +53,13 @@ function parseQuotaResponse(data: unknown): QuotaBucket[] {
 }
 
 function geminiError(err: unknown, failureKind?: UsageRateLimitFailureKind): ProviderRateLimits {
-  return {
-    provider: 'gemini',
-    session: null,
-    weekly: null,
-    updatedAt: Date.now(),
-    error: err instanceof Error ? err.message : 'Unknown error',
-    status: 'error',
-    ...(failureKind ? { usageMetadata: { failureKind } } : {})
-  }
+  return emptyUsageResult(
+    'gemini',
+    Date.now(),
+    'error',
+    err instanceof Error ? err.message : 'Unknown error',
+    failureKind ? { failureKind } : undefined
+  )
 }
 
 async function fetchQuota(accessToken: string, projectId: string): Promise<ProviderRateLimits> {
@@ -73,16 +75,9 @@ async function fetchQuota(accessToken: string, projectId: string): Promise<Provi
       signal: controller.signal
     })
     if (!res.ok) {
-      return {
-        provider: 'gemini',
-        session: null,
-        weekly: null,
-        updatedAt: Date.now(),
-        error: `Quota fetch failed (${res.status})`,
-        status: 'error'
-      }
+      return emptyUsageResult('gemini', Date.now(), 'error', `Quota fetch failed (${res.status})`)
     }
-    const data = (await res.json()) as unknown
+    const data: unknown = await res.json()
     const buckets = deduplicateBuckets(
       parseQuotaResponse(data).map((b) => ({ ...buildRateLimitBucket(b), modelId: b.modelId }))
     )
@@ -111,14 +106,7 @@ async function fetchViaAuthJson(
   if (auth.expires < Date.now() || !accessToken) {
     const refreshResult = await tryRefreshTokenFromBundle(refreshToken, geminiCliOAuthEnabled)
     if (!refreshResult?.accessToken) {
-      return {
-        provider: 'gemini',
-        session: null,
-        weekly: null,
-        updatedAt: Date.now(),
-        error: 'Token refresh failed',
-        status: 'error'
-      }
+      return emptyUsageResult('gemini', Date.now(), 'error', 'Token refresh failed')
     }
     accessToken = refreshResult.accessToken
   }
@@ -130,14 +118,7 @@ async function fetchViaAuthJson(
       (auth.refresh || '').split('|')[1] || (auth.refresh || '').split('|')[2] || ''
   }
   if (!effectiveProjectId) {
-    return {
-      provider: 'gemini',
-      session: null,
-      weekly: null,
-      updatedAt: Date.now(),
-      error: 'Gemini project ID not found',
-      status: 'error'
-    }
+    return emptyUsageResult('gemini', Date.now(), 'error', 'Gemini project ID not found')
   }
   const result = await fetchQuota(accessToken, effectiveProjectId)
   if (result.status === 'error' && result.error?.includes('401')) {
@@ -165,14 +146,7 @@ async function fetchViaOauthCreds(
       geminiCliOAuthEnabled
     )
     if (!refreshResult?.accessToken) {
-      return {
-        provider: 'gemini',
-        session: null,
-        weekly: null,
-        updatedAt: Date.now(),
-        error: 'Token refresh failed',
-        status: 'error'
-      }
+      return emptyUsageResult('gemini', Date.now(), 'error', 'Token refresh failed')
     }
     accessToken = refreshResult.accessToken
     currentCreds = {
@@ -189,14 +163,7 @@ async function fetchViaOauthCreds(
     return ''
   })
   if (!projectId) {
-    return {
-      provider: 'gemini',
-      session: null,
-      weekly: null,
-      updatedAt: Date.now(),
-      error: 'Gemini project ID not found',
-      status: 'error'
-    }
+    return emptyUsageResult('gemini', Date.now(), 'error', 'Gemini project ID not found')
   }
   const result = await fetchQuota(accessToken, projectId)
   if (result.status === 'error' && result.error?.includes('401')) {
@@ -231,14 +198,12 @@ export async function fetchGeminiRateLimits(
 ): Promise<ProviderRateLimits> {
   if (!geminiCliOAuthEnabled) {
     // OAuth sources include other apps' macOS folders; background polling requires user opt-in.
-    return {
-      provider: 'gemini',
-      session: null,
-      weekly: null,
-      updatedAt: Date.now(),
-      error: 'Gemini CLI OAuth is disabled in settings',
-      status: 'unavailable'
-    }
+    return emptyUsageResult(
+      'gemini',
+      Date.now(),
+      'unavailable',
+      'Gemini CLI OAuth is disabled in settings'
+    )
   }
 
   try {
@@ -255,14 +220,12 @@ export async function fetchGeminiRateLimits(
         : await (async () => {
             const creds = await readGeminiCredentials(file)
             return !creds
-              ? ({
-                  provider: 'gemini',
-                  session: null,
-                  weekly: null,
-                  updatedAt: Date.now(),
-                  error: 'Gemini CLI credentials not found',
-                  status: 'unavailable'
-                } as ProviderRateLimits)
+              ? emptyUsageResult(
+                  'gemini',
+                  Date.now(),
+                  'unavailable',
+                  'Gemini CLI credentials not found'
+                )
               : await fetchViaOauthCreds(creds, geminiCliOAuthEnabled, file)
           })()
     return result

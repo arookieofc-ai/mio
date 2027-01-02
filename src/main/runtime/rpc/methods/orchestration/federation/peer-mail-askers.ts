@@ -1,23 +1,21 @@
 // Whom peer mail's sending turn acts for, as the receiving Mio reads it.
 import * as z from 'zod'
-import { lazyZodSchema } from '../../../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../../../../shared/schema/lazy-zod-schema'
 import { distinctAskers, type BotRequestAsker } from '../../../../../../shared/bots/bot-acts-for'
 import type { ConnectorSource } from '../../../../../../shared/connectors/external-conversation-link'
 import { CONNECTOR_ASKER_PLACE_KINDS } from '../../../../../../shared/connector-asker-contract'
 
 // A person is read by their user id; a field or value a newer Mio added or changed is left out, never
 // the person, so their ask is never read as the owner's alone.
-const CarriedPerson = lazyZodSchema(() =>
-  z.object({
-    // A service name, never a delimiter that could merge two people when askers are deduped.
-    source: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/),
-    userId: z.string().min(1).max(128),
-    name: z.string().min(1).max(200).optional().catch(undefined),
-    workspaceId: z.string().min(1).max(128).nullable().catch(null),
-    role: z.enum(['owner', 'member']).nullable().catch(null),
-    placeKind: z.enum(CONNECTOR_ASKER_PLACE_KINDS).optional().catch(undefined)
-  })
-)
+const CarriedPerson = lazyZodObject(() => ({
+  // A service name, never a delimiter that could merge two people when askers are deduped.
+  source: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/),
+  userId: z.string().min(1).max(128),
+  name: z.string().min(1).max(200).optional().catch(undefined),
+  workspaceId: z.string().min(1).max(128).nullable().catch(null),
+  role: z.enum(['owner', 'member']).nullable().catch(null),
+  placeKind: z.enum(CONNECTOR_ASKER_PLACE_KINDS).optional().catch(undefined)
+}))
 
 function readAsker(carried: unknown): BotRequestAsker[] {
   const kind =

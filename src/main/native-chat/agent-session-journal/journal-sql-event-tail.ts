@@ -1,11 +1,43 @@
 import { appendJournalRequestEvent } from './journal-writer-request-events'
+import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type Database from '../../sqlite/sync-database'
-import type { JournalDomainEventChanges } from './journal-domain-event-changes'
+import {
+  journalDomainEventItem,
+  type JournalDomainEventChanges
+} from './journal-domain-event-changes'
 import { invalidateJournalDomainQueue } from './journal-domain-queue-revision'
 
 export const JOURNAL_EVENT_HISTORY_MS = 24 * 60 * 60 * 1000
 const MAX_EVENT_SEQUENCES = 4096
 const MAX_EVENT_BYTES = 16 * 1024
+
+export function appendJournalActivity(
+  db: Database.Database,
+  target: { sessionId: string; epoch: string },
+  sequence: number,
+  savedAt: number,
+  fence: number,
+  changes: {
+    items?: AgentJournalRenderItem[]
+    submissions?: string[]
+    cards?: string[]
+    removedItemIds?: string[]
+  }
+): void {
+  appendJournalSqlEvent(
+    db,
+    target,
+    sequence,
+    savedAt,
+    {
+      items: changes.items?.map(journalDomainEventItem) ?? [],
+      submissions: changes.submissions ?? [],
+      cards: changes.cards ?? [],
+      ...(changes.removedItemIds ? { removedItemIds: changes.removedItemIds } : {})
+    },
+    { fence, observedAt: savedAt }
+  )
+}
 
 /** Metadata beyond the replay budget uses the existing snapshot reset, never truncates saved content. */
 export function appendJournalSqlEvent(

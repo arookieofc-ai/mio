@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   MAX_SSH_RELAY_GRACE_PERIOD_SECONDS,
   MIN_SSH_RELAY_GRACE_PERIOD_SECONDS,
@@ -12,13 +12,13 @@ import { isWindowsAbsolutePathLike } from '../../file-access/cross-platform-path
 
 export { SshTarget }
 
+const extendSshTarget = lazyZodExtender(() => SshTarget)
+
 // Why `automatic`: a client's background connect must not lift the host's cancelled sign-in.
-export const SshConnect = lazyZodSchema(() =>
-  SshTarget.extend({
-    automatic: z.boolean().optional(),
-    deployServer: z.boolean().optional()
-  })
-)
+export const SshConnect = extendSshTarget(() => ({
+  automatic: z.boolean().optional(),
+  deployServer: z.boolean().optional()
+}))
 
 const boundedText = (max: number) => z.string().trim().min(1).max(max)
 
@@ -59,19 +59,15 @@ export const SshEditableTargetInput = lazyZodSchema(() =>
     .strict()
 )
 
-export const SshTargetAdd = lazyZodSchema(() => z.object({ target: SshEditableTargetInput }))
+export const SshTargetAdd = lazyZodObject(() => ({ target: SshEditableTargetInput }))
 
 /** Replaces the target's editable fields; an omitted optional field is cleared. */
-export const SshTargetUpdate = lazyZodSchema(() =>
-  SshTarget.extend({ target: SshEditableTargetInput })
-)
+export const SshTargetUpdate = extendSshTarget(() => ({ target: SshEditableTargetInput }))
 
 // Why untrimmed: a remote folder name may legitimately end in a space.
-export const SshBrowseDir = lazyZodSchema(() =>
-  SshTarget.extend({
-    dirPath: z.string().min(1).max(4096)
-  })
-)
+export const SshBrowseDir = extendSshTarget(() => ({
+  dirPath: z.string().min(1).max(4096)
+}))
 
 export const SshCreateDir = lazyZodSchema(() =>
   SshBrowseDir.extend({ name: z.string().min(1).max(255) }).refine(
@@ -83,75 +79,57 @@ export const SshCreateDir = lazyZodSchema(() =>
   )
 )
 
-export const RepoAddRemote = lazyZodSchema(() =>
-  z.object({
-    connectionId: requiredString('Missing SSH target'),
-    remotePath: requiredString('Missing remote path'),
-    displayName: OptionalString,
-    kind: z.enum(['git', 'folder']).optional()
-  })
-)
+export const RepoAddRemote = lazyZodObject(() => ({
+  connectionId: requiredString('Missing SSH target'),
+  remotePath: requiredString('Missing remote path'),
+  displayName: OptionalString,
+  kind: z.enum(['git', 'folder']).optional()
+}))
 
 /** Explicit restore re-adopts tombstoned aliases; passive syncs preserve removals. */
-export const SshConfigImport = lazyZodSchema(() =>
-  z.object({
-    reAdopt: z.boolean().optional()
-  })
-)
+export const SshConfigImport = lazyZodObject(() => ({
+  reAdopt: z.boolean().optional()
+}))
 
 // Why optional filter/refresh: the picker's keystrokes reuse one cached parse; opening forces one.
-export const SshConfigHostList = lazyZodSchema(() =>
-  z.object({
-    query: z.string().trim().max(512).optional(),
-    refresh: z.boolean().optional()
-  })
-)
+export const SshConfigHostList = lazyZodObject(() => ({
+  query: z.string().trim().max(512).optional(),
+  refresh: z.boolean().optional()
+}))
 
-export const SshConfigHostResolve = lazyZodSchema(() =>
-  z.object({
-    alias: boundedText(512)
-  })
-)
+export const SshConfigHostResolve = lazyZodObject(() => ({
+  alias: boundedText(512)
+}))
 
 /** `value: null` declines the prompt; the secret crosses only this authenticated channel, never events. */
-export const SshCredentialSubmit = lazyZodSchema(() =>
-  z.object({
-    requestId: z.string().min(1).max(128),
-    value: z.string().max(4096).nullable()
-  })
-)
+export const SshCredentialSubmit = lazyZodObject(() => ({
+  requestId: z.string().min(1).max(128),
+  value: z.string().max(4096).nullable()
+}))
 
-export const SshLegacyRelayPane = lazyZodSchema(() =>
-  z.object({
-    ptyId: boundedText(4096)
-  })
-)
+export const SshLegacyRelayPane = lazyZodObject(() => ({
+  ptyId: boundedText(4096)
+}))
 
-export const SshLegacyRelayPaneDetach = lazyZodSchema(() =>
-  SshLegacyRelayPane.extend({
-    // Why optional: clients older than viewer-scoped detach omit it; those viewers cannot be released safely.
-    acquisitionId: z.number().int().optional()
-  })
-)
+const extendSshLegacyRelayPane = lazyZodExtender(() => SshLegacyRelayPane)
 
-export const SshLegacyRelayPaneWrite = lazyZodSchema(() =>
-  SshLegacyRelayPane.extend({
-    // Do not trim: terminal input may legitimately be whitespace.
-    data: z.string().max(1_048_576)
-  })
-)
+export const SshLegacyRelayPaneDetach = extendSshLegacyRelayPane(() => ({
+  // Why optional: clients older than viewer-scoped detach omit it; those viewers cannot be released safely.
+  acquisitionId: z.number().int().optional()
+}))
 
-export const SshLegacyRelayPaneResize = lazyZodSchema(() =>
-  SshLegacyRelayPane.extend({
-    cols: z.number().int().positive().max(10_000),
-    rows: z.number().int().positive().max(10_000)
-  })
-)
+export const SshLegacyRelayPaneWrite = extendSshLegacyRelayPane(() => ({
+  // Do not trim: terminal input may legitimately be whitespace.
+  data: z.string().max(1_048_576)
+}))
 
-export const SshLegacyRelayPaneOutputPaused = lazyZodSchema(() =>
-  SshLegacyRelayPane.extend({
-    paused: z.boolean()
-  })
-)
+export const SshLegacyRelayPaneResize = extendSshLegacyRelayPane(() => ({
+  cols: z.number().int().positive().max(10_000),
+  rows: z.number().int().positive().max(10_000)
+}))
+
+export const SshLegacyRelayPaneOutputPaused = extendSshLegacyRelayPane(() => ({
+  paused: z.boolean()
+}))
 
 export * from './ssh-port-forward-params'

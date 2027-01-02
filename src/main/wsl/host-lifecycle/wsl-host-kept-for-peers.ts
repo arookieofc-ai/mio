@@ -9,18 +9,16 @@ import {
   readNodeFileSyncWithinLimit,
   readNodeFileWithinLimit
 } from '../../../shared/file-content/node-bounded-file-reader'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../shared/schema/lazy-zod-schema'
 import { writeSecureJsonFileWithinLimit } from '../../../shared/secure-storage/bounded-secure-json-file'
 
 const KEPT_FILE = 'mio-wsl-hosts-kept-for-peers.json'
 const MAX_KEPT_FILE_BYTES = 64 * 1024
 
-const KeptListSchema = lazyZodSchema(() =>
-  z.object({
-    version: z.literal(1),
-    environmentIds: z.array(z.string().min(1).max(256))
-  })
-)
+const KeptListSchema = lazyZodObject(() => ({
+  version: z.literal(1),
+  environmentIds: z.array(z.string().min(1).max(256))
+}))
 
 function keptFile(userDataPath: string): string {
   return join(userDataPath, KEPT_FILE)

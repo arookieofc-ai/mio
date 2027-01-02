@@ -67,27 +67,20 @@ type SettingsInsetRowProps = {
 const ROW =
   'flex min-h-11 w-full min-w-0 items-center gap-2.5 py-2 pr-2.5 pl-3 in-data-bot-settings-root:min-h-9 in-data-bot-settings-root:py-1 text-left text-[13px] outline-none'
 
-function RowText({
-  icon,
-  title,
-  detail,
-  wrapDetail,
-  value,
-  muted
-}: Pick<
-  SettingsInsetRowProps,
-  'icon' | 'title' | 'detail' | 'wrapDetail' | 'value' | 'muted'
->): React.JSX.Element {
+function RowText(
+  props: Pick<SettingsInsetRowProps, 'icon' | 'title' | 'detail' | 'wrapDetail' | 'value' | 'muted'>
+): React.JSX.Element {
+  const { detail, value } = props
   return (
     <>
-      {icon ? (
+      {props.icon ? (
         <span
           className={cn(
             'flex w-4 shrink-0 justify-center text-muted-foreground [&_svg]:size-4 in-data-bot-settings-root:[&_svg]:size-3.5',
             detail ? 'self-start pt-px' : null
           )}
         >
-          {icon}
+          {props.icon}
         </span>
       ) : null}
       {/* With a value, the title keeps its width up to 70% and the value gives way first. */}
@@ -95,16 +88,16 @@ function RowText({
         <span
           className={cn(
             'block truncate font-medium leading-[18px]',
-            muted ? 'text-muted-foreground' : null
+            props.muted ? 'text-muted-foreground' : null
           )}
         >
-          {title}
+          {props.title}
         </span>
         {detail ? (
           <span
             className={cn(
               'block text-xs leading-4 text-muted-foreground',
-              wrapDetail ? 'break-words' : 'truncate'
+              props.wrapDetail ? 'break-words' : 'truncate'
             )}
           >
             {detail}

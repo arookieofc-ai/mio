@@ -1,11 +1,9 @@
 import {
   normalizeAgentStatusPayload,
-  type AgentStatusState,
-  type ParsedAgentStatusPayload
+  type AgentStatusState
 } from '../../../agent-status/contracts/agent-status-types'
-import { clearPaneTurnCacheState, type HookListenerState } from '../../listener-state'
-import { resolvePrompt, resolveToolState } from '../../prompt-fields'
-import { extractToolFields, isNewTurnEvent } from '../../provider-event-routing'
+import { clearPaneTurnCacheState } from '../../listener-state'
+import { resolveProviderTurnFields, type HookNormalizer } from '../../provider-event-routing'
 import { readString } from '../../tool-input-preview'
 import { isJcodeUserInputTool } from './jcode-tool-fields'
 
@@ -18,13 +16,13 @@ const JCODE_EVENT_STATES: Record<string, AgentStatusState> = {
   session_end: 'done'
 }
 
-export function normalizeJcodeEvent(
-  state: HookListenerState,
-  eventName: unknown,
-  promptText: string,
-  paneKey: string,
-  hookPayload: Record<string, unknown>
-): ParsedAgentStatusPayload | null {
+export const normalizeJcodeEvent: HookNormalizer = function (
+  state,
+  eventName,
+  promptText,
+  paneKey,
+  hookPayload
+) {
   if (eventName === 'session_start') {
     // Idle open/attach/resume must not assert working before input.
     clearPaneTurnCacheState(state, paneKey)
@@ -40,12 +38,13 @@ export function normalizeJcodeEvent(
     return null
   }
 
-  const resetOnNewTurn = isNewTurnEvent('jcode', eventName)
-  const snapshot = resolveToolState(
+  const snapshot = resolveProviderTurnFields(
+    'jcode',
     state,
     paneKey,
-    extractToolFields('jcode', eventName, hookPayload),
-    { resetOnNewTurn }
+    eventName,
+    promptText,
+    hookPayload
   )
   // Why the error text first: a failed turn's own message beats the reply it never replaced.
   const errorText = hookPayload.status === 'error' ? readString(hookPayload, 'error') : undefined
@@ -54,13 +53,10 @@ export function normalizeJcodeEvent(
 
   return normalizeAgentStatusPayload({
     state: stateName,
-    prompt: resolvePrompt(state, paneKey, promptText, { resetOnNewTurn }),
+    ...snapshot,
     agentType: 'jcode',
     // Keep live model stamps after in-session /model switches.
     model: readString(hookPayload, 'model'),
-    toolName: snapshot.toolName,
-    toolInput: snapshot.toolInput,
-    interactivePrompt: snapshot.interactivePrompt,
     lastAssistantMessage: errorText ?? snapshot.lastAssistantMessage,
     lastAssistantMessageIsToolOutput: errorIsToolOutput
       ? true

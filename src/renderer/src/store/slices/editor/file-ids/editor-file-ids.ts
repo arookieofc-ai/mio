@@ -6,6 +6,7 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host
 import { isWindowsAbsolutePathLike } from '../../../../../../shared/file-access/cross-platform-path'
 import { editorBufferPathKey } from '../buffers/editor-buffer-identity'
 import {
+  type EditorFileIdentity,
   canReuseLocalWslAlias,
   canReuseWindowsPathSpellingAlias,
   executionHostKey,
@@ -69,15 +70,7 @@ export function mayShareEditorBackingFile(candidate: OpenFile, file: OpenFile): 
 
 export function findReusableEditorFile(
   state: AppState,
-  file: Pick<
-    OpenFile,
-    | 'filePath'
-    | 'worktreeId'
-    | 'runtimeEnvironmentId'
-    | 'externalSshTargetId'
-    | 'terminalArtifactGrantId'
-    | 'operationProvenance'
-  >,
+  file: EditorFileIdentity,
   runtimeEnvironmentId: string | null | undefined,
   modes?: readonly OpenFile['mode'][],
   options?: {
@@ -202,15 +195,7 @@ export function getReusableOpenFileModes(mode: OpenFile['mode']): readonly OpenF
 
 export function resolveMarkdownPreviewTarget(
   state: AppState,
-  file: Pick<
-    OpenFile,
-    | 'filePath'
-    | 'worktreeId'
-    | 'runtimeEnvironmentId'
-    | 'externalSshTargetId'
-    | 'terminalArtifactGrantId'
-    | 'operationProvenance'
-  >,
+  file: EditorFileIdentity,
   runtimeEnvironmentId: string | null | undefined,
   explicitSourceFileId?: string
 ): { id: string; sourceFileId: string } {

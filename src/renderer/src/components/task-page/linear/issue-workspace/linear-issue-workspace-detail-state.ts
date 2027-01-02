@@ -11,7 +11,6 @@ import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { linearIssueComments } from '@/runtime/linear/runtime-linear-issue-client'
 import type { RowLessSource as RuntimeLinearSettings } from '@/runtime/hosts/selection/default-creation-host'
-import '@/components/task-page/linear/item-drawer/LinearItemDrawer'
 import { initLinearIssueEditState } from '@/components/task-page/linear/item-drawer/linear-item-drawer-types'
 import type {
   LinearEditState,

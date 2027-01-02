@@ -64,7 +64,7 @@ export class RateLimitService extends RateLimitServiceAccountRefresh {
     this.geminiFetchGeneration++
     this.updateState({ ...this.state, gemini: null })
     if (this.geminiCliOAuthEnabledResolver?.()) {
-      void this.fetchAll({ force: true }).catch(() => {})
+      void this.requestFetch('full', { force: true }).catch(() => {})
     }
   }
 
@@ -129,7 +129,7 @@ export class RateLimitService extends RateLimitServiceAccountRefresh {
     this.activeFailureStreakByProvider.claude = 0
     this.updateState({ ...this.state, claude: this.claudeUsageWithoutOAuth() })
     if (!this.lastClaudeAuthSnapshot) {
-      void this.fetchClaudeOnly({ force: true })
+      void this.requestFetch('claude', { force: true })
     }
   }
 
@@ -219,12 +219,12 @@ export class RateLimitService extends RateLimitServiceAccountRefresh {
   start(options: { fetchImmediately?: boolean } = {}): void {
     if (options.fetchImmediately !== false) {
       this.clearDeferredStartupRefresh()
-      void this.fetchAll()
+      void this.requestFetch('full')
     } else {
       this.scheduleDeferredStartupRefresh()
       // Passive terminal usage needs account attribution even without a usage viewer.
       if (!this.isClaudeOAuthUsageEnabled()) {
-        void this.fetchClaudeOnly({ force: true })
+        void this.requestFetch('claude', { force: true })
       }
     }
     this.startTimer()
@@ -235,7 +235,7 @@ export class RateLimitService extends RateLimitServiceAccountRefresh {
     this.checkpointSubscription?.()
     this.checkpointSubscription = undefined
     this.abortActiveFetchCycle()
-    this.clearQueuedFetches()
+    this.queuedFetches.clear()
     this.inactiveClaudeFetching.clear()
     this.inactiveCodexFetching.clear()
     this.resolveAndClearFetchIdleWaiters()

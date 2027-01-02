@@ -102,12 +102,10 @@ export function acknowledgeLegacyMail(
   }
 }
 
-export type LegacyMailAcknowledgeMethods = {
-  acknowledgeLegacyMail: typeof acknowledgeLegacyMail
+export function legacyMailAcknowledgeMethods() {
+  return {
+    acknowledgeLegacyMail
+  }
 }
 
-export function attachLegacyMailAcknowledge(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    acknowledgeLegacyMail
-  })
-}
+export type LegacyMailAcknowledgeMethods = ReturnType<typeof legacyMailAcknowledgeMethods>

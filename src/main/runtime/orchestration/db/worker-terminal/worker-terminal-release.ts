@@ -252,7 +252,7 @@ export function listSettledWorkerTerminalsStillOwned(
   })[]
 }
 
-const workerTerminalReleaseMethods = {
+export const workerTerminalReleaseMethods = {
   requestWorkerTerminalRelease,
   settleDeadWorkerTerminalRelease,
   settleDeadWorkerTerminalReleases,
@@ -260,7 +260,3 @@ const workerTerminalReleaseMethods = {
 }
 
 export type WorkerTerminalReleaseMethods = typeof workerTerminalReleaseMethods
-
-export function attachWorkerTerminalRelease(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, workerTerminalReleaseMethods)
-}

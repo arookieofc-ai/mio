@@ -42,25 +42,7 @@ import {
 import { AutomationsPageFrame, AutomationsPageTitle } from '../AutomationsPageFrame'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 
-export function AutomationRunDetailsPage({
-  nav,
-  automation,
-  run: listedRun,
-  runs,
-  history,
-  relativeNow,
-  hostLabel,
-  executionHostId,
-  workspaceName,
-  workspaceActionLabel,
-  canRerun,
-  isRerunPending,
-  onRerun,
-  onOpenWorkspace,
-  onSignIn,
-  onReviewSetup,
-  onSelectRun
-}: {
+export function AutomationRunDetailsPage(props: {
   nav: React.ReactNode
   automation: Automation | null
   run: AutomationRun
@@ -82,9 +64,22 @@ export function AutomationRunDetailsPage({
   onReviewSetup: (content: SetupTrustMismatch) => void
   onSelectRun: (run: AutomationRun) => void
 }): React.JSX.Element {
+  const {
+    automation,
+    run: listedRun,
+    history,
+    relativeNow,
+    hostLabel,
+    workspaceName,
+    workspaceActionLabel,
+    canRerun,
+    onOpenWorkspace,
+    onReviewSetup,
+    onSelectRun
+  } = props
   const t = useTranslate()
   const intlLocale = useIntlLocale()
-  useHostAgentCatalogRevision(executionHostId)
+  useHostAgentCatalogRevision(props.executionHostId)
   const full = useFullAutomationRun(listedRun, history)
   const run = full.run
   const failed = run.status === 'dispatch_failed'
@@ -119,7 +114,7 @@ export function AutomationRunDetailsPage({
       })
     : { content: null }
   const reviewContent = setupReview?.content
-  const { newer, older } = getAutomationRunNeighbors(runs, listedRun.id)
+  const { newer, older } = getAutomationRunNeighbors(props.runs, listedRun.id)
   const needsCredentials = run.status === 'skipped_needs_interactive_auth'
 
   const stepRef = useRef({ newer, older, onSelectRun })
@@ -157,7 +152,7 @@ export function AutomationRunDetailsPage({
   }
 
   return (
-    <AutomationsPageFrame nav={nav}>
+    <AutomationsPageFrame nav={props.nav}>
       <div className="flex flex-col gap-4 pt-5">
         <header className="@container/run-header min-w-0">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -167,7 +162,7 @@ export function AutomationRunDetailsPage({
             <AutomationRunStatusLabel status={run.status} pill />
             <span className="flex-1" />
             {canRerun && automation ? (
-              <AutomationRunRerunButton pending={isRerunPending} onRerun={onRerun} />
+              <AutomationRunRerunButton pending={props.isRerunPending} onRerun={props.onRerun} />
             ) : null}
             {/* Why: left reads as back in time, so Older sits left and Newer right. */}
             {(['older', 'newer'] as const).map((step) => {
@@ -313,7 +308,7 @@ export function AutomationRunDetailsPage({
           <PipelineRunPanel
             key={run.id + history.ownerKey}
             run={run}
-            runs={runs}
+            runs={props.runs}
             now={relativeNow}
             authority={history.authority}
           />
@@ -338,8 +333,8 @@ export function AutomationRunDetailsPage({
                   { host: hostLabel }
                 )}
             </span>
-            {onSignIn ? (
-              <Button type="button" variant="outline" size="xs" onClick={onSignIn}>
+            {props.onSignIn ? (
+              <Button type="button" variant="outline" size="xs" onClick={props.onSignIn}>
                 <KeyRound className="size-3.5" />
                 {t('auto.components.automations.runIdentity.signIn', 'Sign in to {{host}}', {
                   host: hostLabel

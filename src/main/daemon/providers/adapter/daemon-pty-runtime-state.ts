@@ -25,7 +25,7 @@ import type { DaemonEndpointIdentity } from '../../protocol/daemon-hello-protoco
 
 import type { ExactDaemonIncarnation } from '../../endpoint/identity/daemon-incarnation-evidence-types'
 import { readDaemonPidRecord } from '../../endpoint/identity/daemon-endpoint-incarnation'
-import { removeDaemonListener } from '../../observability/daemon-listener-registry'
+import { addDaemonListener } from '../../observability/daemon-listener-registry'
 import type { ParsedDaemonPid } from '../../endpoint/identity/daemon-pid-file-parse'
 
 import type { TakePendingOutputResult } from '../../protocol/daemon-rpc-contract'
@@ -296,15 +296,13 @@ export abstract class DaemonPtyRuntimeState {
   }
 
   onDaemonIdentityChanged(listener: (event: DaemonIdentityChangeEvent) => void): () => void {
-    this.identityChangeListeners.push(listener)
-    return () => removeDaemonListener(this.identityChangeListeners, listener)
+    return addDaemonListener(this.identityChangeListeners, listener)
   }
 
   onAuditEligibilityObservation(
     listener: (observation: DaemonAuditObservation) => void
   ): () => void {
-    this.auditObservationListeners.push(listener)
-    return () => removeDaemonListener(this.auditObservationListeners, listener)
+    return addDaemonListener(this.auditObservationListeners, listener)
   }
 
   supportsAgentSessionClaims(): boolean {

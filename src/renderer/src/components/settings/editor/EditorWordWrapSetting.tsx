@@ -1,17 +1,12 @@
 import { GENERAL_SETTING_ANCHORS } from '../general/general-setting-anchors'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { useTranslate } from '@/i18n/use-translate'
 import { EditorOnOffSetting } from './EditorSegmentedSetting'
-
-type EditorWordWrapSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
 
 export function EditorWordWrapSetting({
   settings,
   updateSettings
-}: EditorWordWrapSettingProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   return (
     <EditorOnOffSetting

@@ -67,23 +67,11 @@ type ServerListRowProps = {
   footer?: React.ReactNode
 }
 
-export function ServerListRow({
-  sectionId,
-  name,
-  descriptor,
-  icon,
-  chips,
-  meta,
-  status,
-  primaryAction,
-  stackPrimaryActionOnNarrow = false,
-  menuItems,
-  menuDisabled = false,
-  footer
-}: ServerListRowProps): React.JSX.Element {
+export function ServerListRow(props: ServerListRowProps): React.JSX.Element {
+  const { name, icon, stackPrimaryActionOnNarrow = false, menuDisabled = false } = props
   const t = useTranslate()
   return (
-    <div data-settings-section={sectionId} className="@container/server-row scroll-mt-8">
+    <div data-settings-section={props.sectionId} className="@container/server-row scroll-mt-8">
       <div className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 px-4 py-2.5 @lg/server-row:grid-cols-[auto_minmax(0,1fr)_8rem_minmax(6rem,max-content)_1.5rem]">
         <span className="shrink-0 text-muted-foreground">
           {icon ?? <Server className="size-4" />}
@@ -99,22 +87,22 @@ export function ServerListRow({
               <span className="max-w-full truncate text-sm font-medium @max-lg/server-row:shrink-0">
                 {name}
               </span>
-              {descriptor ? (
-                <span className="truncate text-xs text-muted-foreground">{descriptor}</span>
+              {props.descriptor ? (
+                <span className="truncate text-xs text-muted-foreground">{props.descriptor}</span>
               ) : null}
             </div>
             <div className="col-span-3 col-start-2 flex min-w-0 flex-wrap gap-1 empty:hidden @lg/server-row:shrink-0 @lg/server-row:flex-nowrap">
-              {chips}
+              {props.chips}
             </div>
           </div>
-          {meta ? (
+          {props.meta ? (
             <div className="col-span-3 col-start-2 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-              {meta}
+              {props.meta}
             </div>
           ) : null}
         </div>
         <div className="col-span-3 col-start-2 empty:hidden @lg/server-row:col-span-1 @lg/server-row:col-start-3 @lg/server-row:row-start-1">
-          {status ? <ServerRowStatusLabel status={status} /> : null}
+          {props.status ? <ServerRowStatusLabel status={props.status} /> : null}
         </div>
         <div
           className={cn(
@@ -123,10 +111,10 @@ export function ServerListRow({
               '@max-xs/server-row:col-span-4 @max-xs/server-row:col-start-1 @max-xs/server-row:row-start-auto'
           )}
         >
-          {primaryAction}
+          {props.primaryAction}
         </div>
         <div className="col-start-4 row-start-1 flex justify-end @lg/server-row:col-start-5">
-          {menuItems ? (
+          {props.menuItems ? (
             <DropdownMenu modal={false}>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -151,13 +139,13 @@ export function ServerListRow({
                 </TooltipContent>
               </Tooltip>
               <DropdownMenuContent align="end" className="min-w-52">
-                {menuItems}
+                {props.menuItems}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
         </div>
       </div>
-      {footer ? <div className="space-y-2 px-4 pb-3 pl-11">{footer}</div> : null}
+      {props.footer ? <div className="space-y-2 px-4 pb-3 pl-11">{props.footer}</div> : null}
     </div>
   )
 }

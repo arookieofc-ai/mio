@@ -1,4 +1,5 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { LINEAR_MCP_COMMAND_SPECS } from './linear-mcp'
 
@@ -53,52 +54,36 @@ export const LINEAR_COMMAND_SPECS: CommandSpec[] = [
     positionalArgs: ['query'],
     examples: ['mio linear search "auth bug"', 'mio linear search ENG --workspace all --json']
   },
-  {
-    path: ['linear', 'team', 'list'],
+  commandSpec('linear team list [--workspace <id>|all]', {
     summary: 'List connected Linear teams',
-    usage: 'mio linear team list [--workspace <id>|all] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'workspace'],
     examples: ['mio linear team list --workspace all --json']
-  },
-  {
-    path: ['linear', 'team', 'members'],
+  }),
+  commandSpec('linear team members --team <key|id> [--workspace <id>]', {
     summary: 'List Linear team members',
-    usage: 'mio linear team members --team <key|id> [--workspace <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'team', 'workspace'],
     examples: ['mio linear team members --team ENG --json']
-  },
-  {
-    path: ['linear', 'team', 'states'],
+  }),
+  commandSpec('linear team states --team <key|id> [--workspace <id>]', {
     summary: 'List Linear team workflow states',
-    usage: 'mio linear team states --team <key|id> [--workspace <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'team', 'workspace'],
     examples: ['mio linear team states --team ENG --json']
-  },
-  {
-    path: ['linear', 'team', 'labels'],
+  }),
+  commandSpec('linear team labels --team <key|id> [--workspace <id>]', {
     summary: 'List Linear team labels',
-    usage: 'mio linear team labels --team <key|id> [--workspace <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'team', 'workspace'],
     examples: ['mio linear team labels --team ENG --json']
-  },
-  {
-    path: ['linear', 'project', 'list'],
+  }),
+  commandSpec('linear project list [--query <text>] [--limit <n>] [--workspace <id>|all]', {
     summary: 'List connected Linear projects',
-    usage: 'mio linear project list [--query <text>] [--limit <n>] [--workspace <id>|all] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'query', 'limit', 'workspace'],
     examples: [
       'mio linear project list --query launch --json',
       'mio linear project list --workspace all --json'
     ]
-  },
-  {
-    path: ['linear', 'list'],
-    summary: 'List Linear issues for task triage',
-    usage:
-      'mio linear list [--filter assigned|created|all|completed|open] [--team <key|id>] [--limit <n>] [--workspace <id>|all] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'filter', 'team', 'limit', 'workspace'],
-    examples: ['mio linear list --filter assigned --limit 10 --json']
-  },
+  }),
+  commandSpec(
+    'linear list [--filter assigned|created|all|completed|open] [--team <key|id>] [--limit <n>] [--workspace <id>|all]',
+    {
+      summary: 'List Linear issues for task triage',
+      examples: ['mio linear list --filter assigned --limit 10 --json']
+    }
+  ),
   {
     path: ['linear', 'status', 'set'],
     summary: 'Set a Linear issue status',
@@ -255,34 +240,16 @@ export const LINEAR_COMMAND_SPECS: CommandSpec[] = [
       'mio linear attach --current --url https://example.com/review/123 --json'
     ]
   },
-  {
-    path: ['linear', 'create'],
-    summary: 'Create a Linear issue',
-    usage:
-      'mio linear create --title <title> [--body <text> | --body-file <path|->] [--team <key|id>] [--project <projectId-or-exact-name>] [--state <stateId|exact-name>] [--assignee me|<userId>] [--priority none|low|medium|high|urgent] [--estimate <number>] [--due-date <yyyy-mm-dd>] [--label <labelId-or-exact-name>]... [--parent <id> | --parent-current] [--write-id <uuid>] [--workspace <id>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'title',
-      'body',
-      'body-file',
-      'team',
-      'project',
-      'state',
-      'assignee',
-      'priority',
-      'estimate',
-      'due-date',
-      'label',
-      'parent',
-      'parent-current',
-      'write-id',
-      'workspace'
-    ],
-    repeatableFlags: ['label'],
-    examples: [
-      'mio linear create --title "Investigate flaky login" --team ENG --project "Launch"',
-      'mio linear create --title "Follow-up bug" --parent-current --body-file - --json'
-    ],
-    notes: ['Use --body-file - to read multiline issue bodies from stdin.']
-  }
+  commandSpec(
+    'linear create --title <title> [--body <text> | --body-file <path|->] [--team <key|id>] [--project <projectId-or-exact-name>] [--state <stateId|exact-name>] [--assignee me|<userId>] [--priority none|low|medium|high|urgent] [--estimate <number>] [--due-date <yyyy-mm-dd>] [--label <labelId-or-exact-name>]... [--parent <id> | --parent-current] [--write-id <uuid>] [--workspace <id>]',
+    {
+      summary: 'Create a Linear issue',
+      repeatableFlags: ['label'],
+      examples: [
+        'mio linear create --title "Investigate flaky login" --team ENG --project "Launch"',
+        'mio linear create --title "Follow-up bug" --parent-current --body-file - --json'
+      ],
+      notes: ['Use --body-file - to read multiline issue bodies from stdin.']
+    }
+  )
 ]

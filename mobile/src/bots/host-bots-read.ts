@@ -21,7 +21,7 @@ import {
 import type { RpcResponse } from '../transport/rpc/rpc-wire-types'
 import type { SendRequestOptions } from '../transport/rpc/unvalidated-rpc-request-port'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 import { noteListedBots } from './bot-avatar-uploads'
 import { pendingHostBotReads, publishHostBots, type PendingHostBotRead } from './host-bot-store'
@@ -227,15 +227,10 @@ export async function readHostBots(
   }
 }
 
-const botHomeChatOpen = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.chat.open',
-    method: 'bots.chat.open',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-home-chat', z.object({ sessionId: z.string().min(1) }))
-  })
-)
+const botHomeChatOpen = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.chat.open',
+  read: rpcResultVariant('bot-home-chat', z.object({ sessionId: z.string().min(1) }))
+})
 
 // The desktop's open: a bot that never ran has no Home Chat until the host starts one. Bots switched off refuse; the workspace still opens.
 /** This account's Home Chat with the agent, started by the host on first open (a shared agent's host

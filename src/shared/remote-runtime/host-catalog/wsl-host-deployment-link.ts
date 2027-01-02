@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 /** The characters `wsl --import` accepts; the name is what `wsl.exe -d` takes. */
 export const WslDistroNameSchema = lazyZodSchema(() =>
@@ -17,16 +17,14 @@ export const WslDistroIdSchema = lazyZodSchema(() =>
 const PortSchema = lazyZodSchema(() => z.number().int().min(1).max(65_535))
 
 /** A managed miod Mio deployed into a WSL distro and reaches through a `wsl.exe` stdio bridge. */
-export const MiodWslDeploymentLinkSchema = lazyZodSchema(() =>
-  z.object({
-    kind: z.literal('wsl'),
-    distro: WslDistroNameSchema,
-    distroId: WslDistroIdSchema.optional(),
-    /** The desktop loopback port the bridge listens on; the pairing endpoint points here. */
-    localPort: PortSchema,
-    /** miod's listen port inside the distro, which each bridge connection dials. */
-    remotePort: PortSchema
-  })
-)
+export const MiodWslDeploymentLinkSchema = lazyZodObject(() => ({
+  kind: z.literal('wsl'),
+  distro: WslDistroNameSchema,
+  distroId: WslDistroIdSchema.optional(),
+  /** The desktop loopback port the bridge listens on; the pairing endpoint points here. */
+  localPort: PortSchema,
+  /** miod's listen port inside the distro, which each bridge connection dials. */
+  remotePort: PortSchema
+}))
 
 export type MiodWslDeploymentLink = z.infer<typeof MiodWslDeploymentLinkSchema>

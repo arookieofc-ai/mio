@@ -217,7 +217,7 @@ export function closeQuestionsForDispatch(this: OrchestrationDb, dispatchId: str
   return rows.map((row) => row.message_id)
 }
 
-const questionThreadsMethods = {
+export const questionThreadsMethods = {
   createQuestion,
   getQuestion,
   getQuestionRaw,
@@ -227,7 +227,3 @@ const questionThreadsMethods = {
 }
 
 export type QuestionThreadsMethods = typeof questionThreadsMethods
-
-export function attachQuestionThreads(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, questionThreadsMethods)
-}

@@ -1,5 +1,5 @@
-import type { QuickCreationExecutionInput } from '../composer-model'
-
+import type { ComposerTargetState } from '../composer-target-state-contract'
+import type { ComposerModel } from '../composer-model'
 import { resolveQuickCreateLinkedWorkItemPrompt } from '@/lib/work-items/linked-work-item-context'
 import { useCallback } from 'react'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
@@ -15,24 +15,25 @@ import { buildQuickCreationRequest, type QuickSubmitOptions } from './quick-crea
 import type { PendingSmartGitHubSubmitResolution } from '../linked-work-items/source-selection-decisions'
 import { resolveAgentSessionLaunchRoute } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 
-export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
+export function useQuickCreationExecution(
+  targetState: ComposerTargetState,
+  {
+    prepareQuickSubmit,
+    resetForNextCreate
+  }: Pick<ComposerModel, 'prepareQuickSubmit' | 'resetForNextCreate'>
+) {
   const {
     clearNewWorkspaceDraft,
-    createMultiple,
-    effectivePresetId,
+    isSubmissionCancelled,
+    onCreated,
+    persistDraft,
+    settings,
+    telemetrySource
+  } = targetState.composerTargetStore
+  const { resolvedInitialWorkspaceStatus } = targetState.initialTargetState
+  const {
     ephemeralVmRecipes,
     ephemeralVmsEnabled,
-    isSubmissionCancelled,
-    linkedGitLabIssue,
-    linkedGitLabMR,
-    normalizedSparseDirectories,
-    onCreated,
-    parentWorktreeId,
-    persistDraft,
-    persistSetupAgentStartupPolicy,
-    prepareQuickSubmit,
-    resetForNextCreate,
-    resolvedInitialWorkspaceStatus,
     selectedEphemeralVmRecipeId,
     selectedRepoAgentLaunchFact,
     selectedRepoExecutionHostId,
@@ -40,12 +41,13 @@ export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
     selectedRepoIsRemote,
     selectedRepoTarget,
     selectedRepoStartupShell,
-    selectedWorkspaceTarget,
-    settings,
-    sparseEnabled,
-    taskSourceContext,
-    telemetrySource
-  } = input
+    selectedWorkspaceTarget
+  } = targetState.runtimeTargetSelection
+  const { taskSourceContext } = targetState.sourceContextState
+  const { linkedGitLabIssue, linkedGitLabMR, parentWorktreeId } = targetState.workspaceIdentityState
+  const { createMultiple, sparseEnabled } = targetState.asyncComposerState
+  const { persistSetupAgentStartupPolicy } = targetState.providerRuntimeSync
+  const { effectivePresetId, normalizedSparseDirectories } = targetState.derivedComposerState
 
   const executeQuickCreation = useCallback(
     async (

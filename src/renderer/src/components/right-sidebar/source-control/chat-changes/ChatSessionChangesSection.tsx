@@ -17,50 +17,36 @@ import { ChatDiffTimeline } from './ChatDiffTimeline'
 import { buildConcurrentFileOverlap } from './concurrent-file-overlap-model'
 import { ConcurrentFileOverlapPanel } from './ConcurrentFileOverlapPanel'
 
+import type { ChatChangesViewMode } from './chat-changes-projection'
 import { useChatChangesView } from './use-chat-changes-view'
 
 export function ChatSessionChangesSection(props: Parameters<typeof useChatChangesView>[0]) {
   const t = useTranslate()
+  const view = useChatChangesView(props)
   const {
     record,
-    hasChatTab,
-    inlineFilterExpanded,
-    setInlineFilterExpanded,
     filterQuery,
-    handleFilterChange,
-    viewMode,
-    expandedFiles,
-    toggleFile,
-    foldOverrides,
-    defaultOpenTurnKey,
-    toggleTurnSection,
     rootPath,
+    viewMode,
     fileLinkContext,
     activeTurnKey,
     activeTurnIndex,
     activeTurnMeta,
-    currentTurnFiles,
-    sessionFiles,
-    byTurnSections,
     timeline,
     timelineSelection,
-    timelineSelectedTurnKey,
-    handleTimelineSelect,
-    handleOpenFile,
-    handleReveal,
-    selectMode,
-    stepTurn,
-    handleToggleCurrentTurnFile,
-    handleRevealCurrentTurn,
-    handleToggleSessionFile,
-    handleRevealSession,
-    resolvedChatTitle,
-    normalizedFilter,
-    hasAnyChanges,
-    modeItems,
-    emptyHint,
-    showInlineFilter
-  } = useChatChangesView(props)
+    chatTitle
+  } = view
+  const { emptyHint, showInlineFilter = false } = props
+  const resolvedChatTitle =
+    chatTitle ?? t('components.rightSidebar.chatChanges.untitledChat', 'Chat session')
+  const normalizedFilter = filterQuery.trim()
+  const hasAnyChanges = Boolean(record && record.sessionSummary.fileCount > 0)
+
+  const modeItems: { id: ChatChangesViewMode; label: string }[] = [
+    { id: 'current-turn', label: t('components.rightSidebar.chatChanges.modeTurn', 'Turn') },
+    { id: 'by-turn', label: t('components.rightSidebar.chatChanges.modeByTurn', 'By turn') },
+    { id: 'session', label: t('components.rightSidebar.chatChanges.modeSession', 'Session') }
+  ]
   const byTurnListRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -98,7 +84,7 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
   )
   const renderFiles = (session: boolean) => (
     <div className="py-1">
-      {(session ? sessionFiles : currentTurnFiles).map((file) => (
+      {(session ? view.sessionFiles : view.currentTurnFiles).map((file) => (
         <ChatChangeFileRow
           key={session ? file.path : `${activeTurnKey}:${file.path}`}
           file={file}
@@ -106,11 +92,11 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
           fileLinkContext={fileLinkContext}
           expanded={
             (session || activeTurnKey !== null) &&
-            expandedFiles.has(`${session ? 'session' : activeTurnKey}\0${file.path}`)
+            view.expandedFiles.has(`${session ? 'session' : activeTurnKey}\0${file.path}`)
           }
-          onToggle={session ? handleToggleSessionFile : handleToggleCurrentTurnFile}
-          onOpenFile={handleOpenFile}
-          onReveal={session ? handleRevealSession : handleRevealCurrentTurn}
+          onToggle={session ? view.handleToggleSessionFile : view.handleToggleCurrentTurnFile}
+          onOpenFile={view.handleOpenFile}
+          onReveal={session ? view.handleRevealSession : view.handleRevealCurrentTurn}
         />
       ))}
     </div>
@@ -121,13 +107,13 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
         className="flex flex-col gap-1.5 border-b border-border/70 px-3 py-2"
         data-testid="chat-session-changes-header"
       >
-        {showInlineFilter && inlineFilterExpanded ? (
+        {showInlineFilter && view.inlineFilterExpanded ? (
           <div className="flex min-w-0 items-center gap-1.5">
             <SourceControlFilterRow
               filterQuery={filterQuery}
-              filterExpanded={inlineFilterExpanded}
-              onFilterQueryChange={handleFilterChange}
-              onFilterExpandedChange={setInlineFilterExpanded}
+              filterExpanded={view.inlineFilterExpanded}
+              onFilterQueryChange={view.handleFilterChange}
+              onFilterExpandedChange={view.setInlineFilterExpanded}
             />
           </div>
         ) : (
@@ -166,8 +152,8 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
             {showInlineFilter ? (
               <SourceControlFilterToggle
                 filterQuery={filterQuery}
-                filterExpanded={inlineFilterExpanded}
-                onFilterExpandedChange={setInlineFilterExpanded}
+                filterExpanded={view.inlineFilterExpanded}
+                onFilterExpandedChange={view.setInlineFilterExpanded}
                 embedded={false}
                 className="size-5"
               />
@@ -180,7 +166,7 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
           ariaLabel={t('components.rightSidebar.chatChanges.viewModeLabel', 'Chat changes view')}
           layout="grid"
           size="xs"
-          onValueChange={selectMode}
+          onValueChange={view.selectMode}
           options={modeItems.map((item) => ({
             value: item.id,
             label: item.label,
@@ -196,7 +182,7 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
         />
       ) : null}
 
-      {!hasChatTab && !hasAnyChanges ? (
+      {!view.hasChatTab && !hasAnyChanges ? (
         <div className="flex flex-1 items-center justify-center px-4 py-8 text-center text-xs text-muted-foreground">
           {emptyHint ??
             t(
@@ -230,7 +216,7 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
                       'components.rightSidebar.chatChanges.previousTurn',
                       'Previous turn'
                     )}
-                    onClick={() => stepTurn(-1)}
+                    onClick={() => view.stepTurn(-1)}
                   >
                     <ChevronLeft className="size-3.5" />
                   </Button>
@@ -251,7 +237,7 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
                     className="size-5 shrink-0"
                     disabled={activeTurnIndex < 0 || activeTurnIndex >= record.turnOrder.length - 1}
                     aria-label={t('components.rightSidebar.chatChanges.nextTurn', 'Next turn')}
-                    onClick={() => stepTurn(1)}
+                    onClick={() => view.stepTurn(1)}
                   >
                     <ChevronRight className="size-3.5" />
                   </Button>
@@ -263,7 +249,7 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
             </div>
           ) : null}
 
-          {currentTurnFiles.length === 0 ? (
+          {view.currentTurnFiles.length === 0 ? (
             <div className="px-4 py-6 text-center text-xs text-muted-foreground">
               {normalizedFilter
                 ? t('components.rightSidebar.chatChanges.noMatchingFiles', 'No matching files.')
@@ -277,7 +263,7 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
           )}
         </div>
       ) : viewMode === 'by-turn' ? (
-        byTurnSections.length === 0 ? (
+        timeline.steps.length === 0 ? (
           <div className="px-4 py-6 text-center text-xs text-muted-foreground">
             {t('components.rightSidebar.chatChanges.noMatchingFiles', 'No matching files.')}
           </div>
@@ -288,11 +274,11 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
                 <ChatDiffTimeline
                   timeline={timeline}
                   rootPath={rootPath}
-                  selectedTurnKey={timelineSelectedTurnKey}
+                  selectedTurnKey={view.timelineSelectedTurnKey}
                   canOpenFiles={fileLinkContext !== null}
-                  onSelectTurn={handleTimelineSelect}
-                  onReveal={handleReveal}
-                  onOpenFile={handleOpenFile}
+                  onSelectTurn={view.handleTimelineSelect}
+                  onReveal={view.handleReveal}
+                  onOpenFile={view.handleOpenFile}
                 />
                 <ChatChangesHotspotMap
                   record={record}
@@ -300,15 +286,18 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
                   rootPath={rootPath}
                   tabId={record.tabId}
                   canOpen={fileLinkContext !== null}
-                  onReveal={handleReveal}
+                  onReveal={view.handleReveal}
                 />
               </>
             ) : null}
             <div ref={byTurnListRef} className="divide-y divide-border/50">
-              {byTurnSections.map((section) => {
+              {timeline.steps.toReversed().map((section) => {
+                // The header counts the whole turn even when the timeline filters its files.
+                const diff = record?.turnDiffs.get(section.turnKey)
                 const isOpen =
                   Boolean(normalizedFilter) ||
-                  (foldOverrides.get(section.turnKey) ?? section.turnKey === defaultOpenTurnKey)
+                  (view.foldOverrides.get(section.turnKey) ??
+                    section.turnKey === view.defaultOpenTurnKey)
                 return (
                   <ChatChangesTurnSection
                     key={section.turnKey}
@@ -316,23 +305,23 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
                     turnNumber={section.turnNumber}
                     promptPreview={section.promptPreview}
                     files={section.files}
-                    added={section.added}
-                    removed={section.removed}
+                    added={diff?.added ?? section.added}
+                    removed={diff?.removed ?? section.removed}
                     rootPath={rootPath}
                     fileLinkContext={fileLinkContext}
                     isOpen={isOpen}
-                    expandedFiles={expandedFiles}
-                    onToggleSection={toggleTurnSection}
-                    onToggleFile={toggleFile}
-                    onOpenFile={handleOpenFile}
-                    onReveal={handleReveal}
+                    expandedFiles={view.expandedFiles}
+                    onToggleSection={view.toggleTurnSection}
+                    onToggleFile={view.toggleFile}
+                    onOpenFile={view.handleOpenFile}
+                    onReveal={view.handleReveal}
                   />
                 )
               })}
             </div>
           </div>
         )
-      ) : sessionFiles.length === 0 ? (
+      ) : view.sessionFiles.length === 0 ? (
         <div className="px-4 py-6 text-center text-xs text-muted-foreground">
           {t('components.rightSidebar.chatChanges.noMatchingFiles', 'No matching files.')}
         </div>

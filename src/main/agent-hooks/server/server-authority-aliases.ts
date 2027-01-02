@@ -71,28 +71,6 @@ export abstract class AgentHookServerAuthorityAliases extends AgentHookServerAut
     return fallbackPaneKey
   }
 
-  canTransferPaneAuthority(
-    fromPaneKey: string,
-    ptyId: string | undefined,
-    ownsPty: (physicalPaneKey: string, ptyId: string) => boolean
-  ): boolean {
-    if (!isValidPaneKey(fromPaneKey)) {
-      return false
-    }
-    const ownerPaneKey = this.resolvePaneKeyAlias(fromPaneKey)
-    const physicalPaneKey = this.getPhysicalPaneKeyForAuthority(fromPaneKey, ptyId)
-    const alias = this.legacyPaneKeyAliases.get(physicalPaneKey)
-    if (ptyId) {
-      return Boolean(
-        (alias?.authorityVerified && alias.ptyId === ptyId) ||
-        ownsPty(physicalPaneKey, ptyId) ||
-        (ownerPaneKey !== physicalPaneKey && ownsPty(ownerPaneKey, ptyId))
-      )
-    }
-    // Status does not prove PTY ownership; ID-less moves require a verified alias.
-    return alias?.authorityVerified === true
-  }
-
   registerPaneKeyAlias(
     legacyPaneKey: string,
     stablePaneKey: string,
@@ -250,15 +228,6 @@ export abstract class AgentHookServerAuthorityAliases extends AgentHookServerAut
     if (evidenceObservedAt !== undefined) {
       this.evidenceObservedAtByPaneKey.delete(previousOwnerPaneKey)
       this.evidenceObservedAtByPaneKey.set(toPaneKey, evidenceObservedAt)
-    }
-    const authorityObservation = this.currentAuthorityObservations.get(previousOwnerPaneKey)
-    if (authorityObservation) {
-      const owner = parsePaneKey(toPaneKey)
-      this.currentAuthorityObservations.delete(previousOwnerPaneKey)
-      this.currentAuthorityObservations.set(
-        toPaneKey,
-        Object.freeze({ ...authorityObservation, paneKey: toPaneKey, tabId: owner?.tabId })
-      )
     }
     const promptDedupe = this.promptSentDedupeByPaneKey.get(previousOwnerPaneKey)
     if (promptDedupe !== undefined) {

@@ -299,7 +299,7 @@ export async function takeOverWorkspace(
   return sessionId
 }
 
-export { readBotAvatarPng, readBotGenerationRevision, uploadBotAvatar } from './bot-avatar-rpc'
+export { readBotAvatarPng, uploadBotAvatar } from './bot-avatar-rpc'
 
 export async function deleteBot(
   bot: BotRef,

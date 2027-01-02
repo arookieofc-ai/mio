@@ -1,4 +1,5 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { AGENT_SESSION_USAGE_LIMIT_AUTO_CONTINUE_RUNTIME_CAPABILITY } from '../../../../../shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
@@ -25,7 +26,6 @@ import { needsPromptHistory } from '@/components/native-chat/prompt-history/prom
 import { setPromptHistoryEnabled } from '@/components/native-chat/prompt-history/prompt-history'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
-import { NativeChatUsageLimitContinueSetting } from './NativeChatUsageLimitContinueSetting'
 import { NativeChatHostSwitchSetting } from './NativeChatHostSwitchSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { getChatBehaviorEntriesByKey, getChatBehaviorTitle } from './chat-behavior-search'
@@ -35,9 +35,7 @@ import { matchesSettingsSearch } from '../search/settings-search'
 // Edit this machine’s runtime; older paired hosts ignore queueing and send follow-ups immediately.
 const STRUCTURED_CHAT_HOST: RuntimeClientTarget = { kind: 'local' }
 
-type ChatBehaviorSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type ChatBehaviorSettingProps = SettingsBinding & {
   /** The host picked in Settings; host-run switches read and write it. */
   hostScope: SettingsHostScope
   forceVisible?: boolean
@@ -49,6 +47,7 @@ export function ChatBehaviorSetting({
   hostScope,
   forceVisible = false
 }: ChatBehaviorSettingProps): React.JSX.Element | null {
+  const binding = { settings, updateSettings }
   const t = useTranslate()
   const typedPermissions = useChatSettingsOwnPermissions()
   const query = useAppStore((state) => state.settingsSearchQuery)
@@ -93,30 +92,19 @@ export function ChatBehaviorSetting({
   const promptSuggestions = nativeChatShowsPromptSuggestions(settings)
   return (
     <SettingsGroup id="chat-behavior" title={getChatBehaviorTitle(t)}>
-      <ChatPermissionSetting
-        settings={settings}
-        updateSettings={updateSettings}
-        forceVisible={forceVisible}
-      />
-      <SearchableSetting
+      <ChatPermissionSetting {...binding} forceVisible={forceVisible} />
+      <SearchableSwitch
         {...entries.resumeOnRestart}
         id={entries.resumeOnRestart.targetSectionId}
         forceVisible={forceVisible}
         className="max-w-none"
-      >
-        <SettingsSwitchRow
-          label={entries.resumeOnRestart.title}
-          description={entries.resumeOnRestart.description}
-          checked={resumeOnRestartEnabled}
-          ariaLabel={t(
-            'auto.components.settings.ExperimentalPane.nativeChat.resumeToggleLabel',
-            'Toggle automatic resume after a restart'
-          )}
-          onChange={() =>
-            updateSettings({ nativeChatResumeWorkOnRestart: !resumeOnRestartEnabled })
-          }
-        />
-      </SearchableSetting>
+        checked={resumeOnRestartEnabled}
+        ariaLabel={t(
+          'auto.components.settings.ExperimentalPane.nativeChat.resumeToggleLabel',
+          'Toggle automatic resume after a restart'
+        )}
+        onChange={() => updateSettings({ nativeChatResumeWorkOnRestart: !resumeOnRestartEnabled })}
+      />
       <SearchableSetting
         {...entries.idleStop}
         id={entries.idleStop.targetSectionId}
@@ -124,8 +112,7 @@ export function ChatBehaviorSetting({
         className="max-w-none"
       >
         <NativeChatIdleStopSetting
-          settings={settings}
-          updateSettings={updateSettings}
+          {...binding}
           hostScope={hostScope}
           title={entries.idleStop.title}
           description={entries.idleStop.description}
@@ -138,9 +125,14 @@ export function ChatBehaviorSetting({
           forceVisible={forceVisible}
           className="max-w-none"
         >
-          <NativeChatUsageLimitContinueSetting
+          <NativeChatHostSwitchSetting
+            settingKey="nativeChatAutoContinueAfterUsageLimit"
             settings={settings}
             hostScope={hostScope}
+            ariaLabel={t(
+              'components.settings.nativeChat.usageLimitContinueToggleLabel',
+              'Toggle continuing chats when a usage limit resets'
+            )}
             label={entries.autoContinueAfterUsageLimit.title}
             description={entries.autoContinueAfterUsageLimit.description}
           />
@@ -171,8 +163,7 @@ export function ChatBehaviorSetting({
         className="max-w-none"
       >
         <NativeChatSendShortcutSetting
-          settings={settings}
-          updateSettings={updateSettings}
+          {...binding}
           title={entries.sendShortcut.title}
           description={entries.sendShortcut.description}
         />
@@ -201,108 +192,69 @@ export function ChatBehaviorSetting({
           />
         </SearchableSetting>
       ) : null}
-      <SearchableSetting
+      <SearchableSwitch
         {...entries.scrollToLatestOnSend}
         id={entries.scrollToLatestOnSend.targetSectionId}
         forceVisible={forceVisible}
         className="max-w-none"
-      >
-        <SettingsSwitchRow
-          label={entries.scrollToLatestOnSend.title}
-          description={entries.scrollToLatestOnSend.description}
-          checked={scrollToLatestOnSend}
-          ariaLabel={entries.scrollToLatestOnSend.title}
-          onChange={() => updateSettings({ nativeChatScrollToLatestOnSend: !scrollToLatestOnSend })}
-        />
-      </SearchableSetting>
-      <SearchableSetting
+        checked={scrollToLatestOnSend}
+        onChange={() => updateSettings({ nativeChatScrollToLatestOnSend: !scrollToLatestOnSend })}
+      />
+      <SearchableSwitch
         {...entries.markNewMessages}
         id={entries.markNewMessages.targetSectionId}
         forceVisible={forceVisible}
         className="max-w-none"
-      >
-        <SettingsSwitchRow
-          label={entries.markNewMessages.title}
-          description={entries.markNewMessages.description}
-          checked={markNewMessages}
-          ariaLabel={entries.markNewMessages.title}
-          onChange={() => updateSettings({ nativeChatMarkNewMessages: !markNewMessages })}
-        />
-      </SearchableSetting>
-      <SearchableSetting
+        checked={markNewMessages}
+        onChange={() => updateSettings({ nativeChatMarkNewMessages: !markNewMessages })}
+      />
+      <SearchableSwitch
         {...entries.linkPreviews}
         id={entries.linkPreviews.targetSectionId}
         forceVisible={forceVisible}
         className="max-w-none"
-      >
-        <SettingsSwitchRow
-          label={entries.linkPreviews.title}
-          description={entries.linkPreviews.description}
-          checked={linkPreviewsEnabled}
-          ariaLabel={t(
-            'components.settings.nativeChat.linkPreviewsToggleLabel',
-            'Toggle link previews'
-          )}
-          onChange={() => updateSettings({ nativeChatLinkPreviews: !linkPreviewsEnabled })}
-        />
-      </SearchableSetting>
-      <SearchableSetting
+        checked={linkPreviewsEnabled}
+        ariaLabel={t(
+          'components.settings.nativeChat.linkPreviewsToggleLabel',
+          'Toggle link previews'
+        )}
+        onChange={() => updateSettings({ nativeChatLinkPreviews: !linkPreviewsEnabled })}
+      />
+      <SearchableSwitch
         {...entries.composerSpellcheck}
         id={entries.composerSpellcheck.targetSectionId}
         forceVisible={forceVisible}
         className="max-w-none"
-      >
-        <SettingsSwitchRow
-          label={entries.composerSpellcheck.title}
-          description={entries.composerSpellcheck.description}
-          checked={composerSpellcheckEnabled}
-          ariaLabel={entries.composerSpellcheck.title}
-          onChange={() =>
-            updateSettings({ nativeChatComposerSpellcheck: !composerSpellcheckEnabled })
-          }
-        />
-      </SearchableSetting>
+        checked={composerSpellcheckEnabled}
+        onChange={() =>
+          updateSettings({ nativeChatComposerSpellcheck: !composerSpellcheckEnabled })
+        }
+      />
       {promptHistoryOffered ? (
-        <SearchableSetting
+        <SearchableSwitch
           {...entries.promptHistory}
           id={entries.promptHistory.targetSectionId}
           forceVisible={forceVisible}
           className="max-w-none"
-        >
-          <SettingsSwitchRow
-            label={entries.promptHistory.title}
-            description={entries.promptHistory.description}
-            checked={promptHistoryEnabled}
-            ariaLabel={entries.promptHistory.title}
-            onChange={() => void setPromptHistoryEnabled(!promptHistoryEnabled)}
-          />
-        </SearchableSetting>
+          checked={promptHistoryEnabled}
+          onChange={() => void setPromptHistoryEnabled(!promptHistoryEnabled)}
+        />
       ) : null}
-      <SearchableSetting
+      <SearchableSwitch
         {...entries.promptSuggestions}
         id={entries.promptSuggestions.targetSectionId}
         forceVisible={forceVisible}
         className="max-w-none"
-      >
-        <SettingsSwitchRow
-          label={entries.promptSuggestions.title}
-          description={entries.promptSuggestions.description}
-          checked={promptSuggestions}
-          ariaLabel={entries.promptSuggestions.title}
-          onChange={() => updateSettings({ nativeChatPromptSuggestions: !promptSuggestions })}
-        />
-      </SearchableSetting>
+        checked={promptSuggestions}
+        onChange={() => updateSettings({ nativeChatPromptSuggestions: !promptSuggestions })}
+      />
       <SearchableSetting
         {...entries.shellEnvironment}
         id={entries.shellEnvironment.targetSectionId}
         forceVisible={forceVisible}
         className="max-w-none"
       >
-        <NativeChatShellEnvironmentSetting
-          settings={settings}
-          updateSettings={updateSettings}
-          hostScope={hostScope}
-        />
+        <NativeChatShellEnvironmentSetting {...binding} hostScope={hostScope} />
       </SearchableSetting>
     </SettingsGroup>
   )

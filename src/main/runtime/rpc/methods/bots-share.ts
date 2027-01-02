@@ -8,7 +8,8 @@ import {
   BotShareStop
 } from '../../../../shared/rpc-contract/bots-share-params'
 import type { MioRuntimeService } from '../../mio-runtime'
-import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import { InvalidArgumentError, type RpcContext } from '../core'
 
 export const BOT_SHARE_UNKNOWN_CALLER = 'Share a bot from Mio or its `mio` CLI.'
 
@@ -36,11 +37,10 @@ function botOf(runtime: MioRuntimeService, botId: string): Bot {
 }
 
 export const BOT_SHARE_METHODS = [
-  defineMethod({
-    name: 'bots.share.prepare',
-    permission: 'workspace',
-    params: BotSharePrepare,
-    handler: async (
+  workspaceMethod(
+    'bots.share.prepare',
+    BotSharePrepare,
+    async (
       { botId, setupNote, last, localOnly, skillsSession, reuseSkills, ...selection },
       context
     ) =>
@@ -51,46 +51,34 @@ export const BOT_SHARE_METHODS = [
         session: skillsSession,
         reuseSkills
       })
-  }),
-  defineMethod({
-    name: 'bots.share.publish',
-    permission: 'workspace',
-    params: BotSharePublish,
-    handler: async ({ botId, candidateId, setupNote = '', link }, context) => {
+  ),
+  workspaceMethod(
+    'bots.share.publish',
+    BotSharePublish,
+    async ({ botId, candidateId, setupNote = '', link }, context) => {
       const bot = authorizedBot(context, botId)
       const shares = await context.runtime.botShares()
       return link
         ? shares.update(bot, candidateId, setupNote, link)
         : shares.publish(bot, candidateId, setupNote)
     }
-  }),
-  defineMethod({
-    name: 'bots.share.view',
-    permission: 'workspace',
-    params: BotSharePartView,
-    handler: async ({ botId, candidateId, part }, context) => ({
+  ),
+  workspaceMethod(
+    'bots.share.view',
+    BotSharePartView,
+    async ({ botId, candidateId, part }, context) => ({
       files: await (
         await context.runtime.botShares()
       ).view(authorizedBot(context, botId), candidateId, part)
     })
+  ),
+  workspaceMethod('bots.share.stop', BotShareStop, async ({ shareId, botId }, context) => {
+    assertTrustedCaller(context)
+    return (await context.runtime.botShares()).stop(shareId, botId)
   }),
-  defineMethod({
-    name: 'bots.share.stop',
-    permission: 'workspace',
-    params: BotShareStop,
-    handler: async ({ shareId, botId }, context) => {
-      assertTrustedCaller(context)
-      return (await context.runtime.botShares()).stop(shareId, botId)
-    }
-  }),
-  defineMethod({
-    name: 'bots.share.status',
-    permission: 'workspace',
-    params: BotShareStatusParams,
-    // Every live bot link the owner has; botShareStatusOf reads one bot's from it.
-    handler: async ({ botId }, context) => {
-      assertTrustedCaller(context)
-      return (await context.runtime.botShares()).list(context.runtime.bots.list(), botId)
-    }
+  // Every live bot link the owner has; botShareStatusOf reads one bot's from it.
+  workspaceMethod('bots.share.status', BotShareStatusParams, async ({ botId }, context) => {
+    assertTrustedCaller(context)
+    return (await context.runtime.botShares()).list(context.runtime.bots.list(), botId)
   })
 ]

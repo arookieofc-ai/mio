@@ -15,6 +15,7 @@ const PRESSURED_SESSION_HIGH_WATER_BYTES = 64 * 1024
 const PRESSURED_SESSION_LOW_WATER_BYTES = 32 * 1024
 
 type StallReason = 'input' | 'timeout' | 'released' | 'terminating' | 'exited'
+const EMPTY_QUEUED_METADATA_BYTES: ReadonlyMap<string, number> = new Map()
 
 type DaemonStreamBackpressureOptions = Pick<
   DaemonStreamDataBatcherOptions,
@@ -63,7 +64,7 @@ export class DaemonStreamBackpressure {
   setQueued(
     clientId: string,
     queuedChars: ReadonlyMap<string, number>,
-    queuedMetadataBytes: ReadonlyMap<string, number> = new Map(),
+    queuedMetadataBytes: ReadonlyMap<string, number> = EMPTY_QUEUED_METADATA_BYTES,
     changedSessionId?: string
   ): void {
     const client = this.clients.getOrCreate(clientId)
@@ -203,12 +204,16 @@ export class DaemonStreamBackpressure {
       return
     }
     // Resume ordinary pausing only after the session has no remaining backlog.
-    for (const sessions of [this.stallReleasedSessions, this.unpausableSessions]) {
-      for (const sessionId of sessions) {
-        if (!accountedSessions.has(sessionId)) {
-          sessions.delete(sessionId)
-          this.dropRecordIfUnused(sessionId)
-        }
+    for (const sessionId of this.stallReleasedSessions) {
+      if (!accountedSessions.has(sessionId)) {
+        this.stallReleasedSessions.delete(sessionId)
+        this.dropRecordIfUnused(sessionId)
+      }
+    }
+    for (const sessionId of this.unpausableSessions) {
+      if (!accountedSessions.has(sessionId)) {
+        this.unpausableSessions.delete(sessionId)
+        this.dropRecordIfUnused(sessionId)
       }
     }
   }

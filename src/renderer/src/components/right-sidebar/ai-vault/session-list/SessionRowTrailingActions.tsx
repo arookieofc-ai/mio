@@ -45,28 +45,12 @@ export function SessionRowTrailingActions({
   detailsExpanded,
   detailsId,
   detailsTooltip,
-  resumeDisabled,
   resumeHidden = false,
-  resumeLabel,
   worktreeInfo,
   onToggleDetails,
-  onJumpToOriginalPane,
-  showJumpToWorktree,
-  onJumpToWorktree,
-  onResume,
-  onContinueInNewSession,
-  onResumeInNewChat,
-  onResumeInNewCli,
-  onCopyResume,
-  onCopyId,
-  onCopyPath,
-  onOpenLog,
-  onRevealLog,
-  onOpenCwd,
-  onRevealArtifacts,
-  deleteBlockedReason,
   onRequestDelete,
-  actionsHidden = false
+  actionsHidden = false,
+  ...actions
 }: Omit<
   React.ComponentProps<typeof SessionActionMenuItems>,
   'menuKind' | 'jumpWorkspaceId' | 'onDelete'
@@ -83,6 +67,15 @@ export function SessionRowTrailingActions({
   /** Only the details toggle shows. */
   actionsHidden?: boolean
 }) {
+  const {
+    resumeDisabled,
+    resumeLabel,
+    onJumpToOriginalPane,
+    showJumpToWorktree,
+    onJumpToWorktree,
+    onResume,
+    onContinueInNewSession
+  } = actions
   const t = useTranslate()
   const jumpToWorktreeTooltip = aiVaultWorktreeJumpTooltip(worktreeInfo, t)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -261,25 +254,9 @@ export function SessionRowTrailingActions({
           </Tooltip>
           <DropdownMenuContent align="end">
             <SessionActionMenuItems
-              resumeDisabled={resumeDisabled}
+              {...actions}
               resumeHidden={resumeHidden}
-              resumeLabel={resumeLabel}
-              onResume={onResume}
-              onContinueInNewSession={onContinueInNewSession}
-              onResumeInNewChat={onResumeInNewChat}
-              onResumeInNewCli={onResumeInNewCli}
-              onJumpToOriginalPane={onJumpToOriginalPane}
-              showJumpToWorktree={showJumpToWorktree}
               jumpWorkspaceId={worktreeInfo?.worktreeId}
-              onJumpToWorktree={onJumpToWorktree}
-              onCopyResume={onCopyResume}
-              onCopyId={onCopyId}
-              onCopyPath={onCopyPath}
-              onOpenLog={onOpenLog}
-              onRevealLog={onRevealLog}
-              onOpenCwd={onOpenCwd}
-              onRevealArtifacts={onRevealArtifacts}
-              deleteBlockedReason={deleteBlockedReason}
               onDelete={onRequestDelete}
             />
           </DropdownMenuContent>

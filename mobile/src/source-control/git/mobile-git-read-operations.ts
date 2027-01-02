@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import type { RpcCompatibleReader } from '../../transport/rpc/rpc-operation-contract'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import {
@@ -11,15 +11,11 @@ import { gitStatusHostPayloadSchema, gitStatusProjectionSchema } from './git-sta
 import type { MobileGitStatusHostPayload as MobileGitStatusResult } from './git-status-reply-schema'
 
 // Changes keeps the host payload; the normalized reader drops rows/nulls malformed status and would alter its display.
-export const gitStatusHostPayloadRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.status-host-payload',
-    method: 'git.status',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('host-status-payload', gitStatusHostPayloadSchema)
-  })
-)
+export const gitStatusHostPayloadRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.status-host-payload',
+  method: 'git.status',
+  read: rpcResultVariant('host-status-payload', gitStatusHostPayloadSchema)
+})
 
 // Unreadable projected status remains null for callers’ fallback paths.
 export const gitStatusProjectionReader: RpcCompatibleReader<
@@ -28,53 +24,33 @@ export const gitStatusProjectionReader: RpcCompatibleReader<
   MobileGitStatusResult | null
 > = rpcResultVariant('normalized-status', gitStatusProjectionSchema)
 
-export const gitStatusProjectionRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.status-normalized',
-    method: 'git.status',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: gitStatusProjectionReader
-  })
-)
+export const gitStatusProjectionRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.status-normalized',
+  method: 'git.status',
+  read: gitStatusProjectionReader
+})
 
-export const gitHistoryRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.history-page',
-    method: 'git.history',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('history-page', gitHistoryResultSchema)
-  })
-)
+export const gitHistoryRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.history-page',
+  method: 'git.history',
+  read: rpcResultVariant('history-page', gitHistoryResultSchema)
+})
 
-export const gitCommitCompareRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.commit-compare-entries',
-    method: 'git.commitCompare',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('commit-compare', gitCommitCompareResultSchema)
-  })
-)
+export const gitCommitCompareRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.commit-compare-entries',
+  method: 'git.commitCompare',
+  read: rpcResultVariant('commit-compare', gitCommitCompareResultSchema)
+})
 
-export const gitBranchCompareRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.branch-compare',
-    method: 'git.branchCompare',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('branch-compare', gitBranchCompareResultSchema)
-  })
-)
+export const gitBranchCompareRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.branch-compare',
+  method: 'git.branchCompare',
+  read: rpcResultVariant('branch-compare', gitBranchCompareResultSchema)
+})
 
 // Older hosts refuse the method; the caller hides the menu item rather than failing.
-export const gitRemoteCommitUrlRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.remote-commit-url',
-    method: 'git.remoteCommitUrl',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('remote-commit-url', z.string().nullable())
-  })
-)
+export const gitRemoteCommitUrlRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.remote-commit-url',
+  method: 'git.remoteCommitUrl',
+  read: rpcResultVariant('remote-commit-url', z.string().nullable())
+})

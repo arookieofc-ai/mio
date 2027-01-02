@@ -43,18 +43,19 @@ export function writeWorktreeSortOrder(
   const hostIds =
     request.hostIds?.length === request.orderedIds.length ? request.hostIds : undefined
   const targets = new Map<string, HostWorktreeTarget | undefined>()
-  request.orderedIds.forEach((worktreeId, index) => {
+  for (let index = 0; index < request.orderedIds.length; index += 1) {
+    const worktreeId = request.orderedIds[index]
     if (targets.has(worktreeId)) {
-      return
+      continue
     }
     // Host-qualified reads can migrate legacy metadata, so check frozen moves first.
     if (isBlocked(worktreeId)) {
       targets.set(worktreeId, undefined)
-      return
+      continue
     }
     if (!hostIds) {
       targets.set(worktreeId, resolveWorktreeMetaOwner(store, worktreeId, repos))
-      return
+      continue
     }
     const named = parseExecutionHostId(hostIds[index])
     const hostId =
@@ -63,14 +64,14 @@ export function writeWorktreeSortOrder(
         : null
     if (hostId) {
       targets.set(worktreeId, hostWorktreeTarget({ id: worktreeId, hostId }))
-      return
+      continue
     }
     // Client-local may mean this server; use unique-owner fallback, while unknown remote hosts stay skipped.
     targets.set(
       worktreeId,
       named?.kind === 'local' ? resolveWorktreeMetaOwner(store, worktreeId, repos) : undefined
     )
-  })
+  }
   const metaFor = (worktreeId: string): WorktreeMeta | undefined => {
     const target = targets.get(worktreeId)
     return target && store.getWorktreeMetaForHost
@@ -78,17 +79,24 @@ export function writeWorktreeSortOrder(
       : store.getWorktreeMeta(worktreeId)
   }
   // Why: an unwritable row's unqualified meta can be a twin's rank, so it must never anchor a partial re-rank.
-  const rerankAll = [...targets].some(
-    ([worktreeId, target]) => !target && store.getWorktreeMeta(worktreeId) !== undefined
-  )
-  return planWorktreeSortOrderUpdates(request.orderedIds, metaFor, now, { rerankAll }).filter(
-    (update) => {
-      const target = targets.get(update.worktreeId)
-      if (!target) {
-        return false
-      }
-      store.setWorktreeMeta(target, { sortOrder: update.sortOrder })
-      return true
+  let rerankAll = false
+  for (const [worktreeId, target] of targets) {
+    if (!target && store.getWorktreeMeta(worktreeId) !== undefined) {
+      rerankAll = true
+      break
     }
-  )
+  }
+  const updates = planWorktreeSortOrderUpdates(request.orderedIds, metaFor, now, { rerankAll })
+  let written = 0
+  for (const update of updates) {
+    const target = targets.get(update.worktreeId)
+    if (!target) {
+      continue
+    }
+    store.setWorktreeMeta(target, { sortOrder: update.sortOrder })
+    updates[written] = update
+    written += 1
+  }
+  updates.length = written
+  return updates
 }

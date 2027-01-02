@@ -1,6 +1,6 @@
 import type React from 'react'
 import { Timer } from 'lucide-react'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { useAppStore } from '../../../../store/index'
 import { Label } from '../../../ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../ui/select'
@@ -10,15 +10,10 @@ import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 
-type AgentCacheTimerSectionProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
-
 export function AgentCacheTimerSection({
   settings,
   updateSettings
-}: AgentCacheTimerSectionProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   return (
     <SettingsGroup

@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../src/shared/events/void-listeners'
 import { isRecord } from '../../../src/shared/validation/is-record'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useEffect, useState, useSyncExternalStore } from 'react'
@@ -75,18 +76,13 @@ let persisted: string | null | undefined
 // A failed boot read looks like an empty one, so the first unpair this launch always removes the key.
 let removedOnce = false
 let writeChain: Promise<void> = Promise.resolve()
-const listeners = new Set<() => void>()
+const listeners = createVoidListeners()
 
 export function getFeedPreviewLayout(): FeedPreviewLayout {
   return layout
 }
 
-export function subscribeFeedPreviewLayout(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
+export const subscribeFeedPreviewLayout = listeners.subscribe
 
 function persist(): void {
   const next = FIELDS.some((field) => layout[field] !== undefined) ? JSON.stringify(layout) : null
@@ -120,9 +116,7 @@ export function seedFeedPreviewLayout(read: Promise<string | null>): void {
       } else {
         persisted = raw
       }
-      for (const listener of listeners) {
-        listener()
-      }
+      listeners.notify()
     },
     () => undefined
   )

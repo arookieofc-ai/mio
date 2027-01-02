@@ -17,6 +17,11 @@ import type {
   GitHubDetailFile
 } from '../mobile-tasks-provider-detail-types'
 import type { TaskItem } from '../mobile-tasks-project-workspace-types'
+import {
+  taskErrorMessage,
+  withGitHubFileViewedState,
+  withGitHubThreadResolved
+} from './mobile-task-github-actions'
 import { deleteDraftIfUnchanged } from './task-draft-rows'
 
 type GitHubTaskItem = Extract<TaskItem, { provider: 'github' }>
@@ -25,8 +30,6 @@ const rerunChecksFailed = (): string =>
   translate('tasks.itemActions.rerunChecksFailed', 'Failed to rerun checks')
 const addReviewCommentFailed = (): string =>
   translate('tasks.itemActions.addReviewCommentFailed', 'Failed to add review comment')
-const errorMessageOr = (err: unknown, fallback: () => string): string =>
-  err instanceof Error ? err.message : fallback()
 
 export type useMobileTasksGithubCheckFileActionsInput = Pick<
   HostedCommentReviewActionsModel,
@@ -101,7 +104,7 @@ export function useMobileTasksGithubCheckFileActions<
         return
       }
       triggerError()
-      setError(errorMessageOr(err, rerunChecksFailed))
+      setError(taskErrorMessage(err, rerunChecksFailed))
     } finally {
       finish()
     }
@@ -159,14 +162,7 @@ export function useMobileTasksGithubCheckFileActions<
       }
       setDetailPayload((current) =>
         current?.provider === 'github' && current.targetKey === githubTaskKey(item.source)
-          ? {
-              ...current,
-              files: current.files.map((candidate) =>
-                candidate.path === file.path
-                  ? { ...candidate, viewerViewedState: viewed ? 'VIEWED' : 'UNVIEWED' }
-                  : candidate
-              )
-            }
+          ? { ...current, files: withGitHubFileViewedState(current.files, file.path, viewed) }
           : current
       )
     } catch (err) {
@@ -175,7 +171,7 @@ export function useMobileTasksGithubCheckFileActions<
       }
       triggerError()
       setError(
-        errorMessageOr(err, () =>
+        taskErrorMessage(err, () =>
           translate('tasks.itemActions.updateViewedStateFailed', 'Failed to update viewed state')
         )
       )
@@ -220,11 +216,7 @@ export function useMobileTasksGithubCheckFileActions<
         current?.provider === 'github' && current.targetKey === githubTaskKey(item.source)
           ? {
               ...current,
-              comments: current.comments.map((candidate) =>
-                candidate.threadId === comment.threadId
-                  ? { ...candidate, isResolved: resolve }
-                  : candidate
-              )
+              comments: withGitHubThreadResolved(current.comments, comment.threadId!, resolve)
             }
           : current
       )
@@ -234,7 +226,7 @@ export function useMobileTasksGithubCheckFileActions<
       }
       triggerError()
       setError(
-        errorMessageOr(err, () =>
+        taskErrorMessage(err, () =>
           translate('tasks.itemActions.updateReviewThreadFailed', 'Failed to update review thread')
         )
       )
@@ -292,7 +284,7 @@ export function useMobileTasksGithubCheckFileActions<
         return
       }
       setError(
-        errorMessageOr(err, () =>
+        taskErrorMessage(err, () =>
           translate('tasks.itemActions.loadFileContentsFailed', 'Failed to load file contents')
         )
       )
@@ -385,7 +377,7 @@ export function useMobileTasksGithubCheckFileActions<
         return
       }
       triggerError()
-      setError(errorMessageOr(err, addReviewCommentFailed))
+      setError(taskErrorMessage(err, addReviewCommentFailed))
     } finally {
       finish()
     }

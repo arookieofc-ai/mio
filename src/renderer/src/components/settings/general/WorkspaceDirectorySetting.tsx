@@ -1,7 +1,7 @@
 import { GENERAL_SETTING_ANCHORS } from './general-setting-anchors'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { FolderOpen, RotateCcw } from 'lucide-react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import {
   getEffectiveHostSetting,
   getHostSettingOverride,
@@ -26,15 +26,10 @@ import {
 } from '../workspaces/directory/host-scoped-setting-scope'
 import { useTranslate } from '@/i18n/use-translate'
 
-type WorkspaceDirectorySettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
-
 export function WorkspaceDirectorySetting({
   settings,
   updateSettings
-}: WorkspaceDirectorySettingProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const { hostOptions } = useSidebarHostScopeOptions()
   const [scope, setScope] = useState<HostSettingScope>(CLIENT_DEFAULT_SCOPE)

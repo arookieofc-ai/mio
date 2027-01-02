@@ -15,8 +15,6 @@ import { readAgentPromptWaitText } from './agent-prompt-submission-verification'
 import type { AgentStatus } from '../../../../shared/agent-status/title/agent-title-core'
 
 export abstract class MioRuntimeWithSerializeAgentPromptSubmission extends MioRuntimeWithPluginHookedTerminalInput {
-  protected abstract getPaneKeyForTerminalHandle(handle: string): string | null
-
   protected async serializeAgentPromptSubmission<T>(
     ptyId: string,
     generation: number,

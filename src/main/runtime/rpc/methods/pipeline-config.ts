@@ -28,92 +28,49 @@ import {
   recordWorkspaceIntentEntry
 } from '../../../intent-ledger/intent-ledger-store'
 import { runParallelMergePreflight } from '../../../orchestration/merge-tree-preflight-runner'
-import { defineMethod } from '../core'
+import { workspaceMethod } from './method-by-permission'
 import { readPipelineAgentResult } from './pipeline-agent-result'
 
 export const PIPELINE_CONFIG_METHODS = [
-  defineMethod({
-    name: 'pipeline.agent.result',
-    permission: 'workspace',
-    params: ReadPipelineAgentResult,
-    handler: readPipelineAgentResult
+  workspaceMethod('pipeline.agent.result', ReadPipelineAgentResult, readPipelineAgentResult),
+  workspaceMethod('pipeline.config.get', GetPipelineConfig, async (params) => {
+    ensurePipelineConfigWatch()
+    return loadPipelineConfig(params.workspaceRoot)
   }),
-  defineMethod({
-    name: 'pipeline.config.get',
-    permission: 'workspace',
-    params: GetPipelineConfig,
-    handler: async (params) => {
-      ensurePipelineConfigWatch()
-      return loadPipelineConfig(params.workspaceRoot)
-    }
+  workspaceMethod('pipeline.gate.checkChanged', RunPipelineCheckGate, async (params) =>
+    runPipelineCheckGate(params)
+  ),
+  workspaceMethod('pipeline.review.run', RunPipelineReview, async (params) =>
+    runOpenCodeReview(params)
+  ),
+  workspaceMethod('pipeline.ci.watch', RunPipelineCiWatch, async (params) =>
+    runPipelineCiWatch(params)
+  ),
+  workspaceMethod('pipeline.pr.merge', RunPipelineMerge, async (params) =>
+    runPipelineMerge(params)
+  ),
+  workspaceMethod('pipeline.intent.list', ListPipelineIntentLedger, async (params) =>
+    listWorkspaceIntentLedger(params.workdir)
+  ),
+  workspaceMethod('pipeline.intent.add', AddPipelineIntentEntry, async (params) => {
+    await recordWorkspaceIntentEntry(params.workdir, {
+      source: 'manual',
+      decision: params.decision,
+      why: params.why,
+      paths: params.paths ?? []
+    })
+    return listWorkspaceIntentLedger(params.workdir)
   }),
-  defineMethod({
-    name: 'pipeline.gate.checkChanged',
-    permission: 'workspace',
-    params: RunPipelineCheckGate,
-    handler: async (params) => runPipelineCheckGate(params)
-  }),
-  defineMethod({
-    name: 'pipeline.review.run',
-    permission: 'workspace',
-    params: RunPipelineReview,
-    handler: async (params) => runOpenCodeReview(params)
-  }),
-  defineMethod({
-    name: 'pipeline.ci.watch',
-    permission: 'workspace',
-    params: RunPipelineCiWatch,
-    handler: async (params) => runPipelineCiWatch(params)
-  }),
-  defineMethod({
-    name: 'pipeline.pr.merge',
-    permission: 'workspace',
-    params: RunPipelineMerge,
-    handler: async (params) => runPipelineMerge(params)
-  }),
-  defineMethod({
-    name: 'pipeline.intent.list',
-    permission: 'workspace',
-    params: ListPipelineIntentLedger,
-    handler: async (params) => listWorkspaceIntentLedger(params.workdir)
-  }),
-  defineMethod({
-    name: 'pipeline.intent.add',
-    permission: 'workspace',
-    params: AddPipelineIntentEntry,
-    handler: async (params) => {
-      await recordWorkspaceIntentEntry(params.workdir, {
-        source: 'manual',
-        decision: params.decision,
-        why: params.why,
-        paths: params.paths ?? []
-      })
-      return listWorkspaceIntentLedger(params.workdir)
-    }
-  }),
-  defineMethod({
-    name: 'pipeline.intent.delete',
-    permission: 'workspace',
-    params: DeletePipelineIntentEntry,
-    handler: async (params) => deleteWorkspaceIntentEntry(params.workdir, params.id)
-  }),
-  defineMethod({
-    name: 'pipeline.intent.export',
-    permission: 'workspace',
-    params: ExportPipelineIntentLedger,
-    handler: async (params) => exportWorkspaceIntentLedgerToRepo(params.workdir)
-  }),
-  defineMethod({
-    name: 'pipeline.parallel.preflight',
-    permission: 'workspace',
-    params: RunParallelMergePreflight,
-    handler: async (params) => runParallelMergePreflight(params)
-  }),
-  defineMethod({
-    name: 'pipeline.factory.reflect',
-    permission: 'workspace',
-    params: RunFactoryReflect,
-    handler: async (params, ctx) =>
-      analyzeWorkspaceFactoryReflect(params.workdir, ctx.runtime.getOrchestrationDb())
-  })
+  workspaceMethod('pipeline.intent.delete', DeletePipelineIntentEntry, async (params) =>
+    deleteWorkspaceIntentEntry(params.workdir, params.id)
+  ),
+  workspaceMethod('pipeline.intent.export', ExportPipelineIntentLedger, async (params) =>
+    exportWorkspaceIntentLedgerToRepo(params.workdir)
+  ),
+  workspaceMethod('pipeline.parallel.preflight', RunParallelMergePreflight, async (params) =>
+    runParallelMergePreflight(params)
+  ),
+  workspaceMethod('pipeline.factory.reflect', RunFactoryReflect, async (params, ctx) =>
+    analyzeWorkspaceFactoryReflect(params.workdir, ctx.runtime.getOrchestrationDb())
+  )
 ]

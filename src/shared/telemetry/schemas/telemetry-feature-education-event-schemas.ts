@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodEnum, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { telemetryEventProperties } from './telemetry-event-properties'
 import {
   CONTEXTUAL_TOUR_OUTCOMES,
@@ -11,19 +11,15 @@ import {
 } from '../../feature-education/feature-education-telemetry'
 import { FEATURE_WALL_SETUP_STEP_IDS } from '../../feature-education/explore/feature-wall-setup-steps'
 
-export const featureEducationSourceSchema = lazyZodSchema(() => z.enum(FEATURE_EDUCATION_SOURCES))
-export const featureEducationContextualTourIdSchema = lazyZodSchema(() =>
-  z.enum(FEATURE_EDUCATION_CONTEXTUAL_TOUR_IDS)
+export const featureEducationSourceSchema = lazyZodEnum(FEATURE_EDUCATION_SOURCES)
+export const featureEducationContextualTourIdSchema = lazyZodEnum(
+  FEATURE_EDUCATION_CONTEXTUAL_TOUR_IDS
 )
-export const setupGuideSourceSchema = lazyZodSchema(() => z.enum(SETUP_GUIDE_SOURCES))
-export const setupGuideCloseOutcomeSchema = lazyZodSchema(() => z.enum(SETUP_GUIDE_CLOSE_OUTCOMES))
-export const setupGuideStepIdSchema = lazyZodSchema(() => z.enum(FEATURE_WALL_SETUP_STEP_IDS))
-export const setupGuideStepIdOrNoneSchema = lazyZodSchema(() =>
-  z.enum([...FEATURE_WALL_SETUP_STEP_IDS, 'none'] as const)
-)
-export const terminalPaneSplitSourceSchema = lazyZodSchema(() =>
-  z.enum(TERMINAL_PANE_SPLIT_SOURCES)
-)
+export const setupGuideSourceSchema = lazyZodEnum(SETUP_GUIDE_SOURCES)
+export const setupGuideCloseOutcomeSchema = lazyZodEnum(SETUP_GUIDE_CLOSE_OUTCOMES)
+export const setupGuideStepIdSchema = lazyZodEnum(FEATURE_WALL_SETUP_STEP_IDS)
+export const setupGuideStepIdOrNoneSchema = lazyZodEnum([...FEATURE_WALL_SETUP_STEP_IDS, 'none'])
+export const terminalPaneSplitSourceSchema = lazyZodEnum(TERMINAL_PANE_SPLIT_SOURCES)
 
 export const contextualTourShownSchema = telemetryEventProperties(() => ({
   tour_id: featureEducationContextualTourIdSchema,
@@ -33,7 +29,7 @@ export const contextualTourShownSchema = telemetryEventProperties(() => ({
 
 export const contextualTourOutcomeSchema = lazyZodSchema(() =>
   z
-    .object({
+    .strictObject({
       tour_id: featureEducationContextualTourIdSchema,
       source: featureEducationSourceSchema,
       outcome: z.enum(CONTEXTUAL_TOUR_OUTCOMES),
@@ -64,7 +60,6 @@ export const contextualTourOutcomeSchema = lazyZodSchema(() =>
         path: ['defined_step_count']
       }
     )
-    .strict()
 )
 
 export const setupGuideOpenedSchema = telemetryEventProperties(() => ({
@@ -76,7 +71,7 @@ export const setupGuideOpenedSchema = telemetryEventProperties(() => ({
 
 export const setupGuideClosedSchema = lazyZodSchema(() =>
   z
-    .object({
+    .strictObject({
       source: setupGuideSourceSchema,
       outcome: setupGuideCloseOutcomeSchema,
       initial_completed_count: z.number().int().min(0).max(8),
@@ -88,7 +83,6 @@ export const setupGuideClosedSchema = lazyZodSchema(() =>
       message: 'final_completed_count must be greater than or equal to initial_completed_count',
       path: ['final_completed_count']
     })
-    .strict()
 )
 
 export const setupGuideStepCompletedSchema = telemetryEventProperties(() => ({

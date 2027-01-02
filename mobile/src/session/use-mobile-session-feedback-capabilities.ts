@@ -1,3 +1,4 @@
+import { screenStateFields } from '../hooks/screen-state-fields'
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useMountedEffect } from '../hooks/use-mounted-ref'
 import { Animated, Easing, Platform } from 'react-native'
@@ -34,19 +35,16 @@ export function useMobileSessionFeedbackCapabilities(scope: MobileSessionTermina
     activeSessionTab,
     onLiveInputSendFailureRef
   } = scope
-  const [browserScreencastSupported, setBrowserScreencastSupported] = useState<boolean | null>(null)
-  const [browserHostSupport, setBrowserHostSupport] = useState(NO_MOBILE_BROWSER_HOST_SUPPORT)
-  // Hide history entry when the host cannot serve it rather than opening a dead end.
-  const [agentSessionHistorySupported, setAgentSessionHistorySupported] = useState<boolean | null>(
-    null
-  )
-  const [quickCommandsSupported, setQuickCommandsSupported] = useState<boolean | null>(null)
-  const [quickCommandAgentPromptMaxLength, setQuickCommandAgentPromptMaxLength] = useState<
-    number | null
-  >(null)
-  // Reuse the shared capability probe so session features cannot diverge across status caches.
-  const [agentSessionHostSupport, setAgentSessionHostSupport] =
-    useState<StructuredAgentSessionHostSupport | null>(null)
+  const capabilities = screenStateFields({
+    browserScreencastSupported: useState<boolean | null>(null),
+    browserHostSupport: useState(NO_MOBILE_BROWSER_HOST_SUPPORT),
+    // Hide history when the host cannot serve it.
+    agentSessionHistorySupported: useState<boolean | null>(null),
+    quickCommandsSupported: useState<boolean | null>(null),
+    quickCommandAgentPromptMaxLength: useState<number | null>(null),
+    agentSessionHostSupport: useState<StructuredAgentSessionHostSupport | null>(null)
+  })
+  const { browserScreencastSupported } = capabilities
   // Stable handlers read live capabilities after the asynchronous probe resolves.
   const browserScreencastSupportedRef = useRef(browserScreencastSupported)
   // react-doctor-disable-next-line react-doctor/no-ref-current-in-render
@@ -150,18 +148,7 @@ export function useMobileSessionFeedbackCapabilities(scope: MobileSessionTermina
     }
   }, [onLiveInputSendFailureRef, showToast])
   return {
-    browserScreencastSupported,
-    setBrowserScreencastSupported,
-    browserHostSupport,
-    setBrowserHostSupport,
-    agentSessionHistorySupported,
-    setAgentSessionHistorySupported,
-    quickCommandsSupported,
-    setQuickCommandsSupported,
-    quickCommandAgentPromptMaxLength,
-    setQuickCommandAgentPromptMaxLength,
-    agentSessionHostSupport,
-    setAgentSessionHostSupport,
+    ...capabilities,
     browserScreencastSupportedRef,
     reconciledCreateWarningState,
     createWarning,

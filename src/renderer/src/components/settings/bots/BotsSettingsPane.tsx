@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { MIO_CLOUD_TEAM_POLICY_FLAGS } from '../../../../../shared/mio-profiles/mio-cloud-team-policy'
 import { useTranslate } from '@/i18n/use-translate'
 import { useMioTeamFeatureBlocked } from '@/lib/mio-team-policy'
@@ -7,13 +7,7 @@ import { useBotSettingsAccounts, useBotSettingsComputers } from './bot-settings-
 import { BotAccountGroup, BotComputerGroup } from './BotSettingsGroups'
 
 /** The bots switch and this computer's bot settings, then each Mio account and each computer with bots. */
-export function BotsSettingsPane({
-  settings,
-  updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}): React.JSX.Element {
+export function BotsSettingsPane({ settings, updateSettings }: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const computers = useBotSettingsComputers()
   const accounts = useBotSettingsAccounts(computers)

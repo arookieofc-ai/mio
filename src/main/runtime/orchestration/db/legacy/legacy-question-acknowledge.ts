@@ -89,12 +89,10 @@ export function acknowledgeLegacyQuestionAnswer(
   }
 }
 
-export type LegacyQuestionAcknowledgeMethods = {
-  acknowledgeLegacyQuestionAnswer: typeof acknowledgeLegacyQuestionAnswer
+export function legacyQuestionAcknowledgeMethods() {
+  return {
+    acknowledgeLegacyQuestionAnswer
+  }
 }
 
-export function attachLegacyQuestionAcknowledge(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    acknowledgeLegacyQuestionAnswer
-  })
-}
+export type LegacyQuestionAcknowledgeMethods = ReturnType<typeof legacyQuestionAcknowledgeMethods>

@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../src/shared/events/void-listeners'
 // The Mio installations this phone is paired with directly, from each host's own status on every
 // connect. A page hides a desktop's relayed copy of one of these, and Home's agents do while Home reads
 // the pairing live, so the phone uses one route per server. A pairing the host refused stops counting, so
@@ -21,16 +22,14 @@ const relayRoutedHosts = new Set<string>()
 const explicitHosts = new Set<string>()
 const skipNextStaleOnHost = new Set<string>()
 const staleRuntimeIdsByHost = new Map<string, Map<string, number>>()
-const listeners = new Set<() => void>()
+const { listeners, notify: notifyInstallations, subscribe } = createVoidListeners()
 let staleExpiryTimer: ReturnType<typeof setTimeout> | null = null
 // Rebuilt only after a change, so Home's lists keep their identity between changes.
 let acceptedByHost: ReadonlyMap<string, DirectPairing> | null = null
 
 function changed(): void {
   acceptedByHost = null
-  for (const listener of listeners) {
-    listener()
-  }
+  notifyInstallations()
 }
 
 function clearStaleExpiryTimer(): void {
@@ -163,28 +162,6 @@ export function noteHostEndpointReplaced(hostId: string): void {
   }
 }
 
-/** Drop in-place restart history after a host-followed address change without clearing live identity. */
-export function clearHostStaleRuntimeIds(hostId: string): void {
-  skipNextStaleOnHost.add(hostId)
-  if (clearHostStale(hostId)) {
-    changed()
-  }
-}
-
-export function setHostUsesRelay(hostId: string, usesRelay: boolean): void {
-  if (relayRoutedHosts.has(hostId) === usesRelay) {
-    return
-  }
-  if (usesRelay) {
-    relayRoutedHosts.add(hostId)
-    if (clearHostStale(hostId)) {
-      changed()
-    }
-  } else {
-    relayRoutedHosts.delete(hostId)
-  }
-}
-
 export function setHostPairingRefused(hostId: string, refused: boolean): void {
   if (refusedHosts.has(hostId) !== refused) {
     if (refused) {
@@ -243,13 +220,6 @@ function acceptedPairings(): ReadonlyMap<string, DirectPairing> {
 
 export function readDirectPairingInstallations(): ReadonlyMap<string, DirectPairing> {
   return acceptedPairings()
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
 }
 
 /** Each directly paired host's installation, less pairings the host refused; re-read as they change. */

@@ -60,34 +60,15 @@ export type CreateHostedReviewComposerProps = Omit<
 }
 
 export function CreateHostedReviewComposer({
-  imageUpload,
   imageUploadPending,
   className,
   provider,
   branch,
-  base,
-  setBase,
-  repoDefaultBase,
-  title,
-  setTitle,
-  body,
-  setBody,
-  draft,
-  setDraft,
   stackedCreationSupported,
   stackParentReview,
-  baseQuery,
-  setBaseQuery,
-  baseResults,
-  setBaseResults,
-  baseSearchPending,
-  baseSearchError,
   aiGenerationEnabled,
-  generating,
   generateDisabled,
   generateDisabledReason,
-  generateError,
-  createError,
   isCreating,
   pushBeforeCreate = false,
   primaryAction,
@@ -95,8 +76,10 @@ export function CreateHostedReviewComposer({
   onGenerate,
   onCancelGenerate,
   onPrimaryAction,
-  onDropdownAction
+  onDropdownAction,
+  ...fields
 }: CreateHostedReviewComposerProps): React.JSX.Element {
+  const { base, title, draft, setDraft, generating } = fields
   const t = useTranslate()
   const copy = localizedHostedReviewCopy(resolveSupportedHostedReviewCopyProvider(provider), t)
   const isGitHub = provider === 'github'
@@ -232,32 +215,14 @@ export function CreateHostedReviewComposer({
         </div>
 
         <CreateHostedReviewComposerFields
-          imageUpload={imageUpload}
+          {...fields}
           copy={copy}
           isGitHub={isGitHub}
-          base={base}
-          setBase={setBase}
-          repoDefaultBase={repoDefaultBase}
-          title={title}
-          setTitle={setTitle}
-          body={body}
-          setBody={setBody}
-          draft={draft}
-          setDraft={setDraft}
           showDraftCheckbox={supportsDraft && !isGitHub}
           stacked={effectiveStacked}
           setStacked={setStacked}
           stackParentReview={stackedModeAvailable ? stackParentReview : null}
-          baseQuery={baseQuery}
-          setBaseQuery={setBaseQuery}
-          baseResults={baseResults}
-          setBaseResults={setBaseResults}
-          baseSearchPending={baseSearchPending}
-          baseSearchError={baseSearchError}
-          generateError={generateError}
-          createError={createError}
           fieldsLocked={fieldsLocked}
-          generating={generating}
           generateAction={isGitHub ? generateAction : null}
           normalizedBase={normalizedBase}
           headBranch={headBranch}

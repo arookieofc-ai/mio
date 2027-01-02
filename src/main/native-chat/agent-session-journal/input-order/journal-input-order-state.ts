@@ -57,20 +57,6 @@ export function restoreJournalInputPlaces(state: JournalReducerState): void {
   }
 }
 
-export function journalInputOrderChanged(
-  state: JournalReducerState,
-  row: JournalRow,
-  readCount: (key: 'receiptCount' | 'queueRevision') => number
-): boolean {
-  return (
-    row.kind === 'submission' ||
-    row.kind === 'dispatch' ||
-    row.kind === 'tombstone' ||
-    readCount('receiptCount') !== state.receipts.size ||
-    readCount('queueRevision') !== state.queue.revision
-  )
-}
-
 export function recordJournalInputAdmission(
   state: JournalReducerState,
   row: JournalRow,

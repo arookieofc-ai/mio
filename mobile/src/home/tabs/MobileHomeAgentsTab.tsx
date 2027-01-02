@@ -22,7 +22,6 @@ import {
 import type { ActionSheetAction } from '../../components/sheets/ActionSheetModal'
 import { MobileStateView } from '../../components/feedback/MobileStateView'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
-import { hostPickerOptions } from '../../host-catalog/selection/use-connected-host-picker'
 import { PullDownMenu } from '../../components/nav-bar/PullDownMenu'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
@@ -35,7 +34,6 @@ import { useSerializedStoredState } from '../../storage/use-serialized-stored-st
 import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
-import { useHostDisplay } from '../../host-descriptors/use-host-display'
 import {
   getDisclosureChoice,
   setDisclosureChoice,
@@ -44,7 +42,7 @@ import {
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { MobileHomeAgentsBottomBar } from './MobileHomeAgentsBottomBar'
 import { MobileHomeTabEmpty } from './MobileHomeTabEmpty'
-import { useHomeTabComputer } from './MobileHomeTabComputer'
+import { useHomeTabHostFilter } from './MobileHomeTabComputer'
 import { MobileHomeTabHeader, useMobileHomeTabTitle } from './MobileHomeTabHeader'
 import { useWhileActive } from './use-while-active'
 
@@ -111,7 +109,11 @@ export function MobileHomeAgentsTab(props: {
     [onBarHeightChange]
   )
   // An unpaired computer's filter falls back to every computer.
-  const hostFilter = hosts.some((host) => host.id === pickedHost) ? pickedHost : null
+  const { hostFilter, awaitingDesktop, computer, picker } = useHomeTabHostFilter(
+    data,
+    pickedHost,
+    setPickedHost
+  )
   const activeAgentList = useWhileActive(data.agentList, props.active && segment === 'sessions')
   const sessionQuery = useWhileActive(filterQuery, segment === 'sessions')
   const list = useMemo(
@@ -227,13 +229,6 @@ export function MobileHomeAgentsTab(props: {
     ]
   ]
 
-  const filteredHosts = hosts.filter((host) => hostFilter === null || host.id === hostFilter)
-  // A computer still dialing, or connected with its first list read pending, may yet have agents.
-  const awaitingDesktop = filteredHosts.some((host) =>
-    data.hostStates[host.id] === 'connected'
-      ? !data.worktreeInfo[host.id]?.catalogUnavailable
-      : !data.unreachableHosts.has(host.id)
-  )
   const emptyState = (): ReactElement => {
     const trimmed = filterQuery.trim()
     if (trimmed) {
@@ -295,24 +290,6 @@ export function MobileHomeAgentsTab(props: {
       colors={[colors.textSecondary]}
     />
   )
-  const allComputers = t('agents.filterSheet.allComputers', 'All computers')
-  const filteredTitle = useHostDisplay(hosts.find((host) => host.id === hostFilter) ?? null).title
-  const label = hostFilter === null ? allComputers : filteredTitle
-  const computerOptions = useMemo(
-    () => [{ value: ALL_COMPUTERS, label: allComputers }, ...hostPickerOptions(t, [...hosts])],
-    [allComputers, hosts, t]
-  )
-  const { computer, picker } = useHomeTabComputer({
-    label,
-    state: hostFilter === null ? null : (data.hostStates[hostFilter] ?? 'disconnected'),
-    pickerTitle: t('agents.filterSheet.computer', 'Computer'),
-    options: computerOptions,
-    selected: hostFilter ?? ALL_COMPUTERS,
-    onPick: (value) => setPickedHost(value === ALL_COMPUTERS ? null : value),
-    chooseLabel: t('home.tabs.chooseComputer', '{{desktop}}, choose another computer', {
-      desktop: label
-    })
-  })
   // One computer has nothing to choose between, and its agents need no name.
   // Workspaces chooses its computers in Workspace options, as a desktop's list chooses hosts.
   const shownComputer = hosts.length > 1 && segment === 'sessions' ? computer : null
@@ -397,9 +374,6 @@ export function MobileHomeAgentsTab(props: {
     </>
   )
 }
-
-// The picker's value for every computer at once; host ids are never empty.
-const ALL_COMPUTERS = ''
 
 function AgentsEmpty(props: { title: string; message?: string }) {
   return <MobileHomeTabEmpty icon={SquareTerminal} {...props} />

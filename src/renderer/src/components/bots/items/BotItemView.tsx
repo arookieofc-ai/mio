@@ -51,17 +51,7 @@ import { BotItemCloseNote } from './BotItemCloseNote'
 
 const NO_FOLDERS: never[] = []
 
-export function BotItemView({
-  bot,
-  uid,
-  listed,
-  takeFocus,
-  commentRef,
-  nav,
-  onShown,
-  onLoading,
-  onGone
-}: {
+export function BotItemView(props: {
   bot: Bot
   uid: string
   listed?: BotItem
@@ -75,7 +65,8 @@ export function BotItemView({
   onLoading?: () => (() => void) | undefined
   onGone?: (uid: string) => void
 }): React.JSX.Element {
-  const view = useBotItemView(bot, uid, listed)
+  const { uid, onShown, onLoading, onGone } = props
+  const view = useBotItemView(props.bot, uid, props.listed)
   const { deleted, item } = view
   useEffect(() => {
     if (deleted) {
@@ -93,7 +84,12 @@ export function BotItemView({
   }, [item, onShown, view.failed, deleted, onLoading])
   if (!item) {
     return (
-      <BotItemUnread takeFocus={takeFocus} failed={view.failed} deleted={deleted} nav={nav}>
+      <BotItemUnread
+        takeFocus={props.takeFocus}
+        failed={view.failed}
+        deleted={deleted}
+        nav={props.nav}
+      >
         {deleted ? <BotItemDeletedNotice /> : null}
         {view.failed ? <BotItemsReadFailed onRetry={view.retry} /> : null}
         {!view.failed && !deleted ? <BotItemLoading /> : null}
@@ -102,14 +98,14 @@ export function BotItemView({
   }
   return (
     <BotItemBody
-      bot={bot}
+      bot={props.bot}
       view={view}
       item={item}
       notice={deleted ? <BotItemDeletedNotice /> : null}
       deleted={deleted}
-      takeFocus={takeFocus}
-      commentRef={commentRef}
-      nav={nav}
+      takeFocus={props.takeFocus}
+      commentRef={props.commentRef}
+      nav={props.nav}
     />
   )
 }

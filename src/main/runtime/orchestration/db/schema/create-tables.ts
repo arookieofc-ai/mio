@@ -66,12 +66,10 @@ export function createTables(this: OrchestrationDb): void {
   this.db.exec(DERIVED_DELIVERY_SCHEMA_SQL)
 }
 
-export type CreateTablesMethods = {
-  createTables: typeof createTables
+export function createTablesMethods() {
+  return {
+    createTables
+  }
 }
 
-export function attachCreateTables(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    createTables
-  })
-}
+export type CreateTablesMethods = ReturnType<typeof createTablesMethods>

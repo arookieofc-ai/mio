@@ -1,6 +1,10 @@
 import type { CommandHandler } from '../../dispatch/dispatch'
 import { printResult } from '../../output/command-result-output'
-import { printOrchestrationResult, renderOrchestrationArgv } from '../agent-view'
+import {
+  printOrchestrationCommand,
+  printOrchestrationResult,
+  renderOrchestrationArgv
+} from '../agent-view'
 import { remoteHost, WORKER_LIST_VIEW } from './worker-agent-views'
 import type { WorkerListResult } from './worker-view-results'
 import {
@@ -36,22 +40,26 @@ const WORKER_TERMINAL_LIST_STATES = [
   'released'
 ] as const
 
-const keepWorkerOpen: CommandHandler = async ({ flags, client, json }) => {
-  const result = await callOrchestrationMutation<WorkerReleaseReceipt>(
-    client,
-    flags,
-    'orchestration.workerRetain',
-    { dispatch: getRequiredStringFlag(flags, 'dispatch') }
-  )
-  if (!flags.has('full')) {
-    printOrchestrationResult(result, json, WORKER_RELEASE_VIEW)
-    return
+function workerReleaseHandler(
+  method: 'orchestration.workerRelease' | 'orchestration.workerRetain'
+): CommandHandler {
+  return async ({ flags, client, json }) => {
+    const result = await callOrchestrationMutation<WorkerReleaseReceipt>(client, flags, method, {
+      dispatch: getRequiredStringFlag(flags, 'dispatch')
+    })
+    if (!flags.has('full')) {
+      printOrchestrationResult(result, json, WORKER_RELEASE_VIEW)
+      return
+    }
+    // Retained, pending, and already-released are settled outcomes; only release_unknown fails.
+    if (result.result.state === 'release_unknown') {
+      process.exitCode = 1
+    }
+    printResult(result, json, formatWorkerRelease)
   }
-  if (result.result.state === 'release_unknown') {
-    process.exitCode = 1
-  }
-  printResult(result, json, formatWorkerRelease)
 }
+
+const keepWorkerOpen = workerReleaseHandler('orchestration.workerRetain')
 
 function approvalAnswerHandler(decision: 'allow' | 'deny'): CommandHandler {
   return async ({ flags, client, cwd, json }) => {
@@ -121,34 +129,15 @@ export const ORCHESTRATION_WORKER_TERMINAL_HANDLERS: Record<string, CommandHandl
     }>(client, flags, 'orchestration.workerAbandon', {
       dispatch: getRequiredStringFlag(flags, 'dispatch')
     })
-    if (!flags.has('full')) {
-      printOrchestrationResult(result, json, { fields: (value) => value })
-      return
-    }
-    printResult(
+    printOrchestrationCommand(
       result,
-      json,
+      { flags, json },
+      { fields: (value) => value },
       (value) => `Worker ${value.dispatchId} [${value.state}]\nWarning: ${value.warning}`
     )
   },
 
-  'orchestration worker-release': async ({ flags, client, json }) => {
-    const result = await callOrchestrationMutation<WorkerReleaseReceipt>(
-      client,
-      flags,
-      'orchestration.workerRelease',
-      { dispatch: getRequiredStringFlag(flags, 'dispatch') }
-    )
-    if (!flags.has('full')) {
-      printOrchestrationResult(result, json, WORKER_RELEASE_VIEW)
-      return
-    }
-    // Retained, pending, and already-released are settled outcomes; only release_unknown fails.
-    if (result.result.state === 'release_unknown') {
-      process.exitCode = 1
-    }
-    printResult(result, json, formatWorkerRelease)
-  },
+  'orchestration worker-release': workerReleaseHandler('orchestration.workerRelease'),
 
   'orchestration worker-keep-open': keepWorkerOpen,
   'orchestration worker-retain': keepWorkerOpen,

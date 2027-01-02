@@ -1,7 +1,8 @@
 import { getExplicitWorktreeIdSelector } from '../../../workspaces/catalog/runtime-worktree-selection'
 import { splitWorktreeId } from '../../../../../shared/worktree/id'
 import { getLocalWorktreeCatalogVersion } from '../../../../workspaces/catalog/local-worktree-scan-generation'
-import { defineMethod, type RpcContext } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
+import type { RpcContext } from '../../core'
 import { BoundedMap } from '../../../../../shared/collections/bounded-map'
 import type { RemoveWorktreeResult } from '../../../../../shared/worktree/create-types'
 import { readCallerStoreInstallationId } from '../../../hosts/platform-probe/host-descriptor'
@@ -85,89 +86,70 @@ export async function worktreeRemovalReply(
 }
 
 export const WORKTREE_CATALOG_METHODS = [
-  defineMethod({
-    name: 'worktree.ps',
-    permission: 'workspace',
-    params: WorktreePsParams,
-    handler: async (params, context) => {
-      const pendingAtScan = snapshotPendingWorktreeRemovals()
-      const result = markWorktreePsOtherClientRows(
-        projectWorktreePsRemovals(
-          await context.runtime.getWorktreePs(
-            params.limit,
-            supportsWorktreeVisibilitySourceDefaults(
-              context,
-              params.supportsWorktreeVisibilitySourceDefaults
-            ),
-            params.includeAgentWait === true
-          ),
-          context,
-          pendingAtScan
-        ),
-        context
-      )
-      // Why: legacy callers keep exact activity; only snapshot pollers are coarsened.
-      if (params.afterSnapshotId === undefined && params.acceptRowDelta !== true) {
-        // A reader of several hosts joins their cross-machine parents by it (`worktree ps --since`).
-        // The id only decorates rows; a host that can't read it still lists them.
-        const installationId = await Promise.resolve()
-          .then(() =>
-            readCallerStoreInstallationId(
-              context.runtime.getRuntimeId(),
-              getCanonicalUserDataPath()
-            )
-          )
-          .catch(() => undefined)
-        return installationId ? { ...result, installationId } : result
-      }
-      // Why: pollers get activity at poll-friendly granularity so the id survives terminal output.
-      return resolveWorktreeCatalogSnapshot(coarsenWorktreePsActivity(result), params)
-    }
-  }),
-  defineMethod({
-    name: 'worktree.list',
-    permission: 'workspace',
-    params: WorktreeListParams,
-    handler: async (params, context) => {
-      const pendingAtScan = snapshotPendingWorktreeRemovals()
-      return projectWorktreeListRemovals(
-        await context.runtime.listManagedWorktrees(
-          params.repo,
+  workspaceMethod('worktree.ps', WorktreePsParams, async (params, context) => {
+    const pendingAtScan = snapshotPendingWorktreeRemovals()
+    const result = markWorktreePsOtherClientRows(
+      projectWorktreePsRemovals(
+        await context.runtime.getWorktreePs(
           params.limit,
-          supportsWorktreeVisibilitySourceDefaults(context)
+          supportsWorktreeVisibilitySourceDefaults(
+            context,
+            params.supportsWorktreeVisibilitySourceDefaults
+          ),
+          params.includeAgentWait === true
         ),
         context,
         pendingAtScan
-      )
+      ),
+      context
+    )
+    // Why: legacy callers keep exact activity; only snapshot pollers are coarsened.
+    if (params.afterSnapshotId === undefined && params.acceptRowDelta !== true) {
+      // A reader of several hosts joins their cross-machine parents by it (`worktree ps --since`).
+      // The id only decorates rows; a host that can't read it still lists them.
+      const installationId = await Promise.resolve()
+        .then(() =>
+          readCallerStoreInstallationId(context.runtime.getRuntimeId(), getCanonicalUserDataPath())
+        )
+        .catch(() => undefined)
+      return installationId ? { ...result, installationId } : result
     }
+    // Why: pollers get activity at poll-friendly granularity so the id survives terminal output.
+    return resolveWorktreeCatalogSnapshot(coarsenWorktreePsActivity(result), params)
   }),
-  defineMethod({
-    name: 'worktree.listRetiredNames',
-    permission: 'workspace',
-    params: WorktreeDetectedListParams,
-    handler: async (params, { runtime }) => runtime.listRetiredWorktreeNames(params.repo)
+  workspaceMethod('worktree.list', WorktreeListParams, async (params, context) => {
+    const pendingAtScan = snapshotPendingWorktreeRemovals()
+    return projectWorktreeListRemovals(
+      await context.runtime.listManagedWorktrees(
+        params.repo,
+        params.limit,
+        supportsWorktreeVisibilitySourceDefaults(context)
+      ),
+      context,
+      pendingAtScan
+    )
   }),
-  defineMethod({
-    name: 'worktree.detectedList',
-    permission: 'workspace',
-    params: WorktreeDetectedListParams,
-    handler: async (params, context) => {
-      const removalReceipt = params.removalReceiptId
-        ? await removalReceipts
-            .get(context.runtime)
-            ?.get(receiptKey(context, params.removalReceiptId))
-        : undefined
-      const pendingAtScan = snapshotPendingWorktreeRemovals()
-      const result = projectWorktreeListRemovals(
-        await context.runtime.listDetectedManagedWorktrees(
-          params.repo,
-          undefined,
-          supportsWorktreeVisibilitySourceDefaults(context)
-        ),
-        context,
-        pendingAtScan
-      )
-      return removalReceipt ? { ...result, removalReceipt } : result
-    }
+  workspaceMethod(
+    'worktree.listRetiredNames',
+    WorktreeDetectedListParams,
+    async (params, { runtime }) => runtime.listRetiredWorktreeNames(params.repo)
+  ),
+  workspaceMethod('worktree.detectedList', WorktreeDetectedListParams, async (params, context) => {
+    const removalReceipt = params.removalReceiptId
+      ? await removalReceipts
+          .get(context.runtime)
+          ?.get(receiptKey(context, params.removalReceiptId))
+      : undefined
+    const pendingAtScan = snapshotPendingWorktreeRemovals()
+    const result = projectWorktreeListRemovals(
+      await context.runtime.listDetectedManagedWorktrees(
+        params.repo,
+        undefined,
+        supportsWorktreeVisibilitySourceDefaults(context)
+      ),
+      context,
+      pendingAtScan
+    )
+    return removalReceipt ? { ...result, removalReceipt } : result
   })
 ]

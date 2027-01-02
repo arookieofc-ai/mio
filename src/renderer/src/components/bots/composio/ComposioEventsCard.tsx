@@ -29,17 +29,7 @@ export type ComposioEventsView =
   | { status: 'error'; message: string }
 
 /** What the card shows, from the host's answer and the owner's clicks in this window. */
-export function ComposioEventsCardView({
-  botName,
-  triggerName,
-  view,
-  busy,
-  error,
-  byHandSteps,
-  onSetUp,
-  onByHand,
-  onUndoByHand
-}: {
+export function ComposioEventsCardView(props: {
   botName: string
   triggerName: string
   view: ComposioEventsView
@@ -51,8 +41,9 @@ export function ComposioEventsCardView({
   onByHand: () => void
   onUndoByHand: () => void
 }): React.JSX.Element {
+  const { view, busy, error, onSetUp } = props
   const t = useTranslate()
-  const byHand = Boolean(byHandSteps)
+  const byHand = Boolean(props.byHandSteps)
   const done = view.status === 'ready' && view.target === 'ours' && view.on
   const other = view.status === 'ready' && view.target === 'other'
   const shownError = error ?? (view.status === 'error' ? view.message : null)
@@ -66,13 +57,13 @@ export function ComposioEventsCardView({
         }
         heading={t('bots.composio.card.heading', 'Composio')}
         title={t('bots.composio.events.title', 'Have Composio call {{bot}} on {{trigger}}', {
-          bot: botName,
-          trigger: triggerName
+          bot: props.botName,
+          trigger: props.triggerName
         })}
         footer={
           done || byHand ? undefined : (
             <NativeChatCardActions>
-              <Button size="sm" variant="outline" disabled={busy} onClick={onByHand}>
+              <Button size="sm" variant="outline" disabled={busy} onClick={props.onByHand}>
                 {t('bots.composio.events.byHand', 'Manual setup')}
               </Button>
               <Button
@@ -97,7 +88,7 @@ export function ComposioEventsCardView({
             : t(
                 'bots.composio.events.oneAddressNote',
                 'Mio turns on {{trigger}} for your sign-in. Your Composio project’s events come to Mio at one address, and each goes to the bot it’s for.',
-                { trigger: triggerName }
+                { trigger: props.triggerName }
               )}
         </p>
         {shownError ? (
@@ -105,14 +96,14 @@ export function ComposioEventsCardView({
             {shownError}
           </p>
         ) : null}
-        {done || !byHand ? null : byHandSteps}
+        {done || !byHand ? null : props.byHandSteps}
       </NativeChatCardFrame>
       {done ? (
         <GoogleSetupReceipt text={t('bots.composio.events.done', '✓ Set up')} />
       ) : byHand ? (
         <GoogleSetupReceipt
           text={t('bots.composio.events.chosenByHand', 'Doing it in Composio')}
-          onChange={onUndoByHand}
+          onChange={props.onUndoByHand}
         />
       ) : null}
     </div>

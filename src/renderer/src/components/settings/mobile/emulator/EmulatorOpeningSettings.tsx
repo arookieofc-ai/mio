@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { getEmulatorOpeningMode } from '../../../../../../shared/emulator/emulator-opening-preferences'
 import { SettingsRow } from '../../form-controls/SettingsFormControls'
 import { MOBILE_EMULATOR_SETTING_ANCHORS } from './mobile-emulator-search'
@@ -7,11 +7,9 @@ import { useTranslate } from '@/i18n/use-translate'
 import { simulatorRuntimeLabel } from '@/lib/simulator/launch/simulator-runtime-label'
 
 type Device = { name: string; udid: string; runtime?: string; isAvailable?: boolean }
-type Props = {
-  settings: GlobalSettings
+type Props = SettingsBinding<Promise<void>> & {
   devices: Device[]
   enabled: boolean
-  updateSettings: (updates: Partial<GlobalSettings>) => Promise<void>
 }
 export function EmulatorOpeningSettings({ settings, devices, enabled, updateSettings }: Props) {
   const t = useTranslate()

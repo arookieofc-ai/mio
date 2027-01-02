@@ -1,3 +1,8 @@
+export function addDaemonListener<T>(listeners: T[], listener: T): () => void {
+  listeners.push(listener)
+  return () => removeDaemonListener(listeners, listener)
+}
+
 export function removeDaemonListener<T>(listeners: T[], listener: T): void {
   const index = listeners.indexOf(listener)
   if (index !== -1) {

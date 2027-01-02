@@ -1,7 +1,6 @@
 import {
   hasQuoteOpeningApostrophe,
   quoteSearchValue,
-  tokenizeSearchQueryWithRaw,
   tokenizeTaskSearchQuery,
   type SearchQueryToken
 } from './search-query-tokens'
@@ -16,10 +15,6 @@ export type ParsedTaskQuery = {
   reviewedBy: string | null
   labels: string[]
   freeText: string
-}
-
-export function tokenizeSearchQuery(rawQuery: string): string[] {
-  return tokenizeSearchQueryWithRaw(rawQuery).map((token) => token.value)
 }
 
 // GitHub accepts type:issue / type:pr as aliases for the is: scope qualifiers.
@@ -40,12 +35,6 @@ const PR_REVIEW_FILTER =
 
 export function hasExplicitTaskScope(rawQuery: string): boolean {
   return tokenizeTaskSearchQuery(rawQuery).some(isTaskScopeToken)
-}
-
-/** Replaces unquoted top-level type qualifiers with one for `scope`; other tokens keep their raw text. */
-export function withTaskScope(rawQuery: string, scope: 'issue' | 'pr'): string {
-  const kept = tokenizeTaskSearchQuery(rawQuery).filter((token) => !isTaskScopeToken(token))
-  return [`is:${scope}`, ...kept.map(({ raw }) => raw)].join(' ')
 }
 
 export function parseTaskQuery(rawQuery: string): ParsedTaskQuery {

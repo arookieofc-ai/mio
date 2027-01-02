@@ -245,12 +245,7 @@ export type EditorFilesSlice = {
     check: OpenCheckRunDetailsState['check'],
     state: CheckRunDetailsTabPatch
   ) => void
-  patchOpenCheckRunDetails: (
-    worktreeId: string,
-    contextKey: string,
-    check: OpenCheckRunDetailsState['check'],
-    state: CheckRunDetailsTabPatch
-  ) => void
+  patchOpenCheckRunDetails: EditorFilesSlice['openCheckRunDetails']
   reloadOpenCheckRunDetailsTab: (fileId: string) => Promise<void>
   openBranchAllDiffs: (
     worktreeId: string,

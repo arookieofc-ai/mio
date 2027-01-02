@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState, type SetStateAction } from 'react'
+import { screenStateFields } from '../hooks/screen-state-fields'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ExecutionHostId } from '../../../src/shared/execution-host/execution-host'
 import type { ExecutionHostHealth } from '../../../src/shared/execution-host/execution-host-health'
@@ -28,21 +29,23 @@ export function useHostScreenState(
   // The rows this world last read for the host, so a reopened list paints them in its first frame.
   const [initialCache] = useState(() => cachedHostWorktrees(queryClient, hostId))
   const clientRef = useRef<RpcClient | null>(null)
-  const [worktrees, setWorktrees] = useState<Worktree[]>(initialCache ?? [])
-  const [worktreesLoaded, setWorktreesLoaded] = useState(initialCache != null)
-  // Retain catalog failure codes so broken hosts do not render as empty; clear on success (STA-3123).
-  const [catalogError, setCatalogError] = useState<string | null>(null)
-  // Highlight local navigation immediately instead of waiting for the next poll.
-  const [optimisticActiveWorktreeIdentity, setOptimisticActiveWorktreeIdentity] = useState<
-    string | null
-  >(null)
+  const catalog = screenStateFields({
+    worktrees: useState<Worktree[]>(initialCache ?? []),
+    worktreesLoaded: useState(initialCache != null),
+    // Retain catalog failure codes so broken hosts do not render as empty; clear on success (STA-3123).
+    catalogError: useState<string | null>(null),
+    // Highlight local navigation immediately instead of waiting for the next poll.
+    optimisticActiveWorktreeIdentity: useState<string | null>(null)
+  })
   const [seedHost] = useState(storedHost)
-  const [hostName, setHostName] = useState(seedHost?.name ?? '')
-  // The stored name identity, loaded with the name so the header can label an offline host.
-  const [hostStoredDescriptor, setHostStoredDescriptor] = useState<HostStoredDescriptor | null>(
-    seedHost ? storedHostDescriptor(seedHost) : null
-  )
-  const [error, setError] = useState('')
+  const identity = screenStateFields({
+    hostName: useState(seedHost?.name ?? ''),
+    // The stored name identity, loaded with the name so the header can label an offline host.
+    hostStoredDescriptor: useState<HostStoredDescriptor | null>(
+      seedHost ? storedHostDescriptor(seedHost) : null
+    ),
+    error: useState('')
+  })
   // Keep action errors separate from identity errors so a failed action cannot replace the list and its recovery controls.
   const [actionError, setActionErrorState] = useState('')
   const [actionRetry, setActionRetry] = useState<(() => void) | null>(null)
@@ -61,94 +64,50 @@ export function useHostScreenState(
   )
   const viewRef = useRef(view)
   const rememberView = useHostViewMemory(hostId)
-  const [servedProjectSections, setServedProjectSections] = useState<ServedProjectSections | null>(
-    null
-  )
-  const [desktopRepos, setDesktopRepos] = useState<readonly SectionRepo[]>([])
-  const [repoHostIdByRepoId, setRepoHostIdByRepoId] = useState<Map<string, ExecutionHostId>>(
-    new Map()
-  )
-  const [hostLabelById, setHostLabelById] = useState<Map<ExecutionHostId, string>>(new Map())
-  const [hostHealthById, setHostHealthById] = useState<Map<ExecutionHostId, ExecutionHostHealth>>(
-    new Map()
-  )
-  const [hostPlatform, setHostPlatform] = useState<NodeJS.Platform | null>(null)
-  const [serverWorkspaces, setServerWorkspaces] = useState<ServerWorkspaces>(NO_SERVER_WORKSPACES)
-  const [serverNotice, setServerNotice] = useState<string | null>(null)
-  const [showWorkspaceOptions, setShowWorkspaceOptions] = useState(false)
-  const [actionTarget, setActionTarget] = useState<Worktree | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState<Worktree | null>(null)
-  const [confirmRemoveHost, setConfirmRemoveHost] = useState(false)
+  const workspace = screenStateFields({
+    servedProjectSections: useState<ServedProjectSections | null>(null),
+    desktopRepos: useState<readonly SectionRepo[]>([]),
+    repoHostIdByRepoId: useState<Map<string, ExecutionHostId>>(new Map()),
+    hostLabelById: useState<Map<ExecutionHostId, string>>(new Map()),
+    hostHealthById: useState<Map<ExecutionHostId, ExecutionHostHealth>>(new Map()),
+    hostPlatform: useState<NodeJS.Platform | null>(null),
+    serverWorkspaces: useState<ServerWorkspaces>(NO_SERVER_WORKSPACES),
+    serverNotice: useState<string | null>(null),
+    showWorkspaceOptions: useState(false),
+    actionTarget: useState<Worktree | null>(null),
+    confirmDelete: useState<Worktree | null>(null),
+    confirmRemoveHost: useState(false)
+  })
   const [showNewWorktree, setShowNewWorktree] = useState(false)
   const setNewWorktreeVisible = useCallback((visible: boolean) => setShowNewWorktree(visible), [])
-  const [sleptIds, setSleptIds] = useState<Set<string>>(new Set())
-  const [pinnedIds, setPinnedIds] = useState<Set<string>>(new Set())
-  const [showPinnedInGroups, setShowPinnedInGroups] = useState(false)
-  const [hostProjectGroups, setHostProjectGroups] = useState<readonly ProjectGroup[]>([])
+  const groups = screenStateFields({
+    sleptIds: useState<Set<string>>(new Set()),
+    pinnedIds: useState<Set<string>>(new Set()),
+    showPinnedInGroups: useState(false),
+    hostProjectGroups: useState<readonly ProjectGroup[]>([])
+  })
 
   return {
-    actionTarget,
-    catalogError,
     clientRef,
-    confirmDelete,
-    confirmRemoveHost,
-    hostProjectGroups,
+    ...catalog,
+    ...identity,
     actionError,
     actionRetry,
-    error,
-    hostLabelById,
-    hostHealthById,
-    hostName,
-    hostPlatform,
-    hostStoredDescriptor,
-    lastKnownWorktrees,
-    optimisticActiveWorktreeIdentity,
-    pinnedIds,
-    repoHostIdByRepoId,
-    servedProjectSections,
-    desktopRepos,
-    search,
-    serverNotice,
-    serverWorkspaces,
-    setActionTarget,
-    setCatalogError,
-    setConfirmDelete,
-    setConfirmRemoveHost,
-    setHostProjectGroups,
     setActionError,
     setActionFailure,
     setActionRetry,
-    setError,
-    setHostLabelById,
-    setHostHealthById,
-    setHostName,
-    setHostPlatform,
-    setHostStoredDescriptor,
+    lastKnownWorktrees,
     setLastKnownWorktrees,
-    setOptimisticActiveWorktreeIdentity,
-    setPinnedIds,
-    setRepoHostIdByRepoId,
-    setServedProjectSections,
-    setDesktopRepos,
-    setNewWorktreeVisible,
+    search,
     setSearch,
-    setServerNotice,
-    setServerWorkspaces,
-    setShowWorkspaceOptions,
-    setShowPinnedInGroups,
-    setSleptIds,
-    setWorktrees,
-    setWorktreesLoaded,
-    showNewWorktree,
-    showWorkspaceOptions,
-    showPinnedInGroups,
-    setView,
-    rememberView,
     view,
+    setView,
     viewRef,
-    sleptIds,
-    worktrees,
-    worktreesLoaded
+    rememberView,
+    ...workspace,
+    showNewWorktree,
+    setNewWorktreeVisible,
+    ...groups
   }
 }
 

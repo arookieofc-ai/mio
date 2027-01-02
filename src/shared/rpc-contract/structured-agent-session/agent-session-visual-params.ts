@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isNativeChatVisualFileName } from '../../native-chat/visuals/native-chat-visual-directive'
 import { SessionId } from './structured-agent-session-identifiers'
 
@@ -8,16 +8,12 @@ import { SessionId } from './structured-agent-session-identifiers'
 /** Content revision: hex digest of the file's bytes. */
 const Revision = lazyZodSchema(() => z.string().regex(/^[0-9a-f]{16,64}$/))
 
-export const ReadVisualParams = lazyZodSchema(() =>
-  z
-    .object({
-      sessionId: SessionId,
-      file: z.string().refine(isNativeChatVisualFileName, 'Invalid visual file name'),
-      // The revision the client already holds; a match answers `unchanged` without the bytes.
-      knownRevision: Revision.optional()
-    })
-    .strict()
-)
+export const ReadVisualParams = lazyStrictZodObject(() => ({
+  sessionId: SessionId,
+  file: z.string().refine(isNativeChatVisualFileName, 'Invalid visual file name'),
+  // The revision the client already holds; a match answers `unchanged` without the bytes.
+  knownRevision: Revision.optional()
+}))
 
 /** Positive host observations only; transport loss or an older host means unavailable/retryable, never these errors. */
 export const AGENT_SESSION_VISUAL_READ_ERRORS = [

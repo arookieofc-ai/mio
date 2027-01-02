@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   MAX_QUICK_COMMAND_ID_LENGTH,
   MAX_QUICK_COMMAND_LABEL_LENGTH,
@@ -50,30 +50,26 @@ export const TerminalQuickCommandUpdateItem = lazyZodSchema(() =>
   ])
 )
 
-export const TerminalQuickCommandsUpdate = lazyZodSchema(() =>
-  z
-    .object({
-      // Mutate host-side to preserve unrelated desktop/mobile edits and avoid resending multi-megabyte lists.
-      mutation: z.union([
-        z
-          .object({
-            type: z.literal('upsert'),
-            command: TerminalQuickCommandUpdateItem.transform(
-              (value) => normalizeTerminalQuickCommands([value])[0]
-            ).pipe(
-              z.custom<TerminalQuickCommand>((value) => value !== undefined, {
-                message: 'Quick command cannot be normalized'
-              })
-            )
+export const TerminalQuickCommandsUpdate = lazyStrictZodObject(() => ({
+  // Mutate host-side to preserve unrelated desktop/mobile edits and avoid resending multi-megabyte lists.
+  mutation: z.union([
+    z
+      .object({
+        type: z.literal('upsert'),
+        command: TerminalQuickCommandUpdateItem.transform(
+          (value) => normalizeTerminalQuickCommands([value])[0]
+        ).pipe(
+          z.custom<TerminalQuickCommand>((value) => value !== undefined, {
+            message: 'Quick command cannot be normalized'
           })
-          .strict(),
-        z
-          .object({
-            type: z.literal('delete'),
-            id: z.string().min(1).max(MAX_QUICK_COMMAND_ID_LENGTH)
-          })
-          .strict()
-      ])
-    })
-    .strict()
-)
+        )
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('delete'),
+        id: z.string().min(1).max(MAX_QUICK_COMMAND_ID_LENGTH)
+      })
+      .strict()
+  ])
+}))

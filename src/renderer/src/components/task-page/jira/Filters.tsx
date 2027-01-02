@@ -24,23 +24,13 @@ export function TaskPageJiraFilters({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const {
-    jiraSavedFilters,
-    jiraActiveSavedFilterId,
-    jiraSavedFiltersReady,
-    jiraSavedFiltersLoading,
     jiraSavedFiltersPending,
     jiraSavedFiltersError,
-    retryJiraSavedFilters,
     applyJiraSavedFilter,
-    createJiraSavedFilter,
-    updateJiraSavedFilter,
-    deleteJiraSavedFilter,
     clearJiraSavedFilterSelection,
     setTaskResumeState,
-    jiraPresets,
     jiraHasWorkspace,
     setJiraHasWorkspace,
-    jiraLoading,
     jiraSearchInput,
     setJiraSearchInput,
     setAppliedJiraSearch,
@@ -74,7 +64,7 @@ export function TaskPageJiraFilters({
   }
   const activeView = jiraHasWorkspace
     ? 'workspace'
-    : jiraSearchInput || model.jiraFavouriteFilter || jiraActiveSavedFilterId
+    : jiraSearchInput || model.jiraFavouriteFilter || model.jiraActiveSavedFilterId
       ? null
       : activeJiraPreset
   return (
@@ -95,7 +85,7 @@ export function TaskPageJiraFilters({
         <>
           <RailPageRefreshButton
             label={t('auto.components.TaskPage.2ff9fd71fd', 'Refresh Jira issues')}
-            busy={jiraLoading}
+            busy={model.jiraLoading}
             onRefresh={() => setJiraRefreshNonce((n) => n + 1)}
           />
           <RailPagePrimaryButton
@@ -137,7 +127,7 @@ export function TaskPageJiraFilters({
           onValueChange={selectView}
           onReselect={selectView}
           items={[
-            ...jiraPresets.map((preset) => ({
+            ...model.jiraPresets.map((preset) => ({
               value: preset.id,
               label: preset.label,
               disabled: jiraSavedFiltersPending
@@ -150,21 +140,21 @@ export function TaskPageJiraFilters({
         <>
           <TaskPageJiraFavouriteFilters key={model.jiraTaskSourceScopeKey} model={model} />
           <TaskPageJiraSavedFilters
-            filters={jiraSavedFilters}
-            activeFilterId={jiraActiveSavedFilterId}
+            filters={model.jiraSavedFilters}
+            activeFilterId={model.jiraActiveSavedFilterId}
             currentJql={jiraSearchInput}
-            disabled={!jiraSavedFiltersReady || jiraSavedFiltersPending}
-            loading={jiraSavedFiltersLoading}
+            disabled={!model.jiraSavedFiltersReady || jiraSavedFiltersPending}
+            loading={model.jiraSavedFiltersLoading}
             error={jiraSavedFiltersError}
-            onRetry={retryJiraSavedFilters}
+            onRetry={model.retryJiraSavedFilters}
             onApply={async (filter) => {
               if (await applyJiraSavedFilter(filter)) {
                 setJiraHasWorkspace(false)
               }
             }}
-            onCreate={createJiraSavedFilter}
-            onUpdate={updateJiraSavedFilter}
-            onDelete={deleteJiraSavedFilter}
+            onCreate={model.createJiraSavedFilter}
+            onUpdate={model.updateJiraSavedFilter}
+            onDelete={model.deleteJiraSavedFilter}
           />
           {!jiraHasWorkspace ? (
             <Popover>

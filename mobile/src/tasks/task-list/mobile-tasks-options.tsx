@@ -1,7 +1,7 @@
+import { getLinearIssueWorkspaceName } from '../../../../src/shared/workspace/naming/workspace-name'
 import type { PickerOption } from '../../components/sheets/PickerModal'
 import {
   resolveJiraAutoName,
-  resolveLinearAutoName,
   resolveWorkItemAutoName
 } from '../../new-workspace/source-selection/composer-linked-work-item'
 import type { GitHubProjectSettings } from '../project-board/github-project-reference'
@@ -66,7 +66,7 @@ function taskWorkspaceSeedName(item: ActionableTaskItem): string {
         provider: item.provider
       })
     case 'linear':
-      return resolveLinearAutoName(item.source)
+      return getLinearIssueWorkspaceName(item.source)
     case 'jira':
       return resolveJiraAutoName(item.source)
   }

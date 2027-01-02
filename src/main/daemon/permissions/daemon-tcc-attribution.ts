@@ -1,4 +1,5 @@
-import { access, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
+import { pathExists } from '../../filesystem/path-exists'
 import { getDaemonPidPath } from '../launch/daemon-spawner'
 import { parseDaemonPidFile } from '../endpoint/identity/daemon-pid-file-parse'
 import { readVerifiedDaemonPid } from '../endpoint/identity/daemon-pid-identity'
@@ -11,13 +12,6 @@ let cachedMacDaemonTccAttributionHealth: {
   key: string
   pending: Promise<MacDaemonTccAttributionHealth>
 } | null = null
-
-async function pathExists(path: string): Promise<boolean> {
-  return await access(path).then(
-    () => true,
-    () => false
-  )
-}
 
 async function getMacDaemonTccAttributionCacheKey(
   runtimeDir: string,

@@ -7,7 +7,7 @@ import {
   type AgentCliUpdateCheckResult,
   type AgentCliUpdateRunResult
 } from '../../../../../src/shared/agent-launch/installation/agent-cli-update'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../transport/rpc/rpc-operation-result-reader'
 
 const UpdateSchema = z.looseObject({
@@ -64,22 +64,12 @@ const RunResultSchema = z
     ok ? { ok: true } : { ok: false, output, ...(command ? { command } : {}) }
   )
 
-export const agentCliUpdatesCheck = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'agentCliUpdate.check',
-    method: 'agentCliUpdate.check',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('agent-cli-updates', UpdatesSchema)
-  })
-)
+export const agentCliUpdatesCheck = deferredRpc.requireResultOrThrowMessage({
+  method: 'agentCliUpdate.check',
+  read: rpcResultVariant('agent-cli-updates', UpdatesSchema)
+})
 
-export const agentCliUpdateRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'agentCliUpdate.run',
-    method: 'agentCliUpdate.run',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('agent-cli-update-run', RunResultSchema)
-  })
-)
+export const agentCliUpdateRun = deferredRpc.requireResultOrThrowMessage({
+  method: 'agentCliUpdate.run',
+  read: rpcResultVariant('agent-cli-update-run', RunResultSchema)
+})

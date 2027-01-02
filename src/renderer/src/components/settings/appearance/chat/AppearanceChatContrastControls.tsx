@@ -1,3 +1,4 @@
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
 import { useState } from 'react'
 import type { NativeChatAppearanceSettings } from '../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import {
@@ -9,7 +10,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { Slider } from '../../../ui/slider'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { SettingsDisabledControlTooltip } from '../../form-controls/SettingsDisabledControlTooltip'
-import { SettingsRow, SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
+import { SettingsRow } from '../../form-controls/SettingsFormControls'
 
 type ChatContrastControlsProps = {
   appearance: Required<NativeChatAppearanceSettings>
@@ -27,18 +28,13 @@ export function AppearanceChatContrastControls({
   const { contrast, matchTerminalInterface: matching } = appearance
   return (
     <>
-      <SearchableSetting
+      <SearchableSwitch
         id={entries.matchTerminalInterface.targetSectionId}
         {...entries.matchTerminalInterface}
         forceVisible={forceVisiblePrimary}
-      >
-        <SettingsSwitchRow
-          label={entries.matchTerminalInterface.title}
-          description={entries.matchTerminalInterface.description}
-          checked={matching}
-          onChange={() => onChange({ matchTerminalInterface: !matching })}
-        />
-      </SearchableSetting>
+        checked={matching}
+        onChange={() => onChange({ matchTerminalInterface: !matching })}
+      />
       <SearchableSetting
         id={entries.contrast.targetSectionId}
         {...entries.contrast}

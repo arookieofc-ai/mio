@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
 import {
   OptionalBoolean,
@@ -157,25 +157,22 @@ export const SshTargetGeneration = lazyZodSchema(() =>
   )
 )
 
-export const OwnedSshSelector = lazyZodSchema(() =>
-  z.object({
-    kind: z.literal('ssh'),
-    targetId: requiredString('Missing SSH target id'),
-    targetGeneration: SshTargetGeneration
-  })
-)
+const SelfSelector = lazyZodObject(() => ({ kind: z.literal('self') }))
+const OrphanSelector = lazyZodObject(() => ({ kind: z.literal('orphan') }))
+
+export const OwnedSshSelector = lazyZodObject(() => ({
+  kind: z.literal('ssh'),
+  targetId: requiredString('Missing SSH target id'),
+  targetGeneration: SshTargetGeneration
+}))
 
 /** Orphan is accepted here, unlike a destination: a record with no executable host is still deletable. */
 export const OwnerPreconditionSelector = lazyZodSchema(() =>
-  z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('self') }),
-    OwnedSshSelector,
-    z.object({ kind: z.literal('orphan') })
-  ])
+  z.discriminatedUnion('kind', [SelfSelector, OwnedSshSelector, OrphanSelector])
 )
 
 export const DestinationSelector = lazyZodSchema(() =>
-  z.discriminatedUnion('kind', [z.object({ kind: z.literal('self') }), OwnedSshSelector])
+  z.discriminatedUnion('kind', [SelfSelector, OwnedSshSelector])
 )
 
 export const ExpectedOwner = lazyZodSchema(() =>
@@ -188,52 +185,44 @@ export const Destination = lazyZodSchema(() =>
 
 export const ListScopeSelector = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('self') }),
+    SelfSelector,
     z.object({
       kind: z.literal('ssh'),
       targetId: requiredString('Missing SSH target id'),
       expectedTargetGeneration: SshTargetGeneration
     }),
-    z.object({ kind: z.literal('orphan') })
+    OrphanSelector
   ])
 )
 
 /** An omitted selector is the legacy request; old clients keep the authority's complete list. */
-export const AutomationList = lazyZodSchema(() =>
-  z.object({ selector: ListScopeSelector.optional() })
-)
+export const AutomationList = lazyZodObject(() => ({ selector: ListScopeSelector.optional() }))
 
-export const AutomationId = lazyZodSchema(() =>
-  z.object({
-    id: requiredString('Missing automation id'),
-    expectedOwner: ExpectedOwner
-  })
-)
+export const AutomationId = lazyZodObject(() => ({
+  id: requiredString('Missing automation id'),
+  expectedOwner: ExpectedOwner
+}))
 
-export const AutomationRunNow = lazyZodSchema(() =>
-  AutomationId.extend({
-    nodeOverrides: PipelineNodeOverridesSchema.optional()
-  })
-)
+const extendAutomationId = lazyZodExtender(() => AutomationId)
 
-export const AutomationRunIssue = lazyZodSchema(() =>
-  AutomationId.extend({
-    issueUrl: z.string().trim().min(1).max(512),
-    nodeOverrides: PipelineNodeOverridesSchema.optional()
-  })
-)
+export const AutomationRunNow = extendAutomationId(() => ({
+  nodeOverrides: PipelineNodeOverridesSchema.optional()
+}))
 
-export const AutomationRuns = lazyZodSchema(() =>
-  z.object({
-    automationId: OptionalString,
-    expectedOwner: ExpectedOwner,
-    limit: OptionalPositiveInt,
-    cursor: OptionalString,
-    /** Reply with a byte-bounded page of rows whose output is cut to a preview. */
-    preview: OptionalBoolean,
-    /** With `preview`: leave the saved output out, for a list that never shows it. */
-    omitOutput: OptionalBoolean,
-    /** Reply with this one full run as `{ run }`; requires `automationId`. */
-    runId: OptionalString
-  })
-)
+export const AutomationRunIssue = extendAutomationId(() => ({
+  issueUrl: z.string().trim().min(1).max(512),
+  nodeOverrides: PipelineNodeOverridesSchema.optional()
+}))
+
+export const AutomationRuns = lazyZodObject(() => ({
+  automationId: OptionalString,
+  expectedOwner: ExpectedOwner,
+  limit: OptionalPositiveInt,
+  cursor: OptionalString,
+  /** Reply with a byte-bounded page of rows whose output is cut to a preview. */
+  preview: OptionalBoolean,
+  /** With `preview`: leave the saved output out, for a list that never shows it. */
+  omitOutput: OptionalBoolean,
+  /** Reply with this one full run as `{ run }`; requires `automationId`. */
+  runId: OptionalString
+}))

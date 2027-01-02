@@ -15,53 +15,34 @@ import {
   onAgentCliUpdateFinished,
   runAgentCliUpdate
 } from '../../../../agent-cli-update/agent-cli-update-service'
-import { defineMethod, defineStreamingMethod } from '../../core'
+import { hostAdminMethod, workspaceMethod } from '../method-by-permission'
+import { defineStreamingMethod } from '../../core'
 import { bindStructuredAgentSessionStream } from '../structured-sessions/subscriptions/structured-agent-session-status-stream'
 
 export const AGENT_CLI_UPDATE_METHODS = [
-  defineMethod({
-    name: 'agentCliUpdate.check',
-    permission: 'workspace',
-    params: AgentCliUpdateCheckParams,
-    handler: ({ agents }, { runtime }) => {
-      const settings = runtime.requireStore().getSettings()
-      if (effectiveAgentCliUpdateMode(settings, getActiveAgentCliPolicy()) === 'off') {
-        return { updates: [], current: [] }
-      }
-      return checkAgentCliUpdates(settings, agents)
+  workspaceMethod('agentCliUpdate.check', AgentCliUpdateCheckParams, ({ agents }, { runtime }) => {
+    const settings = runtime.requireStore().getSettings()
+    if (effectiveAgentCliUpdateMode(settings, getActiveAgentCliPolicy()) === 'off') {
+      return { updates: [], current: [] }
     }
+    return checkAgentCliUpdates(settings, agents)
   }),
-  defineMethod({
-    name: 'agentCliUpdate.run',
-    permission: 'host-admin',
-    params: AgentCliUpdateRunParams,
-    handler: ({ agent }, { runtime }) =>
-      runAgentCliUpdate(agent, runtime.requireStore().getSettings())
+  hostAdminMethod('agentCliUpdate.run', AgentCliUpdateRunParams, ({ agent }, { runtime }) =>
+    runAgentCliUpdate(agent, runtime.requireStore().getSettings())
+  ),
+  workspaceMethod('agentCliAutoUpdate.getState', null, async (_params, { runtime }) => {
+    const service = agentCliAutoUpdateService(runtime)
+    return service.state
   }),
-  defineMethod({
-    name: 'agentCliAutoUpdate.getState',
-    permission: 'workspace',
-    params: null,
-    handler: async (_params, { runtime }) => {
-      const service = agentCliAutoUpdateService(runtime)
-      return service.state
-    }
+  hostAdminMethod('agentCliAutoUpdate.evaluate', null, async (_params, { runtime }) => {
+    const service = agentCliAutoUpdateService(runtime)
+    await service.activate()
+    await service.loaded?.refreshShowCard()
   }),
-  defineMethod({
-    name: 'agentCliAutoUpdate.evaluate',
-    permission: 'host-admin',
-    params: null,
-    handler: async (_params, { runtime }) => {
-      const service = agentCliAutoUpdateService(runtime)
-      await service.activate()
-      await service.loaded?.refreshShowCard()
-    }
-  }),
-  defineMethod({
-    name: 'agentCliAutoUpdate.answerCard',
-    permission: 'host-admin',
-    params: AgentCliAutoUpdateAnswerParams,
-    handler: async ({ mode }, context) => {
+  hostAdminMethod(
+    'agentCliAutoUpdate.answerCard',
+    AgentCliAutoUpdateAnswerParams,
+    async ({ mode }, context) => {
       if (!canChooseAutomaticUpdates(context)) {
         return { saved: false }
       }
@@ -74,7 +55,7 @@ export const AGENT_CLI_UPDATE_METHODS = [
       await service.loaded?.refreshShowCard()
       return result
     }
-  }),
+  ),
   // Names each agent whose update finished, so every client checks again.
   defineStreamingMethod({
     name: 'agentCliUpdate.subscribe',

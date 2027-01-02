@@ -16,38 +16,30 @@ export function TaskPageLinearContent({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const {
-    linearStatusReady,
-    linearConnected,
     taskSource,
-    selectedLinearIssue,
-    linearDetailSourceContext,
-    openRelatedLinearIssue,
-    closeTaskDetailPage,
     linearMode,
     selectedLinearProject,
     linearProjectTab,
-    selectedLinearCustomView,
     activeLinearIssueContextLabel,
-    setLinearConnectOpen,
-    handleUseLinearItem
+    setLinearConnectOpen
   } = model
-  return taskSource === 'linear' && selectedLinearIssue ? (
+  return taskSource === 'linear' && model.selectedLinearIssue ? (
     <LinearIssueWorkspace
-      issue={selectedLinearIssue}
+      issue={model.selectedLinearIssue}
       variant="page"
       backLabel={
         activeLinearIssueContextLabel ?? t('taskProviders.linear.listLabel', 'Linear list')
       }
-      onUse={handleUseLinearItem}
-      onOpenIssue={openRelatedLinearIssue}
-      onClose={closeTaskDetailPage}
-      sourceContext={linearDetailSourceContext}
+      onUse={model.handleUseLinearItem}
+      onOpenIssue={model.openRelatedLinearIssue}
+      onClose={model.closeTaskDetailPage}
+      sourceContext={model.linearDetailSourceContext}
     />
-  ) : !linearStatusReady ? (
+  ) : !model.linearStatusReady ? (
     <div className="mt-4 flex items-center justify-center py-14">
       <LoaderCircle className="size-5 animate-spin text-muted-foreground" />
     </div>
-  ) : !linearConnected ? (
+  ) : !model.linearConnected ? (
     <div className="mt-4 flex flex-col items-center justify-center rounded-md border border-border/50 bg-muted/50 px-6 py-14 text-center shadow-sm">
       <LinearIcon className="mb-4 size-8 text-muted-foreground/60" />
       <p className="text-base font-medium text-foreground">
@@ -72,9 +64,9 @@ export function TaskPageLinearContent({
     <TaskPageLinearProjectOverview model={model} />
   ) : linearMode === 'projects' && !selectedLinearProject ? (
     <TaskPageLinearProjectList model={model} />
-  ) : linearMode === 'views' && !selectedLinearCustomView ? (
+  ) : linearMode === 'views' && !model.selectedLinearCustomView ? (
     <TaskPageLinearCustomViewList model={model} />
-  ) : selectedLinearCustomView?.model === 'project' && !selectedLinearProject ? (
+  ) : model.selectedLinearCustomView?.model === 'project' && !selectedLinearProject ? (
     <TaskPageLinearCustomViewProjects model={model} />
   ) : (
     <TaskPageLinearIssueList model={model} />

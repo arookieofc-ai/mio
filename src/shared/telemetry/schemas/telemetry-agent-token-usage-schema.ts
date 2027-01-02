@@ -1,18 +1,14 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 const tokenCount = lazyZodSchema(() => z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER))
 
-export const agentTokenCountsSchema = lazyZodSchema(() =>
-  z
-    .object({
-      input_tokens: tokenCount,
-      output_tokens: tokenCount,
-      cached_input_tokens: tokenCount,
-      cache_write_input_tokens: tokenCount
-    })
-    .strict()
-)
+export const agentTokenCountsSchema = lazyStrictZodObject(() => ({
+  input_tokens: tokenCount,
+  output_tokens: tokenCount,
+  cached_input_tokens: tokenCount,
+  cache_write_input_tokens: tokenCount
+}))
 
 const agentTokenProviderSchema = lazyZodSchema(() => z.enum(['claude', 'codex', 'opencode']))
 

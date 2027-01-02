@@ -4,21 +4,24 @@ import type { NativeChatResolvedTarget } from '../../composer/submit/native-chat
 import type { NativeChatComposerImageAttachment } from './native-chat-image-attachment'
 import type { NativeChatResolvedPathOptions } from '../uploads/native-chat-resolved-path-ownership'
 import type { NativeChatPendingAttachmentChips } from '../intake/native-chat-session-attachment-drop'
-export type UseNativeChatComposerAttachmentsArgs = {
-  attachmentScopeKey: string
+export type NativeChatAttachmentEditor = {
   /** False when the agent takes no image input; see `useNativeChatResolvedPathAttachments`. */
   acceptsImages?: boolean
-  /** Structured chats only: each image gets a chip in the prompt where it was attached. */
-  imageReferences?: boolean
-  allowWithoutTarget?: boolean
   caret: number
   disabled: boolean
   isComposing: () => boolean
-  resolveTarget: () => NativeChatResolvedTarget | null
   textareaRef: RefObject<NativeChatComposerInput | null>
   setCaret: (caret: number) => void
   setDraft: (updater: (previous: string) => string) => void
   setNotice: (notice: string | null) => void
+}
+
+export type UseNativeChatComposerAttachmentsArgs = NativeChatAttachmentEditor & {
+  attachmentScopeKey: string
+  /** Structured chats only: each image gets a chip in the prompt where it was attached. */
+  imageReferences?: boolean
+  allowWithoutTarget?: boolean
+  resolveTarget: () => NativeChatResolvedTarget | null
 }
 
 export type NativeChatComposerAttachments = {

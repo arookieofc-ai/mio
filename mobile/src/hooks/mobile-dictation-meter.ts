@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../src/shared/events/void-listeners'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import {
   DEFAULT_DICTATION_METER,
@@ -40,7 +41,7 @@ type QueuedWindow = { readonly meter: DictationMeterState; readonly durationMs: 
 
 // Measure the 16-bit PCM the phone already streams, so both shells get a level without a native event crossing the page bridge.
 export function createMobileDictationMeter(): MobileDictationMeter {
-  const listeners = new Set<() => void>()
+  const { notify, subscribe } = createVoidListeners()
   let snapshot = IDLE_METER
   let analyzer: DictationMeterAnalyzerState = createDictationMeterAnalyzerState()
   let sampleClockMs = 0
@@ -56,9 +57,7 @@ export function createMobileDictationMeter(): MobileDictationMeter {
       return
     }
     snapshot = next
-    for (const listener of listeners) {
-      listener()
-    }
+    notify()
   }
 
   // Play windows back at the pace they were captured, so a page batch moves the dots smoothly instead of in one jump.
@@ -93,12 +92,7 @@ export function createMobileDictationMeter(): MobileDictationMeter {
   }
 
   return {
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-      }
-    },
+    subscribe,
     getSnapshot: () => snapshot,
     start: () => {
       stop()

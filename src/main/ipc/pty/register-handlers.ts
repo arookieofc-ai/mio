@@ -13,21 +13,7 @@ import {
 import { localProvider } from './provider/registry'
 import { finishPtyShutdown } from './provider/liveness'
 import type { GetSelectedCodexHomePath, PrepareClaudeAuth } from './host-env/types'
-import { installPtyInspectIpcHandlers } from './ipc/inspect'
-import { installPtyCodexSharedServerIpcHandler } from './ipc/codex-shared-server'
-import { installPtyClaudeOldTerminalIpcHandler } from './ipc/claude-old-terminal'
-import { installPtyClaudeDiffPanelNoticeIpcHandler } from './ipc/claude-diff-panel-notice'
-import { installPtyNewerDaemonHoldIpcHandlers } from './ipc/newer-daemon-hold'
-import {
-  installPtyKillIpcHandler,
-  stopReplacedPanePty,
-  type PtyKillIpcDeps
-} from './ipc/renderer-kill'
-import { installPtyWriteIpcHandlers } from './ipc/write'
-import { installPtySpawnIpcHandler } from './ipc/spawn'
-import { installPtyLeafMoveIpcHandler } from './ipc/leaf-move'
 import { installPtyRuntimeController } from './runtime/controller'
-import { installPtySnapshotIpcHandlers } from './ipc/snapshot'
 import {
   assertWorkspaceAcceptsNewPty as assertWorkspaceAcceptsNewPtyImpl,
   resolvePtySpawnStartupCwd as resolvePtySpawnStartupCwdImpl
@@ -56,10 +42,8 @@ import { createPtyIpcSession, type PtyIpcSessionOptions, type PtyRendererDeliver
 import { wirePtyIpcSession } from './delivery/wire-session'
 import { configureLocalPtyProvider } from './provider/local-configure'
 import { bindProviderListeners } from './provider/bind-listeners'
-import { installPtySerializeBufferIpc } from './ipc/serialize-buffer'
-import { installPtyResizeVisibilityIpc } from './ipc/resize-visibility'
+import { installTerminalViewAttributesIpc } from './ipc/terminal-view-attributes-ipc'
 import { adoptStablePane } from './pane/adopt-stable'
-import { getPtyIpc } from './pty-host-bindings'
 import {
   noCodexResumeLaunch,
   prepareCodexResumeHome,
@@ -88,7 +72,6 @@ export function registerPtyHandlers(
       }).catch(() => {})
     }
   }
-  const ipcMain = getPtyIpc()
   // Reset the outgoing session before neutralizing its bridge, or producer pauses lose their release path.
   resetRendererDeliveryAccountingForLifecycleReset()
   // Cancel the old watchdog and neutralize its reset before new marks can touch the outgoing closure.
@@ -102,45 +85,6 @@ export function registerPtyHandlers(
 
   const { getLocalPtyStartupPromise, getLocalPtyProviderStartupPromise } =
     createLocalPtyStartupPromises(options)
-
-  // macOS window reactivation can re-register; remove old handlers first.
-  ipcMain.removeHandler('pty:spawn')
-  ipcMain.removeHandler('pty:moveLeafToNewTab')
-  ipcMain.removeHandler('pty:kill')
-  ipcMain.removeHandler('pty:killFenced')
-  ipcMain.removeHandler('pty:sleepAdmitted')
-  ipcMain.removeHandler('pty:listSessions')
-  ipcMain.removeHandler('pty:hasPty')
-  ipcMain.removeHandler('pty:hasChildProcesses')
-  ipcMain.removeHandler('pty:getForegroundProcess')
-  ipcMain.removeHandler('pty:inspectProcess')
-  ipcMain.removeHandler('pty:confirmForegroundProcess')
-  ipcMain.removeHandler('pty:isCodexOnSharedServer')
-  ipcMain.removeHandler('pty:disableCodexSharedServerAutoStart')
-  ipcMain.removeHandler('pty:stopCodexSharedServer')
-  ipcMain.removeHandler('pty:openedBeforeClaudeAccounts')
-  ipcMain.removeHandler('pty:claudeDiffPanelMayAutoOpen')
-  ipcMain.removeHandler('pty:readNewerDaemonHeldScreen')
-  ipcMain.removeHandler('pty:reopenNewerDaemonTerminals')
-  ipcMain.removeHandler('pty:getCwd')
-  ipcMain.removeHandler('pty:getSize')
-  ipcMain.removeHandler('pty:getAuthoritativeBufferSnapshotCapabilities')
-  ipcMain.removeHandler('pty:declarePendingPaneSerializer')
-  ipcMain.removeHandler('pty:settlePaneSerializer')
-  ipcMain.removeHandler('pty:clearPendingPaneSerializer')
-  ipcMain.removeHandler('pty:reportRendererSerializerReady')
-  ipcMain.removeHandler('pty:getMainBufferSnapshot')
-  ipcMain.removeHandler('pty:sideEffectSnapshot')
-  ipcMain.removeHandler('pty:getRendererDeliveryDebugSnapshot')
-  ipcMain.removeHandler('pty:resetRendererDeliveryDebug')
-  ipcMain.removeHandler('pty:reportRendererDeliveryState')
-  ipcMain.removeHandler('pty:writeAccepted')
-  ipcMain.removeAllListeners('pty:write')
-  ipcMain.removeAllListeners('pty:ackColdRestore')
-  ipcMain.removeAllListeners('pty:hiddenOutputRestoreApplied')
-  ipcMain.removeAllListeners('pty:ackData')
-  ipcMain.removeAllListeners('pty:deliveryResyncResponse')
-  ipcMain.removeAllListeners('pty:serializeBuffer:response')
 
   const session = createPtyIpcSession({
     mainWindow,
@@ -159,14 +103,13 @@ export function registerPtyHandlers(
   })
   bindProviderListeners(session)
   setRebindProviderListeners(() => bindProviderListeners(session))
-  installPtySerializeBufferIpc(session)
 
-  // Reload/crash abandons renderer marks/interest; reset them before fresh view sync.
+  // Reload/crash abandons renderer marks. Reset them before fresh view sync.
   clearRendererGateResetHandlers()
   const resetRendererPtyDeliveryGateState = (): void => {
     const gateDebug = getHiddenRendererPtyDeliveryDebug()
     resetRendererScopedHiddenPtyDeliveryState()
-    if (gateDebug.hiddenDeliveryGatedPtyCount > 0 || gateDebug.deliveryInterestPtyCount > 0) {
+    if (gateDebug.hiddenDeliveryGatedPtyCount > 0) {
       invalidatePendingPtyDrainPolicy()
     }
     // Remove pacing derived from the dead page's hidden marks; fresh reports restore it.
@@ -267,45 +210,5 @@ export function registerPtyHandlers(
     syncPtyBackgroundedDelivery: session.syncPtyBackgroundedDelivery
   })
 
-  installPtySnapshotIpcHandlers({ runtime, pendingData: session.pendingData })
-  const killDeps: PtyKillIpcDeps = {
-    store,
-    runtime,
-    getLocalPtyProviderStartupPromise,
-    shutdownProviderAndDetectExit: session.shutdownProviderAndDetectExit,
-    rememberSyntheticKillExit: session.rememberSyntheticKillExit,
-    sendPtyExitToRenderer: session.sendPtyExitToRenderer
-  }
-  installPtyLeafMoveIpcHandler({ store, runtime })
-  installPtySpawnIpcHandler({
-    runtime,
-    store,
-    getSettings,
-    getSelectedCodexHomePath,
-    prepareClaudeAuth,
-    options,
-    getLocalPtyStartupPromise,
-    adoptStablePane: adoptStablePaneBound,
-    assertWorkspaceAcceptsNewPty,
-    resolvePtySpawnStartupCwd,
-    prepareCodexResumeHome: prepareCodexResumeHomeBound,
-    noCodexResumeLaunch,
-    resolveCodexResumeLaunch,
-    reconcileSharedRuntimeResumeHome,
-    stripSequencedStartupResumeArgv,
-    transitionSpawnHiddenRendererPtyDeliveryState:
-      session.transitionSpawnHiddenRendererPtyDeliveryState,
-    trustedTerminalHandleEnv: session.trustedTerminalHandleEnv,
-    sendPtySpawnedToRenderer: session.sendPtySpawnedToRenderer,
-    syncPtyBackgroundedDelivery: session.syncPtyBackgroundedDelivery,
-    stopReplacedPty: (id, options) => stopReplacedPanePty(killDeps, id, options)
-  })
-  installPtyWriteIpcHandlers({ mainWindow, runtime })
-  installPtyResizeVisibilityIpc(session)
-  installPtyInspectIpcHandlers({ getLocalPtyProviderStartupPromise })
-  installPtyCodexSharedServerIpcHandler({ getLocalPtyProviderStartupPromise })
-  installPtyClaudeOldTerminalIpcHandler({ getLocalPtyProviderStartupPromise })
-  installPtyClaudeDiffPanelNoticeIpcHandler({ getLocalPtyProviderStartupPromise })
-  installPtyNewerDaemonHoldIpcHandlers()
-  installPtyKillIpcHandler(killDeps)
+  installTerminalViewAttributesIpc(session)
 }

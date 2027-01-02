@@ -193,15 +193,7 @@ export function BotSidebarEntry({
 
 /** An unfolded bot's chats with their workspaces; with no chats read, its workspaces flat.
  *  Nothing until the first read lands, so the workers never flash unfolded before their folded chats. */
-function BotSidebarList({
-  bot,
-  workspaces,
-  allWorkspaces,
-  lineageChildrenByParentIdentity,
-  activeLine,
-  onFoldBot,
-  onOpen
-}: {
+function BotSidebarList(props: {
   bot: Bot
   workspaces: Worktree[]
   /** Every worker line, sleeping ones too, for what the fold of old chats must see. */
@@ -211,6 +203,7 @@ function BotSidebarList({
   onFoldBot: () => void
   onOpen: () => void
 }): React.JSX.Element | null {
+  const { bot, workspaces } = props
   const t = useTranslate()
   const chatTree = useBotOwnChatTree(bot)
   const entryKey = botSidebarEntryKey(bot)
@@ -238,21 +231,21 @@ function BotSidebarList({
         bot={bot}
         tree={chatTree}
         workspaces={workspaces}
-        allWorkspaces={allWorkspaces}
-        lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
-        activeLine={activeLine}
+        allWorkspaces={props.allWorkspaces}
+        lineageChildrenByParentIdentity={props.lineageChildrenByParentIdentity}
+        activeLine={props.activeLine}
         steps={chatSteps}
         onStep={setChatSteps}
         showOlder={showOlderChats}
         onToggleOlder={toggleOlderChats}
-        onOpen={onOpen}
+        onOpen={props.onOpen}
       />
     )
   }
   if (workspaces.length === 0) {
     return null
   }
-  const shown = showAllWorkspaces ? workspaces : capBotWorkspaceLines(workspaces, activeLine)
+  const shown = showAllWorkspaces ? workspaces : capBotWorkspaceLines(workspaces, props.activeLine)
   const hidden = workspaces.length - shown.length
   return (
     <>
@@ -261,7 +254,7 @@ function BotSidebarList({
         type="button"
         className="flex min-w-0 cursor-pointer items-center gap-1 self-start rounded-sm pt-0.5 pb-px pl-1 text-2xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
         aria-expanded
-        onClick={onFoldBot}
+        onClick={props.onFoldBot}
       >
         <GitBranch className="size-2.5 shrink-0" />
         <span className="truncate">
@@ -273,10 +266,10 @@ function BotSidebarList({
       </button>
       <AttachedWorktreeCards
         roots={shown}
-        lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
+        lineageChildrenByParentIdentity={props.lineageChildrenByParentIdentity}
         compactLine
         lineOwnerHostId={bot.hostId}
-        onOpen={onOpen}
+        onOpen={props.onOpen}
       />
       {workspaces.length > BOT_ACTIVE_WORKSPACE_LINE_LIMIT ? (
         <Button

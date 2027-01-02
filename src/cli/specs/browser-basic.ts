@@ -1,196 +1,115 @@
 import type { CommandSpec } from '../discovery/command-spec'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
-import { withBrowserPageTarget } from './browser-page-target'
+import { command, optional, required, commandSpec } from './command-options'
+import { browserCommand, elementRef, withBrowserPageTarget } from './browser-page-target'
 import { BROWSER_IDENTITY_COMMAND_SPECS } from './browser-identity'
 import { BROWSER_WAIT_DEFAULT_TIMEOUT_MS } from '../../shared/browser/automation/browser-wait-timeout'
 
 export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget([
   ...BROWSER_IDENTITY_COMMAND_SPECS,
   {
-    path: ['open-url'],
-    summary: 'Open a URL on the paired client that hosts this terminal',
-    usage: 'mio open-url --url <url> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'url', 'worktree'],
+    ...browserCommand(
+      'open-url',
+      'Open a URL on the paired client that hosts this terminal',
+      required('url')
+    ),
     notes: ['`mio <http(s) url>` is shorthand, so headless terminals can use mio as BROWSER.']
   },
+  commandSpec(
+    'snapshot [--interactive] [--compact] [--depth <n>] [--selector <css>] [--urls] [--delta | --full] [--worktree <selector>]',
+    {
+      summary: 'Capture an accessibility snapshot of the active browser tab',
+      notes: [
+        'Without flags the snapshot is the whole accessibility tree, including page text.',
+        'Each page keeps one --delta baseline: a navigation, a large change or different flags return the whole tree again and replace it.'
+      ]
+    }
+  ),
   {
-    path: ['snapshot'],
-    summary: 'Capture an accessibility snapshot of the active browser tab',
-    usage:
-      'mio snapshot [--interactive] [--compact] [--depth <n>] [--selector <css>] [--urls] [--delta | --full] [--worktree <selector>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'interactive',
-      'compact',
-      'depth',
-      'selector',
-      'urls',
-      'delta',
-      'full',
-      'worktree'
-    ],
-    notes: [
-      'Without flags the snapshot is the whole accessibility tree, including page text.',
-      'Each page keeps one --delta baseline: a navigation, a large change or different flags return the whole tree again and replace it.'
-    ]
-  },
-  {
-    path: ['screenshot'],
-    summary: 'Save a viewport screenshot of the active browser tab and print its path',
-    usage:
-      'mio screenshot [--format <png|jpeg>] [--if-changed] [--annotate] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'format', 'if-changed', 'annotate', 'worktree'],
+    ...browserCommand(
+      'screenshot',
+      'Save a viewport screenshot of the active browser tab and print its path',
+      optional('format', '<png|jpeg>'),
+      optional('if-changed'),
+      optional('annotate')
+    ),
     notes: [
       "In Mio's desktop browser the image is in CSS pixels, so its x/y match page coordinates for `mio mouse`."
     ]
   },
-  {
-    path: ['click'],
-    summary: 'Click a browser element by ref',
-    usage: 'mio click --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'worktree']
-  },
-  {
-    path: ['fill'],
+  browserCommand('click', 'Click a browser element by ref', elementRef),
+  commandSpec('fill --element <ref> (--value <text> | --value-stdin) [--worktree <selector>]', {
     summary: 'Clear and fill a browser input by ref',
-    usage:
-      'mio fill --element <ref> (--value <text> | --value-stdin) [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'value', 'value-stdin', 'worktree'],
     notes: ['--value-stdin drops one trailing newline and rejects empty input.']
-  },
+  }),
+  browserCommand('type', 'Type text at the current browser focus', required('input', '<text>')),
+  browserCommand('select', 'Select a dropdown option by ref', elementRef, required('value')),
+  browserCommand(
+    'scroll',
+    'Scroll the browser viewport',
+    required('direction', '<up|down>'),
+    optional('amount', '<pixels>')
+  ),
+  browserCommand('goto', 'Navigate the active browser tab to a URL', required('url')),
+  browserCommand('back', 'Navigate back in browser history'),
+  browserCommand('reload', 'Reload the active browser tab'),
+  browserCommand(
+    'eval',
+    'Evaluate JavaScript in the browser page context',
+    required('expression', '<js>')
+  ),
   {
-    path: ['type'],
-    summary: 'Type text at the current browser focus',
-    usage: 'mio type --input <text> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'input', 'worktree']
-  },
-  {
-    path: ['select'],
-    summary: 'Select a dropdown option by ref',
-    usage: 'mio select --element <ref> --value <value> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'value', 'worktree']
-  },
-  {
-    path: ['scroll'],
-    summary: 'Scroll the browser viewport',
-    usage: 'mio scroll --direction <up|down> [--amount <pixels>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'direction', 'amount', 'worktree']
-  },
-  {
-    path: ['goto'],
-    summary: 'Navigate the active browser tab to a URL',
-    usage: 'mio goto --url <url> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'url', 'worktree']
-  },
-  {
-    path: ['back'],
-    summary: 'Navigate back in browser history',
-    usage: 'mio back [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['reload'],
-    summary: 'Reload the active browser tab',
-    usage: 'mio reload [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['eval'],
-    summary: 'Evaluate JavaScript in the browser page context',
-    usage: 'mio eval --expression <js> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'expression', 'worktree']
-  },
-  {
-    path: ['wait'],
-    summary: 'Wait for element, text, URL, load state, JS condition, or timeout',
-    usage:
-      'mio wait [--selector <sel>] [--timeout <ms>] [--text <text>] [--url <pattern>] [--load <state>] [--fn <js>] [--state <hidden|visible>] [--worktree <selector>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'selector',
-      'timeout',
-      'text',
-      'url',
-      'load',
-      'fn',
-      'state',
-      'worktree'
-    ],
+    ...browserCommand(
+      'wait',
+      'Wait for element, text, URL, load state, JS condition, or timeout',
+      optional('selector', '<sel>'),
+      optional('timeout', '<ms>'),
+      optional('text', '<text>'),
+      optional('url', '<pattern>'),
+      optional('load', '<state>'),
+      optional('fn', '<js>'),
+      optional('state', '<hidden|visible>')
+    ),
     notes: [
       `With a condition, --timeout is how long to wait for it (default ${BROWSER_WAIT_DEFAULT_TIMEOUT_MS} ms). Without one, --timeout is a plain pause.`
     ]
   },
+  browserCommand('check', 'Check a checkbox/radio by ref', elementRef),
+  browserCommand('uncheck', 'Uncheck a checkbox/radio by ref', elementRef),
+  browserCommand('focus', 'Focus a browser element by ref', elementRef),
+  browserCommand('clear', 'Clear an input element by ref', elementRef),
+  browserCommand('select-all', 'Select all text in an input by ref', elementRef),
+  browserCommand(
+    'keypress',
+    'Press a key (Enter, Tab, Escape, ArrowDown, etc.)',
+    required('key', '<name>')
+  ),
+  browserCommand('pdf', 'Save the active browser tab as a PDF and print its path'),
+  browserCommand(
+    'full-screenshot',
+    'Save a full-page screenshot (beyond viewport) and print its path',
+    optional('format', '<png|jpeg>')
+  ),
+  browserCommand('hover', 'Hover over a browser element by ref', elementRef),
+  browserCommand(
+    'drag',
+    'Drag from one element to another',
+    required('from', '<ref>'),
+    required('to', '<ref>')
+  ),
+  browserCommand(
+    'upload',
+    'Upload files to a file input, or to the one a picker button opens',
+    elementRef,
+    required('files', '<path,...>')
+  ),
   {
-    path: ['check'],
-    summary: 'Check a checkbox/radio by ref',
-    usage: 'mio check --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'worktree']
-  },
-  {
-    path: ['uncheck'],
-    summary: 'Uncheck a checkbox/radio by ref',
-    usage: 'mio uncheck --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'worktree']
-  },
-  {
-    path: ['focus'],
-    summary: 'Focus a browser element by ref',
-    usage: 'mio focus --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'worktree']
-  },
-  {
-    path: ['clear'],
-    summary: 'Clear an input element by ref',
-    usage: 'mio clear --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'worktree']
-  },
-  {
-    path: ['select-all'],
-    summary: 'Select all text in an input by ref',
-    usage: 'mio select-all --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'worktree']
-  },
-  {
-    path: ['keypress'],
-    summary: 'Press a key (Enter, Tab, Escape, ArrowDown, etc.)',
-    usage: 'mio keypress --key <name> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'key', 'worktree']
-  },
-  {
-    path: ['pdf'],
-    summary: 'Save the active browser tab as a PDF and print its path',
-    usage: 'mio pdf [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['full-screenshot'],
-    summary: 'Save a full-page screenshot (beyond viewport) and print its path',
-    usage: 'mio full-screenshot [--format <png|jpeg>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'format', 'worktree']
-  },
-  {
-    path: ['hover'],
-    summary: 'Hover over a browser element by ref',
-    usage: 'mio hover --element <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'worktree']
-  },
-  {
-    path: ['drag'],
-    summary: 'Drag from one element to another',
-    usage: 'mio drag --from <ref> --to <ref> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'from', 'to', 'worktree']
-  },
-  {
-    path: ['upload'],
-    summary: 'Upload files to a file input, or to the one a picker button opens',
-    usage: 'mio upload --element <ref> --files <path,...> [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'element', 'files', 'worktree']
-  },
-  {
-    path: ['tab', 'list'],
-    summary: 'List open browser tabs',
-    usage: 'mio tab list [--worktree <selector|all>] [--show-profile] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree', 'show-profile'],
+    ...command(
+      'tab list',
+      'List open browser tabs',
+      optional('worktree', '<selector|all>'),
+      optional('show-profile')
+    ),
     notes: [
       'Without --worktree, lists the current worktree, or every worktree when none resolves. Pass --worktree all to list every worktree.'
     ]
@@ -207,12 +126,7 @@ export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget(
     usage: 'mio tab annotations [--page <id>] [--worktree <selector>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'worktree']
   },
-  {
-    path: ['tab', 'current'],
-    summary: 'Show the current browser tab',
-    usage: 'mio tab current [--worktree <selector|all>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
+  command('tab current', 'Show the current browser tab', optional('worktree', '<selector|all>')),
   {
     path: ['tab', 'switch'],
     summary: 'Switch the active browser tab',
@@ -220,41 +134,37 @@ export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget(
     allowedFlags: [...GLOBAL_FLAGS, 'index', 'worktree', 'focus']
   },
   {
-    path: ['tab', 'create'],
-    summary: 'Create a new browser tab in the current worktree',
-    usage:
-      'mio tab create [--url <url>] [--worktree <selector>] [--profile <id>] [--split <right|left|down|up>] [--headless] [--focus] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'url', 'worktree', 'profile', 'split', 'headless', 'focus'],
+    ...command(
+      'tab create',
+      'Create a new browser tab in the current worktree',
+      optional('url', '<url>'),
+      optional('worktree', '<selector>'),
+      optional('profile', '<id>'),
+      optional('split', '<right|left|down|up>'),
+      optional('headless'),
+      optional('focus')
+    ),
     booleanFlags: ['headless'],
     notes: [
       "The tab opens behind the visible one; --focus shows it in its worktree without switching worktrees. On a Linux server, WSL or SSH host, the tab opens on the Mio desktop that shows that host's tabs, and the command fails when none can. --headless opens it in the host's own headless browser instead, which no desktop or phone shows."
     ]
   },
-  {
-    path: ['tab', 'profile', 'list'],
-    summary: 'List browser session profiles available to browser tabs',
-    usage: 'mio tab profile list [--json]',
-    allowedFlags: [...GLOBAL_FLAGS]
-  },
-  {
-    path: ['tab', 'profile', 'create'],
-    summary: 'Create a browser session profile for browser tabs',
-    usage: 'mio tab profile create --label <name> [--scope <isolated|imported>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'label', 'scope']
-  },
-  {
-    path: ['tab', 'profile', 'delete'],
+  command('tab profile list', 'List browser session profiles available to browser tabs'),
+  command(
+    'tab profile create',
+    'Create a browser session profile for browser tabs',
+    required('label', '<name>'),
+    optional('scope', '<isolated|imported>')
+  ),
+  commandSpec('tab profile delete --profile <id>', {
     destructive: true,
-    summary: 'Delete a browser session profile used by browser tabs',
-    usage: 'mio tab profile delete --profile <id> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'profile']
-  },
-  {
-    path: ['tab', 'profile', 'set-default'],
-    summary: 'Set the default browser profile for new tabs on this host',
-    usage: 'mio tab profile set-default --profile <id|default> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'profile']
-  },
+    summary: 'Delete a browser session profile used by browser tabs'
+  }),
+  command(
+    'tab profile set-default',
+    'Set the default browser profile for new tabs on this host',
+    required('profile', '<id|default>')
+  ),
   {
     path: ['tab', 'profile', 'set'],
     summary: 'Switch a browser tab to a different browser profile',
@@ -279,17 +189,11 @@ export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget(
     usage: 'mio tab profile clone --profile <id> [--page <id>] [--worktree <selector>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'profile', 'worktree']
   },
-  {
-    path: ['tab', 'close'],
+  commandSpec('tab close [--index <n>] [--worktree <selector>]', {
     destructive: true,
-    summary: 'Close a browser tab',
-    usage: 'mio tab close [--index <n>] [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'index', 'worktree']
-  },
-  {
-    path: ['exec'],
-    summary: 'Run any agent-browser command against the active browser tab',
-    usage: 'mio exec --command "<agent-browser command>" [--worktree <selector>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'command', 'worktree']
-  }
+    summary: 'Close a browser tab'
+  }),
+  commandSpec('exec --command "<agent-browser command>" [--worktree <selector>]', {
+    summary: 'Run any agent-browser command against the active browser tab'
+  })
 ])

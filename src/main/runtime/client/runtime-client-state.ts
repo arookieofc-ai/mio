@@ -30,12 +30,8 @@ import { killAllProcessesForWorktree } from '../workspaces/removal/worktree-tear
 import type { MemorySnapshot, StatsSummary } from '../../../shared/diagnostics/process-stats-types'
 import { collectMemorySnapshot } from '../../memory/collector'
 import type { PersistedUIState } from '../../../shared/mio-profiles/persisted-ui-state-types'
-import type {
-  AgentListPublication,
-  AgentListVerdictUpdate,
-  AgentPaneActivityChange
-} from '../../../shared/agent-status/presentation/agent-list-status'
-import { AgentListVerdictMirror, type AgentListChangeListener } from './agent-list-verdict-mirror'
+import type { AgentPaneActivityChange } from '../../../shared/agent-status/presentation/agent-list-status'
+import { AgentListVerdictMirror } from './agent-list-verdict-mirror'
 import type { FeatureInteractionId } from '../../../shared/feature-education/interactions/feature-interaction-catalog'
 import type { RuntimeClientSettingsUpdate } from './settings/runtime-client-settings-shape'
 import type { AgentLaunchSettingsMutation } from '../../../shared/agent-launch/choices/agent-launch-settings'
@@ -235,31 +231,14 @@ export abstract class MioRuntimeWithPtyForegroundProcessReads extends MioRuntime
     this.emitClientEvent({ type: 'agentListChanged' })
   )
 
-  readAgentListPublication(): AgentListPublication | null {
-    return this.agentList.read()
-  }
-
-  setAgentListPublication(next: AgentListPublication | null): void {
-    this.agentList.set(next)
-  }
-
-  applyAgentListUpdate(update: AgentListVerdictUpdate | null): void {
-    this.agentList.apply(update)
-  }
-
+  readAgentListPublication = this.agentList.read.bind(this.agentList)
+  setAgentListPublication = this.agentList.set.bind(this.agentList)
+  applyAgentListUpdate = this.agentList.apply.bind(this.agentList)
   /** Hides the list while the window reloads; a cancelled reload restores it. */
-  withholdAgentList(): void {
-    this.agentList.withhold()
-  }
-
-  restoreAgentList(): void {
-    this.agentList.restore()
-  }
-
+  withholdAgentList = this.agentList.withhold.bind(this.agentList)
+  restoreAgentList = this.agentList.restore.bind(this.agentList)
   /** In-process readers that re-project only the panes whose verdicts changed. */
-  onAgentListChanged(listener: AgentListChangeListener): () => void {
-    return this.agentList.subscribe(listener)
-  }
+  onAgentListChanged = this.agentList.subscribe.bind(this.agentList)
 
   /** Applies through the window's own Activity actions and keeps the verdicts it answers with, so the next worktree.ps already shows them. */
   async applyAgentPaneActivity(change: AgentPaneActivityChange): Promise<void> {
@@ -276,13 +255,9 @@ export abstract class MioRuntimeWithPtyForegroundProcessReads extends MioRuntime
     return this.store.recordFeatureInteraction(id, count)
   }
 
-  getClientSettings() {
-    return this.clientSettings.get()
-  }
-
-  async updateClientSettings(updates: RuntimeClientSettingsUpdate) {
-    return await this.clientSettings.update(updates)
-  }
+  getClientSettings = () => this.clientSettings.get()
+  updateClientSettings = (updates: RuntimeClientSettingsUpdate) =>
+    this.clientSettings.update(updates)
 
   /** A Settings list row's CLI hook choice; queued behind pending hook work like the IPC it replaces. */
   async setClientAgentHookRow(args: unknown) {
@@ -293,64 +268,42 @@ export abstract class MioRuntimeWithPtyForegroundProcessReads extends MioRuntime
     return (await loadAgentHookRows()).readAgentHookRows(this.requireStore(), agents)
   }
 
-  getClientTerminalQuickCommands(): TerminalQuickCommand[] {
-    return this.clientSettings.getTerminalQuickCommands()
-  }
+  getClientTerminalQuickCommands = (): TerminalQuickCommand[] =>
+    this.clientSettings.getTerminalQuickCommands()
 
   /** The "New projects open on" host, which desktop's Linear and Jira pages read from. */
-  getClientDefaultScopeHost(): ExecutionHostId {
-    return getSettingsFocusedExecutionHostId(this.store?.getSettings?.())
-  }
+  getClientDefaultScopeHost = (): ExecutionHostId =>
+    getSettingsFocusedExecutionHostId(this.store?.getSettings?.())
 
-  getClientAgentLaunchSettings() {
-    return this.clientSettings.getAgentLaunch()
-  }
-
-  mutateClientAgentLaunchSettings(mutation: AgentLaunchSettingsMutation) {
-    return this.clientSettings.mutateAgentLaunch(mutation)
-  }
-
-  updateClientTerminalQuickCommands(
+  getClientAgentLaunchSettings = () => this.clientSettings.getAgentLaunch()
+  mutateClientAgentLaunchSettings = (mutation: AgentLaunchSettingsMutation) =>
+    this.clientSettings.mutateAgentLaunch(mutation)
+  updateClientTerminalQuickCommands = (
     mutation: TerminalQuickCommandMutation
-  ): TerminalQuickCommand[] {
-    return this.clientSettings.updateTerminalQuickCommands(mutation)
-  }
-
-  updateClientPRBotAuthorOverride(args: { author: string; isBot: boolean }) {
-    return this.clientSettings.updatePRBotAuthorOverride(args)
-  }
-
-  updateClientNativeChatSessionOptions(mutation: NativeChatSessionOptionSettingsMutation): void {
+  ): TerminalQuickCommand[] => this.clientSettings.updateTerminalQuickCommands(mutation)
+  updateClientPRBotAuthorOverride = (args: { author: string; isBot: boolean }) =>
+    this.clientSettings.updatePRBotAuthorOverride(args)
+  updateClientNativeChatSessionOptions = (mutation: NativeChatSessionOptionSettingsMutation) =>
     this.clientSettings.updateNativeChatSessionOptions(mutation)
-  }
+  listAutomations = (): Automation[] => this.automation.list()
 
-  listAutomations(): Automation[] {
-    return this.automation.list()
+  private orcaImportContext() {
+    return {
+      store: this.requireStore(),
+      currentUserDataPath: getAppEnvironment().getPath('userData'),
+      homeDir: homedir(),
+      platform: process.platform,
+      env: process.env
+    }
   }
 
   inspectOrcaImport(args?: OrcaImportInspectArgs): Promise<OrcaImportPreview> {
-    return runOrcaImportInspect(
-      {
-        store: this.requireStore(),
-        currentUserDataPath: getAppEnvironment().getPath('userData'),
-        homeDir: homedir(),
-        platform: process.platform,
-        env: process.env
-      },
-      args
-    )
+    return runOrcaImportInspect(this.orcaImportContext(), args)
   }
 
   applyOrcaImport(args: OrcaImportApplyArgs): Promise<OrcaImportApplyResult> {
     return runOrcaImportApply(
-      {
-        store: this.requireStore(),
-        currentUserDataPath: getAppEnvironment().getPath('userData'),
-        homeDir: homedir(),
-        platform: process.platform,
-        env: process.env,
-        notifyReposChanged: () => this.notifyReposChanged()
-      },
+      { ...this.orcaImportContext(), notifyReposChanged: () => this.notifyReposChanged() },
       args
     )
   }

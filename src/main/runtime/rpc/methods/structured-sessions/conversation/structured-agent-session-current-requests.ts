@@ -1,4 +1,5 @@
-import { defineMethod, type RpcContext } from '../../../core'
+import { workspaceMethod } from '../../method-by-permission'
+import type { RpcContext } from '../../../core'
 import { requireInstalledStructuredHost } from '../creation/structured-agent-session-gate'
 import { CurrentRequestsParams } from '../../../../../../shared/rpc-contract/structured-agent-session/agent-session-current-requests-params'
 import { AGENT_SESSION_CURRENT_REQUESTS_CLIENT_CAPABILITY } from '../../../../../../shared/agent-session/requests/agent-session-current-requests-capability'
@@ -14,19 +15,12 @@ export function clientReadsCurrentRequests(
 }
 
 export const STRUCTURED_AGENT_SESSION_CURRENT_REQUESTS_METHODS = [
-  defineMethod({
-    name: 'agentSession.currentRequests',
-    permission: 'workspace',
-    params: CurrentRequestsParams,
-    handler: async (params, ctx) => {
-      if (!clientReadsCurrentRequests(ctx)) {
-        throw agentSessionRefusalError('structured_agent_session_unsupported', {
-          reason: 'clientCapabilityMissing'
-        })
-      }
-      return (await requireInstalledStructuredHost(ctx, params.sessionId)).readCurrentRequests(
-        params
-      )
+  workspaceMethod('agentSession.currentRequests', CurrentRequestsParams, async (params, ctx) => {
+    if (!clientReadsCurrentRequests(ctx)) {
+      throw agentSessionRefusalError('structured_agent_session_unsupported', {
+        reason: 'clientCapabilityMissing'
+      })
     }
+    return (await requireInstalledStructuredHost(ctx, params.sessionId)).readCurrentRequests(params)
   })
 ]

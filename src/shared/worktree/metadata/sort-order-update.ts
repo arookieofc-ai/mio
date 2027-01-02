@@ -55,12 +55,6 @@ export function planWorktreeSortOrderUpdates(
   return planMovedRanks(existing, now) ?? rerankAll(existing, now)
 }
 
-function descendsStrictly(ranks: readonly (number | undefined)[]): boolean {
-  return ranks.every(
-    (rank, index) => Number.isFinite(rank) && (index === 0 || ranks[index - 1]! > rank!)
-  )
-}
-
 function rerankAll(existing: readonly RankedEntry[], now: number): WorktreeSortOrderUpdate[] {
   return existing.map((entry, index) => ({
     worktreeId: entry.worktreeId,
@@ -101,9 +95,20 @@ function planMovedRanks(
     })
   }
   // Why: float precision at huge ranks can round planned ranks into ties; re-rank every row instead.
-  const planned = new Map(updates.map((update) => [update.worktreeId, update.sortOrder]))
-  const finalRanks = existing.map((entry) => planned.get(entry.worktreeId) ?? entry.sortOrder)
-  return descendsStrictly(finalRanks) ? updates : null
+  let updateIndex = 0
+  let previousRank: number | undefined
+  for (const entry of existing) {
+    const update = updates[updateIndex]
+    const rank = update?.worktreeId === entry.worktreeId ? update.sortOrder : entry.sortOrder
+    if (!Number.isFinite(rank) || (previousRank !== undefined && previousRank <= rank!)) {
+      return null
+    }
+    previousRank = rank
+    if (update?.worktreeId === entry.worktreeId) {
+      updateIndex += 1
+    }
+  }
+  return updateIndex === updates.length ? updates : null
 }
 
 /** Rows whose current ranks already descend in list order, as many as possible; they keep their ranks. */

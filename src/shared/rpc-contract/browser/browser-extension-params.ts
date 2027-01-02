@@ -1,10 +1,8 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isChromeExtensionId } from '../../browser/extensions/browser-extension-url'
 
-export const ExtensionList = lazyZodSchema(() =>
-  z.object({ profileId: z.string().min(1).optional() })
-)
+export const ExtensionList = lazyZodObject(() => ({ profileId: z.string().min(1).optional() }))
 export const ExtensionReload = lazyZodSchema(() =>
   z
     .object({

@@ -1,3 +1,4 @@
+import { journalFencedWriterHead } from './journal-writer-head'
 import { JOURNAL_STOP_EVENT_ITEM_ID } from './context-epochs/journal-stop-and-resume-rows'
 import type Database from '../../sqlite/sync-database'
 import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
@@ -9,7 +10,7 @@ import {
   readAgentJournalTurnOutcome
 } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { agentTurnVerdict } from '../../../shared/agent-status/lifecycle/agent-turn-outcome'
-import type { JournalWriterOperation } from './journal-writer-command'
+import type { JournalOperationFor } from './journal-writer-command'
 import type { JournalWriterCoordinate } from './journal-writer-effects'
 import type { JournalStopSettleFact } from './journal-writer-host-facts'
 import type { JournalAppendResult, JournalStopAcceptance } from './journal-store-contracts'
@@ -22,8 +23,8 @@ import {
 } from './queued-messages/queued-message-pause-marks'
 import { journalRowBase } from './writing/journal-row-builders'
 import { assertJournalFence } from './writing/journal-write-guards'
-import type { JournalDomainSubmissionCommit } from './journal-domain-submission-records'
-import type { JournalDomainInputCoordinate } from './journal-domain-input-commit'
+import { journalDomainCommit, type JournalDomainCommit } from './journal-domain-submission-records'
+import { journalInputCoordinate } from './journal-domain-input-commit'
 import { applyJournalDomainInputRecovery } from './journal-domain-input-recovery'
 import { withdrawStopTakenBackReplies } from './connector-replies/journal-connector-stop-withdrawal'
 import { applyJournalDomainItem } from './journal-domain-item'
@@ -33,7 +34,7 @@ import {
   canResumeRestartedQueue,
   journalDomainQueueAwaitsReopen
 } from './journal-domain-queue-reads'
-import { appendJournalSqlEvent } from './journal-sql-event-tail'
+import { appendJournalActivity } from './journal-sql-event-tail'
 import { restoreJournalSqlFailure } from './journal-sql-failure'
 import { invalidateJournalDomainQueue } from './journal-domain-queue-revision'
 import { queueWaitingPersonalSteers } from './journal-domain-stop-steers'
@@ -45,17 +46,8 @@ import {
 
 type Target = { sessionId: string; epoch: string }
 
-export type JournalDomainControlOperation = Extract<
-  JournalWriterOperation,
-  {
-    kind:
-      | 'stop'
-      | 'stop-accept'
-      | 'queue-resume'
-      | 'queue-reopen'
-      | 'queue-reopen-mark'
-      | 'shutdown-cut'
-  }
+export type JournalDomainControlOperation = JournalOperationFor<
+  'stop' | 'stop-accept' | 'queue-resume' | 'queue-reopen' | 'queue-reopen-mark' | 'shutdown-cut'
 >
 
 export type JournalDomainControlValue =
@@ -66,10 +58,10 @@ export type JournalDomainControlValue =
   | null
 
 /** Coordinates are physical; an empty list means the legacy no-op bound no receipt. */
-export type JournalDomainControlCommit = Omit<
-  JournalDomainSubmissionCommit<JournalDomainControlValue>,
-  'coordinates'
-> & { coordinates: JournalWriterCoordinate[] }
+export type JournalDomainControlCommit = JournalDomainCommit<
+  JournalDomainControlValue,
+  JournalWriterCoordinate
+>
 
 // Host-held sends prove non-delivery.
 export const STOP_WITHDRAWAL = agentSessionFailureWords(
@@ -85,26 +77,11 @@ export function applyJournalDomainControlCommand(
   facts: { stopSettle?: JournalStopSettleFact; reopenFloor?: JournalReopenFloor | null },
   savedAt: number
 ): JournalDomainControlCommit {
-  if (!db.isTransaction) {
-    throw new Error('journal control command requires its writer transaction')
-  }
-  const head = db
-    .prepare(`SELECT last_sequence, highest_fence FROM journal_chat_state
-    WHERE session_id=? AND epoch=?`)
-    .get(target.sessionId, target.epoch)
-  if (!head) {
-    throw new Error('journal control command targets a retired chat epoch')
-  }
-  const result: JournalDomainControlCommit = {
-    cursor: { epoch: target.epoch, sequence: Number(head.last_sequence) },
-    value: null,
-    coordinates: [],
-    items: [],
-    removedItemIds: [],
-    receipts: [],
-    cards: [],
-    inputChanged: false
-  }
+  const head = journalFencedWriterHead(db, target, 'control command')
+  const result: JournalDomainControlCommit = journalDomainCommit(
+    { epoch: target.epoch, sequence: Number(head.last_sequence) },
+    null
+  )
   if (operation.kind === 'shutdown-cut') {
     return appendShutdownCut(db, target, operation.input, facts, savedAt, result)
   }
@@ -169,7 +146,7 @@ function acceptStop(
     throw restoreJournalSqlFailure(settled.failure)
   }
   Object.assign(result, publication)
-  result.coordinates.push(...coordinates.map((position) => physicalCoordinate(position)))
+  result.coordinates.push(...coordinates.map((position) => journalInputCoordinate(position)))
   const event: JournalStopEvent = {
     ...operation.event,
     ...(turnId !== null ? { turnId } : {}),
@@ -207,14 +184,7 @@ function writeMark(
   const sequence = result.cursor.sequence + 1
   const cards = write(sequence) ?? []
   invalidateJournalDomainQueue(db, target, sequence)
-  appendJournalSqlEvent(
-    db,
-    target,
-    sequence,
-    savedAt,
-    { items: [], submissions: [], cards: [...cards] },
-    { fence, observedAt: savedAt }
-  )
+  appendJournalActivity(db, target, sequence, savedAt, fence, { cards: [...cards] })
   result.cursor = { epoch: target.epoch, sequence }
   result.coordinates.push({ kind: 'tombstone', epoch: target.epoch, seq: sequence })
   result.inputChanged = true
@@ -304,17 +274,4 @@ function appendShutdownCut(
   result.coordinates.push({ kind: 'item', epoch: target.epoch, seq: written.cursor.sequence })
   result.value = { cursor: written.cursor, itemId, revision: item.revision }
   return result
-}
-
-function physicalCoordinate(position: JournalDomainInputCoordinate): JournalWriterCoordinate {
-  return {
-    kind:
-      position.kind === 'queue-reopen'
-        ? 'tombstone'
-        : position.kind === 'command-settle'
-          ? 'lifecycle-batch'
-          : position.kind,
-    epoch: position.cursor.epoch,
-    seq: position.cursor.sequence
-  }
 }

@@ -1,19 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Import } from 'lucide-react'
-import { toast } from 'sonner'
-import { emitBrowserCookieImportToast } from '@/lib/browser/cookies/browser-cookie-import-toast'
 import { Button } from '@/components/ui/button'
-import { BrowserCookieImportDisclosure } from '@/components/settings/browser/profiles/BrowserCookieImportDisclosure'
-import { BrowserCookieImportMachineNotice } from '@/components/settings/browser/profiles/BrowserCookieImportMachineNotice'
+import {
+  BrowserCookieImportMenuItems,
+  importBrowserCookiesWithToast,
+  importFileCookiesWithToast
+} from '@/components/settings/browser/profiles/BrowserCookieImportMenuItems'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuPortal,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -24,7 +19,6 @@ import { shouldShowBrowserImportHint } from './browser-import-hint-visibility'
 import { formatBrowserImportSummary } from './browser-detected-browsers-summary'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import { browserCookieImportFailureText } from '@/lib/browser/cookies/browser-cookie-import-error-copy'
 
 type BrowserImportHintButtonProps = {
   profileId: string | null
@@ -87,29 +81,23 @@ export function BrowserImportHintButton({
     async (browserFamily: string, browserProfile?: string): Promise<void> => {
       setOpen(false)
       setImportMenuOpen(false)
-      const result = await importCookiesFromBrowser(
-        effectiveProfileId,
+      await importBrowserCookiesWithToast({
+        profileId: effectiveProfileId,
         browserFamily,
-        browserProfile
-      )
-      if (result.ok) {
-        const browser = detectedBrowsers.find((entry) => entry.family === browserFamily)
-        emitBrowserCookieImportToast(
-          result.summary,
+        browserProfile,
+        detectedBrowsers,
+        importFromBrowser: importCookiesFromBrowser,
+        formatSuccess: ({ importedCookies, browserLabel, browserProfile: importedProfile }) =>
           translate(
             'auto.components.browser.pane.BrowserImportHintButton.02e89014c5',
             'Imported {{value0}} cookies from {{value1}}{{value2}}.',
             {
-              value0: result.summary.importedCookies,
-              value1: browser?.label ?? browserFamily,
-              value2: browserProfile ? ` (${browserProfile})` : ''
+              value0: importedCookies,
+              value1: browserLabel,
+              value2: importedProfile ? ` (${importedProfile})` : ''
             }
-          ),
-          result
-        )
-        return
-      }
-      toast.error(browserCookieImportFailureText(result))
+          )
+      })
     },
     [detectedBrowsers, effectiveProfileId, importCookiesFromBrowser]
   )
@@ -117,22 +105,16 @@ export function BrowserImportHintButton({
   const handleImportFromFile = useCallback(async (): Promise<void> => {
     setOpen(false)
     setImportMenuOpen(false)
-    const result = await importCookiesToProfile(effectiveProfileId)
-    if (result.ok) {
-      emitBrowserCookieImportToast(
-        result.summary,
+    await importFileCookiesWithToast({
+      profileId: effectiveProfileId,
+      importFromFile: importCookiesToProfile,
+      formatSuccess: (importedCookies) =>
         translate(
           'auto.components.browser.pane.BrowserImportHintButton.d40d584769',
           'Imported {{value0}} cookies from file.',
-          { value0: result.summary.importedCookies }
-        ),
-        result
-      )
-      return
-    }
-    if (result.reason !== 'canceled') {
-      toast.error(browserCookieImportFailureText(result))
-    }
+          { value0: importedCookies }
+        )
+    })
   }, [effectiveProfileId, importCookiesToProfile])
 
   const handleOpenBrowserSettings = useCallback((): void => {
@@ -210,53 +192,22 @@ export function BrowserImportHintButton({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-52">
-                <BrowserCookieImportMachineNotice />
-                {detectedBrowsers.map((browser) =>
-                  browser.profiles.length > 1 ? (
-                    <DropdownMenuSub key={browser.family}>
-                      <DropdownMenuSubTrigger>
-                        {t(
-                          'auto.components.browser.pane.BrowserImportHintButton.0c6d254eca',
-                          'From {{value0}}',
-                          { value0: browser.label }
-                        )}
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuPortal>
-                        <DropdownMenuSubContent>
-                          {browser.profiles.map((profile) => (
-                            <DropdownMenuItem
-                              key={profile.directory}
-                              onSelect={() =>
-                                void handleImportFromBrowser(browser.family, profile.directory)
-                              }
-                            >
-                              {profile.name}
-                            </DropdownMenuItem>
-                          ))}
-                        </DropdownMenuSubContent>
-                      </DropdownMenuPortal>
-                    </DropdownMenuSub>
-                  ) : (
-                    <DropdownMenuItem
-                      key={browser.family}
-                      onSelect={() => void handleImportFromBrowser(browser.family)}
-                    >
-                      {t(
-                        'auto.components.browser.pane.BrowserImportHintButton.0c6d254eca',
-                        'From {{value0}}',
-                        { value0: browser.label }
-                      )}
-                    </DropdownMenuItem>
-                  )
-                )}
-                {detectedBrowsers.length > 0 ? <DropdownMenuSeparator /> : null}
-                <DropdownMenuItem onSelect={() => void handleImportFromFile()}>
-                  {t(
+                <BrowserCookieImportMenuItems
+                  detectedBrowsers={detectedBrowsers}
+                  fromBrowserLabel={(label) =>
+                    t(
+                      'auto.components.browser.pane.BrowserImportHintButton.0c6d254eca',
+                      'From {{value0}}',
+                      { value0: label }
+                    )
+                  }
+                  fromFileLabel={t(
                     'auto.components.browser.pane.BrowserImportHintButton.e0e125e074',
                     'From File…'
                   )}
-                </DropdownMenuItem>
-                <BrowserCookieImportDisclosure />
+                  onImportFromBrowser={(family, dir) => void handleImportFromBrowser(family, dir)}
+                  onImportFromFile={() => void handleImportFromFile()}
+                />
               </DropdownMenuContent>
             </DropdownMenu>
 

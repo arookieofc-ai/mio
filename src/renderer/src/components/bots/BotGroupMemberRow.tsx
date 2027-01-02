@@ -10,18 +10,7 @@ import { BotAvatar } from './BotAvatar'
 import { BotPickRow } from './BotPickList'
 import { useBotHostLabel } from './use-bot-host-label'
 
-export function BotGroupMemberRow({
-  bot,
-  purpose,
-  on,
-  pop,
-  disabled,
-  showHost,
-  hostLabel,
-  compact,
-  describedBy,
-  onToggle
-}: {
+export function BotGroupMemberRow(props: {
   bot: Bot
   purpose: string | null
   on: boolean
@@ -35,28 +24,33 @@ export function BotGroupMemberRow({
   describedBy?: string
   onToggle: () => void
 }): React.JSX.Element {
+  const { bot } = props
   return (
     <BotPickRow
       role="checkbox"
-      aria-checked={on}
-      aria-label={hostLabel ? [bot.name, purpose, hostLabel].filter(Boolean).join(' ') : undefined}
-      disabled={disabled}
-      aria-describedby={describedBy}
+      aria-checked={props.on}
+      aria-label={
+        props.hostLabel
+          ? [bot.name, props.purpose, props.hostLabel].filter(Boolean).join(' ')
+          : undefined
+      }
+      disabled={props.disabled}
+      aria-describedby={props.describedBy}
       // A pointer pick leaves focus in the name field, so its Tab suggestion still works.
       onMouseDown={(event) => event.preventDefault()}
-      onClick={onToggle}
+      onClick={props.onToggle}
       picture={
         <BotAvatar
           bot={bot}
-          className={compact ? 'size-6 rounded-md text-xs' : 'size-7 rounded-lg text-sm'}
+          className={props.compact ? 'size-6 rounded-md text-xs' : 'size-7 rounded-lg text-sm'}
         />
       }
       name={bot.name}
-      detail={purpose}
-      on={on}
-      pop={pop}
-      indicator={compact ? 'checkbox' : 'badge'}
-      trailing={showHost ? <MemberHost hostId={bot.hostId} /> : null}
+      detail={props.purpose}
+      on={props.on}
+      pop={props.pop}
+      indicator={props.compact ? 'checkbox' : 'badge'}
+      trailing={props.showHost ? <MemberHost hostId={bot.hostId} /> : null}
     />
   )
 }

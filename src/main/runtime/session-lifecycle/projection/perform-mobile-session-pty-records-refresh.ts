@@ -10,7 +10,6 @@ import { isAgentLaunchHoldingPane } from '../../../agent-launch/agent-launch-pan
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
 import type {
   RuntimeMobileSessionTabsResult,
-  RuntimeMobileSessionTabsSnapshot,
   RuntimeMobileSessionTabActivationResult
 } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { ResolvedWorktree } from '../../workspaces/catalog/runtime-worktree-path-identity'
@@ -25,10 +24,6 @@ import { paneHoldsSession } from '../../terminal/surface/main-terminal-surfaces'
 import { recordShownTerminalUserOpen } from '../../terminal/lifecycle/run-terminal-client-use'
 import { resolveChatTabActivation } from '../../session-tabs/chat/agent-session-tab-identity'
 export abstract class MioRuntimeWithPerformMobileSessionPtyRecordsRefresh extends MioRuntimeWithRestoredPaneStart {
-  protected abstract toMobileSessionTabsResult(
-    snapshot: RuntimeMobileSessionTabsSnapshot
-  ): RuntimeMobileSessionTabsResult
-
   protected abstract buildResolvedWorktreeFromId(
     ...args: Parameters<WorkspaceSelectors['buildResolvedWorktreeFromId']>
   ): ReturnType<WorkspaceSelectors['buildResolvedWorktreeFromId']>

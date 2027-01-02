@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject } from '../../schema/lazy-zod-schema'
 
 /**
  * A paired client that can fetch a reply larger than one frame in parts. Without it the host
@@ -27,27 +27,21 @@ export const RUNTIME_RPC_STAGED_REPLY_PART_CHARS = 1024 * 1024
 
 /** The `reply_staged` error's data: the reply's serialized JSON is `length` UTF-16 units. */
 // A UTF-16 unit is at least one UTF-8 byte, so a host can't make the reader keep more than the cap.
-export const RuntimeRpcStagedReplyHandleSchema = lazyZodSchema(() =>
-  z.object({
-    replyId: z.string().min(1),
-    length: z.number().int().positive().max(RUNTIME_RPC_MAX_STAGED_REPLY_BYTES)
-  })
-)
+export const RuntimeRpcStagedReplyHandleSchema = lazyZodObject(() => ({
+  replyId: z.string().min(1),
+  length: z.number().int().positive().max(RUNTIME_RPC_MAX_STAGED_REPLY_BYTES)
+}))
 export type RuntimeRpcStagedReplyHandle = z.infer<typeof RuntimeRpcStagedReplyHandleSchema>
 
-export const RuntimeRpcCallInPartsParamsSchema = lazyZodSchema(() =>
-  z.object({
-    method: z.string().min(1),
-    params: z.unknown().optional()
-  })
-)
+export const RuntimeRpcCallInPartsParamsSchema = lazyZodObject(() => ({
+  method: z.string().min(1),
+  params: z.unknown().optional()
+}))
 
-export const RuntimeRpcReadStagedReplyParamsSchema = lazyZodSchema(() =>
-  z.object({
-    replyId: z.string(),
-    offset: z.number().int().nonnegative()
-  })
-)
+export const RuntimeRpcReadStagedReplyParamsSchema = lazyZodObject(() => ({
+  replyId: z.string(),
+  offset: z.number().int().nonnegative()
+}))
 export type RuntimeRpcReadStagedReplyParams = z.infer<typeof RuntimeRpcReadStagedReplyParamsSchema>
 
 export type RuntimeRpcStagedReplyPart = { text: string }

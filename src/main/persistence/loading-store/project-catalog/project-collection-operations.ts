@@ -232,78 +232,52 @@ export function getProjectHostOperations(
 function createProjectHostOperations(
   owner: ProjectCollectionOperations
 ): ProjectHostPersistenceOperations {
+  const context = owner[projectCollectionOperationsContext]
   return new ProjectHostPersistenceOperations({
-    state: owner[projectCollectionOperationsContext].runtime.state,
-    gitUsernameCache: owner[projectCollectionOperationsContext].runtime.gitUsernameCache,
+    state: context.runtime.state,
+    gitUsernameCache: context.runtime.gitUsernameCache,
     bumpLocalWorktreeScanGeneration,
-    hydrateRepo: (repo) => hydrateRepo(owner[projectCollectionOperationsContext].repos, repo),
+    hydrateRepo: (repo) => hydrateRepo(context.repos, repo),
     updateRepoBackedProjectHostSetup: (setup, repo, updates) =>
-      updateRepoBackedProjectHostSetup(
-        owner[projectCollectionOperationsContext].repos,
-        setup,
-        repo,
-        updates
-      ),
+      updateRepoBackedProjectHostSetup(context.repos, setup, repo, updates),
     updateIndependentProjectHostSetup: (setup, updates) =>
-      updateIndependentProjectHostSetup(
-        owner[projectCollectionOperationsContext].repos,
-        setup,
-        updates
-      ),
-    removeProjectForHost: (target) =>
-      owner[projectCollectionOperationsContext].repos.removeProjectForHost(target),
-    scheduleSave: (domains) =>
-      scheduleSave(owner[projectCollectionOperationsContext].scheduling, domains)
+      updateIndependentProjectHostSetup(context.repos, setup, updates),
+    removeProjectForHost: (target) => context.repos.removeProjectForHost(target),
+    scheduleSave: (domains) => scheduleSave(context.scheduling, domains)
   })
+}
+
+function folderRemovalOperations(context: ProjectCollectionOperationsContext) {
+  return {
+    removeWorkspaceLineageForRemovedFolder: (folderWorkspaceId: string) =>
+      removeWorkspaceLineageForRemovedFolder(context.metadata, folderWorkspaceId),
+    pruneMobileClientTabSelections: (matchesWorktreeId: (worktreeId: string) => boolean) =>
+      pruneMobileClientTabSelections(context.repos, matchesWorktreeId)
+  }
 }
 
 export function getProjectGroupOperations(
   owner: ProjectCollectionOperations
 ): ProjectGroupPersistenceOperations {
-  owner[projectCollectionOperationsContext].runtime.projectGroupOperations ??=
-    new ProjectGroupPersistenceOperations({
-      state: owner[projectCollectionOperationsContext].runtime.state,
-      scheduleSave: (domains) =>
-        scheduleSave(owner[projectCollectionOperationsContext].scheduling, domains),
-      removeWorkspaceLineageForRemovedFolder: (folderWorkspaceId) =>
-        removeWorkspaceLineageForRemovedFolder(
-          owner[projectCollectionOperationsContext].metadata,
-          folderWorkspaceId
-        ),
-      pruneMobileClientTabSelections: (matchesWorktreeId) =>
-        pruneMobileClientTabSelections(
-          owner[projectCollectionOperationsContext].repos,
-          matchesWorktreeId
-        )
-    })
-  return owner[projectCollectionOperationsContext].runtime.projectGroupOperations
+  const context = owner[projectCollectionOperationsContext]
+  context.runtime.projectGroupOperations ??= new ProjectGroupPersistenceOperations({
+    state: context.runtime.state,
+    scheduleSave: (domains) => scheduleSave(context.scheduling, domains),
+    ...folderRemovalOperations(context)
+  })
+  return context.runtime.projectGroupOperations
 }
 
 export function getFolderWorkspaceOperations(
   owner: ProjectCollectionOperations
 ): FolderWorkspacePersistenceOperations {
-  owner[projectCollectionOperationsContext].runtime.folderWorkspaceOperations ??=
-    new FolderWorkspacePersistenceOperations({
-      state: owner[projectCollectionOperationsContext].runtime.state,
-      scheduleSave: (domains, options) =>
-        scheduleSave(
-          owner[projectCollectionOperationsContext].scheduling,
-          domains,
-          undefined,
-          undefined,
-          options
-        ),
-      removeWorkspaceLineageForRemovedFolder: (folderWorkspaceId) =>
-        removeWorkspaceLineageForRemovedFolder(
-          owner[projectCollectionOperationsContext].metadata,
-          folderWorkspaceId
-        ),
-      pruneMobileClientTabSelections: (matchesWorktreeId) =>
-        pruneMobileClientTabSelections(
-          owner[projectCollectionOperationsContext].repos,
-          matchesWorktreeId
-        ),
-      hydrateRepo: (repo) => hydrateRepo(owner[projectCollectionOperationsContext].repos, repo)
-    })
-  return owner[projectCollectionOperationsContext].runtime.folderWorkspaceOperations
+  const context = owner[projectCollectionOperationsContext]
+  context.runtime.folderWorkspaceOperations ??= new FolderWorkspacePersistenceOperations({
+    state: context.runtime.state,
+    scheduleSave: (domains, options) =>
+      scheduleSave(context.scheduling, domains, undefined, undefined, options),
+    ...folderRemovalOperations(context),
+    hydrateRepo: (repo) => hydrateRepo(context.repos, repo)
+  })
+  return context.runtime.folderWorkspaceOperations
 }

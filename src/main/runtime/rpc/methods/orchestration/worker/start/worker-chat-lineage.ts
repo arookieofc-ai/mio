@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../../../../../shared/schema/lazy-zod-schema'
 import { isInBotHome } from '../../../../../../bots/bot-home-membership'
 import {
   sessionCallerOf,
@@ -104,10 +104,8 @@ export async function noteTerminalFallbackOnItem(
 }
 
 // A failed start reports a terminal mode too, but started nothing to note.
-const TerminalFallbackReceipt = lazyZodSchema(() =>
-  z.object({
-    dispatchId: z.string(),
-    state: z.enum(['ready', 'starting']),
-    mode: z.object({ mode: z.string(), detail: z.string() })
-  })
-)
+const TerminalFallbackReceipt = lazyZodObject(() => ({
+  dispatchId: z.string(),
+  state: z.enum(['ready', 'starting']),
+  mode: z.object({ mode: z.string(), detail: z.string() })
+}))

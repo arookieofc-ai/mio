@@ -16,7 +16,7 @@ import { normalizeExecutionHostId } from '../../execution-host/execution-host'
 import { AGENT_SESSION_RESPONSE_OPTION_ID_MAX_LENGTH as MAX_RESPONSE_OPTION_ID_LENGTH } from '../../agent-session/requests/prompts/agent-session-question-answer'
 import { MutationEnvelope } from './structured-agent-session-mutation-envelope'
 import { SOURCE_FIELDS, ResumeWriterAdmission } from './structured-agent-session-resume-params'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 export const ProviderHandle = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [
@@ -46,50 +46,34 @@ export const ExecutionHostId = lazyZodSchema(() =>
     })
 )
 
-export const ExecutionLocation = lazyZodSchema(() =>
-  z
-    .object({
-      executionHostId: ExecutionHostId,
-      wslDistro: Identifier('Invalid WSL distro').nullable(),
-      workspaceId: Identifier('Invalid workspace id'),
-      workspaceKind: z.enum(['git-worktree', 'folder'])
-    })
-    .strict()
-)
+export const ExecutionLocation = lazyStrictZodObject(() => ({
+  executionHostId: ExecutionHostId,
+  wslDistro: Identifier('Invalid WSL distro').nullable(),
+  workspaceId: Identifier('Invalid workspace id'),
+  workspaceKind: z.enum(['git-worktree', 'folder'])
+}))
 
-export const AccountHome = lazyZodSchema(() =>
-  z
-    .object({
-      variable: z.enum(['CLAUDE_CONFIG_DIR', 'CODEX_HOME']),
-      path: z.string().min(1).max(4096)
-    })
-    .strict()
-)
+export const AccountHome = lazyStrictZodObject(() => ({
+  variable: z.enum(['CLAUDE_CONFIG_DIR', 'CODEX_HOME']),
+  path: z.string().min(1).max(4096)
+}))
 
 /** Only Claude/Codex handles have wire forms; other agents attach through host-resolved intent. */
-export const AttachParams = lazyZodSchema(() =>
-  z
-    .object({
-      envelope: MutationEnvelope,
-      location: ExecutionLocation,
-      provider: z.enum(['codex', 'claude']),
-      agent: Identifier('Invalid agent'),
-      accountHome: AccountHome,
-      runtimeKind: z.literal('native'),
-      providerHandle: ProviderHandle
-    })
-    .strict()
-)
+export const AttachParams = lazyStrictZodObject(() => ({
+  envelope: MutationEnvelope,
+  location: ExecutionLocation,
+  provider: z.enum(['codex', 'claude']),
+  agent: Identifier('Invalid agent'),
+  accountHome: AccountHome,
+  runtimeKind: z.literal('native'),
+  providerHandle: ProviderHandle
+}))
 
-export const CreateSupportParams = lazyZodSchema(() =>
-  z
-    .object({
-      worktree: Identifier('Invalid worktree selector'),
-      agent: StructuredAgent,
-      resumeFrom: ResumeWriterAdmission.optional()
-    })
-    .strict()
-)
+export const CreateSupportParams = lazyStrictZodObject(() => ({
+  worktree: Identifier('Invalid worktree selector'),
+  agent: StructuredAgent,
+  resumeFrom: ResumeWriterAdmission.optional()
+}))
 
 export const SendParams = lazyZodSchema(() =>
   z
@@ -182,53 +166,39 @@ export const CancelParams = lazyZodSchema(() =>
 )
 
 /** Queued draft actions require agent-session.queued-messages.v2; older hosts lack these methods. */
-export const QueuedMessageActionParams = lazyZodSchema(() =>
-  z
-    .object({
-      envelope: MutationEnvelope,
-      messageId: Identifier('Invalid queued message id')
-    })
-    .strict()
-)
+export const QueuedMessageActionParams = lazyStrictZodObject(() => ({
+  envelope: MutationEnvelope,
+  messageId: Identifier('Invalid queued message id')
+}))
 
 /** Resume dispatch after Stop/restart pauses; gated like queued draft actions. */
-export const QueuedMessagesResumeParams = lazyZodSchema(() =>
-  z.object({ envelope: MutationEnvelope }).strict()
-)
+export const QueuedMessagesResumeParams = lazyStrictZodObject(() => ({
+  envelope: MutationEnvelope
+}))
 
-export const QueuedMessagesSendAllParams = lazyZodSchema(() =>
-  z
+export const QueuedMessagesSendAllParams = lazyStrictZodObject(() => ({
+  envelope: MutationEnvelope,
+  batch: z
     .object({
-      envelope: MutationEnvelope,
-      batch: z
-        .object({
-          liveTurnId: Identifier('Invalid turn id').optional(),
-          revision: z.string().min(1).max(1024),
-          messageIds: z.array(Identifier('Invalid queued message id')).min(2).max(16384)
-        })
-        .strict()
+      liveTurnId: Identifier('Invalid turn id').optional(),
+      revision: z.string().min(1).max(1024),
+      messageIds: z.array(Identifier('Invalid queued message id')).min(2).max(16384)
     })
     .strict()
-)
+}))
 
-export const RespondParams = lazyZodSchema(() =>
-  z
-    .object({
-      envelope: MutationEnvelope,
-      itemId: Identifier('Invalid item id'),
-      /** Compare-and-set: the revision the client had on screen. */
-      expectedRevision: z.number().int().positive(),
-      optionId: Identifier('Invalid option id', MAX_RESPONSE_OPTION_ID_LENGTH)
-    })
-    .strict()
-)
+export const RespondParams = lazyStrictZodObject(() => ({
+  envelope: MutationEnvelope,
+  itemId: Identifier('Invalid item id'),
+  /** Compare-and-set: the revision the client had on screen. */
+  expectedRevision: z.number().int().positive(),
+  optionId: Identifier('Invalid option id', MAX_RESPONSE_OPTION_ID_LENGTH)
+}))
 
-export const SetOptionParams = lazyZodSchema(() =>
-  z.strictObject({
-    envelope: MutationEnvelope,
-    key: Identifier('Invalid option key'),
-    value: z.string().max(MAX_OPTION_LABEL)
-  })
-)
+export const SetOptionParams = lazyStrictZodObject(() => ({
+  envelope: MutationEnvelope,
+  key: Identifier('Invalid option key'),
+  value: z.string().max(MAX_OPTION_LABEL)
+}))
 
 export const OptionsParams = lazyZodSchema(() => z.object({ sessionId: SessionId }).strict())

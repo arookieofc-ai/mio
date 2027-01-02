@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../../shared/schema/lazy-zod-schema'
 import { ghExecFileAsync } from '../../../git/command-runner/hosted-cli/gh-exec-file'
 import { extractExecError } from '../../../git/command-runner/process-capture/exec-error'
 import { codeHostReadExecutionScope } from '../../../source-control/code-host-read-execution-scope'
@@ -65,19 +65,17 @@ function credentialScope(options: GhExecOptions): string {
 
 const MISSING_WORKFLOW_RUN_FIELD =
   /Field '(?:workflowRun|event|workflow|databaseId)' doesn't exist on type '(?:CheckSuite|WorkflowRun|Workflow)'/
-const graphQLErrorsSchema = lazyZodSchema(() =>
-  z.object({
-    errors: z
-      .array(
-        z.object({
-          type: z.string().nullish(),
-          message: z.string().nullish(),
-          path: z.array(z.union([z.string(), z.number()])).nullish()
-        })
-      )
-      .nullish()
-  })
-)
+const graphQLErrorsSchema = lazyZodObject(() => ({
+  errors: z
+    .array(
+      z.object({
+        type: z.string().nullish(),
+        message: z.string().nullish(),
+        path: z.array(z.union([z.string(), z.number()])).nullish()
+      })
+    )
+    .nullish()
+}))
 
 function workflowRunUnavailable({ payload, failure }: GitHubGraphQLResponse): boolean {
   // gh exits nonzero whenever the response carries GraphQL errors.

@@ -7,17 +7,7 @@ import { WorkspaceBranchPicker } from '@/components/right-sidebar/source-control
 import { recordWorktreeBranchSwitchLanded } from '@/components/right-sidebar/source-control/branches/workspace-branch-switch-status'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 
-export function NativeChatComposerBranchPicker({
-  worktreeId,
-  worktreePath,
-  hostId,
-  repoId,
-  branch,
-  turnActive,
-  textClassName,
-  onCopyBranch,
-  fallback
-}: {
+export function NativeChatComposerBranchPicker(props: {
   worktreeId: string
   worktreePath: string
   hostId: ExecutionHostId
@@ -30,6 +20,7 @@ export function NativeChatComposerBranchPicker({
   /** Shown while the copy's owner is unresolved, so no git call can reach another host's copy. */
   fallback: React.ReactNode
 }): React.JSX.Element | null {
+  const { worktreeId, worktreePath, hostId, branch } = props
   const t = useTranslate()
   // The same owner resolution as the status read, so both reach one copy.
   const target = useWorktreeGitOwnerTarget(worktreeId, hostId)
@@ -38,18 +29,18 @@ export function NativeChatComposerBranchPicker({
     [worktreeId, hostId, worktreePath]
   )
   if (!target) {
-    return <>{fallback}</>
+    return <>{props.fallback}</>
   }
   return (
     <WorkspaceBranchPicker
       worktreeId={worktreeId}
       worktreePath={worktreePath}
       hostId={hostId}
-      repoId={repoId}
+      repoId={props.repoId}
       target={target}
       branch={branch}
       agentNotice={
-        turnActive
+        props.turnActive
           ? t(
               'components.native-chat.composerWorkspace.turnWorking',
               "Wait for this chat's turn to finish."
@@ -57,7 +48,7 @@ export function NativeChatComposerBranchPicker({
           : undefined
       }
       refreshOnOpen
-      onCopyBranch={onCopyBranch}
+      onCopyBranch={props.onCopyBranch}
       onLanded={onLanded}
       trigger={
         <Button
@@ -71,7 +62,7 @@ export function NativeChatComposerBranchPicker({
           })}
         >
           <GitBranch className="size-3" aria-hidden />
-          <span className={`${textClassName} font-mono`}>{branch}</span>
+          <span className={`${props.textClassName} font-mono`}>{branch}</span>
         </Button>
       }
     />

@@ -1,47 +1,8 @@
+import type { ComposerTargetState } from '../composer-target-state-contract'
+import type { ComposerModel } from '../composer-model'
 import { useAppStore } from '@/store/index'
 import type { ProjectGroup } from '../../../../../shared/project/groups/project-group-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
-import type { ComposerModel } from '../composer-model'
-
-type ProjectTargetActionsInput = Pick<
-  ComposerModel,
-  | 'actionableHostIds'
-  | 'eligibleRepos'
-  | 'handleRepoChange'
-  | 'initialProjectGroupAppliedRef'
-  | 'isProjectGroupTarget'
-  | 'linkedWorkItem'
-  | 'projectGroups'
-  | 'projectHostSetups'
-  | 'projectOptions'
-  | 'projects'
-  | 'repos'
-  | 'setBaseBranch'
-  | 'setBranchNameOverride'
-  | 'setBranchNameOverridePreservesNameEdits'
-  | 'setForkPushWarning'
-  | 'setLinkedGitLabIssue'
-  | 'setLinkedGitLabMR'
-  | 'setLinkedIssue'
-  | 'setLinkedPR'
-  | 'setLinkedTaskSourceContext'
-  | 'setLinkedWorkItem'
-  | 'setProjectError'
-  | 'setPushTarget'
-  | 'setRepoId'
-  | 'setReuseEligibleBranch'
-  | 'setReuseSelectedBranch'
-  | 'setSelectedProjectGroupId'
-  | 'setSelectedProjectHostSetupOverrideHostId'
-  | 'setSelectedProjectHostSetupOverrideId'
-  | 'setSparseDirectories'
-  | 'setSparseEnabled'
-  | 'setSparseSelectedPresetId'
-  | 'setStartFromResetHint'
-  | 'smartSourceSelectionRef'
-  | 'selectedWorkspaceTarget'
-  | 'workspaceHostScope'
->
 
 import { useCallback } from 'react'
 import { shouldPreserveWorkspaceSourceOnRepoChange } from '../../../../../shared/new-workspace/workspace-source'
@@ -55,19 +16,31 @@ import '@/components/sidebar/workspace-creation/folder/folder-workspace-source-r
 import { getFolderSourceRepos } from '../../../../../shared/folder-workspaces/folder-workspace-source-repos'
 import { resolveWorkspaceCreationRepoId } from '@/lib/workspace/creation/project-host-workspace-target'
 
-export function useProjectTargetActions(input: ProjectTargetActionsInput) {
+export function useProjectTargetActions(
+  targetState: ComposerTargetState,
+  handleRepoChange: ComposerModel['handleRepoChange']
+) {
   const {
     actionableHostIds,
     eligibleRepos,
-    handleRepoChange,
-    initialProjectGroupAppliedRef,
-    isProjectGroupTarget,
-    linkedWorkItem,
     projectGroups,
     projectHostSetups,
-    projectOptions,
     projects,
     repos,
+    workspaceHostScope
+  } = targetState.composerTargetStore
+  const {
+    initialProjectGroupAppliedRef,
+    setProjectError,
+    setSelectedProjectGroupId,
+    setSelectedProjectHostSetupOverrideHostId,
+    setSelectedProjectHostSetupOverrideId
+  } = targetState.initialTargetState
+  const { isProjectGroupTarget, projectOptions, selectedWorkspaceTarget } =
+    targetState.runtimeTargetSelection
+  const { linkedWorkItem, setLinkedTaskSourceContext, setLinkedWorkItem, setRepoId } =
+    targetState.sourceContextState
+  const {
     setBaseBranch,
     setBranchNameOverride,
     setBranchNameOverridePreservesNameEdits,
@@ -76,24 +49,17 @@ export function useProjectTargetActions(input: ProjectTargetActionsInput) {
     setLinkedGitLabMR,
     setLinkedIssue,
     setLinkedPR,
-    setLinkedTaskSourceContext,
-    setLinkedWorkItem,
-    setProjectError,
     setPushTarget,
-    setRepoId,
     setReuseEligibleBranch,
     setReuseSelectedBranch,
-    setSelectedProjectGroupId,
-    setSelectedProjectHostSetupOverrideHostId,
-    setSelectedProjectHostSetupOverrideId,
+    setStartFromResetHint
+  } = targetState.workspaceIdentityState
+  const {
     setSparseDirectories,
     setSparseEnabled,
     setSparseSelectedPresetId,
-    setStartFromResetHint,
-    smartSourceSelectionRef,
-    selectedWorkspaceTarget,
-    workspaceHostScope
-  } = input
+    smartSourceSelectionRef
+  } = targetState.asyncComposerState
 
   const applyProjectGroupSelection = useCallback(
     (

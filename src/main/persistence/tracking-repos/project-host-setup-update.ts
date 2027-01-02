@@ -15,20 +15,6 @@ export type ProjectHostSetupUpdateOperations = {
 export class ProjectHostSetupPersistenceOperations {
   constructor(private readonly operations: ProjectHostSetupUpdateOperations) {}
 
-  private get state(): PersistedState {
-    return this.operations.state
-  }
-
-  private updateRepo(
-    ...args: Parameters<RepoUpdatePersistenceOperations['updateRepo']>
-  ): ReturnType<RepoUpdatePersistenceOperations['updateRepo']> {
-    return this.operations.updateRepo(...args)
-  }
-
-  private scheduleSave(): void {
-    this.operations.scheduleSave()
-  }
-
   updateRepoBackedProjectHostSetup(
     setup: ProjectHostSetup,
     repo: Repo,
@@ -59,13 +45,13 @@ export class ProjectHostSetupPersistenceOperations {
       repoUpdates.projectHostSetupMethod = updates.setupMethod
     }
     const updatedRepo =
-      Object.keys(repoUpdates).length > 0 ? this.updateRepo(repo, repoUpdates) : repo
+      Object.keys(repoUpdates).length > 0 ? this.operations.updateRepo(repo, repoUpdates) : repo
     if (!updatedRepo) {
       return null
     }
     return {
       setup:
-        this.state.projectHostSetups.find(
+        this.operations.state.projectHostSetups.find(
           (entry) => entry.id === setup.id && entry.hostId === setup.hostId
         ) ?? setup,
       repo: updatedRepo
@@ -108,7 +94,7 @@ export class ProjectHostSetupPersistenceOperations {
       setup.setupMethod = updates.setupMethod
     }
     setup.updatedAt = Date.now()
-    this.scheduleSave()
+    this.operations.scheduleSave()
     return setup
   }
 }

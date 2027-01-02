@@ -17,7 +17,7 @@ import {
 } from '@/lib/text-input/paste/text-control-paste'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import type { NewWorkspaceComposerCardProps } from './new-workspace-composer-card-props'
+import type { ComposerAdvancedProps } from './new-workspace-composer-card-props'
 
 const LazySparseCheckoutPresetSelect = lazyWithRetry(
   () => import('@/components/sparse/SparseCheckoutPresetSelect'),
@@ -32,87 +32,32 @@ const LazyComposerParentWorktreePicker = lazyWithRetry(
   { reloadKey: 'composer-parent-worktree-picker' }
 )
 
-type NewWorkspaceComposerAdvancedSectionProps = Pick<
-  NewWorkspaceComposerCardProps,
-  | 'advancedOpen'
-  | 'setupChoiceRevealRequest'
-  | 'onSetupChoiceRevealed'
-  | 'smartNameSelection'
-  | 'name'
-  | 'onNameValueChange'
-  | 'selectedRepoIsGit'
-  | 'branchesEnabled'
-  | 'canReuseSelectedBranch'
-  | 'branchNameOverride'
-  | 'onBranchNameOverrideChange'
-  | 'parentWorktreeId'
-  | 'onParentWorktreeIdChange'
-  | 'selectedRepoExecutionHostId'
-  | 'selectedRepoProjectId'
-  | 'activeFolderWorkspaceId'
-  | 'note'
-  | 'onNoteChange'
-  | 'setupControlsEnabled'
-  | 'setupConfig'
-  | 'requiresExplicitSetupChoice'
-  | 'resolvedSetupDecision'
-  | 'onSetupDecisionChange'
-  | 'setupAgentStartupPolicy'
-  | 'onSetupAgentStartupPolicyChange'
-  | 'setupDecision'
-  | 'shouldWaitForSetupCheck'
-  | 'sparseControlsEnabled'
-  | 'repoId'
-  | 'sparsePresets'
-  | 'sparseSelectedPresetId'
-  | 'onSparseSelectPreset'
-  | 'canUseSparseCheckout'
-> & {
+type NewWorkspaceComposerAdvancedSectionProps = ComposerAdvancedProps & {
   sparseEditing?: boolean
   onSparseEditingChange: (editing: boolean) => void
   branchNameInputId: string
   showSetupAgentStartupPolicy: boolean
 }
 
-export function NewWorkspaceComposerAdvancedSection({
-  advancedOpen,
-  setupChoiceRevealRequest,
-  onSetupChoiceRevealed,
-  sparseEditing,
-  onSparseEditingChange,
-  smartNameSelection,
-  name,
-  onNameValueChange,
-  selectedRepoIsGit,
-  branchesEnabled = true,
-  canReuseSelectedBranch,
-  branchNameInputId,
-  branchNameOverride,
-  onBranchNameOverrideChange,
-  parentWorktreeId = null,
-  onParentWorktreeIdChange,
-  selectedRepoExecutionHostId,
-  selectedRepoProjectId,
-  activeFolderWorkspaceId = null,
-  note,
-  onNoteChange,
-  setupControlsEnabled = true,
-  setupConfig,
-  requiresExplicitSetupChoice,
-  resolvedSetupDecision,
-  onSetupDecisionChange,
-  showSetupAgentStartupPolicy,
-  setupAgentStartupPolicy,
-  onSetupAgentStartupPolicyChange,
-  setupDecision,
-  shouldWaitForSetupCheck,
-  sparseControlsEnabled = true,
-  repoId,
-  sparsePresets,
-  sparseSelectedPresetId,
-  onSparseSelectPreset,
-  canUseSparseCheckout
-}: NewWorkspaceComposerAdvancedSectionProps): React.JSX.Element {
+export function NewWorkspaceComposerAdvancedSection(
+  props: NewWorkspaceComposerAdvancedSectionProps
+): React.JSX.Element {
+  const {
+    advancedOpen,
+    smartNameSelection,
+    onNameValueChange,
+    selectedRepoIsGit,
+    branchesEnabled = true,
+    branchNameOverride,
+    onBranchNameOverrideChange,
+    parentWorktreeId = null,
+    activeFolderWorkspaceId = null,
+    onNoteChange,
+    setupControlsEnabled = true,
+    setupConfig,
+    sparseControlsEnabled = true,
+    repoId
+  } = props
   const t = useTranslate()
   const hasOpenedAdvanced = useLatchedOpen(advancedOpen)
   const handleNotePaste = React.useCallback((event: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -151,7 +96,7 @@ export function NewWorkspaceComposerAdvancedSection({
     <div
       className={cn(
         'grid transition-[grid-template-rows] duration-200 ease-out',
-        advancedOpen && sparseEditing ? 'overflow-visible' : 'overflow-hidden',
+        advancedOpen && props.sparseEditing ? 'overflow-visible' : 'overflow-hidden',
         !advancedOpen && '!mt-2',
         advancedOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
       )}
@@ -174,7 +119,7 @@ export function NewWorkspaceComposerAdvancedSection({
               </label>
               <input
                 type="text"
-                value={name}
+                value={props.name}
                 onChange={(event) => onNameValueChange(event.target.value)}
                 placeholder={t(
                   'auto.components.NewWorkspaceComposerCard.0ee17638fe',
@@ -187,17 +132,17 @@ export function NewWorkspaceComposerAdvancedSection({
 
           {selectedRepoIsGit &&
           branchesEnabled &&
-          !canReuseSelectedBranch &&
+          !props.canReuseSelectedBranch &&
           (!smartNameSelection || smartNameSelection.kind === 'branch') ? (
             <div className="space-y-1">
               <label
-                htmlFor={branchNameInputId}
+                htmlFor={props.branchNameInputId}
                 className="text-xs font-medium text-muted-foreground"
               >
                 {t('auto.components.NewWorkspaceComposerCard.branchName', 'Branch name')}
               </label>
               <input
-                id={branchNameInputId}
+                id={props.branchNameInputId}
                 type="text"
                 value={branchNameOverride ?? ''}
                 onChange={(event) => onBranchNameOverrideChange(event.target.value)}
@@ -210,14 +155,17 @@ export function NewWorkspaceComposerAdvancedSection({
             </div>
           ) : null}
 
-          {hasOpenedAdvanced && selectedRepoIsGit && branchesEnabled && onParentWorktreeIdChange ? (
+          {hasOpenedAdvanced &&
+          selectedRepoIsGit &&
+          branchesEnabled &&
+          props.onParentWorktreeIdChange ? (
             <React.Suspense fallback={null}>
               <LazyComposerParentWorktreePicker
                 repoId={repoId}
-                executionHostId={selectedRepoExecutionHostId}
-                projectId={selectedRepoProjectId}
+                executionHostId={props.selectedRepoExecutionHostId}
+                projectId={props.selectedRepoProjectId}
                 value={parentWorktreeId}
-                onChange={onParentWorktreeIdChange}
+                onChange={props.onParentWorktreeIdChange}
                 activeFolderWorkspaceId={activeFolderWorkspaceId}
                 disabled={!advancedOpen}
               />
@@ -229,7 +177,7 @@ export function NewWorkspaceComposerAdvancedSection({
               {t('auto.components.NewWorkspaceComposerCard.f8728aa4f9', 'Note')}
             </label>
             <textarea
-              value={note}
+              value={props.note}
               onChange={(event) => onNoteChange(event.target.value)}
               onPaste={handleNotePaste}
               placeholder={t('auto.components.NewWorkspaceComposerCard.090cfedeb4', 'Write a note')}
@@ -242,18 +190,18 @@ export function NewWorkspaceComposerAdvancedSection({
             <WorkspaceSetupSection
               setupConfig={setupConfig}
               copy={selectWorkspaceSetupCopy(setupConfig, getComposerWorkspaceSetupLabels(t))}
-              requiresExplicitSetupChoice={requiresExplicitSetupChoice}
-              revealRequest={setupChoiceRevealRequest}
-              onRevealed={onSetupChoiceRevealed}
-              resolvedSetupDecision={resolvedSetupDecision}
-              setupDecision={setupDecision}
-              onSetupDecisionChange={onSetupDecisionChange}
-              shouldWaitForSetupCheck={shouldWaitForSetupCheck}
+              requiresExplicitSetupChoice={props.requiresExplicitSetupChoice}
+              revealRequest={props.setupChoiceRevealRequest}
+              onRevealed={props.onSetupChoiceRevealed}
+              resolvedSetupDecision={props.resolvedSetupDecision}
+              setupDecision={props.setupDecision}
+              onSetupDecisionChange={props.onSetupDecisionChange}
+              shouldWaitForSetupCheck={props.shouldWaitForSetupCheck}
               startupPolicy={
-                showSetupAgentStartupPolicy
+                props.showSetupAgentStartupPolicy
                   ? {
-                      value: setupAgentStartupPolicy,
-                      onChange: onSetupAgentStartupPolicyChange,
+                      value: props.setupAgentStartupPolicy,
+                      onChange: props.onSetupAgentStartupPolicyChange,
                       label: getComposerSetupStartupLabel(t)
                     }
                   : undefined
@@ -270,14 +218,14 @@ export function NewWorkspaceComposerAdvancedSection({
                 <LazySparseCheckoutPresetSelect
                   key={repoId}
                   repoId={repoId}
-                  onEditingChange={onSparseEditingChange}
-                  presets={sparsePresets}
-                  selectedPresetId={sparseSelectedPresetId}
-                  onSelectPreset={onSparseSelectPreset}
-                  disabled={!canUseSparseCheckout}
+                  onEditingChange={props.onSparseEditingChange}
+                  presets={props.sparsePresets}
+                  selectedPresetId={props.sparseSelectedPresetId}
+                  onSelectPreset={props.onSparseSelectPreset}
+                  disabled={!props.canUseSparseCheckout}
                 />
               </React.Suspense>
-              {!canUseSparseCheckout ? (
+              {!props.canUseSparseCheckout ? (
                 <p className="text-[11px] text-muted-foreground">
                   {t(
                     'auto.components.NewWorkspaceComposerCard.cbb47ee0dc',

@@ -104,14 +104,11 @@ export function reconcileMissingWorkerTerminal(
   }
 }
 
-export type WorkerTerminalRecoveryMethods = {
-  listLegacyWorkerTerminalRecoveryRows: typeof listLegacyWorkerTerminalRecoveryRows
-  reconcileMissingWorkerTerminal: typeof reconcileMissingWorkerTerminal
-}
-
-export function attachWorkerTerminalRecovery(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
+export function workerTerminalRecoveryMethods() {
+  return {
     listLegacyWorkerTerminalRecoveryRows,
     reconcileMissingWorkerTerminal
-  })
+  }
 }
+
+export type WorkerTerminalRecoveryMethods = ReturnType<typeof workerTerminalRecoveryMethods>

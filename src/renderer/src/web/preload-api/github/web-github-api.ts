@@ -13,7 +13,11 @@ import {
   GITHUB_MARK_PR_READY_UPDATE_REQUIRED_MESSAGE
 } from '../../../../../shared/source-control/runtime/source-control-runtime-capabilities'
 import { translate } from '@/i18n/i18n'
-import { GITHUB_WEB_RPC_METHODS, type WebGitHubRuntimeMethod } from './web-github-routes'
+import {
+  GITHUB_WEB_RPC_METHODS,
+  type WebGitHubRouteKey,
+  type WebGitHubRuntimeMethod
+} from './web-github-routes'
 import { createGitHubNotificationsApi } from './web-github-notifications-api'
 import { readWebGitHubPRCommitFiles } from './web-github-pr-commit-files'
 import { submitWebGitHubPRReview } from './web-github-pr-review-submission'
@@ -29,6 +33,11 @@ export type WebGitHubResult<K extends keyof WebGitHubApi> = Awaited<ReturnType<W
 export function createGitHubApi(): WebGitHubApi {
   const route = <Result>(method: WebGitHubRuntimeMethod, args?: unknown): Promise<Result> =>
     callRuntimeResult<Result>(method, mapRepoPathArg(args))
+  const forward =
+    <K extends WebGitHubRouteKey>(key: K) =>
+    (args?: Parameters<WebGitHubApi[K]>[0]) =>
+      route<WebGitHubResult<K>>(GITHUB_WEB_RPC_METHODS[key], args)
+
   const readBranch = async (args: unknown) => {
     const reply = await route<WebGitHubResult<'refreshPRNow'> | WebGitHubResult<'prForBranch'>>(
       GITHUB_WEB_RPC_METHODS.prForBranch,
@@ -39,9 +48,8 @@ export function createGitHubApi(): WebGitHubApi {
   const githubApi = {
     ...createGitHubNotificationsApi(),
     viewer: () => Promise.resolve(null),
-    repoSlug: (args) => route<WebGitHubResult<'repoSlug'>>(GITHUB_WEB_RPC_METHODS.repoSlug, args),
-    repoUpstream: (args) =>
-      route<WebGitHubResult<'repoUpstream'>>(GITHUB_WEB_RPC_METHODS.repoUpstream, args),
+    repoSlug: forward('repoSlug'),
+    repoUpstream: forward('repoUpstream'),
     prForBranch: async ({ wakeWslDistro: _wake, ...args }) => {
       const result = await readBranch(args)
       return 'kind' in result && result.kind === 'found' ? result.pr : null
@@ -64,8 +72,8 @@ export function createGitHubApi(): WebGitHubApi {
     enqueuePRRefresh: () => Promise.resolve(false),
     reportVisiblePRRefreshCandidates: () => Promise.resolve(false),
     onPRRefreshEvent: () => noopUnsubscribe,
-    issue: (args) => route<WebGitHubResult<'issue'>>(GITHUB_WEB_RPC_METHODS.issue, args),
-    workItem: (args) => route<WebGitHubResult<'workItem'>>(GITHUB_WEB_RPC_METHODS.workItem, args),
+    issue: forward('issue'),
+    workItem: forward('workItem'),
     workItemByOwnerRepo: ({ repo: ownerRepo, ...args }) =>
       route<WebGitHubResult<'workItemByOwnerRepo'>>(GITHUB_WEB_RPC_METHODS.workItemByOwnerRepo, {
         ...args,
@@ -92,33 +100,17 @@ export function createGitHubApi(): WebGitHubApi {
     },
     notifyWorkItemMutated: () => Promise.resolve(false),
     prCommitFiles: readWebGitHubPRCommitFiles,
-    prFileContents: (args) =>
-      route<WebGitHubResult<'prFileContents'>>(GITHUB_WEB_RPC_METHODS.prFileContents, args),
-    listIssues: (args) =>
-      route<WebGitHubResult<'listIssues'>>(GITHUB_WEB_RPC_METHODS.listIssues, args),
-    createIssue: (args) =>
-      route<WebGitHubResult<'createIssue'>>(GITHUB_WEB_RPC_METHODS.createIssue, args),
-    countWorkItems: (args) =>
-      route<WebGitHubResult<'countWorkItems'>>(GITHUB_WEB_RPC_METHODS.countWorkItems, args),
-    listWorkItems: (args) =>
-      route<WebGitHubResult<'listWorkItems'>>(GITHUB_WEB_RPC_METHODS.listWorkItems, args),
-    prChecks: (args) => route<WebGitHubResult<'prChecks'>>(GITHUB_WEB_RPC_METHODS.prChecks, args),
-    prCheckDetails: (args) =>
-      route<WebGitHubResult<'prCheckDetails'>>(GITHUB_WEB_RPC_METHODS.prCheckDetails, args),
-    rerunPRChecks: (args) =>
-      route<WebGitHubResult<'rerunPRChecks'>>(GITHUB_WEB_RPC_METHODS.rerunPRChecks, args),
-    prComments: (args) =>
-      route<WebGitHubResult<'prComments'>>(GITHUB_WEB_RPC_METHODS.prComments, args),
-    setPRCommentReaction: (args) =>
-      route<WebGitHubResult<'setPRCommentReaction'>>(
-        GITHUB_WEB_RPC_METHODS.setPRCommentReaction,
-        args
-      ),
-    resolveReviewThread: (args) =>
-      route<WebGitHubResult<'resolveReviewThread'>>(
-        GITHUB_WEB_RPC_METHODS.resolveReviewThread,
-        args
-      ),
+    prFileContents: forward('prFileContents'),
+    listIssues: forward('listIssues'),
+    createIssue: forward('createIssue'),
+    countWorkItems: forward('countWorkItems'),
+    listWorkItems: forward('listWorkItems'),
+    prChecks: forward('prChecks'),
+    prCheckDetails: forward('prCheckDetails'),
+    rerunPRChecks: forward('rerunPRChecks'),
+    prComments: forward('prComments'),
+    setPRCommentReaction: forward('setPRCommentReaction'),
+    resolveReviewThread: forward('resolveReviewThread'),
     setPRFileViewed: ({ expectedGhAccount, ...args }) =>
       expectedGhAccount === undefined
         ? route<WebGitHubResult<'setPRFileViewed'>>(GITHUB_WEB_RPC_METHODS.setPRFileViewed, args)
@@ -129,9 +121,8 @@ export function createGitHubApi(): WebGitHubApi {
             params: { ...args, repo: args.repoId ? `id:${args.repoId}` : args.repoPath },
             local: (exact) => route(GITHUB_WEB_RPC_METHODS.setPRFileViewed, { ...args, ...exact })
           }),
-    updatePRTitle: (args) =>
-      route<WebGitHubResult<'updatePRTitle'>>(GITHUB_WEB_RPC_METHODS.updatePRTitle, args),
-    mergePR: (args) => route<WebGitHubResult<'mergePR'>>(GITHUB_WEB_RPC_METHODS.mergePR, args),
+    updatePRTitle: forward('updatePRTitle'),
+    mergePR: forward('mergePR'),
     markPRReadyForReview: async (args) => {
       const status = await getRemoteRuntimeStatus().catch(() => null)
       if (!status?.capabilities?.includes(GITHUB_MARK_PR_READY_RUNTIME_CAPABILITY)) {
@@ -150,14 +141,10 @@ export function createGitHubApi(): WebGitHubApi {
       return route<WebGitHubResult<'markPRDraft'>>(GITHUB_WEB_RPC_METHODS.markPRDraft, args)
     },
     submitPRReview: submitWebGitHubPRReview,
-    setPRAutoMerge: (args) =>
-      route<WebGitHubResult<'setPRAutoMerge'>>(GITHUB_WEB_RPC_METHODS.setPRAutoMerge, args),
-    updatePRState: (args) =>
-      route<WebGitHubResult<'updatePRState'>>(GITHUB_WEB_RPC_METHODS.updatePRState, args),
-    requestPRReviewers: (args) =>
-      route<WebGitHubResult<'requestPRReviewers'>>(GITHUB_WEB_RPC_METHODS.requestPRReviewers, args),
-    removePRReviewers: (args) =>
-      route<WebGitHubResult<'removePRReviewers'>>(GITHUB_WEB_RPC_METHODS.removePRReviewers, args),
+    setPRAutoMerge: forward('setPRAutoMerge'),
+    updatePRState: forward('updatePRState'),
+    requestPRReviewers: forward('requestPRReviewers'),
+    removePRReviewers: forward('removePRReviewers'),
     updateIssue: ({ ownerRepo, ...args }) =>
       callGitHubTargetOperation<WebGitHubResult<'updateIssue'>>({
         target: { kind: 'environment', environmentId: requireActiveEnvironment().id },
@@ -166,13 +153,8 @@ export function createGitHubApi(): WebGitHubApi {
         params: { ...args, repo: args.repoId ? `id:${args.repoId}` : args.repoPath },
         local: (exact) => route(GITHUB_WEB_RPC_METHODS.updateIssue, { ...args, ...exact })
       }),
-    addIssueComment: (args) =>
-      route<WebGitHubResult<'addIssueComment'>>(GITHUB_WEB_RPC_METHODS.addIssueComment, args),
-    addPRReviewCommentReply: (args) =>
-      route<WebGitHubResult<'addPRReviewCommentReply'>>(
-        GITHUB_WEB_RPC_METHODS.addPRReviewCommentReply,
-        args
-      ),
+    addIssueComment: forward('addIssueComment'),
+    addPRReviewCommentReply: forward('addPRReviewCommentReply'),
     addPRReviewComment: addWebPRReviewComment,
     listLabels: ({ ownerRepo, expectedGhAccount, ...args }) =>
       callGitHubTargetOperation<WebGitHubResult<'listLabels'>>({
@@ -195,91 +177,30 @@ export function createGitHubApi(): WebGitHubApi {
     onWorkItemMutated: () => noopUnsubscribe,
     checkMioStarred: () => Promise.resolve(null),
     starMio: () => Promise.resolve(false),
-    rateLimit: (args) =>
-      route<WebGitHubResult<'rateLimit'>>(GITHUB_WEB_RPC_METHODS.rateLimit, args),
-    listBindableAccounts: (args) =>
-      route<WebGitHubResult<'listBindableAccounts'>>(
-        GITHUB_WEB_RPC_METHODS.listBindableAccounts,
-        args
-      ),
-    validateAccountBinding: (args) =>
-      route<WebGitHubResult<'validateAccountBinding'>>(
-        GITHUB_WEB_RPC_METHODS.validateAccountBinding,
-        args
-      ),
+    rateLimit: forward('rateLimit'),
+    listBindableAccounts: forward('listBindableAccounts'),
+    validateAccountBinding: forward('validateAccountBinding'),
     diagnoseAuth: () =>
       Promise.resolve({
         ok: false,
         message: translate('auto.web.web.preload.api.31bfe8ae1a', 'Unavailable in the web client.')
       } as never),
-    listAccessibleProjects: (args) =>
-      route<WebGitHubResult<'listAccessibleProjects'>>(
-        GITHUB_WEB_RPC_METHODS.listAccessibleProjects,
-        args
-      ),
-    resolveProjectRef: (args) =>
-      route<WebGitHubResult<'resolveProjectRef'>>(GITHUB_WEB_RPC_METHODS.resolveProjectRef, args),
-    listProjectViews: (args) =>
-      route<WebGitHubResult<'listProjectViews'>>(GITHUB_WEB_RPC_METHODS.listProjectViews, args),
-    getProjectViewTable: (args) =>
-      route<WebGitHubResult<'getProjectViewTable'>>(
-        GITHUB_WEB_RPC_METHODS.getProjectViewTable,
-        args
-      ),
-    projectWorkItemDetailsBySlug: (args) =>
-      route<WebGitHubResult<'projectWorkItemDetailsBySlug'>>(
-        GITHUB_WEB_RPC_METHODS.projectWorkItemDetailsBySlug,
-        args
-      ),
-    updateProjectItemField: (args) =>
-      route<WebGitHubResult<'updateProjectItemField'>>(
-        GITHUB_WEB_RPC_METHODS.updateProjectItemField,
-        args
-      ),
-    clearProjectItemField: (args) =>
-      route<WebGitHubResult<'clearProjectItemField'>>(
-        GITHUB_WEB_RPC_METHODS.clearProjectItemField,
-        args
-      ),
-    updateIssueBySlug: (args) =>
-      route<WebGitHubResult<'updateIssueBySlug'>>(GITHUB_WEB_RPC_METHODS.updateIssueBySlug, args),
-    updatePullRequestBySlug: (args) =>
-      route<WebGitHubResult<'updatePullRequestBySlug'>>(
-        GITHUB_WEB_RPC_METHODS.updatePullRequestBySlug,
-        args
-      ),
-    addIssueCommentBySlug: (args) =>
-      route<WebGitHubResult<'addIssueCommentBySlug'>>(
-        GITHUB_WEB_RPC_METHODS.addIssueCommentBySlug,
-        args
-      ),
-    updateIssueCommentBySlug: (args) =>
-      route<WebGitHubResult<'updateIssueCommentBySlug'>>(
-        GITHUB_WEB_RPC_METHODS.updateIssueCommentBySlug,
-        args
-      ),
-    deleteIssueCommentBySlug: (args) =>
-      route<WebGitHubResult<'deleteIssueCommentBySlug'>>(
-        GITHUB_WEB_RPC_METHODS.deleteIssueCommentBySlug,
-        args
-      ),
-    listLabelsBySlug: (args) =>
-      route<WebGitHubResult<'listLabelsBySlug'>>(GITHUB_WEB_RPC_METHODS.listLabelsBySlug, args),
-    listAssignableUsersBySlug: (args) =>
-      route<WebGitHubResult<'listAssignableUsersBySlug'>>(
-        GITHUB_WEB_RPC_METHODS.listAssignableUsersBySlug,
-        args
-      ),
-    listIssueTypesBySlug: (args) =>
-      route<WebGitHubResult<'listIssueTypesBySlug'>>(
-        GITHUB_WEB_RPC_METHODS.listIssueTypesBySlug,
-        args
-      ),
-    updateIssueTypeBySlug: (args) =>
-      route<WebGitHubResult<'updateIssueTypeBySlug'>>(
-        GITHUB_WEB_RPC_METHODS.updateIssueTypeBySlug,
-        args
-      )
+    listAccessibleProjects: forward('listAccessibleProjects'),
+    resolveProjectRef: forward('resolveProjectRef'),
+    listProjectViews: forward('listProjectViews'),
+    getProjectViewTable: forward('getProjectViewTable'),
+    projectWorkItemDetailsBySlug: forward('projectWorkItemDetailsBySlug'),
+    updateProjectItemField: forward('updateProjectItemField'),
+    clearProjectItemField: forward('clearProjectItemField'),
+    updateIssueBySlug: forward('updateIssueBySlug'),
+    updatePullRequestBySlug: forward('updatePullRequestBySlug'),
+    addIssueCommentBySlug: forward('addIssueCommentBySlug'),
+    updateIssueCommentBySlug: forward('updateIssueCommentBySlug'),
+    deleteIssueCommentBySlug: forward('deleteIssueCommentBySlug'),
+    listLabelsBySlug: forward('listLabelsBySlug'),
+    listAssignableUsersBySlug: forward('listAssignableUsersBySlug'),
+    listIssueTypesBySlug: forward('listIssueTypesBySlug'),
+    updateIssueTypeBySlug: forward('updateIssueTypeBySlug')
   } satisfies WebGitHubApi
 
   return githubApi

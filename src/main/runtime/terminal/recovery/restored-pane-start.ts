@@ -192,12 +192,6 @@ export class RestoredPaneStarter {
     return undefined
   }
 
-  /** The terminal the pane's last start bound, while it lives: its binding write may still trail. */
-  liveStart(paneKey: string): string | undefined {
-    const started = this.started.get(paneKey)
-    return started && this.ports.isLive(started.id) ? started.id : undefined
-  }
-
   /** Main is stopping this terminal to replace it: a start it made no longer answers for the pane. */
   forget(ptyId: string): void {
     remember(this.replaced, ptyId, true)

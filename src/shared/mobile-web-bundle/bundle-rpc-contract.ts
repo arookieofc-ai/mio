@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import { hostUnionArms } from '../validation/zod-salvage'
 import {
   MobileWebBundleAssetPathSchema,
@@ -53,17 +53,13 @@ export const MobileWebBundleErrorCodeSchema = lazyZodSchema(() =>
   z.enum(MOBILE_WEB_BUNDLE_ERROR_CODES)
 )
 
-export const MobileWebBundleManifestResultSchema = lazyZodSchema(() =>
-  z
-    .object({
-      manifest: MobileWebBundleManifestSchema,
-      /** Read the advertised grid; hosts may shrink it without client releases. The constant caps reply dataBase64. */
-      chunkBytes: z.number().int().positive().max(MOBILE_WEB_BUNDLE_CHUNK_BYTES),
-      /** Absent on hosts without range support; loose phone readers must fall back to chunks (Rule 1). */
-      rangeBytes: z.number().int().positive().max(MOBILE_WEB_BUNDLE_RANGE_BYTES).optional()
-    })
-    .strict()
-)
+export const MobileWebBundleManifestResultSchema = lazyStrictZodObject(() => ({
+  manifest: MobileWebBundleManifestSchema,
+  /** Read the advertised grid; hosts may shrink it without client releases. The constant caps reply dataBase64. */
+  chunkBytes: z.number().int().positive().max(MOBILE_WEB_BUNDLE_CHUNK_BYTES),
+  /** Absent on hosts without range support; loose phone readers must fall back to chunks (Rule 1). */
+  rangeBytes: z.number().int().positive().max(MOBILE_WEB_BUNDLE_RANGE_BYTES).optional()
+}))
 
 const createWindowParamsFields = () => ({
   buildId: z.string().regex(SHA256_PATTERN),
@@ -90,34 +86,25 @@ const createWindowHeaderFields = () => ({
 
 /** Strict, so a later `contentEncoding` is only a Rule 1 optional-field addition for clients whose
  *  own reply readers are not strict. */
-export const MobileWebBundleChunkResultSchema = lazyZodSchema(() =>
-  z
-    .object({ ...createWindowHeaderFields(), dataBase64: z.string().max(MAX_DATA_BASE64_LENGTH) })
-    .strict()
-)
+export const MobileWebBundleChunkResultSchema = lazyStrictZodObject(() => ({
+  ...createWindowHeaderFields(),
+  dataBase64: z.string().max(MAX_DATA_BASE64_LENGTH)
+}))
 
 /** A chunk result plus the encoding of `dataBase64`, whose decoded length is
  *  `min(rangeBytes, assetByteLength - offset)`. */
-export const MobileWebBundleRangeResultSchema = lazyZodSchema(() =>
-  z
-    .object({
-      ...createWindowHeaderFields(),
-      encoding: z.enum(MOBILE_WEB_BUNDLE_RANGE_ENCODINGS),
-      dataBase64: z.string().max(MOBILE_WEB_BUNDLE_RANGE_MAX_DATA_BASE64_LENGTH)
-    })
-    .strict()
-)
+export const MobileWebBundleRangeResultSchema = lazyStrictZodObject(() => ({
+  ...createWindowHeaderFields(),
+  encoding: z.enum(MOBILE_WEB_BUNDLE_RANGE_ENCODINGS),
+  dataBase64: z.string().max(MOBILE_WEB_BUNDLE_RANGE_MAX_DATA_BASE64_LENGTH)
+}))
 
 /** Raw window bytes of the brotli copy: `assetByteLength` and `sha256` still describe the inflated asset,
  *  while `eof` and the decoded length of `dataBase64` follow `brotliByteLength`. */
-export const MobileWebBundleBrotliRangeResultSchema = lazyZodSchema(() =>
-  z
-    .object({
-      ...createWindowHeaderFields(),
-      dataBase64: z.string().max(MOBILE_WEB_BUNDLE_RANGE_MAX_DATA_BASE64_LENGTH)
-    })
-    .strict()
-)
+export const MobileWebBundleBrotliRangeResultSchema = lazyStrictZodObject(() => ({
+  ...createWindowHeaderFields(),
+  dataBase64: z.string().max(MOBILE_WEB_BUNDLE_RANGE_MAX_DATA_BASE64_LENGTH)
+}))
 
 export type MobileWebBundleManifestResult = z.infer<typeof MobileWebBundleManifestResultSchema>
 export type MobileWebBundleChunkParams = z.infer<typeof MobileWebBundleChunkParamsSchema>

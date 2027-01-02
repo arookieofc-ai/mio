@@ -3,7 +3,7 @@ import { AGENT_CHAT_PERMISSION_MODES } from '../../../src/shared/agent-launch/pe
 import { BotMemberSchema, BotNotificationsSchema, BotSchema } from '../../../src/shared/bot-types'
 import type { WorkspaceLineage, WorktreeLineage } from '../../../src/shared/worktree/lineage-types'
 import { salvagedOptional, salvagingArray } from '../../../src/shared/validation/zod-salvage'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 import { normalizeBotFolderMirror } from '../../../src/shared/bots/bot-folder-mirror'
 import { normalizeBotSidebarView } from '../../../src/shared/bots/bot-sidebar-view'
@@ -86,51 +86,47 @@ const botWaitsSchema = z.record(
 
 const botNeedsYouSchema = z.record(z.string(), z.number().int().nonnegative())
 
-export const botsListRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.list-or-skip',
-    method: 'bots.list',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'bots',
-      z
-        .looseObject({
-          bots: salvagingArray(phoneBotSchema),
-          botsEnabled: z.boolean(),
-          hideBotCreatedWorkspaces: z.boolean(),
-          // The host's Bot options; a host from before them lists in its saved order.
-          botSidebarView: z.unknown().optional(),
-          botSidebarFolders: z.unknown().optional(),
-          // Each bot's waits still waiting, for its row's line; older hosts send none.
-          waits: z.unknown().optional(),
-          // Each bot's Needs you items that aren't stale; hosts before items on phones send none.
-          needsYou: z.unknown().optional(),
-          // When those counts next change (an item goes stale or a snoozed one comes back).
-          needsYouStaleInMs: z.number().optional().catch(undefined),
-          // The host's Mio Cloud link; absent from an older host, and a newer value reads as absent.
-          connectorStatus: z.enum(CONNECTOR_CLOUD_STATUSES).optional().catch(undefined),
-          // Whether its Mio Cloud answers an event in its own thread; older hosts don't say.
-          threadReplies: z.boolean().optional().catch(undefined)
-        })
-        // Off, the host's own sidebar lists its bot homes as ordinary folders, so the phone does too.
-        .transform((listing) => ({
-          enabled: listing.botsEnabled,
-          bots: listing.botsEnabled ? listing.bots : [],
-          hideBotCreated: listing.hideBotCreatedWorkspaces,
-          view: normalizeBotSidebarView(listing.botSidebarView),
-          folders: normalizeBotFolderMirror(listing.botSidebarFolders),
-          waits: botWaitsSchema.catch({}).parse(listing.waits ?? {}),
-          needsYou: botNeedsYouSchema.catch({}).parse(listing.needsYou ?? {}),
-          connectorStatus: listing.connectorStatus,
-          threadReplies: listing.threadReplies === true,
-          ...(listing.needsYouStaleInMs !== undefined
-            ? { needsYouChangeInMs: listing.needsYouStaleInMs }
-            : {})
-        }))
-    )
-  })
-)
+export const botsListRead = deferredRpc.successOrSkip({
+  name: 'bots.list-or-skip',
+  method: 'bots.list',
+  read: rpcResultVariant(
+    'bots',
+    z
+      .looseObject({
+        bots: salvagingArray(phoneBotSchema),
+        botsEnabled: z.boolean(),
+        hideBotCreatedWorkspaces: z.boolean(),
+        // The host's Bot options; a host from before them lists in its saved order.
+        botSidebarView: z.unknown().optional(),
+        botSidebarFolders: z.unknown().optional(),
+        // Each bot's waits still waiting, for its row's line; older hosts send none.
+        waits: z.unknown().optional(),
+        // Each bot's Needs you items that aren't stale; hosts before items on phones send none.
+        needsYou: z.unknown().optional(),
+        // When those counts next change (an item goes stale or a snoozed one comes back).
+        needsYouStaleInMs: z.number().optional().catch(undefined),
+        // The host's Mio Cloud link; absent from an older host, and a newer value reads as absent.
+        connectorStatus: z.enum(CONNECTOR_CLOUD_STATUSES).optional().catch(undefined),
+        // Whether its Mio Cloud answers an event in its own thread; older hosts don't say.
+        threadReplies: z.boolean().optional().catch(undefined)
+      })
+      // Off, the host's own sidebar lists its bot homes as ordinary folders, so the phone does too.
+      .transform((listing) => ({
+        enabled: listing.botsEnabled,
+        bots: listing.botsEnabled ? listing.bots : [],
+        hideBotCreated: listing.hideBotCreatedWorkspaces,
+        view: normalizeBotSidebarView(listing.botSidebarView),
+        folders: normalizeBotFolderMirror(listing.botSidebarFolders),
+        waits: botWaitsSchema.catch({}).parse(listing.waits ?? {}),
+        needsYou: botNeedsYouSchema.catch({}).parse(listing.needsYou ?? {}),
+        connectorStatus: listing.connectorStatus,
+        threadReplies: listing.threadReplies === true,
+        ...(listing.needsYouStaleInMs !== undefined
+          ? { needsYouChangeInMs: listing.needsYouStaleInMs }
+          : {})
+      }))
+  )
+})
 
 function hasStrings(keys: readonly string[]): (value: unknown) => boolean {
   const shape = z.looseObject(Object.fromEntries(keys.map((key) => [key, z.string()])))
@@ -158,62 +154,46 @@ function salvagingRecord<T>(entry: z.ZodType<T>) {
   })
 }
 
-export const workspaceLineageRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'worktree.lineage-or-skip',
-    method: 'worktree.lineageList',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'lineage',
-      z.looseObject({
-        lineage: salvagingRecord(worktreeLineageSchema),
-        workspaceLineage: salvagingRecord(workspaceLineageSchema)
-      })
-    )
-  })
-)
+export const workspaceLineageRead = deferredRpc.successOrSkip({
+  name: 'worktree.lineage-or-skip',
+  method: 'worktree.lineageList',
+  read: rpcResultVariant(
+    'lineage',
+    z.looseObject({
+      lineage: salvagingRecord(worktreeLineageSchema),
+      workspaceLineage: salvagingRecord(workspaceLineageSchema)
+    })
+  )
+})
 
-export const botAvatarRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.avatar-or-skip',
-    method: 'bots.avatar.read',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-avatar', z.looseObject({ png: z.string().nullable() }))
-  })
-)
+export const botAvatarRead = deferredRpc.successOrSkip({
+  name: 'bots.avatar-or-skip',
+  method: 'bots.avatar.read',
+  read: rpcResultVariant('bot-avatar', z.looseObject({ png: z.string().nullable() }))
+})
 
 /** The host-wide Up next count route. */
-export const botUpNextUnseenRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.upNext.unseen-or-skip',
-    method: 'bots.upNext.unseen',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'bot-up-next-unseen',
-      z.looseObject({ unseen: z.record(z.string(), z.number().nonnegative()) })
-    )
-  })
-)
+export const botUpNextUnseenRead = deferredRpc.successOrSkip({
+  name: 'bots.upNext.unseen-or-skip',
+  method: 'bots.upNext.unseen',
+  read: rpcResultVariant(
+    'bot-up-next-unseen',
+    z.looseObject({ unseen: z.record(z.string(), z.number().nonnegative()) })
+  )
+})
 
 // A chat the line can't read is dropped, not the bot's others.
 const botOwnChatSchema = z.looseObject({ paneKey: z.string(), title: z.string() })
 
 /** Each bot's own side chats, for its row's line; an older host skips it. */
-export const botOwnChatsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.chats.own-or-skip',
-    method: 'bots.chats.own',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'bot-own-chats',
-      z.looseObject({ chats: z.record(z.string(), salvagingArray(botOwnChatSchema)) })
-    )
-  })
-)
+export const botOwnChatsRead = deferredRpc.successOrSkip({
+  name: 'bots.chats.own-or-skip',
+  method: 'bots.chats.own',
+  read: rpcResultVariant(
+    'bot-own-chats',
+    z.looseObject({ chats: z.record(z.string(), salvagingArray(botOwnChatSchema)) })
+  )
+})
 
 // A chat the list can't read is dropped, not the bot's others.
 const botChatRowSchema = z.looseObject({
@@ -229,27 +209,19 @@ const botChatRowSchema = z.looseObject({
 })
 
 /** One bot's chats as `@` offers them, read as `callerSessionId` so that chat is marked. */
-export const botChatsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.chats-or-skip',
-    method: 'bots.chats',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-chats', z.looseObject({ chats: salvagingArray(botChatRowSchema) }))
-  })
-)
+export const botChatsRead = deferredRpc.successOrSkip({
+  name: 'bots.chats-or-skip',
+  method: 'bots.chats',
+  read: rpcResultVariant('bot-chats', z.looseObject({ chats: salvagingArray(botChatRowSchema) }))
+})
 
 // What a bot row's line reads of a thread's link; a link it can't read is dropped, not its folder.
 /** Paired servers known to a host, for cross-host `@` mentions; older hosts skip it. */
-export const pairedServerAsksServersRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'paired-server-asks.servers-or-skip',
-    method: 'pairedServerAsks.servers',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('paired-server-asks-servers', PairedServerServersResult)
-  })
-)
+export const pairedServerAsksServersRead = deferredRpc.successOrSkip({
+  name: 'paired-server-asks.servers-or-skip',
+  method: 'pairedServerAsks.servers',
+  read: rpcResultVariant('paired-server-asks-servers', PairedServerServersResult)
+})
 
 // What a bot row's line reads of a thread's link; a link it can't read is dropped, not its folder.
 const botRowLinkSchema = z.looseObject({
@@ -264,32 +236,28 @@ const botRowLinkSchema = z.looseObject({
 })
 
 /** Each folder's thread links, for its bot row's line: which panes are its threads, and where. */
-export const botHomeLinksRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'folderWorkspace.bot-links-or-skip',
-    method: 'folderWorkspace.list',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'bot-home-links',
-      z
-        .looseObject({
-          folderWorkspaces: salvagingArray(
-            z.looseObject({
-              id: z.string(),
-              externalConversations: salvagingArray(botRowLinkSchema).optional()
-            })
-          )
-        })
-        .transform(({ folderWorkspaces }) =>
-          Object.fromEntries(
-            folderWorkspaces.flatMap((folder) =>
-              folder.externalConversations?.length
-                ? [[folder.id, folder.externalConversations] as const]
-                : []
-            )
+export const botHomeLinksRead = deferredRpc.successOrSkip({
+  name: 'folderWorkspace.bot-links-or-skip',
+  method: 'folderWorkspace.list',
+  read: rpcResultVariant(
+    'bot-home-links',
+    z
+      .looseObject({
+        folderWorkspaces: salvagingArray(
+          z.looseObject({
+            id: z.string(),
+            externalConversations: salvagingArray(botRowLinkSchema).optional()
+          })
+        )
+      })
+      .transform(({ folderWorkspaces }) =>
+        Object.fromEntries(
+          folderWorkspaces.flatMap((folder) =>
+            folder.externalConversations?.length
+              ? [[folder.id, folder.externalConversations] as const]
+              : []
           )
         )
-    )
-  })
-)
+      )
+  )
+})

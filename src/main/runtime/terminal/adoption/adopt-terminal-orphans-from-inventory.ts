@@ -25,16 +25,6 @@ import { getLatestPtyTitle } from '../../workspaces/process-listing/runtime-work
 import type { PtyLivenessVerdict } from '../../../../shared/terminal/pty/lifecycle/pty-liveness-verdict'
 
 export abstract class MioRuntimeWithAdoptTerminalOrphansFromInventory extends MioRuntimeWithSubscribeToTerminalResize {
-  protected abstract issueHandle(
-    leaf: RuntimeLeafRecord,
-    context?: TerminalIdentityReadContext
-  ): string
-
-  protected abstract getPaneKeyForTerminalHandle(
-    handle: string,
-    context?: TerminalIdentityReadContext
-  ): string | null
-
   abstract assertGraphReady(): void
   protected abstract sleptAgentPaneForHandle(
     handle: string

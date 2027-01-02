@@ -13,9 +13,6 @@ export class JournalSubmissionLinks {
     this.facts = indexes.linkFacts()
   }
 
-  version(): number {
-    return this.facts.revision
-  }
   acceptedHandover(): number {
     return this.facts.acceptedHandoverAt
   }
@@ -66,7 +63,6 @@ export class JournalSubmissionLinks {
           }
         }
       }
-      this.facts.revision++
     }
     if (link && entry) {
       const entries =
@@ -75,14 +71,12 @@ export class JournalSubmissionLinks {
       if (entries.get(id) !== entry) {
         entries.set(id, entry)
         this.facts.linked.set(link, entries)
-        this.facts.ids.set(id, { family: link, sequence })
       }
       this.facts.ids.set(id, { family: link, sequence })
       const latest = this.facts.latest.get(link)
       if (!latest || sequence >= (this.facts.ids.get(latest)?.sequence ?? 0)) {
         this.facts.latest.set(link, id)
       }
-      this.facts.revision++
     }
   }
 }

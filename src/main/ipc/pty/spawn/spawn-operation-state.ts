@@ -1,64 +1,13 @@
-import type { PtyRuntimeControllerDeps } from '../runtime/controller-deps'
 import type { RuntimePtySpawnState, RuntimePtySpawnArgs } from '../runtime/spawn-state'
-import type { PtySpawnTiming } from './pty-spawn-timing'
 import type { PaneSpawnOperation } from '../pane/pane-spawn-operation'
 import type { ReplacedPaneOwner } from '../pane/replaced-pane-owner'
 import type { SleepingAgentLaunchConfig } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { SessionOptionValue } from '../../../../shared/native-chat/input/native-chat-session-options'
 
-export type PtySpawnOperationState = Pick<
-  RuntimePtySpawnState,
-  | 'spawnOptions'
-  | 'applyTeamRules'
-  | 'cwd'
-  | 'provider'
-  | 'result'
-  | 'codexHomeLaunchStartedAt'
-  | 'codexHomeLaunchStartedSequence'
-  | 'reattachedCodexHomeRoutes'
-  | 'preAdoptedStablePane'
-  | 'stablePaneOwner'
-  | 'stablePaneBindingPersisted'
-  | 'pendingRegistrationPtyId'
-  | 'pendingRegistrationClaim'
-  | 'rejectedRegistrationCandidate'
-  | 'provedSnapshotSeq'
-  | 'preparedProvisionalExecutionContext'
-  | 'paneSpawnReservationKey'
-  | 'paneSpawnReservation'
-  | 'finishTerminalInstall'
-  | 'releaseWorktreeSpawn'
-  | 'effectiveSessionAppId'
-  | 'isDaemonHostSpawn'
-  | 'expectedWslDistro'
-  | 'isClaudeLaunch'
-  | 'provisionalPtySize'
-  | 'ownsNewIncarnation'
-  | 'resumeAdmission'
-> & {
-  deps: Pick<
-    PtyRuntimeControllerDeps,
-    | 'runtime'
-    | 'store'
-    | 'getSettings'
-    | 'adoptStablePane'
-    | 'trustedTerminalHandleEnv'
-    | 'getLocalPtyStartupPromise'
-    | 'resolvePtySpawnStartupCwd'
-    | 'options'
-  >
-  args: Omit<
-    RuntimePtySpawnArgs,
-    'spawnIntent' | 'terminalColorQueryReplies' | 'placement' | 'launchToken' | 'resumeOrigin'
-  > & {
-    attachOnlyView?: unknown
-    launchToken?: unknown
-    resumeOrigin?: unknown
-  }
+export type PtySpawnOperationState = RuntimePtySpawnState & {
+  args: RuntimePtySpawnArgs & { attachOnlyView?: unknown }
   replacedPaneOwner?: ReplacedPaneOwner | null
   paneSpawnOperation?: PaneSpawnOperation
-  spawnTiming?: PtySpawnTiming
-  validateCodexResumeDispatch?: () => void
 }
 
 export type PtySpawnExecutionFacts = {
@@ -66,7 +15,6 @@ export type PtySpawnExecutionFacts = {
   paneKey: string | null
   preAllocatedHandle?: string | null
   replacedPaneOwner?: ReplacedPaneOwner | null
-  attachOnlyView?: true
   savedResumePaneKey?: string | null
   launchConfig?: SleepingAgentLaunchConfig
   /** Options on the launch command, recorded for the process once it commits. */

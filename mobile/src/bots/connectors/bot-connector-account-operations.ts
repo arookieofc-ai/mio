@@ -2,7 +2,7 @@
 // phone's bot allowlist.
 // The trip's own answers are BotSlackResult, as the host's other connector calls are.
 import * as z from 'zod'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 
 const refusal = z.looseObject({ ok: z.literal(false), error: z.string() })
@@ -29,15 +29,10 @@ function operation<
     | 'google.signIn.cancel',
   Value extends z.ZodType
 >(method: Method, read: Value) {
-  return bindDeferredRpcOperation(
-    defineRpcOperation({
-      name: method,
-      method,
-      acceptance: 'require-result-or-throw-message',
-      barrier: 'after-caller-barrier',
-      read: rpcResultVariant(method, read)
-    })
-  )
+  return deferredRpc.requireResultOrThrowMessage({
+    method,
+    read: rpcResultVariant(method, read)
+  })
 }
 
 /** What a finished trip linked; null when it ended at "Open Mio", which the phone can't redeem. */

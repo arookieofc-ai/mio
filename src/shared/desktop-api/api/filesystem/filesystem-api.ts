@@ -1,3 +1,4 @@
+import type { Merged, OnDesktopEvent } from '../../desktop-contracts'
 import type { WatchWorktreeResult } from '../../../file-watch/watch-worktree-result'
 import type { PathExistenceResult } from '../../../file-access/path-existence-batch'
 import type { RuntimeFileReadChunkResult } from '../../../file-content/runtime-file-read'
@@ -47,6 +48,18 @@ import type {
   PreparedDroppedPaths
 } from '../../../file-import/native-file-drop-preparation'
 
+type FileTarget = {
+  filePath: string
+  connectionId?: string
+  access?: LocalFileAccess
+}
+
+type FileMutation<Args, Result = void> = (
+  args: Merged<Args & { connectionId?: string }> & SshMutationExpectation
+) => Promise<Result>
+
+type DownloadResult = { canceled: true } | { canceled: false; destinationPath: string }
+
 export type ExportApi = {
   htmlToPdf: (args: { html: string; title: string }) => Promise<PdfExportResult>
 }
@@ -55,14 +68,15 @@ export type FilesystemApi = {
   fs: {
     getPathForFile?: (file: File) => string
     prepareDroppedPaths: (args: PrepareDroppedPathsRequest) => Promise<PreparedDroppedPaths>
-    readFileChunk: (args: {
-      filePath: string
-      connectionId?: string
-      access?: LocalFileAccess
-      offset: number
-      length: number
-      wakeWslDistro?: boolean
-    }) => Promise<RuntimeFileReadChunkResult>
+    readFileChunk: (
+      args: Merged<
+        FileTarget & {
+          offset: number
+          length: number
+          wakeWslDistro?: boolean
+        }
+      >
+    ) => Promise<RuntimeFileReadChunkResult>
     readDir: (args: {
       dirPath: string
       connectionId?: string
@@ -72,16 +86,17 @@ export type FilesystemApi = {
       wakeWslDistro?: boolean
       access?: LocalFileAccess
     }) => Promise<DirEntry[]>
-    readFile: (args: {
-      filePath: string
-      connectionId?: string
-      includeLocalLogMetadata?: boolean
-      access?: LocalFileAccess
-      /** A user act (open, expand, Retry); may start a stopped WSL distro. */
-      wakeWslDistro?: boolean
-      /** A viewer that reads images and PDFs by URL; other readers keep their base64. */
-      rangePreview?: boolean
-    }) => Promise<{
+    readFile: (
+      args: Merged<
+        FileTarget & {
+          includeLocalLogMetadata?: boolean
+          /** A user act (open, expand, Retry); may start a stopped WSL distro. */
+          wakeWslDistro?: boolean
+          /** A viewer that reads images and PDFs by URL; other readers keep their base64. */
+          rangePreview?: boolean
+        }
+      >
+    ) => Promise<{
       content: string
       isBinary: boolean
       mediaUrl?: string
@@ -104,20 +119,14 @@ export type FilesystemApi = {
     readLocalLogTail: (args: LocalLogTailReadArgs) => Promise<LocalLogTailReadResult>
     startLocalLogTail: (args: LocalLogTailWatchArgs) => Promise<void>
     stopLocalLogTail: (args: { subscriptionId: string }) => Promise<void>
-    onLocalLogTailChanged: (callback: (payload: LocalLogTailChangedPayload) => void) => () => void
-    downloadFile: (args: {
-      filePath: string
-      connectionId: string
-    }) => Promise<{ canceled: true } | { canceled: false; destinationPath: string }>
-    downloadFolder: (args: {
-      dirPath: string
-      connectionId: string
-    }) => Promise<{ canceled: true } | { canceled: false; destinationPath: string }>
+    onLocalLogTailChanged: OnDesktopEvent<LocalLogTailChangedPayload>
+    downloadFile: (args: { filePath: string; connectionId: string }) => Promise<DownloadResult>
+    downloadFolder: (args: { dirPath: string; connectionId: string }) => Promise<DownloadResult>
     saveDownloadedFile: (args: {
       suggestedName: string
       content: string
       encoding: 'utf8' | 'base64'
-    }) => Promise<{ canceled: true } | { canceled: false; destinationPath: string }>
+    }) => Promise<DownloadResult>
     startDownloadedFile: (args: {
       suggestedName: string
     }) => Promise<
@@ -135,68 +144,41 @@ export type FilesystemApi = {
       rootPath: string
       connectionId?: string
     }) => Promise<MarkdownDocument[]>
-    writeFile: (
-      args: {
+    writeFile: FileMutation<
+      {
         filePath: string
         content: string
-        connectionId?: string
         access?: LocalFileAccess
         diskPrecondition?: FileWriteDiskPrecondition
-      } & SshMutationExpectation
-    ) => Promise<FileWriteResult>
+      },
+      FileWriteResult
+    >
     /** Atomic replacement of a binary file; absent where only text saves are served. */
-    writeFileBytes?: (
-      args: {
+    writeFileBytes?: FileMutation<
+      {
         filePath: string
         bytes: Uint8Array
-        connectionId?: string
         access?: LocalFileAccess
         diskPrecondition: FileBytesWritePrecondition
-      } & SshMutationExpectation
-    ) => Promise<FileWriteResult>
-    createFile: (
-      args: {
-        filePath: string
-        connectionId?: string
-      } & SshMutationExpectation
-    ) => Promise<void>
-    createDir: (
-      args: {
-        dirPath: string
-        connectionId?: string
-        followSymlinks?: boolean
-      } & SshMutationExpectation
-    ) => Promise<void>
-    rename: (
-      args: {
-        oldPath: string
-        newPath: string
-        connectionId?: string
-        access?: LocalFileAccess
-      } & SshMutationExpectation
-    ) => Promise<void>
-    copy: (
-      args: {
-        sourcePath: string
-        destinationPath: string
-        connectionId?: string
-      } & SshMutationExpectation
-    ) => Promise<void>
-    deletePath: (
-      args: {
-        targetPath: string
-        connectionId?: string
-        recursive?: boolean
-        permanent?: boolean
-      } & SshMutationExpectation
-    ) => Promise<void>
-    stat: (args: {
-      filePath: string
-      connectionId?: string
+      },
+      FileWriteResult
+    >
+    createFile: FileMutation<{ filePath: string }>
+    createDir: FileMutation<{ dirPath: string; followSymlinks?: boolean }>
+    rename: FileMutation<{
+      oldPath: string
+      newPath: string
       access?: LocalFileAccess
-      wakeWslDistro?: boolean
-      includeFileIdentity?: boolean
-    }) => Promise<{
+    }>
+    copy: FileMutation<{ sourcePath: string; destinationPath: string }>
+    deletePath: FileMutation<{
+      targetPath: string
+      recursive?: boolean
+      permanent?: boolean
+    }>
+    stat: (
+      args: Merged<FileTarget & { wakeWslDistro?: boolean; includeFileIdentity?: boolean }>
+    ) => Promise<{
       size: number
       isDirectory: boolean
       mtime: number
@@ -213,11 +195,7 @@ export type FilesystemApi = {
       filePaths: string[]
       connectionId?: string
     }) => Promise<PathExistenceResult[]>
-    pathExists: (args: {
-      filePath: string
-      connectionId?: string
-      access?: LocalFileAccess
-    }) => Promise<boolean>
+    pathExists: (args: FileTarget) => Promise<boolean>
     listFiles: (args: {
       rootPath: string
       connectionId?: string
@@ -236,15 +214,15 @@ export type FilesystemApi = {
     search: (
       args: SearchOptions & { connectionId?: string; requestToken?: string }
     ) => Promise<SearchResult>
-    importExternalPaths: (
-      args: {
+    importExternalPaths: FileMutation<
+      {
         sourcePaths: string[]
         destDir: string
-        connectionId?: string
         ensureDir?: boolean
         access?: LocalFileAccess
-      } & SshMutationExpectation
-    ) => Promise<{ results: ImportItemResult[] }>
+      },
+      { results: ImportItemResult[] }
+    >
     stageExternalPathsForRuntimeUpload: (args: {
       sourcePaths: string[]
       nameExtensionlessImages?: boolean
@@ -252,13 +230,10 @@ export type FilesystemApi = {
     uploadExternalFileToRuntime: (
       args: RuntimeUploadFileStreamRequest
     ) => Promise<{ byteLength: number }>
-    resolveDroppedPathsForAgent: (
-      args: {
-        paths: string[]
-        worktreePath: string
-        connectionId?: string
-      } & SshMutationExpectation
-    ) => Promise<ResolveDroppedPathsResult>
+    resolveDroppedPathsForAgent: FileMutation<
+      { paths: string[]; worktreePath: string },
+      ResolveDroppedPathsResult
+    >
     /** Uploads client-local files to the paired server owning the chat. */
     uploadPathsToAgentSessionAttachments: (
       args: AgentSessionAttachmentUploadTarget & { paths: string[] }
@@ -274,9 +249,9 @@ export type FilesystemApi = {
       connectionId?: string
       handOver?: boolean
     }) => Promise<FsChangedPayload | undefined>
-    onFsChanged: (callback: (payload: FsChangedPayload) => void) => () => void
+    onFsChanged: OnDesktopEvent<FsChangedPayload>
     /** Local watch roots whose auto-reload paused or resumed; main pushes only on change. */
-    onWatchPaused: (callback: (payload: FsWatchPausedPayload) => void) => () => void
+    onWatchPaused: OnDesktopEvent<FsWatchPausedPayload>
   }
   notebook: {
     listPythonEnvironments: (args: {
@@ -296,7 +271,7 @@ export type FilesystemApi = {
     execute: (args: { filePath: string; code: string }) => Promise<void>
     interrupt: (args: { filePath: string }) => Promise<void>
     shutdownKernel: (args: { filePath: string }) => Promise<void>
-    onKernelFrame: (callback: (event: KernelFrameEvent) => void) => () => void
+    onKernelFrame: OnDesktopEvent<KernelFrameEvent>
   }
   export: ExportApi
 }

@@ -133,20 +133,6 @@ export abstract class RuntimeSleptAgentWakes extends RuntimeUnmountedSleptAgents
     this.recheckSleptWaitsOnReady(wasReady)
   }
 
-  override markRendererReloadCancelled(
-    windowId: number,
-    fence: Parameters<RuntimeUnmountedSleptAgents['markRendererReloadCancelled']>[1]
-  ): boolean {
-    const wasReady = this.graphStatus === 'ready'
-    const restored = super.markRendererReloadCancelled(windowId, fence)
-    this.recheckSleptWaitsOnReady(wasReady)
-    if (restored) {
-      // Changes sent while the reload held notifications were dropped; the kept window needs the whole set.
-      this.resendSleepingMailWorktrees()
-    }
-    return restored
-  }
-
   private recheckSleptWaitsOnReady(wasReady: boolean): void {
     if (!wasReady && this.graphStatus === 'ready' && this.sleptWaits.size > 0) {
       queueMicrotask(() => this.sleptWaits.recheck('all'))

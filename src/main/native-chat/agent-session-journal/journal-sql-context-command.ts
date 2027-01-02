@@ -1,20 +1,13 @@
 import type Database from '../../sqlite/sync-database'
 import { agentSessionJournalProviderHandle } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
-import type { JournalWriterCommand } from './journal-writer-command'
+import type { JournalCommandFor } from './journal-writer-command'
 import { applyJournalDomainContextCommand } from './journal-domain-context-command'
 import { finishJournalSqlCommand } from './journal-sql-command-result'
 
 export function applyJournalSqlContextCommand(
   db: Database.Database,
   stateDirectory: string,
-  command: JournalWriterCommand & {
-    operation: Extract<
-      JournalWriterCommand['operation'],
-      {
-        kind: 'context-clear' | 'context-rewind' | 'epoch-replace'
-      }
-    >
-  },
+  command: JournalCommandFor<'context-clear' | 'context-rewind' | 'epoch-replace'>,
   savedAt: number
 ) {
   const { operation, target } = command

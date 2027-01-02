@@ -299,11 +299,7 @@ export function removeManagedStatusLine(
   config: HooksConfig,
   scriptFileName = getStatusLineScriptFileName()
 ): { config: HooksConfig; changed: boolean } {
-  const isManagedCommand = createManagedCommandMatcher(scriptFileName)
-  const current = config.statusLine
-  const currentCommand =
-    isPlainObject(current) && typeof current.command === 'string' ? current.command : null
-  if (!currentCommand || !isManagedCommand(currentCommand)) {
+  if (getStatusLineSlotState(config, scriptFileName) !== 'managed') {
     return { config, changed: false }
   }
   const next = { ...config }

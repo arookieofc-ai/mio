@@ -1,6 +1,5 @@
 import {
   canReuseStatusProviderSession,
-  capturedResumeRecord,
   liveResumeRecord,
   liveResumeRecordChange,
   recordLaunchConfigForStatus,
@@ -37,7 +36,7 @@ function statusLaunchConfig(
   statement: SleepingAgentLaunchConfig | null | undefined,
   existing: SleepingAgentSessionRecord | undefined,
   status: ResumeRecordStatus,
-  keepsEarlier = true
+  keepsEarlier: boolean
 ): SleepingAgentLaunchConfig | undefined {
   return statement === undefined && keepsEarlier
     ? recordLaunchConfigForStatus(existing, status)
@@ -141,33 +140,4 @@ export function hookStatusResumeCommand(args: {
   return change === 'clear'
     ? { type: 'wake', ...target, recordOnly: true }
     : { type: 'sleep', ...target, records: [change.set], recordOnly: true }
-}
-
-/** The quit capture's records for the panes of one workspace the partition holds. */
-export function quitResumeRecords(args: {
-  statuses: readonly ResumeRecordStatus[]
-  session: WorkspaceSessionState
-  worktreeIdOf: (paneKey: string) => string | null
-  launchConfigOf: PaneLaunchConfigOf
-  capturedAt: number
-}): SleepingAgentSessionRecord[] {
-  return args.statuses.flatMap((status) => {
-    const existing = args.session.sleepingAgentSessionsByPaneKey?.[status.paneKey]
-    const statement = args.launchConfigOf(status.paneKey, status.agentType)
-    if (keepsSleepSnapshot(statement, existing, status)) {
-      return []
-    }
-    const tabFor = tabOf(args.session, status.paneKey)
-    const record = capturedResumeRecord({
-      entry: status,
-      existing,
-      mode: 'quit',
-      capturedAt: args.capturedAt,
-      worktreeIdOf: () => status.worktreeId ?? args.worktreeIdOf(status.paneKey),
-      tabOf: tabFor,
-      launchConfigOf: () => statusLaunchConfig(statement, existing, status)
-    })
-    // Only a pane this partition holds keeps a record here.
-    return record && tabFor(record.worktreeId) ? [record] : []
-  })
 }

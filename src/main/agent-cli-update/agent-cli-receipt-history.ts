@@ -1,6 +1,6 @@
 import { notifyAgentCliUpdateFinished } from './agent-cli-update-events'
 import { AgentCliAutoRunParams } from '../../shared/rpc-contract/host-management/agent-cli-update-params'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyStrictZodObject } from '../../shared/schema/lazy-zod-schema'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -9,12 +9,10 @@ import { writeDurableSecureJsonFileAsync } from '../credentials/credential-file-
 import { getProfileUserDataPath } from '../mio-profiles/profile-storage-paths'
 import type { Receipt } from './agent-cli-auto-update-attempts'
 
-const detail = lazyZodSchema(() =>
-  z.strictObject({
-    previousVersion: AgentCliAutoRunParams.shape.targetVersion,
-    failure: z.enum(['verification', 'install']).optional()
-  })
-)
+const detail = lazyStrictZodObject(() => ({
+  previousVersion: AgentCliAutoRunParams.shape.targetVersion,
+  failure: z.enum(['verification', 'install']).optional()
+}))
 type Detail = z.infer<typeof detail>
 
 function project(rows: Receipt[], details: Map<string, Detail>) {

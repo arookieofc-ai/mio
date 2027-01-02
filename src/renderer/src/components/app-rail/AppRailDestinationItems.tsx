@@ -71,16 +71,7 @@ type AppRailDestinationItemsProps = {
   onResetToolOrder: () => void
 }
 
-function SortableAppRailEntry({
-  id,
-  side,
-  label,
-  active,
-  controls,
-  expanded,
-  tabStop,
-  onActivate
-}: {
+function SortableAppRailEntry(props: {
   id: RailEntry
   side: ActivityBarSide
   label: string
@@ -90,6 +81,7 @@ function SortableAppRailEntry({
   tabStop: boolean
   onActivate: () => void
 }): React.JSX.Element {
+  const { id, side } = props
   const t = useTranslate()
   const [menuOpen, setMenuOpen] = useState(false)
   const dragId = appRailDragId(id)
@@ -99,7 +91,7 @@ function SortableAppRailEntry({
   const isExternalDropTarget = dndActive?.data.current?.appRailSide !== side && over?.id === dragId
   return (
     <ContextMenu onOpenChange={setMenuOpen}>
-      <RailItem tooltip={label} disabled={isDragging || menuOpen}>
+      <RailItem tooltip={props.label} disabled={isDragging || menuOpen}>
         <ContextMenuTrigger asChild>
           <AppRailButton
             ref={(node) => {
@@ -109,11 +101,11 @@ function SortableAppRailEntry({
             {...listeners}
             itemId={id}
             icon={renderRailEntryIcon(id, APP_RAIL_ICON_SIZE, APP_RAIL_ICON_STROKE_WIDTH)}
-            label={label}
-            active={active}
-            aria-expanded={expanded}
-            aria-controls={controls}
-            tabStop={tabStop}
+            label={props.label}
+            active={props.active}
+            aria-expanded={props.expanded}
+            aria-controls={props.controls}
+            tabStop={props.tabStop}
             className={cn(isDragging && 'opacity-40', isExternalDropTarget && 'ring-2 ring-ring')}
             style={{
               transform: transform
@@ -121,7 +113,7 @@ function SortableAppRailEntry({
                 : undefined,
               transition
             }}
-            onClick={onActivate}
+            onClick={props.onActivate}
             onKeyDown={openKeyboardContextMenu}
           />
         </ContextMenuTrigger>
@@ -141,16 +133,7 @@ function SortableAppRailEntry({
   )
 }
 
-function HostedRailToolItem({
-  tool,
-  hostedTools,
-  tabStop,
-  canMoveUp,
-  canMoveDown,
-  hasCustomToolOrder,
-  onMoveStep,
-  onResetToolOrder
-}: {
+function HostedRailToolItem(props: {
   tool: ActivityBarItem
   hostedTools: HostedAppRailTools
   tabStop: boolean
@@ -160,6 +143,7 @@ function HostedRailToolItem({
   onMoveStep: (offset: -1 | 1) => void
   onResetToolOrder: () => void
 }): React.JSX.Element {
+  const { tool, hostedTools } = props
   const [menuOpen, setMenuOpen] = useState(false)
   return (
     <ContextMenu onOpenChange={setMenuOpen}>
@@ -173,7 +157,7 @@ function HostedRailToolItem({
             active={hostedTools.effectiveTab === tool.id}
             onClick={(fromKeyboard) => hostedTools.onSelect(tool.id, fromKeyboard)}
             statusIndicator={activityItemStatus(tool, hostedTools.checksStatus)}
-            tabIndex={tabStop ? 0 : -1}
+            tabIndex={props.tabStop ? 0 : -1}
           />
         </div>
       </ContextMenuTrigger>
@@ -187,11 +171,11 @@ function HostedRailToolItem({
         isBotPage={hostedTools.isBotPage}
         dockSide={hostedTools.side}
         onMoveItem={hostedTools.onMoveItem}
-        canMoveUp={canMoveUp}
-        canMoveDown={canMoveDown}
-        onMoveStep={onMoveStep}
-        onResetOrder={onResetToolOrder}
-        hasCustomOrder={hasCustomToolOrder}
+        canMoveUp={props.canMoveUp}
+        canMoveDown={props.canMoveDown}
+        onMoveStep={props.onMoveStep}
+        onResetOrder={props.onResetToolOrder}
+        hasCustomOrder={props.hasCustomToolOrder}
       />
     </ContextMenu>
   )

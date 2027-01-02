@@ -33,61 +33,36 @@ export function TaskPageJiraContent({
   const t = useTranslate()
   const {
     jiraStatus,
-    jiraHasWorkspace,
-    getJiraIssueWorkspaces,
-    jiraStatusReady,
-    jiraConnected,
     selectedJiraSiteId,
     hideTaskSource,
     taskSource,
-    closeTaskDetailPage,
     selectedJiraIssue,
-    jiraDetailSourceContext,
-    openJiraDetailPage,
-    jiraIssues,
     jiraLoading,
     jiraError,
-    jiraErrorDetailsOpen,
-    setJiraErrorDetailsOpen,
-    jiraJqlRejection,
-    jiraSearchInput,
     jiraOrderBy,
-    jiraOrderDirection,
-    handleJiraSort,
-    jiraColumnIds,
     jiraColumns,
-    toggleJiraColumn,
-    displayedJiraIssues,
-    displayedJiraStatusOrder,
-    displayedJiraProjectScope,
-    sortedJiraIssues,
     setJiraConnectOpen,
     handleUseJiraItem,
     jiraViewMode,
-    setJiraViewMode,
-    jiraCurrentSprint,
-    setJiraCurrentSprint,
     jiraTaskSourceContext,
-    jiraTaskSourceScopeKey,
-    accountBackedTaskSourceHostId,
     setJiraRefreshNonce
   } = model
   const boardTarget = ipcOrRuntimeTargetForHostId(
-    jiraTaskSourceContext?.hostId ?? accountBackedTaskSourceHostId
+    jiraTaskSourceContext?.hostId ?? model.accountBackedTaskSourceHostId
   )
   const boardTargetContextKey = useEnvironmentRuntimeContextKey(
     boardTarget ? runtimeTargetEnvironmentId(boardTarget) : null
   )
   const boardScopeKey = JSON.stringify([
-    jiraTaskSourceScopeKey,
+    model.jiraTaskSourceScopeKey,
     boardTarget ? boardTargetContextKey : null
   ])
   return taskSource === 'jira' ? (
-    !jiraStatusReady ? (
+    !model.jiraStatusReady ? (
       <div className="mt-4 flex items-center justify-center py-14">
         <LoaderCircle className="size-5 animate-spin text-muted-foreground" />
       </div>
-    ) : !jiraConnected ? (
+    ) : !model.jiraConnected ? (
       <div className="mt-4 flex flex-col items-center justify-center rounded-md border border-border/50 bg-muted/50 px-6 py-14 text-center shadow-sm">
         <JiraIcon className="mb-4 size-8 text-muted-foreground/60" />
         <p className="text-base font-medium text-foreground">
@@ -119,20 +94,20 @@ export function TaskPageJiraContent({
           </div>
           <TaskPageJiraViewControls
             mode={jiraViewMode}
-            onModeChange={setJiraViewMode}
-            currentSprint={jiraCurrentSprint}
-            onCurrentSprintChange={setJiraCurrentSprint}
-            sprintDisabled={jiraHasWorkspace}
+            onModeChange={model.setJiraViewMode}
+            currentSprint={model.jiraCurrentSprint}
+            onCurrentSprintChange={model.setJiraCurrentSprint}
+            sprintDisabled={model.jiraHasWorkspace}
           />
           <div className="flex shrink-0 items-center gap-2 text-2xs text-muted-foreground">
             <span>
               {t('auto.components.TaskPage.shownCount', '{{count}} shown', {
-                count: displayedJiraIssues.length,
+                count: model.displayedJiraIssues.length,
                 defaultValue_one: '{{count}} shown'
               })}
             </span>
             {jiraViewMode === 'list' ? (
-              <JiraListColumnsMenu ids={jiraColumnIds} onToggle={toggleJiraColumn} />
+              <JiraListColumnsMenu ids={model.jiraColumnIds} onToggle={model.toggleJiraColumn} />
             ) : null}
           </div>
         </div>
@@ -147,8 +122,8 @@ export function TaskPageJiraContent({
           {jiraViewMode === 'list' ? (
             <TaskPageJiraSortControls
               columns={jiraColumns}
-              direction={jiraOrderDirection}
-              onSort={handleJiraSort}
+              direction={model.jiraOrderDirection}
+              onSort={model.handleJiraSort}
               orderBy={jiraOrderBy}
             />
           ) : null}
@@ -161,15 +136,15 @@ export function TaskPageJiraContent({
           {!jiraStatus.credentialError && jiraError ? (
             <TaskPageJiraErrorBanner
               error={jiraError}
-              open={jiraErrorDetailsOpen}
-              onOpenChange={setJiraErrorDetailsOpen}
+              open={model.jiraErrorDetailsOpen}
+              onOpenChange={model.setJiraErrorDetailsOpen}
             />
           ) : null}
           <TaskPageJiraTextFallbackNotice
-            rejection={jiraStatus.credentialError ? null : jiraJqlRejection}
+            rejection={jiraStatus.credentialError ? null : model.jiraJqlRejection}
           />
 
-          {jiraLoading && jiraIssues.length === 0 ? (
+          {jiraLoading && model.jiraIssues.length === 0 ? (
             <div className="divide-y divide-border/50">
               {Array.from({
                 length: 6
@@ -183,7 +158,7 @@ export function TaskPageJiraContent({
           ) : null}
 
           {!jiraLoading &&
-          displayedJiraIssues.length === 0 &&
+          model.displayedJiraIssues.length === 0 &&
           !jiraError &&
           !jiraStatus.credentialError ? (
             <div className="px-4 py-10 text-center">
@@ -191,12 +166,12 @@ export function TaskPageJiraContent({
                 {t('auto.components.TaskPage.eba87f2edb', 'No Jira issues found')}
               </p>
               <p className="mt-2 text-sm text-muted-foreground">
-                {jiraHasWorkspace
+                {model.jiraHasWorkspace
                   ? t(
                       'jira.workspace.empty',
                       'Link a Jira issue to a workspace, or choose another view.'
                     )
-                  : jiraSearchInput
+                  : model.jiraSearchInput
                     ? t('auto.components.TaskPage.f51e254d35', 'Try different search terms or JQL.')
                     : t(
                         'auto.components.TaskPage.94d900518d',
@@ -209,8 +184,8 @@ export function TaskPageJiraContent({
           {jiraViewMode === 'board' ? (
             <TaskPageJiraBoardView
               key={`${boardScopeKey}:${selectedJiraSiteId}`}
-              issues={sortedJiraIssues}
-              statusOrder={displayedJiraStatusOrder}
+              issues={model.sortedJiraIssues}
+              statusOrder={model.displayedJiraStatusOrder}
               selectedIssue={selectedJiraIssue}
               sourceContext={jiraTaskSourceContext}
               target={boardTarget}
@@ -218,9 +193,9 @@ export function TaskPageJiraContent({
               columnOrderScopeKey={getJiraBoardColumnOrderScopeKey(
                 jiraTaskSourceContext,
                 boardTarget,
-                displayedJiraProjectScope
+                model.displayedJiraProjectScope
               )}
-              onOpenIssue={openJiraDetailPage}
+              onOpenIssue={model.openJiraDetailPage}
               onStartWorkspace={handleUseJiraItem}
               showSiteContext={selectedJiraSiteId === 'all'}
               loading={jiraLoading}
@@ -228,7 +203,7 @@ export function TaskPageJiraContent({
             />
           ) : (
             <TaskPageJiraIssueList
-              getIssueWorkspaces={getJiraIssueWorkspaces}
+              getIssueWorkspaces={model.getJiraIssueWorkspaces}
               onOpenWorkspace={(workspace) => {
                 if (
                   activateAndRevealWorktree(workspace.id, { navigationIntent: 'user-open' }) ===
@@ -245,21 +220,21 @@ export function TaskPageJiraContent({
               columns={jiraColumns}
               formatUpdatedAt={formatRelativeTime}
               getStatusTone={getJiraStatusTone}
-              issues={sortedJiraIssues}
-              onOpenIssue={openJiraDetailPage}
+              issues={model.sortedJiraIssues}
+              onOpenIssue={model.openJiraDetailPage}
               onStartWorkspace={handleUseJiraItem}
               selectedIssue={selectedJiraIssue}
               showSiteContext={selectedJiraSiteId === 'all'}
-              statusDirection={jiraOrderBy === 'status' ? jiraOrderDirection : 'asc'}
-              statusOrder={displayedJiraStatusOrder}
+              statusDirection={jiraOrderBy === 'status' ? model.jiraOrderDirection : 'asc'}
+              statusOrder={model.displayedJiraStatusOrder}
             />
           )}
         </RailPageScroll>
         <JiraIssueWorkspace
           issue={selectedJiraIssue}
           onUse={handleUseJiraItem}
-          onClose={closeTaskDetailPage}
-          sourceContext={jiraDetailSourceContext}
+          onClose={model.closeTaskDetailPage}
+          sourceContext={model.jiraDetailSourceContext}
         />
       </div>
     )

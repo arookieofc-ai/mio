@@ -34,18 +34,6 @@ export function hostsPairedToServer<HostKey extends string = ExecutionHostId>(
   return matched ?? new Map<HostKey, string>()
 }
 
-export function hostWithInstallation<HostKey extends string = ExecutionHostId>(
-  reads: ReadonlyMap<HostKey, PairedServerHostRead>,
-  installationId: string
-): HostKey | null {
-  for (const [id, r] of reads) {
-    if (r.installationId === installationId) {
-      return id
-    }
-  }
-  return null
-}
-
 /** Resolves hosts paired to a server via the local host's environment pairing or a direct server key. */
 export function resolvePairedServerClients<HostKey extends string = ExecutionHostId>(p: {
   reads: ReadonlyMap<HostKey, PairedServerHostRead>

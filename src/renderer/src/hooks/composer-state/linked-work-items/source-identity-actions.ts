@@ -1,38 +1,5 @@
+import type { ComposerTargetState } from '../composer-target-state-contract'
 import type { ComposerModel } from '../composer-model'
-
-type SourceIdentityActionsInput = Pick<
-  ComposerModel,
-  | 'applyLinkedWorkItem'
-  | 'branchAutoNameRef'
-  | 'branchIntent'
-  | 'branchNameOverride'
-  | 'branchNameOverridePreservesNameEdits'
-  | 'forkPushWarning'
-  | 'lastAutoNameRef'
-  | 'linkedWorkItem'
-  | 'name'
-  | 'pushTarget'
-  | 'setBranchNameOverride'
-  | 'setBranchIntent'
-  | 'setBranchNameOverridePreservesNameEdits'
-  | 'setCreateError'
-  | 'setForkPushWarning'
-  | 'setLinkDebouncedQuery'
-  | 'setLinkDirectItem'
-  | 'setLinkPopoverOpen'
-  | 'setLinkQuery'
-  | 'setLinkedGitLabIssue'
-  | 'setLinkedGitLabMR'
-  | 'setLinkedIssue'
-  | 'setLinkedPR'
-  | 'setLinkedTaskSourceContext'
-  | 'setLinkedWorkItem'
-  | 'setName'
-  | 'setPushTarget'
-  | 'setReuseSelectedBranch'
-  | 'smartSourceSelectionRef'
->
-
 import { useCallback } from 'react'
 import type { GitLabWorkItem } from '../../../../../shared/gitlab/gitlab-types'
 import { getLinkedWorkItemWorkspaceName } from '../../../../../shared/workspace/naming/workspace-name'
@@ -41,38 +8,39 @@ import { shouldApplyWorkspaceSourceAutoName } from '../../../../../shared/new-wo
 import { isLinearLinkedWorkItem } from '@/lib/work-items/linear/linear-linked-work-item'
 import { resolveComposerManualBranchNameChange } from '../../../../../shared/new-workspace/composer-branch-selection'
 
-export function useSourceIdentityActions(input: SourceIdentityActionsInput) {
+export function useSourceIdentityActions(
+  targetState: ComposerTargetState,
+  applyLinkedWorkItem: ComposerModel['applyLinkedWorkItem']
+) {
+  const { linkedWorkItem, name, setLinkedTaskSourceContext, setLinkedWorkItem, setName } =
+    targetState.sourceContextState
   const {
-    applyLinkedWorkItem,
-    branchAutoNameRef,
     branchIntent,
     branchNameOverride,
     branchNameOverridePreservesNameEdits,
     forkPushWarning,
-    lastAutoNameRef,
-    linkedWorkItem,
-    name,
     pushTarget,
     setBranchNameOverride,
     setBranchIntent,
     setBranchNameOverridePreservesNameEdits,
-    setCreateError,
     setForkPushWarning,
-    setLinkDebouncedQuery,
-    setLinkDirectItem,
-    setLinkPopoverOpen,
-    setLinkQuery,
     setLinkedGitLabIssue,
     setLinkedGitLabMR,
     setLinkedIssue,
     setLinkedPR,
-    setLinkedTaskSourceContext,
-    setLinkedWorkItem,
-    setName,
     setPushTarget,
-    setReuseSelectedBranch,
+    setReuseSelectedBranch
+  } = targetState.workspaceIdentityState
+  const {
+    branchAutoNameRef,
+    lastAutoNameRef,
+    setCreateError,
+    setLinkDebouncedQuery,
+    setLinkDirectItem,
+    setLinkPopoverOpen,
+    setLinkQuery,
     smartSourceSelectionRef
-  } = input
+  } = targetState.asyncComposerState
 
   // Clear the other provider’s hidden slots so stale identity cannot win review routing.
   const applyLinkedGitLabWorkItem = useCallback(

@@ -15,6 +15,7 @@ import {
 import { clientSupportsSnapshotCatchUp } from './history/structured-agent-session-history-capability'
 import { projectBackgroundTaskHistory } from './history/structured-agent-session-background-task-capability'
 import { projectTurnItemHistory } from './history/structured-agent-session-turn-item-capability'
+import { workspaceMethod } from '../method-by-permission'
 import { defineMethod } from '../../core'
 import {
   ensureStructuredHostInstalled as ensureHostInstalled,
@@ -72,28 +73,21 @@ import { projectReceiptDeviceHistory } from './subscriptions/structured-agent-se
 
 export const STRUCTURED_AGENT_SESSION_METHODS = [
   PROJECT_CHAT_HISTORY_METHOD,
-  defineMethod({
-    name: 'agentSession.rewind',
-    permission: 'workspace',
-    params: RewindParams,
-    handler: async (params, ctx) => {
-      requireStructuredCapability(ctx)
-      await ensureHostInstalled(ctx)
-      return requireSessionHost(ctx, params.envelope.sessionId).rewind(callerFor(ctx), params)
-    }
+  workspaceMethod('agentSession.rewind', RewindParams, async (params, ctx) => {
+    requireStructuredCapability(ctx)
+    await ensureHostInstalled(ctx)
+    return requireSessionHost(ctx, params.envelope.sessionId).rewind(callerFor(ctx), params)
   }),
-  defineMethod({
-    name: 'agentSession.conversationCommand',
-    permission: 'workspace',
-    params: ConversationCommandParams,
-    handler: runConversationCommandForClient
-  }),
-  defineMethod({
-    name: 'agentSession.createSupport',
-    permission: 'workspace',
-    params: CreateSupportParams,
-    handler: handleStructuredAgentSessionCreateSupport
-  }),
+  workspaceMethod(
+    'agentSession.conversationCommand',
+    ConversationCommandParams,
+    runConversationCommandForClient
+  ),
+  workspaceMethod(
+    'agentSession.createSupport',
+    CreateSupportParams,
+    handleStructuredAgentSessionCreateSupport
+  ),
   defineMethod({
     name: 'agentSession.create',
     requires: ['accounts'],
@@ -103,116 +97,93 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
       ? refusingStructuredAgentSessionCreatesClosedFirst(handleStructuredAgentSessionCreate)
       : handleStructuredAgentSessionCreate
   }),
-  defineMethod({
-    name: 'agentSession.ensure',
-    permission: 'workspace',
-    params: AttachParams,
-    handler: async (params, ctx) => attachClientSuppliedLocation(params, ctx)
-  }),
-  defineMethod({
-    name: 'agentSession.send',
-    permission: 'workspace',
-    params: SendParams,
-    handler: sendStructuredAgentSessionForClient
-  }),
+  workspaceMethod('agentSession.ensure', AttachParams, async (params, ctx) =>
+    attachClientSuppliedLocation(params, ctx)
+  ),
+  workspaceMethod('agentSession.send', SendParams, sendStructuredAgentSessionForClient),
   STRUCTURED_AGENT_SESSION_CANCEL_METHOD,
   ...STRUCTURED_AGENT_SESSION_QUEUED_METHODS,
   STRUCTURED_AGENT_SESSION_CLOSE_METHOD,
   STRUCTURED_AGENT_SESSION_DELETE_METHOD,
-  defineMethod({
-    name: 'agentSession.sleepWorkspace',
-    permission: 'workspace',
-    params: SleepWorkspaceParams,
-    handler: async (params, ctx) => {
-      requireStructuredCapability(ctx)
-      if (params.markAsleep) {
-        return (await requireInstalledHost(ctx)).sleepWorkspace(params.workspaceId, true)
-      }
-      const installed = getStructuredAgentSessionHost()
-      if (installed) {
-        return installed.sleepWorkspace(params.workspaceId, params.markAsleep)
-      }
-      let store: Awaited<ReturnType<typeof ctx.runtime.openAgentSessionRecordStore>>
-      try {
-        store = await ctx.runtime.openAgentSessionRecordStore()
-      } catch (error) {
-        const appeared = getStructuredAgentSessionHost()
-        if (appeared) {
-          return appeared.sleepWorkspace(params.workspaceId, params.markAsleep)
-        }
-        console.warn('[agent-session] workspace sleep record inventory unavailable', error)
-        return { stoppedSessionIds: [], failures: [{ reason: 'inventory-unavailable' }] }
-      }
+  workspaceMethod('agentSession.sleepWorkspace', SleepWorkspaceParams, async (params, ctx) => {
+    requireStructuredCapability(ctx)
+    if (params.markAsleep) {
+      return (await requireInstalledHost(ctx)).sleepWorkspace(params.workspaceId, true)
+    }
+    const installed = getStructuredAgentSessionHost()
+    if (installed) {
+      return installed.sleepWorkspace(params.workspaceId, params.markAsleep)
+    }
+    let store: Awaited<ReturnType<typeof ctx.runtime.openAgentSessionRecordStore>>
+    try {
+      store = await ctx.runtime.openAgentSessionRecordStore()
+    } catch (error) {
       const appeared = getStructuredAgentSessionHost()
       if (appeared) {
         return appeared.sleepWorkspace(params.workspaceId, params.markAsleep)
       }
-      try {
-        const records = store
-          .listConversations()
-          .filter(
-            (record) =>
-              record.location.workspaceId === params.workspaceId &&
-              record.location.executionHostId === LOCAL_EXECUTION_HOST_ID
-          )
-        const stoppedSessionIds = records
-          .filter((record) => record.neverStarted)
-          .map((record) => record.sessionId)
-        const failures = records
-          .filter((record) => !record.neverStarted)
-          .map((record) => ({ sessionId: record.sessionId, reason: 'stop-unverifiable' as const }))
-        return failures.length > 0 ? { stoppedSessionIds, failures } : { stoppedSessionIds }
-      } catch (error) {
-        console.warn('[agent-session] workspace sleep record inventory failed', error)
-        return { stoppedSessionIds: [], failures: [{ reason: 'inventory-unavailable' }] }
-      }
+      console.warn('[agent-session] workspace sleep record inventory unavailable', error)
+      return { stoppedSessionIds: [], failures: [{ reason: 'inventory-unavailable' }] }
+    }
+    const appeared = getStructuredAgentSessionHost()
+    if (appeared) {
+      return appeared.sleepWorkspace(params.workspaceId, params.markAsleep)
+    }
+    try {
+      const records = store
+        .listConversations()
+        .filter(
+          (record) =>
+            record.location.workspaceId === params.workspaceId &&
+            record.location.executionHostId === LOCAL_EXECUTION_HOST_ID
+        )
+      const stoppedSessionIds = records
+        .filter((record) => record.neverStarted)
+        .map((record) => record.sessionId)
+      const failures = records
+        .filter((record) => !record.neverStarted)
+        .map((record) => ({ sessionId: record.sessionId, reason: 'stop-unverifiable' as const }))
+      return failures.length > 0 ? { stoppedSessionIds, failures } : { stoppedSessionIds }
+    } catch (error) {
+      console.warn('[agent-session] workspace sleep record inventory failed', error)
+      return { stoppedSessionIds: [], failures: [{ reason: 'inventory-unavailable' }] }
     }
   }),
   ...STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS,
-  defineMethod({
-    name: 'agentSession.history',
-    permission: 'workspace',
-    params: HistoryParams,
-    handler: async (params, ctx) => {
-      const host = await requireInstalledHost(ctx, params.sessionId)
-      return projectReceiptDeviceHistory(
-        projectTurnItemHistory(
-          queuedImages.projectQueuedImageCardHistory(
-            projectBackgroundTaskHistory(
-              await host.history(
-                params,
-                undefined,
-                queuedImages.queuedImageHistoryReader(ctx),
-                clientSupportsSnapshotCatchUp(ctx) && clientReadsCurrentRequests(ctx)
-              ),
-              ctx
+  workspaceMethod('agentSession.history', HistoryParams, async (params, ctx) => {
+    const host = await requireInstalledHost(ctx, params.sessionId)
+    return projectReceiptDeviceHistory(
+      projectTurnItemHistory(
+        queuedImages.projectQueuedImageCardHistory(
+          projectBackgroundTaskHistory(
+            await host.history(
+              params,
+              undefined,
+              queuedImages.queuedImageHistoryReader(ctx),
+              clientSupportsSnapshotCatchUp(ctx) && clientReadsCurrentRequests(ctx)
             ),
             ctx
           ),
-          ctx,
-          host.sessionAgent(params.sessionId)
+          ctx
         ),
-        ctx
-      )
-    }
+        ctx,
+        host.sessionAgent(params.sessionId)
+      ),
+      ctx
+    )
   }),
   STRUCTURED_AGENT_SESSION_SUBSCRIBE_METHOD,
   STRUCTURED_AGENT_SESSION_LIVE_TEXT_SHOWN_METHOD,
-  defineMethod({
-    name: 'agentSession.unsubscribe',
-    permission: 'workspace',
-    params: UnsubscribeParams,
-    handler: async (params, ctx) => {
-      requireStructuredCleanupHost(ctx)
-      const base = subscriptionBaseFor(ctx, params.sessionId)
-      if (params.subscriptionId) {
-        ctx.runtime.cleanupSubscription(`${base}:${params.subscriptionId}`)
-        return { unsubscribed: true }
-      }
-      ctx.runtime.cleanupSubscription(base)
-      ctx.runtime.cleanupSubscriptionsByPrefix(`${base}:`)
+  workspaceMethod('agentSession.unsubscribe', UnsubscribeParams, async (params, ctx) => {
+    requireStructuredCleanupHost(ctx)
+    const base = subscriptionBaseFor(ctx, params.sessionId)
+    if (params.subscriptionId) {
+      ctx.runtime.cleanupSubscription(`${base}:${params.subscriptionId}`)
       return { unsubscribed: true }
     }
+    ctx.runtime.cleanupSubscription(base)
+    ctx.runtime.cleanupSubscriptionsByPrefix(`${base}:`)
+    return { unsubscribed: true }
   }),
   ...STRUCTURED_AGENT_SESSION_HOLD_METHODS,
   ...STRUCTURED_AGENT_SESSION_REVEAL_METHODS,

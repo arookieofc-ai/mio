@@ -6,7 +6,7 @@
  */
 
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject } from '../../schema/lazy-zod-schema'
 import { isStructuredAgentId } from '../lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import { openEnum } from '../../validation/zod-salvage'
 import { managedRuntimeRetired } from '../../agent-launch/installation/managed-runtime-install'
@@ -33,17 +33,15 @@ export type AgentSessionAvailabilityFrame = {
 
 const MAX_AGENTS = 128
 
-const rowSchema = lazyZodSchema(() =>
-  z.object({
-    agent: z.string().refine(isStructuredAgentId),
-    // A state this build does not know claims nothing.
-    state: openEnum(['available', 'refused', 'unknown'] as const, 'unknown'),
-    reason: z.string().max(64).optional(),
-    chatProgram: openEnum(['available', 'installable', 'missing', 'unknown'] as const, 'unknown')
-      .optional()
-      .catch(undefined)
-  })
-)
+const rowSchema = lazyZodObject(() => ({
+  agent: z.string().refine(isStructuredAgentId),
+  // A state this build does not know claims nothing.
+  state: openEnum(['available', 'refused', 'unknown'] as const, 'unknown'),
+  reason: z.string().max(64).optional(),
+  chatProgram: openEnum(['available', 'installable', 'missing', 'unknown'] as const, 'unknown')
+    .optional()
+    .catch(undefined)
+}))
 
 /** One frame's answers by agent, or null when the frame is not an availability frame. */
 export function decodeAgentSessionAvailabilityFrame(

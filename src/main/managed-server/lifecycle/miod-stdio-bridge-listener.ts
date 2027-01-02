@@ -1,4 +1,4 @@
-import { createServer, type Socket } from 'node:net'
+import type { Socket } from 'node:net'
 import type { MiodStdioBridgeMode } from './miod-stdio-bridge-script'
 import {
   MiodStdioBridgeBase64Encoder,
@@ -6,11 +6,12 @@ import {
   type MiodStdioBridgeSignal
 } from './miod-stdio-bridge-stream'
 import type { RemoteCommandChannel } from '../install/remote-install-transport'
-import type {
-  PortForwardStartOptions,
-  StartedPortForward
+import {
+  closeForwardChannelQuietly,
+  type PortForwardStartOptions,
+  type StartedPortForward
 } from '../../ssh/port-forwarding/ssh-port-forward-provider'
-import { listenForPortForward } from '../../ssh/port-forwarding/ssh2-port-forward-provider'
+import { PortForwardListener } from '../../ssh/port-forwarding/ssh2-port-forward-provider'
 
 // OpenSSH defaults to 10 sessions; cap bridges at 8 to leave capacity for exec work.
 export const MIOD_STDIO_BRIDGE_MAX_CHANNELS = 8
@@ -26,11 +27,9 @@ export async function listenMiodStdioBridge(
   openChannel: MiodStdioBridgeChannelFactory,
   maxChannels = MIOD_STDIO_BRIDGE_MAX_CHANNELS
 ): Promise<StartedPortForward> {
-  const sockets = new Set<Socket>()
   const channels = new Set<RemoteCommandChannel>()
   const waiting: { socket: Socket; timer: ReturnType<typeof setTimeout> }[] = []
   let open = 0
-  let closed = false
 
   const admitNext = (): void => {
     while (open < maxChannels) {
@@ -48,7 +47,7 @@ export async function listenMiodStdioBridge(
   }
 
   const bridgeSocket = async (socket: Socket): Promise<void> => {
-    if (closed || socket.destroyed) {
+    if (listener.closed || socket.destroyed) {
       return
     }
     open += 1
@@ -62,8 +61,8 @@ export async function listenMiodStdioBridge(
     }
     const { channel, mode } = opened
     channel.once('close', release)
-    if (closed || socket.destroyed) {
-      closeChannel(channel)
+    if (listener.closed || socket.destroyed) {
+      closeForwardChannelQuietly(channel)
       return
     }
     channels.add(channel)
@@ -71,16 +70,12 @@ export async function listenMiodStdioBridge(
     pipeSocketThroughBridge(socket, channel, mode)
   }
 
-  // Why noDelay: bridged miod RPC carries keystroke echo; Nagle would hold small writes behind an unacked segment.
-  const server = createServer({ noDelay: true }, (socket) => {
-    sockets.add(socket)
-    socket.on('error', () => socket.destroy())
+  const listener = new PortForwardListener(options, (socket) => {
     const entry = {
       socket,
       timer: setTimeout(() => socket.destroy(), MIOD_STDIO_BRIDGE_QUEUE_TIMEOUT_MS)
     }
     socket.on('close', () => {
-      sockets.delete(socket)
       clearTimeout(entry.timer)
       const index = waiting.indexOf(entry)
       if (index !== -1) {
@@ -91,35 +86,15 @@ export async function listenMiodStdioBridge(
     admitNext()
   })
 
-  await listenForPortForward(server, options.localHost, options.localPort)
-  const address = server.address()
-  const localPort = typeof address === 'object' && address ? address.port : options.localPort
-  const entry = {
-    id: options.id,
-    connectionId: options.connectionId,
-    localPort,
-    remoteHost: options.remoteHost,
-    remotePort: options.remotePort,
-    label: options.label
-  }
-
-  const close = (): Promise<void> => {
-    if (closed) {
-      return Promise.resolve()
-    }
-    closed = true
+  await listener.listen()
+  return listener.started(() => {
     for (const { timer } of waiting.splice(0)) {
       clearTimeout(timer)
     }
     for (const channel of channels) {
-      closeChannel(channel)
+      closeForwardChannelQuietly(channel)
     }
-    for (const socket of sockets) {
-      socket.destroy()
-    }
-    return new Promise((resolve) => server.close(() => resolve()))
-  }
-  return { entry, close, dispose: () => void close() }
+  })
 }
 
 function pipeSocketThroughBridge(
@@ -132,12 +107,12 @@ function pipeSocketThroughBridge(
   decoder.once('signal', (signal: MiodStdioBridgeSignal) => {
     if (signal !== 'ready') {
       socket.destroy()
-      closeChannel(channel)
+      closeForwardChannelQuietly(channel)
     }
   })
   decoder.on('error', () => {
     socket.destroy()
-    closeChannel(channel)
+    closeForwardChannelQuietly(channel)
   })
   channel.pipe(decoder).pipe(socket)
   if (mode === 'base64') {
@@ -152,13 +127,5 @@ function pipeSocketThroughBridge(
       socket.destroy()
     }
   })
-  socket.on('close', () => closeChannel(channel))
-}
-
-function closeChannel(channel: RemoteCommandChannel): void {
-  try {
-    channel.close()
-  } catch {
-    // Ignore teardown callbacks after the host transport drops.
-  }
+  socket.on('close', () => closeForwardChannelQuietly(channel))
 }

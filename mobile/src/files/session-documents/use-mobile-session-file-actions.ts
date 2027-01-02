@@ -8,50 +8,38 @@ export function useMobileSessionFileActions(scope: MobileSessionTerminalSendActi
   const {
     hostId,
     worktreeId,
-    routeWorktreeName,
-    client,
     sessionTabsRef,
     activeSessionTabIdRef,
-    terminalCwdRef,
-    activeHandleRef,
     activeSessionTab,
     activeSessionTabTypeRef,
     switchSessionTabRef,
-    switchTab,
-    handleCreateBrowserRef,
-    scheduleDelayedAction,
-    nativeChatSendError,
-    fetchSessionTabs,
-    getSendCompletionGeneration
+    handleCreateBrowserRef
   } = scope
-  const { handleFileTap, handleNativeChatFileTap } = useMobileFileTapHandlers<MobileSessionTab>({
-    client,
+  const handlers = useMobileFileTapHandlers<MobileSessionTab>({
+    client: scope.client,
     hostId,
     worktreeId,
-    worktreeName: routeWorktreeName,
+    worktreeName: scope.routeWorktreeName,
     nativeChatSessionId: resolveMobileNativeChatSessionId(activeSessionTab),
     structuredAttachments: activeSessionTab?.type === 'agent-session',
-    activeHandleRef,
-    terminalCwdRef,
+    activeHandleRef: scope.activeHandleRef,
+    terminalCwdRef: scope.terminalCwdRef,
     openBrowser: (url) => void handleCreateBrowserRef.current?.(url),
-    fetchSessionTabs,
+    fetchSessionTabs: scope.fetchSessionTabs,
     getSessionTabs: () => sessionTabsRef.current,
     getActiveSessionTabId: () => activeSessionTabIdRef.current,
     getActiveSessionTabType: () => activeSessionTabTypeRef.current,
     switchSessionTab: (tab) => switchSessionTabRef.current?.(tab),
-    scheduleDelayedAction,
-    reportChatTapFailure: nativeChatSendError.show,
-    getSendCompletionGeneration
+    scheduleDelayedAction: scope.scheduleDelayedAction,
+    reportChatTapFailure: scope.nativeChatSendError.show,
+    getSendCompletionGeneration: scope.getSendCompletionGeneration
   })
 
   useProvideSessionScreenHandlers(hostId, worktreeId, {
-    onResumedTerminal: switchTab
+    onResumedTerminal: scope.switchTab
   })
 
-  return {
-    handleFileTap,
-    handleNativeChatFileTap
-  }
+  return handlers
 }
 
 export type MobileSessionFileActionsModel = MobileSessionTerminalSendActionsModel &

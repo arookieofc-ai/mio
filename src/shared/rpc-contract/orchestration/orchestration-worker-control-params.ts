@@ -1,11 +1,11 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { OptionalFiniteNumber, requiredString } from '../rpc-param-primitives'
 import { ORCHESTRATION_WORKER_READ_SOURCES } from '../../orchestration/workers/orchestration-worker-output'
 
-export const WorkerDispatchParams = lazyZodSchema(() =>
-  z.object({ dispatch: requiredString('Missing --dispatch') })
-)
+export const WorkerDispatchParams = lazyZodObject(() => ({
+  dispatch: requiredString('Missing --dispatch')
+}))
 
 export const WorkerReadParams = lazyZodSchema(() =>
   WorkerDispatchParams.extend({

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isUtf8ByteLengthWithinLimit } from '../../text/utf8-byte-limits'
 import { pluginGrammarScopeSchema } from '../contributions/plugin-content-pack-contributions'
 import type { PluginArtifactStrictness } from './plugin-theme-artifact'
@@ -60,13 +60,11 @@ const ruleSchema: z.ZodType<GrammarRule> = lazyZodSchema(() =>
   )
 )
 
-const grammarSchema = lazyZodSchema(() =>
-  z.object({
-    scopeName: pluginGrammarScopeSchema,
-    patterns: z.array(ruleSchema).max(10_000),
-    repository: z.record(repositoryKey, ruleSchema).default({})
-  })
-)
+const grammarSchema = lazyZodObject(() => ({
+  scopeName: pluginGrammarScopeSchema,
+  patterns: z.array(ruleSchema).max(10_000),
+  repository: z.record(repositoryKey, ruleSchema).default({})
+}))
 
 // Why short, one line and printable: the editor types these as you type, and real languages need a
 // few characters at most (`<!--`, `"""`, `{{!--`).
@@ -226,26 +224,22 @@ export function validatePluginGrammarIncludes(grammars: readonly PluginGrammarAr
   }
 }
 
-const metadataSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.templateLiteral(['plugin:', z.string()]),
-    pluginKey: z.string(),
-    label: z.string(),
-    extensions: z.array(z.string()),
-    filenames: z.array(z.string()),
-    revision: z.string()
-  })
-)
+const metadataSchema = lazyZodObject(() => ({
+  id: z.templateLiteral(['plugin:', z.string()]),
+  pluginKey: z.string(),
+  label: z.string(),
+  extensions: z.array(z.string()),
+  filenames: z.array(z.string()),
+  revision: z.string()
+}))
 
-const payloadSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.templateLiteral(['plugin:', z.string()]),
-    revision: z.string(),
-    scopeName: pluginGrammarScopeSchema,
-    grammars: z.array(grammarSchema).min(1).max(16),
-    configuration: tolerantConfigurationSchema
-  })
-)
+const payloadSchema = lazyZodObject(() => ({
+  id: z.templateLiteral(['plugin:', z.string()]),
+  revision: z.string(),
+  scopeName: pluginGrammarScopeSchema,
+  grammars: z.array(grammarSchema).min(1).max(16),
+  configuration: tolerantConfigurationSchema
+}))
 
 /** What the editor needs to route files; grammars load only when a matching file opens. */
 export type PluginSyntaxMetadata = z.infer<typeof metadataSchema>

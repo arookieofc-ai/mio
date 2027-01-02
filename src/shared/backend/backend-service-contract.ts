@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import type { AutomationRunUsage } from '../automations/history/automation-run'
 
 export type BackendConnectionPurpose = 'demand' | 'recovery'
@@ -14,12 +14,10 @@ export const UsageProviderSchema = lazyZodSchema(() =>
 )
 export type UsageProviderKey = z.infer<typeof UsageProviderSchema>
 /** A renderer-privileged usage call (`<provider>:<action>`); the usage service rejects anything else. */
-export const UsageCallParams = lazyZodSchema(() =>
-  z.object({
-    method: z.string().min(1).max(128),
-    params: z.unknown().optional()
-  })
-)
+export const UsageCallParams = lazyZodObject(() => ({
+  method: z.string().min(1).max(128),
+  params: z.unknown().optional()
+}))
 export type UsageCall = z.infer<typeof UsageCallParams>
 export type AutomationUsageInput = {
   worktreeId: string | null

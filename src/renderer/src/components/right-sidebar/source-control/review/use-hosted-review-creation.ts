@@ -1,3 +1,4 @@
+import type { SourceControlPanelFoundation } from '../panel/use-panel-foundation'
 import { useAppStore } from '@/store'
 import { resolveSourceControlAiPrCreationDefaults } from '../../../../../../shared/source-control/ai/source-control-ai-operation-policy'
 import { useCallback } from 'react'
@@ -12,14 +13,10 @@ import {
   localizedCreateFailure,
   localizedCreateException
 } from '../../hosted-review/provider-actions/hosted-review-create-failure-copy'
-import type { SourceControlStoreActions } from '../listing/use-store-actions'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
-import type { SourceControlWorktreeOperationState } from '../panel/use-worktree-operation-state'
 import { setCreatePrIntentNotice } from '../panel/worktree-operation-store'
 import type { SourceControlCreateReviewComposer } from './use-create-review-composer'
 import type { SourceControlHostedReviewCreated } from './use-hosted-review-created'
 import type { HostedReviewCreatedContext } from './hosted-review-creation-state'
-import type { SourceControlHostedReviewState } from './use-hosted-review-state'
 import type { SourceControlPullRequestGeneration } from './use-pull-request-generation'
 import type { PullRequestGenerationFields } from '@/store/slices/hosted-review/generation/pull-request-generation-state'
 import { useGenerateBeforeCreatePullRequest } from '../../hosted-review/creation/use-generate-before-create-pull-request'
@@ -28,57 +25,35 @@ import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { runWithFinally } from '@/lib/run-with-finally'
 
 /** Already-open and partial-stack failures can leave a real review that still needs linking. */
-export function useSourceControlHostedReviewCreation({
-  activePullRequestGenerationKey,
-  activeRepo,
-  activeWorktreeId,
-  branchName,
-  createHostedReview,
-  createStackedHostedReview,
-  handleGeneratePullRequestFields,
-  handlePullRequestCreated,
-  hostedReviewCreateCopy,
-  hostedReviewCreateProvider,
-  hostedReviewCreation,
-  operationStore,
-  prAiGenerationEnabled,
-  prBase,
-  prImageUploadPendingRef,
-  prBody,
-  prDraft,
-  prFieldRevisions,
-  prFieldsAreSeedPlaceholders,
-  prGenerating,
-  prTitle,
-  pullRequestFieldsInitialized,
-  worktreePath
-}: Pick<
-  SourceControlCreateReviewComposer,
-  | 'prAiGenerationEnabled'
-  | 'prBase'
-  | 'prBody'
-  | 'prDraft'
-  | 'prFieldRevisions'
-  | 'prFieldsAreSeedPlaceholders'
-  | 'prTitle'
-  | 'pullRequestFieldsInitialized'
-  | 'handleGeneratePullRequestFields'
-> & {
-  activePullRequestGenerationKey: SourceControlPullRequestGeneration['activePullRequestGenerationKey']
-  activeRepo: SourceControlWorktreeContext['activeRepo']
-  activeWorktreeId: string | null
-  branchName: string
-  createHostedReview: SourceControlStoreActions['createHostedReview']
-  createStackedHostedReview: SourceControlStoreActions['createStackedHostedReview']
-  handlePullRequestCreated: SourceControlHostedReviewCreated['handlePullRequestCreated']
-  hostedReviewCreateCopy: SourceControlHostedReviewState['hostedReviewCreateCopy']
-  hostedReviewCreateProvider: SourceControlHostedReviewState['hostedReviewCreateProvider']
-  hostedReviewCreation: SourceControlHostedReviewState['hostedReviewCreation']
-  operationStore: SourceControlWorktreeOperationState['operationStore']
-  prImageUploadPendingRef?: React.RefObject<boolean>
-  prGenerating: boolean
-  worktreePath: string | null
-}) {
+export function useSourceControlHostedReviewCreation(
+  {
+    activeRepo,
+    activeWorktreeId,
+    branchName,
+    createHostedReview,
+    createStackedHostedReview,
+    hostedReviewCreateCopy,
+    hostedReviewCreateProvider,
+    hostedReviewCreation,
+    operationStore,
+    worktreePath
+  }: SourceControlPanelFoundation,
+  { activePullRequestGenerationKey }: SourceControlPullRequestGeneration,
+  { handlePullRequestCreated }: SourceControlHostedReviewCreated,
+  {
+    handleGeneratePullRequestFields,
+    prAiGenerationEnabled,
+    prBase,
+    prImageUploadPendingRef,
+    prBody,
+    prDraft,
+    prFieldRevisions,
+    prFieldsAreSeedPlaceholders,
+    prGenerating,
+    prTitle,
+    pullRequestFieldsInitialized
+  }: SourceControlCreateReviewComposer
+) {
   const createPullRequest = useCallback(
     async (stacked = false, generated?: PullRequestGenerationFields): Promise<void> => {
       if (

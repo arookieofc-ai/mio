@@ -1,4 +1,3 @@
-import type { RuntimeHeadlessTabGroups as HeadlessTabGroupsMethods } from './headless-tab-group-moves'
 import { MioRuntimeWithCloseHeadlessMobileTerminalTab } from '../terminal-retirement/headless-terminal-tab-close'
 import {
   recordPtySurface,
@@ -19,10 +18,6 @@ import {
 export type MovedPanePlacement = { targetGroupId: string; index?: number }
 
 export abstract class MioRuntimeWithHeadlessPaneMoveToNewTab extends MioRuntimeWithCloseHeadlessMobileTerminalTab {
-  protected abstract persistHeadlessTabGroups(
-    ...args: Parameters<HeadlessTabGroupsMethods['persistHeadlessTabGroups']>
-  ): ReturnType<HeadlessTabGroupsMethods['persistHeadlessTabGroups']>
-
   // Why: a client's pane-to-new-tab move must reach the host session or the next snapshot rebuilds
   // the old tab. A window-owned host keeps its layout in the renderer, so its window makes the move.
   async moveMobileSessionLeafToNewTab(

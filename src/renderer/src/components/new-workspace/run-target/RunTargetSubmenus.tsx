@@ -25,16 +25,7 @@ const WSL_CLOSE_DELAY_MS = 200
 const SUBMENU_CONTENT = cn('w-72 p-1', COMBOBOX_POPOVER_SURFACE)
 
 /** The "Per-Workspace Environment" row and its nested recipe list. */
-export function RecipesSubmenuRow({
-  open,
-  onOpenChange,
-  armed,
-  optionId,
-  recipes,
-  selectedRecipeId,
-  onArm,
-  onSelectRecipe
-}: {
+export function RecipesSubmenuRow(props: {
   open: boolean
   onOpenChange: (open: boolean) => void
   armed: boolean
@@ -44,10 +35,11 @@ export function RecipesSubmenuRow({
   onArm: () => void
   onSelectRecipe: (recipeId: string) => void
 }): React.JSX.Element {
+  const { onOpenChange, selectedRecipeId, onSelectRecipe } = props
   const t = useTranslate()
   const [hoveredKey, setHoveredKey] = React.useState<string | null>(null)
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
+    <Popover open={props.open} onOpenChange={onOpenChange}>
       <PopoverAnchor asChild>
         <div>
           <RunTargetRow
@@ -57,11 +49,11 @@ export function RecipesSubmenuRow({
               'auto.components.NewWorkspaceComposerCard.perWorkspaceEnvHint',
               'Provision an on-demand environment from a recipe'
             )}
-            armed={armed}
+            armed={props.armed}
             current={selectedRecipeId !== null}
-            optionId={optionId}
+            optionId={props.optionId}
             submenu
-            onArm={onArm}
+            onArm={props.onArm}
             onCommit={() => onOpenChange(true)}
           />
         </div>
@@ -79,7 +71,7 @@ export function RecipesSubmenuRow({
           aria-label={getEphemeralVmLabel(t)}
           onMouseLeave={() => setHoveredKey(null)}
         >
-          {recipes.map((recipe) => (
+          {props.recipes.map((recipe) => (
             <RunTargetRow
               key={recipe.id}
               icon={<Cloud className="size-3.5 shrink-0 text-muted-foreground" />}

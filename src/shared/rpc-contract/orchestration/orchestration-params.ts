@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   PIPELINE_NODE_ID_PATTERN,
   PipelineNodeAgentSchema,
@@ -74,63 +74,50 @@ export const CheckParams = lazyZodSchema(() =>
     })
 )
 
-export const ReplyParams = lazyZodSchema(() =>
-  z.object({
-    id: requiredString('Missing --id'),
-    body: requiredString('Missing --body').refine(
-      (body) => body.trim().length > 0,
-      'Missing --body'
-    ),
-    from: OptionalString,
-    run: OptionalString,
-    // Optional check: mail from a paired server always answers there.
-    on: OptionalString
-  })
-)
+export const ReplyParams = lazyZodObject(() => ({
+  id: requiredString('Missing --id'),
+  body: requiredString('Missing --body').refine((body) => body.trim().length > 0, 'Missing --body'),
+  from: OptionalString,
+  run: OptionalString,
+  // Optional check: mail from a paired server always answers there.
+  on: OptionalString
+}))
 
-export const InboxParams = lazyZodSchema(() =>
-  z.object({
-    limit: OptionalFiniteNumber,
-    // Filter inbox by handle to agree with check --all.
-    terminal: OptionalString,
-    // Only this Run's mail; a paired Mio's inbox is always narrowed to its Run.
-    run: OptionalString
-  })
-)
+export const InboxParams = lazyZodObject(() => ({
+  limit: OptionalFiniteNumber,
+  // Filter inbox by handle to agree with check --all.
+  terminal: OptionalString,
+  // Only this Run's mail; a paired Mio's inbox is always narrowed to its Run.
+  run: OptionalString
+}))
 
 export const ORCHESTRATION_PROGRESS_NOTE_MAX = 500
 
-export const TaskCreateParams = lazyZodSchema(() =>
-  z.object({
-    spec: requiredString('Missing --spec'),
-    taskTitle: OptionalString,
-    displayName: OptionalString,
-    deps: OptionalString,
-    parent: OptionalString,
-    callerTerminalHandle: OptionalString,
-    run: OptionalString
-  })
-)
+export const TaskCreateParams = lazyZodObject(() => ({
+  spec: requiredString('Missing --spec'),
+  taskTitle: OptionalString,
+  displayName: OptionalString,
+  deps: OptionalString,
+  parent: OptionalString,
+  callerTerminalHandle: OptionalString,
+  run: OptionalString
+}))
 
-export const TaskListParams = lazyZodSchema(() =>
-  z.object({
-    status: z.enum(['pending', 'ready', 'dispatched', 'completed', 'failed', 'blocked']).optional(),
-    ready: OptionalBoolean,
-    // Why: server-side truncation keeps --brief cheap over SSH/relay instead of shipping full specs the CLI throws away.
-    brief: OptionalBoolean,
-    graph: OptionalBoolean,
-    run: OptionalString,
-    callerTerminalHandle: OptionalString
-  })
-)
+export const TaskListParams = lazyZodObject(() => ({
+  status: z.enum(['pending', 'ready', 'dispatched', 'completed', 'failed', 'blocked']).optional(),
+  ready: OptionalBoolean,
+  // Why: server-side truncation keeps --brief cheap over SSH/relay instead of shipping full specs the CLI throws away.
+  brief: OptionalBoolean,
+  graph: OptionalBoolean,
+  run: OptionalString,
+  callerTerminalHandle: OptionalString
+}))
 
-export const PipelineActivityParams = lazyZodSchema(() =>
-  z.object({
-    run: requiredString('Missing workflow run id'),
-    before: z.number().int().positive().optional(),
-    callerTerminalHandle: OptionalString
-  })
-)
+export const PipelineActivityParams = lazyZodObject(() => ({
+  run: requiredString('Missing workflow run id'),
+  before: z.number().int().positive().optional(),
+  callerTerminalHandle: OptionalString
+}))
 
 export const PipelineOverrideParams = lazyZodSchema(() =>
   z
@@ -163,50 +150,40 @@ export const PipelineOverrideParams = lazyZodSchema(() =>
     })
 )
 
-export const DispatchParams = lazyZodSchema(() =>
-  z.object({
-    task: requiredString('Missing --task'),
-    // Why: --to is optional so --dry-run can preview without a target; the handler enforces presence before any side-effecting work.
-    to: OptionalString,
-    from: OptionalString,
-    inject: OptionalBoolean,
-    dryRun: OptionalBoolean,
-    returnPreamble: OptionalBoolean,
-    devMode: OptionalBoolean,
-    run: OptionalString
-  })
-)
+export const DispatchParams = lazyZodObject(() => ({
+  task: requiredString('Missing --task'),
+  // Why: --to is optional so --dry-run can preview without a target; the handler enforces presence before any side-effecting work.
+  to: OptionalString,
+  from: OptionalString,
+  inject: OptionalBoolean,
+  dryRun: OptionalBoolean,
+  returnPreamble: OptionalBoolean,
+  devMode: OptionalBoolean,
+  run: OptionalString
+}))
 
 /** An Mio agent session id; the answer is its conversation's Mio session ID. */
-export const SessionAddressParams = lazyZodSchema(() =>
-  z.object({
-    sessionId: requiredString('Missing sessionId')
-  })
-)
+export const SessionAddressParams = lazyZodObject(() => ({
+  sessionId: requiredString('Missing sessionId')
+}))
 
 /** Resolve earlier-run mailbox handles through the message’s recorded sender pane. */
-export const PartyLocationParams = lazyZodSchema(() =>
-  z.object({
-    address: requiredString('Missing address'),
-    messageIds: z.array(z.string().min(1).max(256)).max(50).optional()
-  })
-)
+export const PartyLocationParams = lazyZodObject(() => ({
+  address: requiredString('Missing address'),
+  messageIds: z.array(z.string().min(1).max(256)).max(50).optional()
+}))
 
 /** A worker by any Dispatch it ran; follow-ups continue the same conversation. */
-export const WorkerTranscriptParams = lazyZodSchema(() =>
-  z.object({
-    dispatch: requiredString('Missing dispatch')
-  })
-)
+export const WorkerTranscriptParams = lazyZodObject(() => ({
+  dispatch: requiredString('Missing dispatch')
+}))
 
-export const DispatchShowParams = lazyZodSchema(() =>
-  z.object({
-    task: OptionalString,
-    preamble: OptionalBoolean,
-    from: OptionalString,
-    devMode: OptionalBoolean
-  })
-)
+export const DispatchShowParams = lazyZodObject(() => ({
+  task: OptionalString,
+  preamble: OptionalBoolean,
+  from: OptionalString,
+  devMode: OptionalBoolean
+}))
 
 export const AskParams = lazyZodSchema(() =>
   z

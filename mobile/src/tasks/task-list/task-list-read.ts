@@ -24,7 +24,7 @@ import {
 } from '../item-detail/mobile-tasks-item-mapping'
 import { sortLinearIssues } from '../item-detail/mobile-tasks-reviewer-linear'
 import type { TaskListSnapshot } from '../screen-state/task-queries'
-import { initialGitHubStreamPagination } from './task-stream-pagination'
+import { githubPageToTaskListSnapshot } from './task-stream-batch-read'
 import {
   shouldWakeWslForRepo,
   type ProviderLoadActionsModel,
@@ -120,25 +120,7 @@ export async function readTaskListRows(
       live,
       input.wakeWslDistro ? { wakeWslDistro: input.wakeWslDistro } : undefined
     )
-    const failedCount = page.failedRepoIds.length
-    if (failedCount === repos.length) {
-      throw new Error(
-        page.firstError ??
-          translate('tasks.listErrors.loadGitHubTasksFailed', 'Failed to load GitHub tasks')
-      )
-    }
-    return {
-      items: page.items,
-      github: {
-        sources: page.sourcesByRepoId,
-        sourceErrors: page.sourceErrors,
-        sourceFallbacks: page.sourceFallbacks,
-        countedTotalPages: null
-      },
-      incompleteRepoIds: page.incompleteRepoIds,
-      pagination: initialGitHubStreamPagination(page.items, repos.length),
-      notice: failedCount > 0 ? buildPartialRepositoryNotice(failedCount, repos.length) : ''
-    }
+    return githubPageToTaskListSnapshot(page, repos.length)
   }
   if (input.gitlabView === 'todos') {
     const repo = repos[0]!

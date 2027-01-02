@@ -1,5 +1,14 @@
 import { fork, type ChildProcess } from 'node:child_process'
 import { access } from 'node:fs/promises'
+import type { ComputerActionCapabilityMethod } from '../../../shared/computer/computer-action-capability'
+import { isNonNullObject } from '../../../shared/validation/is-record'
+import {
+  rejectComputerRequests,
+  settleComputerRequest,
+  type ComputerProviderResponse,
+  type PendingComputerRequest,
+  type ComputerProviderResults
+} from '../computer-provider-requests'
 import type {
   ComputerActionResult,
   ComputerLaunchAppResult,
@@ -23,36 +32,13 @@ import { COMPUTER_SIDECAR_DEV_BUILD_ENV } from './computer-sidecar-dev-build-env
 // Bundled beside miod.js on servers and under out/main on desktop.
 export const COMPUTER_SIDECAR_ENTRY_FILENAME = 'computer-sidecar.js'
 
-type ComputerSidecarMethod =
-  | 'capabilities'
-  | 'listApps'
-  | 'launchApp'
-  | 'listWindows'
-  | 'getAppState'
-  | 'click'
-  | 'performSecondaryAction'
-  | 'scroll'
-  | 'drag'
-  | 'typeText'
-  | 'pressKey'
-  | 'hotkey'
-  | 'pasteText'
-  | 'setValue'
+type SidecarResults = ComputerProviderResults & { capabilities: ComputerProviderCapabilities }
+type ComputerSidecarMethod = keyof SidecarResults
 
 type ComputerSidecarRequest = {
   id: number
   method: ComputerSidecarMethod
   params: unknown
-}
-
-type ComputerSidecarResponse =
-  | { id: number; ok: true; result: unknown }
-  | { id: number; ok: false; error: { code: string; message: string } }
-
-type PendingRequest = {
-  resolve: (value: unknown) => void
-  reject: (error: Error) => void
-  timer: NodeJS.Timeout
 }
 
 const REQUEST_TIMEOUT_MS = 60_000
@@ -62,37 +48,33 @@ let sidecar: ComputerSidecarProcess | null = null
 function ignoreStaleChildError(): void {}
 
 export async function callComputerSidecarListApps(): Promise<ComputerListAppsResult> {
-  return (await getComputerSidecar().call('listApps', {})) as ComputerListAppsResult
+  return await getComputerSidecar().call('listApps', {})
 }
 
 export async function callComputerSidecarCapabilities(): Promise<ComputerProviderCapabilities> {
-  return (await getComputerSidecar().call('capabilities', {})) as ComputerProviderCapabilities
+  return await getComputerSidecar().call('capabilities', {})
 }
 
 export async function callComputerSidecarLaunchApp(
   params: unknown
 ): Promise<ComputerLaunchAppResult> {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the sidecar returns the provider's launchApp result unchanged, like its sibling calls.
-  return (await getComputerSidecar().call('launchApp', params)) as ComputerLaunchAppResult
+  return await getComputerSidecar().call('launchApp', params)
 }
 
 export async function callComputerSidecarListWindows(
   params: unknown
 ): Promise<ComputerListWindowsResult> {
-  return (await getComputerSidecar().call('listWindows', params)) as ComputerListWindowsResult
+  return await getComputerSidecar().call('listWindows', params)
 }
 
 export async function callComputerSidecarSnapshot(
   params: unknown
 ): Promise<ComputerSnapshotResult> {
-  return (await getComputerSidecar().call('getAppState', params)) as ComputerSnapshotResult
+  return await getComputerSidecar().call('getAppState', params)
 }
 
 export async function callComputerSidecarAction(
-  method: Exclude<
-    ComputerSidecarMethod,
-    'capabilities' | 'listApps' | 'launchApp' | 'listWindows' | 'getAppState'
-  >,
+  method: ComputerActionCapabilityMethod,
   params: unknown
 ): Promise<ComputerActionResult> {
   const validation = validateComputerSidecarPasteText(method, params)
@@ -100,9 +82,7 @@ export async function callComputerSidecarAction(
     await validation
   }
   return rejectContradictedComputerAction(
-    normalizeComputerActionResult(
-      (await getComputerSidecar().call(method, params)) as ComputerActionResult
-    )
+    normalizeComputerActionResult(await getComputerSidecar().call(method, params))
   )
 }
 
@@ -122,12 +102,13 @@ class ComputerSidecarProcess {
   private child: ChildProcess | null = null
   private childListenerCleanup: (() => void) | null = null
   private nextId = 1
-  private pending = new Map<number, PendingRequest>()
+  private pending = new Map<number, PendingComputerRequest>()
   private queueTail: Promise<void> | null = null
   private queueGeneration = 0
 
   constructor(private readonly entryPath: string) {}
 
+  call<M extends ComputerSidecarMethod>(method: M, params: unknown): Promise<SidecarResults[M]>
   call(method: ComputerSidecarMethod, params: unknown): Promise<unknown> {
     const generation = this.queueGeneration
     const run = () => {
@@ -195,11 +176,10 @@ class ComputerSidecarProcess {
     this.child = null
     this.queueGeneration++
     this.cleanupActiveChildListeners()
-    for (const [id, pending] of this.pending) {
-      clearTimeout(pending.timer)
-      pending.reject(new RuntimeClientError('accessibility_error', 'computer sidecar shut down'))
-      this.pending.delete(id)
-    }
+    rejectComputerRequests(
+      this.pending,
+      () => new RuntimeClientError('accessibility_error', 'computer sidecar shut down')
+    )
     child?.kill('SIGTERM')
   }
 
@@ -262,17 +242,7 @@ class ComputerSidecarProcess {
     if (!isSidecarResponse(message)) {
       return
     }
-    const pending = this.pending.get(message.id)
-    if (!pending) {
-      return
-    }
-    clearTimeout(pending.timer)
-    this.pending.delete(message.id)
-    if (message.ok) {
-      pending.resolve(message.result)
-      return
-    }
-    pending.reject(new RuntimeClientError(message.error.code, message.error.message))
+    settleComputerRequest(this.pending, message)
   }
 
   private handleExit(
@@ -292,11 +262,7 @@ class ComputerSidecarProcess {
       'accessibility_error',
       `computer sidecar exited with ${detail}`
     )
-    for (const [id, pending] of this.pending) {
-      clearTimeout(pending.timer)
-      pending.reject(error)
-      this.pending.delete(id)
-    }
+    rejectComputerRequests(this.pending, error)
   }
 
   private handleError(child: ChildProcess, error: Error): void {
@@ -314,11 +280,7 @@ class ComputerSidecarProcess {
     this.child = null
     this.queueGeneration++
     child.kill('SIGTERM')
-    for (const [id, pending] of this.pending) {
-      clearTimeout(pending.timer)
-      pending.reject(error)
-      this.pending.delete(id)
-    }
+    rejectComputerRequests(this.pending, error)
   }
 
   private cleanupActiveChildListeners(): void {
@@ -328,10 +290,8 @@ class ComputerSidecarProcess {
   }
 }
 
-function isSidecarResponse(message: unknown): message is ComputerSidecarResponse {
-  if (!message || typeof message !== 'object') {
-    return false
-  }
-  const record = message as Record<string, unknown>
-  return typeof record.id === 'number' && typeof record.ok === 'boolean'
+function isSidecarResponse(message: unknown): message is ComputerProviderResponse {
+  return (
+    isNonNullObject(message) && typeof message.id === 'number' && typeof message.ok === 'boolean'
+  )
 }

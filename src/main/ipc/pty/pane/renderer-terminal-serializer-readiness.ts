@@ -127,3 +127,5 @@ export class RendererTerminalSerializerReadiness {
     })
   }
 }
+
+export const rendererSerializerReadiness = new RendererTerminalSerializerReadiness()

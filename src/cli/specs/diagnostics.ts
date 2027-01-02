@@ -1,15 +1,12 @@
 import type { CommandSpec } from '../discovery/command-spec'
-import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { commandSpec } from './command-options'
 
 export const DIAGNOSTICS_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['diagnostics', 'memory'],
+  commandSpec('diagnostics memory', {
     summary: 'Collect a memory snapshot for Mio and managed terminals',
-    usage: 'mio diagnostics memory [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       'Runs the same host process sweep used by the Resource Usage popover, so call it when you need a point-in-time diagnostic rather than a cheap heartbeat.'
     ],
     examples: ['mio diagnostics memory --json']
-  }
+  })
 ]

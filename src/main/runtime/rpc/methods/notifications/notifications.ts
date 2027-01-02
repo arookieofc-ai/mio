@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import { createNotificationStreamFilter } from './notification-stream-policy'
-import { defineStreamingMethod, defineMethod, type RpcContext } from '../../core'
+import { pairingAdminMethod, workspaceMethod } from '../method-by-permission'
+import { defineStreamingMethod, type RpcContext } from '../../core'
 import type { MioRuntimeService } from '../../../mio-runtime'
 import {
   NotificationGetMissedSinceParams,
@@ -86,21 +87,19 @@ export const NOTIFICATION_METHODS = [
       })
     }
   }),
-  defineMethod({
-    name: 'notifications.unsubscribe',
-    permission: 'workspace',
-    params: NotificationUnsubscribeParams,
-    handler: async (params, { runtime }) => {
+  workspaceMethod(
+    'notifications.unsubscribe',
+    NotificationUnsubscribeParams,
+    async (params, { runtime }) => {
       runtime.cleanupSubscription(params.subscriptionId)
       return { unsubscribed: true }
     }
-  }),
-  defineMethod({
-    name: 'notifications.getMissedSince',
-    permission: 'workspace',
-    params: NotificationGetMissedSinceParams,
-    // Runtime sequence/epoch is authoritative for notifications missed while the socket was reaped.
-    handler: async (params, { runtime }) => {
+  ),
+  // Runtime sequence/epoch is authoritative for notifications missed while the socket was reaped.
+  workspaceMethod(
+    'notifications.getMissedSince',
+    NotificationGetMissedSinceParams,
+    async (params, { runtime }) => {
       const missed = runtime.getMissedNotificationsSince(params.lastSeenSeq, params.epoch)
       return {
         notifications: missed.filter(
@@ -112,53 +111,48 @@ export const NOTIFICATION_METHODS = [
           : {})
       }
     }
-  }),
-  defineMethod({
-    name: 'notifications.reportDesktopPresence',
-    permission: 'workspace',
-    params: NotificationReportDesktopPresenceParams,
-    handler: async (params, context) => reportDesktopPresence(params, context)
-  }),
-  defineMethod({
-    name: 'notifications.pushCoverage',
-    permission: 'workspace',
-    params: NotificationPushCoverageParams,
-    handler: async (params, context) => pushCoverage(params, context)
-  }),
-  defineMethod({
-    name: 'notifications.registerPush',
-    permission: 'pairing-admin',
-    params: NotificationRegisterPushParams,
-    // Register only the transport-proven revocable mobile device; CLI/in-process callers have no device identity.
-    handler: async (params, { runtime, clientKind, pairedDeviceId }) => {
+  ),
+  workspaceMethod(
+    'notifications.reportDesktopPresence',
+    NotificationReportDesktopPresenceParams,
+    async (params, context) => reportDesktopPresence(params, context)
+  ),
+  workspaceMethod(
+    'notifications.pushCoverage',
+    NotificationPushCoverageParams,
+    async (params, context) => pushCoverage(params, context)
+  ),
+  // Register only the transport-proven revocable mobile device; CLI/in-process callers have no device identity.
+  pairingAdminMethod(
+    'notifications.registerPush',
+    NotificationRegisterPushParams,
+    async (params, { runtime, clientKind, pairedDeviceId }) => {
       if (clientKind !== 'mobile' || !pairedDeviceId) {
         return { registered: false, reason: 'not_mobile' }
       }
       // The paired identity is spread last so no parameter can ever override it.
       return await runtime.registerMobilePushDevice({ ...params, deviceId: pairedDeviceId })
     }
-  }),
-  defineMethod({
-    name: 'notifications.testPush',
-    permission: 'pairing-admin',
-    params: null,
-    handler: async (_params, { runtime, clientKind, pairedDeviceId }) => {
+  ),
+  pairingAdminMethod(
+    'notifications.testPush',
+    null,
+    async (_params, { runtime, clientKind, pairedDeviceId }) => {
       if (clientKind !== 'mobile' || !pairedDeviceId) {
         return { accepted: false, reason: 'not_registered' }
       }
       return await runtime.testMobilePushDevice(pairedDeviceId)
     }
-  }),
-  defineMethod({
-    name: 'notifications.unregisterPush',
-    permission: 'pairing-admin',
-    params: null,
-    // Durable gateway deletion lets unregister succeed even while the gateway is offline.
-    handler: async (_params, { runtime, clientKind, pairedDeviceId }) => {
+  ),
+  // Durable gateway deletion lets unregister succeed even while the gateway is offline.
+  pairingAdminMethod(
+    'notifications.unregisterPush',
+    null,
+    async (_params, { runtime, clientKind, pairedDeviceId }) => {
       if (clientKind !== 'mobile' || !pairedDeviceId) {
         return { unregistered: false }
       }
       return await runtime.unregisterMobilePushDevice(pairedDeviceId)
     }
-  })
+  )
 ]

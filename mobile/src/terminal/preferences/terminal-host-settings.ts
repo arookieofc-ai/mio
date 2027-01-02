@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import type { RpcCompatibleReader } from '../../transport/rpc/rpc-operation-contract'
 import {
   settingsResult,
@@ -35,15 +35,11 @@ const readTerminalHostSettings: RpcCompatibleReader<
   })
 }
 
-export const terminalHostSettingsRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'settings.terminal-host-settings-or-skip',
-    method: 'settings.get',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: readTerminalHostSettings
-  })
-)
+export const terminalHostSettingsRead = deferredRpc.successOrSkip({
+  name: 'settings.terminal-host-settings-or-skip',
+  method: 'settings.get',
+  read: readTerminalHostSettings
+})
 
 // Read once per connection, like the copy-gutter setting: the phone has no settings stream.
 export function useTerminalHostSettings(

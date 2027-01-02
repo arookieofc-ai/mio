@@ -16,11 +16,9 @@ import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { WindowMaterialSetting } from '../../appearance/WindowMaterialSetting'
 import { useTranslate } from '@/i18n/use-translate'
 import { COLOR_OVERRIDE_GROUPS } from './terminal-window-color-groups'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 
-type TerminalWindowSectionProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type TerminalWindowSectionProps = SettingsBinding & {
   /** Theme slot the Color Overrides editor writes, following the theme catalog's Dark/Light target. */
   colorOverrideSlot: TerminalThemeSlot
 }

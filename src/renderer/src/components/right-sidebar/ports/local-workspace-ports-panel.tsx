@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { RefreshCw, Server } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
-import { cn } from '@/lib/class-names'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   killWorkspacePortForTarget,
@@ -15,8 +13,6 @@ import {
 } from '@/lib/workspace-ports/workspace-port-actions'
 import { resolvePortOpenInMioBrowser } from '@/lib/workspace-ports/workspace-port-browser-open'
 import { resolveLocalhostLabelRouteForPort } from '@/lib/workspace-ports/workspace-port-localhost-label-selector'
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { WorkspacePort } from '../../../../../shared/workspace/ports/workspace-ports'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
@@ -27,6 +23,11 @@ import {
 import { useQuietPortScan } from '@/lib/workspace-ports/use-quiet-port-scan'
 import { LocalPortSection } from './local-port-section'
 import { LocalPortDetailsDialog } from './local-port-details-dialog'
+import {
+  PortsPanelEmptyState,
+  PortsPanelRefreshHeader,
+  PortsPanelUnavailableNotice
+} from './ports-panel-chrome'
 import { SshForwardedPortsSection } from './ssh-forwarded-ports-section'
 import { SshPortForwardDialog, type PortForwardDialogState } from './ssh-port-forward-dialog'
 import { portForwardKey, portForwardRemoteHost } from './port-forward-remote-host'
@@ -276,40 +277,20 @@ export function LocalWorkspacePortsPanel({
 
   if (!activeRepoId) {
     return (
-      <div className="flex flex-col items-center justify-center h-full px-4 text-center text-muted-foreground">
-        <Server size={32} className="mb-3 opacity-50" />
-        <p className="text-sm">
-          {t('auto.components.right.sidebar.PortsPanel.c1b115c375', 'No workspace selected')}
-        </p>
-      </div>
+      <PortsPanelEmptyState
+        fullHeight
+        message={t('auto.components.right.sidebar.PortsPanel.c1b115c375', 'No workspace selected')}
+      />
     )
   }
 
   return (
     <div className="flex flex-col h-full overflow-y-auto scrollbar-sleek">
-      <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          {t('auto.components.right.sidebar.PortsPanel.6bc058dbe1', 'Ports')}
-        </span>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="text-muted-foreground hover:text-foreground"
-              onClick={() => void refresh()}
-              disabled={refreshing || !runtimeTarget}
-              aria-label={t('auto.components.right.sidebar.PortsPanel.7822e3edc6', 'Refresh Ports')}
-            >
-              <RefreshCw size={14} className={cn(refreshing && 'animate-spin')} />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" sideOffset={4}>
-            {t('auto.components.right.sidebar.PortsPanel.7822e3edc6', 'Refresh Ports')}
-          </TooltipContent>
-        </Tooltip>
-      </div>
+      <PortsPanelRefreshHeader
+        refreshing={refreshing}
+        disabled={refreshing || !runtimeTarget}
+        onRefresh={() => void refresh()}
+      />
 
       {forwardOwner && showForwarded && (
         <SshForwardedPortsSection
@@ -320,16 +301,10 @@ export function LocalWorkspacePortsPanel({
       )}
 
       {displayScan?.unavailableReason && (
-        <div className="px-3 py-2 text-xs text-muted-foreground border-b border-border">
-          {t(
-            'auto.components.right.sidebar.PortsPanel.f59c783b7a',
-            'Port scan unavailable on {{value0}}: {{value1}}',
-            {
-              value0: displayScan.platform,
-              value1: displayScan.unavailableReason
-            }
-          )}
-        </div>
+        <PortsPanelUnavailableNotice
+          targetLabel={displayScan.platform}
+          reason={displayScan.unavailableReason}
+        />
       )}
 
       {showPortSections && (
@@ -383,12 +358,12 @@ export function LocalWorkspacePortsPanel({
         activePorts.length === 0 &&
         otherWorkspacePorts.length === 0 &&
         externalPorts.length === 0 && (
-          <div className="flex flex-col items-center justify-center flex-1 px-4 text-center text-muted-foreground">
-            <Server size={32} className="mb-3 opacity-50" />
-            <p className="text-sm">
-              {t('auto.components.right.sidebar.PortsPanel.a2a9fc6899', 'No local ports detected')}
-            </p>
-          </div>
+          <PortsPanelEmptyState
+            message={t(
+              'auto.components.right.sidebar.PortsPanel.a2a9fc6899',
+              'No local ports detected'
+            )}
+          />
         )}
 
       <LocalPortDetailsDialog port={detailsPort} onClose={() => setDetailsPort(null)} />

@@ -14,6 +14,7 @@ import {
   type OpenCodeGoUsageApiOutcome
 } from './opencode-go-usage-api'
 import { fetchOpenCodeGoRateLimits, normalizeCookieInput } from './opencode-go-usage-fetcher'
+import { emptyUsageResult } from '../empty-usage-result'
 
 export type OpenCodeGoUsageSourceInput = {
   /** Explicit Mio override; the highest-precedence key tier. */
@@ -36,16 +37,7 @@ function emptyResult(
   status: 'error' | 'unavailable',
   usageMetadata?: UsageRateLimitMetadata
 ): ProviderRateLimits {
-  return {
-    provider: 'opencode-go',
-    session: null,
-    weekly: null,
-    monthly: null,
-    updatedAt: Date.now(),
-    error,
-    status,
-    ...(usageMetadata ? { usageMetadata } : {})
-  }
+  return emptyUsageResult('opencode-go', Date.now(), status, error, usageMetadata)
 }
 
 function usageResult(

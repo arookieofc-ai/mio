@@ -1,25 +1,16 @@
 import type { PtySpawnResult } from '../../../providers/pty/spawn-result'
 import type { MioRuntimeService } from '../../../runtime/mio-runtime'
-import { pendingByPaneKey, rendererSerializerReadiness } from './serializer-state'
-import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
+import { rendererSerializerReadiness } from './renderer-terminal-serializer-readiness'
 import { buildFreshShellViewportSequence } from '../../../../shared/terminal/viewport/terminal-fresh-shell-viewport'
 
 export function seedHeadlessTerminalFromSpawnResult(
   runtime: MioRuntimeService | undefined,
-  result: PtySpawnResult,
-  paneKey: string | null
+  result: PtySpawnResult
 ): void {
   if (!runtime || (result.isReattach === true && rendererSerializerReadiness.has(result.id))) {
     return
   }
-  // Renderer-owned layout prefers its richer history; main-owned layout must seed the host copy every view restores.
-  const rendererOwnsHistory = Boolean(
-    !MIO_LAYOUT_OWNER_IS_MAIN && paneKey && pendingByPaneKey.has(paneKey)
-  )
   if (typeof result.snapshot === 'string' && result.snapshot.length > 0) {
-    if (rendererOwnsHistory) {
-      return
-    }
     const size =
       typeof result.snapshotCols === 'number' && typeof result.snapshotRows === 'number'
         ? { cols: result.snapshotCols, rows: result.snapshotRows }
@@ -32,8 +23,6 @@ export function seedHeadlessTerminalFromSpawnResult(
       ...(result.providerSeq !== undefined ? { providerSeq: result.providerSeq } : {})
     })
   } else if (
-    // Seed even when the renderer owns history: its xterm holds only this same payload, and a pane
-    // revealed after output arrived while hidden repaints from the host copy (STA-14063).
     result.coldRestore &&
     typeof result.coldRestore.scrollback === 'string' &&
     result.coldRestore.scrollback.length > 0
@@ -54,11 +43,7 @@ export function seedHeadlessTerminalFromSpawnResult(
       oscLinks: result.coldRestore.oscLinks,
       preferProviderIfExisting: true
     })
-  } else if (
-    !rendererOwnsHistory &&
-    typeof result.replay === 'string' &&
-    result.replay.length > 0
-  ) {
+  } else if (typeof result.replay === 'string' && result.replay.length > 0) {
     runtime.seedHeadlessTerminal(result.id, result.replay)
   }
 }

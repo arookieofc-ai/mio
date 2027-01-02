@@ -236,7 +236,7 @@ export function promoteReadyTasks(this: OrchestrationDb, completedTaskId: string
   }
 }
 
-const taskStoreMethods = {
+export const taskStoreMethods = {
   createTask,
   getTask,
   listTasks,
@@ -245,7 +245,3 @@ const taskStoreMethods = {
 }
 
 export type TaskStoreMethods = typeof taskStoreMethods
-
-export function attachTaskStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, taskStoreMethods)
-}

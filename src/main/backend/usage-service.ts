@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import { ClaudeUsageStore } from '../claude-usage/store'
 import { CodexUsageStore } from '../codex-usage/store'
 import { OpenCodeUsageStore } from '../opencode-usage/store'
@@ -8,22 +8,18 @@ import type { UsageStoreHost } from '../usage/usage-store-host'
 import { stopUsageScanWorker } from '../usage/scan-worker/usage-scan-worker-spawn'
 import type { UsageProviderKey } from '../../shared/backend/backend-service-contract'
 
-const rangeSchema = lazyZodSchema(() =>
-  z.object({
-    scope: z.string().max(4096),
-    range: z.string().max(128),
-    limit: z.number().int().nonnegative().optional()
-  })
-)
-const automationSchema = lazyZodSchema(() =>
-  z.object({
-    worktreeId: z.string().nullable(),
-    terminalSessionId: z.string().nullable(),
-    providerSessionId: z.string().nullable().optional(),
-    startedAt: z.number().nullable(),
-    completedAt: z.number().nullable()
-  })
-)
+const rangeSchema = lazyZodObject(() => ({
+  scope: z.string().max(4096),
+  range: z.string().max(128),
+  limit: z.number().int().nonnegative().optional()
+}))
+const automationSchema = lazyZodObject(() => ({
+  worktreeId: z.string().nullable(),
+  terminalSessionId: z.string().nullable(),
+  providerSessionId: z.string().nullable().optional(),
+  startedAt: z.number().nullable(),
+  completedAt: z.number().nullable()
+}))
 type Handler = (params: unknown) => unknown
 
 type QueryStore<Scope, Range, Kind> = {

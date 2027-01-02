@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodEnum, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { telemetryEventProperties } from './telemetry-event-properties'
 import { appStarSourceSchema } from '../../github/repositories/gh-star-source'
 import {
@@ -35,42 +35,34 @@ export const appOpenedSchema = telemetryEventProperties(() => ({
   tab_close_sample_rate: z.literal(0.1).optional()
 }))
 
-export const featureInteractionIdSchema = lazyZodSchema(() => z.enum(FEATURE_INTERACTION_IDS))
-export const featureInteractionCategorySchema = lazyZodSchema(() =>
-  z.enum(FEATURE_INTERACTION_CATEGORIES)
-)
-export const featureInteractionUsageBucketSchema = lazyZodSchema(() =>
-  z.enum(FEATURE_INTERACTION_USAGE_BUCKETS)
-)
-export const featureInteractionUsageBucketSourceSchema = lazyZodSchema(() =>
-  z.enum(['crossed_now', 'observed_existing'])
-)
+export const featureInteractionIdSchema = lazyZodEnum(FEATURE_INTERACTION_IDS)
+export const featureInteractionCategorySchema = lazyZodEnum(FEATURE_INTERACTION_CATEGORIES)
+export const featureInteractionUsageBucketSchema = lazyZodEnum(FEATURE_INTERACTION_USAGE_BUCKETS)
+export const featureInteractionUsageBucketSourceSchema = lazyZodEnum([
+  'crossed_now',
+  'observed_existing'
+])
 export const featureInteractionUsageBucketReachedSchema = lazyZodSchema(() =>
   z
-    .object({
+    .strictObject({
       feature_id: featureInteractionIdSchema,
       feature_category: featureInteractionCategorySchema,
       count_bucket: featureInteractionUsageBucketSchema,
       bucket_source: featureInteractionUsageBucketSourceSchema,
       nth_repo_added: nthRepoAddedSchema
     })
-    .strict()
     .refine((value) => getFeatureInteractionCategory(value.feature_id) === value.feature_category, {
       message: 'feature_category must match feature_id',
       path: ['feature_category']
     })
 )
 
-export const repoAddedSchema = lazyZodSchema(() =>
-  z
-    // Unknown git-ness must omit rather than guess false; optional keeps undetectable paths valid.
-    .object({
-      method: repoMethodSchema,
-      is_git_repo: z.boolean().optional(),
-      nth_repo_added: nthRepoAddedSchema
-    })
-    .strict()
-)
+// Unknown git-ness must omit rather than guess false; optional keeps undetectable paths valid.
+export const repoAddedSchema = telemetryEventProperties(() => ({
+  method: repoMethodSchema,
+  is_git_repo: z.boolean().optional(),
+  nth_repo_added: nthRepoAddedSchema
+}))
 
 export const appStarredMioSchema = telemetryEventProperties(() => ({
   source: appStarSourceSchema,
@@ -120,19 +112,20 @@ export const workspaceCreatedSchema = telemetryEventProperties(() => ({
   ...workspaceCreatedTimingProperties
 }))
 
-export const agentStartedSchema = telemetryEventProperties(() => ({
-  semantics_version: z.literal(2).optional(),
-  backend: z.enum(['pty', 'structured']).optional(),
+const agentLaunchProperties = () => ({
   agent_kind: agentKindSchema,
   launch_source: launchSourceSchema,
   request_kind: requestKindSchema,
   nth_repo_added: nthRepoAddedSchema
+})
+
+export const agentStartedSchema = telemetryEventProperties(() => ({
+  semantics_version: z.literal(2).optional(),
+  backend: z.enum(['pty', 'structured']).optional(),
+  ...agentLaunchProperties()
 }))
 export const agentPromptSentSchema = telemetryEventProperties(() => ({
-  agent_kind: agentKindSchema,
-  launch_source: launchSourceSchema,
-  request_kind: requestKindSchema,
-  nth_repo_added: nthRepoAddedSchema,
+  ...agentLaunchProperties(),
   sample_rate: z.literal(0.01).optional()
 }))
 

@@ -179,8 +179,6 @@ export abstract class MioRuntimeWithPreservedBranchCleanup extends RuntimeAgentS
     CompatibilityAuthority.OrchestrationCompatibilitySshAttachmentAuthority
   >()
 
-  protected sshRelayRecoveryGenerationByTargetId = new Map<string, number>()
-
   protected readonly legacyWorkerRecoveryPersistence =
     new RuntimeLegacyWorkerTerminalRecoveryPersistence(
       () => this.store,

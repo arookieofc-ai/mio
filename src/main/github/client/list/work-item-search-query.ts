@@ -32,6 +32,25 @@ export function buildWorkItemSearch(
   } else if (query.scope === 'issue') {
     parts.push('is:issue')
   }
+  parts.push(...workItemSearchFilters(query, advanced))
+  if (query.reviewRequested) {
+    parts.push(`review-requested:${quoteGitHubSearchValue(query.reviewRequested)}`)
+  }
+  if (query.reviewedBy) {
+    parts.push(`reviewed-by:${quoteGitHubSearchValue(query.reviewedBy)}`)
+  }
+  for (const label of query.labels) {
+    parts.push(`label:${quoteGitHubSearchValue(label)}`)
+  }
+  if (query.freeText) {
+    // Otherwise a top-level OR in advanced search escapes repo: and the other filters.
+    parts.push(advanced ? `(${query.freeText})` : query.freeText)
+  }
+  return { search: parts.join(' '), advanced }
+}
+
+export function workItemSearchFilters(query: ParsedTaskQuery, advanced: boolean): string[] {
+  const parts: string[] = []
   if (query.state === 'open') {
     parts.push('is:open')
   } else if (query.state === 'closed') {
@@ -56,20 +75,7 @@ export function buildWorkItemSearch(
   } else {
     parts.push(...authorTerms)
   }
-  if (query.reviewRequested) {
-    parts.push(`review-requested:${quoteGitHubSearchValue(query.reviewRequested)}`)
-  }
-  if (query.reviewedBy) {
-    parts.push(`reviewed-by:${quoteGitHubSearchValue(query.reviewedBy)}`)
-  }
-  for (const label of query.labels) {
-    parts.push(`label:${quoteGitHubSearchValue(label)}`)
-  }
-  if (query.freeText) {
-    // Otherwise a top-level OR in advanced search escapes repo: and the other filters.
-    parts.push(advanced ? `(${query.freeText})` : query.freeText)
-  }
-  return { search: parts.join(' '), advanced }
+  return parts
 }
 
 export function quoteGitHubSearchValue(value: string): string {

@@ -1,9 +1,6 @@
-import {
-  normalizeAgentStatusPayload,
-  type ParsedAgentStatusPayload
-} from '../../../agent-status/contracts/agent-status-types'
-import { clearPaneTurnCacheState, type HookListenerState } from '../../listener-state'
-import { resolveProviderTurnFields } from '../../provider-event-routing'
+import { normalizeAgentStatusPayload } from '../../../agent-status/contracts/agent-status-types'
+import { clearPaneTurnCacheState } from '../../listener-state'
+import { resolveProviderTurnFields, type HookNormalizer } from '../../provider-event-routing'
 import { readString } from '../../tool-input-preview'
 import {
   isDroidAskUserTool,
@@ -14,13 +11,13 @@ import {
 import { droidVerdictFields } from './droid-turn-outcome'
 import { forgetDroidWorkerSessions, isDroidWorkerSession } from './droid-worker-sessions'
 
-export function normalizeDroidEvent(
-  state: HookListenerState,
-  eventName: unknown,
-  promptText: string,
-  paneKey: string,
-  hookPayload: Record<string, unknown>
-): ParsedAgentStatusPayload | null {
+export const normalizeDroidEvent: HookNormalizer = function (
+  state,
+  eventName,
+  promptText,
+  paneKey,
+  hookPayload
+) {
   // Why: a Task worker's turn never starts or ends the pane's; its tool and approval hooks still count.
   const fromWorker = isDroidWorkerSession(state, paneKey, readString(hookPayload, 'session_id'))
   if (fromWorker && (eventName === 'SessionStart' || eventName === 'UserPromptSubmit')) {

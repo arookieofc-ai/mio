@@ -1,3 +1,4 @@
+import type { RpcResponse } from '../../transport/rpc/rpc-wire-types'
 import { translate } from '../../i18n/mobile-i18n'
 import type { ProjectDetailLoadingModel } from './use-mobile-tasks-project-detail-loading'
 import { useEffect } from 'react'
@@ -27,79 +28,41 @@ export function useMobileTasksProjectMetadataLoading(model: ProjectDetailLoading
     setProjectLabelsLoading,
     tasksSupported
   } = model
-  useEffect(() => {
-    const slug = splitRepositorySlug(projectMetadataRepository)
+
+  function loadList<Result extends { ok?: boolean; error?: { message?: string } }, Value>(
+    repository: string | null,
+    operation: {
+      request: typeof githubProjectAssignableUserListRead.request
+      interpret: (response: RpcResponse) => Result
+    },
+    options: {
+      read: (result: Result) => Value[]
+      setValues: (values: Value[]) => void
+      setLoading: (loading: boolean) => void
+      setError: (message: string) => void
+      failure: () => string
+      seedLogins?: string
+    }
+  ) {
+    const { read, setValues, setLoading, setError, failure, seedLogins } = options
+    const slug = splitRepositorySlug(repository)
+    setValues([])
     if (!tasksSupported || !client || !slug) {
-      setProjectAvailableLabels([])
-      setProjectLabelsLoading(false)
-      setProjectLabelsError('')
+      setLoading(false)
+      setError('')
       return
     }
 
     let stale = false
-    setProjectAvailableLabels([])
-    setProjectLabelsError('')
-    setProjectLabelsLoading(true)
-    void githubProjectLabelListRead
-      .request(
-        client,
-        { owner: slug.owner, repo: slug.repo, host: activeGitHubProjectHost },
-        { timeoutMs: 30_000 }
-      )
-      .then((response) => {
-        if (stale) {
-          return
-        }
-        const result = githubProjectLabelListRead.interpret(response)
-        if (!result.ok) {
-          throw new Error(
-            result.error?.message ??
-              translate('tasks.itemActions.loadLabelsFailed', 'Failed to load labels')
-          )
-        }
-        setProjectAvailableLabels(result.labels ?? [])
-      })
-      .catch((err) => {
-        if (!stale) {
-          setProjectLabelsError(
-            err instanceof Error
-              ? err.message
-              : translate('tasks.itemActions.loadLabelsFailed', 'Failed to load labels')
-          )
-        }
-      })
-      .finally(() => {
-        if (!stale) {
-          setProjectLabelsLoading(false)
-        }
-      })
-
-    return () => {
-      stale = true
-    }
-  }, [activeGitHubProjectHost, client, projectMetadataRepository, tasksSupported])
-
-  useEffect(() => {
-    const slug = splitRepositorySlug(projectMetadataRepository)
-    if (!tasksSupported || !client || !slug) {
-      setProjectAssignableUsers([])
-      setProjectAssignableUsersLoading(false)
-      setProjectAssignableUsersError('')
-      return
-    }
-
-    let stale = false
-    setProjectAssignableUsers([])
-    setProjectAssignableUsersError('')
-    setProjectAssignableUsersLoading(true)
-    void githubProjectAssignableUserListRead
+    setError('')
+    setLoading(true)
+    void operation
       .request(
         client,
         {
-          owner: slug.owner,
-          repo: slug.repo,
+          ...slug,
           host: activeGitHubProjectHost,
-          ...(projectMetadataSeedLogins ? { seedLogins: projectMetadataSeedLogins.split(',') } : {})
+          ...(seedLogins ? { seedLogins: seedLogins.split(',') } : {})
         },
         { timeoutMs: 30_000 }
       )
@@ -107,93 +70,73 @@ export function useMobileTasksProjectMetadataLoading(model: ProjectDetailLoading
         if (stale) {
           return
         }
-        const result = githubProjectAssignableUserListRead.interpret(response)
+        const result = operation.interpret(response)
         if (!result.ok) {
-          throw new Error(
-            result.error?.message ??
-              translate('tasks.itemActions.loadAssigneesFailed', 'Failed to load assignees')
-          )
+          throw new Error(result.error?.message ?? failure())
         }
-        setProjectAssignableUsers(result.users ?? [])
+        setValues(read(result))
       })
       .catch((err) => {
         if (!stale) {
-          setProjectAssignableUsersError(
-            err instanceof Error
-              ? err.message
-              : translate('tasks.itemActions.loadAssigneesFailed', 'Failed to load assignees')
-          )
+          setError(err instanceof Error ? err.message : failure())
         }
       })
       .finally(() => {
         if (!stale) {
-          setProjectAssignableUsersLoading(false)
+          setLoading(false)
         }
       })
 
     return () => {
       stale = true
     }
-  }, [
-    activeGitHubProjectHost,
-    client,
-    projectMetadataRepository,
-    projectMetadataSeedLogins,
-    tasksSupported
-  ])
+  }
 
-  useEffect(() => {
-    const slug = splitRepositorySlug(projectIssueTypeRepository)
-    if (!tasksSupported || !client || !slug) {
-      setProjectIssueTypes([])
-      setProjectIssueTypesLoading(false)
-      setProjectIssueTypesError('')
-      return
-    }
+  useEffect(
+    () =>
+      loadList(projectMetadataRepository, githubProjectLabelListRead, {
+        read: (result) => result.labels ?? [],
+        setValues: setProjectAvailableLabels,
+        setLoading: setProjectLabelsLoading,
+        setError: setProjectLabelsError,
+        failure: () => translate('tasks.itemActions.loadLabelsFailed', 'Failed to load labels')
+      }),
+    [activeGitHubProjectHost, client, projectMetadataRepository, tasksSupported]
+  )
 
-    let stale = false
-    setProjectIssueTypes([])
-    setProjectIssueTypesError('')
-    setProjectIssueTypesLoading(true)
-    void githubProjectIssueTypeListRead
-      .request(
-        client,
-        { owner: slug.owner, repo: slug.repo, host: activeGitHubProjectHost },
-        { timeoutMs: 30_000 }
-      )
-      .then((response) => {
-        if (stale) {
-          return
-        }
-        const result = githubProjectIssueTypeListRead.interpret(response)
-        if (!result.ok) {
-          throw new Error(
-            result.error?.message ??
-              translate('tasks.projectBoard.loadIssueTypesFailed', 'Failed to load issue types')
-          )
-        }
+  useEffect(
+    () =>
+      loadList(projectMetadataRepository, githubProjectAssignableUserListRead, {
+        read: (result) => result.users ?? [],
+        setValues: setProjectAssignableUsers,
+        setLoading: setProjectAssignableUsersLoading,
+        setError: setProjectAssignableUsersError,
+        failure: () =>
+          translate('tasks.itemActions.loadAssigneesFailed', 'Failed to load assignees'),
+        seedLogins: projectMetadataSeedLogins
+      }),
+    [
+      activeGitHubProjectHost,
+      client,
+      projectMetadataRepository,
+      projectMetadataSeedLogins,
+      tasksSupported
+    ]
+  )
+
+  useEffect(
+    () =>
+      loadList(projectIssueTypeRepository, githubProjectIssueTypeListRead, {
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the schema requires the `id` the issue-type write sends and types `name`; `color` and `description` are declared non-nullable by GitHubIssueType but absent from the recorded reply, so requiring them would drop a row main renders.
-        setProjectIssueTypes((result.types ?? []) as GitHubIssueType[])
-      })
-      .catch((err) => {
-        if (!stale) {
-          setProjectIssueTypesError(
-            err instanceof Error
-              ? err.message
-              : translate('tasks.projectBoard.loadIssueTypesFailed', 'Failed to load issue types')
-          )
-        }
-      })
-      .finally(() => {
-        if (!stale) {
-          setProjectIssueTypesLoading(false)
-        }
-      })
-
-    return () => {
-      stale = true
-    }
-  }, [activeGitHubProjectHost, client, projectIssueTypeRepository, tasksSupported])
+        read: (result) => (result.types ?? []) as GitHubIssueType[],
+        setValues: setProjectIssueTypes,
+        setLoading: setProjectIssueTypesLoading,
+        setError: setProjectIssueTypesError,
+        failure: () =>
+          translate('tasks.projectBoard.loadIssueTypesFailed', 'Failed to load issue types')
+      }),
+    [activeGitHubProjectHost, client, projectIssueTypeRepository, tasksSupported]
+  )
   return model
 }
 

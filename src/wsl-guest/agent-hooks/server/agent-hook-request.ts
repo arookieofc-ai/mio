@@ -41,7 +41,6 @@ export async function handleRelayHookRequest(
       version?: string,
       admission?: RelayHookAdmissionOptions
     ) => AgentHookEventPayload | undefined
-    ingestTmuxHook?: (source: AgentHookSource, body: unknown) => Promise<boolean>
     retryScheduler: AgentHookResultRetryScheduler
     transportInterference: ReturnType<typeof createHookTransportInterferenceTracker>
   }
@@ -84,11 +83,8 @@ export async function handleRelayHookRequest(
       return
     }
     const hookBody = mergeAgentHookRequestHeaders(body, req.headers)
-    if (await options.ingestTmuxHook?.(source, hookBody)) {
-      res.writeHead(204)
-      res.end()
-      return
-    }
+    // Preserve the relay's async boundary between reading the hook and checking its owner.
+    await Promise.resolve()
     await checkHookOwnerPresence(
       options.state,
       source,

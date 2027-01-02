@@ -1,6 +1,7 @@
-import { access, readdir } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { pathExists } from '../filesystem/path-exists'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 
 /** The package Mio's patch row names; DSH imports it from each profile. */
@@ -8,15 +9,6 @@ export const DSH_HOOK_EXECUTOR_PACKAGE = '@deepseek-ai/dsh-hooks-claude-code'
 
 /** The DSH engine ships every executor peer except the hook protocol, so profiles must carry both. */
 const DSH_HOOK_PACKAGES = [DSH_HOOK_EXECUTOR_PACKAGE, '@deepseek-ai/dsh-hook-protocol'] as const
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path)
-    return true
-  } catch {
-    return false
-  }
-}
 
 /** Null when every DSH profile can load the row, or when DSH has not created a profile yet. */
 export async function describeDshProfilesMissingHookPackages(

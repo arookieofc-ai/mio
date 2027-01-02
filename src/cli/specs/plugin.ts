@@ -1,4 +1,6 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
+import { localCommand } from './local-command'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
 import { PLUGIN_TEMPLATE_NAMES } from '../plugins/authoring/plugin-template-names'
@@ -35,11 +37,8 @@ export const PLUGIN_AUTHORING_COMMAND_SPECS: CommandSpec[] = [
       'mio plugin create ./guard --template hook'
     ]
   },
-  {
-    path: ['plugin', 'types'],
+  localCommand('plugin types <dir>', {
     summary: 'Write the TypeScript typings for Mio plugins into a plugin folder',
-    usage: 'mio plugin types <dir> [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'dir'],
     positionalArgs: ['dir'],
     notes: [
       'Writes .mio/types/mio/index.d.ts and .mio/types/tsconfig.json; extend it from the plugin tsconfig (`"extends": "./.mio/types/tsconfig.json"`). `.mio/` ignores itself in Git, and Mio skips it when loading a development folder.',
@@ -48,12 +47,9 @@ export const PLUGIN_AUTHORING_COMMAND_SPECS: CommandSpec[] = [
       EXIT_CODES_NOTE
     ],
     examples: ['mio plugin types .']
-  },
-  {
-    path: ['plugin', 'test'],
+  }),
+  localCommand('plugin test [dir]', {
     summary: "Run a plugin's own tests on this machine, unsandboxed: only for code you trust",
-    usage: 'mio plugin test [dir] [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'dir'],
     positionalArgs: ['dir'],
     notes: [
       "Not sandboxed: this runs the plugin's code and tests on this machine with your user's full access, outside Mio's plugin sandbox. Run it only on code you trust.",
@@ -63,13 +59,10 @@ export const PLUGIN_AUTHORING_COMMAND_SPECS: CommandSpec[] = [
       "Exit code: the runner's (0 when every test passes). With --json the runner output goes to stderr and one result object to stdout."
     ],
     examples: ['mio plugin test .', 'mio plugin test ./todo-panel --json']
-  },
-  {
-    path: ['plugin', 'check'],
+  }),
+  localCommand('plugin check [dir]', {
     summary:
       'Validate a plugin, render each components panel once on this machine (unsandboxed: only for code you trust), and statically check each custom editor',
-    usage: 'mio plugin check [dir] [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'dir'],
     positionalArgs: ['dir'],
     notes: [
       "Not sandboxed: this runs the plugin's code on this machine with your user's full access, outside Mio's plugin sandbox. Check only code you trust.",
@@ -78,12 +71,9 @@ export const PLUGIN_AUTHORING_COMMAND_SPECS: CommandSpec[] = [
       'Exit codes: 0 ok, 1 a panel failed to render or an editor failed its static check (plugin_check_failed), 2 the plugin is invalid (plugin_invalid).'
     ],
     examples: ['mio plugin check .', 'mio plugin check ./todo-panel --json']
-  },
-  {
-    path: ['plugin', 'validate'],
+  }),
+  localCommand('plugin validate <dir|mio-plugin.json|mio-catalog.json>', {
     summary: 'Check a plugin folder, manifest or catalog the way Mio will load it',
-    usage: 'mio plugin validate <dir|mio-plugin.json|mio-catalog.json> [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path'],
     positionalArgs: ['path'],
     notes: [
       'Runs the strict checks of `pnpm validate:plugin`: manifest, limits, execution profile, every theme, icon, syntax and translation file, and every file the manifest names.',
@@ -91,12 +81,9 @@ export const PLUGIN_AUTHORING_COMMAND_SPECS: CommandSpec[] = [
       EXIT_CODES_NOTE
     ],
     examples: ['mio plugin validate .', 'mio plugin validate ./dusk-theme --json']
-  },
-  {
-    path: ['plugin', 'inspect'],
+  }),
+  localCommand('plugin inspect <dir>', {
     summary: 'Show what a plugin folder contributes, the access it asks for, and its content hash',
-    usage: 'mio plugin inspect <dir> [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path'],
     positionalArgs: ['path'],
     notes: [
       'Validates like `mio plugin validate`, then hashes the files the way install does.',
@@ -104,12 +91,9 @@ export const PLUGIN_AUTHORING_COMMAND_SPECS: CommandSpec[] = [
       EXIT_CODES_NOTE
     ],
     examples: ['mio plugin inspect ./notes-editor --json']
-  },
-  {
-    path: ['plugin', 'release-entry'],
+  }),
+  localCommand('plugin release-entry <dir>', {
     summary: "Print the catalog release entry for a plugin folder's committed HEAD",
-    usage: 'mio plugin release-entry <dir> [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'path'],
     positionalArgs: ['path'],
     notes: [
       'Validates like `mio plugin validate`, then hashes the files of HEAD (not the working tree) the way install does, and prints the `releases` entry to paste into mio-catalog.json, plus the `source.path` when the plugin is a subdirectory of its repository.',
@@ -118,37 +102,28 @@ export const PLUGIN_AUTHORING_COMMAND_SPECS: CommandSpec[] = [
       EXIT_CODES_NOTE
     ],
     examples: ['mio plugin release-entry .', 'mio plugin release-entry ./gleam-syntax --json']
-  }
+  })
 ]
 
 const APPROVE_NOTE =
   'Content-only plugins (themes, icons, syntaxes, translations) need no approval. Anything that runs code or acts in Mio fails with approval_required, which lists exactly what it would be granted, why, and the command to re-run with --approve <fingerprint>. The fingerprint is bound to that plugin, version, files and access; anything different needs a new one.'
 
 export const PLUGIN_RUNTIME_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['plugin', 'list'],
+  commandSpec('plugin list', {
     summary: 'List plugins on the Mio host with their status and access level',
-    usage: 'mio plugin list [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       'Status is running, idle, pending (waiting for approval), disabled, errored or invalid; dev marks development folders.'
     ],
     examples: ['mio plugin list --json']
-  },
-  {
-    path: ['plugin', 'logs'],
+  }),
+  commandSpec('plugin logs <plugin-key>', {
     summary: 'Print the recent log lines of a plugin',
-    usage: 'mio plugin logs <plugin-key> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'plugin'],
     positionalArgs: ['plugin'],
     notes: ['Shows the last lines a plugin worker printed and its activation errors.'],
     examples: ['mio plugin logs acme.notes --json']
-  },
-  {
-    path: ['plugin', 'enable'],
+  }),
+  commandSpec('plugin enable <plugin-key> [--approve <fingerprint>]', {
     summary: 'Enable a plugin; code and capabilities need --approve',
-    usage: 'mio plugin enable <plugin-key> [--approve <fingerprint>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'plugin', 'approve'],
     positionalArgs: ['plugin'],
     notes: [
       APPROVE_NOTE,
@@ -156,45 +131,33 @@ export const PLUGIN_RUNTIME_COMMAND_SPECS: CommandSpec[] = [
       EXIT_CODES_NOTE
     ],
     examples: ['mio plugin enable acme.dusk', 'mio plugin enable acme.notes --approve ap1-…']
-  },
-  {
-    path: ['plugin', 'disable'],
+  }),
+  commandSpec('plugin disable <plugin-key>', {
     summary: 'Disable a plugin',
-    usage: 'mio plugin disable <plugin-key> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'plugin'],
     positionalArgs: ['plugin'],
     notes: [
       'Never needs approval. Pauses the automations the plugin created; enabling it again does not resume them.'
     ],
     examples: ['mio plugin disable acme.notes']
-  },
-  {
-    path: ['plugin', 'system', 'on'],
+  }),
+  commandSpec('plugin system on', {
     summary: 'Turn plugins on for the Mio host',
-    usage: 'mio plugin system on [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       'The same switch as "Turn on plugins" in Settings → Plugins, for a host with no window such as `mio serve`.',
       'Approves nothing: only plugins approved earlier start; anything else still needs its own --approve.'
     ],
     examples: ['mio plugin system on', 'mio plugin system on --environment build-box --json']
-  },
-  {
-    path: ['plugin', 'system', 'off'],
+  }),
+  commandSpec('plugin system off', {
     summary: 'Turn plugins off for the Mio host',
-    usage: 'mio plugin system off [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       'Stops every plugin and keeps installs, approvals and development folders. Never needs approval.',
       'Pauses the automations plugins created; they stay paused when plugins are turned back on.'
     ],
     examples: ['mio plugin system off']
-  },
-  {
-    path: ['plugin', 'restart'],
+  }),
+  commandSpec('plugin restart <plugin-key>', {
     summary: "Stop a plugin's worker so its next command or event starts it fresh",
-    usage: 'mio plugin restart <plugin-key> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'plugin'],
     positionalArgs: ['plugin'],
     notes: [
       'Never needs approval and keeps the plugin enabled. Also clears a worker stopped for crashing repeatedly.',
@@ -202,7 +165,7 @@ export const PLUGIN_RUNTIME_COMMAND_SPECS: CommandSpec[] = [
       EXIT_CODES_NOTE
     ],
     examples: ['mio plugin restart acme.notes']
-  },
+  }),
   {
     path: ['plugin', 'dev', 'watch'],
     summary: 'Load a plugin folder, then stream its logs and reloads until Ctrl-C',
@@ -229,11 +192,8 @@ export const PLUGIN_RUNTIME_COMMAND_SPECS: CommandSpec[] = [
       'mio plugin dev watch ./notes-editor --json'
     ]
   },
-  {
-    path: ['plugin', 'dev', 'load'],
+  commandSpec('plugin dev load <dir> [--approve <fingerprint>]', {
     summary: 'Load a plugin folder into Mio as a development plugin',
-    usage: 'mio plugin dev load <dir> [--approve <fingerprint>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'dir', 'approve'],
     positionalArgs: ['dir'],
     notes: [
       'Adds the folder to Settings → Plugins → Development folders on the Mio host; it overrides an installed plugin with the same key.',
@@ -245,36 +205,27 @@ export const PLUGIN_RUNTIME_COMMAND_SPECS: CommandSpec[] = [
       EXIT_CODES_NOTE
     ],
     examples: ['mio plugin dev load ./dusk-theme', 'mio plugin dev load ./notes-editor --json']
-  },
-  {
-    path: ['plugin', 'dev', 'reload'],
+  }),
+  commandSpec('plugin dev reload [<dir>] [--approve <fingerprint>]', {
     summary: 'Reload development plugins now, or one folder and re-check its approval',
-    usage: 'mio plugin dev reload [<dir>] [--approve <fingerprint>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'dir', 'approve'],
     positionalArgs: ['dir'],
     notes: [
       'Mio already reloads on file changes; use this when a change was missed (network or WSL folders) or after changing commands or shortcuts, which need a new approval.',
       EXIT_CODES_NOTE
     ],
     examples: ['mio plugin dev reload', 'mio plugin dev reload ./notes-editor --json']
-  },
-  {
-    path: ['plugin', 'dev', 'inspect'],
+  }),
+  commandSpec('plugin dev inspect <plugin-key>', {
     summary: "Open DevTools for a plugin's open panels and editors",
-    usage: 'mio plugin dev inspect <plugin-key> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'plugin'],
     positionalArgs: ['plugin'],
     notes: [
       'Desktop app only: opens one detached DevTools window per open frame. Console errors and uncaught exceptions also reach `mio plugin logs` without it.',
       EXIT_CODES_NOTE
     ],
     examples: ['mio plugin dev inspect acme.notes']
-  },
-  {
-    path: ['plugin', 'dev', 'emit'],
+  }),
+  commandSpec('plugin dev emit <dir|plugin-key> <event> [--data <json>]', {
     summary: "Fire a test event at a development plugin's worker and open panels",
-    usage: 'mio plugin dev emit <dir|plugin-key> <event> [--data <json>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'target', 'event', 'data'],
     positionalArgs: ['target', 'event'],
     notes: [
       "Runs the worker's `mio.events.on` handlers and the plugin's open panels' `mio.on` handlers without the real trigger, under the normal rules: the plugin must be an approved development plugin granted the event's capability. The worker hears it when it lists the event in contributes.events (it starts if it is not running); an open panel hears it once it has subscribed. It is refused when nothing listens.",
@@ -286,18 +237,15 @@ export const PLUGIN_RUNTIME_COMMAND_SPECS: CommandSpec[] = [
       'mio plugin dev emit . workspace.created --data \'{"workspaceId":"wt-1","kind":"worktree","path":"/repo","branch":"main"}\'',
       'mio plugin dev emit acme.notes agent.status.changed --data \'{"workspaceId":null,"paneKey":"p1","state":"done","receivedAt":1}\' --json'
     ]
-  },
+  }),
   PLUGIN_DEV_HOOK_COMMAND_SPEC,
   PLUGIN_DEV_REQUEST_COMMAND_SPEC,
-  {
-    path: ['plugin', 'dev', 'unload'],
+  commandSpec('plugin dev unload <dir|plugin-key>', {
     summary: 'Remove a development folder from Mio',
-    usage: 'mio plugin dev unload <dir|plugin-key> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'target'],
     positionalArgs: ['target'],
     notes: [
       'Never needs approval. An installed plugin with the same key comes back, needing its own approval if access differs.'
     ],
     examples: ['mio plugin dev unload ./notes-editor', 'mio plugin dev unload acme.notes']
-  }
+  })
 ]

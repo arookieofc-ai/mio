@@ -94,17 +94,7 @@ export function ProjectOptionDetail({
   )
 }
 
-export function ProjectOptionRow({
-  option,
-  nameHits,
-  detailHits,
-  armed,
-  current,
-  ambiguous,
-  optionId,
-  onArm,
-  onCommit
-}: {
+export function ProjectOptionRow(props: {
   option: NewWorkspaceProjectOption
   nameHits: readonly number[]
   detailHits: readonly number[]
@@ -115,16 +105,17 @@ export function ProjectOptionRow({
   onArm: () => void
   onCommit: () => void
 }): React.JSX.Element {
+  const { option, armed, current } = props
   return (
     <div
       role="option"
-      id={optionId}
+      id={props.optionId}
       aria-selected={armed}
       data-armed={armed || undefined}
       data-current={current ? 'true' : undefined}
       onMouseDown={(event) => event.preventDefault()}
-      onMouseMove={onArm}
-      onClick={onCommit}
+      onMouseMove={props.onArm}
+      onClick={props.onCommit}
       className={cn(
         'flex cursor-default items-start gap-2 rounded-sm px-2 py-1.5 text-sm',
         armed && 'bg-accent text-accent-foreground',
@@ -137,13 +128,16 @@ export function ProjectOptionRow({
       <span className="flex min-w-0 flex-1 flex-col">
         <MatchedText
           text={option.displayName}
-          hits={nameHits}
+          hits={props.nameHits}
           className={current ? 'font-medium' : undefined}
         />
         <ProjectOptionDetail
           detail={option.detail}
-          hits={detailHits}
-          className={cn('text-xs', ambiguous ? 'text-foreground/80' : 'text-muted-foreground')}
+          hits={props.detailHits}
+          className={cn(
+            'text-xs',
+            props.ambiguous ? 'text-foreground/80' : 'text-muted-foreground'
+          )}
         />
       </span>
     </div>

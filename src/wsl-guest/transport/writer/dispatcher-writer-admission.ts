@@ -12,7 +12,6 @@ export type DispatcherWriterSettlement = { ok: true } | { ok: false; error: Erro
 export type DispatcherWriterEntry = {
   lane: DispatcherWriterLane
   encode: () => Buffer
-  isStillAdmitted?: () => boolean
   estimatedBytes: number
   onSettled: (result: DispatcherWriterSettlement) => void
   settled: boolean
@@ -29,19 +28,6 @@ export const DISPATCHER_CONTROL_QUEUE_MAX_BYTES = 1024 * 1024
 const LIVENESS_QUEUE_MAX_FRAMES = 2
 
 export const DEFAULT_PRODUCER_QUEUE_MAX_BYTES = 2 * 1024 * 1024
-
-export function onceDispatcherWriterSettlement(
-  callback: (result: DispatcherWriterSettlement) => void
-): (result: DispatcherWriterSettlement) => void {
-  let settled = false
-  return (result) => {
-    if (settled) {
-      return
-    }
-    settled = true
-    callback(result)
-  }
-}
 
 export function relayWriterControlReserve(highWaterMark: number): number {
   if (!Number.isFinite(highWaterMark)) {
@@ -132,12 +118,18 @@ export class DispatcherWriterAdmission {
   private controlBytes = 0
   private controlFrames = 0
   private producerBytes = 0
+  private notificationBytes = 0
   private livenessOutstanding = 0
 
   constructor(private readonly producerQueueMaxBytes: number) {}
 
   get retainedProducerBytes(): number {
     return this.producerBytes
+  }
+
+  // Large responses share producer admission but do not gate hook redelivery.
+  get retainedNotificationBytes(): number {
+    return this.notificationBytes
   }
 
   canAdmitControl(bytes: number): boolean {
@@ -179,6 +171,9 @@ export class DispatcherWriterAdmission {
       return { accepted: false }
     }
     this.producerBytes += entry.estimatedBytes
+    if (entry.lane === 'ordinary') {
+      this.notificationBytes += entry.estimatedBytes
+    }
     this.queues[entry.lane].push(entry)
     return { accepted: true }
   }
@@ -203,6 +198,9 @@ export class DispatcherWriterAdmission {
       this.livenessOutstanding--
     } else {
       this.producerBytes -= entry.estimatedBytes
+      if (entry.lane === 'ordinary') {
+        this.notificationBytes -= entry.estimatedBytes
+      }
     }
   }
 

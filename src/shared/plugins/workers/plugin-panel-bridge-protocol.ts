@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { PLUGIN_EVENT_NAMES } from '../contributions/plugin-event-contribution'
 
 /**
@@ -22,32 +22,26 @@ export const PLUGIN_PANEL_POST_MAX_BYTES = 256 * 1024
 export const PLUGIN_PANEL_POST_RATE_LIMIT = { maxMessages: 200, perMs: 10_000 }
 
 /** Who asked: one open panel or editor of the plugin. `id` stays the same while it stays open. */
-export const pluginPanelCallerSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string().min(1).max(64),
-    surface: z.enum(['panel', 'editor']),
-    contributionId: z.string().min(1).max(256)
-  })
-)
+export const pluginPanelCallerSchema = lazyZodObject(() => ({
+  id: z.string().min(1).max(64),
+  surface: z.enum(['panel', 'editor']),
+  contributionId: z.string().min(1).max(256)
+}))
 export type PluginPanelCaller = z.infer<typeof pluginPanelCallerSchema>
 
 /** host → worker request `panel.request`. */
-export const pluginWorkerPanelRequestParamsSchema = lazyZodSchema(() =>
-  z.object({
-    name: pluginBridgeNameSchema,
-    input: z.unknown(),
-    panel: pluginPanelCallerSchema
-  })
-)
+export const pluginWorkerPanelRequestParamsSchema = lazyZodObject(() => ({
+  name: pluginBridgeNameSchema,
+  input: z.unknown(),
+  panel: pluginPanelCallerSchema
+}))
 
 /** worker → host event `panel.post`; `panel` targets one panel, else every open one. */
-export const pluginWorkerPanelPostSchema = lazyZodSchema(() =>
-  z.object({
-    event: pluginBridgeNameSchema,
-    payload: z.unknown(),
-    panel: z.string().min(1).max(64).optional()
-  })
-)
+export const pluginWorkerPanelPostSchema = lazyZodObject(() => ({
+  event: pluginBridgeNameSchema,
+  payload: z.unknown(),
+  panel: z.string().min(1).max(64).optional()
+}))
 export type PluginWorkerPanelPost = z.infer<typeof pluginWorkerPanelPostSchema>
 
 /** Which of the plugin's stores changed; values are re-read, never pushed. */
@@ -55,12 +49,10 @@ export const PLUGIN_DATA_AREAS = ['storage', 'settings'] as const
 export type PluginDataArea = (typeof PLUGIN_DATA_AREAS)[number]
 
 /** host → worker event `data.changed`: a panel or the person changed the plugin's data. */
-export const pluginDataChangedSchema = lazyZodSchema(() =>
-  z.object({
-    area: z.enum(PLUGIN_DATA_AREAS),
-    key: z.string().min(1).max(256)
-  })
-)
+export const pluginDataChangedSchema = lazyZodObject(() => ({
+  area: z.enum(PLUGIN_DATA_AREAS),
+  key: z.string().min(1).max(256)
+}))
 export type PluginDataChanged = z.infer<typeof pluginDataChangedSchema>
 
 /** main → renderer → frame: what an open panel is told, wrapped in the `plugin.push` frame event. */

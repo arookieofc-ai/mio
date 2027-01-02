@@ -22,7 +22,6 @@ import type {
   StructuredAgentSessionHostDeps,
   StructuredAgentSessionHostSession
 } from '../../host/structured-agent-session-host-types'
-import '../../operations/structured-agent-session-mutation-admission'
 import { AGENT_SESSION_NOT_ATTACHED } from '../../operations/structured-agent-session-mutation-refusals'
 import {
   StructuredAgentSessionSendSettlement,
@@ -114,24 +113,23 @@ export class StructuredAgentSessionClientDelivery {
     this.waitForSendSettlement = this.sendSettlement.wait
     this.subscribers = new AgentSessionSubscribers({
       ...(readLiveText ? { readLiveText } : {}),
-      readForkJournal: (id) => this.sessions.get(id)?.journal,
-      readSessionJournal: (id) => this.sessions.get(id)?.journal,
-      readForkMarker: (sessionId) => readForkMarker(this.deps().store, sessionId),
-      readCommands: (sessionId, commandsOnRequest) =>
-        this.readCommands(sessionId, commandsOnRequest),
-      readQueuePublication: (sessionId, work, inLane) =>
+      readForkJournal: this.journalOf,
+      readSessionJournal: this.journalOf,
+      readForkMarker: (id) => readForkMarker(this.deps().store, id),
+      readCommands: this.readCommands,
+      readQueuePublication: (id, work, inLane) =>
         tryReadQueuePublication(
-          sessions.get(sessionId)?.journal,
-          structuredQueueSendGate({ store: this.deps().store, sessions }, sessionId, now, work),
+          this.journalOf(id),
+          structuredQueueSendGate({ store: this.deps().store, sessions }, id, now, work),
           inLane
         ),
       readBackgroundTasks,
-      onJournalPublished: (sessionId, journal) => this.publishJournal(sessionId, journal),
-      readCurrentWork: (sessionId, journal) => this.currentWork(sessionId, journal),
-      readWorkFrame: (sessionId, journal, rows) =>
-        this.statusFeed.journalProjection.workFrame(sessionId, journal, rows),
-      onPromptSuggestionInterest: (sessionId, wanted) =>
-        this.deps().adapter.promptSuggestionInterestChanged?.(sessionId, wanted)
+      onJournalPublished: (id, journal) => this.publishJournal(id, journal),
+      readCurrentWork: (id, journal) => this.currentWork(id, journal),
+      readWorkFrame: (id, journal, rows) =>
+        this.statusFeed.journalProjection.workFrame(id, journal, rows),
+      onPromptSuggestionInterest: (id, wanted) =>
+        this.deps().adapter.promptSuggestionInterestChanged?.(id, wanted)
     })
   }
 
@@ -149,39 +147,41 @@ export class StructuredAgentSessionClientDelivery {
       ) ?? (() => undefined)
   }
 
-  readCommands = (sessionId: string, commandsOnRequest = false) =>
-    this.commandReads.read(sessionId, commandsOnRequest)
-
-  readCommandsSettled = (sessionId: string, commandsOnRequest = false) =>
-    this.commandReads.settled(sessionId, commandsOnRequest)
-
+  readCommands = (id: string, onRequest = false) => this.commandReads.read(id, onRequest)
+  readCommandsSettled = (id: string, onRequest = false) => this.commandReads.settled(id, onRequest)
   readUsageLimitCut = async (id: string) =>
     (await this.journalProjection(id))?.usageLimitCut ?? null
-
   drainStatusWrites = (): Promise<void> => this.savedStatus.drain()
-
-  drainChildWork = (sessionId?: string): Promise<void> => this.statusFeed.drainChildWork(sessionId)
-
+  drainChildWork = (id?: string): Promise<void> => this.statusFeed.drainChildWork(id)
   publishSavedStatusGroup = (
     visit: Parameters<StructuredAgentSessionStatusFeed['publishSavedGroup']>[0]
   ): void => this.statusFeed.publishSavedGroup(visit)
-
-  publishStatus = (sessionId: string): void => {
-    this.statusFeed.publish(sessionId)
-  }
-
-  publishConversationName = (sessionId: string): void =>
-    this.statusFeed.publishConversationName(sessionId)
-
-  publishRecordNotes = (sessionId: string): void => this.statusFeed.publishRecordNotes(sessionId)
+  publishStatus = (id: string): void => this.statusFeed.publish(id)
+  publishConversationName = (id: string): void => this.statusFeed.publishConversationName(id)
+  publishRecordNotes = (id: string): void => this.statusFeed.publishRecordNotes(id)
+  readChildWork = (id: string): AgentChildWorkView[] | undefined =>
+    this.statusFeed.readChildWork(id)
+  childWorkIncomplete = (id: string): boolean => this.statusFeed.childWorkIncomplete(id)
+  subscribeStatus = (subscriber: StatusSubscriber) => this.statusFeed.subscribe(subscriber)
+  forgetStatus = (id: string): void => this.statusFeed.forget(id)
+  removeStatus: StructuredAgentSessionStatusFeed['remove'] = (s) => this.statusFeed.remove(s)
+  readStatusSummary = (id: string): AgentSessionStatusSummary | undefined =>
+    this.statusFeed.readPublished(id)
+  /** A live chat's current work as of its last status publish; sync, for bot readers. */
+  readPublishedWork = (id: string) => this.statusFeed.readPublishedWork(id)
+  subscribeTurnCompletions = (sub: TurnCompletionSubscriber): (() => void) =>
+    this.turnCompletionFeed.subscribe(sub)
 
   publishChildWork = (
     sessionId: string,
     evidence: AgentChildWorkEvidence[],
     producer?: StructuredAgentSessionChildWorkProducer
   ): void => {
-    this.statusFeed.publishChildWork(sessionId, evidence, producer, (projection) =>
-      this.turnCompletionFeed.observeProjection(sessionId, projection)
+    this.statusFeed.publishChildWork(
+      sessionId,
+      evidence,
+      producer,
+      this.observeTurnCompletion(sessionId)
     )
     this.sessions.get(sessionId)?.workChanged?.()
   }
@@ -190,12 +190,6 @@ export class StructuredAgentSessionClientDelivery {
     const projection = await this.journalProjection(sessionId)
     return projection?.stopping === true && projection.state.summary.status === 'working'
   }
-
-  readChildWork = (sessionId: string): AgentChildWorkView[] | undefined =>
-    this.statusFeed.readChildWork(sessionId)
-
-  childWorkIncomplete = (sessionId: string): boolean =>
-    this.statusFeed.childWorkIncomplete(sessionId)
 
   publishStatusAndSettlement = (sessionId: string): void => {
     this.publications?.publish(sessionId, 'operational')
@@ -246,8 +240,11 @@ export class StructuredAgentSessionClientDelivery {
 
   publishRestored = (sessionId: string): void => {
     this.publications?.publish(sessionId, 'reset')
-    this.statusFeed.publish(sessionId, undefined, { replay: true }, (projection) =>
-      this.turnCompletionFeed.observeProjection(sessionId, projection, { historical: true })
+    this.statusFeed.publish(
+      sessionId,
+      undefined,
+      { replay: true },
+      this.observeTurnCompletion(sessionId, { historical: true })
     )
   }
 
@@ -262,20 +259,6 @@ export class StructuredAgentSessionClientDelivery {
     seed?.(this.sessions.get(sessionId)?.journal)
     return unsubscribe
   }
-
-  subscribeStatus = (subscriber: StatusSubscriber) => this.statusFeed.subscribe(subscriber)
-  forgetStatus = (sessionId: string): void => this.statusFeed.forget(sessionId)
-  removeStatus: StructuredAgentSessionStatusFeed['remove'] = (sessions) =>
-    this.statusFeed.remove(sessions)
-
-  readStatusSummary = (sessionId: string): AgentSessionStatusSummary | undefined =>
-    this.statusFeed.readPublished(sessionId)
-
-  /** A live chat's current work as of its last status publish; sync, for bot readers. */
-  readPublishedWork = (sessionId: string) => this.statusFeed.readPublishedWork(sessionId)
-
-  subscribeTurnCompletions = (subscriber: TurnCompletionSubscriber): (() => void) =>
-    this.turnCompletionFeed.subscribe(subscriber)
 
   /** Closing handles retains session-list rows; agent-status retains them only while tabs need them. */
   closeSession(sessionId: string, options: { listed: boolean }): void {
@@ -307,16 +290,21 @@ export class StructuredAgentSessionClientDelivery {
     activity = true,
     inputChanged = true
   ): void {
-    this.statusFeed.publish(sessionId, journal, undefined, (projection) =>
-      this.turnCompletionFeed.observeProjection(sessionId, projection)
-    )
+    this.statusFeed.publish(sessionId, journal, undefined, this.observeTurnCompletion(sessionId))
     this.sendSettlement.publish(sessionId, this.settlementReading(sessionId, journal))
     this.queue.onJournalActivity(sessionId, activity, inputChanged)
     this.journalObservers.publish(sessionId, journal)
   }
 
+  private journalOf = (id: string) => this.sessions.get(id)?.journal
+
+  private observeTurnCompletion =
+    (sessionId: string, options?: { historical?: boolean }) =>
+    (projection: Parameters<StructuredAgentSessionTurnCompletionFeed['observeProjection']>[1]) =>
+      this.turnCompletionFeed.observeProjection(sessionId, projection, options)
+
   private journalProjection(sessionId: string, journal?: AgentSessionJournal) {
-    const source = journal ?? this.sessions.get(sessionId)?.journal
+    const source = journal ?? this.journalOf(sessionId)
     return source ? this.statusFeed.journalProjection(sessionId, source) : null
   }
 

@@ -155,10 +155,6 @@ export class ClaudeAgentTeamsService {
     return false
   }
 
-  getActiveTeamCount(): number {
-    return this.teams.size
-  }
-
   async handleTmuxCompat(
     request: AgentTeamsTmuxCompatRequest,
     api: AgentTeamsTerminalApi,

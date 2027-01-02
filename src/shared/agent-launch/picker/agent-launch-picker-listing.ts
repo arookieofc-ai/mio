@@ -5,38 +5,6 @@ import type { AgentPickerEntry } from './agent-launch-picker'
 import { agentMenuRowReady, type NewTabAgentMenuRow } from './agent-launch-picker-rows'
 import { filterAgentPickerEntries } from './agent-launch-picker-search'
 
-export const AGENT_INSTALL_OFFER_AGENTS: readonly TuiAgent[] = ['claude', 'codex']
-
-export function isAgentMenuZeroReady(
-  model:
-    | {
-        state: string
-        rows?: readonly NewTabAgentMenuRow[]
-        detection?: {
-          detectedIds: readonly string[] | null
-          detectionFailed?: boolean
-          needsServerUpdate?: boolean
-        }
-      }
-    | undefined
-): boolean {
-  if (model?.state !== 'settled') {
-    return false
-  }
-  if (
-    model.detection &&
-    (model.detection.needsServerUpdate ||
-      (model.detection.detectedIds === null && model.detection.detectionFailed))
-  ) {
-    return false
-  }
-  return !(model.rows ?? []).some(agentMenuRowReady)
-}
-
-export function agentInstallOfferCandidates(disabled?: Iterable<unknown> | null): TuiAgent[] {
-  return filterEnabledTuiAgents(AGENT_INSTALL_OFFER_AGENTS, disabled)
-}
-
 /**
  * Enabled agents detected on the host, in `order` (default `TUI_AGENT_AUTO_PICK_ORDER`).
  * Null-safe: null or undefined `detected` yields `[]` (plus `kept` when given).
@@ -127,25 +95,5 @@ export function listAgentPickerEntries(
   }
   return matched.filter((entry) =>
     agentListed(entry.rows, entry.agent, kept.includes(entry.agent), entry.surfaces.length > 0)
-  )
-}
-
-/**
- * The agent a picker opens on: the form's agent when ready, else `kept`, the agent in use even
- * with no ready row, else the first ready one with a surface; a host with none ready opens on any.
- */
-export function agentPickerOpeningAgent(
-  entries: readonly AgentPickerEntry[],
-  agent: TuiAgent | null,
-  kept?: TuiAgent
-): TuiAgent | null {
-  const ready = entries.filter((entry) => entry.rows.some(agentMenuRowReady))
-  const pool = ready.length > 0 ? ready : entries
-  return (
-    pool.find((entry) => entry.agent === agent)?.agent ??
-    entries.find((entry) => entry.agent === kept)?.agent ??
-    pool.find((entry) => entry.surfaces.length > 0)?.agent ??
-    pool[0]?.agent ??
-    agent
   )
 }

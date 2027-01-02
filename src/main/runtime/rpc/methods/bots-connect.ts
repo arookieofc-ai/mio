@@ -18,7 +18,8 @@ import {
 import { keepConnectedLinearLogin } from '../../../linear/accounts/linear-login-store'
 import { CONNECTOR_CONNECT_CODE_PATTERN } from '../../../../../cloud/packages/connector-contract/src/connect-messages'
 import type { ConnectorConnectSource } from '../../../../shared/connectors/connector-cloud-contract'
-import { defineMethod, InvalidArgumentError } from '../core'
+import { accountsAdminMethod } from './method-by-permission'
+import { InvalidArgumentError } from '../core'
 import { withHostCloudClient } from './bots-slack'
 
 // Linear's link hands the linked user's own sign-in to this host, which keeps it.
@@ -26,11 +27,10 @@ const keepLogin = (source: ConnectorConnectSource) =>
   source === 'linear' ? keepConnectedLinearLogin : undefined
 
 export const BOT_CONNECT_METHODS = [
-  defineMethod({
-    name: 'bots.connect.start',
-    permission: 'accounts-admin',
-    params: ConnectorConnectStart,
-    handler: async ({ source, switchAccount, addAccess }, context) =>
+  accountsAdminMethod(
+    'bots.connect.start',
+    ConnectorConnectStart,
+    async ({ source, switchAccount, addAccess }, context) =>
       withHostCloudClient(context, (client) =>
         startConnectorTrip(source, client, {
           switchAccount,
@@ -38,27 +38,18 @@ export const BOT_CONNECT_METHODS = [
           ...(source === 'github' && addAccess ? { addAccess } : {})
         })
       )
+  ),
+  accountsAdminMethod('bots.connect.wait', ConnectorConnectWait, async ({ tripId }, context) =>
+    waitConnectorTrip(tripId, context.signal)
+  ),
+  accountsAdminMethod('bots.connect.cancel', ConnectorConnectCancel, async ({ source }) => {
+    cancelConnectorConnect(source)
+    return { cancelled: true }
   }),
-  defineMethod({
-    name: 'bots.connect.wait',
-    permission: 'accounts-admin',
-    params: ConnectorConnectWait,
-    handler: async ({ tripId }, context) => waitConnectorTrip(tripId, context.signal)
-  }),
-  defineMethod({
-    name: 'bots.connect.cancel',
-    permission: 'accounts-admin',
-    params: ConnectorConnectCancel,
-    handler: async ({ source }) => {
-      cancelConnectorConnect(source)
-      return { cancelled: true }
-    }
-  }),
-  defineMethod({
-    name: 'bots.connect.redeem',
-    permission: 'accounts-admin',
-    params: ConnectorConnectRedeemParams,
-    handler: async ({ source, result }, context) => {
+  accountsAdminMethod(
+    'bots.connect.redeem',
+    ConnectorConnectRedeemParams,
+    async ({ source, result }, context) => {
       if (!CONNECTOR_CONNECT_CODE_PATTERN.test(result)) {
         throw new InvalidArgumentError('That is not an Mio connect link.')
       }
@@ -66,5 +57,5 @@ export const BOT_CONNECT_METHODS = [
         redeemConnectorFallback(source, client, result, keepLogin(source))
       )
     }
-  })
+  )
 ]

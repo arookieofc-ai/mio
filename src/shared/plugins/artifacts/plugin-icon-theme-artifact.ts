@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { pluginRelativePathSchema } from '../manifest/plugin-manifest-fields'
 import {
   pickKnownArtifactKeys,
@@ -151,15 +151,13 @@ const svgIndexSchema = lazyZodSchema(() =>
     .max(PLUGIN_ICON_THEME_MAX_SVGS - 1)
 )
 
-const pluginIconThemeMetadataSchema = lazyZodSchema(() =>
-  z.object({
-    id: pluginContentIdSchema,
-    pluginKey: z.string(),
-    label: z.string(),
-    // Optional: older hosts omit it.
-    revision: z.string().optional()
-  })
-)
+const pluginIconThemeMetadataSchema = lazyZodObject(() => ({
+  id: pluginContentIdSchema,
+  pluginKey: z.string(),
+  label: z.string(),
+  // Optional: older hosts omit it.
+  revision: z.string().optional()
+}))
 
 /** Each distinct SVG is sent once; the maps point into `svgs` so rows never repeat image data. */
 const pluginIconThemeRegistrationObjectSchema = lazyZodSchema(() =>

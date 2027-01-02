@@ -2,15 +2,11 @@ import { Gauge, Tag, UserRound } from 'lucide-react'
 import { translateUnassignedLabel } from '@/i18n/unassigned-label'
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import {
-  getLinearStateMarkerStyle,
-  getLinearStatePillStyle
-} from '@/components/task-page/linear/issues/linear-state-pill-style'
+import { getLinearStateMarkerStyle } from '@/components/task-page/linear/issues/linear-state-pill-style'
 import { LinearPriorityIcon } from '@/components/task-page/linear/issues/linear-priority-icon'
 import { getLinearPriorityLabel } from '@/components/task-page/task-page-localized-options'
 import type { Translate } from '@/i18n/use-translate'
 import {
-  LINEAR_EDIT_CHIP_CLASS,
   LinearEditChipAdornment,
   formatLinearEstimateLabel
 } from '@/components/task-page/linear/item-drawer/linear-item-drawer-edit-controls'
@@ -26,12 +22,9 @@ import {
 const propertyRowClass =
   'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-80'
 const propertyIconClass = 'size-4 shrink-0 text-muted-foreground'
+const propertyLabelClass = 'min-w-0 flex-1 truncate'
 
-export function makeLinearIssueEditPopovers(
-  controller: LinearIssueEditController,
-  t: Translate,
-  layout: 'chips' | 'properties'
-) {
+export function makeLinearIssueEditPopovers(controller: LinearIssueEditController, t: Translate) {
   const {
     statePending,
     states,
@@ -53,9 +46,6 @@ export function makeLinearIssueEditPopovers(
     labels
   } = controller
 
-  const properties = layout === 'properties'
-  const buttonClass = properties ? propertyRowClass : LINEAR_EDIT_CHIP_CLASS
-  const labelClass = properties ? 'min-w-0 flex-1 truncate' : 'truncate'
   return {
     state: () => (
       <Popover>
@@ -63,19 +53,14 @@ export function makeLinearIssueEditPopovers(
           <button
             type="button"
             disabled={statePending}
-            className={buttonClass}
-            {...(properties ? {} : { style: getLinearStatePillStyle(localState.color) })}
+            className={propertyRowClass}
             aria-busy={statePending || states.loading}
           >
             <span
-              className={
-                properties
-                  ? 'inline-block size-2.5 shrink-0 rounded-full'
-                  : 'inline-block size-2 shrink-0 rounded-full'
-              }
+              className="inline-block size-2.5 shrink-0 rounded-full"
               style={getLinearStateMarkerStyle(localState.color)}
             />
-            <span className={labelClass}>{localState.name}</span>
+            <span className={propertyLabelClass}>{localState.name}</span>
             <LinearEditChipAdornment loading={states.loading} pending={statePending} />
           </button>
         </PopoverTrigger>
@@ -90,11 +75,11 @@ export function makeLinearIssueEditPopovers(
           <button
             type="button"
             disabled={priorityPending}
-            className={buttonClass}
+            className={propertyRowClass}
             aria-busy={priorityPending}
           >
             <LinearPriorityIcon priority={localPriority} />
-            <span className={labelClass}>{getLinearPriorityLabel(localPriority)}</span>
+            <span className={propertyLabelClass}>{getLinearPriorityLabel(localPriority)}</span>
             <LinearEditChipAdornment pending={priorityPending} />
           </button>
         </PopoverTrigger>
@@ -109,11 +94,13 @@ export function makeLinearIssueEditPopovers(
           <button
             type="button"
             disabled={estimatePending}
-            className={buttonClass}
+            className={propertyRowClass}
             aria-busy={estimatePending}
           >
-            {properties && <Gauge className={propertyIconClass} />}
-            <span className={labelClass}>{formatLinearEstimateLabel(localEstimate, t)}</span>
+            <Gauge className={propertyIconClass} />
+            <span className={propertyLabelClass}>
+              {formatLinearEstimateLabel(localEstimate, t)}
+            </span>
             <LinearEditChipAdornment pending={estimatePending} />
           </button>
         </PopoverTrigger>
@@ -128,26 +115,16 @@ export function makeLinearIssueEditPopovers(
           <button
             type="button"
             disabled={assigneePending}
-            className={buttonClass}
+            className={propertyRowClass}
             aria-busy={assigneePending || members.loading}
           >
-            {properties ? (
-              localAssignee?.avatarUrl ? (
-                <img
-                  src={localAssignee.avatarUrl}
-                  alt=""
-                  className="size-4 shrink-0 rounded-full"
-                />
-              ) : (
-                <UserRound className={propertyIconClass} />
-              )
-            ) : null}
-            <span className={labelClass}>
-              {localAssignee
-                ? localAssignee.displayName
-                : properties
-                  ? translateUnassignedLabel()
-                  : t('auto.components.LinearItemDrawer.d71cd3003e', '+ Assignee')}
+            {localAssignee?.avatarUrl ? (
+              <img src={localAssignee.avatarUrl} alt="" className="size-4 shrink-0 rounded-full" />
+            ) : (
+              <UserRound className={propertyIconClass} />
+            )}
+            <span className={propertyLabelClass}>
+              {localAssignee ? localAssignee.displayName : translateUnassignedLabel()}
             </span>
             <LinearEditChipAdornment loading={members.loading} pending={assigneePending} />
           </button>
@@ -163,7 +140,7 @@ export function makeLinearIssueEditPopovers(
           <button
             type="button"
             disabled={labelsPending}
-            className={buttonClass}
+            className={propertyRowClass}
             aria-label={
               localLabels.length
                 ? t('auto.components.LinearItemDrawer.7f7b89b631', 'Labels: {{value0}}', {
@@ -173,9 +150,9 @@ export function makeLinearIssueEditPopovers(
             }
             aria-busy={labelsPending || labels.loading}
           >
-            {properties && <Tag className={propertyIconClass} />}
-            <span className={labelClass}>
-              {!properties || localLabels.length
+            <Tag className={propertyIconClass} />
+            <span className={propertyLabelClass}>
+              {localLabels.length
                 ? labelSummary
                 : t('auto.components.LinearItemDrawer.23886c7eec', 'Add label')}
             </span>

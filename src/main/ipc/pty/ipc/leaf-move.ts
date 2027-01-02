@@ -1,12 +1,9 @@
-import { getPtyIpc } from '../pty-host-bindings'
 import type { Store } from '../../../persistence/loading-store/store'
 import type { MioRuntimeService } from '../../../runtime/mio-runtime'
 import { rekeyMovedPaneOwners } from '../../../runtime/terminal/identity/moved-pane-owner-rekey'
-import { commitRelayedPaneMove } from '../../../window/renderer-relays/terminal-pane-move-commit-fence'
-import {
-  isTerminalLeafMoveRequest,
-  type TerminalLeafMoveRequest,
-  type TerminalLeafMoveResult
+import type {
+  TerminalLeafMoveRequest,
+  TerminalLeafMoveResult
 } from '../../../../shared/workspace-layout/terminal-topology/terminal-leaf-move'
 
 /** Durable move first; agent-status and orchestration keys follow only a committed move. */
@@ -39,18 +36,4 @@ export async function commitLeafMoveAndRekey(
   }
   rekeyMovedPaneOwners(deps.runtime, { ...request, ptyId: result.ptyId })
   return result
-}
-
-export function installPtyLeafMoveIpcHandler(deps: {
-  store?: Store
-  runtime?: MioRuntimeService
-}): void {
-  getPtyIpc().handle('pty:moveLeafToNewTab', async (event, args: unknown) => {
-    if (!isTerminalLeafMoveRequest(args)) {
-      return { status: 'refused', reason: 'invalid_request' } satisfies TerminalLeafMoveResult
-    }
-    return commitRelayedPaneMove(event.sender, args.targetTabId, () =>
-      commitLeafMoveAndRekey(deps, args)
-    )
-  })
 }

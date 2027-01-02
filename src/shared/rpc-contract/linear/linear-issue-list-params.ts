@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { OptionalFiniteNumber, OptionalString } from '../rpc-param-primitives'
 import { LinearIssueAttributeFilterSchema } from './linear-issue-attribute-filter-params'
 
@@ -15,29 +15,25 @@ export const LegacyListIssues = lazyZodSchema(() =>
     .optional()
 )
 
-export const McpListIssues = lazyZodSchema(() =>
-  z
-    .object({
-      team: OptionalString,
-      cycle: OptionalString,
-      label: OptionalString,
-      limit: z.number().int().min(1).max(250).optional(),
-      query: OptionalString,
-      state: OptionalString,
-      cursor: OptionalString,
-      orderBy: z.enum(['createdAt', 'updatedAt']).optional(),
-      project: OptionalString,
-      release: OptionalString,
-      assignee: OptionalString,
-      delegate: OptionalString,
-      parentId: OptionalString,
-      priority: z.number().int().min(0).max(4).optional(),
-      createdAt: OptionalString,
-      updatedAt: OptionalString,
-      includeArchived: z.boolean().optional(),
-      workspaceId: OptionalString
-    })
-    .strict()
-)
+export const McpListIssues = lazyStrictZodObject(() => ({
+  team: OptionalString,
+  cycle: OptionalString,
+  label: OptionalString,
+  limit: z.number().int().min(1).max(250).optional(),
+  query: OptionalString,
+  state: OptionalString,
+  cursor: OptionalString,
+  orderBy: z.enum(['createdAt', 'updatedAt']).optional(),
+  project: OptionalString,
+  release: OptionalString,
+  assignee: OptionalString,
+  delegate: OptionalString,
+  parentId: OptionalString,
+  priority: z.number().int().min(0).max(4).optional(),
+  createdAt: OptionalString,
+  updatedAt: OptionalString,
+  includeArchived: z.boolean().optional(),
+  workspaceId: OptionalString
+}))
 
 export const ListIssues = lazyZodSchema(() => z.union([McpListIssues, LegacyListIssues]))

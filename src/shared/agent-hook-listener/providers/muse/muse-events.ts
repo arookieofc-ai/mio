@@ -1,8 +1,5 @@
 import { isAskUserQuestionTool } from '../../../agent-status/lifecycle/agent-question-answered-intent'
-import {
-  normalizeAgentStatusPayload,
-  type ParsedAgentStatusPayload
-} from '../../../agent-status/contracts/agent-status-types'
+import { normalizeAgentStatusPayload } from '../../../agent-status/contracts/agent-status-types'
 import {
   agentChildWorkLiveness,
   type AgentChildWorkLiveness
@@ -19,7 +16,11 @@ import {
   resolveToolState,
   shouldIgnoreCompactContinuationUserPromptSubmit
 } from '../../prompt-fields'
-import { extractToolFields, isNewTurnEvent } from '../../provider-event-routing'
+import {
+  extractToolFields,
+  isNewTurnEvent,
+  type HookNormalizer
+} from '../../provider-event-routing'
 import { readString } from '../../tool-input-preview'
 
 // Reminders use role names (skill-reminder); spawned children use UUIDs.
@@ -63,13 +64,13 @@ export function hasMuseSessionLog(state: HookListenerState, paneKey: string): bo
   return state.musePaneStateByPaneKey.get(paneKey)?.log !== undefined
 }
 
-export function normalizeMuseEvent(
-  state: HookListenerState,
-  eventName: unknown,
-  promptText: string,
-  paneKey: string,
-  hookPayload: Record<string, unknown>
-): ParsedAgentStatusPayload | null {
+export const normalizeMuseEvent: HookNormalizer = function (
+  state,
+  eventName,
+  promptText,
+  paneKey,
+  hookPayload
+) {
   if (shouldIgnoreCompactContinuationUserPromptSubmit(eventName, promptText)) {
     return null
   }

@@ -10,6 +10,7 @@ import type { AgentKind } from '../../../shared/telemetry/schemas/telemetry-prop
 import type { LegacyPaneKeyAliasEntry } from '../../../shared/mio-profiles/persisted-state-types'
 import type { CodexRemoteRosterAuthority } from '../../../shared/agent-hook-listener/providers/codex/codex-state'
 import type { AgentHookSource } from '../../../shared/agent-hook-listener/transport/agent-hook-relay'
+import type { AgentProcessIdentity } from '../../../shared/agent-status/process/agent-process-presence'
 
 export type HookServerStartOptions = {
   env?: string
@@ -24,12 +25,24 @@ export type HookServerStartOptions = {
 
 export type AgentStatusDispositionEvent = {
   source?: AgentHookSource
+  /** Distinguish absent legacy source from unknown or malformed wire values. */
   rawSource?: unknown
   hookEventName?: string
   isReplay?: boolean
   hasExplicitPrompt?: boolean
+  /** A new native turn id opened a turn ahead of its prompt event. */
+  opensTurn?: boolean
   launchToken?: string
+  /** Host/workspace provenance matched internally to a retained authority commitment. */
   retainedLaunchTokenHash?: string
+  /** Foreground argv proves a fresh agent command. */
+  processNewTurn?: boolean
+  /** Local hook sender process, checked against this host's cached pane-root verdict. */
+  localProcess?: AgentProcessIdentity
+  /** Execution host proved the sender is this pane's live foreground root agent process. */
+  processRooted?: boolean
+  /** Execution host cannot bind process roots (e.g. Windows), so live SessionStart cannot prove root. */
+  rootEvidenceUnavailable?: boolean
 }
 
 /** Ingest-only fields, stripped before the row is stored. */
@@ -114,13 +127,6 @@ export type AgentHookStatusFreshnessObservation = AgentHookStatusChangeEntry & {
   terminalHandle?: string
 }
 
-export type AgentHookProviderSessionIdentity = {
-  paneKey: string
-  sessionId: string
-  transcriptPath?: string
-  worktreeId?: string
-}
-
 export type AgentHookAuthorityEvidence = Readonly<{
   paneKey: string
   launchTokenHash: string
@@ -137,9 +143,6 @@ export type AgentHookAuthorityAttestation = Readonly<{
 
 export type StatusChangeListener = (statuses: AgentHookStatusChangeEntry[]) => void
 export type StatusFreshnessListener = (status: AgentHookStatusFreshnessObservation) => void
-export type ProviderSessionChangeListener = (
-  providerSessions: AgentHookProviderSessionIdentity[]
-) => void
 export type AgentHookStatusRowIdentity = {
   providerSession?: EnrichedAgentHookEventPayload['providerSession']
   agentType?: EnrichedAgentHookEventPayload['payload']['agentType']
@@ -153,7 +156,6 @@ export type AgentHookStatusRowMutation = {
 }
 export type StatusRowMutationListener = (mutation: AgentHookStatusRowMutation) => void
 export type PaneStatusClearListener = (clear: AgentStatusClearIpcPayload) => void
-export type StatusDropListener = (paneKey: string) => void
 export type PaneKeyAliasPersistenceListener = (entries: LegacyPaneKeyAliasEntry[]) => void
 
 export type PaneKeyAliasEntry = {
@@ -167,7 +169,6 @@ export type RetiredPaneAlias = { physicalPaneKey: string; entry: PaneKeyAliasEnt
 export type RetiredPaneFence = {
   paneKeys: readonly string[]
   aliases: readonly RetiredPaneAlias[]
-  closed?: true
   retirementIdsByPaneKey: Record<string, string>
 }
 
@@ -202,4 +203,3 @@ export type NormalizedLocalHook = {
 }
 
 export type ServerStatusLineListener = ((event: ClaudeStatusLineRateLimits) => void) | null
-export type ServerAgentStatusListener = ((payload: EnrichedAgentHookEventPayload) => void) | null

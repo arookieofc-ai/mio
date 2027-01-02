@@ -130,33 +130,6 @@ export abstract class MioRuntimeWithHasRecentTerminalOutputPath extends MioRunti
     return this.terminalFitOverrides.get(ptyId) ?? null
   }
 
-  getAllTerminalFitOverrides(): Map<
-    string,
-    { mode: 'mobile-fit' | 'remote-desktop-fit'; cols: number; rows: number }
-  > {
-    const result = new Map<
-      string,
-      { mode: 'mobile-fit' | 'remote-desktop-fit'; cols: number; rows: number }
-    >()
-    for (const [ptyId, override] of this.terminalFitOverrides) {
-      result.set(ptyId, { mode: override.mode, cols: override.cols, rows: override.rows })
-    }
-    for (const ptyId of this.remoteDesktopFloor.ownerPtyIds()) {
-      if (result.has(ptyId)) {
-        continue
-      }
-      const size = this.getTerminalSize(ptyId)
-      if (size) {
-        result.set(ptyId, { mode: 'remote-desktop-fit', ...size })
-      }
-    }
-    return result
-  }
-
-  getAllTerminalDrivers(): Map<string, RuntimeTerminalDriverState> {
-    return this.terminalDrivers.getAll()
-  }
-
   getBrowserRemoteViewerPages(): string[] {
     return this.edgeCommands.getBrowserRemoteViewerPages()
   }

@@ -51,25 +51,6 @@ export async function isCheckoutMarkerAbsentForArchiveHook(
   }
 }
 
-/** True only while the exact accepted `.git` marker file still exists at the checkout path. */
-export async function isAcceptedMarkerStillPresent(
-  worktreePath: string,
-  expectedMarker: string | undefined,
-  options: LocalWorktreeFilesystemOptions
-): Promise<boolean> {
-  if (expectedMarker === undefined) {
-    return false
-  }
-  const current = await readCheckoutMarkerState(worktreePath, options)
-  if (current.kind === 'absent') {
-    return false
-  }
-  if (current.kind !== 'file' || current.identity !== expectedMarker) {
-    throw differentCheckoutAtPathError(worktreePath)
-  }
-  return true
-}
-
 export async function readCheckoutRootState(
   worktreePath: string,
   options: LocalWorktreeFilesystemOptions = {}

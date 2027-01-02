@@ -36,70 +36,15 @@ import { MiodCatalogImportPersistence } from '../migrating-miod-catalog/miod-cat
 import { MiodMigrationBlobInstallPersistence } from '../migrating-miod-catalog/blob-transfer/miod-migration-blob-install-persistence'
 import { AttentionEventPersistence } from './attention-state/attention-event-persistence'
 
-export type StoreDomainOperations = WriteSchedulingOperations &
-  PrimaryStateWriteOperations &
-  ProjectCollectionOperations &
-  RepoLifecycleOperations &
-  MobileTabSelectionPersistence &
-  BotPersistence &
-  RemoteLayoutSnapshotPersistence &
-  HostRepoCatalogSnapshotPersistence &
-  PairedPortForwardPersistence &
-  SparsePresetPersistence &
-  AutomationPersistence &
-  MetadataLineageOperations &
-  CrossStoreLineagePersistence &
-  FolderParentLineagePersistence &
-  WorktreeIdentityAdoption &
-  ProfilePreferences &
-  SessionHostPartitionOperations &
-  SessionSnapshotOperations &
-  PtyBindingPersistenceOperations &
-  LayoutCommandPersistence &
-  SshProfileOperations &
-  RetiredWorktreeNamePersistence &
-  SshLeaseRecoveryOperations &
-  MiodSourceExportPersistence &
-  MiodCatalogImportPersistence &
-  MiodMigrationBlobInstallPersistence &
-  AttentionEventPersistence &
-  WriteFlushBarrierOperations
+type DomainOperations<Classes extends readonly unknown[]> = Classes extends readonly [
+  { prototype: infer Domain },
+  ...infer Rest
+]
+  ? Domain & DomainOperations<Rest>
+  : unknown
 
-export type StoreDomains = {
-  adaptation: LoadedStateAdaptationOperations
-  cohorts: LoadedCohortMigrationOperations
-  loader: LoadedStateParsingOperations
-  serialization: StateSerializationSecretHandlingOperations
-  writes: PrimaryStateWriteOperations
-  scheduling: WriteSchedulingOperations
-  flushBarriers: WriteFlushBarrierOperations
-  preferences: ProfilePreferences
-  repos: RepoLifecycleOperations
-  bindingRecovery: TerminalBindingRecoveryOperations
-  sessions: SessionHostPartitionOperations
-  sessionSnapshots: SessionSnapshotOperations
-  metadata: MetadataLineageOperations
-  crossStoreLineage: CrossStoreLineagePersistence
-  folderParentLineage: FolderParentLineagePersistence
-  worktreeIdentityAdoption: WorktreeIdentityAdoption
-  projects: ProjectCollectionOperations
-  automations: AutomationPersistence
-  mobileTabSelections: MobileTabSelectionPersistence
-  bots: BotPersistence
-  remoteLayoutSnapshots: RemoteLayoutSnapshotPersistence
-  hostRepoCatalogSnapshots: HostRepoCatalogSnapshotPersistence
-  pairedPortForwards: PairedPortForwardPersistence
-  sparsePresets: SparsePresetPersistence
-  ptyBindings: PtyBindingPersistenceOperations
-  layoutCommands: LayoutCommandPersistence
-  sshProfiles: SshProfileOperations
-  retiredWorktreeNames: RetiredWorktreeNamePersistence
-  sshLeases: SshLeaseRecoveryOperations
-  miodSourceExport: MiodSourceExportPersistence
-  miodCatalogImports: MiodCatalogImportPersistence
-  miodMigrationBlobInstalls: MiodMigrationBlobInstallPersistence
-  attentionEvents: AttentionEventPersistence
-}
+export type StoreDomainOperations = DomainOperations<typeof STORE_DOMAIN_OPERATION_CLASSES>
+export type StoreDomains = ReturnType<typeof createStoreDomains>
 
 export const STORE_DOMAIN_OPERATION_CLASSES = [
   WriteSchedulingOperations,
@@ -142,7 +87,7 @@ export function installStoreDomainContexts(target: Store, domains: StoreDomains)
   }
 }
 
-export function createStoreDomains(runtime: StoreRuntimeState): StoreDomains {
+export function createStoreDomains(runtime: StoreRuntimeState) {
   const adaptation = new LoadedStateAdaptationOperations(runtime)
   const cohorts = new LoadedCohortMigrationOperations(runtime)
   const loader = new LoadedStateParsingOperations(runtime, cohorts)

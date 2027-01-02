@@ -1,41 +1,21 @@
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
-import { toRuntimeWorktreeSelector } from '../../../runtime/rpc/targets/runtime-worktree-selector'
-import { resolveRuntimeWorktreeByPath } from '../workspaces/web-runtime-worktree-catalog'
-import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
+import { callGitWorktreeRpc } from './web-git-write-rpc'
 
 export function createGitHistoryApi(): Pick<PreloadApi['git'], 'history' | 'refs' | 'blame'> {
   return {
-    refs: async ({ worktreePath, query }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.refs', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        query
-      })
-    },
-    history: async ({ worktreePath, limit, baseRef, branchOnly, skip, refs, historyToken }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.history', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
+    refs: async ({ worktreePath, query }) =>
+      callGitWorktreeRpc('git.refs', worktreePath, { query }),
+    history: async ({ worktreePath, limit, baseRef, branchOnly, skip, refs, historyToken }) =>
+      callGitWorktreeRpc('git.history', worktreePath, {
         limit,
         baseRef,
         branchOnly,
         refs,
         historyToken,
         skip
-      })
-    },
-    blame: async ({ worktreePath, filePath, knownHeadOid }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult(
-        'git.blame',
-        {
-          worktree: toRuntimeWorktreeSelector(worktree.id),
-          filePath,
-          knownHeadOid
-        },
-        // Large files with long history take seconds to blame, past the 30s default.
-        120_000
-      )
-    }
+      }),
+    // Large files with long history take seconds to blame, past the 30s default.
+    blame: async ({ worktreePath, filePath, knownHeadOid }) =>
+      callGitWorktreeRpc('git.blame', worktreePath, { filePath, knownHeadOid }, 120_000)
   }
 }

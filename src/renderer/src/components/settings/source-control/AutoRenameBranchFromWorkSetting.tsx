@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import type {
   SourceControlAiSettingsPatch,
   SourceControlAiSettings
@@ -30,9 +31,7 @@ import { Trans } from 'react-i18next'
 import { i18n } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 
-type AutoRenameBranchFromWorkSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
+type AutoRenameBranchFromWorkSettingProps = SettingsBinding<void | Promise<void>> & {
   writeSourceControlAiSettings: (patch: SourceControlAiSettingsPatch) => Promise<void>
   forceVisible?: boolean
   onBranchPromptDirtyChange?: (dirty: boolean) => void

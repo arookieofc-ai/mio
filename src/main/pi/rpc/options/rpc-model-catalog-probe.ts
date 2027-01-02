@@ -11,7 +11,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../../shared/schema/lazy-zod-schema'
 import { requireLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { resolveCliCommand } from '../../../../shared/shell/command-resolution/node-cli-command-resolution'
 import {
@@ -40,12 +40,10 @@ import { piRpcModelSchema } from './rpc-model-schema'
 
 export type PiSessionlessProbeConnection = PiRpcRequester & { close(): Promise<unknown> }
 
-const discoveryStateSchema = lazyZodSchema(() =>
-  z.object({
-    model: piRpcModelSchema.pick({ provider: true, id: true }).nullish(),
-    thinkingLevel: z.unknown().optional()
-  })
-)
+const discoveryStateSchema = lazyZodObject(() => ({
+  model: piRpcModelSchema.pick({ provider: true, id: true }).nullish(),
+  thinkingLevel: z.unknown().optional()
+}))
 
 export type PiModelCatalogProbeDeps = {
   resolveSavedEnvironment?: () => Promise<NodeJS.ProcessEnv>

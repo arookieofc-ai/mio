@@ -9,11 +9,7 @@ import {
   writeArtifactFileWhileCurrent
 } from './artifact-guarded-secure-write'
 import { getMioProfileDirectory } from '../mio-profiles/profile-storage-paths'
-import {
-  pruneRecords,
-  type ArtifactShareRecord,
-  type ArtifactShareScope
-} from './artifact-share-record-retention'
+import { pruneRecords, type ArtifactShareRecord } from './artifact-share-record-retention'
 import {
   artifactSharesPrunedOnRead,
   parseArtifactShareRecordFile,
@@ -60,58 +56,6 @@ async function readRecordsAsync(
   return parseArtifactShareRecordFile(text, preserveExpired, true)
 }
 
-const prunesQueued = new Set<string>()
-
-/** Lookups never write: the rows one dropped are written by a single queued change, held to the
- *  lifecycle it saw so a sign-out's clear is never undone. */
-function persistPrune(profileId: string, userDataPath: string): void {
-  const path = recordPath(profileId, userDataPath)
-  if (prunesQueued.has(path)) {
-    return
-  }
-  const lifecycle = captureArtifactShareLifecycle(profileId, userDataPath)
-  prunesQueued.add(path)
-  const assertCurrent = (): void => {
-    if (!isArtifactShareLifecycleCurrent(profileId, userDataPath, lifecycle)) {
-      throw new Error('Artifact share records were cleared before the prune was written.')
-    }
-  }
-  void changeRecords(profileId, userDataPath, assertCurrent, { durable: false }, () => false)
-    // A later read or change prunes again.
-    .catch(() => undefined)
-    .finally(() => prunesQueued.delete(path))
-}
-
-function matchesScope(record: ArtifactShareRecord, scope: ArtifactShareScope): boolean {
-  return (
-    matchesScopeIdentity(record, scope) &&
-    (record.cloudOrganizationId === undefined ||
-      record.cloudOrganizationId === scope.cloudOrganizationId)
-  )
-}
-
-function matchesScopeIdentity(record: ArtifactShareRecord, scope: ArtifactShareScope): boolean {
-  return (
-    record.cloudUserId === scope.cloudUserId &&
-    record.cloudProfileId === scope.cloudProfileId &&
-    record.apiOrigin === scope.apiOrigin
-  )
-}
-
-export async function getArtifactShareRecord(
-  profileId: string,
-  userDataPath: string,
-  sourceKey: string,
-  scope: ArtifactShareScope
-): Promise<ArtifactShareRecord | null> {
-  const records = await readRecordsAsync(profileId, userDataPath)
-  if (artifactSharesPrunedOnRead.has(records)) {
-    persistPrune(profileId, userDataPath)
-  }
-  const record = records.shares[sourceKey]
-  return record && matchesScope(record, scope) ? record : null
-}
-
 /** Read, change and write the record file one change at a time. `assertCurrent` holds the
  *  change to the account and record lifecycle it started under, before it reads and as it
  *  publishes, so a sign-out's clear is never undone by a change queued before it. */
@@ -146,62 +90,6 @@ export function saveArtifactShareRecord(
   return changeRecords(profileId, userDataPath, assertCurrent, { durable: true }, (records) => {
     records.shares[sourceKey] = { ...record, savedAt: Date.now() }
     records.shares = pruneRecords(records.shares, Date.now()).shares
-    return true
-  })
-}
-
-export function refreshArtifactShareRecordExpiration(
-  profileId: string,
-  userDataPath: string,
-  sourceKey: string,
-  scope: ArtifactShareScope,
-  expected: { slug: string; editToken: string },
-  expiresAt: string,
-  assertCurrent: () => void
-): Promise<void> {
-  const preserveExpired = { sourceKey, ...expected }
-  return changeRecords(
-    profileId,
-    userDataPath,
-    assertCurrent,
-    { durable: false, preserveExpired },
-    (records) => {
-      const current = records.shares[sourceKey]
-      if (
-        !current ||
-        !matchesScope(current, scope) ||
-        current.slug !== expected.slug ||
-        current.editToken !== expected.editToken
-      ) {
-        return false
-      }
-      records.shares[sourceKey] = {
-        ...current,
-        cloudOrganizationId: scope.cloudOrganizationId,
-        expiresAt,
-        savedAt: Date.now()
-      }
-      return true
-    }
-  )
-}
-
-export function removeArtifactShareRecords(
-  profileId: string,
-  userDataPath: string,
-  scope: ArtifactShareScope,
-  match: { sourceKey?: string; slug?: string },
-  assertCurrent: () => void
-): Promise<void> {
-  return changeRecords(profileId, userDataPath, assertCurrent, { durable: true }, (records) => {
-    for (const [sourceKey, record] of Object.entries(records.shares)) {
-      if (
-        matchesScope(record, scope) &&
-        (match.slug === record.slug || (match.slug === undefined && match.sourceKey === sourceKey))
-      ) {
-        delete records.shares[sourceKey]
-      }
-    }
     return true
   })
 }

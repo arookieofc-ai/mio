@@ -1,24 +1,20 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../../../shared/schema/lazy-zod-schema'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import { AGENT_TYPE_MAX_LENGTH } from '../../../../../shared/agent-status/contracts/agent-status-field-normalization'
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { salvagedOptional } from '../../../../../shared/validation/zod-salvage'
 
 const object = lazyZodSchema(() => z.record(z.string(), z.unknown()))
-const selection = lazyZodSchema(() =>
-  z.object({
-    agent: salvagedOptional('agent', z.string().min(1).max(AGENT_TYPE_MAX_LENGTH).nullable()),
-    model: salvagedOptional('model', z.string().nullable()),
-    effort: salvagedOptional('effort', z.string().nullable())
-  })
-)
-const launch = lazyZodSchema(() =>
-  z.object({
-    requested: salvagedOptional('requested', selection),
-    effective: salvagedOptional('effective', selection)
-  })
-)
+const selection = lazyZodObject(() => ({
+  agent: salvagedOptional('agent', z.string().min(1).max(AGENT_TYPE_MAX_LENGTH).nullable()),
+  model: salvagedOptional('model', z.string().nullable()),
+  effort: salvagedOptional('effort', z.string().nullable())
+}))
+const launch = lazyZodObject(() => ({
+  requested: salvagedOptional('requested', selection),
+  effective: salvagedOptional('effective', selection)
+}))
 
 /** Display knowledge is independent of executable launch choices and independently salvageable. */
 export function workerLaunchAgent(value: unknown): string | null {

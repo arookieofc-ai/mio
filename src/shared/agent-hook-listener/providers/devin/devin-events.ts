@@ -1,18 +1,15 @@
-import {
-  normalizeAgentStatusPayload,
-  type ParsedAgentStatusPayload
-} from '../../../agent-status/contracts/agent-status-types'
-import { clearPaneTurnCacheState, type HookListenerState } from '../../listener-state'
-import { resolveProviderTurnFields } from '../../provider-event-routing'
+import { normalizeAgentStatusPayload } from '../../../agent-status/contracts/agent-status-types'
+import { clearPaneTurnCacheState } from '../../listener-state'
+import { resolveProviderTurnFields, type HookNormalizer } from '../../provider-event-routing'
 
 // Why: Devin uses Claude-compatible payloads but its own lifecycle event set; normalize those event names while keeping Devin attribution.
-export function normalizeDevinEvent(
-  state: HookListenerState,
-  eventName: unknown,
-  promptText: string,
-  paneKey: string,
-  hookPayload: Record<string, unknown>
-): ParsedAgentStatusPayload | null {
+export const normalizeDevinEvent: HookNormalizer = function (
+  state,
+  eventName,
+  promptText,
+  paneKey,
+  hookPayload
+) {
   if (eventName === 'SessionStart') {
     // Why: Devin emits SessionStart on idle TUI open/resume; mapping it to 'working' showed a spinner before the user typed, so only UserPromptSubmit/tool activity may create a row.
     clearPaneTurnCacheState(state, paneKey)

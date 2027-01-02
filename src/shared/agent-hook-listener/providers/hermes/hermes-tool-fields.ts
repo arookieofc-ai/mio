@@ -1,11 +1,6 @@
 import type { ToolSnapshot } from '../../listener-event'
 import {
-  deriveFallbackToolInputPreview,
-  deriveToolInputPreview,
-  hasAnyOwnField,
-  toolUpdate
-} from '../../tool-input-preview'
-import {
+  toolUpdateFromFields,
   extractToolResponseText,
   readFirstString,
   setToolOutputMessage
@@ -26,27 +21,10 @@ export function extractHermesToolFields(
       (eventName === 'pre_approval_request' || eventName === 'post_approval_response'
         ? 'approval'
         : undefined)
-    const toolInput =
-      deriveToolInputPreview(toolName, hookPayload.tool_input) ??
-      deriveToolInputPreview(toolName, hookPayload.args) ??
-      deriveToolInputPreview(toolName, hookPayload.input) ??
-      // Why: Hermes has many tool names; fall back to obvious arg fields so a new name still shows a value, not a blank row.
-      deriveFallbackToolInputPreview(hookPayload.tool_input) ??
-      deriveFallbackToolInputPreview(hookPayload.args) ??
-      deriveFallbackToolInputPreview(hookPayload.input) ??
-      readFirstString(hookPayload, ['command', 'description'])
-    const update: ToolSnapshot = toolUpdate(
-      { toolName, toolInput },
-      {
-        hasToolInputField: hasAnyOwnField(hookPayload, [
-          'tool_input',
-          'args',
-          'input',
-          'command',
-          'description'
-        ])
-      }
-    )
+    const update = toolUpdateFromFields(toolName, hookPayload, ['tool_input', 'args', 'input'], {
+      allowFallback: true,
+      textFields: ['command', 'description']
+    })
     if (eventName === 'post_tool_call') {
       setToolOutputMessage(
         update,

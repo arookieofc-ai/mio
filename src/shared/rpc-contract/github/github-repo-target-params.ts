@@ -1,41 +1,33 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { normalizeGhAccountBinding } from '../../github/accounts/account-binding'
 import { OptionalBoolean, OptionalString, requiredString } from '../rpc-param-primitives'
 import { OptionalExecutionHostId } from '../workspaces/worktree-params'
 
-export const RepoSelector = lazyZodSchema(() =>
-  z.object({
-    repo: requiredString('Missing repo selector')
-  })
-)
+export const RepoSelector = lazyZodObject(() => ({
+  repo: requiredString('Missing repo selector')
+}))
+
+const extendRepoSelector = lazyZodExtender(() => RepoSelector)
 
 /** `repo.show`: `repoHostId` narrows a repo id set up on several hosts; older hosts drop it. */
-export const RepoShow = lazyZodSchema(() =>
-  RepoSelector.extend({ repoHostId: OptionalExecutionHostId })
-)
+export const RepoShow = extendRepoSelector(() => ({ repoHostId: OptionalExecutionHostId }))
 
 /** `repo.issueCommandRead`: `wakeWslDistro` marks a launch, which may start a stopped WSL distro; older hosts drop it. */
-export const RepoIssueCommandRead = lazyZodSchema(() =>
-  RepoSelector.extend({ wakeWslDistro: OptionalBoolean })
-)
+export const RepoIssueCommandRead = extendRepoSelector(() => ({ wakeWslDistro: OptionalBoolean }))
 
 export const GitHubRepoIssueSource = lazyZodSchema(() =>
   RepoShow.extend({ preference: z.enum(['auto', 'origin', 'upstream']).optional() })
 )
 
-export const SlugRepo = lazyZodSchema(() =>
-  z.object({
-    owner: requiredString('Missing owner'),
-    repo: requiredString('Missing repo'),
-    // Preserve Enterprise host through parsing for host-qualified gh requests.
-    host: OptionalString
-  })
-)
+export const SlugRepo = lazyZodObject(() => ({
+  owner: requiredString('Missing owner'),
+  repo: requiredString('Missing repo'),
+  // Preserve Enterprise host through parsing for host-qualified gh requests.
+  host: OptionalString
+}))
 
-export const RepoWithGitHubTarget = lazyZodSchema(() =>
-  RepoSelector.extend({ ownerRepo: SlugRepo.optional() })
-)
+export const RepoWithGitHubTarget = extendRepoSelector(() => ({ ownerRepo: SlugRepo.optional() }))
 
 export const OptionalGhAccountExpectation = lazyZodSchema(() =>
   z

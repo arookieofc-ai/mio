@@ -151,31 +151,13 @@ export function getLinearIssueGroup(
   }
 }
 
-export function groupLinearIssues(
-  issues: LinearIssue[],
-  groupBy: LinearGroupBy,
-  orderBy: LinearOrderBy,
-  t: Translate,
-  colors: MobilePalette
-): LinearIssueSection[] {
-  return groupOrderedLinearIssues(sortLinearIssues(issues, orderBy), groupBy, t, colors)
-}
-
 export function groupSortedLinearIssues(
   issues: readonly LinearIssue[],
   groupBy: LinearGroupBy,
   t: Translate,
   colors: MobilePalette
 ): LinearIssueSection[] {
-  return groupOrderedLinearIssues([...issues], groupBy, t, colors)
-}
-
-function groupOrderedLinearIssues(
-  sorted: LinearIssue[],
-  groupBy: LinearGroupBy,
-  t: Translate,
-  colors: MobilePalette
-): LinearIssueSection[] {
+  const sorted = [...issues]
   if (groupBy === 'none') {
     return [
       {

@@ -6,13 +6,13 @@ import { botLarkCalls } from '@/lib/bot-connector-host-calls'
 import {
   BOT_MAX_MEMBERS,
   botLarkApps,
-  botMembersFrom,
   larkMembersOf,
   type Bot,
   type BotLarkLink
 } from '../../../../../shared/bot-types'
 import { BOT_LARK_OFF } from '../../../../../shared/connector-bot-lark-contract'
 import type { BotWhoCanAskService } from '../BotWhoCanAskList'
+import { orphanedConnectorMembers, workspaceWhoCanAskCopy } from '../who-can-ask-workspace-copy'
 import { botLarkErrorMessage } from './bot-lark-copy'
 
 /**
@@ -38,9 +38,7 @@ export function useLarkWhoCanAsk(bot: Bot, app?: BotLarkLink): BotWhoCanAskServi
     (): BotWhoCanAskService => ({
       listed: (members) =>
         appId === null
-          ? botMembersFrom(members, 'lark').filter(
-              (member) => !liveAppIds.has(member.workspaceId ?? '')
-            )
+          ? orphanedConnectorMembers(members, 'lark', liveAppIds)
           : larkMembersOf(members, appId),
       stamp: appId === null ? { source: 'lark' } : { source: 'lark', workspaceId: appId },
       max: BOT_MAX_MEMBERS,
@@ -65,22 +63,14 @@ export function useLarkWhoCanAsk(bot: Bot, app?: BotLarkLink): BotWhoCanAskServi
                 : { ok: false as const, error: result.error }
             },
       errorMessage: (code) => botLarkErrorMessage(code, hostName),
-      searchPlaceholder: t('bots.whoCanAsk.searchIn', 'Search people in {{workspace}}', {
-        workspace: place
-      }),
-      peopleHeading: t('bots.whoCanAsk.peopleIn', 'People in {{workspace}}', {
-        workspace: place
-      }),
-      noMatch: (query) => ({
-        title: t('bots.whoCanAsk.noOneNamed', 'No one named “{{query}}” in {{workspace}}', {
-          query,
-          workspace: place
-        }),
-        detail: t(
+      ...workspaceWhoCanAskCopy(
+        t,
+        place,
+        t(
           'bots.lark.whoCanAsk.noMatchDetail',
           'People in your Feishu/Lark tenant can be added. Anyone else gets a public reply to ask you.'
         )
-      }),
+      ),
       ownerId,
       ownerName,
       kind: 'lark',

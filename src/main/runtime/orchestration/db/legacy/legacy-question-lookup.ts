@@ -111,16 +111,12 @@ export function resolveLegacyWorkerCoordinatorDelivery(
     : { to: retainedCoordinatorHandle, contract: 'legacy_direct' }
 }
 
-export type LegacyQuestionLookupMethods = {
-  findPendingLegacyQuestions: typeof findPendingLegacyQuestions
-  findLegacyQuestionsBySemanticIdentity: typeof findLegacyQuestionsBySemanticIdentity
-  resolveLegacyWorkerCoordinatorDelivery: typeof resolveLegacyWorkerCoordinatorDelivery
-}
-
-export function attachLegacyQuestionLookup(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
+export function legacyQuestionLookupMethods() {
+  return {
     findPendingLegacyQuestions,
     findLegacyQuestionsBySemanticIdentity,
     resolveLegacyWorkerCoordinatorDelivery
-  })
+  }
 }
+
+export type LegacyQuestionLookupMethods = ReturnType<typeof legacyQuestionLookupMethods>

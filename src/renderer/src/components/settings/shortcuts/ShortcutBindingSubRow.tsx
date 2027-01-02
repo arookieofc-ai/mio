@@ -10,22 +10,8 @@ type ShortcutBindingSubRowProps = Omit<
 }
 
 // Align extra bindings with the command row’s recorder.
-export function ShortcutBindingSubRow({
-  actionId,
-  title,
-  platform,
-  isDigitIndex,
-  binding,
-  bindingIndex,
-  bindingCount,
-  recording,
-  isAppendSlot = false,
-  onStartRecording,
-  onCancelRecording,
-  onCapture,
-  onClearError,
-  onRemove
-}: ShortcutBindingSubRowProps): React.JSX.Element {
+export function ShortcutBindingSubRow(props: ShortcutBindingSubRowProps): React.JSX.Element {
+  const { isAppendSlot = false } = props
   return (
     <div className="group/binding flex min-h-8 items-center gap-1 rounded-md py-0.5 pr-2 pl-5 transition-colors hover:bg-accent/30">
       <div className="min-w-0 flex-1" />
@@ -35,28 +21,28 @@ export function ShortcutBindingSubRow({
       ) : (
         <div className="can-hover:opacity-0 shrink-0 transition-opacity group-hover/binding:opacity-100 group-focus-within/binding:opacity-100">
           <ShortcutRemoveButton
-            actionId={actionId}
-            title={title}
-            bindingIndex={bindingIndex}
-            onRemove={onRemove}
+            actionId={props.actionId}
+            title={props.title}
+            bindingIndex={props.bindingIndex}
+            onRemove={props.onRemove}
           />
         </div>
       )}
       <div className="shrink-0">
         <ShortcutRecorderButton
-          actionId={actionId}
-          title={title}
-          platform={platform}
-          isDigitIndex={isDigitIndex}
-          binding={binding}
-          bindingIndex={bindingIndex}
-          bindingCount={bindingCount}
-          recording={recording}
+          actionId={props.actionId}
+          title={props.title}
+          platform={props.platform}
+          isDigitIndex={props.isDigitIndex}
+          binding={props.binding}
+          bindingIndex={props.bindingIndex}
+          bindingCount={props.bindingCount}
+          recording={props.recording}
           isAppendSlot={isAppendSlot}
-          onStartRecording={onStartRecording}
-          onCancelRecording={onCancelRecording}
-          onCapture={onCapture}
-          onClearError={onClearError}
+          onStartRecording={props.onStartRecording}
+          onCancelRecording={props.onCancelRecording}
+          onCapture={props.onCapture}
+          onClearError={props.onClearError}
         />
       </div>
     </div>

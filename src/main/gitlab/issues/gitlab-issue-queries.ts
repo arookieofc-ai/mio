@@ -1,3 +1,4 @@
+import { gitLabProjectReader, gitLabProjectWriter } from '../projects/gitlab-project-resource'
 import type { ClassifiedError } from '../../../shared/errors/classified-error'
 import type { GitLabCommentResult, GitLabIssueInfo } from '../../../shared/gitlab/gitlab-types'
 import type { IssueSourcePreference } from '../../../shared/repository/repo-types'
@@ -5,8 +6,7 @@ import { mapGitLabIssueInfo } from '../requests/gitlab-response-mapping'
 import { mapCreatedGitLabNote, type CreatedGitLabNote } from '../requests/gitlab-created-note'
 // prettier-ignore
 import { glabApiWithHeaders, withGlabRequestSlot } from '../requests/glab-request-admission'
-import { glabExecFileAsync } from '../../git/command-runner/hosted-cli/glab-exec-file'
-import { getIssueProjectRef, resolveIssueSource } from './gitlab-issue-source-resolution'
+import { getIssueProjectRef, resolvePreferredProject } from './gitlab-issue-source-resolution'
 import { classifyListFetchError, glabMutationFailure } from '../requests/glab-error-classification'
 import { getGlabKnownHosts, type LocalGitExecOptions } from '../projects/gitlab-known-host-probe'
 import { glabRepoExecOptions, glabHostnameArgs } from '../projects/gitlab-project-ref-resolution'
@@ -39,16 +39,9 @@ export async function getIssue(
   }
   return withGlabRequestSlot(
     async () => {
-      const { stdout } = await glabExecFileAsync(
-        [
-          'api',
-          ...glabHostnameArgs(projectRef, connectionId),
-          `projects/${encodedProject(projectRef.path)}/issues/${issueNumber}`
-        ],
-        glabRepoExecOptions(repoPath, connectionId, localGitOptions)
-      )
-      const data = JSON.parse(stdout)
-      return mapGitLabIssueInfo(data)
+      const read = gitLabProjectReader(repoPath, projectRef, connectionId, localGitOptions)
+      const { stdout } = await read(`/issues/${issueNumber}`)
+      return mapGitLabIssueInfo(JSON.parse(stdout))
     },
     () => null
   )
@@ -69,11 +62,9 @@ export async function listIssues(
 ): Promise<IssueListResult> {
   const currentPage = Number.isFinite(page) ? Math.max(1, Math.trunc(page)) : 1
   const perPage = Number.isFinite(limit) ? Math.max(1, Math.trunc(limit)) : 20
-  const knownHosts = await getGlabKnownHosts(connectionId, localGitOptions)
-  const { source: projectRef } = await resolveIssueSource(
+  const projectRef = await resolvePreferredProject(
     repoPath,
     preference,
-    knownHosts,
     connectionId,
     localGitOptions
   )
@@ -102,10 +93,10 @@ export async function listIssues(
         ],
         glabRepoExecOptions(repoPath, connectionId, localGitOptions)
       )
-      const data = parseGlabJsonList<Record<string, unknown>>(body)
+      const data = parseGlabJsonList<Parameters<typeof mapGitLabIssueInfo>[0]>(body)
       const { totalPages } = parseGlabPagination(headers, currentPage, perPage, data.length)
       return {
-        items: data.map((d) => mapGitLabIssueInfo(d as Parameters<typeof mapGitLabIssueInfo>[0])),
+        items: data.map(mapGitLabIssueInfo),
         totalPages
       }
     },
@@ -130,11 +121,9 @@ export async function createIssue(
   if (!trimmedTitle) {
     return codeHostFailure('titleRequired')
   }
-  const knownHosts = await getGlabKnownHosts(connectionId, localGitOptions)
-  const { source: projectRef } = await resolveIssueSource(
+  const projectRef = await resolvePreferredProject(
     repoPath,
     preference,
-    knownHosts,
     connectionId,
     localGitOptions
   )
@@ -143,19 +132,12 @@ export async function createIssue(
   }
   return withGlabRequestSlot(
     async () => {
-      const { stdout } = await glabExecFileAsync(
-        [
-          'api',
-          ...glabHostnameArgs(projectRef, connectionId),
-          '-X',
-          'POST',
-          `projects/${encodedProject(projectRef.path)}/issues`,
-          '-f',
-          `title=${trimmedTitle}`,
-          '-f',
-          `description=${body}`
-        ],
-        glabRepoExecOptions(repoPath, connectionId, localGitOptions)
+      const write = gitLabProjectWriter(repoPath, projectRef, connectionId, localGitOptions)
+      const { stdout } = await write(
+        'POST',
+        '/issues',
+        `title=${trimmedTitle}`,
+        `description=${body}`
       )
       const data = JSON.parse(stdout) as { iid?: number; web_url?: string; url?: string }
       if (typeof data.iid !== 'number') {
@@ -185,31 +167,13 @@ export async function addIssueComment(
 ): Promise<GitLabCommentResult> {
   const projectRef =
     projectRefOverride ??
-    (
-      await resolveIssueSource(
-        repoPath,
-        preference,
-        await getGlabKnownHosts(connectionId, localGitOptions),
-        connectionId,
-        localGitOptions
-      )
-    ).source
+    (await resolvePreferredProject(repoPath, preference, connectionId, localGitOptions))
   if (!projectRef) {
     return codeHostFailure('gitlab.projectUnresolved')
   }
   return withGlabRequestSlot(async () => {
-    const { stdout } = await glabExecFileAsync(
-      [
-        'api',
-        ...glabHostnameArgs(projectRef, connectionId),
-        '-X',
-        'POST',
-        `projects/${encodedProject(projectRef.path)}/issues/${issueNumber}/notes`,
-        '-f',
-        `body=${body}`
-      ],
-      glabRepoExecOptions(repoPath, connectionId, localGitOptions)
-    )
+    const write = gitLabProjectWriter(repoPath, projectRef, connectionId, localGitOptions)
+    const { stdout } = await write('POST', `/issues/${issueNumber}/notes`, `body=${body}`)
     const note: CreatedGitLabNote = JSON.parse(stdout)
     return { ok: true, comment: mapCreatedGitLabNote(note, body) }
   }, glabMutationFailure)

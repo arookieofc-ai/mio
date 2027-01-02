@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodEnum, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { telemetryEventProperties } from './telemetry-event-properties'
 import {
   NESTED_REPO_COUNT_BUCKETS,
@@ -25,26 +25,27 @@ import {
 } from './telemetry-property-schemas'
 
 export const existingWorkspaceCountSchema = lazyZodSchema(() => z.number().int().min(1).max(50))
+const nonNegativeWorkspaceCountSchema = lazyZodSchema(() => z.number().int().min(0).max(50))
 export const addRepoExistingWorkspaceContextSchema = {
   source: addRepoExistingWorkspaceSourceSchema,
   existing_workspace_count: existingWorkspaceCountSchema,
-  existing_linked_workspace_count: lazyZodSchema(() => z.number().int().min(0).max(50))
+  existing_linked_workspace_count: nonNegativeWorkspaceCountSchema
 } as const
 
 export const addRepoSetupStepActionEventSchema = telemetryEventProperties(() => ({
   action: addRepoSetupStepActionSchema,
   source: addRepoExistingWorkspaceSourceSchema.optional(),
   existing_workspace_count: existingWorkspaceCountSchema.optional(),
-  existing_linked_workspace_count: z.number().int().min(0).max(50).optional(),
+  existing_linked_workspace_count: nonNegativeWorkspaceCountSchema.optional(),
   nth_repo_added: nthRepoAddedSchema
 }))
 export const addRepoExistingWorkspacesDetectedSchema = telemetryEventProperties(() => ({
   ...addRepoExistingWorkspaceContextSchema,
-  main_workspace_count: z.number().int().min(0).max(50),
-  branch_named_workspace_count: z.number().int().min(0).max(50),
-  detached_workspace_count: z.number().int().min(0).max(50),
-  custom_named_workspace_count: z.number().int().min(0).max(50),
-  sparse_workspace_count: z.number().int().min(0).max(50),
+  main_workspace_count: nonNegativeWorkspaceCountSchema,
+  branch_named_workspace_count: nonNegativeWorkspaceCountSchema,
+  detached_workspace_count: nonNegativeWorkspaceCountSchema,
+  custom_named_workspace_count: nonNegativeWorkspaceCountSchema,
+  sparse_workspace_count: nonNegativeWorkspaceCountSchema,
   nth_repo_added: nthRepoAddedSchema
 }))
 export const addRepoDefaultCheckoutHandoffSchema = telemetryEventProperties(() => ({
@@ -62,10 +63,8 @@ export const workspaceCreateFailedSchema = telemetryEventProperties(() => ({
   ...workspaceCreateFailedProperties
 }))
 
-export const setupScriptPromptModeSchema = lazyZodSchema(() =>
-  z.enum(['import_available', 'configure_needed'])
-)
-export const setupScriptCountBucketSchema = lazyZodSchema(() => z.enum(['0', '1', '2-3', '4+']))
+export const setupScriptPromptModeSchema = lazyZodEnum(['import_available', 'configure_needed'])
+export const setupScriptCountBucketSchema = lazyZodEnum(['0', '1', '2-3', '4+'])
 export const setupScriptPromptContextSchema = {
   mode: setupScriptPromptModeSchema,
   // Keep the ZodObject shape available to cohort injection; refine instead of transforming.
@@ -101,7 +100,7 @@ export function validateSetupScriptPromptProvider(
   }
 }
 export const setupScriptPromptShownSchema = lazyZodSchema(() =>
-  z.object(setupScriptPromptContextSchema).strict().superRefine(validateSetupScriptPromptProvider)
+  z.strictObject(setupScriptPromptContextSchema).superRefine(validateSetupScriptPromptProvider)
 )
 export const setupScriptDetectedSaveActions = [
   'save_detected_setup_clicked',
@@ -147,7 +146,7 @@ export function validateSetupScriptPromptAction(
 
 export const setupScriptPromptActionSchema = lazyZodSchema(() =>
   z
-    .object({
+    .strictObject({
       ...setupScriptPromptContextSchema,
       action: z.enum([
         'import_completed',
@@ -158,29 +157,20 @@ export const setupScriptPromptActionSchema = lazyZodSchema(() =>
       ]),
       edited_before_save: z.boolean().optional()
     })
-    .strict()
     .superRefine(validateSetupScriptPromptAction)
 )
 
-export const nestedRepoTelemetrySurfaceSchema = lazyZodSchema(() =>
-  z.enum(NESTED_REPO_TELEMETRY_SURFACES)
-)
-export const nestedRepoTelemetryRuntimeKindSchema = lazyZodSchema(() =>
-  z.enum(NESTED_REPO_TELEMETRY_RUNTIME_KINDS)
-)
+export const nestedRepoTelemetrySurfaceSchema = lazyZodEnum(NESTED_REPO_TELEMETRY_SURFACES)
+export const nestedRepoTelemetryRuntimeKindSchema = lazyZodEnum(NESTED_REPO_TELEMETRY_RUNTIME_KINDS)
 export const nestedRepoCountSchema = lazyZodSchema(() =>
   z.number().int().min(0).max(NESTED_REPO_TELEMETRY_MAX_REPO_COUNT)
 )
-export const nestedRepoCountBucketSchema = lazyZodSchema(() => z.enum(NESTED_REPO_COUNT_BUCKETS))
-export const nestedRepoScanResultSchema = lazyZodSchema(() => z.enum(NESTED_REPO_SCAN_RESULTS))
-export const nestedRepoImportActionSchema = lazyZodSchema(() => z.enum(NESTED_REPO_IMPORT_ACTIONS))
-export const nestedRepoImportOutcomeSchema = lazyZodSchema(() =>
-  z.enum(NESTED_REPO_IMPORT_OUTCOMES)
-)
-export const nestedRepoScanPathKindSchema = lazyZodSchema(() =>
-  z.enum(['git_repo', 'non_git_folder'])
-)
-export const nestedRepoImportModeSchema = lazyZodSchema(() => z.enum(['group', 'separate']))
+export const nestedRepoCountBucketSchema = lazyZodEnum(NESTED_REPO_COUNT_BUCKETS)
+export const nestedRepoScanResultSchema = lazyZodEnum(NESTED_REPO_SCAN_RESULTS)
+export const nestedRepoImportActionSchema = lazyZodEnum(NESTED_REPO_IMPORT_ACTIONS)
+export const nestedRepoImportOutcomeSchema = lazyZodEnum(NESTED_REPO_IMPORT_OUTCOMES)
+export const nestedRepoScanPathKindSchema = lazyZodEnum(['git_repo', 'non_git_folder'])
+export const nestedRepoImportModeSchema = lazyZodEnum(['group', 'separate'])
 export const nestedRepoAttemptIdSchema = lazyZodSchema(() => z.string().uuid())
 
 export function validateNestedRepoCountBucket(
@@ -203,15 +193,21 @@ export function validateNestedRepoCountBucket(
   }
 }
 
+const NESTED_REPO_COUNT_PREFIXES = [
+  'found',
+  'selected',
+  'imported',
+  'already_known',
+  'failed'
+] as const
+
 export function validateNestedRepoCountBuckets(
   props: Record<string, unknown>,
   ctx: z.RefinementCtx
 ): void {
-  validateNestedRepoCountBucket(props, 'found_count', 'found_count_bucket', ctx)
-  validateNestedRepoCountBucket(props, 'selected_count', 'selected_count_bucket', ctx)
-  validateNestedRepoCountBucket(props, 'imported_count', 'imported_count_bucket', ctx)
-  validateNestedRepoCountBucket(props, 'already_known_count', 'already_known_count_bucket', ctx)
-  validateNestedRepoCountBucket(props, 'failed_count', 'failed_count_bucket', ctx)
+  for (const prefix of NESTED_REPO_COUNT_PREFIXES) {
+    validateNestedRepoCountBucket(props, `${prefix}_count`, `${prefix}_count_bucket`, ctx)
+  }
 }
 
 export const nestedRepoTelemetryBaseSchema = {
@@ -222,54 +218,44 @@ export const nestedRepoTelemetryBaseSchema = {
   nth_repo_added: nthRepoAddedSchema
 } as const
 
-export const addRepoNestedScanResultSchema = lazyZodSchema(() =>
-  z
-    .object({
-      ...nestedRepoTelemetryBaseSchema,
-      result: nestedRepoScanResultSchema,
-      selected_path_kind: nestedRepoScanPathKindSchema.optional(),
-      found_count: nestedRepoCountSchema,
-      found_count_bucket: nestedRepoCountBucketSchema,
-      truncated: z.boolean(),
-      timed_out: z.boolean()
-    })
-    .strict()
-    .superRefine(validateNestedRepoCountBuckets)
-)
+function nestedRepoEvent<Shape extends z.core.$ZodLooseShape>(extra: () => Shape) {
+  return lazyZodSchema(() =>
+    z
+      .strictObject({ ...nestedRepoTelemetryBaseSchema, ...extra() })
+      .superRefine(validateNestedRepoCountBuckets)
+  )
+}
 
-export const addRepoNestedImportActionSchema = lazyZodSchema(() =>
-  z
-    .object({
-      ...nestedRepoTelemetryBaseSchema,
-      action: nestedRepoImportActionSchema,
-      found_count: nestedRepoCountSchema,
-      found_count_bucket: nestedRepoCountBucketSchema,
-      selected_count: nestedRepoCountSchema,
-      selected_count_bucket: nestedRepoCountBucketSchema,
-      all_selected: z.boolean()
-    })
-    .strict()
-    .superRefine(validateNestedRepoCountBuckets)
-)
+export const addRepoNestedScanResultSchema = nestedRepoEvent(() => ({
+  result: nestedRepoScanResultSchema,
+  selected_path_kind: nestedRepoScanPathKindSchema.optional(),
+  found_count: nestedRepoCountSchema,
+  found_count_bucket: nestedRepoCountBucketSchema,
+  truncated: z.boolean(),
+  timed_out: z.boolean()
+}))
 
-export const addRepoNestedImportResultSchema = lazyZodSchema(() =>
-  z
-    .object({
-      ...nestedRepoTelemetryBaseSchema,
-      mode: nestedRepoImportModeSchema,
-      outcome: nestedRepoImportOutcomeSchema,
-      found_count: nestedRepoCountSchema,
-      found_count_bucket: nestedRepoCountBucketSchema,
-      selected_count: nestedRepoCountSchema,
-      selected_count_bucket: nestedRepoCountBucketSchema,
-      imported_count: nestedRepoCountSchema,
-      imported_count_bucket: nestedRepoCountBucketSchema,
-      already_known_count: nestedRepoCountSchema,
-      already_known_count_bucket: nestedRepoCountBucketSchema,
-      failed_count: nestedRepoCountSchema,
-      failed_count_bucket: nestedRepoCountBucketSchema,
-      all_selected: z.boolean()
-    })
-    .strict()
-    .superRefine(validateNestedRepoCountBuckets)
-)
+export const addRepoNestedImportActionSchema = nestedRepoEvent(() => ({
+  action: nestedRepoImportActionSchema,
+  found_count: nestedRepoCountSchema,
+  found_count_bucket: nestedRepoCountBucketSchema,
+  selected_count: nestedRepoCountSchema,
+  selected_count_bucket: nestedRepoCountBucketSchema,
+  all_selected: z.boolean()
+}))
+
+export const addRepoNestedImportResultSchema = nestedRepoEvent(() => ({
+  mode: nestedRepoImportModeSchema,
+  outcome: nestedRepoImportOutcomeSchema,
+  found_count: nestedRepoCountSchema,
+  found_count_bucket: nestedRepoCountBucketSchema,
+  selected_count: nestedRepoCountSchema,
+  selected_count_bucket: nestedRepoCountBucketSchema,
+  imported_count: nestedRepoCountSchema,
+  imported_count_bucket: nestedRepoCountBucketSchema,
+  already_known_count: nestedRepoCountSchema,
+  already_known_count_bucket: nestedRepoCountBucketSchema,
+  failed_count: nestedRepoCountSchema,
+  failed_count_bucket: nestedRepoCountBucketSchema,
+  all_selected: z.boolean()
+}))

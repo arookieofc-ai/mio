@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { SkillInstallDestinationSchema } from './skill-install-contract'
 import { SkillInstallFailureSchema } from './skill-install-failure'
 
@@ -37,20 +37,16 @@ const SkillBundleInstallIngressSchema = lazyZodSchema(() =>
   ])
 )
 
-export const SkillBundleSelectedSkillSchema = lazyZodSchema(() =>
-  z
-    .object({ id: ID_SCHEMA, name: SKILL_NAME_SCHEMA, digest: z.string().regex(DIGEST_PATTERN) })
-    .strict()
-)
+export const SkillBundleSelectedSkillSchema = lazyStrictZodObject(() => ({
+  id: ID_SCHEMA,
+  name: SKILL_NAME_SCHEMA,
+  digest: z.string().regex(DIGEST_PATTERN)
+}))
 
-const SkillBundleConflictDecisionSchema = lazyZodSchema(() =>
-  z
-    .object({
-      skillId: ID_SCHEMA,
-      resolution: z.enum(['keep-local', 'replace-unmodified', 'replace-and-discard-local'])
-    })
-    .strict()
-)
+const SkillBundleConflictDecisionSchema = lazyStrictZodObject(() => ({
+  skillId: ID_SCHEMA,
+  resolution: z.enum(['keep-local', 'replace-unmodified', 'replace-and-discard-local'])
+}))
 
 function hasUniqueSkillIds(values: readonly { id?: string; skillId?: string }[]): boolean {
   const ids = values.map((value) => value.id ?? value.skillId)
@@ -110,56 +106,50 @@ const SkillBundleCurrentStateSchema = lazyZodSchema(() =>
   ])
 )
 
-export const SkillBundleInstallPreviewSchema = lazyZodSchema(() =>
-  z.object({
-    packageId: ID_SCHEMA,
-    versionId: ID_SCHEMA,
-    bundleDigest: z.string().regex(DIGEST_PATTERN),
-    destinationIdentity: z.string(),
-    skills: z.array(
-      SkillBundleSelectedSkillSchema.extend({ currentState: SkillBundleCurrentStateSchema })
-    )
-  })
-)
+export const SkillBundleInstallPreviewSchema = lazyZodObject(() => ({
+  packageId: ID_SCHEMA,
+  versionId: ID_SCHEMA,
+  bundleDigest: z.string().regex(DIGEST_PATTERN),
+  destinationIdentity: z.string(),
+  skills: z.array(
+    SkillBundleSelectedSkillSchema.extend({ currentState: SkillBundleCurrentStateSchema })
+  )
+}))
 
-const SkillBundlePlacementResultSchema = lazyZodSchema(() =>
-  z.object({
-    provider: z.string(),
-    path: z.string(),
-    topology: z.enum(['canonical-copy', 'provider-alias', 'independent-copy']),
-    status: z.enum(['installed', 'unchanged', 'skipped', 'failed']),
-    errmiotegory: z.string().optional(),
-    failure: SkillInstallFailureSchema.optional()
-  })
-)
+const SkillBundlePlacementResultSchema = lazyZodObject(() => ({
+  provider: z.string(),
+  path: z.string(),
+  topology: z.enum(['canonical-copy', 'provider-alias', 'independent-copy']),
+  status: z.enum(['installed', 'unchanged', 'skipped', 'failed']),
+  errmiotegory: z.string().optional(),
+  failure: SkillInstallFailureSchema.optional()
+}))
 
-export const SkillBundleInstallResultSchema = lazyZodSchema(() =>
-  z.object({
-    operationId: ID_SCHEMA,
-    packageId: ID_SCHEMA,
-    versionId: ID_SCHEMA,
-    bundleDigest: z.string().regex(DIGEST_PATTERN),
-    status: z.enum(['complete', 'partial', 'cancelled', 'failed']),
-    skills: z.array(
-      z.object({
-        skillId: ID_SCHEMA,
-        name: SKILL_NAME_SCHEMA,
-        digest: z.string().regex(DIGEST_PATTERN),
-        status: z.enum(['installed', 'updated', 'unchanged', 'kept-local', 'failed', 'cancelled']),
-        canonicalPath: z.string().optional(),
-        placements: z.array(SkillBundlePlacementResultSchema),
-        conflict: z
-          .object({
-            kind: z.enum(['modified', 'unowned', 'external-link', 'name-collision']),
-            existingDigest: z.string().optional()
-          })
-          .optional(),
-        errmiotegory: z.string().optional(),
-        failure: SkillInstallFailureSchema.optional()
-      })
-    )
-  })
-)
+export const SkillBundleInstallResultSchema = lazyZodObject(() => ({
+  operationId: ID_SCHEMA,
+  packageId: ID_SCHEMA,
+  versionId: ID_SCHEMA,
+  bundleDigest: z.string().regex(DIGEST_PATTERN),
+  status: z.enum(['complete', 'partial', 'cancelled', 'failed']),
+  skills: z.array(
+    z.object({
+      skillId: ID_SCHEMA,
+      name: SKILL_NAME_SCHEMA,
+      digest: z.string().regex(DIGEST_PATTERN),
+      status: z.enum(['installed', 'updated', 'unchanged', 'kept-local', 'failed', 'cancelled']),
+      canonicalPath: z.string().optional(),
+      placements: z.array(SkillBundlePlacementResultSchema),
+      conflict: z
+        .object({
+          kind: z.enum(['modified', 'unowned', 'external-link', 'name-collision']),
+          existingDigest: z.string().optional()
+        })
+        .optional(),
+      errmiotegory: z.string().optional(),
+      failure: SkillInstallFailureSchema.optional()
+    })
+  )
+}))
 
 export type SkillBundlePackageIdentity = z.infer<typeof SkillBundlePackageIdentitySchema>
 export type SkillBundleSelectedSkill = z.infer<typeof SkillBundleSelectedSkillSchema>
@@ -170,16 +160,12 @@ export type SkillBundleInstallPreviewRequest = z.infer<
 export type SkillBundleInstallPreview = z.infer<typeof SkillBundleInstallPreviewSchema>
 export type SkillBundleInstallResult = z.infer<typeof SkillBundleInstallResultSchema>
 export type SkillBundleSkillResult = SkillBundleInstallResult['skills'][number]
-export const SkillBundleInstallProgressSchema = lazyZodSchema(() =>
-  z
-    .object({
-      operationId: z.string().min(1).max(128),
-      skillId: z.string().min(1).max(128),
-      skillName: z.string().min(1).max(128),
-      skillIndex: z.number().int().min(1).max(512),
-      skillCount: z.number().int().min(1).max(512)
-    })
-    .strict()
-)
+export const SkillBundleInstallProgressSchema = lazyStrictZodObject(() => ({
+  operationId: z.string().min(1).max(128),
+  skillId: z.string().min(1).max(128),
+  skillName: z.string().min(1).max(128),
+  skillIndex: z.number().int().min(1).max(512),
+  skillCount: z.number().int().min(1).max(512)
+}))
 
 export type SkillBundleInstallProgress = z.infer<typeof SkillBundleInstallProgressSchema>

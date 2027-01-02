@@ -28,16 +28,7 @@ export function HostedReviewActionError({
   return message ? <div className="text-[10px] text-rose-500 break-words">{message}</div> : null
 }
 
-export function DraftReviewActions({
-  shortLabel,
-  reviewLabel,
-  isGitLab,
-  readying,
-  stateUpdating,
-  actionError,
-  onMarkReadyForReview,
-  onCloseReview
-}: {
+export function DraftReviewActions(props: {
   shortLabel: string
   reviewLabel: string
   isGitLab: boolean
@@ -47,9 +38,10 @@ export function DraftReviewActions({
   onMarkReadyForReview: () => void
   onCloseReview: () => void
 }): React.JSX.Element {
+  const { readying, stateUpdating } = props
   const t = useTranslate()
   const disabled = readying || stateUpdating !== null
-  const ReadyIcon = isGitLab ? GitMerge : GitPullRequestArrow
+  const ReadyIcon = props.isGitLab ? GitMerge : GitPullRequestArrow
   return (
     <div className="space-y-1.5">
       <div className={RIGHT_SIDEBAR_SPLIT_ACTION_ROW_CLASS}>
@@ -57,7 +49,7 @@ export function DraftReviewActions({
           type="button"
           size="xs"
           className="min-w-0 rounded-r-none px-3 text-[11px] disabled:cursor-not-allowed"
-          onClick={onMarkReadyForReview}
+          onClick={props.onMarkReadyForReview}
           disabled={disabled}
         >
           {readying ? (
@@ -87,7 +79,7 @@ export function DraftReviewActions({
               aria-label={t(
                 'auto.components.right.sidebar.HostedReviewActions.draftMoreActions',
                 'More {{value0}} actions',
-                { value0: reviewLabel }
+                { value0: props.reviewLabel }
               )}
             >
               {stateUpdating === 'closed' ? (
@@ -98,18 +90,18 @@ export function DraftReviewActions({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuItem variant="destructive" onSelect={onCloseReview}>
+            <DropdownMenuItem variant="destructive" onSelect={props.onCloseReview}>
               <GitPullRequestClosed className="size-3.5" />
               {t(
                 'auto.components.right.sidebar.HostedReviewActions.closeReview',
                 'Close {{review}}',
-                { review: shortLabel }
+                { review: props.shortLabel }
               )}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <HostedReviewActionError message={actionError} />
+      <HostedReviewActionError message={props.actionError} />
     </div>
   )
 }

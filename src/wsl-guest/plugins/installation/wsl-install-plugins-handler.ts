@@ -102,7 +102,7 @@ export function createInstallPluginsHandler(
       }
     }
     let opencode2Dir: string | undefined
-    if (pluginOverlay.hasOpenCode2Source()) {
+    if (pluginOverlay.hasOpenCodeSource('opencode2')) {
       const incoming = typeof opencode2 === 'string' ? opencode2 : null
       const sourceDir =
         resolveOpenCodeSourceConfigDir(env as Record<string, string>, env.SHELL) ??
@@ -119,7 +119,8 @@ export function createInstallPluginsHandler(
       } else {
         const overlayId =
           sanitizeWslHookInstanceKey(env[WSL_HOOK_RELAY_INSTANCE_ENV]) ?? 'wsl-opencode2'
-        opencode2Dir = pluginOverlay.materializeOpenCode2(overlayId, existingSourceDir) ?? undefined
+        opencode2Dir =
+          pluginOverlay.materializeOpenCode(overlayId, existingSourceDir, 'opencode2') ?? undefined
         materialized2 =
           opencode2Dir && incoming !== null
             ? { source: incoming, sourceDir: existingSourceDir, dir: opencode2Dir }
@@ -131,9 +132,7 @@ export function createInstallPluginsHandler(
     if (launchKind === 'pi' || launchKind === 'omp') {
       const source = launchKind === 'pi' ? pi : omp
       if (typeof source === 'string') {
-        const result = pluginOverlay.materializePi(`wsl-${launchKind}`, undefined, launchKind, {
-          materializeDefaultHome: true
-        })
+        const result = pluginOverlay.materializePi(launchKind)
         if (launchKind === 'pi') {
           piDir = result?.sourceAgentDir
         } else {
@@ -168,7 +167,7 @@ export function createInstallPluginsHandler(
       installed: {
         opencodeStartupPrompt: startupPromptInstalled,
         opencode: pluginOverlay.hasOpenCodeSource(),
-        opencode2: pluginOverlay.hasOpenCode2Source(),
+        opencode2: pluginOverlay.hasOpenCodeSource('opencode2'),
         pi: pluginOverlay.hasPiSource('pi'),
         omp: pluginOverlay.hasPiSource('omp'),
         primeAgent: pluginOverlay.hasPiSource('prime-agent')

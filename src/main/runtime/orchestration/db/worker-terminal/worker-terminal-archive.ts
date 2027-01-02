@@ -272,7 +272,7 @@ function retainOwnedTerminalResource(
   }
 }
 
-const workerTerminalArchiveMethods = {
+export const workerTerminalArchiveMethods = {
   storeWorkerTerminalArchive,
   storeWorkerTerminalArchiveBeforeStop,
   commitWorkerTerminalArchiveForRelease,
@@ -286,7 +286,3 @@ const workerTerminalArchiveMethods = {
 }
 
 export type WorkerTerminalArchiveMethods = typeof workerTerminalArchiveMethods
-
-export function attachWorkerTerminalArchive(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, workerTerminalArchiveMethods)
-}

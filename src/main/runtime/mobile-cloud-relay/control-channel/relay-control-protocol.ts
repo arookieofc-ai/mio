@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import type { RawData } from 'ws'
 import {
   DeviceCredentialInstalledSchema,
@@ -169,13 +169,11 @@ export const RelayDeviceResumeConfirmedMessageSchema = lazyZodSchema(() =>
 )
 
 // Strip new fields instead of rejecting newer relay retry hints.
-export const RelayControlErrorMessageSchema = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('control-error'),
-    reqId: OpaqueIdSchema.optional(),
-    code: z.string().min(1).max(128)
-  })
-)
+export const RelayControlErrorMessageSchema = lazyZodObject(() => ({
+  type: z.literal('control-error'),
+  reqId: OpaqueIdSchema.optional(),
+  code: z.string().min(1).max(128)
+}))
 
 export type RelayPendingConnection = z.infer<typeof PendingConnectionSchema>
 export type RelayHostHelloAckMessage = z.infer<typeof RelayHostHelloAckMessageSchema>

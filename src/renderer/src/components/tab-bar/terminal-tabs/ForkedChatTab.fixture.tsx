@@ -53,7 +53,6 @@ function ChatTab({
           label: title,
           color: null
         }}
-        canSplitTerminal={false}
         fork={
           forked
             ? {

@@ -5,11 +5,12 @@ import {
   startSystemSshPortForwardProcess,
   systemSshForwardError
 } from '../system-transport/forwarding/system-ssh-forward-process'
-import type {
-  ForwardChannelOpenFailure,
-  PortForwardStartOptions,
-  SshPortForwardProvider,
-  StartedPortForward
+import {
+  portForwardEntry,
+  type ForwardChannelOpenFailure,
+  type PortForwardStartOptions,
+  type SshPortForwardProvider,
+  type StartedPortForward
 } from './ssh-port-forward-provider'
 
 /** Keep spawn options aligned with orphan-recovery argv matching. */
@@ -46,14 +47,7 @@ export class SystemSshPortForwardProvider implements SshPortForwardProvider {
     }
     forward.process.stderr?.on('data', onStderr)
 
-    const entry = {
-      id: options.id,
-      connectionId: options.connectionId,
-      localPort: forward.localPort,
-      remoteHost: options.remoteHost,
-      remotePort: options.remotePort,
-      label: options.label
-    }
+    const entry = portForwardEntry(options, forward.localPort)
 
     forward.process.once('exit', (code) => {
       forward.process.stderr?.off('data', onStderr)

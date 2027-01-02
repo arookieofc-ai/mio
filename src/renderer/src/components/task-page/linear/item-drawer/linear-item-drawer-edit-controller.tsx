@@ -23,7 +23,6 @@ import { defaultScopeSource } from '@/runtime/hosts/selection/default-creation-h
 export function useLinearIssueEditController({
   issue,
   editState,
-  layout = 'chips',
   sourceContext
 }: LinearIssueEditSectionProps) {
   const [labelPopoverOpen, setLabelPopoverOpen] = useState(false)
@@ -237,7 +236,6 @@ export function useLinearIssueEditController({
   )
 
   return {
-    layout,
     labelPopoverOpen,
     setLabelPopoverOpen,
     estimatePopoverOpen,

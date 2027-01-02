@@ -1,3 +1,5 @@
+import { readJournalTombstone, clearJournalTombstone } from './journal-domain-item-keys'
+import { journalWriterCursor } from './journal-writer-head'
 import { checkpointJournalRequestEvents } from './journal-writer-request-events'
 import type { JournalStopSettleFact } from './journal-writer-host-facts'
 import type Database from '../../sqlite/sync-database'
@@ -14,7 +16,7 @@ import {
   readAgentJournalTurn
 } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { structuredAgentSessionCommandTurn } from '../../../shared/agent-session/view/structured-agent-session-command-turn-identity'
-import type { JournalWriterOperation } from './journal-writer-command'
+import type { JournalOperationFor } from './journal-writer-command'
 import type { JournalCommandOpenResult } from './journal-store-contracts'
 import { applyJournalDomainDispatch } from './journal-domain-dispatch'
 import { applyJournalDomainItem } from './journal-domain-item'
@@ -25,7 +27,7 @@ import {
 import { readJournalDomainDispatchItem } from './journal-domain-dispatch-placement'
 import { writeJournalDomainCurrentItem } from './journal-domain-current-item'
 import { journalItemRevisionValue } from './projection/journal-item-fold'
-import { appendJournalSqlEvent } from './journal-sql-event-tail'
+import { appendJournalActivity } from './journal-sql-event-tail'
 import { spendJournalSqlCommandCards } from './journal-sql-message-effects'
 import { journalSqlFailure } from './journal-sql-failure'
 import {
@@ -34,9 +36,8 @@ import {
   type JournalDomainInputCommit
 } from './journal-domain-input-commit'
 
-export type JournalDomainCommandTurnOperation = Extract<
-  JournalWriterOperation,
-  { kind: 'command-open' | 'command-settle' }
+export type JournalDomainCommandTurnOperation = JournalOperationFor<
+  'command-open' | 'command-settle'
 >
 
 /** Dispatch is a successful prefix; the following turn/result write has its own rollback boundary. */
@@ -47,19 +48,8 @@ export function applyJournalDomainCommandTurn(
   savedAt: number,
   stopSettle?: JournalStopSettleFact
 ): JournalDomainInputCommit<JournalCommandOpenResult | undefined> {
-  if (!db.isTransaction) {
-    throw new Error('journal command turn requires its writer transaction')
-  }
-  const head = db
-    .prepare('SELECT last_sequence FROM journal_chat_state WHERE session_id=? AND epoch=?')
-    .get(target.sessionId, target.epoch)
-  if (!head) {
-    throw new Error('journal command turn targets a retired chat epoch')
-  }
-  const result = journalDomainInputCommit<JournalCommandOpenResult | undefined>(
-    { epoch: target.epoch, sequence: Number(head.last_sequence) },
-    undefined
-  )
+  const cursor = journalWriterCursor(db, target, 'command turn')
+  const result = journalDomainInputCommit<JournalCommandOpenResult | undefined>(cursor, undefined)
   const dispatch =
     operation.kind === 'command-open'
       ? { ...operation.input, state: 'pending' as const }
@@ -168,11 +158,7 @@ export function applyJournalDomainCommandTurn(
           mutation.itemId === turn.itemId
             ? previous
             : readJournalDomainDispatchItem(db, target, mutation.itemId)
-        const tombstone = db
-          .prepare(
-            'SELECT revision FROM journal_item_tombstones WHERE session_id=? AND epoch=? AND item_id=?'
-          )
-          .get(target.sessionId, target.epoch, mutation.itemId)
+        const tombstone = readJournalTombstone(db, target, mutation.itemId)
         const next: AgentJournalRenderItem = {
           ...mutation,
           revision: Math.max(stored?.item.revision ?? 0, Number(tombstone?.revision ?? 0)) + 1,
@@ -199,9 +185,7 @@ export function applyJournalDomainCommandTurn(
           })
         )
         if (tombstone) {
-          db.prepare(
-            'DELETE FROM journal_item_tombstones WHERE session_id=? AND epoch=? AND item_id=?'
-          ).run(target.sessionId, target.epoch, mutation.itemId)
+          clearJournalTombstone(db, target, mutation.itemId)
         }
       }
       Object.assign(
@@ -214,23 +198,10 @@ export function applyJournalDomainCommandTurn(
         )
       )
       step.inputChanged = step.cards.length > 0
-      appendJournalSqlEvent(
-        db,
-        target,
-        sequence,
-        savedAt,
-        {
-          items: step.items.map((item) => ({
-            itemId: item.itemId,
-            revision: item.revision,
-            sequence: item.sequence,
-            sequenceIndex: item.sequenceIndex ?? 0
-          })),
-          submissions: [],
-          cards: step.cards.map((card) => card.messageId)
-        },
-        { fence: dispatch.fence, observedAt: savedAt }
-      )
+      appendJournalActivity(db, target, sequence, savedAt, dispatch.fence, {
+        items: step.items,
+        cards: step.cards.map((card) => card.messageId)
+      })
       step.cursor = { epoch: target.epoch, sequence }
       step.coordinates.push({
         kind: 'command-settle',

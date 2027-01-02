@@ -1,14 +1,11 @@
 import { useCallback, useEffect } from 'react'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { isRemoteBrowserPageMissingError } from './remote-browser-stream-errors'
-import type { RemoteBrowserStreamLifecycle } from './remote-browser-stream-lifecycle'
-import type { RemoteBrowserOperationToken } from './remote-browser-stream-tokens'
+import type { RemoteBrowserInputOperations } from './remote-browser-page-operations'
 import {
   WHEEL_DELTA_LINE,
   WHEEL_DELTA_PAGE,
-  type PendingRemoteBrowserWheel,
-  type RemoteBrowserPaneNotice,
-  type RemoteBrowserRuntimeTarget
+  type PendingRemoteBrowserWheel
 } from './remote-browser-page-input-model'
 
 export function useRemoteBrowserPageWheel({
@@ -29,24 +26,15 @@ export function useRemoteBrowserPageWheel({
   pendingRemoteWheelRef,
   remoteWheelFrameRef,
   remoteWheelInFlightRef
-}: {
+}: RemoteBrowserInputOperations & {
   busy: boolean
   imageRef: React.RefObject<HTMLImageElement | null>
   remoteViewportRef: React.RefObject<HTMLDivElement | null>
   frameUrl: string | null
-  runtimeTarget: () => RemoteBrowserRuntimeTarget | null
-  lifecycle: RemoteBrowserStreamLifecycle
-  runtimeWorktree: string
   getRemoteImagePoint: (event: {
     clientX: number
     clientY: number
   }) => { x: number; y: number } | null
-  enqueueRemoteInput: (operation: () => Promise<void>) => Promise<void>
-  createRemoteOperationToken: (remotePageId?: string | null) => RemoteBrowserOperationToken | null
-  isCurrentRemoteOperationToken: (token: RemoteBrowserOperationToken) => boolean
-  closeMissingRemotePage: (remotePageId?: string | null) => void
-  scheduleRemoteTabInfoRefresh: (token: RemoteBrowserOperationToken, delayMs?: number) => void
-  setPaneNotice: (notice: RemoteBrowserPaneNotice | null) => void
   pendingRemoteWheelRef: React.MutableRefObject<PendingRemoteBrowserWheel | null>
   remoteWheelFrameRef: React.MutableRefObject<number | null>
   remoteWheelInFlightRef: React.MutableRefObject<boolean>

@@ -109,10 +109,7 @@ export function scheduleTerminalHistoryPermissionRepair(basePath: string): Promi
     return null
   }
   addBoundedSetEntry(scheduledBasePaths, key, MAX_SCHEDULED_BASE_PATHS)
-  let settle!: (repaired: boolean) => void
-  const promise = new Promise<boolean>((resolve) => {
-    settle = resolve
-  })
+  const { promise, resolve: settle } = Promise.withResolvers<boolean>()
   const timer = setTimeout(() => {
     repairTerminalHistoryPermissions(key).then(settle, () => settle(false))
   }, REPAIR_START_DELAY_MS)

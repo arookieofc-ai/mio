@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import { getAgentResumeArgv } from '../agent-launch/startup/agent-resume-argv'
 import {
   normalizeAgentProviderSession,
@@ -79,22 +79,20 @@ export const forkParentSessionIdSchema = lazyZodSchema(() =>
     .refine((value) => !value.startsWith('-') && !hasUnsafeLaunchEnvChars(value))
 )
 
-export const sleepingAgentLaunchConfigBaseSchema = lazyZodSchema(() =>
-  z.object({
-    agentCommand: z.string().optional(),
-    agentArgs: z.string(),
-    agentEnv: sleepingAgentLaunchEnvSchema,
-    // AI Vault scans arbitrary OMP roots; retain the exact resume locator for cold restore.
-    ompResumeFilePath: z
-      .string()
-      .trim()
-      .min(1)
-      .max(32 * 1024)
-      .refine((value) => !hasUnsafeLaunchEnvChars(value))
-      .optional(),
-    forkParentSessionId: forkParentSessionIdSchema.optional()
-  })
-)
+export const sleepingAgentLaunchConfigBaseSchema = lazyZodObject(() => ({
+  agentCommand: z.string().optional(),
+  agentArgs: z.string(),
+  agentEnv: sleepingAgentLaunchEnvSchema,
+  // AI Vault scans arbitrary OMP roots; retain the exact resume locator for cold restore.
+  ompResumeFilePath: z
+    .string()
+    .trim()
+    .min(1)
+    .max(32 * 1024)
+    .refine((value) => !hasUnsafeLaunchEnvChars(value))
+    .optional(),
+  forkParentSessionId: forkParentSessionIdSchema.optional()
+}))
 
 export const sleepingAgentLaunchConfigSchema = lazyZodSchema(() =>
   z.preprocess((raw) => {

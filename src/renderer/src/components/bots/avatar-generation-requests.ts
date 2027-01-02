@@ -1,6 +1,8 @@
 // Avatar generation runs and the pictures they made, kept outside React: both outlive the picker that
 // asked. A picture made waits here for its bot until it is used, discarded, or replaced by a newer one.
 import { useSyncExternalStore } from 'react'
+import { toast } from 'sonner'
+import { translate } from '@/i18n/i18n'
 import { decodeBase64Bytes } from '@/lib/base64-bytes'
 import { botRefKey, type BotRef } from '@/lib/bot-hosts'
 import { useAppStore } from '@/store'
@@ -14,23 +16,55 @@ import type {
 import { avatarPngFromBlob } from './bot-avatar-intake'
 import { avatarGenerationApi, setAvatarAgentStatus } from './avatar-generation-capability-store'
 import { rememberGeneratedPicture } from './generated-avatar-descriptions'
-import {
-  failedForToast,
-  readyForToast,
-  type AvatarRequestHost,
-  type AvatarRequestOwner,
-  type GeneratedAvatar,
-  type Owner,
-  type Request
-} from './avatar-generation-request-apply'
 
-export type { AvatarRequestHost, AvatarRequestOwner, GeneratedAvatar }
+/** The last picture made: the square 512 px PNG an upload would save, and what it was asked for. */
+export type GeneratedAvatar = { png: string; description: string }
+
+/** The picker (or its host) that asked, while it is mounted. */
+export type AvatarRequestHost = {
+  landed: () => void
+  failed: (failure: AvatarGenerationFailure, agent: AvatarImageAgent) => void
+  ended: () => void
+}
+
+export type AvatarRequestOwner = { kind: 'draft'; key: string } | { kind: 'bot'; bot: Bot }
+
+type Owner =
+  | { kind: 'draft'; key: string }
+  | { kind: 'creating'; key: string; name: string }
+  | { kind: 'bot'; ref: BotRef; name: string }
+
+type Request = {
+  id: string
+  description: string
+  agent: AvatarImageAgent
+  status: 'running' | 'landed' | 'failed'
+  made: GeneratedAvatar | null
+  failure: AvatarGenerationFailure | null
+  owner: Owner
+  host: AvatarRequestHost | null
+}
 
 const requests = new Map<string, Request>()
 /** The latest picture made for each owner, until it is saved or discarded. */
 const waiting = new Map<string, GeneratedAvatar>()
 const listeners = new Set<() => void>()
 let signedOutEpoch = 0
+
+export function failedForToast(name: string): void {
+  toast.error(
+    translate('bots.avatar.generate.failedFor', "Couldn't generate a picture for {{name}}.", {
+      name
+    })
+  )
+}
+
+export function readyForToast(ref: BotRef, name: string): void {
+  toast(translate('bots.avatar.generate.readyFor', 'New picture ready for {{name}}', { name }), {
+    id: `avatar-ready:${botRefKey(ref)}`,
+    duration: 10_000
+  })
+}
 
 function notify(): void {
   for (const listener of listeners) {
@@ -140,9 +174,7 @@ export function startAvatarRequest({
       owner.kind === 'bot'
         ? { kind: 'bot', ref: { hostId: owner.bot.hostId, id: owner.bot.id }, name: owner.bot.name }
         : owner,
-    eligible: true,
-    host,
-    anchor: null
+    host
   }
   requests.set(id, request)
   notify()

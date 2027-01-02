@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { MagpieSelection, MagpieAccountImportItem } from './magpie-account-import'
 import {
   OpenCodeProviderLabel,
@@ -20,27 +20,21 @@ export const protocolAgents: Record<ApiProtocol, readonly ApiAgent[]> = {
   gemini: ['opencode']
 }
 
-export const ApiServiceFields = lazyZodSchema(() =>
-  z.strictObject({
-    label: OpenCodeProviderLabel,
-    endpoints: z
-      .partialRecord(z.enum(apiProtocols), OpenCodeProviderSettings.shape.baseUrl)
-      .refine((value) => Object.keys(value).length > 0),
-    models: z.array(ProviderModelId).max(1024)
-  })
-)
+export const ApiServiceFields = lazyStrictZodObject(() => ({
+  label: OpenCodeProviderLabel,
+  endpoints: z
+    .partialRecord(z.enum(apiProtocols), OpenCodeProviderSettings.shape.baseUrl)
+    .refine((value) => Object.keys(value).length > 0),
+  models: z.array(ProviderModelId).max(1024)
+}))
 
-export const ApiServiceKey = lazyZodSchema(() =>
-  z.strictObject({
-    id: z.uuid(),
-    label: OpenCodeProviderLabel,
-    protocol: z.enum(apiProtocols).optional()
-  })
-)
+export const ApiServiceKey = lazyStrictZodObject(() => ({
+  id: z.uuid(),
+  label: OpenCodeProviderLabel,
+  protocol: z.enum(apiProtocols).optional()
+}))
 
-export const ApiServiceRef = lazyZodSchema(() =>
-  z.strictObject({ id: z.uuid(), revision: z.uuid() })
-)
+export const ApiServiceRef = lazyStrictZodObject(() => ({ id: z.uuid(), revision: z.uuid() }))
 
 export const ApiServiceSummary = lazyZodSchema(() =>
   ApiServiceFields.extend({
@@ -51,13 +45,11 @@ export const ApiServiceSummary = lazyZodSchema(() =>
 )
 export type ApiServiceSummary = z.infer<typeof ApiServiceSummary>
 
-export const ApiServiceBinding = lazyZodSchema(() =>
-  z.strictObject({
-    agent: z.enum(apiAgents),
-    protocol: z.enum(apiProtocols),
-    keyId: z.uuid()
-  })
-)
+export const ApiServiceBinding = lazyStrictZodObject(() => ({
+  agent: z.enum(apiAgents),
+  protocol: z.enum(apiProtocols),
+  keyId: z.uuid()
+}))
 
 export const ApiServiceAction = lazyZodSchema(() => {
   const endpoint = ApiServiceRef.extend({ protocol: z.enum(apiProtocols), keyId: z.uuid() })
@@ -95,16 +87,14 @@ export const ApiServiceAction = lazyZodSchema(() => {
 })
 export type ApiServiceAction = z.infer<typeof ApiServiceAction>
 
-export const ApiServiceReply = lazyZodSchema(() =>
-  z.strictObject({
-    services: z.array(ApiServiceSummary).max(256).optional(),
-    serviceId: z.uuid().optional(),
-    restoredAgents: z.array(z.enum(apiAgents)).optional(),
-    failedAgents: z.array(z.enum(apiAgents)).optional(),
-    items: z.array(MagpieAccountImportItem).optional(),
-    ignored: z.number().int().nonnegative().optional(),
-    models: z.array(ProviderModelId).max(1024).optional(),
-    protocols: z.array(z.enum(apiProtocols)).max(4).optional()
-  })
-)
+export const ApiServiceReply = lazyStrictZodObject(() => ({
+  services: z.array(ApiServiceSummary).max(256).optional(),
+  serviceId: z.uuid().optional(),
+  restoredAgents: z.array(z.enum(apiAgents)).optional(),
+  failedAgents: z.array(z.enum(apiAgents)).optional(),
+  items: z.array(MagpieAccountImportItem).optional(),
+  ignored: z.number().int().nonnegative().optional(),
+  models: z.array(ProviderModelId).max(1024).optional(),
+  protocols: z.array(z.enum(apiProtocols)).max(4).optional()
+}))
 export type ApiServiceReply = z.infer<typeof ApiServiceReply>

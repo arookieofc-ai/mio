@@ -1,11 +1,8 @@
+import { isNonNullObject } from '../../../validation/is-record'
 import type { ToolSnapshot } from '../../listener-event'
+import { readString } from '../../tool-input-preview'
 import {
-  deriveToolInputPreview,
-  hasAnyOwnField,
-  readString,
-  toolUpdate
-} from '../../tool-input-preview'
-import {
+  toolUpdateFromFields,
   clearActiveToolFieldsUpdate,
   parseJsonObjectString,
   readFirstString,
@@ -90,11 +87,10 @@ export function readCopilotToolCall(hookPayload: Record<string, unknown>): {
   if (!Array.isArray(toolCalls) || toolCalls.length === 0) {
     return {}
   }
-  const first = toolCalls[0]
-  if (typeof first !== 'object' || first === null) {
+  const record = toolCalls[0]
+  if (!isNonNullObject(record)) {
     return {}
   }
-  const record = first as Record<string, unknown>
   return {
     toolName: readFirstString(record, ['name', 'toolName', 'tool_name']),
     toolInputSource:
@@ -124,31 +120,17 @@ export function extractCopilotToolFields(
     const copilotToolCall = readCopilotToolCall(hookPayload)
     const toolName =
       readFirstString(hookPayload, ['tool_name', 'toolName', 'name']) ?? copilotToolCall.toolName
-    const toolInput =
-      deriveToolInputPreview(toolName, hookPayload.tool_input) ??
-      deriveToolInputPreview(toolName, hookPayload.toolInput) ??
-      deriveToolInputPreview(toolName, hookPayload.toolArgs) ??
-      deriveToolInputPreview(toolName, hookPayload.input) ??
-      deriveToolInputPreview(toolName, hookPayload.arguments) ??
-      deriveToolInputPreview(toolName, copilotToolCall.toolInputSource)
     Object.assign(
       update,
-      toolUpdate(
-        { toolName, toolInput },
-        {
-          hasToolInputField:
-            hasAnyOwnField(hookPayload, [
-              'tool_input',
-              'toolInput',
-              'toolArgs',
-              'input',
-              'arguments'
-            ]) || copilotToolCall.toolInputSource !== undefined
-        }
+      toolUpdateFromFields(
+        toolName,
+        hookPayload,
+        ['tool_input', 'toolInput', 'toolArgs', 'input', 'arguments'],
+        { nestedInput: copilotToolCall.toolInputSource }
       )
     )
-    if (isAskUserTool(toolName) && toolInput) {
-      update.lastAssistantMessage = toolInput
+    if (isAskUserTool(toolName) && update.toolInput) {
+      update.lastAssistantMessage = update.toolInput
     }
   }
   if (

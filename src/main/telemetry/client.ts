@@ -1,22 +1,9 @@
-// All main/IPC telemetry shares shutdown → sampling → burst cap → consent → validation → capture ordering. Cap before settings reads to bound renderer flood cost; disable person profiles per capture because the Node SDK lacks an init-time equivalent.
-
-import type { PostHog } from 'posthog-node'
 import type * as events from '../../shared/telemetry/telemetry-event-classification'
 import type { Store } from '../persistence/loading-store/store'
-import { consumeBurstToken } from './burst-cap'
-import { noteTelemetryEventQueued, telemetryEventSampleRate } from './event-sampling'
-import * as protectedMilestones from './protected-milestones'
-import { resolveConsent } from './consent'
-import * as postHogStart from './posthog-client-start'
-import { createPostHogClient } from './posthog-transport'
-import { rollUpPickerAccept } from './picker-accept-rollup'
-import { saveDashboardActiveDay, trackedDashboardActiveDays } from './agent-dashboard-active-days'
-import { validate } from './validator'
+import type { ConsentState } from './consent'
+import { telemetryEventSampleRate } from './event-sampling'
 
-export { shouldOptOutSdkAtInit } from './posthog-transport'
-
-// Compile-time feature flag, independent of the build-identity gate — both must be satisfied to transmit.
-// NOTE: config/scripts/verify-telemetry-constants.mjs greps `const TELEMETRY_ENABLED = true|false`; keep that shape or update its regex.
+// The release verifier reads this flag and checks both injected constants.
 const TELEMETRY_ENABLED = true
 
 // Require both CI-injected official build identity and write key; contributor builds fail closed. Vitest bypasses defines and uses globalThis fallbacks.
@@ -33,160 +20,30 @@ const IS_OFFICIAL_BUILD: boolean =
   typeof WRITE_KEY === 'string' &&
   WRITE_KEY.length > 0
 
-let posthog: PostHog | null = null
-let commonProps: events.CommonProps | null = null
-let shuttingDown = false
 let storeRef: Store | null = null
 
-let testTransportEnabled = false
-
-type CaptureProperties = Readonly<Record<string, unknown>>
-
-function ensurePostHogClient(): PostHog | null {
-  const start = posthog ? null : postHogStart.takeStart()
-  if (!start || !storeRef) {
-    return posthog
-  }
-  try {
-    // Apply consent as it stands now; the live per-event check already gated each held capture.
-    posthog = createPostHogClient(start.writeKey, resolveConsent(storeRef.getSettings()))
-    postHogStart.replayHeld(posthog, start.held)
-  } catch (err) {
-    // Callers include opt-out and quit, which must still complete without a client.
-    console.warn('[telemetry] PostHog client failed to start or replay held events:', err)
-  }
-  return posthog
+export function shouldOptOutSdkAtInit(consent: ConsentState): boolean {
+  return consent.effective === 'disabled'
 }
 
 export const isTelemetryInitialized = (): boolean => storeRef !== null
 
-/** Lets producers avoid preparing usage payloads when transmission is disabled. */
+// This host has no capture transport. Paired clients receive events via structured-chat-dispatch.
 export function isTelemetryEnabled(): boolean {
-  return (
-    (testTransportEnabled || (IS_OFFICIAL_BUILD && TELEMETRY_ENABLED)) &&
-    !shuttingDown &&
-    (posthog !== null || postHogStart.isStartDeferred()) &&
-    commonProps !== null &&
-    storeRef !== null &&
-    resolveConsent(storeRef.getSettings()).effective === 'enabled'
-  )
+  return false
 }
 
 export function track<N extends events.EventName>(name: N, props: events.EventProps<N>): boolean {
-  if (!testTransportEnabled && (!IS_OFFICIAL_BUILD || !TELEMETRY_ENABLED)) {
-    return false
+  if (IS_OFFICIAL_BUILD && TELEMETRY_ENABLED) {
+    // Sampling reads the persisted chat day once per client, even when capture is unavailable.
+    telemetryEventSampleRate(
+      name,
+      props,
+      Date.now(),
+      (client) => storeRef?.getSettings().telemetry?.chatMessageSentDays?.[client]
+    )
   }
-
-  const now = Date.now()
-  const sampleRate = telemetryEventSampleRate(
-    name,
-    props,
-    now,
-    (client) => storeRef?.getSettings().telemetry?.chatMessageSentDays?.[client]
-  )
-  // Reject late IPC while the client flushes.
-  if (
-    shuttingDown ||
-    (!posthog && !postHogStart.isStartDeferred()) ||
-    !commonProps ||
-    !storeRef ||
-    posthog?.optedOut
-  ) {
-    return false
-  }
-  const sampledOut = sampleRate < 1 && Math.random() >= sampleRate
-  // Milestones derive from every observation, so sampling and budgets cannot hide them.
-  const milestoneDay = protectedMilestones.observationDay(name)
-  if (sampledOut && milestoneDay === null) {
-    return false
-  }
-
-  const dashboardActiveSurface =
-    name === 'agent_dashboard_active' &&
-    props !== null &&
-    typeof props === 'object' &&
-    'surface' in props &&
-    (props.surface === 'in_window' || props.surface === 'popout')
-      ? props.surface
-      : null
-  const dashboardActiveDay = dashboardActiveSurface ? Math.floor(now / 86_400_000) : 0
-  // Drop repeat observations before they can exhaust the session-wide event budget.
-  if (
-    dashboardActiveSurface &&
-    (trackedDashboardActiveDays.get(dashboardActiveSurface) ?? -1) >= dashboardActiveDay
-  ) {
-    return false
-  }
-
-  // Cap floods before expensive live consent reads, including opted-out renderers.
-  const withinBudget = !sampledOut && consumeBurstToken(name)
-  if (!withinBudget && milestoneDay === null) {
-    return false
-  }
-
-  // Read persisted consent live to respect current preferences/env precedence.
-  const settings = storeRef.getSettings()
-  const consent = resolveConsent(settings)
-  if (consent.effective !== 'enabled') {
-    return false
-  }
-
-  // Validate schemas, exact keys, enums and bounded strings at one entry point.
-  const result = validate(name, props)
-  if (!result.ok) {
-    return false
-  }
-  if (milestoneDay !== null) {
-    protectedMilestones.record(name, result.props, settings, milestoneDay)
-  }
-  if (!withinBudget) {
-    return false
-  }
-  if (dashboardActiveSurface) {
-    if (settings.experimentalAgentDashboardPopout !== true) {
-      return false
-    }
-    const savedDay = settings.telemetry?.agentDashboardActiveDays?.[dashboardActiveSurface] ?? -1
-    if (savedDay >= dashboardActiveDay) {
-      trackedDashboardActiveDays.set(dashboardActiveSurface, savedDay)
-      return false
-    }
-  }
-  const mainOwnedProps =
-    name === 'app_opened'
-      ? {
-          agent_dashboard_enabled: settings.experimentalAgentDashboardPopout === true
-        }
-      : sampleRate < 1
-        ? { sample_rate: sampleRate }
-        : {}
-
-  if (name === 'native_chat_picker_item_accepted') {
-    return rollUpPickerAccept(result.props, now, storeRef, track)
-  }
-  enqueueCapture(name, { ...result.props, ...mainOwnedProps })
-  noteTelemetryEventQueued(name, result.props, now, storeRef)
-  if (dashboardActiveSurface) {
-    saveDashboardActiveDay(storeRef, settings, dashboardActiveSurface, dashboardActiveDay)
-  }
-  return true
-}
-
-function enqueueCapture(name: events.EventName, props: CaptureProperties): void {
-  if (!commonProps) {
-    throw new Error('telemetry common props missing')
-  }
-  // Node SDK requires per-capture person-profile suppression.
-  const message = {
-    distinctId: commonProps.install_id,
-    event: name,
-    properties: { ...commonProps, ...props, $process_person_profile: false }
-  }
-  if (posthog) {
-    posthog.capture(message)
-  } else {
-    postHogStart.holdCapture(message, ensurePostHogClient)
-  }
+  return false
 }
 
 export function _setStoreForTests(store: Store | null): void {

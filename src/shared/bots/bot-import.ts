@@ -1,4 +1,4 @@
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 // Bringing a bot over from another app: the new bot reads the old one's files itself in its first turn
 // (no per-app parser), guided by the mio-cli `bot-import` reference.
 import * as z from 'zod'
@@ -20,17 +20,15 @@ export const BOT_IMPORT_APP_LABELS: Record<BotImportApp, string> = {
 const path = lazyZodSchema(() => z.string().trim().min(1).max(1024))
 
 /** Where the old bot is: an app's folder on this computer, or what the old bot exported for the owner. */
-export const BotImportFromSchema = lazyZodSchema(() =>
-  z.object({
-    app: z.enum(BOT_IMPORT_APPS),
-    /** The old bot's own folder (an OpenClaw workspace, a Hermes profile), or the export folder. */
-    path,
-    /** The old bot's id in its app (an OpenClaw agent id, a Hermes profile name); absent for an export. */
-    agent: z.string().trim().min(1).max(200).optional(),
-    /** Files the owner dropped in besides the folder. */
-    files: z.array(path).max(50).optional()
-  })
-)
+export const BotImportFromSchema = lazyZodObject(() => ({
+  app: z.enum(BOT_IMPORT_APPS),
+  /** The old bot's own folder (an OpenClaw workspace, a Hermes profile), or the export folder. */
+  path,
+  /** The old bot's id in its app (an OpenClaw agent id, a Hermes profile name); absent for an export. */
+  agent: z.string().trim().min(1).max(200).optional(),
+  /** Files the owner dropped in besides the folder. */
+  files: z.array(path).max(50).optional()
+}))
 
 /** What a bot keeps of where it came from: enough to send its first turn again, and to find it on a re-import. */
 export const BotImportedFromSchema = lazyZodSchema(() =>

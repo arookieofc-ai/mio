@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { SkillDiscoveryTargetSchema } from '../discovery/skills'
 
 /** Reason codes let clients localize remote results and group skips. */
@@ -15,31 +15,23 @@ export const MAX_SKILL_DELETE_BATCH = 512
 
 const SkillPathSchema = lazyZodSchema(() => z.string().min(1).max(4096))
 
-const SkillDeleteTargetSkillSchema = lazyZodSchema(() =>
-  z
-    .object({
-      /** Use DiscoveredSkill.id; paths may have changed since the scan. */
-      id: z.string().min(1).max(128),
-      directoryPath: SkillPathSchema,
-      skillFilePath: SkillPathSchema,
-      name: z.string().min(1).max(256),
-      /** `stat(skillFilePath).mtimeMs` as displayed; null fails the guard closed. */
-      updatedAt: z.number().nullable()
-    })
-    .strict()
-)
+const SkillDeleteTargetSkillSchema = lazyStrictZodObject(() => ({
+  /** Use DiscoveredSkill.id; paths may have changed since the scan. */
+  id: z.string().min(1).max(128),
+  directoryPath: SkillPathSchema,
+  skillFilePath: SkillPathSchema,
+  name: z.string().min(1).max(256),
+  /** `stat(skillFilePath).mtimeMs` as displayed; null fails the guard closed. */
+  updatedAt: z.number().nullable()
+}))
 
 /** Strict so old hosts reject unknown delete-affecting fields instead of silently ignoring them. */
-export const SkillDeleteRequestSchema = lazyZodSchema(() =>
-  z
-    .object({
-      operationId: z.string().min(1).max(128),
-      // Preserve the scan’s target exactly, including absence.
-      target: SkillDiscoveryTargetSchema.optional(),
-      skills: z.array(SkillDeleteTargetSkillSchema).min(1).max(MAX_SKILL_DELETE_BATCH)
-    })
-    .strict()
-)
+export const SkillDeleteRequestSchema = lazyStrictZodObject(() => ({
+  operationId: z.string().min(1).max(128),
+  // Preserve the scan’s target exactly, including absence.
+  target: SkillDiscoveryTargetSchema.optional(),
+  skills: z.array(SkillDeleteTargetSkillSchema).min(1).max(MAX_SKILL_DELETE_BATCH)
+}))
 
 export type SkillDeleteRequest = z.infer<typeof SkillDeleteRequestSchema>
 export type SkillDeleteTargetSkill = z.infer<typeof SkillDeleteTargetSkillSchema>

@@ -3,7 +3,7 @@ import type {
   CustomWorktreeVisibilitySource,
   WorktreeVisibilityDefaults
 } from '../../../../../shared/repository/repo-types'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 
 import {
   MAX_CUSTOM_WORKTREE_VISIBILITY_SOURCES,
@@ -21,11 +21,9 @@ import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 
-type Props = {
-  settings: GlobalSettings
+type Props = SettingsBinding<void | Promise<void>> & {
   defaultsSupported: boolean
   sourceDefaultsSupported: boolean
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
 }
 
 const DEFAULT_WORKTREE_VISIBILITY_DEFAULTS: WorktreeVisibilityDefaults = { external: 'hide' }

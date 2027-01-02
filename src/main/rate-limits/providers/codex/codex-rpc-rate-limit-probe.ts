@@ -10,6 +10,7 @@ import { mapCodexRpcRateLimits, type RpcRateLimitsResponse } from './codex-rpc-r
 import { classifyCodexRpcErrorFailureKind } from './codex-rpc-failure-kind'
 import type { CodexRateLimitFetchOptions } from './codex-rate-limit-fetch-options'
 import { abortedCodexRateLimitResult } from './codex-rate-limit-fetch-result'
+import { emptyUsageResult } from '../empty-usage-result'
 
 const MAX_DIAGNOSTIC_OUTPUT_LENGTH = 100_000
 
@@ -112,17 +113,7 @@ export function readCodexRateLimitsViaRpc(
         clearTimeout(timeout)
       }
       timeout = setTimeout(() => {
-        settle(
-          {
-            provider: 'codex',
-            session: null,
-            weekly: null,
-            updatedAt: Date.now(),
-            error: 'RPC timeout',
-            status: 'error'
-          },
-          { kill: true }
-        )
+        settle(emptyUsageResult('codex', Date.now(), 'error', 'RPC timeout'), { kill: true })
       }, deadlineMs)
     }
     armRpcDeadline(options.initTimeoutMs)
@@ -147,14 +138,12 @@ export function readCodexRateLimitsViaRpc(
     function onError(error: Error): void {
       const enoent = isSpawnEnoent(error) ? codexSpawnEnoent(codexCommand) : null
       settle(
-        {
-          provider: 'codex',
-          session: null,
-          weekly: null,
-          updatedAt: Date.now(),
-          error: enoent?.message ?? withMacTailscaleDnsHint(error.message, stderr),
-          status: enoent?.missing ? 'unavailable' : 'error'
-        },
+        emptyUsageResult(
+          'codex',
+          Date.now(),
+          enoent?.missing ? 'unavailable' : 'error',
+          enoent?.message ?? withMacTailscaleDnsHint(error.message, stderr)
+        ),
         { kill: true }
       )
     }
@@ -168,14 +157,9 @@ export function readCodexRateLimitsViaRpc(
     }
 
     function onClose(code: number | null, signal: NodeJS.Signals | null): void {
-      settle({
-        provider: 'codex',
-        session: null,
-        weekly: null,
-        updatedAt: Date.now(),
-        error: describeCodexRpcExit(code, signal, stderr),
-        status: 'error'
-      })
+      settle(
+        emptyUsageResult('codex', Date.now(), 'error', describeCodexRpcExit(code, signal, stderr))
+      )
     }
 
     let rateLimitsId: number | null = null
@@ -191,7 +175,7 @@ export function readCodexRateLimitsViaRpc(
           continue
         }
         try {
-          const message = JSON.parse(line) as RpcResponse
+          const message: RpcResponse = JSON.parse(line)
           if (message.id == null) {
             continue
           }
@@ -211,15 +195,13 @@ export function readCodexRateLimitsViaRpc(
           if (message.error) {
             const failureKind = classifyCodexRpcErrorFailureKind(message.error.message)
             settle(
-              {
-                provider: 'codex',
-                session: null,
-                weekly: null,
-                updatedAt: Date.now(),
-                error: withMacTailscaleDnsHint(message.error.message, stderr),
-                status: 'error',
-                ...(failureKind ? { usageMetadata: { failureKind } } : {})
-              },
+              emptyUsageResult(
+                'codex',
+                Date.now(),
+                'error',
+                withMacTailscaleDnsHint(message.error.message, stderr),
+                failureKind ? { failureKind } : undefined
+              ),
               { kill: true }
             )
             return

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { Identifier, SessionId } from './structured-agent-session-identifiers'
 import { MutationEnvelope } from './structured-agent-session-mutation-envelope'
 import {
@@ -23,28 +23,22 @@ export const QueuedMessageMoveParams = lazyZodSchema(() =>
   ])
 )
 
-export const QueuedMessageUpdateParams = lazyZodSchema(() =>
-  z
-    .object({
-      envelope: MutationEnvelope,
-      messageId: Identifier('Invalid queued message id'),
-      expectedBodyFingerprint: z.string().regex(/^[0-9a-f]{64}$/),
-      text: z.string().refine((text) => new TextEncoder().encode(text).length <= MAX_PROMPT_BYTES),
-      /** Complete ordered images with agent-session.queued-message-image-edit.v1; absent preserves images for old clients.
-       * Shared edit bounds count images with the text block. */
-      images: z.array(SendImageRefBlock).max(MAX_BLOCKS).optional(),
-      skills: z.array(SendSkillRef).max(MAX_SKILL_REFS).optional()
-    })
-    .strict()
-)
+export const QueuedMessageUpdateParams = lazyStrictZodObject(() => ({
+  envelope: MutationEnvelope,
+  messageId: Identifier('Invalid queued message id'),
+  expectedBodyFingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+  text: z.string().refine((text) => new TextEncoder().encode(text).length <= MAX_PROMPT_BYTES),
+  /** Complete ordered images with agent-session.queued-message-image-edit.v1; absent preserves images for old clients.
+   * Shared edit bounds count images with the text block. */
+  images: z.array(SendImageRefBlock).max(MAX_BLOCKS).optional(),
+  skills: z.array(SendSkillRef).max(MAX_SKILL_REFS).optional()
+}))
 
-const QueuedMessageEditIdentity = lazyZodSchema(() =>
-  z.object({
-    sessionId: SessionId,
-    messageId: Identifier('Invalid queued message id'),
-    editId: Identifier('Invalid edit id')
-  })
-)
+const QueuedMessageEditIdentity = lazyZodObject(() => ({
+  sessionId: SessionId,
+  messageId: Identifier('Invalid queued message id'),
+  editId: Identifier('Invalid edit id')
+}))
 
 export const QueuedMessageEditHoldParams = lazyZodSchema(() =>
   z.discriminatedUnion('action', [

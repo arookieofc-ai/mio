@@ -33,28 +33,19 @@ type SettingsSectionProps = {
   onTitleClick?: (event: React.MouseEvent<HTMLHeadingElement>) => void
 }
 
-export function SettingsSection({
-  id,
-  title,
-  description,
-  searchEntries,
-  children,
-  className,
-  bodyClassName,
-  badge,
-  badgeAccessory,
-  forceVisible = false,
-  isActive,
-  headerAction,
-  fullWidthDescriptionOnNarrow = false,
-  hideHeader = false,
-  onTitleClick
-}: SettingsSectionProps): React.JSX.Element | null {
+export function SettingsSection(props: SettingsSectionProps): React.JSX.Element | null {
+  const {
+    id,
+    forceVisible = false,
+    isActive,
+    fullWidthDescriptionOnNarrow = false,
+    hideHeader = false
+  } = props
   const query = useAppStore((state) => state.settingsSearchQuery)
   const activeFromContext = useContext(ActiveSettingsSectionContext)
   const sectionIsActive = isActive ?? activeFromContext === id
   const hasQuery = query.trim() !== ''
-  const matchesQuery = !searchEntries || matchesSettingsSearch(query, searchEntries)
+  const matchesQuery = !props.searchEntries || matchesSettingsSearch(query, props.searchEntries)
   if (!forceVisible) {
     if (hasQuery) {
       if (!sectionIsActive || !matchesQuery) {
@@ -72,7 +63,7 @@ export function SettingsSection({
       className={cn(
         'scroll-mt-8 space-y-6',
         fullWidthDescriptionOnNarrow && '@container/settings-section',
-        className
+        props.className
       )}
     >
       <div
@@ -98,13 +89,13 @@ export function SettingsSection({
               fullWidthDescriptionOnNarrow &&
                 '@max-lg/settings-section:text-xl @max-xs/settings-section:text-settings-heading @max-[14rem]/settings-section:text-sm wrap-anywhere'
             )}
-            onClick={onTitleClick}
+            onClick={props.onTitleClick}
           >
-            {title}
-            {badge ? (
-              <span className="text-2xs font-normal text-muted-foreground">{badge}</span>
+            {props.title}
+            {props.badge ? (
+              <span className="text-2xs font-normal text-muted-foreground">{props.badge}</span>
             ) : null}
-            {badgeAccessory}
+            {props.badgeAccessory}
           </h2>
           <p
             className={cn(
@@ -113,10 +104,10 @@ export function SettingsSection({
                 '@max-lg/settings-section:col-span-2 @max-lg/settings-section:row-start-2 @max-xs/settings-section:truncate @max-xs/settings-section:text-settings-detail'
             )}
           >
-            {description}
+            {props.description}
           </p>
         </div>
-        {headerAction ? (
+        {props.headerAction ? (
           <div
             className={cn(
               'shrink-0',
@@ -124,12 +115,12 @@ export function SettingsSection({
                 '@max-lg/settings-section:col-start-2 @max-lg/settings-section:row-start-1'
             )}
           >
-            {headerAction}
+            {props.headerAction}
           </div>
         ) : null}
       </div>
       {/* Panes are built from SettingsGroup cards; the body draws no card of its own. */}
-      <div className={cn('flex flex-col gap-8', bodyClassName)}>{children}</div>
+      <div className={cn('flex flex-col gap-8', props.bodyClassName)}>{props.children}</div>
     </section>
   )
 }

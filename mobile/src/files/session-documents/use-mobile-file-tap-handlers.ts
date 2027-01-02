@@ -6,7 +6,11 @@ import { hostStackRouteHref } from '../../navigation/host-stack-navigation'
 import { useWorkspaceExecutionHost } from '../../navigation/workspace-execution-host'
 import { useWorkspaceRouteHandoff } from '../../navigation/workspace-route-handoff'
 import { triggerSelection } from '../../platform/haptics/haptics'
-import { openMobileFileTap, type FileTapSessionTab } from './mobile-file-tap-open'
+import {
+  openMobileFileTap,
+  type FileTapSessionTab,
+  type OpenMobileFileTapOptions
+} from './mobile-file-tap-open'
 import { mobileSessionRouteTarget } from '../../session/mobile-session-route'
 import { openMobileNativeChatFileTap } from '../../session/native-chat/visual/mobile-native-chat-open-file'
 import { createClientAuthorityEpoch } from '../../transport/connection/client-authority-epoch'
@@ -39,25 +43,6 @@ export function useMobileFileTapHandlers<T extends FileTapSessionTab>(
   handleFileTap: (handle: string, candidates: readonly ParsedFileLinkLocation[]) => void
   handleNativeChatFileTap: (pathText: string, cwd?: string) => void
 } {
-  const {
-    activeHandleRef,
-    client,
-    fetchSessionTabs,
-    getActiveSessionTabId,
-    getActiveSessionTabType,
-    getSessionTabs,
-    getSendCompletionGeneration,
-    hostId,
-    nativeChatSessionId,
-    structuredAttachments,
-    openBrowser,
-    scheduleDelayedAction,
-    reportChatTapFailure,
-    switchSessionTab,
-    terminalCwdRef,
-    worktreeId,
-    worktreeName
-  } = options
   const router = useWorkspaceRouteHandoff()
   const routerRef = useRef(router)
   const executionHost = useWorkspaceExecutionHost()
@@ -67,47 +52,50 @@ export function useMobileFileTapHandlers<T extends FileTapSessionTab>(
 
   useLayoutEffect(() => {
     routerRef.current = router
+    const { client, hostId, worktreeId } = options
     authorityRef.current.update({ client, hostId, executionHost, worktreeId })
-    optionsRef.current = {
-      activeHandleRef,
-      client,
-      fetchSessionTabs,
-      getActiveSessionTabId,
-      getActiveSessionTabType,
-      getSessionTabs,
-      getSendCompletionGeneration,
-      hostId,
-      nativeChatSessionId,
-      structuredAttachments,
-      openBrowser,
-      scheduleDelayedAction,
-      reportChatTapFailure,
-      switchSessionTab,
-      terminalCwdRef,
-      worktreeId,
-      worktreeName
+    optionsRef.current = options
+  }, [executionHost, options, router])
+
+  // Snapshot the source at dispatch, then check the live authority and navigation on each activation.
+  function beginTap(
+    current: MobileFileTapHandlerOptions<T>,
+    sourceTerminalHandle: string | null,
+    sourceSessionTabId?: string | null
+  ) {
+    const activationSeq = ++activationSeqRef.current
+    const sourceNavigationGeneration = current.getSendCompletionGeneration()
+    const sourceAuthority = authorityRef.current.token()
+    const getActivationState: OpenMobileFileTapOptions<T>['getActivationState'] = (activated) => ({
+      activated,
+      activationSeq,
+      latestActivationSeq: activationSeqRef.current,
+      sourceNavigationGeneration,
+      activeNavigationGeneration: current.getSendCompletionGeneration(),
+      sourceAuthorityCurrent: authorityRef.current.isCurrent(sourceAuthority),
+      sourceTerminalHandle,
+      activeTerminalHandle: current.activeHandleRef.current,
+      ...(sourceSessionTabId === undefined
+        ? {}
+        : { sourceSessionTabId, activeSessionTabId: current.getActiveSessionTabId() }),
+      activeTabType: current.getActiveSessionTabType()
+    })
+    return {
+      hostId: current.hostId,
+      worktreeId: current.worktreeId,
+      worktreeName: current.worktreeName,
+      pushPreviewRoute: (href: ReturnType<typeof createMobileFilePreviewHref>) =>
+        routerRef.current.push(href),
+      openBrowser: current.openBrowser,
+      triggerOpenFeedback: triggerSelection,
+      fetchSessionTabs: current.fetchSessionTabs,
+      getSessionTabs: current.getSessionTabs,
+      getActiveSessionTabId: current.getActiveSessionTabId,
+      getActivationState,
+      switchSessionTab: current.switchSessionTab,
+      scheduleDelayedAction: current.scheduleDelayedAction
     }
-  }, [
-    activeHandleRef,
-    client,
-    executionHost,
-    fetchSessionTabs,
-    getActiveSessionTabId,
-    getActiveSessionTabType,
-    getSessionTabs,
-    getSendCompletionGeneration,
-    hostId,
-    nativeChatSessionId,
-    structuredAttachments,
-    openBrowser,
-    router,
-    scheduleDelayedAction,
-    reportChatTapFailure,
-    switchSessionTab,
-    terminalCwdRef,
-    worktreeId,
-    worktreeName
-  ])
+  }
 
   const handleFileTap = useCallback(
     (handle: string, candidates: readonly ParsedFileLinkLocation[]) => {
@@ -119,36 +107,12 @@ export function useMobileFileTapHandlers<T extends FileTapSessionTab>(
       ) {
         return
       }
-      const activationSeq = ++activationSeqRef.current
-      const sourceNavigationGeneration = current.getSendCompletionGeneration()
-      const sourceAuthority = authorityRef.current.token()
       openMobileFileTap<T>({
+        ...beginTap(current, handle),
         client: current.client,
-        hostId: current.hostId,
-        worktreeId: current.worktreeId,
-        worktreeName: current.worktreeName,
         terminalHandle: handle,
         cwd: current.terminalCwdRef.current.get(handle) ?? null,
         candidates,
-        pushPreviewRoute: (href) => routerRef.current.push(href),
-        openBrowser: current.openBrowser,
-        triggerOpenFeedback: triggerSelection,
-        fetchSessionTabs: current.fetchSessionTabs,
-        getSessionTabs: current.getSessionTabs,
-        getActiveSessionTabId: current.getActiveSessionTabId,
-        getActivationState: (activated) => ({
-          activated,
-          activationSeq,
-          latestActivationSeq: activationSeqRef.current,
-          sourceNavigationGeneration,
-          activeNavigationGeneration: current.getSendCompletionGeneration(),
-          sourceAuthorityCurrent: authorityRef.current.isCurrent(sourceAuthority),
-          sourceTerminalHandle: handle,
-          activeTerminalHandle: current.activeHandleRef.current,
-          activeTabType: current.getActiveSessionTabType()
-        }),
-        switchSessionTab: current.switchSessionTab,
-        scheduleDelayedAction: current.scheduleDelayedAction,
         onOpenFailed: ({ kind, message, pathText }) => {
           if (kind === 'failed') {
             current.reportChatTapFailure(message?.trim() || `Couldn't open ${pathText}`)
@@ -179,21 +143,15 @@ export function useMobileFileTapHandlers<T extends FileTapSessionTab>(
     if (!current.client || (!sourceTerminalHandle && !(nativeChatSessionId && nativeChatTabId))) {
       return
     }
-    const activationSeq = ++activationSeqRef.current
-    const sourceNavigationGeneration = current.getSendCompletionGeneration()
-    const sourceAuthority = authorityRef.current.token()
     openMobileNativeChatFileTap<T>({
+      ...beginTap(current, sourceTerminalHandle, nativeChatTabId),
       client: current.client,
-      hostId: current.hostId,
-      worktreeId: current.worktreeId,
-      worktreeName: current.worktreeName,
       pathText,
       ...(cwd ? { cwd } : {}),
       nativeChatContext:
         nativeChatSessionId && nativeChatTabId
           ? { tabId: nativeChatTabId, sessionId: nativeChatSessionId }
           : null,
-      pushPreviewRoute: (href) => routerRef.current.push(href),
       // Chat only: terminal output is full of bare directory paths, so a mis-tap there would jump workspaces.
       openWorkspace: (linkedWorktreeId) =>
         routerRef.current.push(
@@ -201,26 +159,6 @@ export function useMobileFileTapHandlers<T extends FileTapSessionTab>(
             mobileSessionRouteTarget({ hostId: current.hostId, worktreeId: linkedWorktreeId })
           )
         ),
-      openBrowser: current.openBrowser,
-      triggerOpenFeedback: triggerSelection,
-      fetchSessionTabs: current.fetchSessionTabs,
-      getSessionTabs: current.getSessionTabs,
-      getActiveSessionTabId: current.getActiveSessionTabId,
-      getActivationState: (activated) => ({
-        activated,
-        activationSeq,
-        latestActivationSeq: activationSeqRef.current,
-        sourceNavigationGeneration,
-        activeNavigationGeneration: current.getSendCompletionGeneration(),
-        sourceAuthorityCurrent: authorityRef.current.isCurrent(sourceAuthority),
-        sourceTerminalHandle,
-        activeTerminalHandle: current.activeHandleRef.current,
-        sourceSessionTabId: nativeChatTabId,
-        activeSessionTabId: current.getActiveSessionTabId(),
-        activeTabType: current.getActiveSessionTabType()
-      }),
-      switchSessionTab: current.switchSessionTab,
-      scheduleDelayedAction: current.scheduleDelayedAction,
       onOpenFailed: ({ message }) =>
         current.reportChatTapFailure(message?.trim() || `Couldn't open ${pathText}`)
     })

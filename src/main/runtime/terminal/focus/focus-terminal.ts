@@ -9,13 +9,8 @@ import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id
 import type { PtyPaneOf } from '../surface/pty-pane-query'
 import { getLatestPtyTitle } from '../../workspaces/process-listing/runtime-worktree-status-projection'
 import { copySleepingAgentLaunchConfig } from '../launch/runtime-agent-launch-resolution'
-import type { MioRuntimeWithBuildPtyTerminalSummary as PtyTerminalSummaryMethods } from '../query/pty-terminal-summary'
 
 export abstract class MioRuntimeWithFocusTerminal extends MioRuntimeWithWaitForLeafPtyId {
-  protected abstract getPtyManualTitle(
-    ...args: Parameters<PtyTerminalSummaryMethods['getPtyManualTitle']>
-  ): ReturnType<PtyTerminalSummaryMethods['getPtyManualTitle']>
-
   async focusTerminal(
     handle: string,
     options: { navigateHost?: boolean } = {}

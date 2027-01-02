@@ -44,7 +44,9 @@ import {
 import { isRevealOrEditorOpenBlocked } from '@/lib/files/os-open/local-path-open-guard'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { OpenInContextSubmenu } from '../../../file-actions/OpenInContextSubmenu'
-import type { FileExplorerRowProps } from './FileExplorerRow'
+import type { TreeNode } from '../tree/file-explorer-types'
+import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
+import type { FileExplorerComparisonKind } from '../comparison/file-explorer-comparison-request'
 import { FileExplorerBookmarkMenuItem } from './FileExplorerBookmarkMenuItem'
 import {
   shouldShowCollapseFolderAction,
@@ -60,74 +62,66 @@ import { fileExplorerNodeTabRelativePath } from '../tree/file-explorer-directory
 
 const isMac = navigator.userAgent.includes('Mac')
 
-type FileExplorerRowContextMenuProps = Pick<
-  FileExplorerRowProps,
-  | 'node'
-  | 'sourceWorkspaceId'
-  | 'isExpanded'
-  | 'deleteShortcutLabel'
-  | 'connectionId'
-  | 'runtimeDownloadContext'
-  | 'canOpenInMioBrowser'
-  | 'canCollapseFolderSubtree'
-  | 'targetDir'
-  | 'targetDepth'
-  | 'selectionSize'
-  | 'onViewFile'
-  | 'comparison'
-  | 'onCopyPaths'
-  | 'onCopyFiles'
-  | 'onCutFiles'
-  | 'onPasteFiles'
-  | 'onStartNew'
-  | 'onStartRename'
-  | 'onMoveToFolder'
-  | 'onDuplicate'
-  | 'onAddFolderAsProject'
-  | 'canAddAsProject'
-  | 'onOpenInTerminal'
-  | 'onRequestDelete'
-  | 'onRequestSafeDelete'
-  | 'onCollapseFolderSubtree'
-  | 'onFocusFolder'
-  | 'onExpandSubfolders'
-  | 'onFindInFolder'
-  | 'fileOutline'
->
+export type FileExplorerRowContextMenuProps = {
+  node: TreeNode
+  isExpanded: boolean
+  deleteShortcutLabel: string
+  connectionId?: string | null
+  sourceWorkspaceId?: string | null
+  runtimeDownloadContext?: RuntimeFileOperationArgs | null
+  canOpenInMioBrowser: boolean
+  canCollapseFolderSubtree: boolean
+  targetDir: string
+  targetDepth: number
+  selectionSize: number
+  onViewFile: () => void
+  comparison?: { kind: FileExplorerComparisonKind; open: () => void }
+  onCopyPaths: (pathKind: 'absolute' | 'relative') => void
+  onCopyFiles?: () => void
+  onCutFiles?: () => void
+  onPasteFiles?: () => void
+  onStartNew: (type: 'file' | 'folder', dir: string, depth: number) => void
+  onStartRename: (node: TreeNode) => void
+  onMoveToFolder?: () => void
+  onDuplicate: (node: TreeNode) => void
+  onAddFolderAsProject: () => void
+  canAddAsProject: boolean
+  onOpenInTerminal: () => void
+  onRequestDelete: () => void
+  onRequestSafeDelete?: () => void
+  onCollapseFolderSubtree: () => void
+  onFocusFolder?: () => void
+  onExpandSubfolders?: () => void
+  onFindInFolder: () => void
+  fileOutline?: { open: boolean; toggle: () => void }
+}
 
-export function FileExplorerRowContextMenu({
-  node,
-  sourceWorkspaceId,
-  isExpanded,
-  deleteShortcutLabel,
-  connectionId,
-  runtimeDownloadContext,
-  canOpenInMioBrowser,
-  canCollapseFolderSubtree,
-  targetDir,
-  targetDepth,
-  selectionSize,
-  onViewFile,
-  comparison,
-  onCopyPaths,
-  onCopyFiles,
-  onCutFiles,
-  onPasteFiles,
-  onStartNew,
-  onStartRename,
-  onMoveToFolder,
-  onDuplicate,
-  onAddFolderAsProject,
-  canAddAsProject,
-  onOpenInTerminal,
-  onRequestDelete,
-  onRequestSafeDelete,
-  onCollapseFolderSubtree,
-  onFocusFolder,
-  onExpandSubfolders,
-  onFindInFolder,
-  fileOutline
-}: FileExplorerRowContextMenuProps): React.JSX.Element {
+export function FileExplorerRowContextMenu(
+  props: FileExplorerRowContextMenuProps
+): React.JSX.Element {
+  const {
+    node,
+    connectionId,
+    runtimeDownloadContext,
+    canCollapseFolderSubtree,
+    targetDir,
+    targetDepth,
+    selectionSize,
+    comparison,
+    onCopyPaths,
+    onCopyFiles,
+    onCutFiles,
+    onPasteFiles,
+    onStartNew,
+    onStartRename,
+    onMoveToFolder,
+    onDuplicate,
+    canAddAsProject,
+    onRequestSafeDelete,
+    onFocusFolder,
+    onExpandSubfolders,
+    fileOutline
+  } = props
   const t = useTranslate()
   const openMarkdownPreview = useAppStore((s) => s.openMarkdownPreview)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
@@ -247,19 +241,19 @@ export function FileExplorerRowContextMenu({
         </ContextMenuItem>
       )}
       {canAddAsProject && (
-        <ContextMenuItem onSelect={onAddFolderAsProject}>
+        <ContextMenuItem onSelect={props.onAddFolderAsProject}>
           <FolderPlus />
           {t('auto.components.right.sidebar.FileExplorerRow.1bb9be455c', 'Add as Project...')}
         </ContextMenuItem>
       )}
       {shouldShowOpenInTerminalAction(node) && (
-        <ContextMenuItem onSelect={onOpenInTerminal}>
+        <ContextMenuItem onSelect={props.onOpenInTerminal}>
           <SquareTerminal />
           {t('auto.components.right.sidebar.FileExplorerRow.e887fa4b2e', 'Open in Terminal')}
         </ContextMenuItem>
       )}
       {shouldShowViewFileAction(node) && (
-        <ContextMenuItem onSelect={onViewFile}>
+        <ContextMenuItem onSelect={props.onViewFile}>
           <File />
           {t('auto.components.right.sidebar.FileExplorerRow.1d8e182c32', 'View File')}
         </ContextMenuItem>
@@ -273,7 +267,7 @@ export function FileExplorerRowContextMenu({
         </ContextMenuItem>
       )}
       {selectionSize === 1 && (
-        <FileExplorerBookmarkMenuItem node={node} sourceWorkspaceId={sourceWorkspaceId} />
+        <FileExplorerBookmarkMenuItem node={node} sourceWorkspaceId={props.sourceWorkspaceId} />
       )}
       {fileOutline && (
         <ContextMenuItem onSelect={fileOutline.toggle}>
@@ -283,7 +277,7 @@ export function FileExplorerRowContextMenu({
             : t('fileExplorerOutline.show', 'Show File Structure')}
         </ContextMenuItem>
       )}
-      {!node.isDirectory && activeWorktreeId && canOpenInMioBrowser && (
+      {!node.isDirectory && activeWorktreeId && props.canOpenInMioBrowser && (
         <ContextMenuItem onSelect={handleOpenInMioBrowser}>
           <Globe />
           {t('auto.components.right.sidebar.FileExplorerRow.dd112c81d2', 'Open in Mio Browser')}
@@ -324,14 +318,14 @@ export function FileExplorerRowContextMenu({
           {t('fileExplorer.expandSubfolders', 'Expand Subfolders')}
         </ContextMenuItem>
       )}
-      {canCollapseFolderSubtree && shouldShowCollapseFolderAction(node, isExpanded) && (
-        <ContextMenuItem onSelect={onCollapseFolderSubtree}>
+      {canCollapseFolderSubtree && shouldShowCollapseFolderAction(node, props.isExpanded) && (
+        <ContextMenuItem onSelect={props.onCollapseFolderSubtree}>
           <ListCollapse />
           {t('auto.components.right.sidebar.FileExplorerRow.d6a25618aa', 'Collapse Folder')}
         </ContextMenuItem>
       )}
       {shouldShowFindInFolderAction(node) && (
-        <ContextMenuItem onSelect={onFindInFolder}>
+        <ContextMenuItem onSelect={props.onFindInFolder}>
           <Search />
           {t('auto.components.right.sidebar.FileExplorerRow.0df0e5abac', 'Find in Folder')}
           {findInFolderShortcutLabel !== 'Unassigned' ? (
@@ -369,10 +363,14 @@ export function FileExplorerRowContextMenu({
           {t('ideSafeDelete.action', 'Safe Delete…')}
         </ContextMenuItem>
       )}
-      <ContextMenuItem variant="destructive" disabled={writesBlocked} onSelect={onRequestDelete}>
+      <ContextMenuItem
+        variant="destructive"
+        disabled={writesBlocked}
+        onSelect={props.onRequestDelete}
+      >
         <Trash2 />
         {t('auto.components.right.sidebar.FileExplorerRow.addc01145f', 'Delete')}
-        <ContextMenuShortcut>{deleteShortcutLabel}</ContextMenuShortcut>
+        <ContextMenuShortcut>{props.deleteShortcutLabel}</ContextMenuShortcut>
       </ContextMenuItem>
     </ContextMenuContent>
   )

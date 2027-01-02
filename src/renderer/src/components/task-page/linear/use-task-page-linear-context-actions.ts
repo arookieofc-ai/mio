@@ -31,6 +31,26 @@ export function useTaskPageLinearContextActions(model: TaskPageLinearContextStat
     setLinearCustomViewIssueLoadingTargetPage,
     setLinearCustomViewProjectsResult
   } = model
+  const resetIssueLists = useCallback(() => {
+    setLinearProjectIssuesResult({ items: [] })
+    setLinearProjectIssueLimit(LINEAR_ITEM_LIMIT)
+    setLinearProjectIssuePage(0)
+    setLinearProjectIssueLoadingTargetPage(null)
+    setLinearCustomViewIssuesResult({ items: [] })
+    setLinearCustomViewIssueLimit(LINEAR_ITEM_LIMIT)
+    setLinearCustomViewIssuePage(0)
+    setLinearCustomViewIssueLoadingTargetPage(null)
+  }, [
+    setLinearCustomViewIssueLimit,
+    setLinearCustomViewIssueLoadingTargetPage,
+    setLinearCustomViewIssuePage,
+    setLinearCustomViewIssuesResult,
+    setLinearProjectIssueLimit,
+    setLinearProjectIssueLoadingTargetPage,
+    setLinearProjectIssuePage,
+    setLinearProjectIssuesResult
+  ])
+
   const selectLinearMode = useCallback(
     (mode: LinearMode) => {
       clearSelectedLinearIssue()
@@ -38,18 +58,7 @@ export function useTaskPageLinearContextActions(model: TaskPageLinearContextStat
       setSelectedLinearProjectDetail(null)
       setSelectedLinearCustomView(null)
       setLinearProjectParentView(null)
-      setLinearProjectIssuesResult({
-        items: []
-      })
-      setLinearProjectIssueLimit(LINEAR_ITEM_LIMIT)
-      setLinearProjectIssuePage(0)
-      setLinearProjectIssueLoadingTargetPage(null)
-      setLinearCustomViewIssuesResult({
-        items: []
-      })
-      setLinearCustomViewIssueLimit(LINEAR_ITEM_LIMIT)
-      setLinearCustomViewIssuePage(0)
-      setLinearCustomViewIssueLoadingTargetPage(null)
+      resetIssueLists()
       setLinearCustomViewProjectsResult({
         items: []
       })
@@ -61,16 +70,9 @@ export function useTaskPageLinearContextActions(model: TaskPageLinearContextStat
     },
     [
       clearSelectedLinearIssue,
-      setLinearCustomViewIssueLimit,
-      setLinearCustomViewIssueLoadingTargetPage,
-      setLinearCustomViewIssuePage,
-      setLinearCustomViewIssuesResult,
+      resetIssueLists,
       setLinearCustomViewProjectsResult,
       setLinearMode,
-      setLinearProjectIssueLimit,
-      setLinearProjectIssueLoadingTargetPage,
-      setLinearProjectIssuePage,
-      setLinearProjectIssuesResult,
       setLinearProjectParentView,
       setSelectedLinearCustomView,
       setSelectedLinearProject,
@@ -97,26 +99,13 @@ export function useTaskPageLinearContextActions(model: TaskPageLinearContextStat
       const parentView = options?.parentView ?? null
       clearSelectedLinearIssue()
       setLinearProjectParentView(parentView)
-      if (parentView) {
-        setSelectedLinearCustomView(parentView)
-      } else {
-        setSelectedLinearCustomView(null)
+      setSelectedLinearCustomView(parentView)
+      if (!parentView) {
         setLinearCustomViewProjectsResult({
           items: []
         })
       }
-      setLinearProjectIssuesResult({
-        items: []
-      })
-      setLinearProjectIssueLimit(LINEAR_ITEM_LIMIT)
-      setLinearProjectIssuePage(0)
-      setLinearProjectIssueLoadingTargetPage(null)
-      setLinearCustomViewIssuesResult({
-        items: []
-      })
-      setLinearCustomViewIssueLimit(LINEAR_ITEM_LIMIT)
-      setLinearCustomViewIssuePage(0)
-      setLinearCustomViewIssueLoadingTargetPage(null)
+      resetIssueLists()
       setSelectedLinearProject(project)
       setLinearProjectTab('overview')
       setLinearMode('projects')
@@ -131,16 +120,9 @@ export function useTaskPageLinearContextActions(model: TaskPageLinearContextStat
     },
     [
       clearSelectedLinearIssue,
-      setLinearCustomViewIssueLimit,
-      setLinearCustomViewIssueLoadingTargetPage,
-      setLinearCustomViewIssuePage,
-      setLinearCustomViewIssuesResult,
+      resetIssueLists,
       setLinearCustomViewProjectsResult,
       setLinearMode,
-      setLinearProjectIssueLimit,
-      setLinearProjectIssueLoadingTargetPage,
-      setLinearProjectIssuePage,
-      setLinearProjectIssuesResult,
       setLinearProjectParentView,
       setLinearProjectTab,
       setSelectedLinearCustomView,
@@ -163,18 +145,7 @@ export function useTaskPageLinearContextActions(model: TaskPageLinearContextStat
       setSelectedLinearProject(null)
       setSelectedLinearProjectDetail(null)
       setLinearProjectParentView(null)
-      setLinearProjectIssuesResult({
-        items: []
-      })
-      setLinearProjectIssueLimit(LINEAR_ITEM_LIMIT)
-      setLinearProjectIssuePage(0)
-      setLinearProjectIssueLoadingTargetPage(null)
-      setLinearCustomViewIssuesResult({
-        items: []
-      })
-      setLinearCustomViewIssueLimit(LINEAR_ITEM_LIMIT)
-      setLinearCustomViewIssuePage(0)
-      setLinearCustomViewIssueLoadingTargetPage(null)
+      resetIssueLists()
       setLinearCustomViewProjectsResult({
         items: []
       })
@@ -192,16 +163,9 @@ export function useTaskPageLinearContextActions(model: TaskPageLinearContextStat
     },
     [
       clearSelectedLinearIssue,
-      setLinearCustomViewIssueLimit,
-      setLinearCustomViewIssueLoadingTargetPage,
-      setLinearCustomViewIssuePage,
-      setLinearCustomViewIssuesResult,
+      resetIssueLists,
       setLinearCustomViewProjectsResult,
       setLinearMode,
-      setLinearProjectIssueLimit,
-      setLinearProjectIssueLoadingTargetPage,
-      setLinearProjectIssuePage,
-      setLinearProjectIssuesResult,
       setLinearProjectParentView,
       setSelectedLinearCustomView,
       setSelectedLinearProject,

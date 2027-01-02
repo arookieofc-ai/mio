@@ -1,13 +1,11 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { requiredString, OptionalString } from '../rpc-param-primitives'
 
-export const ReferenceList = lazyZodSchema(() =>
-  z.object({
-    worktree: requiredString('Missing worktree selector'),
-    cwd: OptionalString
-  })
-)
+export const ReferenceList = lazyZodObject(() => ({
+  worktree: requiredString('Missing worktree selector'),
+  cwd: OptionalString
+}))
 
 export const ReferenceFind = lazyZodSchema(() =>
   z

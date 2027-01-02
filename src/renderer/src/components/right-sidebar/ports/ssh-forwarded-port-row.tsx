@@ -11,6 +11,7 @@ import type { PortForwardEntry } from '../../../../../shared/remote-runtime/ssh/
 import { useTranslate } from '@/i18n/use-translate'
 import { copyPortText } from './copy-port-text'
 import { removePortForward, type PortForwardOwner } from './port-forward-owner'
+import { runPortRowButtonClick } from './ports-panel-chrome'
 import { TextTooltip } from '@/components/ui/tooltip'
 
 export function SshForwardedPortRow({
@@ -42,54 +43,6 @@ export function SshForwardedPortRow({
   const handleCopy = useCallback(() => {
     void copyPortText(forwardedAddress)
   }, [forwardedAddress])
-
-  const handleOpenBrowser = useCallback(
-    (event?: React.MouseEvent<HTMLButtonElement>) => {
-      onOpenInBrowser(event)
-    },
-    [onOpenInBrowser]
-  )
-
-  const handleCopyButtonClick = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      handleCopy()
-      if (event.detail > 0) {
-        event.currentTarget.blur()
-      }
-    },
-    [handleCopy]
-  )
-
-  const handleOpenBrowserButtonClick = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      // Keyboard activations have detail=0; only pointer clicks express system-browser modifier intent.
-      handleOpenBrowser(event.detail > 0 ? event : undefined)
-      if (event.detail > 0) {
-        event.currentTarget.blur()
-      }
-    },
-    [handleOpenBrowser]
-  )
-
-  const handleEditButtonClick = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      onEdit()
-      if (event.detail > 0) {
-        event.currentTarget.blur()
-      }
-    },
-    [onEdit]
-  )
-
-  const handleRemoveButtonClick = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      void handleRemove()
-      if (event.detail > 0) {
-        event.currentTarget.blur()
-      }
-    },
-    [handleRemove]
-  )
 
   const advertisedBrowserUrl = advertisedBrowserUrlForForwardedRow(entry)
   const openBrowserLabel = t(
@@ -133,7 +86,7 @@ export function SshForwardedPortRow({
           <button
             type="button"
             className="p-1 rounded hover:bg-accent transition-colors text-muted-foreground hover:text-foreground"
-            onClick={handleOpenBrowserButtonClick}
+            onClick={(event) => runPortRowButtonClick(event, onOpenInBrowser)}
           >
             <ExternalLink size={13} />
           </button>
@@ -146,7 +99,7 @@ export function SshForwardedPortRow({
           <button
             type="button"
             className="p-1 rounded hover:bg-accent transition-colors text-muted-foreground hover:text-foreground"
-            onClick={handleCopyButtonClick}
+            onClick={(event) => runPortRowButtonClick(event, handleCopy)}
           >
             <Copy size={13} />
           </button>
@@ -155,7 +108,7 @@ export function SshForwardedPortRow({
           <button
             type="button"
             className="p-1 rounded hover:bg-accent transition-colors text-muted-foreground hover:text-foreground"
-            onClick={handleEditButtonClick}
+            onClick={(event) => runPortRowButtonClick(event, onEdit)}
           >
             <Pencil size={13} />
           </button>
@@ -167,7 +120,7 @@ export function SshForwardedPortRow({
               'p-1 rounded hover:bg-accent transition-colors text-muted-foreground hover:text-foreground',
               removing && 'opacity-50'
             )}
-            onClick={handleRemoveButtonClick}
+            onClick={(event) => runPortRowButtonClick(event, () => void handleRemove())}
             disabled={removing}
           >
             <Trash2 size={13} />

@@ -1,7 +1,7 @@
 // A shared bot, as its link carries it: the bot.json schema, the parts its archive may hold, and the
 // pure mapping from a parsed package to the bot it creates. No filesystem work here.
 import * as z from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import type { AutomationBotResultsTo } from '../automation-bot-target'
 import { AUTOMATION_EVENT_KINDS } from '../automation-event-triggers'
 import { GOOGLE_EVENT_SOURCES } from '../automation-google-triggers'
@@ -60,55 +60,53 @@ const EventSuggestionSchema = lazyZodSchema(() =>
     })
 )
 
-export const BotPackageV1Schema = lazyZodSchema(() =>
-  z.object({
-    schemaVersion: z.literal(BOT_PACKAGE_SCHEMA_VERSION),
-    name: BotNameSchema,
-    /** A mascot by id, with its tile color and outfit, or the archive's avatar.png; absent, the recipient's
-     *  default mascot. An older importer drops the color and outfit and lists them as not included. */
-    avatar: z
-      .union([
-        z.object({
-          mascot: z.enum(BOT_MASCOT_IDS),
-          color: BotAvatarColorSchema.optional().catch(undefined),
-          outfit: BotStoredOutfitSchema.optional().catch(undefined)
-        }),
-        z.object({ image: z.literal(BOT_PACKAGE_AVATAR_PATH) })
-      ])
-      .optional(),
-    purpose: z.string().max(BOT_PACKAGE_PURPOSE_MAX),
-    /** The sharer's agent; the recipient picks their own. */
-    agentHint: BotAgentReadSchema,
-    skills: z.array(z.object({ name: PartName })).max(BOT_PACKAGE_SKILLS_MAX),
-    tools: z
-      .array(
-        z.object({
-          id: PartId,
-          name: z.string().regex(BOT_TOOL_NAME_PATTERN),
-          url: BotToolUrl,
-          headerNames: z.array(z.string().regex(BOT_TOOL_HEADER_NAME_PATTERN)).max(16)
-        })
-      )
-      .max(32),
-    connectors: z.array(z.object({ kind: z.enum(BOT_PACKAGE_CONNECTORS) })).max(8),
-    schedules: z
-      .array(
-        z.object({
-          id: PartId,
-          name: z.string().min(1).max(200),
-          prompt: Prompt,
-          rrule: z.string().min(1).max(512),
-          timezone: z.string().min(1).max(64).optional(),
-          results: z.enum(BOT_PACKAGE_RESULTS)
-        })
-      )
-      .max(32),
-    eventSuggestions: z.array(EventSuggestionSchema).max(32),
-    memory: z.array(z.object({ topic: PartName })).max(64),
-    /** Shown to the recipient verbatim, as untrusted text. */
-    setupNote: z.string().max(BOT_PACKAGE_SETUP_NOTE_MAX).optional()
-  })
-)
+export const BotPackageV1Schema = lazyZodObject(() => ({
+  schemaVersion: z.literal(BOT_PACKAGE_SCHEMA_VERSION),
+  name: BotNameSchema,
+  /** A mascot by id, with its tile color and outfit, or the archive's avatar.png; absent, the recipient's
+   *  default mascot. An older importer drops the color and outfit and lists them as not included. */
+  avatar: z
+    .union([
+      z.object({
+        mascot: z.enum(BOT_MASCOT_IDS),
+        color: BotAvatarColorSchema.optional().catch(undefined),
+        outfit: BotStoredOutfitSchema.optional().catch(undefined)
+      }),
+      z.object({ image: z.literal(BOT_PACKAGE_AVATAR_PATH) })
+    ])
+    .optional(),
+  purpose: z.string().max(BOT_PACKAGE_PURPOSE_MAX),
+  /** The sharer's agent; the recipient picks their own. */
+  agentHint: BotAgentReadSchema,
+  skills: z.array(z.object({ name: PartName })).max(BOT_PACKAGE_SKILLS_MAX),
+  tools: z
+    .array(
+      z.object({
+        id: PartId,
+        name: z.string().regex(BOT_TOOL_NAME_PATTERN),
+        url: BotToolUrl,
+        headerNames: z.array(z.string().regex(BOT_TOOL_HEADER_NAME_PATTERN)).max(16)
+      })
+    )
+    .max(32),
+  connectors: z.array(z.object({ kind: z.enum(BOT_PACKAGE_CONNECTORS) })).max(8),
+  schedules: z
+    .array(
+      z.object({
+        id: PartId,
+        name: z.string().min(1).max(200),
+        prompt: Prompt,
+        rrule: z.string().min(1).max(512),
+        timezone: z.string().min(1).max(64).optional(),
+        results: z.enum(BOT_PACKAGE_RESULTS)
+      })
+    )
+    .max(32),
+  eventSuggestions: z.array(EventSuggestionSchema).max(32),
+  memory: z.array(z.object({ topic: PartName })).max(64),
+  /** Shown to the recipient verbatim, as untrusted text. */
+  setupNote: z.string().max(BOT_PACKAGE_SETUP_NOTE_MAX).optional()
+}))
 
 export type BotPackageV1 = z.infer<typeof BotPackageV1Schema>
 export type BotPackageConnector = (typeof BOT_PACKAGE_CONNECTORS)[number]

@@ -70,27 +70,24 @@ export function useMobileSourceControlState(params: MobileSourceControlStatePara
   const busyActionRef = useRef<string | null>(null)
   const worktreeLabel = getWorktreeLabel(name, worktreeId, t)
   const statusIdentityKey = `${hostId}\0${worktreeId}`
+  const connection = { client, connState, worktreeId }
   const { commitFailureRecovery, commitFailureRecoveryAction, recordCommitFailure } =
-    useMobileSourceControlCommitFailure({ client, connState, worktreeId, worktreeLabel })
+    useMobileSourceControlCommitFailure({ ...connection, worktreeLabel })
   const clearCommitFailureRecovery = useCallback(() => {
     recordCommitFailure(null)
   }, [recordCommitFailure])
 
   const loaders = useMobileSourceControlLoaders({
     hostId,
-    client,
-    connState,
+    ...connection,
     statusIdentityKey,
-    worktreeId,
     setActionError,
     onStatusLoadSuccess: clearCommitFailureRecovery
   })
   const { screenState, branchCompareState, mountedRef, setRootRef, loadStatus, settings } = loaders
   const commitMessageAiEnabled = useMobileSourceControlAiEnabled({
     hostId,
-    client,
-    connState,
-    worktreeId,
+    ...connection,
     executionHost,
     hostEnabled: settings.sourceControlAiEnabled
   })
@@ -139,12 +136,7 @@ export function useMobileSourceControlState(params: MobileSourceControlStatePara
   const upstream = status?.upstreamStatus
   const upstreamKnown = upstream !== undefined
 
-  const { sendGitRequest, sendCommitRequest, runGitSyncSteps } = useMobileGitRequests({
-    client,
-    connState,
-    worktreeId
-  })
-
+  const requests = useMobileGitRequests(connection)
   const runners = useMobileSourceControlRunners({
     client,
     hostId,
@@ -156,9 +148,7 @@ export function useMobileSourceControlState(params: MobileSourceControlStatePara
     stageablePaths,
     unstageablePaths,
     router,
-    sendGitRequest,
-    sendCommitRequest,
-    runGitSyncSteps,
+    ...requests,
     loadStatus,
     mountedRef,
     busyActionRef,
@@ -207,10 +197,8 @@ export function useMobileSourceControlState(params: MobileSourceControlStatePara
     ]
   )
   const createPrAction = useMobileSourceControlCreatePrAction({
-    client,
-    connState,
+    ...connection,
     hostId,
-    worktreeId,
     commitArea: primaryActionArgs,
     createPr: runners.createPr
   })

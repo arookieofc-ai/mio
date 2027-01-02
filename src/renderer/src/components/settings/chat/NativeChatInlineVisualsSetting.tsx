@@ -1,15 +1,12 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { useTranslate } from '@/i18n/use-translate'
-import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { useAppStore } from '../../../store/index'
 import { matchesSettingsSearch } from '../search/settings-search'
-import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { getChatInlineVisualsSearchEntry } from './chat-inline-visuals-search'
 
-type NativeChatInlineVisualsSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type NativeChatInlineVisualsSettingProps = SettingsBinding & {
   forceVisible?: boolean
 }
 
@@ -28,23 +25,18 @@ export function NativeChatInlineVisualsSetting({
   }
   return (
     <SettingsGroup>
-      <SearchableSetting
+      <SearchableSwitch
         {...entry}
         id="chat-inline-visuals"
         forceVisible={forceVisible}
         className="max-w-none"
-      >
-        <SettingsSwitchRow
-          label={entry.title}
-          description={entry.description}
-          checked={enabled}
-          ariaLabel={t(
-            'components.settings.nativeChat.inlineVisualsToggleLabel',
-            'Toggle inline visuals'
-          )}
-          onChange={() => updateSettings({ nativeChatInlineVisuals: !enabled })}
-        />
-      </SearchableSetting>
+        checked={enabled}
+        ariaLabel={t(
+          'components.settings.nativeChat.inlineVisualsToggleLabel',
+          'Toggle inline visuals'
+        )}
+        onChange={() => updateSettings({ nativeChatInlineVisuals: !enabled })}
+      />
     </SettingsGroup>
   )
 }

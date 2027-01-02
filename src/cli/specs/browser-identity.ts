@@ -1,4 +1,5 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
 export const BROWSER_IDENTITY_COMMAND_SPECS: CommandSpec[] = [
@@ -9,12 +10,9 @@ export const BROWSER_IDENTITY_COMMAND_SPECS: CommandSpec[] = [
     aliases: [['browser', 'identity', 'show']],
     allowedFlags: [...GLOBAL_FLAGS]
   },
-  {
-    path: ['browser', 'identity', 'set'],
+  commandSpec('browser identity set --mode <clean|native> [--reset]', {
     summary: 'Choose the browser identity for pages this Mio host renders',
-    usage: 'mio browser identity set --mode <clean|native> [--reset] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'mode', 'reset'],
     booleanFlags: ['reset'],
     notes: ["Pages a paired desktop renders for this host use that desktop's identity."]
-  }
+  })
 ]

@@ -32,17 +32,10 @@ export type AppRailAccountMenuContentProps = {
   viewAtOpenRef: React.RefObject<string | null>
 }
 
-export function AppRailAccountMenuContent({
-  account,
-  help,
-  milestones,
-  settingsActive,
-  settingsLabel,
-  onOpenSettings,
-  onRequestSignOut,
-  triggerRef,
-  viewAtOpenRef
-}: AppRailAccountMenuContentProps): React.JSX.Element {
+export function AppRailAccountMenuContent(
+  props: AppRailAccountMenuContentProps
+): React.JSX.Element {
+  const { account, triggerRef, viewAtOpenRef } = props
   const popupSide = React.useContext(AppRailPopupSide)
   const t = useTranslate()
   const canSignIn = useAppStore((s) => s.mioProfileAuthStatus?.configured === true)
@@ -110,21 +103,23 @@ export function AppRailAccountMenuContent({
         </DropdownMenuItem>
       ) : null}
       {account || canSignIn ? <DropdownMenuSeparator /> : null}
-      {milestones ? <MilestonesMenuItem milestones={milestones} progress="badge" /> : null}
+      {props.milestones ? (
+        <MilestonesMenuItem milestones={props.milestones} progress="badge" />
+      ) : null}
       <DropdownMenuItem
-        onSelect={onOpenSettings}
-        aria-current={settingsActive ? 'page' : undefined}
+        onSelect={props.onOpenSettings}
+        aria-current={props.settingsActive ? 'page' : undefined}
       >
         <Settings className="size-3.5" />
-        {settingsLabel}
+        {props.settingsLabel}
         {settingsShortcut ? <DropdownMenuShortcut>{settingsShortcut}</DropdownMenuShortcut> : null}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      {help.items}
+      {props.help.items}
       {account ? (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={onRequestSignOut}>
+          <DropdownMenuItem onSelect={props.onRequestSignOut}>
             <LogOut className="size-3.5" />
             {t('auto.components.settings.mioAccount.signOut', 'Sign out')}
           </DropdownMenuItem>

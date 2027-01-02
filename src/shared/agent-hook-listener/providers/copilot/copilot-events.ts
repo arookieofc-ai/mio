@@ -1,11 +1,11 @@
-import {
-  normalizeAgentStatusPayload,
-  type ParsedAgentStatusPayload
-} from '../../../agent-status/contracts/agent-status-types'
+import { normalizeAgentStatusPayload } from '../../../agent-status/contracts/agent-status-types'
 import { readFirstString } from '../../interactive-tool'
-import type { HookListenerState } from '../../listener-state'
 import { resolvePrompt, resolveToolState } from '../../prompt-fields'
-import { extractToolFields, isNewTurnEvent } from '../../provider-event-routing'
+import {
+  extractToolFields,
+  isNewTurnEvent,
+  type HookNormalizer
+} from '../../provider-event-routing'
 import {
   isAskUserTool,
   normalizeCopilotEventName,
@@ -13,13 +13,13 @@ import {
 } from './copilot-tool-fields'
 
 // Why: Copilot PermissionRequest fires before allow/ask/deny (stays working); ask_user and notification prompts are the real blocked signals.
-export function normalizeCopilotEvent(
-  state: HookListenerState,
-  eventName: unknown,
-  promptText: string,
-  paneKey: string,
-  hookPayload: Record<string, unknown>
-): ParsedAgentStatusPayload | null {
+export const normalizeCopilotEvent: HookNormalizer = function (
+  state,
+  eventName,
+  promptText,
+  paneKey,
+  hookPayload
+) {
   const normalizedEventName = normalizeCopilotEventName(
     resolveCopilotEventName(eventName, hookPayload)
   )

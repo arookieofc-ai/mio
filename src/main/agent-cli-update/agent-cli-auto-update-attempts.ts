@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { compareAppVersions } from '../../shared/app-lifecycle/identity/app-version'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { writeDurableSecureJsonFileAsync } from '../credentials/credential-file-io'
 import { getProfileUserDataPath } from '../mio-profiles/profile-storage-paths'
@@ -17,17 +17,15 @@ import { getProfileUserDataPath } from '../mio-profiles/profile-storage-paths'
 const MAX_INSTALLS = 64
 const FAILURE_COOLDOWN_MS = 24 * 60 * 60_000
 const writes = new Map<string, Promise<void>>()
-const attemptSchema = lazyZodSchema(() =>
-  z.strictObject({
-    highestTargetVersion: z
-      .string()
-      .max(64)
-      .regex(/^\d+\.\d+\.\d+$/),
-    attemptedAt: z.int().nonnegative(),
-    outcome: z.enum(['pending', 'succeeded', 'failed']),
-    noticeShown: z.boolean()
-  })
-)
+const attemptSchema = lazyStrictZodObject(() => ({
+  highestTargetVersion: z
+    .string()
+    .max(64)
+    .regex(/^\d+\.\d+\.\d+$/),
+  attemptedAt: z.int().nonnegative(),
+  outcome: z.enum(['pending', 'succeeded', 'failed']),
+  noticeShown: z.boolean()
+}))
 const keySchema = lazyZodSchema(() => z.string().regex(/^[a-f0-9]{64}:(latest|stable)$/))
 const ledgerSchema = lazyZodSchema(() =>
   z

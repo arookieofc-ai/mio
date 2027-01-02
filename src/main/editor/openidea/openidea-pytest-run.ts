@@ -2,32 +2,30 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../shared/schema/lazy-zod-schema'
 import { readNodeFileWithinLimit } from '../../../shared/file-content/node-bounded-file-reader'
 import type { ProjectTestCase } from '../../../shared/rpc-contract/editor/openidea-run'
 import { canonicalProjectPath } from './openidea-project-path'
 import { PYTEST_REPORTER } from './openidea-pytest-reporter'
 import type { RunConfig } from './openidea-run-configs'
 
-const Report = lazyZodSchema(() =>
-  z.object({
-    root: z.string().min(1).max(32768),
-    complete: z.boolean(),
-    exitCode: z.number().int(),
-    cases: z
-      .array(
-        z.object({
-          nodeId: z.string().min(1).max(8192),
-          location: z.string().max(32768),
-          line: z.number().int().positive().nullable(),
-          status: z.enum(['passed', 'failed', 'skipped']),
-          durationMs: z.number().nonnegative(),
-          detail: z.string().max(16384)
-        })
-      )
-      .max(4000)
-  })
-)
+const Report = lazyZodObject(() => ({
+  root: z.string().min(1).max(32768),
+  complete: z.boolean(),
+  exitCode: z.number().int(),
+  cases: z
+    .array(
+      z.object({
+        nodeId: z.string().min(1).max(8192),
+        location: z.string().max(32768),
+        line: z.number().int().positive().nullable(),
+        status: z.enum(['passed', 'failed', 'skipped']),
+        durationMs: z.number().nonnegative(),
+        detail: z.string().max(16384)
+      })
+    )
+    .max(4000)
+}))
 
 export type PytestTestSource = { path: string; line: number }
 export type PytestFailureSelection = { cwd: string; selectors: string[] }

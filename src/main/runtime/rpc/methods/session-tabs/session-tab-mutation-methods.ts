@@ -4,7 +4,7 @@ import { resolveChatTabActivation } from '../../../session-tabs/chat/agent-sessi
 import { commitLeafMoveAndRekey } from '../../../../ipc/pty/ipc/leaf-move'
 import type { MioRuntimeService } from '../../../mio-runtime'
 import type { MovedPanePlacement } from '../../../session-tabs/layout/headless-pane-move-to-new-tab'
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import {
   assertProjectedSessionTabVisible,
   translateProjectedSessionTabMove
@@ -20,11 +20,10 @@ import {
 } from '../../../../../shared/rpc-contract/session-tabs/session-tabs-schemas-params'
 
 export const SESSION_TAB_MUTATION_METHODS = [
-  defineMethod({
-    name: 'session.tabs.activate',
-    permission: 'workspace',
-    params: BotLinkActivateTab,
-    handler: async (params, { runtime, clientKind, pairedDeviceId, clientCapabilities }) => {
+  workspaceMethod(
+    'session.tabs.activate',
+    BotLinkActivateTab,
+    async (params, { runtime, clientKind, pairedDeviceId, clientCapabilities }) => {
       const botLinkTarget = params.botLinkTarget
       const inventory = await runtime.listMobileSessionTabs(params.worktree, pairedDeviceId, {
         includeAgentSenders: false
@@ -75,12 +74,11 @@ export const SESSION_TAB_MUTATION_METHODS = [
         : projected
       return clientKind === 'mobile' ? stripAgentSenderAssociations(reply) : reply
     }
-  }),
-  defineMethod({
-    name: 'session.tabs.move',
-    permission: 'workspace',
-    params: MoveTab,
-    handler: async (params, { runtime, pairedDeviceId, clientCapabilities, clientKind }) => {
+  ),
+  workspaceMethod(
+    'session.tabs.move',
+    MoveTab,
+    async (params, { runtime, pairedDeviceId, clientCapabilities, clientKind }) => {
       let translated: Parameters<typeof translateProjectedSessionTabMove>[2] = params
       if (clientKind) {
         const raw = await runtime.listMobileSessionTabs(params.worktree, pairedDeviceId, {
@@ -110,12 +108,11 @@ export const SESSION_TAB_MUTATION_METHODS = [
         index: translated.index
       })
     }
-  }),
-  defineMethod({
-    name: 'session.tabs.updatePaneLayout',
-    permission: 'workspace',
-    params: UpdatePaneLayout,
-    handler: async (params, { runtime, pairedDeviceId, clientCapabilities, clientKind }) => {
+  ),
+  workspaceMethod(
+    'session.tabs.updatePaneLayout',
+    UpdatePaneLayout,
+    async (params, { runtime, pairedDeviceId, clientCapabilities, clientKind }) => {
       await assertVisibleMutationTab(
         runtime,
         params.worktree,
@@ -133,12 +130,11 @@ export const SESSION_TAB_MUTATION_METHODS = [
         renamedLeafIds: params.renamedLeafIds
       })
     }
-  }),
-  defineMethod({
-    name: 'session.tabs.movePaneToNewTab',
-    permission: 'workspace',
-    params: MovePaneToNewTab,
-    handler: async (params, { runtime, pairedDeviceId, clientCapabilities, clientKind }) => {
+  ),
+  workspaceMethod(
+    'session.tabs.movePaneToNewTab',
+    MovePaneToNewTab,
+    async (params, { runtime, pairedDeviceId, clientCapabilities, clientKind }) => {
       await assertVisibleMutationTab(
         runtime,
         params.worktree,
@@ -164,12 +160,11 @@ export const SESSION_TAB_MUTATION_METHODS = [
         )
       )
     }
-  }),
-  defineMethod({
-    name: 'session.tabs.setTabProps',
-    permission: 'workspace',
-    params: SetTabProps,
-    handler: async (params, { runtime, pairedDeviceId, clientCapabilities, clientKind }) => {
+  ),
+  workspaceMethod(
+    'session.tabs.setTabProps',
+    SetTabProps,
+    async (params, { runtime, pairedDeviceId, clientCapabilities, clientKind }) => {
       await assertVisibleMutationTab(
         runtime,
         params.worktree,
@@ -186,7 +181,7 @@ export const SESSION_TAB_MUTATION_METHODS = [
         ...(params.customTitle !== undefined ? { customTitle: params.customTitle } : {})
       })
     }
-  })
+  )
 ]
 
 /**

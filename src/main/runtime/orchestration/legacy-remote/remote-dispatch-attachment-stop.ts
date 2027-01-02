@@ -152,7 +152,7 @@ function findRemoteAttachmentForPane(
     .get(paneKeyMatchSuffix(paneKey)) as RemoteDispatchAttachmentRow | undefined
 }
 
-const remoteDispatchAttachmentStopMethods = {
+export const remoteDispatchAttachmentStopMethods = {
   beginRemoteAttachmentStop,
   settleRemoteAttachmentStop,
   markRemoteAttachmentStopUnknown,
@@ -163,7 +163,3 @@ const remoteDispatchAttachmentStopMethods = {
 }
 
 export type RemoteDispatchAttachmentStopMethods = typeof remoteDispatchAttachmentStopMethods
-
-export function attachRemoteDispatchAttachmentStop(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, remoteDispatchAttachmentStopMethods)
-}

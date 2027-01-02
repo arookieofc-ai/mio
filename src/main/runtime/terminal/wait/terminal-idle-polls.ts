@@ -120,11 +120,6 @@ export class RuntimeTerminalIdlePolls {
     }
   }
 
-  /** Test/diagnostic seam: live sweep handles, which must stay at most one. */
-  get activeTimerCount(): number {
-    return this.sweepTimer ? 1 : 0
-  }
-
   private armRecheck(entry: IdlePollEntry, verdict: TuiIdleVerdict): void {
     if (verdict.kind !== 'pending' || verdict.recheckAt === undefined || entry.recheckTimer) {
       return

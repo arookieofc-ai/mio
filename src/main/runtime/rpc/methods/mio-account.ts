@@ -1,4 +1,5 @@
-import { defineMethod, defineStreamingMethod, type RpcContext } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import { defineStreamingMethod, type RpcContext } from '../core'
 import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
 import type { MioServerSignIn } from '../../../mio-profiles/mio-server-sign-in'
 import { resolveMioServerSignIn } from '../../../mio-profiles/mio-server-sign-in-slot'
@@ -31,53 +32,34 @@ function flowOwner({ caller }: Pick<RpcContext, 'caller'>): string {
 
 // `workspace`: anyone who can run commands here could run the sign-in in a terminal anyway.
 export const MIO_ACCOUNT_METHODS = [
-  defineMethod({
-    name: 'mioAccount.status',
-    permission: 'workspace',
-    params: null,
-    handler: async () => (await server()).status()
-  }),
-  defineMethod({
-    name: 'mioAccount.signIn.start',
-    permission: 'workspace',
-    params: MioAccountSignInStartParams,
-    handler: async ({ switchAccount, approveInBrowser }, ctx) =>
+  workspaceMethod('mioAccount.status', null, async () => (await server()).status()),
+  workspaceMethod(
+    'mioAccount.signIn.start',
+    MioAccountSignInStartParams,
+    async ({ switchAccount, approveInBrowser }, ctx) =>
       (await server()).startSignIn(flowOwner(ctx), switchAccount ? 'switch-account' : 'sign-in', {
         approveInBrowser
       })
-  }),
-  defineMethod({
-    name: 'mioAccount.signIn.wait',
-    permission: 'workspace',
-    params: MioAccountSignInWaitParams,
-    handler: async ({ flowId, afterRevision }, ctx) =>
+  ),
+  workspaceMethod(
+    'mioAccount.signIn.wait',
+    MioAccountSignInWaitParams,
+    async ({ flowId, afterRevision }, ctx) =>
       (await server()).waitSignIn(flowOwner(ctx), flowId, afterRevision, ctx.signal)
-  }),
-  defineMethod({
-    name: 'mioAccount.signIn.complete',
-    permission: 'workspace',
-    params: MioAccountSignInCompleteParams,
-    handler: async ({ flowId, code, state, redirectUri }, ctx) =>
+  ),
+  workspaceMethod(
+    'mioAccount.signIn.complete',
+    MioAccountSignInCompleteParams,
+    async ({ flowId, code, state, redirectUri }, ctx) =>
       (await server()).completeSignIn(flowOwner(ctx), flowId, { code, state, redirectUri })
-  }),
-  defineMethod({
-    name: 'mioAccount.signIn.cancel',
-    permission: 'workspace',
-    params: MioAccountSignInFlowParams,
-    handler: async ({ flowId }, ctx) => (await server()).cancelSignIn(flowOwner(ctx), flowId)
-  }),
-  defineMethod({
-    name: 'mioAccount.selectOrg',
-    permission: 'workspace',
-    params: MioAccountSelectOrgParams,
-    handler: async ({ orgId }) => (await server()).selectOrg(orgId)
-  }),
-  defineMethod({
-    name: 'mioAccount.signOut',
-    permission: 'workspace',
-    params: null,
-    handler: async () => (await server()).signOut()
-  }),
+  ),
+  workspaceMethod('mioAccount.signIn.cancel', MioAccountSignInFlowParams, async ({ flowId }, ctx) =>
+    (await server()).cancelSignIn(flowOwner(ctx), flowId)
+  ),
+  workspaceMethod('mioAccount.selectOrg', MioAccountSelectOrgParams, async ({ orgId }) =>
+    (await server()).selectOrg(orgId)
+  ),
+  workspaceMethod('mioAccount.signOut', null, async () => (await server()).signOut()),
   defineStreamingMethod({
     name: 'mioAccount.subscribe',
     permission: 'workspace',
@@ -100,13 +82,12 @@ export const MIO_ACCOUNT_METHODS = [
       })
     }
   }),
-  defineMethod({
-    name: 'mioAccount.unsubscribe',
-    permission: 'workspace',
-    params: MioAccountUnsubscribeParams,
-    handler: async ({ subscriptionId }, { runtime }) => {
+  workspaceMethod(
+    'mioAccount.unsubscribe',
+    MioAccountUnsubscribeParams,
+    async ({ subscriptionId }, { runtime }) => {
       runtime.cleanupSubscription(subscriptionId)
       return { unsubscribed: true }
     }
-  })
+  )
 ]

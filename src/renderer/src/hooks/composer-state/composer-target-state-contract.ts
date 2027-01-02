@@ -7,6 +7,8 @@ import type { ComposerRuntimeTargetModel } from './workspace-target/runtime-targ
 import type { ComposerSourceContextModel } from './linked-work-items/source-context-model'
 import type { ComposerTargetStoreModel } from './workspace-target/target-store-model'
 
+export type ComposerTargetSeed = ComposerTargetStoreModel & ComposerInitialTargetModel
+
 export type ComposerTargetState = {
   composerTargetStore: ComposerTargetStoreModel
   initialTargetState: ComposerInitialTargetModel
@@ -17,3 +19,13 @@ export type ComposerTargetState = {
   providerRuntimeSync: ComposerProviderSyncModel
   derivedComposerState: ComposerDerivedModel
 }
+
+export type ComposerTargetContext = Pick<
+  ComposerTargetState,
+  'composerTargetStore' | 'initialTargetState' | 'sourceContextState'
+> & {
+  runtimeTargetSelection: Omit<ComposerRuntimeTargetModel, 'selectedTargetNeedsVisibleHost'>
+}
+
+export type ComposerWorkspaceState = ComposerTargetContext &
+  Pick<ComposerTargetState, 'workspaceIdentityState' | 'asyncComposerState'>

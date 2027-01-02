@@ -1,5 +1,4 @@
 import type { CommandHandler } from '../../dispatch/dispatch'
-import { printResult } from '../../output/command-result-output'
 import {
   getOptionalStringFlag,
   getPresentStringFlag,
@@ -16,7 +15,7 @@ import { callOrchestrationMutation } from '../recovery/mutation-request'
 import { requirePeerMailCarrier } from '../identity/agent-server-route'
 import { resolveOrchestrationTerminalHandle } from '../identity/terminal-identity'
 import { withReceiptNext } from '../receipt-next-text'
-import { printOrchestrationResult } from '../agent-view'
+import { printOrchestrationCommand } from '../agent-view'
 import { formatMessageViewText, toMessageView, type MessageView } from './message-agent-views'
 
 export const ORCHESTRATION_INBOX_HANDLERS: Record<string, CommandHandler> = {
@@ -35,8 +34,10 @@ export const ORCHESTRATION_INBOX_HANDLERS: Record<string, CommandHandler> = {
       on: getOptionalStringFlag(flags, 'on'),
       from
     })
-    if (!flags.has('full')) {
-      printOrchestrationResult(result, json, {
+    printOrchestrationCommand(
+      result,
+      { flags, json },
+      {
         fields: (value) => ({
           messageId: value.message.id,
           warnings: value.warnings?.length
@@ -44,22 +45,19 @@ export const ORCHESTRATION_INBOX_HANDLERS: Record<string, CommandHandler> = {
             : undefined,
           next: value.next
         })
-      })
-      return
-    }
-    printResult(result, json, (value) =>
-      withReceiptNext(
-        [
-          `Replied ${value.message.id}`,
-          ...(value.warnings ?? []).map((warning) => `Warning: ${warning.message}`)
-        ].join('\n'),
-        value
-      )
+      },
+      (value) =>
+        withReceiptNext(
+          [
+            `Replied ${value.message.id}`,
+            ...(value.warnings ?? []).map((warning) => `Warning: ${warning.message}`)
+          ].join('\n'),
+          value
+        )
     )
   },
 
   'orchestration inbox': async ({ flags, client, json }) => {
-    const full = flags.has('full')
     const run = getPresentStringFlag(flags, 'run')
     const result = await client.call<{
       messages: MessageSummary[]
@@ -76,8 +74,10 @@ export const ORCHESTRATION_INBOX_HANDLERS: Record<string, CommandHandler> = {
         'This server ignores --run. Update Mio on it, or use --terminal run:<run_id>.'
       )
     }
-    if (!full) {
-      printOrchestrationResult(result, json, {
+    printOrchestrationCommand(
+      result,
+      { flags, json },
+      {
         fields: (value): { messages: MessageView[] } => ({
           messages: value.messages.map((message) =>
             inboxRowView(toMessageView(message, { recipient: true }))
@@ -87,30 +87,25 @@ export const ORCHESTRATION_INBOX_HANDLERS: Record<string, CommandHandler> = {
           fields.messages.length === 0
             ? 'No messages.'
             : fields.messages.map((view) => formatMessageViewText(view)).join('\n\n')
-      })
-      return
-    }
-    printResult(result, json, (value) => {
-      if (value.count === 0) {
-        return 'No messages.'
-      }
-      return value.messages
-        .map((message) => {
-          const head = `${message.id}${formatMessageReadOnlyTag(message)} ${message.from_handle} -> ${message.to_handle ?? '?'}: "${message.subject}"`
-          if (!full) {
-            return head
-          }
-          const parts = [head]
-          if (message.body && message.body.length > 0) {
-            parts.push(message.body)
-          }
-          if (message.payload) {
-            parts.push(`[payload] ${message.payload}`)
-          }
-          return parts.join('\n')
-        })
-        .join(full ? '\n\n' : '\n')
-    })
+      },
+      (value) =>
+        value.count === 0
+          ? 'No messages.'
+          : value.messages
+              .map((message) => {
+                const parts = [
+                  `${message.id}${formatMessageReadOnlyTag(message)} ${message.from_handle} -> ${message.to_handle ?? '?'}: "${message.subject}"`
+                ]
+                if (message.body && message.body.length > 0) {
+                  parts.push(message.body)
+                }
+                if (message.payload) {
+                  parts.push(`[payload] ${message.payload}`)
+                }
+                return parts.join('\n')
+              })
+              .join('\n\n')
+    )
   }
 }
 

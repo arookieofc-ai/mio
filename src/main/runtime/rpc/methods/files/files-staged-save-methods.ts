@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import {
   FileSaveAbort,
   FileSaveBegin,
@@ -15,18 +15,16 @@ import {
 const owner = (connectionId: string | undefined) => connectionId ?? 'in-process'
 
 export const FILE_STAGED_SAVE_METHODS = [
-  defineMethod({
-    name: STAGED_FILE_SAVE_METHODS.begin,
-    permission: 'workspace',
-    params: FileSaveBegin,
-    handler: async (params, { runtime, connectionId }) =>
+  workspaceMethod(
+    STAGED_FILE_SAVE_METHODS.begin,
+    FileSaveBegin,
+    async (params, { runtime, connectionId }) =>
       runtime.stagedFileSaves.begin(owner(connectionId), params)
-  }),
-  defineMethod({
-    name: STAGED_FILE_SAVE_METHODS.chunk,
-    permission: 'workspace',
-    params: FileSaveChunk,
-    handler: async (params, { runtime, connectionId }) => {
+  ),
+  workspaceMethod(
+    STAGED_FILE_SAVE_METHODS.chunk,
+    FileSaveChunk,
+    async (params, { runtime, connectionId }) => {
       await runtime.stagedFileSaves.append(
         owner(connectionId),
         params.saveId,
@@ -35,37 +33,33 @@ export const FILE_STAGED_SAVE_METHODS = [
       )
       return { ok: true }
     }
-  }),
-  defineMethod({
-    name: STAGED_FILE_SAVE_METHODS.commit,
-    permission: 'workspace',
-    params: FileSaveCommit,
-    handler: async (params, { runtime, connectionId }) =>
+  ),
+  workspaceMethod(
+    STAGED_FILE_SAVE_METHODS.commit,
+    FileSaveCommit,
+    async (params, { runtime, connectionId }) =>
       runtime.stagedFileSaves.commit(owner(connectionId), params.saveId, params.diskPrecondition)
-  }),
-  defineMethod({
-    name: STAGED_FILE_UPLOAD_METHODS.begin,
-    permission: 'workspace',
-    params: FileSaveBegin,
-    handler: async (params, { runtime, connectionId }) =>
+  ),
+  workspaceMethod(
+    STAGED_FILE_UPLOAD_METHODS.begin,
+    FileSaveBegin,
+    async (params, { runtime, connectionId }) =>
       runtime.stagedFileSaves.begin(owner(connectionId), params, 'upload')
-  }),
-  defineMethod({
-    name: STAGED_FILE_UPLOAD_METHODS.commit,
-    permission: 'workspace',
-    params: FileUploadCommit,
-    handler: async (params, { runtime, connectionId }) => {
+  ),
+  workspaceMethod(
+    STAGED_FILE_UPLOAD_METHODS.commit,
+    FileUploadCommit,
+    async (params, { runtime, connectionId }) => {
       await runtime.stagedFileSaves.commitUpload(owner(connectionId), params.saveId)
       return { ok: true }
     }
-  }),
-  defineMethod({
-    name: STAGED_FILE_SAVE_METHODS.abort,
-    permission: 'workspace',
-    params: FileSaveAbort,
-    handler: async (params, { runtime, connectionId }) => {
+  ),
+  workspaceMethod(
+    STAGED_FILE_SAVE_METHODS.abort,
+    FileSaveAbort,
+    async (params, { runtime, connectionId }) => {
       await runtime.stagedFileSaves.abort(owner(connectionId), params.saveId)
       return { ok: true }
     }
-  })
+  )
 ]

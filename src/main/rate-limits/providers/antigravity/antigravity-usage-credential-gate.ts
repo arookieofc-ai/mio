@@ -7,6 +7,7 @@ import {
   type AgyCredentialPresence
 } from '../../../antigravity/agy-credential-presence'
 import type { WslResult, WslSpec } from '../../../wsl/execution/wsl-runner'
+import { emptyUsageResult } from '../empty-usage-result'
 
 export const ANTIGRAVITY_SIGNED_OUT_REASON =
   'Antigravity usage is not available. Sign in with `agy` to report this account’s quota.'
@@ -40,16 +41,12 @@ export function antigravityUsageUnavailable(
   failureKind: UsageRateLimitFailureKind,
   now: number
 ): ProviderRateLimits {
-  return {
-    provider: 'antigravity',
-    session: null,
-    weekly: null,
-    updatedAt: now,
-    error: message,
-    // Report absent CLI/signed-out account as actionable unavailable guidance, not recurring refresh error (#7809,#14227).
-    status: 'unavailable',
-    usageMetadata: { source: 'cli', attemptedSources: ['cli'], failureKind }
-  }
+  // Report absent CLI/signed-out account as actionable unavailable guidance, not recurring refresh error (#7809,#14227).
+  return emptyUsageResult('antigravity', now, 'unavailable', message, {
+    source: 'cli',
+    attemptedSources: ['cli'],
+    failureKind
+  })
 }
 
 export function antigravityUsageFailed(
@@ -57,15 +54,11 @@ export function antigravityUsageFailed(
   failureKind: UsageRateLimitFailureKind,
   now: number
 ): ProviderRateLimits {
-  return {
-    provider: 'antigravity',
-    session: null,
-    weekly: null,
-    updatedAt: now,
-    error: message,
-    status: 'error',
-    usageMetadata: { source: 'cli', attemptedSources: ['cli'], failureKind }
-  }
+  return emptyUsageResult('antigravity', now, 'error', message, {
+    source: 'cli',
+    attemptedSources: ['cli'],
+    failureKind
+  })
 }
 
 export function antigravityUsageCancelled(now: number): ProviderRateLimits {

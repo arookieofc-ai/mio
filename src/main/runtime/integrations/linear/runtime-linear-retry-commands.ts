@@ -97,7 +97,7 @@ export class RuntimeLinearRetryCommands extends RuntimeLinearCommandBase {
   ): Promise<void> {
     const identifiers = typeof identifier === 'string' ? [identifier] : identifier
     const normalized = new Map(identifiers.map((value) => [value.toUpperCase(), value] as const))
-    for (const worktree of await this.listResolvedWorktrees()) {
+    for (const worktree of await this.ports.listResolvedWorktrees()) {
       const linkedIdentifier = normalized.get((worktree.linkedLinearIssue ?? '').toUpperCase())
       if (!linkedIdentifier) {
         continue
@@ -106,7 +106,7 @@ export class RuntimeLinearRetryCommands extends RuntimeLinearCommandBase {
       if (linkedWorkspaceId !== workspaceId) {
         continue
       }
-      this.emitClientEvent({
+      this.ports.emitClientEvent({
         type: 'linearLinkedIssueUpdated',
         worktreeId: worktree.id,
         identifier: linkedIdentifier,

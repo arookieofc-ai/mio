@@ -33,49 +33,25 @@ export type MobileSessionKeyboardScope = Pick<
 >
 
 export function useMobileSessionKeyboardState(scope: MobileSessionKeyboardScope) {
-  const {
-    hostId,
-    worktreeId,
-    connState,
-    terminals,
-    terminalTextScale,
-    terminalFontStyle,
-    setCustomKeys,
-    deviceTokenRef,
-    clientRef,
-    viewportRef,
-    viewportMeasuredRef,
-    terminalRefs,
-    activeHandleRef,
-    visibleTerminalHandlesRef,
-    terminalPaneViewportsRef,
-    terminalFrameRef,
-    showNativeChatRef,
-    unsubscribeTerminal,
-    subscribeToTerminal
-  } = scope
-  const {
-    notifyTerminalFrameHeight,
-    notifyTerminalFrameWidth,
-    notifyKeyboardVisibility,
-    notifyTerminalCellBoxChange
-  } = useTerminalViewportRefit({
-    activeHandleRef,
-    visibleTerminalHandlesRef,
-    terminalPaneViewportsRef,
-    terminalRefs,
-    terminalFrameRef,
-    viewportRef,
-    viewportMeasuredRef,
-    nativeChatCoveredRef: showNativeChatRef,
-    clientRef,
-    deviceTokenRef,
-    connState,
-    tabStripVisible: terminals.length > 1,
+  const { hostId, worktreeId, terminalTextScale, terminalFontStyle, setCustomKeys } = scope
+  const refit = useTerminalViewportRefit({
+    activeHandleRef: scope.activeHandleRef,
+    visibleTerminalHandlesRef: scope.visibleTerminalHandlesRef,
+    terminalPaneViewportsRef: scope.terminalPaneViewportsRef,
+    terminalRefs: scope.terminalRefs,
+    terminalFrameRef: scope.terminalFrameRef,
+    viewportRef: scope.viewportRef,
+    viewportMeasuredRef: scope.viewportMeasuredRef,
+    nativeChatCoveredRef: scope.showNativeChatRef,
+    clientRef: scope.clientRef,
+    deviceTokenRef: scope.deviceTokenRef,
+    connState: scope.connState,
+    tabStripVisible: scope.terminals.length > 1,
     fontMetricsKey: `${terminalTextScale}/${terminalFontStyle.font}/${terminalFontStyle.lineHeight}/${terminalFontStyle.weight}`,
-    unsubscribeTerminal,
-    subscribeToTerminal
+    unsubscribeTerminal: scope.unsubscribeTerminal,
+    subscribeToTerminal: scope.subscribeToTerminal
   })
+  const { notifyKeyboardVisibility } = refit
 
   // Use the keyboard seam because web Keyboard emits nothing; visibility goes out with the event, before the lift renders, so refits defer while it opens.
   useEffect(() => {
@@ -100,13 +76,7 @@ export function useMobileSessionKeyboardState(scope: MobileSessionKeyboardScope)
       console.warn('[custom-keys] the store would not take this removal', error)
     }
   }, [])
-  return {
-    notifyTerminalFrameHeight,
-    notifyTerminalFrameWidth,
-    notifyKeyboardVisibility,
-    notifyTerminalCellBoxChange,
-    handleDeleteCustomKey
-  }
+  return { ...refit, handleDeleteCustomKey }
 }
 
 export type MobileSessionKeyboardStateModel = MobileSessionLifecycleModel &

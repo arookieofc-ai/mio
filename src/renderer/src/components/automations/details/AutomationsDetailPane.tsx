@@ -72,36 +72,24 @@ type AutomationsDetailPaneProps = {
   recoverSelectedRuns: (action: AutomationHostRecoveryAction) => void
 }
 
-export function AutomationsDetailPane({
-  nav,
-  selected,
-  selectedExternal,
-  selectedRuns,
-  selectedRunsNotice,
-  activePaneTab,
-  relativeNow,
-  externalActionKey,
-  selectedRepoDisplayName,
-  selectedRepoDefaultBaseRef,
-  selectedWorkspaceName,
-  selectedHostEntry,
-  selectedQaAuthority,
-  selectedQaCommand,
-  hostLabelById,
-  selectedRunNowAvailability,
-  isRunNowPending,
-  worktreeMap,
-  requestExternalAction,
-  runNow,
-  openEditDialog,
-  migrateAutomation,
-  isMigrating,
-  toggleAutomation,
-  requestDeleteAutomation,
-  openAutomationRunPage,
-  showAllRuns,
-  recoverSelectedRuns
-}: AutomationsDetailPaneProps): React.JSX.Element {
+export function AutomationsDetailPane(props: AutomationsDetailPaneProps): React.JSX.Element {
+  const {
+    nav,
+    selected,
+    selectedExternal,
+    selectedRuns,
+    selectedRunsNotice,
+    activePaneTab,
+    selectedQaAuthority,
+    selectedQaCommand,
+    selectedRunNowAvailability,
+    isRunNowPending,
+    runNow,
+    openEditDialog,
+    toggleAutomation,
+    requestDeleteAutomation,
+    openAutomationRunPage
+  } = props
   const t = useTranslate()
   const bots = useBots(useBotsEnabled())
   const copyUrl = selected ? automationWebhookUrlCopy(selected, bots) : null
@@ -125,9 +113,9 @@ export function AutomationsDetailPane({
                 }
               }
             ]}
-            now={relativeNow}
-            runningActionKey={externalActionKey}
-            onAction={requestExternalAction}
+            now={props.relativeNow}
+            runningActionKey={props.externalActionKey}
+            onAction={props.requestExternalAction}
           />
         </div>
       </AutomationsPageFrame>
@@ -151,9 +139,9 @@ export function AutomationsDetailPane({
         <AutomationRunHistory
           runs={selectedRuns}
           automationId={selected.id}
-          worktreeMap={worktreeMap}
+          worktreeMap={props.worktreeMap}
           notice={selectedRunsNotice}
-          onRecoverHistory={recoverSelectedRuns}
+          onRecoverHistory={props.recoverSelectedRuns}
           onOpenRun={(run) => openAutomationRunPage(run, 'automationRuns')}
         />
       </AutomationsPageFrame>
@@ -186,9 +174,9 @@ export function AutomationsDetailPane({
         automation={selected}
         runs={selectedRuns}
         runsNotice={selectedRunsNotice}
-        onRecoverHistory={recoverSelectedRuns}
+        onRecoverHistory={props.recoverSelectedRuns}
         onOpenRun={(run) => openAutomationRunPage(run, 'automation')}
-        onShowAllRuns={showAllRuns}
+        onShowAllRuns={props.showAllRuns}
         qaPanel={
           selectedQaAuthority && !selected?.bot ? (
             <AutomationQaPanel
@@ -198,15 +186,15 @@ export function AutomationsDetailPane({
             />
           ) : null
         }
-        projectName={selectedRepoDisplayName}
-        projectDefaultBaseRef={selectedRepoDefaultBaseRef}
-        workspaceName={selectedWorkspaceName}
-        hostEntry={selectedHostEntry}
-        hostLabelById={hostLabelById}
+        projectName={props.selectedRepoDisplayName}
+        projectDefaultBaseRef={props.selectedRepoDefaultBaseRef}
+        workspaceName={props.selectedWorkspaceName}
+        hostEntry={props.selectedHostEntry}
+        hostLabelById={props.hostLabelById}
         runNowAvailability={selectedRunNowAvailability}
-        now={relativeNow}
-        onMigrate={migrateAutomation}
-        isMigrating={isMigrating}
+        now={props.relativeNow}
+        onMigrate={props.migrateAutomation}
+        isMigrating={props.isMigrating}
       />
     </AutomationsPageFrame>
   )

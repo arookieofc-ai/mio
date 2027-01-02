@@ -1,8 +1,10 @@
 import type { AgentJournalCursor } from '../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { JournalWriterSettled } from './journal-sql-failure'
-import type {
-  JournalDomainSubmissionCommit,
-  JournalDomainSubmissionCoordinate
+import type { JournalWriterCoordinate } from './journal-writer-effects'
+import {
+  journalDomainCommit,
+  type JournalDomainCommit,
+  type JournalDomainSubmissionCoordinate
 } from './journal-domain-submission-records'
 
 export type JournalDomainInputCoordinate =
@@ -14,26 +16,33 @@ export type JournalDomainInputCoordinate =
       observedAt: number
     }
 
+export function journalInputCoordinate(
+  position: Pick<JournalDomainInputCoordinate, 'kind' | 'cursor'>,
+  epoch = position.cursor.epoch
+): JournalWriterCoordinate {
+  return {
+    kind:
+      position.kind === 'queue-reopen'
+        ? 'tombstone'
+        : position.kind === 'command-settle'
+          ? 'lifecycle-batch'
+          : position.kind,
+    epoch,
+    seq: position.cursor.sequence
+  }
+}
+
 /** Only successful savepoints contribute payloads and receipt coordinates to publication. */
-export type JournalDomainInputCommit<Value> = Omit<
-  JournalDomainSubmissionCommit<JournalWriterSettled<Value>>,
-  'coordinates'
-> & { coordinates: JournalDomainInputCoordinate[] }
+export type JournalDomainInputCommit<Value> = JournalDomainCommit<
+  JournalWriterSettled<Value>,
+  JournalDomainInputCoordinate
+>
 
 export function journalDomainInputCommit<Value>(
   cursor: AgentJournalCursor,
   value: Value
 ): JournalDomainInputCommit<Value> {
-  return {
-    cursor,
-    value: { value },
-    coordinates: [],
-    items: [],
-    removedItemIds: [],
-    receipts: [],
-    cards: [],
-    inputChanged: false
-  }
+  return journalDomainCommit(cursor, { value })
 }
 
 export function appendJournalDomainInputCommit<Value>(

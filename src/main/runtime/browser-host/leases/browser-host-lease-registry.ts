@@ -2,7 +2,6 @@ import type { BrowserHostLegacyPageRecoveryInput } from '../client-pages/browser
 import { createBrowserHostLeaseControllers } from './browser-host-lease-controllers'
 import type { BrowserHostLeaseRegistryOptions } from './browser-host-lease-registry-options'
 import type { BrowserHostPageInitializationInput } from '../client-pages/browser-host-page-initialization'
-import { switchBrowserHostClientProfile } from '../profiles/browser-host-client-profile-switch'
 import { randomUUID } from 'node:crypto'
 import type { BrowserClientHostCommandEvent } from '../../../../shared/browser/client-hosting/browser-client-host-protocol'
 import type { BrowserHostCommandResultParams } from '../commands/browser-host-command-state'
@@ -206,21 +205,6 @@ export class BrowserHostLeaseRegistry {
     expected: RuntimeBrowserClientPlacement
   ): boolean {
     return this.controllers.initializations.cancel(browserPageId, expected)
-  }
-
-  switchClientPageProfile(
-    authority: BrowserClientPageAuthority,
-    profile: Parameters<typeof switchBrowserHostClientProfile>[1],
-    onLateCommit?: (placement: RuntimeBrowserClientPlacement) => void
-  ) {
-    return switchBrowserHostClientProfile(authority, profile, {
-      onLateCommit,
-      registry: this,
-      state: (clientId) => this.requireLeaseState(this.select(clientId, [])),
-      placements: this.pagePlacements,
-      grants: this.pageGrants,
-      onCommitted: this.options.onClientPageReleased
-    })
   }
 
   requireClientPage(authority: BrowserClientPageAuthority): RuntimeBrowserClientPlacement {

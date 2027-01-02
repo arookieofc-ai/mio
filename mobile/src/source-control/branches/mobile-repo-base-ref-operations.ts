@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { salvagedOptional, salvagingArray } from '../../../../src/shared/validation/zod-salvage'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { RpcCompatibleReader } from '../../transport/rpc/rpc-operation-contract'
 
@@ -37,15 +37,11 @@ const repoBaseRefSummariesReader: RpcCompatibleReader<
   salvage: { droppedPaths: [], droppedCount: 0 }
 })
 
-export const repoBaseRefListRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.base-ref-list-or-skip',
-    method: 'repo.list',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: repoBaseRefSummariesReader
-  })
-)
+export const repoBaseRefListRead = deferredRpc.successOrSkip({
+  name: 'repo.base-ref-list-or-skip',
+  method: 'repo.list',
+  read: repoBaseRefSummariesReader
+})
 
 const defaultBaseRefReader: RpcCompatibleReader<unknown, 'default-base-ref', string | null> = (
   raw
@@ -59,15 +55,11 @@ const defaultBaseRefReader: RpcCompatibleReader<unknown, 'default-base-ref', str
   salvage: { droppedPaths: [], droppedCount: 0 }
 })
 
-export const repoDefaultBaseRefRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.default-base-ref',
-    method: 'repo.baseRefDefault',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: defaultBaseRefReader
-  })
-)
+export const repoDefaultBaseRefRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'repo.default-base-ref',
+  method: 'repo.baseRefDefault',
+  read: defaultBaseRefReader
+})
 
 // Both search representations are supported; consumers choose refDetails or refs without requiring both.
 export const repoBaseRefSearchSchema = z.looseObject({
@@ -79,12 +71,8 @@ export const repoBaseRefSearchSchema = z.looseObject({
 })
 
 // Callers retain their refDetails-or-refs fallback; neither member is required for older hosts.
-export const repoBaseRefSearchRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.base-ref-search',
-    method: 'repo.searchRefs',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('base-ref-search', repoBaseRefSearchSchema)
-  })
-)
+export const repoBaseRefSearchRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'repo.base-ref-search',
+  method: 'repo.searchRefs',
+  read: rpcResultVariant('base-ref-search', repoBaseRefSearchSchema)
+})

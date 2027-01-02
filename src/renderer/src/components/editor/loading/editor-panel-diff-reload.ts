@@ -1,15 +1,18 @@
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { GitStatusEntry } from '../../../../../shared/git/status/git-status-types'
 
-export function isReloadableSingleFileDiffTab(file: OpenFile): boolean {
+export function isCombinedDiffTab(file: Pick<OpenFile, 'mode' | 'diffSource'>): boolean {
   return (
     file.mode === 'diff' &&
-    file.diffSource !== undefined &&
-    file.diffSource !== 'combined-all' &&
-    file.diffSource !== 'combined-uncommitted' &&
-    file.diffSource !== 'combined-branch' &&
-    file.diffSource !== 'combined-commit'
+    (file.diffSource === 'combined-all' ||
+      file.diffSource === 'combined-uncommitted' ||
+      file.diffSource === 'combined-branch' ||
+      file.diffSource === 'combined-commit')
   )
+}
+
+export function isReloadableSingleFileDiffTab(file: OpenFile): boolean {
+  return file.mode === 'diff' && file.diffSource !== undefined && !isCombinedDiffTab(file)
 }
 
 function hasReloadableStatusEntry(

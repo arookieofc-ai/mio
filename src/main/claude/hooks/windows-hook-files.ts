@@ -1,5 +1,6 @@
-import { access, readFile, rm } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { pathExists as fileExists } from '../../filesystem/path-exists'
 import type { AgentHookInstallStatus } from '../../../shared/agent-hook-listener/configuration/agent-hook-types'
 import { getLockedExecutableAsidePath } from '../../agent-hooks/installation/scripts/locked-executable-rename'
 import {
@@ -25,13 +26,6 @@ export function getWindowsClaudeHookPayloadPath(entryPath: string): string {
 
 export function getWindowsClaudeHookExecutablePath(entryPath: string): string {
   return join(dirname(entryPath), WINDOWS_NATIVE_HOOK_EXECUTABLE_NAME)
-}
-
-function fileExists(filePath: string): Promise<boolean> {
-  return access(filePath).then(
-    () => true,
-    () => false
-  )
 }
 
 /** Copy bytes unchanged to preserve Authenticode; return null to register the .cmd fallback. */

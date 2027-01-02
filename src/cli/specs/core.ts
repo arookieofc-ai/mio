@@ -1,4 +1,5 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { WORKTREE_LISTING_SCOPE_NOTES } from './worktree-listing-scope-notes'
 import { WORKTREE_CREATE_COMMAND_SPEC } from './worktree-create'
@@ -10,27 +11,21 @@ import { TERMINAL_CLOSE_COMMAND_SPEC } from './terminal-close'
 import { TERMINAL_SET_PANE_TITLE_COMMAND_SPEC } from './terminal-set-pane-title'
 
 export const CORE_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['open'],
+  commandSpec('open', {
     summary: 'Launch Mio and wait for the runtime to be reachable',
-    usage: 'mio open [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       'Starts Mio without taking the foreground and does nothing when a Mio window is already open. Agents should run it only when the user asks or `mio status --json` reports Mio is not running or still cannot connect after about 30 seconds of retries, never to retry a failed command.'
     ],
     examples: ['mio open', 'mio open --json']
-  },
+  }),
   ...SERVE_COMMAND_SPECS,
-  {
-    path: ['status'],
+  commandSpec('status', {
     summary: 'Show app/runtime/graph readiness',
-    usage: 'mio status [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       "caller.mioSessionId is this agent's Mio session ID, as Mio resolved it, when the agent runs as a Mio session; otherwise caller is omitted."
     ],
     examples: ['mio status', 'mio status --json']
-  },
+  }),
   {
     path: ['claude-teams'],
     argumentMode: 'passthrough',
@@ -44,104 +39,67 @@ export const CORE_COMMAND_SPECS: CommandSpec[] = [
     examples: ['mio claude-teams', 'mio claude-teams --resume <session-id>']
   },
   ...REPO_COMMAND_SPECS,
-  {
-    path: ['worktree', 'list'],
+  commandSpec('worktree list [--repo <selector>] [--limit <n>]', {
     summary: 'List Mio-managed worktrees',
-    usage: 'mio worktree list [--repo <selector>] [--limit <n>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'limit'],
     notes: [...WORKTREE_LISTING_SCOPE_NOTES]
-  },
-  {
-    path: ['worktree', 'show'],
-    summary: 'Show one worktree',
-    usage: 'mio worktree show --worktree <selector> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree']
-  },
-  {
-    path: ['worktree', 'activate'],
+  }),
+  commandSpec('worktree show --worktree <selector>', { summary: 'Show one worktree' }),
+  commandSpec('worktree activate --worktree <selector>', {
     summary: 'Open a worktree on its host, waking a sleeping recipe VM behind it',
-    usage: 'mio worktree activate --worktree <selector> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree'],
     notes: [
       'With --environment naming a recipe VM that is asleep, Mio on this computer wakes the VM first and waits for it.',
       'Folder workspaces cannot be activated from the CLI yet; open them from the Mio sidebar.'
     ],
     examples: ['mio worktree activate --worktree branch:fix-login --environment sandbox']
-  },
-  {
-    path: ['worktree', 'current'],
+  }),
+  commandSpec('worktree current', {
     summary: 'Show the Mio-managed worktree for the current directory',
-    usage: 'mio worktree current [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       'Resolves the current shell directory to a path: selector so agents can target the enclosing Mio worktree without spelling out $PWD.'
     ],
     examples: ['mio worktree current', 'mio worktree current --json']
-  },
+  }),
   WORKTREE_CREATE_COMMAND_SPEC,
   WORKTREE_SET_COMMAND_SPEC,
-  {
-    path: ['worktree', 'rm'],
-    aliases: [
-      ['worktree', 'remove'],
-      ['worktree', 'delete']
-    ],
-    destructive: true,
-    summary: 'Remove a Git worktree or a folder workspace entry from Mio',
-    usage:
-      'mio worktree rm --worktree <selector> [--force] [--delete-branch] [--run-hooks] [--allow-failed-archive-hook] [--allow-discard-submodule-work] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'worktree',
-      'force',
-      'delete-branch',
-      'run-hooks',
-      'allow-failed-archive-hook',
-      'allow-discard-submodule-work'
-    ],
-    notes: [
-      'Needs an explicit workspace: --worktree current and active are refused, and the error names the selector they resolve to right now, as `git worktree remove` needs a path. For a non-root folder workspace, removes its Mio entry and stops its sessions without deleting the folder or touching Git. The folder project root cannot be removed with this command. For a group folder workspace (folder:<id>, or a path:/name: selector that matches one), Mio forgets it and the folder stays on disk; --delete-branch is refused; --run-hooks runs its group Archive script on supported hosts.',
-      'Use --worktree "id:<full-instance-id>" with the full id from mio worktree list --json to select one folder workspace; several entries can share the same path.',
-      'Repo-defined mio.yaml archive hooks are skipped unless --run-hooks is passed.',
-      'With --run-hooks, a failed archive hook blocks the removal: nothing is stopped, deleted or deregistered, and the command exits non-zero with error code worktree_archive_hook_failed. --force does not waive this.',
-      'Pass --allow-failed-archive-hook to delete anyway after the hook has run and failed; the waived failure is reported back on result.archiveHookOverride. It requires --run-hooks and is rejected without it, because with no hook running there is no failure to waive.',
-      'A worktree with dirty or unpushed submodule work is refused even with --force. Pass --allow-discard-submodule-work only to explicitly discard that submodule work; --allow-failed-archive-hook and the PTY-stop waiver from --force never imply it.',
-      'On newer hosts with branch-choice support, Git worktree removal keeps the local branch, including with --force. Pass --delete-branch to attempt safe branch deletion, including branches that predated the worktree. Mio proves a branch is merged into its base ref (recorded base, origin/HEAD, or HEAD) before deleting it; branches that are only pushed to their own upstream or whose changes cannot be proved merged are retained. In --json output, newer hosts report result.branchDeleted and result.branchDeleteOutcome (deleted, skipped, preserved, checked-out, not-found, or detached). Older hosts keep their existing branch policy, print a warning, and omit branchDeleted; a removal result without branchDeleted does not confirm branch deletion.'
-    ]
-  },
-  {
-    path: ['worktree', 'ps'],
+  commandSpec(
+    'worktree rm --worktree <selector> [--force] [--delete-branch] [--run-hooks] [--allow-failed-archive-hook] [--allow-discard-submodule-work]',
+    {
+      aliases: [
+        ['worktree', 'remove'],
+        ['worktree', 'delete']
+      ],
+      destructive: true,
+      summary: 'Remove a Git worktree or a folder workspace entry from Mio',
+      notes: [
+        'Needs an explicit workspace: --worktree current and active are refused, and the error names the selector they resolve to right now, as `git worktree remove` needs a path. For a non-root folder workspace, removes its Mio entry and stops its sessions without deleting the folder or touching Git. The folder project root cannot be removed with this command. For a group folder workspace (folder:<id>, or a path:/name: selector that matches one), Mio forgets it and the folder stays on disk; --delete-branch is refused; --run-hooks runs its group Archive script on supported hosts.',
+        'Use --worktree "id:<full-instance-id>" with the full id from mio worktree list --json to select one folder workspace; several entries can share the same path.',
+        'Repo-defined mio.yaml archive hooks are skipped unless --run-hooks is passed.',
+        'With --run-hooks, a failed archive hook blocks the removal: nothing is stopped, deleted or deregistered, and the command exits non-zero with error code worktree_archive_hook_failed. --force does not waive this.',
+        'Pass --allow-failed-archive-hook to delete anyway after the hook has run and failed; the waived failure is reported back on result.archiveHookOverride. It requires --run-hooks and is rejected without it, because with no hook running there is no failure to waive.',
+        'A worktree with dirty or unpushed submodule work is refused even with --force. Pass --allow-discard-submodule-work only to explicitly discard that submodule work; --allow-failed-archive-hook and the PTY-stop waiver from --force never imply it.',
+        'On newer hosts with branch-choice support, Git worktree removal keeps the local branch, including with --force. Pass --delete-branch to attempt safe branch deletion, including branches that predated the worktree. Mio proves a branch is merged into its base ref (recorded base, origin/HEAD, or HEAD) before deleting it; branches that are only pushed to their own upstream or whose changes cannot be proved merged are retained. In --json output, newer hosts report result.branchDeleted and result.branchDeleteOutcome (deleted, skipped, preserved, checked-out, not-found, or detached). Older hosts keep their existing branch policy, print a warning, and omit branchDeleted; a removal result without branchDeleted does not confirm branch deletion.'
+      ]
+    }
+  ),
+  commandSpec('worktree ps [--since <age>] [--limit <n>] [--agent-wait]', {
     summary: 'Show a compact orchestration summary across worktrees',
-    usage: 'mio worktree ps [--since <age>] [--limit <n>] [--agent-wait] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'since', 'limit', 'agent-wait'],
     notes: [
       ...WORKTREE_LISTING_SCOPE_NOTES,
       'Each workspace shows its project, the bot it is under (if any), its PR and issue, and each open agent with what it was last asked and last said. An idle agent is open at its prompt; `--terminal` messages it. "open, no handle yet" is a live agent with no handle; `mio terminal list --worktree <id>` gives its terminal one. --since 7d (or 30m, 12h, 2w) lists only workspaces active in that time, most recent first.',
       'JSON omits agentWait by default; pass --agent-wait to add the `terminal show` wait verdict to each terminal-backed agent row on the returned page.'
     ]
-  },
-  {
-    path: ['terminal', 'list'],
+  }),
+  commandSpec('terminal list [--worktree <selector>] [--limit <n>] [--include-visual-layouts]', {
     summary: 'List live Mio-managed terminals',
-    usage:
-      'mio terminal list [--worktree <selector>] [--limit <n>] [--include-visual-layouts] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree', 'limit', 'include-visual-layouts'],
     notes: [
       'JSON omits visualLayouts by default; pass --include-visual-layouts when machine-readable tab and pane topology is required.'
     ]
-  },
-  {
-    path: ['terminal', 'show'],
-    summary: 'Show terminal metadata and preview',
-    usage: 'mio terminal show [--terminal <handle>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'terminal']
-  },
-  {
-    path: ['terminal', 'read'],
+  }),
+  commandSpec('terminal show [--terminal <handle>]', {
+    summary: 'Show terminal metadata and preview'
+  }),
+  commandSpec('terminal read [--terminal <handle>] [--cursor <n>] [--limit <n>] [--screen]', {
     summary: 'Read bounded terminal output',
-    usage:
-      'mio terminal read [--terminal <handle>] [--cursor <n>] [--limit <n>] [--screen] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'terminal', 'cursor', 'limit', 'screen'],
     notes: [
       'Omit --terminal to target the active terminal in the current worktree.',
       'By default this returns accumulated terminal output with escape sequences stripped, not the rendered screen. Any program that repaints a line — shells, progress bars, TUIs — comes back as stacked fragments, so one `clear` keystroke by keystroke reads as `cclclecleaclear`, and spaces a prompt draws by moving the cursor are absent.',
@@ -161,25 +119,18 @@ export const CORE_COMMAND_SPECS: CommandSpec[] = [
       'mio terminal read --terminal term_abc123 --cursor 42 --limit 1000 --json',
       'mio terminal read --terminal term_abc123 --screen --json'
     ]
-  },
+  }),
   TERMINAL_SEND_COMMAND_SPEC,
-  {
-    path: ['terminal', 'wait'],
-    summary: 'Wait for a terminal condition',
-    usage:
-      'mio terminal wait [--terminal <handle>] --for exit|tui-idle [--timeout-ms <ms>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'terminal', 'for', 'timeout-ms']
-  },
-  {
-    path: ['terminal', 'stop'],
+  commandSpec('terminal wait [--terminal <handle>] --for exit|tui-idle [--timeout-ms <ms>]', {
+    summary: 'Wait for a terminal condition'
+  }),
+  commandSpec('terminal stop --worktree <selector>', {
     hidden: true,
     summary: 'Deprecated compatibility command for stopping terminal processes',
-    usage: 'mio terminal stop --worktree <selector> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'worktree'],
     notes: [
       'Deprecated: use terminal close --worktree <selector> --all to stop the processes and durably remove their terminal surfaces.'
     ]
-  },
+  }),
   {
     path: ['terminal', 'create'],
     summary: 'Create a terminal session in the current worktree',
@@ -215,31 +166,27 @@ export const CORE_COMMAND_SPECS: CommandSpec[] = [
     examples: ['mio terminal switch --terminal term_abc123']
   },
   TERMINAL_CLOSE_COMMAND_SPEC,
-  {
-    path: ['terminal', 'rename'],
+  commandSpec('terminal rename [--terminal <handle>] [--title <text>]', {
     summary: 'Set or clear the title of a terminal tab',
-    usage: 'mio terminal rename [--terminal <handle>] [--title <text>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'terminal', 'title'],
     notes: ['Omit --title or pass an empty string to reset to the auto-generated title.'],
     examples: [
       'mio terminal rename --terminal term_abc123 --title "RUNNER"',
       'mio terminal rename --terminal term_abc123 --json'
     ]
-  },
+  }),
   TERMINAL_SET_PANE_TITLE_COMMAND_SPEC,
-  {
-    path: ['terminal', 'split'],
-    summary: 'Split an existing terminal pane',
-    usage:
-      'mio terminal split [--terminal <handle>] [--direction horizontal|vertical] [--command <text>] [--retry-split <leafId>] [--keep-open] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'terminal', 'direction', 'command', 'retry-split', 'keep-open'],
-    notes: [
-      'Run from an orchestration worker, the new pane closes when that worker closes; pass --keep-open to keep it.',
-      'A timeout does not mean the split failed: the pane may still open and run --command. Re-run the same command with --retry-split <leafId> from the error to wait for that pane instead of splitting again.'
-    ],
-    examples: [
-      'mio terminal split --terminal term_abc123 --direction horizontal --json',
-      'mio terminal split --terminal term_abc123 --command "codex"'
-    ]
-  }
+  commandSpec(
+    'terminal split [--terminal <handle>] [--direction horizontal|vertical] [--command <text>] [--retry-split <leafId>] [--keep-open]',
+    {
+      summary: 'Split an existing terminal pane',
+      notes: [
+        'Run from an orchestration worker, the new pane closes when that worker closes; pass --keep-open to keep it.',
+        'A timeout does not mean the split failed: the pane may still open and run --command. Re-run the same command with --retry-split <leafId> from the error to wait for that pane instead of splitting again.'
+      ],
+      examples: [
+        'mio terminal split --terminal term_abc123 --direction horizontal --json',
+        'mio terminal split --terminal term_abc123 --command "codex"'
+      ]
+    }
+  )
 ]

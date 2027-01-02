@@ -2,8 +2,7 @@ import type {
   BrowserGeolocationResult,
   BrowserViewportResult
 } from '../../shared/browser/runtime/runtime-browser-contracts'
-import type { CommandHandler } from '../dispatch/dispatch'
-import { printResult } from '../output/command-result-output'
+import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import {
   getOptionalStringFlag,
   getOptionalStringFlagAllowingEmpty,
@@ -13,110 +12,77 @@ import {
   getRequiredStringFlag,
   getRequiredStringFlagAllowingEmpty
 } from '../arguments/flags'
-import { RuntimeClientError } from '../runtime/connection/types'
-import { getBrowserCommandTarget } from './browser-command-target'
+import { pageAction, pageRequest, stringAction } from './browser-page-action'
+
+function optionalPositiveNumber(flags: HandlerContext['flags'], name: string): number | undefined {
+  const raw = getOptionalStringFlag(flags, name)
+  return raw ? getRequiredPositiveNumber(flags, name) : undefined
+}
 
 export const BROWSER_ENV_HANDLERS: Record<string, CommandHandler> = {
-  viewport: async ({ flags, client, cwd, json }) => {
-    const width = getRequiredPositiveNumber(flags, 'width')
-    const height = getRequiredPositiveNumber(flags, 'height')
-    const params: Record<string, unknown> = { width, height }
-    const scale = getOptionalStringFlag(flags, 'scale')
-    if (scale) {
-      const n = Number(scale)
-      if (!Number.isFinite(n) || n <= 0) {
-        throw new RuntimeClientError('invalid_argument', '--scale must be a positive number')
+  viewport: pageAction<BrowserViewportResult>(
+    'browser.viewport',
+    (v) => `Viewport set to ${v.width}×${v.height}${v.mobile ? ' (mobile)' : ''}`,
+    (flags) => {
+      const width = getRequiredPositiveNumber(flags, 'width')
+      const height = getRequiredPositiveNumber(flags, 'height')
+      const deviceScaleFactor = optionalPositiveNumber(flags, 'scale')
+      return {
+        width,
+        height,
+        ...(deviceScaleFactor !== undefined ? { deviceScaleFactor } : {}),
+        ...(flags.has('mobile') ? { mobile: true } : {})
       }
-      params.deviceScaleFactor = n
     }
-    if (flags.has('mobile')) {
-      params.mobile = true
+  ),
+  geolocation: pageAction<BrowserGeolocationResult>(
+    'browser.geolocation',
+    (v) => `Geolocation set to ${v.latitude}, ${v.longitude}`,
+    (flags) => {
+      const latitude = getRequiredFiniteNumber(flags, 'latitude')
+      const longitude = getRequiredFiniteNumber(flags, 'longitude')
+      const accuracy = optionalPositiveNumber(flags, 'accuracy')
+      return { latitude, longitude, ...(accuracy !== undefined ? { accuracy } : {}) }
     }
-    Object.assign(params, await getBrowserCommandTarget(flags, cwd, client))
-    const result = await client.call<BrowserViewportResult>('browser.viewport', params)
-    printResult(
-      result,
-      json,
-      (v) => `Viewport set to ${v.width}×${v.height}${v.mobile ? ' (mobile)' : ''}`
-    )
-  },
-  geolocation: async ({ flags, client, cwd, json }) => {
-    const latitude = getRequiredFiniteNumber(flags, 'latitude')
-    const longitude = getRequiredFiniteNumber(flags, 'longitude')
-    const params: Record<string, unknown> = { latitude, longitude }
-    const accuracy = getOptionalStringFlag(flags, 'accuracy')
-    if (accuracy) {
-      const n = Number(accuracy)
-      if (!Number.isFinite(n) || n <= 0) {
-        throw new RuntimeClientError('invalid_argument', '--accuracy must be a positive number')
-      }
-      params.accuracy = n
-    }
-    Object.assign(params, await getBrowserCommandTarget(flags, cwd, client))
-    const result = await client.call<BrowserGeolocationResult>('browser.geolocation', params)
-    printResult(result, json, (v) => `Geolocation set to ${v.latitude}, ${v.longitude}`)
-  },
-  'set device': async ({ flags, client, cwd, json }) => {
-    const name = getRequiredStringFlag(flags, 'name')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.setDevice', { name, ...target })
-    printResult(result, json, () => `Device emulation set to ${name}`)
-  },
-  'set offline': async ({ flags, client, cwd, json }) => {
+  ),
+  'set device': stringAction(
+    'browser.setDevice',
+    'name',
+    (_, name) => `Device emulation set to ${name}`
+  ),
+  'set offline': pageRequest('browser.setOffline', ({ flags }) => {
     const state = getPresentStringFlag(flags, 'state')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.setOffline', { state, ...target })
-    printResult(result, json, () => `Offline mode ${state ?? 'toggled'}`)
-  },
-  'set headers': async ({ flags, client, cwd, json }) => {
-    const headers = getRequiredStringFlag(flags, 'headers')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.setHeaders', { headers, ...target })
-    printResult(result, json, () => 'Extra HTTP headers set')
-  },
-  'set credentials': async ({ flags, client, cwd, json }) => {
+    return {
+      params: { state },
+      format: () => `Offline mode ${state ?? 'toggled'}`
+    }
+  }),
+  'set headers': stringAction('browser.setHeaders', 'headers', () => 'Extra HTTP headers set'),
+  'set credentials': pageRequest('browser.setCredentials', ({ flags }) => {
     const user = getRequiredStringFlag(flags, 'user')
     // HTTP basic auth permits empty passwords.
     const pass = getRequiredStringFlagAllowingEmpty(flags, 'pass')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.setCredentials', {
-      user,
-      pass,
-      ...target
+    return {
+      params: { user, pass },
+      format: () => `HTTP auth credentials set for ${user}`
+    }
+  }),
+  'set media': pageAction(
+    'browser.setMedia',
+    () => 'Media preferences set',
+    (flags) => ({
+      colorScheme: getOptionalStringFlag(flags, 'color-scheme'),
+      reducedMotion: getOptionalStringFlag(flags, 'reduced-motion')
     })
-    printResult(result, json, () => `HTTP auth credentials set for ${user}`)
-  },
-  'set media': async ({ flags, client, cwd, json }) => {
-    const colorScheme = getOptionalStringFlag(flags, 'color-scheme')
-    const reducedMotion = getOptionalStringFlag(flags, 'reduced-motion')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.setMedia', {
-      colorScheme,
-      reducedMotion,
-      ...target
+  ),
+  'clipboard read': pageAction('browser.clipboardRead', (v) => JSON.stringify(v, null, 2)),
+  'clipboard write': stringAction('browser.clipboardWrite', 'text', () => 'Clipboard updated'),
+  'dialog accept': pageAction(
+    'browser.dialogAccept',
+    () => 'Dialog accepted',
+    (flags) => ({
+      text: getOptionalStringFlagAllowingEmpty(flags, 'text')
     })
-    printResult(result, json, () => 'Media preferences set')
-  },
-  'clipboard read': async ({ flags, client, cwd, json }) => {
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.clipboardRead', target)
-    printResult(result, json, (v) => JSON.stringify(v, null, 2))
-  },
-  'clipboard write': async ({ flags, client, cwd, json }) => {
-    const text = getRequiredStringFlag(flags, 'text')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.clipboardWrite', { text, ...target })
-    printResult(result, json, () => 'Clipboard updated')
-  },
-  'dialog accept': async ({ flags, client, cwd, json }) => {
-    const text = getOptionalStringFlagAllowingEmpty(flags, 'text')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.dialogAccept', { text, ...target })
-    printResult(result, json, () => 'Dialog accepted')
-  },
-  'dialog dismiss': async ({ flags, client, cwd, json }) => {
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.dialogDismiss', target)
-    printResult(result, json, () => 'Dialog dismissed')
-  }
+  ),
+  'dialog dismiss': pageAction('browser.dialogDismiss', () => 'Dialog dismissed')
 }

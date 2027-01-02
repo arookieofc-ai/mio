@@ -3,7 +3,7 @@ import { lstat, mkdir, rm } from 'node:fs/promises'
 import type { Stats } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import { writeSecureFile } from '../../shared/secure-storage/secure-file'
 import {
   grokSubject,
@@ -19,41 +19,39 @@ import type {
   ManagedDataAccountSummary
 } from '../../shared/agent-accounts/managed-account-types'
 
-export const managedDataAccountsStateSchema = lazyZodSchema(() =>
-  z.object({
-    accounts: z
-      .array(
-        z.object({
-          id: z.uuid(),
-          label: z.string().min(1).max(120),
-          integrations: z.array(z.string()).max(64),
-          magpieGrokSubject: z
-            .string()
-            .regex(/^[0-9a-f]{64}$/)
-            .optional(),
-          nativeIdentity: z
-            .string()
-            .regex(/^[0-9a-f]{64}$/)
-            .optional(),
-          openCodeProvider: z.literal(true).optional(),
-          apiServiceId: z.uuid().optional(),
-          apiConfigDigest: z
-            .string()
-            .regex(/^[a-f0-9]{64}$/)
-            .optional(),
-          magpieSourceId: z
-            .string()
-            .regex(/^[0-9a-f]{64}$/)
-            .optional(),
-          credentialKind: z.enum(['oauth', 'api', 'session']).optional(),
-          needsSignIn: z.literal(true).optional(),
-          createdAt: z.number()
-        })
-      )
-      .max(64),
-    activeAccountId: z.uuid().nullable()
-  })
-)
+export const managedDataAccountsStateSchema = lazyZodObject(() => ({
+  accounts: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        label: z.string().min(1).max(120),
+        integrations: z.array(z.string()).max(64),
+        magpieGrokSubject: z
+          .string()
+          .regex(/^[0-9a-f]{64}$/)
+          .optional(),
+        nativeIdentity: z
+          .string()
+          .regex(/^[0-9a-f]{64}$/)
+          .optional(),
+        openCodeProvider: z.literal(true).optional(),
+        apiServiceId: z.uuid().optional(),
+        apiConfigDigest: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        magpieSourceId: z
+          .string()
+          .regex(/^[0-9a-f]{64}$/)
+          .optional(),
+        credentialKind: z.enum(['oauth', 'api', 'session']).optional(),
+        needsSignIn: z.literal(true).optional(),
+        createdAt: z.number()
+      })
+    )
+    .max(64),
+  activeAccountId: z.uuid().nullable()
+}))
 
 export function isMissingManagedDataAccountPathError(error: unknown): boolean {
   return (

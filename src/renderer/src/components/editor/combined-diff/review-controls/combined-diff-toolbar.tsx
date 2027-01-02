@@ -39,30 +39,7 @@ function changedFilesSummary(
   })
 }
 
-export function CombinedDiffToolbar({
-  activeGroupId,
-  allSectionsCollapsed,
-  branchCompare,
-  commitCompare,
-  commentOwner,
-  diffCommentsForWorktree,
-  diffShowWhitespace,
-  diffWordWrap,
-  file,
-  viewStateScopeId,
-  fileTreeCollapsed,
-  isAllMode,
-  isBranchMode,
-  isCommitMode,
-  onOpenAlternateDiff,
-  onShowFileTree,
-  sectionCount,
-  setAllSectionsCollapsed,
-  sideBySide,
-  toggleDiffShowWhitespace,
-  toggleDiffWordWrap,
-  toggleSideBySide
-}: {
+export function CombinedDiffToolbar(props: {
   activeGroupId: string | undefined
   allSectionsCollapsed: boolean
   branchCompare: NonNullable<OpenFile['branchCompare']> | null
@@ -86,13 +63,25 @@ export function CombinedDiffToolbar({
   toggleDiffWordWrap: () => void
   toggleSideBySide: () => void
 }): React.JSX.Element {
+  const {
+    activeGroupId,
+    allSectionsCollapsed,
+    diffShowWhitespace,
+    diffWordWrap,
+    file,
+    viewStateScopeId,
+    isAllMode,
+    isCommitMode,
+    sectionCount,
+    setAllSectionsCollapsed
+  } = props
   const t = useTranslate()
   const openRequestTabId = useAppStore((s) => editorViewTab(s, file.id, viewStateScopeId)?.id)
   const hasSections = sectionCount > 0
   const summary = changedFilesSummary(
     sectionCount,
-    (isAllMode || isBranchMode) && branchCompare ? branchCompare.baseRef : null,
-    isCommitMode && commitCompare ? commitCompare.compareRef : null,
+    (isAllMode || props.isBranchMode) && props.branchCompare ? props.branchCompare.baseRef : null,
+    isCommitMode && props.commitCompare ? props.commitCompare.compareRef : null,
     t
   )
   return (
@@ -103,7 +92,7 @@ export function CombinedDiffToolbar({
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        {hasSections && fileTreeCollapsed && (
+        {hasSections && props.fileTreeCollapsed && (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -114,7 +103,7 @@ export function CombinedDiffToolbar({
                   'auto.components.editor.CombinedDiffViewer.b6c3b84476',
                   'Show file tree'
                 )}
-                onClick={onShowFileTree}
+                onClick={props.onShowFileTree}
               >
                 <PanelLeftOpen className="size-3.5" />
               </Button>
@@ -129,10 +118,10 @@ export function CombinedDiffToolbar({
         </TextTooltip>
         <SendNotesSlot className="ml-1">
           <DiffNotesSendMenu
-            owner={commentOwner}
+            owner={props.commentOwner}
             worktreeId={file.worktreeId}
             groupId={activeGroupId ?? file.worktreeId}
-            comments={diffCommentsForWorktree}
+            comments={props.diffCommentsForWorktree}
             align="start"
             batch={{ flush: hasSections }}
             openRequestTabId={openRequestTabId}
@@ -143,7 +132,7 @@ export function CombinedDiffToolbar({
         {file.combinedAlternate && (
           <button
             className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-            onClick={onOpenAlternateDiff}
+            onClick={props.onOpenAlternateDiff}
           >
             {file.combinedAlternate.source === 'combined-branch'
               ? t('auto.components.editor.CombinedDiffViewer.3d909843bb', 'Open Branch Diff')
@@ -160,9 +149,9 @@ export function CombinedDiffToolbar({
         </button>
         <button
           className="w-24 px-2 py-0.5 text-center text-xs rounded border border-border text-muted-foreground hover:text-foreground transition-colors"
-          onClick={toggleSideBySide}
+          onClick={props.toggleSideBySide}
         >
-          {sideBySide
+          {props.sideBySide
             ? t('auto.components.editor.CombinedDiffViewer.f786fd54e1', 'Inline')
             : t('auto.components.editor.CombinedDiffViewer.ec5053c7f5', 'Side by Side')}
         </button>
@@ -170,7 +159,7 @@ export function CombinedDiffToolbar({
           className={`inline-flex h-6 items-center gap-1 rounded border border-border px-2 text-xs transition-colors hover:text-foreground ${
             diffWordWrap === true ? 'bg-accent text-foreground' : 'text-muted-foreground'
           }`}
-          onClick={toggleDiffWordWrap}
+          onClick={props.toggleDiffWordWrap}
           aria-pressed={diffWordWrap === true}
         >
           <WrapText className="size-3.5" />
@@ -182,7 +171,7 @@ export function CombinedDiffToolbar({
           className={`inline-flex h-6 items-center gap-1 rounded border border-border px-2 text-xs transition-colors hover:text-foreground ${
             diffShowWhitespace === true ? 'bg-accent text-foreground' : 'text-muted-foreground'
           }`}
-          onClick={toggleDiffShowWhitespace}
+          onClick={props.toggleDiffShowWhitespace}
           aria-pressed={diffShowWhitespace === true}
         >
           <Space className="size-3.5" />

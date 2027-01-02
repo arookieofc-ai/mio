@@ -58,14 +58,7 @@ export function CarriedBotAvatar({
 }
 
 /** The tile itself, for a picture not yet saved to a bot (the New bot dialog); `outfit` draws over it. */
-export function BotAvatarTile({
-  src,
-  fallback,
-  outfit,
-  className,
-  style,
-  generating = false
-}: {
+export function BotAvatarTile(props: {
   src: string | null
   fallback: string
   outfit?: BotOutfitArt | null
@@ -74,22 +67,23 @@ export function BotAvatarTile({
   /** A new picture is being made: a light veil with a spinner, the current face still showing. */
   generating?: boolean
 }): React.JSX.Element {
+  const { src, generating = false } = props
   return (
     <span
       aria-hidden
-      style={style}
+      style={props.style}
       className={cn(
         'relative flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted text-xs font-semibold text-foreground',
         src && 'border-0 bg-transparent',
-        className
+        props.className
       )}
     >
       {src ? (
         <img src={src} alt="" draggable={false} className="size-full object-cover" />
       ) : (
-        fallback
+        props.fallback
       )}
-      {src && outfit ? <OutfitArt art={outfit} /> : null}
+      {src && props.outfit ? <OutfitArt art={props.outfit} /> : null}
       {generating ? <BotPictureGeneratingVeil /> : null}
     </span>
   )

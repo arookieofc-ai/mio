@@ -14,83 +14,22 @@ import { useNotificationDispatch } from '../notifications/use-notification-dispa
 import type { TerminalPaneStoreController } from './use-terminal-pane-store-bindings'
 
 export function useTerminalPaneStartupActions(controller: TerminalPaneStoreController) {
-  const {
-    consumeTabStartupCommand,
-    containerRef,
-    isVisible,
-    managerRef,
-    onPtyExit,
-    openSpacePage,
-    quickCommandEditorHostId,
-    refreshWorkspaceSpace,
-    requestLinkRoutingPreference,
-    sessionRestoredBannerPaneIds,
-    setQuickCommandDraft,
-    setQuickCommandEditorHostId,
-    setQuickCommandEditorOpen,
-    setSessionRestoredBannerPaneIds,
-    setSessionStateSaveFailureMessage,
-    setShouldMeasureHiddenStartup,
-    setTerminalError,
-    setTerminalErrorsByPaneId,
-    settings,
-    shouldMeasureHiddenStartup,
-    startup,
-    tabId,
-    updateSettings,
-    worktreeId
-  } = controller
+  const { onPtyExit, settings, worktreeId } = controller
 
-  const { settleTabStartupCommand } = useQueuedTabStartupAcknowledgement({
-    consumeTabStartupCommand,
-    startup,
-    tabId
-  })
+  const { settleTabStartupCommand } = useQueuedTabStartupAcknowledgement(controller)
 
-  useVisibleTerminalMeasurement({
-    isVisible,
-    setShouldMeasureHiddenStartup,
-    setTerminalError,
-    setTerminalErrorsByPaneId,
-    shouldMeasureHiddenStartup
-  })
-  const {
-    clearSessionRestoredBannerForPane,
-    showRestoredSessionBanner,
-    dismissSessionRestoredBanner
-  } = useRestoredSessionBannerActions({
-    setSessionRestoredBannerPaneIds,
-    managerRef,
-    sessionRestoredBannerPaneIds,
-    containerRef
-  })
-  const { openDiskSpaceAnalyzer } = useTerminalSessionSaveRecovery({
-    setSessionStateSaveFailureMessage,
-    openSpacePage,
-    refreshWorkspaceSpace
-  })
-  const {
-    quickCommandRepoId,
-    quickCommandRepoLabel,
-    quickCommandGroupId,
-    openQuickCommandEditor,
-    saveQuickCommand
-  } = useTerminalQuickCommandEditor({
-    worktreeId,
-    tabId,
-    setQuickCommandDraft,
-    setQuickCommandEditorHostId,
-    setQuickCommandEditorOpen,
-    quickCommandEditorHostId
-  })
+  useVisibleTerminalMeasurement(controller)
+  const banner = useRestoredSessionBannerActions(controller)
+  const { openDiskSpaceAnalyzer } = useTerminalSessionSaveRecovery(controller)
+  const quickCommands = useTerminalQuickCommandEditor(controller)
 
   const settingsRef = useRef(settings)
   // Startup callbacks can run before the next effect commit.
   // react-doctor-disable-next-line react-doctor/no-ref-current-in-render
   settingsRef.current = settings
   const { requestOpenLinksInAppPreference } = useTerminalLinkRoutingPreference({
-    requestLinkRoutingPreference,
-    updateSettings,
+    requestLinkRoutingPreference: controller.requestLinkRoutingPreference,
+    updateSettings: controller.updateSettings,
     settingsRef
   })
   const effectiveMacOptionAsAlt = useEffectiveMacOptionAsAlt(settings?.terminalMacOptionAsAlt)
@@ -107,15 +46,9 @@ export function useTerminalPaneStartupActions(controller: TerminalPaneStoreContr
   const { setCacheTimerStartedAt } = useTerminalPaneStoreActions()
 
   return {
-    clearSessionRestoredBannerForPane,
-    showRestoredSessionBanner,
-    dismissSessionRestoredBanner,
+    ...banner,
     openDiskSpaceAnalyzer,
-    quickCommandRepoId,
-    quickCommandRepoLabel,
-    quickCommandGroupId,
-    openQuickCommandEditor,
-    saveQuickCommand,
+    ...quickCommands,
     settleTabStartupCommand,
     settingsRef,
     requestOpenLinksInAppPreference,

@@ -1,10 +1,9 @@
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
 import { GENERAL_SETTING_ANCHORS } from '../general/general-setting-anchors'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
-import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 
 export function getEditorSemanticHighlightingEntry(t: Translate = translate) {
   return {
@@ -91,26 +90,19 @@ const highlightingSettings = [
   }
 ] as const
 
-export function EditorHighlightingSettings({
-  settings,
-  updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}) {
+export function EditorHighlightingSettings({ settings, updateSettings }: SettingsBinding) {
   const t = useTranslate()
   return highlightingSettings.map(({ setting, anchor, entry: getEntry, defaultEnabled }) => {
     const entry = getEntry(t)
     const enabled = settings[setting] ?? defaultEnabled
     return (
-      <SearchableSetting key={anchor} id={anchor} {...entry}>
-        <SettingsSwitchRow
-          label={entry.title}
-          description={entry.description}
-          checked={enabled}
-          onChange={() => updateSettings({ [setting]: !enabled })}
-        />
-      </SearchableSetting>
+      <SearchableSwitch
+        key={anchor}
+        id={anchor}
+        {...entry}
+        checked={enabled}
+        onChange={() => updateSettings({ [setting]: !enabled })}
+      />
     )
   })
 }

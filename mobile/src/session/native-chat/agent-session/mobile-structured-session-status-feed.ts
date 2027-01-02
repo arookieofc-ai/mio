@@ -1,5 +1,6 @@
 // Share one status stream per client lifetime because mobile cannot end individual host subscriptions; reconnect snapshots replace revoked liveness.
 
+import { createVoidListeners } from '../../../../../src/shared/events/void-listeners'
 import {
   AgentSessionAssociationObservation,
   foldAgentSessionStatusEvent,
@@ -65,7 +66,7 @@ function createFeed(client: RpcClient): MobileStructuredSessionStatusFeed {
     releaseStream = () => {}
     pending()
   }
-  const listeners = new Set<() => void>()
+  const { listeners, notify, subscribe } = createVoidListeners()
   const setSnapshot = (
     next: AgentSessionStatusSnapshot,
     nextNames = names,
@@ -76,9 +77,7 @@ function createFeed(client: RpcClient): MobileStructuredSessionStatusFeed {
     }
     snapshot = next
     names = nextNames
-    for (const listener of listeners) {
-      listener()
-    }
+    notify()
   }
   const revokeLive = (): void => setSnapshot(revokeAgentSessionStatusLive(snapshot))
   const onFrame = (raw: unknown): void => {
@@ -135,11 +134,9 @@ function createFeed(client: RpcClient): MobileStructuredSessionStatusFeed {
   })
   return {
     subscribe: (listener) => {
-      listeners.add(listener)
+      const unsubscribe = subscribe(listener)
       open()
-      return () => {
-        listeners.delete(listener)
-      }
+      return unsubscribe
     },
     getSnapshot: () => snapshot,
     getNamingSnapshot: () => names,

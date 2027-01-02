@@ -233,17 +233,13 @@ export function previousCustodianLookup(db: OrchestrationDb) {
   })
 }
 
-const workerTerminalTransferMethods = {
+export const workerTerminalTransferMethods = {
   findTransferableWorkerTerminalResource,
   workerTerminalResourceHasIdentityConflict,
   listWorkerTerminalResourcesByIncarnationPrefix
 }
 
 export type WorkerTerminalTransferMethods = typeof workerTerminalTransferMethods
-
-export function attachWorkerTerminalTransfer(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, workerTerminalTransferMethods)
-}
 
 export function readCustodyCohort(
   db: OrchestrationDb,

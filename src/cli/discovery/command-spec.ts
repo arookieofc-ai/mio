@@ -29,3 +29,8 @@ export type IdentityFlag = 'from' | 'terminal'
 export function specPaths(spec: CommandSpec): string[][] {
   return spec.aliases ? [spec.path, ...spec.aliases] : [spec.path]
 }
+
+// Aliases are normalized to the canonical path before dispatch.
+export function commandKeys(specs: readonly CommandSpec[]): string[] {
+  return specs.map((spec) => spec.path.join(' '))
+}

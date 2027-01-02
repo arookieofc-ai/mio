@@ -6,25 +6,24 @@ import {
   type CodexManagedAccountRuntimeSelection,
   type HostAccountPickCause
 } from '../../../shared/agent-accounts/managed-account-types'
-import {
-  accountDistroKey,
-  resolveAccountRuntimeSelection,
-  setAccountRuntimeSelection
-} from '../../../shared/agent-accounts/runtime-selection'
+import { resolveAccountRuntimeSelection } from '../../../shared/agent-accounts/runtime-selection'
 import {
   normalizeCodexAccountSelectionTarget,
   type CodexAccountSelectionTarget,
   type NormalizedCodexAccountSelectionTarget
 } from '../../../shared/agent-accounts/codex/codex-selection-lane'
+import {
+  pruneInvalidRuntimeSelection,
+  removeAccountIdFromSelection,
+  setSelectedAccountIdForTarget
+} from '../../providers/accounts/managed-account-runtime-selection'
 
 type CodexAccountSelectionSettings = Partial<
   Pick<GlobalSettings, 'activeCodexManagedAccountId' | 'activeCodexManagedAccountIdsByRuntime'>
 >
 
 export function normalizeCodexRuntimeSelection(
-  settings: Partial<
-    Pick<GlobalSettings, 'activeCodexManagedAccountId' | 'activeCodexManagedAccountIdsByRuntime'>
-  >
+  settings: CodexAccountSelectionSettings
 ): CodexManagedAccountRuntimeSelection {
   const host =
     settings.activeCodexManagedAccountIdsByRuntime?.host ??
@@ -71,57 +70,22 @@ export function setSelectedCodexAccountIdForTarget(
   target?: CodexAccountSelectionTarget | null,
   by?: HostAccountPickCause
 ): CodexManagedAccountRuntimeSelection {
-  const normalizedTarget = normalizeCodexAccountSelectionTarget(target)
-  if (normalizedTarget.runtime === 'host') {
-    const nextPick = by ? { id: accountId, by } : selection.hostPick
-    return withMatchingHostPick(accountId, { ...selection.wsl }, nextPick)
-  }
-  return withMatchingHostPick(
-    selection.host,
-    setAccountRuntimeSelection(selection, accountId, normalizedTarget).wsl,
-    selection.hostPick
-  )
+  const normalized = normalizeCodexAccountSelectionTarget(target)
+  return setSelectedAccountIdForTarget(selection, accountId, normalized, by)
 }
 
 export function removeCodexAccountIdFromSelection(
   selection: CodexManagedAccountRuntimeSelection,
   accountId: string
 ): CodexManagedAccountRuntimeSelection {
-  const nextWsl: Record<string, string | null> = {}
-  for (const [distro, selectedId] of Object.entries(selection.wsl)) {
-    nextWsl[distro] = selectedId === accountId ? null : selectedId
-  }
-  const host = selection.host === accountId ? null : selection.host
-  return withMatchingHostPick(host, nextWsl, selection.hostPick)
+  return removeAccountIdFromSelection(selection, accountId)
 }
 
 export function pruneInvalidCodexRuntimeSelection(
   selection: CodexManagedAccountRuntimeSelection,
   accounts: CodexManagedAccount[]
 ): CodexManagedAccountRuntimeSelection {
-  const hostAccount = selection.host
-    ? accounts.find((account) => account.id === selection.host)
-    : null
-  const nextWsl: Record<string, string | null> = {}
-  for (const [distroKey, accountId] of Object.entries(selection.wsl)) {
-    if (!accountId) {
-      nextWsl[distroKey] = null
-      continue
-    }
-    const account = accounts.find((entry) => entry.id === accountId)
-    const target = account && getCodexSelectionTargetForAccount(account)
-    nextWsl[distroKey] =
-      target &&
-      target.runtime === 'wsl' &&
-      accountDistroKey(target.wslDistro) === accountDistroKey(distroKey)
-        ? accountId
-        : null
-  }
-  const host =
-    hostAccount && getCodexSelectionTargetForAccount(hostAccount).runtime === 'host'
-      ? selection.host
-      : null
-  return withMatchingHostPick(host, nextWsl, selection.hostPick)
+  return pruneInvalidRuntimeSelection(selection, accounts, getCodexSelectionTargetForAccount)
 }
 
 export function getCodexSelectionTargetForAccount(

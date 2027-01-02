@@ -21,7 +21,8 @@ import {
   startBotToolSignInAttempt,
   waitBotToolSignInAttempt
 } from '../../../bots/tool-oauth/bot-tool-sign-in-attempts'
-import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import { InvalidArgumentError, type RpcContext } from '../core'
 import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
 import { targetBot } from './bots-tools-target'
 
@@ -47,11 +48,10 @@ export async function inHostWords<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export const BOT_TOOLS_OWNED_SIGN_IN_METHODS = [
-  defineMethod({
-    name: 'bots.tools.signIn.start',
-    permission: 'workspace',
-    params: BotToolSignInStart,
-    handler: async (params, context): Promise<BotToolSignInAttemptView> => {
+  workspaceMethod(
+    'bots.tools.signIn.start',
+    BotToolSignInStart,
+    async (params, context): Promise<BotToolSignInAttemptView> => {
       const owner = signInOwner(params.callerSessionId, context)
       const folder = botHomeFolder(targetBot(params, context))
       const key = await ownedSignInKey(folder, params.name)
@@ -60,33 +60,20 @@ export const BOT_TOOLS_OWNED_SIGN_IN_METHODS = [
       }
       return inHostWords(() => startBotToolSignInAttempt(owner, key, params.mode))
     }
+  ),
+  workspaceMethod('bots.tools.signIn.wait', BotToolSignInWait, (params, context) =>
+    waitBotToolSignInAttempt(
+      signInOwner(params.callerSessionId, context),
+      params.flowId,
+      params.afterRevision,
+      context.signal
+    )
+  ),
+  workspaceMethod('bots.tools.signIn.finish', BotToolSignInFinish, (params, context) => {
+    const owner = signInOwner(params.callerSessionId, context)
+    return inHostWords(() => finishBotToolSignInAttempt(owner, params.flowId, params.query))
   }),
-  defineMethod({
-    name: 'bots.tools.signIn.wait',
-    permission: 'workspace',
-    params: BotToolSignInWait,
-    handler: (params, context) =>
-      waitBotToolSignInAttempt(
-        signInOwner(params.callerSessionId, context),
-        params.flowId,
-        params.afterRevision,
-        context.signal
-      )
-  }),
-  defineMethod({
-    name: 'bots.tools.signIn.finish',
-    permission: 'workspace',
-    params: BotToolSignInFinish,
-    handler: (params, context) => {
-      const owner = signInOwner(params.callerSessionId, context)
-      return inHostWords(() => finishBotToolSignInAttempt(owner, params.flowId, params.query))
-    }
-  }),
-  defineMethod({
-    name: 'bots.tools.signIn.cancel',
-    permission: 'workspace',
-    params: BotToolSignInFlow,
-    handler: (params, context) =>
-      cancelBotToolSignInAttempt(signInOwner(params.callerSessionId, context), params.flowId)
-  })
+  workspaceMethod('bots.tools.signIn.cancel', BotToolSignInFlow, (params, context) =>
+    cancelBotToolSignInAttempt(signInOwner(params.callerSessionId, context), params.flowId)
+  )
 ]

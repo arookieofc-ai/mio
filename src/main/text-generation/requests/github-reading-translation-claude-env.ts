@@ -5,7 +5,7 @@ import { isConfirmedFileNotFoundError } from '../../../shared/file-write/file-wr
 import { claudeManagedSettingsFile } from '../../claude/configuration/claude-managed-settings-file'
 import { defaultClaudeConfigDir } from '../../claude/structured/launch/claude-config-dir-pin'
 import { mergeCommandEnvironment } from '../../../shared/shell/launch/command-environment'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../shared/schema/lazy-zod-schema'
 
 export const CLAUDE_TRANSLATION_ROUTING_KEYS = [
   'CLAUDE_CONFIG_DIR',
@@ -35,18 +35,16 @@ const profileKeys = new Set<string>([
   'NODE_EXTRA_CA_CERTS'
 ])
 
-const claudeSettings = lazyZodSchema(() =>
-  z.object({
-    env: z.record(z.string(), z.unknown()).optional(),
-    modelOverrides: z.record(z.string(), z.unknown()).optional(),
-    hooks: z.record(z.string(), z.unknown()).optional(),
-    enabledPlugins: z.record(z.string(), z.unknown()).optional(),
-    managedMcpServers: z.unknown().optional(),
-    policyHelper: z.unknown().optional(),
-    fallbackModel: z.unknown().optional(),
-    switchModelsOnFlag: z.unknown().optional()
-  })
-)
+const claudeSettings = lazyZodObject(() => ({
+  env: z.record(z.string(), z.unknown()).optional(),
+  modelOverrides: z.record(z.string(), z.unknown()).optional(),
+  hooks: z.record(z.string(), z.unknown()).optional(),
+  enabledPlugins: z.record(z.string(), z.unknown()).optional(),
+  managedMcpServers: z.unknown().optional(),
+  policyHelper: z.unknown().optional(),
+  fallbackModel: z.unknown().optional(),
+  switchModelsOnFlag: z.unknown().optional()
+}))
 
 async function readTranslationProfile(file: string) {
   try {

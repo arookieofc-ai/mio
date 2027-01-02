@@ -2,14 +2,14 @@ import type { GitLabIssueUpdate } from '../../../shared/gitlab/gitlab-types'
 import type { IssueSourcePreference } from '../../../shared/repository/repo-types'
 import { withGlabRequestSlot } from '../requests/glab-request-admission'
 import { classifyGlabError } from '../requests/glab-error-classification'
-import { getGlabKnownHosts, type LocalGitExecOptions } from '../projects/gitlab-known-host-probe'
+import type { LocalGitExecOptions } from '../projects/gitlab-known-host-probe'
 import { glabExecFileAsync } from '../../git/command-runner/hosted-cli/glab-exec-file'
 import {
   glabHostEnvOptions,
   glabHostnameArgs,
   glabRepoExecOptions
 } from '../projects/gitlab-project-ref-resolution'
-import { resolveIssueSource } from './gitlab-issue-source-resolution'
+import { resolvePreferredProject } from './gitlab-issue-source-resolution'
 import type { ProjectRef } from '../projects/project-ref-parser'
 import { encodedProject } from '../projects/project-path-encoding'
 import {
@@ -30,15 +30,7 @@ export async function updateIssue(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const projectRef =
     projectRefOverride ??
-    (
-      await resolveIssueSource(
-        repoPath,
-        preference,
-        await getGlabKnownHosts(connectionId, localGitOptions),
-        connectionId,
-        localGitOptions
-      )
-    ).source
+    (await resolvePreferredProject(repoPath, preference, connectionId, localGitOptions))
   if (!projectRef) {
     return codeHostFailure('gitlab.projectUnresolved')
   }

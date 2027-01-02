@@ -9,7 +9,6 @@ export type {
   JournalSqlQueueRead,
   JournalSqlQueueReadResult
 } from './journal-sql-queue-read'
-import type { JournalCurrentWorkAuthority } from './journal-observer-read'
 import type { JournalLatestStop } from './context-epochs/journal-stop-turn-end'
 import {
   orchestrationMailNotice,
@@ -154,43 +153,6 @@ export class SqlJournalQueuedMessages {
 
   async clearedThrough(): Promise<number> {
     return (await this.read({ kind: 'cleared-through' }, 'cleared-through')).sequence
-  }
-
-  async eligibleInputCard(
-    authority: JournalCurrentWorkAuthority,
-    allowSteer: boolean,
-    cards?: readonly QueuedMessageRow[]
-  ): Promise<QueuedMessageRow | null> {
-    const result = await this.port.read({
-      kind: 'eligible-input-card',
-      authority,
-      allowSteer,
-      now: this.now(),
-      facts: this.facts(this.answerMail(cards ?? (await this.list())))
-    })
-    if (result.kind !== 'eligible-input-card') {
-      throw new Error('journal queue reader returned another selection')
-    }
-    return result.card
-  }
-
-  async nextInputCard(
-    automatic = true,
-    steer = false,
-    cards?: readonly QueuedMessageRow[]
-  ): Promise<QueuedMessageRow | null> {
-    const mail = this.answerMail(cards ?? (await this.list()))
-    const result = await this.port.read({
-      kind: 'next-input-card',
-      automatic,
-      steer,
-      now: this.now(),
-      facts: this.facts(mail)
-    })
-    if (result.kind !== 'next-input-card') {
-      throw new Error(`journal queue reader answered ${result.kind} for next-input-card`)
-    }
-    return result.card
   }
 
   async pauses(): Promise<DerivedQueuePause[]> {

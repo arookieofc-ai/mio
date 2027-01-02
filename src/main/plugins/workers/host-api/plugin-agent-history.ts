@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../../shared/schema/lazy-zod-schema'
 import {
   aiVaultSessionInScope,
   createAiVaultScopeCwdMatcher
@@ -16,33 +16,29 @@ import type { PluginRuntimeRpc } from './plugin-host-runtime-call'
  * The parts of an Agent Session History row the plugin host reads. Previews, prompts and the
  * account home stay behind; `filePath` and `codexHome` stay in main, for resume preparation only.
  */
-const historyRow = lazyZodSchema(() =>
-  z.object({
-    agent: z.string(),
-    sessionId: z.string(),
-    title: z.string(),
-    cwd: z.string().nullable(),
-    cwdAliases: z.array(z.string()).optional(),
-    branch: z.string().nullable(),
-    filePath: z.string(),
-    codexHome: z.string().nullable(),
-    executionHostId: z.string(),
-    createdAt: z.string().nullable(),
-    updatedAt: z.string().nullable(),
-    modifiedAt: z.string(),
-    messageCount: z.number(),
-    totalTokens: z.number(),
-    subagent: z.unknown().nullable().optional()
-  })
-)
-const historyAnswer = lazyZodSchema(() =>
-  z.object({
-    sessions: z.array(z.unknown()),
-    hiddenRowCount: z.number().int().nonnegative().optional().catch(undefined),
-    fingerprint: z.string().optional(),
-    unchanged: z.literal(true).optional()
-  })
-)
+const historyRow = lazyZodObject(() => ({
+  agent: z.string(),
+  sessionId: z.string(),
+  title: z.string(),
+  cwd: z.string().nullable(),
+  cwdAliases: z.array(z.string()).optional(),
+  branch: z.string().nullable(),
+  filePath: z.string(),
+  codexHome: z.string().nullable(),
+  executionHostId: z.string(),
+  createdAt: z.string().nullable(),
+  updatedAt: z.string().nullable(),
+  modifiedAt: z.string(),
+  messageCount: z.number(),
+  totalTokens: z.number(),
+  subagent: z.unknown().nullable().optional()
+}))
+const historyAnswer = lazyZodObject(() => ({
+  sessions: z.array(z.unknown()),
+  hiddenRowCount: z.number().int().nonnegative().optional().catch(undefined),
+  fingerprint: z.string().optional(),
+  unchanged: z.literal(true).optional()
+}))
 
 export type PluginHistorySession = {
   agent: string

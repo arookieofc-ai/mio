@@ -1,3 +1,5 @@
+import { isRecord } from '../../../../shared/validation/is-record'
+
 // Unknown state belongs to the profile; only deliberate user configuration is shared.
 const SHARED_CONFIG_KEYS = [
   'apiKeyHelper',
@@ -63,10 +65,6 @@ const SHARED_PROJECT_KEYS = [
   'hasTrustDialogAccepted'
 ] as const
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 function selectConfigFields(
   source: Record<string, unknown>,
   keys: readonly string[]
@@ -80,10 +78,10 @@ export function selectSharedClaudeProfileState(
   source: Record<string, unknown>
 ): Record<string, unknown> {
   const shared = selectConfigFields(source, SHARED_CONFIG_KEYS)
-  if (isPlainRecord(source.projects)) {
+  if (isRecord(source.projects)) {
     const projects: Record<string, unknown> = {}
     for (const [path, entry] of Object.entries(source.projects)) {
-      if (isPlainRecord(entry)) {
+      if (isRecord(entry)) {
         const selected = selectConfigFields(entry, SHARED_PROJECT_KEYS)
         if (Object.keys(selected).length > 0) {
           projects[path] = selected
@@ -98,7 +96,7 @@ export function selectSharedClaudeProfileState(
     shared.hasCompletedOnboarding = true
   }
   if (
-    isPlainRecord(source.customApiKeyResponses) &&
+    isRecord(source.customApiKeyResponses) &&
     Array.isArray(source.customApiKeyResponses.rejected)
   ) {
     const rejected = source.customApiKeyResponses.rejected.filter(
@@ -112,13 +110,13 @@ export function selectSharedClaudeProfileState(
 }
 
 function mergeProjects(current: unknown, source: Record<string, unknown>): unknown {
-  if (current !== undefined && !isPlainRecord(current)) {
+  if (current !== undefined && !isRecord(current)) {
     return current
   }
   const projects: Record<string, unknown> = { ...current }
   for (const [path, entry] of Object.entries(source)) {
     const own = projects[path]
-    if (isPlainRecord(entry) && (own === undefined || isPlainRecord(own))) {
+    if (isRecord(entry) && (own === undefined || isRecord(own))) {
       projects[path] = {
         ...own,
         ...entry,
@@ -130,7 +128,7 @@ function mergeProjects(current: unknown, source: Record<string, unknown>): unkno
 }
 
 function mergeRejectedApiKeys(current: unknown, source: Record<string, unknown>): unknown {
-  if (current !== undefined && !isPlainRecord(current)) {
+  if (current !== undefined && !isRecord(current)) {
     return current
   }
   const previous = current?.rejected
@@ -158,11 +156,11 @@ export function mergeClaudeProfileState(
       if (!Object.hasOwn(current, key)) {
         config[key] = true
       }
-    } else if (key === 'customApiKeyResponses' && isPlainRecord(value)) {
+    } else if (key === 'customApiKeyResponses' && isRecord(value)) {
       config[key] = mergeRejectedApiKeys(current[key], value)
-    } else if (key === 'projects' && isPlainRecord(value)) {
+    } else if (key === 'projects' && isRecord(value)) {
       config[key] = mergeProjects(current[key], value)
-    } else if (key === 'mcpServers' && isPlainRecord(current[key]) && isPlainRecord(value)) {
+    } else if (key === 'mcpServers' && isRecord(current[key]) && isRecord(value)) {
       config[key] = { ...current[key], ...value }
     } else {
       config[key] = value

@@ -1,10 +1,11 @@
 // Copy the selected N-API/libc/arch slot into build/Release to avoid node-pty’s libc-blind fallback.
 // Build slots from patched sources: symbol pins and linker flags preserve the glibc floor.
 import { createHash } from 'node:crypto'
-import { access, chmod, copyFile, mkdir, readFile } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { z } from 'zod'
+import { pathExists } from '../../filesystem/path-exists'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { usesNodePtySpawnHelper } from './node-pty-spawn-helper'
 import {
@@ -68,13 +69,6 @@ export function resolveMiodPrebuildsDir(entryScript = process.argv[1]): string |
     return override
   }
   return entryScript ? join(dirname(entryScript), 'prebuilds') : null
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  return await access(path).then(
-    () => true,
-    () => false
-  )
 }
 
 export async function readPrebuiltSlotManifest(

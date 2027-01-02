@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { constants, type Dirent } from 'node:fs'
 import {
-  access,
   appendFile,
   copyFile,
   lstat,
@@ -13,6 +12,7 @@ import {
   writeFile
 } from 'node:fs/promises'
 import { dirname, extname, join, parse, relative } from 'node:path'
+import { pathExists } from '../../../filesystem/path-exists'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { errnoCodeOrUnknown } from '../../../../shared/errors/errno-code'
 import { renameFileWithWindowsRetryAsync } from '../../../../shared/file-write/windows-retry-file-operations'
@@ -34,15 +34,6 @@ import {
 type LegacySessionConflict = { legacyFilePath: string; runtimeFilePath: string; accountId: string }
 
 type LegacyMigrationMarker = { completedAt: number; migratedHomeCount: number }
-
-async function pathExists(targetPath: string): Promise<boolean> {
-  try {
-    await access(targetPath)
-    return true
-  } catch {
-    return false
-  }
-}
 
 export abstract class CodexRuntimeHomeLegacyMigration extends CodexRuntimeHomePaths {
   protected safeMigrateLegacySharedAuth(): void {

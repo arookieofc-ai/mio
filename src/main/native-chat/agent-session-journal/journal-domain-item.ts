@@ -1,3 +1,4 @@
+import { readJournalTombstone, clearJournalTombstone } from './journal-domain-item-keys'
 import type { JournalDomainItemWrite, JournalDomainItemCommit } from './journal-domain-item-write'
 import { capturePRPendingAction } from '../../github/pr-watch/pr-pending-actions'
 import { PULL_REQUEST_EVENT_PRESENTATION } from '../../../shared/native-chat/transcript/notices/native-chat-pull-request-event'
@@ -8,22 +9,14 @@ import {
 } from './journal-domain-input-populations'
 import { journalContextEpoch } from './context-epochs/journal-context-epoch'
 import type Database from '../../sqlite/sync-database'
-import {
-  agentJournalItemKey,
-  agentJournalSubmissionKey
-} from '../../../shared/agent-session/journal/agent-session-journal-item-key'
-import type {
-  AgentJournalRenderItem,
-  AgentJournalSubmission
-} from '../../../shared/agent-session/journal/agent-session-journal-types'
+import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
+import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { agentJournalLinkageFields } from '../../../shared/agent-session/journal/agent-session-journal-producer'
 import type { JournalStopSettleFact } from './journal-writer-host-facts'
 import { journalItemRevisionValue } from './projection/journal-item-fold'
-import { isProviderUserMessageEcho } from './projection/journal-item-echo'
 import { isJournalProviderActivity } from './projection/journal-provider-activity'
 import {
-  acceptJournalSqlMessageEcho,
-  matchJournalSqlMessageEcho,
+  resolveJournalSqlMessageEcho,
   spendJournalSqlCommandCards
 } from './journal-sql-message-effects'
 import { journalRenderItem } from './projection/journal-render-item'
@@ -33,6 +26,7 @@ import { assertJournalFence } from './writing/journal-write-guards'
 import type { JournalItemRow } from './durable-rows/journal-row-schema'
 import { writeJournalDomainCurrentItem } from './journal-domain-current-item'
 import { writeJournalDomainTextSnapshot } from './journal-domain-text-snapshot'
+import { journalDomainEventItem } from './journal-domain-event-changes'
 import { appendJournalSqlEvent } from './journal-sql-event-tail'
 import { readJournalSqlAcceptedInputs } from './journal-sql-accepted-inputs'
 import { readJournalStoredItem } from './journal-stored-output-rows'
@@ -88,24 +82,14 @@ export function applyJournalDomainItem(
     }
   }
   const rawId = agentJournalItemKey(input.identity)
-  const alias = db
-    .prepare(`SELECT item_id, echo_declared FROM journal_item_aliases
-    WHERE session_id=? AND epoch=? AND provider_item_id=?`)
-    .get(...prefix, rawId)
-  let itemId = alias ? String(alias.item_id) : rawId
-  let echo: AgentJournalSubmission | undefined
-  const declaration = Boolean(alias?.echo_declared) || Object.hasOwn(input.options, 'echoOf')
-  if (
-    !alias &&
-    !declaration &&
-    input.body.kind === 'message' &&
-    isProviderUserMessageEcho(rawId, input.body)
-  ) {
-    echo = matchJournalSqlMessageEcho(db, prefix, input.body, Number(head.context_boundary))
-    if (echo) {
-      itemId = agentJournalSubmissionKey(echo.clientMessageId)
-    }
-  }
+  const { itemId, acceptEcho } = resolveJournalSqlMessageEcho(
+    db,
+    prefix,
+    rawId,
+    input.body,
+    input.options,
+    Number(head.context_boundary)
+  )
   const blindText =
     input.kind === 'text-snapshot' &&
     (input.body.role === 'assistant' || input.body.role === 'reasoning') &&
@@ -174,11 +158,7 @@ export function applyJournalDomainItem(
       return { ...empty, outcome: resolved }
     }
   }
-  const tombstone = db
-    .prepare(
-      `SELECT revision FROM journal_item_tombstones WHERE session_id=? AND epoch=? AND item_id=?`
-    )
-    .get(...prefix, itemId)
+  const tombstone = readJournalTombstone(db, target, itemId)
   const revision = Math.max(previous?.revision ?? 0, Number(tombstone?.revision ?? 0)) + 1
   const sequence = cursor.sequence + 1
   const row: JournalItemRow = {
@@ -239,29 +219,13 @@ export function applyJournalDomainItem(
     inputChanged: false
   }
   if (tombstone) {
-    db.prepare(
-      'DELETE FROM journal_item_tombstones WHERE session_id=? AND epoch=? AND item_id=?'
-    ).run(...prefix, itemId)
+    clearJournalTombstone(db, target, itemId)
   }
-  if ((!alias && itemId !== rawId) || (!alias?.echo_declared && declaration)) {
-    db.prepare(
-      `INSERT INTO journal_item_aliases(session_id,epoch,provider_item_id,item_id,echo_declared,echo_json) VALUES(?,?,?,?,?,?)
-        ON CONFLICT(session_id,epoch,provider_item_id) DO UPDATE SET echo_declared=excluded.echo_declared,echo_json=excluded.echo_json`
-    ).run(
-      ...prefix,
-      rawId,
-      itemId,
-      Number(declaration),
-      declaration ? JSON.stringify(input.options.echoOf ?? null) : null
-    )
-  }
-  if (!declaration && itemId !== rawId) {
-    const receipt = acceptJournalSqlMessageEcho(db, prefix, rawId, itemId, row, echo)
-    if (receipt) {
-      result.receipts.push(receipt)
-      result.inputChanged = true
-      result.acceptedInputs = readJournalSqlAcceptedInputs(db, prefix)
-    }
+  const receipt = acceptEcho(row)
+  if (receipt) {
+    result.receipts.push(receipt)
+    result.inputChanged = true
+    result.acceptedInputs = readJournalSqlAcceptedInputs(db, prefix)
   }
   Object.assign(result, spendJournalSqlCommandCards(db, prefix, savedAt, [itemId]))
   result.inputChanged ||= result.cards.length > 0
@@ -279,12 +243,7 @@ export function applyJournalDomainItem(
     sequence,
     savedAt,
     {
-      items: result.items.map((item) => ({
-        itemId: item.itemId,
-        revision: item.revision,
-        sequence: item.sequence,
-        sequenceIndex: item.sequenceIndex ?? 0
-      })),
+      items: result.items.map(journalDomainEventItem),
       submissions: result.receipts.map((receipt) => receipt.clientMessageId),
       cards: result.cards.map((card) => card.messageId)
     },

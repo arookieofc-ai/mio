@@ -105,16 +105,6 @@ export async function registeredRemovalCheckout(
   )
 }
 
-export async function isCheckoutRegistered(
-  record: {
-    repoPath: string
-    worktreePath: string
-  },
-  options: GitWorktreeExecOptions = {}
-): Promise<boolean> {
-  return !!(await registeredRemovalCheckout(record, options))
-}
-
 /** A still-registered checkout is retryable only when it is the recorded one itself, never a replacement checkout at the same path. */
 export async function assertRetryableRegisteredCheckout(
   record: WorktreeRemovalRecord,

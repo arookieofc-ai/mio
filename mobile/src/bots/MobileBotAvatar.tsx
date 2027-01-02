@@ -17,7 +17,6 @@ import {
 } from '../../../src/shared/bots/bot-avatar-color'
 
 export const BOT_HERO_FACE = 72
-export const BOT_INLINE_FACE = 48
 
 /** The bot's picture as the desktop sidebar draws it: a mascot, its upload, or its emoji or initial. */
 export function MobileBotAvatar({

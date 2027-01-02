@@ -152,16 +152,12 @@ export function getLegacyMailHistory(
   return { messages: exposeMessageListTimestamps(messages), recovery: false }
 }
 
-export type LegacyRecoveryCohortMethods = {
-  initializeLegacyRecoveryCohort: typeof initializeLegacyRecoveryCohort
-  getLegacyMailPage: typeof getLegacyMailPage
-  getLegacyMailHistory: typeof getLegacyMailHistory
-}
-
-export function attachLegacyRecoveryCohort(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
+export function legacyRecoveryCohortMethods() {
+  return {
     initializeLegacyRecoveryCohort,
     getLegacyMailPage,
     getLegacyMailHistory
-  })
+  }
 }
+
+export type LegacyRecoveryCohortMethods = ReturnType<typeof legacyRecoveryCohortMethods>

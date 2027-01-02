@@ -1,13 +1,9 @@
-import type { CodexManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
 import type {
   CodexResetCreditAttemptLedger,
   DurableCodexResetCreditAttempt
 } from '../../../shared/agent-accounts/codex/codex-reset-credit-attempt-ledger'
 import type { CodexResetCreditExpectedScope } from '../../../shared/agent-accounts/codex/codex-reset-credit-scope'
-import type {
-  CodexRateLimitResetOutcome,
-  RateLimitRuntimeTarget
-} from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { CodexRateLimitResetOutcome } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { Store } from '../../persistence/loading-store/store'
 import { profileStateWriterFailureOutcome } from '../../persistence/profile-state/writer/profile-state-writer-errors'
 
@@ -62,10 +58,6 @@ export class CodexResetCreditLedger {
     return this.stateError
   }
 
-  get(idempotencyKey: string): CodexResetCreditAttempt | undefined {
-    return this.attemptsByKey.get(idempotencyKey)
-  }
-
   findAttemptFor(
     idempotencyKey: string,
     scopeKey: string,
@@ -84,10 +76,6 @@ export class CodexResetCreditLedger {
     return null
   }
 
-  getUnresolvedKey(accountScopeKey: string): string | undefined {
-    return this.unresolvedKeyByAccountScope.get(accountScopeKey)
-  }
-
   createFresh(
     idempotencyKey: string,
     expectedScope: CodexResetCreditExpectedScope
@@ -103,36 +91,6 @@ export class CodexResetCreditLedger {
     this.attemptsByKey.set(idempotencyKey, attempt)
     this.attemptKeyByOffer.set(attempt.scopeKey, idempotencyKey)
     return attempt
-  }
-
-  getPendingForAccount(
-    target: RateLimitRuntimeTarget,
-    account: CodexManagedAccount
-  ): { idempotencyKey: string; expectedScope: CodexResetCreditExpectedScope } | null {
-    const accountScopeKey = resetAccountScopeKey({
-      target,
-      accountId: account.id,
-      accountRevision: account.updatedAt
-    })
-    const idempotencyKey = this.unresolvedKeyByAccountScope.get(accountScopeKey)
-    if (!idempotencyKey) {
-      return null
-    }
-    const attempt = this.attemptsByKey.get(idempotencyKey)
-    if (attempt?.state !== 'providerPending') {
-      throw new Error('Codex reset-credit attempt state is inconsistent.')
-    }
-    // Resolve unknown provider outcomes with the original key to avoid another spend.
-    return { idempotencyKey, expectedScope: attempt.expectedScope }
-  }
-
-  hasPendingForTarget(target: RateLimitRuntimeTarget): boolean {
-    return [...this.attemptsByKey.values()].some(
-      (attempt) =>
-        attempt.state === 'providerPending' &&
-        attempt.expectedScope.target.runtime === target.runtime &&
-        attempt.expectedScope.target.wslDistro === target.wslDistro
-    )
   }
 
   markProviderPending(idempotencyKey: string, attempt: CodexResetCreditAttempt): Promise<void> {

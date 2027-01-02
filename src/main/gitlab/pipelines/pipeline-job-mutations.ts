@@ -1,3 +1,4 @@
+import { gitLabProjectWriter } from '../projects/gitlab-project-resource'
 import type {
   GitLabJobTraceResult,
   GitLabPipelineJob,
@@ -108,16 +109,8 @@ export async function retryJob(
     projectRef,
     async (projectRef) => {
       return withGlabRequestSlot(async () => {
-        const { stdout } = await glabExecFileAsync(
-          [
-            'api',
-            ...glabHostnameArgs(projectRef, connectionId),
-            '-X',
-            'POST',
-            `projects/${encodedProject(projectRef.path)}/jobs/${jobId}/retry`
-          ],
-          glabRepoExecOptions(repoPath, connectionId, localGitOptions)
-        )
+        const write = gitLabProjectWriter(repoPath, projectRef, connectionId, localGitOptions)
+        const { stdout } = await write('POST', `/jobs/${jobId}/retry`)
         const trimmed = stdout.trim()
         return {
           ok: true,

@@ -35,6 +35,7 @@ export type ExecFileCaptureOptions = Omit<ExecFileOptions, 'timeout'> & {
   workerLossEndsLifetime?: boolean
   admissionTier?: GitAdmissionTier
   createTimeoutError?: () => Error
+  errorCommand?: string
   /** Called once when the deadline — not an abort — is what ended the process. */
   onDeadlineKill?: () => void
   onStderr?: (chunk: string) => void
@@ -183,7 +184,7 @@ export function execFileCapture(
                 onOverflow: stop,
                 onError: stop,
                 ...(process.platform !== 'darwin'
-                  ? { errorCommand: `${command} ${args.join(' ')}` }
+                  ? { errorCommand: options.errorCommand ?? `${command} ${args.join(' ')}` }
                   : {}),
                 onCapture: (read: () => { stdout: string | Buffer; stderr: string | Buffer }) => {
                   readCapture = read
@@ -241,7 +242,7 @@ export function execFileCapture(
           const workerOptions = {
             ...captureOptions,
             ...(process.platform !== 'darwin'
-              ? { errorCommand: [command, ...args].join(' ') }
+              ? { errorCommand: options.errorCommand ?? [command, ...args].join(' ') }
               : {}),
             ...(process.platform === 'win32' ? { onOverflow: stop } : {})
           }

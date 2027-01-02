@@ -8,29 +8,25 @@ import {
 import { WebhookNotice } from '../connector-webhook-contract'
 import { PrEvent } from '../connector-pr-event-contract'
 import { ConnectorAsker } from '../connector-asker-contract'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 
 // Machine-side readers: they keep what this Mio uses and ignore fields a newer cloud adds.
 export const ConnectorErrorResponse = lazyZodSchema(() => z.object({ error: z.string().min(1) }))
 
-export const ConnectorHelloResponse = lazyZodSchema(() =>
-  z.object({
-    helloRev: z.number().int().positive(),
-    features: z.array(z.string()).optional(),
-    webhookTombstones: z.array(z.string()).optional().catch(undefined)
-  })
-)
+export const ConnectorHelloResponse = lazyZodObject(() => ({
+  helloRev: z.number().int().positive(),
+  features: z.array(z.string()).optional(),
+  webhookTombstones: z.array(z.string()).optional().catch(undefined)
+}))
 
 /** Where an Mio Cloud conversation comes from. */
 export const CONNECTOR_CLOUD_SOURCES = ['slack', 'discord', 'linear', 'github', 'webhook'] as const
 
 /** A thread; a webhook has none, only its calls' trigger deliveries. */
-export const ConnectorConversation = lazyZodSchema(() =>
-  z.object({
-    source: z.enum(CONNECTOR_CLOUD_SOURCES).exclude(['webhook']),
-    externalId: z.string().min(1)
-  })
-)
+export const ConnectorConversation = lazyZodObject(() => ({
+  source: z.enum(CONNECTOR_CLOUD_SOURCES).exclude(['webhook']),
+  externalId: z.string().min(1)
+}))
 export type ConnectorConversation = z.infer<typeof ConnectorConversation>
 
 /** Whom a bot's chat acts for, as its thread row keeps it: the owner, one member, or anyone. */
@@ -40,12 +36,10 @@ export const ConnectorActsFor = lazyZodSchema(() =>
 export type ConnectorActsFor = z.infer<typeof ConnectorActsFor>
 
 /** The chat that owns an event's thread, and whom it acts for (null: not recorded). */
-const ConnectorThreadOwner = lazyZodSchema(() =>
-  z.object({
-    conversation: ConnectorConversation,
-    actsFor: ConnectorActsFor.nullable()
-  })
-)
+const ConnectorThreadOwner = lazyZodObject(() => ({
+  conversation: ConnectorConversation,
+  actsFor: ConnectorActsFor.nullable()
+}))
 export type ConnectorThreadOwner = z.infer<typeof ConnectorThreadOwner>
 
 /** The conversation as Mio Cloud names it; null for one the cloud's contract can't name. */
@@ -150,24 +144,23 @@ export type ConnectorDelivery = z.infer<typeof ConnectorDelivery>
 /** Enough of a delivery this Mio cannot read to settle it as unsupported. */
 export const ConnectorDeliveryId = lazyZodSchema(() => z.object({ deliveryId: z.string().min(1) }))
 
-const Unsettled = lazyZodSchema(() =>
-  z.object({ deliveryId: z.string().min(1), conversation: ConnectorConversation })
-)
+const Unsettled = lazyZodObject(() => ({
+  deliveryId: z.string().min(1),
+  conversation: ConnectorConversation
+}))
 
 // Each delivery, unsettled entry and the control are read one by one, so one this Mio cannot read
 // never drops the rest.
-export const ConnectorPollResponse = lazyZodSchema(() =>
-  z.object({
-    serverNow: z.number().int().positive(),
-    holdMs: z.number().int().nonnegative(),
-    unsettled: z
-      .array(z.unknown())
-      .transform((entries) => entries.flatMap((entry) => Unsettled.safeParse(entry).data ?? []))
-      .optional(),
-    deliveries: z.array(z.unknown()),
-    control: z.unknown().optional()
-  })
-)
+export const ConnectorPollResponse = lazyZodObject(() => ({
+  serverNow: z.number().int().positive(),
+  holdMs: z.number().int().nonnegative(),
+  unsettled: z
+    .array(z.unknown())
+    .transform((entries) => entries.flatMap((entry) => Unsettled.safeParse(entry).data ?? []))
+    .optional(),
+  deliveries: z.array(z.unknown()),
+  control: z.unknown().optional()
+}))
 
 // notices: why the reply can't wake an Mio bot it mentions.
 const PostNotices = lazyZodSchema(() => z.array(z.string()).optional().catch(undefined))

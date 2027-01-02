@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { salvagedOptional } from '../../../../src/shared/validation/zod-salvage'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import { hostScreenUnreadReplySchema } from '../host-screen-reply-schema'
 
@@ -16,53 +16,33 @@ const notificationMutesSchema = z
   })
   .transform((reply) => reply.ui.notificationsMutedByWorktree ?? null)
 
-export const workspaceNotificationMutesRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'ui.workspace-notification-mutes-or-skip',
-    method: 'ui.get',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('workspace-notification-mutes', notificationMutesSchema)
-  })
-)
+export const workspaceNotificationMutesRead = deferredRpc.successOrSkip({
+  name: 'ui.workspace-notification-mutes-or-skip',
+  method: 'ui.get',
+  read: rpcResultVariant('workspace-notification-mutes', notificationMutesSchema)
+})
 
-export const workspaceNotificationMutesWrite = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'ui.set-workspace-notification-mutes-or-skip',
-    method: 'ui.set',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('workspace-notification-mutes-written', hostScreenUnreadReplySchema)
-  })
-)
+export const workspaceNotificationMutesWrite = deferredRpc.successOrSkip({
+  name: 'ui.set-workspace-notification-mutes-or-skip',
+  method: 'ui.set',
+  read: rpcResultVariant('workspace-notification-mutes-written', hostScreenUnreadReplySchema)
+})
 
-export const workspaceNotificationMuteSet = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'ui.set-workspace-notification-muted-or-skip',
-    method: 'ui.setWorkspaceNotificationMuted',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('workspace-notification-mute-set', notificationMutesSchema)
-  })
-)
+export const workspaceNotificationMuteSet = deferredRpc.successOrSkip({
+  name: 'ui.set-workspace-notification-muted-or-skip',
+  method: 'ui.setWorkspaceNotificationMuted',
+  read: rpcResultVariant('workspace-notification-mute-set', notificationMutesSchema)
+})
 
 // Optimistic row writes; a refusal puts the row back.
-export const worktreeReadStateWrite = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'worktree.set-unread-or-skip',
-    method: 'worktree.set',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('unread-written', hostScreenUnreadReplySchema)
-  })
-)
+export const worktreeReadStateWrite = deferredRpc.successOrSkip({
+  name: 'worktree.set-unread-or-skip',
+  method: 'worktree.set',
+  read: rpcResultVariant('unread-written', hostScreenUnreadReplySchema)
+})
 
-export const worktreeStatusWrite = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'worktree.set-status-or-skip',
-    method: 'worktree.set',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('status-written', hostScreenUnreadReplySchema)
-  })
-)
+export const worktreeStatusWrite = deferredRpc.successOrSkip({
+  name: 'worktree.set-status-or-skip',
+  method: 'worktree.set',
+  read: rpcResultVariant('status-written', hostScreenUnreadReplySchema)
+})

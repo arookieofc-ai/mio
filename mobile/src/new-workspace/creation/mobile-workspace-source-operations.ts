@@ -1,4 +1,4 @@
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import {
   detectedAgentIdsSchema,
@@ -10,73 +10,45 @@ import {
 
 const sshConnectionStateReader = rpcResultVariant('ssh-connection-state', sshConnectionStateSchema)
 
-export const sshRepoConnectRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'ssh.connect-repo',
-    method: 'ssh.connect',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: sshConnectionStateReader
-  })
-)
+export const sshRepoConnectRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'ssh.connect-repo',
+  method: 'ssh.connect',
+  read: sshConnectionStateReader
+})
 
-export const sshRepoStateRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'ssh.repo-state',
-    method: 'ssh.getState',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: sshConnectionStateReader
-  })
-)
+export const sshRepoStateRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'ssh.repo-state',
+  method: 'ssh.getState',
+  read: sshConnectionStateReader
+})
 
 // Agent detection is advisory; the runtime validates availability again before spawning.
-export const remoteAgentDetectionRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'preflight.detect-remote-agents-or-skip',
-    method: 'preflight.detectRemoteAgents',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('detected-agent-ids', detectedAgentIdsSchema)
-  })
-)
+export const remoteAgentDetectionRead = deferredRpc.successOrSkip({
+  name: 'preflight.detect-remote-agents-or-skip',
+  method: 'preflight.detectRemoteAgents',
+  read: rpcResultVariant('detected-agent-ids', detectedAgentIdsSchema)
+})
 
-export const localAgentDetectionRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'preflight.detect-agents-or-skip',
-    method: 'preflight.detectAgents',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('detected-agent-ids', detectedAgentIdsSchema)
-  })
-)
+export const localAgentDetectionRead = deferredRpc.successOrSkip({
+  name: 'preflight.detect-agents-or-skip',
+  method: 'preflight.detectAgents',
+  read: rpcResultVariant('detected-agent-ids', detectedAgentIdsSchema)
+})
 
-export const repoSetupHooksRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.setup-hooks',
-    method: 'repo.hooks',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('repo-hooks', repoSetupHooksSchema)
-  })
-)
+export const repoSetupHooksRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'repo.setup-hooks',
+  method: 'repo.hooks',
+  read: rpcResultVariant('repo-hooks', repoSetupHooksSchema)
+})
 
-export const repoSparsePresetListRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.sparse-preset-list',
-    method: 'repo.sparsePresets',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('sparse-presets', repoSparsePresetListSchema)
-  })
-)
+export const repoSparsePresetListRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'repo.sparse-preset-list',
+  method: 'repo.sparsePresets',
+  read: rpcResultVariant('sparse-presets', repoSparsePresetListSchema)
+})
 
-export const repoSparsePresetSaveRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'repo.save-sparse-preset',
-    method: 'repo.saveSparsePreset',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('saved-sparse-preset', repoSparsePresetSaveSchema)
-  })
-)
+export const repoSparsePresetSaveRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'repo.save-sparse-preset',
+  method: 'repo.saveSparsePreset',
+  read: rpcResultVariant('saved-sparse-preset', repoSparsePresetSaveSchema)
+})

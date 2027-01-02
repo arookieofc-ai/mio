@@ -204,10 +204,8 @@ export function transitionLifecycleWithDb(
   return { changed: true }
 }
 
-export type LifecycleTransitionMethods = {
-  transitionLifecycle: typeof transitionLifecycle
+export function lifecycleTransitionMethods() {
+  return { transitionLifecycle }
 }
 
-export function attachLifecycleTransition(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, { transitionLifecycle })
-}
+export type LifecycleTransitionMethods = ReturnType<typeof lifecycleTransitionMethods>

@@ -1,9 +1,4 @@
-import {
-  AGENT_HOOK_TARGETS,
-  isAgentHookTarget,
-  type AgentHookInstallStatus,
-  type AgentHookTarget
-} from './agent-hook-types'
+import { AGENT_HOOK_TARGETS, type AgentHookTarget } from './agent-hook-types'
 
 export const PLUGIN_AGENT_HOOK_TARGETS = [
   'opencode',
@@ -134,19 +129,6 @@ export function readAgentHookPrompt(settings: ConsentSettings): AgentHookPrompt 
   return prompt === 'never' || prompt === 'all' ? prompt : null
 }
 
-/** Outside a consent profile every agent installs by default; inside one, only after Install or Install for all. */
-export function isAgentHookInstallAllowed(
-  settings: ConsentSettings,
-  agent: string,
-  active = AGENT_HOOK_CONSENT_ACTIVE
-): boolean {
-  if (!isAgentHookConsentProfile(settings, active) || !isAgentHookTarget(agent)) {
-    return true
-  }
-  const decision = readAgentHookConsent(settings, agent)
-  return decision === 'granted' || (decision === null && readAgentHookPrompt(settings) === 'all')
-}
-
 /**
  * Settings as another host sees them: an SSH host, WSL guest or paired host sets up its own hooks by
  * default, so this computer's new-profile record never holds back or removes hooks there.
@@ -170,74 +152,6 @@ export function agentHookSettingsForOtherHost<T extends ConsentSettings>(
     return settings
   }
   return { ...settings, agentHookAdmission: undefined }
-}
-
-/** A paired client sends only the agents it decided; answers already on the host stay. */
-export function agentHookConsentPatch(
-  before: AgentHookConsent | undefined,
-  update: unknown
-): AgentHookConsentGlobalSettings {
-  return update === undefined
-    ? {}
-    : { agentHookConsent: { ...before, ...parseAgentHookConsent(update) } }
-}
-
-export function readAgentHookConsent(
-  settings: ConsentSettings,
-  agent: AgentHookTarget
-): AgentHookConsentDecision | null {
-  const decision = settings?.agentHookConsent?.[agent]
-  return decision === 'granted' || decision === 'declined' ? decision : null
-}
-
-/** Only agents whose hooks edit user config need an answer; per-launch plugins (OpenCode, pi) do not. */
-export function isAgentHookConsentGranted(settings: ConsentSettings, agent: string): boolean {
-  return !isAgentHookTarget(agent) || readAgentHookConsent(settings, agent) === 'granted'
-}
-
-export function withAgentHookConsent(
-  current: AgentHookConsent | undefined,
-  agents: readonly AgentHookTarget[],
-  decision: AgentHookConsentDecision
-): AgentHookConsent {
-  const next: AgentHookConsent = { ...current }
-  for (const agent of agents) {
-    next[agent] = decision
-  }
-  return next
-}
-
-export function withoutAgentHookConsent(
-  current: AgentHookConsent | undefined,
-  agents: readonly AgentHookTarget[]
-): AgentHookConsent {
-  const next: AgentHookConsent = { ...current }
-  for (const agent of agents) {
-    delete next[agent]
-  }
-  return next
-}
-
-/** Keeps only known agents with a valid decision, for consent read from disk or the wire. */
-export function parseAgentHookConsent(value: unknown): AgentHookConsent {
-  const consent: AgentHookConsent = {}
-  if (value === null || typeof value !== 'object') {
-    return consent
-  }
-  for (const [agent, decision] of Object.entries(value)) {
-    if (isAgentHookTarget(agent) && (decision === 'granted' || decision === 'declined')) {
-      consent[agent] = decision
-    }
-  }
-  return consent
-}
-
-export function isAgentHookInstallFailure(status: AgentHookInstallStatus): boolean {
-  return (
-    Boolean(status.failureKind) ||
-    status.state === 'error' ||
-    (status.state === 'partial' && !status.managedHooksPresent)
-  )
 }
 
 /** The route fields as read from disk or the wire: only a well-formed birth record and answer survive. */

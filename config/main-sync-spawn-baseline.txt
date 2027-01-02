@@ -16,7 +16,6 @@
 1 src/main/daemon/process-scopes/terminal-scopes.ts
 1 src/main/daemon/pty-subprocess/shell-launch-plan.ts
 3 src/main/filesystem/atomic-file-publication.ts
-1 src/main/git/command-runner/git-exec-file-sync.ts
 1 src/main/ipc/worktrees/paths/worktree-logic.ts
 1 src/main/miod/instance-lock/miod-data-root-privacy.ts
 2 src/main/miod/native-runtime/node-pty-precondition.ts

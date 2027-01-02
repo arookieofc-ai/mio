@@ -183,18 +183,6 @@ export function buildBotPreamble(
   ].join('\n\n')
 }
 
-/** The build-owned sections, as launch renders them for this agent; a running chat is sent both
- *  again when they change. */
-export function botRulesSections(
-  agent: BotAgent,
-  bot: BotRulesOwner | null = null
-): { tools: string; rules: string } {
-  return {
-    tools: `## Tools\n\n${BOT_TOOLS.join('\n')}`,
-    rules: `## Rules\n\n${botRules(agent, bot).join('\n')}`
-  }
-}
-
 function scopedTools(bot: BotRulesOwner | null, hasSlack: boolean): string {
   const hasWake = !bot || botHasWakeConnection(bot)
   return BOT_TOOLS.filter((line) => {

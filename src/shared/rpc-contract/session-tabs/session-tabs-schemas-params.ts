@@ -1,9 +1,9 @@
 import { BotLinkOpenTargetSchema } from '../../bots/bot-link-open-target'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodExtender, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { RUNTIME_NAVIGATION_TARGETS } from '../../remote-runtime/session-graph/runtime-navigation'
 import { TAB_ACTIVATION_INTENTS } from '../../workspace-layout/tab-groups/tab-activation-intent'
-import { requiredString, OptionalBoolean } from '../rpc-param-primitives'
+import { requiredString, worktreeSelectorParams, OptionalBoolean } from '../rpc-param-primitives'
 import { sleepingAgentLaunchConfigSchema } from '../../workspace-session/workspace-session-sleeping-agents'
 import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
 import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
@@ -13,55 +13,45 @@ import {
   WindowsShellOverrideParam
 } from '../terminal/terminal-unary-params'
 
-export const WorktreeTabSelector = lazyZodSchema(() =>
-  z.object({
-    worktree: requiredString('Missing worktree selector')
-  })
-)
+export const WorktreeTabSelector = worktreeSelectorParams()
 
-export const SessionTabsUnsubscribe = lazyZodSchema(() =>
-  WorktreeTabSelector.extend({
-    subscriptionId: z.string().min(1).optional()
-  })
-)
+const extendWorktreeTabSelector = lazyZodExtender(() => WorktreeTabSelector)
 
-export const ActivateTab = lazyZodSchema(() =>
-  WorktreeTabSelector.extend({
-    tabId: requiredString('Missing tab id'),
-    leafId: z.string().max(128).optional(),
-    notifyClients: OptionalBoolean,
-    navigation: z.enum(RUNTIME_NAVIGATION_TARGETS).optional(),
-    // Absent means user intent for old clients; only automatic activation may refuse a slept pane.
-    intent: z.enum(TAB_ACTIVATION_INTENTS).optional()
-  })
-)
+export const SessionTabsUnsubscribe = extendWorktreeTabSelector(() => ({
+  subscriptionId: z.string().min(1).optional()
+}))
 
-export const BotLinkActivateTab = lazyZodSchema(() =>
-  ActivateTab.extend({
-    botLinkTarget: BotLinkOpenTargetSchema.optional()
-  })
-)
+export const ActivateTab = extendWorktreeTabSelector(() => ({
+  tabId: requiredString('Missing tab id'),
+  leafId: z.string().max(128).optional(),
+  notifyClients: OptionalBoolean,
+  navigation: z.enum(RUNTIME_NAVIGATION_TARGETS).optional(),
+  // Absent means user intent for old clients; only automatic activation may refuse a slept pane.
+  intent: z.enum(TAB_ACTIVATION_INTENTS).optional()
+}))
 
-export const CloseTab = lazyZodSchema(() =>
-  ActivateTab.extend({
-    // Absent preserves legacy user closes; lifecycle intent uses the evidence-bearing method.
-    // Send replay only with SESSION_TAB_CLOSE_REPLAY_REASON_RUNTIME_CAPABILITY after reconnect.
-    reason: z.enum(['user', 'replay']).optional(),
-    // Confirmed pinned-tab close; gate on SESSION_TAB_CLOSE_FORCE_RUNTIME_CAPABILITY because old hosts strip and refuse.
-    force: z.literal(true).optional(),
-    // The terminal handle the client saw; a pane now running another terminal refuses. Gate on
-    // SESSION_TABS_CONTINUE_TERMINAL_IN_CHAT_RUNTIME_CAPABILITY because old hosts strip it.
-    terminal: z.string().min(1).max(256).optional()
-  })
-)
+const extendActivateTab = lazyZodExtender(() => ActivateTab)
 
-export const CloseLifecycleTab = lazyZodSchema(() =>
-  ActivateTab.extend({
-    reason: z.enum(['pty-exit', 'cleanup']),
-    publicationEpoch: z.string().min(1).max(128),
-    terminal: z.string().min(1).max(256)
-  })
-)
+export const BotLinkActivateTab = extendActivateTab(() => ({
+  botLinkTarget: BotLinkOpenTargetSchema.optional()
+}))
+
+export const CloseTab = extendActivateTab(() => ({
+  // Absent preserves legacy user closes; lifecycle intent uses the evidence-bearing method.
+  // Send replay only with SESSION_TAB_CLOSE_REPLAY_REASON_RUNTIME_CAPABILITY after reconnect.
+  reason: z.enum(['user', 'replay']).optional(),
+  // Confirmed pinned-tab close; gate on SESSION_TAB_CLOSE_FORCE_RUNTIME_CAPABILITY because old hosts strip and refuse.
+  force: z.literal(true).optional(),
+  // The terminal handle the client saw; a pane now running another terminal refuses. Gate on
+  // SESSION_TABS_CONTINUE_TERMINAL_IN_CHAT_RUNTIME_CAPABILITY because old hosts strip it.
+  terminal: z.string().min(1).max(256).optional()
+}))
+
+export const CloseLifecycleTab = extendActivateTab(() => ({
+  reason: z.enum(['pty-exit', 'cleanup']),
+  publicationEpoch: z.string().min(1).max(128),
+  terminal: z.string().min(1).max(256)
+}))
 
 export type TerminalPaneLayoutNodeInput =
   | { type: 'leaf'; leafId: string }
@@ -128,17 +118,15 @@ export const TerminalPaneLayoutNodeSchema = lazyZodSchema(() =>
     )
 )
 
-export const UpdatePaneLayout = lazyZodSchema(() =>
-  WorktreeTabSelector.extend({
-    tabId: requiredString('Missing tab id'),
-    root: z.union([z.null(), TerminalPaneLayoutNodeSchema]),
-    expandedLeafId: z.string().max(128).nullable().optional(),
-    chatLeafId: z.string().max(128).nullable().optional(),
-    titlesByLeafId: z.record(z.string(), z.string()).optional(),
-    // Only these leaves were renamed; other titles are resends. Older gesture intent is stripped unread.
-    renamedLeafIds: z.array(z.string().max(128)).max(64).optional().catch(undefined)
-  })
-)
+export const UpdatePaneLayout = extendWorktreeTabSelector(() => ({
+  tabId: requiredString('Missing tab id'),
+  root: z.union([z.null(), TerminalPaneLayoutNodeSchema]),
+  expandedLeafId: z.string().max(128).nullable().optional(),
+  chatLeafId: z.string().max(128).nullable().optional(),
+  titlesByLeafId: z.record(z.string(), z.string()).optional(),
+  // Only these leaves were renamed; other titles are resends. Older gesture intent is stripped unread.
+  renamedLeafIds: z.array(z.string().max(128)).max(64).optional().catch(undefined)
+}))
 
 const MovePaneId = lazyZodSchema(() =>
   z
@@ -147,28 +135,24 @@ const MovePaneId = lazyZodSchema(() =>
     .pipe(z.string().min(1).max(512))
 )
 
-export const MovePaneToNewTab = lazyZodSchema(() =>
-  WorktreeTabSelector.extend({
-    sourceTabId: MovePaneId,
-    targetTabId: MovePaneId,
-    leafId: MovePaneId,
-    // Where the client dropped the new tab; without it the host appends the tab.
-    targetGroupId: z.string().min(1).max(512).optional(),
-    index: z.number().int().min(0).optional()
-  })
-)
-export const SetTabProps = lazyZodSchema(() =>
-  WorktreeTabSelector.extend({
-    tabId: requiredString('Missing tab id'),
-    // undefined = leave unchanged; null = clear color / unset.
-    color: z.string().max(64).nullable().optional(),
-    isPinned: z.boolean().optional(),
-    // undefined = leave unchanged; no "clear" semantic (absence means default 'terminal').
-    viewMode: z.enum(['terminal', 'chat']).optional(),
-    // A terminal tab's manual name; null clears it. Older hosts strip it and change nothing.
-    customTitle: z.string().max(512).nullable().optional()
-  })
-)
+export const MovePaneToNewTab = extendWorktreeTabSelector(() => ({
+  sourceTabId: MovePaneId,
+  targetTabId: MovePaneId,
+  leafId: MovePaneId,
+  // Where the client dropped the new tab; without it the host appends the tab.
+  targetGroupId: z.string().min(1).max(512).optional(),
+  index: z.number().int().min(0).optional()
+}))
+export const SetTabProps = extendWorktreeTabSelector(() => ({
+  tabId: requiredString('Missing tab id'),
+  // undefined = leave unchanged; null = clear color / unset.
+  color: z.string().max(64).nullable().optional(),
+  isPinned: z.boolean().optional(),
+  // undefined = leave unchanged; no "clear" semantic (absence means default 'terminal').
+  viewMode: z.enum(['terminal', 'chat']).optional(),
+  // A terminal tab's manual name; null clears it. Older hosts strip it and change nothing.
+  customTitle: z.string().max(512).nullable().optional()
+}))
 
 export const CreateTerminalTab = lazyZodSchema(() =>
   WorktreeTabSelector.extend({
@@ -303,9 +287,7 @@ export const MoveTab = lazyZodSchema(() =>
   ])
 )
 
-export const SaveMarkdownTab = lazyZodSchema(() =>
-  ActivateTab.extend({
-    baseVersion: requiredString('Missing base version'),
-    content: z.string()
-  })
-)
+export const SaveMarkdownTab = extendActivateTab(() => ({
+  baseVersion: requiredString('Missing base version'),
+  content: z.string()
+}))

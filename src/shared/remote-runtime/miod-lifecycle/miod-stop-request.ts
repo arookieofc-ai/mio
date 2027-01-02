@@ -1,6 +1,6 @@
 /** Stop files reach only the watching miod; signals from stale PID records could stop an unrelated reused process. */
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { openEnum } from '../../validation/zod-salvage'
 
 /** Plain request in the slot directory: the same graceful stop as SIGTERM. */
@@ -14,30 +14,26 @@ export const MIOD_COMPLETE_MANAGED_STOP_FLAG = '--complete-managed-stop'
 export const MIOD_MANAGED_STOP_REQUEST_FILE_FLAG = '--request-file'
 
 /** One miod process: its PID, start time, and the instance lock record it published. */
-export const MiodManagedStopInstanceSchema = lazyZodSchema(() =>
-  z.object({
-    pid: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    startedAtMs: z.number().finite().nonnegative().nullable(),
-    /** Linux only, copied from the lock; older clients omit it and older slots drop it. */
-    linuxStartTicks: z.string().regex(/^\d+$/).max(32).optional().catch(undefined),
-    bootId: z.string().min(1).max(255).optional().catch(undefined),
-    nonce: z.string().min(1).max(255),
-    lockPath: z.string().min(1).max(4096)
-  })
-)
+export const MiodManagedStopInstanceSchema = lazyZodObject(() => ({
+  pid: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  startedAtMs: z.number().finite().nonnegative().nullable(),
+  /** Linux only, copied from the lock; older clients omit it and older slots drop it. */
+  linuxStartTicks: z.string().regex(/^\d+$/).max(32).optional().catch(undefined),
+  bootId: z.string().min(1).max(255).optional().catch(undefined),
+  nonce: z.string().min(1).max(255),
+  lockPath: z.string().min(1).max(4096)
+}))
 
 // Older slots drop newer optional request fields rather than refuse the stop.
-export const MiodManagedStopRequestSchema = lazyZodSchema(() =>
-  z.object({
-    schemaVersion: z.literal(1),
-    transactionId: z.uuid(),
-    version: z.string().min(1).max(255),
-    runtimeId: z.string().min(1).max(255),
-    instance: MiodManagedStopInstanceSchema,
-    /** Best effort: also retire the terminal daemon if it is provably idle. Never blocks the stop. */
-    retireIdleDaemon: z.literal(true).optional()
-  })
-)
+export const MiodManagedStopRequestSchema = lazyZodObject(() => ({
+  schemaVersion: z.literal(1),
+  transactionId: z.uuid(),
+  version: z.string().min(1).max(255),
+  runtimeId: z.string().min(1).max(255),
+  instance: MiodManagedStopInstanceSchema,
+  /** Best effort: also retire the terminal daemon if it is provably idle. Never blocks the stop. */
+  retireIdleDaemon: z.literal(true).optional()
+}))
 
 export type MiodManagedStopInstance = z.infer<typeof MiodManagedStopInstanceSchema>
 export type MiodManagedStopRequest = z.infer<typeof MiodManagedStopRequestSchema>
@@ -61,39 +57,33 @@ export const MiodManagedStopVerdictSchema = lazyZodSchema(() => z.enum(STOP_VERD
 export const MiodDaemonRetirementVerdictSchema = lazyZodSchema(() => z.enum(RETIREMENT_VERDICTS))
 
 // Read by clients older than the slot that printed them: unknown fields and arms degrade.
-export const MiodManagedStopCompletionSchema = lazyZodSchema(() =>
-  z.object({
-    ...MiodManagedStopRequestSchema.shape,
-    kind: z.literal('miod_managed_stop_completion'),
-    verdict: openEnum(STOP_VERDICTS, 'unverifiable'),
-    receiptPersisted: z.boolean(),
-    /** For a request that asked to retire the daemon, the outcome its receipt recorded. */
-    retirement: openEnum(RETIREMENT_VERDICTS, 'unverifiable').optional()
-  })
-)
+export const MiodManagedStopCompletionSchema = lazyZodObject(() => ({
+  ...MiodManagedStopRequestSchema.shape,
+  kind: z.literal('miod_managed_stop_completion'),
+  verdict: openEnum(STOP_VERDICTS, 'unverifiable'),
+  receiptPersisted: z.boolean(),
+  /** For a request that asked to retire the daemon, the outcome its receipt recorded. */
+  retirement: openEnum(RETIREMENT_VERDICTS, 'unverifiable').optional()
+}))
 
 /** What the stopping miod observed about its daemon, written before it exits. */
-export const MiodDaemonRetirementRecordSchema = lazyZodSchema(() =>
-  z.strictObject({
-    schemaVersion: z.literal(1),
-    kind: z.literal('miod_managed_stop_retirement'),
-    request: MiodManagedStopRequestSchema,
-    retirement: MiodDaemonRetirementVerdictSchema,
-    liveSessions: z.number().int().nonnegative().nullable(),
-    reason: z.string().max(4096).nullable()
-  })
-)
+export const MiodDaemonRetirementRecordSchema = lazyStrictZodObject(() => ({
+  schemaVersion: z.literal(1),
+  kind: z.literal('miod_managed_stop_retirement'),
+  request: MiodManagedStopRequestSchema,
+  retirement: MiodDaemonRetirementVerdictSchema,
+  liveSessions: z.number().int().nonnegative().nullable(),
+  reason: z.string().max(4096).nullable()
+}))
 
-export const MiodCompletedStopReceiptSchema = lazyZodSchema(() =>
-  z.strictObject({
-    schemaVersion: z.literal(1),
-    kind: z.literal('miod_managed_stop_completed'),
-    request: MiodManagedStopRequestSchema,
-    exitedAt: z.iso.datetime({ offset: true }),
-    /** Present only when the request asked to retire the daemon. */
-    retirement: MiodDaemonRetirementVerdictSchema.optional()
-  })
-)
+export const MiodCompletedStopReceiptSchema = lazyStrictZodObject(() => ({
+  schemaVersion: z.literal(1),
+  kind: z.literal('miod_managed_stop_completed'),
+  request: MiodManagedStopRequestSchema,
+  exitedAt: z.iso.datetime({ offset: true }),
+  /** Present only when the request asked to retire the daemon. */
+  retirement: MiodDaemonRetirementVerdictSchema.optional()
+}))
 
 export type MiodManagedStopVerdict = z.infer<typeof MiodManagedStopVerdictSchema>
 export type MiodManagedStopCompletion = z.infer<typeof MiodManagedStopCompletionSchema>
@@ -106,24 +96,20 @@ export const MIOD_CANCEL_MANAGED_STOP_FLAG = '--cancel-managed-stop'
 export const MIOD_STOP_REQUESTS_CAPABILITY = 1
 
 /** Exclusive per-transaction creation ensures only miod dispatch or client cancellation can win. */
-export const MiodManagedStopDecisionSchema = lazyZodSchema(() =>
-  z.strictObject({
-    schemaVersion: z.literal(1),
-    kind: z.literal('miod_managed_stop_decision'),
-    request: MiodManagedStopRequestSchema,
-    decision: z.enum(['dispatched', 'canceled'])
-  })
-)
+export const MiodManagedStopDecisionSchema = lazyStrictZodObject(() => ({
+  schemaVersion: z.literal(1),
+  kind: z.literal('miod_managed_stop_decision'),
+  request: MiodManagedStopRequestSchema,
+  decision: z.enum(['dispatched', 'canceled'])
+}))
 
 /** `dispatched` means miod already acted on the request; the caller must await its exit. */
-export const MiodManagedStopCancellationSchema = lazyZodSchema(() =>
-  z.object({
-    ...MiodManagedStopRequestSchema.shape,
-    kind: z.literal('miod_managed_stop_cancellation'),
-    // Unknown degrades to `dispatched`: the caller then awaits exit rather than assume a cancel.
-    outcome: openEnum(['canceled', 'dispatched'], 'dispatched')
-  })
-)
+export const MiodManagedStopCancellationSchema = lazyZodObject(() => ({
+  ...MiodManagedStopRequestSchema.shape,
+  kind: z.literal('miod_managed_stop_cancellation'),
+  // Unknown degrades to `dispatched`: the caller then awaits exit rather than assume a cancel.
+  outcome: openEnum(['canceled', 'dispatched'], 'dispatched')
+}))
 
 export type MiodManagedStopDecision = z.infer<typeof MiodManagedStopDecisionSchema>
 export type MiodManagedStopCancellation = z.infer<typeof MiodManagedStopCancellationSchema>

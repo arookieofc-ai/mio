@@ -32,7 +32,6 @@ import type { StatsCollector } from '../../../stats/collector'
 import { RuntimeRemoteFetchController } from '../../repositories/runtime-remote-fetch-controller'
 import { RuntimeWorktreeBaseReconciliation } from '../../workspaces/metadata/runtime-worktree-base-reconciliation'
 import { RuntimeWorktreeRemovalInFlight } from '../../workspaces/removal/runtime-worktree-removal-in-flight'
-import type { ServeBrowserPageState } from '../../browser/headless/serve-browser-tab-layout'
 import { createRuntimeTerminalBrowserResources } from './runtime-terminal-browser-resources'
 
 export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOverrideListeners {
@@ -87,7 +86,6 @@ export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOve
     handle: string,
     exitedSince: number
   ): Promise<'live' | 'unverifiable' | 'exited' | null>
-  abstract ensureStructuredAgentSessionHost(): Promise<void>
   abstract inspectTerminalProcessIncarnationLiveness(
     processIncarnation: string,
     serializedHostScope: string | null
@@ -177,10 +175,6 @@ export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOve
   })
 
   readonly serveBrowserTabs = this.terminalBrowserResources.serveBrowserTabs
-
-  serveBrowserPageNavigated(page: ServeBrowserPageState): void {
-    void this.serveBrowserTabs.navigated(page)
-  }
 
   protected readonly edgeCommands = this.terminalBrowserResources.edgeCommands
 

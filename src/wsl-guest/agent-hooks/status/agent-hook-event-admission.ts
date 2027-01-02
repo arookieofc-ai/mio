@@ -28,7 +28,6 @@ import {
 type RelayHookAdmissionHost = {
   state: HookListenerState
   metadata: Map<string, CachedPaneEnvelopeMeta>
-  isCanonicalPane: (paneKey: string) => boolean
   isPaneSurfaceRetired: (paneKey: string) => boolean
   clearPaneState: (paneKey: string) => void
   clearAssistantMessageRetry: (paneKey: string) => void
@@ -73,9 +72,6 @@ export function applyRelayHookEvent(
   version?: string,
   options: RelayHookAdmissionOptions = {}
 ): AgentHookEventPayload | undefined {
-  if (host.isCanonicalPane(incoming.paneKey)) {
-    return undefined
-  }
   const previous = host.state.lastStatusByPaneKey.get(incoming.paneKey)
   const evidence = readHookProcessEvidence(host.state, previous, {
     paneKey: incoming.paneKey,

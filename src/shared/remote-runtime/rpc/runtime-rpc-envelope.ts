@@ -1,7 +1,7 @@
 import type { PairedRuntimeConnection } from '../pairing/paired-runtime-connection'
 // Share envelopes across CLI/desktop/non-Electron clients without client-to-client imports.
 import * as z from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import type { OrchestrationCompatibilityEvidence } from '../../orchestration/orchestration-compatibility-evidence'
 import type { RemoteOwnedPeerRun } from '../../orchestration/remote-owned-wire'
 
@@ -96,12 +96,10 @@ export type RuntimeOrchestrationEnvelope = {
 }
 
 /** Which runtime a request is meant for; a host that is not that runtime refuses it before any handler. */
-export const ExpectedRuntimeSourceSchema = lazyZodSchema(() =>
-  z.object({
-    sourceId: z.string().min(1).max(4_096),
-    runtimeId: z.string().min(1).max(4_096)
-  })
-)
+export const ExpectedRuntimeSourceSchema = lazyZodObject(() => ({
+  sourceId: z.string().min(1).max(4_096),
+  runtimeId: z.string().min(1).max(4_096)
+}))
 
 export type ExpectedRuntimeSource = {
   /** The launching profile's installation id. */

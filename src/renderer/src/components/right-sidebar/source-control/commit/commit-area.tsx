@@ -48,28 +48,14 @@ const PRIMARY_ICONS: Partial<
 }
 
 export function CommitArea({
-  worktreeId,
-  groupId,
-  connectionId,
-  repoId,
-  launchPlatform,
   commitMessage,
-  commitError,
-  commitFailureRecoveryPrompt,
-  pushRecovery,
-  remoteActionError,
   divergedTwinsNotice,
-  createPrIntentNotice,
   isCommitting,
-  isFixingCommitFailureWithAI,
-  isFixingPushFailureWithAI,
   isCreatingPr = false,
   isCreatePrIntentInFlight = false,
   showComposer = true,
-  sourceControlAiActionsVisible,
   aiAgentConfigured,
   isGenerating,
-  generateError,
   stagedCount,
   hasPartiallyStagedChanges,
   hasUnresolvedConflicts,
@@ -77,18 +63,21 @@ export function CommitArea({
   inFlightRemoteOpKind,
   primaryAction,
   dropdownItems,
-  fixCommitFailureRecipe,
-  fixPushFailureRecipe,
   onCommitMessageChange,
   onGenerate,
   onCancelGenerate,
-  onSaveLaunchActionDefault,
-  onOpenSourceControlAiSettings,
-  onFixCommitFailureWithAI,
-  onFixPushFailureWithAI,
   onPrimaryAction,
-  onDropdownAction
+  onDropdownAction,
+  ...notices
 }: CommitAreaProps): React.JSX.Element {
+  const {
+    commitError,
+    pushRecovery,
+    remoteActionError,
+    createPrIntentNotice,
+    sourceControlAiActionsVisible,
+    generateError
+  } = notices
   const t = useTranslate()
   // Cap rows so long messages scroll internally instead of pushing Commit offscreen.
   const rows = getCommitMessageTextareaRows(commitMessage)
@@ -264,29 +253,10 @@ export function CommitArea({
         </p>
       ) : null}
       <CommitNotices
-        worktreeId={worktreeId}
-        groupId={groupId}
-        connectionId={connectionId}
-        repoId={repoId}
-        launchPlatform={launchPlatform}
-        commitError={commitError}
+        {...notices}
         commitFailureSummary={commitFailureSummary}
         commitFailureKindLabel={commitFailureKindLabel}
         hasCommitFailureDetails={hasCommitFailureDetails}
-        commitFailureRecoveryPrompt={commitFailureRecoveryPrompt}
-        pushRecovery={pushRecovery}
-        remoteActionError={remoteActionError}
-        createPrIntentNotice={createPrIntentNotice}
-        generateError={generateError}
-        sourceControlAiActionsVisible={sourceControlAiActionsVisible}
-        isFixingCommitFailureWithAI={isFixingCommitFailureWithAI}
-        isFixingPushFailureWithAI={isFixingPushFailureWithAI}
-        fixCommitFailureRecipe={fixCommitFailureRecipe}
-        fixPushFailureRecipe={fixPushFailureRecipe}
-        onSaveLaunchActionDefault={onSaveLaunchActionDefault}
-        onOpenSourceControlAiSettings={onOpenSourceControlAiSettings}
-        onFixCommitFailureWithAI={onFixCommitFailureWithAI}
-        onFixPushFailureWithAI={onFixPushFailureWithAI}
       />
     </div>
   )

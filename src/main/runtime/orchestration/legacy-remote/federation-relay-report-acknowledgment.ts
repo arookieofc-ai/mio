@@ -124,7 +124,7 @@ export function settleRemoteReportsInRelayAcknowledgment(
   }
 }
 
-const federationRelayReportAcknowledgmentMethods = {
+export const federationRelayReportAcknowledgmentMethods = {
   listFederationRelay,
   hasPendingFederatedWorkerReport,
   settleRemoteReportsInRelayAcknowledgment
@@ -132,7 +132,3 @@ const federationRelayReportAcknowledgmentMethods = {
 
 export type FederationRelayReportAcknowledgmentMethods =
   typeof federationRelayReportAcknowledgmentMethods
-
-export function attachFederationRelayReportAcknowledgment(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, federationRelayReportAcknowledgmentMethods)
-}

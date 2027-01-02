@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../shared/schema/lazy-zod-schema'
 import {
   DELEGATED_MOBILE_DEVICE_SYNC_METHOD,
   DELEGATED_MOBILE_DEVICE_SYNC_MAX_PHONES,
@@ -12,14 +12,12 @@ import type { MobileDesktopRelayHost, MobileDesktopRelayHosts } from './mobile-d
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { pairedDesktopInstanceId } from '../../ipc/runtime-environments/connections/paired-desktop-instance-id'
 
-const SyncResultSchema = lazyZodSchema(() =>
-  z.object({
-    devices: z.array(z.object({ phoneKey: z.string(), deviceId: z.string(), token: z.string() }))
-  })
-)
-const StatusCapabilitiesSchema = lazyZodSchema(() =>
-  z.object({ capabilities: z.array(z.string()).optional() })
-)
+const SyncResultSchema = lazyZodObject(() => ({
+  devices: z.array(z.object({ phoneKey: z.string(), deviceId: z.string(), token: z.string() }))
+}))
+const StatusCapabilitiesSchema = lazyZodObject(() => ({
+  capabilities: z.array(z.string()).optional()
+}))
 
 export type DelegatedPhoneGrant = { deviceId: string; token: string }
 

@@ -59,42 +59,30 @@ function sourceControlLaunchSaveTargetFromValue(
   return null
 }
 
-export function SourceControlAgentActionDialogForm({
-  actionId,
-  baseCommandInput,
-  agentScopeNote,
-  selectedAgent,
-  hasEnabledAgents,
-  detecting,
-  surfaceRows,
-  statusCopy,
-  recipe,
-  commandTemplate,
-  savedCommandInputTemplate,
-  saveLaunchRecipe,
-  saveTargetValue,
-  saveTargets,
-  settings,
-  repo,
-  canSaveAgentDefault,
-  deliveryPlan,
-  canStart,
-  isCreateAccepted = false,
-  isStarting,
-  startLabel,
-  onAgentPick,
-  onCommandTemplateChange,
-  onSaveLaunchRecipeChange,
-  onSaveAgentDefaultChange,
-  onOpenSettings,
-  onCancel,
-  onStart
-}: SourceControlAgentActionDialogFormProps): React.JSX.Element {
+export function SourceControlAgentActionDialogForm(
+  props: SourceControlAgentActionDialogFormProps
+): React.JSX.Element {
+  const {
+    actionId,
+    agentScopeNote,
+    selectedAgent,
+    hasEnabledAgents,
+    surfaceRows,
+    commandTemplate,
+    savedCommandInputTemplate,
+    saveLaunchRecipe,
+    settings,
+    repo,
+    canSaveAgentDefault,
+    isCreateAccepted = false,
+    onCommandTemplateChange,
+    onSaveLaunchRecipeChange
+  } = props
   const t = useTranslate()
   const defaultCommandTemplate = savedCommandInputTemplate ?? '{basePrompt}'
   const commandTemplateIncludesBasePrompt = commandTemplate.includes('{basePrompt}')
-  const selectedRecipe = recipe
-  const selectedSaveTarget = sourceControlLaunchSaveTargetFromValue(saveTargetValue, repo)
+  const selectedRecipe = props.recipe
+  const selectedSaveTarget = sourceControlLaunchSaveTargetFromValue(props.saveTargetValue, repo)
   // Copy describes only the selected save target, which is the only one start/save writes.
   const selectedLaunchRecipeAlreadySaved = Boolean(
     selectedRecipe &&
@@ -108,21 +96,22 @@ export function SourceControlAgentActionDialogForm({
     })
   )
   const showSaveLaunchRecipe = Boolean(canSaveAgentDefault && selectedAgent)
-  const saveScopeTargets = saveTargets.filter((target) => target.value !== 'none')
+  const saveScopeTargets = props.saveTargets.filter((target) => target.value !== 'none')
   const effectiveStartLabel =
     showSaveLaunchRecipe && saveLaunchRecipe && !selectedLaunchRecipeAlreadySaved
       ? t(
           'auto.components.right.sidebar.SourceControlAgentActionDialogForm.5421a96acb',
           'Save & start agent'
         )
-      : startLabel
+      : props.startLabel
 
-  const currentPick = useRef(onAgentPick)
-  useLatestLayoutRefEffect(currentPick, onAgentPick)
+  const currentPick = useRef(props.onAgentPick)
+  useLatestLayoutRefEffect(currentPick, props.onAgentPick)
   const onPickerPick = useCallback<
     NonNullable<React.ComponentProps<typeof AgentLaunchPicker>['onPick']>
   >((agent, draft, entry, surface) => currentPick.current(agent, surface, draft, entry), [])
-  const selectedSetup = surfaceRows.launchSelection ?? canonicalSourceControlActionSelection(recipe)
+  const selectedSetup =
+    surfaceRows.launchSelection ?? canonicalSourceControlActionSelection(props.recipe)
   const {
     agentId,
     agentArgs: sourceArgs,
@@ -163,14 +152,14 @@ export function SourceControlAgentActionDialogForm({
               worktreeId={surfaceRows.worktreeId}
               agent={selectedAgent}
               cli={surfaceRows.selection.cli}
-              disabled={!surfaceRows.selection.ready || isStarting}
+              disabled={!surfaceRows.selection.ready || props.isStarting}
               draftForEntry={draftForEntry}
               onPick={onPickerPick}
             />
           ) : (
             <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
               <span>
-                {detecting
+                {props.detecting
                   ? t(
                       'auto.components.right.sidebar.SourceControlAgentActionDialogForm.c7ff8cef11',
                       'Detecting agents...'
@@ -180,8 +169,8 @@ export function SourceControlAgentActionDialogForm({
                       'No enabled agents'
                     )}
               </span>
-              {onOpenSettings ? (
-                <Button type="button" variant="ghost" size="xs" onClick={onOpenSettings}>
+              {props.onOpenSettings ? (
+                <Button type="button" variant="ghost" size="xs" onClick={props.onOpenSettings}>
                   <Settings className="size-3.5" />
                   {t(
                     'auto.components.right.sidebar.SourceControlAgentActionDialogForm.b99c33cec5',
@@ -191,10 +180,10 @@ export function SourceControlAgentActionDialogForm({
               ) : null}
             </div>
           )}
-          {statusCopy ? (
+          {props.statusCopy ? (
             <p className="flex items-start gap-1.5 text-[11px] text-destructive">
               <TriangleAlert className="mt-px size-3 shrink-0" />
-              <span>{statusCopy}</span>
+              <span>{props.statusCopy}</span>
             </p>
           ) : null}
         </div>
@@ -239,7 +228,7 @@ export function SourceControlAgentActionDialogForm({
           />
           <SourceControlActionVariableChips
             actionId={actionId}
-            variablePreviews={{ basePrompt: baseCommandInput }}
+            variablePreviews={{ basePrompt: props.baseCommandInput }}
             onInsert={(variable) => {
               const separator =
                 commandTemplate.endsWith('\n') || commandTemplate.length === 0 ? '' : ' '
@@ -322,7 +311,10 @@ export function SourceControlAgentActionDialogForm({
                     'Save for'
                   )}
                 </span>
-                <Select value={saveTargetValue} onValueChange={onSaveAgentDefaultChange}>
+                <Select
+                  value={props.saveTargetValue}
+                  onValueChange={props.onSaveAgentDefaultChange}
+                >
                   <SelectTrigger size="sm" className="h-8 w-full text-xs">
                     <SelectValue />
                   </SelectTrigger>
@@ -339,11 +331,11 @@ export function SourceControlAgentActionDialogForm({
           </div>
         ) : null}
 
-        {deliveryPlan.status === 'error' ? (
+        {props.deliveryPlan.status === 'error' ? (
           <div className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
             <span className="inline-flex items-start gap-2">
               <TriangleAlert className="mt-px size-3.5 shrink-0" />
-              {deliveryPlan.error}
+              {props.deliveryPlan.error}
             </span>
           </div>
         ) : null}
@@ -355,15 +347,15 @@ export function SourceControlAgentActionDialogForm({
           variant="secondary"
           size="sm"
           disabled={isCreateAccepted}
-          onClick={onCancel}
+          onClick={props.onCancel}
         >
           {t(
             'auto.components.right.sidebar.SourceControlAgentActionDialogForm.ea4788705e',
             'Cancel'
           )}
         </Button>
-        <Button type="button" size="sm" disabled={!canStart} onClick={onStart}>
-          {isStarting ? (
+        <Button type="button" size="sm" disabled={!props.canStart} onClick={props.onStart}>
+          {props.isStarting ? (
             <RefreshCw className="size-4 animate-spin" />
           ) : (
             <Sparkles className="size-4" />

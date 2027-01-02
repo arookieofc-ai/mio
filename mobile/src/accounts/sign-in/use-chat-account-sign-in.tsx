@@ -5,22 +5,17 @@ import type { HostAccountSignInProvider } from '../../../../src/shared/agent-acc
 import { MOBILE_HOST_ACCOUNT_SIGN_IN_RUNTIME_CAPABILITY } from '../../../../src/shared/remote-runtime/protocol/account-runtime-capabilities'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useOptionalHostProtocolGates } from '../../components/host-connection/host-protocol-gates-context'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { AccountsSnapshotSchema } from '../accounts-snapshot'
 import { MobileHostAccountSignInSheet } from './MobileHostAccountSignInSheet'
 import { useHostAccountSignIn } from './use-host-account-sign-in'
 
-const accountsList = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'accounts.list',
-    method: 'accounts.list',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('accounts-snapshot', AccountsSnapshotSchema)
-  })
-)
+const accountsList = deferredRpc.requireResultOrThrowMessage({
+  method: 'accounts.list',
+  read: rpcResultVariant('accounts-snapshot', AccountsSnapshotSchema)
+})
 
 /** The managed account the computer launches `provider` chats on now, as desktop's chat Sign in reads it. */
 async function selectedManagedAccount(

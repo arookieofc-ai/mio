@@ -1,4 +1,15 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { command, optional, required, type CommandOption } from './command-options'
+
+export const elementRef = required('element', '<ref>')
+
+export function browserCommand(
+  name: string,
+  summary: string,
+  ...flags: CommandOption[]
+): CommandSpec {
+  return command(name, summary, ...flags, optional('worktree', '<selector>'))
+}
 
 // These open, list or configure pages, so there is no one page to target.
 const NOT_PAGE_TARGETED = new Set([

@@ -20,48 +20,7 @@ import { isChecksPanelHardRefreshErrorType } from '../review-actions/checks-pane
 import type { PRInfo } from '../../../../../../shared/github/pull-requests/pull-request-types'
 import type { PRRefreshErrorType } from '../../../../../../shared/github/pull-requests/refresh/pull-request-refresh-types'
 
-type ChecksPanelContextStateInput = Pick<
-  ChecksPanelControllerState,
-  | 'activeWorktree'
-  | 'activeWorktreeId'
-  | 'branch'
-  | 'claimedCommentResolutionRef'
-  | 'commentResolutionLaunchAcceptedRef'
-  | 'conflictSummaryRefreshKeyRef'
-  | 'createPrInFlightRef'
-  | 'panelContextKey'
-  | 'panelContextKeyRef'
-  | 'pendingCommentResolutionRef'
-  | 'pollIntervalRef'
-  | 'prevChecksRef'
-  | 'refreshContextKeyRef'
-  | 'refreshInFlightRef'
-  | 'refreshRequestKeyRef'
-  | 'repo'
-  | 'settings'
-  | 'setAgentComposerState'
-  | 'setChecksLoading'
-  | 'setCommentResolutionAckBusyNow'
-  | 'setCommentsLoading'
-  | 'setConflictDetailsRefreshing'
-  | 'setCreatePrError'
-  | 'setEditingTitle'
-  | 'setEmptyRefreshing'
-  | 'setGitStatusProbeErrorContextKey'
-  | 'setGitStatusRefreshNonce'
-  | 'setGitStatusSnapshot'
-  | 'setHardRefreshError'
-  | 'setHostedReviewCreationSnapshot'
-  | 'setIsCreatingPr'
-  | 'setIsPublishingBranch'
-  | 'setIsRefreshing'
-  | 'setTitleDraft'
-  | 'setTitleSaving'
-  | 'titleInputFocusTimerRef'
-  | 'gitStatusSnapshotRetryTimerRef'
->
-
-export function useChecksPanelContextState(model: ChecksPanelContextStateInput) {
+export function useChecksPanelContextState(model: ChecksPanelControllerState) {
   const {
     activeWorktree,
     activeWorktreeId,

@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { BotAgentReadSchema, BotNameSchema } from '../bot-types'
 import { BotAvatarColorSchema } from './bot-avatar-color'
 import { BotStoredOutfitSchema } from './bot-avatar-outfit'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 
 // Read back through readBotFailure, which drops a code this build doesn't know.
 export const StoredBotFailureSchema = lazyZodSchema(() =>
@@ -24,34 +24,30 @@ export const BotGroupReplyMode = lazyZodSchema(() =>
 )
 
 /** A member's lifetime is its session: a bot that rejoins gets a new one. */
-export const BotGroupMemberSchema = lazyZodSchema(() =>
-  z.object({
-    botId: z.string().min(1),
-    sessionId: z.string().min(1),
-    stoppedThroughSequence: z.number().int().nonnegative().optional()
-  })
-)
+export const BotGroupMemberSchema = lazyZodObject(() => ({
+  botId: z.string().min(1),
+  sessionId: z.string().min(1),
+  stoppedThroughSequence: z.number().int().nonnegative().optional()
+}))
 
 /** A bot on a paired computer in a room hosted here: it has no session here. It is asked as the
  *  owner's own question by mail, and its answer comes back by mail. Name and look as when it joined. */
-export const BotGroupRemoteMemberSchema = lazyZodSchema(() =>
-  z.object({
-    environmentId: z.string().min(1),
-    botId: z.string().min(1),
-    /** Its Home Chat when it joined: questions go to that chat, so a renamed or deleted bot is never
-     *  replaced by another bot of the same name. */
-    chatSessionId: z.string().min(1),
-    /** The paired computer's name when the bot joined. */
-    computer: z.string().min(1),
-    /** The room's newest post when it joined: earlier history is what it may be shown on joining. */
-    joinedAfter: z.number().int().nonnegative(),
-    name: BotNameSchema,
-    avatar: z.string().nullable(),
-    avatarColor: BotAvatarColorSchema.nullable().optional().catch(undefined),
-    avatarOutfit: BotStoredOutfitSchema.nullable().optional().catch(undefined),
-    agent: BotAgentReadSchema
-  })
-)
+export const BotGroupRemoteMemberSchema = lazyZodObject(() => ({
+  environmentId: z.string().min(1),
+  botId: z.string().min(1),
+  /** Its Home Chat when it joined: questions go to that chat, so a renamed or deleted bot is never
+   *  replaced by another bot of the same name. */
+  chatSessionId: z.string().min(1),
+  /** The paired computer's name when the bot joined. */
+  computer: z.string().min(1),
+  /** The room's newest post when it joined: earlier history is what it may be shown on joining. */
+  joinedAfter: z.number().int().nonnegative(),
+  name: BotNameSchema,
+  avatar: z.string().nullable(),
+  avatarColor: BotAvatarColorSchema.nullable().optional().catch(undefined),
+  avatarOutfit: BotStoredOutfitSchema.nullable().optional().catch(undefined),
+  agent: BotAgentReadSchema
+}))
 
 /** Bots on paired computers, as the desktop listed them for a create or edit. */
 export const BotGroupRemoteBotsSchema = lazyZodSchema(() =>
@@ -80,61 +76,53 @@ export const BotGroupThreadName = lazyZodSchema(() =>
 )
 
 /** Another room in the group, opened from its tab's + menu: every member on a fresh session. */
-export const BotGroupThreadSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string().min(1),
-    createdAt: z.number(),
-    members: z.array(BotGroupMemberSchema),
-    formerSessionIds: FormerSessionIds,
-    /** Its first post cut to a line, or the name its owner gave it; names its tab. */
-    title: z.string().max(BOT_GROUP_THREAD_TITLE_MAX_LENGTH).optional()
-  })
-)
+export const BotGroupThreadSchema = lazyZodObject(() => ({
+  id: z.string().min(1),
+  createdAt: z.number(),
+  members: z.array(BotGroupMemberSchema),
+  formerSessionIds: FormerSessionIds,
+  /** Its first post cut to a line, or the name its owner gave it; names its tab. */
+  title: z.string().max(BOT_GROUP_THREAD_TITLE_MAX_LENGTH).optional()
+}))
 
 /** The room's newest post, for the sidebar row's preview; `authorName` is null for the owner. */
-export const BotGroupLatestSchema = lazyZodSchema(() =>
-  z.object({
-    authorName: z.string().nullable(),
-    text: z.string().max(500),
-    at: z.number()
-  })
-)
+export const BotGroupLatestSchema = lazyZodObject(() => ({
+  authorName: z.string().nullable(),
+  text: z.string().max(500),
+  at: z.number()
+}))
 
-export const BotGroupSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string().min(1),
-    name: BotNameSchema,
-    hostId: z.literal('local'),
-    revision: z.number().int().positive(),
-    /** Its hidden home, `~/.mio/bots/<folder>`, which holds the room tab as a bot's home holds its chat. */
-    folder: z.string().min(1),
-    folderWorkspaceId: z.string().min(1),
-    createdAt: z.number(),
-    /** The original room's members; each thread holds its own sessions for the same bots. */
-    members: z.array(BotGroupMemberSchema),
-    /** Bots on paired computers, asked in every room of the group. An older or unreadable list is
-     *  dropped, never the group. */
-    remoteMembers: z.array(BotGroupRemoteMemberSchema).optional().catch(undefined),
-    formerSessionIds: FormerSessionIds,
-    threads: z.array(BotGroupThreadSchema).optional(),
-    replyMode: BotGroupReplyMode,
-    /** Listed beside the record, never in it: its place in the sidebar, set by a drag. */
-    sidebarOrder: z.number().int().nonnegative().optional(),
-    /** Listed beside the record, never in it. Older hosts list neither. */
-    latest: BotGroupLatestSchema.optional()
-  })
-)
+export const BotGroupSchema = lazyZodObject(() => ({
+  id: z.string().min(1),
+  name: BotNameSchema,
+  hostId: z.literal('local'),
+  revision: z.number().int().positive(),
+  /** Its hidden home, `~/.mio/bots/<folder>`, which holds the room tab as a bot's home holds its chat. */
+  folder: z.string().min(1),
+  folderWorkspaceId: z.string().min(1),
+  createdAt: z.number(),
+  /** The original room's members; each thread holds its own sessions for the same bots. */
+  members: z.array(BotGroupMemberSchema),
+  /** Bots on paired computers, asked in every room of the group. An older or unreadable list is
+   *  dropped, never the group. */
+  remoteMembers: z.array(BotGroupRemoteMemberSchema).optional().catch(undefined),
+  formerSessionIds: FormerSessionIds,
+  threads: z.array(BotGroupThreadSchema).optional(),
+  replyMode: BotGroupReplyMode,
+  /** Listed beside the record, never in it: its place in the sidebar, set by a drag. */
+  sidebarOrder: z.number().int().nonnegative().optional(),
+  /** Listed beside the record, never in it. Older hosts list neither. */
+  latest: BotGroupLatestSchema.optional()
+}))
 
 /** The human request a peer request serves, and the two member sessions it runs between. */
-export const BotGroupPeerScopeSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string(),
-    rootRequestId: z.string(),
-    rootSequence: z.number().int().positive(),
-    sourceSessionId: z.string(),
-    targetSessionId: z.string()
-  })
-)
+export const BotGroupPeerScopeSchema = lazyZodObject(() => ({
+  id: z.string(),
+  rootRequestId: z.string(),
+  rootSequence: z.number().int().positive(),
+  sourceSessionId: z.string(),
+  targetSessionId: z.string()
+}))
 
 /** A group saved before groups had homes: its room hung on a spare bot session. Read only to migrate. */
 export const LegacyBotGroupSchema = lazyZodSchema(() =>

@@ -67,16 +67,21 @@ type NativeChatAttachmentUploadResult = {
   failed: { sourcePath: string; reason: string }[]
 }
 
-/** Upload paired-server files behind pending chips; Send waits, and removed chips must never attach. */
-export function attachNativeChatSessionAttachmentPaths(args: {
+type AttachmentBatch = {
   pending: NativeChatReservedAttachment[]
-  owner: NativeChatRuntimeSessionAttachmentOwner
   chips: NativeChatPendingAttachmentChips
   options?: NativeChatAttachmentFocusOptions
   isAbandoned: () => boolean
   ownerStillCurrent: () => boolean
   setNotice: (notice: string | null) => void
-}): Promise<void> {
+}
+
+/** Upload paired-server files behind pending chips; Send waits, and removed chips must never attach. */
+export function attachNativeChatSessionAttachmentPaths(
+  args: AttachmentBatch & {
+    owner: NativeChatRuntimeSessionAttachmentOwner
+  }
+): Promise<void> {
   const { owner, ...rest } = args
   return attachNativeChatUploadedPaths({
     ...rest,
@@ -91,15 +96,11 @@ export function attachNativeChatSessionAttachmentPaths(args: {
 }
 
 /** Stage client files where a terminal-backed remote chat's agent runs, as a terminal drop does. */
-export function attachNativeChatStagedAgentPaths(args: {
-  pending: NativeChatReservedAttachment[]
-  staging: NativeChatAttachmentStagingOwner
-  chips: NativeChatPendingAttachmentChips
-  options?: NativeChatAttachmentFocusOptions
-  isAbandoned: () => boolean
-  ownerStillCurrent: () => boolean
-  setNotice: (notice: string | null) => void
-}): Promise<void> {
+export function attachNativeChatStagedAgentPaths(
+  args: AttachmentBatch & {
+    staging: NativeChatAttachmentStagingOwner
+  }
+): Promise<void> {
   const { staging, ...rest } = args
   return attachNativeChatUploadedPaths({
     ...rest,
@@ -124,19 +125,15 @@ export function attachNativeChatStagedAgentPaths(args: {
   })
 }
 
-async function attachNativeChatUploadedPaths(args: {
-  pending: NativeChatReservedAttachment[]
-  upload: (
-    paths: string[]
-  ) => Promise<({ ok: true } & NativeChatAttachmentUploadResult) | { ok: false; notice: string }>
-  chips: NativeChatPendingAttachmentChips
-  options?: NativeChatAttachmentFocusOptions
-  isAbandoned: () => boolean
-  ownerStillCurrent: () => boolean
-  setNotice: (notice: string | null) => void
-  /** The upload's host: a failure it never answered retries once when contact with it returns. */
-  retryOnHostRegained?: string
-}): Promise<void> {
+async function attachNativeChatUploadedPaths(
+  args: AttachmentBatch & {
+    upload: (
+      paths: string[]
+    ) => Promise<({ ok: true } & NativeChatAttachmentUploadResult) | { ok: false; notice: string }>
+    /** The upload's host: a failure it never answered retries once when contact with it returns. */
+    retryOnHostRegained?: string
+  }
+): Promise<void> {
   const { pending } = args
   if (pending.length === 0) {
     return

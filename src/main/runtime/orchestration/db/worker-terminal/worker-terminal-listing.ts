@@ -286,7 +286,7 @@ export function getWorkerTerminalOrderingKey(
     : null
 }
 
-const workerTerminalListingMethods = {
+export const workerTerminalListingMethods = {
   allowWorkerTerminalAutoClose,
   getWorkerAutoCloseState,
   keepWorkerTerminalOpen,
@@ -301,7 +301,3 @@ const workerTerminalListingMethods = {
 }
 
 export type WorkerTerminalListingMethods = typeof workerTerminalListingMethods
-
-export function attachWorkerTerminalListing(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, workerTerminalListingMethods)
-}

@@ -7,40 +7,36 @@ import {
 import { parsePaneKey } from '../../../src/shared/workspace-layout/stable-pane-id'
 import { hostScopeCensusIsComplete } from '../../../src/shared/execution-host/runtime-listing-host-scope'
 import { salvagingArray } from '../../../src/shared/validation/zod-salvage'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { MobileAutomationRun } from './automation-reply-schema'
 
-const terminalList = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'terminal.mobile-automation-original-pane',
-    method: 'terminal.list',
-    acceptance: 'require-result-or-throw',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'original-pane-inventory',
-      z.object({
-        // Another pane's newer value must not hide the target; a dropped row leaves fewer rows
-        // than totalCount, so it can never prove the target absent.
-        terminals: salvagingArray(
-          z.object({
-            worktreeId: z.string(),
-            tabId: z.string(),
-            leafId: z.string(),
-            ptyId: z.string().nullable(),
-            connected: z.boolean(),
-            orphaned: z.boolean().optional(),
-            verdict: z.enum(['live', 'exited', 'unverifiable']).optional()
-          })
-        ),
-        totalCount: z.unknown().optional(),
-        truncated: z.unknown().optional(),
-        hostScope: z.unknown().optional()
-      })
-    )
-  })
-)
+const terminalList = deferredRpc.requireResultOrThrow({
+  name: 'terminal.mobile-automation-original-pane',
+  method: 'terminal.list',
+  read: rpcResultVariant(
+    'original-pane-inventory',
+    z.object({
+      // Another pane's newer value must not hide the target; a dropped row leaves fewer rows
+      // than totalCount, so it can never prove the target absent.
+      terminals: salvagingArray(
+        z.object({
+          worktreeId: z.string(),
+          tabId: z.string(),
+          leafId: z.string(),
+          ptyId: z.string().nullable(),
+          connected: z.boolean(),
+          orphaned: z.boolean().optional(),
+          verdict: z.enum(['live', 'exited', 'unverifiable']).optional()
+        })
+      ),
+      totalCount: z.unknown().optional(),
+      truncated: z.unknown().optional(),
+      hostScope: z.unknown().optional()
+    })
+  )
+})
 const coverage = z.object({
   hostIds: z.array(z.string()).transform((ids) => normalizeVisibleExecutionHostIds(ids) ?? []),
   omittedHostIds: z.array(

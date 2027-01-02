@@ -12,7 +12,7 @@ const PAGE_ID = `e2e-guest-ctrl-tab-${Date.now().toString(36)}`
 // Ctrl+Tab keydown inside a focused editable, mirroring normal use.
 const guestHtml = `<!doctype html><html><body><div id="ed" contenteditable="true">hello</div><input id="f" value="world"><script>document.getElementById("f").focus();</script></body></html>`
 
-const { serve, prepareGuest, childEvaluate, childKey, closeGuest } = createHiddenGuestProbe({
+const { serve, prepareGuest, childEvaluate, pressCtrlChord, closeGuest } = createHiddenGuestProbe({
   html: guestHtml,
   port: PORT,
   pageId: PAGE_ID
@@ -66,32 +66,7 @@ try {
   step('guest counters installed')
   step('main-window observers installed')
 
-  await childKey(page, {
-    type: 'keyDown',
-    key: 'Control',
-    code: 'ControlLeft',
-    windowsVirtualKeyCode: 17
-  })
-  await childKey(page, {
-    type: 'keyDown',
-    modifiers: 2,
-    key: 'Tab',
-    code: 'Tab',
-    windowsVirtualKeyCode: 9
-  })
-  await childKey(page, {
-    type: 'keyUp',
-    modifiers: 2,
-    key: 'Tab',
-    code: 'Tab',
-    windowsVirtualKeyCode: 9
-  })
-  await childKey(page, {
-    type: 'keyUp',
-    key: 'Control',
-    code: 'ControlLeft',
-    windowsVirtualKeyCode: 17
-  })
+  await pressCtrlChord(page, 'Tab')
   step('guest Ctrl+Tab pressed and Control released')
   console.log(
     `[guest-ctrl-tab-check] guest counters: ${JSON.stringify(await childEvaluate(page, '({seenDown: window.__ctrlTabSeenDown, seenUp: window.__ctrlTabSeenUp})'))}`
@@ -101,32 +76,7 @@ try {
   // resends once for the same reason.
   if (!(await childEvaluate(page, 'window.__ctrlTabSeenDown + window.__ctrlTabSeenUp > 0'))) {
     step('guest saw no keys, resending once')
-    await childKey(page, {
-      type: 'keyDown',
-      key: 'Control',
-      code: 'ControlLeft',
-      windowsVirtualKeyCode: 17
-    })
-    await childKey(page, {
-      type: 'keyDown',
-      modifiers: 2,
-      key: 'Tab',
-      code: 'Tab',
-      windowsVirtualKeyCode: 9
-    })
-    await childKey(page, {
-      type: 'keyUp',
-      modifiers: 2,
-      key: 'Tab',
-      code: 'Tab',
-      windowsVirtualKeyCode: 9
-    })
-    await childKey(page, {
-      type: 'keyUp',
-      key: 'Control',
-      code: 'ControlLeft',
-      windowsVirtualKeyCode: 17
-    })
+    await pressCtrlChord(page, 'Tab')
     step('guest Ctrl+Tab resent')
   }
 

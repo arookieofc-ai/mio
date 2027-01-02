@@ -3,7 +3,12 @@ import {
   managedDataAccountProviders,
   nativeCliAccountProviders
 } from '../../agent-accounts/managed-account-types'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import {
+  lazyStrictZodObject,
+  lazyZodExtender,
+  lazyZodObject,
+  lazyZodSchema
+} from '../../schema/lazy-zod-schema'
 import {
   ApiProvider,
   OpenCodeProviderSaveParams,
@@ -21,44 +26,38 @@ export {
   type OpenCodeProviderSettings
 } from './opencode-provider-params'
 
-export const ManagedDataAccountProviderParams = lazyZodSchema(() =>
-  z.object({
-    provider: z.enum(managedDataAccountProviders)
-  })
-)
-export const AddDataAccountParams = lazyZodSchema(() =>
-  z.strictObject({
-    provider: z.enum(['opencode', 'devin', 'gemini']),
-    accountId: z.uuid().optional(),
-    sourceDataHome: z.string().min(1),
-    label: z.string().trim().min(1).max(120)
-  })
-)
-export const SelectDataAccountParams = lazyZodSchema(() =>
-  ManagedDataAccountProviderParams.extend({
-    accountId: z.uuid().nullable()
-  })
-)
-export const RemoveDataAccountParams = lazyZodSchema(() =>
-  ManagedDataAccountProviderParams.extend({
-    accountId: z.uuid()
-  })
+export const ManagedDataAccountProviderParams = lazyZodObject(() => ({
+  provider: z.enum(managedDataAccountProviders)
+}))
+export const AddDataAccountParams = lazyStrictZodObject(() => ({
+  provider: z.enum(['opencode', 'devin', 'gemini']),
+  accountId: z.uuid().optional(),
+  sourceDataHome: z.string().min(1),
+  label: z.string().trim().min(1).max(120)
+}))
+const extendManagedDataAccountProviderParams = lazyZodExtender(
+  () => ManagedDataAccountProviderParams
 )
 
-const WslAccountTarget = lazyZodSchema(() =>
-  z.strictObject({
-    runtime: z.literal('wsl'),
-    wslDistro: z
-      .string()
-      .trim()
-      .min(1)
-      .max(255)
-      .refine(
-        (name) =>
-          !/[\\/\p{Cc}]/u.test(name) && !['.', '..', '__default__'].includes(name.toLowerCase())
-      )
-  })
-)
+export const SelectDataAccountParams = extendManagedDataAccountProviderParams(() => ({
+  accountId: z.uuid().nullable()
+}))
+export const RemoveDataAccountParams = extendManagedDataAccountProviderParams(() => ({
+  accountId: z.uuid()
+}))
+
+const WslAccountTarget = lazyStrictZodObject(() => ({
+  runtime: z.literal('wsl'),
+  wslDistro: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .refine(
+      (name) =>
+        !/[\\/\p{Cc}]/u.test(name) && !['.', '..', '__default__'].includes(name.toLowerCase())
+    )
+}))
 
 const ConcreteAccountTarget = lazyZodSchema(() =>
   z.discriminatedUnion('runtime', [
@@ -69,14 +68,16 @@ const ConcreteAccountTarget = lazyZodSchema(() =>
 
 export const CodexResetTarget = ConcreteAccountTarget
 
-export const ApiServiceParams = lazyZodSchema(() =>
-  z.strictObject({ target: ConcreteAccountTarget, request: ApiServiceAction })
-)
+export const ApiServiceParams = lazyStrictZodObject(() => ({
+  target: ConcreteAccountTarget,
+  request: ApiServiceAction
+}))
 export type ApiServiceParams = z.infer<typeof ApiServiceParams>
 
-export const ApiProviderModelsParams = lazyZodSchema(() =>
-  z.strictObject({ target: ConcreteAccountTarget, request: ProviderModelRequest })
-)
+export const ApiProviderModelsParams = lazyStrictZodObject(() => ({
+  target: ConcreteAccountTarget,
+  request: ProviderModelRequest
+}))
 
 export const ApiProviderSaveParams = lazyZodSchema(() =>
   z
@@ -92,61 +93,53 @@ export const ApiProviderSaveParams = lazyZodSchema(() =>
 
 export type ApiProviderSaveParams = z.infer<typeof ApiProviderSaveParams>
 
-export const MagpieApiProviderImportParams = lazyZodSchema(() =>
-  z.strictObject({
-    provider: ApiProvider,
-    selection: MagpieSelection.optional(),
-    target: ConcreteAccountTarget.optional()
-  })
-)
+export const MagpieApiProviderImportParams = lazyStrictZodObject(() => ({
+  provider: ApiProvider,
+  selection: MagpieSelection.optional(),
+  target: ConcreteAccountTarget.optional()
+}))
 
 export type MagpieApiProviderImportParams = z.infer<typeof MagpieApiProviderImportParams>
 
-export const MagpieCodexAccountImportParams = lazyZodSchema(() =>
-  z.strictObject({ target: ConcreteAccountTarget.optional() })
-)
+export const MagpieCodexAccountImportParams = lazyStrictZodObject(() => ({
+  target: ConcreteAccountTarget.optional()
+}))
 
 export type MagpieCodexAccountImportParams = z.infer<typeof MagpieCodexAccountImportParams>
 
-export const MagpieAccountImportParams = lazyZodSchema(() =>
-  z.strictObject({
-    target: ConcreteAccountTarget,
-    review: z
-      .strictObject({
-        category: z.enum(['login', 'api']),
-        selection: MagpieSelection
-      })
-      .optional()
-  })
-)
+export const MagpieAccountImportParams = lazyStrictZodObject(() => ({
+  target: ConcreteAccountTarget,
+  review: z
+    .strictObject({
+      category: z.enum(['login', 'api']),
+      selection: MagpieSelection
+    })
+    .optional()
+}))
 export type MagpieAccountImportParams = z.infer<typeof MagpieAccountImportParams>
 
-export const NativeCliSignInParams = lazyZodSchema(() =>
-  z.strictObject({
-    provider: z.enum(nativeCliAccountProviders),
-    accountId: z.uuid().optional(),
-    target: WslAccountTarget.optional()
-  })
-)
+export const NativeCliSignInParams = lazyStrictZodObject(() => ({
+  provider: z.enum(nativeCliAccountProviders),
+  accountId: z.uuid().optional(),
+  target: WslAccountTarget.optional()
+}))
 
-export const WslDataAccountParams = lazyZodSchema(() =>
-  z.strictObject({
-    target: WslAccountTarget,
-    request: z.discriminatedUnion('action', [
-      ManagedDataAccountProviderParams.extend({
-        action: z.literal('list'),
-        background: z.boolean().optional()
-      }),
-      SelectDataAccountParams.extend({ action: z.literal('select') }),
-      RemoveDataAccountParams.extend({ action: z.literal('remove') }),
-      z.strictObject({ action: z.literal('getOpenCodeProvider'), accountId: z.uuid() }),
-      z.strictObject({
-        action: z.literal('saveOpenCodeProvider'),
-        settings: OpenCodeProviderSaveParams
-      })
-    ])
-  })
-)
+export const WslDataAccountParams = lazyStrictZodObject(() => ({
+  target: WslAccountTarget,
+  request: z.discriminatedUnion('action', [
+    ManagedDataAccountProviderParams.extend({
+      action: z.literal('list'),
+      background: z.boolean().optional()
+    }),
+    SelectDataAccountParams.extend({ action: z.literal('select') }),
+    RemoveDataAccountParams.extend({ action: z.literal('remove') }),
+    z.strictObject({ action: z.literal('getOpenCodeProvider'), accountId: z.uuid() }),
+    z.strictObject({
+      action: z.literal('saveOpenCodeProvider'),
+      settings: OpenCodeProviderSaveParams
+    })
+  ])
+}))
 export type WslDataAccountParams = z.infer<typeof WslDataAccountParams>
 
 export const AccountSelectionTarget = lazyZodSchema(() =>
@@ -162,48 +155,42 @@ export const AccountSelectionTarget = lazyZodSchema(() =>
   ])
 )
 
-export const SelectAccountParams = lazyZodSchema(() =>
-  z.object({
-    accountId: z
-      .union([z.string().min(1, 'Missing accountId'), z.null()])
-      .transform((v) => (v === null ? null : v))
-  })
-)
+export const SelectAccountParams = lazyZodObject(() => ({
+  accountId: z
+    .union([z.string().min(1, 'Missing accountId'), z.null()])
+    .transform((v) => (v === null ? null : v))
+}))
 
-export const SelectClaudeAccountParams = lazyZodSchema(() =>
-  SelectAccountParams.extend({
-    // The web client moves running sessions in its own window; older hosts strip this.
-    movesRunningSessions: z.literal(true).optional(),
-    // The switching client's own choice for the host's running terminals; older hosts strip this.
-    runningSessions: z.enum(['ask', 'restart', 'keep']).optional(),
-    // Answers the Ask an earlier switch to this account left open; never switches accounts itself.
-    answersAsk: z.literal(true).optional(),
-    // Identifies the Ask being answered so an older toast cannot stop a later switch's sessions.
-    answersAskId: z.string().min(1).optional()
-  })
-)
+const extendSelectAccountParams = lazyZodExtender(() => SelectAccountParams)
+
+export const SelectClaudeAccountParams = extendSelectAccountParams(() => ({
+  // The web client moves running sessions in its own window; older hosts strip this.
+  movesRunningSessions: z.literal(true).optional(),
+  // The switching client's own choice for the host's running terminals; older hosts strip this.
+  runningSessions: z.enum(['ask', 'restart', 'keep']).optional(),
+  // Answers the Ask an earlier switch to this account left open; never switches accounts itself.
+  answersAsk: z.literal(true).optional(),
+  // Identifies the Ask being answered so an older toast cannot stop a later switch's sessions.
+  answersAskId: z.string().min(1).optional()
+}))
 
 export const SelectClaudeAccountForTargetParams = lazyZodSchema(() =>
   SelectClaudeAccountParams.extend({ target: AccountSelectionTarget })
 )
 
-export const SelectCodexAccountForTargetParams = lazyZodSchema(() =>
-  SelectAccountParams.extend({ target: AccountSelectionTarget })
-)
+export const SelectCodexAccountForTargetParams = extendSelectAccountParams(() => ({
+  target: AccountSelectionTarget
+}))
 
-export const RemoveAccountParams = lazyZodSchema(() =>
-  z.object({
-    accountId: z.string().min(1, 'Missing accountId')
-  })
-)
+export const RemoveAccountParams = lazyZodObject(() => ({
+  accountId: z.string().min(1, 'Missing accountId')
+}))
 
 // Blank clears the name; the service enforces the length limit with a readable error.
-export const RenameAccountParams = lazyZodSchema(() =>
-  z.object({
-    accountId: z.string().min(1, 'Missing accountId'),
-    displayName: z.string().nullable()
-  })
-)
+export const RenameAccountParams = lazyZodObject(() => ({
+  accountId: z.string().min(1, 'Missing accountId'),
+  displayName: z.string().nullable()
+}))
 
 export const CodexResetExpectedScope = lazyZodSchema(() =>
   z
@@ -226,44 +213,36 @@ export const ConsumeCodexResetCreditParams = lazyZodSchema(() =>
     .strict()
 )
 
-export const AddClaudeFromConfigDirParams = lazyZodSchema(() =>
-  z.object({
-    configDir: z.string().min(1, 'Missing configDir'),
-    runtime: z.enum(['host', 'wsl']).optional(),
-    wslDistro: z.string().nullish(),
-    previousLegacyCredentialsSha256: z
-      .string()
-      .regex(/^[a-f0-9]{64}$/, 'Invalid legacy credential digest')
-      .nullable()
-      .optional()
-  })
-)
+export const AddClaudeFromConfigDirParams = lazyZodObject(() => ({
+  configDir: z.string().min(1, 'Missing configDir'),
+  runtime: z.enum(['host', 'wsl']).optional(),
+  wslDistro: z.string().nullish(),
+  previousLegacyCredentialsSha256: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/, 'Invalid legacy credential digest')
+    .nullable()
+    .optional()
+}))
 
-export const AddCodexFromHomeParams = lazyZodSchema(() =>
-  z.object({
-    sourceHome: z.string().min(1, 'Missing sourceHome'),
-    runtime: z.enum(['host', 'wsl']).optional(),
-    wslDistro: z.string().nullish()
-  })
-)
+export const AddCodexFromHomeParams = lazyZodObject(() => ({
+  sourceHome: z.string().min(1, 'Missing sourceHome'),
+  runtime: z.enum(['host', 'wsl']).optional(),
+  wslDistro: z.string().nullish()
+}))
 
 // Account list opts out: forced usage refresh bypasses throttle/Retry-After and costs a serial round trip per account.
-export const ListAccountsParams = lazyZodSchema(() =>
-  z.object({
-    refreshUsage: z.boolean().default(true),
-    // Older hosts strip this and skip the refresh, which matches their prior behavior.
-    refreshStaleUsage: z.boolean().optional()
-  })
-)
+export const ListAccountsParams = lazyZodObject(() => ({
+  refreshUsage: z.boolean().default(true),
+  // Older hosts strip this and skip the refresh, which matches their prior behavior.
+  refreshStaleUsage: z.boolean().optional()
+}))
 
-export const AccountsUnsubscribeParams = lazyZodSchema(() =>
-  z.object({
-    subscriptionId: z
-      .unknown()
-      .transform((value) => (typeof value === 'string' && value.length > 0 ? value : ''))
-      .pipe(z.string().min(1, 'Missing subscriptionId'))
-  })
-)
+export const AccountsUnsubscribeParams = lazyZodObject(() => ({
+  subscriptionId: z
+    .unknown()
+    .transform((value) => (typeof value === 'string' && value.length > 0 ? value : ''))
+    .pipe(z.string().min(1, 'Missing subscriptionId'))
+}))
 
 const claudeSignInTarget = () => ({
   runtime: z.enum(['host', 'wsl']).optional(),
@@ -278,24 +257,20 @@ export const FinishClaudeSignInParams = lazyZodSchema(() =>
   z.object({ accountId: z.string().min(1), ...claudeSignInTarget() }).strict()
 )
 
-export const HostAccountSignInStartParams = lazyZodSchema(() =>
-  z.object({
-    provider: z.enum(['claude', 'codex']),
-    /** Re-authenticates this saved account instead of adding one; send only to hosts with the reauth capability. */
-    accountId: z.string().min(1).max(128).optional()
-  })
-)
+export const HostAccountSignInStartParams = lazyZodObject(() => ({
+  provider: z.enum(['claude', 'codex']),
+  /** Re-authenticates this saved account instead of adding one; send only to hosts with the reauth capability. */
+  accountId: z.string().min(1).max(128).optional()
+}))
 
-export const HostAccountSignInWaitParams = lazyZodSchema(() =>
-  z.object({
-    flowId: z.string().min(1).max(64),
-    afterRevision: z.number().int().nonnegative().default(0)
-  })
-)
+export const HostAccountSignInWaitParams = lazyZodObject(() => ({
+  flowId: z.string().min(1).max(64),
+  afterRevision: z.number().int().nonnegative().default(0)
+}))
 
-export const HostAccountSignInFlowParams = lazyZodSchema(() =>
-  z.object({ flowId: z.string().min(1).max(64) })
-)
+export const HostAccountSignInFlowParams = lazyZodObject(() => ({
+  flowId: z.string().min(1).max(64)
+}))
 
 export const HostAccountSignInCodeParams = lazyZodSchema(() =>
   HostAccountSignInFlowParams.extend({

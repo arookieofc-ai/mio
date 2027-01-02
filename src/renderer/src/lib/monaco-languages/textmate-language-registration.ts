@@ -18,6 +18,34 @@ export type TextMateLanguageRegistration = {
   loadProviderModule?: () => Promise<TextMateTokenProviderModule>
 }
 
+export function languagePairs(
+  quotes: string[],
+  mode: 'surround' | 'codeOnly'
+): Monaco.languages.LanguageConfiguration {
+  const brackets: Monaco.languages.CharacterPair[] = [
+    ['{', '}'],
+    ['[', ']'],
+    ['(', ')']
+  ]
+  const pairs = brackets.map(([open, close]) => ({ open, close }))
+  const quotePairs = quotes.map((quote) => ({ open: quote, close: quote }))
+  if (mode === 'codeOnly') {
+    return {
+      brackets,
+      autoClosingPairs: [
+        ...pairs,
+        ...quotePairs.map((pair) => ({ ...pair, notIn: ['string', 'comment'] }))
+      ]
+    }
+  }
+  const autoClosingPairs = [...pairs, ...quotePairs]
+  return {
+    brackets,
+    autoClosingPairs,
+    surroundingPairs: autoClosingPairs.map((pair) => ({ ...pair }))
+  }
+}
+
 function loadDefaultProviderModule(): Promise<TextMateTokenProviderModule> {
   return import('./textmate-token-provider')
 }

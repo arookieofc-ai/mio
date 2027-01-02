@@ -7,48 +7,20 @@ import type { TerminalPaneMountedController } from '../mounting/use-terminal-pan
 
 export function useTerminalPaneGlobalListeners(controller: TerminalPaneMountedController): void {
   const {
-    clearPaneScrollback,
     containerRef,
     cwd,
-    expandedPaneIdRef,
-    handleClearPaneTitleShortcut,
-    handleRequestClosePane,
-    handleSearchSelectedText,
-    handleStartRename,
-    effectiveChatViewMode,
     isActive,
-    isActiveRef,
-    isRendererVisible,
-    isVisible,
-    isVisibleRef,
-    isWorktreeActive,
-    keybindings,
-    macOptionAsAltRef,
     managerRef,
     terminalManager,
-    paneCount,
-    paneCwdRef,
-    paneKittyKeyboardModesRef,
     panePtyBindingsRef,
     paneTransportsRef,
-    persistLayoutSnapshot,
-    refreshPaneSizes,
-    restoreExpandedLayout,
-    searchOpenRef,
-    searchStateRef,
-    focusSearchInput,
-    setExpandedPane,
-    setSearchOpen,
-    settings,
-    settingsRef,
     shouldMeasureHiddenStartup,
-    warmRendererWhileHidden,
     tabId,
     toggleExpandPane,
     worktreeId
   } = controller
 
-  useTerminalFontZoom({ isActive, containerRef, managerRef, settingsRef })
+  useTerminalFontZoom(controller)
   useTerminalKeyboardShortcuts({
     tabId,
     worktreeId,
@@ -57,27 +29,27 @@ export function useTerminalPaneGlobalListeners(controller: TerminalPaneMountedCo
     managerRef,
     paneTransportsRef,
     panePtyBindingsRef,
-    paneCwdRef,
+    paneCwdRef: controller.paneCwdRef,
     fallbackCwd: cwd ?? '',
-    expandedPaneIdRef,
-    setExpandedPane,
-    restoreExpandedLayout,
-    refreshPaneSizes,
-    persistLayoutSnapshot,
+    expandedPaneIdRef: controller.expandedPaneIdRef,
+    setExpandedPane: controller.setExpandedPane,
+    restoreExpandedLayout: controller.restoreExpandedLayout,
+    refreshPaneSizes: controller.refreshPaneSizes,
+    persistLayoutSnapshot: controller.persistLayoutSnapshot,
     toggleExpandPane,
-    setSearchOpen,
-    focusSearchInput,
-    onSearchSelectedText: handleSearchSelectedText,
-    onRequestClosePane: handleRequestClosePane,
-    onClearPaneScrollback: clearPaneScrollback,
-    onSetTitle: handleStartRename,
-    onClearPaneTitle: handleClearPaneTitleShortcut,
-    searchOpenRef,
-    searchStateRef,
-    macOptionAsAltRef,
-    paneKittyKeyboardModesRef,
-    keybindings,
-    terminalShortcutPolicy: settings?.terminalShortcutPolicy ?? 'mio-first'
+    setSearchOpen: controller.setSearchOpen,
+    focusSearchInput: controller.focusSearchInput,
+    onSearchSelectedText: controller.handleSearchSelectedText,
+    onRequestClosePane: controller.handleRequestClosePane,
+    onClearPaneScrollback: controller.clearPaneScrollback,
+    onSetTitle: controller.handleStartRename,
+    onClearPaneTitle: controller.handleClearPaneTitleShortcut,
+    searchOpenRef: controller.searchOpenRef,
+    searchStateRef: controller.searchStateRef,
+    macOptionAsAltRef: controller.macOptionAsAltRef,
+    paneKittyKeyboardModesRef: controller.paneKittyKeyboardModesRef,
+    keybindings: controller.keybindings,
+    terminalShortcutPolicy: controller.settings?.terminalShortcutPolicy ?? 'mio-first'
   })
   useTerminalPaneGlobalEffects({
     terminalManager,
@@ -85,28 +57,22 @@ export function useTerminalPaneGlobalListeners(controller: TerminalPaneMountedCo
     worktreeId,
     cwd,
     isActive,
-    isVisible,
-    isChatViewMode: effectiveChatViewMode,
-    isWorktreeActive,
-    isSyncFitEnabled: isRendererVisible || shouldMeasureHiddenStartup,
-    warmRendererWhileHidden: warmRendererWhileHidden === true,
-    paneCount,
+    isVisible: controller.isVisible,
+    isChatViewMode: controller.effectiveChatViewMode,
+    isWorktreeActive: controller.isWorktreeActive,
+    isSyncFitEnabled: controller.isRendererVisible || shouldMeasureHiddenStartup,
+    warmRendererWhileHidden: controller.warmRendererWhileHidden === true,
+    paneCount: controller.paneCount,
     managerRef,
     containerRef,
     paneTransportsRef,
     panePtyBindingsRef,
-    isActiveRef,
-    isVisibleRef,
+    isActiveRef: controller.isActiveRef,
+    isVisibleRef: controller.isVisibleRef,
     toggleExpandPane
   })
 
-  useWebClientTerminalResize({
-    terminalManager,
-    isActive,
-    isVisible,
-    managerRef,
-    paneTransportsRef
-  })
+  useWebClientTerminalResize(controller)
 
-  useRegularTerminalInputFocus({ containerRef })
+  useRegularTerminalInputFocus(controller)
 }

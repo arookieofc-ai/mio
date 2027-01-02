@@ -1,3 +1,4 @@
+import { NativeChatIconAction } from '@/components/native-chat/NativeChatIconAction'
 import { Bot, ExternalLink } from 'lucide-react'
 import type { AgentChildRowModel } from '../../../../../../shared/agent-status/presentation/agent-child-row-model'
 import {
@@ -8,13 +9,11 @@ import { AgentChildRowContent } from '@/components/agent/status/AgentChildRowCon
 import { agentChildRowName } from '@/components/agent/status/agent-child-row-text'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { CrewStripRowEnd } from '../../../orchestration-crew/CrewStripRow'
 import { sayBackgroundTaskTranslated as say } from './background-task-words-text'
 
-/** A subagent among a crew's workers, in their row shape: it has no address, so a click names it. */
-export function NativeChatCrewSubagentRow(props: {
+export type CrewTaskRowProps = {
   row: AgentChildRowModel
   now: number
   supportsTaskStop: boolean
@@ -22,8 +21,12 @@ export function NativeChatCrewSubagentRow(props: {
   onStop: (taskId: string) => void
   onShowAgent?: (providerId: string) => void
   currentAgentId?: string | null
-  onName: (name: string) => void
-}): React.JSX.Element {
+}
+
+/** A subagent among a crew's workers, in their row shape: it has no address, so a click names it. */
+export function NativeChatCrewSubagentRow(
+  props: CrewTaskRowProps & { onName: (name: string) => void }
+): React.JSX.Element {
   const t = useTranslate()
   const { row, now } = props
   const meta = backgroundTaskRowMeta(row, now)
@@ -66,14 +69,14 @@ export function NativeChatCrewSubagentRow(props: {
           time={meta ? <span className="font-mono text-3xs tabular-nums">{meta}</span> : null}
         >
           {shownId !== undefined ? (
-            <IconButtonWithTip
+            <NativeChatIconAction
               label={t('components.native-chat.backgroundTasks.openAgent', 'Open {{value0}}', {
                 value0: name
               })}
               onClick={() => props.onShowAgent?.(shownId)}
             >
               <ExternalLink />
-            </IconButtonWithTip>
+            </NativeChatIconAction>
           ) : null}
           {stopId !== null ? (
             <Button
@@ -92,28 +95,5 @@ export function NativeChatCrewSubagentRow(props: {
         <span aria-hidden className="size-6 shrink-0" />
       </div>
     </li>
-  )
-}
-
-function IconButtonWithTip({
-  label,
-  children,
-  onClick
-}: {
-  label: string
-  children: React.ReactNode
-  onClick: () => void
-}): React.JSX.Element {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-xs" aria-label={label} onClick={onClick}>
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
   )
 }

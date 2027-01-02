@@ -9,15 +9,7 @@ export function workersHeading(running: number): string {
     : `${heading} · ${translate('bots.activity.running', '{{value0}} running', { value0: running })}`
 }
 
-export function ActivitySection({
-  title,
-  count,
-  icon,
-  action,
-  className,
-  ref,
-  children
-}: {
+export function ActivitySection(props: {
   title: string
   /** How many rows count, after the title; none for 0 or absent. */
   count?: number
@@ -29,21 +21,22 @@ export function ActivitySection({
   ref?: React.Ref<HTMLElement>
   children: React.ReactNode
 }): React.JSX.Element {
+  const { ref } = props
   return (
-    <section ref={ref} className={cn('flex flex-col gap-0.5', className)}>
+    <section ref={ref} className={cn('flex flex-col gap-0.5', props.className)}>
       <div className="flex items-center justify-between gap-2 pb-1 pr-1">
         <h3 className="flex items-center gap-1 px-2 text-xs font-medium text-muted-foreground">
-          {icon}
-          {title}
-          {count ? (
+          {props.icon}
+          {props.title}
+          {props.count ? (
             <span aria-hidden className="font-normal tabular-nums">
-              {count}
+              {props.count}
             </span>
           ) : null}
         </h3>
-        {action}
+        {props.action}
       </div>
-      {children}
+      {props.children}
     </section>
   )
 }

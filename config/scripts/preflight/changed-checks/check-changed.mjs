@@ -181,7 +181,12 @@ function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, transitive 
   const node = process.execPath
   const oxlint = resolveOxcCliInvocation('oxlint', 'oxlint', root)
   const oxfmt = resolveOxcCliInvocation('oxfmt', 'oxfmt', root)
-  const existing = files.filter((file) => existsSync(path.join(root, file)))
+  const existing = new Set(
+    [...files, ...plan.unitTests.related, ...plan.unitTests.colocated].filter((file) =>
+      existsSync(path.join(root, file))
+    )
+  )
+  const existingChangedFiles = files.filter((file) => existing.has(file))
   const step = (program, args) => ({ program, args })
   const fileSteps = (program, args, paths) =>
     chunkForCommandLine(paths).map((chunk) => step(program, [...args, ...chunk]))
@@ -200,8 +205,8 @@ function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, transitive 
       ]
     })
   }
-  const related = plan.unitTests.related.filter((file) => existsSync(path.join(root, file)))
-  const colocated = plan.unitTests.colocated.filter((file) => existsSync(path.join(root, file)))
+  const related = plan.unitTests.related.filter((file) => existing.has(file))
+  const colocated = plan.unitTests.colocated.filter((file) => existing.has(file))
   const direct = transitive ? null : selectDirectTests(root, related)
   const explicit = [...new Set([...(direct ?? []), ...colocated])].sort()
   const useRelated = direct === null && related.length > 0
@@ -247,17 +252,17 @@ function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, transitive 
         ])
       ]
     })
-    if (existing.length > 0) {
+    if (existingChangedFiles.length > 0) {
       tasks.push({
         name: 'format',
         steps: fileSteps(
           oxfmt.command,
           [...oxfmt.prefixArgs, '--check', '--no-error-on-unmatched-pattern'],
-          existing
+          existingChangedFiles
         )
       })
     }
-    const lintable = existing.filter((file) => LINTABLE.test(file))
+    const lintable = existingChangedFiles.filter((file) => LINTABLE.test(file))
     if (lintable.length > 0) {
       const antiSlop = lintable.filter((file) =>
         ANTI_SLOP_ROOTS.some((root) => file.startsWith(root))

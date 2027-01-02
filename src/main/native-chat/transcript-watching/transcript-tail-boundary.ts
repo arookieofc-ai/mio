@@ -1,4 +1,4 @@
-import { readTranscriptFile } from '../transcript-filesystem/wsl-transcript-fs-access'
+import { readTranscriptChunk } from '../transcript-filesystem/wsl-transcript-fs-access'
 import type { TranscriptFileHandle } from '../transcript-filesystem/wsl-transcript-fs-access'
 
 export const TAIL_CHUNK_BYTES = 64 * 1024
@@ -10,19 +10,9 @@ export async function readTranscriptByteAt(
   position: number,
   signal?: AbortSignal
 ): Promise<number | null> {
-  const byte = Buffer.allocUnsafe(1)
-  const { bytesRead } = await readTranscriptFile(
-    handle,
-    filePath,
-    byte,
-    0,
-    1,
-    position,
-    'exact',
-    signal
-  )
+  const { bytesRead, buffer } = await readTranscriptChunk(handle, filePath, position, 1, signal)
   signal?.throwIfAborted()
-  return bytesRead === 1 ? byte[0] : null
+  return bytesRead === 1 ? buffer[0] : null
 }
 
 export async function findLastCompleteLineEnd(
@@ -43,15 +33,11 @@ export async function findLastCompleteLineEnd(
   while (cursor > 0) {
     signal?.throwIfAborted()
     const start = Math.max(0, cursor - TAIL_CHUNK_BYTES)
-    const buffer = Buffer.allocUnsafe(cursor - start)
-    const { bytesRead } = await readTranscriptFile(
+    const { bytesRead, buffer } = await readTranscriptChunk(
       handle,
       filePath,
-      buffer,
-      0,
-      buffer.length,
       start,
-      'exact',
+      cursor - start,
       signal
     )
     signal?.throwIfAborted()

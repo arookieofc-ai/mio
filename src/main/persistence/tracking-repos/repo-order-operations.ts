@@ -11,85 +11,63 @@ export type RepoOrderMutationOperations = {
   scheduleSave: () => void
 }
 
+// A missing or repeated id invalidates the entire order, including after concurrent catalog changes.
+function orderRepos(repos: Repo[], orderedIds: string[]): Repo[] | null {
+  if (orderedIds.length !== repos.length) {
+    return null
+  }
+  const remaining = new Map(repos.map((repo) => [repo.id, repo]))
+  if (remaining.size !== repos.length) {
+    return null
+  }
+  const ordered: Repo[] = []
+  for (const id of orderedIds) {
+    const repo = typeof id === 'string' ? remaining.get(id) : undefined
+    if (!repo) {
+      return null
+    }
+    remaining.delete(id)
+    ordered.push(repo)
+  }
+  return ordered
+}
+
 export class RepoOrderPersistenceOperations {
   constructor(private readonly operations: RepoOrderMutationOperations) {}
 
-  private get state(): PersistedState {
-    return this.operations.state
-  }
-
-  private syncProjectHostSetupCompatibilityState(): void {
+  private saveCatalog(): void {
     this.operations.syncProjectHostSetupCompatibilityState()
-  }
-
-  private scheduleSave(): void {
     this.operations.scheduleSave()
   }
 
   addRepo(repo: Repo): void {
-    this.state.repos.push(repo)
-    this.syncProjectHostSetupCompatibilityState()
-    this.scheduleSave()
+    this.operations.state.repos.push(repo)
+    this.saveCatalog()
   }
 
-  // Refuse stale permutations after concurrent catalog changes so callers resync without losing IDs.
   reorderRepos(orderedIds: string[]): boolean {
-    const current = this.state.repos
-    if (orderedIds.length !== current.length) {
+    const next = orderRepos(this.operations.state.repos, orderedIds)
+    if (!next) {
       return false
     }
-    const seen = new Set<string>()
-    for (const id of orderedIds) {
-      if (typeof id !== 'string' || seen.has(id)) {
-        return false
-      }
-      seen.add(id)
-    }
-    const byId = new Map<string, Repo>()
-    for (const r of current) {
-      byId.set(r.id, r)
-    }
-    const next: Repo[] = []
-    for (const id of orderedIds) {
-      const repo = byId.get(id)
-      if (!repo) {
-        return false
-      }
-      next.push(repo)
-    }
-    this.state.repos = next
-    this.syncProjectHostSetupCompatibilityState()
-    this.scheduleSave()
+    this.operations.state.repos = next
+    this.saveCatalog()
     return true
   }
 
   // Same repo IDs can repeat across hosts, so drag order is host-scoped.
   reorderReposForHost(orderedIds: string[], hostId: ExecutionHostId): boolean {
-    const current = this.state.repos
+    const current = this.operations.state.repos
     const hostRepos = current.filter((repo) => getRepoExecutionHostId(repo) === hostId)
-    if (orderedIds.length !== hostRepos.length) {
+    const reorderedHostRepos = orderRepos(hostRepos, orderedIds)
+    if (!reorderedHostRepos) {
       return false
-    }
-    const byId = new Map(hostRepos.map((repo) => [repo.id, repo]))
-    if (byId.size !== hostRepos.length) {
-      return false
-    }
-    const seen = new Set<string>()
-    const reorderedHostRepos: Repo[] = []
-    for (const id of orderedIds) {
-      const repo = typeof id === 'string' && !seen.has(id) ? byId.get(id) : undefined
-      if (!repo) {
-        return false
-      }
-      seen.add(id)
-      reorderedHostRepos.push(repo)
     }
     let nextHostIndex = 0
-    this.state.repos = current.map((repo) =>
+    this.operations.state.repos = current.map((repo) =>
       getRepoExecutionHostId(repo) === hostId ? reorderedHostRepos[nextHostIndex++] : repo
     )
-    this.syncProjectHostSetupCompatibilityState()
-    this.scheduleSave()
+    this.saveCatalog()
     return true
   }
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   ARTIFACT_MAX_CONTENT_BYTES,
   ARTIFACT_MAX_REQUEST_BYTES,
@@ -12,19 +12,15 @@ export const CloudOptions = {
   authToken: lazyZodSchema(() => z.string().max(16_384).optional())
 }
 
-export const ListOptions = lazyZodSchema(() =>
-  z.object({
-    ...CloudOptions,
-    cursor: z.string().min(1).max(2_048).optional()
-  })
-)
+export const ListOptions = lazyZodObject(() => ({
+  ...CloudOptions,
+  cursor: z.string().min(1).max(2_048).optional()
+}))
 
-export const SourceRequest = lazyZodSchema(() =>
-  z.object({
-    sourceKey: z.string().min(1).max(32_768),
-    ...CloudOptions
-  })
-)
+export const SourceRequest = lazyZodObject(() => ({
+  sourceKey: z.string().min(1).max(32_768),
+  ...CloudOptions
+}))
 
 export const WriteRequest = lazyZodSchema(() =>
   z
@@ -47,6 +43,7 @@ export const WriteRequest = lazyZodSchema(() =>
     })
 )
 
-export const ArtifactsDeleteParams = lazyZodSchema(() =>
-  z.object({ id: z.string().min(1), ...CloudOptions })
-)
+export const ArtifactsDeleteParams = lazyZodObject(() => ({
+  id: z.string().min(1),
+  ...CloudOptions
+}))

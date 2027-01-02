@@ -149,24 +149,7 @@ export function LinearIssueFilterSectionMenu({
   )
 }
 
-export function LinearIssueFilterSectionDetail({
-  section,
-  value,
-  onChange,
-  statusOptions,
-  assigneeOptions,
-  labelOptions,
-  statusLoading,
-  statusError,
-  assigneeLoading,
-  assigneeError,
-  labelLoading,
-  labelError,
-  statusTruncated,
-  labelsTruncated,
-  teamRequiredMessage,
-  onBack
-}: {
+export function LinearIssueFilterSectionDetail(props: {
   section: LinearIssueFilterSectionKey
   value: LinearIssueAttributeFilter
   onChange: (next: LinearIssueAttributeFilter) => void
@@ -184,6 +167,7 @@ export function LinearIssueFilterSectionDetail({
   teamRequiredMessage: string | null
   onBack: () => void
 }): React.JSX.Element {
+  const { section, value, onChange, teamRequiredMessage, onBack } = props
   const t = useTranslate()
   if (section === 'priority') {
     return (
@@ -244,7 +228,7 @@ export function LinearIssueFilterSectionDetail({
 
   if (section === 'status' || section === 'labels') {
     const isStatus = section === 'status'
-    const options = isStatus ? statusOptions : labelOptions
+    const options = isStatus ? props.statusOptions : props.labelOptions
     const selectedIds = isStatus ? value.stateIds : value.labelIds
     return (
       <div>
@@ -252,8 +236,8 @@ export function LinearIssueFilterSectionDetail({
         <MultiSelectList
           options={options}
           selected={selectedLinearMetadataGroupKeys(options, selectedIds)}
-          loading={isStatus ? statusLoading : labelLoading}
-          error={isStatus ? statusError : labelError}
+          loading={isStatus ? props.statusLoading : props.labelLoading}
+          error={isStatus ? props.statusError : props.labelError}
           searchPlaceholder={
             isStatus
               ? t(
@@ -279,7 +263,7 @@ export function LinearIssueFilterSectionDetail({
               ? LINEAR_ISSUE_ATTRIBUTE_FILTER_MAX_STATE_IDS
               : LINEAR_ISSUE_ATTRIBUTE_FILTER_MAX_LABEL_IDS
           }
-          truncated={isStatus ? statusTruncated : labelsTruncated}
+          truncated={isStatus ? props.statusTruncated : props.labelsTruncated}
         />
       </div>
     )
@@ -301,11 +285,11 @@ export function LinearIssueFilterSectionDetail({
             key: '__unassigned__',
             primary: translateUnassignedLabel()
           },
-          ...assigneeOptions
+          ...props.assigneeOptions
         ]}
         activeValue={activeAssignee}
-        loading={assigneeLoading}
-        error={assigneeError}
+        loading={props.assigneeLoading}
+        error={props.assigneeError}
         searchPlaceholder={t(
           'auto.components.linear-issue-attribute-filter-sections.searchAssignee',
           'Filter assignee…'

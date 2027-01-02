@@ -35,25 +35,16 @@ type MobilePairingSetupSectionProps = {
   onGenerateQr: () => void
 }
 
-export function MobilePairingSetupSection({
-  connectionMode,
-  canGenerate = true,
-  addressDisclosureForcedOpen = false,
-  connectionPathControl,
-  networkInterfaces,
-  customAddresses,
-  selectedAddress,
-  selectedAddressIsCustom,
-  onSelectedAddressChange,
-  onCustomAddressSelect,
-  onCustomAddressRemove,
-  refreshingNetworkInterfaces,
-  onRefreshNetworkInterfaces,
-  loading,
-  hasQrCode,
-  showGenerateAction = true,
-  onGenerateQr
-}: MobilePairingSetupSectionProps): React.JSX.Element {
+export function MobilePairingSetupSection(
+  props: MobilePairingSetupSectionProps
+): React.JSX.Element {
+  const {
+    connectionMode,
+    canGenerate = true,
+    addressDisclosureForcedOpen = false,
+    loading,
+    showGenerateAction = true
+  } = props
   const t = useTranslate()
   const usingRelay = connectionMode === 'automatic'
   const relayLocalPath = useMobilePairingRelayLocalPath()
@@ -62,9 +53,9 @@ export function MobilePairingSetupSection({
     setAddressDisclosureOpen(true)
   )
   // Render search/custom-address pickers outright; a collapse trigger cannot close pinned-open state.
-  const addressDisclosurePinned = addressDisclosureForcedOpen || selectedAddressIsCustom
+  const addressDisclosurePinned = addressDisclosureForcedOpen || props.selectedAddressIsCustom
   // Relay can use main’s default LAN endpoint; LAN-only requires an explicit reachable address.
-  const generateDisabled = loading || !canGenerate || (!usingRelay && !selectedAddress)
+  const generateDisabled = loading || !canGenerate || (!usingRelay && !props.selectedAddress)
   // Present Relay’s direct path as additive; the phone races both and favors direct on ties.
   const relayAddressLabel = t(
     'auto.components.settings.MobilePairingSetupSection.step2RelayDisclosure',
@@ -75,13 +66,13 @@ export function MobilePairingSetupSection({
     <div id={MOBILE_SETTING_ANCHORS.networkInterface} className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <NetworkInterfacePicker
-          networkInterfaces={networkInterfaces}
-          customAddresses={customAddresses}
-          selectedAddress={selectedAddress}
-          selectedAddressIsCustom={selectedAddressIsCustom}
-          onSelectedAddressChange={onSelectedAddressChange}
-          onCustomAddressSelect={onCustomAddressSelect}
-          onCustomAddressRemove={onCustomAddressRemove}
+          networkInterfaces={props.networkInterfaces}
+          customAddresses={props.customAddresses}
+          selectedAddress={props.selectedAddress}
+          selectedAddressIsCustom={props.selectedAddressIsCustom}
+          onSelectedAddressChange={props.onSelectedAddressChange}
+          onCustomAddressSelect={props.onCustomAddressSelect}
+          onCustomAddressRemove={props.onCustomAddressRemove}
           className="min-w-[220px] justify-between font-normal"
         />
         <Tooltip>
@@ -90,15 +81,15 @@ export function MobilePairingSetupSection({
               type="button"
               variant="ghost"
               size="icon-sm"
-              onClick={onRefreshNetworkInterfaces}
-              disabled={refreshingNetworkInterfaces}
+              onClick={props.onRefreshNetworkInterfaces}
+              disabled={props.refreshingNetworkInterfaces}
               aria-label={t(
                 'auto.components.settings.MobilePairingSetupSection.refresh',
                 'Refresh network interfaces'
               )}
               className="text-muted-foreground"
             >
-              <RefreshCw className={refreshingNetworkInterfaces ? 'animate-spin' : ''} />
+              <RefreshCw className={props.refreshingNetworkInterfaces ? 'animate-spin' : ''} />
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom" sideOffset={6}>
@@ -147,7 +138,7 @@ export function MobilePairingSetupSection({
         <p className="text-xs font-medium text-foreground">
           {t('auto.components.settings.MobilePairingSetupSection.step1Title', 'Connection')}
         </p>
-        {connectionPathControl}
+        {props.connectionPathControl}
       </div>
 
       {usingRelay && addressDisclosurePinned ? (
@@ -201,15 +192,20 @@ export function MobilePairingSetupSection({
 
       {showGenerateAction ? (
         <div className="space-y-2">
-          <Button onClick={onGenerateQr} disabled={generateDisabled} size="sm" className="gap-1.5">
+          <Button
+            onClick={props.onGenerateQr}
+            disabled={generateDisabled}
+            size="sm"
+            className="gap-1.5"
+          >
             {loading ? (
               <Loader2 className="size-3.5 animate-spin" />
-            ) : hasQrCode ? (
+            ) : props.hasQrCode ? (
               <RefreshCw className="size-3.5" />
             ) : (
               <QrCode className="size-3.5" />
             )}
-            {hasQrCode
+            {props.hasQrCode
               ? t(
                   'auto.components.settings.MobilePairingSetupSection.regenerate',
                   'Regenerate QR code'

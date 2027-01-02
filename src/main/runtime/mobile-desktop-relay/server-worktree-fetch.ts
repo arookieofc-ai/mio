@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { toRuntimeExecutionHostId } from '../../../shared/execution-host/execution-host'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../shared/schema/lazy-zod-schema'
 import type { RuntimeRpcResponse } from '../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import type { MobileRelayServerWorktreeRow } from '../../../shared/remote-runtime/relay/mobile-relay-hosts-contract'
 
@@ -9,9 +9,7 @@ const SERVER_WORKTREE_LIMIT = 10_000
 // Stay below the phone 30s timeout so hung servers can fall back to cached rows.
 export const SERVER_FETCH_TIMEOUT_MS = 5_000
 
-const WorktreePsReplySchema = lazyZodSchema(() =>
-  z.object({ worktrees: z.array(z.looseObject({})) })
-)
+const WorktreePsReplySchema = lazyZodObject(() => ({ worktrees: z.array(z.looseObject({})) }))
 
 /** Collapse server-relative local/SSH hosts to the server id, matching the desktop sidebar. */
 function stampServerWorktreeRows<Row extends { hostId?: string }>(

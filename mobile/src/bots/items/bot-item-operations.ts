@@ -19,81 +19,48 @@ import { readHostMethodReply } from '../../host-screen/sidebar-feed/host-sidebar
 import { isRpcDeliveryUnknown } from '../../transport/rpc/rpc-delivery-ambiguity'
 import { RpcRefusedError } from '../../transport/rpc/rpc-refused-error'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 
-const itemsList = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.items.owner.list-or-skip',
-    method: 'bots.items.owner.list',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-items', z.unknown().pipe(BotItemsListReadSchema))
-  })
-)
+const itemsList = deferredRpc.successOrSkip({
+  name: 'bots.items.owner.list-or-skip',
+  method: 'bots.items.owner.list',
+  read: rpcResultVariant('bot-items', z.unknown().pipe(BotItemsListReadSchema))
+})
 
-const itemShow = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.items.owner.show-or-skip',
-    method: 'bots.items.owner.show',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-item', z.unknown().pipe(BotItemShowReadSchema))
-  })
-)
+const itemShow = deferredRpc.successOrSkip({
+  name: 'bots.items.owner.show-or-skip',
+  method: 'bots.items.owner.show',
+  read: rpcResultVariant('bot-item', z.unknown().pipe(BotItemShowReadSchema))
+})
 
-const itemsOpened = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.items.owner.opened',
-    method: 'bots.items.owner.opened',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-items-opened', z.unknown())
-  })
-)
+const itemsOpened = deferredRpc.successOrSkip({
+  method: 'bots.items.owner.opened',
+  read: rpcResultVariant('bot-items-opened', z.unknown())
+})
 
-const itemsMark = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.items.owner.mark',
-    method: 'bots.items.owner.mark',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant(
-      'bot-items-marked',
-      z.object({ marks: z.record(z.string(), z.object({ cleared: z.number().optional() })) })
-    )
-  })
-)
+const itemsMark = deferredRpc.successOrSkip({
+  method: 'bots.items.owner.mark',
+  read: rpcResultVariant(
+    'bot-items-marked',
+    z.object({ marks: z.record(z.string(), z.object({ cleared: z.number().optional() })) })
+  )
+})
 
-const itemComment = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.items.owner.comment',
-    method: 'bots.items.owner.comment',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-item-commented', z.unknown())
-  })
-)
+const itemComment = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.items.owner.comment',
+  read: rpcResultVariant('bot-item-commented', z.unknown())
+})
 
-const itemsStatus = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.items.owner.status',
-    method: 'bots.items.owner.status',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-items-moved', z.unknown())
-  })
-)
+const itemsStatus = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.items.owner.status',
+  read: rpcResultVariant('bot-items-moved', z.unknown())
+})
 
-const itemsSnooze = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'bots.items.owner.snooze',
-    method: 'bots.items.owner.snooze',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('bot-items-snoozed', z.unknown())
-  })
-)
+const itemsSnooze = deferredRpc.requireResultOrThrowMessage({
+  method: 'bots.items.owner.snooze',
+  read: rpcResultVariant('bot-items-snoozed', z.unknown())
+})
 
 /** One chat goes as `chatId`, which hosts from before `chatIds` read too, as the desktop sends it. */
 function botItemsChatScope(

@@ -4,14 +4,12 @@ import { Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import type { AutomationDraft } from './AutomationEditorDialog'
+import type { AutomationDraftBinding } from './AutomationEditorDialog'
 import { AutomationEditorPromptEditor } from './AutomationEditorPromptEditor'
 
 import { PipelineEditorEntry } from './PipelineEditorEntry'
 
-type AutomationEditorPromptSectionProps = {
-  draft: AutomationDraft
-  onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
+type AutomationEditorPromptSectionProps = AutomationDraftBinding & {
   onDismiss: () => void
 }
 

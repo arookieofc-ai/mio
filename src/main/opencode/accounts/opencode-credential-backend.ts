@@ -6,7 +6,7 @@ import {
   launchReleasesPending,
   managedAgentCli
 } from '../../managed-agent-cli/managed-agent-cli-registry'
-import { resolveInstalledRuntimeReleaseAsync } from '../../node-runtime/managed-runtime-release-async'
+import { resolveInstalledRuntimeRelease } from '../../node-runtime/managed-runtime-release'
 import { getProfileUserDataPath } from '../../mio-profiles/profile-storage-paths'
 import { readInstalledManagedAgents } from '../../preflight/managed-agent-detection'
 import { createHash } from 'node:crypto'
@@ -56,7 +56,7 @@ async function managedOpenCodeBackend(): Promise<OpenCodeCredentialBackend | nul
       }
       const { runtime } = managedAgentCli(agent)
       const root = runtime.root(getProfileUserDataPath())
-      const { release } = await resolveInstalledRuntimeReleaseAsync(root, runtime.pin())
+      const { release } = await resolveInstalledRuntimeRelease(root, runtime.pin(), 'parallel')
       return release?.version ?? null
     })
   )

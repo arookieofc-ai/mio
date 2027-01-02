@@ -8,11 +8,8 @@ import { decodePairingOffer } from '../../../../../shared/remote-runtime/pairing
 import { MioRuntimeService } from '../../../mio-runtime'
 import { OrchestrationDb } from '../../../orchestration/db/orchestration-db'
 import { MioRuntimeRpcServer } from '../runtime-rpc'
+import { freezePairingDate, installPairingRelay } from './pairing-relay.test-fixture'
 import { createDelegatedPhoneServerOffer } from './delegated-phone-server-offers'
-
-const RELAY_HOST_ID = 'relayHostId00001'
-const NOW = 1_800_000_000_000
-const INVITE_EXPIRES_AT = NOW + 60_000
 
 describe('a relayed phone minting its own server pairing', () => {
   afterEach(() => {
@@ -20,9 +17,7 @@ describe('a relayed phone minting its own server pairing', () => {
   })
 
   it('pairs through Relay on a loopback server without widening it, chained to the desktop', async () => {
-    // Only Date: the offer schema checks invite expiry against now; server timers stay real.
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(NOW)
+    freezePairingDate()
     const userDataPath = mkdtempSync(join(tmpdir(), 'mio-delegated-phone-offer-'))
     // Unpinned and loopback, as the desktop app's own server is until LAN pairing widens it.
     const db = new OrchestrationDb(':memory:')
@@ -35,33 +30,7 @@ describe('a relayed phone minting its own server pairing', () => {
       wsPort: 0
     })
     await server.start()
-    server.setMobileRelayPairingProvider({
-      createPairingRelay: async (relayDeviceId) => ({
-        relay: {
-          v: 1,
-          directorUrl: 'https://director.example.com',
-          cellUrl: 'https://cell.example.com',
-          assignmentEpoch: 1,
-          relayHostId: RELAY_HOST_ID,
-          inviteToken: 'A'.repeat(43),
-          e2eeFraming: 2,
-          inviteExpiresAt: INVITE_EXPIRES_AT
-        },
-        binding: {
-          relayHostId: RELAY_HOST_ID,
-          relayDeviceId,
-          ownerIdentityKey: 'owner',
-          inviteExpiresAt: INVITE_EXPIRES_AT
-        }
-      }),
-      onDeviceRevokeQueued: () => {},
-      getEndpoints: async () => {
-        throw new Error('unused')
-      },
-      provisionRelay: async () => {
-        throw new Error('unused')
-      }
-    })
+    installPairingRelay(server)
     const registry = server.getDeviceRegistry()!
     const desktop = registry.addDevice('desktop', 'runtime', 'this-computer')
     registry.updateLastSeen(desktop.deviceId)

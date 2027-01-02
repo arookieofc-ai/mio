@@ -1,5 +1,5 @@
 import { z, type RefinementCtx } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { safePluginDisplayText } from '../manifest/plugin-display-text'
 import { pluginCommandIdSchema, pluginIdSchema } from '../manifest/plugin-manifest-fields'
 import { pluginFieldDoc } from '../manifest/plugin-schema-field-docs'
@@ -72,12 +72,10 @@ export const pluginStatusBarItemContributionSchema = lazyZodSchema(() =>
 export type PluginStatusBarItemContribution = z.infer<typeof pluginStatusBarItemContributionSchema>
 
 /** What `statusBar.update` sets; an absent field keeps its value, `visible: false` hides it. */
-export const pluginStatusBarItemPatchSchema = lazyZodSchema(() =>
-  z.strictObject({
-    ...pluginStatusBarItemDisplayFields,
-    visible: z.boolean().optional()
-  })
-)
+export const pluginStatusBarItemPatchSchema = lazyStrictZodObject(() => ({
+  ...pluginStatusBarItemDisplayFields,
+  visible: z.boolean().optional()
+}))
 export type PluginStatusBarItemPatch = z.infer<typeof pluginStatusBarItemPatchSchema>
 
 export function validatePluginStatusBarItems(

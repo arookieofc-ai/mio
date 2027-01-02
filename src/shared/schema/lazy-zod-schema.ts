@@ -1,4 +1,12 @@
-import { globalRegistry, type ZodType } from 'zod'
+import {
+  enum as zEnum,
+  globalRegistry,
+  object,
+  strictObject,
+  type core,
+  type ZodObject,
+  type ZodType
+} from 'zod'
 
 const lazyResolvers = new WeakMap<object, () => ZodType>()
 
@@ -74,6 +82,25 @@ export function lazyZodSchema<T extends ZodType>(factory: () => T): T {
   lazyResolvers.set(proxy, resolve)
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Proxy forwards every ZodType property, prototype, and method to the materialized T instance.
   return proxy as T
+}
+
+export function lazyZodEnum<const Values extends readonly string[]>(values: Values) {
+  return lazyZodSchema(() => zEnum(values))
+}
+
+export function lazyZodObject<Shape extends core.$ZodLooseShape>(shape: () => Shape) {
+  return lazyZodSchema(() => object(shape()))
+}
+
+export function lazyStrictZodObject<Shape extends core.$ZodLooseShape>(shape: () => Shape) {
+  return lazyZodSchema(() => strictObject(shape()))
+}
+
+export function lazyZodExtender<Base extends core.$ZodShape, Config extends core.$ZodObjectConfig>(
+  base: () => ZodObject<Base, Config>
+) {
+  return <Shape extends core.$ZodLooseShape>(shape: () => Shape) =>
+    lazyZodSchema(() => base().extend(shape()))
 }
 
 export function unwrapLazyZodSchema<T extends ZodType>(schema: T): T {

@@ -10,7 +10,6 @@ import {
   agentModelCatalogEntryIsStale
 } from './agent-model-catalog-entry-lifetime'
 import { independentAgentModelCatalog } from '../../../shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
-export type { AgentModelCatalogProbe } from './agent-model-catalog-discovery'
 import type { AgentModelCatalogPersistence } from './agent-model-catalog-persistence'
 import {
   agentModelCatalogListingKey,
@@ -20,15 +19,6 @@ import {
   type AgentModelCatalogSource,
   type AgentModelCatalogSuccess
 } from './agent-model-catalog-entry'
-
-export type {
-  AgentModelCatalogEntry,
-  AgentModelCatalogListing,
-  AgentModelCatalogLiveListing,
-  AgentModelCatalogSource,
-  AgentModelCatalogSuccess
-} from './agent-model-catalog-entry'
-export { withLiveCatalogListing } from './agent-model-catalog-entry'
 import {
   AGENT_MODEL_CATALOG_FAILURE_TTL_MS,
   AgentModelCatalogFailures,
@@ -38,12 +28,6 @@ import {
   AGENT_MODEL_CATALOG_PICKER_WAIT_MS,
   AgentModelCatalogListingWaiters
 } from './agent-model-catalog-listing-waiters'
-
-export { AGENT_MODEL_CATALOG_FAILURE_TTL_MS, AGENT_MODEL_CATALOG_PICKER_WAIT_MS }
-export type { AgentModelCatalogFailure }
-
-export const AGENT_MODEL_CATALOG_MAX_ENTRIES = 256
-
 import {
   refreshAgentModelCatalogListing,
   retireAgentModelCatalogListing,
@@ -51,7 +35,21 @@ import {
   type AgentModelCatalogListingBudget,
   type InFlightListing
 } from './agent-model-catalog-lister'
+
+export type { AgentModelCatalogProbe } from './agent-model-catalog-discovery'
+export type {
+  AgentModelCatalogEntry,
+  AgentModelCatalogListing,
+  AgentModelCatalogLiveListing,
+  AgentModelCatalogSource,
+  AgentModelCatalogSuccess
+} from './agent-model-catalog-entry'
+export { withLiveCatalogListing } from './agent-model-catalog-entry'
+export { AGENT_MODEL_CATALOG_FAILURE_TTL_MS, AGENT_MODEL_CATALOG_PICKER_WAIT_MS }
+export type { AgentModelCatalogFailure }
 export type { AgentModelCatalogSessionAccess } from './agent-model-catalog-lister'
+
+export const AGENT_MODEL_CATALOG_MAX_ENTRIES = 256
 
 export class AgentModelCatalogStore {
   private readonly entries = new Map<string, AgentModelCatalogEntry>()
@@ -109,9 +107,7 @@ export class AgentModelCatalogStore {
     this.evictOverCap()
   }
 
-  flushPersistence(): Promise<void> {
-    return this.persistence?.flush() ?? Promise.resolve()
-  }
+  flushPersistence = (): Promise<void> => this.persistence?.flush() ?? Promise.resolve()
 
   get(fingerprint: string): AgentModelCatalogEntry | null {
     const entry = this.entries.get(fingerprint)
@@ -124,28 +120,42 @@ export class AgentModelCatalogStore {
   }
 
   /** A known superseded invocation cannot be certified by resolving its old base key again. */
-  observation(fingerprint: string): AgentModelCatalogEntry | null {
-    return this.retiredObservations.has(fingerprint) ? null : this.get(fingerprint)
-  }
+  observation = (fingerprint: string): AgentModelCatalogEntry | null =>
+    this.retiredObservations.has(fingerprint) ? null : this.get(fingerprint)
 
   /** Whether any account's catalog of `agent` is saved here. */
-  hasEntryForAgent(agent: string): boolean {
-    return [...this.entries.values()].some((entry) => entry.agent === agent)
-  }
+  hasEntryForAgent = (agent: string): boolean =>
+    [...this.entries.values()].some((entry) => entry.agent === agent)
 
   /** Live saves must not delay account-level discovery. */
-  isStale(entry: AgentModelCatalogEntry): boolean {
-    return agentModelCatalogEntryIsStale(entry, this.dueEntries.has(entry.fingerprint), this.now())
-  }
+  isStale = (entry: AgentModelCatalogEntry): boolean =>
+    agentModelCatalogEntryIsStale(entry, this.dueEntries.has(entry.fingerprint), this.now())
 
   failureDetail = (fingerprint: string): string | null => this.failures.detail(fingerprint)
-
   hasActiveFailure = (fingerprint: string): boolean => this.failures.isActive(fingerprint)
-
   failure = (fingerprint: string): AgentModelCatalogFailure | null => this.failures.get(fingerprint)
-
   probeFailed: AgentModelCatalogFailures['probeFailed'] = (...failure) =>
     this.failures.probeFailed(...failure)
+  expireFailure = (fingerprint: string): void => this.failures.expire(fingerprint)
+
+  /** Only probes can refresh expired unavailability, even beside a fresh live catalog. */
+  heldReasonDue = (fingerprint: string): boolean => this.failures.unavailableDue(fingerprint)
+
+  observeInputs = (fingerprint: string, stamp: string): void =>
+    this.inputs.observeInputs(fingerprint, stamp)
+  refreshInputs = (userInitiated: boolean): void => this.inputs.refreshInputs(userInitiated)
+  expireScopes = (agent?: string): void => this.inputs.expireScopes(agent)
+
+  /** A user's Refresh of one catalog: a listing already running for it stands, else its next read
+   *  lists again past any failure hold. Its agent's other catalogs and chats are untouched. */
+  relistScope = (fingerprint: string): void => this.inputs.relistScope(fingerprint)
+
+  /** These catalogs' login now holds another account: the rows seen under it go, they list again. */
+  forgetSeenRows = (...forget: Parameters<AgentModelCatalogInputs['forgetSeenRows']>): void =>
+    this.inputs.forgetSeenRows(...forget)
+
+  /** The listings running now, for a later forgetSeenRows to tell from newer ones. */
+  runningListings = (): ReadonlySet<InFlightListing> => new Set(this.refreshes.values())
 
   retirementRevision(agent: string): number {
     const revision = this.retirementRevisions.get(agent) ?? 0
@@ -153,12 +163,16 @@ export class AgentModelCatalogStore {
     return revision
   }
 
+  private retireFlight(fingerprint: string, flight: InFlightListing): void {
+    retireAgentModelCatalogListing(this.refreshes, this.listingWaiters, fingerprint, flight)
+  }
+
   private retireListings(agent: string): void {
     this.retirementRevisions.set(agent, this.retirementRevision(agent) + 1)
     this.retirements.retire(agent)
     for (const [fingerprint, flight] of this.refreshes) {
       if (flight.agent === agent) {
-        retireAgentModelCatalogListing(this.refreshes, this.listingWaiters, fingerprint, flight)
+        this.retireFlight(fingerprint, flight)
       }
     }
   }
@@ -176,35 +190,8 @@ export class AgentModelCatalogStore {
     this.failures.expireAgent(agent)
   }
 
-  observeInputs(fingerprint: string, stamp: string): void {
-    this.inputs.observeInputs(fingerprint, stamp)
-  }
-
-  refreshInputs(userInitiated: boolean): void {
-    this.inputs.refreshInputs(userInitiated)
-  }
-
-  expireScopes(agent?: string): void {
-    this.inputs.expireScopes(agent)
-  }
-
-  /** A user's Refresh of one catalog: a listing already running for it stands, else its next read
-   *  lists again past any failure hold. Its agent's other catalogs and chats are untouched. */
-  relistScope = (fingerprint: string): void => this.inputs.relistScope(fingerprint)
-
-  /** These catalogs' login now holds another account: the rows seen under it go, they list again. */
-  forgetSeenRows = (...forget: Parameters<AgentModelCatalogInputs['forgetSeenRows']>): void =>
-    this.inputs.forgetSeenRows(...forget)
-
-  /** The listings running now, for a later forgetSeenRows to tell from newer ones. */
-  runningListings = (): ReadonlySet<InFlightListing> => new Set(this.refreshes.values())
-
-  expireFailure(fingerprint: string): void {
-    this.failures.expire(fingerprint)
-  }
-
   expireAgent(agent: string): void {
-    this.retireListings(agent)
+    this.expireFailures(agent)
     retireAgentModelCatalogObservations(
       this.entries,
       this.dueEntries,
@@ -212,7 +199,6 @@ export class AgentModelCatalogStore {
       this.partialAttempts,
       agent
     )
-    this.failures.expireAgent(agent)
   }
 
   recordSuccess(
@@ -296,14 +282,12 @@ export class AgentModelCatalogStore {
   isListing(fingerprint: string): boolean {
     const flight = this.refreshes.get(fingerprint)
     if (flight && !flight.current()) {
-      retireAgentModelCatalogListing(this.refreshes, this.listingWaiters, fingerprint, flight)
+      this.retireFlight(fingerprint, flight)
     }
     return this.refreshes.has(fingerprint)
   }
 
-  clearPartialAttempts(): void {
-    this.partialAttempts.clear()
-  }
+  clearPartialAttempts = (): void => this.partialAttempts.clear()
 
   verified(entry: AgentModelCatalogEntry): boolean {
     return (
@@ -330,17 +314,9 @@ export class AgentModelCatalogStore {
     return !this.partialAttempts.has(fingerprint) && (!entry || this.isStale(entry))
   }
 
-  /** Only probes can refresh expired unavailability, even beside a fresh live catalog. */
-  heldReasonDue(fingerprint: string): boolean {
-    return this.failures.unavailableDue(fingerprint)
-  }
-
-  probeDue(fingerprint: string): boolean {
-    return (
-      this.shouldRefresh(fingerprint) ||
-      (!this.isListing(fingerprint) && this.heldReasonDue(fingerprint))
-    )
-  }
+  probeDue = (fingerprint: string): boolean =>
+    this.shouldRefresh(fingerprint) ||
+    (!this.isListing(fingerprint) && this.heldReasonDue(fingerprint))
 
   private evictOverCap(): void {
     evictAgentModelCatalogEntries(

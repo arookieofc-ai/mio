@@ -1,45 +1,9 @@
 import { useCallback, useState } from 'react'
-import type { AgentsStepId } from '../../../../../shared/feature-education/explore/agents-orchestration-steps'
-import type { FeatureWallWorkflowId } from '../../../../../shared/feature-education/explore/feature-wall-workflows'
-import type { ReviewStepId } from '../../../../../shared/feature-education/explore/review-steps'
-import type { WorkbenchStepId } from '../../../../../shared/feature-education/explore/workbench-steps'
-import {
-  persistCompletedAgentStep,
-  persistCompletedReviewStep,
-  persistCompletedWorkbenchStep,
-  persistCompletedWorkflow,
-  persistVisitedAgentStep,
-  persistVisitedReviewStep,
-  persistVisitedWorkbenchStep,
-  persistVisitedWorkflow,
-  readPersistedCompletedAgentSteps,
-  readPersistedCompletedReviewSteps,
-  readPersistedCompletedWorkbenchSteps,
-  readPersistedCompletedWorkflows,
-  readPersistedVisitedAgentSteps,
-  readPersistedVisitedReviewSteps,
-  readPersistedVisitedWorkbenchSteps,
-  readPersistedVisitedWorkflows
-} from './feature-wall-completion-persistence'
+import * as storage from './feature-wall-completion-persistence'
 
-export type PersistedFeatureWallCompletionState = {
-  visitedWorkflows: Set<FeatureWallWorkflowId>
-  visitedAgentSteps: Set<AgentsStepId>
-  visitedWorkbenchSteps: Set<WorkbenchStepId>
-  visitedReviewSteps: Set<ReviewStepId>
-  completedWorkflows: Set<FeatureWallWorkflowId>
-  completedAgentSteps: Set<AgentsStepId>
-  completedWorkbenchSteps: Set<WorkbenchStepId>
-  completedReviewSteps: Set<ReviewStepId>
-  markWorkflowVisited: (id: FeatureWallWorkflowId) => void
-  markAgentStepVisited: (id: AgentsStepId) => void
-  markWorkbenchStepVisited: (id: WorkbenchStepId) => void
-  markReviewStepVisited: (id: ReviewStepId) => void
-  markWorkflowCompleted: (id: FeatureWallWorkflowId) => void
-  markAgentStepCompleted: (id: AgentsStepId) => void
-  markWorkbenchStepCompleted: (id: WorkbenchStepId) => void
-  markReviewStepCompleted: (id: ReviewStepId) => void
-}
+export type PersistedFeatureWallCompletionState = ReturnType<
+  typeof usePersistedFeatureWallCompletion
+>
 
 function usePersistedCompletionSet<Id>(
   read: () => Set<Id>,
@@ -56,38 +20,38 @@ function usePersistedCompletionSet<Id>(
   return [value, mark]
 }
 
-export function usePersistedFeatureWallCompletion(): PersistedFeatureWallCompletionState {
+export function usePersistedFeatureWallCompletion() {
   const [visitedWorkflows, markWorkflowVisited] = usePersistedCompletionSet(
-    readPersistedVisitedWorkflows,
-    persistVisitedWorkflow
+    storage.readPersistedVisitedWorkflows,
+    storage.persistVisitedWorkflow
   )
   const [visitedAgentSteps, markAgentStepVisited] = usePersistedCompletionSet(
-    readPersistedVisitedAgentSteps,
-    persistVisitedAgentStep
+    storage.readPersistedVisitedAgentSteps,
+    storage.persistVisitedAgentStep
   )
   const [visitedWorkbenchSteps, markWorkbenchStepVisited] = usePersistedCompletionSet(
-    readPersistedVisitedWorkbenchSteps,
-    persistVisitedWorkbenchStep
+    storage.readPersistedVisitedWorkbenchSteps,
+    storage.persistVisitedWorkbenchStep
   )
   const [visitedReviewSteps, markReviewStepVisited] = usePersistedCompletionSet(
-    readPersistedVisitedReviewSteps,
-    persistVisitedReviewStep
+    storage.readPersistedVisitedReviewSteps,
+    storage.persistVisitedReviewStep
   )
   const [completedWorkflows, markWorkflowCompleted] = usePersistedCompletionSet(
-    readPersistedCompletedWorkflows,
-    persistCompletedWorkflow
+    storage.readPersistedCompletedWorkflows,
+    storage.persistCompletedWorkflow
   )
   const [completedAgentSteps, markAgentStepCompleted] = usePersistedCompletionSet(
-    readPersistedCompletedAgentSteps,
-    persistCompletedAgentStep
+    storage.readPersistedCompletedAgentSteps,
+    storage.persistCompletedAgentStep
   )
   const [completedWorkbenchSteps, markWorkbenchStepCompleted] = usePersistedCompletionSet(
-    readPersistedCompletedWorkbenchSteps,
-    persistCompletedWorkbenchStep
+    storage.readPersistedCompletedWorkbenchSteps,
+    storage.persistCompletedWorkbenchStep
   )
   const [completedReviewSteps, markReviewStepCompleted] = usePersistedCompletionSet(
-    readPersistedCompletedReviewSteps,
-    persistCompletedReviewStep
+    storage.readPersistedCompletedReviewSteps,
+    storage.persistCompletedReviewStep
   )
 
   return {

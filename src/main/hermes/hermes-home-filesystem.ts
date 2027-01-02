@@ -3,7 +3,6 @@ import { join } from 'node:path'
 
 import { type ConfigParseResult, type HermesConfig, parseHermesConfig } from './hermes-config-yaml'
 import { getHermesHomeAsync } from './hermes-default-home'
-import { hermesActiveProfileName } from '../../shared/hermes/hermes-active-profile-home'
 import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import {
   HERMES_PLUGIN_MARKER,
@@ -51,16 +50,6 @@ export async function listManagedProfileHomes(
       ({ home, files, exists }) => files.managed || (wanted.has(home) && !files.present && exists)
     )
     .map(({ home }) => home)
-}
-
-/** The named profile Hermes runs from the root (`hermes profile use`); it may not exist. */
-export async function getActiveProfileHome(root: string): Promise<string | null> {
-  try {
-    const name = hermesActiveProfileName(await readFile(join(root, 'active_profile'), 'utf-8'))
-    return name ? join(root, 'profiles', name) : null
-  } catch {
-    return null
-  }
 }
 
 function getManifestPath(pluginDir: string): string {

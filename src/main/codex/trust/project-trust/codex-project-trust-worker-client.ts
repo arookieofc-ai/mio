@@ -1,4 +1,3 @@
-import { getLaunchEnvValue } from '../../configuration/homes/codex-real-home-path'
 import { join } from 'node:path'
 import { WorkerThreadRequestQueue } from '../../../worker-threads/worker-thread-request-queue'
 import { getMioUserDataPath } from '../../configuration/homes/codex-home-paths'
@@ -186,24 +185,6 @@ export function removeMioCreatedAntigravityTrustOffMain(workspacePath: string): 
       console.warn('[antigravity-trust] Failed to remove an Mio-created trust entry:', error)
     }
   })
-}
-
-export async function codexHomeOverrideOffMain(
-  launchEnv: NodeJS.ProcessEnv = {}
-): Promise<boolean> {
-  const env: NodeJS.ProcessEnv = {}
-  for (const key of [
-    'CODEX_HOME',
-    'MIO_CODEX_HOME',
-    'HOME',
-    'USERPROFILE',
-    'SHELL',
-    'XDG_CONFIG_HOME'
-  ] as const) {
-    env[key] = getLaunchEnvValue(launchEnv, key, process.platform)
-  }
-  const response = await request((id) => ({ id, kind: 'homeOverride', env }))
-  return response.homeOverride !== false
 }
 
 export async function mirrorCodexResourcesOffMain(guard: NamedCodexHomeGuard): Promise<void> {

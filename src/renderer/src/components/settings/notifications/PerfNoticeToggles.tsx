@@ -1,5 +1,5 @@
 import { Globe, HardDrive } from 'lucide-react'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import {
   isPerfNoticeOff,
   withPerfNoticeOff,
@@ -12,10 +12,7 @@ import { NotificationSettingToggle } from './NotificationSettingToggle'
 export function PerfNoticeToggles({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}): React.JSX.Element {
+}: SettingsBinding<void | Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const toggle = (id: PerfNoticeId): void =>
     void updateSettings({

@@ -1,13 +1,11 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 
 /** Showing and capturing a plugin's UI in the Mio desktop app, so an agent can see what it built. */
 export const PLUGIN_VIEW_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['plugin', 'open'],
+  commandSpec('plugin open <plugin-key> [--panel <id> | --editor <file>]', {
     summary: "Show a plugin's panel in Mio's right sidebar, or open a file in its editor",
-    usage: 'mio plugin open <plugin-key> [--panel <id> | --editor <file>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'plugin', 'panel', 'editor'],
     positionalArgs: ['plugin'],
     notes: [
       "Without --panel it shows the plugin's first panel, opening the right sidebar if it is closed. --editor opens the file in the plugin's first custom editor that takes it, in the workspace that holds the file (its real path counts, so /tmp and /private/tmp match); when none does, Mio opens the file's folder as a folder workspace and opens it there.",
@@ -21,7 +19,7 @@ export const PLUGIN_VIEW_COMMAND_SPECS: CommandSpec[] = [
       'mio plugin open acme.todos --panel stats',
       'mio plugin open acme.notes --editor ./docs/plan.notes'
     ]
-  },
+  }),
   {
     path: ['plugin', 'shot'],
     summary: 'Save a PNG of a plugin panel exactly as Mio draws it, to look at what you built',

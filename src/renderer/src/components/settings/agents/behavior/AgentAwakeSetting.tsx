@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { Label } from '../../../ui/label'
 import {
   getAgentAwakeDescription,
@@ -15,15 +15,10 @@ import {
 } from '../../../../../../shared/app-lifecycle/computer-awake-mode'
 import { useTranslate } from '../../../../i18n/use-translate'
 
-type AgentAwakeSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
-
 export function AgentAwakeSetting({
   settings,
   updateSettings
-}: AgentAwakeSettingProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const title = getAgentAwakeTitle(t)
   const description = getAgentAwakeDescription(undefined, t)

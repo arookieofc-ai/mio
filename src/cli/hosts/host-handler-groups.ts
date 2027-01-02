@@ -1,3 +1,6 @@
+import { commandKeys } from '../discovery/command-spec'
+import { ENVIRONMENT_COMMAND_SPECS } from '../specs/environment'
+import { MANAGED_SERVER_COMMAND_SPECS } from '../specs/managed-server'
 import type { HandlerGroup } from '../dispatch/handler-group-manifest'
 
 // The machines Mio reaches: saved hosts and paired environments, the Mio servers it manages on
@@ -5,29 +8,12 @@ import type { HandlerGroup } from '../dispatch/handler-group-manifest'
 export const HOST_HANDLER_GROUPS: readonly HandlerGroup[] = [
   {
     name: 'environment',
-    keys: [
-      'host name',
-      'host list',
-      'host rm',
-      'environment add',
-      'environment list',
-      'environment show',
-      'environment rm',
-      'environment prune'
-    ],
+    keys: commandKeys(ENVIRONMENT_COMMAND_SPECS),
     load: async () => (await import('./environment.js')).ENVIRONMENT_HANDLERS
   },
   {
     name: 'managed-server',
-    keys: [
-      'environment status',
-      'environment update',
-      'environment rollback',
-      'environment recover',
-      'environment stop',
-      'environment cancel-stop',
-      'environment forget'
-    ],
+    keys: commandKeys(MANAGED_SERVER_COMMAND_SPECS),
     load: async () => (await import('./managed-server.js')).MANAGED_SERVER_HANDLERS
   },
   {

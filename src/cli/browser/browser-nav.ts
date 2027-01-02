@@ -25,6 +25,7 @@ import {
   getRequiredStringFlag
 } from '../arguments/flags'
 import { RuntimeClientError } from '../runtime/connection/types'
+import { pageAction, stringAction } from './browser-page-action'
 import { getBrowserCommandTarget } from './browser-command-target'
 import { browserWaitRequestTimeoutMs } from '../../shared/browser/automation/browser-wait-timeout'
 
@@ -68,11 +69,7 @@ export const BROWSER_NAV_HANDLERS: Record<string, CommandHandler> = {
     )
     printResult(result, json, (v) => `Navigated to ${v.url} — ${v.title}`)
   },
-  back: async ({ flags, client, cwd, json }) => {
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserBackResult>('browser.back', target)
-    printResult(result, json, (v) => `Back to ${v.url} — ${v.title}`)
-  },
+  back: pageAction<BrowserBackResult>('browser.back', (v) => `Back to ${v.url} — ${v.title}`),
   reload: async ({ flags, client, cwd, json }) => {
     const target = await getBrowserCommandTarget(flags, cwd, client)
     const result = await client.call<BrowserReloadResult>('browser.reload', target, {
@@ -80,34 +77,23 @@ export const BROWSER_NAV_HANDLERS: Record<string, CommandHandler> = {
     })
     printResult(result, json, (v) => `Reloaded ${v.url} — ${v.title}`)
   },
-  forward: async ({ flags, client, cwd, json }) => {
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<unknown>('browser.forward', target)
-    printResult(result, json, (v) => {
-      const url = (v as { url?: string } | null | undefined)?.url
-      return url ? `Navigated forward to ${url}` : 'Navigated forward'
-    })
-  },
-  eval: async ({ flags, client, cwd, json }) => {
-    const expression = getRequiredStringFlag(flags, 'expression')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserEvalResult>('browser.eval', { expression, ...target })
-    printResult(result, json, (v) => v.result)
-  },
-  scroll: async ({ flags, client, cwd, json }) => {
-    const direction = getRequiredStringFlag(flags, 'direction')
-    if (direction !== 'up' && direction !== 'down') {
-      throw new RuntimeClientError('invalid_argument', '--direction must be "up" or "down"')
+  forward: pageAction('browser.forward', (v) => {
+    const url = (v as { url?: string } | null | undefined)?.url
+    return url ? `Navigated forward to ${url}` : 'Navigated forward'
+  }),
+  eval: stringAction<BrowserEvalResult>('browser.eval', 'expression', (v) => v.result),
+  scroll: pageAction<BrowserScrollResult>(
+    'browser.scroll',
+    (v) => `Scrolled ${v.scrolled}`,
+    (flags) => {
+      const direction = getRequiredStringFlag(flags, 'direction')
+      if (direction !== 'up' && direction !== 'down') {
+        throw new RuntimeClientError('invalid_argument', '--direction must be "up" or "down"')
+      }
+      const amount = getOptionalPositiveIntegerFlag(flags, 'amount')
+      return { direction, amount }
     }
-    const amount = getOptionalPositiveIntegerFlag(flags, 'amount')
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserScrollResult>('browser.scroll', {
-      direction,
-      amount,
-      ...target
-    })
-    printResult(result, json, (v) => `Scrolled ${v.scrolled}`)
-  },
+  ),
   wait: async ({ flags, client, cwd, json }) => {
     const selector = getPresentStringFlag(flags, 'selector')
     const timeout = getOptionalPositiveIntegerFlag(flags, 'timeout')

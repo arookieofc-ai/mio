@@ -10,8 +10,7 @@ import {
 } from '../../../shared/agent-hook-listener/listener-state'
 import {
   createHookTransportInterferenceTracker,
-  describeHookTransportInterference,
-  type HookTransportInterferenceReport
+  describeHookTransportInterference
 } from '../../../shared/agent-hook-listener/transport/agent-hook-transport-interference'
 import {
   AgentStatusObservationSequencer,
@@ -32,12 +31,9 @@ import type {
   PaneKeyAliasEntry,
   PaneKeyAliasPersistenceListener,
   PaneStatusClearListener,
-  ProviderSessionChangeListener,
   RetiredPaneFence,
-  ServerAgentStatusListener,
   ServerStatusLineListener,
   StatusChangeListener,
-  StatusDropListener,
   StatusFreshnessListener,
   StatusRowMutationListener
 } from './server-types'
@@ -55,8 +51,6 @@ export abstract class AgentHookServerState extends AgentHookServerStateContract 
     /** Answers the record that was saved when the agent quit. */
     retireSavedRecord?(paneKey: string, exitedAt: number): SleepingAgentSessionRecord | undefined
     readSavedRecord?(paneKey: string): SleepingAgentSessionRecord | undefined
-    /** True where the host proves the shell alone; null where it cannot tell (remote). */
-    confirmProcessExit?(paneKey: string, agent: string): Promise<boolean | null>
     /** The host's word that the pane's shell holds its PTY alone, whatever launch it ran; null
      *  where the host gives none (remote, Windows), so a command mark stands as on main. */
     confirmShellAlone?(paneKey: string, agent?: string): Promise<boolean | null>
@@ -191,18 +185,14 @@ export abstract class AgentHookServerState extends AgentHookServerStateContract 
   protected token = ''
   // Detect cross-talk between dev and packaged hook endpoints.
   protected env = 'production'
-  protected onAgentStatus: ServerAgentStatusListener = null
   protected onClaudeStatusLine: ServerStatusLineListener = null
   protected onStartupPromptClaim: ((body: unknown) => boolean | 'pending') | null = null
   protected clearStartupPromptClaims: (() => void) | null = null
   protected statusHooksEnabled = true
   protected statusHookGeneration = 0
-  protected onPaneStatusCleared: PaneStatusClearListener | null = null
   protected paneStatusClearListeners = new Set<PaneStatusClearListener>()
-  protected statusDropListeners = new Set<StatusDropListener>()
   protected statusChangeListeners = new Set<StatusChangeListener>()
   protected statusFreshnessListeners = new Set<StatusFreshnessListener>()
-  protected providerSessionChangeListeners = new Set<ProviderSessionChangeListener>()
   protected statusRowMutationListeners = new Set<StatusRowMutationListener>()
   // Hydration and spool replay belong to the owner lifetime, not each transport bind attempt.
   protected ownerStateInitialized = false
@@ -234,14 +224,9 @@ export abstract class AgentHookServerState extends AgentHookServerStateContract 
   protected get legacyRowHooks(): Parameters<typeof createHookListenerState>[0] {
     return {}
   }
-  protected onTransportInterference: ((report: HookTransportInterferenceReport) => void) | null =
-    null
-  protected transportInterference = createHookTransportInterferenceTracker(
-    (report: HookTransportInterferenceReport) => {
-      console.warn(describeHookTransportInterference(report))
-      this.onTransportInterference?.(report)
-    }
-  )
+  protected transportInterference = createHookTransportInterferenceTracker((report) => {
+    console.warn(describeHookTransportInterference(report))
+  })
   // Hydrated work is UI continuity, not current-runtime liveness evidence.
   protected runtimeObservedStatusPaneKeys = new Set<string>()
   protected hydratedAuthorityCommitments: readonly AgentHookAuthorityEvidence[] = Object.freeze([])
@@ -253,8 +238,6 @@ export abstract class AgentHookServerState extends AgentHookServerStateContract 
     string,
     AgentHookAuthorityEvidence
   >(() => this.tracksStatusPersistence())
-  protected revokedHydratedAuthorityCommitments = new WeakSet<AgentHookAuthorityEvidence>()
-  protected currentAuthorityObservations = new Map<string, AgentHookAuthorityEvidence>()
   protected legacyPaneKeyAliases = new Map<string, PaneKeyAliasEntry>()
   // Index every retired alias so reattachment finds the full fence; eviction falls back to single-key lifting.
   protected retiredPaneFencesByKey = new Map<string, RetiredPaneFence>()
@@ -269,7 +252,6 @@ export abstract class AgentHookServerState extends AgentHookServerStateContract 
   protected promptSentDedupeByPaneKey = new Map<string, AgentPromptSentDedupeEntry>()
   protected activeHookTurnCompletedAtByPaneKey = new Map<string, number>()
   protected promptSentHashSalt = randomBytes(16).toString('hex')
-  protected closedAgentStatusTabIds = new Set<string>()
   protected closedAgentStatusPaneKeys = new Set<string>()
   protected restartedStatusLaunchTokenHashByPaneKey = new Map<
     string,

@@ -7,45 +7,22 @@ import type {
   UpdateProjectItemFieldArgs
 } from '../../../shared/github/projects/project-request-types'
 
-class UnknownFieldMutationKindError extends Error {
-  constructor(kind: string) {
-    super(`Unknown project field mutation kind: ${kind}`)
-  }
-}
-
-function graphqlValueForFieldMutation(value: GitHubProjectFieldMutationValue): string {
+function fieldMutation(
+  value: GitHubProjectFieldMutationValue
+): { field: string; type: string; value: string | number } | undefined {
   switch (value.kind) {
     case 'single-select':
-      return 'singleSelectOptionId: $value'
+      return { field: 'singleSelectOptionId', type: 'String!', value: value.optionId }
     case 'iteration':
-      return 'iterationId: $value'
+      return { field: 'iterationId', type: 'String!', value: value.iterationId }
     case 'text':
-      return 'text: $value'
+      return { field: 'text', type: 'String!', value: value.text }
     case 'number':
-      return 'number: $value'
+      return { field: 'number', type: 'Float!', value: value.number }
     case 'date':
-      return 'date: $value'
+      return { field: 'date', type: 'Date!', value: value.date }
   }
-  throw new UnknownFieldMutationKindError((value as { kind: string }).kind)
-}
-
-function mutationValueVar(value: GitHubProjectFieldMutationValue): {
-  type: string
-  val: string | number
-} {
-  switch (value.kind) {
-    case 'single-select':
-      return { type: 'String!', val: value.optionId }
-    case 'iteration':
-      return { type: 'String!', val: value.iterationId }
-    case 'text':
-      return { type: 'String!', val: value.text }
-    case 'number':
-      return { type: 'Float!', val: value.number }
-    case 'date':
-      return { type: 'Date!', val: value.date }
-  }
-  throw new UnknownFieldMutationKindError((value as { kind: string }).kind)
+  return undefined
 }
 
 export async function updateProjectItemFieldValue(
@@ -57,24 +34,18 @@ export async function updateProjectItemFieldValue(
       error: { type: 'validation_error', message: 'Missing ids.', reason: 'missing_ids' }
     }
   }
-  let valueFragment: string
-  let valueVariable: { type: string; val: string | number }
-  try {
-    valueFragment = graphqlValueForFieldMutation(args.value)
-    valueVariable = mutationValueVar(args.value)
-  } catch (error) {
-    if (error instanceof UnknownFieldMutationKindError) {
-      return { ok: false, error: { type: 'validation_error', message: error.message } }
-    }
-    throw error
+  const mutation = fieldMutation(args.value)
+  if (!mutation) {
+    const message = `Unknown project field mutation kind: ${args.value.kind}`
+    return { ok: false, error: { type: 'validation_error', message } }
   }
   const query = `
-    mutation($projectId:ID!, $itemId:ID!, $fieldId:ID!, $value:${valueVariable.type}) {
+    mutation($projectId:ID!, $itemId:ID!, $fieldId:ID!, $value:${mutation.type}) {
       updateProjectV2ItemFieldValue(input: {
         projectId: $projectId
         itemId: $itemId
         fieldId: $fieldId
-        value: { ${valueFragment} }
+        value: { ${mutation.field}: $value }
       }) { projectV2Item { id } }
     }
   `
@@ -82,7 +53,7 @@ export async function updateProjectItemFieldValue(
     projectId: args.projectId,
     itemId: args.itemId,
     fieldId: args.fieldId,
-    value: valueVariable.val
+    value: mutation.value
   }
   const result = await runGraphql<unknown>(query, vars, projectGhExecOptions(args.host))
   return result.ok ? { ok: true } : { ok: false, error: result.error }

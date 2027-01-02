@@ -1,7 +1,6 @@
 import { memoryJournalMap } from '../journal-memory-collections'
 import { isDeepStrictEqual } from 'node:util'
 import type { AgentJournalRenderItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import { agentJournalLinkageFields } from '../../../../shared/agent-session/journal/agent-session-journal-producer'
 import type { JournalReducerState } from '../projection/journal-reducer'
 import type { JournalRow } from '../durable-rows/journal-row-schema'
 import { compareTurnSources, type TurnSource } from './journal-newest-turn-tree'
@@ -38,15 +37,6 @@ export class JournalNewestTurn {
     }
   }
 
-  /** As a restore does, a reopen places earlier failures' resume boundary at the opened tip. */
-  reopen(lastSequence: number): void {
-    this.storage.boundary = lastSequence
-  }
-
-  read(): AgentJournalRenderItem | null {
-    return this.storage.sources.latest()?.item ?? null
-  }
-
   /** Import preserves native failure chronology rather than guessing from display placement. */
   importFailure(itemId: string): { failedAt: number; witnessedThrough: number } {
     const source = this.storage.sources.get(itemId)
@@ -68,68 +58,6 @@ export class JournalNewestTurn {
         this.storage.boundary > (winner?.witnessedThrough ?? 0) ? this.storage.boundary : 0
       )
     )
-  }
-
-  /** Only known, unchanged retained sources can carry chronology across presentation rebuilding. */
-  retainFailures(
-    state: JournalReducerState,
-    itemIds: readonly string[]
-  ): (next: JournalNewestTurn, state: JournalReducerState) => void {
-    const failures = itemIds.flatMap((id) => {
-      const source = this.storage.sources.get(id)
-      return source?.failedAt
-        ? [
-            {
-              source,
-              at: Math.max(
-                source.failedAt,
-                this.storage.boundary > (source.witnessedThrough ?? 0) ? this.storage.boundary : 0
-              ),
-              reports: this.storage.reports.get(id) ?? 0
-            }
-          ]
-        : []
-    })
-    const evidence = itemIds.flatMap((id) => {
-      const target = this.storage.evidence.get(id)
-      const item = state.items.get(id)
-      return target && item ? [{ id, target, item }] : []
-    })
-    return (next, current) => {
-      const unchanged = new Map<string, number>()
-      for (const { id, target, item } of evidence) {
-        const kept = current.items.get(id)
-        if (
-          next.storage.evidence.get(id) === target &&
-          kept &&
-          isDeepStrictEqual(item.body, kept.body) &&
-          isDeepStrictEqual(item.turnScope, kept.turnScope) &&
-          isDeepStrictEqual(agentJournalLinkageFields(item), agentJournalLinkageFields(kept))
-        ) {
-          unchanged.set(target, (unchanged.get(target) ?? 0) + 1)
-        }
-      }
-      for (const { source, at, reports } of failures) {
-        const kept = next.storage.sources.get(source.item.itemId)
-        if (
-          !kept?.failedAt ||
-          !isDeepStrictEqual(source.item.body, kept.item.body) ||
-          !isDeepStrictEqual(source.item.turnScope, kept.item.turnScope) ||
-          !isDeepStrictEqual(
-            agentJournalLinkageFields(source.item),
-            agentJournalLinkageFields(kept.item)
-          ) ||
-          source.ordinary !== kept.ordinary ||
-          source.relevant !== kept.relevant ||
-          (next.storage.reports.get(source.item.itemId) ?? 0) !== reports ||
-          (unchanged.get(source.item.itemId) ?? 0) !== reports
-        ) {
-          continue
-        }
-        const retained = { ...kept, failedAt: at, witnessedThrough: next.storage.boundary }
-        next.storage.sources.set(kept.item.itemId, retained)
-      }
-    }
   }
 
   afterRow(state: JournalReducerState, row: JournalRow): void {

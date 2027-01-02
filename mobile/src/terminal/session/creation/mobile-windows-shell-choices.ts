@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import * as z from 'zod'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import { useRouteCapability } from '../../../worktree/execution-hosts/use-route-capability'
@@ -23,15 +23,11 @@ const terminalShellChoicesSchema = z.object({
 
 const NO_SHELL_CHOICES: readonly BuiltInWindowsTerminalShell[] = []
 
-export const terminalShellChoicesRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'session.tabs.terminal-shell-choices',
-    method: 'session.tabs.terminalShellChoices',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('terminal-shell-choices', terminalShellChoicesSchema)
-  })
-)
+export const terminalShellChoicesRead = deferredRpc.successOrSkip({
+  name: 'session.tabs.terminal-shell-choices',
+  method: 'session.tabs.terminalShellChoices',
+  read: rpcResultVariant('terminal-shell-choices', terminalShellChoicesSchema)
+})
 
 /**
  * The host's answer to which of desktop's Windows shell entries it would start in this workspace,

@@ -1,6 +1,6 @@
 /** One terminal-restore-hints JSON blob restores moved panes’ source cwd. Format changes require a new capability. */
 import { z } from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import { MAX_PANE_KEY_LEN } from '../agent-hook-listener/listener-limits'
 import { MIOD_MIGRATION_BLOB_KIND_CONTRACTS } from './miod-migration-blob-transfer'
 import { parsePaneKey } from '../workspace-layout/stable-pane-id'
@@ -33,16 +33,14 @@ export function isMiodMigrationTerminalRestoreHintCwd(value: string): boolean {
   )
 }
 
-const HintSchema = lazyZodSchema(() =>
-  z.object({
-    paneKey: z.string().refine(isMiodMigrationTerminalRestoreHintPaneKey, {
-      message: 'miod_migration_terminal_restore_hint_pane_key_invalid'
-    }),
-    cwd: z.string().refine(isMiodMigrationTerminalRestoreHintCwd, {
-      message: 'miod_migration_terminal_restore_hint_cwd_invalid'
-    })
+const HintSchema = lazyZodObject(() => ({
+  paneKey: z.string().refine(isMiodMigrationTerminalRestoreHintPaneKey, {
+    message: 'miod_migration_terminal_restore_hint_pane_key_invalid'
+  }),
+  cwd: z.string().refine(isMiodMigrationTerminalRestoreHintCwd, {
+    message: 'miod_migration_terminal_restore_hint_cwd_invalid'
   })
-)
+}))
 
 // Not strict: a same-version sender may add optional fields this build ignores.
 export const MiodMigrationTerminalRestoreHintsDocumentSchema = lazyZodSchema(() =>

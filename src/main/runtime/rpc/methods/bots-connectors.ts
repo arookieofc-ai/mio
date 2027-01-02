@@ -1,6 +1,6 @@
 // `mio bot connectors`: what a bot can use where, merged live from desktop connectors and Mio Cloud.
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { botLarkApps, botTelegramBots, type Bot } from '../../../../shared/bot-types'
 import {
   botConnectorServices,
@@ -24,32 +24,26 @@ import { CONNECTOR_ACT_METHOD } from './connector-act'
 
 type Workspaces = Pick<BotConnectorsView, 'workspaces' | 'workspacesNote'>
 
-const RefView = lazyZodSchema(() => z.object({ ref: z.string(), label: z.string() }))
+const RefView = lazyZodObject(() => ({ ref: z.string(), label: z.string() }))
 const Workspace = lazyZodSchema(() =>
   RefView.extend({ source: z.string(), places: z.array(RefView).optional() })
 )
 // One workspace this build can't read drops only that one.
-const PlacesResult = lazyZodSchema(() =>
-  z.object({
-    workspaces: z
-      .array(z.unknown())
-      .transform((entries) => entries.flatMap((entry) => Workspace.safeParse(entry).data ?? []))
-  })
-)
-const CloudVerb = lazyZodSchema(() =>
-  z.object({ status: z.string(), reason: z.string().optional() })
-)
-const CapabilitiesResult = lazyZodSchema(() =>
-  z.object({
-    sources: z.array(
-      z.object({
-        source: z.string(),
-        approveUrl: z.string().optional(),
-        verbs: z.record(z.string(), CloudVerb).optional().catch(undefined)
-      })
-    )
-  })
-)
+const PlacesResult = lazyZodObject(() => ({
+  workspaces: z
+    .array(z.unknown())
+    .transform((entries) => entries.flatMap((entry) => Workspace.safeParse(entry).data ?? []))
+}))
+const CloudVerb = lazyZodObject(() => ({ status: z.string(), reason: z.string().optional() }))
+const CapabilitiesResult = lazyZodObject(() => ({
+  sources: z.array(
+    z.object({
+      source: z.string(),
+      approveUrl: z.string().optional(),
+      verbs: z.record(z.string(), CloudVerb).optional().catch(undefined)
+    })
+  )
+}))
 
 async function readLocalChatConnectors(
   bot: Bot,

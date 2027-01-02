@@ -1,3 +1,4 @@
+import type { SourceControlPanelFoundation } from '../panel/use-panel-foundation'
 import { useCallback } from 'react'
 import { useAppStore } from '@/store/index'
 import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
@@ -8,11 +9,7 @@ import type { HostedReviewCreationEligibility } from '../../../../../../shared/s
 import { refreshGitStatusForWorktreeStrict } from '../sync/git-status-refresh'
 import type { CreatePrIntentRunToken } from './create-pr-intent-flow'
 import { buildCreatePrIntentUnavailableEligibility } from './hosted-review-creation-eligibility-snapshot'
-import type { SourceControlStoreActions } from '../listing/use-store-actions'
 import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
-import type { SourceControlCreatePrIntentTarget } from './use-create-pr-intent-target'
-import type { SourceControlHostedReviewState } from './use-hosted-review-state'
-import type { SourceControlLinkedReviews } from './use-linked-reviews'
 
 /** Pin between-step probes to the run’s worktree/host so navigation cannot retarget them. */
 export function useSourceControlCreatePrIntentProbes({
@@ -32,24 +29,7 @@ export function useSourceControlCreatePrIntentProbes({
   setHostedReviewCreationState,
   setUpstreamStatus,
   updateWorktreeGitIdentity
-}: {
-  activeRepo: SourceControlWorktreeContext['activeRepo']
-  beginGitBranchCompareRequest: SourceControlStoreActions['beginGitBranchCompareRequest']
-  fallbackGitHubPRNumber: SourceControlLinkedReviews['fallbackGitHubPRNumber']
-  getCreatePrIntentOperationTarget: SourceControlCreatePrIntentTarget['getCreatePrIntentOperationTarget']
-  getHostedReviewCreationEligibility: SourceControlStoreActions['getHostedReviewCreationEligibility']
-  isFolder: boolean
-  linkedAzureDevOpsPR: SourceControlLinkedReviews['linkedAzureDevOpsPR']
-  linkedBitbucketPR: SourceControlLinkedReviews['linkedBitbucketPR']
-  linkedGitHubPR: SourceControlLinkedReviews['linkedGitHubPR']
-  linkedGitLabMR: SourceControlLinkedReviews['linkedGitLabMR']
-  linkedGiteaPR: SourceControlLinkedReviews['linkedGiteaPR']
-  setGitBranchCompareResult: SourceControlStoreActions['setGitBranchCompareResult']
-  setGitStatus: SourceControlStoreActions['setGitStatus']
-  setHostedReviewCreationState: SourceControlHostedReviewState['setHostedReviewCreationState']
-  setUpstreamStatus: SourceControlStoreActions['setUpstreamStatus']
-  updateWorktreeGitIdentity: SourceControlStoreActions['updateWorktreeGitIdentity']
-}) {
+}: SourceControlPanelFoundation) {
   const refreshBranchCompareForCreatePrIntent = useCallback(
     async (token: CreatePrIntentRunToken): Promise<number | undefined> => {
       const baseRef = token.baseRef?.trim()

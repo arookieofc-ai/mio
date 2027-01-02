@@ -1,7 +1,11 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../../../shared/schema/lazy-zod-schema'
 import { PLUGIN_HOST_API } from '../../../../shared/plugins/workers/plugin-host-api'
-import { pluginWorkspaceId } from '../../../../shared/plugins/workers/plugin-host-api-workspace-methods'
+import {
+  listedWorktreeId,
+  worktreeIdentityAnswer,
+  worktreeRecord
+} from './plugin-worktree-identity'
 import { WorktreeCreateSetupChoiceRefusedError } from '../../../runtime/workspaces/creation/worktree-create-setup-choice-refusal'
 import { bind, type BoundPluginHostMethod } from './plugin-host-method-bind'
 import { PluginHostCallError } from './plugin-host-call-scope'
@@ -18,35 +22,20 @@ import { PLUGIN_AGENT_RESUME_HANDLERS } from './plugin-host-agent-resume-binding
 const api = PLUGIN_HOST_API
 
 // The parts of each runtime answer these methods read; anything else is dropped.
-const worktreeRecord = lazyZodSchema(() =>
-  z.object({
-    id: z.string(),
-    identity: z.object({ key: z.string() }).optional()
-  })
-)
-const worktreeCreateAnswer = lazyZodSchema(() => z.object({ worktree: worktreeRecord }))
-const worktreeShowAnswer = lazyZodSchema(() => z.object({ worktree: worktreeRecord }))
-const agentLaunchAnswer = lazyZodSchema(() =>
-  z.object({
-    worktreeId: z.string(),
-    outcome: z.object({ handle: z.string() })
-  })
-)
-const worktreeListAnswer = lazyZodSchema(() =>
-  z.object({
-    worktrees: z.array(
-      worktreeRecord.extend({
-        repoId: z.string(),
-        path: z.string(),
-        displayName: z.string().optional(),
-        hostId: z.string().optional()
-      })
-    )
-  })
-)
-
-const listedId = (worktree: z.output<typeof worktreeRecord>): string =>
-  pluginWorkspaceId({ id: worktree.id, identityKey: worktree.identity?.key })
+const agentLaunchAnswer = lazyZodObject(() => ({
+  worktreeId: z.string(),
+  outcome: z.object({ handle: z.string() })
+}))
+const worktreeListAnswer = lazyZodObject(() => ({
+  worktrees: z.array(
+    worktreeRecord.extend({
+      repoId: z.string(),
+      path: z.string(),
+      displayName: z.string().optional(),
+      hostId: z.string().optional()
+    })
+  )
+}))
 
 /** Every worktree of the project on its host; the list is not paged, so none is missed. */
 async function projectWorktrees(call: PluginRuntimeRpc, project: PluginProjectTarget) {
@@ -106,12 +95,12 @@ export const PLUGIN_WORKSPACE_CREATE_HANDLERS = {
         ? setupDecisionRequired()
         : error
     if (!params.agent) {
-      const { worktree } = worktreeCreateAnswer.parse(
+      const { worktree } = worktreeIdentityAnswer.parse(
         await effect(ctx, 'worktree.create', create).catch((error: unknown) => {
           throw setupRefusal(error)
         })
       )
-      return { workspaceId: listedId(worktree) }
+      return { workspaceId: listedWorktreeId(worktree) }
     }
     // The agent starts after setup, in the terminal setup ran in, as `mio worktree create
     // --agent` does; the prompt rides its launch.
@@ -133,10 +122,10 @@ export const PLUGIN_WORKSPACE_CREATE_HANDLERS = {
     // The plugin may have lost approval while the agent started.
     ctx.scope.assertActive()
     recordPluginOpenedTerminal(ctx.pluginId, launched.outcome.handle)
-    const { worktree } = worktreeShowAnswer.parse(
+    const { worktree } = worktreeIdentityAnswer.parse(
       await call('worktree.show', { worktree: `id:${launched.worktreeId}` })
     )
-    return { workspaceId: listedId(worktree), terminalId: launched.outcome.handle }
+    return { workspaceId: listedWorktreeId(worktree), terminalId: launched.outcome.handle }
   }),
   ...PLUGIN_AGENT_RESUME_HANDLERS
 } satisfies Record<string, BoundPluginHostMethod>
@@ -184,7 +173,7 @@ async function withCreatedWorkspace(
   }
   return new PluginHostCallError(
     error.code,
-    `${error.message}; the workspace was created: ${listedId(created[0])}`,
+    `${error.message}; the workspace was created: ${listedWorktreeId(created[0])}`,
     error.retryAfterMs,
     error.detail,
     { cause: error }

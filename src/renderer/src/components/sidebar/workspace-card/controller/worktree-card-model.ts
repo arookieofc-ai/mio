@@ -89,23 +89,8 @@ type DefaultedWorktreeCardProp =
   | 'statusPrDisplay'
   | 'compactLine'
 
-export type ResolvedWorktreeCardProps = Omit<WorktreeCardProps, DefaultedWorktreeCardProp> & {
-  isActiveSurface: boolean
-  activeSurfaceVariant: ActiveSurfaceVariant
-  isMultiSelected: boolean
-  revealHighlight: boolean
-  revealHighlightTone: 'default' | 'ai'
-  nativeDragEnabled: boolean
-  inPinnedSection: boolean
-  contentIndent: number
-  flushSurface: boolean
-  lineageChildCount: number
-  lineageCollapsed: boolean
-  isLineageDropTarget: boolean
-  affiliateListMode: boolean
-  statusPrDisplay: WorktreeCardPrDisplay | null
-  compactLine: boolean
-}
+export type ResolvedWorktreeCardProps = Omit<WorktreeCardProps, DefaultedWorktreeCardProp> &
+  Required<Pick<WorktreeCardProps, DefaultedWorktreeCardProp>>
 
 export const EMPTY_WORKSPACE_PORTS = []
 

@@ -2,7 +2,7 @@
 // treats a Desktop client's id and secret as public; what each person grants stays on their host.
 
 import * as z from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject } from '../schema/lazy-zod-schema'
 
 /** The largest client file Mio reads; Google's are well under 1 KB. */
 export const GOOGLE_CLIENT_FILE_MAX_BYTES = 64 * 1024
@@ -12,15 +12,13 @@ export const GOOGLE_CREDENTIALS_PAGE = 'https://console.cloud.google.com/apis/cr
 /** Where the client came from: a file imported on this host; `team` is kept for a client Mio Cloud may serve later. */
 export const GOOGLE_CLIENT_SOURCES = ['imported', 'team'] as const
 
-export const GoogleClientConfigSchema = lazyZodSchema(() =>
-  z.object({
-    clientId: z.string().min(1).max(512),
-    clientSecret: z.string().min(1).max(512),
-    projectId: z.string().min(1).max(256).optional(),
-    source: z.enum(GOOGLE_CLIENT_SOURCES),
-    savedAt: z.number()
-  })
-)
+export const GoogleClientConfigSchema = lazyZodObject(() => ({
+  clientId: z.string().min(1).max(512),
+  clientSecret: z.string().min(1).max(512),
+  projectId: z.string().min(1).max(256).optional(),
+  source: z.enum(GOOGLE_CLIENT_SOURCES),
+  savedAt: z.number()
+}))
 
 export type GoogleClientConfig = z.infer<typeof GoogleClientConfigSchema>
 

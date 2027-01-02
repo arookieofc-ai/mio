@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { BrowserTarget, OptionalBoolean, OptionalFiniteNumber } from '../rpc-param-primitives'
 
 // A viewer's stream; each `*: 1` opts into events an older host strips.
@@ -43,19 +43,15 @@ export const Screencast = lazyZodSchema(() =>
   })
 )
 
-export const ScreencastUnsubscribe = lazyZodSchema(() =>
-  z.object({
-    subscriptionId: z.string().min(1, 'Missing required --subscription-id')
-  })
-)
+export const ScreencastUnsubscribe = lazyZodObject(() => ({
+  subscriptionId: z.string().min(1, 'Missing required --subscription-id')
+}))
 
-export const ScreencastAck = lazyZodSchema(() =>
-  z.object({
-    subscriptionId: z.string().min(1, 'Missing required --subscription-id'),
-    // Cumulative: the newest frame seq the viewer has received.
-    seq: z.number().int().nonnegative()
-  })
-)
+export const ScreencastAck = lazyZodObject(() => ({
+  subscriptionId: z.string().min(1, 'Missing required --subscription-id'),
+  // Cumulative: the newest frame seq the viewer has received.
+  seq: z.number().int().nonnegative()
+}))
 
 // A `driver` event's page, which a phone drives; `all` also takes back the host's other phone-held pages.
 // A `pagePrompt` event's requestId; `answer` is checked by the prompt's own kind, and null declines it.

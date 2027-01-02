@@ -225,15 +225,6 @@ export class BrowserHostCommandLedger {
     return true
   }
 
-  advancePageGeneration(browserPageId: string, previous: number, next: number): void {
-    const page = this.pages.get(browserPageId)
-    if (!page || page.generation !== previous || next <= previous || page.outstanding !== 0) {
-      throw new Error('browser_host_command_page_stale')
-    }
-    page.generation = next
-    page.profileSwitchPending = false
-  }
-
   close(): void {
     if (this.closed) {
       return

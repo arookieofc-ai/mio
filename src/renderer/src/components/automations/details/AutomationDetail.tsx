@@ -122,24 +122,17 @@ function DetailNotice({ children }: { children: React.ReactNode }): React.JSX.El
   )
 }
 
-export function AutomationDetail({
-  automation,
-  runs,
-  projectName,
-  workspaceName,
-  projectDefaultBaseRef,
-  hostEntry,
-  hostLabelById,
-  runNowAvailability,
-  now,
-  runsNotice = null,
-  onRecoverHistory = NO_HISTORY_RECOVERY,
-  onOpenRun,
-  onShowAllRuns,
-  qaPanel,
-  onMigrate,
-  isMigrating
-}: AutomationDetailProps): React.JSX.Element {
+export function AutomationDetail(props: AutomationDetailProps): React.JSX.Element {
+  const {
+    automation,
+    runs,
+    hostEntry,
+    hostLabelById,
+    runsNotice = null,
+    onRecoverHistory = NO_HISTORY_RECOVERY,
+    qaPanel,
+    onMigrate
+  } = props
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const executionHostId = automationCatalogRefExecutionHostId(hostEntry?.stableRef)
@@ -158,9 +151,9 @@ export function AutomationDetail({
   const runLocationLabel =
     automation.workspaceMode === 'new_per_run'
       ? (automation.baseBranch ??
-        projectDefaultBaseRef ??
+        props.projectDefaultBaseRef ??
         t('auto.components.automations.AutomationDetail.projectDefault', 'Project default'))
-      : workspaceName
+      : props.workspaceName
   const sourceDisplay = getAutomationSourceDisplay(automation.sourceContext, hostLabelById, t)
   const hostDisplay = getAutomationHostDetailDisplay({
     automation,
@@ -180,7 +173,7 @@ export function AutomationDetail({
       : t('auto.components.automations.AutomationDetail.active', 'Active')
   const metaParts = [
     { key: 'schedule', value: automation.bot ? botAutomationWhen(automation) : scheduleLabel },
-    { key: 'project', value: projectName },
+    { key: 'project', value: props.projectName },
     { key: 'host', value: hostDisplay.label }
   ].filter((part) => Boolean(part.value))
 
@@ -338,7 +331,7 @@ export function AutomationDetail({
             variant="secondary"
             size="sm"
             className="shrink-0"
-            disabled={isMigrating}
+            disabled={props.isMigrating}
             onClick={() => onMigrate?.(automation)}
           >
             {t('auto.components.automations.AutomationDetail.migrate', 'Migrate')}
@@ -353,8 +346,8 @@ export function AutomationDetail({
         </DetailNotice>
       ) : null}
 
-      {runNowAvailability?.canRunNow === false && !needsMigration ? (
-        <DetailNotice>{runNowAvailability.message}</DetailNotice>
+      {props.runNowAvailability?.canRunNow === false && !needsMigration ? (
+        <DetailNotice>{props.runNowAvailability.message}</DetailNotice>
       ) : null}
 
       {qaPanel}
@@ -374,8 +367,8 @@ export function AutomationDetail({
         runs={runs}
         runsUnavailable={Boolean(runsNotice)}
         latestRun={latestRun}
-        now={now}
-        onOpenRun={onOpenRun}
+        now={props.now}
+        onOpenRun={props.onOpenRun}
       />
 
       {/* Why: the rail comes first so it sits above the settings when the column is narrow. */}
@@ -386,8 +379,8 @@ export function AutomationDetail({
             runs={runs}
             notice={runsNotice}
             onRecoverHistory={onRecoverHistory}
-            onOpenRun={onOpenRun}
-            onShowAllRuns={onShowAllRuns}
+            onOpenRun={props.onOpenRun}
+            onShowAllRuns={props.onShowAllRuns}
           />
           <div className="@container flex min-w-0 flex-col gap-5 @4xl:col-start-1 @4xl:row-start-1">
             <AutomationPromptDisclosure

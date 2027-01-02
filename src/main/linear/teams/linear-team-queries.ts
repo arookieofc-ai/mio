@@ -1,9 +1,7 @@
 import type { Team } from '@linear/sdk'
+import { errorMessage } from '../../../shared/errors/error-message'
 import type {
-  LinearLabel,
-  LinearMember,
   LinearTeam,
-  LinearWorkflowState,
   LinearWorkspaceError,
   LinearWorkspaceSelection
 } from '../../../shared/linear/workspace-types'
@@ -17,88 +15,42 @@ import {
   fetchAllTeamStates
 } from './linear-team-pages'
 
-export async function listTeams(
-  workspaceId?: LinearWorkspaceSelection | null
-): Promise<LinearTeam[]> {
-  const entries = await getClients(workspaceId)
-  if (entries.length === 0) {
-    return []
-  }
-
-  const results = await Promise.all(
-    entries.map(async (entry) => {
-      await acquire()
-      try {
-        return await fetchAllTeamsForWorkspace(entry)
-      } catch (error) {
-        if (isAuthError(error)) {
-          await clearToken(entry.workspace.id)
-          if (workspaceId !== 'all') {
-            throw error
-          }
-        } else {
-          console.warn('[linear] listTeams failed:', error)
-        }
-        return []
-      } finally {
-        release()
-      }
-    })
-  )
-  return results.flat().sort((a, b) => a.name.localeCompare(b.name))
-}
-
-export async function listTeamsOrThrow(
-  workspaceId?: LinearWorkspaceSelection | null,
+async function readWorkspaceTeams(
+  workspaceId: LinearWorkspaceSelection | null | undefined,
+  mode: 'default' | 'strict' | 'agent',
   signal?: AbortSignal
-): Promise<LinearTeam[]> {
-  const entries = await getClients(workspaceId, signal)
-  if (entries.length === 0) {
-    return []
-  }
-
-  const results = await Promise.all(
-    entries.map(async (entry) => {
-      await acquire(signal)
-      try {
-        return await fetchAllTeamsForWorkspace(entry, signal)
-      } catch (error) {
-        if (isAuthError(error)) {
-          await clearToken(entry.workspace.id)
-        }
-        throw error
-      } finally {
-        release()
-      }
-    })
-  )
-  return results.flat().sort((a, b) => a.name.localeCompare(b.name))
-}
-
-export async function listTeamsForAgent(
-  workspaceId?: LinearWorkspaceSelection | null
 ): Promise<{ teams: LinearTeam[]; errors: LinearWorkspaceError[] }> {
-  const entries = await getClients(workspaceId)
+  const entries = await getClients(workspaceId, signal)
   if (entries.length === 0) {
     return { teams: [], errors: [] }
   }
 
   const results = await Promise.all(
     entries.map(async (entry) => {
-      await acquire()
+      await acquire(signal)
       try {
-        return { teams: await fetchAllTeamsForWorkspace(entry), error: null }
+        return { teams: await fetchAllTeamsForWorkspace(entry, signal), error: null }
       } catch (error) {
-        if (isAuthError(error)) {
+        const auth = isAuthError(error)
+        if (auth) {
           await clearToken(entry.workspace.id)
+        }
+        if (mode === 'strict' || (mode === 'default' && auth && workspaceId !== 'all')) {
+          throw error
+        }
+        if (mode === 'default') {
+          if (!auth) {
+            console.warn('[linear] listTeams failed:', error)
+          }
+          return { teams: [], error: null }
         }
         return {
           teams: [],
           error: {
             workspaceId: entry.workspace.id,
             workspaceName: entry.workspace.organizationName,
-            type: isAuthError(error) ? 'auth' : 'unknown',
-            message: error instanceof Error ? error.message : String(error)
+            type: auth ? 'auth' : 'unknown',
+            message: errorMessage(error)
           } satisfies LinearWorkspaceError
         }
       } finally {
@@ -110,6 +62,25 @@ export async function listTeamsForAgent(
     teams: results.flatMap((result) => result.teams).sort((a, b) => a.name.localeCompare(b.name)),
     errors: results.flatMap((result) => (result.error ? [result.error] : []))
   }
+}
+
+export async function listTeams(
+  workspaceId?: LinearWorkspaceSelection | null
+): Promise<LinearTeam[]> {
+  return (await readWorkspaceTeams(workspaceId, 'default')).teams
+}
+
+export async function listTeamsOrThrow(
+  workspaceId?: LinearWorkspaceSelection | null,
+  signal?: AbortSignal
+): Promise<LinearTeam[]> {
+  return (await readWorkspaceTeams(workspaceId, 'strict', signal)).teams
+}
+
+export async function listTeamsForAgent(
+  workspaceId?: LinearWorkspaceSelection | null
+): Promise<{ teams: LinearTeam[]; errors: LinearWorkspaceError[] }> {
+  return readWorkspaceTeams(workspaceId, 'agent')
 }
 
 async function readTeamResource<T>(
@@ -145,50 +116,36 @@ async function readTeamResource<T>(
   }
 }
 
-export async function getTeamStates(
-  teamId: string,
-  workspaceId?: string | null
-): Promise<LinearWorkflowState[]> {
-  return readTeamResource(teamId, workspaceId, fetchAllTeamStates, 'getTeamStates')
+function teamResource<T>(
+  fetchAll: (team: Team, signal?: AbortSignal) => Promise<T[]>,
+  warning: string
+) {
+  return {
+    async read(teamId: string, workspaceId?: string | null): Promise<T[]> {
+      return readTeamResource(teamId, workspaceId, fetchAll, warning)
+    },
+    async readOrThrow(
+      teamId: string,
+      workspaceId?: string | null,
+      signal?: AbortSignal
+    ): Promise<T[]> {
+      return readTeamResource(teamId, workspaceId, fetchAll, undefined, signal)
+    }
+  }
 }
 
-export async function getTeamStatesOrThrow(
-  teamId: string,
-  workspaceId?: string | null,
-  signal?: AbortSignal
-): Promise<LinearWorkflowState[]> {
-  return readTeamResource(teamId, workspaceId, fetchAllTeamStates, undefined, signal)
-}
-
-export async function getTeamLabels(
-  teamId: string,
-  workspaceId?: string | null
-): Promise<LinearLabel[]> {
-  return readTeamResource(teamId, workspaceId, fetchAllTeamLabels, 'getTeamLabels')
-}
-
-export async function getTeamLabelsOrThrow(
-  teamId: string,
-  workspaceId?: string | null,
-  signal?: AbortSignal
-): Promise<LinearLabel[]> {
-  return readTeamResource(teamId, workspaceId, fetchAllTeamLabels, undefined, signal)
-}
-
-export async function getTeamMembers(
-  teamId: string,
-  workspaceId?: string | null
-): Promise<LinearMember[]> {
-  return readTeamResource(teamId, workspaceId, fetchAllTeamMembers, 'getTeamMembers')
-}
-
-export async function getTeamMembersOrThrow(
-  teamId: string,
-  workspaceId?: string | null,
-  signal?: AbortSignal
-): Promise<LinearMember[]> {
-  return readTeamResource(teamId, workspaceId, fetchAllTeamMembers, undefined, signal)
-}
+export const { read: getTeamStates, readOrThrow: getTeamStatesOrThrow } = teamResource(
+  fetchAllTeamStates,
+  'getTeamStates'
+)
+export const { read: getTeamLabels, readOrThrow: getTeamLabelsOrThrow } = teamResource(
+  fetchAllTeamLabels,
+  'getTeamLabels'
+)
+export const { read: getTeamMembers, readOrThrow: getTeamMembersOrThrow } = teamResource(
+  fetchAllTeamMembers,
+  'getTeamMembers'
+)
 
 export async function getViewerForWorkspaceOrThrow(
   workspaceId: string,

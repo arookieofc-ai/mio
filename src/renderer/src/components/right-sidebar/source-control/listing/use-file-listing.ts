@@ -1,79 +1,50 @@
+import type { SourceControlPanelState } from '../panel/use-panel-state'
 import { useCallback, useEffect, useMemo } from 'react'
 import { deriveSourceControlPushRecovery } from '../sync/push-recovery'
 import { isSourceControlSplitOpenModifier, type SourceControlRowOpenEvent } from './split-open'
 import { useSourceControlSelection } from './use-selection'
 import { useSourceControlSubmoduleStatus } from './use-submodule-status'
-import type { SourceControlActionError } from '../sync/action-error'
 import { useSourceControlBulkActions } from '../commit/use-bulk-actions'
-import type { SourceControlPanelViewState } from '../panel/use-panel-view-state'
 import { useSourceControlGitHistory } from '../sync/use-git-history'
-import type { SourceControlStatusRefresh } from '../sync/use-status-refresh'
 import { useSourceControlFileProjection } from './use-file-projection'
 import { useSourceControlRowOpening } from './use-row-opening'
-import type { SourceControlWorktreeContext } from './use-worktree-context'
-import {
-  changeScopeKey,
-  type SourceControlChangeScope,
-  type SourceControlCommitScopeFiles
-} from '../panel/change-scope'
+import { changeScopeKey } from '../panel/change-scope'
 
-export function useSourceControlFileListing({
-  activeRemoteActionSequence,
-  activeRepoTarget,
-  activeWorktreeId,
-  branchEntries,
-  branchName,
-  branchSummary,
-  changeScope,
-  collapsedSections,
-  collapsedTreeDirs,
-  commitScopeFiles,
-  compareBaseRef,
-  entries,
-  filterQuery,
-  headOid,
-  isBranchVisible,
-  isFolder,
-  isGitHistoryNeeded,
-  isMac,
-  refreshActiveGitStatusAfterMutation,
-  remoteActionError,
-  repositoryHuge,
-  rightSidebarTab,
-  sourceControlGroupOrder,
-  sourceControlRef,
-  sourceControlViewMode,
-  worktreeMap,
-  worktreePath
-}: {
-  activeRemoteActionSequence: number | null
-  activeRepoTarget: SourceControlWorktreeContext['activeRepoTarget']
-  activeWorktreeId: string | null
-  branchEntries: SourceControlWorktreeContext['branchEntries']
-  branchName: string
-  branchSummary: SourceControlWorktreeContext['branchSummary']
-  changeScope: SourceControlChangeScope
-  collapsedSections: Set<string>
-  collapsedTreeDirs: Set<string>
-  commitScopeFiles: SourceControlCommitScopeFiles | null
+export function useSourceControlFileListing(
+  {
+    activeRemoteActionSequence,
+    activeRepoTarget,
+    activeWorktreeId,
+    branchEntries,
+    branchName,
+    branchSummary,
+    changeScope,
+    collapsedSections,
+    collapsedTreeDirs,
+    commitScopeFiles,
+    entries,
+    filterQuery,
+    gitStatusLoaded,
+    activeGitStatusHead,
+    isBranchVisible,
+    isFolder,
+    changeScopeMenuOpen,
+    isMac,
+    refreshActiveGitStatusAfterMutation,
+    remoteActionError,
+    repositoryHuge,
+    rightSidebarTab,
+    sourceControlGroupOrder,
+    sourceControlRef,
+    sourceControlViewMode,
+    worktreeMap,
+    worktreePath
+  }: SourceControlPanelState,
   compareBaseRef: string | null
-  entries: SourceControlWorktreeContext['entries']
-  filterQuery: string
-  headOid: string | null | undefined
-  isBranchVisible: boolean
-  isFolder: boolean
-  isGitHistoryNeeded: boolean
-  isMac: boolean
-  refreshActiveGitStatusAfterMutation: SourceControlStatusRefresh['refreshActiveGitStatusAfterMutation']
-  remoteActionError: SourceControlActionError | null
-  repositoryHuge: SourceControlWorktreeContext['repositoryHuge']
-  rightSidebarTab: SourceControlWorktreeContext['rightSidebarTab']
-  sourceControlGroupOrder: SourceControlPanelViewState['sourceControlGroupOrder']
-  sourceControlRef: SourceControlPanelViewState['sourceControlRef']
-  sourceControlViewMode: SourceControlPanelViewState['sourceControlViewMode']
-  worktreeMap: SourceControlWorktreeContext['worktreeMap']
-  worktreePath: string | null
-}) {
+) {
+  const headOid = gitStatusLoaded ? (activeGitStatusHead ?? null) : undefined
+  // History feeds only the scope menu and a picked commit's existence check.
+  const isGitHistoryNeeded = changeScopeMenuOpen || changeScope.kind === 'commit'
   const { expandedSubmoduleKeys, submoduleStatusByKey, toggleSubmodule } =
     useSourceControlSubmoduleStatus({
       activeWorktreeId,

@@ -6,7 +6,8 @@ import {
 } from './hook-config-schema'
 import {
   createManagedCommandMatcher,
-  removeManagedCommands
+  removeManagedCommands,
+  stripManagedHookEntries
 } from '../commands/managed-hook-command-matching'
 
 type ManagedHookJsonEvent =
@@ -29,17 +30,7 @@ export function buildInstalledManagedHookEvents(
     events.map((event) => (typeof event === 'string' ? event : event.eventName))
   )
 
-  for (const [eventName, definitions] of Object.entries(nextHooks)) {
-    if (managedEvents.has(eventName) || !Array.isArray(definitions)) {
-      continue
-    }
-    const cleaned = removeManagedCommands(definitions, isManagedCommand)
-    if (cleaned.length === 0) {
-      delete nextHooks[eventName]
-    } else {
-      nextHooks[eventName] = cleaned
-    }
-  }
+  stripManagedHookEntries(nextHooks, isManagedCommand, managedEvents)
 
   for (const event of events) {
     const eventName = typeof event === 'string' ? event : event.eventName

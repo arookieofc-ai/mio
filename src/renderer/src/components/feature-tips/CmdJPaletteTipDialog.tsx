@@ -1,11 +1,11 @@
 import type { JSX } from 'react'
-import type { FeatureTip } from '../../../../shared/feature-education/feature-tips'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatShortcutLabel, useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { CmdJPaletteFeatureTipVisual } from './CmdJPaletteFeatureTipVisual'
 import { FeatureTipActions } from './FeatureTipActions'
 import { getLocalizedFeatureTipCopy } from './feature-tip-localized-copy'
 import {
+  type FeatureTipPromptProps,
   FeatureTipDialogFrame,
   FeatureTipLabel,
   FeatureTipSettingsLine
@@ -20,13 +20,7 @@ export function CmdJPaletteTipDialog({
   onPrimaryAction,
   onSkip,
   onRebindClick
-}: {
-  open: boolean
-  tip: FeatureTip
-  primaryBusy: boolean
-  onOpenChange: (open: boolean) => void
-  onPrimaryAction: () => void
-  onSkip: () => void
+}: FeatureTipPromptProps & {
   onRebindClick: () => void
 }): JSX.Element {
   const t = useTranslate()

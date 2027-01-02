@@ -7,7 +7,7 @@ import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { nullableTimestampMs as parseTimestamp } from '../../ai-vault/parsing/session-record-time'
 import { stripGrokUserQueryEnvelope } from '../../ai-vault/scanners/grok/session-scanner-grok-user-text'
-import { claudeContentBlocks, toolResultOutput } from './transcript-record-blocks'
+import { claudeContentBlocks, toolResultBlock, transcriptMessage } from './transcript-record-blocks'
 import { AGENT_SESSION_PASTED_IMAGE_SUFFIX_SOURCE } from '../../../shared/agent-session/agent-session-attachments'
 
 export function decodeGrokTranscriptLine(
@@ -41,24 +41,11 @@ export function decodeGrokTranscriptLine(
     }
     const rawBlocks = claudeContentBlocks(body.content)
     const blocks = type === 'user' ? rawBlocks.flatMap(normalizeGrokUserQueryBlock) : rawBlocks
-    if (blocks.length === 0) {
-      const toolBlocks = grokToolCallBlocks(body.tool_calls)
-      if (toolBlocks.length === 0) {
-        return null
-      }
-      return { id, role: 'assistant', blocks: toolBlocks, timestamp, source: 'transcript' }
+    if (type === 'user' && blocks.length > 0) {
+      return transcriptMessage(id, 'user', blocks, timestamp)
     }
-    if (type === 'assistant') {
-      const toolBlocks = grokToolCallBlocks(body.tool_calls)
-      return {
-        id,
-        role: 'assistant',
-        blocks: [...blocks, ...toolBlocks],
-        timestamp,
-        source: 'transcript'
-      }
-    }
-    return { id, role: 'user', blocks, timestamp, source: 'transcript' }
+    const reply = [...blocks, ...grokToolCallBlocks(body.tool_calls)]
+    return reply.length ? transcriptMessage(id, 'assistant', reply, timestamp) : null
   }
 
   if (type === 'reasoning') {
@@ -66,16 +53,7 @@ export function decodeGrokTranscriptLine(
       extractString(record.text) ??
       grokSummaryText(record.summary) ??
       extractString(asRecord(record.content)?.text)
-    if (!text?.trim()) {
-      return null
-    }
-    return {
-      id,
-      role: 'reasoning',
-      blocks: [{ type: 'text', text }],
-      timestamp,
-      source: 'transcript'
-    }
+    return text?.trim() ? transcriptMessage(id, 'reasoning', text, timestamp) : null
   }
 
   if (type === 'backend_tool_call' || type === 'tool_call') {
@@ -84,30 +62,14 @@ export function decodeGrokTranscriptLine(
       extractString(record.name) ??
       extractString(record.tool) ??
       'tool'
-    return {
-      id,
-      role: 'assistant',
-      blocks: [{ type: 'tool-call', name, input: record.kind ?? record.arguments ?? record.input }],
-      timestamp,
-      source: 'transcript'
-    }
+    const input = record.kind ?? record.arguments ?? record.input
+    return transcriptMessage(id, 'assistant', [{ type: 'tool-call', name, input }], timestamp)
   }
 
   if (type === 'tool_result') {
-    const output = toolResultOutput(record.content ?? record.output ?? record.result)
-    return {
-      id,
-      role: 'tool',
-      blocks: [
-        {
-          type: 'tool-result',
-          output,
-          ...(record.is_error === true || record.isError === true ? { isError: true } : {})
-        }
-      ],
-      timestamp,
-      source: 'transcript'
-    }
+    const output = record.content ?? record.output ?? record.result
+    const isError = record.is_error === true || record.isError === true
+    return transcriptMessage(id, 'tool', [toolResultBlock(output, null, isError)], timestamp)
   }
 
   return null

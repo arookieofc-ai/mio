@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 function validBaseUrl(value: string): boolean {
   if (!/^https?:\/\/[^\s{}\\?#]+$/i.test(value) || !URL.canParse(value)) {
@@ -32,16 +32,12 @@ export const ProviderModelId = lazyZodSchema(() =>
     .refine((id) => id !== 'constructor' && id !== 'prototype')
 )
 
-export const OpenCodeProviderSettings = lazyZodSchema(() =>
-  z.strictObject({
-    baseUrl: z.string().trim().max(2048).refine(validBaseUrl),
-    models: z.array(ProviderModelId).min(1).max(1024)
-  })
-)
+export const OpenCodeProviderSettings = lazyStrictZodObject(() => ({
+  baseUrl: z.string().trim().max(2048).refine(validBaseUrl),
+  models: z.array(ProviderModelId).min(1).max(1024)
+}))
 
-export const OpenCodeProviderReadParams = lazyZodSchema(() =>
-  z.strictObject({ accountId: z.uuid() })
-)
+export const OpenCodeProviderReadParams = lazyStrictZodObject(() => ({ accountId: z.uuid() }))
 
 export const ApiProvider = lazyZodSchema(() => z.enum(['claude', 'codex']))
 

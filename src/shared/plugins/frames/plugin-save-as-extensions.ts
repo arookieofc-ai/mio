@@ -121,15 +121,3 @@ export const PLUGIN_SAVE_AS_BLOCKED_EXTENSIONS: ReadonlySet<string> = new Set([
   'rpm',
   'appimage'
 ])
-
-/** The blocked extension of `name`, or null. Trailing dots and spaces (Windows strips them) count. */
-export function blockedPluginSaveAsExtension(name: string): string | null {
-  const base =
-    name
-      .replace(/[. ]+$/, '')
-      .split(/[\\/]/)
-      .at(-1) ?? ''
-  const dot = base.lastIndexOf('.')
-  const extension = dot > 0 ? base.slice(dot + 1).toLowerCase() : ''
-  return PLUGIN_SAVE_AS_BLOCKED_EXTENSIONS.has(extension) ? extension : null
-}

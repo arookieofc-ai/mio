@@ -279,7 +279,7 @@ export function fenceUnacknowledgedMailboxDeliveries(
   noteQuestionEdge({ kind: 'mailbox', mailbox: mailboxHandle })
 }
 
-const roleMailboxDeliveryMethods = {
+export const roleMailboxDeliveryMethods = {
   finalizeMailboxDelivery,
   getDeliveryRaw,
   getDeliveryMessages,
@@ -292,7 +292,3 @@ const roleMailboxDeliveryMethods = {
 }
 
 export type RoleMailboxDeliveryMethods = typeof roleMailboxDeliveryMethods
-
-export function attachRoleMailboxDelivery(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, roleMailboxDeliveryMethods)
-}

@@ -3,7 +3,6 @@ import { delimiter, win32 as pathWin32 } from 'node:path'
 import { spawnProcess } from '@mio/process-host'
 import { stripAnsiEscapeSequences } from '../../../shared/terminal/protocol/escape/ansi-escape-sequences'
 import type { ShellHydrationFailureReason } from '../../../shared/shell/launch/shell-path-hydration-types'
-import { resolveWindowsShellStartupFamily } from '../../../shared/shell/launch/windows-terminal-shell'
 import { SHELL_PATH_DELIMITER as DELIMITER, shellPathProbe } from './shell-path-probe'
 import { WindowsShellPathOwnership, createWindowsPathKey } from './windows-shell-path-ownership'
 import { bindShellProbeLifetime } from './shell-probe-lifetime'
@@ -30,31 +29,17 @@ const LAUNCH_PATH_KEY =
 const LAUNCH_PATH = process.env[LAUNCH_PATH_KEY] ?? null
 // Allow heavy rc files to recognize the probe and skip multiplexers/prompts.
 export const PROBE_MARKER_ENV_VAR = 'MIO_SHELL_PATH_PROBE'
-let launchPathOverride: { key: string; value: string } | null = null
-let configuredWindowsShell = 'powershell.exe'
-let configuredWindowsGitBashPath: string | null = null
-let configuredWindowsFallbackShell: string | null = null
-let windowsShellConfigurationVersion = 0
 const windowsPathOwnership = new WindowsShellPathOwnership()
 
 export function resolveProfileLoadingShell(): string | null {
   if (process.platform === 'win32') {
-    const family = resolveWindowsShellStartupFamily(configuredWindowsShell)
-    if (family === 'cmd') {
-      return null
-    }
-    if (family === 'posix') {
-      return configuredWindowsGitBashPath
-    }
-    const basename = pathWin32.basename(configuredWindowsShell).toLowerCase()
-    return basename === 'powershell.exe' || basename === 'pwsh.exe' ? configuredWindowsShell : null
+    return 'powershell.exe'
   }
   const shell = process.env.SHELL
   return shell?.length ? shell : process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash'
 }
 
-export const resolveProfileLoadingFallbackShell = (): string | null =>
-  configuredWindowsFallbackShell
+export const resolveProfileLoadingFallbackShell = (): string | null => null
 
 function parseCapturedPath(stdout: string, pathDelimiter: string = delimiter): string[] {
   // Why: rc-file banners and colored prompts can leak escapes into the captured output.
@@ -102,11 +87,7 @@ function applyLaunchPath(env: NodeJS.ProcessEnv, key: string, value: string | nu
 /** Copy `env` with Mio's launch PATH, so profiles add their entries to a clean PATH, not Mio's merged one. */
 export function withLaunchPath(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const next = { ...env }
-  applyLaunchPath(
-    next,
-    launchPathOverride?.key ?? LAUNCH_PATH_KEY,
-    launchPathOverride?.value ?? LAUNCH_PATH
-  )
+  applyLaunchPath(next, LAUNCH_PATH_KEY, LAUNCH_PATH)
   return next
 }
 
@@ -132,7 +113,6 @@ function spawnShellAndReadPath(shell: string): Promise<HydrationResult> {
         detached: probe.detached
       })
     } catch {
-      // Synchronous spawn failure (for example Store pwsh EPERM) must reach fallback selection.
       resolve({ segments: [], ok: false, failureReason: 'spawn_error' })
       return
     }
@@ -200,7 +180,6 @@ export function hydrateShellPath(options: HydrateOptions = {}): Promise<Hydratio
     return cached
   }
   const platform = process.platform
-  const configurationVersion = windowsShellConfigurationVersion
   const shell =
     options.shellOverride !== undefined ? options.shellOverride : resolveProfileLoadingShell()
   if (!shell) {
@@ -208,32 +187,19 @@ export function hydrateShellPath(options: HydrateOptions = {}): Promise<Hydratio
     return cached
   }
   const spawner = options.spawner ?? spawnShellAndReadPath
-  const fallbackShell = options.shellOverride === undefined ? configuredWindowsFallbackShell : null
   const probe = probeQueue.then(async () => {
     if (platform === 'win32') {
       windowsPathOwnership.restore(process.env)
     }
-    const result = await spawner(shell)
-    if (!result.ok && result.failureReason === 'spawn_error' && fallbackShell) {
-      return spawner(fallbackShell)
-    }
-    return result
+    return await spawner(shell)
   })
   // Rejected profiles must not block later refreshes or shell changes.
   probeQueue = probe.then(
     () => undefined,
     () => undefined
   )
-  const hydration = probe.then((result) => {
-    if (
-      platform === 'win32' &&
-      options.shellOverride === undefined &&
-      configurationVersion !== windowsShellConfigurationVersion
-    ) {
-      return hydrateShellPath()
-    }
-    return result
-  })
+  // Settle the queue before exposing the result to callers that can force another probe.
+  const hydration = probe.then((result) => result)
   cached = hydration
   // Evict rejected cache promises so later callers can re-probe.
   hydration.catch(() => {

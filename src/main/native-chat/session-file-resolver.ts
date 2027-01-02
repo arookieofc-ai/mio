@@ -118,16 +118,8 @@ export async function resolveSessionFilePath(
     }
   }
 
-  // Guest hook paths remain authoritative without attestation; never cross to host/other-distro ID matches.
-  if (hookPath && needsWslHostResolution(hookPath)) {
-    if (unavailable) {
-      throw unavailable
-    }
-    return null
-  }
-
-  // Attested WSL sessions cannot fall back to host or other-distro ID matches.
-  if (options.wslDistro?.trim()) {
+  // Guest paths and attested sessions must never fall back to host or other-distro ID matches.
+  if ((hookPath && needsWslHostResolution(hookPath)) || options.wslDistro?.trim()) {
     if (unavailable) {
       throw unavailable
     }
@@ -150,15 +142,12 @@ export async function resolveSessionFilePath(
 }
 
 async function resolveSessionFileById(
-  transcriptAgent: NativeChatTranscriptAgent,
+  transcriptAgent: Exclude<NativeChatTranscriptAgent, 'opencode'>,
   sessionId: string,
   options: ResolveSessionFileOptions,
   wslTier: boolean,
   signal?: AbortSignal
 ): Promise<string | null> {
-  if (transcriptAgent === 'opencode') {
-    return null
-  }
   const trimmedId = sessionId.trim()
   if (!trimmedId) {
     return null

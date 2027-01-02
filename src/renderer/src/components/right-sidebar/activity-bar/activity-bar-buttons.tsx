@@ -34,18 +34,7 @@ const LazyTopActivityOverflowMenuContent = lazyWithRetry(
   { reloadKey: 'top-activity-overflow-menu-content' }
 )
 
-export function TopActivityOverflowMenu({
-  items,
-  activeTab,
-  onSelect,
-  checksStatus,
-  arrangementItems,
-  activityBarPosition,
-  onChangeActivityBarPosition,
-  isBotPage,
-  stripItemIds,
-  inAppRail = false
-}: {
+export function TopActivityOverflowMenu(props: {
   arrangementItems: ActivityBarItem[]
   activityBarPosition: ActivityBarPosition
   onChangeActivityBarPosition: (position: ActivityBarPosition) => void
@@ -57,6 +46,7 @@ export function TopActivityOverflowMenu({
   onSelect: (tab: ActiveRightSidebarTab, fromKeyboard: boolean) => void
   checksStatus?: CheckStatus | null
 }): React.JSX.Element {
+  const { items, activeTab, checksStatus, inAppRail = false } = props
   const t = useTranslate()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const focusBeforeOpenRef = useRef<Element | null>(null)
@@ -138,13 +128,13 @@ export function TopActivityOverflowMenu({
           <LazyTopActivityOverflowMenuContent
             items={items}
             activeTab={activeTab}
-            onSelect={onSelect}
+            onSelect={props.onSelect}
             checksStatus={checksStatus}
-            arrangementItems={arrangementItems}
-            activityBarPosition={activityBarPosition}
-            onChangeActivityBarPosition={onChangeActivityBarPosition}
-            isBotPage={isBotPage}
-            stripItemIds={stripItemIds}
+            arrangementItems={props.arrangementItems}
+            activityBarPosition={props.activityBarPosition}
+            onChangeActivityBarPosition={props.onChangeActivityBarPosition}
+            isBotPage={props.isBotPage}
+            stripItemIds={props.stripItemIds}
             triggerRef={triggerRef}
             focusBeforeOpenRef={focusBeforeOpenRef}
           />

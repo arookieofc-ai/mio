@@ -234,14 +234,11 @@ export function recordCreatedWorkerTerminalCustody(
   }
 }
 
-export type WorkerDispatchAuthorityMethods = {
-  prepareStartingWorkerAuthority: typeof prepareStartingWorkerAuthority
-  recordCreatedWorkerTerminalCustody: typeof recordCreatedWorkerTerminalCustody
-}
-
-export function attachWorkerDispatchAuthority(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
+export function workerDispatchAuthorityMethods() {
+  return {
     prepareStartingWorkerAuthority,
     recordCreatedWorkerTerminalCustody
-  })
+  }
 }
+
+export type WorkerDispatchAuthorityMethods = ReturnType<typeof workerDispatchAuthorityMethods>

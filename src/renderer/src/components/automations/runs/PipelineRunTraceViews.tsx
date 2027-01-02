@@ -61,25 +61,7 @@ export function PipelineRunTraceViewSwitch({
 }
 
 /** Renders the active visual representation (topology, swimlanes, or flame timeline) for a run. */
-export function PipelineRunTraceCanvas({
-  view,
-  graph,
-  pipeline,
-  visits,
-  tasks,
-  workers,
-  target,
-  resolved,
-  detail,
-  activeDetail,
-  active,
-  stopped,
-  selectedNodeId,
-  selectedVisitId,
-  onSelectNode,
-  onSelectRound,
-  onSelectVisit
-}: {
+export function PipelineRunTraceCanvas(props: {
   view: PipelineTraceViewMode
   graph: PipelineGraph
   pipeline: PipelineExecution
@@ -98,14 +80,15 @@ export function PipelineRunTraceCanvas({
   onSelectRound: (taskId: string, nodeId: string) => void
   onSelectVisit: (taskId: string) => void
 }): React.JSX.Element {
+  const { view, pipeline, visits, tasks, workers, resolved, stopped } = props
   if (view === 'timeline' && visits.length > 0) {
     return (
       <PipelineRunFlameTimeline
         pipeline={pipeline}
         tasks={tasks}
         workers={workers}
-        selected={selectedVisitId}
-        onSelect={onSelectVisit}
+        selected={props.selectedVisitId}
+        onSelect={props.onSelectVisit}
       />
     )
   }
@@ -113,14 +96,14 @@ export function PipelineRunTraceCanvas({
   if (view === 'swimlanes' && visits.length > 0) {
     return (
       <PipelineHandoffSwimlanes
-        graph={graph}
+        graph={props.graph}
         visits={[...visits]}
         tasks={tasks}
         workers={workers}
         stopped={stopped === true ? (pipeline.stopped ?? 'Run stopped.') : stopped}
-        selectedNodeId={selectedNodeId}
-        onSelectNode={onSelectNode}
-        target={target}
+        selectedNodeId={props.selectedNodeId}
+        onSelectNode={props.onSelectNode}
+        target={props.target}
       />
     )
   }
@@ -131,24 +114,24 @@ export function PipelineRunTraceCanvas({
         pipeline={pipeline}
         tasks={tasks}
         workers={workers}
-        onSelect={onSelectVisit}
+        onSelect={props.onSelectVisit}
       />
     )
   }
 
   return (
     <PipelineTopology
-      graph={graph}
-      selected={selectedNodeId}
-      onSelect={onSelectNode}
-      detail={new Map([...detail, ...activeDetail])}
+      graph={props.graph}
+      selected={props.selectedNodeId}
+      onSelect={props.onSelectNode}
+      detail={new Map([...props.detail, ...props.activeDetail])}
       agents={
         new Map(Object.entries(resolved ?? {}).map(([id, execution]) => [id, execution.agent]))
       }
-      active={active}
+      active={props.active}
       visits={[...visits]}
       tasks={tasks}
-      onSelectRound={onSelectRound}
+      onSelectRound={props.onSelectRound}
     />
   )
 }

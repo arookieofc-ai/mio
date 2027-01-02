@@ -1,6 +1,7 @@
+import { isRecord } from '../../../validation/is-record'
 import type { ToolSnapshot } from '../../listener-event'
-import { deriveToolInputPreview, hasAnyOwnField, toolUpdate } from '../../tool-input-preview'
 import {
+  toolUpdateFromFields,
   readFirstString,
   readStopAssistantMessage,
   setToolOutputFromHookResponse
@@ -40,11 +41,10 @@ export function readDroidToolRiskLevel(hookPayload: Record<string, unknown>): st
 
   for (const key of ['tool_input', 'input', 'arguments'] as const) {
     const value = hookPayload[key]
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    if (!isRecord(value)) {
       continue
     }
-    const record = value as Record<string, unknown>
-    const nestedRisk = readFirstString(record, riskFields)
+    const nestedRisk = readFirstString(value, riskFields)
     if (nestedRisk) {
       return nestedRisk
     }
@@ -62,14 +62,7 @@ export function extractDroidToolFields(
 ): ToolSnapshot {
   if (eventName === 'PreToolUse' || eventName === 'PostToolUse') {
     const toolName = readFirstString(hookPayload, ['tool_name', 'name'])
-    const toolInput =
-      deriveToolInputPreview(toolName, hookPayload.tool_input) ??
-      deriveToolInputPreview(toolName, hookPayload.input) ??
-      deriveToolInputPreview(toolName, hookPayload.arguments)
-    const update: ToolSnapshot = toolUpdate(
-      { toolName, toolInput },
-      { hasToolInputField: hasAnyOwnField(hookPayload, ['tool_input', 'input', 'arguments']) }
-    )
+    const update = toolUpdateFromFields(toolName, hookPayload, ['tool_input', 'input', 'arguments'])
     if (eventName === 'PostToolUse') {
       setToolOutputFromHookResponse(update, hookPayload)
     }

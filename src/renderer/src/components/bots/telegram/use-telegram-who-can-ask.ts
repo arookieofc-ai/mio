@@ -15,6 +15,7 @@ import {
   normalizeTelegramUsername
 } from '../../../../../shared/connector-bot-telegram-contract'
 import type { BotWhoCanAskService } from '../BotWhoCanAskList'
+import { orphanedConnectorMembers, workspaceWhoCanAskCopy } from '../who-can-ask-workspace-copy'
 import { botTelegramErrorMessage } from './bot-telegram-copy'
 
 /**
@@ -48,9 +49,7 @@ export function useTelegramWhoCanAsk(bot: Bot, telegramBot?: BotTelegramLink): B
     (): BotWhoCanAskService => ({
       listed: (members) =>
         telegramBotId === null
-          ? botMembersFrom(members, 'telegram').filter(
-              (member) => !liveBotIds.has(member.workspaceId ?? '')
-            )
+          ? orphanedConnectorMembers(members, 'telegram', liveBotIds)
           : botMembersFrom(members, 'telegram').filter(
               (member) => member.workspaceId === telegramBotId
             ),
@@ -85,23 +84,15 @@ export function useTelegramWhoCanAsk(bot: Bot, telegramBot?: BotTelegramLink): B
                 : { ok: false as const, error: result.error }
             },
       errorMessage: (code) => botTelegramErrorMessage(code, hostName),
-      searchPlaceholder: t('bots.whoCanAsk.searchIn', 'Search people in {{workspace}}', {
-        workspace: handle
-      }),
-      peopleHeading: t('bots.whoCanAsk.peopleIn', 'People in {{workspace}}', {
-        workspace: handle
-      }),
-      noMatch: (query) => ({
-        title: t('bots.whoCanAsk.noOneNamed', 'No one named “{{query}}” in {{workspace}}', {
-          query,
-          workspace: handle
-        }),
-        detail: t(
+      ...workspaceWhoCanAskCopy(
+        t,
+        handle,
+        t(
           'bots.telegram.whoCanAsk.noMatchDetail',
           'People who have talked to {{handle}} can be added. Anyone else gets a public reply to ask you.',
           { handle }
         )
-      }),
+      ),
       ownerId,
       ownerName,
       kind: 'telegram',

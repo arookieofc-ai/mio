@@ -4,7 +4,6 @@ import type {
   RuntimeTerminalPromptDelivery,
   RuntimeTerminalSend
 } from '../../../../shared/terminal/runtime/runtime-terminal-send-contract'
-import type { AgentTransitionDetector } from '../../../agent-hooks/observations/agent-transition-detector'
 import { MioRuntimeWithWriteTerminalAgentPrompt } from './terminal-agent-prompt'
 import {
   AgentPromptPermissionReturnedError,
@@ -12,8 +11,6 @@ import {
 } from './agent-prompt-permission-hold'
 
 export abstract class MioRuntimeWithSubmitTerminalAgentPrompt extends MioRuntimeWithWriteTerminalAgentPrompt {
-  abstract readonly agentTransitions: Pick<AgentTransitionDetector, 'subscribe'>
-
   /** Every prompt write judges a restored permission wait on the screen as it is now (#35962). */
   protected override writeTerminalAgentPrompt(
     handle: string,

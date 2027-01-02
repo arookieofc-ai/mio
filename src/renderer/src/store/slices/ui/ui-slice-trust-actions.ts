@@ -1,3 +1,4 @@
+import type { PersistedUIState } from '../../../../../shared/mio-profiles/persisted-ui-state-types'
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import { getSetupScriptPromptDismissalKey } from '../../../runtime/repo-hooks/setup-script-prompt'
 import {
@@ -5,7 +6,22 @@ import {
   withMioHookScriptConfirmed
 } from '../../../../../shared/workspace-setup/hooks/mio-hook-trust-entries'
 
+type NoticeFlag = Extract<
+  keyof UISlice & keyof PersistedUIState,
+  `${string}Dismissed` | `${string}NoticeSeen`
+>
+
 export function createUiTrustActions(set: UISliceSet, _get: UISliceGet): Partial<UISlice> {
+  function markSeen(flag: NoticeFlag) {
+    return set((state) => {
+      if (state[flag]) {
+        return state
+      }
+      window.api.ui.set({ [flag]: true }).catch(console.error)
+      return { [flag]: true }
+    })
+  }
+
   return {
     trustedMioHooks: {},
     markMioHookScriptConfirmed: (repoId, kind, contentHash) =>
@@ -83,99 +99,30 @@ export function createUiTrustActions(set: UISliceSet, _get: UISliceGet): Partial
         return { browserImportHintHidden: hidden }
       }),
     mobileEmulatorTabIntroDismissed: false,
-    dismissMobileEmulatorTabIntro: () =>
-      set((s) => {
-        if (s.mobileEmulatorTabIntroDismissed) {
-          return s
-        }
-        window.api.ui.set({ mobileEmulatorTabIntroDismissed: true }).catch(console.error)
-        return { mobileEmulatorTabIntroDismissed: true }
-      }),
+    dismissMobileEmulatorTabIntro: () => markSeen('mobileEmulatorTabIntroDismissed'),
     mobileEmulatorAgentSetupDismissed: false,
-    dismissMobileEmulatorAgentSetup: () =>
-      set((s) => {
-        if (s.mobileEmulatorAgentSetupDismissed) {
-          return s
-        }
-        window.api.ui.set({ mobileEmulatorAgentSetupDismissed: true }).catch(console.error)
-        return { mobileEmulatorAgentSetupDismissed: true }
-      }),
+    dismissMobileEmulatorAgentSetup: () => markSeen('mobileEmulatorAgentSetupDismissed'),
     projectOrderManualDefaultNoticeDismissed: true,
     dismissProjectOrderManualDefaultNotice: () =>
-      set((s) => {
-        if (s.projectOrderManualDefaultNoticeDismissed) {
-          return s
-        }
-        window.api.ui.set({ projectOrderManualDefaultNoticeDismissed: true }).catch(console.error)
-        return { projectOrderManualDefaultNoticeDismissed: true }
-      }),
+      markSeen('projectOrderManualDefaultNoticeDismissed'),
     // Why: default true so pre-hydration / new sessions never flash the change notice before persistence resolves.
     usagePercentageDisplayChangeNoticeDismissed: true,
     dismissUsagePercentageDisplayChangeNotice: () =>
-      set((s) => {
-        if (s.usagePercentageDisplayChangeNoticeDismissed) {
-          return s
-        }
-        window.api.ui
-          .set({ usagePercentageDisplayChangeNoticeDismissed: true })
-          .catch(console.error)
-        return { usagePercentageDisplayChangeNoticeDismissed: true }
-      }),
+      markSeen('usagePercentageDisplayChangeNoticeDismissed'),
     statusBarCompactChangeNoticeDismissed: true,
-    dismissStatusBarCompactChangeNotice: () =>
-      set((s) => {
-        if (s.statusBarCompactChangeNoticeDismissed) {
-          return s
-        }
-        window.api.ui.set({ statusBarCompactChangeNoticeDismissed: true }).catch(console.error)
-        return { statusBarCompactChangeNoticeDismissed: true }
-      }),
+    dismissStatusBarCompactChangeNotice: () => markSeen('statusBarCompactChangeNoticeDismissed'),
     usageEmptyStateDismissed: false,
-    dismissUsageEmptyState: () =>
-      set((s) => {
-        if (s.usageEmptyStateDismissed) {
-          return s
-        }
-        window.api.ui.set({ usageEmptyStateDismissed: true }).catch(console.error)
-        return { usageEmptyStateDismissed: true }
-      }),
+    dismissUsageEmptyState: () => markSeen('usageEmptyStateDismissed'),
     // Why default true: nothing may toast before hydration reads the persisted flag.
     codexTerminalServerIsolationNoticeSeen: true,
     markCodexTerminalServerIsolationNoticeSeen: () =>
-      set((s) => {
-        if (s.codexTerminalServerIsolationNoticeSeen) {
-          return s
-        }
-        window.api.ui.set({ codexTerminalServerIsolationNoticeSeen: true }).catch(console.error)
-        return { codexTerminalServerIsolationNoticeSeen: true }
-      }),
+      markSeen('codexTerminalServerIsolationNoticeSeen'),
     codexSharedSettingsNoticeSeen: true,
-    markCodexSharedSettingsNoticeSeen: () =>
-      set((s) => {
-        if (s.codexSharedSettingsNoticeSeen) {
-          return s
-        }
-        window.api.ui.set({ codexSharedSettingsNoticeSeen: true }).catch(console.error)
-        return { codexSharedSettingsNoticeSeen: true }
-      }),
+    markCodexSharedSettingsNoticeSeen: () => markSeen('codexSharedSettingsNoticeSeen'),
     worktreeCardsUpdateNoticeSeen: true,
-    markWorktreeCardsUpdateNoticeSeen: () =>
-      set((s) => {
-        if (s.worktreeCardsUpdateNoticeSeen) {
-          return s
-        }
-        window.api.ui.set({ worktreeCardsUpdateNoticeSeen: true }).catch(console.error)
-        return { worktreeCardsUpdateNoticeSeen: true }
-      }),
+    markWorktreeCardsUpdateNoticeSeen: () => markSeen('worktreeCardsUpdateNoticeSeen'),
     worktreeCardsIntroNoticeSeen: true,
-    markWorktreeCardsIntroNoticeSeen: () =>
-      set((s) => {
-        if (s.worktreeCardsIntroNoticeSeen) {
-          return s
-        }
-        window.api.ui.set({ worktreeCardsIntroNoticeSeen: true }).catch(console.error)
-        return { worktreeCardsIntroNoticeSeen: true }
-      }),
+    markWorktreeCardsIntroNoticeSeen: () => markSeen('worktreeCardsIntroNoticeSeen'),
     worktreeCardsIntroChoice: null,
     setWorktreeCardsIntroChoice: (choice) => set({ worktreeCardsIntroChoice: choice }),
     worktreeCardsIntroKeptHintOpen: false,
@@ -190,13 +137,6 @@ export function createUiTrustActions(set: UISliceSet, _get: UISliceGet): Partial
         return { threadsStatusTipSeen: true }
       }),
     claudeDiffPanelNoticeSeen: true,
-    markClaudeDiffPanelNoticeSeen: () =>
-      set((s) => {
-        if (s.claudeDiffPanelNoticeSeen) {
-          return s
-        }
-        window.api.ui.set({ claudeDiffPanelNoticeSeen: true }).catch(console.error)
-        return { claudeDiffPanelNoticeSeen: true }
-      })
+    markClaudeDiffPanelNoticeSeen: () => markSeen('claudeDiffPanelNoticeSeen')
   }
 }

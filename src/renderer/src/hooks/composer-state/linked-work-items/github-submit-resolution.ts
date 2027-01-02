@@ -1,17 +1,4 @@
-import type { ComposerModel } from '../composer-model'
-import type { ComposerLinkedWorkItemSelectionField } from './composer-linked-work-item-selection-fields'
-
-type GitHubSubmitResolutionInput = Pick<
-  ComposerModel,
-  | ComposerLinkedWorkItemSelectionField
-  | 'folderSourceRepos'
-  | 'selectedRepo'
-  | 'selectedRepoGitHubSourceContext'
-  | 'selectedRepoIsGit'
-  | 'setBaseBranchNamesWorkspace'
-  | 'settings'
->
-
+import type { ComposerTargetState } from '../composer-target-state-contract'
 import { useCallback } from 'react'
 import { resolveGitHubWorkItemIdentity } from '../../../../../shared/new-workspace/github-work-item-identity'
 import { getWorkspaceSourceProvider } from '../../../../../shared/new-workspace/workspace-source'
@@ -38,17 +25,18 @@ import {
 
 import { getUnresolvedSmartGitHubSubmitMessage } from './github-submit-unresolved-message'
 
-export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
+export function useGitHubSubmitResolution(targetState: ComposerTargetState) {
+  const { folderSourceRepos, isProjectGroupTarget, selectedRepo, selectedRepoIsGit } =
+    targetState.runtimeTargetSelection
   const {
-    branchAutoNameRef,
-    folderSourceRepos,
-    isProjectGroupTarget,
-    lastAutoNameRef,
     linkedWorkItem,
     name,
-    selectedRepo,
     selectedRepoGitHubSourceContext,
-    selectedRepoIsGit,
+    setLinkedTaskSourceContext,
+    setLinkedWorkItem,
+    setName
+  } = targetState.sourceContextState
+  const {
     setBaseBranch,
     setBaseBranchNamesWorkspace,
     setBranchNameOverride,
@@ -59,13 +47,11 @@ export function useGitHubSubmitResolution(input: GitHubSubmitResolutionInput) {
     setLinkedGitLabMR,
     setLinkedIssue,
     setLinkedPR,
-    setLinkedTaskSourceContext,
-    setLinkedWorkItem,
-    setName,
     setPushTarget,
-    setStartFromResetHint,
-    smartSourceSelectionRef
-  } = input
+    setStartFromResetHint
+  } = targetState.workspaceIdentityState
+  const { branchAutoNameRef, lastAutoNameRef, smartSourceSelectionRef } =
+    targetState.asyncComposerState
 
   const resolvePendingSmartGitHubSubmit =
     useCallback(async (): Promise<PendingSmartGitHubSubmitResolution> => {

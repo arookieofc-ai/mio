@@ -7,84 +7,58 @@ import type {
   BrowserInterceptedRequest,
   BrowserNetworkLogResult
 } from '../../shared/browser/runtime/runtime-browser-contracts'
-import type { CommandHandler } from '../dispatch/dispatch'
-import { printResult } from '../output/command-result-output'
+import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import { getOptionalPositiveIntegerFlag, getOptionalStringFlag } from '../arguments/flags'
-import { getBrowserCommandTarget } from './browser-command-target'
+import { pageAction } from './browser-page-action'
+
+function captureLimit(flags: HandlerContext['flags']) {
+  const limit = getOptionalPositiveIntegerFlag(flags, 'limit')
+  return limit === undefined ? {} : { limit }
+}
 
 export const BROWSER_CAPTURE_HANDLERS: Record<string, CommandHandler> = {
-  'intercept enable': async ({ flags, client, cwd, json }) => {
-    const params: Record<string, unknown> = {}
-    const patternsStr = getOptionalStringFlag(flags, 'patterns')
-    if (patternsStr) {
-      params.patterns = patternsStr.split(',').map((p) => p.trim())
+  'intercept enable': pageAction<BrowserInterceptEnableResult>(
+    'browser.intercept.enable',
+    (v) => `Interception enabled for: ${(v.patterns ?? []).join(', ') || '*'}`,
+    (flags) => {
+      const patterns = getOptionalStringFlag(flags, 'patterns')
+      return patterns ? { patterns: patterns.split(',').map((p) => p.trim()) } : {}
     }
-    Object.assign(params, await getBrowserCommandTarget(flags, cwd, client))
-    const result = await client.call<BrowserInterceptEnableResult>(
-      'browser.intercept.enable',
-      params
-    )
-    printResult(
-      result,
-      json,
-      (v) => `Interception enabled for: ${(v.patterns ?? []).join(', ') || '*'}`
-    )
-  },
-  'intercept disable': async ({ flags, client, cwd, json }) => {
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserInterceptDisableResult>(
-      'browser.intercept.disable',
-      target
-    )
-    printResult(result, json, () => 'Interception disabled')
-  },
-  'intercept list': async ({ flags, client, cwd, json }) => {
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<{ requests: BrowserInterceptedRequest[] }>(
-      'browser.intercept.list',
-      target
-    )
-    printResult(result, json, (v) => {
+  ),
+  'intercept disable': pageAction<BrowserInterceptDisableResult>(
+    'browser.intercept.disable',
+    () => 'Interception disabled'
+  ),
+  'intercept list': pageAction<{ requests: BrowserInterceptedRequest[] }>(
+    'browser.intercept.list',
+    (v) => {
       if (v.requests.length === 0) {
         return 'No paused requests'
       }
       return v.requests.map((r) => `[${r.id}] ${r.method} ${r.url} (${r.resourceType})`).join('\n')
-    })
-  },
-  'capture start': async ({ flags, client, cwd, json }) => {
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserCaptureStartResult>('browser.capture.start', target)
-    printResult(result, json, () => 'Capture started (console + network)')
-  },
-  'capture stop': async ({ flags, client, cwd, json }) => {
-    const target = await getBrowserCommandTarget(flags, cwd, client)
-    const result = await client.call<BrowserCaptureStopResult>('browser.capture.stop', target)
-    printResult(result, json, () => 'Capture stopped')
-  },
-  console: async ({ flags, client, cwd, json }) => {
-    const params: Record<string, unknown> = {}
-    const limit = getOptionalPositiveIntegerFlag(flags, 'limit')
-    if (limit !== undefined) {
-      params.limit = limit
     }
-    Object.assign(params, await getBrowserCommandTarget(flags, cwd, client))
-    const result = await client.call<BrowserConsoleResult>('browser.console', params)
-    printResult(result, json, (v) => {
+  ),
+  'capture start': pageAction<BrowserCaptureStartResult>(
+    'browser.capture.start',
+    () => 'Capture started (console + network)'
+  ),
+  'capture stop': pageAction<BrowserCaptureStopResult>(
+    'browser.capture.stop',
+    () => 'Capture stopped'
+  ),
+  console: pageAction<BrowserConsoleResult>(
+    'browser.console',
+    (v) => {
       if (v.entries.length === 0) {
         return 'No console entries'
       }
       return v.entries.map((e) => `[${e.level}] ${e.text}`).join('\n')
-    })
-  },
-  network: async ({ flags, client, cwd, json }) => {
-    const params: Record<string, unknown> = {}
-    const limit = getOptionalPositiveIntegerFlag(flags, 'limit')
-    if (limit !== undefined) {
-      params.limit = limit
-    }
-    Object.assign(params, await getBrowserCommandTarget(flags, cwd, client))
-    const result = await client.call<BrowserNetworkLogResult>('browser.network', params)
-    printResult(result, json, (v) => {
+    },
+    captureLimit
+  ),
+  network: pageAction<BrowserNetworkLogResult>(
+    'browser.network',
+    (v) => {
       if (v.entries.length === 0) {
         return 'No network entries'
       }
@@ -93,6 +67,7 @@ export const BROWSER_CAPTURE_HANDLERS: Record<string, CommandHandler> = {
           (e) => `${e.status ?? '-'} ${e.method} ${e.url}${e.mimeType ? ` (${e.mimeType})` : ''}`
         )
         .join('\n')
-    })
-  }
+    },
+    captureLimit
+  )
 }

@@ -15,7 +15,12 @@ import type {
   ContinueRebaseResult,
   RebaseFromBaseResult
 } from '../../../git/status/git-status-types'
-import type { GitPushTarget } from '../../../worktree/types'
+import type {
+  GitWorktreeArgs,
+  GitRemoteArgs,
+  GitCommitArgs,
+  GitFileArgs
+} from './git-worktree-args'
 import type { GitStageWorktreeScope } from '../../../git/paths/git-stage-worktree-scope'
 import type { ConflictResolution } from '../../../source-control/listing/source-control-entry-actions'
 import type { HostedReviewProvider } from '../../../source-control/hosted-review/hosted-review-contracts'
@@ -23,124 +28,85 @@ import type { ResolvedSourceControlAiGenerationParams } from '../../../source-co
 import type { SourceControlAiSettings } from '../../../source-control/ai/settings/source-control-ai-settings-types'
 import type { TextGenerationFailureFields } from '../../../text-generation/text-generation-failure-copy'
 
+type GitFileListArgs = GitWorktreeArgs & {
+  filePaths: string[]
+}
+
+type GitSequencerArgs = GitWorktreeArgs & {
+  operation: GitCommitAction
+}
+
+type GitGenerationArgs = GitWorktreeArgs & {
+  /** Raw (unstripped) worktree meta key; validated against worktreePath in main. */
+  worktreeId?: string
+  repoId?: string
+  sourceControlAiResolvedParams?: ResolvedSourceControlAiGenerationParams
+  sourceControlAi?: SourceControlAiSettings
+  agentCmdOverrides?: Partial<Record<TuiAgent, string>>
+}
+
 export type GitOperationApi = {
   appendGitignore: (args: { worktreePath: string; folderName: string }) => Promise<boolean>
-  abortMerge: (
-    args: { worktreePath: string; connectionId?: string } & GitAbortOperationRequest
-  ) => Promise<void>
-  abortRebase: (
-    args: { worktreePath: string; connectionId?: string } & GitAbortOperationRequest
-  ) => Promise<void>
+  abortMerge: (args: GitWorktreeArgs & GitAbortOperationRequest) => Promise<void>
+  abortRebase: (args: GitWorktreeArgs & GitAbortOperationRequest) => Promise<void>
   continueRebase: (
-    args: {
-      worktreePath: string
-      connectionId?: string
+    args: GitWorktreeArgs & {
       action?: ContinueRebaseAction
     } & ContinueRebaseRequest
   ) => Promise<ContinueRebaseResult>
-  rebaseAutoStash: (args: { worktreePath: string; connectionId?: string }) => Promise<boolean>
-  fetch: (args: {
-    worktreePath: string
-    connectionId?: string
-    pushTarget?: GitPushTarget
-  }) => Promise<void>
-  syncFork: (args: {
-    worktreePath: string
-    connectionId?: string
-    expectedUpstream: GitForkSyncExpectedUpstream
-  }) => Promise<GitForkSyncResult>
-  push: (args: {
-    worktreePath: string
-    publish?: boolean
-    forceWithLease?: boolean
-    connectionId?: string
-    pushTarget?: GitPushTarget
-  }) => Promise<void>
-  pull: (args: {
-    worktreePath: string
-    connectionId?: string
-    pushTarget?: GitPushTarget
-  }) => Promise<void>
-  fastForward: (args: {
-    worktreePath: string
-    connectionId?: string
-    pushTarget?: GitPushTarget
-  }) => Promise<void>
-  rebaseFromBase: (args: {
-    worktreePath: string
-    baseRef: string
-    connectionId?: string
-  }) => Promise<RebaseFromBaseResult>
-  commit: (args: {
-    worktreePath: string
-    message: string
-    connectionId?: string
-  }) => Promise<{ success: boolean; error?: string }>
-  createBranch: (args: {
-    worktreePath: string
-    name: string
-    startPoint: string
-    connectionId?: string
-  }) => Promise<GitCommitActionResult>
-  cherryPick: (args: {
-    worktreePath: string
-    commitId: string
-    connectionId?: string
-  }) => Promise<GitCommitActionResult>
-  revert: (args: {
-    worktreePath: string
-    commitId: string
-    connectionId?: string
-  }) => Promise<GitCommitActionResult>
-  sequencerAbort: (
-    args: {
-      worktreePath: string
-      operation: GitCommitAction
-      connectionId?: string
-    } & GitAbortOperationRequest
+  rebaseAutoStash: (args: GitWorktreeArgs) => Promise<boolean>
+  fetch: (args: GitRemoteArgs) => Promise<void>
+  syncFork: (
+    args: GitWorktreeArgs & {
+      expectedUpstream: GitForkSyncExpectedUpstream
+    }
+  ) => Promise<GitForkSyncResult>
+  push: (
+    args: GitRemoteArgs & {
+      publish?: boolean
+      forceWithLease?: boolean
+    }
   ) => Promise<void>
-  sequencerContinue: (args: {
-    worktreePath: string
-    operation: GitCommitAction
-    connectionId?: string
-  }) => Promise<GitCommitActionResult | void>
-  completeMerge: (args: {
-    worktreePath: string
-    connectionId?: string
-  }) => Promise<{ success: boolean; error?: string }>
-  generateCommitMessage: (args: {
-    worktreePath: string
-    /** Raw (unstripped) worktree meta key; validated against worktreePath in main. */
-    worktreeId?: string
-    repoId?: string
-    connectionId?: string
-    sourceControlAiResolvedParams?: ResolvedSourceControlAiGenerationParams
-    sourceControlAi?: SourceControlAiSettings
-    agentCmdOverrides?: Partial<Record<TuiAgent, string>>
-  }) => Promise<
+  pull: (args: GitRemoteArgs) => Promise<void>
+  fastForward: (args: GitRemoteArgs) => Promise<void>
+  rebaseFromBase: (
+    args: GitWorktreeArgs & {
+      baseRef: string
+    }
+  ) => Promise<RebaseFromBaseResult>
+  commit: (
+    args: GitWorktreeArgs & {
+      message: string
+    }
+  ) => Promise<{ success: boolean; error?: string }>
+  createBranch: (
+    args: GitWorktreeArgs & {
+      name: string
+      startPoint: string
+    }
+  ) => Promise<GitCommitActionResult>
+  cherryPick: (args: GitCommitArgs) => Promise<GitCommitActionResult>
+  revert: (args: GitCommitArgs) => Promise<GitCommitActionResult>
+  sequencerAbort: (args: GitSequencerArgs & GitAbortOperationRequest) => Promise<void>
+  sequencerContinue: (args: GitSequencerArgs) => Promise<GitCommitActionResult | void>
+  completeMerge: (args: GitWorktreeArgs) => Promise<{ success: boolean; error?: string }>
+  generateCommitMessage: (
+    args: GitGenerationArgs
+  ) => Promise<
     | { success: true; message: string; agentLabel?: string }
     | ({ success: false; canceled?: boolean } & TextGenerationFailureFields)
   >
-  cancelGenerateCommitMessage: (args: {
-    worktreePath: string
-    connectionId?: string
-  }) => Promise<void>
-  generatePullRequestFields: (args: {
-    worktreePath: string
-    /** Raw (unstripped) worktree meta key; validated against worktreePath in main. */
-    worktreeId?: string
-    repoId?: string
-    base: string
-    title: string
-    body: string
-    draft: boolean
-    provider?: HostedReviewProvider
-    useTemplate?: boolean
-    connectionId?: string
-    sourceControlAiResolvedParams?: ResolvedSourceControlAiGenerationParams
-    sourceControlAi?: SourceControlAiSettings
-    agentCmdOverrides?: Partial<Record<TuiAgent, string>>
-  }) => Promise<
+  cancelGenerateCommitMessage: (args: GitWorktreeArgs) => Promise<void>
+  generatePullRequestFields: (
+    args: GitGenerationArgs & {
+      base: string
+      title: string
+      body: string
+      draft: boolean
+      provider?: HostedReviewProvider
+      useTemplate?: boolean
+    }
+  ) => Promise<
     | {
         success: true
         fields: { base: string; title: string; body: string; draft: boolean }
@@ -153,42 +119,24 @@ export type GitOperationApi = {
         branchChangedByPreparation?: boolean
       } & TextGenerationFailureFields)
   >
-  cancelGeneratePullRequestFields: (args: {
-    worktreePath: string
-    connectionId?: string
-  }) => Promise<void>
-  stage: (args: { worktreePath: string; filePath: string; connectionId?: string }) => Promise<void>
-  resolveConflict: (args: {
-    worktreePath: string
-    filePath: string
-    resolution: ConflictResolution
-    connectionId?: string
-  }) => Promise<void>
-  bulkStage: (args: {
-    worktreePath: string
-    filePaths: string[]
-    connectionId?: string
-    scope?: GitStageWorktreeScope
-  }) => Promise<void>
-  unstage: (args: {
-    worktreePath: string
-    filePath: string
-    connectionId?: string
-  }) => Promise<void>
-  bulkUnstage: (args: {
-    worktreePath: string
-    filePaths: string[]
-    connectionId?: string
-  }) => Promise<void>
-  discard: (args: {
-    worktreePath: string
-    filePath: string
-    connectionId?: string
-  }) => Promise<void>
-  bulkDiscard: (args: {
-    worktreePath: string
-    filePaths: string[]
-    connectionId?: string
-    stagedPaths?: string[]
-  }) => Promise<void | BulkDiscardReply>
+  cancelGeneratePullRequestFields: (args: GitWorktreeArgs) => Promise<void>
+  stage: (args: GitFileArgs) => Promise<void>
+  resolveConflict: (
+    args: GitFileArgs & {
+      resolution: ConflictResolution
+    }
+  ) => Promise<void>
+  bulkStage: (
+    args: GitFileListArgs & {
+      scope?: GitStageWorktreeScope
+    }
+  ) => Promise<void>
+  unstage: (args: GitFileArgs) => Promise<void>
+  bulkUnstage: (args: GitFileListArgs) => Promise<void>
+  discard: (args: GitFileArgs) => Promise<void>
+  bulkDiscard: (
+    args: GitFileListArgs & {
+      stagedPaths?: string[]
+    }
+  ) => Promise<void | BulkDiscardReply>
 }

@@ -11,7 +11,7 @@ import {
 import type { HostAccountSignInTransport } from '../../../../src/shared/agent-accounts/host-account-sign-in-run'
 import { CODEX_LOGIN_CANCELLED_MESSAGE } from '../../../../src/shared/agent-accounts/codex/codex-auth-errors'
 import { translate } from '../../i18n/mobile-i18n'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { RpcResponse } from '../../transport/rpc/rpc-wire-types'
@@ -51,15 +51,10 @@ function statusOperation<
     | 'accounts.hostSignInSubmitCode'
     | 'accounts.hostSignInCancel'
 >(method: Method) {
-  return bindDeferredRpcOperation(
-    defineRpcOperation({
-      name: method,
-      method,
-      acceptance: 'require-result-or-throw-message',
-      barrier: 'after-caller-barrier',
-      read: rpcResultVariant('host-account-sign-in-status', StatusSchema)
-    })
-  )
+  return deferredRpc.requireResultOrThrowMessage({
+    method,
+    read: rpcResultVariant('host-account-sign-in-status', StatusSchema)
+  })
 }
 
 const signInStart = statusOperation('accounts.hostSignInStart')
@@ -93,15 +88,10 @@ const NativeStatusSchema = StatusSchema.pick({
 })
 
 function nativeOperation<Method extends NativeCliSignInRequest[0]>(method: Method) {
-  return bindDeferredRpcOperation(
-    defineRpcOperation({
-      name: method,
-      method,
-      acceptance: 'require-result-or-throw-message',
-      barrier: 'after-caller-barrier',
-      read: rpcResultVariant('native-cli-sign-in-status', NativeStatusSchema)
-    })
-  )
+  return deferredRpc.requireResultOrThrowMessage({
+    method,
+    read: rpcResultVariant('native-cli-sign-in-status', NativeStatusSchema)
+  })
 }
 
 const nativeStart = nativeOperation('accounts.nativeCliSignInStart')

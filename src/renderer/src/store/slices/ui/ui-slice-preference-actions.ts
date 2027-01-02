@@ -1,3 +1,4 @@
+import { setThenPersist, persistThenSet } from './ui-preference-writes'
 import {
   DEFAULT_STATUS_BAR_USAGE_FORMAT,
   normalizeStatusBarUsageFormat
@@ -88,11 +89,8 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
       })
     },
     workspaceHostOrder: [],
-    setWorkspaceHostOrder: (ids) => {
-      const workspaceHostOrder = normalizeExecutionHostOrder(ids)
-      set({ workspaceHostOrder })
-      window.api.ui.set({ workspaceHostOrder }).catch(console.error)
-    },
+    setWorkspaceHostOrder: (ids) =>
+      setThenPersist(set, { workspaceHostOrder: normalizeExecutionHostOrder(ids) }),
     automationHostFilter: ALL_AUTOMATION_HOSTS_FILTER,
     setAutomationHostFilter: (filter) => {
       window.api.ui
@@ -217,50 +215,30 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
     },
     setWorktreeCardProperties: (properties) => {
       const normalized = normalizeWorktreeCardProperties(properties)
-      set({ worktreeCardProperties: normalized, _worktreeCardModeDefaulted: false })
-      window.api.ui
-        .set({ worktreeCardProperties: normalized, _worktreeCardModeDefaulted: false })
-        .catch(console.error)
+      setThenPersist(set, { worktreeCardProperties: normalized, _worktreeCardModeDefaulted: false })
     },
     showAgentModels: true,
-    setShowAgentModels: (show) => {
-      set({ showAgentModels: show })
-      window.api.ui.set({ showAgentModels: show }).catch(console.error)
-    },
+    setShowAgentModels: (show) => setThenPersist(set, { showAgentModels: show }),
     agentActivityDisplayMode: DEFAULT_AGENT_ACTIVITY_DISPLAY_MODE,
-    setAgentActivityDisplayMode: (mode) => {
-      const normalized = normalizeAgentActivityDisplayMode(mode)
-      window.api.ui.set({ agentActivityDisplayMode: normalized }).catch(console.error)
-      set({ agentActivityDisplayMode: normalized })
-    },
+    setAgentActivityDisplayMode: (mode) =>
+      persistThenSet(set, { agentActivityDisplayMode: normalizeAgentActivityDisplayMode(mode) }),
 
     workspaceStatuses: cloneDefaultWorkspaceStatuses(),
-    setWorkspaceStatuses: (statuses) => {
-      const normalized = normalizeWorkspaceStatuses(statuses)
-      window.api.ui.set({ workspaceStatuses: normalized }).catch(console.error)
-      set({ workspaceStatuses: normalized })
-    },
+    setWorkspaceStatuses: (statuses) =>
+      persistThenSet(set, { workspaceStatuses: normalizeWorkspaceStatuses(statuses) }),
     ...createHostWorkspaceStatusActions(set, get),
 
     workspaceBoardOpacity: 1,
-    setWorkspaceBoardOpacity: (opacity) => {
-      const clamped = clampWorkspaceBoardOpacity(opacity)
-      window.api.ui.set({ workspaceBoardOpacity: clamped }).catch(console.error)
-      set({ workspaceBoardOpacity: clamped })
-    },
+    setWorkspaceBoardOpacity: (opacity) =>
+      persistThenSet(set, { workspaceBoardOpacity: clampWorkspaceBoardOpacity(opacity) }),
 
     workspaceBoardColumnWidth: WORKSPACE_BOARD_COLUMN_WIDTH_DEFAULT,
-    setWorkspaceBoardColumnWidth: (width) => {
-      const clamped = clampWorkspaceBoardColumnWidth(width)
-      window.api.ui.set({ workspaceBoardColumnWidth: clamped }).catch(console.error)
-      set({ workspaceBoardColumnWidth: clamped })
-    },
+    setWorkspaceBoardColumnWidth: (width) =>
+      persistThenSet(set, { workspaceBoardColumnWidth: clampWorkspaceBoardColumnWidth(width) }),
 
     syncTaskStatusFromWorkspaceBoard: false,
-    setSyncTaskStatusFromWorkspaceBoard: (enabled) => {
-      window.api.ui.set({ syncTaskStatusFromWorkspaceBoard: enabled }).catch(console.error)
-      set({ syncTaskStatusFromWorkspaceBoard: enabled })
-    },
+    setSyncTaskStatusFromWorkspaceBoard: (enabled) =>
+      persistThenSet(set, { syncTaskStatusFromWorkspaceBoard: enabled }),
 
     statusBarItems: [...DEFAULT_STATUS_BAR_ITEMS],
     toggleStatusBarItem: (item) =>
@@ -286,23 +264,14 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
     setUsagePercentageDisplay: (display) => {
       const normalized = normalizeUsagePercentageDisplay(display)
       // Why: changing the control is the discovery path, so permanently dismiss the one-time change notice.
-      window.api.ui
-        .set({
-          usagePercentageDisplay: normalized,
-          usagePercentageDisplayChangeNoticeDismissed: true
-        })
-        .catch(console.error)
-      set({
+      persistThenSet(set, {
         usagePercentageDisplay: normalized,
         usagePercentageDisplayChangeNoticeDismissed: true
       })
     },
     statusBarUsageFormat: { ...DEFAULT_STATUS_BAR_USAGE_FORMAT },
-    setStatusBarUsageFormat: (format) => {
-      const normalized = normalizeStatusBarUsageFormat(format)
-      window.api.ui.set({ statusBarUsageFormat: normalized }).catch(console.error)
-      set({ statusBarUsageFormat: normalized })
-    },
+    setStatusBarUsageFormat: (format) =>
+      persistThenSet(set, { statusBarUsageFormat: normalizeStatusBarUsageFormat(format) }),
     statusBarUsageMode: DEFAULT_STATUS_BAR_USAGE_MODE,
     setStatusBarUsageMode: (mode) => {
       const normalized = normalizeStatusBarUsageMode(mode)

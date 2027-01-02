@@ -16,42 +16,23 @@ export type CreatePrIntentNotice = {
   action?: 'settings'
 }
 
-export type CommitAreaProps = {
+type CommitNoticeInputs = {
   worktreeId: string | null
   groupId: string | null
   connectionId?: string | null
   repoId?: string | null
   launchPlatform?: NodeJS.Platform
-  commitMessage: string
   commitError: string | null
   commitFailureRecoveryPrompt: string | null
   pushRecovery: SourceControlPushRecovery | null
   remoteActionError: string | null
-  // Next step for whitespace-twin divergence, shown under the action.
-  divergedTwinsNotice?: string | null
   createPrIntentNotice?: CreatePrIntentNotice | null
-  isCommitting: boolean
   isFixingCommitFailureWithAI: boolean
   isFixingPushFailureWithAI: boolean
-  isCreatingPr?: boolean
-  isCreatePrIntentInFlight?: boolean
-  showComposer?: boolean
   sourceControlAiActionsVisible: boolean
-  aiAgentConfigured: boolean
-  isGenerating: boolean
   generateError: string | null
-  stagedCount: number
-  hasPartiallyStagedChanges: boolean
-  hasUnresolvedConflicts: boolean
-  isRemoteOperationActive: boolean
-  inFlightRemoteOpKind: RemoteOpKind | null
-  primaryAction: PrimaryAction
-  dropdownItems: DropdownEntry[]
   fixCommitFailureRecipe?: SourceControlActionRecipe
   fixPushFailureRecipe?: SourceControlActionRecipe
-  onCommitMessageChange: (message: string) => void
-  onGenerate: () => void
-  onCancelGenerate: () => void
   onSaveLaunchActionDefault?: (
     target: SourceControlAiWriteTarget,
     actionId: SourceControlLaunchActionId,
@@ -60,34 +41,34 @@ export type CommitAreaProps = {
   onOpenSourceControlAiSettings?: () => void
   onFixCommitFailureWithAI: (promptOverride?: string) => Promise<boolean> | boolean
   onFixPushFailureWithAI: (promptOverride?: string) => Promise<boolean> | boolean
+}
+
+export type CommitAreaProps = CommitNoticeInputs & {
+  commitMessage: string
+  // Next step for whitespace-twin divergence, shown under the action.
+  divergedTwinsNotice?: string | null
+  isCommitting: boolean
+  isCreatingPr?: boolean
+  isCreatePrIntentInFlight?: boolean
+  showComposer?: boolean
+  aiAgentConfigured: boolean
+  isGenerating: boolean
+  stagedCount: number
+  hasPartiallyStagedChanges: boolean
+  hasUnresolvedConflicts: boolean
+  isRemoteOperationActive: boolean
+  inFlightRemoteOpKind: RemoteOpKind | null
+  primaryAction: PrimaryAction
+  dropdownItems: DropdownEntry[]
+  onCommitMessageChange: (message: string) => void
+  onGenerate: () => void
+  onCancelGenerate: () => void
   onPrimaryAction: () => void
   onDropdownAction: (kind: DropdownActionKind) => void
 }
 
 /** Notice-strip subset of {@link CommitAreaProps}, plus the commit-failure fields CommitArea derives locally. */
-export type CommitNoticesProps = Pick<
-  CommitAreaProps,
-  | 'worktreeId'
-  | 'groupId'
-  | 'connectionId'
-  | 'repoId'
-  | 'launchPlatform'
-  | 'commitError'
-  | 'commitFailureRecoveryPrompt'
-  | 'pushRecovery'
-  | 'remoteActionError'
-  | 'createPrIntentNotice'
-  | 'generateError'
-  | 'sourceControlAiActionsVisible'
-  | 'isFixingCommitFailureWithAI'
-  | 'isFixingPushFailureWithAI'
-  | 'fixCommitFailureRecipe'
-  | 'fixPushFailureRecipe'
-  | 'onSaveLaunchActionDefault'
-  | 'onOpenSourceControlAiSettings'
-  | 'onFixCommitFailureWithAI'
-  | 'onFixPushFailureWithAI'
-> & {
+export type CommitNoticesProps = CommitNoticeInputs & {
   commitFailureSummary: string | null
   commitFailureKindLabel: string | null
   hasCommitFailureDetails: boolean

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   EphemeralVmRecipeConnectionResultSchema,
   EphemeralVmRecipeLegacyResultSchema,
@@ -33,55 +33,49 @@ export const EphemeralVmRuntimeConnectionModeSchema = lazyZodSchema(() =>
   z.enum(['mio-server', 'ssh'])
 )
 
-const EphemeralVmRuntimeRecipeSchema = lazyZodSchema(() =>
-  z
-    .object({
-      id: z.string().min(1),
-      name: z.string().min(1),
-      create: z.string().min(1),
-      checkoutMode: z.enum(['mio-worktree', 'provisioned-root']).optional(),
-      description: z.string().min(1).optional(),
-      suspend: z.string().min(1).optional(),
-      resume: z.string().min(1).optional(),
-      destroy: z.string().min(1).optional(),
-      destroyDisabled: z.boolean().optional()
-    })
-    .strict()
-)
+const EphemeralVmRuntimeRecipeSchema = lazyStrictZodObject(() => ({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  create: z.string().min(1),
+  checkoutMode: z.enum(['mio-worktree', 'provisioned-root']).optional(),
+  description: z.string().min(1).optional(),
+  suspend: z.string().min(1).optional(),
+  resume: z.string().min(1).optional(),
+  destroy: z.string().min(1).optional(),
+  destroyDisabled: z.boolean().optional()
+}))
 
-export const EphemeralVmRuntimeRecordSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string().min(1),
-    recipeId: z.string().min(1),
-    /** Snapshot lifecycle commands so later pack updates/disabling/removal cannot change an existing runtime’s cleanup. */
-    recipe: EphemeralVmRuntimeRecipeSchema.optional(),
-    repoId: z.string().min(1).optional(),
-    /** Repo checkout the lifecycle commands ran from, so destroy still works if `repoId` stops resolving. */
-    repoPath: z.string().min(1).optional(),
-    projectId: z.string().min(1).optional(),
-    workspaceId: z.string().min(1).optional(),
-    workspaceName: z.string().min(1).optional(),
-    connectionMode: EphemeralVmRuntimeConnectionModeSchema.optional(),
-    runtimeEnvironmentId: z.string().min(1).optional(),
-    sshTargetId: z.string().min(1).optional(),
-    status: EphemeralVmRuntimeStatusSchema,
-    cleanupStatus: EphemeralVmCleanupStatusSchema,
-    cleanupDisabled: z.boolean().optional(),
-    cleanupLastAttemptAt: z.number().finite().optional(),
-    cleanupLastError: z.string().min(1).optional(),
-    /** Optional open code + params so the renderer can localize `cleanupLastError`; English stays authoritative. */
-    cleanupLastErrorCode: z.string().min(1).optional(),
-    cleanupLastErrorParams: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
-    /** Last suspend/resume failure (English + optional code/params); cleared when one succeeds. */
-    lifecycleLastError: z.string().min(1).optional(),
-    lifecycleLastErrorCode: z.string().min(1).optional(),
-    lifecycleLastErrorParams: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
-    createdAt: z.number().finite(),
-    updatedAt: z.number().finite(),
-    /** Absent only on write-ahead records persisted before `create` returned a result. */
-    recipeResult: EphemeralVmRecipeResultSchema.optional()
-  })
-)
+export const EphemeralVmRuntimeRecordSchema = lazyZodObject(() => ({
+  id: z.string().min(1),
+  recipeId: z.string().min(1),
+  /** Snapshot lifecycle commands so later pack updates/disabling/removal cannot change an existing runtime’s cleanup. */
+  recipe: EphemeralVmRuntimeRecipeSchema.optional(),
+  repoId: z.string().min(1).optional(),
+  /** Repo checkout the lifecycle commands ran from, so destroy still works if `repoId` stops resolving. */
+  repoPath: z.string().min(1).optional(),
+  projectId: z.string().min(1).optional(),
+  workspaceId: z.string().min(1).optional(),
+  workspaceName: z.string().min(1).optional(),
+  connectionMode: EphemeralVmRuntimeConnectionModeSchema.optional(),
+  runtimeEnvironmentId: z.string().min(1).optional(),
+  sshTargetId: z.string().min(1).optional(),
+  status: EphemeralVmRuntimeStatusSchema,
+  cleanupStatus: EphemeralVmCleanupStatusSchema,
+  cleanupDisabled: z.boolean().optional(),
+  cleanupLastAttemptAt: z.number().finite().optional(),
+  cleanupLastError: z.string().min(1).optional(),
+  /** Optional open code + params so the renderer can localize `cleanupLastError`; English stays authoritative. */
+  cleanupLastErrorCode: z.string().min(1).optional(),
+  cleanupLastErrorParams: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+  /** Last suspend/resume failure (English + optional code/params); cleared when one succeeds. */
+  lifecycleLastError: z.string().min(1).optional(),
+  lifecycleLastErrorCode: z.string().min(1).optional(),
+  lifecycleLastErrorParams: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+  createdAt: z.number().finite(),
+  updatedAt: z.number().finite(),
+  /** Absent only on write-ahead records persisted before `create` returned a result. */
+  recipeResult: EphemeralVmRecipeResultSchema.optional()
+}))
 
 export type EphemeralVmRuntimeRecord = z.infer<typeof EphemeralVmRuntimeRecordSchema>
 
@@ -118,29 +112,23 @@ export type EphemeralVmWorkspaceLifecycleResult =
   | { ok: true; runtime: EphemeralVmRuntimeRecord | null }
   | ({ ok: false } & EphemeralVmFailure)
 
-export const EphemeralVmRuntimeStoreSchema = lazyZodSchema(() =>
-  z.object({
-    version: z.literal(1),
-    runtimes: z.array(EphemeralVmRuntimeRecordSchema)
-  })
-)
+export const EphemeralVmRuntimeStoreSchema = lazyZodObject(() => ({
+  version: z.literal(1),
+  runtimes: z.array(EphemeralVmRuntimeRecordSchema)
+}))
 
 export type EphemeralVmRuntimeStore = z.infer<typeof EphemeralVmRuntimeStoreSchema>
 
-const RollbackEphemeralVmRuntimeRecipeSchema = lazyZodSchema(() =>
-  z
-    .object({
-      id: z.string().min(1),
-      name: z.string().min(1),
-      create: z.string().min(1),
-      description: z.string().min(1).optional(),
-      suspend: z.string().min(1).optional(),
-      resume: z.string().min(1).optional(),
-      destroy: z.string().min(1).optional(),
-      destroyDisabled: z.boolean().optional()
-    })
-    .strict()
-)
+const RollbackEphemeralVmRuntimeRecipeSchema = lazyStrictZodObject(() => ({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  create: z.string().min(1),
+  description: z.string().min(1).optional(),
+  suspend: z.string().min(1).optional(),
+  resume: z.string().min(1).optional(),
+  destroy: z.string().min(1).optional(),
+  destroyDisabled: z.boolean().optional()
+}))
 
 export const RollbackEphemeralVmRuntimeRecordSchema = lazyZodSchema(() =>
   EphemeralVmRuntimeRecordSchema.extend({
@@ -152,9 +140,7 @@ export const RollbackEphemeralVmRuntimeRecordSchema = lazyZodSchema(() =>
   })
 )
 
-export const RollbackEphemeralVmRuntimeStoreSchema = lazyZodSchema(() =>
-  z.object({
-    version: z.literal(1),
-    runtimes: z.array(RollbackEphemeralVmRuntimeRecordSchema)
-  })
-)
+export const RollbackEphemeralVmRuntimeStoreSchema = lazyZodObject(() => ({
+  version: z.literal(1),
+  runtimes: z.array(RollbackEphemeralVmRuntimeRecordSchema)
+}))

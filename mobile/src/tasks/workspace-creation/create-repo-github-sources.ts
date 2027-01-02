@@ -6,7 +6,7 @@ import { getTaskRepoProjectKey } from '../../../../src/shared/work-items/task-re
 import { githubPrRepoSlugSchema } from '../../source-control/review/github-operations/github-pr-read-reply-schema'
 import { isMobileMethodUnavailableError } from '../../transport/rpc/mobile-method-unavailable'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import {
   gitHubOriginSource,
@@ -17,15 +17,11 @@ import type { GitHubRepoSources, RepoSummary } from '../mobile-tasks-provider-de
 import type { GitHubRepoSlugCacheEntry } from '../project-board/github-project-repo-match'
 import { githubProjectRepoSlugRead } from '../project-board/mobile-task-project-board-operations'
 
-const githubCreateRepoIssueSourceRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'github.create-repo-issue-source',
-    method: 'github.repoIssueSource',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('github-create-repo-issue-source', githubPrRepoSlugSchema)
-  })
-)
+const githubCreateRepoIssueSourceRead = deferredRpc.requireResultOrThrowMessage({
+  name: 'github.create-repo-issue-source',
+  method: 'github.repoIssueSource',
+  read: rpcResultVariant('github-create-repo-issue-source', githubPrRepoSlugSchema)
+})
 
 type ProbeEntry = { status: 'resolved'; sources: GitHubRepoSources | null } | { status: 'failed' }
 

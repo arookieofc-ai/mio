@@ -250,13 +250,10 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
     this.stopTmuxStatus()
     this.rollbackTransportStart()
     this.env = 'production'
-    this.onAgentStatus = null
     this.onClaudeStatusLine = null
     this.clearStartupPromptClaims?.()
     this.clearStartupPromptClaims = null
     this.onStartupPromptClaim = null
-    this.onPaneStatusCleared = null
-    this.onTransportInterference = null
     this.transportInterference.reset()
     this.clearAllAssistantMessageRetries()
     this.hookSilenceRechecks.clear()
@@ -274,10 +271,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
     this.hydratedAuthorityCommitments = Object.freeze([])
     this.hydratedLaunchTokenHashByPaneKey.clear()
     this.persistedAuthorityCommitmentsByPaneKey.clear()
-    this.revokedHydratedAuthorityCommitments = new WeakSet()
-    this.currentAuthorityObservations.clear()
     this.promptSentDedupeByPaneKey.clear()
-    this.closedAgentStatusTabIds.clear()
     this.closedAgentStatusPaneKeys.clear()
     this.restartedStatusLaunchTokenHashByPaneKey.clear()
     this.retiredPaneFencesByKey.clear()
@@ -289,17 +283,14 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
     this.paneKeyAliasPersistenceListener = null
     this.ownerStateInitialized = false
     // Leave the endpoint: stale files fail open, and unlinking can race another Mio instance.
-    this.providerRowsByTab = null
     clearAllListenerCaches(this.state)
     if (!options?.keepStatus) {
       this.resetCanonicalStatus()
       this.notifyStatusChangeListeners()
     }
     this.paneStatusClearListeners.clear()
-    this.statusDropListeners.clear()
     this.statusChangeListeners.clear()
     this.statusFreshnessListeners.clear()
-    this.providerSessionChangeListeners.clear()
     this.enrichedStatusListeners.clear()
     this.statusRowMutationListeners.clear()
   }

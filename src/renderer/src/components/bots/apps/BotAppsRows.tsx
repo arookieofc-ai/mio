@@ -233,14 +233,7 @@ export function CustomAppRow({
 }
 
 /** Nothing matches: Clear search and Add by URL, or, inside a narrower list, Search all apps. */
-export function BotAppsNoMatch({
-  where,
-  query,
-  botName,
-  onClear,
-  onSearchAll,
-  onAddByUrl
-}: {
+export function BotAppsNoMatch(props: {
   where: 'all' | 'mine' | BotAppCategory
   query: string
   botName: string
@@ -248,15 +241,16 @@ export function BotAppsNoMatch({
   onSearchAll: () => void
   onAddByUrl: () => void
 }): React.JSX.Element {
+  const { where } = props
   const t = useTranslate()
-  const shown = query.trim()
+  const shown = props.query.trim()
   return (
     <div className="flex flex-col items-center gap-3.5 px-3 pt-12 pb-3 text-center text-sm text-muted-foreground">
       {where === 'all'
         ? t('bots.apps.noMatch', 'No app matches “{{query}}”.', { query: shown })
         : where === 'mine'
           ? t('bots.apps.noMatchMine', 'Nothing on {{bot}} matches “{{query}}”.', {
-              bot: botName,
+              bot: props.botName,
               query: shown
             })
           : t('bots.apps.noMatchCategory', 'Nothing in {{category}} matches “{{query}}”.', {
@@ -265,16 +259,16 @@ export function BotAppsNoMatch({
             })}
       {where === 'all' ? (
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={onClear}>
+          <Button variant="outline" size="sm" onClick={props.onClear}>
             {t('bots.connectors.clearSearch', 'Clear search')}
           </Button>
-          <Button variant="ghost" size="sm" onClick={onAddByUrl}>
+          <Button variant="ghost" size="sm" onClick={props.onAddByUrl}>
             <Plus />
             {t('bots.apps.addByUrl', 'Add by URL')}
           </Button>
         </div>
       ) : (
-        <Button variant="outline" size="sm" onClick={onSearchAll}>
+        <Button variant="outline" size="sm" onClick={props.onSearchAll}>
           {t('bots.apps.searchAll', 'Search all apps')}
         </Button>
       )}

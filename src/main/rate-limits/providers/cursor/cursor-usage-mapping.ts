@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import {
   CURSOR_MODELS_BUCKET_NAME,
   CURSOR_ON_DEMAND_BUCKET_NAME,
@@ -50,13 +50,11 @@ const cursorUsageSummarySchema = lazyZodSchema(() =>
 type CursorPool = z.infer<typeof cursorPoolSchema>
 export type CursorUsageSummary = z.infer<typeof cursorUsageSummarySchema>
 
-const cursorCurrentPeriodSchema = lazyZodSchema(() =>
-  z.object({
-    billingCycleStart: z.unknown(),
-    billingCycleEnd: z.unknown(),
-    planUsage: cursorPoolSchema
-  })
-)
+const cursorCurrentPeriodSchema = lazyZodObject(() => ({
+  billingCycleStart: z.unknown(),
+  billingCycleEnd: z.unknown(),
+  planUsage: cursorPoolSchema
+}))
 
 /** Accepts the raw dashboard body; an unrecognised shape maps to "nothing reported". */
 export function parseCursorUsageSummary(data: unknown): CursorUsageSummary {

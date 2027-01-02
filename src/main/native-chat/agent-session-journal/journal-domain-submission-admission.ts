@@ -8,14 +8,15 @@ import type {
   AgentJournalSubmission
 } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { claimAgentSessionAttachmentsInTransaction } from '../agent-session-attachments/agent-session-attachment-claims'
-import type { JournalWriterOperation } from './journal-writer-command'
+import type { JournalOperationFor } from './journal-writer-command'
 import { AgentSessionJournalError, assertJournalFence } from './writing/journal-write-guards'
 import { writeJournalDomainCurrentItem } from './journal-domain-current-item'
 import { selectJournalDomainSubmissionCard } from './journal-domain-submission-consume'
-import type {
-  JournalDomainSubmissionCommit,
-  JournalDomainSubmissionFacts,
-  JournalDomainSubmissionTarget
+import {
+  journalDomainCommit,
+  type JournalDomainSubmissionCommit,
+  type JournalDomainSubmissionFacts,
+  type JournalDomainSubmissionTarget
 } from './journal-domain-submission-records'
 import {
   journalDomainAdmittedPersonal,
@@ -30,7 +31,7 @@ import {
 } from './journal-domain-edit-leases'
 import { readJournalDomainTurnScope } from './journal-domain-turn-scope'
 import * as pauses from './journal-domain-queue-pauses'
-import { appendJournalSqlEvent } from './journal-sql-event-tail'
+import { appendJournalActivity } from './journal-sql-event-tail'
 import { advanceJournalDomainSubmissionRevision } from './journal-domain-submission-revision'
 import {
   JOURNAL_DOMAIN_SUBMISSION_COLUMNS,
@@ -47,7 +48,7 @@ export function applyJournalDomainSubmission(
   db: Database.Database,
   stateDirectory: string,
   target: JournalDomainSubmissionTarget,
-  operation: Extract<JournalWriterOperation, { kind: 'submission' }>,
+  operation: JournalOperationFor<'submission'>,
   facts: JournalDomainSubmissionFacts,
   savedAt: number,
   batch?: readonly JournalDomainQueueRow[]
@@ -94,16 +95,13 @@ export function applyJournalDomainSubmission(
     now: savedAt
   })
   const initial = { epoch: target.epoch, sequence: Number(head.last_sequence) }
-  const result: JournalDomainSubmissionCommit<AgentJournalCursor> = {
-    cursor: initial,
-    value: initial,
-    coordinates: [],
-    items: [],
-    removedItemIds: [],
-    receipts: [],
-    cards: [],
-    inputChanged: true,
-    ...(claims.referenced.size ? { referencedUploads: [...claims.referenced] } : {})
+  const result: JournalDomainSubmissionCommit<AgentJournalCursor> = journalDomainCommit(
+    initial,
+    initial,
+    true
+  )
+  if (claims.referenced.size) {
+    result.referencedUploads = [...claims.referenced]
   }
   const floor = facts.reopenFloor
   if (floor?.epoch === target.epoch) {
@@ -113,14 +111,7 @@ export function applyJournalDomainSubmission(
     if (floor.held) {
       pauses.writeJournalDomainQueueReopenMark(db, target, sequence, floor.held, 'close')
     }
-    appendJournalSqlEvent(
-      db,
-      target,
-      sequence,
-      savedAt,
-      { items: [], submissions: [], cards: [] },
-      { fence: input.fence, observedAt: savedAt }
-    )
+    appendJournalActivity(db, target, sequence, savedAt, input.fence, {})
     result.coordinates.push({
       kind: 'queue-reopen',
       cursor: { epoch: target.epoch, sequence },
@@ -269,23 +260,11 @@ export function applyJournalDomainSubmission(
   ) {
     result.editDeadline = journalDomainEditLeaseDeadline(db, target, savedAt)
   }
-  appendJournalSqlEvent(
-    db,
-    target,
-    sequence,
-    savedAt,
-    {
-      items: result.items.map((written) => ({
-        itemId: written.itemId,
-        revision: written.revision,
-        sequence: written.sequence,
-        sequenceIndex: written.sequenceIndex ?? 0
-      })),
-      submissions: [input.clientMessageId],
-      cards: result.cards.map((card) => card.messageId)
-    },
-    { fence: input.fence, observedAt: savedAt }
-  )
+  appendJournalActivity(db, target, sequence, savedAt, input.fence, {
+    items: result.items,
+    submissions: [input.clientMessageId],
+    cards: result.cards.map((card) => card.messageId)
+  })
   result.cursor = cursor
   result.value = cursor
   result.coordinates.push({

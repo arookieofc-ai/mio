@@ -2,7 +2,7 @@
 // side; both test suites check the shared JSON contract corpus.
 // Copies, not imports: the CLI compiles src/shared with rootDir src, so it can't reach cloud files.
 import * as z from 'zod'
-import { lazyZodSchema } from './schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from './schema/lazy-zod-schema'
 
 export const WEBHOOK_HOOK_ID_PATTERN = /^wh_[A-Za-z0-9]{16}$/
 export const WEBHOOK_CALL_ID_PATTERN = /^call_[A-Za-z0-9]{20}$/
@@ -101,30 +101,26 @@ export type ConnectorWebhookTrigger = WebhookFilters & {
 }
 
 /** On a trigger delivery from a hook. */
-export const WebhookCallFields = lazyZodSchema(() =>
-  z.object({
-    callId: z.string().regex(WEBHOOK_CALL_ID_PATTERN),
-    /** The hook's lifecycle generation at admission; this machine refuses one below its own. */
-    epoch: z.number().int().nonnegative(),
-    // Always 1; sent for older Mio, unread here.
-    hostGen: z.number().int().nonnegative().optional(),
-    sample: z.literal(true).optional()
-  })
-)
+export const WebhookCallFields = lazyZodObject(() => ({
+  callId: z.string().regex(WEBHOOK_CALL_ID_PATTERN),
+  /** The hook's lifecycle generation at admission; this machine refuses one below its own. */
+  epoch: z.number().int().nonnegative(),
+  // Always 1; sent for older Mio, unread here.
+  hostGen: z.number().int().nonnegative().optional(),
+  sample: z.literal(true).optional()
+}))
 export type WebhookCallFields = z.infer<typeof WebhookCallFields>
 
 export const WEBHOOK_NOTICE_CONDITIONS = ['refusal_burst', 'cap_reached'] as const
 
-export const WebhookNotice = lazyZodSchema(() =>
-  z.object({
-    kind: z.literal('webhook_notice'),
-    hookId: z.string().regex(WEBHOOK_HOOK_ID_PATTERN),
-    botId: z.string().min(1),
-    condition: z.enum(WEBHOOK_NOTICE_CONDITIONS),
-    count: z.number().int().nonnegative(),
-    at: z.number().int().nonnegative()
-  })
-)
+export const WebhookNotice = lazyZodObject(() => ({
+  kind: z.literal('webhook_notice'),
+  hookId: z.string().regex(WEBHOOK_HOOK_ID_PATTERN),
+  botId: z.string().min(1),
+  condition: z.enum(WEBHOOK_NOTICE_CONDITIONS),
+  count: z.number().int().nonnegative(),
+  at: z.number().int().nonnegative()
+}))
 
 const RunId = lazyZodSchema(() => z.string().min(1).max(200))
 
@@ -136,15 +132,11 @@ export const WebhookCallStartAnswer = lazyZodSchema(() =>
   ])
 )
 // 409 names the run that already holds the grant; 410 means the call can never start again.
-export const WebhookCallStartConflict = lazyZodSchema(() =>
-  z.object({
-    error: z.literal('started_for_another_run'),
-    runId: RunId
-  })
-)
-export const WebhookCallStartSettled = lazyZodSchema(() =>
-  z.object({ error: z.literal('settled') })
-)
+export const WebhookCallStartConflict = lazyZodObject(() => ({
+  error: z.literal('started_for_another_run'),
+  runId: RunId
+}))
+export const WebhookCallStartSettled = lazyZodObject(() => ({ error: z.literal('settled') }))
 
 const absent = lazyZodSchema(() => z.never().optional())
 

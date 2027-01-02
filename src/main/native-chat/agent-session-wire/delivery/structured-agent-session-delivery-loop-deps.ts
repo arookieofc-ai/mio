@@ -85,14 +85,6 @@ export type StructuredAgentSessionDeliveryLoopDeps = {
   turnContext?: StructuredAgentSessionTurnContext | undefined
 }
 
-export async function prepareQueuedTarget(
-  prepareTarget: StructuredAgentSessionDeliveryLoopDeps['prepareTarget'],
-  sessionId: string,
-  submission: AgentJournalSubmission
-): Promise<QueuedTargetResult> {
-  return (await prepareTarget?.(sessionId, submission)) ?? 'ready'
-}
-
 export type LaunchToolsRefresh = 'due' | 'not-due' | 'pending'
 
 /**

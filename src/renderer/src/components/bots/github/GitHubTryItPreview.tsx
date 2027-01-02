@@ -87,16 +87,7 @@ export function GitHubTryItPreview({
 }
 
 /** One GitHub comment: picture, then a box with a header strip and a one-line body. */
-function GitHubComment({
-  avatar,
-  round,
-  threaded,
-  name,
-  label,
-  time,
-  action,
-  children
-}: {
+function GitHubComment(props: {
   avatar: React.ReactNode
   /** People's pictures are round on GitHub; apps' are rounded squares. */
   round?: boolean
@@ -109,29 +100,33 @@ function GitHubComment({
   action?: React.ReactNode
   children: React.ReactNode
 }): React.JSX.Element {
+  const { action } = props
   return (
     <div className="relative flex items-start gap-2">
-      {threaded ? (
+      {props.threaded ? (
         <span aria-hidden className="absolute top-6 -bottom-3 left-3 w-px bg-border" />
       ) : null}
       <span
         aria-hidden
-        className={cn('size-6 shrink-0 overflow-hidden', round ? 'rounded-full' : 'rounded-md')}
+        className={cn(
+          'size-6 shrink-0 overflow-hidden',
+          props.round ? 'rounded-full' : 'rounded-md'
+        )}
       >
-        {avatar}
+        {props.avatar}
       </span>
       <div className="min-w-0 flex-1 overflow-hidden rounded-md border border-border">
         <div
           aria-hidden
           className="flex min-w-0 items-center gap-1 border-b border-border bg-muted/50 px-2.5 py-1 text-xs"
         >
-          <span className="truncate font-semibold">{name}</span>
-          {label ? (
+          <span className="truncate font-semibold">{props.name}</span>
+          {props.label ? (
             <span className="shrink-0 rounded-full border border-border px-1.5 text-[11px] leading-4 text-foreground/70">
-              {label}
+              {props.label}
             </span>
           ) : null}
-          <span className="shrink-0 text-muted-foreground">{time}</span>
+          <span className="shrink-0 text-muted-foreground">{props.time}</span>
         </div>
         <div
           className={cn(
@@ -144,7 +139,7 @@ function GitHubComment({
             aria-hidden
             className="flex min-w-0 flex-1 gap-1 text-[13px] leading-5 whitespace-nowrap"
           >
-            {children}
+            {props.children}
           </p>
           {action ? <span className="-my-1 shrink-0">{action}</span> : null}
         </div>

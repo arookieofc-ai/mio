@@ -1,5 +1,6 @@
 // Restore terminal-less saved panes for pending-row activation and workspace wakes; main-owned layouts also handle triggers outside desktop restore.
 
+import type { MioRuntimeWithStopTerminalsForWorktree as SessionEditHost } from '../../terminal/stop/worktree-terminal-stop'
 import type { MioRuntimeWithAgentSessionResumeOwnership as AgentSessionResume } from './agent-session-resume-ownership'
 import type {
   MobileTerminalCommand,
@@ -45,8 +46,8 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
     ...args: Parameters<AgentSessionResume['resolvePaneOwnedResumeStartup']>
   ): ReturnType<AgentSessionResume['resolvePaneOwnedResumeStartup']>
   protected abstract commitWorkspaceSessionEdit(
-    ...args: Parameters<AgentSessionResume['commitWorkspaceSessionEdit']>
-  ): ReturnType<AgentSessionResume['commitWorkspaceSessionEdit']>
+    ...args: Parameters<SessionEditHost['commitWorkspaceSessionEdit']>
+  ): ReturnType<SessionEditHost['commitWorkspaceSessionEdit']>
 
   abstract subscribeWorkspaceLayouts(
     listener: Parameters<WorkspaceLayoutStream['subscribe']>[0]

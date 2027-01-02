@@ -164,28 +164,22 @@ function useRecoveryCopy(recoveryKind: SourceControlRecoveryKind): {
   }, [recoveryKind, languageRevision, t])
 }
 
-export function SourceControlRecoveryNotice({
-  id,
-  recoveryKind,
-  title,
-  detailsTitle,
-  summary,
-  detailText,
-  hasDetails,
-  kindLabel,
-  prompt,
-  worktreeId,
-  groupId,
-  connectionId,
-  repoId,
-  launchPlatform,
-  sourceControlAiActionsVisible,
-  isLaunching,
-  recipe,
-  onSaveLaunchActionDefault,
-  onOpenSourceControlAiSettings,
-  onFixWithAI
-}: SourceControlRecoveryNoticeProps): React.JSX.Element {
+export function SourceControlRecoveryNotice(
+  props: SourceControlRecoveryNoticeProps
+): React.JSX.Element {
+  const {
+    recoveryKind,
+    hasDetails,
+    prompt,
+    worktreeId,
+    groupId,
+    connectionId,
+    repoId,
+    launchPlatform,
+    isLaunching,
+    recipe,
+    onFixWithAI
+  } = props
   const t = useTranslate()
   const worktreeKey = getRecoveryDialogKey(recoveryKind, worktreeId)
   const [dialogState, setDialogState] = useState<RecoveryDialogState>({
@@ -239,8 +233,8 @@ export function SourceControlRecoveryNotice({
     savedAgentId: readSourceControlLaunchRecipeAgentId(recipe),
     savedCommandInputTemplate: recipe?.commandInputTemplate ?? null,
     savedAgentArgs: recipe?.agentArgs ?? null,
-    onSaveAgentDefault: onSaveLaunchActionDefault,
-    onOpenSettings: onOpenSourceControlAiSettings,
+    onSaveAgentDefault: props.onSaveLaunchActionDefault,
+    onOpenSettings: props.onOpenSourceControlAiSettings,
     onFixWithDefaultAgent: handleFixWithAI,
     onPromptDelivered: handlePromptDelivered
   }
@@ -248,7 +242,7 @@ export function SourceControlRecoveryNotice({
   return (
     <>
       <div
-        id={id}
+        id={props.id}
         role="alert"
         aria-live="polite"
         className="mt-2 min-w-0 overflow-hidden rounded-lg border border-destructive/20 bg-card text-card-foreground shadow-xs"
@@ -260,19 +254,19 @@ export function SourceControlRecoveryNotice({
               <TriangleAlert className="size-3" aria-hidden="true" />
             </span>
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="text-xs font-semibold text-foreground">{title}</span>
-              {kindLabel ? (
+              <span className="text-xs font-semibold text-foreground">{props.title}</span>
+              {props.kindLabel ? (
                 <span className="shrink-0 rounded-full bg-destructive/10 px-1.5 py-px text-[10px] leading-4 font-semibold text-destructive">
-                  {kindLabel}
+                  {props.kindLabel}
                 </span>
               ) : null}
             </div>
             <p className="col-start-2 mt-0.5 line-clamp-3 min-w-0 font-mono text-[11px] leading-4 break-words text-muted-foreground [overflow-wrap:anywhere]">
-              {summary}
+              {props.summary}
             </p>
           </div>
           <div className="ml-[1.375rem] flex min-w-0 items-center gap-1.5">
-            {sourceControlAiActionsVisible ? (
+            {props.sourceControlAiActionsVisible ? (
               <SourceControlFixSplitButton
                 {...splitButtonProps}
                 label={copy.inlineFixLabel}
@@ -304,14 +298,14 @@ export function SourceControlRecoveryNotice({
         <Dialog key={worktreeKey} open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
-              <DialogTitle>{detailsTitle}</DialogTitle>
-              <DialogDescription>{summary}</DialogDescription>
+              <DialogTitle>{props.detailsTitle}</DialogTitle>
+              <DialogDescription>{props.summary}</DialogDescription>
             </DialogHeader>
             <pre className="max-h-[60vh] overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap text-foreground scrollbar-sleek">
-              {detailText}
+              {props.detailText}
             </pre>
             <DialogFooter>
-              {sourceControlAiActionsVisible ? (
+              {props.sourceControlAiActionsVisible ? (
                 <SourceControlFixSplitButton
                   {...splitButtonProps}
                   label={copy.dialogFixLabel}

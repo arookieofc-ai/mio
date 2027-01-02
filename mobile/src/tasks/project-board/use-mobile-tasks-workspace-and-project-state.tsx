@@ -1,3 +1,4 @@
+import { screenStateFields } from '../../hooks/screen-state-fields'
 import { useRef, useCallback, useLayoutEffect, useState } from 'react'
 import { useBottomDrawerFollowUp } from '../../components/bottom-drawer/use-bottom-drawer-follow-up'
 import type { RouteAndItemStateModel } from '../screen-state/use-mobile-tasks-route-and-item-state'
@@ -45,121 +46,107 @@ export function useMobileTasksWorkspaceAndProjectState(model: RouteAndItemStateM
     TaskItem,
     { provider: 'linear' | 'jira' }
   > | null>(null)
-  const [workspaceCreateDraft, setWorkspaceCreateDraft] = useState<WorkspaceCreateDraft | null>(
-    null
-  )
-  const [workspaceNameDraft, setWorkspaceNameDraft] = useState('')
-  const [workspaceLastAutoName, setWorkspaceLastAutoName] = useState('')
-  const [workspaceBranchAutoName, setWorkspaceBranchAutoName] = useState('')
-  const [workspaceBranchNameOverride, setWorkspaceBranchNameOverride] = useState<
-    string | undefined
-  >(undefined)
-  const [workspaceBaseBranch, setWorkspaceBaseBranch] = useState<BaseRefSearchResult | null>(null)
-  const [workspaceBaseBranchQuery, setWorkspaceBaseBranchQuery] = useState('')
-  const [workspaceBaseBranchResults, setWorkspaceBaseBranchResults] = useState<
-    BaseRefSearchResult[]
-  >([])
-  const [workspaceBaseBranchLoading, setWorkspaceBaseBranchLoading] = useState(false)
-  const [workspaceBaseBranchError, setWorkspaceBaseBranchError] = useState('')
-  const [workspaceSparsePresets, setWorkspaceSparsePresets] = useState<SparsePreset[]>([])
-  const [workspaceSparsePresetsLoading, setWorkspaceSparsePresetsLoading] = useState(false)
-  const [workspaceSparsePresetsLoaded, setWorkspaceSparsePresetsLoaded] = useState(false)
+  const workspaceDraft = screenStateFields({
+    workspaceCreateDraft: useState<WorkspaceCreateDraft | null>(null),
+    workspaceNameDraft: useState(''),
+    workspaceLastAutoName: useState(''),
+    workspaceBranchAutoName: useState(''),
+    workspaceBranchNameOverride: useState<string | undefined>(undefined),
+    workspaceBaseBranch: useState<BaseRefSearchResult | null>(null),
+    workspaceBaseBranchQuery: useState(''),
+    workspaceBaseBranchResults: useState<BaseRefSearchResult[]>([]),
+    workspaceBaseBranchLoading: useState(false),
+    workspaceBaseBranchError: useState(''),
+    workspaceSparsePresets: useState<SparsePreset[]>([]),
+    workspaceSparsePresetsLoading: useState(false),
+    workspaceSparsePresetsLoaded: useState(false)
+  })
   const [_workspaceSparsePresetsError, setWorkspaceSparsePresetsError] = useState('')
-  const [workspaceSparseReloadKey, setWorkspaceSparseReloadKey] = useState(0)
-  const [workspaceSparsePresetId, setWorkspaceSparsePresetId] = useState<string | null>(null)
-  const [workspaceSparseDraft, setWorkspaceSparseDraft] = useState<WorkspaceSparseDraft | null>(
-    null
-  )
-  const [workspaceSparseSaving, setWorkspaceSparseSaving] = useState(false)
-  const [workspaceAgent, setWorkspaceAgent] = useState<WorkspaceAgentChoice | null>(null)
-  const [workspaceAgentOverridden, setWorkspaceAgentOverridden] = useState(false)
-  const [workspaceDetectedAgentIds, setWorkspaceDetectedAgentIds] = useState<Set<string> | null>(
-    null
-  )
-  const [workspaceSshState, setWorkspaceSshState] = useState<WorkspaceSshRecord | null>(null)
-  const [workspaceSshConnecting, setWorkspaceSshConnecting] = useState(false)
-  const [showWorkspaceAgentPicker, setShowWorkspaceAgentPicker] = useState(false)
-  const [showWorkspaceCreateRepoPicker, setShowWorkspaceCreateRepoPicker] = useState(false)
-  const [showWorkspaceAdvanced, setShowWorkspaceAdvanced] = useState(false)
-  const [showWorkspaceBaseBranchPicker, setShowWorkspaceBaseBranchPicker] = useState(false)
-  const [showWorkspaceSparsePicker, setShowWorkspaceSparsePicker] = useState(false)
-  const [linearStatusPickerItem, setLinearStatusPickerItem] = useState<Extract<
-    TaskItem,
-    { provider: 'linear' }
-  > | null>(null)
-  const [setupPrompt, setSetupPrompt] = useState<SetupPrompt | null>(null)
+  const workspaceOptions = screenStateFields({
+    workspaceSparseReloadKey: useState(0),
+    workspaceSparsePresetId: useState<string | null>(null),
+    workspaceSparseDraft: useState<WorkspaceSparseDraft | null>(null),
+    workspaceSparseSaving: useState(false),
+    workspaceAgent: useState<WorkspaceAgentChoice | null>(null),
+    workspaceAgentOverridden: useState(false),
+    workspaceDetectedAgentIds: useState<Set<string> | null>(null),
+    workspaceSshState: useState<WorkspaceSshRecord | null>(null),
+    workspaceSshConnecting: useState(false),
+    showWorkspaceAgentPicker: useState(false),
+    showWorkspaceCreateRepoPicker: useState(false),
+    showWorkspaceAdvanced: useState(false),
+    showWorkspaceBaseBranchPicker: useState(false),
+    showWorkspaceSparsePicker: useState(false),
+    linearStatusPickerItem: useState<Extract<TaskItem, { provider: 'linear' }> | null>(null),
+    setupPrompt: useState<SetupPrompt | null>(null)
+  })
   const [creatingKey, setCreatingKey] = useState<string | null>(null)
   const { mutatingStatus, tryBeginMutation } = useMobileTasksMutation()
-  const [linearStates, setLinearStates] = useState<LinearState[]>([])
-  const [linearStatesLoading, setLinearStatesLoading] = useState(false)
-  const [linearStatesError, setLinearStatesError] = useState('')
-  const [linearCommentDraft, setLinearCommentDraft] = useTaskCommentDraft(
-    model.actionItem?.provider === 'linear' ? model.actionItem : null
-  )
-  const [linearSubIssueTitle, setLinearSubIssueTitle] = useState('')
-  const [taskStateHydrated, setTaskStateHydrated] = useState(false)
-  const [runtimeTaskSettings, setRuntimeTaskSettings] = useState<RuntimeTaskSettings>({})
-  const [trustedMioHooks, setTrustedMioHooks] = useState<PersistedTrustedMioHooks>({})
+  const linearDetail = screenStateFields({
+    linearStates: useState<LinearState[]>([]),
+    linearStatesLoading: useState(false),
+    linearStatesError: useState(''),
+    linearCommentDraft: useTaskCommentDraft(
+      model.actionItem?.provider === 'linear' ? model.actionItem : null
+    ),
+    linearSubIssueTitle: useState('')
+  })
+  const taskSettings = screenStateFields({
+    taskStateHydrated: useState(false),
+    runtimeTaskSettings: useState<RuntimeTaskSettings>({}),
+    trustedMioHooks: useState<PersistedTrustedMioHooks>({})
+  })
   const [mioYamlTrustPrompt, setMioYamlTrustPrompt] = useState<MioYamlTrustPrompt | null>(null)
-  const [githubProjectSettings, setGithubProjectSettings] = useState<GitHubProjectSettings>(
-    EMPTY_GITHUB_PROJECT_SETTINGS
-  )
-  const [githubProjects, setGithubProjects] = useState<GitHubProjectSummary[]>([])
-  const [githubProjectViews, setGithubProjectViews] = useState<GitHubProjectViewSummary[]>([])
-  const [githubProjectTable, setGithubProjectTable] = useState<GitHubProjectTable | null>(null)
-  const [githubProjectLoading, setGithubProjectLoading] = useState(false)
-  const [githubProjectError, setGithubProjectError] = useState('')
-  const [githubProjectPartialFailures, setGithubProjectPartialFailures] = useState<
-    GitHubProjectPartialFailure[]
-  >([])
-  const [githubProjectSearch, setGithubProjectSearch] = useState('')
-  const [githubProjectPickerSearch, setGithubProjectPickerSearch] = useState('')
-  const [githubProjectPasteInput, setGithubProjectPasteInput] = useState('')
-  const [githubProjectPasteError, setGithubProjectPasteError] = useState('')
-  const [githubProjectPasteBusy, setGithubProjectPasteBusy] = useState(false)
-  const [appliedGithubProjectSearch, setAppliedGithubProjectSearch] = useState<string | undefined>(
-    undefined
-  )
-  const [githubProjectSortOverride, setGithubProjectSortOverride] =
-    useState<ProjectSortOverride | null>(null)
-  const [githubProjectHiddenFieldIdsByView, setGithubProjectHiddenFieldIdsByView] = useState<
-    Record<string, string[]>
-  >({})
-  const [collapsedGitHubProjectGroups, setCollapsedGitHubProjectGroups] = useState<Set<string>>(
-    () => new Set()
-  )
-  const [showGitHubProjectPicker, setShowGitHubProjectPicker] = useState(false)
-  const [showGitHubProjectViewPicker, setShowGitHubProjectViewPicker] = useState(false)
-  // The project being picked keeps its own views, so cancelling leaves the active project's list intact.
-  const [pendingGitHubProjectViewSelection, setPendingGitHubProjectViewSelection] = useState<{
-    project: GitHubProjectRef
-    views: GitHubProjectViewSummary[]
-  } | null>(null)
+  const projectSettings = screenStateFields({
+    githubProjectSettings: useState<GitHubProjectSettings>(EMPTY_GITHUB_PROJECT_SETTINGS),
+    githubProjects: useState<GitHubProjectSummary[]>([]),
+    githubProjectViews: useState<GitHubProjectViewSummary[]>([]),
+    githubProjectTable: useState<GitHubProjectTable | null>(null),
+    githubProjectLoading: useState(false),
+    githubProjectError: useState(''),
+    githubProjectPartialFailures: useState<GitHubProjectPartialFailure[]>([]),
+    githubProjectSearch: useState(''),
+    githubProjectPickerSearch: useState(''),
+    githubProjectPasteInput: useState(''),
+    githubProjectPasteError: useState(''),
+    githubProjectPasteBusy: useState(false),
+    appliedGithubProjectSearch: useState<string | undefined>(undefined),
+    githubProjectSortOverride: useState<ProjectSortOverride | null>(null),
+    githubProjectHiddenFieldIdsByView: useState<Record<string, string[]>>({}),
+    collapsedGitHubProjectGroups: useState<Set<string>>(() => new Set()),
+    showGitHubProjectPicker: useState(false),
+    showGitHubProjectViewPicker: useState(false),
+    // The project being picked keeps its own views, so cancelling leaves the active project's list intact.
+    pendingGitHubProjectViewSelection: useState<{
+      project: GitHubProjectRef
+      views: GitHubProjectViewSummary[]
+    } | null>(null)
+  })
   const [projectRowItem, setProjectRowItem] = useState<GitHubProjectRow | null>(null)
   const [projectRowDetail, setProjectRowDetail] = useState<DetailPayload | null>(null)
   const [projectRowDetailLoading, setProjectRowDetailLoading] = useState(false)
   const [projectRowDetailError, setProjectRowDetailError] = useState('')
-  const [projectRowDetailRefreshSeq, setProjectRowDetailRefreshSeq] = useState(0)
-  const [projectTitleDraft, setProjectTitleDraft] = useState('')
-  const [projectBodyDraft, setProjectBodyDraft] = useState('')
-  const [projectCommentDraft, setProjectCommentDraft] = useProjectRowCommentDraft(projectRowItem)
-  const [projectEditingCommentId, setProjectEditingCommentId] = useState<string | null>(null)
-  const [projectEditingCommentDraft, setProjectEditingCommentDraft] = useState('')
-  const [projectReviewersDraft, setProjectReviewersDraft] = useState('')
-  const [projectFieldDrafts, setProjectFieldDrafts] = useState<Record<string, string>>({})
-  const [projectAvailableLabels, setProjectAvailableLabels] = useState<string[]>([])
-  const [projectLabelsLoading, setProjectLabelsLoading] = useState(false)
-  const [projectLabelsError, setProjectLabelsError] = useState('')
-  const [projectAssignableUsers, setProjectAssignableUsers] = useState<GitHubAssignableUser[]>([])
-  const [projectAssignableUsersLoading, setProjectAssignableUsersLoading] = useState(false)
-  const [projectAssignableUsersError, setProjectAssignableUsersError] = useState('')
-  const [projectIssueTypes, setProjectIssueTypes] = useState<GitHubIssueType[]>([])
-  const [projectIssueTypesLoading, setProjectIssueTypesLoading] = useState(false)
-  const [projectIssueTypesError, setProjectIssueTypesError] = useState('')
-  const [projectMutating, setProjectMutating] = useState(false)
-  const [projectRepoNotInMio, setProjectRepoNotInMio] = useState<ProjectRepoNotInMioPrompt | null>(
-    null
-  )
+  const projectEdits = screenStateFields({
+    projectRowDetailRefreshSeq: useState(0),
+    projectTitleDraft: useState(''),
+    projectBodyDraft: useState(''),
+    projectCommentDraft: useProjectRowCommentDraft(projectRowItem),
+    projectEditingCommentId: useState<string | null>(null),
+    projectEditingCommentDraft: useState(''),
+    projectReviewersDraft: useState(''),
+    projectFieldDrafts: useState<Record<string, string>>({}),
+    projectAvailableLabels: useState<string[]>([]),
+    projectLabelsLoading: useState(false),
+    projectLabelsError: useState(''),
+    projectAssignableUsers: useState<GitHubAssignableUser[]>([]),
+    projectAssignableUsersLoading: useState(false),
+    projectAssignableUsersError: useState(''),
+    projectIssueTypes: useState<GitHubIssueType[]>([]),
+    projectIssueTypesLoading: useState(false),
+    projectIssueTypesError: useState(''),
+    projectMutating: useState(false),
+    projectRepoNotInMio: useState<ProjectRepoNotInMioPrompt | null>(null)
+  })
   const openProjectRowId = useRef<string | null>(null)
   const leftProjectRowError = useRef('')
   const { setError } = model
@@ -208,127 +195,20 @@ export function useMobileTasksWorkspaceAndProjectState(model: RouteAndItemStateM
     repoPickerHandoff,
     workspaceRepoPickerItem,
     setWorkspaceRepoPickerItem,
-    workspaceCreateDraft,
-    setWorkspaceCreateDraft,
-    workspaceNameDraft,
-    setWorkspaceNameDraft,
-    workspaceLastAutoName,
-    setWorkspaceLastAutoName,
-    workspaceBranchAutoName,
-    setWorkspaceBranchAutoName,
-    workspaceBranchNameOverride,
-    setWorkspaceBranchNameOverride,
-    workspaceBaseBranch,
-    setWorkspaceBaseBranch,
-    workspaceBaseBranchQuery,
-    setWorkspaceBaseBranchQuery,
-    workspaceBaseBranchResults,
-    setWorkspaceBaseBranchResults,
-    workspaceBaseBranchLoading,
-    setWorkspaceBaseBranchLoading,
-    workspaceBaseBranchError,
-    setWorkspaceBaseBranchError,
-    workspaceSparsePresets,
-    setWorkspaceSparsePresets,
-    workspaceSparsePresetsLoading,
-    setWorkspaceSparsePresetsLoading,
-    workspaceSparsePresetsLoaded,
-    setWorkspaceSparsePresetsLoaded,
+    ...workspaceDraft,
     _workspaceSparsePresetsError,
     setWorkspaceSparsePresetsError,
-    workspaceSparseReloadKey,
-    setWorkspaceSparseReloadKey,
-    workspaceSparsePresetId,
-    setWorkspaceSparsePresetId,
-    workspaceSparseDraft,
-    setWorkspaceSparseDraft,
-    workspaceSparseSaving,
-    setWorkspaceSparseSaving,
-    workspaceAgent,
-    setWorkspaceAgent,
-    workspaceAgentOverridden,
-    setWorkspaceAgentOverridden,
-    workspaceDetectedAgentIds,
-    setWorkspaceDetectedAgentIds,
-    workspaceSshState,
-    setWorkspaceSshState,
-    workspaceSshConnecting,
-    setWorkspaceSshConnecting,
-    showWorkspaceAgentPicker,
-    setShowWorkspaceAgentPicker,
-    showWorkspaceCreateRepoPicker,
-    setShowWorkspaceCreateRepoPicker,
-    showWorkspaceAdvanced,
-    setShowWorkspaceAdvanced,
-    showWorkspaceBaseBranchPicker,
-    setShowWorkspaceBaseBranchPicker,
-    showWorkspaceSparsePicker,
-    setShowWorkspaceSparsePicker,
-    linearStatusPickerItem,
-    setLinearStatusPickerItem,
-    setupPrompt,
-    setSetupPrompt,
+    ...workspaceOptions,
     // A created workspace's review, including its approved run, keeps its item busy until it settles.
     creatingKey: creatingKey ?? (mioYamlTrustPrompt?.created ? mioYamlTrustPrompt.item.key : null),
     setCreatingKey,
     mutatingStatus,
     tryBeginMutation,
-    linearStates,
-    setLinearStates,
-    linearStatesLoading,
-    setLinearStatesLoading,
-    linearStatesError,
-    setLinearStatesError,
-    linearCommentDraft,
-    setLinearCommentDraft,
-    linearSubIssueTitle,
-    setLinearSubIssueTitle,
-    taskStateHydrated,
-    setTaskStateHydrated,
-    runtimeTaskSettings,
-    setRuntimeTaskSettings,
-    trustedMioHooks,
-    setTrustedMioHooks,
+    ...linearDetail,
+    ...taskSettings,
     mioYamlTrustPrompt,
     setMioYamlTrustPrompt,
-    githubProjectSettings,
-    setGithubProjectSettings,
-    githubProjects,
-    setGithubProjects,
-    githubProjectViews,
-    setGithubProjectViews,
-    githubProjectTable,
-    setGithubProjectTable,
-    githubProjectLoading,
-    setGithubProjectLoading,
-    githubProjectError,
-    setGithubProjectError,
-    githubProjectPartialFailures,
-    setGithubProjectPartialFailures,
-    githubProjectSearch,
-    setGithubProjectSearch,
-    githubProjectPickerSearch,
-    setGithubProjectPickerSearch,
-    githubProjectPasteInput,
-    setGithubProjectPasteInput,
-    githubProjectPasteError,
-    setGithubProjectPasteError,
-    githubProjectPasteBusy,
-    setGithubProjectPasteBusy,
-    appliedGithubProjectSearch,
-    setAppliedGithubProjectSearch,
-    githubProjectSortOverride,
-    setGithubProjectSortOverride,
-    githubProjectHiddenFieldIdsByView,
-    setGithubProjectHiddenFieldIdsByView,
-    collapsedGitHubProjectGroups,
-    setCollapsedGitHubProjectGroups,
-    showGitHubProjectPicker,
-    setShowGitHubProjectPicker,
-    showGitHubProjectViewPicker,
-    setShowGitHubProjectViewPicker,
-    pendingGitHubProjectViewSelection,
-    setPendingGitHubProjectViewSelection,
+    ...projectSettings,
     projectRowItem,
     setProjectRowItem,
     isProjectRowOpen,
@@ -340,44 +220,7 @@ export function useMobileTasksWorkspaceAndProjectState(model: RouteAndItemStateM
     setProjectRowDetailLoading,
     projectRowDetailError,
     setProjectRowDetailError,
-    projectRowDetailRefreshSeq,
-    setProjectRowDetailRefreshSeq,
-    projectTitleDraft,
-    setProjectTitleDraft,
-    projectBodyDraft,
-    setProjectBodyDraft,
-    projectCommentDraft,
-    setProjectCommentDraft,
-    projectEditingCommentId,
-    setProjectEditingCommentId,
-    projectEditingCommentDraft,
-    setProjectEditingCommentDraft,
-    projectReviewersDraft,
-    setProjectReviewersDraft,
-    projectFieldDrafts,
-    setProjectFieldDrafts,
-    projectAvailableLabels,
-    setProjectAvailableLabels,
-    projectLabelsLoading,
-    setProjectLabelsLoading,
-    projectLabelsError,
-    setProjectLabelsError,
-    projectAssignableUsers,
-    setProjectAssignableUsers,
-    projectAssignableUsersLoading,
-    setProjectAssignableUsersLoading,
-    projectAssignableUsersError,
-    setProjectAssignableUsersError,
-    projectIssueTypes,
-    setProjectIssueTypes,
-    projectIssueTypesLoading,
-    setProjectIssueTypesLoading,
-    projectIssueTypesError,
-    setProjectIssueTypesError,
-    projectMutating,
-    setProjectMutating,
-    projectRepoNotInMio,
-    setProjectRepoNotInMio
+    ...projectEdits
   }
 }
 

@@ -1,10 +1,8 @@
 // Telegram is on by default, signed in or not. Set MIO_TELEGRAM_CONNECTOR=0 (or false) locally,
 // or let Mio Cloud send bots.telegramConnector=false for a signed-in account to turn it off.
 import { MIO_CLOUD_TELEGRAM_CONNECTOR_FLAG } from '../../shared/mio-profiles/mio-cloud-capabilities'
-import {
-  isActiveCloudFlagOff,
-  onTeamCapabilitiesInvalidated
-} from '../mio-profiles/cloud-auth/active-team-capabilities'
+import { watchLocalConnectorSwitch } from '../local-connectors/local-connector-host-install'
+import { isActiveCloudFlagOff } from '../mio-profiles/cloud-auth/active-team-capabilities'
 
 export const TELEGRAM_CONNECTOR_ENV = 'MIO_TELEGRAM_CONNECTOR'
 
@@ -20,12 +18,5 @@ export function telegramConnectorOn(): boolean {
 }
 
 export function onTelegramConnectorSwitched(listener: (on: boolean) => void): () => void {
-  let on = telegramConnectorOn()
-  return onTeamCapabilitiesInvalidated(() => {
-    const next = telegramConnectorOn()
-    if (next !== on) {
-      on = next
-      listener(on)
-    }
-  })
+  return watchLocalConnectorSwitch(telegramConnectorOn, listener)
 }

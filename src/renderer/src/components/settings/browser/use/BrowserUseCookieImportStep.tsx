@@ -1,26 +1,16 @@
 import { Import, Loader2 } from 'lucide-react'
-import { toast } from 'sonner'
-import { emitBrowserCookieImportToast } from '@/lib/browser/cookies/browser-cookie-import-toast'
 import { Button } from '../../../ui/button'
-import { BrowserCookieImportDisclosure } from '../profiles/BrowserCookieImportDisclosure'
-import { BrowserCookieImportMachineNotice } from '../profiles/BrowserCookieImportMachineNotice'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuPortal,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger
-} from '../../../ui/dropdown-menu'
+  BrowserCookieImportMenuItems,
+  importBrowserCookiesWithToast,
+  importFileCookiesWithToast
+} from '../profiles/BrowserCookieImportMenuItems'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../../../ui/dropdown-menu'
 import { useAppStore } from '../../../../store/index'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { StepBadge } from '../../setup-guide/SetupStepBadge'
 import { getBrowserUsePaneSearchEntries } from './browser-use-search'
 import { useTranslate } from '@/i18n/use-translate'
-import { browserCookieImportFailureText } from '@/lib/browser/cookies/browser-cookie-import-error-copy'
 
 type BrowserUseCookieImportStepProps = {
   cookiesImported: boolean
@@ -46,46 +36,34 @@ export function BrowserUseCookieImportStep({
   const handleImportFromBrowser = async (
     browserFamily: string,
     browserProfile?: string
-  ): Promise<void> => {
-    const result = await useAppStore
-      .getState()
-      .importCookiesFromBrowser(profileId, browserFamily, browserProfile)
-    if (result.ok) {
-      const browser = detectedBrowsers.find((b) => b.family === browserFamily)
-      emitBrowserCookieImportToast(
-        result.summary,
+  ): Promise<void> =>
+    importBrowserCookiesWithToast({
+      profileId,
+      browserFamily,
+      browserProfile,
+      detectedBrowsers,
+      formatSuccess: ({ importedCookies, browserLabel, browserProfile: importedProfile }) =>
         t(
           'auto.components.settings.BrowserUsePane.2ea4617e3a',
           'Imported {{value0}} cookies from {{value1}}{{value2}}.',
           {
-            value0: result.summary.importedCookies,
-            value1: browser?.label ?? browserFamily,
-            value2: browserProfile ? ` (${browserProfile})` : ''
+            value0: importedCookies,
+            value1: browserLabel,
+            value2: importedProfile ? ` (${importedProfile})` : ''
           }
-        ),
-        result
-      )
-    } else {
-      toast.error(browserCookieImportFailureText(result))
-    }
-  }
+        )
+    })
 
-  const handleImportFromFile = async (): Promise<void> => {
-    const result = await useAppStore.getState().importCookiesToProfile(profileId)
-    if (result.ok) {
-      emitBrowserCookieImportToast(
-        result.summary,
+  const handleImportFromFile = async (): Promise<void> =>
+    importFileCookiesWithToast({
+      profileId,
+      formatSuccess: (importedCookies) =>
         t(
           'auto.components.settings.BrowserUsePane.8f2675c2f3',
           'Imported {{value0}} cookies from file.',
-          { value0: result.summary.importedCookies }
-        ),
-        result
-      )
-    } else if (result.reason !== 'canceled') {
-      toast.error(browserCookieImportFailureText(result))
-    }
-  }
+          { value0: importedCookies }
+        )
+    })
 
   return (
     <SearchableSetting
@@ -157,46 +135,17 @@ export function BrowserUseCookieImportStep({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <BrowserCookieImportMachineNotice />
-            {detectedBrowsers.map((browser) =>
-              browser.profiles.length > 1 ? (
-                <DropdownMenuSub key={browser.family}>
-                  <DropdownMenuSubTrigger>
-                    {t('auto.components.settings.BrowserUsePane.5301857d88', 'From {{value0}}', {
-                      value0: browser.label
-                    })}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuPortal>
-                    <DropdownMenuSubContent>
-                      {browser.profiles.map((bp) => (
-                        <DropdownMenuItem
-                          key={bp.directory}
-                          onSelect={() =>
-                            void handleImportFromBrowser(browser.family, bp.directory)
-                          }
-                        >
-                          {bp.name}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuPortal>
-                </DropdownMenuSub>
-              ) : (
-                <DropdownMenuItem
-                  key={browser.family}
-                  onSelect={() => void handleImportFromBrowser(browser.family)}
-                >
-                  {t('auto.components.settings.BrowserUsePane.5301857d88', 'From {{value0}}', {
-                    value0: browser.label
-                  })}
-                </DropdownMenuItem>
-              )
-            )}
-            {detectedBrowsers.length > 0 ? <DropdownMenuSeparator /> : null}
-            <DropdownMenuItem onSelect={() => void handleImportFromFile()}>
-              {t('auto.components.settings.BrowserUsePane.4ab048c0b8', 'From file…')}
-            </DropdownMenuItem>
-            <BrowserCookieImportDisclosure />
+            <BrowserCookieImportMenuItems
+              detectedBrowsers={detectedBrowsers}
+              fromBrowserLabel={(label) =>
+                t('auto.components.settings.BrowserUsePane.5301857d88', 'From {{value0}}', {
+                  value0: label
+                })
+              }
+              fromFileLabel={t('auto.components.settings.BrowserUsePane.4ab048c0b8', 'From file…')}
+              onImportFromBrowser={(family, dir) => void handleImportFromBrowser(family, dir)}
+              onImportFromFile={() => void handleImportFromFile()}
+            />
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

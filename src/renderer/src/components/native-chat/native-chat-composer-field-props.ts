@@ -1,3 +1,4 @@
+import type { nativeChatDictationFieldProps } from './composer/editor/use-native-chat-dictation'
 import type { NativeChatComposerInput } from './composer/editor/native-chat-composer-input'
 import type { ImeDeferredSubmission } from './composer/editor/use-deferred-ime-clear'
 import type { useImeEnterGestureOwnership } from '@/lib/text-input/ime/ime-composition-keyboard-event'
@@ -17,7 +18,7 @@ import type { NativeChatSteerChordPreview } from '../../../../shared/native-chat
 import type { NativeChatComposerImageAttachment } from './attachments/chips/native-chat-image-attachment'
 import type { NativeChatOptionPickerRequest } from './session/options/controls/native-chat-option-picker-request'
 
-export type NativeChatComposerControlProps = {
+export type NativeChatComposerControlProps = ReturnType<typeof nativeChatDictationFieldProps> & {
   editSession?: { cancel: () => void }
   /** Why the send button is disabled, when the user can do something about it. */
   sendBlockedReason?: string | null
@@ -29,13 +30,7 @@ export type NativeChatComposerControlProps = {
   /** This client's Stop request is in flight: the Stop control is disabled and says so. */
   isStopping?: boolean
   attachDisabled: boolean
-  dictationDisabled: boolean
-  isDictating: boolean
-  isDictationHoldMode: boolean
   onAttach: () => void
-  onDictationToggle: () => void
-  onDictationHoldStart: () => void
-  onDictationHoldEnd: () => void
   onSend: () => void
   /** Held Cmd/Ctrl: Send shows, and a click runs, what Cmd/Ctrl+Enter would do. */
   steerPreview?: NativeChatSteerChordPreview | null

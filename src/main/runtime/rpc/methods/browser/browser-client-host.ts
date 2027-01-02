@@ -25,7 +25,8 @@ import { adoptRuntimeBrowserClientPagesFromInventory } from '../../../browser/cl
 import { recoverUnavailableRuntimeBrowserClientPages } from '../../../browser/client-pages/runtime-browser-client-page-recovery'
 import { releaseRuntimeBrowserClientPageRecord } from '../../../browser/client-pages/runtime-browser-client-page-release'
 import { getBrowserHostRequestRegistry } from '../../../browser-host/leases/browser-host-request-registry'
-import { defineMethod, defineStreamingMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
+import { defineStreamingMethod } from '../../core'
 
 export const BROWSER_CLIENT_HOST_METHODS = [
   ...BROWSER_PAGE_INITIALIZATION_ACTION_METHODS,
@@ -192,34 +193,31 @@ export const BROWSER_CLIENT_HOST_METHODS = [
       }
     }
   }),
-  defineMethod({
-    name: 'browser.clientHost.commandResult',
-    permission: 'workspace',
-    params: BrowserClientHostCommandResultParams,
-    handler: (params, context) => {
+  workspaceMethod(
+    'browser.clientHost.commandResult',
+    BrowserClientHostCommandResultParams,
+    (params, context) => {
       const accepted = getBrowserHostLeaseRegistry(context.runtime).settleClientPageCommand(
         requireCommandResultIdentity(params, context),
         params
       )
       return { accepted }
     }
-  }),
-  defineMethod({
-    name: BROWSER_CLIENT_HOST_COMMAND_RESULT_CHUNK_METHOD,
-    permission: 'workspace',
-    params: BrowserClientHostCommandResultChunkParams,
-    handler: (params, context) => {
+  ),
+  workspaceMethod(
+    BROWSER_CLIENT_HOST_COMMAND_RESULT_CHUNK_METHOD,
+    BrowserClientHostCommandResultChunkParams,
+    (params, context) => {
       getBrowserHostLeaseRegistry(context.runtime)
         .requireCommandResultLedger(requireCommandResultIdentity(params, context))
         .stageResultChunk(params)
       return { accepted: true }
     }
-  }),
-  defineMethod({
-    name: 'browser.clientHost.requestResult',
-    permission: 'workspace',
-    params: BrowserClientHostRequestResultParams,
-    handler: (params, { runtime, pairedDeviceId, clientKind, clientCapabilities }) => {
+  ),
+  workspaceMethod(
+    'browser.clientHost.requestResult',
+    BrowserClientHostRequestResultParams,
+    (params, { runtime, pairedDeviceId, clientKind, clientCapabilities }) => {
       if (clientKind !== 'runtime' || !pairedDeviceId) {
         throw new Error('authenticated_browser_client_host_required')
       }
@@ -230,15 +228,11 @@ export const BROWSER_CLIENT_HOST_METHODS = [
         accepted: getBrowserHostRequestRegistry(runtime).settle({ pairedDeviceId }, params)
       }
     }
-  }),
-  defineMethod({
-    name: 'browser.clientHost.pageMetadata',
-    permission: 'workspace',
-    params: BrowserClientPageMetadataParams,
-    handler: (
-      params,
-      { runtime, pairedDeviceId, connectionId, clientKind, clientCapabilities }
-    ) => {
+  ),
+  workspaceMethod(
+    'browser.clientHost.pageMetadata',
+    BrowserClientPageMetadataParams,
+    (params, { runtime, pairedDeviceId, connectionId, clientKind, clientCapabilities }) => {
       if (clientKind !== 'runtime' || !pairedDeviceId || !connectionId) {
         throw new Error('authenticated_browser_client_host_required')
       }
@@ -271,5 +265,5 @@ export const BROWSER_CLIENT_HOST_METHODS = [
       }
       return { accepted }
     }
-  })
+  )
 ]

@@ -6,7 +6,7 @@ import type {
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../../shared/github/repositories/repository-identity'
 import type { GitHubPRReviewCommentInput } from '../../../../shared/github/comments/comment-types'
 import type { Repo } from '../../../../shared/repository/repo-types'
-import type { LocalProjectGhExecOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
+import type { RuntimeGitHubCommandDeps } from './runtime-github-command-deps'
 import { addIssueComment } from '../../../github/issues/issue-comment'
 import {
   addPRReviewComment,
@@ -24,15 +24,11 @@ import {
 import { projectGhExecOptions } from '../../../github/project-view/project-host-execution'
 import { runAsDefaultWslCliUserAct } from '../../../git/command-runner/hosted-cli/default-wsl-cli-fallback'
 
-type LocalGitArgs = [] | [LocalProjectGhExecOptions]
-
-type RuntimeGitHubIssueCommentCommandsDeps = {
-  resolveRepo: (selector: string) => Promise<Repo>
+type RuntimeGitHubIssueCommentCommandsDeps = RuntimeGitHubCommandDeps & {
   resolveTarget: (args: {
     repoSelector: string
     worktreeSelector?: string
   }) => Promise<{ repo: Repo; repoPath: string }>
-  getLocalGitArgs: (repo: Repo) => LocalGitArgs
 }
 
 export class RuntimeGitHubIssueCommentCommands {

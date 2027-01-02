@@ -10,7 +10,7 @@ export function renderLinearIssuePropertiesLayout(
   controller: LinearIssueEditController,
   t: Translate = translate
 ): React.JSX.Element {
-  const popovers = makeLinearIssueEditPopovers(controller, t, 'properties')
+  const popovers = makeLinearIssueEditPopovers(controller, t)
 
   return (
     <div className="space-y-3">

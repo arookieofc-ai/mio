@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
-import { access, mkdir, readdir, rename, stat } from 'node:fs/promises'
+import { mkdir, readdir, rename, stat } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
+import { pathExists } from '../filesystem/path-exists'
 import { copyPath } from '../../shared/copy-path'
 import { speechModelDownload } from './speech-vad-model'
 
@@ -94,15 +95,6 @@ export async function prepareSpeechModelCacheDir(
     }
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError))
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path)
-    return true
-  } catch {
-    return false
-  }
 }
 
 async function copyMissingCacheEntry(sourcePath: string, targetPath: string): Promise<void> {

@@ -1,18 +1,16 @@
 import { isNativeCliAccountProvider } from '../../agent-accounts/managed-account-types'
 import { restoreNativeCliHome } from './native-cli-account-environment'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject } from '../../schema/lazy-zod-schema'
 
-const originalEnvironment = lazyZodSchema(() =>
-  z.object({
-    XDG_DATA_HOME: z.string().nullable(),
-    XDG_STATE_HOME: z.string().nullable(),
-    OPENCODE_AUTH_CONTENT: z.string().nullable(),
-    OPENCODE_DB: z.string().nullable(),
-    OPENCODE_CONFIG: z.string().nullable().optional(),
-    inlineAuthReference: z.uuid().optional()
-  })
-)
+const originalEnvironment = lazyZodObject(() => ({
+  XDG_DATA_HOME: z.string().nullable(),
+  XDG_STATE_HOME: z.string().nullable(),
+  OPENCODE_AUTH_CONTENT: z.string().nullable(),
+  OPENCODE_DB: z.string().nullable(),
+  OPENCODE_CONFIG: z.string().nullable().optional(),
+  inlineAuthReference: z.uuid().optional()
+}))
 const ORIGINAL_ENV = 'MIO_DATA_ACCOUNT_ORIGINAL_ENV'
 export const MANAGED_DATA_ACCOUNT_BASELINE_ENV_KEYS = [
   'XDG_DATA_HOME',

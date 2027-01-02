@@ -7,7 +7,6 @@ import {
 } from '../../../../../../shared/source-control/hosted-review/hosted-review-refs'
 import { hostedReviewProviderSupportsDraft } from '../../../../../../shared/source-control/hosted-review/hosted-review-contracts'
 import type { ChecksPanelReviewState } from '../review-state/use-checks-panel-review-state'
-import type { ChecksPanelControllerState } from '../panel/use-checks-panel-controller-state'
 import type { ChecksPanelComposerState } from './use-checks-panel-composer-state'
 import type { ChecksPanelBranchActionsState } from './use-checks-panel-branch-actions'
 import { clearPullRequestGenerationRequiresPushBeforeCreate } from '@/store/slices/hosted-review/generation/pull-request-generation'
@@ -22,40 +21,9 @@ import {
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 type ChecksPanelCreateReviewInput = ChecksPanelCreatedReviewInput &
-  Pick<
-    ChecksPanelReviewState,
-    | 'activePullRequestGenerationKey'
-    | 'createComposerOpen'
-    | 'createPrPushFirst'
-    | 'hostedReviewCreateCopy'
-    | 'hostedReviewCreateProvider'
-    | 'hostedReviewCreation'
-    | 'prCreationDefaults'
-  > &
-  Pick<
-    ChecksPanelControllerState,
-    | 'activeWorktreePath'
-    | 'createHostedReview'
-    | 'createPrInFlightRef'
-    | 'createStackedHostedReview'
-    | 'mountedRef'
-    | 'panelContextKey'
-    | 'panelContextKeyRef'
-    | 'setCreatePrError'
-    | 'setGitStatusRefreshNonce'
-    | 'setIsCreatingPr'
-    | 'updatePullRequestGenerationRecord'
-  > &
-  Pick<
-    ChecksPanelComposerState,
-    'prImageUploadPendingRef' | 'prBase' | 'prBody' | 'prDraft' | 'prGenerating' | 'prTitle'
-  > &
-  Pick<ChecksPanelComposerState, 'handleGeneratePullRequestFields' | 'prAiGenerationEnabled'> &
-  Pick<
-    ChecksPanelComposerState,
-    'prFieldRevisions' | 'prFieldsAreSeedPlaceholders' | 'pullRequestFieldsInitialized'
-  > &
-  Pick<ChecksPanelBranchActionsState, 'pushBeforeCreatePullRequest'>
+  ChecksPanelReviewState &
+  ChecksPanelComposerState &
+  ChecksPanelBranchActionsState
 
 export function useChecksPanelCreateReview(model: ChecksPanelCreateReviewInput) {
   const {

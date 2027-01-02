@@ -1,3 +1,4 @@
+import type { ComputerActionCapabilityMethod } from '../../../shared/computer/computer-action-capability'
 import {
   computerUseClickModifiersValidationMessage,
   computerUseHotkeyValidationMessage,
@@ -7,19 +8,8 @@ import { assertComputerKeyComboAllowed } from './computer-blocked-key-combos'
 import { validateComputerClipboardPasteTextWithBoundedYield } from './computer-clipboard-paste-validation'
 import { RuntimeClientError } from '../runtime-client-error'
 
-type ComputerProviderActionMethod =
-  | 'click'
-  | 'performSecondaryAction'
-  | 'scroll'
-  | 'drag'
-  | 'typeText'
-  | 'pressKey'
-  | 'hotkey'
-  | 'pasteText'
-  | 'setValue'
-
 export async function validateComputerProviderActionParams(
-  method: ComputerProviderActionMethod,
+  method: ComputerActionCapabilityMethod,
   params: Record<string, unknown>,
   platform: NodeJS.Platform = process.platform
 ): Promise<string> {
@@ -54,11 +44,18 @@ export async function validateComputerProviderActionParams(
       await validatePasteText(params)
       return app
     case 'pressKey':
-      validatePressKey(params, platform)
+    case 'hotkey': {
+      const key = requireNonEmptyString(params, 'key')
+      const message =
+        method === 'hotkey'
+          ? computerUseHotkeyValidationMessage(key)
+          : computerUsePressKeyValidationMessage(key)
+      if (message) {
+        throw new RuntimeClientError('invalid_argument', message)
+      }
+      assertComputerKeyComboAllowed(params, key, platform)
       return app
-    case 'hotkey':
-      validateHotkey(params, platform)
-      return app
+    }
     case 'setValue':
       requireNonNegativeInteger(params, 'elementIndex')
       requireStringAllowingEmpty(params, 'value')
@@ -185,24 +182,6 @@ function validateScrollDirection(params: Record<string, unknown>): void {
       'Unsupported direction; expected up, down, left, or right'
     )
   }
-}
-
-function validatePressKey(params: Record<string, unknown>, platform: NodeJS.Platform): void {
-  const key = requireNonEmptyString(params, 'key')
-  const message = computerUsePressKeyValidationMessage(key)
-  if (message) {
-    throw new RuntimeClientError('invalid_argument', message)
-  }
-  assertComputerKeyComboAllowed(params, key, platform)
-}
-
-function validateHotkey(params: Record<string, unknown>, platform: NodeJS.Platform): void {
-  const key = requireNonEmptyString(params, 'key')
-  const message = computerUseHotkeyValidationMessage(key)
-  if (message) {
-    throw new RuntimeClientError('invalid_argument', message)
-  }
-  assertComputerKeyComboAllowed(params, key, platform)
 }
 
 function validatePasteText(params: Record<string, unknown>): Promise<void> | void {

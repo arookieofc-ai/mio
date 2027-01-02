@@ -33,16 +33,7 @@ import {
 import { formatKeybindingList } from '../../../../../shared/keybindings/formatting'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 
-export function EditorLspStatusControls({
-  viewId,
-  context,
-  language,
-  onOpenOutline,
-  onGoToDefinition,
-  onFindReferences,
-  onOpenFileHistory,
-  onOpenRecentLocations
-}: {
+export function EditorLspStatusControls(props: {
   viewId: string
   context: OpenIdeaEditorContext
   language: string
@@ -101,12 +92,12 @@ export function EditorLspStatusControls({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" sideOffset={4}>
-          <DropdownMenuItem onSelect={onGoToDefinition}>
+          <DropdownMenuItem onSelect={props.onGoToDefinition}>
             <Navigation className="size-3.5" />
             {t('auto.components.editor.codeIntelligence.goToDefinition', 'Go to Definition')}
             <DropdownMenuShortcut>{formatKeybindingList(['Mod+B'], platform)}</DropdownMenuShortcut>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onFindReferences}>
+          <DropdownMenuItem onSelect={props.onFindReferences}>
             <FileSearch className="size-3.5" />
             {t('auto.components.editor.codeIntelligence.findReferences', 'Find References')}
             <DropdownMenuShortcut>
@@ -114,14 +105,14 @@ export function EditorLspStatusControls({
             </DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={onOpenRecentLocations}>
+          <DropdownMenuItem onSelect={props.onOpenRecentLocations}>
             <ListTree className="size-3.5" />
             {t('ideRecentLocations.title', 'Recent Locations')}
             <DropdownMenuShortcut>
               {formatKeybindingList(['Mod+Shift+F12'], platform)}
             </DropdownMenuShortcut>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onOpenFileHistory}>
+          <DropdownMenuItem onSelect={props.onOpenFileHistory}>
             <History className="size-3.5" />
             {t('ideFileHistory.title', 'Local History…')}
           </DropdownMenuItem>
@@ -132,15 +123,18 @@ export function EditorLspStatusControls({
         size="icon-xs"
         variant="ghost"
         title={outlineTitle}
-        onClick={onOpenOutline}
+        onClick={props.onOpenOutline}
       >
         <ListTree className="size-3.5" />
       </Button>
 
-      <FileProblemControls viewId={viewId} />
+      <FileProblemControls viewId={props.viewId} />
 
-      <WorkspaceToolEntry context={context} kind="languageServer" language={language}>
-        <NativeLanguageServers workspaceRoot={context.workspaceRoot} language={language} />
+      <WorkspaceToolEntry context={props.context} kind="languageServer" language={props.language}>
+        <NativeLanguageServers
+          workspaceRoot={props.context.workspaceRoot}
+          language={props.language}
+        />
       </WorkspaceToolEntry>
     </div>
   )

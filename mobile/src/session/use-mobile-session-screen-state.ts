@@ -1,3 +1,4 @@
+import { screenStateFields } from '../hooks/screen-state-fields'
 import { DEFAULT_TERMINAL_FONT_STYLE } from '../terminal/preferences/terminal-font-style'
 import { useState, useRef, useMemo } from 'react'
 import { useTerminalSplitLayout } from '../terminal/session/pane-layout/use-terminal-split-layout'
@@ -68,28 +69,28 @@ export function useMobileSessionScreenState(scope: MobileSessionFoundationModel)
   const [creating, setCreating] = useState(false)
   // Use a synchronous create id lock to block same-tick double taps and prevent old launches from releasing newer locks.
   const creatingTerminalRef = useRef<string | null>(null)
-  const [creatingBrowser, setCreatingBrowser] = useState(false)
-  const [creatingMarkdown, setCreatingMarkdown] = useState(false)
-  const [createError, setCreateError] = useState('')
-  const [createWarningState, setCreateWarningState] = useState(() =>
-    createMobileSessionCreateWarningState(initialCreateWarning)
-  )
-  const [showCreateTabDrawer, setShowCreateTabDrawer] = useState(false)
-  const [showQuickCommands, setShowQuickCommands] = useState(false)
-  const [headerMoreActionsTarget, setHeaderMoreActionsTarget] =
-    useState<MobileSessionHeaderMenuTarget | null>(null)
-  const [showTerminalLayout, setShowTerminalLayout] = useState(false)
-  const [textSizeSheet, setTextSizeSheet] = useState<MobileSessionTextSizeSheetKind | null>(null)
+  const creationAndSheets = screenStateFields({
+    creatingBrowser: useState(false),
+    creatingMarkdown: useState(false),
+    createError: useState(''),
+    createWarningState: useState(() => createMobileSessionCreateWarningState(initialCreateWarning)),
+    showCreateTabDrawer: useState(false),
+    showQuickCommands: useState(false),
+    headerMoreActionsTarget: useState<MobileSessionHeaderMenuTarget | null>(null),
+    showTerminalLayout: useState(false),
+    textSizeSheet: useState<MobileSessionTextSizeSheetKind | null>(null)
+  })
   const sessionTabActionTargets = useMobileSessionTabActionTargets()
-  const [discardMarkdownTarget, setDiscardMarkdownTarget] = useState<Extract<
-    MobileSessionTab,
-    { type: 'markdown' }
-  > | null>(null)
-  const [leaveDrafts, setLeaveDrafts] = useState<DirtyMarkdownDraft[] | null>(null)
-  const [renameTarget, setRenameTarget] = useState<Terminal | null>(null)
-  const [customKeys, setCustomKeys] = useState<CustomKey[]>([])
-  const [directionPadEnabled, setDirectionPadEnabled] = useState(true)
-  const [smartRailEnabled, setSmartRailEnabled] = useState(false)
+  const tabActions = screenStateFields({
+    discardMarkdownTarget: useState<Extract<MobileSessionTab, { type: 'markdown' }> | null>(null),
+    leaveDrafts: useState<DirtyMarkdownDraft[] | null>(null),
+    renameTarget: useState<Terminal | null>(null)
+  })
+  const accessoryKeys = screenStateFields({
+    customKeys: useState<CustomKey[]>([]),
+    directionPadEnabled: useState(true),
+    smartRailEnabled: useState(false)
+  })
   const [visibleBuiltInIds, setVisibleBuiltInIds] = useState<string[]>(
     getDefaultTerminalAccessoryBuiltInIds
   )
@@ -99,16 +100,16 @@ export function useMobileSessionScreenState(scope: MobileSessionFoundationModel)
     () => getVisibleTerminalAccessoryKeys(visibleBuiltInIds),
     [visibleBuiltInIds]
   )
-  const [terminalModes, setTerminalModes] = useState<Map<string, MobileDisplayMode>>(new Map())
-  const [terminalKeyboardMetrics, setTerminalKeyboardMetrics] = useState<
-    Map<string, TerminalKeyboardAvoidanceMetrics>
-  >(new Map())
-  const [selectModeActive, setSelectModeActive] = useState(false)
-  const [canPaste, setCanPaste] = useState(false)
-  const [showDictationSetup, setShowDictationSetup] = useState(false)
-  // Only known hold/toggle modes bind mic handlers; preserve unknown/absent host values as inert until setup resolves.
-  const [dictationMode, setDictationMode] = useState<string | undefined>('toggle')
-  const [dictationEnabled, setDictationEnabled] = useState(true)
+  const terminalInput = screenStateFields({
+    terminalModes: useState<Map<string, MobileDisplayMode>>(new Map()),
+    terminalKeyboardMetrics: useState<Map<string, TerminalKeyboardAvoidanceMetrics>>(new Map()),
+    selectModeActive: useState(false),
+    canPaste: useState(false),
+    showDictationSetup: useState(false),
+    // Only known hold/toggle modes bind mic handlers; preserve unknown/absent host values as inert until setup resolves.
+    dictationMode: useState<string | undefined>('toggle'),
+    dictationEnabled: useState(true)
+  })
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const toastOpacityRef = useRef<MobileAnimatedValue>(new Animated.Value(0))
   const toastHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -160,37 +161,10 @@ export function useMobileSessionScreenState(scope: MobileSessionFoundationModel)
     creating,
     setCreating,
     creatingTerminalRef,
-    creatingBrowser,
-    setCreatingBrowser,
-    creatingMarkdown,
-    setCreatingMarkdown,
-    createError,
-    setCreateError,
-    createWarningState,
-    setCreateWarningState,
-    showCreateTabDrawer,
-    setShowCreateTabDrawer,
-    showQuickCommands,
-    setShowQuickCommands,
-    headerMoreActionsTarget,
-    setHeaderMoreActionsTarget,
-    showTerminalLayout,
-    setShowTerminalLayout,
-    textSizeSheet,
-    setTextSizeSheet,
+    ...creationAndSheets,
     ...sessionTabActionTargets,
-    discardMarkdownTarget,
-    setDiscardMarkdownTarget,
-    leaveDrafts,
-    setLeaveDrafts,
-    renameTarget,
-    setRenameTarget,
-    customKeys,
-    setCustomKeys,
-    directionPadEnabled,
-    setDirectionPadEnabled,
-    smartRailEnabled,
-    setSmartRailEnabled,
+    ...tabActions,
+    ...accessoryKeys,
     visibleBuiltInIds,
     setVisibleBuiltInIds,
     showCustomKeyModal,
@@ -198,20 +172,7 @@ export function useMobileSessionScreenState(scope: MobileSessionFoundationModel)
     deleteKeyTarget,
     setDeleteKeyTarget,
     visibleBuiltInAccessoryKeys,
-    terminalModes,
-    setTerminalModes,
-    terminalKeyboardMetrics,
-    setTerminalKeyboardMetrics,
-    selectModeActive,
-    setSelectModeActive,
-    canPaste,
-    setCanPaste,
-    showDictationSetup,
-    setShowDictationSetup,
-    dictationMode,
-    setDictationMode,
-    dictationEnabled,
-    setDictationEnabled,
+    ...terminalInput,
     toastMessage,
     setToastMessage,
     toastOpacityRef,

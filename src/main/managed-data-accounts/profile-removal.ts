@@ -1,6 +1,7 @@
-import { access, lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
+import { pathExists } from '../filesystem/path-exists'
 import { removeHostTree } from '../filesystem/host-tree-removal'
 import { managedDataAccountProviders } from '../../shared/agent-accounts/managed-account-types'
 import type {
@@ -8,15 +9,6 @@ import type {
   ManagedDataAccountsState
 } from '../../shared/agent-accounts/managed-account-types'
 import { writeSecureFile } from '../../shared/secure-storage/secure-file'
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path)
-    return true
-  } catch {
-    return false
-  }
-}
 
 export class ManagedDataAccountProfileRemoval {
   constructor(

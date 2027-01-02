@@ -140,10 +140,8 @@ export function updateTaskStatus(
   }
 }
 
-export type TaskStatusTransitionMethods = {
-  updateTaskStatus: typeof updateTaskStatus
+export function taskStatusTransitionMethods() {
+  return { updateTaskStatus }
 }
 
-export function attachTaskStatusTransition(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, { updateTaskStatus })
-}
+export type TaskStatusTransitionMethods = ReturnType<typeof taskStatusTransitionMethods>

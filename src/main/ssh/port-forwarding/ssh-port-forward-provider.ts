@@ -16,6 +16,28 @@ export type PortForwardStartOptions = {
   onUnexpectedClose?: (entry: PortForwardEntry, reason: PortForwardCloseReason) => void
 }
 
+export function portForwardEntry(
+  options: PortForwardStartOptions,
+  localPort: number
+): PortForwardEntry {
+  return {
+    id: options.id,
+    connectionId: options.connectionId,
+    localPort,
+    remoteHost: options.remoteHost,
+    remotePort: options.remotePort,
+    label: options.label
+  }
+}
+
+export function closeForwardChannelQuietly(channel: { close(): void } | undefined): void {
+  try {
+    channel?.close()
+  } catch {
+    // The transport may already be gone when a late channel opens.
+  }
+}
+
 export type ForwardChannelOpenFailure = 'administratively-prohibited' | 'connect-failed'
 
 /** What a forward rides: an SSH session, or a paired server's tunnel. */

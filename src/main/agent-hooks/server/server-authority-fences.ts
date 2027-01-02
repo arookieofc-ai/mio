@@ -44,16 +44,11 @@ export abstract class AgentHookServerAuthorityFences extends AgentHookServerAuth
         aliasChanged = true
       }
     }
-    this.recordRetiredPaneFence(
-      paneKeys,
-      retiredAliases,
-      this.isClosedAgentStatusTabForPaneKey(ownerPaneKey) ? undefined : retirementId
-    )
+    this.recordRetiredPaneFence(paneKeys, retiredAliases, retirementId)
     const authorityChanged = this.revokeHydratedAuthorityForPaneKeys(paneKeys)
     for (const key of paneKeys) {
       this.markPaneClosedForAgentStatus(key)
       this.restartedStatusLaunchTokenHashByPaneKey.delete(key)
-      this.currentAuthorityObservations.delete(key)
       this.observations.forget(key)
     }
     if (aliasChanged) {
@@ -68,7 +63,6 @@ export abstract class AgentHookServerAuthorityFences extends AgentHookServerAuth
     clearPaneProcessCacheState(this.state, paneKey)
     this.activeHookTurnCompletedAtByPaneKey.delete(paneKey)
     this.runtimeObservedStatusPaneKeys.delete(paneKey)
-    this.currentAuthorityObservations.delete(paneKey)
     this.promptSentDedupeByPaneKey.delete(paneKey)
     this.restartedStatusLaunchTokenHashByPaneKey.delete(paneKey)
     this.evidenceObservedAtByPaneKey.delete(paneKey)
@@ -112,15 +106,13 @@ export abstract class AgentHookServerAuthorityFences extends AgentHookServerAuth
     }
   }
 
-  // Restore the full alias fence; detached processes still post old keys, but closed tabs stay fenced.
+  // Detached processes still post old keys, so restore the full alias fence.
   protected restoreRetiredPaneFence(fence: RetiredPaneFence): void {
     let aliasChanged = false
     for (const { physicalPaneKey, entry } of fence.aliases) {
       if (
         this.retiredPaneFencesByKey.get(physicalPaneKey) !== fence ||
         this.retiredPaneFencesByKey.get(entry.stablePaneKey) !== fence ||
-        this.isClosedAgentStatusTabForPaneKey(physicalPaneKey) ||
-        this.isClosedAgentStatusTabForPaneKey(entry.stablePaneKey) ||
         // A newer binding supersedes the retired alias.
         this.legacyPaneKeyAliases.has(physicalPaneKey)
       ) {
@@ -142,18 +134,12 @@ export abstract class AgentHookServerAuthorityFences extends AgentHookServerAuth
 
   restorePaneAuthority(paneKey: string): boolean {
     const ownerPaneKey = this.resolvePaneKeyAlias(paneKey)
-    if (this.isClosedAgentStatusTabForPaneKey(ownerPaneKey)) {
-      return false
-    }
     // Reattachment disproves pane retirement immediately; idle agents may never post another hook (STA-4114).
     const fence =
       this.retiredPaneFencesByKey.get(paneKey) ?? this.retiredPaneFencesByKey.get(ownerPaneKey)
     let restored = false
     for (const key of new Set([paneKey, ownerPaneKey, ...(fence?.paneKeys ?? [])])) {
-      if (
-        (fence && this.retiredPaneFencesByKey.get(key) !== fence) ||
-        this.isClosedAgentStatusTabForPaneKey(key)
-      ) {
+      if (fence && this.retiredPaneFencesByKey.get(key) !== fence) {
         continue
       }
       if (this.closedAgentStatusPaneKeys.delete(key)) {
@@ -210,7 +196,6 @@ export abstract class AgentHookServerAuthorityFences extends AgentHookServerAuth
       this.legacyPaneKeyAliases.delete(legacyPaneKey)
       clearPaneCacheState(this.state, legacyPaneKey)
       this.activeHookTurnCompletedAtByPaneKey.delete(legacyPaneKey)
-      this.currentAuthorityObservations.delete(legacyPaneKey)
       this.promptSentDedupeByPaneKey.delete(legacyPaneKey)
       if (shouldClearStablePaneKey && this.state.lastStatusByPaneKey.has(entry.stablePaneKey)) {
         statusChanged = true
@@ -225,7 +210,6 @@ export abstract class AgentHookServerAuthorityFences extends AgentHookServerAuth
         clearPaneCacheState(this.state, entry.stablePaneKey)
         this.activeHookTurnCompletedAtByPaneKey.delete(entry.stablePaneKey)
         this.runtimeObservedStatusPaneKeys.delete(entry.stablePaneKey)
-        this.currentAuthorityObservations.delete(entry.stablePaneKey)
         this.promptSentDedupeByPaneKey.delete(entry.stablePaneKey)
       }
       aliasChanged = true
@@ -256,7 +240,6 @@ export abstract class AgentHookServerAuthorityFences extends AgentHookServerAuth
         paneKeys.has(commitment.paneKey) ||
         paneKeys.has(this.resolvePaneKeyAlias(commitment.paneKey))
       ) {
-        this.revokedHydratedAuthorityCommitments.add(commitment)
         changed = true
       }
     }

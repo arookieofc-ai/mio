@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { PLUGIN_STORAGE_VALUE_MAX_BYTES } from '../workers/plugin-host-api-storage-schemas'
 import { PLUGIN_DECLARATIVE_LIMITS as LIMITS } from './plugin-declarative-limits'
 import {
@@ -36,21 +36,19 @@ export const pluginDeclarativeEventArgSchema = lazyZodSchema(() =>
 export type PluginDeclarativeEventArg = z.infer<typeof pluginDeclarativeEventArgSchema>
 
 /** The `ui.render` envelope; the tree has its own iterative, capped validator. */
-export const pluginDeclarativeRenderPayloadSchema = lazyZodSchema(() =>
-  z.object({ document: documentSchema, revision: revisionSchema, tree: z.unknown() }).strict()
-)
+export const pluginDeclarativeRenderPayloadSchema = lazyStrictZodObject(() => ({
+  document: documentSchema,
+  revision: revisionSchema,
+  tree: z.unknown()
+}))
 
-export const pluginDeclarativeErrorPayloadSchema = lazyZodSchema(() =>
-  z
-    .object({
-      document: documentSchema.optional(),
-      revision: revisionSchema,
-      message: z.string().max(LIMITS.maxLabelLength * 4),
-      /** Where it threw, for `mio plugin check` and tests; the host shows only `message`. */
-      stack: z.string().max(8192).optional()
-    })
-    .strict()
-)
+export const pluginDeclarativeErrorPayloadSchema = lazyStrictZodObject(() => ({
+  document: documentSchema.optional(),
+  revision: revisionSchema,
+  message: z.string().max(LIMITS.maxLabelLength * 4),
+  /** Where it threw, for `mio plugin check` and tests; the host shows only `message`. */
+  stack: z.string().max(8192).optional()
+}))
 
 export type PluginDeclarativeRenderResult =
   | (Extract<PluginDeclarativeTreeResult, { ok: true }> & { document: string; revision: number })
@@ -77,21 +75,17 @@ export function pluginDeclarativeRenderIdentity(
   return parsed.success ? parsed.data : null
 }
 
-export const pluginDeclarativeAckPayloadSchema = lazyZodSchema(() =>
-  z
-    .object({
-      document: documentSchema,
-      revision: revisionSchema,
-      accepted: z.boolean(),
-      retryAfterMs: z.number().int().nonnegative().max(60_000).optional()
-    })
-    .strict()
-)
+export const pluginDeclarativeAckPayloadSchema = lazyStrictZodObject(() => ({
+  document: documentSchema,
+  revision: revisionSchema,
+  accepted: z.boolean(),
+  retryAfterMs: z.number().int().nonnegative().max(60_000).optional()
+}))
 export type PluginDeclarativeAckPayload = z.infer<typeof pluginDeclarativeAckPayloadSchema>
 
-export const pluginDeclarativeReadyPayloadSchema = lazyZodSchema(() =>
-  z.object({ document: documentSchema }).strict()
-)
+export const pluginDeclarativeReadyPayloadSchema = lazyStrictZodObject(() => ({
+  document: documentSchema
+}))
 
 export const PLUGIN_DECLARATIVE_STATE_KEY = /^[A-Za-z0-9_.:-]{1,128}$/
 export const PLUGIN_DECLARATIVE_PERSIST_SCOPES = ['plugin', 'workspace'] as const
@@ -109,57 +103,48 @@ export const pluginDeclarativeStoredValueSchema = lazyZodSchema(() =>
 )
 export type PluginDeclarativeStoredValue = z.infer<typeof pluginDeclarativeStoredValueSchema>
 
-export const pluginDeclarativePersistPayloadSchema = lazyZodSchema(() =>
-  z
-    .object({
-      document: documentSchema,
-      entries: z
-        .array(
-          z
-            .object({
-              scope: z.enum(PLUGIN_DECLARATIVE_PERSIST_SCOPES),
-              key: z.string().regex(PLUGIN_DECLARATIVE_STATE_KEY),
-              version: storedVersionSchema,
-              value: z.json()
-            })
-            .strict()
-        )
-        .min(1)
-        .max(64),
-      /** The `ui.hydrate` whose values the entries were written over; absent before the first. */
-      hydration: revisionSchema.optional()
-    })
-    .strict()
-)
+export const pluginDeclarativePersistPayloadSchema = lazyStrictZodObject(() => ({
+  document: documentSchema,
+  entries: z
+    .array(
+      z
+        .object({
+          scope: z.enum(PLUGIN_DECLARATIVE_PERSIST_SCOPES),
+          key: z.string().regex(PLUGIN_DECLARATIVE_STATE_KEY),
+          version: storedVersionSchema,
+          value: z.json()
+        })
+        .strict()
+    )
+    .min(1)
+    .max(64),
+  /** The `ui.hydrate` whose values the entries were written over; absent before the first. */
+  hydration: revisionSchema.optional()
+}))
 
 /**
  * guest → host `ui.retain` (dev hot reload only): keyed memory atoms that changed. An entry without
  * `value` held something that is not plain JSON, so the next guest starts that atom over.
  */
-export const pluginDeclarativeRetainPayloadSchema = lazyZodSchema(() =>
-  z
-    .object({
-      document: documentSchema,
-      entries: z
-        .array(
-          z
-            .object({
-              key: z.string().regex(PLUGIN_DECLARATIVE_STATE_KEY),
-              version: storedVersionSchema,
-              value: z.json().optional()
-            })
-            .strict()
-            .refine(
-              (entry) =>
-                JSON.stringify(entry.value ?? null).length <= PLUGIN_STORAGE_VALUE_MAX_BYTES,
-              'retained value is too large'
-            )
+export const pluginDeclarativeRetainPayloadSchema = lazyStrictZodObject(() => ({
+  document: documentSchema,
+  entries: z
+    .array(
+      z
+        .object({
+          key: z.string().regex(PLUGIN_DECLARATIVE_STATE_KEY),
+          version: storedVersionSchema,
+          value: z.json().optional()
+        })
+        .strict()
+        .refine(
+          (entry) => JSON.stringify(entry.value ?? null).length <= PLUGIN_STORAGE_VALUE_MAX_BYTES,
+          'retained value is too large'
         )
-        .min(1)
-        .max(64)
-    })
-    .strict()
-)
+    )
+    .min(1)
+    .max(64)
+}))
 
 /** host → guest `ui.hydrate`; scopes are absent when the host has nothing new for them. */
 export type PluginDeclarativeHydratePayload = {

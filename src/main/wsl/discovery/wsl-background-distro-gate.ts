@@ -15,7 +15,6 @@ import {
   settledWslRunningFloor,
   sleepUntilPerformanceTime,
   wslDistroMayHaveStoppedAt,
-  wslDistroWakeActStartedAt,
   wslDistroWokenAt,
   WSL_STOP_CONFIRM_MAX_WAIT_MS,
   WSL_STOP_SETTLE_MS
@@ -137,11 +136,6 @@ export function wasWslDistroWokenSince(distro: string, since: number): boolean {
 /** Whether a link into `distro` died, or a read saw it stop, at or after `since`. */
 export function wasWslDistroMayHaveStoppedSince(distro: string, since: number): boolean {
   return wslDistroMayHaveStoppedAt(distro) >= since
-}
-
-/** Whether a succeeded user act begun at or after `since` woke `distro`: it started the distro. */
-export function wasWslDistroStartedByActSince(distro: string, since: number): boolean {
-  return wslDistroWakeActStartedAt(distro) >= since
 }
 
 /**

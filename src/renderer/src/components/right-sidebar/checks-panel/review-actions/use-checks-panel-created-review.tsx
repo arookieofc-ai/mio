@@ -8,27 +8,10 @@ import type { ChecksPanelPollingState } from '../refresh/use-checks-panel-pollin
 import type { ChecksPanelCheckAndReviewActionsState } from './use-checks-panel-check-and-review-actions'
 import { createdReviewIsForeground } from '../../hosted-review/creation/created-review-foreground'
 
-export type ChecksPanelCreatedReviewInput = Pick<
-  ChecksPanelControllerState,
-  | 'activeWorktreeId'
-  | 'branch'
-  | 'fetchHostedReviewForBranch'
-  | 'repo'
-  | 'setRightSidebarOpen'
-  | 'setRightSidebarTab'
-  | 'updateWorktreeMeta'
-> &
-  Pick<
-    ChecksPanelContextState,
-    | 'fallbackGitHubPRNumber'
-    | 'linkedAzureDevOpsPR'
-    | 'linkedBitbucketPR'
-    | 'linkedGiteaPR'
-    | 'linkedGitLabMR'
-    | 'linkedPR'
-  > &
-  Pick<ChecksPanelPollingState, 'fetchGitLabDetails'> &
-  Pick<ChecksPanelCheckAndReviewActionsState, 'refreshLinkedGitHubPullRequest'>
+export type ChecksPanelCreatedReviewInput = ChecksPanelControllerState &
+  ChecksPanelContextState &
+  ChecksPanelPollingState &
+  ChecksPanelCheckAndReviewActionsState
 
 export function useChecksPanelCreatedReview(model: ChecksPanelCreatedReviewInput) {
   const {

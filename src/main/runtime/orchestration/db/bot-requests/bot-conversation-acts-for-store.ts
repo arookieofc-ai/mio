@@ -67,11 +67,8 @@ export function getBotConversationActsFor(
   }
 }
 
-export type BotConversationActsForMethods = {
-  recordBotConversationActsFor: typeof recordBotConversationActsFor
-  getBotConversationActsFor: typeof getBotConversationActsFor
+export function botConversationActsForMethods() {
+  return { recordBotConversationActsFor, getBotConversationActsFor }
 }
 
-export function attachBotConversationActsForStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, { recordBotConversationActsFor, getBotConversationActsFor })
-}
+export type BotConversationActsForMethods = ReturnType<typeof botConversationActsForMethods>

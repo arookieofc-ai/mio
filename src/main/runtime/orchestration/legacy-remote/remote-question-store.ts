@@ -164,7 +164,7 @@ export function registerFederatedQuestion(
     .run(params.messageId, params.runId, params.dispatchId, `dispatch:${params.dispatchId}`)
 }
 
-const remoteQuestionStoreMethods = {
+export const remoteQuestionStoreMethods = {
   getRemoteQuestion,
   answerRemoteQuestion,
   setRemoteWorkerImportSequence,
@@ -172,7 +172,3 @@ const remoteQuestionStoreMethods = {
 }
 
 export type RemoteQuestionStoreMethods = typeof remoteQuestionStoreMethods
-
-export function attachRemoteQuestionStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, remoteQuestionStoreMethods)
-}

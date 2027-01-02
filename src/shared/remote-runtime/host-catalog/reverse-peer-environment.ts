@@ -1,16 +1,14 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject } from '../../schema/lazy-zod-schema'
 
 export const REVERSE_PEER_ENDPOINT_PREFIX = 'reverse://peer/'
 
-export const ReversePeerLinkSchema = lazyZodSchema(() =>
-  z.object({
-    deviceId: z.string().min(1),
-    clientInstanceId: z.string().min(1),
-    peerPublicKeyB64: z.string().min(1).optional(),
-    machineName: z.string().min(1).optional()
-  })
-)
+export const ReversePeerLinkSchema = lazyZodObject(() => ({
+  deviceId: z.string().min(1),
+  clientInstanceId: z.string().min(1),
+  peerPublicKeyB64: z.string().min(1).optional(),
+  machineName: z.string().min(1).optional()
+}))
 
 export type ReversePeerLink = z.infer<typeof ReversePeerLinkSchema>
 

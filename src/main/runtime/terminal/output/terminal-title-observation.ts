@@ -19,7 +19,6 @@ export abstract class MioRuntimeWithApplyTrackedPtyTitle extends MioRuntimeWithG
     ptyId: string,
     status: AgentStatus | null
   ): void
-  protected abstract nextTitleObservationSequence(): number
   protected abstract setPtyManagementTitleFromObservedTitle(
     pty: RuntimePtyWorktreeRecord,
     title: string | null | undefined,
@@ -39,11 +38,8 @@ export abstract class MioRuntimeWithApplyTrackedPtyTitle extends MioRuntimeWithG
     titleObservedAt: number,
     foregroundRefresh: Promise<boolean>
   ): void
-  protected abstract deliverPendingMessagesForPty(ptyId: string): void
   protected abstract clearAgentPromptCorrelationForPty(ptyId: string): void
   protected abstract collectAgentStatusPaneKeysForPty(ptyId: string): Set<string>
-  /** `ref` is the terminal whose title changed or the pane key whose start facts did. */
-  protected abstract markPaneLiveTitlesDirty(ref: string): void
   /** A title moved a terminal agent to another status; worktree.ps rows show it without a hook row. */
   protected abstract onTitleAgentStatusChanged(): void
 

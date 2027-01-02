@@ -5,6 +5,8 @@ import * as Slot from 'radix-ui/slot'
 import { cn } from '@/lib/class-names'
 import { TextTooltip } from './tooltip'
 
+const primaryButtonClasses = 'bg-primary text-primary-foreground hover:bg-primary/90'
+
 const outlineButtonClasses =
   'border border-border bg-background text-foreground shadow-xs hover:border-muted-foreground/35 hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50'
 
@@ -23,7 +25,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
+        default: primaryButtonClasses,
+        'primary-raised': `${primaryButtonClasses} shadow-xs`,
         destructive:
           'bg-destructive text-white hover:bg-destructive/90 focus-visible:border-destructive focus-visible:ring-destructive/40 dark:bg-destructive/60 dark:focus-visible:ring-destructive/50',
         outline: outlineButtonClasses,

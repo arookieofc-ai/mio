@@ -72,6 +72,7 @@ export function useMobileDiffReviewController(input: ControllerInput) {
     onOpenSession,
     onReconnect
   } = input
+  const connection = { hostId, client, connState, worktreeId }
   const filter = initialFilter
   const [pendingLine, setPendingLine] = useState<number | null>(initialLine)
   const clearScrollToLine = useCallback(() => setPendingLine(null), [])
@@ -89,10 +90,7 @@ export function useMobileDiffReviewController(input: ControllerInput) {
   const worktreeLabel = getWorktreeLabel(name, worktreeId, t)
   const { screenState, setScreenState, statusRevision, target, loadReviewData } =
     useMobileDiffReviewSnapshot({
-      client,
-      connState,
-      hostId,
-      worktreeId,
+      ...connection,
       commitOid,
       filter,
       setActionError
@@ -105,19 +103,13 @@ export function useMobileDiffReviewController(input: ControllerInput) {
       ? (screenState.status.head ?? screenState.branchCompare?.summary.headOid ?? null)
       : null
   const prSidebar = useMobilePrSidebarController({
-    hostId,
-    client,
-    connState,
-    worktreeId,
+    ...connection,
     branch: prSidebarBranch,
     headSha: prSidebarHeadSha
   })
 
   const { github, applyViewed, setRemoteViewed, commentOnGitHub } = useMobileDiffReviewGitHub({
-    hostId,
-    client,
-    connState,
-    worktreeId,
+    ...connection,
     filter,
     screenState,
     prSidebar,
@@ -146,8 +138,8 @@ export function useMobileDiffReviewController(input: ControllerInput) {
   }, [applyViewed, screenState, worktreeId])
 
   const filteredQueue = useMemo(() => filterMobileDiffReviewQueue(queue, filter), [filter, queue])
-  const { currentIndex, currentItem, selectIndex, selectKey, moveSelection } =
-    useMobileDiffReviewSelection(filteredQueue, initialTarget)
+  const fileSelection = useMobileDiffReviewSelection(filteredQueue, initialTarget)
+  const { currentIndex, currentItem } = fileSelection
   const reviewedCount = useMemo(
     () => filteredQueue.filter((item) => item.isReviewed).length,
     [filteredQueue]
@@ -195,22 +187,15 @@ export function useMobileDiffReviewController(input: ControllerInput) {
   )
 
   const interactions = useMobileDiffReviewInteractions({
-    client,
-    connState,
+    ...connection,
+    ...fileSelection,
     hostCapabilities,
-    hostId,
-    worktreeId,
     screenState,
-    currentItem,
     queue,
     filteredQueue,
-    currentIndex,
     composer,
     composerBody,
     setScreenState,
-    selectIndex,
-    selectKey,
-    moveSelection,
     remoteViewed: setRemoteViewed,
     noteDraft,
     setActionError,

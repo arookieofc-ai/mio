@@ -82,19 +82,7 @@ function moveThroughCommitFilter(
   }
 }
 
-export function SourceControlChangeScopeMenuContent({
-  scope,
-  onScopeChange,
-  baseRef,
-  onChangeBaseRef,
-  allDetail,
-  uncommittedDetail,
-  historyContextKey,
-  historyState,
-  graphSupported,
-  onOpenGitGraph,
-  onRetry
-}: {
+export function SourceControlChangeScopeMenuContent(props: {
   scope: SourceControlChangeScope
   onScopeChange: (scope: SourceControlChangeScope) => void
   baseRef: string | null
@@ -107,6 +95,7 @@ export function SourceControlChangeScopeMenuContent({
   onOpenGitGraph: () => void
   onRetry: () => void
 }): React.JSX.Element {
+  const { onScopeChange, historyContextKey, historyState, onRetry } = props
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const [query, setQuery] = useState('')
@@ -147,15 +136,15 @@ export function SourceControlChangeScopeMenuContent({
         }
       }}
     >
-      {baseRef ? (
+      {props.baseRef ? (
         <>
-          <DropdownMenuItem onSelect={onChangeBaseRef}>
+          <DropdownMenuItem onSelect={props.onChangeBaseRef}>
             <span className="min-w-0 flex-1 truncate">
               {t(
                 'auto.components.right.sidebar.SourceControl.scopeCompareTo',
                 'Compare to {{ref}}',
                 {
-                  ref: formatSourceControlRefLabel(baseRef)
+                  ref: formatSourceControlRefLabel(props.baseRef)
                 }
               )}
             </span>
@@ -165,7 +154,7 @@ export function SourceControlChangeScopeMenuContent({
         </>
       ) : null}
       <DropdownMenuRadioGroup
-        value={changeScopeKey(scope)}
+        value={changeScopeKey(props.scope)}
         onValueChange={(value) => {
           if (value === 'all') {
             onScopeChange(ALL_CHANGES_SCOPE)
@@ -190,13 +179,13 @@ export function SourceControlChangeScopeMenuContent({
         <DropdownMenuRadioItem value="all" className="items-start">
           <ScopeItemText
             title={t('auto.components.right.sidebar.SourceControl.scopeAllChanges', 'All changes')}
-            detail={allDetail}
+            detail={props.allDetail}
           />
         </DropdownMenuRadioItem>
         <DropdownMenuRadioItem value="uncommitted" className="items-start">
           <ScopeItemText
             title={t('auto.components.right.sidebar.SourceControl.scopeUncommitted', 'Uncommitted')}
-            detail={uncommittedDetail}
+            detail={props.uncommittedDetail}
           />
         </DropdownMenuRadioItem>
         <DropdownMenuSeparator />
@@ -277,7 +266,7 @@ export function SourceControlChangeScopeMenuContent({
         </div>
       ) : null}
       <DropdownMenuSeparator />
-      <DropdownMenuItem disabled={!graphSupported} onSelect={onOpenGitGraph}>
+      <DropdownMenuItem disabled={!props.graphSupported} onSelect={props.onOpenGitGraph}>
         <GitGraph className="size-3.5 text-muted-foreground" />
         {t(
           'auto.components.right.sidebar.SourceControl.scopeOlderHistory',

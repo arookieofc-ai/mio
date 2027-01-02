@@ -1,35 +1,5 @@
+import type { ComposerTargetState } from '../composer-target-state-contract'
 import type { ComposerModel } from '../composer-model'
-
-type BranchStartPointActionsInput = Pick<
-  ComposerModel,
-  | 'applyLinkedGitLabWorkItem'
-  | 'applyLinkedWorkItem'
-  | 'baseBranch'
-  | 'baseBranchNamesWorkspace'
-  | 'branchAutoNameRef'
-  | 'handleRepoChange'
-  | 'initialProjectGroupAppliedRef'
-  | 'lastAutoNoteRef'
-  | 'noteRef'
-  | 'setBaseBranch'
-  | 'setBaseBranchNamesWorkspace'
-  | 'setBranchNameOverride'
-  | 'setBranchNameOverridePreservesNameEdits'
-  | 'setCompareBaseRef'
-  | 'setForkPushWarning'
-  | 'setNote'
-  | 'setProjectError'
-  | 'setSelectedProjectGroupId'
-  | 'setPushTarget'
-  | 'setReuseEligibleBranch'
-  | 'setReuseSelectedBranch'
-  | 'setSparseDirectories'
-  | 'setSparseEnabled'
-  | 'setSparseSelectedPresetId'
-  | 'setStartFromResetHint'
-  | 'smartSourceSelectionRef'
->
-
 import { useCallback } from 'react'
 import type { SparsePreset } from '../../../../../shared/worktree/create-types'
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
@@ -37,35 +7,40 @@ import type { GitPushTarget } from '../../../../../shared/worktree/types'
 import { resolveGitHubWorkItemIdentity } from '../../../../../shared/new-workspace/github-work-item-identity'
 import type { GitLabWorkItem } from '../../../../../shared/gitlab/gitlab-types'
 
-export function useBranchStartPointActions(input: BranchStartPointActionsInput) {
-  const {
+export function useBranchStartPointActions(
+  targetState: ComposerTargetState,
+  {
     applyLinkedGitLabWorkItem,
     applyLinkedWorkItem,
+    handleRepoChange
+  }: Pick<ComposerModel, 'applyLinkedGitLabWorkItem' | 'applyLinkedWorkItem' | 'handleRepoChange'>
+) {
+  const { initialProjectGroupAppliedRef, setProjectError, setSelectedProjectGroupId } =
+    targetState.initialTargetState
+  const { setNote } = targetState.sourceContextState
+  const {
     baseBranch,
     baseBranchNamesWorkspace,
-    branchAutoNameRef,
-    handleRepoChange,
-    initialProjectGroupAppliedRef,
-    lastAutoNoteRef,
-    noteRef,
     setBaseBranch,
     setBaseBranchNamesWorkspace,
     setBranchNameOverride,
     setBranchNameOverridePreservesNameEdits,
     setCompareBaseRef,
     setForkPushWarning,
-    setNote,
-    setProjectError,
-    setSelectedProjectGroupId,
     setPushTarget,
     setReuseEligibleBranch,
     setReuseSelectedBranch,
+    setStartFromResetHint
+  } = targetState.workspaceIdentityState
+  const {
+    branchAutoNameRef,
+    lastAutoNoteRef,
+    noteRef,
     setSparseDirectories,
     setSparseEnabled,
     setSparseSelectedPresetId,
-    setStartFromResetHint,
     smartSourceSelectionRef
-  } = input
+  } = targetState.asyncComposerState
 
   const showProjectRequiredError = useCallback((): void => {
     setProjectError('Choose or add a project before creating a workspace.')

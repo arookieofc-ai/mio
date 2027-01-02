@@ -1,15 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { RefreshCw, Server } from 'lucide-react'
 import { toast } from 'sonner'
-import { cn } from '@/lib/class-names'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import {
   killWorkspacePortOnExecutionHost,
   scanWorkspacePortsOnExecutionHost,
   type HostScopedPortHost
 } from '@/lib/workspace-ports/workspace-port-scan-client'
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type {
   WorkspacePort,
   WorkspacePortHostScanResult
@@ -19,6 +15,11 @@ import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { LocalPortSection } from './local-port-section'
 import { LocalPortDetailsDialog } from './local-port-details-dialog'
+import {
+  PortsPanelEmptyState,
+  PortsPanelRefreshHeader,
+  PortsPanelUnavailableNotice
+} from './ports-panel-chrome'
 
 const HOST_SCOPED_PORT_SCAN_INTERVAL_MS = 30_000
 
@@ -119,45 +120,14 @@ export function HostScopedPortsPanel({
 
   return (
     <div className="flex flex-col h-full overflow-y-auto scrollbar-sleek">
-      <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          {t('auto.components.right.sidebar.PortsPanel.6bc058dbe1', 'Ports')}
-        </span>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="text-muted-foreground hover:text-foreground"
-              onClick={() => void refresh()}
-              disabled={refreshing}
-              aria-label={t('auto.components.right.sidebar.PortsPanel.7822e3edc6', 'Refresh Ports')}
-            >
-              <RefreshCw size={14} className={cn(refreshing && 'animate-spin')} />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" sideOffset={4}>
-            {t('auto.components.right.sidebar.PortsPanel.7822e3edc6', 'Refresh Ports')}
-          </TooltipContent>
-        </Tooltip>
-      </div>
+      <PortsPanelRefreshHeader refreshing={refreshing} onRefresh={() => void refresh()} />
 
       {scan?.unavailableReason ? (
-        <div className="px-3 py-2 text-xs text-muted-foreground border-b border-border">
-          {t(
-            'auto.components.right.sidebar.PortsPanel.f59c783b7a',
-            'Port scan unavailable on {{value0}}: {{value1}}',
-            { value0: hostLabel, value1: scan.unavailableReason }
-          )}
-        </div>
+        <PortsPanelUnavailableNotice targetLabel={hostLabel} reason={scan.unavailableReason} />
       ) : scan && ports.length === 0 ? (
-        <div className="flex flex-col items-center justify-center flex-1 px-4 text-center text-muted-foreground">
-          <Server size={32} className="mb-3 opacity-50" />
-          <p className="text-sm">
-            {t('auto.components.right.sidebar.PortsPanel.38b16cfbef', 'No ports detected')}
-          </p>
-        </div>
+        <PortsPanelEmptyState
+          message={t('auto.components.right.sidebar.PortsPanel.38b16cfbef', 'No ports detected')}
+        />
       ) : (
         <LocalPortSection
           id="detected"

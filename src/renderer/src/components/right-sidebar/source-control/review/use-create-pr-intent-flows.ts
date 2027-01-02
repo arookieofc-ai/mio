@@ -13,39 +13,12 @@ export function useSourceControlCreatePrIntentFlows(
 ) {
   const {
     activeRepo,
-    activeWorktreeId,
-    beginGitBranchCompareRequest,
-    branchName,
     createHostedReview,
-    effectiveBaseRef,
-    entries,
-    fallbackGitHubPRNumber,
     getCreatePrIntentOperationTarget,
-    getHostedReviewCreationEligibility,
     hostedReviewCreateCopy,
-    isExecutingBulk,
-    isFolder,
-    isRemoteOperationActive,
-    linkedAzureDevOpsPR,
-    linkedBitbucketPR,
-    linkedGitHubPR,
-    linkedGitLabMR,
-    linkedGiteaPR,
-    operationStore,
-    provisionalHostedReviewProvider,
-    remoteStatus,
-    setGitBranchCompareResult,
-    setGitStatus,
-    setHostedReviewCreationState,
-    setIsExecutingBulk,
-    setUpstreamStatus,
-    updateCommitDraft,
-    updateWorktreeGitIdentity,
-    worktreePath
+    operationStore
   } = foundation
-  const { generateCommitMessageForCreatePrIntent, handleCommit, isGenerating, runRemoteAction } =
-    commitFlows
-  const { handlePullRequestCreated, prBase, prBody, prGenerating } = reviewFlows
+  const { handlePullRequestCreated, prBase, prBody } = reviewFlows
 
   const createPrIntentReview = useSourceControlCreatePrIntentReview({
     activeRepo,
@@ -58,51 +31,14 @@ export function useSourceControlCreatePrIntentFlows(
     prImageUploadPendingRef: reviewFlows.prImageUploadPendingRef,
     prBody
   })
-  const createPrIntentProbes = useSourceControlCreatePrIntentProbes({
-    activeRepo,
-    beginGitBranchCompareRequest,
-    fallbackGitHubPRNumber,
-    getCreatePrIntentOperationTarget,
-    getHostedReviewCreationEligibility,
-    isFolder,
-    linkedAzureDevOpsPR,
-    linkedBitbucketPR,
-    linkedGitHubPR,
-    linkedGitLabMR,
-    linkedGiteaPR,
-    setGitBranchCompareResult,
-    setGitStatus,
-    setHostedReviewCreationState,
-    setUpstreamStatus,
-    updateWorktreeGitIdentity
-  })
-  const createPrIntentRun = useSourceControlCreatePrIntentRun({
-    activeRepo,
-    activeWorktreeId,
-    branchName,
-    createHostedReviewForCreatePrIntent: createPrIntentReview.createHostedReviewForCreatePrIntent,
-    effectiveBaseRef,
-    entries,
-    generateCommitMessageForCreatePrIntent,
-    getCreatePrIntentOperationTarget,
-    handleCommit,
-    isExecutingBulk,
-    isGenerating,
-    isRemoteOperationActive,
-    operationStore,
-    prGenerating,
-    provisionalHostedReviewProvider,
-    readHostedReviewCreationEligibilityForIntent:
-      createPrIntentProbes.readHostedReviewCreationEligibilityForIntent,
-    refreshBranchCompareForCreatePrIntent:
-      createPrIntentProbes.refreshBranchCompareForCreatePrIntent,
-    refreshGitStatusForCreatePrIntent: createPrIntentProbes.refreshGitStatusForCreatePrIntent,
-    remoteStatus,
-    runRemoteAction,
-    setIsExecutingBulk,
-    updateCommitDraft,
-    worktreePath
-  })
+  const createPrIntentProbes = useSourceControlCreatePrIntentProbes(foundation)
+  const createPrIntentRun = useSourceControlCreatePrIntentRun(
+    foundation,
+    commitFlows,
+    reviewFlows,
+    createPrIntentProbes,
+    createPrIntentReview
+  )
 
   return { ...createPrIntentReview, ...createPrIntentProbes, ...createPrIntentRun }
 }

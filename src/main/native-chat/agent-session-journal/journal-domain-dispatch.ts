@@ -1,3 +1,4 @@
+import { journalFencedWriterHead } from './journal-writer-head'
 import type Database from '../../sqlite/sync-database'
 import { JournalSqlScope } from './journal-sql-scope'
 import { withdrawStopRejectedConnectorReplies } from './connector-replies/journal-connector-stop-withdrawal'
@@ -11,9 +12,10 @@ import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal
 import type { AgentJournalAcceptanceReceipt } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { dispatchWasWithdrawn } from '../../../shared/agent-session/requests/structured-agent-session-dispatch-rejection'
-import type { JournalWriterOperation } from './journal-writer-command'
+import type { JournalOperationFor } from './journal-writer-command'
 import {
   readJournalDomainSubmissionAttempt,
+  journalDomainCommit,
   type JournalDomainSubmissionCommit,
   type JournalDomainSubmissionTarget
 } from './journal-domain-submission-records'
@@ -24,7 +26,7 @@ import {
 import { readJournalDomainTurnScope } from './journal-domain-turn-scope'
 import { journalDomainQueueRow } from './journal-domain-queue-rows'
 import { readJournalSqlAcceptedInputs } from './journal-sql-accepted-inputs'
-import { appendJournalSqlEvent } from './journal-sql-event-tail'
+import { appendJournalActivity } from './journal-sql-event-tail'
 import { assertJournalFence } from './writing/journal-write-guards'
 import {
   journalDispatchRowApplies,
@@ -39,9 +41,8 @@ import {
   writeJournalDomainDispatchAttempt
 } from './journal-domain-dispatch-attempt'
 
-export type JournalDomainDispatchOperation = Extract<
-  JournalWriterOperation,
-  { kind: 'dispatch' | 'accept-late' | 'late-dispatch' }
+export type JournalDomainDispatchOperation = JournalOperationFor<
+  'dispatch' | 'accept-late' | 'late-dispatch'
 >
 
 /** Settlement reads the actual current attempt/card; callers own its surrounding SAVEPOINT. */
@@ -51,17 +52,8 @@ export function applyJournalDomainDispatch(
   operation: JournalDomainDispatchOperation,
   savedAt: number
 ): JournalDomainSubmissionCommit {
-  if (!db.isTransaction) {
-    throw new Error('journal dispatch requires its writer transaction')
-  }
+  const head = journalFencedWriterHead(db, target, 'dispatch')
   const prefix = [target.sessionId, target.epoch] as const
-  const head = db
-    .prepare(`SELECT last_sequence,highest_fence FROM journal_chat_state
-    WHERE session_id=? AND epoch=?`)
-    .get(...prefix)
-  if (!head) {
-    throw new Error('journal dispatch targets a retired chat epoch')
-  }
   const cursor = { epoch: target.epoch, sequence: Number(head.last_sequence) }
   const attempt = readJournalDomainSubmissionAttempt(
     db,
@@ -75,16 +67,10 @@ export function applyJournalDomainDispatch(
     (operation.kind === 'late-dispatch' && operation.input.state === 'accepted')
   const skip =
     !applies && (lateAccepted || (operation.kind === 'dispatch' && operation.onlyIfUnsettled))
-  const result: JournalDomainSubmissionCommit = {
+  const result: JournalDomainSubmissionCommit = journalDomainCommit(
     cursor,
-    value: operation.kind === 'dispatch' ? null : undefined,
-    coordinates: [],
-    items: [],
-    removedItemIds: [],
-    receipts: [],
-    cards: [],
-    inputChanged: false
-  }
+    operation.kind === 'dispatch' ? null : undefined
+  )
   if (skip) {
     return result
   }
@@ -254,24 +240,12 @@ export function applyJournalDomainDispatch(
       result.acceptedInputs = readJournalSqlAcceptedInputs(db, prefix)
     }
   }
-  appendJournalSqlEvent(
-    db,
-    target,
-    sequence,
-    savedAt,
-    {
-      items: result.items.map((item) => ({
-        itemId: item.itemId,
-        revision: item.revision,
-        sequence: item.sequence,
-        sequenceIndex: item.sequenceIndex ?? 0
-      })),
-      submissions: applies ? [input.clientMessageId] : [],
-      cards: result.cards.map((card) => card.messageId),
-      ...(result.removedItemIds.length ? { removedItemIds: result.removedItemIds } : {})
-    },
-    { fence: input.fence, observedAt: savedAt }
-  )
+  appendJournalActivity(db, target, sequence, savedAt, input.fence, {
+    items: result.items,
+    submissions: applies ? [input.clientMessageId] : [],
+    cards: result.cards.map((card) => card.messageId),
+    ...(result.removedItemIds.length ? { removedItemIds: result.removedItemIds } : {})
+  })
   result.cursor = nextCursor
   if (operation.kind === 'dispatch') {
     result.value = nextCursor

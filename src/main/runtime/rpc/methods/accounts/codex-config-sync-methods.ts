@@ -1,11 +1,8 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import { resolveRuntimeCodexConfigSyncStatus } from '../../../../codex/configuration/settings/codex-config-sync-status'
 
 export const CODEX_CONFIG_SYNC_METHODS = [
-  defineMethod({
-    name: 'codexConfigSync.status',
-    permission: 'workspace',
-    params: null,
-    handler: async (_params, { runtime }) => resolveRuntimeCodexConfigSyncStatus(runtime)
-  })
+  workspaceMethod('codexConfigSync.status', null, async (_params, { runtime }) =>
+    resolveRuntimeCodexConfigSyncStatus(runtime)
+  )
 ]

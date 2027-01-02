@@ -2,6 +2,7 @@ import type React from 'react'
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import {
   normalizeProxyBypassRules,
   normalizeProxyUrl,
@@ -142,15 +143,10 @@ export function updateHttpProxyBypassRulesDraftState(
   }
 }
 
-type AdvancedNetworkSettingsSectionProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}
-
 export function AdvancedNetworkSettingsSection({
   settings,
   updateSettings
-}: AdvancedNetworkSettingsSectionProps): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const searchQuery = useAppStore((s) => s.settingsSearchQuery)
   const [proxyConfigOpen, setProxyConfigOpen] = useState(false)

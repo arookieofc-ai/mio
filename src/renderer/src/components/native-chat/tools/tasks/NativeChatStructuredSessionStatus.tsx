@@ -1,3 +1,4 @@
+import type { BackgroundTaskStatusProps } from './background-task-roster'
 import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { useNativeChatPinnedWorkerApprovals } from '../../worker-approvals/native-chat-worker-approval-feed'
@@ -198,35 +199,33 @@ export function NativeChatStructuredSessionStatus(props: {
       failureFocus.release()
     }
   }, [attemptOpen, failureFocus])
+  const taskStatus: BackgroundTaskStatusProps = {
+    isVisible: props.isVisible,
+    tasks: backgroundTasks.tasks,
+    settledTasks: backgroundTasks.settledTasks,
+    ...(backgroundTasks.children ? { childViews: backgroundTasks.children, childRowContext } : {}),
+    indicatorActive: backgroundTasks.isMonitoring,
+    supportsTaskStop: backgroundTasks.supportsStop,
+    offersStopAll: backgroundTasks.offersStopAll,
+    incomplete: backgroundTasks.incomplete,
+    stoppingTaskIds: crew
+      ? stop.stoppingTaskIds
+      : new Set([...stop.stoppingTaskIds, ...owner.pending]),
+    stoppingAll: stop.stoppingAll,
+    expanded: expandedHere,
+    onExpandedChange: (expanded) => setExpanded({ sessionId: props.sessionId, expanded }),
+    onStop: stop.onStop,
+    currentAgentId: props.currentAgentId ?? null,
+    onShowAgent: (providerId) => openNativeChatSubagent(props.paneKey, providerId)
+  }
   if (crew) {
     // The suspended crew panel's strip keeps main's own view while it is enabled.
-    return (
-      <NativeChatCrewBackgroundTasksStatus
-        isVisible={props.isVisible}
-        tasks={backgroundTasks.tasks}
-        settledTasks={backgroundTasks.settledTasks}
-        {...(backgroundTasks.children
-          ? { childViews: backgroundTasks.children, childRowContext }
-          : {})}
-        indicatorActive={backgroundTasks.isMonitoring}
-        supportsTaskStop={backgroundTasks.supportsStop}
-        offersStopAll={backgroundTasks.offersStopAll}
-        incomplete={backgroundTasks.incomplete}
-        stoppingTaskIds={stop.stoppingTaskIds}
-        stoppingAll={stop.stoppingAll}
-        expanded={expandedHere}
-        onExpandedChange={(value) => setExpanded({ sessionId: props.sessionId, expanded: value })}
-        onStop={stop.onStop}
-        currentAgentId={props.currentAgentId ?? null}
-        onShowAgent={(providerId) => openNativeChatSubagent(props.paneKey, providerId)}
-        crew={crew}
-      />
-    )
+    return <NativeChatCrewBackgroundTasksStatus {...taskStatus} crew={crew} />
   }
   return (
     <WorkerDockFeedLossesContext.Provider value={feed.readLosses}>
       <NativeChatBackgroundTasksStatus
-        isVisible={props.isVisible}
+        {...taskStatus}
         sessionId={props.sessionId}
         workerRows={controlledWorkerRows}
         workerIdentities={controlledWorkerIdentities}
@@ -234,25 +233,7 @@ export function NativeChatStructuredSessionStatus(props: {
         onWorkerAction={owner.action}
         onClearAll={owner.clearAll}
         loadWindow={feed.loadWindow}
-        incomplete={backgroundTasks.incomplete}
         unavailable={!feed.available}
-        tasks={backgroundTasks.tasks}
-        settledTasks={backgroundTasks.settledTasks}
-        {...(backgroundTasks.children
-          ? { childViews: backgroundTasks.children, childRowContext }
-          : {})}
-        indicatorActive={backgroundTasks.isMonitoring}
-        supportsTaskStop={backgroundTasks.supportsStop}
-        offersStopAll={backgroundTasks.offersStopAll}
-        stoppingTaskIds={new Set([...stop.stoppingTaskIds, ...owner.pending])}
-        stoppingAll={stop.stoppingAll}
-        expanded={expandedHere}
-        onExpandedChange={(value) => {
-          setExpanded({ sessionId: props.sessionId, expanded: value })
-        }}
-        onStop={stop.onStop}
-        currentAgentId={props.currentAgentId ?? null}
-        onShowAgent={(providerId) => openNativeChatSubagent(props.paneKey, providerId)}
         onShowProviderDetails={(row, opener) =>
           setProviderDetails({
             sessionId: props.sessionId,

@@ -31,18 +31,8 @@ function stopRowSelect(event: MouseEvent | PointerEvent): void {
   event.stopPropagation()
 }
 
-export function TabBarQuickCommandItem({
-  entry,
-  showHostLabel,
-  selected = false,
-  position,
-  totalCount,
-  onHighlight,
-  onActiveElementChange,
-  onRun,
-  onEdit,
-  onDelete
-}: TabBarQuickCommandItemProps): React.JSX.Element {
+export function TabBarQuickCommandItem(props: TabBarQuickCommandItemProps): React.JSX.Element {
+  const { entry, selected = false, onEdit, onDelete } = props
   const t = useTranslate()
   const id = useId()
   const { command } = entry
@@ -62,16 +52,16 @@ export function TabBarQuickCommandItem({
 
   return (
     <div
-      ref={selected ? onActiveElementChange : undefined}
+      ref={selected ? props.onActiveElementChange : undefined}
       id={id}
       role="option"
       aria-selected={selected}
-      aria-posinset={position}
-      aria-setsize={totalCount}
+      aria-posinset={props.position}
+      aria-setsize={props.totalCount}
       data-selected={selected}
       data-value={entry.key}
-      onPointerMove={onHighlight}
-      onClick={onRun}
+      onPointerMove={props.onHighlight}
+      onClick={props.onRun}
       className="group/qc mx-1 my-0.5 flex cursor-pointer items-center gap-2 rounded-[7px] px-2 py-1.5 text-[12px] leading-5 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground"
     >
       {isTerminalAgentQuickCommand(command) ? (
@@ -90,7 +80,7 @@ export function TabBarQuickCommandItem({
           <span className="min-w-0 flex-1 truncate font-medium text-foreground">
             {command.label}
           </span>
-          {showHostLabel ? (
+          {props.showHostLabel ? (
             <span className="shrink-0 text-[11px] text-muted-foreground">{entry.hostLabel}</span>
           ) : null}
         </span>

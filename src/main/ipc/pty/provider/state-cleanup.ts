@@ -21,11 +21,8 @@ import { ptyIncarnationById } from './ownership-state'
 import { clearBackgroundedDeliverySyncForPty } from './listener-lifecycle'
 import {
   activeRendererPtys,
-  interactiveOutputCharsByPty,
   invalidatePendingPtyDrainPolicy,
   invalidatePendingPtyDrainPriority,
-  lastInputAtByPty,
-  providerSnapshotRequiredPtys,
   ptySizes,
   rendererVisibilityKnownPtys,
   visibleRendererPtys,
@@ -62,8 +59,6 @@ export function clearProviderPtyState(
   piTitlebarExtensionService.clearPty(id)
   ptySizes.delete(id)
   ptyIncarnationById.delete(id)
-  lastInputAtByPty.delete(id)
-  interactiveOutputCharsByPty.delete(id)
   const activeChanged = activeRendererPtys.delete(id)
   visibleRendererPtys.delete(id)
   visibleRendererPtySince.delete(id)
@@ -78,7 +73,6 @@ export function clearProviderPtyState(
     invalidatePendingPtyDrainPolicy(id, false)
   }
   clearBackgroundedDeliverySyncForPty(id)
-  providerSnapshotRequiredPtys.delete(id)
   // Reused IDs must not inherit ConPTY startup-query state.
   clearNativeWindowsConptyPty(id)
   // Stop memory snapshots from resolving dead PIDs; SSH PTYs may never have registered.

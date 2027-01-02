@@ -1,7 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { getPtyIpc } from '../pty-host-bindings'
-import { parseTerminalKittyKeyboardFlags } from '../../../../shared/terminal/protocol/input-modes/terminal-kitty-keyboard-flags'
-import { isMainWindowPtyIpcEvent } from './write-input'
 import type { PtyIpcSession, SerializeResult } from '../session'
 
 export function settleSerializeRequest(
@@ -16,63 +13,6 @@ export function settleSerializeRequest(
   clearTimeout(pending.timeout)
   session.pendingSerializeRequests.delete(requestId)
   pending.resolve(result)
-}
-
-export function installPtySerializeBufferIpc(session: PtyIpcSession): void {
-  const ipcMain = getPtyIpc()
-  // One persistent listener dispatches by request ID so concurrent serialization cannot exceed listener limits.
-  ipcMain.on(
-    'pty:serializeBuffer:response',
-    (
-      event,
-      args: {
-        requestId?: string
-        snapshot?: {
-          data?: unknown
-          cols?: unknown
-          rows?: unknown
-          seq?: unknown
-          lastTitle?: unknown
-          kittyKeyboardFlags?: unknown
-        } | null
-      }
-    ) => {
-      // Only the main window may provide state used to seed terminal restore.
-      if (
-        !isMainWindowPtyIpcEvent(event, session.mainWindow) ||
-        typeof args?.requestId !== 'string'
-      ) {
-        return
-      }
-      const snapshot = args.snapshot
-      if (
-        snapshot &&
-        typeof snapshot.data === 'string' &&
-        typeof snapshot.cols === 'number' &&
-        typeof snapshot.rows === 'number'
-      ) {
-        const result: NonNullable<SerializeResult> = {
-          data: snapshot.data,
-          cols: snapshot.cols,
-          rows: snapshot.rows
-        }
-        if (typeof snapshot.seq === 'number' && Number.isFinite(snapshot.seq)) {
-          result.seq = snapshot.seq
-        }
-        if (typeof snapshot.lastTitle === 'string' && snapshot.lastTitle.length > 0) {
-          result.lastTitle = snapshot.lastTitle
-        }
-        // Kitty flags require their sequence boundary to reconcile against live bytes.
-        const kittyKeyboardFlags = parseTerminalKittyKeyboardFlags(snapshot.kittyKeyboardFlags)
-        if (result.seq !== undefined && kittyKeyboardFlags !== undefined) {
-          result.kittyKeyboardFlags = kittyKeyboardFlags
-        }
-        settleSerializeRequest(session, args.requestId, result)
-      } else {
-        settleSerializeRequest(session, args.requestId, null)
-      }
-    }
-  )
 }
 
 export function requestSerializedBuffer(

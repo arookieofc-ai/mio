@@ -1,4 +1,4 @@
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import type { MobileRpcMethodName as RpcMethodName } from '../../transport/rpc/mobile-rpc-send-contract'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import type { RpcCompatibleReader } from '../../transport/rpc/rpc-operation-contract'
@@ -16,15 +16,11 @@ function browserPageCommandReading<Method extends RpcMethodName, Variant extends
   method: Method,
   read: RpcCompatibleReader<unknown, Variant, Value>
 ) {
-  return bindDeferredRpcOperation(
-    defineRpcOperation({
-      name,
-      method,
-      acceptance: 'require-result-or-throw-message',
-      barrier: 'after-caller-barrier',
-      read
-    })
-  )
+  return deferredRpc.requireResultOrThrowMessage({
+    name,
+    method,
+    read
+  })
 }
 
 const unreadBrowserCommandReader = rpcResultVariant(

@@ -9,8 +9,6 @@ export type BrowserMemorySaverGlobalSettings = {
   browserMemorySaverHours?: number
 }
 
-export type BrowserMemorySaverPolicy = { enabled: boolean; idleMs: number }
-
 /** Whole hours in range; missing or malformed persisted values fall back to the default. */
 export function getEffectiveBrowserMemorySaverHours(hours: unknown): number {
   if (typeof hours !== 'number' || !Number.isFinite(hours)) {
@@ -20,13 +18,4 @@ export function getEffectiveBrowserMemorySaverHours(hours: unknown): number {
     MAX_BROWSER_MEMORY_SAVER_HOURS,
     Math.max(MIN_BROWSER_MEMORY_SAVER_HOURS, Math.round(hours))
   )
-}
-
-export function readBrowserMemorySaverPolicy(
-  settings: BrowserMemorySaverGlobalSettings | null | undefined
-): BrowserMemorySaverPolicy {
-  return {
-    enabled: settings?.browserGuestWorktreeRetentionBudget !== false,
-    idleMs: getEffectiveBrowserMemorySaverHours(settings?.browserMemorySaverHours) * 60 * 60_000
-  }
 }

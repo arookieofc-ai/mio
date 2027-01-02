@@ -7,7 +7,7 @@ import type {
   RemoteServerUpdateSupport
 } from '../../../../../src/shared/remote-runtime/host-catalog/remote-server-update'
 import type { UpdateStatus } from '../../../../../src/shared/updater/update-status-types'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../transport/rpc/rpc-operation-result-reader'
 import type { MobileRpcMethodName as RpcMethodName } from '../../../transport/rpc/mobile-rpc-send-contract'
 
@@ -102,15 +102,10 @@ const ImpactSchema = z
   .transform((impact): RemoteServerUpdateRestartImpact => impact)
 
 function operation<Method extends RpcMethodName, Value>(method: Method, schema: z.ZodType<Value>) {
-  return bindDeferredRpcOperation(
-    defineRpcOperation({
-      name: method,
-      method,
-      acceptance: 'require-result-or-throw-message',
-      barrier: 'after-caller-barrier',
-      read: rpcResultVariant(method, schema)
-    })
-  )
+  return deferredRpc.requireResultOrThrowMessage({
+    method,
+    read: rpcResultVariant(method, schema)
+  })
 }
 
 export const updaterStatusRead = operation('updater.getStatus', SnapshotSchema)

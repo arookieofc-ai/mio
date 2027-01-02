@@ -1,7 +1,7 @@
 // A doc's open comments, as `mio docs read` shows them: each clipped, and only as many as fit
 // beside a full page of text.
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import type { DocsComment } from '../../shared/google/google-files-types'
 import { ellipsizeCodeUnits } from '../../shared/text/surrogate-safe-text-slice'
 import { parseGoogleJson, type GoogleApi } from './google-api-client'
@@ -12,31 +12,29 @@ const COMMENTS_BUDGET_CHARS = 3_000
 // Drive lists resolved comments too; past this many pages the count is only a lower bound.
 const MAX_COMMENT_PAGES = 20
 
-const CommentsSchema = lazyZodSchema(() =>
-  z.object({
-    comments: z
-      .array(
-        z.object({
-          content: z.string().default(''),
-          resolved: z.boolean().optional(),
-          deleted: z.boolean().optional(),
-          author: z.object({ displayName: z.string().optional() }).optional(),
-          quotedFileContent: z.object({ value: z.string().optional() }).optional(),
-          replies: z
-            .array(
-              z.object({
-                content: z.string().default(''),
-                deleted: z.boolean().optional(),
-                author: z.object({ displayName: z.string().optional() }).optional()
-              })
-            )
-            .default([])
-        })
-      )
-      .default([]),
-    nextPageToken: z.string().optional()
-  })
-)
+const CommentsSchema = lazyZodObject(() => ({
+  comments: z
+    .array(
+      z.object({
+        content: z.string().default(''),
+        resolved: z.boolean().optional(),
+        deleted: z.boolean().optional(),
+        author: z.object({ displayName: z.string().optional() }).optional(),
+        quotedFileContent: z.object({ value: z.string().optional() }).optional(),
+        replies: z
+          .array(
+            z.object({
+              content: z.string().default(''),
+              deleted: z.boolean().optional(),
+              author: z.object({ displayName: z.string().optional() }).optional()
+            })
+          )
+          .default([])
+      })
+    )
+    .default([]),
+  nextPageToken: z.string().optional()
+}))
 
 /** `more` when the doc has comment pages that were not read: past `maxPages`, or after a later page failed. */
 export async function openComments(

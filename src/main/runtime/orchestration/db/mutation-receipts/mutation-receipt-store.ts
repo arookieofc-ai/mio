@@ -185,7 +185,7 @@ export function getMutationReceipt(
     .get(callerFingerprint, requestId) as MutationReceiptRow | undefined
 }
 
-const mutationReceiptStoreMethods = {
+export const mutationReceiptStoreMethods = {
   getOrCreateLocalMutationCallerFingerprint,
   beginMutationReceipt,
   completeMutationReceipt,
@@ -197,7 +197,3 @@ const mutationReceiptStoreMethods = {
 }
 
 export type MutationReceiptStoreMethods = typeof mutationReceiptStoreMethods
-
-export function attachMutationReceiptStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, mutationReceiptStoreMethods)
-}

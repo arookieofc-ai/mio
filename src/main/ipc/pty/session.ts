@@ -7,10 +7,6 @@ import type { Store } from '../../persistence/loading-store/store'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { IPtyProvider } from '../../providers/pty/provider-contract'
 import type { PtyModelRestoreReason } from '../../../shared/terminal/replay/pty-model-restore-marker'
-import type {
-  PtyDeliveryWriteOff,
-  PtyRendererDeliveryStateReport
-} from '../../../shared/terminal/pty/diagnostics/pty-renderer-delivery-health'
 import type { PtyRendererDeliveryDebugSnapshot } from './delivery/debug'
 import { PtyProducerFlowController } from './delivery/pty-producer-flow-control'
 import { PtyPendingDataDrainQueue } from './delivery/pty-pending-data-drain-queue'
@@ -121,18 +117,15 @@ export type PtyIpcSession = {
   canSendPtyDataToRenderer: (id: string, options?: { interactive?: boolean }) => boolean
   schedulePendingDataFlush: (delayMs: number) => void
   flushPendingData: () => void
-  sendPtyDataToRenderer: (id: string, payload: PtyDataPayload) => boolean
   sendModelRestoreNeededMarker: (
     id: string,
     reason: PtyModelRestoreReason,
     markerSeq: number | undefined
   ) => boolean
   updateProducerFlowControl: (id: string) => void
-  applyCumulativeAck: (id: string, processedChars: number) => number
   readCurrentPtyRendererDeliveryDebugSnapshot: () => PtyRendererDeliveryDebugSnapshot
   clearDeliveryResyncProbe: () => void
   clearPendingPtyData: () => void
-  deletePendingPtyData: (id: string) => void
   setPendingPtyData: (id: string, pending: PendingPtyData) => void
   clearDispatcherReadyWatchdog: () => void
   armDispatcherReadyWatchdog: () => void
@@ -161,20 +154,8 @@ export type PtyIpcSession = {
   consumeSyntheticKillExit: (id: string, incarnationId?: string) => boolean
   syncPtyBackgroundedDelivery: (id: string, caller: string) => void
   resyncBackgroundedDeliveriesAfterGateReset: () => void
-  transitionHiddenRendererPtyDeliveryState: (
-    id: string,
-    hidden: boolean
-  ) => {
-    droppable: boolean
-    droppedWhileHidden: boolean
-    hiddenDropEpisode?: number
-    policyChanged: boolean
-  }
   transitionSpawnHiddenRendererPtyDeliveryState: (id: string, hidden: boolean) => void
   rendererPtyIsKnownHidden: (id: string) => boolean
-  schedulePendingDataAfterCreditReport: (creditedAny: boolean) => void
-  writeOffLostRendererDelivery: (report: PtyRendererDeliveryStateReport) => PtyDeliveryWriteOff[]
-  getRendererInFlightCharsForPty: (id: string) => number
 }
 
 const unsetSessionFn = (): never => {
@@ -188,13 +169,12 @@ export function createPtyIpcSession(args: {
   getSettings?: () => GlobalSettings
   options?: PtyIpcSessionOptions
 }): PtyIpcSession {
-  const session: PtyIpcSession = {
+  const session: Omit<PtyIpcSession, 'pendingData'> = {
     mainWindow: args.mainWindow,
     runtime: args.runtime,
     store: args.store,
     getSettings: args.getSettings,
     options: args.options,
-    pendingData: undefined as unknown as PtyPendingDataDrainQueue,
     rendererExitingPtyIds: new Set(),
     rendererCreditBeforeExitByPty: new Map(),
     rendererDeliveryRestoreNeededPtys: new Set(),
@@ -234,14 +214,11 @@ export function createPtyIpcSession(args: {
     canSendPtyDataToRenderer: unsetSessionFn,
     schedulePendingDataFlush: unsetSessionFn,
     flushPendingData: unsetSessionFn,
-    sendPtyDataToRenderer: unsetSessionFn,
     sendModelRestoreNeededMarker: unsetSessionFn,
     updateProducerFlowControl: unsetSessionFn,
-    applyCumulativeAck: unsetSessionFn,
     readCurrentPtyRendererDeliveryDebugSnapshot: unsetSessionFn,
     clearDeliveryResyncProbe: unsetSessionFn,
     clearPendingPtyData: unsetSessionFn,
-    deletePendingPtyData: unsetSessionFn,
     setPendingPtyData: unsetSessionFn,
     clearDispatcherReadyWatchdog: unsetSessionFn,
     armDispatcherReadyWatchdog: unsetSessionFn,
@@ -255,15 +232,11 @@ export function createPtyIpcSession(args: {
     consumeSyntheticKillExit: unsetSessionFn,
     syncPtyBackgroundedDelivery: unsetSessionFn,
     resyncBackgroundedDeliveriesAfterGateReset: unsetSessionFn,
-    transitionHiddenRendererPtyDeliveryState: unsetSessionFn,
     transitionSpawnHiddenRendererPtyDeliveryState: unsetSessionFn,
-    rendererPtyIsKnownHidden: unsetSessionFn,
-    schedulePendingDataAfterCreditReport: unsetSessionFn,
-    writeOffLostRendererDelivery: unsetSessionFn,
-    getRendererInFlightCharsForPty: unsetSessionFn
+    rendererPtyIsKnownHidden: unsetSessionFn
   }
 
-  session.pendingData = new PtyPendingDataDrainQueue(
+  const pendingData = new PtyPendingDataDrainQueue(
     (id) => {
       const runnableLane = activeRendererPtys.has(id) ? 'active' : 'background'
       // Hidden delivery can retire even when renderer credit is exhausted.
@@ -281,5 +254,5 @@ export function createPtyIpcSession(args: {
     () => isHiddenPtyDeliveryGateEnabled(session.getSettings?.())
   )
 
-  return session
+  return Object.assign(session, { pendingData })
 }

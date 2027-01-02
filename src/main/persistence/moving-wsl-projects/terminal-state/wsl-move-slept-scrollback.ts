@@ -47,7 +47,7 @@ export type WslMoveSleptScrollback = {
   dispose: () => void
 }
 
-export const WSL_MOVE_SLEPT_SPOOL_DIR = 'wsl-move-slept-scrollback'
+const WSL_MOVE_SLEPT_SPOOL_DIR = 'wsl-move-slept-scrollback'
 const MAX_HISTORY_BYTES = MIOD_MIGRATION_BLOB_KIND_CONTRACTS['terminal-history'].maxBytes
 
 export function emptyWslMoveSleptScrollback(): WslMoveSleptScrollback {

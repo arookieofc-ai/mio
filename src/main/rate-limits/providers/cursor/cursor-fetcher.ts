@@ -20,6 +20,7 @@ import {
 } from './cursor-usage-mapping'
 import { CURSOR_ON_DEMAND_BUCKET_NAME } from '../../../../shared/agent-usage/rate-limits/cursor-usage-buckets'
 import { parseUsageRetryAfterMs } from '../usage-retry-after'
+import { emptyUsageResult } from '../empty-usage-result'
 
 const DASHBOARD_ORIGIN = 'https://cursor.com'
 const USAGE_SUMMARY_URL = `${DASHBOARD_ORIGIN}/api/usage-summary`
@@ -47,15 +48,7 @@ function result(
   error: string | null,
   extra: Partial<ProviderRateLimits> = {}
 ): ProviderRateLimits {
-  return {
-    provider: 'cursor',
-    session: null,
-    weekly: null,
-    updatedAt: Date.now(),
-    error,
-    status,
-    ...extra
-  }
+  return { ...emptyUsageResult('cursor', Date.now(), status, error), ...extra }
 }
 
 /** Match dashboard CSRF origin headers; bare session cookies receive 403. */

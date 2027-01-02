@@ -1,10 +1,10 @@
+import type { SourceControlPanelState } from '../panel/use-panel-state'
 import { useMemo, useRef, useState } from 'react'
 import { localizedHostedReviewCopy } from '@/i18n/hosted-review-localized-copy'
 import type { HostedReviewInfo } from '../../../../../../shared/source-control/hosted-review/hosted-review-contracts'
 import { isGitHubPRSuppressed } from '../../../../../../shared/worktree/hosted-review/github-pr-suppression'
 import { resolveHostedReviewCreationProvider } from '../../../../../../shared/source-control/hosted-review/hosted-review-creation-providers'
 import { isStaleMergedGitHubReviewForHead } from '@/store/slices/hosted-review/hosted-review-cache-state'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
 import type {
   HostedReviewCreationProviderHint,
   HostedReviewCreationRequestState,
@@ -18,22 +18,13 @@ export function useSourceControlHostedReviewState({
   activeRepoId,
   activeWorktreeId,
   branchName,
-  currentHeadOid,
   hostedReviewCacheKey,
   hostedReviewEntryData,
-  linkedPR,
-  suppressedGitHubPR
-}: {
-  activePrFromQueue: SourceControlWorktreeContext['activePrFromQueue']
-  activeRepoId: string | null
-  activeWorktreeId: string | null
-  branchName: string
-  currentHeadOid?: string | null
-  hostedReviewCacheKey: string | null
-  hostedReviewEntryData: SourceControlWorktreeContext['hostedReviewEntryData']
-  linkedPR: number | null
-  suppressedGitHubPR: number | null
-}) {
+  activeWorktree
+}: SourceControlPanelState) {
+  const currentHeadOid = activeWorktree?.head
+  const linkedPR = activeWorktree?.linkedPR ?? null
+  const suppressedGitHubPR = activeWorktree?.suppressedGitHubPR ?? null
   const t = useTranslate()
   const [hostedReviewCreationState, setHostedReviewCreationState] =
     useState<HostedReviewCreationState | null>(null)

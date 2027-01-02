@@ -18,8 +18,11 @@ import { BotAvatar } from './BotAvatar'
 import { BOT_EDIT_HINT } from './bot-edit-hint'
 import { BOT_PICTURE_DROP_OUTLINE, BotPicturePicker, pictureTakesLook } from './BotPicturePicker'
 import { useGenerateFace } from './AvatarGenerateFace'
-import { useBotPictureGenerating } from './avatar-generation-requests'
-import { failedForToast, readyForToast } from './avatar-generation-request-apply'
+import {
+  failedForToast,
+  readyForToast,
+  useBotPictureGenerating
+} from './avatar-generation-requests'
 
 export function BotPictureButton({
   bot,

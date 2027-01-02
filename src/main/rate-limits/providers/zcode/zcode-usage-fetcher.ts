@@ -14,6 +14,7 @@ import type {
   ProviderRateLimits,
   RateLimitWindow
 } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { emptyUsageResult } from '../empty-usage-result'
 
 const API_TIMEOUT_MS = 15_000
 
@@ -33,16 +34,10 @@ function readRecord(value: unknown): Record<string, unknown> | null {
 }
 
 function unavailable(error: string): ProviderRateLimits {
-  return {
-    provider: 'zcode',
-    session: null,
-    weekly: null,
-    monthly: null,
-    updatedAt: Date.now(),
-    error,
-    status: 'unavailable',
-    usageMetadata: { source: 'web', failureKind: 'missing-credentials' }
-  }
+  return emptyUsageResult('zcode', Date.now(), 'unavailable', error, {
+    source: 'web',
+    failureKind: 'missing-credentials'
+  })
 }
 
 function failed(
@@ -50,16 +45,11 @@ function failed(
   failureKind: 'network' | 'server' | 'parse',
   authProvenance: string
 ): ProviderRateLimits {
-  return {
-    provider: 'zcode',
-    session: null,
-    weekly: null,
-    monthly: null,
-    updatedAt: Date.now(),
-    error,
-    status: 'error',
-    usageMetadata: { source: 'web', failureKind, authProvenance }
-  }
+  return emptyUsageResult('zcode', Date.now(), 'error', error, {
+    source: 'web',
+    failureKind,
+    authProvenance
+  })
 }
 
 function redactCredential(error: string, apiKey: string): string {

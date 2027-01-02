@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { hostAdminMethod, workspaceMethod } from '../method-by-permission'
 import {
   checkRemoteServerUpdater,
   downloadRemoteServerUpdater,
@@ -8,28 +8,16 @@ import {
 import { UpdaterCheckParams } from '../../../../../shared/rpc-contract/updater/updater-params'
 
 export const UPDATER_METHODS = [
-  defineMethod({
-    name: 'updater.getStatus',
-    permission: 'workspace',
-    params: null,
-    handler: (_params, { runtime }) => getRemoteServerUpdaterSnapshot(runtime.getRuntimeId())
-  }),
-  defineMethod({
-    name: 'updater.check',
-    permission: 'host-admin',
-    params: UpdaterCheckParams,
-    handler: (params, { runtime }) => checkRemoteServerUpdater(runtime.getRuntimeId(), params)
-  }),
-  defineMethod({
-    name: 'updater.download',
-    permission: 'host-admin',
-    params: null,
-    handler: (_params, { runtime }) => downloadRemoteServerUpdater(runtime.getRuntimeId())
-  }),
-  defineMethod({
-    name: 'updater.install',
-    permission: 'host-admin',
-    params: null,
-    handler: (_params, { runtime }) => installRemoteServerUpdater(runtime.getRuntimeId())
-  })
+  workspaceMethod('updater.getStatus', null, (_params, { runtime }) =>
+    getRemoteServerUpdaterSnapshot(runtime.getRuntimeId())
+  ),
+  hostAdminMethod('updater.check', UpdaterCheckParams, (params, { runtime }) =>
+    checkRemoteServerUpdater(runtime.getRuntimeId(), params)
+  ),
+  hostAdminMethod('updater.download', null, (_params, { runtime }) =>
+    downloadRemoteServerUpdater(runtime.getRuntimeId())
+  ),
+  hostAdminMethod('updater.install', null, (_params, { runtime }) =>
+    installRemoteServerUpdater(runtime.getRuntimeId())
+  )
 ]

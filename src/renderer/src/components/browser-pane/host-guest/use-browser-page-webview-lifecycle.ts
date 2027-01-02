@@ -1,16 +1,4 @@
-import type { BrowserWebviewElement } from '../../../../../shared/desktop-api/browser-webview-element'
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type Dispatch,
-  type DragEvent,
-  type MutableRefObject,
-  type RefObject,
-  type SetStateAction
-} from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLatestLayoutRef } from '@/hooks/useLatestRef'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { useAppStore } from '@/store/index'
@@ -19,100 +7,77 @@ import type {
   BrowserLoadError,
   BrowserViewportPresetId
 } from '../../../../../shared/browser/workspaces/browser-workspace-types'
-import {
-  EMPTY_BROWSER_ANNOTATIONS,
-  type BrowserOverlayViewport
-} from '../describe-page/browser-annotation-geometry'
+import { EMPTY_BROWSER_ANNOTATIONS } from '../describe-page/browser-annotation-geometry'
 import { syncGuestAnnotationViewportBridge } from '../annotate/viewport/guest-annotation-viewport-bridge'
-import { attachBrowserPageWebview } from './lifecycle/attach-browser-page-webview'
+import {
+  attachBrowserPageWebview,
+  type AttachBrowserPageWebviewArgs
+} from './lifecycle/attach-browser-page-webview'
 import { webviewRegistry } from './webview-registry'
 import { setBrowserPageWebviewInputLock } from './lifecycle/browser-page-webview'
-import type {
-  BrowserPageRecoveryNavigationValidation,
-  BrowserPageUrlSetter,
-  BrowserTabPageState
-} from '../describe-page/browser-page-types'
+import type { BrowserPageUrlSetter, BrowserTabPageState } from '../describe-page/browser-page-types'
 
-export function useBrowserPageWebviewLifecycle({
-  browserTabId,
-  browserTabUrl,
-  browserTabLoadError,
-  workspaceId,
-  worktreeId,
-  sessionProfileId,
-  webviewPartition,
-  isActive,
-  isPaintable,
-  isMountAdmitted,
-  slotViewport,
-  viewportPresetId,
-  addressBarInputRef,
-  addressBarValueRef,
-  browserTabUrlRef,
-  keepAddressBarFocusRef,
-  handleInternalFileDragOverRef,
-  handleInternalFileDropRef,
-  dismissAddressBarSuggestionsRef,
-  onUpdatePageState,
-  onSetUrl,
-  setAddressBarValue,
-  cancelPendingBrowserCapture,
-  setBrowserOverlayViewport,
-  setFindOpen,
-  focusAddressBarNow,
-  focusWebviewNow,
-  pendingAnnotationPayload,
-  inputLocked,
-  faviconUrl,
-  webviewRef,
-  lastKnownWebviewUrlRef,
-  recoveryNavigationValidationRef,
-  activeLoadFailureRef,
-  retryGuestRecoveryRef,
-  onUpdatePageStateRef,
-  onSetUrlRef
-}: {
-  browserTabId: string
-  browserTabUrl: string
+type BrowserPageWebviewLifecycleArgs = Omit<
+  AttachBrowserPageWebviewArgs,
+  | 'inputLockedRef'
+  | 'isPaintableRef'
+  | 'guestRecoveryPendingRef'
+  | 'viewportPresetIdRef'
+  | 'setGuestRecoveryGeneration'
+  | 'syncBrowserAnnotationViewportBridge'
+  | 'faviconUrlRef'
+  | 'invalidateBrowserAnnotationDocumentRef'
+  | 'addBrowserHistoryEntryRef'
+  | 'annotationViewportBridgeTokenRef'
+  | 'initialBrowserUrlRef'
+  | 'validateVisibleGuestRegistrationRef'
+> & {
   browserTabLoading: boolean
   browserTabLoadError: BrowserLoadError | null
-  workspaceId: string
-  worktreeId: string
-  sessionProfileId: string | null
-  webviewPartition: string
-  isActive: boolean
-  isPaintable: boolean
   isMountAdmitted: boolean
   slotViewport: HTMLDivElement | null
   viewportPresetId: BrowserViewportPresetId | null
-  addressBarInputRef: RefObject<HTMLInputElement | null>
-  addressBarValueRef: MutableRefObject<string>
-  browserTabUrlRef: MutableRefObject<string>
-  keepAddressBarFocusRef: MutableRefObject<boolean>
-  handleInternalFileDragOverRef: MutableRefObject<(event: DragEvent<HTMLDivElement>) => void>
-  handleInternalFileDropRef: MutableRefObject<(event: DragEvent<HTMLDivElement>) => void>
-  dismissAddressBarSuggestionsRef: MutableRefObject<(() => void) | null>
   onUpdatePageState: (tabId: string, updates: BrowserTabPageState) => void
   onSetUrl: BrowserPageUrlSetter
-  setAddressBarValue: Dispatch<SetStateAction<string>>
   cancelPendingBrowserCapture: () => void
-  setBrowserOverlayViewport: Dispatch<SetStateAction<BrowserOverlayViewport>>
-  setFindOpen: Dispatch<SetStateAction<boolean>>
-  focusAddressBarNow: () => boolean
   focusWebviewNow: () => boolean
   pendingAnnotationPayload: BrowserGrabPayload | null
   inputLocked: boolean
   faviconUrl: string | null
-  webviewRef: MutableRefObject<BrowserWebviewElement | null>
-  lastKnownWebviewUrlRef: MutableRefObject<string | null>
-  recoveryNavigationValidationRef: MutableRefObject<BrowserPageRecoveryNavigationValidation | null>
-  activeLoadFailureRef: MutableRefObject<BrowserLoadError | null>
-  retryGuestRecoveryRef: MutableRefObject<() => void>
-  onUpdatePageStateRef: MutableRefObject<(tabId: string, updates: BrowserTabPageState) => void>
-  onSetUrlRef: MutableRefObject<BrowserPageUrlSetter>
-}): {
+}
+
+export function useBrowserPageWebviewLifecycle({
+  browserTabLoading: _browserTabLoading,
+  browserTabLoadError,
+  isMountAdmitted,
+  slotViewport,
+  viewportPresetId,
+  onUpdatePageState,
+  onSetUrl,
+  cancelPendingBrowserCapture,
+  focusWebviewNow,
+  pendingAnnotationPayload,
+  inputLocked,
+  faviconUrl,
+  ...attachment
+}: BrowserPageWebviewLifecycleArgs): {
   syncBrowserAnnotationViewportBridge: () => void
 } {
+  const {
+    browserTabId,
+    browserTabUrl,
+    workspaceId,
+    worktreeId,
+    webviewPartition,
+    isActive,
+    isPaintable,
+    webviewRef,
+    browserTabUrlRef,
+    activeLoadFailureRef,
+    onUpdatePageStateRef,
+    focusAddressBarNow,
+    onSetUrlRef
+  } = attachment
   const [guestRecoveryGeneration, setGuestRecoveryGeneration] = useState(0)
   const guestRecoveryPendingRef = useRef(false)
   const validateVisibleGuestRegistrationRef = useRef<() => void>(() => {})
@@ -206,44 +171,19 @@ export function useBrowserPageWebviewLifecycle({
 
   useEffect(() => {
     return attachBrowserPageWebview({
-      browserTabId,
-      browserTabUrl,
-      workspaceId,
-      worktreeId,
-      sessionProfileId,
-      webviewPartition,
-      isActive,
-      isPaintable,
+      ...attachment,
       inputLockedRef,
-      webviewRef,
-      handleInternalFileDragOverRef,
-      handleInternalFileDropRef,
-      dismissAddressBarSuggestionsRef,
       isPaintableRef,
       guestRecoveryPendingRef,
-      browserTabUrlRef,
-      addressBarValueRef,
-      activeLoadFailureRef,
-      recoveryNavigationValidationRef,
-      keepAddressBarFocusRef,
       viewportPresetIdRef,
-      onUpdatePageStateRef,
       setGuestRecoveryGeneration,
-      focusAddressBarNow,
       syncBrowserAnnotationViewportBridge,
       faviconUrlRef,
-      addressBarInputRef,
-      lastKnownWebviewUrlRef,
       invalidateBrowserAnnotationDocumentRef,
-      onSetUrlRef,
-      setBrowserOverlayViewport,
-      setAddressBarValue,
       addBrowserHistoryEntryRef,
       annotationViewportBridgeTokenRef,
       initialBrowserUrlRef,
-      validateVisibleGuestRegistrationRef,
-      retryGuestRecoveryRef,
-      setFindOpen
+      validateVisibleGuestRegistrationRef
     })
     // Exclude URL changes to avoid cancelling navigation; callbacks read refs. Include partition changes because Electron requires a new guest.
     // eslint-disable-next-line react-hooks/exhaustive-deps

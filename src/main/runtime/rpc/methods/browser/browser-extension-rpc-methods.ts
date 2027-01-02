@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { workspaceMethod } from '../method-by-permission'
 import {
   ExtensionList,
   ExtensionReload
@@ -6,16 +6,10 @@ import {
 import { getRuntimeBrowserExtensions } from '../../../browser/installation/runtime-browser-commands-factory'
 
 export const BROWSER_EXTENSION_METHODS = [
-  defineMethod({
-    name: 'browser.extensionList',
-    permission: 'workspace',
-    params: ExtensionList,
-    handler: async (params) => getRuntimeBrowserExtensions().list(params)
-  }),
-  defineMethod({
-    name: 'browser.extensionReload',
-    permission: 'workspace',
-    params: ExtensionReload,
-    handler: async (params) => getRuntimeBrowserExtensions().reload(params)
-  })
+  workspaceMethod('browser.extensionList', ExtensionList, async (params) =>
+    getRuntimeBrowserExtensions().list(params)
+  ),
+  workspaceMethod('browser.extensionReload', ExtensionReload, async (params) =>
+    getRuntimeBrowserExtensions().reload(params)
+  )
 ]

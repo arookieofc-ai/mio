@@ -12,12 +12,10 @@ import {
   draftExtraAgentArgsNeedFreshSession,
   getDraftExtraAgentArgsError
 } from './automation-draft-model'
-import type { AutomationDraft } from './AutomationEditorDialog'
+import type { AutomationDraftBinding } from './AutomationEditorDialog'
 
-type AutomationExtraAgentArgsFieldProps = {
-  draft: AutomationDraft
+type AutomationExtraAgentArgsFieldProps = AutomationDraftBinding & {
   disabled?: boolean
-  onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
 }
 
 export function AutomationExtraAgentArgsField({

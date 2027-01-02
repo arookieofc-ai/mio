@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import * as z from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 
 export type LarkThreadRecord = {
   appId: string
@@ -35,59 +35,49 @@ export type LarkPendingStatusCard = {
   patchFolded?: boolean
 }
 
-const LarkThreadRecordSchema = lazyZodSchema(() =>
-  z.object({
-    appId: z.string(),
-    threadId: z.string(),
-    rootMessageId: z.string(),
-    chatId: z.string(),
-    botId: z.string(),
-    createdAt: z.number(),
-    updatedAt: z.number(),
-    lastHandledCreateTime: z.string().optional()
-  })
-)
+const LarkThreadRecordSchema = lazyZodObject(() => ({
+  appId: z.string(),
+  threadId: z.string(),
+  rootMessageId: z.string(),
+  chatId: z.string(),
+  botId: z.string(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+  lastHandledCreateTime: z.string().optional()
+}))
 
-const LarkSeenPersonSchema = lazyZodSchema(() =>
-  z.object({
-    appId: z.string(),
-    openId: z.string(),
-    name: z.string(),
-    lastSeenAt: z.number(),
-    dmChatId: z.string().optional()
-  })
-)
+const LarkSeenPersonSchema = lazyZodObject(() => ({
+  appId: z.string(),
+  openId: z.string(),
+  name: z.string(),
+  lastSeenAt: z.number(),
+  dmChatId: z.string().optional()
+}))
 
-const LarkSeenMessageSchema = lazyZodSchema(() =>
-  z.object({
-    appId: z.string(),
-    messageId: z.string(),
-    seenAt: z.number()
-  })
-)
+const LarkSeenMessageSchema = lazyZodObject(() => ({
+  appId: z.string(),
+  messageId: z.string(),
+  seenAt: z.number()
+}))
 
-const LarkPendingStatusCardSchema = lazyZodSchema(() =>
-  z.object({
-    appId: z.string(),
-    externalId: z.string(),
-    messageId: z.string(),
-    deliveryIds: z.array(z.string()),
-    createdAt: z.number(),
-    patchedAnswerDeliveryId: z.string().optional(),
-    patchConfirmed: z.boolean().optional(),
-    patchFolded: z.boolean().optional()
-  })
-)
+const LarkPendingStatusCardSchema = lazyZodObject(() => ({
+  appId: z.string(),
+  externalId: z.string(),
+  messageId: z.string(),
+  deliveryIds: z.array(z.string()),
+  createdAt: z.number(),
+  patchedAnswerDeliveryId: z.string().optional(),
+  patchConfirmed: z.boolean().optional(),
+  patchFolded: z.boolean().optional()
+}))
 
-const LarkStateSnapshotSchema = lazyZodSchema(() =>
-  z.object({
-    version: z.literal(1),
-    threads: z.array(LarkThreadRecordSchema),
-    seenPeople: z.array(LarkSeenPersonSchema),
-    seenMessages: z.array(LarkSeenMessageSchema),
-    pendingStatusCards: z.array(z.unknown()).optional()
-  })
-)
+const LarkStateSnapshotSchema = lazyZodObject(() => ({
+  version: z.literal(1),
+  threads: z.array(LarkThreadRecordSchema),
+  seenPeople: z.array(LarkSeenPersonSchema),
+  seenMessages: z.array(LarkSeenMessageSchema),
+  pendingStatusCards: z.array(z.unknown()).optional()
+}))
 
 export function pairKey(appId: string, id: string): string {
   return `${appId}\0${id}`

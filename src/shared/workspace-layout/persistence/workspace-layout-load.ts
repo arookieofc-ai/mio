@@ -14,13 +14,10 @@ import {
 import { omitStoredFields, pickStoredFields } from './stored-record-fields'
 import { loadLeaves, unbindDuplicateTerminals } from './workspace-layout-load-bindings'
 import { retireLoadedLegacySurfaces } from './workspace-layout-load-retirement'
-import { diffStoredSession } from './workspace-layout-load-report'
 import type {
   LoadedWorkspaceLayout,
-  WorkspaceLayoutLoadContext,
-  WorkspaceLayoutLoadResult
+  WorkspaceLayoutLoadContext
 } from './workspace-layout-load-types'
-import { saveWorkspaceLayout } from './workspace-layout-save'
 import { loadWorkspace } from './workspace-layout-load-workspace'
 import { createRecordedLeafReader } from './workspace-layout-recorded-key-order'
 import type {
@@ -158,17 +155,6 @@ function followSubsumedTabSelections(
   }
 }
 
-/** Report every stored-to-next-save field difference after resolving fixed precedence. */
-export function loadWorkspaceLayout(
-  hostId: ExecutionHostId,
-  stored: WorkspaceSessionState,
-  context: WorkspaceLayoutLoadContext
-): WorkspaceLayoutLoadResult {
-  const loaded = loadWorkspaceLayoutWithoutReport(hostId, stored, context)
-  return { ...loaded, changes: diffStoredSession(stored, saveWorkspaceLayout(loaded)) }
-}
-
-/** The same load without the save and diff, for a reader that never writes the result back. */
 export function loadWorkspaceLayoutWithoutReport(
   hostId: ExecutionHostId,
   stored: WorkspaceSessionState,

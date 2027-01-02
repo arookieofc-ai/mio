@@ -7,7 +7,7 @@ import { isRendererViewShowingPty, ptySizes } from '../delivery/visibility-state
 import { isHiddenRendererPty } from '../delivery/pty-hidden-delivery-gate'
 import { hideRuntimeOwnedRendererDelivery } from './spawn-hidden-delivery'
 import { seedAttachedRuntimeTerminal } from './seed-attached-runtime-terminal'
-import { rendererSerializerReadiness } from '../pane/serializer-state'
+import { rendererSerializerReadiness } from '../pane/renderer-terminal-serializer-readiness'
 import { getProviderForPty, localProvider, resolvePtyExecutionHost } from '../provider/registry'
 import { inspectPtyProviderProcess } from '../../../providers/pty/process-inspection'
 import type { PtyRuntimeControllerDeps } from './controller-deps'

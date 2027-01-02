@@ -44,12 +44,3 @@ export function isSafeCleanupPath(
     now - answer.at < FRESH_MS
   )
 }
-
-export function areSafeCleanupPaths(
-  paths: readonly (string | null | undefined)[],
-  answers?: readonly WslMappedDriveAnswer[]
-): boolean {
-  return paths.every(
-    (path) => typeof path === 'string' && path.length > 0 && isSafeCleanupPath(path, answers)
-  )
-}

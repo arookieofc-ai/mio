@@ -37,9 +37,8 @@ export const chatActionButton = {
   paddingHorizontal: CHAT_ACTION_GAP / 2,
   marginHorizontal: -CHAT_ACTION_GAP / 2
 } as const
-/** The row's first and last actions reach outward for the rest of their 44 pt. */
+/** The row's first action reaches outward for the rest of its 44 pt. */
 export const chatActionStart = { paddingLeft: targetOutset, marginLeft: -targetOutset } as const
-export const chatActionEnd = { paddingRight: targetOutset, marginRight: -targetOutset } as const
 
 export function MobileSourceCopyButton({
   text,

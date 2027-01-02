@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ActivityIndicator, AppState } from 'react-native'
 import { ArrowUpRight } from 'lucide-react-native'
 import type { BotUpdateParams } from '../../../../src/shared/rpc-contract/bots-params'
+import type { Translate } from '../../i18n/mobile-i18n'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { BotMember } from '../../../../src/shared/bot-types'
 import type { ConnectorAccessRequest } from '../../../../src/shared/connector-bot-access-contract'
@@ -203,6 +204,40 @@ export function ConnectorHandoff(props: {
           onPress={props.onOpenPage}
         />
       ) : null}
+    </SettingsSection>
+  )
+}
+
+export function connectorDefaultBotLabel(
+  hostBots: readonly Pick<PhoneBot, 'id' | 'name'>[],
+  defaultBotId: string | null | undefined,
+  t: Translate
+): string {
+  return defaultBotId
+    ? (hostBots.find((other) => other.id === defaultBotId)?.name ??
+        t('bots.connect.otherComputer', 'A bot on another computer'))
+    : t('bots.connect.askEachTime', 'Ask which bot')
+}
+
+export function ConnectorRemoveRow({
+  place,
+  disabled,
+  onPress
+}: {
+  place: string
+  disabled: boolean
+  onPress: () => void
+}) {
+  const t = useMobileTranslation()
+  return (
+    <SettingsSection>
+      <ListRow
+        title={t('bots.connector.removeFrom', 'Remove from {{place}}…', { place })}
+        destructive
+        disabled={disabled}
+        accessibilityRole="button"
+        onPress={onPress}
+      />
     </SettingsSection>
   )
 }

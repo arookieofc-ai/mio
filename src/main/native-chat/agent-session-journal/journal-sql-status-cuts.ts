@@ -1,3 +1,4 @@
+import { readJournalItemAlias } from './journal-domain-item-keys'
 import { agentTurnVerdict } from '../../../shared/agent-status/lifecycle/agent-turn-outcome'
 import {
   readAgentJournalTurn,
@@ -138,10 +139,7 @@ function readUsageLimitChain(state: JournalSqlStatusContext, turnItemId: string)
     if (!userItemId) {
       break
     }
-    const alias = state.scope.db
-      .prepare(`SELECT item_id FROM journal_item_aliases
-      WHERE session_id=? AND epoch=? AND provider_item_id=?`)
-      .get(...state.scope.prefix, userItemId)
+    const alias = readJournalItemAlias(state.scope.db, state.scope, userItemId)
     const input = state.inputForItem(
       alias ? String(state.scope.examined(alias).item_id) : userItemId
     )

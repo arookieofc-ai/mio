@@ -29,7 +29,8 @@ import { ComposioSetup } from '../../../composio/composio-setup'
 import { ComposioEvents } from '../../../composio/composio-events'
 import { createComposioIngress } from './bots-composio-ingress'
 import type { MioRuntimeService } from '../../mio-runtime'
-import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { workspaceMethod } from './method-by-permission'
+import { InvalidArgumentError, type RpcContext } from '../core'
 import { ownerOnly } from './bots-caller-gates'
 import { botToolsHome } from './bots-tools'
 
@@ -150,160 +151,96 @@ export function setupBot(
 }
 
 export const BOT_COMPOSIO_METHODS = [
-  defineMethod({
-    name: 'bots.composio.status',
-    permission: 'workspace',
-    params: ComposioBot,
-    handler: ({ botId }, context) => composio(context, botId).status(botId)
+  workspaceMethod('bots.composio.status', ComposioBot, ({ botId }, context) =>
+    composio(context, botId).status(botId)
+  ),
+  workspaceMethod('bots.composio.setKey', ComposioSetKey, async ({ key, botId, app }, context) => {
+    // The key goes from the owner's dialog to this host; a bot never handles it.
+    ownerOnly(context, 'Your owner adds the Composio key in Mio.')
+    const bots = composio(context, botId)
+    // In the events lane, so no events setup or upkeep is part way through on the old key.
+    await instanceOf(context.runtime).events.exclusive(() => bots.setKey(key))
+    if (botId) {
+      await instanceOf(context.runtime).setup.keyAdded(botId, app)
+    }
+    return { key: await composioBotsOf(context.runtime).keyState() }
   }),
-  defineMethod({
-    name: 'bots.composio.setKey',
-    permission: 'workspace',
-    params: ComposioSetKey,
-    handler: async ({ key, botId, app }, context) => {
-      // The key goes from the owner's dialog to this host; a bot never handles it.
-      ownerOnly(context, 'Your owner adds the Composio key in Mio.')
-      const bots = composio(context, botId)
-      // In the events lane, so no events setup or upkeep is part way through on the old key.
-      await instanceOf(context.runtime).events.exclusive(() => bots.setKey(key))
-      if (botId) {
-        await instanceOf(context.runtime).setup.keyAdded(botId, app)
+  workspaceMethod('bots.composio.key', null, async (_params, context) => ({
+    ...(await composio(context).key()),
+    events: await instanceOf(context.runtime).events.eventsPlace()
+  })),
+  workspaceMethod('bots.composio.removeKey', ComposioRemoveKey, async (params, context) => {
+    ownerOnly(context, 'Your owner removes the Composio key in Mio.')
+    const bots = composio(context)
+    const { events } = instanceOf(context.runtime)
+    await events.exclusive(async () => {
+      if (params?.alsoEvents) {
+        // While the key still works.
+        await events.turnOffNow(context.runtime.bots.list().map((bot) => bot.id))
       }
-      return { key: await composioBotsOf(context.runtime).keyState() }
-    }
-  }),
-  defineMethod({
-    name: 'bots.composio.key',
-    permission: 'workspace',
-    params: null,
-    handler: async (_params, context) => ({
-      ...(await composio(context).key()),
-      events: await instanceOf(context.runtime).events.eventsPlace()
+      await bots.removeKey()
     })
+    return { key: await composioBotsOf(context.runtime).keyState() }
   }),
-  defineMethod({
-    name: 'bots.composio.removeKey',
-    permission: 'workspace',
-    params: ComposioRemoveKey,
-    handler: async (params, context) => {
-      ownerOnly(context, 'Your owner removes the Composio key in Mio.')
-      const bots = composio(context)
-      const { events } = instanceOf(context.runtime)
-      await events.exclusive(async () => {
-        if (params?.alsoEvents) {
-          // While the key still works.
-          await events.turnOffNow(context.runtime.bots.list().map((bot) => bot.id))
-        }
-        await bots.removeKey()
-      })
-      return { key: await composioBotsOf(context.runtime).keyState() }
-    }
+  workspaceMethod('bots.composio.checkLimit', null, async (_params, context) => {
+    await composio(context).checkLimit()
+    return { limited: false }
   }),
-  defineMethod({
-    name: 'bots.composio.checkLimit',
-    permission: 'workspace',
-    params: null,
-    handler: async (_params, context) => {
-      await composio(context).checkLimit()
-      return { limited: false }
-    }
+  workspaceMethod('bots.composio.apps', ComposioApps, ({ botId, search, cursor }, context) =>
+    composio(context, botId).apps({ search, cursor })
+  ),
+  workspaceMethod('bots.composio.app', ComposioApp, ({ botId, app }, context) =>
+    composio(context, botId).app(app)
+  ),
+  workspaceMethod('bots.composio.connections', ComposioBot, ({ botId }, context) =>
+    composio(context, botId).connections(botId)
+  ),
+  workspaceMethod('bots.composio.connect', ComposioConnect, ({ botId, app, card }, context) =>
+    composio(context, botId).connect(botId, app, card ?? null)
+  ),
+  workspaceMethod('bots.composio.cancelConnect', ComposioApp, ({ botId, app }, context) => {
+    composio(context, botId).cancelConnect(botId, app)
+    return { cancelled: app }
   }),
-  defineMethod({
-    name: 'bots.composio.apps',
-    permission: 'workspace',
-    params: ComposioApps,
-    handler: ({ botId, search, cursor }, context) =>
-      composio(context, botId).apps({ search, cursor })
-  }),
-  defineMethod({
-    name: 'bots.composio.app',
-    permission: 'workspace',
-    params: ComposioApp,
-    handler: ({ botId, app }, context) => composio(context, botId).app(app)
-  }),
-  defineMethod({
-    name: 'bots.composio.connections',
-    permission: 'workspace',
-    params: ComposioBot,
-    handler: ({ botId }, context) => composio(context, botId).connections(botId)
-  }),
-  defineMethod({
-    name: 'bots.composio.connect',
-    permission: 'workspace',
-    params: ComposioConnect,
-    handler: ({ botId, app, card }, context) =>
-      composio(context, botId).connect(botId, app, card ?? null)
-  }),
-  defineMethod({
-    name: 'bots.composio.cancelConnect',
-    permission: 'workspace',
-    params: ComposioApp,
-    handler: ({ botId, app }, context) => {
-      composio(context, botId).cancelConnect(botId, app)
-      return { cancelled: app }
-    }
-  }),
-  defineMethod({
-    name: 'bots.composio.disconnect',
-    permission: 'workspace',
-    params: ComposioDisconnect,
-    handler: async ({ botId, accountId }, context) => {
+  workspaceMethod(
+    'bots.composio.disconnect',
+    ComposioDisconnect,
+    async ({ botId, accountId }, context) => {
       await composio(context, botId).disconnect(botId, accountId)
       return { disconnected: accountId }
     }
+  ),
+  workspaceMethod('bots.composio.add', ComposioBot, async ({ botId }, context) => {
+    await composio(context, botId).ensureTool(botId)
+    return { added: true }
   }),
-  defineMethod({
-    name: 'bots.composio.add',
-    permission: 'workspace',
-    params: ComposioBot,
-    handler: async ({ botId }, context) => {
-      await composio(context, botId).ensureTool(botId)
-      return { added: true }
-    }
+  workspaceMethod('bots.composio.remove', ComposioBot, async ({ botId }, context) => {
+    await composio(context, botId).removeFromBot(botId)
+    return { removed: true }
   }),
-  defineMethod({
-    name: 'bots.composio.remove',
-    permission: 'workspace',
-    params: ComposioBot,
-    handler: async ({ botId }, context) => {
-      await composio(context, botId).removeFromBot(botId)
-      return { removed: true }
-    }
-  }),
-  defineMethod({
-    name: 'bots.composio.startSetup',
-    permission: 'workspace',
-    params: ComposioStartSetup,
-    handler: async ({ botId, from, app }, context) => {
+  workspaceMethod(
+    'bots.composio.startSetup',
+    ComposioStartSetup,
+    async ({ botId, from, app }, context) => {
       ownerOnly(context, 'Your owner starts Composio setup from Mio.')
       composio(context, botId)
       await instanceOf(context.runtime).setup.start(botId, from, app)
       return { started: true }
     }
+  ),
+  workspaceMethod('bots.composio.setup', ComposioSetupCard, async (params, context) => {
+    const bot = setupBot(params, context)
+    composio(context)
+    const app = params.app
+      ? { slug: params.app, name: params.name ?? composioAppName(params.app) }
+      : undefined
+    const { card, message } = await instanceOf(context.runtime).setup.card(bot.id, app)
+    return { card: card?.card ?? null, message }
   }),
-  defineMethod({
-    name: 'bots.composio.setup',
-    permission: 'workspace',
-    params: ComposioSetupCard,
-    handler: async (params, context) => {
-      const bot = setupBot(params, context)
-      composio(context)
-      const app = params.app
-        ? { slug: params.app, name: params.name ?? composioAppName(params.app) }
-        : undefined
-      const { card, message } = await instanceOf(context.runtime).setup.card(bot.id, app)
-      return { card: card?.card ?? null, message }
-    }
-  }),
-  defineMethod({
-    name: 'bots.composio.declineKey',
-    permission: 'workspace',
-    params: ComposioKeyDeclined,
-    handler: async ({ botId }, context) => {
-      ownerOnly(context, 'Only your owner answers setup cards, in Mio.')
-      composio(context, botId)
-      await instanceOf(context.runtime).setup.keyDeclined(botId)
-      return { declined: true }
-    }
+  workspaceMethod('bots.composio.declineKey', ComposioKeyDeclined, async ({ botId }, context) => {
+    ownerOnly(context, 'Only your owner answers setup cards, in Mio.')
+    composio(context, botId)
+    await instanceOf(context.runtime).setup.keyDeclined(botId)
+    return { declined: true }
   })
 ]

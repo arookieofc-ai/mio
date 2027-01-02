@@ -12,7 +12,7 @@ import {
   nextAutomationOccurrenceAfter
 } from '../../../../../shared/automations/scheduling/automation-schedule-occurrences'
 import { isValidAutomationSchedule } from '../../../../../shared/automations/scheduling/automation-schedule-parsing'
-import type { AutomationDraft } from './AutomationEditorDialog'
+import type { AutomationDraft, AutomationDraftBinding } from './AutomationEditorDialog'
 import { AutomationCustomCronPanel } from './AutomationCustomCronPanel'
 import { acceptsAutomationDraftSchedule } from '../../../../../shared/automations/scheduling/automation-schedule-input-gate'
 import { AutomationTimeField, parseAutomationTime } from './AutomationTimeField'
@@ -77,10 +77,8 @@ export function AutomationSchedulePicker({
   validateAdvancedSchedule = isValidAutomationSchedule,
   onDraftChange,
   onSetUpEvents
-}: {
-  draft: AutomationDraft
+}: AutomationDraftBinding & {
   validateAdvancedSchedule?: (schedule: string) => boolean
-  onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
   /** Present for a bot: its events are set up by chatting with it. */
   onSetUpEvents?: () => void
 }): React.JSX.Element {

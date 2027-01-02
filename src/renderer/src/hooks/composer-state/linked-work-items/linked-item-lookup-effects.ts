@@ -1,31 +1,4 @@
-import type { ComposerModel } from '../composer-model'
-
-type LinkedItemLookupEffectsInput = Pick<
-  ComposerModel,
-  | 'baseBranch'
-  | 'linkPopoverOpen'
-  | 'linkQuery'
-  | 'normalizedLinkQuery'
-  | 'prefetchWorkItems'
-  | 'prefetchWorktreeCreateBase'
-  | 'repoId'
-  | 'selectedRepo'
-  | 'selectedRepoConnectionId'
-  | 'selectedRepoGitHubSourceContext'
-  | 'selectedRepoIsGit'
-  | 'selectedRepoSshStatus'
-  | 'setLinkDebouncedQuery'
-  | 'setLinkDirectItem'
-  | 'setLinkDirectLoading'
-  | 'setLinkItems'
-  | 'setLinkItemsLoading'
-  | 'setSetupDecision'
-  | 'setupConfig'
-  | 'setupPolicy'
-  | 'shouldWaitForSetupCheck'
-  | 'sshConnectedGeneration'
->
-
+import type { ComposerTargetState } from '../composer-target-state-contract'
 import { canUseRepoBackedComposerSources } from '@/lib/workspace/creation/new-workspace-ssh-gate'
 import { useEffect } from 'react'
 import { PER_REPO_FETCH_LIMIT } from '../../../../../shared/work-items/work-item-pagination'
@@ -36,31 +9,26 @@ import {
   lookupGitHubWorkItemForSource
 } from '@/lib/work-items/github/github-work-item-source-lookup'
 
-export function useLinkedItemLookupEffects(input: LinkedItemLookupEffectsInput) {
+export function useLinkedItemLookupEffects(targetState: ComposerTargetState) {
+  const { prefetchWorkItems, prefetchWorktreeCreateBase, sshConnectedGeneration } =
+    targetState.composerTargetStore
+  const { repoId } = targetState.initialTargetState
+  const { selectedRepo, selectedRepoConnectionId, selectedRepoIsGit, selectedRepoSshStatus } =
+    targetState.runtimeTargetSelection
+  const { selectedRepoGitHubSourceContext } = targetState.sourceContextState
+  const { baseBranch } = targetState.workspaceIdentityState
   const {
-    baseBranch,
     linkPopoverOpen,
     linkQuery,
-    normalizedLinkQuery,
-    prefetchWorkItems,
-    prefetchWorktreeCreateBase,
-    repoId,
-    selectedRepo,
-    selectedRepoConnectionId,
-    selectedRepoGitHubSourceContext,
-    selectedRepoIsGit,
-    selectedRepoSshStatus,
     setLinkDebouncedQuery,
     setLinkDirectItem,
     setLinkDirectLoading,
     setLinkItems,
     setLinkItemsLoading,
-    setSetupDecision,
-    setupConfig,
-    setupPolicy,
-    shouldWaitForSetupCheck,
-    sshConnectedGeneration
-  } = input
+    setSetupDecision
+  } = targetState.asyncComposerState
+  const { normalizedLinkQuery, setupConfig, setupPolicy, shouldWaitForSetupCheck } =
+    targetState.derivedComposerState
 
   // Warm PR cache before Start-from opens to avoid its initial loading frame.
   const canPrefetchSelectedRepoWorkItems = canUseRepoBackedComposerSources({

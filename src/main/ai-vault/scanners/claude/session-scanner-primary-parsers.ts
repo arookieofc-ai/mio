@@ -5,12 +5,11 @@ import { normalizePromptField } from '../../../../shared/agent-status/contracts/
 import type {
   FileWithMtime,
   ResumableParseFinalizeOptions,
-  ResumableSessionParseState,
   SessionAccumulator
 } from '../../session-scanner-types'
 import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
 import {
-  accumulatorSessionIdentity,
+  sessionStateFactory,
   cloneSessionAccumulator,
   createAccumulator,
   finalizeSession,
@@ -30,7 +29,7 @@ import {
 } from '../../parsing/session-scanner-text-normalization'
 import { extractString } from '../../../../shared/text/trimmed-string'
 import { readJsonObjectMembers } from '../../parsing/session-json-object'
-import { foldSessionTranscriptFile } from '../../parsing/session-transcript-file-fold'
+import { sessionFileParser } from '../../parsing/session-transcript-file-fold'
 import {
   CLAUDE_SYNTHETIC_METADATA_FIELDS,
   CLAUDE_SYNTHETIC_MODEL,
@@ -258,33 +257,11 @@ export async function finalizeClaudeSessionParseState(
   return finalizeSession(snapshot.accumulator, platform, { ...options, titleKind })
 }
 
-export function createClaudeSessionResumeState(
-  file: FileWithMtime,
-  messages?: TranscriptMessageSink
-): ResumableSessionParseState {
-  return claudeResumeStateFromParseState(createClaudeSessionParseState(file, messages))
-}
+export const createClaudeSessionResumeState = sessionStateFactory({
+  create: createClaudeSessionParseState,
+  consume: consumeClaudeSessionLine,
+  clone: cloneClaudeSessionParseState,
+  finalize: finalizeClaudeSessionParseState
+})
 
-function claudeResumeStateFromParseState(
-  state: ClaudeSessionParseState
-): ResumableSessionParseState {
-  return {
-    consumeLine: (line) => consumeClaudeSessionLine(state, line),
-    identity: () => accumulatorSessionIdentity(state.accumulator),
-    clone: () => claudeResumeStateFromParseState(cloneClaudeSessionParseState(state)),
-    touchFile: (file) => {
-      state.accumulator.modifiedAt = file.modifiedAt
-    },
-    finalize: (platform, options) => finalizeClaudeSessionParseState(state, platform, options)
-  }
-}
-
-export async function parseClaudeSessionFile(
-  file: FileWithMtime,
-  platform: NodeJS.Platform = process.platform,
-  messages?: TranscriptMessageSink
-): Promise<AiVaultSession | null> {
-  return foldSessionTranscriptFile(file.path, platform, () =>
-    createClaudeSessionResumeState(file, messages)
-  )
-}
+export const parseClaudeSessionFile = sessionFileParser(createClaudeSessionResumeState)

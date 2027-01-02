@@ -206,7 +206,7 @@ export function hasOpenHelperDispatch(this: OrchestrationDb, dispatchId: string)
   )
 }
 
-const dispatchLookupMethods = {
+export const dispatchLookupMethods = {
   hasRecordedStructuredWorkerSession,
   getActiveDispatchForTerminal,
   getActiveDispatchForPane,
@@ -221,7 +221,3 @@ const dispatchLookupMethods = {
 }
 
 export type DispatchLookupMethods = typeof dispatchLookupMethods
-
-export function attachDispatchLookup(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, dispatchLookupMethods)
-}

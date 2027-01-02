@@ -11,7 +11,6 @@ import {
   getConnectionExecutionHostId,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
-import type { MioRuntimeWithCreateRuntimeOwnedMobileSessionTerminal as OwnedMobileTerminalCreate } from '../../terminal/launch/mobile-terminal-owned-create'
 import { deterministicAgentSessionUuid } from '../../terminal/launch/runtime-agent-launch-resolution'
 import { isUnclaimedRunningSleepRecord } from './sleep-record-pane-claim'
 import type { ResumedAgentSession } from './agent-session-resume-claims'
@@ -33,10 +32,6 @@ export type AgentSessionResumeResult =
   | { ok: false; reason: 'windows_only_cli'; message: string }
 
 export abstract class MioRuntimeWithResumeAgentSessionInWorkspace extends MioRuntimeWithAgentSessionResumeOwnership {
-  protected abstract createRuntimeOwnedMobileSessionTerminal(
-    ...args: Parameters<OwnedMobileTerminalCreate['createRuntimeOwnedMobileSessionTerminal']>
-  ): ReturnType<OwnedMobileTerminalCreate['createRuntimeOwnedMobileSessionTerminal']>
-
   /** Resume the recorded conversation into a fresh bound pane or refuse; never substitute a plain shell or fresh agent. */
   async resumeAgentSessionInWorkspace(
     worktreeId: string,

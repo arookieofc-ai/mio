@@ -1,4 +1,5 @@
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import {
   buildChatAppCommandSpecs,
@@ -21,18 +22,15 @@ export const SLACK_MARKDOWN =
   "Text is Markdown: bold is **text** (Slack's *text* comes out italic), and a mention inside `code` stays plain text."
 
 const SLACK_EXTRA_SPECS: CommandSpec[] = [
-  {
-    path: ['slack', 'pin'],
+  commandSpec('slack pin <message> [--remove]', {
     summary: 'Pin a Slack message to its channel, or unpin it, as this bot',
-    usage: 'mio slack pin <message> [--remove] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'ref', 'remove'],
     positionalArgs: ['ref'],
     notes: [
       AS_BOT,
       PLACE,
       'Pinning one already pinned, or unpinning one that is not, is not an error.'
     ]
-  },
+  }),
   {
     path: ['slack', 'canvas'],
     summary: 'Make a canvas in a Slack channel from Markdown, as this bot',
@@ -46,11 +44,8 @@ const SLACK_EXTRA_SPECS: CommandSpec[] = [
       TEXT_FILE
     ]
   },
-  {
-    path: ['slack', 'list'],
+  commandSpec('slack list <place> --title <title> --item <text> [--item <text>]...', {
     summary: 'Make a Slack list of tasks and share it with a channel, as this bot',
-    usage: 'mio slack list <place> --title <title> --item <text> [--item <text>]... [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'ref', 'title', 'item'],
     repeatableFlags: ['item'],
     positionalArgs: ['ref'],
     notes: [
@@ -58,19 +53,16 @@ const SLACK_EXTRA_SPECS: CommandSpec[] = [
       PLACE,
       'Each --item is one task, in order (up to 50), with a checkbox, an assignee and a due date people fill in. The answer gives its link. Slack lists need a paid Slack plan.'
     ]
-  },
-  {
-    path: ['slack', 'scheduled'],
+  }),
+  commandSpec('slack scheduled <place> [--cancel <id>]', {
     summary: 'See the posts this bot scheduled in a Slack channel, or cancel one',
-    usage: 'mio slack scheduled <place> [--cancel <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'ref', 'cancel'],
     positionalArgs: ['ref'],
     notes: [
       AS_BOT,
       PLACE,
       'Lists what `mio slack post --at` scheduled there, each with the id --cancel takes. Slack cancels none in its last minute before posting.'
     ]
-  }
+  })
 ]
 
 export const SLACK_COMMAND_SPECS: CommandSpec[] = buildChatAppCommandSpecs({

@@ -1,17 +1,12 @@
 import type { WslMoveApi } from '../../../../../shared/desktop-api/api/wsl/wsl-move-api'
-import type {
-  WslMoveOrchestratorRecord,
-  WslMoveOrchestratorUserAction
-} from '../../../../../shared/wsl-move/wsl-move-orchestrator-types'
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
 import { emitWebWorkspaceSleep } from '../workspaces/web-workspace-sleep-notices'
 import type { WslMoveUseLocallyResult } from '../../../../../shared/wsl-move/wsl-moved-project'
 import { isRecord } from '../../../../../shared/validation/is-record'
 import { requestLazyChunkRecoveryReload } from '@/app-shell/startup/lazy-chunk-recovery-reload'
-import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
 import { isTauriNativeHost } from '../../tauri-native-host'
 import { getBrowserPlatform } from '../web-storage'
-import { requireTauriLocalEnvironment } from './tauri-wsl-local-env'
+import { callLocalWsl } from './tauri-wsl-local-env'
 import { createWslStreamFanout } from './tauri-wsl-stream-fanout'
 import { WSL_MOVE_SUBSCRIBE_METHOD, type WslMoveWireEvent } from './tauri-wsl-wire-types'
 
@@ -89,8 +84,7 @@ export function createTauriWslPauseApi(): Pick<
       }
     },
     respondProjectMovePause: (response) => {
-      requireTauriLocalEnvironment()
-      void callRuntimeResult('wslMove.answerPause', response).catch((error: unknown) => {
+      void callLocalWsl('wslMove.answerPause', response).catch((error: unknown) => {
         console.warn('[wsl-move] Could not deliver the pause response', error)
       })
     }
@@ -123,39 +117,18 @@ export function createTauriWslMoveApi(): WslMoveApi | undefined {
     return undefined
   }
   return {
-    preview: (request) => {
-      requireTauriLocalEnvironment()
-      return callRuntimeResult('wslMove.preview', request, 30_000, RECOVERY_REPLY_BUDGET_MS)
-    },
-    start: (request) => {
-      requireTauriLocalEnvironment()
-      return callRuntimeResult('wslMove.start', request, 30_000, MOVE_REPLY_BUDGET_MS)
-    },
-    listUnfinished: () => {
-      requireTauriLocalEnvironment()
-      return callRuntimeResult('wslMove.listUnfinished')
-    },
-    isRunning: () => {
-      requireTauriLocalEnvironment()
-      return callRuntimeResult('wslMove.isRunning')
-    },
-    cancel: (distro) => {
-      requireTauriLocalEnvironment()
-      return callRuntimeResult('wslMove.cancel', { distro })
-    },
+    preview: (request) =>
+      callLocalWsl('wslMove.preview', request, 30_000, RECOVERY_REPLY_BUDGET_MS),
+    start: (request) => callLocalWsl('wslMove.start', request, 30_000, MOVE_REPLY_BUDGET_MS),
+    listUnfinished: () => callLocalWsl('wslMove.listUnfinished'),
+    isRunning: () => callLocalWsl('wslMove.isRunning'),
+    cancel: (distro) => callLocalWsl('wslMove.cancel', { distro }),
     onProgress: (listener) =>
       wslMoveEvents.subscribe('progress', (event) => listener(event.progress)),
-    listPendingRendererRewrites: () => {
-      requireTauriLocalEnvironment()
-      return callRuntimeResult('wslMove.listPendingRendererRewrites')
-    },
-    recordStoreRewritten: (request) => {
-      requireTauriLocalEnvironment()
-      return callRuntimeResult('wslMove.recordStoreRewritten', request)
-    },
+    listPendingRendererRewrites: () => callLocalWsl('wslMove.listPendingRendererRewrites'),
+    recordStoreRewritten: (request) => callLocalWsl('wslMove.recordStoreRewritten', request),
     useProjectHereAgain: async (project) => {
-      requireTauriLocalEnvironment()
-      const result = await callRuntimeResult<WslMoveUseLocallyResult>(
+      const result = await callLocalWsl<WslMoveUseLocallyResult>(
         'wslMove.useProjectHereAgain',
         project,
         30_000,
@@ -166,40 +139,27 @@ export function createTauriWslMoveApi(): WslMoveApi | undefined {
       }
       return result
     },
-    listOrchestrator: () => {
-      requireTauriLocalEnvironment()
-      return callRuntimeResult('wslMove.listOrchestrator')
-    },
-    orchestratorUserAction: async (request: {
-      distro: string
-      action: WslMoveOrchestratorUserAction
-      unsavedWorkspaceIds?: string[]
-    }) => {
-      requireTauriLocalEnvironment()
-      const result = await callRuntimeResult<{
-        record: WslMoveOrchestratorRecord
-        release?: WslMoveUseLocallyResult
-      } | null>('wslMove.orchestratorUserAction', request, 30_000, MOVE_REPLY_BUDGET_MS)
+    listOrchestrator: () => callLocalWsl('wslMove.listOrchestrator'),
+    orchestratorUserAction: async (request) => {
+      const result = await callLocalWsl<Awaited<ReturnType<WslMoveApi['orchestratorUserAction']>>>(
+        'wslMove.orchestratorUserAction',
+        request,
+        30_000,
+        MOVE_REPLY_BUDGET_MS
+      )
       // A restore releases the moved projects here: same reload as a release.
       if (result?.release?.released) {
         await reloadAfterRelease(result.release)
       }
       return result
     },
-    orchestratorProjectOpened: (distro) => {
-      requireTauriLocalEnvironment()
-      return callRuntimeResult('wslMove.orchestratorProjectOpened', { distro })
-    },
+    orchestratorProjectOpened: (distro) =>
+      callLocalWsl('wslMove.orchestratorProjectOpened', { distro }),
     onOrchestratorStatus: (listener) =>
       wslMoveEvents.subscribe('orchestrator', (event) => listener(event.records)),
     onOrchestratorSleptPanesRequest: (listener) =>
       wslMoveEvents.subscribe('sleptPanes', (event) => listener(event.requestId)),
-    answerOrchestratorSleptPanes: (requestId, sleptPanes) => {
-      requireTauriLocalEnvironment()
-      return callRuntimeResult('wslMove.answerOrchestratorSleptPanes', {
-        requestId,
-        sleptPanes
-      })
-    }
+    answerOrchestratorSleptPanes: (requestId, sleptPanes) =>
+      callLocalWsl('wslMove.answerOrchestratorSleptPanes', { requestId, sleptPanes })
   }
 }

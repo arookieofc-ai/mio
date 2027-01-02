@@ -67,11 +67,6 @@ function release(distros: readonly string[]): void {
   }
 }
 
-/** For tests: whether the release listeners are subscribed. */
-export function hasWslStoppedDistroHoldListeners(): boolean {
-  return unsubscribe !== null
-}
-
 /** For tests: drop every hold and listener. */
 export function resetWslStoppedDistroHoldsForTests(): void {
   holds.clear()

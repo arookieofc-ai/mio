@@ -1,7 +1,6 @@
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import { useTranslate } from '@/i18n/use-translate'
-import { SearchableSetting } from '../../section-layout/SearchableSetting'
-import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 
 type BrowserLocalhostWorktreeLabelsSettingProps = {
   settings: Pick<GlobalSettings, 'localhostWorktreeLabelsEnabled'>
@@ -23,21 +22,16 @@ export function BrowserLocalhostWorktreeLabelsSetting({
   )
 
   return (
-    <SearchableSetting
+    <SearchableSwitch
       title={title}
       description={description}
       keywords={['browser', 'localhost', 'ports', 'worktree', 'tabs', 'favicon', 'labels']}
-    >
-      <SettingsSwitchRow
-        label={title}
-        description={description}
-        checked={settings.localhostWorktreeLabelsEnabled === true}
-        onChange={() =>
-          updateSettings({
-            localhostWorktreeLabelsEnabled: settings.localhostWorktreeLabelsEnabled !== true
-          })
-        }
-      />
-    </SearchableSetting>
+      checked={settings.localhostWorktreeLabelsEnabled === true}
+      onChange={() =>
+        updateSettings({
+          localhostWorktreeLabelsEnabled: settings.localhostWorktreeLabelsEnabled !== true
+        })
+      }
+    />
   )
 }

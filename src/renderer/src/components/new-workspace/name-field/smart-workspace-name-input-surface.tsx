@@ -22,7 +22,6 @@ export function renderSmartWorkspaceNameInput(
 ): React.JSX.Element {
   const {
     selectedSource,
-    setSelectedSourceNode,
     onClearSelectedSource,
     cancelLocalInputFocusFrame,
     localInputFocusFrameRef,
@@ -32,8 +31,6 @@ export function renderSmartWorkspaceNameInput(
     ActiveInputIcon,
     showSearchSpinner,
     mode,
-    setInputNode,
-    value,
     disabled,
     markSourcePopoverUserEngaged,
     setOpen,
@@ -53,13 +50,8 @@ export function renderSmartWorkspaceNameInput(
     resolvedCommandValue,
     handleSelect,
     jiraSource,
-    placeholder,
-    jiraStatusId,
-    linearStatusId,
     unresolvedLinearUrlIntent,
-    blockingTaskUrlResolution,
-    handleEmojiPickerOpenChange,
-    handleEmojiPickerValueChange
+    blockingTaskUrlResolution
   } = controller
   // Emoji only make sense where the user types a name, not a search query.
   const showEmojiPickerButton = mode === 'smart' || mode === 'text'
@@ -67,7 +59,7 @@ export function renderSmartWorkspaceNameInput(
   if (selectedSource) {
     return (
       <div
-        ref={setSelectedSourceNode}
+        ref={controller.setSelectedSourceNode}
         data-workspace-source-pill="true"
         tabIndex={0}
         aria-keyshortcuts={selectedSource.url ? 'Alt+Enter Backspace Delete' : 'Backspace Delete'}
@@ -181,9 +173,9 @@ export function renderSmartWorkspaceNameInput(
         )}
       />
       <Input
-        ref={setInputNode}
+        ref={controller.setInputNode}
         data-workspace-name-input="true"
-        value={value}
+        value={controller.value}
         onPointerDown={() => {
           if (!disabled && mode !== 'text') {
             markSourcePopoverUserEngaged()
@@ -306,11 +298,15 @@ export function renderSmartWorkspaceNameInput(
             setOpen(false)
           }
         }}
-        placeholder={placeholder}
+        placeholder={controller.placeholder}
         disabled={disabled}
         aria-busy={(jiraSource.intent && jiraSource.loading) || unresolvedLinearUrlIntent}
         aria-describedby={
-          jiraSource.intent ? jiraStatusId : unresolvedLinearUrlIntent ? linearStatusId : undefined
+          jiraSource.intent
+            ? controller.jiraStatusId
+            : unresolvedLinearUrlIntent
+              ? controller.linearStatusId
+              : undefined
         }
         adornment={showEmojiPickerButton ? 'trailing' : 'none'}
         className="h-9 bg-background pl-8 text-sm"
@@ -321,8 +317,8 @@ export function renderSmartWorkspaceNameInput(
           disabled={disabled}
           skipTabStop
           inputRef={localInputRef}
-          onOpenChange={handleEmojiPickerOpenChange}
-          onValueChange={handleEmojiPickerValueChange}
+          onOpenChange={controller.handleEmojiPickerOpenChange}
+          onValueChange={controller.handleEmojiPickerValueChange}
         />
       ) : null}
     </>

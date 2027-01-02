@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { BrowserExpectedUrlMismatch } from './browser-expected-url'
 
 export const BROWSER_CLIENT_AUTOMATION_HOST_CAPABILITY = 'automation-v1' as const
@@ -114,17 +114,15 @@ const BrowserClientAutomationResultValue = lazyZodSchema(() =>
     )
 )
 
-export const BrowserClientAutomationCommand = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('automation'),
-    method: BrowserClientAutomationMethod,
-    params: BrowserClientAutomationParams,
-    /** The host's caller was an agent's CLI; older hosts omit it and every command counts as one. */
-    agent: z.boolean().optional(),
-    /** The host assembles results sent as chunks; older hosts omit it and refuse results over one frame. */
-    stagedResults: z.literal(true).optional()
-  })
-)
+export const BrowserClientAutomationCommand = lazyZodObject(() => ({
+  type: z.literal('automation'),
+  method: BrowserClientAutomationMethod,
+  params: BrowserClientAutomationParams,
+  /** The host's caller was an agent's CLI; older hosts omit it and every command counts as one. */
+  agent: z.boolean().optional(),
+  /** The host assembles results sent as chunks; older hosts omit it and refuse results over one frame. */
+  stagedResults: z.literal(true).optional()
+}))
 export type BrowserClientAutomationCommand = z.infer<typeof BrowserClientAutomationCommand>
 
 export const BrowserClientAutomationResult = lazyZodSchema(() =>

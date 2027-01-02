@@ -23,6 +23,7 @@ import type {
   UsageReadingAccount
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { ApiKeyFileUnreadableError } from '../../credentials/api-key-file-unreadable-error'
+import { emptyUsageResult } from '../providers/empty-usage-result'
 
 const CODEX_RESET_REFRESH_RETRIES = 3
 const CODEX_RESET_REFRESH_DELAY_MS = 250
@@ -109,14 +110,12 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
     if (target.runtime !== 'wsl') {
       return null
     }
-    return {
-      provider: 'codex',
-      session: null,
-      weekly: null,
-      updatedAt: Date.now(),
-      error: `WSL Codex home unavailable for ${target.wslDistro ?? 'default distro'}`,
-      status: 'error'
-    }
+    return emptyUsageResult(
+      'codex',
+      Date.now(),
+      'error',
+      `WSL Codex home unavailable for ${target.wslDistro ?? 'default distro'}`
+    )
   }
 
   protected async fetchCodexResetResultState(
@@ -126,14 +125,8 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
     stateBeforeReset: RateLimitState,
     outcome: CodexRateLimitResetOutcome
   ): Promise<RateLimitState> {
-    let fresh: ProviderRateLimits = stateBeforeReset.codex ?? {
-      provider: 'codex',
-      session: null,
-      weekly: null,
-      updatedAt: 0,
-      error: null,
-      status: 'fetching'
-    }
+    let fresh: ProviderRateLimits =
+      stateBeforeReset.codex ?? emptyUsageResult('codex', 0, 'fetching', null)
     for (
       let attempt = 0;
       attempt <= (outcome === 'reset' ? CODEX_RESET_REFRESH_RETRIES : 0);
@@ -151,14 +144,7 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
           signal: controller.signal
         })
       } catch (error) {
-        fresh = {
-          provider: 'codex',
-          session: null,
-          weekly: null,
-          updatedAt: Date.now(),
-          error: toErrorMessage(error),
-          status: 'error'
-        }
+        fresh = emptyUsageResult('codex', Date.now(), 'error', toErrorMessage(error))
       } finally {
         this.finishFetchCycle(controller)
       }

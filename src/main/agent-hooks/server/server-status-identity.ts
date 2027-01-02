@@ -2,10 +2,7 @@ import type { AgentKind } from '../../../shared/telemetry/schemas/telemetry-prop
 import { publishedMioSessionId } from '../identity/pane-agent-identities'
 import { getAgentResumeArgv } from '../../../shared/agent-launch/startup/agent-resume-argv'
 import type { AgentProviderSessionMetadata } from '../../../shared/agent-session/lifecycle/agent-session-resume'
-import {
-  parseLegacyNumericPaneKey,
-  parsePaneKey
-} from '../../../shared/workspace-layout/stable-pane-id'
+import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import {
   pickHostTurnEnd,
   type AgentType
@@ -84,13 +81,4 @@ export function toAgentStatusIpcPayload(
       : {}),
     ...entry.payload
   }
-}
-
-export function paneCacheKeyTabId(key: string): string | null {
-  const paneKey = key.split('\0', 1)[0] ?? key
-  return parsePaneKey(paneKey)?.tabId ?? parseLegacyNumericPaneKey(paneKey)?.tabId ?? null
-}
-
-export function paneCacheKeyMatchesTab(key: string, tabId: string): boolean {
-  return paneCacheKeyTabId(key) === tabId
 }

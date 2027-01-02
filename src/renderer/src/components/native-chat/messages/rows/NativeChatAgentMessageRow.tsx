@@ -74,23 +74,7 @@ function previewCutShort(
  * The whole line is the button; it names itself in full words ("Task from Parser: …") for screen
  * readers, while the drawn words stay short. A message whose one line shows whole is a plain line.
  */
-export function NativeChatAgentMessageRow({
-  icon,
-  badge,
-  kind,
-  lead,
-  names,
-  spokenNames,
-  preview,
-  more,
-  timestamp,
-  spokenState,
-  action,
-  details,
-  disclosureKey,
-  onOpenChange,
-  className
-}: {
+export function NativeChatAgentMessageRow(props: {
   icon: React.ReactNode
   badge?: NativeChatEventBadge | null
   /** A one-word kind drawn before the name ("Task", "Started"); none for a plain message. */
@@ -115,8 +99,9 @@ export function NativeChatAgentMessageRow({
   onOpenChange?: (open: boolean) => void
   className?: string
 }): React.JSX.Element {
+  const { badge, names, preview, more, timestamp, details, onOpenChange } = props
   const t = useTranslate()
-  const disclosure = useNativeChatDisclosure(disclosureKey, false)
+  const disclosure = useNativeChatDisclosure(props.disclosureKey, false)
   const { findActive } = useContext(NativeChatToolRunWindowContext)
   const time = useNativeChatMessageTimeLabel(timestamp)
   const detailsId = useId()
@@ -163,8 +148,8 @@ export function NativeChatAgentMessageRow({
       : badge === 'failed'
         ? t('components.native-chat.eventRow.failed', 'Failed')
         : null
-  const state = [badgeState, spokenState].filter(Boolean).join(', ') || null
-  const spokenHead = `${lead} ${spokenNames}${state ? `, ${state}` : ''}`
+  const state = [badgeState, props.spokenState].filter(Boolean).join(', ') || null
+  const spokenHead = `${props.lead} ${props.spokenNames}${state ? `, ${state}` : ''}`
   const previewShown = preview !== '' && !shown
   // Over the row button, drawn words let clicks through to it; only links and sender buttons take them.
   const content = cn(
@@ -172,7 +157,7 @@ export function NativeChatAgentMessageRow({
     toggles && 'pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto'
   )
   return (
-    <div className={cn('@container/agent-row', className)}>
+    <div className={cn('@container/agent-row', props.className)}>
       <div
         ref={rowRef}
         className={cn(
@@ -203,12 +188,12 @@ export function NativeChatAgentMessageRow({
           className={cn(content, 'flex min-h-lh shrink-0 items-center')}
           aria-hidden={toggles || undefined}
         >
-          <NativeChatEventIcon badge={badge}>{icon}</NativeChatEventIcon>
+          <NativeChatEventIcon badge={badge}>{props.icon}</NativeChatEventIcon>
         </span>
-        {toggles ? null : <span className="sr-only">{`${lead} `}</span>}
-        {kind ? (
+        {toggles ? null : <span className="sr-only">{`${props.lead} `}</span>}
+        {props.kind ? (
           <span aria-hidden className={cn(content, 'shrink-0 whitespace-nowrap')}>
-            {kind}
+            {props.kind}
           </span>
         ) : null}
         <span
@@ -242,10 +227,10 @@ export function NativeChatAgentMessageRow({
         {!toggles && time ? <span className="sr-only">{`, ${time}`}</span> : null}
         {/* Pinned to the row's end: actions, then the time's slot, then the chevron, always last. */}
         <span ref={endRef} className="ml-auto flex min-h-lh shrink-0 items-center gap-1.5">
-          {action ? (
+          {props.action ? (
             // Width-revealed rather than faded, so the hidden buttons never cover the row's own button.
             <span ref={actionRef} className={cn(content, REVEAL, 'flex items-center')}>
-              {action}
+              {props.action}
             </span>
           ) : null}
           {timestamp !== null ? (

@@ -162,12 +162,6 @@ export async function sendMobileNativeChatMessageWithOutcome(
   }
 }
 
-export async function sendMobileNativeChatMessage(
-  args: MobileNativeChatSendArgs
-): Promise<boolean> {
-  return (await sendMobileNativeChatMessageWithOutcome(args)) === 'accepted'
-}
-
 export async function typeMobileNativeChatCommandWithOutcome(args: {
   client: RpcClient
   terminal: string
@@ -195,35 +189,4 @@ export async function typeMobileNativeChatCommandWithOutcome(args: {
       })
     }
   })
-}
-
-// Clear in a separate write: prefixing multiline Ctrl+U bursts onto body text was observed to submit literal control bytes and retain the draft.
-export async function clearMobileNativeChatInput(args: {
-  client: RpcClient
-  terminal: string
-  clearInput: string | null
-  mobileClient?: MobileTerminalClient
-  deadline?: number
-}): Promise<boolean> {
-  const timeoutMs =
-    args.deadline === undefined ? MOBILE_NATIVE_CHAT_SEND_TIMEOUT_MS : args.deadline - Date.now()
-  if (args.clearInput === null || timeoutMs < MOBILE_NATIVE_CHAT_MIN_WRITE_TIMEOUT_MS) {
-    return false
-  }
-  try {
-    const response = await nativeChatTerminalWrite.request(
-      args.client,
-      {
-        terminal: args.terminal,
-        text: args.clearInput,
-        enter: false,
-        ...(args.mobileClient ? { client: args.mobileClient } : {})
-      },
-      { timeoutMs, budgetSpansConnect: true }
-    )
-    return nativeChatTerminalWrite.interpret(response) === true
-  } catch {
-    // A failed clear must not send the body on top of an uncleared line.
-    return false
-  }
 }

@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../../../../src/shared/events/void-listeners'
 import { useSyncExternalStore } from 'react'
 import { createNonSecureContextUuid as createUuidV4 } from '../../../../../../src/shared/identifiers/non-secure-context-uuid'
 import {
@@ -27,18 +28,11 @@ type InFlightEntry = {
 const inFlightSends = new Map<string, InFlightEntry>()
 // Bumped when saved sends become claimable (a load brought them back or a hold let go).
 let savedInFlightVersion = 0
-const savedInFlightListeners = new Set<() => void>()
-
-function subscribeSavedInFlight(listener: () => void): () => void {
-  savedInFlightListeners.add(listener)
-  return () => {
-    savedInFlightListeners.delete(listener)
-  }
-}
+const { notify, subscribe: subscribeSavedInFlight } = createVoidListeners()
 
 function notifyClaimable(): void {
   savedInFlightVersion += 1
-  savedInFlightListeners.forEach((listener) => listener())
+  notify()
 }
 
 export function useMobileNativeChatSavedInFlightVersion(): number {

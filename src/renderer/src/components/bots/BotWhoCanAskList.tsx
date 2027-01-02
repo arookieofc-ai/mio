@@ -61,6 +61,28 @@ export type BotWhoCanAskService = {
   } | null
 }
 
+export function BotWhoCanAskSaveError({
+  message,
+  onRetry
+}: {
+  message: string
+  onRetry: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div
+      role="alert"
+      className="mt-2 flex items-center gap-2 rounded-md border border-destructive/40 px-2.5 py-1.5 text-xs"
+    >
+      <TriangleAlert className="size-3.5 shrink-0 text-destructive" aria-hidden />
+      <span className="min-w-0 flex-1">{message}</span>
+      <Button size="xs" variant="outline" onClick={onRetry}>
+        {t('bots.whoCanAsk.retry', 'Try again')}
+      </Button>
+    </div>
+  )
+}
+
 /** People who pressed Request access, as their connector vouched for them; the owner decides each. */
 function AccessRequestRows({
   requests,
@@ -235,16 +257,7 @@ export function BotWhoCanAskList({
             {t('bots.whoCanAsk.saving', 'Saving…')}
           </p>
         ) : save.kind === 'failed' ? (
-          <div
-            role="alert"
-            className="mt-2 flex items-center gap-2 rounded-md border border-destructive/40 px-2.5 py-1.5 text-xs"
-          >
-            <TriangleAlert className="size-3.5 shrink-0 text-destructive" aria-hidden />
-            <span className="min-w-0 flex-1">{save.message}</span>
-            <Button size="xs" variant="outline" onClick={save.retry}>
-              {t('bots.whoCanAsk.retry', 'Try again')}
-            </Button>
-          </div>
+          <BotWhoCanAskSaveError message={save.message} onRetry={save.retry} />
         ) : capped && listed.length > 0 ? (
           <p className="mt-2 text-xs text-muted-foreground">
             {t('bots.whoCanAsk.cap', '{{count}} people is the most here.', { count: cap })}

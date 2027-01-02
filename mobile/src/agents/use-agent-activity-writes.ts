@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as z from 'zod'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
+import { deferredRpc } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { SendRequestOptions } from '../transport/rpc/unvalidated-rpc-request-port'
@@ -12,24 +12,16 @@ import type { AgentActivityChange, AgentListRow } from './agent-list-rows'
 const PANE_KEYS_PER_REQUEST = 500
 const applied = rpcResultVariant('applied', z.object({ applied: z.literal(true) }))
 
-const agentActivitySetReadWrite = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'agentActivity.mobile-set-read',
-    method: 'agentActivity.setRead',
-    acceptance: 'require-result-or-throw',
-    barrier: 'after-caller-barrier',
-    read: applied
-  })
-)
-const agentActivityClearWrite = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'agentActivity.mobile-clear',
-    method: 'agentActivity.clear',
-    acceptance: 'require-result-or-throw',
-    barrier: 'after-caller-barrier',
-    read: applied
-  })
-)
+const agentActivitySetReadWrite = deferredRpc.requireResultOrThrow({
+  name: 'agentActivity.mobile-set-read',
+  method: 'agentActivity.setRead',
+  read: applied
+})
+const agentActivityClearWrite = deferredRpc.requireResultOrThrow({
+  name: 'agentActivity.mobile-clear',
+  method: 'agentActivity.clear',
+  read: applied
+})
 
 export type AgentActivityFailure = Readonly<{ hostId: string; needsDesktopWindow: boolean }>
 

@@ -6,7 +6,6 @@ import { resolveCanonicalPaneAgentIdentity } from '../identity/pane-agent-identi
 import { memoizeTitleClassification } from './terminal-title-classification-memo'
 import type { TerminalAgent } from '../identity/terminal-agent'
 
-export { CLAUDE_IDLE } from './agent-title-glyphs'
 export { isClaudeManagementTitle, isPiAgentTitle } from './agent-title-core'
 export const { isClaudeAgent, getAgentLabel } = createAgentTitleClassifiers('terminal')
 

@@ -100,14 +100,11 @@ export function updateWorkerSetupEvidence(
   }
 }
 
-export type WorkerDispatchStageMethods = {
-  recordWorkerStage: typeof recordWorkerStage
-  updateWorkerSetupEvidence: typeof updateWorkerSetupEvidence
-}
-
-export function attachWorkerDispatchStage(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
+export function workerDispatchStageMethods() {
+  return {
     recordWorkerStage,
     updateWorkerSetupEvidence
-  })
+  }
 }
+
+export type WorkerDispatchStageMethods = ReturnType<typeof workerDispatchStageMethods>

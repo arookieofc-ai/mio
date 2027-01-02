@@ -1,24 +1,19 @@
 import type { CommandSpec } from '../discovery/command-spec'
-import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { commandSpec } from './command-options'
+import { localCommand } from './local-command'
 import { LOCAL_COMMAND_FLAGS } from '../arguments/args'
 
 export const ENVIRONMENT_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['host', 'name'],
+  commandSpec('host name [--name <name>]', {
     summary: 'Show or set the name this Mio runtime reports to connected clients',
-    usage: 'mio host name [--name <name>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'name'],
     notes: [
       'With --name, updates the answering runtime over its authenticated connection. Use an empty value to return to the detected computer name.',
       'Without --name, prints the name and platform the answering runtime reports.'
     ],
     examples: ['mio host name', 'mio host name --name build-server']
-  },
-  {
-    path: ['host', 'list'],
+  }),
+  localCommand('host list', {
     summary: 'List every machine this Mio host can target, and how to name each one',
-    usage: 'mio host list [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS],
     notes: [
       'Answers "what can I target and what do I pass" in one place: this machine, the SSH targets registered on it, and the Mio servers paired with it.',
       'The three kinds are reached differently. A paired Mio server is a connection, selected with --environment <name>. An SSH target is a machine the connected Mio host reaches, selected with --host ssh:<id>. Passing one where the other belongs is the most common way to get an empty or missing-host answer.',
@@ -31,13 +26,10 @@ export const ENVIRONMENT_COMMAND_SPECS: CommandSpec[] = [
       'To see which of these hosts a project is set up on, run `mio project setups --environment local` for this machine and `mio project setups --environment <id>` for each paired server.'
     ],
     examples: ['mio host list', 'mio host list --json']
-  },
-  {
-    path: ['host', 'rm'],
+  }),
+  localCommand('host rm --host ssh:<target-id>', {
     destructive: true,
     summary: 'Remove one saved SSH target from this Mio host',
-    usage: 'mio host rm --host ssh:<target-id> [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'host'],
     notes: [
       'Removes the target the same way Settings does: its connection closes, and the passive ~/.ssh/config import does not add the alias back. Restore removed hosts in Settings brings it back.',
       'Takes only the --host ssh:<target-id> form that `mio host list` prints. This machine and paired Mio servers are refused; remove a paired server with `mio environment rm`.',
@@ -47,7 +39,7 @@ export const ENVIRONMENT_COMMAND_SPECS: CommandSpec[] = [
       'mio host rm --host ssh:ssh-1783599077486-fyasux',
       'mio host rm --host ssh:ssh-1783599077486-fyasux --json'
     ]
-  },
+  }),
   {
     path: ['environment', 'add'],
     summary: 'Save a remote Mio runtime environment from a pairing code',
@@ -55,38 +47,26 @@ export const ENVIRONMENT_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'pairing-code', 'name'],
     examples: ['mio environment add --name work-laptop --pairing-code mio://pair?code=...']
   },
-  {
-    path: ['environment', 'list'],
+  localCommand('environment list', {
     summary: 'List saved Mio runtime environments',
-    usage: 'mio environment list [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS],
     notes: [
       'Answers from this machine\u2019s pairing store. --environment and --pairing-code are rejected rather than ignored, because there is no other host that could answer.'
     ]
-  },
-  {
-    path: ['environment', 'show'],
-    summary: 'Show one saved Mio runtime environment',
-    usage: 'mio environment show --environment <selector> [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'environment']
-  },
-  {
-    path: ['environment', 'rm'],
+  }),
+  localCommand('environment show --environment <selector>', {
+    summary: 'Show one saved Mio runtime environment'
+  }),
+  localCommand('environment rm --environment <selector>', {
     destructive: true,
-    summary: 'Remove one saved Mio runtime environment',
-    usage: 'mio environment rm --environment <selector> [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'environment']
-  },
-  {
-    path: ['environment', 'prune'],
+    summary: 'Remove one saved Mio runtime environment'
+  }),
+  localCommand('environment prune [--dry-run]', {
     destructive: true,
     summary: 'Clear cached state left behind by removed Mio runtime environments',
-    usage: 'mio environment prune [--dry-run] [--json]',
-    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'dry-run'],
     notes: [
       'Only touches runtime hosts whose environment is no longer saved, connected, or a managed VM. Local, SSH, and saved environments are never removed.',
       '--dry-run reports what would be cleared without changing anything.'
     ],
     examples: ['mio environment prune --dry-run', 'mio environment prune']
-  }
+  })
 ]

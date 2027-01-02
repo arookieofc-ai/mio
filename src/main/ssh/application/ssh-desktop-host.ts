@@ -20,8 +20,6 @@ const detachedHost: SshDesktopHost = {
   clearTargetBrowserStorage: async () => {}
 }
 
-let installedHost: SshDesktopHost = detachedHost
-
 export function sshDesktopHost(): SshDesktopHost {
-  return installedHost
+  return detachedHost
 }

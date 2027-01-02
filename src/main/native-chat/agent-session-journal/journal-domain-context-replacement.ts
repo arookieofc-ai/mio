@@ -1,3 +1,4 @@
+import { readJournalTombstone, clearJournalTombstone } from './journal-domain-item-keys'
 import type { JournalStopSettleFact } from './journal-writer-host-facts'
 import type Database from '../../sqlite/sync-database'
 import type {
@@ -21,11 +22,10 @@ import { journalContextEpoch } from './context-epochs/journal-context-epoch'
 import type { JournalReplacementItem } from './context-epochs/journal-epoch-replacement'
 import { writeJournalDomainCurrentItem } from './journal-domain-current-item'
 import {
-  journalDomainEventItem,
   removeJournalDomainItem,
   queuedJournalDomainSubmission
 } from './journal-domain-item-removal'
-import { appendJournalSqlEvent } from './journal-sql-event-tail'
+import { appendJournalActivity } from './journal-sql-event-tail'
 import { JournalDerivedTurnScope } from './projection/journal-derived-turn-scope'
 import { journalItemRevisionValue } from './projection/journal-item-fold'
 import { assertJournalFence } from './writing/journal-write-guards'
@@ -178,19 +178,10 @@ export function replaceJournalDomainContext(
     )
     commit.contextBoundary = removalSequence
   }
-  appendJournalSqlEvent(
-    db,
-    target,
-    removalSequence,
-    savedAt,
-    {
-      items: commit.items.map(journalDomainEventItem),
-      submissions: [],
-      cards: [],
-      ...(commit.removedItemIds.length ? { removedItemIds: commit.removedItemIds } : {})
-    },
-    { fence, observedAt: savedAt }
-  )
+  appendJournalActivity(db, target, removalSequence, savedAt, fence, {
+    items: commit.items,
+    ...(commit.removedItemIds.length ? { removedItemIds: commit.removedItemIds } : {})
+  })
   // Replacement history derives absent scopes from its own order, not the removed suffix.
   const scope = new JournalDerivedTurnScope()
   let sequence = removalSequence
@@ -203,11 +194,7 @@ export function replaceJournalDomainContext(
     const previous: AgentJournalRenderItem | undefined = stored
       ? readJournalStoredItem(db, prefix, stored.payload_json)
       : undefined
-    const tombstone = db
-      .prepare(
-        'SELECT revision FROM journal_item_tombstones WHERE session_id=? AND epoch=? AND item_id=?'
-      )
-      .get(...prefix, itemId)
+    const tombstone = readJournalTombstone(db, target, itemId)
     const revision =
       Math.max(
         revisions.get(itemId) ?? 0,
@@ -244,9 +231,7 @@ export function replaceJournalDomainContext(
       executionOwner: item.executionOwner ?? null
     })
     if (tombstone) {
-      db.prepare(
-        'DELETE FROM journal_item_tombstones WHERE session_id=? AND epoch=? AND item_id=?'
-      ).run(...prefix, itemId)
+      clearJournalTombstone(db, target, itemId)
     }
     if (Object.hasOwn(item, 'echoOf') && !alias.get(...prefix, itemId)?.echo_declared) {
       db.prepare(`INSERT INTO journal_item_aliases(session_id,epoch,provider_item_id,item_id,echo_declared,echo_json)
@@ -263,28 +248,14 @@ export function replaceJournalDomainContext(
     }
     commit.items.push(...written)
     commit.coordinates.push(coordinate('replacement-item', sequence))
-    appendJournalSqlEvent(
-      db,
-      target,
-      sequence,
-      savedAt,
-      { items: written.map(journalDomainEventItem), submissions: [], cards: [] },
-      { fence, observedAt: savedAt }
-    )
+    appendJournalActivity(db, target, sequence, savedAt, fence, { items: written })
   }
   restoreRetainedFailures(db, target, retained)
   if (restatement) {
     sequence += 1
     commit.clear = writeJournalDomainQueueClear(db, target, sequence, restatement)
     commit.coordinates.push(coordinate('queue-clear', sequence))
-    appendJournalSqlEvent(
-      db,
-      target,
-      sequence,
-      savedAt,
-      { items: [], submissions: [], cards: commit.clear.messageIds },
-      { fence, observedAt: savedAt }
-    )
+    appendJournalActivity(db, target, sequence, savedAt, fence, { cards: commit.clear.messageIds })
   }
   commit.physicalCursor = { epoch: target.epoch, sequence }
   commit.cursor = journalDomainPublicCursor(db, target, sequence)

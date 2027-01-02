@@ -6,12 +6,8 @@ import {
   parseLegacyNumericPaneKey,
   parsePaneKey
 } from '../../../../shared/workspace-layout/stable-pane-id'
-import type { LayoutApplyReply } from '../../../../shared/workspace-layout/workspace-layout-command-types'
-import type { WindowLayoutCommand } from './runtime-layout-apply'
 
 export abstract class MioRuntimeWithAgentGeneratedTabTitles extends MioRuntimeWithWorktreeSleepResumeRecording {
-  abstract applyLayoutCommand(command: WindowLayoutCommand): Promise<LayoutApplyReply>
-
   private readonly agentGeneratedTabTitles = new AgentGeneratedTabTitles({
     enabled: () => this.store?.getSettings?.()?.tabAutoGenerateTitle === true,
     targetOf: (row) => this.generatedTitleTargetOf(row),
@@ -22,11 +18,6 @@ export abstract class MioRuntimeWithAgentGeneratedTabTitles extends MioRuntimeWi
   /** A layout-owner build's generated tab title from the hook status main accepted. */
   recordHookStatusTitle(row: AgentStatusIpcPayload): void {
     this.agentGeneratedTabTitles.noteStatus(row)
-  }
-
-  /** Resolves once every title from a status recorded so far is written. */
-  hookStatusTitlesSettled(): Promise<void> {
-    return this.agentGeneratedTabTitles.settled()
   }
 
   private generatedTitleTargetOf(row: AgentStatusIpcPayload): GeneratedTitleTarget | null {

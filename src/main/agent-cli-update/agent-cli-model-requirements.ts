@@ -1,7 +1,7 @@
 // The CLI version each model on Mio's list needs, read from Mio's repo at most hourly.
 
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodObject } from '../../shared/schema/lazy-zod-schema'
 import { getMainHttpClient } from '../network/http-client'
 import { compareAppVersions } from '../../shared/app-lifecycle/identity/app-version'
 import type {
@@ -17,23 +17,21 @@ const REFRESH_MS = 60 * 60_000
 const LIST_TIMEOUT_MS = 10_000
 
 // Agents an older app doesn't know are kept here and skipped on lookup, so the file can grow.
-const listSchema = lazyZodSchema(() =>
-  z.object({
-    models: z.array(
-      z.object({
-        agent: z.string(),
-        id: z.string().min(1),
-        name: z.string().min(1),
-        minVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
-        runsFrom: z
-          .string()
-          .regex(/^\d+\.\d+\.\d+$/)
-          .nullable()
-          .optional()
-      })
-    )
-  })
-)
+const listSchema = lazyZodObject(() => ({
+  models: z.array(
+    z.object({
+      agent: z.string(),
+      id: z.string().min(1),
+      name: z.string().min(1),
+      minVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+      runsFrom: z
+        .string()
+        .regex(/^\d+\.\d+\.\d+$/)
+        .nullable()
+        .optional()
+    })
+  )
+}))
 type ParsedList = z.infer<typeof listSchema>
 export type AgentCliModelRequirementList = ParsedList & {
   /** The highest version any listed model needs. */

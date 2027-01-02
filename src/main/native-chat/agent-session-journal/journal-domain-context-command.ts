@@ -19,7 +19,7 @@ import {
   journalDomainEditLeaseDeadline,
   retireJournalDomainEditHolds
 } from './journal-domain-edit-leases'
-import { appendJournalSqlEvent } from './journal-sql-event-tail'
+import { appendJournalActivity } from './journal-sql-event-tail'
 import {
   journalDomainPublicCursor,
   replaceJournalDomainContext,
@@ -155,18 +155,9 @@ function clearJournalDomainContext(
   ) {
     commit.editDeadline = journalDomainEditLeaseDeadline(db, target, savedAt)
   }
-  appendJournalSqlEvent(
-    db,
-    target,
-    sequence,
-    savedAt,
-    {
-      items: [],
-      submissions: [],
-      cards: [...new Set([...withdrawn.map((card) => card.messageId), ...clear.messageIds])]
-    },
-    { fence, observedAt: savedAt }
-  )
+  appendJournalActivity(db, target, sequence, savedAt, fence, {
+    cards: [...new Set([...withdrawn.map((card) => card.messageId), ...clear.messageIds])]
+  })
   commit.cursor = journalDomainPublicCursor(db, target, sequence)
   return commit
 }

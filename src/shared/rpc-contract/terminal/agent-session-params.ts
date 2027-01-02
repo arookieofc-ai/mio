@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { forkParentSessionIdSchema } from '../../workspace-session/workspace-session-sleeping-agents'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isValidTerminalTabId } from '../../workspace-layout/terminal-surfaces/terminal-tab-id'
 import {
   RESUMABLE_TUI_AGENTS,
@@ -58,21 +58,14 @@ export const Placement = lazyZodSchema(() =>
     })
 )
 
-export const LaunchPreferences = lazyZodSchema(() =>
-  z
-    .object({
-      model: StrictNonEmptyString(
-        MAX_LAUNCH_PREFERENCE_LENGTH,
-        'Invalid model preference'
-      ).optional(),
-      effort: StrictNonEmptyString(
-        MAX_LAUNCH_PREFERENCE_LENGTH,
-        'Invalid effort preference'
-      ).optional(),
-      mode: StrictNonEmptyString(MAX_LAUNCH_PREFERENCE_LENGTH, 'Invalid mode preference').optional()
-    })
-    .strict()
-)
+export const LaunchPreferences = lazyStrictZodObject(() => ({
+  model: StrictNonEmptyString(MAX_LAUNCH_PREFERENCE_LENGTH, 'Invalid model preference').optional(),
+  effort: StrictNonEmptyString(
+    MAX_LAUNCH_PREFERENCE_LENGTH,
+    'Invalid effort preference'
+  ).optional(),
+  mode: StrictNonEmptyString(MAX_LAUNCH_PREFERENCE_LENGTH, 'Invalid mode preference').optional()
+}))
 
 export const PromptDelivery = lazyZodSchema(() => z.enum(['auto-submit', 'draft']))
 
@@ -102,50 +95,40 @@ export const OmpResumeFilePath = lazyZodSchema(() =>
     )
 )
 
-export const ProviderSession = lazyZodSchema(() =>
-  z
-    .object({
-      key: z.enum(['session_id', 'conversation_id']),
-      id: StrictNonEmptyString(512, 'Invalid provider session ID').refine(
-        (value) => !value.startsWith('-') && !hasUnsafeProviderSessionIdChars(value),
-        'Invalid provider session ID'
-      ),
-      transcriptPath: z
-        .string()
-        .min(1)
-        .refine((value) => value === value.trim(), 'Invalid transcript path')
-        .refine(
-          (value) =>
-            !hasUnsafeProviderSessionIdChars(value) &&
-            Buffer.byteLength(value, 'utf8') <= MAX_TRANSCRIPT_PATH_BYTES,
-          'Invalid transcript path'
-        )
-        .optional(),
-      effort: z.string().regex(AGENT_EFFORT_LEVEL, 'Invalid effort level').optional()
-    })
-    .strict()
-)
+export const ProviderSession = lazyStrictZodObject(() => ({
+  key: z.enum(['session_id', 'conversation_id']),
+  id: StrictNonEmptyString(512, 'Invalid provider session ID').refine(
+    (value) => !value.startsWith('-') && !hasUnsafeProviderSessionIdChars(value),
+    'Invalid provider session ID'
+  ),
+  transcriptPath: z
+    .string()
+    .min(1)
+    .refine((value) => value === value.trim(), 'Invalid transcript path')
+    .refine(
+      (value) =>
+        !hasUnsafeProviderSessionIdChars(value) &&
+        Buffer.byteLength(value, 'utf8') <= MAX_TRANSCRIPT_PATH_BYTES,
+      'Invalid transcript path'
+    )
+    .optional(),
+  effort: z.string().regex(AGENT_EFFORT_LEVEL, 'Invalid effort level').optional()
+}))
 
-export const TerminalColorQueryReplyColorsParam = lazyZodSchema(() =>
-  z.object({
-    foreground: z.string().max(128).optional(),
-    background: z.string().max(128).optional()
-  })
-)
+export const TerminalColorQueryReplyColorsParam = lazyZodObject(() => ({
+  foreground: z.string().max(128).optional(),
+  background: z.string().max(128).optional()
+}))
 
-export const AutomaticEnsure = lazyZodSchema(() =>
-  z
-    .object({
-      kind: z.literal('automatic'),
-      sleepingCheckpointId: z
-        .string()
-        .min(32)
-        .max(128)
-        .regex(/^[A-Za-z0-9_-]+$/),
-      presentation: Presentation.optional()
-    })
-    .strict()
-)
+export const AutomaticEnsure = lazyStrictZodObject(() => ({
+  kind: z.literal('automatic'),
+  sleepingCheckpointId: z
+    .string()
+    .min(32)
+    .max(128)
+    .regex(/^[A-Za-z0-9_-]+$/),
+  presentation: Presentation.optional()
+}))
 
 export const ExplicitEnsure = lazyZodSchema(() =>
   z

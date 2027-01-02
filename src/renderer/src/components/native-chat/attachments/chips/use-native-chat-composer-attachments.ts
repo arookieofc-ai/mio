@@ -36,20 +36,20 @@ import {
 import { isAgentInlineImagePath } from '../../../../../../shared/native-chat/input/composer/agent-inline-image-types'
 import { useNativeChatPastedTextAdmission } from '../../composer/editor/native-chat-pasted-text-state'
 
-export function useNativeChatComposerAttachments({
-  attachmentScopeKey,
-  acceptsImages = true,
-  imageReferences = false,
-  allowWithoutTarget = false,
-  caret,
-  disabled,
-  isComposing,
-  resolveTarget,
-  textareaRef,
-  setCaret,
-  setDraft,
-  setNotice
-}: UseNativeChatComposerAttachmentsArgs): NativeChatComposerAttachments {
+export function useNativeChatComposerAttachments(
+  args: UseNativeChatComposerAttachmentsArgs
+): NativeChatComposerAttachments {
+  const {
+    attachmentScopeKey,
+    acceptsImages = true,
+    imageReferences = false,
+    allowWithoutTarget = false,
+    disabled,
+    isComposing,
+    resolveTarget,
+    textareaRef,
+    setNotice
+  } = args
   const destination = useMemo(
     () => captureNativeChatEditDraftDestination(attachmentScopeKey),
     [attachmentScopeKey]
@@ -136,18 +136,12 @@ export function useNativeChatComposerAttachments({
 
   const { attachResolvedPaths, disabledRef, flushPendingAttachments } =
     useNativeChatResolvedPathAttachments({
+      ...args,
       acceptsImages,
       appendImageAttachments,
       attachmentTargetBlocked,
-      caret,
-      disabled,
-      isComposing,
       mountedRef,
-      noteAttachmentTargetBlocked,
-      setCaret,
-      setDraft,
-      setNotice,
-      textareaRef
+      noteAttachmentTargetBlocked
     })
 
   // Show pending chips immediately so slow saves/uploads do not look like lost pastes.

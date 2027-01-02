@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   TERMINAL_COLOR_KEYS,
   hasUsableTerminalThemeColors,
@@ -29,16 +29,14 @@ function pluginTerminalThemeArtifactSchema(strictness: PluginArtifactStrictness)
   return strictness === 'strict' ? z.strictObject(fields) : z.object(fields)
 }
 
-const pluginTerminalThemeRegistrationSchema = lazyZodSchema(() =>
-  z.object({
-    id: pluginContentIdSchema,
-    pluginKey: z.string(),
-    pluginName: z.string(),
-    label: z.string(),
-    mode: terminalModeSchema,
-    terminal: z.partialRecord(terminalColorKeySchema, z.string())
-  })
-)
+const pluginTerminalThemeRegistrationSchema = lazyZodObject(() => ({
+  id: pluginContentIdSchema,
+  pluginKey: z.string(),
+  pluginName: z.string(),
+  label: z.string(),
+  mode: terminalModeSchema,
+  terminal: z.partialRecord(terminalColorKeySchema, z.string())
+}))
 
 export type PluginTerminalThemeRegistration = z.infer<typeof pluginTerminalThemeRegistrationSchema>
 

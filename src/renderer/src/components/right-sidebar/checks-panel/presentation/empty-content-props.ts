@@ -7,93 +7,11 @@ import type { ChecksPanelBranchActionsState } from '../review-actions/use-checks
 import type { ChecksPanelRefreshState } from '../refresh/use-checks-panel-manual-refresh'
 import type { ChecksPanelCheckAndReviewActionsState } from '../review-actions/use-checks-panel-check-and-review-actions'
 
-export type ChecksPanelEmptyContentModel = Pick<
-  ChecksPanelContextState,
-  | 'activeReview'
-  | 'isFolder'
-  | 'linkedGitLabMR'
-  | 'linkedPR'
-  | 'linkedReviewNumber'
-  | 'prNumber'
-  | 'prRefreshState'
-  | 'suppressedGitHubPR'
-> &
-  Pick<
-    ChecksPanelControllerState,
-    | 'repo'
-    | 'activeWorktreePath'
-    | 'activeWorktree'
-    | 'activeWorktreeId'
-    | 'branch'
-    | 'conflictOperation'
-    | 'createPrError'
-    | 'detachedHeadDisplay'
-    | 'emptyRefreshing'
-    | 'gitStatusProbeErrorContextKey'
-    | 'hardRefreshError'
-    | 'isCreatingPr'
-    | 'isPublishingBranch'
-    | 'isRemoteOperationActive'
-    | 'isSyncingBranch'
-    | 'mioRebase'
-    | 'panelContextKey'
-    | 'setEmptyRefreshing'
-  > &
-  Pick<
-    ChecksPanelReviewState,
-    | 'checksPanelHasHardRefreshError'
-    | 'checksPanelReviewLookup'
-    | 'checksPanelReviewLookupResult'
-    | 'confirmedReadiness'
-    | 'createComposerOpen'
-    | 'createPrPushFirst'
-    | 'gitStatusInputs'
-    | 'hostedReviewCreateCopy'
-    | 'hostedReviewCreateProvider'
-    | 'hostedReviewCreation'
-    | 'isGitHubReviewContext'
-    | 'publishActionHasUncommittedChanges'
-    | 'publishActionRemoteStatus'
-    | 'sourceControlAiActionsVisible'
-  > &
-  Pick<
-    ChecksPanelComposerState,
-    | 'handleCancelGeneratePullRequestFields'
-    | 'handleGeneratePullRequestFields'
-    | 'handlePrBaseChange'
-    | 'handlePrTitleChange'
-    | 'prAiGenerationEnabled'
-    | 'prBase'
-    | 'prBaseQuery'
-    | 'prBaseResults'
-    | 'prBaseSearchError'
-    | 'prBaseSearchPending'
-    | 'prImageUploadPending'
-    | 'onPrImageUploadPending'
-    | 'prBody'
-    | 'prDraft'
-    | 'prGenerateDisabled'
-    | 'prGenerateDisabledReason'
-    | 'prGenerateError'
-    | 'prGenerating'
-    | 'prRepoDefaultBaseRef'
-    | 'prStackedCreationSupported'
-    | 'prTitle'
-    | 'setPrBaseQuery'
-    | 'setPrBaseResults'
-    | 'setPrBody'
-    | 'setPrDraft'
-    | 'stackParentReview'
-  > &
-  Pick<ChecksPanelCreateReviewState, 'handleCreatePullRequest'> &
-  Pick<
-    ChecksPanelBranchActionsState,
-    | 'handlePublishBranch'
-    | 'handleSyncBranch'
-    | 'handlePullBranch'
-    | 'handleForcePushBranch'
-    | 'isPullingBranch'
-    | 'isForcePushingBranch'
-  > &
-  Pick<ChecksPanelRefreshState, 'handleRefresh' | 'manualRefreshError'> &
-  Pick<ChecksPanelCheckAndReviewActionsState, 'handleLinkSuppressedPullRequest'>
+export type ChecksPanelEmptyContentModel = ChecksPanelContextState &
+  ChecksPanelControllerState &
+  ChecksPanelReviewState &
+  ChecksPanelComposerState &
+  ChecksPanelCreateReviewState &
+  ChecksPanelBranchActionsState &
+  ChecksPanelRefreshState &
+  ChecksPanelCheckAndReviewActionsState

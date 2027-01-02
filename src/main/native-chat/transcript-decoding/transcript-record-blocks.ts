@@ -1,6 +1,8 @@
 import type {
   NativeChatBlock,
   NativeChatImageRefBlock,
+  NativeChatMessage,
+  NativeChatToolCallBlock,
   NativeChatToolResultBlock
 } from '../../../shared/native-chat/native-chat-types'
 import { asRecord } from '../../ai-vault/parsing/session-record-fields'
@@ -11,6 +13,31 @@ import {
   claudeToolResultText,
   claudeToolResultFailed
 } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
+
+export function transcriptMessage(
+  id: string,
+  role: NativeChatMessage['role'],
+  content: string | NativeChatBlock[],
+  timestamp: number | null
+): NativeChatMessage {
+  const blocks: NativeChatBlock[] =
+    typeof content === 'string' ? [{ type: 'text', text: content }] : content
+  return { id, role, blocks, timestamp, source: 'transcript' }
+}
+
+export function transcriptRecord(
+  id: string,
+  role: NativeChatMessage['role'],
+  content: string | NativeChatBlock[],
+  timestamp: number | null,
+  model?: string | null
+): { recordId: string; message: NativeChatMessage } {
+  const message = transcriptMessage(id, role, content, timestamp)
+  if (model) {
+    message.model = model
+  }
+  return { recordId: id, message }
+}
 
 /** Content whitespace is meaningful to Markdown and copied tool output. */
 function contentString(value: unknown): string | null {
@@ -59,35 +86,37 @@ export function toolResultOutput(value: unknown): string {
   return parts.map((part, i) => (i && !parts[i - 1].endsWith('\n') ? `\n${part}` : part)).join('')
 }
 
-export function claudeContentBlocks(content: unknown): NativeChatBlock[] {
+export function transcriptContentBlocks(
+  content: unknown,
+  decode: (item: unknown) => NativeChatBlock | null
+): NativeChatBlock[] {
   if (typeof content === 'string') {
-    const text = content.trim()
-    return text ? [{ type: 'text', text: content }] : []
-  }
-  if (!Array.isArray(content)) {
-    return []
+    return content.trim() ? [{ type: 'text', text: content }] : []
   }
   const blocks: NativeChatBlock[] = []
-  for (const item of content) {
-    if (typeof item === 'string') {
-      if (item.trim()) {
-        blocks.push({ type: 'text', text: item })
+  if (Array.isArray(content)) {
+    for (const item of content) {
+      const block = decode(item)
+      if (block) {
+        blocks.push(block)
       }
-      continue
-    }
-    const record = asRecord(item)
-    if (!record) {
-      continue
-    }
-    const block = claudeContentBlock(record)
-    if (block) {
-      blocks.push(block)
     }
   }
   return blocks
 }
 
-function claudeContentBlock(record: Record<string, unknown>): NativeChatBlock | null {
+export function claudeContentBlocks(content: unknown): NativeChatBlock[] {
+  return transcriptContentBlocks(content, claudeContentBlock)
+}
+
+function claudeContentBlock(item: unknown): NativeChatBlock | null {
+  if (typeof item === 'string') {
+    return item.trim() ? { type: 'text', text: item } : null
+  }
+  const record = asRecord(item)
+  if (!record) {
+    return null
+  }
   switch (record.type) {
     case 'text': {
       const text = blockText(record.text)
@@ -98,13 +127,14 @@ function claudeContentBlock(record: Record<string, unknown>): NativeChatBlock | 
       const text = blockText(record.thinking) ?? blockText(record.text)
       return text ? { type: 'text', text } : null
     }
-    case 'tool_use': {
-      const name = extractString(record.name) ?? 'tool'
-      const callId = extractString(record.id)
-      return { type: 'tool-call', name, input: record.input, ...(callId ? { callId } : {}) }
-    }
+    case 'tool_use':
+      return toolCallBlock(record.name, record.input, record.id)
     case 'tool_result':
-      return toolResultBlock(record)
+      return toolResultBlock(
+        record.content,
+        extractString(record.tool_use_id),
+        record.is_error === true
+      )
     case 'image':
       return imageRefBlock(record)
     default: {
@@ -129,13 +159,26 @@ function claudeContentBlock(record: Record<string, unknown>): NativeChatBlock | 
   }
 }
 
-function toolResultBlock(record: Record<string, unknown>): NativeChatToolResultBlock {
-  const callId = extractString(record.tool_use_id)
+export function toolCallBlock(name: unknown, input: unknown, id: unknown): NativeChatToolCallBlock {
+  const callId = extractString(id)
+  return {
+    type: 'tool-call',
+    name: extractString(name) ?? 'tool',
+    input,
+    ...(callId ? { callId } : {})
+  }
+}
+
+export function toolResultBlock(
+  content: unknown,
+  callId: string | null,
+  isError: boolean
+): NativeChatToolResultBlock {
   return {
     type: 'tool-result',
-    output: toolResultOutput(record.content),
+    output: toolResultOutput(content),
     ...(callId ? { callId } : {}),
-    ...(record.is_error === true ? { isError: true } : {})
+    ...(isError ? { isError: true } : {})
   }
 }
 

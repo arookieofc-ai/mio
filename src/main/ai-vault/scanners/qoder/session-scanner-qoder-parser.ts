@@ -1,7 +1,4 @@
-import {
-  accumulatorSessionIdentity,
-  updateTimeline
-} from '../../parsing/session-scanner-accumulator'
+import { sessionStateFactory, updateTimeline } from '../../parsing/session-scanner-accumulator'
 import {
   cloneClaudeSessionParseState,
   consumeClaudeSessionRecord,
@@ -12,9 +9,9 @@ import {
 import { asRecord } from '../../parsing/session-record-fields'
 import { extractString } from '../../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../parsing/session-json-object'
-import { foldSessionTranscriptFile } from '../../parsing/session-transcript-file-fold'
+import { sessionFileParser } from '../../parsing/session-transcript-file-fold'
 
-import type { FileWithMtime, ResumableSessionParseState } from '../../session-scanner-types'
+import type { FileWithMtime } from '../../session-scanner-types'
 import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
 
 function createQoderState(
@@ -52,34 +49,13 @@ function consumeQoderLine(state: ClaudeSessionParseState, line: string): void {
   }
 }
 
-function resumeState(state: ClaudeSessionParseState): ResumableSessionParseState {
-  return {
-    consumeLine: (line) => consumeQoderLine(state, line),
-    identity: () => accumulatorSessionIdentity(state.accumulator),
-    clone: () => resumeState(cloneClaudeSessionParseState(state)),
-    touchFile: (file) => {
-      state.accumulator.modifiedAt = file.modifiedAt
-    },
-    finalize: (platform, options) => finalizeClaudeSessionParseState(state, platform, options)
-  }
-}
+export const createQoderSessionResumeState = sessionStateFactory({
+  create: createQoderState,
+  consume: consumeQoderLine,
+  clone: cloneClaudeSessionParseState,
+  finalize: finalizeClaudeSessionParseState
+})
 
-export function createQoderSessionResumeState(
-  file: FileWithMtime,
-  messages?: TranscriptMessageSink
-): ResumableSessionParseState {
-  return resumeState(createQoderState(file, messages))
-}
-
-export async function parseQoderSessionFile(
-  file: FileWithMtime,
-  platform: NodeJS.Platform = process.platform,
-  messages?: TranscriptMessageSink
-) {
-  return foldSessionTranscriptFile(
-    file.path,
-    platform,
-    () => createQoderSessionResumeState(file, messages),
-    { closeInput: true }
-  )
-}
+export const parseQoderSessionFile = sessionFileParser(createQoderSessionResumeState, {
+  closeInput: true
+})

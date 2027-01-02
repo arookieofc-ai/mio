@@ -1,5 +1,4 @@
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { NativeChatIconAction } from '@/components/native-chat/NativeChatIconAction'
 
 /** Hidden until the row is hovered, holds keyboard focus, or (touch only) was tapped; hidden tools never take a tap. */
 export const QUEUED_ROW_REVEAL =
@@ -33,23 +32,13 @@ export function QueuedMessageRowTool({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          className="min-h-[24px] min-w-[24px]"
-          aria-label={label}
-          disabled={disabled}
-          onClick={onClick}
-        >
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
+    <NativeChatIconAction
+      className={QUEUED_ROW_TARGET}
+      label={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+    </NativeChatIconAction>
   )
 }

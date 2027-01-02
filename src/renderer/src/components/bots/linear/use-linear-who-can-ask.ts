@@ -7,6 +7,7 @@ import type { ExecutionHostId } from '../../../../../shared/execution-host/execu
 import { linearMembersOf, type BotLinear } from '../../../../../shared/bot-types'
 import { CONNECTOR_CLIENT_LIMITS } from '../../../../../shared/connectors/connector-cloud-contract'
 import type { BotWhoCanAskService } from '../BotWhoCanAskList'
+import { workspaceWhoCanAskCopy } from '../who-can-ask-workspace-copy'
 import { botLinearErrorMessage, linearWorkspaceLabel } from './bot-linear-copy'
 
 /** A bot's Linear row › People with access: the people in its Linear workspace the owner lets ask.
@@ -36,23 +37,15 @@ export function useLinearWhoCanAsk(
       max: CONNECTOR_CLIENT_LIMITS.maxBotWorkspaceMembers,
       search: (query) => botLinearCalls(hostId).members({ workspaceId, query }),
       errorMessage: (code) => botLinearErrorMessage(code, hostName),
-      searchPlaceholder: t('bots.whoCanAsk.searchIn', 'Search people in {{workspace}}', {
-        workspace: place
-      }),
-      peopleHeading: t('bots.whoCanAsk.peopleIn', 'People in {{workspace}}', {
-        workspace: place
-      }),
-      noMatch: (query) => ({
-        title: t('bots.whoCanAsk.noOneNamed', 'No one named “{{query}}” in {{workspace}}', {
-          query,
-          workspace: place
-        }),
-        detail: t(
+      ...workspaceWhoCanAskCopy(
+        t,
+        place,
+        t(
           'bots.linear.whoCanAsk.noMatchDetail',
           'Members and guests of {{workspace}}’s Linear can be added. Anyone else gets a public reply to ask you.',
           { workspace: place }
         )
-      }),
+      ),
       ownerId,
       ownerName,
       kind: 'linear',

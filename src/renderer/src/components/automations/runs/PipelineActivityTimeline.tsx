@@ -252,17 +252,7 @@ export function PipelineActivityTimeline({
   )
 }
 
-function PipelineActivityRow({
-  event,
-  node,
-  round,
-  nodes,
-  kind,
-  kindLabel,
-  agent,
-  t,
-  intlLocale
-}: {
+function PipelineActivityRow(props: {
   event: PipelineActivity
   node: string
   round?: number
@@ -273,6 +263,7 @@ function PipelineActivityRow({
   t: Translate
   intlLocale: string
 }) {
+  const { event, round, nodes, t } = props
   const route = event.kind === 'route' ? event : undefined
   const failure =
     (event.kind === 'task' && event.status === 'failed') ||
@@ -286,7 +277,7 @@ function PipelineActivityRow({
       ? 'Mio'
       : route?.by === 'coordinator'
         ? t('automations.pipeline.actor.coordinator', 'Coordinator')
-        : agent
+        : props.agent
   return (
     <>
       <span
@@ -300,16 +291,16 @@ function PipelineActivityRow({
         <p className={cn('min-w-0 wrap-break-word font-medium', failure && 'text-destructive')}>
           {eventLabel(t, event)}
         </p>
-        <PipelineActivityKindBadge kind={kind} label={kindLabel} />
+        <PipelineActivityKindBadge kind={props.kind} label={props.kindLabel} />
         <span className="min-w-0 wrap-break-word text-xs text-muted-foreground">
-          {node}
+          {props.node}
           {round !== undefined &&
             ` · ${t('automations.pipeline.round', 'Round {{round}}', { round })}`}
         </span>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
         <time dateTime={new Date(event.at).toISOString()}>
-          {formatAutomationDateTime(event.at, t, intlLocale)}
+          {formatAutomationDateTime(event.at, t, props.intlLocale)}
         </time>
         {actor && <span>{actor}</span>}
         {route?.github && <span>#{route.github.number}</span>}

@@ -1,6 +1,7 @@
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { ORCHESTRATION_SEND_FLAGS } from './orchestration-send-flags'
 import type { CommandSpec } from '../discovery/command-spec'
+import { commandSpec } from './command-options'
 import { ORCHESTRATION_GATE_COMMAND_SPECS } from './orchestration-gate-specs'
 import { ORCHESTRATION_RUN_COMMAND_SPECS } from './orchestration-run-specs'
 import { ORCHESTRATION_WORKER_COMMAND_SPECS } from './orchestration-worker-specs'
@@ -85,37 +86,18 @@ export const ORCHESTRATION_COMMAND_SPECS: CommandSpec[] = [
       'A reply to mail from an agent on another server goes back to that server by itself; no flag is needed.'
     ]
   },
-  {
-    path: ['orchestration', 'inbox'],
+  commandSpec('orchestration inbox [--limit <n>] [--terminal <handle>] [--run <run_id>] [--full]', {
     summary: 'Show messages across (or for) recipients',
-    usage:
-      'mio orchestration inbox [--limit <n>] [--terminal <handle>] [--run <run_id>] [--full] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'limit', 'terminal', 'run', 'full'],
     identityFlagRoles: { terminal: 'target' },
     notes: [
       'Rows preview each body in 200 characters and keep only payload ids; --full prints them whole.',
       'Without --terminal or --run it lists every mailbox on this Mio. --run <run_id> keeps all mail in that Run, including mail to its workers; --terminal run:<run_id> keeps only the coordinator mailbox.'
     ]
-  },
-  {
-    path: ['orchestration', 'task-create'],
-    summary: 'Create an orchestration task',
-    usage:
-      'mio orchestration task-create (--spec <text> | --spec-file <path|->) [--task-title <text>] [--display-name <text>] [--deps <json_array>] [--parent <task_id>] [--run <run_id>] [--from <handle>] [--retry-request <id>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'spec',
-      'spec-file',
-      'task-title',
-      'display-name',
-      'deps',
-      'parent',
-      'run',
-      'from',
-      'retry-request'
-    ],
-    identityFlagRoles: { from: 'caller' }
-  },
+  }),
+  commandSpec(
+    'orchestration task-create (--spec <text> | --spec-file <path|->) [--task-title <text>] [--display-name <text>] [--deps <json_array>] [--parent <task_id>] [--run <run_id>] [--from <handle>] [--retry-request <id>]',
+    { summary: 'Create an orchestration task', identityFlagRoles: { from: 'caller' } }
+  ),
   {
     path: ['orchestration', 'task-list'],
     summary: 'List orchestration tasks',
@@ -173,71 +155,38 @@ export const ORCHESTRATION_COMMAND_SPECS: CommandSpec[] = [
       'Applies to ready/pending visits immediately and propagates to upcoming, looped, and retried visits. Use --clear to revert the node to its pipeline schema or automation default.'
     ]
   },
-  {
-    path: ['orchestration', 'task-update'],
-    summary: 'Update a task status or passive worker note',
-    usage:
-      'mio orchestration task-update [--id <task_id>] (--status <status> [--result <text>] | --note <text> | --note-file <path|->) [--run <run_id>] [--from <handle>] [--dispatch-capability <token>] [--retry-request <id>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'id',
-      'status',
-      'result',
-      'note',
-      'note-file',
-      'run',
-      'from',
-      'dispatch-capability',
-      'retry-request'
-    ],
-    identityFlagRoles: { from: 'caller' },
-    notes: [
-      'send = always wakes the recipient; task-update --note = passive, never wakes.',
-      '--note (<= 500 chars, active workers only, omit --id) records passive progress on your active Dispatch without changing status; coordinators update --status with --id.',
-      'Valid --status values: pending, ready, dispatched, completed, failed, blocked.',
-      'To cancel a Task, stop or abandon its worker, then set --status failed --result cancelled; a later worker-start --retry-of reopens it.'
-    ]
-  },
+  commandSpec(
+    'orchestration task-update [--id <task_id>] (--status <status> [--result <text>] | --note <text> | --note-file <path|->) [--run <run_id>] [--from <handle>] [--dispatch-capability <token>] [--retry-request <id>]',
+    {
+      summary: 'Update a task status or passive worker note',
+      identityFlagRoles: { from: 'caller' },
+      notes: [
+        'send = always wakes the recipient; task-update --note = passive, never wakes.',
+        '--note (<= 500 chars, active workers only, omit --id) records passive progress on your active Dispatch without changing status; coordinators update --status with --id.',
+        'Valid --status values: pending, ready, dispatched, completed, failed, blocked.',
+        'To cancel a Task, stop or abandon its worker, then set --status failed --result cancelled; a later worker-start --retry-of reopens it.'
+      ]
+    }
+  ),
   ...ORCHESTRATION_WORKER_COMMAND_SPECS,
-  {
-    path: ['orchestration', 'dispatch'],
-    summary: 'Dispatch a task to a terminal',
-    usage:
-      'mio orchestration dispatch --task <task_id> --to <handle> [--from <handle>] [--run <run_id>] [--inject] [--dry-run] [--return-preamble] [--retry-request <id>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'task',
-      'to',
-      'from',
-      'run',
-      'inject',
-      'dry-run',
-      'return-preamble',
-      'retry-request'
-    ],
-    identityFlagRoles: { from: 'caller' }
-  },
-  {
-    path: ['orchestration', 'request-show'],
+  commandSpec(
+    'orchestration dispatch --task <task_id> --to <handle> [--from <handle>] [--run <run_id>] [--inject] [--dry-run] [--return-preamble] [--retry-request <id>]',
+    { summary: 'Dispatch a task to a terminal', identityFlagRoles: { from: 'caller' } }
+  ),
+  commandSpec('orchestration request-show --request <request_id> [--on <server>]', {
     summary: 'Ask whether one orchestration mutation request already took effect',
-    usage: 'mio orchestration request-show --request <request_id> [--on <server>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'request', 'on'],
     notes: [
       'Read-only: it never starts, retries, or settles anything, so it is safe to run after any lost response.',
       'completed means the mutation landed and --retry-request replays the recorded outcome instead of starting a second one. pending means the original mutation is still running or Mio restarted before recording its outcome; wait for a live original command, otherwise replay with --retry-request.',
       'absent means this runtime holds no receipt for that request under your caller identity: it never arrived, it failed before recording anything, or the receipt was pruned. Absent is not proof that nothing happened.',
       'A command about a worker on a paired server keeps its receipt on that server; --on <server> asks there.'
     ]
-  },
-  {
-    path: ['orchestration', 'dispatch-show'],
+  }),
+  commandSpec('orchestration dispatch-show --task <task_id> [--preamble] [--from <handle>]', {
     summary: 'Show dispatch context for a task',
-    usage:
-      'mio orchestration dispatch-show --task <task_id> [--preamble] [--from <handle>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'task', 'preamble', 'from'],
     booleanFlags: ['preamble'],
     identityFlagRoles: { from: 'target' }
-  },
+  }),
   {
     path: ['orchestration', 'ask'],
     summary: 'Ask the coordinator a question; Mio wakes you with the answer',
@@ -261,42 +210,28 @@ export const ORCHESTRATION_COMMAND_SPECS: CommandSpec[] = [
       'From a worker, a new question goes to its coordinator and ask returns at once: end your turn, and Mio wakes you with the answer as mail. A worker that already finished waits for the answer instead. --wait and --resume block until the answer instead; --timeout-ms accepts 1 to 1800000 ms per wait (default 600000 = 10 minutes, max 30 minutes), and a timeout leaves the question pending.'
     ]
   },
-  {
-    path: ['orchestration', 'coordinator-start'],
-    aliases: [['orchestration', 'run']],
-    summary: 'Retired: load the current orchestration skill',
-    usage:
-      'mio orchestration coordinator-start --spec <text> [--from <handle>] [--poll-interval-ms <n>] [--max-concurrent <n>] [--worktree <selector>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'spec',
-      'from',
-      'poll-interval-ms',
-      'max-concurrent',
-      'worktree'
-    ],
-    identityFlagRoles: { from: 'caller' },
-    notes: [
-      'This command performs no effects and returns the exact `skills get orchestration --full` recovery action.',
-      'Use the lightweight Run, Task, and worker-start primitives described by the current skill.'
-    ]
-  },
-  {
-    path: ['orchestration', 'coordinator-stop'],
+  commandSpec(
+    'orchestration coordinator-start --spec <text> [--from <handle>] [--poll-interval-ms <n>] [--max-concurrent <n>] [--worktree <selector>]',
+    {
+      aliases: [['orchestration', 'run']],
+      summary: 'Retired: load the current orchestration skill',
+      identityFlagRoles: { from: 'caller' },
+      notes: [
+        'This command performs no effects and returns the exact `skills get orchestration --full` recovery action.',
+        'Use the lightweight Run, Task, and worker-start primitives described by the current skill.'
+      ]
+    }
+  ),
+  commandSpec('orchestration coordinator-stop', {
     aliases: [['orchestration', 'run-stop']],
     summary: 'Retired: load the current orchestration skill',
-    usage: 'mio orchestration coordinator-stop [--json]',
-    allowedFlags: [...GLOBAL_FLAGS],
     notes: [
       'This command performs no effects and returns the exact `skills get orchestration --full` recovery action.'
     ]
-  },
+  }),
   ...ORCHESTRATION_GATE_COMMAND_SPECS,
-  {
-    path: ['orchestration', 'reset'],
+  commandSpec('orchestration reset (--all | --tasks | --messages) [--retry-request <id>]', {
     destructive: true,
-    summary: 'Reset one explicit orchestration state scope',
-    usage: 'mio orchestration reset (--all | --tasks | --messages) [--retry-request <id>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'all', 'tasks', 'messages', 'retry-request']
-  }
+    summary: 'Reset one explicit orchestration state scope'
+  })
 ]

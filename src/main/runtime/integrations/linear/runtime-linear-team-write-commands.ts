@@ -224,21 +224,21 @@ export class RuntimeLinearTeamWriteCommands extends RuntimeLinearDedupeCommands 
     context?: LinearCurrentIssueContextHints,
     signal?: AbortSignal
   ): Promise<ReturnType<typeof getLinearCurrentIssueFromWorktree>> {
-    if (!this.runtimeAvailable()) {
+    if (!this.ports.runtimeAvailable()) {
       throw new Error('runtime_unavailable')
     }
 
     let worktree: ResolvedWorktree | null = null
     if (context?.terminalHandle) {
       try {
-        const terminal = await this.showTerminal(context.terminalHandle)
+        const terminal = await this.ports.showTerminal(context.terminalHandle)
         if (context.worktreeId && context.worktreeId !== terminal.worktreeId) {
           throw new LinearAgentAccessError(
             'linear_permission_denied',
             'The provided Linear worktree context does not match the caller terminal.'
           )
         }
-        worktree = await this.resolveWorkspaceSelector(`id:${terminal.worktreeId}`)
+        worktree = await this.ports.resolveWorkspaceSelector(`id:${terminal.worktreeId}`)
       } catch (error) {
         if (error instanceof LinearAgentAccessError) {
           throw error
@@ -282,7 +282,7 @@ export class RuntimeLinearTeamWriteCommands extends RuntimeLinearDedupeCommands 
           parseWorkspaceKey(worktree.id)?.type !== 'folder' &&
           !isWslMoveWorktreeBlocked(worktree.id, worktree.hostId, worktree.path)
         ) {
-          this.setWorktreeMeta(worktree, {
+          this.ports.setWorktreeMeta(worktree, {
             linkedLinearIssueWorkspaceId: backfill.workspaceId,
             linkedLinearIssueOrganizationUrlKey: backfill.organizationUrlKey ?? null
           })
@@ -300,7 +300,7 @@ export class RuntimeLinearTeamWriteCommands extends RuntimeLinearDedupeCommands 
   public async resolveWorktreeForContainedPath(cwd: string): Promise<ResolvedWorktree | null> {
     const currentPath = resolve(cwd)
     let best: ResolvedWorktree | null = null
-    for (const candidate of await this.listResolvedWorktrees()) {
+    for (const candidate of await this.ports.listResolvedWorktrees()) {
       if (!isPathInsideOrEqual(candidate.path, currentPath)) {
         continue
       }

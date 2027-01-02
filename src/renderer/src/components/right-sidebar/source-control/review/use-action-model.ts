@@ -7,7 +7,7 @@ import { resolveCommitAreaPrimaryAction } from './source-control-primary-action'
 import { resolveCreatePrHeaderAction } from './primary-create-pr-intent-action'
 import { resolveVisibleCreatePrHeaderAction } from './create-pr-intent-state'
 import type { SourceControlEntryGroups } from '../../../../../../shared/source-control/listing/source-control-section-order'
-import { useActionDropdownItems } from './use-action-dropdown-items'
+import { resolveDropdownItems } from '../panel/source-control-dropdown-items'
 import type { DropdownActionInputs } from '../../../../../../shared/source-control/dropdown/source-control-dropdown-item-types'
 import type { SourceControlRebaseModel } from '../panel/base-rebase-state'
 
@@ -100,55 +100,67 @@ export function useSourceControlActionModel({
     return grouped.staged.some((entry) => unstagedPaths.has(entry.path))
   }, [grouped.staged, grouped.unstaged])
 
+  const actionState = useMemo(
+    () => ({
+      stagedCount: grouped.staged.length,
+      hasUnstagedChanges,
+      hasStageableChanges,
+      hasPartiallyStagedChanges,
+      hasMessage: commitMessage.trim().length > 0,
+      hasUnresolvedConflicts: unresolvedConflictCount > 0,
+      isCommitting,
+      isRemoteOperationActive: isRemoteOperationActive || isAbortingOperation,
+      isPRStateLoading: isHostedReviewStateLoading,
+      inFlightRemoteOpKind,
+      branchCommitsAhead:
+        branchSummary?.status === 'ready' ? (branchSummary.commitsAhead ?? 0) : undefined,
+      hasCurrentBranch: Boolean(branchName)
+    }),
+    [
+      grouped.staged.length,
+      hasUnstagedChanges,
+      hasStageableChanges,
+      hasPartiallyStagedChanges,
+      commitMessage,
+      unresolvedConflictCount,
+      isCommitting,
+      isRemoteOperationActive,
+      isAbortingOperation,
+      isHostedReviewStateLoading,
+      inFlightRemoteOpKind,
+      branchSummary?.status,
+      branchSummary?.commitsAhead,
+      branchName
+    ]
+  )
+  const commitActionState = useMemo(
+    () => ({
+      ...actionState,
+      upstreamStatus: remoteStatusForActions,
+      prState: hostedReviewStateForActions,
+      hostedReviewCreation: createReviewEligibility,
+      canPushLinkedReviewWithoutUpstream: canUseHostedReviewPushTarget,
+      suppressPullAfterRebase,
+      divergedTwinsNextStep
+    }),
+    [
+      actionState,
+      remoteStatusForActions,
+      hostedReviewStateForActions,
+      createReviewEligibility,
+      canUseHostedReviewPushTarget,
+      suppressPullAfterRebase,
+      divergedTwinsNextStep
+    ]
+  )
   const primaryAction = useMemo(
     () =>
       resolveCommitAreaPrimaryAction({
-        stagedCount: grouped.staged.length,
-        hasUnstagedChanges,
-        hasStageableChanges,
-        hasPartiallyStagedChanges,
-        hasMessage: commitMessage.trim().length > 0,
-        hasUnresolvedConflicts: unresolvedConflictCount > 0,
-        isCommitting,
-        isRemoteOperationActive: isRemoteOperationActive || isAbortingOperation,
-        upstreamStatus: remoteStatusForActions,
-        prState: hostedReviewStateForActions,
-        isPRStateLoading: isHostedReviewStateLoading,
-        inFlightRemoteOpKind,
+        ...commitActionState,
         isRemoteOperationInAnotherWorktree,
-        hostedReviewCreation: createReviewEligibility,
-        branchCommitsAhead:
-          branchSummary?.status === 'ready' ? (branchSummary.commitsAhead ?? 0) : undefined,
-        hasCurrentBranch: Boolean(branchName),
-        canPushLinkedReviewWithoutUpstream: canUseHostedReviewPushTarget,
-        isPrIntentInFlight: isCreatePrIntentInFlight,
-        suppressPullAfterRebase,
-        divergedTwinsNextStep
+        isPrIntentInFlight: isCreatePrIntentInFlight
       }),
-    [
-      suppressPullAfterRebase,
-      divergedTwinsNextStep,
-      commitMessage,
-      grouped.staged.length,
-      hasStageableChanges,
-      hasUnstagedChanges,
-      hasPartiallyStagedChanges,
-      isCommitting,
-      isAbortingOperation,
-      isRemoteOperationActive,
-      inFlightRemoteOpKind,
-      isRemoteOperationInAnotherWorktree,
-      createReviewEligibility,
-      isHostedReviewStateLoading,
-      hostedReviewStateForActions,
-      canUseHostedReviewPushTarget,
-      isCreatePrIntentInFlight,
-      branchSummary?.commitsAhead,
-      branchSummary?.status,
-      branchName,
-      remoteStatusForActions,
-      unresolvedConflictCount
-    ]
+    [commitActionState, isRemoteOperationInAnotherWorktree, isCreatePrIntentInFlight]
   )
 
   const createPrHeaderAction = useMemo(() => {
@@ -157,24 +169,12 @@ export function useSourceControlActionModel({
     }
     const action = resolveCreatePrHeaderAction(
       {
-        stagedCount: grouped.staged.length,
-        hasUnstagedChanges,
-        hasStageableChanges,
-        hasPartiallyStagedChanges,
-        hasMessage: commitMessage.trim().length > 0,
-        hasUnresolvedConflicts: unresolvedConflictCount > 0,
-        isCommitting,
-        isRemoteOperationActive: isRemoteOperationActive || isAbortingOperation,
+        ...actionState,
         upstreamStatus: remoteStatus,
         prState: hostedReviewState,
-        isPRStateLoading: isHostedReviewStateLoading,
-        inFlightRemoteOpKind,
         hostedReviewCreation: createReviewHeaderEligibility,
         isHostedReviewCreationLoading:
           isHostedReviewCreationLoading && createReviewHeaderEligibility !== null,
-        branchCommitsAhead:
-          branchSummary?.status === 'ready' ? (branchSummary.commitsAhead ?? 0) : undefined,
-        hasCurrentBranch: Boolean(branchName),
         isPrIntentInFlight: isCreatePrIntentInFlight
       },
       t
@@ -196,29 +196,16 @@ export function useSourceControlActionModel({
     return action
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- translate() reads the UI language implicitly.
   }, [
-    branchName,
-    branchSummary?.commitsAhead,
-    branchSummary?.status,
-    commitMessage,
-    grouped.staged.length,
-    hasPartiallyStagedChanges,
-    hasStageableChanges,
+    actionState,
     hasSuppressedGitHubPRState,
-    hasUnstagedChanges,
     hostedReviewState,
     createReviewHeaderEligibility,
     hostedReviewReviewLabel,
-    inFlightRemoteOpKind,
-    isAbortingOperation,
-    isCommitting,
     isCreatePrIntentInFlight,
     isCreatingPr,
     isHostedReviewCreationLoading,
-    isHostedReviewStateLoading,
-    isRemoteOperationActive,
     prGenerating,
     remoteStatus,
-    unresolvedConflictCount,
     languageRevision,
     t
   ])
@@ -229,32 +216,34 @@ export function useSourceControlActionModel({
       ? createPrHeaderAction
       : null
   const visibleCreatePrHeaderAction = resolveVisibleCreatePrHeaderAction({ createPrHeaderAction })
-  const dropdownItems = useActionDropdownItems({
-    grouped,
-    commitMessage,
-    unresolvedConflictCount,
-    isCommitting,
-    isRemoteOperationActive,
-    isAbortingOperation,
-    conflictOperation,
-    remoteStatusForActions,
-    hostedReviewStateForActions,
-    isHostedReviewStateLoading,
-    inFlightRemoteOpKind,
-    createReviewEligibility,
-    isPullRequestOperationActive: prGenerating || isCreatingPr || isCreatePrIntentInFlight,
-    branchSummary,
-    branchName,
-    canUseHostedReviewPushTarget,
-    effectiveBaseRef,
-    rebaseMenu,
-    suppressPullAfterRebase,
-    divergedTwinsNextStep,
-    hasUnstagedChanges,
-    hasStageableChanges,
-    hasPartiallyStagedChanges,
-    primaryAction
-  })
+  const { rebaseBehindCount, rebaseBlockedByDirtyTree, rebaseContinueState } = rebaseMenu
+  const isPullRequestOperationActive = prGenerating || isCreatingPr || isCreatePrIntentInFlight
+  const dropdownItems = useMemo(
+    () =>
+      resolveDropdownItems({
+        ...commitActionState,
+        conflictOperation,
+        isPullRequestOperationActive,
+        rebaseBaseRef: effectiveBaseRef,
+        rebaseBehindCount,
+        rebaseBlockedByDirtyTree,
+        rebaseContinueReady: rebaseContinueState === 'ready',
+        primaryActionKind: primaryAction.disabled ? undefined : primaryAction.kind,
+        primaryRequiresForceWithLease: primaryAction.requiresForceWithLease === true
+      }),
+    [
+      commitActionState,
+      conflictOperation,
+      isPullRequestOperationActive,
+      effectiveBaseRef,
+      rebaseBehindCount,
+      rebaseBlockedByDirtyTree,
+      rebaseContinueState,
+      primaryAction.disabled,
+      primaryAction.kind,
+      primaryAction.requiresForceWithLease
+    ]
+  )
   return {
     hasPartiallyStagedChanges,
     primaryAction,

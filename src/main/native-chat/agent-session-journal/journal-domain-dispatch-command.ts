@@ -6,7 +6,7 @@ import {
   selectStoppedHistory
 } from '../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
 import type { JournalDomainDispatchOperation } from './journal-domain-dispatch'
-import type { JournalWriterOperation } from './journal-writer-command'
+import type { JournalOperationFor } from './journal-writer-command'
 import type { JournalDomainSubmissionTarget } from './journal-domain-submission-records'
 import { readJournalDomainSubmissionBody } from './journal-domain-submission-records'
 import { applyJournalDomainDispatch } from './journal-domain-dispatch'
@@ -19,7 +19,7 @@ import { JournalSqlStatusContext } from './journal-sql-status-context'
 export function applyJournalDomainDispatchCommand(
   db: Database.Database,
   target: JournalDomainSubmissionTarget,
-  operation: JournalDomainDispatchOperation | Extract<JournalWriterOperation, { kind: 'handover' }>,
+  operation: JournalDomainDispatchOperation | JournalOperationFor<'handover'>,
   savedAt: number
 ) {
   if (operation.kind !== 'handover') {

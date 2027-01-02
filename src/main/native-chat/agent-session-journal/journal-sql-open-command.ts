@@ -1,6 +1,7 @@
+import { readJournalSequenceRow } from './journal-writer-head'
 import type Database from '../../sqlite/sync-database'
 import type { AgentJournalCursor } from '../../../shared/agent-session/journal/agent-session-journal-identity'
-import type { JournalWriterCommand } from './journal-writer-command'
+import type { JournalCommandFor } from './journal-writer-command'
 import { applyJournalSqlEditLeaseCommand } from './journal-sql-edit-lease-command'
 import { applyJournalDomainInputRecovery } from './journal-domain-input-recovery'
 import { applyJournalDomainControlCommand } from './journal-domain-control-command'
@@ -29,9 +30,7 @@ export type JournalOpenRecoveryResult = {
 export function applyJournalSqlOpenCommand(
   db: Database.Database,
   stateDirectory: string,
-  command: JournalWriterCommand & {
-    operation: Extract<JournalWriterCommand['operation'], { kind: 'open' }>
-  },
+  command: JournalCommandFor<'open'>,
   savedAt: number
 ) {
   const opened = applyJournalSqlEditLeaseCommand(db, stateDirectory, command, savedAt)
@@ -93,9 +92,7 @@ export function applyJournalSqlOpenCommand(
   if (recover) {
     attempt('queue-reopen', () => {
       if (journalDomainQueueAwaitsReopen(db, target)) {
-        const head = db
-          .prepare('SELECT last_sequence FROM journal_chat_state WHERE session_id=? AND epoch=?')
-          .get(target.sessionId, target.epoch)!
+        const head = readJournalSequenceRow(db, target)!
         recovery.reopenFloor = { epoch: target.epoch, sequence: Number(head.last_sequence) + 1 }
         applyJournalDomainControlCommand(
           db,
@@ -108,9 +105,7 @@ export function applyJournalSqlOpenCommand(
       }
     })
   }
-  const head = db
-    .prepare('SELECT last_sequence FROM journal_chat_state WHERE session_id=? AND epoch=?')
-    .get(target.sessionId, target.epoch)!
+  const head = readJournalSequenceRow(db, target)!
   const sequence = Number(head.last_sequence)
   return {
     ...finishJournalSqlCommand(

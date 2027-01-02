@@ -208,7 +208,7 @@ export function recordFederatedHomeAcknowledgment(
     )
 }
 
-const federatedDispatchStoreMethods = {
+export const federatedDispatchStoreMethods = {
   getFederatedDispatch,
   listFederatedDispatchesByIds,
   listActiveFederatedDispatches,
@@ -221,7 +221,3 @@ const federatedDispatchStoreMethods = {
 }
 
 export type FederatedDispatchStoreMethods = typeof federatedDispatchStoreMethods
-
-export function attachFederatedDispatchStore(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, federatedDispatchStoreMethods)
-}

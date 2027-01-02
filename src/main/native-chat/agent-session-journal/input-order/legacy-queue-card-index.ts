@@ -36,7 +36,6 @@ export type JournalIndexedInputCard = {
 type LegacyQueueCardFacts = {
   current: Map<string, QueuedMessageRow>
   indexed: Map<string, JournalIndexedInputCard>
-  unintroduced: Set<string>
   overlays: Map<string, QueuedMessageRow>
   cleared: Set<string>
   currentRevision: number
@@ -53,7 +52,6 @@ export class LegacyQueueCardIndex {
   private readonly facts: LegacyQueueCardFacts = {
     current: new Map(),
     indexed: new Map(),
-    unintroduced: new Set(),
     overlays: new Map(),
     cleared: new Set(),
     currentRevision: 0,
@@ -78,25 +76,15 @@ export class LegacyQueueCardIndex {
       if (!next.has(card.messageId) && !state.queue.cards.has(card.messageId)) {
         this.indexCard(state, { ...card, state: 'withdrawn' })
         this.positions.delete(card.messageId)
-        this.facts.unintroduced.delete(card.messageId)
       }
     }
     this.facts.overlayRows = rows
     this.facts.overlays = next
     for (const card of rows) {
       if (!state.queue.cards.has(card.messageId)) {
-        if (!this.lineage.cards.has(card.messageId)) {
-          this.facts.unintroduced.add(card.messageId)
-        }
         this.indexCard(state, card)
       }
     }
-  }
-  introduceOverlays(change: (card: QueuedMessageRow) => void): void {
-    for (const id of this.facts.unintroduced) {
-      change(this.facts.overlays.get(id)!)
-    }
-    this.facts.unintroduced.clear()
   }
   // A failure holds every waiting card alike, so it gates reads instead of the cached flags.
   constructor(

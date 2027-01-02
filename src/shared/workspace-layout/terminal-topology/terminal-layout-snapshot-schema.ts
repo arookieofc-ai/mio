@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import type { TerminalPaneLayoutNode } from '../terminal-tab-types'
 import { salvagedOptional, salvagingRecord } from '../../validation/zod-salvage'
 
@@ -26,26 +26,22 @@ export const terminalPaneLayoutNodeSchema: z.ZodType<TerminalPaneLayoutNode> = l
 
 export const leafStringsSchema = lazyZodSchema(() => salvagingRecord(z.string(), z.string()))
 
-const terminalGridSchema = lazyZodSchema(() =>
-  z.object({
-    cols: z.number().int().positive(),
-    rows: z.number().int().positive()
-  })
-)
+const terminalGridSchema = lazyZodObject(() => ({
+  cols: z.number().int().positive(),
+  rows: z.number().int().positive()
+}))
 
-export const terminalLayoutSnapshotSchema = lazyZodSchema(() =>
-  z.object({
-    root: terminalPaneLayoutNodeSchema.nullable(),
-    activeLeafId: z.string().nullable(),
-    expandedLeafId: z.string().nullable(),
-    chatLeafId: z.string().optional(),
-    ptyIdsByLeafId: salvagedOptional('ptyIdsByLeafId', leafStringsSchema),
-    buffersByLeafId: salvagedOptional('buffersByLeafId', leafStringsSchema),
-    scrollbackRefsByLeafId: salvagedOptional('scrollbackRefsByLeafId', leafStringsSchema),
-    titlesByLeafId: salvagedOptional('titlesByLeafId', leafStringsSchema),
-    lastGridsByLeafId: salvagedOptional(
-      'lastGridsByLeafId',
-      salvagingRecord(z.string(), terminalGridSchema)
-    )
-  })
-)
+export const terminalLayoutSnapshotSchema = lazyZodObject(() => ({
+  root: terminalPaneLayoutNodeSchema.nullable(),
+  activeLeafId: z.string().nullable(),
+  expandedLeafId: z.string().nullable(),
+  chatLeafId: z.string().optional(),
+  ptyIdsByLeafId: salvagedOptional('ptyIdsByLeafId', leafStringsSchema),
+  buffersByLeafId: salvagedOptional('buffersByLeafId', leafStringsSchema),
+  scrollbackRefsByLeafId: salvagedOptional('scrollbackRefsByLeafId', leafStringsSchema),
+  titlesByLeafId: salvagedOptional('titlesByLeafId', leafStringsSchema),
+  lastGridsByLeafId: salvagedOptional(
+    'lastGridsByLeafId',
+    salvagingRecord(z.string(), terminalGridSchema)
+  )
+}))

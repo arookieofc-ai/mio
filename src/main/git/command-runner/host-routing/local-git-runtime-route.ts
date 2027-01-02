@@ -19,7 +19,6 @@ type RoutableGitOptions = {
 export type LocalGitRuntimeRouter = (cwd: string) => string | undefined
 
 let router: LocalGitRuntimeRouter | null = null
-let isDistroRunning: ((distro: string) => Promise<boolean>) | null = null
 
 /** Main installs the store-backed router once the profile loads; null in tests and other hosts. */
 export function setLocalGitRuntimeRouter(next: LocalGitRuntimeRouter | null): void {
@@ -74,11 +73,7 @@ function distroKey(distro: string): string {
   return distro.trim().toLowerCase()
 }
 
-/**
- * The checks before a WSL Git call starts, or null when there are none: a distro WSL just said is
- * missing fails at once rather than spawning wsl.exe again, and background Git on a Windows-drive
- * project never boots a stopped distro.
- */
+/** Fail fast during the cooldown after WSL reports a missing distro. */
 export function admitWslGit(
   options: RoutableGitOptions & { admissionTier?: GitAdmissionTier },
   now: number = Date.now()
@@ -92,18 +87,7 @@ export function admitWslGit(
   if (until !== undefined && until > now) {
     return Promise.reject(new WslGitSkippedError(distro, 'distro-missing'))
   }
-  if (
-    options.admissionTier !== 'background' ||
-    !isDistroRunning ||
-    !WINDOWS_DRIVE_PATH.test(options.cwd)
-  ) {
-    return null
-  }
-  return isDistroRunning(distro).then((running) => {
-    if (!running) {
-      throw new WslGitSkippedError(distro, 'distro-stopped')
-    }
-  })
+  return null
 }
 
 /** Records a WSL Git failure that says the distro is gone; any other failure is left alone. */

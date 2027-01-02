@@ -1,7 +1,6 @@
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { SettingsSearchEntry } from '../search/settings-search'
-import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { useTranslate } from '@/i18n/use-translate'
 
 export function ReduceVisualEffectsSetting({
@@ -16,17 +15,12 @@ export function ReduceVisualEffectsSetting({
   const t = useTranslate()
   const title = t('settings.appearance.reduceVisualEffects.08c854149e', 'Reduce visual effects')
   return (
-    <SearchableSetting
+    <SearchableSwitch
       title={title}
       description={entry?.description}
       keywords={entry?.keywords ?? ['blur', 'transparency']}
-    >
-      <SettingsSwitchRow
-        label={title}
-        description={entry?.description}
-        checked={enabled}
-        onChange={() => updateSettings({ reduceVisualEffects: !enabled })}
-      />
-    </SearchableSetting>
+      checked={enabled}
+      onChange={() => updateSettings({ reduceVisualEffects: !enabled })}
+    />
   )
 }

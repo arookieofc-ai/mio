@@ -1,77 +1,54 @@
+import type { SourceControlPanelFoundation } from '../panel/use-panel-foundation'
+import type { SourceControlCommitFlows } from '../commit/use-commit-flows'
+import type { SourceControlReviewFlows } from './use-review-flows'
 import { useSourceControlScope } from '../panel/worktree-scope'
 import { useCallback } from 'react'
 import { translate } from '@/i18n/i18n'
 import { createCreatePrIntentRunToken } from './create-pr-intent-flow'
 import { resolveWorktreeGitCopyNow } from '@/lib/workspace/ownership/worktree-git-copy'
-import type { SourceControlCommitAction } from '../commit/use-commit-action'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
-import type { SourceControlFileListing } from '../listing/use-file-listing'
-import type { SourceControlWorktreeOperationState } from '../panel/use-worktree-operation-state'
 import {
   createPrIntentRunIsCurrent,
   setCreatePrIntentNotice
 } from '../panel/worktree-operation-store'
 import type { CreatePrIntentNotice } from '../commit/commit-area-types'
-import type { SourceControlRemoteActionRunner } from '../sync/use-remote-action-runner'
 import { runCreatePrIntentBranchPrep } from './create-pr-intent-branch-prep'
 import { runCreatePrIntentReviewStep } from './create-pr-intent-review-step'
 import { createCreatePrIntentRunSnapshot } from './create-pr-intent-run-snapshot'
-import type { SourceControlCreatePrIntentCommitMessage } from './use-create-pr-intent-commit-message'
 import type { SourceControlCreatePrIntentProbes } from './use-create-pr-intent-probes'
 import type { SourceControlCreatePrIntentReview } from './use-create-pr-intent-review'
-import type { SourceControlCreatePrIntentTarget } from './use-create-pr-intent-target'
-import type { SourceControlHostedReviewProviderHint } from './use-hosted-review-provider-hint'
 import { runWithFinally } from '@/lib/run-with-finally'
 
-export function useSourceControlCreatePrIntentRun({
-  activeRepo,
-  activeWorktreeId,
-  branchName,
-  createHostedReviewForCreatePrIntent,
-  effectiveBaseRef,
-  entries,
-  generateCommitMessageForCreatePrIntent,
-  getCreatePrIntentOperationTarget,
-  handleCommit,
-  isExecutingBulk,
-  isGenerating,
-  isRemoteOperationActive,
-  operationStore,
-  prGenerating,
-  provisionalHostedReviewProvider,
-  readHostedReviewCreationEligibilityForIntent,
-  refreshBranchCompareForCreatePrIntent,
-  refreshGitStatusForCreatePrIntent,
-  remoteStatus,
-  runRemoteAction,
-  setIsExecutingBulk,
-  updateCommitDraft,
-  worktreePath
-}: {
-  activeRepo: SourceControlWorktreeContext['activeRepo']
-  activeWorktreeId: string | null
-  branchName: string
-  createHostedReviewForCreatePrIntent: SourceControlCreatePrIntentReview['createHostedReviewForCreatePrIntent']
-  effectiveBaseRef: string | null
-  entries: SourceControlWorktreeContext['entries']
-  generateCommitMessageForCreatePrIntent: SourceControlCreatePrIntentCommitMessage['generateCommitMessageForCreatePrIntent']
-  getCreatePrIntentOperationTarget: SourceControlCreatePrIntentTarget['getCreatePrIntentOperationTarget']
-  handleCommit: SourceControlCommitAction['handleCommit']
-  isExecutingBulk: SourceControlFileListing['isExecutingBulk']
-  isGenerating: boolean
-  isRemoteOperationActive: boolean
-  operationStore: SourceControlWorktreeOperationState['operationStore']
-  prGenerating: boolean
-  provisionalHostedReviewProvider: SourceControlHostedReviewProviderHint['provisionalHostedReviewProvider']
-  readHostedReviewCreationEligibilityForIntent: SourceControlCreatePrIntentProbes['readHostedReviewCreationEligibilityForIntent']
-  refreshBranchCompareForCreatePrIntent: SourceControlCreatePrIntentProbes['refreshBranchCompareForCreatePrIntent']
-  refreshGitStatusForCreatePrIntent: SourceControlCreatePrIntentProbes['refreshGitStatusForCreatePrIntent']
-  remoteStatus: SourceControlWorktreeContext['remoteStatus']
-  runRemoteAction: SourceControlRemoteActionRunner['runRemoteAction']
-  setIsExecutingBulk: SourceControlFileListing['setIsExecutingBulk']
-  updateCommitDraft: SourceControlWorktreeOperationState['updateCommitDraft']
-  worktreePath: string | null
-}): { runCreatePrIntent: () => Promise<void> } {
+export function useSourceControlCreatePrIntentRun(
+  {
+    activeRepo,
+    activeWorktreeId,
+    branchName,
+    effectiveBaseRef,
+    entries,
+    getCreatePrIntentOperationTarget,
+    isExecutingBulk,
+    isRemoteOperationActive,
+    operationStore,
+    provisionalHostedReviewProvider,
+    remoteStatus,
+    setIsExecutingBulk,
+    updateCommitDraft,
+    worktreePath
+  }: SourceControlPanelFoundation,
+  {
+    generateCommitMessageForCreatePrIntent,
+    handleCommit,
+    isGenerating,
+    runRemoteAction
+  }: SourceControlCommitFlows,
+  { prGenerating }: SourceControlReviewFlows,
+  {
+    readHostedReviewCreationEligibilityForIntent,
+    refreshBranchCompareForCreatePrIntent,
+    refreshGitStatusForCreatePrIntent
+  }: SourceControlCreatePrIntentProbes,
+  { createHostedReviewForCreatePrIntent }: SourceControlCreatePrIntentReview
+): { runCreatePrIntent: () => Promise<void> } {
   const scope = useSourceControlScope()
   const runCreatePrIntent = useCallback(async (): Promise<void> => {
     if (

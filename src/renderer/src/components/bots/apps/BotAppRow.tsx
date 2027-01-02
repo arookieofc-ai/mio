@@ -130,14 +130,7 @@ export function BotAppLogo({
 }
 
 /** One app in Add apps: its mark (with a check once the bot has it), name and one line, then its actions. */
-export function BotAppRow({
-  logo,
-  added = false,
-  name,
-  tag,
-  line,
-  action
-}: {
+export function BotAppRow(props: {
   logo: React.ReactNode
   added?: boolean
   name: string
@@ -146,17 +139,18 @@ export function BotAppRow({
   line: string
   action: React.ReactNode
 }): React.JSX.Element {
+  const { added = false, tag } = props
   return (
     <li className="@container/app-row flex h-15 min-w-0 items-center gap-3 rounded-lg px-2 transition-colors hover:bg-accent/40 has-[+li[data-github-recovery]]:col-span-full">
       <span className="relative shrink-0">
-        {logo}
+        {props.logo}
         {added ? <BotAppLogoBadge kind="added" size="sm" /> : null}
       </span>
       {/* A floor for the line, so a long action label (de) truncates before the line vanishes. */}
       <span className="min-w-24 flex-1">
         <span className="flex min-w-0 items-center gap-1.5 text-sm leading-[18px] font-medium">
-          <TextTooltip text={name}>
-            <span className="truncate">{name}</span>
+          <TextTooltip text={props.name}>
+            <span className="truncate">{props.name}</span>
           </TextTooltip>
           {tag ? (
             <Badge variant="referenceLabel" className="max-w-[45%]">
@@ -166,11 +160,13 @@ export function BotAppRow({
             </Badge>
           ) : null}
         </span>
-        <TextTooltip text={line}>
-          <span className="block truncate text-xs leading-4 text-muted-foreground">{line}</span>
+        <TextTooltip text={props.line}>
+          <span className="block truncate text-xs leading-4 text-muted-foreground">
+            {props.line}
+          </span>
         </TextTooltip>
       </span>
-      {action}
+      {props.action}
     </li>
   )
 }

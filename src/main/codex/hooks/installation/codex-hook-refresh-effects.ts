@@ -1,9 +1,6 @@
 import type { CodexHookPassEffects } from './codex-hook-install-effects'
 import { createManagedCommandMatcher } from '../../../agent-hooks/installation/commands/managed-hook-command-matching'
-import {
-  hooksJsonErrorStatus,
-  readHooksJsonWithRaw
-} from '../../../agent-hooks/installation/configuration/hooks-json-read'
+import { readHooksJsonWithRaw } from '../../../agent-hooks/installation/configuration/hooks-json-read'
 import { syncSystemConfigIntoManagedCodexHome } from '../../configuration/settings/codex-config-mirror'
 import { upsertHookTrustEntries } from '../../trust/toml/config-toml-trust'
 import {
@@ -19,6 +16,7 @@ import {
   promoteCodexRuntimeHookApprovalsToSystem,
   snapshotCodexRuntimeHookTrustProvenance
 } from '../../trust/hooks/hook-trust-promotion'
+import { codexHookStatus, codexHooksReadError } from '../definitions/codex-hook-install-status'
 
 /** A user-hook refresh pass's file effects, up to legacy cleanup; runs on the Codex trust worker. */
 export function writeCodexRuntimeUserHookRefreshEffects(
@@ -33,12 +31,7 @@ export function writeCodexRuntimeUserHookRefreshEffects(
     return {
       kind: 'status',
       cleanupFirst: true,
-      status: hooksJsonErrorStatus(
-        'codex',
-        configPath,
-        'Could not parse Codex hooks.json',
-        unparsable
-      )
+      status: codexHooksReadError(configPath, unparsable)
     }
   }
 
@@ -47,13 +40,7 @@ export function writeCodexRuntimeUserHookRefreshEffects(
   if (!hookPlan) {
     return {
       kind: 'status',
-      status: {
-        agent: 'codex',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not read system Codex hooks.json'
-      }
+      status: codexHookStatus(configPath, 'error', false, 'Could not read system Codex hooks.json')
     }
   }
   config.hooks = hookPlan.hooks
@@ -74,13 +61,12 @@ export function writeCodexRuntimeUserHookRefreshEffects(
   } catch (error) {
     return {
       kind: 'status',
-      status: {
-        agent: 'codex',
-        state: 'error',
+      status: codexHookStatus(
         configPath,
-        managedHooksPresent: false,
-        detail: `User hooks refreshed but trust entries could not be written: ${error instanceof Error ? error.message : String(error)}. Run /hooks in Codex to approve.`
-      }
+        'error',
+        false,
+        `User hooks refreshed but trust entries could not be written: ${error instanceof Error ? error.message : String(error)}. Run /hooks in Codex to approve.`
+      )
     }
   }
   const snapshotted = snapshotCodexRuntimeHookTrustProvenance(runtimeHomePath)

@@ -4,7 +4,7 @@ import {
 } from '../../../ipc/worktrees/linked-paths/worktree-symlinks'
 import { worktreeRemovalLifetime } from '../../../workspaces/removal/worktree-removal-lifetime'
 import {
-  isAcceptedMarkerStillPresent,
+  readCheckoutMarkerState,
   type AcceptedCheckoutGuard
 } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
 import type { GitWorktreeInfo } from '../../../../shared/worktree/types'
@@ -35,14 +35,15 @@ export async function prepareWorktreeRemoval(
         if (
           !removed &&
           links.length &&
-          !worktreeRemovalLifetime.signal.aborted &&
-          (await isAcceptedMarkerStillPresent(
-            canonicalPath,
-            checkoutGuard.gitdir,
-            localOptions
-          ).catch(() => false))
+          checkoutGuard.gitdir &&
+          !worktreeRemovalLifetime.signal.aborted
         ) {
-          await restoreWorktreeLinkedPaths(links)
+          const marker = await readCheckoutMarkerState(canonicalPath, localOptions).catch(
+            () => null
+          )
+          if (marker?.kind === 'file' && marker.identity === checkoutGuard.gitdir) {
+            await restoreWorktreeLinkedPaths(links)
+          }
         }
       } finally {
         await watcher.finish(removed)

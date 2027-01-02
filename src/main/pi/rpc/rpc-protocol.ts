@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { JsonlRpcRecord } from '../../jsonl-rpc/peer'
 
 import { piRpcModelSchema } from './options/rpc-model-schema'
@@ -29,14 +29,12 @@ export const piRpcContentSchema = lazyZodSchema(() =>
     thinking: z.string().optional()
   })
 )
-export const piRpcUsageSchema = lazyZodSchema(() =>
-  z.object({
-    input: z.number().nonnegative(),
-    output: z.number().nonnegative(),
-    cacheRead: z.number().nonnegative(),
-    cacheWrite: z.number().nonnegative()
-  })
-)
+export const piRpcUsageSchema = lazyZodObject(() => ({
+  input: z.number().nonnegative(),
+  output: z.number().nonnegative(),
+  cacheRead: z.number().nonnegative(),
+  cacheWrite: z.number().nonnegative()
+}))
 export const piRpcMessageSchema = lazyZodSchema(() =>
   z.looseObject({
     role: z.string(),
@@ -48,21 +46,19 @@ export const piRpcMessageSchema = lazyZodSchema(() =>
   })
 )
 export type PiRpcMessage = z.infer<typeof piRpcMessageSchema>
-export const piRpcMessageEventSchema = lazyZodSchema(() =>
-  z.object({
-    type: z.enum(['message_start', 'message_update', 'message_end']),
-    message: piRpcMessageSchema.optional(),
-    usage: piRpcUsageSchema.optional(),
-    assistantMessageEvent: z
-      .looseObject({
-        type: z.string(),
-        delta: z.string().optional(),
-        contentIndex: z.number().int().nonnegative().optional(),
-        partial: piRpcMessageSchema.optional()
-      })
-      .optional()
-  })
-)
+export const piRpcMessageEventSchema = lazyZodObject(() => ({
+  type: z.enum(['message_start', 'message_update', 'message_end']),
+  message: piRpcMessageSchema.optional(),
+  usage: piRpcUsageSchema.optional(),
+  assistantMessageEvent: z
+    .looseObject({
+      type: z.string(),
+      delta: z.string().optional(),
+      contentIndex: z.number().int().nonnegative().optional(),
+      partial: piRpcMessageSchema.optional()
+    })
+    .optional()
+}))
 export type PiRpcMessageEvent = z.infer<typeof piRpcMessageEventSchema>
 
 // The chat never shows these payloads; only their lifecycle step matters.
@@ -103,32 +99,28 @@ export function piRpcSkippedEvent(
   return { head, contentLost: true }
 }
 
-export const piRpcToolEventSchema = lazyZodSchema(() =>
-  z.object({
-    type: z.enum(['tool_execution_start', 'tool_execution_update', 'tool_execution_end']),
-    toolCallId: z.string(),
-    toolName: z.string(),
-    args: z.unknown().optional(),
-    partialResult: z.unknown().optional(),
-    result: z.unknown().optional(),
-    isError: z.boolean().optional()
-  })
-)
+export const piRpcToolEventSchema = lazyZodObject(() => ({
+  type: z.enum(['tool_execution_start', 'tool_execution_update', 'tool_execution_end']),
+  toolCallId: z.string(),
+  toolName: z.string(),
+  args: z.unknown().optional(),
+  partialResult: z.unknown().optional(),
+  result: z.unknown().optional(),
+  isError: z.boolean().optional()
+}))
 
-export const piRpcPromptReplySchema = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('response'),
-    command: z.literal('prompt'),
-    success: z.boolean(),
-    error: z.string().optional(),
-    data: z
-      .object({
-        disposition: z.enum(['started', 'queued', 'handled']).optional(),
-        agentInvoked: z.boolean().optional()
-      })
-      .optional()
-  })
-)
+export const piRpcPromptReplySchema = lazyZodObject(() => ({
+  type: z.literal('response'),
+  command: z.literal('prompt'),
+  success: z.boolean(),
+  error: z.string().optional(),
+  data: z
+    .object({
+      disposition: z.enum(['started', 'queued', 'handled']).optional(),
+      agentInvoked: z.boolean().optional()
+    })
+    .optional()
+}))
 
 export const piRpcDialogSchema = lazyZodSchema(() =>
   z.discriminatedUnion('method', [

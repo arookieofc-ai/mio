@@ -5,7 +5,7 @@ import {
 } from '../credentials/private-provider-file'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyStrictZodObject } from '../../shared/schema/lazy-zod-schema'
 import {
   NewOpenCodeProvider,
   type OpenCodeProviderSave
@@ -13,21 +13,19 @@ import {
 
 const OPENCODE_SCHEMA = 'https://opencode.ai/config.json'
 
-const nativeConfig = lazyZodSchema(() =>
-  z.strictObject({
-    $schema: z.literal(OPENCODE_SCHEMA),
-    model: z.string(),
-    provider: z.record(
-      z.string(),
-      z.strictObject({
-        name: z.string(),
-        npm: z.enum(['@ai-sdk/openai-compatible', '@ai-sdk/google', '@ai-sdk/anthropic']),
-        options: z.strictObject({ baseURL: z.string(), apiKey: z.string() }),
-        models: z.record(z.string(), z.strictObject({ name: z.string() }))
-      })
-    )
-  })
-)
+const nativeConfig = lazyStrictZodObject(() => ({
+  $schema: z.literal(OPENCODE_SCHEMA),
+  model: z.string(),
+  provider: z.record(
+    z.string(),
+    z.strictObject({
+      name: z.string(),
+      npm: z.enum(['@ai-sdk/openai-compatible', '@ai-sdk/google', '@ai-sdk/anthropic']),
+      options: z.strictObject({ baseURL: z.string(), apiKey: z.string() }),
+      models: z.record(z.string(), z.strictObject({ name: z.string() }))
+    })
+  )
+}))
 
 export function openCodeProviderId(accountId: string): string {
   return `mio-${accountId.slice(-12)}`

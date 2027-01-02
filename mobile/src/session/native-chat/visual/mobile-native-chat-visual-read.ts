@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import * as z from 'zod'
 import { NATIVE_CHAT_VISUAL_MAX_BYTES } from '../../../../../src/shared/native-chat/visuals/native-chat-visual-directive'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../transport/rpc/rpc-operation-result-reader'
 import { isMobileMethodUnavailableError } from '../../../transport/rpc/mobile-method-unavailable'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
@@ -39,15 +39,11 @@ const visualReadReplySchema = z.union([
   z.object({ ok: z.literal(false), error: z.string() })
 ])
 
-const nativeChatVisualRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'agentSession.read-visual',
-    method: 'agentSession.readVisual',
-    acceptance: 'object-result-or-null',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('native-chat-visual', visualReadReplySchema)
-  })
-)
+const nativeChatVisualRead = deferredRpc.objectOrNull({
+  name: 'agentSession.read-visual',
+  method: 'agentSession.readVisual',
+  read: rpcResultVariant('native-chat-visual', visualReadReplySchema)
+})
 
 const READ_TIMEOUT_MS = 15_000
 // Each entry is at most 512 KiB of UTF-8; the character bound is what caps memory.

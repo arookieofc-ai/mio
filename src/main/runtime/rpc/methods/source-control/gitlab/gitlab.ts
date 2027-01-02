@@ -1,4 +1,4 @@
-import { defineMethod } from '../../../core'
+import { workspaceMethod } from '../../method-by-permission'
 import { normalizeGitLabIssueListArgs } from '../../../../../gitlab/requests/gitlab-preload-args'
 import { toGitLabJobLogExcerptResult } from '../../../../../../shared/source-control/checks/gitlab/gitlab-job-log-excerpt'
 import {
@@ -28,226 +28,129 @@ import {
 } from '../../../../../../shared/rpc-contract/source-control/gitlab-params'
 
 export const GITLAB_METHODS = [
-  defineMethod({
-    name: 'gitlab.listMRs',
-    permission: 'workspace',
-    params: MergeRequestsList,
-    handler: async (params, { runtime }) =>
-      runtime.listGitLabRepoMRs(
-        params.repo,
-        params.state,
-        params.page,
-        params.perPage,
-        params.query,
-        params.involvement,
-        params.wakeWslDistro === true
-      )
+  workspaceMethod('gitlab.listMRs', MergeRequestsList, async (params, { runtime }) =>
+    runtime.listGitLabRepoMRs(
+      params.repo,
+      params.state,
+      params.page,
+      params.perPage,
+      params.query,
+      params.involvement,
+      params.wakeWslDistro === true
+    )
+  ),
+  workspaceMethod('gitlab.listWorkItems', WorkItemsList, async (params, { runtime }) =>
+    runtime.listGitLabRepoWorkItems(
+      params.repo,
+      params.state,
+      params.page,
+      params.perPage,
+      params.query,
+      params.wakeWslDistro === true
+    )
+  ),
+  workspaceMethod('gitlab.listIssues', IssuesList, async (params, { runtime }) => {
+    const normalized = normalizeGitLabIssueListArgs(params)
+    return runtime.listGitLabRepoIssues(
+      params.repo,
+      normalized.state,
+      normalized.assignee,
+      normalized.limit,
+      normalized.page,
+      params.wakeWslDistro === true
+    )
   }),
-  defineMethod({
-    name: 'gitlab.listWorkItems',
-    permission: 'workspace',
-    params: WorkItemsList,
-    handler: async (params, { runtime }) =>
-      runtime.listGitLabRepoWorkItems(
-        params.repo,
-        params.state,
-        params.page,
-        params.perPage,
-        params.query,
-        params.wakeWslDistro === true
-      )
+  workspaceMethod('gitlab.todos', TodosList, async (params, { runtime }) =>
+    runtime.listGitLabRepoTodos(
+      params.repo,
+      params.state,
+      params.action,
+      params.wakeWslDistro === true
+    )
+  ),
+  workspaceMethod('gitlab.markTodoAsDone', MarkTodoAsDone, async (params, { runtime }) =>
+    runtime.markGitLabRepoTodoAsDone(params.repo, params.todoId)
+  ),
+  workspaceMethod('gitlab.markAllTodosAsDone', MarkAllTodosAsDone, async (params, { runtime }) =>
+    runtime.markAllGitLabRepoTodosAsDone(params.repo)
+  ),
+  workspaceMethod('gitlab.diagnoseAuth', EmptyParams, async (_params, { runtime }) =>
+    runtime.diagnoseGitLabAuth()
+  ),
+  workspaceMethod('gitlab.rateLimit', GitLabRateLimit, async (params, { runtime }) =>
+    runtime.getGitLabRateLimit(params)
+  ),
+  workspaceMethod('gitlab.listLabels', RepoSelector, async (params, { runtime }) =>
+    runtime.listGitLabRepoLabels(params.repo)
+  ),
+  workspaceMethod('gitlab.listAssignableUsers', RepoSelector, async (params, { runtime }) =>
+    runtime.listGitLabRepoAssignableUsers(params.repo)
+  ),
+  workspaceMethod('gitlab.createIssue', CreateIssue, async (params, { runtime }) =>
+    runtime.createGitLabRepoIssue(params.repo, params.title, params.body)
+  ),
+  workspaceMethod('gitlab.updateIssue', UpdateIssue, async (params, { runtime }) =>
+    runtime.updateGitLabRepoIssue(params.repo, params.number, params.updates, params.projectRef)
+  ),
+  workspaceMethod('gitlab.addIssueComment', AddIssueComment, async (params, { runtime }) =>
+    runtime.addGitLabRepoIssueComment(params.repo, params.number, params.body, params.projectRef)
+  ),
+  workspaceMethod('gitlab.addMRComment', AddMRComment, async (params, { runtime }) =>
+    runtime.addGitLabRepoMRComment(params.repo, params.iid, params.body, params.projectRef)
+  ),
+  workspaceMethod('gitlab.addMRInlineComment', AddMRInlineComment, async (params, { runtime }) =>
+    runtime.addGitLabRepoMRInlineComment(params.repo, params.iid, params.input, params.projectRef)
+  ),
+  workspaceMethod('gitlab.resolveMRDiscussion', ResolveMRDiscussion, async (params, { runtime }) =>
+    runtime.resolveGitLabRepoMRDiscussion(
+      params.repo,
+      params.iid,
+      params.discussionId,
+      params.resolved,
+      params.projectRef
+    )
+  ),
+  workspaceMethod('gitlab.jobTrace', JobTrace, async (params, { runtime }) => {
+    const result = await runtime.getGitLabRepoJobTrace(params.repo, params.jobId, params.projectRef)
+    return params.logExcerpt ? toGitLabJobLogExcerptResult(result) : result
   }),
-  defineMethod({
-    name: 'gitlab.listIssues',
-    permission: 'workspace',
-    params: IssuesList,
-    handler: async (params, { runtime }) => {
-      const normalized = normalizeGitLabIssueListArgs(params)
-      return runtime.listGitLabRepoIssues(
-        params.repo,
-        normalized.state,
-        normalized.assignee,
-        normalized.limit,
-        normalized.page,
-        params.wakeWslDistro === true
-      )
-    }
-  }),
-  defineMethod({
-    name: 'gitlab.todos',
-    permission: 'workspace',
-    params: TodosList,
-    handler: async (params, { runtime }) =>
-      runtime.listGitLabRepoTodos(
-        params.repo,
-        params.state,
-        params.action,
-        params.wakeWslDistro === true
-      )
-  }),
-  defineMethod({
-    name: 'gitlab.markTodoAsDone',
-    permission: 'workspace',
-    params: MarkTodoAsDone,
-    handler: async (params, { runtime }) =>
-      runtime.markGitLabRepoTodoAsDone(params.repo, params.todoId)
-  }),
-  defineMethod({
-    name: 'gitlab.markAllTodosAsDone',
-    permission: 'workspace',
-    params: MarkAllTodosAsDone,
-    handler: async (params, { runtime }) => runtime.markAllGitLabRepoTodosAsDone(params.repo)
-  }),
-  defineMethod({
-    name: 'gitlab.diagnoseAuth',
-    permission: 'workspace',
-    params: EmptyParams,
-    handler: async (_params, { runtime }) => runtime.diagnoseGitLabAuth()
-  }),
-  defineMethod({
-    name: 'gitlab.rateLimit',
-    permission: 'workspace',
-    params: GitLabRateLimit,
-    handler: async (params, { runtime }) => runtime.getGitLabRateLimit(params)
-  }),
-  defineMethod({
-    name: 'gitlab.listLabels',
-    permission: 'workspace',
-    params: RepoSelector,
-    handler: async (params, { runtime }) => runtime.listGitLabRepoLabels(params.repo)
-  }),
-  defineMethod({
-    name: 'gitlab.listAssignableUsers',
-    permission: 'workspace',
-    params: RepoSelector,
-    handler: async (params, { runtime }) => runtime.listGitLabRepoAssignableUsers(params.repo)
-  }),
-  defineMethod({
-    name: 'gitlab.createIssue',
-    permission: 'workspace',
-    params: CreateIssue,
-    handler: async (params, { runtime }) =>
-      runtime.createGitLabRepoIssue(params.repo, params.title, params.body)
-  }),
-  defineMethod({
-    name: 'gitlab.updateIssue',
-    permission: 'workspace',
-    params: UpdateIssue,
-    handler: async (params, { runtime }) =>
-      runtime.updateGitLabRepoIssue(params.repo, params.number, params.updates, params.projectRef)
-  }),
-  defineMethod({
-    name: 'gitlab.addIssueComment',
-    permission: 'workspace',
-    params: AddIssueComment,
-    handler: async (params, { runtime }) =>
-      runtime.addGitLabRepoIssueComment(params.repo, params.number, params.body, params.projectRef)
-  }),
-  defineMethod({
-    name: 'gitlab.addMRComment',
-    permission: 'workspace',
-    params: AddMRComment,
-    handler: async (params, { runtime }) =>
-      runtime.addGitLabRepoMRComment(params.repo, params.iid, params.body, params.projectRef)
-  }),
-  defineMethod({
-    name: 'gitlab.addMRInlineComment',
-    permission: 'workspace',
-    params: AddMRInlineComment,
-    handler: async (params, { runtime }) =>
-      runtime.addGitLabRepoMRInlineComment(params.repo, params.iid, params.input, params.projectRef)
-  }),
-  defineMethod({
-    name: 'gitlab.resolveMRDiscussion',
-    permission: 'workspace',
-    params: ResolveMRDiscussion,
-    handler: async (params, { runtime }) =>
-      runtime.resolveGitLabRepoMRDiscussion(
-        params.repo,
-        params.iid,
-        params.discussionId,
-        params.resolved,
-        params.projectRef
-      )
-  }),
-  defineMethod({
-    name: 'gitlab.jobTrace',
-    permission: 'workspace',
-    params: JobTrace,
-    handler: async (params, { runtime }) => {
-      const result = await runtime.getGitLabRepoJobTrace(
-        params.repo,
-        params.jobId,
-        params.projectRef
-      )
-      return params.logExcerpt ? toGitLabJobLogExcerptResult(result) : result
-    }
-  }),
-  defineMethod({
-    name: 'gitlab.retryJob',
-    permission: 'workspace',
-    params: RetryJob,
-    handler: async (params, { runtime }) =>
-      runtime.retryGitLabRepoJob(params.repo, params.jobId, params.projectRef)
-  }),
-  defineMethod({
-    name: 'gitlab.mergeMR',
-    permission: 'workspace',
-    params: MergeMr,
-    handler: async (params, { runtime }) =>
-      runtime.mergeGitLabRepoMR(params.repo, params.iid, params.method, params.projectRef)
-  }),
-  defineMethod({
-    name: 'gitlab.updateMRState',
-    permission: 'workspace',
-    params: UpdateMrState,
-    handler: async (params, { runtime }) =>
-      runtime.updateGitLabRepoMRState(params.repo, params.iid, params.state, params.projectRef)
-  }),
-  defineMethod({
-    name: 'gitlab.updateMR',
-    permission: 'workspace',
-    params: UpdateMr,
-    handler: async (params, { runtime }) =>
-      runtime.updateGitLabRepoMR(params.repo, params.iid, params.updates, params.projectRef)
-  }),
-  defineMethod({
-    name: 'gitlab.updateMRReviewers',
-    permission: 'workspace',
-    params: UpdateMrReviewers,
-    handler: async (params, { runtime }) =>
-      runtime.updateGitLabRepoMRReviewers(
-        params.repo,
-        params.iid,
-        params.reviewerIds,
-        params.projectRef
-      )
-  }),
-  defineMethod({
-    name: 'gitlab.workItemDetails',
-    permission: 'workspace',
-    params: WorkItemDetails,
-    handler: async (params, { runtime }) =>
-      runtime.getGitLabRepoWorkItemDetails(
-        params.repo,
-        params.iid,
-        params.type,
-        params.projectRef,
-        params.includeReviewDetails,
-        params.markViewerComments,
-        params.wakeWslDistro === true
-      )
-  }),
-  defineMethod({
-    name: 'gitlab.workItemByPath',
-    permission: 'workspace',
-    params: WorkItemByPath,
-    handler: async (params, { runtime }) =>
-      runtime.getGitLabRepoWorkItemByPath(
-        params.repo,
-        { host: params.host, path: params.path },
-        params.iid,
-        params.type
-      )
-  })
+  workspaceMethod('gitlab.retryJob', RetryJob, async (params, { runtime }) =>
+    runtime.retryGitLabRepoJob(params.repo, params.jobId, params.projectRef)
+  ),
+  workspaceMethod('gitlab.mergeMR', MergeMr, async (params, { runtime }) =>
+    runtime.mergeGitLabRepoMR(params.repo, params.iid, params.method, params.projectRef)
+  ),
+  workspaceMethod('gitlab.updateMRState', UpdateMrState, async (params, { runtime }) =>
+    runtime.updateGitLabRepoMRState(params.repo, params.iid, params.state, params.projectRef)
+  ),
+  workspaceMethod('gitlab.updateMR', UpdateMr, async (params, { runtime }) =>
+    runtime.updateGitLabRepoMR(params.repo, params.iid, params.updates, params.projectRef)
+  ),
+  workspaceMethod('gitlab.updateMRReviewers', UpdateMrReviewers, async (params, { runtime }) =>
+    runtime.updateGitLabRepoMRReviewers(
+      params.repo,
+      params.iid,
+      params.reviewerIds,
+      params.projectRef
+    )
+  ),
+  workspaceMethod('gitlab.workItemDetails', WorkItemDetails, async (params, { runtime }) =>
+    runtime.getGitLabRepoWorkItemDetails(
+      params.repo,
+      params.iid,
+      params.type,
+      params.projectRef,
+      params.includeReviewDetails,
+      params.markViewerComments,
+      params.wakeWslDistro === true
+    )
+  ),
+  workspaceMethod('gitlab.workItemByPath', WorkItemByPath, async (params, { runtime }) =>
+    runtime.getGitLabRepoWorkItemByPath(
+      params.repo,
+      { host: params.host, path: params.path },
+      params.iid,
+      params.type
+    )
+  )
 ]

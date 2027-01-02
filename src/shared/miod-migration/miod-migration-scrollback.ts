@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import { TERMINAL_SCROLLBACK_STORE_BYTE_LIMIT } from '../terminal/replay/terminal-scrollback-limits'
 import type { WorkspaceSessionState } from '../workspace-session/workspace-session-state-types'
 import {
@@ -38,15 +38,13 @@ export type MiodMigrationTerminalScrollbackSnapshot = {
 }
 
 // Not strict: an older host must ignore optional fields a newer client adds.
-export const MiodMigrationSnapshotChunkRequestSchema = lazyZodSchema(() =>
-  z.object({
-    migrationId: MiodMigrationIdentitySchema,
-    manifestSha256: MiodMigrationDigestSchema,
-    ref: SnapshotRef,
-    offset: z.number().int().nonnegative().max(MAX_MIOD_MIGRATION_SCROLLBACK_TOTAL_BYTES),
-    bytesBase64: MiodMigrationChunkBase64Schema
-  })
-)
+export const MiodMigrationSnapshotChunkRequestSchema = lazyZodObject(() => ({
+  migrationId: MiodMigrationIdentitySchema,
+  manifestSha256: MiodMigrationDigestSchema,
+  ref: SnapshotRef,
+  offset: z.number().int().nonnegative().max(MAX_MIOD_MIGRATION_SCROLLBACK_TOTAL_BYTES),
+  bytesBase64: MiodMigrationChunkBase64Schema
+}))
 
 export type MiodMigrationSnapshotChunkRequest = z.infer<
   typeof MiodMigrationSnapshotChunkRequestSchema

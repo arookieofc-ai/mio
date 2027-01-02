@@ -14,6 +14,7 @@ export type DaemonServerOptions = {
   appVersion?: string
   spawnerExecPath?: string
   providerSpawn?: boolean
+  /** Direct-construction seam for versioned protocol fixtures; never CLI/env configured. */
   protocolVersion?: number
   onIdleShutdown?: () => void
   onRpcShutdown?: () => void

@@ -20,20 +20,14 @@ import { selectDiscoveredSkills } from '../../../skills/sharing/agent-skill-sele
 import { SkillSharePreparationService } from '../../../skills/sharing/skill-share-preparation'
 import { assertTeamAllowsSkillSharing } from '../../../skills/cloud/skill-sharing-team-rule'
 import { RuntimeSkillInstallQueries } from './runtime-skill-install-queries'
-import type {
-  RuntimeSkillCommandSurface,
-  RuntimeSkillCommandHost
-} from './runtime-skill-command-contract'
+import type { RuntimeSkillCommandHost } from './runtime-skill-command-contract'
 import type {
   SkillCloudOptions,
   SkillCloudPublishRequest
 } from '../../../../shared/skills/sharing/skill-cloud-contract'
 import type { SkillCloudService } from '../../../skills/cloud/skill-cloud-package-service'
 
-export class RuntimeSkillCommands
-  extends RuntimeSkillInstallQueries
-  implements RuntimeSkillCommandSurface
-{
+export class RuntimeSkillCommands extends RuntimeSkillInstallQueries {
   private skillCloudService: SkillCloudService | null = null
   private skillShareInProgress = false
 

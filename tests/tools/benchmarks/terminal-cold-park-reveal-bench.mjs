@@ -3,12 +3,9 @@
 // Shorten delay with MIO_E2E_TERMINAL_PARKING_DELAY_MS and confirm parking before measurement.
 // Report switch→activation, bound PTY, and two-rAF settle (frame proxy, not pixel proof).
 
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
-import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
 import {
   collectRendererDiagnostics,
   connectToApp,
@@ -19,17 +16,23 @@ import {
   waitForStoreReady
 } from '../../../config/scripts/windows-apphang-repro/electron-dev-session.mjs'
 import {
-  createCompletedOnboardingProfile,
-  safeRemoveLocalDirectory
-} from '../../../config/scripts/windows-apphang-repro/wsl-workspace-fixture.mjs'
-import {
+  delay as sleep,
   pollUntil,
   rendererActionTimeoutMs,
-  runWithTimeout,
-  setupTimeoutMs
+  runWithTimeout
 } from '../../../config/scripts/windows-apphang-repro/repro-timing.mjs'
+import {
+  activateWorktreeTerminal,
+  clickWorktreeCard,
+  createLocalRepoFixture,
+  createShortUserDataDirectory,
+  finishTerminalBenchmark,
+  readWorktreePtyId,
+  setupWorkspaces,
+  waitForBoundTerminal,
+  writeScrollback
+} from './terminal-benchmark-fixture.mjs'
 
-const rootDir = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)))
 const scenarioTimeoutMs = 300_000
 
 // Short enough that a tab parks within a few seconds of being hidden, long
@@ -68,188 +71,16 @@ function parseArgs() {
 // Use short ~/.ocpb roots for macOS’s ~104-char Unix socket limit; long tmp paths break daemon startup and snapshot-backed parking.
 const shortRoot = path.join(os.homedir(), '.ocpb')
 
-function createShortUserDataDirectory() {
-  mkdirSync(shortRoot, { recursive: true })
-  const userDataDir = mkdtempSync(path.join(shortRoot, 'ud-'))
-  createCompletedOnboardingProfile(userDataDir)
-  return userDataDir
-}
-
-function git(cwd, ...cmd) {
-  execFileSync('git', cmd, { cwd, stdio: 'pipe' })
-}
-
-function createLocalRepoFixture() {
-  mkdirSync(shortRoot, { recursive: true })
-  const baseDir = mkdtempSync(path.join(shortRoot, 'fx-'))
-  const repoPath = path.join(baseDir, 'repo')
-  mkdirSync(repoPath, { recursive: true })
-  git(repoPath, 'init', '--initial-branch=main')
-  git(repoPath, 'config', 'user.email', 'bench@mio.local')
-  git(repoPath, 'config', 'user.name', 'Mio Bench')
-  writeFileSync(path.join(repoPath, 'README.md'), '# cold-park fixture\n')
-  git(repoPath, 'add', '.')
-  git(repoPath, 'commit', '-m', 'init', '--no-gpg-sign')
-  const worktreePaths = []
-  for (const name of ['wt-one', 'wt-two']) {
-    const worktreePath = path.join(baseDir, name)
-    git(repoPath, 'worktree', 'add', worktreePath, '-b', name)
-    worktreePaths.push(worktreePath)
-  }
-  return { baseDir, repoPath, worktreePaths }
-}
-
-async function setupWorkspaces(page, fixture) {
-  return await runWithTimeout(
-    'fixture registration in Mio',
-    () =>
-      page.evaluate(
-        async ({ repoPath, importedWorktreePaths }) => {
-          const store = window.__store
-          if (!store) {
-            throw new Error('window.__store is unavailable.')
-          }
-          await store.getState().fetchSettings?.()
-          const addResult = await window.api.repos.add({ path: repoPath, kind: 'git' })
-          if ('error' in addResult) {
-            throw new Error(addResult.error)
-          }
-          const owner = store.getState().settings?.activeRuntimeEnvironmentId ?? null
-          await store.getState().fetchRepos({ runtimeEnvironmentId: owner })
-          const state = store.getState()
-          const repo = state.repos.find((c) => c.path === repoPath) ?? addResult.repo
-          await state.updateRepo(repo.id, {
-            externalWorktreeVisibility: 'show',
-            externalWorktreeVisibilityPromptDismissedAt: Date.now(),
-            importedExternalWorktreePaths: importedWorktreePaths,
-            externalWorktreeInboxBaselinePaths: importedWorktreePaths
-          })
-          await store.getState().fetchWorktrees(repo.id, { requireAuthoritative: true })
-          const nextState = store.getState()
-          nextState.setSidebarOpen(true)
-          nextState.setGroupBy('none')
-          nextState.setSortBy('recent')
-          nextState.setShowActiveOnly(false)
-          nextState.setActiveView('terminal')
-          const worktrees = nextState.worktreesByRepo[repo.id] ?? []
-          return {
-            repoId: repo.id,
-            worktrees: worktrees.map((w) => ({
-              id: w.id,
-              path: w.path,
-              displayName: w.displayName,
-              isMainWorktree: w.isMainWorktree
-            }))
-          }
-        },
-        { repoPath: fixture.repoPath, importedWorktreePaths: fixture.worktreePaths }
-      ),
-    setupTimeoutMs
-  )
-}
-
-async function clickWorktreeCard(page, worktreeId) {
-  const rect = await runWithTimeout(
-    `locate worktree card ${worktreeId}`,
-    () =>
-      page.evaluate((id) => {
-        const rows = Array.from(document.querySelectorAll('[data-worktree-id]'))
-        const row = rows.find((c) => c.getAttribute('data-worktree-id') === id)
-        if (!row) {
-          return null
-        }
-        row.scrollIntoView({ block: 'center', inline: 'nearest' })
-        const surface = row.querySelector('[data-worktree-card-surface="true"]') ?? row
-        const bounds = surface.getBoundingClientRect()
-        if (bounds.width <= 0 || bounds.height <= 0) {
-          return null
-        }
-        return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
-      }, worktreeId),
-    rendererActionTimeoutMs
-  )
-  if (!rect) {
-    throw new Error(`Could not find rendered worktree card for ${worktreeId}`)
-  }
-  await runWithTimeout(
-    `click worktree card ${worktreeId}`,
-    () => page.mouse.click(rect.x, rect.y),
-    rendererActionTimeoutMs
-  )
-}
-
-async function activateWorktreeTerminal(page, worktreeId) {
-  await clickWorktreeCard(page, worktreeId)
-  await pollUntil(
-    `active worktree ${worktreeId}`,
-    () =>
-      page.evaluate((id) => {
-        const state = window.__store?.getState?.()
-        return state?.activeWorktreeId === id && state.activeTabType === 'terminal'
-      }, worktreeId),
-    Boolean,
-    30_000
-  )
-}
-
-// Require a bound active PTY before hiding so the starting terminal is warm.
-async function waitForBoundTerminal(page, worktreeId) {
-  return await pollUntil(
-    `pty bound ${worktreeId}`,
-    () =>
-      page.evaluate((id) => {
-        const state = window.__store?.getState?.()
-        const tabId =
-          state?.activeWorktreeId === id && state.activeTabType === 'terminal'
-            ? state.activeTabId
-            : (state?.activeTabIdByWorktree?.[id] ?? null)
-        const manager = tabId ? window.__paneManagers?.get(tabId) : null
-        const pane = manager?.getActivePane?.() ?? manager?.getPanes?.()?.[0] ?? null
-        return pane?.container?.dataset?.ptyId ?? null
-      }, worktreeId),
-    Boolean,
-    30_000,
-    10
-  )
-}
-
 // Fill ~lineCount rows and wait for buffer growth so cold replay measures busy-TUI-sized snapshots; return observed serialized length.
 async function primeScrollback(page, worktreeId, lineCount) {
-  const ptyId = await page.evaluate((id) => {
-    const state = window.__store?.getState?.()
-    const tabId =
-      state?.activeWorktreeId === id && state.activeTabType === 'terminal'
-        ? state.activeTabId
-        : (state?.activeTabIdByWorktree?.[id] ?? null)
-    const manager = tabId ? window.__paneManagers?.get(tabId) : null
-    const pane = manager?.getActivePane?.() ?? manager?.getPanes?.()?.[0] ?? null
-    return pane?.container?.dataset?.ptyId ?? null
-  }, worktreeId)
+  const ptyId = await page.evaluate(readWorktreePtyId, worktreeId)
   if (!ptyId) {
     throw new Error(`No pty to prime for ${worktreeId}`)
   }
   // A single command that emits many numbered 80-col lines. seq is POSIX-ish;
   // fall back handled by awk for portability.
   const cmd = `awk 'BEGIN{for(i=0;i<${lineCount};i++)printf "%04d %s\\n", i, "cold-park-scrollback-priming-line-padding-to-eighty-cols-000000"}'\n`
-  await page.evaluate(({ id, c }) => window.api.pty.write(id, c), { id: ptyId, c: cmd })
-  return await pollUntil(
-    `scrollback primed ${worktreeId}`,
-    () =>
-      page.evaluate((id) => {
-        const state = window.__store?.getState?.()
-        const tabId =
-          state?.activeWorktreeId === id && state.activeTabType === 'terminal'
-            ? state.activeTabId
-            : (state?.activeTabIdByWorktree?.[id] ?? null)
-        const manager = tabId ? window.__paneManagers?.get(tabId) : null
-        const pane = manager?.getActivePane?.() ?? manager?.getPanes?.()?.[0] ?? null
-        const content = pane?.serializeAddon?.serialize?.() ?? ''
-        return content.length
-      }, worktreeId),
-    (len) => Number.isFinite(len) && len > lineCount * 40,
-    20_000,
-    100
-  ).catch(() => 0)
+  return writeScrollback(page, worktreeId, ptyId, cmd, lineCount * 40)
 }
 
 function activeTabIdFor(page, worktreeId) {
@@ -309,8 +140,6 @@ async function timeReveal(page, targetId) {
   const paintSettleMs = Date.now() - t0
   return { activationMs, ptyBindMs, paintSettleMs }
 }
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // Prefer parkedTabIds; without debug wiring require both manager and tab DOM absence after TerminalPane unmount.
 function isTabParked(page, tabId) {
@@ -436,9 +265,9 @@ async function main() {
   let browser = null
   let page = null
   try {
-    fixture = createLocalRepoFixture()
+    fixture = createLocalRepoFixture({ shortRoot, title: 'cold-park' })
     const cdpPort = await pickFreePort()
-    userDataDir = createShortUserDataDirectory()
+    userDataDir = createShortUserDataDirectory(shortRoot)
     // Pass shortened cold/hot retention through launchDevApp so parking is observable.
     process.env.MIO_E2E_TERMINAL_PARKING_DELAY_MS = String(PARK_DELAY_MS)
     console.log(
@@ -538,29 +367,7 @@ async function main() {
       }
       report.appLogsTail = launched.logs.slice(-60)
     }
-    if (!args.keep) {
-      if (fixture) {
-        safeRemoveLocalDirectory(fixture.baseDir, report.cleanupErrors)
-      }
-      if (userDataDir) {
-        safeRemoveLocalDirectory(userDataDir, report.cleanupErrors)
-      }
-    }
-    const stamp = new Date(startedAt).toISOString().replace(/[:.]/g, '-')
-    const reportPath = path.resolve(
-      args.reportPath ??
-        path.join(
-          rootDir,
-          'tests',
-          'tools',
-          'benchmarks',
-          'results',
-          `cold-park-${args.label}-${stamp}.json`
-        )
-    )
-    mkdirSync(path.dirname(reportPath), { recursive: true })
-    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`)
-    console.log(`[cold-park] report=${reportPath}`)
+    finishTerminalBenchmark('cold-park', { args, report, fixture, userDataDir })
     const coldArm = report.summaries.find((s) => s.name === 'cold')
     if (coldArm && coldArm.parkedConfirmed < coldArm.samples) {
       console.log(

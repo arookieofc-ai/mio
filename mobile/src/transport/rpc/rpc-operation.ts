@@ -244,3 +244,81 @@ export function bindDeferredRpcOperation<
     }
   })
 }
+
+type DeferredRpcDefinition<
+  Method extends RpcMethodName,
+  Variant extends string,
+  Value,
+  Raw = unknown
+> = {
+  name?: string
+  method: Method
+  read: RpcCompatibleReader<Raw, Variant, Value>
+}
+
+/** The caller decides when to interpret the reply, even when the transport settles immediately. */
+export const deferredRpc = Object.freeze({
+  requireResultOrThrowMessage<Method extends RpcMethodName, Variant extends string, Value>({
+    method,
+    name = method,
+    read
+  }: DeferredRpcDefinition<Method, Variant, Value>) {
+    return bindDeferredRpcOperation(
+      defineRpcOperation({
+        name,
+        method,
+        acceptance: 'require-result-or-throw-message',
+        barrier: 'after-caller-barrier',
+        read
+      })
+    )
+  },
+
+  successOrSkip<Method extends RpcMethodName, Variant extends string, Value>({
+    method,
+    name = method,
+    read
+  }: DeferredRpcDefinition<Method, Variant, Value>) {
+    return bindDeferredRpcOperation(
+      defineRpcOperation({
+        name,
+        method,
+        acceptance: 'success-result-or-skip',
+        barrier: 'after-caller-barrier',
+        read
+      })
+    )
+  },
+
+  requireResultOrThrow<Method extends RpcMethodName, Variant extends string, Value>({
+    method,
+    name = method,
+    read
+  }: DeferredRpcDefinition<Method, Variant, Value>) {
+    return bindDeferredRpcOperation(
+      defineRpcOperation({
+        name,
+        method,
+        acceptance: 'require-result-or-throw',
+        barrier: 'after-caller-barrier',
+        read
+      })
+    )
+  },
+
+  objectOrNull<Method extends RpcMethodName, Variant extends string, Value>({
+    method,
+    name = method,
+    read
+  }: DeferredRpcDefinition<Method, Variant, Value, Record<string, unknown>>) {
+    return bindDeferredRpcOperation(
+      defineRpcOperation({
+        name,
+        method,
+        acceptance: 'object-result-or-null',
+        barrier: 'after-caller-barrier',
+        read
+      })
+    )
+  }
+})

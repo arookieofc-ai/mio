@@ -1,5 +1,5 @@
 import { GENERAL_SETTING_ANCHORS } from '../general/general-setting-anchors'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import {
   normalizeEditorEndOfLine,
   type EditorEndOfLine
@@ -30,10 +30,7 @@ export function getEndOfLineSearchEntry(t: Translate = translate) {
 export function EditorEndOfLineSetting({
   settings,
   updateSettings
-}: {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
-}): React.JSX.Element {
+}: SettingsBinding): React.JSX.Element {
   const t = useTranslate()
   const entry = getEndOfLineSearchEntry(t)
   return (

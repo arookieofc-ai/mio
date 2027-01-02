@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../../../../src/shared/events/void-listeners'
 import { parseMioSessionAddress } from '../../../../../../src/shared/agent-session/identity/mio-session-address'
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react'
 import type { MobileSessionTab } from '../../../tabs/mobile-session-tabs'
@@ -33,7 +34,7 @@ export function createMobileAgentMessageSource(hostKey?: string, worktreeId?: st
   >()
   let now = 0
   const views = new WeakMap<Sender, AgentMessageSenderView>()
-  const listeners = new Set<() => void>()
+  const { notify, subscribe } = createVoidListeners()
   return {
     hostKey: hostKey ?? '',
     locatedWorktree(sender: Sender, _dispatchId?: string) {
@@ -79,14 +80,9 @@ export function createMobileAgentMessageSource(hostKey?: string, worktreeId?: st
       tabs = nextTabs
       terminals = nextTerminals
       now = nextNow
-      listeners.forEach((notify) => notify())
+      notify()
     },
-    subscribe(notify: () => void) {
-      listeners.add(notify)
-      return () => {
-        listeners.delete(notify)
-      }
-    },
+    subscribe,
     name(sender: Sender): string | null {
       const tab = indexed.get(senderKey(sender))?.tab
       return resolveAgentMessageSenderName({

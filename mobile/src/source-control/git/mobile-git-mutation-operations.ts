@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import type { TextGenerationFailureFields } from '../../../../src/shared/text-generation/text-generation-failure-copy'
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 
 export type MobileGenerateCommitMessageResult =
@@ -19,48 +19,32 @@ const gitCommitOutcomeSchema = z
   .nullish()
   .transform((value) => ({ success: value?.success, error: value?.error }))
 
-export const gitCommitRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.commit-staged',
-    method: 'git.commit',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('commit-outcome', gitCommitOutcomeSchema)
-  })
-)
+export const gitCommitRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.commit-staged',
+  method: 'git.commit',
+  read: rpcResultVariant('commit-outcome', gitCommitOutcomeSchema)
+})
 
 // Only acceptance is consumed; requiring unread payload fields would reject compatible hosts.
 const unreadPayload = z.unknown()
 
-export const gitPushRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.push-branch',
-    method: 'git.push',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('push-accepted', unreadPayload)
-  })
-)
+export const gitPushRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.push-branch',
+  method: 'git.push',
+  read: rpcResultVariant('push-accepted', unreadPayload)
+})
 
-export const gitFastForwardRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.fast-forward-branch',
-    method: 'git.fastForward',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('fast-forward-accepted', unreadPayload)
-  })
-)
+export const gitFastForwardRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.fast-forward-branch',
+  method: 'git.fastForward',
+  read: rpcResultVariant('fast-forward-accepted', unreadPayload)
+})
 
-export const gitBulkStageRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.bulk-stage',
-    method: 'git.bulkStage',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('stage-accepted', unreadPayload)
-  })
-)
+export const gitBulkStageRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.bulk-stage',
+  method: 'git.bulkStage',
+  read: rpcResultVariant('stage-accepted', unreadPayload)
+})
 
 const GENERATE_FAILED = 'Failed to generate commit message'
 
@@ -108,25 +92,17 @@ const generatedCommitMessageSchema: z.ZodType<MobileGenerateCommitMessageResult,
   ])
   .catch({ success: false, error: NO_MESSAGE_GENERATED })
 
-export const gitGenerateCommitMessageRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.generate-commit-message',
-    method: 'git.generateCommitMessage',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('generated-commit-message', generatedCommitMessageSchema)
-  })
-)
+export const gitGenerateCommitMessageRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.generate-commit-message',
+  method: 'git.generateCommitMessage',
+  read: rpcResultVariant('generated-commit-message', generatedCommitMessageSchema)
+})
 
-export const gitCancelGenerateCommitMessageRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.cancel-generate-commit-message-or-skip',
-    method: 'git.cancelGenerateCommitMessage',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('cancel-accepted', unreadPayload)
-  })
-)
+export const gitCancelGenerateCommitMessageRun = deferredRpc.successOrSkip({
+  name: 'git.cancel-generate-commit-message-or-skip',
+  method: 'git.cancelGenerateCommitMessage',
+  read: rpcResultVariant('cancel-accepted', unreadPayload)
+})
 
 export type MobileGeneratedPullRequestFields = {
   base: string
@@ -172,22 +148,14 @@ const generatedPullRequestFieldsSchema: z.ZodType<MobileGeneratePullRequestField
     ])
     .catch({ success: false, error: NO_FIELDS_GENERATED })
 
-export const gitGeneratePullRequestFieldsRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.generate-pull-request-fields',
-    method: 'git.generatePullRequestFields',
-    acceptance: 'require-result-or-throw-message',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('generated-pull-request-fields', generatedPullRequestFieldsSchema)
-  })
-)
+export const gitGeneratePullRequestFieldsRun = deferredRpc.requireResultOrThrowMessage({
+  name: 'git.generate-pull-request-fields',
+  method: 'git.generatePullRequestFields',
+  read: rpcResultVariant('generated-pull-request-fields', generatedPullRequestFieldsSchema)
+})
 
-export const gitCancelGeneratePullRequestFieldsRun = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'git.cancel-generate-pull-request-fields-or-skip',
-    method: 'git.cancelGeneratePullRequestFields',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('cancel-accepted', unreadPayload)
-  })
-)
+export const gitCancelGeneratePullRequestFieldsRun = deferredRpc.successOrSkip({
+  name: 'git.cancel-generate-pull-request-fields-or-skip',
+  method: 'git.cancelGeneratePullRequestFields',
+  read: rpcResultVariant('cancel-accepted', unreadPayload)
+})

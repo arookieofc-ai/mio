@@ -1,3 +1,4 @@
+import { createVoidListeners } from '../../../src/shared/events/void-listeners'
 import {
   createContext,
   useContext,
@@ -25,20 +26,10 @@ type RailContent = { owner: SideRailOwner; node: ReactNode }
 
 function createRailStore() {
   let content: RailContent | null = null
-  const listeners = new Set<() => void>()
-  const notify = () => {
-    for (const listener of listeners) {
-      listener()
-    }
-  }
+  const { notify, subscribe } = createVoidListeners()
   return {
     read: () => content,
-    subscribe: (listener: () => void) => {
-      listeners.add(listener)
-      return () => {
-        listeners.delete(listener)
-      }
-    },
+    subscribe,
     show: (owner: SideRailOwner, node: ReactNode) => {
       content = { owner, node }
       notify()

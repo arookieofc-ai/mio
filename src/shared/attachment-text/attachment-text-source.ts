@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject } from '../schema/lazy-zod-schema'
 import { attachmentTextSegments } from './attachment-text-segments'
 
 import { waitForPromiseWithSignal } from '../concurrency/abort-signal-reason'
@@ -15,15 +15,13 @@ export type AttachmentTextRequest = {
   length: number
   expectedSnapshot?: string
 }
-export const attachmentTextChunkSchema = lazyZodSchema(() =>
-  z.object({
-    snapshot: z.string().regex(/^[a-f0-9]{64}$/),
-    size: z.number().int().nonnegative().max(AGENT_SESSION_ATTACHMENT_MAX_BYTES),
-    contentBase64: z.string().max(Math.ceil(MAX_FILE_RANGE_READ_BYTES / 3) * 4),
-    bytesRead: z.number().int().nonnegative().max(MAX_FILE_RANGE_READ_BYTES),
-    eof: z.boolean()
-  })
-)
+export const attachmentTextChunkSchema = lazyZodObject(() => ({
+  snapshot: z.string().regex(/^[a-f0-9]{64}$/),
+  size: z.number().int().nonnegative().max(AGENT_SESSION_ATTACHMENT_MAX_BYTES),
+  contentBase64: z.string().max(Math.ceil(MAX_FILE_RANGE_READ_BYTES / 3) * 4),
+  bytesRead: z.number().int().nonnegative().max(MAX_FILE_RANGE_READ_BYTES),
+  eof: z.boolean()
+}))
 export type AttachmentTextChunk = z.infer<typeof attachmentTextChunkSchema>
 export type AttachmentTextRead = ((
   request: AttachmentTextRequest,

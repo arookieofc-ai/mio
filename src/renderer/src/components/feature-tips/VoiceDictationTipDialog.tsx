@@ -1,5 +1,4 @@
 import { useRef, type JSX } from 'react'
-import type { FeatureTip } from '../../../../shared/feature-education/feature-tips'
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useShortcutKeyDetails } from '@/lib/keyboard/useShortcutLabel'
@@ -9,6 +8,7 @@ import { Trans } from 'react-i18next'
 import { FeatureTipActions } from './FeatureTipActions'
 import { getLocalizedFeatureTipCopy } from './feature-tip-localized-copy'
 import {
+  type FeatureTipPromptProps,
   FeatureTipDialogFrame,
   FeatureTipLabel,
   FeatureTipSettingsLine
@@ -23,13 +23,7 @@ export function VoiceDictationTipDialog({
   onPrimaryAction,
   onSkip,
   onVoiceSettingsClick
-}: {
-  open: boolean
-  tip: FeatureTip
-  primaryBusy: boolean
-  onOpenChange: (open: boolean) => void
-  onPrimaryAction: () => void
-  onSkip: () => void
+}: FeatureTipPromptProps & {
   onVoiceSettingsClick: () => void
 }): JSX.Element {
   const t = useTranslate()

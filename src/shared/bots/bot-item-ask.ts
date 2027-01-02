@@ -4,7 +4,7 @@
 // Hosts keep the waiting ask that pairing works out from what this file reads, writes or limits: any change
 // to it bumps WAITING_ASK_RULES (src/main/bots/bot-item-waiting-ask-keep.ts).
 import * as z from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../schema/lazy-zod-schema'
 import { markdownPlainLine } from '../markdown/markdown-plain-line'
 import { BOT_ITEM_LIMITS, type BotItem } from './bot-items'
 
@@ -22,12 +22,10 @@ function distinct(values: readonly string[]): boolean {
   return new Set(values).size === values.length
 }
 
-const OptionSchema = lazyZodSchema(() =>
-  z.object({
-    label: z.string().trim().min(1, 'An option needs its label.').max(L.label),
-    detail: z.string().trim().max(L.detail).optional()
-  })
-)
+const OptionSchema = lazyZodObject(() => ({
+  label: z.string().trim().min(1, 'An option needs its label.').max(L.label),
+  detail: z.string().trim().max(L.detail).optional()
+}))
 
 const QuestionSchema = lazyZodSchema(() =>
   z
@@ -50,20 +48,18 @@ const QuestionSchema = lazyZodSchema(() =>
     )
 )
 
-export const BotItemAskSchema = lazyZodSchema(() =>
-  z.object({
-    /** The agent's own words around the decisions (`--comment`). */
-    context: z.string().trim().max(BOT_ITEM_LIMITS.text).optional(),
-    questions: z
-      .array(QuestionSchema)
-      .min(1)
-      .max(L.questions, `An ask takes up to ${L.questions} decisions.`)
-      .refine(
-        (questions) => distinct(questions.map((question) => question.prompt)),
-        'Each decision needs its own question.'
-      )
-  })
-)
+export const BotItemAskSchema = lazyZodObject(() => ({
+  /** The agent's own words around the decisions (`--comment`). */
+  context: z.string().trim().max(BOT_ITEM_LIMITS.text).optional(),
+  questions: z
+    .array(QuestionSchema)
+    .min(1)
+    .max(L.questions, `An ask takes up to ${L.questions} decisions.`)
+    .refine(
+      (questions) => distinct(questions.map((question) => question.prompt)),
+      'Each decision needs its own question.'
+    )
+}))
 
 export type BotItemAsk = z.infer<typeof BotItemAskSchema>
 

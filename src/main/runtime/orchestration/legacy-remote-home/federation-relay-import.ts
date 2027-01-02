@@ -130,12 +130,10 @@ export function importFederatedRelayItem(
   }
 }
 
-export type FederationRelayImportMethods = {
-  importFederatedRelayItem: typeof importFederatedRelayItem
+export function federationRelayImportMethods() {
+  return {
+    importFederatedRelayItem
+  }
 }
 
-export function attachFederationRelayImport(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, {
-    importFederatedRelayItem
-  })
-}
+export type FederationRelayImportMethods = ReturnType<typeof federationRelayImportMethods>

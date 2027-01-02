@@ -5,43 +5,33 @@ import {
   BotLinearWorkspace
 } from '../../../../shared/rpc-contract/bots-connector-setup-params'
 import { clearWorkspaceLogin } from '../../../linear/accounts/linear-login-store'
-import { defineMethod } from '../core'
+import { accountsAdminMethod } from './method-by-permission'
 import { withHostCloudClient } from './bots-slack'
 
 export const BOT_LINEAR_METHODS = [
-  defineMethod({
-    name: 'bots.linear.state',
-    permission: 'accounts-admin',
-    params: null,
-    handler: async (_params, context) =>
-      withHostCloudClient(context, (client) => client.linearState())
-  }),
-  defineMethod({
-    name: 'bots.linear.unlink',
-    permission: 'accounts-admin',
-    params: BotLinearWorkspace,
-    handler: async ({ workspaceId }, context) =>
-      withHostCloudClient(context, async (client) => {
-        const unlinked = await client.unlinkLinear(workspaceId)
-        // The login came with the link; it goes with it.
-        if (unlinked.ok) {
-          await clearWorkspaceLogin(workspaceId)
-        }
-        return unlinked
-      })
-  }),
-  defineMethod({
-    name: 'bots.linear.members',
-    permission: 'accounts-admin',
-    params: BotLinearMembers,
-    handler: async ({ workspaceId, query }, context) =>
+  accountsAdminMethod('bots.linear.state', null, async (_params, context) =>
+    withHostCloudClient(context, (client) => client.linearState())
+  ),
+  accountsAdminMethod('bots.linear.unlink', BotLinearWorkspace, async ({ workspaceId }, context) =>
+    withHostCloudClient(context, async (client) => {
+      const unlinked = await client.unlinkLinear(workspaceId)
+      // The login came with the link; it goes with it.
+      if (unlinked.ok) {
+        await clearWorkspaceLogin(workspaceId)
+      }
+      return unlinked
+    })
+  ),
+  accountsAdminMethod(
+    'bots.linear.members',
+    BotLinearMembers,
+    async ({ workspaceId, query }, context) =>
       withHostCloudClient(context, (client) => client.linearMembers(workspaceId, query))
-  }),
-  defineMethod({
-    name: 'bots.linear.setDefaultBot',
-    permission: 'accounts-admin',
-    params: BotLinearDefaultBot,
-    handler: async ({ workspaceId, botId }, context) =>
+  ),
+  accountsAdminMethod(
+    'bots.linear.setDefaultBot',
+    BotLinearDefaultBot,
+    async ({ workspaceId, botId }, context) =>
       withHostCloudClient(context, (client) => client.setLinearDefaultBot(workspaceId, botId))
-  })
+  )
 ]

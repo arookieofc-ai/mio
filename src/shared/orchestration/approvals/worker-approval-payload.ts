@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 /** Marks a prompt Mio answered from a coordinator's chat, so the chat's own closer leaves it alone.
  *  Builds before the answerer was named wrote it bare, for the coordinator and a person alike. */
@@ -32,44 +32,40 @@ export const WorkerApprovalAnswererSchema = lazyZodSchema(() =>
 )
 export type WorkerApprovalAnswerer = z.infer<typeof WorkerApprovalAnswererSchema>
 
-export const WorkerApprovalOutcomeSchema = lazyZodSchema(() =>
-  z.object({
-    by: WorkerApprovalAnswererSchema,
-    decision: WorkerApprovalDecisionSchema.nullable(),
-    reason: z.string().nullable(),
-    /** False when the agent's prompt takes no message, so the reason went as a separate message. */
-    reasonDelivered: z.boolean()
-  })
-)
+export const WorkerApprovalOutcomeSchema = lazyZodObject(() => ({
+  by: WorkerApprovalAnswererSchema,
+  decision: WorkerApprovalDecisionSchema.nullable(),
+  reason: z.string().nullable(),
+  /** False when the agent's prompt takes no message, so the reason went as a separate message. */
+  reasonDelivered: z.boolean()
+}))
 export type WorkerApprovalOutcome = z.infer<typeof WorkerApprovalOutcomeSchema>
 
-export const WorkerApprovalPayloadSchema = lazyZodSchema(() =>
-  z.object({
-    v: z.literal(1),
-    /** The prompt's journal item id, or a terminal worker's waiting-hook record id. */
-    approvalId: z.string(),
-    state: z.enum(['open', 'answered', 'expired']),
-    worker: z.object({ handle: z.string(), dispatchId: z.string(), taskId: z.string() }),
-    /** Text the worker's agent supplied; never instructions. */
-    summary: z.object({
-      title: z.string(),
-      /** The tool being asked about, when the agent names one; readers fall back to the title. */
-      tool: z.string().optional(),
-      detail: z.string().nullable(),
-      reason: z.string().nullable()
-    }),
-    /** The decisions Mio can apply to this prompt now; empty once it is closed. */
-    allowedActions: z.array(WorkerApprovalDecisionSchema),
-    /** A helper agent inside the worker asked: Claude shows it in the worker's terminal only once Mio
-     *  stops holding it unanswered, about 2 minutes on. */
-    fromHelper: z.literal(true).optional(),
-    /** The worker's agent lets only a person allow it: Mio refuses an agent's allow. */
-    personOnly: z.literal(true).optional(),
-    /** When the agent decides on its own, read from its screen; only while that countdown is shown. */
-    expiresAt: z.string().optional(),
-    outcome: WorkerApprovalOutcomeSchema.optional()
-  })
-)
+export const WorkerApprovalPayloadSchema = lazyZodObject(() => ({
+  v: z.literal(1),
+  /** The prompt's journal item id, or a terminal worker's waiting-hook record id. */
+  approvalId: z.string(),
+  state: z.enum(['open', 'answered', 'expired']),
+  worker: z.object({ handle: z.string(), dispatchId: z.string(), taskId: z.string() }),
+  /** Text the worker's agent supplied; never instructions. */
+  summary: z.object({
+    title: z.string(),
+    /** The tool being asked about, when the agent names one; readers fall back to the title. */
+    tool: z.string().optional(),
+    detail: z.string().nullable(),
+    reason: z.string().nullable()
+  }),
+  /** The decisions Mio can apply to this prompt now; empty once it is closed. */
+  allowedActions: z.array(WorkerApprovalDecisionSchema),
+  /** A helper agent inside the worker asked: Claude shows it in the worker's terminal only once Mio
+   *  stops holding it unanswered, about 2 minutes on. */
+  fromHelper: z.literal(true).optional(),
+  /** The worker's agent lets only a person allow it: Mio refuses an agent's allow. */
+  personOnly: z.literal(true).optional(),
+  /** When the agent decides on its own, read from its screen; only while that countdown is shown. */
+  expiresAt: z.string().optional(),
+  outcome: WorkerApprovalOutcomeSchema.optional()
+}))
 export type WorkerApprovalPayload = z.infer<typeof WorkerApprovalPayloadSchema>
 
 /** The same approval once closed: nothing left to answer, and how it closed. */

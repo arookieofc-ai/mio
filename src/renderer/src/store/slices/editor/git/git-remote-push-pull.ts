@@ -1,8 +1,8 @@
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
-import { gitOperationExecutionHostId, resolveGitOperationTarget } from './git-operation-target'
+import { resolveGitOperationTarget } from './git-operation-target'
 import { toast } from 'sonner'
-import { refreshUpstreamAfterRemoteMutation } from './git-remote-mutation-upstream-refresh'
+import { refreshAfterBranchChange } from './git-remote-mutation-upstream-refresh'
 import {
   fetchRuntimeGit,
   pullRuntimeGit,
@@ -27,18 +27,19 @@ export function createGitRemotePushPull(
       pushTarget,
       options = {}
     ) => {
-      const runtimeTarget = resolveGitOperationTarget(get(), worktreeId, options)
-      // Refresh upstream without awaiting so compound flows stay fast while button labels update before the 3s poll.
+      const target = resolveGitOperationTarget(get(), worktreeId, options)
+      const context = { target, worktreeId, worktreePath, connectionId }
       const endRemoteOperation = get().beginRemoteOperation(
         publish ? 'publish' : options.forceWithLease === true ? 'force_push' : 'push',
         worktreeId
       )
       let shouldRefreshAfterRejectedPush = false
       try {
-        await pushRuntimeGit(
-          { target: runtimeTarget, worktreeId, worktreePath, connectionId },
-          { publish, pushTarget, forceWithLease: options.forceWithLease }
-        )
+        await pushRuntimeGit(context, {
+          publish,
+          pushTarget,
+          forceWithLease: options.forceWithLease
+        })
       } catch (error) {
         shouldRefreshAfterRejectedPush = isNonFastForwardRemoteError(error)
         toast.error(
@@ -52,93 +53,41 @@ export function createGitRemotePushPull(
       } finally {
         endRemoteOperation()
         if (shouldRefreshAfterRejectedPush) {
-          const context = { target: runtimeTarget, worktreeId, worktreePath, connectionId }
           // Why: the rejected push proved the branch moved; fetch first so legacy base-tracking worktrees discover origin/<branch>, then refresh ahead/behind.
           void fetchRuntimeGit(context, pushTarget)
             .catch(() => undefined)
-            .then(() =>
-              refreshUpstreamAfterRemoteMutation(get, {
-                runtimeTarget,
-                worktreeId,
-                worktreePath,
-                connectionId,
-                pushTarget
-              })
-            )
+            .then(() => refreshAfterBranchChange(get, context, pushTarget, false))
         }
       }
-      void refreshUpstreamAfterRemoteMutation(get, {
-        runtimeTarget,
-        worktreeId,
-        worktreePath,
-        connectionId,
-        pushTarget
-      })
-      const refreshGitHubForWorktree = get().refreshGitHubForWorktree
-      if (typeof refreshGitHubForWorktree === 'function') {
-        refreshGitHubForWorktree(
-          worktreeId,
-          gitOperationExecutionHostId(runtimeTarget, connectionId)
-        )
-      }
+      void refreshAfterBranchChange(get, context, pushTarget)
     },
     pullBranch: async (worktreeId, worktreePath, connectionId, pushTarget, options) => {
-      const runtimeTarget = resolveGitOperationTarget(get(), worktreeId, options)
+      const target = resolveGitOperationTarget(get(), worktreeId, options)
+      const context = { target, worktreeId, worktreePath, connectionId }
       const endRemoteOperation = get().beginRemoteOperation('pull', worktreeId)
       try {
-        await pullRuntimeGit(
-          { target: runtimeTarget, worktreeId, worktreePath, connectionId },
-          pushTarget
-        )
+        await pullRuntimeGit(context, pushTarget)
       } catch (error) {
         toast.error(resolveRemoteOperationErrorMessage(error))
         throw error
       } finally {
         endRemoteOperation()
       }
-      void refreshUpstreamAfterRemoteMutation(get, {
-        runtimeTarget,
-        worktreeId,
-        worktreePath,
-        connectionId,
-        pushTarget
-      })
-      const refreshGitHubForWorktree = get().refreshGitHubForWorktree
-      if (typeof refreshGitHubForWorktree === 'function') {
-        refreshGitHubForWorktree(
-          worktreeId,
-          gitOperationExecutionHostId(runtimeTarget, connectionId)
-        )
-      }
+      void refreshAfterBranchChange(get, context, pushTarget)
     },
     fastForwardBranch: async (worktreeId, worktreePath, connectionId, pushTarget, options) => {
-      const runtimeTarget = resolveGitOperationTarget(get(), worktreeId, options)
+      const target = resolveGitOperationTarget(get(), worktreeId, options)
+      const context = { target, worktreeId, worktreePath, connectionId }
       const endRemoteOperation = get().beginRemoteOperation('fast_forward', worktreeId)
       try {
-        await fastForwardRuntimeGit(
-          { target: runtimeTarget, worktreeId, worktreePath, connectionId },
-          pushTarget
-        )
+        await fastForwardRuntimeGit(context, pushTarget)
       } catch (error) {
         toast.error(resolveRemoteOperationErrorMessage(error, { isFastForward: true }))
         throw error
       } finally {
         endRemoteOperation()
       }
-      void refreshUpstreamAfterRemoteMutation(get, {
-        runtimeTarget,
-        worktreeId,
-        worktreePath,
-        connectionId,
-        pushTarget
-      })
-      const refreshGitHubForWorktree = get().refreshGitHubForWorktree
-      if (typeof refreshGitHubForWorktree === 'function') {
-        refreshGitHubForWorktree(
-          worktreeId,
-          gitOperationExecutionHostId(runtimeTarget, connectionId)
-        )
-      }
+      void refreshAfterBranchChange(get, context, pushTarget)
     }
   }
 }

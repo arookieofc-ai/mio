@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../../shared/schema/lazy-zod-schema'
+import { lazyZodObject, lazyZodSchema } from '../../../../../shared/schema/lazy-zod-schema'
 import type { OrchestrationDb } from '../orchestration-db'
 import { workerIdentity, type WorkerIdentity } from '../../workers/identity/worker-identity'
 
@@ -53,13 +53,11 @@ export function readMessageSenderDispatch(
 }
 
 const OptionalText = lazyZodSchema(() => z.string().nullable().catch(null))
-const StoredSenderSnapshot = lazyZodSchema(() =>
-  z.object({
-    title: OptionalText,
-    agent: OptionalText,
-    hostLabel: OptionalText
-  })
-)
+const StoredSenderSnapshot = lazyZodObject(() => ({
+  title: OptionalText,
+  agent: OptionalText,
+  hostLabel: OptionalText
+}))
 
 function parseSenderSnapshot(json: string | null): SenderSnapshot | null {
   try {

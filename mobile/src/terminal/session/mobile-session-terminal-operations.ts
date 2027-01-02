@@ -1,4 +1,4 @@
-import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
+import { deferredRpc } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
 import {
   terminalComposerDraftSchema,
@@ -7,76 +7,44 @@ import {
 import { sessionTerminalInventorySchema } from './mobile-session-terminal-reply-schema'
 import { sessionWriteUnreadReplySchema } from '../../transport/rpc/rpc-uninterpreted-reply-schemas'
 
-export const nativeChatTerminalDraftRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'terminal.native-chat-draft',
-    method: 'terminal.read',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('terminal-composer-draft', terminalComposerDraftSchema)
-  })
-)
+export const nativeChatTerminalDraftRead = deferredRpc.successOrSkip({
+  name: 'terminal.native-chat-draft',
+  method: 'terminal.read',
+  read: rpcResultVariant('terminal-composer-draft', terminalComposerDraftSchema)
+})
 
 // Skip refused inventories as no news; an empty list would erase the existing strip.
-export const sessionTerminalListRead = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'terminal.list',
-    method: 'terminal.list',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('terminal-inventory', sessionTerminalInventorySchema)
-  })
-)
+export const sessionTerminalListRead = deferredRpc.successOrSkip({
+  method: 'terminal.list',
+  read: rpcResultVariant('terminal-inventory', sessionTerminalInventorySchema)
+})
 
 // Keep chat writes distinct from query/accessory responders: losing a reply here means unknown delivery and forbids automatic retry.
-export const nativeChatTerminalWrite = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'terminal.native-chat-write',
-    method: 'terminal.send',
-    acceptance: 'object-result-or-null',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('terminal-send-accepted', terminalSendAcceptedSchema)
-  })
-)
+export const nativeChatTerminalWrite = deferredRpc.objectOrNull({
+  name: 'terminal.native-chat-write',
+  method: 'terminal.send',
+  read: rpcResultVariant('terminal-send-accepted', terminalSendAcceptedSchema)
+})
 
 // Display-mode replies are unread; resize arrives on the existing subscription, and only transport rejection reaches the caller.
-export const terminalDisplayModeSet = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'terminal.set-display-mode-or-skip',
-    method: 'terminal.setDisplayMode',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('terminal-display-mode-set', sessionWriteUnreadReplySchema)
-  })
-)
+export const terminalDisplayModeSet = deferredRpc.successOrSkip({
+  name: 'terminal.set-display-mode-or-skip',
+  method: 'terminal.setDisplayMode',
+  read: rpcResultVariant('terminal-display-mode-set', sessionWriteUnreadReplySchema)
+})
 
-export const sessionTerminalRename = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'terminal.rename',
-    method: 'terminal.rename',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('terminal-renamed', sessionWriteUnreadReplySchema)
-  })
-)
+export const sessionTerminalRename = deferredRpc.successOrSkip({
+  method: 'terminal.rename',
+  read: rpcResultVariant('terminal-renamed', sessionWriteUnreadReplySchema)
+})
 
-export const sessionTerminalClose = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'terminal.close',
-    method: 'terminal.close',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('terminal-closed', sessionWriteUnreadReplySchema)
-  })
-)
+export const sessionTerminalClose = deferredRpc.successOrSkip({
+  method: 'terminal.close',
+  read: rpcResultVariant('terminal-closed', sessionWriteUnreadReplySchema)
+})
 
 // Cutover retry reads raw acceptance/error codes before returning focus/activation replies to callers.
-export const sessionTerminalFocus = bindDeferredRpcOperation(
-  defineRpcOperation({
-    name: 'terminal.focus',
-    method: 'terminal.focus',
-    acceptance: 'success-result-or-skip',
-    barrier: 'after-caller-barrier',
-    read: rpcResultVariant('terminal-focused', sessionWriteUnreadReplySchema)
-  })
-)
+export const sessionTerminalFocus = deferredRpc.successOrSkip({
+  method: 'terminal.focus',
+  read: rpcResultVariant('terminal-focused', sessionWriteUnreadReplySchema)
+})

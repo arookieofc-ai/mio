@@ -1,4 +1,4 @@
-import { defineMethod } from '../../core'
+import { workspaceCall, workspaceMethod } from '../method-by-permission'
 import { assertRpcClipboardTextWriteWithinLimit } from '../../clipboard/rpc-clipboard-text-validation'
 import {
   BrowserTarget,
@@ -27,175 +27,39 @@ import {
 import { MouseClick } from '../../../../../shared/rpc-contract/browser/browser-extras-params'
 
 export const BROWSER_EXTRA_METHODS = [
-  defineMethod({
-    name: 'browser.cookie.get',
-    permission: 'workspace',
-    params: CookieGet,
-    handler: async (params, { runtime }) => runtime.browserCookieGet(params)
+  workspaceCall('browser.cookie.get', CookieGet, 'browserCookieGet'),
+  workspaceCall('browser.cookie.set', CookieSet, 'browserCookieSet'),
+  workspaceCall('browser.cookie.delete', CookieDelete, 'browserCookieDelete'),
+  workspaceCall('browser.viewport', Viewport, 'browserSetViewport'),
+  workspaceCall('browser.geolocation', Geolocation, 'browserSetGeolocation'),
+  workspaceCall('browser.intercept.enable', InterceptEnable, 'browserInterceptEnable'),
+  workspaceCall('browser.intercept.disable', BrowserTarget, 'browserInterceptDisable'),
+  workspaceCall('browser.intercept.list', BrowserTarget, 'browserInterceptList'),
+  workspaceCall('browser.mouseMove', MouseXY, 'browserMouseMove'),
+  workspaceCall('browser.mouseDown', MouseButton, 'browserMouseDown'),
+  workspaceCall('browser.mouseClick', MouseClick, 'browserMouseClick'),
+  workspaceCall('browser.mouseUp', MouseButton, 'browserMouseUp'),
+  workspaceCall('browser.mouseWheel', MouseWheel, 'browserMouseWheel'),
+  workspaceCall('browser.setDevice', SetDevice, 'browserSetDevice'),
+  workspaceCall('browser.setOffline', SetOffline, 'browserSetOffline'),
+  workspaceCall('browser.setHeaders', SetHeaders, 'browserSetHeaders'),
+  workspaceCall('browser.setCredentials', SetCredentials, 'browserSetCredentials'),
+  workspaceCall('browser.setMedia', SetMedia, 'browserSetMedia'),
+  workspaceCall('browser.clipboardRead', BrowserTarget, 'browserClipboardRead'),
+  workspaceMethod('browser.clipboardWrite', ClipboardWrite, async (params, { runtime }) => {
+    await assertRpcClipboardTextWriteWithinLimit(params.text)
+    return runtime.browserClipboardWrite(params)
   }),
-  defineMethod({
-    name: 'browser.cookie.set',
-    permission: 'workspace',
-    params: CookieSet,
-    handler: async (params, { runtime }) => runtime.browserCookieSet(params)
-  }),
-  defineMethod({
-    name: 'browser.cookie.delete',
-    permission: 'workspace',
-    params: CookieDelete,
-    handler: async (params, { runtime }) => runtime.browserCookieDelete(params)
-  }),
-  defineMethod({
-    name: 'browser.viewport',
-    permission: 'workspace',
-    params: Viewport,
-    handler: async (params, { runtime }) => runtime.browserSetViewport(params)
-  }),
-  defineMethod({
-    name: 'browser.geolocation',
-    permission: 'workspace',
-    params: Geolocation,
-    handler: async (params, { runtime }) => runtime.browserSetGeolocation(params)
-  }),
-  defineMethod({
-    name: 'browser.intercept.enable',
-    permission: 'workspace',
-    params: InterceptEnable,
-    handler: async (params, { runtime }) => runtime.browserInterceptEnable(params)
-  }),
-  defineMethod({
-    name: 'browser.intercept.disable',
-    permission: 'workspace',
-    params: BrowserTarget,
-    handler: async (params, { runtime }) => runtime.browserInterceptDisable(params)
-  }),
-  defineMethod({
-    name: 'browser.intercept.list',
-    permission: 'workspace',
-    params: BrowserTarget,
-    handler: async (params, { runtime }) => runtime.browserInterceptList(params)
-  }),
-  defineMethod({
-    name: 'browser.mouseMove',
-    permission: 'workspace',
-    params: MouseXY,
-    handler: async (params, { runtime }) => runtime.browserMouseMove(params)
-  }),
-  defineMethod({
-    name: 'browser.mouseDown',
-    permission: 'workspace',
-    params: MouseButton,
-    handler: async (params, { runtime }) => runtime.browserMouseDown(params)
-  }),
-  defineMethod({
-    name: 'browser.mouseClick',
-    permission: 'workspace',
-    params: MouseClick,
-    handler: async (params, { runtime }) => runtime.browserMouseClick(params)
-  }),
-  defineMethod({
-    name: 'browser.mouseUp',
-    permission: 'workspace',
-    params: MouseButton,
-    handler: async (params, { runtime }) => runtime.browserMouseUp(params)
-  }),
-  defineMethod({
-    name: 'browser.mouseWheel',
-    permission: 'workspace',
-    params: MouseWheel,
-    handler: async (params, { runtime }) => runtime.browserMouseWheel(params)
-  }),
-  defineMethod({
-    name: 'browser.setDevice',
-    permission: 'workspace',
-    params: SetDevice,
-    handler: async (params, { runtime }) => runtime.browserSetDevice(params)
-  }),
-  defineMethod({
-    name: 'browser.setOffline',
-    permission: 'workspace',
-    params: SetOffline,
-    handler: async (params, { runtime }) => runtime.browserSetOffline(params)
-  }),
-  defineMethod({
-    name: 'browser.setHeaders',
-    permission: 'workspace',
-    params: SetHeaders,
-    handler: async (params, { runtime }) => runtime.browserSetHeaders(params)
-  }),
-  defineMethod({
-    name: 'browser.setCredentials',
-    permission: 'workspace',
-    params: SetCredentials,
-    handler: async (params, { runtime }) => runtime.browserSetCredentials(params)
-  }),
-  defineMethod({
-    name: 'browser.setMedia',
-    permission: 'workspace',
-    params: SetMedia,
-    handler: async (params, { runtime }) => runtime.browserSetMedia(params)
-  }),
-  defineMethod({
-    name: 'browser.clipboardRead',
-    permission: 'workspace',
-    params: BrowserTarget,
-    handler: async (params, { runtime }) => runtime.browserClipboardRead(params)
-  }),
-  defineMethod({
-    name: 'browser.clipboardWrite',
-    permission: 'workspace',
-    params: ClipboardWrite,
-    handler: async (params, { runtime }) => {
-      await assertRpcClipboardTextWriteWithinLimit(params.text)
-      return runtime.browserClipboardWrite(params)
-    }
-  }),
-  defineMethod({
-    name: 'browser.dialogAccept',
-    permission: 'workspace',
-    params: DialogAccept,
-    handler: async (params, { runtime }) => runtime.browserDialogAccept(params)
-  }),
-  defineMethod({
-    name: 'browser.dialogDismiss',
-    permission: 'workspace',
-    params: ExpectUrlBrowserTarget,
-    handler: async (params, { runtime }) => runtime.browserDialogDismiss(params)
-  }),
-  defineMethod({
-    name: 'browser.storage.local.get',
-    permission: 'workspace',
-    params: StorageKey,
-    handler: async (params, { runtime }) => runtime.browserStorageLocalGet(params)
-  }),
-  defineMethod({
-    name: 'browser.storage.local.set',
-    permission: 'workspace',
-    params: StorageKeyValue,
-    handler: async (params, { runtime }) => runtime.browserStorageLocalSet(params)
-  }),
-  defineMethod({
-    name: 'browser.storage.local.clear',
-    permission: 'workspace',
-    params: ExpectUrlBrowserTarget,
-    handler: async (params, { runtime }) => runtime.browserStorageLocalClear(params)
-  }),
-  defineMethod({
-    name: 'browser.storage.session.get',
-    permission: 'workspace',
-    params: StorageKey,
-    handler: async (params, { runtime }) => runtime.browserStorageSessionGet(params)
-  }),
-  defineMethod({
-    name: 'browser.storage.session.set',
-    permission: 'workspace',
-    params: StorageKeyValue,
-    handler: async (params, { runtime }) => runtime.browserStorageSessionSet(params)
-  }),
-  defineMethod({
-    name: 'browser.storage.session.clear',
-    permission: 'workspace',
-    params: ExpectUrlBrowserTarget,
-    handler: async (params, { runtime }) => runtime.browserStorageSessionClear(params)
-  })
+  workspaceCall('browser.dialogAccept', DialogAccept, 'browserDialogAccept'),
+  workspaceCall('browser.dialogDismiss', ExpectUrlBrowserTarget, 'browserDialogDismiss'),
+  workspaceCall('browser.storage.local.get', StorageKey, 'browserStorageLocalGet'),
+  workspaceCall('browser.storage.local.set', StorageKeyValue, 'browserStorageLocalSet'),
+  workspaceCall('browser.storage.local.clear', ExpectUrlBrowserTarget, 'browserStorageLocalClear'),
+  workspaceCall('browser.storage.session.get', StorageKey, 'browserStorageSessionGet'),
+  workspaceCall('browser.storage.session.set', StorageKeyValue, 'browserStorageSessionSet'),
+  workspaceCall(
+    'browser.storage.session.clear',
+    ExpectUrlBrowserTarget,
+    'browserStorageSessionClear'
+  )
 ]

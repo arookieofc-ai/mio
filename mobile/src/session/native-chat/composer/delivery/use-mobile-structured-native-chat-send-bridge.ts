@@ -7,9 +7,11 @@ import type {
   MobileNativeChatSendIntent,
   MobileNativeChatSendOutcome
 } from './mobile-native-chat-send'
-import type { MobileNativeChatSendOrigin } from '../../transcript/sending/mobile-native-chat-pending-echo'
-import type { StructuredMobileSendAttachment } from './use-mobile-structured-send-with-outcome'
-import type { AgentJournalSkillRef } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-types'
+import type { MobileNativeChatDraftSendActions } from '../drafts/use-mobile-native-chat-drafts'
+import type {
+  StructuredMobileSend,
+  StructuredMobileSendAttachment
+} from './use-mobile-structured-send-with-outcome'
 import {
   readMobileNativeChatPickedSkills,
   restoreMobileNativeChatPickedSkills
@@ -23,27 +25,20 @@ import { structuredSessionOperationId } from '../../agent-session/structured-ses
 import { isSlashCommandDraft } from '../../../../../../src/shared/native-chat/input/commands/native-chat-slash-commands'
 import { UNCONFIRMED_SEND_RESTORED_MESSAGE } from './use-mobile-native-chat-unconfirmed-sends'
 
-export function useMobileStructuredNativeChatSendBridge(args: {
-  agent: StructuredAgentId | undefined
-  sessionCommands?: readonly AgentSessionSlashCommand[]
-  sendStructured: (
-    text: string,
-    images?: string[],
-    deadline?: number,
-    attachments?: readonly StructuredMobileSendAttachment[],
-    skills?: readonly AgentJournalSkillRef[],
-    intent?: MobileNativeChatSendIntent
-  ) => Promise<MobileNativeChatSendOutcome>
-  captureSendOrigin: (text: string) => MobileNativeChatSendOrigin | null
-  clearDraftForSend: (origin: MobileNativeChatSendOrigin, text: string) => void
-  restoreRejectedDraft: (
-    origin: MobileNativeChatSendOrigin,
-    text: string,
-    options?: { preserveConversationCommands?: boolean }
-  ) => void
-  holdUnconfirmed: MobileStructuredSends['holdUnconfirmed']
-  onSendError: (message: string) => void
-}): {
+type StructuredDraftActions = Pick<
+  MobileNativeChatDraftSendActions,
+  'captureSendOrigin' | 'clearDraftForSend' | 'restoreRejectedDraft'
+>
+
+export function useMobileStructuredNativeChatSendBridge(
+  args: StructuredDraftActions & {
+    agent: StructuredAgentId | undefined
+    sessionCommands?: readonly AgentSessionSlashCommand[]
+    sendStructured: StructuredMobileSend
+    holdUnconfirmed: MobileStructuredSends['holdUnconfirmed']
+    onSendError: (message: string) => void
+  }
+): {
   send: (text: string, images?: string[]) => Promise<boolean>
   sendWithOutcome: (
     text: string,

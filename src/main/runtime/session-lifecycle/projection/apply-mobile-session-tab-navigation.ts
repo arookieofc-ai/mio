@@ -22,10 +22,6 @@ import {
 import { resolveLocalStructuredSessionSnapshotKey } from '../../session-tabs/restoration/mobile-session-structured-alias-merge'
 
 export abstract class MioRuntimeWithApplyMobileSessionTabNavigation extends MioRuntimeWithPerformMobileSessionPtyRecordsRefresh {
-  protected abstract createMobileSessionTabsDelivery(): ReturnType<
-    MobileSessionPublication['createMobileSessionTabsDelivery']
-  >
-
   protected abstract emitMobileSessionTabsSnapshotToClient(
     ...args: Parameters<MobileSessionPublication['emitMobileSessionTabsSnapshotToClient']>
   ): ReturnType<MobileSessionPublication['emitMobileSessionTabsSnapshotToClient']>

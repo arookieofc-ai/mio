@@ -21,25 +21,9 @@ export async function uploadBotAvatar(
     })
     return stampBotHost(ref.hostId, bot)
   } finally {
-    // A lost response can follow a committed write. The next Generate needs the host's revision.
+    // A lost response can follow a committed write.
     await refreshBotHost(ref.hostId)
   }
-}
-
-export async function readBotGenerationRevision(
-  ref: BotRef,
-  catalogRevision: number,
-  catalogEpoch?: string
-): Promise<BotPictureRevision> {
-  const token = await callBotRpc<BotPictureRevision>(ref, 'bots.avatar.read', {
-    botId: ref.id,
-    catalogRevision,
-    catalogEpoch
-  })
-  if (!Number.isSafeInteger(token.revision) || token.revision < 0) {
-    throw new Error('bot_avatar_home_unreadable')
-  }
-  return token
 }
 
 /** The uploaded picture as base64 PNG, or null when the bot has none. */

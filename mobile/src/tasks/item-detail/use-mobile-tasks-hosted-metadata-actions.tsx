@@ -1,7 +1,11 @@
+import { taskMetadataPatch, type TaskMetadataUpdates } from './task-metadata-patch'
 import { translate } from '../../i18n/mobile-i18n'
 import { triggerError } from '../../platform/haptics/haptics'
 import { githubTaskKey, sameGitHubTask, requireGitHubTaskTarget } from './github-task-identity'
-import type { GitlabGithubStatusActionsModel } from './use-mobile-tasks-gitlab-github-status-actions'
+import type {
+  GitlabGithubStatusActionsModel,
+  TaskMetadataActionsInput
+} from './use-mobile-tasks-gitlab-github-status-actions'
 import { useCallback, type Dispatch, type SetStateAction } from 'react'
 import type { TaskItem } from '../mobile-tasks-project-workspace-types'
 import {
@@ -11,25 +15,8 @@ import {
 } from './mobile-task-item-state-operations'
 import { splitCommaList } from './mobile-tasks-reviewer-linear'
 
-export type useMobileTasksHostedMetadataActionsInput = Pick<
-  GitlabGithubStatusActionsModel,
-  | 'claimPublication'
-  | 'actionItem'
-  | 'detailPayload'
-  | 'client'
-  | 'isOtherItemOpen'
-  | 'captureTaskListRefresh'
-  | 'mutatingStatus'
-  | 'setActionItem'
-  | 'setDetailPayload'
-  | 'setError'
-  | 'setItemAddAssigneesDraft'
-  | 'setItemAddLabelsDraft'
-  | 'setItemRemoveAssigneesDraft'
-  | 'setItemRemoveLabelsDraft'
-  | 'setItems'
-  | 'tryBeginMutation'
->
+export type useMobileTasksHostedMetadataActionsInput = TaskMetadataActionsInput &
+  Pick<GitlabGithubStatusActionsModel, 'actionItem' | 'mutatingStatus'>
 
 export function useMobileTasksHostedMetadataActions<
   Model extends useMobileTasksHostedMetadataActionsInput
@@ -98,24 +85,15 @@ export function useMobileTasksHostedMetadataActions<
           return
         }
         if (nextTitle !== undefined) {
-          setActionItem((current) =>
-            sameGitHubTask(current, item)
-              ? {
-                  ...current,
-                  title: nextTitle,
-                  source: { ...current.source, title: nextTitle }
-                }
-              : current
-          )
+          const rename = (current: Extract<TaskItem, { provider: 'github' }>) => ({
+            ...current,
+            title: nextTitle,
+            source: { ...current.source, title: nextTitle }
+          })
+          setActionItem((current) => (sameGitHubTask(current, item) ? rename(current) : current))
           setItems((current) =>
             current.map((candidate) =>
-              sameGitHubTask(candidate, item)
-                ? {
-                    ...candidate,
-                    title: nextTitle,
-                    source: { ...candidate.source, title: nextTitle }
-                  }
-                : candidate
+              sameGitHubTask(candidate, item) ? rename(candidate) : candidate
             )
           )
         }
@@ -149,14 +127,7 @@ export function useMobileTasksHostedMetadataActions<
   const updateGitLabIssueMetadata = useCallback(
     async (
       item: Extract<TaskItem, { provider: 'gitlab' }>,
-      updates: {
-        title?: string
-        body?: string
-        addLabels?: string[]
-        removeLabels?: string[]
-        addAssignees?: string[]
-        removeAssignees?: string[]
-      }
+      updates: TaskMetadataUpdates
     ): Promise<void> => {
       if (!client) {
         return
@@ -206,72 +177,14 @@ export function useMobileTasksHostedMetadataActions<
               translate('tasks.itemActions.updateGitLabItemFailed', 'Failed to update GitLab item')
           )
         }
-        const nextLabels = [
-          ...new Set([
-            ...(detailPayload?.provider === 'gitlab'
-              ? detailPayload.labels.filter(
-                  (label) => !(updates.removeLabels ?? []).includes(label)
-                )
-              : item.source.labels.filter(
-                  (label) => !(updates.removeLabels ?? []).includes(label)
-                )),
-            ...(updates.addLabels ?? [])
-          ])
-        ]
-        const nextAssignees =
-          detailPayload?.provider === 'gitlab'
-            ? [
-                ...new Set([
-                  ...detailPayload.assignees.filter(
-                    (login) => !(updates.removeAssignees ?? []).includes(login)
-                  ),
-                  ...(updates.addAssignees ?? [])
-                ])
-              ]
-            : undefined
-        const nextTitle = updates.title?.trim()
-        setActionItem((current) =>
-          current?.provider === 'gitlab' && current.source.id === item.source.id
-            ? {
-                ...current,
-                ...(nextTitle ? { title: nextTitle } : {}),
-                source: {
-                  ...current.source,
-                  ...(nextTitle ? { title: nextTitle } : {}),
-                  labels: nextLabels
-                }
-              }
-            : current
-        )
-        setItems((current) =>
-          current.map((candidate) =>
-            candidate.provider === 'gitlab' && candidate.source.id === item.source.id
-              ? {
-                  ...candidate,
-                  ...(nextTitle ? { title: nextTitle } : {}),
-                  source: {
-                    ...candidate.source,
-                    ...(nextTitle ? { title: nextTitle } : {}),
-                    labels: nextLabels
-                  }
-                }
-              : candidate
-          )
-        )
+        const { patchItem, patchDetail } = taskMetadataPatch(item, detailPayload, updates)
+        setActionItem(patchItem)
+        setItems((current) => current.map(patchItem))
         refreshList(undefined, 'gitlab')
         if (!isCurrent()) {
           return
         }
-        setDetailPayload((current) =>
-          current?.provider === 'gitlab'
-            ? {
-                ...current,
-                labels: nextLabels,
-                ...(updates.body !== undefined ? { body: updates.body } : {}),
-                ...(nextAssignees ? { assignees: nextAssignees } : {})
-              }
-            : current
-        )
+        setDetailPayload(patchDetail)
         clearSentDraft(setItemAddLabelsDraft, updates.addLabels)
         clearSentDraft(setItemRemoveLabelsDraft, updates.removeLabels)
         if (item.source.type === 'issue') {

@@ -1,4 +1,5 @@
 import { taskProviderFailure } from '../../../shared/work-items/task-provider-failure'
+import { runLinearMutation } from '../requests/linear-mutation'
 import type {
   LinearProjectDetail,
   LinearProjectSummary
@@ -202,13 +203,7 @@ export async function createProject(
   input: LinearProjectCreateInput,
   workspaceId?: string | null
 ): Promise<{ ok: true; project: LinearProjectDetail } | { ok: false; error: string }> {
-  const entry = (await getClients(workspaceId))[0]
-  if (!entry) {
-    return taskProviderFailure('linear.notConnected', 'Not connected to Linear')
-  }
-
-  await acquire()
-  try {
+  return runLinearMutation(workspaceId, async (entry) => {
     const result = await entry.client.client.rawRequest<
       ProjectMutationResponse,
       LinearRawVariables
@@ -219,14 +214,5 @@ export async function createProject(
       return taskProviderFailure('linear.projectCreateFailed', 'Linear project create failed')
     }
     return { ok: true, project: mapProjectDetailForWorkspace(entry, project) }
-  } catch (error) {
-    if (isAuthError(error)) {
-      await clearToken(entry.workspace.id)
-      throw error
-    }
-    const message = error instanceof Error ? error.message : String(error)
-    return { ok: false, error: message }
-  } finally {
-    release()
-  }
+  })
 }

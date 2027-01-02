@@ -3,6 +3,7 @@ import { terminalCreateFeatureRequirement } from '../../startup/agent-launch-fea
 import { terminalImageViewerSupported } from '../../../terminal/launch/terminal-image-viewer-env'
 import { TERMINAL_WORKSPACE_STOP_METHODS } from './terminal-workspace-stop-methods'
 import { MIO_SIDEBAR_INPUTS_IS_MAIN } from '../../../../../shared/sidebar-list/feed/sidebar-inputs-switch'
+import { workspaceMethod } from '../method-by-permission'
 import { defineMethod } from '../../core'
 import { TERMINAL_REVEAL_METHODS } from './terminal-reveal-methods'
 import {
@@ -23,18 +24,13 @@ import { TerminalResizeForClient } from '../../../../../shared/rpc-contract/term
 import { readLaunchSessionOptions } from '../../../../../shared/agent-launch/startup/launch-session-options'
 
 export const TERMINAL_LIFECYCLE_METHODS = [
-  defineMethod({
-    name: 'terminal.wait',
-    permission: 'workspace',
-    params: TerminalWait,
-    handler: async (params, { runtime, signal }) => ({
-      wait: await runtime.waitForTerminal(params.terminal, {
-        condition: params.for,
-        timeoutMs: params.timeoutMs,
-        signal
-      })
+  workspaceMethod('terminal.wait', TerminalWait, async (params, { runtime, signal }) => ({
+    wait: await runtime.waitForTerminal(params.terminal, {
+      condition: params.for,
+      timeoutMs: params.timeoutMs,
+      signal
     })
-  }),
+  })),
   defineMethod({
     name: 'terminal.create',
     requires: terminalCreateFeatureRequirement,
@@ -148,52 +144,46 @@ export const TERMINAL_LIFECYCLE_METHODS = [
       return { terminal: publicTerminal }
     }
   }),
-  defineMethod({
-    name: 'terminal.split',
-    permission: 'workspace',
-    params: TerminalSplit,
-    handler: async (params, context) => {
-      const { runtime, caller } = context
-      const viewerSupported = terminalImageViewerSupported(context)
-      const viewer =
-        viewerSupported === undefined ? {} : { terminalImageViewerSupported: viewerSupported }
-      if (params.pane && !params.terminal) {
-        return {
-          split: await runtime.splitTerminalPane(params.pane, {
-            direction: params.direction ?? 'horizontal',
-            newLeafId: params.newLeafId,
-            cwd: params.cwd,
-            initialSize: params.initialSize,
-            command: params.command,
-            env: params.env,
-            ...viewer,
-            // The window's split shows why its start failed, as its own spawn did.
-            keepPaneOnStartFailure: true,
-            wslUserAct: true
-          })
-        }
+  workspaceMethod('terminal.split', TerminalSplit, async (params, context) => {
+    const { runtime, caller } = context
+    const viewerSupported = terminalImageViewerSupported(context)
+    const viewer =
+      viewerSupported === undefined ? {} : { terminalImageViewerSupported: viewerSupported }
+    if (params.pane && !params.terminal) {
+      return {
+        split: await runtime.splitTerminalPane(params.pane, {
+          direction: params.direction ?? 'horizontal',
+          newLeafId: params.newLeafId,
+          cwd: params.cwd,
+          initialSize: params.initialSize,
+          command: params.command,
+          env: params.env,
+          ...viewer,
+          // The window's split shows why its start failed, as its own spawn did.
+          keepPaneOnStartFailure: true,
+          wslUserAct: true
+        })
       }
-      // The schema requires a handle when no pane is named.
-      const split = await runtime.splitTerminal(params.terminal ?? '', {
-        direction: params.direction,
-        command: params.command,
-        env: params.env,
-        ...viewer,
-        telemetrySource: params.telemetrySource,
-        retrySplit: params.retrySplit,
-        ...(caller?.kind === 'local-cli' ? { activate: false } : {}),
-        wslUserAct: true
-      })
-      bindCreatedTerminal(runtime, context, split.handle, params.keepOpen === true)
-      return { split }
     }
+    // The schema requires a handle when no pane is named.
+    const split = await runtime.splitTerminal(params.terminal ?? '', {
+      direction: params.direction,
+      command: params.command,
+      env: params.env,
+      ...viewer,
+      telemetrySource: params.telemetrySource,
+      retrySplit: params.retrySplit,
+      ...(caller?.kind === 'local-cli' ? { activate: false } : {}),
+      wslUserAct: true
+    })
+    bindCreatedTerminal(runtime, context, split.handle, params.keepOpen === true)
+    return { split }
   }),
   ...TERMINAL_WORKSPACE_STOP_METHODS,
-  defineMethod({
-    name: 'terminal.resizeForClient',
-    permission: 'workspace',
-    params: TerminalResizeForClient,
-    handler: async (params, { runtime }) => {
+  workspaceMethod(
+    'terminal.resizeForClient',
+    TerminalResizeForClient,
+    async (params, { runtime }) => {
       // Reject stale handles before resize can reach the wrong PTY (#7718).
       const leaf = runtime.resolveLiveLeafForHandle(params.terminal)
       if (!leaf?.ptyId) {
@@ -213,68 +203,51 @@ export const TERMINAL_LIFECYCLE_METHODS = [
         }
       }
     }
-  }),
-  defineMethod({
-    name: 'terminal.focus',
-    permission: 'workspace',
-    params: TerminalFocus,
-    handler: async (params, { runtime, clientKind }) => ({
-      focus: await runtime.focusTerminal(params.terminal, {
-        navigateHost: navigationTargetsHost(
-          resolveRuntimeNavigationTarget({ navigation: params.navigation, clientKind })
-        )
-      })
+  ),
+  workspaceMethod('terminal.focus', TerminalFocus, async (params, { runtime, clientKind }) => ({
+    focus: await runtime.focusTerminal(params.terminal, {
+      navigateHost: navigationTargetsHost(
+        resolveRuntimeNavigationTarget({ navigation: params.navigation, clientKind })
+      )
     })
-  }),
+  })),
   ...TERMINAL_REVEAL_METHODS,
-  defineMethod({
-    name: 'terminal.close',
-    permission: 'workspace',
-    params: TerminalHandle,
-    handler: async (params, context) => ({
-      close: await withTerminalCloseAttribution(
-        'terminal.close',
-        context,
-        'terminal',
-        params.terminal,
-        () => context.runtime.closeTerminal(params.terminal)
-      )
-    })
-  }),
-  defineMethod({
-    name: 'terminal.closeTab',
-    permission: 'workspace',
-    params: TerminalHandle,
-    handler: async (params, context) => ({
-      close: await withTerminalCloseAttribution(
-        'terminal.closeTab',
-        context,
-        'terminal-tab',
-        params.terminal,
-        () => context.runtime.closeTerminalTab(params.terminal)
-      )
-    })
-  }),
-  defineMethod({
-    name: 'agentTeams.tmuxCompat',
-    permission: 'workspace',
-    params: AgentTeamsTmuxCompat,
-    handler: async (params, { runtime, signal }) => ({
+  workspaceMethod('terminal.close', TerminalHandle, async (params, context) => ({
+    close: await withTerminalCloseAttribution(
+      'terminal.close',
+      context,
+      'terminal',
+      params.terminal,
+      () => context.runtime.closeTerminal(params.terminal)
+    )
+  })),
+  workspaceMethod('terminal.closeTab', TerminalHandle, async (params, context) => ({
+    close: await withTerminalCloseAttribution(
+      'terminal.closeTab',
+      context,
+      'terminal-tab',
+      params.terminal,
+      () => context.runtime.closeTerminalTab(params.terminal)
+    )
+  })),
+  workspaceMethod(
+    'agentTeams.tmuxCompat',
+    AgentTeamsTmuxCompat,
+    async (params, { runtime, signal }) => ({
       tmux: await runtime.handleAgentTeamsTmuxCompat(params, signal)
     })
-  }),
-  defineMethod({
-    name: 'agentTeams.prepareLaunch',
-    permission: 'workspace',
-    params: AgentTeamsPrepareLaunch,
-    handler: async (params, { runtime }) => ({
+  ),
+  workspaceMethod(
+    'agentTeams.prepareLaunch',
+    AgentTeamsPrepareLaunch,
+    async (params, { runtime }) => ({
       launch: await runtime.prepareClaudeAgentTeamsLeader({
         paneKey: params.paneKey,
         baseEnv: params.env,
         prepareAuth: params.prepareAuth
       })
     })
-  })
+  )
 ]
 
 // Binding is best effort: a terminal that could not be bound still opens, as it always has.

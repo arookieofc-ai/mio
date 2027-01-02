@@ -33,23 +33,14 @@ export type AgentSessionFailedAcquisitionSettlement = {
 export type AgentSessionFailedPostAcquisitionAttachmentSettlement =
   AgentSessionFailedAcquisitionSettlement
 
+type AcquisitionPhase = 'reserved' | 'attached'
+
 /** Settled attaches must not strand reservations in new-owner-proving. */
 export function settleFailedAgentSessionAcquisition(
   state: AgentSessionStoreState,
   args: AgentSessionFailedAcquisitionSettlement
 ): AgentSessionRecord {
-  const operation = state.operations.get(agentSessionOperationKey(args.callerKey, args.operationId))
-  if (!operation || operation.outcome.status !== 'pending') {
-    throw new Error('agent_session_operation_conflict')
-  }
-  const record = state.records.get(args.sessionId)
-  if (!record) {
-    throw new Error('agent_session_identity_required')
-  }
-  const next = settleFailedLease(record, args)
-  state.records.set(args.sessionId, next)
-  state.operations = settleAgentSessionOperation(state.operations, args)
-  return next
+  return settleFailedAcquisition(state, args, 'reserved')
 }
 
 /** Native-owner proof still needs journal attachment before publication. */
@@ -57,6 +48,14 @@ export function settleFailedAgentSessionPostAcquisitionAttachment(
   state: AgentSessionStoreState,
   args: AgentSessionFailedPostAcquisitionAttachmentSettlement
 ): AgentSessionRecord {
+  return settleFailedAcquisition(state, args, 'attached')
+}
+
+function settleFailedAcquisition(
+  state: AgentSessionStoreState,
+  args: AgentSessionFailedAcquisitionSettlement,
+  phase: AcquisitionPhase
+): AgentSessionRecord {
   const operation = state.operations.get(agentSessionOperationKey(args.callerKey, args.operationId))
   if (!operation || operation.outcome.status !== 'pending') {
     throw new Error('agent_session_operation_conflict')
@@ -65,44 +64,7 @@ export function settleFailedAgentSessionPostAcquisitionAttachment(
   if (!record) {
     throw new Error('agent_session_identity_required')
   }
-  assertFence(record.lease, args.fence)
-  if (
-    record.lease.claimStatus !== 'live' ||
-    record.lease.handoffStage !== null ||
-    record.lease.ownerProcess?.spawnToken !== args.spawnToken ||
-    record.lease.reservedSpawnToken !== args.spawnToken
-  ) {
-    throw new Error('agent_session_ownership_unknown')
-  }
-  const next =
-    args.exitProof === 'unproven'
-      ? {
-          ...withLease(record, {
-            ...record.lease,
-            handoffStage: 'recovering',
-            handoffOperationId: null
-          }),
-          updatedAt: args.now
-        }
-      : withLease(record, {
-          ...record.lease,
-          runtimeFence: nextAgentSessionFence(record.lease),
-          handoffStage: null,
-          ownerProcess: null,
-          reservedSpawnToken: null,
-          claimStatus: 'released',
-          lastRenewedAt: args.now,
-          handoffOperationId: null,
-          deathEvidence: {
-            kind: args.exitProof === 'kill-delivered' ? 'kill-delivered' : 'exit-observed',
-            detail:
-              args.exitProof === 'root-exit-observed'
-                ? 'the provider process exited; its descendants were not proven gone'
-                : 'post-acquisition cleanup proved no provider child remains',
-            observedAt: args.now,
-            ownerFence: record.lease.runtimeFence
-          }
-        })
+  const next = settleFailedLease(record, args, phase)
   state.records.set(args.sessionId, next)
   state.operations = settleAgentSessionOperation(state.operations, args)
   return next
@@ -110,18 +72,24 @@ export function settleFailedAgentSessionPostAcquisitionAttachment(
 
 function settleFailedLease(
   record: AgentSessionRecord,
-  args: AgentSessionFailedAcquisitionSettlement
+  args: AgentSessionFailedAcquisitionSettlement,
+  phase: AcquisitionPhase
 ): AgentSessionRecord {
   assertFence(record.lease, args.fence)
-  if (
-    record.lease.claimStatus !== 'reserved' ||
-    record.lease.handoffStage !== 'new-owner-proving' ||
-    record.lease.reservedSpawnToken !== args.spawnToken ||
-    record.lease.handoffOperationId !== args.operationId
-  ) {
+  const ownershipUnknown =
+    phase === 'attached'
+      ? record.lease.claimStatus !== 'live' ||
+        record.lease.handoffStage !== null ||
+        record.lease.ownerProcess?.spawnToken !== args.spawnToken ||
+        record.lease.reservedSpawnToken !== args.spawnToken
+      : record.lease.claimStatus !== 'reserved' ||
+        record.lease.handoffStage !== 'new-owner-proving' ||
+        record.lease.reservedSpawnToken !== args.spawnToken ||
+        record.lease.handoffOperationId !== args.operationId
+  if (ownershipUnknown) {
     throw new Error('agent_session_ownership_unknown')
   }
-  if (args.exitProof === 'unproven' && record.lease.ownerProcess) {
+  if (args.exitProof === 'unproven' && (phase === 'attached' || record.lease.ownerProcess)) {
     // Recovery is not liveness proof; retain the spawn's last renewal.
     return {
       ...withLease(record, {
@@ -142,34 +110,41 @@ function settleFailedLease(
     claimStatus: 'released',
     lastRenewedAt: args.now,
     handoffOperationId: null,
-    deathEvidence: acquisitionDeathEvidence(args.exitProof, args.now, record.lease.runtimeFence)
+    deathEvidence: acquisitionDeathEvidence(args, record.lease.runtimeFence, phase)
   })
 }
 
 /** Record only cleanup evidence actually observed; never upgrade root exit into tree death. */
 function acquisitionDeathEvidence(
-  exitProof: AgentSessionAcquisitionExitProof,
-  observedAt: number,
-  ownerFence: number
+  { exitProof, now: observedAt }: AgentSessionFailedAcquisitionSettlement,
+  ownerFence: number,
+  phase: AcquisitionPhase
 ): AgentSessionDeathEvidence | null {
   if (exitProof === 'unproven') {
     return null
   }
   const proof = { observedAt, ownerFence }
-  if (exitProof === 'processless') {
+  if (phase === 'reserved' && exitProof === 'processless') {
     return { kind: 'pid-absent', detail: 'reservation failed before spawn', ...proof }
-  }
-  if (exitProof === 'kill-delivered') {
-    return {
-      kind: 'kill-delivered',
-      detail: 'termination reached the conversation writer',
-      ...proof
-    }
   }
   if (exitProof === 'root-exit-observed') {
     return {
       kind: 'exit-observed',
       detail: 'the provider process exited; its descendants were not proven gone',
+      ...proof
+    }
+  }
+  if (phase === 'attached') {
+    return {
+      kind: exitProof === 'kill-delivered' ? 'kill-delivered' : 'exit-observed',
+      detail: 'post-acquisition cleanup proved no provider child remains',
+      ...proof
+    }
+  }
+  if (exitProof === 'kill-delivered') {
+    return {
+      kind: 'kill-delivered',
+      detail: 'termination reached the conversation writer',
       ...proof
     }
   }

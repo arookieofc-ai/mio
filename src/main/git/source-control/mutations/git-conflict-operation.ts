@@ -1,5 +1,5 @@
-import { access } from 'node:fs/promises'
 import * as path from 'node:path'
+import { pathExists } from '../../../filesystem/path-exists'
 import type {
   GitAbortOperationRequest,
   GitConflictOperation
@@ -60,16 +60,6 @@ export async function readOperationInProgress(
     return 'revert'
   }
   return null
-}
-
-/** Treat inaccessible paths as absent without throwing. */
-export async function pathExists(target: string): Promise<boolean> {
-  try {
-    await access(target)
-    return true
-  } catch {
-    return false
-  }
 }
 
 export async function abortMerge(

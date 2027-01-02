@@ -1,64 +1,42 @@
+import type { SourceControlPanelFoundation } from '../panel/use-panel-foundation'
+import type { SourceControlHostedReviewCreated } from './use-hosted-review-created'
 import { resolveSourceControlAiEnabled } from '../../../../../../shared/source-control/ai/source-control-ai-operation-policy'
 import { useAppStore } from '@/store'
 import { useCallback } from 'react'
 import { hasConfiguredSourceControlTextGenerationDefaults } from '../ai/text-generation-defaults'
-import type { SourceControlAi } from '../ai/use-ai'
 import { useHostedReviewComposerFields } from '../../hosted-review/creation/use-hosted-review-composer-fields'
-import type { SourceControlStoreActions } from '../listing/use-store-actions'
 import { useSourceControlSectionActive } from '../panel/worktree-scope'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
-import type { SourceControlHostedReviewState } from './use-hosted-review-state'
 import type { SourceControlPullRequestGeneration } from './use-pull-request-generation'
 
-export function useSourceControlCreateReviewComposer({
-  activePullRequestGenerationKey,
-  activePullRequestGenerationRecord,
-  activePullRequestGenerationSeedRestoreKey,
-  activeRepo,
-  activeRepoTarget,
-  activeWorktreeId,
-  activeWorktree,
-  branchName,
-  effectiveBaseRef,
-  fetchHostedReviewForBranch,
-  handleBranchChangedByPullRequestGeneration,
-  handleCancelGeneratePullRequestFieldsForActive,
-  handleGeneratePullRequestFieldsForActive,
-  handlePullRequestGenerationSeedRestored,
-  hostedReviewCreateProvider,
-  hostedReviewCreation,
-  isCreatingPr,
-  openPullRequestGenerationDialog,
-  resolvedPrCreationDefaults,
-  settings,
-  sourceControlAiActionsVisible,
-  updatePullRequestGenerationRecord,
-  worktreePath
-}: {
-  activePullRequestGenerationKey: SourceControlPullRequestGeneration['activePullRequestGenerationKey']
-  activePullRequestGenerationRecord: SourceControlPullRequestGeneration['activePullRequestGenerationRecord']
-  activePullRequestGenerationSeedRestoreKey: SourceControlPullRequestGeneration['activePullRequestGenerationSeedRestoreKey']
-  activeRepo: SourceControlWorktreeContext['activeRepo']
-  activeRepoTarget: SourceControlWorktreeContext['activeRepoTarget']
-  activeWorktreeId: string | null
-  activeWorktree?: SourceControlWorktreeContext['activeWorktree']
-  branchName: string
-  effectiveBaseRef: string | null
-  fetchHostedReviewForBranch: SourceControlStoreActions['fetchHostedReviewForBranch']
-  handleBranchChangedByPullRequestGeneration: () => Promise<void>
-  handleCancelGeneratePullRequestFieldsForActive: SourceControlPullRequestGeneration['handleCancelGeneratePullRequestFieldsForActive']
-  handleGeneratePullRequestFieldsForActive: SourceControlPullRequestGeneration['handleGeneratePullRequestFieldsForActive']
-  handlePullRequestGenerationSeedRestored: SourceControlPullRequestGeneration['handlePullRequestGenerationSeedRestored']
-  hostedReviewCreateProvider: SourceControlHostedReviewState['hostedReviewCreateProvider']
-  hostedReviewCreation: SourceControlHostedReviewState['hostedReviewCreation']
-  isCreatingPr: boolean
-  openPullRequestGenerationDialog: SourceControlAi['openPullRequestGenerationDialog']
-  resolvedPrCreationDefaults: SourceControlAi['resolvedPrCreationDefaults']
-  settings: SourceControlWorktreeContext['settings']
-  sourceControlAiActionsVisible: boolean
-  updatePullRequestGenerationRecord: SourceControlStoreActions['updatePullRequestGenerationRecord']
-  worktreePath: string | null
-}) {
+export function useSourceControlCreateReviewComposer(
+  {
+    activeRepo,
+    activeRepoTarget,
+    activeWorktreeId,
+    activeWorktree,
+    branchName,
+    effectiveBaseRef,
+    fetchHostedReviewForBranch,
+    hostedReviewCreateProvider,
+    hostedReviewCreation,
+    isCreatingPr,
+    openPullRequestGenerationDialog,
+    resolvedPrCreationDefaults,
+    settings,
+    sourceControlAiActionsVisible,
+    updatePullRequestGenerationRecord,
+    worktreePath
+  }: SourceControlPanelFoundation,
+  {
+    activePullRequestGenerationKey,
+    activePullRequestGenerationRecord,
+    activePullRequestGenerationSeedRestoreKey,
+    handleCancelGeneratePullRequestFieldsForActive,
+    handleGeneratePullRequestFieldsForActive,
+    handlePullRequestGenerationSeedRestored
+  }: SourceControlPullRequestGeneration,
+  { handleBranchChangedByPullRequestGeneration }: SourceControlHostedReviewCreated
+) {
   const sectionActive = useSourceControlSectionActive()
   const composer = useHostedReviewComposerFields({
     activePullRequestGenerationKey,

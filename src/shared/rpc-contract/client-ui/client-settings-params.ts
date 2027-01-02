@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyStrictZodObject, lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isTaskProvider } from '../../work-items/task-providers'
 import type { TaskProvider } from '../../work-items/task-providers'
 import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
@@ -77,42 +77,30 @@ export const NativeChatSessionOptionsMutation = lazyZodSchema(() =>
   ])
 )
 
-export const GitHubProjectRef = lazyZodSchema(() =>
-  z
-    .object({
-      owner: z.string(),
-      ownerType: z.enum(['organization', 'user']),
-      number: z.number().int(),
-      host: z.string().optional()
-    })
-    .strict()
-)
+export const GitHubProjectRef = lazyStrictZodObject(() => ({
+  owner: z.string(),
+  ownerType: z.enum(['organization', 'user']),
+  number: z.number().int(),
+  host: z.string().optional()
+}))
 
-export const GitHubProjectSettings = lazyZodSchema(() =>
-  z
-    .object({
-      pinned: z.array(GitHubProjectRef),
-      recent: z.array(
-        GitHubProjectRef.extend({
-          lastOpenedAt: z.string()
-        }).strict()
-      ),
-      lastViewByProject: z.record(z.string(), z.object({ viewId: z.string() }).strict()),
-      activeProject: GitHubProjectRef.nullable()
-    })
-    .strict()
-)
+export const GitHubProjectSettings = lazyStrictZodObject(() => ({
+  pinned: z.array(GitHubProjectRef),
+  recent: z.array(
+    GitHubProjectRef.extend({
+      lastOpenedAt: z.string()
+    }).strict()
+  ),
+  lastViewByProject: z.record(z.string(), z.object({ viewId: z.string() }).strict()),
+  activeProject: GitHubProjectRef.nullable()
+}))
 
-const HostNotificationSettingsUpdate = lazyZodSchema(() =>
-  z
-    .object({
-      enabled: z.boolean().optional(),
-      agentTaskComplete: z.boolean().optional(),
-      agentNeedsInput: z.boolean().optional(),
-      terminalBell: z.boolean().optional()
-    })
-    .strict()
-)
+const HostNotificationSettingsUpdate = lazyStrictZodObject(() => ({
+  enabled: z.boolean().optional(),
+  agentTaskComplete: z.boolean().optional(),
+  agentNeedsInput: z.boolean().optional(),
+  terminalBell: z.boolean().optional()
+}))
 
 export const SettingsUpdate = lazyZodSchema(() =>
   z
@@ -181,20 +169,16 @@ export const SettingsUpdate = lazyZodSchema(() =>
 )
 
 /** The Settings rows' CLI hook choice; the host validates the agent ids against its consent record. */
-export const AgentHookRowUpdate = lazyZodSchema(() =>
-  z
-    .object({
-      agents: z.array(z.string().trim().min(1).max(64)).min(1).max(64),
-      enabled: z.boolean(),
-      origin: z.enum(['row', 'master', 'surface']).optional(),
-      retry: z.enum(['saved', 'unsaved']).optional()
-    })
-    .strict()
-)
+export const AgentHookRowUpdate = lazyStrictZodObject(() => ({
+  agents: z.array(z.string().trim().min(1).max(64)).min(1).max(64),
+  enabled: z.boolean(),
+  origin: z.enum(['row', 'master', 'surface']).optional(),
+  retry: z.enum(['saved', 'unsaved']).optional()
+}))
 
-export const AgentHookRowsQuery = lazyZodSchema(() =>
-  z.object({ agents: z.array(z.string().trim().min(1).max(64)).max(64) }).strict()
-)
+export const AgentHookRowsQuery = lazyStrictZodObject(() => ({
+  agents: z.array(z.string().trim().min(1).max(64)).max(64)
+}))
 
 /** Desktop-only settings.json row; `create` makes the file so "Edit file" can open it. */
 export const SettingsFileStatusQuery = lazyZodSchema(() =>
@@ -202,6 +186,6 @@ export const SettingsFileStatusQuery = lazyZodSchema(() =>
 )
 
 /** Desktop-only portable settings, read and written one window at a time. */
-export const PortableSettingsUpdate = lazyZodSchema(() =>
-  z.object({ updates: z.record(z.string(), z.unknown()) }).strict()
-)
+export const PortableSettingsUpdate = lazyStrictZodObject(() => ({
+  updates: z.record(z.string(), z.unknown())
+}))

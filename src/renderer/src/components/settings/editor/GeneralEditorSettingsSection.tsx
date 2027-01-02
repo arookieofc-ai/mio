@@ -1,3 +1,4 @@
+import { SearchableSwitch } from '@/components/settings/form-controls/SearchableSwitch'
 import { GENERAL_SETTING_ANCHORS } from '../general/general-setting-anchors'
 import { useState } from 'react'
 import type React from 'react'
@@ -38,11 +39,9 @@ import {
   updateAutoSaveDelayDraftState
 } from './auto-save-delay-draft'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 
-type GeneralEditorSettingsSectionProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+type GeneralEditorSettingsSectionProps = SettingsBinding & {
   fontSuggestions: string[]
   onRequestFontSuggestions?: () => void
 }
@@ -53,6 +52,7 @@ export function GeneralEditorSettingsSection({
   fontSuggestions,
   onRequestFontSuggestions
 }: GeneralEditorSettingsSectionProps): React.JSX.Element {
+  const binding = { settings, updateSettings }
   const t = useTranslate()
   const [autoSaveDelayDraftState, setAutoSaveDelayDraftState] = useState(() =>
     createAutoSaveDelayDraftState(settings.editorAutoSaveDelayMs)
@@ -105,9 +105,9 @@ export function GeneralEditorSettingsSection({
       className="space-y-6"
     >
       <SettingsGroup title={t('settings.general.editorGroups.saving', 'Saving')}>
-        <EditorSourceSaveActionSettings settings={settings} updateSettings={updateSettings} />
-        <EditorInsertFinalNewlineSetting settings={settings} updateSettings={updateSettings} />
-        <EditorEndOfLineSetting settings={settings} updateSettings={updateSettings} />
+        <EditorSourceSaveActionSettings {...binding} />
+        <EditorInsertFinalNewlineSetting {...binding} />
+        <EditorEndOfLineSetting {...binding} />
         <SearchableSetting
           id={GENERAL_SETTING_ANCHORS.autoSaveDelay}
           title={t(
@@ -162,25 +162,24 @@ export function GeneralEditorSettingsSection({
             </span>
           </div>
         </SearchableSetting>
-        <EditorSaveBeforeRunSetting settings={settings} updateSettings={updateSettings} />
+        <EditorSaveBeforeRunSetting {...binding} />
       </SettingsGroup>
       <SettingsGroup title={t('settings.general.editorGroups.editor', 'Editor')}>
         <EditorFontFamilySetting
-          settings={settings}
-          updateSettings={updateSettings}
+          {...binding}
           fontSuggestions={fontSuggestions}
           onRequestFontSuggestions={onRequestFontSuggestions}
         />
-        <EditorTypographySettings settings={settings} updateSettings={updateSettings} />
-        <EditorLanguageServiceSetting settings={settings} updateSettings={updateSettings} />
-        <EditorLanguageServerSettings settings={settings} updateSettings={updateSettings} />
-        <EditorInlayHintsSetting settings={settings} updateSettings={updateSettings} />
-        <EditorHighlightingSettings settings={settings} updateSettings={updateSettings} />
-        <EditorBreadcrumbsSetting settings={settings} updateSettings={updateSettings} />
-        <EditorStickyScrollSetting settings={settings} updateSettings={updateSettings} />
-        <EditorUsageHintsSetting settings={settings} updateSettings={updateSettings} />
-        <EditorWordWrapSetting settings={settings} updateSettings={updateSettings} />
-        <SearchableSetting
+        <EditorTypographySettings {...binding} />
+        <EditorLanguageServiceSetting {...binding} />
+        <EditorLanguageServerSettings {...binding} />
+        <EditorInlayHintsSetting {...binding} />
+        <EditorHighlightingSettings {...binding} />
+        <EditorBreadcrumbsSetting {...binding} />
+        <EditorStickyScrollSetting {...binding} />
+        <EditorUsageHintsSetting {...binding} />
+        <EditorWordWrapSetting {...binding} />
+        <SearchableSwitch
           id={GENERAL_SETTING_ANCHORS.minimap}
           title={t('auto.components.settings.GeneralEditorSettingsSection.6690b1ffb9', 'Minimap')}
           description={t(
@@ -188,20 +187,10 @@ export function GeneralEditorSettingsSection({
             'Show the minimap overview when editing a file.'
           )}
           keywords={['minimap', 'overview', 'code', 'scroll']}
-        >
-          <SettingsSwitchRow
-            label={t('auto.components.settings.GeneralEditorSettingsSection.6690b1ffb9', 'Minimap')}
-            description={t(
-              'auto.components.settings.GeneralEditorSettingsSection.51161d1647',
-              'Show the minimap overview when editing a file.'
-            )}
-            checked={settings.editorMinimapEnabled}
-            onChange={() =>
-              updateSettings({ editorMinimapEnabled: !settings.editorMinimapEnabled })
-            }
-          />
-        </SearchableSetting>
-        <SearchableSetting
+          checked={settings.editorMinimapEnabled}
+          onChange={() => updateSettings({ editorMinimapEnabled: !settings.editorMinimapEnabled })}
+        />
+        <SearchableSwitch
           id={GENERAL_SETTING_ANCHORS.inlineBlame}
           title={t('settings.general.inlineBlameTitle', 'Inline git blame')}
           description={t(
@@ -209,17 +198,9 @@ export function GeneralEditorSettingsSection({
             'Show who last changed the cursor line, and when, at the end of the line.'
           )}
           keywords={['blame', 'git', 'author', 'annotation']}
-        >
-          <SettingsSwitchRow
-            label={t('settings.general.inlineBlameTitle', 'Inline git blame')}
-            description={t(
-              'settings.general.inlineBlameDescription',
-              'Show who last changed the cursor line, and when, at the end of the line.'
-            )}
-            checked={settings.editorInlineBlame}
-            onChange={() => updateSettings({ editorInlineBlame: !settings.editorInlineBlame })}
-          />
-        </SearchableSetting>
+          checked={settings.editorInlineBlame}
+          onChange={() => updateSettings({ editorInlineBlame: !settings.editorInlineBlame })}
+        />
       </SettingsGroup>
       <SettingsGroup title={t('settings.general.editorGroups.diffs', 'Diffs')}>
         <EditorSegmentedSetting
@@ -249,8 +230,8 @@ export function GeneralEditorSettingsSection({
             }
           ]}
         />
-        <DiffShowWhitespaceSetting settings={settings} updateSettings={updateSettings} />
-        <CollapseUnchangedRegionsSetting settings={settings} updateSettings={updateSettings} />
+        <DiffShowWhitespaceSetting {...binding} />
+        <CollapseUnchangedRegionsSetting {...binding} />
         <EditorOnOffSetting
           id={GENERAL_SETTING_ANCHORS.diffWrap}
           title={t(
@@ -292,10 +273,10 @@ export function GeneralEditorSettingsSection({
           ]}
         />
       </SettingsGroup>
-      <EditorLiveTemplatesSetting settings={settings} updateSettings={updateSettings} />
+      <EditorLiveTemplatesSetting {...binding} />
       <SettingsGroup title={t('settings.general.editorGroups.markdown', 'Markdown')}>
         <MarkdownDefaultViewSetting settings={settings} />
-        <RichMarkdownSpellcheckSetting settings={settings} updateSettings={updateSettings} />
+        <RichMarkdownSpellcheckSetting {...binding} />
         <SearchableSetting
           id={GENERAL_SETTING_ANCHORS.reviewNotes}
           title={t(

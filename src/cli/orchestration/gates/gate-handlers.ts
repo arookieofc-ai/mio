@@ -1,6 +1,5 @@
 import type { CommandHandler } from '../../dispatch/dispatch'
-import { printResult } from '../../output/command-result-output'
-import { formatFieldPairs, printOrchestrationResult } from '../agent-view'
+import { formatFieldPairs, printOrchestrationCommand } from '../agent-view'
 import {
   getOptionalJsonFlag,
   getOptionalStringFlag,
@@ -24,13 +23,10 @@ export const ORCHESTRATION_GATE_HANDLERS: Record<string, CommandHandler> = {
       from: await resolveCoordinatorTerminalHandle(flags, cwd, client)
     })
     // The row echoes the question and options the caller just sent.
-    if (!flags.has('full')) {
-      printOrchestrationResult(result, json, { fields: (value) => gateReceipt(value.gate) })
-      return
-    }
-    printResult(
+    printOrchestrationCommand(
       result,
-      json,
+      { flags, json },
+      { fields: (value) => gateReceipt(value.gate) },
       (value) =>
         `Gate ${value.gate.id} created for task ${value.gate.task_id} [${value.gate.status}]`
     )
@@ -44,11 +40,12 @@ export const ORCHESTRATION_GATE_HANDLERS: Record<string, CommandHandler> = {
       resolution: getRequiredStringFlag(flags, 'resolution'),
       from: await resolveCoordinatorTerminalHandle(flags, cwd, client)
     })
-    if (!flags.has('full')) {
-      printOrchestrationResult(result, json, { fields: (value) => gateReceipt(value.gate) })
-      return
-    }
-    printResult(result, json, (value) => `Gate ${value.gate.id} resolved: ${value.gate.resolution}`)
+    printOrchestrationCommand(
+      result,
+      { flags, json },
+      { fields: (value) => gateReceipt(value.gate) },
+      (value) => `Gate ${value.gate.id} resolved: ${value.gate.resolution}`
+    )
   },
 
   'orchestration gate-list': async ({ flags, client, cwd, json }) => {
@@ -74,9 +71,11 @@ export const ORCHESTRATION_GATE_HANDLERS: Record<string, CommandHandler> = {
       run,
       from
     })
-    if (!flags.has('full')) {
-      // Rows also carry resolutions and timestamps that no next command takes.
-      printOrchestrationResult(result, json, {
+    // Rows also carry resolutions and timestamps that no next command takes.
+    printOrchestrationCommand(
+      result,
+      { flags, json },
+      {
         fields: (value) => ({
           gates: value.gates.map((gate) => ({
             id: gate.id,
@@ -87,23 +86,20 @@ export const ORCHESTRATION_GATE_HANDLERS: Record<string, CommandHandler> = {
           })),
           runId: value.runId
         })
-      })
-      return
-    }
-    printResult(result, json, (value) => {
-      if (value.gates.length === 0) {
-        return 'No gates found.'
-      }
-      return value.gates
-        .map((gate) => {
-          const question = escapeTerminalControlCharacters(JSON.stringify(gate.question))
-          const row = `${gate.id} task=${gate.task_id} [${gate.status}] ${question}`
-          return gate.status === 'resolved' && gate.resolution?.trim()
-            ? `${row} ${formatFieldPairs({ resolution: gate.resolution })}`
-            : row
-        })
-        .join('\n')
-    })
+      },
+      (value) =>
+        value.gates.length === 0
+          ? 'No gates found.'
+          : value.gates
+              .map((gate) => {
+                const question = escapeTerminalControlCharacters(JSON.stringify(gate.question))
+                const row = `${gate.id} task=${gate.task_id} [${gate.status}] ${question}`
+                return gate.status === 'resolved' && gate.resolution?.trim()
+                  ? `${row} ${formatFieldPairs({ resolution: gate.resolution })}`
+                  : row
+              })
+              .join('\n')
+    )
   }
 }
 

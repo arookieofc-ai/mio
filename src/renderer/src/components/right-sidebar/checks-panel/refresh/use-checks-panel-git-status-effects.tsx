@@ -18,52 +18,9 @@ import type { ChecksPanelControllerState } from '../panel/use-checks-panel-contr
 import type { ChecksPanelReviewState } from '../review-state/use-checks-panel-review-state'
 import type { ChecksPanelContextState } from '../review-state/use-checks-panel-context-state'
 
-type ChecksPanelGitStatusEffectsInput = Pick<
-  ChecksPanelControllerState,
-  | 'activeConnectionId'
-  | 'activeWorktreeId'
-  | 'activeWorktreePath'
-  | 'activeWorktreePushTarget'
-  | 'branch'
-  | 'eligibilityRefreshNonce'
-  | 'getHostedReviewCreationEligibility'
-  | 'gitStatusInvalidation'
-  | 'gitStatusRefreshNonce'
-  | 'gitStatusSnapshotRetryTimerRef'
-  | 'isPanelVisible'
-  | 'localExecutionScope'
-  | 'ownerTarget'
-  | 'panelContextKey'
-  | 'panelContextKeyRef'
-  | 'remoteStatusInvalidation'
-  | 'repo'
-  | 'repoConnectionId'
-  | 'runtimeEnvironmentId'
-  | 'setGitStatusProbeErrorContextKey'
-  | 'setGitStatusRefreshNonce'
-  | 'setGitStatusSnapshot'
-  | 'setHostedReviewCreationSnapshot'
-  | 'sshConnectionStatus'
-  | 'updateWorktreeGitIdentity'
-> &
-  Pick<
-    ChecksPanelReviewState,
-    | 'eligibilityHeadOidRef'
-    | 'gitStatusReadyForPanelContext'
-    | 'hasUncommittedChanges'
-    | 'hostedReviewCreationRequestKey'
-    | 'remoteStatus'
-  > &
-  Pick<
-    ChecksPanelContextState,
-    | 'isFolder'
-    | 'linkedAzureDevOpsPR'
-    | 'linkedBitbucketPR'
-    | 'linkedGiteaPR'
-    | 'linkedGitLabMR'
-    | 'linkedPR'
-    | 'fallbackGitHubPRNumber'
-  >
+type ChecksPanelGitStatusEffectsInput = ChecksPanelControllerState &
+  ChecksPanelReviewState &
+  ChecksPanelContextState
 
 const GIT_STATUS_FAILURE_RETRY_MS = 3000
 const FAST_UPSTREAM_READ = { divergedProbeMode: 'fast' } as const

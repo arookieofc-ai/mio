@@ -190,7 +190,7 @@ export function getLatestUnreadMessageSequence(
   return row?.sequence
 }
 
-const directMailboxRoutingMethods = {
+export const directMailboxRoutingMethods = {
   hasUndeliveredDirectMessageForRun,
   getLatestUnreadDirectMessageSequenceForRun,
   routeDirectMessagePage,
@@ -201,7 +201,3 @@ const directMailboxRoutingMethods = {
 }
 
 export type DirectMailboxRoutingMethods = typeof directMailboxRoutingMethods
-
-export function attachDirectMailboxRouting(ctor: { prototype: object }): void {
-  Object.assign(ctor.prototype, directMailboxRoutingMethods)
-}

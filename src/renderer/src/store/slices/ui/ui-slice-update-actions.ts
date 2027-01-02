@@ -1,3 +1,4 @@
+import { setThenPersist, persistThenSet } from './ui-preference-writes'
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import { reconcileRetainedUpdateTarget } from './retained-update-target'
 import {
@@ -92,10 +93,8 @@ export function createUiUpdateActions(set: UISliceSet, get: UISliceGet): Partial
       set({ dismissedUpdateVersion: null })
     },
     releaseChannelOverride: null,
-    setReleaseChannelOverride: (channel) => {
-      void window.api.ui.set({ releaseChannelOverride: channel }).catch(console.error)
-      set({ releaseChannelOverride: channel })
-    },
+    setReleaseChannelOverride: (channel) =>
+      persistThenSet(set, { releaseChannelOverride: channel }),
     dismissUpdate: (versionOverride?: string) =>
       set((s) => {
         // Why: the 'error' variant has no version field, so the card passes it via versionOverride.
@@ -116,57 +115,34 @@ export function createUiUpdateActions(set: UISliceSet, get: UISliceGet): Partial
     updateCardCollapsed: false,
     setUpdateCardCollapsed: (collapsed) => set({ updateCardCollapsed: collapsed }),
     updateReassuranceSeen: false,
-    markUpdateReassuranceSeen: () => {
-      void window.api.ui.set({ updateReassuranceSeen: true }).catch(console.error)
-      set({ updateReassuranceSeen: true })
-    },
+    markUpdateReassuranceSeen: () => persistThenSet(set, { updateReassuranceSeen: true }),
     seenMacosUpdateRequirement: null,
-    markMacosUpdateRequirementSeen: (minimumMacosVersion) => {
-      void window.api.ui
-        .set({ seenMacosUpdateRequirement: minimumMacosVersion })
-        .catch(console.error)
-      set({ seenMacosUpdateRequirement: minimumMacosVersion })
-    },
+    markMacosUpdateRequirementSeen: (minimumMacosVersion) =>
+      persistThenSet(set, { seenMacosUpdateRequirement: minimumMacosVersion }),
     osc52ClipboardDefaultOnNoticePending: false,
     clearOsc52ClipboardDefaultOnNotice: () => {
       // Clear locally before persisting to prevent repeat toasts on failure; next launch may re-arm the notice.
-      set({ osc52ClipboardDefaultOnNoticePending: false })
-      void window.api.ui.set({ osc52ClipboardDefaultOnNoticePending: false }).catch(console.error)
+      setThenPersist(set, { osc52ClipboardDefaultOnNoticePending: false })
     },
     isFullScreen: false,
     setIsFullScreen: (v) => set({ isFullScreen: v }),
     browserDefaultUrl: null,
-    setBrowserDefaultUrl: (url) => {
-      void window.api.ui.set({ browserDefaultUrl: url }).catch(console.error)
-      set({ browserDefaultUrl: url })
-    },
+    setBrowserDefaultUrl: (url) => persistThenSet(set, { browserDefaultUrl: url }),
     browserDefaultSearchEngine: null,
-    setBrowserDefaultSearchEngine: (engine) => {
-      void window.api.ui.set({ browserDefaultSearchEngine: engine }).catch(console.error)
-      set({ browserDefaultSearchEngine: engine })
-    },
+    setBrowserDefaultSearchEngine: (engine) =>
+      persistThenSet(set, { browserDefaultSearchEngine: engine }),
     browserDefaultZoomLevel: DEFAULT_BROWSER_PAGE_ZOOM_LEVEL,
-    setBrowserDefaultZoomLevel: (level) => {
-      const normalized = normalizeBrowserPageZoomLevel(level)
-      void window.api.ui.set({ browserDefaultZoomLevel: normalized }).catch(console.error)
-      set({ browserDefaultZoomLevel: normalized })
-    },
+    setBrowserDefaultZoomLevel: (level) =>
+      persistThenSet(set, { browserDefaultZoomLevel: normalizeBrowserPageZoomLevel(level) }),
     browserKagiSessionLink: null,
-    setBrowserKagiSessionLink: (link) => {
-      const normalized = link ? normalizeKagiSessionLink(link) : null
-      void window.api.ui.set({ browserKagiSessionLink: normalized }).catch(console.error)
-      set({ browserKagiSessionLink: normalized })
-    },
+    setBrowserKagiSessionLink: (link) =>
+      persistThenSet(set, { browserKagiSessionLink: link ? normalizeKagiSessionLink(link) : null }),
     browserDevToolsDock: DEFAULT_BROWSER_DEVTOOLS_DOCK_LAYOUT,
-    setBrowserDevToolsDock: (layout) => {
-      void window.api.ui.set({ browserDevToolsDock: layout }).catch(console.error)
-      set({ browserDevToolsDock: layout })
-    },
+    setBrowserDevToolsDock: (layout) => persistThenSet(set, { browserDevToolsDock: layout }),
     browserExtensionSidePanelWidth: DEFAULT_BROWSER_EXTENSION_SIDE_PANEL_WIDTH,
-    setBrowserExtensionSidePanelWidth: (width) => {
-      const normalized = normalizeBrowserExtensionSidePanelWidth(width)
-      void window.api.ui.set({ browserExtensionSidePanelWidth: normalized }).catch(console.error)
-      set({ browserExtensionSidePanelWidth: normalized })
-    }
+    setBrowserExtensionSidePanelWidth: (width) =>
+      persistThenSet(set, {
+        browserExtensionSidePanelWidth: normalizeBrowserExtensionSidePanelWidth(width)
+      })
   }
 }

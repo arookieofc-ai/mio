@@ -14,16 +14,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { RepoKind } from '../../../../../shared/repository/repo-types'
 
-export function ExistingFolderForm({
-  setupPath,
-  setupKind,
-  isSubmitting,
-  onBack,
-  onPathChange,
-  onKindChange,
-  onBrowse,
-  onSubmit
-}: {
+export function ExistingFolderForm(props: {
   setupPath: string
   setupKind: RepoKind
   isSubmitting: boolean
@@ -33,16 +24,17 @@ export function ExistingFolderForm({
   onBrowse: () => void
   onSubmit: () => void
 }): React.JSX.Element {
+  const { setupKind, isSubmitting, onPathChange, onKindChange } = props
   const t = useTranslate()
   return (
     <div className="space-y-3">
       <StepBackButton
-        onBack={onBack}
+        onBack={props.onBack}
         label={t('auto.components.settings.RepositoryPane.existingFolder', 'Existing folder')}
       />
       <div className="flex gap-2">
         <Input
-          value={setupPath}
+          value={props.setupPath}
           onChange={(event) => onPathChange(event.target.value)}
           placeholder={t(
             'auto.components.settings.RepositoryPane.setupExistingFolderPathPlaceholder',
@@ -56,7 +48,7 @@ export function ExistingFolderForm({
           variant="outline"
           size="icon"
           className="size-9 shrink-0"
-          onClick={onBrowse}
+          onClick={props.onBrowse}
           aria-label={t(
             'auto.components.sidebar.CreateProjectLocationField.f520f83a97',
             'Browse host filesystem'
@@ -82,8 +74,8 @@ export function ExistingFolderForm({
         <Button
           type="button"
           size="sm"
-          disabled={!setupPath.trim() || isSubmitting}
-          onClick={onSubmit}
+          disabled={!props.setupPath.trim() || isSubmitting}
+          onClick={props.onSubmit}
         >
           {isSubmitting ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
           {isSubmitting
@@ -98,18 +90,7 @@ export function ExistingFolderForm({
   )
 }
 
-export function CloneForm({
-  cloneUrl,
-  cloneDestination,
-  isSubmitting,
-  onBack,
-  onCloneUrlChange,
-  onCloneDestinationChange,
-  cloneFolder,
-  onCloneFolderNameChange,
-  onBrowse,
-  onSubmit
-}: {
+export function CloneForm(props: {
   cloneUrl: string
   cloneDestination: string
   isSubmitting: boolean
@@ -121,15 +102,16 @@ export function CloneForm({
   onBrowse: () => void
   onSubmit: () => void
 }): React.JSX.Element {
+  const { isSubmitting, onCloneUrlChange, onCloneDestinationChange, cloneFolder } = props
   const t = useTranslate()
   return (
     <div className="space-y-3">
       <StepBackButton
-        onBack={onBack}
+        onBack={props.onBack}
         label={t('auto.components.settings.RepositoryPane.cloneFromUrl', 'Clone from URL')}
       />
       <Input
-        value={cloneUrl}
+        value={props.cloneUrl}
         onChange={(event) => onCloneUrlChange(event.target.value)}
         placeholder={t(
           'auto.components.settings.RepositoryPane.cloneUrlPlaceholder',
@@ -140,7 +122,7 @@ export function CloneForm({
       />
       <div className="flex gap-2">
         <Input
-          value={cloneDestination}
+          value={props.cloneDestination}
           onChange={(event) => onCloneDestinationChange(event.target.value)}
           placeholder={t(
             'auto.components.settings.RepositoryPane.cloneDestinationPlaceholder',
@@ -154,7 +136,7 @@ export function CloneForm({
           variant="outline"
           size="icon"
           className="size-9 shrink-0"
-          onClick={onBrowse}
+          onClick={props.onBrowse}
           aria-label={t(
             'auto.components.sidebar.CreateProjectLocationField.f520f83a97',
             'Browse host filesystem'
@@ -167,7 +149,7 @@ export function CloneForm({
         <CloneFolderNameField
           cloneFolder={cloneFolder}
           disabled={isSubmitting}
-          onChange={onCloneFolderNameChange}
+          onChange={props.onCloneFolderNameChange}
         />
       ) : null}
       <div className="flex justify-end">
@@ -175,12 +157,12 @@ export function CloneForm({
           type="button"
           size="sm"
           disabled={
-            !cloneUrl.trim() ||
-            !cloneDestination.trim() ||
+            !props.cloneUrl.trim() ||
+            !props.cloneDestination.trim() ||
             cloneFolder?.name.trim() === '' ||
             isSubmitting
           }
-          onClick={onSubmit}
+          onClick={props.onSubmit}
         >
           {isSubmitting ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
           {isSubmitting

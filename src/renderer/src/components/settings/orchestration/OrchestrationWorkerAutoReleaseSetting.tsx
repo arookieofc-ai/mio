@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { SettingsBinding } from '@/components/settings/form-controls/settings-binding'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import {
   getWorkerAutoReleaseDescription,
@@ -6,15 +6,10 @@ import {
 } from './worker-auto-release-copy'
 import { useTranslate } from '../../../i18n/use-translate'
 
-type OrchestrationWorkerAutoReleaseSettingProps = {
-  settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}
-
 export function OrchestrationWorkerAutoReleaseSetting({
   settings,
   updateSettings
-}: OrchestrationWorkerAutoReleaseSettingProps): React.JSX.Element {
+}: SettingsBinding<void | Promise<void>>): React.JSX.Element {
   const t = useTranslate()
   const enabled = settings.orchestrationWorkerAutoReleaseEnabled !== false
   return (

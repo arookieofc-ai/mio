@@ -83,36 +83,18 @@ export function normalizeProviderEvent(input: {
   let payload: ParsedAgentStatusPayload | null
   state.eventReplyCandidate = undefined
 
+  const args = [state, eventName, promptText, paneKey, hookPayload] as const
   switch (source) {
+    case 'qoder':
+    case 'qoder-cn':
     case 'codebuddy':
-      payload = normalizeCompatibleLifecycleEvent(
-        source,
-        state,
-        eventName,
-        promptText,
-        paneKey,
-        hookPayload
-      )
+      payload = normalizeCompatibleLifecycleEvent(source, ...args)
       break
     case 'claude':
-      payload = normalizeClaudeEvent(
-        state,
-        eventName,
-        promptText,
-        paneKey,
-        hookPayload,
-        input.opensTurn
-      )
+      payload = normalizeClaudeEvent(...args, input.opensTurn)
       break
     case 'codex':
-      payload = normalizeCodexEvent(
-        state,
-        eventName,
-        promptText,
-        paneKey,
-        hookPayload,
-        input.eventName
-      )
+      payload = normalizeCodexEvent(...args, input.eventName)
       break
     case 'antigravity':
       if (isNewTurnEvent('antigravity', eventName)) {
@@ -123,17 +105,10 @@ export function normalizeProviderEvent(input: {
           ) ||
           ''
       }
-      payload = normalizeAntigravityEvent(
-        state,
-        eventName,
-        promptText,
-        paneKey,
-        hookPayload,
-        input.antigravityTranscriptOrigin
-      )
+      payload = normalizeAntigravityEvent(...args, input.antigravityTranscriptOrigin)
       break
     case 'amp':
-      payload = normalizeAmpEvent(state, eventName, promptText, paneKey, hookPayload)
+      payload = normalizeAmpEvent(...args)
       break
     case 'opencode':
     case 'opencode2':
@@ -143,19 +118,11 @@ export function normalizeProviderEvent(input: {
         const prefix = source === 'mimo-code' ? 'mimo-code-message' : `${source}-message`
         promptInteractionKey = messageId ? `${prefix}-${messageId}` : undefined
       }
-      payload = normalizeOpenCodeFamilyEvent(
-        source,
-        state,
-        eventName,
-        promptText,
-        paneKey,
-        hookPayload,
-        input.previousOpenCodeMainAgent
-      )
+      payload = normalizeOpenCodeFamilyEvent(source, ...args, input.previousOpenCodeMainAgent)
       break
     }
     case 'cursor':
-      payload = normalizeCursorEvent(state, eventName, promptText, paneKey, hookPayload)
+      payload = normalizeCursorEvent(...args)
       break
     case 'pi':
     case 'omp':
@@ -171,98 +138,58 @@ export function normalizeProviderEvent(input: {
       eventName = restatePiFamilyEventName(eventName, hookPayload)
       break
     case 'droid':
-      payload = normalizeDroidEvent(state, eventName, promptText, paneKey, hookPayload)
+      payload = normalizeDroidEvent(...args)
       break
-    case 'command-code': {
-      const transcriptPrompt = readLastCommandCodeUserPromptEntryFromTranscript(
-        hookPayload.transcript_path ?? hookPayload.transcriptPath
-      )
-      hasTranscriptPromptEvidence = transcriptPrompt !== undefined
+    case 'command-code':
+    case 'jcode': {
+      const transcriptPrompt =
+        source === 'jcode'
+          ? readJcodeTurnPrompt(state, eventName, paneKey, hookPayload)
+          : readLastCommandCodeUserPromptEntryFromTranscript(
+              hookPayload.transcript_path ?? hookPayload.transcriptPath
+            )
+      // Jcode returns null for a miss, Command Code returns undefined.
+      hasTranscriptPromptEvidence = transcriptPrompt !== null && transcriptPrompt !== undefined
       promptInteractionKey = transcriptPrompt?.interactionKey
-      resolvedPromptText = transcriptPrompt?.text ?? ''
-      if (promptText && extractedPrompt.source !== 'message') {
-        resolvedPromptText = promptText
-      }
-      payload = normalizeCommandCodeEvent(
-        state,
-        eventName,
-        resolvedPromptText,
-        paneKey,
-        hookPayload
-      )
+      resolvedPromptText =
+        promptText && extractedPrompt.source !== 'message'
+          ? promptText
+          : (transcriptPrompt?.text ?? '')
+      const normalize = source === 'jcode' ? normalizeJcodeEvent : normalizeCommandCodeEvent
+      payload = normalize(state, eventName, resolvedPromptText, paneKey, hookPayload)
       break
     }
     case 'grok':
-      payload = normalizeGrokEvent(
-        state,
-        eventName,
-        promptText,
-        paneKey,
-        hookPayload,
-        readGrokHomeEnvelope(envelope)
-      )
+      payload = normalizeGrokEvent(...args, readGrokHomeEnvelope(envelope))
       break
     case 'copilot':
-      payload = normalizeCopilotEvent(state, eventName, promptText, paneKey, hookPayload)
+      payload = normalizeCopilotEvent(...args)
       break
     case 'hermes':
-      payload = normalizeHermesEvent(state, eventName, promptText, paneKey, hookPayload)
+      payload = normalizeHermesEvent(...args)
       break
     case 'devin':
-      payload = normalizeDevinEvent(state, eventName, promptText, paneKey, hookPayload)
-      break
-    case 'qoder-cn':
-      payload = normalizeCompatibleLifecycleEvent(
-        source,
-        state,
-        eventName,
-        promptText,
-        paneKey,
-        hookPayload
-      )
+      payload = normalizeDevinEvent(...args)
       break
     case 'qwen-code': {
-      const normalized = normalizeClaudeEvent(state, eventName, promptText, paneKey, hookPayload)
+      const normalized = normalizeClaudeEvent(...args)
       payload = normalized ? { ...normalized, agentType: 'qwen-code' } : null
       break
     }
-    case 'qoder':
-      payload = normalizeCompatibleLifecycleEvent(
-        'qoder',
-        state,
-        eventName,
-        promptText,
-        paneKey,
-        hookPayload
-      )
-      break
     case 'kimi':
-      payload = normalizeKimiEvent(state, eventName, promptText, paneKey, hookPayload)
+      payload = normalizeKimiEvent(...args)
       break
     case 'muse':
-      payload = normalizeMuseEvent(state, eventName, promptText, paneKey, hookPayload)
+      payload = normalizeMuseEvent(...args)
       break
     case 'dsh':
-      payload = normalizeDshEvent(state, eventName, promptText, paneKey, hookPayload)
+      payload = normalizeDshEvent(...args)
       break
     case 'zcode':
-      payload = normalizeZCodeEvent(state, eventName, promptText, paneKey, hookPayload)
+      payload = normalizeZCodeEvent(...args)
       break
-    case 'jcode': {
-      const transcriptPrompt = readJcodeTurnPrompt(state, eventName, paneKey, hookPayload)
-      // Why: the reader returns null (not undefined) when no journal prompt is
-      // recoverable; only a real transcript hit counts as prompt evidence.
-      hasTranscriptPromptEvidence = transcriptPrompt !== null
-      promptInteractionKey = transcriptPrompt?.interactionKey
-      resolvedPromptText = transcriptPrompt?.text ?? ''
-      if (promptText && extractedPrompt.source !== 'message') {
-        resolvedPromptText = promptText
-      }
-      payload = normalizeJcodeEvent(state, eventName, resolvedPromptText, paneKey, hookPayload)
-      break
-    }
     case 'kiro':
-      payload = normalizeKiroEvent(state, eventName, promptText, paneKey, hookPayload)
+      payload = normalizeKiroEvent(...args)
   }
   const replyCandidate = state.eventReplyCandidate
   state.eventReplyCandidate = undefined
