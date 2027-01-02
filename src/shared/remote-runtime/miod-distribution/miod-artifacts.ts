@@ -287,8 +287,6 @@ export const MIOD_ARTIFACTS: readonly MiodArtifact[] = [
   { filename: 'claude-conversation-fork-worker-entry.js' },
   // Stats & Usage scans this host's agent transcripts in a worker thread, off the event loop.
   { filename: 'usage-scan-worker-entry.js' },
-  // Dictation loads the recognizer named by mio serve (#31174).
-  { filename: 'stt-worker.js' },
   // Reads a Drive PDF's text off the event loop for `mio drive read`.
   { filename: 'google-pdf-text-worker-entry.js' },
   // The forked computer sidecar finds platform runtimes beside itself (#31777).
